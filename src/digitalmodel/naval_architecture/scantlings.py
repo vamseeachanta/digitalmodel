@@ -1,6 +1,6 @@
 # ABOUTME: Class-rule scantling minimums — minimum plate thickness, plate
 # ABOUTME: thickness for lateral pressure, and minimum stiffener section modulus.
-"""Prescriptive class-rule scantling checks (DNV-RU-SHIP / IACS CSR style).
+"""Prescriptive class-rule scantling checks (DNV Rules for Ships, Jan 2011).
 
 These are the *prescriptive* minimums — distinct from, and complementary to, the
 buckling utilisation (`structural_analysis.panel_buckling`). They answer "is the
@@ -11,8 +11,8 @@ Checks (each returns the same dict shape as
 :mod:`digitalmodel.naval_architecture.compliance` — ``name / code / pass /
 value / required / unit`` — so they aggregate with the other compliance checks):
 
-* **Minimum plate thickness** by location (keel / bottom / side / deck / …):
-  ``t_min = (a + b*L) * sqrt(235/ReH)`` (mm).
+* **Minimum plate thickness** by location (bottom / inner bottom / deck / …):
+  ``t_min = a + b*L1/sqrt(f1) + t_k`` (mm), ``L1 = min(L, 300 m)``.
 * **Plate thickness for lateral pressure** (DNV):
   ``t = 15.8 * k_a * s * sqrt(p) / sqrt(sigma) + t_k`` (mm), with the aspect
   factor ``k_a = (1.1 - 0.25 s/l)^2 <= 1.0``.
@@ -23,27 +23,44 @@ value / required / unit`` — so they aggregate with the other compliance checks
 ``s`` = stiffener spacing (m), ``l`` = stiffener span (m), ``p`` = design lateral
 pressure (kN/m^2), ``sigma`` = permissible bending stress (N/mm^2).
 
-References: DNV-RU-SHIP Pt.3, ABS Rules for Steel Vessels, IACS CSR.
+Source of the formulas: DNV Rules for Classification of Ships, January 2011,
+Pt.3 Ch.1 (Sec.2 B203 material factor; Sec.3 B401 plate for lateral pressure;
+Sec.6 C304 / C402 minimum thickness; Sec.6 stiffener section modulus). They
+are not checked against DNV-RU-SHIP 2021 (issue #6181).
 """
 from __future__ import annotations
 
 import math
 
+from digitalmodel.codes import DNV_SHIPS_2011
 from digitalmodel.common.limits import within_limit
 
-CODE_REFERENCE = "DNV-RU-SHIP / IACS CSR"
+CODE_REFERENCE = DNV_SHIPS_2011.label
 
-# Representative DNV-RU-SHIP general minimum-thickness coefficients (a, b) for
-# t_min = (a + b*L) * sqrt(235/ReH) (mm).  Location-specific; the exact rule
-# table should be consulted for a class submission.
+# Minimum-thickness coefficients (a, b) for t_min = a + b*L1/sqrt(f1) + t_k (mm).
+#   bottom, keel    Sec.6 C304 bottom plating (7.0, 0.05); the keel takes the
+#                   bottom pair here (no separate keel rule is applied)
+#   inner_bottom    Sec.6 C402 inner bottom, t0 5.0 (rule range 5.0 to 7.0)
+#   deck            strength deck, single continuous deck (5.5, 0.02)
+#   side, tank_top, bulkhead   not checked against the rule text
 _MIN_THICKNESS_COEFF: dict[str, tuple[float, float]] = {
     "keel": (7.0, 0.05),
-    "bottom": (5.0, 0.04),
+    "bottom": (7.0, 0.05),
+    "inner_bottom": (5.0, 0.04),
     "side": (5.0, 0.04),
     "deck": (5.5, 0.02),
     "tank_top": (5.5, 0.04),
     "bulkhead": (5.0, 0.04),
 }
+
+# Length L1 = L, but not more than 300 m (Sec.6 C304, C402).
+_L1_MAX_M = 300.0
+
+# Sec.2 B203 material factor f1 by minimum upper yield stress ReH (N/mm^2):
+# NV-NS 235, NV-27 265, NV-32 315, NV-36 355, NV-40 390.
+_F1_TABLE: tuple[tuple[float, float], ...] = (
+    (235.0, 1.00), (265.0, 1.08), (315.0, 1.28), (355.0, 1.39), (390.0, 1.47),
+)
 
 # Default bending-moment factor m for the stiffener section modulus.
 _M_CLAMPED = 12.0
@@ -76,32 +93,48 @@ def _require_finite_nonnegative(**values: float) -> None:
 
 
 def material_factor_f1(yield_mpa: float) -> float:
-    """DNV material factor ``f1 = ReH / 235`` (>= 1 for higher-strength steel)."""
+    """DNV 2011 Pt.3 Ch.1 Sec.2 B203 material factor ``f1``.
+
+    Tabulated values at 235 / 265 / 315 / 355 / 390 N/mm^2. Between them the
+    value is interpolated linearly (an assumption of this module, not a rule
+    statement). Below 235 it is ``ReH/235``; above 390 it is held at 1.47, so
+    no credit is taken beyond the NV-40 grade.
+    """
     _require_positive(yield_mpa=yield_mpa)
-    return yield_mpa / 235.0
+    reh = float(yield_mpa)
+    if reh <= _F1_TABLE[0][0]:
+        return reh / 235.0
+    for (r0, f0), (r1, f1) in zip(_F1_TABLE, _F1_TABLE[1:]):
+        if reh <= r1:
+            return f0 + (f1 - f0) * (reh - r0) / (r1 - r0)
+    return _F1_TABLE[-1][1]
 
 
 # ---------------------------------------------------------------------------
 # Required-value formulas
 # ---------------------------------------------------------------------------
 def minimum_plate_thickness(length_m: float, location: str,
-                            yield_mpa: float = 235.0) -> float:
-    """DNV general minimum plate thickness for a location (mm).
+                            yield_mpa: float = 235.0, *,
+                            corrosion_mm: float = 0.0) -> float:
+    """DNV 2011 minimum plate thickness for a location (mm).
 
-    ``t_min = (a + b*L) * sqrt(235/ReH)``.  Higher-strength steel reduces the
-    minimum via the ``sqrt(235/ReH)`` factor.
+    ``t_min = a + b*L1/sqrt(f1) + t_k`` with ``L1 = min(L, 300 m)``; the
+    material factor divides the length term only (Sec.6 C304, C402).
 
     Raises:
         KeyError: if ``location`` is not one of the tabulated locations.
     """
     _require_positive(length_m=length_m, yield_mpa=yield_mpa)
+    _require_finite_nonnegative(corrosion_mm=corrosion_mm)
     key = location.strip().lower()
     if key not in _MIN_THICKNESS_COEFF:
         raise KeyError(
             f"Unknown location {location!r}; choose from "
             f"{sorted(_MIN_THICKNESS_COEFF)}")
     a, b = _MIN_THICKNESS_COEFF[key]
-    return (a + b * length_m) * math.sqrt(235.0 / yield_mpa)
+    l1 = min(float(length_m), _L1_MAX_M)
+    return (a + b * l1 / math.sqrt(material_factor_f1(yield_mpa))
+            + float(corrosion_mm))
 
 
 def plate_aspect_factor(spacing_m: float, span_m: float) -> float:

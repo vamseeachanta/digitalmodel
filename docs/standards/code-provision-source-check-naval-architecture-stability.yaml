@@ -524,6 +524,10 @@ provisions:
       rule's bottom pair, and its bottom pair the inner-bottom pair. As a
       fixed-coefficient illustration of the material-factor form alone, the
       code's "keel" (7.0, 0.05) gives 13.831 mm, 10.66 % below 15.482 mm.
+      Fixed under #6181: the code now gives a + b L1 / sqrt(f1) with the
+      tabulated f1 and L1 not above 300 m, "bottom" and "keel" take the
+      bottom pair and "inner_bottom" the inner-bottom pair, so both give
+      15.482 mm here; the values above are the code before that change.
     sources:
       - title: "Rules for Classification of Ships, Pt.3 Ch.1, January 2011"
         publisher: DNV
@@ -550,6 +554,8 @@ provisions:
       235), 1.08 (NV-27, 265), 1.28 (NV-32, 315), 1.39 (NV-36, 355), 1.47
       (NV-40, 390). ReH/235 gives 1.340, 1.511 and 1.660 for 315, 355 and 390,
       4.7 %, 8.7 % and 12.9 % above the table.
+      Fixed under #6181: material_factor_f1 now returns the table, linear
+      between grades and held at 1.47 above 390.
     sources:
       - title: "Rules for Classification of Ships, Pt.3 Ch.1, January 2011"
         publisher: DNV

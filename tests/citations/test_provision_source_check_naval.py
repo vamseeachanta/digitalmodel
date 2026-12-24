@@ -214,18 +214,20 @@ def test_modu_example_points_to_section_3_4(rows):
 
 
 def test_bottom_plating_is_compared_bottom_to_bottom(rows):
-    """Point 3: the recorded bottom value is the code's bottom value, 31.68 % below the rule."""
+    """Point 3: the pre-fix bottom value was 31.68 % below the rule; since #6181 it is the rule."""
     from digitalmodel.naval_architecture.scantlings import minimum_plate_thickness
 
     row = rows["scantlings.dnv.min_thickness"]
     values = _check_values(row)
+    rule = values["7.0 + 0.05*200/sqrt(1.39)"]
+    old_bottom = values["(5.0 + 0.04*200)*sqrt(235/355)"]
+    assert 100 * (1 - old_bottom / rule) == pytest.approx(31.68, abs=0.005)
+    assert "31.68 %" in row["finding"] and "illustration" in row["finding"]
     bottom = minimum_plate_thickness(200, "bottom", 355)
     keel = minimum_plate_thickness(np.int32(200), "keel", np.int32(355))
-    assert bottom == pytest.approx(values["(5.0 + 0.04*200)*sqrt(235/355)"], abs=5e-4)
-    assert keel == pytest.approx(values["(7.0 + 0.05*200)*sqrt(235/355)"], abs=5e-4)
-    rule = values["7.0 + 0.05*200/sqrt(1.39)"]
-    assert 100 * (1 - bottom / rule) == pytest.approx(31.68, abs=0.005)
-    assert "31.68 %" in row["finding"] and "illustration" in row["finding"]
+    assert bottom == pytest.approx(rule, abs=5e-4)
+    assert keel == pytest.approx(rule, abs=5e-4)
+    assert "Fixed under #6181" in row["finding"]
 
 
 def test_lh2_bound_covers_every_quoted_deviation(rows):

@@ -2,6 +2,7 @@
 # ABOUTME: thickness, plate thickness for pressure, stiffener section modulus.
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.scantlings import (
@@ -55,27 +56,27 @@ def test_section_modulus_simply_supported_is_larger():
 
 # --- minimum plate thickness by location ------------------------------------
 def test_minimum_plate_thickness():
-    # L=150, bottom (5.0 + 0.04L), mild steel -> 11.0 mm.
-    assert math.isclose(minimum_plate_thickness(150.0, "bottom"), 11.0,
+    # L=150, bottom (7.0 + 0.05L), mild steel -> 14.5 mm.
+    assert math.isclose(minimum_plate_thickness(150.0, "bottom"), 14.5,
                         rel_tol=1e-9)
-    # Higher-strength steel reduces it by sqrt(235/ReH).
+    # Higher-strength steel reduces the length term only, by 1/sqrt(f1).
     ah36 = minimum_plate_thickness(150.0, "bottom", yield_mpa=355.0)
-    assert math.isclose(ah36, 11.0 * math.sqrt(235.0 / 355.0), rel_tol=1e-9)
-    assert ah36 < 11.0
+    assert math.isclose(ah36, 7.0 + 7.5 / math.sqrt(1.39), rel_tol=1e-9)
+    assert ah36 < 14.5
     with pytest.raises(KeyError):
         minimum_plate_thickness(150.0, "funnel")
 
 
 def test_material_factor_f1():
     assert material_factor_f1(235.0) == 1.0
-    assert math.isclose(material_factor_f1(355.0), 355.0 / 235.0, rel_tol=1e-9)
+    assert math.isclose(material_factor_f1(355.0), 1.39, rel_tol=1e-9)
 
 
 # --- compliance-style pass/fail checks --------------------------------------
 def test_check_dicts_shape_and_pass():
     chk = check_plate_thickness_pressure(12.0, 0.8, 2.5, 100.0, 160.0)
     assert set(chk) == {"name", "code", "pass", "value", "required", "unit"}
-    assert chk["code"] == "DNV-RU-SHIP / IACS CSR"
+    assert chk["code"] == "DNV Rules for Ships Pt.3 Ch.1 (January 2011)"
     assert chk["pass"] is True            # 12 >= 9.99
     assert chk["unit"] == "mm"
 
@@ -89,5 +90,52 @@ def test_check_section_modulus_and_min_thickness():
     assert z["unit"] == "cm³"
 
     t = check_minimum_plate_thickness(10.0, 150.0, "bottom")
-    assert t["pass"] is False             # 10 < 11.0
-    assert t["required"] == 11.0
+    assert t["pass"] is False             # 10 < 14.5
+    assert t["required"] == 14.5
+
+
+# --- #6181: DNV Rules for Ships, Jan 2011, Pt.3 Ch.1 --------------------------
+# Sec.2 B203 tabulated f1; Sec.6 C304 bottom t = 7.0 + 0.05 L1/sqrt(f1) + t_k,
+# C402 inner bottom t0 + 0.04 L1/sqrt(f1) + t_k, L1 = L but not above 300 m.
+@pytest.mark.parametrize("reh, f1", [(235.0, 1.00), (265.0, 1.08), (315.0, 1.28),
+                                     (355.0, 1.39), (390.0, 1.47)])
+def test_material_factor_f1_is_the_rule_table(reh, f1):
+    assert material_factor_f1(reh) == pytest.approx(f1, abs=1e-12)
+    assert material_factor_f1(np.int32(reh)) == pytest.approx(f1, abs=1e-12)
+
+
+def test_material_factor_f1_between_and_beyond_the_table():
+    # Linear between tabulated grades; no credit beyond NV-40 (390).
+    assert material_factor_f1(335.0) == pytest.approx(1.335, abs=1e-12)
+    assert material_factor_f1(460.0) == pytest.approx(1.47, abs=1e-12)
+    assert material_factor_f1(200.0) == pytest.approx(200.0 / 235.0, abs=1e-12)
+    for bad in (math.nan, math.inf, 0.0, -235.0):
+        with pytest.raises(ValueError, match="yield_mpa"):
+            material_factor_f1(bad)
+
+
+def test_bottom_minimum_thickness_worked_example():
+    # L 200 m, ReH 355, t_k 0: 7.0 + 0.05 x 200 / sqrt(1.39) = 15.482 mm.
+    t = minimum_plate_thickness(200.0, "bottom", yield_mpa=355.0)
+    assert t == pytest.approx(7.0 + 10.0 / math.sqrt(1.39), abs=1e-9)
+    assert round(t, 3) == 15.482
+    assert minimum_plate_thickness(np.int32(200), "bottom", np.int32(355)) == t
+    assert minimum_plate_thickness(200.0, "bottom", 355.0, corrosion_mm=1.5) \
+        == pytest.approx(t + 1.5, abs=1e-12)
+
+
+def test_minimum_thickness_caps_length_at_300_m():
+    at_cap = minimum_plate_thickness(300.0, "bottom")
+    assert at_cap == pytest.approx(7.0 + 0.05 * 300.0, abs=1e-12)
+    assert minimum_plate_thickness(350.0, "bottom") == at_cap
+    with pytest.raises(ValueError, match="length_m"):
+        minimum_plate_thickness(math.nan, "bottom")
+    with pytest.raises(ValueError, match="corrosion_mm"):
+        minimum_plate_thickness(200.0, "bottom", corrosion_mm=math.nan)
+
+
+def test_inner_bottom_pair_and_rule_edition():
+    # Inner bottom t0 5.0, k 0.04 (C402): 5.0 + 0.04 x 150 = 11.0 mm, mild steel.
+    assert minimum_plate_thickness(150.0, "inner_bottom") == pytest.approx(11.0)
+    chk = check_minimum_plate_thickness(12.0, 150.0, "inner_bottom")
+    assert "2011" in chk["code"] and "Pt.3 Ch.1" in chk["code"]
