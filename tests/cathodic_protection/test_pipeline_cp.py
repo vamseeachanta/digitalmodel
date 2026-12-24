@@ -191,3 +191,35 @@ def test_holiday_detection_voltage_rejects_bad_inputs():
     # F106 has no tabulated rule for polychloroprene (project-specific).
     with pytest.raises(ValueError, match="project-specific"):
         holiday_detection_voltage(1.0, "neoprene")
+
+
+@pytest.mark.parametrize("coating_type", ["FBE", "PE", "ASPHALT"])
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_holiday_detection_voltage_refuses_non_finite_thickness(coating_type, bad):
+    """Issue #6420: NaN FBE thickness returned nan; NaN PE raised pydantic's error."""
+    with pytest.raises(ValueError, match="coating_thickness_mm must be finite"):
+        holiday_detection_voltage(bad, coating_type)
+
+
+@pytest.mark.parametrize("bad", [True, False, "0.4", [0.4], b"0.4"])
+def test_holiday_detection_voltage_refuses_non_numeric_thickness(bad):
+    with pytest.raises(TypeError, match="coating_thickness_mm must be a real scalar"):
+        holiday_detection_voltage(bad, "FBE")
+
+
+@pytest.mark.parametrize("bad", [None, 1, b"FBE"])
+def test_holiday_detection_voltage_refuses_non_text_coating_type(bad):
+    with pytest.raises(TypeError, match="coating_type must be a str"):
+        holiday_detection_voltage(0.4, bad)
+
+
+def test_holiday_detection_voltage_numpy_scalars():
+    """NumPy scalars give the float result; a NumPy NaN is refused like a float NaN."""
+    import numpy as np
+
+    assert holiday_detection_voltage(np.int32(2), "PE") == pytest.approx(20000.0)
+    assert holiday_detection_voltage(np.float32(0.4), "FBE") == pytest.approx(
+        holiday_detection_voltage(0.4, "FBE"), rel=1e-6
+    )
+    with pytest.raises(ValueError, match="coating_thickness_mm must be finite"):
+        holiday_detection_voltage(np.float64("nan"), "FBE")

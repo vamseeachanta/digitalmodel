@@ -85,23 +85,29 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
     eta = H/2 cos(phase), evaluating the kinematics at
     z' = h (z - eta) / (h + eta); ``'none'`` stops at still water level.
 
-    Inputs are finite real scalars (Python or NumPy, not bool): height, period,
-    depth, diameter and rho above zero, with H/2 below the depth; cd and cm zero
-    or above. ``n_z`` and ``n_phase`` are integers of at least 2, and
-    ``stretching`` is ``'wheeler'`` or ``'none'``. Anything else raises.
+    Accepted inputs: finite real scalars (Python or NumPy), with H, T, d, D and
+    ``rho`` above zero, ``cd`` and ``cm`` at or above zero, and ``n_z`` and
+    ``n_phase`` whole numbers of at least 2. ``stretching`` is ``'wheeler'``
+    or ``'none'``. Booleans, None, text and NaN raise ``ValueError``. H at or
+    above 2 d is refused: the wave trough would reach the seabed and the
+    Wheeler map divides by d + eta = 0. Waves above the depth-limited breaking
+    height 0.78 d are computed but flagged with ``exceeds_breaking_limit``;
+    linear theory does not describe them.
     """
-    height_m, period_s, depth_m, diameter_m, rho = (_v.positive(n, x) for n, x in (
-        ("height_m", height_m), ("period_s", period_s), ("depth_m", depth_m),
-        ("diameter_m", diameter_m), ("rho", rho)))
-    cd, cm = _v.non_negative("cd", cd), _v.non_negative("cm", cm)
-    if height_m / 2.0 >= depth_m:
-        raise ValueError(f"height_m must be below twice the depth (trough above the seabed), got {height_m}")
-    for name, n in (("n_z", n_z), ("n_phase", n_phase)):
-        if isinstance(n, (bool, np.bool_)) or not isinstance(n, (int, np.integer)) or n < 2:
-            raise ValueError(f"{name} must be an integer of at least 2, got {n!r}")
-    n_z, n_phase = int(n_z), int(n_phase)
-    if not isinstance(stretching, str) or stretching not in ("wheeler", "none"):
+    height_m = _number("height_m", height_m, _v.positive)
+    period_s = _number("period_s", period_s, _v.positive)
+    depth_m = _number("depth_m", depth_m, _v.positive)
+    diameter_m = _number("diameter_m", diameter_m, _v.positive)
+    cd = _number("cd", cd, _v.non_negative)
+    cm = _number("cm", cm, _v.non_negative)
+    rho = _number("rho", rho, _v.positive)
+    n_z = _count("n_z", n_z)
+    n_phase = _count("n_phase", n_phase)
+    if stretching not in ("wheeler", "none"):
         raise ValueError(f"stretching must be 'wheeler' or 'none', got {stretching!r}")
+    if height_m >= 2.0 * depth_m:
+        raise ValueError(f"height_m must be below 2 * depth_m = {2.0 * depth_m}, got {height_m}")
+    breaking_height = BREAKING_RATIO * depth_m
     k = wave_number(period_s, depth_m)
     area = np.pi * diameter_m**2 / 4.0
     ph = np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False)
@@ -128,4 +134,21 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
         "wavelength_m": float(wavelength),
         "ursell_number": float(height_m * wavelength**2 / depth_m**3),
         "stretching": stretching,
+        "breaking_height_m": float(breaking_height),
+        "exceeds_breaking_limit": bool(height_m > breaking_height),
     }
+
+
+def _number(name: str, value, check) -> float:
+    """Apply a ``common.validate`` check, raising ``ValueError`` for every refusal."""
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _count(name: str, value) -> int:
+    """Whole number of at least 2 (a Python or NumPy integer, not a boolean)."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)) or value < 2:
+        raise ValueError(f"{name} must be an integer of at least 2, got {value!r}")
+    return int(value)
