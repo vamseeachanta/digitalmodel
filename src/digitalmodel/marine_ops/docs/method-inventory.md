@@ -14,6 +14,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 4 | 2026-12-20 | Add `_checks.py` (shared input checks for the #5364 input sweep, PRO-59) and update the line numbers of `arps.py`, which now calls it. |
 | 5 | 2026-12-23 | Add `dp_asog.py` (ASOG limit status, #3832) and `dp_capability.py` (DP capability polar by linear programming, #3929), which PR #5786 added without inventory rows. |
 | 6 | 2026-12-24 | Update the line numbers of three `operation_envelope.py` helpers after the `plot_envelopes()` selection checks (#2768). The definitions and their relations are unchanged. |
+| 7 | 2026-12-24 | Add `alpha_factor.py` (wave alpha factor table selection, #2769), add the rows that `arps.py`, `barge_environmental_loads.py`, `pretension_balance.py` and `rudder_forces.py` lacked, and correct the totals. |
 
 ## Evidence and search scope
 
@@ -66,7 +67,9 @@ source comparison. Formal registration of missing families remains open.
 |---|---|
 | `__init__.py` | 0 |
 | `_checks.py` | 5 |
-| `arps.py` | 3 |
+| `alpha_factor.py` | 1 |
+| `arps.py` | 4 |
+| `barge_environmental_loads.py` | 10 |
 | `batch_envelope.py` | 3 |
 | `dp_asog.py` | 4 |
 | `dp_capability.py` | 9 |
@@ -77,10 +80,12 @@ source comparison. Formal registration of missing families remains open.
 | `jackup_screening.py` | 6 |
 | `operation_envelope.py` | 15 |
 | `preload_sequence.py` | 7 |
+| `pretension_balance.py` | 10 |
 | `response_benchmark.py` | 3 |
+| `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 12 direct files and 75 explicit definitions.
+Total: 19 direct files and 124 explicit definitions.
 
 ## Direct definitions
 
@@ -94,9 +99,21 @@ is checked against the source AST, including nested local functions and classes.
 | `_checks.py` | `non_negative` | 22 | Input checks | helper | not mapped |
 | `_checks.py` | `fraction` | 29 | Input checks | helper | not mapped |
 | `_checks.py` | `finite_all` | 36 | Input checks | helper | not mapped |
-| `arps.py` | `_log_decline` | 16 | Arps decline equations | helper | not mapped |
-| `arps.py` | `arps_rate` | 23 | Arps decline equations | independent | not mapped |
-| `arps.py` | `arps_cumulative` | 29 | Arps decline equations | independent | not mapped |
+| `alpha_factor.py` | `wave_alpha_factor` | 43 | alpha factor table selection | independent | not mapped |
+| `arps.py` | `_check` | 18 | Arps decline equations | helper | not mapped |
+| `arps.py` | `_log_decline` | 26 | Arps decline equations | helper | not mapped |
+| `arps.py` | `arps_rate` | 33 | Arps decline equations | independent | not mapped |
+| `arps.py` | `arps_cumulative` | 39 | Arps decline equations | independent | not mapped |
+| `barge_environmental_loads.py` | `_nonneg` | 47 | barge environmental loads | helper | not mapped |
+| `barge_environmental_loads.py` | `abs_wind_pressure` | 53 | barge environmental loads | independent | not mapped |
+| `barge_environmental_loads.py` | `drag_force` | 62 | barge environmental loads | independent | not mapped |
+| `barge_environmental_loads.py` | `exposed_current_area` | 68 | barge environmental loads | independent | not mapped |
+| `barge_environmental_loads.py` | `force_at_heading` | 74 | barge environmental loads | independent | not mapped |
+| `barge_environmental_loads.py` | `resultant_force` | 79 | barge environmental loads | independent | not mapped |
+| `barge_environmental_loads.py` | `block_displaced_volume` | 84 | barge environmental loads | independent | not mapped |
+| `barge_environmental_loads.py` | `waterplane_transverse_inertia` | 90 | barge environmental loads | independent | not mapped |
+| `barge_environmental_loads.py` | `metacentric_radius` | 96 | barge environmental loads | independent | not mapped |
+| `barge_environmental_loads.py` | `heel_angle_deg` | 103 | barge environmental loads | independent | not mapped |
 | `batch_envelope.py` | `allowable_hs_table` | 59 | batch spectral envelope | independent | not mapped |
 | `batch_envelope.py` | `_criterion_component` | 141 | batch spectral envelope | helper | not mapped |
 | `batch_envelope.py` | `_cell` | 182 | batch spectral envelope | helper | not mapped |
@@ -178,9 +195,26 @@ is checked against the source AST, including nested local functions and classes.
 | `preload_sequence.py` | `_settlement_rate` | 173 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `_hold_evidence` | 192 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `screen_preload_sequence` | 216 | preload history screening | independent | not mapped |
+| `pretension_balance.py` | `_matrix` | 50 | pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_independent_rows` | 66 | pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_pinv` | 87 | pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_scipy` | 96 | pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_gekko` | 123 | pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_stationary` | 140 | pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_nearest` | 162 | pretension balance | helper | not mapped |
+| `pretension_balance.py` | `balance_pretension` | 211 | pretension balance | independent | not mapped |
+| `pretension_balance.py` | `balance_pretension.unbalance` | 265 | pretension balance | helper | not mapped |
+| `pretension_balance.py` | `balance_pretension.balanced` | 269 | pretension balance | helper | not mapped |
 | `response_benchmark.py` | `ReferenceIntake.intake_complete` | 68 | benchmark evidence intake | helper | not mapped |
 | `response_benchmark.py` | `inspect_response_reference` | 73 | benchmark evidence intake | helper | not mapped |
 | `response_benchmark.py` | `_present` | 121 | benchmark evidence intake | helper | not mapped |
+| `rudder_forces.py` | `rudder_area_estimate` | 46 | rudder forces | independent | not mapped |
+| `rudder_forces.py` | `composite_area_centroid` | 54 | rudder forces | independent | not mapped |
+| `rudder_forces.py` | `speed_through_water` | 64 | rudder forces | helper | not mapped |
+| `rudder_forces.py` | `rudder_force` | 70 | rudder forces | independent | not mapped |
+| `rudder_forces.py` | `rudder_normal_force` | 82 | rudder forces | independent | not mapped |
+| `rudder_forces.py` | `rudder_transverse_force` | 87 | rudder forces | independent | not mapped |
+| `rudder_forces.py` | `yaw_moment` | 93 | rudder forces | independent | not mapped |
 | `self_elevating_monitoring.py` | `AlertRule.__post_init__` | 192 | monitoring alerts | helper | not mapped |
 | `self_elevating_monitoring.py` | `evaluate` | 216 | monitoring alerts | independent | not mapped |
 | `self_elevating_monitoring.py` | `synthetic_cases` | 274 | monitoring alerts | helper | not mapped |
