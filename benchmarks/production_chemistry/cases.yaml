@@ -1,0 +1,1437 @@
+# Production chemistry and flow assurance screens benchmark: produced-water
+# scale saturation indices (production_chemistry.scale_si), H2S partial pressure
+# and the NACE MR0175 sour-service screen (well.tubulars.casing_design), and the
+# de Waard-Milliams CO2 corrosion rate (cathodic_protection.corrosion_rate).
+# Run with benchmarks/production_chemistry/run.py.
+#
+# Not in the code base, so not scored: hydrate formation temperature,
+# Hammerschmidt and Nielsen-Bucklin inhibitor dosing, Langelier and Stiff-Davis
+# indices, wax appearance and asphaltene screens. NORSOK M-506 is scored by the
+# fatigue-cp benchmark (issue #5789).
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   known_gap    the benchmark-gap issue of a failing case
+#   assumed      true when the expected value is not confirmed by two
+#                independent sources; the case runs but is not scored
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section, table or equation only
+#                (values only; no text from paid standards)
+#   hand_calculation   the arithmetic behind the expected value
+#   databases    thermo cases: the wateq4f, phreeqc.dat and llnl values (same
+#                quantity as the expectation); spread > 0.2 makes the case assumed
+#
+# Units follow the modules: scale SI in degF, psia, mg/L (converted to mol/L
+# with the module's ion weights); sour screen in ppm (mol) and psia; CO2
+# corrosion in degC, bar and mm/y.
+#
+# Thermodynamic expectations come from the four USGS PHREEQC databases. Each
+# is an independent compilation (wateq4f: Ball and Nordstrom 1991 with
+# Plummer and Busenberg 1982 carbonate data; phreeqc.dat: Appelo 2015 and
+# others; llnl.dat: Lawrence Livermore thermo.com.V8.R6; minteq.v4: US EPA).
+# They are evaluated with their analytical expressions at the stated
+# temperature; the generated values are shown in each case. Each thermo case
+# lists the wateq4f, phreeqc.dat and llnl values it uses in `databases` (the
+# expectation is built from these three; a minteq.v4 value in parentheses is
+# a cross-check, not an averaged input). PHREEQC gas constants are referenced
+# to 1 atm, so a fugacity in psia is converted with log10(14.69595 psia/atm).
+
+cases:
+
+# ===========================================================================
+# Ionic strength, molarity and TDS (closed form: I = 1/2 sum c_i z_i^2)
+# ===========================================================================
+- id: ion-strength-nacl-1molar
+  function: digitalmodel.production_chemistry.scale_si:ionic_strength
+  call: digitalmodel.production_chemistry.scale_si:ionic_strength
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 22990.0, cl: 35453.0}}}
+  outputs: {I: ""}
+  expected: {I: 1.0}
+  tolerance: {rel: 1.0e-09}
+  units: {brine: "mg/L", I: "mol/L"}
+  source:
+    type: hand_calculation
+    ref: "IUPAC Gold Book, 'ionic strength' (I = 1/2 sum c_i z_i^2); IUPAC 2021 standard atomic weights"
+  hand_calculation: >-
+    Na 22990 mg/L / 22.990 g/mol / 1000 mg/g = 1.000 mol/L; Cl 35453 / 35.453 / 1000 = 1.000
+    mol/L; I = 1/2 (1 x 1 + 1 x 1) = 1.0 mol/L.
+
+- id: ion-strength-cacl2-0p1molar
+  function: digitalmodel.production_chemistry.scale_si:ionic_strength
+  call: digitalmodel.production_chemistry.scale_si:ionic_strength
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 4007.8, cl: 7090.6}}}
+  outputs: {I: ""}
+  expected: {I: 0.3}
+  tolerance: {rel: 1.0e-09}
+  units: {brine: "mg/L", I: "mol/L"}
+  source:
+    type: hand_calculation
+    ref: "IUPAC Gold Book, 'ionic strength' (I = 1/2 sum c_i z_i^2); IUPAC 2021 standard atomic weights"
+  hand_calculation: >-
+    Ca 4007.8 mg/L / 40.078 g/mol / 1000 mg/g = 0.1 mol/L (z = 2); Cl 7090.6 / 35.453 / 1000
+    = 0.2 mol/L; I = 1/2 (0.1 x 4 + 0.2 x 1) = 0.30 mol/L.
+
+- id: ion-strength-mgso4-0p01molar
+  function: digitalmodel.production_chemistry.scale_si:ionic_strength
+  call: digitalmodel.production_chemistry.scale_si:ionic_strength
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {mg: 243.05, so4: 960.6}}}
+  outputs: {I: ""}
+  expected: {I: 0.04}
+  tolerance: {rel: 1.0e-09}
+  units: {brine: "mg/L", I: "mol/L"}
+  source:
+    type: hand_calculation
+    ref: "IUPAC Gold Book, 'ionic strength' (I = 1/2 sum c_i z_i^2); IUPAC 2021 standard atomic weights"
+  hand_calculation: >-
+    Mg 243.05 mg/L / 24.305 g/mol / 1000 mg/g = 0.01 mol/L; SO4 960.6 / 96.06 / 1000 = 0.01
+    mol/L; both z = 2: I = 1/2 (4 x 0.01 + 4 x 0.01) = 0.04 mol/L (2:2 salt, I = 4c).
+
+- id: ion-strength-seawater-major-ions
+  function: digitalmodel.production_chemistry.scale_si:ionic_strength
+  call: digitalmodel.production_chemistry.scale_si:ionic_strength
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 10781.0, mg: 1284.0, ca: 412.0, k: 399.0, sr: 7.9, cl: 19353.0, so4: 2712.0, hco3: 142.0}}}
+  outputs: {I: ""}
+  expected: {I: 0.6965387357936688}
+  tolerance: {rel: 1.0e-09}
+  units: {brine: "mg/L", I: "mol/L"}
+  source:
+    type: hand_calculation
+    ref: "IUPAC Gold Book, 'ionic strength' (I = 1/2 sum c_i z_i^2); IUPAC 2021 standard atomic weights. The brine is a synthetic seawater-like composition chosen for this case, not a converted literature composition"
+  hand_calculation: >-
+    Synthetic seawater-like brine (mg/L, chosen inputs, not converted from a reference
+    composition): Na 10781, Mg 1284, Ca 412, K 399, Sr 7.9, Cl 19353, SO4 2712, HCO3 142.
+    Molar, c = mg/L / (g/mol) / 1000 mg/g, e.g. Na 10781 / 22.990 / 1000: Na 0.468943, Mg 0.052829, Ca 0.010280, K 0.010205, Sr
+    9.016e-5, Cl 0.545878, SO4 0.028232, HCO3 0.002327. I = 1/2 (0.468943 + 4 x 0.052829 + 4
+    x 0.010280 + 0.010205 + 4 x 9.016e-5 + 0.545878 + 4 x 0.028232 + 0.002327) = 0.696539
+    mol/L.
+
+- id: ion-strength-zero-brine
+  function: digitalmodel.production_chemistry.scale_si:ionic_strength
+  call: digitalmodel.production_chemistry.scale_si:ionic_strength
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {}}}
+  outputs: {I: ""}
+  expected: {I: 0.0}
+  tolerance: {rel: 1.0e-09}
+  units: {brine: "mg/L", I: "mol/L"}
+  source:
+    type: hand_calculation
+    ref: "IUPAC Gold Book, 'ionic strength' (I = 1/2 sum c_i z_i^2); IUPAC 2021 standard atomic weights"
+  hand_calculation: >-
+    No ions: every c_i = 0, so I = 0 exactly.
+
+- id: ion-strength-numpy-int64-inputs
+  function: digitalmodel.production_chemistry.scale_si:ionic_strength
+  call: digitalmodel.production_chemistry.scale_si:ionic_strength
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: {new: "numpy:int64", args: [4008]}, cl: {new: "numpy:int64", args: [7091]}}}}
+  outputs: {I: ""}
+  expected: {I: 0.3000156218094936}
+  tolerance: {rel: 1.0e-09}
+  units: {brine: "mg/L", I: "mol/L"}
+  source:
+    type: hand_calculation
+    ref: "IUPAC ionic strength definition"
+  hand_calculation: >-
+    NumPy int64 inputs Ca 4008 and Cl 7091 mg/L: Ca 4008/40.078/1000 = 0.10000499 mol/L, Cl
+    7091/35.453/1000 = 0.20001128; I = 1/2 (4 x 0.10000499 + 0.20001128) = 0.30001562 mol/L.
+
+- id: ion-molarity-barium
+  function: digitalmodel.production_chemistry.scale_si:BrineComposition.molarity
+  call: digitalmodel.production_chemistry.scale_si:BrineComposition.molarity
+  kwargs: {self: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 137.327}}, ion: "ba"}
+  outputs: {c: ""}
+  expected: {c: 0.001}
+  tolerance: {rel: 1.0e-09}
+  units: {self: "mg/L", ion: "-", c: "mol/L"}
+  source:
+    type: hand_calculation
+    ref: "IUPAC 2021 standard atomic weight of Ba, 137.327"
+  hand_calculation: >-
+    137.327 mg/L / 137.327 g/mol / 1000 mg/g = 1.000e-3 mol/L.
+
+- id: ion-tds-sum-of-ions
+  function: digitalmodel.production_chemistry.scale_si:BrineComposition.tds_mg_l
+  call: digitalmodel.production_chemistry.scale_si:BrineComposition
+  kwargs: {na: 10781.0, mg: 1284.0, ca: 412.0, k: 399.0, sr: 7.9, cl: 19353.0, so4: 2712.0, hco3: 142.0}
+  outputs: {tds: "tds_mg_l"}
+  expected: {tds: 35090.9}
+  tolerance: {rel: 1.0e-12}
+  units: {na: "mg/L", mg: "mg/L", ca: "mg/L", k: "mg/L", sr: "mg/L", cl: "mg/L", so4: "mg/L", hco3: "mg/L", tds: "mg/L"}
+  source:
+    type: hand_calculation
+    ref: "TDS as the sum of the listed ion concentrations (module docstring definition)"
+  hand_calculation: >-
+    10781 + 1284 + 412 + 399 + 7.9 + 19353 + 2712 + 142 = 35090.9 mg/L.
+
+- id: ion-tds-given-overrides-sum
+  function: digitalmodel.production_chemistry.scale_si:BrineComposition.tds_mg_l
+  call: digitalmodel.production_chemistry.scale_si:BrineComposition
+  kwargs: {na: 1000.0, cl: 1542.0, tds: 2600.0}
+  outputs: {tds: "tds_mg_l"}
+  expected: {tds: 2600.0}
+  tolerance: {rel: 1.0e-12}
+  units: {na: "mg/L", cl: "mg/L", tds: "mg/L"}
+  source:
+    type: hand_calculation
+    ref: "Module docstring: the given TDS is used when present"
+  hand_calculation: >-
+    A measured TDS of 2600 mg/L is returned unchanged (the ion sum would be 2542 mg/L).
+
+
+# ===========================================================================
+# Saturation-index arithmetic with user coefficients (SI = log10 IAP + pK_cond)
+# ===========================================================================
+- id: si-barite-user-constant
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 13.7327, so4: 96.06, ph: 7.0}}, t_f: 77.0, p_psia: 14.7, coefficients: {barite: {new: "digitalmodel.production_chemistry.scale_si:CorrelationCoefficients", kwargs: {a0: 9.97}}}}
+  outputs: {si: "barite.si"}
+  expected: {si: 2.97}
+  tolerance: {abs: 1.0e-09}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", si: "-"}
+  source:
+    type: hand_calculation
+    ref: "Oddo and Tomson, SPE Production & Facilities 9(1), 1994 (SPE-21710-PA): SI = log10(IAP / Ksp_cond); closed-form evaluation"
+  hand_calculation: >-
+    With pK_cond = 9.97 (constant, no T, P or I terms): Ba 1.0e-4 mol/L, SO4 1.0e-3 mol/L,
+    log10 IAP = -7.000; SI = -7.000 + 9.97 = 2.970.
+
+- id: si-calcite-ph-route-user-constant
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 400.0, hco3: 300.0, ph: 7.0}}, t_f: 77.0, p_psia: 14.7, coefficients: {calcite_ph: {new: "digitalmodel.production_chemistry.scale_si:CorrelationCoefficients", kwargs: {a0: 1.85}}}}
+  outputs: {si: "calcite.si"}
+  expected: {si: 0.8408314717298313}
+  tolerance: {abs: 1.0e-09}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", si: "-"}
+  source:
+    type: hand_calculation
+    ref: "Oddo and Tomson, SPE Production & Facilities 9(1), 1994 (SPE-21710-PA): SI = log10(IAP / Ksp_cond); closed-form evaluation"
+  hand_calculation: >-
+    Ca 400/40.078/1000 = 9.98054e-3, HCO3 300/61.016/1000 = 4.91674e-3 mol/L; log10(Ca HCO3)
+    = -4.30917; SI = -4.30917 + 7.0 - 1.85 = 0.84083.
+
+- id: si-calcite-co2-route-user-constant
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 400.0, hco3: 300.0, co2_mole_fraction_gas: 0.02}}, t_f: 77.0, p_psia: 1000.0, coefficients: {calcite_co2: {new: "digitalmodel.production_chemistry.scale_si:CorrelationCoefficients", kwargs: {a0: 7.13}}}}
+  outputs: {si: "calcite.si"}
+  expected: {si: -0.7885210025951448}
+  tolerance: {abs: 1.0e-09}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", si: "-"}
+  source:
+    type: hand_calculation
+    ref: "Oddo and Tomson, SPE Production & Facilities 9(1), 1994 (SPE-21710-PA): SI = log10(IAP / Ksp_cond); closed-form evaluation"
+  hand_calculation: >-
+    fCO2 = 0.02 x 1000 = 20 psia (fugacity coefficient 1); log10(Ca HCO3^2 / fCO2) =
+    log10(9.98054e-3 x 4.91674e-3^2 / 20) = -7.91852; SI = -7.91852 + 7.13 = -0.78852.
+
+- id: si-estimated-ph-user-constant
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 77.0, p_psia: 100.0, coefficients: {ph_from_co2: {new: "digitalmodel.production_chemistry.scale_si:CorrelationCoefficients", kwargs: {a0: 8.98}}}}
+  outputs: {ph: "calcite.details.estimated_ph"}
+  expected: {ph: 5.98}
+  tolerance: {abs: 1.0e-09}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
+  source:
+    type: hand_calculation
+    ref: "Oddo and Tomson, SPE Production & Facilities 9(1), 1994 (SPE-21710-PA): SI = log10(IAP / Ksp_cond); closed-form evaluation"
+  hand_calculation: >-
+    HCO3 1.0e-3 mol/L, fCO2 = 0.01 x 100 = 1 psia: pH = log10(1e-3 / 1) + 8.98 = 5.980.
+
+
+# ===========================================================================
+# Default conditional constants against USGS thermodynamic data (I -> 0).
+# Expected = mean of the independent USGS databases; tolerance 0.2 log units
+# (screening accuracy; a factor 1.6 on Ksp). A point where the databases spread
+# by more than 0.2 is marked assumed and is not scored. The trace brine
+# (1e-6 mol/L of each ion) shifts pK_cond by about -0.012 (Debye-Hueckel
+# limiting law for a 2:2 salt at I = 8e-6), applied to the sulfate expectations.
+# ===========================================================================
+- id: thermo-barite-pk-25c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}
+  outputs: {pk: "barite.pk_cond"}
+  expected: {pk: 9.9443}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.97, phreeqc: 9.887, llnl: 10.012}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    25 degC (77 degF), 14.7 psia. pKsp (barite): wateq4f 9.970, phreeqc.dat 9.887, llnl
+    10.012 (minteq.v4 9.98). Mean pKsp 9.956, spread 0.125; expected pK_cond = 9.956 - 0.012
+    = 9.944.
+
+- id: thermo-barite-pk-60c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 140.0, p_psia: 14.7}
+  outputs: {pk: "barite.pk_cond"}
+  expected: {pk: 9.6053}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.607, phreeqc: 9.617, llnl: 9.628}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    60 degC (140 degF), 14.7 psia. pKsp (barite): wateq4f 9.607, phreeqc.dat 9.617, llnl
+    9.628. Mean pKsp 9.617, spread 0.021; expected pK_cond = 9.617 - 0.012 = 9.605.
+
+- id: thermo-barite-pk-100c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 212.0, p_psia: 14.7}
+  outputs: {pk: "barite.pk_cond"}
+  expected: {pk: 9.5113}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.528, phreeqc: 9.565, llnl: 9.477}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    100 degC (212 degF), 14.7 psia. pKsp (barite): wateq4f 9.528, phreeqc.dat 9.565, llnl
+    9.477. Mean pKsp 9.523, spread 0.088; expected pK_cond = 9.523 - 0.012 = 9.511.
+
+- id: thermo-barite-pk-150c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 302.0, p_psia: 100.0}
+  outputs: {pk: "barite.pk_cond"}
+  expected: {pk: 9.7187}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.75, phreeqc: 9.79, llnl: 9.652}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    150 degC (302 degF), 100 psia. pKsp (barite): wateq4f 9.750, phreeqc.dat 9.790, llnl
+    9.652. Mean pKsp 9.731, spread 0.138; expected pK_cond = 9.731 - 0.012 = 9.719.
+
+- id: thermo-gypsum-pk-25c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}
+  outputs: {pk: "gypsum.pk_cond"}
+  expected: {pk: 4.5417}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 4.581, phreeqc: 4.549, llnl: 4.531}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    25 degC (77 degF), 14.7 psia. pKsp (gypsum): wateq4f 4.581, phreeqc.dat 4.549, llnl
+    4.531 (minteq.v4 4.61). Mean pKsp 4.554, spread 0.050; expected pK_cond = 4.554 - 0.012
+    = 4.542.
+
+- id: thermo-gypsum-pk-60c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 140.0, p_psia: 14.7}
+  outputs: {pk: "gypsum.pk_cond"}
+  expected: {pk: 4.6793}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 4.654, phreeqc: 4.787, llnl: 4.633}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    60 degC (140 degF), 14.7 psia. pKsp (gypsum): wateq4f 4.654, phreeqc.dat 4.787, llnl
+    4.633. Mean pKsp 4.691, spread 0.154; expected pK_cond = 4.691 - 0.012 = 4.679.
+
+- id: thermo-gypsum-pk-100c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  assumed: true
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 212.0, p_psia: 14.7}
+  outputs: {pk: "gypsum.pk_cond"}
+  expected: {pk: 4.9803}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 4.852, phreeqc: 5.248, llnl: 4.877}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    100 degC (212 degF), 14.7 psia. pKsp (gypsum): wateq4f 4.852, phreeqc.dat 5.248, llnl
+    4.877. Mean pKsp 4.992, spread 0.396; expected pK_cond = 4.992 - 0.012 = 4.980. Spread
+    exceeds 0.2: assumed, not scored.
+
+- id: thermo-anhydrite-pk-25c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}
+  outputs: {pk: "anhydrite.pk_cond"}
+  expected: {pk: 4.3297}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 4.361, phreeqc: 4.314, llnl: 4.35}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    25 degC (77 degF), 14.7 psia. pKsp (anhydrite): wateq4f 4.361, phreeqc.dat 4.314, llnl
+    4.350 (minteq.v4 4.36). Mean pKsp 4.342, spread 0.047; expected pK_cond = 4.342 - 0.012
+    = 4.330.
+
+- id: thermo-anhydrite-pk-100c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  assumed: true
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 212.0, p_psia: 14.7}
+  outputs: {pk: "anhydrite.pk_cond"}
+  expected: {pk: 5.426}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 5.322, phreeqc: 5.64, llnl: 5.352}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    100 degC (212 degF), 14.7 psia. pKsp (anhydrite): wateq4f 5.322, phreeqc.dat 5.640, llnl
+    5.352. Mean pKsp 5.438, spread 0.318; expected pK_cond = 5.438 - 0.012 = 5.426. Spread
+    exceeds 0.2: assumed, not scored.
+
+- id: thermo-celestite-pk-25c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  assumed: true
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}
+  outputs: {pk: "celestite.pk_cond"}
+  expected: {pk: 6.3261}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 6.632, phreeqc: 6.658, llnl: 5.724}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    25 degC (77 degF), 14.7 psia. pKsp (celestite): wateq4f 6.632, phreeqc.dat 6.658, llnl
+    5.724 (minteq.v4 6.62). (llnl -analytic -190.63 -0.074552 3905 78.416 60.991). Mean pKsp 6.338,
+    spread 0.934; expected pK_cond = 6.338 - 0.012 = 6.326. Spread exceeds 0.2:
+    assumed, not scored.
+
+- id: thermo-celestite-pk-60c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  assumed: true
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 140.0, p_psia: 14.7}
+  outputs: {pk: "celestite.pk_cond"}
+  expected: {pk: 6.5181}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 6.795, phreeqc: 6.866, llnl: 5.93}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    60 degC (140 degF), 14.7 psia. pKsp (celestite): wateq4f 6.795, phreeqc.dat 6.866, llnl
+    5.930 (llnl -analytic -190.63 -0.074552 3905 78.416 60.991). Mean pKsp 6.530,
+    spread 0.936; expected pK_cond = 6.530 - 0.012 = 6.518. Spread exceeds 0.2:
+    assumed, not scored.
+
+- id: thermo-celestite-pk-100c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  assumed: true
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 212.0, p_psia: 14.7}
+  outputs: {pk: "celestite.pk_cond"}
+  expected: {pk: 6.8610}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 7.161, phreeqc: 7.151, llnl: 6.307}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    100 degC (212 degF), 14.7 psia. pKsp (celestite): wateq4f 7.161, phreeqc.dat 7.151, llnl
+    6.307 (llnl -analytic -190.63 -0.074552 3905 78.416 60.991). Mean pKsp 6.873,
+    spread 0.854; expected pK_cond = 6.873 - 0.012 = 6.861. Spread exceeds 0.2:
+    assumed, not scored.
+
+- id: thermo-halite-pk-25c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 0.02299, cl: 0.035453, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}
+  outputs: {pk: "halite.pk_cond"}
+  expected: {pk: -1.5717}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: -1.582, phreeqc: -1.57, llnl: -1.562983}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    25 degC (77 degF), 14.7 psia. Halite log K (NaCl = Na+ + Cl-): wateq4f 1.582 (log_k only),
+    phreeqc.dat 1.570 (log_k only; its analytic line is commented out), llnl from its analytical
+    expression, which takes precedence over its log_k 1.5855: -101.63 - 0.034761*298.15 +
+    2279.6/298.15 + 42.802*log10(298.15) + 35.602/298.15^2 = 1.562983 (minteq.v4 1.6025,
+    cross-check only). Mean log K = (1.582 + 1.570 + 1.562983) / 3 = 1.571661, so pK =
+    -1.5717 (halite has no I terms in the module).
+
+- id: thermo-calcite-ph-route-k-25c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}
+  outputs: {pk: "calcite.pk_cond"}
+  expected: {pk: 1.8517}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 1.849, phreeqc: 1.881, llnl: 1.825}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    25 degC (77 degF), 14.7 psia. K = log K(CaCO3 + H+ = Ca2+ + HCO3-) = log K(CO3-2 + H+ =
+    HCO3-) + log Ksp(calcite): wateq4f 1.849, phreeqc.dat 1.881, llnl (reaction given
+    directly) 1.825. Mean 1.852, spread 0.056. At 25 degC this is pK2 - pKsp = 10.329 - 8.48
+    = 1.849 (Plummer and Busenberg 1982 values in wateq4f).
+
+- id: thermo-calcite-ph-route-k-60c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, ph: 7.0}}, t_f: 140.0, p_psia: 14.7}
+  outputs: {pk: "calcite.pk_cond"}
+  expected: {pk: 1.3487}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 1.385, phreeqc: 1.341, llnl: 1.32}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    60 degC (140 degF), 14.7 psia. K = log K(CaCO3 + H+ = Ca2+ + HCO3-) = log K(CO3-2 + H+ =
+    HCO3-) + log Ksp(calcite): wateq4f 1.385, phreeqc.dat 1.341, llnl (reaction given
+    directly) 1.320. Mean 1.349, spread 0.065. At 25 degC this is pK2 - pKsp = 10.329 - 8.48
+    = 1.849 (Plummer and Busenberg 1982 values in wateq4f).
+
+- id: thermo-calcite-ph-route-k-100c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  known_gap: "#6047"
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, ph: 7.0}}, t_f: 212.0, p_psia: 14.7}
+  outputs: {pk: "calcite.pk_cond"}
+  expected: {pk: 0.8153}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 0.889, phreeqc: 0.77, llnl: 0.787}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    100 degC (212 degF), 14.7 psia. K = log K(CaCO3 + H+ = Ca2+ + HCO3-) = log K(CO3-2 + H+
+    = HCO3-) + log Ksp(calcite): wateq4f 0.889, phreeqc.dat 0.770, llnl (reaction given
+    directly) 0.787. Mean 0.815, spread 0.119. At 25 degC this is pK2 - pKsp = 10.329 - 8.48
+    = 1.849 (Plummer and Busenberg 1982 values in wateq4f).
+
+- id: thermo-calcite-ph-route-k-150c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  known_gap: "#6047"
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, ph: 7.0}}, t_f: 302.0, p_psia: 100.0}
+  outputs: {pk: "calcite.pk_cond"}
+  expected: {pk: 0.138}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 0.232, phreeqc: 0.063, llnl: 0.119}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    150 degC (302 degF), 100 psia. K = log K(CaCO3 + H+ = Ca2+ + HCO3-) = log K(CO3-2 + H+ =
+    HCO3-) + log Ksp(calcite): wateq4f 0.232, phreeqc.dat 0.063, llnl (reaction given
+    directly) 0.119. Mean 0.138, spread 0.169. At 25 degC this is pK2 - pKsp = 10.329 - 8.48
+    = 1.849 (Plummer and Busenberg 1982 values in wateq4f).
+
+- id: thermo-calcite-co2-route-k-25c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, co2_mole_fraction_gas: 0.01}}, t_f: 77.0, p_psia: 14.7}
+  outputs: {pk: "calcite.pk_cond"}
+  expected: {pk: 7.1385}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 7.138, phreeqc: 7.106, llnl: 7.171}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    25 degC (77 degF), 14.7 psia. K = pKH + pK1 + pKsp - pK2 + log10(14.69595 psia/atm); the PHREEQC
+    gas constants are referenced to 1 atm, log10(14.69595) = 1.167198: wateq4f calcite with
+    PHREEQC carbonate constants 7.138, phreeqc.dat 7.106, llnl (CO2(g) + H2O = H+ + HCO3- and
+    calcite reactions) 7.171. Mean 7.138, spread 0.065. At 25 degC: 1.468 + 6.352 + 8.480 -
+    10.329 + 1.167 = 7.138.
+
+- id: thermo-calcite-co2-route-k-60c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  known_gap: "#6047"
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, co2_mole_fraction_gas: 0.01}}, t_f: 140.0, p_psia: 14.7}
+  outputs: {pk: "calcite.pk_cond"}
+  expected: {pk: 7.8880}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 7.857, phreeqc: 7.901, llnl: 7.907}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    60 degC (140 degF), 14.7 psia. K = pKH + pK1 + pKsp - pK2 + log10(14.69595 psia/atm); the PHREEQC
+    gas constants are referenced to 1 atm, log10(14.69595) = 1.167198: wateq4f calcite with
+    PHREEQC carbonate constants 7.857, phreeqc.dat 7.901, llnl (CO2(g) + H2O = H+ + HCO3- and
+    calcite reactions) 7.907. Mean 7.888, spread 0.051. At 25 degC: 1.468 + 6.352 + 8.480 -
+    10.329 + 1.167 = 7.138.
+
+- id: thermo-calcite-co2-route-k-100c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  known_gap: "#6047"
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, co2_mole_fraction_gas: 0.01}}, t_f: 212.0, p_psia: 14.7}
+  outputs: {pk: "calcite.pk_cond"}
+  expected: {pk: 8.7382}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 8.684, phreeqc: 8.803, llnl: 8.727}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    100 degC (212 degF), 14.7 psia. K = pKH + pK1 + pKsp - pK2 + log10(14.69595 psia/atm); the PHREEQC
+    gas constants are referenced to 1 atm, log10(14.69595) = 1.167198: wateq4f calcite with
+    PHREEQC carbonate constants 8.684, phreeqc.dat 8.803, llnl (CO2(g) + H2O = H+ + HCO3- and
+    calcite reactions) 8.727. Mean 8.738, spread 0.119. At 25 degC: 1.468 + 6.352 + 8.480 -
+    10.329 + 1.167 = 7.138.
+
+- id: thermo-calcite-co2-route-k-150c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  known_gap: "#6047"
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, co2_mole_fraction_gas: 0.01}}, t_f: 302.0, p_psia: 100.0}
+  outputs: {pk: "calcite.pk_cond"}
+  expected: {pk: 9.8418}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.779, phreeqc: 9.946, llnl: 9.801}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    150 degC (302 degF), 100 psia. K = pKH + pK1 + pKsp - pK2 + log10(14.69595 psia/atm); the PHREEQC
+    gas constants are referenced to 1 atm, log10(14.69595) = 1.167198: wateq4f calcite with
+    PHREEQC carbonate constants 9.779, phreeqc.dat 9.946, llnl (CO2(g) + H2O = H+ + HCO3- and
+    calcite reactions) 9.801. Mean 9.842, spread 0.167. At 25 degC: 1.468 + 6.352 + 8.480 -
+    10.329 + 1.167 = 7.138.
+
+- id: thermo-estimated-ph-25c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 77.0, p_psia: 100.0}
+  outputs: {ph: "calcite.details.estimated_ph"}
+  expected: {ph: 5.9900}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 8.987002, phreeqc: 8.987228, llnl: 8.995854}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    25 degC (77 degF), 100 psia, CO2 fraction 0.01 so fCO2 = 1 psia; HCO3 1e-3 mol/L. pH =
+    log10(mHCO3/fCO2) + pKH + pK1 + log10(14.69595 psia/atm) (PHREEQC gas constants are
+    referenced to 1 atm; log10(14.69595) = 1.167198). Each database evaluated with its
+    analytical expressions at T = 298.15 K: wateq4f log K(CO3-2 + 2H+ = CO2) - log K(CO3-2 + H+ =
+    HCO3-) - log K(CO2(g) = CO2, wateq4f expression) + 1.167198 = 8.987002; phreeqc.dat the same
+    aqueous terms with its own CO2(g) expression = 8.987228; llnl 1.167198 - log K(CO2(g) +
+    H2O = H+ + HCO3-) = 8.995854. Mean of the three = (8.987002 + 8.987228 + 8.995854) / 3 =
+    8.990028; pH = 8.990028 - 3 = 5.990028. Activity corrections at I = 5e-4 are about 0.01.
+
+- id: thermo-estimated-ph-60c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 140.0, p_psia: 100.0}
+  outputs: {ph: "calcite.details.estimated_ph"}
+  expected: {ph: 6.2368}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.241483, phreeqc: 9.241462, llnl: 9.227335}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    60 degC (140 degF), 100 psia, CO2 fraction 0.01 so fCO2 = 1 psia; HCO3 1e-3 mol/L. pH =
+    log10(mHCO3/fCO2) + pKH + pK1 + log10(14.69595 psia/atm) (PHREEQC gas constants are
+    referenced to 1 atm; log10(14.69595) = 1.167198). Each database evaluated with its
+    analytical expressions at T = 333.15 K: wateq4f log K(CO3-2 + 2H+ = CO2) - log K(CO3-2 + H+ =
+    HCO3-) - log K(CO2(g) = CO2, wateq4f expression) + 1.167198 = 9.241483; phreeqc.dat the same
+    aqueous terms with its own CO2(g) expression = 9.241462; llnl 1.167198 - log K(CO2(g) +
+    H2O = H+ + HCO3-) = 9.227335. Mean of the three = (9.241483 + 9.241462 + 9.227335) / 3 =
+    9.236760; pH = 9.236760 - 3 = 6.236760. Activity corrections at I = 5e-4 are about 0.01.
+
+- id: thermo-estimated-ph-100c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  known_gap: "#6047"
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 212.0, p_psia: 100.0}
+  outputs: {ph: "calcite.details.estimated_ph"}
+  expected: {ph: 6.5533}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.572970, phreeqc: 9.573028, llnl: 9.513926}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    100 degC (212 degF), 100 psia, CO2 fraction 0.01 so fCO2 = 1 psia; HCO3 1e-3 mol/L. pH =
+    log10(mHCO3/fCO2) + pKH + pK1 + log10(14.69595 psia/atm) (PHREEQC gas constants are
+    referenced to 1 atm; log10(14.69595) = 1.167198). Each database evaluated with its
+    analytical expressions at T = 373.15 K: wateq4f log K(CO3-2 + 2H+ = CO2) - log K(CO3-2 + H+ =
+    HCO3-) - log K(CO2(g) = CO2, wateq4f expression) + 1.167198 = 9.572970; phreeqc.dat the same
+    aqueous terms with its own CO2(g) expression = 9.573028; llnl 1.167198 - log K(CO2(g) +
+    H2O = H+ + HCO3-) = 9.513926. Mean of the three = (9.572970 + 9.573028 + 9.513926) / 3 =
+    9.553308; pH = 9.553308 - 3 = 6.553308. Activity corrections at I = 5e-4 are about 0.01.
+
+- id: thermo-estimated-ph-150c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  known_gap: "#6047"
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 302.0, p_psia: 100.0}
+  outputs: {ph: "calcite.details.estimated_ph"}
+  expected: {ph: 6.9798}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 10.010136, phreeqc: 10.009089, llnl: 9.920208}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    150 degC (302 degF), 100 psia, CO2 fraction 0.01 so fCO2 = 1 psia; HCO3 1e-3 mol/L. pH =
+    log10(mHCO3/fCO2) + pKH + pK1 + log10(14.69595 psia/atm) (PHREEQC gas constants are
+    referenced to 1 atm; log10(14.69595) = 1.167198). Each database evaluated with its
+    analytical expressions at T = 423.15 K: wateq4f log K(CO3-2 + 2H+ = CO2) - log K(CO3-2 + H+ =
+    HCO3-) - log K(CO2(g) = CO2, wateq4f expression) + 1.167198 = 10.010136; phreeqc.dat the same
+    aqueous terms with its own CO2(g) expression = 10.009089; llnl 1.167198 - log K(CO2(g) +
+    H2O = H+ + HCO3-) = 9.920208. Mean of the three = (10.010136 + 10.009089 + 9.920208) / 3 =
+    9.979811; pH = 9.979811 - 3 = 6.979811. Activity corrections at I = 5e-4 are about 0.01.
+
+- id: thermo-anhydrite-pk-150c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  assumed: true
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 302.0, p_psia: 100.0}
+  outputs: {pk: "anhydrite.pk_cond"}
+  expected: {pk: 6.4043}
+  tolerance: {abs: 0.2}
+  databases: {wateq4f: 6.39, phreeqc: 6.629, llnl: 6.23}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
+  source:
+    type: published_table
+    ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
+  hand_calculation: >-
+    150 degC (302 degF), 100 psia. pKsp (anhydrite): wateq4f 6.390, phreeqc.dat 6.629, llnl
+    6.230. Mean 6.416, spread 0.399; expected pK_cond = 6.416 - 0.012 = 6.404. Spread
+    exceeds 0.2: assumed, not scored.
+
+
+# ===========================================================================
+# Saturated NaCl brine: SI must be 0 at saturation
+# ===========================================================================
+- id: sat-halite-saturated-brine-25c
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  known_gap: "#6048"
+  call: digitalmodel.production_chemistry.scale_si:saturation_indices
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 124540.0, cl: 192054.0, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}
+  outputs: {si: "halite.si"}
+  expected: {si: 0.0}
+  tolerance: {abs: 0.05}
+  units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", si: "-"}
+  source:
+    type: published_table
+    ref: "NaCl solubility at 25 degC: 35.96 g per 100 g water = 6.15 mol/kg, 26.45 wt % (NIST Standard Reference Data / J. Phys. Chem. Ref. Data solubility compilations; IUPAC-NIST Solubility Data Series); halite log K 1.57-1.60 (USGS PHREEQC databases)"
+  hand_calculation: >-
+    A brine in equilibrium with halite has SI = 0 by definition. Saturated NaCl at 25 degC:
+    6.153 mol/kg, 26.45 wt %; with a solution density of 1.197 g/mL, NaCl = 316.6 g/L, Na =
+    124540 mg/L and Cl = 192054 mg/L. Thermodynamic check: mean activity coefficient of NaCl
+    at saturation is about 1.0, so log10(m^2) = 2 log10(6.153) = 1.578 = log K 1.57-1.60.
+    Any density from 1.19 to 1.21 g/mL changes the mg/L inputs by under 1 %, or 0.009 in SI.
+    The module's halite constant (pK -1.576) is molal, but it is applied to mol/L (5.417
+    mol/L here), giving SI = 2 log10(5.417) - 1.576 = -0.109.
+
+
+# ===========================================================================
+# Brine mixing (ideal volumetric; hydrogen-ion concentration mixes linearly)
+# ===========================================================================
+- id: mix-half-barium
+  function: digitalmodel.production_chemistry.scale_si:mix_brines
+  call: digitalmodel.production_chemistry.scale_si:mix_brines
+  kwargs: {brine_a: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 30000.0, cl: 46000.0, ba: 200.0, ca: 2000.0, ph: 7.0, co2_mole_fraction_gas: 0.05}}, brine_b: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 10781.0, cl: 19353.0, so4: 2800.0, ca: 412.0, ph: 5.0, co2_mole_fraction_gas: 0.01}}, fraction_b: 0.5}
+  outputs: {ba: "ba"}
+  expected: {ba: 100.0}
+  tolerance: {rel: 1.0e-09}
+  units: {brine_a: "mg/L, pH, mole fraction", brine_b: "mg/L, pH, mole fraction", fraction_b: "-", ba: "mg/L"}
+  source:
+    type: hand_calculation
+    ref: "Ideal volumetric mixing (mass balance), as documented in mix_brines; pH from mixed [H+] = sum f_i 10^-pH_i"
+  hand_calculation: >-
+    Ba: 0.5 x 200 + 0.5 x 0 = 100 mg/L.
+
+- id: mix-half-sulfate
+  function: digitalmodel.production_chemistry.scale_si:mix_brines
+  call: digitalmodel.production_chemistry.scale_si:mix_brines
+  kwargs: {brine_a: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 30000.0, cl: 46000.0, ba: 200.0, ca: 2000.0, ph: 7.0, co2_mole_fraction_gas: 0.05}}, brine_b: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 10781.0, cl: 19353.0, so4: 2800.0, ca: 412.0, ph: 5.0, co2_mole_fraction_gas: 0.01}}, fraction_b: 0.5}
+  outputs: {so4: "so4"}
+  expected: {so4: 1400.0}
+  tolerance: {rel: 1.0e-09}
+  units: {brine_a: "mg/L, pH, mole fraction", brine_b: "mg/L, pH, mole fraction", fraction_b: "-", so4: "mg/L"}
+  source:
+    type: hand_calculation
+    ref: "Ideal volumetric mixing (mass balance), as documented in mix_brines; pH from mixed [H+] = sum f_i 10^-pH_i"
+  hand_calculation: >-
+    SO4: 0.5 x 0 + 0.5 x 2800 = 1400 mg/L.
+
+- id: mix-half-ph
+  function: digitalmodel.production_chemistry.scale_si:mix_brines
+  call: digitalmodel.production_chemistry.scale_si:mix_brines
+  kwargs: {brine_a: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 30000.0, cl: 46000.0, ba: 200.0, ca: 2000.0, ph: 7.0, co2_mole_fraction_gas: 0.05}}, brine_b: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 10781.0, cl: 19353.0, so4: 2800.0, ca: 412.0, ph: 5.0, co2_mole_fraction_gas: 0.01}}, fraction_b: 0.5}
+  outputs: {ph: "ph"}
+  expected: {ph: 5.296708621881338}
+  tolerance: {rel: 1.0e-09}
+  units: {brine_a: "mg/L, pH, mole fraction", brine_b: "mg/L, pH, mole fraction", fraction_b: "-", ph: "pH"}
+  source:
+    type: hand_calculation
+    ref: "Ideal volumetric mixing (mass balance), as documented in mix_brines; pH from mixed [H+] = sum f_i 10^-pH_i"
+  hand_calculation: >-
+    [H+] = 0.5 x 1e-7 + 0.5 x 1e-5 = 5.05e-6; pH = -log10(5.05e-6) = 5.29671.
+
+- id: mix-quarter-ph
+  function: digitalmodel.production_chemistry.scale_si:mix_brines
+  call: digitalmodel.production_chemistry.scale_si:mix_brines
+  kwargs: {brine_a: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 30000.0, cl: 46000.0, ba: 200.0, ca: 2000.0, ph: 7.0, co2_mole_fraction_gas: 0.05}}, brine_b: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 10781.0, cl: 19353.0, so4: 2800.0, ca: 412.0, ph: 5.0, co2_mole_fraction_gas: 0.01}}, fraction_b: 0.25}
+  outputs: {ph: "ph"}
+  expected: {ph: 5.5892227666227905}
+  tolerance: {rel: 1.0e-09}
+  units: {brine_a: "mg/L, pH, mole fraction", brine_b: "mg/L, pH, mole fraction", fraction_b: "-", ph: "pH"}
+  source:
+    type: hand_calculation
+    ref: "Ideal volumetric mixing (mass balance), as documented in mix_brines; pH from mixed [H+] = sum f_i 10^-pH_i"
+  hand_calculation: >-
+    [H+] = 0.75 x 1e-7 + 0.25 x 1e-5 = 2.575e-6; pH = 5.58922.
+
+- id: mix-quarter-co2-fraction
+  function: digitalmodel.production_chemistry.scale_si:mix_brines
+  call: digitalmodel.production_chemistry.scale_si:mix_brines
+  kwargs: {brine_a: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 30000.0, cl: 46000.0, ba: 200.0, ca: 2000.0, ph: 7.0, co2_mole_fraction_gas: 0.05}}, brine_b: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 10781.0, cl: 19353.0, so4: 2800.0, ca: 412.0, ph: 5.0, co2_mole_fraction_gas: 0.01}}, fraction_b: 0.25}
+  outputs: {y: "co2_mole_fraction_gas"}
+  expected: {y: 0.04}
+  tolerance: {rel: 1.0e-09}
+  units: {brine_a: "mg/L, pH, mole fraction", brine_b: "mg/L, pH, mole fraction", fraction_b: "-", y: "-"}
+  source:
+    type: hand_calculation
+    ref: "Ideal volumetric mixing (mass balance), as documented in mix_brines; pH from mixed [H+] = sum f_i 10^-pH_i"
+  hand_calculation: >-
+    0.75 x 0.05 + 0.25 x 0.01 = 0.040.
+
+- id: mix-zero-fraction-keeps-a
+  function: digitalmodel.production_chemistry.scale_si:mix_brines
+  call: digitalmodel.production_chemistry.scale_si:mix_brines
+  kwargs: {brine_a: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 30000.0, cl: 46000.0, ba: 200.0, ca: 2000.0, ph: 7.0, co2_mole_fraction_gas: 0.05}}, brine_b: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 10781.0, cl: 19353.0, so4: 2800.0, ca: 412.0, ph: 5.0, co2_mole_fraction_gas: 0.01}}, fraction_b: 0.0}
+  outputs: {ph: "ph"}
+  expected: {ph: 7.0}
+  tolerance: {rel: 1.0e-09}
+  units: {brine_a: "mg/L, pH, mole fraction", brine_b: "mg/L, pH, mole fraction", fraction_b: "-", ph: "pH"}
+  source:
+    type: hand_calculation
+    ref: "Ideal volumetric mixing (mass balance), as documented in mix_brines; pH from mixed [H+] = sum f_i 10^-pH_i"
+  hand_calculation: >-
+    fraction_b = 0 returns brine A: pH 7.0.
+
+- id: mix-numpy-int64-fraction-one
+  function: digitalmodel.production_chemistry.scale_si:mix_brines
+  call: digitalmodel.production_chemistry.scale_si:mix_brines
+  kwargs: {brine_a: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 30000.0, cl: 46000.0, ba: 200.0, ca: 2000.0, ph: 7.0, co2_mole_fraction_gas: 0.05}}, brine_b: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 10781.0, cl: 19353.0, so4: 2800.0, ca: 412.0, ph: 5.0, co2_mole_fraction_gas: 0.01}}, fraction_b: {new: "numpy:int64", args: [1]}}
+  outputs: {ph: "ph"}
+  expected: {ph: 5.0}
+  tolerance: {abs: 1.0e-12}
+  units: {brine_a: "mg/L, pH, mole fraction", brine_b: "mg/L, pH, mole fraction", fraction_b: "-", ph: "pH"}
+  source:
+    type: hand_calculation
+    ref: "Ideal volumetric mixing"
+  hand_calculation: >-
+    fraction_b = numpy.int64(1) is all brine B: pH = -log10(1e-5) = 5.0.
+
+- id: mix-sweep-barite-half
+  function: digitalmodel.production_chemistry.scale_si:mixing_sweep
+  call: digitalmodel.production_chemistry.scale_si:mixing_sweep
+  kwargs: {brine_a: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 30000.0, cl: 46000.0, ba: 200.0, ca: 2000.0, ph: 7.0, co2_mole_fraction_gas: 0.05}}, brine_b: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 10781.0, cl: 19353.0, so4: 2800.0, ca: 412.0, ph: 5.0, co2_mole_fraction_gas: 0.01}}, fractions: [0.0, 0.5, 1.0], t_f: 77.0, p_psia: 14.7, coefficients: {barite: {new: "digitalmodel.production_chemistry.scale_si:CorrelationCoefficients", kwargs: {a0: 9.97}}}}
+  outputs: {si: "si_barite.1"}
+  expected: {si: 4.995829520667234}
+  tolerance: {abs: 1.0e-09}
+  units: {brine_a: "mg/L, pH, mole fraction", brine_b: "mg/L, pH, mole fraction", fractions: "-", t_f: "degF", p_psia: "psia", coefficients: "-", si: "-"}
+  source:
+    type: hand_calculation
+    ref: "Oddo and Tomson (1994) SI form with a constant pK_cond = 9.97; ideal mixing"
+  hand_calculation: >-
+    At fraction 0.5: Ba 100 mg/L = 7.28189e-4 mol/L, SO4 1400 mg/L = 1.457422e-2 mol/L;
+    log10 IAP = -4.974170; SI = -4.974170 + 9.97 = 4.995830.
+
+- id: mix-profile-dsi-user-slope
+  function: digitalmodel.production_chemistry.scale_si:si_profile
+  call: digitalmodel.production_chemistry.scale_si:si_profile
+  kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 13.7327, so4: 96.06, ph: 7.0}}, tp_profile: [[200.0, 5000.0], [100.0, 500.0]], coefficients: {barite: {new: "digitalmodel.production_chemistry.scale_si:CorrelationCoefficients", kwargs: {a0: 10.0, a_t: -0.01}}}}
+  outputs: {dsi: "dsi_barite.1"}
+  expected: {dsi: 1.0}
+  tolerance: {abs: 1.0e-09}
+  units: {brine: "mg/L", tp_profile: "degF, psia", coefficients: "-", dsi: "-"}
+  source:
+    type: hand_calculation
+    ref: "si_profile docstring: dsi = SI(step) - SI(first step), composition fixed"
+  hand_calculation: >-
+    pK_cond = 10 - 0.01 T; IAP fixed, so dSI = -0.01 x (100 - 200) = +1.0 from bottomhole
+    (200 degF) to wellhead (100 degF).
+
+
+# ===========================================================================
+# Unusual inputs: zero, NaN, out of range (scale SI)
+# ===========================================================================
+- id: unusual-si-absent-ion-is-nan
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  adapter: call_check
+  inputs: {call: "digitalmodel.production_chemistry.scale_si:saturation_indices", kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 400.0, hco3: 300.0, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}, path: "barite.si"}
+  expected: {raises: "none", is_nan: true}
+  units: {call: "-", kwargs: "-", path: "-", raises: "-", is_nan: "-"}
+  source:
+    type: hand_calculation
+    ref: "saturation_indices docstring"
+  hand_calculation: >-
+    No barium: IAP = 0, log10(0) is undefined; the documented result is si = NaN (family not
+    applicable), not an exception.
+
+- id: unusual-si-zero-pressure-refused
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  adapter: call_check
+  inputs: {call: "digitalmodel.production_chemistry.scale_si:saturation_indices", kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 400.0, hco3: 300.0, ph: 7.0}}, t_f: 77.0, p_psia: 0.0}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", path: "-", raises: "-", is_nan: "-"}
+  source:
+    type: hand_calculation
+    ref: "saturation_indices input check (p_psia > 0)"
+  hand_calculation: >-
+    p_psia = 0 is not a physical absolute pressure (and fCO2 would be 0): the function
+    documents p_psia > 0 and must raise.
+
+- id: unusual-brine-negative-ion-refused
+  function: digitalmodel.production_chemistry.scale_si:BrineComposition
+  adapter: call_check
+  inputs: {call: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: -1.0}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", path: "-", raises: "-", is_nan: "-"}
+  source:
+    type: hand_calculation
+    ref: "BrineComposition input check"
+  hand_calculation: >-
+    A negative concentration is not physical; BrineComposition documents >= 0 and must
+    raise.
+
+- id: unusual-mix-nan-fraction-refused
+  function: digitalmodel.production_chemistry.scale_si:mix_brines
+  adapter: call_check
+  inputs: {call: "digitalmodel.production_chemistry.scale_si:mix_brines", kwargs: {brine_a: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 1.0}}, brine_b: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 2.0}}, fraction_b: .nan}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", path: "-", raises: "-", is_nan: "-"}
+  source:
+    type: hand_calculation
+    ref: "mix_brines input check (0 <= fraction_b <= 1)"
+  hand_calculation: >-
+    A NaN volume fraction is outside [0, 1] and must be refused.
+
+- id: unusual-mix-fraction-above-one-refused
+  function: digitalmodel.production_chemistry.scale_si:mix_brines
+  adapter: call_check
+  inputs: {call: "digitalmodel.production_chemistry.scale_si:mix_brines", kwargs: {brine_a: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 1.0}}, brine_b: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 2.0}}, fraction_b: 1.5}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", path: "-", raises: "-", is_nan: "-"}
+  source:
+    type: hand_calculation
+    ref: "mix_brines input check"
+  hand_calculation: >-
+    A volume fraction of 1.5 is outside [0, 1] and must be refused.
+
+- id: unusual-si-nan-temperature-refused
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  adapter: call_check
+  inputs: {call: "digitalmodel.production_chemistry.scale_si:saturation_indices", kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 1.0, so4: 1000.0, ca: 400.0, hco3: 300.0, ph: 7.0}}, t_f: .nan, p_psia: 14.7}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", path: "-", raises: "-", is_nan: "-"}
+  source:
+    type: hand_calculation
+    ref: "Module input contract (p_psia > 0, concentrations >= 0, 0 <= CO2 fraction <= 1 are already refused)"
+  hand_calculation: >-
+    t_f = NaN is not a measurement. The module returns si = NaN, which is the same signal it
+    uses for 'ion absent, family not applicable', so a NaN input reads as 'no scale'
+    downstream. Like p_psia <= 0 and negative concentrations, it must be refused.
+
+- id: unusual-si-nan-pressure-refused
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  adapter: call_check
+  inputs: {call: "digitalmodel.production_chemistry.scale_si:saturation_indices", kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 1.0, so4: 1000.0, ca: 400.0, hco3: 300.0, ph: 7.0}}, t_f: 77.0, p_psia: .nan}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", path: "-", raises: "-", is_nan: "-"}
+  source:
+    type: hand_calculation
+    ref: "Module input contract (p_psia > 0, concentrations >= 0, 0 <= CO2 fraction <= 1 are already refused)"
+  hand_calculation: >-
+    p_psia = NaN (passes the p_psia <= 0 check because NaN <= 0 is false) is not a
+    measurement. The module returns si = NaN, which is the same signal it uses for 'ion
+    absent, family not applicable', so a NaN input reads as 'no scale' downstream. Like
+    p_psia <= 0 and negative concentrations, it must be refused.
+
+- id: unusual-si-nan-ph-refused
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  adapter: call_check
+  inputs: {call: "digitalmodel.production_chemistry.scale_si:saturation_indices", kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 400.0, hco3: 300.0, ph: .nan}}, t_f: 77.0, p_psia: 14.7}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", path: "-", raises: "-", is_nan: "-"}
+  source:
+    type: hand_calculation
+    ref: "Module input contract (p_psia > 0, concentrations >= 0, 0 <= CO2 fraction <= 1 are already refused)"
+  hand_calculation: >-
+    pH = NaN is not a measurement. The module returns si = NaN, which is the same signal it
+    uses for 'ion absent, family not applicable', so a NaN input reads as 'no scale'
+    downstream. Like p_psia <= 0 and negative concentrations, it must be refused.
+
+- id: unusual-brine-nan-ion-refused
+  function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  adapter: call_check
+  inputs: {call: "digitalmodel.production_chemistry.scale_si:saturation_indices", kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: .nan, so4: 1000.0, hco3: 300.0, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", path: "-", raises: "-", is_nan: "-"}
+  source:
+    type: hand_calculation
+    ref: "Module input contract (p_psia > 0, concentrations >= 0, 0 <= CO2 fraction <= 1 are already refused)"
+  hand_calculation: >-
+    Ca = NaN (passes the >= 0 check because NaN < 0 is false) is not a measurement. The
+    module returns si = NaN, which is the same signal it uses for 'ion absent, family not
+    applicable', so a NaN input reads as 'no scale' downstream. Like p_psia <= 0 and
+    negative concentrations, it must be refused.
+
+
+# ===========================================================================
+# H2S partial pressure and the NACE MR0175 sour-service screen
+# ===========================================================================
+- id: sour-pp-100ppm-1000psia
+  function: digitalmodel.well.tubulars.casing_design:h2s_partial_pressure_psia
+  call: digitalmodel.well.tubulars.casing_design:h2s_partial_pressure_psia
+  kwargs: {h2s_ppm: 100.0, total_pressure_psia: 1000.0}
+  outputs: {pp: ""}
+  expected: {pp: 0.1}
+  tolerance: {rel: 1.0e-12, abs: 1.0e-15}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", pp: "psia"}
+  source:
+    type: hand_calculation
+    ref: "Dalton's law, pH2S = y_H2S x P (definition used by NACE MR0175 / ISO 15156-2)"
+  hand_calculation: >-
+    100e-6 x 1000 psia = 0.100 psia.
+
+- id: sour-pp-numpy-int
+  function: digitalmodel.well.tubulars.casing_design:h2s_partial_pressure_psia
+  call: digitalmodel.well.tubulars.casing_design:h2s_partial_pressure_psia
+  kwargs: {h2s_ppm: {new: "numpy:int64", args: [100]}, total_pressure_psia: {new: "numpy:int64", args: [1000]}}
+  outputs: {pp: ""}
+  expected: {pp: 0.1}
+  tolerance: {rel: 1.0e-12, abs: 1.0e-15}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", pp: "psia"}
+  source:
+    type: hand_calculation
+    ref: "Dalton's law, pH2S = y_H2S x P (definition used by NACE MR0175 / ISO 15156-2)"
+  hand_calculation: >-
+    NumPy int64 inputs: 100e-6 x 1000 = 0.100 psia.
+
+- id: sour-pp-zero-h2s
+  function: digitalmodel.well.tubulars.casing_design:h2s_partial_pressure_psia
+  call: digitalmodel.well.tubulars.casing_design:h2s_partial_pressure_psia
+  kwargs: {h2s_ppm: 0.0, total_pressure_psia: 5000.0}
+  outputs: {pp: ""}
+  expected: {pp: 0.0}
+  tolerance: {rel: 1.0e-12, abs: 1.0e-15}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", pp: "psia"}
+  source:
+    type: hand_calculation
+    ref: "Dalton's law, pH2S = y_H2S x P (definition used by NACE MR0175 / ISO 15156-2)"
+  hand_calculation: >-
+    0 ppm gives 0 psia.
+
+- id: sour-pp-15pct-200psia
+  function: digitalmodel.well.tubulars.casing_design:h2s_partial_pressure_psia
+  call: digitalmodel.well.tubulars.casing_design:h2s_partial_pressure_psia
+  kwargs: {h2s_ppm: 150000.0, total_pressure_psia: 200.0}
+  outputs: {pp: ""}
+  expected: {pp: 30.0}
+  tolerance: {rel: 1.0e-12, abs: 1.0e-15}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", pp: "psia"}
+  source:
+    type: hand_calculation
+    ref: "Dalton's law, pH2S = y_H2S x P (definition used by NACE MR0175 / ISO 15156-2)"
+  hand_calculation: >-
+    15 mol % H2S at 200 psia: 0.15 x 200 = 30 psia.
+
+- id: sour-gas-0p1psia-1000psia
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  call: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  kwargs: {h2s_ppm: 100.0, total_pressure_psia: 1000.0, well_type: "gas"}
+  outputs: {sour: "is_sour"}
+  expected: {sour: true}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
+  source:
+    type: standard
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
+  hand_calculation: >-
+    pH2S = 0.10 psia > 0.05 and P = 1000 psia >= 65 psia: sour.
+
+- id: sour-gas-0p04psia-1000psia
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  call: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  kwargs: {h2s_ppm: 40.0, total_pressure_psia: 1000.0, well_type: "gas"}
+  outputs: {sour: "is_sour"}
+  expected: {sour: false}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
+  source:
+    type: standard
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
+  hand_calculation: >-
+    pH2S = 0.04 psia, below 0.05 psia (0.276 kPa, also below the 0.3 kPa ISO 15156-2 value):
+    not sour.
+
+- id: sour-gas-60psia-total
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  call: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  kwargs: {h2s_ppm: 10000.0, total_pressure_psia: 60.0, well_type: "gas"}
+  outputs: {sour: "is_sour"}
+  expected: {sour: false}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
+  source:
+    type: standard
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
+  hand_calculation: >-
+    1 % H2S at 60 psia: pH2S = 0.60 psia but total pressure below 65 psia, outside MR0175-97
+    scope: not sour.
+
+- id: sour-gas-at-65psia-total
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  known_gap: "#6050"
+  call: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  kwargs: {h2s_ppm: 10000.0, total_pressure_psia: 65.0, well_type: "gas"}
+  outputs: {sour: "is_sour"}
+  expected: {sour: true}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
+  source:
+    type: standard
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
+  hand_calculation: >-
+    1 % H2S at exactly 65 psia: pH2S = 10000 x 65 / 1e6 = 0.65 psia > 0.05 psia, and P = 65
+    psia satisfies P >= 65 psia (MR0175-97, 1997 edition, clause 1.3.1.1): sour. Only P < 65
+    psia is outside scope in that edition.
+
+- id: sour-oil-300psia
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  call: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  kwargs: {h2s_ppm: 1000.0, total_pressure_psia: 300.0, well_type: "oil"}
+  outputs: {sour: "is_sour"}
+  expected: {sour: true}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
+  source:
+    type: standard
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
+  hand_calculation: >-
+    Oil system above 265 psia: the sour-crude exemption no longer applies (1.3.1.2 refers
+    back to 1.3.1.1); pH2S = 0.30 psia > 0.05 and 300 >= 65: sour.
+
+- id: sour-oil-200psia-exempt
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  assumed: true
+  call: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  kwargs: {h2s_ppm: 1000.0, total_pressure_psia: 200.0, well_type: "oil"}
+  outputs: {sour: "is_sour"}
+  expected: {sour: false}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
+  source:
+    type: standard
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
+  hand_calculation: >-
+    Oil system, 1000 ppm H2S, total_pressure_psia = 200 taken as the surface operating
+    pressure: pH2S = 1000 x 200 / 1e6 = 0.200 psia (<= 10 psia), H2S 0.1 mol % (<= 15 %),
+    200 <= 265 psia. The clause 1.3.1.2 exclusion also needs GOR <= 5,000 scf/bbl, a
+    crude oil or crude-water-gas fluid and satisfactory operating history with standard
+    equipment. The fixture assumes all three, but the API receives none of them: at GOR
+    6,000 scf/bbl it returns the same false. The expected false is therefore not
+    established by the inputs: assumed, not scored. A false verdict means outside the
+    1997 scope only; it does not establish SSC-safe service.
+
+- id: sour-oil-at-265psia-exempt
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  assumed: true
+  call: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  kwargs: {h2s_ppm: 1000.0, total_pressure_psia: 265.0, well_type: "oil"}
+  outputs: {sour: "is_sour"}
+  expected: {sour: false}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
+  source:
+    type: standard
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
+  hand_calculation: >-
+    Oil system, 1000 ppm H2S, total_pressure_psia = 265 taken as the surface operating
+    pressure: pH2S = 1000 x 265 / 1e6 = 0.265 psia (<= 10 psia), H2S 0.1 mol % (<= 15 %),
+    265 <= 265 psia. The clause 1.3.1.2 exclusion also needs GOR <= 5,000 scf/bbl, a
+    crude oil or crude-water-gas fluid and satisfactory operating history with standard
+    equipment. The fixture assumes all three, but the API receives none of them: at GOR
+    6,000 scf/bbl it returns the same false. The expected false is therefore not
+    established by the inputs: assumed, not scored. A false verdict means outside the
+    1997 scope only; it does not establish SSC-safe service.
+
+- id: sour-gas-grades-no-temperature
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  assumed: true
+  call: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  kwargs: {h2s_ppm: 100.0, total_pressure_psia: 1000.0, well_type: "gas"}
+  outputs: {grades: "acceptable_grades"}
+  expected: {grades: "C90,H40,J55,K55,L80,M65,T95"}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", grades: "-"}
+  source:
+    type: standard
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
+  hand_calculation: >-
+    Sour, no service temperature: only grades acceptable at all temperatures (ISO 15156-2
+    Table A.3, all-temperature row: H40, J55, K55, M65, L80 type 1, C90 type 1, T95 type 1),
+    sorted.
+
+- id: sour-oil-200psia-20pct-h2s
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  assumed: true
+  call: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  kwargs: {h2s_ppm: 200000.0, total_pressure_psia: 200.0, well_type: "oil"}
+  outputs: {sour: "is_sour"}
+  expected: {sour: true}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
+  source:
+    type: standard
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
+  hand_calculation: >-
+    Oil system at 200 psia with 20 % H2S: pH2S = 40 psia exceeds the 10 psia (0.07 MPa)
+    maximum and 20 % exceeds the 15 % maximum of the MR0175-97 1.3.1.2 exemption, so the
+    exemption does not apply and 1.3.1.1 governs: sour. (The 10 psia and 15 % conditions are
+    confirmed from one source only.)
+
+- id: sour-gas-0p3kpa-iso15156
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  assumed: true
+  call: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  kwargs: {h2s_ppm: 45.0, total_pressure_psia: 1000.0, well_type: "gas"}
+  outputs: {sour: "is_sour"}
+  expected: {sour: true}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
+  source:
+    type: standard
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
+  hand_calculation: >-
+    pH2S = 0.045 psia = 0.310 kPa >= 0.3 kPa: SSC-resistant steel required under ISO 15156-2
+    (threshold 0.3 kPa); MR0175-97 used > 0.05 psia (0.345 kPa). Editions disagree in this
+    band: assumed.
+
+- id: sour-grade-p110-80c
+  function: digitalmodel.well.tubulars.casing_design:grade_sour_ok
+  assumed: true
+  call: digitalmodel.well.tubulars.casing_design:grade_sour_ok
+  kwargs: {grade_name: "P110", service_temp_f: 176.0}
+  outputs: {ok: ""}
+  expected: {ok: true}
+  units: {grade_name: "-", service_temp_f: "degF", ok: "-"}
+  source:
+    type: standard
+    ref: "ANSI/NACE MR0175/ISO 15156-2 Table A.3 (casing and tubing grade minimum temperatures, values only); not confirmed from two public sources"
+  hand_calculation: >-
+    P110 is acceptable at >= 80 degC (175 degF); 176 degF qualifies.
+
+- id: sour-grade-q125-below-107c
+  function: digitalmodel.well.tubulars.casing_design:grade_sour_ok
+  assumed: true
+  call: digitalmodel.well.tubulars.casing_design:grade_sour_ok
+  kwargs: {grade_name: "Q125", service_temp_f: 220.0}
+  outputs: {ok: ""}
+  expected: {ok: false}
+  units: {grade_name: "-", service_temp_f: "degF", ok: "-"}
+  source:
+    type: standard
+    ref: "ANSI/NACE MR0175/ISO 15156-2 Table A.3 (casing and tubing grade minimum temperatures, values only); not confirmed from two public sources"
+  hand_calculation: >-
+    Q125 needs >= 107 degC (225 degF); 220 degF does not qualify.
+
+- id: sour-grade-l80-any
+  function: digitalmodel.well.tubulars.casing_design:grade_sour_ok
+  assumed: true
+  call: digitalmodel.well.tubulars.casing_design:grade_sour_ok
+  kwargs: {grade_name: "l80", service_temp_f: 40.0}
+  outputs: {ok: ""}
+  expected: {ok: true}
+  units: {grade_name: "-", service_temp_f: "degF", ok: "-"}
+  source:
+    type: standard
+    ref: "ANSI/NACE MR0175/ISO 15156-2 Table A.3 (casing and tubing grade minimum temperatures, values only); not confirmed from two public sources"
+  hand_calculation: >-
+    L80 type 1 is acceptable at all temperatures (lower-case name normalised).
+
+- id: sour-nan-h2s-refused
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  adapter: call_check
+  inputs: {call: "digitalmodel.well.tubulars.casing_design:sour_service_screen", kwargs: {h2s_ppm: .nan, total_pressure_psia: 1000.0}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", path: "-", raises: "-", is_nan: "-"}
+  source:
+    type: hand_calculation
+    ref: "Module input contract"
+  hand_calculation: >-
+    NaN H2S content must be refused, not screened as 'not sour'.
+
+- id: sour-negative-pressure-refused
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  adapter: call_check
+  inputs: {call: "digitalmodel.well.tubulars.casing_design:sour_service_screen", kwargs: {h2s_ppm: 100.0, total_pressure_psia: -14.7}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", path: "-", raises: "-", is_nan: "-"}
+  source:
+    type: hand_calculation
+    ref: "Module input contract"
+  hand_calculation: >-
+    A negative absolute pressure must be refused.
+
+- id: sour-bad-well-type-refused
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  adapter: call_check
+  inputs: {call: "digitalmodel.well.tubulars.casing_design:sour_service_screen", kwargs: {h2s_ppm: 100.0, total_pressure_psia: 1000.0, well_type: "water"}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", path: "-", raises: "-", is_nan: "-"}
+  source:
+    type: hand_calculation
+    ref: "Module input contract"
+  hand_calculation: >-
+    Only gas and oil systems are defined; another type must be refused.
+
+
+# ===========================================================================
+# CO2 corrosion rate, de Waard-Milliams form documented in the module
+# log10 V = 5.8 - 1710/T + 0.67 log10 pCO2 (V mm/y, T K, pCO2 bar). The constants
+# could not be confirmed from two public sources (secondary sources print 1710
+# or 1780), so absolute-rate cases are assumed; the scored cases check only
+# properties that hold for any constants.
+# ===========================================================================
+- id: co2-dwm-20c-0p1bar
+  function: digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2
+  assumed: true
+  call: digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2
+  kwargs: {input_params: {new: "digitalmodel.cathodic_protection.corrosion_rate:CO2CorrosionInput", kwargs: {temperature_c: 20.0, co2_partial_pressure_bar: 0.1, ph: 4.0}}}
+  outputs: {rate: "corrosion_rate_mm_yr"}
+  expected: {rate: 0.1980654846432739}
+  tolerance: {abs: 0.0001}
+  units: {input_params: "degC, bar, pH", rate: "mm/y"}
+  source:
+    type: textbook
+    ref: "de Waard and Lotz (CORROSION/93 paper 69) / de Waard, Lotz and Milliams, Corrosion 47(12) 1991: log10 V = 5.8 - 1710/T + 0.67 log10 fCO2 (constants as documented in the module; not confirmed from two public sources)"
+  hand_calculation: >-
+    10^(5.8 - 1710/293.15 + 0.67 log10 0.1) = 10^(-0.70318) = 0.19807 mm/y.
+
+- id: co2-dwm-40c-1bar
+  function: digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2
+  assumed: true
+  call: digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2
+  kwargs: {input_params: {new: "digitalmodel.cathodic_protection.corrosion_rate:CO2CorrosionInput", kwargs: {temperature_c: 40.0, co2_partial_pressure_bar: 1.0, ph: 4.0}}}
+  outputs: {rate: "corrosion_rate_mm_yr"}
+  expected: {rate: 2.1845306129453075}
+  tolerance: {abs: 0.0001}
+  units: {input_params: "degC, bar, pH", rate: "mm/y"}
+  source:
+    type: textbook
+    ref: "de Waard and Lotz (CORROSION/93 paper 69) / de Waard, Lotz and Milliams, Corrosion 47(12) 1991: log10 V = 5.8 - 1710/T + 0.67 log10 fCO2 (constants as documented in the module; not confirmed from two public sources)"
+  hand_calculation: >-
+    10^(5.8 - 1710/313.15) = 10^(0.33935) = 2.1845 mm/y.
+
+- id: co2-dwm-80c-5bar
+  function: digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2
+  assumed: true
+  call: digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2
+  kwargs: {input_params: {new: "digitalmodel.cathodic_protection.corrosion_rate:CO2CorrosionInput", kwargs: {temperature_c: 80.0, co2_partial_pressure_bar: 5.0, ph: 4.0}}}
+  outputs: {rate: "corrosion_rate_mm_yr"}
+  expected: {rate: 26.679324711355992}
+  tolerance: {abs: 0.0001}
+  units: {input_params: "degC, bar, pH", rate: "mm/y"}
+  source:
+    type: textbook
+    ref: "de Waard and Lotz (CORROSION/93 paper 69) / de Waard, Lotz and Milliams, Corrosion 47(12) 1991: log10 V = 5.8 - 1710/T + 0.67 log10 fCO2 (constants as documented in the module; not confirmed from two public sources)"
+  hand_calculation: >-
+    10^(5.8 - 1710/353.15 + 0.67 log10 5) = 10^(1.42617) = 26.679 mm/y.
+
+- id: co2-dwm-continuous-at-10bar
+  function: digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2
+  known_gap: "#6051"
+  adapter: de_waard_ratio
+  inputs: {temperature_c: 60.0, p1_bar: 10.0, p2_bar: 10.001, ph: 4.0}
+  expected: {rate_ratio: 1.000066998894549}
+  tolerance: {abs: 0.001}
+  units: {temperature_c: "degC", p1_bar: "bar", p2_bar: "bar", ph: "-", rate_ratio: "-"}
+  source:
+    type: hand_calculation
+    ref: "de Waard-Lotz-Milliams fugacity correction fCO2 = a pCO2 with log10 a a continuous function of pressure and temperature; any continuous correction"
+  hand_calculation: >-
+    Raising pCO2 from 10 to 10.001 bar changes V by (10.001/10)^0.67 = 1.000067, and any
+    continuous fugacity coefficient changes by under 1e-4 more. The rate may not fall by 10
+    % for a 0.01 % rise in CO2 partial pressure. Tolerance 1e-3 allows any exponent up to
+    10.
+
+- id: co2-dwm-numpy-int-inputs
+  function: digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2
+  adapter: de_waard_ratio
+  inputs: {temperature_c: 60, p1_bar: 1, p2_bar: 1, ph: 4.0, integer_inputs: true}
+  expected: {rate_ratio: 1.0}
+  tolerance: {abs: 1.0e-12}
+  units: {temperature_c: "degC", p1_bar: "bar", p2_bar: "bar", ph: "-", integer_inputs: "-", rate_ratio: "-"}
+  source:
+    type: hand_calculation
+    ref: "Type independence: numpy.int64(60) degC and numpy.int64(1) bar equal 60.0 and 1.0"
+  hand_calculation: >-
+    The same temperature and pressure passed as NumPy int64 must give the same rate: ratio
+    1.0.
+
+- id: co2-dwm-nan-temperature-refused
+  function: digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2
+  adapter: call_check
+  inputs: {call: "digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2", kwargs: {input_params: {new: "digitalmodel.cathodic_protection.corrosion_rate:CO2CorrosionInput", kwargs: {temperature_c: .nan, co2_partial_pressure_bar: 1.0, ph: 4.0}}}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", raises: "-", temperature_c: "degC", co2_partial_pressure_bar: "bar"}
+  source:
+    type: hand_calculation
+    ref: "Model input contract"
+  hand_calculation: >-
+    A NaN temperature is not a measurement; the model must refuse it rather than return a
+    NaN rate (CO2CorrosionInput already refuses NaN pressure through gt=0). A pydantic
+    ValidationError is a ValueError.
+
+- id: co2-dwm-zero-pressure-refused
+  function: digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2
+  adapter: call_check
+  inputs: {call: "digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2", kwargs: {input_params: {new: "digitalmodel.cathodic_protection.corrosion_rate:CO2CorrosionInput", kwargs: {temperature_c: 60.0, co2_partial_pressure_bar: 0.0, ph: 4.0}}}}
+  expected: {raises: "ValueError"}
+  units: {call: "-", kwargs: "-", raises: "-", temperature_c: "degC", co2_partial_pressure_bar: "bar"}
+  source:
+    type: hand_calculation
+    ref: "Model input contract"
+  hand_calculation: >-
+    log10(0) is undefined: zero CO2 partial pressure must be refused (gt=0). A pydantic
+    ValidationError is a ValueError.
