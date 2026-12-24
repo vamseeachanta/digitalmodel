@@ -1,13 +1,13 @@
 # Sling and lifting load lookup tables (P14 module 14)
 
-**Answer.** Five tables, **84,733 cells**, built from the sling and lifting functions of `digitalmodel`. The checks ran 4,177,601 cell and neighbour-pair tests under 154 declared invariants. **One invariant breaks, in one function**, opened as an issue:
+**Answer.** Five tables, **84,733 cells**, built from the sling and lifting functions of `digitalmodel`. The checks ran 4,339,952 cell and neighbour-pair tests under 174 declared invariants. **One invariant breaks, in one function**, opened as an issue:
 
 - **#6348.** `SlingConfig.calculate_sling_tension` rounds the tension to 0.1 kN, so the tension is not exactly proportional to the hook load. That accounts for all 314,160 breaks: 52,360 neighbour pairs along weight for each of 1 to 6 slings. Every break is within the 0.1 kN rounding. The worst departure is 2.8 %, at 10 kN with 6 slings at 89° (1.8 kN returned, 1.7503 kN proportional).
 
 Everything else holds on every cell:
 - A smaller sling angle to the horizontal never lowers the tension.
 - More slings never raise the tension per sling at equal share.
-- The two-leg and DNV 2.7-1 outputs are exactly proportional to weight, and so is the 2.7-3 padeye load from 50 t, where its design factor is constant.
+- The two-leg and DNV 2.7-1 outputs are exactly proportional to weight, and so is the 2.7-3 padeye load from 50 t, where its design factor is constant: the load per unit weight is the same at every mass from 50 t, for each class and leg count.
 
 Probes with unusual inputs (NaN, zero, negative, booleans, NumPy integers, a fractional leg count) found **16 calls that do not behave as they should**, each recorded in an issue:
 
@@ -63,9 +63,11 @@ Screening result. Verify with a qualified engineer before use.
 Rebuild them with `python scripts/lookup/build_sling_table.py`, which takes about 30 s. The tables go to `reports/lookup/sling/` (CSV, Parquet when pyarrow imports, and a `.meta.json` sidecar). `docs/lookup/sling/summary.json` holds the counts, hand cells, Deckhand comparison, accuracy and probes.
 
 - **Interpolating.** Use `digitalmodel.lookup.sling.lookup_sling(table, outputs, **point)`. It interpolates multilinearly and refuses NaN, infinite, negative or boolean inputs. Angles may be zero; every other input must be positive.
-  - Its result has `trusted = False` when the point is outside the grid, or when the cell straddles a pass flag (`sling`) or an SKL refusal (`dnv273`). Call the function directly there.
+  - Its result has `trusted = False` when the point is outside the grid, when the cell straddles a pass flag (`sling`) or an SKL refusal (`dnv273`), when it straddles a Table 16-1 row edge (`n001`: 100, 300, 1,000 or 2,500 t, listed in `steps_crossed`), or when a requested output is NaN because the module refuses the input (for example four legs at SKL 1.20, listed in `non_finite`). Call the function directly there.
+  - Why the row edges matter: 300.00000015 t lies between the nodes 300 t (row 100–300 t, offshore DAF 1.25) and 300.0000003 t (row 300–1,000 t, 1.20). Interpolation gives 1.225, against 1.20 from the function, 2.08 % high. The lookup now marks that cell untrusted. On a node, the value is the function's own and is trusted.
+  - Python and NumPy booleans (`True`, `numpy.bool_`) are refused. An output name that the table lacks raises `KeyError`.
   - `digitalmodel.lookup.spread` gives the range over the neighbouring cells.
-- **Scale-free columns.** Use `two_leg.tension_over_load` (T/W) and `rsl_271.rsl_over_weight_n<legs>`, then multiply by the weight. Both are exact, because those outputs are proportional to weight. The `dnv273` outputs are already per unit weight.
+- **Scale-free columns.** Use `two_leg.tension_over_load` (T/W) and `rsl_271.rsl_over_weight_n<legs>`, then multiply by the weight. Scaling by weight is exact at a nodal angle, because those outputs are proportional to weight. Between angle nodes the interpolation is not exact: at 2.5° from vertical, two-leg T/W interpolates to 0.5009549594 from the 0° and 5° nodes, against 0.5004763426 = 0.5 / cos 2.5° directly (9.6e-4 high). The `dnv273` outputs are already per unit weight.
 - **Angles.** `two_leg`, `rsl_271` and `dnv273` measure the angle from vertical; `sling` measures it from horizontal, as each function does.
 - **Interpolation accuracy.** 400 random points per row, compared with a direct call:
 
@@ -79,11 +81,11 @@ Rebuild them with `python scripts/lookup/build_sling_table.py`, which takes abou
 
 The `sling` errors include the module's 0.1 kN rounding (#6348).
 
-A lookup takes 15–85 µs here, and a direct call 2–77 µs. These functions are closed-form, so the table's value is the map of the regimes, not speed.
+In the run recorded in `summary.json`, a lookup took 9.9–101.9 µs and a direct call 1.0–29.9 µs (means over each accuracy row). Timings vary from run to run. These functions are closed-form, so the table's value is the map of the regimes, not speed.
 
 ## Invariants
 
-154 declared invariants. Each holds on every cell or neighbouring pair, except the six exact weight-proportionality checks of `sling` (#6348).
+174 declared invariants. Each holds on every cell or neighbouring pair, except the six exact weight-proportionality checks of `sling` (#6348).
 
 - **`two_leg`** (7).
   - T does not fall as the angle from vertical rises, so a smaller angle to the horizontal never lowers it.
@@ -104,11 +106,12 @@ A lookup takes 15–85 µs here, and a direct call 2–77 µs. These functions a
   - RSL ∝ weight.
   - RSL does not rise with more legs, and 5 and 6 legs equal 4 (the module counts more than 4 as 4).
   - No NaN.
-- **`dnv273`** (52).
+- **`dnv273`** (72).
   - Per unit weight, the load does not rise with mass, and does not fall with the angle from vertical or with SKL.
   - At equal share, 3 legs ≤ 2 legs and 4 legs ≤ 3 legs.
   - R30 ≤ R45 ≤ R60.
-  - From 50 t the design factor is constant (2.2, 2.0, 1.8), so the load is proportional to weight there.
+  - From 50 t the load per unit weight is the same at every neighbouring pair of masses, for each class and 1 to 4 legs (12 checks), so the load is proportional to weight there. A NaN next to a finite value breaks it. For example, R60 with 4 legs at 30° and SKL 1.25 is 2.2 × 1.2 × 1.25 / (4 cos 30°) = 0.9526279442 at both 50 and 100 t.
+  - Each class has a finite load exactly where the SKL is accepted, for 2 to 4 legs (9 checks).
   - The SKL is refused exactly below 1.1 (2 or 3 legs) or 1.25 (4 legs).
   - No NaN in the design factors.
 - **`n001`** (19).
@@ -121,7 +124,7 @@ A lookup takes 15–85 µs here, and a direct call 2–77 µs. These functions a
 
 **Why weight is not proportional in `dnv273` below 50 t.** The 2.7-3 design factor falls with mass (Table 3-4 slope term below 50 t), so the padeye load is proportional to weight only from 50 t, where the factor is constant. That is the code, not a break. The invariant is checked where it applies.
 
-**One lift point against two legs (`dnv273`).** The single lift point (factor 1.4) hangs vertically. Two legs at 60° from vertical already carry the full weight each before any factor (W / (2 cos 60°) = W). So at 60° and SKL 1.5, two legs give 1.8 per unit weight against 1.4 for one point. That is physics, not a break, and the "more legs" check starts at two legs. In `SlingConfig`, a single sling is given the same angle as the others (its convention), so the check there runs from one sling.
+**One lift point against two legs (`dnv273`).** The single lift point (factor 1.4) hangs vertically. Two legs at 60° from vertical already carry the full weight each before any factor (W / (2 cos 60°) = W). So at 60° and SKL 1.5, the two-leg multiplier on the common design factor is 1.2 × 1.5 × 0.5 / cos 60° = 1.8, against 1.4 for one point. With the design factor, at R60 and 50 t (2.2), the padeye load per unit weight is 2.2 × 1.2 × 1.5 / (2 cos 60°) = 3.96 for two legs and 2.2 × 1.4 = 3.08 for one point (`dnv273_cell(50, 60, 1.5)`). That is physics, not a break, and the "more legs" check starts at two legs. In `SlingConfig`, a single sling is given the same angle as the others (its convention), so the check there runs from one sling.
 
 ## Hand calculations
 
@@ -167,4 +170,4 @@ Values only, checked on public primary or publisher copies. A value not found in
 
 - `sling` covers centred lifts at the equal share only. A CoG offset (`most_loaded_share`, or `lift_points_m` with `cog_offset_m`) is not swept.
 - `SlingConfig` accepts a zero hook load and returns a zero tension that does not pass. A probe records this; it is not a break.
-- The `sling` and `dnv273` grids stopped at their caps after 2 and 5 refinement passes. A finer `sling` grid needs a larger cap; one cell (six `SlingConfig` calls) takes about 77 µs.
+- The `sling` and `dnv273` grids stopped at their caps after 2 and 5 refinement passes. A finer `sling` grid needs a larger cap; one cell (six `SlingConfig` calls) took about 30 µs in the recorded run.

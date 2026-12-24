@@ -95,7 +95,7 @@ def accuracy(table, name, output, n, rng, *, fixed=None, abs_tol=0.0):
         "points": n,
         "fixed": fixed or {},
         "trusted": k,
-        "untrusted_flag_boundary": n_untrusted,
+        "untrusted": n_untrusted,
         "rel_error_median": statistics.median(errs) if errs else None,
         "rel_error_p99": errs[min(k - 1, int(0.99 * k))] if errs else None,
         "rel_error_max": errs[-1] if errs else None,
@@ -108,7 +108,8 @@ def rounding_effect(table):
     """How far the 0.1 kN rounding moves T/W from its value at the largest weight.
 
     For each line along weight (fixed DAF, angle, SKL) and each sling count,
-    T/W at the largest weight (10,000 kN, where 0.05 kN is below 1e-5 of T) is
+    T/W at the largest weight (10,000 kN, where 0.05 kN is at most 2.86e-5 of T:
+    0.05 / 1,750.3, the least tension there, 6 slings at 89 deg, DAF and SKL 1.0) is
     the reference; the largest relative departure of any other cell is kept.
     """
     worst = {"rel": 0.0}

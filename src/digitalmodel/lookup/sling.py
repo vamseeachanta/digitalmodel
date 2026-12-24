@@ -39,7 +39,9 @@ per sling at equal share; tension scales linearly with weight; no NaN.
 
 from __future__ import annotations
 
+import bisect
 import math
+from dataclasses import dataclass, field
 from typing import Mapping, Optional, Sequence
 
 from digitalmodel.lifting_lug import code_checks as cc
@@ -60,6 +62,9 @@ __all__ = [
     "LOCATIONS",
     "SLING_MBL_KN",
     "Linear",
+    "ConstantFrom",
+    "STEPS",
+    "SlingLookupResult",
     "two_leg_cell",
     "sling_cell",
     "rsl_cell",
@@ -131,6 +136,17 @@ AXES = {
                            200.0, *_around(300.0), 500.0, *_around(1_000.0), 2_000.0,
                            *_around(2_500.0), 5_000.0, 10_000.0],
     "n001_skl": [1.0, 1.1, 1.25, 1.5],
+}
+
+#: Steps of the module functions along a swept axis. Each function takes a
+#: value at a step limit from the lower row (``load <= limit``) and jumps just
+#: above it, so a cell from the limit (or below) to above it mixes two rows and
+#: :func:`lookup_sling` marks it untrusted. Table 16-1: the formula ends at
+#: 100 t (onshore 1.10 to 1.05; inshore and offshore are continuous there) and
+#: the rows end at 300, 1,000 and 2,500 t (read from the module).
+STEPS = {
+    "n001": {"static_hook_load_t": (100.0,) + tuple(
+        limit for limit, _ in cc._N001_DAF if math.isfinite(limit))},
 }
 
 MAX_CELLS = {"two_leg": 20_000, "sling": 60_000, "rsl_271": 20_000, "dnv273": 20_000,
@@ -379,6 +395,41 @@ class Linear(Invariant):
         return out, n
 
 
+class ConstantFrom(Invariant):
+    """``output`` is the same between neighbours on every ``along`` line from ``start`` on.
+
+    For a per-unit-weight output this is weight proportionality of the load.
+    Both cells of a pair must be at or above ``start``. Two NaN cells (a refused
+    input) are skipped; a finite cell next to a NaN cell is a break.
+    """
+
+    def __init__(self, output: str, along: str, start: float, *, rel_tol: float = 1e-12,
+                 name: Optional[str] = None) -> None:
+        self.output, self.along, self.start, self.rel_tol = output, along, start, rel_tol
+        self.name = name or f"{output} constant along {along} from {start:g}"
+
+    def evaluate(self, table: Table) -> tuple[list, int]:
+        out, n = [], 0
+        for line in table.lines(self.along):
+            for i, j in zip(line, line[1:]):
+                xa, xb = _num(table[i][self.along]), _num(table[j][self.along])
+                if not (xa >= self.start and xb >= self.start):
+                    continue
+                a, b = _num(table[i][self.output]), _num(table[j][self.output])
+                fa, fb = math.isfinite(a), math.isfinite(b)
+                if not fa and not fb:
+                    continue
+                n += 1
+                if fa != fb or not _rel_equal(a, b, self.rel_tol):
+                    out.append(Violation(
+                        self.name,
+                        [table.inputs_of(table[i]), table.inputs_of(table[j])],
+                        f"{self.output} {a!r} -> {b!r}, constant value expected",
+                        [a, b],
+                    ))
+        return out, n
+
+
 def _not_above(hi: str, lo: str, name: str, rel: float = 1e-12) -> RowRule:
     """Row rule ``row[hi] <= row[lo]`` (NaN on either side is skipped)."""
     def ok(r) -> bool:
@@ -483,12 +534,22 @@ def invariants(name: str) -> list:
                                   f"R45 <= R60, {legs} legs"))
             out.append(_not_above(f"rsf_over_weight_R30_n{legs}", f"rsf_over_weight_R45_n{legs}",
                                   f"R30 <= R45, {legs} legs"))
-        out.append(RowRule("constant RSF/W from 50 t (weight-linear RSF)",
-                           lambda r: r["gross_mass_t"] < 50.0
-                           or _rel_equal(r["design_factor_R60"], 2.2, 0)
-                           and _rel_equal(r["design_factor_R45"], 2.0, 0)
-                           and _rel_equal(r["design_factor_R30"], 1.8, 0),
-                           lambda r: f"{r['design_factor_R60']!r}"))
+        # From 50 t the design factor is constant, so the padeye load is
+        # proportional to weight: RSF/W is the same at every mass from 50 t on.
+        for cls in CLASSES:
+            for legs in DNV273_LEGS:
+                c = f"rsf_over_weight_{cls}_n{legs}"
+                out.append(ConstantFrom(c, "gross_mass_t", 50.0,
+                                        name=f"{c} constant from 50 t (load proportional to weight)"))
+        # Each class carries a finite load exactly where the SKL is accepted.
+        for cls in CLASSES:
+            for legs in DNV273_LEGS[1:]:
+                out.append(RowRule(
+                    f"{cls}, {legs} legs: finite exactly where the SKL is accepted",
+                    lambda r, cls=cls, legs=legs: math.isfinite(_num(r[f"rsf_over_weight_{cls}_n{legs}"]))
+                    == bool(r[f"skl_accepted_n{legs}"]),
+                    lambda r, cls=cls, legs=legs: f"{r[f'rsf_over_weight_{cls}_n{legs}']!r}, "
+                    f"accepted {r[f'skl_accepted_n{legs}']!r}"))
         for legs, minimum in ((2, 1.1), (3, 1.1), (4, 1.25)):
             out.append(RowRule(f"SKL refused only below {minimum} ({legs} legs)",
                                lambda r, legs=legs, minimum=minimum:
@@ -668,12 +729,39 @@ def range_probes() -> list:
     return out
 
 
+@dataclass
+class SlingLookupResult(LookupResult):
+    """:class:`LookupResult` with two more reasons not to trust the value.
+
+    ``steps_crossed`` lists (axis, limit) of each :data:`STEPS` limit inside
+    the enclosing cell; ``non_finite`` lists requested outputs that came out
+    NaN or infinite (a refused input, such as an SKL below the leg-count
+    minimum). Either makes ``trusted`` False.
+    """
+
+    steps_crossed: list = field(default_factory=list)
+    non_finite: list = field(default_factory=list)
+
+    @property
+    def trusted(self) -> bool:
+        return (not self.outside_grid and not self.flag_boundary
+                and not self.steps_crossed and not self.non_finite)
+
+
+def _is_bool(x) -> bool:
+    """A Python or NumPy boolean (``numpy.bool_`` or a 0-d boolean array)."""
+    return isinstance(x, bool) or getattr(getattr(x, "dtype", None), "kind", None) == "b"
+
+
 def lookup_sling(table: Table, outputs: Optional[Sequence[str]] = None,
-                 **point: float) -> LookupResult:
+                 **point: float) -> SlingLookupResult:
     """:func:`digitalmodel.lookup.lookup` that refuses a non-finite, negative or boolean input.
 
     Angles may be zero; every other swept input must be positive. NumPy
-    scalars are accepted.
+    numbers are accepted; Python and NumPy booleans are refused. An unknown
+    output raises ``KeyError``. The result is untrusted outside the grid,
+    across a flag edge, across a :data:`STEPS` limit (a Table 16-1 row edge)
+    and where a requested output is not finite.
     """
     may_be_zero = {"angle_from_vertical_deg", "rsl_angle_deg", "dnv273_angle_deg"}
     clean = {}
@@ -681,7 +769,7 @@ def lookup_sling(table: Table, outputs: Optional[Sequence[str]] = None,
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
         raw = point[a]
-        if isinstance(raw, bool):
+        if _is_bool(raw):
             raise ValueError(f"{a} must be a number, not a boolean")
         v = float(raw)
         if not math.isfinite(v):
@@ -689,4 +777,20 @@ def lookup_sling(table: Table, outputs: Optional[Sequence[str]] = None,
         if v < 0 or (v == 0 and a not in may_be_zero):
             raise ValueError(f"{a} must be {'non-negative' if a in may_be_zero else 'positive'}, got {raw!r}")
         clean[a] = v
-    return lookup(table, clean, outputs)
+    outputs = list(outputs or table.outputs)
+    unknown = [c for c in outputs if c not in table.outputs and c not in table.flags]
+    if unknown:
+        raise KeyError(f"unknown outputs {unknown}; the table has {table.outputs}")
+    res = lookup(table, clean, outputs)
+    crossed = []
+    for a, limits in STEPS.get(table.meta.get("table"), {}).items():
+        vals, x = table.axes.get(a, []), clean.get(a)
+        if x is None or len(vals) < 2 or not vals[0] < x < vals[-1]:
+            continue  # outside the grid is already untrusted
+        i = bisect.bisect_right(vals, x) - 1
+        lo, hi = vals[i], vals[i + 1]
+        if lo < x < hi:  # on a node the value is the module's own
+            crossed += [(a, s) for s in limits if lo <= s < hi]
+    non_finite = [c for c in outputs if not math.isfinite(_num(res.values.get(c)))]
+    return SlingLookupResult(res.values, res.outside_grid, res.flag_boundary, res.flags,
+                             res.cell, crossed, non_finite)

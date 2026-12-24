@@ -155,3 +155,138 @@ def test_published_summary():
     assert s["deckhand"]["exact_matches"] == s["deckhand"]["cells"] == 24
     assert s["range_probes_unexpected_without_issue"] == 0
     assert all(h["table_node"] for h in s["hand_cells"])
+
+
+# --- Review round 1 (second reader) -----------------------------------------
+
+@pytest.fixture(scope="module")
+def n001_table():
+    return sl.build_table("n001")
+
+
+# Table 16-1 row limits: 100 t (formula to rows; onshore 1.10 to 1.05), 300, 1,000, 2,500 t.
+N001_STEPS = (100.0, 300.0, 1_000.0, 2_500.0)
+
+
+def test_declared_steps_are_the_table_16_1_row_limits():
+    assert sl.STEPS["n001"]["static_hook_load_t"] == N001_STEPS
+
+
+@pytest.mark.parametrize("step", N001_STEPS)
+def test_lookup_untrusted_across_a_table_16_1_row_step(n001_table, step):
+    # The cell from the step to the probe one part in 1e9 above it mixes two rows.
+    x = step * (1.0 + 0.5e-9)
+    res = sl.lookup_sling(n001_table, ["daf_onshore", "daf_offshore", "factor_offshore"],
+                          static_hook_load_t=x, n001_skl=1.0)
+    assert not res.trusted and res.steps_crossed == [("static_hook_load_t", step)]
+
+
+def test_lookup_default_grid_300_t_step(n001_table):
+    # Reviewer's point: interpolated 1.225 / 2.07025 against 1.20 / 2.028 directly.
+    p = dict(static_hook_load_t=300.00000015, n001_skl=1.0)
+    res = sl.lookup_sling(n001_table, ["daf_offshore", "factor_offshore"], **p)
+    assert not res.trusted
+    assert sl.n001_cell(**p)["daf_offshore"] == 1.20
+    assert sl.n001_cell(**p)["factor_offshore"] == pytest.approx(1.20 * 1.69, rel=1e-15)
+
+
+def test_lookup_trusted_between_the_edge_probes(n001_table):
+    # Every interval that holds no step stays trusted and equals the direct call
+    # wherever the DAF is a constant row (above 100 t).
+    axis = n001_table.axes["static_hook_load_t"]
+    steps = N001_STEPS
+    for lo, hi in zip(axis, axis[1:]):
+        x = math.sqrt(lo * hi)
+        res = sl.lookup_sling(n001_table, ["daf_onshore", "daf_inshore", "daf_offshore"],
+                              static_hook_load_t=x, n001_skl=1.25)
+        crossed = any(lo <= s < hi for s in steps)
+        assert res.trusted is (not crossed), (lo, hi)
+        if not crossed and lo > 100.0:
+            direct = sl.n001_cell(x, 1.25)
+            for loc in sl.LOCATIONS:
+                assert res.values[f"daf_{loc}"] == pytest.approx(direct[f"daf_{loc}"], rel=1e-12)
+
+
+def test_lookup_custom_two_node_grid_across_steps():
+    t = sl.build_table("n001", {"static_hook_load_t": [300.0, 1_000.0]}, refine=False)
+    res = sl.lookup_sling(t, ["daf_offshore"], static_hook_load_t=650.0, n001_skl=1.0)
+    assert not res.trusted and ("static_hook_load_t", 300.0) in res.steps_crossed
+    # On a node the value is the module's own, so the node is trusted.
+    for x in (300.0, 1_000.0):
+        assert sl.lookup_sling(t, ["daf_offshore"], static_hook_load_t=x, n001_skl=1.0).trusted
+
+
+def test_lookup_refused_output_is_untrusted():
+    t = sl.build_table("dnv273", {"gross_mass_t": [10.0, 50.0], "dnv273_angle_deg": [0.0, 60.0],
+                                  "dnv273_skl": [1.1, 1.2, 1.25]}, refine=False)
+    p = dict(gross_mass_t=20, dnv273_angle_deg=30, dnv273_skl=1.20)
+    res = sl.lookup_sling(t, ["rsf_over_weight_R60_n4"], **p)
+    assert res.flags["skl_accepted_n4"] is False
+    assert not res.trusted and res.non_finite == ["rsf_over_weight_R60_n4"]
+    # Two and three legs accept SKL 1.20 at the same point.
+    res = sl.lookup_sling(t, ["rsf_over_weight_R60_n2", "rsf_over_weight_R60_n3"], **p)
+    assert res.trusted and all(math.isfinite(v) for v in res.values.values())
+
+
+def test_lookup_refuses_an_unknown_output(two_leg_table):
+    with pytest.raises(KeyError):
+        sl.lookup_sling(two_leg_table, ["no_such_column"], load_kn=100.0, angle_from_vertical_deg=30.0)
+
+
+def _dnv273_pair():
+    return sl.build_table("dnv273", dict(gross_mass_t=[50, 100], dnv273_angle_deg=[30],
+                                         dnv273_skl=[1.25]), refine=False)
+
+
+def test_dnv273_pair_is_clean_and_the_ratio_is_constant_from_50_t():
+    t = _dnv273_pair()
+    assert check(t, sl.invariants("dnv273")).ok
+    # 2.2 x 1.2 x 1.25 / (4 cos 30)
+    want = 2.2 * 1.2 * 1.25 / (4.0 * math.cos(math.radians(30.0)))
+    assert want == pytest.approx(0.9526279442, rel=1e-10)
+    assert t[0]["rsf_over_weight_R60_n4"] == pytest.approx(want, rel=1e-15)
+    assert t[1]["rsf_over_weight_R60_n4"] == t[0]["rsf_over_weight_R60_n4"]
+
+
+@pytest.mark.parametrize("key, multiplier", [
+    ("rsf_over_weight_R60_n4", 0.99),
+    ("rsf_over_weight_R45_n4", math.nan),
+    ("rsf_over_weight_R30_n2", 1.0 + 1e-9),
+    ("rsf_over_weight_R60_n1", 0.99),
+])
+def test_dnv273_weight_proportionality_catches_a_wrong_load(key, multiplier):
+    t = _dnv273_pair()
+    t[1][key] *= multiplier
+    assert not check(t, sl.invariants("dnv273")).ok
+
+
+def test_dnv273_accepted_class_needs_a_finite_load():
+    t = _dnv273_pair()
+    t[0]["rsf_over_weight_R45_n3"] = math.nan  # SKL 1.25 is accepted for 3 legs
+    rule = "R45, 3 legs: finite exactly where the SKL is accepted"
+    rep = check(t, [i for i in sl.invariants("dnv273") if i.name == rule])
+    assert rep.checked == {rule: 2} and len(rep.violations) == 1
+
+
+@pytest.mark.parametrize("flag", [True, False, np.bool_(True), np.bool_(False), np.array(True)])
+def test_lookup_refuses_python_and_numpy_booleans(two_leg_table, flag):
+    with pytest.raises(ValueError, match="boolean"):
+        sl.lookup_sling(two_leg_table, ["tension_kn"], load_kn=flag, angle_from_vertical_deg=30)
+    with pytest.raises(ValueError, match="boolean"):
+        sl.lookup_sling(two_leg_table, ["tension_kn"], load_kn=100.0, angle_from_vertical_deg=flag)
+
+
+@pytest.mark.parametrize("kind", [np.int32, np.int64, np.float32, np.uint16])
+def test_lookup_accepts_numpy_numbers(two_leg_table, kind):
+    res = sl.lookup_sling(two_leg_table, ["tension_kn"], load_kn=kind(100), angle_from_vertical_deg=kind(30))
+    assert res.trusted and res.values["tension_kn"] == pytest.approx(100.0 / math.sqrt(3.0), rel=1e-15)
+
+
+def test_lookup_refuses_a_missing_input(two_leg_table):
+    with pytest.raises(KeyError):
+        sl.lookup_sling(two_leg_table, ["tension_kn"], load_kn=100.0)
+
+
+def test_cells_accept_numpy_int32():
+    assert sl.n001_cell(np.int32(500), np.int32(1)) == sl.n001_cell(500.0, 1.0)
+    assert sl.two_leg_cell(np.int32(100), np.int32(30)) == sl.two_leg_cell(100.0, 30.0)
