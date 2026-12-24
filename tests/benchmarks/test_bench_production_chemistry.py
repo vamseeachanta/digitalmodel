@@ -33,18 +33,13 @@ SCORED = [c for c in CASES if not c.get("assumed")]
 ASSUMED = [c for c in CASES if c.get("assumed")]
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-_BARITE = "#6046: default barite pK_cond falls too fast with temperature (SI low by 0.4 at 100 degC)"
 _CARBONATE = ("#6047: default carbonate-system constants (calcite_ph, calcite_co2, ph_from_co2) "
               "have too weak a temperature dependence (calcite SI low by 0.3-0.6 at 100 degC)")
 _HALITE = "#6048: halite constant is molal but applied to mol/L; saturated NaCl gives SI = -0.11"
-_NAN_SI = "#6049: saturation_indices returns NaN for NaN T, P, pH or ion instead of refusing"
 _SOUR = ("#6050: sour_service_screen needs total pressure > 65 psia; "
          "MR0175-97 (1997 edition, clause 1.3.1.1) uses P >= 65 psia")
 _DWM_STEP = "#6051: de_waard_milliams_co2 rate drops 10 % when pCO2 passes 10 bar"
-_DWM_NAN = "#6052: de_waard_milliams_co2 returns NaN for a NaN temperature"
 KNOWN_GAPS: dict[str, str] = {
-    "thermo-barite-pk-100c": _BARITE,
-    "thermo-barite-pk-150c": _BARITE,
     "thermo-calcite-ph-route-k-100c": _CARBONATE,
     "thermo-calcite-ph-route-k-150c": _CARBONATE,
     "thermo-calcite-co2-route-k-60c": _CARBONATE,
@@ -53,13 +48,8 @@ KNOWN_GAPS: dict[str, str] = {
     "thermo-estimated-ph-100c": _CARBONATE,
     "thermo-estimated-ph-150c": _CARBONATE,
     "sat-halite-saturated-brine-25c": _HALITE,
-    "unusual-si-nan-temperature-refused": _NAN_SI,
-    "unusual-si-nan-pressure-refused": _NAN_SI,
-    "unusual-si-nan-ph-refused": _NAN_SI,
-    "unusual-brine-nan-ion-refused": _NAN_SI,
     "sour-gas-at-65psia-total": _SOUR,
     "co2-dwm-continuous-at-10bar": _DWM_STEP,
-    "co2-dwm-nan-temperature-refused": _DWM_NAN,
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
@@ -210,7 +200,7 @@ def test_oil_exemption_cases_are_not_scored():
 
 
 def test_benchmark_counts():
-    assert (len(CASES), len(SCORED), len(ASSUMED), len(KNOWN_GAPS)) == (85, 68, 17, 17)
+    assert (len(CASES), len(SCORED), len(ASSUMED), len(KNOWN_GAPS)) == (85, 68, 17, 10)
 
 
 def test_known_gaps_name_existing_scored_cases():

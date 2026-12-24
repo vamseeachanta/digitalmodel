@@ -289,7 +289,6 @@ cases:
 
 - id: thermo-barite-pk-100c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6046"
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 212.0, p_psia: 14.7}
   outputs: {pk: "barite.pk_cond"}
@@ -306,7 +305,6 @@ cases:
 
 - id: thermo-barite-pk-150c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6046"
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 302.0, p_psia: 100.0}
   outputs: {pk: "barite.pk_cond"}
@@ -971,7 +969,6 @@ cases:
 
 - id: unusual-si-nan-temperature-refused
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6049"
   adapter: call_check
   inputs: {call: "digitalmodel.production_chemistry.scale_si:saturation_indices", kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 1.0, so4: 1000.0, ca: 400.0, hco3: 300.0, ph: 7.0}}, t_f: .nan, p_psia: 14.7}}
   expected: {raises: "ValueError"}
@@ -986,7 +983,6 @@ cases:
 
 - id: unusual-si-nan-pressure-refused
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6049"
   adapter: call_check
   inputs: {call: "digitalmodel.production_chemistry.scale_si:saturation_indices", kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 1.0, so4: 1000.0, ca: 400.0, hco3: 300.0, ph: 7.0}}, t_f: 77.0, p_psia: .nan}}
   expected: {raises: "ValueError"}
@@ -1002,7 +998,6 @@ cases:
 
 - id: unusual-si-nan-ph-refused
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6049"
   adapter: call_check
   inputs: {call: "digitalmodel.production_chemistry.scale_si:saturation_indices", kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 400.0, hco3: 300.0, ph: .nan}}, t_f: 77.0, p_psia: 14.7}}
   expected: {raises: "ValueError"}
@@ -1017,7 +1012,6 @@ cases:
 
 - id: unusual-brine-nan-ion-refused
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6049"
   adapter: call_check
   inputs: {call: "digitalmodel.production_chemistry.scale_si:saturation_indices", kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: .nan, so4: 1000.0, hco3: 300.0, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}}
   expected: {raises: "ValueError"}
@@ -1417,7 +1411,6 @@ cases:
 
 - id: co2-dwm-nan-temperature-refused
   function: digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2
-  known_gap: "#6052"
   adapter: call_check
   inputs: {call: "digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2", kwargs: {input_params: {new: "digitalmodel.cathodic_protection.corrosion_rate:CO2CorrosionInput", kwargs: {temperature_c: .nan, co2_partial_pressure_bar: 1.0, ph: 4.0}}}}
   expected: {raises: "ValueError"}
