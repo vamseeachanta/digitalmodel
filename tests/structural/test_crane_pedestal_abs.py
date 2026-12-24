@@ -1,0 +1,104 @@
+"""Hand-worked checks of the ABS pedestal allowables (#6733, W2 step 5).
+
+Source: ABS Guide for Certification of Lifting Appliances, May 2025 edition,
+2-2/5.3 Table 1 (Sc), 2-2/5.5 (F = Fy Sc, Fy above 355 MPa capped at 0.8 Fu)
+and 2-2/5.15 (PF = 1.56 - LL / C, C = 4000 kN, 1.5 >= PF >= 1.2 offshore,
+>= 1.0 heavy lift).
+
+Worked cases:
+  S355, Fy 355 MPa, Fu 470 MPa: Fy not above 355 MPa, so Fy,d = 355 MPa;
+    von Mises F = 0.75 x 355 = 266.25 MPa; shear F = 0.40 x 355 = 142 MPa.
+  S460, Fy 460 MPa, Fu 540 MPa: 0.8 x 540 = 432 MPa < 460, so Fy,d = 432 MPa;
+    von Mises F = 0.75 x 432 = 324 MPa.
+  Fy 420 MPa, Fu 600 MPa: 0.8 x 600 = 480 MPa > 420, so Fy,d = 420 MPa.
+  LL 1000 kN: PF = 1.56 - 0.25 = 1.31.
+  LL 100 kN: 1.56 - 0.025 = 1.535, capped at 1.5.
+  LL 2000 kN: 1.56 - 0.5 = 1.06; offshore floor 1.2, heavy lift 1.06.
+  LL 3000 kN: 1.56 - 0.75 = 0.81; offshore 1.2, heavy lift floor 1.0.
+"""
+import datetime
+
+import numpy as np
+import pytest
+
+from digitalmodel.structural import crane_pedestal_abs as CA
+
+MPA = 1.0e6
+KN = 1.0e3
+
+
+def test_table_1_coefficients():
+    assert CA.STRESS_COEFFICIENTS == {
+        "tension": 0.60, "tension_pin": 0.45, "shear": 0.40,
+        "bending_round_bar": 0.75, "bending_compact": 0.66,
+        "bending_non_compact": 0.60, "bearing": 0.90,
+        "von_mises": 0.75, "von_mises_fem_fine": 0.85,
+    }
+
+
+@pytest.mark.parametrize("fy, fu, expected", [
+    (355 * MPA, 470 * MPA, 355 * MPA),
+    (460 * MPA, 540 * MPA, 432 * MPA),
+    (420 * MPA, 600 * MPA, 420 * MPA),
+])
+def test_design_yield(fy, fu, expected):
+    assert CA.design_yield(fy, fu) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("kind, fy, fu, expected", [
+    ("von_mises", 355 * MPA, 470 * MPA, 266.25 * MPA),
+    ("shear", 355 * MPA, 470 * MPA, 142.0 * MPA),
+    ("von_mises", 460 * MPA, 540 * MPA, 324.0 * MPA),
+    ("von_mises", np.int32(355_000_000), np.int64(470_000_000), 266.25 * MPA),
+])
+def test_allowable_stress(kind, fy, fu, expected):
+    assert CA.allowable_stress(kind, fy, fu) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("ll_kn, crane, expected", [
+    (1000, "offshore", 1.31), (100, "offshore", 1.5), (100, "heavy_lift", 1.5),
+    (2000, "offshore", 1.2), (2000, "heavy_lift", 1.06),
+    (3000, "offshore", 1.2), (3000, "heavy_lift", 1.0), (0, "offshore", 1.5),
+])
+def test_pedestal_factor(ll_kn, crane, expected):
+    assert CA.pedestal_factor(ll_kn * KN, crane) == pytest.approx(expected, rel=1e-12)
+
+
+def test_pedestal_factor_numpy_int():
+    assert CA.pedestal_factor(np.int32(1_000_000), "offshore") == pytest.approx(1.31, rel=1e-12)
+
+
+@pytest.mark.parametrize("bad", [
+    float("nan"), float("inf"), None, True, np.bool_(False), "1.0", 1 + 0j,
+    datetime.timedelta(1), datetime.datetime(2026, 1, 1), np.ma.masked,
+])
+@pytest.mark.parametrize("slot", ["fy", "fu", "ll"])
+def test_refuses_bad_numbers(bad, slot):
+    with pytest.raises((TypeError, ValueError)):
+        if slot == "ll":
+            CA.pedestal_factor(bad, "offshore")
+        elif slot == "fy":
+            CA.allowable_stress("shear", bad, 470 * MPA)
+        else:
+            CA.allowable_stress("shear", 355 * MPA, bad)
+
+
+@pytest.mark.parametrize("call", [
+    lambda: CA.allowable_stress("Shear ", 355 * MPA, 470 * MPA),
+    lambda: CA.allowable_stress(None, 355 * MPA, 470 * MPA),
+    lambda: CA.allowable_stress("shear", 0.0, 470 * MPA),
+    lambda: CA.allowable_stress("shear", 355 * MPA, 300 * MPA),
+    lambda: CA.pedestal_factor(-1.0, "offshore"),
+    lambda: CA.pedestal_factor(1.0e6, "shipboard"),
+    lambda: CA.pedestal_factor(1.0e6, True),
+])
+def test_refuses_bad_domain(call):
+    with pytest.raises((TypeError, ValueError)):
+        call()
+
+
+def test_boom_uses_specified_yield_without_cap():
+    # 2-2/5.5: for steel booms Fy is the specified minimum yield (no 0.8 Fu cap).
+    assert CA.design_yield(460 * MPA, 540 * MPA, boom=True) == pytest.approx(460 * MPA)
+    with pytest.raises(TypeError):
+        CA.design_yield(460 * MPA, 540 * MPA, boom=np.bool_(True))
