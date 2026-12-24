@@ -151,10 +151,14 @@ records:
     basis: >-
       Eight values compared one by one; all eight are equal. Table 13-1 was
       read from the page image of a scanned copy, 13.2.4 from the text layer.
-      No comparison with the December 2023 text is recorded.
+      No comparison with the December 2023 text is recorded. Multi-source
+      check, 23 Dec 2026: the December 2023 edition is confirmed (DNV news,
+      February 2024), but Table 11-18 and 11.13.3.5 were not reachable from a
+      public source (assumed).
     evidence:
       - "#5735"
       - tests/marine_ops/marine_engineering/test_towing.py
+      - docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml
     files:
       - src/digitalmodel/marine_operations/towing/design_checks.py
     not_checked: ["2023"]
