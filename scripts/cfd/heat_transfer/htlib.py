@@ -253,7 +253,9 @@ def profile_peak(pos, val, sign: float = 1.0,
     if not (np.isfinite(a) and np.isfinite(b)) or a >= 0:
         return sampled
     t = -b / (2 * a)
-    x, v = xs[j] + h * t, c - b * b / (4 * a)
+    # Height from the vertex itself, c + (b / 2) t, equal to c - b^2 / (4a): squaring b can
+    # underflow or overflow while the vertex and its height are representable.
+    x, v = xs[j] + h * t, c + (b / 2) * t
     if not (np.isfinite(x) and np.isfinite(v) and ta <= t <= tb and v >= c):
         return sampled
     return Peak(float(x), float(v), True)

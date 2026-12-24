@@ -116,3 +116,14 @@ def test_numpy_integer_inputs():
 def test_bad_profiles_are_rejected(pos, val, walls):
     with pytest.raises(ValueError):
         ht.profile_peak(pos, val, walls=walls)
+
+
+@pytest.mark.parametrize("k", [1.0, 1e-180, np.float32(1.0), 1e160])
+def test_fitted_height_survives_tiny_and_large_scales(k):
+    # Points (0, 0), (1, k), (2, -8k): with t = x - 1 the parabola is k(1 - 4t - 5t^2),
+    # vertex t = -0.4 (x = 0.6), height k(1 + 0.8) = 1.8k. b^2 underflows at k = 1e-180 (1.6e-359) and overflows at 1e160 (1.6e321).
+    k = float(k)
+    p = ht.profile_peak([0, 1, 2], [0, k, -8 * k])
+    assert p.fitted
+    assert p.position == pytest.approx(0.6, rel=1e-12)
+    assert p.value / k == pytest.approx(1.8, rel=1e-12)
