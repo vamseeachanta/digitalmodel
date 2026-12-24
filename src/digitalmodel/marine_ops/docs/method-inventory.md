@@ -17,6 +17,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 7 | 2026-12-24 | Add `barge_environmental_loads.py`, `pretension_balance.py` (#5954) and `rudder_forces.py`, which merged without inventory rows; add the `arps.py` input check `_check` and its moved line numbers (#6124); correct the stated total, which still read 12 files and 75 definitions. |
 | 8 | 2026-12-24 | Add `dp_capability_table.py` (table and CSV export of the DP capability polar, #3929). |
 | 9 | 2026-12-24 | Add `dp_environment_loads.py` (environment loads per heading from coefficient tables for the DP capability polar, #3929). |
+| 10 | 2026-12-24 | Add `dp_capability_number.py` (DP capability numbers on a caller's environment table, intact and worst-case failure, #3832). |
 
 ## Evidence and search scope
 
@@ -74,6 +75,7 @@ source comparison. Formal registration of missing families remains open.
 | `batch_envelope.py` | 3 |
 | `dp_asog.py` | 4 |
 | `dp_capability.py` | 9 |
+| `dp_capability_number.py` | 8 |
 | `dp_capability_table.py` | 3 |
 | `dp_environment_loads.py` | 5 |
 | `envelope_numerics.py` | 8 |
@@ -88,7 +90,7 @@ source comparison. Formal registration of missing families remains open.
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 20 direct files and 131 explicit definitions.
+Total: 21 direct files and 139 explicit definitions.
 
 ## Direct definitions
 
@@ -132,6 +134,14 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_capability.py` | `_no_thrust_point` | 328 | DP capability polar | helper | not mapped |
 | `dp_capability.py` | `failure_groups` | 344 | DP capability polar | helper | not mapped |
 | `dp_capability.py` | `worst_case_failure_polar` | 359 | DP capability polar | wrapper | not mapped |
+| `dp_capability_number.py` | `_zero` | 43 | DP capability number | helper | not mapped |
+| `dp_capability_number.py` | `_table` | 47 | DP capability number | helper | not mapped |
+| `dp_capability_number.py` | `_numbers` | 66 | DP capability number | independent | not mapped |
+| `dp_capability_number.py` | `_numbers.fixed` | 72 | DP capability number | helper | not mapped |
+| `dp_capability_number.py` | `_check` | 87 | DP capability number | helper | not mapped |
+| `dp_capability_number.py` | `capability_numbers` | 97 | DP capability number | wrapper | not mapped |
+| `dp_capability_number.py` | `worst_case_capability_numbers` | 114 | DP capability number | wrapper | not mapped |
+| `dp_capability_number.py` | `_rank` | 145 | DP capability number | helper | not mapped |
 | `dp_capability_table.py` | `_ratio` | 38 | DP capability polar | helper | not mapped |
 | `dp_capability_table.py` | `polar_rows` | 47 | DP capability polar | independent | not mapped |
 | `dp_capability_table.py` | `write_polar_csv` | 97 | DP capability polar | wrapper | not mapped |
