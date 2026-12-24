@@ -28,6 +28,7 @@ from .impact_absorption import (
     dent_energy_j,
     dent_resistance_n,
     fender_response,
+    residual_axial_after_impact,
 )
 from .move_off import MoveOffInputs, MoveOffResult, screen_move_off
 
@@ -51,6 +52,7 @@ __all__ = [
     "dent_energy_j",
     "dent_depth_for_energy",
     "fender_response",
+    "residual_axial_after_impact",
     "BlowdownNeedInputs",
     "BlowdownNeedResult",
     "screen_blowdown_need",

@@ -1,7 +1,6 @@
-"""Build the 762 m marine drilling riser static worked configuration; --check compares bytes.
+"""Build three marine drilling riser static configurations; --check compares bytes.
 
-First slice of issue 3944: one bare-pipe case. The 1524 m and 3048 m cases,
-separate SVG files and variable-section assemblies remain open. Calculations
+Issue 3944. Each case uses a uniform bare pipe. Calculations
 reuse drilling_riser.stackup, riser_response and global_model.hand_checks;
 the comparators below use math and supplied scalars only.
 
@@ -78,9 +77,9 @@ def period_status(beam, string, bending, tolerance, string_limit):
     return difference, "agree" if abs(difference) <= tolerance else "disagree: reported, not established"
 
 
-def load_case(root=ROOT):
+def load_case(root=ROOT, source=INPUT):
     """Read the case inputs and the cited 21 in joint files (all must agree)."""
-    doc = yaml.safe_load((root / INPUT).read_text(encoding="utf-8"))
+    doc = yaml.safe_load((root / source).read_text(encoding="utf-8"))
     geometry = {(g["Nominal_OD"], g["Design_WT"]) for g in (
         yaml.safe_load((root / p).read_text(encoding="utf-8"))["Outer_Pipe"]["Geometry"]
         for p in doc["section_files"])}
@@ -89,7 +88,7 @@ def load_case(root=ROOT):
     return doc, {k: v["value"] for k, v in doc["inputs"].items()}, *geometry.pop()
 
 
-def build_results(root=ROOT):
+def build_results(root=ROOT, source=INPUT):
     from digitalmodel.drilling_riser.global_model.hand_checks import (
         BeamSegment, tensioned_beam_periods, wkb_string_periods)
     from digitalmodel.drilling_riser.global_model.spec import tube_section
@@ -97,7 +96,7 @@ def build_results(root=ROOT):
     from digitalmodel.drilling_riser.stackup import (
         effective_tension, minimum_slip_ring_tension, top_tension_required)
 
-    doc, v, od_in, wt_in = load_case(root)
+    doc, v, od_in, wt_in = load_case(root, source)
     od, wall, g, length = od_in * INCH_M, wt_in * INCH_M, v["gravity_m_s2"], v["length_m"]
     rho_s, rho_w, rho_m = v["steel_density_kg_m3"], v["seawater_density_kg_m3"], v["mud_density_kg_m3"]
     section = tube_section(od_m=od, wall_m=wall, youngs_modulus_pa=v["youngs_modulus_pa"])
@@ -245,9 +244,8 @@ def render_report(data):
     inp, sec, ten, base = data["inputs"], data["section"], data["tension"], data["base"]
     cf, val = data["closed_form_limits"], {k: i["value"] for k, i in data["inputs"].items()}
     ratio, mean_limit, max_limit = val["base_tension_ratio"], val["flexjoint_mean_limit_deg"], val["flexjoint_max_limit_deg"]
-    text = ("# Marine drilling riser worked configuration: 762 m static tier\n\n## Summary\n\n"
-            "Generic bare-pipe drilling riser in 762 m water depth, issue 3944 first slice. The 1524 m and 3048 m "
-            "cases, separate SVG files and variable-section assemblies remain open. Static response uses "
+    text = (f"# Marine drilling riser worked configuration: {val['length_m']:.0f} m static tier\n\n## Summary\n\n"
+            "Generic bare-pipe drilling riser, issue 3944. Static response uses "
             "`riser_response.solve_static_response`; tension uses `stackup`; periods use `global_model.hand_checks`. "
             "No licensed solver and no project data are used. Each result below is bound to a criterion and a "
             "comparator and is a static screening value only.\n\n## Inputs and basis\n\nSection files (each read; all "
@@ -340,7 +338,7 @@ def render_report(data):
 
 - Dynamic response, riser recoil, hang-off and VIV are not established by this static tier; wave and vessel motion histories, a qualified dynamic model, disconnect sequences and current profiles with modal response are absent. The solver tier is the generic drilling riser campaign under `docs/domains/orcaflex/library/campaigns/generic-drilling-riser/`; that campaign concerns a separate 1020 m template and is not evidence for this case.
 - API RP 16Q flex-joint limit values are not established from a held edition; the repository crosswalk revision field for API RP 16Q reads `public-metadata-required-before-citation-use`.
-- Stress, stack and conductor loads, buoyancy modules, variable sections and the 1524 m and 3048 m cases are not established in this slice.
+- Stress, stack and conductor loads, buoyancy modules and variable sections are not established in this slice.
 
 ## Reproduce appendix
 
@@ -358,11 +356,22 @@ uv run --no-sync python scripts/enforcement/check-engineering-register.py docs/d
 
 
 def build_outputs(root=ROOT):
-    data = round_values(build_results(root))
+    outputs = {}
+    for depth in (762, 1524, 3048):
+        source = INPUT.with_name(f"drilling-{depth}m.yml")
+        data = round_values(build_results(root, source))
+        stem = "drilling-riser" + ("" if depth == 762 else f"-{depth}m")
+        report = render_report(data).replace(INPUT.name, source.name)
+        outputs[OUTPUT / f"{stem}-results.json"] = result_json(data)
+        outputs[OUTPUT / f"{stem}-worked-configurations.md"] = report
+        outputs[OUTPUT / "figures" / f"drilling-{depth}m.svg"] = render_svg(data).strip() + "\n"
+    return outputs
+
+
+def result_json(data):
     text = "{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(data[k], sort_keys=True, allow_nan=False)}"
                               for k in sorted(data)) + "\n}\n"
-    return {OUTPUT / "drilling-riser-results.json": text,
-            OUTPUT / "drilling-riser-worked-configurations.md": render_report(data)}
+    return text
 
 
 def write_or_check(outputs, root=ROOT, check=False):
