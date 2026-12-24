@@ -221,11 +221,24 @@ def snapback_recoil_energy(
 
     Returns:
         Stored elastic energy released on parting, kJ.
+
+    Raises:
+        ValueError: if line_load_t is non-finite or negative (a rope carries
+            tension only; U = P^2 / 2k holds for P >= 0), or if a line
+            property is not finite and positive.
     """
-    if line_length_m <= 0 or line_mbl_t <= 0 or elongation_at_break <= 0:
+    if not (math.isfinite(line_load_t) and line_load_t >= 0):
         raise ValueError(
-            "line_length_m, line_mbl_t, elongation_at_break must be positive"
+            f"line_load_t must be finite and >= 0 (tension), got {line_load_t!r}"
         )
+    for name, value in (
+        ("line_length_m", line_length_m),
+        ("line_mbl_t", line_mbl_t),
+        ("elongation_at_break", elongation_at_break),
+    ):
+        # `value <= 0` is False for NaN, so test finiteness explicitly (#6028).
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be finite and positive, got {value!r}")
 
     f = line_load_t * 1000.0 * GRAVITY_M_S2  # N
     mbl_n = line_mbl_t * 1000.0 * GRAVITY_M_S2  # N

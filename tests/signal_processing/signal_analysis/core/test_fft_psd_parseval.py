@@ -138,8 +138,7 @@ def test_fully_nan_signal_gives_all_nan_power():
 def test_nyquist_magnitude_is_signal_amplitude_not_doubled(fs):
     """x[j] = 2 * (-1)**j, N = 16: X[8] = 32 is unpaired, amplitude 32/16 = 2.
 
-    The paired-bin factor 2/N would report 4. The DC row keeps its
-    existing 2/N factor (follow-up, outside this PR's scope).
+    The paired-bin factor 2/N would report 4; like DC (#5994), it gets 1/N.
     """
     spectrum = SpectralAnalyzer(sampling_rate=fs).compute_spectrum(
         [2.0, -2.0] * 8, detrend="none"

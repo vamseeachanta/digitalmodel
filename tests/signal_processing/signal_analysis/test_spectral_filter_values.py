@@ -30,7 +30,7 @@ def test_all_amplitude_bins_and_parseval(windowed):
     With a rectangular window, 2|X|/N=4 and df=1 Hz. compute_spectrum
     power is the one-sided PSD 2|X|²/(N fs) (#6000): peak=8 and
     sum(power) df=8, over 129 bins 0..128 Hz (Nyquist kept once).
-    window_averaged_fft still uses 2|X|²/N over 128 bins, hence
+    window_averaged_fft still uses 2|X|²/N, over 129 bins too, hence
     peak=2048 and sum(power)/N=8.
     Two identical windows must preserve every bin. The 1e-9 absolute
     tolerance is the requested roundoff allowance, with no relative slack.
@@ -43,7 +43,8 @@ def test_all_amplitude_bins_and_parseval(windowed):
         )
     else:
         spectrum = analyzer.compute_spectrum(signal, detrend="none")
-    n_bins = 128 if windowed else 129
+    # Both keep the 128 Hz Nyquist bin (#6000, issue 6092): 129 rows.
+    n_bins = 129
     expected = np.zeros(n_bins)
     expected[16] = 4
     assert spectrum.magnitude.to_numpy() == pytest.approx(expected, rel=0, abs=1e-9)
