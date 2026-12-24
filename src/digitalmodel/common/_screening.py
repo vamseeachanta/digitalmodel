@@ -8,9 +8,8 @@ from __future__ import annotations
 
 import math
 import numbers
+import sys
 from fractions import Fraction
-
-import numpy as np
 
 
 def _number(name: str, value: object) -> float:
@@ -19,7 +18,10 @@ def _number(name: str, value: object) -> float:
         raise ValueError(f"{name} is missing (got None)")
     # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real;
     # float() would read a duration as its tick count. Refuse it as validate.py does.
-    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, numbers.Real):
+    # A timedelta exists only if NumPy is already imported, so NumPy is not imported here.
+    numpy = sys.modules.get("numpy")
+    if isinstance(value, bool) or not isinstance(value, numbers.Real) \
+            or (numpy is not None and isinstance(value, numpy.timedelta64)):
         raise ValueError(f"{name} must be a number, got {value!r}")
     number = float(value)
     if not math.isfinite(number):
