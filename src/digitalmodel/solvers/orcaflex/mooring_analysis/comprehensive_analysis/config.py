@@ -79,8 +79,18 @@ class ProcessingConfig:
 
 @dataclass
 class IndustryStandards:
-    """Industry standards and compliance criteria."""
-    standard: str = "DNV-OS-E301"  # Default standard
+    """Industry standards and compliance criteria.
+
+    ``standard`` is only the name that ``ContextExtractor.apply_standards`` reports
+    as primary. ``safety_factors`` are stored and are not read by any
+    calculation in this package. They are not DNV-OS-E301 values: intact 1.67 and
+    damaged 1.25 are the ABS dynamic-analysis line factors (Guide for Position
+    Mooring Systems, April 2022, Section 3/7.7, Table 3; see
+    ``citations.registry``). DNV-OS-E301 uses partial factors on pretension and
+    environmental tension instead (#4252, #4253). ``transient`` 1.35 has no
+    established source and is an assumed placeholder.
+    """
+    standard: str = "DNV-OS-E301"  # Primary standard name only; see docstring
     safety_factors: Dict[str, float] = field(default_factory=lambda: {
         'intact': 1.67,
         'damaged': 1.25,

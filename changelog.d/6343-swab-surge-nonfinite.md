@@ -1,0 +1,1 @@
+- well.drilling.swab_surge (#6343): `SwabSurge` raises ValueError naming the input for a non-finite constructor input or trip speed, and `max_safe_trip_speed` refuses a non-finite pore or fracture EMW instead of returning a 0 ft/min limit.

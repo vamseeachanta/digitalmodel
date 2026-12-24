@@ -1,0 +1,1 @@
+- `naval_architecture.semisub_heave` now refuses `True` and `False` (Python or NumPy booleans) in every numeric input, with a ValueError that names the input; before, `mass_t=True` ran as a 1 t hull (#6436).
