@@ -30,11 +30,8 @@ CASES = run.load_cases()
 BY_ID = {c["id"]: c for c in CASES}
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {
-    "fps-intact-barge-area-30-40-below-0p03":
-        "#6301: check_intact_stability does not apply the IS Code Part A 2.2.1 "
-        "30-40 deg area (0.03 m-rad); a curve with 0.0175 m-rad is reported intact",
-}
+# (#6301, the 30-40 deg area case, was fixed on main by #6329.)
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "hand_calculation"}
 
