@@ -29,6 +29,10 @@ it does not qualify native analyses or the full helper package.</p>
   <tr><td>1</td><td>2026-10-19</td><td>Maturity and parallel configuration are reconciled with source because the previous guidance prescribed unsupported defaults.</td></tr>
   <tr><td>2</td><td>2026-10-25</td><td>Remaining maturity, thread-safety and benchmark claims are qualified; recursive patterns are distinguished from the default; captions precede rows to satisfy the HTML table content model.</td></tr>
   <tr><td>3</td><td>2026-12-24</td><td>Every directly contained helper is classified by its own licensed-interface imports (issue #2522), separating offline-test candidates from interface-dependent files.</td></tr>
+  <tr><td>4</td><td>2026-12-24</td><td>Two helpers that import the gate as <code>from digitalmodel.solvers.orcaflex import orcaflex_api</code> are reclassified from none to gate, because the classifier missed that form; helper-to-helper import chains are traced (issue #2522).</td></tr>
+  <tr><td>5</td><td>2026-12-24</td><td>The twelve helpers whose chains leave this folder are traced through every <code>digitalmodel</code> module; none reaches a licensed-interface or gate import by static import (issue #2522).</td></tr>
+  <tr><td>6</td><td>2026-12-24</td><td>Every top-level OrcaFlex test file receives a dependency status from its static import chain, so test entries outside this slice are classified (issue #2522).</td></tr>
+  <tr><td>7</td><td>2026-12-24</td><td>The 42 implementation-map rows of the agent pack whose line ranges did not match their symbol at the code pin are corrected, and a test checks every row against the spans recorded from Git at the pin; two test files added after revision 6 are classified (issue #2522).</td></tr>
 </table>
 
 <h2>Source basis and reading boundary</h2>
@@ -77,8 +81,16 @@ Conditional skips: none. Parameter variants are included in the listed entry.</p
   <tr data-test="test_readme_parallel_claims_expose_evidence_boundary" data-status="offline"><td><code>test_readme_parallel_claims_expose_evidence_boundary</code></td><td>offline</td><td>The README qualifies worker recommendations and benchmarks as unverified and thread safety as not evaluated.</td></tr>
   <tr data-test="test_evidence_page_classifies_every_new_test" data-status="offline"><td><code>test_evidence_page_classifies_every_new_test</code></td><td>offline</td><td>AST test names match the matrix; dependency statuses use the declared vocabulary.</td></tr>
   <tr data-test="test_evidence_page_links_resolve" data-status="offline"><td><code>test_evidence_page_links_resolve</code></td><td>offline</td><td>Each relative evidence link resolves to a repository file.</td></tr>
-  <tr data-test="test_helper_import_classifier_cases" data-status="offline"><td><code>test_helper_import_classifier_cases</code></td><td>offline</td><td>Hand-classified synthetic sources: direct, deferred, absolute-gate and relative-gate imports; text mentions and an empty file are not imports.</td></tr>
+  <tr data-test="test_helper_import_classifier_cases" data-status="offline"><td><code>test_helper_import_classifier_cases</code></td><td>offline</td><td>Hand-classified synthetic sources: direct, deferred, absolute-gate, package-level gate and relative-gate imports; text mentions and an empty file are not imports.</td></tr>
   <tr data-test="test_helper_import_inventory_matches_source" data-status="offline"><td><code>test_helper_import_inventory_matches_source</code></td><td>offline</td><td>The inventory below lists each top-level helper once, with the class recomputed from its parsed imports.</td></tr>
+  <tr data-test="test_helper_sibling_reach_cases" data-status="offline"><td><code>test_helper_sibling_reach_cases</code></td><td>offline</td><td>Hand-traced synthetic chains: one-step and two-step reach, a cycle, an outside module, a subpackage, an <code>__init__</code> name, a commented import and an empty file.</td></tr>
+  <tr data-test="test_helper_sibling_reach_matches_source" data-status="offline"><td><code>test_helper_sibling_reach_matches_source</code></td><td>offline</td><td>The chain table lists each helper without its own interface import once, with its reach and counts recomputed from parsed source.</td></tr>
+  <tr data-test="test_helper_package_reach_cases" data-status="offline"><td><code>test_helper_package_reach_cases</code></td><td>offline</td><td>Hand-traced synthetic packages: direct and deferred gate reach through a subpackage, an interface import in a parent package, a cycle, a commented import, a missing module and an empty file.</td></tr>
+  <tr data-test="test_helper_package_reach_matches_source" data-status="offline"><td><code>test_helper_package_reach_matches_source</code></td><td>offline</td><td>The package-wide table lists each outside-reach helper once, with its reach and counts recomputed from parsed source.</td></tr>
+  <tr data-test="test_test_file_status_cases" data-status="offline"><td><code>test_test_file_status_cases</code></td><td>offline</td><td>Hand-traced synthetic chains: a direct interface import, a deferred network import two modules away, both together, and offline cases for <code>urllib.parse</code>, bare <code>http</code>, mocks, a comment, a cycle and an empty file.</td></tr>
+  <tr data-test="test_test_file_status_matches_source" data-status="offline"><td><code>test_test_file_status_matches_source</code></td><td>offline</td><td>The test-file table lists each top-level test file once, with its status and counts recomputed from parsed source; both applicable conftest files stay offline.</td></tr>
+  <tr data-test="test_definition_span_cases" data-status="offline"><td><code>test_definition_span_cases</code></td><td>offline</td><td>Hand-counted synthetic source: a decorated method spans from its def line, a function nested in a loop is found under its parent, and an empty file has no definitions.</td></tr>
+  <tr data-test="test_map_row_citations_match_pinned_definitions" data-status="offline"><td><code>test_map_row_citations_match_pinned_definitions</code></td><td>offline</td><td>Each implementation-map row in the agent pack cites its symbol's definition span at the code pin; rows marked absent at the pin are excluded. The pin predates the history reset and is not on main, so the spans come from <code>tests/docs/orcaflex_pin_definition_spans.json</code>, which <code>scripts/docs/build_orcaflex_pin_spans.py</code> builds from Git at the pin and rechecks with <code>--check</code>.</td></tr>
   <tr data-test="test_evidence_table_captions_are_first_children" data-status="offline"><td><code>test_evidence_table_captions_are_first_children</code></td><td>offline</td><td>Parsed table children contain exactly one caption, before any rows or row groups. CSS retains caption placement below the table.</td></tr>
 </table>
 
@@ -100,8 +112,8 @@ external-service-dependent by its own imports. The class covers each file's own
 imports only: a file marked without an interface import can still reach the
 interface through another helper, so it is a candidate for offline testing, not
 proven offline. Subpackages are outside this inventory. Counts at main revision
-<code>beb85eceb</code>, recomputed by the inventory test on every run:
-55 without an interface import, 16 through the gate, 7 direct.</p>
+<code>8a8a29a81</code>, recomputed by the inventory test on every run:
+53 without an interface import, 18 through the gate, 7 direct.</p>
 <table>
   <caption>Licensed-interface import class of each directly contained helper, from source parsing.</caption>
   <tr><th>Helper file</th><th>Import class</th></tr>
@@ -148,12 +160,12 @@ proven offline. Subpackages are outside this inventory. Counts at main revision
   <tr data-module="orcaflex_objects.py" data-import="gate"><td><code>orcaflex_objects.py</code></td><td>interface-dependent: uses the availability gate</td></tr>
   <tr data-module="orcaflex_optimized_parallel.py" data-import="gate"><td><code>orcaflex_optimized_parallel.py</code></td><td>interface-dependent: uses the availability gate</td></tr>
   <tr data-module="orcaflex_optimized_parallel_v2.py" data-import="gate"><td><code>orcaflex_optimized_parallel_v2.py</code></td><td>interface-dependent: uses the availability gate</td></tr>
-  <tr data-module="orcaflex_parallel_analysis.py" data-import="none"><td><code>orcaflex_parallel_analysis.py</code></td><td>no interface import in this file</td></tr>
+  <tr data-module="orcaflex_parallel_analysis.py" data-import="gate"><td><code>orcaflex_parallel_analysis.py</code></td><td>interface-dependent: uses the availability gate</td></tr>
   <tr data-module="orcaflex_preprocess.py" data-import="direct"><td><code>orcaflex_preprocess.py</code></td><td>interface-dependent: imports the licensed interface</td></tr>
   <tr data-module="orcaflex_utilities.py" data-import="gate"><td><code>orcaflex_utilities.py</code></td><td>interface-dependent: uses the availability gate</td></tr>
   <tr data-module="orcaflex_yml_converter.py" data-import="gate"><td><code>orcaflex_yml_converter.py</code></td><td>interface-dependent: uses the availability gate</td></tr>
   <tr data-module="output_control.py" data-import="none"><td><code>output_control.py</code></td><td>no interface import in this file</td></tr>
-  <tr data-module="parallel_runner.py" data-import="none"><td><code>parallel_runner.py</code></td><td>no interface import in this file</td></tr>
+  <tr data-module="parallel_runner.py" data-import="gate"><td><code>parallel_runner.py</code></td><td>interface-dependent: uses the availability gate</td></tr>
   <tr data-module="parameterised_model.py" data-import="direct"><td><code>parameterised_model.py</code></td><td>interface-dependent: imports the licensed interface</td></tr>
   <tr data-module="performance_monitor.py" data-import="none"><td><code>performance_monitor.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="pipeline_schematic.py" data-import="gate"><td><code>pipeline_schematic.py</code></td><td>interface-dependent: uses the availability gate</td></tr>
@@ -167,6 +179,8 @@ proven offline. Subpackages are outside this inventory. Counts at main revision
   <tr data-module="sim_retention.py" data-import="none"><td><code>sim_retention.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="simulation_stages.py" data-import="none"><td><code>simulation_stages.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="slay_layout_reader.py" data-import="none"><td><code>slay_layout_reader.py</code></td><td>no interface import in this file</td></tr>
+  <tr data-module="slay_layout_campaign.py" data-import="none"><td><code>slay_layout_campaign.py</code></td><td>no interface import in this file</td></tr>
+  <tr data-module="slay_layout_svg.py" data-import="none"><td><code>slay_layout_svg.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="spec_author.py" data-import="none"><td><code>spec_author.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="spec_upgrader.py" data-import="none"><td><code>spec_upgrader.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="starting_shape_validation.py" data-import="none"><td><code>starting_shape_validation.py</code></td><td>no interface import in this file</td></tr>
@@ -185,12 +199,239 @@ proven offline. Subpackages are outside this inventory. Counts at main revision
   <tr data-module="yaml_validator.py" data-import="none"><td><code>yaml_validator.py</code></td><td>no interface import in this file</td></tr>
 </table>
 
+<h2>Helper import chains</h2>
+<p>Each helper without its own interface import is traced through the imports
+of other directly contained helpers, at any depth, including imports inside
+functions. <em>sibling</em>: the chain reaches a helper that is
+interface-dependent in the inventory above. <em>outside</em>: no such helper is
+reached, but the chain imports another <code>digitalmodel</code> module (a
+subpackage or another package) that this page does not classify, so the file is
+not shown offline. <em>closed</em>: neither; the chain imports only the standard
+library, third-party packages and other closed helpers. The package
+<code>__init__.py</code> resolves its optional exports through
+<code>import_module</code> on attribute access; such dynamic imports, and
+third-party packages, are not traced. Closed is a source-parsing result, not a
+test run. Reach counts: 9 sibling, 14 outside, 32 closed.</p>
+<table>
+  <caption>Import-chain reach of each helper without its own interface import, from source parsing.</caption>
+  <tr><th>Helper file</th><th>Reach</th></tr>
+  <tr data-reach-module="__init__.py" data-reach="closed"><td><code>__init__.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="calm_workflow.py" data-reach="outside"><td><code>calm_workflow.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="convert_cli.py" data-reach="sibling"><td><code>convert_cli.py</code></td><td>interface-dependent through another helper</td></tr>
+  <tr data-reach-module="corpus_inventory.py" data-reach="closed"><td><code>corpus_inventory.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="dlc_matrix.py" data-reach="closed"><td><code>dlc_matrix.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="dynamics_progress.py" data-reach="closed"><td><code>dynamics_progress.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="file_size_optimizer.py" data-reach="closed"><td><code>file_size_optimizer.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="fixed_bottom_workflow.py" data-reach="closed"><td><code>fixed_bottom_workflow.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="inverse_resolver.py" data-reach="outside"><td><code>inverse_resolver.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="iterate_settings.py" data-reach="closed"><td><code>iterate_settings.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="library_generator.py" data-reach="outside"><td><code>library_generator.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="modal_benchmark.py" data-reach="closed"><td><code>modal_benchmark.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="model_catalogue.py" data-reach="outside"><td><code>model_catalogue.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="model_catalogue_render.py" data-reach="closed"><td><code>model_catalogue_render.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="model_merge.py" data-reach="closed"><td><code>model_merge.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="mooring.py" data-reach="sibling"><td><code>mooring.py</code></td><td>interface-dependent through another helper</td></tr>
+  <tr data-reach-module="operability_analysis.py" data-reach="outside"><td><code>operability_analysis.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="opp.py" data-reach="sibling"><td><code>opp.py</code></td><td>interface-dependent through another helper</td></tr>
+  <tr data-reach-module="opp_config_expansion.py" data-reach="closed"><td><code>opp_config_expansion.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="opp_linkedstatistics.py" data-reach="sibling"><td><code>opp_linkedstatistics.py</code></td><td>interface-dependent through another helper</td></tr>
+  <tr data-reach-module="opp_summary.py" data-reach="sibling"><td><code>opp_summary.py</code></td><td>interface-dependent through another helper</td></tr>
+  <tr data-reach-module="orcaflex.py" data-reach="sibling"><td><code>orcaflex.py</code></td><td>interface-dependent through another helper</td></tr>
+  <tr data-reach-module="orcaflex_analysis.py" data-reach="sibling"><td><code>orcaflex_analysis.py</code></td><td>interface-dependent through another helper</td></tr>
+  <tr data-reach-module="orcaflex_fatigue_analysis.py" data-reach="outside"><td><code>orcaflex_fatigue_analysis.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="orcaflex_file_management.py" data-reach="sibling"><td><code>orcaflex_file_management.py</code></td><td>interface-dependent through another helper</td></tr>
+  <tr data-reach-module="orcaflex_installation.py" data-reach="closed"><td><code>orcaflex_installation.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="orcaflex_linetypes.py" data-reach="closed"><td><code>orcaflex_linetypes.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="orcaflex_model_components.py" data-reach="outside"><td><code>orcaflex_model_components.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="orcaflex_model_utilities.py" data-reach="closed"><td><code>orcaflex_model_utilities.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="output_control.py" data-reach="closed"><td><code>output_control.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="performance_monitor.py" data-reach="closed"><td><code>performance_monitor.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="qa_admission.py" data-reach="closed"><td><code>qa_admission.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="rainflow_bins.py" data-reach="closed"><td><code>rainflow_bins.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="resource_audit.py" data-reach="closed"><td><code>resource_audit.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="run_state.py" data-reach="closed"><td><code>run_state.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="run_to_sim_cli.py" data-reach="sibling"><td><code>run_to_sim_cli.py</code></td><td>interface-dependent through another helper</td></tr>
+  <tr data-reach-module="sim_retention.py" data-reach="closed"><td><code>sim_retention.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="simulation_stages.py" data-reach="closed"><td><code>simulation_stages.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="slay_layout_reader.py" data-reach="outside"><td><code>slay_layout_reader.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="slay_layout_campaign.py" data-reach="outside"><td><code>slay_layout_campaign.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="slay_layout_svg.py" data-reach="outside"><td><code>slay_layout_svg.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="spec_author.py" data-reach="outside"><td><code>spec_author.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="spec_upgrader.py" data-reach="outside"><td><code>spec_upgrader.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="starting_shape_validation.py" data-reach="closed"><td><code>starting_shape_validation.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="turbine_version_gate.py" data-reach="closed"><td><code>turbine_version_gate.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="umbilical_analysis_components.py" data-reach="closed"><td><code>umbilical_analysis_components.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="umbilical_installation_IV_to_host.py" data-reach="closed"><td><code>umbilical_installation_IV_to_host.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="umbilical_installation_lower_2nd_end.py" data-reach="closed"><td><code>umbilical_installation_lower_2nd_end.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="vessel_reference_point.py" data-reach="closed"><td><code>vessel_reference_point.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="visualization.py" data-reach="closed"><td><code>visualization.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="windio_orcaflex.py" data-reach="outside"><td><code>windio_orcaflex.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="windio_reader.py" data-reach="closed"><td><code>windio_reader.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="yaml_timestep_validation.py" data-reach="closed"><td><code>yaml_timestep_validation.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="yaml_utils.py" data-reach="outside"><td><code>yaml_utils.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="yaml_validator.py" data-reach="closed"><td><code>yaml_validator.py</code></td><td>no interface import in its helper chain</td></tr>
+</table>
+
+<h2>Package-wide chains of outside helpers</h2>
+<p>Each helper of the <em>outside</em> reach class above is traced through the
+static imports of every <code>digitalmodel</code> module file, at any depth,
+including imports inside functions and the parent packages that Python runs
+when a module is imported. <em>interface</em>: the chain reaches a module that
+imports the licensed interface or the availability gate. <em>closed</em>: it
+does not. Not traced: third-party packages, and modules loaded by name at run
+time (the lazy attribute loaders in the <code>digitalmodel</code> and
+<code>digitalmodel.reporting</code> package files, the compatibility redirect
+finder, and the file loader in <code>model_catalogue.py</code>). Closed is a
+source-parsing result, not a test run.
+Package reach counts: 0 interface, 14 closed.</p>
+<table>
+  <caption>Package-wide static import reach of each outside-reach helper, from source parsing.</caption>
+  <tr><th>Helper file</th><th>Package-wide reach</th></tr>
+  <tr data-package-module="calm_workflow.py" data-package-reach="closed"><td><code>calm_workflow.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="inverse_resolver.py" data-package-reach="closed"><td><code>inverse_resolver.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="library_generator.py" data-package-reach="closed"><td><code>library_generator.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="model_catalogue.py" data-package-reach="closed"><td><code>model_catalogue.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="operability_analysis.py" data-package-reach="closed"><td><code>operability_analysis.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="orcaflex_fatigue_analysis.py" data-package-reach="closed"><td><code>orcaflex_fatigue_analysis.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="orcaflex_model_components.py" data-package-reach="closed"><td><code>orcaflex_model_components.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="slay_layout_reader.py" data-package-reach="closed"><td><code>slay_layout_reader.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="slay_layout_campaign.py" data-package-reach="closed"><td><code>slay_layout_campaign.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="slay_layout_svg.py" data-package-reach="closed"><td><code>slay_layout_svg.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="spec_author.py" data-package-reach="closed"><td><code>spec_author.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="spec_upgrader.py" data-package-reach="closed"><td><code>spec_upgrader.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="windio_orcaflex.py" data-package-reach="closed"><td><code>windio_orcaflex.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="yaml_utils.py" data-package-reach="closed"><td><code>yaml_utils.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+</table>
+
+<h2>Top-level test file status</h2>
+<p>Each <code>test_*.py</code> file directly in <code>tests/solvers/orcaflex</code> is
+classified by its static import chain, followed through every <code>digitalmodel</code>
+module and the parent packages that import runs. <strong>interface-dependent</strong>:
+the chain reaches <code>OrcFxAPI</code> or the availability gate; a gate import loads
+without the licence, so this status does not establish that a case calls the interface or
+fails without it. <strong>external-service-dependent</strong>: the chain reaches a network
+client (<code>requests</code>, <code>httpx</code>, <code>aiohttp</code>, <code>socket</code>,
+<code>http.client</code> or <code>urllib.request</code>); mocked calls are not
+distinguished. <strong>offline</strong>: neither. The root and OrcaFlex conftest files are
+offline by the same trace. Subdirectory tests, imports loaded by name at run time and
+third-party packages are not traced. Test file counts: 105 files; 62 offline,
+43 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
+<table>
+  <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
+  <tr><th>Test file</th><th>Dependency status</th></tr>
+  <tr data-test-file="test_analysis_and_objects_4966.py" data-test-status="interface-dependent"><td><code>test_analysis_and_objects_4966.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_browser_data_server_4957.py" data-test-status="offline"><td><code>test_browser_data_server_4957.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_c13_removed_dat_references.py" data-test-status="offline"><td><code>test_c13_removed_dat_references.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_calculated_positions_failure.py" data-test-status="offline"><td><code>test_calculated_positions_failure.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_calm_workflow.py" data-test-status="offline"><td><code>test_calm_workflow.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_converters_lose_nothing_4962.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_converters_lose_nothing_4962.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
+  <tr data-test-file="test_corpus_inventory.py" data-test-status="offline"><td><code>test_corpus_inventory.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_cumulative_histogram_bins_4349.py" data-test-status="interface-dependent"><td><code>test_cumulative_histogram_bins_4349.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_duplicate_inventory.py" data-test-status="offline"><td><code>test_duplicate_inventory.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_dynamics_evidence_2520.py" data-test-status="interface-dependent"><td><code>test_dynamics_evidence_2520.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_dynamics_progress.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_dynamics_progress.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
+  <tr data-test-file="test_environment_defaults_vs_orcfxapi.py" data-test-status="offline"><td><code>test_environment_defaults_vs_orcfxapi.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_examples_downloader.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_examples_downloader.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
+  <tr data-test-file="test_failed_files_and_settings_4951.py" data-test-status="interface-dependent"><td><code>test_failed_files_and_settings_4951.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_fea_model_axial_bar_cantilever_2674.py" data-test-status="offline"><td><code>test_fea_model_axial_bar_cantilever_2674.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_fea_model_inactive_controls_2132.py" data-test-status="offline"><td><code>test_fea_model_inactive_controls_2132.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_fixed_bottom_workflow.py" data-test-status="offline"><td><code>test_fixed_bottom_workflow.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_generator_paths.py" data-test-status="offline"><td><code>test_generator_paths.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_goal_seek_examples.py" data-test-status="offline"><td><code>test_goal_seek_examples.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_hybrid_templates.py" data-test-status="interface-dependent"><td><code>test_hybrid_templates.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_include_library.py" data-test-status="interface-dependent"><td><code>test_include_library.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_input_sweep_5364_range.py" data-test-status="interface-dependent"><td><code>test_input_sweep_5364_range.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_installation_tools_4963.py" data-test-status="offline"><td><code>test_installation_tools_4963.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_inverse_resolver.py" data-test-status="offline"><td><code>test_inverse_resolver.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_iterate_to_target_1629.py" data-test-status="interface-dependent"><td><code>test_iterate_to_target_1629.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_iterative_runs_fail_loudly.py" data-test-status="interface-dependent"><td><code>test_iterative_runs_fail_loudly.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_legacy_library_portability.py" data-test-status="offline"><td><code>test_legacy_library_portability.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_legacy_library_preparation.py" data-test-status="offline"><td><code>test_legacy_library_preparation.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_legacy_library_review_regressions.py" data-test-status="offline"><td><code>test_legacy_library_review_regressions.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_legacy_library_sanitisation.py" data-test-status="offline"><td><code>test_legacy_library_sanitisation.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_library_generator.py" data-test-status="offline"><td><code>test_library_generator.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_line_sections_5434.py" data-test-status="offline"><td><code>test_line_sections_5434.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_load_offset.py" data-test-status="interface-dependent"><td><code>test_load_offset.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_load_orcaflex_files.py" data-test-status="offline"><td><code>test_load_orcaflex_files.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_load_orcaflex_files_contract.py" data-test-status="offline"><td><code>test_load_orcaflex_files_contract.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_mock_is_explicit.py" data-test-status="interface-dependent"><td><code>test_mock_is_explicit.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_modal_benchmark.py" data-test-status="offline"><td><code>test_modal_benchmark.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_model_catalogue.py" data-test-status="offline"><td><code>test_model_catalogue.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_model_catalogue_coverage.py" data-test-status="offline"><td><code>test_model_catalogue_coverage.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_model_catalogue_references.py" data-test-status="offline"><td><code>test_model_catalogue_references.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_model_generator.py" data-test-status="offline"><td><code>test_model_generator.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_model_header_guard.py" data-test-status="offline"><td><code>test_model_header_guard.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_modular_input_validation_fixes.py" data-test-status="interface-dependent"><td><code>test_modular_input_validation_fixes.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_mooring_iteration_4952.py" data-test-status="interface-dependent"><td><code>test_mooring_iteration_4952.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_mooring_stiffness_audit_4278.py" data-test-status="interface-dependent"><td><code>test_mooring_stiffness_audit_4278.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_mooring_stiffness_plots.py" data-test-status="offline"><td><code>test_mooring_stiffness_plots.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_natural_period_modes.py" data-test-status="offline"><td><code>test_natural_period_modes.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_opp_and_components_values_4966.py" data-test-status="interface-dependent"><td><code>test_opp_and_components_values_4966.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_opp_config_expansion.py" data-test-status="interface-dependent"><td><code>test_opp_config_expansion.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_opp_summary_fix.py" data-test-status="interface-dependent"><td><code>test_opp_summary_fix.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_optimized_parallel_contract.py" data-test-status="interface-dependent"><td><code>test_optimized_parallel_contract.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_oq1_oq2_classifications.py" data-test-status="offline"><td><code>test_oq1_oq2_classifications.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_orcaflex_cli.py" data-test-status="offline"><td><code>test_orcaflex_cli.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_orcaflex_converter_enhanced.py" data-test-status="interface-dependent"><td><code>test_orcaflex_converter_enhanced.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_orcaflex_converter_enhanced_integrity.py" data-test-status="interface-dependent"><td><code>test_orcaflex_converter_enhanced_integrity.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_orcaflex_unit.py" data-test-status="interface-dependent"><td><code>test_orcaflex_unit.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_orcaflex_yml_converter_import.py" data-test-status="offline"><td><code>test_orcaflex_yml_converter_import.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_parameterised_model.py" data-test-status="interface-dependent"><td><code>test_parameterised_model.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_pipeline_schematic.py" data-test-status="interface-dependent"><td><code>test_pipeline_schematic.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_post_process_inventory_4964.py" data-test-status="offline"><td><code>test_post_process_inventory_4964.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_post_processing_failures_4951.py" data-test-status="interface-dependent"><td><code>test_post_processing_failures_4951.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_production_optimization.py" data-test-status="offline"><td><code>test_production_optimization.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_public_calculations_4966.py" data-test-status="interface-dependent"><td><code>test_public_calculations_4966.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_qa_admission.py" data-test-status="interface-dependent"><td><code>test_qa_admission.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_rainflow_bins_definition_4349.py" data-test-status="interface-dependent"><td><code>test_rainflow_bins_definition_4349.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_reporting_validation_values_4966.py" data-test-status="interface-dependent"><td><code>test_reporting_validation_values_4966.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_resource_audit.py" data-test-status="interface-dependent"><td><code>test_resource_audit.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_review_regressions.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_review_regressions.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
+  <tr data-test-file="test_riser_conversion_native_lists.py" data-test-status="offline"><td><code>test_riser_conversion_native_lists.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_run_state_gating.py" data-test-status="interface-dependent"><td><code>test_run_state_gating.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_sim_retention.py" data-test-status="offline"><td><code>test_sim_retention.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_simulation_paths_2315.py" data-test-status="interface-dependent"><td><code>test_simulation_paths_2315.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_skip_list_reconciliation.py" data-test-status="offline"><td><code>test_skip_list_reconciliation.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_campaign_plans.py" data-test-status="offline"><td><code>test_slay_campaign_plans.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_campaign_preparation.py" data-test-status="offline"><td><code>test_slay_campaign_preparation.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_execution.py" data-test-status="offline"><td><code>test_slay_execution.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_layout.py" data-test-status="offline"><td><code>test_slay_layout.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_layout_campaign.py" data-test-status="offline"><td><code>test_slay_layout_campaign.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_layout_reader.py" data-test-status="offline"><td><code>test_slay_layout_reader.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_layout_report.py" data-test-status="offline"><td><code>test_slay_layout_report.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_layout_svg.py" data-test-status="interface-dependent"><td><code>test_slay_layout_svg.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_slay_load_form.py" data-test-status="interface-dependent"><td><code>test_slay_load_form.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_slay_native_readback.py" data-test-status="offline"><td><code>test_slay_native_readback.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_qa_followup.py" data-test-status="offline"><td><code>test_slay_qa_followup.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_reader_followup.py" data-test-status="offline"><td><code>test_slay_reader_followup.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_reference_basis.py" data-test-status="offline"><td><code>test_slay_reference_basis.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_revision_contract.py" data-test-status="offline"><td><code>test_slay_revision_contract.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_static_geometry.py" data-test-status="offline"><td><code>test_slay_static_geometry.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_solver_version_record.py" data-test-status="interface-dependent"><td><code>test_solver_version_record.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_spec_author.py" data-test-status="offline"><td><code>test_spec_author.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_spec_upgrader.py" data-test-status="offline"><td><code>test_spec_upgrader.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_spec_upgrader_v2.py" data-test-status="offline"><td><code>test_spec_upgrader_v2.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_starting_shape_validation.py" data-test-status="offline"><td><code>test_starting_shape_validation.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_template_generator.py" data-test-status="interface-dependent"><td><code>test_template_generator.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_template_units_5434.py" data-test-status="offline"><td><code>test_template_units_5434.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_turbine_version_gate.py" data-test-status="offline"><td><code>test_turbine_version_gate.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_untested_calculations_4966_a.py" data-test-status="offline"><td><code>test_untested_calculations_4966_a.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_untested_calculations_4966_b.py" data-test-status="interface-dependent"><td><code>test_untested_calculations_4966_b.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_untested_calculations_4966_c.py" data-test-status="interface-dependent"><td><code>test_untested_calculations_4966_c.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_validators_one_rule_4955.py" data-test-status="interface-dependent"><td><code>test_validators_one_rule_4955.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_validators_partial_checks_4955.py" data-test-status="interface-dependent"><td><code>test_validators_partial_checks_4955.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_values_equal_bool_normalization.py" data-test-status="offline"><td><code>test_values_equal_bool_normalization.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_yaml_validator.py" data-test-status="offline"><td><code>test_yaml_validator.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_yaml_validator_input_contract.py" data-test-status="offline"><td><code>test_yaml_validator_input_contract.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_yaml_validator_timestep.py" data-test-status="offline"><td><code>test_yaml_validator_timestep.py</code></td><td>offline</td></tr>
+</table>
+
 <h2>Remaining evidence</h2>
 <p>Independent repeated benchmarks and native output readback remain absent.
 Worker execution, resource-manager boundary behavior, Windows process setup,
-transitive imports and behavior of the other directly contained helpers, and
-subpackage interfaces remain outside these slices; the inventory above covers
-imports only. This supplement does not replace the existing pack's skip inventory.
+behavior of the other directly contained helpers, imports loaded by name at run time, subpackage interfaces
+whether closed helpers pass offline tests, and the status of tests in subdirectories remain outside these slices; the
+inventory and chains above cover static imports only. This supplement does not replace the existing pack's skip inventory.
 Dependency-inventory revisions, deputy designation and a shared lesson-log
 reference remain unverified; source code cannot establish those assignments.
 No external service is required by the focused matrix. Separate provider review

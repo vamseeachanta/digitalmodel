@@ -133,8 +133,12 @@ class RambergOsgood:
                 break
         else:
             raise ArithmeticError("Ramberg-Osgood stress did not converge")
-        with np.errstate(over="ignore"):
-            mag = sr * np.exp(u)
+        # exp(u) = sigma / sr. Where it would leave the normal float range
+        # (|u| > ~708) it loses bits as a subnormal or overflows early when
+        # sr < 1, so fold ln sr into the exponent there. Not everywhere: the
+        # added ln sr costs ~4e-15 relative, which n amplifies in the strain.
+        with np.errstate(over="ignore", under="ignore"):
+            mag = np.where(np.abs(u) < 700.0, sr * np.exp(u), np.exp(u + math.log(sr)))
         if not np.all(np.isfinite(mag)):
             raise OverflowError("Ramberg-Osgood stress exceeds the float range")
         out = np.where(eps == 0.0, 0.0, np.sign(eps) * mag)
@@ -259,13 +263,14 @@ def ro_straightener_curvature_for_zero_residual(
     """Straightener curvature (1/m) that leaves the pipe straight on release.
 
     Root of ``ro_residual_curvature`` by brentq on ``[-kr, 0]``; returns
-    ``0.0`` for a zero reel curvature.
+    ``0.0`` for a zero reel curvature (after the tube is checked).
     """
     mat = _material(material)
     kr = _real("reel_curvature", reel_curvature)
+    d, t = outer_diameter_m, wall_thickness_m
+    _tube(d, t)  # before the short-cut: a bad tube fails even at kr = 0
     if kr == 0.0:
         return 0.0
-    d, t = outer_diameter_m, wall_thickness_m
     a = abs(kr)
     ks = brentq(
         lambda s: ro_residual_curvature(d, t, mat, a, s), -a, 0.0, xtol=1e-12 * a, rtol=1e-12
