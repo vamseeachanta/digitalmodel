@@ -1,16 +1,16 @@
 {
   "artifacts": {
-    "README.md": "dc934436ff282e0e5586a626101e2d46ae8e832c66cd802b93d5575debfdf187",
-    "changes.json": "aedd9936708d16e540f40149398348d2193e4d24325494b7f502eee68978f31a",
-    "index.html": "52bd3d08ac61265954402e4b74ecb76d9c696539ccfc790db9f2bbacce12ae57",
-    "results.json": "cb8f90560bd22627656e5d270cb35122fe0b384bc188adeb6c82d628d95fac3c"
+    "README.md": "afb4d876b6d9517de33a990497aec3625241414cc3317ae48e66708620079748",
+    "changes.json": "49b3d6807a59eaed2ffd5ffac8ee6d681d1dd9e518db533d7576bce2e6a9bd5d",
+    "index.html": "4b84119f9382ea97645b0e13fb9553e41114ae12a06f9e35daee6e89d0ce2a27",
+    "results.json": "ccf5cd1bc5d7a00176b842ca00530132162ed7f5db4ec8757c3b596e187085b0"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_hull_library_module_report.py",
-  "generator_sha256": "7c1d1ebd77dbb1120f1a05c646e8a0ef2821ff33fa1882998e81ec43e0660ae9",
+  "generator_sha256": "3702b6f065f39446d38ba5b65424e6ff2eed62255f6d190483a7b5a67fe7be8c",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
-  "reviewed_source_revision": "14203787e0438a75da2ecf4c8d8818b94edab083",
+  "reviewed_source_revision": "9f86486ee59d69479b2df29ca12a38bc20cc8fac",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -19,9 +19,9 @@
     "src/digitalmodel/hydrodynamics/hull_library/catalog.py": "d56879669aa62138339c40fce9ab3b121d21515f60819df3437c6534e2dd60d6",
     "src/digitalmodel/hydrodynamics/hull_library/docs/agent-pack.md": "0b30f2f850e1387af1e935342a74191882a595426171fb3331bbee5f63ffc4c4",
     "src/digitalmodel/hydrodynamics/hull_library/docs/worked-panel-scaling.md": "699774a1627a21a30b9bb6546199d07b69447ccd7ab204de1a14bd341f71cc7a",
-    "src/digitalmodel/hydrodynamics/hull_library/lookup.py": "a0dc7e29da1808dad6ed62af7f5427bb34ab75edc3d801f7f85501edeed55420",
-    "src/digitalmodel/hydrodynamics/hull_library/mesh_scaler.py": "2ddad2b9441ccb4868e41d0feed6abc9a1521185bf71315b4ef5dcfa605b935d",
+    "src/digitalmodel/hydrodynamics/hull_library/lookup.py": "57b897b3bb71be43c3cfb11fd136349fe1aea93c7a6de69e66350b2a788992de",
+    "src/digitalmodel/hydrodynamics/hull_library/mesh_scaler.py": "d9cbcba47a85a0b6a14db1d62db279b21dcbdaa0010be24d5a9fde67890b4a10",
     "src/digitalmodel/hydrodynamics/hull_library/rao_database.py": "3ef9549cd84bb40ebdc2e6741e746289c17f8f6d4de536af15e7c0e1e6c031a9",
-    "tests/reporting/test_hull_library_module_report.py": "a72234f2e5a3ff6ed77481c25a4286ebf800397c353cc1b5a7d767e65837e5a9"
+    "tests/reporting/test_hull_library_module_report.py": "ad5fa21ed08b7bf9895fcbb54b011dba0c86aa513fa2bf1a8f0bd873f37f2fa3"
   }
 }

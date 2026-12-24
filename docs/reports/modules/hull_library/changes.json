@@ -3,5 +3,10 @@
     "change": "Initial module report for #3317: API inventory of the lookup, mesh-scaler, RAO-database and catalog motion modules; lookup scores, box-mesh scaling, inclusive RAO queries and spectral heave, pitch and point-acceleration values checked by hand; findings F1 to F3 filed as #6746, #6747 and #6748; no code changed.",
     "date": "2026-12-24",
     "revision": "A"
+  },
+  {
+    "change": "Reviewed revision moved to main 9f86486ee: F1 (#6746) fixed by #6847 (waterline_z added, draft datum and -1e-6 normal tolerance documented) and F3 (#6748) fixed by #6848 (refusal documented); waterline_z = 5 m case pinned; H1 refusal distance and score corrected to 3.448712 and 0.031787; F2 (#6747) remains open.",
+    "date": "2026-12-24",
+    "revision": "B"
   }
 ]

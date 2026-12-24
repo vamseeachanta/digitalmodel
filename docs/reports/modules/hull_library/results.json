@@ -42,6 +42,7 @@
       "draft": 7.0,
       "length": 150.0
     },
+    "keel_at_zero_waterline_z_m": 5.0,
     "lookup_refused_m": {
       "beam": 44.0,
       "draft": 13.0,
@@ -95,6 +96,10 @@
   "keel_at_zero": {
     "bounding_box_ok": false,
     "draft_m": 0.0
+  },
+  "keel_at_zero_waterline_5": {
+    "bounding_box_ok": true,
+    "draft_m": 5.0
   },
   "lookup": [
     {

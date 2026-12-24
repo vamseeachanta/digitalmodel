@@ -2,9 +2,10 @@
 
 [index.html](index.html) inventories the public lookup, mesh-scaling, RAO-database and
 motion-screening API of `src/digitalmodel/hydrodynamics/hull_library`, checks
-them against hand calculations on synthetic inputs and records open findings
-F1 to F3 (#6746, #6747, #6748). Diffraction results, mesh convergence and
-physical validation are `NOT_EVALUATED`.
+them against hand calculations on synthetic inputs and records finding F2
+(#6747, open) and findings F1 and F3 (#6746, #6748), fixed on main by #6847
+and #6848. Diffraction results, mesh convergence and physical validation are
+`NOT_EVALUATED`.
 
 ## Rebuild
 
