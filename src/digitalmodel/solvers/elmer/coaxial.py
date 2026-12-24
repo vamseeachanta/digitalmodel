@@ -78,13 +78,28 @@ End
 """
 
 
+def _fits(name, value):
+    """Refuse a derived quantity that overflowed (inf) or became NaN."""
+    if not np.all(np.isfinite(value)):
+        raise ValueError(f"{name} must fit in a float")
+    return value
+
+
 def _inputs(r_inner, r_outer, v_inner, v_outer):
-    """Validate radii (m, 0 < r_inner < r_outer) and potentials (V, finite)."""
+    """Validate radii (m, 0 < r_inner < r_outer) and potentials (V, finite).
+
+    Also refuses inputs whose ratio r_outer / r_inner or span v_outer - v_inner
+    overflows a float (for example r_inner = 5e-324 m with r_outer = 1 m).
+    """
     r_i = validate.positive("r_inner", r_inner)
     r_o = validate.positive("r_outer", r_outer)
     if not r_o > r_i:
         raise ValueError(f"r_outer must exceed r_inner, got {r_o!r} <= {r_i!r}")
-    return r_i, r_o, validate.finite("v_inner", v_inner), validate.finite("v_outer", v_outer)
+    v_i = validate.finite("v_inner", v_inner)
+    v_o = validate.finite("v_outer", v_outer)
+    _fits("r_outer / r_inner", r_o / r_i)
+    _fits("v_outer - v_inner", v_o - v_i)
+    return r_i, r_o, v_i, v_o
 
 
 def _radii(r, r_i, r_o):
@@ -98,7 +113,8 @@ def coaxial_potential(r, r_inner, r_outer, v_inner, v_outer):
     """Analytic potential (V) at radii r (m), r_inner <= r <= r_outer."""
     r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
     radii = _radii(r, r_i, r_o)
-    return v_i + (v_o - v_i) * np.log(radii / r_i) / np.log(r_o / r_i)
+    # The fraction lies in [0, 1], so the result stays between v_i and v_o.
+    return v_i + (v_o - v_i) * (np.log(radii / r_i) / np.log(r_o / r_i))
 
 
 def coaxial_current_density(r, r_inner, r_outer, v_inner, v_outer, conductivity):
@@ -106,14 +122,20 @@ def coaxial_current_density(r, r_inner, r_outer, v_inner, v_outer, conductivity)
     r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
     sigma = validate.positive("conductivity", conductivity)
     radii = _radii(r, r_i, r_o)
-    return sigma * (v_i - v_o) / (radii * np.log(r_o / r_i))
+    drive = _fits("conductivity * (v_inner - v_outer)", sigma * (v_i - v_o))
+    with np.errstate(over="ignore", divide="ignore"):
+        density = drive / (radii * np.log(r_o / r_i))
+    return _fits("current density", density)
 
 
 def coaxial_current_per_length(r_inner, r_outer, v_inner, v_outer, conductivity):
     """Analytic current per unit length (A/m) leaving the inner electrode."""
     r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
     sigma = validate.positive("conductivity", conductivity)
-    return 2.0 * np.pi * sigma * (v_i - v_o) / np.log(r_o / r_i)
+    drive = _fits("conductivity * (v_inner - v_outer)", sigma * (v_i - v_o))
+    with np.errstate(over="ignore", divide="ignore"):
+        current = 2.0 * np.pi * drive / np.log(r_o / r_i)
+    return _fits("current per length", current)
 
 
 def elmer_available() -> bool:
