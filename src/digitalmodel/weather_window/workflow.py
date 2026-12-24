@@ -32,13 +32,18 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
 def _positive(**values: float) -> None:
+    """Accept Python or NumPy real scalars that are finite and > 0 (#6413).
+
+    Booleans (including ``numpy.bool_``), None, text and sequences raise
+    TypeError; NaN, infinity, zero and negatives raise ValueError.
+    """
     for name, value in values.items():
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive")
+        validate.positive(name, value)
 
 
 def _validate_windows(windows: list[float], record_hours: float) -> None:
