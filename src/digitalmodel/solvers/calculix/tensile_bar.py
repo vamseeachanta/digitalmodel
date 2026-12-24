@@ -1,7 +1,8 @@
 """Displacement-controlled prismatic bar with ``*PLASTIC`` and NLGEOM (#3874).
 
 The first CalculiX step toward the tensile-coupon verification: a bar of
-C3D8 bricks along x, one brick through width and thickness, with symmetry
+C3D8 bricks along x, by default one brick through width and thickness
+(``elements_across`` and ``elements_through`` refine the section), with symmetry
 planes at x = 0, y = 0 and z = 0 and the end x = L pulled by a prescribed
 displacement. The bar deforms homogeneously, so the force peaks at the
 Considere point of the flow curve and does not neck. An optional width
@@ -10,14 +11,17 @@ coupon mid-length, by the fraction a; past the peak the strain localizes
 there. ``element_strains`` reads that localization from the final
 displacements. ``write_strip_deck`` writes the same quarter bar as a 2D
 plane-stress strip of CPS4 elements with several elements across the half
-width, so the neck can narrow within the section. A gauge-section coupon
+width, so the neck can narrow within the section; the refined solid and
+the strip give the 3D and the 2D plane-stress answer for the same bar.
+A gauge-section coupon
 meshed in gmsh_meshing is not modelled.
 
 Accepted inputs: length, width, thickness, Young's modulus and end
 displacement finite and positive; Poisson's ratio and imperfection in
 [0, 0.5); plastic rows
 finite pairs of (true stress, plastic strain) as ``add_plasticity`` takes
-them; elements along and across positive integers (NumPy integers accepted).
+them; elements along, across and through positive integers (NumPy
+integers accepted).
 """
 
 from __future__ import annotations
@@ -38,8 +42,15 @@ _TOTAL = re.compile(
 
 def write_bar_deck(path, *, length, width, thickness, youngs_modulus,
                    poissons_ratio, plastic_rows, end_displacement,
-                   elements_along=4, increment=0.01, imperfection=0.0) -> Path:
-    """Write the bar deck; reactions print each increment for set XZERO."""
+                   elements_along=4, increment=0.01, imperfection=0.0,
+                   elements_across=1, elements_through=1) -> Path:
+    """Write the bar deck; reactions print each increment for set XZERO.
+
+    Node (i, j, k), x index i, y index j and z index k, has id
+    i (ny + 1)(nz + 1) + j (nz + 1) + k + 1 with ny ``elements_across`` and
+    nz ``elements_through``, so ``element_strains(...,
+    nodes_per_section=(ny + 1) * (nz + 1))`` reads the edge y = 0, z = 0.
+    """
     length = positive("length", length)
     width = positive("width", width)
     thickness = positive("thickness", thickness)
@@ -50,16 +61,19 @@ def write_bar_deck(path, *, length, width, thickness, youngs_modulus,
     reduction = in_range("imperfection", imperfection, 0.0, 0.5, high_inclusive=False)
     rows = _rows(plastic_rows)
     count = _count(elements_along)
+    ny = _count(elements_across, "elements_across")
+    nz = _count(elements_through, "elements_through")
 
     xs = np.linspace(0.0, length, count + 1)
-    # Node (i, j, k): x index i, y index j in {0, 1}, z index k in {0, 1}.
     nodes = np.array([(x, y, z) for x in xs
-                      for y in (0.0, width * (1.0 - reduction * np.cos(np.pi * x / (2 * length))))
-                      for z in (0.0, thickness)])
-    ids = np.arange(len(nodes)).reshape(count + 1, 2, 2)
-    cells = np.array([[ids[i, 0, 0], ids[i + 1, 0, 0], ids[i + 1, 1, 0], ids[i, 1, 0],
-                       ids[i, 0, 1], ids[i + 1, 0, 1], ids[i + 1, 1, 1], ids[i, 1, 1]]
-                      for i in range(count)])
+                      for y in np.linspace(0.0, width * (1.0 - reduction * np.cos(
+                          np.pi * x / (2 * length))), ny + 1)
+                      for z in np.linspace(0.0, thickness, nz + 1)])
+    ids = np.arange(len(nodes)).reshape(count + 1, ny + 1, nz + 1)
+    cells = np.array([[ids[i, j, k], ids[i + 1, j, k], ids[i + 1, j + 1, k], ids[i, j + 1, k],
+                       ids[i, j, k + 1], ids[i + 1, j, k + 1], ids[i + 1, j + 1, k + 1],
+                       ids[i, j + 1, k + 1]]
+                      for i in range(count) for j in range(ny) for k in range(nz)])
     writer = INPWriter(nodes, {"Hexahedron 8": {"connectivity": cells}})
     writer.add_material("BAR", modulus, nu)
     writer.add_plasticity("BAR", rows.tolist())
@@ -165,7 +179,8 @@ def element_strains(displacements, *, length, elements_along, nodes_per_section=
     ``displacements`` maps 1-based node ids to dicts with ``dx``, as
     ``CalculiXResultParser.parse_frd_file()["displacements"]`` gives them.
     The edge y = 0, z = 0 carries node ids n i + 1, with n
-    ``nodes_per_section``: 4 for ``write_bar_deck``, elements_across + 1 for
+    ``nodes_per_section``: 4 for the one-brick ``write_bar_deck``,
+    (elements_across + 1)(elements_through + 1) when refined, elements_across + 1 for
     ``write_strip_deck``. The neck is the element with the largest strain.
     """
     length = positive("length", length)
