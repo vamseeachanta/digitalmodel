@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 from digitalmodel.tug.constants import GRAVITY_M_S2
 from digitalmodel.common.limits import within_limit
+from digitalmodel.tug._inputs import number
 
 
 def _dnv_2020_factor(bollard_pull_t: float) -> float:
@@ -165,6 +166,10 @@ def towline_load(
         ValueError: nonfinite or out-of-range input, or a society without a
             cited rule.
     """
+    bollard_pull_t = number("bollard_pull_t", bollard_pull_t)
+    dynamic_factor = number("dynamic_factor", dynamic_factor)
+    if selected_mbl_t is not None:
+        selected_mbl_t = number("selected_mbl_t", selected_mbl_t)
     if not math.isfinite(bollard_pull_t) or bollard_pull_t <= 0:
         raise ValueError("bollard_pull_t must be positive and finite")
     if not math.isfinite(dynamic_factor) or dynamic_factor < 1.0:

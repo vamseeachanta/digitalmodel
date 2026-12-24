@@ -14,10 +14,10 @@ References:
     - Maritime Symposium Rotterdam, optimization of tug boat operations
 """
 
-import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.tug._inputs import finite as _number
 
 
 @dataclass
@@ -111,21 +111,6 @@ def optimize_fender_height(
             best = candidate
 
     return best
-
-
-def _number(name: str, value) -> float:
-    """Return ``value`` as a finite float; refuse booleans and non-numbers."""
-    if isinstance(value, bool) or type(value).__name__ == "bool_":
-        raise ValueError(f"{name} must be a number, not a boolean")
-    if isinstance(value, (str, bytes)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    try:
-        x = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be a number, got {value!r}") from exc
-    if not math.isfinite(x):
-        raise ValueError(f"{name} must be finite, got {value}")
-    return x
 
 
 def berthing_energy(
