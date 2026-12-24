@@ -19,6 +19,12 @@ Equations (values and clause numbers only, no standard text)::
     interval = min(RL / 2, class maximum)            API 570 §6.3.3 and table
     next date = date of t_actual + floor(interval x 365.25) days
 
+The day count for the date is computed exactly (fractions) from the decimals
+the inputs read as, then floored: an exact whole number of days keeps its day,
+and any real fraction is dropped. Accepted numbers: Python int and float, NumPy
+integer and floating scalars, and 0-d NumPy arrays of these. Larger arrays,
+booleans, NaN and inf are refused.
+
 Unknown material: every stated candidate is evaluated and the one with the
 lowest S x E (the thickest t) governs. The result names it and states that
 the material is unknown. No allowable stress is supplied by this module: the
@@ -32,6 +38,7 @@ from __future__ import annotations
 import datetime as _dt
 import math
 from dataclasses import asdict, dataclass, field
+from fractions import Fraction
 from typing import Any
 
 import numpy as np
@@ -70,12 +77,6 @@ DEFAULT_Y_MAX_TEMPERATURE_C = 482.0
 DEFAULT_W = 1.0
 DEFAULT_W_MAX_TEMPERATURE_C = 427.0
 
-#: Whole-day snap in :func:`next_inspection_date`, in units in the last place of
-#: the whole day count. It absorbs floating-point error only: an exact 4 yr gives
-#: 1460.9999999999998 d, 1 ULP from 1461. A real fraction 2.5e-6 d short of
-#: 2768 d is about 5.5e6 ULPs away and is floored.
-WHOLE_DAY_ULPS = 8
-
 
 # ---------------------------------------------------------------------------
 # Numbers: a narrow float keeps the decimal it was given
@@ -89,11 +90,19 @@ def _as_decimal(value: Any) -> Any:
     a 2.2 mm limit and would pass a wall that equals it. Reading the float32's own
     shortest decimal (2.2) keeps the precision the input had. Rounding down
     (float32 1.8 = 1.7999999523) is treated the same way. Other values pass
-    through unchanged and are validated by the caller.
+    through unchanged and are validated by the caller. A 0-d array is read as
+    the scalar it holds; larger arrays pass through and are refused.
     """
+    if isinstance(value, np.ndarray) and value.ndim == 0:
+        value = value[()]
     if isinstance(value, np.floating) and np.finfo(value.dtype).bits < 64:
         return float(str(value))
     return value
+
+
+def _q(value: float) -> Fraction:
+    """A validated float as the exact decimal it reads as (its shortest repr)."""
+    return Fraction(repr(float(value)))
 
 
 def _positive(name: str, value: Any) -> float:
@@ -139,25 +148,30 @@ def years_between(start: Any, end: Any) -> float:
 def next_inspection_date(last_date: Any, interval_years: Any) -> _dt.date:
     """``last_date`` plus ``floor(interval_years x 365.25)`` days.
 
-    Rounding down keeps the date on or before the exact interval. A product
-    within :data:`WHOLE_DAY_ULPS` units in the last place of a whole number of
-    days is that whole number, so 4 yr computed as 3.999999999999999 still gives
-    1461 days, not 1460. A real fraction, however small, is floored.
+    ``interval_years`` is read as the decimal it prints as (4.0 gives 1461 d)
+    and the product is exact, so rounding down keeps the date on or before the
+    interval. :func:`assess_piping` passes the exact day count to
+    :func:`_date_after` instead, so float error in the rate never moves it.
     """
     start = _as_date("last_date", last_date)
     years = _non_negative("interval_years", interval_years)
-    days = years * DAYS_PER_YEAR
-    past = ValueError(
+    if not math.isfinite(years):
+        raise _past()
+    return _date_after(start, _q(years) * Fraction(DAYS_PER_YEAR))
+
+
+def _past() -> ValueError:
+    return ValueError(
         f"next inspection date is past {_dt.date.max.isoformat()}; check the reading dates"
     )
-    if not math.isfinite(days) or days > (_dt.date.max - start).days + 1:
-        raise past
-    whole = round(days)
-    n = whole if abs(days - whole) <= WHOLE_DAY_ULPS * math.ulp(float(whole)) else math.floor(days)
-    try:
-        return start + _dt.timedelta(days=n)
-    except OverflowError as exc:
-        raise past from exc
+
+
+def _date_after(start: _dt.date, days: Fraction) -> _dt.date:
+    """``start`` plus ``floor(days)`` whole days; past year 9999 is refused."""
+    n = math.floor(days)
+    if n > (_dt.date.max - start).days:
+        raise _past()
+    return start + _dt.timedelta(days=max(n, 0))
 
 
 @dataclass(frozen=True)
@@ -295,6 +309,8 @@ class TminResult:
     candidates: list[dict[str, Any]]
     notes: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
+    #: t_min as an exact fraction of the stated decimals (for the date only).
+    t_min_exact: Fraction | None = field(default=None, repr=False)
 
 
 def _candidate(i: int, item: Any) -> Candidate:
@@ -426,6 +442,13 @@ def piping_tmin(
     else:
         t_min, governs = tm, "pressure"
 
+    # The same t_min exactly: eq. (3a) in MPa and mm on the stated decimals.
+    s_e = _q(gov.allowable_stress_mpa) * _q(gov.quality_factor)
+    t_exact = _q(p) * _q(d) / (2 * (s_e * _q(w) + _q(p) * _q(y_val)))
+    t_min_exact = t_exact + _q(c_corr) + _q(c_mech)
+    if structural is not None:
+        t_min_exact = max(t_min_exact, _q(structural))
+
     if not material_known:
         notes.append(
             f"material unknown: t-min uses the lowest S x E of {len(cands)} stated "
@@ -474,6 +497,7 @@ def piping_tmin(
         ],
         notes=notes,
         assumptions=assumptions,
+        t_min_exact=t_min_exact,
     )
 
 
@@ -499,6 +523,24 @@ def code_max_interval(
         )
     years = CLASS_MAX_INTERVAL_YEARS[key]
     return years, f"API 570 class {key} maximum {years:g} yr (confirm against the edition in use)"
+
+
+def _interval_days(rates: DatedRates, tmin: TminResult, max_years: float) -> Fraction:
+    """min(RL / 2, maximum) in days, exactly, from the stated decimals.
+
+    Rate per day = loss / days for the long-term and the short-term interval;
+    the larger governs. RL / 2 in days = (t_actual - t_min) / (2 x rate per day),
+    so 365.25 cancels. Zero rate: the maximum governs.
+    """
+    cap = _q(max_years) * Fraction(DAYS_PER_YEAR)
+    t_a = _q(rates.actual.thickness_mm)
+    per_day = max(
+        (_q(r.thickness_mm) - t_a) / (rates.actual.date - r.date).days
+        for r in (rates.initial, rates.previous)
+    )
+    if per_day <= 0:
+        return cap
+    return max(min((t_a - tmin.t_min_exact) / (2 * per_day), cap), Fraction(0))
 
 
 def assess_piping(
@@ -561,7 +603,7 @@ def assess_piping(
         next_date = actual.date
         interval_basis = "at or below t-min"
     else:
-        next_date = next_inspection_date(actual.date, plan.next_inspection_interval_years)
+        next_date = _date_after(actual.date, _interval_days(rates, tmin, max_years))
         cap = "stated maximum" if max_basis == "stated" else "class maximum"
         if plan.half_life_interval_years is None:
             interval_basis = f"{cap} (zero rate)"
@@ -583,7 +625,8 @@ def assess_piping(
             for k, r in (("initial", rates.initial), ("previous", rates.previous),
                          ("actual", rates.actual))
         },
-        "t_min": {k: v for k, v in asdict(tmin).items() if k not in ("notes", "assumptions")},
+        "t_min": {k: v for k, v in asdict(tmin).items()
+                  if k not in ("notes", "assumptions", "t_min_exact")},
         "t_min_mm": tmin.t_min_mm,
         "remaining_life_years": plan.remaining_life_years,
         "half_life_interval_years": plan.half_life_interval_years,

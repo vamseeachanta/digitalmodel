@@ -424,9 +424,9 @@ def test_exact_four_year_interval_keeps_its_day():
 
 
 def test_next_inspection_date_whole_days_and_fractions():
-    # 1460.9999999999998 d is 1461 d; 1460.5 d stays 1460 d.
-    assert ap.next_inspection_date("2024-01-01", 1460.9999999999998 / 365.25) \
-        == dt.date(2028, 1, 1)
+    # The interval is read as the decimal it prints as, then floored exactly:
+    # 4.0 yr = 1461 d; 1460.5 d stays 1460 d.
+    assert ap.next_inspection_date("2024-01-01", 4.0) == dt.date(2028, 1, 1)
     assert ap.next_inspection_date("2024-01-01", 1460.5 / 365.25) == dt.date(2027, 12, 31)
     assert ap.next_inspection_date("2024-01-01", np.int32(4)) == dt.date(2028, 1, 1)
 
@@ -546,11 +546,13 @@ def test_real_fraction_below_whole_day_is_floored():
         == "2028-01-01"
 
 
-def test_whole_day_snap_is_a_few_ulps_only():
-    one_ulp_short = 1461.0 - math.ulp(1461.0)  # 1460.9999999999998
-    assert ap.next_inspection_date("2024-01-01", one_ulp_short / 365.25) == dt.date(2028, 1, 1)
+def test_next_inspection_date_has_no_snap():
+    # The ULP snap is cut: a year count just short of 4 is floored to 1460 d.
+    # assess_piping passes exact day counts, so it never relies on a snap.
+    assert ap.next_inspection_date("2024-01-01", 3.9999999999999947) == dt.date(2027, 12, 31)
     assert ap.next_inspection_date("2024-06-01", (2768 - 1e-6) / 365.25) == dt.date(2031, 12, 29)
-    assert ap.next_inspection_date("2024-06-01", 2768 / 365.25) == dt.date(2031, 12, 30)
+    # 8 yr = 2922 d exactly: 2024-06-01 -> 2032-06-01.
+    assert ap.next_inspection_date("2024-06-01", 8) == dt.date(2032, 6, 1)
 
 
 def test_huge_stated_maximum_is_refused_not_raised():
@@ -567,3 +569,62 @@ def test_default_w_assumption_says_at_or_below():
                        design_temperature_c=427.0, candidate_materials=[CAND_A],
                        material_known=True)
     assert any("at or below 427 C" in a for a in r.assumptions)
+
+
+# --- Second reader, round 4 ---
+
+def test_exact_four_years_from_decimal_differences_keeps_its_day():
+    # Loss 3.52 - 3.36 = 0.16 mm in 1461 d -> 0.04 mm/yr. Structural 3.04 governs
+    # (pressure needs 0.520725 mm). RL = 0.32 / 0.04 = 8 yr, half 4 yr = 1461 d
+    # -> 2028-01-01. In floats the product is 1460.999999999998 d (9 ULPs short).
+    r = ap.run_tool(nps2_args(readings=walls(3.52, 3.36), structural_minimum_mm=3.04))["result"]
+    assert r["next_inspection_date"] == "2028-01-01"
+
+
+def _exact_half_life_days(a, b, limit, span=1461):
+    # Exact: (b - limit) x span / (2 (a - b)) days, from the decimals given.
+    from fractions import Fraction as F
+    return (F(str(b)) - F(str(limit))) * span / (2 * (F(str(a)) - F(str(b))))
+
+
+def test_exact_sweep_two_decimal_walls_and_limits():
+    # Every 2-decimal wall pair and structural limit on a grid; the date must be
+    # start + floor(exact days), never a day early or late.
+    start = dt.date(2024, 1, 1)
+    checked = whole = 0
+    for a100 in range(300, 400, 7):
+        for b100 in range(250, a100, 5):
+            for l100 in range(180, b100, 9):
+                a, b, lim = a100 / 100, b100 / 100, l100 / 100
+                days = _exact_half_life_days(a, b, lim)
+                if days >= 10 * 365.25:
+                    continue  # class maximum governs
+                r = ap.run_tool(nps2_args(readings=walls(a, b), structural_minimum_mm=lim))
+                want = start + dt.timedelta(days=math.floor(days))
+                assert r["result"]["next_inspection_date"] == want.isoformat(), (a, b, lim)
+                checked += 1
+                whole += days.denominator == 1
+    assert checked > 500 and whole > 10
+
+
+@pytest.mark.parametrize("make", [np.float32, lambda x: np.array(x, dtype=np.float32)])
+def test_float32_zero_d_array_wall_at_structural_limit_fails(make):
+    w = make(2.2)
+    r = ap.run_tool(nps2_args(readings=walls(w, w), structural_minimum_mm=2.2))["result"]
+    assert r["screening_status"] == "fail"
+    assert r["next_inspection_date"] == "2024-01-01"
+
+
+def test_zero_d_arrays_and_numpy_ints_read_as_their_values():
+    assert ap._as_decimal(np.array(2.2, dtype=np.float32)) == 2.2
+    assert ap._as_decimal(np.array(3, dtype=np.int32)) == 3
+    out = ap.run_tool(nps2_args(readings=walls(np.array(3.6), np.int32(3)),
+                                structural_minimum_mm=np.array(1, dtype=np.int32)))
+    assert out["status"] == "ok"
+    # Half-life days = (3 - 1) x 1461 / (2 x 0.6) = 2435 d exactly (6.667 yr).
+    # 2024-01-01 + 2192 d = 2030-01-01, + 243 d (Jan to Aug) = 2030-09-01.
+    assert out["result"]["next_inspection_date"] == "2030-09-01"
+    bad = ap.run_tool(nps2_args(readings=walls(np.array([3.6, 3.5]), 3.0)))
+    assert bad["status"] == "refused"
+    nan = ap.run_tool(nps2_args(readings=walls(np.array(np.nan, dtype=np.float32), 3.0)))
+    assert nan["status"] == "refused"
