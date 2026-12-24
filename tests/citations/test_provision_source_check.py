@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import numpy as np
@@ -83,33 +83,43 @@ def load(text: str):
     return yaml.load(text, Loader=_Loader)  # noqa: S506 - SafeLoader subclass
 
 
-def tolerance(value) -> float:
-    """Half a unit in the last printed place of ``value``.
+def printed(value) -> Decimal:
+    """The decimal exactly as printed: YAML text for floats, exact for integers.
 
-    Floats loaded by :func:`load` use their YAML text, so ``1.670`` gives 0.0005
-    and ``1.20e15`` gives 5e12. Integers, including NumPy integers, are exact
-    to 0.5. A value that is not finite, or a plain float whose text was lost,
-    is refused.
+    Floats loaded by :func:`load` keep their YAML text, so ``1.670`` gives
+    Decimal("1.670") with three places and ``1.20e+15`` gives places of 1e13.
+    Integers, including NumPy integers, are exact. A value that is not finite,
+    a bool or string, or a plain float whose text was lost, is refused.
     """
     if isinstance(value, (bool, np.bool_, str)):
         # YAML 1.1 reads 1.20e15 (no exponent sign) as a string: write 1.20e+15
         raise TypeError(f"not a number: {value!r}")
     if isinstance(value, (int, np.integer)):
-        return 0.5
+        return Decimal(int(value))
     if not isinstance(value, Printed):
         raise TypeError(f"printed text lost for {value!r}; load with load()")
     if not math.isfinite(value):
         raise ValueError(f"non-finite check value {value.text!r}")
-    exponent = Decimal(value.text.replace("_", "")).as_tuple().exponent
-    return 0.5 * 10.0 ** exponent
+    return Decimal(value.text.replace("_", ""))
+
+
+def rounded(result: float, place: Decimal) -> Decimal:
+    """Round ``result`` once to the exponent of ``place``, ties away from zero.
+
+    The float is taken at its shortest round-trip text (``repr``), so a result
+    that prints as 1.6705 is an exact tie and rounds to 1.671.
+    """
+    exponent = Decimal(1).scaleb(place.as_tuple().exponent)
+    return Decimal(repr(result)).quantize(exponent, rounding=ROUND_HALF_UP)
 
 
 def check_matches(c) -> bool:
-    """True when the expression rounds to the printed value at its last place."""
+    """True when the expression, rounded once to the printed place, equals the printed value."""
     value = c["value"]
     if isinstance(value, float) and not math.isfinite(value):
         return False
-    return abs(evaluate(c["expr"]) - float(value)) <= tolerance(value) * (1 + 1e-9)
+    target = printed(value)
+    return rounded(evaluate(c["expr"]), target) == target
 
 
 @pytest.fixture(scope="module")
@@ -191,15 +201,58 @@ def test_b314_regulatory_note_cites_paragraph_a(rows):
     assert src["locator"].startswith("195.106(a)")
 
 
+def register_note(key: str, row: dict) -> str:
+    """Kind of the single note on a "to verify" register row: source or assumed.
+
+    Exactly one of ``source`` and ``assumed`` must be present, as nonempty text.
+    """
+    notes = {k: row[k] for k in ("source", "assumed") if k in row}
+    if len(notes) != 1:
+        raise ValueError(f"{key}: needs exactly one of source/assumed, has {sorted(notes)}")
+    (kind, text), = notes.items()
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError(f"{key}: empty {kind} note")
+    return kind
+
+
+def register_note_counts(values: dict) -> Counter:
+    return Counter(register_note(k, v) for k, v in values.items()
+                   if v.get("clause_status") == "to verify")
+
+
 def test_register_rows_downgraded_with_audit():
     values = yaml.safe_load(REGISTER.read_text(encoding="utf-8"))["values"]
     for key in ("b314.design_factor", "api570.interval.half_life", "api570.interval.class2_max"):
         row = values[key]
         assert "assumed" in row and "source" not in row, key
         assert row["clause_status"] == "to verify", key
-    notes = Counter("source" if "source" in v else "assumed" for v in values.values()
-                    if v.get("clause_status") == "to verify")
-    assert notes == {"source": 3, "assumed": 13}
+    assert register_note_counts(values) == {"source": 3, "assumed": 13}
+
+
+def test_register_refuses_deleted_note():
+    """Review round 3, point 1: deleting one note line must fail, not count as assumed."""
+    lines = REGISTER.read_text(encoding="utf-8").splitlines(keepends=True)
+    start = lines.index("  rpf101.growth.linear:\n")
+    hit = next(i for i in range(start, len(lines)) if lines[i].startswith("    assumed: "))
+    values = yaml.safe_load("".join(lines[:hit] + lines[hit + 1:]))["values"]
+    with pytest.raises(ValueError, match="rpf101.growth.linear"):
+        register_note_counts(values)
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"clause_status": "to verify"},
+        {"clause_status": "to verify", "assumed": ""},
+        {"clause_status": "to verify", "assumed": "   "},
+        {"clause_status": "to verify", "assumed": None},
+        {"clause_status": "to verify", "assumed": float("nan")},
+        {"clause_status": "to verify", "source": "x", "assumed": "y"},
+    ],
+)
+def test_register_note_refuses_missing_blank_or_double(row):
+    with pytest.raises(ValueError):
+        register_note("k", row)
 
 
 # -- unusual inputs to the helpers ------------------------------------------------
@@ -272,15 +325,39 @@ def test_check_refuses_nan_missing_value_and_numpy_int():
     assert not check_matches({"expr": "7", "value": np.int32(6)})
 
 
-def test_tolerance_uses_printed_places_and_refuses_lost_text():
+def test_printed_keeps_places_and_refuses_lost_text():
     c = load("v: [1.670, -0.00050, 1.20e+15, 6]")["v"]
-    assert [tolerance(v) for v in c] == pytest.approx([5e-4, 5e-6, 5e12, 0.5])
-    assert tolerance(np.int32(6)) == 0.5
+    assert [printed(v).as_tuple().exponent for v in c] == [-3, -5, 13, 0]
+    assert printed(np.int32(6)) == 6
     with pytest.raises(TypeError):
-        tolerance(1.67)  # plain float: printed places unknown
+        printed(1.67)  # plain float: printed places unknown
     with pytest.raises(TypeError):
-        tolerance(True)
+        printed(True)
     with pytest.raises(TypeError):
-        tolerance(load("v: 1.20e15")["v"])  # YAML 1.1 string, not a float
+        printed(load("v: 1.20e15")["v"])  # YAML 1.1 string, not a float
     with pytest.raises(ValueError):
-        tolerance(load("v: .nan")["v"])
+        printed(load("v: .nan")["v"])
+
+
+# Review round 3, point 2: one rounding at the printed place, ties away from
+# zero; both sides of the midpoint 1.6705 and its exact tie.
+@pytest.mark.parametrize(
+    ("expr", "printed_text", "expected"),
+    [
+        ("1.6705000000004", "1.670", False),  # just above the midpoint: 1.671
+        ("1.6705000000004", "1.671", True),
+        ("1.6704999999996", "1.670", True),  # just below: 1.670
+        ("1.6704999999996", "1.671", False),
+        ("1.6705", "1.671", True),  # exact tie, away from zero
+        ("1.6705", "1.670", False),
+        ("-1.6705", "-1.671", True),
+        ("-1.6705", "-1.670", False),
+        ("6.5", "7", True),
+        ("6.5", "6", False),
+        ("1.205e15", "1.21e+15", True),
+        ("1.2049999e15", "1.21e+15", False),
+    ],
+)
+def test_check_rounds_once_at_the_midpoint(expr, printed_text, expected):
+    c = load(f'checks: [{{expr: "{expr}", value: {printed_text}}}]')["checks"][0]
+    assert check_matches(c) is expected

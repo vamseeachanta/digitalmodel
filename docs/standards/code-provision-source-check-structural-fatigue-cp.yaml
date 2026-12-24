@@ -49,6 +49,11 @@
 # not as a disagreement; the M-506 values are attributed to the NeqSim Java
 # implementation only (the documentation page is dropped). Check values keep
 # their printed decimal places: the test compares at the last printed digit.
+#
+# Review round 3 (23 Dec 2026, the second reader): the F101 spreadsheet manual
+# is cited as the 2018 manual (v3.4, 17 January 2018) whose design basis is
+# DNVGL-ST-F101:2017. Check values compare after one rounding of the result to
+# the printed place, ties away from zero.
 
 meta:
   observed_on: "2026-12-23"
@@ -545,11 +550,11 @@ provisions:
     file: src/digitalmodel/citations/edition_evidence.yaml
     provision: "gamma_SC (Table 5-3) and gamma_m (Table 5-2); 2007, 2010, 2017, 2021 not checked"
     verdict: assumed
-    finding: "October 2007 (amended 2008) and October 2010 match 2013 (DNV's own PDFs; there Tables 5-4 and 5-5). Partial 2017 evidence: DNV's 2017 OS-F101 spreadsheet user manual, Figure 2, uses gamma_m 1.15 and gamma_SC 1.138 and 1.046, and its utilisation checks reproduce as 0.472 and 0.568. This shows the values in DNV's 2017 tool, not the 2017 or 2021 edition text; those stay unverified."
+    finding: "October 2007 (amended 2008) and October 2010 match 2013 (DNV's own PDFs; there Tables 5-4 and 5-5). Partial 2017 evidence: DNV GL's OS-F101 spreadsheet user manual v3.4, dated 17 January 2018, shows in Figure 2 a report sheet whose design basis is DNVGL-ST-F101:2017 (sheet header 'V3.4-00 / 19.01.2018'); it uses gamma_m 1.15 and gamma_SC 1.138 and 1.046, and its printed utilisations 0.47 and 0.57 reproduce as 0.472 and 0.568. This shows the values in DNV's tool for the 2017 standard, not the 2017 or 2021 edition text; those stay unverified."
     sources:
       - {title: "DNV-OS-F101 October 2007, amended October 2008", publisher: DNV, year: 2008, url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2008-10/OS-F101.pdf", locator: "Tables 5-4 and 5-5, pdf p. 44", value: "gamma_m 1.15; gamma_SC 1.046/1.138/1.308 and 1.04/1.14/1.26", kind: standards-body}
       - {title: "DNV-OS-F101 October 2010", publisher: DNV, year: 2010, url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/OS-F101.pdf", locator: "Tables 5-4 and 5-5, pdf p. 44", value: "same", kind: standards-body}
-      - {title: "DNV OS-F101 spreadsheet user manual (2017)", publisher: DNV, year: 2017, url: "https://sesam.dnv.com/download/userdocumentation/os-f101-user-manual.pdf#page=6", locator: "Figure 2 and utilisation checks, p. 6", value: "gamma_m 1.15; gamma_SC 1.138 and 1.046 (partial; tool, not edition text)", kind: standards-body}
+      - {title: "DNV GL Sesam user manual, DNV-OS-F101 Spreadsheet v3.4 (dated 17 January 2018; design basis DNVGL-ST-F101:2017)", publisher: DNV GL, year: 2018, url: "https://sesam.dnv.com/download/userdocumentation/os-f101-user-manual.pdf#page=6", locator: "title page p. 2 (date); Figure 2 report sheet, pdf p. 6", value: "gamma_m 1.15; gamma_SC 1.138 and 1.046; utilisation 0.47 and 0.57 (partial; tool for the 2017 standard, not edition text)", kind: standards-body}
       - {title: "OrcaFlex help, DNV-ST-F101 code checks", publisher: Orcina, year: 2025, url: "https://www.orcina.com/webhelp/OrcaFlex/Content/html/Codechecks,DNVSTF101.htm", locator: "Table 5-1 gamma_m, Table 5-2 gamma_SC (ST-F101 locators)", value: "locators only", kind: publisher}
     checks:
       - {what: "manual utilisation check 1", expr: "(239.66-100.55)*1.15*1.138/385.57", value: 0.472}
