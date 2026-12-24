@@ -141,9 +141,9 @@
   "checks_table": {
     "file": "tab-wt-checks.csv",
     "rows": 324,
-    "sha256": "f2f7c7ded1ac5b5885bb62cce7a97abb9ff87d7ed4af762a42e4e63fa3cfa7e0"
+    "sha256": "06932d14bc2140f84dcb8112c94cb1cb9a64922662fe38d485c7f3dc4781f192"
   },
-  "commit": "636ad6d97120191bf36ab25e486f7094b507ef0c",
+  "commit": "251c0d5355550ddb0b556ce64e7cffce958cdc73",
   "commit_scope": "HEAD source revision; sources digests bind the actual calculation bytes",
   "limits": [
     "Pressure-only module screens; not standard certification, procurement or dynamic resistance.",
@@ -3518,7 +3518,7 @@
     },
     {
       "path": "scripts/riser_study/wall_basis_derivation.md",
-      "sha256": "4a44c939d8a4396055de0bffcdf9d7bddb6b51fac2409689557dd8607b217d87"
+      "sha256": "cd1da4c11e2af7a0749e2165f642fc60c2b4d7e5fbc5b1069a6d1fe3b4f4fb7a"
     },
     {
       "path": "scripts/riser_study/wall_basis_matrix.csv",
@@ -3562,7 +3562,7 @@
     },
     {
       "path": "tests/riser_study/test_wall_basis_table.py",
-      "sha256": "aeceebedb7855d45f34fb41463fbce2d0686516a5fc70d1a2d94db86e9bcd831"
+      "sha256": "e882f1fd3b6118bea5d3bdef26db4a324ccf26bc5fed3ee11ca3c06891c58825"
     }
   ],
   "table": {
