@@ -602,3 +602,70 @@ def test_array_validators_still_accept_a_plain_int32_array(check):
     result = check("x", np.array([0, 7], dtype=np.int32))
     np.testing.assert_array_equal(result, [0.0, 7.0])
     assert result.dtype == np.float64
+
+
+# #6694 after-merge read: a list of numeric 0-d arrays holds plain numbers and
+# hides nothing; #6694 refused it as an "array cell". Booleans, time values and
+# masked 0-d cells in a list are still refused.
+@_ARRAY_VALIDATORS
+@pytest.mark.parametrize(("values", "expected"), [
+    ([np.array(1.0), np.array(2.0)], [1.0, 2.0]),
+    ([np.array(1), np.array(2)], [1.0, 2.0]),
+    ((np.array(0.0), np.array(3.5)), [0.0, 3.5]),
+    ([np.array(np.int32(4)), np.array(np.uint8(5)), np.array(np.int64(6))], [4.0, 5.0, 6.0]),
+    ([np.array(1.0), 2.0, np.float32(0.5)], [1.0, 2.0, 0.5]),
+    ([np.array(7.0)], [7.0]),
+], ids=["float-0d", "int-0d", "tuple-0d", "numpy-int-0d", "mixed-0d", "single-0d"])
+def test_array_validators_accept_a_list_of_numeric_0d_arrays(check, values, expected):
+    result = check("x", values)
+    assert type(result) is np.ndarray and result.dtype == np.float64
+    np.testing.assert_array_equal(result, expected)
+
+
+@_ARRAY_VALIDATORS
+@pytest.mark.parametrize("values", [
+    [1.0, np.array(True)],
+    [np.array(False), 2.0],
+    [1.0, np.array(np.timedelta64(5, "s"))],
+    [1.0, np.ma.array(2.0, mask=True)],
+    [np.array(1.0), np.array(math.nan)],
+    [np.array(1.0), np.array(math.inf)],
+], ids=["bool-0d-last", "bool-0d-first", "timedelta-0d", "masked-0d", "nan-0d", "inf-0d"])
+@pytest.mark.filterwarnings("ignore:Warning. converting a masked element")
+def test_array_validators_still_refuse_hidden_0d_cells_in_a_list(check, values):
+    with pytest.raises(ValueError, match="x must be"):
+        check("x", values)
+
+
+def test_non_negative_values_refuses_a_negative_0d_cell_in_a_list():
+    with pytest.raises(ValueError, match="x must be finite and non-negative, got -1.0"):
+        non_negative_values("x", [np.array(2.0), np.array(-1.0)])
+    np.testing.assert_array_equal(finite_values("x", [np.array(2.0), np.array(-1.0)]), [2.0, -1.0])
+
+
+@_ARRAY_VALIDATORS
+def test_array_validators_check_a_float_series_without_a_per_cell_loop(check):
+    import time
+
+    # #6694 copied every Series to objects and looped in Python: 1e6 floats
+    # took about 1.6 s. The dtype already shows booleans and time values.
+    series = pd.Series(np.arange(1_000_000, dtype=float))
+    start = time.perf_counter()
+    result = check("x", series)
+    assert time.perf_counter() - start < 0.5
+    assert result[-1] == 999_999.0
+
+
+@_ARRAY_VALIDATORS
+@pytest.mark.parametrize("values", [
+    pd.Series([1.0, math.nan]),
+    pd.Series([True, False]),
+    pd.Series([1.0, None], dtype="Float64"),
+    pd.Series([True, None], dtype="boolean"),
+    pd.DataFrame({"a": [1.0, 2.0], "b": [True, False]}),
+    pd.Series(pd.to_timedelta([1, 2], unit="s")),
+    pd.DataFrame({"count": [math.nan, math.nan]})["count"],
+], ids=["nan", "bool", "float64-na", "boolean-na", "frame-bool-col", "timedelta", "all-missing"])
+def test_array_validators_still_refuse_bad_series(check, values):
+    with pytest.raises(ValueError, match="x must be"):
+        check("x", values)
