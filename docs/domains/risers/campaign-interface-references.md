@@ -25,7 +25,7 @@ the inventory locate the implementation; they are not private evidence locators.
 | Open-water extraction | [RiserCampaignAdapter._extract_open_water](../../../src/digitalmodel/drilling_riser/campaign.py) | Static end tensions, base moment, stress, frame elevation and optional modes; dynamic extremes, series statistics, sample count and W5 delegation |
 | Hang-off extraction | [hang_off_summary and extract_hang_off](../../../src/digitalmodel/drilling_riser/global_model/w5_channels.py) | Separate static and dynamic summary maps plus W5 delegation; the adapter returns before its drilling modes, series and fatigue additions |
 | Response maps and units | [static_responses, governing_responses, end_effective_tensions, open_water_end_tensions, open_water_static_responses and open_water_governing_responses](../../../src/digitalmodel/drilling_riser/global_model/orcaflex_run.py) | Explicit producer keys, dictionary expansions and units as implemented |
-| Nested W5 output | [extract, extract_open_water, extract_hang_off and UNITS](../../../src/digitalmodel/drilling_riser/global_model/w5_channels.py) | The top-level `w5` field is recorded; nested fatigue fields are recorded below; points, range graphs and events require a later field inventory |
+| Nested W5 output | [extract, extract_open_water, extract_hang_off and UNITS](../../../src/digitalmodel/drilling_riser/global_model/w5_channels.py) | The top-level `w5` field is recorded; nested fatigue fields and drilling points, range graphs, event series and recoil fields are recorded below; open-water and hang-off W5 fields require a later inventory |
 | External calculation contracts | [load_calc_contracts](../../../src/digitalmodel/drilling_riser/calc_contracts.py) | Existing loader scans registry and source pages, selects mappings with both `rsu_id` and `calc`, rejects duplicate pairs and adds `source_page`; this is not a campaign consumer inventory |
 
 Issue #2531 defines the private reference gap. The inventory introduces no engineering
@@ -116,7 +116,7 @@ evidence and access authorization have not been supplied for this change. Until
 the required readback is established, `external_consumer_completeness`,
 `private_readback` and `campaign_qualification` remain `NOT_EVALUATED`.
 
-Later slices cover remaining W5 point, range-graph and event field inventories,
+Later slices cover the open-water and hang-off W5 field inventories,
 authorized sidecar creation and readback, actual consumer coverage, and intended-use
 qualification.
 No engineering acceptance result is asserted by this documentation.
@@ -162,3 +162,16 @@ The nested tests parse source text without importing or executing either
 producer. They compare modal base and conditional keys, fatigue document and
 station keys, and the merged point fields against the transcribed inventory.
 The existing symbolic adapter tests continue to cover availability conditions.
+
+## Drilling W5 points, range graphs and events
+
+The JSON entry `nested_interfaces.w5_drilling` records the fields of
+`w5_channels.extract` at public revision
+`0f3aeeaaf2e68e20a0143d02836a0bd117a5ab55`: point records and their variables,
+statistics and extreme rows, range-graph arrays and axis names, event series and
+recoil diagnostics. Units follow `UNITS` where it declares them. The shear force
+`s` and the above-point tensions `te_above` and `tw_above` are not declared in
+`UNITS`; their units are assumed from the variable name and marked as such.
+The entry keeps a null consumer reference and `NOT_EVALUATED` status.
+`tests/drilling_riser/test_campaign_w5_references.py` parses the producer as
+text and compares its keys with the entry.
