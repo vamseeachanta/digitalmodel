@@ -29,6 +29,7 @@ documents:
   dnv-rp-f101:
     title: DNV-RP-F101 Corroded pipelines
     edition: "2019 (later amendments to be recorded when confirmed)"
+    later_editions: "dnv.com lists Edition 2019-09, amended 2025-09 (amendment not read; #6025)"
   dnv-rp-b401:
     title: DNV-RP-B401 Cathodic protection design
     edition: "2021"
@@ -38,6 +39,7 @@ documents:
   norsok-m001:
     title: NORSOK M-001 Materials selection
     edition: "Rev. 4 (2004)"
+    later_editions: "NORSOK M-001:2025 (published 15 Dec 2025, replaces M-001:2014; Standards Norway) has a new clause division; clauses 4.3.1, 4.3.4 and 5.9 here are Rev. 4 numbers (not read in 2014 or 2025; #6025)"
   api-rp-1111:
     title: API RP 1111 Design, Construction, Operation and Maintenance of Offshore Hydrocarbon Pipelines (Limit State Design)
     edition: "5th edition (2015)"
@@ -50,6 +52,7 @@ documents:
   api-570:
     title: API 570 Piping Inspection Code
     edition: "4th edition (2016)"
+    later_editions: "5th edition (February 2024; API exam effectivity sheet, Feb 2026), not read; API's exam Body of Knowledge gives the same locators 6.3.3, 7.1.2 and 7.2 for the 4th and 5th editions (#6025)"
   api-579:
     title: API 579-1/ASME FFS-1 Fitness-For-Service
     edition: "2021"
@@ -251,11 +254,14 @@ values:
     meaning: "operator-specified"
 
   # ---------------------------------------------------------------- API 570 / 579
+  # Locators corrected 23 Dec 2026 (#6025) from the publishers' own lists: API
+  # ICP 570 Body of Knowledge (Feb 2022, Feb 2023, Feb 2026) and the ASME FFS-1
+  # 2021 table of contents. The clause text was not read: rows stay "to verify".
   api570.rate.two_readings:
     value: "rate = (t_previous - t_actual) / years_between; long-term uses t_initial, short-term the last two readings"
     unit: "-"
     document: api-570
-    clause: "Sec. 7.1.1 (corrosion rate determination)"
+    clause: "Sec. 7.1.2 (corrosion rates, long-term and short-term)"
     clause_status: to verify
     source: "multi-source check 23 Dec 2026: API ICP 570 Body of Knowledge (Feb 2022 and Feb 2026) places corrosion rates at 7.1.2, not 7.1.1 (#6025); docs/standards/code-provision-source-check-structural-fatigue-cp.yaml"
     meaning: "wall-loss rate from two thickness readings"
@@ -263,7 +269,7 @@ values:
     value: "remaining life = (t_actual - t_required) / rate"
     unit: "-"
     document: api-570
-    clause: "Sec. 7.1.1 (remaining life)"
+    clause: "Sec. 7.2 (remaining life)"
     clause_status: to verify
     source: "multi-source check 23 Dec 2026: API ICP 570 Body of Knowledge (Feb 2022 and Feb 2026) places remaining life at 7.2, not 7.1.1 (#6025); docs/standards/code-provision-source-check-structural-fatigue-cp.yaml"
     meaning: "remaining life at a constant rate"
@@ -271,7 +277,7 @@ values:
     value: 0.5
     unit: "-"
     document: api-570
-    clause: "Sec. 6.3 and Table 1 (thickness inspection interval: lesser of half the remaining life and the class maximum)"
+    clause: "Sec. 6.3.3 and Table 1 (thickness inspection interval: lesser of half the remaining life and the class maximum)"
     clause_status: to verify
     assumed: "not confirmed in the 23 Dec 2026 multi-source check: API's 2022 and 2026 exam outlines give the 6.3.3 and Table 1 locators but no 0.5; the value is seen only in a published guide to the 5th edition, not the 4th held here; docs/standards/code-provision-source-check-structural-fatigue-cp.yaml"
     meaning: "fraction of remaining life used as the thickness-inspection interval"
@@ -287,7 +293,7 @@ values:
     value: "FCA = rate x time to the next inspection or end of life"
     unit: "-"
     document: api-579
-    clause: "Part 4 (general metal loss), Sec. 4.4 (future corrosion allowance) (to verify)"
+    clause: "Annex 2C, 2C.2.8 (determination of metal loss and future corrosion allowance) and 2C.2.9 (treatment of metal loss and future corrosion allowance), used in the Part 4 general metal loss assessment"
     clause_status: to verify
     source: "multi-source check 23 Dec 2026: value form confirmed (TAPPI 2023 paper); in the 2021 edition the FCA is in Annex 2C (2C.2.8, 2C.2.9), not Sec. 4.4 (#6025); docs/standards/code-provision-source-check-structural-fatigue-cp.yaml"
     meaning: "future corrosion allowance deducted from the measured wall in a Level 1/2 assessment"
