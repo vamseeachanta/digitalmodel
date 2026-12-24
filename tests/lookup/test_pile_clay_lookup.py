@@ -338,6 +338,8 @@ def test_h6_first_layer():
 # Round 3 of the second reader's review.
 
 GEOMETRY = ("layers", "Su_tip_layer", "psi_tip_layer")
+LAYER_OUTPUTS = ("alpha", "f_kpa", "layers", "Su_tip_layer", "psi_tip_layer",
+                 "alpha_max_layer", "f_over_su_max_layer")
 
 def test_repeating_an_output_leaves_its_value_unchanged(small):
     """``lookup`` adds one interpolation per name occurrence; the wrapper asks once."""
@@ -386,3 +388,92 @@ def test_profile_geometry_refuses_nan_length():
     t = pc.build_table("profile_plugged", refine=False)
     with pytest.raises(ValueError):
         pc.lookup_capacity(t, ["layers"], D=1, L=math.nan, su0=10, k=2, gamma=8)
+
+
+# Round 4 of the second reader's review (on r3).
+
+def _load_build():
+    spec = importlib.util.spec_from_file_location("build_pile_clay_table", BUILD)
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    return build
+
+
+@pytest.fixture(scope="module")
+def profile_refined():
+    return pc.build_table("profile_plugged")
+
+
+@pytest.mark.parametrize("gamma", [8.0, 10.0])
+def test_profile_tip_friction_does_not_exceed_tip_strength(profile_refined, gamma):
+    """Review example: L 12 m, su0 0, k 2. Tip layer 11 to 12 m, mid-depth 11.5 m.
+
+    Su = 2 x 11.5 = 23 kPa. gamma' 8: sigma_v' 92 kPa, psi 0.25, alpha 0.5 / 0.5 = 1.
+    gamma' 10: sigma_v' 115 kPa, psi 0.2, alpha 0.5 / sqrt(0.2) = 1.118, capped at 1.
+    Either way f = 23 kPa. Interpolating f between the 10 and 12.5 m nodes gave
+    0.2 x 19 + 0.8 x 24.5 = 23.4 kPa, f/Su 1.017, while the maximum read 1.
+    """
+    p = dict(D=1, L=12, su0=0, k=2, gamma=gamma)
+    r = pc.lookup_capacity(profile_refined, **p)
+    v = r.values
+    assert r.trusted
+    assert v["f_kpa"] == pytest.approx(23.0, rel=1e-12)
+    assert v["alpha"] == 1.0 and v["Su_tip_layer"] == pytest.approx(23.0, rel=1e-12)
+    assert v["f_kpa"] <= v["Su_tip_layer"] + 1e-10
+    assert v["f_over_su_max_layer"] <= 1.0 + 1e-12
+    direct = pc.profile_cell(**p)
+    for c in LAYER_OUTPUTS:
+        assert v[c] == pytest.approx(direct[c], rel=1e-12), c
+
+
+def test_profile_layer_outputs_are_consistent_at_the_build_draws(profile_refined):
+    """The build script's 1,000 draws (seed 146): r3 had 12 of 642 trusted rows with f > Su."""
+    import random
+
+    build = _load_build()
+    rng = random.Random(146)
+    n = 0
+    for _ in range(1000):
+        p = build._random_point("profile_plugged", profile_refined, rng)
+        r = pc.lookup_capacity(profile_refined, **p)
+        v = r.values
+        n += r.trusted
+        assert v["f_kpa"] <= v["Su_tip_layer"] + 1e-10, p
+        assert v["f_kpa"] / v["Su_tip_layer"] <= v["f_over_su_max_layer"] + 1e-12, p
+        assert v["alpha"] <= v["alpha_max_layer"] <= 1.0, p
+    assert n == 642
+
+
+def test_profile_out_of_grid_uses_one_clamped_point(profile_refined):
+    """At L 101 m every output belongs to the clamped 100 m point, flagged outside the grid."""
+    r = pc.lookup_capacity(profile_refined, ["Q_total_kn", "layers"],
+                           D=1, L=101, su0=10, k=2, gamma=8)
+    at_edge = pc.lookup_capacity(profile_refined, ["Q_total_kn", "layers"],
+                                 D=1, L=100, su0=10, k=2, gamma=8)
+    assert r.outside_grid == ["L"] and not r.trusted
+    assert r.values == at_edge.values and r.values["layers"] == 100
+
+
+def test_profile_capacity_alone_skips_the_layers_and_gamma_zero_is_clamped(profile_refined):
+    """r3 built the layers for any request and divided by sigma_v' = 0 at gamma' 0."""
+    r = pc.lookup_capacity(profile_refined, ["Q_total_kn"], D=1, L=50, su0=10, k=2, gamma=0)
+    assert r.outside_grid == ["gamma"] and list(r.values) == ["Q_total_kn"]
+    # Layer outputs at gamma' clamped to 4: tip layer 49 to 50 m, z 49.5 m,
+    # Su 10 + 2 x 49.5 = 109 kPa, sigma_v' 4 x 49.5 = 198 kPa, psi 0.550505.
+    r = pc.lookup_capacity(profile_refined, ["psi_tip_layer"], D=1, L=50, su0=10, k=2, gamma=0)
+    assert r.values == {"psi_tip_layer": pytest.approx(109.0 / 198.0, rel=1e-12)}
+
+
+def test_profile_layer_outputs_odd_inputs(profile_refined):
+    typed = pc.lookup_capacity(profile_refined, ["f_kpa", "Q_total_kn"], D=np.int32(1),
+                               L=np.int32(12), su0=np.int32(0), k=np.int64(2), gamma=np.int32(8))
+    plain = pc.lookup_capacity(profile_refined, ["f_kpa", "Q_total_kn"],
+                               D=1.0, L=12.0, su0=0.0, k=2.0, gamma=8.0)
+    assert typed.values == plain.values and typed.values["f_kpa"] == pytest.approx(23.0)
+    for bad in (math.nan, math.inf):
+        with pytest.raises(ValueError):
+            pc.lookup_capacity(profile_refined, ["f_kpa"], D=1, L=12, su0=0, k=2, gamma=bad)
+    with pytest.raises(KeyError):
+        pc.lookup_capacity(profile_refined, ["f_kpa"], D=1, L=12, su0=0, k=2)
+    with pytest.raises(ValueError):
+        pc.lookup_capacity(profile_refined, [], D=1, L=12, su0=0, k=2, gamma=8)

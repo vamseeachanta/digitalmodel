@@ -203,25 +203,32 @@ def profile_cell(
     """One cell of the profile table: linear Su(z), sigma_v'(z) = gamma' z, plugged tip."""
     layers = profile_layers(L, su0, k, gamma, dz)
     res = alpha_method_capacity_multilayer(_f(D), layers, Nc, tip_condition="plugged")
-    alphas, f_over_su = [], []
-    for _t, su, sv in layers:
-        sf = skin_friction_clay(su, sv)
-        alphas.append(sf.alpha)
-        f_over_su.append(sf.unit_friction_kpa / su)
-    tip_su, tip_sv = layers[-1][1], layers[-1][2]
     row = _result_row(res)
-    row.update(
-        {
-            "layers": len(layers),
-            "Su_tip_layer": tip_su,
-            "psi_tip_layer": tip_su / tip_sv,
-            "alpha_max_layer": max(alphas),
-            "f_over_su_max_layer": max(f_over_su),
-            "any_layer_capped": max(alphas) >= 1.0,
-            "tip_psi_above_1": tip_su / tip_sv > 1.0,
-        }
-    )
+    row.update(_layer_outputs(layers))
     return row
+
+
+def _layer_outputs(layers) -> dict:
+    """Outputs of the profile fixed by its layers alone: count, tip layer, maxima.
+
+    ``alpha`` and ``f_kpa`` are those of the tip (last) layer, as in
+    ``alpha_method_capacity_multilayer``; all come from ``skin_friction_clay``.
+    """
+    per_layer = [skin_friction_clay(su, sv) for _t, su, sv in layers]
+    alphas = [sf.alpha for sf in per_layer]
+    f_over_su = [sf.unit_friction_kpa / su for sf, (_t, su, _sv) in zip(per_layer, layers)]
+    tip_su, tip_sv = layers[-1][1], layers[-1][2]
+    return {
+        "alpha": per_layer[-1].alpha,
+        "f_kpa": per_layer[-1].unit_friction_kpa,
+        "layers": len(layers),
+        "Su_tip_layer": tip_su,
+        "psi_tip_layer": tip_su / tip_sv,
+        "alpha_max_layer": max(alphas),
+        "f_over_su_max_layer": max(f_over_su),
+        "any_layer_capped": max(alphas) >= 1.0,
+        "tip_psi_above_1": tip_su / tip_sv > 1.0,
+    }
 
 
 def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) -> dict:
@@ -362,17 +369,26 @@ def cross_table_checks(tables: Mapping[str, Table], rel_tol: float = 1e-12) -> d
 
 
 CATEGORICAL_OUTPUTS = ("tip_basis",)
-# Profile outputs fixed by the layer geometry alone. Interpolating them between L
-# nodes gives a fractional layer count and a tip layer that does not exist (at
-# L 10.5 m: 10.6 layers instead of 11; second reader, round 3), so
-# :func:`lookup_capacity` replaces them with the direct values at the point.
-PROFILE_GEOMETRY_OUTPUTS = ("layers", "Su_tip_layer", "psi_tip_layer")
+# Profile outputs fixed by the layers alone. Interpolated between nodes they break
+# the physics they report: at L 10.5 m a layer count of 10.6 (second reader, round
+# 2), and at L 12 m, su0 0, k 2, gamma' 8 a tip friction of 23.4 kPa over a tip
+# strength of 23.0 kPa while the maximum f/Su read 1 (round 3). So
+# :func:`lookup_capacity` computes all of them directly; only the capacities are
+# interpolated.
+PROFILE_DIRECT_OUTPUTS = ("alpha", "f_kpa", "layers", "Su_tip_layer", "psi_tip_layer",
+                          "alpha_max_layer", "f_over_su_max_layer")
 
 
-def _profile_geometry(point: Mapping[str, float], dz: float) -> dict:
-    layers = profile_layers(point["L"], point["su0"], point["k"], point["gamma"], dz)
-    _t, su, sv = layers[-1]
-    return {"layers": len(layers), "Su_tip_layer": su, "psi_tip_layer": su / sv}
+def _profile_direct(table: Table, point: Mapping[str, float]) -> dict:
+    """Layer outputs at ``point`` clamped to the grid, the point ``lookup`` interpolates at.
+
+    Outside the grid every output then belongs to the same clamped point, and
+    ``outside_grid`` says so (at L 101 m: 100 m capacity and 100 m layers).
+    """
+    at = {a: min(max(point[a], table.axes[a][0]), table.axes[a][-1])
+          for a in ("L", "su0", "k", "gamma")}
+    return _layer_outputs(profile_layers(at["L"], at["su0"], at["k"], at["gamma"],
+                                         table.meta["layer_m"]))
 
 
 def numeric_outputs(table: Table) -> list:
@@ -402,9 +418,10 @@ def lookup_capacity(table: Table, outputs: Optional[Sequence[str]] = None,
       is every numeric output, and a text or unknown name is refused.
     * A name asked for twice is returned once: the generic ``lookup`` adds one
       interpolation per occurrence, which doubled the value.
-    * On the profile table the layer count and tip-layer values
-      (:data:`PROFILE_GEOMETRY_OUTPUTS`) are computed from the point, not
-      interpolated.
+    * On the profile table the layer outputs (:data:`PROFILE_DIRECT_OUTPUTS`:
+      tip alpha and f, layer count, tip-layer Su and psi, layer maxima) are
+      computed directly at the point clamped to the grid, and only when asked
+      for; the capacities are interpolated.
     """
     unexpected = sorted(k for k in point if k not in table.inputs and k not in table.fixed)
     if unexpected:
@@ -423,16 +440,18 @@ def lookup_capacity(table: Table, outputs: Optional[Sequence[str]] = None,
         outputs = numeric
     elif isinstance(outputs, str):
         outputs = [outputs]
+    if not outputs:
+        raise ValueError("outputs is empty; pass None for every numeric output")
     bad = [c for c in outputs if c not in numeric]
     if bad:
         raise ValueError(f"cannot interpolate {bad}; numeric outputs are {numeric}")
     outputs = list(dict.fromkeys(outputs))  # order kept, each name once
-    res = lookup(table, clean, outputs)
-    if "layer_m" in table.meta:
-        geom = _profile_geometry(clean, table.meta["layer_m"])
-        for c in PROFILE_GEOMETRY_OUTPUTS:
-            if c in res.values:
-                res.values[c] = geom[c]
+    direct = [c for c in outputs if "layer_m" in table.meta and c in PROFILE_DIRECT_OUTPUTS]
+    # The generic lookup reads an empty list as "all outputs", text included, so a
+    # request for layer outputs alone still interpolates one capacity, then drops it.
+    res = lookup(table, clean, [c for c in outputs if c not in direct] or ["Q_total_kn"])
+    layer = _profile_direct(table, clean) if direct else {}
+    res.values = {c: layer[c] if c in direct else res.values[c] for c in outputs}
     off = [c for c, v in res.values.items() if not math.isfinite(v)]
     if off:
         raise ValueError(f"non-finite interpolated output {off} at {clean}")

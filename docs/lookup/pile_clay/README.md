@@ -113,9 +113,12 @@ r.flags       # e.g. {"alpha_capped": False, "psi_above_1": False, "unplugged": 
   (for example `t_D` on a plugged table), and a `tip` that differs from the table's own. It
   interpolates numeric outputs only: the default is all of them, and `tip_basis` or an unknown
   name is refused. A name asked for twice is returned once (the generic `lookup` adds one
-  interpolation per occurrence, which doubled the value). On the profile table `layers`,
-  `Su_tip_layer` and `psi_tip_layer` come from the layer geometry at the point, not from
-  interpolation: at L 10.5 m interpolation gives 10.6 layers, the profile has 11. NumPy scalars
+  interpolation per occurrence, which doubled the value). On the profile table only the
+  capacities are interpolated. The layer outputs (`alpha`, `f_kpa`, `layers`, `Su_tip_layer`,
+  `psi_tip_layer`, `alpha_max_layer`, `f_over_su_max_layer`) come from the layers at the point,
+  clamped to the grid, and only when asked for. Interpolated, they broke what they report: at
+  L 10.5 m 10.6 layers where the profile has 11, and at L 12 m, su0 0, k 2, gamma' 8 a tip
+  friction of 23.4 kPa over a tip Su of 23.0 kPa (direct 23.0 kPa). NumPy scalars
   such as `int32` and `float32` are accepted.
 * Interpolation is multilinear. Relative error of `Q_total_kn` against a direct call, at 1,000
   random points per table (seed 146), all points first, then by `trusted`:
