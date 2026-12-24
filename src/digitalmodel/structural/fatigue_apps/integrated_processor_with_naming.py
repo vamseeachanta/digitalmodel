@@ -35,20 +35,17 @@ class IntegratedFatigueProcessorWithNaming:
     Integrated fatigue analysis processor with proper file naming
     """
     
-    def __init__(self, data_handler: ProductionDataHandler, output_path: str = "output"):
+    def __init__(self, data_handler: ProductionDataHandler, output_path: str = "output",
+                 stress_table_path: Optional[str] = None):
         self.data_handler = data_handler
         self.load_scaler = LoadScaler(data_handler)
         
         # Initialize analysis components
         self.rainflow_counter = RainflowCounter(gate_value=0.0001)
         
-        # Create tension-to-stress converter
-        from .integrated_processor import TensionToStressConverter
-        stress_table_path = Path("input/tension_range_to_stress_range_function.csv")
-        if stress_table_path.exists():
-            self.stress_converter = TensionToStressConverter(str(stress_table_path))
-        else:
-            self.stress_converter = TensionToStressConverter()
+        # Tension-to-stress table is an explicit input; none means conversion raises (#6749)
+        from .integrated_processor import stress_converter_for
+        self.stress_converter = stress_converter_for(stress_table_path)
         
         # Initialize fatigue calculator with ABS E in Air S-N curve
         self.sn_curve = replace(FatigueDamageCalculator.CURVES['ABS_E_AIR'])
@@ -409,7 +406,8 @@ def main(data_path=None, use_sea_states=False):
     
     # Initialize handlers
     data_handler = ProductionDataHandler(base_path=data_path, sample_timesteps=1000)
-    processor = IntegratedFatigueProcessorWithNaming(data_handler)
+    from .integrated_processor import STRESS_TABLE_PATH
+    processor = IntegratedFatigueProcessorWithNaming(data_handler, stress_table_path=STRESS_TABLE_PATH)
     
     # Run complete analysis
     if use_sea_states:

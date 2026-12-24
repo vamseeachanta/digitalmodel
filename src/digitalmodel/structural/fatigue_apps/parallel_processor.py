@@ -449,7 +449,8 @@ def parallel_fatigue_analysis(data_path: str,
                              configs: Optional[List[str]] = None,
                              struts: Optional[List[int]] = None,
                              adaptive: bool = False,
-                             show_progress: bool = True) -> Dict[str, Any]:
+                             show_progress: bool = True,
+                             stress_table_path: Optional[str] = None) -> Dict[str, Any]:
     """
     Convenience function for parallel fatigue analysis
     
@@ -461,6 +462,7 @@ def parallel_fatigue_analysis(data_path: str,
         struts: List of strut numbers to process
         adaptive: Use adaptive worker adjustment
         show_progress: Show progress bars
+        stress_table_path: Tension-stress lookup CSV (required to convert)
         
     Returns:
         Dictionary with results and metrics
@@ -468,7 +470,8 @@ def parallel_fatigue_analysis(data_path: str,
     # Create base processor
     base_processor = ReferenceSeaStateProcessor(
         data_path=data_path,
-        output_path=output_path
+        output_path=output_path,
+        stress_table_path=stress_table_path,
     )
     
     # Load conditions
@@ -530,6 +533,7 @@ if __name__ == "__main__":
     parser.add_argument('--adaptive', action='store_true', help='Use adaptive workers')
     parser.add_argument('--configs', nargs='+', help='Configurations to process')
     parser.add_argument('--struts', nargs='+', type=int, help='Strut numbers')
+    parser.add_argument('--stress-table', required=True, help='Tension-stress lookup CSV')
     
     args = parser.parse_args()
     
@@ -539,7 +543,8 @@ if __name__ == "__main__":
         num_workers=args.workers,
         configs=args.configs,
         struts=args.struts,
-        adaptive=args.adaptive
+        adaptive=args.adaptive,
+        stress_table_path=args.stress_table,
     )
     
     print(f"Processed {len(results['results'])} tasks")
