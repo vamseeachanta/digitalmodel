@@ -349,10 +349,12 @@ result = analyzer.check_plate_buckling(
 )
 ```
 
-**Output** (checked on main, 20 Dec 2026, #5416):
+**Output** (checked on main, 23 Dec 2026, #6533):
 - Critical stress: 170.8 MPa (elastic, k = 4; σe ≤ 0.5 fy)
-- Utilization: 1.389 (138.9%)
-- Status: FAIL ❌ (η = 1.389 > 1.0, DNV-RP-C201 interaction as implemented, γM = 1.15)
+- Utilization: 1.428 (142.8%)
+- Status: FAIL ❌ (η = 1.428 > 1.0, DNV-RP-C201 interaction as implemented, γM = 1.15)
+
+Shear term: k_τ = 5.34 + 4 (800/3000)² = 5.624, τe = 240.2 MPa; Johnson-Ostenfeld against τy = fy/√3 = 205.0 MPa (#5788) gives τcr = 161.2 MPa and (40 × 1.15 / 161.2)² = 0.081. Compression term: 200 × 1.15 / 170.8 = 1.347. The 20 Dec figure (1.389) used fy in place of τy for the shear term.
 
 The earlier figures (412.8 MPa, 0.548, PASS) did not follow from the formulas above; 412.8 MPa is also above fy = 355 MPa, which the Johnson-Ostenfeld correction cannot give.
 
