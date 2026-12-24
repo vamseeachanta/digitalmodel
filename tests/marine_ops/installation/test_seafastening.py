@@ -280,7 +280,10 @@ def _kkt_reference(g, k, p):
             gs, ks = g[s], k[s]
             kmat = (ks[:, None] * gs).T @ gs
             mu = np.linalg.lstsq(kmat, -p, rcond=None)[0]
-            if np.abs(kmat @ mu + p).max() > 1e-9 * max(np.abs(p).max(), 1.0):
+            # Backward-error test: scale by the terms of K mu as well as P, so an
+            # ill-conditioned set (cond ~ 5e6) is not refused for rounding (#6955).
+            scale = max(np.abs(p).max(), np.abs(kmat).max() * np.abs(mu).max(), 1.0)
+            if np.abs(kmat @ mu + p).max() > 1e-9 * scale:
                 continue
             f_s = ks * (gs @ mu)
             if (f_s < -1e-9 * max(np.abs(p).max(), 1.0)).any():
@@ -349,6 +352,31 @@ def test_random_layouts_match_kkt_reference():
         np.testing.assert_allclose(stopper_loads(fx, fy, cog, stops, k).loads_n, ref,
                                    rtol=1e-6, atol=1e-6 * max(abs(fx), abs(fy), 1.0))
     assert checked > 100
+
+
+def test_kkt_reference_is_stable_to_rounding():
+    # Layout 46 of the random sweep: its KKT set {1, 4, 5} has cond(K) ~ 5e6 and
+    # a lstsq residual ~ 5e-10 |P|. A 1e-15 relative change to G (rounding, as on
+    # another BLAS) must not turn a holdable load into "no reference" (#6955).
+    stops = np.array([
+        [-2.433336445428824, -2.245674024363665, 0.9810339597665493, -0.19383593522555242],
+        [-4.733816426827479, 2.983619419804622, 0.7631430771002776, 0.6462295597339383],
+        [-3.5018108524886538, -1.5040445301030858, 0.894729324076296, -0.44660881836118554],
+        [4.536986969696017, 2.5852395693054238, 0.5668079723080766, 0.8238499393263355],
+        [-1.5742279302066753, 2.294148674420607, -0.43585548597200224, 0.9000166639280129],
+        [-4.070459199690553, 2.74768746626836, -0.5803928191012352, -0.8143366475455472],
+        [-4.945628821014026, -1.4872909335528437, -0.11059931475379317, -0.9938650771488006]])
+    k = np.array([1.0, 1.0, 5.0, 1.0, 2.0, 5.0, 5.0])
+    fx, fy, cog = 43155.260047053715, -11265.120739794394, (-1.233649753796959, -0.8242266780513834)
+    g = _plan_g(stops)
+    p = np.array([fx, fy, cog[0] * fy - cog[1] * fx])
+    assert _holdable(g, p)
+    want = stopper_loads(fx, fy, cog, stops, k).loads_n
+    for seed in range(200):
+        gp = g * (1 + 1e-15 * np.random.default_rng(seed).standard_normal(g.shape))
+        ref = _kkt_reference(gp, k, p)
+        assert ref is not None, seed
+        np.testing.assert_allclose(ref, want, rtol=1e-6, atol=1e-6 * max(abs(fx), abs(fy)))
 
 
 def test_box_numpy_integer_and_extreme_loads():
