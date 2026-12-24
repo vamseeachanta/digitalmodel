@@ -31,7 +31,11 @@ SPEC = kit.ReportSpec(
               "Initial module report for #3316: API inventory, single-DOF and coupled "
               "surge-pitch RAO, rigid-body mass transfer, natural-period iteration and "
               "screening helpers checked by hand; documentation faults F1 to F3 filed as "
-              "#6741, band-edge defect F4 filed as #6742; native BEM results NOT_EVALUATED."}],
+              "#6741, band-edge defect F4 filed as #6742; native BEM results NOT_EVALUATED."},
+             {"revision": "B", "date": "2026-12-24", "change":
+              "Rebuilt against main after #6702 changed screening.py (reviewed revision "
+              "db144cf7); OpenStax eq. 10.20 and 15.10 confirmed; c = K/4π² unit and the "
+              "coupled-case load wording corrected. No computed value changed."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/capytaine`, checks the manual RAO solve,\n"
                   "rigid-body mass transfer, natural-period iteration and screening helpers\n"

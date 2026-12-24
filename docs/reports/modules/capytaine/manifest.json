@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "0b5743f77172d34dbb9b6c5a8785a88eb2803bcbaacbe9143c7bf111e955106a",
-    "changes.json": "688a8119ea21f84a19c7dd0f7b8b1e70cfa8f36f4d63632ef975aeaf64328594",
-    "index.html": "80bdadc4e1d69a1ed36ab3c27fe08bec8804a02ab602eed3fb566ccf3e77ecc8",
+    "changes.json": "56509a714f963ca1ee7df95e691633d65a5fbf9673919b7dda45677032d7442a",
+    "index.html": "e730689da9928e6b6867681d90d396f9613358a8e1ad71ef58f9950f888fe212",
     "results.json": "0dff32d5ed139e3409e379c3f075703715dd189aac8459da4f887627db6c4a80"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_capytaine_module_report.py",
-  "generator_sha256": "f33ee315c8469f03cf3d2c20be7a9dd64b1ce4c0496bae1ba04d3eeb7acbc976",
+  "generator_sha256": "fa9555454800bea921febd558f2573cb2752b4e373a47b2e43244f93504b33a3",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
   "reviewed_source_revision": "db144cf752740b6076842e5275c9a779878d710f",
