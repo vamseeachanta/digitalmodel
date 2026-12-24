@@ -1,0 +1,1 @@
+- Jumper conversion accepts a domain lift block with a vessel type, vessel and local pick point, retaining fixed hubs when the block is absent (#2001).

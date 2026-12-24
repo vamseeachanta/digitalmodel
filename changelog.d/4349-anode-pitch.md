@@ -1,0 +1,1 @@
+- Pipeline anode spacing rejects conflicting limits and reports the uniform pitch for the installed count, including short lines and single-precision demand inputs (#4349).

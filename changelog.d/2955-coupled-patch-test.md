@@ -1,0 +1,1 @@
+- A synthetic multibeam patch test estimates four coupled biases and compares corrected overlap with a selected IHO S-44 depth uncertainty limit (#2955).

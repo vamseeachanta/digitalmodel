@@ -55,9 +55,9 @@ summarized below. Computer-aided design is abbreviated as CAD.</p>
 <p>Geometry is read from Drawing Exchange Format (DXF) modelspace,
 stereolithography (STL) meshes and Wavefront object (OBJ) meshes.
 Drawing (DWG) input is accepted through an external DXF converter interface.</p>
-<p>STEP solids and IGES surfaces are deferred. ISO 10303 exchange files are referred
-to as STEP; Initial Graphics Exchange Specification files are referred to as IGES.
-No geometry kernel or licensed solver is used.</p>
+<p>The optional <code>cad</code> extra triangulates STEP and IGES faces through
+Open CASCADE. Supply missing length units explicitly. The reader refuses
+contradictory units and mixed STEP length contexts.</p>
 </section>
 <section id="basis">
 <h2>3. Basis and criteria</h2>
@@ -194,8 +194,8 @@ the scope of each result.</p>
 </section>
 <section id="further">
 <h2>10. Further development</h2>
-<p>Kernel-backed STEP solids and IGES surfaces are required before those formats
-are accepted. Independent reference shapes and unit tests are required for each adapter.</p>
+<p>Synthetic box and plane checks cover STEP winding and IGES unit conversion.
+Curved-surface fidelity and mesh convergence are not established.</p>
 <p>Curved drawing entities, block expansion, assembly metadata and converter
 fidelity checks remain separate extensions. Analysis-specific geometric criteria
 are supplied by downstream consumers.</p>
