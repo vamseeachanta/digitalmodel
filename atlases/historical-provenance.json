@@ -12515,7 +12515,7 @@
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/lifting-lug-design.yaml": "449aff32c1fc58da368da1a15f3f9233f93f72698f0301d1b8c3bdf492595d75",
         "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
-        "src/digitalmodel/parametric/generate.py": "21c0a852dfeacfcff4eaa49bc1dc4e0df93841b40e60a103004cf56706a3c6bf",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
         "examples/workflows/lifting-lug-design/input.yml": "2ce3d656f2559571ec690cf866fdad071369ea8c1d72e86cbf9c5d530f306ce7",
         "src/digitalmodel/lifting_lug/workflow.py": "d63d40d40f48a93ae7d4b9037e6736d2f471cef3de1838d9a811bcbed274451d",
         "src/digitalmodel/lifting_lug/mechanics.py": "3988674059db877715ecc1dcde6287b67493fe843e8cc05d93155f01430fdb74",
