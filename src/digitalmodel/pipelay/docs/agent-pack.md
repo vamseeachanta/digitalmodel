@@ -138,8 +138,9 @@ so the summary stays inside the selected directory
 Tests exercise these branches in `tests/pipelay/test_audit_regressions.py`.
 The legacy 27-item default/fallback inventory is superseded by the validated
 input contract and its executable tests. Applied defaults remain assumptions;
-`router` refuses a declared unit other than the section 2 contract units
-(`tests/pipelay/test_audit_regressions.py`). Design-basis provenance remains
+`router`, `run_jlay` and `run_reel_lay` refuse a declared unit other than the
+section 2 contract units (`tests/pipelay/test_audit_regressions.py`); only
+`router` records `input_units`. Design-basis provenance remains
 tracked in [2763](https://github.com/vamseeachanta/digitalmodel/issues/2763).
 The S-lay depth-table strict expected failure remains unchanged and outside
 this J-lay/reel-lay repair.

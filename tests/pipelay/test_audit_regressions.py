@@ -315,3 +315,28 @@ def test_units_block_shape_is_checked(tmp_path, units):
     with pytest.raises(ValueError, match='Unknown units keys|units must be a mapping'):
         router(cfg)
     assert not (tmp_path / 'out').exists()
+
+
+# The public run_jlay and run_reel_lay check the units block too (review round 2):
+# a direct call shall not read a declared "mm" as metres and return "pass".
+@pytest.mark.parametrize('method, run', [('jlay', run_jlay), ('reel-lay', run_reel_lay)])
+@pytest.mark.parametrize('units, error', [
+    ({'length': 'mm'}, ValueError), ({'stress': 'MPa'}, ValueError),
+    ({'force': 'N'}, ValueError), ({'angle': 'radian'}, ValueError),
+    ({'nonsense': 1}, ValueError), (None, ValueError), (float('nan'), ValueError),
+    ('mm', ValueError), ({'length': float('nan')}, TypeError),
+    ({'length': np.int32(1)}, TypeError),
+])
+def test_direct_call_rejects_wrong_units(method, run, units, error):
+    settings = template(method)['pipelay']
+    settings['units'] = units
+    with pytest.raises(error, match='units'):
+        run(settings)
+
+
+@pytest.mark.parametrize('method, run', [('jlay', run_jlay), ('reel-lay', run_reel_lay)])
+def test_direct_call_accepts_contract_units(method, run):
+    settings = template(method)['pipelay']
+    baseline = run(dict(settings))
+    settings['units'] = {'length': 'm', 'stress': 'Pa'}
+    assert run(settings)['screening_status'] == baseline['screening_status']

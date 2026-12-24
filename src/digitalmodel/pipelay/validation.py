@@ -106,6 +106,7 @@ def validate_cycle(config):
 def validate_settings(settings, method):
     """Reject unknown fields before missing-field checks; return applied defaults."""
     check_keys(settings, {'method', 'case', 'pipe', 'config', 'operability', 'outputs', 'vessel_motion', 'units'}, 'pipelay')
+    validate_units(settings.get('units', {}))  # direct run_jlay/run_reel_lay calls too
     required = ({'water_depth_m', 'tower_angle_deg', 'top_tension_kN'}
                 if method == 'J-Lay' else {'reel_core_radius_m'})
     defaults = JLAY_DEFAULTS if method == 'J-Lay' else REEL_DEFAULTS
