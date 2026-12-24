@@ -1121,7 +1121,6 @@ cases:
 
 - id: sour-gas-at-65psia-total
   function: digitalmodel.well.tubulars.casing_design:sour_service_screen
-  known_gap: "#6050"
   call: digitalmodel.well.tubulars.casing_design:sour_service_screen
   kwargs: {h2s_ppm: 10000.0, total_pressure_psia: 65.0, well_type: "gas"}
   outputs: {sour: "is_sour"}
@@ -1153,42 +1152,44 @@ cases:
   function: digitalmodel.well.tubulars.casing_design:sour_service_screen
   assumed: true
   call: digitalmodel.well.tubulars.casing_design:sour_service_screen
-  kwargs: {h2s_ppm: 1000.0, total_pressure_psia: 200.0, well_type: "oil"}
+  kwargs: {h2s_ppm: 1000.0, total_pressure_psia: 200.0, well_type: "oil", gas_oil_ratio_scf_bbl: 1000.0}
   outputs: {sour: "is_sour"}
   expected: {sour: false}
-  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", gas_oil_ratio_scf_bbl: "scf/bbl", sour: "-"}
   source:
     type: standard
     ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
   hand_calculation: >-
     Oil system, 1000 ppm H2S, total_pressure_psia = 200 taken as the surface operating
     pressure: pH2S = 1000 x 200 / 1e6 = 0.200 psia (<= 10 psia), H2S 0.1 mol % (<= 15 %),
-    200 <= 265 psia. The clause 1.3.1.2 exclusion also needs GOR <= 5,000 scf/bbl, a
-    crude oil or crude-water-gas fluid and satisfactory operating history with standard
-    equipment. The fixture assumes all three, but the API receives none of them: at GOR
-    6,000 scf/bbl it returns the same false. The expected false is therefore not
-    established by the inputs: assumed, not scored. A false verdict means outside the
+    200 <= 265 psia, GOR 1,000 scf/bbl (<= 5,000 scf/bbl). The clause 1.3.1.2 exclusion also
+    needs a crude oil or crude-water-gas fluid and satisfactory operating history with
+    standard equipment. The fixture assumes both; the screen cannot establish them from
+    numbers and returns false with the exemption provisional (review required). Without
+    a GOR the exemption is not established and the gas criteria make it sour. The
+    expected false is therefore not fully established by the inputs: assumed, not scored. A false verdict means outside the
     1997 scope only; it does not establish SSC-safe service.
 
 - id: sour-oil-at-265psia-exempt
   function: digitalmodel.well.tubulars.casing_design:sour_service_screen
   assumed: true
   call: digitalmodel.well.tubulars.casing_design:sour_service_screen
-  kwargs: {h2s_ppm: 1000.0, total_pressure_psia: 265.0, well_type: "oil"}
+  kwargs: {h2s_ppm: 1000.0, total_pressure_psia: 265.0, well_type: "oil", gas_oil_ratio_scf_bbl: 1000.0}
   outputs: {sour: "is_sour"}
   expected: {sour: false}
-  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
+  units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", gas_oil_ratio_scf_bbl: "scf/bbl", sour: "-"}
   source:
     type: standard
     ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
   hand_calculation: >-
     Oil system, 1000 ppm H2S, total_pressure_psia = 265 taken as the surface operating
     pressure: pH2S = 1000 x 265 / 1e6 = 0.265 psia (<= 10 psia), H2S 0.1 mol % (<= 15 %),
-    265 <= 265 psia. The clause 1.3.1.2 exclusion also needs GOR <= 5,000 scf/bbl, a
-    crude oil or crude-water-gas fluid and satisfactory operating history with standard
-    equipment. The fixture assumes all three, but the API receives none of them: at GOR
-    6,000 scf/bbl it returns the same false. The expected false is therefore not
-    established by the inputs: assumed, not scored. A false verdict means outside the
+    265 <= 265 psia, GOR 1,000 scf/bbl (<= 5,000 scf/bbl). The clause 1.3.1.2 exclusion also
+    needs a crude oil or crude-water-gas fluid and satisfactory operating history with
+    standard equipment. The fixture assumes both; the screen cannot establish them from
+    numbers and returns false with the exemption provisional (review required). Without
+    a GOR the exemption is not established and the gas criteria make it sour. The
+    expected false is therefore not fully established by the inputs: assumed, not scored. A false verdict means outside the
     1997 scope only; it does not establish SSC-safe service.
 
 - id: sour-gas-grades-no-temperature

@@ -34,12 +34,9 @@ ASSUMED = [c for c in CASES if c.get("assumed")]
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 _HALITE = "#6048: halite constant is molal but applied to mol/L; saturated NaCl gives SI = -0.11"
-_SOUR = ("#6050: sour_service_screen needs total pressure > 65 psia; "
-         "MR0175-97 (1997 edition, clause 1.3.1.1) uses P >= 65 psia")
 _DWM_STEP = "#6051: de_waard_milliams_co2 rate drops 10 % when pCO2 passes 10 bar"
 KNOWN_GAPS: dict[str, str] = {
     "sat-halite-saturated-brine-25c": _HALITE,
-    "sour-gas-at-65psia-total": _SOUR,
     "co2-dwm-continuous-at-10bar": _DWM_STEP,
 }
 
@@ -178,9 +175,10 @@ def test_halite_llnl_uses_analytic_expression():
 
 
 def test_oil_exemption_cases_are_not_scored():
-    """MR0175-97 clause 1.3.1.2 also needs GOR, fluid system and operating
-    history, which sour_service_screen does not receive: an oil case that
-    expects 'not sour' cannot be established by its inputs, so it is assumed."""
+    """MR0175-97 clause 1.3.1.2 also needs GOR <= 5,000 scf/bbl, which each
+    fixture now passes, plus fluid system and operating history, which
+    sour_service_screen cannot establish from numbers (the exemption is
+    returned as provisional): an oil case that expects 'not sour' is assumed."""
     oil_not_sour = [c for c in CASES if c["id"].startswith("sour-")
                     and c.get("kwargs", {}).get("well_type") == "oil"
                     and c["expected"].get("sour") is False]
@@ -188,10 +186,13 @@ def test_oil_exemption_cases_are_not_scored():
     for case in oil_not_sour:
         assert case.get("assumed") is True, case["id"]
         assert "5,000 scf/bbl" in case["hand_calculation"], case["id"]
+        gor = case["kwargs"].get("gas_oil_ratio_scf_bbl")
+        assert gor is not None and gor <= 5000, case["id"]
+        assert case["units"]["gas_oil_ratio_scf_bbl"] == "scf/bbl", case["id"]
 
 
 def test_benchmark_counts():
-    assert (len(CASES), len(SCORED), len(ASSUMED), len(KNOWN_GAPS)) == (85, 68, 17, 3)
+    assert (len(CASES), len(SCORED), len(ASSUMED), len(KNOWN_GAPS)) == (85, 68, 17, 2)
 
 
 def test_known_gaps_name_existing_scored_cases():
