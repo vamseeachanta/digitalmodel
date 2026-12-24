@@ -10,8 +10,9 @@ and grid convergence index, safety factor 1.25).
 The representative element size is h = sqrt(A / n), with A the analytic
 mid-surface area 2 pi r (pi R / 2 + 2 L) and n the element count
 nc (nb + 2 nt). Doubling every division count halves h (ratio 2). The GCI
-assumes one refinement ratio in every direction (Slater, NASA GRC); h does
-not check that, so refine nc, nb and nt by the same factor. The two ratios
+assumes one refinement ratio in every direction (NASA GRC, "Examining
+Spatial (Grid) Convergence"); h does not check that, so refine nc, nb and
+nt by the same factor. The two ratios
 of h, medium/fine and coarse/medium, must each be at least 1.1; this is
 checked from ``levels`` before ccx runs.
 
