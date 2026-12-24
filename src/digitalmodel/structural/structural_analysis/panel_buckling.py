@@ -370,10 +370,31 @@ class StiffenedPanelBucklingAnalyzer:
         applied-stress interaction. Validated against the 0119-015 worked
         example (fET=441.66 MPa, lambda_T=0.729, fT=215.61 MPa).
 
+        Stresses are compression positive. Eq. 7.35 raises each stress ratio
+        to the non-integer power c = 2 - s/l, so (#6942): the shear term uses
+        |tau| (the shear sign does not change buckling), and when sigma_x or
+        sigma_y is tensile beta = 1.0, the Sec. 7.5.2 value and the minimum
+        of (3C + 0.2) / (C + 0.2) over C >= 0, so fET is not raised above the
+        Eq. 7.35 value. ``beta_basis`` records which rule set beta.
+
+        Accepted inputs: ``sigma_x``, ``sigma_y`` and ``tau`` real and
+        finite; ``gamma_m``, and ``torsional_length`` and ``beta`` when
+        given, real, finite and > 0. Bool, None, NaN, infinity, complex,
+        text, masked, datetime and timedelta values are refused.
+
         Returns a dict with ``fET`` (elastic torsional buckling stress),
         ``lambda_T`` (torsional slenderness), ``fT`` (characteristic torsional
-        buckling resistance) and ``utilization`` (= sigma_x / (fT/gamma_m)).
+        buckling resistance), ``beta``, ``beta_basis`` and ``utilization``
+        (= sigma_x / (fT/gamma_m), floored at 0).
         """
+        sigma_x = _v.finite("sigma_x", sigma_x)
+        sigma_y = _v.finite("sigma_y", sigma_y)
+        tau = _v.finite("tau", tau)
+        gamma_m = _require_gamma_m(gamma_m)
+        if torsional_length is not None:
+            torsional_length = _v.positive("torsional_length", torsional_length)
+        if beta is not None:
+            beta = _v.positive("beta", beta)
         st = panel.stiffener
         t_p = panel.plate_thickness
         s = st.spacing
@@ -399,15 +420,21 @@ class StiffenedPanelBucklingAnalyzer:
         ref = self.plate_elastic_reference(panel)
         sigma_j = self._von_mises(sigma_x, sigma_y, tau)
         if beta is not None:
-            pass
+            beta_basis = "caller"
         elif sigma_j <= 0:
             beta = 1.0  # no in-plane stress -> no plate restraint reduction
+            beta_basis = "no stress: beta = 1.0"
+        elif sigma_x < 0 or sigma_y < 0:
+            # #6942: a negative ratio to the power c is complex.
+            beta = 1.0
+            beta_basis = "tension: Sec. 7.5.2 beta = 1.0"
         else:
+            beta_basis = "Eq. 7.35"
             c = 2.0 - s / panel.plate_length
             interaction = (
                 (sigma_x / ref["fEpx"]) ** c
                 + (sigma_y / ref["fEpy"]) ** c
-                + (tau / ref["fEpt"]) ** c
+                + (abs(tau) / ref["fEpt"]) ** c
             ) ** (1.0 / c)
             lambda_e = fy / sigma_j * interaction
             fe_p = fy / math.sqrt(1.0 + lambda_e ** 2)
@@ -450,6 +477,7 @@ class StiffenedPanelBucklingAnalyzer:
             "lambda_T": lambda_T,
             "fT": fT,
             "beta": beta,
+            "beta_basis": beta_basis,
             "utilization": max(0.0, util),
         }
 

@@ -11,17 +11,24 @@ are located by linear interpolation between samples. Each interval between
 successive up-crossings is one cycle; the period is the mean cycle length.
 For linear damping the intervals equal the damped period
 2 pi / (wn sqrt(1 - zeta**2)), not the undamped one.
+
+``run_decay`` chains the steps for one DOF: ``write_decay_case`` writes the
+free-decay case beside an r-test ``.fst``, ``run_openfast`` runs it and
+``decay_period`` reads the period from the DOF's ``Ptfm*`` channel.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from pathlib import Path
+from typing import Optional, Tuple, Union
 
 import numpy as np
 
 from digitalmodel.common.validate import finite, finite_values, non_negative, positive
+from digitalmodel.floating_wind.openfast_decay_deck import DECAY_DOFS, write_decay_case
+from digitalmodel.floating_wind.openfast_runner import DEFAULT_TIMEOUT_S, run_openfast
 
 
 @dataclass(frozen=True)
@@ -127,3 +134,35 @@ def compare_periods(
         value = positive(f"measured period {dof}", measured[dof])
         rows.append(PeriodComparison(dof, value, ref, 100.0 * (value - ref) / ref))
     return rows
+
+
+def run_decay(
+    fst_path: Union[str, Path],
+    dof: str,
+    offset: object,
+    *,
+    tmax_s: object,
+    skip_s: object = 0.0,
+    executable: Optional[Union[str, Path]] = None,
+    timeout_s: object = DEFAULT_TIMEOUT_S,
+) -> DecayPeriod:
+    """Write, run and measure one OpenFAST free decay; return its period.
+
+    Domain: ``dof`` one of ``DECAY_DOFS``; ``offset`` finite and non-zero (m
+    or deg); ``tmax_s`` finite and positive; ``skip_s`` finite, non-negative
+    and less than ``tmax_s``. Booleans, None, NaN, complex and text are
+    refused before OpenFAST starts. ``executable`` and ``timeout_s`` go to
+    ``run_openfast``. The case files are written beside ``fst_path``.
+
+    Raises:
+        TypeError, ValueError: an input outside the domain above.
+        OpenFastNotFoundError, OpenFastError: see ``run_openfast``.
+        KeyError: the output has no ``Ptfm*`` channel for ``dof``.
+    """
+    tmax = positive("tmax_s", tmax_s)
+    skip = non_negative("skip_s", skip_s)
+    if skip >= tmax:
+        raise ValueError(f"skip_s={skip:g} must be less than tmax_s={tmax:g}")
+    case = write_decay_case(fst_path, dof, offset, tmax_s=tmax)
+    output = run_openfast(case, executable=executable, timeout_s=timeout_s).output()
+    return decay_period(output["Time"], output[DECAY_DOFS[dof]], skip_s=skip)
