@@ -26,15 +26,20 @@ SPEC = kit.ReportSpec(
               "fatigue_damage_calculator", "integrated_processor", "reference_seastate_processor")]
             + [f"{PACKAGE}/docs/agent-pack.md",
                "tests/structural/fatigue_apps/test_load_scaling.py",
-               "tests/structural/fatigue_apps/test_review_fixes_3322.py"],
+               "tests/structural/fatigue_apps/test_review_fixes_3322.py",
+               "tests/structural/fatigue_apps/test_scf_extrapolation_units_6750.py"],
     changes=[{"revision": "A", "date": "2026-12-22", "change":
               "Initial module report for #3322: public API inventory, a synthetic load-scaling to "
               "damage chain checked against hand calculations, review fix F1 (no invented "
-              "tension-stress table) and open findings F2 and F3."}],
+              "tension-stress table) and open findings F2 and F3."},
+             {"revision": "B", "date": "2026-12-24", "change":
+              "Review fix F3 (#6750): the converter refuses a location missing from the SCF "
+              "file and a lookup header whose unit is not kN or MPa, and records the SCF "
+              "applied and the extrapolated ranges in each output. Open finding F2."}],
     readme_intro=("inventories the load-scaling, conversion, counting and damage API of\n"
                   "`src/digitalmodel/structural/fatigue_apps`, works one synthetic chain from\n"
                   "reference tensions to Miner damage against hand calculations and records\n"
-                  "review finding F1 (corrected) and open findings F2 and F3. All inputs are\n"
+                  "review findings F1 and F3 (corrected) and open finding F2. All inputs are\n"
                   "synthetic; physical validation is `NOT_EVALUATED`."),
 )
 # Synthetic inputs; the reference set mirrors the load-scaling test fixture [T].
@@ -143,8 +148,8 @@ def sections(data):
         ("fatigue_damage_calculator", "stress ranges MPa, counts, S-N log10 a and m, SCF → damage, life years"),
     ])
     return [
-        f"<p>The public load-scaling, conversion, counting and damage functions of <code>structural/fatigue_apps</code> reproduce independent hand values for every number in this report. A synthetic sea state at twice the reference wind speed and twice the reference wave height gives scaling factors {data['wind_factor']:.3f} and {data['wave_factor']:.3f} [H1], a scaled tension history of {', '.join(f'{v:.0f}' for v in data['scaled_tension_kN'])} kN [H2] and Miner damage {data['miner_damage']:.6e} on a synthetic S-N curve [H5]. Review fix F1: a missing tension-stress lookup table is now refused; it was replaced by an invented Stress = Tension/4 relation. Open findings F2 and F3 are in section 8. Physical validation is NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction of this report. The package scales reference sea-state tension histories to fatigue sea states, converts tension ranges to stress ranges, counts cycles and accumulates damage for strut and foundation fatigue. Report scope is the four modules below; the batch processors, file naming, visualiser and command-line drivers are covered by the knowledge pack [A] and are not exercised here.</p>{inventory}",
+        f"<p>The public load-scaling, conversion, counting and damage functions of <code>structural/fatigue_apps</code> reproduce independent hand values for every number in this report. A synthetic sea state at twice the reference wind speed and twice the reference wave height gives scaling factors {data['wind_factor']:.3f} and {data['wave_factor']:.3f} [H1], a scaled tension history of {', '.join(f'{v:.0f}' for v in data['scaled_tension_kN'])} kN [H2] and Miner damage {data['miner_damage']:.6e} on a synthetic S-N curve [H5]. Review fix F1: a missing tension-stress lookup table is now refused; it was replaced by an invented Stress = Tension/4 relation. Review fix F3: a location missing from the SCF file and a lookup header in units other than kN and MPa are now refused, and each output records the SCF applied and the extrapolated ranges. Open finding F2 is in section 8. Physical validation is NOT_EVALUATED.</p>",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the corrections of this report. The package scales reference sea-state tension histories to fatigue sea states, converts tension ranges to stress ranges, counts cycles and accumulates damage for strut and foundation fatigue. Report scope is the four modules below; the batch processors, file naming, visualiser and command-line drivers are covered by the knowledge pack [A] and are not exercised here.</p>{inventory}",
         "<p>All inputs are synthetic. The reference set and the tensions mirror the load-scaling test fixture [T]; the lookup table is the uniform-bar surrogate of [C]; the S-N curve is a single slope chosen for a short closed form. No measured tension, no FEA lookup and no standard S-N table is used.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Wind references", "wind01 and wind02: 10 m/s from 0° and 90°; tensions 100, 110, 90 and 200, 220, 180 kN", "Synthetic [T]"),
@@ -153,18 +158,18 @@ def sections(data):
             ("Tension-stress lookup", "(25, 10), (100, 40), (250, 100) kN, MPa: uniform bar of 2500 mm²", "Synthetic [C]"),
             ("S-N curve", "log10 a = 12, m = 3, single slope, SCF 1", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[L] The wind reference is the nearest in direction and the wave reference the nearest in peak period; wind tension scales with (V/V_ref)² and wave tension with Hs/Hs_ref, and the scaled history is their sum. [C] Linear interpolation of the lookup table, extrapolated outside it. [R] Rainflow counting by ASTM E1049-85, residue as half cycles. [D] N = a S^−m and Miner D = Σ n/N.</p>",
+        "<p>[L] The wind reference is the nearest in direction and the wave reference the nearest in peak period; wind tension scales with (V/V_ref)² and wave tension with Hs/Hs_ref, and the scaled history is their sum. [C] Linear interpolation of the lookup table, extrapolated linearly outside it; each extrapolated range is flagged. [R] Rainflow counting by ASTM E1049-85, residue as half cycles. [D] N = a S^−m and Miner D = Σ n/N.</p>",
         "<p>[H1] Wind 80° is 10° from wind02 (90°) and 80° from wind01; Tp 7 s is 1 s from wave02 (8 s) and 5 s from wave01. Factors (20/10)² = 4 and 1.0/0.5 = 2.</p>"
         "<p>[H2] 4 × [200, 220, 180] + 2 × [30, 20, 10] = [860, 920, 740] kN at 0, 0.5 and 1.0 s.</p>"
         "<p>[H3] Reversals 860 → 920 → 740 leave two half cycles: 60 kN and 180 kN.</p>"
         "<p>[H4] Both ranges lie inside the table; 0.4 MPa per kN gives 24 MPa and 72 MPa.</p>"
         "<p>[H5] N = 10¹² S^−3: 10¹²/13 824 = 7.233796 × 10⁷ and 10¹²/373 248 = 2.679184 × 10⁶. D = 0.5 (24³ + 72³)/10¹² = 0.5 × 387 072/10¹² = 1.93536 × 10⁻⁷.</p>",
-        "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H5 at relative tolerance 1e-12. A negative control regenerates a consistent report with a wrong damage value and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. Fix F1 has its own tests [F], which fail on the reviewed revision.</p>",
+        "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H5 at relative tolerance 1e-12. A negative control regenerates a consistent report with a wrong damage value and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. Fix F1 has its own tests [F], which fail on the reviewed revision; fix F3 has its own tests [G], which fail on the revision before it.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (corrected). <code>TensionStressConverter</code> replaced a missing lookup table, or a table without recognisable tension and stress columns, with an invented Stress = Tension/4 table and wrote it to the given path, so a later run read the invented table as if supplied. A table of one row was kept on disk but converted with the same Tension/4 relation in memory. Every stress range then came from an assumed cross-section without a message beyond a log warning. The converter now raises <code>FileNotFoundError</code> or <code>ValueError</code>, and also refuses non-finite rows. Tests [F] fail on the reviewed revision.</p>"
         "<p>F2 (open). <code>TensionToStressConverter</code> in <code>integrated_processor.py</code> and <code>reference_seastate_processor.py</code> still fall back to the same 0 to 2000 kN → 0 to 500 MPa line when no table is given, and <code>numpy.interp</code> clamps above 2000 kN, so a larger tension range keeps 500 MPa. Existing tests rely on the default; a change needs the batch drivers to pass an explicit table.</p>"
-        "<p>F3 (open). <code>convert_tension_to_stress</code> applies SCF 1 when a location is not in the SCF file, and extrapolates linearly outside the lookup table without a flag. Both should be reported in the output record. Column recognition still matches the substrings tension and stress and ignores the units in the header: a table headed <code>Tension (N),Stress (MPa)</code> with rows (0, 0) and (100 000, 40) is read as kN, so 50 kN converts to 0.02 MPa instead of 20 MPa. Headers whose units conflict with kN and MPa should be refused.</p>"
+        "<p>F3 (corrected, #6750). <code>convert_tension_to_stress</code> applied SCF 1 when a location was not in the SCF file and extrapolated linearly outside the lookup table without a flag. Column recognition matched the substrings tension and stress and ignored the units in the header: a table headed <code>Tension (N),Stress (MPa)</code> with rows (0, 0) and (100 000, 40) was read as kN, so 50 kN converted to 0.02 MPa instead of 20 MPa. The converter now raises <code>KeyError</code> for a location that is not in the SCF file (location None still means SCF 1). It refuses with <code>ValueError</code> a header that holds any word other than tension or stress, its accepted unit (kN; MPa or N/mm2) and the descriptors range, effective, hot and spot, written before or after the keyword. Extrapolation is still linear, and <code>extrapolated</code> flags each range outside the table. Each output file records the SCF and the number of extrapolated ranges. Tests [G] fail on the revision before the fix.</p>"
         "<p>NOT_EVALUATED: the square-law wind and linear wave scaling against measured strut tensions; the FEA lookup tables used in projects; standard S-N curves (ABS, DNV) against licensed tables; annualisation by sea-state occurrence.</p>",
         "<p>F2 should be closed by making the table an explicit input of the batch processors. A measured or analysed tension record should replace the synthetic references before any site use; the scaling laws then need a validation case with a stated tolerance.</p>",
         f"<ul><li>[L] {kit.source_link(PACKAGE + '/load_scaling.py')}: reference selection and scaling.</li>"
@@ -174,6 +179,7 @@ def sections(data):
         f"<li>[P] {kit.source_link(PACKAGE + '/integrated_processor.py')} and {kit.source_link(PACKAGE + '/reference_seastate_processor.py')}: converters of finding F2.</li>"
         f"<li>[T] {kit.source_link('tests/structural/fatigue_apps/test_load_scaling.py')}: synthetic reference fixture.</li>"
         f"<li>[F] {kit.source_link('tests/structural/fatigue_apps/test_review_fixes_3322.py')}: tests of fix F1.</li>"
+        f"<li>[G] {kit.source_link('tests/structural/fatigue_apps/test_scf_extrapolation_units_6750.py')}: tests of fix F3.</li>"
         f"<li>[A] {kit.source_link(PACKAGE + '/docs/agent-pack.md')}: module knowledge pack.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         "<li>[H1] to [H5]: hand calculations in section 5.</li></ul>",

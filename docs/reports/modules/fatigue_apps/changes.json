@@ -3,5 +3,10 @@
     "change": "Initial module report for #3322: public API inventory, a synthetic load-scaling to damage chain checked against hand calculations, review fix F1 (no invented tension-stress table) and open findings F2 and F3.",
     "date": "2026-12-22",
     "revision": "A"
+  },
+  {
+    "change": "Review fix F3 (#6750): the converter refuses a location missing from the SCF file and a lookup header whose unit is not kN or MPa, and records the SCF applied and the extrapolated ranges in each output. Open finding F2.",
+    "date": "2026-12-24",
+    "revision": "B"
   }
 ]

@@ -143,7 +143,11 @@ tension_kn,stress_mpa
 ```
 
 Headers may carry units, such as `Tension (kN)` or `Stress Range (MPa)`. A unit
-other than kN for tension, or other than MPa (or N/mm2) for stress, is refused.
+other than kN for tension, or other than MPa (or N/mm2) for stress, is refused,
+whether it is written before or after the word tension or stress. Besides the
+unit, a header may hold only the words range, effective, hot and spot, so
+`Effective Tension (kN)` and `Hot-spot stress (MPa)` load and `Pretension (kN)`
+is refused.
 Tensions outside the table are extrapolated linearly; the output file records
 how many were (`# Extrapolated ranges:`).
 

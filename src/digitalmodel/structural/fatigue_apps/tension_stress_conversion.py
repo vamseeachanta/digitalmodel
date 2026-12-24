@@ -43,15 +43,18 @@ logger = logging.getLogger(__name__)
 
 # Lookup-table units the converter works in; a header may name only these (#6750).
 _ACCEPTED_UNITS = {'tension': {'kn'}, 'stress': {'mpa', 'n/mm2', 'n/mm^2'}}
-_UNIT_FREE_WORDS = {'range', 'ranges'}
+# Descriptor words a header may carry beside the keyword and its unit (#6750).
+_UNIT_FREE_WORDS = {'range', 'ranges', 'effective', 'hot', 'spot'}
 
 
 def _find_column(columns, keyword: str, path) -> str:
     """Return the one header naming ``keyword``; refuse none, several or a foreign unit.
 
-    Every word after ``keyword`` (bracketed or not) must be an accepted unit
-    or the word 'range', so 'Tension (N)' or 'stress_psi' is refused rather
-    than read as kN or MPa.
+    Every other word of the header, before or after ``keyword`` and bracketed
+    or not, must be an accepted unit or a descriptor in ``_UNIT_FREE_WORDS``.
+    So 'Tension (N)', 'N tension', 'lbf_tension' or 'stress_psi' is refused
+    rather than read as kN or MPa, and so is a word that merely contains the
+    keyword, such as 'Pretension'.
     """
     matches = [c for c in columns if keyword in str(c).lower()]
     if not matches:
@@ -60,8 +63,9 @@ def _find_column(columns, keyword: str, path) -> str:
     if len(matches) > 1:
         raise ValueError(f"Lookup table {path} needs one {keyword} column; found {matches}")
     header = str(matches[0]).lower()
-    words = re.findall(r"[a-z0-9/^]+", header[header.index(keyword) + len(keyword):])
-    bad = [w for w in words if w not in _ACCEPTED_UNITS[keyword] | _UNIT_FREE_WORDS]
+    words = re.findall(r"[a-z0-9/^]+", header)
+    allowed = {keyword} | _ACCEPTED_UNITS[keyword] | _UNIT_FREE_WORDS
+    bad = [w for w in words if w not in allowed]
     if bad:
         raise ValueError(
             f"Lookup table {path} column {matches[0]!r} names unit {bad[0]!r}; "

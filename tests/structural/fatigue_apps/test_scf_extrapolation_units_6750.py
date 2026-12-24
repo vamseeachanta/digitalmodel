@@ -120,7 +120,9 @@ def test_int32_tension_ranges_are_accepted(tmp_path):
 # Item 3: header units
 @pytest.mark.parametrize("header", ["Tension (N),Stress (MPa)", "tension_n,stress_mpa",
                                     "Tension (kN),Stress (psi)", "Tension [lbf],Stress [MPa]",
-                                    "Tension (kN),Stress (kPa)"])
+                                    "Tension (kN),Stress (kPa)", "lbf_tension,stress_mpa",
+                                    "N tension,Stress (MPa)", "MN Tension (kN),Stress (MPa)",
+                                    "Tension (kN),psi stress", "Pretension (kN),Stress (MPa)"])
 def test_conflicting_header_units_are_refused(tmp_path, header):
     with pytest.raises(ValueError, match="unit"):
         _make(tmp_path, lookup=f"{header}\n0,0\n100000,40\n")
@@ -128,7 +130,9 @@ def test_conflicting_header_units_are_refused(tmp_path, header):
 
 @pytest.mark.parametrize("header", ["Tension (kN),Stress (MPa)", "tension,stress",
                                     "Tension Range [kN],Stress Range (N/mm2)",
-                                    "TENSION_KN,STRESS_MPA"])
+                                    "TENSION_KN,STRESS_MPA",
+                                    "Effective Tension (kN),Hot-spot stress (MPa)",
+                                    "kN tension,MPa stress"])
 def test_matching_header_units_load(tmp_path, header):
     conv = _make(tmp_path, lookup=f"{header}\n0,0\n100,40\n")
     assert float(conv.convert_tension_to_stress(50.0)) == pytest.approx(20.0)
