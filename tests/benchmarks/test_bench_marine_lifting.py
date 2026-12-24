@@ -28,14 +28,8 @@ CASES = run.load_cases()
 SCORED = run.scored(CASES)
 
 # Case id -> issue for a known discrepancy (do not change the module here).
+# #6303, #6305 and #6309 were fixed on main (#6514, #6504, #6512); their six cases now pass.
 KNOWN_GAPS: dict[str, str] = {
-    "daf-refuses-nan-period":
-        "#6303: calculate_daf returns DAF NaN with both flags False for a NaN period",
-    "daf-refuses-nan-flag-limit":
-        "#6303: calculate_daf drops the resonance flag for a NaN flag limit",
-    "tiprao-refuses-nan-hs": "#6305: crane_tip_heave returns NaN m for a NaN Hs",
-    "tiprao-refuses-negative-hs": "#6305: crane_tip_heave returns 1.534 m for Hs = -2 m",
-    "tiprao-refuses-zero-period": "#6305: crane_tip_velocity raises ZeroDivisionError for Tp = 0",
     "splashin-max-hook-load-with-added-mass":
         "#6306: max hook load 641.2 kN leaves out the 59.3 kN added-mass force (700.4 kN)",
     "splash-calm-water-slamming":
@@ -46,7 +40,6 @@ KNOWN_GAPS: dict[str, str] = {
         "#6307: slamming velocity not per DNV-RP-H103 4.3.5.2: 302048 N against 756896 N",
     "splash-refuses-zero-tp": "#6308: splash_zone_assessment raises ZeroDivisionError for Tp = 0",
     "splash-refuses-negative-tp": "#6308: splash_zone_assessment accepts Tp = -8 s",
-    "tipxfer-refuses-nan-rao": "#6309: crane_tip_raos returns a NaN tip RAO for a NaN heave RAO",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
@@ -177,9 +170,13 @@ def _h103_reference(inp: dict, tz_ratio: float = 1.4049) -> dict:
     vw = zeta_a * 2.0 * np.pi * tz_ratio / tp
     vct = _VCT_FACTOR * _num(inp["crane_tip_velocity_m_s"])
     vs = inp.get("lowering_velocity_m_s", 0.25) + np.hypot(vct, vw)
-    # Half immersed (the module's assumption): the excursion cannot exceed h/2.
-    dv = area * min(zeta_a, inp["height_m"] / 2.0)
-    return {"slamming_N": 0.5 * _RHO * _CS * area * vs**2, "varying_buoyancy_N": _RHO * _G * dv}
+    ref = {"slamming_N": 0.5 * _RHO * _CS * area * vs**2}
+    # H103 4.3.6.2: dV = Aw sqrt(zeta_a^2 + eta_ct^2). A case gives no crane-tip period, so eta_ct
+    # is known only when the tip is still (eta_ct = 0); with a moving tip dV is not computed.
+    if vct == 0.0:
+        # Half immersed (the module's assumption): the excursion cannot exceed h/2.
+        ref["varying_buoyancy_N"] = _RHO * _G * area * min(zeta_a, inp["height_m"] / 2.0)
+    return ref
 
 
 def test_splash_references_follow_h103():
@@ -206,9 +203,29 @@ def test_h103_reference_values():
     hs2 = dict(calm, hs_m=2.0)
     assert _h103_reference(hs2)["slamming_N"] == pytest.approx(756895.889, rel=1e-9)
     assert _h103_reference(hs2, 1.4)["slamming_N"] == pytest.approx(752972.370, rel=1e-9)
-    assert _h103_reference(hs2)["varying_buoyancy_N"] == pytest.approx(502590.8125, rel=1e-12)
-    assert _h103_reference(dict(hs2, height_m=4.0))["varying_buoyancy_N"] == \
+    still = dict(hs2, crane_tip_velocity_m_s=0.0)
+    assert _h103_reference(still)["varying_buoyancy_N"] == pytest.approx(502590.8125, rel=1e-12)
+    assert _h103_reference(dict(still, height_m=4.0))["varying_buoyancy_N"] == \
         pytest.approx(904663.4625, rel=1e-12)
+
+
+def test_h103_reference_leaves_out_dv_for_a_moving_tip():
+    """H103 4.3.6.2 adds eta_ct to dV; without a tip period the guard computes no dV."""
+    calm = {"length_m": 10.0, "width_m": 5.0, "height_m": 2.0, "hs_m": 0.0, "tp_s": 8.0,
+            "crane_tip_velocity_m_s": 0.5, "lowering_velocity_m_s": 0.25}
+    assert "varying_buoyancy_N" not in _h103_reference(calm)
+    assert "varying_buoyancy_N" not in _h103_reference(
+        dict(calm, crane_tip_velocity_m_s={"new": "numpy:int32", "args": [1]}))
+    assert _h103_reference(dict(calm, crane_tip_velocity_m_s=0.0))["varying_buoyancy_N"] == 0.0
+
+
+def test_no_h103_case_scores_dv_with_a_moving_tip():
+    """A scored dV from the module with vct > 0 would pin the missing eta_ct term (#6307)."""
+    for case in CASES:
+        if case.get("adapter") != "splash_case" or case["source"]["type"] != "standard":
+            continue
+        if _num(case["inputs"]["crane_tip_velocity_m_s"]) != 0.0:
+            assert "varying_buoyancy_N" not in case["expected"], case["id"]
 
 
 def test_splash_accepts_int32_inputs():
@@ -218,3 +235,17 @@ def test_splash_accepts_int32_inputs():
               for k, v in case["inputs"].items()}
     result = run.ADAPTERS["splash_case"][0](inputs)
     assert result["slamming_N"] == pytest.approx(8007.8125, rel=1e-12)
+
+
+def test_bool_expectation_needs_a_bool():
+    assert run._within(True, True, {})[0]
+    assert run._within(np.bool_(True), True, {})[0]
+    assert not run._within(1, True, {})[0]
+    assert not run._within(1.0, True, {})[0]
+    assert not run._within(np.int32(0), False, {})[0]
+    assert not run._within(float("nan"), False, {})[0]
+
+
+def test_strict_run_with_no_case_fails():
+    assert run.main(["--strict", "--id", "no-such-case"]) == 1
+    assert run.main(["--id", "no-such-case"]) == 0

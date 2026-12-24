@@ -201,8 +201,8 @@ cases:
     type: hand_calculation
     ref: "Repository input rule, issue #5364 (refuse NaN)"
   hand_calculation: >-
-    A NaN period has no DAF. The module returns DAF = NaN with near_resonance and slack_sling
-    both False, which reads as a clean result.
+    A NaN period has no DAF; a ValueError is expected. Before #6514 (fix for #6303) the module
+    returned DAF = NaN with near_resonance and slack_sling both False, which read as a clean result.
 
 - id: daf-refuses-nan-flag-limit
   function: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
@@ -217,7 +217,7 @@ cases:
     ref: "Repository input rule, issue #5364 (refuse NaN)"
   hand_calculation: >-
     amplification_flag_limit = NaN: amplification 2.78 > NaN is False, so the resonance warning is
-    silently dropped at beta = 0.8. A ValueError is expected.
+    silently dropped at beta = 0.8. A ValueError is expected (refused since #6514, fix for #6303).
 
 # ===========================================================================
 # Crane-tip heave screen from vessel RAOs (orcaflex.installation_analysis.VesselRAO)
@@ -303,7 +303,7 @@ cases:
   source:
     type: hand_calculation
     ref: "Repository input rule, issue #5364 (refuse NaN)"
-  hand_calculation: A NaN Hs has no crane-tip heave; the module returns NaN m.
+  hand_calculation: A NaN Hs has no crane-tip heave; a ValueError is expected. Before #6504 (fix for #6305) the module returned NaN m.
 
 - id: tiprao-refuses-negative-hs
   function: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave
@@ -316,7 +316,7 @@ cases:
   source:
     type: hand_calculation
     ref: A significant wave height is not negative
-  hand_calculation: Hs = -2 m has no meaning; the module returns +1.5339 m, the value for +2 m.
+  hand_calculation: Hs = -2 m has no meaning; a ValueError is expected. Before #6504 (fix for #6305) the module returned +1.5339 m, the value for +2 m.
 
 - id: tiprao-refuses-zero-period
   function: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_velocity
@@ -330,8 +330,8 @@ cases:
     type: hand_calculation
     ref: A period must be positive
   hand_calculation: >-
-    Tp = 0 has no velocity; a ValueError is expected. The module raises ZeroDivisionError, and
-    Tp = -10 s returns -0.964 m/s.
+    Tp = 0 has no velocity; a ValueError is expected. Before #6504 (fix for #6305) the module
+    raised ZeroDivisionError, and Tp = -10 s returned -0.964 m/s.
 
 # ===========================================================================
 # Sling tension screen (orcaflex.installation_analysis.SlingConfig)
@@ -542,11 +542,10 @@ cases:
   adapter: splash_case
   inputs: {length_m: 10.0, width_m: 5.0, height_m: 2.0, mass_air_kg: 100000.0, hs_m: 0.0, tp_s: 8.0,
            crane_tip_velocity_m_s: 0.5, lowering_velocity_m_s: 0.25}
-  expected: {slamming_N: 169445.3125, varying_buoyancy_N: 0.0, snap_risk: false}
-  tolerance: {slamming_N: {rel: 1.0e-12}, varying_buoyancy_N: {abs: 1.0e-9}}
+  expected: {slamming_N: 169445.3125, snap_risk: false}
+  tolerance: {slamming_N: {rel: 1.0e-12}}
   units: {length_m: m, width_m: m, height_m: m, mass_air_kg: kg, hs_m: m, tp_s: s,
-          crane_tip_velocity_m_s: m/s, lowering_velocity_m_s: m/s, slamming_N: N,
-          varying_buoyancy_N: N, snap_risk: "-"}
+          crane_tip_velocity_m_s: m/s, lowering_velocity_m_s: m/s, slamming_N: N, snap_risk: "-"}
   source:
     type: standard
     ref: >-
@@ -557,7 +556,10 @@ cases:
     The input 0.5 m/s is the significant tip speed, so vct = 1.8 x 0.5 = 0.9 m/s.
     vs = 0.25 + sqrt(0.9^2 + 0) = 1.15 m/s; F = 0.5 x 1025 x 5 x 50 x 1.3225 = 128125 x 1.3225
     = 169445.3125 N. The module uses 0.5 m/s as the characteristic speed and reports 72070.3125 N,
-    43 % of the value. No wave, no varying buoyancy. Half-submerged weight 980665 - 0.5 x 1025 x 9.80665 x 100 = 478074 N > 0.
+    43 % of the value. Varying buoyancy is not scored here: with the crane tip moving, H103 4.3.6.2
+    gives dV = Aw sqrt(zeta_a^2 + eta_ct^2) = Aw eta_ct > 0 even in calm water, and the case gives
+    no crane-tip period to derive eta_ct from (splash-calm-water-lowering-only scores the
+    zero-motion 0 N). Half-submerged weight 980665 - 0.5 x 1025 x 9.80665 x 100 = 478074 N > 0.
 
 - id: splash-calm-water-lowering-only
   function: digitalmodel.marine_ops.installation.splash_zone:splash_zone_assessment
@@ -785,8 +787,9 @@ cases:
     type: hand_calculation
     ref: "Repository input rule, issue #5364 (refuse NaN)"
   hand_calculation: >-
-    A NaN heave RAO has no tip motion. The module returns a NaN tip RAO, which then passes into
-    the significant-motion functions only to be refused there.
+    A NaN heave RAO has no tip motion; a ValueError is expected. Before #6512 (fix for #6309) the
+    module returned a NaN tip RAO, which then passed into the significant-motion functions only
+    to be refused there.
 
 - id: deriv-docstring-example
   function: digitalmodel.marine_ops.installation.crane_tip_motion:point_derivative_raos

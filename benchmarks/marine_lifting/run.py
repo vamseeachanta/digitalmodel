@@ -400,7 +400,10 @@ def _wet_tow_window_refusal(inp: dict) -> dict:
 # Comparison and reporting
 # ---------------------------------------------------------------------------
 def _within(actual: Any, expected: Any, tol: dict) -> tuple[bool, float | None]:
-    if isinstance(expected, bool) or isinstance(expected, str) or expected is None:
+    if isinstance(expected, bool):
+        # 1 or 1.0 is not a flag: only a Python or NumPy bool can match a bool expectation.
+        return isinstance(actual, (bool, np.bool_)) and bool(actual) == expected, None
+    if isinstance(expected, str) or expected is None:
         return actual == expected, None
     if actual is None or isinstance(actual, (str, bool)):
         return False, None
@@ -559,7 +562,8 @@ def main(argv: list[str] | None = None) -> int:
     results = run(cases)
     passed = report(results)
     counted = sum(not r.get("assumed") for r in results)
-    return 1 if args.strict and passed < counted else 0
+    # An empty selection (for example a mistyped --id) scores nothing, so --strict fails it.
+    return 1 if args.strict and (counted == 0 or passed < counted) else 0
 
 
 if __name__ == "__main__":
