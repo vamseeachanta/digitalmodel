@@ -1034,6 +1034,8 @@ def test_domain_matrix_scope(event, ref, mode, tmp_path):
         if [[ "$*" == *detect_touched_domains.py* ]]; then
             echo "$*" > command
             echo '{"include":[{"domain":"sample"}]}'
+        elif [[ "$*" == *aggregate_verdict.py* ]]; then
+            echo true
         else
             shift 2
             "$@"
@@ -1051,6 +1053,7 @@ def test_domain_matrix_scope(event, ref, mode, tmp_path):
         assert command[command.index("--head") + 1] == "new"
         assert command[command.index("--on-missing-base") + 1] == "full"
     assert "has_domains=true" in (tmp_path / "out").read_text()
+    assert "test_relevant=true" in (tmp_path / "out").read_text()
 
 
 def test_no_workflow_reads_the_pull_request_title_or_description() -> None:
