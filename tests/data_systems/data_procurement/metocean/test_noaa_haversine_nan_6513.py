@@ -70,3 +70,68 @@ def test_nearest_buoy_range_edges_still_accepted(client):
     assert client._find_nearest_buoy({"lat": 90, "lon": -90.0}) == "42035"
     assert client._find_nearest_buoy({"lat": np.int64(-90), "lon": -90.0}) == "42002"
     assert client._find_nearest_buoy({"lat": 28.0, "lon": 270.0}) == "42040"
+
+
+# After-merge read of #6693: bool and complex values that are not a plain
+# bool/np.bool_ (0-d, 1-element and object arrays, a pandas boolean cell or
+# Series) were read by float() as 1.0 and returned a buoy for lat or lon 1.0.
+def _bool_cell():
+    import pandas as pd
+
+    return pd.Series([True, pd.NA], dtype="boolean").to_numpy()[:1]
+
+
+def _bool_series():
+    import pandas as pd
+
+    return pd.Series([True], dtype="boolean")
+
+
+@pytest.mark.parametrize("field", ["lat", "lon"])
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: np.array(True),
+        lambda: np.array([True]),
+        lambda: np.array(True, dtype=object),
+        _bool_cell,
+        _bool_series,
+        lambda: np.complex128(28 + 3j),
+        lambda: 28 + 3j,
+        lambda: np.array([28.0, 29.0]),
+        lambda: np.array(28.0, dtype=object),
+        lambda: np.datetime64("NaT"),
+    ],
+    ids=[
+        "0d-bool", "1elem-bool", "object-bool", "pandas-boolean-cell",
+        "pandas-boolean-series", "np-complex128", "complex", "2elem-array",
+        "object-float", "datetime64-nat",
+    ],
+)
+def test_nearest_buoy_refuses_array_bool_and_complex(client, field, make):
+    loc = {"lat": 28.0, "lon": -90.0}
+    loc[field] = make()
+    with pytest.raises(ValueError):
+        client._find_nearest_buoy(loc)
+
+
+@pytest.mark.parametrize(
+    "lat",
+    [
+        28.0, "28", np.int64(28), np.int32(28), np.uint8(28), np.float32(28.0),
+        np.array(28.0), np.array([28.0]), np.array([28]),
+    ],
+    ids=[
+        "float", "str", "np-int64", "np-int32", "np-uint8", "np-float32",
+        "0d-float", "1elem-float", "1elem-int",
+    ],
+)
+def test_nearest_buoy_still_accepts_numeric_forms(client, lat):
+    # (28, -90): 42040 at 220.6416 km beats 42001 at 235.3950 km.
+    assert client._find_nearest_buoy({"lat": lat, "lon": -90.0}) == "42040"
+
+
+def test_nearest_buoy_masked_value_still_refused(client):
+    with pytest.warns(UserWarning):
+        with pytest.raises(ValueError, match="finite"):
+            client._find_nearest_buoy({"lat": np.ma.masked, "lon": -90.0})
