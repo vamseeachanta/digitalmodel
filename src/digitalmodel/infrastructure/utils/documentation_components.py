@@ -64,7 +64,11 @@ class JinjaLib:
         import jinja2
 
         templateLoader = jinja2.FileSystemLoader(searchpath=searchpath)
-        templateEnv = jinja2.Environment(loader=templateLoader)
+        templateEnv = jinja2.Environment(
+            loader=templateLoader,
+            # Escape HTML/XML templates only; text and Markdown render unchanged.
+            autoescape=jinja2.select_autoescape(["html", "htm", "xml"]),
+        )
         TEMPLATE_FILE = template_filename
         template = templateEnv.get_template(TEMPLATE_FILE)
         outputText = template.render(vars=vars)
@@ -99,7 +103,11 @@ class JinjaLib:
         import jinja2
 
         templateLoader = jinja2.FileSystemLoader(searchpath=searchpath)
-        templateEnv = jinja2.Environment(loader=templateLoader)
+        templateEnv = jinja2.Environment(
+            loader=templateLoader,
+            # Escape HTML/XML templates only; text and Markdown render unchanged.
+            autoescape=jinja2.select_autoescape(["html", "htm", "xml"]),
+        )
         TEMPLATE_FILE = template_filename
         template = templateEnv.get_template(TEMPLATE_FILE)
         outputText = template.render(vars=vars)

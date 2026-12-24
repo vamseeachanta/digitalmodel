@@ -107,3 +107,8 @@ def test_packaged_settings_supply_no_verdict_basis(tmp_path):  # MF07
     assert (packaged["design_life_years"], packaged["dff"], packaged["sn_curve"]) == (None,) * 3
     _refused(tmp_path, "design_life_years is required",
              **{key: packaged[key] for key in ("design_life_years", "dff", "sn_curve")})
+
+
+def test_misspelled_block_key_is_refused(tmp_path):
+    """A misspelled ``dff`` used to be accepted silently beside the real one (#5415)."""
+    _refused(tmp_path, r"unknown key\(s\) \['dff_factor'\]", dff_factor=20.0)

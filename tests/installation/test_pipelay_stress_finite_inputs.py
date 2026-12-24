@@ -165,16 +165,17 @@ def test_zero_axial_force_preserves_optional_area(steel_area):
 
 @pytest.mark.parametrize(
     "force,expected_stress,expected_utilisation,expected_percent,passes",
-    [(12.0, 540.0, 2.25, 168.75, False), (-12.0, -60.0, -0.25, -18.75, True)],
+    [(12.0, 540.0, 2.25, 168.75, False), (-12.0, 540.0, 2.25, 168.75, False)],
 )
 def test_signed_axial_force_is_preserved(
     force, expected_stress, expected_utilisation, expected_percent, passes
 ):
-    # N/A = +/-12 / 0.04 = +/-300; total = 240 +/- 300 = 540 or -60.
-    # Divide by allowable 240 for utilisation, or by SMYS 320 and multiply
-    # by 100 for percent SMYS: 2.25/-0.25 and 168.75/-18.75 respectively.
+    # N/A = +/-12 / 0.04 = +/-300; the governing fibre carries 240 + |300| = 540
+    # for either sign (#3312, F1: compression adds at the compression fibre).
+    # Divide by allowable 240 for utilisation 2.25, or by SMYS 320 and multiply
+    # by 100 for percent SMYS 168.75. axial_stress keeps the sign.
     assert axial_stress(force, AXIAL["steel_area"]) == pytest.approx(
-        expected_stress - 240.0
+        math.copysign(expected_stress - 240.0, force)
     )
     result = smys_stress_check(**CHECK, axial_force=force, steel_area=AXIAL["steel_area"])
     assert result.longitudinal_stress == pytest.approx(expected_stress)

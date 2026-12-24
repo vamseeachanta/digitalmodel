@@ -5,9 +5,11 @@
 Values are verified against DNV-RP-C203 (October 2011) Table 2-1 (in air),
 Table 2-2 (seawater with cathodic protection) and Table 2-3 (seawater, free
 corrosion), cross-checked against DNV's public PDF of that edition (#2165).
-The records built from these values keep the edition label in
-:data:`.c203_editions.DNV_RP_C203_IMPLEMENTED_EDITION`; whether the later
-edition tabulates the same values is not established here.
+The records built from these values name that edition
+(:data:`.c203_editions.DNV_RP_C203_RESULT_EDITION`, #1588). Whether later
+editions tabulate the same values is not established here; values a public
+source reports as changed are listed, as "assumed", in
+:data:`LATER_EDITION_REPORTED` (#6023).
 
 Curve form (2011 section 2.4):
 
@@ -102,3 +104,46 @@ FREE_CORROSION: Final[Mapping[str, FreeCorrosionClass]] = {
 
 #: Curve classes in table order.
 CLASSES: Final[tuple[str, ...]] = tuple(BILINEAR)
+
+
+class ReportedLaterValue(NamedTuple):
+    """A later-edition value reported by a public source, not confirmed."""
+
+    edition: str
+    field: str
+    value: float
+    status: str
+    source: str
+
+
+# One public source only; DNV's own PDFs of the 2016, 2019 and 2021 editions
+# did not download, and no second source was found (#6023). The paper gives
+# free-corrosion C1 as 0.15 and class D as 0.20, the same as 2011.
+_C1_K_2021: Final = ReportedLaterValue(
+    edition="2021",
+    field="k",
+    value=0.10,
+    status="assumed",
+    source=(
+        "Della Santa, Zorzi and Mehmanparast, Wind 4 (2024) 251-274, Table 7, "
+        "doi:10.3390/wind4030013"
+    ),
+)
+
+#: Later-edition values a public source reports as different from the stored
+#: 2011 values, by (class, environment). The stored values do not change.
+LATER_EDITION_REPORTED: Final[
+    Mapping[tuple[str, str], tuple[ReportedLaterValue, ...]]
+] = {
+    ("C1", "air"): (_C1_K_2021,),
+    ("C1", "seawater_cp"): (_C1_K_2021,),
+}
+
+
+def later_edition_reported(
+    curve_class: object, environment: object
+) -> tuple[ReportedLaterValue, ...]:
+    """Reported later-edition values for one class and environment, or ``()``."""
+    if not isinstance(curve_class, str) or not isinstance(environment, str):
+        return ()
+    return LATER_EDITION_REPORTED.get((str(curve_class), str(environment)), ())

@@ -99,6 +99,8 @@ class FroyaTypeModel:
 
     def speed(self, u0: float, t: float | str, z: float) -> float:
         """U(t, z) from the reference speed U0."""
+        u0 = as_number(u0, "reference speed")
+        z = as_number(z, "height")
         t_s = period_seconds(t)
         if self.restricted_height is not None and z != self.restricted_height:
             raise ValueError("source conversion is confirmed only at its restricted height")
@@ -130,7 +132,7 @@ class FroyaTypeModel:
         """
         prev2, prev, u_prev = 0.0, 0.0, 0.0
         hi = max(target, 1.0)
-        while True:
+        for _ in range(64):  # bounded: the 1e4 guard ends it after about 14 doublings
             u_hi = self._speed_or_none(hi, t, z)
             if u_hi is None or u_hi <= u_prev:
                 break  # U stopped rising: the peak lies in (prev2, hi)
@@ -138,8 +140,10 @@ class FroyaTypeModel:
                 return hi
             prev2, prev, u_prev = prev, hi, u_hi
             hi *= 2.0
-            if hi > 1e4:
+            if not hi <= 1e4:  # also true for NaN
                 raise ValueError("no reference speed found below 1e4 m/s")
+        else:
+            raise ValueError("no reference speed found below 1e4 m/s")
 
         def f(u: float) -> float:
             value = self._speed_or_none(u, t, z)
@@ -170,6 +174,8 @@ class FroyaTypeModel:
 
     def reference_speed(self, speed: float, t: float | str, z: float) -> float:
         """Invert :meth:`speed` for U0 by bisection on the rising branch of ``U(U0)``."""
+        speed = as_number(speed, "speed")
+        z = as_number(z, "height")
         if speed < 0.0:
             raise ValueError("speed must be non-negative")
         if speed == 0.0:

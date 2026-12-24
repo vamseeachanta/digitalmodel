@@ -1,0 +1,29 @@
+{
+  "artifacts": {
+    "README.md": "6b7a7357fdb6ec80fa2d5c020f3e65c3b9579c000fe682d2f68068f6b92aed23",
+    "changes.json": "280c0747561904393096af0a6fe938d1217c7fd116ace464cd3f857e71b52c63",
+    "index.html": "1abfaff2ea4af59368d568abb909e2c50bb5b236ad8997cbf33988f27acee8ea",
+    "results.json": "74927f8377867bde115907514ea74a365fa24ff657818fd639807855197375d9"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_fatigue_apps_module_report.py",
+  "generator_sha256": "3b1b0f853389b5acde8c333bba6f2c015fae962bf4260eefcc9f0aee3c01dbc6",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/structural/fatigue_apps/docs/agent-pack.md": "39f481d984c2e1d591293389434e94b6192f31aebfffcb9596dac01c0e5145c9",
+    "src/digitalmodel/structural/fatigue_apps/fatigue_damage_calculator.py": "3cd118de14000b6417d3be3492128566f4bc15f1fcddc494bd76d78a247af871",
+    "src/digitalmodel/structural/fatigue_apps/integrated_processor.py": "6ba476fb0163c6b80b72056ac217ef4ea18b8e67e09cf2a6558bfabe8612c0ee",
+    "src/digitalmodel/structural/fatigue_apps/load_scaling.py": "3cca32386f507af59bc66fc72d496d4d60a76d46af31d8537d70c7419e3fa1a4",
+    "src/digitalmodel/structural/fatigue_apps/rainflow_counter.py": "447f064d2a7cacbb985b4b29e41a9b799335b81d86563b7cb28250fb584d7e81",
+    "src/digitalmodel/structural/fatigue_apps/reference_seastate_processor.py": "2b87101631611c114502ef3a45b787e2f6b60c0703b9aa2917eb42c97d441ca1",
+    "src/digitalmodel/structural/fatigue_apps/tension_stress_conversion.py": "dfc5c73845fd704647e211402ab7fe05b8c656ae07ff451634b8517687d937eb",
+    "tests/reporting/test_fatigue_apps_module_report.py": "58092098ff86b1f66ef712bebd32113410eb00517a8da8d4881e056741694c66",
+    "tests/structural/fatigue_apps/test_load_scaling.py": "2ede43dfd5cca9ee39f7b67ec1c9466ce6524907add9ad7dfd55d2f8daa99ca5",
+    "tests/structural/fatigue_apps/test_review_fixes_3322.py": "283d4cd3b7cc6a2d7ba593f3aff7d051da9a27ed7fc4f2a856ae7e65160f3bd5"
+  }
+}

@@ -5,7 +5,7 @@ knowledge base. The vendored copy lets digitalmodel's citation tests
 (`tests/citations/test_registry.py`, `tests/citations/test_schema.py`) pass on
 a standalone digitalmodel CI checkout without requiring `knowledge/wikis/`
 from workspace-hub. See workspace-hub issue
-[#2580](https://github.com/vamseeachanta/workspace-hub/issues/2580) Defect 1
+workspace-hub #2580 Defect 1
 and the merged implementation in digitalmodel
 [PR #542](https://github.com/vamseeachanta/digitalmodel/pull/542).
 
@@ -29,11 +29,11 @@ Per the workspace-hub plan
 (r2 "Fixture Freshness — Mechanism A"):
 
 1. **Cadence:** review monthly. Next review: **2026-06-02**.
-2. **Procedure:** compare the vendored copy against the canonical workspace-hub
-   path:
+2. **Procedure:** compare the vendored copy against the canonical page
+   in the private knowledge-base checkout:
    ```bash
    diff -u \
-     <workspace-hub>/knowledge/wikis/engineering/wiki/standards/dnv-os-e301.md \
+     <knowledge-base>/wikis/engineering/wiki/standards/dnv-os-e301.md \
      tests/citations/fixtures/knowledge/wikis/engineering/wiki/standards/dnv-os-e301.md
    ```
 3. **If diverged:** re-vendor by copying the canonical file over the vendored

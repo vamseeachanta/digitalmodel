@@ -1,0 +1,1 @@
+- Cross-solver acceptance `evaluate()` takes `irregular_frequencies_removed`; a frequency-dependent comparison inside its tier is `PASS_CONDITIONAL` unless both programs are stated to have removed irregular frequencies.

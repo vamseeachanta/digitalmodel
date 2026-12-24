@@ -46,7 +46,12 @@ OPAQUE_STEPS = {
     # newest nightly budget of the last seven days.
     # c131: the runners mount the CI image (scripts/ci/ci_image.sh, git and mounts only)
     # and fall back to the same checkout; the budget read starts first in the background.
-    "pr-fast": "fd045a7a9f4ce09a6aac",
+    # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
+    # promisor clone (git only, no test command).
+    "pr-fast": "170077891c4ab6eb0734",
+    # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
+    # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
+    "main-after-merge": "bff4c16445ea667968a9",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.
