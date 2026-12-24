@@ -6,8 +6,10 @@ the knee is at 65.8 MPa, so the second segment applies (log a2 = 15.091, m = 5):
 N = 10^15.091 / 20^5 = 3.853e8 cycles; cycles per year = 0.5 x 3.15576e7 = 1.578e7;
 D = 0.0409 per year, life = 24.4 years.
 """
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.pipeline.free_span import FreespanVIVFatigue
@@ -323,3 +325,109 @@ def test_scf_and_gamma_s_must_be_finite_and_positive(inp, name, value):
 
     with pytest.raises(ValueError, match=name):
         FreespanVIVFatigue(replace(inp, **{name: value})).assess()
+
+
+# -- #3839 item 3: F105 (2006) Sec. 2.3 fatigue screens on FE modes -----------------------
+# D 0.2731 m, L 34 m, Uc 0.8 m/s (100 year), Uw 0.2 m/s (1 year), e/D 1.83 so psi_prox 1.
+# CF: VR_onset 3.0 / 1.2 = 2.5; required fn > 1.4 x 1.0 / (2.5 x 0.2731) = 2.050531 Hz.
+# IL: VR_onset 1.0 / 1.1; 1 - (34 / 0.2731) / 250 = 0.502014;
+#     required fn > 1.4 x 1.0 x 1.1 / 0.2731 x 0.502014 = 2.830836 Hz.
+SCREEN_MODES = (SpanMode(3.5, "IL", 60.0, "IL2"), SpanMode(3.0, "IL", 60.0, "IL1"),
+                SpanMode(2.0, "CF", 55.0, "CF1"))
+
+
+@pytest.fixture
+def screen_inp(inp):
+    from dataclasses import replace
+
+    return replace(inp, wave_velocity_ms=0.2)
+
+
+def test_screening_hand_case(screen_inp):
+    from digitalmodel.subsea.pipeline.free_span.span_modes import modal_screening
+
+    result = modal_screening(screen_inp, SCREEN_MODES)
+    assert (result.fn_IL_hz, result.fn_CF_hz) == (3.0, 2.0)  # lowest mode per direction
+    assert result.cross_flow_required_hz == pytest.approx(2.050531, rel=1e-6)
+    assert result.in_line_required_hz == pytest.approx(2.830836, rel=1e-6)
+    assert result.in_line_pass and not result.cross_flow_pass and not result.passed
+    assert "cross-flow" in result.governing  # 2.0 / 2.0505 = 0.975 < 3.0 / 2.8308 = 1.060
+    assert not result.wave_fatigue_check_required  # Uc / (Uc + Uw) = 0.8 > 2/3
+
+
+def test_screening_agrees_with_the_allowable_length(screen_inp):
+    """The same screens solved for L: the span passes a screen exactly when its limit is longer."""
+    from digitalmodel.subsea.pipeline.free_span.span_allowable_length import SpanAllowableLength
+    from digitalmodel.subsea.pipeline.free_span.span_modes import modal_screening
+
+    limits = SpanAllowableLength(screen_inp, 0.0, external_frequencies=(3.0, 2.0)).limits()
+    result = modal_screening(screen_inp, SCREEN_MODES)
+    assert result.in_line_pass == (limits.in_line_m > screen_inp.span_length_m)
+    assert result.cross_flow_pass == (limits.cross_flow_m > screen_inp.span_length_m)
+
+
+def test_screening_edge_cases(screen_inp):
+    from dataclasses import replace
+
+    from digitalmodel.subsea.pipeline.free_span.span_allowable_length import CRITERION_NONE
+    from digitalmodel.subsea.pipeline.free_span.span_modes import modal_screening
+
+    # Wave dominated: 0.8 / 1.3 = 0.615 <= 2/3 asks for a direct wave fatigue analysis.
+    assert modal_screening(replace(screen_inp, wave_velocity_ms=0.5),
+                           SCREEN_MODES).wave_fatigue_check_required
+    # No flow: nothing to screen, both pass.
+    still = modal_screening(replace(screen_inp, current_velocity_ms=0.0, wave_velocity_ms=0.0),
+                            SCREEN_MODES)
+    assert still.passed and still.governing == CRITERION_NONE
+    # L >= 250 D: the in-line demand term is zero, so the in-line screen passes.
+    long_span = modal_screening(replace(screen_inp, span_length_m=250 * 0.2731), SCREEN_MODES)
+    assert long_span.in_line_required_hz == 0.0 and long_span.in_line_pass
+    # NumPy integer and float types are accepted.
+    typed = modal_screening(screen_inp, [SpanMode(np.int32(3), "IL", np.float32(60.0)),
+                                         SpanMode(np.int64(2), "CF", 55)])
+    assert (typed.fn_IL_hz, typed.fn_CF_hz) == (3.0, 2.0)
+
+
+def test_screening_needs_both_directions_and_a_resolved_wave(screen_inp):
+    from dataclasses import replace
+
+    from digitalmodel.subsea.pipeline.free_span.span_modes import modal_screening
+
+    with pytest.raises(ValueError, match="IL mode"):
+        modal_screening(screen_inp, [SpanMode(2.0, "CF", 55.0)])
+    with pytest.raises(ValueError, match="CF mode"):
+        modal_screening(screen_inp, [SpanMode(3.0, "IL", 60.0)])
+    sea = replace(screen_inp, wave_velocity_ms=None, Hs_m=3.0, Tp_s=9.0, water_depth_m=60.0)
+    with pytest.raises(ValueError, match="wave_velocity_ms"):
+        modal_screening(sea, SCREEN_MODES)
+    # The facade resolves Uw from the sea state first.
+    facade = FreespanVIVFatigue(sea)
+    assert facade.screen_modes(SCREEN_MODES) == modal_screening(facade.resolved_input(),
+                                                                SCREEN_MODES)
+
+
+_BAD_VALUES = [True, np.True_, None, math.nan, math.inf, 1 + 0j, "abc",
+               datetime.timedelta(seconds=1), datetime.datetime(2026, 1, 1), np.ma.masked,
+               np.timedelta64(1, "s")]
+
+
+@pytest.mark.parametrize("value", _BAD_VALUES, ids=repr)
+@pytest.mark.parametrize("field", ["frequency_hz", "unit_stress_mpa"])
+def test_mode_rows_refuse_non_numbers(field, value):
+    row = {"frequency_hz": 0.4, "direction": "CF", "unit_stress_mpa": 50.0, field: value}
+    with pytest.raises(ValueError, match=field):
+        span_modes([row])
+
+
+@pytest.mark.parametrize("value", _BAD_VALUES, ids=repr)
+@pytest.mark.parametrize("field", ["current_velocity_ms", "wave_velocity_ms", "od_m",
+                                   "span_length_m", "gamma_IL", "gamma_CF"])
+def test_screening_refuses_non_numbers_in_the_input(screen_inp, field, value):
+    from dataclasses import replace
+
+    from digitalmodel.subsea.pipeline.free_span.span_modes import modal_screening
+
+    if field == "wave_velocity_ms" and value is None:
+        pytest.skip("None means no waves when no sea state is given")
+    with pytest.raises((TypeError, ValueError), match=field):
+        modal_screening(replace(screen_inp, **{field: value}), SCREEN_MODES)

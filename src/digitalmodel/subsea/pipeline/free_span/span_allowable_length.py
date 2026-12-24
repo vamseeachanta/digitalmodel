@@ -97,6 +97,18 @@ class SpanLimits:
         }[self.allowable_m]
 
 
+def _in_line_demand(inp: PipeSpanInput, velocity: float) -> float:
+    """(Uc + Uw) / (VR_onset_IL D) [Hz], before the (1 - (L/D)/250) factor (Sec. 2.3.3)."""
+    return velocity * inp.gamma_on_IL / (_VR_ONSET_IL_DEFAULT * inp.od_m)
+
+
+def _cross_flow_demand(inp: PipeSpanInput, velocity: float) -> float:
+    """(Uc + Uw) / (VR_onset_CF D) [Hz] (Sec. 2.3.4)."""
+    from .span_onset_screening import _cf_onset_velocity
+
+    return velocity / (_cf_onset_velocity(inp) * inp.od_m)
+
+
 # Ratio between successive lengths of the march in ``_first_violation``.
 _STEP_RATIO: float = 1.02
 
@@ -265,7 +277,7 @@ class SpanAllowableLength:
         velocity = self._flow_velocity()
         if velocity <= 0.0:
             return math.inf
-        demand = velocity * inp.gamma_on_IL / (_VR_ONSET_IL_DEFAULT * inp.od_m)
+        demand = _in_line_demand(inp, velocity)
         ld_limit = _LD_DIVISOR * inp.od_m
 
         def margin(length: float) -> float:
@@ -275,13 +287,11 @@ class SpanAllowableLength:
 
     def _L_max_cross_flow(self) -> float:
         """Span limit of the cross-flow screen, Sec. 2.3.4 [m]."""
-        from .span_onset_screening import _cf_onset_velocity
-
         inp = self._inp
         velocity = self._flow_velocity()
         if velocity <= 0.0:
             return math.inf
-        demand = velocity / (_cf_onset_velocity(inp) * inp.od_m)
+        demand = _cross_flow_demand(inp, velocity)
 
         def margin(length: float) -> float:
             return self._frequency(length, 1) / inp.gamma_CF - demand

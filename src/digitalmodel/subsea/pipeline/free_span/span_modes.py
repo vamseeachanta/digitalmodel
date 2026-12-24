@@ -30,8 +30,11 @@ taken from ``PipeSpanInput`` (``gamma_s``, ``stress_concentration_factor``) unle
 explicitly, so :func:`modal_fatigue` and ``FreespanVIVFatigue.assess_modes`` apply the same
 factors to the same input.
 
-Limits of this slice: one current at a time (``assess_multi_current`` is not modal yet); no
-wave scatter, no direct wave loading (Morison) and no F105 Sec. 2 fatigue screening criterion.
+:func:`modal_screening` applies the F105 (2006) Sec. 2.3.3 and 2.3.4 fatigue screens to the
+lowest IL and CF mode, with the screen formulae of :mod:`span_allowable_length`.
+
+Limits: one current at a time (``assess_multi_current`` is not modal yet); no wave scatter
+and no direct wave loading (Morison).
 """
 from __future__ import annotations
 
@@ -40,6 +43,8 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
+
+from digitalmodel.common import validate
 
 from .models import PipeSpanInput
 from .span_fatigue_damage import _SECONDS_PER_YEAR, SpanFatigueDamage
@@ -57,19 +62,21 @@ _TABLE_COLUMNS = ("frequency_hz", "direction", "unit_stress_mpa")
 
 
 def _finite(name: str, value: Any, *, positive: bool = False, nonnegative: bool = False) -> float:
-    if isinstance(value, bool) or value is None:
-        raise ValueError(f"{name} must be a finite number")
+    """A real scalar checked by :mod:`digitalmodel.common.validate`; table text is parsed first.
+
+    Booleans (Python or NumPy), None, complex, dates and time spans are refused as ValueError.
+    """
+    if isinstance(value, str):
+        try:
+            value = float(value)
+        except ValueError:
+            raise ValueError(f"{name} must be a finite number, got {value!r}") from None
+    check = (validate.positive if positive else validate.non_negative if nonnegative
+             else validate.finite)
     try:
-        v = float(value)
-    except (TypeError, ValueError):
-        raise ValueError(f"{name} must be a finite number") from None
-    if not math.isfinite(v):
-        raise ValueError(f"{name} must be a finite number")
-    if positive and v <= 0.0:
-        raise ValueError(f"{name} must be strictly positive")
-    if nonnegative and v < 0.0:
-        raise ValueError(f"{name} must be nonnegative")
-    return v
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
 
 
 @dataclass(frozen=True)
@@ -307,3 +314,77 @@ def modal_fatigue(
         governing_mode=governing.mode.label or governing.mode.direction,
         gamma_s=float(gamma_s), scf=float(scf),
         active_modes=sum(1 for r in rows if r.damage_per_year > 0.0))
+
+
+@dataclass(frozen=True)
+class ModalScreeningResult:
+    """F105 (2006) Sec. 2.3.3 and 2.3.4 screens on the lowest IL and CF mode.
+
+    A screen passes when fn > the required frequency [Hz] (gamma times the demand).
+    ``governing`` names the screen with the smaller fn / required ratio.
+    """
+
+    fn_IL_hz: float
+    fn_CF_hz: float
+    in_line_required_hz: float
+    cross_flow_required_hz: float
+    in_line_pass: bool
+    cross_flow_pass: bool
+    governing: str
+    wave_fatigue_check_required: bool
+
+    @property
+    def passed(self) -> bool:
+        return self.in_line_pass and self.cross_flow_pass
+
+
+def modal_screening(inp: PipeSpanInput, modes: Iterable[Mapping[str, Any] | SpanMode]
+                    ) -> ModalScreeningResult:
+    """Fatigue screens of DNV-RP-F105 (2006) Sec. 2.3 at the span ``inp.span_length_m``.
+
+    in-line:    fn_IL / gamma_IL > (Uc + Uw) / (VR_onset_IL D) x (1 - (L/D)/250)
+    cross-flow: fn_CF / gamma_CF > (Uc + Uw) / (VR_onset_CF D)
+
+    ``inp.current_velocity_ms`` is the 100 year current Uc and ``inp.wave_velocity_ms`` the
+    1 year wave velocity Uw (None means no waves; a sea state needs Uw resolved first, as
+    ``FreespanVIVFatigue.screen_modes`` does). fn is the lowest frequency of each direction,
+    and the table needs at least one IL and one CF mode. The demand terms are those of
+    :class:`SpanAllowableLength`. Accepted domain: Uc, Uw and e finite and >= 0; D, L and
+    the gamma factors finite and > 0; mode values as for :class:`SpanMode`.
+    """
+    from .span_allowable_length import (
+        _LD_DIVISOR, CRITERION_CROSS_FLOW, CRITERION_IN_LINE, CRITERION_NONE,
+        SpanAllowableLength, _cross_flow_demand, _in_line_demand)
+
+    # Checks inp, and refuses a sea state without wave_velocity_ms; validate then refuses
+    # the booleans that the module's own finite check lets through.
+    screen = SpanAllowableLength(inp, 0.0)
+    for name in ("od_m", "span_length_m", "gamma_IL", "gamma_CF", "gamma_on_IL",
+                 "gamma_on_CF"):
+        validate.positive(name, getattr(inp, name))
+    for name in ("current_velocity_ms", "seabed_gap_m"):
+        validate.non_negative(name, getattr(inp, name))
+    if inp.wave_velocity_ms is not None:
+        validate.non_negative("wave_velocity_ms", inp.wave_velocity_ms)
+    modes = span_modes(modes)
+    lowest = {}
+    for direction in DIRECTIONS:
+        found = [m.frequency_hz for m in modes if m.direction == direction]
+        if not found:
+            raise ValueError(f"the F105 screens need at least one {direction} mode")
+        lowest[direction] = min(found)
+    velocity = inp.current_velocity_ms + (inp.wave_velocity_ms or 0.0)
+    length_factor = max(0.0, 1.0 - inp.span_length_m / (_LD_DIVISOR * inp.od_m))
+    required_il = inp.gamma_IL * _in_line_demand(inp, velocity) * length_factor
+    required_cf = inp.gamma_CF * _cross_flow_demand(inp, velocity)
+    ratio_il = lowest["IL"] / required_il if required_il > 0.0 else math.inf
+    ratio_cf = lowest["CF"] / required_cf if required_cf > 0.0 else math.inf
+    if math.isinf(ratio_il) and math.isinf(ratio_cf):
+        governing = CRITERION_NONE
+    else:
+        governing = CRITERION_IN_LINE if ratio_il < ratio_cf else CRITERION_CROSS_FLOW
+    return ModalScreeningResult(
+        fn_IL_hz=lowest["IL"], fn_CF_hz=lowest["CF"],
+        in_line_required_hz=required_il, cross_flow_required_hz=required_cf,
+        in_line_pass=lowest["IL"] > required_il, cross_flow_pass=lowest["CF"] > required_cf,
+        governing=governing, wave_fatigue_check_required=screen.wave_fatigue_check_required)
