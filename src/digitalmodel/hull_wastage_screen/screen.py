@@ -7,6 +7,7 @@ Survey applicability, uncertainty and plan additions are never inferred.
 from __future__ import annotations
 
 import math
+import numbers
 from decimal import Decimal
 
 from digitalmodel.asset_integrity.assessment.ffs_decision import Verdict, action_for
@@ -22,14 +23,14 @@ CSR_SOURCE = (
 )
 Z7_SOURCE = (
     "IACS UR Z7 Rev.21 (2014), 1.2.8; "
-    "https://www.turkloydu.org/pdf-files/iacs-karar-ve-csr-degisimleri/iacs-es-gereklilikleri/UR_Z7.pdf"
+    "https://iacs.org.uk/resolutions/unified-requirements/ur-z"
 )
 
 
 def number(data, key, *, positive=False):
-    """Require a finite numeric input; booleans and numeric strings are rejected."""
+    """Require a finite real input (NumPy scalars included); booleans and strings are rejected."""
     value = data.get(key)
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise ValueError(f"{key} must be a finite number")
     if not math.isfinite(value) or (value <= 0 if positive else value < 0):
         raise ValueError(f"{key} must be {'positive' if positive else 'nonnegative'} and finite")
