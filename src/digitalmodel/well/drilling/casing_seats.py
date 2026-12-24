@@ -360,8 +360,10 @@ def kick_tolerance(
     """Check one selected section with a single influx bubble at the bit.
 
     KI is the excess formation EMW over the section MW, not over pore EMW.
-    A nonpositive height gives "no tolerance", even at zero minimum volume.
-    A height at or above the open-section length raises
+    Each limit comparison uses :func:`within_limit` (1e-9 relative, #6387).
+    Influx density at or within rounding of MW is refused. KI at or within
+    rounding of KI_0, or above it, gives "no tolerance", even at zero minimum
+    volume. A height at, or within rounding of, the open-section length raises
     :class:`InfluxAboveShoeRefused` (see the module docstring).
     """
     if section.criterion != "fracture_gradient":
@@ -373,7 +375,7 @@ def kick_tolerance(
     _positive(section.mud_weight_ppg, "mud weight")
     _positive(section.fracture_at_shoe_ppg, "shoe fracture EMW")
     _nonnegative(influx_density_ppg, "influx density")
-    if influx_density_ppg >= section.mud_weight_ppg:
+    if within_limit(section.mud_weight_ppg, influx_density_ppg):
         raise ValueError("influx density must be below mud weight")
     _positive(hole_diameter_in, "hole diameter")
     _positive(pipe_diameter_in, "pipe diameter")
@@ -387,14 +389,16 @@ def kick_tolerance(
     margin = section.shoe_ft * (
         section.fracture_at_shoe_ppg - section.mud_weight_ppg
     )
-    available = margin - section.bottom_ft * design_kick_intensity_ppg
-    # Treat cancellation at KI_0 as zero; tolerance is in ft*ppg, not height.
-    if math.isclose(available, 0.0, abs_tol=1e-9):
-        available = 0.0
-    density_gap = section.mud_weight_ppg - influx_density_ppg
-    height = max(0.0, available / density_gap)
+    demand = section.bottom_ft * design_kick_intensity_ppg
+    # KI at KI_0 to rounding (#6387): margin <= demand by within_limit, no height.
+    if within_limit(margin, demand):
+        height = 0.0
+    else:
+        height = (margin - demand) / (
+            section.mud_weight_ppg - influx_density_ppg
+        )
     length = section.bottom_ft - section.shoe_ft
-    if height >= length:
+    if within_limit(length, height):
         formation = PPG_TO_PSI_PER_FT * section.bottom_ft * (
             section.mud_weight_ppg + design_kick_intensity_ppg
         )

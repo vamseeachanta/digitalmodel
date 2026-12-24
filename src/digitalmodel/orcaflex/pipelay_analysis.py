@@ -17,7 +17,7 @@ from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.common.limits import display_round, within_limit
 
@@ -39,6 +39,13 @@ class PipeEndCondition(str, Enum):
     UNCAPPED = "uncapped"
 
 
+def _refuse_boolean(value: object) -> object:
+    """Pydantic reads True and "207e9" as floats; refuse bool and text (NumPy numbers pass)."""
+    if isinstance(value, (bool, np.bool_, str, bytes)):
+        raise ValueError(f"must be a real number, not a boolean or text ({value!r})")
+    return value
+
+
 # ---------------------------------------------------------------------------
 # Pipe properties
 # ---------------------------------------------------------------------------
@@ -58,6 +65,11 @@ class PipelayPipeProperties(BaseModel):
     coating_thickness: float = Field(0.06, ge=0.0, description="Concrete + anti-corrosion coating (m)")
     coating_density: float = Field(2400.0, ge=0.0, description="Coating density (kg/m^3)")
     seawater_density: float = Field(1025.0, gt=0.0, description="Seawater density (kg/m^3)")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def refuse_boolean(cls, value: object) -> object:
+        return _refuse_boolean(value)
 
     @model_validator(mode='after')
     def validate_annulus(self):
@@ -122,6 +134,11 @@ class SLayConfig(BaseModel):
     lay_tension: float = Field(500.0, gt=0.0, description="Lay tension at tensioner (kN)")
     strain_limit_overbend: float = Field(0.002, gt=0.0, description="Allowable overbend strain")
     strain_limit_sagbend: float = Field(0.002, gt=0.0, description="Allowable sagbend strain")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def refuse_boolean(cls, value: object) -> object:
+        return _refuse_boolean(value)
 
     def calculate_overbend_stress(self) -> Dict[str, float]:
         """Calculate overbend (stinger) stress.
@@ -264,6 +281,11 @@ class JLayConfig(BaseModel):
     tower_angle: float = Field(gt=0.0, le=15.0,
                                description="J-lay tower angle from vertical (deg)")
     top_tension: Optional[float] = Field(None, gt=0.0, description="Top tension check (kN)")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def refuse_boolean(cls, value: object) -> object:
+        return _refuse_boolean(value)
 
     def calculate_sagbend(self) -> Dict[str, float]:
         """Calculate sagbend geometry for J-Lay.
