@@ -116,3 +116,17 @@ def test_refuses_tensile_below_yield():
 def test_refuses_bad_crane_class(bad):
     with pytest.raises((TypeError, ValueError), match="crane_class"):
         abs_lifting_appliance_allowables(355, 490, bad)
+
+
+def test_every_source_says_the_2014_text_is_superseded():
+    """The 1 July 2016 edition changed 2-2/Table 1 and 2-2/5.5.
+
+    Every allowable source must say the 2014 text is superseded, so no
+    reader takes these values for the current ABS edition.
+    """
+    a = abs_lifting_appliance_allowables(355, 490, "shipboard_offshore")
+    for limit in (a.pin_bearing, a.net_tension, a.shear_tearout):
+        assert "superseded 1 July 2016" in limit.source
+    import digitalmodel.lifting_lug.abs_lifting_allowables as mod
+    assert "assumed to be the same" not in mod.__doc__
+    assert "superseded" in mod.__doc__
