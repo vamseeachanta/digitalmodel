@@ -5,6 +5,7 @@
 issue = 2083
 reason = "The subsea row in tests/DOMAINS.md owns these files. The tests-subsea command omits them. Enrollment was deferred in the review of PR #2622."
 paths = [
+    "tests/riser_database/test_agent_pack_evidence_2742.py",
     "tests/riser_database/test_capacity_basis.py",
     "tests/riser_database/test_checkout_eol.py",
     "tests/riser_database/test_citations.py",

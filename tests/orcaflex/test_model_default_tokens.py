@@ -46,11 +46,6 @@ def model_files():
         path = ROOT / name
         if path.is_symlink():
             continue
-        # These diagnostics are deliberately retired before the deletion is committed.
-        retired = {f"docs/domains/pipeline-installation/slay-campaign/probes/{case}-anchor-span.yml"
-                   for case in ("d0-t0", "d1-t0")}
-        if name in retired and not path.exists():
-            continue
         raw = path.read_bytes()
         encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
         try:
@@ -465,14 +460,15 @@ def test_wave_order_detection(train, expected):
     assert wave_order_findings(text) == expected
 
 
-def test_model_discovery_handles_uncommitted_probe_retirement(tmp_path, monkeypatch):
-    relative = "docs/domains/pipeline-installation/slay-campaign/probes/d0-t0-anchor-span.yml"
-    removed = tmp_path / relative
-    removed.parent.mkdir(parents=True)
+@pytest.mark.parametrize("case", ["d0-t0", "d1-t0"])
+def test_model_discovery_rejects_missing_retired_probe_paths(tmp_path, monkeypatch, case):
+    """The committed probe deletion leaves no path that may be silently skipped."""
+    relative = f"docs/domains/pipeline-installation/slay-campaign/probes/{case}-anchor-span.yml"
+    (tmp_path / relative).parent.mkdir(parents=True)
     monkeypatch.setitem(globals(), "ROOT", tmp_path)
     monkeypatch.setitem(globals(), "git_output", lambda *args: relative.encode())
-    assert list(model_files()) == []
-
+    with pytest.raises(FileNotFoundError):
+        list(model_files())
 
 
 def test_model_discovery_still_rejects_other_missing_tracked_inputs(tmp_path, monkeypatch):
