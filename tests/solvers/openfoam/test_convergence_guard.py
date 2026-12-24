@@ -159,8 +159,8 @@ def test_comments_state_the_celik_gci_with_its_safety_factor():
     # The comments once gave the GCI without Fs 1.25, 20 % below the Celik GCI.
     unscaled = re.compile(r"\|\(f1 - f2\)/f1\|\s*/\s*\(r21\^p - 1\)")
     for path in (Path(cg.__file__), Path(__file__)):
-        assert not unscaled.search(path.read_text()), path.name
-    assert "1.25 ea / (r21^p - 1)" in Path(cg.__file__).read_text()
+        assert not unscaled.search(path.read_text(encoding="utf-8")), path.name
+    assert "1.25 ea / (r21^p - 1)" in Path(cg.__file__).read_text(encoding="utf-8")
 
 
 def test_finite_gci_then_nonfinite_governing_gci_is_not_established(monkeypatch):
