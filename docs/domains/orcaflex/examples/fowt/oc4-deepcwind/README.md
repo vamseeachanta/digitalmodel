@@ -95,6 +95,28 @@ zero-up-crossing interval about the record mean.
 model's frequency-dependent value, 113.7 s, and 6.0 % above the linearisation
 period; the cause of that difference is not established.
 
+## RAFT natural periods
+
+| Mode | RAFT | Difference from OpenFAST decay | Difference from linearisation |
+|---|---|---|---|
+| Surge | 113.1 s | −0.18 % | +5.8 % |
+| Heave | 17.44 s | +0.55 % | +0.92 % |
+| Pitch | 24.98 s | −3.8 % | −1.8 % |
+| Yaw | 79.8 s | −1.5 % | −0.52 % |
+
+Table 4. Undamped natural periods from RAFT (`openraft` 2.0.4) through
+`marine_ops.fowt_raft.run_raft`, on the RAFT v2.0.4 test design
+`tests/test_data/OC4semi-WAMIT_Coefs.yaml` with its WAMIT coefficient files.
+The comparators are the damped decay periods of Table 3 and the OpenFAST
+linearisation periods. With damping ratios near 0.01 the damped and undamped
+periods differ by less than 0.01 %.
+
+`scripts/fowt/run_oc4_raft_periods.py --design <OC4semi-WAMIT_Coefs.yaml>`
+writes `raft_periods.json`. RAFT reproduces the decay surge period to 0.2 %,
+so the 6 % surge difference from the linearisation is shared by RAFT and the
+OpenFAST decay. The 3.8 % pitch difference from the decay is not explained;
+the RAFT design is a separate model of the same platform, not the r-test deck.
+
 ## Not established
 
 - That the generated model loads and solves in OrcaFlex. No licensed load has
@@ -121,7 +143,7 @@ solver results, is refused and left as it is.
 | `LC3_pitch_decay` | Period 25.43 s (5 %); OpenFAST linearisation 25.45 s (5 %) |
 | `LC6_yaw_decay` | Period 79.8 s (10 %); OpenFAST linearisation 80.2 s (10 %) |
 
-Table 3. Licensed run packages.
+Table 5. Licensed run packages.
 
 ## Reproduce
 

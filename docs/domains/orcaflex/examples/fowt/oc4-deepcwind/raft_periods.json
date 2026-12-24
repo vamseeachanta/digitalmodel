@@ -1,0 +1,41 @@
+{
+ "description": "OC4-DeepCwind natural periods from RAFT (undamped eigen-analysis, WAMIT added mass and damping) against the damped OpenFAST free-decay periods and the OpenFAST linearisation periods. SI units.",
+ "raft_version": "2.0.4",
+ "raft_design": "WISDEM/RAFT v2.0.4, commit a1e6a0a95326edaca713e031d9d06a5fd057d8fa, tests/test_data/OC4semi-WAMIT_Coefs.yaml with the marin_semi WAMIT files",
+ "decay_source": "openfast_decay.json",
+ "linearisation_source": "basis.yml comparators.openfast_linearisation_periods",
+ "periods": [
+  {
+   "dof": "surge",
+   "raft_period_s": 113.08367688542964,
+   "decay_period_s": 113.28914367645821,
+   "difference_from_decay_pct": -0.1813649431540956,
+   "linearisation_period_s": 106.892115,
+   "difference_from_linearisation_pct": 5.792346690333178
+  },
+  {
+   "dof": "heave",
+   "raft_period_s": 17.44193862990401,
+   "decay_period_s": 17.34568357052531,
+   "difference_from_decay_pct": 0.5549222605574347,
+   "linearisation_period_s": 17.2833272,
+   "difference_from_linearisation_pct": 0.9177135170131466
+  },
+  {
+   "dof": "pitch",
+   "raft_period_s": 24.978073453151133,
+   "decay_period_s": 25.96278090760882,
+   "difference_from_decay_pct": -3.7927657209058947,
+   "linearisation_period_s": 25.4474769,
+   "difference_from_linearisation_pct": -1.8445972018894683
+  },
+  {
+   "dof": "yaw",
+   "raft_period_s": 79.80290429726399,
+   "decay_period_s": 80.98435926853831,
+   "difference_from_decay_pct": -1.4588680850788736,
+   "linearisation_period_s": 80.2215727,
+   "difference_from_linearisation_pct": -0.5218900460873201
+  }
+ ]
+}
