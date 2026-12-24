@@ -1,0 +1,1 @@
+- Remaining-life projections refuse invalid corrosion rates, current walls and power-law exponents instead of reporting optimistic or infinite life (#3279 A51, A54).
