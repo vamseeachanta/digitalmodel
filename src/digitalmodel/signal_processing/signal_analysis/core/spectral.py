@@ -541,7 +541,10 @@ class SpectralAnalyzer:
             from compute_spectrum preserve the original transform length;
             the even-length Nyquist coefficient is the last row. Without
             these attributes, the final supplied bin is assumed to be
-            Nyquist, as in the legacy convention.
+            Nyquist, as in the legacy convention. Rows are read in order
+            as bins 0, 1, 2, ... from 0 Hz; with ``fft_length`` set,
+            trailing rows may be removed (missing bins are zero-filled),
+            but removing leading rows such as the DC row shifts the bins.
             
         Returns
         -------
@@ -556,8 +559,14 @@ class SpectralAnalyzer:
 
         n = spectrum.attrs.get('fft_length')
         if n is not None:
-            if n % 2 == 0 and len(fft_complex) == n // 2:
+            if (
+                n % 2 == 0
+                and len(fft_complex) == n // 2
+                and 'nyquist_coefficient' in spectrum.attrs
+            ):
                 # Older spectra held the Nyquist coefficient in attrs.
+                # A newer frame with rows removed has no such attribute;
+                # irfft(n=n) below zero-fills its missing bins.
                 fft_complex = np.append(
                     fft_complex, spectrum.attrs['nyquist_coefficient']
                 )
