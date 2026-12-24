@@ -1,1 +1,1 @@
-- signal_analysis `SNCurve.get_allowable_cycles` accepts integer and NumPy integer stress ranges without `OverflowError`; a NaN stress gives a NaN life instead of infinite or zero life (#6282).
+- signal_analysis `SNCurve.get_allowable_cycles` accepts integer and NumPy integer stress ranges without `OverflowError`; a NaN stress gives a NaN life instead of infinite or zero life, on the power-law, bilinear and catalogue (BS class C, API WJ) curves (#6282).

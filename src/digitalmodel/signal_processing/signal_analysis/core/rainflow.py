@@ -5,6 +5,8 @@ ASTM E1049-85 compliant rainflow cycle counting for fatigue analysis.
 This implementation does not depend on external rainflow packages.
 """
 
+import copy
+
 import numpy as np
 import pandas as pd
 from typing import Union, Optional
@@ -212,11 +214,19 @@ class RainflowCounter:
                 f"{ASTM_E1049_EXAMPLE}; no published count exists for another signal"
             )
 
-        # Count with a separate counter so self.cycles is left unchanged.
-        cycles_df = RainflowCounter(method=self.method).count_cycles(
-            ASTM_E1049_EXAMPLE, extract_info=False
-        )
-        counted = cycles_df.groupby("range")["count"].sum()
+        # Count with this counter's own count_cycles (a subclass is checked,
+        # not the base class), on a shallow copy so self.cycles is unchanged.
+        cycles_df = copy.copy(self).count_cycles(ASTM_E1049_EXAMPLE, extract_info=False)
+        if not {"range", "count"} <= set(getattr(cycles_df, "columns", ())):
+            logger.warning("ASTM E1049-85 example: count has no range or count column")
+            return False
+        ranges = pd.to_numeric(cycles_df["range"], errors="coerce").to_numpy(dtype=float)
+        counts = pd.to_numeric(cycles_df["count"], errors="coerce").to_numpy(dtype=float)
+        # groupby drops a NaN key, so reject nonfinite rows before aggregating.
+        if not (np.isfinite(ranges).all() and np.isfinite(counts).all()):
+            logger.warning("ASTM E1049-85 example: nonfinite range or count in the count")
+            return False
+        counted = pd.Series(counts).groupby(ranges).sum()
         counted = {float(r): float(c) for r, c in counted.items() if c != 0}
         passed = counted == ASTM_E1049_EXAMPLE_COUNTS
         if passed:

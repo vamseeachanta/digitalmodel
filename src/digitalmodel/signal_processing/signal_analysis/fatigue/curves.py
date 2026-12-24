@@ -53,6 +53,34 @@ def _api_catalogue_params(curve_id: str) -> Dict:
     }
 
 
+#: Catalogue records whose lives signal_analysis takes from the record itself,
+#: so that the segment switch at the knee is the library's (#6281).
+_DELEGATED_RECORDS = {"API-RP-2A:WJ:air": get_library_curve("API-RP-2A:WJ:air")}
+
+
+def _record_cycles(record, S: np.ndarray) -> np.ndarray:
+    """Lives from a catalogue record, with NaN life for a NaN stress (#6282).
+
+    The library starts from infinite life and fills only positive stresses,
+    so a NaN stress would otherwise come back infinite.
+    """
+    S = np.asarray(S, dtype=float)
+    N = np.array(record.cycles(S), dtype=float, ndmin=1).reshape(S.shape)
+    N[np.isnan(S)] = np.nan
+    return N
+
+
+def _matches_record(params: Dict, record) -> bool:
+    """True when the curve parameters are still those of ``record``."""
+    expected = {"A": 10**record.log_a1, "m": record.m1, "A2": 10**record.log_a2,
+                "m2": record.m2, "N_transition": record.n_transition}
+    try:
+        return all(np.isclose(float(params.get(k, np.nan)), v, rtol=1e-12, atol=0)
+                   for k, v in expected.items())
+    except (TypeError, ValueError):
+        return False
+
+
 def resolve_bilinear_parameters(params: Dict, expected: Optional[Dict] = None) -> Dict:
     """Bind a Class C catalogue reference to its published parameters."""
     if params.get("curve_id") != _bs_c.curve_id:
@@ -285,7 +313,10 @@ class SNCurve:
         """
         if self.params.get('curve_id') == _bs_c.curve_id:
             self._resolve_class_c_parameters()
-            return np.asarray(_bs_c.cycles(S))
+            return _record_cycles(_bs_c, S)
+        record = _DELEGATED_RECORDS.get(self.params.get('curve_id'))
+        if record is not None and _matches_record(self.params, record):
+            return _record_cycles(record, S)
 
         A = self.params.get('A', 1e12)
         m = self.params.get('m', 3.0)

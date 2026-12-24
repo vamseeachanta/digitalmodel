@@ -23,6 +23,7 @@ from digitalmodel.signal_processing.signal_analysis.fatigue.curves import SNCurv
 from digitalmodel.signal_processing.signal_analysis.fatigue.damage import (
     FatigueDamageCalculator,
 )
+from digitalmodel.structural.rainflow_cycles import RainflowCycle
 
 ASTM_EXAMPLE = [-2, 1, -3, 5, -1, 3, -4, 4, -2]
 
@@ -50,6 +51,67 @@ def test_validation_fails_for_a_wrong_count(monkeypatch):
     assert RainflowCounter().validate_against_astm() is False
 
 
+def test_validation_fails_for_an_extra_nan_half_cycle(monkeypatch):
+    """A NaN-range half cycle must not vanish in the groupby (review round 1, point 4)."""
+    real = rainflow_mod.count_astm_cycles
+
+    def add_nan(signal):
+        return [*real(signal), RainflowCycle(float("nan"), 0.0, 0.5, 0, 1)]
+
+    monkeypatch.setattr(rainflow_mod, "count_astm_cycles", add_nan)
+    assert RainflowCounter().validate_against_astm() is False
+
+
+class _DropsLast(RainflowCounter):
+    def count_cycles(self, *args, **kwargs):
+        return super().count_cycles(*args, **kwargs).iloc[:-1]
+
+
+class _NanCount(RainflowCounter):
+    def count_cycles(self, *args, **kwargs):
+        df = super().count_cycles(*args, **kwargs).copy()
+        df["count"] = np.nan
+        return df
+
+
+class _InfRange(RainflowCounter):
+    def count_cycles(self, *args, **kwargs):
+        df = super().count_cycles(*args, **kwargs).copy()
+        df.loc[df.index[0], "range"] = np.inf
+        return df
+
+
+class _NoCountColumn(RainflowCounter):
+    def count_cycles(self, *args, **kwargs):
+        return super().count_cycles(*args, **kwargs).drop(columns="count")
+
+
+class _Int32Counts(RainflowCounter):
+    """A correct count held as int32 ranges and float32 counts still passes."""
+
+    def count_cycles(self, *args, **kwargs):
+        df = super().count_cycles(*args, **kwargs).copy()
+        return df.astype({"range": np.int32, "count": np.float32})
+
+
+@pytest.mark.parametrize("cls", [_DropsLast, _NanCount, _InfRange, _NoCountColumn])
+def test_validation_runs_the_receivers_own_counter(cls):
+    """A broken subclass fails validation (review round 1, point 3)."""
+    assert cls().validate_against_astm() is False
+
+
+def test_validation_accepts_numpy_integer_ranges():
+    assert _Int32Counts().validate_against_astm() is True
+
+
+def test_subclass_validation_leaves_counted_cycles_unchanged():
+    counter = _DropsLast()
+    counter.count_cycles([0, 100, 0, 50, 0])
+    cycles = counter.cycles
+    counter.validate_against_astm()
+    assert counter.cycles is cycles
+
+
 def test_validation_refuses_a_history_without_a_published_count():
     with pytest.raises(ValueError, match="ASTM E1049-85 example"):
         RainflowCounter().validate_against_astm([0, 0])
@@ -72,10 +134,12 @@ def test_integer_stress_matches_float_stress(stress):
     assert np.isinf(curve.get_allowable_cycles(stress)).any()
 
 
-@pytest.mark.parametrize("stress", [50, np.int64(50), [30, 50, 100]])
+@pytest.mark.parametrize("stress", [50, np.int64(50), np.int32(50), [30, 50, 100],
+                                    np.array([30, 50, 100], dtype=np.int32)])
 def test_integer_stress_on_standard_curves(stress):
     s = np.asarray(stress, dtype=float)
-    for curve in (_wj(), SNCurve("standard", standard="DNV", **{"class": "D"})):
+    for curve in (_wj(), SNCurve("standard", standard="DNV", **{"class": "D"}),
+                  SNCurve("standard", standard="BS", **{"class": "C"})):
         np.testing.assert_array_equal(curve.get_allowable_cycles(stress),
                                       curve.get_allowable_cycles(s))
     # Continuity-mode bilinear user curve with a cut-off below 40 MPa.
@@ -88,9 +152,12 @@ def test_integer_stress_on_standard_curves(stress):
 def test_nan_stress_gives_nan_life():
     power = SNCurve("power_law", A=1e12, m=3.0, fatigue_limit=60.0)
     bilinear = SNCurve("bilinear", A=1e12, m=3.0, m2=5.0, fatigue_limit=40.0)
-    for curve in (power, bilinear, _wj()):
+    bs_c = SNCurve("standard", standard="BS", **{"class": "C"})
+    for curve in (power, bilinear, _wj(), bs_c):
         n = curve.get_allowable_cycles([np.nan, 100.0])
         assert np.isnan(n[0]) and np.isfinite(n[1])
+        assert np.isnan(curve.get_allowable_cycles(np.nan))
+        assert np.isnan(curve.get_allowable_cycles([np.nan, np.nan])).all()
 
 
 # --- #6281 -----------------------------------------------------------------
@@ -105,6 +172,37 @@ def test_api_wj_published_curve_values():
     )
     # 5.55e8, 4.32e7, 3.02e6 cycles (before #6281: 8.81e6, 1.74e6, 1.94e5).
     np.testing.assert_allclose(n, [5.55e8, 4.32e7, 3.02e6], rtol=1e-3)
+
+
+def test_api_wj_ratio_to_the_former_curve():
+    """Published multipliers (review round 1, point 1): N_new / N_old with
+    N_old = 4.24e11 * S**-3.17. 63.023 at 30, 24.747 at 50, 14.485 at 67,
+    15.582 at 100 MPa; minimum 14.449 at the computed knee (67.0914 MPa)."""
+    s = np.array([30.0, 50.0, 67.0, 100.0])
+    ratio = _wj().get_allowable_cycles(s) / (4.24e11 * s**-3.17)
+    np.testing.assert_allclose(ratio, [63.0235, 24.7468, 14.4850, 15.5824], atol=5e-5)
+    # Ratio ~ S**-1.83 below the knee and S**0.17 above it, so its lowest value
+    # is just below the knee: 10**16.13 * knee**-5 / (4.24e11 * knee**-3.17).
+    knee = get_library_curve("API-RP-2A:WJ:air").switch_stress
+    below = np.nextafter(knee, 0.0)
+    assert _wj().get_allowable_cycles(below) / (4.24e11 * below**-3.17) == (
+        pytest.approx(14.44888, abs=5e-6))
+    grid = np.linspace(30.0, 100.0, 70001)
+    ratio = _wj().get_allowable_cycles(grid) / (4.24e11 * grid**-3.17)
+    assert ratio.min() > 14.4488 and ratio.max() == pytest.approx(63.0235, abs=5e-5)
+
+
+def test_api_wj_at_the_computed_knee_matches_the_library():
+    """Knee (10**12.48 / 1e7)**(1/3) = 67.0914 MPa (67.1 is rounded). The two
+    modules compute it with different floating-point expressions; at either
+    value, and one ulp either side, they choose the same segment."""
+    record = get_library_curve("API-RP-2A:WJ:air")
+    knees = {(10**12.48 / 1e7) ** (1 / 3), record.switch_stress}
+    s = np.array(sorted({x for k in knees for x in
+                         (np.nextafter(k, 0), k, np.nextafter(k, 1e3))}))
+    np.testing.assert_allclose(_wj().get_allowable_cycles(s), record.cycles(s), rtol=1e-12)
+    # Literal 67.1 MPa is above the knee: 10**12.48 * 67.1**-3 = 9,996,142.52.
+    assert _wj().get_allowable_cycles(67.1) == pytest.approx(9_996_142.52, abs=0.01)
 
 
 def test_api_wj_agrees_with_the_fatigue_library():

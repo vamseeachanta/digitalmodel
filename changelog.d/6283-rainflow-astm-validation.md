@@ -1,1 +1,1 @@
-- `RainflowCounter.validate_against_astm` compares the count of the ASTM E1049-85 section 5.4.4 worked example with its published count and returns False on a mismatch; another history raises `ValueError` (#6283).
+- `RainflowCounter.validate_against_astm` counts the ASTM E1049-85 section 5.4.4 worked example with the counter's own `count_cycles` (a subclass is checked) and compares it with the published count; it returns False on a mismatch, a missing range or count column, or a nonfinite range or count, and another history raises `ValueError` (#6283).
