@@ -17,7 +17,7 @@ immutability qualification.
 | Update | 2026-10-25 | Reject ndarray subclasses before coercion, restore array-aware record equality, and retain snapshot bytes and metadata without a mutable array header. |
 | Update | 2026-12-24 | Give the validation cache and `data_hash` an exact identity for NumPy values and stop cached results being shared with callers. |
 | Update | 2026-12-24 | Give pandas values in the validation cache key and `data_hash` the same exact identity. |
-| Update | 2026-12-24 | `RangeValidator` reports a breach of a single set limit instead of raising a pydantic error, refuses non-finite or non-real limits, and fails NaN, boolean, masked, complex, text and time values instead of passing them. Limits keep their exact int, Decimal or Fraction value, and integer and object data are compared exactly, so a breach finer than one float step (2**53 + 1 against 2**53) is reported. |
+| Update | 2026-12-24 | `RangeValidator` reports a breach of a single set limit instead of raising a pydantic error, refuses non-finite or non-real limits, and fails NaN, boolean, masked, complex, text and time values instead of passing them. Limits keep their exact int, Decimal or Fraction value, and integer, object and float data (including an `np.longdouble` wider than float64) are compared exactly, so a breach finer than one float step (2**53 + 1 against 2**53) is reported. |
 
 ## Boundary and method
 

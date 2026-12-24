@@ -153,6 +153,8 @@ def _exact_limit(name: str, limit: Any) -> Any:
     """
     if limit is None:
         return None
+    if isinstance(limit, np.ndarray) and limit.ndim == 0 and limit.dtype.kind == "O":
+        limit = limit[()]  # a 0-d object array holding a Decimal or Fraction
     check.finite(name, limit)
     if isinstance(limit, np.ndarray):
         limit = limit[()]
@@ -270,8 +272,9 @@ class RangeValidator(BaseValidator):
     def validate(self, data: Any) -> ValidationResult:
         """Validate field is within range.
 
-        Integer and object data are compared with the exact limits; float data
-        are compared exactly too. An empty input passes with no values checked.
+        Integer, object and float data (float16 to float64, and an
+        ``np.longdouble`` wider than float64) are compared with the exact
+        limits. An empty input passes with no values checked.
         """
         issues = []
 
@@ -314,6 +317,10 @@ class RangeValidator(BaseValidator):
         # finite_values is the guard; compare the caller's own integers and
         # objects exactly, since their float cast can round onto a limit.
         values = np.atleast_1d(np.asarray(value))
+        if values.dtype.kind == "f" and values.dtype.itemsize > 8:
+            # np.longdouble is wider than float64 on most Linux builds; its
+            # cells become exact Fractions in _exact_compare's tie check.
+            values = values.astype(object)
         if values.dtype.kind not in "iuO":
             values = numbers
 

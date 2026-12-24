@@ -154,3 +154,36 @@ def test_object_and_big_int_values_compare_exactly():
     assert v.validate({"v": mixed}).passed is True
     assert v.validate({"v": pd.Series([1, 2], dtype="Int64")}).passed is True
     assert v.validate({"v": pd.Series([1, None], dtype="Int64")}).passed is False
+
+
+WIDE = np.dtype(np.longdouble).itemsize > 8 and np.finfo(np.longdouble).eps < 2.0**-52
+
+
+@pytest.mark.skipif(not WIDE, reason="np.longdouble is float64 on this platform")
+def test_wide_float_data_compare_exactly():
+    # 1 + eps(longdouble) is above 1, but its float64 cast is exactly 1.0
+    # (eps <= 2**-63 is below half a float64 step at 1, 2**-53), a tie.
+    eps = np.finfo(np.longdouble).eps
+    above = np.array([1], dtype=np.longdouble) + eps
+    assert float(above[0]) == 1.0 and above[0] > 1
+    v = RangeValidator("v", min_value=0, max_value=1)
+    result = v.validate({"v": above})
+    assert result.passed is False
+    assert "1 value(s) above maximum 1" in result.issues[0].message
+    assert v.validate({"v": pd.Series(above)}).passed is False
+    below = np.array([0, 1], dtype=np.longdouble) - eps  # 0 - eps < 0
+    result = RangeValidator("v", min_value=0, max_value=2).validate({"v": below})
+    assert result.passed is False and "1 value(s) below minimum 0" in result.issues[0].message
+    assert v.validate({"v": np.array([[0, 1]], dtype=np.longdouble)}).passed is True
+    nan = np.array([0.5, np.nan], dtype=np.longdouble)
+    assert v.validate({"v": nan}).passed is False
+
+
+@pytest.mark.parametrize("limit", [Decimal("0.5"), Fraction(1, 2), 1])
+def test_zero_d_object_array_limit_accepted(limit):
+    v = RangeValidator("v", max_value=np.array(limit, dtype=object))
+    assert v.max_value == limit and not isinstance(v.max_value, np.ndarray)
+    assert v.validate({"v": [limit]}).passed is True
+    assert v.validate({"v": [Fraction(limit) + Fraction(1, 10**30)]}).passed is False
+    with pytest.raises((TypeError, ValueError)):
+        RangeValidator("v", max_value=np.array(Decimal("NaN"), dtype=object))
