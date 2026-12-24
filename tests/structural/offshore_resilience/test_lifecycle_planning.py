@@ -3,6 +3,9 @@ Tests for lifecycle planning: decommissioning-by-design flags,
 tieback accommodation scoring, and the marginal field lifecycle score.
 """
 
+import math
+
+import numpy as np
 import pytest
 
 from digitalmodel.structural.offshore_resilience.lifecycle_planning import (
@@ -51,6 +54,19 @@ class TestDecomFlagsForDesignChoices:
         )
         categories = [f.category for f in flags]
         assert "pile_removal" in categories
+
+    def test_leave_in_situ_cites_subpart_q_not_well_records_ntl(self):
+        """Issue 6564: BSEE NTL 2016-N07 is Well Records Submittal; the
+        decommissioning rules are 30 CFR 250 Subpart Q."""
+        flags = decom_flags_for_design_choices(
+            has_grouted_connections=False,
+            pile_removal_strategy="leave_in_situ",
+            jacket_pieces=2,
+            has_mechanical_connectors=True,
+        )
+        text = " ".join(f.description for f in flags)
+        assert "NTL-2016-N07" not in text
+        assert "30 CFR 250 Subpart Q" in text
 
     def test_single_piece_jacket_no_crane_flag(self):
         """Single-piece jacket is noted for heavy-lift requirement at decom."""
@@ -124,6 +140,37 @@ class TestScoreTiebackAccommodation:
                 pipeline_layout=PipelineLayout.LOOP,
                 mudmat_expansion_margin_pct=-5.0,
             )
+
+    def test_numpy_inputs_accepted(self):
+        """NumPy int32 slots and float64 margin give the plain-Python score:
+        (2/4 + 0.55 + 15/30) / 3 = 1.55 / 3."""
+        s = score_tieback_accommodation(
+            np.int32(2), PipelineLayout.DAISY_CHAIN, np.float64(15.0)
+        )
+        assert s == pytest.approx(1.55 / 3.0, abs=1e-15)
+
+    def test_layout_given_as_enum_value_text(self):
+        s = score_tieback_accommodation(4, "loop", 30.0)
+        assert s == pytest.approx(1.0, abs=1e-15)
+
+    @pytest.mark.parametrize("slots", [-1, -4, True, 2.5, 2.0, None, "2", math.nan])
+    def test_invalid_slots_refused(self, slots):
+        """Issue 6564: -1 slots gave (-0.25 + 0.20 + 0) / 3 = -0.0167."""
+        with pytest.raises(ValueError, match="manifold_future_slots"):
+            score_tieback_accommodation(slots, PipelineLayout.SINGLE_TRUNK, 0.0)
+
+    @pytest.mark.parametrize(
+        "margin", [math.nan, np.float64("nan"), math.inf, True, None, "15"]
+    )
+    def test_invalid_margin_refused(self, margin):
+        """Issue 6564: a NaN margin returned NaN instead of a score."""
+        with pytest.raises(ValueError, match="mudmat_expansion_margin_pct"):
+            score_tieback_accommodation(2, PipelineLayout.LOOP, margin)
+
+    @pytest.mark.parametrize("layout", ["ring", "", None, 1])
+    def test_unknown_layout_refused(self, layout):
+        with pytest.raises(ValueError, match="pipeline_layout"):
+            score_tieback_accommodation(2, layout, 10.0)
 
 
 # ---------------------------------------------------------------------------

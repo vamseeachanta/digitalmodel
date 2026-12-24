@@ -71,6 +71,9 @@ def validate_settings(settings, method):
     check_keys(settings.get('operability', {}), LayOperability.model_fields, 'operability')
     require(config, required, 'config')
     require(pipe_cfg, PIPE_REQUIRED, 'pipe')
+    # PyYAML loads 207.0e9 (no exponent sign) as text; the model refuses text (#6583).
+    pipe_cfg = {k: finite_number(v, f'pipe.{k}', lower=-math.inf) if isinstance(v, str) else v
+                for k, v in pipe_cfg.items()}
     config = {**defaults, **config}
     for key, value in config.items():
         upper = {'allowable_sagbend_strain': 0.01, 'allowable_reeling_strain': 0.05,
