@@ -520,7 +520,6 @@ cases:
 
 - id: thermo-calcite-ph-route-k-100c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6047"
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, ph: 7.0}}, t_f: 212.0, p_psia: 14.7}
   outputs: {pk: "calcite.pk_cond"}
@@ -539,7 +538,6 @@ cases:
 
 - id: thermo-calcite-ph-route-k-150c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6047"
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, ph: 7.0}}, t_f: 302.0, p_psia: 100.0}
   outputs: {pk: "calcite.pk_cond"}
@@ -577,7 +575,6 @@ cases:
 
 - id: thermo-calcite-co2-route-k-60c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6047"
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, co2_mole_fraction_gas: 0.01}}, t_f: 140.0, p_psia: 14.7}
   outputs: {pk: "calcite.pk_cond"}
@@ -597,7 +594,6 @@ cases:
 
 - id: thermo-calcite-co2-route-k-100c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6047"
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, co2_mole_fraction_gas: 0.01}}, t_f: 212.0, p_psia: 14.7}
   outputs: {pk: "calcite.pk_cond"}
@@ -617,7 +613,6 @@ cases:
 
 - id: thermo-calcite-co2-route-k-150c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6047"
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, co2_mole_fraction_gas: 0.01}}, t_f: 302.0, p_psia: 100.0}
   outputs: {pk: "calcite.pk_cond"}
@@ -681,7 +676,6 @@ cases:
 
 - id: thermo-estimated-ph-100c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6047"
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 212.0, p_psia: 100.0}
   outputs: {ph: "calcite.details.estimated_ph"}
@@ -704,7 +698,6 @@ cases:
 
 - id: thermo-estimated-ph-150c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6047"
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 302.0, p_psia: 100.0}
   outputs: {ph: "calcite.details.estimated_ph"}
