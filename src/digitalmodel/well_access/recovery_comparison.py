@@ -18,6 +18,10 @@ Accepted inputs: ``cumulative_oil_bbl`` finite and >= 0; ``well_count`` a whole
 number > 0; ``producing_years`` and ``ooip_bbl`` None or finite and > 0, with
 ``ooip_bbl`` >= ``cumulative_oil_bbl``; ``name``, ``play`` and
 ``well_count_unit`` non-empty text; ``access_class`` an ``AccessClass``.
+
+``recovery_table`` renders a ``RecoveryComparison`` as a Markdown side-by-side
+table (oil in MMbbl, recovery factor in percent) with the within-play ratio and
+the caveats, for the article and the memo.
 """
 
 from __future__ import annotations
@@ -25,7 +29,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
-from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.validate import in_range, non_negative, positive
 
 from .models import AccessClass
 
@@ -139,3 +143,60 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
         caveats.append("fields differ in producing age (or age not given): "
                        "cumulative per well is not comparable as ultimate recovery")
     return RecoveryComparison(rows, units.pop(), bool(ratios), ratios, tuple(caveats))
+
+
+def _cell(label: str, value: object) -> str:
+    text = _text(label, value)
+    if "|" in text or "\n" in text or "\r" in text:
+        raise ValueError(f"{label} must not hold '|' or a line break, got {value!r}")
+    return text
+
+
+def _mmbbl(label: str, value: object) -> str:
+    return f"{non_negative(label, value) / 1e6:,.2f}"
+
+
+def recovery_table(comparison: RecoveryComparison) -> str:
+    """Render ``comparison`` as a Markdown side-by-side table with its caveats.
+
+    Oil volumes are in MMbbl (two decimals), the recovery factor in percent
+    (one decimal); a value not supplied prints ``n/a``. The caption follows the
+    table. Raises ``TypeError`` when ``comparison`` is not a
+    ``RecoveryComparison`` and ``TypeError``/``ValueError`` for a row value
+    outside the domain ``compare_recovery`` produces.
+    """
+    if not isinstance(comparison, RecoveryComparison):
+        raise TypeError(f"comparison must be a RecoveryComparison, got {comparison!r}")
+    unit = _cell("well_count_unit", comparison.well_count_unit)
+    lines = [
+        f"| Field | Architecture | Play | Cumulative oil (MMbbl) | Wells ({unit}) "
+        "| Oil per well (MMbbl) | Oil per well-year (MMbbl/yr) | Recovery factor |",
+        "|---|---|---|---:|---:|---:|---:|---:|",
+    ]
+    for r in comparison.rows:
+        if not isinstance(r, RecoveryRow):
+            raise TypeError(f"rows must hold RecoveryRow, got {r!r}")
+        name = _cell("name", r.name)
+        if not isinstance(r.access_class, AccessClass):
+            raise TypeError(f"{name}: access_class must be an AccessClass, got {r.access_class!r}")
+        wells = positive(f"{name} well_count", r.well_count)
+        if not wells.is_integer():
+            raise ValueError(f"{name} well_count must be a whole number, got {r.well_count!r}")
+        per_year = ("n/a" if r.cum_per_well_year_bbl is None
+                    else _mmbbl(f"{name} cum_per_well_year_bbl", r.cum_per_well_year_bbl))
+        rf = ("n/a" if r.recovery_factor is None
+              else f"{100 * in_range(f'{name} recovery_factor', r.recovery_factor, 0, 1):.1f}%")
+        lines.append(
+            f"| {name} | {r.access_class.value} | {_cell('play', r.play)} "
+            f"| {_mmbbl(f'{name} cumulative_oil_bbl', r.cumulative_oil_bbl)} | {int(wells)} "
+            f"| {_mmbbl(f'{name} cum_per_well_bbl', r.cum_per_well_bbl)} | {per_year} | {rf} |"
+        )
+    ratios = ", ".join(f"{_cell('play', play)}: {positive(f'{play} ratio', ratio):.2f}"
+                       for play, ratio in comparison.within_play_dry_to_subsea_ratio.items())
+    lines += ["", "Table: dry-tree vs subsea recovery comparison, cumulative oil per "
+              f"well counted as {unit}.", "",
+              "Within-play dry/subsea ratio of oil per well: "
+              + (ratios or "none (no play holds both architectures)")]
+    if comparison.caveats:
+        lines += ["", "Caveats:"] + [f"- {_cell('caveat', c)}" for c in comparison.caveats]
+    return "\n".join(lines) + "\n"
