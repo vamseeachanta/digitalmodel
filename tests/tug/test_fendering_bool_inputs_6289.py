@@ -1,7 +1,8 @@
 """Issue #6289: tug.fendering.berthing_energy must refuse boolean inputs.
 
 A bool is an int subclass, so ``True`` was read as 1 (1 t ship, 1 m/s).
-``hydrodynamics.berthing_energy`` already refuses booleans; the two agree now.
+Booleans are refused by type and by dtype, so ``numpy.bool_`` and boolean
+arrays such as ``np.array(True)`` are refused too (after-merge read of #6510).
 """
 
 import math
@@ -22,7 +23,13 @@ BASE = {
 
 
 @pytest.mark.parametrize("name", list(BASE))
-@pytest.mark.parametrize("flag", [True, False, np.True_, np.False_])
+@pytest.mark.parametrize(
+    "flag",
+    [True, False, np.True_, np.False_, np.array(True), np.array([True]),
+     np.array(False), np.array([False])],
+    ids=["True", "False", "np.True_", "np.False_", "arr0d-True", "arr1d-True",
+         "arr0d-False", "arr1d-False"],
+)
 def test_boolean_input_is_refused(name, flag):
     kwargs = dict(BASE, **{name: flag})
     with pytest.raises(ValueError, match=f"{name} must be a number, not a boolean"):
@@ -52,3 +59,59 @@ def test_none_and_string_refused_with_value_error():
         berthing_energy(None, 0.2, 100)
     with pytest.raises(ValueError):
         berthing_energy("5000", 0.2, 100)
+
+
+def test_review_repro_bool_array_displacement_refused():
+    """The after-merge repro: np.array(True) gave E=0.021 kJ and adequate=True."""
+    with pytest.raises(ValueError, match="not a boolean"):
+        berthing_energy(np.array(True), 0.2, 100.0)
+
+
+@pytest.mark.parametrize("name", list(BASE))
+def test_one_element_float_array_refused(name):
+    """float() would silently take the single element; refuse any array with ndim > 0."""
+    with pytest.raises(ValueError, match=f"{name} must be a scalar number"):
+        berthing_energy(**dict(BASE, **{name: np.array([BASE[name]])}))
+
+
+@pytest.mark.parametrize("name", list(BASE))
+def test_zero_d_float_array_is_a_scalar(name):
+    """A 0-d numeric array is a scalar; the result is 105 kJ, util 1.05, as for floats."""
+    res = berthing_energy(**dict(BASE, **{name: np.array(BASE[name])}))
+    # 0.5 * 5000 t * 1000 kg/t * 0.2**2 * 1.5 * 0.7 * 1.0 = 105000 J = 105 kJ
+    assert math.isclose(res.berthing_energy_kj, 105.0)
+    assert math.isclose(res.utilisation, 1.05)
+    assert res.adequate is False
+
+
+@pytest.mark.parametrize("name", list(BASE))
+def test_bytearray_refused(name):
+    with pytest.raises(ValueError, match=f"{name} must be a number"):
+        berthing_energy(**dict(BASE, **{name: bytearray(b"5000")}))
+
+
+@pytest.mark.parametrize("name", list(BASE))
+@pytest.mark.parametrize("value", [np.float64("nan"), np.array(float("nan"))],
+                         ids=["np.nan", "arr0d-nan"])
+def test_numpy_nan_refused(name, value):
+    with pytest.raises(ValueError, match=f"{name} must be finite"):
+        berthing_energy(**dict(BASE, **{name: value}))
+
+
+@pytest.mark.parametrize("name", list(BASE))
+def test_fully_missing_column_refused(name):
+    """A column that is all missing arrives as NaN (float) or pd.NA (nullable)."""
+    pd = pytest.importorskip("pandas")
+    for col in (pd.Series([np.nan, np.nan]), pd.Series([pd.NA, pd.NA], dtype="Float64")):
+        with pytest.raises(ValueError, match=name):
+            berthing_energy(**dict(BASE, **{name: col.iloc[0]}))
+        with pytest.raises(ValueError, match=name):
+            berthing_energy(**dict(BASE, **{name: col.to_numpy()[:1]}))
+
+
+def test_one_row_bool_column_slice_refused():
+    """A one-row .to_numpy() slice of a bool column is a bool array, not 1."""
+    pd = pytest.importorskip("pandas")
+    flag = pd.DataFrame({"f": [True]})["f"].to_numpy()
+    with pytest.raises(ValueError, match="not a boolean"):
+        berthing_energy(flag, 0.2, 100.0)

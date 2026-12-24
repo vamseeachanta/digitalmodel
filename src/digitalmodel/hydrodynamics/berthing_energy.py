@@ -47,7 +47,8 @@ SEAWATER_DENSITY_T_M3 = 1.025
 
 def _finite(name, value, *, positive=False, nonneg=False):
     """Return ``value`` as float after checking it is finite and of the right sign."""
-    if isinstance(value, bool):
+    # Refuse by dtype too: numpy.bool_ and np.array(True) are read as 1 by float().
+    if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
         raise ValueError(f"{name} must be a number, not a boolean")
     try:
         x = float(value)

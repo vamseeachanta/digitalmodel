@@ -145,7 +145,8 @@ def berthing_energy(
         "softness_coefficient": softness_coefficient,
     }
     # A bool is an int subclass, so True would be read as 1 t or 1 m/s
-    # (issue #6289); refuse it as hydrodynamics.berthing_energy does.
+    # (issue #6289). _number refuses bool, numpy.bool_ and boolean arrays by
+    # dtype, and any array with a dimension.
     inputs = {name: _number(name, value) for name, value in raw.items()}
     displacement_t = inputs["displacement_t"]
     approach_speed_m_s = inputs["approach_speed_m_s"]

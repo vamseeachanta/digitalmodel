@@ -7,13 +7,20 @@ def _number(name: str, value) -> float:
     """Return ``value`` as a float; refuse booleans, text, None and non-numbers.
 
     A bool is an int subclass, so ``True`` would otherwise be read as 1.
-    Python and NumPy integers and floats are accepted. Range and finiteness
-    checks stay with the caller, except that the result is a plain float.
+    Booleans are refused by dtype as well as by type, so ``numpy.bool_`` and a
+    boolean array such as ``np.array(True)`` are refused too (#6510 after-merge
+    read). An array with one or more dimensions is refused whatever its dtype:
+    ``float()`` would silently take its single element. A 0-d numeric array is
+    a scalar and is accepted. Python and NumPy integers and floats are
+    accepted. Range and finiteness checks stay with the caller, except that
+    the result is a plain float.
     """
-    if isinstance(value, bool) or type(value).__name__ == "bool_":
+    if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
         raise ValueError(f"{name} must be a number, not a boolean")
-    if isinstance(value, (str, bytes)) or value is None:
+    if isinstance(value, (str, bytes, bytearray)) or value is None:
         raise ValueError(f"{name} must be a number, got {value!r}")
+    if getattr(value, "ndim", 0) > 0:
+        raise ValueError(f"{name} must be a scalar number, got an array {value!r}")
     try:
         return float(value)
     except (TypeError, ValueError) as exc:
