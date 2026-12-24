@@ -86,3 +86,38 @@ def test_category_inputs_refused(bad):
 def test_control_station_flag_must_be_bool():
     with pytest.raises(TypeError):
         battery_requirements_apply(5.0, in_control_station=1)
+
+
+@pytest.mark.parametrize("energy", [0, 1.0, 10.0, 20.0, np.int64(10), np.float32(0.5), 500.0])
+def test_barge_battery_requirements_apply_at_any_energy(energy):
+    # 2/13 (data-centre barge within 5 NM): recognised standard and
+    # third-party certification for every lithium-ion battery, no threshold.
+    assert battery_requirements_apply(energy, data_centre_barge=True) is True
+    assert battery_requirements_apply(energy, in_control_station=True, data_centre_barge=True) is True
+
+
+def test_offshore_battery_threshold_unchanged_without_barge_flag():
+    assert battery_requirements_apply(10.0) is False
+    assert battery_requirements_apply(20.000001) is True
+
+
+@pytest.mark.parametrize("bad", [math.nan, -1.0, None, "10", np.bool_(True)])
+def test_barge_battery_still_refuses_bad_energy(bad):
+    with pytest.raises((TypeError, ValueError)):
+        battery_requirements_apply(bad, data_centre_barge=True)
+
+
+@pytest.mark.parametrize("flag", [1, np.bool_(True), None, "yes"])
+def test_barge_flag_must_be_bool(flag):
+    with pytest.raises(TypeError):
+        battery_requirements_apply(5.0, data_centre_barge=flag)
+
+
+def test_battery_limit_cites_only_the_clauses_that_set_it():
+    from pathlib import Path
+
+    import digitalmodel.power.datacenter.abs_fire_safety as mod
+
+    line = next(s for s in Path(mod.__file__).read_text(encoding="utf-8").splitlines()
+                if s.startswith("LI_ION_KWH_LIMIT"))
+    assert "2/13" not in line

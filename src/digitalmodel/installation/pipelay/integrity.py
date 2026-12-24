@@ -105,6 +105,7 @@ def concrete_crushing_strain(bending_strain: float, strain_concentration_factor:
     concentration factor from the composite-section (Verley & Ness) response.
     """
     _nonnegative(bending_strain=bending_strain)
+    _v.real("strain_concentration_factor", strain_concentration_factor)
     if not math.isfinite(strain_concentration_factor) or strain_concentration_factor < 1.0:
         raise ValueError("strain_concentration_factor must be finite and >= 1.0")
     return strain_concentration_factor * bending_strain
@@ -235,6 +236,7 @@ DEFAULT_MIN_REPAIR_LENGTH: float = 0.050  # 50 mm in metres
 def _validate_weld(total_weld_length, allowable_fraction, minimum_repair_length):
     _positive(total_weld_length=total_weld_length)
     _nonnegative(minimum_repair_length=minimum_repair_length)
+    _v.real("allowable_fraction", allowable_fraction)
     if not 0.0 < allowable_fraction <= 1.0:
         raise ValueError("allowable_fraction must be in (0, 1]")
 
