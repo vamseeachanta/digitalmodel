@@ -170,11 +170,26 @@ def assert_hand_balance(data):
     close(data["max_frac_surface_pressure_psi"], h["max_frac"])
     env = data["vme_envelope_probe"]
     assert len(env) == 10
-    # Finding F2: burst points only under compression, collapse points only under tension.
-    for force, dp in env[1:-1]:
-        assert (force < 0 and dp > 0) or (force > 0 and dp < 0)
-    close(env[0][0], -YP * h["area"])
-    close(env[-1][0], YP * h["area"])
+    # Finding F2 closed (#6275, revision C): burst root on F/F_y = -1 .. 1
+    # (points 0-4), collapse root on the same forces reversed (points 5-9).
+    # dp = q x YP x 2t / D_mean, q = r/2 +/- sqrt(1 - 3 r^2 / 4).
+    # Area 6.629624437 in2, F_y 729,258.688 lbf, 110,000 x 0.830 / 5.085 = 17,954.769 psi.
+    d_mean = (OD + h["d_in"]) / 2.0
+    s_dp = YP * 2.0 * WALL / d_mean
+    close(h["area"] * YP, 729_258.688076, rel=1e-11)
+    close(s_dp, 17_954.768928, rel=1e-10)
+    grid = [-1.0, -0.5, 0.0, 0.5, 1.0]
+    expected = [(r, r / 2 + math.sqrt(1 - 0.75 * r * r)) for r in grid]
+    expected += [(r, r / 2 - math.sqrt(1 - 0.75 * r * r)) for r in reversed(grid)]
+    for (force, dp), (r, q) in zip(env, expected):
+        assert force == pytest.approx(r * YP * h["area"], rel=1e-12, abs=1e-6)
+        assert dp == pytest.approx(q * s_dp, rel=1e-12, abs=1e-9)
+    close(env[4][0], 729_258.688076, rel=1e-11)
+    close(env[4][1], 17_954.768928, rel=1e-10)
+    close(env[-1][0], -729_258.688076, rel=1e-11)
+    for side in (lambda f: f < 0, lambda f: f > 0):
+        assert any(side(f) and dp > 0 for f, dp in env)
+        assert any(side(f) and dp < 0 for f, dp in env)
 
 
 def test_public_api_matches_hand_arithmetic():
@@ -192,8 +207,9 @@ def test_public_api_matches_hand_arithmetic():
     close(results["tension"].min_design_factor, h["tension_df"])
     close(results["triaxial"].min_design_factor, h["triaxial_df"])
     envelope = IsotropicVmeEnvelope(product.to_tubular_geometry(), 1.0).compute(10)
-    assert all(dp >= 0 for force, dp in envelope if force < 0)
-    assert all(dp <= 0 for force, dp in envelope if force > 0)
+    # Finding F2 fixed (#6275): tension and compression each carry burst and collapse.
+    for side in (envelope[:, 0] < 0, envelope[:, 0] > 0):
+        assert (side & (envelope[:, 1] > 0)).any() and (side & (envelope[:, 1] < 0)).any()
 
 
 def build_delivery(path):
@@ -232,6 +248,47 @@ def assert_manifest(directory):
     for name, digest in manifest["sources"].items():
         assert hashlib.sha256((ROOT / name).read_bytes()).hexdigest() == digest
     assert manifest["sources"][SCRIPT.relative_to(ROOT).as_posix()] == hashlib.sha256(SCRIPT.read_bytes()).hexdigest()
+
+
+def test_source_revision_is_named_as_baseline_only():
+    """#6330 r3 point 1: 141aa9f predates revision C, so it is a historical baseline.
+
+    The revision C calculation source is given by the digests, not by that SHA.
+    """
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    assert manifest["reviewed_source_revision_role"] == "historical baseline"
+    assert "revision C" in manifest["calculation_source"]
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Reviewed source revision:" not in page
+    assert "at reviewed revision" not in page
+    assert page.lower().count("historical baseline revision") == 2
+    assert "baseline revision alone does not reproduce Table 5" in page
+
+
+def test_source_statement_does_not_claim_baseline_plus_revision_c_only():
+    """#6330 r4 point 2: four other main commits after 141aa9f also changed hashed files.
+
+    #5344, #5392, #5750 (adds api_5c3_collapse.py) and #6471 changed the package
+    files between 141aa9f and revision C, so "141aa9f plus #6275" does not
+    reproduce the digests. The text must name the later main changes and leave
+    the digests as the identifier.
+    """
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for text in (manifest["calculation_source"], page):
+        assert "plus revision C (#6275)" not in text
+        assert "plus the revision C change (#6275)" not in text
+    assert "later main changes" in manifest["calculation_source"]
+    assert "later main changes, including the revision C change (#6275)" in page
+
+
+def test_table5_zero_axial_force_is_not_labelled_tension():
+    """Table 5 points 2 and 7 carry F = 0; they are neither tension nor compression."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    rows = re.findall(r"<tr><td>(\d)</td><td>([-\d,]+)</td><td>(\w+)</td>", page)
+    labels = {int(n): (force, label) for n, force, label in rows}
+    assert labels[2] == ("0", "none") and labels[7] == ("0", "none")
+    assert labels[0][1] == "compression" and labels[4][1] == "tension"
 
 
 def test_manifest_binds_delivered_bytes(tmp_path):

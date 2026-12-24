@@ -3,9 +3,14 @@
 ISO 8861:1998 "Shipbuilding - Engine-room ventilation in diesel-engined ships -
 Design requirements and basis of calculations". The method used here:
 
-* combustion air  q_c = sum(P * m_ad) / rho            (clause 6.2)
-* heat-removal air q_h = sum(Phi) / (rho * c * dT)     (clause 6.3)
-* total supply    q   = max(q_c + q_h, 1.5 * q_c)      (clause 6.4)
+* combustion air  q_c = q_dp + q_dg + q_b = sum(P * m_ad) / rho      (clause 5.2)
+* heat-evacuation air
+  q_h = max(sum(Phi) / (rho * c * dT) - [0.4 (q_dp + q_dg) + q_b], 0) (clause 5.3)
+* total supply    q   = max(q_c + q_h, 1.5 * q_c)                    (clause 5.1)
+
+q_dp and q_dg are the combustion airflows of the propulsion and generator
+engines and q_b that of boilers (``HeatSource.boiler``). The deduction credits
+the combustion air that also carries heat out of the room (issue #6274).
 
 Design basis values quoted by the standard: outside air 35 C, design rise
 dT = 12.5 K, rho = 1.13 kg/m3, c = 1.01 kJ/(kg K). The specific combustion air
@@ -39,6 +44,12 @@ class HeatSource:
     m_ad: float = 0.0  # kg/(kW s), combustion air demand
     generator_kwe: float = 0.0
     generator_eta: float = 1.0
+    boiler: bool = False  # combustion air deducted in full (q_b), not at 0.4
+
+    @property
+    def heat_credit_kg_s(self) -> float:
+        """Combustion air credited against heat evacuation, ISO 8861 cl. 5.3."""
+        return self.combustion_kg_s * (1.0 if self.boiler else 0.4)
 
     @property
     def generator_loss_kw(self) -> float:
@@ -67,6 +78,8 @@ class VentilationResult:
     cp: float = CP_AIR
     dt_design: float = DT_DESIGN
     per_source: dict = field(default_factory=dict)
+    q_heat_gross_m3s: float = 0.0  # sum(Phi) / (rho c dT) before the deduction
+    q_heat_deduction_m3s: float = 0.0  # 0.4 (q_dp + q_dg) + q_b
 
     @property
     def m_total_kg_s(self) -> float:
@@ -97,6 +110,8 @@ class VentilationResult:
             "heat_kw": self.heat_kw,
             "q_combustion_m3s": self.q_combustion_m3s,
             "q_heat_m3s": self.q_heat_m3s,
+            "q_heat_gross_m3s": self.q_heat_gross_m3s,
+            "q_heat_deduction_m3s": self.q_heat_deduction_m3s,
             "q_total_m3s": self.q_total_m3s,
             "governing": self.governing,
             "m_total_kg_s": self.m_total_kg_s,
@@ -115,12 +130,14 @@ def ventilation(sources: list[HeatSource], dt: float = DT_DESIGN, rho: float = R
         raise ValueError("dt, rho and cp must be positive")
     heat = sum(s.heat_kw for s in sources)
     qc = sum(s.combustion_kg_s for s in sources) / rho
-    qh = heat / (rho * cp * dt)
+    qh_gross = heat / (rho * cp * dt)
+    deduction = sum(s.heat_credit_kg_s for s in sources) / rho
+    qh = max(qh_gross - deduction, 0.0)
     q = max(qc + qh, 1.5 * qc)
     gov = "q_c + q_h" if qc + qh >= 1.5 * qc else "1.5 q_c"
     per = {s.name: {"heat_kw": s.heat_kw, "combustion_kg_s": s.combustion_kg_s,
                     "generator_loss_kw": s.generator_loss_kw} for s in sources}
-    return VentilationResult(sources, heat, qc, qh, q, gov, rho, cp, dt, per)
+    return VentilationResult(sources, heat, qc, qh, q, gov, rho, cp, dt, per, qh_gross, deduction)
 
 
 def typical_engine_room() -> list[HeatSource]:

@@ -49,8 +49,9 @@ The value and evidence above are placeholders that show the call, not a result.
 
 [`code-spread-40t.html`](../lifting/code-spread-40t.html) is built by
 `examples/code_sensitivity/padeye_spread.py`. The code values are unchanged from r1:
-DNVGL-ST-N001 (2016-06) gives a governing utilisation of 0.86366 (PASS) and DNV 2.7-3 (2011-05)
-gives 1.4358 (FAIL); the dynamic factor is the largest differing step.
+DNVGL-ST-N001 (2016-06) gives a governing utilisation of 0.8637 (PASS) and DNV 2.7-3 (2011-05)
+gives 1.436 (FAIL); the dynamic factor is the largest differing step. r5 prints every
+number to four significant figures (see the [number style](../lifting/code-spread-report.md#number-style)); no value changed.
 
 **r4: an elastic-plastic FEA comparison, with no code verdict.** An elastic-plastic MAPDL solve
 of the same half model, 1 mm mesh and pin contact, with a bilinear plate (yield 355 MPa as the case
@@ -60,7 +61,7 @@ load by force and then drives the pin 6 mm further in 150 substeps. All substeps
 load and every load over the last 1 mm of pin travel lie within 0.5 % of each other. On the 1 mm
 run the largest load is the last sample, at 6.5998 mm.
 
-| Quantity | N001 load 925.3 kN | 2.7-3 load 1260.5 kN |
+| Quantity | N001 load 925.3 kN | 2.7-3 load 1260 kN |
 |---|---|---|
 | Largest load on the curve P_L, 1 mm mesh (kN) | 1452 | 1452 |
 | Ratio 1.5 P / P_L, 1.5S = fy = 355 MPa | 0.956 | 1.302 |
@@ -105,7 +106,7 @@ elastic` re-solves the r3 linear ladder. Result files are not committed.
 r3 added a dimensioned sketch on page 1 (`padeye_fea.sketch_svg`, hand-written SVG) and the linear
 elastic FEA, kept on page 2 as a screen:
 
-| Quantity (pin contact, 1 mm mesh) | N001 load 925.3 kN | 2.7-3 load 1260.5 kN |
+| Quantity (pin contact, 1 mm mesh) | N001 load 925.3 kN | 2.7-3 load 1260 kN |
 |---|---|---|
 | Tear-out line Pm / Pm+Pb (MPa) | 277.1 / 470.4 | 345.5 / 556.1 |
 | Net section Pm / Pm+Pb (MPa) | 159.3 / 403.2 | 215.5 / 544.5 |
