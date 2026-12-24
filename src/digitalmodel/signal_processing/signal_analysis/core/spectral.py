@@ -98,12 +98,20 @@ class SpectralAnalyzer:
         pd.DataFrame
             Spectrum DataFrame
         """
+        # A NaN, infinite, zero or negative rate (or a timedelta64, which
+        # float() would read as its raw count) has no meaningful frequency
+        # axis; NaN would give NaN frequencies with finite magnitudes.
+        if isinstance(fs, np.timedelta64) or not 0 < float(fs) < np.inf:
+            raise ValueError(
+                f"Sampling rate must be positive and finite, got {fs!r}"
+            )
+
         # Detrend signal
         if detrend == 'mean':
             signal = signal - np.mean(signal)
         elif detrend == 'linear':
             signal = scipy.signal.detrend(signal)
-        
+
         # Compute FFT
         n = len(signal)
         fft = scipy.fftpack.fft(signal)
