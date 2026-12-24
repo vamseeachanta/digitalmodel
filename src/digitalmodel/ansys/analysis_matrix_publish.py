@@ -52,10 +52,11 @@ def _relation(package, baseline, resolver=None, *, review_sha256=None):
         from digitalmodel.ansys.analysis_pressure_observed import validate_pressure_observed_transition
         validate_pressure_observed_transition(package, baseline, resolver)
         return
-    # Route by the case that actually changed, not by any role elsewhere in
-    # the matrix: a retained replay or observation must not take ownership of
-    # a later change to a different case (issue 2125).
-    role = package['cases'][8].get('capture_role') if changed == [8] else None
+    # Route by the cases that actually changed, not by a role retained
+    # elsewhere in the matrix: an unchanged replay or observation at case 8
+    # must not take ownership of a later change to a different case (issue
+    # 2125). Each validator still refuses any other case changing with 8.
+    role = package['cases'][8].get('capture_role') if 8 in changed else None
     if role == 'diagnostic_replay':
         from digitalmodel.ansys.analysis_replay import validate_replay_transition
         validate_replay_transition(package, baseline, resolver, review_sha256=review_sha256)
