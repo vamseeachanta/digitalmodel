@@ -23,7 +23,7 @@ Issue: #5850. Gap issue: #6494. Checked 23 Dec 2026. Public source only. This no
 | R05 | 1/6.3 | portable C-II extinguishers by server-space floor area | <250: 1; >250: 2; >1600: 4; >2500: 6; >3500: 8 | m2 | `power/datacenter/abs_fire_safety.py` | #6494 |
 | R06 | 1/6.4 | maximum distance from any point to a manual call point | 20 | m | `power/datacenter/abs_fire_safety.py` | #6494 |
 | R07 | 1/7 | low-flashpoint fuel tank capacity share of deadweight that triggers IGC stability criteria | 40 | percent | `power/datacenter/abs_notation_survey.py` | #6494 |
-| R08 | 1/9 ii | emergency source takes load after loss of main power within | 45 | s | `power/datacenter/abs_emergency_bilge.py` | #6494 |
+| R08 | 1/9 ii, 2/17 | emergency source takes load after loss of main power within (offshore units; barges on shore power through 2/17; not under 2/21) | 45 | s | `power/datacenter/abs_emergency_bilge.py` | #6494 |
 | R09 | 1/9 iii | emergency power duration, offshore unit on external power | 18 | h | `power/datacenter/abs_emergency_bilge.py` | #6494 |
 | R10 | 2/16, 2/17 | emergency power duration, barge within 5 NM of shore | 6 | h | `power/datacenter/abs_emergency_bilge.py` | #6494 |
 | R11 | 2/21.2 | self-contained emergency supply, jetty-moored barge | 1 | h | `power/datacenter/abs_emergency_bilge.py` | #6494 |
@@ -47,6 +47,7 @@ Table 1. Clauses of the ABS data-centre requirements (October 2026) and the digi
 
 ## Notes
 
+- R08: 2/21 replaces 2/12 to 2/19 for a jetty-moored barge, so the 45 s takeover limit does not apply there; 2/21.2 sets only the 1 h supply. For a barge within 5 NM that is not on shore power (2/16), the emergency source follows Barge Rules 3-5-2/9, which this note has not read; the screen still applies 45 s to `barge_near_shore` when a takeover time is given.
 - R17: `mudmat_bearing_capacity` takes width and length. To apply 2/22 the caller has to cut the bearing area by 20 %. #6494 asks for an explicit input.
 - N01 to N03: `thermal/datacenter.py` holds the ASHRAE inlet ranges, `thermal/liquid_cooling.py` the coolant energy balance and `thermal/iso8861.py` the engine-room ventilation method. These are owner or industry criteria, not ABS class figures.
 - The related AIC-09 note (PR #5874) could not get the document on 22 Dec. The Rule Manager reader served it on 23 Dec.
