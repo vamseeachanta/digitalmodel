@@ -8,8 +8,8 @@ Choose the quantity needed before processing a record. The response-spectrum
 workflow produces ground kinematics. Use `integrate_sdof` separately for linear
 relative oscillator motion, and `elastic_response_spectrum` for its peak over a
 set of periods (it refuses a time step above T/10). `intensity_measures` gives
-PGA, Arias intensity, CAV and D5-95. The elastic layer model returns a scalar
-amplification.
+PGA, Arias intensity, CAV and D5-95, and `housner_spectrum_intensity` gives
+Housner SI. The elastic layer model returns a scalar amplification.
 
 ## 2. Inputs and outputs
 
@@ -32,10 +32,11 @@ amplification.
 | `router` | Preprocessing configuration to CSV, HTML and screening metadata | [src/digitalmodel/seismic/response_spectrum/workflow.py:L16-L47] |
 | `SDOFResult` | Time, relative motion and absolute acceleration in SI | [src/digitalmodel/seismic/sdof.py:L37-L50] |
 | `integrate_sdof` | Uniform time, ground acceleration, period and oscillator settings to motion history | [src/digitalmodel/seismic/sdof.py:L53-L162] |
-| `ResponseSpectrum` | Periods (s), damping ratio, SD (m), PSV (m/s), PSA and SA (m/s²) | [src/digitalmodel/seismic/spectrum.py:L38-L47] |
-| `elastic_response_spectrum` | Uniform record, periods and damping ratio to elastic spectrum | [src/digitalmodel/seismic/spectrum.py:L50-L100] |
-| `IntensityMeasures` | PGA (m/s²), Arias intensity and CAV (m/s), D5-95 (s) | [src/digitalmodel/seismic/spectrum.py:L120-L127] |
-| `intensity_measures` | Record and gravity to peak, cumulative and duration measures | [src/digitalmodel/seismic/spectrum.py:L130-L164] |
+| `ResponseSpectrum` | Periods (s), damping ratio, SD (m), PSV (m/s), PSA and SA (m/s²) | [src/digitalmodel/seismic/spectrum.py:L45-L54] |
+| `elastic_response_spectrum` | Uniform record, periods and damping ratio to elastic spectrum | [src/digitalmodel/seismic/spectrum.py:L57-L107] |
+| `IntensityMeasures` | PGA (m/s²), Arias intensity and CAV (m/s), D5-95 (s) | [src/digitalmodel/seismic/spectrum.py:L127-L134] |
+| `intensity_measures` | Record and gravity to peak, cumulative and duration measures | [src/digitalmodel/seismic/spectrum.py:L137-L171] |
+| `housner_spectrum_intensity` | Record and damping ratio to Housner SI (m), PSV integrated over 0.1–2.5 s | [src/digitalmodel/seismic/spectrum.py:L174-L207] |
 
 Table 1. Public definitions and their implementation.
 
