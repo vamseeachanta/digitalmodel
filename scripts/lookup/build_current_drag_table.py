@@ -15,6 +15,7 @@ import argparse
 import json
 import math
 import random
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -71,7 +72,7 @@ def _timing(table, n=2000, seed=218):
            "points_across_regime_boundary": sum(1 for r in res if r.flag_boundary)}
     for col in ("f_N_per_m", "Cd"):
         errs = sorted(abs(r.values[col] - d[col]) / d[col] for r, d in zip(res, direct))
-        out[f"rel_error_{col}_median"] = errs[len(errs) // 2]
+        out[f"rel_error_{col}_median"] = statistics.median(errs)
         out[f"rel_error_{col}_p99"] = errs[int(0.99 * (len(errs) - 1))]
         out[f"rel_error_{col}_max"] = errs[-1]
     return out

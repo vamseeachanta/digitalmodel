@@ -45,11 +45,12 @@ Invariants on every cell of ``drag``:
 3. drag / V^2 is the same along every V line (fixed C_DS): drag rises with V^2;
 4. drag / D is the same along every D line (k/D, and so C_DS, fixed);
 5. drag / rho is the same along every rho line;
-6. V = 0 gives no drag (the ratio columns are NaN there);
-7. C_DS does not fall as k/D rises (a rougher surface never lowers C_DS);
-8. C_DS lies between the smooth and rough values 0.65 and 1.05;
-9. the Reynolds number does not fall as V or D rises;
-10. the module's Reynolds check agrees with ``reynolds_number`` and its flag
+6. the ratio columns equal this row's drag / V^2, / D and / rho;
+7. V = 0 gives no drag (the ratio columns are NaN there);
+8. C_DS does not fall as k/D rises (a rougher surface never lowers C_DS);
+9. C_DS lies between the smooth and rough values 0.65 and 1.05;
+10. the Reynolds number does not fall as V or D rises;
+11. the module's Reynolds check agrees with ``reynolds_number`` and its flag
     equals Re > 1e6.
 
 Invariants on every cell of ``regime``: no NaN; Re rises with V and D and falls
@@ -191,6 +192,10 @@ def build_table(
     else:
         table = sweep(regime_cell, g, {}, flags=("post_critical",), refine=refine,
                       axis_scale=scale, max_cells=max_cells)
+        # The module's own flag is a flag, not a number to interpolate. It is
+        # registered after the sweep so that it does not drive refinement.
+        table.outputs = [c for c in table.outputs if c != "module_post_critical"]
+        table.flags = ["post_critical", "module_post_critical"]
         units = {"V": "m/s", "D": "m", "nu": "m2/s", "Re": "-"}
         extra = {}
     table.meta.update({"table": name, "function": _FUNCTIONS[name], "re_min": RE_MIN,
@@ -211,6 +216,19 @@ def _same(a: float, b: float, rel: float = SCALE_REL_TOL) -> bool:
     return abs(a - b) <= rel * max(abs(a), abs(b))
 
 
+def _ratios_match_drag(r: Mapping) -> bool:
+    """The cached ratio columns are the drag of this row divided by V^2, D and rho.
+
+    The three "constant along an axis" checks compare these columns, so without
+    this rule a changed drag with stale ratios would pass them.
+    """
+    V, f = r["V"], r["f_N_per_m"]
+    if V == 0.0:
+        return all(math.isnan(r[c]) for c in ("f_over_V2", "f_over_D", "f_over_rho"))
+    return (_same(r["f_over_V2"], f / (V * V)) and _same(r["f_over_D"], f / r["D"])
+            and _same(r["f_over_rho"], f / r["rho"]))
+
+
 def invariants(name: str) -> list:
     """The declared invariants of table ``name``."""
     if name == "drag":
@@ -223,6 +241,9 @@ def invariants(name: str) -> list:
                     name="drag / D constant in D"),
             MaxJump("f_over_rho", "rho", SCALE_REL_TOL, scale="f_over_rho",
                     name="drag / rho constant in rho"),
+            RowRule("ratio columns = drag / V^2, D, rho", _ratios_match_drag,
+                    lambda r: f"{r['f_N_per_m']!r} {r['f_over_V2']!r} {r['f_over_D']!r} "
+                              f"{r['f_over_rho']!r}"),
             RowRule("V = 0 gives no drag", lambda r: r["V"] != 0.0 or r["f_N_per_m"] == 0.0,
                     lambda r: repr(r["f_N_per_m"])),
             Monotone("Cd", "k_over_D", "non_decreasing", name="Cd non-decreasing in k/D"),
@@ -266,4 +287,36 @@ def lookup_drag(table: Table, outputs: Optional[Sequence[str]] = None,
         if not math.isfinite(v):
             raise ValueError(f"{a} must be finite, got {point[a]!r}")
         clean[a] = v
-    return lookup(table, clean, outputs)
+    result = lookup(table, clean, outputs)
+    v_axis = table.axes.get("V", [])
+    if len(v_axis) > 1 and v_axis[0] == 0.0 and 0.0 < clean.get("V", 0.0) < v_axis[1]:
+        _first_speed_interval(table, clean, result)
+    return result
+
+
+# Power of V in each column; Cd and drag / V^2 do not depend on V.
+_V_SCALED = {"f_N_per_m": 2, "f_over_D": 2, "f_over_rho": 2}
+
+
+def _first_speed_interval(table: Table, point: dict, result: LookupResult) -> None:
+    """Replace the linear-from-zero values in the first speed interval.
+
+    Between V = 0 and the first non-zero node V1 a straight line from zero
+    gives V1 / V times the drag. Drag is quadratic in V at a fixed cell, so
+    the drag here is the lookup at V1 times (V / V1) ** 2. The columns
+    drag / D and drag / rho scale the same way; Cd and drag / V^2 are taken at
+    V1 (at V = 0 they are 0 or NaN). Re is linear in V, so its straight line is
+    already exact and is kept.
+    """
+    v1 = table.axes["V"][1]
+    at_v1 = lookup(table, {**point, "V": v1}, list(result.values))
+    s = point["V"] / v1
+    for c in result.values:
+        if c in _V_SCALED:
+            result.values[c] = at_v1.values[c] * s ** _V_SCALED[c]
+        elif c in ("Cd", "f_over_V2"):
+            result.values[c] = at_v1.values[c]
+    for f in at_v1.flag_boundary:
+        if f not in result.flag_boundary:
+            result.flag_boundary.append(f)
+            result.flags.pop(f, None)

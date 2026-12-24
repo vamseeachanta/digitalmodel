@@ -23,10 +23,17 @@ the table flag at all 15. Six hand calculations agree with the table.
   depends on the Reynolds number. A smooth cylinder in the subcritical range can have a higher Cd
   than this, so supply a coefficient for that flow, as the Deckhand tool advises. A lookup whose
   cell straddles the boundary lists `post_critical` in `flag_boundary` and is not `trusted`.
-* **Accuracy.** Over 2,000 random points (seed 218), the interpolated drag differs from a direct
-  call by a median of 0.10 % and at most 0.15 %. Nearly all of that comes from the V^2 term
-  between V nodes; D and rho are exactly linear. Cd differs by at most 0.02 %. One lookup takes
-  about 91 µs and one direct call about 8 µs, so the table is for reading and review, not for
+* **Below the first speed node (0 < V < 0.01 m/s).** A straight line from V = 0 would give
+  0.01 / V times the drag (twice the drag at 0.005 m/s). `lookup_drag` instead takes the
+  lookup at V = 0.01 m/s and scales drag, drag / D and drag / rho by (V / 0.01)^2, so drag
+  follows V^2 there. At k/D 1e-3, D 1 m and rho 1025 kg/m3 the drag at 0.005 m/s is
+  435.625 x 0.005^2 = 0.010890625 N/m. The plain `digitalmodel.lookup.lookup` does not apply
+  this correction.
+* **Accuracy.** Over 2,000 random points (seed 218; k/D 1e-6 to 0.1, V 0.01 to 10 m/s and D
+  0.001 to 50 m log-uniform, rho 900 to 1100 kg/m3 uniform), the interpolated drag differs from
+  a direct call by a median of 0.10 % and at most 0.15 %. Nearly all of that comes from the V^2
+  term between V nodes; D and rho are exactly linear. Cd differs by at most 0.02 %. One lookup takes
+  about 67 µs and one direct call about 7.5 µs, so the table is for reading and review, not for
   speed.
 * **Another viscosity.** Use the `regime` table, or compute Re = V D / nu. The drag does not
   depend on nu.
@@ -40,9 +47,13 @@ the table flag at all 15. Six hand calculations agree with the table.
     `current_loads.codes.dnv_cd_reynolds_check`. These are the functions the Deckhand tool ports
     (its `portedFrom`).
   * `regime`: `current_loads.loads.reynolds_number` at the cell viscosity, the flag Re > 1e6 (the
-    register key `dnv.cd.steady_reynolds_min`), and the module's own check for comparison.
+    register key `dnv.cd.steady_reynolds_min`), and the module's own check for comparison. Both
+    are flags (`post_critical` and `module_post_critical`): a lookup whose cell straddles either
+    lists it in `flag_boundary` and is not `trusted`, and neither is interpolated as a number.
+    Only `post_critical` drives refinement.
 * `scripts/lookup/build_current_drag_table.py` builds the tables and writes `summary.json` in
-  this folder. The tables (CSV 63 MB, Parquet 4.8 MB, meta JSON) and the full violation list go
+  this folder. The tables (CSV 63.2 MB `drag` + 5.8 MB `regime`, 69,018,159 bytes; Parquet
+  4.8 MB + 0.29 MB, 5,107,792 bytes; meta JSON) and the full violation list go
   to `reports/lookup/current_drag/`, which git ignores.
 * `tests/lookup/test_current_drag_lookup.py` covers small grids, the hand checks, the Deckhand
   cells, unusual inputs, a check that the invariants can fail, and a rebuild against
@@ -57,7 +68,7 @@ The sweep tool (`digitalmodel.lookup.table`, `digitalmodel.lookup.invariants`) i
 | `drag` | k/D 0-0.1; V 0-10 m/s; D 0.001-50 m; rho 900, 1025, 1100 kg/m3 | 14 x 104 x 21 x 3 = 91,728 | 56 x 104 x 21 x 3 = 366,912 (3 passes, not capped) |
 | `regime` | V 0.01-10 m/s; D 0.001-50 m; nu 5e-7 to 5e-6 m2/s | 10 x 11 x 5 = 550 | 71 x 65 x 13 = 59,995 (3 passes, stopped at the 60,000 cap) |
 
-Table 1: Sweep definition. Building both tables takes about 13 s.
+Table 1: Sweep definition. Building both tables takes about 11 s (timings vary from run to run).
 
 * **Ranges.** The module requires only D, Cd, rho and nu > 0 and V, k/D >= 0. The axes use the
   input limits of the Deckhand tool, so the two can be compared.
@@ -85,12 +96,14 @@ Table 1: Sweep definition. Building both tables takes about 13 s.
 4. Drag / D is the same along every D line, at fixed k/D and so fixed C_DS: the force scales with
    the diameter.
 5. Drag / rho is the same along every rho line.
-6. V = 0 gives no drag.
-7. Cd does not fall as k/D rises: a rougher surface never lowers the coefficient. This is checked
+6. The three ratio columns behind invariants 3 to 5 equal this cell's drag divided by V^2, D and
+   rho, to a relative 1e-12 (NaN at V = 0). Without it a wrong drag with stale ratios would pass.
+7. V = 0 gives no drag.
+8. Cd does not fall as k/D rises: a rougher surface never lowers the coefficient. This is checked
    in every cell, post-critical or not, because C_DS does not depend on Re.
-8. Cd lies between 0.65 and 1.05.
-9. Re does not fall as V or D rises.
-10. The module's Reynolds check equals `reynolds_number`, and its flag equals Re > 1e6.
+9. Cd lies between 0.65 and 1.05.
+10. Re does not fall as V or D rises.
+11. The module's Reynolds check equals `reynolds_number`, and its flag equals Re > 1e6.
 
 `regime`: no NaN; Re rises with V and D and falls with nu; Re nu / (V D) = 1; and at the module
 viscosity, the module's flag equals the table flag.
@@ -101,7 +114,8 @@ viscosity, the module's flag equals the table flag.
 | `regime` | 0 | 55,380 to 59,995 per invariant |
 
 Table 2: Invariant breaks. The base grids also have none. A test sets one cell wrong and confirms
-that invariants 3, 4, 5, 7 and 8 then report it.
+that invariants 3, 4, 5, 8 and 9 then report it, and another changes only the drag and confirms
+that invariant 6 reports it.
 
 **Viscosity in the module's check (not a fault).** `dnv_cd_reynolds_check` always uses
 NU_SEAWATER = 1.19e-6 m2/s, as its docstring says. At any other viscosity its flag can differ

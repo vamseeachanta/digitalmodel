@@ -6,8 +6,8 @@
  "cells_base_total": 92278,
  "violations_total": 0,
  "build_seconds": {
-  "base": 1.0314683000324294,
-  "refined": 12.973340599972289
+  "base": 0.966079228091985,
+  "refined": 11.074536165688187
  },
  "tables": {
   "drag": {
@@ -56,6 +56,7 @@
      "drag / V^2 constant in V": 359856,
      "drag / D constant in D": 346080,
      "drag / rho constant in rho": 242256,
+     "ratio columns = drag / V^2, D, rho": 366912,
      "V = 0 gives no drag": 366912,
      "Cd non-decreasing in k/D": 360360,
      "0.65 <= Cd <= 1.05": 366912,
@@ -68,16 +69,16 @@
     "post_critical_cells": 114912,
     "file_bytes": {
      "csv": 63182410,
-     "meta": 3890,
+     "meta": 3660,
      "parquet": 4814171
     }
    },
    "timing": {
     "points": 2000,
-    "lookup_us": 90.77899999101646,
-    "direct_call_us": 7.98525000573136,
+    "lookup_us": 67.44275544770062,
+    "direct_call_us": 7.504071108996868,
     "points_across_regime_boundary": 92,
-    "rel_error_f_N_per_m_median": 0.0010222192336998433,
+    "rel_error_f_N_per_m_median": 0.001021988062777428,
     "rel_error_f_N_per_m_p99": 0.0014728630622865412,
     "rel_error_f_N_per_m_max": 0.0014734636760149477,
     "rel_error_Cd_median": 2.1147105230955362e-16,
@@ -131,9 +132,9 @@
     "violating_cells": 0,
     "post_critical_cells": 19456,
     "file_bytes": {
-     "csv": 5835600,
-     "meta": 3798,
-     "parquet": 294064
+     "csv": 5835749,
+     "meta": 3613,
+     "parquet": 293621
     }
    }
   }

@@ -16,7 +16,7 @@ import pytest
 
 from digitalmodel.current_loads.codes import dnv_cd_steady
 from digitalmodel.current_loads.loads import NU_SEAWATER, drag_per_metre, reynolds_number
-from digitalmodel.lookup import check
+from digitalmodel.lookup import check, lookup
 from digitalmodel.lookup import current_drag as cdl
 
 DATA = Path(__file__).parent / "data" / "current_drag_deckhand_cells.json"
@@ -56,6 +56,92 @@ def test_invariants_catch_a_broken_cell():
     for name in ("drag / V^2 constant in V", "drag / D constant in D",
                  "drag / rho constant in rho", "Cd non-decreasing in k/D", "0.65 <= Cd <= 1.05"):
         assert counts[name] > 0, name
+
+
+def test_invariants_catch_a_changed_drag_with_stale_ratios():
+    """A wrong drag fails even when the cached ratio columns are left as they were."""
+    t = _small("drag")
+    row = _row(t, {"k_over_D": 1e-3, "V": 2.0, "D": 1.0, "rho": 1025.0})
+    assert row["f_N_per_m"] == pytest.approx(1742.5, rel=1e-12)  # 0.5 * 1025 * 0.85 * 1 * 4
+    row["f_N_per_m"] *= 1.001  # 1744.2425 N/m; drag / V^2 is now 436.060625, cached 435.625
+    report = check(t, cdl.invariants("drag"))
+    assert not report.ok
+    assert report.counts()["ratio columns = drag / V^2, D, rho"] == 1
+
+
+def test_invariants_catch_a_nan_ratio_in_a_moving_cell():
+    t = _small("drag")
+    _row(t, {"k_over_D": 1e-3, "V": 2.0, "D": 1.0, "rho": 1025.0})["f_over_D"] = math.nan
+    assert check(t, cdl.invariants("drag")).counts()["ratio columns = drag / V^2, D, rho"] == 1
+
+
+FIRST_V = {"k_over_D": [1e-3], "V": [0.0, 0.01, 0.02], "D": [1.0], "rho": [1025.0]}
+
+
+@pytest.mark.parametrize("v", [0.005, np.float32(0.005), 0.0001, 0.0099])
+def test_first_speed_interval_uses_v_squared(v):
+    """0 < V < first node: drag = 0.5 rho Cd D V^2, not a straight line from zero."""
+    t = cdl.build_table("drag", FIRST_V, refine=False)
+    r = cdl.lookup_drag(t, k_over_D=1e-3, V=v, D=1.0, rho=1025.0)
+    direct = cdl.drag_cell(1e-3, float(v), 1.0, 1025.0)
+    for c in ("Cd", "f_N_per_m", "Re", "f_over_V2", "f_over_D", "f_over_rho"):
+        assert r.values[c] == pytest.approx(direct[c], rel=1e-12, abs=0), c
+    assert r.trusted
+
+
+def test_first_speed_interval_midpoint_numbers():
+    t = cdl.build_table("drag", FIRST_V, refine=False)
+    r = cdl.lookup_drag(t, k_over_D=1e-3, V=0.005, D=1.0, rho=1025.0)
+    # 0.5 * 1025 * 0.85 * 1 = 435.625; times 0.005^2 = 0.010890625 N/m
+    # (a straight line from zero gave 0.02178125, twice this).
+    assert r.values["f_N_per_m"] == pytest.approx(0.010890625, rel=1e-12, abs=0)
+    assert r.values["f_over_V2"] == pytest.approx(435.625, rel=1e-12, abs=0)
+    assert r.values["f_over_rho"] == pytest.approx(0.010890625 / 1025.0, rel=1e-12, abs=0)
+    only = cdl.lookup_drag(t, ["f_N_per_m"], k_over_D=1e-3, V=0.005, D=1.0, rho=1025.0)
+    assert list(only.values) == ["f_N_per_m"]
+    assert only.values["f_N_per_m"] == r.values["f_N_per_m"]
+    # The end nodes are unchanged: V = 0 gives no drag, V = 0.01 is the node row.
+    zero = cdl.lookup_drag(t, k_over_D=1e-3, V=0.0, D=1.0, rho=1025.0)
+    assert zero.values["f_N_per_m"] == 0.0 and math.isnan(zero.values["f_over_V2"])
+    node = cdl.lookup_drag(t, k_over_D=1e-3, V=np.int32(0) + 0.01, D=np.int32(1), rho=1025)
+    assert node.values["f_N_per_m"] == _row(t, {"k_over_D": 1e-3, "V": 0.01, "D": 1.0,
+                                                "rho": 1025.0})["f_N_per_m"]
+
+
+def test_first_speed_interval_keeps_a_straddled_boundary():
+    """Interpolating from the V1 corners still reports a cell that crosses Re = 1e6."""
+    t = cdl.build_table("drag", {"k_over_D": [1e-3], "V": [0.0, 1.0], "D": [1.0, 2.0],
+                                 "rho": [1025.0]}, refine=False)
+    r = cdl.lookup_drag(t, k_over_D=1e-3, V=0.5, D=1.5, rho=1025.0)
+    assert r.flag_boundary == ["post_critical"] and not r.trusted
+    assert "post_critical" not in r.flags
+
+
+def test_regime_module_flag_is_a_flag():
+    """Crossing the module cutoff alone (Re 1e6 at 1.19e-6) makes a lookup untrusted."""
+    t = cdl.build_table("regime", {"V": [1.0, 1.25], "D": [1.0], "nu": [1.8e-6]}, refine=False)
+    assert t.flags == ["post_critical", "module_post_critical"]
+    assert "module_post_critical" not in t.outputs
+    # Module Re 1.0 / 1.19e-6 = 840,336 and 1.25 / 1.19e-6 = 1,050,420: the module flag
+    # flips. At nu 1.8e-6, Re = 555,556 and 694,444: the cell flag does not.
+    assert [r["module_post_critical"] for r in t] == [False, True]
+    assert [r["post_critical"] for r in t] == [False, False]
+    r = lookup(t, {"V": 1.1895, "D": 1.0, "nu": 1.8e-6})
+    assert r.flag_boundary == ["module_post_critical"] and not r.trusted
+    assert r.flags == {"post_critical": False}
+    assert "module_post_critical" not in r.values
+    node = lookup(t, {"V": 1.0, "D": 1.0, "nu": 1.8e-6})
+    assert node.trusted and node.flags == {"post_critical": False, "module_post_critical": False}
+    assert check(t, cdl.invariants("regime")).ok
+
+
+def test_regime_lookup_at_the_review_point():
+    p = {"V": 1.1895, "D": 1.0, "nu": 1.8e-6}
+    r = lookup(cdl.build_table("regime"), p)
+    assert cdl.regime_cell(**p)["module_post_critical"] is False  # 999,580 < 1e6
+    assert "module_post_critical" not in r.values
+    # The cell straddles the module cutoff at V = 1.19 (D = 1), so it is not trusted.
+    assert r.flag_boundary == ["module_post_critical"] and not r.trusted
 
 
 # Hand calculations (README, section "Hand checks").
