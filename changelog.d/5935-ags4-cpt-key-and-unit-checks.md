@@ -12,4 +12,6 @@
   bytes, bool, array with dimensions, or NumPy date or duration) is refused. A
   NumPy date or duration in a numeric cell is refused, a group that repeats a
   heading is refused, and pandas NA in SCPT_PWP2 or SCPG_CAR is a missing value.
+  `read_ags4_cpt` asks python-ags4 not to rename repeated headings, so a file
+  that repeats SCPG_CAR (or any SCPG or SCPT heading) is refused as well.
   No published number changes.
