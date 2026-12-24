@@ -9,25 +9,25 @@
   "fixed_free": [
     {
       "euler_reference_load": 616850.2751,
-      "euler_relative_error": 0.007522327377,
+      "euler_relative_error": 0.007522327358,
       "first_critical_load": 621490.4248,
       "num_elements": 1
     },
     {
       "euler_reference_load": 616850.2751,
-      "euler_relative_error": 0.0005121405425,
+      "euler_relative_error": 0.0005121404865,
       "first_critical_load": 617166.1891,
       "num_elements": 2
     },
     {
       "euler_reference_load": 616850.2751,
-      "euler_relative_error": 3.276608563e-05,
+      "euler_relative_error": 3.276597388e-05,
       "first_critical_load": 616870.4868,
       "num_elements": 4
     },
     {
       "euler_reference_load": 616850.2751,
-      "euler_relative_error": 2.060211918e-06,
+      "euler_relative_error": 2.060143363e-06,
       "first_critical_load": 616851.5459,
       "num_elements": 8
     }
@@ -57,25 +57,25 @@
   "pinned_pinned": [
     {
       "euler_reference_load": 2467401.1,
-      "euler_relative_error": 0.2158542037,
+      "euler_relative_error": 0.2158542038,
       "first_critical_load": 3000000.0,
       "num_elements": 1
     },
     {
       "euler_reference_load": 2467401.1,
-      "euler_relative_error": 0.007522327377,
+      "euler_relative_error": 0.00752232744,
       "first_critical_load": 2485961.699,
       "num_elements": 2
     },
     {
       "euler_reference_load": 2467401.1,
-      "euler_relative_error": 0.0005121405425,
+      "euler_relative_error": 0.0005121404866,
       "first_critical_load": 2468664.756,
       "num_elements": 4
     },
     {
       "euler_reference_load": 2467401.1,
-      "euler_relative_error": 3.276608541e-05,
+      "euler_relative_error": 3.276605494e-05,
       "first_critical_load": 2467481.947,
       "num_elements": 8
     }
