@@ -20,10 +20,13 @@ CHANGES = [{
 }, {
     "revision": "B", "date": "2026-12-20",
     "change": "A design factor shown beside its minimum (Table 4 and the summary) now carries the digits that separate it from that minimum, so a factor of 1.0996 against 1.10 reads 1.0996, not 1.100, beside a failed check (PRO-122). No calculated number or pass result changed, and every design factor of this example reads as in revision A.",
+}, {
+    "revision": "C", "date": "2026-12-23",
+    "change": "The inventory in section 4 and the source hashes now include api_5c3_collapse.py, added to the package after revision B, with every symbol marked NOT_EVALUATED; design_envelope.py now cites ISO/TR 10400:2007. No calculated number or pass result changed.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
-    "tubing_design.py", "sucker_rod.py",
+    "tubing_design.py", "sucker_rod.py", "api_5c3_collapse.py",
 )] + [
     "scripts/reports/build_well_tubulars_module_report.py",
     "tests/reporting/test_well_tubulars_module_report.py",
@@ -104,6 +107,22 @@ INVENTORY = {
         "sucker_rod": "Rod product builder. NOT_EVALUATED.",
         "RodTaperSection": "Taper section record. NOT_EVALUATED.",
         "rod_string_goodman": "Goodman check over a tapered string. NOT_EVALUATED.",
+    },
+    "api_5c3_collapse.py": {
+        "formula_factors": "Collapse formula factors A, B, C from yield [psi]. NOT_EVALUATED.",
+        "transition_factors": "Transition collapse factors F, G from yield and A, B. NOT_EVALUATED.",
+        "yield_collapse_pressure": "Yield-strength collapse pressure [psi]. NOT_EVALUATED.",
+        "plastic_collapse_pressure": "Plastic collapse pressure [psi]. NOT_EVALUATED.",
+        "transition_collapse_pressure": "Transition collapse pressure [psi]. NOT_EVALUATED.",
+        "elastic_collapse_pressure": "Elastic collapse pressure [psi]. NOT_EVALUATED.",
+        "collapse_regime_limits": "D/t limits between the collapse regimes. NOT_EVALUATED.",
+        "collapse_pressure_from_factors": "Collapse pressure [psi] and regime for given factors. NOT_EVALUATED.",
+        "pipe_end_areas": "Areas inside the outside and inside diameters. NOT_EVALUATED.",
+        "axial_stress_from_effective_tension": "Axial wall stress from effective tension. NOT_EVALUATED.",
+        "axial_stress_equivalent_yield": "Yield of the axial stress equivalent grade. NOT_EVALUATED.",
+        "equivalent_external_pressure": "Equivalent external pressure with internal pressure. NOT_EVALUATED.",
+        "burst_pressure": "Internal yield pressure with wall tolerance. NOT_EVALUATED.",
+        "fluid_column_pressure": "Pressure at the foot of a fluid column. NOT_EVALUATED.",
     },
 }
 
