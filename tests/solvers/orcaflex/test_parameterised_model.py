@@ -316,3 +316,94 @@ def test_report_cli(tmp_path):
 def test_ambiguous_tables_are_refused(text, message):
     with pytest.raises(ModelTextError, match=message):
         extract(parse_model_text(text))
+
+
+BUOY_MODEL = """\
+Environment:
+  WaterDepth: 100
+6DBuoys:
+  - Name: Float
+    BuoyType: Lumped buoy
+    Connection: Fixed
+    DegreesOfFreedomInStatics: All
+    InitialPosition: [0, 0, -20]
+    InitialAttitude: [0, 0, 0]
+    Mass: 5.5
+    MomentsOfInertia: [10, 10, 12]
+    CentreOfMass: [0, 0, 0.5]
+    Volume: 8
+    Height: 2
+    DragArea: [3, 3, 4]
+    AddedMassCoefficient: [1, 1, 1]
+    Pen: [1, Solid, Yellow]
+    VertexX, VertexY, VertexZ:
+      - [0, 0, 0]
+      - [1, 0, 0]
+Lines:
+  - Name: L
+    LineType, Length:
+      - [A, 10]
+"""
+
+
+def test_6d_buoys_are_in_the_spec():
+    model = parse_model_text(BUOY_MODEL)
+    ext = extract(model)
+    buoy = ext.spec["buoys_6d"]["Float"]
+    assert buoy["buoy_type"] == "Lumped buoy"
+    assert buoy["mass"] == 5.5
+    assert buoy["moments_of_inertia"] == [10, 10, 12]
+    assert buoy["volume"] == 8
+    assert buoy["drag_area"] == [3, 3, 4]
+    assert buoy["added_mass_coefficient"] == [1, 1, 1]
+    cov = ext.coverage["6DBuoys"]
+    assert (cov.objects, cov.keys, cov.keys_in_spec) == (1, 14, 12)
+    assert cov.residual == {"Pen": 1, "VertexX, VertexY, VertexZ": 1}
+    assert "6DBuoys" not in ext.out_of_scope_sections
+    assert verify_round_trip(model).ok
+
+
+def test_edited_6d_buoy_reaches_model_text():
+    model = parse_model_text(BUOY_MODEL)
+    spec = extract(model).spec
+    spec["buoys_6d"]["Float"]["mass"] = 7.25
+    spec["buoys_6d"]["Float"]["initial_position"] = [5, 0, -30]
+    new = parse_model_text(render(model, spec))
+    buoy = new.data["6DBuoys"][0]
+    assert (buoy["Mass"], buoy["InitialPosition"]) == (7.25, [5, 0, -30])
+    assert list(buoy) == list(model.data["6DBuoys"][0])
+    # A key absent from the base is refused, not inserted.
+    spec["buoys_6d"]["Float"]["munk_moment_coefficient"] = 1
+    with pytest.raises(SpecApplicationError, match="not present in the base"):
+        apply_spec(model, spec)
+
+
+def test_name_keyed_6d_buoys_round_trip():
+    text = "6DBuoys:\n  New: B\n  B:\n    Mass: 2\n    Volume: 3\n  C:\n"
+    model = parse_model_text(text)
+    ext = extract(model)
+    assert ext.spec["buoys_6d"] == {"B": {"mass": 2, "volume": 3}, "C": {}}
+    assert ext.coverage["6DBuoys"].residual == {"<operation New>": 1}
+    assert verify_round_trip(model).ok
+
+
+def test_repository_6d_buoys_round_trip():
+    model = load_model(REPO / "docs/domains/orcaflex/reference/monolithic/v_NF_SZ_PLET_MM.yml")
+    result = verify_round_trip(model)
+    assert result.ok
+    buoys = result.extraction.spec["buoys_6d"]
+    assert len(buoys) == result.extraction.coverage["6DBuoys"].objects
+    assert sum("mass" in buoy for buoy in buoys.values()) > 0
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        ("6DBuoys: 5\n", "neither a list nor a name-keyed mapping"),
+        ("6DBuoys:\n  - Mass: 1\n", "has no Name"),
+        ("6DBuoys:\n  - Name: B\n  - Name: B\n", "duplicate object name"),
+    ],
+)
+def test_malformed_6d_buoys_are_refused(text, message):
+    with pytest.raises(ModelTextError, match=message):
+        extract(parse_model_text(text))

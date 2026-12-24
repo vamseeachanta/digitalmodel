@@ -11,7 +11,7 @@ An OrcaFlex text model is split into two parts:
 
 * the **spec**: a small, named set of engineering parameters for the object
   types in scope (environment and its wave trains and currents, line types,
-  vessels, lines). Objects are keyed by their OrcaFlex ``Name``;
+  vessels, 6D buoys, lines). Objects are keyed by their OrcaFlex ``Name``;
 * the **base model**: the parsed source model. It carries everything the
   spec does not represent. The keys it carries are reported as the
   **residual**, by object type and key, so schema coverage is measured
@@ -377,6 +377,52 @@ VESSEL_SCOPE = ObjectScope(
     }
 )
 
+# 6D buoys: placement, mass and hydrodynamic properties. Wire-frame drawing
+# tables, stacked-buoy cylinders, wings, supports and applied loads stay residual.
+BUOY_6D_SCOPE = ObjectScope(
+    scalars={
+        "BuoyType": "buoy_type",
+        "Connection": "connection",
+        "ConnectionzRelativeTo": "z_relative_to",
+        "DegreesOfFreedomInStatics": "degrees_of_freedom_in_statics",
+        "InitialPosition": "initial_position",
+        "InitialAttitude": "initial_attitude",
+        # Legacy placement keys (pre-vector layout)
+        "InitialX": "initial_x",
+        "InitialY": "initial_y",
+        "InitialZ": "initial_z",
+        "InitialRotation1": "initial_rotation1",
+        "InitialRotation2": "initial_rotation2",
+        "InitialRotation3": "initial_rotation3",
+        "DisturbanceVessel": "disturbance_vessel",
+        "WaveCalculationMethod": "wave_calculation_method",
+        "Mass": "mass",
+        "MomentsOfInertia": "moments_of_inertia",
+        "CentreOfMass": "centre_of_mass",
+        "Volume": "volume",
+        "Height": "height",
+        "CentreOfVolume": "centre_of_volume",
+        "BulkModulus": "bulk_modulus",
+        "SeabedFrictionCoefficient": "seabed_friction_coefficient",
+        "TotalContactArea": "total_contact_area",
+        "LumpedBuoyAddedMassMethod": "lumped_buoy_added_mass_method",
+        "StackedBuoyAddedMassAndDampingMethod": "stacked_buoy_added_mass_and_damping_method",
+        "DampingRelativeTo": "damping_relative_to",
+        "UnitDampingForce": "unit_damping_force",
+        "UnitDampingMoment": "unit_damping_moment",
+        "DragArea": "drag_area",
+        "DragAreaMoment": "drag_area_moment",
+        "DragForceCoefficient": "drag_force_coefficient",
+        "DragMomentCoefficient": "drag_moment_coefficient",
+        "HydrodynamicMass": "hydrodynamic_mass",
+        "HydrodynamicInertia": "hydrodynamic_inertia",
+        "AddedMassCoefficient": "added_mass_coefficient",
+        "AddedInertiaCoefficient": "added_inertia_coefficient",
+        "FluidAccelerationForceCoefficient": "fluid_acceleration_force_coefficient",
+        "MunkMomentCoefficient": "munk_moment_coefficient",
+    }
+)
+
 LINE_SCOPE = ObjectScope(
     scalars={
         "IncludeTorsion": "include_torsion",
@@ -442,6 +488,7 @@ SECTION_SCOPES: dict[str, tuple[str, ObjectScope, bool]] = {
     "Environment": ("environment", ENVIRONMENT_SCOPE, True),
     "LineTypes": ("line_types", LINE_TYPE_SCOPE, False),
     "Vessels": ("vessels", VESSEL_SCOPE, False),
+    "6DBuoys": ("buoys_6d", BUOY_6D_SCOPE, False),
     "Lines": ("lines", LINE_SCOPE, False),
 }
 
