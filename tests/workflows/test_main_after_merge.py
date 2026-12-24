@@ -46,12 +46,12 @@ def test_selects_the_merge_as_the_pr_gate_and_keeps_slow_tests():
     assert setup["uses"] == pr_setup["uses"] and setup["with"] == pr_setup["with"]
 
 
-def test_a_red_run_opens_or_updates_one_issue_named_for_the_merge():
+def test_a_red_run_files_through_the_main_red_issue_script():
     found = steps()
     report, issue = found["Write the main-red report"], found["Open or update the main-red issue"]
     assert report["if"] == issue["if"] == "failure()"
-    assert 'title="main red after ${MERGE_SHA:0:7}"' in issue["run"]
-    assert "gh issue comment" in issue["run"] and "gh issue create" in issue["run"]
+    # P130: tests/workflows/test_main_red_issue.py checks the comment-or-create routing.
+    assert 'python scripts/ci/main_red_issue.py --sha "$MERGE_SHA"' in issue["run"]
     assert issue["env"]["GH_TOKEN"] == "${{ github.token }}"
 
 
