@@ -97,4 +97,39 @@ def test_clay_inputs_given_for_sand_are_refused():
 
 
 def test_benchmark_coverage_names_the_tool():
-    assert gtb.COVERAGE["pile_group"] == "pile_group.pile_group_capacity"
+    assert gtb.COVERAGE["pile_group"].startswith("pile_group.block_failure_kn")
+
+
+# Round 2 review points.
+def test_block_does_not_depend_on_which_side_is_rows():
+    # 2 x 10 at s = 1.0, d = 0.4, D = 4, su1 = su2 = 20, cap in contact (eta = 1).
+    # B = 1.4 (short side), Z = 9.4; Nc = 5 (1 + 4/7)(1 + 1.4/47) = 8.091185;
+    # block = 2 * 4 * 10.8 * 20 + 1.4 * 9.4 * 20 * Nc = 1728 + 2129.60 = 3857.60 kN.
+    args = dict(spacing_m=1.0, pile_diameter_m=0.4, single_pile_kn=250.0, soil="clay",
+                embedded_length_m=4.0, su_shaft_kpa=20.0, su_base_kpa=20.0, cap_in_contact=True)
+    a = pg.pile_group_capacity(2, 10, **args)
+    b = pg.pile_group_capacity(10, 2, **args)
+    nc = 5.0 * (1.0 + 4.0 / 7.0) * (1.0 + 1.4 / 47.0)
+    assert a.block_kn == pytest.approx(1728.0 + 13.16 * 20.0 * nc, rel=1e-12)
+    assert a.total_kn == pytest.approx(3857.60, abs=0.01) and a.governing == "block"
+    assert a.block_kn == pytest.approx(b.block_kn, rel=1e-15)
+    assert pg.block_failure_kn(4.0, 9.4, 1.4, 20.0, 20.0) == pg.block_failure_kn(4.0, 1.4, 9.4, 20.0, 20.0)
+
+
+@pytest.mark.parametrize("d, s", [(0.23, 0.575), (0.276, 0.69), (0.235, 2.5 * 0.235)])
+def test_spacing_exactly_on_the_lower_end_is_accepted(d, s):
+    assert pg.clay_group_efficiency(s, d, 40.0, False) == 0.65
+
+
+def test_spacing_clearly_below_the_lower_end_is_refused():
+    with pytest.raises(ValueError, match="2.5 pile diameters"):
+        pg.clay_group_efficiency(0.4 * 2.4999, 0.4, 40.0, False)
+
+
+@pytest.mark.parametrize("soil, extra", [("clay", dict(embedded_length_m=15.0, su_shaft_kpa=40.0,
+                                                       su_base_kpa=60.0, cap_in_contact=False)),
+                                         ("sand", {})])
+def test_one_pile_is_not_a_group(soil, extra):
+    with pytest.raises(ValueError, match="at least 2"):
+        pg.pile_group_capacity(1, 1, 1.0, 0.4, 100.0, soil, **extra)
+    assert pg.pile_group_capacity(1, 2, 1.0, 0.4, 100.0, soil, **extra).n_piles == 2

@@ -10,11 +10,15 @@ FHWA-NHI-16-009 (July 2016), Sec. 7.2.2 (US government, public domain):
   block failure of the equivalent pier (item 4, Sec. 7.2.2.3);
 - block failure R = 2 D (B + Z) su1 + B Z su2 Nc, Eq. 7-36, with
   Nc = 5 (1 + D / 5B)(1 + B / 5Z) <= 9, Eq. 7-37. B and Z run to the outer
-  faces of the corner piles (Figure 7-31), so B = (columns - 1) s + d.
+  faces of the corner piles (Figure 7-31): (columns - 1) s + d and
+  (rows - 1) s + d. B is taken as the shorter side, so the shape term
+  1 + B / 5Z runs from 1.2 (square) towards 1 (strip) and the result does not
+  depend on which side is called rows.
 
 FHWA NHI-06-089 (2006) Sec. 9.6.1 gives the same rules as Eqs. 9-17 to 9-19,
 except item 1 there is 0.7 at 3 diameters; this module uses the 2016 values.
-A sand layer over a weak deposit is not covered. SI units; 2 ksf = 95.76 kPa.
+A sand layer over a weak deposit is not covered. A group has at least two piles.
+SI units; 2 ksf = 95.7605 kPa (95.76 kPa is just below it).
 """
 from __future__ import annotations
 
@@ -46,10 +50,12 @@ def _flag(name: str, value: object) -> bool:
 
 
 def block_failure_kn(embedded_length_m, width_m, length_m, su_shaft_kpa, su_base_kpa) -> float:
-    """Eq. 7-36 with Nc from Eq. 7-37 (width_m is B). All inputs finite and positive."""
+    """Eq. 7-36 with Nc from Eq. 7-37. All inputs finite and positive; the two plan
+    sides may come in either order, B is the shorter."""
     d = _v.positive("embedded_length_m", embedded_length_m)
     b = _v.positive("width_m", width_m)
     z = _v.positive("length_m", length_m)
+    b, z = min(b, z), max(b, z)
     su1 = _v.positive("su_shaft_kpa", su_shaft_kpa)
     su2 = _v.positive("su_base_kpa", su_base_kpa)
     nc = min(5.0 * (1.0 + d / (5.0 * b)) * (1.0 + b / (5.0 * z)), 9.0)
@@ -57,12 +63,14 @@ def block_failure_kn(embedded_length_m, width_m, length_m, su_shaft_kpa, su_base
 
 
 def clay_group_efficiency(spacing_m, pile_diameter_m, su_shaft_kpa, cap_in_contact) -> float:
-    """Sec. 7.2.2.2 items 1-3. Spacing at least 2.5 diameters (the rule's lower end);
-    diameter and su finite and positive; cap_in_contact a boolean."""
+    """Sec. 7.2.2.2 items 1-3. Spacing at least 2.5 diameters (the rule's lower end,
+    with a 1e-12 relative tolerance for rounding); diameter and su finite and
+    positive; cap_in_contact a boolean."""
     d = _v.positive("pile_diameter_m", pile_diameter_m)
     ratio = _v.positive("spacing_m", spacing_m) / d
-    if ratio < 2.5:
+    if ratio < 2.5 * (1.0 - 1e-12):
         raise ValueError(f"spacing_m must be at least 2.5 pile diameters, got {ratio:g}")
+    ratio = max(ratio, 2.5)
     su = _v.positive("su_shaft_kpa", su_shaft_kpa)
     if _flag("cap_in_contact", cap_in_contact) or su >= SU_LIMIT_KPA:
         return 1.0
@@ -74,7 +82,8 @@ def pile_group_capacity(n_rows, n_columns, spacing_m, pile_diameter_m, single_pi
                         cap_in_contact=None) -> PileGroupResult:
     """Group resistance (kN) of n_rows x n_columns piles at centre spacing spacing_m.
 
-    Counts are whole numbers >= 1; lengths, strengths and single_pile_kn finite and
+    Counts are whole numbers >= 1 with at least two piles in all (eta is defined
+    for a group, Eq. 7-35); lengths, strengths and single_pile_kn finite and
     positive; soil is "clay" or "sand". Clay needs embedded_length_m, su_shaft_kpa
     (su1, average along the shaft), su_base_kpa (su2, to 2B below the toe) and
     cap_in_contact; sand refuses them.
@@ -86,6 +95,8 @@ def pile_group_capacity(n_rows, n_columns, spacing_m, pile_diameter_m, single_pi
             raise ValueError(f"{name} must be a whole number, got {value!r}")
         counts.append(int(count))
     rows, cols = counts
+    if rows * cols < 2:
+        raise ValueError("n_rows * n_columns must be at least 2: one pile is not a group")
     d = _v.positive("pile_diameter_m", pile_diameter_m)
     s = _v.positive("spacing_m", spacing_m)
     if s < d:
