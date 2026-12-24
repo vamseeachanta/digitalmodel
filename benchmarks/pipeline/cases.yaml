@@ -92,8 +92,7 @@ cases:
   source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 B200, Table 5-9 alpha_spt 1.05 (medium/high class); Table 3-1 gamma_inc 1.10"}
   hand_calc: |
     p_lt >= alpha_spt x p_li = 1.05 x (1.10 x 20) = 23.1 MPa at the reference height.
-    The default factor of the function is 1.25 x p_d = 25.0 MPa, which is not a DNV factor.
-  known_gap: {issue: 5791, summary: "default test factor 1.25 on p_d is not the DNV alpha_spt x gamma_inc = 1.155"}
+    Before #5791 the default factor of the function was 1.25 x p_d = 25.0 MPa, which is not a DNV factor.
 
 # ---------------------------------------------------------------------------
 # DNV collapse and propagating buckle (defined in subsea.pipeline.pipeline_pressure_dnv,
@@ -110,8 +109,7 @@ cases:
     p_el = 2E(t/D)^3/(1-nu^2) = 53.816751 MPa
     p_p = f_y alpha_fab 2t/D = 432 x 2 x 0.0159/0.3239 = 42.413090 MPa
     smallest root of (p_c - p_el)(p_c^2 - p_p^2) = p_c p_el p_p f_0 D/t -> p_c = 36.294655 MPa
-    With SMYS in place of f_y the root is 37.411563 MPa (+3.08 %).
-  known_gap: {issue: 5792, summary: "plastic collapse term uses SMYS, not f_y = alpha_U SMYS"}
+    With SMYS in place of f_y (the function before #5792) the root is 37.411563 MPa (+3.08 %).
 
 - id: dnv-external-collapse-util
   function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_external_collapse_check
@@ -122,8 +120,8 @@ cases:
   hand_calc: |
     p_e = 1025 x 9.81 x 1500 = 15.082875 MPa, p_min = 0
     U = p_e / (p_c / (gamma_m gamma_SC)) = 15.082875 / (36.294655 / (1.15 x 1.14)) = 0.544809
-    The function also divides by gamma_inc 1.10, uses gamma_SC 1.138 and p_c with SMYS: U = 0.5862.
-  known_gap: {issue: 5792, summary: "collapse check adds gamma_inc and uses the pressure-containment gamma_SC row"}
+    Before #5792 the function used p_c with SMYS (37.411563 MPa) and divided it by gamma_inc 1.10, gamma_m 1.15 and gamma_SC 1.138:
+    U = 15.082875 / (37.411563 / (1.10 x 1.15 x 1.138)) = 15.082875 / 25.988013 = 0.5804.
 
 - id: dnv-propagating-buckle-pressure
   function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_propagating_buckle_pressure
@@ -153,12 +151,13 @@ cases:
   inputs: {D: *D_A, t: *t_A, mat: *mat_x65, M_Sd: {value: 3.0e+5, unit: N m}, S_Sd: {value: 1.0e+6, unit: N},
            p_li: {value: 10.0, unit: MPa}, p_e: {value: 5.0, unit: MPa}, safety_class: normal}
   output: utilization
-  expected: {value: 0.6230365835, unit: "-"}
+  expected: {value: 0.6239317610, unit: "-"}
   source: {type: hand_calculation, basis: "the screening interaction documented in the function (not a DNV equation; standard_compliance NOT_EVALUATED)"}
   hand_calc: |
     M_p = 450e+6 (0.308)^2 0.0159 = 678 752 N m; S_p = 450e+6 pi 0.308 0.0159 = 6.923253e+6 N
-    p_c (SMYS basis, f_0 0.005) = 37.411563 MPa; g = 1.138 x 1.15
-    U = sqrt((g 3e+5/M_p)^2 + (g 1e+6/S_p)^2 + (5/p_c)^2) = 0.623037
+    p_c (f_y = 0.96 SMYS basis since #5792, f_0 0.005) = 36.294655 MPa (case dnv-collapse-pressure-fy); g = 1.138 x 1.15
+    U = sqrt((g 3e+5/M_p)^2 + (g 1e+6/S_p)^2 + (5/p_c)^2) = sqrt(0.578429^2 + 0.189030^2 + 0.137761^2) = 0.623932
+    M_p and S_p keep SMYS as the function documents. Before #5792, p_c = 37.411563 MPa (SMYS) gave U = 0.623037.
 
 # ---------------------------------------------------------------------------
 # DNV-OS-F101 generic code checks (code_checks.dnv_os_f101); MPa and m, so forces in MN
@@ -242,7 +241,7 @@ cases:
     Capacities passed: alpha_c M_p = 0.718045, alpha_c S_p = 5.693025, alpha_c p_b / alpha_p = 34.270497
     Eq. 5.20: {g M/(a_c M_p) + (g S/(a_c S_p))^2}^2 + (alpha_p (p_i - p_e)/(alpha_c p_b))^2, g = 1.15 x 1.14
       = 0.314715 + 0.122609 = 0.437324
-    The pressure term of Eq. 5.20 carries no gamma_m gamma_SC (fixed in #5793).
+    The pressure term of Eq. 5.20 carries no gamma_m gamma_SC; before #5793 the function multiplied it by 1.311.
 
 - id: dnv-cc-lcc-external
   function: digitalmodel.code_checks.dnv_os_f101:local_buckling_lcc
@@ -633,8 +632,7 @@ cases:
     A_Z,1/D = 0.9; V_R,1 = 7 - (7 - V_R,onset)/1.15 x (1.3 - A_Z,1/D) = 5.434783
     R_k = 1 - 0.15 K_sd = 0.985
     A_Z/D = R_k x 0.9 x (4.0 - 2.5)/(5.434783 - 2.5) = 0.45310
-    The function reaches the peak at V_R,onset + 2.5 = 5.0 and gives 0.5319 (+17 %).
-  known_gap: {issue: 5794, summary: "cross-flow response curve peaks at V_R,onset + 2.5, not V_R,1 of Sec. 4.4.4"}
+    Before #5805 (issue #5794) the function reached the peak at V_R,onset + 2.5 = 5.0 and gave 0.5319 (+17 %).
 
 - id: f105-unit-stress-pinned
   function: digitalmodel.subsea.pipeline.free_span.span_viv_response:SpanVIVAmplitude
@@ -652,8 +650,8 @@ cases:
   source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.4.3 S_CF = 2 A_CF (A_Z/D) psi gamma_s; Sec. 6.7 Eq. 6.9 unit stress, Table 6-1 C4 = 4.93 (pinned); psi = gamma_s = 1, CSF = 0"}
   hand_calc: |
     A_CF = C4 D (D - t) E / L^2 = 4.93 x 0.3239 x 0.3080 x 207e+9 / 1600 = 63.6296 MPa per unit A/D
-    S = 2 x 63.6296 x 0.5 = 63.6296 MPa. The function uses D in place of D - t: 66.91 MPa (+5.2 %).
-  known_gap: {issue: 5795, summary: "unit stress amplitude uses D^2, not D (D - t), and C4 for fixed ends is low"}
+    S = 2 x 63.6296 x 0.5 = 63.6296 MPa. Before #5805 (issue #5795) the function used pinned Cbc = 1 with (pi/L)^2, i.e. pi^2/2 = 4.9348 in place of C4 = 4.93,
+    and D in place of D - t: S = 0.5 x 207000 x 0.3239^2 x (pi/40)^2 = 66.98 MPa (+5.3 %).
 
 - id: f105-unit-stress-fixed
   function: digitalmodel.subsea.pipeline.free_span.span_viv_response:SpanVIVAmplitude
@@ -675,8 +673,7 @@ cases:
   source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 6.7 Eq. 6.9, Table 6-1 C4 = 14.1 (fixed-fixed)"}
   hand_calc: |
     A_CF = 14.1 x 0.3239 x 0.3080 x 207e+9 / 1600 = 181.983 MPa per unit A/D; S = 2 x 181.983 x 0.5 = 181.983 MPa
-    The function uses 2.3 pi^2/2 = 11.35 in place of C4 and D in place of D - t: 154.1 MPa (-15 %).
-  known_gap: {issue: 5795, summary: "unit stress amplitude uses D^2, not D (D - t), and C4 for fixed ends is low"}
+    Before #5805 (issue #5795) the function used 2.3 pi^2/2 = 11.35 in place of C4 and D in place of D - t: 154.1 MPa (-15 %).
 
 - id: f105-fatigue-damage-seawater-f
   function: digitalmodel.subsea.pipeline.free_span.span_fatigue_damage:SpanFatigueDamage

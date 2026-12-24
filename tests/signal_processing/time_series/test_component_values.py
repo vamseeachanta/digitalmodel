@@ -121,20 +121,24 @@ def test_window_peak_frequency_and_flags(legacy):
     assert peaks["fft_freq"].tolist() == [16]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Legacy window averages divide two windows by three; see worked example",
-)
-def test_window_average_preserves_amplitude_and_parseval(legacy):
+def test_window_average_preserves_amplitude_and_parseval(legacy, request):
     """An arithmetic mean of two identical spectra equals either spectrum.
 
     Each 256-sample window has peak power 262144 and amplitude 4;
-    (262144+262144)/2=262144 and mean-square=8. The implementation
-    divides by 3, which is not an average of the two windows.
+    (262144+262144)/2=262144 and mean-square=8. Issue 6004 fixed the
+    divisor in the first API; the variant still divides by 3, which is
+    not an average of the two windows.
     The assertion retains the hand value rather than adopting that divisor.
     """
     kind, obj, cfg = legacy
+    if kind == "variant":
+        request.applymarker(
+            pytest.mark.xfail(
+                strict=True,
+                raises=AssertionError,
+                reason="Variant window average divides two windows by three",
+            )
+        )
     # This case isolates averaging from the variant's chained peak assignment.
     cfg["fft"]["peaks"]["flag"] = False
     signal = 4 * np.sin(2 * np.pi * 16 * np.arange(512) / 256)

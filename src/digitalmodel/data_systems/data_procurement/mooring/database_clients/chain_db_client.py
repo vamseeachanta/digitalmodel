@@ -64,8 +64,14 @@ CHAIN_MASS_COEFFICIENT = CHAIN_MASS_COEFFICIENTS['studlink']
 # kg/m^3. Orcina derives its link volume with 7.8 te/m^3, which gives a factor
 # 0.1 % lower (0.8686 against 0.8694); that difference is not applied here.
 CHAIN_SUBMERGED_FACTOR = 1 - 1.025 / 7.85
-# EA (kN) = 85.4 d^2, d in mm, as in the mooring router.
-CHAIN_EA_COEFFICIENT = 85.4
+# EA (kN) = c d^2, d in mm, by construction (#4363): Orcina, OrcaFlex help
+# "Chain" (https://www.orcina.com/webhelp/OrcaFlex/Content/html/Chain.htm,
+# reference [M7] of docs/research/mooring-industry-practice.md): axial
+# stiffness 0.854e8 d^2 kN studless and 1.01e8 d^2 kN stud link, d in m.
+# A record with unspecified construction keeps the studless value 85.4, the
+# mooring router coefficient, as before; the stud link value is 18 % higher.
+CHAIN_EA_COEFFICIENTS = {'studlink': 101.0, 'studless': 85.4}
+CHAIN_EA_COEFFICIENT = CHAIN_EA_COEFFICIENTS['studless']
 # Proof load (kN) = c * d^2 * (44 - 0.08 d), d in mm, by construction and grade:
 # DNV-OS-E302 (October 2008, amended October 2009) Ch.2 Sec.2 Table C1, p. 22,
 # checked on the page image; the same c-factors are published in the Ramnas Bruk
@@ -94,6 +100,16 @@ def chain_mass_kg_per_m(diameter_mm: float, stud_type: str = 'studlink') -> floa
     if not np.isfinite(d) or d <= 0:
         raise ValueError("Chain diameter must be finite and positive")
     return CHAIN_MASS_COEFFICIENTS[stud_type] * d ** 2
+
+
+def chain_ea_kn(diameter_mm: float, stud_type: str) -> float:
+    """Chain axial stiffness EA (kN) for "studlink" or "studless" construction (#4363)."""
+    if stud_type not in CHAIN_EA_COEFFICIENTS:
+        raise ValueError(f"Unknown stud type: {stud_type}. Available: {list(CHAIN_EA_COEFFICIENTS)}")
+    d = float(diameter_mm)
+    if not np.isfinite(d) or d <= 0:
+        raise ValueError("Chain diameter must be finite and positive")
+    return CHAIN_EA_COEFFICIENTS[stud_type] * d ** 2
 
 
 def chain_mbl_kn(grade: str, diameter_mm: float) -> float:
@@ -249,7 +265,9 @@ class ChainDatabaseClient(BaseAPIClient):
         # Submerged mass (in seawater, density 1025 kg/m³)
         submerged_mass = mass_per_meter * CHAIN_SUBMERGED_FACTOR
 
-        # Axial stiffness EA (kN), router coefficient (was 0.25 fill x 200 GPa, 54 % low)
+        # Axial stiffness EA (kN), studless coefficient while the construction is
+        # unspecified (was 0.25 fill x 200 GPa, 54 % low); get_chain applies the
+        # stud link value when the caller names it (#4363).
         ea = CHAIN_EA_COEFFICIENT * (diameter ** 2)
 
         # Link dimensions, stud link proportions while the construction is
@@ -379,6 +397,7 @@ class ChainDatabaseClient(BaseAPIClient):
                     mass = chain_mass_kg_per_m(diameter, stud_type)
                     result['mass_per_meter'] = round(mass, 2)
                     result['submerged_mass_per_meter'] = round(mass * CHAIN_SUBMERGED_FACTOR, 2)
+                    result['axial_stiffness_ea'] = round(chain_ea_kn(chain['diameter'], stud_type), 0)
                     if result['proof_load'] is not None:
                         result['proof_load'] = float(chain_proof_load_kn(grade, chain['diameter'], stud_type))
                         result['proof_load_basis'] = (

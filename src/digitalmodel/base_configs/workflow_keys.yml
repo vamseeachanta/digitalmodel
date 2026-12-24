@@ -573,6 +573,8 @@ riser_joint_ffs:
 - riser_joint_ffs
 riser_screening:
 - riser_screening
+ship_design:
+- fatigue_data
 time_series:
 - analysis
 - fft

@@ -1,0 +1,354 @@
+"""Mooring pretension balance: hand-checked cases for the scipy path (#5871)."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+from digitalmodel.marine_ops.pretension_balance import balance_pretension
+
+# Two opposed lines on the x axis. Lines 1 and 2 pull toward +x and -x.
+# A +20 kN surge load needs T1 - T2 = -20 kN; the nearest point to the
+# 100 kN target is T1 = 90 kN, T2 = 110 kN (hand calculation).
+OPPOSED = {"x": [50.0, -50.0], "y": [0.0, 0.0], "heading_deg": [0.0, 180.0]}
+
+# Four corner lines pointing outward on the diagonals; with no load the
+# symmetric layout balances with every line at the target.
+CORNERS = {
+    "x": [60.0, 60.0, -60.0, -60.0],
+    "y": [15.0, -15.0, 15.0, -15.0],
+    "heading_deg": [45.0, -45.0, 135.0, -135.0],
+}
+
+
+def test_opposed_lines_hand_value():
+    out = balance_pretension(
+        OPPOSED, target=100.0, t_min=10.0, t_max=200.0, load=(20.0, 0.0, 0.0)
+    )
+    assert out["feasible"]
+    assert out["tension"] == pytest.approx([90.0, 110.0], abs=1e-6)
+    assert out["residual"] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_upper_bound_active_hand_value():
+    # T2 <= 105 kN with T1 - T2 = -20 kN gives T1 = 85 kN, T2 = 105 kN.
+    out = balance_pretension(
+        OPPOSED, target=100.0, t_min=10.0, t_max=105.0, load=(20.0, 0.0, 0.0)
+    )
+    assert out["tension"] == pytest.approx([85.0, 105.0], abs=1e-5)
+
+
+def test_symmetric_corners_stay_at_target():
+    out = balance_pretension(CORNERS, target=250.0, t_min=50.0, t_max=500.0)
+    assert out["tension"] == pytest.approx([250.0] * 4, abs=1e-6)
+    assert out["solver"] == "scipy"
+
+
+def test_infeasible_load_is_reported():
+    out = balance_pretension(
+        OPPOSED, target=100.0, t_min=10.0, t_max=15.0, load=(20.0, 0.0, 0.0)
+    )
+    assert out["feasible"] is False
+    assert out["residual"] > 1.0
+
+
+def test_numpy_integer_inputs():
+    lines = {k: np.asarray(v, dtype=np.int32) for k, v in OPPOSED.items()}
+    out = balance_pretension(
+        lines,
+        target=np.int32(100),
+        t_min=np.int64(10),
+        t_max=np.int32(200),
+        load=(np.int32(20), 0, 0),
+    )
+    assert out["tension"] == pytest.approx([90.0, 110.0], abs=1e-6)
+
+
+def test_nan_input_rejected():
+    lines = dict(OPPOSED, x=[50.0, math.nan])
+    with pytest.raises(ValueError, match=r"x\[1\]"):
+        balance_pretension(lines, target=100.0, t_min=10.0, t_max=200.0)
+    with pytest.raises(ValueError, match="target"):
+        balance_pretension(OPPOSED, target=math.nan, t_min=10.0, t_max=200.0)
+
+
+def test_missing_column_rejected():
+    lines = {"x": [1.0, 2.0], "y": [0.0, 0.0]}
+    with pytest.raises(ValueError, match="heading_deg"):
+        balance_pretension(lines, target=100.0, t_min=10.0, t_max=200.0)
+
+
+def test_bad_bounds_and_solver_rejected():
+    with pytest.raises(ValueError, match="t_max"):
+        balance_pretension(OPPOSED, target=100.0, t_min=50.0, t_max=40.0)
+    with pytest.raises(ValueError, match="solver"):
+        balance_pretension(
+            OPPOSED, target=100.0, t_min=10.0, t_max=200.0, solver="excel"
+        )
+
+
+def test_gekko_matches_scipy():
+    pytest.importorskip("gekko")
+    ref = balance_pretension(
+        OPPOSED, target=100.0, t_min=10.0, t_max=105.0, load=(20.0, 0.0, 0.0)
+    )
+    out = balance_pretension(
+        OPPOSED,
+        target=100.0,
+        t_min=10.0,
+        t_max=105.0,
+        load=(20.0, 0.0, 0.0),
+        solver="gekko",
+    )
+    assert out["solver"] == "gekko"
+    assert out["feasible"] is True
+    assert out["optimal"] is True
+    assert ref["tension"] == pytest.approx([85.0, 105.0], abs=1e-5)
+    assert out["tension"] == pytest.approx(ref["tension"], abs=1e-3)
+
+
+def test_gekko_comparison_fails_when_gekko_solve_raises(monkeypatch):
+    # Round 3, point 3: a GEKKO failure must not pass as a GEKKO answer.
+    gekko = pytest.importorskip("gekko")
+
+    def _fail(self, *args, **kwargs):
+        raise RuntimeError("forced failure")
+
+    monkeypatch.setattr(gekko.GEKKO, "solve", _fail)
+    out = balance_pretension(
+        OPPOSED, 100.0, 10.0, 105.0, (20.0, 0.0, 0.0), solver="gekko"
+    )
+    assert out["solver"] != "gekko"
+    assert out["tension"] == pytest.approx([85.0, 105.0], abs=1e-6)
+
+
+# --- Review round 2 (second reader): counterexamples ---------------------
+
+
+def test_yaw_moment_does_not_widen_force_tolerance():
+    # One line at (0, 100) m pulling +x: column (1, 0, -100). With load
+    # (-250, 0.02, 25000) the line balances surge and yaw at T = 250 kN but
+    # cannot supply the 0.02 kN sway; force tolerance is 1e-6 * 250 = 0.00025 kN.
+    lines = {"x": [0], "y": [100], "heading_deg": [0]}
+    out = balance_pretension(lines, 250, 50, 500, (-250, 0.02, 25000))
+    assert out["feasible"] is False
+    assert out["residual"] == pytest.approx(0.02, abs=1e-9)
+    assert out["moment_residual"] == pytest.approx(0.0, abs=1e-6)
+    assert out["tension"] == pytest.approx([250.0], abs=1e-6)
+
+
+def test_near_parallel_lines_keep_moment_constraint():
+    # Columns (1, 0, -100) and (1, 0, -100.005). Surge: T1 + T2 = 300.
+    # Yaw: 100 T1 + 100.005 T2 = 30000.5, so 0.005 T2 = 0.5, T2 = 100, T1 = 200.
+    lines = {"x": [0, 0], "y": [100, 100.005], "heading_deg": [0, 0]}
+    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 30000.5))
+    assert out["feasible"] is True
+    assert out["tension"] == pytest.approx([200.0, 100.0], abs=1e-4)
+    assert out["residual"] < 1e-4
+    assert out["moment_residual"] < 1e-2
+
+
+def _stub_failing_gekko(monkeypatch):
+    # GEKKO is optional: a stub whose solve() raises stands in for a failure.
+    import sys
+    import types
+
+    class _Var:
+        def __init__(self, value=0.0, lb=None, ub=None):
+            self.value = [value]
+
+        def __mul__(self, other):
+            return 0.0
+
+        __rmul__ = __mul__
+
+        def __add__(self, other):
+            return 0.0
+
+        __radd__ = __add__
+
+        def __sub__(self, other):
+            return 0.0
+
+    class _Model:
+        def __init__(self, remote=True):
+            pass
+
+        def Var(self, value=0.0, lb=None, ub=None):  # noqa: N802
+            return _Var(value, lb, ub)
+
+        def Equation(self, eq):  # noqa: N802
+            pass
+
+        def Minimize(self, obj):  # noqa: N802
+            pass
+
+        def solve(self, disp=False):
+            raise RuntimeError("solver failure")
+
+        def cleanup(self):
+            pass
+
+    monkeypatch.setitem(sys.modules, "gekko", types.SimpleNamespace(GEKKO=_Model))
+
+
+def test_failed_gekko_solve_keeps_target_objective(monkeypatch):
+    _stub_failing_gekko(monkeypatch)
+    # Zero load: every T1 = T2 balances; nearest the 100 kN target is [100, 100].
+    out = balance_pretension(OPPOSED, 100, 0, 200, solver="gekko")
+    assert out["feasible"] is True
+    assert out["tension"] == pytest.approx([100.0, 100.0], abs=1e-6)
+    assert out["solver"] == "active_set"
+    assert out["optimal"] is True
+
+
+def test_infeasible_fallback_is_nearest_target():
+    # Bounds 10..15 kN: T1 - T2 = -20 is unattainable; least squares gives
+    # T1 = 10, T2 = 15 (5 kN opposing, 15 kN left) uniquely.
+    out = balance_pretension(OPPOSED, 100, 10, 15, (20, 0, 0))
+    assert out["tension"] == pytest.approx([10.0, 15.0], abs=1e-6)
+    assert out["residual"] == pytest.approx(15.0, abs=1e-6)
+    assert out["optimal"] is True
+
+
+def test_fixed_tensions_infeasible_load():
+    # t_min = t_max = 100: only [100, 100] is allowed, leaving the 20 kN surge.
+    out = balance_pretension(OPPOSED, 100, 100, 100, (20, 0, 0))
+    assert out["feasible"] is False
+    assert out["tension"] == [100.0, 100.0]
+    assert out["residual"] == pytest.approx(20.0, abs=1e-12)
+    assert out["solver"] == "fixed"
+
+
+def test_fixed_tensions_feasible_load_numpy_int():
+    out = balance_pretension(OPPOSED, np.int32(100), np.int32(100), np.int32(100))
+    assert out["feasible"] is True
+    assert out["residual"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_corner_moment_arms_balance_numpy_int32_layout():
+    # Each diagonal line's yaw arm is x sin h - y cos h = +/-45/sqrt(2) m;
+    # the four arms cancel, as do surge and sway, at 250 kN each.
+    lines = {k: np.asarray(v, dtype=np.int32) for k, v in CORNERS.items()}
+    out = balance_pretension(lines, np.int32(250), np.int32(50), np.int32(500))
+    assert out["feasible"] is True
+    assert out["moment_residual"] < 1e-6
+    assert out["tension"] == pytest.approx([250.0] * 4, abs=1e-6)
+
+
+@pytest.mark.parametrize("load", [(math.nan, 0, 0), (0, 0, math.inf)])
+def test_non_finite_load_rejected(load):
+    with pytest.raises(ValueError, match="load"):
+        balance_pretension(OPPOSED, 100, 10, 200, load)
+
+
+def test_empty_column_rejected():
+    with pytest.raises(ValueError, match="non-empty"):
+        balance_pretension({"x": [], "y": [], "heading_deg": []}, 100, 10, 200)
+
+
+@pytest.mark.parametrize(
+    ("t_max", "pairs"),
+    [
+        (600.0, [247.45, 234.88, 280.84, 236.84]),
+        # Bound case = free case minus 20.84 kN on every line (third pair at 260).
+        (260.0, [226.61, 214.04, 260.00, 216.00]),
+    ],
+)
+def test_wiki_eight_line_example(t_max, pairs):
+    # Wiki example: each CORNERS line duplicated; load (50, -80, 2000).
+    lines = {k: [v for v in CORNERS[k] for _ in (0, 1)] for k in CORNERS}
+    out = balance_pretension(lines, 250.0, 50.0, t_max, (50.0, -80.0, 2000.0))
+    assert out["feasible"] is True
+    assert out["tension"] == pytest.approx(
+        [p for p in pairs for _ in (0, 1)], abs=0.006
+    )
+
+
+# --- Review round 3 (second reader): counterexamples ---------------------
+
+
+def test_wide_bounds_unbalanceable_yaw_keeps_target():
+    # Both lines act at the origin along x: no line can supply yaw, so every
+    # T1 = T2 leaves the 1 kN.m. The nearest equal pair to 100 kN is [100, 100]
+    # (squared error 0, against 2 x 100^2 = 20,000 kN^2 for [0, 0]).
+    lines = {"x": [0, 0], "y": [0, 0], "heading_deg": [0, 180]}
+    out = balance_pretension(lines, 100, 0, 20000, (0, 0, 1))
+    assert out["feasible"] is False
+    assert out["optimal"] is True
+    assert out["moment_residual"] == pytest.approx(1.0, abs=1e-9)
+    assert out["tension"] == pytest.approx([100.0, 100.0], abs=1e-6)
+
+
+@pytest.mark.parametrize("t_max", [200, 20000, np.int32(20000)])
+def test_failed_gekko_wide_bounds_keeps_target(monkeypatch, t_max):
+    # Round 3, point 1: the stubbed GEKKO failure with t_max = 20000 kN.
+    _stub_failing_gekko(monkeypatch)
+    out = balance_pretension(OPPOSED, 100, 0, t_max, solver="gekko")
+    assert out["feasible"] is True
+    assert out["optimal"] is True
+    assert out["tension"] == pytest.approx([100.0, 100.0], abs=1e-6)
+
+
+def test_tiny_spacing_keeps_moment_equation():
+    # Round 3, point 2: d = 2**-26 m. T1 + T2 = 300 and
+    # 100 T1 + (100 + d) T2 = 30000 + 100 d give d T2 = 100 d: T = [200, 100].
+    d = 2.0**-26
+    lines = {"x": [0, 0], "y": [100, 100 + d], "heading_deg": [0, 0]}
+    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 30000 + 100 * d))
+    assert out["rank"] == 2
+    assert out["feasible"] is True
+    assert out["optimal"] is True
+    assert out["tension"] == pytest.approx([200.0, 100.0], abs=1e-2)
+
+
+def test_kkt_vertex_answer_is_optimal_with_nan_free_output():
+    # Bounds 10..15 with a 20 kN surge: vertex [10, 15], 15 kN left over.
+    out = balance_pretension(OPPOSED, np.int32(100), 10, 15, (np.int64(20), 0, 0))
+    assert out["tension"] == [10.0, 15.0]
+    assert out["optimal"] is True
+    assert all(math.isfinite(v) for v in out["tension"])
+
+
+@pytest.mark.parametrize("t_max", [600.0, 260.0])
+def test_wiki_eight_line_example_gekko(t_max):
+    # Same two wiki cases through GEKKO; it must solve them itself and agree.
+    pytest.importorskip("gekko")
+    lines = {k: [v for v in CORNERS[k] for _ in (0, 1)] for k in CORNERS}
+    args = (lines, 250.0, 50.0, t_max, (50.0, -80.0, 2000.0))
+    ref = balance_pretension(*args)
+    out = balance_pretension(*args, solver="gekko")
+    assert ref["solver"] == "scipy" and ref["optimal"] is True
+    assert out["solver"] == "gekko"
+    assert out["feasible"] is True and out["optimal"] is True
+    assert out["tension"] == pytest.approx(ref["tension"], abs=1e-4)
+
+
+@pytest.mark.parametrize("d", [3e-10, 1e-10])
+def test_unresolvable_spacing_is_flagged_indeterminate(d):
+    # Below the 1e-12 relative cutoff the yaw equation is dropped; the split
+    # it decides ([200, 100]) is then not established, so optimal is False.
+    lines = {"x": [0, 0], "y": [100, 100 + d], "heading_deg": [0, 0]}
+    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 30000 + 100 * d))
+    assert out["rank"] == 1
+    assert out["determinate"] is False
+    assert out["optimal"] is False
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        OPPOSED,
+        CORNERS,
+        {"x": [0, 0], "y": [0, 0], "heading_deg": [0, 180]},
+        {"x": [10, -10], "y": [10, -10], "heading_deg": [45, 225]},
+        {k: np.asarray(v, dtype=np.int32) for k, v in OPPOSED.items()},
+    ],
+)
+def test_round_off_rows_are_not_flagged(lines):
+    # Sway of x-axis lines (sin 180 deg = 1.2e-16) and yaw of lines through
+    # the origin are round-off, not real equations.
+    out = balance_pretension(lines, 100, 10, 200)
+    assert out["determinate"] is True

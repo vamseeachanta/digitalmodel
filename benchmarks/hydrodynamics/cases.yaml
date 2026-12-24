@@ -1368,3 +1368,159 @@ cases:
     type: hand_calculation
     ref: Linear interpolation between surface speed and seabed speed
   hand_calculation: v(25) = 1.0 - (0.25)(1 - 0.2) = 0.8 m/s; v(100) = 0.2 m/s.
+
+# ===========================================================================
+# Diffraction (BEM) programs on a public body, scored against an independent
+# reference. Body: truncated vertical cylinder, radius 1 m, draft 0.5 m, depth
+# 10 m, rho 1000 kg/m3, g 9.81 m/s2, CoG at the waterline centre, heading 0.
+# Results are committed common-schema files written by
+# diffraction/generate_cylinder.py (Capytaine 3.1.0, pyHAMS 1.3.1, 864 panels).
+# Limits are those of diffraction_criteria.yaml (defaults pending the owner's
+# confirmation): dynamic quantities 5 % of the series peak, so the absolute
+# tolerance is 0.05 x the analytical peak over 0.5-4.5 rad/s (A33 2412.0 kg ->
+# 120.6 kg; B33 1557.0 N s/m -> 77.85 N s/m); hydrostatics and natural
+# periods 2 % relative. AQWA and OrcaWave join under #1825.
+# ===========================================================================
+- id: diffraction-cylinder-capytaine-heave-radiation-w1
+  function: digitalmodel.hydrodynamics.diffraction.diffraction_scorer:compare_pair
+  adapter: diffraction_result
+  inputs: {result: cylinder_r1_t0.5_d10/capytaine_fine, w: 1.0}
+  expected: {A33: 2352.47, B33: 383.56}
+  tolerance: {A33: {abs: 120.6}, B33: {abs: 77.85}}
+  units: {result: "-", w: rad/s, A33: kg, B33: N s/m}
+  source:
+    type: textbook
+    ref: Yeung (1981), Added mass and damping of a vertical cylinder in finite-depth waters, Appl. Ocean Res. 3(3) (matched eigenfunctions)
+  hand_calculation: >-
+    Expected values are the eigenfunction solution (60 modes) of
+    hydrodynamics.diffraction.analytical_cylinder at omega = 1.0 rad/s, stored in
+    diffraction/cylinder_r1_t0.5_d10/analytical.json. Tolerance = 0.05 x series peak
+    (criteria file, dynamic quantities).
+
+- id: diffraction-cylinder-capytaine-heave-radiation-w2
+  function: digitalmodel.hydrodynamics.diffraction.diffraction_scorer:compare_pair
+  adapter: diffraction_result
+  inputs: {result: cylinder_r1_t0.5_d10/capytaine_fine, w: 2.0}
+  expected: {A33: 1959.57, B33: 1366.25}
+  tolerance: {A33: {abs: 120.6}, B33: {abs: 77.85}}
+  units: {result: "-", w: rad/s, A33: kg, B33: N s/m}
+  source:
+    type: textbook
+    ref: Yeung (1981), Added mass and damping of a vertical cylinder in finite-depth waters, Appl. Ocean Res. 3(3) (matched eigenfunctions)
+  hand_calculation: >-
+    Expected values are the eigenfunction solution (60 modes) of
+    hydrodynamics.diffraction.analytical_cylinder at omega = 2.0 rad/s, stored in
+    diffraction/cylinder_r1_t0.5_d10/analytical.json. Tolerance = 0.05 x series peak
+    (criteria file, dynamic quantities).
+
+- id: diffraction-cylinder-capytaine-heave-radiation-w3p25
+  function: digitalmodel.hydrodynamics.diffraction.diffraction_scorer:compare_pair
+  adapter: diffraction_result
+  inputs: {result: cylinder_r1_t0.5_d10/capytaine_fine, w: 3.25}
+  expected: {A33: 1513.94, B33: 1327.19}
+  tolerance: {A33: {abs: 120.6}, B33: {abs: 77.85}}
+  units: {result: "-", w: rad/s, A33: kg, B33: N s/m}
+  source:
+    type: textbook
+    ref: Yeung (1981), Added mass and damping of a vertical cylinder in finite-depth waters, Appl. Ocean Res. 3(3) (matched eigenfunctions)
+  hand_calculation: >-
+    Expected values are the eigenfunction solution (60 modes) of
+    hydrodynamics.diffraction.analytical_cylinder at omega = 3.25 rad/s, stored in
+    diffraction/cylinder_r1_t0.5_d10/analytical.json. Tolerance = 0.05 x series peak
+    (criteria file, dynamic quantities).
+
+- id: diffraction-cylinder-capytaine-heave-natural-period
+  function: digitalmodel.hydrodynamics.diffraction.diffraction_scorer:compare_pair
+  adapter: diffraction_result
+  inputs: {result: cylinder_r1_t0.5_d10/capytaine_fine, w: 2.0}
+  expected: {Tn_heave: 1.993268}
+  tolerance: {rel: 0.02}
+  units: {result: "-", w: rad/s, Tn_heave: s}
+  source:
+    type: hand_calculation
+    ref: Newman (1977), Sec. 6.19 (undamped natural frequency omega^2 (m + A33) = C33); A33 from Yeung (1981), Added mass and damping of a vertical cylinder in finite-depth waters, Appl. Ocean Res. 3(3) (matched eigenfunctions)
+  hand_calculation: >-
+    m = rho pi r^2 d = 1570.80 kg; C33 = rho g pi r^2 = 30819.02 N/m. With the analytical
+    A33 = 1557.13 kg at 3.00 rad/s and 1513.94 kg at 3.25 rad/s, f = omega^2 (m + A33) - C33 is
+    -2667.7 and +1763.5 N/m; with A33 linear between the points the root is omega = 3.1522
+    rad/s, T = 2 pi / 3.1522 = 1.99327 s. Tolerance 2 % (criteria file, natural periods).
+
+- id: diffraction-cylinder-pyhams-heave-radiation-w1
+  function: digitalmodel.hydrodynamics.diffraction.diffraction_scorer:compare_pair
+  adapter: diffraction_result
+  inputs: {result: cylinder_r1_t0.5_d10/pyhams_fine, w: 1.0}
+  expected: {A33: 2352.47, B33: 383.56}
+  tolerance: {A33: {abs: 120.6}, B33: {abs: 77.85}}
+  units: {result: "-", w: rad/s, A33: kg, B33: N s/m}
+  source:
+    type: textbook
+    ref: Yeung (1981), Added mass and damping of a vertical cylinder in finite-depth waters, Appl. Ocean Res. 3(3) (matched eigenfunctions)
+  hand_calculation: >-
+    Expected values are the eigenfunction solution (60 modes) of
+    hydrodynamics.diffraction.analytical_cylinder at omega = 1.0 rad/s, stored in
+    diffraction/cylinder_r1_t0.5_d10/analytical.json. Tolerance = 0.05 x series peak
+    (criteria file, dynamic quantities).
+
+- id: diffraction-cylinder-pyhams-heave-radiation-w2
+  function: digitalmodel.hydrodynamics.diffraction.diffraction_scorer:compare_pair
+  adapter: diffraction_result
+  inputs: {result: cylinder_r1_t0.5_d10/pyhams_fine, w: 2.0}
+  expected: {A33: 1959.57, B33: 1366.25}
+  tolerance: {A33: {abs: 120.6}, B33: {abs: 77.85}}
+  units: {result: "-", w: rad/s, A33: kg, B33: N s/m}
+  source:
+    type: textbook
+    ref: Yeung (1981), Added mass and damping of a vertical cylinder in finite-depth waters, Appl. Ocean Res. 3(3) (matched eigenfunctions)
+  hand_calculation: >-
+    Expected values are the eigenfunction solution (60 modes) of
+    hydrodynamics.diffraction.analytical_cylinder at omega = 2.0 rad/s, stored in
+    diffraction/cylinder_r1_t0.5_d10/analytical.json. Tolerance = 0.05 x series peak
+    (criteria file, dynamic quantities).
+
+- id: diffraction-cylinder-pyhams-heave-radiation-w3p25
+  function: digitalmodel.hydrodynamics.diffraction.diffraction_scorer:compare_pair
+  adapter: diffraction_result
+  inputs: {result: cylinder_r1_t0.5_d10/pyhams_fine, w: 3.25}
+  expected: {A33: 1513.94, B33: 1327.19}
+  tolerance: {A33: {abs: 120.6}, B33: {abs: 77.85}}
+  units: {result: "-", w: rad/s, A33: kg, B33: N s/m}
+  source:
+    type: textbook
+    ref: Yeung (1981), Added mass and damping of a vertical cylinder in finite-depth waters, Appl. Ocean Res. 3(3) (matched eigenfunctions)
+  hand_calculation: >-
+    Expected values are the eigenfunction solution (60 modes) of
+    hydrodynamics.diffraction.analytical_cylinder at omega = 3.25 rad/s, stored in
+    diffraction/cylinder_r1_t0.5_d10/analytical.json. Tolerance = 0.05 x series peak
+    (criteria file, dynamic quantities).
+
+- id: diffraction-cylinder-pyhams-heave-natural-period
+  function: digitalmodel.hydrodynamics.diffraction.diffraction_scorer:compare_pair
+  adapter: diffraction_result
+  inputs: {result: cylinder_r1_t0.5_d10/pyhams_fine, w: 2.0}
+  expected: {Tn_heave: 1.993268}
+  tolerance: {rel: 0.02}
+  units: {result: "-", w: rad/s, Tn_heave: s}
+  source:
+    type: hand_calculation
+    ref: Newman (1977), Sec. 6.19 (undamped natural frequency omega^2 (m + A33) = C33); A33 from Yeung (1981), Added mass and damping of a vertical cylinder in finite-depth waters, Appl. Ocean Res. 3(3) (matched eigenfunctions)
+  hand_calculation: >-
+    m = rho pi r^2 d = 1570.80 kg; C33 = rho g pi r^2 = 30819.02 N/m. With the analytical
+    A33 = 1557.13 kg at 3.00 rad/s and 1513.94 kg at 3.25 rad/s, f = omega^2 (m + A33) - C33 is
+    -2667.7 and +1763.5 N/m; with A33 linear between the points the root is omega = 3.1522
+    rad/s, T = 2 pi / 3.1522 = 1.99327 s. Tolerance 2 % (criteria file, natural periods).
+
+- id: diffraction-cylinder-capytaine-hydrostatics
+  function: digitalmodel.hydrodynamics.diffraction.diffraction_scorer:compare_pair
+  adapter: diffraction_result
+  inputs: {result: cylinder_r1_t0.5_d10/capytaine_fine, w: 2.0}
+  expected: {displacement: 1.570796327, waterplane_area: 3.141592654, C33: 30819.02393, C44: 3852.377991}
+  tolerance: {rel: 0.02}
+  units: {result: "-", w: rad/s, displacement: m3, waterplane_area: m2, C33: N/m, C44: N m/rad}
+  source:
+    type: hand_calculation
+    ref: Newman (1977), Sec. 6.16 (hydrostatic restoring C33 = rho g Awp, C44 = rho g V GM)
+  hand_calculation: >-
+    V = pi 1^2 0.5 = 1.570796 m3; Awp = pi = 3.141593 m2; C33 = 1000 x 9.81 x pi = 30819.02 N/m.
+    From the keel KB = 0.25 m, BM = r^2 / (4 d) = 0.5 m, KG = 0.5 m (CoG at the waterline), GM =
+    0.25 m; C44 = 1000 x 9.81 x 1.570796 x 0.25 = 3852.38 N m/rad. Tolerance 2 % (criteria file,
+    hydrostatics). The 48-sided polygon mesh holds 0.29 % less area than the circle.

@@ -18,15 +18,19 @@ N.mm and forces in N when areas are mm^2). No internal unit conversion is done.
 
 References
 ----------
-- DNV-OS-F101 (2013), Sec.5 D — Local buckling:
-    * Load-controlled (Sec.5 D404/D405) combined-loading criteria.
+- DNV-OS-F101 (October 2013), Sec.5 D — Local buckling:
+    * Load-controlled combined-loading criteria (Sec.5 D602, Eq. 5.20,
+      internal overpressure; D605, Eq. 5.28, external overpressure).
     * External-pressure collapse Pc (Sec.5 D401, the collapse cubic).
     * Propagation buckling Pprop (Sec.5 D501).
+  Clause and equation numbers are assumed pending verification against the
+  licensed 2013 text; only the edition is confirmed.
 """
 
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
@@ -71,13 +75,21 @@ def pressure_containment_resistance(
 # capacities Sp (axial) and Mp (moment) and pressure-containment Pb, the
 # load-controlled utilisation for the two net-pressure regimes is:
 #
-# INTERNAL net overpressure (pi > pe):
+# INTERNAL net overpressure (pi > pe), Sec.5 D602 Eq. 5.20:
 #   UF = { gamma_m*gamma_SC*(|Md|/Mp) + [(gamma_m*gamma_SC*Sd)/Sp]^2 }^2
-#        + [ gamma_m*gamma_SC*(pi - pe)/Pb ]^2
+#        + [ (pi - pe)/Pb ]^2
 #
-# EXTERNAL net overpressure (pe > pi):
+# EXTERNAL net overpressure (pe > pi), Sec.5 D605 Eq. 5.28:
 #   UF = { gamma_m*gamma_SC*(|Md|/Mp) + [(gamma_m*gamma_SC*Sd)/Sp]^2 }^2
 #        + [ gamma_m*gamma_SC*(pe - pmin)/Pc ]^2
+#
+# gamma_m*gamma_SC multiplies the pressure term only in Eq. 5.28 (external
+# overpressure, pe - pmin), not in Eq. 5.20 (internal overpressure, pi - pe);
+# before #5793 it was applied in both regimes. Clause and equation numbers
+# are assumed pending verification against the licensed 2013 text. The strain-hardening
+# and pressure factors alpha_c and alpha_p (Eqs. 5.21 to 5.24) are not
+# computed: Mp, Sp and Pb above are the caller's capacities alpha_c*Mp,
+# alpha_c*Sp and alpha_c*Pb/alpha_p.
 #
 # UF <= 1 passes (the bracketed "moment + tension" group is squared, the
 # pressure group is added in quadrature). gamma_m and gamma_SC are the material
@@ -115,6 +127,22 @@ def local_buckling_lcc(
 ) -> LocalBucklingResult:
     """DNV-OS-F101 local-buckling, load-controlled combined-loading utilisation.
 
+    DNV-OS-F101 (October 2013) Sec. 5 D600. Both regimes share the moment and
+    tension group {g |M|/M_cap + (g S/S_cap)^2}^2 with g = gamma_m gamma_sc.
+    The pressure term depends on the regime (#5793):
+
+    * internal overpressure, p_i > p_e (D602, Eq. 5.20):
+      ((p_i - p_e) / pressure_capacity)^2, with no gamma_m gamma_sc;
+    * external overpressure, p_e >= p_i (D605, Eq. 5.28):
+      (g (p_e - p_i) / pressure_capacity)^2.
+
+    The code's alpha_c (Eq. 5.22) and alpha_p (Eqs. 5.23, 5.24) are not
+    computed here. Pass them through the capacities: alpha_c M_p, alpha_c S_p
+    and, for the internal regime, alpha_c p_b / alpha_p.
+
+    Clause and equation numbers are assumed pending verification against the
+    licensed 2013 text.
+
     Parameters
     ----------
     design_moment : float
@@ -128,17 +156,17 @@ def local_buckling_lcc(
         is the (collapse) pressure acting; ``pressure_capacity`` should then be
         the collapse resistance Pc. For the internal regime it is the minimum
         internal pressure pmin / external pressure, and ``pressure_capacity``
-        should be the burst resistance Pb.
+        is the burst term set out below.
     moment_capacity : float
-        Plastic moment capacity Mp [moment].
+        Plastic moment capacity [moment]. Pass alpha_c M_p (Eq. 5.22); pass
+        raw M_p only when alpha_c = 1 is intended.
     axial_capacity : float
-        Plastic axial capacity Sp [force].
+        Plastic axial capacity [force]. Pass alpha_c S_p; raw S_p only when
+        alpha_c = 1 is intended.
     pressure_capacity : float
-        Pressure resistance — for the internal regime (pi > pe) pass
-        alpha_c Pb / alpha_p (DNV-OS-F101 Oct 2013 Eqs. 5.20-5.24); for the
-        external regime pass the collapse resistance Pc [pressure].
-        The function does not derive alpha_c or alpha_p; the caller folds them
-        into the capacities (alpha_c Mp, alpha_c Sp, alpha_c Pb / alpha_p).
+        Pressure resistance [pressure]. Internal regime: alpha_c p_b / alpha_p
+        (Eqs. 5.22-5.24); raw p_b only when alpha_c = alpha_p = 1 is intended.
+        External regime: collapse p_c, no alpha factors.
     gamma_m : float, optional
         Material resistance factor. Default 1.15 (ULS).
     gamma_sc : float, optional
@@ -180,10 +208,12 @@ def local_buckling_lcc(
         group = (moment_term + tension_term) ** 2
 
         net = pressure_internal - pressure_external
-        # Eq. 5.20 (internal overpressure, D602): the pressure term carries no
-        # gamma_m gamma_SC. Eq. 5.28 (external overpressure, D605) does.
-        p_factor = 1.0 if net > 0.0 else g
-        pressure_term = (p_factor * abs(net) / pressure_capacity) ** 2
+        if net > 0.0:
+            # Eq. 5.20: the pressure term carries no gamma_m gamma_sc.
+            pressure_term = (net / pressure_capacity) ** 2
+        else:
+            # Eq. 5.28: external overpressure, factored.
+            pressure_term = (g * -net / pressure_capacity) ** 2
 
         uf = group + pressure_term
     except OverflowError as exc:
@@ -345,6 +375,47 @@ def _real_cubic_roots(a: float, b: float, c: float, d: float) -> list[float]:
 # overpressure exceeds the propagation pressure:
 #       Ppr = 35 * fy * alpha_fab * (t/D)^2.5      (DNV-OS-F101 Sec.5 D501)
 # Acceptance against propagation (no buckle arrestors): pe - pmin <= Ppr / gamma.
+#
+# DNV-OS-F101 (October 2013) Sec. 5 D500 states Eq. 5.16 for 15 < D/t2 < 45;
+# the October 2010 and August 2012 editions give the same equation with the
+# limit D/t2 < 45. Guidance (2005 Sec. 5 D510; 2013 D500 Guidance note 1) has
+# p_c > p_init > p_pr. Outside the range the formula is extrapolated: below
+# D/t 6.82 (steel, f0 0.005) it returns more than the collapse pressure
+# (issue #6356). The value is still returned, flagged, and a
+# PropagationValidityWarning is issued.
+
+#: Open D/t2 interval over which DNV-OS-F101 (2013) Sec. 5 D500 states Eq. 5.16.
+PROPAGATION_D_OVER_T_RANGE = (15.0, 45.0)
+
+
+class PropagationValidityWarning(UserWarning):
+    """A propagation pressure was evaluated outside its stated validity.
+
+    Issued when D/t2 lies outside the range a standard states for its
+    propagation formula, or when the propagation pressure comes out at or
+    above the collapse pressure of the same pipe (p_c > p_pr is required).
+    """
+
+
+def propagation_d_over_t_in_range(diameter: float, t: float) -> bool:
+    """True when ``15 < D/t2 < 45``, the range of DNV-OS-F101 (2013) Eq. 5.16."""
+    low, high = PROPAGATION_D_OVER_T_RANGE
+    return low < diameter / t < high
+
+
+def warn_propagation_d_over_t(diameter: float, t: float, stacklevel: int = 3) -> bool:
+    """Warn when D/t2 is outside Eq. 5.16's range; return whether it is inside."""
+    in_range = propagation_d_over_t_in_range(diameter, t)
+    if not in_range:
+        low, high = PROPAGATION_D_OVER_T_RANGE
+        warnings.warn(
+            f"D/t2 = {diameter / t:.4g} is outside {low:g} < D/t2 < {high:g}, the range "
+            "DNV-OS-F101 (2013) Sec. 5 D500 states for Eq. 5.16; the propagation "
+            "pressure is extrapolated (issue #6356)",
+            PropagationValidityWarning,
+            stacklevel=stacklevel,
+        )
+    return in_range
 
 
 def propagation_pressure(
@@ -376,6 +447,14 @@ def propagation_pressure(
         message starts with the name of the input. These are domain checks on
         the formula, not limits taken from DNV-OS-F101 or DNV-ST-F101.
 
+    Warns
+    -----
+    PropagationValidityWarning
+        If D/t2 is outside 15 < D/t2 < 45, the range DNV-OS-F101 (2013)
+        Sec. 5 D500 states for Eq. 5.16. The value is still returned; use
+        :func:`propagation_d_over_t_in_range` to test the range, or
+        :func:`propagation_check`, whose result carries the flag.
+
     Examples
     --------
     Worked case of issue #5057 in metres and MPa (D 0.3239 m, t 15.900 mm,
@@ -385,6 +464,7 @@ def propagation_pressure(
     8.409
     """
     _require_pipe_inputs(diameter, t, f_y=f_y, alpha_fab=alpha_fab)
+    warn_propagation_d_over_t(diameter, t)
     return 35.0 * f_y * alpha_fab * (t / diameter) ** 2.5
 
 
@@ -396,6 +476,10 @@ class PropagationCheck:
     propagation_resistance: float  # Ppr / gamma [pressure]
     utilisation: float  # net / resistance [-]
     propagates: bool  # True if a buckle would propagate (utilisation > 1)
+    # D/t2 and whether it lies in 15 < D/t2 < 45, the range of Eq. 5.16
+    # (DNV-OS-F101 2013 Sec. 5 D500). False: Ppr is extrapolated (#6356).
+    d_over_t: float = math.nan
+    d_over_t_in_range: bool = True
 
 
 def propagation_check(
@@ -426,7 +510,9 @@ def propagation_check(
     Returns
     -------
     PropagationCheck
-        Net pressure, factored resistance, utilisation and propagate flag.
+        Net pressure, factored resistance, utilisation and propagate flag,
+        with D/t2 and ``d_over_t_in_range`` (False outside 15 < D/t2 < 45,
+        where Eq. 5.16 is extrapolated and the verdict rests on it).
 
     Raises
     ------
@@ -449,4 +535,6 @@ def propagation_check(
         propagation_resistance=resistance,
         utilisation=util,
         propagates=not within_limit(util, 1.0),
+        d_over_t=diameter / t,
+        d_over_t_in_range=propagation_d_over_t_in_range(diameter, t),
     )

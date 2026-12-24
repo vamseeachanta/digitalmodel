@@ -1,0 +1,1 @@
+- Scout 23 Dec 2026: FLife (MIT) pilot cross-checks spectral fatigue damage; landscape update adds FLife and python-ags4 as optional candidates.

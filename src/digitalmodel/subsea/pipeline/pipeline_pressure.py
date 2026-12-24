@@ -16,8 +16,10 @@ All pressures in MPa; all dimensions in metres (SI throughout).
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass
 
+from digitalmodel.code_checks.dnv_os_f101 import PropagationValidityWarning
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.materials import legacy_pipeline_material_library_mpa
@@ -52,6 +54,16 @@ GAMMA_SC_BUCKLING: dict[str, float] = {
 #: October 2013, Table 5-9). The local test pressure is at least this factor
 #: times the local incidental pressure.
 ALPHA_SPT_LOW: float = 1.03
+
+#: System pressure test factor alpha_spt by safety class (DNV-OS-F101, October
+#: 2013, Table 5-9): 1.03 for low, 1.05 for medium (``normal``) and high.
+#: The values and the table number are assumed pending verification against
+#: the licensed text.
+ALPHA_SPT: dict[str, float] = {
+    "low": ALPHA_SPT_LOW,
+    "normal": 1.05,
+    "high": 1.05,
+}
 
 #: Material resistance factor (DNV-ST-F101 Section 5.3)
 GAMMA_M: float = 1.15
@@ -258,9 +270,10 @@ def dnv_wall_thickness(
     A higher safety class (larger gamma_SC) requires a thicker wall.
 
     Args:
-        p_d:           Design pressure [MPa].
-        p_e:           External (hydrostatic) pressure [MPa].
-        D:             Nominal outside diameter [m].
+        p_d:           Finite, nonnegative design pressure [MPa]. Zero is
+                       allowed and returns the allowance-only wall.
+        p_e:           Finite, nonnegative external (hydrostatic) pressure [MPa].
+        D:             Finite, positive nominal outside diameter [m].
         mat:           Pipeline material.
         safety_class:  ``"low"``, ``"normal"``, or ``"high"``.
         t_corr:        Finite, nonnegative corrosion allowance [m]. Default 0.001 m.
@@ -271,9 +284,18 @@ def dnv_wall_thickness(
         Minimum nominal wall thickness t_min [m].
 
     Raises:
-        ValueError: If safety_class or either sizing allowance is invalid.
+        ValueError: If safety_class or either sizing allowance is invalid; if
+            p_d or p_e is not a finite nonnegative number or D is not a finite
+            positive number; or if the required wall reaches D/2, so that no
+            hollow pipe of diameter D meets the criterion.
     """
     _validate_safety_class(safety_class)
+    try:
+        p_d = non_negative("p_d", p_d)
+        p_e = non_negative("p_e", p_e)
+        D = positive("D", D)
+    except TypeError as exc:  # bool, None, str: same ValueError as the allowances
+        raise ValueError(str(exc)) from exc
     t_corr, fab_tol_pct = _validate_sizing_allowances(t_corr, fab_tol_pct)
     gsc = dnv_containment_resistance_factor(safety_class)
 
@@ -285,6 +307,14 @@ def dnv_wall_thickness(
     # Invert t1 = t * (1 - fab_tol_pct/100) - t_corr (as in dnv_burst_resistance):
     # the mill tolerance applies to the whole nominal wall, corrosion allowance included.
     t_min = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
+    # The checking functions refuse t_nom >= D/2; no hollow pipe meets the criterion.
+    if 2.0 * t_min >= D:
+        raise ValueError(
+            f"required wall t_min={t_min} reaches D/2 ({D / 2.0}); no pipe of this "
+            f"diameter meets the criterion (p_d={p_d}, p_e={p_e}, D={D}, "
+            f"SMYS={mat.SMYS}, SMTS={mat.SMTS}, safety_class={safety_class!r}, "
+            f"t_corr={t_corr}, fab_tol_pct={fab_tol_pct})"
+        )
     return t_min
 
 
@@ -333,6 +363,9 @@ def dnv_burst_resistance(
 
     Returns:
         Burst resistance p_b [MPa].
+
+    Raises:
+        ValueError: If the wall t1 left after the deductions is not positive.
     """
     positive("D", D)
     positive("t_nom", t_nom)
@@ -342,6 +375,12 @@ def dnv_burst_resistance(
     t_corr, t_fab_neg = _validate_sizing_allowances(t_corr, t_fab_neg)
     f_cb = _characteristic_burst_strength(mat, temp_derating)
     t1 = t_nom * (1.0 - t_fab_neg / 100.0) - t_corr
+    if not t1 > 0.0:
+        # Issue #6187: a consumed wall gave a negative p_b and MAOP.
+        raise ValueError(
+            f"wall after deductions t1 = t_nom*(1 - t_fab_neg/100) - t_corr must be > 0, "
+            f"got t1={t1} (t_nom={t_nom}, t_fab_neg={t_fab_neg}, t_corr={t_corr})"
+        )
     return 2.0 * t1 / (D - t1) * f_cb * 2.0 / math.sqrt(3.0)
 
 
@@ -415,24 +454,52 @@ def dnv_pressure_containment_check(
 
 
 # ---------------------------------------------------------------------------
-# DNV-ST-F101: system pressure test
+# DNV-OS-F101 (October 2013) model: system pressure test
 # ---------------------------------------------------------------------------
 
-def dnv_system_pressure_test(p_d: float, factor: float = 1.25) -> float:
-    """Minimum system pressure test requirement per DNV-ST-F101 Eq. (5.16).
+def dnv_system_pressure_test(
+    p_d: float,
+    factor: float | None = None,
+    safety_class: str = "normal",
+) -> float:
+    """Minimum system pressure test, DNV-OS-F101 (October 2013) Sec. 5 B200.
 
-    p_test >= factor * p_d   (minimum factor = 1.25 for offshore pipelines)
+    The local test pressure is p_lt = alpha_spt * p_li (Table 5-9), with the
+    local incidental pressure p_li = gamma_inc * p_d (gamma_inc = 1.10,
+    Table 3-1) at the reference height, so by default
+
+        p_test = alpha_spt(safety_class) * gamma_inc * p_d
+
+    alpha_spt is 1.03 for low and 1.05 for normal (medium) and high, so the
+    normal-class test is 1.155 p_d (#5791; the earlier default was an
+    unsourced 1.25 p_d). Elevation head between the reference height and the
+    test point is not included.
+
+    ASSUMED, pending verification against the licensed 2013 text: the
+    requirement itself, alpha_spt, gamma_inc and their clause and table
+    numbers; only the edition is confirmed. With these assumed factors the
+    normal-class test pressure of 1.155 p_d is not an established DNV minimum.
 
     Args:
-        p_d:     Design pressure [MPa]. Must be > 0.
-        factor:  Test-to-design pressure ratio. Default 1.25.
+        p_d:          Design pressure [MPa]. Must be > 0.
+        factor:       Optional caller-supplied test-to-design pressure ratio;
+                      when given it replaces alpha_spt * gamma_inc.
+        safety_class: "low", "normal" or "high" (ignored when ``factor`` is
+                      given).
 
     Returns:
         Minimum required test pressure p_test [MPa].
 
     Raises:
-        ValueError: If p_d is not positive.
+        ValueError: If p_d is not positive, factor is not positive or the
+            safety class is unknown.
     """
+    if factor is None:
+        if safety_class not in ALPHA_SPT:
+            raise ValueError(
+                f"safety_class must be one of {sorted(ALPHA_SPT)}, got {safety_class!r}"
+            )
+        factor = ALPHA_SPT[safety_class] * GAMMA_INC
     _v.positive("factor", factor)
     if p_d <= 0.0:
         raise ValueError(f"p_d must be > 0, got {p_d}")
@@ -689,6 +756,10 @@ def _require_api_inputs(finite: dict[str, float], positive: dict[str, float]) ->
             raise ValueError(f"{name} must be finite and > 0, got {value}")
 
 
+#: Largest D/t for Equation (13), API RP 1111 (2009) Section 4.3.2.2.
+API_EQ13_MAX_D_OVER_T: float = 50.0
+
+
 def api_combined_loading_external_check(
     epsilon: float,
     p_e: float,
@@ -718,8 +789,9 @@ def api_combined_loading_external_check(
     The collapse factor f_o is 0.7 (seamless, ERW) or 0.6 (DSAW), as printed in
     the 2009 edition. The May 2011 errata replaces it with f_o / g(delta), which
     lowers the pressure term. This check keeps the printed value, so its
-    utilization is never below the errata value. The standard gives D/t = 50 as
-    the maximum for Eq. (13); the function does not enforce it.
+    utilization is never below the errata value. D/t above 50
+    (``API_EQ13_MAX_D_OVER_T``), the limit of Eq. (13), raises ValueError, as in
+    ``api_rp_1111_installation.slay_bending_check``.
 
     Args:
         epsilon:       Signed bending strain. The check uses its magnitude.
@@ -742,6 +814,11 @@ def api_combined_loading_external_check(
     )
     if t >= D / 2.0:
         raise ValueError(f"t must be less than D/2, got t={t}, D={D}")
+    if D / t > API_EQ13_MAX_D_OVER_T * (1.0 + 1e-9):
+        raise ValueError(
+            f"D/t must not exceed {API_EQ13_MAX_D_OVER_T:g}, the limit of Equation (13); "
+            f"got D/t={D / t:g}"
+        )
     f_i = _api_factor("condition", condition, _BENDING_FACTORS)
     f_o = _api_factor("manufacturing", manufacturing, _MANUFACTURING_FACTORS)
     g_delta = api_ovality_reduction_factor(ovality)
@@ -817,12 +894,14 @@ def api_combined_loading_internal_check(
         Dict with keys: ``pass``, ``utilization``, ``p_b``, ``T_y``, ``M_p``.
 
     Raises:
-        ValueError: If ``p_i`` is below ``p_e``.
+        ValueError: If ``p_i`` is below ``p_e`` or ``T_e`` or ``M`` is not finite.
     """
     _v.positive("D", D)
     _v.positive("t", t)
     _v.non_negative("p_e", p_e)
     _require_net_internal_pressure(p_i, p_e)
+    _v.finite("T_e", T_e)  # issue #6188: NaN tension gave a NaN utilisation
+    _v.finite("M", M)
     smys_pa = mat.SMYS * 1.0e6
     T_y = smys_pa * math.pi * (D - t) * t
     M_p = smys_pa * (D - t) ** 2 * t
@@ -860,6 +939,14 @@ def api_propagating_buckle_pressure(
 
     p_p = 24 * SMYS * (t/D)^2.4
 
+    Validity (issue #6357): a propagating buckle cannot need more pressure
+    than collapse (DNV-OS-F101 2005 Sec. 5 D510 and 2013 Sec. 5 D500 state
+    p_c > p_init > p_pr). Below D/t 5.90 to 5.92 (SMYS 245 to 555 MPa) this
+    formula exceeds :func:`api_collapse_pressure` of the same pipe. The value
+    is still returned; :func:`api_propagating_buckle_above_collapse` tests it
+    and a ``PropagationValidityWarning`` is issued. A D/t range stated by API
+    RP 1111 is not established; its text was not available.
+
     Args:
         D:     Outside diameter [m].
         t:     Wall thickness [m].
@@ -870,7 +957,40 @@ def api_propagating_buckle_pressure(
     """
     _require_pipe_wall(D, t)
     _v.positive("SMYS", SMYS)
-    return 24.0 * SMYS * (t / D) ** 2.4
+    p_p = 24.0 * SMYS * (t / D) ** 2.4
+    p_c = api_collapse_pressure(D=D, t=t, SMYS=SMYS)
+    if p_p >= p_c:
+        _warn_api_above_collapse(D, t, p_p, p_c)
+    return p_p
+
+
+def _warn_api_above_collapse(D: float, t: float, p_p: float, p_c: float) -> None:
+    warnings.warn(
+        f"API RP 1111 p_p = {p_p:.6g} MPa >= p_c = {p_c:.6g} MPa at D/t = {D / t:.4g} "
+        f"(E {_E_STEEL:g} MPa, nu {_NU_STEEL:g}); p_c > p_p is required, the "
+        "propagation pressure is extrapolated (issue #6357)",
+        PropagationValidityWarning,
+        stacklevel=3,
+    )
+
+
+def api_propagating_buckle_above_collapse(
+    D: float,
+    t: float,
+    SMYS: float,
+    E: float = _E_STEEL,
+    nu: float = _NU_STEEL,
+) -> bool:
+    """True when the API RP 1111 p_p is at or above ``api_collapse_pressure``.
+
+    p_c > p_pr is required (DNV-OS-F101 2005 Sec. 5 D510; 2013 Sec. 5 D500
+    Guidance note 1). True means p_p is extrapolated beyond a physical bound
+    (issue #6357); for steel this holds below D/t of about 5.9.
+    """
+    _require_pipe_wall(D, t)
+    _v.positive("SMYS", SMYS)
+    p_p = 24.0 * SMYS * (t / D) ** 2.4
+    return p_p >= api_collapse_pressure(D=D, t=t, SMYS=SMYS, E=E, nu=nu)
 
 
 def api_transition_water_depth(
@@ -995,6 +1115,10 @@ def api_propagating_buckle_check(
         - ``p_p_allowable`` (float): FP_ARRESTOR * p_p [MPa].
         - ``arrestors_required`` (bool): True when the check fails, that is
           when p_water >= f_p p_p; the pipe is flagged for arrestor assessment.
+        - ``p_c`` (float): ``api_collapse_pressure`` of the same pipe [MPa].
+        - ``p_p_above_collapse`` (bool): True when p_p >= p_c, so p_p and the
+          verdict rest on an extrapolated formula (issue #6357).
+        - ``validity`` (str): ``"in_range"``, or the reason p_p is flagged.
     """
     _require_api_inputs({}, {"D": D, "t": t, "SMYS": SMYS, "rho_sw": rho_sw})
     # api_water_pressure returns 0 for a depth <= 0, which would pass any pipe.
@@ -1006,6 +1130,8 @@ def api_propagating_buckle_check(
     utilization = p_water / p_p_allowable if p_p_allowable > 0.0 else float("inf")
     # Strictly below: Eq. (18) includes equality in the arrestor condition.
     check_passes = not within_limit(1.0, utilization)
+    p_c = api_collapse_pressure(D=D, t=t, SMYS=SMYS)
+    above_collapse = p_p >= p_c
 
     return {
         "pass": check_passes,
@@ -1014,16 +1140,27 @@ def api_propagating_buckle_check(
         "p_p": p_p,
         "p_p_allowable": p_p_allowable,
         "arrestors_required": not check_passes,
+        "p_c": p_c,
+        "p_p_above_collapse": above_collapse,
+        "validity": (
+            f"p_p = {p_p:.6g} MPa >= p_c = {p_c:.6g} MPa at D/t = {D / t:.4g} "
+            "(p_c > p_p required); p_p extrapolated"
+            if above_collapse
+            else "in_range"
+        ),
     }
 
 
 # ---------------------------------------------------------------------------
 # Extended checks — re-exported for backward compatibility
 # ---------------------------------------------------------------------------
-# DNV-ST-F101 collapse / propagating buckle / combined loading.
-# pipeline_pressure_dnv imports this module, so its names are resolved on first
-# access (PEP 562) as well; an eager import here made
-# ``import pipeline_pressure_dnv`` in a fresh interpreter fail (#5797).
+# DNV collapse (the DNV-OS-F101 (2013) model of pipeline_pressure_dnv; DNV-ST-F101
+# qualification not established) / propagating buckle / combined loading, and
+# the API RP 1111 internal pressure / combined loading + config workflow.
+# pipeline_pressure_dnv and pipeline_pressure_workflow both import this module,
+# so their names are resolved on first access (PEP 562) instead of at import
+# time; an eager import here made ``import pipeline_pressure_workflow`` (#5044)
+# and ``import pipeline_pressure_dnv`` (#5797) fail in a fresh interpreter.
 _DNV_NAMES = frozenset({
     "dnv_collapse_pressure",
     "dnv_external_collapse_check",
@@ -1032,10 +1169,6 @@ _DNV_NAMES = frozenset({
     "dnv_combined_loading_check",
 })
 
-# API RP 1111 internal pressure / combined loading + config workflow.
-# pipeline_pressure_workflow imports this module, so its names are resolved on
-# first access (PEP 562) instead of at import time; an eager import here made
-# ``import pipeline_pressure_workflow`` in a fresh interpreter fail (#5044).
 _WORKFLOW_NAMES = frozenset({
     "DF_BURST",
     "api_burst_pressure",
@@ -1082,7 +1215,7 @@ def __getattr__(name: str):
 
 __all__ = [
     # Constants
-    "GAMMA_SC", "GAMMA_SC_BUCKLING", "GAMMA_M", "GAMMA_INC", "ALPHA_U", "ALPHA_SPT_LOW",
+    "GAMMA_SC", "GAMMA_SC_BUCKLING", "GAMMA_M", "GAMMA_INC", "ALPHA_U", "ALPHA_SPT_LOW", "ALPHA_SPT",
     "DF_COLLAPSE", "FP_ARRESTOR", "DF_BURST",
     # Data classes
     "PipeGeometry", "PipeMaterial",
@@ -1100,6 +1233,7 @@ __all__ = [
     "api_collapse_pressure", "api_external_collapse_check",
     "api_ovality_reduction_factor",
     "api_propagating_buckle_pressure", "api_propagating_buckle_check",
+    "api_propagating_buckle_above_collapse",
     "api_transition_water_depth", "api_arrestor_limit",
     "api_burst_pressure", "api_internal_pressure_check",
     "api_combined_loading_check",
