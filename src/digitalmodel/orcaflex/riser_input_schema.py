@@ -24,7 +24,10 @@ untouched.
 top-level ``riser_type`` and no ``basename`` through ``run_riser_input``.
 Every float input shall be a finite real number: booleans, text, None,
 complex and infinite or NaN values are refused. The three boolean flags take
-only ``true`` or ``false``. Migrating ``scripts/run_riser_analysis.py`` (which
+only ``true`` or ``false``. An optional ``output_dir`` (non-empty text; a
+relative path is taken from the input file's folder) makes the entry also
+write ``riser_report.json``, ``riser_results.csv`` and ``riser_report.html``
+there through ``write_riser_outputs``. Migrating ``scripts/run_riser_analysis.py`` (which
 needs OrcFxAPI) behind this entry is not done here.
 
 References:
@@ -34,6 +37,9 @@ References:
 
 from __future__ import annotations
 
+import csv
+import html
+import json
 from enum import Enum
 from pathlib import Path
 from typing import Annotated, Literal, Optional, Union
@@ -167,6 +173,19 @@ class _RiserInputBase(_FiniteFloats):
     material: MaterialBlock = Field(default_factory=MaterialBlock)
     environment: EnvironmentBlock = Field(default_factory=EnvironmentBlock)
     analysis: AnalysisBlock = Field(default_factory=AnalysisBlock)
+    output_dir: Optional[str] = Field(
+        None,
+        strict=True,
+        min_length=1,
+        description="Folder for JSON, CSV and HTML outputs (omit for none)",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _output_dir_not_null(cls, data):
+        if isinstance(data, dict) and "output_dir" in data and data["output_dir"] is None:
+            raise ValueError("output_dir shall be non-empty text; omit it for no files")
+        return data
 
 
 # ---------------------------------------------------------------------------
@@ -378,8 +397,55 @@ def run_riser_input(model: RiserInputUnion) -> dict:
     }
 
 
+RISER_OUTPUT_NAMES = {
+    "json": "riser_report.json",
+    "csv": "riser_results.csv",
+    "html": "riser_report.html",
+}
+
+
+def write_riser_outputs(report: dict, output_dir: str | Path) -> dict[str, Path]:
+    """Write a ``run_riser_input`` report as JSON, CSV and HTML files.
+
+    Every ``report["results"]`` value shall be a finite real number
+    (``digitalmodel.common.validate.finite``); booleans, NumPy booleans,
+    text, None, complex and NaN or infinite values are refused before any
+    file is written. The CSV holds one ``quantity,value`` row per result.
+
+    Returns:
+        The written paths keyed ``json``, ``csv`` and ``html``.
+    """
+    results = {key: finite(key, value) for key, value in report["results"].items()}
+    clean = {**report, "results": results}
+    text = json.dumps(clean, indent=2, allow_nan=False)
+    folder = Path(output_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = {kind: folder / name for kind, name in RISER_OUTPUT_NAMES.items()}
+    paths["json"].write_text(text + "\n", encoding="utf-8")
+    with paths["csv"].open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["quantity", "value"])
+        writer.writerows([key, repr(value)] for key, value in results.items())
+    esc = html.escape
+    rows = "\n".join(
+        f"<tr><td>{esc(key)}</td><td>{value!r}</td></tr>" for key, value in results.items()
+    )
+    unused = "\n".join(f"<li>{esc(key)}</li>" for key in report["inputs_not_passed"])
+    title = esc(f"{report['riser_type']} riser: {report['name']}")
+    paths["html"].write_text(
+        f"<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>{title}</title>"
+        f"</head><body>\n<h1>{title}</h1>\n<p>Calculator: {esc(report['calculator'])}</p>\n"
+        f"<table>\n<tr><th>quantity</th><th>value</th></tr>\n{rows}\n</table>\n"
+        f"<p>Inputs not passed to the calculator:</p>\n<ul>\n{unused}\n</ul>\n"
+        "</body></html>\n",
+        encoding="utf-8",
+    )
+    return paths
+
+
 __all__ = [
     "run_riser_input",
+    "write_riser_outputs",
     "UnifiedRiserType",
     "GeometryBlock",
     "MaterialBlock",
