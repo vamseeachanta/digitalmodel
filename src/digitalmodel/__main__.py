@@ -10,6 +10,11 @@ Run an analysis from an input file (the engine contract)::
 
     python -m digitalmodel <input.yml>
 
+A unified riser input (a top-level ``riser_type`` and no ``basename``)
+prints a JSON result::
+
+    python -m digitalmodel examples/riser_input/riser_scr.yml
+
 or invoke any of the package's console-script CLIs through the module
 entry point (#713)::
 
@@ -87,6 +92,31 @@ def _run_configuration_screen() -> bool:
     return True
 
 
+def _run_riser_input() -> bool:
+    """Run a unified riser input: a mapping with ``riser_type`` and no ``basename``."""
+    if len(sys.argv) != 2 or not Path(sys.argv[1]).is_file():
+        return False
+    import yaml
+
+    try:
+        with Path(sys.argv[1]).open(encoding="utf-8") as stream:
+            cfg = yaml.safe_load(stream)
+    except (yaml.YAMLError, OSError, UnicodeDecodeError):
+        return False
+    if not isinstance(cfg, dict) or "riser_type" not in cfg or "basename" in cfg:
+        return False
+    import json
+
+    from digitalmodel.orcaflex.riser_input_schema import (
+        run_riser_input,
+        validate_riser_input,
+    )
+
+    report = run_riser_input(validate_riser_input(cfg))
+    print(json.dumps(report, indent=2, allow_nan=False))
+    return True
+
+
 def main():
     """Dispatch console commands and configuration workflows."""
     # -h/--help prints usage and exits 0. Without this, engine() treats
@@ -112,7 +142,7 @@ def main():
     # cfg_base and its value was discarded here, so this command exited 0
     # whatever the run concluded -- on any host, licensed or not. A caller that runs
     # this command as a subprocess sees only this status as its success signal.
-    if _run_configuration_screen():
+    if _run_configuration_screen() or _run_riser_input():
         return 0
     from digitalmodel import run_contract
 
