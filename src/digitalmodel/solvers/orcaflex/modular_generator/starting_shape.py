@@ -15,7 +15,16 @@ _XYZ = ("StartingShapeX", "StartingShapeY", "StartingShapeZ")
 _CONNECTIONS = ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ")
 
 
-def _connections(line: dict) -> list[list]:
+def _connections(line: dict) -> tuple[list[list], set[str]]:
+    """Return offline end targets and the ends attached to another object.
+
+    Fixed and Free ends must be global (no ConnectionzRelativeTo). Any other
+    connection names an object, Anchored or another line. Orcina Object
+    connections: anchored z is seabed-relative and child coordinates are
+    parent-relative, so the shared screen reports such ends NOT_EVALUATED
+    and this check skips their endpoint distance (#6614). The section and
+    arc-length checks still run on every line.
+    """
     rows = _table(line, _CONNECTIONS)
     if rows is None:
         rows = [
@@ -26,15 +35,25 @@ def _connections(line: dict) -> list[list]:
         ]
     if len(rows) != 2:
         raise ValueError("expected two connection rows")
-    targets = []
-    for row in rows:
-        if (row["Connection"] not in ("Fixed", "Free")
-                or row.get("ConnectionzRelativeTo") not in (None, "~")):
+    targets, attached = [], set()
+    for check, row in zip(("end_a", "end_b"), rows):
+        name = row["Connection"]
+        if not isinstance(name, str) or name.strip() in ("", "~"):
+            raise ValueError("connection target must be a non-empty name")
+        if name not in ("Fixed", "Free"):
+            # The screen never reads attached XYZ, so refuse NaN, null or
+            # text here, as a Fixed end with the same value is refused.
+            if not all(_finite(row[key]) for key in _CONNECTIONS[1:]):
+                raise ValueError("connection XYZ must be finite numbers")
+            attached.add(check)
+            targets.append([name, *(row[key] for key in _CONNECTIONS[1:])])
+            continue
+        if row.get("ConnectionzRelativeTo") not in (None, "~"):
             raise ValueError("global connection position not established")
         # Compare against the declared XYZ position even for an initially
         # free end. This target exists only in the offline distance check.
         targets.append(["Fixed", *(row[key] for key in _CONNECTIONS[1:])])
-    return targets
+    return targets, attached
 
 
 def _segment_count(section: dict) -> int:
@@ -78,10 +97,11 @@ def check_starting_shape(line: dict) -> None:
         [row["LineType"], row["Length"] / n, 1]
         for row, n in zip(sections, counts) for _ in range(n)
     ]
+    targets, attached = _connections(line)
     probe = {
         "StaticsStep1": "User specified",
         ", ".join(_XYZ): [[row[key] for key in _XYZ] for row in points],
-        ", ".join(_CONNECTIONS): _connections(line),
+        ", ".join(_CONNECTIONS): targets,
         "LineType, Length, NumberOfSegments": intervals,
     }
     model = {"General": {"UnitsSystem": "SI"}, "Lines": [probe]}
@@ -89,6 +109,8 @@ def check_starting_shape(line: dict) -> None:
               "end_a": "EndA endpoint", "end_b": "EndB endpoint"}
     for finding in validate_starting_shapes(model):
         if finding.check == "dimensions" or finding.status == "PASS":
+            continue
+        if finding.check in attached and finding.status == "NOT_EVALUATED":
             continue
         label = labels.get(finding.check, finding.check)
         raise ValueError(f"{label} {finding.status}: {finding.message}")

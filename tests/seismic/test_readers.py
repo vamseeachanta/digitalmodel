@@ -49,3 +49,59 @@ def test_requires_dt_for_single_column_without_header(tmp_path):
 
     with pytest.raises(ValueError, match="dt_s"):
         read_ascii_accelerogram(path, units="m_s2")
+
+
+# Issue #6037: float() accepts "nan"/"inf", so non-finite samples must be
+# refused explicitly (IEEE 754 NaN propagates into PGA and integration).
+@pytest.mark.parametrize(
+    ("text", "row"),
+    [
+        ("# dt: 0.02\n10\nnan\n-20\n", 2),
+        ("# dt: 0.02\n10\n-20\nNaN\n", 3),
+        ("# dt: 0.02\ninf\n10\n-20\n", 1),
+        ("0.0 1.0\n0.5 -inf\n1.0 2.0\n", 2),
+        ("0.0 1.0\nnan 2.0\n1.0 3.0\n", 2),
+    ],
+)
+def test_rejects_non_finite_samples_naming_the_row(tmp_path, text, row):
+    path = tmp_path / "non_finite.txt"
+    path.write_text(text, encoding="utf-8")
+
+    with pytest.raises(ValueError, match=rf"non-finite.*row {row}\b"):
+        read_ascii_accelerogram(path, units="m_s2")
+
+
+@pytest.mark.parametrize("dt", [float("nan"), float("inf"), 0.0, -0.02])
+def test_rejects_non_finite_or_non_positive_dt(tmp_path, dt):
+    path = tmp_path / "single.txt"
+    path.write_text("10\n-20\n5\n", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        read_ascii_accelerogram(path, units="m_s2", dt_s=dt)
+
+
+def test_rejects_non_finite_dt_header(tmp_path):
+    path = tmp_path / "header_nan.txt"
+    path.write_text("# dt: nan\n10\n-20\n5\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="dt_s"):
+        read_ascii_accelerogram(path, units="m_s2")
+
+
+def test_rejects_row_with_missing_acceleration_column(tmp_path):
+    path = tmp_path / "missing_col.txt"
+    path.write_text("0.0 1.0\n0.5\n1.0 2.0\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="one-column or two-column"):
+        read_ascii_accelerogram(path, units="m_s2")
+
+
+def test_accepts_numpy_integer_dt_and_keeps_finite_pga(tmp_path):
+    path = tmp_path / "int_dt.txt"
+    path.write_text("0.1\n0.2\n-0.3\n0\n", encoding="utf-8")
+
+    record = read_ascii_accelerogram(path, units="g", dt_s=np.int32(1))
+
+    assert record.dt_s == pytest.approx(1.0)
+    assert record.pga_g == pytest.approx(0.3)
+    np.testing.assert_allclose(record.time_s, [0.0, 1.0, 2.0, 3.0])

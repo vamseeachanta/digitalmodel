@@ -433,3 +433,62 @@ def test_pipe_above_still_water_level_is_rejected():
 def test_zero_period_is_rejected_even_in_calm_sea():
     with pytest.raises(ValueError, match="Tp"):
         compute_wave_velocity(0.0, 0.0, 10.0, 0.0)
+
+
+def _long_wave_k(omega, depth):
+    """Long-wave series of x*tanh(x) = e, e = omega**2*h/g, x = k*h.
+
+    x**2*(1 - x**2/3) = e gives x = sqrt(e)*(1 + e/6); the next term is of
+    order e**2 relative, below 1e-22 for the case used here.
+    """
+    e = omega**2 * depth / G
+    return math.sqrt(e) * (1.0 + e / 6.0) / depth
+
+
+def test_long_period_shallow_case_6389_meets_long_wave_series():
+    """Issue #6389: T 90,000 s, h 0.0158489 m (long wave, shallow water).
+
+    By hand: omega = 2*pi/90000 = 6.98132e-5 rad/s; e = omega**2*h/g =
+    7.8769e-12, so k = sqrt(e)*(1 + e/6)/h = 1.77083e-4 1/m and k*h = 2.81e-6.
+    An absolute stop on the k*h step (1e-8) is a 3.6e-3 relative step here;
+    the unfixed solver stops 4.07e-6 (relative) above this k.
+    """
+    omega, depth = 2.0 * math.pi / 90000.0, 0.0158489
+    k = float(solve_dispersion(np.array([omega]), depth)[0])
+    assert k == pytest.approx(_long_wave_k(omega, depth), rel=1e-11, abs=0)
+    assert abs(omega**2 - G * k * math.tanh(k * depth)) <= 1e-12 * omega**2
+
+
+def test_default_tolerance_meets_residual_over_period_depth_grid():
+    """|omega**2 - g k tanh(k h)| <= 1e-9 omega**2 over T 0.1 s to 90,000 s
+    and h 0.01 m to 12,000 m (the range of the #6389 lookup-table check),
+    one call per cell as in ``wind_energy.waves.wave_number``."""
+    failures = []
+    for period in np.geomspace(0.1, 90000.0, 49):
+        omega = 2.0 * math.pi / float(period)
+        for depth in np.geomspace(0.01, 12000.0, 31):
+            k = float(solve_dispersion(np.array([omega]), float(depth))[0])
+            if abs(omega**2 - G * k * math.tanh(k * depth)) > 1e-9 * omega**2:
+                failures.append((float(period), float(depth)))
+    assert failures == []
+
+
+def test_callers_of_shared_solver_converge_at_long_periods():
+    """The wind-energy (default tol) and wave-loads (tol 1e-13) wrappers."""
+    from digitalmodel.wave_loads.theory import wave_number as wave_loads_k
+    from digitalmodel.wind_energy.waves import wave_number as wind_k
+
+    omega, depth = 2.0 * math.pi / 90000.0, 0.0158489
+    for k in (wind_k(90000.0, depth), wave_loads_k(90000.0, depth)):
+        assert k == pytest.approx(_long_wave_k(omega, depth), rel=1e-11, abs=0)
+
+
+def test_relative_stop_accepts_numpy_scalars_and_refuses_bad_tol():
+    """float32 omega, int32 depth and float64 tol pass; bool/NaN/text tol do not."""
+    omega = np.array([2.0 * math.pi / 3000.0], dtype=np.float32)
+    k = solve_dispersion(omega, np.int32(5), tol=np.float64(1e-8))
+    w = float(omega[0])
+    assert abs(w**2 - G * k[0] * math.tanh(5.0 * k[0])) <= 1e-12 * w**2
+    for tol in (True, np.bool_(True), math.nan, None, "1e-8", -1e-8):
+        with pytest.raises(ValueError, match="^tol "):
+            solve_dispersion(np.array([0.5]), 50.0, tol=tol)

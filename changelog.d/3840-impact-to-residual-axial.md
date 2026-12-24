@@ -1,0 +1,1 @@
+- technical_safety: `residual_axial_after_impact` runs from impact energy to dent depth (DNV-RP-C204 Eq. 3.6) to Cho (1987) residual axial capacity in one call, converting to mid-wall diameter (#3840 item 2).
