@@ -29,6 +29,8 @@ import numbers
 import sys
 from dataclasses import dataclass
 
+import numpy as np
+
 __all__ = ["LongWaveCheck", "dynamic_amplification", "expected_rao", "judge", "wavenumber"]
 
 _TRANSLATIONS = ("surge", "sway", "heave")
@@ -54,9 +56,16 @@ def wavenumber(omega: float, depth: float, gravity: float = 9.80665) -> float:
     ``depth`` (m) a positive real number; ``math.inf`` means deep water. Python and NumPy
     integers and floats are accepted; booleans, None and text raise ``ValueError``.
     ``omega^2 / g`` and, at finite depth, ``omega^2 h / g`` must also be finite normal
-    floats (at least ``sys.float_info.min``); otherwise ``ValueError`` names the term.
+    floats (at least ``sys.float_info.min``), and so must the result ``k``; otherwise
+    ``ValueError`` names the term.
     Solved by Newton iteration to machine precision.
+    A ``bool`` or ``numpy.bool_`` input raises ValueError (#6393).
     """
+    for name, value in (
+        ("frequency omega", omega), ("water depth", depth), ("gravity", gravity)
+    ):
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
     omega_msg = f"frequency must be finite and positive, got {omega!r}"
     omega = _real(omega, omega_msg)
     if not (math.isfinite(omega) and omega > 0.0):
@@ -69,7 +78,15 @@ def wavenumber(omega: float, depth: float, gravity: float = 9.80665) -> float:
     gravity = _real(gravity, gravity_msg)
     if not (math.isfinite(gravity) and gravity > 0.0):
         raise ValueError(gravity_msg)
-    k_deep = omega * omega / gravity
+    omega_squared = omega * omega
+    if _normal_positive(omega_squared):
+        k_deep = omega_squared / gravity
+    else:
+        # omega^2 alone overflows or loses digits as a subnormal, but omega^2 / g may
+        # still be a normal float: scale by sqrt(g) first (r * r, since float ** raises
+        # OverflowError). If the quotient is itself out of range, it is refused below.
+        r = omega / math.sqrt(gravity)
+        k_deep = r * r
     if not _normal_positive(k_deep):
         raise ValueError(
             f"omega^2 / g = {k_deep!r} 1/m is outside the floating-point range "
@@ -93,7 +110,13 @@ def wavenumber(omega: float, depth: float, gravity: float = 9.80665) -> float:
         x -= step
         if abs(step) <= 1e-15 * max(1.0, x):
             break
-    return x / depth
+    k = x / depth
+    if not _normal_positive(k):
+        raise ValueError(
+            f"k = {k!r} rad/m is outside the floating-point range "
+            f"(omega={omega!r} rad/s, depth={depth!r} m, gravity={gravity!r} m/s^2)"
+        )
+    return k
 
 
 def dynamic_amplification(omega: float, natural_frequency: float) -> float:

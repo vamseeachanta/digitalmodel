@@ -1,4 +1,4 @@
-"""Value checks for the 762 m drilling riser worked configuration (issue 3944).
+"""Value checks for the drilling riser worked configurations (issue 3944).
 
 Expected values are recomputed here with math from the YAML inputs and the cited
 21 in joint files; no builder comparator is reused for the closed-form limits.
@@ -238,3 +238,25 @@ def test_half_point_rounding_ignores_floating_point_noise(builder):
     assert expected == 82.0102
     for noisy in (math.nextafter(value, 0.0), value, math.nextafter(value, math.inf)):
         assert builder.round_values(noisy) == expected
+
+
+@pytest.fixture(scope="module")
+def depth_outputs(builder):
+    return builder.build_outputs()
+
+
+@pytest.mark.parametrize("depth,feet", [(762, 2500), (1524, 5000), (3048, 10000)])
+def test_depth_outputs(builder, depth_outputs, depth, feet):
+    import json
+    from xml.etree import ElementTree
+
+    outputs = depth_outputs
+    stem = "drilling-riser" + ("" if depth == 762 else f"-{depth}m")
+    data = json.loads(outputs[builder.OUTPUT / f"{stem}-results.json"])
+    assert data["inputs"]["length_m"]["value"] == pytest.approx(feet * 0.3048)
+    # Uniform drag per metre = 0.5 x 1025 x 1.2 x (21 x 0.0254) x 0.5^2.
+    assert data["current_load_n_per_m"] == pytest.approx(82.01025)
+    assert len(data["periods"]) == 5
+    assert all(f"_{feet}ft_" in name for name in data["section_files"])
+    svg = outputs[builder.OUTPUT / "figures" / f"drilling-{depth}m.svg"]
+    assert f"{depth} m" in "".join(ElementTree.fromstring(svg).itertext())

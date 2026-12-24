@@ -903,6 +903,21 @@ docs/reports/abstracted-hulls/*
 !data/cfd/calm_water_study/raw/
 !data/cfd/calm_water_study/raw/*
 
+# fetched by scripts/data/fetch.py; listed after the raw/ negation so these stay ignored
+/data/cfd/calm_water_study/cases/coarse/constant/triSurface/kcs.stl
+/data/cfd/calm_water_study/cases/coarse/log.interFoam.full
+/data/cfd/calm_water_study/cases/coarse/postProcessing/forces/100/force.dat
+/data/cfd/calm_water_study/cases/coarse/postProcessing/forces/100/moment.dat
+/data/cfd/calm_water_study/cases/fine/constant/triSurface/kcs.stl
+/data/cfd/calm_water_study/cases/medium/constant/triSurface/kcs.stl
+/data/cfd/calm_water_study/cases/medium/log.interFoam.full
+/data/cfd/calm_water_study/cases/medium/postProcessing/forces/100/force.dat
+/data/cfd/calm_water_study/cases/medium/postProcessing/forces/100/moment.dat
+/data/cfd/calm_water_study/raw/coarse-full-coefficients.csv
+/data/cfd/calm_water_study/raw/coarse-full-force.dat
+/data/cfd/calm_water_study/raw/medium-full-coefficients.csv
+/data/cfd/calm_water_study/raw/medium-full-force.dat
+
 # Reproducible vessel seakeeping module documentation
 !/scripts/reports/
 /scripts/reports/*
