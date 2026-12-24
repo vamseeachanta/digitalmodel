@@ -236,10 +236,7 @@ class WaveSpectra:
             (frequencies, spectral_densities) in rad/s and m²·s
 
         Reference:
-            DNV-RP-C205 (October 2010), Sec. 3.5.5.2: PM base shape with
-            sigma 0.07 / 0.09. The spectrum is scaled numerically to the
-            requested Hs, not by the A_gamma = 1 - 0.287 ln(gamma)
-            normaliser of the same clause (#4275 item 35).
+            DNV-RP-C205 Section 3.5.2
         """
         # hs = 0 is a calm sea and gives a zero spectrum
         _require_finite("Significant height hs", hs)
@@ -302,7 +299,7 @@ class WaveSpectra:
             (frequencies, spectral_densities) in rad/s and m²·s
 
         Reference:
-            DNV-RP-C205 (October 2010), Sec. 3.5.5.1 (#4275 item 35).
+            DNV-RP-C205 Section 3.5.1
         """
         # hs = 0 is a calm sea and gives a zero spectrum
         _require_finite("Significant height hs", hs)
