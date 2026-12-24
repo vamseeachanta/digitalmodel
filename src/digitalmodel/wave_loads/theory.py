@@ -39,6 +39,9 @@ __all__ = [
 
 
 def _positive(value: float, name: str) -> float:
+    """Finite real number > 0 (int, float or NumPy real scalar); refuse bool, text, None."""
+    if isinstance(value, (bool, np.bool_, str, bytes)) or value is None:
+        raise ValueError(f"{name} must be a finite real number > 0")
     value = float(value)
     if not math.isfinite(value) or value <= 0.0:
         raise ValueError(f"{name} must be finite and > 0")
@@ -250,6 +253,11 @@ class StreamFunctionWave:
     R. Conditions: psi = -Q and Bernoulli = R on the surface, mean depth d,
     crest-to-trough height H, and Eulerian mean current ``c - u_bar = c_e``
     (``c_e = 0``: no current; the current is added in the loads).
+
+    Inputs: ``height``, ``period`` and ``depth`` are finite real numbers > 0
+    (NaN, inf, None, bool and text raise ``ValueError``). A wave the solver
+    cannot converge, including a singular Newton Jacobian near breaking,
+    raises ``RuntimeError`` ("stream function did not converge").
     """
 
     height: float
@@ -372,7 +380,11 @@ class StreamFunctionWave:
                 xp = x.copy()
                 xp[i] += dx
                 J[:, i] = (self._residuals(xp, Hn, Tn, cen, N) - r) / dx
-            step = np.linalg.solve(J, -r)
+            try:
+                step = np.linalg.solve(J, -r)
+            except np.linalg.LinAlgError as exc:  # singular Jacobian near breaking (#6377)
+                raise RuntimeError(f"stream function did not converge (H/d={Hn:.4g}, "
+                                   f"T*sqrt(g/d)={Tn:.4g}): singular Jacobian") from exc
             # damp large steps
             scale = min(1.0, 0.5 / max(1e-30, float(np.max(np.abs(step[1:N + 2])))))
             x = x + scale * step
