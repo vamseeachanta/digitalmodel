@@ -144,6 +144,7 @@ paths = [
     "tests/hydrostatics/test_fluid_column.py",
     "tests/hygiene/test_todo_tags.py",
     "tests/infrastructure/test_analysis_criteria.py",
+    "tests/infrastructure/test_analysis_criteria_coverage.py",
     "tests/infrastructure/test_input_provenance.py",
     "tests/infrastructure/test_solver_evidence.py",
     "tests/legal/test_c11_private_paths.py",
