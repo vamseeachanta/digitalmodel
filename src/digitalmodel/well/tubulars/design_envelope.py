@@ -5,7 +5,7 @@
 Triaxial Stress Design Envelope for Casing / Tubing Strings
 =============================================================
 Implements three standard design envelope representations used in casing/tubing
-string design per API TR 5C3 / ISO 10400:
+string design per API TR 5C3 / ISO/TR 10400:2007:
 
 1. **IsotropicVmeEnvelope**  — Von Mises equivalent (VME) ellipse for isotropic
    steel grades (J-55, N-80, L-80, P-110, Q-125).
@@ -25,7 +25,9 @@ Sign conventions
 
 Key references
 --------------
-- API TR 5C3 / ISO 10400:2011 — Formulae and equations for casing/tubing properties
+- API TR 5C3 / ISO/TR 10400:2007 — Formulae and equations for casing/tubing properties
+  (ISO publishes it as a Technical Report, edition 1; CEN ISO/TR 10400:2011 is the
+  identical European adoption. ISO 10400:1993 is a different, earlier document.)
 - Bourgoyne et al., *Applied Drilling Engineering*, SPE Textbook Vol. 2, Ch. 7
 - SPE 48330 — Casing design for directional and horizontal wells
 """
@@ -38,6 +40,8 @@ from typing import Optional
 
 import numpy as np
 from digitalmodel.common import validate as _v
+
+CODE_REFERENCE = "API TR 5C3 / ISO/TR 10400:2007"
 
 
 # ---------------------------------------------------------------------------
