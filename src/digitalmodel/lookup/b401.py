@@ -368,7 +368,10 @@ def lookup_anodes(table: Table, outputs: Optional[Sequence[str]] = None, **point
         if not math.isfinite(float(v)):
             raise ValueError(f"{k} must be finite, got {v!r}")
     known = set(table.outputs) | set(table.flags) | set(LABELS)
-    wanted = list(outputs) if outputs is not None else list(table.outputs)
+    # Text columns are flags of the table (lookup.table, #6527); the labels
+    # stay default columns of the result.
+    wanted = (list(outputs) if outputs is not None else
+              list(table.outputs) + [c for c in LABELS if c in table.flags])
     unknown = [c for c in wanted if c not in known]
     if unknown:
         raise KeyError(f"unknown output columns {unknown}")

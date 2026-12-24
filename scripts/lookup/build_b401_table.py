@@ -198,7 +198,8 @@ def main(argv=None):
                 "violating_cells": len(rep.cells()),
                 "file_bytes": {k: Path(p).stat().st_size for k, p in paths.items()},
             },
-            "flag_counts": {f: sum(1 for r in t if r.get(f)) for f in t.flags},
+            "flag_counts": {f: sum(1 for r in t if r.get(f)) for f in t.flags
+                            if f in b401.FLAGS},
             "governing_counts": {c: {g: sum(1 for r in t if r[f"governing_{c}"] == g)
                                      for g in ("mass", "initial", "final")}
                                  for c in b401.CATEGORIES},
