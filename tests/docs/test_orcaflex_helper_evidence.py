@@ -8,10 +8,10 @@ probes and executors are never evaluated. This is not native runtime evidence.
 """
 
 import ast
+import importlib.util
 import inspect
 import logging
 import re
-import warnings
 from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
@@ -544,29 +544,11 @@ def test_test_file_status_matches_source():
     assert summary and list(map(int, summary.groups())) == [len(actual), *counts]
 
 
-PIN = "fb8a214bdb622ed04f0b6473a9311695c9a5a314"
-MAP_ROW = re.compile(r"^\| `([\w.]+)` \[([\w./-]+\.py):L(\d+)-L(\d+)\] \|", re.M)
-
-
-def _definition_spans(source: str) -> dict[str, list[tuple[int, int]]]:
-    """Qualified name -> (def line, end line) for every class and function,
-    including definitions nested in loops or branches of a function body."""
-    spans: dict[str, list[tuple[int, int]]] = {}
-
-    def visit(node, stack):
-        for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                name = ".".join([*stack, child.name])
-                spans.setdefault(name, []).append((child.lineno, child.end_lineno))
-                visit(child, [*stack, child.name])
-            else:
-                visit(child, stack)
-
-    with warnings.catch_warnings():  # pinned sources hold invalid escape sequences
-        warnings.simplefilter("ignore", SyntaxWarning)
-        tree = ast.parse(source)
-    visit(tree, [])
-    return spans
+SPEC = importlib.util.spec_from_file_location(
+    "build_orcaflex_pin_spans", ROOT / "scripts/docs/build_orcaflex_pin_spans.py")
+PIN_SPANS = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PIN_SPANS)
+_definition_spans = PIN_SPANS.definition_spans
 
 
 def test_definition_span_cases():
@@ -579,19 +561,21 @@ def test_definition_span_cases():
 
 def test_map_row_citations_match_pinned_definitions():
     """Each implementation-map row's line range is its symbol's definition span at
-    the pack's code pin, as the pack states; rows marked absent are excluded."""
-    from digitalmodel.legacy_evidence import git_output
+    the pack's code pin, as the pack states; rows marked absent are excluded. The
+    pin predates the history reset and is not on main, so the spans come from the
+    record that scripts/docs/build_orcaflex_pin_spans.py builds from Git at the pin."""
+    import json
 
     pack = (MODULE / "docs/agent-pack.md").read_text(encoding="utf-8")
-    rows = [m for m in MAP_ROW.finditer(pack)
-            if "Mapped symbol absent at code revision" not in pack[m.end():pack.find("\n", m.end())]]
+    assert f"| Code revision        | {PIN_SPANS.PIN}" in pack
+    record = json.loads(PIN_SPANS.RECORD.read_text(encoding="utf-8"))
+    assert record["pin"] == PIN_SPANS.PIN
+    rows = PIN_SPANS.map_rows(pack)
     assert len(rows) > 1000
-    cache, wrong = {}, []
-    for match in rows:
-        name, path, start, end = match.group(1), match.group(2), int(match.group(3)), int(match.group(4))
-        if path not in cache:
-            blob = git_output(["-C", str(ROOT)], "show", f"{PIN}:{path}")
-            cache[path] = _definition_spans(blob.decode("utf-8"))
-        if (start, end) not in cache[path].get(name, []):
-            wrong.append(f"{name} {path}:L{start}-L{end} pin={cache[path].get(name)}")
+    assert set(record["files"]) == {path for _, path, _, _ in rows}
+    wrong = []
+    for name, path, start, end in rows:
+        spans = record["files"][path]["definitions"].get(name, [])
+        if [start, end] not in spans:
+            wrong.append(f"{name} {path}:L{start}-L{end} pin={spans}")
     assert wrong == []
