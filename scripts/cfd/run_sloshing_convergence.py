@@ -41,6 +41,7 @@ from digitalmodel.solvers.openfoam.validation.sloshing_2d import (
     analyze_free_decay,
     build_free_decay_case,
 )
+from digitalmodel.verification import GridConvergenceError, observed_order
 
 _REPO = Path(__file__).resolve().parents[2]
 _MANIFEST = _REPO / "docs" / "api" / "cfd" / "sloshing-convergence.json"
@@ -138,16 +139,17 @@ def _richardson(cpbs: List[int], freqs: List[float]) -> Optional[Dict[str, float
     # equal differences give p <= 0 or no estimate.
     if (e32 / e21) <= 0 or abs(e21) - abs(e32) <= tol:
         return None
-    # constant-ratio Richardson (approx if ratios differ slightly)
-    r = 0.5 * (r21 + r32)
+    # Celik et al. (2008) Eq. (3) with both ratios, not a mean ratio (#5968).
+    # Celik numbers fine first: its r21 is our r32 (fine pair).
     try:
-        p = math.log(abs(e21 / e32)) / math.log(r)
-    except (ValueError, ZeroDivisionError):
+        p = observed_order(e21 / e32, r32, r21)
+    except GridConvergenceError:
         return None
-    if not (math.isfinite(p) and p > 0):
+    denom = r32 ** p - 1.0                       # Eq. (3) order, fine pair
+    if not (math.isfinite(p) and p > 0 and denom > 0):
         return None
-    f0 = f3 + (f3 - f2) / (r ** p - 1.0)         # extrapolated (h->0)
-    gci_fine = 1.25 * abs((f3 - f2) / f3) / (r ** p - 1.0)
+    f0 = f3 + (f3 - f2) / denom                  # extrapolated (h->0)
+    gci_fine = 1.25 * abs((f3 - f2) / f3) / denom
     if not (math.isfinite(f0) and math.isfinite(gci_fine)):
         return None
     return {"observed_order_p": round(p, 3),

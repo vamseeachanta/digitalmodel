@@ -62,3 +62,34 @@ def test_demo_04_report_shows_the_verdicts_of_the_results():
     assert shown == expected
     for size in ("12", "16", "20"):
         assert shown["Large PLV", size, 30] == "MARGINAL"
+
+
+def test_comparison_matrix_page_ignores_catalog_citations(monkeypatch):
+    """Citation-only edits (#5883) leave the comparison matrix GIF unchanged (#6226).
+
+    The page shows no catalog titles or URLs, so editing them needs a new
+    record but no new render. Stubs Playwright, which only main() uses.
+    """
+    import sys
+    import types
+
+    stub = types.ModuleType("playwright.sync_api")
+    stub.sync_playwright = None
+    monkeypatch.setitem(sys.modules, "playwright", types.ModuleType("playwright"))
+    monkeypatch.setitem(sys.modules, "playwright.sync_api", stub)
+    monkeypatch.syspath_prepend(str(MEDIA))
+    spec = importlib.util.spec_from_file_location(
+        "gtm_comparison_matrix_gif", MEDIA / "generate_comparison_matrix_gif.py")
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+
+    vessels = gen.load_json("vessel_comparison_matrix.json")
+    structures = gen.load_json("structure_comparison_matrix.json")
+    page = gen.build_html(vessels, structures)
+    catalogs = vessels["suitability"]["catalogs"]
+    cited = [ref for cat in catalogs.values() for ref in cat["sources"].values()]
+    assert cited
+    for ref in cited:
+        assert ref["title"] not in page and ref["url"] not in page
+        ref["title"], ref["url"] = "Edited title", "https://example.org/edited.pdf"
+    assert gen.build_html(vessels, structures) == page
