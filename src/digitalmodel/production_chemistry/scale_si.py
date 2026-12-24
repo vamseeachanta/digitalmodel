@@ -121,7 +121,7 @@ SCALE_FAMILIES: Tuple[str, ...] = (
 
 
 def _exact_bounds(
-    name: str, value: object, low: float, high: Optional[float] = None
+    name: str, value: object, low: int, high: Optional[int] = None
 ) -> None:
     """Refuse a non-finite ``value`` or one outside ``[low, high]``.
 
@@ -131,6 +131,8 @@ def _exact_bounds(
     check while the out-of-range value was kept.  The bounds are therefore
     compared on the original scalar (exact for int, Fraction, Decimal and
     NumPy scalars, including long double), after the finiteness check.
+    The bounds are ints so that a Decimal compare never signals
+    ``decimal.FloatOperation`` when a caller traps it.
     """
     finite(name, value)
     if value < low or (high is not None and value > high):
@@ -167,13 +169,13 @@ class BrineComposition:
         # NaN is refused, not passed through: a NaN SI means "family not
         # applicable" downstream, so a NaN input would read as no scaling.
         for name in ION_PROPERTIES:
-            _exact_bounds(f"{name} concentration (mg/L)", getattr(self, name), 0.0)
+            _exact_bounds(f"{name} concentration (mg/L)", getattr(self, name), 0)
         if self.tds is not None:
-            _exact_bounds("tds (mg/L)", self.tds, 0.0)
+            _exact_bounds("tds (mg/L)", self.tds, 0)
         if self.ph is not None:
             finite("ph", self.ph)
         if self.co2_mole_fraction_gas is not None:
-            _exact_bounds("co2_mole_fraction_gas", self.co2_mole_fraction_gas, 0.0, 1.0)
+            _exact_bounds("co2_mole_fraction_gas", self.co2_mole_fraction_gas, 0, 1)
 
     def molarity(self, ion: str) -> float:
         """Concentration of ``ion`` in mol/L (from mg/L)."""

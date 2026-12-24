@@ -498,7 +498,9 @@ def test_exact_inputs_give_the_hand_calculated_calcite_si():
     """150 degF, 1,000 psia, Ca 1,000 mg/L, HCO3 500 mg/L, pH 7 (measured-pH route).
 
     Hand calculation (40-digit Decimal, independent of the module):
-    I = 2*(1/40.078) + (0.5/61.016)/2 /1000 = 0.053999975713 mol/L;
+    [Ca] = 1/40.078 mol/L and [HCO3] = 0.5/61.016 mol/L (Ca 1 g/L, HCO3 0.5 g/L);
+    I = (4*[Ca] + [HCO3])/2 = 2*(1/40.078) + (0.5/61.016)/2
+    = 0.053999975713 mol/L;
     K = 2.548 - 9.93e-3*150 + 1.256e-5*150**2 - 2.03e-8*150**3 + 3.5e-5*1000
     + 2.55*sqrt(I) - I = 1.846153842999 (calcite_ph constants as refit in
     #6080); log10([Ca][HCO3]) = -3.689379769982; SI = -3.689379769982 + 7 - K
@@ -659,3 +661,20 @@ def test_calcite_nan_bicarbonate_refused():
     (#6049), so no calcite SI or estimated pH is ever computed from it."""
     with pytest.raises(ValueError, match="hco3"):
         formation_water(hco3=float("nan"))
+
+
+def test_decimal_co2_fraction_under_float_operation_trap_still_scores():
+    """Bounds are ints, so a Decimal compare does not signal FloatOperation.
+
+    Same brine as the hand calculation; a CO2 fraction of 0 takes the pH route,
+    so the SI is 1.464466387019.
+    """
+    from decimal import FloatOperation, localcontext
+
+    with localcontext() as ctx:
+        ctx.traps[FloatOperation] = True
+        brine = BrineComposition(
+            ca=1_000.0, hco3=500.0, ph=7.0, co2_mole_fraction_gas=Decimal("0")
+        )
+    result = saturation_indices(brine, 150.0, 1_000.0)["calcite"]
+    assert result.si == pytest.approx(1.464466387019, abs=1e-12)
