@@ -35,7 +35,7 @@ import yaml
 
 from digitalmodel.citations.schema import Citation
 
-from ._basis import citations, positive
+from ._basis import citations, is_real, positive
 from .pressure import HydrotestResult, hydrotest_pressure
 
 PSI_TO_PA = 6894.757293168
@@ -114,7 +114,7 @@ class ShellTestResult:
 
 
 def _finite(value, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if not is_real(value) or not math.isfinite(value):
         raise ValueError(f"{name} must be a finite number")
     return float(value)
 

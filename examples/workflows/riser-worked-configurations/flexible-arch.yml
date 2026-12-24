@@ -1,0 +1,19 @@
+form: arch
+status: assumed
+source: Synthetic flexible pipe for issue 3948. Applies to all fields.
+depth_m: 800
+od_m: 0.30
+id_m: 0.20
+empty_kg_m: 140
+contents_kg_m3: 850
+seawater_kg_m3: 1025
+gravity_m_s2: 9.81
+storage_mbr_m: 4
+operating_mbr_m: 6
+allowable_n: 1200000
+ei_nm2: 50000
+min_sag_m: 25
+min_hog_clearance_m: 30
+arch_x_m: 200
+arch_z_m: 300
+upper_fraction: 0.8
