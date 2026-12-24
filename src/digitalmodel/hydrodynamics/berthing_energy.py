@@ -40,6 +40,8 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
 from digitalmodel.common.limits import within_limit
 
 SEAWATER_DENSITY_T_M3 = 1.025
@@ -47,9 +49,23 @@ SEAWATER_DENSITY_T_M3 = 1.025
 
 def _finite(name, value, *, positive=False, nonneg=False):
     """Return ``value`` as float after checking it is finite and of the right sign."""
+    # An object-dtype array can hold True: a slice of a nullable-boolean or a
+    # mixed column has object dtype, and float() reads True as 1 (#6673 second
+    # read). Test the single element of a one-element object array, and take
+    # the item out of a 0-d one so the checks below see the Python object.
+    if isinstance(value, np.ndarray) and value.dtype.kind == "O" and value.size == 1:
+        if isinstance(value.reshape(()).item(), (bool, np.bool_)):
+            raise ValueError(f"{name} must be a number, not a boolean")
+        if value.ndim == 0:
+            value = value.item()
     # Refuse by dtype too: numpy.bool_ and np.array(True) are read as 1 by float().
-    if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
+    if isinstance(value, (bool, np.bool_)) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
         raise ValueError(f"{name} must be a number, not a boolean")
+    # float() silently takes the single element of a one-element array, which
+    # may be an object-dtype slice holding True (#6673 second read). Refuse
+    # every array with one or more dimensions, as tug._inputs does.
+    if getattr(value, "ndim", 0) > 0:
+        raise ValueError(f"{name} must be a scalar number, got an array {value!r}")
     try:
         x = float(value)
     except (TypeError, ValueError) as exc:

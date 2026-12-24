@@ -115,3 +115,34 @@ def test_one_row_bool_column_slice_refused():
     flag = pd.DataFrame({"f": [True]})["f"].to_numpy()
     with pytest.raises(ValueError, match="not a boolean"):
         berthing_energy(flag, 0.2, 100.0)
+
+
+# --- Second read of #6673: object-dtype values that hold True -----------------
+
+@pytest.mark.parametrize("name", list(BASE))
+@pytest.mark.parametrize("kind", ["object-0d", "nullable-slice", "mixed-row-slice"])
+def test_object_dtype_boolean_refused(name, kind):
+    """np.array(True, dtype=object) gave E=0.021 kJ and adequate=True."""
+    pd = pytest.importorskip("pandas")
+    flag = {
+        "object-0d": np.array(True, dtype=object),
+        "nullable-slice": pd.Series([True, pd.NA], dtype="boolean").to_numpy()[:1],
+        "mixed-row-slice": pd.DataFrame({"f": [True], "g": ["a"]}).to_numpy()[0, :1],
+    }[kind]
+    assert flag.dtype == object
+    with pytest.raises(ValueError, match=f"{name} must be a number, not a boolean"):
+        berthing_energy(**dict(BASE, **{name: flag}))
+
+
+@pytest.mark.parametrize("name", list(BASE))
+def test_zero_d_object_number_accepted(name):
+    """A 0-d object array holding a number is a scalar: 105 kJ, util 1.05."""
+    res = berthing_energy(**dict(BASE, **{name: np.array(BASE[name], dtype=object)}))
+    assert math.isclose(res.berthing_energy_kj, 105.0)
+    assert math.isclose(res.utilisation, 1.05)
+
+
+@pytest.mark.parametrize("name", list(BASE))
+def test_zero_d_object_nan_refused(name):
+    with pytest.raises(ValueError, match=f"{name} must be finite"):
+        berthing_energy(**dict(BASE, **{name: np.array(float("nan"), dtype=object)}))

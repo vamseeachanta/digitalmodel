@@ -17,6 +17,15 @@ def _number(name: str, value) -> float:
     accepted. Range and finiteness checks stay with the caller, except that
     the result is a plain float.
     """
+    # An object-dtype array can hold True: a slice of a nullable-boolean or a
+    # mixed column has object dtype, and float() reads True as 1 (#6673 second
+    # read). Test the single element of a one-element object array, and take
+    # the item out of a 0-d one so the checks below see the Python object.
+    if isinstance(value, np.ndarray) and value.dtype.kind == "O" and value.size == 1:
+        if isinstance(value.reshape(()).item(), (bool, np.bool_)):
+            raise ValueError(f"{name} must be a number, not a boolean")
+        if value.ndim == 0:
+            value = value.item()
     # numpy.bool_ is not a bool subclass; its type name is "bool" under
     # NumPy 2, so test the class, not the name (#6289). The dtype test also
     # catches a boolean array such as np.array(True).
