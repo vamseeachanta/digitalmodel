@@ -43,6 +43,8 @@ def power_law(u_ref, z_ref: float, z: float, alpha: float):
     """Power law profile U(z) = U(z_ref) (z / z_ref)^alpha."""
     _v.non_negative_values("u_ref", u_ref)
     _v.non_negative_values("alpha", alpha)
+    # NaN passes "z <= 0" unnoticed (#6214).
+    _v.finite("z_ref", z_ref), _v.finite("z", z)
     if z_ref <= 0.0 or z <= 0.0:
         raise ValueError("heights must be positive")
     return np.asarray(u_ref, dtype=float) * (z / z_ref) ** alpha
@@ -51,6 +53,8 @@ def power_law(u_ref, z_ref: float, z: float, alpha: float):
 def log_law(u_ref, z_ref: float, z: float, z0: float):
     """Neutral logarithmic profile U(z) = U(z_ref) ln(z/z0) / ln(z_ref/z0)."""
     _v.non_negative_values("u_ref", u_ref)
+    # min(10, nan) is 10, so a NaN height would pass the roughness check (#6214).
+    _v.finite("z_ref", z_ref), _v.finite("z", z), _v.finite("z0", z0)
     if not (0.0 < z0 < min(z_ref, z)):
         raise ValueError("roughness length must be positive and below both heights")
     return np.asarray(u_ref, dtype=float) * np.log(z / z0) / np.log(z_ref / z0)
