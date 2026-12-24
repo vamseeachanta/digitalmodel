@@ -291,3 +291,34 @@ def test_array_array_of_int64_is_counted_exactly(tsc):
 def test_dataframe_input_still_raises_as_two_dimensional(tsc):
     with pytest.raises(ValueError, match="1-D"):
         tsc.count_cycles(pd.DataFrame({"a": [0, 1], "b": [1, 0]}))
+
+
+@pytest.mark.parametrize(
+    "history",
+    [
+        b"nan",  # iterated as byte ints [110, 97, 110]: two ranges of 13
+        b"0532",  # [48, 53, 51, 50]: ranges 5 and 3
+        bytearray(b"0532"),
+        "",  # an empty list would pass the integer check vacuously
+        "0532",
+    ],
+    ids=["bytes-nan", "bytes-digits", "bytearray", "empty-str", "str"],
+)
+def test_text_and_bytes_input_raises(tsc, history):
+    with pytest.raises(ValueError, match="text or bytes"):
+        tsc.count_cycles(history)
+
+
+@pytest.mark.parametrize(
+    "history",
+    [
+        {0: 100, 1: 200, 2: 100},  # keys [0, 1, 2] would give one range of 2
+        {0.0: 100, 1.0: 200, 2.0: 100},
+        {0, 5, -3, 2},  # hash order: cycles would depend on it
+        frozenset({0, 5, -3, 2}),
+    ],
+    ids=["dict-int-keys", "dict-float-keys", "set", "frozenset"],
+)
+def test_mapping_and_set_input_raises(tsc, history):
+    with pytest.raises(ValueError, match="ordered sequence"):
+        tsc.count_cycles(history)

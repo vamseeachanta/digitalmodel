@@ -11,6 +11,7 @@ See migration guide: docs/migration/signal_analysis_migration.md
 
 # Standard library imports
 import array
+import collections.abc
 import logging
 import math
 import numbers
@@ -76,7 +77,20 @@ def _cycle_samples(time_series):
     in float16 and lose digits in float32.
     Complex samples are refused before any cast, because a cast to float
     discards the imaginary part and with it any NaN or infinity held there.
+    Text, bytes, mappings and sets are refused before that list() call:
+    bytes iterate as character codes, a mapping iterates its keys and drops
+    its values, a set has no sample order, and an empty string would pass
+    the integer check vacuously.
     """
+    if isinstance(time_series, (str, bytes, bytearray)):
+        raise ValueError(
+            "time_series must be a sequence of real numbers, not text or bytes"
+        )
+    if isinstance(time_series, (collections.abc.Mapping, collections.abc.Set)):
+        raise ValueError(
+            "time_series must be an ordered sequence of samples, "
+            f"not a {type(time_series).__name__}"
+        )
     if not isinstance(time_series, _ARRAY_TYPES):
         # Any other sequence or iterator (deque, range, array.array, ...)
         # becomes a list, so the integer check below runs before NumPy
