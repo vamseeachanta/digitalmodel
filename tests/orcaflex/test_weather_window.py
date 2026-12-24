@@ -187,11 +187,12 @@ class TestWoW:
     def test_replay_clustered_storm(self):
         """metocean-stats WeatherWindow 1.3, waiting_time to next feasible start."""
         wow = WoWEstimate(operation_duration_hours=6, contingency_factor=1, operability_pct=50)
-        # Feasible starts 0, 1, 9, 10. Waits 28 steps to start 10; start 11
-        # is censored at the record end (1 step). Mean over 12 starts.
+        # Feasible starts 0, 1, 9, 10. Starts 2..8 wait 7..1 steps = 28.
+        # Start 11 is censored; its one remaining sample is calm, so its
+        # lower-bound wait is 0. Mean over 12 starts: 28 * 3 / 12 = 7.0 h.
         hs = [1, 1, 1] + [3] * 6 + [1, 1, 1]
         result = wow.replay_wow_hours(hs, hs_limit=1, time_step_hours=3)
-        assert result["base_wow_hours"] == pytest.approx(29 * 3 / 12)
+        assert result["base_wow_hours"] == pytest.approx(28 * 3 / 12)
         assert result["censored_starts"] == 1
         assert wow.screening_wow_hours()["base_wow_hours"] == 6
 
@@ -265,6 +266,35 @@ class TestWoW:
         with pytest.raises(ValueError, match="time_step_hours"):
             WoWEstimate().replay_wow_hours([1], hs_limit=1, time_step_hours=value)
 
+    @pytest.mark.parametrize(
+        "series, duration",
+        [([1.0] * 100, 72), ([1.0] * 8760, 72), ([2.0] * 4, 2), ([1.0] * 8, 2)],
+    )
+    def test_replay_calm_record_has_no_wait(self, series, duration):
+        # Hs at or below the limit throughout (2.0 is the inclusive limit):
+        # every start can begin at once, so the lower-bound wait is 0.
+        result = WoWEstimate(operation_duration_hours=duration).replay_wow_hours(series, 2.0)
+        assert result["base_wow_hours"] == 0
+        assert result["design_wow_hours"] == 0
+        assert result["censored_starts"] == duration - 1
+
+    def test_replay_censored_wait_is_lower_bound_for_any_continuation(self):
+        # Extending the record can only lengthen the mean over the same starts.
+        rng = np.random.default_rng(7)
+        for _ in range(200):
+            n = int(rng.integers(4, 30))
+            hs = list(rng.choice([1.0, 3.0, np.nan], n, p=[0.6, 0.3, 0.1]))
+            ext = list(rng.choice([1.0, 3.0], int(rng.integers(1, 12))))
+            for dur in (1, 2, 3, 5):
+                wow = WoWEstimate(operation_duration_hours=dur)
+                try:
+                    short = wow.replay_wow_hours(hs, 2.0)["base_wow_hours"]
+                except ValueError:
+                    continue
+                full = hs + ext + [1.0] * dur  # a window always exists at the end
+                waits = _wait_steps(full, 2.0, dur, n)
+                assert short <= sum(waits) / n + 1e-12, (hs, ext, dur)
+
     @pytest.mark.parametrize("series", [[-99], [np.inf], [[1]]])
     def test_replay_invalid_heights(self, series):
         with pytest.raises(ValueError, match="Hs"):
@@ -276,3 +306,10 @@ class TestWoW:
             WoWEstimate().replay_wow_hours([1], hs_limit=value)
         with pytest.raises(ValueError, match="time_step_hours"):
             WoWEstimate().replay_wow_hours([1], hs_limit=1, time_step_hours=value)
+
+
+def _wait_steps(hs, limit, steps, n_starts):
+    """Brute-force wait, in steps, from each of the first starts to the next full window."""
+    ok = [t + steps <= len(hs) and all(h <= limit for h in hs[t:t + steps])
+          for t in range(len(hs))]
+    return [next(s for s in range(t, len(hs)) if ok[s]) - t for t in range(n_starts)]

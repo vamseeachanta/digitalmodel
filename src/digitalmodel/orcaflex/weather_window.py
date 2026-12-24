@@ -409,12 +409,16 @@ class WoWEstimate(BaseModel):
 
         Every sample is a start, so all cases share one set of starts. A start
         waits until the next feasible start, including zero waits. A start
-        with no window left in the record is right-censored: it counts the
-        wait to the record end, a lower bound, and is reported in
-        censored_starts and censored_share. With censoring, base_wow_hours is
-        a lower bound, but it never falls as the operation gets longer or
-        hs_limit lower (issue 6410). Earlier releases, like metocean-stats
-        WeatherWindow 1.3 waiting_time, dropped those starts instead.
+        after the last complete window in the record is right-censored: its
+        true wait depends on data after the record end. It is charged the
+        smallest wait any continuation allows, by treating samples after the
+        record end as calm: it waits until the first later start whose
+        remaining in-record samples are all at or below hs_limit, or until
+        the record end. A calm tail therefore costs 0. Censored starts are
+        reported in censored_starts and censored_share. With censoring,
+        base_wow_hours is a lower bound, and it never falls as the operation
+        gets longer or hs_limit lower (issue 6410). Earlier releases, like
+        metocean-stats WeatherWindow 1.3 waiting_time, dropped those starts.
 
         hs_timeseries: 1-D real numbers, nonnegative or NaN (NaN = no data).
         hs_limit, time_step_hours: finite positive real numbers. Booleans,
@@ -439,11 +443,16 @@ class WoWEstimate(BaseModel):
         if not starts.size:
             raise ValueError("no complete weather window for the operation")
 
-        # Between feasible starts d steps apart the waits are d-1, ..., 0.
-        gaps = np.diff(starts, prepend=-1).astype(float)
-        # Censored starts after the last feasible one wait at least n - t.
-        censored = hs.size - 1 - int(starts[-1])
-        total_steps = np.sum(gaps * (gaps - 1) / 2) + censored * (censored + 1) / 2
+        # Lower bound: samples after the record end count as calm, so a start
+        # is open if its in-record samples are; the record end is always open.
+        n = hs.size
+        open_starts = np.flatnonzero(
+            bad[np.minimum(np.arange(n) + steps, n)] == bad[:-1]
+        )
+        # Between open starts d steps apart the waits are d-1, ..., 0.
+        gaps = np.diff(open_starts, prepend=-1, append=n).astype(float)
+        total_steps = np.sum(gaps * (gaps - 1) / 2)
+        censored = n - 1 - int(starts[-1])
         summary = self._duration_summary(float(total_steps / hs.size * time_step_hours))
         summary["censored_starts"] = censored
         summary["censored_share"] = censored / hs.size
