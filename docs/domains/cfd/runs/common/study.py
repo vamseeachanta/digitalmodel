@@ -50,7 +50,8 @@ def uncertainty(h, f, p_theory=2.0, fs=1.25):
     different fine value, or a non-finite value, leave R undefined, and no
     uncertainty is claimed ("undefined"). When the observed order exceeds the
     scheme's order, the order used for the GCI is capped at ``p_theory`` so
-    that the uncertainty is not understated.
+    that the uncertainty is not understated. A fine value of 0 leaves the
+    percentages (``change_fine_pct``, ``U_fine_pct``) as None.
 
     Raises ``ValueError`` unless the spacings are finite with
     h_coarse > h_medium > h_fine > 0 and both refinement ratios are finite.
@@ -70,8 +71,12 @@ def uncertainty(h, f, p_theory=2.0, fs=1.25):
     r = math.sqrt(h3 / h1)
     e21, e32 = f2 - f1, f3 - f2
     scale = abs(f1)
+
+    def pct(x):  # percent of the fine value; undefined when the fine value is 0 (#6339)
+        return 100 * x / scale if scale != 0 else None
+
     out = {"coarse": f3, "medium": f2, "fine": f1, "ratio": r, "ratio_fine": r_fine,
-           "ratio_coarse": r_coarse, "change_fine_pct": 100 * abs(e21) / scale}
+           "ratio_coarse": r_coarse, "change_fine_pct": pct(abs(e21))}
     if not all(math.isfinite(x) for x in (f1, f2, f3)):
         return {**out, "state": "undefined", "U_fine_pct": None}
     if e32 == 0:
@@ -86,7 +91,7 @@ def uncertainty(h, f, p_theory=2.0, fs=1.25):
         used = min(p, p_theory)
         d = e21 / denom
         return {**out, "state": "monotonic", "order": p, "order_used": used, "extrapolated": f1 - d,
-                "U_fine_pct": 100 * fs * abs(d) / scale}
+                "U_fine_pct": pct(fs * abs(d))}
     if -1 < big_r < 0:
-        return {**out, "state": "oscillatory", "U_fine_pct": 100 * (max(f1, f2, f3) - min(f1, f2, f3)) / 2 / scale}
+        return {**out, "state": "oscillatory", "U_fine_pct": pct((max(f1, f2, f3) - min(f1, f2, f3)) / 2)}
     return {**out, "state": "divergent", "U_fine_pct": None}
