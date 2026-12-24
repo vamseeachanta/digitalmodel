@@ -507,7 +507,7 @@ class PerformanceProfiler:
         return self.metrics
 
 
-def main():
+def main(argv=None):
     """Main entry point."""
     parser = argparse.ArgumentParser(description="Profile marine engineering modules")
     parser.add_argument('--module', choices=['all', 'wave_spectra', 'ocimf',
@@ -516,7 +516,7 @@ def main():
     parser.add_argument('--output', default='outputs/profiling',
                        help='Output directory for profiling results')
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     profiler = PerformanceProfiler(output_dir=args.output)
 
