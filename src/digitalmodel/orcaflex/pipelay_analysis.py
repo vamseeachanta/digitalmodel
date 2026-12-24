@@ -40,9 +40,9 @@ class PipeEndCondition(str, Enum):
 
 
 def _refuse_boolean(value: object) -> object:
-    """Pydantic reads True as 1.0 for a float field; refuse it (NumPy numbers pass)."""
-    if isinstance(value, (bool, np.bool_)):
-        raise ValueError(f"must be a real number, not a boolean ({value!r})")
+    """Pydantic reads True and "207e9" as floats; refuse bool and text (NumPy numbers pass)."""
+    if isinstance(value, (bool, np.bool_, str, bytes)):
+        raise ValueError(f"must be a real number, not a boolean or text ({value!r})")
     return value
 
 
