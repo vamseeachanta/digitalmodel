@@ -205,7 +205,7 @@ def test_boolean_hull_input_is_refused_by_name(name, flag):
 
 @pytest.mark.parametrize("flag", [True, np.True_])
 def test_boolean_depth_coefficient_and_period_are_refused_by_name(flag):
-    with pytest.raises(ValueError, match="water_depth_m must be a positive number, not a boolean"):
+    with pytest.raises(ValueError, match=f"water_depth_m {_FLAG}"):
         _four_column(water_depth_m=flag)
     with pytest.raises(ValueError, match=f"pontoon_added_mass_coefficient {_FLAG}"):
         _four_column(added_mass_t=None, pontoon_added_mass_coefficient=flag,
@@ -238,3 +238,97 @@ def test_numpy_numbers_still_accepted_and_nan_still_refused():
         _four_column(mass_t=math.nan)
     with pytest.raises(ValueError, match="missing input: period"):
         heave_screen(_four_column(), periods_s=(None,))
+
+
+# #6568 after-merge read: a bool inside a 0-d, object or one-element array read as 1.0.
+_WRAPPED = {"0-d": lambda f: np.array(f), "0-d object": lambda f: np.array(f, dtype=object),
+            "1-element": lambda f: np.array([f])}
+_HULL_FIELDS = ["mass_t", "added_mass_t", "damping_kn_s_m", "heading_deg", "rho_t_m3",
+                "gravity_m_s2", "water_depth_m"]
+
+
+@pytest.mark.parametrize("wrap", list(_WRAPPED))
+@pytest.mark.parametrize("name", _HULL_FIELDS)
+def test_wrapped_boolean_hull_input_is_refused(name, wrap):
+    """mass_t=np.array(True) gave the 1 t hull, T_n 9.046 s instead of 17.063 s."""
+    flag = _WRAPPED[wrap](True)
+    match = f"{name} must be a single number" if wrap == "1-element" else f"{name} {_FLAG}"
+    with pytest.raises(ValueError, match=match):
+        _four_column(**{"damping_kn_s_m": 500.0, name: flag})
+
+
+@pytest.mark.parametrize("wrap", list(_WRAPPED))
+def test_wrapped_boolean_coefficient_member_and_period_are_refused(wrap):
+    flag = _WRAPPED[wrap](True)
+    word = "must be a single number" if wrap == "1-element" else _FLAG
+    with pytest.raises(ValueError, match=f"pontoon_added_mass_coefficient {word}"):
+        _four_column(added_mass_t=None, pontoon_added_mass_coefficient=flag,
+                     coefficient_source="invented for this test")
+    for field in ("x_m", "z_top_m", "diameter_m"):
+        kw = dict(name="c", x_m=0.0, y_m=0.0, z_bottom_m=-10.0, z_top_m=5.0, diameter_m=10.0)
+        with pytest.raises(ValueError, match=f"member 'c' {field} {word}"):
+            Member(**{**kw, field: flag})
+    with pytest.raises(ValueError, match=f"period {word}"):
+        heave_screen(_four_column(damping_kn_s_m=500.0), periods_s=(10.0, flag))
+
+
+def test_two_dimensional_period_array_is_refused():
+    """Iterating np.array([[True]]) yields np.array([True]): it gave a 1 s period."""
+    with pytest.raises(ValueError, match="period must be a single number"):
+        heave_screen(_four_column(damping_kn_s_m=500.0), periods_s=np.array([[True]]))
+
+
+def test_one_tonne_hull_by_hand():
+    """What the wrapped flag produced: 2 pi sqrt(12,001 / (1.025 g 576)) = 9.0460 s."""
+    r = heave_screen(_four_column(mass_t=1.0, damping_kn_s_m=500.0), periods_s=(10.0,))
+    assert r.natural_period_s == pytest.approx(9.045968561, rel=1e-9)
+
+
+def test_zero_d_float_array_and_decimal_give_the_plain_float_result():
+    from decimal import Decimal
+    plain = heave_screen(_four_column(damping_kn_s_m=500.0), periods_s=(10.0, 25.0))
+    r = heave_screen(_four_column(mass_t=np.array(30_700.8), added_mass_t=Decimal("12000"),
+                                  damping_kn_s_m=np.array(500, dtype=np.int64),
+                                  water_depth_m=np.array(math.inf), gravity_m_s2=Decimal(str(G))),
+                     periods_s=(np.array(10.0), 25.0))
+    assert r.natural_period_s == plain.natural_period_s
+    assert r.rao_m_m == plain.rao_m_m
+    inp = _four_column(mass_t=Decimal("30700.8"), water_depth_m=np.int32(1000))
+    assert type(inp.mass_t) is float and type(inp.water_depth_m) is float
+
+
+def test_depth_message_names_the_fault():
+    """NaN or a negative depth is not a boolean; a boolean depth is named as one."""
+    for bad in (math.nan, 0.0, -1.0, -math.inf):
+        with pytest.raises(ValueError, match=r"water_depth_m must be a positive number \(math.inf "
+                                             r"for deep water\), got") as err:
+            _four_column(water_depth_m=bad)
+        assert "boolean" not in str(err.value)
+    assert _four_column(water_depth_m=math.inf).water_depth_m == math.inf
+
+
+@pytest.mark.parametrize("bad", [
+    "pd.NA", np.datetime64("2026-12-24T00:00", "ns"), np.datetime64("NaT"),
+    np.timedelta64(5, "s"), 1 + 0j, bytearray(b"5"), 10 ** 400])
+@pytest.mark.parametrize("name", _HULL_FIELDS)
+def test_non_numbers_are_refused_by_name(name, bad):
+    """These left as TypeError, crashed downstream or (a ns date) read as a count."""
+    if isinstance(bad, str):
+        pd = pytest.importorskip("pandas")
+        bad = pd.NA
+    with pytest.raises(ValueError, match=f"{name} must be a number"):
+        _four_column(**{"damping_kn_s_m": 500.0, name: bad})
+
+
+def test_missing_depth_and_nan_heading_messages():
+    with pytest.raises(ValueError, match="missing input: water_depth_m"):
+        _four_column(water_depth_m=None)
+    with pytest.raises(ValueError, match="heading_deg must be finite, got nan"):
+        _four_column(heading_deg=math.nan)
+
+
+@pytest.mark.parametrize("name", ["rho_t_m3", "gravity_m_s2"])
+def test_subnormal_density_or_gravity_is_refused(name):
+    """5e-324 passed _num and gave T_n = inf with no refusal."""
+    with pytest.raises(ValueError, match="natural period is not finite"):
+        heave_screen(_four_column(damping_kn_s_m=500.0, **{name: 5e-324}), periods_s=(10.0,))
