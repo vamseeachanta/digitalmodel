@@ -244,6 +244,8 @@ def _interface_import(source, stem=""):
             prefix = "." * node.level
             if node.module:
                 modules.add(prefix + node.module)
+                if not node.level:  # `from package import module` names a module.
+                    modules.update(f"{node.module}.{a.name}" for a in node.names)
             else:
                 modules.update(prefix + alias.name for alias in node.names)
     if any(name.split(".")[0] == "OrcFxAPI" for name in modules):
@@ -261,6 +263,8 @@ def _interface_import(source, stem=""):
         (f"from {GATE_MODULE} import lazy_api\n", "gate"),
         ("from . import orcaflex_api\n", "gate"),
         ("from .orcaflex_api import available\n", "gate"),
+        ("from digitalmodel.solvers.orcaflex import orcaflex_api\n", "gate"),
+        ("def f():\n    from digitalmodel.solvers.orcaflex import orcaflex_api\n", "gate"),
         ("import numpy\n# OrcFxAPI is mentioned only in text\n", "none"),
         ("", "none"),
     ],
@@ -290,3 +294,104 @@ def test_helper_import_inventory_matches_source():
             else:
                 continue
             assert not roots & network, path.name
+
+
+PACKAGE = "digitalmodel.solvers.orcaflex"
+
+
+def _imported_modules(source, package=PACKAGE):
+    """Absolute module names a source imports; `from P import a` adds P.a."""
+    names = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                parts = package.split(".")
+                parent = ".".join(parts[: len(parts) - node.level + 1])
+                base = f"{parent}.{base}" if base else parent
+            names.add(base)
+            names.update(f"{base}.{alias.name}" for alias in node.names)
+    return names
+
+
+def _sibling_reach(sources, own, subpackages=()):
+    """Reach class of each helper with no own interface import.
+
+    'sibling': a chain of top-level helper imports ends at an interface-dependent
+    helper. 'outside': no such chain, but the chain reaches a digitalmodel module
+    that is not a top-level helper (unclassified here). 'closed': neither.
+    """
+    edges, leaves = {}, {}
+    for stem, source in sources.items():
+        edges[stem], leaves[stem] = set(), False
+        for name in _imported_modules(source):
+            if name.split(".")[0] != "digitalmodel":
+                continue
+            if name == PACKAGE:
+                edges[stem].update({"__init__"} & sources.keys())
+                continue
+            parent, _, leaf = name.rpartition(".")
+            if parent == PACKAGE and leaf in sources:
+                edges[stem].add(leaf)
+            elif parent == PACKAGE and leaf not in subpackages:
+                continue  # A name defined in the package __init__ file.
+            elif not any(name.startswith(f"{PACKAGE}.{s}.") for s in sources):
+                leaves[stem] = True
+    reach = {}
+    for stem in sources:
+        if own[stem] != "none":
+            continue
+        seen, stack, outside = set(), [stem], False
+        while stack:
+            current = stack.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            outside |= leaves[current]
+            stack.extend(edges[current])
+        if any(own[s] != "none" for s in seen):
+            reach[stem] = "sibling"
+        else:
+            reach[stem] = "outside" if outside else "closed"
+    return reach
+
+
+@pytest.mark.parametrize(
+    ("sources", "expected"),
+    [
+        ({"a": "from . import b\n", "b": "import OrcFxAPI\n"}, {"a": "sibling"}),
+        (
+            {"a": f"from {PACKAGE}.b import f\n", "b": f"from {PACKAGE}.c import g\n",
+             "c": "from .orcaflex_api import lazy_api\n", "orcaflex_api": ""},
+            {"a": "sibling", "b": "sibling"},
+        ),
+        ({"a": "from .b import f\n", "b": "from .a import g\n"}, {"a": "closed", "b": "closed"}),
+        ({"a": "from .b import f\n", "b": "from ..common import x\n"}, {"a": "outside", "b": "outside"}),
+        ({"a": f"from {PACKAGE} import sub\n"}, {"a": "outside"}),
+        ({"a": f"from {PACKAGE} import __version__\n", "__init__": ""}, {"a": "closed", "__init__": "closed"}),
+        ({"a": "import numpy\n# from . import b\n", "b": "import OrcFxAPI\n"}, {"a": "closed"}),
+        ({"a": ""}, {"a": "closed"}),
+    ],
+)
+def test_helper_sibling_reach_cases(sources, expected):
+    """Hand-traced synthetic chains: cycles end; comments and plain names are not edges."""
+    own = {stem: _interface_import(text, stem) for stem, text in sources.items()}
+    assert _sibling_reach(sources, own, subpackages={"sub"}) == expected
+
+
+def test_helper_sibling_reach_matches_source():
+    """Each helper with no own interface import is listed once with its reach."""
+    page = (MODULE / "docs/helper-evidence.html").read_text(encoding="utf-8")
+    rows = re.findall(r'data-reach-module="([^"]+)" data-reach="([^"]+)"', page)
+    assert len(rows) == len({name for name, _ in rows})
+    sources = {p.stem: p.read_text(encoding="utf-8") for p in sorted(MODULE.glob("*.py"))}
+    own = {stem: _interface_import(text, stem) for stem, text in sources.items()}
+    subpackages = {p.name for p in MODULE.iterdir() if (p / "__init__.py").is_file()}
+    actual = {f"{stem}.py": cls for stem, cls in _sibling_reach(sources, own, subpackages).items()}
+    assert dict(rows) == actual
+    counts = {cls: list(actual.values()).count(cls) for cls in ("sibling", "outside", "closed")}
+    summary = re.search(r"Reach counts: (\d+) sibling, (\d+) outside, (\d+) closed", page)
+    assert summary and tuple(map(int, summary.groups())) == (
+        counts["sibling"], counts["outside"], counts["closed"])
