@@ -63,10 +63,9 @@ rows:
       the module. The solver-run test compares abs(error) <= PASS_BAND
       (tests/solvers/calculix/test_scordelis_lo.py:84).
   - module: src/digitalmodel/solvers/ghs/comparison.py
-    line: 83
-    operator: "abs(actual - expected) <= tol (local absolute residual)"
-    class: gap
-    follow_up: 6988
+    line: 96
+    operator: "Criterion(operator='absolute_residual', comparator='<=') per quantity"
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcawave/diffraction/scripts/validate_geometry.py
     line: 454
     operator: "max_aspect_ratio > 5.0 / > 10.0, min_panel_area < 0.001 (score deductions)"
