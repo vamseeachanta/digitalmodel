@@ -1,5 +1,5 @@
 """
-Comprehensive S-N Curve Library — 222 curves from 17 international standards
+Comprehensive S-N Curve Library — 224 curves from 17 international standards
 =============================================================================
 
 This module is the **programmatic gateway** to every S-N curve digitalmodel
@@ -7,8 +7,8 @@ ships.  It consolidates fatigue design curves from:
 
   1. DNV-RP-C203 (2011)   — 14 classes × 3 environments = 42 curves
                             (values checked against 2011; later editions not checked)
-  2. API RP 2A-WSD         — 7 curves (WJ from the 21st edition; X, X', E, ET, K, K2
-                            labelled 2014 and unconfirmed, see _build_api_curves)
+  2. API RP 2A-WSD         — 9 curves (WJ, X and X' from the 21st edition; X, X', E,
+                            ET, K, K2 labelled 2014 and unconfirmed, see _build_api_curves)
   3. BS 7608 (2014)        — 10 classes × 2 environments = 20 curves
   4. IIW (2016)            — 14 FAT classes = 14 curves
   5. Eurocode 3 EN 1993-1-9 — 14 detail categories = 14 curves
@@ -25,7 +25,7 @@ ships.  It consolidates fatigue design curves from:
  16. GL Rules (2012)       — 6 notch classes
  17. JIS B 8266 (2003)     — 6 design curves
 
-Total: **222 curves** (count verified at module load)
+Total: **224 curves** (count verified at module load)
 
 Every curve is stored as an :class:`SNCurveRecord` Pydantic model and is
 queryable via :func:`get_catalog`, :func:`search_curves`, and
@@ -35,7 +35,7 @@ References
 ----------
 - DNV-RP-C203 (October 2011), Fatigue Design of Offshore Steel Structures;
   the S-N values were checked against this edition only (#2165, #1588)
-- API RP 2A-WSD (2014), Recommended Practice, Section 5
+- API RP 2A-WSD, 21st edition (2000) with Supplements; 22nd edition (2014)
 - BS 7608:2014+A1:2015, Fatigue design and assessment of steel structures
 - IIW-2259-15 ex XIII-2460-13/XV-1440-13, Recommendations (2016)
 - EN 1993-1-9:2005+A1:2009, Eurocode 3 — Fatigue
@@ -466,18 +466,76 @@ _API_2014_UNCONFIRMED = (
     "(21st edition with Supplements 1 to 3, Table 5.5.1-1)."
 )
 
+#: The X and X' rows held log a 15.01 and 13.28 and "endurance" 14.5 and
+#: 10.3. 14.5 ksi is the X reference stress (100 MPa at 2e6 cycles); the X'
+#: reference is 11.4 ksi (79 MPa), so 10.3 is kept as historical data only
+#: and its origin is not established. The 21st-edition curves run under their
+#: own ids, so an exported old row refuses (#6021).
+_API_X_WITHDRAWN = (
+    "The constants were wrong (log a 15.01 / 13.28; 'endurance' 14.5 / 10.3 "
+    "ksi: 14.5 ksi is the X reference stress at 2e6 cycles, the X' reference "
+    "is 11.4 ksi (79 MPa), and the origin of 10.3 is not established), and "
+    "the 2014 edition has no X or X' curve. "
+    "Use API-RP-2A:X-21st:air or API-RP-2A:X'-21st:air (21st edition, "
+    "#6021). " + _API_2014_UNCONFIRMED
+)
+
+#: Public tabulations of the 21st-edition X and X' curves (#6021). ABS gives
+#: A, m, the endurance stresses, the thickness rule and the use conditions;
+#: Arianta et al. give the rounded reference points (100 / 79 MPa at 2e6
+#: cycles, 14.5 / 11.4 ksi) but not A.
+_API_X_SOURCE = (
+    "API RP 2A-WSD, 21st edition (December 2000), as tabulated in ABS Guide "
+    "for the Fatigue Assessment of Offshore Structures (2003, consolidated "
+    "March 2018), Section 3, 5.3.2, 5.3.3, Table 5 and Eq. 3.2 (A, m, "
+    "endurance stresses, branch thickness rule, conditions of use); "
+    "reference points 100 MPa (X) and 79 MPa (X') at 2e6 cycles from "
+    "Arianta et al., Journal of Sustainable Construction 1(1) 2021, Table 1 "
+    "(which does not list A)"
+)
+
+#: The 2014-labelled E, ET, K and K2 rows: the label is contradicted (#6021).
+_API_2014_LABEL_SOURCE = (
+    "API RP 2A-WSD (2014), Section 5.4, Table 5.5-1 (as labelled; not held in "
+    "readable form). The label is contradicted: in the 22nd edition fatigue "
+    "is Section 8 and its curves are WJ and CJ (BSEE 2014 workshop). E, ET "
+    "and K2 match AWS D1.1:2015 tubular category names (BSEE project 792, "
+    "Fig. 8.5, which lists E, ET, K1 and K2); no standalone K is "
+    "established. The constants remain unverified (#6021)"
+)
+
+#: 21st-edition X and X' (#6021): A, m, thickness reference (mm).
+_API_X_CURVES = {
+    "X": (1.15e15, 4.38, 25.0, "100 MPa at 2e6 cycles; endurance 35 MPa at 2e8",
+          "welds with profile control and successful magnetic particle "
+          "inspection of 100 percent of the weld (ABS 5.3.3); thickness is "
+          "the branch thickness, reference 25 mm; without the thickness "
+          "adjustment only if the profile is ground to a radius of at least "
+          "half the branch thickness"),
+    "X'": (2.50e13, 3.74, 16.0, "79 MPa at 2e6 cycles; endurance 23 MPa at 2e8",
+           "welds without profile control that conform to a basic standard "
+           "flat profile (AWS D1.1, ABS 5.3.2); thickness is the branch "
+           "thickness, reference 16 mm"),
+}
+
 
 def _build_api_curves() -> List[SNCurveRecord]:
-    """API RP 2A-WSD — 7 S-N curves.
+    """API RP 2A-WSD — 9 S-N curves.
 
     ``WJ`` (tubular joints, hot spot stress) is from the 21st edition with
     Supplements 1 to 3, clause 5.5.1, Table 5.5.1-1: log a = 12.48, m = 3 to
     1e7 cycles, then log a = 16.13, m = 5; no fatigue limit is stated.
 
+    ``API-RP-2A:X-21st:air`` and ``API-RP-2A:X'-21st:air`` are the 21st-edition curves
+    N = A S^-m (:data:`_API_X_CURVES`, #6021). Their endurance limits assume
+    effective CP (none in the splash zone or free corrosion; 1e7 and 2e7
+    cycles in atmospheric regular cyclic loading); the records apply none.
+
     The other six were labelled 2014 edition, Table 5.5-1, which is not held
     in readable form. ``ET`` was labelled "Tubular joints" with log a = 12.01,
     m = 3, which is not the WJ curve. These six are kept for traceability and
-    refuse to run (:class:`UnconfirmedSNCurveError`, #4265).
+    refuse to run (:class:`UnconfirmedSNCurveError`, #4265); X and X' name
+    their 21st-edition replacements.
     """
     data = {
         "X":   {"m1": 4.38, "log_a1": 15.01, "endurance": 14.5, "note": "Butt weld ground flush, X-ray inspected"},
@@ -505,6 +563,23 @@ def _build_api_curves() -> List[SNCurveRecord]:
             source=_API_WSD21_SOURCE,
         )
     ]
+    for cls, (a, m, t_ref, points, use) in _API_X_CURVES.items():
+        out.append(SNCurveRecord(
+            curve_id=f"API-RP-2A:{cls}-21st:air",
+            standard="API RP 2A",
+            standard_edition="21st edition (December 2000)",
+            curve_class=f"{cls}-21st",
+            environment="air",
+            m1=m, log_a1=math.log10(a),
+            n_transition=None,
+            endurance_limit=None,
+            thickness_ref=t_ref,
+            thickness_exponent=0.25,
+            note=(f"Tubular joints, hot spot stress range, {use}; {points} "
+                  "cycles assuming effective cathodic protection; no cut-off "
+                  "applied (single slope)"),
+            source=_API_X_SOURCE,
+        ))
     for cls, d in data.items():
         out.append(SNCurveRecord(
             curve_id=f"API-RP-2A:{cls}:air",
@@ -518,8 +593,11 @@ def _build_api_curves() -> List[SNCurveRecord]:
             thickness_ref=16.0,
             thickness_exponent=0.25,
             note=d["note"],
-            source="API RP 2A-WSD (2014), Section 5.4, Table 5.5-1 (as labelled; not held in readable form)",
-            unconfirmed=_API_2014_UNCONFIRMED,
+            source=(_API_2014_LABEL_SOURCE if cls not in _API_X_CURVES else
+                    "API RP 2A-WSD (2014), Section 5.4, Table 5.5-1 (as labelled; "
+                    "wrong: X and X' are 21st-edition curves, #6021)"),
+            unconfirmed=(_API_X_WITHDRAWN if cls in _API_X_CURVES
+                         else _API_2014_UNCONFIRMED),
         ))
     return out
 
@@ -782,7 +860,11 @@ _ASME_UNCONFIRMED = (
     "stress amplitude, while cycles() takes stress range (a factor 2 on "
     "stress), and they are not single power laws; no fit error is recorded. "
     "The class names Welded-63 and Welded-40 are not confirmed as Annex 3-F "
-    "curves. Use a curve record checked against the held edition (#5621)."
+    "curves, and public papers describe the Div 2 welded-joint method as one "
+    "structural-stress master curve, Delta S = C N^h, with no knee and no "
+    "fatigue limit, which two classes with a 1e6 knee and fatigue limits "
+    "cannot be (#6021). Use a curve record checked against the held edition "
+    "(#5621)."
 )
 
 
@@ -1277,7 +1359,7 @@ def _detached(curves: List[SNCurveRecord]) -> List[SNCurveRecord]:
 # ---------------------------------------------------------------------------
 
 def get_catalog() -> SNCatalog:
-    """Return the full catalogue of 222 S-N curves.
+    """Return the full catalogue of 224 S-N curves.
 
     Returns
     -------
@@ -1289,7 +1371,7 @@ def get_catalog() -> SNCatalog:
     --------
     >>> cat = get_catalog()
     >>> cat.total_count
-    222
+    224
     >>> cat.standards()  # list of 17 standard names
     ['ABS Steel Vessel Rules', 'API RP 2A', ...]
     """
@@ -1414,7 +1496,7 @@ def curve_count() -> int:
     Returns
     -------
     int
-        Should be 222.
+        Should be 224.
     """
     _ensure_loaded()
     assert _CURVE_LIST is not None
