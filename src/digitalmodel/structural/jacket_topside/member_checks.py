@@ -9,7 +9,8 @@ Unit system: US customary (kips, inches, ksi).
 References
 ----------
 API RP 2A-WSD, 21st Edition: Sec. 3.2.1 (tension), 3.2.2 (compression,
-including local buckling), 3.2.3 (bending) and 3.3.1 (combined axial
+including local buckling), 3.2.3 (bending), 3.2.4 (beam and torsional
+shear) and 3.3.1 (combined axial
 compression and bending).  Formulas checked against the 2005 printing
 (Errata and Supplement 2).  See issue #5139 for the defects corrected.
 """
@@ -18,6 +19,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, Optional
 
+from digitalmodel.common import validate as _validate
 from digitalmodel.common.limits import within_limit
 
 from . import hydrostatic_checks as _hydro
@@ -437,6 +439,74 @@ def bending_uc(
         passes=within_limit(uc, 1.0),
         details={"Fb": Fb, "Fy": section.yield_strength},
     )
+
+
+def _shear_inputs(section: TubularSection, name: str, load: object) -> float:
+    """Validate every section field and the load with ``common.validate``."""
+    for attr in ("outer_diameter", "wall_thickness", "yield_strength", "elastic_modulus"):
+        _validate.positive(attr, getattr(section, attr))
+    _validate.non_negative("effective_length", section.effective_length)
+    _validate_section(section)
+    return _validate.non_negative(name, load)
+
+
+def _shear_result(check_type: str, applied: float, Fy: float, details: Dict) -> MemberCheckResult:
+    allowable = 0.4 * Fy
+    uc = applied / allowable
+    return MemberCheckResult(
+        check_type=check_type,
+        applied_stress=applied,
+        allowable_stress=allowable,
+        unity_check=uc,
+        passes=within_limit(uc, 1.0),
+        details={**details, "Fy": Fy},
+    )
+
+
+def beam_shear_uc(section: TubularSection, shear_force: float) -> MemberCheckResult:
+    """
+    Beam shear unity check per API RP 2A-WSD Sec. 3.2.4.a.
+
+    fv = V / (0.5 A)   (Eq. 3.2.4-1)
+    Fv = 0.4 Fy        (Eq. 3.2.4-2)
+
+    Parameters
+    ----------
+    section : TubularSection
+        D, t, Fy and E real, finite and positive; kL real, finite and >= 0;
+        t < D/2.  Booleans, NaN, None, complex and text are refused.
+    shear_force : float
+        Transverse shear force magnitude V (kips), real, finite and >= 0.
+    """
+    V = _shear_inputs(section, "shear_force", shear_force)
+    Fy = float(section.yield_strength)
+    A = section.cross_sectional_area
+    fv = V / (0.5 * A)
+    return _shear_result("beam_shear", fv, Fy, {
+        "Fv": 0.4 * Fy, "A": A, "equation": "3.2.4-1, 3.2.4-2"})
+
+
+def torsional_shear_uc(section: TubularSection, torsional_moment: float) -> MemberCheckResult:
+    """
+    Torsional shear unity check per API RP 2A-WSD Sec. 3.2.4.b.
+
+    fvt = Mt (D/2) / Ip   (Eq. 3.2.4-3), Ip = pi/32 (D^4 - d_i^4)
+    Fvt = 0.4 Fy          (Eq. 3.2.4-4)
+
+    Parameters
+    ----------
+    section : TubularSection
+        Same domain as :func:`beam_shear_uc`.
+    torsional_moment : float
+        Torsional moment magnitude Mt (kip-in), real, finite and >= 0.
+    """
+    Mt = _shear_inputs(section, "torsional_moment", torsional_moment)
+    Fy = float(section.yield_strength)
+    D = float(section.outer_diameter)
+    Ip = 2.0 * section.moment_of_inertia
+    fvt = Mt * (D / 2.0) / Ip
+    return _shear_result("torsional_shear", fvt, Fy, {
+        "Fvt": 0.4 * Fy, "Ip": Ip, "equation": "3.2.4-3, 3.2.4-4"})
 
 
 def combined_axial_bending_uc(
