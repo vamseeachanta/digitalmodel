@@ -39,7 +39,11 @@ def wave_number(period_s: float, depth_m: float) -> float:
 
     Linear dispersion ``omega^2 = g k tanh(k d)`` solved by Newton iteration in
     ``free_span.wave_velocity.solve_dispersion`` with g = 9.80665 m/s2.
+    A ``bool`` or ``numpy.bool_`` period raises ValueError (#6393); the shared
+    solver checks the depth.
     """
+    if isinstance(period_s, (bool, np.bool_)):
+        raise ValueError(f"period_s must be a number, not a boolean, got {period_s!r}")
     omega = 2.0 * np.pi / period_s
     return float(solve_dispersion(np.array([omega]), depth_m)[0])
 

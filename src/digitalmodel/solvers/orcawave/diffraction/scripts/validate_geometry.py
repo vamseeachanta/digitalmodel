@@ -315,9 +315,18 @@ class GeometryValidator:
         
         volume = abs(volume)
         
-        # Check for duplicate vertices
-        unique_vertices = np.unique(vertices, axis=0)
-        has_duplicates = len(unique_vertices) < len(vertices)
+        # Duplicate vertices in topology context (issue 2738, row S085).
+        # STL stores coordinates per facet, so repeated records are the
+        # format's encoding of shared vertices; they are welded above. In an
+        # indexed format a position referenced through two or more indices is
+        # an unwelded seam. Unreferenced records do not affect connectivity.
+        if format_type in ("stl_ascii", "stl_binary"):
+            has_duplicates = False
+        else:
+            referenced = np.unique(faces.reshape(-1))
+            has_duplicates = (
+                len(np.unique(vertex_ids[referenced])) < len(referenced)
+            )
         
         # Check for degenerate faces (zero area)
         has_degenerate = min_area < 1e-10
