@@ -14,6 +14,8 @@ remain `NOT_EVALUATED`.
 | --- | --- | --- |
 | 00 | 2026-10-20 | Initial arithmetic example to demonstrate the shared-input mapping and remaining evidence needs. |
 | 01 | 2026-10-22 | Require explicit density and ballast position, retain spectral sea states, publish validated UTF-8 inputs and record the hull-only equilibrium gap. |
+| 02 | 2026-10-22 | Correct screening limits and basis; retain output directory permissions. |
+| 03 | 2026-12-24 | Validate the diffraction input against the repository schema without loading the solver subpackage. |
 
 ## Inputs and basis
 
@@ -112,6 +114,8 @@ The diffraction body is 380.0 t against 410.0 t displacement at the specified
 draft: the separate 30.0 t topside is absent. Static equilibrium and bare-hull
 RAOs remain `NOT_EVALUATED` until the load balance is defined. The manifest and
 report retain these masses and the equilibrium criterion.
+The diffraction input passes structural `DiffractionSpec` validation; that
+establishes neither mesh quality nor native solver loading.
 Replace the skeletal generic template with the reviewed turbine/controller
 arrangement, account for its separate mass and inertia, supply and check the
 mesh, import fresh diffraction data, and validate native loading before the
