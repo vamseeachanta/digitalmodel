@@ -1,7 +1,8 @@
 """Results export block (APDL to CSV), CSV parser and equilibrium gate (#6787).
 
 One APDL block, appended to a deck by :func:`append_results_export`, writes the
-run's metadata, support reactions and applied nodal forces to CSV in /POST1;
+run's metadata, support reactions, applied nodal forces and nodal rotation angles
+to CSV in /POST1;
 :func:`parse_results` reads those files into one schema without the binary
 result file. Units are mm, N and MPa. Every value cell is checked: an empty,
 non-numeric, non-finite or sentinel cell fails the run and never counts as zero.
@@ -10,10 +11,21 @@ Equilibrium gate (:func:`check_equilibrium`): in each component the residual
 ``|sum(reactions) + sum(applied)|`` shall not exceed
 ``max(rel_tol * |sum(applied)|, abs_floor_n)``; defaults 0.1 % (issue #6787)
 and 1 N (assumed floor for near-zero components). A miss raises
-:class:`EquilibriumError` as a model error.
+:class:`EquilibriumError` as a model error. :func:`equilibrium_gate` first
+requires the reactions, applied_loads and node_rotations tables to be present
+and non-empty, with rows of four finite cells and unique positive node ids; an
+empty table is never summed as zero.
+
+Coordinate systems: ``RF`` and ``F`` are reported in each node's nodal
+coordinate system, so they are summed as global components only for unrotated
+nodes. A node with a non-zero rotation angle (THXY, THYZ, THZX, e.g. from
+NROTAT or a cylindrical support) that carries a non-zero reaction or applied
+force raises :class:`ResultsExportError` ("rotated nodes not supported"); the
+gate does not rotate components to global axes.
 
 Assumed, not yet run on a licensed host: the ``*GET`` items ``NODE,n,RF,FX``
-(reaction) and ``NODE,n,F,FX`` (applied nodal force) in /POST1. Applied forces
+(reaction), ``NODE,n,F,FX`` (applied nodal force) and ``NODE,n,ANG,XY``
+(rotation angle, degrees) in /POST1. Applied forces
 cover ``F`` commands only; pressure and inertia totals are not in that table.
 Writers for linearised, element and buckling tables are not in this block yet;
 the parser schema already holds them.
@@ -33,17 +45,22 @@ import numpy as np
 
 SCHEMA = "1"
 UNITS = "mm-N-MPa"
-_UNITS = {"N", "MPa", "mm", "-"}
+_UNITS = {"N", "MPa", "mm", "deg", "-"}
 _FORCE = ("node", "fx[N]", "fy[N]", "fz[N]")
 TABLES = {
     "reactions": _FORCE,
     "applied_loads": _FORCE,
+    "node_rotations": ("node", "thxy[deg]", "thyz[deg]", "thzx[deg]"),
     "linearised_stress": ("path", "membrane[MPa]", "membrane_bending[MPa]"),
     "element_stress": ("element", "seqv[MPa]"),
     "buckling": ("mode", "factor[-]"),
 }
 SENTINEL = 9.876543210123456e90  # preset before each *GET; a value left at it was not retrieved
 _ROW_FMT = "(F10.0,',',E24.16,',',E24.16,',',E24.16)"
+_BLOCK_TABLES = (("reactions", "RF", ("FX", "FY", "FZ")),
+                 ("applied_loads", "F", ("FX", "FY", "FZ")),
+                 ("node_rotations", "ANG", ("XY", "YZ", "ZX")))
+_GATE_TABLES = ("reactions", "applied_loads", "node_rotations")
 
 
 class ResultsExportError(ValueError):
@@ -78,11 +95,11 @@ def results_export_block(load_case: str, mesh_level: int, deck_hash: str) -> str
                        ("deck_hash", deck_hash)):
         lines += ["*VWRITE", f"('{key},{value}')"]
     lines += ["*CFCLOS", "*GET,DMXNMAX,NODE,0,NUM,MAX"]
-    for table, item in (("reactions", "RF"), ("applied_loads", "F")):
-        lines += [f"*CFOPEN,{table},csv", "*VWRITE", f"('{','.join(_FORCE)}')",
+    for table, item, comps in _BLOCK_TABLES:
+        lines += [f"*CFOPEN,{table},csv", "*VWRITE", f"('{','.join(TABLES[table])}')",
                   "*DO,DMXI,1,DMXNMAX", "*IF,NSEL(DMXI),EQ,1,THEN"]
-        for c in ("FX", "FY", "FZ"):
-            lines += [f"DMX{c}={SENTINEL:.15E}", f"*GET,DMX{c},NODE,DMXI,{item},{c}"]
+        for p, c in zip(("DMXFX", "DMXFY", "DMXFZ"), comps):
+            lines += [f"{p}={SENTINEL:.15E}", f"*GET,{p},NODE,DMXI,{item},{c}"]
         lines += ["*VWRITE,DMXI,DMXFX,DMXFY,DMXFZ", _ROW_FMT, "*ENDIF", "*ENDDO", "*CFCLOS"]
     return "\n".join(lines + ["FINISH", ""])
 
@@ -137,7 +154,7 @@ def _table(folder: Path, name: str) -> tuple:
         raise ResultsExportError(f"{name}: header {header} is not {list(TABLES[name])}")
     if len(rows) < 2:
         raise ResultsExportError(f"{name}: no rows")
-    out = []
+    out, seen = [], set()
     for i, row in enumerate(rows[1:], start=2):
         if len(row) != len(header):
             raise ResultsExportError(f"{name} line {i}: {len(row)} cells, expected {len(header)}")
@@ -149,15 +166,20 @@ def _table(folder: Path, name: str) -> tuple:
             raise ResultsExportError(f"{name} line {i}: non-finite or unretrieved value in {row}")
         if values[0] != int(values[0]) or values[0] < 1:
             raise ResultsExportError(f"{name} line {i}: id {row[0]!r} is not a positive integer")
+        if values[0] in seen:
+            raise ResultsExportError(f"{name} line {i}: duplicate id {row[0]!r}")
+        seen.add(values[0])
         out.append(values)
     return tuple(out)
 
 
-def parse_results(folder, tables=("reactions", "applied_loads")) -> ResultsExport:
+def parse_results(folder, tables=_GATE_TABLES) -> ResultsExport:
     """Read the metadata and the named tables; any missing or bad value raises."""
+    if not isinstance(folder, (str, Path)):
+        raise ResultsExportError(f"folder must be a path, got {folder!r}")
     folder = Path(folder)
-    unknown = set(tables) - set(TABLES)
-    if unknown or not tables:
+    if not isinstance(tables, (tuple, list)) or not tables \
+            or not all(isinstance(t, str) for t in tables) or set(tables) - set(TABLES):
         raise ResultsExportError(f"tables must be a non-empty subset of {list(TABLES)}")
     rows = _read(folder / "results_meta.csv")
     if any(len(row) != 2 for row in rows):
@@ -178,7 +200,11 @@ def check_equilibrium(reaction_sum, applied_sum, *, rel_tol=1e-3, abs_floor_n=1.
     rel, floor = _real(rel_tol, "rel_tol"), _real(abs_floor_n, "abs_floor_n")
     if rel <= 0 or floor < 0:
         raise ResultsExportError("rel_tol must be > 0 and abs_floor_n >= 0")
-    if len(reaction_sum) != 3 or len(applied_sum) != 3:
+    try:
+        three = len(reaction_sum) == 3 and len(applied_sum) == 3
+    except TypeError:
+        three = False
+    if not three or isinstance(reaction_sum, dict) or isinstance(applied_sum, dict):
         raise ResultsExportError("force sums must have three components (fx, fy, fz)")
     out, misses = {}, []
     for c, r, a in zip(("fx", "fy", "fz"), reaction_sum, applied_sum):
@@ -193,8 +219,45 @@ def check_equilibrium(reaction_sum, applied_sum, *, rel_tol=1e-3, abs_floor_n=1.
     return out
 
 
+def _gate_rows(export, name: str) -> dict:
+    """Validated rows of one gate table, keyed by node id; missing or empty raises."""
+    rows = export.tables.get(name) if isinstance(export.tables, dict) else None
+    if not isinstance(rows, (tuple, list)) or not rows:
+        raise ResultsExportError(f"equilibrium gate needs a non-empty '{name}' table")
+    out = {}
+    for i, row in enumerate(rows):
+        if not isinstance(row, (tuple, list)) or len(row) != 4:
+            raise ResultsExportError(f"{name} row {i}: expected 4 cells, got {row!r}")
+        values = tuple(_real(v, f"{name} row {i}") for v in row)
+        node = values[0]
+        if node != int(node) or node < 1:
+            raise ResultsExportError(f"{name} row {i}: node {row[0]!r} is not a positive integer")
+        if node in out:
+            raise ResultsExportError(f"{name} row {i}: duplicate node {int(node)}")
+        out[node] = values[1:]
+    return out
+
+
 def equilibrium_gate(export: ResultsExport, **tolerances) -> dict:
-    """Sum the reactions and applied_loads tables of ``export`` and gate them."""
-    sums = [tuple(math.fsum(row[k] for row in export.tables[t]) for k in (1, 2, 3))
-            for t in ("reactions", "applied_loads")]
+    """Check the reactions, applied_loads and node_rotations tables, then gate the force sums.
+
+    Forces are summed as global components, so a rotated node carrying a
+    non-zero reaction or applied force raises ResultsExportError.
+    """
+    if not isinstance(export, ResultsExport):
+        raise ResultsExportError(f"export must be a ResultsExport, got {type(export).__name__}")
+    reactions, applied, rotations = (_gate_rows(export, t) for t in _GATE_TABLES)
+    for name, rows in (("reactions", reactions), ("applied_loads", applied)):
+        for node, force in rows.items():
+            if not any(force):
+                continue
+            angles = rotations.get(node)
+            if angles is None:
+                raise ResultsExportError(f"{name}: node {int(node)} has no node_rotations row")
+            if any(angles):
+                raise ResultsExportError(
+                    f"rotated nodes not supported: node {int(node)} carries {name} {force} "
+                    f"in nodal axes rotated {angles} deg")
+    sums = [tuple(math.fsum(f[k] for f in rows.values()) for k in range(3))
+            for rows in (reactions, applied)]
     return check_equilibrium(*sums, **tolerances)

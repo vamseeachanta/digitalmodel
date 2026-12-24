@@ -20,6 +20,7 @@ APPLIED = [(11, 0.0, -10000.0, 0.0)]
 TABLES = {
     "reactions": [(1, 0.0, 5000.0, 0.0), (2, 0.0, 5000.0, 0.0)],
     "applied_loads": APPLIED,
+    "node_rotations": [(1, 0.0, 0.0, 0.0), (2, 0.0, 0.0, 0.0), (11, 0.0, 0.0, 0.0)],
     "linearised_stress": [(1, 120.5, 180.25)],
     "element_stress": [(7, 95.125)],
     "buckling": [(1, 3.75)],
@@ -126,6 +127,77 @@ def test_appended_block_identical_for_every_deck_generator():
         tails.append(tail.replace(digest, "<hash>"))
     assert tails[0] == tails[1]
     writes = {w for _, w in parse_deck(tails[0]).writes}
-    assert writes == {"results_meta.csv", "reactions.csv", "applied_loads.csv"}
+    assert writes == {"results_meta.csv", "reactions.csv", "applied_loads.csv", "node_rotations.csv"}
     # Snapshot: any change to the block text is deliberate and updates this digest.
-    assert hashlib.sha256(tails[0].encode()).hexdigest()[:16] == "396a59597a2697a3"
+    assert hashlib.sha256(tails[0].encode()).hexdigest()[:16] == "4cf4fc44abd49895"
+
+
+def gate_export(**tables):
+    return rx.ResultsExport("LC1", 0, "a" * 64, rx.UNITS, dict(
+        {k: tuple(TABLES[k]) for k in ("reactions", "applied_loads", "node_rotations")}, **tables))
+
+
+def test_gate_accepts_int32_ids_and_numpy_cells():
+    ok = gate_export(reactions=((np.int32(1), 0.0, np.float32(5000.0), 0), (np.int64(2), 0, 5000.0, 0)))
+    assert rx.equilibrium_gate(ok)["fy"]["residual_n"] == 0.0
+
+
+@pytest.mark.parametrize("tables", [
+    {"reactions": (), "applied_loads": ()},                    # both empty: not read as zero
+    {"applied_loads": ()},
+    {"reactions": ((1, 0.0, 10000.0),)},                       # 3-cell row
+    {"reactions": ((1, 0.0, float("nan"), 0.0),)},
+    {"reactions": ((1, 0.0, None, 0.0),)},
+    {"reactions": ((1.5, 0.0, 10000.0, 0.0),)},
+    {"reactions": ((1, 0.0, 5000.0, 0.0), (1, 0.0, 5000.0, 0.0))},   # duplicate node
+    {"applied_loads": None},
+    {"node_rotations": ()},
+    {"node_rotations": ((1, 0.0, 0.0, 0.0), (2, 0.0, 0.0, 0.0))},    # loaded node 11 not listed
+])
+def test_gate_refuses_empty_missing_or_malformed_tables(tables):
+    with pytest.raises(rx.ResultsExportError) as err:
+        rx.equilibrium_gate(gate_export(**tables))
+    assert not isinstance(err.value, rx.EquilibriumError)
+
+
+def test_gate_refuses_absent_table_and_non_export():
+    partial = rx.ResultsExport("LC1", 0, "a" * 64, rx.UNITS, {"reactions": tuple(TABLES["reactions"])})
+    for bad in (partial, None, {"reactions": ()}):
+        with pytest.raises(rx.ResultsExportError):
+            rx.equilibrium_gate(bad)
+
+
+def test_rotated_loaded_node_is_refused_not_summed():
+    # Support rotated +90 deg about Z: global FY = +10 000 N is reported as nodal FX = +10 000 N.
+    rotated = gate_export(reactions=((1, 10000.0, 0.0, 0.0),),
+                          node_rotations=((1, 90.0, 0.0, 0.0), (11, 0.0, 0.0, 0.0)))
+    with pytest.raises(rx.ResultsExportError, match="rotated nodes not supported") as err:
+        rx.equilibrium_gate(rotated)
+    assert not isinstance(err.value, rx.EquilibriumError)
+    # A rotated node with no force does not enter the sums and is allowed.
+    idle = gate_export(node_rotations=tuple(TABLES["node_rotations"]) + ((5, 0.0, 30.0, 0.0),))
+    assert rx.equilibrium_gate(idle)["fy"]["residual_n"] == 0.0
+
+
+def test_block_writes_node_rotation_angles():
+    block = rx.results_export_block("LC1", 0, "a" * 64)
+    for c in ("XY", "YZ", "ZX"):
+        assert f",NODE,DMXI,ANG,{c}" in block
+    assert "('node,thxy[deg],thyz[deg],thzx[deg]')" in block
+
+
+def test_duplicate_node_row_fails_parse(tmp_path):
+    export(tmp_path, dict(TABLES, reactions=[(1, 0.0, 5000.0, 0.0), (1, 0.0, 5000.0, 0.0)]))
+    with pytest.raises(rx.ResultsExportError, match="duplicate id"):
+        rx.parse_results(tmp_path)
+
+
+@pytest.mark.parametrize("call", [
+    lambda: rx.check_equilibrium(None, (0.0, 0.0, 0.0)),
+    lambda: rx.check_equilibrium((x for x in (0.0, 0.0, 0.0)), (0.0, 0.0, 0.0)),
+    lambda: rx.parse_results(None),
+    lambda: rx.parse_results(".", tables=None),
+])
+def test_none_and_non_sequence_inputs_raise_results_export_error(call):
+    with pytest.raises(rx.ResultsExportError):
+        call()
