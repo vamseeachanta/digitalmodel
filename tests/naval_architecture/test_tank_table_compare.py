@@ -553,7 +553,7 @@ def test_cli_trailing_dot_name_allowed_off_windows(tmp_path, monkeypatch):
     ("//?/C:/w/same.out", True),
     ("C:\\w\\same.out", False),
     ("C:same.out", False),
-    ("\\\\server\\share\\same.out", False),
+    ("\\\\<host>\\<share>\\same.out", False),
     ("sub/same.out", False),
 ])
 def test_windows_unsupported_forms(path, refused):
