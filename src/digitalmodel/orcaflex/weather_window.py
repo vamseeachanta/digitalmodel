@@ -52,6 +52,17 @@ class ScatterDiagram(BaseModel):
             _check_cells(value)
         return value
 
+    @model_validator(mode="after")
+    def _refuse_shape_mismatch(self) -> "ScatterDiagram":
+        """Refuse a scatter that is not one row per Hs bin, one cell per Tp bin.
+
+        A cell outside the bins cannot be placed, and leaving it out of the
+        total overstates operability (#6623 after-merge read).
+        """
+        if self.occurrences is not None:
+            _check_shape(self.occurrences, len(self.hs_bins), len(self.tp_bins))
+        return self
+
     def generate_default_scatter(self) -> List[List[float]]:
         """Generate a default scatter diagram (GOM-like distribution).
 
@@ -98,50 +109,74 @@ class ScatterDiagram(BaseModel):
             tp_limit: Maximum peak period (s). If None, no Tp limit.
 
         Occurrences may be counts or probabilities: the operable sum is divided
-        by the sum of all cells that have both an Hs and a Tp bin, so the result
-        is a share of that total (#6408). Cells beyond the bins are not counted.
+        by the sum of all cells, so the result is a share of that total (#6408).
+        The scatter must have one row per Hs bin and one cell per Tp bin; any
+        other shape is refused, so no supplied cell leaves the total.
 
         Returns:
             Total probability (0-1), rounded to 4 decimals.
 
         Raises:
             ValueError: ``hs_limit`` or ``tp_limit`` is NaN; a cell is boolean,
-                NaN, infinite or negative; or the counted cells sum to zero.
+                NaN, infinite or negative; the scatter shape does not match
+                the bins; or the cells sum to zero.
         """
         if math.isnan(hs_limit):
             raise ValueError("hs_limit must not be NaN")
         if tp_limit is not None and math.isnan(tp_limit):
             raise ValueError("tp_limit must not be NaN")
         if self.occurrences is not None:
-            _check_cells(self.occurrences)  # also covers assignment after construction
-        scatter = self.get_occurrences()
+            # Repeated here to cover assignment after construction.
+            _check_cells(self.occurrences)
+            _check_shape(self.occurrences, len(self.hs_bins), len(self.tp_bins))
+        scatter = np.asarray(self.get_occurrences(), dtype=float)
+        below, total = self._sums(scatter, hs_limit, tp_limit)
+        if not math.isfinite(total):
+            # Finite cells whose sum overflows: the share is unchanged when
+            # every cell is divided by the largest one first.
+            below, total = self._sums(scatter / scatter.max(), hs_limit, tp_limit)
+        if total <= 0.0:
+            raise ValueError("scatter has no occurrences within its Hs/Tp bins")
+        return round(float(below / total), 4)
+
+    def _sums(self, scatter: np.ndarray, hs_limit: float, tp_limit: Optional[float]):
+        """Return (operable sum, total sum) over every cell of the scatter."""
         below = 0.0
         total = 0.0
-        for i, hs in enumerate(self.hs_bins):
-            for j, tp in enumerate(self.tp_bins):
-                if i < scatter.shape[0] and j < scatter.shape[1]:
+        with np.errstate(over="ignore"):
+            for i, hs in enumerate(self.hs_bins):
+                for j, tp in enumerate(self.tp_bins):
                     total += scatter[i, j]
                     if within_limit(hs, hs_limit) and (
                         tp_limit is None or within_limit(tp, tp_limit)
                     ):
                         below += scatter[i, j]
-        if total <= 0.0:
-            raise ValueError("scatter has no occurrences within its Hs/Tp bins")
-        return round(float(below / total), 4)
+        return below, total
 
 
 def _check_cells(rows) -> None:
     """Raise ValueError unless every cell is a finite, non-negative number."""
-    if isinstance(rows, (str, bytes)):
+    if (
+        isinstance(rows, (str, bytes))
+        or not hasattr(rows, "__iter__")
+        or getattr(rows, "ndim", 2) != 2
+    ):
         raise ValueError("scatter occurrences must be a 2D array of numbers")
     for row in rows:
         if isinstance(row, (str, bytes)) or not hasattr(row, "__iter__"):
             raise ValueError("scatter occurrences must be a 2D array of numbers")
         for cell in row:
-            if isinstance(cell, (bool, np.bool_)):
+            # A 0-d bool array is not np.bool_, and float() reads it as 1.0.
+            if isinstance(cell, (bool, np.bool_)) or getattr(cell, "dtype", None) == bool:
                 raise ValueError("scatter occurrences must be numbers, not booleans")
+            if getattr(cell, "ndim", 0) != 0:
+                raise ValueError(f"scatter occurrence {cell!r} is not a single number")
             try:
                 value = float(cell)
+            except OverflowError:
+                raise ValueError(
+                    f"scatter occurrences must be finite, got {cell!r}"
+                ) from None
             except (TypeError, ValueError):
                 raise ValueError(f"scatter occurrence {cell!r} is not a number") from None
             if not math.isfinite(value) or value < 0.0:
@@ -149,6 +184,18 @@ def _check_cells(rows) -> None:
                     "scatter occurrences must be finite and non-negative, got "
                     f"{cell!r}"
                 )
+
+
+def _check_shape(rows, n_hs: int, n_tp: int) -> None:
+    """Raise ValueError unless rows hold one row per Hs bin, one cell per Tp bin."""
+    lengths = [len(row) for row in rows]
+    if len(lengths) != n_hs or any(n != n_tp for n in lengths):
+        raise ValueError(
+            f"scatter occurrences must be {n_hs} rows of {n_tp} cells (one row "
+            "per Hs bin, one cell per Tp bin); got rows of lengths "
+            f"{lengths}. Add a bin for cells beyond the last edge rather than "
+            "leave them out."
+        )
 
 
 # ---------------------------------------------------------------------------
