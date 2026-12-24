@@ -16,6 +16,7 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
+from digitalmodel.common.limits import COUNT_REL_TOL
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection.dnv_rp_b401 import (
     anode_mass_requirement,
@@ -148,10 +149,16 @@ class TestAnodeCount:
     @PROPERTY
     @given(M=_finite(0.0, 1e6), m_a=positive)
     def test_count_covers_mass(self, M, m_a):
-        """n = ceil(M / m_a): n m_a >= M and n is the smallest such integer."""
+        """n = ceil(M / m_a): n m_a >= M and n is the smallest such integer.
+
+        A ratio within 1e-12 relative above a whole number is binary rounding
+        and counts as that number (``ceil_count``).
+        """
         n = kernel.anode_count(M, m_a)
-        assert n >= M / m_a
-        assert n == math.ceil(M / m_a)
+        r = M / m_a
+        assert n >= r * (1 - COUNT_REL_TOL)
+        assert n == math.ceil(r) or (n == math.ceil(r) - 1 and r - n <= COUNT_REL_TOL * r)
+        assert n == 0 or n - 1 < r
         assert n == number_of_anodes(M, m_a, edition=EDITION)
 
     @PROPERTY
@@ -159,7 +166,7 @@ class TestAnodeCount:
     def test_even_rounding_is_at_least_the_ceiling(self, M, m_a):
         n = kernel.anode_count(M, m_a)
         n_even = kernel.anode_count(M, m_a, round_to_even=True)
-        assert n_even >= n >= M / m_a
+        assert n_even >= n >= M / m_a * (1 - COUNT_REL_TOL)
         assert n_even % 2 == 0
         assert n_even - n <= 1
 

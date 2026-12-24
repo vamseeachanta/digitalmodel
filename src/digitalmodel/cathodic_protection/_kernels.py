@@ -41,6 +41,8 @@ from __future__ import annotations
 import math
 from typing import Final
 
+from digitalmodel.common.limits import ceil_count
+
 HOURS_PER_YEAR: Final = 8760.0
 
 #: Table 10-7: short flush-mounted, bracelet and other types.
@@ -240,6 +242,10 @@ def anode_count(
 ) -> int:
     """Anodes needed by mass: ``ceil(M / m_a)`` (optionally rounded to even).
 
+    A ratio within 1e-9 relative of a whole number counts as that number
+    (:func:`~digitalmodel.common.limits.ceil_count`), so floating-point
+    rounding never adds an anode.
+
     Raises
     ------
     ValueError
@@ -248,14 +254,15 @@ def anode_count(
     """
     _require_non_negative("total_mass_kg", total_mass_kg)
     _require_positive("anode_net_mass_kg", anode_net_mass_kg)
-    n = math.ceil(total_mass_kg / anode_net_mass_kg)
+    n = ceil_count(total_mass_kg / anode_net_mass_kg)
     if round_to_even and n % 2 != 0:
         n += 1
     return n
 
 
 def anodes_for_current(current_demand_A: float, anode_output_A: float) -> int:
-    """Anodes needed by current: ``ceil(I_c / I_a)``.
+    """Anodes needed by current: ``ceil(I_c / I_a)``, with the same
+    floating-point tolerance as :func:`anode_count`.
 
     Raises
     ------
@@ -265,7 +272,7 @@ def anodes_for_current(current_demand_A: float, anode_output_A: float) -> int:
     """
     _require_non_negative("current_demand_A", current_demand_A)
     _require_positive("anode_output_A", anode_output_A)
-    return math.ceil(current_demand_A / anode_output_A)
+    return ceil_count(current_demand_A / anode_output_A)
 
 
 # ---------------------------------------------------------------------------

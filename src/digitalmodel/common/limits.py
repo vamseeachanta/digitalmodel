@@ -21,6 +21,31 @@ def within_limit(value: float, limit: float) -> bool:
     return bool(value <= limit or math.isclose(value, limit, rel_tol=LIMIT_REL_TOL, abs_tol=0.0))
 
 
+#: Relative tolerance of :func:`ceil_count`. Binary rounding of a ratio built
+#: from a handful of products and quotients is a few parts in 1e16; 1e-12
+#: covers it with margin and stays far below a fraction of one item even at
+#: counts in the millions (1e-6 of an anode at a ratio of 1e6).
+COUNT_REL_TOL: float = 1e-12
+
+
+def ceil_count(ratio: float) -> int:
+    """Smallest whole number that covers ``ratio``, ignoring binary rounding.
+
+    ``math.ceil`` turns a ratio of exactly 511 that binary arithmetic gives as
+    511.00000000000006 into 512; this returns 511. A ratio more than
+    :data:`COUNT_REL_TOL` (relative) above a whole number still rounds up, so
+    the result ``n`` always satisfies ``within_limit(ratio, n)``. NaN and
+    infinite ratios raise ``ValueError``.
+    """
+    x = float(ratio)
+    if not math.isfinite(x):
+        raise ValueError(f"ratio must be finite, got {ratio!r}")
+    n = math.ceil(x)
+    if n >= 1 and x - (n - 1) <= COUNT_REL_TOL * abs(x):
+        return n - 1
+    return n
+
+
 def within_limit_each(values, limits) -> np.ndarray:
     """:func:`within_limit` for every element of an array, with broadcasting."""
     values, limits = np.asarray(values, dtype=float), np.asarray(limits, dtype=float)

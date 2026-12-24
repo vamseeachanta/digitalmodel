@@ -1,0 +1,37 @@
+atlas_id: b283bf06ce4e
+basename: lifting_lug
+physics: utilization_threshold
+response: governing_utilisation
+axes:
+- name: static_load_kN
+  scale: linear
+  grid:
+  - 200.0
+  - 300.0
+  - 400.0
+  - 500.0
+  - 600.0
+- name: plate_thickness_mm
+  scale: linear
+  grid:
+  - 30.0
+  - 40.0
+  - 50.0
+  - 60.0
+  - 70.0
+validation:
+  metric: max_rel_error
+  max_rel_error: 0.02083333333333326
+  threshold: 0.1
+  passes: true
+provenance:
+  basename: lifting_lug
+  code_version: efa80c919
+  standards:
+  - id: AISC-360-ASD
+    edition: '2016'
+  response_kwargs: {}
+  workflow_id: lifting-lug-design
+  content_fingerprint: b283bf06ce4ebffa326c4617262390f2089fe61cd200efdd5094593e1df42e09
+  input_template_sha256: 2ce3d656f2559571ec690cf866fdad071369ea8c1d72e86cbf9c5d530f306ce7
+  content_fingerprint_scheme: ast-v2

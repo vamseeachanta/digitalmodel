@@ -1,0 +1,812 @@
+{
+ "edition": "2010",
+ "edition_category_IV": "2021",
+ "resistivity_ohm_m": 0.3,
+ "categories": [
+  "bare",
+  "I",
+  "II",
+  "III",
+  "IV"
+ ],
+ "cells_refined_total": 297600,
+ "cells_base_total": 25920,
+ "violations_total": 0,
+ "build_seconds": {
+  "base": 19.904540634714067,
+  "refined": 263.14209708198905
+ },
+ "tables": {
+  "stand_off": {
+   "function": "digitalmodel.cathodic_protection.anode_sizing.design_cp_system",
+   "anode": {
+    "anode_type": "stand_off",
+    "anode_length_m": 2.0,
+    "anode_net_mass_kg": 200.0,
+    "anode_radius_m": 0.10758673223096724
+   },
+   "base": {
+    "axes": {
+     "area_m2": 5,
+     "design_life_years": 27,
+     "depth_m": 8,
+     "temperature_c": 8
+    },
+    "cells": 8640,
+    "violations": 0
+   },
+   "refined": {
+    "axes": {
+     "area_m2": 22,
+     "design_life_years": 71,
+     "depth_m": 8,
+     "temperature_c": 8
+    },
+    "axis_ranges": {
+     "area_m2": [
+      10.0,
+      100000.0
+     ],
+     "design_life_years": [
+      1.0,
+      100.0
+     ],
+     "depth_m": [
+      0.0,
+      1000.0
+     ],
+     "temperature_c": [
+      -2.0,
+      30.0
+     ]
+    },
+    "cells": 99968,
+    "refine_passes": 3,
+    "refine_capped": true,
+    "invariants_checked": 57,
+    "comparisons": 5513696,
+    "violations": 0,
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 71201062,
+     "meta": 3845,
+     "parquet": 3470750
+    }
+   },
+   "flag_counts": {
+    "gov_initial_bare": 31508,
+    "gov_final_bare": 15472,
+    "cf_capped_I": 66528,
+    "cm_capped_I": 42944,
+    "gov_initial_I": 124,
+    "gov_final_I": 46880,
+    "cf_capped_II": 14784,
+    "cm_capped_II": 1408,
+    "gov_initial_II": 340,
+    "gov_final_II": 60524,
+    "cf_capped_III": 704,
+    "cm_capped_III": 0,
+    "gov_initial_III": 232,
+    "gov_final_III": 53736,
+    "cf_capped_IV": 0,
+    "cm_capped_IV": 0,
+    "gov_initial_IV": 484,
+    "gov_final_IV": 48216
+   },
+   "governing_counts": {
+    "bare": {
+     "mass": 52988,
+     "initial": 31508,
+     "final": 15472
+    },
+    "I": {
+     "mass": 52964,
+     "initial": 124,
+     "final": 46880
+    },
+    "II": {
+     "mass": 39104,
+     "initial": 340,
+     "final": 60524
+    },
+    "III": {
+     "mass": 46000,
+     "initial": 232,
+     "final": 53736
+    },
+    "IV": {
+     "mass": 51268,
+     "initial": 484,
+     "final": 48216
+    }
+   },
+   "edition_check": {
+    "editions": [
+     "2005",
+     "2017",
+     "2021"
+    ],
+    "cells": 8640,
+    "differences": 0,
+    "seconds": 18.48279303777963
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 275.2986289560795,
+    "direct_call_us": 643.1981511414051,
+    "trusted_points": 811,
+    "rel_error_mass_median": 0.0006721313704641812,
+    "rel_error_mass_p99": 0.009734392981540453,
+    "rel_error_mass_max": 0.009905745282104689,
+    "flag_boundary_points": 189,
+    "rel_error_mass_max_at_flag_boundary": 0.007257336319707089
+   }
+  },
+  "flush_mount": {
+   "function": "digitalmodel.cathodic_protection.anode_sizing.design_cp_system",
+   "anode": {
+    "anode_type": "flush_mount",
+    "anode_length_m": 1.0,
+    "anode_width_m": 0.2,
+    "anode_thickness_m": 0.05,
+    "anode_radius_m": 0.1,
+    "anode_net_mass_kg": 25.0
+   },
+   "base": {
+    "axes": {
+     "area_m2": 5,
+     "design_life_years": 27,
+     "depth_m": 8,
+     "temperature_c": 8
+    },
+    "cells": 8640,
+    "violations": 0
+   },
+   "refined": {
+    "axes": {
+     "area_m2": 29,
+     "design_life_years": 53,
+     "depth_m": 8,
+     "temperature_c": 8
+    },
+    "axis_ranges": {
+     "area_m2": [
+      10.0,
+      100000.0
+     ],
+     "design_life_years": [
+      1.0,
+      100.0
+     ],
+     "depth_m": [
+      0.0,
+      1000.0
+     ],
+     "temperature_c": [
+      -2.0,
+      30.0
+     ]
+    },
+    "cells": 98368,
+    "refine_passes": 3,
+    "refine_capped": true,
+    "invariants_checked": 57,
+    "comparisons": 5431536,
+    "violations": 0,
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 72476554,
+     "meta": 3858,
+     "parquet": 3702682
+    }
+   },
+   "flag_counts": {
+    "gov_initial_bare": 39756,
+    "gov_final_bare": 0,
+    "cf_capped_I": 42224,
+    "cm_capped_I": 28304,
+    "gov_initial_I": 312,
+    "gov_final_I": 48852,
+    "cf_capped_II": 15312,
+    "cm_capped_II": 1856,
+    "gov_initial_II": 820,
+    "gov_final_II": 41420,
+    "cf_capped_III": 928,
+    "cm_capped_III": 0,
+    "gov_initial_III": 516,
+    "gov_final_III": 37644,
+    "cf_capped_IV": 0,
+    "cm_capped_IV": 0,
+    "gov_initial_IV": 1276,
+    "gov_final_IV": 33420
+   },
+   "governing_counts": {
+    "bare": {
+     "mass": 58612,
+     "initial": 39756,
+     "final": 0
+    },
+    "I": {
+     "mass": 49204,
+     "initial": 312,
+     "final": 48852
+    },
+    "II": {
+     "mass": 56128,
+     "initial": 820,
+     "final": 41420
+    },
+    "III": {
+     "mass": 60208,
+     "initial": 516,
+     "final": 37644
+    },
+    "IV": {
+     "mass": 63672,
+     "initial": 1276,
+     "final": 33420
+    }
+   },
+   "edition_check": {
+    "editions": [
+     "2005",
+     "2017",
+     "2021"
+    ],
+    "cells": 8640,
+    "differences": 0,
+    "seconds": 17.258820557035506
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 397.1303077414632,
+    "direct_call_us": 593.2113211601973,
+    "trusted_points": 933,
+    "rel_error_mass_median": 0.0037967409914572876,
+    "rel_error_mass_p99": 0.011123598840779462,
+    "rel_error_mass_max": 0.011235610420079879,
+    "flag_boundary_points": 67,
+    "rel_error_mass_max_at_flag_boundary": 0.006985129486194049
+   }
+  },
+  "bracelet": {
+   "function": "digitalmodel.cathodic_protection.anode_sizing.design_cp_system",
+   "anode": {
+    "anode_type": "bracelet",
+    "anode_length_m": 0.5,
+    "anode_radius_m": 0.2,
+    "bracelet_inner_radius_m": 0.17,
+    "anode_net_mass_kg": 45.0
+   },
+   "base": {
+    "axes": {
+     "area_m2": 5,
+     "design_life_years": 27,
+     "depth_m": 8,
+     "temperature_c": 8
+    },
+    "cells": 8640,
+    "violations": 0
+   },
+   "refined": {
+    "axes": {
+     "area_m2": 33,
+     "design_life_years": 47,
+     "depth_m": 8,
+     "temperature_c": 8
+    },
+    "axis_ranges": {
+     "area_m2": [
+      10.0,
+      100000.0
+     ],
+     "design_life_years": [
+      1.0,
+      100.0
+     ],
+     "depth_m": [
+      0.0,
+      1000.0
+     ],
+     "temperature_c": [
+      -2.0,
+      30.0
+     ]
+    },
+    "cells": 99264,
+    "refine_passes": 3,
+    "refine_capped": true,
+    "invariants_checked": 57,
+    "comparisons": 5482768,
+    "violations": 0,
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 72651770,
+     "meta": 3826,
+     "parquet": 3648222
+    }
+   },
+   "flag_counts": {
+    "gov_initial_bare": 30060,
+    "gov_final_bare": 0,
+    "cf_capped_I": 45408,
+    "cm_capped_I": 32208,
+    "gov_initial_I": 656,
+    "gov_final_I": 37148,
+    "cf_capped_II": 17424,
+    "cm_capped_II": 2112,
+    "gov_initial_II": 2340,
+    "gov_final_II": 27436,
+    "cf_capped_III": 1056,
+    "cm_capped_III": 0,
+    "gov_initial_III": 1344,
+    "gov_final_III": 26236,
+    "cf_capped_IV": 0,
+    "cm_capped_IV": 0,
+    "gov_initial_IV": 3208,
+    "gov_final_IV": 20532
+   },
+   "governing_counts": {
+    "bare": {
+     "mass": 69204,
+     "initial": 30060,
+     "final": 0
+    },
+    "I": {
+     "mass": 61460,
+     "initial": 656,
+     "final": 37148
+    },
+    "II": {
+     "mass": 69488,
+     "initial": 2340,
+     "final": 27436
+    },
+    "III": {
+     "mass": 71684,
+     "initial": 1344,
+     "final": 26236
+    },
+    "IV": {
+     "mass": 75524,
+     "initial": 3208,
+     "final": 20532
+    }
+   },
+   "edition_check": {
+    "editions": [
+     "2005",
+     "2017",
+     "2021"
+    ],
+    "cells": 8640,
+    "differences": 0,
+    "seconds": 16.65985754970461
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 249.49564412236214,
+    "direct_call_us": 578.5483447834849,
+    "trusted_points": 953,
+    "rel_error_mass_median": 0.004335533948468782,
+    "rel_error_mass_p99": 0.011123501857382641,
+    "rel_error_mass_max": 0.011235610641908216,
+    "flag_boundary_points": 47,
+    "rel_error_mass_max_at_flag_boundary": 0.007254549286718657
+   }
+  }
+ },
+ "deckhand": {
+  "source": "Deckhand MCP tool cathodic_protection_anode_design (server aceengineer 1.0.0, a JavaScript port of anode_sizing.design_cp_system), called on 2026-12-23 at 12 nodes of the stand-off and flush-mounted tables, with the densities, breakdown factors and utilisation of the table cell. Values are the tool's own output, copied unrounded.",
+  "cells": [
+   {
+    "table": "stand_off",
+    "category": "bare",
+    "inputs": {
+     "area_m2": 1000.0,
+     "design_life_years": 25.0,
+     "depth_m": 100.0,
+     "temperature_c": 7.0
+    },
+    "tool_n": 54,
+    "table_n": 54,
+    "tool_mass_kg": 9733.33,
+    "table_mass_kg": 9733.333,
+    "mass_abs_diff_kg": 0.0030000000006111804,
+    "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
+    "currents_match": true,
+    "resistances_match": true
+   },
+   {
+    "table": "stand_off",
+    "category": "I",
+    "inputs": {
+     "area_m2": 1000.0,
+     "design_life_years": 25.0,
+     "depth_m": 100.0,
+     "temperature_c": 7.0
+    },
+    "tool_n": 51,
+    "table_n": 51,
+    "tool_mass_kg": 7056.67,
+    "table_mass_kg": 7056.667,
+    "mass_abs_diff_kg": 0.0029999999997016857,
+    "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
+    "currents_match": true,
+    "resistances_match": true
+   },
+   {
+    "table": "stand_off",
+    "category": "III",
+    "inputs": {
+     "area_m2": 10000.0,
+     "design_life_years": 20.0,
+     "depth_m": 0.0,
+     "temperature_c": 30.0
+    },
+    "tool_n": 119,
+    "table_n": 119,
+    "tool_mass_kg": 9538.67,
+    "table_mass_kg": 9538.667,
+    "mass_abs_diff_kg": 0.0030000000006111804,
+    "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
+    "currents_match": true,
+    "resistances_match": true
+   },
+   {
+    "table": "stand_off",
+    "category": "IV",
+    "inputs": {
+     "area_m2": 100000.0,
+     "design_life_years": 50.0,
+     "depth_m": 300.0,
+     "temperature_c": 20.0
+    },
+    "tool_n": 1412,
+    "table_n": 1412,
+    "tool_mass_kg": 282266.67,
+    "table_mass_kg": 282266.667,
+    "mass_abs_diff_kg": 0.002999999967869371,
+    "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
+    "currents_match": true,
+    "resistances_match": true
+   },
+   {
+    "table": "stand_off",
+    "category": "II",
+    "inputs": {
+     "area_m2": 10.0,
+     "design_life_years": 1.0,
+     "depth_m": 1000.0,
+     "temperature_c": -2.0
+    },
+    "tool_n": 1,
+    "table_n": 1,
+    "tool_mass_kg": 0.31,
+    "table_mass_kg": 0.308,
+    "mass_abs_diff_kg": 0.0020000000000000018,
+    "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
+    "currents_match": true,
+    "resistances_match": true
+   },
+   {
+    "table": "stand_off",
+    "category": "I",
+    "inputs": {
+     "area_m2": 100.0,
+     "design_life_years": 100.0,
+     "depth_m": 30.0,
+     "temperature_c": 12.0
+    },
+    "tool_n": 20,
+    "table_n": 20,
+    "tool_mass_kg": 3893.33,
+    "table_mass_kg": 3893.333,
+    "mass_abs_diff_kg": 0.003000000000156433,
+    "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
+    "currents_match": true,
+    "resistances_match": true
+   },
+   {
+    "table": "stand_off",
+    "category": "III",
+    "inputs": {
+     "area_m2": 100000.0,
+     "design_life_years": 75.0,
+     "depth_m": 1000.0,
+     "temperature_c": 30.0
+    },
+    "tool_n": 5256,
+    "table_n": 5256,
+    "tool_mass_kg": 1051200,
+    "table_mass_kg": 1051200.0,
+    "mass_abs_diff_kg": 0.0,
+    "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
+    "currents_match": true,
+    "resistances_match": true
+   },
+   {
+    "table": "flush_mount",
+    "category": "II",
+    "inputs": {
+     "area_m2": 100.0,
+     "design_life_years": 40.0,
+     "depth_m": 1000.0,
+     "temperature_c": -2.0
+    },
+    "tool_n": 32,
+    "table_n": 32,
+    "tool_mass_kg": 793.55,
+    "table_mass_kg": 793.553,
+    "mass_abs_diff_kg": 0.0030000000000427463,
+    "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
+    "currents_match": true,
+    "resistances_match": true
+   },
+   {
+    "table": "flush_mount",
+    "category": "bare",
+    "inputs": {
+     "area_m2": 1000.0,
+     "design_life_years": 10.0,
+     "depth_m": 30.0,
+     "temperature_c": 12.0
+    },
+    "tool_n": 170,
+    "table_n": 170,
+    "tool_mass_kg": 4122.35,
+    "table_mass_kg": 4122.353,
+    "mass_abs_diff_kg": 0.0029999999997016857,
+    "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
+    "currents_match": true,
+    "resistances_match": true
+   },
+   {
+    "table": "flush_mount",
+    "category": "III",
+    "inputs": {
+     "area_m2": 10000.0,
+     "design_life_years": 30.0,
+     "depth_m": 100.0,
+     "temperature_c": 20.0
+    },
+    "tool_n": 606,
+    "table_n": 606,
+    "tool_mass_kg": 15149.65,
+    "table_mass_kg": 15149.647,
+    "mass_abs_diff_kg": 0.002999999998792191,
+    "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": true,
+    "currents_match": true,
+    "resistances_match": true
+   },
+   {
+    "table": "flush_mount",
+    "category": "I",
+    "inputs": {
+     "area_m2": 10.0,
+     "design_life_years": 5.0,
+     "depth_m": 0.0,
+     "temperature_c": 7.0
+    },
+    "tool_n": 1,
+    "table_n": 1,
+    "tool_mass_kg": 9.02,
+    "table_mass_kg": 9.018,
+    "mass_abs_diff_kg": 0.0019999999999988916,
+    "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
+    "currents_match": true,
+    "resistances_match": true
+   },
+   {
+    "table": "flush_mount",
+    "category": "IV",
+    "inputs": {
+     "area_m2": 100000.0,
+     "design_life_years": 100.0,
+     "depth_m": 300.0,
+     "temperature_c": -2.0
+    },
+    "tool_n": 61217,
+    "table_n": 61217,
+    "tool_mass_kg": 1530423.53,
+    "table_mass_kg": 1530423.529,
+    "mass_abs_diff_kg": 0.0009999999310821295,
+    "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
+    "currents_match": true,
+    "resistances_match": true
+   }
+  ],
+  "all_counts_match": true,
+  "tool_overcounts": [
+   [
+    "flush_mount",
+    "III"
+   ]
+  ],
+  "all_currents_match": true,
+  "all_resistances_match": true,
+  "max_mass_abs_diff_kg": 0.0030000000006111804
+ },
+ "hand_checks": [
+  {
+   "cell": "H1 stand-off, bare, temperate, >30-100 m",
+   "table": "stand_off",
+   "inputs": {
+    "area_m2": 1000.0,
+    "design_life_years": 25.0,
+    "depth_m": 100.0,
+    "temperature_c": 7.0
+   },
+   "category": "bare",
+   "hand": [
+    9733.333,
+    54,
+    49,
+    54,
+    51,
+    "initial"
+   ],
+   "table_values": [
+    9733.333,
+    54,
+    49,
+    54,
+    51,
+    "initial"
+   ],
+   "match": true
+  },
+  {
+   "cell": "H2 stand-off, cat. I, f_cf capped",
+   "table": "stand_off",
+   "inputs": {
+    "area_m2": 1000.0,
+    "design_life_years": 25.0,
+    "depth_m": 100.0,
+    "temperature_c": 7.0
+   },
+   "category": "I",
+   "hand": [
+    7056.667,
+    51,
+    36,
+    6,
+    51,
+    "final"
+   ],
+   "table_values": [
+    7056.667,
+    51,
+    36,
+    6,
+    51,
+    "final"
+   ],
+   "match": true
+  },
+  {
+   "cell": "H3 stand-off, cat. III, tropical, 0-30 m",
+   "table": "stand_off",
+   "inputs": {
+    "area_m2": 10000.0,
+    "design_life_years": 20.0,
+    "depth_m": 0.0,
+    "temperature_c": 30.0
+   },
+   "category": "III",
+   "hand": [
+    9538.667,
+    119,
+    48,
+    10,
+    119,
+    "final"
+   ],
+   "table_values": [
+    9538.667,
+    119,
+    48,
+    10,
+    119,
+    "final"
+   ],
+   "match": true
+  },
+  {
+   "cell": "H4 flush, cat. II, arctic, >300 m",
+   "table": "flush_mount",
+   "inputs": {
+    "area_m2": 100.0,
+    "design_life_years": 40.0,
+    "depth_m": 1000.0,
+    "temperature_c": -2.0
+   },
+   "category": "II",
+   "hand": [
+    793.553,
+    32,
+    32,
+    2,
+    14,
+    "mass"
+   ],
+   "table_values": [
+    793.553,
+    32,
+    32,
+    2,
+    14,
+    "mass"
+   ],
+   "match": true
+  },
+  {
+   "cell": "H5 bracelet, bare, sub-tropical, 0-30 m",
+   "table": "bracelet",
+   "inputs": {
+    "area_m2": 1000.0,
+    "design_life_years": 10.0,
+    "depth_m": 30.0,
+    "temperature_c": 12.0
+   },
+   "category": "bare",
+   "hand": [
+    4380.0,
+    98,
+    98,
+    82,
+    57,
+    "mass"
+   ],
+   "table_values": [
+    4380.0,
+    98,
+    98,
+    82,
+    57,
+    "mass"
+   ],
+   "match": true
+  },
+  {
+   "cell": "H6 stand-off, cat. IV (2021), >100-300 m",
+   "table": "stand_off",
+   "inputs": {
+    "area_m2": 100000.0,
+    "design_life_years": 50.0,
+    "depth_m": 300.0,
+    "temperature_c": 20.0
+   },
+   "category": "IV",
+   "hand": [
+    282266.667,
+    1412,
+    1412,
+    102,
+    1356,
+    "mass"
+   ],
+   "table_values": [
+    282266.667,
+    1412,
+    1412,
+    102,
+    1356,
+    "mass"
+   ],
+   "match": true
+  }
+ ]
+}
