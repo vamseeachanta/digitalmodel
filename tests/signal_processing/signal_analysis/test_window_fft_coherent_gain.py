@@ -133,7 +133,7 @@ def test_all_nan_signal_returns_nan_spectrum():
     )
     assert spectrum.magnitude.isna().all()
     assert spectrum.power.isna().all()
-    assert len(spectrum) == WINDOW // 2
+    assert len(spectrum) == WINDOW // 2 + 1
 
 
 def test_empty_signal_raises():
