@@ -12,6 +12,9 @@ solution or licensed solver result is produced by these infrastructure checks.
 | Initial | 2026-10-19 | Add reusable execution contracts to address pathname replacement, scalar coercion and nested checkout boundaries. |
 | 1 | 2026-10-19 | Enforce iterator ceilings and bounded requests, clarify executable memory-file failures, and skip incompatible utility aliases in tests. |
 | 2 | 2026-10-24 | Preserve working-directory permission errors and retry memory-file creation without an unsupported executable flag for older kernels. |
+| 3 | 2026-12-24 | Classify the issue 3040 adapters and make the OrcaFlex batch worker count strict. |
+| 4 | 2026-12-24 | Add `require_hosted_enrollment`, the hosted refusal check for the classified adapters. |
+| 5 | 2026-12-24 | Make the CalculiX thread count and MYSTRAN timeout strict, checked before launch or output removal. |
 
 ## Inputs, method and guarantees
 
@@ -135,6 +138,48 @@ candidates. Source presence does not establish deployment or runtime coverage.
 
 No host setup, queue work, solver execution or automatic migration is included.
 
+### Adapter classification (issue 3040)
+
+Classification is from source reading only; no adapter is enrolled for hosted
+execution. Every adapter listed is **NOT_ENROLLED** until its column-four
+contract exists, and a hosted caller must refuse it.
+
+| Adapter | Execution mechanism | Trust boundary today | Fail-closed contract required before enrollment |
+| --- | --- | --- | --- |
+| `workflows/orcaflex_run_batch.py` | In-process OrcFxAPI solves in a process pool (`OrcaFlexParallelAnalysis`) | Windows API worker; outputs written by pathname under `work_dir/sims` | Worker count is strict (done, below). Result paths need `destination_fd` and relative locators; Windows DLL identity needs non-Linux evidence |
+| `workflows/orcaflex_reproduce.py` | `Popen` of `sys.executable -m ...` with `_OrcFxAPIlib` set to a DLL path; `taskkill` on Windows | Interpreter and DLL identified by pathname only | Windows digest/signature evidence for interpreter and DLL; Linux memfd witnesses cannot establish it |
+| `solvers/calculix/fem_chain.py` | `subprocess.run(["ccx", ...])` resolved on `PATH`, full parent environment | `PATH` lookup and inherited loader variables | `witnessed_argv` with an approved digest, empty environment and descriptor working directory |
+| `solvers/mystran/fem_chain.py` | `subprocess.run([exe, bdf])` in the work directory; deletes stale outputs first | Executable by pathname; output deletion by pathname | As CalculiX, plus descriptor-relative removal of stale outputs |
+| `hydrodynamics/bemrosetta/core/runner.py` | `subprocess.run` of an executable found from an environment variable, `PATH` or install folders | Discovery by search order | Operator-supplied executable and digest; no discovery on hosted runs |
+| `hydrodynamics/diffraction/aqwa_runner.py` | `subprocess.run` of `aqwa` from config, `AQWA_PATH` or `PATH` | Windows executable by pathname | Windows executable evidence; output under a validated destination |
+| `hydrodynamics/diffraction/orcawave_runner.py` | OrcFxAPI `Diffraction` in process, or `subprocess.run` of an executable | Windows API and executable by pathname | As OrcaFlex batch for the API path; as AQWA for the subprocess path |
+| `solvers/orcawave/diffraction/orchestrator.py` | `subprocess.run(..., shell=True)` of a `.bat` script; `sys.executable` helper scripts | Shell interpreter and script are unwitnessed | Refuse on hosted runs; a shell launch cannot be witnessed by this module |
+
+`orcaflex_run_batch.resolve_workers` accepts `None` (host default) or a Python or
+NumPy integer of at least 1. Booleans, floats (including `2.0`), text, NaN,
+masked, complex, `Decimal`, time and sequence values raise `TypeError` or
+`ValueError` before any case file is written.
+
+`calculix.FEMChain.solve(n_threads)` accepts a Python or NumPy integer of at
+least 1; anything else raises `TypeError` or `ValueError` before `ccx` starts.
+`mystran.MystranChain.solve(timeout)` accepts a finite real number of seconds
+greater than 0 (Python or NumPy) and passes it on as a float; booleans, text,
+`None`, NaN, infinity, masked, complex and time values are refused before any
+stale output is removed. Both adapters remain **NOT_ENROLLED**.
+
+`require_hosted_enrollment(adapter)` is the hosted refusal check. Its registry
+`HOSTED_ADAPTER_STATUS` holds the eight paths above (relative to
+`src/digitalmodel`), each `NOT_ENROLLED`. It returns the name only for an exact
+built-in `str` key marked `ENROLLED`; unknown or non-normalized names and every
+`NOT_ENROLLED` adapter raise `PermissionError`, and non-text values (`None`,
+booleans, numbers, paths, bytes, `str` subclasses) raise `TypeError`. A hosted
+caller must call it before any launch. No adapter calls it yet; local runs are
+unchanged.
+
+Remaining issue 3040 work: destination and locator adoption, executable
+evidence, and the enrollment call inside each hosted entry point.
+The CalculiX environment is still inherited, and its fixed 300 s timeout is unchanged.
+
 ## Sources and tests
 
 - Python 3.11, [os file and directory operations](https://docs.python.org/3.11/library/os.html#files-and-directories): descriptor-relative operations and `memfd_create`.
@@ -151,3 +196,9 @@ values are synthetic runtime inputs, not engineering criteria. Cache ancestry
 above the isolated fixture root is excluded in tests because an approved cache
 can itself reside inside a checkout; root and nested checks inside the fixture
 use real filesystem descriptors. Production checks have no such exclusion.
+`tests/solvers/calculix/test_solve_inputs.py` and
+`tests/solvers/mystran/test_solve_inputs.py` replace `subprocess.run`, so no
+solver starts, and check that refused values launch nothing and remove no output.
+`tests/workflows/test_hosted_enrollment.py` checks the registry against the
+classification table, refusal of each adapter, unknown and malformed names and
+non-text values.

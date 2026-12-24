@@ -2535,7 +2535,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `run_model` [scripts/benchmark_riser_library.py:L254-L279] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
 | `run_mesh_variant` [scripts/benchmark_riser_library.py:L380-L427] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
 | `_launch` (`scripts/cfd/run_sloshing_3d_check.py`) | Absent at code revision; map row retained as a missing-path record | not checked | not checked | none |
-| `main` [scripts/cfd/run_sloshing_convergence.py:L123-L173] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
+| `main` [scripts/cfd/run_sloshing_convergence.py:L158-L208] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
 | `process_model_dir` [scripts/extract_library_validation.py:L64-L134] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
 | `main` [scripts/extract_riser_validation.py:L56-L107] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
 | `main` [scripts/generate_24in_statics_sim.py:L23-L43] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |

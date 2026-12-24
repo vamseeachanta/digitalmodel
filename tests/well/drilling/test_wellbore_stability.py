@@ -224,6 +224,12 @@ def test_bad_physical_inputs_rejected(changes):
         {"criterion": "unknown"},
         {"angular_samples": 7},
         {"pressure_samples": 2},
+        {"angular_samples": True},
+        {"pressure_samples": True},
+        {"angular_samples": 360.0},
+        {"pressure_samples": np.float64(129)},
+        {"angular_samples": float("nan")},
+        {"angular_samples": np.int32(7)},
         {"allowed_breakout_width_deg": 61},
         {"allowed_breakout_width_deg": float("nan")},
     ],
@@ -231,6 +237,18 @@ def test_bad_physical_inputs_rejected(changes):
 def test_bad_search_controls_rejected(kwargs):
     with pytest.raises(ValueError):
         pressure_bounds(reference(), **kwargs)
+
+
+@pytest.mark.parametrize("np_int", [np.int64, np.int32])
+def test_numpy_integer_sample_counts_match_python_ints(np_int):
+    # Issue 6342: counts read from arrays arrive as NumPy integers.
+    expected = pressure_bounds(reference())
+    out = pressure_bounds(
+        reference(), angular_samples=np_int(360), pressure_samples=np_int(129)
+    )
+    assert out == expected
+    assert type(out["resolution"]["pressure_samples"]) is int
+    json.dumps(out)
 
 
 INPUT = Path(__file__).parents[3] / "examples/workflows/wellbore-stability/input.yml"

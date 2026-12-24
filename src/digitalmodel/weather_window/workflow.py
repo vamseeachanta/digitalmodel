@@ -29,22 +29,39 @@ from __future__ import annotations
 
 import json
 import math
+from numbers import Real
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
 def _positive(**values: float) -> None:
+    """Accept Python or NumPy real scalars that are finite and > 0 (#6413).
+
+    Booleans (including ``numpy.bool_``), None, text and sequences raise
+    TypeError; NaN, infinity, zero and negatives raise ValueError.
+    """
     for name, value in values.items():
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive")
+        validate.positive(name, value)
 
 
 def _validate_windows(windows: list[float], record_hours: float) -> None:
     _positive(record_hours=record_hours)
     if any(not math.isfinite(hours) or hours < 0 for hours in windows):
         raise ValueError("windows must contain finite durations >= 0")
+
+
+def _reading(hs: Any) -> float:
+    """One Hs reading as a float: a real number (NumPy scalars included), not
+    a boolean and not infinite. NaN and negatives (-99) pass as missing."""
+    if isinstance(hs, bool) or not isinstance(hs, Real):
+        raise ValueError(f"Hs readings must be real numbers, got {hs!r}")
+    value = float(hs)
+    if math.isinf(value):
+        raise ValueError("Hs readings must not be infinite (#6414)")
+    return value
 
 
 def window_spans(
@@ -56,12 +73,14 @@ def window_spans(
 
     Short runs and runs that touch either end of the record are included; the
     list is empty when no sample qualifies. A missing reading (negative, such
-    as -99, or NaN) ends a window and stays in the record (#5369).
+    as -99, or NaN) ends a window and stays in the record (#5369). An infinite
+    reading, a boolean or a non-number raises ``ValueError`` (#6414).
     """
     _positive(hs_limit=hs_limit, time_step_hours=time_step_hours)
+    readings = [_reading(hs) for hs in hs_timeseries]
     windows: list[dict[str, float]] = []
     run, start = 0, 0
-    for index, hs in enumerate(hs_timeseries):
+    for index, hs in enumerate(readings):
         if hs >= 0 and within_limit(hs, hs_limit):
             if run == 0:
                 start = index
