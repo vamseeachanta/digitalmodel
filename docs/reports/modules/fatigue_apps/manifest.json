@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "6b7a7357fdb6ec80fa2d5c020f3e65c3b9579c000fe682d2f68068f6b92aed23",
     "changes.json": "280c0747561904393096af0a6fe938d1217c7fd116ace464cd3f857e71b52c63",
-    "index.html": "1abfaff2ea4af59368d568abb909e2c50bb5b236ad8997cbf33988f27acee8ea",
+    "index.html": "bed1d701a4af511a24cec395dcf8a0b5a8caec1668717195fdd1a6c86364355d",
     "results.json": "74927f8377867bde115907514ea74a365fa24ff657818fd639807855197375d9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -21,7 +21,7 @@
     "src/digitalmodel/structural/fatigue_apps/load_scaling.py": "3cca32386f507af59bc66fc72d496d4d60a76d46af31d8537d70c7419e3fa1a4",
     "src/digitalmodel/structural/fatigue_apps/rainflow_counter.py": "447f064d2a7cacbb985b4b29e41a9b799335b81d86563b7cb28250fb584d7e81",
     "src/digitalmodel/structural/fatigue_apps/reference_seastate_processor.py": "2b87101631611c114502ef3a45b787e2f6b60c0703b9aa2917eb42c97d441ca1",
-    "src/digitalmodel/structural/fatigue_apps/tension_stress_conversion.py": "dfc5c73845fd704647e211402ab7fe05b8c656ae07ff451634b8517687d937eb",
+    "src/digitalmodel/structural/fatigue_apps/tension_stress_conversion.py": "eeee5ad8369e0bea1d1988234f6026bdc51c8a7d77128d0b4cf246e66e18c753",
     "tests/reporting/test_fatigue_apps_module_report.py": "58092098ff86b1f66ef712bebd32113410eb00517a8da8d4881e056741694c66",
     "tests/structural/fatigue_apps/test_load_scaling.py": "2ede43dfd5cca9ee39f7b67ec1c9466ce6524907add9ad7dfd55d2f8daa99ca5",
     "tests/structural/fatigue_apps/test_review_fixes_3322.py": "283d4cd3b7cc6a2d7ba593f3aff7d051da9a27ed7fc4f2a856ae7e65160f3bd5"
