@@ -186,7 +186,8 @@ def evaluate_line(
         raise ValueError("schedule must be a nonempty catalog label")
     wall = wt_for_schedule(nps, schedule) * 0.0254
     diameter = od_for_nps(nps) * 0.0254 - 2 * wall
-    velocity = 4 * flow.flow_m3_s / (math.pi * diameter**2)
+    # Python number: 4 * Q in a NumPy int64 flow wraps (2**62 + 1 gives 4).
+    velocity = 4 * as_python(flow.flow_m3_s) / (math.pi * diameter**2)
     notes = []
     if flow.phase == "two_phase":
         erosional = (

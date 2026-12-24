@@ -299,12 +299,21 @@ def test_check_suction_duration_refused_at_conversion(name):
 
 
 @pytest.mark.parametrize(
-    "name", ["surface_pressure_pa_abs", "density_kg_m3", "surface_height_m", "suction_loss_m"]
+    "name",
+    [
+        "surface_pressure_pa_abs",
+        "vapour_pressure_pa_abs",
+        "density_kg_m3",
+        "surface_height_m",
+        "suction_loss_m",
+    ],
 )
 def test_npsh_available_duration_refused(name):
+    # The reason must be type rejection of that input, not the later
+    # boiling check (a 5 ns surface pressure read as 5 Pa is below 2339 Pa).
     values = {k: v for k, v in SUCTION.items() if not k.startswith("required")}
     values[name] = DURATION
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=f"^{name} must be a finite"):
         npsh_available(**values)
 
 
@@ -356,8 +365,60 @@ def test_hydro_long_double_stress_not_rounded():
 
 
 def test_check_suction_long_double_exact_value_accepted():
-    # A long double that float64 holds exactly gives the float64 result:
+    # np.longdouble(1.2) widens the already rounded float64 1.2 (decimal 1.2
+    # is inexact in binary), so float64 holds it exactly and the result is
+    # the float64 result:
     # 5.9119644418 m against 1.2 x 5 = 6 m, short.
     result = check_suction(**dict(SUCTION, required_ratio=np.longdouble(1.2)), npshr_m=5)
     assert result.acceptable is False
     assert result.npsha_m == pytest.approx(5.9119644418, abs=1e-10)
+
+
+# Round 3 of the second reader's review on the follow-up to #6166.
+
+
+@pytest.mark.parametrize("q", [np.int64(2**62 + 1), np.int64(2**62), np.uint64(2**62 + 1)])
+def test_gas_line_numpy_int_flow_not_wrapped(q):
+    # 4Q = 2^64 + 4 wraps to 4 in int64, so the screen evaluated 1 m3/s and
+    # passed at 73.12 m/s. The actual inlet velocity is 4Q/(pi D^2) =
+    # 2.47e20 m/s in the 0.154051 m bore, Re = 1.39e26 > 3e8: both refuse.
+    from digitalmodel.process_piping.line_sizing import Flow, evaluate_line
+
+    def run(flow_m3_s):
+        flow = Flow(
+            "gas", flow_m3_s, 40.0, 1.1e-5, 200.0, 4.6e-5,
+            inlet_pressure_pa_abs=np.uint32(5_000_000),
+        )
+        return evaluate_line(flow, nps=6, schedule="40", velocity_limit_m_s=200)
+
+    with pytest.raises(ValueError, match="Re exceeds"):
+        run(int(q))
+    with pytest.raises(ValueError, match="Re exceeds"):
+        run(q)
+
+
+@pytest.mark.parametrize("phase", ["liquid", "gas"])
+@pytest.mark.parametrize("kind", [np.int32, np.uint32, np.int64])
+def test_line_numpy_int_flow_matches_python(phase, kind):
+    from digitalmodel.process_piping.line_sizing import Flow, evaluate_line
+
+    def run(flow_m3_s):
+        flow = Flow(
+            phase, flow_m3_s, 40.0, 1.1e-5, 20_000.0, 4.6e-5,
+            inlet_pressure_pa_abs=5_000_000 if phase == "gas" else None,
+        )
+        return evaluate_line(flow, nps=24, schedule="40", velocity_limit_m_s=200)
+
+    expected = run(1)
+    result = run(kind(1))
+    assert result.velocity_m_s == expected.velocity_m_s
+    assert result.pressure_drop_pa == expected.pressure_drop_pa
+
+
+@pytest.mark.parametrize("q", [float("nan"), np.float64("nan"), None, "1", np.bool_(True)])
+def test_line_bad_flow_refused(q):
+    from digitalmodel.process_piping.line_sizing import Flow, evaluate_line
+
+    flow = Flow("liquid", q, 1000.0, 1e-3, 100.0, 4.6e-5)
+    with pytest.raises(ValueError, match="flow_m3_s"):
+        evaluate_line(flow, nps=6, schedule="40", velocity_limit_m_s=3)
