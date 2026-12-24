@@ -177,3 +177,13 @@ def test_bad_design_life_is_refused(tmp_path, bad, where):
             vis.plot_configuration_comparison(DATA, design_life_years=bad)
         else:
             vis.plot_configuration_comparison({**DATA, "design_life_years": bad})
+
+
+def test_stress_batch_accepts_a_header_only_cycles_file(tmp_path):
+    lookup, _, cycles, out = _cli_inputs(tmp_path, {"location": ["x"], "scf": [1.0]}, ["FC002_cycles.csv"])
+    (cycles / "FC001_cycles.csv").write_text("# Total Cycles: 0.00\nrange,cycles\n")
+    summary = TensionStressConverter(lookup_table_path=lookup, output_dir=out).process_batch(
+        cycles, "*_cycles.csv").set_index("file")
+    assert summary.loc["FC001_cycles.csv", "num_ranges"] == 0
+    assert np.isnan(summary.loc["FC001_cycles.csv", "max_stress_mpa"])
+    assert summary.loc["FC002_cycles.csv", "max_stress_mpa"] == pytest.approx(250.0)
