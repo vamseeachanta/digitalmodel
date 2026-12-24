@@ -6,6 +6,7 @@ and MPa) with a two-point bilinear curve, no paper data.
 
 import math
 import shutil
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -122,8 +123,7 @@ def _fake_ccx(monkeypatch, tmp_path, scale):
         return type("Out", (), {"stdout": "", "returncode": 0})()
 
     def curve(dat, mesh):
-        nc = len(mesh.end_ring) // 2
-        level = next(lv for lv in LEVELS if lv[0] == nc)
+        level = tuple(int(n) for n in Path(dat).stem.split("_")[1:])
         h = element_size(300.0, 100.0, 300.0, level)
         phi = 0.02 * np.arange(1, 16)
         f = 1e8 * (1 + (h / 1000) ** 2)
