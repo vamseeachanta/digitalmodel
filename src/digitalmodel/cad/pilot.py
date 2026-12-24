@@ -1,25 +1,29 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Headless, local DXF and STEP batch exports with a check record for every input."""
+"""Headless, local DXF, DWG and STEP batch exports with a check record for every input."""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import shlex
 import sys
 import time
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Sequence
 
 from digitalmodel.common import validate
 
+from .converter import DwgConverter, convert_dwg
+from .dxf import read_dxf
 from .models import CadGeometry, LengthUnit
 from .reader import read_cad
 
 _CHECKS = ("input", "geometry_and_units", "json", "svg", "artifacts")
+_DWG_CHECKS = ("input", "dwg_to_dxf", *_CHECKS[1:])
 _STEP_CHECKS = ("input", "step_check", "stl", "gltf", "artifacts")
 _STEP_SUFFIXES = (".step", ".stp")
 _SVG = "{http://www.w3.org/2000/svg}"
@@ -114,27 +118,30 @@ def _convert(
     output: Path,
     units: LengthUnit | None,
     deflection: float | None = None,
+    converter: DwgConverter | None = None,
 ) -> dict[str, Any]:
     started = time.perf_counter()
     suffix = source.suffix.casefold()
     is_step = suffix in _STEP_SUFFIXES
+    kind = "step" if is_step else "dwg" if suffix == ".dwg" else "dxf"
+    checks = {"step": _STEP_CHECKS, "dwg": _DWG_CHECKS, "dxf": _CHECKS}[kind]
     row: dict[str, Any] = {
         "index": index,
-        "format": "step" if is_step else "dxf",
+        "format": kind,
         "input_sha256": None,
         "status": "fail",
-        "checks": dict.fromkeys(_STEP_CHECKS if is_step else _CHECKS, "not_run"),
+        "checks": dict.fromkeys(checks, "not_run"),
         "outputs": {},
     }
     stage = "input"
     try:
-        if not (is_step or suffix == ".dxf") or not source.is_file():
-            raise ValueError("A regular DXF or STEP input is required")
+        if not (is_step or suffix in (".dxf", ".dwg")) or not source.is_file():
+            raise ValueError("A regular DXF, DWG or STEP input is required")
         content = source.read_bytes()
         row["input_sha256"] = hashlib.sha256(content).hexdigest()
         directory = output / f"{index:04d}"
         directory.mkdir()
-        snapshot = directory / ("source.step" if is_step else "source.dxf")
+        snapshot = directory / f"source.{kind}"
         snapshot.write_bytes(content)
         row["checks"][stage] = "pass"
         if is_step:
@@ -142,8 +149,16 @@ def _convert(
             row["outputs"] = {"stl": f"{index:04d}/mesh.stl", "gltf": f"{index:04d}/mesh.gltf"}
             row["status"] = "pass"
             return row
+        if kind == "dwg":
+            # The converter reads the digest-identified snapshot and keeps its
+            # DXF and log in this input's directory, not the caller's work_dir.
+            converted = convert_dwg(snapshot, replace(converter, work_dir=directory))
+            row["checks"]["dwg_to_dxf"] = "pass"
+            row["outputs"]["dxf"] = converted.relative_to(output).as_posix()
+            geometry = replace(read_dxf(converted, units), format="dwg")
+        else:
+            geometry = read_cad(snapshot, units=units)
         stage = "geometry_and_units"
-        geometry = read_cad(snapshot, units=units)
         row["checks"][stage] = "pass"
         stage = "json"
         payload = json.dumps(asdict(geometry), indent=2, allow_nan=False) + "\n"
@@ -155,10 +170,9 @@ def _convert(
         stage = "artifacts"
         _validate_artifacts(directory, payload)
         row["checks"][stage] = "pass"
-        row["outputs"] = {
-            "json": f"{index:04d}/geometry.json",
-            "svg": f"{index:04d}/preview.svg",
-        }
+        row["outputs"].update(
+            json=f"{index:04d}/geometry.json", svg=f"{index:04d}/preview.svg"
+        )
         row["status"] = "pass"
     except Exception as error:
         # Each input must leave a result and later inputs must still be checked.
@@ -166,6 +180,7 @@ def _convert(
         # The failed stage is the first check that has not passed.
         stage = next(k for k, v in row["checks"].items() if v == "not_run")
         row["checks"][stage] = "fail"
+        row["outputs"] = {}
         extra = "cad" if is_step else "drawings"
         row["error"] = (
             f"dependency_unavailable: install digitalmodel[{extra}]"
@@ -183,8 +198,9 @@ def run_dxf_pilot(
     *,
     units: LengthUnit | None = None,
     step_deflection_m: float | None = None,
+    dwg_converter: DwgConverter | None = None,
 ) -> dict[str, Any]:
-    """Export a nonempty DXF and STEP batch into a new directory with report.json.
+    """Export a nonempty DXF, DWG and STEP batch into a new directory with report.json.
 
     A ``.dxf`` input gets normalized JSON and an XY SVG preview. A ``.step`` or
     ``.stp`` input gets the kernel check (``check_step``), whose validity, solid
@@ -195,6 +211,14 @@ def run_dxf_pilot(
     booleans, None, NaN, complex, text, masked, datetime and timedelta values
     raise ``TypeError`` or ``ValueError`` before the destination is created.
     A STEP solid that is not valid or has no positive volume fails its check.
+
+    A ``.dwg`` input is converted by ``dwg_converter`` (a ``DwgConverter``,
+    required when any DWG input is given) and the DXF it writes then gets the
+    DXF checks; ``dwg_to_dxf`` fails on a nonzero exit, a timeout or no output.
+    Its ``timeout_seconds`` must be real, finite and > 0 (``validate.positive``;
+    booleans are refused). Each conversion runs in, and keeps its DXF and log
+    in, that input's numbered directory; the converter's ``work_dir`` is unused.
+    A converted DXF shows the tool ran, not that its geometry is faithful.
 
     Only inputs passing all five checks count toward the issue's 90% target.
     Partial files from failures are retained but are absent from ``outputs``.
@@ -210,10 +234,16 @@ def run_dxf_pilot(
         deflection = validate.positive("step_deflection_m", step_deflection_m)
     elif any(path.suffix.casefold() in _STEP_SUFFIXES for path in sources):
         raise ValueError("step_deflection_m is required for STEP inputs")
+    if dwg_converter is not None:
+        if not isinstance(dwg_converter, DwgConverter):
+            raise TypeError("dwg_converter must be a DwgConverter")
+        validate.positive("dwg_converter.timeout_seconds", dwg_converter.timeout_seconds)
+    elif any(path.suffix.casefold() == ".dwg" for path in sources):
+        raise ValueError("dwg_converter is required for DWG inputs")
     destination = Path(output)
     destination.mkdir(parents=True, exist_ok=False)
     rows = [
-        _convert(path, index, destination, units, deflection)
+        _convert(path, index, destination, units, deflection, dwg_converter)
         for index, path in enumerate(sources, 1)
     ]
     succeeded = sum(row["status"] == "pass" for row in rows)
@@ -223,8 +253,16 @@ def run_dxf_pilot(
         ezdxf_version = "unavailable"
     report = {
         "schema_version": 2,
-        "toolchain": {"python": sys.version.split()[0], "ezdxf": ezdxf_version},
-        "scope": "DXF strict primitives to JSON and XY SVG; STEP solids to STL and glTF",
+        "toolchain": {
+            "python": sys.version.split()[0],
+            "ezdxf": ezdxf_version,
+            # Executable name only: a full location can expose the local machine.
+            "dwg_converter": Path(dwg_converter.command[0]).name if dwg_converter else None,
+        },
+        "scope": (
+            "DXF strict primitives, and DWG through a caller's DXF converter, to JSON "
+            "and XY SVG; STEP solids to STL and glTF"
+        ),
         "total": len(rows),
         "succeeded": succeeded,
         "success_percent": round(100 * succeeded / len(rows), 1),
@@ -246,10 +284,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--output", required=True, type=Path, help="new output directory")
     parser.add_argument("--units", choices=("m", "mm", "cm", "in", "ft"))
     parser.add_argument("--step-deflection", type=float, help="STEP chord deflection, m")
+    parser.add_argument("--dwg-command", help="DWG to DXF argument vector with "
+                        "{input} and {output}; split like a shell line, never run by one")
+    parser.add_argument("--dwg-timeout", type=float, help="DWG converter timeout, s")
     args = parser.parse_args(argv)
     try:
+        converter = None
+        if args.dwg_command is not None:
+            if args.dwg_timeout is None:
+                raise ValueError("--dwg-timeout is required with --dwg-command")
+            converter = DwgConverter(command=tuple(shlex.split(args.dwg_command)),
+                                     timeout_seconds=args.dwg_timeout,
+                                     work_dir=args.output)
         report = run_dxf_pilot(args.inputs, args.output, units=args.units,
-                               step_deflection_m=args.step_deflection)
+                               step_deflection_m=args.step_deflection,
+                               dwg_converter=converter)
     except (OSError, TypeError, ValueError):
         print(
             "Cannot create pilot output; supply inputs and a new writable directory.",
