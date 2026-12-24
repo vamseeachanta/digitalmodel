@@ -1281,11 +1281,11 @@ cases:
   units: {depth_m: m, diameter_m: m, displacements_m: m, cyclic: "-", zr: m, p_15y50: kN/m}
   source:
     type: standard
-    ref: Matlock (1970) OTC 1204 as reproduced in BOEM report Gilbert et al. (2015), Design of Wind Turbine Monopiles for Lateral Loads; API RP 2A-WSD Sec. 6.8.2, Eq. 6.8.2-2 (no lower limit on XR). OpenPile matlock_1970 adds its own floor max(XR, 2.5 D)
+    ref: Matlock (1970) OTC 1204 as given in FHWA/RD-85/106 (March 1986) Eqs. 3.22-3.23 (no lower limit on XR). OpenPile matlock_1970 adds its own floor max(XR, 2.5 D)
   hand_calculation: >-
     XR = 6 x 2/(8 x 2/5 + 0.5) = 12/3.7 = 3.243243 m (< 2.5 D = 5 m). pu = (3 + 8 x 2/5 + 0.5 x 2/2)
     x 5 x 2 = (3 + 3.2 + 0.5) x 10 = 67 kN/m (< 9 c D = 90). y50 = 0.1 m; at y = 15 y50, p = 0.72 x 67 x
-    2/3.243243 = 29.748 kN/m. With XR raised to 5 m the value is 19.296 kN/m (35 % lower).
+    2/(12/3.7) = 29.748 kN/m. With XR raised to 5 m the value is 19.296 kN/m (35 % lower).
 
 - id: py-int64-depth
   function: digitalmodel.geotechnical.py_curves:soft_clay_py

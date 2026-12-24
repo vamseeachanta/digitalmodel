@@ -116,7 +116,8 @@ records:
       reduced-resistance depth (6.8.2), the yc coefficient and the static and
       cyclic p-y table points (6.8.3).
     basis: >-
-      40 values compared one by one; all 40 are equal. Read from the text
+      Historical count (#5735, one item since withdrawn, see below): 40
+      values compared one by one; all 40 were equal. Read from the text
       layer. The page image of the sand table, the p-y tables and two of the
       alpha-method rows (33 values) is still to be checked. The API RP 2GEO
       2011 citation gives the clause numbers (page proof 1, see piles.py);
