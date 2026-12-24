@@ -29,6 +29,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.validate import finite
 from digitalmodel.corrosion_allowance.sources import load_register
 
 ZONES = ("splash", "submerged_cp", "submerged_free", "internal")
@@ -104,11 +105,18 @@ class AllowanceRow:
 
 def allowance_from_rate(rate_mm_per_yr: float, design_life_yr: float, coating_credit_yr: float = 0.0) -> float:
     """Allowance = rate x (design life - coating credit), in mm; credit capped at the life."""
+    values = []
     for name, v in (("rate_mm_per_yr", rate_mm_per_yr), ("design_life_yr", design_life_yr),
                     ("coating_credit_yr", coating_credit_yr)):
-        if not math.isfinite(v) or v < 0.0:
+        try:
+            x = finite(name, v)  # refuses bool: a YAML flag in a rate field is a config error
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if x < 0.0:
             raise ValueError(f"{name} must be finite and >= 0")
-    return rate_mm_per_yr * max(design_life_yr - coating_credit_yr, 0.0)
+        values.append(x)
+    rate, life, credit = values
+    return rate * max(life - credit, 0.0)
 
 
 def bases_for(zone: str, service: str) -> tuple[AllowanceBasis, ...]:
