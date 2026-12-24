@@ -1,4 +1,4 @@
-"""Permanent-barrier screening and conditional leak-path risk ranking.
+"""Permanent-barrier screening, pressure-test acceptance and leak-path ranking.
 
 See ``docs/well-barrier-screening.html`` beside this package for limitations,
 sources and the hand-checked example. No standard compliance is established.
@@ -13,11 +13,15 @@ from .permanent import (
     BarrierCriteria, FlowZone, PermanentBarrier, PermanentScreen,
     ZoneScreen, screen_permanent_barriers,
 )
+from .pressure_test import (
+    PressureTestCriteria, PressureTestResult, assess_pressure_test,
+)
 
 __all__ = [
     "BarrierCriteria", "ConsequencePolicy", "FailureEvent", "FlowZone",
     "LeakConnection", "LeakPath", "Node", "PermanentBarrier", "PermanentScreen",
-    "ProbabilityBand", "RankedLeakRisk", "RateBand", "SinkConsequence", "ZoneScreen",
-    "pfd_average",
+    "PressureTestCriteria", "PressureTestResult", "ProbabilityBand",
+    "RankedLeakRisk", "RateBand", "SinkConsequence", "ZoneScreen",
+    "assess_pressure_test", "pfd_average",
     "rank_leak_paths", "screen_permanent_barriers",
 ]
