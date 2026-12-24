@@ -190,7 +190,15 @@ def compute_operability(
 
 def _finite_real_1d(values, name: str) -> np.ndarray:
     """Return ``values`` as a 1-D float array, or raise for NaN, inf, bool,
-    None, text or complex entries (#6412)."""
+    None, text or complex entries (#6412), or masked (missing) entries.
+
+    ``np.asarray`` drops a mask and keeps the placeholder under it, so a
+    masked entry is refused before the cast, as for the counts (#6013).
+    """
+    if np.ma.isMaskedArray(values):
+        if np.any(np.ma.getmaskarray(values)):
+            raise ValueError(f"{name} must not hold masked (missing) entries")
+        values = np.ma.getdata(values)
     arr = np.asarray(values)
     if arr.dtype.kind not in "iuf":
         raise ValueError(f"{name} must be real numbers, not dtype {arr.dtype}")
@@ -242,8 +250,11 @@ def weather_window_operability(
         numbers, or the Hs limit used is not finite: ``hs_limit_m`` when
         ``details["tp_range_s"]`` is empty or absent, otherwise the
         ``tp_limits_s`` curve over ``tp_range_s``. Booleans, None, text,
-        complex and NaN or inf values are refused; NumPy integer and float
-        scalars are accepted (#6412).
+        complex, masked (missing) and NaN or inf values are refused; NumPy
+        integer and float scalars are accepted (#6412). An all-bool array is
+        refused; a bool inside a mixed list is read as 0 or 1.
+    ValueError
+        If ``details["tp_range_s"]`` is not in strictly ascending order.
     """
     scatter_hs = _finite_real_1d(scatter_hs, "scatter_hs")
     scatter_tp = _finite_real_1d(scatter_tp, "scatter_tp")
@@ -251,6 +262,12 @@ def weather_window_operability(
     if len(tp_limits) > 0:
         tp_limits = _finite_real_1d(tp_limits, "details['tp_range_s']")
         hs_limits = _finite_real_1d(operability.tp_limits_s, "tp_limits_s")
+        # np.interp needs strictly ascending Tp nodes and does not check:
+        # a descending curve returns the wrong end value at every bin.
+        if np.any(np.diff(tp_limits) <= 0):
+            raise ValueError(
+                "details['tp_range_s'] must be in strictly ascending order"
+            )
     else:
         hs_lim = operability.hs_limit_m
         if isinstance(hs_lim, (bool, np.bool_)) or not isinstance(
