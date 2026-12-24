@@ -304,3 +304,36 @@ def validated_launch(
             return mutate(fd, count, relative, plan)
 
     return validated_request(root, locator, ranks, ceilings, prepare)
+
+
+# Issue 3040 classification (docs/solvers/hosted-execution.md, "Adapter
+# classification"). Keys are paths relative to src/digitalmodel. An adapter
+# becomes ENROLLED only when its documented fail-closed contract exists.
+HOSTED_ADAPTER_STATUS: dict[str, str] = {
+    "workflows/orcaflex_run_batch.py": "NOT_ENROLLED",
+    "workflows/orcaflex_reproduce.py": "NOT_ENROLLED",
+    "solvers/calculix/fem_chain.py": "NOT_ENROLLED",
+    "solvers/mystran/fem_chain.py": "NOT_ENROLLED",
+    "hydrodynamics/bemrosetta/core/runner.py": "NOT_ENROLLED",
+    "hydrodynamics/diffraction/aqwa_runner.py": "NOT_ENROLLED",
+    "hydrodynamics/diffraction/orcawave_runner.py": "NOT_ENROLLED",
+    "solvers/orcawave/diffraction/orchestrator.py": "NOT_ENROLLED",
+}
+
+
+def require_hosted_enrollment(adapter: str) -> str:
+    """Refuse a hosted launch unless ``adapter`` is exactly an ENROLLED entry.
+
+    Accepts only a built-in ``str`` key of ``HOSTED_ADAPTER_STATUS``; no
+    normalization is applied. Non-text values (including ``None``, booleans,
+    numbers, paths, bytes and ``str`` subclasses) raise ``TypeError``. Unknown
+    names and every adapter not marked ``ENROLLED`` raise ``PermissionError``.
+    """
+    if type(adapter) is not str:
+        raise TypeError("hosted enrollment requires an adapter name string")
+    status = HOSTED_ADAPTER_STATUS.get(adapter)
+    if status is None:
+        raise PermissionError("hosted execution refused: adapter is unclassified")
+    if status != "ENROLLED":
+        raise PermissionError(f"hosted execution refused: adapter is {status}")
+    return adapter

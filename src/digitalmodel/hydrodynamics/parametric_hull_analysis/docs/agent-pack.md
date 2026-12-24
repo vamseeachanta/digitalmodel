@@ -39,7 +39,7 @@ Input defaults describe code behavior, not approved design values or licensed-st
 | `target_panels`, `symmetry`, `n_jobs` | panels, boolean, processes | 100–10000 / 1000; true; at least 1 / 1 | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L66-L71] |
 | `forward_speed_ms` | m/s | Optional, default None; copied into metadata | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L73-L76] [src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L139-L154] |
 | Separation, passing speed, depth axes | m, m/s, m | Required lists; no item bounds here; stagger count at least 10 / 50; parallel true | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L79-L94] |
-| `wave_number` inputs | rad/s, m, m/s² | Infinite-depth default, gravity 9.81; 50 Newton iterations; tolerance 1e-10 | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py:L30-L63] |
+| `wave_number` inputs | rad/s, m, m/s² | Infinite-depth default, gravity 9.81; 50 Newton iterations; relative step tolerance 1e-10 (#6391) | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py:L30-L64] |
 | Bank-effect arguments | m/s, m, m², m, category | Beam and length default 1.0 m; density default 1025.0 kg/m³ | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py:L196-L243] |
 
 | Output | Unit / representation | Behavior | Source |
