@@ -314,8 +314,8 @@ client (<code>requests</code>, <code>httpx</code>, <code>aiohttp</code>, <code>s
 <code>http.client</code> or <code>urllib.request</code>); mocked calls are not
 distinguished. <strong>offline</strong>: neither. The root and OrcaFlex conftest files are
 offline by the same trace. Subdirectory tests, imports loaded by name at run time and
-third-party packages are not traced. Test file counts: 105 files; 62 offline,
-43 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
+third-party packages are not traced. Test file counts: 106 files; 62 offline,
+44 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
 <table>
   <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
   <tr><th>Test file</th><th>Dependency status</th></tr>
@@ -389,6 +389,7 @@ third-party packages are not traced. Test file counts: 105 files; 62 offline,
   <tr data-test-file="test_review_regressions.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_review_regressions.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
   <tr data-test-file="test_riser_conversion_native_lists.py" data-test-status="offline"><td><code>test_riser_conversion_native_lists.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_run_state_gating.py" data-test-status="interface-dependent"><td><code>test_run_state_gating.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_run_to_sim_threads_2130.py" data-test-status="interface-dependent"><td><code>test_run_to_sim_threads_2130.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_sim_retention.py" data-test-status="offline"><td><code>test_sim_retention.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_simulation_paths_2315.py" data-test-status="interface-dependent"><td><code>test_simulation_paths_2315.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_skip_list_reconciliation.py" data-test-status="offline"><td><code>test_skip_list_reconciliation.py</code></td><td>offline</td></tr>

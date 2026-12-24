@@ -256,8 +256,9 @@ def fmt_number(value, digits: int = SIGNIFICANT_FIGURES) -> str:
 
     Whole numbers longer than ``digits`` keep every integer digit (2064417.6987 reads 2064418);
     integers, text and booleans are shown as they are; ``None`` reads "not established".
-    A value that is not 1 never prints as 1: digits are added until it differs, so a ratio is
-    never rounded onto its limit (1.00004 reads 1.00004, not 1).
+    A value that is not 1 never prints as 1: digits are added, up to 12 significant figures, until
+    it differs, so a ratio is never rounded onto its limit (1.00004 reads 1.00004, not 1). A value
+    within about 1e-11 of 1, such as 1 + 1e-12, still reads 1.
     Values used for verdicts are never rounded: this is display only.
     """
     if value is None:
