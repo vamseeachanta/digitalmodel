@@ -11,6 +11,7 @@ Tests cover:
 - ReservoirModel (integrated analysis, export summary, well management)
 """
 
+import re
 import numpy as np
 import pandas as pd
 import pytest
@@ -662,6 +663,42 @@ class TestTankMaterialBalanceHavlenaOdeh:
         # 1,000 = 45e6 <= 50e6 scf. N stays 11,201,281.98 STB.
         mb = self._mid_pressure_case(4550.0, mid_gas_rate=400.0, end_gas_rate=600.0)
         mb.production_history[0].gas_rate = 400.0
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_gas'] == pytest.approx(45000.0)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    @pytest.mark.parametrize("day0_gas, day100_gas, peak_gas", [
+        (600.0, 400.0, "2.75e+07"),
+        (1000.0, np.int32(0), "3.75e+07"),
+    ])
+    def test_gas_excess_inside_interval_withholds_estimate(
+            self, day0_gas, day100_gas, peak_gas):
+        # The second reader's cases A and B: oil 1,000 STB/d, Rs = 500, records
+        # on days 0 and 100 only. h = gas x 1,000 - 500 x 1,000 scf/d falls
+        # from h0 > 0 to h1 < 0, so Gp - Np Rs peaks at tau = h0 x 100 /
+        # (h0 - h1) = 50 d (20 Feb 2024). A: Gp = 600 x 50 - 200 x 50^2 / 200
+        # = 27,500 Mscf = 27.5e6 scf > Np Rs = 25e6. B: Gp = 1,000 x 50 -
+        # 1,000 x 50^2 / 200 = 37,500 Mscf = 37.5e6 scf > 25e6. The final
+        # Gp = 50,000 Mscf = Np Rs in both, so a check at records only passed.
+        mb = self._gas_case(bubble_point=4500.0)
+        mb.production_history[0].gas_rate = day0_gas
+        mb.production_history[1].gas_rate = day100_gas
+        with pytest.warns(UserWarning,
+                          match=rf"{re.escape(peak_gas)} scf by 2024-02-20 00:00"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_gas'] == pytest.approx(50000.0)
+        assert result['ooip_estimate'] is None
+
+    def test_interior_peak_below_solution_gas_keeps_estimate(self):
+        # Control: 200, 600, 400 Mscf/d on days 0, 50, 100. Day 50: Gp =
+        # 400 x 50 = 20,000 Mscf, excess 20e6 - 25e6 = -5e6 scf. Second
+        # interval: h0 = 1e5, h1 = -1e5 scf/d, tau = 25 d, peak excess =
+        # -5e6 + 1e5 x 25 / 2 = -3.75e6 scf < 0. Final Gp = 20,000 + 25,000 =
+        # 45,000 Mscf. N stays 11,201,281.98 STB.
+        mb = self._mid_pressure_case(4550.0, mid_gas_rate=600.0, end_gas_rate=400.0)
+        mb.production_history[0].gas_rate = 200.0
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)

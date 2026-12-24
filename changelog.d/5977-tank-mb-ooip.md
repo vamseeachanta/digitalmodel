@@ -3,8 +3,9 @@
   Havlena-Odeh OOIP, N = (Np Bo + Wp Bw) / (Eo + Efw) with Eo = Bo - Boi and
   Efw = Boi (cw Swi + cf) / (1 - Swi) dp. Produced gas within Np Rs adds nothing
   (it is solution gas). It warns and gives no OOIP without Boi, for gas above
-  Np Rs at any production record (not only in the final
-  totals), for water without Bw, and for NaN or missing rates. It also warns and
+  Np Rs at any time (checked at each production record and at the peak of
+  Gp - Np Rs inside each interval, with straight-line rates; not only in the
+  final totals), for water without Bw, and for NaN or missing rates. It also warns and
   gives no OOIP when the initial pressure, the current pressure or a pressure
   recorded within the production period is below either supplied bubble point
   (`pvt.bubble_point`, `fluids.bubble_point_pressure`), or when

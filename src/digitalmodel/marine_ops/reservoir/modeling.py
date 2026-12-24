@@ -178,9 +178,10 @@ class MaterialBalance:
 
         Above the bubble point the produced gas is the gas dissolved in the
         produced oil (Rp = Rs), so its term (Rp - Rs) Bg is zero and Bo already
-        carries it. Produced gas above Np Rs at any production record (both
-        cumulated to that record) means free gas, which this balance does not
-        cover: no estimate is made. Produced gas below Np Rs is taken
+        carries it. Produced gas above Np Rs at any time (both cumulated to
+        that time with straight-line rates between records; checked at each
+        record and at the peak of Gp - Np Rs inside each interval) means free
+        gas, which this balance does not cover: no estimate is made. Produced gas below Np Rs is taken
         as incomplete gas reporting (for example unmetered or flared gas): the
         estimate does not use Gp, so it rests on the assumed undersaturated
         phase behaviour, not on the gas data.
@@ -346,24 +347,28 @@ class MaterialBalance:
             rs = float(self.reservoir.fluids.solution_gor)
             if not np.isfinite(rs) or rs < 0.0:
                 return f"gas was produced but solution_gor is {rs}"
-            # Check Gp <= Np Rs at every record, not only at the end: a later
-            # low gas rate can hide an earlier excess in the final totals.
-            dates, cum_oil, cum_gas = self._running_cumulatives()
-            excess = cum_gas * 1000.0 > cum_oil * rs * (1.0 + 1e-9)
-            if np.any(excess):
-                k = int(np.argmax(excess))
-                return (f"produced gas {cum_gas[k] * 1000.0:.6g} scf by "
-                        f"{dates[k]:%Y-%m-%d %H:%M} exceeds the solution gas "
-                        f"Np Rs = {cum_oil[k] * rs:.6g} scf; free gas is outside "
-                        f"the undersaturated balance")
+            # Check Gp <= Np Rs at every record and at the peak inside each
+            # interval: a later low gas rate can hide an earlier excess.
+            points = self._running_cumulatives(rs)
+            for when, cum_oil, cum_gas in points:
+                if cum_gas * 1000.0 > cum_oil * rs * (1.0 + 1e-9):
+                    return (f"produced gas {cum_gas * 1000.0:.6g} scf by "
+                            f"{when:%Y-%m-%d %H:%M} exceeds the solution gas "
+                            f"Np Rs = {cum_oil * rs:.6g} scf; free gas is outside "
+                            f"the undersaturated balance")
         if water > 0.0 and water_fvf is None:
             return "water was produced; needs water_fvf (Bw)"
         return None
 
-    def _running_cumulatives(self) -> Tuple[List[datetime], np.ndarray, np.ndarray]:
-        """Return record dates and the cumulative oil (STB) and gas (Mscf) at each.
+    def _running_cumulatives(self, rs: float
+                             ) -> List[Tuple[datetime, float, float]]:
+        """Return (time, cumulative oil STB, cumulative gas Mscf) to check.
 
-        Same trapezoids and elapsed days as ``calculate_cumulative_production``.
+        Same trapezoids and elapsed days as ``calculate_cumulative_production``:
+        each record, plus the point inside an interval where the running
+        excess Gp - Np Rs peaks. With straight-line rates the excess rate
+        h = gas x 1,000 - Rs x oil (scf/d) is linear, so when h0 > 0 > h1 the
+        excess peaks at tau = h0 dt / (h0 - h1) after the interval start.
         """
         records = sorted(self.production_history, key=lambda r: r.date)
         dates = [r.date for r in records]
@@ -373,11 +378,23 @@ class MaterialBalance:
         gas = pd.to_numeric(pd.Series([r.gas_rate for r in records]),
                             errors='coerce').to_numpy(dtype=float)
 
-        def running(rate: np.ndarray) -> np.ndarray:
-            steps = np.diff(days) * (rate[1:] + rate[:-1]) / 2.0
-            return np.concatenate(([0.0], np.cumsum(steps)))
-
-        return dates, running(oil), running(gas)
+        points = [(dates[0], 0.0, 0.0)]
+        cum_oil = cum_gas = 0.0
+        for i in range(len(records) - 1):
+            dt = days[i + 1] - days[i]
+            o0, o1, g0, g1 = oil[i], oil[i + 1], gas[i], gas[i + 1]
+            h0 = g0 * 1000.0 - rs * o0
+            h1 = g1 * 1000.0 - rs * o1
+            if dt > 0.0 and h0 > 0.0 > h1:
+                tau = h0 * dt / (h0 - h1)
+                points.append((
+                    dates[i] + timedelta(days=float(tau)),
+                    cum_oil + o0 * tau + (o1 - o0) * tau ** 2 / (2.0 * dt),
+                    cum_gas + g0 * tau + (g1 - g0) * tau ** 2 / (2.0 * dt)))
+            cum_oil += dt * (o0 + o1) / 2.0
+            cum_gas += dt * (g0 + g1) / 2.0
+            points.append((dates[i + 1], cum_oil, cum_gas))
+        return points
 
     @staticmethod
     def _cumulative_value(value: Union[float, np.ndarray]) -> float:
