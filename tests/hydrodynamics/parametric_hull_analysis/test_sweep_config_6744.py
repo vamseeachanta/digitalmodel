@@ -9,6 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from digitalmodel.hydrodynamics.parametric_hull_analysis.models import (
+    MIN_STAGGER_N_POINTS,
     PassingShipSweepConfig,
 )
 from digitalmodel.hydrodynamics.parametric_hull_analysis.passing_ship_sweep import (
@@ -58,7 +59,7 @@ def _sample_count(config, monkeypatch):
     return counts[0]
 
 
-@pytest.mark.parametrize("n", [10, 37, 50, np.int32(64), np.int64(101)])
+@pytest.mark.parametrize("n", [100, 100.0, np.int32(137), np.int64(401)])
 def test_stagger_n_points_sets_sample_count(n, monkeypatch):
     config = PassingShipSweepConfig(**AXES, stagger_n_points=n)
     assert _sample_count(config, monkeypatch) == int(n)
@@ -72,12 +73,32 @@ def test_default_keeps_one_second_step(monkeypatch):
 
 @pytest.mark.parametrize(
     "bad",
-    [9, 0, -5, 10.5, math.nan, math.inf, True, np.bool_(True), "50", "abc",
+    [99, 99.99999999999999, 11, 10, 50, 0, -5, 100.5, math.nan, math.inf, True, np.bool_(True), "50", "abc",
      complex(50, 0), timedelta(seconds=50), datetime(2026, 1, 1), np.ma.masked],
 )
 def test_stagger_n_points_refuses_bad_values(bad):
     with pytest.raises(ValidationError):
         PassingShipSweepConfig(**AXES, stagger_n_points=bad)
+
+
+def _peaks(n_points):
+    history = generate_time_history(_calc(), 3.0, 60.0, n_points=n_points)
+    return np.array([history.peak_surge, history.peak_sway, history.peak_yaw])
+
+
+def test_smallest_accepted_count_keeps_peaks_within_tolerance():
+    # Round 3: 11 samples put no sample near abeam and read peak sway 27 %
+    # low. At the floor of 100 (step 800 m / 100 = 8 m = LOA/25) every peak
+    # stays within 0.4 % of a 4000-sample reference (step 0.2 m).
+    assert MIN_STAGGER_N_POINTS == 100
+    with pytest.raises(ValidationError, match="at least 100"):
+        PassingShipSweepConfig(**AXES, stagger_n_points=11)
+    reference = _peaks(4000)
+    for n in (100, 101):
+        assert PassingShipSweepConfig(**AXES, stagger_n_points=n).stagger_n_points == n
+        error = _peaks(n) / reference - 1.0
+        assert np.all(error <= 1e-9) and np.all(error > -0.004), (n, error)
+    assert (_peaks(11) / reference - 1.0)[1] < -0.27
 
 
 def test_parallel_true_is_refused():

@@ -81,6 +81,12 @@ class SweepConfig(BaseModel):
     )
 
 
+# Fewest samples over the 4 LOA (-2 to +2 LOA) passing window: the step is
+# then at most 4 LOA / 100 = LOA/25, and the sampled peaks stay within 0.4 %
+# of a 20000-sample reference for the test case (#6744 round 3).
+MIN_STAGGER_N_POINTS = 100
+
+
 class PassingShipSweepConfig(BaseModel):
     """Configuration for parametric passing ship force sweeps."""
 
@@ -97,7 +103,10 @@ class PassingShipSweepConfig(BaseModel):
         None,
         description=(
             "Samples over the -2 to +2 LOA track of each time history, a whole "
-            "number of at least 10; None keeps the 1 s time step (#6744)"
+            "number of at least 100 so that the step is at most LOA/25; None "
+            "keeps the 1 s time step (#6744). Each peak is the largest sampled "
+            "value, so a coarser count would under-read it (-27 % sway at 11 "
+            "samples for 200 m hulls 60 m apart at 3 m/s)"
         ),
     )
     parallel: bool = Field(
@@ -123,9 +132,10 @@ class PassingShipSweepConfig(BaseModel):
             count = validate.finite("stagger_n_points", value)
         except TypeError as exc:  # pydantic reports ValueError only
             raise ValueError(str(exc)) from exc
-        if count < 10 or count != int(count):
+        if count < MIN_STAGGER_N_POINTS or count != int(count):
             raise ValueError(
-                f"stagger_n_points must be a whole number of at least 10, got {value!r}"
+                "stagger_n_points must be a whole number of at least "
+                f"{MIN_STAGGER_N_POINTS} (step at most LOA/25), got {value!r}"
             )
         return int(count)
 
