@@ -36,7 +36,7 @@ Register coverage is 28/37 unique designations (75.7%). Composite register label
 | V02 | F101: A015 states DNV-OS-F101 (2013); G014 states DNVGL-ST-F101 (2017). | Deferred: establish the fatigue example's governing edition before reconciling its label with the strength register. |
 | V03 | C203: B023 records a 2016 VIV reference; G004 and other C203 entries cite 2011 curves. | Deferred: the VIV implementation is outside the fixed inputs; this is a documented reference difference, not a verified implementation conflict. |
 
-Three differences remain unresolved. Historical OS-F201 (2010) mentions are not counted as ST-F201 conflicts. RP 2RD retains the register's unverified 2013 label: a holder of the earlier RP document must compare the strategy's checks and allowable-factor basis before resolving the edition. The existing register's publisher retrieval notes are historical evidence only; no publisher source was fetched for this audit.
+Three differences remain unresolved. Historical OS-F201 (2010) mentions are not counted as ST-F201 conflicts. Since #6319 the register labels RP 2RD with its 1st edition, 1998 (30 CFR 250.198); the strategy's checks and allowable-factor basis are not yet compared with that document, which needs a holder of the RP text. The existing register's publisher retrieval notes are historical evidence only; no publisher source was fetched for this audit.
 
 ## IMPLAUSIBLE CLAUSE
 
