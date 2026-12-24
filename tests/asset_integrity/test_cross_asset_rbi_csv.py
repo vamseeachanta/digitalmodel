@@ -104,3 +104,37 @@ def test_non_text_source_refused():
         load_asset_register(None)
     with pytest.raises(TypeError):
         load_asset_register(True)
+
+
+# Follow-up to #6657 (after-merge read): header names equal after the strip.
+@pytest.mark.parametrize(
+    "extra, rows",
+    [
+        # Repro from the read: two BR-1 rows, ids differ only in the hidden column.
+        ("asset_id ", ["BR-1,bridge,4,D,1,2,50,a", "BR-1,bridge,4,D,1,2,50,b"]),
+        ("est_cost ", ["BR-1,bridge,4,D,1,2,abc,50"]),
+        (" consequence_class", ["BR-1,bridge,4,Z,1,2,50,D"]),
+        ("condition_rating ", ["BR-1,bridge,nan,D,1,2,50,4"]),
+    ],
+)
+def test_columns_equal_after_strip_refused(extra, rows):
+    with pytest.raises(ValueError, match=r"duplicate columns \['" + extra.strip()):
+        load_asset_register(_csv(rows, HEADER + "," + extra))
+
+
+def test_same_extra_column_twice_after_strip_refused():
+    with pytest.raises(ValueError, match=r"duplicate columns \['owner'\]"):
+        load_asset_register(_csv(["BR-1,bridge,4,D,1,2,50,a,b"], HEADER + ",owner, owner"))
+
+
+def test_trailing_comma_on_rows_keeps_columns_aligned():
+    # On main the first column became the index: "asset 'bridge' ... got 'D'".
+    df = load_asset_register(_csv([r + "," for r in ROWS]))
+    assert list(df["asset_id"]) == ["BR-1", "PL-1", "VS-1", "WT-1"]
+    assert df["condition_rating"].tolist() == [4.0, 7.0, 6.0, 3.0]
+    assert df["est_cost"].tolist() == [50.0, 30.0, 10.0, 80.0]
+
+
+def test_non_empty_field_past_header_refused_not_dropped():
+    with pytest.raises(ValueError, match="more fields than the header"):
+        load_asset_register(_csv([ROWS[0] + ",x", *ROWS[1:]]))

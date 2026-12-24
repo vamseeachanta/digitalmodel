@@ -58185,14 +58185,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/semisub_heave.py
   symbol: heave_force_per_amplitude
-  line: 277
+  line: 304
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/semisub_heave.py
   symbol: _cancellation.force
-  line: 303
+  line: 330
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
