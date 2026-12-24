@@ -298,7 +298,7 @@ def test_leading_zero_pressure_is_rejected_not_read_as_octal(tmp_path, version):
     assert 1.3087 * 27.0 / PB == pytest.approx(0.816025, abs=1e-6)
     assert 1.3087 * 35.0 / PB == pytest.approx(1.057810, abs=1e-6)
     path = _yaml_packet(tmp_path, "internal_pressure: 040", version=version)
-    with pytest.raises(ValueError, match=r"'040'.*YAML 1.1 \(32\) and YAML 1.2 \(40\)"):
+    with pytest.raises(ValueError, match=r"'040'.*PyYAML \(32\) and YAML 1.2 \(40\)"):
         load_packet(path)
 
 
@@ -310,7 +310,9 @@ def test_plain_decimal_pressure_under_yaml_1_2_reads_40(tmp_path):
     assert "utilisation 1.0578" in text and "Code pass: no" in text
 
 
-# YAML 1.1 (PyYAML) reading, then the YAML 1.2.2 section 10.3.2 core reading.
+# PyYAML's reading (its YAML 1.1 resolver), then the YAML 1.2.2 section 10.3.2
+# core reading. PyYAML misses the signed leading-dot float -.5, which the
+# YAML 1.1 float type itself allows (-0.5 in both specifications).
 VERSION_DEPENDENT = [
     ("-040", r"\(-32\) and YAML 1.2 \(-40\)"),            # -(4x8), -(4x10)
     ("0b101", r"\(5\) and YAML 1.2 \(the string '0b101'\)"),
@@ -333,7 +335,7 @@ VERSION_DEPENDENT = [
 def test_other_version_dependent_numbers_are_rejected(tmp_path, value, readings,
                                                       version):  # fmt: skip
     path = _yaml_packet(tmp_path, f"internal_pressure: {value}", version=version)
-    with pytest.raises(ValueError, match="reads differently under YAML 1.1 " + readings):
+    with pytest.raises(ValueError, match="reads differently under PyYAML " + readings):
         load_packet(path)
 
 
@@ -406,3 +408,81 @@ def test_missing_summary_value_with_numpy_integer_counts(tmp_path):
     text = appraisal_markdown(result)
     assert "Submission agrees: no (1 of 1 submitted ratios" in text
     assert "Governing: not stated" in text
+
+
+# --- Second read, round 3: explicit and non-specific tags -----------------
+
+
+@pytest.mark.parametrize("version", [None, (1, 2)])
+@pytest.mark.parametrize("line, readings", [
+    # PyYAML 4x8 = 32; YAML 1.2 core 4x10 = 40, quoted or not.
+    ("!!int 040", r"'040' at line \d+ reads differently under PyYAML \(32\) and "
+                  r"YAML 1.2 \(40\)"),
+    ("!!int '040'", r"!!int '040'.*PyYAML \(32\) and YAML 1.2 \(40\)"),
+    ('!!int "-040"', r"PyYAML \(-32\) and YAML 1.2 \(-40\)"),
+    # Not core integers: PyYAML reads 1000, 5 and -(2x16+8) = -40.
+    ("!!int 1_000", r"PyYAML \(1000\) and YAML 1.2 \(not a valid !!int\)"),
+    ("!!int 0b101", r"PyYAML \(5\) and YAML 1.2 \(not a valid !!int\)"),
+    ("!!int -0x28", r"PyYAML \(-40\) and YAML 1.2 \(not a valid !!int\)"),
+    ("!!float 1_0.5", r"PyYAML \(10.5\) and YAML 1.2 \(not a valid !!float\)"),
+    ("!<tag:yaml.org,2002:int> 040", r"PyYAML \(32\) and YAML 1.2 \(40\)"),
+])  # fmt: skip
+def test_explicitly_typed_ambiguous_number_is_rejected(tmp_path, line, readings,
+                                                       version):  # fmt: skip
+    path = _yaml_packet(tmp_path, f"internal_pressure: {line}", version=version)
+    with pytest.raises(ValueError, match=readings):
+        load_packet(path)
+
+
+@pytest.mark.parametrize("version", [None, (1, 2)])
+@pytest.mark.parametrize("line, expected", [
+    ("!!int 40", 40), ("!!int '40'", 40), ("!!int 0x28", 40), ("!!int 0o50", 40),
+    ("!!int +40", 40), ("!!int 07", 7), ("!!float 40", 40.0), ("!!float '040'", 40.0),
+    ("!!float 4e1", 40.0), ("!!float -.inf", -math.inf),
+])  # fmt: skip
+def test_explicitly_typed_portable_number_loads(tmp_path, line, expected, version):
+    # 0x28 = 2x16+8 = 40 and 0o50 = 5x8 = 40 in both readers.
+    path = _yaml_packet(tmp_path, f"internal_pressure: {line}", version=version)
+    got = load_packet(path)["load_cases"][0]["internal_pressure"]
+    assert got == expected and type(got) is type(expected)
+
+
+@pytest.mark.parametrize("version", [None, (1, 2)])
+@pytest.mark.parametrize("line", ["! 040", "! '040'", "! 40", "! .nan", "! -.5"])
+def test_non_specific_tag_on_a_number_is_rejected(tmp_path, line, version):
+    # Three readings of "! 040": PyYAML 4x8 = 32, which passes (1.3087 x 27 / Pb
+    # = 0.816025); ruamel.yaml 0.19.1 40, which fails; YAML 1.2 core the string
+    # '040'. None can be trusted, so the loader refuses it.
+    path = _yaml_packet(tmp_path, f"internal_pressure: {line}", version=version)
+    with pytest.raises(ValueError, match="non-specific tag '!'"):
+        load_packet(path)
+
+
+@pytest.mark.parametrize("version", [None, (1, 2)])
+def test_non_specific_tag_on_a_word_and_str_tag_still_load(tmp_path, version):
+    path = _yaml_packet(tmp_path, "internal_pressure: ! steel", version=version)
+    assert load_packet(path)["load_cases"][0]["internal_pressure"] == "steel"
+    path = _yaml_packet(tmp_path, "internal_pressure: !!str '040'", version=version)
+    assert load_packet(path)["load_cases"][0]["internal_pressure"] == "040"
+
+
+def test_tagged_040_never_gives_the_octal_pass(tmp_path):
+    # The second reader's reproduction: R2 gave 32, 0.81602456, True.
+    path = _yaml_packet(tmp_path, "internal_pressure: !!int 040", version=(1, 2))
+    with pytest.raises(ValueError, match="PyYAML"):
+        load_packet(path)
+    ruamel = pytest.importorskip("ruamel.yaml")
+    packet = ruamel.YAML(typ="safe", pure=True).load(path.read_text())
+    assert packet["load_cases"][0]["internal_pressure"] == 40
+    result = run_appraisal(packet)
+    assert result["governing"]["utilization"] == pytest.approx(1.05780962, abs=1e-8)
+    assert result["code_pass"] is False
+
+
+def test_signed_leading_dot_is_labelled_as_pyyaml(tmp_path):
+    # YAML 1.1 and 1.2 both read -.5 as -5/10 = -0.5; only PyYAML gives a string.
+    path = _yaml_packet(tmp_path, "internal_pressure: -.5")
+    with pytest.raises(ValueError) as err:
+        load_packet(path)
+    assert "PyYAML (the string '-.5') and YAML 1.2 (-0.5)" in str(err.value)
+    assert "YAML 1.1" not in str(err.value)

@@ -8,9 +8,12 @@ non-finite utilisation is printed as "not computed", never as a pass, and it
 withholds every affirmative summary verdict and the governing value. Packet
 files with a repeated key at any mapping level (YAML merge sources included)
 are rejected, because both parsers would otherwise keep only the last value
-without warning. Untagged YAML scalars whose number value differs between
-YAML 1.1 and the YAML 1.2 core schema, such as ``040`` (32 or 40) and ``0o50``
-(a string or 40), are rejected too; ``00`` and ``01`` read the same and load.
+without warning. YAML scalars whose number value differs between PyYAML
+(which reads plain scalars by the YAML 1.1 types) and the YAML 1.2 core schema
+are rejected too: untagged ``040`` (32 or 40) and ``0o50`` (a string or 40),
+and explicitly typed ``!!int 040`` or ``!!int '040'`` (32 or 40). ``00`` and
+``01`` read the same and load. A number-like scalar with the non-specific tag
+``!`` is rejected: YAML 1.2 makes it a string, PyYAML a number (``! 040``).
 """
 
 from __future__ import annotations
@@ -118,8 +121,15 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
     plain scalar under both the YAML 1.1 types (as PyYAML does) and the YAML
     1.2 core schema, and rejects it when either reading is a number and the
     two values differ: ``040`` (32 or 40), ``0o50`` (a string or 40), ``4e1``
-    (a string or 40). Equal readings such as ``00`` and ``01`` load, and so
-    do quoted or explicitly tagged scalars, whatever the ``%YAML`` directive.
+    (a string or 40). Equal readings such as ``00`` and ``01`` load. A scalar
+    tagged ``!!int`` or ``!!float``, quoted or not, is read both ways too and
+    rejected when PyYAML's value differs from the core value or the payload
+    is not a core number of that type: ``!!int 040`` (32 or 40), ``!!int
+    1_000``. A scalar with the non-specific tag ``!`` is a string (YAML
+    1.2.2 section 10.3.2), but PyYAML resolves it like a plain scalar
+    (``! 040`` as 32), so a ``!`` scalar that looks like a number is
+    rejected. Quoted untagged scalars and ``!!str`` stay strings, whatever
+    the ``%YAML`` directive.
     """
 
     def __init__(self, stream):
@@ -163,30 +173,83 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
     def compose_scalar_node(self, anchor):
         event = self.peek_event()
         node = super().compose_scalar_node(anchor)
-        if event.tag is None and event.implicit[0]:
-            self._reject_version_dependent_number(node)
+        if event.tag == "!":
+            self._reject_non_specific_number(node)
+        elif event.tag is None:
+            if event.implicit[0]:
+                self._reject_version_dependent_number(node)
+        elif node.tag in (_INT_TAG, _FLOAT_TAG):
+            self._reject_ambiguous_typed_number(node)
         return node
 
     def _reject_version_dependent_number(self, node):
         core = _core_number(node.value)
-        if node.tag == _INT_TAG:
-            yaml11 = yaml.SafeLoader.construct_yaml_int(self, node)
-        elif node.tag == _FLOAT_TAG:
-            yaml11 = yaml.SafeLoader.construct_yaml_float(self, node)
+        if node.tag in (_INT_TAG, _FLOAT_TAG):
+            pyyaml = self._pyyaml_number(node)
         elif core is None:
-            return  # neither version reads a number here
+            return  # neither reading is a number here
         else:
-            yaml11 = node.value  # a string (or other type) under YAML 1.1
-        if core is None or not _same_number(yaml11, core):
+            pyyaml = node.value  # a string (or other type) under PyYAML
+        if core is None or not _same_number(pyyaml, core):
+            self._reject(node, pyyaml, core, typed=False)
+
+    def _reject_non_specific_number(self, node):
+        # YAML 1.2 core makes a "!" scalar a string; PyYAML resolves it like a
+        # plain scalar ("! 040" is 32) and ruamel.yaml as a 1.2 plain scalar
+        # (40). Three readings, so a "!" scalar that looks like a number is
+        # refused. Other "!" scalars keep PyYAML's reading.
+        if node.tag in (_INT_TAG, _FLOAT_TAG) or _core_number(node.value) is not None:
             raise _PacketFormatError(
-                f"number {node.value!r} at line {node.start_mark.line + 1} reads "
-                f"differently under YAML 1.1 ({_reading(yaml11, node)}) and "
-                f"YAML 1.2 ({_reading(core, node)}); write it as a plain "
-                "decimal (for example 40, not 040)"
+                f"number ! {node.value!r} at line "
+                f"{node.start_mark.line + 1} has the non-specific tag '!', which "
+                "YAML 1.2 reads as a string and PyYAML as a number; drop the "
+                "'!' and write a plain decimal, or tag it !!str"
             )
 
+    def _reject_ambiguous_typed_number(self, node):
+        core = _core_typed(node.value, node.tag)
+        pyyaml = self._pyyaml_number(node)
+        if core is None or not _same_number(pyyaml, core):
+            self._reject(node, pyyaml, core, typed=True)
 
-def _reading(value: Any, node: Any) -> str:
+    def _pyyaml_number(self, node):
+        construct = (yaml.SafeLoader.construct_yaml_int if node.tag == _INT_TAG
+                     else yaml.SafeLoader.construct_yaml_float)  # fmt: skip
+        try:
+            return construct(self, node)
+        except (ValueError, IndexError):
+            return None  # PyYAML cannot read it as that type
+
+    @staticmethod
+    def _reject(node, pyyaml, core, *, typed):
+        shown = f"{_short_tag(node.tag)} {node.value!r}" if typed else repr(node.value)
+        raise _PacketFormatError(
+            f"number {shown} at line {node.start_mark.line + 1} reads "
+            f"differently under PyYAML ({_reading(pyyaml, node, typed)}) and "
+            f"YAML 1.2 ({_reading(core, node, typed)}); write it as a plain "
+            "decimal (for example 40, not 040)"
+        )
+
+
+def _core_typed(text: str, tag: str) -> int | float | None:
+    """The YAML 1.2 core value of an ``!!int`` or ``!!float`` payload, else None."""
+    if tag == _INT_TAG:
+        for pattern, convert in _CORE_INT:
+            if pattern.fullmatch(text):
+                return convert(text)
+        return None
+    if _CORE_FLOAT.fullmatch(text) or _CORE_INF.fullmatch(text) or _CORE_NAN.fullmatch(text):
+        return float(_core_number(text))
+    return None
+
+
+def _short_tag(tag: str) -> str:
+    return "!!" + tag.rsplit(":", 1)[-1]
+
+
+def _reading(value: Any, node: Any, typed: bool) -> str:
+    if typed and value is None:
+        return f"not a valid {_short_tag(node.tag)}"
     if value is None or isinstance(value, str):
         return f"the string {node.value!r}"
     return repr(value)
