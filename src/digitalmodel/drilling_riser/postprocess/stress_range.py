@@ -22,6 +22,7 @@ excluded tension-ring / telescopic-joint section and the first-pup fatigue hot s
 from __future__ import annotations
 
 import math
+import numbers
 from typing import Any, Iterable, Mapping, Sequence
 
 from .station_geometry import finite_parameter, joint_counts, section_lengths
@@ -206,8 +207,10 @@ def coupling_positions(sections_m: Sequence[float], joint_length_m: float = JOIN
     lengths = section_lengths(sections_m)
     counts = joint_counts(lengths, joint_length_m, tol_m)
     if max_couplings is not None:
-        if isinstance(max_couplings, bool) or not isinstance(max_couplings, int) or max_couplings <= 0:
+        if (isinstance(max_couplings, bool) or not isinstance(max_couplings, numbers.Integral)
+                or max_couplings <= 0):
             raise ValueError("max_couplings must be a positive integer")
+        max_couplings = int(max_couplings)
         if sum(counts) > max_couplings:
             raise ValueError("coupling count exceeds max_couplings; expansion was not started")
     out, arc = [], 0.0

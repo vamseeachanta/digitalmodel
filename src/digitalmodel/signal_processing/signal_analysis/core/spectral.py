@@ -308,12 +308,16 @@ class SpectralAnalyzer:
         # Normalize (one-sided): DC is not doubled, as in _compute_fft, and
         # the even-window Nyquist bin has no negative twin either, so both
         # get 1/N instead of 2/N.
+        # Divide by the window's coherent gain sum(w)/N so a tone's
+        # amplitude does not depend on the window (Harris 1978, Table I:
+        # Hann 0.50, rectangular 1.00).
         scale = np.full(n_bins, 2 / window_size)
         scale[0] = 1 / window_size
         if window_size % 2 == 0:
             scale[-1] = 1 / window_size
-        spectrum_df['power'] *= scale
-        spectrum_df['magnitude'] *= scale
+        coherent_gain = window.sum() / window_size
+        spectrum_df['power'] *= scale / coherent_gain**2
+        spectrum_df['magnitude'] *= scale / coherent_gain
         
         logger.info(f"Computed window-averaged FFT with {num_windows} windows")
         
