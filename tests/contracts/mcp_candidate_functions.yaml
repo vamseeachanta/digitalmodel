@@ -62,3 +62,31 @@ functions:
     output: damage_rate
     expected: 1.8904381941332424e-09
     source: hand, Dirlik closed form with the original Q = 1.25 (alpha2 - D3 - D2 R) / D1 evaluated in tests/fatigue/test_dirlik_damage_5061.py; issue #5061 prints 1.8904e-09
+
+  - path: digitalmodel.installation.pipelay.as_laid.touchdown_state
+    issue: 5944
+    tool: slay_touchdown_state
+    standard: no design code; natural catenary tangent to a frictionless circular stinger starting horizontal at sea level (closed form in the function docstring), checked against a static beam with bending stiffness in docs/domains/installation/as-laid.md (#6270)
+    parameters: [tip_tension_N, stinger_radius_m, water_depth_m, lay_weight_N_m, tension_retained, curvature_retained]
+    units:
+      tip_tension_N: N, tension at lift-off from the stinger
+      stinger_radius_m: m
+      water_depth_m: m
+      lay_weight_N_m: N/m, submerged
+      tension_retained: dimensionless fraction
+      curvature_retained: dimensionless fraction
+      output: horizontal_tension_n N; lift_off_angle_rad rad; residual_tension_N N; residual_curvature_per_m 1/m
+    limits:
+      refused: boolean, NaN, infinite, None, text, complex, time and masked values for every input (TypeError or ValueError naming the input); the four lay inputs not positive; either fraction outside [0, 1]; tip_tension_N not above the suspended column weight; a catenary that overflows, rounds to zero or cannot be bracketed (ValueError naming the four lay inputs)
+      server_only: none proposed
+    known_limits: retained tension and curvature fractions are scenario inputs; unloading, permanent set, residual plastic strain and out-of-straightness are not modelled; the Hobbs path in screen_as_laid has no imperfection input
+    inputs:
+      tip_tension_N: 500000.0
+      stinger_radius_m: 200.0
+      water_depth_m: 140.0
+      lay_weight_N_m: 1000.0
+      tension_retained: 0.5
+      curvature_retained: 0.2
+    output: [line.horizontal_tension_n, line.lift_off_angle_rad, residual_tension_N, residual_curvature_per_m]
+    expected: [400000.0, 0.6435011087932844, 200000.0, 0.0005]
+    source: hand, docs/domains/installation/as-laid.md "Installation and force" (cos phi = 0.8, H = 500 x 0.8 = 400 kN, a = 400 m); phi = atan2(3, 4); residuals 0.5 x 400 kN and 0.2 / 400 m
