@@ -82,11 +82,11 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
    and the calculation guide do not. Several files use it word for word (for
    example those listed above), and several modules use near wording (for
    example `src/digitalmodel/subsea/catenary_riser/report.py` and
-   `src/digitalmodel/power/datacenter/abs_fire_safety.py`). One test checks the
-   exact wording, the W5 ABS report test
-   (`tests/structural/structural_analysis/test_abs_w5_report.py`). One checks
-   the catenary riser's near wording
-   (`tests/subsea/catenary_riser/test_report_qualification.py`).
+   `src/digitalmodel/power/datacenter/abs_fire_safety.py`). Some module tests
+   check the notice in that module's own report, for example
+   `tests/structural/structural_analysis/test_abs_w5_report.py` (exact wording)
+   and `tests/subsea/catenary_riser/test_report_qualification.py` (near wording).
+   No test or CI step checks that every screening result carries it.
 2. The mission describes "senior-engineer opinion and deliverables" through the
    public MCP. The calculation guide separates an initial screen from a design
    check (`docs/vision/CALCULATIONS-VISION.md` line 34). No source says that every module is a screening tool.
