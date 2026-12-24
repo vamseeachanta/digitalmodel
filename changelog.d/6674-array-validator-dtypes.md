@@ -1,0 +1,1 @@
+- `finite_values` and `non_negative_values` refuse booleans, masked entries, and time, bytes and text arrays (timedelta64, datetime64, NaT), including NumPy time values held in object arrays (#6674).
