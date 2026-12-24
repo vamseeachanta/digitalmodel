@@ -406,3 +406,143 @@ def test_numpy_integer_inputs_still_accepted():
     si_np = saturation_indices(as_np, np.int32(150), np.int64(1_000))["calcite"].si
     si_py = saturation_indices(as_py, 150.0, 1_000.0)["calcite"].si
     assert si_np == pytest.approx(si_py, abs=1e-12)
+
+# ---------------------------------------------------------------------------
+# Carbonate-system constants vs USGS PHREEQC database values (issue #6047)
+# ---------------------------------------------------------------------------
+#
+# Independent targets are evaluated here from the analytical log K
+# expressions (A1 + A2*T + A3/T + A4*log10(T) + A5/T^2 + A6*T^2, T in K)
+# transcribed from usgs-coupled/phreeqc3 master at commit
+# c58ac3ff80ae9b7fe3634fc946bf7158e98170cc (21 Dec 2026): wateq4f.dat,
+# phreeqc.dat and llnl.dat.  No pressure correction is applied (all three
+# on the same basis); the gas standard state is 1 atm, converted to the
+# module's psia fugacity by + log10(101325 / 6894.757293168) = 1.167198.
+
+_CO2AQ = (464.1965, 0.09344813, -26986.16, -165.75951, 2248628.9)  # CO3-2 + 2H+ = CO2 + H2O
+_HCO3 = (107.8871, 0.03252849, -5151.79, -38.92561, 563713.9)  # CO3-2 + H+ = HCO3-
+_WATEQ4F = {
+    "calcite": (-171.9065, -0.077993, 2839.319, 71.595, 0.0),
+    "co2_g": (108.3865, 0.01985076, -6919.53, -40.45154, 669365.0),
+}
+_PHREEQC = {
+    "calcite": (-67.87, -5.1813e-2, 0.0, 30.25746),
+    "co2_g": (10.5624, -2.3547e-2, -3972.8, 0.0, 5.8746e5, 1.9194e-5),
+}
+_LLNL_CALCITE_H = (-1.4978e2, -4.837e-2, 4.8974e3, 6.0458e1, 7.6464e1)  # CaCO3 + H+ = Ca+2 + HCO3-
+_LLNL_CO2_G = (-8.5938e1, -3.0431e-2, 2.0702e3, 3.2427e1, 3.2328e1)  # CO2(g) + H2O = H+ + HCO3-
+_ATM_TO_PSIA = math.log10(101325.0 / 6894.757293168)
+
+
+def _analytic(c, t_k):
+    c = tuple(c) + (0.0,) * (6 - len(c))
+    return (
+        c[0] + c[1] * t_k + c[2] / t_k + c[3] * math.log10(t_k)
+        + c[4] / t_k**2 + c[5] * t_k**2
+    )
+
+
+def _database_mean_k(t_c):
+    """(calcite_ph, calcite_co2, ph_from_co2) targets at I = 0, psia basis."""
+    t_k = t_c + 273.15
+    k_ph, k_gas = [], []
+    for db in (_WATEQ4F, _PHREEQC):
+        k_ph.append(_analytic(db["calcite"], t_k) + _analytic(_HCO3, t_k))
+        # -(log KH + log K1) = log K(CO2aq) - log K(HCO3-) - log K(CO2(g))
+        k_gas.append(
+            _analytic(_CO2AQ, t_k) - _analytic(_HCO3, t_k)
+            - _analytic(db["co2_g"], t_k)
+        )
+    k_ph.append(_analytic(_LLNL_CALCITE_H, t_k))
+    k_gas.append(-_analytic(_LLNL_CO2_G, t_k))
+    ph = sum(k_ph) / 3.0
+    gas = sum(k_gas) / 3.0 + _ATM_TO_PSIA
+    return {"calcite_ph": ph, "calcite_co2": gas - ph, "ph_from_co2": gas}
+
+
+def test_database_targets_reproduce_published_25c_constants():
+    """derivation-anchored: the transcribed expressions give the databases'
+    tabulated 25 degC values (wateq4f calcite -8.48, HCO3- 10.329, CO2(g)
+    -1.468; llnl calcite + H+ 1.8487, CO2(g) -7.8136).  llnl's own
+    analytical expressions give 1.8247 and -7.8287 at 25 degC, 0.024 and
+    0.015 below its tabulated log_k values; PHREEQC uses the expression
+    when one is given, so the targets do too."""
+    t_k = 298.15
+    assert _analytic(_WATEQ4F["calcite"], t_k) == pytest.approx(-8.48, abs=0.01)
+    assert _analytic(_HCO3, t_k) == pytest.approx(10.329, abs=0.01)
+    assert _analytic(_WATEQ4F["co2_g"], t_k) == pytest.approx(-1.468, abs=0.01)
+    assert _analytic(_PHREEQC["co2_g"], t_k) == pytest.approx(-1.468, abs=0.01)
+    assert _analytic(_LLNL_CALCITE_H, t_k) == pytest.approx(1.8487, abs=0.03)
+    assert _analytic(_LLNL_CO2_G, t_k) == pytest.approx(-7.8136, abs=0.02)
+    assert _ATM_TO_PSIA == pytest.approx(1.167198, abs=1e-6)
+
+
+@pytest.mark.parametrize("name", ["calcite_ph", "calcite_co2", "ph_from_co2"])
+@pytest.mark.parametrize("t_c", [25.0 + 5.0 * k for k in range(26)])
+def test_carbonate_constants_match_database_values(name, t_c):
+    """reference-anchored: default carbonate constants within 0.003 log
+    units of the three-database mean from 25 to 150 degC (issue #6047)."""
+    t_f = t_c * 1.8 + 32.0
+    k = default_coefficients()[name].value(t_f, 14.7, 0.0)
+    assert k == pytest.approx(_database_mean_k(t_c)[name], abs=0.003)
+
+
+@pytest.mark.parametrize("t_f", [77.0, 140.0, 212.0, 302.0])
+def test_carbonate_constants_are_mutually_consistent(t_f):
+    """derivation-anchored: at I = 0 the pH equation substituted into the
+    measured-pH SI equation must give the gas-CO2 SI, so
+    K_ph_from_co2 = K_calcite_ph + K_calcite_co2 (pressure terms cancel)."""
+    c = default_coefficients()
+    for p in (14.7, 5_000.0):
+        lhs = c["ph_from_co2"].value(t_f, p, 0.0)
+        rhs = c["calcite_ph"].value(t_f, p, 0.0) + c["calcite_co2"].value(t_f, p, 0.0)
+        assert lhs == pytest.approx(rhs, abs=1e-9)
+
+
+def test_estimated_ph_at_150c_matches_database():
+    """reference-anchored: in-situ pH for Ca and HCO3 1e-3 mol/L, fCO2 1 psia
+    at 150 degC.  I = (4 + 1) * 0.001 / 2 = 0.0025 mol/L, so the expected
+    pH is -3 + K(I=0) - 0.51*sqrt(0.0025) + 0.3*0.0025, with K(I=0) the
+    database mean 9.979811 -> 6.955061."""
+    hco3_mg_l = 1e-3 * 61.016 * 1000.0
+    brine = BrineComposition(ca=40.078, hco3=hco3_mg_l, co2_mole_fraction_gas=1.0)
+    res = saturation_indices(brine, t_f=302.0, p_psia=1.0)
+    i_molar = res["calcite"].details["ionic_strength_mol_l"]
+    assert i_molar == pytest.approx(0.0025, rel=1e-9)
+    expected = (
+        -3.0 + _database_mean_k(150.0)["ph_from_co2"]
+        - 0.51 * math.sqrt(0.0025) + 0.3 * 0.0025
+    )
+    assert expected == pytest.approx(6.955061, abs=1e-6)
+    assert res["calcite"].details["estimated_ph"] == pytest.approx(expected, abs=0.003)
+
+
+def test_carbonate_constant_accepts_numpy_scalars_and_propagates_nan():
+    """unusual inputs: NumPy integer/float temperatures give the same value
+    as a Python float; a NaN temperature yields NaN, not a number."""
+    np = pytest.importorskip("numpy")
+    c = default_coefficients()["calcite_co2"]
+    ref = c.value(212.0, 14.7, 0.0)
+    assert c.value(np.int32(212), np.int64(15) - 0.3, 0.0) == pytest.approx(ref)
+    assert c.value(np.float32(212.0), 14.7, np.float64(0.0)) == pytest.approx(ref)
+    # The cubic T term: under NumPy 2 promotion np.int32(1300)**3 stays
+    # int32 and wraps around; value() converts T to a Python float first.
+    with np.errstate(over="ignore"):
+        assert c.value(np.int32(1300), 14.7, 0.0) == pytest.approx(
+            c.value(1300.0, 14.7, 0.0)
+        )
+    assert math.isnan(c.value(float("nan"), 14.7, 0.0))
+
+
+def test_calcite_si_nan_when_bicarbonate_missing():
+    """unusual input: a brine with no bicarbonate gives SI = NaN."""
+    brine = formation_water(hco3=0.0)
+    res = saturation_indices(brine, t_f=212.0, p_psia=2_000.0)
+    assert math.isnan(res["calcite"].si)
+
+
+def test_calcite_nan_bicarbonate_refused():
+    """unusual input: a NaN bicarbonate is refused when the brine is built
+    (#6049), so no calcite SI or estimated pH is ever computed from it."""
+    with pytest.raises(ValueError, match="hco3"):
+        formation_water(hco3=float("nan"))
