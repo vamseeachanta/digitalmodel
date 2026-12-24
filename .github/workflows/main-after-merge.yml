@@ -1,0 +1,165 @@
+name: Main after merge
+
+# Pilot P51 (adopted 24 Dec 2026): every push to main re-runs the merged commit's
+# fast-gate selection (HEAD^1 is the previous tip, HEAD the merge), as pr-fast.yml
+# selects it, with the tests a pull request leaves out kept: tests marked slow, slow
+# unchanged files and slow harness tests. The selection keeps the tests that import
+# a changed module (module readers). P130 (#6867): a red run comments "still red
+# after <sha>" on each open main-red issue that already lists one of its failing
+# tests, and opens one issue titled "main red: <first test id>" only for tests no
+# open issue lists (scripts/ci/main_red_issue.py); a run with no test report opens
+# or comments on "main red after <short sha>". The desk gives it the first fix slot.
+# The issue step reads at most 200 open issues per query (title "main red", label
+# main-red); on 24 Dec 2026 16 were open.
+# tests/workflows/test_main_after_merge.py and test_main_red_issue.py check this file.
+
+on:
+  push:
+    branches: [main]
+
+# One run per merge commit; a later merge never cancels the check of an earlier one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
+
+# The repository is public: the checkout needs no token. The token only files the issue.
+permissions:
+  issues: write
+
+env:
+  UV_PYTHON: "3.12"
+  UV_LINK_MODE: hardlink
+  LLM_WIKI_PATH: ${{ github.workspace }}
+
+jobs:
+  main-tests:
+    name: Main tests after merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # As pr-fast.yml: the root files name the uv cache key.
+      - name: Copy the root files
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          copy="$RUNNER_TEMP/root-files"
+          git init -q "$copy"
+          git -C "$copy" fetch -q --depth=1 --filter=blob:none --no-tags "$REPOSITORY_URL" "$MERGE_SHA"
+          git -C "$copy" sparse-checkout set --cone
+          git -C "$copy" checkout -q FETCH_HEAD
+
+      # The merge commit at depth 2, so HEAD^1 is the tip before the merge.
+      - name: Check out the merge commit
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git remote add origin "$REPOSITORY_URL"
+          git config --local gc.auto 0
+          git fetch --no-tags --no-recurse-submodules --depth=2 origin "$MERGE_SHA"
+          git checkout -q --force FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$MERGE_SHA"
+
+      - name: Install uv and Python 3.12 (with cache)
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          working-directory: ${{ runner.temp }}/root-files
+          python-version: "3.12"
+          activate-environment: true
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+          prune-cache: false
+          save-cache: false
+
+      - name: Select test files
+        id: select
+        run: |
+          mkdir -p reports/fast-gate
+          uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr \
+            --slow-seconds inf --harness-slow-seconds inf \
+            --base HEAD^1 --head HEAD --out reports/fast-gate/selection.json
+
+      - name: Fetch the history of main
+        if: steps.select.outputs.history == 'true'
+        run: git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
+
+      - name: Set up Node for source locator formatter
+        if: steps.select.outputs.node == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Provision source locator formatter
+        if: steps.select.outputs.node == 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/source-locators-formatter" \
+            --cache "$RUNNER_TEMP/source-locators-npm-cache" \
+            --no-save --no-package-lock --no-audit --no-fund "prettier@4.0.0-alpha.8"
+          echo "SOURCE_LOCATORS_PRETTIER=$RUNNER_TEMP/source-locators-formatter/node_modules/.bin/prettier" >> "$GITHUB_ENV"
+
+      - name: Install Gmsh runtime libraries
+        if: steps.select.outputs.gmsh == 'true'
+        run: dpkg -s libglu1-mesa >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq libglu1-mesa)
+
+      # --markers "" keeps the tests marked slow; each test may take up to 10 minutes.
+      - name: Run the selected tests
+        run: |
+          uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py run --enforce --workers logical \
+            --uv-with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
+            --markers "" --timeout 600 \
+            --selection reports/fast-gate/selection.json \
+            --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
+
+      - name: Upload selection and results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: main-after-merge
+          path: reports/fast-gate/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Write the main-red report
+        if: failure()
+        env:
+          MERGE_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python - <<'PY'
+          import os, subprocess
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          sha = os.environ["MERGE_SHA"]
+          subject = subprocess.run(["git", "log", "-1", "--format=%s", sha],
+                                   capture_output=True, text=True).stdout.strip() or "(subject not read)"
+          failed = []
+          for report in sorted(Path("reports/fast-gate").glob("junit*.xml")):
+              for case in ET.parse(report).iter("testcase"):
+                  if case.find("failure") is not None or case.find("error") is not None:
+                      failed.append(f"{case.get('classname', '')}::{case.get('name', '')}")
+          tests = "\n".join(f"- `{test}`" for test in failed) or "- no test report; see the run log"
+          Path(os.environ["RUNNER_TEMP"], "main-red-tests.txt").write_text(
+              "".join(f"{test}\n" for test in failed), encoding="utf-8")
+          Path(os.environ["RUNNER_TEMP"], "main-red.md").write_text(
+              f"Main is red after merge {sha[:7]}: {subject}\n\nCommit: {sha}\nRun: {os.environ['RUN_URL']}\n\n"
+              f"Failing tests ({len(failed)}):\n{tests}\n", encoding="utf-8")
+          PY
+
+      - name: Open or update the main-red issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          gh issue list --state open --limit 200 --search 'in:title "main red"' \
+            --json number,title,body,labels > "$RUNNER_TEMP/main-red-open.json"
+          gh issue list --state open --limit 200 --label main-red \
+            --json number,title,body,labels > "$RUNNER_TEMP/main-red-labelled.json" \
+            || echo '[]' > "$RUNNER_TEMP/main-red-labelled.json"
+          python scripts/ci/main_red_issue.py --sha "$MERGE_SHA" \
+            --report "$RUNNER_TEMP/main-red.md" --failed "$RUNNER_TEMP/main-red-tests.txt" \
+            --issues "$RUNNER_TEMP/main-red-open.json" --issues "$RUNNER_TEMP/main-red-labelled.json"

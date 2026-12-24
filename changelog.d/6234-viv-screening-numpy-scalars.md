@@ -1,0 +1,1 @@
+- `orcaflex.viv_screening` accepts NumPy integer and float scalars for the Reynolds number, natural frequency, response-amplitude inputs, mode number and mode count; booleans, NaN and non-numbers are still refused (#6234).
