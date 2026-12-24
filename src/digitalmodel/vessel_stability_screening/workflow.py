@@ -131,7 +131,10 @@ the grounds in ``status_reasons``. Any failure gives ``fail``; so do a fluid GM
 or an initial righting arm that is not positive, whichever criteria are set.
 Otherwise a missing input gives ``not_evaluated``: an undeclared free surface,
 intact criteria that were not run and not excluded with a reason, or a
-downflooding or deck-edge angle that a check needs. Exclusions made with a
+downflooding, deck-edge or half-freeboard angle that a check needs (the
+170.170 weather check takes ``half_freeboard_immersion_deg`` or
+``half_freeboard_not_limiting``; a half-freeboard input that contradicts a
+supplied deck-edge angle raises ValueError). Exclusions made with a
 reason are listed in ``excluded_checks``. Missing trim data does not change the
 status; ``trim_status`` says what was not evaluated.
 
@@ -174,6 +177,7 @@ from digitalmodel.naval_architecture.vessel_stability_screening import (
     WeatherCriterion,
     WeightItem,
     build_loading_condition,
+    check_half_freeboard_against_deck_edge,
     governing_kg_limit,
     gz_from_kn,
     imo_intact_criteria,
@@ -251,6 +255,12 @@ def router(cfg: dict) -> dict:
             imo_intact_criteria(curve, equilibrium.gm_fluid_m, imo, downflooding)
         )
     if weather is not None:
+        check_half_freeboard_against_deck_edge(
+            weather.max_heel_deg,
+            deck_edge,
+            half_freeboard,
+            bool(_not_limiting(vessel, "half_freeboard", half_freeboard, "vessel")),
+        )
         criteria_results.append(
             weather_criterion_cfr_170_170(
                 weather,

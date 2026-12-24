@@ -293,3 +293,68 @@ def test_kn_rectangle_reference():
     # The test array stays synthetic there: it differs from the real box.
     for deg, kn in zip(HEELS[5:], KN[5:]):
         assert abs(kn - KN_RECTANGLE[deg]) > 1e-3
+
+
+# -- round 4: the half-freeboard input must not contradict the deck edge ------
+# Half the freeboard immerses before the deck edge, so T <= deck-edge angle.
+# Fluid GM 0.12 m (KG 7.2133 m) fails at the true T = deck 10.62 deg or less
+# (required 0.143256 m) but would pass at 14 deg (required 0.107732 m).
+
+
+def _low_deck_run(tmp_path, vessel_update, max_kg=False):
+    run = _run_max_kg if max_kg else _run
+    base = {"deck_edge_immersion_deg": DECK_EDGE_LOW_RUN}
+    base.update(vessel_update)
+    drop = () if "half_freeboard_immersion_deg" in vessel_update else (
+        "half_freeboard_immersion_deg",)
+    return run(tmp_path, base, drop=drop)
+
+
+DECK_EDGE_LOW_RUN = HALF_FREEBOARD  # 10.619655 deg: a 1.5 m freeboard deck edge
+
+
+@pytest.mark.parametrize("max_kg", [False, True])
+@pytest.mark.parametrize("update", [
+    {"half_freeboard_not_limiting": "claimed beyond 14 deg"},
+    {"half_freeboard_immersion_deg": DECK_EDGE},  # angles swapped: 20.556 > 10.62
+])
+def test_workflow_rejects_half_freeboard_contradicting_deck_edge(
+    tmp_path, update, max_kg
+):
+    with pytest.raises(ValueError, match="deck_edge_immersion_deg"):
+        _low_deck_run(tmp_path, update, max_kg=max_kg)
+
+
+def test_max_kg_rejects_half_freeboard_above_deck_edge():
+    with pytest.raises(ValueError, match="exceeds deck_edge_immersion_deg"):
+        max_kg_screening(HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+                         deck_edge_immersion_deg=HALF_FREEBOARD,
+                         half_freeboard_immersion_deg=DECK_EDGE)
+    with pytest.raises(ValueError, match="half_freeboard_not_limiting"):
+        max_kg_screening(HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+                         deck_edge_immersion_deg=HALF_FREEBOARD,
+                         half_freeboard_not_limiting="claimed beyond 14 deg")
+
+
+def test_consistent_angles_still_accepted():
+    # Half freeboard equal to the deck edge, and a reason with the deck edge
+    # at 14 deg or above, are allowed; NumPy scalars compare as numbers.
+    limits = max_kg_screening(
+        HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+        deck_edge_immersion_deg=np.float32(10.0),
+        half_freeboard_immersion_deg=np.int32(10),
+    )
+    assert limits[0].kg_limit_m == pytest.approx(KM - 0.152333794, abs=2e-4)
+    for deck in (np.int32(14), DECK_EDGE):
+        limits = max_kg_screening(
+            HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+            deck_edge_immersion_deg=deck, half_freeboard_not_limiting="stated",
+        )
+        assert limits[0].kg_limit_m == pytest.approx(KM - GM_REQ_14, abs=2e-4)
+
+
+def test_workflow_low_deck_with_true_half_freeboard(tmp_path):
+    # Deck edge 10.62 deg (freeboard 1.5 m) -> half freeboard 5.356 deg:
+    # P A H / (W tan 5.355825) = 140.964208 / (5248 x 0.09375) = 0.286513 m.
+    result = _low_deck_run(tmp_path, {"half_freeboard_immersion_deg": LOW_HALF})
+    assert _weather_row(result)["required"] == pytest.approx(0.286513, abs=1e-6)

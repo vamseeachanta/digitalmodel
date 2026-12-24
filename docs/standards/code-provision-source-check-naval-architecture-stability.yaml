@@ -47,7 +47,7 @@ meta:
     hull_girder_screening, scantlings and compliance screens, ITC 1969
     tonnage and alternative-fuel properties (alt_fuel_ship_sizing)
   part: 4
-  counts: {provisions: 26, confirmed: 5, issue: 12, assumed: 9}
+  counts: {provisions: 26, confirmed: 6, issue: 11, assumed: 9}
   not_covered: >-
     The IS Code Part A 2.3 weather criterion (naval_architecture/
     imo_weather_criterion.py) carries no unverified marker and was not
@@ -124,10 +124,11 @@ provisions:
     key: weather_criterion_cfr_170_170, WeatherCriterion
     provision: >-
       46 CFR 170.170 (cited edition 2024, 170.170(a)): GM >= P A H / (W tan T),
-      T the lesser of 14 deg and the deck-edge immersion angle; P a cited
-      config input (example 0.055 t/m2).
-    verdict: issue
-    issue: "#6054"
+      T the lesser of 14 deg and the angle at which one half of the freeboard
+      to the deck edge is immersed (input half_freeboard_immersion_deg, or
+      half_freeboard_not_limiting with a reason); P a cited config input
+      (example 0.055 t/m2).
+    verdict: confirmed
     finding: >-
       The formula, the 14 deg cap and the variables match 170.170(a) in the
       current eCFR text and in the 1 Oct 2024 annual edition, so the 2024
@@ -135,7 +136,9 @@ provisions:
       differs: for a vessel that is not a sailing vessel the rule takes the
       lesser of 14 deg and the angle at which one-half the freeboard to the
       deck edge is immersed; the deck-edge angle is the sailing-vessel case.
-      That is open issue #6054 (fix in an open pull request). The example
+      Issue #6054 recorded that the code took the deck-edge angle; PR #6107
+      changed T to the half-freeboard angle, so the code now matches
+      170.170(a)(1). The sailing case (a)(2) is not modelled. The example
       P = 0.055 t/m2 is only the constant term of the metric ocean-service
       expression P = 0.055 + (L/1309)^2; P stays a cited input.
     sources:

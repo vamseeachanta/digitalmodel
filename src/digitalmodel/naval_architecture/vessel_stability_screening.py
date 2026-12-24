@@ -575,6 +575,39 @@ def _require_supplied_angle(name: str, angle_deg: float | None) -> None:
         raise ValueError(f"{name} must be finite and > 0 when supplied")
 
 
+def check_half_freeboard_against_deck_edge(
+    max_heel_deg: float,
+    deck_edge_immersion_deg: float | None,
+    half_freeboard_immersion_deg: float | None,
+    half_freeboard_not_limiting: bool,
+) -> None:
+    """Refuse a 170.170 T input that contradicts a supplied deck-edge angle.
+
+    Half the freeboard immerses before the deck edge, so the half-freeboard
+    angle cannot exceed the deck-edge angle, and it cannot be "not limiting"
+    when the deck edge itself immerses below ``max_heel_deg``. Without a
+    deck-edge angle nothing is checked.
+    """
+    if deck_edge_immersion_deg is None:
+        return
+    deck_edge = float(deck_edge_immersion_deg)
+    if (
+        half_freeboard_immersion_deg is not None
+        and float(half_freeboard_immersion_deg) > deck_edge
+    ):
+        raise ValueError(
+            f"half_freeboard_immersion_deg {float(half_freeboard_immersion_deg):g} "
+            f"exceeds deck_edge_immersion_deg {deck_edge:g}; half the freeboard "
+            "immerses before the deck edge"
+        )
+    if half_freeboard_not_limiting and deck_edge < max_heel_deg:
+        raise ValueError(
+            f"half_freeboard_not_limiting contradicts deck_edge_immersion_deg "
+            f"{deck_edge:g} below max_heel_deg {max_heel_deg:g}; the half-freeboard "
+            "angle is lower still and limits T"
+        )
+
+
 # -- IMO IS Code 2008 Part A intact criteria ---------------------------------------
 
 
@@ -1137,6 +1170,12 @@ def max_kg_screening(
                 "max KG screening: give half_freeboard_immersion_deg or "
                 "half_freeboard_not_limiting, not both"
             )
+        check_half_freeboard_against_deck_edge(
+            weather.max_heel_deg,
+            deck_edge_immersion_deg,
+            half_freeboard_immersion_deg,
+            bool(reason),
+        )
     if not math.isfinite(tolerance_m) or tolerance_m <= 0.0:
         raise ValueError("max KG screening: tolerance_m must be finite and > 0")
 

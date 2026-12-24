@@ -17,6 +17,8 @@ Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked aga
 
 Behaviour change, 2026-12-18 (audit #3284), which supersedes the pinned statements below on these points: the status can be `not_evaluated`, with `status_reasons`; free surface, downflooding and deck-edge angles must be stated or excluded with a reason; a disabled intact set needs a reason; a non-positive fluid GM or initial righting arm always fails; a requested max-KG limit takes part in the status; per-case damage criteria no longer drop shared limits; an unknown damaged heel is not taken as upright. Tests: `tests/naval_architecture/test_vessel_stability_fail_open.py` and `tests/naval_architecture/test_screening_numeric_guards.py`.
 
+Behaviour change, 2026-12-24 (#6054): the 46 CFR 170.170 weather T is the lesser of `max_heel_deg` and `vessel.half_freeboard_immersion_deg` (the heel at which half the freeboard to the deck edge is immersed), not the deck-edge angle. The weather check needs that angle or `half_freeboard_not_limiting` with a reason; without either the status is `not_evaluated`, and a requested max-KG limit raises. A half-freeboard angle above the deck-edge angle, or the reason with a deck-edge angle below `max_heel_deg`, raises. The deck-edge angle now serves the lifting check only. Tests: `tests/naval_architecture/test_weather_half_freeboard.py`.
+
 ## 1. Purpose and scope
 
 `router` builds a loading condition, solves table-based equilibrium, evaluates intact criteria, optionally evaluates lifting, fluid-KG limits and damage cases, and returns results with CSV locations. [src/digitalmodel/vessel_stability_screening/workflow.py:L185-L352]

@@ -91,7 +91,7 @@ def test_ids_unique(audit):
 
 def test_meta_counts_match_rows(audit):
     check_counts(audit["meta"]["counts"], audit["provisions"])
-    assert audit["meta"]["counts"] == {"provisions": 26, "confirmed": 5, "issue": 12, "assumed": 9}
+    assert audit["meta"]["counts"] == {"provisions": 26, "confirmed": 6, "issue": 11, "assumed": 9}
 
 
 def test_issue_rows_name_an_issue_and_others_do_not(audit):
