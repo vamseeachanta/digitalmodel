@@ -126,6 +126,10 @@ functions reject unknown keys and non-finite or implausible numerical limits.
 `router` rejects invalid overbend strain before output and `_write_summary`
 serializes with `allow_nan=False` before directory creation. Existing output
 files are not erased when a later invalid request is rejected.
+`router` also rejects, before any calculation, an `outputs.summary_json` that
+is not a bare `.json` file name and an empty or non-text `outputs.directory`,
+so the summary stays inside the selected directory
+(`tests/pipelay/test_audit_regressions.py`).
 
 Tests exercise these branches in `tests/pipelay/test_audit_regressions.py`.
 The legacy 27-item default/fallback inventory is superseded by the validated
