@@ -7,6 +7,7 @@ explicit directory, never a sibling repository or a machine-specific wiki.
 from __future__ import annotations
 
 import math
+import sys
 from pathlib import Path
 
 from digitalmodel.citations import Citation, validate_citation
@@ -53,3 +54,23 @@ def boolean(name: str, value: bool) -> None:
 def positive_integer(name: str, value: int) -> None:
     if type(value) is not int or value <= 0:
         raise ValueError(f"{name} must be a positive integer")
+
+
+# Round-off allowance for an inclusive depth limit: 64 machine epsilons of the
+# largest magnitude involved (about 1.4e-10 m at 10 000 m MD). A difference of
+# two decimal MDs can fall a few ULP short of the limit it was built to meet.
+_ROUND_OFF = 64 * sys.float_info.epsilon
+
+
+def round_off(*magnitudes: float) -> float:
+    """Return the round-off allowance in metres for the given magnitudes."""
+    return _ROUND_OFF * max(1.0, *(abs(m) for m in magnitudes))
+
+
+def short_of(value: float, limit: float, *operands: float) -> bool:
+    """Return True when ``value`` misses the inclusive minimum ``limit``.
+
+    ``value`` was computed from ``operands``; a shortfall within their
+    round-off is treated as meeting the limit.
+    """
+    return value < limit - round_off(limit, *operands)
