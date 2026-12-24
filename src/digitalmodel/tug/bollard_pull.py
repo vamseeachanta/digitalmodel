@@ -193,8 +193,8 @@ def required_bollard_pull(
     Tug efficiency is the fraction of rated pull available at the towline.
     Compare required_bp_t with bollard_pull(...).bp_ahead_t.
 
-    Det Norske Veritas, DNV-OS-C301 (2012), Ch. 2 Sec. 1 B101 gives the
-    wind force per part. DNV-RP-H103 (2011), §3.2.4.1 gives quadratic drag,
+    Det Norske Veritas, DNV-OS-C301 (April 2011), Ch. 2 Sec. 1 B101 gives the
+    wind force per part, with air at 1.222 kg/m³. DNV-RP-H103 (2011), §3.2.4.1 gives quadratic drag,
     applied here to the bow, and §§7.2.6.3–4 give efficiency and zero-speed
     wave drift (Table 7-1). Local gravity affects wave drift. With densities
     in t/m³ the forces are in kN. One tonne-force is always 9.80665 kN

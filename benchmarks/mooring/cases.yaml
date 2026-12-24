@@ -636,14 +636,14 @@ cases:
     tug_efficiency: 0.8
     gravity_m_s2: {value: 9.81, unit: m/s2}
   output: required_bp_t
-  expected: {value: 18.5514918, unit: t}
+  expected: {value: 18.5569184, unit: t}
   tolerance: {rel: 1.0e-6}
   source: >-
-    standard: DNV-OS-C301 (2012) Ch.2 Sec.1 B101 wind (0.61 V^2 per m2), DNV-RP-H103 (2011)
+    standard: DNV-OS-C301 (April 2011) Ch.2 Sec.1 B101 wind (rho 1.222 kg/m3, 0.611 V^2 per m2), DNV-RP-H103 (2011)
     7.2.6.4 and Table 7-1 drift 1/8 rho g B (R Hs)^2 with R = 0.67 raked barge bow
   hand_calc: >-
-    wind 0.61 x 18^2 x (72 + 36 x 1.65) = 25970 N; current 512.5 x 1.3^2 x 60 x 0.8 = 41574 N;
-    drift 1025 x 9.81 x 3 x (0.67 x 2.4)^2 = 77999 N; sum 145543 N = 14.841 t; / 0.8 = 18.551 t
+    wind 0.611 x 18^2 x (72 + 36 x 1.65) = 26012 N; current 512.5 x 1.3^2 x 60 x 0.8 = 41574 N;
+    drift 1025 x 9.81 x 3 x (0.67 x 2.4)^2 = 77998 N; sum 145585 N = 14.846 t; / 0.8 = 18.557 t
   reused: tests/tug/test_required_bollard_pull.py::test_raked_barge_bollard_pull
 
 - id: towline-speed-amplification-4p6kn
@@ -774,10 +774,10 @@ cases:
     wind: {type: digitalmodel.marine_operations.towing:Flow, args: [[-10, 0], 100, 1]}
     water_density_kg_m3: {value: 1000, unit: kg/m3}
   output: resultant_n
-  expected: {value: 126100.0, unit: N}
+  expected: {value: 126110.0, unit: N}
   tolerance: {rel: 1.0e-9}
-  source: "hand: quadratic drag 0.5 rho Cd A V^2, air 1.22 kg/m3"
-  hand_calc: current 0.5 x 1000 x 60 x 4 = 120000 N; wind 0.5 x 1.22 x 100 x 100 = 6100 N; sum 126100 N
+  source: "hand: quadratic drag 0.5 rho Cd A V^2, air 1.222 kg/m3 (DNV-OS-C301, April 2011, Ch.2 Sec.1 B101)"
+  hand_calc: current 0.5 x 1000 x 60 x 4 = 120000 N; wind 0.5 x 1.222 x 100 x 100 = 6110 N; sum 126110 N
   reused: tests/marine_ops/marine_engineering/test_towing.py::test_river_tow_worked_example
 
 - id: optimize-tow-river-design-line-tension

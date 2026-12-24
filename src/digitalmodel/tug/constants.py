@@ -77,7 +77,10 @@ FUEL_LHV_MJ_PER_KG = {
 
 GRAVITY_M_S2 = 9.80665
 SEAWATER_DENSITY_T_M3 = 1.025
-AIR_DENSITY_T_M3 = 0.00122
+# Air 1.222 kg/m3: Det Norske Veritas, DNV-OS-C301 (April 2011), Stability
+# and Watertight Integrity, Ch. 2 Sec. 1 B101, p. 12. 46 CFR 174.055(b) gives
+# the same value, k = 0.0623 kgf s2/m4 = 0.5 x 1.222 kg/m3 x g0 / g0.
+AIR_DENSITY_T_M3 = 0.001222
 
 # Typical wave reflection R, Det Norske Veritas, DNV-RP-H103 (April 2011),
 # Modelling and Analysis of Marine Operations, §7.2.6.4, Table 7-1, p. 108.

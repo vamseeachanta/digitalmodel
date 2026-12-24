@@ -57,7 +57,7 @@ supports 15 kN of line weight. Multiplying the end tension by 1.3 gives
 - `drift_force` subtracts `tow_velocity_m_s` from each fluid velocity and
   applies `0.5 ρ Cd A |v| v` to that relative vector. Supply projected areas
   and coefficients for the case. Defaults are 1025 kg/m³ for water and
-  1.22 kg/m³ for air. Add an independent `wave_drift_n` vector when relevant.
+  1.222 kg/m³ for air (DNV-OS-C301, April 2011, Ch. 2 Sec. 1 B101). Add an independent `wave_drift_n` vector when relevant.
   For a depth-varying current, the existing
   [river load model](../../hydrodynamics/river_currents/vessel_forces.py)
   can supply the current force components directly to `DriftForce`.

@@ -80,11 +80,11 @@ def assess(**changes):
 
 
 def test_transit_adds_ground_speed_to_both_flows_and_hold_does_not():
-    # 0.5 * rho * area gives 0.732 (air), 102.5 (water) in kN/(m/s)^2.
+    # 0.5 * rho * area gives 0.7332 (air at 1.222 kg/m3), 102.5 (water) in kN/(m/s)^2.
     # 1.025 * 48 * (2 * 0.75)^2 / 8 = 13.8375 tf wave drift.
     result = assess()
-    transit = (0.732 * 16**2 + 102.5 * 1.5**2) / 9.80665 + 13.8375
-    hold = (0.732 * 15**2 + 102.5 * 0.5**2) / 9.80665 + 13.8375
+    transit = (0.7332 * 16**2 + 102.5 * 1.5**2) / 9.80665 + 13.8375
+    hold = (0.7332 * 15**2 + 102.5 * 0.5**2) / 9.80665 + 13.8375
     for option, rating in [(result.single, 100), (result.pair, 110)]:
         assert option.transit.required_bp_t == pytest.approx(transit / 0.7)
         assert option.hold.required_bp_t == pytest.approx(hold / 0.8)
@@ -106,7 +106,7 @@ def test_loss_of_one_line_changes_the_choice_despite_spare_transit_pull():
     assert one.clearance_m == pytest.approx(-600)
     assert two.remaining_pull_t == pytest.approx(44)
     assert two.recovery_margin_t == pytest.approx(
-        44 - (164.7 + 25.625) / 9.80665 - 13.8375
+        44 - (164.97 + 25.625) / 9.80665 - 13.8375
     )
     assert two.time_margin_min == pytest.approx(27)
     assert two.clearance_m == pytest.approx(1620)
