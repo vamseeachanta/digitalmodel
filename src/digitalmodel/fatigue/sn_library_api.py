@@ -262,7 +262,8 @@ def calculate_endurance(
     curve : SNCurve
         S-N curve parameters.
     stress_range : float or np.ndarray
-        Applied stress range(s) in MPa: Python or NumPy int/float.
+        Applied stress range(s) in MPa: Python or NumPy int/float, including
+        an object-dtype array or pandas Series holding only such numbers.
 
     Returns
     -------
