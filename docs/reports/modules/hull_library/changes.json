@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #3317: API inventory of the lookup, mesh-scaler, RAO-database and catalog motion modules; lookup scores, box-mesh scaling, inclusive RAO queries and spectral heave, pitch and point-acceleration values checked by hand; findings F1 to F3 filed as #6746, #6747 and #6748; no code changed.",
+    "date": "2026-12-24",
+    "revision": "A"
+  }
+]

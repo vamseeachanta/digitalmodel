@@ -1,0 +1,165 @@
+{
+  "acc_vertical_m_s2": {
+    "heave": 2.241430711497,
+    "pitch_deg": 0.672429213449,
+    "pitch_rad": 0.672429213449
+  },
+  "box_areas_m2": {
+    "scaled": [
+      3750.0,
+      1050.0,
+      1050.0,
+      175.0,
+      175.0
+    ],
+    "source": [
+      2000.0,
+      500.0,
+      500.0,
+      100.0,
+      100.0
+    ],
+    "uniform": 12800.0
+  },
+  "builtin_cb": {
+    "BOX-50": 0.2439024390244,
+    "FPSO-260": 0.6409285306422,
+    "FPSO-320": 0.6210478771454,
+    "FST-100": 0.2956393200296,
+    "FST-150": 0.2973286875726,
+    "LNGC-250": 0.7102517941256,
+    "LNGC-300": 0.650406504065,
+    "SEMI-100": 0.2771618625277
+  },
+  "inputs": {
+    "box_source_m": {
+      "beam": 20.0,
+      "draft": 5.0,
+      "length": 100.0
+    },
+    "box_target_m": {
+      "beam": 25.0,
+      "draft": 7.0,
+      "length": 150.0
+    },
+    "lookup_refused_m": {
+      "beam": 44.0,
+      "draft": 13.0,
+      "loa": 1000.0
+    },
+    "lookup_target_m": {
+      "beam": 44.0,
+      "displacement_t": 100000.0,
+      "draft": 13.0,
+      "loa": 260.0
+    },
+    "rao": {
+      "freq_rad_s": [
+        0.01,
+        10.0,
+        1000
+      ],
+      "headings_deg": [
+        0.0,
+        90.0,
+        180.0
+      ],
+      "heave_m_per_m": 1.0,
+      "pitch_deg_per_m": 0.5729577951308,
+      "pitch_rad_per_m": 0.01,
+      "point_minus_cog_m": [
+        30.0,
+        0.0,
+        0.0
+      ]
+    },
+    "rao_query": {
+      "range": [
+        1.0,
+        1.5
+      ],
+      "stored_length_scale": [
+        1.0,
+        1.5,
+        2.0
+      ]
+    },
+    "sea_state": {
+      "gamma": 3.3,
+      "heading_deg": 0.0,
+      "hs_m": 4.0,
+      "tp_s": 10.0
+    },
+    "uniform_factor": 2.0
+  },
+  "keel_at_zero": {
+    "bounding_box_ok": false,
+    "draft_m": 0.0
+  },
+  "lookup": [
+    {
+      "displacement_ratio": 0.9090909090909,
+      "factors": {
+        "beam": 0.9565217391304,
+        "draft": 0.9285714285714,
+        "loa": 1.0
+      },
+      "hull_id": "FPSO-260",
+      "score": 0.9073903636188,
+      "source": "builtin"
+    },
+    {
+      "displacement_ratio": 1.111111111111,
+      "factors": {
+        "beam": 1.023255813953,
+        "draft": 1.130434782609,
+        "loa": 1.04
+      },
+      "hull_id": "LNGC-250",
+      "score": 0.8720307086284,
+      "source": "builtin"
+    },
+    {
+      "displacement_ratio": 0.7692307692308,
+      "factors": {
+        "beam": 0.88,
+        "draft": 1.0,
+        "loa": 0.8666666666667
+      },
+      "hull_id": "LNGC-300",
+      "score": 0.7788007830714,
+      "source": "builtin"
+    }
+  ],
+  "lookup_refused": "no similar hull: the nearest is 'FPSO-320' with score 0.032 (minimum 0.05)",
+  "motions": {
+    "heave_sig": 2.0,
+    "pitch_sig": 0.02,
+    "roll_sig": 0.0,
+    "surge_sig": 0.0,
+    "sway_sig": 0.0,
+    "yaw_sig": 0.0
+  },
+  "rao_query_hits": [
+    "v0",
+    "v1"
+  ],
+  "scale_factors": [
+    1.5,
+    1.25,
+    1.4
+  ],
+  "validation": {
+    "actual_dims": {
+      "beam_m": 25.0,
+      "draft_m": 7.0,
+      "length_m": 150.0
+    },
+    "bounding_box_ok": true,
+    "degenerate_count": 0,
+    "high_aspect_panels": 2,
+    "max_aspect_ratio": 21.42857142857,
+    "no_degenerate_panels": true,
+    "normals_consistent": true
+  }
+}

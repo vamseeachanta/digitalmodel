@@ -1,0 +1,27 @@
+{
+  "artifacts": {
+    "README.md": "dc934436ff282e0e5586a626101e2d46ae8e832c66cd802b93d5575debfdf187",
+    "changes.json": "aedd9936708d16e540f40149398348d2193e4d24325494b7f502eee68978f31a",
+    "index.html": "52bd3d08ac61265954402e4b74ecb76d9c696539ccfc790db9f2bbacce12ae57",
+    "results.json": "cb8f90560bd22627656e5d270cb35122fe0b384bc188adeb6c82d628d95fac3c"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_hull_library_module_report.py",
+  "generator_sha256": "7c1d1ebd77dbb1120f1a05c646e8a0ef2821ff33fa1882998e81ec43e0660ae9",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "reviewed_source_revision": "14203787e0438a75da2ecf4c8d8818b94edab083",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/hydrodynamics/hull_library/__init__.py": "f684af1e6515b36a497caeb8acc00b20820936737455081ecf1be364a9a1d2d2",
+    "src/digitalmodel/hydrodynamics/hull_library/catalog.py": "d56879669aa62138339c40fce9ab3b121d21515f60819df3437c6534e2dd60d6",
+    "src/digitalmodel/hydrodynamics/hull_library/docs/agent-pack.md": "0b30f2f850e1387af1e935342a74191882a595426171fb3331bbee5f63ffc4c4",
+    "src/digitalmodel/hydrodynamics/hull_library/docs/worked-panel-scaling.md": "699774a1627a21a30b9bb6546199d07b69447ccd7ab204de1a14bd341f71cc7a",
+    "src/digitalmodel/hydrodynamics/hull_library/lookup.py": "a0dc7e29da1808dad6ed62af7f5427bb34ab75edc3d801f7f85501edeed55420",
+    "src/digitalmodel/hydrodynamics/hull_library/mesh_scaler.py": "2ddad2b9441ccb4868e41d0feed6abc9a1521185bf71315b4ef5dcfa605b935d",
+    "src/digitalmodel/hydrodynamics/hull_library/rao_database.py": "3ef9549cd84bb40ebdc2e6741e746289c17f8f6d4de536af15e7c0e1e6c031a9",
+    "tests/reporting/test_hull_library_module_report.py": "a72234f2e5a3ff6ed77481c25a4286ebf800397c353cc1b5a7d767e65837e5a9"
+  }
+}

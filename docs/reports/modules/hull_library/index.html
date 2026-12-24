@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hull library module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Hull library module analysis</h1><p>Hull form lookup, panel mesh scaling, RAO database queries and RAO-based motion screening</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The nearest-hull lookup, panel mesh scaler, RAO database query and RAO-based motion screen of <code>hydrodynamics/hull_library</code> reproduce independent hand values on synthetic inputs: lookup scores 0.907390, 0.872031 and 0.778801 [H1], exact face areas of a scaled box [H2], inclusive range queries [H3], heave significant amplitude 2.000000 m = Hs/2 for a unit heave RAO [H4] and the pitch lever-arm acceleration ratio 0.3 in rad/m and deg/m [H5]. No code changed. Three open findings disagree with the docstrings or lack a source: F1 the scaled-mesh draft check assumes the waterline at z = 0 (#6746), F2 the built-in hull displacements imply block coefficients 0.244 to 0.297 for box and tanker forms (#6747), F3 the lookup docstrings omit the minimum-score refusal (#6748). Diffraction results, mesh convergence and physical validation are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-24</td><td>Initial module report for #3317: API inventory of the lookup, mesh-scaler, RAO-database and catalog motion modules; lookup scores, box-mesh scaling, inclusive RAO queries and spectral heave, pitch and point-acceleration values checked by hand; findings F1 to F3 filed as #6746, #6747 and #6748; no code changed.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>14203787e0438a75da2ecf4c8d8818b94edab083</code>. The package holds hull profiles, panel mesh generators, scalers and refiners, a nearest-hull lookup, RAO stores and a catalog that turns RAOs into spectral motions. This report checks four modules on the decision path hull form → mesh → RAO → motion. Mesh generation, decimation, B-rep surfaces, column-pontoon forms and RAO extraction are covered by the knowledge pack [A], the panel-scaling example [W] and the module tests, not here.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/hull_library/lookup.py">lookup</a></td><td><code>HullLookupTarget [line 100]<br>HullMatch [line 110]<br>HullLookup [line 216]<br>HullLookup.find_closest(target, n) [line 240]<br>HullLookup.get_hull_form(target) [line 274]<br>get_hull_form(target_dimensions) [line 394]<br>closest_hull(length, beam, draft, catalog) [line 430]</code></td><td>target length, beam, draft m and displacement t → nearest hull, score 0-1, scale factors, displacement ratio</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/hull_library/mesh_scaler.py">mesh_scaler</a></td><td><code>ScaleDimensions [line 25]<br>ScaleResult [line 41]<br>scale_mesh_uniform(mesh, factor) [line 51]<br>scale_mesh_parametric(mesh, sx, sy, sz) [line 86]<br>scale_mesh_to_target(mesh, source_dims, target_dims) [line 136]<br>validate_scaled_mesh(mesh, target_dims) [line 180]<br>export_scaled_gdf(mesh, output_path) [line 284]</code></td><td>panel mesh in m and scale factors or source/target dimensions m → scaled mesh, validation dict</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/hull_library/rao_database.py">rao_database</a></td><td><code>RAODatabaseEntry [line 38]<br>RAODatabase [line 84]<br>RAODatabase.store(entry) [line 112]<br>RAODatabase.get_by_id(variation_id) [line 116]<br>RAODatabase.query(ranges) [line 135]<br>RAODatabase.list_parameters() [line 160]<br>RAODatabase.save_to_disk(path) [line 180]<br>RAODatabase.load_from_disk(path) [line 226]</code></td><td>variation id, hull parameters, RAOData → in-memory store, inclusive range query, Parquet file</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/hull_library/catalog.py">catalog</a></td><td><code>SeaStateDefinition [line 66]<br>HullVariation [line 87]<br>MotionResponse [line 99]<br>HullCatalogEntry [line 118]<br>HullCatalog [line 146]<br>HullCatalog.list_hulls() [line 172]<br>HullCatalog.get_hull(hull_id) [line 176]<br>HullCatalog.register_hull(profile) [line 189]<br>HullCatalog.generate_mesh(hull_id, config) [line 202]<br>HullCatalog.screen_hull(hull_id, config, representation) [line 222]<br>HullCatalog.compute_motions(hull_id, sea_state, rao_data) [line 269]<br>HullCatalog.compute_accelerations(hull_id, sea_state, rao_data, point, cog) [line 349]</code></td><td>hull profile, sea state Hs m, Tp s, heading deg, RAOData → significant motions, point accelerations m/s²</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic; no vessel data are used.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Lookup target</td><td>L 260 m, B 44 m, T 13 m, Δ 100 000 t</td><td>Synthetic, near FPSO-260</td></tr><tr><td>Lookup refusal target</td><td>L 1000 m, B 44 m, T 13 m</td><td>Synthetic, out of range</td></tr><tr><td>Box mesh</td><td>100 × 20 × 5 m, five quad panels below z = 0</td><td>Synthetic</td></tr><tr><td>Scaling target</td><td>150 × 25 × 7 m; uniform factor 2</td><td>Synthetic</td></tr><tr><td>RAO query</td><td>length_scale 1.0, 1.5, 2.0 stored; range [1.0, 1.5]</td><td>Synthetic</td></tr><tr><td>Sea state</td><td>JONSWAP Hs 4 m, Tp 10 s, γ 3.3, heading 0°</td><td>Synthetic</td></tr><tr><td>RAOs</td><td>1000 frequencies 0.01-10 rad/s; headings 0°, 90°, 180°; heave 1 m/m; pitch 0.01 rad/m (0.573 deg/m); zero phase</td><td>Synthetic</td></tr><tr><td>Point relative to COG</td><td>(30, 0, 0) m</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[L] distance d = √((ΔL/200)² + (ΔB/40)² + (ΔT/12)²) with the package's reference lengths 200, 40 and 12 m; score = e^−d; a best score below <code>MIN_SIMILARITY_SCORE</code> = 0.05 is refused. The reference lengths and the 0.05 threshold are local screening conventions stated in the source, not physical tolerances. Scale factors are target/candidate per axis; displacement ratio is target/candidate and does not enter the score. [M] Parametric scaling multiplies x, y and z by sx, sy, sz and recomputes normals and areas; validation requires each dimension within 1 % of target, panel areas above 1e-4 m² and normals with dot(n, centre − centroid) &gt; −1e-6, and counts panels with edge ratio above 10. [R] Query bounds are inclusive; reversed or NaN bounds raise. [C] The JONSWAP spectrum is sampled on the response grid 0.02-8 rad/s, 400 points, and rescaled so 4√m0 = Hs; the response spectrum is |RAO|² S(ω), the RAO is linear-interpolated with zero outside its range and the significant amplitude is 2√m0. Point acceleration is (heave − pitch·dx + roll·dy) ω² for the vertical axis, with deg/m rotations converted to rad/m.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] Target (260, 44, 13) m. FPSO-260 (260, 46, 14): d = √(0 + 0.05² + (1/12)²) = 0.097183, score = 0.907390. LNGC-250 (250, 43, 11.5): d = √(0.05² + 0.025² + 0.125²) = 0.136931, score = 0.872031. LNGC-300 (300, 50, 13): d = √(0.2² + 0.15²) = 0.25, score = 0.778801. FPSO-260 factors 1, 44/46 = 0.956522, 13/14 = 0.928571; displacement ratio 100 000/110 000 = 0.909091. Target (1000, 44, 13) against FPSO-320 (320, 60, 18): d = √(3.4² + 0.4² + (5/12)²) = 3.448710, score = 0.031785 &lt; 0.05, refused.</p><p>[H2] Factors 150/100 = 1.5, 25/20 = 1.25, 7/5 = 1.4. Areas: bottom 100 × 20 = 2000 → 150 × 25 = 3750 m²; side 100 × 5 = 500 → 150 × 7 = 1050 m²; end 20 × 5 = 100 → 25 × 7 = 175 m²; total 3200 → 6200 m². Uniform ×2 multiplies the area by 4: 12 800 m². Edge ratios: bottom 150/25 = 6, sides 150/7 = 21.428571, ends 25/7 = 3.571429; two panels exceed 10.</p><p>[H3] Of 1.0, 1.5 and 2.0, the inclusive range [1.0, 1.5] holds 1.0 and 1.5: v0 and v1.</p><p>[H4] With 4√m0 = Hs on the grid and a unit heave RAO across the whole grid, heave = 2√m0 = Hs/2 = 2 m. A constant pitch RAO of 0.01 rad/m gives 0.01 × 2 = 0.02 rad.</p><p>[H5] The vertical acceleration RAO is −pitch · dx · ω² against heave · ω², so the ratio of significant values is |0.01 × 30| = 0.3 for any spectrum. 0.5729578 deg/m × π/180 = 0.01 rad/m, so the deg/m input must give the same value.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5: relative 1e-12 for closed forms and 1e-9 for spectral ratios. A negative control regenerates a consistent report with a wrong lookup score and requires the hand checks to fail. Two clean builds must give identical bytes, every manifest digest is read back and the reviewed revision must hold the bound source bytes. The F1 and F2 counterexamples are pinned so a fix of either changes the delivered numbers and fails the test until the report is revised.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Similarity score, FPSO-260</td><td>0.907390</td><td>dimensionless</td><td>[L, H1]</td></tr><tr><td>Similarity score, LNGC-250</td><td>0.872031</td><td>dimensionless</td><td>[L, H1]</td></tr><tr><td>Similarity score, LNGC-300</td><td>0.778801</td><td>dimensionless</td><td>[L, H1]</td></tr><tr><td>Displacement ratio, FPSO-260</td><td>0.909091</td><td>dimensionless</td><td>[L, H1]</td></tr><tr><td>Best score, 1000 m target (FPSO-320)</td><td>0.032 (refused)</td><td>dimensionless</td><td>[L, H1]</td></tr><tr><td>Scale factors sx, sy, sz</td><td>1.5, 1.25, 1.4</td><td>dimensionless</td><td>[M, H2]</td></tr><tr><td>Scaled bottom, side, end panel area</td><td>3750, 1050, 175</td><td>m²</td><td>[M, H2]</td></tr><tr><td>Uniform ×2 total area</td><td>12800</td><td>m²</td><td>[M, H2]</td></tr><tr><td>Maximum panel aspect ratio after scaling</td><td>21.428571</td><td>dimensionless</td><td>[M, H2]</td></tr><tr><td>Panels with aspect ratio above 10</td><td>2</td><td>count</td><td>[M, H2]</td></tr><tr><td>Draft read with keel at z = 0</td><td>0</td><td>m</td><td>[M, F1]</td></tr><tr><td>RAO query hits, length_scale in [1.0, 1.5]</td><td>v0, v1</td><td>—</td><td>[R, H3]</td></tr><tr><td>Heave significant amplitude</td><td>2.000000</td><td>m</td><td>[C, H4]</td></tr><tr><td>Pitch significant amplitude</td><td>0.020000</td><td>rad</td><td>[C, H4]</td></tr><tr><td>Vertical acceleration, heave RAO 1 m/m</td><td>2.241431</td><td>m/s²</td><td>[C]</td></tr><tr><td>Vertical acceleration, pitch 0.01 rad/m at 30 m</td><td>0.672429</td><td>m/s²</td><td>[C, H5]</td></tr><tr><td>Same pitch given as 0.573 deg/m</td><td>0.672429</td><td>m/s²</td><td>[C, H5]</td></tr><tr><td>Built-in Cb, BOX-50 / FST-100 / LNGC-250</td><td>0.244 / 0.296 / 0.710</td><td>dimensionless</td><td>[L, F2]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (open, <a href="https://github.com/vamseeachanta/digitalmodel/issues/6746">#6746</a>). <code>validate_scaled_mesh</code> reads draft as |z_min|, which assumes the waterline at z = 0; its docstring does not say so. The same 100 × 20 × 5 m box with its keel at z = 0 reads draft 0 m and fails the bounding-box check. The docstring also states a positive normal dot product, while the code accepts values above −1e-6.</p><p>F2 (open, <a href="https://github.com/vamseeachanta/digitalmodel/issues/6747">#6747</a>). The built-in fallback hulls carry displacements with no source. With 1.025 t/m³ they imply Cb = Δ/(1.025 L B T) of 0.244 for BOX-50, 0.296 and 0.297 for the FST tankers and 0.710 to 0.621 for the LNG carriers and FPSOs. A box hull with Cb 0.244 is not consistent with its name. The similarity score does not use displacement, but <code>displacement_ratio</code> against a built-in hull is not established until the values are sourced.</p><p>F3 (open, <a href="https://github.com/vamseeachanta/digitalmodel/issues/6748">#6748</a>). <code>HullLookup.get_hull_form</code> and the module-level <code>get_hull_form</code> raise <code>ValueError</code> when the best score is below 0.05, as H1 shows, but their docstrings list only missing or invalid dimensions.</p><p>Observation (no fault). Catalog candidates are scored on length between perpendiculars and panel-catalog candidates on length overall, as <code>closest_hull</code> documents; a target length should use the supplied catalog's convention.</p><p>NOT_EVALUATED: diffraction RAOs for any hull, mesh convergence, generated hull surface fidelity, panel normals on curved hulls, built-in hull provenance, motion criteria and physical validation. The 2√m0 significant amplitude is the package's narrow-band convention; its accuracy for broad spectra is not established here.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>F1 to F3 should be resolved in their issues, each with a test that fails on the reviewed revision; F2 needs a cited source or a stated Cb for each built-in hull. A diffraction run of the scaled box against an analytic or published box-barge RAO would be the next validation case for the scale → RAO → motion chain.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[L] <a href="../../../../src/digitalmodel/hydrodynamics/hull_library/lookup.py">src/digitalmodel/hydrodynamics/hull_library/lookup.py</a>: nearest-hull lookup, built-in hulls, score threshold.</li><li>[M] <a href="../../../../src/digitalmodel/hydrodynamics/hull_library/mesh_scaler.py">src/digitalmodel/hydrodynamics/hull_library/mesh_scaler.py</a>: uniform, parametric and target scaling and validation.</li><li>[R] <a href="../../../../src/digitalmodel/hydrodynamics/hull_library/rao_database.py">src/digitalmodel/hydrodynamics/hull_library/rao_database.py</a>: RAO store and inclusive range query.</li><li>[C] <a href="../../../../src/digitalmodel/hydrodynamics/hull_library/catalog.py">src/digitalmodel/hydrodynamics/hull_library/catalog.py</a>: spectral motions and point accelerations; response grid from <code>hydrodynamics/wave_spectra.py</code> (RESPONSE_FREQ_MAX 8 rad/s, RESPONSE_N_POINTS 400).</li><li>[A] <a href="../../../../src/digitalmodel/hydrodynamics/hull_library/docs/agent-pack.md">src/digitalmodel/hydrodynamics/hull_library/docs/agent-pack.md</a>: module knowledge pack.</li><li>[W] <a href="../../../../src/digitalmodel/hydrodynamics/hull_library/docs/worked-panel-scaling.md">src/digitalmodel/hydrodynamics/hull_library/docs/worked-panel-scaling.md</a>: worked panel-scaling example.</li><li>[Q] <a href="../../../../tests/reporting/test_hull_library_module_report.py">tests/reporting/test_hull_library_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H5]: hand calculations in section 5. Block coefficient Cb = ∇/(L B T) and significant amplitude 2√m0 are textbook definitions used as stated; no standard clause is cited.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/hydrodynamics/hull_library/__init__.py">src/digitalmodel/hydrodynamics/hull_library/__init__.py</a>; SHA-256: <code>f684af1e6515b36a497caeb8acc00b20820936737455081ecf1be364a9a1d2d2</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/hull_library/lookup.py">src/digitalmodel/hydrodynamics/hull_library/lookup.py</a>; SHA-256: <code>a0dc7e29da1808dad6ed62af7f5427bb34ab75edc3d801f7f85501edeed55420</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/hull_library/mesh_scaler.py">src/digitalmodel/hydrodynamics/hull_library/mesh_scaler.py</a>; SHA-256: <code>2ddad2b9441ccb4868e41d0feed6abc9a1521185bf71315b4ef5dcfa605b935d</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/hull_library/rao_database.py">src/digitalmodel/hydrodynamics/hull_library/rao_database.py</a>; SHA-256: <code>3ef9549cd84bb40ebdc2e6741e746289c17f8f6d4de536af15e7c0e1e6c031a9</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/hull_library/catalog.py">src/digitalmodel/hydrodynamics/hull_library/catalog.py</a>; SHA-256: <code>d56879669aa62138339c40fce9ab3b121d21515f60819df3437c6534e2dd60d6</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/hull_library/docs/agent-pack.md">src/digitalmodel/hydrodynamics/hull_library/docs/agent-pack.md</a>; SHA-256: <code>0b30f2f850e1387af1e935342a74191882a595426171fb3331bbee5f63ffc4c4</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/hull_library/docs/worked-panel-scaling.md">src/digitalmodel/hydrodynamics/hull_library/docs/worked-panel-scaling.md</a>; SHA-256: <code>699774a1627a21a30b9bb6546199d07b69447ccd7ab204de1a14bd341f71cc7a</code></li><li><a href="../../../../tests/reporting/test_hull_library_module_report.py">tests/reporting/test_hull_library_module_report.py</a>; SHA-256: <code>a72234f2e5a3ff6ed77481c25a4286ebf800397c353cc1b5a7d767e65837e5a9</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;acc_vertical_m_s2&quot;: {
+    &quot;heave&quot;: 2.241430711497,
+    &quot;pitch_deg&quot;: 0.672429213449,
+    &quot;pitch_rad&quot;: 0.672429213449
+  },
+  &quot;box_areas_m2&quot;: {
+    &quot;scaled&quot;: [
+      3750.0,
+      1050.0,
+      1050.0,
+      175.0,
+      175.0
+    ],
+    &quot;source&quot;: [
+      2000.0,
+      500.0,
+      500.0,
+      100.0,
+      100.0
+    ],
+    &quot;uniform&quot;: 12800.0
+  },
+  &quot;builtin_cb&quot;: {
+    &quot;BOX-50&quot;: 0.2439024390244,
+    &quot;FPSO-260&quot;: 0.6409285306422,
+    &quot;FPSO-320&quot;: 0.6210478771454,
+    &quot;FST-100&quot;: 0.2956393200296,
+    &quot;FST-150&quot;: 0.2973286875726,
+    &quot;LNGC-250&quot;: 0.7102517941256,
+    &quot;LNGC-300&quot;: 0.650406504065,
+    &quot;SEMI-100&quot;: 0.2771618625277
+  },
+  &quot;inputs&quot;: {
+    &quot;box_source_m&quot;: {
+      &quot;beam&quot;: 20.0,
+      &quot;draft&quot;: 5.0,
+      &quot;length&quot;: 100.0
+    },
+    &quot;box_target_m&quot;: {
+      &quot;beam&quot;: 25.0,
+      &quot;draft&quot;: 7.0,
+      &quot;length&quot;: 150.0
+    },
+    &quot;lookup_refused_m&quot;: {
+      &quot;beam&quot;: 44.0,
+      &quot;draft&quot;: 13.0,
+      &quot;loa&quot;: 1000.0
+    },
+    &quot;lookup_target_m&quot;: {
+      &quot;beam&quot;: 44.0,
+      &quot;displacement_t&quot;: 100000.0,
+      &quot;draft&quot;: 13.0,
+      &quot;loa&quot;: 260.0
+    },
+    &quot;rao&quot;: {
+      &quot;freq_rad_s&quot;: [
+        0.01,
+        10.0,
+        1000
+      ],
+      &quot;headings_deg&quot;: [
+        0.0,
+        90.0,
+        180.0
+      ],
+      &quot;heave_m_per_m&quot;: 1.0,
+      &quot;pitch_deg_per_m&quot;: 0.5729577951308,
+      &quot;pitch_rad_per_m&quot;: 0.01,
+      &quot;point_minus_cog_m&quot;: [
+        30.0,
+        0.0,
+        0.0
+      ]
+    },
+    &quot;rao_query&quot;: {
+      &quot;range&quot;: [
+        1.0,
+        1.5
+      ],
+      &quot;stored_length_scale&quot;: [
+        1.0,
+        1.5,
+        2.0
+      ]
+    },
+    &quot;sea_state&quot;: {
+      &quot;gamma&quot;: 3.3,
+      &quot;heading_deg&quot;: 0.0,
+      &quot;hs_m&quot;: 4.0,
+      &quot;tp_s&quot;: 10.0
+    },
+    &quot;uniform_factor&quot;: 2.0
+  },
+  &quot;keel_at_zero&quot;: {
+    &quot;bounding_box_ok&quot;: false,
+    &quot;draft_m&quot;: 0.0
+  },
+  &quot;lookup&quot;: [
+    {
+      &quot;displacement_ratio&quot;: 0.9090909090909,
+      &quot;factors&quot;: {
+        &quot;beam&quot;: 0.9565217391304,
+        &quot;draft&quot;: 0.9285714285714,
+        &quot;loa&quot;: 1.0
+      },
+      &quot;hull_id&quot;: &quot;FPSO-260&quot;,
+      &quot;score&quot;: 0.9073903636188,
+      &quot;source&quot;: &quot;builtin&quot;
+    },
+    {
+      &quot;displacement_ratio&quot;: 1.111111111111,
+      &quot;factors&quot;: {
+        &quot;beam&quot;: 1.023255813953,
+        &quot;draft&quot;: 1.130434782609,
+        &quot;loa&quot;: 1.04
+      },
+      &quot;hull_id&quot;: &quot;LNGC-250&quot;,
+      &quot;score&quot;: 0.8720307086284,
+      &quot;source&quot;: &quot;builtin&quot;
+    },
+    {
+      &quot;displacement_ratio&quot;: 0.7692307692308,
+      &quot;factors&quot;: {
+        &quot;beam&quot;: 0.88,
+        &quot;draft&quot;: 1.0,
+        &quot;loa&quot;: 0.8666666666667
+      },
+      &quot;hull_id&quot;: &quot;LNGC-300&quot;,
+      &quot;score&quot;: 0.7788007830714,
+      &quot;source&quot;: &quot;builtin&quot;
+    }
+  ],
+  &quot;lookup_refused&quot;: &quot;no similar hull: the nearest is &#x27;FPSO-320&#x27; with score 0.032 (minimum 0.05)&quot;,
+  &quot;motions&quot;: {
+    &quot;heave_sig&quot;: 2.0,
+    &quot;pitch_sig&quot;: 0.02,
+    &quot;roll_sig&quot;: 0.0,
+    &quot;surge_sig&quot;: 0.0,
+    &quot;sway_sig&quot;: 0.0,
+    &quot;yaw_sig&quot;: 0.0
+  },
+  &quot;rao_query_hits&quot;: [
+    &quot;v0&quot;,
+    &quot;v1&quot;
+  ],
+  &quot;scale_factors&quot;: [
+    1.5,
+    1.25,
+    1.4
+  ],
+  &quot;validation&quot;: {
+    &quot;actual_dims&quot;: {
+      &quot;beam_m&quot;: 25.0,
+      &quot;draft_m&quot;: 7.0,
+      &quot;length_m&quot;: 150.0
+    },
+    &quot;bounding_box_ok&quot;: true,
+    &quot;degenerate_count&quot;: 0,
+    &quot;high_aspect_panels&quot;: 2,
+    &quot;max_aspect_ratio&quot;: 21.42857142857,
+    &quot;no_degenerate_panels&quot;: true,
+    &quot;normals_consistent&quot;: true
+  }
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #3317: API inventory of the lookup, mesh-scaler, RAO-database and catalog motion modules; lookup scores, box-mesh scaling, inclusive RAO queries and spectral heave, pitch and point-acceleration values checked by hand; findings F1 to F3 filed as #6746, #6747 and #6748; no code changed.&quot;,
+    &quot;date&quot;: &quot;2026-12-24&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "acc_vertical_m_s2": {
+    "heave": 2.241430711497,
+    "pitch_deg": 0.672429213449,
+    "pitch_rad": 0.672429213449
+  },
+  "box_areas_m2": {
+    "scaled": [
+      3750.0,
+      1050.0,
+      1050.0,
+      175.0,
+      175.0
+    ],
+    "source": [
+      2000.0,
+      500.0,
+      500.0,
+      100.0,
+      100.0
+    ],
+    "uniform": 12800.0
+  },
+  "builtin_cb": {
+    "BOX-50": 0.2439024390244,
+    "FPSO-260": 0.6409285306422,
+    "FPSO-320": 0.6210478771454,
+    "FST-100": 0.2956393200296,
+    "FST-150": 0.2973286875726,
+    "LNGC-250": 0.7102517941256,
+    "LNGC-300": 0.650406504065,
+    "SEMI-100": 0.2771618625277
+  },
+  "inputs": {
+    "box_source_m": {
+      "beam": 20.0,
+      "draft": 5.0,
+      "length": 100.0
+    },
+    "box_target_m": {
+      "beam": 25.0,
+      "draft": 7.0,
+      "length": 150.0
+    },
+    "lookup_refused_m": {
+      "beam": 44.0,
+      "draft": 13.0,
+      "loa": 1000.0
+    },
+    "lookup_target_m": {
+      "beam": 44.0,
+      "displacement_t": 100000.0,
+      "draft": 13.0,
+      "loa": 260.0
+    },
+    "rao": {
+      "freq_rad_s": [
+        0.01,
+        10.0,
+        1000
+      ],
+      "headings_deg": [
+        0.0,
+        90.0,
+        180.0
+      ],
+      "heave_m_per_m": 1.0,
+      "pitch_deg_per_m": 0.5729577951308,
+      "pitch_rad_per_m": 0.01,
+      "point_minus_cog_m": [
+        30.0,
+        0.0,
+        0.0
+      ]
+    },
+    "rao_query": {
+      "range": [
+        1.0,
+        1.5
+      ],
+      "stored_length_scale": [
+        1.0,
+        1.5,
+        2.0
+      ]
+    },
+    "sea_state": {
+      "gamma": 3.3,
+      "heading_deg": 0.0,
+      "hs_m": 4.0,
+      "tp_s": 10.0
+    },
+    "uniform_factor": 2.0
+  },
+  "keel_at_zero": {
+    "bounding_box_ok": false,
+    "draft_m": 0.0
+  },
+  "lookup": [
+    {
+      "displacement_ratio": 0.9090909090909,
+      "factors": {
+        "beam": 0.9565217391304,
+        "draft": 0.9285714285714,
+        "loa": 1.0
+      },
+      "hull_id": "FPSO-260",
+      "score": 0.9073903636188,
+      "source": "builtin"
+    },
+    {
+      "displacement_ratio": 1.111111111111,
+      "factors": {
+        "beam": 1.023255813953,
+        "draft": 1.130434782609,
+        "loa": 1.04
+      },
+      "hull_id": "LNGC-250",
+      "score": 0.8720307086284,
+      "source": "builtin"
+    },
+    {
+      "displacement_ratio": 0.7692307692308,
+      "factors": {
+        "beam": 0.88,
+        "draft": 1.0,
+        "loa": 0.8666666666667
+      },
+      "hull_id": "LNGC-300",
+      "score": 0.7788007830714,
+      "source": "builtin"
+    }
+  ],
+  "lookup_refused": "no similar hull: the nearest is 'FPSO-320' with score 0.032 (minimum 0.05)",
+  "motions": {
+    "heave_sig": 2.0,
+    "pitch_sig": 0.02,
+    "roll_sig": 0.0,
+    "surge_sig": 0.0,
+    "sway_sig": 0.0,
+    "yaw_sig": 0.0
+  },
+  "rao_query_hits": [
+    "v0",
+    "v1"
+  ],
+  "scale_factors": [
+    1.5,
+    1.25,
+    1.4
+  ],
+  "validation": {
+    "actual_dims": {
+      "beam_m": 25.0,
+      "draft_m": 7.0,
+      "length_m": 150.0
+    },
+    "bounding_box_ok": true,
+    "degenerate_count": 0,
+    "high_aspect_panels": 2,
+    "max_aspect_ratio": 21.42857142857,
+    "no_degenerate_panels": true,
+    "normals_consistent": true
+  }
+}
+</script>
+</main></body></html>

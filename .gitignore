@@ -488,6 +488,15 @@ docs/reports/*
 !/docs/reports/modules/parametric_hull_analysis/manifest.json
 !/docs/reports/modules/parametric_hull_analysis/README.md
 
+# Retain the deterministic hull_library module report deliverables (#3317).
+!/docs/reports/modules/hull_library/
+/docs/reports/modules/hull_library/*
+!/docs/reports/modules/hull_library/index.html
+!/docs/reports/modules/hull_library/changes.json
+!/docs/reports/modules/hull_library/results.json
+!/docs/reports/modules/hull_library/manifest.json
+!/docs/reports/modules/hull_library/README.md
+
 # Retain the deterministic structural_analysis_buckling module report deliverables (#3311).
 !/docs/reports/modules/structural_analysis_buckling/
 /docs/reports/modules/structural_analysis_buckling/*
@@ -918,6 +927,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_vertical_riser_module_report.py
 !/scripts/reports/build_structural_analysis_buckling_module_report.py
 !/scripts/reports/build_parametric_hull_analysis_module_report.py
+!/scripts/reports/build_hull_library_module_report.py
 !/scripts/reports/build_pipe_capacity_module_report.py
 !/scripts/reports/build_fatigue_apps_module_report.py
 !/scripts/reports/module_report_kit.py
