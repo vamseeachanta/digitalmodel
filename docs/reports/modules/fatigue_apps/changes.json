@@ -3,5 +3,10 @@
     "change": "Initial module report for #3322: public API inventory, a synthetic load-scaling to damage chain checked against hand calculations, review fix F1 (no invented tension-stress table) and open findings F2 and F3.",
     "date": "2026-12-22",
     "revision": "A"
+  },
+  {
+    "change": "Finding F2 corrected (#6749): the batch-processor converters need an explicit tension-stress table and refuse tension ranges outside it instead of clamping. F3 stays open.",
+    "date": "2026-12-24",
+    "revision": "B"
   }
 ]

@@ -45,6 +45,8 @@ def assert_hand_values(data):
     assert data["miner_damage"] == pytest.approx(1.93536e-7, **EXACT)
     # F1: a missing lookup table is refused.
     assert data["f1_refused"] == ["missing lookup table"]
+    # F2 (#6749): the batch converter needs a table and refuses 251 kN on a 25-250 kN table.
+    assert data["f2_refused"] == ["no lookup table", "tension range above the table"]
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -94,3 +96,14 @@ def test_existing_scratch_files_survive_and_do_not_feed_the_run(tmp_path):
     data = builder().calculate(scratch)
     assert {p.name: p.read_bytes() for p in scratch.iterdir() if p.is_file()} == before
     assert_hand_values(data)
+
+
+def test_page_records_f2_as_corrected_not_open():
+    """The page must describe the converters it binds: F2 was corrected in #6749."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "F2 (corrected)" in page
+    assert "F2 (open)" not in page
+    assert "open findings F2" not in page.lower()
+    assert "F2 should be closed" not in page
+    history = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert [row["revision"] for row in history] == ["A", "B"]
