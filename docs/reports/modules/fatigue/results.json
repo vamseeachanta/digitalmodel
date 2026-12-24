@@ -3,7 +3,7 @@
   "allowable_cycles_200_MPa": 125000.0,
   "cap_probe": {
     "forward_cycles": 10000000.0,
-    "inverse_stress_at_A_over_S_m_MPa": 10.0
+    "inverse_stress_at_A_over_S_m_MPa": 0.0
   },
   "goodman_equivalent_amplitude_MPa": 62.5,
   "inputs": {

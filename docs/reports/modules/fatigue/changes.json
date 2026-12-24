@@ -8,5 +8,10 @@
     "change": "Reviewed source revision moved to d7a3b44 (#5932), the commit whose sn_curves.py and damage_accumulation.py the manifest binds; revision A named 7b434eb, which predates the refusal of zero, negative or NaN allowable cycles (#5921). No result changed.",
     "date": "2026-12-23",
     "revision": "B"
+  },
+  {
+    "change": "F1 closed (#6738): cutoff_cycles stays a cycle cap and get_stress_range now inverts it, so the cap probe inverse at 10⁹ cycles changes from 10.000 MPa to 0.000 MPa (the fatigue limit). Reviewed source revision moved to the fix commit. No other result changed.",
+    "date": "2026-12-24",
+    "revision": "C"
   }
 ]

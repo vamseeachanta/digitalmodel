@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="d7a3b448f1e0888bf31b19c89fe1602523da9d18",
+    reviewed_revision="3bc1904b2a93867095a361955446c58befb87517",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -33,10 +33,15 @@ SPEC = kit.ReportSpec(
               "Reviewed source revision moved to d7a3b44 (#5932), the commit whose "
               "sn_curves.py and damage_accumulation.py the manifest binds; revision A named "
               "7b434eb, which predates the refusal of zero, negative or NaN allowable cycles "
-              "(#5921). No result changed."}],
+              "(#5921). No result changed."},
+             {"revision": "C", "date": "2026-12-24", "change":
+              "F1 closed (#6738): cutoff_cycles stays a cycle cap and get_stress_range "
+              "now inverts it, so the cap probe inverse at 10⁹ cycles changes from "
+              "10.000 MPa to 0.000 MPa (the fatigue limit). Reviewed source revision "
+              "moved to the fix commit. No other result changed."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
-                  "independent hand calculations and records open finding F1. All inputs are\n"
+                  "independent hand calculations and records finding F1, closed by #6738. All inputs are\n"
                   "synthetic; standard curve values and physical validation are `NOT_EVALUATED`."),
 )
 # Synthetic inputs, chosen so every hand value is a short closed form.
@@ -111,7 +116,7 @@ def sections(data):
         ("frequency_domain", "frequency Hz and one-sided PSD MPa²/Hz → moments, rate Hz, damage 1/s, life s"),
     ])
     return [
-        f"<p>The public functions of <code>structural/fatigue</code> reproduce independent hand values for every number in this report: a synthetic power-law S-N curve [H1], ASTM E1049 rainflow counting of a seven-point history [H2], Palmgren-Miner damage {data['miner_damage']:.6e} [H3], the Goodman mean-stress correction [H4] and the closed-form narrow-band (Rayleigh) damage rate {nb['damage_rate_per_s']:.6e} 1/s [H5]. One open finding (F1, section 8): with the default cycle cap the single-slope forward and inverse curve functions disagree. Standard S-N tables, thickness rules and physical validation are NOT_EVALUATED.</p>",
+        f"<p>The public functions of <code>structural/fatigue</code> reproduce independent hand values for every number in this report: a synthetic power-law S-N curve [H1], ASTM E1049 rainflow counting of a seven-point history [H2], Palmgren-Miner damage {data['miner_damage']:.6e} [H3], the Goodman mean-stress correction [H4] and the closed-form narrow-band (Rayleigh) damage rate {nb['damage_rate_per_s']:.6e} 1/s [H5]. Finding F1 (section 8), closed by #6738: the single-slope inverse now honours the default cycle cap. Standard S-N tables, thickness rules and physical validation are NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package supplies S-N curve models and libraries, rainflow counting, linear and nonlinear damage accumulation and frequency-domain damage methods. Report scope is the four calculation modules below; the plotting, sweep, worked-example, reliability and report-writer modules are listed in the knowledge pack [A] and are not exercised here. Value checks of the rainflow and spectral methods against published examples are in the module test suite (#4813, #4970).</p>{inventory}",
         "<p>All inputs are synthetic and chosen so every result is a short closed form. No standard curve, no measured history and no licensed table is used.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -130,9 +135,9 @@ def sections(data):
         "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H5. Tolerance is relative 1e-12 for closed forms and 1e-6 for the spectral moments, which use trapezoidal quadrature of f² over 2001 points (relative error below 1e-7). A negative control regenerates a consistent report with a wrong damage value and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        f"<p>F1 (open, not changed). <code>PowerLawSNCurve</code> with one slope caps allowable cycles at <code>cutoff_cycles</code> (default 10⁷) even with no fatigue limit: at 10 MPa the forward call returns {cap['forward_cycles']:.0f} cycles, not A S^−m = 10⁹. The inverse <code>get_stress_range(10⁹)</code> returns {cap['inverse_stress_at_A_over_S_m_MPa']:.3f} MPa, so the two directions disagree. The cap overstates damage of small ranges by up to A S^−m / cutoff. The frequency-domain module treats the cap as intended (<code>_capped_single_slope</code>), so a change alters published damage values and needs a decision on the cut-off meaning: an infinite-life threshold at the cap stress, or a cycle cap with a matching inverse. Until then callers should pass <code>cutoff_cycles=math.inf</code> or an explicit fatigue limit, as this report does.</p>"
+        f"<p>F1 (closed by #6738). <code>PowerLawSNCurve</code> with one slope caps allowable cycles at <code>cutoff_cycles</code> (default 10⁷) above the fatigue limit: at 10 MPa the forward call returns {cap['forward_cycles']:.0f} cycles, not A S^−m = 10⁹. <code>cutoff_cycles</code> keeps this cycle-cap meaning, which the frequency-domain module also uses (<code>_capped_single_slope</code>), so no damage value changes. The inverse <code>get_stress_range(N)</code> returns the largest range whose allowable life reaches N; past the cap only ranges at or below the fatigue limit qualify, so <code>get_stress_range(10⁹)</code> returns {cap['inverse_stress_at_A_over_S_m_MPa']:.3f} MPa (the fatigue limit; 10.000 MPa before #6738). The cap still gives small ranges up to A S^−m / cutoff times the damage of the uncapped curve; callers wanting the uncapped line pass <code>cutoff_cycles=math.inf</code> or an explicit fatigue limit, as this report does.</p>"
         "<p>NOT_EVALUATED: standard S-N curve values (DNV-RP-C203, API RP 2A, BS 7608) against licensed tables; thickness and mean-stress rules against a standard; nonlinear damage methods; Dirlik and Tovo-Benasciutti against published examples (covered by #4813, not repeated here); physical validation against test data.</p>",
-        "<p>A decision on F1 should precede any change to the single-slope cap; a regression test of both directions should then pin the chosen meaning. Standard-curve qualification should cite edition and table for each curve before a design use.</p>",
+        "<p>Whether the standards behind the named single-slope curves intend a cycle cap or an infinite-life threshold at the cap stress is not established; DNV-RP-C203 and API RP 2A were not checked for this report. Standard-curve qualification should cite edition and table for each curve before a design use.</p>",
         f"<ul><li>[S] {kit.source_link(PACKAGE + '/sn_curves.py')}: S-N curves and mean-stress corrections.</li>"
         f"<li>[R] {kit.source_link(PACKAGE + '/rainflow.py')}: rainflow counting; ASTM E1049-85 (reapproved 2017), Standard Practices for Cycle Counting in Fatigue Analysis, section 5.4.4.</li>"
         f"<li>[D] {kit.source_link(PACKAGE + '/damage_accumulation.py')}: Palmgren-Miner accumulation.</li>"
