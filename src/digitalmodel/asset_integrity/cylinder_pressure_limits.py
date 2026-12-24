@@ -46,14 +46,18 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.ansys.pressure_vessel import ASMEThicknessCalc
+from digitalmodel.common.validate import real
 from digitalmodel.units import ureg
 
 
-def _finite(name: str, value: float, *, positive: bool) -> None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f'{name} must be a finite number')
-    if not math.isfinite(value) or value < 0 or (positive and value == 0):
+def _finite(name: str, value: float, *, positive: bool) -> float:
+    try:
+        number = real(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f'{name} must be a finite number') from exc
+    if not math.isfinite(number) or number < 0 or (positive and number == 0):
         raise ValueError(f'{name} must be finite and ' + ('positive' if positive else 'nonnegative'))
+    return number
 
 
 @dataclass(frozen=True)
@@ -71,9 +75,9 @@ class CylinderPressureInputs:
     def __post_init__(self) -> None:
         for name in ('inner_radius_m', 'wall_thickness_m', 'allowable_stress_pa',
                      'joint_efficiency_ratio', 'longitudinal_pressure_coefficient_ratio'):
-            _finite(name, getattr(self, name), positive=True)
+            object.__setattr__(self, name, _finite(name, getattr(self, name), positive=True))
         for name in ('pressure_pa', 'supplemental_thickness_m'):
-            _finite(name, getattr(self, name), positive=False)
+            object.__setattr__(self, name, _finite(name, getattr(self, name), positive=False))
         if self.joint_efficiency_ratio > 1:
             raise ValueError('joint_efficiency_ratio must not exceed 1')
         if self.supplemental_thickness_m >= self.wall_thickness_m:

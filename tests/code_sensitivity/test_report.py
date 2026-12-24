@@ -5,7 +5,9 @@ import sys
 
 import pytest
 from digitalmodel.code_sensitivity import code_sensitivity
-from digitalmodel.code_sensitivity.report import InputReference, input_assessments, render_report, write_report
+from digitalmodel.code_sensitivity.report import (
+    InputReference, fmt_number, input_assessments, render_report, write_report,
+)
 
 N001 = "DNVGL-ST-N001 (2016-06)"
 INPUTS = dict(gross_mass_t=40., plate_thickness_mm=50., pin_diameter_mm=80.,
@@ -31,7 +33,10 @@ def test_worked_example_and_blank_signoff(tmp_path):
     for row in result["codes"]:
         assert row["basis"] in appendix
         for step in row["steps"].values():
-            assert repr(step["value"]) in appendix
+            assert f"<td>{fmt_number(step['value'])}</td>" in appendix
+    # r2 printed raw floats such as 2.294427190999916 and 1260.4665216477138
+    assert "2.294427190999916" not in doc and "1260.4665216477138" not in doc
+    assert "<td>1260.5</td>" in appendix
     path = write_report(result, tmp_path / "report.html")
     assert path.read_text(encoding="utf-8") == doc
     assert b'\r' not in path.read_bytes()
@@ -116,6 +121,17 @@ def test_invalid_reference_is_rejected(kwargs):
 def test_unknown_reference_is_rejected():
     with pytest.raises(ValueError, match="unknown inputs"):
         input_assessments(case(), {"typo": InputReference((1,), "Synthetic")})
+
+
+@pytest.mark.parametrize("value, text", [
+    (2.294427190999916, "2.2944"), (1260.4665216477138, "1260.5"), (0.8636642333989586, "0.86366"),
+    (2064417.6987599614, "2064418"), (40.0, "40"), (0.0222, "0.0222"), (-0.0012345678, "-0.0012346"),
+    (0.0, "0"), (3, "3"), (None, "not established"), (True, "True"), ("bulk", "bulk"),
+    (float("inf"), "inf"), (99999.6, "100000"),
+])
+def test_number_style_is_five_significant_figures_without_exponent(value, text):
+    assert fmt_number(value) == text
+    assert "e+" not in fmt_number(value) and "e-" not in fmt_number(value)
 
 
 def test_metre_thickness_is_not_rounded_to_millimetre_precision():
