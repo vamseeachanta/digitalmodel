@@ -8,6 +8,7 @@ import hashlib
 import importlib
 import json
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -352,7 +353,9 @@ def test_basis_and_derivation_name_the_checked_edition_and_current_combined_term
     assert "F101 (2013)" in factors and "DNV-OS-F101 (2013)" in factors
     assert "2021" not in factors
     text = (adapter.DATA / "wall_basis_derivation.md").read_text(encoding="utf-8")
-    assert "F101 (2021)" not in text and "EDITION_FACTORS[2021]" not in text
+    assert "F101 (2021)" not in text
+    # EDITION_FACTORS[2021] may appear only as the original October lookup.
+    assert [line for line in text.splitlines() if "EDITION_FACTORS[2021]" in line and "original" not in line] == []
     assert "EDITION_FACTORS[2013]" in text and "DNV-OS-F101 (2013)" in text
     assert "abs(n)/Pcd" not in text
     assert "combined max(max(n, 0), Ge*external)/Pcd" in text
@@ -364,15 +367,88 @@ def test_basis_and_derivation_name_the_checked_edition_and_current_combined_term
     assert empty == pytest.approx(0.340498, abs=5e-7)
 
 
-def test_basis_references_pin_the_bytes_of_their_revision(adapter):
-    """Each pinned revision holds the recorded digest, when history is available."""
+def _show_pinned(adapter, revision, path):
+    """Bytes of path at revision. Skip only when the revision itself is absent
+    (shallow or exported checkout); a bad path at a present revision fails."""
     import subprocess
 
+    try:
+        present = subprocess.run(["git", "cat-file", "-e", f"{revision}^{{commit}}"],
+                                 cwd=adapter.ROOT, capture_output=True).returncode == 0
+    except OSError:
+        present = False
+    if not present:
+        pytest.skip("Pinned revision not in this checkout's history")
+    shown = subprocess.run(["git", "show", f"{revision}:{path}"], cwd=adapter.ROOT, capture_output=True)
+    assert shown.returncode == 0, f"{path} is not at {revision}: {shown.stderr.decode()}"
+    return shown.stdout
+
+
+def test_basis_references_pin_the_bytes_of_their_revision(adapter):
+    """Each pinned revision holds the recorded digest, when history is available."""
     for reference in adapter.load_basis()["references"].values():
-        try:
-            data = subprocess.run(["git", "show", f'{reference["revision"]}:{reference["path"]}'],
-                                  cwd=adapter.ROOT, capture_output=True, check=True).stdout
-        except (OSError, subprocess.CalledProcessError):
-            pytest.skip("Pinned revision not in this checkout's history")
+        data = _show_pinned(adapter, reference["revision"], reference["path"])
         assert hashlib.sha256(data).hexdigest() == reference["sha256"], reference["path"]
     assert "sources digests" in adapter.load_basis()["references_scope"]
+
+
+def _reference_tables(text):
+    """Rows of the two reference tables: {label: (path, [lookups], cell)}."""
+    tables, current = [], None
+    for line in text.split("## Versioned repository references", 1)[1].split("\n## ", 1)[0].splitlines():
+        if line.startswith("| ") and not line.startswith("| ---"):
+            label, cell = [c.strip() for c in line.strip("|").split("|")]
+            if label == "Reference":
+                current = {}
+                tables.append(current)
+                continue
+            names = re.findall(r"`([^`]+)`", cell)
+            current[label] = (names[0], [n for n in names[1:] if "*" not in n], cell)
+    return tables
+
+
+def _lookup_present(source, name):
+    match = re.fullmatch(r"(\w+)\[(\d+)\]", name)
+    if match:  # a dict entry: the table and its key line both exist
+        return (re.search(rf"^{match[1]}\b", source, re.M) is not None
+                and re.search(rf"^    {match[2]}:", source, re.M) is not None)
+    return re.search(rf"\b{re.escape(name)}\b", source) is not None
+
+
+def test_october_table_names_only_lookups_at_its_revision(adapter):
+    """Every lookup in the October table exists at the pinned revision; the
+    current F101 lookups do not, so they cannot be attributed to it."""
+    text = (adapter.DATA / "wall_basis_derivation.md").read_text(encoding="utf-8")
+    tables = _reference_tables(text)
+    october = tables[0]
+    revision = "3e6db58adf07aef1e7b9516833c4dd8f171030f1"
+    assert f"`{revision}`" in text
+    by_path = {r["path"]: r for r in adapter.load_basis()["references"].values()}
+    for label, (path, lookups, _) in october.items():
+        if not path.endswith(".py"):
+            continue
+        assert by_path[path]["revision"] == revision, label
+        source = _show_pinned(adapter, revision, path).decode()
+        for name in lookups:
+            assert _lookup_present(source, name), f"{label}: {name} not at {revision}"
+    assert len(tables) == 2, "the current F101 source needs its own table"
+    f101_path, f101_now, _ = tables[1]["F101 (current)"]
+    october_f101 = _show_pinned(adapter, revision, f101_path).decode()
+    assert not _lookup_present(october_f101, "CHECKED_EDITION")
+    assert not _lookup_present(october_f101, "EDITION_FACTORS[2013]")
+    assert "CHECKED_EDITION" in f101_now and "EDITION_FACTORS[2013]" in f101_now
+
+
+def test_current_f101_lookups_are_bound_to_the_manifest_digest(adapter):
+    """The current F101 row cites the source digest the manifest records, and
+    that digest is the working file's."""
+    text = (adapter.DATA / "wall_basis_derivation.md").read_text(encoding="utf-8")
+    path, lookups, cell = _reference_tables(text)[1]["F101 (current)"]
+    digest = re.findall(r"`([0-9a-f]{64})`", cell)
+    source = (adapter.ROOT / path).read_bytes()
+    assert digest == [hashlib.sha256(source).hexdigest()]
+    manifest = json.loads((adapter.DATA / "tab-wt.manifest.json").read_text())
+    assert {"path": path, "sha256": digest[0]} in manifest["sources"]
+    for name in lookups[:-1]:  # the last name is the method holding q_external
+        assert _lookup_present(source.decode(), name), name
+    assert re.search(r"def _check_combined_loading\b[\s\S]*?q_external =", source.decode())

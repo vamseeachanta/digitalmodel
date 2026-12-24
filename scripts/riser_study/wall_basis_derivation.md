@@ -13,11 +13,14 @@ they do not qualify those equations against licensed standards.
 | --- | --- | --- |
 | 1 | 2026-10-25 | Record input provenance, study conventions and independent equations for all code and section maxima; define comparison columns. |
 | 2 | 2026-10-26 | Distinguish W1 hoop from W2 burst in the RP 2RD readback to match the detailed checks. |
+| 3 | 2026-12-23 | Limit the October revision to the original inputs, which used `EDITION_FACTORS[2021]`, and bind the current F101 lookup (`CHECKED_EDITION`, `EDITION_FACTORS[2013]`, #5984 combined term) to the manifest's source digest. |
 
 ## Versioned repository references
 
-All references in this section identify repository revision
-`3e6db58adf07aef1e7b9516833c4dd8f171030f1`. The `references` map in
+The first table records the original inputs of 25 October 2026. Each of its
+entries identifies repository revision
+`3e6db58adf07aef1e7b9516833c4dd8f171030f1`, and each named lookup is present at
+that revision. The second table records the current F101 source. The `references` map in
 [wall_basis.json](wall_basis.json) records revision, path and source-byte SHA-256
 for each reference. They can be read with `git show <revision>:<path>`.
 The regenerated manifest separately hashes the current source bytes, this
@@ -34,12 +37,20 @@ derivation and its executable arithmetic tests.
 | RP 1111 | `src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py`, `EDITION_FACTORS[2015]` and all `_check_*` methods |
 | RP 2RD | `src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py`, `C_A` and all `_check_*` methods |
 | STD 2RD | `src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py`, all `_check_*` methods |
-| F101 | `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`, `CHECKED_EDITION` (2013) and `EDITION_FACTORS[2013]`, all `_check_*` methods and `_solve_collapse_pressure` |
+| F101 | `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`, `EDITION_FACTORS[2021]` (the key the original run used), all `_check_*` methods and `_solve_collapse_pressure` |
 
 These are versioned implementation references, not independent standard examples.
 The revisions and digests in `wall_basis.json` pin the original basis of
-25 October 2026. Later source changes, including the F101 combined term below
-(#5984), are bound by the `sources` digests of `tab-wt.manifest.json`.
+25 October 2026. At that revision the F101 strategy had no `CHECKED_EDITION`
+and was keyed 2007 and 2021 only. The current F101 row runs a later source, bound
+by the `sources` digest of `tab-wt.manifest.json`, not by the October revision:
+
+| Reference | Current source, lookup and SHA-256 |
+| --- | --- |
+| F101 (current) | `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`, `CHECKED_EDITION` (2013), `EDITION_FACTORS[2013]` and `q_external` in `_check_combined_loading`; `9b0d30ae1996532529376304e95dea52e62f0dd21ca4e39533d40cdf8d997fa1` |
+
+The edition key changed on 20 December 2026 (#1588) and the combined term on
+23 December 2026 (#5984).
 The pinned matrix documents the adopted sizing projection; it is not evidence of
 measured geometry or independently validated engineering inputs. No independent
 external matrix source is available. The basis maps every matrix column to its

@@ -2,8 +2,10 @@
 
 DNV-OS-F101 (October 2013) Sec. 5 D605, Eq. 5.28, external overpressure:
     {g M_Sd / M_p + (g S_Sd / S_p)^2}^2 + (g (p_e - p_min) / p_c)^2 <= 1,
-    g = gamma_m gamma_SC, gamma_m 1.15 (Table 5-4), gamma_SC from the row for
-    the other limit states (Table 5-3): 1.04 / 1.14 / 1.26.
+    g = gamma_m gamma_SC, gamma_m 1.15 and gamma_SC from the row for the other
+    limit states, 1.04 / 1.14 / 1.26, as the issue assumes. The table numbers
+    for these factors (Tables 5-2 and 5-3 in the repository's edition audit and
+    pipeline test) are not verified here against the licensed text.
 With no moment and no tension this is p_e <= p_c / (gamma_m gamma_SC), the
 system collapse check (Eq. 5.10) on the same wall.
 
@@ -81,9 +83,11 @@ def test_no_moment_combined_equals_collapse_check(safety_class):
     assert util == pytest.approx(collapse_util, rel=1e-7)
 
 
-def test_moment_cell_fails_as_eq_5_28():
-    # Issue row D/t 30, M/M_p 0.4, p_e 10 MPa: Eq. 5.28 sqrt(UF) 1.0175 (FAIL)
-    # with gamma_SC 1.14 (local buckling row) on every term.
+def test_moment_cell_fails_in_the_rss_screen():
+    # Issue row D/t 30, M/M_p 0.4, p_e 10 MPa: the module's root-sum-square
+    # screen gives 1.0175 (FAIL) with gamma_SC 1.14 on every term. This checks
+    # implementation arithmetic only; it is not a direct Eq. 5.28 result, which
+    # also carries capacity factors and coupled terms (unverified here).
     g = GAMMA_M * 1.14
     util, _ = run(moment=0.4 * M_P).check_combined_loading()
     assert math.sqrt((g * 0.4) ** 2 + (g * 10e6 / P_C) ** 2) == pytest.approx(1.0175, abs=5e-4)
