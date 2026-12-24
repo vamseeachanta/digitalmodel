@@ -602,6 +602,7 @@ flowchart LR
     sp52 --> p52
     ap52_0["docs/api/well/casing-design-explorer.json<br/>committed"]
     sp52 --> ap52_0
+    ap52_0 --> tidy
   end
   subgraph declarations["Capability work declarations: inventory, not proof of execution"]
     c0["ffs-showcase"]
