@@ -214,19 +214,30 @@ def test_modu_example_points_to_section_3_4(rows):
 
 
 def test_bottom_plating_is_compared_bottom_to_bottom(rows):
-    """Point 3: the pre-fix bottom value was 31.68 % below the rule; since #6181 it is the rule."""
+    """Point 3: C304 bottom 5.0 + 0.04, C202 keel 7.0 + 0.05, C402 inner bottom t0 + 0.03.
+
+    The pre-fix bottom value was 10.25 % below C304 (form only); since #6181
+    the code gives the rule values.
+    """
     from digitalmodel.naval_architecture.scantlings import minimum_plate_thickness
 
     row = rows["scantlings.dnv.min_thickness"]
     values = _check_values(row)
-    rule = values["7.0 + 0.05*200/sqrt(1.39)"]
-    old_bottom = values["(5.0 + 0.04*200)*sqrt(235/355)"]
-    assert 100 * (1 - old_bottom / rule) == pytest.approx(31.68, abs=0.005)
-    assert "31.68 %" in row["finding"] and "illustration" in row["finding"]
+    rule_bottom = values["5.0 + 0.04*200/sqrt(1.39)"]
+    rule_keel = values["7.0 + 0.05*200/sqrt(1.39)"]
+    rule_inner = values["7.0 + 0.03*200/sqrt(1.39)"]
+    old_bottom = (5.0 + 0.04 * 200) * math.sqrt(235 / 355)
+    assert old_bottom == pytest.approx(values["(5.0 + 0.04*200)*sqrt(235/355)"], abs=5e-4)
+    exact_rule = 5.0 + 0.04 * 200 / math.sqrt(1.39)
+    assert 100 * (1 - old_bottom / exact_rule) == pytest.approx(10.25, abs=0.005)
+    assert "10.25 %" in row["finding"] and "31.68" not in row["finding"]
+    assert "C202" in row["finding"] and "0.03" in row["finding"]
     bottom = minimum_plate_thickness(200, "bottom", 355)
     keel = minimum_plate_thickness(np.int32(200), "keel", np.int32(355))
-    assert bottom == pytest.approx(rule, abs=5e-4)
-    assert keel == pytest.approx(rule, abs=5e-4)
+    inner = minimum_plate_thickness(200, "inner_bottom", 355)
+    assert bottom == pytest.approx(rule_bottom, abs=5e-4)
+    assert keel == pytest.approx(rule_keel, abs=5e-4)
+    assert inner == pytest.approx(rule_inner, abs=5e-4)
     assert "Fixed under #6181" in row["finding"]
 
 

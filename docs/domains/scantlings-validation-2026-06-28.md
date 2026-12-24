@@ -32,11 +32,13 @@ span (m), `p` = lateral pressure (kN/m²), `σ` = permissible bending stress
   larger.
 - **Min thickness:** L=150, bottom (5.0 + 0.04·L) → 11.0 mm; AH36 (355 MPa) →
   `11.0·√(235/355) = 8.95 mm`.
-  Superseded under #6181 (DNV Rules for Ships, Jan 2011, Pt.3 Ch.1 Sec.6
-  C304): bottom uses (7.0, 0.05) with `a + b·L1/√f1`, f1 from the Sec.2 B203
-  table and L1 ≤ 300 m, so L=150 gives 14.500 mm mild steel and
-  `7.0 + 7.5/√1.39 = 13.361 mm` at 355 MPa; the inner-bottom pair
-  (5.0, 0.04) is now `inner_bottom`.
+  Superseded under #6181 (DNV Rules for Ships, Jan 2011, Pt.3 Ch.1): bottom
+  (C304) keeps (5.0, 0.04) but uses `a + b·L1/√f1`, f1 from the Sec.2 B203
+  table and L1 ≤ 300 m, so L=150 gives 11.000 mm mild steel and
+  `5.0 + 6.0/√1.39 = 10.089 mm` at 355 MPa. The keel (C202) keeps
+  (7.0, 0.05). The new `inner_bottom` (C402) is `t0 + 0.03·L1/√f1` with
+  t0 7.0 by default (hold below a dry cargo hatchway, no ceiling): L=150
+  gives 11.500 mm mild steel.
 
 ## Simplification / scope disclosure
 

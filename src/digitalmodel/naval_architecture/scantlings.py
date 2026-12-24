@@ -11,8 +11,8 @@ Checks (each returns the same dict shape as
 :mod:`digitalmodel.naval_architecture.compliance` — ``name / code / pass /
 value / required / unit`` — so they aggregate with the other compliance checks):
 
-* **Minimum plate thickness** by location (bottom / inner bottom / deck / …):
-  ``t_min = a + b*L1/sqrt(f1) + t_k`` (mm), ``L1 = min(L, 300 m)``.
+* **Minimum plate thickness** by location (keel / bottom / inner bottom /
+  deck / …): ``t_min = a + b*L1/sqrt(f1) + t_k`` (mm), ``L1 = min(L, 300 m)``.
 * **Plate thickness for lateral pressure** (DNV):
   ``t = 15.8 * k_a * s * sqrt(p) / sqrt(sigma) + t_k`` (mm), with the aspect
   factor ``k_a = (1.1 - 0.25 s/l)^2 <= 1.0``.
@@ -25,12 +25,21 @@ pressure (kN/m^2), ``sigma`` = permissible bending stress (N/mm^2).
 
 Source of the formulas: DNV Rules for Classification of Ships, January 2011,
 Pt.3 Ch.1 (Sec.2 B203 material factor; Sec.3 B401 plate for lateral pressure;
-Sec.6 C304 / C402 minimum thickness; Sec.6 stiffener section modulus). They
-are not checked against DNV-RU-SHIP 2021 (issue #6181).
+Sec.6 C202 / C304 / C402 minimum thickness; Sec.6 stiffener section modulus).
+They are not checked against DNV-RU-SHIP 2021 (issue #6181).
+
+Accepted inputs: real numbers (Python or NumPy int/float, a one-element array
+is read as its value) that are finite; lengths, yields, spacings, spans and
+pressures > 0, thicknesses and corrosion additions >= 0. bool, complex,
+timedelta, datetime, None and strings are refused with TypeError. The rule
+covers ships of length 100 m and above; shorter lengths are evaluated by the
+same formulas without a warning.
 """
 from __future__ import annotations
 
 import math
+
+import numpy as np
 
 from digitalmodel.codes import CodeReference
 from digitalmodel.common.limits import within_limit
@@ -43,34 +52,62 @@ DNV_SHIPS_2011 = CodeReference(
     "Hull Structural Design, Ships with Length 100 metres and above")
 CODE_REFERENCE = DNV_SHIPS_2011.label
 
-# Minimum-thickness coefficients (a, b) for t_min = a + b*L1/sqrt(f1) + t_k (mm).
-#   bottom, keel    Sec.6 C304 bottom plating (7.0, 0.05); the keel takes the
-#                   bottom pair here (no separate keel rule is applied)
-#   inner_bottom    Sec.6 C402 inner bottom, t0 5.0 (rule range 5.0 to 7.0)
-#   deck            strength deck, single continuous deck (5.5, 0.02)
-#   side, tank_top, bulkhead   not checked against the rule text
+# Minimum-thickness coefficients (a, b) for t_min = a + b*L1/sqrt(f1) + t_k (mm),
+# DNV Rules for Ships, Jan 2011, Pt.3 Ch.1 Sec.6:
+#   keel            C202 keel plate (7.0, 0.05); C202 also says it is never less
+#                   than the adjacent bottom plate, which (7.0, 0.05) always
+#                   exceeds against the C304 minimum below
+#   bottom          C304 bottom and bilge plating (5.0, 0.04)
+#   inner_bottom    C402 inner bottom (t0, 0.03); t0 is 7.0 in holds below a dry
+#                   cargo hatchway with no ceiling, 6.0 elsewhere in holds with
+#                   no ceiling, 5.0 with ceiling and in void spaces, machinery
+#                   spaces and tanks. The default is 7.0, the largest; pass
+#                   ``t0_mm`` for the other cases.
+#   deck            Sec.8 C104 single continuous deck (5.5, 0.02)
+#   side            Sec.7 C102 (5.0, 0.04)
+#   tank_top, bulkhead   not checked against the rule text
 _MIN_THICKNESS_COEFF: dict[str, tuple[float, float]] = {
     "keel": (7.0, 0.05),
-    "bottom": (7.0, 0.05),
-    "inner_bottom": (5.0, 0.04),
+    "bottom": (5.0, 0.04),
+    "inner_bottom": (7.0, 0.03),
     "side": (5.0, 0.04),
     "deck": (5.5, 0.02),
     "tank_top": (5.5, 0.04),
     "bulkhead": (5.0, 0.04),
 }
 
-# Length L1 = L, but not more than 300 m (Sec.6 C304, C402).
+# Sec.6 C402 inner-bottom t0 values (mm).
+_INNER_BOTTOM_T0_MM = (5.0, 6.0, 7.0)
+
+# Length L1 = L, but not more than 300 m (Sec.6 A200 symbols).
 _L1_MAX_M = 300.0
 
 # Sec.2 B203 material factor f1 by minimum upper yield stress ReH (N/mm^2):
-# NV-NS 235, NV-27 265, NV-32 315, NV-36 355, NV-40 390.
+# NV-NS 235, NV-27 265, NV-32 315, A34 335, NV-36 355, NV-40 390 (A34: "may be
+# taken as f1 = 1.35", the line after NV-40).
 _F1_TABLE: tuple[tuple[float, float], ...] = (
-    (235.0, 1.00), (265.0, 1.08), (315.0, 1.28), (355.0, 1.39), (390.0, 1.47),
+    (235.0, 1.00), (265.0, 1.08), (315.0, 1.28), (335.0, 1.35), (355.0, 1.39),
+    (390.0, 1.47),
 )
 
 # Default bending-moment factor m for the stiffener section modulus.
 _M_CLAMPED = 12.0
 _M_SIMPLY_SUPPORTED = 8.0
+
+
+def _require_real(**values: float) -> None:
+    """Raise TypeError naming each input that is bool, complex or a time type.
+
+    ``float()`` would read True as 1, a NumPy complex as its real part and a
+    ``timedelta64`` as its count, so a wrong-typed input would give a number.
+    """
+    bad = [
+        name for name, value in values.items()
+        if isinstance(value, (bool, np.bool_, complex, np.complexfloating,
+                              np.timedelta64, np.datetime64))
+    ]
+    if bad:
+        raise TypeError(f"{', '.join(bad)} must be a real number")
 
 
 def _require_positive(**values: float) -> None:
@@ -80,6 +117,7 @@ def _require_positive(**values: float) -> None:
     infinite stress or yield drives the requirement to zero; the rule check is
     not evaluated on such inputs.
     """
+    _require_real(**values)
     bad = [
         name for name, value in values.items()
         if not (math.isfinite(value) and value > 0)
@@ -90,6 +128,7 @@ def _require_positive(**values: float) -> None:
 
 def _require_finite_nonnegative(**values: float) -> None:
     """Raise ValueError naming each input that is not finite and >= 0."""
+    _require_real(**values)
     bad = [
         name for name, value in values.items()
         if not (math.isfinite(value) and value >= 0)
@@ -101,7 +140,8 @@ def _require_finite_nonnegative(**values: float) -> None:
 def material_factor_f1(yield_mpa: float) -> float:
     """DNV 2011 Pt.3 Ch.1 Sec.2 B203 material factor ``f1``.
 
-    Tabulated values at 235 / 265 / 315 / 355 / 390 N/mm^2. Between them the
+    Tabulated values at 235 / 265 / 315 / 355 / 390 N/mm^2, and 1.35 at 335
+    N/mm^2 (A34 steel). Between them the
     value is interpolated linearly (an assumption of this module, not a rule
     statement). Below 235 it is ``ReH/235``; above 390 it is held at 1.47, so
     no credit is taken beyond the NV-40 grade.
@@ -121,14 +161,21 @@ def material_factor_f1(yield_mpa: float) -> float:
 # ---------------------------------------------------------------------------
 def minimum_plate_thickness(length_m: float, location: str,
                             yield_mpa: float = 235.0, *,
-                            corrosion_mm: float = 0.0) -> float:
+                            corrosion_mm: float = 0.0,
+                            t0_mm: float | None = None) -> float:
     """DNV 2011 minimum plate thickness for a location (mm).
 
     ``t_min = a + b*L1/sqrt(f1) + t_k`` with ``L1 = min(L, 300 m)``; the
-    material factor divides the length term only (Sec.6 C304, C402).
+    material factor divides the length term only (Sec.6 C202, C304, C402).
+
+    ``t0_mm`` applies to ``inner_bottom`` only and is one of the C402 values
+    5.0, 6.0 or 7.0 (default 7.0: holds below a dry cargo hatchway with no
+    ceiling fitted).
 
     Raises:
         KeyError: if ``location`` is not one of the tabulated locations.
+        ValueError: if ``t0_mm`` is not a C402 value, or is given for a
+            location other than ``inner_bottom``.
     """
     _require_positive(length_m=length_m, yield_mpa=yield_mpa)
     _require_finite_nonnegative(corrosion_mm=corrosion_mm)
@@ -138,6 +185,14 @@ def minimum_plate_thickness(length_m: float, location: str,
             f"Unknown location {location!r}; choose from "
             f"{sorted(_MIN_THICKNESS_COEFF)}")
     a, b = _MIN_THICKNESS_COEFF[key]
+    if t0_mm is not None:
+        if key != "inner_bottom":
+            raise ValueError("t0_mm applies to location 'inner_bottom' only")
+        _require_real(t0_mm=t0_mm)
+        if float(t0_mm) not in _INNER_BOTTOM_T0_MM:
+            raise ValueError(
+                f"t0_mm must be one of {_INNER_BOTTOM_T0_MM} (Sec.6 C402)")
+        a = float(t0_mm)
     l1 = min(float(length_m), _L1_MAX_M)
     return (a + b * l1 / math.sqrt(material_factor_f1(yield_mpa))
             + float(corrosion_mm))
@@ -187,11 +242,11 @@ def required_section_modulus(
 # ---------------------------------------------------------------------------
 def check_minimum_plate_thickness(
     actual_t_mm: float, length_m: float, location: str,
-    yield_mpa: float = 235.0,
+    yield_mpa: float = 235.0, *, t0_mm: float | None = None,
 ) -> dict:
     """Check actual plate thickness against the location minimum."""
     _require_finite_nonnegative(actual_t_mm=actual_t_mm)
-    req = minimum_plate_thickness(length_m, location, yield_mpa)
+    req = minimum_plate_thickness(length_m, location, yield_mpa, t0_mm=t0_mm)
     return {"name": f"Minimum plate thickness ({location})",
             "code": CODE_REFERENCE, "pass": bool(within_limit(req, actual_t_mm)),
             "value": round(actual_t_mm, 2), "required": round(req, 2),

@@ -512,34 +512,41 @@ provisions:
     verdict: issue
     issue: "#6181"
     finding: >-
-      DNV 2011 Pt.3 Ch.1 Sec.6 C304 (p. 88) gives bottom plating 7.0 + 0.05
-      L1 / sqrt(f1) + t_k and C402 (p. 89) inner bottom t0 + 0.04 L1 /
-      sqrt(f1) + t_k (t0 5.0 to 7.0), L1 = L but not above 300 m; the strength
-      deck (p. 119) has t0 5.5 and k 0.02 for a single continuous deck. The
-      material factor divides only the length term; the code scales the whole
-      sum and does not cap L. Bottom against bottom at L 200 m, ReH 355
-      (f1 1.39), t_k 0: the rule gives 7.0 + 10/sqrt(1.39) = 15.482 mm and
-      minimum_plate_thickness(200, "bottom", 355) gives (5 + 0.04 x 200) x
-      sqrt(235/355) = 10.577 mm, 31.68 % lower. The code's keel pair is the
-      rule's bottom pair, and its bottom pair the inner-bottom pair. As a
-      fixed-coefficient illustration of the material-factor form alone, the
-      code's "keel" (7.0, 0.05) gives 13.831 mm, 10.66 % below 15.482 mm.
+      DNV 2011 Pt.3 Ch.1 Sec.6 C202 (p. 88) gives the keel plate 7.0 + 0.05
+      L1 / sqrt(f1) + t_k, never less than the adjacent bottom plate; C304
+      (p. 89) gives bottom and bilge plating 5.0 + 0.04 L1 / sqrt(f1) + t_k;
+      C402 (p. 89) gives inner bottom t0 + 0.03 L1 / sqrt(f1) + t_k, with t0
+      7.0 in holds below a dry cargo hatchway with no ceiling, 6.0 elsewhere
+      in holds with no ceiling, and 5.0 with ceiling and in void spaces,
+      machinery spaces and tanks; L1 = L but not above 300 m (Sec.6 A200).
+      The strength deck (Sec.8 C104, p. 119) has t0 5.5 and k 0.02 for a
+      single continuous deck. The code's keel (7.0, 0.05) and bottom (5.0,
+      0.04) pairs match C202 and C304; the fault is the form: the code
+      scales the whole sum by sqrt(235/ReH), where the rule divides only the
+      length term by sqrt(f1), and it does not cap L. At L 200 m, ReH 355
+      (f1 1.39), t_k 0: bottom, rule 5.0 + 8/sqrt(1.39) = 11.786 mm, code
+      (5 + 0.04 x 200) x sqrt(235/355) = 10.577 mm, 10.25 % lower; keel,
+      rule 7.0 + 10/sqrt(1.39) = 15.482 mm, code (7 + 0.05 x 200) x
+      sqrt(235/355) = 13.831 mm, 10.66 % lower.
       Fixed under #6181: the code now gives a + b L1 / sqrt(f1) with the
-      tabulated f1 and L1 not above 300 m, "bottom" and "keel" take the
-      bottom pair and "inner_bottom" the inner-bottom pair, so both give
-      15.482 mm here; the values above are the code before that change.
+      B203 f1 and L1 not above 300 m, keel (7.0, 0.05), bottom (5.0, 0.04)
+      and a new inner_bottom (t0, 0.03) with t0 an input (default 7.0); at
+      L 200 m, ReH 355 they give 15.482, 11.786 and 12.089 mm. The values
+      10.577 and 13.831 above are the code before that change.
     sources:
       - title: "Rules for Classification of Ships, Pt.3 Ch.1, January 2011"
         publisher: DNV
         year: 2011
         url: "https://rules.dnv.com/docs/pdf/DNVPM/rulesship/2011-01/ts301.pdf"
-        locator: "Sec.6 C304 p. 88, C402 p. 89; deck plating p. 119"
+        locator: "Sec.6 C202 p. 88, C304 and C402 p. 89; Sec.8 C104 p. 119"
         kind: class-society
         seen: opened
     checks:
+      - {expr: "5.0 + 0.04*200/sqrt(1.39)", value: 11.786}
       - {expr: "7.0 + 0.05*200/sqrt(1.39)", value: 15.482}
+      - {expr: "7.0 + 0.03*200/sqrt(1.39)", value: 12.089}
       - {expr: "(5.0 + 0.04*200)*sqrt(235/355)", value: 10.577}
-      - {expr: "100*(1 - (5.0 + 0.04*200)*sqrt(235/355)/(7.0 + 0.05*200/sqrt(1.39)))", value: 31.68}
+      - {expr: "100*(1 - (5.0 + 0.04*200)*sqrt(235/355)/(5.0 + 0.04*200/sqrt(1.39)))", value: 10.25}
       - {expr: "(7.0 + 0.05*200)*sqrt(235/355)", value: 13.831}
       - {expr: "100*(1 - (7.0 + 0.05*200)*sqrt(235/355)/(7.0 + 0.05*200/sqrt(1.39)))", value: 10.66}
 
@@ -552,16 +559,18 @@ provisions:
     finding: >-
       DNV 2011 Pt.3 Ch.1 Sec.2 B203 (pp. 17-18) tabulates f1 = 1.00 (NV-NS,
       235), 1.08 (NV-27, 265), 1.28 (NV-32, 315), 1.39 (NV-36, 355), 1.47
-      (NV-40, 390). ReH/235 gives 1.340, 1.511 and 1.660 for 315, 355 and 390,
+      (NV-40, 390), and (p. 18) f1 1.35 for A34 steel (yield point not less
+      than 335). ReH/235 gives 1.340, 1.511 and 1.660 for 315, 355 and 390,
       4.7 %, 8.7 % and 12.9 % above the table.
-      Fixed under #6181: material_factor_f1 now returns the table, linear
-      between grades and held at 1.47 above 390.
+      Fixed under #6181: material_factor_f1 now returns the table including
+      A34 (335, 1.35), linear between grades (an assumption, not a rule
+      statement) and held at 1.47 above 390.
     sources:
       - title: "Rules for Classification of Ships, Pt.3 Ch.1, January 2011"
         publisher: DNV
         year: 2011
         url: "https://rules.dnv.com/docs/pdf/DNVPM/rulesship/2011-01/ts301.pdf"
-        locator: "Sec.2 B203, pp. 17-18"
+        locator: "Sec.2 B203, pp. 17-18 (A34 on p. 18)"
         kind: class-society
         seen: opened
     checks:
