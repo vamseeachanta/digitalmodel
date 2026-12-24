@@ -32,7 +32,7 @@ rows:
   gap_issue: 6494
 - {id: R06, clause: 1/6.4, topic: 'maximum distance from any point to a manual call point', kind: numeric, values: [20], unit: m, module: src/digitalmodel/power/datacenter/abs_fire_safety.py, gap_issue: 6494}
 - {id: R07, clause: 1/7, topic: 'low-flashpoint fuel tank capacity share of deadweight that triggers IGC stability criteria', kind: numeric, values: [40], unit: percent, module: src/digitalmodel/power/datacenter/abs_notation_survey.py, gap_issue: 6494}
-- {id: R08, clause: 1/9 ii, topic: 'emergency source takes load after loss of main power within', kind: numeric, values: [45], unit: s, module: src/digitalmodel/power/datacenter/abs_emergency_bilge.py, gap_issue: 6494}
+- {id: R08, clause: '1/9 ii, 2/17', topic: 'emergency source takes load after loss of main power within (offshore units; barges on shore power through 2/17; not under 2/21)', kind: numeric, values: [45], unit: s, module: src/digitalmodel/power/datacenter/abs_emergency_bilge.py, gap_issue: 6494}
 - {id: R09, clause: 1/9 iii, topic: 'emergency power duration, offshore unit on external power', kind: numeric, values: [18], unit: h, module: src/digitalmodel/power/datacenter/abs_emergency_bilge.py, gap_issue: 6494}
 - {id: R10, clause: '2/16, 2/17', topic: 'emergency power duration, barge within 5 NM of shore', kind: numeric, values: [6], unit: h, module: src/digitalmodel/power/datacenter/abs_emergency_bilge.py, gap_issue: 6494}
 - {id: R11, clause: 2/21.2, topic: 'self-contained emergency supply, jetty-moored barge', kind: numeric, values: [1], unit: h, module: src/digitalmodel/power/datacenter/abs_emergency_bilge.py, gap_issue: 6494}
