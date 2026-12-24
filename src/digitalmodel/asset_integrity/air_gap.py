@@ -6,6 +6,8 @@ Method: docs/domains/asset-integrity/air-gap-method.md. Clearance is
 deck underside minus downward subsidence minus still water minus crest height;
 margin subtracts the supplied minimum. Zero is the algebraic comparison boundary,
 not a selected engineering criterion. Annual labels identify samples only.
+``screen_wave_in_deck`` adds a silhouette drag screen with caller-supplied
+coefficients when the crest rises above the lowered deck underside.
 """
 
 from __future__ import annotations
@@ -154,3 +156,84 @@ def evaluate_sampled_air_gap(
             first_breach = label
         previous = label
     return SampledAirGap(tuple(rows), first_breach)
+
+
+@dataclass(frozen=True)
+class DeckSilhouette:
+    """Caller-supplied rectangular deck silhouette and drag inputs, SI units.
+
+    ``velocity_m_s`` is the horizontal water speed applied to the silhouette,
+    with any kinematics or current-blockage factors already applied by the caller.
+    """
+
+    height_m: float
+    width_m: float
+    drag_coefficient: float
+    velocity_m_s: float
+    water_density_kg_m3: float
+
+
+@dataclass(frozen=True)
+class WaveInDeckScreen:
+    """Screening estimate only; it does not replace a platform assessment."""
+
+    datum: str
+    inundation_m: float
+    area_m2: float
+    force_kN: float
+    force_elevation: Elevation | None
+    screening_only: bool = True
+
+
+def screen_wave_in_deck(
+    basis: AirGapBasis, subsidence_m: float, silhouette: DeckSilhouette,
+) -> WaveInDeckScreen:
+    """Estimate deck drag F = 0.5 rho Cd V^2 A on the wetted silhouette.
+
+    Inundation h is crest elevation minus lowered deck underside, floored at
+    zero and capped at the silhouette height; A = h * width. Under uniform
+    loading the force acts at the wetted area centroid, h/2 above the lowered
+    underside. Coefficients are inputs; none is selected from a code here.
+
+    Args:
+        basis: Air-gap basis; its required clearance does not enter the load.
+        subsidence_m: Nonnegative supplied downward deck movement in metres.
+        silhouette: Positive height, width, drag coefficient and density;
+            nonnegative velocity.
+
+    Returns:
+        Inundation, wetted area, force in kN and its elevation (None at zero
+        inundation), on the basis datum.
+
+    Raises:
+        ValueError: Any input is missing, nonnumeric, nonfinite or out of range.
+    """
+    if not isinstance(silhouette, DeckSilhouette):
+        raise ValueError("silhouette requires a DeckSilhouette record")
+    for name in ("height_m", "width_m", "drag_coefficient", "water_density_kg_m3"):
+        value = getattr(silhouette, name)
+        _finite_number(value, name, nonnegative=True)
+        if value == 0:
+            raise ValueError(f"{name} requires a positive value")
+    _finite_number(silhouette.velocity_m_s, "velocity_m_s", nonnegative=True)
+    clearance = calculate_air_gap(basis, subsidence_m).clearance_m
+    inundation = min(max(0.0, -clearance), float(silhouette.height_m))
+    area = inundation * silhouette.width_m
+    force_kn = (
+        0.5 * silhouette.water_density_kg_m3 * silhouette.drag_coefficient
+        * silhouette.velocity_m_s ** 2 * area / 1000.0
+    )
+    _finite_number(force_kn, "force_kN")
+    elevation = None
+    if inundation > 0:
+        elevation = Elevation(
+            basis.deck_underside.value_m - subsidence_m + inundation / 2,
+            basis.deck_underside.datum,
+        )
+    return WaveInDeckScreen(
+        datum=basis.deck_underside.datum,
+        inundation_m=inundation,
+        area_m2=area,
+        force_kN=force_kn,
+        force_elevation=elevation,
+    )

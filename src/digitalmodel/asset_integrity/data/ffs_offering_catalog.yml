@@ -116,7 +116,7 @@ engines:
   hull-girder: {module: hull_girder_screening, status: engine, test: tests/naval_architecture/test_hull_girder_screening_workflow.py}
   sn-fatigue: {module: structural.fatigue, status: engine, test: tests/structural/fatigue/test_sn_curves.py, note: "221 S-N curves, 17 standards; library, not a verdict"}
   scour: {module: geotechnical.scour, status: engine, test: tests/geotechnical/test_scour_hec18.py, note: "screening only: sediment-motion threshold (FHWA-RD-03-052 eq. 3) and supplied-limit armour comparison; depth NOT_EVALUATED"}
-  air-gap: {module: asset_integrity.air_gap, status: engine, test: tests/asset_integrity/test_air_gap.py, issue: 3443, note: "supplied-data arithmetic: deck underside - subsidence - still water - crest, against a supplied minimum, with the first sampled breach (docs/domains/asset-integrity/air-gap-method.md); wave-in-deck load and code criteria NOT_EVALUATED"}
+  air-gap: {module: asset_integrity.air_gap, status: engine, test: tests/asset_integrity/test_air_gap.py, issue: 3443, note: "supplied-data arithmetic: deck underside - subsidence - still water - crest, against a supplied minimum, with the first sampled breach, and a wave-in-deck silhouette drag screen with caller-supplied coefficients (docs/domains/asset-integrity/air-gap-method.md); code criteria NOT_EVALUATED"}
   structural-health: {module: structural.offshore_resilience.structural_health, status: engine, test: tests/structural/offshore_resilience/test_structural_health.py, note: "sensor templates and alert framework"}
   tank-settlement-screen: {status: planned, issue: 2172}
   tank-level3: {status: planned, issue: 2174}
@@ -226,7 +226,7 @@ industries:
           - {mechanism: "corrosion wastage (splash zone, atmospheric)", codes: [api-rp-2sim, api-rp-2a], engines: [jacket-member-joint], tiers: [T1, T2], status: engine, note: "thickness-reduced re-check possible"}
           - {mechanism: fatigue cracks at tubular joints, codes: [api-rp-2sim, bs-7910, dnv-rp-c203], engines: [crack-fad, sn-fatigue], tiers: [T2, T3], status: engine}
           - {mechanism: "missing / severed / flooded members (pushover, RSR)", codes: [api-rp-2sim, iso-19902], engines: [platform-damaged-member, calculix-nonlinear], tiers: [T3], status: planned}
-          - {mechanism: "scour, subsidence, marine growth beyond design", codes: [api-rp-2sim], engines: [scour, air-gap], tiers: [T1], status: engine, note: "scour capacity and subsidence air-gap arithmetic only; no wave-in-deck load, marine-growth check or SIM verdict"}
+          - {mechanism: "scour, subsidence, marine growth beyond design", codes: [api-rp-2sim], engines: [scour, air-gap], tiers: [T1], status: engine, note: "scour capacity, subsidence air-gap arithmetic and a supplied-coefficient wave-in-deck screen only; no marine-growth check or SIM verdict"}
           - {mechanism: structural health monitoring alerts, codes: [api-rp-2sim, dnv-st-0126], engines: [structural-health], tiers: [T1], status: engine}
       - asset: conductors, caissons, boat landings, risers guards
         defects:

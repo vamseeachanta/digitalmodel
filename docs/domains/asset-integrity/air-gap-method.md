@@ -11,6 +11,7 @@ complete fixed-platform assessment or select design-basis criteria.
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | Initial | 2026-10-28 | Define supplied-data subtraction and sampled comparisons with independent arithmetic checks. |
+| 2 | 2026-12-24 | Add the supplied-coefficient wave-in-deck silhouette screen (#3443). |
 
 ## API and datum contract
 
@@ -71,7 +72,48 @@ calendar-year duration convention, interpolation, forecast rate or subsidence
 model is introduced. No uncertainty allowance is inferred. A result above the
 supplied minimum establishes only this geometric comparison.
 
-Wave-in-deck loads, environmental selection, code criteria, raising or remediation
+Environmental selection, code criteria, raising or remediation
 advice and economic decisions remain outside this API. The offering catalog and
 public capability status remain unchanged. Issue #3443 remains open for those
 independently sourced parts and broader platform qualification.
+
+## Wave-in-deck silhouette screen
+
+`screen_wave_in_deck(basis, subsidence_m, silhouette)` estimates the drag load
+on a rectangular deck silhouette when the crest rises above the lowered deck
+underside. `DeckSilhouette(height_m, width_m, drag_coefficient, velocity_m_s,
+water_density_kg_m3)` carries every coefficient; the engine selects none.
+
+```text
+h = min(max(0, (W + C) - (D - S)), silhouette height)
+A = h * silhouette width
+F = 0.5 * rho * Cd * V^2 * A          (N; reported in kN)
+force elevation = D - S + h / 2      (None when h = 0)
+```
+
+V is the speed the caller applies to the silhouette, with any wave-kinematics
+or current-blockage factors already included. The force elevation is the
+centroid of the wetted rectangle under uniform loading. A crest level with the
+underside gives h = 0 and no load. Height, width, Cd and rho must be positive;
+V may be zero. The result is flagged `screening_only` and hands over to a full
+assessment.
+
+The silhouette-drag form follows the simplified deck-force procedure of API RP
+2A-WSD, Section 17 commentary (C17.6.2). That clause number, the coefficient
+tables and the factor values were not checked against an official copy for this
+change and are assumed; the publisher's Cd, kinematics and blockage values stay
+out of this repo and are caller inputs.
+
+Hand check (synthetic): D = 10, W = 2, C = 3, S = 7, silhouette 5 m high and
+30 m wide, Cd = 2.0, V = 4 m/s, rho = 1025 kg/m3.
+
+| Quantity | Calculation | Value |
+| --- | --- | --- |
+| Inundation h | (2 + 3) - (10 - 7) = 2, below the 5 m cap | 2 m |
+| Area A | 2 x 30 | 60 m2 |
+| Force F | 0.5 x 1025 x 2.0 x 4^2 x 60 / 1000 | 984.0 kN |
+| Force elevation | 3 + 2 / 2 | 4 m |
+
+With a 1.5 m silhouette the cap governs: A = 45 m2, F = 738.0 kN at 3.75 m.
+Remediation options (living with the load, raising the topside, decommissioning)
+remain outside this API.
