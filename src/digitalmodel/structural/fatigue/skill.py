@@ -35,7 +35,9 @@ from typing import List
 import numpy as np
 import pandas as pd
 
-from .sn_curves import get_dnv_curve, get_api_curve, get_bs_curve
+from digitalmodel.fatigue.sn_library import get_library_curve
+
+from .sn_curves import PowerLawSNCurve, get_dnv_curve, get_api_curve, get_bs_curve
 from .damage_accumulation import LinearDamageAccumulation
 
 # ---------------------------------------------------------------------------
@@ -57,6 +59,17 @@ _VALID_CLASSES: dict[str, set] = {
 
 _VALID_STANDARDS = set(_VALID_CLASSES.keys())
 
+# API X and X' are the API RP 2A-WSD 21st-edition curves in the shared catalogue
+# (#6021): X m 4.38, A 1.15e15 (100 MPa at 2e6 cycles); X' m 3.74, A 2.50e13
+# (79 MPa at 2e6 cycles). The rows in sn_curves.API_CURVES (m 3, cut-offs at
+# 48 and 32.7 MPa) have no source; through them a spectrum at 30 MPa and 1e8
+# cycles on X' gave D = 0 where the 21st-edition curve gives 1.34 (#6585).
+# Single slope with no cut-off and no thickness correction, as the records hold.
+_API_LIBRARY_IDS = {
+    "X": "API-RP-2A:X-21st:air",
+    "X_prime": "API-RP-2A:X'-21st:air",
+}
+
 
 # ---------------------------------------------------------------------------
 # Input / output dataclasses
@@ -75,8 +88,9 @@ class FatigueAssessmentInput:
         Must have the same length as *stress_ranges*.
     sn_curve_name : str, default "D"
         S-N curve class identifier.  DNV classes: B1, B2, C, C1, C2, D, E,
-        F, F1, F3, G, W1, W2, W3.  API: B, C, D, E, F, F2, G, W.
-        BS: B, C, C1, D, E, E1.
+        F, F1, F3, G, W1, W2, W3.  API: X, X_prime (API RP 2A-WSD 21st
+        edition, single slope, no cut-off), Y, S-N1, S-N2.  BS: B, C, D, E,
+        F, F2, G, W.  Classes match without regard to case.
     design_code : str, default "DNV"
         Standard to use: "DNV", "API", or "BS".
     output_formats : list of str, default ["summary"]
@@ -177,11 +191,26 @@ def _get_sn_curve(design_code: str, curve_class: str):
     if standard == "DNV":
         return get_dnv_curve(cls)
     elif standard == "API":
+        if cls in _API_LIBRARY_IDS:
+            return _api_library_curve(cls)
         return get_api_curve(cls)
     elif standard == "BS":
         return get_bs_curve(cls)
     # Should never reach here after validation
     raise ValueError(f"Unsupported standard: {standard}")
+
+
+def _api_library_curve(cls: str) -> PowerLawSNCurve:
+    """API X or X' from its 21st-edition catalogue record, N = A S^-m at every
+    stress range (the record applies no endurance limit and no cycle cap)."""
+    rec = get_library_curve(_API_LIBRARY_IDS[cls])
+    return PowerLawSNCurve(
+        name=f"API-{cls}",
+        A=10.0**rec.log_a1,
+        m=rec.m1,
+        fatigue_limit=0.0,
+        cutoff_cycles=math.inf,
+    )
 
 
 def _build_cycles_dataframe(
@@ -226,7 +255,8 @@ def fatigue_assessment(inp: FatigueAssessmentInput) -> FatigueAssessmentResult:
     _validate_input(inp)
 
     sn_curve = _get_sn_curve(inp.design_code, inp.sn_curve_name)
-    sn_curve_label = f"{inp.design_code.upper()}-{inp.sn_curve_name.upper()}"
+    standard = inp.design_code.upper()
+    sn_curve_label = f"{standard}-{_canonical_class(standard, inp.sn_curve_name)}"
 
     cycles_df = _build_cycles_dataframe(inp.stress_ranges, inp.cycle_counts)
 
