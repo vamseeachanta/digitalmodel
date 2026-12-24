@@ -31,7 +31,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Vessel lookup and synthetic response | `orcawave/vessel_database.py` | None | 1/14 | 5/8 (62.5%) | 62 | 130/132 (98.5%) | 23/24 (95.8%) | PARTIAL |
 | Natural periods and encounter frequency | `naval_architecture/seakeeping.py` | None | 1/15 | 7/8 (87.5%) | 52 | 64/64 (100.0%) | 21/22 (95.5%) | PARTIAL |
 | Hull geometry inputs | `naval_architecture/hull_form.py` | None | 1/19 | 12/19 (63.2%) | 29 | 123/161 (76.4%) | 38/68 (55.9%) | PARTIAL |
-| Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/55 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
+| Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/59 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
 | Vortex-induced vibration (VIV) screen | `orcaflex/viv_screening.py` | DNV-RP-C205, DNV-RP-F105 | 1/19 | 6/9 (66.7%) | 65 | 122/123 (99.2%) | 41/42 (97.6%) | PARTIAL |
 | Grid-normalized spectra | `hydrodynamics/wave_spectra.py` | DNV-RP-C205 §§3.5.1–2 | 3/103 | 1/3 (33.3%) | 179 | 130/132 (98.5%) | 22/24 (91.7%) | PARTIAL |
 | Single-axis spectral operability | `hydrodynamics/seakeeping.py` | DNV-RP-C205 in module notes | 2/22 | 5/5 (100.0%) | 63 | 55/60 (91.7%) | 19/24 (79.2%) | PARTIAL |

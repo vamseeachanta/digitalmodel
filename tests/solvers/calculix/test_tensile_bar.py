@@ -19,8 +19,9 @@ import subprocess
 import numpy as np
 import pytest
 
+from digitalmodel.solvers.calculix.result_parser import CalculiXResultParser
 from digitalmodel.solvers.calculix.tensile_bar import (
-    read_force_history, write_bar_deck)
+    element_strains, read_force_history, write_bar_deck, write_strip_deck)
 
 ROWS = [(300.0, 0.0), (800.0, 1.0)]
 GEOMETRY = dict(length=40.0, width=10.0, thickness=4.0)
@@ -89,3 +90,211 @@ def test_engineering_uts_matches_considere(tmp_path):
     assert force / area == pytest.approx(334.66, rel=0.01)
     assert time * 28.0 / GEOMETRY["length"] == pytest.approx(0.4933, abs=0.03)
     assert deck.exists()
+
+
+# --- Imperfection and neck location -----------------------------------------
+# Width w (1 - a cos(pi x / 2L)): the section at x = 0 (coupon mid-length, a
+# symmetry plane) is narrowest by the fraction a and the end x = L keeps w.
+
+def _node_widths(text):
+    block = text.split("*NODE\n", 1)[1].split("*", 1)[0]
+    rows = [tuple(map(float, line.split(",")[1:])) for line in block.strip().splitlines()]
+    return {round(x, 6): y for x, y, _ in rows if y > 0}
+
+
+def test_imperfection_narrows_mid_length_only(tmp_path):
+    text = _deck(tmp_path / "bar.inp", imperfection=0.02).read_text()
+    widths = _node_widths(text)
+    assert widths[0.0] == pytest.approx(9.8)
+    assert widths[40.0] == pytest.approx(10.0)
+    assert widths[20.0] == pytest.approx(10.0 * (1 - 0.02 * math.cos(math.pi / 4)))
+
+
+def test_zero_imperfection_keeps_prismatic_bar(tmp_path):
+    widths = _node_widths(_deck(tmp_path / "bar.inp").read_text())
+    assert set(widths.values()) == {10.0}
+
+
+@pytest.mark.parametrize("bad", [-0.01, 0.5, float("nan"), True, None, "0.02", 1j])
+def test_refuses_bad_imperfection(tmp_path, bad):
+    with pytest.raises((TypeError, ValueError), match="imperfection must"):
+        _deck(tmp_path / "bar.inp", imperfection=bad)
+
+
+def test_element_strains_from_edge_displacements():
+    # Two elements over L = 40: edge nodes 1, 5, 9 move 0, 4, 6 along x.
+    displacements = {1: {"dx": 0.0}, 5: {"dx": 4.0}, 9: {"dx": 6.0}}
+    centres, strains = element_strains(displacements, length=40.0, elements_along=2)
+    assert centres.tolist() == [10.0, 30.0]
+    assert strains.tolist() == pytest.approx([0.2, 0.1])
+
+
+def test_element_strains_accepts_numpy_count_and_refuses_bad_length():
+    displacements = {1: {"dx": 0.0}, 5: {"dx": 4.0}, 9: {"dx": 6.0}}
+    _, strains = element_strains(displacements, length=40.0, elements_along=np.int32(2))
+    assert strains.tolist() == pytest.approx([0.2, 0.1])
+    for length in (True, 0.0, float("nan")):
+        with pytest.raises((TypeError, ValueError), match="length"):
+            element_strains(displacements, length=length, elements_along=2)
+
+
+@pytest.mark.parametrize("bad", [
+    {1: {"dx": 0.0}, 5: {"dx": 4.0}},                       # node 9 missing
+    {1: {"dx": 0.0}, 5: {"dx": float("nan")}, 9: {"dx": 6.0}},
+    {1: {"dx": 0.0}, 5: {"dx": None}, 9: {"dx": 6.0}},
+    {1: {"dx": 0.0}, 5: {"dx": True}, 9: {"dx": 6.0}},
+    {1: {"dx": 0.0}, 5: {"dx": 1j}, 9: {"dx": 6.0}},
+])
+def test_element_strains_refuses_missing_or_bad_values(bad):
+    with pytest.raises((KeyError, TypeError, ValueError), match="displacement"):
+        element_strains(bad, length=40.0, elements_along=2)
+
+
+def _run_strains(tmp_path, **changes):
+    _deck(tmp_path / "bar.inp", elements_along=10, end_displacement=40.0, **changes)
+    subprocess.run([shutil.which("ccx"), "-i", "bar"], cwd=tmp_path, check=True,
+                   capture_output=True, timeout=300)
+    disp = CalculiXResultParser("bar", tmp_path).parse_frd_file()["displacements"]
+    history = read_force_history(tmp_path / "bar.dat")
+    return history, *element_strains(disp, length=40.0, elements_along=10)
+
+
+@pytest.mark.skipif(shutil.which("ccx") is None, reason="ccx absent")
+def test_imperfect_bar_strain_peaks_at_mid_length(tmp_path):
+    """Past the Considere peak the strain is largest in the reduced section.
+
+    End displacement 40 mm is engineering strain 1.0, twice the strain at
+    the peak. The peak force lies between the Considere force on the
+    smallest section, 334.66 x 0.98 x 40 = 13119 N, and on the full
+    section, 334.66 x 40 = 13386 N. The strain is largest in the element
+    at x = 0 and falls monotonically toward the pulled end. One fully
+    integrated brick across the section localizes weakly (about 1 % spread
+    here), so no neck strain ratio is asserted.
+    """
+    history, centres, strains = _run_strains(tmp_path, imperfection=0.02)
+    assert history[-1][0] == pytest.approx(1.0), "step must complete"
+    force = max(f for _, f in history)
+    assert 13119.0 <= force <= 13386.0
+    assert history[-1][1] < force, "force must fall after the peak"
+    assert int(np.argmax(strains)) == 0 and centres[0] == pytest.approx(2.0)
+    assert np.all(np.diff(strains) < 0)
+    assert strains[0] > 1.005 * strains[-1]
+
+
+@pytest.mark.skipif(shutil.which("ccx") is None, reason="ccx absent")
+def test_prismatic_bar_strains_uniformly(tmp_path):
+    """Without the imperfection nothing selects a neck: strain stays uniform."""
+    history, _, strains = _run_strains(tmp_path)
+    assert history[-1][0] == pytest.approx(1.0)
+    assert strains.max() == pytest.approx(strains.min(), rel=1e-3)
+
+
+# --- Plane-stress strip (CPS4) ----------------------------------------------
+# The same quarter bar in 2D: half width 5 mm across the section, thickness
+# 4 mm in the section, so the quarter area is 20 mm2.
+
+def _strip(path, **changes):
+    args = dict(GEOMETRY, youngs_modulus=200000.0, poissons_ratio=0.3,
+                plastic_rows=ROWS, end_displacement=40.0, elements_along=40,
+                elements_across=4)
+    args.update(changes)
+    return write_strip_deck(path, **args)
+
+
+def test_strip_deck_is_plane_stress_with_thickness(tmp_path):
+    text = _strip(tmp_path / "s.inp", elements_along=2, elements_across=2).read_text()
+    assert "*ELEMENT, TYPE=CPS4, ELSET=EALL\n1, 1, 4, 5, 2\n" in text
+    assert "*SOLID SECTION, ELSET=EALL, MATERIAL=BAR\n4.0\n" in text
+    assert "*PLASTIC\n300.0, 0.0\n800.0, 1.0\n" in text
+    assert "*STEP, NLGEOM" in text and "XEND, 1, 1, 40.0" in text
+    assert "*NSET, NSET=XZERO\n1,\n2,\n3,\n" in text
+
+
+def test_strip_imperfection_narrows_mid_length_half_width(tmp_path):
+    text = _strip(tmp_path / "s.inp", elements_along=2, elements_across=2,
+                  imperfection=0.02).read_text()
+    block = text.split("*NODE\n", 1)[1].split("*", 1)[0]
+    rows = [tuple(map(float, line.split(",")[1:])) for line in block.strip().splitlines()]
+    top = {x: y for x, y in rows if y == max(yy for xx, yy in rows if xx == x)}
+    assert top[0.0] == pytest.approx(4.9)
+    assert top[20.0] == pytest.approx(5.0 * (1 - 0.02 * math.cos(math.pi / 4)))
+    assert top[40.0] == pytest.approx(5.0)
+
+
+@pytest.mark.parametrize("name, bad", [
+    ("elements_across", 0), ("elements_across", 2.0), ("elements_across", True),
+    ("elements_across", np.bool_(True)), ("elements_across", None),
+    ("width", float("nan")), ("thickness", 1j), ("imperfection", 0.5),
+    ("increment", 0.0), ("plastic_rows", "300,0"), ("end_displacement", None),
+])
+def test_strip_refuses_bad_input(tmp_path, name, bad):
+    with pytest.raises((TypeError, ValueError)):
+        _strip(tmp_path / "s.inp", **{name: bad})
+
+
+def test_strip_accepts_numpy_integers(tmp_path):
+    text = _strip(tmp_path / "s.inp", elements_along=np.int32(3),
+                  elements_across=np.int64(2)).read_text()
+    assert "*ELEMENT, TYPE=CPS4" in text
+
+
+def test_element_strains_reads_strip_node_stride():
+    # Strip with 2 elements across: edge nodes 1, 4, 7 (stride 3).
+    displacements = {1: {"dx": 0.0}, 4: {"dx": 4.0}, 7: {"dx": 6.0}}
+    _, strains = element_strains(displacements, length=40.0, elements_along=2,
+                                 nodes_per_section=np.int32(3))
+    assert strains.tolist() == pytest.approx([0.2, 0.1])
+    with pytest.raises((TypeError, ValueError), match="nodes_per_section"):
+        element_strains(displacements, length=40.0, elements_along=2,
+                        nodes_per_section=True)
+
+
+def _run_strip(tmp_path, **changes):
+    tmp_path.mkdir(exist_ok=True)
+    _strip(tmp_path / "s.inp", **changes)
+    subprocess.run([shutil.which("ccx"), "-i", "s"], cwd=tmp_path, check=True,
+                   capture_output=True, timeout=300)
+    disp = CalculiXResultParser("s", tmp_path).parse_frd_file()["displacements"]
+    across = changes.get("elements_across", 4)
+    along = changes.get("elements_along", 40)
+    _, strains = element_strains(disp, length=40.0, elements_along=along,
+                                 nodes_per_section=across + 1)
+    return read_force_history(tmp_path / "s.dat"), strains
+
+
+@pytest.mark.skipif(shutil.which("ccx") is None, reason="ccx absent")
+def test_imperfect_strip_necks_at_mid_length(tmp_path):
+    """Several elements across the section let the neck narrow.
+
+    40 x 4 CPS4 with a 2 % imperfection pulled to engineering strain 1.0.
+    The peak force lies between the Considere force on the smallest and the
+    full quarter section, 334.66 x 0.98 x 20 = 6559 N and 334.66 x 20 =
+    6693 N. The strain at x = 0 is more than twice the strain at the pulled
+    end (4.9 on this mesh); the one-brick bar above reaches only about 1.01.
+    The neck strain depends on the mesh (ratio 1.11 at 20 x 4, 4.9 at
+    40 x 4, 22.8 at 80 x 16) while the peak force does not (6623, 6619,
+    6603 N), so only the peak is a mesh-converged quantity.
+    """
+    history, strains = _run_strip(tmp_path, imperfection=0.02)
+    assert history[-1][0] == pytest.approx(1.0), "step must complete"
+    force = max(f for _, f in history)
+    assert 6559.0 <= force <= 6693.0
+    assert history[-1][1] < 0.9 * force, "force must fall clearly after the peak"
+    assert int(np.argmax(strains)) == 0
+    assert np.all(np.diff(strains) < 0)
+    assert strains[0] > 2.0 * strains[-1]
+
+
+@pytest.mark.skipif(shutil.which("ccx") is None, reason="ccx absent")
+def test_strip_peak_force_is_mesh_insensitive(tmp_path):
+    coarse, _ = _run_strip(tmp_path / "a", imperfection=0.02, elements_along=20)
+    fine, _ = _run_strip(tmp_path / "b", imperfection=0.02)
+    peak = lambda h: max(f for _, f in h)  # noqa: E731
+    assert peak(coarse) == pytest.approx(peak(fine), rel=0.005)
+
+
+@pytest.mark.skipif(shutil.which("ccx") is None, reason="ccx absent")
+def test_prismatic_strip_strains_uniformly(tmp_path):
+    history, strains = _run_strip(tmp_path, elements_along=20)
+    assert history[-1][0] == pytest.approx(1.0)
+    assert strains.max() == pytest.approx(strains.min(), rel=1e-3)
