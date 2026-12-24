@@ -152,6 +152,8 @@ Strut1_bottom,1.20,Bottom connection of Strut 1
 Strut2_top,1.10,Top connection of Strut 2
 ```
 
+The column names must be exactly `location` and `scf` (lower case). `TensionStressConverter` ignores a file with other headers, such as `Location,SCF`, and then applies SCF 1.0 everywhere without an error. A location missing from the file also gets SCF 1.0 without a message. Both are tracked in #6750.
+
 #### 3. Rainflow Results
 From Module 2 output:
 ```
