@@ -30,7 +30,10 @@ SPEC = kit.ReportSpec(
     changes=[{"revision": "A", "date": "2026-12-22", "change":
               "Initial module report for #3322: public API inventory, a synthetic load-scaling to "
               "damage chain checked against hand calculations, review fix F1 (no invented "
-              "tension-stress table) and open findings F2 and F3."}],
+              "tension-stress table) and open findings F2 and F3."},
+             {"revision": "B", "date": "2026-12-24", "change":
+              "Open findings F2 and F3 linked to issues #6749 and #6750; the ASTM E1049 clause "
+              "number marked assumed (not confirmed against the standard text)."}],
     readme_intro=("inventories the load-scaling, conversion, counting and damage API of\n"
                   "`src/digitalmodel/structural/fatigue_apps`, works one synthetic chain from\n"
                   "reference tensions to Miner damage against hand calculations and records\n"
@@ -163,13 +166,13 @@ def sections(data):
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (corrected). <code>TensionStressConverter</code> replaced a missing lookup table, or a table without recognisable tension and stress columns, with an invented Stress = Tension/4 table and wrote it to the given path, so a later run read the invented table as if supplied. A table of one row was kept on disk but converted with the same Tension/4 relation in memory. Every stress range then came from an assumed cross-section without a message beyond a log warning. The converter now raises <code>FileNotFoundError</code> or <code>ValueError</code>, and also refuses non-finite rows. Tests [F] fail on the reviewed revision.</p>"
-        "<p>F2 (open). <code>TensionToStressConverter</code> in <code>integrated_processor.py</code> and <code>reference_seastate_processor.py</code> still fall back to the same 0 to 2000 kN → 0 to 500 MPa line when no table is given, and <code>numpy.interp</code> clamps above 2000 kN, so a larger tension range keeps 500 MPa. Existing tests rely on the default; a change needs the batch drivers to pass an explicit table.</p>"
-        "<p>F3 (open). <code>convert_tension_to_stress</code> applies SCF 1 when a location is not in the SCF file, and extrapolates linearly outside the lookup table without a flag. Both should be reported in the output record. Column recognition still matches the substrings tension and stress and ignores the units in the header: a table headed <code>Tension (N),Stress (MPa)</code> with rows (0, 0) and (100 000, 40) is read as kN, so 50 kN converts to 0.02 MPa instead of 20 MPa. Headers whose units conflict with kN and MPa should be refused.</p>"
+        "<p>F2 (open, issue #6749). <code>TensionToStressConverter</code> in <code>integrated_processor.py</code> and <code>reference_seastate_processor.py</code> still fall back to the same 0 to 2000 kN → 0 to 500 MPa line when no table is given, and <code>numpy.interp</code> clamps above 2000 kN, so a larger tension range keeps 500 MPa. Existing tests rely on the default; a change needs the batch drivers to pass an explicit table.</p>"
+        "<p>F3 (open, issue #6750). <code>convert_tension_to_stress</code> applies SCF 1 when a location is not in the SCF file, or when the SCF file headers are not exactly <code>location</code> and <code>scf</code>, and extrapolates linearly outside the lookup table without a flag. Both should be reported in the output record. Column recognition still matches the substrings tension and stress and ignores the units in the header: a table headed <code>Tension (N),Stress (MPa)</code> with rows (0, 0) and (100 000, 40) is read as kN, so 50 kN converts to 0.02 MPa instead of 20 MPa. Headers whose units conflict with kN and MPa should be refused.</p>"
         "<p>NOT_EVALUATED: the square-law wind and linear wave scaling against measured strut tensions; the FEA lookup tables used in projects; standard S-N curves (ABS, DNV) against licensed tables; annualisation by sea-state occurrence.</p>",
         "<p>F2 should be closed by making the table an explicit input of the batch processors. A measured or analysed tension record should replace the synthetic references before any site use; the scaling laws then need a validation case with a stated tolerance.</p>",
         f"<ul><li>[L] {kit.source_link(PACKAGE + '/load_scaling.py')}: reference selection and scaling.</li>"
         f"<li>[C] {kit.source_link(PACKAGE + '/tension_stress_conversion.py')}: tension-stress conversion.</li>"
-        f"<li>[R] {kit.source_link(PACKAGE + '/rainflow_counter.py')}: rainflow counting; ASTM E1049-85 (reapproved 2017), section 5.4.4.</li>"
+        f"<li>[R] {kit.source_link(PACKAGE + '/rainflow_counter.py')}: rainflow counting; ASTM E1049-85 (reapproved 2017), rainflow counting; the clause number 5.4.4 is assumed (the standard text was not available to confirm it).</li>"
         f"<li>[D] {kit.source_link(PACKAGE + '/fatigue_damage_calculator.py')}: S-N curve and Miner damage.</li>"
         f"<li>[P] {kit.source_link(PACKAGE + '/integrated_processor.py')} and {kit.source_link(PACKAGE + '/reference_seastate_processor.py')}: converters of finding F2.</li>"
         f"<li>[T] {kit.source_link('tests/structural/fatigue_apps/test_load_scaling.py')}: synthetic reference fixture.</li>"
