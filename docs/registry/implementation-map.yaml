@@ -26492,7 +26492,7 @@ families:
     matching_files: 371
   reconciliation:
     matched_definitions: 470
-    unresolved_definitions: 454
+    unresolved_definitions: 453
   coverage: partial
   coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
 - id: linear-wave-kinematics
@@ -27700,6 +27700,143 @@ families:
   reconciliation:
     matched_definitions: 9
     unresolved_definitions: 0
+  coverage: partial
+  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
+- id: riser-database-tables-and-lookups
+  title: Riser database tables and cited factor lookups
+  search_signals:
+  - {search: algorithm, pattern: _load_table|_riser_input_row|_pipe_row|\bload\b}
+  - {search: vocabulary, pattern: get_(riser_dff|riser_scf|\w+_factor|flexjoint_angle_limit)\b}
+  - {search: constants_or_keys, pattern: get_amjig_envelope_criteria|criteria_by_mode}
+  inventory_scope:
+    revision: 8a8a29a81a278ed0cde176c72f0503827b778a7c
+    source_paths:
+    - scripts/riser_database/build_tables.py
+    - src/digitalmodel/riser_database/code_check_getters.py
+    - src/digitalmodel/riser_database/getters.py
+    - src/digitalmodel/riser_database/loader.py
+    method_note: docs/registry/implementation-map-families.md
+    basis: Issue 6725 covers bounded table loading, unit-aware catalogue extraction, cited factor lookup and wiki-side criteria lookup for the riser database.
+  limitations:
+  - Lookups validate citation metadata, not clause text or factor values against the licensed standards. The generator runs outside the package. Physical input domains and consuming-model checks are not established.
+  identical_groups: []
+  implementations:
+  - path: src/digitalmodel/riser_database/loader.py
+    symbol: _load_table
+    line: 209
+    kind: function
+    what: Checks the manifest SHA-256, exact column order, non-ragged rows, optional floats and unique keys of one bounded CSV table.
+    relation: independent
+    module: riser_database/loader.py
+    file_sha256: 6b3733cac7636c9f545128532d30c971f385c92b0ebb7716ef22c59405f01510
+    body_sha256: bf2d4346b49a06b7b3e7d3f9febed0543bd80d7fe954fefada7ae58f416d63bd
+  - path: src/digitalmodel/riser_database/loader.py
+    symbol: RiserDatabase.load
+    line: 263
+    kind: function
+    what: Reads the bounded manifest, requires its exact table set and loads each table.
+    relation: delegate
+    module: riser_database/loader.py
+    file_sha256: 6b3733cac7636c9f545128532d30c971f385c92b0ebb7716ef22c59405f01510
+    body_sha256: 4fa1f371c794ee0beddad12438f8121eb4e70a8d6512b567d21c316b5bdaf131
+    delegates_to:
+    - path: src/digitalmodel/riser_database/loader.py
+      symbol: _load_table
+  - path: scripts/riser_database/build_tables.py
+    symbol: _riser_input_row
+    line: 103
+    kind: function
+    what: Extracts a catalogue row from a unified riser example, converting metres to millimetres; a missing value stays empty.
+    relation: independent
+    module: scripts/riser_database/build_tables.py
+    file_sha256: 862ff0b33acbe7123a53a75d942b738baed3f7573991e892b50f5929b318a707
+    body_sha256: 364281c87ee7a982eaa8f29b446a1e960fe2fbef05cc450bf2afd494a5731af6
+  - path: scripts/riser_database/build_tables.py
+    symbol: _pipe_row
+    line: 126
+    kind: function
+    what: Extracts a catalogue row from a pipe configuration, converting inches to millimetres and a filename depth token from feet to metres.
+    relation: independent
+    module: scripts/riser_database/build_tables.py
+    file_sha256: 862ff0b33acbe7123a53a75d942b738baed3f7573991e892b50f5929b318a707
+    body_sha256: a8b165c0c10f1741c665c530aab47eeadbe27e2f7854cc35a84e33280546fa9a
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_riser_dff
+    line: 134
+    kind: function
+    what: Returns the cited design fatigue factor for a safety class, or a positive finite override.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 15c3fcdbc00ca80f2bcd229cdcc904caef1fec33e6e148d0a963c7f1b3e6984b
+    body_sha256: 30c62700be6eca1e62f588a87e4cc7baf9cddb562fb45f2d5ba11a242da97035
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_riser_scf
+    line: 181
+    kind: function
+    what: Returns the cited neutral stress concentration factor, or a positive override.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 15c3fcdbc00ca80f2bcd229cdcc904caef1fec33e6e148d0a963c7f1b3e6984b
+    body_sha256: 38447083d1a2770701525867c251d8cf3b9c5ea63a963c2f373ea12de1c5d6e3
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_tension_weight_factor
+    line: 209
+    kind: function
+    what: Returns the cited submerged-weight tension factor, or an override.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 15c3fcdbc00ca80f2bcd229cdcc904caef1fec33e6e148d0a963c7f1b3e6984b
+    body_sha256: 4425b5dd506347edfdd848dfeb0231e13145008d4fbc20665c941397c6164f80
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_buoyancy_tension_factor
+    line: 233
+    kind: function
+    what: Returns the cited buoyancy loss and tolerance tension factor, or an override.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 15c3fcdbc00ca80f2bcd229cdcc904caef1fec33e6e148d0a963c7f1b3e6984b
+    body_sha256: 05c420f80ab5b4041e9fc2798753b265852869476105964408cf47a967feed11
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_von_mises_design_factor
+    line: 259
+    kind: function
+    what: Returns the cited equivalent-stress design factor, or an override.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 15c3fcdbc00ca80f2bcd229cdcc904caef1fec33e6e148d0a963c7f1b3e6984b
+    body_sha256: e84163ce21fbb326db5fc9ee5d517903e980f3b91a1d3cebc3e47fd54221cc42
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_flexjoint_angle_limit
+    line: 283
+    kind: function
+    what: Returns the cited flex-joint operating angle limit for a selected condition.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 15c3fcdbc00ca80f2bcd229cdcc904caef1fec33e6e148d0a963c7f1b3e6984b
+    body_sha256: 2c9cd6e517acc9081e20900b187ec0f01550eb76fb8e617191e1826acb739ad5
+  - path: src/digitalmodel/riser_database/code_check_getters.py
+    symbol: get_dnv_safety_class_factor
+    line: 30
+    kind: function
+    what: Returns the cited legacy safety-class factor for a selected class, or a positive finite override.
+    relation: independent
+    module: riser_database/code_check_getters.py
+    file_sha256: cf7ae63d7119f71ddd3c667d306cc2bf2b68faed6ae67d8e2040cd46255ce3b1
+    body_sha256: 4f3684bc4d5af9a4f93ad8bc05f4866ec907c94d90f3fcaa140ef27229806cdf
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_amjig_envelope_criteria
+    line: 347
+    kind: function
+    what: Reads one operating mode's envelope criteria from the validated wiki page; no ceiling value is stored in the repository.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 15c3fcdbc00ca80f2bcd229cdcc904caef1fec33e6e148d0a963c7f1b3e6984b
+    body_sha256: b160fd311b630c47502441bff3189cc33dd0681269d64883c4851930dd0271d3
+  search_audit:
+  - {search: algorithm, matching_files: 2}
+  - {search: vocabulary, matching_files: 2}
+  - {search: constants_or_keys, matching_files: 1}
+  reconciliation: {matched_definitions: 12, unresolved_definitions: 0}
   coverage: partial
   coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
 byte_identical_groups:
@@ -58318,11 +58455,10 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/getters.py
   symbol: get_buoyancy_tension_factor
-  line: 197
+  line: 233
   families:
   - dnv-rp-e305-on-bottom-stability
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  reason: API RP 16Q tension-factor lookup for drilling-riser slip-ring tension; it is not an on-bottom stability calculation.
 - path: src/digitalmodel/riser_fatigue/buoyancy_screening.py
   symbol: BuoyancyLayout
   line: 64
