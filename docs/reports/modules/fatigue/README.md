@@ -2,7 +2,7 @@
 
 [index.html](index.html) inventories the public S-N, rainflow, damage and spectral API of
 `src/digitalmodel/structural/fatigue`, works one synthetic example against
-independent hand calculations and records finding F1, closed by #6738. All inputs are
+independent hand calculations and records finding F1, fixed for issue #6738. All inputs are
 synthetic; standard curve values and physical validation are `NOT_EVALUATED`.
 
 ## Rebuild
