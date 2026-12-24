@@ -218,10 +218,15 @@ def screen_wave_in_deck(
     _finite_number(silhouette.velocity_m_s, "velocity_m_s", nonnegative=True)
     clearance = calculate_air_gap(basis, subsidence_m).clearance_m
     inundation = min(max(0.0, -clearance), float(silhouette.height_m))
-    area = inundation * silhouette.width_m
+    area = inundation * float(silhouette.width_m)
+    # Plain Python floats: an overflow becomes inf (refused below) instead of
+    # OverflowError from ``**`` or a NumPy RuntimeWarning.
+    velocity = float(silhouette.velocity_m_s)
+    velocity_squared = velocity * velocity
     force_kn = (
-        0.5 * silhouette.water_density_kg_m3 * silhouette.drag_coefficient
-        * silhouette.velocity_m_s ** 2 * area / 1000.0
+        0.5 * float(silhouette.water_density_kg_m3)
+        * float(silhouette.drag_coefficient)
+        * velocity_squared * area / 1000.0
     )
     _finite_number(force_kn, "force_kN")
     elevation = None

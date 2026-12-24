@@ -73,8 +73,9 @@ model is introduced. No uncertainty allowance is inferred. A result above the
 supplied minimum establishes only this geometric comparison.
 
 Environmental selection, code criteria, raising or remediation
-advice and economic decisions remain outside this API. The offering catalog and
-public capability status remain unchanged. Issue #3443 remains open for those
+advice and economic decisions remain outside this API. The capability status
+(engine, Not Evaluated) is unchanged; revision 2 adds the wave-in-deck screen to
+the offering-catalog notes. Issue #3443 remains open for those
 independently sourced parts and broader platform qualification.
 
 ## Wave-in-deck silhouette screen
@@ -94,7 +95,10 @@ force elevation = D - S + h / 2      (None when h = 0)
 V is the speed the caller applies to the silhouette, with any wave-kinematics
 or current-blockage factors already included. The force elevation is the
 centroid of the wetted rectangle under uniform loading. A crest level with the
-underside gives h = 0 and no load. Height, width, Cd and rho must be positive;
+underside gives h = 0 and no load when the clearance D - S - W - C is exactly
+representable; otherwise binary rounding can leave a tiny h (for example
+2.8e-17 m for D = 0.3, W = 0.1, C = 0.2, S = 0) with a matching tiny force and
+an elevation. A force that overflows to infinity is refused. Height, width, Cd and rho must be positive;
 V may be zero. The result is flagged `screening_only` and hands over to a full
 assessment.
 

@@ -119,3 +119,20 @@ def test_invalid_subsidence_is_rejected(basis, silhouette, subsidence):
 def test_non_silhouette_record_is_rejected(basis):
     with pytest.raises(ValueError, match="DeckSilhouette"):
         screen_wave_in_deck(basis, 7.0, None)
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("velocity_m_s", 1e200),
+        ("velocity_m_s", np.float64(1e200)),
+        ("water_density_kg_m3", np.float64(1e308)),
+        ("drag_coefficient", np.float64(1e308)),
+        ("width_m", np.float64(1e308)),
+    ],
+)
+def test_overflowing_force_is_rejected_with_value_error(basis, silhouette, field, value):
+    # 0.5*rho*Cd*V^2*A overflows to inf; the contract is ValueError, not
+    # OverflowError or a NumPy RuntimeWarning.
+    with pytest.raises(ValueError, match="force_kN"):
+        screen_wave_in_deck(basis, 7.0, replace(silhouette, **{field: value}))
