@@ -320,6 +320,32 @@ def test_closed_tetrahedron_topology(tmp_path, tetrahedron, separate_vertices):
     assert stats.num_edges == 6  # Six distinct edges of the fixture tetrahedron.
 
 
+# S085: a repeated position is a duplicate only in topological context.
+# STL repeats coordinates per facet by format; an indexed mesh that reaches one
+# position through two referenced indices has an unwelded seam.
+@pytest.mark.parametrize("format_type,separate_vertices,extra_record,expected", [
+    ("stl_ascii", True, False, False),
+    ("stl_binary", True, False, False),
+    ("obj", False, False, False),
+    ("obj", True, False, True),
+    ("obj", False, True, False),  # Unreferenced repeated record.
+])
+def test_duplicate_vertices_use_topology_context(
+    tmp_path, tetrahedron, format_type, separate_vertices, extra_record, expected
+):
+    vertices, faces = tetrahedron
+    if separate_vertices:
+        vertices = vertices[faces].reshape(-1, 3)
+        faces = np.arange(len(vertices)).reshape(-1, 3)
+    if extra_record:
+        vertices = np.vstack((vertices, vertices[0]))
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", format_type, vertices, faces
+    )
+    assert stats.has_duplicate_vertices is expected
+    assert stats.is_watertight  # Welded closure is unchanged by the encoding.
+
+
 @pytest.mark.parametrize("defect", ["hole", "duplicate", "nonmanifold"])
 def test_topology_defects_are_not_closed(tmp_path, tetrahedron, defect):
     vertices, faces = tetrahedron
