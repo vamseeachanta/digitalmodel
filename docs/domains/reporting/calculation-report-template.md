@@ -124,6 +124,18 @@ pin-contact model.
 `render_report` takes the optional `picture` (`Figure`), `fea_detail` (`FeaDetail`),
 `preparation` and `improvements` keywords; a page that omits them renders as before.
 
+## One-page structural calculation (#6791)
+
+`digitalmodel.code_sensitivity.structural_calc.render_structural_calc(title, checks, ...)` uses the
+same CSS, table and number style for the report stage of the structural workflow. Page 1 holds the
+answer, the governing case, up to 12 `Check` rows (code and FE utilisation side by side, with
+standard, edition and clause; failed and not-evaluated rows first) and a blank sign-off.
+The appendix holds the inputs with drawing revision and load source, model, mesh convergence,
+equilibrium checks, twin comparison, excluded peaks and run receipts; missing evidence reads
+`missing`. The answer is FAIL if any check fails, otherwise NOT_EVALUATED if any check is not
+evaluated, otherwise PASS. A PASS row needs a utilisation of at most 1 and its standard, edition
+and clause. `write_structural_calc` writes the HTML and a PDF where `reporting.pdf` finds a renderer.
+
 ## Tests
 
 `tests/code_sensitivity/test_report_template.py` renders one case of every registered module
