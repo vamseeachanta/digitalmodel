@@ -183,11 +183,14 @@ def wall_normal_first_cell_height(
     RELATIVELY thinner. Recorded in the case provenance so the gap is visible
     rather than assumed away.
     """
-    if velocity <= 0 or lpp <= 0 or nu <= 0 or y_plus <= 0:
-        raise ValueError("velocity, lpp, nu and y_plus must all be positive")
+    inputs = {"velocity": velocity, "lpp": lpp, "nu": nu, "y_plus": y_plus}
+    bad = {name: value for name, value in inputs.items()
+           if not math.isfinite(value) or value <= 0}
+    if bad:
+        raise ValueError(f"velocity, lpp, nu and y_plus must all be finite and positive, got {bad}")
     reynolds = velocity * lpp / nu
     denom = math.log10(reynolds) - 2.0
-    if denom <= 0:
+    if denom <= 0 or not math.isfinite(reynolds):
         raise ValueError(f"ITTC-57 line is not usable at Re = {reynolds:.4g}")
     cf = 0.075 / denom**2
     u_tau = velocity * math.sqrt(cf / 2.0)

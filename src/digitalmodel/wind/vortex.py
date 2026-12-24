@@ -43,25 +43,33 @@ def log_decrement_from_damping_ratio(zeta: float) -> float:
     return 2.0 * math.pi * zeta / math.sqrt(1.0 - zeta * zeta)
 
 
+def _require_positive(**values: float) -> None:
+    # NaN fails every ordered comparison, so test "finite and > 0" positively (#6237).
+    for name, value in values.items():
+        if not (math.isfinite(value) and value > 0.0):
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+
+
 def shedding_frequency(strouhal: float | SourcedValue, speed: float, diameter: float) -> float:
     st = as_number(strouhal, "strouhal")
-    if diameter <= 0.0 or st <= 0.0:
-        raise ValueError("diameter and Strouhal number must be positive")
+    _require_positive(diameter=diameter, strouhal=st)
+    if not (math.isfinite(speed) and speed >= 0.0):
+        raise ValueError(f"speed must be finite and >= 0, got {speed}")
     return st * speed / diameter
 
 
 def critical_speed(natural_frequency: float, diameter: float, strouhal: float | SourcedValue) -> float:
     st = as_number(strouhal, "strouhal")
-    if natural_frequency <= 0.0 or diameter <= 0.0 or st <= 0.0:
-        raise ValueError("frequency, diameter and Strouhal number must be positive")
+    _require_positive(natural_frequency=natural_frequency, diameter=diameter, strouhal=st)
     return natural_frequency * diameter / st
 
 
 def scruton_number(mass_per_length: float, log_decrement: float, rho: float | SourcedValue,
                    diameter: float) -> float:
     rho_v = as_number(rho, "rho")
-    if mass_per_length <= 0.0 or log_decrement < 0.0 or rho_v <= 0.0 or diameter <= 0.0:
-        raise ValueError("mass, density and diameter must be positive; decrement non-negative")
+    _require_positive(mass_per_length=mass_per_length, rho=rho_v, diameter=diameter)
+    if not (math.isfinite(log_decrement) and log_decrement >= 0.0):
+        raise ValueError(f"log_decrement must be finite and >= 0, got {log_decrement}")
     return 2.0 * mass_per_length * log_decrement / (rho_v * diameter * diameter)
 
 
@@ -99,13 +107,20 @@ def vortex_check(
         raise ValueError("give exactly one of log_decrement or damping_ratio")
     if not math.isfinite(speed) or speed < 0.0:
         raise ValueError(f"speed must be finite and >= 0, got {speed}")
+    # NaN fails every ordered comparison (<, <=, >, >=), so test "finite and > 0"
+    # positively (#6018): a NaN diameter or frequency must not become "no lock-in",
+    # and a NaN mass must not become a NaN Scruton number.
+    for name, value in (("diameter", diameter), ("natural_frequency", natural_frequency),
+                        ("mass_per_length", mass_per_length)):
+        if not (math.isfinite(value) and value > 0.0):
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
     delta = log_decrement if log_decrement is not None else log_decrement_from_damping_ratio(damping_ratio)
+    if not (math.isfinite(delta) and delta >= 0.0):
+        raise ValueError(f"log_decrement must be finite and >= 0, got {delta}")
     band = lock_in_band.require() if isinstance(lock_in_band, SourcedValue) else lock_in_band
     lo, hi = (float(v) for v in band)
     if not (0.0 < lo <= hi):
         raise ValueError("lock-in band must satisfy 0 < low <= high")
-    if natural_frequency <= 0.0 or diameter <= 0.0:
-        raise ValueError("frequency and diameter must be positive")
     vr = speed / (natural_frequency * diameter)
     sc = scruton_number(mass_per_length, delta, rho, diameter)
     limit = None if scruton_limit is None else as_number(scruton_limit, "scruton_limit")
