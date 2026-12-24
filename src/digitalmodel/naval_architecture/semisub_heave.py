@@ -75,11 +75,11 @@ LIMITS = (
 
 
 def _num(name: str, value, *, positive: bool = True, allow_zero: bool = False) -> float:
-    if value is None:
-        raise ValueError(f"missing input: {name}")
+    if value is None or isinstance(value, (bool, np.bool_)):  # a flag is not 1 (#6436)
+        raise ValueError(f"missing input: {name}" if value is None
+                         else f"{name} must be a number, not a boolean, got {value!r}")
     v = float(value)
-    bad = (v < 0.0) if allow_zero else (v <= 0.0)
-    if not math.isfinite(v) or (positive and bad):
+    if not math.isfinite(v) or (positive and (v < 0.0 if allow_zero else v <= 0.0)):
         raise ValueError(f"{name} must be finite and {'non-negative' if allow_zero else 'positive'}, "
                          f"got {value!r}")
     return v
@@ -155,12 +155,12 @@ class HeaveInput:
         names = [m.name for m in self.members]
         if len(set(names)) != len(names):
             raise ValueError("member names must be unique: the added mass is shared by name")
-        _num("mass_t", self.mass_t)
-        _num("rho_t_m3", self.rho_t_m3)
-        _num("gravity_m_s2", self.gravity_m_s2)
+        for name in ("mass_t", "rho_t_m3", "gravity_m_s2"):
+            _num(name, getattr(self, name))
         _num("heading_deg", self.heading_deg, positive=False)
-        if not (self.water_depth_m > 0.0):
-            raise ValueError("water_depth_m must be positive (math.inf for deep water)")
+        if isinstance(self.water_depth_m, (bool, np.bool_)) or not (self.water_depth_m > 0.0):
+            raise ValueError("water_depth_m must be a positive number, not a boolean (math.inf "
+                             f"for deep water), got {self.water_depth_m!r}")
         for member in self.members:
             if member.z_bottom_m < -self.water_depth_m:
                 raise ValueError(f"water_depth_m places member {member.name!r} below the seabed")
