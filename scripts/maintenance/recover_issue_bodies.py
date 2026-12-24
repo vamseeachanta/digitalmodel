@@ -65,8 +65,8 @@ def pick_original(issue: dict) -> tuple[str | None, str]:
     """Return (original_body, note).
 
     The `diff` field of each userContentEdit is a full snapshot of the body at
-    that edit. Newest first. We skip any snapshot that is itself a WRK template
-    (the clobber and any later re-stamps) and return the newest human snapshot.
+    that edit. Newest first. We skip blank snapshots and any snapshot that is itself a WRK
+    template (the clobber and any later re-stamps) and return the newest human snapshot.
     """
     nodes = issue.get("userContentEdits", {}).get("nodes", []) or []
     if not nodes:
@@ -74,8 +74,9 @@ def pick_original(issue: dict) -> tuple[str | None, str]:
     # nodes are newest-first; the current live body is implicit (latest stamp).
     for node in nodes:
         snap = node.get("diff")
-        if snap is None:
-            # null diff = issue creation with empty body, or redacted
+        if snap is None or not snap.strip():
+            # null diff = creation with empty body, or redacted; a blank
+            # snapshot holds nothing to restore, so keep looking further back
             continue
         if looks_like_wrk_template(snap):
             continue  # this revision is a machine WRK stamp, keep looking back
