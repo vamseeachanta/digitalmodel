@@ -62,9 +62,16 @@ is not a number, raises an error rather than being skipped.
    sorted window of offsets, spanning at most 2 × `length_abs`, that holds the most of
    them. A pair is counted, and classed `datum`, exactly when its offset is within
    `length_abs` of that value, even if the offset alone is within tolerance of zero, so
-   applying the origin leaves every counted pair within tolerance. The report prints the
-   value and origin in full (rounded to no coarser than `length_abs` / 1000), so the
-   origin can be copied into `--b-origin` as printed. A weight unit finding prints the measured B/A and, separately, the
+   applying the origin leaves every counted pair within tolerance. The value is in the
+   report length unit. The origin and sign are B's whole datum on that axis, in B's own
+   length unit, with B's present origin and sign already included: for an offset,
+   origin = o_B − value / c and sign = s_B; for a reversal, origin = value / c − o_B and
+   sign = −s_B, where c is B's length unit in report units (0.3048 for B in ft and a
+   report in m). The report prints both in full (rounded to no coarser than
+   `length_abs` / 1000 in each unit), so the origin and sign can be given as
+   `--b-origin` and `--b-signs` as printed. This holds for B's rows on B's list datum and
+   list length unit; a row with its own datum or length unit needs the same shift in its
+   own terms. A weight unit finding prints the measured B/A and, separately, the
    unit factor it is close to: tonnes read as long tons gives B/A ≈ 1.016047, long tons
    read as tonnes gives B/A ≈ 0.984207.
 5. **Effects by moments.** Each item holds some rows of A and of B. For item *i*, take

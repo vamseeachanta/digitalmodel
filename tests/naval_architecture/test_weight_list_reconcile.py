@@ -932,3 +932,81 @@ def test_r3_nan_coordinate_is_refused():
 def test_r3_missing_column_is_refused():
     with pytest.raises(ValueError):
         weight_list_from_rows([{"name": "x", "weight": 1, "lcg": 0, "tcg": 0}])
+
+
+# -- review round 4: the printed origin is B's own datum, in B's length unit --------
+
+
+def _cli_lists(tmp_path):
+    # A in m: LCG 0, 10, 20; B in ft, each row 1 m further forward (x_B = x_A + 1 m)
+    pa, pb = tmp_path / "a.csv", tmp_path / "b.txt"
+    head = "name,weight,lcg,tcg,vcg\n"
+    pa.write_text(
+        head + "".join(f"x{i},1,{x},0,1\n" for i, x in enumerate([0, 10, 20]))
+    )
+    pb.write_text(
+        "".join(
+            f"WEIGHT 1,{(x + 1) / FT_M!r},0,{1 / FT_M!r},x{i}\n"
+            for i, x in enumerate([0, 10, 20])
+        )
+    )
+    return pa, pb
+
+
+def test_r4_cli_mixed_units_printed_origin_removes_the_offset(tmp_path, capsys):
+    pa, pb = _cli_lists(tmp_path)
+    flags = ["--b-length-unit", "ft", "--b-longitudinal-positive", "fwd"]
+    assert main([str(pa), str(pb), *flags]) == 0
+    out = capsys.readouterr().out
+    # the shift is 1 m = 1 / 0.3048 ft = 3.2808398950131235 ft, printed in B's unit
+    printed = re.search(r"B datum origin (-?[0-9.e+-]+) ft", out).group(1)
+    # rounded to no coarser than (0.001 m / 0.3048) / 1000 = 3.3e-6 ft
+    assert float(printed) == pytest.approx(-1 / FT_M, abs=3.3e-6)
+    assert float(printed) != pytest.approx(-1.0, abs=0.1)  # not the metre value
+    assert main([str(pa), str(pb), *flags, "--b-origin", printed, "0", "0"]) == 0
+    out = capsys.readouterr().out
+    assert "Datum:" not in out and "| (none)" in out
+
+
+def test_r4_printed_origin_includes_b_present_origin_and_sign():
+    a = _named([0, 10, 20])
+    # B has origin 5 m: common = 5 + v; rows v = -3.5, 6.5, 16.5 give 1.5, 11.5, 21.5
+    b = _named([-3.5, 6.5, 16.5], origin=5.0)
+    (d,) = reconcile_weight_lists(a, b).datum_findings
+    assert (d.value, d.origin, d.sign) == (1.5, 3.5, 1)  # 5 - 1.5
+    fixed = WeightList(b.entries, datum=Datum((d.origin, 0, 0), (d.sign, 1, 1)))
+    assert reconcile_weight_lists(a, fixed).discrepancies == ()
+
+
+def test_r4_reversal_in_feet_with_b_sign_minus_one():
+    a = _named([10.0, 35.0, 60.0, 85.0])
+    # B in ft with datum origin 40 ft, sign -1: common = (40 - v) ft;
+    # B's common is 120 m - x_A, so v = 40 - (120 - x_A) / 0.3048 ft
+    b = WeightList(
+        tuple(
+            WeightEntry(str(i), 1, 40 - (120 - x) / FT_M, 0, 1 / FT_M)
+            for i, x in enumerate([10.0, 35.0, 60.0, 85.0])
+        ),
+        length_unit="ft",
+        datum=Datum((40.0, 0, 0), (-1, 1, 1)),
+    )
+    (d,) = reconcile_weight_lists(a, b).datum_findings
+    assert d.kind == "reversed" and d.value == pytest.approx(120.0)
+    # whole datum: origin 120 / 0.3048 - 40 = 353.7007874 ft, sign +1
+    assert (d.origin, d.sign) == (pytest.approx(120 / FT_M - 40, abs=3.3e-6), 1)
+    fixed = WeightList(
+        b.entries, length_unit="ft", datum=Datum((d.origin, 0, 0), (d.sign, 1, 1))
+    )
+    assert reconcile_weight_lists(a, fixed).discrepancies == ()
+
+
+def test_r4_cluster_tries_shorter_windows():
+    from digitalmodel.naval_architecture.weight_list_reconcile import _cluster
+
+    # the farthest window 0.9985 .. 1.0005 has midpoint 0.9995, and both 0.9985 ends
+    # fall 1.0000000000000009e-3 away; 0.9985 .. 0.9998 has midpoint 0.99915 and fits
+    # 0.9985, 0.9985, 0.999, 0.9998
+    values = [0.999, 0.9998, 1.0005, 1.0029, 0.0002, 0.9985, 0.9985]
+    value, n = _cluster(values, 1e-3)
+    assert n == 4
+    assert sum(abs(v - value) <= 1e-3 for v in values) == 4

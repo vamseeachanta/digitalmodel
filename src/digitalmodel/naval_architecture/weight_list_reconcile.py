@@ -52,7 +52,8 @@ Method
      coordinate ratio equal to 0.3048 or 1/0.3048 is a feet/metres slip;
    * ``datum``: a coordinate differs by the offset (or reversal) that at least
      ``datum_min_items`` and at least half of the matched pairs share; the list-level
-     :class:`DatumFinding` gives the origin and sign that would remove it. Its value is
+     :class:`DatumFinding` gives the datum (origin in B's own length unit, sign) that
+     list B would need to remove it. Its value (report length unit) is
      the midpoint of the sorted window of offsets (spanning at most ``2 * length_abs``)
      that holds the most of them, and a pair counts (and is classed ``datum``) exactly
      when its offset lies within ``length_abs`` of that value, even when the offset alone
@@ -414,8 +415,11 @@ class DatumFinding:
     """A coordinate difference that most matched pairs share.
 
     ``kind`` is ``"offset"`` (``x_B = x_A + value``) or ``"reversed"`` (``x_B = value -
-    x_A``). ``origin`` and ``sign`` (report length unit) are what list B's datum on this
-    axis would need, relative to its present one, to remove it.
+    x_A``); ``value`` is in the report length unit. ``origin`` and ``sign`` are the whole
+    datum on this axis that list B would need to remove it, in B's own length unit and
+    including B's present origin and sign, so they can be given as B's datum (``--b-origin``,
+    ``--b-signs``) as printed. They apply to B's rows on B's list datum and length unit; a
+    row with its own datum or length unit needs the same shift in its own terms.
     """
 
     axis: str
@@ -438,6 +442,7 @@ class Reconciliation:
     items: tuple[ReconciledItem, ...]
     datum_findings: tuple[DatumFinding, ...]
     labels: tuple[str, str] = ("A", "B")
+    b_length_unit: str | None = None
 
     @property
     def delta_weight(self) -> float:
@@ -524,8 +529,8 @@ class Reconciliation:
             for d in self.datum_findings:
                 lines.append(
                     f"- Datum: {d.axis.upper()} {d.kind} {_exact(d.value)} {lu} in {d.count} "
-                    f"of {d.of} matched pairs (origin {_exact(d.origin)} {lu}, sign "
-                    f"{d.sign:+d} would remove it)."
+                    f"of {d.of} matched pairs (B datum origin {_exact(d.origin)} "
+                    f"{self.b_length_unit or lu}, sign {d.sign:+d} would remove it)."
                 )
             lines.append("")
         shown = self.items if all_items else self.discrepancies
@@ -804,22 +809,25 @@ def _cluster(values: Sequence[float], tol: float) -> tuple[float, int]:
     """A value and the number of entries within ``tol`` of it, the largest such number.
 
     Any set of entries that one value fits within ``tol`` spans at most ``2 * tol``, so
-    every sorted window of entries spanning at most ``2 * tol`` is tried, and its midpoint
-    is the candidate. The count is taken against the candidate itself, by the same test
+    every sorted window of entries spanning at most ``2 * tol`` (each left end with each
+    right end) is tried, and its midpoint is the candidate; on equal counts the wider
+    window wins. The count is taken against the candidate itself, by the same test
     the caller uses to classify the entries, so the value fits every entry counted.
     """
     ordered = sorted(values)
-    best, count = 0.0, 0
-    j = 0
+    best, rank = 0.0, (0, -1.0)
     for i, lo in enumerate(ordered):
-        j = max(j, i)
-        while j + 1 < len(ordered) and ordered[j + 1] - lo <= 2.0 * tol:
-            j += 1
-        mid = 0.5 * (lo + ordered[j])
-        n = len(_members(values, mid, tol))
-        if n > count:
-            best, count = mid, n
-    return best, count
+        # every right end, not only the farthest: in floating point the farthest
+        # window's midpoint can drop both ends while a shorter one keeps more. On a
+        # tie in count the wider window wins, so its midpoint centres the whole set.
+        for hi in ordered[i:]:
+            if hi - lo > 2.0 * tol:
+                break
+            mid = 0.5 * (lo + hi)
+            r = (len(_members(values, mid, tol)), hi - lo)
+            if r > rank:
+                best, rank = mid, r
+    return best, rank[0]
 
 
 def _short(value: float, values: Sequence[float], tol: float) -> float:
@@ -896,6 +904,8 @@ def reconcile_weight_lists(
         return alias.get(k, k)
 
     rows_b = [replace(r, key=resolve(r.name)) for r in rows_b]
+    # report units per unit of B's list length, for the datum B would need
+    b_scale = length_factor_m(b.length_unit) / length_factor_m(length_unit)
     tot_a, tot_b = _totals(rows_a), _totals(rows_b)
 
     # group membership, by key, from both lists and the argument
@@ -1023,12 +1033,20 @@ def reconcile_weight_lists(
     for k, axis in enumerate(_AXES):
         diffs = [rb.x[k] - ra.x[k] for ra, rb, _ in pairs]
         sums = [rb.x[k] + ra.x[k] for ra, rb, _ in pairs]
+        o_b, s_b = b.datum.origin[k], b.datum.signs[k]
         off, n_off = _cluster(diffs, tol.length_abs)
         off = _short(off, diffs, tol.length_abs)
+        # the shift in B's unit, rounded on B's numbers so the printed origin is exact
+        off_b = _short(
+            off / b_scale, [d / b_scale for d in diffs], tol.length_abs / b_scale
+        )
         # a reversal only counts on pairs that actually differ
         differing = [s for d, s in zip(diffs, sums) if abs(d) > tol.length_abs]
         rev, n_rev = _cluster(differing, tol.length_abs)
         rev = _short(rev, differing, tol.length_abs)
+        rev_b = _short(
+            rev / b_scale, [d / b_scale for d in differing], tol.length_abs / b_scale
+        )
         if (
             n_pairs >= need
             and abs(off) > tol.length_abs
@@ -1036,12 +1054,12 @@ def reconcile_weight_lists(
             and n_off >= n_rev
         ):
             datum_findings.append(
-                DatumFinding(axis, "offset", off, n_off, n_pairs, -off, 1)
+                DatumFinding(axis, "offset", off, n_off, n_pairs, o_b - off_b, s_b)
             )
             datum_fit[k] = _members(diffs, off, tol.length_abs)
         elif n_pairs >= need and n_rev >= need:
             datum_findings.append(
-                DatumFinding(axis, "reversed", rev, n_rev, n_pairs, rev, -1)
+                DatumFinding(axis, "reversed", rev, n_rev, n_pairs, rev_b - o_b, -s_b)
             )
             datum_fit[k] = {
                 i
@@ -1175,6 +1193,7 @@ def reconcile_weight_lists(
         items=tuple(items),
         datum_findings=tuple(datum_findings),
         labels=(a.label or "A", b.label or "B"),
+        b_length_unit=b.length_unit,
     )
 
 
