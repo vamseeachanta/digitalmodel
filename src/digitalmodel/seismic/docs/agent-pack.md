@@ -19,6 +19,7 @@ Housner SI. The elastic layer model returns a scalar amplification.
 | `polynomial_detrend` | Time (s), acceleration and order to residuals and descending coefficients | [src/digitalmodel/seismic/baseline.py:L41-L64] |
 | `ElasticLayerAmplitude` | Surface/outcrop amplitude ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L65-L69] |
 | `elastic_layer_amplification` | Frequency (Hz), thickness (m) and shear speed (m/s) to ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L72-L130] |
+| `layer_on_rock_transfer` | Frequencies (Hz), damped soil layer and damped rock to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L35-L86] |
 | `AccelerogramRecord` | Immutable SI snapshots and source identity | [src/digitalmodel/seismic/readers/ascii.py:L17-L101] |
 | `AccelerogramRecord.npts` | Number of samples | [src/digitalmodel/seismic/readers/ascii.py:L82-L83] |
 | `AccelerogramRecord.dt_s` | Sampling interval (s) | [src/digitalmodel/seismic/readers/ascii.py:L86-L89] |
@@ -45,6 +46,8 @@ Table 1. Public definitions and their implementation.
 `baseline.py` subtracts the leading-window mean or a least-squares polynomial.
 `elastic_layer.py` derives the undamped displacement ratio 1/|cos(2πfh/Vs)|
 for a free surface and rigid base referenced to rock outcrop motion.
+`site_response.py` derives the damped linear transfer function
+1/(cos(k*h)+iα*sin(k*h)) for one layer on elastic rock (SHAKE linear step only).
 `sdof.py` derives the Newmark average-acceleration update from equilibrium
 and cites the OpenSees Newmark Method. At fixed period and damping ratio,
 mass cancels from the base-driven equation.
