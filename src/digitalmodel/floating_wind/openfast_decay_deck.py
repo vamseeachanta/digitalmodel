@@ -88,7 +88,7 @@ def write_decay_case(
         raise FileNotFoundError(f"OpenFAST input file {fst} does not exist")
     folder, stem = fst.parent, f"{fst.stem}_decay_{dof}"
 
-    fst_text = fst.read_text()
+    fst_text = fst.read_text(encoding="utf-8")
     keys = ["EDFile", "HydroFile"]
     if _value_line("CompSeaSt").search(fst_text) and read_value(fst_text, "CompSeaSt") != "0":
         keys.append("SeaStFile")
@@ -101,7 +101,7 @@ def write_decay_case(
             # The copy is written beside the .fst; its own relative paths
             # (blade, tower, WAMIT files) would then point elsewhere.
             raise ValueError(f"{key} {source} is not in the folder of {fst}")
-        texts[key] = source.read_text()
+        texts[key] = source.read_text(encoding="utf-8")
 
     for name in DECAY_DOFS.values():
         value = repr(offset) if name == DECAY_DOFS[dof] else "0"
@@ -116,11 +116,11 @@ def write_decay_case(
     suffix = {"EDFile": "ElastoDyn", "HydroFile": "HydroDyn", "SeaStFile": "SeaState"}
     for key, text in texts.items():
         name = f"{stem}_{suffix[key]}.dat"
-        (folder / name).write_text(text)
+        (folder / name).write_text(text, encoding="utf-8")
         fst_text = set_value(fst_text, key, f'"{name}"')
     fst_text = set_value(fst_text, "TMax", repr(tmax_s))
     for key in ("CompInflow", "CompAero", "CompServo"):
         fst_text = set_value(fst_text, key, "0")
     out = folder / f"{stem}.fst"
-    out.write_text(fst_text)
+    out.write_text(fst_text, encoding="utf-8")
     return out
