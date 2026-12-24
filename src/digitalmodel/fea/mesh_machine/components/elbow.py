@@ -42,6 +42,22 @@ def _count(name: str, value: object, minimum: int) -> int:
     return number
 
 
+def _stations(big_r: float, length: float, nb: int, nt: int) -> list:
+    """Return (centre, outward in-plane radial direction) per half element row."""
+    stations = []
+    for k in range(2 * nt):
+        stations.append(
+            ((big_r, -length + k * length / (2 * nt), 0.0), (1.0, 0.0, 0.0))
+        )
+    for k in range(2 * nb + 1):
+        phi = k * (math.pi / 2) / (2 * nb)
+        radial = (math.cos(phi), math.sin(phi), 0.0)
+        stations.append(((big_r * radial[0], big_r * radial[1], 0.0), radial))
+    for k in range(1, 2 * nt + 1):
+        stations.append(((-k * length / (2 * nt), big_r, 0.0), (0.0, 1.0, 0.0)))
+    return stations
+
+
 def elbow_mesh(
     bend_radius: float,
     pipe_radius: float,
@@ -71,18 +87,7 @@ def elbow_mesh(
     if (length == 0) != (nt == 0):
         raise ValueError("along_tangent must be zero exactly when tangent_length is")
 
-    stations = []  # (centre, outward in-plane radial direction) per half row
-    for k in range(2 * nt):
-        stations.append(
-            ((big_r, -length + k * length / (2 * nt), 0.0), (1.0, 0.0, 0.0))
-        )
-    for k in range(2 * nb + 1):
-        phi = k * (math.pi / 2) / (2 * nb)
-        radial = (math.cos(phi), math.sin(phi), 0.0)
-        stations.append(((big_r * radial[0], big_r * radial[1], 0.0), radial))
-    for k in range(1, 2 * nt + 1):
-        stations.append(((-k * length / (2 * nt), big_r, 0.0), (0.0, 1.0, 0.0)))
-
+    stations = _stations(big_r, length, nb, nt)
     around = 2 * nc
     ids: dict[tuple[int, int], int] = {}
     points = []
