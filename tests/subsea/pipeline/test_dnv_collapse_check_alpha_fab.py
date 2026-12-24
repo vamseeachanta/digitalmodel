@@ -88,3 +88,39 @@ def test_numpy_and_int_scalars_accepted(alpha_fab):
 def test_invalid_alpha_fab_refused(alpha_fab):
     with pytest.raises(ValueError, match="alpha_fab"):
         dnv_external_collapse_check(1000.0, D, T, MAT, alpha_fab=alpha_fab)
+
+
+@pytest.mark.parametrize("alpha_fab", [np.int64(1), np.uint8(1), np.float64(math.nan), -math.inf, np.array(0.85)])
+def test_more_unusual_alpha_fab(alpha_fab):
+    # np.int64(1) and np.uint8(1) are the included upper bound; NaN, -inf and a 0-d array are refused.
+    if isinstance(alpha_fab, np.integer):
+        result = dnv_external_collapse_check(1000.0, D, T, MAT, alpha_fab=alpha_fab)
+        assert result["alpha_fab"] == 1.0 and type(result["alpha_fab"]) is float
+        assert result["p_c"] == pytest.approx(P_C_SEAMLESS, abs=5e-5)
+    else:
+        with pytest.raises(ValueError, match="alpha_fab"):
+            dnv_external_collapse_check(1000.0, D, T, MAT, alpha_fab=alpha_fab)
+
+
+def _doc(func):
+    return " ".join(func.__doc__.split())
+
+
+def test_docstrings_cite_eq_5_13_for_p_p():
+    # Official DNV-OS-F101 (October 2013) PDF, rules.dnv.com, Sec. 1 symbol list:
+    # "pel Elastic collapse pressure, see Eq. 5.12"; "pp Plastic collapse
+    # pressure, see Eq. 5.13". Sec. 5 D402 numbers 5.11 cubic, 5.12 p_el,
+    # 5.13 p_p = f_y alpha_fab 2t/D, 5.14 f_0. #6541 cited Eq. 5.12 for p_p.
+    pressure, check = _doc(dnv_collapse_pressure), _doc(dnv_external_collapse_check)
+    assert "alpha_fab (Sec. 5 D402, Eq. 5.13;" in pressure
+    assert "p_p = f_y * alpha_fab * 2 * t / D (Eq. 5.13)" in pressure
+    assert "p_el = 2 * E * (t/D)^3 / (1 - nu^2) (Eq. 5.12)" in pressure
+    assert "(p_p, Sec. 5 D402, Eq. 5.13;" in check
+    for doc in (pressure, check):
+        assert "alpha_fab (Eq. 5.12" not in doc
+        assert "p_p, Eq. 5.12" not in doc
+        assert "assumed pending verification" not in doc
+
+
+def test_check_docstring_states_table_5_5_has_no_hfw_or_saw_row():
+    assert "Table 5-5 has no row for HFW or SAW" in _doc(dnv_external_collapse_check)

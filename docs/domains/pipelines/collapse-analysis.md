@@ -31,11 +31,13 @@ pp  = 2 f_y alpha_fab t/D,   f_y = (SMYS - f_y,temp) alpha_U,  alpha_U = 0.96
 ```
 
 `fy` is taken as the characteristic yield strength of the DNV-OS-F101 (October
-2013) model, attributed to Sec. 5 Eq. 5.4 and Eq. 5.12, with the material
-strength factor 0.96; the temperature derating defaults to zero and alpha_fab
-to 1 (#5792). Before #5792 `pp` used SMYS. Assumed pending verification against
-the licensed text: the factor 0.96, zero elevation correction, and every 2013 clause and
-equation number; only the edition is confirmed. `dnv_external_collapse_check` raises an
+2013) model, Sec. 5 C302, Eq. 5.4, with the material strength factor 0.96
+(Table 5-4); `pel` is Eq. 5.12 and `pp` is Eq. 5.13 (Sec. 5 D402, cubic
+Eq. 5.11, criterion D401 Eq. 5.10). The temperature derating defaults to zero
+and alpha_fab to 1 (#5792); Table 5-5 gives the maximum alpha_fab. Before #5792
+`pp` used SMYS. These clause, equation and table numbers are checked against the
+official October 2013 PDF (rules.dnv.com). Zero elevation correction remains
+assumed. `dnv_external_collapse_check` raises an
 ovality below 0.005 to 0.005, and the sizing workflow checks collapse on the
 minimum wall t1 = t(1 − f) − c.
 
