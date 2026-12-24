@@ -1,0 +1,202 @@
+"""Concentric-cylinder conduction check: Gmsh mesh, ElmerGrid, ElmerSolver.
+
+The annulus r_inner <= r <= r_outer holds a uniform conductor of conductivity
+sigma (S/m) with fixed potentials on both circles. Laplace's equation then has
+the closed form V(r) = V_i + (V_o - V_i) ln(r / r_i) / ln(r_o / r_i), and the
+radial current density is J_r = sigma (V_i - V_o) / (r ln(r_o / r_i)); the
+current per unit length leaving the inner electrode is 2 pi r J_r, constant.
+SI units throughout: m, V, S/m, A/m^2.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+
+from digitalmodel.common import validate
+
+_SIF = """Header
+  Mesh DB "." "mesh"
+End
+Simulation
+  Coordinate System = Cartesian 2D
+  Simulation Type = Steady State
+  Steady State Max Iterations = 1
+End
+Body 1
+  Target Bodies(1) = 3
+  Equation = 1
+  Material = 1
+End
+Material 1
+  Electric Conductivity = {sigma!r}
+End
+Equation 1
+  Active Solvers(1) = 1
+End
+Solver 1
+  Equation = Stat Current Solver
+  Procedure = "StatCurrentSolve" "StatCurrentSolver"
+  Variable = Potential
+  Calculate Volume Current = True
+  Calculate Loads = True
+  Linear System Solver = Iterative
+  Linear System Iterative Method = BiCGStab
+  Linear System Preconditioning = ILU0
+  Linear System Convergence Tolerance = 1.0e-12
+  Linear System Max Iterations = 5000
+End
+Solver 2
+  Exec Solver = After All
+  Equation = SaveLine
+  Procedure = "SaveData" "SaveLine"
+  Filename = "line.dat"
+  Polyline Coordinates(2,2) = {r_inner!r} 0.0 {r_outer!r} 0.0
+  Polyline Divisions(1) = {divisions}
+End
+Solver 3
+  Exec Solver = After All
+  Equation = SaveScalars
+  Procedure = "SaveData" "SaveScalars"
+  Filename = "scalars.dat"
+  Variable 1 = Potential Loads
+  Operator 1 = boundary sum
+  Mask Name 1 = Inner
+End
+Boundary Condition 1
+  Target Boundaries(1) = 1
+  Potential = {v_inner!r}
+  Inner = Logical True
+End
+Boundary Condition 2
+  Target Boundaries(1) = 2
+  Potential = {v_outer!r}
+End
+"""
+
+
+def _inputs(r_inner, r_outer, v_inner, v_outer):
+    """Validate radii (m, 0 < r_inner < r_outer) and potentials (V, finite)."""
+    r_i = validate.positive("r_inner", r_inner)
+    r_o = validate.positive("r_outer", r_outer)
+    if not r_o > r_i:
+        raise ValueError(f"r_outer must exceed r_inner, got {r_o!r} <= {r_i!r}")
+    return r_i, r_o, validate.finite("v_inner", v_inner), validate.finite("v_outer", v_outer)
+
+
+def _radii(r, r_i, r_o):
+    radii = validate.finite_values("r", r)
+    if radii.size and (radii.min() < r_i or radii.max() > r_o):
+        raise ValueError(f"r must lie in [{r_i!r}, {r_o!r}]")
+    return radii
+
+
+def coaxial_potential(r, r_inner, r_outer, v_inner, v_outer):
+    """Analytic potential (V) at radii r (m), r_inner <= r <= r_outer."""
+    r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
+    radii = _radii(r, r_i, r_o)
+    return v_i + (v_o - v_i) * np.log(radii / r_i) / np.log(r_o / r_i)
+
+
+def coaxial_current_density(r, r_inner, r_outer, v_inner, v_outer, conductivity):
+    """Analytic radial current density (A/m^2, positive outward); conductivity > 0 S/m."""
+    r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
+    sigma = validate.positive("conductivity", conductivity)
+    radii = _radii(r, r_i, r_o)
+    return sigma * (v_i - v_o) / (radii * np.log(r_o / r_i))
+
+
+def coaxial_current_per_length(r_inner, r_outer, v_inner, v_outer, conductivity):
+    """Analytic current per unit length (A/m) leaving the inner electrode."""
+    r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
+    sigma = validate.positive("conductivity", conductivity)
+    return 2.0 * np.pi * sigma * (v_i - v_o) / np.log(r_o / r_i)
+
+
+def elmer_available() -> bool:
+    """True when ElmerGrid, ElmerSolver and the gmsh Python module are present."""
+    try:
+        import gmsh  # noqa: F401
+    except (ImportError, OSError):
+        return False
+    return all(shutil.which(tool) for tool in ("ElmerGrid", "ElmerSolver"))
+
+
+def _mesh_annulus(path: Path, r_i: float, r_o: float, size: float) -> None:
+    import gmsh
+
+    gmsh.initialize(["-noenv"], readConfigFiles=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        outer = gmsh.model.occ.addDisk(0, 0, 0, r_o, r_o)
+        inner = gmsh.model.occ.addDisk(0, 0, 0, r_i, r_i)
+        (surface,), _ = gmsh.model.occ.cut([(2, outer)], [(2, inner)])
+        gmsh.model.occ.synchronize()
+        curves = {1: [], 2: []}
+        for _, tag in gmsh.model.getBoundary([surface], oriented=False):
+            x_max = gmsh.model.getBoundingBox(1, tag)[3]
+            curves[1 if abs(x_max - r_i) < abs(x_max - r_o) else 2].append(tag)
+        gmsh.model.addPhysicalGroup(1, curves[1], 1, "inner")
+        gmsh.model.addPhysicalGroup(1, curves[2], 2, "outer")
+        gmsh.model.addPhysicalGroup(2, [surface[1]], 3, "conductor")
+        gmsh.option.setNumber("Mesh.MeshSizeMax", size)
+        gmsh.option.setNumber("Mesh.MeshSizeMin", size)
+        gmsh.option.setNumber("Mesh.MshFileVersion", 2.2)
+        gmsh.option.setNumber("Mesh.ElementOrder", 2)
+        gmsh.model.mesh.generate(2)
+        gmsh.write(str(path))
+    finally:
+        gmsh.finalize()
+
+
+def solve_coaxial(r_inner, r_outer, v_inner, v_outer, conductivity, workdir,
+                  mesh_size, divisions=20):
+    """Solve the annulus with Elmer (quadratic triangles, mesh_size in m).
+
+    Returns ``r`` (m), ``potential`` (V) and ``current_density`` (A/m^2, radial)
+    along y = 0 from SaveLine, plus ``current_per_length`` (A/m): the sum of
+    Elmer's nodal potential loads on the inner circle. The SaveLine current is
+    averaged from element gradients, so it is least accurate on the electrodes.
+    """
+    r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
+    sigma = validate.positive("conductivity", conductivity)
+    size = validate.in_range("mesh_size", mesh_size, 0.0, r_i, low_inclusive=False)
+    if isinstance(divisions, (bool, np.bool_)) or not isinstance(divisions, (int, np.integer)):
+        raise TypeError(f"divisions must be an integer, got {divisions!r}")
+    count = int(validate.in_range("divisions", divisions, 1, 10_000))
+    if not elmer_available():
+        raise RuntimeError("Elmer FEM (ElmerGrid, ElmerSolver) and gmsh are required")
+    work = Path(workdir)
+    work.mkdir(parents=True, exist_ok=True)
+    _mesh_annulus(work / "annulus.msh", r_i, r_o, size)
+    run = dict(cwd=work, check=True, capture_output=True, text=True, timeout=600)
+    subprocess.run(["ElmerGrid", "14", "2", "annulus.msh", "-out", "mesh"], **run)
+    (work / "case.sif").write_text(_SIF.format(
+        sigma=sigma, r_inner=r_i, r_outer=r_o, divisions=count,
+        v_inner=v_i, v_outer=v_o))
+    (work / "ELMERSOLVER_STARTINFO").write_text("case.sif\n")
+    subprocess.run(["ElmerSolver", "case.sif"], **run)
+    data, columns = _read_saved(work / "line.dat")
+    scalars, names = _read_saved(work / "scalars.dat")
+    x = data[:, columns["coordinate 1"]]
+    order = np.argsort(x)
+    return {
+        "r": x[order],
+        "potential": data[order, columns["potential"]],
+        "current_density": data[order, columns["volume current 1"]],
+        "current_per_length": float(
+            scalars[0, names["boundary sum: potential loads over bc inner"]]),
+    }
+
+
+def _read_saved(path: Path) -> tuple[np.ndarray, dict]:
+    """Read an Elmer SaveData table and its column names (from ``.names``)."""
+    columns = {}
+    for line in (path.parent / (path.name + ".names")).read_text().splitlines():
+        head, _, label = line.partition(":")
+        if head.strip().isdigit() and label.strip():
+            columns[label.strip()] = int(head) - 1
+    return np.atleast_2d(np.loadtxt(path)), columns

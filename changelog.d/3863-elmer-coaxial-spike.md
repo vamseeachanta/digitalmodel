@@ -1,0 +1,1 @@
+- solvers.elmer (#3863): optional Elmer FEM concentric-cylinder conduction check (gmsh mesh, ElmerGrid, ElmerSolver) against the closed-form potential, current density and electrode current; Elmer test skipped when Elmer is absent.
