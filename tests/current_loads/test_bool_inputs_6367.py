@@ -67,4 +67,4 @@ def test_other_non_numbers_still_refused(bad):
     with pytest.raises((ValueError, TypeError)):
         reynolds_number(bad, 1.0)
     with pytest.raises((ValueError, TypeError)):
-        drag_per_metre(1.0, bad, 1.0)
+        drag_per_metre(bad, 1.0, 1.0)
