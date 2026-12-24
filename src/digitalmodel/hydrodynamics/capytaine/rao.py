@@ -99,7 +99,8 @@ def compute_rao_manual(
         mass_matrix: Mass/inertia shaped (n_dof, n_dof) [kg, kg.m, kg.m^2].
         stiffness_matrix: Restoring stiffness shaped (n_dof, n_dof) [N/m, N.m/rad].
         damping_extra: Optional additional damping shaped (n_dof, n_dof)
-            [N.s/m]. Defaults to zero additional damping.
+            [N.s/m, N.m.s/rad; coupling terms N.s or N.m.s/m]. Defaults to
+            zero additional damping.
 
     Returns:
         RAOResult with complex RAO per frequency, heading, and DOF.

@@ -14,7 +14,7 @@ functions:
     outputs: [BEMResult]
   - name: compute_rao
     clause: "S7.2.5"
-    equation: "RAO = F_exc / (-omega^2*(M+A) + j*omega*B + K)"
+    equation: "RAO = F_exc / (-omega^2*(M+A) - j*omega*B + K), exp(-j*omega*t) convention"
     description: "Response Amplitude Operators from impedance method"
     inputs: [BEMResult]
     outputs: [RAOResult]
