@@ -103,7 +103,9 @@ class SpectralAnalyzer:
         signal : array-like
             Input signal
         sampling_rate : float, optional
-            Sampling rate (uses self.sampling_rate if not provided)
+            Sampling rate in Hz (uses self.sampling_rate if not provided).
+            The FFT method accepts a positive finite rate (any real or
+            NumPy integer type) and raises ValueError for NaN, inf or <= 0.
         **kwargs
             Additional parameters for specific methods
             
@@ -158,6 +160,12 @@ class SpectralAnalyzer:
         elif detrend == 'linear':
             signal = scipy.signal.detrend(signal)
         
+        # A NaN, infinite, zero or negative rate would label every bin NaN or
+        # negative and give a NaN or negative density, so refuse it here.
+        if not np.isfinite(fs) or fs <= 0:
+            raise ValueError(
+                f"Sampling rate must be positive and finite, got {fs}")
+
         # Compute FFT
         n = len(signal)
         fft = scipy.fftpack.fft(signal)

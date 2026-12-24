@@ -20,14 +20,14 @@ fatigue designs.
 |---|---|---|
 | 0 | 2026-10-22 | Added synthetic hand calculations and executable checks to expose numerical and interface gaps. |
 | 1 | 2026-10-26 | Documented the inverse FFT plan and attribute-retention limit alongside its analytic checks. |
-| 2 | 2026-12-23 | Issue 6002: the Nyquist bin became a visible row; DC and Nyquist are no longer doubled; FFT PSD is power divided by the sample rate; older frames with the coefficient in attributes have the row restored before filtering or inversion, and their DC magnitude and power recomputed from `abs(X[0])` scaled by `1/N`. |
+| 2 | 2026-12-23 | Issue 6002: the Nyquist bin became a visible row, scaled by `1/N` and not doubled (DC was already `1/N` on main, #6115); filtering now sets `psd` to 0 in rejected rows; `find_peaks` can report bin `N/2 - 1`; a NaN, infinite or negative FFT sample rate raises `ValueError`; FFT PSD is power divided by the sample rate; older frames with the coefficient in attributes have the row restored before filtering or inversion, and their DC magnitude and power recomputed from `abs(X[0])` scaled by `1/N`. |
 
 ## Plan-lite: inverse FFT reconstruction
 
 **Objective (historical, revision 1):** Recover the original odd or even
 sample count and coefficients without changing displayed spectral bins or
-normalization. Revision 2 changed both: the Nyquist bin is displayed and DC
-and Nyquist are scaled by `1/N`.
+normalization. Revision 2 changed both: the Nyquist bin is displayed and
+scaled by `1/N`, as DC already was.
 
 **Bounded steps:** The transform will retain the original sample count in
 DataFrame attributes. Revision 1 also kept the even-length Nyquist

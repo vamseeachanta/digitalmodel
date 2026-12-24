@@ -1,0 +1,1 @@
+- One-sided FFT spectrum keeps the even-length Nyquist bin (`floor(N/2) + 1` rows, Nyquist labelled `fs/2`, scaled by `1/N`); FFT PSD is power divided by the sample rate; older frames are restored before filtering or inversion; a NaN, infinite or non-positive FFT sample rate raises `ValueError` (#6002).

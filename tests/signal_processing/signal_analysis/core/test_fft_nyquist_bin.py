@@ -358,3 +358,30 @@ def test_legacy_frame_without_coefficient_column_keeps_stored_dc():
     )
     assert restored["power"].iloc[0] == 8.0
     assert restored["psd"].iloc[0] == 2.0
+
+
+@pytest.mark.parametrize(
+    "fs", [float("nan"), np.nan, -4.0, np.int32(-4), float("inf")]
+)
+def test_fft_refuses_non_positive_or_non_finite_rate(fs):
+    """Round 5: a NaN rate gave NaN labels and psd, and a -4 Hz rate gave a
+    negative psd [-1, -0.5, -1] for [3, 0, 1, 0]. Both must raise."""
+    a = SpectralAnalyzer()
+    with pytest.raises(ValueError, match="positive and finite"):
+        a.compute_psd([3, 0, 1, 0], fs, method="fft", detrend="none")
+
+
+def test_fft_refuses_nan_stored_rate():
+    """adapters.py sets 1 / time_step; a NaN time_step gives a NaN rate."""
+    a = SpectralAnalyzer(sampling_rate=1.0 / float("nan"), method="fft")
+    with pytest.raises(ValueError, match="positive and finite"):
+        a.compute_spectrum([3, 0, 1, 0, 2], detrend="none")
+
+
+@pytest.mark.parametrize("fs", [4.0, np.int32(4)])
+def test_fft_positive_rate_still_works(fs):
+    """[3, 0, 1, 0] at 4 Hz: power [4, 2, 4] / 4 Hz -> psd [1, 0.5, 1]."""
+    s = SpectralAnalyzer().compute_psd(
+        [3, 0, 1, 0], fs, method="fft", detrend="none")
+    np.testing.assert_allclose(s["psd"], [1.0, 0.5, 1.0])
+    np.testing.assert_allclose(s["frequency"], [0.0, 1.0, 2.0])
