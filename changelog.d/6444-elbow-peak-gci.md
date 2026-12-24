@@ -1,0 +1,1 @@
+- `peak_moment_study` runs the elbow bending deck on three shell meshes with CalculiX and gives the grid convergence index of the peak moment (#6444).

@@ -1,0 +1,1 @@
+- CalculiX tensile bar (#3874): `write_strip_deck` writes the bar as a plane-stress CPS4 strip that necks at the mid-length imperfection; `element_strains` takes `nodes_per_section`.
