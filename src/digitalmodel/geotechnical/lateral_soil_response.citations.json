@@ -105,7 +105,7 @@
   ],
   "edition_clause_conformance": {
     "status": "NOT_EVALUATED",
-    "public_bibliography": "OpenPile identifies API RP 2A-WSD, Twenty-First Edition, December 2000 for sand and API RP 2GEO/ISO 19901-4, First Edition, October 2014 for its API clay table.",
+    "public_bibliography": "OpenPile identifies API RP 2A-WSD, Twenty-First Edition, December 2000 for sand and API RP 2GEO/ISO 19901-4 for its API clay table; it dates that edition October 2014, which is Addendum 1 (public sources: 1st edition, April 2011, Addendum 1 October 2014).",
     "limit": "The public notes do not validate the previous workbook clause numbers or the 2007 replacement clause. No licensed standard was accessed; exact edition and clause qualification remains a maintainer follow-up."
   },
   "limits": [

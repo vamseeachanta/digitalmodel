@@ -1,0 +1,1 @@
+- Geotechnical: the lateral soil response citations no longer date API RP 2GEO's 1st edition October 2014; public sources give 1st edition, April 2011, with Addendum 1 October 2014. No number changes (#6183).
