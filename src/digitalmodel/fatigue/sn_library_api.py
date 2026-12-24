@@ -1,5 +1,5 @@
 """
-S-N Curve Library API — Programmatic Access to 222 Curves
+S-N Curve Library API — Programmatic Access to 224 Curves
 ==========================================================
 
 High-level API wrapping :mod:`sn_library` to provide a clean, typed interface
@@ -7,7 +7,7 @@ for listing, querying, and computing with the full S-N curve catalogue.
 
 This module exposes:
 
-- :func:`list_curves` — list/filter the 222-curve catalogue
+- :func:`list_curves` — list/filter the 224-curve catalogue
 - :func:`get_curve` — look up one curve by ``curve_id``
 - :func:`calculate_endurance` — allowable cycles for a stress range
 - :func:`compare_curves` — multi-curve comparison data (plot-ready)
@@ -205,8 +205,8 @@ def list_curves(
 
     Examples
     --------
-    >>> len(list_curves())  # all 222 curves
-    222
+    >>> len(list_curves())  # all 224 curves
+    224
     >>> len(list_curves(standard="BS 7608"))  # 20 BS 7608 curves
     20
     """
@@ -262,7 +262,7 @@ def calculate_endurance(
     curve : SNCurve
         S-N curve parameters.
     stress_range : float or np.ndarray
-        Applied stress range(s) in MPa.
+        Applied stress range(s) in MPa: Python or NumPy int/float.
 
     Returns
     -------
@@ -274,6 +274,10 @@ def calculate_endurance(
     UnconfirmedSNCurveError
         If ``curve.unconfirmed`` is set or ``curve.curve_id`` is a withdrawn
         library curve (#5886 review).
+    ValueError
+        If ``stress_range`` contains NaN (#6489).
+    TypeError
+        If ``stress_range`` is None, boolean, text or another non-numeric type.
 
     Examples
     --------

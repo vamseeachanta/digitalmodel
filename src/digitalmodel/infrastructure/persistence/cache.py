@@ -4,7 +4,6 @@
 import hashlib
 import json
 import logging
-import pickle
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -12,6 +11,20 @@ from functools import wraps
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
+
+
+_UNREADABLE = object()
+
+
+def _same_types(decoded: Any, value: Any) -> bool:
+    """True when JSON-decoded ``decoded`` has the exact types of ``value``."""
+    if type(decoded) is not type(value):
+        return False
+    if isinstance(value, list):
+        return all(_same_types(d, v) for d, v in zip(decoded, value))
+    if isinstance(value, dict):
+        return all(_same_types(decoded[k], v) for k, v in value.items())
+    return True
 
 
 @dataclass
@@ -180,7 +193,7 @@ class CacheClient:
                 port=self.config.redis_port,
                 db=self.config.redis_db,
                 password=self.config.redis_password,
-                decode_responses=False,  # We use pickle
+                decode_responses=False,  # values are JSON bytes; see _encode
                 socket_connect_timeout=2,
                 socket_timeout=2,
             )
@@ -215,19 +228,13 @@ class CacheClient:
         try:
             if self.backend == "redis" and self.redis:
                 # Try Redis first
-                value = self.redis.get(key)
-                if value is not None:
-                    self.stats.hits += 1
-                    # SECURITY: pickle.loads of untrusted bytes allows arbitrary
-                    # code execution. This is acceptable ONLY because the Redis
-                    # backend is a trusted-internal cache that this process
-                    # populates itself via pickle.dumps in set(); the values are
-                    # never operator/network-supplied. If Redis is ever exposed
-                    # to untrusted writers, switch to a signed/JSON serializer.
-                    return pickle.loads(value)  # nosec B301 - trusted-internal cache
-                else:
+                raw = self.redis.get(key)
+                value = None if raw is None else self._decode(key, raw)
+                if value is _UNREADABLE or raw is None:
                     self.stats.misses += 1
                     return None
+                self.stats.hits += 1
+                return value
             else:
                 # Use memory backend
                 value = self.memory_cache.get(key)
@@ -258,7 +265,7 @@ class CacheClient:
 
             if self.backend == "redis" and self.redis:
                 # Use Redis
-                serialized = pickle.dumps(value)
+                serialized = self._encode(value)
                 self.redis.setex(key, ttl, serialized)
             else:
                 # Use memory backend
@@ -269,6 +276,33 @@ class CacheClient:
         except Exception as error:
             logger.error(f"Cache set error for key {key}: {error}")
             self.stats.errors += 1
+
+    @staticmethod
+    def _encode(value: Any) -> bytes:
+        """Encode a value for Redis as strict JSON (never pickle).
+
+        Accepted: None, bool, int, float, str and lists/str-keyed dicts of
+        these that come back equal from JSON. Refused with ValueError or
+        TypeError: tuples, non-str dict keys, NaN and infinity, complex, sets,
+        bytes, datetime/timedelta and NumPy scalars or arrays. ``set`` logs a
+        refusal as an error and leaves any earlier entry unchanged.
+        """
+        text = json.dumps(value, allow_nan=False)
+        decoded = json.loads(text)
+        if decoded != value or not _same_types(decoded, value):
+            raise TypeError(
+                f"{type(value).__name__} value does not round-trip through JSON"
+            )
+        return text.encode("utf-8")
+
+    @staticmethod
+    def _decode(key: str, raw: bytes) -> Any:
+        """Decode Redis bytes as JSON; other bytes (e.g. old pickle) are a miss."""
+        try:
+            return json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            logger.warning(f"Ignoring non-JSON cache entry for key {key}")
+            return _UNREADABLE
 
     def delete(self, key: str) -> None:
         """
