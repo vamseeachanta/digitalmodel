@@ -123,7 +123,9 @@ BAD = [True, np.bool_(True), None, float("nan"), float("inf"), "36", complex(36,
 
 
 @pytest.mark.parametrize("value", BAD, ids=repr)
-@pytest.mark.parametrize("where,key", [("member", "diameter"), ("member", "Fy"),
+@pytest.mark.parametrize("where,key", [("member", "diameter"), ("member", "t"),
+                                       ("member", "Fy"), ("member", "E"),
+                                       ("case", "unstiffened_length"),
                                        ("member", "effective_length"), ("case", "fa"),
                                        ("case", "fb"), ("case", "Cm"),
                                        ("case", "hydrostatic_pressure"),
@@ -133,7 +135,7 @@ def test_bad_numbers_refused(where, key, value):
     pk = packet()
     block = {"member": pk["member"], "case": pk["load_cases"][0], "packet": pk}[where]
     block[key] = value
-    with pytest.raises((TypeError, ValueError), match=re.escape(key)):
+    with pytest.raises((TypeError, ValueError), match=rf"(^|\.){re.escape(key)} must"):
         run_appraisal(pk)
 
 
