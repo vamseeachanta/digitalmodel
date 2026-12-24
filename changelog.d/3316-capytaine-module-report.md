@@ -1,1 +1,1 @@
-- Capytaine module report (`docs/reports/modules/capytaine`): API inventory, hand-checked RAO, mass-transfer, natural-period and screening values, and findings filed as #6741 and #6742 (#3316).
+- Capytaine module report (`docs/reports/modules/capytaine`): API inventory, hand-checked RAO, mass-transfer, natural-period and screening values, and findings filed as #6741 and #6742 (#3316). The capability report inventory now counts 72 discovered and 67 unreviewed pages (was 71 and 66).
