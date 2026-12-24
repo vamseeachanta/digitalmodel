@@ -121,7 +121,7 @@ def test_undefined_local_error_escalates_capacity_query(monkeypatch):
 
     a = _missed_zero(monkeypatch)
     assert a.local_error({"x": 0.5}) == float("inf")
-    r = query._handle_capacity_demand(a, {"x": 0.5, "demand_kN": 0.125})
+    r = query._handle_capacity_demand(a, {"x": 0.5, "demand_kN": 0.125, "factor_of_safety": 1.0})
     assert r["in_range"] is False and r["action"] == "escalate"
     assert "screening_status" not in r
     assert "undefined" in r["reason"]
@@ -143,7 +143,7 @@ def test_inverse_band_with_error_of_one_or_more_escalates(monkeypatch, e):
 
     a = _atlas(monkeypatch, lambda x: 2.0, [0.0, 1.0])
     monkeypatch.setattr(type(a), "local_error", lambda self, point: e)
-    r = query._handle_capacity_demand(a, {"x": 0.5, "demand_kN": 1.0})
+    r = query._handle_capacity_demand(a, {"x": 0.5, "demand_kN": 1.0, "factor_of_safety": 1.0})
     assert r["in_range"] is False and r["action"] == "escalate"
 
 
@@ -155,7 +155,7 @@ def test_router_escalates_undefined_local_error(monkeypatch, tmp_path):
     a.save(tmp_path / "atlases")
     monkeypatch.setitem(query._HANDLERS, "signed_fake", query._handle_capacity_demand)
     cfg = {"parametric_query": {"atlas": "signed_fake", "atlas_root": str(tmp_path / "atlases"),
-                                "point": {"x": 0.5, "demand_kN": 0.125},
+                                "point": {"x": 0.5, "demand_kN": 0.125, "factor_of_safety": 1.0},
                                 "output_dir": str(tmp_path / "out")}}
     r = query.router(cfg)["parametric_query"]["result"]
     assert r["in_range"] is False and r["action"] == "escalate"
@@ -214,7 +214,7 @@ def test_one_knot_axis_keeps_the_undefined_interval(monkeypatch, order):
                         lambda p, **_: (p["x"] - 0.5) ** 2)
     axes = {"x": Axis("x", grid=[0.0, 1.0]), "z": Axis("z", grid=[0.0])}
     a = gen.generate_atlas("signed_fake", "linear", "y", [axes[c] for c in order])
-    p = {"x": 0.5, "z": 0.0, "demand_kN": 0.125}
+    p = {"x": 0.5, "z": 0.0, "demand_kN": 0.125, "factor_of_safety": 1.0}
     assert a.validation["local_error_map"] == {"": {"x": [None]}}
     assert a.local_error(p) == float("inf")
     r = query._handle_capacity_demand(a, p)

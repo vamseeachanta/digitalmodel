@@ -10,6 +10,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 import ezdxf
+import numpy as np
 import pytest
 
 from digitalmodel.cad.pilot import run_dxf_pilot
@@ -95,7 +96,7 @@ def test_every_failed_input_is_recorded_and_batch_continues(tmp_path, failure):
     elif failure == "malformed":
         path.write_text("invalid\n", encoding="utf-8")
     elif failure == "suffix":
-        path = drawing(tmp_path / "inputs", "unsupported.step")
+        path = drawing(tmp_path / "inputs", "unsupported.igs")
     valid = drawing(tmp_path / "other")
     report = run_dxf_pilot([path, valid], tmp_path / "exports")
     assert report["succeeded"] == 1
@@ -256,3 +257,86 @@ def test_svg_with_entity_declaration_fails_artifact_check(tmp_path, monkeypatch)
     report = run_dxf_pilot([drawing(tmp_path / "inputs")], tmp_path / "exports")
     assert report["succeeded"] == 0
     assert report["files"][0]["checks"]["artifacts"] == "fail"
+
+
+def box_step(directory, name="box.step", *, x=10.0):
+    """Hand: an x by 20 by 30 mm box; x = 10 gives 6.0e-6 m3 and 12 triangles."""
+    pytest.importorskip("OCP", reason="STEP kernel requires digitalmodel[cad]")
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.Interface import Interface_Static
+    from OCP.STEPControl import STEPControl_AsIs, STEPControl_Controller, STEPControl_Writer
+
+    directory.mkdir(parents=True, exist_ok=True)
+    STEPControl_Controller.Init_s()
+    Interface_Static.SetCVal_s("write.step.unit", "MM")
+    writer = STEPControl_Writer()
+    writer.Transfer(BRepPrimAPI_MakeBox(x, 20.0, 30.0).Shape(), STEPControl_AsIs)
+    writer.Write(str(directory / name))
+    return directory / name
+
+
+def test_mixed_dxf_and_step_batch_logs_step_checks(tmp_path):
+    step = box_step(tmp_path / "inputs", "box.STP")
+    output = tmp_path / "exports"
+    report = run_dxf_pilot([drawing(tmp_path / "inputs"), step], output,
+                           step_deflection_m=np.int32(1))
+    assert report["accepted"] is True and report["succeeded"] == 2
+    dxf_row, row = report["files"]
+    assert dxf_row["format"] == "dxf" and row["format"] == "step"
+    assert list(row["checks"]) == ["input", "step_check", "stl", "gltf", "artifacts"]
+    assert set(row["checks"].values()) == {"pass"}
+    assert row["step"]["valid"] is True and row["step"]["solid_count"] == 1
+    assert row["step"]["volume_m3"] == pytest.approx(6.0e-6, rel=1e-9)
+    assert row["step"]["bbox_max_m"] == pytest.approx([0.010, 0.020, 0.030], abs=1e-9)
+    assert (output / row["outputs"]["stl"]).stat().st_size == 84 + 50 * 12
+    gltf = json.loads((output / row["outputs"]["gltf"]).read_text())
+    assert gltf["accessors"][1]["count"] == 3 * 12
+    assert json.loads((output / "report.json").read_text()) == report
+
+
+def test_mixed_ten_file_threshold_counts_failed_step(tmp_path):
+    """9 of 10 pass (90.0%, accepted); the malformed STEP fails its kernel check."""
+    paths = [drawing(tmp_path / "inputs", f"{i}.dxf") for i in range(8)]
+    paths.append(box_step(tmp_path / "inputs"))
+    bad = tmp_path / "inputs" / "bad.step"
+    bad.write_text("not a step file\n", encoding="ascii")
+    report = run_dxf_pilot([*paths, bad], tmp_path / "exports", step_deflection_m=1e-3)
+    assert (report["succeeded"], report["success_percent"], report["accepted"]) == (9, 90.0, True)
+    row = report["files"][-1]
+    assert row["checks"]["step_check"] == "fail" and row["checks"]["stl"] == "not_run"
+    assert row["error"] == "step_check_failed" and row["outputs"] == {}
+
+
+@pytest.mark.parametrize("value", [None, True, np.bool_(True), float("nan"), float("inf"),
+                                   0.0, -1e-3, "0.001", 1 + 2j, np.timedelta64(1, "s"),
+                                   np.datetime64("2026-01-01"), np.ma.masked])
+def test_step_input_needs_valid_deflection_before_output(tmp_path, value):
+    step = tmp_path / "inputs" / "part.step"
+    step.parent.mkdir()
+    step.write_text("x", encoding="ascii")
+    with pytest.raises((TypeError, ValueError), match=r"step_deflection_m (must|is required)"):
+        run_dxf_pilot([step], tmp_path / "exports", step_deflection_m=value)
+    assert not (tmp_path / "exports").exists()
+
+
+def test_cli_step_deflection_option(tmp_path):
+    from digitalmodel.cad.pilot import main
+
+    step = box_step(tmp_path / "inputs")
+    assert main(["--output", str(tmp_path / "a"), str(step)]) == 2
+    assert main(["--step-deflection", "0.001", "--output", str(tmp_path / "b"), str(step)]) == 0
+
+
+def test_step_gltf_failure_marks_that_stage_and_missing_kernel_names_cad(tmp_path, monkeypatch):
+    from digitalmodel.cad import export
+
+    step = box_step(tmp_path / "inputs")
+    monkeypatch.setattr(export, "write_gltf", lambda *a: (_ for _ in ()).throw(OSError("x")))
+    row = run_dxf_pilot([step], tmp_path / "a", step_deflection_m=1e-3)["files"][0]
+    assert [row["checks"][k] for k in ("step_check", "stl", "gltf", "artifacts")] == [
+        "pass", "pass", "fail", "not_run"]
+    assert row["error"] == "gltf_failed"
+    monkeypatch.setitem(sys.modules, "OCP", None)
+    row = run_dxf_pilot([step], tmp_path / "b", step_deflection_m=1e-3)["files"][0]
+    assert row["checks"]["step_check"] == "fail"
+    assert row["error"] == "dependency_unavailable: install digitalmodel[cad]"
