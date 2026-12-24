@@ -1633,3 +1633,49 @@ def test_arps_rate_r_squared(model, b):
     predicted = fit["initial_rate"] / (1 + b * fit["decline_rate"] * times) ** (1 / b)
     expected = 1 - sum((rates - predicted)**2) / sum((rates - rates.mean())**2)
     assert fit["r_squared"] == pytest.approx(expected)
+
+
+def _monthly_forecaster(values):
+    """24 monthly records from 2019-03; issue #6251 used qi 2500, Di 0.30/yr."""
+    dates = [datetime(2019 + (2 + i) // 12, (2 + i) % 12 + 1, 1) for i in range(len(values))]
+    forecaster = ProductionForecast()
+    forecaster.add_production_data(
+        [ProductionData("W", d, oil_rate=q) for d, q in zip(dates, values)]
+    )
+    return forecaster
+
+
+def _exact_exponential():
+    days = np.array([(datetime(2019 + (2 + i) // 12, (2 + i) % 12 + 1, 1)
+                      - datetime(2019, 3, 1)).days for i in range(24)], dtype=float)
+    return list(2500 * np.exp(-0.30 / 365 * days))
+
+
+@pytest.mark.parametrize("model", ["exponential", "harmonic", "hyperbolic"])
+@pytest.mark.parametrize("index", [0, 1, 23])
+@pytest.mark.parametrize("bad", [np.nan, np.float32("nan"), np.inf, -np.inf])
+def test_arps_fit_refuses_non_finite_rate(model, index, bad):
+    """A NaN or infinite rate is bad data, not a shut-in month (#6251)."""
+    values = _exact_exponential()
+    values[index] = bad
+    with pytest.raises(ValueError, match="finite"):
+        _monthly_forecaster(values).arps_decline_analysis(model)
+
+
+def test_arps_fit_refuses_all_nan_rates():
+    """A wholly missing rate column is refused as non-finite, not as too short."""
+    with pytest.raises(ValueError, match="finite"):
+        _monthly_forecaster([float("nan")] * 24).arps_decline_analysis()
+
+
+def test_arps_fit_still_skips_zero_and_takes_numpy_integers():
+    """Zero (shut-in) months are still left out; int32 rates are accepted."""
+    values = _exact_exponential()
+    values[1] = 0.0
+    fit = _monthly_forecaster(values).arps_decline_analysis()
+    assert fit["initial_rate"] == pytest.approx(2500, rel=1e-9)
+    assert fit["decline_rate"] == pytest.approx(0.30 / 365, rel=1e-9)
+    ints = [np.int32(round(q)) for q in _exact_exponential()]
+    fit = _monthly_forecaster(ints).arps_decline_analysis()
+    assert fit["initial_rate"] == pytest.approx(2500, rel=1e-3)
+    assert fit["decline_rate"] == pytest.approx(0.30 / 365, rel=1e-2)
