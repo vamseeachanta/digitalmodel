@@ -4,10 +4,14 @@ name: Main after merge
 # fast-gate selection (HEAD^1 is the previous tip, HEAD the merge), as pr-fast.yml
 # selects it, with the tests a pull request leaves out kept: tests marked slow, slow
 # unchanged files and slow harness tests. The selection keeps the tests that import
-# a changed module (module readers). A red run opens one issue titled
-# "main red after <short sha>" naming the merge and the failing tests, or comments
-# on it when it already exists; the desk gives it the first fix slot.
-# tests/workflows/test_main_after_merge.py checks this file.
+# a changed module (module readers). P130 (#6867): a red run comments "still red
+# after <sha>" on each open main-red issue that already lists one of its failing
+# tests, and opens one issue titled "main red: <first test id>" only for tests no
+# open issue lists (scripts/ci/main_red_issue.py); a run with no test report opens
+# or comments on "main red after <short sha>". The desk gives it the first fix slot.
+# The issue step reads at most 200 open issues per query (title "main red", label
+# main-red); on 24 Dec 2026 16 were open.
+# tests/workflows/test_main_after_merge.py and test_main_red_issue.py check this file.
 
 on:
   push:
@@ -137,6 +141,8 @@ jobs:
                   if case.find("failure") is not None or case.find("error") is not None:
                       failed.append(f"{case.get('classname', '')}::{case.get('name', '')}")
           tests = "\n".join(f"- `{test}`" for test in failed) or "- no test report; see the run log"
+          Path(os.environ["RUNNER_TEMP"], "main-red-tests.txt").write_text(
+              "".join(f"{test}\n" for test in failed), encoding="utf-8")
           Path(os.environ["RUNNER_TEMP"], "main-red.md").write_text(
               f"Main is red after merge {sha[:7]}: {subject}\n\nCommit: {sha}\nRun: {os.environ['RUN_URL']}\n\n"
               f"Failing tests ({len(failed)}):\n{tests}\n", encoding="utf-8")
@@ -149,11 +155,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           MERGE_SHA: ${{ github.sha }}
         run: |
-          title="main red after ${MERGE_SHA:0:7}"
-          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
-            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
-          if [ -n "$number" ]; then
-            gh issue comment "$number" --body-file "$RUNNER_TEMP/main-red.md"
-          else
-            gh issue create --title "$title" --body-file "$RUNNER_TEMP/main-red.md"
-          fi
+          gh issue list --state open --limit 200 --search 'in:title "main red"' \
+            --json number,title,body,labels > "$RUNNER_TEMP/main-red-open.json"
+          gh issue list --state open --limit 200 --label main-red \
+            --json number,title,body,labels > "$RUNNER_TEMP/main-red-labelled.json" \
+            || echo '[]' > "$RUNNER_TEMP/main-red-labelled.json"
+          python scripts/ci/main_red_issue.py --sha "$MERGE_SHA" \
+            --report "$RUNNER_TEMP/main-red.md" --failed "$RUNNER_TEMP/main-red-tests.txt" \
+            --issues "$RUNNER_TEMP/main-red-open.json" --issues "$RUNNER_TEMP/main-red-labelled.json"
