@@ -8,13 +8,16 @@ Considere point of the flow curve and does not neck. An optional width
 imperfection w (1 - a cos(pi x / 2L)) narrows the section at x = 0, the
 coupon mid-length, by the fraction a; past the peak the strain localizes
 there. ``element_strains`` reads that localization from the final
-displacements. A gauge-section coupon meshed in gmsh_meshing is not modelled.
+displacements. ``write_strip_deck`` writes the same quarter bar as a 2D
+plane-stress strip of CPS4 elements with several elements across the half
+width, so the neck can narrow within the section. A gauge-section coupon
+meshed in gmsh_meshing is not modelled.
 
 Accepted inputs: length, width, thickness, Young's modulus and end
 displacement finite and positive; Poisson's ratio and imperfection in
 [0, 0.5); plastic rows
 finite pairs of (true stress, plastic strain) as ``add_plasticity`` takes
-them; elements along a positive integer (NumPy integers accepted).
+them; elements along and across positive integers (NumPy integers accepted).
 """
 
 from __future__ import annotations
@@ -45,11 +48,7 @@ def write_bar_deck(path, *, length, width, thickness, youngs_modulus,
     displacement = positive("end_displacement", end_displacement)
     step = in_range("increment", increment, 0.0, 1.0, low_inclusive=False)
     reduction = in_range("imperfection", imperfection, 0.0, 0.5, high_inclusive=False)
-    if isinstance(plastic_rows, (str, bytes)):
-        raise TypeError("plastic_rows must be (true stress, plastic strain) pairs")
-    rows = finite_values("plastic_rows", plastic_rows)
-    if rows.ndim != 2 or rows.shape[1] != 2:
-        raise ValueError("plastic_rows must be (true stress, plastic strain) pairs")
+    rows = _rows(plastic_rows)
     count = _count(elements_along)
 
     xs = np.linspace(0.0, length, count + 1)
@@ -77,6 +76,67 @@ def write_bar_deck(path, *, length, width, thickness, youngs_modulus,
     return writer.write(Path(path))
 
 
+def write_strip_deck(path, *, length, width, thickness, youngs_modulus,
+                     poissons_ratio, plastic_rows, end_displacement,
+                     elements_along=20, elements_across=4, increment=0.01,
+                     imperfection=0.0) -> Path:
+    """Write the quarter bar as a plane-stress CPS4 strip; ``width`` is the full width.
+
+    The strip spans x in [0, L] and y in [0, w/2 (1 - a cos(pi x / 2L))]
+    with symmetry on x = 0 and y = 0 and thickness t in the section. Node
+    (i, j), x index i and y index j, has id i (elements_across + 1) + j + 1,
+    so ``element_strains(..., nodes_per_section=elements_across + 1)`` reads
+    the strains along y = 0. Inputs are checked as in ``write_bar_deck``.
+    """
+    length = positive("length", length)
+    half = positive("width", width) / 2
+    thickness = positive("thickness", thickness)
+    modulus = positive("youngs_modulus", youngs_modulus)
+    nu = in_range("poissons_ratio", poissons_ratio, 0.0, 0.5, high_inclusive=False)
+    displacement = positive("end_displacement", end_displacement)
+    step = in_range("increment", increment, 0.0, 1.0, low_inclusive=False)
+    reduction = in_range("imperfection", imperfection, 0.0, 0.5, high_inclusive=False)
+    rows = _rows(plastic_rows)
+    nx = _count(elements_along)
+    ny = _count(elements_across, "elements_across")
+
+    node = lambda i, j: i * (ny + 1) + j + 1  # noqa: E731
+    lines = ["*HEADING", f"Plane-stress strip {nx}x{ny} CPS4 (#3874)", "*NODE"]
+    for i, x in enumerate(np.linspace(0.0, length, nx + 1)):
+        top = half * (1.0 - reduction * np.cos(np.pi * x / (2 * length)))
+        lines += [f"{node(i, j)}, {x!r}, {float(y)!r}"
+                  for j, y in enumerate(np.linspace(0.0, top, ny + 1))]
+    lines.append("*ELEMENT, TYPE=CPS4, ELSET=EALL")
+    lines += [f"{i * ny + j + 1}, {node(i, j)}, {node(i + 1, j)}, "
+              f"{node(i + 1, j + 1)}, {node(i, j + 1)}"
+              for i in range(nx) for j in range(ny)]
+    for name, ids in (("XZERO", [node(0, j) for j in range(ny + 1)]),
+                      ("XEND", [node(nx, j) for j in range(ny + 1)]),
+                      ("YZERO", [node(i, 0) for i in range(nx + 1)])):
+        lines += [f"*NSET, NSET={name}", *(f"{n}," for n in ids)]
+    lines += ["*MATERIAL, NAME=BAR", "*ELASTIC", f"{modulus!r}, {nu!r}", "*PLASTIC",
+              *(f"{s!r}, {e!r}" for s, e in rows.tolist()),
+              "*SOLID SECTION, ELSET=EALL, MATERIAL=BAR", f"{thickness!r}",
+              f"*STEP, NLGEOM, INC={int(10 / step) + 100}", "*STATIC",
+              f"{step!r}, 1.0, {step / 100!r}, {step!r}",
+              "*BOUNDARY", "XZERO, 1, 1, 0.0", "YZERO, 2, 2, 0.0",
+              f"XEND, 1, 1, {displacement!r}",
+              "*NODE PRINT, NSET=XZERO, TOTALS=ONLY", "RF", "*NODE FILE", "U",
+              "*EL FILE", "S, E, PEEQ", "*END STEP", ""]
+    path = Path(path)
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path
+
+
+def _rows(plastic_rows):
+    if isinstance(plastic_rows, (str, bytes)):
+        raise TypeError("plastic_rows must be (true stress, plastic strain) pairs")
+    rows = finite_values("plastic_rows", plastic_rows)
+    if rows.ndim != 2 or rows.shape[1] != 2:
+        raise ValueError("plastic_rows must be (true stress, plastic strain) pairs")
+    return rows
+
+
 def read_force_history(dat_path, set_name: str = "XZERO") -> list[tuple[float, float]]:
     """Return (step time, tensile force) for each printed increment of the set.
 
@@ -90,27 +150,29 @@ def read_force_history(dat_path, set_name: str = "XZERO") -> list[tuple[float, f
     return history
 
 
-def _count(elements_along) -> int:
-    if isinstance(elements_along, (bool, np.bool_)) or not isinstance(elements_along, Integral):
-        raise TypeError("elements_along must be an integer")
-    count = int(elements_along)
+def _count(value, name="elements_along") -> int:
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral):
+        raise TypeError(f"{name} must be an integer")
+    count = int(value)
     if count < 1:
-        raise ValueError("elements_along must be at least 1")
+        raise ValueError(f"{name} must be at least 1")
     return count
 
 
-def element_strains(displacements, *, length, elements_along):
+def element_strains(displacements, *, length, elements_along, nodes_per_section=4):
     """Return (original element centres, engineering axial strains) along x.
 
     ``displacements`` maps 1-based node ids to dicts with ``dx``, as
     ``CalculiXResultParser.parse_frd_file()["displacements"]`` gives them.
-    The edge y = 0, z = 0 carries node ids 4 i + 1 in the deck written above.
-    The neck is the element with the largest strain.
+    The edge y = 0, z = 0 carries node ids n i + 1, with n
+    ``nodes_per_section``: 4 for ``write_bar_deck``, elements_across + 1 for
+    ``write_strip_deck``. The neck is the element with the largest strain.
     """
     length = positive("length", length)
     count = _count(elements_along)
+    stride = _count(nodes_per_section, "nodes_per_section")
     try:
-        dx = [displacements[4 * i + 1]["dx"] for i in range(count + 1)]
+        dx = [displacements[stride * i + 1]["dx"] for i in range(count + 1)]
     except KeyError as exc:
         raise KeyError(f"displacement missing for node {exc}") from exc
     dx = finite_values("displacement dx", dx)
