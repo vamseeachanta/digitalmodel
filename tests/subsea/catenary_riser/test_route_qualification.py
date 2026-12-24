@@ -14,6 +14,7 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.catenary_riser import (
@@ -285,8 +286,57 @@ def test_simple_plot_refuses_force_output_before_plotting(route, monkeypatch, tm
     assert list(tmp_path.iterdir()) == []
 
 
-def test_legacy_force_without_weight_retains_open_dispatch_defect():
+@pytest.mark.parametrize("q", [math.degrees(math.asin(.6)), np.float32(math.degrees(math.asin(.6)))])
+def test_legacy_force_without_weight_uses_angle_route(q):
     from digitalmodel.subsea.catenary_riser.legacy.catenaryMethods import catenaryEquation
 
-    with pytest.raises(KeyError, match="w"):
-        catenaryEquation({"F": 50, "d": 2, "q": 10, "X": None})
+    # Module hand case: a=3 m, d=2 m, sin(q)=a/(a+d)=0.6, s=4 m, x=3 ln(3) m.
+    with pytest.warns(DeprecationWarning):
+        result = catenaryEquation({"F": 50, "d": np.int32(2), "q": q, "X": None})
+    assert result["BendRadius"] == pytest.approx(3, rel=1e-6)
+    assert result["S"] == pytest.approx(4, rel=1e-6)
+    assert result["X"] == pytest.approx(3 * math.log(3), rel=1e-6)
+    assert "W" not in result
+
+
+def test_legacy_sweep_completes_with_configured_axial_force():
+    from digitalmodel.subsea.catenary_riser.legacy.catenaryMethods import gethorizontalDistanceHangofftoTDPrange
+
+    # Same E1-E3 hand case as test_input_defaults: d=10 m, q=0.75 degrees,
+    # X=0.667012170477 m, S=10.131763968512 m, a=0.132632055682 m.
+    cfg = {"simpleCatenaryDefinition": {"verticalDistance": 10, "axialLineForce": 5e5,
+        "horizontalDistanceHangofftoTDP": {"range": [0.667012170477]}},
+        "catenaryResult": {"X": 1, "q": .85},
+        "commonDefinition": {"TDPToAnchor": {"SCR": 200}, "LengthBeforeHangoff": 0}}
+    with pytest.warns(DeprecationWarning):
+        rows = gethorizontalDistanceHangofftoTDPrange(cfg)
+    assert rows[0]["q"] == .75
+    assert rows[0]["X"] == pytest.approx(0.667012170477, rel=0, abs=.0005)
+    assert rows[0]["S"] == pytest.approx(10.131763968512, rel=0, abs=.0005)
+
+
+@pytest.mark.parametrize("key,value,error", [
+    ("q", True, TypeError), ("q", np.bool_(True), TypeError), ("q", math.nan, ValueError),
+    ("q", complex(10, 0), TypeError), ("q", "10", TypeError), ("q", 0, ValueError),
+    ("q", 90, ValueError), ("q", np.ma.masked, TypeError),
+    ("q", np.timedelta64(10, "s"), TypeError), ("d", True, TypeError),
+    ("d", None, TypeError), ("d", math.inf, ValueError), ("d", np.datetime64("2026"), TypeError),
+])
+def test_legacy_angle_route_refuses_invalid_inputs(key, value, error):
+    from digitalmodel.subsea.catenary_riser.legacy.catenaryMethods import catenaryEquation
+
+    data = {"F": 50, "d": 2, "q": 10, "X": None, key: value}
+    with pytest.warns(DeprecationWarning), pytest.raises(error, match=f"data.{key}"):
+        catenaryEquation(data)
+
+
+@pytest.mark.parametrize("key,value,error", [
+    ("F", True, TypeError), ("w", np.bool_(True), TypeError), ("w", math.nan, ValueError),
+    ("F", "50", TypeError), ("d", None, TypeError), ("d", complex(2, 0), TypeError),
+])
+def test_legacy_force_route_refuses_invalid_inputs(key, value, error):
+    from digitalmodel.subsea.catenary_riser.legacy.catenaryMethods import catenaryEquation
+
+    data = {"F": 50, "w": 10, "d": 2, key: value}
+    with pytest.warns(DeprecationWarning), pytest.raises(error, match=f"data.{key}"):
+        catenaryEquation(data)

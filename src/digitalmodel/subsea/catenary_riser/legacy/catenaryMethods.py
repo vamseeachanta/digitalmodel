@@ -22,6 +22,14 @@ def catenaryEquation(data):
         from digitalmodel.marine_ops.marine_analysis.catenary import catenaryEquation
 
     This function will be removed in a future version.
+
+    Route selection matches ``CatenaryCalculator.calculate``: the force route
+    needs ``F`` (N) and ``w`` (N/m), both finite and positive, and ``d`` (m),
+    finite and positive. Otherwise the angle route needs ``q`` (degrees from
+    vertical) in the open interval (0, 90) and ``d`` finite and positive; a
+    supplied ``F`` without ``w`` is ignored, as the legacy sweep and
+    ``catenary_riser`` pass it. Booleans, None, NaN, complex values and text
+    are refused for each input of the selected route.
     """
     warnings.warn(
         "catenaryEquation is deprecated. "
@@ -31,9 +39,11 @@ def catenaryEquation(data):
         stacklevel=2
     )
 
-    if data.get("F") is not None:
+    if data.get("F") is not None and data.get("w") is not None:
         # Share the corrected E1-E2 force route, with w already in N/m.
         from .catenary_equation import CatenaryCalculator
+        for _key in ("F", "w", "d"):
+            _v.positive(f"data.{_key}", data.get(_key))
         CatenaryCalculator().calculate(data)
         data["W"] = data["w"] * data["S"]
 
@@ -41,6 +51,8 @@ def catenaryEquation(data):
 
     elif data.get("q") is not None:
         from .catenary_equation import CatenaryCalculator
+        _v.in_range("data.q", data["q"], 0, 90, low_inclusive=False, high_inclusive=False)
+        _v.positive("data.d", data.get("d"))
         return CatenaryCalculator().calculate(data)
 
     # The X-driven branch is unimplemented; keep it LAST so a re-invocation on a

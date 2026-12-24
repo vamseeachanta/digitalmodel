@@ -18,6 +18,7 @@ qualify native exports, elasticity, bending, fatigue, current or dynamics.
 | DRAFT 2 | 2026-10-25 | Bind qualification observations to direct behavioral assertions and retain broader route gaps. |
 | DRAFT 3 | 2026-11-05 | Separate unqualified native conventions from analytical metadata and test the legacy simple-plot datum. |
 | DRAFT 4 | 2026-11-06 | Align the simple-plot axis label with its sea-level datum, state its angle-route input requirement and limit coverage claims to the tested inputs. |
+| DRAFT 5 | 2026-12-24 | Correct the legacy force dispatch without weight so the dependent sweep completes; record the review still needed. |
 
 ## Sources and applicability
 
@@ -162,7 +163,7 @@ assignment is not evidence that a reviewer has accepted or completed the work.
 | Native export coordinates and units | Riser and mooring engineering maintainer | Qualified type data, connection-frame transformation and target-version load/statics comparison | OPEN |
 | RAO phase and motion conventions | Riser and mooring engineering maintainer | Dataset provenance, axes/origins, phase signs and target-version comparison | OPEN |
 | Historical readiness and section-10 discoveries | Documentation maintainer | Claim-to-function-to-assertion review of the remaining inventory | OPEN |
-| Legacy force dispatch without weight and dependent sweep | Engineering maintainer | `catenaryEquation` selects its force branch on `F` alone, while the calculator requires `F`, `w` and `d`; with `F` and `q` but no `w`, the wrapper raises `KeyError` after the angle calculation. `gethorizontalDistanceHangofftoTDPrange` supplies that incomplete input and cannot complete. `test_legacy_force_without_weight_retains_open_dispatch_defect` records the wrapper failure; clearance requires corrected dispatch and a completing sweep regression. | OPEN |
+| Legacy force dispatch without weight and dependent sweep | Engineering maintainer | `catenaryEquation` now selects its force branch only when `F` and `w` are both supplied, as the calculator does; with `F` and `q` but no `w` it returns the angle-route result. `test_legacy_force_without_weight_uses_angle_route` checks the a=3 m, d=2 m hand case and `test_legacy_sweep_completes_with_configured_axial_force` checks that `gethorizontalDistanceHangofftoTDPrange` completes with a configured axial force. Maintainer review of the correction remains. | CORRECTED; review pending |
 | Final clearance | Documentation and engineering maintainers | Recorded independent review and disposition of the open evidence | DRAFT |
 
 Table 2. Remaining review record for #2755; no approval is recorded.
