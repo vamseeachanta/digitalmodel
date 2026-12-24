@@ -68,7 +68,8 @@ OPAQUE_STEPS = {
     # c131: also refreshes the CI image every six hours and prunes superseded images.
     "uv-cache-warm": "ebfce916f630a72c4df3",
     "repo-structure": "45b010c487b5fcf76039",
-    "store-data-tests": "3262b47acef18b6c2fe5",
+    # #2554: the install step pins pytest, pytest-asyncio and pyyaml; no test command changed.
+    "store-data-tests": "8546e02724881d7ca0e6",
     # c131: runs only when a Python file or this workflow changes.
     "text-encoding": "761ba83c82ebfa77f9d9",
     "workflow-automation-tests": "86b7f606943f78d31066",
