@@ -16,6 +16,11 @@ table to 0.0 relative difference, and the governing check matches in all 12. In 
 matches. In the 12th the tool withholds its verdict, because the loads are below its 0.1 N/m unit
 check.
 
+**The verdicts are the module's, not DNV-RP-F109's.** The table holds C_H 2.5, C_Z 1.5 and KC
+anchor 4 in every cell: the module's test values, not the RP's Tables 3-9 and 3-10, which depend on
+M* and K*. In wave-dominated cells the RP's coefficients are larger, so there the table's ratio is
+higher than an RP check would give and a `stable_` pass is not an RP pass (see "Values and sources").
+
 Generalised lateral stability (clause 3.5) is OPEN in the module, so it has no table.
 
 ## How to read the table
@@ -27,10 +32,16 @@ table = F.build_table()                           # about 20 s; or read_csv(...)
 r = F.lookup_stability(table, ["ratio_clay", "required_clay"],
                        W_s=1800, D=0.6, Hs=5.5, Tp=12, V_ref=0.8, mu=0.5)
 r.values    # stability ratio W_s / W_required (pass if >= 1) and the required weight, N/m
-r.trusted   # False if the point is outside the grid or the cell spans the low-KC switch
+r.trusted   # False outside the grid, across the low-KC switch or at a NaN corner
 r.verified  # True if the values are a direct call at the point (every pass is)
 r.flags     # {"low_kc": False}: True means the cell is in the branch of #6253
 ```
+
+* **Accepted inputs.** The six axes take real numbers: Python or NumPy ints and floats (`int32`
+  included), or a 0-d array of one. `True`, `numpy.bool_`, text such as `"7"`, `timedelta64`,
+  complex, `None` and longer arrays raise `TypeError` in both `lookup_stability` and `f109_cell`
+  (a bool would otherwise read as 1.0 and get past the module's refusal of booleans). NaN and
+  infinity raise `ValueError`. `outputs` is a list of names; a single string raises `TypeError`.
 
 * **No unconfirmed pass.** Interpolation can put a failing pipe above 1: in the seeded sample of
   Table 2, 3 of the 793 trusted points did. Draw 28 is in the low-KC branch (interpolated clay
@@ -47,7 +58,10 @@ r.flags     # {"low_kc": False}: True means the cell is in the branch of #6253
   is: it can be a false fail, never a false pass. `verify=False` gives the raw interpolation.
 * **Verdicts are never interpolated.** `stable_` and `governing_` are a boolean and a name, so
   asking for them (the default output set includes them) makes the lookup a direct call.
-  With `verify=False` they raise `ValueError`.
+  With `verify=False` they raise `ValueError`. The shared lookup core holds bool and text columns
+  as flags (#6527); `lookup_stability` adds them back to the default outputs and keeps them out of
+  `r.flags` and `r.flag_boundary`, so a cell that spans pass and fail is not untrusted for that
+  reason. Only the low-KC switch is a regime change for the interpolation.
 * **Only the six axes.** Any other keyword (`gamma_SC`, `depth_m`, `C_H`, ...) raises
   `ValueError`, because the table holds it fixed; call `f109_cell` to change it. `W_s <= 0`
   raises `ValueError`, and an unknown output raises `KeyError`.
@@ -155,7 +169,7 @@ and dispersion solver, and they agree to better than 3e-10, relative, for these 
 
 * **H1 (clay, KC 19).** W_s 500, D 0.5, Hs 4, Tp 11, V_ref 0.5, mu 0.6. Us = 0.445073 m/s,
   Tu = 11.0613 s. tau = 10,800 / 11.0613 = 976.37, sqrt(2 ln tau) = 3.71048,
-  k_U = 0.5 (3.71047 + 0.15556) = 1.93302, U* = 0.860336 m/s, KC* = 0.860336 x 11.0613 / 0.5 =
+  k_U = 0.5 (3.71048 + 0.15556) = 1.93302, U* = 0.860336 m/s, KC* = 0.860336 x 11.0613 / 0.5 =
   19.03 (above 4, so C_H = 2.5). x = 1e5: (1.00001)(11.512935) - 1 = 10.513050, over ln(600,001)
   = 13.304687, gives 0.790176, so V* = 0.395088 m/s. q = 256.25 x (1.255424)^2 = 403.873 N/m,
   F_H = 1,009.68 and F_Z = 605.810 N/m. W_req = 1,009.68 / 0.6 + 605.810 = 2,288.62 N/m.
@@ -197,16 +211,17 @@ disagreement. The cells are in `tests/lookup/data/f109_deckhand_cells.json`.
 
 | Value | Used | Checked against | Status |
 |---|---|---|---|
-| Friction 0.2 on clay, 0.6 on sand (concrete-coated pipe), attributed to DNV-RP-F109 | not fixed: mu is an axis, 0.1 to 1.0 | Technical Toolboxes help, "Absolute Stability Method Analysis" (read). A second paper was found by search but could not be read (HTTP 403). | **assumed** (one source read) |
-| Seabed roughness z0: silt and clay 5e-6, fine sand 1e-5, medium sand 4e-5, coarse sand 1e-4 m | soil columns | no source read; search snippets only | **assumed** |
-| k_U = 0.5 (sqrt(2 ln tau) + 0.5772/sqrt(2 ln tau)), tau = T/Tu, T = 3 h | step 2 | Rayleigh extreme-value statistics with Us = 2 sigma (Gumbel approximation of the expected maximum; at 1,000 amplitudes it gives 1.9361 against 1.9280 from integrating the exact maximum distribution); a 3 h sea state is mentioned in the Technical Toolboxes page | **assumed**, approximate |
-| T* = Tu (k_T = 1) | step 2 | none | **assumed** |
-| C_H 2.5, C_Z 1.5, KC anchor 4 | fixed | the module's own tests; not Table 3-9 or 3-10 values | not a code value |
+| Friction 0.2 on clay, 0.6 on sand (concrete-coated pipe), attributed to DNV-RP-F109 | not fixed: mu is an axis, 0.1 to 1.0 | Technical Toolboxes help, "Absolute Stability Method Analysis" (read); DNV-RP-F109 (October 2010) section 3.4.6, read by the second reader | two sources (one read by the worker) |
+| Seabed roughness z0: silt and clay 5e-6, fine sand 1e-5, medium sand 4e-5, coarse sand 1e-4 m | soil columns | DNV-RP-F109 (October 2010) Table 3-1, read by the second reader | one source (not re-read by the worker) |
+| k_U = 0.5 (sqrt(2 ln tau) + 0.5772/sqrt(2 ln tau)), tau = T/Tu, T = 3 h | step 2 | DNV-RP-F109 (October 2010) Eq. (3.15), read by the second reader. It is the Gumbel approximation of the expected maximum of tau Rayleigh amplitudes with Us = 2 sigma: at 1,000 amplitudes 1.9361 against 1.9280 from integrating the exact maximum distribution | one source (not re-read by the worker) |
+| T* = Tu (k_T = 1) | step 2 | departs from DNV-RP-F109 (October 2010) Eq. (3.16), read by the second reader, which raises k_T above 1 where Tn/Tu <= 0.2 (here Tu above about 10.1 s, with Tn = sqrt(40 / 9.80665) = 2.020 s). T* enters only KC*, so cells outside the low-KC branch are unchanged; inside it a smaller KC* raises C_H | **assumed**, departs from the RP |
+| C_H 2.5, C_Z 1.5, KC anchor 4 | fixed | the module's own tests; not Table 3-9 or 3-10 values. Per the second reader's reading of the 2010 edition, the RP's C*_Y runs from 13.0 down to 1.00 and its low-K* rule is anchored at K* = 2.5, so in wave-dominated cells the RP's demand is higher (at M* 0, K* 10, mu 0.6: 12.43 q against the table's 5.67 q) | not a code value; **lower demand than the RP** in wave-dominated cells |
 | gamma_SC 1 | fixed | unfactored by choice | not a code value |
 | JONSWAP, gamma from Tp/sqrt(Hs) | module | the module's spectral helper (unchanged) | module |
 
-Table 4: Sources. No licensed text is quoted, and no copy of the standard was read. The module
-manifest names the 2021 edition. The Deckhand tool says it follows the October 2010 edition,
+Table 4: Sources. No licensed text is quoted. The worker read no copy of the standard; the second
+reader read the October 2010 edition, and the 2021 edition, which the module manifest names, was
+not read. The Deckhand tool says it follows the October 2010 edition,
 amended November 2011.
 
 ## Not covered

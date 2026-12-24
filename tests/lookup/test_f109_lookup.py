@@ -303,7 +303,9 @@ def test_lookup_default_outputs_keep_verdicts_and_checks(small):
     point = dict(W_s=1234.5, D=0.5, Hs=4.0, Tp=11.0, V_ref=0.5, mu=0.6)
     res = F.lookup_stability(small, **point)
     direct = F.f109_cell(**point)
-    assert res.verified and set(res.values) == set(small.outputs)
+    verdicts = [f"{k}_{s}" for s in F.SOILS for k in ("stable", "governing")]
+    assert res.verified and set(res.values) == set(small.outputs) | set(verdicts)
+    assert set(res.flags) == {"low_kc"} and not res.flag_boundary
     for s in F.SOILS:
         assert res.values[f"stable_{s}"] is direct[f"stable_{s}"] is False
         assert res.values[f"governing_{s}"] == "absolute_lateral"
@@ -340,3 +342,55 @@ def test_lookup_accepts_numpy_scalars(small):
     assert res.values["stable_clay"] is False
     with pytest.raises(ValueError):
         F.lookup_stability(small, ["ratio_clay"], **{**point, "Hs": np.float32("nan")})
+
+
+def test_verdicts_are_flags_of_the_core_but_not_of_the_lookup(small):
+    # The lookup core (#6527) holds bool and text outputs as flags. A verdict that
+    # changes over the cell is no regime change: verdicts come only from a direct call.
+    verdicts = {f"{k}_{s}" for s in F.SOILS for k in ("stable", "governing")}
+    assert verdicts <= set(small.flags) and not verdicts & set(small.outputs)
+    for point, _ in FALSE_PASSES:  # cells that span pass and fail for clay
+        res = F.lookup_stability(small, ["ratio_clay"], verify=False, **point)
+        assert res.trusted and set(res.flags) == {"low_kc"}
+        assert not set(res.flag_boundary) & verdicts
+
+
+BOOLS = [True, np.bool_(True), np.array(True), False]
+NOT_REAL = BOOLS + ["7", np.timedelta64(7), np.complex128(0.5 + 3j), complex(1, 0),
+                    np.array([0.6]), None]
+
+
+@pytest.mark.parametrize("bad", NOT_REAL, ids=repr)
+@pytest.mark.parametrize("name", list(BASE))
+def test_cell_refuses_booleans_and_non_real_inputs(name, bad):
+    # float(True) is 1.0, which got past the module's refusal of booleans (#6334):
+    # mu=True gave clay ratio 3.095 and a pass for a pipe that fails at mu 0.2.
+    with pytest.raises(TypeError):
+        F.f109_cell(**{**BASE, name: bad})
+
+
+@pytest.mark.parametrize("bad", NOT_REAL, ids=repr)
+@pytest.mark.parametrize("name", list(BASE))
+def test_lookup_refuses_booleans_and_non_real_inputs(small, name, bad):
+    with pytest.raises(TypeError):
+        F.lookup_stability(small, ["ratio_clay", "stable_clay"], **{**BASE, name: bad})
+
+
+def test_bool_friction_repro_is_refused(small):
+    p = dict(W_s=5000.0, D=0.5, Hs=4.0, Tp=11.0, V_ref=0.5)
+    assert F.f109_cell(mu=0.2, **p)["stable_clay"] is False
+    with pytest.raises(TypeError, match="mu must be a real number"):
+        F.f109_cell(mu=True, **p)
+    with pytest.raises(TypeError, match="mu must be a real number"):
+        F.lookup_stability(small, ["ratio_clay", "stable_clay"], mu=np.bool_(True), **p)
+
+
+@pytest.mark.parametrize("ok", [np.int32(1), np.int64(1), np.float32(1.0), np.array(1.0), 1])
+def test_real_numpy_and_int_inputs_are_accepted(ok):
+    row = F.f109_cell(**{**BASE, "mu": ok})
+    assert row["ratio_clay"] == F.f109_cell(**{**BASE, "mu": 1.0})["ratio_clay"]
+
+
+def test_lookup_refuses_a_string_as_outputs(small):
+    with pytest.raises(TypeError, match="list of column names"):
+        F.lookup_stability(small, "ratio_clay", **BASE)

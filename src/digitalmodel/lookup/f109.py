@@ -36,8 +36,11 @@ ordering invariant compares them at the same inputs; friction is an axis.
 from __future__ import annotations
 
 import math
+import numbers
 from functools import lru_cache
-from typing import Mapping, Optional, Sequence
+from typing import Any, Mapping, Optional, Sequence
+
+import numpy as np
 
 from digitalmodel.lookup.invariants import Monotone, NoNaN, RowRule
 from digitalmodel.lookup.table import LookupResult, Table, lookup, sweep
@@ -87,6 +90,7 @@ FIXED: dict[str, float] = {
 # F_H / mu + F_Z is never below the uplift requirement F_Z, so it is no flag.
 FLAGS: tuple[str, ...] = ("low_kc",)
 EULER_GAMMA = 0.5772
+_AXES = ("W_s", "D", "Hs", "Tp", "V_ref", "mu")
 
 
 def k_u_factor(tau: float) -> float:
@@ -95,6 +99,23 @@ def k_u_factor(tau: float) -> float:
         raise ValueError(f"tau must be finite and > 1, got {tau!r}")
     r = math.sqrt(2.0 * math.log(tau))
     return 0.5 * (r + EULER_GAMMA / r)
+
+
+def _real(name: str, v: Any) -> float:
+    """``v`` as a finite float. A bool, text, time span, complex or array is refused.
+
+    The check runs before the cast: ``float(True)`` is 1.0 and would get past
+    the module's own refusal of booleans (#6334).
+    """
+    if isinstance(v, np.ndarray) and v.ndim == 0:
+        v = v[()]
+    if (isinstance(v, (bool, np.bool_, np.timedelta64, np.datetime64))
+            or not isinstance(v, numbers.Real)):
+        raise TypeError(f"{name} must be a real number, got {v!r}")
+    x = float(v)
+    if not math.isfinite(x):
+        raise ValueError(f"{name} must be finite, got {v!r}")
+    return x
 
 
 @lru_cache(maxsize=None)
@@ -126,13 +147,13 @@ def f109_cell(
     """One cell: submerged weight ``W_s`` (N/m), coated diameter ``D`` (m),
     ``Hs`` (m), ``Tp`` (s), reference current ``V_ref`` (m/s) and friction ``mu``.
 
-    Inputs are cast to float first (NumPy scalars are accepted). A NaN or
-    infinite input raises ``ValueError`` from the module.
+    The six inputs must be real numbers: Python or NumPy ints and floats (a
+    0-d array of one is accepted). A bool (``True`` would read as 1.0), text,
+    ``timedelta64``, complex or ``None`` raises ``TypeError``; a NaN or
+    infinite value raises ``ValueError``.
     """
-    W_s, D, Hs, Tp, V_ref, mu = (float(x) for x in (W_s, D, Hs, Tp, V_ref, mu))
-    for name, x in (("W_s", W_s), ("D", D), ("Hs", Hs), ("Tp", Tp), ("V_ref", V_ref), ("mu", mu)):
-        if not math.isfinite(x):
-            raise ValueError(f"{name} must be finite, got {x!r}")
+    W_s, D, Hs, Tp, V_ref, mu = (
+        _real(n, x) for n, x in zip(_AXES, (W_s, D, Hs, Tp, V_ref, mu)))
     if D <= 0.0:
         raise ValueError(f"D must be positive, got {D!r}")
     soils = dict(SOILS if soils is None else soils)
@@ -311,6 +332,12 @@ def _is_categorical(c: str) -> bool:
     return c == "low_kc" or (kind in _CATEGORICAL_KINDS and soil in SOILS)
 
 
+def _verdict_columns(table: Table) -> list:
+    """``stable_<soil>`` and ``governing_<soil>`` of the table, wherever it keeps them."""
+    return [c for c in list(table.outputs) + list(table.flags)
+            if c != "low_kc" and _is_categorical(c)]
+
+
 def lookup_stability(table: Table, outputs: Optional[Sequence[str]] = None,
                      *, verify: bool = True, **point: float) -> LookupResult:
     """Interpolate at ``point``, and confirm every pass by a direct call.
@@ -319,8 +346,15 @@ def lookup_stability(table: Table, outputs: Optional[Sequence[str]] = None,
     ``Hs``, ``Tp``, ``V_ref``, ``mu``). Any other keyword, such as
     ``gamma_SC`` or ``depth_m``, raises ``ValueError``: the table holds those
     fixed (see :data:`FIXED`), so call :func:`f109_cell` to change them. A
-    NaN or infinite input and ``W_s <= 0`` raise ``ValueError``; an unknown
+    NaN or infinite input and ``W_s <= 0`` raise ``ValueError``; a bool,
+    text, ``timedelta64`` or complex input raises ``TypeError``; an unknown
     output raises ``KeyError``.
+
+    The default outputs are the table's numeric outputs plus the verdicts
+    ``stable_<soil>`` and ``governing_<soil>``. ``result.flags`` holds only
+    ``low_kc``, and ``result.trusted`` is False only outside the grid, across
+    the low-KC switch or with a NaN corner: a verdict that changes over the
+    cell does not lower it, because verdicts are never interpolated.
 
     ``required_<soil>`` is interpolated as ``log10_required_<soil>`` (the
     required weight spans several decades between nodes), and ``ratio_<soil>``
@@ -348,14 +382,15 @@ def lookup_stability(table: Table, outputs: Optional[Sequence[str]] = None,
     missing = [a for a in inputs if a not in point]
     if missing:
         raise KeyError(f"point lacks swept inputs {missing}")
-    for k, v in point.items():
-        if not math.isfinite(float(v)):
-            raise ValueError(f"{k} must be finite, got {v!r}")
-    W = float(point["W_s"])
+    point = {k: _real(k, v) for k, v in point.items()}
+    W = point["W_s"]
     if not W > 0.0:
-        raise ValueError(f"W_s must be positive, got {point['W_s']!r}")
+        raise ValueError(f"W_s must be positive, got {W!r}")
+    if isinstance(outputs, str):
+        raise TypeError("outputs must be a list of column names, not one string")
+    verdicts = _verdict_columns(table)
     known = set(table.outputs)
-    wanted = list(outputs or table.outputs)
+    wanted = list(dict.fromkeys(outputs or list(table.outputs) + verdicts))
     derived = {}
     plain = []
     categorical = []
@@ -378,6 +413,12 @@ def lookup_stability(table: Table, outputs: Optional[Sequence[str]] = None,
     if categorical and not verify:
         raise ValueError(f"{categorical} are not numbers and need a direct call: use verify=True")
     res = lookup(table, point, list(dict.fromkeys(plain)))
+    # The verdicts are bool and text, so the lookup core holds them as flags
+    # (#6527). They are served only by a direct call, so they neither mark a
+    # boundary nor appear in ``flags``: ``trusted`` concerns the interpolation,
+    # and the low-KC switch is the only regime change it crosses.
+    res.flag_boundary = [f for f in res.flag_boundary if f not in verdicts]
+    res.flags = {f: v for f, v in res.flags.items() if f not in verdicts}
     values = {c: v for c, v in res.values.items() if c in wanted}
     for c, (kind, soil) in derived.items():
         req = 10.0 ** res.values[f"log10_required_{soil}"]
