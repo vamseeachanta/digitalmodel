@@ -1,9 +1,12 @@
 """AQG r0 G0.6 offline checks of SI node coordinates (#2514)."""
 
 from copy import deepcopy
+from datetime import date, time
 from pathlib import Path
 
+import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.solvers.orcaflex.modular_generator import (
     ModelValidationError,
@@ -74,7 +77,7 @@ def test_length_boundary_is_inclusive(length):
     ({SECTIONS: [["A", 4, 2], ["B", 4, 1]]}, "arc length"),
     ({SECTIONS: [["A", 3, 2], ["B", 4, 1]]}, "segment size"),
     ({SECTIONS: [["A", 4, True], ["B", 3, 1]]}, "NumberOfSegments"),
-    ({ENDS: [["Anchored", 0, 0, 0], ["Fixed", 4, 0, -3]]}, "not established"),
+    ({ENDS: [[None, 0, 0, 0], ["Fixed", 4, 0, -3]]}, "non-empty name"),
     ({ENDS: [["Fixed", 0, 0, 0]]}, "two connection rows"),
 ])
 def test_incomplete_or_mismatched_shapes(line, change, reason):
@@ -166,3 +169,161 @@ def test_parallel_arrays_and_translated_threshold():
     line["StartingShapeX"][1] += 1e-6
     with pytest.raises(ValueError, match="arc length"):
         check_starting_shape(line)
+
+
+# --- #6614: attached ends follow the shared screen (NOT_EVALUATED) --------
+
+ATTACHED = [["Vessel1", 50, 0, -10, "End B"], ["Anchored", 9, 9, 3, "~"]]
+
+
+def test_attached_ends_are_not_evaluated_but_the_shape_still_is(line):
+    attached = {k: v for k, v in line.items() if k != ENDS}
+    attached[ENDS + ", ConnectionzRelativeTo"] = ATTACHED
+    check_starting_shape(attached)
+    attached[SECTIONS] = [["A", 4, 2], ["B", 4, 1]]
+    with pytest.raises(ValueError, match="arc length"):
+        check_starting_shape(attached)
+
+
+def test_fixed_end_is_still_checked_beside_an_attached_end(line):
+    line[ENDS][1][0] = "Vessel1"
+    line[ENDS][1][1] = 99
+    check_starting_shape(line)
+    line[ENDS][0][1] = 0.02
+    with pytest.raises(ValueError, match="EndA endpoint FAIL"):
+        check_starting_shape(line)
+
+
+def test_attached_scalar_end(line):
+    scalar = {k: v for k, v in line.items() if k != ENDS}
+    scalar.update(EndAConnection="Fixed", EndAX=0, EndAY=0, EndAZ=0,
+                  EndBConnection="Sling#1", EndBX=0, EndBY=0, EndBZ=0,
+                  EndBzRelativeTo="End A")
+    check_starting_shape(scalar)
+
+
+@pytest.mark.parametrize("target", [
+    None, "", "  ", "~", True, float("nan"), np.int32(1), 3.0,
+])
+def test_malformed_connection_target_is_refused(line, target):
+    line[ENDS][1][0] = target
+    with pytest.raises(ValueError, match="connection"):
+        check_starting_shape(line)
+
+
+@pytest.mark.parametrize("value", [
+    float("nan"), np.float64("nan"), float("inf"), None, "~", "abc", True,
+    10**400, np.int64(10), date(2026, 12, 24), time(12, 0),
+], ids=["nan", "np-nan", "inf", "null", "tilde", "text", "bool", "int-overflow",
+        "np-int64", "date", "time"])
+@pytest.mark.parametrize("target", ["Vessel1", "Anchored"])
+@pytest.mark.parametrize("axis", [1, 2, 3])
+def test_attached_end_needs_finite_connection_xyz(line, target, axis, value):
+    # #6621 follow-up: the screen skips attached ends, so their XYZ is checked
+    # here, as for Fixed ends. NumPy integers are refused on both end types
+    # because the shared _finite accepts only Python int and float.
+    line[ENDS][1][0] = target
+    line[ENDS][1][axis] = value
+    with pytest.raises(ValueError, match="connection XYZ must be finite"):
+        check_starting_shape(line)
+
+
+def test_numpy_integer_xyz_is_refused_on_a_fixed_end_too(line):
+    line[ENDS][1][1] = np.int64(4)
+    with pytest.raises(ValueError, match="EndB endpoint FAIL.*finite numeric"):
+        check_starting_shape(line)
+
+
+def test_attached_end_with_finite_xyz_still_passes(line):
+    line[ENDS][1][0] = "Vessel1"
+    line[ENDS][1][1:] = [np.float64(99.5), -0.0, 10**3]
+    check_starting_shape(line)
+
+
+def test_attached_scalar_end_with_missing_xyz_key_is_refused(line):
+    scalar = {k: v for k, v in line.items() if k != ENDS}
+    scalar.update(EndAConnection="Fixed", EndAX=0, EndAY=0, EndAZ=0,
+                  EndBConnection="Vessel1", EndBX=0, EndBY=0)
+    with pytest.raises(ValueError, match="connection XYZ must be finite"):
+        check_starting_shape(scalar)
+
+
+@pytest.mark.parametrize("value", [".nan", "abc", "~"])
+def test_attached_nan_coordinate_blocks_publication(tmp_path, value):
+    includes = tmp_path / "includes"
+    includes.mkdir()
+    (includes / "lines.yml").write_text(
+        "Lines:\n"
+        "  - Name: Elbow\n"
+        "    StaticsStep1: User specified\n"
+        f"    {ENDS}:\n"
+        "      - [Fixed, 0, 0, 0]\n"
+        f"      - [Vessel1, {value}, 0, -3]\n"
+        "    NumberOfSections: 2\n"
+        f"    {SECTIONS}:\n"
+        "      - [A, 4, 2]\n"
+        "      - [B, 3, 1]\n"
+        f"    {NODES}:\n"
+        "      - [0, 0, 0]\n      - [2, 0, 0]\n      - [4, 0, 0]\n      - [4, 0, -3]\n",
+        encoding="utf-8")
+    (includes / "general.yml").write_text(
+        "General:\n  UnitsSystem: SI\n", encoding="utf-8")
+    (includes / "vessels.yml").write_text(
+        "Vessels:\n  - Name: Vessel1\n", encoding="utf-8")
+    findings = [f for f in PostGenerationValidator().validate_directory(includes)
+                if f.category == "starting_shape"]
+    assert [f.object_name for f in findings] == ["Elbow"]
+    assert "connection XYZ must be finite" in findings[0].message
+
+
+def test_plet_to_plem_attached_lines_reach_the_geometry_checks(tmp_path):
+    spec_path = (Path(__file__).resolve().parents[4]
+                 / "docs/domains/orcaflex/jumper/plet_to_plem/spec.yml")
+    spec = ProjectInputSpec(**yaml.safe_load(spec_path.read_text(encoding="utf-8")))
+    ModularModelGenerator.from_spec(spec).generate(
+        tmp_path, allow_validation_errors=True)
+    findings = [f for f in PostGenerationValidator().validate_directory(tmp_path / "includes")
+                if f.category == "starting_shape"]
+    # No line is refused for an attached end any more, and no generated
+    # attached row carries a non-finite connection XYZ. Ten of the eleven
+    # User specified lines still fail the 0.1 % arc-length screen (polyline
+    # from +0.12 % to +572 % of the section sum, Connector1-2 at -0.64 %);
+    # JumperLine passes at -0.007 %. The model stays unpublished until the
+    # spec or an allowance is decided.
+    assert {f.object_name for f in findings} == {
+        "Cranewire#1", "Cranewire#2", "Connector1", "Connector2",
+        *(f"Sling#{i}" for i in range(1, 7)),
+    }
+    assert all("arc length FAIL" in f.message for f in findings)
+
+
+def _elbow_spec(line):
+    return ProjectInputSpec(
+        metadata=dict(name="shape", description="shape", structure="generic",
+                      operation="generic", project="test"),
+        environment=dict(water=dict(depth=100), seabed=dict(stiffness=dict(normal=100, shear=100))),
+        generic={"line_types": [{"name": "A"}, {"name": "B"}],
+                 "lines": [{"name": "Elbow", "properties": line}]},
+    )
+
+
+def test_named_starting_guess_is_reported_but_publishes(line, tmp_path, caplog):
+    # A shape copied from a native model is a statics starting guess (#6574).
+    line[NODES][1][0] = 1
+    generator = ModularModelGenerator.from_spec(_elbow_spec(line))
+    with pytest.raises(ModelValidationError, match="segment size"):
+        generator.generate(tmp_path / "gated")
+    generator.generate(tmp_path / "guess", starting_guess_lines={"Elbow"})
+    assert (tmp_path / "guess/master.yml").exists()
+    assert "Line 'Elbow': segment size FAIL" in caplog.text
+    # Naming a different line leaves this one gated.
+    with pytest.raises(ModelValidationError, match="segment size"):
+        generator.generate(tmp_path / "other", starting_guess_lines=["Other"])
+
+
+@pytest.mark.parametrize("names", ["Elbow", None, [1], [None], [b"Elbow"], [True]])
+def test_starting_guess_lines_must_be_line_names(line, tmp_path, names):
+    generator = ModularModelGenerator.from_spec(_elbow_spec(line))
+    with pytest.raises(TypeError, match="starting_guess_lines must be"):
+        generator.generate(tmp_path / "out", starting_guess_lines=names)
+    assert not (tmp_path / "out").exists()

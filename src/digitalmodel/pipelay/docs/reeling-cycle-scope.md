@@ -7,8 +7,9 @@ elastic unloading; `digitalmodel.pipelay.reeling_cycle` carries the section
 through a reverse bend and gives the straightener setting for zero residual.
 The fourth slice, `digitalmodel.pipelay.reeling_stages`, adds bilinear
 kinematic hardening and the aligner stage; see [reeling-stages.md](reeling-stages.md).
-Non-linear hardening and the liner screen are not established yet; they are
-among the later slices listed below.
+The fifth slice, `digitalmodel.pipelay.ramberg_osgood`, gives the monotonic
+Ramberg-Osgood tube moment. Reverse bending with Ramberg-Osgood and the liner
+screen are not established yet; they are among the later slices listed below.
 
 ## Why
 
@@ -107,7 +108,9 @@ because the EPP model omits hardening.
 1. Bilinear kinematic hardening and the aligner bend are delivered in the
    fourth slice ([reeling-stages.md](reeling-stages.md)). Linear kinematic
    hardening leaves the zero-residual straightener setting unchanged;
-   Ramberg-Osgood hardening may move it and is not established.
+   The monotonic Ramberg-Osgood moment is delivered in the fifth slice
+   (`ramberg_osgood`); its effect on the straightener setting (Masing reverse
+   bending) is not established.
 2. Accumulated plastic strain per step as the ECA input; out-of-straightness
    from the residual curvature; use of `straightener_sensitivity` in
    `run_reel_lay` in place of the fixed efficiency (residual curvature against

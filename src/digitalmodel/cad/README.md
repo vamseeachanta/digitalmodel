@@ -272,8 +272,17 @@ missing, non-numeric or non-finite coordinate
 refuses the export. The exports are not yet
 part of the DXF pilot report.
 
+`digitalmodel.cad.step_check.check_step` reads one STEP file with the
+OpenCASCADE kernel of the `cad` extra (cadquery-ocp, the kernel build123d
+wraps) and returns B-rep validity, solid count, the exact bounding box in
+metres and the volume in cubic metres. The file's own length unit sets the
+scale; a file without a solid, malformed text and non-finite results are
+refused. Validity is topological only; fidelity is NOT_EVALUATED. Synthetic
+box, cylinder and two-solid STEP files in `tests/cad/test_step_check.py` check
+the values against closed-form volumes and extents.
+
 The remaining issue scope is open: real DWG conversion through LibreDWG,
-STEP validity, bounding box and volume through build123d, and a gmsh mesh with CalculiX/Abaqus input export. Commercial-use terms and
+a STEP-to-STL/glTF route, and a gmsh mesh with CalculiX/Abaqus input export. Commercial-use terms and
 installation feasibility for those tools, mixed-format success rate, and a
 one-minute complete rebuild are not established by this DXF slice.
 
