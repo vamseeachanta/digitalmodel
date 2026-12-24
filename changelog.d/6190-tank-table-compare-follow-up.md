@@ -9,3 +9,6 @@
   names with a file stream (`same.out::$DATA`) or a `\\?\` or `\\.\` prefix, and
   compares names without case. If the Markdown output still turns out to be the CSV file
   once the CSV exists, the command stops with code 2 before overwriting it.
+- A row whose gross volume (net volume / permeability) overflows to inf is rejected with
+  its reason instead of matched; a NaN volume error or equal-basis difference never counts
+  as within a limit.

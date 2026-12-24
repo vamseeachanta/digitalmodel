@@ -66,7 +66,8 @@ Method
      group is checked on its own and named, so errors of opposite sign cannot cancel.
 
    "At least" and "within" include the limit, with a roundoff allowance of 1e-9 (so
-   ``1 - 80/100 = 0.19999999999999996`` meets 20 %); "more than" excludes it.
+   ``40.05 - 40 = 0.04999999999999716`` m meets 0.05 m); "more than" excludes it. A NaN
+   difference is never "within" a limit.
    A flag is a screening indication for the reviewer, not a finding on the model.
 
    Every default threshold is a project choice, not a value from a code or standard:
@@ -443,8 +444,9 @@ def load_tank_table(table: Any, frame: Optional[TableFrame] = None, *, label: st
 
     Returns ``(compartments, rejected)``. A missing required column, a duplicate name, a
     permeability outside (0, 1] or a non-positive SpGr raises ValueError naming the row.
-    A non-finite or non-positive volume or a non-finite centroid rejects that row, with the
-    reason, instead of failing the table.
+    A non-finite or non-positive volume, a non-finite centroid or a gross volume
+    (``volume / permeability`` on a net basis) that overflows to inf rejects that row, with
+    the reason, instead of failing the table.
     """
     frame = frame or TableFrame()
     rename = dict(column_map or {})
@@ -489,6 +491,10 @@ def load_tank_table(table: Any, frame: Optional[TableFrame] = None, *, label: st
         if gross is None:
             rejected.append(RejectedRow(label, name, "permeability missing, so the gross volume "
                                         "of a net-basis table is not established"))
+            continue
+        if not math.isfinite(gross):
+            rejected.append(RejectedRow(label, name, f"gross volume {volume!r} / {perm!r} "
+                                        "overflows; it is not a finite number"))
             continue
         compartments.append(Compartment(
             names=(name,), volume_m3=volume, gross_volume_m3=gross, permeability=perm,
@@ -540,12 +546,20 @@ _EPS = 1e-9   # roundoff allowance on a fraction or a length in metres
 
 
 def _at_least(value: float, limit: float) -> bool:
-    """``value >= limit`` with a roundoff allowance (1 - 80/100 is 0.19999999999999996)."""
+    """``value >= limit`` with a roundoff allowance (40.05 - 40 is 0.04999999999999716).
+    NaN as value or limit gives False."""
     return value >= limit - _EPS * max(1.0, abs(limit))
 
 
+def _at_most(value: float, limit: float) -> bool:
+    """``value <= limit`` with the same allowance. NaN as value or limit gives False, so a
+    NaN error never reads as "within" (``not _more_than`` would read it as within)."""
+    return value <= limit + _EPS * max(1.0, abs(limit))
+
+
 def _more_than(value: float, limit: float) -> bool:
-    """``value > limit`` beyond roundoff, so a value equal to the limit is not 'more'."""
+    """``value > limit`` beyond roundoff, so a value equal to the limit is not 'more'.
+    NaN gives False: use it only where False is the safe answer (no flag, keep a member)."""
     return value > limit + _EPS * max(1.0, abs(limit))
 
 
@@ -559,7 +573,7 @@ def _within(a: Compartment, b: Compartment, tol: tuple) -> bool:
 
 def _volume_close(a: Compartment, b: Compartment, fraction: float) -> bool:
     """Gross volumes within ``fraction`` of side A's (the A-relative test of every pass)."""
-    return not _more_than(_volume_error(a, b), fraction)
+    return _at_most(_volume_error(a, b), fraction)
 
 
 def _volume_error(a: Compartment, b: Compartment) -> float:
@@ -655,7 +669,7 @@ def _flags(a: Compartment, b: Compartment, tol: MatchTolerances) -> tuple:
             _pct(_quantity(a, equal), _quantity(b, equal))
         # compare fractions, as the member weight check below does (same roundoff unit)
         if raw is not None and norm is not None and _more_than(abs(raw) / 100, conv) \
-                and not _more_than(abs(norm) / 100, conv):
+                and _at_most(abs(norm) / 100, conv):
             flags.append(f"permeability or SpGr convention: {quantity} {_fmt(raw)} % as "
                          f"reported, {_fmt(norm)} % at equal basis")
     # each member on its own: in a group, errors of opposite sign cancel in the sum

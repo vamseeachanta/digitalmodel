@@ -10,6 +10,7 @@ starboard; model A measures LCG from the aft perpendicular and TCG positive to p
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 
 import numpy as np
@@ -396,8 +397,8 @@ def test_reverse_group_candidate_filter():
 
 
 def test_flag_thresholds_inclusive_at_the_limit():
-    # B exactly 20 % smaller (1 - 80/100 is 0.19999999999999996 in floating point) and
-    # exactly 0.10 m further outboard: partial definition in B
+    # B exactly 20 % smaller ((100 - 80) / 100 = 0.2) and exactly 0.10 m further
+    # outboard: partial definition in B
     (m,) = compare_tank_tables(ONE, [unit("B", 80, .1)]).matches
     assert m.flags[0].startswith("partial definition in B: gross volume 20.0 % below, "
                                  "TCG 0.100 m further outboard")
@@ -535,6 +536,8 @@ def test_cli_refuses_windows_ambiguous_outputs(tmp_path, monkeypatch, capsys, ou
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
+@pytest.mark.skipif(os.name == "nt", reason="on Windows same.out. is same.out, so main "
+                    "rightly refuses the pair (the backstop sees one file)")
 def test_cli_trailing_dot_name_allowed_off_windows(tmp_path, monkeypatch):
     import digitalmodel.naval_architecture.tank_table_compare as ttc
     monkeypatch.setattr(ttc, "_WINDOWS", False)
@@ -572,3 +575,85 @@ def test_cli_stops_before_markdown_overwrites_the_csv(tmp_path, monkeypatch, cap
     assert main(["a.csv", "b.csv", "--csv", "same.out", "--markdown", "same.out"]) == 2
     assert "Markdown report was not written" in capsys.readouterr().out
     assert not (tmp_path / "same.out").read_text().startswith("# Tank-table comparison")
+
+
+# ------------------------------------------------------------------ round 4: NaN and overflow
+# Every comparison with NaN is false, so an inclusive test written as "not more than" passes
+# NaN. The limits are now written "value <= limit + allowance", which NaN fails.
+
+
+def _net(name, v, p):
+    return dict(name=name, volume_m3=v, permeability=p, spgr=1.0, weight_t=100.0,
+                fsm_tm=100.0, lcg_m=0.0, tcg_m=0.0, vcg_m=1)
+
+
+def test_overflowing_gross_volume_is_a_rejected_row_not_a_match():
+    # 1e308 / 0.5 = 2e308 and 1.7e308 / 0.6 = 2.83e308 both exceed the float maximum
+    # (1.798e308), so each gross volume overflows to inf. The true volumes differ by 42 %.
+    r = compare_tank_tables([_net("A", 1e308, 0.5)], [_net("B", 1.7e308, 0.6)])
+    assert not r.matches
+    assert [(x.name, "gross volume" in x.reason) for x in r.rejected] == [("A", True),
+                                                                           ("B", True)]
+
+
+def test_overflowing_gross_volume_against_a_finite_one_is_rejected():
+    # main's older case: an inf gross A against B = 100 m3 matched one-to-one
+    # (abs(inf) <= 0.1 * inf). A is now rejected, B stays unmatched.
+    r = compare_tank_tables([_net("A", 1e308, 0.5)], [_net("B", 100, 1.0)])
+    assert not r.matches
+    assert [x.name for x in r.rejected] == ["A"]
+
+
+@pytest.mark.parametrize("a, b, fraction", [
+    (100.0, math.nan, 0.1),       # NaN volume error
+    (100.0, 100.0, math.nan),     # NaN limit
+    (math.inf, 100.0, 0.1),       # inf / inf = NaN
+    (math.inf, math.inf, 0.1),    # (inf - inf) / inf = NaN
+])
+def test_volume_close_fails_on_nan(a, b, fraction):
+    from digitalmodel.naval_architecture.tank_table_compare import Compartment, _volume_close
+
+    def c(v):
+        return Compartment(names=("x",), volume_m3=v, gross_volume_m3=v, permeability=1.0,
+                           spgr=1.0, weight_t=None, centroid_m=(0.0, 0.0, 0.0), fsm_tm=None)
+    assert _volume_close(c(a), c(b), fraction) is False
+
+
+def test_volume_close_keeps_the_inclusive_limit():
+    from digitalmodel.naval_architecture.tank_table_compare import Compartment, _volume_close
+
+    def c(v):
+        return Compartment(names=("x",), volume_m3=v, gross_volume_m3=v, permeability=1.0,
+                           spgr=1.0, weight_t=None, centroid_m=(0.0, 0.0, 0.0), fsm_tm=None)
+    # A 100 -> B 110: |110 - 100| / 100 = 0.1, at the limit. A 100 / 0.9 -> B 100:
+    # (100 / 0.9 - 100) / (100 / 0.9) is 0.10000000000000002 in floating point, inside the
+    # 1e-9 allowance. A 100 -> B 110.0000002: 0.100000002 > 0.1 + 1e-9, outside.
+    assert _volume_close(c(100), c(110), 0.1)
+    assert _volume_close(c(100 / 0.9), c(100), 0.1)
+    assert not _volume_close(c(100), c(110.0000002), 0.1)
+
+
+def test_nan_equal_basis_does_not_raise_a_convention_flag():
+    # weight +10 % as reported (110 against 100) and NaN at equal basis must not read as
+    # "agrees within 0.5 %". A NaN SpGr cannot reach this from a table (it is read as
+    # missing), so the rows are built directly.
+    from digitalmodel.naval_architecture.tank_table_compare import Compartment, _flags
+
+    def c(name, w, s):
+        return Compartment(names=(name,), volume_m3=100.0, gross_volume_m3=100.0,
+                           permeability=1.0, spgr=s, weight_t=w, centroid_m=(0.0, 0.0, 0.0),
+                           fsm_tm=None)
+    flags = _flags(c("A", 100.0, 1.0), c("B", 110.0, math.nan), MatchTolerances())
+    assert not any(f.startswith("permeability or SpGr convention: weight") for f in flags)
+
+
+@pytest.mark.parametrize("v", [np.int32(100), np.float32(100.0), np.int64(100)])
+def test_numpy_scalar_volumes_load(v):
+    r = compare_tank_tables([_net("A", v, 1.0)], [_net("B", v, 1.0)])
+    assert [m.method for m in r.matches] == ["one-to-one"] and not r.rejected
+
+
+def test_fully_missing_volume_column_names_it():
+    rows = [{k: x for k, x in _net("A", 100, 1.0).items() if k != "volume_m3"}]
+    with pytest.raises(ValueError, match="volume_m3"):
+        compare_tank_tables(rows, [_net("B", 100, 1.0)])

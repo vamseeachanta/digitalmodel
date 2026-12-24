@@ -45,7 +45,8 @@ to starboard, so its frame is `--b-origin 50 0 0 --b-signs 1 -1 1`.
    −3.55 % as reported and 0.00 % at equal basis, so the comparator does not report it as
    a geometry difference.
 4. Unmatched compartments are listed by side. Rows with a non-finite or non-positive
-   volume or a non-finite centroid are listed with their reason; they are not dropped
+   volume, a non-finite centroid, or a gross volume (net volume / permeability) that
+   overflows the floating-point range are listed with their reason; they are not dropped
    silently.
 5. Each match can carry these flags: *partial definition* (volume far below, TCG moved
    outboard), *un-deducted void* (volume high, centroid moved), *permeability or SpGr
@@ -53,7 +54,8 @@ to starboard, so its frame is `--b-origin 50 0 0 --b-signs 1 -1 1`.
    for review, not a finding on the model. In a group, each member's weight is checked
    on its own and named in the flag. The void flag uses the largest single-axis centroid
    change. "At least" and "within" include the limit (with a 1e-9 roundoff allowance), so
-   exactly 20 % and 0.10 m flag a partial definition.
+   exactly 20 % and 0.10 m flag a partial definition. A NaN difference is never "within"
+   a limit, so it neither matches nor reads as agreement at equal basis.
 
 The default thresholds are project choices, not values from a code or standard: matching
 at 1.0, 0.5, 0.5 m and 10 %, groups of up to 4 from the 8 nearest candidates, the
