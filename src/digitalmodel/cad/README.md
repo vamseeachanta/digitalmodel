@@ -272,8 +272,26 @@ missing, non-numeric or non-finite coordinate
 refuses the export. The exports are not yet
 part of the DXF pilot report.
 
-The remaining issue scope is open: real DWG conversion through LibreDWG,
-STEP validity, bounding box and volume through build123d, and a gmsh mesh with CalculiX/Abaqus input export. Commercial-use terms and
+`digitalmodel.cad.step_check.check_step` reads one STEP file with the
+OpenCASCADE kernel of the `cad` extra (cadquery-ocp, the kernel build123d
+wraps) and returns B-rep validity, solid count, the exact bounding box in
+metres and the volume in cubic metres. The file's own length unit sets the
+scale; a file without a solid, malformed text and non-finite results are
+refused. Validity is topological only; fidelity is NOT_EVALUATED. Synthetic
+box, cylinder and two-solid STEP files in `tests/cad/test_step_check.py` check
+the values against closed-form volumes and extents.
+
+`digitalmodel.cad.step_mesh.tessellate_step` meshes the faces of the same
+STEP solids with OpenCASCADE `BRepMesh` and returns the triangles as a
+`CadGeometry` in metres, which `write_stl` and `write_gltf` export. The caller
+sets the chord deflection in metres and the angular deflection in radians,
+(0, pi]; triangles on reversed faces are flipped so every normal points out of
+the solid. Facets are chords of curved faces: a synthetic cylinder's faceted
+volume lies within 1% below the closed form, and a drilled box checks the hole
+wall's outward winding. Watertightness and fidelity are NOT_EVALUATED.
+
+The remaining issue scope is open: real DWG conversion through LibreDWG
+and a gmsh mesh with CalculiX/Abaqus input export. Commercial-use terms and
 installation feasibility for those tools, mixed-format success rate, and a
 one-minute complete rebuild are not established by this DXF slice.
 
