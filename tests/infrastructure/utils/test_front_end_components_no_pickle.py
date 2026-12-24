@@ -37,7 +37,7 @@ def _components(tmp_path):
 
 
 def test_module_does_not_use_pickle():
-    tree = ast.parse(Path(front_end_components.__file__).read_text())
+    tree = ast.parse(Path(front_end_components.__file__).read_text(encoding="utf-8"))
     names = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
