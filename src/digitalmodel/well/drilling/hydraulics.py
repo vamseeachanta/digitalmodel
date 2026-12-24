@@ -24,6 +24,8 @@ Units throughout:
 """
 
 
+from digitalmodel.common.validate import finite, non_negative, positive
+
 FIELD_GRADIENT_FACTOR = 0.052  # (psi/ft)/ppg, rounded field convention
 
 
@@ -174,7 +176,8 @@ class WellboreHydraulics:
         float
             ECD in ppg.
         """
-        return _ecd(self.mud_weight, self.tvd, annular_pressure_loss, FIELD_GRADIENT_FACTOR)
+        loss = finite("annular_pressure_loss", annular_pressure_loss)
+        return _ecd(self.mud_weight, self.tvd, loss, FIELD_GRADIENT_FACTOR)
 
     def cuttings_transport_ratio(self) -> float:
         """
@@ -205,6 +208,15 @@ class WellboreHydraulics:
         plastic_viscosity: float,
         yield_point: float,
     ) -> None:
+        # Finite checks first: NaN fails every comparison and would pass them (#6016).
+        pipe_od = positive("pipe_od", pipe_od)
+        pipe_id = positive("pipe_id", pipe_id)
+        hole_diameter = positive("hole_diameter", hole_diameter)
+        mud_weight = positive("mud_weight", mud_weight)
+        non_negative("flow_rate", flow_rate)
+        positive("tvd", tvd)
+        non_negative("plastic_viscosity", plastic_viscosity)
+        non_negative("yield_point", yield_point)
         if pipe_id >= pipe_od:
             raise ValueError(
                 f"pipe_id ({pipe_id}) must be less than pipe_od ({pipe_od})"
@@ -213,13 +225,3 @@ class WellboreHydraulics:
             raise ValueError(
                 f"hole_diameter ({hole_diameter}) must be greater than pipe_od ({pipe_od})"
             )
-        if mud_weight <= 0.0:
-            raise ValueError(f"mud_weight must be > 0, got {mud_weight}")
-        if flow_rate < 0.0:
-            raise ValueError(f"flow_rate must be >= 0, got {flow_rate}")
-        if tvd <= 0.0:
-            raise ValueError(f"tvd must be > 0, got {tvd}")
-        if plastic_viscosity < 0.0:
-            raise ValueError(f"plastic_viscosity must be >= 0, got {plastic_viscosity}")
-        if yield_point < 0.0:
-            raise ValueError(f"yield_point must be >= 0, got {yield_point}")

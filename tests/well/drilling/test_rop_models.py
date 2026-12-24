@@ -375,3 +375,86 @@ class TestF8IsConstant:
         assert "jet enhancement" not in row
         assert "`exp(a8)` a constant" in row
         assert "Simplified implementation" in row
+
+
+# BourgoineYoungROP.predict — input domain (#6421)
+# ---------------------------------------------------------------------------
+
+_BY_INPUTS = {
+    "depth_ft": 10000.0,
+    "wob_klb": 20.0,
+    "rpm": 100.0,
+    "bit_dia_in": 8.5,
+    "overbalance_kpsi": 0.0,
+    "bit_wear": 0.0,
+}
+
+
+def _by_issue_model() -> BourgoineYoungROP:
+    """The coefficients of the #6421 reproduction: a1=1, a5=0.5, a6=0.6, a8=1."""
+    return BourgoineYoungROP(1.0, 0.0, 0.0, 0.0, 0.5, 0.6, 0.0, 1.0)
+
+
+def test_by_issue_case_matches_hand_value():
+    """exp(2.303) * sqrt(20/8.5) * e = 10.0042 * 1.53393 * 2.71828 = 41.714 ft/hr."""
+    expected = math.exp(2.303) * math.sqrt(20.0 / 8.5) * math.exp(1.0)
+    result = _by_issue_model().predict(**_BY_INPUTS)
+    assert result.rop_ft_hr == pytest.approx(expected, rel=1e-12)
+    assert result.rop_ft_hr == pytest.approx(41.714, abs=5e-4)
+
+
+@pytest.mark.parametrize("name", sorted(_BY_INPUTS))
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_by_non_finite_input_raises(name, bad):
+    """NaN or inf in any input is refused, not returned as 0 or inf ft/hr."""
+    inputs = dict(_BY_INPUTS, **{name: bad})
+    with pytest.raises(ValueError, match=name):
+        _by_issue_model().predict(**inputs)
+
+
+@pytest.mark.parametrize("name", sorted(_BY_INPUTS))
+@pytest.mark.parametrize("bad", [None, True, "20", [20.0]])
+def test_by_non_real_input_raises(name, bad):
+    """None, booleans, text and lists are refused at the boundary."""
+    inputs = dict(_BY_INPUTS, **{name: bad})
+    with pytest.raises((TypeError, ValueError), match=name):
+        _by_issue_model().predict(**inputs)
+
+
+@pytest.mark.parametrize("name", sorted(_BY_INPUTS))
+def test_by_numpy_bool_input_raises(name):
+    np = pytest.importorskip("numpy")
+    inputs = dict(_BY_INPUTS, **{name: np.bool_(True)})
+    with pytest.raises((TypeError, ValueError), match=name):
+        _by_issue_model().predict(**inputs)
+
+
+@pytest.mark.parametrize("dtype", ["int32", "int64", "float32", "float64"])
+def test_by_numpy_scalar_inputs_match_python_floats(dtype):
+    """NumPy scalars give the same ROP as Python floats (accepted domain)."""
+    np = pytest.importorskip("numpy")
+    inputs = {k: getattr(np, dtype)(v) for k, v in _BY_INPUTS.items()}
+    inputs["bit_dia_in"] = getattr(np, dtype)(8)
+    plain = dict(_BY_INPUTS, bit_dia_in=8.0)
+    expected = _by_issue_model().predict(**plain).rop_ft_hr
+    result = _by_issue_model().predict(**inputs)
+    assert type(result.rop_ft_hr) is float
+    assert result.rop_ft_hr == pytest.approx(expected, rel=1e-12)
+
+
+def test_by_negative_depth_raises():
+    inputs = dict(_BY_INPUTS, depth_ft=-100.0)
+    with pytest.raises(ValueError, match="depth_ft"):
+        _by_issue_model().predict(**inputs)
+
+
+def test_by_nan_coefficient_raises_instead_of_zero():
+    """A NaN coefficient made the product NaN, which max(0, NaN) turned into 0."""
+    model = BourgoineYoungROP(float("nan"), 0.0, 0.0, 0.0, 0.5, 0.6, 0.0, 1.0)
+    with pytest.raises(ValueError, match="not finite"):
+        model.predict(**_BY_INPUTS)
+
+
+def test_by_nan_wob_sensitivity_raises():
+    with pytest.raises(ValueError, match="wob_klb"):
+        _by_issue_model().sensitivity_wob(**dict(_BY_INPUTS, wob_klb=float("nan")))

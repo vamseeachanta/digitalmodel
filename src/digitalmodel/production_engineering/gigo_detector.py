@@ -17,8 +17,15 @@ Diagnostic logic:
 - High watercut + divergence → WATERCUT_CHANGE (model used wrong WC)
 - Unstable rate endpoints + divergence → STABILIZATION (well not at PSS)
 - Low drawdown + divergence → RESERVOIR_DEPLETION (reservoir pressure wrong)
-- GOR is not compared: GAS_BREAKOUT is defined but never assigned (#6280)
+- Test GOR differs from the model GOR by more than 25% → GAS_BREAKOUT
+  (PVT mismatch). Evaluated only when the caller supplies the model GOR;
+  a zero model GOR with gas on test also counts (issue #6280).
+- Positive skin + model over-predicts test → SCALE_OR_DAMAGE. Evaluated
+  only when the caller supplies a skin, for example from
+  ``pi_diagnostics.skin_from_pi`` (issue #6280).
 - Default → UNKNOWN (investigate field conditions)
+
+All thresholds are screening heuristics without a published source.
 
 Before a falling PI is read as formation damage, use
 ``GigoDetector.pre_stimulation_triage`` (issue #3830). It runs the ordered
@@ -30,6 +37,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+import math
 from typing import Optional, Protocol
 
 from digitalmodel.production_engineering.pi_diagnostics import (
@@ -69,6 +77,8 @@ class DiagnosticCause(Enum):
 _DIVERGENCE_FLAG_THRESHOLD = 0.20      # ≥20% divergence → flagged
 _HIGH_WATERCUT_FOR_DIAGNOSIS = 0.60    # above this → watercut change likely
 _STABILIZATION_RATE_VARIATION = 0.20   # >20% start/end difference → instability
+_GOR_MISMATCH_FRACTION = 0.25          # |GOR_test/GOR_model - 1| > 25% → PVT mismatch
+_DAMAGE_SKIN_THRESHOLD = 0.0           # skin > 0 → damaged (or scaled) completion
 
 
 class IprModel(Protocol):
@@ -112,6 +122,9 @@ class GigoDetector:
         tubing: TubingConfig,
         fluid: FluidProperties,
         whp_psi: float,
+        *,
+        model_gor_scf_per_bbl: Optional[float] = None,
+        skin: Optional[float] = None,
     ) -> GigoResult:
         """
         Compare model prediction with test measurement.
@@ -122,10 +135,22 @@ class GigoDetector:
             tubing:     Tubing geometry
             fluid:      Fluid PVT properties
             whp_psi:    Wellhead pressure during test (psi)
+            model_gor_scf_per_bbl: GOR the model's PVT was built with
+                        (scf/STB). None skips the GAS_BREAKOUT check.
+            skin:       Completion skin (dimensionless), e.g. from
+                        ``pi_diagnostics.skin_from_pi``. None skips the
+                        SCALE_OR_DAMAGE check.
 
         Returns:
             GigoResult with divergence fraction and physics-based diagnosis.
         """
+        if model_gor_scf_per_bbl is not None and not (
+            math.isfinite(model_gor_scf_per_bbl) and model_gor_scf_per_bbl >= 0.0
+        ):
+            raise ValueError("model_gor_scf_per_bbl must be finite and non-negative")
+        if skin is not None and not math.isfinite(skin):
+            raise ValueError("skin must be finite")
+
         # Model rate: use IPR at the measured flowing wellhead pressure
         flow = FlowConditions(
             q_l_bopd=max(1.0, test.liquid_rate_blpd),
@@ -146,7 +171,13 @@ class GigoDetector:
         causes: list[DiagnosticCause] = []
         summary = ""
         if flagged:
-            causes = self._diagnose(test, model_rate, test_rate)
+            causes = self._diagnose(
+                test,
+                model_rate,
+                test_rate,
+                model_gor_scf_per_bbl=model_gor_scf_per_bbl,
+                skin=skin,
+            )
             summary = self._build_summary(model_rate, test_rate, divergence, causes)
 
         return GigoResult(
@@ -163,6 +194,9 @@ class GigoDetector:
         test: ProductionTestRecord,
         model_rate: float,
         test_rate: float,
+        *,
+        model_gor_scf_per_bbl: Optional[float] = None,
+        skin: Optional[float] = None,
     ) -> list[DiagnosticCause]:
         causes: list[DiagnosticCause] = []
 
@@ -188,6 +222,23 @@ class GigoDetector:
             ) / test.static_wellhead_pressure_psi
             if drawdown < 0.03:
                 causes.append(DiagnosticCause.RESERVOIR_DEPLETION)
+
+        # Test GOR differs from the model's PVT GOR → gas breakout / PVT mismatch
+        test_gor = test.gor_scf_per_bbl
+        if model_gor_scf_per_bbl is not None and test_gor is not None:
+            if model_gor_scf_per_bbl == 0.0:
+                if test_gor > 0.0:
+                    causes.append(DiagnosticCause.GAS_BREAKOUT)
+            elif abs(test_gor / model_gor_scf_per_bbl - 1.0) > _GOR_MISMATCH_FRACTION:
+                causes.append(DiagnosticCause.GAS_BREAKOUT)
+
+        # Positive skin and model above test → scale or formation damage
+        if (
+            skin is not None
+            and skin > _DAMAGE_SKIN_THRESHOLD
+            and test_rate < model_rate
+        ):
+            causes.append(DiagnosticCause.SCALE_OR_DAMAGE)
 
         if not causes:
             causes.append(DiagnosticCause.UNKNOWN)
