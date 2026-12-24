@@ -29,6 +29,7 @@ is never assigned to permanent cement.</p>
 <tr><td>3</td><td>2026-11-03</td><td>Reject envelopes with no cement above inflow even when the supplied coverage minimum is zero.</td></tr>
 <tr><td>4</td><td>2026-12-24</td><td>Add the barrier-envelope count per well state (issue 3831).</td></tr>
 <tr><td>5</td><td>2026-12-24</td><td>Add P&amp;A plug placement per zone kind from a caller rule table (issue 3831).</td></tr>
+<tr><td>6</td><td>2026-12-24</td><td>Plug placement and permanent screen: inclusive limits hold within float round-off; required interval above MD 0 raises; timedelta barrier counts refused.</td></tr>
 </tbody>
 </table>
 
@@ -75,8 +76,16 @@ and basis. No standard value is embedded. The required interval has base =
 reference + below-minimum and top = min(reference - above-minimum, base -
 length-minimum). <code>check_plug_placement</code> reports
 <code>plug_length</code>, <code>above_reference</code> and
-<code>below_reference</code> (each limit inclusive). <code>flow_zone</code>
-builds the <code>FlowZone</code> for the permanent-barrier screen above.</p>
+<code>below_reference</code> (each limit inclusive within float round-off of
+64 machine epsilons of the largest depth involved). When the required top would
+lie above MD 0 (reference shallower than the above-minimum), no interval in the
+well meets the rule and both functions raise <code>ValueError</code>.
+<code>flow_zone</code> builds the <code>FlowZone</code> for the
+permanent-barrier screen above. That screen has no below-reference criterion:
+the below-reference rule is checked only by <code>check_plug_placement</code>.
+A passing plug must reach the reference, so a second, shallower plug that the
+screen counts toward the required number gives <code>below_reference</code>
+in <code>check_plug_placement</code>.</p>
 
 <h2>Leak-path graph and probability</h2>
 <p>Nodes represent sources, cavities (annuli, tubing, wellhead voids) and sinks.
