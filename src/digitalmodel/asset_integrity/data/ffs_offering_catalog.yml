@@ -33,7 +33,7 @@ codes:
   api-rp-571: {short: "API RP 571", title: "API RP 571 Damage Mechanisms Affecting Fixed Equipment in the Refining Industry", edition_held: "3rd ed 2020 (metadata)", note: "60+ mechanisms; the damage-mechanism taxonomy that routes a finding to an API 579 part"}
   api-510: {short: "API 510", title: "API 510 Pressure Vessel Inspection Code"}
   api-570: {short: "API 570", title: "API 570 Piping Inspection Code"}
-  api-653: {short: "API 653", title: "API 653 Tank Inspection, Repair, Alteration, and Reconstruction", edition_held: "3rd ed 2001 (metadata); 6th ed 2024 current"}
+  api-653: {short: "API 653", title: "API 653 Tank Inspection, Repair, Alteration, and Reconstruction", edition_held: "3rd ed 2001 (metadata); 5th ed 2014 with Addendum 4 (2025) current (#6191)"}
   api-560: {short: "API 560", title: "API 560 Fired Heaters for General Refinery Service"}
   api-573: {short: "API RP 573", title: "API RP 573 Inspection of Fired Boilers and Heaters"}
   api-660: {short: "API 660", title: "API 660 Shell-and-tube Heat Exchangers"}

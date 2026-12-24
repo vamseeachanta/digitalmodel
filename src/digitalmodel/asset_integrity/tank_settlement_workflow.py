@@ -1,8 +1,9 @@
 """Offline tank-settlement intake, diagnostic geometry and fail-closed report.
 
 Run this standalone entry point to avoid importing the general solver engine.
-API 653 sixth-edition Annex B pointers and criteria remain unverified; no
-code-derived acceptance values are calculated or accepted as free-form overrides.
+API 653 (5th edition, 2014, with Addendum 4, 2025) Annex B pointers and
+criteria remain unverified; no code-derived acceptance values are calculated
+or accepted as free-form overrides.
 """
 import argparse
 from datetime import date
@@ -21,7 +22,7 @@ from digitalmodel.asset_integrity.tank_settlement import (
 )
 
 CRITERIA_GAP = (
-    "API 653, requested sixth edition (2024), Annex B: current-edition clause "
+    "API 653, 5th edition (November 2014) with Addendum 4 (2025), Annex B: clause "
     "pointers, survey sufficiency, cosine-fit validity, applicability, acceptance "
     "equations and edge/bottom curves have not been verified. No allowable "
     "or Annex B compliance verdict is established."

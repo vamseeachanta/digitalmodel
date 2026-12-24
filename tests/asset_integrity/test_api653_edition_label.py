@@ -1,0 +1,43 @@
+# ABOUTME: Pins the API Std 653 edition label (#6191): the current edition is the 5th (November 2014)
+# ABOUTME: with addenda; no sixth edition exists, so no label in code or catalog may name one.
+"""API Std 653 edition label guards (issue #6191).
+
+Public evidence only: API ICP 653 Publications Effectivity Sheet (March 2027 exams) and the
+API 2025 Publications Catalog list Std 653 as the 5th edition, November 2014, with Addenda 1-4
+(latest July 2025). No clause text is reproduced here.
+"""
+
+from __future__ import annotations
+
+import re
+
+import yaml
+
+from digitalmodel.asset_integrity import offering_catalog as oc
+from digitalmodel.asset_integrity import tank_settlement, tank_settlement_workflow as tsw
+
+NO_SIXTH = re.compile(r"\b(sixth|6th)\b", re.I)
+
+
+def test_criteria_gap_names_fifth_edition_2014_not_a_sixth():
+    assert not NO_SIXTH.search(tsw.CRITERIA_GAP)
+    assert "5th edition" in tsw.CRITERIA_GAP
+    assert "2014" in tsw.CRITERIA_GAP
+    assert "Addendum 4 (2025)" in tsw.CRITERIA_GAP
+
+
+def test_module_docstrings_name_no_sixth_edition():
+    for module in (tsw, tank_settlement):
+        assert not NO_SIXTH.search(module.__doc__ or ""), module.__name__
+
+
+def test_offering_catalog_api653_edition_is_fifth_2014():
+    codes = yaml.safe_load(oc.FFS_CATALOG.read_text(encoding="utf-8"))["codes"]
+    held = codes["api-653"]["edition_held"]
+    assert not NO_SIXTH.search(held)
+    assert "5th ed 2014" in held
+
+
+def test_report_notes_carry_the_corrected_label():
+    # The gap text is what reaches users; it must be the same corrected string everywhere.
+    assert tsw.CRITERIA_GAP.startswith("API 653, 5th edition (November 2014)")
