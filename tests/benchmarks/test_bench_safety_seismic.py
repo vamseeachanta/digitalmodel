@@ -29,8 +29,6 @@ CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "record-nan-sample-refused":
-        "#6037: read_ascii_accelerogram accepts a NaN sample; PGA becomes NaN",
     "kinematics-nan-record-refused":
         "#6037: compute_kinematics integrates the NaN record into NaN velocity and displacement",
 }
