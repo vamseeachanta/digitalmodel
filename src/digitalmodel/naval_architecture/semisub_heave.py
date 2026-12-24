@@ -77,18 +77,23 @@ LIMITS = (
 def _num(name: str, value, *, positive: bool = True, allow_zero: bool = False,
          allow_inf: bool = False) -> float:
     """``value`` as a Python float. Accepts int, float, NumPy integer or float scalars and
-    0-d arrays of them; refuses None, NaN, infinities (``+inf`` too when ``allow_inf``),
-    booleans in any wrapper, arrays with a dimension, text and other non-numbers (#6437)."""
+    0-d arrays of them; refuses None and masked values as missing, NaN, infinities (``+inf``
+    too when ``allow_inf``), booleans in any wrapper, complex numbers, arrays with a
+    dimension, text and other non-numbers (#6437)."""
     if value is None:
         raise ValueError(f"missing input: {name}")
-    if (isinstance(value, (str, bytes, bytearray, memoryview, np.datetime64, np.timedelta64))
-            or (isinstance(value, np.ndarray) and value.dtype.kind in "mMSUV")):
-        # text, and dates or durations: float() reads a nanosecond date as a count
+    if (isinstance(value, (str, bytes, bytearray, memoryview, np.datetime64, np.timedelta64,
+                           complex, np.complexfloating))
+            or (isinstance(value, np.ndarray) and value.dtype.kind in "cmMSUV")):
+        # text, dates or durations, and complex: float() reads a nanosecond date as a count
+        # and keeps only the real part of a NumPy complex (#6715 after-merge read)
         raise ValueError(f"{name} must be a number, got {value!r}")
     if not isinstance(value, (int, float, np.generic)) and np.ndim(value) != 0:
         # np.array([True]) or a pandas slice is not one number (#6568 after-merge read)
         raise ValueError(f"{name} must be a single number, got {value!r}")
     if isinstance(value, np.ndarray):  # 0-d: np.array(True) and its object form hide a bool
+        if np.ma.is_masked(value):  # .item() returns the data under the mask (#6715 read)
+            raise ValueError(f"missing input: {name}")
         return _num(name, value.item(), positive=positive, allow_zero=allow_zero,
                     allow_inf=allow_inf)
     if isinstance(value, (bool, np.bool_)):  # a flag is not 1 (#6436)
