@@ -33,12 +33,10 @@ SCORED = [c for c in CASES if not c.get("assumed")]
 ASSUMED = [c for c in CASES if c.get("assumed")]
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-_HALITE = "#6048: halite constant is molal but applied to mol/L; saturated NaCl gives SI = -0.11"
 _SOUR = ("#6050: sour_service_screen needs total pressure > 65 psia; "
          "MR0175-97 (1997 edition, clause 1.3.1.1) uses P >= 65 psia")
 _DWM_STEP = "#6051: de_waard_milliams_co2 rate drops 10 % when pCO2 passes 10 bar"
 KNOWN_GAPS: dict[str, str] = {
-    "sat-halite-saturated-brine-25c": _HALITE,
     "sour-gas-at-65psia-total": _SOUR,
     "co2-dwm-continuous-at-10bar": _DWM_STEP,
 }
@@ -191,7 +189,7 @@ def test_oil_exemption_cases_are_not_scored():
 
 
 def test_benchmark_counts():
-    assert (len(CASES), len(SCORED), len(ASSUMED), len(KNOWN_GAPS)) == (85, 68, 17, 3)
+    assert (len(CASES), len(SCORED), len(ASSUMED), len(KNOWN_GAPS)) == (85, 68, 17, 2)
 
 
 def test_known_gaps_name_existing_scored_cases():
