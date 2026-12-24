@@ -98,6 +98,12 @@ def test_sling_config_refuses_timedelta_hook_load(load):
     ("sling_mbl_kN", np.timedelta64(2000)), ("safety_factor", np.timedelta64(5)),
     ("skew_load_factor", np.timedelta64(2)), ("tilt_factor", np.timedelta64(2)),
     ("portable_unit_mgw_t", np.timedelta64(50)),
+    # Wrapped forms: lax pydantic unwraps 0-d and 1-element arrays to the tick count.
+    ("sling_mbl_kN", np.array(np.timedelta64(2000))),
+    ("sling_mbl_kN", np.array([np.timedelta64(2000)])),
+    ("num_slings", np.array([np.timedelta64(4)])),
+    ("safety_factor", np.array(np.timedelta64(4))),
+    ("most_loaded_share", np.array([np.timedelta64(1)])),
 ])
 def test_sling_config_refuses_timedelta_fields(field, value):
     with pytest.raises(pydantic.ValidationError, match="timedelta is not a number"):
@@ -121,3 +127,24 @@ def test_screening_checks_still_accept_numpy_numbers(value):
 def test_numpy_leg_count_still_matches_int():
     assert dnv_273_load_factors(60.0, "R45", legs=np.uint8(4), **MULTI_LEG) \
         == dnv_273_load_factors(60.0, "R45", legs=4, **MULTI_LEG)
+
+
+@pytest.mark.parametrize("field", [
+    "num_slings", "sling_angle_deg", "sling_mbl_kN", "safety_factor",
+    "skew_load_factor", "most_loaded_share", "tilt_factor", "portable_unit_mgw_t",
+])
+@pytest.mark.parametrize("value", [
+    np.array(np.timedelta64(4), dtype=object), np.array([4.0]), np.array([4, 4]),
+    np.array(np.datetime64(4, "s")),
+], ids=repr)
+def test_sling_config_refuses_other_arrays(field, value):
+    with pytest.raises(pydantic.ValidationError):
+        SlingConfig(**{field: value})
+
+
+def test_sling_config_still_accepts_0d_numeric_arrays():
+    sling = SlingConfig(num_slings=np.array(4, dtype=np.int32),
+                        sling_mbl_kN=np.array(2000.0), allow_equal_load_share=True)
+    plain = SlingConfig(num_slings=4, sling_mbl_kN=2000.0, allow_equal_load_share=True)
+    assert sling.num_slings == 4 and sling.sling_mbl_kN == 2000.0
+    assert sling.calculate_sling_tension(1000.0) == plain.calculate_sling_tension(1000.0)

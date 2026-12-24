@@ -15,6 +15,8 @@ from digitalmodel.orcaflex.installation_analysis import SlingConfig
 from digitalmodel.specialized.rigging.statics import calculate_two_leg_sling_forces
 
 FLAGS = [True, False, np.bool_(True), np.bool_(False)]
+# Wrapped flags: lax pydantic unwraps a 0-d or 1-element array.
+WRAPPED_FLAGS = [np.array(True), np.array([True]), np.array(False)]
 NOT_NUMBERS = [None, "100", "abc"]
 
 
@@ -52,7 +54,7 @@ def test_sling_config_hook_load_accepts_numpy_integer():
     "num_slings", "sling_angle_deg", "sling_mbl_kN", "safety_factor",
     "skew_load_factor", "most_loaded_share", "tilt_factor", "portable_unit_mgw_t",
 ])
-@pytest.mark.parametrize("flag", FLAGS)
+@pytest.mark.parametrize("flag", FLAGS + WRAPPED_FLAGS, ids=repr)
 def test_sling_config_numeric_fields_refuse_booleans(field, flag):
     with pytest.raises(pydantic.ValidationError, match="boolean"):
         SlingConfig(**{field: flag})

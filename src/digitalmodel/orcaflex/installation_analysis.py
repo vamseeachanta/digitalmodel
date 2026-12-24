@@ -359,6 +359,17 @@ class SlingConfig(BaseModel):
     )
     @classmethod
     def _refuse_boolean(cls, value: object) -> object:
+        # Lax pydantic unwraps a 0-d or 1-element array, so np.array(True) and
+        # np.array([np.timedelta64(4)]) would pass the scalar checks below.
+        # Accept only a 0-d int, unsigned or float array (common/validate.py rule).
+        if isinstance(value, np.ndarray):
+            kind = value.dtype.kind
+            if kind == "b":
+                raise ValueError(f"a boolean is not a number, got {value!r}")
+            if kind == "m":
+                raise ValueError(f"a timedelta is not a number, got {value!r}")
+            if kind not in "iuf" or value.ndim != 0:
+                raise ValueError(f"expected a single number, got array {value!r}")
         # Lax pydantic reads True and numpy.bool_ as 1; refuse them (#6350).
         if isinstance(value, (bool, np.bool_)):
             raise ValueError(f"a boolean is not a number, got {value!r}")
