@@ -161,7 +161,8 @@ class ScatterDiagram(BaseModel):
 
         Occurrences may be counts or probabilities: the operable sum is divided
         by the sum of all cells that have both an Hs and a Tp bin, so the result
-        is a share of that total (#6408). Cells beyond the bins are not counted.
+        is a share of that total (#6408). The scatter shape must match the bins
+        (#6411).
 
         Returns:
             Total probability (0-1), rounded to 4 decimals.
