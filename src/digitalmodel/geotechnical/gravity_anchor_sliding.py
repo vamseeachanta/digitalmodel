@@ -44,6 +44,13 @@ def _check_phi(phi_deg: float) -> float:
     return math.radians(phi_deg)
 
 
+def _check_nonnegative(**values: float) -> None:
+    """Refuse NaN, infinite or negative inputs (a NaN would pass ``< 0`` checks)."""
+    for name, value in values.items():
+        if not (math.isfinite(value) and value >= 0.0):
+            raise ValueError(f"{name} must be finite and >= 0, got {value}")
+
+
 def submerged_weight(mass: float, volume: float, water_density: float, gravity: float = 1.0) -> float:
     """``(m - rho_w V) g``.
 
@@ -61,6 +68,7 @@ def line_load_components(tension: float, angle_above_horizontal_deg: float) -> t
 
 def base_friction_resistance(submerged_weight_on_base: float, uplift: float, phi_deg: float) -> float:
     """Drained base friction ``max(0, (W' - V) tan phi')``."""
+    _check_nonnegative(submerged_weight_on_base=submerged_weight_on_base, uplift=uplift)
     return max(0.0, (submerged_weight_on_base - uplift) * math.tan(_check_phi(phi_deg)))
 
 
@@ -78,22 +86,21 @@ def drained_reaction_factor(phi_deg: float) -> float:
 def drained_front_resistance(reaction_factor: float, submerged_unit_weight: float, depth: float,
                              width: float) -> float:
     """Front-face resistance ``1/2 K_rd gamma' D^2 B``."""
-    for name, value in (("submerged_unit_weight", submerged_unit_weight), ("depth", depth), ("width", width)):
-        if not (math.isfinite(value) and value >= 0.0):
-            raise ValueError(f"{name} must be finite and >= 0")
+    _check_nonnegative(submerged_unit_weight=submerged_unit_weight, depth=depth, width=width)
     return 0.5 * reaction_factor * submerged_unit_weight * depth**2 * width
 
 
 def undrained_sliding_resistance(undrained_shear_strength: float, effective_area: float) -> float:
     """Undrained sliding resistance ``s_u A'``."""
-    if undrained_shear_strength < 0.0 or effective_area < 0.0:
-        raise ValueError("strength and area must be >= 0")
+    _check_nonnegative(undrained_shear_strength=undrained_shear_strength, effective_area=effective_area)
     return undrained_shear_strength * effective_area
 
 
 def undrained_bearing_capacity(undrained_shear_strength: float, bearing_factor: float,
                                correction_factor: float, effective_area: float) -> float:
     """Undrained bearing capacity ``s_u N_c K_c A'``."""
+    _check_nonnegative(undrained_shear_strength=undrained_shear_strength, bearing_factor=bearing_factor,
+                       correction_factor=correction_factor, effective_area=effective_area)
     return undrained_shear_strength * bearing_factor * correction_factor * effective_area
 
 

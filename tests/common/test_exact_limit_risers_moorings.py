@@ -138,6 +138,7 @@ def _validate_report(life):
 def _atlas(value):
     return SimpleNamespace(
         atlas_id="a", provenance={}, response="r", max_rel_error=0.0,
+        validation_unavailable_reason=None,  # validated, so the verdict is reached (#5744)
         predict=lambda point: SimpleNamespace(value=value, in_range=True, reason=""),
         local_error=lambda point: 0.0)
 

@@ -4304,13 +4304,13 @@ families:
     body_sha256: 829a3cf4ab8aeed6b606e249bb10b416409f825a4071fbbe5d0f4d8173032ed1
   - path: &aff9050a46a src/digitalmodel/structural/pipe_capacity/custom/DNV_OS_F101/RigidPipe.py
     symbol: *a4bf0cbdc7a
-    line: 469
+    line: 495
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: copy
     module: structural/pipe_capacity
-    file_sha256: 2aa22fbd3033b8343b63762117979a843d704fd9b6ff5b1d35ec9fb8768f1169
+    file_sha256: 1e1a7b064cbe8f05ae597f8cba685f4664c35d333b28254dad7b72a5f6c1f060
     body_sha256: 0d647fe8175d857bb3c9d6473856afccb9dbc88c7a494dc9de026236b96f12cd
   - path: &a6fd4a39df1 src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py
     symbol: *a2d5384007c
@@ -26917,17 +26917,17 @@ families:
     what: Evaluates a Gumbel quantile from explicit location, scale and probability.
     relation: independent
     module: drilling_riser/postprocess/extremes.py
-    file_sha256: 6e56157a945a4b45fae1f46dd88b30471dfa70b60a9f1d69a3394d78d05f3d29
-    body_sha256: e748560d4f596d31720e99791fe00b36d5ce972f3f91caeba0d5f2a46426dc6d
+    file_sha256: 2121411e3ccfd5eadacd858086879339e9d57b4633b8bb39865c12366b7ea4f4
+    body_sha256: 1ac64c3fc2f56028fc51c566f3ab74b1725963c19a6346b14ba9c3c482c7ae82
     signals: []
   - path: src/digitalmodel/drilling_riser/postprocess/extremes.py
     symbol: gumbel_fit
-    line: 117
+    line: 122
     kind: function
     what: Fits maxima or sign-transformed minima and estimates confidence bounds.
     relation: independent
     module: drilling_riser/postprocess/extremes.py
-    file_sha256: 6e56157a945a4b45fae1f46dd88b30471dfa70b60a9f1d69a3394d78d05f3d29
+    file_sha256: 2121411e3ccfd5eadacd858086879339e9d57b4633b8bb39865c12366b7ea4f4
     body_sha256: 60620ad75b031880b1c5a1572ef6e7e45fb64ebd3b379ca11ea1a049cc2a8006
     signals: []
   - path: src/digitalmodel/orcawave/motion_statistics.py
@@ -27225,52 +27225,52 @@ families:
   implementations:
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_clay
-    line: 191
+    line: 195
     kind: function
     what: Calculates clay shaft resistance from adhesion and undrained strength.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: e267bc8b0924cae7e58e85760d6b53d1c6830ebc373d0c9778f18bed149b74da
-    body_sha256: 6ce51920d1458294ddd819bc261821259639ab6f35faaa178c69e1d8b7d87541
+    file_sha256: 79bedcdf044cde31b6f4ff2baccb5778b463ebea92ab747e6025c53028ff25b3
+    body_sha256: b9d594f36cb33a28fead88313fa0db214451d679bcfd8de30f81068083bfabe0
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_sand
-    line: 232
+    line: 242
     kind: function
     what: Calculates sand shaft resistance from effective stress and interface friction.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: e267bc8b0924cae7e58e85760d6b53d1c6830ebc373d0c9778f18bed149b74da
+    file_sha256: 79bedcdf044cde31b6f4ff2baccb5778b463ebea92ab747e6025c53028ff25b3
     body_sha256: a7e852a173e604ed6da390b72c2f3eb6c0b8fc428cf61d7eeb1c96e3bebc6f3d
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_clay
-    line: 255
+    line: 265
     kind: function
     what: Calculates pile-tip bearing in clay.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: e267bc8b0924cae7e58e85760d6b53d1c6830ebc373d0c9778f18bed149b74da
+    file_sha256: 79bedcdf044cde31b6f4ff2baccb5778b463ebea92ab747e6025c53028ff25b3
     body_sha256: aac8ba27266ca795954c606c0ca70fe59a457e767232bd4ad6129fab479871a1
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_sand
-    line: 282
+    line: 292
     kind: function
     what: Calculates pile-tip bearing in sand.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: e267bc8b0924cae7e58e85760d6b53d1c6830ebc373d0c9778f18bed149b74da
+    file_sha256: 79bedcdf044cde31b6f4ff2baccb5778b463ebea92ab747e6025c53028ff25b3
     body_sha256: 00db8d18843e0ad2db2a6eb2949614aa337fedabeeb1010ccbc763e8589dbfac
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: axial_capacity
-    line: 369
+    line: 379
     kind: function
     what: Combines shaft and tip resistance with supplied factors.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: e267bc8b0924cae7e58e85760d6b53d1c6830ebc373d0c9778f18bed149b74da
+    file_sha256: 79bedcdf044cde31b6f4ff2baccb5778b463ebea92ab747e6025c53028ff25b3
     body_sha256: 3d4175a6df47c9597542a736f385cbadb18a94f4b902a107b52cc5552fd87b1b
     signals: []
   - path: src/digitalmodel/geotechnical/pile_capacity.py
@@ -37431,7 +37431,7 @@ rejected_candidates:
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/piles.py
   symbol: validate_pile_inputs
-  line: 34
+  line: 35
   families:
   - geotechnics
   reason: Input range check; no pile capacity is calculated.
@@ -43261,7 +43261,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/piles.py
   symbol: validate_pile_inputs
-  line: 34
+  line: 35
   families:
   - irregular-frequency-treatment
   disposition: needs_review

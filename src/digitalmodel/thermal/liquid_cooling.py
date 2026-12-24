@@ -6,8 +6,8 @@ the caller states them for the coolant (water, glycol mix) at the loop temperatu
 
 * Coolant flow from the steady energy balance Q = m cp (T_return - T_supply).
 * Log mean temperature difference for counterflow and parallel-flow exchangers,
-  and the required conductance UA = Q / LMTD (Incropera et al., Fundamentals of
-  Heat and Mass Transfer, 7th ed., ch. 11). Crossflow and multipass exchangers
+  and the required conductance UA = Q / LMTD (Bergman, Lavine, Incropera and
+  DeWitt, Fundamentals of Heat and Mass Transfer, 7th ed., ch. 11). Crossflow and multipass exchangers
   need a correction factor F and are refused rather than screened as counterflow.
 
 Second slice (manifold and pump):
@@ -23,7 +23,7 @@ Second slice (manifold and pump):
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import fsum, isfinite, log1p, pi, sqrt
+from math import fsum, isfinite, isinf, log, log1p, pi, sqrt
 from numbers import Real
 from typing import Iterable, Literal
 
@@ -113,8 +113,10 @@ def log_mean_temperature_difference(
 ) -> float:
     """LMTD in K for a counterflow or parallel-flow exchanger.
 
-    Refuses a hot side that heats up, a cold side that cools down, and end
-    differences that are zero or negative (a temperature cross or an infinite area).
+    Refuses a hot side that heats up, a cold side that cools down, and terminal
+    (end) differences that are zero or negative. A counterflow temperature cross
+    with both terminal differences positive (cold outlet above hot outlet, e.g.
+    hot 40 -> 30, cold 25 -> 35: both ends 5 K) is valid and is screened.
     """
     th_i, th_o = _real("hot_in_c", hot_in_c), _real("hot_out_c", hot_out_c)
     tc_i, tc_o = _real("cold_in_c", cold_in_c), _real("cold_out_c", cold_out_c)
@@ -133,14 +135,20 @@ def log_mean_temperature_difference(
         )
     if d1 <= 0 or d2 <= 0:
         raise ValueError(
-            f"end temperature differences must be positive, got {d1!r} K and {d2!r} K "
-            "(temperature cross or infinite area)"
+            f"terminal temperature differences must be positive, got {d1!r} K and {d2!r} K "
+            "(a zero difference needs infinite area)"
         )
-    r = (d1 - d2) / d2
+    # Larger gap first so that r >= 0: with the smaller gap first r rounds towards -1
+    # and log1p loses the ratio (review of #5926, point 1).
+    hi, lo = (d1, d2) if d1 >= d2 else (d2, d1)
+    r = (hi - lo) / lo
     if r == 0:
-        return d1
-    # (d1 - d2) / ln(d1 / d2) written as d2 r / ln(1 + r) keeps digits when d1 ~ d2.
-    return d2 * r / log1p(r)
+        return hi  # equal ends: the 0/0 limit
+    if isinf(r):
+        # lo is so small (subnormal) that hi / lo overflows; the logs stay finite.
+        return (hi - lo) / (log(hi) - log(lo))
+    # (hi - lo) / ln(hi / lo) with ln(1 + r) keeps digits when hi ~ lo.
+    return (hi - lo) / log1p(r)
 
 
 def cdu_exchanger(

@@ -553,7 +553,7 @@ def test_reduce_accepts_the_five_benchmark_runs(tmp_path, monkeypatch):
     monkeypatch.setattr(dc.np, "genfromtxt", lambda p, **_k: pub if "exhaust" in str(p) else _line_csv(d))
     monkeypatch.setattr(dc, "patch_value", lambda *_a: 300.0)
     monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
-    monkeypatch.setattr(dc, "plot", lambda *_a: None)
+    monkeypatch.setattr(dc, "plot", lambda _c, _o, dest: (dest / "profiles.png").write_bytes(b"png"))
     out = dc.reduce(root, CFG)
     for n in dc.RUNS:
         assert out["runs"][n]["sensor_c"] == pytest.approx(d["runs"][n]["sensor_c"], abs=1e-3)
@@ -669,3 +669,379 @@ def test_run_record_refuses_an_empty_probe_file(tmp_path):
     (case / "postProcessing/sensors/0/T").write_text("# Probe 0\n", encoding="utf-8")
     with pytest.raises(ValueError, match="table1-fine: no probe rows"):
         dc.run_record(case, CFG)
+
+
+# ---- #5964: time basis of the measured means, atomic report writes ----
+@pytest.mark.parametrize("meas, want", [
+    ({"start": "2022-06-03 12:40:00", "end": "2022-06-03 14:40:00", "samples": 721}, "2 h mean (721 samples"),
+    ({"start": "2022-06-03 12:40:00", "end": "2022-06-03 12:40:10", "samples": np.int32(2)}, "10 s mean (2 samples"),
+    ({"start": "2022-06-03 12:40:00", "end": "2022-06-03 12:55:00", "samples": 91}, "15 min mean (91 samples"),
+    ({"samples": 3}, "mean over an unrecorded window (3 samples"),
+    ({"start": "not a time", "end": float("nan"), "samples": 5}, "mean over an unrecorded window (5 samples"),
+])
+def test_measured_window_states_the_span_averaged(meas, want):
+    assert dc.measured_window(meas).startswith(want)
+
+
+def test_tables_label_the_window_actually_averaged(tmp_path, monkeypatch):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    d["measured"].update(start="2022-06-03 12:40:00", end="2022-06-03 12:40:10", samples=2)
+    monkeypatch.setattr(dc, "DOC", tmp_path)
+    dc.write_tables(CFG, d)
+    text = (tmp_path / "results.md").read_text(encoding="utf-8")
+    assert "2-hour" not in text and "721 samples" not in text
+    assert text.count("10 s mean (2 samples") == 2           # Table 2 and Table 4 captions
+
+
+def test_cooler_log_records_its_window(tmp_path):
+    rows = ["192.168.0.2 SERVER VALUES"]
+    for t, s in enumerate([20.9, 21.1]):
+        rows.append("{'2022-06-03 12:40:%02d': [{'airIRG2GroupStatusAirFlowMetric[L/s]': 8.0}, "
+                    "{'SupplyAirTemp[C]': %s}]}" % (10 * t, s))
+    path = tmp_path / "cooler.txt"
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    out = dc.cooler_log(path)
+    assert out["supply_c"] == pytest.approx(21.0)
+    assert (out["start"], out["end"], out["samples"]) == ("2022-06-03 12:40:00", "2022-06-03 12:40:10", 2)
+    assert dc.measured_window(out).startswith("10 s mean (2 samples")
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_a_late_write_failure_leaves_the_stored_report_whole(tmp_path, monkeypatch):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    d["cooler_log"]["supply_c"] += 1.0                         # results.json would differ if written
+    d["measured"]["end"] = "2022-06-03 12:40:10"               # so would results.md
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda *_a, **_k: _line_csv(d))
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError, match="disk full"):
+        dc.finish(tmp_path, CFG, d)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+    assert sorted(p.name for p in doc.parent.iterdir()) == ["doc"]     # no staging directory left behind
+
+
+# ---- #6044 after-merge read: per-metric cooler windows, all-or-nothing report replacement ----
+def _cooler_file(tmp_path, records):
+    rows = ["192.168.0.2 SERVER VALUES"]
+    rows += ["{%r: [%s]}" % (stamp, ", ".join("{%r: %s}" % kv for kv in vals.items())) for stamp, vals in records]
+    path = tmp_path / "cooler.txt"
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_cooler_window_counts_only_the_readings_each_mean_holds(tmp_path):
+    # 12:40:00 holds only the flow; :10 and :20 only the supply: (20.9 + 21.1) / 2 = 21.0 degC over 2 samples, 10 s
+    path = _cooler_file(tmp_path, [("2022-06-03 12:40:00", {"airIRG2GroupStatusAirFlowMetric[L/s]": 8}),
+                                   ("2022-06-03 12:40:10", {"SupplyAirTemp[C]": 20.9}),
+                                   ("2022-06-03 12:40:20", {"SupplyAirTemp[C]": 21.1})])
+    out = dc.cooler_log(path)
+    assert out["supply_c"] == pytest.approx(21.0)
+    assert out["flow_metric"] == 8.0
+    assert out["windows"]["supply_c"] == {"start": "2022-06-03 12:40:10", "end": "2022-06-03 12:40:20", "samples": 2}
+    assert out["windows"]["flow_metric"] == {"start": "2022-06-03 12:40:00", "end": "2022-06-03 12:40:00", "samples": 1}
+    assert "samples" not in out and "start" not in out    # no shared window: the metrics cover different stamps
+    assert dc.measured_window(out["windows"]["supply_c"]).startswith("10 s mean (2 samples")
+
+
+def test_cooler_window_skips_a_non_finite_reading(tmp_path):
+    # 1e999 parses as inf: (20.9 + 21.1) / 2 = 21.0 over :00 and :20; the flow, 8 at all three, keeps 3 stamps
+    path = _cooler_file(tmp_path, [
+        ("2022-06-03 12:40:00", {"SupplyAirTemp[C]": 20.9, "airIRG2GroupStatusAirFlowMetric[L/s]": 8}),
+        ("2022-06-03 12:40:10", {"SupplyAirTemp[C]": "1e999", "airIRG2GroupStatusAirFlowMetric[L/s]": 8}),
+        ("2022-06-03 12:40:20", {"SupplyAirTemp[C]": 21.1, "airIRG2GroupStatusAirFlowMetric[L/s]": 8})])
+    out = dc.cooler_log(path)
+    assert out["supply_c"] == pytest.approx(21.0)
+    assert out["windows"]["supply_c"]["samples"] == 2
+    assert out["windows"]["flow_metric"]["samples"] == 3
+    assert "samples" not in out
+
+
+def test_cooler_means_take_numpy_numbers_and_refuse_nan_and_flags():
+    recs = [("2022-06-03 12:40:00", {"SupplyAirTemp[C]": np.float64("nan"), "GroupStatusAirFlowMetric": np.int64(8),
+                                     "ReturnAirTemp[C]": True}),
+            ("2022-06-03 12:40:10", {"SupplyAirTemp[C]": np.float32(21.0), "GroupStatusAirFlowMetric": np.int32(8),
+                                     "ReturnAirTemp[C]": np.bool_(True)})]
+    out = dc.cooler_means(recs)
+    assert out["flow_metric"] == 8.0 and type(out["flow_metric"]) is float      # (8 + 8) / 2
+    assert out["supply_c"] == pytest.approx(21.0)
+    assert out["windows"]["supply_c"]["samples"] == 1 and out["windows"]["flow_metric"]["samples"] == 2
+    assert "return_c" not in out and "return_c" not in out["windows"]          # flags are not readings
+    assert "cool_output" not in out and "cool_output" not in out["windows"]    # a fully missing column
+    json.dumps(out)                                                            # every value is a plain type
+
+
+def test_cooler_shared_window_needs_the_same_stamps_for_every_mean(tmp_path):
+    # complete fixture: flow (8 + 8) / 2 = 8 L/s and supply 21.0 degC over the same two stamps, 10 x 0 and 10 x 1 s
+    path = _cooler_file(tmp_path, [
+        ("2022-06-03 12:40:00", {"airIRG2GroupStatusAirFlowMetric[L/s]": 8.0, "SupplyAirTemp[C]": 20.9}),
+        ("2022-06-03 12:40:10", {"airIRG2GroupStatusAirFlowMetric[L/s]": 8.0, "SupplyAirTemp[C]": 21.1})])
+    out = dc.cooler_log(path)
+    assert out["flow_metric"] == 8.0
+    assert (out["start"], out["end"], out["samples"]) == ("2022-06-03 12:40:00", "2022-06-03 12:40:10", 2)
+    assert "return_c" not in out["windows"]
+
+
+def test_an_empty_cooler_log_reports_no_window(tmp_path):
+    out = dc.cooler_log(_cooler_file(tmp_path, []))
+    assert out == {"windows": {}}
+
+
+def _failing_replace(monkeypatch, dst, *, when):
+    """os.replace that raises PermissionError for ``dst`` on the calls ``when`` picks; the others run."""
+    real, calls = dc.os.replace, []
+
+    def replace(src, d):
+        if Path(d) == dst:
+            calls.append(src)
+            if when(len(calls), Path(src)):
+                raise PermissionError(f"denied: {d}")
+        return real(src, d)
+    monkeypatch.setattr(dc.os, "replace", replace)
+
+
+def _changed_results(tmp_path, monkeypatch):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    d["cooler_log"]["supply_c"] += 1.0                         # 20.97 -> 21.97 degC: results.json differs
+    d["measured"]["end"] = "2022-06-03 12:40:10"               # results.md differs
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda *_a, **_k: _line_csv(d))
+    monkeypatch.setattr(dc, "plot", lambda _c, _o, dest: (dest / "profiles.png").write_bytes(b"new plot"))
+    return d
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("target", BENCH_FILES)
+def test_a_failed_move_leaves_every_previous_file(tmp_path, monkeypatch, target):
+    d = _changed_results(tmp_path, monkeypatch)
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _failing_replace(monkeypatch, doc / target, when=lambda n, _src: n == 1)   # the forward move only
+    with pytest.raises(PermissionError, match=target):
+        dc.finish(tmp_path, CFG, d)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+    assert sorted(p.name for p in doc.parent.iterdir()) == ["doc"]
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_a_failed_move_removes_a_file_that_was_not_there_before(tmp_path, monkeypatch):
+    d = _changed_results(tmp_path, monkeypatch)
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    (doc / "results.md").unlink()
+    _failing_replace(monkeypatch, doc / "profiles.png", when=lambda n, _src: n == 1)
+    with pytest.raises(PermissionError):
+        dc.finish(tmp_path, CFG, d)
+    assert sorted(p.name for p in doc.iterdir()) == ["profiles.png", "results.json"]
+    assert {n: (doc / n).read_bytes() for n in ("results.json", "profiles.png")} == \
+        {n: saved[n] for n in ("results.json", "profiles.png")}
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_a_failed_rollback_keeps_the_previous_bytes_and_says_where(tmp_path, monkeypatch):
+    d = _changed_results(tmp_path, monkeypatch)
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _failing_replace(monkeypatch, doc / "profiles.png", when=lambda n, _src: n == 1)
+    _failing_replace(monkeypatch, doc / "results.json", when=lambda n, _src: n == 2)  # the restore of move one
+    with pytest.raises(RuntimeError, match="previous report kept in") as err:
+        dc.finish(tmp_path, CFG, d)
+    kept = Path(str(err.value).split("previous report kept in ")[1].split(";")[0])
+    assert (kept / "results.json").read_bytes() == saved["results.json"]
+    assert (doc / "results.md").read_bytes() == saved["results.md"]          # restored
+    assert (doc / "profiles.png").read_bytes() == saved["profiles.png"]      # never replaced
+
+
+# ---- #6144 round 2: interrupts during the report replacement; out-of-order stamps ----
+def _old_doc(tmp_path, monkeypatch):
+    """A scratch DOC holding b"old" in each report file, with writers that emit b"new"."""
+    doc = tmp_path / "doc"
+    doc.mkdir()
+    for name in BENCH_FILES:
+        (doc / name).write_bytes(b"old")
+    monkeypatch.setattr(dc, "DOC", doc)
+    monkeypatch.setattr(dc.ht, "write_json", lambda path, _o: Path(path).write_bytes(b"new"))
+    monkeypatch.setattr(dc, "write_tables", lambda _c, _o, dest: (dest / "results.md").write_bytes(b"new"))
+    monkeypatch.setattr(dc, "plot", lambda _c, _o, dest: (dest / "profiles.png").write_bytes(b"new"))
+    return doc
+
+
+def _replace_hook(monkeypatch, hook):
+    """os.replace that calls ``hook(src, dst, n, real)`` with the per-destination call count ``n``."""
+    real, calls = dc.os.replace, {}
+
+    def replace(src, dst):
+        n = calls[Path(dst).name] = calls.get(Path(dst).name, 0) + 1
+        return hook(Path(src), Path(dst), n, real)
+    monkeypatch.setattr(dc.os, "replace", replace)
+
+
+@pytest.mark.parametrize("target", BENCH_FILES)
+def test_an_interrupt_after_a_committed_move_puts_back_every_file(tmp_path, monkeypatch, target):
+    # the rename has committed but the next statement has not run: the moment the second reader traced
+    doc = _old_doc(tmp_path, monkeypatch)
+
+    def hook(src, dst, n, real):
+        real(src, dst)
+        if dst == doc / target and n == 1:
+            raise KeyboardInterrupt
+    _replace_hook(monkeypatch, hook)
+    with pytest.raises(KeyboardInterrupt):
+        dc.publish({}, {})
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == dict.fromkeys(BENCH_FILES, b"old")
+    assert sorted(p.name for p in doc.parent.iterdir()) == ["doc"]     # verified rollback: staging removed
+
+
+def test_an_interrupt_during_the_rollback_keeps_the_backup_and_names_it(tmp_path, monkeypatch):
+    # move three is denied; the first restore (results.json) is interrupted
+    doc = _old_doc(tmp_path, monkeypatch)
+
+    def hook(src, dst, n, real):
+        if dst == doc / "profiles.png" and n == 1:
+            raise PermissionError(f"denied: {dst}")
+        if dst == doc / "results.json" and n == 2:
+            raise KeyboardInterrupt
+        return real(src, dst)
+    _replace_hook(monkeypatch, hook)
+    with pytest.raises(KeyboardInterrupt) as err:
+        dc.publish({}, {})
+    note = " ".join(getattr(err.value, "__notes__", []))
+    assert "previous report kept in" in note
+    kept = Path(note.split("previous report kept in ")[1].split(";")[0])
+    assert {n: (kept / n).read_bytes() for n in BENCH_FILES} == dict.fromkeys(BENCH_FILES, b"old")
+
+
+def test_a_clean_publish_replaces_all_three_and_leaves_no_staging(tmp_path, monkeypatch):
+    doc = _old_doc(tmp_path, monkeypatch)
+    dc.publish({}, {})
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == dict.fromkeys(BENCH_FILES, b"new")
+    assert sorted(p.name for p in doc.parent.iterdir()) == ["doc"]
+
+
+@pytest.mark.parametrize("order", [(0, 2, 1), (2, 1, 0)])
+def test_cooler_window_runs_from_the_earliest_to_the_latest_reading(order):
+    # 20.9, 21.1, 21.0 degC at :00, :20, :10: mean 63 / 3 = 21.0 degC, flow 24 / 3 = 8 L/s, :00 to :20 = 20 s
+    rows = [("2022-06-03 12:40:00", 20.9), ("2022-06-03 12:40:10", 21.0), ("2022-06-03 12:40:20", 21.1)]
+    recs = [(rows[i][0], {"SupplyAirTemp[C]": rows[i][1], "GroupStatusAirFlowMetric": 8}) for i in order]
+    out = dc.cooler_means(recs)
+    assert out["supply_c"] == pytest.approx(21.0) and out["flow_metric"] == 8.0
+    want = {"start": "2022-06-03 12:40:00", "end": "2022-06-03 12:40:20", "samples": 3}
+    assert out["windows"]["supply_c"] == want and out["windows"]["flow_metric"] == want
+    assert (out["start"], out["end"], out["samples"]) == (want["start"], want["end"], 3)
+    assert dc.measured_window(out).startswith("20 s mean (3 samples")
+
+
+def test_cooler_means_refuse_a_stamp_that_is_not_a_date():
+    with pytest.raises(ValueError, match="not a date"):
+        dc.cooler_means([("noon", {"SupplyAirTemp[C]": 21.0})])
+
+
+def test_sensor_log_window_runs_from_the_earliest_to_the_latest_row(tmp_path):
+    rows = ["192.168.0.1 SERVER VALUES"]
+    for sec, t in ((20, 32.6), (0, 32.8), (10, 32.7)):
+        rows.append("{'2022-06-03 12:40:%02d': [{'Temperature (Cabin 3 - Back - 34U)': %s}]}" % (sec, t))
+    path = tmp_path / "log.txt"
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    out = dc.sensor_log(path)
+    assert (out["start"], out["end"], out["samples"]) == ("2022-06-03 12:40:00", "2022-06-03 12:40:20", 3)
+    assert out["mean_c"] == pytest.approx([32.7])          # (32.6 + 32.8 + 32.7) / 3
+
+
+def _interrupt_at(k):
+    """A tracer that raises KeyboardInterrupt on the k-th line event inside publish or _roll_back."""
+    codes, seen = {dc.publish.__code__, dc._roll_back.__code__}, [0]
+
+    def local(frame, event, _arg):
+        if event == "line":
+            seen[0] += 1
+            if seen[0] == k:
+                raise KeyboardInterrupt
+        return local
+
+    def tracer(frame, _event, _arg):
+        return local if frame.f_code in codes else None
+    return tracer, seen
+
+
+@pytest.mark.parametrize("deny_third", [False, True])
+def test_an_interrupt_at_any_line_leaves_a_whole_report_or_a_named_backup(tmp_path, monkeypatch, deny_third):
+    # second reader's method (sys.settrace), swept over every line of the replacement and the rollback
+    if sys.gettrace() is not None:
+        pytest.skip("another tracer (coverage or a debugger) is active")
+    real = dc.os.replace
+    k = 0
+    while True:
+        k += 1
+        case = tmp_path / str(k)
+        case.mkdir()
+        doc = _old_doc(case, monkeypatch)
+        if deny_third:
+            def replace(src, dst, _doc=doc):
+                if Path(dst) == _doc / "profiles.png" and Path(src).parent.name == "new":
+                    raise PermissionError(f"denied: {dst}")
+                return real(src, dst)
+            monkeypatch.setattr(dc.os, "replace", replace)
+        tracer, seen = _interrupt_at(k)
+        sys.settrace(tracer)
+        try:
+            dc.publish({}, {})
+            err = None
+        except BaseException as e:    # noqa: BLE001 - the interrupt or the denied move
+            err = e
+        finally:
+            sys.settrace(None)
+        files = {n: (doc / n).read_bytes() for n in BENCH_FILES}
+        if set(files.values()) == {b"new"}:
+            assert not deny_third, k  # the denied move never lands
+        elif set(files.values()) != {b"old"}:      # a mixed report: the backup must be kept whole and named
+            stages = [p for p in case.iterdir() if p.name != "doc"]
+            assert len(stages) == 1 and err is not None, (k, files)
+            text = str(err) + " ".join(getattr(err, "__notes__", []))
+            assert str(stages[0] / "old") in text, k
+            assert {n: (stages[0] / "old" / n).read_bytes() for n in BENCH_FILES} == \
+                dict.fromkeys(BENCH_FILES, b"old"), k
+        if seen[0] < k:               # the run finished before line k: every point has been tried
+            break
+    assert k > 20
+
+
+@pytest.mark.parametrize("bare", ["2022-06-03", "20220603"])
+def test_cooler_means_refuse_a_contributing_stamp_without_a_time(bare):
+    # A bare date would read as midnight: 12 x 3600 + 40 x 60 + 10 = 45,610 s instead of an unknown span.
+    with pytest.raises(ValueError, match="no time"):
+        dc.cooler_means([(bare, {"SupplyAirTemp[C]": 20.9}),
+                         ("2022-06-03 12:40:10", {"SupplyAirTemp[C]": 21.1})])
+
+
+def test_cooler_means_ignore_a_bare_date_that_contributes_no_reading():
+    out = dc.cooler_means([("2022-06-03", {"SupplyAirTemp[C]": float("nan")}),
+                           ("2022-06-03 12:40:10", {"SupplyAirTemp[C]": np.int32(21)})])
+    assert out["supply_c"] == 21.0 and (out["start"], out["samples"]) == ("2022-06-03 12:40:10", 1)
+
+
+def test_cooler_means_accept_an_explicit_midnight():
+    out = dc.cooler_means([("2022-06-03 00:00:00", {"SupplyAirTemp[C]": 20.9}),
+                           ("2022-06-03T00:00:10", {"SupplyAirTemp[C]": 21.1})])
+    assert out["supply_c"] == pytest.approx(21.0)          # (20.9 + 21.1) / 2 = 42 / 2
+    assert dc.measured_window(out).startswith("10 s mean (2 samples")
+
+
+def _sensor_rows(tmp_path, stamps):
+    rows = ["192.168.0.1 SERVER VALUES"]
+    for stamp, t in zip(stamps, (32.6, 32.8)):
+        rows.append("{'%s': [{'Temperature (Cabin 3 - Back - 34U)': %s}]}" % (stamp, t))
+    path = tmp_path / "log.txt"
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_sensor_log_refuses_a_row_without_a_time(tmp_path):
+    with pytest.raises(ValueError, match="no time"):
+        dc.sensor_log(_sensor_rows(tmp_path, ["2022-06-03", "2022-06-03 12:40:10"]))
+
+
+def test_sensor_log_accepts_an_explicit_midnight(tmp_path):
+    out = dc.sensor_log(_sensor_rows(tmp_path, ["2022-06-03 00:00:00", "2022-06-03 00:00:10"]))
+    assert (out["start"], out["end"], out["samples"]) == ("2022-06-03 00:00:00", "2022-06-03 00:00:10", 2)
+    assert out["mean_c"] == pytest.approx([32.7])          # (32.6 + 32.8) / 2 = 65.4 / 2
+    assert dc.measured_window(out).startswith("10 s mean")
+
+
+def test_measured_window_does_not_time_a_stored_bare_date():
+    meas = {"start": "2022-06-03", "end": "2022-06-03 12:40:10", "samples": 2}
+    assert dc.measured_window(meas) == "mean over an unrecorded window (2 samples)"

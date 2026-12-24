@@ -132,9 +132,12 @@ class SpectralAnalyzer:
             spectrum_df.attrs['nyquist_coefficient'] = fft[n // 2]
             spectrum_df.attrs['nyquist_frequency'] = fs / 2
         
-        # Normalize power (one-sided spectrum)
-        spectrum_df['power'] *= 2 / n
-        spectrum_df['magnitude'] *= 2 / n
+        # Normalize (one-sided): bins with a negative twin get 2/N; the DC
+        # bin has none and gets 1/N, so it equals the record mean.
+        scale = np.full(len(spectrum_df), 2 / n)
+        scale[0] = 1 / n
+        spectrum_df['power'] *= scale
+        spectrum_df['magnitude'] *= scale
         
         logger.info(f"Computed FFT spectrum with {len(spectrum_df)} frequency bins")
         
@@ -303,9 +306,11 @@ class SpectralAnalyzer:
             'magnitude': np.sqrt(accumulated_spectrum[positive_freq_idx])
         })
         
-        # Normalize
-        spectrum_df['power'] *= 2 / window_size
-        spectrum_df['magnitude'] *= 2 / window_size
+        # Normalize (one-sided): DC is not doubled, as in _compute_fft.
+        scale = np.full(len(spectrum_df), 2 / window_size)
+        scale[0] = 1 / window_size
+        spectrum_df['power'] *= scale
+        spectrum_df['magnitude'] *= scale
         
         logger.info(f"Computed window-averaged FFT with {num_windows} windows")
         
@@ -328,7 +333,8 @@ class SpectralAnalyzer:
         n_peaks : int, optional
             Number of highest peaks to return
         min_distance : float, optional
-            Minimum frequency distance between peaks
+            Minimum frequency distance between peaks, in Hz. Converted
+            to a bin count as ceil(min_distance / df), at least 1 bin.
             
         Returns
         -------
@@ -345,11 +351,23 @@ class SpectralAnalyzer:
         power = spectrum['power'].values
         freq = spectrum['frequency'].values
         
+        # scipy counts `distance` in samples; convert Hz to bins
+        distance_bins = None
+        if min_distance is not None:
+            min_distance = float(min_distance)
+            if not np.isfinite(min_distance) or min_distance <= 0:
+                raise ValueError(
+                    f"min_distance must be a positive finite frequency "
+                    f"in Hz, got {min_distance}")
+            if len(freq) > 1:
+                df = float(np.median(np.abs(np.diff(freq))))
+                distance_bins = max(1, int(np.ceil(round(min_distance / df, 9))))
+
         # Find peaks using scipy
         peak_indices, peak_properties = scipy.signal.find_peaks(
             power,
             height=threshold,
-            distance=min_distance
+            distance=distance_bins
         )
         
         # Create peaks DataFrame
