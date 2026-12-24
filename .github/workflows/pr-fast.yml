@@ -316,11 +316,12 @@ jobs:
           if any(r["verdict"] != "pass" or r["selected_count"] != len(s["selected"])
                  for s, r in zip(selections, results)):
               raise SystemExit("Incomplete or failed PR test results")
-          # Issue #3346: Python under tests/ or src/digitalmodel/ that no domain owns
-          # selects no test, so a pass here would test nothing it changed. A missing
-          # key fails too. A PR that only deletes such a helper also fails until a
-          # route exists in tests/DOMAINS.md or DOMAIN_PATHS: fail-closed by intent.
-          unrouted = selections[0]["unrouted"]
+          # Python under tests/ or src/digitalmodel/ that no domain owns selects no
+          # test (scripts/ci/aggregate_verdict.py), so a pass here would test nothing
+          # it changed. A missing key fails too. A PR that only deletes such a helper
+          # also fails until a route exists in tests/DOMAINS.md or DOMAIN_PATHS:
+          # fail-closed by intent.
+          unrouted = sorted({path for s in selections for path in s["unrouted"]})
           if any(s["unrouted"] != unrouted for s in selections):
               raise SystemExit("Inconsistent unrouted paths across the PR test runners")
           if unrouted:
