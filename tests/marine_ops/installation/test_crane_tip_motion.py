@@ -364,3 +364,61 @@ class TestSignificantMotion:
             converged_frequencies, gamma=gamma,
         )
         assert motion == 0.0
+
+
+def _one_point_vessel(heave_amp, *, phase=0.0, tip=(20.0, 10.0, 30.0), freq=0.5):
+    """One frequency, one heading; only heave is non-zero (issue #6309)."""
+    zero = np.zeros((1, 1))
+    rao_data = {dof: {"amplitude": zero, "phase": zero}
+                for dof in ("surge", "sway", "roll", "pitch", "yaw")}
+    rao_data["heave"] = {"amplitude": np.array([[heave_amp]]),
+                         "phase": np.array([[phase]])}
+    return Vessel(
+        name="One",
+        rao_frequencies=np.array([freq]),
+        rao_headings=np.array([0.0]),
+        rao_data=rao_data,
+        crane_tip=CraneTipConfig(x_m=tip[0], y_m=tip[1], z_m=tip[2]),
+    )
+
+
+class TestCraneTipRAOInputs:
+    """Input rule #5364: refuse NaN and infinity where they enter (#6309)."""
+
+    @pytest.mark.parametrize("derivatives", [False, True])
+    @pytest.mark.parametrize("bad", [np.nan, np.inf])
+    def test_non_finite_amplitude_refused(self, bad, derivatives):
+        with pytest.raises(ValueError, match="heave amplitude"):
+            crane_tip_raos(_one_point_vessel(bad), derivatives=derivatives)
+
+    def test_nan_phase_refused(self):
+        with pytest.raises(ValueError, match="heave phase"):
+            crane_tip_raos(_one_point_vessel(0.5, phase=np.nan))
+
+    @pytest.mark.parametrize("dof", ["surge", "sway", "roll", "pitch", "yaw"])
+    def test_nan_in_any_dof_refused(self, dof):
+        vessel = _one_point_vessel(0.5)
+        vessel.rao_data[dof] = {"amplitude": np.array([[np.nan]]),
+                                "phase": np.zeros((1, 1))}
+        with pytest.raises(ValueError, match=f"{dof} amplitude"):
+            crane_tip_raos(vessel)
+
+    def test_nan_tip_position_refused(self):
+        with pytest.raises(ValueError, match="crane tip position"):
+            crane_tip_raos(_one_point_vessel(0.5, tip=(np.nan, 10.0, 30.0)))
+
+    def test_nan_frequency_refused_with_derivatives(self):
+        vessel = _one_point_vessel(0.5, freq=np.nan)
+        with pytest.raises(ValueError, match="rao_frequencies"):
+            crane_tip_raos(vessel, derivatives=True)
+
+    def test_numpy_int32_and_integer_tip_accepted(self):
+        """Integer RAO arrays and NumPy integer offsets still transfer."""
+        vessel = _one_point_vessel(1)
+        vessel.rao_data["heave"]["amplitude"] = np.array([[1]], dtype=np.int32)
+        tip = CraneTipConfig(x_m=np.int32(20), y_m=np.int32(10), z_m=np.int32(30))
+        result = crane_tip_raos(vessel, crane_tip=tip, derivatives=True)
+        assert result["heave"]["amplitude"][0, 0] == pytest.approx(1.0)
+        # w = 0.5 rad/s: velocity 0.5 * 1 m/m, acceleration 0.25 * 1 m/m.
+        assert result["heave"]["velocity_amplitude"][0, 0] == pytest.approx(0.5)
+        assert result["heave"]["acceleration_amplitude"][0, 0] == pytest.approx(0.25)
