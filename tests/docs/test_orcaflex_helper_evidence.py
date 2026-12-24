@@ -395,3 +395,75 @@ def test_helper_sibling_reach_matches_source():
     summary = re.search(r"Reach counts: (\d+) sibling, (\d+) outside, (\d+) closed", page)
     assert summary and tuple(map(int, summary.groups())) == (
         counts["sibling"], counts["outside"], counts["closed"])
+
+
+def _package_modules(src_root):
+    """Map each digitalmodel module name to (source, is_package) from files."""
+    modules = {}
+    for path in sorted((src_root / "digitalmodel").rglob("*.py")):
+        parts = list(path.relative_to(src_root).with_suffix("").parts)
+        is_package = parts[-1] == "__init__"
+        name = ".".join(parts[:-1] if is_package else parts)
+        modules[name] = (path.read_text(encoding="utf-8"), is_package)
+    return modules
+
+
+def _package_reach(modules, start):
+    """'interface' when the static import chain of start, followed through every
+    digitalmodel module and the parent packages that import runs, reaches a
+    module that imports the licensed interface or the gate; else 'closed'."""
+    seen, stack = set(), [start]
+    while stack:
+        current = stack.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        source, is_package = modules[current]
+        package = current if is_package else current.rpartition(".")[0]
+        names = _imported_modules(source, package)
+        if any(n.split(".")[0] == "OrcFxAPI" for n in names) or GATE_MODULE in names:
+            return "interface"
+        for name in names | {current}:  # Importing current runs its parents.
+            parts = name.split(".")
+            if parts[0] == "digitalmodel":
+                prefixes = (".".join(parts[:k]) for k in range(1, len(parts) + 1))
+                stack.extend(p for p in prefixes if p in modules)
+    return "closed"
+
+
+@pytest.mark.parametrize(
+    ("modules", "expected"),
+    [
+        ({"digitalmodel": ("", True), "digitalmodel.a": ("from .b import f\n", False),
+          "digitalmodel.b": ("import OrcFxAPI\n", False)}, "interface"),
+        ({"digitalmodel": ("", True), "digitalmodel.a": ("from digitalmodel.p.q import g\n", False),
+          "digitalmodel.p": ("from . import r\n", True), "digitalmodel.p.q": ("", False),
+          "digitalmodel.p.r": (f"def f():\n    from {GATE_MODULE} import x\n", False)}, "interface"),
+        ({"digitalmodel": ("import OrcFxAPI\n", True), "digitalmodel.a": ("", False)}, "interface"),
+        ({"digitalmodel": ("", True), "digitalmodel.a": ("from . import b\n", False),
+          "digitalmodel.b": ("from . import a\n", False)}, "closed"),
+        ({"digitalmodel": ("", True), "digitalmodel.a": ("import numpy\n# import OrcFxAPI\n", False)}, "closed"),
+        ({"digitalmodel": ("", True), "digitalmodel.a": ("from digitalmodel.missing import z\n", False)}, "closed"),
+        ({"digitalmodel": ("", True), "digitalmodel.a": ("", False)}, "closed"),
+    ],
+)
+def test_helper_package_reach_cases(modules, expected):
+    """Hand-traced synthetic packages: parent packages run; cycles end; text is not an edge."""
+    assert _package_reach(modules, "digitalmodel.a") == expected
+
+
+def test_helper_package_reach_matches_source():
+    """Each outside-reach helper is listed once with its package-wide reach."""
+    page = (MODULE / "docs/helper-evidence.html").read_text(encoding="utf-8")
+    rows = re.findall(r'data-package-module="([^"]+)" data-package-reach="([^"]+)"', page)
+    assert len(rows) == len({name for name, _ in rows})
+    sources = {p.stem: p.read_text(encoding="utf-8") for p in sorted(MODULE.glob("*.py"))}
+    own = {stem: _interface_import(text, stem) for stem, text in sources.items()}
+    subpackages = {p.name for p in MODULE.iterdir() if (p / "__init__.py").is_file()}
+    outside = [s for s, c in _sibling_reach(sources, own, subpackages).items() if c == "outside"]
+    modules = _package_modules(ROOT / "src")
+    actual = {f"{s}.py": _package_reach(modules, f"{PACKAGE}.{s}") for s in outside}
+    assert outside and dict(rows) == actual
+    counts = [list(actual.values()).count(c) for c in ("interface", "closed")]
+    summary = re.search(r"Package reach counts: (\d+) interface, (\d+) closed", page)
+    assert summary and list(map(int, summary.groups())) == counts
