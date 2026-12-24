@@ -178,3 +178,121 @@ def test_summary_hand_cells_and_crossings_match_the_code():
     got = fp.dt_below_crossing(
         lambda x: fp.cell(x, first["smys_mpa"], first["alpha_fab"], 0.0)["ppr_over_pc"])
     assert got == pytest.approx(first["dnv_D_t"], rel=1e-9)
+
+
+# --- Review round: boolean columns are flags, and the tool comparison refuses bad evidence.
+def test_seamless_arrestor_flag_is_a_lookup_boundary_not_a_fraction():
+    # UOE pipe at D/t 25, X65: the DNV limit (367.034 x 0.85 = 311.98 m) is below both
+    # nodes and the API limit (379.4 m) above both; only the seamless limit, 367.034 m,
+    # lies between 312.5 and 375 m. The fraction would be (350 - 312.5) / 62.5 = 0.6.
+    t = fp.build_table([25.0], [450.0], [0.85], [312.5, 375.0], refine=False)
+    pt = {"D_t": 25.0, "smys_mpa": 450.0, "alpha_fab": 0.85, "depth_m": 350.0}
+    lr = lookup(t, pt)
+    assert lr.flag_boundary == ["sub_arrestors_required"]
+    assert not lr.trusted
+    assert "sub_arrestors_required" not in lr.values
+    assert fp.cell(**pt)["sub_arrestors_required"] is False
+    # Beyond the seamless limit the flag is uniform and reported as a boolean.
+    on = lookup(t, dict(pt, depth_m=375.0))
+    assert on.trusted and on.flags["sub_arrestors_required"] is True
+
+
+@pytest.mark.parametrize("lo, hi, x, inside", [(15.0, 16.0, 15.5, True), (40.0, 45.0, 44.0, True),
+                                               (45.0, 50.0, 47.0, False)])
+def test_dnv_range_flag_is_a_lookup_boundary_at_both_ends(lo, hi, x, inside):
+    t = fp.build_table([lo, hi], [450.0], [1.0], [250.0], refine=False)
+    pt = {"D_t": x, "smys_mpa": 450.0, "alpha_fab": 1.0, "depth_m": 250.0}
+    lr = lookup(t, pt)
+    assert "in_dnv_dt_range" not in lr.values
+    if lo == 15.0 or hi == 45.0:  # strict range: 15 and 45 are outside it
+        assert lr.flag_boundary == ["in_dnv_dt_range"] and not lr.trusted
+    else:
+        assert lr.trusted and lr.flags["in_dnv_dt_range"] is False
+    assert fp.cell(**pt)["in_dnv_dt_range"] is inside
+
+
+def test_lookup_flags_do_not_change_refinement():
+    grid = ([15.0, 30.0, 45.0], [245.0, 555.0], [0.85, 1.0], [0.0, 1000.0, 4000.0])
+    t = fp.build_table(*grid, max_cells=400)
+    assert t.flags == list(fp.FLAGS) + list(fp.LOOKUP_FLAGS)
+    assert not set(fp.LOOKUP_FLAGS) & set(t.outputs)
+    from digitalmodel.lookup.table import sweep
+    ref = sweep(fp.cell, dict(zip(("D_t", "smys_mpa", "alpha_fab", "depth_m"), grid)),
+                flags=fp.FLAGS, refine_tol={"ppr_over_pc": 0.02, "api_pp_over_pc": 0.02},
+                axis_scale={"D_t": "log"}, max_cells=400)
+    assert t.axes == ref.axes
+
+
+def _capture():
+    return json.loads((DOCS / "deckhand_capture.json").read_text(encoding="utf-8"))
+
+
+def test_tool_check_counts_218_of_219():
+    res = fp.tool_check(_capture()["cases"])
+    # 36 depth cases x 5 numbers + 3 numbers for the depth-free case = 183; 36 flags.
+    assert (res["numbers_compared"], res["numbers_agree"]) == (183, 183)
+    assert (res["flags_compared"], res["flags_agree"]) == (36, 35)
+    assert res["values_compared"] == 219 and len(res["mismatches"]) == 1
+    (m,) = res["mismatches"]
+    assert m["case"]["depth_m"] == pytest.approx(648.1102352968627, rel=1e-15)
+    assert m["tool"] is False and m["module"] is True
+
+
+def _bad(mutate):
+    doc = _capture()
+    case = doc["cases"][0]
+    assert case["depth_m"] is not None
+    mutate(case["result"])
+    return fp.tool_check([case])
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda r: r.pop("depth_exceeds_arrestor_limit"),
+    lambda r: r.update(depth_exceeds_arrestor_limit=None),
+    lambda r: r.update(depth_exceeds_arrestor_limit="false"),
+    lambda r: r.update(depth_exceeds_arrestor_limit=0),
+    lambda r: r.update(propagating_buckle_pressure_mpa=float("nan")),
+    lambda r: r.update(arrestor_water_depth_limit_m=float("inf")),
+    lambda r: r.update(external_pressure_mpa=None),
+    lambda r: r.update(transition_water_depth_m=""),
+    lambda r: r.update(external_to_arrestor_limit_ratio=True),
+    lambda r: r.pop("transition_water_depth_m"),
+], ids=["flag-missing", "flag-none", "flag-string", "flag-int", "number-nan", "number-inf",
+        "number-none", "number-empty-string", "number-bool", "number-missing"])
+def test_tool_check_refuses_missing_or_invalid_evidence(mutate):
+    res = _bad(mutate)
+    assert len(res["mismatches"]) == 1
+    assert res["values_compared"] == 5
+    assert res["max_rel_difference"] == 0.0
+
+
+def test_tool_check_column_missing_from_every_case():
+    cases = _capture()["cases"]
+    for c in cases:
+        c["result"].pop("arrestor_water_depth_limit_m")
+    res = fp.tool_check(cases)
+    missing = [m for m in res["mismatches"] if m.get("detail") == "missing"]
+    assert len(missing) == 37
+    assert res["numbers_compared"] == 183 - 37
+
+
+def test_tool_check_accepts_numpy_types_and_refuses_nan_depth():
+    case = _capture()["cases"][0]
+    res = dict(case["result"])
+    for k in fp.TOOL_FIELDS:
+        res[k] = np.float64(res[k])
+    res["depth_exceeds_arrestor_limit"] = np.bool_(res["depth_exceeds_arrestor_limit"])
+    ok = fp.tool_check([dict(case, D_t=np.int32(case["D_t"]), smys_mpa=np.int32(case["smys_mpa"]),
+                             result=res)])
+    assert ok["values_compared"] == 6 and not ok["mismatches"]
+    bad = fp.tool_check([dict(case, depth_m=math.nan)])
+    assert bad["values_compared"] == 0 and len(bad["mismatches"]) == 1
+
+
+def test_fabricated_pipe_can_reverse_the_depth_order():
+    # Seamless at D/t 15, SMYS 245: DNV 716.61 m is deeper than API 703.81 m.
+    # UOE: 716.607996 x 0.85 = 609.116796 m, shallower than API.
+    r = fp.cell(15.0, 245.0, 0.85, 625.0)
+    assert r["dnv_arrestor_depth_m"] == pytest.approx(716.6079958 * 0.85, rel=1e-9)
+    assert r["dnv_arrestor_depth_m"] < r["api_arrestor_depth_m"]
+    assert r["dnv_arrestor_needed"] and not r["api_arrestor_needed"]

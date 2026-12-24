@@ -11,8 +11,8 @@ outside the range that DNV states for its propagation formula. Each has its own 
   `api_propagating_buckle_pressure` (24 SMYS (t/D)^2.4) exceeds `api_collapse_pressure` below
   D/t 5.90 to 5.92.
 
-Inside 15 < D/t < 45 (60,021 cells) no invariant breaks, and p_pr/p_c is at most 0.296. Every
-other invariant holds in every cell:
+Inside 15 < D/t < 45 (60,021 cells) no invariant breaks, and the largest p_pr/p_c is about
+0.296. Every other invariant holds in every cell:
 
 * a thicker wall never lowers the propagation pressure;
 * deeper water never lowers the utilisation;
@@ -23,9 +23,10 @@ There are six hand-checked cells (Table 4). All of them match the table to 10 si
 or better.
 
 The Deckhand `propagating_buckle` tool ports the API RP 1111 functions, not the DNV ones. Over 37
-cases it agrees with the table in all 219 compared values, to a relative difference of 0. The one
-mismatch is its arrestor verdict at exactly the arrestor depth: the tool passes and the module
-fails (aceengineer-website #515).
+cases, 218 of 219 compared values agree. All 183 numbers match exactly (largest relative
+difference 0); 35 of the 36 arrestor verdicts match. The one mismatch is the verdict at exactly the
+arrestor depth, 648.1102 m (ratio 1): the tool passes and the module fails (aceengineer-website
+#515).
 
 The modules are not changed here.
 
@@ -98,8 +99,13 @@ Both are well below 15, so the breaks are extrapolation of the formulas into thi
 not an error inside the stated range. The issues ask for a flag outside the range.
 
 The DNV and API arrestor flags differ in 1,532 cells. Those cells lie near the two arrestor depths,
-which are not equal. The DNV depth is shallower than the API depth for D/t 20 and above, and
-deeper for D/t 15 and below (Table 5).
+which are not equal. For seamless pipe (alpha_fab 1.00) the DNV depth is shallower than the API depth
+for D/t 20 and above, and deeper for D/t 15 and below (Table 5). The fabrication factor lowers only
+the DNV depth, so for fabricated pipe at D/t 15 and below the order can reverse: the DNV depth is
+shallower in 35,802 of the 69,498 cells there, in every cell at alpha_fab 0.85 and 0.87 and in none
+at 0.9825 or 1.00. For example, at D/t 15, SMYS 245 MPa and alpha_fab 0.85 the DNV depth is
+716.607996 x 0.85 = 609.116796 m and the API depth 703.809976 m, so at 625 m DNV calls for
+arrestors and API does not. At D/t 20 and above the DNV depth is the shallower one in every cell.
 
 ## Hand checks
 
@@ -140,8 +146,12 @@ cases:
 * 1 case at exactly the arrestor depth.
 
 `tool_check` compares six fields with direct cells: p_p, arrestor depth, transition depth, p_e, the
-arrestor ratio and the arrestor flag. All 219 compared values agree, with a largest relative
-difference of 0. The one mismatch is the flag at a ratio of exactly 1: the tool returns
+arrestor ratio and the arrestor flag. The 36 cases with a depth give 5 x 36 = 180 numbers and 36
+flags; the case without a depth gives 3 numbers (no p_e or ratio). Of the 219 values, 218 agree:
+all 183 numbers, with a largest relative difference of 0, and 35 of the 36 flags. A missing field,
+a value that is not a finite number on either side, and a missing or non-boolean flag where a
+depth is given each count as a mismatch, not a pass. The one mismatch is the flag at a ratio of
+exactly 1 (case at 648.1102352968627 m): the capture and the live tool return
 `depth_exceeds_arrestor_limit: false`, while `api_propagating_buckle_check` returns
 `arrestors_required: True` (aceengineer-website #515). The tool gives no warning at D/t 5 or 6,
 where its p_p is above API collapse at D/t 5 (#6357).
@@ -156,8 +166,9 @@ The table is a grid of direct calls, so any node can be reproduced with one call
 * `lookup(table, point)` interpolates between the nodes.
 * `spread(table, point, column)` gives the range over the neighbouring cells.
 * `lookup` lists `outside_grid` when the point is outside the swept range, and `flag_boundary`
-  when the corners of the cell disagree on whether arrestors are needed. In either case, make a
-  direct call.
+  when the corners of the cell disagree on a flag: whether arrestors are needed (DNV, API or
+  `pipeline_pressure_dnv`) or whether D/t is inside the DNV range. In either case, make a direct
+  call. Flags are never averaged; where uniform over the cell they are in `LookupResult.flags`.
 
 ```python
 from digitalmodel.lookup.table import lookup, read_csv, spread
@@ -174,20 +185,24 @@ fp.cell(**point)             # direct call: util 2.312, arrestor depth 302.8 m
 
 For X65 seamless at D/t 27 in 700 m of water, the DNV utilisation is 2.31. Arrestors are needed
 in water deeper than about 303 m. One grid step either side in D/t and depth moves the utilisation between 1.36
-and 3.36. At 300 m the same pipe is within 1 % of the limit: `lookup` returns 0.992 and lists both
-flags under `flag_boundary`, so make the direct call there.
+and 3.36. At 300 m the same pipe is within 1 % of the limit: `lookup` returns 0.992 and lists the DNV, API
+and `pipeline_pressure_dnv` arrestor flags under `flag_boundary`, so make the direct call there.
 
 Columns:
 
 * inputs: `D_t`, `smys_mpa`, `alpha_fab`, `depth_m`;
 * code_checks (DNV): `p_pr_mpa`, `p_pr_design_mpa`, `util`, `util_low`, `util_high`,
-  `dnv_arrestor_depth_m`, `p_c_mpa`, `ppr_over_pc` and `in_dnv_dt_range`;
+  `dnv_arrestor_depth_m`, `p_c_mpa`, `ppr_over_pc` and the flag `in_dnv_dt_range`;
 * strategy: `p_pr_st_mpa`, `util_st`;
-* `pipeline_pressure_dnv`: `p_pr_sub_mpa`, `util_sub`, `sub_arrestors_required` (seamless for
-  every alpha_fab);
+* `pipeline_pressure_dnv`: `p_pr_sub_mpa`, `util_sub` and the flag `sub_arrestors_required`
+  (seamless for every alpha_fab);
 * API RP 1111: `api_p_p_mpa`, `api_util`, `api_arrestor_depth_m`, `api_transition_depth_m`,
   `api_p_c_mpa`, `api_pp_over_pc`;
 * other: `t_m`, `p_e_mpa`, and the flags `dnv_arrestor_needed` and `api_arrestor_needed`.
+
+Refinement uses the two arrestor flags `dnv_arrestor_needed` and `api_arrestor_needed` (`FLAGS`).
+`sub_arrestors_required` and `in_dnv_dt_range` (`LOOKUP_FLAGS`) are registered as flags after the
+sweep, so they mark boundaries for `lookup` without changing the grid.
 
 | D/t | DNV 245 | API 245 | DNV 360 | API 360 | DNV 450 | API 450 | DNV 555 | API 555 |
 |---|---|---|---|---|---|---|---|---|

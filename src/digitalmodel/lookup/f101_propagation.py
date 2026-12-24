@@ -62,6 +62,7 @@ __all__ = [
     "G",
     "DT_RANGE",
     "FLAGS",
+    "LOOKUP_FLAGS",
     "cell",
     "axes",
     "build_table",
@@ -84,6 +85,10 @@ DT_RANGE = (15.0, 45.0)
 AGREE_REL = 1e-12
 
 FLAGS = ("dnv_arrestor_needed", "api_arrestor_needed")
+#: Other boolean columns. They are flags for :func:`~digitalmodel.lookup.table.lookup`
+#: (a corner disagreement is a ``flag_boundary``, never an averaged fraction) but
+#: do not drive refinement, so the refined grid is the one built from ``FLAGS``.
+LOOKUP_FLAGS = ("sub_arrestors_required", "in_dnv_dt_range")
 
 
 def _material(smys_mpa: float, alpha_fab: float) -> SimpleNamespace:
@@ -188,7 +193,8 @@ def build_table(
     """Sweep the table (defaults: the full grid, refined up to ``max_cells``).
 
     Refinement adds midpoints where neighbouring p_pr/p_c (DNV) or p_p/p_c
-    (API) differ by more than ``ratio_tol``, or an arrestor flag flips.
+    (API) differ by more than ``ratio_tol``, or an arrestor flag in ``FLAGS``
+    flips. The ``LOOKUP_FLAGS`` columns are registered as flags afterwards.
     """
     given = {"D_t": D_t, "smys_mpa": smys_mpa, "alpha_fab": alpha_fab, "depth_m": depth_m}
     grid = {k: list(given[k]) if given[k] is not None else v for k, v in axes().items()}
@@ -201,6 +207,8 @@ def build_table(
         axis_scale={"D_t": "log"},
         max_cells=max_cells,
     )
+    table.flags = list(FLAGS) + list(LOOKUP_FLAGS)
+    table.outputs = [c for c in table.outputs if c not in LOOKUP_FLAGS]
     table.meta.update({
         "functions": [
             "digitalmodel.code_checks.dnv_os_f101.propagation_check",
@@ -323,43 +331,84 @@ TOOL_FIELDS = {
 TOOL_FLAG = ("depth_exceeds_arrestor_limit", "api_arrestor_needed")
 
 
+def _is_bool(x) -> bool:
+    """A Python or NumPy boolean."""
+    return isinstance(x, bool) or getattr(getattr(x, "dtype", None), "kind", None) == "b"
+
+
+def _finite_number(x) -> Optional[float]:
+    """``x`` as a finite float, or None for a boolean, non-numeric, NaN or infinite value."""
+    if _is_bool(x):
+        return None
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
 def tool_check(cases, rel: float = 1e-12) -> dict:
     """Compare captured Deckhand ``propagating_buckle`` results with direct cells.
 
     Each case gives ``D_t``, ``smys_mpa``, ``depth_m`` (None when the tool was
     called without a depth) and the tool's ``result``. The API columns do not
-    depend on alpha_fab, so the cell is evaluated at alpha_fab = 1.0. Returns
-    the number of compared values, the mismatches and the largest relative
-    difference.
+    depend on alpha_fab, so the cell is evaluated at alpha_fab = 1.0.
+
+    Evidence that is missing or invalid is a mismatch, never a pass: a missing
+    field, a value that is not a finite number on either side, and, when a
+    depth is given, an arrestor flag that is missing or not a boolean. Only
+    valid pairs count in ``values_compared`` and ``max_rel_difference``;
+    ``numbers_compared``/``numbers_agree`` and ``flags_compared``/``flags_agree``
+    split them. Returns those counts, the mismatches and the largest relative
+    difference of the numbers.
     """
-    compared, mismatches, worst = 0, [], 0.0
+    mismatches, worst = [], 0.0
+    n_num = n_num_ok = n_flag = n_flag_ok = 0
     for c in cases:
         res = c.get("result")
         if not res:
             mismatches.append({"case": c, "field": None, "detail": "no tool result"})
             continue
-        depth = c["depth_m"]
-        r = cell(c["D_t"], c["smys_mpa"], 1.0, 0.0 if depth is None else depth)
+        depth = c.get("depth_m")
+        try:
+            r = cell(c["D_t"], c["smys_mpa"], 1.0, 0.0 if depth is None else depth)
+        except (KeyError, TypeError, ValueError) as exc:
+            mismatches.append({"case": c, "field": None, "detail": f"invalid inputs: {exc}"})
+            continue
         for field, col in TOOL_FIELDS.items():
             if field not in res:
                 if depth is None and col in ("p_e_mpa", "api_util"):
                     continue
                 mismatches.append({"case": c, "field": field, "detail": "missing"})
                 continue
-            a, b = float(res[field]), float(r[col])
+            a, b = _finite_number(res[field]), _finite_number(r[col])
+            if a is None or b is None:
+                mismatches.append({"case": c, "field": field, "tool": res[field],
+                                   "module": r[col], "detail": "not a finite number"})
+                continue
             d = abs(a - b) / max(abs(a), abs(b)) if (a or b) else 0.0
             worst = max(worst, d)
-            compared += 1
+            n_num += 1
             if d > rel:
                 mismatches.append({"case": c, "field": field, "tool": a, "module": b})
+            else:
+                n_num_ok += 1
         field, col = TOOL_FLAG
         if depth is not None:
-            compared += 1
-            if bool(res.get(field)) != bool(r[col]):
+            if field not in res or not _is_bool(res[field]):
                 mismatches.append({"case": c, "field": field, "tool": res.get(field),
+                                   "detail": "missing" if field not in res else "not a boolean"})
+                continue
+            n_flag += 1
+            if bool(res[field]) != bool(r[col]):
+                mismatches.append({"case": c, "field": field, "tool": res[field],
                                    "module": r[col]})
-    return {"cases": len(cases), "values_compared": compared, "mismatches": mismatches,
-            "max_rel_difference": worst}
+            else:
+                n_flag_ok += 1
+    return {"cases": len(cases), "values_compared": n_num + n_flag,
+            "numbers_compared": n_num, "numbers_agree": n_num_ok,
+            "flags_compared": n_flag, "flags_agree": n_flag_ok,
+            "mismatches": mismatches, "max_rel_difference": worst}
 
 
 def dt_below_crossing(func, lo: float = 2.05, hi: float = 15.0, iters: int = 200) -> float:
