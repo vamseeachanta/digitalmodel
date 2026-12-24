@@ -407,6 +407,16 @@ class SpectralAnalyzer:
         ValueError, as do NaN or infinite values. The caller's output
         still uses the original column values.
         """
+        dtype = getattr(freq, "dtype", None)
+        if (isinstance(dtype, pd.api.extensions.ExtensionDtype)
+                and pd.api.types.is_integer_dtype(dtype)):
+            # Nullable Int: pandas < 2.2 converts it to object by default,
+            # so ask for the NumPy integer type directly.
+            if freq.isna().any():
+                raise ValueError(
+                    "min_distance needs finite values in the 'frequency' "
+                    "column; found NaN or infinite values")
+            freq = freq.to_numpy(dtype=dtype.numpy_dtype)
         raw = np.asarray(freq)
         if raw.dtype.kind in "iu":
             return raw.tolist()
@@ -420,7 +430,11 @@ class SpectralAnalyzer:
             raise ValueError(
                 "min_distance needs finite values in the 'frequency' "
                 "column; found NaN or infinite values")
-        if raw.dtype != as_float.dtype and not np.all(as_float == raw):
+        # Compare each value as a Python number: NumPy rounds an integer
+        # scalar to float64 before comparing, which hides the loss.
+        if raw.dtype != as_float.dtype and not all(
+                a == (int(x) if isinstance(x, np.integer) else x)
+                for a, x in zip(as_float.tolist(), raw.tolist())):
             raise ValueError(
                 "min_distance needs 'frequency' values that convert to "
                 "binary64 floats without rounding; some values would "
@@ -439,8 +453,10 @@ class SpectralAnalyzer:
         to ``min_distance`` is kept. A gap is dropped when it is below
         ``min_distance * (1 - 8 * eps)``, eps = 2**-52, rounded once to
         binary64: a relative allowance of 8 eps of ``min_distance``,
-        which is 8 to 16 ULPs of ``min_distance`` depending on where it
-        sits in its power-of-two range (10 ULPs at 5 Hz, 12 at 3 Hz).
+        which for normal values is 8 to 16 ULPs of ``min_distance``
+        depending on where it sits in its power-of-two range (10 ULPs at
+        5 Hz, 12 at 3 Hz); at subnormal values the allowance can round
+        away, leaving the cutoff equal to ``min_distance``.
         The allowance does not grow with the absolute frequency, so
         translating a grid without changing its gaps does not change
         which peaks are kept. ``freq`` holds Python ints (exact integer
@@ -449,7 +465,9 @@ class SpectralAnalyzer:
         """
         f = [freq[i] for i in peak_indices]
         order = np.argsort(-power[peak_indices], kind="stable")
-        cutoff = min_distance * (1.0 - 8 * np.finfo(float).eps)
+        # Built-in float: NumPy would round an int gap to float64 before
+        # comparing with a numpy.float64 cutoff.
+        cutoff = float(min_distance * (1.0 - 8 * np.finfo(float).eps))
 
         # Python int - int is exact and int < float compares exactly.
         def too_close(a, b) -> bool:

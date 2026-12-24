@@ -708,6 +708,43 @@ class TestFindPeaks:
         with pytest.raises(ValueError, match="without rounding"):
             self._peak_freqs(f, 3)
 
+    @pytest.mark.parametrize("kind", [np.int64, np.uint64])
+    def test_min_distance_lossy_numpy_int_objects_raise(self, kind):
+        # Round 4, point 1: NumPy int scalars in an object column. NumPy
+        # compares them with the float cast after rounding, so the loss
+        # (offsets 1 and 3 round to 0 and 4) went unseen.
+        f = np.array([kind(2**53 + k) for k in range(5)], dtype=object)
+        with pytest.raises(ValueError, match="without rounding"):
+            self._peak_freqs(f, 3)
+
+    def test_min_distance_exact_numpy_int_objects_still_work(self):
+        f = np.array([np.int64(k) for k in range(5)], dtype=object)
+        assert self._peak_freqs(f, 3) == [1]
+
+    def test_min_distance_int_gap_vs_cutoff_compares_exactly(self):
+        # Round 4, point 2: d = 2**53 + 20 is exact in binary64;
+        # d * (1 - 2**-49) = 2**53 + 4 - 20 * 2**-49 rounds to 2**53 + 4.
+        # The gap 2**53 + 3 is below it; a numpy.float64 cutoff rounded
+        # the int gap up to 2**53 + 4 and kept it.
+        B = 2**53
+        d = B + 20
+        f = np.array([0, 1, 2, B + 4, B + 5], dtype=np.int64)
+        assert self._peak_freqs(f, d) == [1]
+        # A gap of exactly the cutoff, 2**53 + 4, is kept.
+        f = np.array([0, 1, 2, B + 5, B + 6], dtype=np.int64)
+        assert sorted(self._peak_freqs(f, d)) == [1, B + 5]
+
+    def test_min_distance_nullable_int_old_pandas_conversion(self,
+                                                             monkeypatch):
+        # pandas < 2.2 converts nullable Int to object (Python ints) by
+        # default; the gaps must still be the exact integer gaps.
+        def old_array(self, dtype=None, copy=None):
+            return self._data.astype(object)
+        monkeypatch.setattr(pd.arrays.IntegerArray, "__array__", old_array)
+        f = pd.array([2**53 + k for k in range(5)], dtype="Int64")
+        assert np.asarray(f).dtype == object
+        assert self._peak_freqs(f, 3) == [2**53 + 1]
+
     def test_min_distance_float32_column_still_works(self):
         f = np.arange(5, dtype=np.float32)
         assert self._peak_freqs(f, 3) == [1.0]
