@@ -48,6 +48,16 @@ def _positive(value: float, name: str) -> float:
     return value
 
 
+def _finite(value: float, name: str) -> float:
+    """Finite real number (int, float or NumPy real scalar); refuse bool, text, None, NaN, inf."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating)):
+        raise ValueError(f"{name} must be a finite real number")
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite real number")
+    return value
+
+
 def wave_number(period: float, depth: float) -> float:
     """Linear-dispersion wave number k (1/m) for ``omega^2 = g k tanh(k d)``.
 
@@ -86,14 +96,23 @@ def apparent_period(period: float, depth: float, current: float | Callable[[floa
     ``k`` and is iterated. Returns ``(T_app, k, V_I)``; ``T_app = 2 pi / sigma``
     is the period in the frame moving with the current. A following current
     (V_I > 0) lengthens the wave and gives ``T_app > T``.
+
+    Accepted input: ``period`` and ``depth`` finite and > 0; a uniform
+    ``current`` a finite real number (int, float or NumPy real scalar, m/s).
+    NaN, inf, booleans, None and text raise ``ValueError`` naming the
+    current, as does a profile whose effective in-line speed is not finite.
     """
     period, depth = _positive(period, "period"), _positive(depth, "depth")
+    if not callable(current):
+        current = _finite(current, "current")
     omega = 2.0 * math.pi / period
-    prof = current if callable(current) else (lambda s, c=float(current): c)
+    prof = current if callable(current) else (lambda s, c=current: c)
     k = wave_number(period, depth)
     vi = 0.0
     for _ in range(200):
-        vi = effective_inline_current(prof, k, depth) if callable(current) else float(current)
+        vi = effective_inline_current(prof, k, depth) if callable(current) else current
+        if not math.isfinite(vi):
+            raise ValueError("current profile gives a non-finite effective in-line speed")
 
         def f(kk: float) -> float:
             return (omega - kk * vi) ** 2 - G * kk * math.tanh(kk * depth)
