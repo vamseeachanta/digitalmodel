@@ -98,7 +98,7 @@ def test_numpy_and_integer_fractions_are_accepted(value):
 
 @pytest.mark.parametrize("value", [1.0, 1.2, -0.1, math.nan, math.inf, -math.inf])
 def test_fraction_outside_zero_to_one_is_refused(value):
-    with pytest.raises(ValueError, match="unsupported_area_fraction"):
+    with pytest.raises(ValueError, match="unsupported_area_fraction must be"):
         calculate(unsupported_area_fraction=value)
 
 
@@ -115,12 +115,12 @@ def test_fraction_outside_zero_to_one_is_refused(value):
     ],
 )
 def test_non_real_fraction_is_refused(value):
-    with pytest.raises(TypeError, match="unsupported_area_fraction"):
+    with pytest.raises(TypeError, match="unsupported_area_fraction must be a real scalar"):
         calculate(unsupported_area_fraction=value)
 
 
 def test_masked_fraction_is_refused():
-    with pytest.raises((TypeError, ValueError), match="unsupported_area_fraction"):
+    with pytest.raises(TypeError, match="unsupported_area_fraction must be a real scalar"):
         calculate(unsupported_area_fraction=np.ma.masked)
 
 
