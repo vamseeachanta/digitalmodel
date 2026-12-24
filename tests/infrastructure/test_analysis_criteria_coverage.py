@@ -30,16 +30,35 @@ def register():
     return yaml.safe_load(REGISTER.read_text(encoding="utf-8"))
 
 
+def enumerated_roots(register):
+    """Directories whose modules are enumerated: whole packages, or the listed
+    sub-packages of a partly-enumerated package."""
+    roots = set()
+    for package in register["packages"]:
+        if package["status"] == "enumerated":
+            roots.add(package["path"])
+        elif package["status"] == "partly-enumerated":
+            roots.update(package["enumerated_paths"])
+    return roots
+
+
 def test_header_records_search_and_all_seven_packages(register):
     assert register["search_command"].strip()
     assert {p["path"] for p in register["packages"]} == PACKAGES
     for package in register["packages"]:
-        assert package["status"] in {"enumerated", "not-yet-enumerated"}
+        assert package["status"] in {"enumerated", "partly-enumerated", "not-yet-enumerated"}
         assert (ROOT / package["path"]).is_dir()
+        if package["status"] == "partly-enumerated":
+            assert package["enumerated_paths"], package
+            for sub in package["enumerated_paths"]:
+                assert sub.startswith(package["path"] + "/"), sub
+                assert (ROOT / sub).is_dir(), sub
+        else:
+            assert "enumerated_paths" not in package, package
 
 
 def test_rows_cite_existing_module_and_line_in_enumerated_package(register):
-    enumerated = {p["path"] for p in register["packages"] if p["status"] == "enumerated"}
+    enumerated = enumerated_roots(register)
     assert register["rows"]
     modules = [row["module"] for row in register["rows"]]
     assert len(modules) == len(set(modules)), "one row per module"
@@ -72,13 +91,15 @@ def test_ansys_package_is_enumerated(register):
     assert status["src/digitalmodel/ansys"] == "enumerated"
 
 
+def test_openfoam_warm_start_is_enumerated(register):
+    assert "src/digitalmodel/solvers/openfoam/warm_start" in enumerated_roots(register)
+
+
 def test_enumerated_packages_list_every_operator_caller(register):
     """A module that calls a shared or limit operator in an enumerated package has a row."""
     listed = {row["module"] for row in register["rows"]}
-    for package in register["packages"]:
-        if package["status"] != "enumerated":
-            continue
-        for path in sorted((ROOT / package["path"]).rglob("*.py")):
+    for root in sorted(enumerated_roots(register)):
+        for path in sorted((ROOT / root).rglob("*.py")):
             text = path.read_text(encoding="utf-8")
             if SHARED_IMPORT in text or "within_limit(" in text:
                 assert path.relative_to(ROOT).as_posix() in listed, path

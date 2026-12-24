@@ -1,0 +1,1 @@
+- Criterion-operator coverage register enumerates the OpenFOAM `warm_start` sub-package (two signed-by-design rows, three gaps: #7055, #7056, #7057); the register now accepts a partly-enumerated package with `enumerated_paths` (#6960, part of #2122).
