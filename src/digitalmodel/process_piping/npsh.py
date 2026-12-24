@@ -22,7 +22,7 @@ checks.
 from dataclasses import dataclass
 from fractions import Fraction
 
-from ._basis import nonnegative, positive
+from ._basis import is_real, nonnegative, positive
 
 GRAVITY_M_S2 = 9.80665
 
@@ -125,7 +125,7 @@ def check_suction(
 
 def _finite(**values: float) -> None:
     for name, value in values.items():
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if not is_real(value):
             raise ValueError(f"{name} must be a finite number")
         if value != value or value in (float("inf"), float("-inf")):
             raise ValueError(f"{name} must be a finite number")

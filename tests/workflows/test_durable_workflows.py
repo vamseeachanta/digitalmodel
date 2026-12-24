@@ -549,16 +549,18 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["in_range"] is True
         assert result["response"] == "heave_rao_m_per_m"
         assert result["value"] > 0.0
-        lo, hi = result["confidence"]["band"]
-        assert lo <= result["value"] <= hi
+        # #2118: the library has no held-out validation, so no band is given.
+        assert result["validation_available"] is False
+        assert result["confidence"]["band"] is None
     elif workflow["id"] == "orcaflex-library-query":
         result = cfg["parametric_query"]["result"]
         # licensed-solver sparse library: covered load case interpolates heading
         assert result["in_range"] is True
         assert result["response"] == "max_effective_tension_N"
         assert result["value"] > 0.0
-        lo, hi = result["confidence"]["band"]
-        assert lo <= result["value"] <= hi
+        # #2118: the library has no held-out validation, so no band is given.
+        assert result["validation_available"] is False
+        assert result["confidence"]["band"] is None
     elif workflow["id"] == "drilling-riser-envelope-library-query":
         result = cfg["parametric_query"]["result"]
         # licensed-solver sparse library: covered operating mode interpolates
@@ -566,8 +568,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["in_range"] is True
         assert result["response"] == "von_mises_daf"
         assert result["value"] >= 1.0
-        lo, hi = result["confidence"]["band"]
-        assert lo <= result["value"] <= hi
+        # #2118: the library has no held-out validation, so no band is given.
+        assert result["validation_available"] is False
+        assert result["confidence"]["band"] is None
         # the STUB must self-identify at the query surface (#1346 governance fix)
         assert result["provenance"]["solver"]["licensed"] is False
         assert result["provenance"]["solver"]["version"] == "STUB"

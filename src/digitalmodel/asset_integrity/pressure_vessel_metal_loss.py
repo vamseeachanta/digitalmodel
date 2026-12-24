@@ -29,6 +29,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.validate import real
+
 
 @dataclass(frozen=True)
 class ShellInputs:
@@ -49,12 +51,15 @@ class ShellLossResult:
     longitudinal_stress_mpa: float
 
 
-def _number(name: str, value: float, *, positive: bool = False) -> None:
-    """Reject nonnumeric, nonfinite and physically invalid scalar inputs."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a finite number")
-    if not math.isfinite(value) or value < 0 or (positive and value == 0):
+def _number(name: str, value: float, *, positive: bool = False) -> float:
+    """Return a validated float; reject nonnumeric, nonfinite and invalid inputs."""
+    try:
+        number = real(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
+    if not math.isfinite(number) or number < 0 or (positive and number == 0):
         raise ValueError(f"{name} must be finite and nonnegative; positive if dimensional")
+    return number
 
 
 def evaluate_shell_loss(inputs: ShellInputs, metal_loss_mm: float) -> ShellLossResult:
@@ -63,14 +68,14 @@ def evaluate_shell_loss(inputs: ShellInputs, metal_loss_mm: float) -> ShellLossR
     The caller establishes applicability of the thin-shell approximation.
     An absent wall is rejected. Results supply no service decision.
     """
-    _number("pressure_mpa", inputs.pressure_mpa)
-    for name in ("inner_radius_mm", "nominal_thickness_mm"):
-        _number(name, getattr(inputs, name), positive=True)
-    _number("metal_loss_mm", metal_loss_mm)
-    remaining = inputs.nominal_thickness_mm - metal_loss_mm
+    pressure = _number("pressure_mpa", inputs.pressure_mpa)
+    radius = _number("inner_radius_mm", inputs.inner_radius_mm, positive=True)
+    nominal = _number("nominal_thickness_mm", inputs.nominal_thickness_mm, positive=True)
+    metal_loss_mm = _number("metal_loss_mm", metal_loss_mm)
+    remaining = nominal - metal_loss_mm
     if remaining <= 0:
         raise ValueError("metal loss consumes the whole wall")
-    hoop = inputs.pressure_mpa * inputs.inner_radius_mm / remaining
+    hoop = pressure * radius / remaining
     if not math.isfinite(hoop):
         raise ValueError("membrane stress is nonfinite for these inputs")
     return ShellLossResult(

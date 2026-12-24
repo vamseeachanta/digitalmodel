@@ -38,7 +38,9 @@ from digitalmodel.pipelay.moment_curvature import TubeSection, epp_moment
 __all__ = [
     "FibreSection",
     "masing_reverse_moment",
+    "residual_curvature_after_straightener",
     "straightener_curvature_for_zero_residual",
+    "straightener_sensitivity",
 ]
 
 
@@ -150,3 +152,49 @@ def straightener_curvature_for_zero_residual(
     # residual(kr) is the springback residual (sign of kr); residual(-kr) is
     # its negative, so the root lies between.
     return brentq(residual, -kr, kr, xtol=1e-14 * abs(kr), rtol=1e-12)
+
+
+def residual_curvature_after_straightener(
+    section: TubeSection, reel_curvature: float, straightener_curvature: float
+) -> float:
+    """Residual curvature (1/m) after reel bend, straightener bend and release.
+
+    The pipe is bent from straight to ``reel_curvature``, then to
+    ``straightener_curvature`` (the reverse moment from Masing's rule), and
+    released elastically. Release is elastic because the moment change is at
+    most ``M_p``, which is less than ``2 M_y`` for any tube.
+    """
+    kr = _finite("reel_curvature", reel_curvature)
+    ks = _finite("straightener_curvature", straightener_curvature)
+    ei = section.youngs_modulus_pa * section.second_moment_m4
+    return ks - masing_reverse_moment(section, kr, ks) / ei
+
+
+def straightener_sensitivity(
+    section: TubeSection,
+    reel_curvature: float,
+    straightener_curvatures: Iterable[float],
+) -> List[dict]:
+    """Residual curvature for each straightener setting.
+
+    ``equivalent_efficiency`` is ``1 - residual / reel_curvature``, the value
+    that ``workflow.run_reel_lay`` takes as the fixed input
+    ``straightener_efficiency``.
+    """
+    kr = _finite("reel_curvature", reel_curvature)
+    if kr == 0.0:
+        raise ValueError("reel_curvature must be non-zero")
+    rows = []
+    for ks in straightener_curvatures:
+        ks = _finite("straightener_curvature", ks)
+        res = residual_curvature_after_straightener(section, kr, ks)
+        rows.append(
+            {
+                "straightener_curvature_1_per_m": ks,
+                "residual_curvature_1_per_m": float(res),
+                "equivalent_efficiency": float(1.0 - res / kr),
+            }
+        )
+    if not rows:
+        raise ValueError("straightener_curvatures must not be empty")
+    return rows
