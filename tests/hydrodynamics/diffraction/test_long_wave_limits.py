@@ -81,7 +81,8 @@ class TestWavenumber:
         (1e160, math.inf, 1e300, 1e20),
     ])
     def test_omega_squared_outside_range_but_quotient_normal(self, omega, h, g, expected):
-        assert wavenumber(omega, h, g) == pytest.approx(expected, rel=1e-13)
+        # abs=0: the default abs=1e-12 would pass any value this small.
+        assert wavenumber(omega, h, g) == pytest.approx(expected, rel=1e-13, abs=0.0)
 
     def test_scaled_quotient_with_numpy_types(self):
         np = pytest.importorskip("numpy")
