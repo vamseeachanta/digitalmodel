@@ -1,0 +1,1770 @@
+{
+ "function": "digitalmodel.fatigue.weld_fatigue_quickcheck.weld_fatigue_quickcheck",
+ "edition": "DNV-RP-C203 (October 2011), values in digitalmodel.fatigue.c203_sn_tables",
+ "fixed": {
+  "n_design_cycles": 2000000.0,
+  "screen_floor_cycles": 10000.0,
+  "t_ref_mm": 25.0,
+  "design_life_years": 1.0,
+  "block_years": 1.0,
+  "allowable_damage": 1.0
+ },
+ "base_axes": {
+  "stress_range": [
+   1.0,
+   1.258925,
+   1.584893,
+   1.995262,
+   2.511886,
+   3.162278,
+   3.981072,
+   5.011872,
+   6.309573,
+   7.943282,
+   10.0,
+   12.589254,
+   15.848932,
+   19.952623,
+   25.118864,
+   31.622777,
+   39.810717,
+   50.118723,
+   63.095734,
+   79.432823,
+   100.0,
+   125.892541,
+   158.489319,
+   199.526231,
+   251.188643,
+   316.227766,
+   398.107171,
+   501.187234,
+   630.957344,
+   794.328235,
+   1000.0
+  ],
+  "thickness_mm": [
+   3,
+   6,
+   10,
+   16,
+   20,
+   25,
+   30,
+   40,
+   50,
+   60,
+   80,
+   100,
+   150,
+   200
+  ],
+  "scf": [
+   1.0,
+   1.25,
+   1.5,
+   2.0,
+   3.0,
+   4.0,
+   5.0
+  ]
+ },
+ "max_cells_per_class": 20000,
+ "cells": 276588,
+ "base_cells": 56252,
+ "violation_totals": {
+  "life non-increasing in stress range (air)": 60,
+  "life non-increasing in SCF (air)": 0,
+  "life non-increasing in thickness (air)": 0,
+  "life non-increasing in stress range (seawater with CP)": 60,
+  "life non-increasing in SCF (seawater with CP)": 0,
+  "life non-increasing in thickness (seawater with CP)": 0,
+  "life non-increasing in stress range (free corrosion)": 0,
+  "life non-increasing in SCF (free corrosion)": 0,
+  "life non-increasing in thickness (free corrosion)": 0,
+  "free corrosion not above seawater with CP": 17145,
+  "seawater with CP not above air": 12,
+  "free corrosion not above air": 12690,
+  "no NaN": 0
+ },
+ "violating_cells": 17397,
+ "build_wall_seconds": 402.10612289997516,
+ "lookup_timing": {
+  "points": 600,
+  "lookup_us": 361.36649995266146,
+  "direct_call_us": 7622.216499973244,
+  "trusted_points": 489,
+  "abs_error_log10_N_median": 0.004842528261800538,
+  "abs_error_log10_N_p99": 0.019846785331651517,
+  "abs_error_log10_N_max": 0.025940163015521378
+ },
+ "classes": {
+  "B1": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 33.276765800022986,
+    "violations": {
+     "life non-increasing in stress range (air)": 14,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 14,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 1526,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 1190,
+     "no NaN": 0
+    },
+    "violating_cells": 1582
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 102,
+     "thickness_mm": 15,
+     "scf": 13
+    },
+    "cells": 19890,
+    "refine_passes": 2,
+    "refine_capped": true,
+    "build_seconds": 147.76297549996525,
+    "file_bytes": {
+     "csv": 4715423,
+     "meta": 3446,
+     "parquet": 215093
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 15,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 15,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 8385,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 6150,
+     "no NaN": 0
+    },
+    "violating_cells": 8445,
+    "regions": {
+     "life non-increasing in stress range (air)": {
+      "count": 15,
+      "cells": 30,
+      "hot_spot_stress_mpa": [
+       106.96704527697293,
+       106.96704538393996
+      ],
+      "applied_stress_mpa": [
+       106.96704527697293,
+       106.96704538393996
+      ],
+      "thickness_mm": [
+       3.0,
+       200.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.000575806986483
+     },
+     "life non-increasing in stress range (seawater with CP)": {
+      "count": 15,
+      "cells": 30,
+      "hot_spot_stress_mpa": [
+       169.53134187715398,
+       169.53134204668532
+      ],
+      "applied_stress_mpa": [
+       169.53134187715398,
+       169.53134204668532
+      ],
+      "thickness_mm": [
+       3.0,
+       200.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0005758069864794
+     },
+     "free corrosion not above seawater with CP": {
+      "count": 8385,
+      "cells": 8385,
+      "hot_spot_stress_mpa": [
+       305.8427056905562,
+       5000.0
+      ],
+      "applied_stress_mpa": [
+       305.8427056905562,
+       5000.0
+      ],
+      "thickness_mm": [
+       3.0,
+       200.0
+      ],
+      "cells_refused_by_module": {
+       "air": 4935,
+       "cp": 5550,
+       "fc": 4575
+      },
+      "max_ratio": 16.518477051840748
+     },
+     "free corrosion not above air": {
+      "count": 6150,
+      "cells": 6150,
+      "hot_spot_stress_mpa": [
+       479.8591228371288,
+       5000.0
+      ],
+      "applied_stress_mpa": [
+       479.8591228371288,
+       5000.0
+      ],
+      "thickness_mm": [
+       3.0,
+       200.0
+      ],
+      "cells_refused_by_module": {
+       "air": 4935,
+       "cp": 5550,
+       "fc": 4575
+      },
+      "max_ratio": 10.422454415486422
+     }
+    }
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 106.96704538393996,
+    "knee_air_below": 106.96704527697293,
+    "pass_edge_air": 159.9530409457096,
+    "floor_air": 601.5199005290101,
+    "knee_cp": 169.53134204668532,
+    "knee_cp_below": 169.53134187715398,
+    "pass_edge_cp": 147.5686148724201,
+    "floor_cp": 536.1051756525973,
+    "pass_edge_fc": 110.91492795537523,
+    "floor_fc": 648.6344335482381
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 106.96704538393996,
+     "N_at_knee": 10000000.0,
+     "N_just_below": 9994245.243764017,
+     "rise_with_stress_pct": 0.05758069864829629
+    },
+    "cp": {
+     "knee_stress_mpa": 169.53134204668532,
+     "N_at_knee": 999999.9999999998,
+     "N_just_below": 999424.5243764049,
+     "rise_with_stress_pct": 0.05758069864794102
+    }
+   },
+   "thickness_exponent_k": 0.0
+  },
+  "B2": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 33.42158329999074,
+    "violations": {
+     "life non-increasing in stress range (air)": 14,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 14,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 1554,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 1218,
+     "no NaN": 0
+    },
+    "violating_cells": 1610
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 102,
+     "thickness_mm": 15,
+     "scf": 13
+    },
+    "cells": 19890,
+    "refine_passes": 2,
+    "refine_capped": true,
+    "build_seconds": 148.09168010001304,
+    "file_bytes": {
+     "csv": 4718033,
+     "meta": 3448,
+     "parquet": 215131
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 15,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 15,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 8760,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 6540,
+     "no NaN": 0
+    },
+    "violating_cells": 8820,
+    "regions": {
+     "life non-increasing in stress range (air)": {
+      "count": 15,
+      "cells": 30,
+      "hot_spot_stress_mpa": [
+       93.5944291013698,
+       93.59442919496422
+      ],
+      "applied_stress_mpa": [
+       93.5944291013698,
+       93.59442919496422
+      ],
+      "thickness_mm": [
+       3.0,
+       200.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0005758069864776
+     },
+     "life non-increasing in stress range (seawater with CP)": {
+      "count": 15,
+      "cells": 30,
+      "hot_spot_stress_mpa": [
+       148.33717353504537,
+       148.33717368338253
+      ],
+      "applied_stress_mpa": [
+       148.33717353504537,
+       148.33717368338253
+      ],
+      "thickness_mm": [
+       3.0,
+       200.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0005758069864796
+     },
+     "free corrosion not above seawater with CP": {
+      "count": 8760,
+      "cells": 8760,
+      "hot_spot_stress_mpa": [
+       265.1276400111863,
+       5000.0
+      ],
+      "applied_stress_mpa": [
+       265.1276400111863,
+       5000.0
+      ],
+      "thickness_mm": [
+       3.0,
+       200.0
+      ],
+      "cells_refused_by_module": {
+       "air": 5325,
+       "cp": 5925,
+       "fc": 4920
+      },
+      "max_ratio": 18.878609546270802
+     },
+     "free corrosion not above air": {
+      "count": 6540,
+      "cells": 6540,
+      "hot_spot_stress_mpa": [
+       419.8689468773566,
+       5000.0
+      ],
+      "applied_stress_mpa": [
+       419.8689468773566,
+       5000.0
+      ],
+      "thickness_mm": [
+       3.0,
+       200.0
+      ],
+      "cells_refused_by_module": {
+       "air": 5325,
+       "cp": 5925,
+       "fc": 4920
+      },
+      "max_ratio": 11.911597346793469
+     }
+    }
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 93.59442919496422,
+    "knee_air_below": 93.5944291013698,
+    "pass_edge_air": 139.95631562578555,
+    "floor_air": 526.3201534393047,
+    "knee_cp": 148.33717368338253,
+    "knee_cp_below": 148.33717353504537,
+    "pass_edge_cp": 129.12014374615376,
+    "floor_cp": 469.0833305114774,
+    "pass_edge_fc": 97.04876239147329,
+    "floor_fc": 567.5446054085471
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 93.59442919496422,
+     "N_at_knee": 9999999.999999998,
+     "N_just_below": 9994245.243764067,
+     "rise_with_stress_pct": 0.057580698647763384
+    },
+    "cp": {
+     "knee_stress_mpa": 148.33717368338253,
+     "N_at_knee": 1000000.0000000002,
+     "N_just_below": 999424.5243764052,
+     "rise_with_stress_pct": 0.057580698647963224
+    }
+   },
+   "thickness_exponent_k": 0.0
+  },
+  "C": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 34.75097039999673,
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 0
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 69,
+     "thickness_mm": 22,
+     "scf": 13
+    },
+    "cells": 19734,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "build_seconds": 155.65016359998845,
+    "file_bytes": {
+     "csv": 4714319,
+     "meta": 2842,
+     "parquet": 1029925
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 0,
+    "regions": {}
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 73.11390834834177,
+    "knee_air_below": 73.11390827522786,
+    "pass_edge_air": 125.02302464318898,
+    "floor_air": 731.139083483418,
+    "knee_cp": 115.87773561551262,
+    "knee_cp_below": 115.87773549963488,
+    "pass_edge_cp": 100.87742801356383,
+    "floor_cp": 537.856803697297,
+    "pass_edge_fc": 86.6941916338327,
+    "floor_fc": 506.99070827470445
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 73.11390834834177,
+     "N_at_knee": 10000000.000000004,
+     "N_just_below": 10000000.049999991,
+     "rise_with_stress_pct": -4.999998748367318e-07
+    },
+    "cp": {
+     "knee_stress_mpa": 115.87773561551262,
+     "N_at_knee": 999999.9999999999,
+     "N_just_below": 1000000.0050000001,
+     "rise_with_stress_pct": -5.00000019165725e-07
+    }
+   },
+   "thickness_exponent_k": 0.15
+  },
+  "C1": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 35.439723999996204,
+    "violations": {
+     "life non-increasing in stress range (air)": 6,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 6,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 24
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 69,
+     "thickness_mm": 22,
+     "scf": 13
+    },
+    "cells": 19734,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "build_seconds": 155.79457039997214,
+    "file_bytes": {
+     "csv": 4735385,
+     "meta": 2842,
+     "parquet": 1030714
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 6,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 6,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 24,
+    "regions": {
+     "life non-increasing in stress range (air)": {
+      "count": 6,
+      "cells": 12,
+      "hot_spot_stress_mpa": [
+       65.51388181164084,
+       65.51388187715472
+      ],
+      "applied_stress_mpa": [
+       65.51388181164084,
+       65.51388187715472
+      ],
+      "thickness_mm": [
+       3.0,
+       25.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0015362305236621
+     },
+     "life non-increasing in stress range (seawater with CP)": {
+      "count": 6,
+      "cells": 12,
+      "hot_spot_stress_mpa": [
+       103.83250529497151,
+       103.83250539880402
+      ],
+      "applied_stress_mpa": [
+       103.83250529497151,
+       103.83250539880402
+      ],
+      "thickness_mm": [
+       3.0,
+       25.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0015362305236604
+     }
+    }
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 65.51388187715472,
+    "knee_air_below": 65.51388181164084,
+    "pass_edge_air": 112.02716218335296,
+    "floor_air": 655.1388187715469,
+    "knee_cp": 103.83250539880402,
+    "knee_cp_below": 103.83250529497151,
+    "pass_edge_cp": 90.36369912340868,
+    "floor_cp": 481.9477976251271,
+    "pass_edge_fc": 77.68252523274039,
+    "floor_fc": 454.29016345940306
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 65.51388187715472,
+     "N_at_knee": 9999999.999999996,
+     "N_just_below": 9984661.258606099,
+     "rise_with_stress_pct": 0.1536230523662141
+    },
+    "cp": {
+     "knee_stress_mpa": 103.83250539880402,
+     "N_at_knee": 999999.9999999988,
+     "N_just_below": 998466.1258606107,
+     "rise_with_stress_pct": 0.15362305236603646
+    }
+   },
+   "thickness_exponent_k": 0.15
+  },
+  "C2": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 35.29558510001516,
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 0
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 69,
+     "thickness_mm": 22,
+     "scf": 13
+    },
+    "cells": 19734,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "build_seconds": 154.4397509000264,
+    "file_bytes": {
+     "csv": 4732565,
+     "meta": 2836,
+     "parquet": 1030591
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 0,
+    "regions": {}
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 58.47900841444809,
+    "knee_air_below": 58.47900835596908,
+    "pass_edge_air": 99.99769777421037,
+    "floor_air": 584.7900841444806,
+    "knee_cp": 92.68298233793489,
+    "knee_cp_below": 92.6829822452519,
+    "pass_edge_cp": 80.685222482254,
+    "floor_cp": 430.1962958856891,
+    "pass_edge_fc": 69.34098417888309,
+    "floor_fc": 405.5085354483839
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 58.47900841444809,
+     "N_at_knee": 9999999.999999996,
+     "N_just_below": 10000000.050000008,
+     "rise_with_stress_pct": -5.000001190857972e-07
+    },
+    "cp": {
+     "knee_stress_mpa": 92.68298233793489,
+     "N_at_knee": 1000000.0000000007,
+     "N_just_below": 1000000.005000004,
+     "rise_with_stress_pct": -5.000003189259417e-07
+    }
+   },
+   "thickness_exponent_k": 0.15
+  },
+  "D": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 34.636364199977834,
+    "violations": {
+     "life non-increasing in stress range (air)": 6,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 6,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 24
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 69,
+     "thickness_mm": 22,
+     "scf": 13
+    },
+    "cells": 19734,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "build_seconds": 156.22960839996813,
+    "file_bytes": {
+     "csv": 4714592,
+     "meta": 2838,
+     "parquet": 1022747
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 6,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 6,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 24,
+    "regions": {
+     "life non-increasing in stress range (air)": {
+      "count": 6,
+      "cells": 12,
+      "hot_spot_stress_mpa": [
+       52.64211540143458,
+       52.642115454076695
+      ],
+      "applied_stress_mpa": [
+       52.64211540143458,
+       52.642115454076695
+      ],
+      "thickness_mm": [
+       3.0,
+       25.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0015362305236595
+     },
+     "life non-increasing in stress range (seawater with CP)": {
+      "count": 6,
+      "cells": 12,
+      "hot_spot_stress_mpa": [
+       83.432130336486,
+       83.43213041991812
+      ],
+      "applied_stress_mpa": [
+       83.432130336486,
+       83.43213041991812
+      ],
+      "thickness_mm": [
+       3.0,
+       25.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0015362305236588
+     }
+    }
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 52.642115454076695,
+    "knee_air_below": 52.64211540143458,
+    "pass_edge_air": 90.01675120864878,
+    "floor_air": 526.4211545407672,
+    "knee_cp": 83.43213041991812,
+    "knee_cp_below": 83.432130336486,
+    "pass_edge_cp": 72.60959274298044,
+    "floor_cp": 387.2576449216169,
+    "pass_edge_fc": 62.419938261850255,
+    "floor_fc": 365.03401339160416
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 52.642115454076695,
+     "N_at_knee": 10000000.000000004,
+     "N_just_below": 9984661.258606132,
+     "rise_with_stress_pct": 0.15362305236594764
+    },
+    "cp": {
+     "knee_stress_mpa": 83.43213041991812,
+     "N_at_knee": 999999.9999999999,
+     "N_just_below": 998466.1258606134,
+     "rise_with_stress_pct": 0.15362305236588103
+    }
+   },
+   "thickness_exponent_k": 0.2
+  },
+  "E": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 35.4949476000038,
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 0
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 69,
+     "thickness_mm": 22,
+     "scf": 13
+    },
+    "cells": 19734,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "build_seconds": 155.95709079998778,
+    "file_bytes": {
+     "csv": 4713349,
+     "meta": 2841,
+     "parquet": 1020329
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 0,
+    "regions": {}
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 46.77351412871981,
+    "knee_air_below": 46.773514081946296,
+    "pass_edge_air": 79.98158410165354,
+    "floor_air": 467.73514128719813,
+    "knee_cp": 74.13102413009173,
+    "knee_cp_below": 74.13102405596071,
+    "pass_edge_cp": 64.53480481416995,
+    "floor_cp": 344.0857338265133,
+    "pass_edge_fc": 55.46129442217108,
+    "floor_fc": 324.339617349349
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 46.77351412871981,
+     "N_at_knee": 10000000.000000002,
+     "N_just_below": 10000000.05,
+     "rise_with_stress_pct": -4.999999858590343e-07
+    },
+    "cp": {
+     "knee_stress_mpa": 74.13102413009173,
+     "N_at_knee": 999999.9999999994,
+     "N_just_below": 1000000.0050000005,
+     "rise_with_stress_pct": -5.00000107983567e-07
+    }
+   },
+   "thickness_exponent_k": 0.2
+  },
+  "F": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 27.01408780005295,
+    "violations": {
+     "life non-increasing in stress range (air)": 6,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 6,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 24
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 69,
+     "thickness_mm": 22,
+     "scf": 13
+    },
+    "cells": 19734,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "build_seconds": 161.58610789995873,
+    "file_bytes": {
+     "csv": 4715294,
+     "meta": 2840,
+     "parquet": 1020147
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 6,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 6,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 24,
+    "regions": {
+     "life non-increasing in stress range (air)": {
+      "count": 6,
+      "cells": 12,
+      "hot_spot_stress_mpa": [
+       41.52726534726522,
+       41.527265388792486
+      ],
+      "applied_stress_mpa": [
+       41.52726534726522,
+       41.527265388792486
+      ],
+      "thickness_mm": [
+       3.0,
+       25.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.001536230523664
+     },
+     "life non-increasing in stress range (seawater with CP)": {
+      "count": 6,
+      "cells": 12,
+      "hot_spot_stress_mpa": [
+       65.81628015040694,
+       65.81628021622322
+      ],
+      "applied_stress_mpa": [
+       65.81628015040694,
+       65.81628021622322
+      ],
+      "thickness_mm": [
+       3.0,
+       25.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0015362305236628
+     }
+    }
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 41.527265388792486,
+    "knee_air_below": 41.52726534726522,
+    "pass_edge_air": 71.01062494609486,
+    "floor_air": 415.27265388792506,
+    "knee_cp": 65.81628021622322,
+    "knee_cp_below": 65.81628015040694,
+    "pass_edge_cp": 57.278811871462885,
+    "floor_cp": 305.49211132155125,
+    "pass_edge_fc": 49.24059983898612,
+    "floor_fc": 287.960774738874
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 41.527265388792486,
+     "N_at_knee": 10000000.000000004,
+     "N_just_below": 9984661.25860609,
+     "rise_with_stress_pct": 0.15362305236639173
+    },
+    "cp": {
+     "knee_stress_mpa": 65.81628021622322,
+     "N_at_knee": 999999.9999999999,
+     "N_just_below": 998466.1258606095,
+     "rise_with_stress_pct": 0.1536230523662807
+    }
+   },
+   "thickness_exponent_k": 0.25
+  },
+  "F1": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 27.182693200011272,
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 6,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 6
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 69,
+     "thickness_mm": 22,
+     "scf": 13
+    },
+    "cells": 19734,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "build_seconds": 156.75431869999738,
+    "file_bytes": {
+     "csv": 4735070,
+     "meta": 2841,
+     "parquet": 1020927
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 6,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 6,
+    "regions": {
+     "seawater with CP not above air": {
+      "count": 6,
+      "cells": 6,
+      "hot_spot_stress_mpa": [
+       36.84116315316318,
+       36.84116315316318
+      ],
+      "applied_stress_mpa": [
+       36.84116315316318,
+       36.84116315316318
+      ],
+      "thickness_mm": [
+       3.0,
+       25.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0007678229896013
+     }
+    }
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 36.84116315316318,
+    "knee_air_below": 36.841163116322015,
+    "pass_edge_air": 62.99750283950083,
+    "floor_air": 368.4116315316316,
+    "knee_cp": 58.389308683797495,
+    "knee_cp_below": 58.38930862540819,
+    "pass_edge_cp": 50.83864898722152,
+    "floor_cp": 271.01916318908417,
+    "pass_edge_fc": 43.68409418351196,
+    "floor_fc": 255.46613254070104
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 36.84116315316318,
+     "N_at_knee": 9999999.999999994,
+     "N_just_below": 10007678.2799344,
+     "rise_with_stress_pct": -0.07672388859463197
+    },
+    "cp": {
+     "knee_stress_mpa": 58.389308683797495,
+     "N_at_knee": 1000000.0000000007,
+     "N_just_below": 1000767.8279934428,
+     "rise_with_stress_pct": -0.0767238885947763
+    }
+   },
+   "thickness_exponent_k": 0.25
+  },
+  "F3": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 25.348451599944383,
+    "violations": {
+     "life non-increasing in stress range (air)": 6,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 6,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 24
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 69,
+     "thickness_mm": 22,
+     "scf": 13
+    },
+    "cells": 19734,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "build_seconds": 141.39789120003115,
+    "file_bytes": {
+     "csv": 4735940,
+     "meta": 2847,
+     "parquet": 1020941
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 6,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 6,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 24,
+    "regions": {
+     "life non-increasing in stress range (air)": {
+      "count": 6,
+      "cells": 12,
+      "hot_spot_stress_mpa": [
+       32.759203426220544,
+       32.75920345897975
+      ],
+      "applied_stress_mpa": [
+       32.759203426220544,
+       32.75920345897975
+      ],
+      "thickness_mm": [
+       3.0,
+       25.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0015362305236577
+     },
+     "life non-increasing in stress range (seawater with CP)": {
+      "count": 6,
+      "cells": 12,
+      "hot_spot_stress_mpa": [
+       51.919838500665776,
+       51.91983855258561
+      ],
+      "applied_stress_mpa": [
+       51.919838500665776,
+       51.91983855258561
+      ],
+      "thickness_mm": [
+       3.0,
+       25.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.001536230523663
+     }
+    }
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 32.75920345897975,
+    "knee_air_below": 32.759203426220544,
+    "pass_edge_air": 56.0174499471434,
+    "floor_air": 327.5920345897973,
+    "knee_cp": 51.91983855258561,
+    "knee_cp_below": 51.919838500665776,
+    "pass_edge_cp": 45.184970269973284,
+    "floor_cp": 240.99054286865956,
+    "pass_edge_fc": 38.81414298928198,
+    "floor_fc": 226.98648518838212
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 32.75920345897975,
+     "N_at_knee": 9999999.999999994,
+     "N_just_below": 9984661.258606141,
+     "rise_with_stress_pct": 0.15362305236577
+    },
+    "cp": {
+     "knee_stress_mpa": 51.91983855258561,
+     "N_at_knee": 1000000.0,
+     "N_just_below": 998466.1258606093,
+     "rise_with_stress_pct": 0.15362305236630291
+    }
+   },
+   "thickness_exponent_k": 0.25
+  },
+  "G": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 25.51442920003319,
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 0
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 69,
+     "thickness_mm": 22,
+     "scf": 13
+    },
+    "cells": 19734,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "build_seconds": 140.28909399994882,
+    "file_bytes": {
+     "csv": 4717136,
+     "meta": 2841,
+     "parquet": 1021841
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 0,
+    "regions": {}
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 29.241523778433354,
+    "knee_air_below": 29.24152374919183,
+    "pass_edge_air": 50.0023023052957,
+    "floor_air": 292.4152377843334,
+    "knee_cp": 46.34469197362877,
+    "knee_cp_below": 46.34469192728408,
+    "pass_edge_cp": 40.34539770342792,
+    "floor_cp": 215.1130047620191,
+    "pass_edge_fc": 34.67288677873382,
+    "floor_fc": 202.76827195212817
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 29.241523778433354,
+     "N_at_knee": 9999999.999999993,
+     "N_just_below": 10000000.050000003,
+     "rise_with_stress_pct": -5.000000968813367e-07
+    },
+    "cp": {
+     "knee_stress_mpa": 46.34469197362877,
+     "N_at_knee": 1000000.0000000006,
+     "N_just_below": 1000000.0050000031,
+     "rise_with_stress_pct": -5.000002523125602e-07
+    }
+   },
+   "thickness_exponent_k": 0.25
+  },
+  "W1": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 25.381162700010464,
+    "violations": {
+     "life non-increasing in stress range (air)": 6,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 6,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 24
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 69,
+     "thickness_mm": 22,
+     "scf": 13
+    },
+    "cells": 19734,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "build_seconds": 140.36744950001594,
+    "file_bytes": {
+     "csv": 4738757,
+     "meta": 2846,
+     "parquet": 1021934
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 6,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 6,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 24,
+    "regions": {
+     "life non-increasing in stress range (air)": {
+      "count": 6,
+      "cells": 12,
+      "hot_spot_stress_mpa": [
+       26.322875694960768,
+       26.322875721283644
+      ],
+      "applied_stress_mpa": [
+       26.322875694960768,
+       26.322875721283644
+      ],
+      "thickness_mm": [
+       3.0,
+       25.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0015362305236555
+     },
+     "life non-increasing in stress range (seawater with CP)": {
+      "count": 6,
+      "cells": 12,
+      "hot_spot_stress_mpa": [
+       41.71894649494348,
+       41.71894653666243
+      ],
+      "applied_stress_mpa": [
+       41.71894649494348,
+       41.71894653666243
+      ],
+      "thickness_mm": [
+       3.0,
+       25.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0015362305236615
+     }
+    }
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 26.322875721283644,
+    "knee_air_below": 26.322875694960768,
+    "pass_edge_air": 45.011484330755046,
+    "floor_air": 263.22875721283657,
+    "knee_cp": 41.71894653666243,
+    "knee_cp_below": 41.71894649494348,
+    "pass_edge_cp": 36.30730394210404,
+    "floor_cp": 193.64219639466089,
+    "pass_edge_fc": 31.21212480205602,
+    "floor_fc": 182.52961313705106
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 26.322875721283644,
+     "N_at_knee": 10000000.000000006,
+     "N_just_below": 9984661.258606175,
+     "rise_with_stress_pct": 0.15362305236554796
+    },
+    "cp": {
+     "knee_stress_mpa": 41.71894653666243,
+     "N_at_knee": 999999.9999999995,
+     "N_just_below": 998466.1258606105,
+     "rise_with_stress_pct": 0.15362305236614748
+    }
+   },
+   "thickness_exponent_k": 0.25
+  },
+  "W2": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 25.286970200017095,
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 0
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 69,
+     "thickness_mm": 22,
+     "scf": 13
+    },
+    "cells": 19734,
+    "refine_passes": 2,
+    "refine_capped": true,
+    "build_seconds": 139.56819389999146,
+    "file_bytes": {
+     "csv": 4739403,
+     "meta": 2850,
+     "parquet": 1022463
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 0,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 0,
+    "regions": {}
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 23.388372386593538,
+    "knee_air_below": 23.388372363205168,
+    "pass_edge_air": 39.99355421299241,
+    "floor_air": 233.88372386593537,
+    "knee_cp": 37.068072178257616,
+    "knee_cp_below": 37.068072141189546,
+    "pass_edge_cp": 32.26963111508355,
+    "floor_cp": 172.0547499061531,
+    "pass_edge_fc": 27.73256256561164,
+    "floor_fc": 162.18100973589316
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 23.388372386593538,
+     "N_at_knee": 9999999.999999998,
+     "N_just_below": 10000000.050000032,
+     "rise_with_stress_pct": -5.000003411304021e-07
+    },
+    "cp": {
+     "knee_stress_mpa": 37.068072178257616,
+     "N_at_knee": 1000000.0000000005,
+     "N_just_below": 1000000.0049999992,
+     "rise_with_stress_pct": -4.999998748367318e-07
+    }
+   },
+   "thickness_exponent_k": 0.25
+  },
+  "W3": {
+   "base_grid": {
+    "axes": {
+     "stress_range": 41,
+     "thickness_mm": 14,
+     "scf": 7
+    },
+    "cells": 4018,
+    "build_seconds": 26.153289399982896,
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 6,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 6
+   },
+   "refined_grid": {
+    "axes": {
+     "stress_range": 69,
+     "thickness_mm": 22,
+     "scf": 13
+    },
+    "cells": 19734,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "build_seconds": 139.97777910000877,
+    "file_bytes": {
+     "csv": 4741603,
+     "meta": 2851,
+     "parquet": 1017324
+    },
+    "violations": {
+     "life non-increasing in stress range (air)": 0,
+     "life non-increasing in SCF (air)": 0,
+     "life non-increasing in thickness (air)": 0,
+     "life non-increasing in stress range (seawater with CP)": 0,
+     "life non-increasing in SCF (seawater with CP)": 0,
+     "life non-increasing in thickness (seawater with CP)": 0,
+     "life non-increasing in stress range (free corrosion)": 0,
+     "life non-increasing in SCF (free corrosion)": 0,
+     "life non-increasing in thickness (free corrosion)": 0,
+     "free corrosion not above seawater with CP": 0,
+     "seawater with CP not above air": 6,
+     "free corrosion not above air": 0,
+     "no NaN": 0
+    },
+    "violating_cells": 6,
+    "regions": {
+     "seawater with CP not above air": {
+      "count": 6,
+      "cells": 6,
+      "hot_spot_stress_mpa": [
+       21.05393769217552,
+       21.05393769217552
+      ],
+      "applied_stress_mpa": [
+       21.05393769217552,
+       21.05393769217552
+      ],
+      "thickness_mm": [
+       3.0,
+       25.0
+      ],
+      "cells_refused_by_module": {
+       "air": 0,
+       "cp": 0,
+       "fc": 0
+      },
+      "max_ratio": 1.0007678229895993
+     }
+    }
+   },
+   "boundary_probes_mpa": {
+    "knee_air": 21.05393769217552,
+    "knee_air_below": 21.053937671121584,
+    "pass_edge_air": 36.001727036450035,
+    "floor_air": 210.53937692175532,
+    "knee_cp": 33.368242522829426,
+    "knee_cp_below": 33.36824248946118,
+    "pass_edge_cp": 29.053201813456955,
+    "floor_cp": 154.88166189124811,
+    "pass_edge_fc": 24.964526588238872,
+    "floor_fc": 145.99343714019435
+   },
+   "knee_steps": {
+    "air": {
+     "knee_stress_mpa": 21.05393769217552,
+     "N_at_knee": 10000000.000000007,
+     "N_just_below": 10007678.279934388,
+     "rise_with_stress_pct": -0.07672388859437662
+    },
+    "cp": {
+     "knee_stress_mpa": 33.368242522829426,
+     "N_at_knee": 1000000.0,
+     "N_just_below": 1000767.8279934396,
+     "rise_with_stress_pct": -0.07672388859453205
+    }
+   },
+   "thickness_exponent_k": 0.25
+  }
+ }
+}

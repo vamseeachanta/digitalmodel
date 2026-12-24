@@ -1,0 +1,412 @@
+# Multi-source check of unconfirmed code provisions, part 5: process piping,
+# thermal, water pipelines, galvanic corrosion, production chemistry, and the
+# production and economics modules. Observed 23 Dec 2026.
+#
+# One row per provision that the source files, basis records or docs in this
+# scope mark unconfirmed, assumed, "edition not checked", NOT_EVALUATED,
+# UNVERIFIED, "not verified" or "to be confirmed". Format as part 1
+# (code-provision-source-check-structural-fatigue-cp.yaml, #6060) and part 2
+# (code-provision-source-check-pipelines-risers-hydro-mooring.yaml, #6071).
+#
+# Out of scope here, because parts 1 and 2 cover them: the
+# corrosion_allowance register (all 16 "to verify" rows are in part 1),
+# cathodic protection, NORSOK M-506 and CO2 corrosion in
+# cathodic_protection/corrosion_rate.py (part 1, #5789; open PRs #5897 and
+# #6101), and pipelines and risers. src/digitalmodel/citations/edition_evidence.yaml
+# has no record in this scope, so no edition record is changed.
+#
+# Rules followed: public sources only (standards bodies' catalogue pages and
+# free publications; regulators and public utilities; government databases;
+# universities; publishers; manufacturers, counted as weak). No unofficial
+# copy of a standard was used: copies on supplier and document-sharing sites
+# were skipped. Values and locators only; no text of a standard is
+# reproduced. No number in the code is changed here: where sources disagree,
+# an issue holds the evidence.
+#
+# verdict
+#   confirmed  two or more independent public sources agree with the value,
+#              and with the clause and edition where the code states them
+#   issue      public sources disagree with the value; the issue named in
+#              ``issue`` holds the evidence
+#   assumed    not confirmed by two public sources; ``tried`` says what was
+#              searched or fetched, and ``finding`` records any disagreement
+# year: null where the source prints no date.
+# kind (of each source): standards-body, regulator, government, utility,
+#   publisher, peer-reviewed, university, software-publisher, manufacturer
+#
+# A published range that contains the code's value counts as agreement with a
+# "typical" value. A source that gives a different single value is not
+# counted, and the row says so. A source counts only where it gives the
+# value for the material, temperature and basis the code states. Two
+# databases of one lineage (phreeqc.dat and wateq4f.dat, USGS PHREEQC FAQ
+# p. 17) count as one source. Where the code anchors a polynomial at
+# 77 degF, 14.7 psia and zero ionic strength, ``checks`` evaluates the code's
+# own coefficients there.
+#
+# checks (optional, per row): arithmetic behind a finding, as an expression in
+# sqrt, log (natural), log10, min, max and numbers only, and the value it
+# gives, to the decimals written (a trailing zero counts). tests/citations/test_provision_source_check_part5.py
+# recomputes every check and the verdict counts in ``meta``.
+
+meta:
+  observed_on: "2026-12-23"
+  scope: process piping, thermal, water pipelines, galvanic corrosion, production chemistry, production engineering, economics
+  part: 5
+  counts: {provisions: 34, confirmed: 7, issue: 2, assumed: 25}
+
+provisions:
+  # ------------------------------------------------------------ process piping
+  - id: pp.b31_3.hydro_ratio_cap
+    file: src/digitalmodel/process_piping/pressure.py
+    provision: "hydrotest target 1.5 P St/S without the 6.5 St/S cap of B31.3-2012 345.4.2; its removal in the 2024 edition is assumed (basis/wikis/asme-b31-3.md)"
+    verdict: assumed
+    finding: "Not confirmed from a public source, and not contradicted. Leaving the cap out does not lower the target pressure, as the docstring says."
+    sources: []
+    tried: "three searches for the 345.4.2 change notes of the 2014 to 2024 editions; two blogs state a 6.5 cap without naming the edition (not usable); copies of the 2018, 2020 and 2024 editions on supplier sites were skipped as unofficial; the ANSI preview pages return 403; the ASME 2020 and 2022 tables of contents do not go down to 345.4.2"
+  - id: pp.b31_1.wall_equation
+    file: src/digitalmodel/process_piping/b31_wall_thickness.py
+    provision: "ASME B31.1 (edition not checked): tm = P D / (2 (S E W + P y)) + A, and S refused above SMTS/3.5"
+    verdict: assumed
+    sources:
+      - {title: "ASME B31.1-2022 Power Piping, table of contents", publisher: ASME, year: 2022, url: "https://asme.org/getmedia/23f87c07-13fa-4fd6-a24d-9ab09cc05012/b31-1_2022_toc.pdf", locator: "contents pages only", value: "edition exists; paragraph 104.1.2 and the stress basis not shown", kind: standards-body}
+    tried: "the ANSI preview pages return 403; no regulator text quotes the B31.1 equation; searches found only forum threads and supplier copies (skipped)"
+  - id: pp.b31_4.wall_equation
+    file: src/digitalmodel/process_piping/b31_wall_thickness.py
+    provision: "ASME B31.4 (edition not checked): t = P D / (2 S), S = F E SMYS; tn = t + A"
+    verdict: assumed
+    finding: "The regulator's design formula has the same form: 49 CFR 195.106(a) gives P = (2 S t / D) x E x F with S the SMYS, so t = P D / (2 F E SMYS). That is one public source, and it is the regulation, not the B31.4 text; the B31.4 paragraph and edition stay unconfirmed."
+    sources:
+      - {title: "49 CFR 195.106 Internal design pressure", publisher: "eCFR (PHMSA)", year: 2026, url: "https://www.ecfr.gov/current/title-49/subtitle-B/chapter-I/subchapter-D/part-195/subpart-C/section-195.106", locator: "195.106(a)", value: "P = (2St/D) x E x F", kind: regulator}
+    tried: "B31.4 text and previews not public (ANSI preview 403); part 1 row corrosion.b314.ca.treatment found the 2016 and 2022 tables of contents only"
+  - id: pp.b31_4.max_design_factor
+    file: src/digitalmodel/process_piping/b31_wall_thickness.py
+    provision: "B31_4_MAX_DESIGN_FACTOR 0.72 (a refusal limit on the caller's F)"
+    verdict: assumed
+    finding: "49 CFR 195.106(a) sets F = 0.72, and 0.60 for platform pipe including risers and 0.54 for cold-expanded pipe later heated; 0.72 is the largest. One regulator source; the B31.4 value is not public. Same finding as part 1 row corrosion.b314.design_factor."
+    sources:
+      - {title: "49 CFR 195.106 Internal design pressure", publisher: "eCFR (PHMSA)", year: 2026, url: "https://www.ecfr.gov/current/title-49/subtitle-B/chapter-I/subchapter-D/part-195/subpart-C/section-195.106", locator: "195.106(a), definition of F", value: "0.72; 0.60 platform pipe incl. risers; 0.54 cold-expanded then heated", kind: regulator}
+    tried: "as pp.b31_4.wall_equation"
+  - id: pp.b31_8.design_formula
+    file: src/digitalmodel/process_piping/b31_wall_thickness.py
+    provision: "ASME B31.8 (edition not checked): P = (2 S t / D) F E T, here solved as t = P D / (2 SMYS F E T)"
+    verdict: confirmed
+    confirmed_scope: "formula form only; the B31.8 paragraph number and edition stay unchecked"
+    finding: "Both regulators print the same formula with S the SMYS and t the nominal wall. 30 CFR 250.1002 cites the older B31.8 numbering 841.121, so it confirms the form but not the current paragraph."
+    sources:
+      - {title: "49 CFR 192.105 Design formula for steel pipe", publisher: "eCFR (PHMSA)", year: 2026, url: "https://www.ecfr.gov/current/title-49/subtitle-B/chapter-I/subchapter-D/part-192/subpart-C/section-192.105", locator: "192.105(a)", value: "P = (2St/D) x F x E x T", kind: regulator}
+      - {title: "30 CFR 250.1002 Design requirements for DOI pipelines", publisher: "eCFR (BSEE)", year: 2026, url: "https://www.ecfr.gov/current/title-30/chapter-II/subchapter-B/part-250/subpart-J/section-250.1002", locator: "250.1002(a), formula 1 and its definitions (S, D, t, F, E, T)", value: "same terms; limitations per ANSI B31.8 section 841.121", kind: regulator}
+  - id: pp.b31_8.max_design_factor
+    file: src/digitalmodel/process_piping/b31_wall_thickness.py
+    provision: "B31_8_MAX_DESIGN_FACTOR 0.80 (a refusal limit on the caller's F)"
+    verdict: assumed
+    finding: "The regulator's basic factor for Class 1 is 0.72 (49 CFR 192.111(a)). 0.80 appears only as the alternative design factor for Class 1 under the alternative-MAOP rule (192.620(a)). The B31.8 Class 1 Division 1 value of 0.80 was seen only in a blog (not usable). As an upper refusal limit 0.80 is not contradicted; the B31.8 basis is one source short."
+    sources:
+      - {title: "49 CFR 192.620 Alternative maximum allowable operating pressure", publisher: "eCFR (PHMSA)", year: 2026, url: "https://www.ecfr.gov/current/title-49/subtitle-B/chapter-I/subchapter-D/part-192/subpart-L/section-192.620", locator: "192.620(a), alternative design factor table", value: "Class 1 0.80, Class 2 0.67, Class 3 0.56", kind: regulator}
+      - {title: "49 CFR 192.111 Design factor (F) for steel pipe", publisher: "eCFR (PHMSA)", year: 2026, url: "https://www.ecfr.gov/current/title-49/subtitle-B/chapter-I/subchapter-D/part-192/subpart-C/section-192.111", locator: "192.111(a) table", value: "Class 1 0.72, 2 0.60, 3 0.50, 4 0.40 (lower than the code's limit)", kind: regulator}
+    tried: "B31.8 previews return 403; a 2003 B31.8 copy on a public-resource mirror was skipped as unofficial"
+  - id: pp.b16_5.min_to_100_row
+    file: src/digitalmodel/process_piping/basis/wikis/asme-b16-5.md
+    provision: "the 'Min. to 100 F' lowest row of editions after 2013, applied as read from public reports"
+    verdict: assumed
+    sources:
+      - {title: "ASME B16.5-2020, front matter", publisher: ASME, year: 2020, url: "https://asme.org/getmedia/5cc627a0-d379-4186-89b4-4f552381a98f/b16-5_pipe-flanges-and-flanged-fittings-2020.pdf", locator: "8 pages, contents only", value: "Summary of Changes listed at p. xiii but not included", kind: standards-body}
+    tried: "search for the 2017 and 2020 change summaries; the ASME news item on the 2017 revision names table alignment but not the row label; a 2013 copy on a personal site and 2017 copies on sharing sites were skipped as unofficial"
+  - id: pp.pipe_flow.gas_switch_10pct
+    file: src/digitalmodel/process_piping/basis/wikis/pipe-flow.md
+    provision: "10 % pressure-drop threshold for switching gas lines to the integrated isothermal method"
+    verdict: assumed
+    finding: "Recorded as a project screening policy; it is not a code provision, and no public source is claimed."
+    sources: []
+    tried: "not searched: the record names it as policy"
+
+  # ------------------------------------------------------------ water pipelines
+  - id: water.fluid.bulk_modulus
+    file: src/digitalmodel/water_pipelines/rising_main.py
+    provision: "WATER_20C bulk modulus 2.19 GPa (Wylie & Streeter 1993, assumed)"
+    verdict: confirmed
+    finding: "NIST (IAPWS-95) at 20 degC and 1 atm gives density 998.207 kg/m3 and sound speed 1482.35 m/s, so the adiabatic modulus rho c^2 is 2.193 GPa; the isothermal modulus is 2.179 GPa. HAMMER gives 2.19 GPa. The PPI paper's 300,000 psi (2.07 GPa) at 73 degF is a rounded US design value and is not counted. The same NIST row gives nu = 1.0034e-6 m2/s, matching the code's 1.004e-6."
+    checks:
+      - {what: "adiabatic bulk modulus rho c^2, GPa", expr: "998.207*1482.35**2/1e9", value: 2.1934}
+      - {what: "isothermal bulk modulus, rho c^2 Cv/Cp, GPa", expr: "998.207*1482.35**2/1e9*4.15668/4.18405", value: 2.1791}
+      - {what: "kinematic viscosity, 1e-6 m2/s", expr: "1001.60e-6/998.207*1e6", value: 1.0034}
+    sources:
+      - {title: "NIST Chemistry WebBook, thermophysical properties of water, isotherm 20 degC (IAPWS-95)", publisher: NIST, year: 2026, url: "https://webbook.nist.gov/cgi/fluid.cgi?T=20&PLow=0.101325&PHigh=0.101325&PInc=&Digits=6&ID=C7732185&Action=Load&Type=IsoTherm&TUnit=C&PUnit=MPa&DUnit=kg%2Fm3&HUnit=kJ%2Fkg&WUnit=m%2Fs&VisUnit=uPa*s&STUnit=N%2Fm&RefState=DEF", locator: "row at 0.101325 MPa", value: "998.207 kg/m3; 1482.35 m/s; Cv 4.15668, Cp 4.18405 J/(g K); 1001.60 uPa s", kind: government}
+      - {title: "Bentley HAMMER CONNECT Edition Help, Celerity and Pipe Elasticity", publisher: Bentley Systems, year: 2026, url: "https://docs.bentley.com/LiveContent/web/Bentley%20HAMMER%20SS6-v1/en/GUID-860F7792-1873-46A7-A07D-06FB40F62D8B.html", locator: "Table 14-3, fresh water at 20 degC", value: "2.19 GPa", kind: software-publisher}
+  - id: water.material.steel
+    file: src/digitalmodel/water_pipelines/rising_main.py
+    provision: "MATERIALS steel: E 207 GPa, Poisson 0.30 (assumed; 30e6 psi as used in AWWA M11)"
+    verdict: confirmed
+    finding: "Both sources give 207 GPa and 0.30 (the utility gives 200 to 207 GPa). 30e6 psi is 206.8 GPa. AWWA M11 itself was not read: the AWWA sample and the ANSI preview did not download."
+    checks:
+      - {what: "30e6 psi in GPa", expr: "30e6*6894.757/1e9", value: 206.84}
+    sources:
+      - {title: "Bentley HAMMER CONNECT Edition Help, Celerity and Pipe Elasticity", publisher: Bentley Systems, year: 2026, url: "https://docs.bentley.com/LiveContent/web/Bentley%20HAMMER%20SS6-v1/en/GUID-860F7792-1873-46A7-A07D-06FB40F62D8B.html", locator: "Table 14-2, steel", value: "207 GPa; 0.30", kind: software-publisher}
+      - {title: "Transient Analysis guideline, D0002125 version 1", publisher: Sydney Water, year: 2022, url: "https://www.sydneywater.com.au/content/dam/sydneywater/documents/transient-analysis-guideline.pdf#page=14", locator: "Table 1, p. 14 (cites AWWA M32, 2017)", value: "mild steel 200-207 GPa; 0.30", kind: utility}
+  - id: water.material.ductile_iron_modulus
+    file: src/digitalmodel/water_pipelines/rising_main.py
+    provision: "MATERIALS ductile_iron: E 170 GPa (assumed; typical value for EN 545 pipe)"
+    verdict: issue
+    issue: "#6182"
+    finding: "Both sources give 172 GPa; no public source for 170 GPa under EN 545 was found. Effect on wave speed is 0.2 % at D/e = 300/7."
+    checks:
+      - {what: "wave speed at 170 GPa, anchored, D/e 300/7, m/s", expr: "sqrt(2.19e9/998.2/(1+(1-0.28**2)*2.19e9*(300/7)/170e9))", value: 1205.9}
+      - {what: "wave speed at 172 GPa, m/s", expr: "sqrt(2.19e9/998.2/(1+(1-0.28**2)*2.19e9*(300/7)/172e9))", value: 1208.2}
+    sources:
+      - {title: "Bentley HAMMER CONNECT Edition Help, Celerity and Pipe Elasticity", publisher: Bentley Systems, year: 2026, url: "https://docs.bentley.com/LiveContent/web/Bentley%20HAMMER%20SS6-v1/en/GUID-860F7792-1873-46A7-A07D-06FB40F62D8B.html", locator: "Table 14-2, ductile iron", value: "172 GPa", kind: software-publisher}
+      - {title: "Transient Analysis guideline, D0002125 version 1", publisher: Sydney Water, year: 2022, url: "https://www.sydneywater.com.au/content/dam/sydneywater/documents/transient-analysis-guideline.pdf#page=14", locator: "Table 1, p. 14", value: "172 GPa", kind: utility}
+    tried: "search for EN 545 elastic constants: only catalogue pages of the standard and a sharing-site compilation (skipped)"
+  - id: water.material.ductile_iron_poisson
+    file: src/digitalmodel/water_pipelines/rising_main.py
+    provision: "MATERIALS ductile_iron: Poisson 0.28 (assumed)"
+    verdict: confirmed
+    sources:
+      - {title: "Bentley HAMMER CONNECT Edition Help, Celerity and Pipe Elasticity", publisher: Bentley Systems, year: 2026, url: "https://docs.bentley.com/LiveContent/web/Bentley%20HAMMER%20SS6-v1/en/GUID-860F7792-1873-46A7-A07D-06FB40F62D8B.html", locator: "Table 14-2, ductile iron", value: "0.28", kind: software-publisher}
+      - {title: "Transient Analysis guideline, D0002125 version 1", publisher: Sydney Water, year: 2022, url: "https://www.sydneywater.com.au/content/dam/sydneywater/documents/transient-analysis-guideline.pdf#page=14", locator: "Table 1, p. 14", value: "0.28-0.30", kind: utility}
+  - id: water.material.pvc_modulus
+    file: src/digitalmodel/water_pipelines/rising_main.py
+    provision: "MATERIALS pvc: E 3.0 GPa (assumed; typical short-term PVC-U value)"
+    verdict: confirmed
+    confirmed_scope: "short-term PVC-U value (ISO 527); the North American design value is 2.76 GPa"
+    finding: "Two manufacturers give 3000 MPa short-term, and the utility's range 2.40 to 3.50 GPa contains it. Other sources differ: HAMMER gives 3.3 GPa at 20 degC, and PPI uses 400,000 psi (2.76 GPa) for PVC."
+    checks:
+      - {what: "400,000 psi in GPa", expr: "400000*6894.757/1e9", value: 2.758}
+    sources:
+      - {title: "Uponor PVC sewer pipes datasheet", publisher: Uponor, year: null, url: "https://brandportal.uponor.com/asset/04c01537-9e9e-4986-82f8-b8108b61c88e/Uponor_PVC_sewer_pipes_datasheet_EN.pdf#page=3", locator: "material properties, p. 3", value: "short-term modulus 3000 MPa (ISO 527-2); long-term 1000 MPa", kind: manufacturer}
+      - {title: "U-PVC and O-PVC technical catalogue", publisher: Wavin, year: null, url: "https://mediahub.wavin.com/m/5f1cb8b739f30d7b/original/U-PVC-O-PVC-TECHNICAL-CATALOGUE.pdf#page=7", locator: "technical data for PVC pipes, p. 7", value: "modulus of elasticity 3000 MPa (ISO 527, 1 mm/min)", kind: manufacturer}
+      - {title: "Transient Analysis guideline, D0002125 version 1", publisher: Sydney Water, year: 2022, url: "https://www.sydneywater.com.au/content/dam/sydneywater/documents/transient-analysis-guideline.pdf#page=14", locator: "Table 1, p. 14", value: "uPVC 2.40-3.50 GPa", kind: utility}
+  - id: water.material.pvc_poisson
+    file: src/digitalmodel/water_pipelines/rising_main.py
+    provision: "MATERIALS pvc: Poisson 0.38 (assumed)"
+    verdict: issue
+    issue: "#6182"
+    finding: "Both sources give 0.45 to 0.46. With the pipe anchored throughout (c1 = 1 - nu^2), E 3.0 GPa and D/e 16, 0.38 gives a wave speed and Joukowsky rise 3.1 % lower than 0.45, which is the unconservative side for surge."
+    checks:
+      - {what: "wave speed with nu 0.38, m/s", expr: "sqrt(2.19e9/998.2/(1+(1-0.38**2)*2.19e9*16/3.0e9))", value: 446.7}
+      - {what: "wave speed with nu 0.45, m/s", expr: "sqrt(2.19e9/998.2/(1+(1-0.45**2)*2.19e9*16/3.0e9))", value: 461.2}
+      - {what: "ratio a(0.45)/a(0.38)", expr: "sqrt((1+(1-0.38**2)*2.19e9*16/3.0e9)/(1+(1-0.45**2)*2.19e9*16/3.0e9))", value: 1.0324}
+    sources:
+      - {title: "Bentley HAMMER CONNECT Edition Help, Celerity and Pipe Elasticity", publisher: Bentley Systems, year: 2026, url: "https://docs.bentley.com/LiveContent/web/Bentley%20HAMMER%20SS6-v1/en/GUID-860F7792-1873-46A7-A07D-06FB40F62D8B.html", locator: "Table 14-2, PVC (20 degC)", value: "0.45", kind: software-publisher}
+      - {title: "Transient Analysis guideline, D0002125 version 1", publisher: Sydney Water, year: 2022, url: "https://www.sydneywater.com.au/content/dam/sydneywater/documents/transient-analysis-guideline.pdf#page=14", locator: "Table 1, p. 14", value: "uPVC 0.45-0.46", kind: utility}
+  - id: water.material.pe_modulus
+    file: src/digitalmodel/water_pipelines/rising_main.py
+    provision: "MATERIALS pe: E 1.0 GPa (assumed; typical short-term PE100 value at 20 degC)"
+    verdict: assumed
+    finding: "No source gives the PE100 value at 20 degC. PPI gives 150,000 psi = 1.034 GPa as the instantaneous modulus of PE (PE4710) at 73 degF = 22.78 degC: a different single value, material and temperature, so not counted. Sydney Water's 0.80 to 1.10 GPa is a generic PE range, not PE100 at 20 degC. HAMMER gives 0.8 GPa (not counted). So no source meets the rule."
+    checks:
+      - {what: "150,000 psi in GPa", expr: "150000*6894.757/1e9", value: 1.0342}
+      - {what: "73 degF in degC", expr: "(73-32)/1.8", value: 22.78}
+    sources:
+      - {title: "Resistance of PE4710 piping to pressure surge events in force main applications", publisher: Plastics Pipe Institute, year: null, url: "https://conduitcalc.plasticpipe.org/pdf/resistance-of-pe4710-piping-to-pressure-surge-evnets-in-force-main-applications.pdf#page=3", locator: "p. 3, definition of Ed under the wave-speed equation", value: "150,000 psi (1030 MPa) at 73 degF for PE; 400,000 psi (2760 MPa) for PVC", kind: publisher}
+      - {title: "Transient Analysis guideline, D0002125 version 1", publisher: Sydney Water, year: 2022, url: "https://www.sydneywater.com.au/content/dam/sydneywater/documents/transient-analysis-guideline.pdf#page=14", locator: "Table 1, p. 14", value: "PE 0.80-1.10 GPa", kind: utility}
+    tried: "a public PE100 short-term modulus at 20 degC (manufacturer data sheets and EN 12201 or ISO 4427 summaries) was not found"
+  - id: water.material.pe_poisson
+    file: src/digitalmodel/water_pipelines/rising_main.py
+    provision: "MATERIALS pe: Poisson 0.45 (assumed)"
+    verdict: assumed
+    finding: "The utility's range 0.40 to 0.50 contains 0.45; HAMMER gives 0.46. Only the range agrees, so one source."
+    sources:
+      - {title: "Transient Analysis guideline, D0002125 version 1", publisher: Sydney Water, year: 2022, url: "https://www.sydneywater.com.au/content/dam/sydneywater/documents/transient-analysis-guideline.pdf#page=14", locator: "Table 1, p. 14", value: "PE 0.40-0.50", kind: utility}
+    tried: "PPI paper gives no Poisson's ratio; PPI Handbook chapter not opened (sharing-site copies skipped)"
+  - id: water.surge.min_allowed_head
+    file: src/digitalmodel/water_pipelines/rising_main.py
+    provision: "surge_screen min_allowed_head_m default -5 m (assumed screening value; set from the employer's specification)"
+    verdict: assumed
+    finding: "A screening default, not a code provision; the docstring says to take it from the employer's specification."
+    sources: []
+    tried: "not searched: the code names it as an employer-specification value"
+  - id: water.hazen_williams_si_constant
+    file: src/digitalmodel/water_pipelines/rising_main.py
+    provision: "HW_SI_CONSTANT 10.67 with D^4.8704 (rising main) and D^4.87 (production_engineering/esp_pump_hydraulics.py), Q in m3/s, D and L in m"
+    verdict: assumed
+    finding: "EPANET's US form, 4.727 C^-1.852 d^-4.871 L (ft, cfs), converts to 10.667 in SI, which agrees with 10.67. That is one primary source. The other SI statements found are calculator and vendor pages (not counted)."
+    checks:
+      - {what: "EPANET 4.727 converted to SI (Q m3/s, d and L m)", expr: "4.727*0.0283168466**-1.852*0.3048**4.871", value: 10.667}
+    sources:
+      - {title: "EPANET 2.2 User Manual, chapter 3 The Network Model", publisher: US EPA, year: 2020, url: "https://epanet-manual.readthedocs.io/en/latest/3_network_model.html", locator: "Table 3.1 Pipe Headloss Formulas (headloss in ft, flow in cfs)", value: "Hazen-Williams 4.727 C^-1.852 d^-4.871 L; exponent 1.852", kind: government}
+    tried: "searches for an SI statement on a .gov or .edu site found only calculator, vendor and encyclopedia pages"
+
+  # ------------------------------------------------------------ corrosion (galvanic screening)
+  - id: corrosion.galvanic.anodic_index
+    file: src/digitalmodel/corrosion/galvanic_screening.py
+    provision: "ANODIC_INDEX_V (gold 0.00 ... magnesium 1.75 V), attributed to MIL-STD-889 (NOT_EVALUATED in docs/agent-pack.md)"
+    verdict: assumed
+    finding: "No public primary source was read. Search snippets tie the anodic-index table and the 0.15 V permissible couple to MIL-STD-1250A, and patents tie the 0.15 V limit to MIL-STD-889 data, so the attribution is unresolved."
+    sources: []
+    tried: "the DLA ASSIST download links in search results had expired (HTML returned); NASA, NTRS and DTIC searches found nothing; vendor tables and patents not usable"
+  - id: corrosion.galvanic.environment_limits
+    file: src/digitalmodel/corrosion/galvanic_screening.py
+    provision: "ENVIRONMENTS allowable anodic-index difference: harsh_marine 0.15, normal_industrial 0.25, controlled_indoor 0.50 V"
+    verdict: assumed
+    finding: "The three limits appear only in vendor pages and patents; no standard or government source was read."
+    sources: []
+    tried: "as corrosion.galvanic.anodic_index"
+  - id: corrosion.galvanic.marginal_band
+    file: src/digitalmodel/corrosion/galvanic_screening.py
+    provision: "MARGINAL_BAND_V 0.05 V"
+    verdict: assumed
+    finding: "Module policy (agent pack section 3); no public source is claimed."
+    sources: []
+    tried: "not searched: software policy"
+
+  # ------------------------------------------------------------ production chemistry (scale_si)
+  - id: chem.scale.calcite_pksp_25c
+    file: src/digitalmodel/production_chemistry/scale_si.py
+    provision: "pKsp calcite 8.48 at 25 degC (coefficient honesty statement)"
+    verdict: confirmed
+    confirmed_scope: "tabulated log_k values only. LLNL's analytic expressions, which PHREEQC uses in preference to log_k, give -8.528"
+    finding: "WATEQ4F gives -8.48, and its analytic expression gives -8.480. LLNL tabulates CaCO3 + H+ = Ca+2 + HCO3- 1.8487 and pK2 10.3288, so -8.480. LLNL's analytic expressions give 1.8247 and -10.3530, so -8.528: 0.048 from the code. The current phreeqc.dat analytic expression gives -8.448 (not counted). The calcite constants of the T, P and I terms are being refitted to these databases in open PR #6080 (#6047)."
+    checks:
+      - {what: "WATEQ4F calcite analytic at 298.15 K", expr: "-171.9065-0.077993*298.15+2839.319/298.15+71.595*log10(298.15)", value: -8.480}
+      - {what: "LLNL calcite from its HCO3- form and pK2", expr: "1.8487-10.3288", value: -8.480}
+      - {what: "LLNL calcite from the two analytic expressions at 298.15 K", expr: "(-1.4978e+2-4.837e-2*298.15+4.8974e+3/298.15+6.0458e+1*log10(298.15)+7.6464e+1/298.15**2)+(-6.9958e+1-3.3526e-2*298.15-7.0846e+1/298.15+2.8224e+1*log10(298.15)-1.0849e+0/298.15**2)", value: -8.528}
+      - {what: "phreeqc.dat calcite analytic at 298.15 K", expr: "-67.87-5.1813e-2*298.15+30.25746*log10(298.15)", value: -8.448}
+    sources:
+      - {title: "wateq4f.dat (Ball and Nordstrom 1991, as distributed with PHREEQC)", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/wateq4f.dat", locator: "PHASES, Calcite", value: "log_k -8.48", kind: government}
+      - {title: "llnl.dat (LLNL thermo.com.V8.R6, as distributed with PHREEQC)", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/llnl.dat", locator: "PHASES, Calcite; SOLUTION_SPECIES, HCO3-", value: "log_k 1.8487; HCO3- = CO3-2 + H+ log_k -10.3288", kind: government}
+  - id: chem.scale.gypsum_pksp_25c
+    file: src/digitalmodel/production_chemistry/scale_si.py
+    provision: "pKsp gypsum 4.58 at 25 degC; the code's coefficients give 4.579 at 77 degF, 14.7 psia"
+    verdict: assumed
+    finding: "Only WATEQ4F gives 4.58. phreeqc.dat gives 4.549 (analytic, refitted to Appelo 2015), and LLNL gives 4.48 tabulated and 4.53 analytic. The spread is 0.1 log units."
+    checks:
+      - {what: "code value at 77 degF, 14.7 psia, I = 0", expr: "4.701-2.5e-3*77+1.2e-5*77**2-4.0e-5*14.7", value: 4.579}
+      - {what: "WATEQ4F gypsum analytic at 298.15 K", expr: "68.2401-3221.51/298.15-25.0627*log10(298.15)", value: -4.581}
+      - {what: "phreeqc.dat gypsum analytic at 298.15 K", expr: "72.244-1.474e-2*298.15-4040/298.15-23.7823*log10(298.15)", value: -4.549}
+    sources:
+      - {title: "wateq4f.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/wateq4f.dat", locator: "PHASES, Gypsum", value: "log_k -4.58", kind: government}
+    tried: "phreeqc.dat and llnl.dat at the same commit (different values, given in the finding)"
+  - id: chem.scale.anhydrite_pksp_25c
+    file: src/digitalmodel/production_chemistry/scale_si.py
+    provision: "pKsp anhydrite 4.36 at 25 degC; the code's coefficients give 4.359"
+    verdict: assumed
+    finding: "Only WATEQ4F gives 4.36. LLNL gives 4.31 tabulated and 4.35 analytic, and phreeqc.dat gives 4.25 tabulated and 4.31 analytic."
+    checks:
+      - {what: "code value at 77 degF, 14.7 psia, I = 0", expr: "3.744+8.0e-3*77-4.0e-5*14.7", value: 4.359}
+      - {what: "WATEQ4F anhydrite analytic at 298.15 K", expr: "197.52-8669.8/298.15-69.835*log10(298.15)", value: -4.361}
+      - {what: "phreeqc.dat anhydrite analytic at 298.15 K", expr: "5.725-2.478e-2*298.15-790.4/298.15", value: -4.314}
+    sources:
+      - {title: "wateq4f.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/wateq4f.dat", locator: "PHASES, Anhydrite", value: "log_k -4.36", kind: government}
+    tried: "phreeqc.dat and llnl.dat at the same commit (different values, given in the finding)"
+  - id: chem.scale.barite_pksp_25c
+    file: src/digitalmodel/production_chemistry/scale_si.py
+    provision: "pKsp barite 9.98 at 25 degC (module docstring); the coefficients refitted in #6100 give 9.952"
+    verdict: assumed
+    finding: "Since #6100 the barite T terms are a least-squares fit to the mean of the three USGS analytic expressions (code comment: 9.956 at 25 degC). Those expressions give WATEQ4F 9.970, phreeqc.dat 9.887 and LLNL 10.012, mean 9.957; the code gives 9.952, 0.005 below that mean. No single source gives 9.95: WATEQ4F (analytic 9.970) and LLNL (tabulated 9.9711) both give 9.97, 0.0184 and 0.0191 log units above the code (4.3 % and 4.5 % in Ksp, from 100(10^gap - 1)); phreeqc.dat is 0.065 below. The databases themselves span 0.125 analytic (9.887 to 10.012). The docstring's 9.98 predates the refit and no longer matches the coefficients; it is recorded, not changed here."
+    checks:
+      - {what: "code value at 77 degF, 14.7 psia, I = 0", expr: "10.618-1.0597e-2*77+2.541e-5*77**2-5.0e-5*14.7", value: 9.952}
+      - {what: "WATEQ4F barite analytic at 298.15 K", expr: "136.035-7680.41/298.15-48.595*log10(298.15)", value: -9.970}
+      - {what: "phreeqc.dat barite analytic at 298.15 K", expr: "-49.595-3.913e-2*298.15-1530/298.15+22.836*log10(298.15)", value: -9.887}
+      - {what: "LLNL barite analytic at 298.15 K", expr: "-1.8747e+2-7.5521e-2*298.15+2.079e+3/298.15+7.7998e+1*log10(298.15)+3.2497e+1/298.15**2", value: -10.012}
+      - {what: "mean pKsp of the three analytic expressions (the fit target)", expr: "-((136.035-7680.41/298.15-48.595*log10(298.15))+(-49.595-3.913e-2*298.15-1530/298.15+22.836*log10(298.15))+(-1.8747e+2-7.5521e-2*298.15+2.079e+3/298.15+7.7998e+1*log10(298.15)+3.2497e+1/298.15**2))/3", value: 9.957}
+      - {what: "Ksp gap WATEQ4F analytic vs code, %", expr: "100*(10**(-(136.035-7680.41/298.15-48.595*log10(298.15))-(10.618-1.0597e-2*77+2.541e-5*77**2-5.0e-5*14.7))-1)", value: 4.3}
+      - {what: "Ksp gap LLNL tabulated vs code, %", expr: "100*(10**(9.9711-(10.618-1.0597e-2*77+2.541e-5*77**2-5.0e-5*14.7))-1)", value: 4.5}
+    sources:
+      - {title: "wateq4f.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/wateq4f.dat", locator: "PHASES, Barite", value: "log_k -9.97; -analytical 136.035 0 -7680.41 -48.595 0", kind: government}
+      - {title: "llnl.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/llnl.dat", locator: "PHASES, Barite", value: "log_k -9.9711; -analytic -1.8747e+2 -7.5521e-2 2.079e+3 7.7998e+1 3.2497e+1", kind: government}
+    tried: "phreeqc.dat at the same commit (given in the checks); a source giving 9.95 directly"
+  - id: chem.scale.celestite_pksp_25c
+    file: src/digitalmodel/production_chemistry/scale_si.py
+    provision: "pKsp celestite 6.63 at 25 degC; the code's coefficients give 6.629"
+    verdict: assumed
+    finding: "WATEQ4F gives 6.63. phreeqc.dat tabulates 6.63, but the analytic expression PHREEQC uses gives 6.658 at 25 degC, and it shares WATEQ4F's lineage. LLNL gives 5.677, 0.953 below the code. So only one source agrees in use."
+    checks:
+      - {what: "code value at 77 degF, 14.7 psia, I = 0", expr: "6.399+3.0e-3*77-4.0e-5*14.7", value: 6.629}
+      - {what: "phreeqc.dat celestite analytic at 298.15 K", expr: "-7.14+6.11e-3*298.15+75/298.15-1.79e-5*298.15**2", value: -6.658}
+      - {what: "code minus LLNL celestite", expr: "6.63-5.6771", value: 0.9529}
+    sources:
+      - {title: "wateq4f.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/wateq4f.dat", locator: "PHASES, Celestite", value: "log_k -6.63", kind: government}
+    tried: "phreeqc.dat and llnl.dat at the same commit (given in the finding)"
+  - id: chem.scale.carbonate_constants_25c
+    file: src/digitalmodel/production_chemistry/scale_si.py
+    provision: "carbonic acid pK1 6.35, pK2 10.33 and CO2 Henry constant pKH 1.47 at 25 degC (the code comment says molal/bar)"
+    verdict: assumed
+    finding: "phreeqc.dat and WATEQ4F both give CO3-2 + H+ = HCO3- 10.329, CO3-2 + 2H+ = CO2 + H2O 16.681 (so pK1 6.352) and CO2(g) -1.468, but they share one data lineage (USGS FAQ p. 17) and identical carbonate reactions, so they count as one source. LLNL tabulates pK2 10.3288 (10.33) and pK1 6.3447 (6.34, not 6.35); its analytic pK1 and pK2 are 6.3654 and 10.3530. LLNL also supports pKH 1.47: tabulated 7.8136 - 6.3447 = 1.4689 on the atm basis, 1.4746 after adding log10(1.01325) for the bar basis the code comment names; its analytic fits give 1.4633 (atm) and 1.4690 (bar). Every basis except analytic-atm rounds to 1.47. So pK2 and pKH have a second source, and pK1 6.35 does not (LLNL gives 6.34 tabulated, 6.37 analytic); the group stays assumed. The CO2(g) constant is on an atmosphere basis (USGS gas equations 18-19; PHREEQC GAS_PHASE input in atm): the sum pKH + pK1 + pKsp - pK2 is 5.971 on that basis, which is the code's 5.97; on the bar basis the code comment names it is 5.977 (5.98). No code value changes here."
+    checks:
+      - {what: "pK1 from the two tabulated reactions", expr: "16.681-10.329", value: 6.352}
+      - {what: "pKH + pK1 + pKsp - pK2 (atm basis, as tabulated)", expr: "1.468+6.352+8.48-10.329", value: 5.971}
+      - {what: "pKH on a bar basis", expr: "1.468+log10(1.01325)", value: 1.4737}
+      - {what: "pKH + pK1 + pKsp - pK2 (bar basis)", expr: "1.468+log10(1.01325)+6.352+8.48-10.329", value: 5.977}
+      - {what: "LLNL pKH from tabulated CO2(g) and CO2(aq) reactions", expr: "7.8136-6.3447", value: 1.4689}
+      - {what: "LLNL pKH tabulated, bar basis", expr: "7.8136-6.3447+log10(1.01325)", value: 1.4746}
+      - {what: "LLNL pKH analytic at 298.15 K, atm basis", expr: "-(-8.5938e+1-3.0431e-2*298.15+2.0702e+3/298.15+3.2427e+1*log10(298.15)+3.2328e+1/298.15**2)-(-1.0534e+1+2.1746e-2*298.15+2.5216e+3/298.15+7.9125e-1*log10(298.15)+3.9351e+1/298.15**2)", value: 1.4633}
+      - {what: "LLNL pKH analytic at 298.15 K, bar basis", expr: "-(-8.5938e+1-3.0431e-2*298.15+2.0702e+3/298.15+3.2427e+1*log10(298.15)+3.2328e+1/298.15**2)-(-1.0534e+1+2.1746e-2*298.15+2.5216e+3/298.15+7.9125e-1*log10(298.15)+3.9351e+1/298.15**2)+log10(1.01325)", value: 1.4690}
+      - {what: "LLNL pK1 analytic at 298.15 K", expr: "-1.0534e+1+2.1746e-2*298.15+2.5216e+3/298.15+7.9125e-1*log10(298.15)+3.9351e+1/298.15**2", value: 6.365}
+      - {what: "LLNL pK2 analytic at 298.15 K", expr: "-(-6.9958e+1-3.3526e-2*298.15-7.0846e+1/298.15+2.8224e+1*log10(298.15)-1.0849e+0/298.15**2)", value: 10.353}
+    sources:
+      - {title: "phreeqc.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/phreeqc.dat", locator: "SOLUTION_SPECIES HCO3- and CO2; PHASES CO2(g)", value: "10.329; 16.681; -1.468", kind: government}
+      - {title: "wateq4f.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/wateq4f.dat", locator: "SOLUTION_SPECIES HCO3- and CO2; PHASES CO2(g)", value: "10.329; 16.681; -1.468", kind: government}
+      - {title: "llnl.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/llnl.dat", locator: "SOLUTION_SPECIES HCO3- + H+ = CO2 + H2O and HCO3- = CO3-2 + H+; PHASES CO2(g)", value: "log_k 6.3447; -10.3288; -7.8136", kind: government}
+      - {title: "Parkhurst and Appelo, User's Guide to PHREEQC (Version 2), Water-Resources Investigations Report 99-4259", publisher: USGS, year: 1999, url: "https://wwwbrr.cr.usgs.gov/projects/GWC_coupled/phreeqc/html/final-10.html", locator: "equations 18-19 (printed p. 16, PDF p. 31 of https://pubs.usgs.gov/wri/1999/4259/report.pdf)", value: "gas constants on an atmosphere basis", kind: government}
+      - {title: "PHREEQC Version 3 documentation, GAS_PHASE", publisher: USGS, year: 2013, url: "https://water.usgs.gov/water-resources/software/PHREEQC/documentation/phreeqc3-html/phreeqc3-17.htm", locator: "GAS_PHASE data block", value: "pressures and partial pressures in atm", kind: government}
+    tried: "an independent source for pK1 6.35; the PHREEQC FAQ p. 17 shows phreeqc.dat and wateq4f.dat share their data"
+  - id: chem.scale.oddo_tomson_coefficients
+    file: src/digitalmodel/production_chemistry/scale_si.py
+    provision: "DEFAULT_COEFFICIENTS temperature, pressure and ionic-strength terms: configurable defaults in the Oddo-Tomson form, NOT the 1994 paper's values"
+    verdict: assumed
+    finding: "The citation is confirmed: SPE Production & Facilities 9(1), 47-54, February 1994, Oddo and Tomson. The paper's coefficients are not public, and the module says it does not use them. The carbonate terms are being refitted to the USGS databases in open PR #6080; the barite terms were refitted in #6100 (merged)."
+    sources:
+      - {title: "Crossref record, doi:10.2118/21710-PA", publisher: "Society of Petroleum Engineers (Crossref deposit)", year: 1994, url: "https://api.crossref.org/works/10.2118/21710-PA", locator: "metadata", value: "SPE Production & Facilities 9(1), 47-54, issued 1994-02-01", kind: publisher}
+    tried: "paper behind the publisher's paywall"
+
+  # ------------------------------------------------------------ production engineering
+  - id: prod.ipr.vogel_coefficients
+    file: src/digitalmodel/production_engineering/ipr_models.py
+    provision: "Vogel (1968) q/qmax = 1 - 0.2 r - 0.8 r^2; the original passage is unverified (agent pack, literature note)"
+    verdict: confirmed
+    confirmed_scope: "coefficients 0.2 and 0.8 and the JPT 20(1) 83-92 citation; the original paper's page was not read"
+    finding: "The thesis Eq. (1.12) and the Mosul lecture's worked example both use 0.2 and 0.8. The lecture prints qmax as 1076.1 in both steps on p. 4; 1076.1 would give 445.42 STB/day at 1850 psig, but the lecture prints 441.7, which is what the correct qmax 350/0.328 = 1067.07 gives (its p. 5 table also lists 1067.1). So the printed 1076.1 is a transposition, and the coefficients stand. The slope magnitude at r = 1 is 0.2 + 2 x 0.8 = 1.8 (the derivative is -1.8), so qmax = J Pr / 1.8."
+    checks:
+      - {what: "lecture example qmax, STB/d", expr: "350/(1-0.2*(2000/2500)-0.8*(2000/2500)**2)", value: 1067.07}
+      - {what: "lecture example q at 1850 psig, STB/d", expr: "350/(1-0.2*(2000/2500)-0.8*(2000/2500)**2)*(1-0.2*(1850/2500)-0.8*(1850/2500)**2)", value: 441.68}
+      - {what: "q at 1850 psig with the printed 1076.1, STB/d", expr: "1076.1*(1-0.2*(1850/2500)-0.8*(1850/2500)**2)", value: 445.42}
+      - {what: "slope magnitude at r = 1 (the derivative is -1.8)", expr: "0.2+2*0.8", value: 1.8}
+    sources:
+      - {title: "Nass, Inflow Performance Relationships for Solution Gas Drive Reservoirs - a Semi-Analytical Approach, MS thesis", publisher: Texas A&M University, year: 2010, url: "https://blasingame.engr.tamu.edu/0_TAB_Grad/TAB_Grad_Thesis_Archive/MS_044_NASS%2CMaria_Thesis_TAMU_%28May_2010%29.pdf#page=16", locator: "Eq. (1.12), p. 16 of the PDF", value: "1 - 0.2 (pwf/p) - 0.8 (pwf/p)^2", kind: university}
+      - {title: "Production Engineering II, Lecture 4 (IPR)", publisher: University of Mosul, Petroleum Engineering, year: 2017, url: "https://uomosul.edu.iq/en/petroleumengineering/wp-content/uploads/sites/8/2025/06/LECTURE_4.pdf#page=4", locator: "Vogel's method, worked example, p. 4 (printed page 37); table p. 5", value: "1 - 0.2 (Pwf/Pr) - 0.8 (Pwf/Pr)^2; prints qmax 1076.1 in both steps and q 441.7; table 1067.1", kind: university}
+      - {title: "Crossref record, doi:10.2118/1476-PA", publisher: "Society of Petroleum Engineers (Crossref deposit)", year: 1968, url: "https://api.crossref.org/works/10.2118/1476-PA", locator: "metadata and abstract", value: "JPT 20(1), 83-92; abstract only, no equation", kind: publisher}
+  - id: prod.ipr.composite_join
+    file: src/digitalmodel/production_engineering/ipr_models.py
+    provision: "composite IPR: linear above Pb, Vogel extension below with qmax = qb + J Pb / 1.8; the Brown (1984) and Neely (1976) attributions still need checking"
+    verdict: assumed
+    finding: "The lecture gives the maximum-rate join Qmax = Qob + J Pb / 1.8 as Eq. (1.18) on p. 7, which matches the code. Its Eqs. (1.17) and (1.19) print the ratio as Pwf/Pr, and the Problem (1-5) example on p. 10 substitutes 1700/3000 twice; that gives J = 0.3905, not the printed 0.5. With the ratio corrected to Pwf/Pb (1700/2130), J = 0.49999 and Qob = 435.0, the printed values, and the p. 10 table follows the Pb form (Qo 709 at 1500 psig, 1027 at 0). So the lecture supports the code's form only after this correction, which is ours, not the lecture's. One public source, beside the repository's own slope derivation. Neither Brown (1984) nor Neely (1976) was found in a public source, so the attribution stays unverified."
+    checks:
+      - {what: "lecture example J as printed, r = Pwf/Pr, STB/d/psi", expr: "630.7/((3000-2130)+2130/1.8*(1-0.2*(1700/3000)-0.8*(1700/3000)**2))", value: 0.3905}
+      - {what: "CORRECTION: lecture example J with r = Pwf/Pb, STB/d/psi", expr: "630.7/((3000-2130)+2130/1.8*(1-0.2*(1700/2130)-0.8*(1700/2130)**2))", value: 0.49999}
+      - {what: "Qob with the corrected J, STB/d", expr: "630.7/((3000-2130)+2130/1.8*(1-0.2*(1700/2130)-0.8*(1700/2130)**2))*(3000-2130)", value: 434.99}
+      - {what: "lecture table Qo at 1500 psig, Pb form, J 0.5, STB/d", expr: "435+0.5*2130/1.8*(1-0.2*(1500/2130)-0.8*(1500/2130)**2)", value: 708.6}
+      - {what: "lecture table Qo at 0 psig, Eq. (1.18), J 0.5, STB/d", expr: "435+0.5*2130/1.8", value: 1026.7}
+    sources:
+      - {title: "Production Engineering II, Lecture 4 (IPR)", publisher: University of Mosul, Petroleum Engineering, year: 2017, url: "https://uomosul.edu.iq/en/petroleumengineering/wp-content/uploads/sites/8/2025/06/LECTURE_4.pdf#page=10", locator: "Eq. (1.18), p. 7 (printed page 40); Eq. (1.19), p. 9; Problem (1-5) and table, p. 10 (printed page 43)", value: "Qmax = Qob + J Pb/1.8; Eq. (1.19) printed with Pwf/Pr and 1700/3000; J = 0.5 STB/day/psi; Qob = 435 STB/day; table 709 at 1500, 1027 at 0", kind: university}
+    tried: "PetroWiki pages now redirect to a OnePetro landing page (not read); Brown (1984) and Neely (1976) texts not public"
+  - id: prod.esp.sizing_procedure
+    file: src/digitalmodel/production_engineering/esp_pump_hydraulics.py
+    provision: "ESP sizing (TDH = level + Hazen-Williams friction + discharge head; stages = ceil(TDH / head per stage)); NOT_EVALUATED, no edition or clause"
+    verdict: assumed
+    finding: "The Hazen-Williams part is the SI form of water.hazen_williams_si_constant (one source). The procedure is the textbook energy balance; the manufacturer handbooks named in the docstring are not public."
+    sources: []
+    tried: "manufacturer ESP handbooks not openly published"
+  - id: prod.policy_thresholds
+    file: src/digitalmodel/production_engineering/test_quality_scorer.py
+    provision: "quality-score weights and bands, nonlinearity and GIGO thresholds, nodal tolerances and confidence bands (UNVERIFIED in docs/agent-pack.md)"
+    verdict: assumed
+    finding: "Repository policy, as the agent pack says: screening heuristics with no published calibration. No public source is claimed."
+    sources: []
+    tried: "not searched: the pack names them as implementation policy"
+
+  # ------------------------------------------------------------ thermal
+  - id: thermal.natick.assumed_inputs
+    file: src/digitalmodel/thermal/natick.py
+    provision: "Natick-style model inputs marked assumed and not public: cap length 1.0 m, wall 25 mm, server air rise 12 K, HX effectiveness 0.80, seawater rise 1 K, internal h 3 W/(m2 K), current 0.5 m/s"
+    verdict: assumed
+    finding: "Model inputs, not code provisions; the module states they are not public."
+    sources: []
+    tried: "not searched: the module names them as non-public assumptions"
+
+  # ------------------------------------------------------------ economics (field development screening)
+  - id: econ.field_development.screening_costs
+    file: src/digitalmodel/field_development/opex_estimator.py
+    provision: "unsourced screening assumptions on a 2024 basis: CAPEX endpoints (capex_estimator.py), GoM deepwater OPEX 15-50 USD/bbl, OPEX ageing 2.5 %/yr beyond year 5, ABEX 7 % of CAPEX (economics.py)"
+    verdict: assumed
+    finding: "The module already labels these as unsourced. The public BOEM and BSEE decommissioning studies were found, but none was read for a ratio to CAPEX."
+    sources: []
+    tried: "search found BOEM 2019-023 (Kaiser and Narra, decommissioning trends and operating costs) and the BSEE 2025 POCSR decommissioning cost study; neither was opened for an ABEX/CAPEX ratio or an OPEX range"
