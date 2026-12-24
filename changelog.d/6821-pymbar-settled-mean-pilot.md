@@ -1,0 +1,1 @@
+- CFD scout 24 Dec 2026: optional pymbar pilot cross-checks the settled force-mean standard error on VS-01 and synthetic histories; no engineering number changes (#6821).

@@ -25,6 +25,8 @@ Headings are the direction of wave travel from the body's +x axis, in degrees.
 from __future__ import annotations
 
 import math
+import numbers
+import sys
 from dataclasses import dataclass
 
 __all__ = ["LongWaveCheck", "dynamic_amplification", "expected_rao", "judge", "wavenumber"]
@@ -33,22 +35,64 @@ _TRANSLATIONS = ("surge", "sway", "heave")
 _ROTATIONS = ("roll", "pitch")
 
 
+def _real(value: object, message: str) -> float:
+    """``value`` as a float; booleans, None, text and other non-reals raise ``ValueError``."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise ValueError(message)
+    return float(value)
+
+
+def _normal_positive(value: float) -> bool:
+    """True for a finite float of at least the smallest normal double (no subnormals)."""
+    return math.isfinite(value) and value >= sys.float_info.min
+
+
 def wavenumber(omega: float, depth: float, gravity: float = 9.80665) -> float:
     """Wavenumber k (rad/m) from the linear dispersion relation w^2 = g k tanh(k h).
 
-    ``depth`` may be ``math.inf`` for deep water. Solved by Newton iteration to machine precision.
+    ``omega`` (rad/s) and ``gravity`` (m/s^2) must be finite positive real numbers and
+    ``depth`` (m) a positive real number; ``math.inf`` means deep water. Python and NumPy
+    integers and floats are accepted; booleans, None and text raise ``ValueError``.
+    ``omega^2 / g`` and, at finite depth, ``omega^2 h / g`` must also be finite normal
+    floats (at least ``sys.float_info.min``), and so must the result ``k``; otherwise
+    ``ValueError`` names the term.
+    Solved by Newton iteration to machine precision.
     """
+    omega_msg = f"frequency must be finite and positive, got {omega!r}"
+    omega = _real(omega, omega_msg)
     if not (math.isfinite(omega) and omega > 0.0):
-        raise ValueError(f"frequency must be finite and positive, got {omega!r}")
+        raise ValueError(omega_msg)
+    depth_msg = f"water depth must be positive, got {depth!r}"
+    depth = _real(depth, depth_msg)
     if not (depth > 0.0) or math.isnan(depth):
-        raise ValueError(f"water depth must be positive, got {depth!r}")
+        raise ValueError(depth_msg)
+    gravity_msg = f"gravity must be finite and positive, got {gravity!r}"
+    gravity = _real(gravity, gravity_msg)
     if not (math.isfinite(gravity) and gravity > 0.0):
-        raise ValueError(f"gravity must be finite and positive, got {gravity!r}")
-    k_deep = omega * omega / gravity
+        raise ValueError(gravity_msg)
+    omega_squared = omega * omega
+    if _normal_positive(omega_squared):
+        k_deep = omega_squared / gravity
+    else:
+        # omega^2 alone overflows or loses digits as a subnormal, but omega^2 / g may
+        # still be a normal float: scale by sqrt(g) first (r * r, since float ** raises
+        # OverflowError). If the quotient is itself out of range, it is refused below.
+        r = omega / math.sqrt(gravity)
+        k_deep = r * r
+    if not _normal_positive(k_deep):
+        raise ValueError(
+            f"omega^2 / g = {k_deep!r} 1/m is outside the floating-point range "
+            f"(omega={omega!r} rad/s, gravity={gravity!r} m/s^2)"
+        )
     if math.isinf(depth):
         return k_deep
-    # Solve x tanh(x) = w^2 h / g for x = k h.
     target = k_deep * depth
+    if not _normal_positive(target):
+        raise ValueError(
+            f"omega^2 h / g = {target!r} is outside the floating-point range "
+            f"(omega={omega!r} rad/s, depth={depth!r} m, gravity={gravity!r} m/s^2)"
+        )
+    # Solve x tanh(x) = w^2 h / g for x = k h.
     x = math.sqrt(target) if target < 1.0 else target
     for _ in range(100):
         t = math.tanh(x)
@@ -58,7 +102,13 @@ def wavenumber(omega: float, depth: float, gravity: float = 9.80665) -> float:
         x -= step
         if abs(step) <= 1e-15 * max(1.0, x):
             break
-    return x / depth
+    k = x / depth
+    if not _normal_positive(k):
+        raise ValueError(
+            f"k = {k!r} rad/m is outside the floating-point range "
+            f"(omega={omega!r} rad/s, depth={depth!r} m, gravity={gravity!r} m/s^2)"
+        )
+    return k
 
 
 def dynamic_amplification(omega: float, natural_frequency: float) -> float:
