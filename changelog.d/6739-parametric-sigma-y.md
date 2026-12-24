@@ -1,0 +1,1 @@
+- structural: the parametric plate sweep (`run_sweep`, `utility_curves`, `write_outputs`) carries a nonzero `sigma_y` as `not_evaluated` in each row, `cases.csv`, `results.json` (`meta.n_not_evaluated`) and `curves["reference"]`; no utilisation or status changes (#6739).
