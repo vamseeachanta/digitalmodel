@@ -29,6 +29,7 @@ analysis are outside this model. No workbook, solver or file access is used.
 
 from dataclasses import dataclass
 import math
+import numbers
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,9 +65,15 @@ def calculate_two_leg_sling_forces(
         horizontal components, in the input force unit and module axes.
 
     Raises:
-        ValueError: If the load or angle is outside the stated domain, or
-            the resulting positive tension cannot be represented as a float.
+        ValueError: If the load or angle is not a real number (booleans,
+            None and text are refused; NumPy numbers are accepted), is outside
+            the stated domain, or the resulting positive tension cannot be
+            represented as a float.
     """
+    for name, value in (("applied_vertical_load", applied_vertical_load),
+                        ("angle_from_vertical_deg", angle_from_vertical_deg)):
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            raise ValueError(f"{name} must be a real number, got {value!r}")
     if not math.isfinite(applied_vertical_load) or applied_vertical_load <= 0.0:
         raise ValueError("applied_vertical_load must be finite and positive")
     if not math.isfinite(angle_from_vertical_deg) or not (
