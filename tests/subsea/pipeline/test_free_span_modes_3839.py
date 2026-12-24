@@ -388,6 +388,43 @@ def test_screening_edge_cases(screen_inp):
     assert (typed.fn_IL_hz, typed.fn_CF_hz) == (3.0, 2.0)
 
 
+def test_failed_in_line_screen_asks_for_the_wave_fatigue_analysis(screen_inp):
+    """F105 (2006) Sec. 2.3.6: no wave fatigue analysis only when alpha > 2/3 AND the in-line
+    screen holds. Hand case (alpha = 0.8) with an IL mode of 2.0 Hz < 2.830836 Hz required."""
+    from digitalmodel.subsea.pipeline.free_span.span_modes import modal_screening
+
+    failing = modal_screening(screen_inp, [SpanMode(2.0, "IL", 60.0), SpanMode(5.0, "CF", 55.0)])
+    assert not failing.in_line_pass
+    assert failing.wave_fatigue_check_required
+    # Both halves hold (IL 3.0 Hz > 2.830836 Hz, alpha 0.8 > 2/3): no wave analysis needed.
+    holding = modal_screening(screen_inp, [SpanMode(3.0, "IL", 60.0), SpanMode(5.0, "CF", 55.0)])
+    assert holding.in_line_pass and not holding.wave_fatigue_check_required
+
+
+# Sec. 2.3.3: demand Uc / alpha with alpha = Uc / (Uc + Uw), minimum 0.6, so the velocity is
+# min(Uc + Uw, Uc / 0.6). Required = 1.4 x 1.1 / 0.2731 x 0.502014 x velocity
+#   0.8 / 0.2: alpha 0.8, velocity 1.0       -> 2.830836 Hz
+#   0.6 / 0.4: alpha 0.6, velocity 1.0       -> 2.830836 Hz
+#   0.5 / 0.5: alpha 0.5, velocity 0.5 / 0.6 -> 2.359030 Hz
+#   0.3 / 0.7: alpha 0.3, velocity 0.3 / 0.6 -> 1.415418 Hz
+#   0.0 / 0.5: alpha 0,   velocity 0         -> 0 Hz
+#   int32 1 / 1: alpha 0.5, velocity 1 / 0.6 -> 2.830836 / 0.6 = 4.718061 Hz
+@pytest.mark.parametrize("uc, uw, required", [
+    (0.8, 0.2, 2.830836), (0.6, 0.4, 2.830836), (0.5, 0.5, 2.359030), (0.3, 0.7, 1.415418),
+    (0.0, 0.5, 0.0), (np.int32(1), np.int32(1), 4.718061)])
+def test_in_line_demand_takes_the_alpha_floor_of_0_6(screen_inp, uc, uw, required):
+    from dataclasses import replace
+
+    from digitalmodel.subsea.pipeline.free_span.span_modes import modal_screening
+
+    result = modal_screening(replace(screen_inp, current_velocity_ms=uc, wave_velocity_ms=uw),
+                             [SpanMode(2.0, "IL", 60.0), SpanMode(5.0, "CF", 55.0)])
+    assert result.in_line_required_hz == pytest.approx(required, rel=1e-6, abs=1e-12)
+    assert result.in_line_pass == (2.0 > required)
+    # The cross-flow demand of Sec. 2.3.4 keeps Uc + Uw: 1.4 (Uc + Uw) / (2.5 x 0.2731).
+    assert result.cross_flow_required_hz == pytest.approx(1.4 * (uc + uw) / (2.5 * 0.2731))
+
+
 def test_screening_needs_both_directions_and_a_resolved_wave(screen_inp):
     from dataclasses import replace
 

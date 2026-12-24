@@ -31,7 +31,8 @@ explicitly, so :func:`modal_fatigue` and ``FreespanVIVFatigue.assess_modes`` app
 factors to the same input.
 
 :func:`modal_screening` applies the F105 (2006) Sec. 2.3.3 and 2.3.4 fatigue screens to the
-lowest IL and CF mode, with the screen formulae of :mod:`span_allowable_length`.
+lowest IL and CF mode, with the screen formulae of :mod:`span_allowable_length`, and the
+Sec. 2.3.6 rule for a direct wave fatigue analysis.
 
 Limits: one current at a time (``assess_multi_current`` is not modal yet); no wave scatter
 and no direct wave loading (Morison).
@@ -316,12 +317,18 @@ def modal_fatigue(
         active_modes=sum(1 for r in rows if r.damage_per_year > 0.0))
 
 
+# F105 (2006) Sec. 2.3.3: minimum value of alpha = Uc / (Uc + Uw).
+_ALPHA_MIN: float = 0.6
+
+
 @dataclass(frozen=True)
 class ModalScreeningResult:
     """F105 (2006) Sec. 2.3.3 and 2.3.4 screens on the lowest IL and CF mode.
 
     A screen passes when fn > the required frequency [Hz] (gamma times the demand).
     ``governing`` names the screen with the smaller fn / required ratio.
+    ``wave_fatigue_check_required`` follows Sec. 2.3.6: True unless alpha > 2/3 and the
+    in-line screen passes.
     """
 
     fn_IL_hz: float
@@ -342,8 +349,12 @@ def modal_screening(inp: PipeSpanInput, modes: Iterable[Mapping[str, Any] | Span
                     ) -> ModalScreeningResult:
     """Fatigue screens of DNV-RP-F105 (2006) Sec. 2.3 at the span ``inp.span_length_m``.
 
-    in-line:    fn_IL / gamma_IL > (Uc + Uw) / (VR_onset_IL D) x (1 - (L/D)/250)
+    in-line:    fn_IL / gamma_IL > (Uc / alpha) / (VR_onset_IL D) x (1 - (L/D)/250)
     cross-flow: fn_CF / gamma_CF > (Uc + Uw) / (VR_onset_CF D)
+
+    alpha = Uc / (Uc + Uw) with the Sec. 2.3.3 minimum of 0.6, so Uc / alpha is
+    min(Uc + Uw, Uc / 0.6). Sec. 2.3.6: a direct wave fatigue analysis is required
+    (``wave_fatigue_check_required``) unless alpha > 2/3 and the in-line screen passes.
 
     ``inp.current_velocity_ms`` is the 100 year current Uc and ``inp.wave_velocity_ms`` the
     1 year wave velocity Uw (None means no waves; a sea state needs Uw resolved first, as
@@ -374,8 +385,10 @@ def modal_screening(inp: PipeSpanInput, modes: Iterable[Mapping[str, Any] | Span
             raise ValueError(f"the F105 screens need at least one {direction} mode")
         lowest[direction] = min(found)
     velocity = inp.current_velocity_ms + (inp.wave_velocity_ms or 0.0)
+    # Sec. 2.3.3: Uc / alpha with alpha floored at 0.6 is min(Uc + Uw, Uc / 0.6).
+    velocity_il = min(velocity, inp.current_velocity_ms / _ALPHA_MIN)
     length_factor = max(0.0, 1.0 - inp.span_length_m / (_LD_DIVISOR * inp.od_m))
-    required_il = inp.gamma_IL * _in_line_demand(inp, velocity) * length_factor
+    required_il = inp.gamma_IL * _in_line_demand(inp, velocity_il) * length_factor
     required_cf = inp.gamma_CF * _cross_flow_demand(inp, velocity)
     ratio_il = lowest["IL"] / required_il if required_il > 0.0 else math.inf
     ratio_cf = lowest["CF"] / required_cf if required_cf > 0.0 else math.inf
@@ -383,8 +396,11 @@ def modal_screening(inp: PipeSpanInput, modes: Iterable[Mapping[str, Any] | Span
         governing = CRITERION_NONE
     else:
         governing = CRITERION_IN_LINE if ratio_il < ratio_cf else CRITERION_CROSS_FLOW
+    in_line_pass = lowest["IL"] > required_il
     return ModalScreeningResult(
         fn_IL_hz=lowest["IL"], fn_CF_hz=lowest["CF"],
         in_line_required_hz=required_il, cross_flow_required_hz=required_cf,
-        in_line_pass=lowest["IL"] > required_il, cross_flow_pass=lowest["CF"] > required_cf,
-        governing=governing, wave_fatigue_check_required=screen.wave_fatigue_check_required)
+        in_line_pass=in_line_pass, cross_flow_pass=lowest["CF"] > required_cf,
+        governing=governing,
+        # Sec. 2.3.6 waives the wave analysis only if alpha > 2/3 AND the IL screen holds.
+        wave_fatigue_check_required=screen.wave_fatigue_check_required or not in_line_pass)
