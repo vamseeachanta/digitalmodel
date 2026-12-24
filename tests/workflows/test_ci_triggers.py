@@ -688,6 +688,19 @@ def test_only_main_pushes_queue_for_domain_setup() -> None:
     assert groups("workflow_dispatch", "refs/heads/main") == independent
 
 
+def test_pages_deploys_keep_only_the_newest_pending_run() -> None:
+    """A newer main push replaces the older pending deploy, and the deploy already running finishes.
+
+    With ``queue: max`` every merge kept its own pending deploy: on 24 Dec 2026, 68 deploys waited and the
+    site was about 4 hours behind main. Cancelling the running deploy as well would let a busy merge rate
+    keep the site from ever publishing, so only pending runs are replaced.
+    """
+    concurrency = load_workflow("pages.yml")["concurrency"]
+    assert concurrency["group"] == "pages"
+    assert "queue" not in concurrency
+    assert concurrency["cancel-in-progress"] is False
+
+
 @pytest.mark.parametrize("filename", PUSH_ISOLATED)
 def test_scheduled_runs_are_never_cancelled(filename: str) -> None:
     """Scheduled runs keep separate groups identified by run ID."""
