@@ -37,10 +37,10 @@ HAND_CELLS = [
      {"load_kn": 1_000.0, "angle_from_vertical_deg": 60.0}, "tension_kn", 1_000.0),
     ("H3 four slings, SKL input 1.0 (minimum 1.33 applies)", "sling",
      {"weight_kn": 1_000.0, "daf": 1.0, "sling_angle_deg": 60.0, "skew_load_factor": 1.0},
-     "tension_n4_kn", 403.1),
+     "tension_n4_kn", 403.13482546),  # 1000 x 0.25 / sin 60 x 1.33 x 1.05
     ("H4 two slings, DAF 1.3, SKL 1.2", "sling",
      {"weight_kn": 100.0, "daf": 1.3, "sling_angle_deg": 45.0, "skew_load_factor": 1.2},
-     "tension_n2_kn", 115.8),
+     "tension_n2_kn", 115.82409076),  # 130 x 0.5 / sin 45 x 1.2 x 1.05
     ("H5 DNV 2.7-1 RSL, 3 legs, 30 deg", "rsl_271",
      {"rsl_weight_kn": 100.0, "rsl_angle_deg": 30.0}, "rsl_n3_kn", 173.20508075688772),
     ("H6 DNV 2.7-3 R60, 20 t, 4 legs, SKL 1.25, 30 deg", "dnv273",
@@ -105,12 +105,13 @@ def accuracy(table, name, output, n, rng, *, fixed=None, abs_tol=0.0):
 
 
 def rounding_effect(table):
-    """How far the 0.1 kN rounding moves T/W from its value at the largest weight.
+    """Largest departure of T/W from its value at the largest weight.
 
     For each line along weight (fixed DAF, angle, SKL) and each sling count,
-    T/W at the largest weight (10,000 kN, where 0.05 kN is at most 2.86e-5 of T:
-    0.05 / 1,750.3, the least tension there, 6 slings at 89 deg, DAF and SKL 1.0) is
-    the reference; the largest relative departure of any other cell is kept.
+    T/W at the largest weight (10,000 kN) is the reference; the largest
+    relative departure of any other cell is kept. Before #6545 the module
+    rounded T to 0.1 kN and this reached 2.8 %; with unrounded tension it is
+    floating-point noise.
     """
     worst = {"rel": 0.0}
     w = "weight_kn"

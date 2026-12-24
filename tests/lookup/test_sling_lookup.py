@@ -40,10 +40,13 @@ def test_every_invariant_break_has_a_known_cause(name):
     assert all(n > 0 for n in rep.checked.values()), rep.checked
 
 
-def test_sling_tension_within_its_rounding_is_proportional_to_weight():
+def test_sling_tension_is_proportional_to_weight_and_daf():
+    # #6545 on main: SlingConfig returns unrounded tension, so both hold exactly.
     table = _small("sling")
-    names = [f"tension_n{n}_kn proportional to weight within its 0.1 kN rounding" for n in sl.SLING_COUNTS]
-    rep = check(table, [i for i in sl.invariants("sling") if i.name in names])
+    names = [f"tension_n{n}_kn proportional to {x}" for n in sl.SLING_COUNTS for x in ("weight", "DAF")]
+    rules = [i for i in sl.invariants("sling") if i.name in names]
+    assert len(rules) == 12
+    rep = check(table, rules)
     assert rep.ok, rep.violations[:3]
 
 
@@ -70,14 +73,19 @@ def test_hand_cells_two_leg(point, output, hand, rel):
 
 
 def test_hand_cells_sling():
-    # 1000 x 0.25 / sin 60 = 288.675; x 1.33 (four-sling minimum) x 1.05 = 403.135
+    # 1000 x 0.25 / sin 60 = 288.675135; x 1.33 (four-sling minimum) x 1.05 = 403.134825
+    h3 = 1_000.0 * 0.25 / math.sin(math.radians(60.0)) * 1.33 * 1.05
+    assert h3 == pytest.approx(403.13482546, rel=1e-10)
     row = sl.sling_cell(1_000.0, 1.0, 60.0, 1.0)
-    assert row["tension_n4_kn"] == 403.1 and row["skl_n4"] == 1.33 and row["share_n4"] == 0.25
+    assert row["tension_n4_kn"] == pytest.approx(h3, rel=1e-12, abs=0)
+    assert row["skl_n4"] == 1.33 and row["share_n4"] == 0.25
     assert row["passes_n4"] is False  # SKL input below the minimum never passes
-    # 130 x 0.5 / sin 45 = 91.924; x 1.2 x 1.05 = 115.824
+    # 130 x 0.5 / sin 45 = 91.923882; x 1.2 x 1.05 = 115.824091
+    h4 = 130.0 * 0.5 / math.sin(math.radians(45.0)) * 1.2 * 1.05
+    assert h4 == pytest.approx(115.82409076, rel=1e-10)
     row = sl.sling_cell(100.0, 1.3, 45.0, 1.2)
     assert row["hook_load_kn"] == pytest.approx(130.0, rel=1e-15)
-    assert row["tension_n2_kn"] == 115.8 and row["passes_n2"] is True
+    assert row["tension_n2_kn"] == pytest.approx(h4, rel=1e-12, abs=0) and row["passes_n2"] is True
 
 
 def test_hand_cells_rsl_dnv273_n001():
@@ -116,6 +124,20 @@ def test_every_unexpected_probe_has_a_known_cause():
     for p in sl.range_probes():
         if not p["as_expected"]:
             assert p["known_cause_issue"] is not None, p
+
+
+def test_every_listed_known_cause_still_occurs():
+    # A fixed cause must leave KNOWN_CAUSES, so the published list stays true.
+    unexpected = {(p["function"], p["input"], p["value"]) for p in sl.range_probes() if not p["as_expected"]}
+    assert set(sl.KNOWN_CAUSES) <= unexpected, set(sl.KNOWN_CAUSES) - unexpected
+
+
+@pytest.mark.parametrize("name", sl.TABLES)
+def test_every_listed_known_break_still_occurs(name):
+    rep = check(_small(name), sl.invariants(name))
+    listed = [i.name for i in sl.invariants(name) if i.name in sl.KNOWN_BREAKS]
+    stale = [k for k in listed if rep.counts().get(k, 0) == 0]
+    assert not stale, stale
 
 
 def test_numpy_inputs_equal_floats():
@@ -268,7 +290,8 @@ def test_dnv273_accepted_class_needs_a_finite_load():
     assert rep.checked == {rule: 2} and len(rep.violations) == 1
 
 
-@pytest.mark.parametrize("flag", [True, False, np.bool_(True), np.bool_(False), np.array(True)])
+@pytest.mark.parametrize("flag", [True, False, np.bool_(True), np.bool_(False), np.array(True),
+                                  np.array([True]), np.array(True, dtype=object)])
 def test_lookup_refuses_python_and_numpy_booleans(two_leg_table, flag):
     with pytest.raises(ValueError, match="boolean"):
         sl.lookup_sling(two_leg_table, ["tension_kn"], load_kn=flag, angle_from_vertical_deg=30)
@@ -290,3 +313,70 @@ def test_lookup_refuses_a_missing_input(two_leg_table):
 def test_cells_accept_numpy_int32():
     assert sl.n001_cell(np.int32(500), np.int32(1)) == sl.n001_cell(500.0, 1.0)
     assert sl.two_leg_cell(np.int32(100), np.int32(30)) == sl.two_leg_cell(100.0, 30.0)
+
+
+# --- Review round 3 (second reader, r2) -------------------------------------
+
+@pytest.mark.parametrize("step", (300.0, 1_000.0))
+def test_lookup_result_keeps_every_field_of_the_core_result(n001_table, step):
+    # The core LookupResult gained nan_outputs (#6527); fields map by name, not position.
+    res = sl.lookup_sling(n001_table, ["daf_offshore"], static_hook_load_t=step * (1 + 0.5e-9), n001_skl=1.0)
+    assert res.nan_outputs == [] and res.non_finite == []
+    assert res.steps_crossed == [("static_hook_load_t", step)] and not res.trusted
+
+
+def test_nan_outputs_alone_make_the_result_untrusted():
+    res = sl.SlingLookupResult({"x": 1.0}, nan_outputs=["x"])
+    assert not res.trusted
+    assert sl.SlingLookupResult({"x": 1.0}).trusted
+
+
+def test_lookup_passes_extra_keys_to_the_core_lookup(two_leg_table):
+    # The table does not cover location; the core lookup refuses it (#6527).
+    with pytest.raises(ValueError, match="location"):
+        sl.lookup_sling(two_leg_table, ["tension_kn"], load_kn=100.0, angle_from_vertical_deg=30.0,
+                        location="onshore")
+
+
+@pytest.mark.parametrize("bad", [
+    np.complex128(100 + 3j), np.complex128(complex(100, math.nan)), complex(100, 0), np.timedelta64(100),
+    np.datetime64("2026-12-24"), np.array([100.0]), np.array([]), np.ma.masked, np.ma.masked_array(100.0, mask=True),
+    None, "100", pytest.param(10 ** 400, id="10**400"), np.str_("100"),
+])
+def test_lookup_refuses_non_real_inputs(two_leg_table, bad):
+    with pytest.raises(ValueError):
+        sl.lookup_sling(two_leg_table, ["tension_kn"], load_kn=bad, angle_from_vertical_deg=30)
+    with pytest.raises(ValueError):
+        sl.lookup_sling(two_leg_table, ["tension_kn"], load_kn=100.0, angle_from_vertical_deg=bad)
+
+
+def test_lookup_refuses_dates_and_pandas_na(two_leg_table):
+    import datetime
+
+    pd = pytest.importorskip("pandas")
+    for bad in (datetime.date(2026, 12, 24), datetime.timedelta(seconds=100), pd.NA, pd.NaT):
+        with pytest.raises(ValueError):
+            sl.lookup_sling(two_leg_table, ["tension_kn"], load_kn=bad, angle_from_vertical_deg=30)
+
+
+@pytest.mark.parametrize("good", [
+    100, 100.0, np.int32(100), np.uint8(100), np.float16(100), np.array(100.0), np.array(100, dtype=object),
+    __import__("decimal").Decimal("100"), __import__("fractions").Fraction(100),
+])
+def test_lookup_accepts_real_numbers(two_leg_table, good):
+    res = sl.lookup_sling(two_leg_table, ["tension_kn"], load_kn=good, angle_from_vertical_deg=30)
+    assert res.trusted and res.values["tension_kn"] == pytest.approx(100.0 / math.sqrt(3.0), rel=1e-15)
+
+
+def test_dnv273_only_the_skl_refusal_is_nan():
+    row = sl.dnv273_cell(20.0, 30.0, 1.20)
+    assert not row["skl_accepted_n4"] and math.isnan(row["rsf_over_weight_R60_n4"])
+    assert row["skl_accepted_n2"] and row["skl_accepted_n3"]
+    for angle in (60.0000001, math.nan):  # outside 0-60 deg: a refusal, not an SKL label
+        with pytest.raises(ValueError):
+            sl.dnv273_cell(20.0, angle, 1.25)
+
+
+def test_build_table_refuses_a_misspelled_grid_key():
+    with pytest.raises(ValueError, match="static_hook_lod_t"):
+        sl.build_table("n001", {"static_hook_lod_t": [1.0, 10.0]}, refine=False)

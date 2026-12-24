@@ -74,8 +74,7 @@
     "tension_n1_kn non-decreasing in SKL": 55440,
     "tension_n1_kn non-decreasing in DAF": 53550,
     "tension_n1_kn proportional to weight": 52360,
-    "tension_n1_kn proportional to weight within its 0.1 kN rounding": 52360,
-    "tension_n1_kn proportional to DAF within its 0.1 kN rounding": 53550,
+    "tension_n1_kn proportional to DAF": 53550,
     "share_n1 = 1/1": 58905,
     "skl_n1 = max(SKL, minimum for 1)": 58905,
     "passes_n1 only with SKL at or above the minimum": 58905,
@@ -83,8 +82,7 @@
     "tension_n2_kn non-decreasing in SKL": 55440,
     "tension_n2_kn non-decreasing in DAF": 53550,
     "tension_n2_kn proportional to weight": 52360,
-    "tension_n2_kn proportional to weight within its 0.1 kN rounding": 52360,
-    "tension_n2_kn proportional to DAF within its 0.1 kN rounding": 53550,
+    "tension_n2_kn proportional to DAF": 53550,
     "share_n2 = 1/2": 58905,
     "skl_n2 = max(SKL, minimum for 2)": 58905,
     "passes_n2 only with SKL at or above the minimum": 58905,
@@ -92,8 +90,7 @@
     "tension_n3_kn non-decreasing in SKL": 55440,
     "tension_n3_kn non-decreasing in DAF": 53550,
     "tension_n3_kn proportional to weight": 52360,
-    "tension_n3_kn proportional to weight within its 0.1 kN rounding": 52360,
-    "tension_n3_kn proportional to DAF within its 0.1 kN rounding": 53550,
+    "tension_n3_kn proportional to DAF": 53550,
     "share_n3 = 1/3": 58905,
     "skl_n3 = max(SKL, minimum for 3)": 58905,
     "passes_n3 only with SKL at or above the minimum": 58905,
@@ -101,8 +98,7 @@
     "tension_n4_kn non-decreasing in SKL": 55440,
     "tension_n4_kn non-decreasing in DAF": 53550,
     "tension_n4_kn proportional to weight": 52360,
-    "tension_n4_kn proportional to weight within its 0.1 kN rounding": 52360,
-    "tension_n4_kn proportional to DAF within its 0.1 kN rounding": 53550,
+    "tension_n4_kn proportional to DAF": 53550,
     "share_n4 = 1/4": 58905,
     "skl_n4 = max(SKL, minimum for 4)": 58905,
     "passes_n4 only with SKL at or above the minimum": 58905,
@@ -110,8 +106,7 @@
     "tension_n5_kn non-decreasing in SKL": 55440,
     "tension_n5_kn non-decreasing in DAF": 53550,
     "tension_n5_kn proportional to weight": 52360,
-    "tension_n5_kn proportional to weight within its 0.1 kN rounding": 52360,
-    "tension_n5_kn proportional to DAF within its 0.1 kN rounding": 53550,
+    "tension_n5_kn proportional to DAF": 53550,
     "share_n5 = 1/5": 58905,
     "skl_n5 = max(SKL, minimum for 5)": 58905,
     "passes_n5 only with SKL at or above the minimum": 58905,
@@ -119,8 +114,7 @@
     "tension_n6_kn non-decreasing in SKL": 55440,
     "tension_n6_kn non-decreasing in DAF": 53550,
     "tension_n6_kn proportional to weight": 52360,
-    "tension_n6_kn proportional to weight within its 0.1 kN rounding": 52360,
-    "tension_n6_kn proportional to DAF within its 0.1 kN rounding": 53550,
+    "tension_n6_kn proportional to DAF": 53550,
     "share_n6 = 1/6": 58905,
     "skl_n6 = max(SKL, minimum for 6)": 58905,
     "passes_n6 only with SKL at or above the minimum": 58905,
@@ -135,54 +129,48 @@
     "tension_n1_kn non-increasing in angle from horizontal": 0,
     "tension_n1_kn non-decreasing in SKL": 0,
     "tension_n1_kn non-decreasing in DAF": 0,
-    "tension_n1_kn proportional to weight": 52360,
-    "tension_n1_kn proportional to weight within its 0.1 kN rounding": 0,
-    "tension_n1_kn proportional to DAF within its 0.1 kN rounding": 0,
+    "tension_n1_kn proportional to weight": 0,
+    "tension_n1_kn proportional to DAF": 0,
     "share_n1 = 1/1": 0,
     "skl_n1 = max(SKL, minimum for 1)": 0,
     "passes_n1 only with SKL at or above the minimum": 0,
     "tension_n2_kn non-increasing in angle from horizontal": 0,
     "tension_n2_kn non-decreasing in SKL": 0,
     "tension_n2_kn non-decreasing in DAF": 0,
-    "tension_n2_kn proportional to weight": 52360,
-    "tension_n2_kn proportional to weight within its 0.1 kN rounding": 0,
-    "tension_n2_kn proportional to DAF within its 0.1 kN rounding": 0,
+    "tension_n2_kn proportional to weight": 0,
+    "tension_n2_kn proportional to DAF": 0,
     "share_n2 = 1/2": 0,
     "skl_n2 = max(SKL, minimum for 2)": 0,
     "passes_n2 only with SKL at or above the minimum": 0,
     "tension_n3_kn non-increasing in angle from horizontal": 0,
     "tension_n3_kn non-decreasing in SKL": 0,
     "tension_n3_kn non-decreasing in DAF": 0,
-    "tension_n3_kn proportional to weight": 52360,
-    "tension_n3_kn proportional to weight within its 0.1 kN rounding": 0,
-    "tension_n3_kn proportional to DAF within its 0.1 kN rounding": 0,
+    "tension_n3_kn proportional to weight": 0,
+    "tension_n3_kn proportional to DAF": 0,
     "share_n3 = 1/3": 0,
     "skl_n3 = max(SKL, minimum for 3)": 0,
     "passes_n3 only with SKL at or above the minimum": 0,
     "tension_n4_kn non-increasing in angle from horizontal": 0,
     "tension_n4_kn non-decreasing in SKL": 0,
     "tension_n4_kn non-decreasing in DAF": 0,
-    "tension_n4_kn proportional to weight": 52360,
-    "tension_n4_kn proportional to weight within its 0.1 kN rounding": 0,
-    "tension_n4_kn proportional to DAF within its 0.1 kN rounding": 0,
+    "tension_n4_kn proportional to weight": 0,
+    "tension_n4_kn proportional to DAF": 0,
     "share_n4 = 1/4": 0,
     "skl_n4 = max(SKL, minimum for 4)": 0,
     "passes_n4 only with SKL at or above the minimum": 0,
     "tension_n5_kn non-increasing in angle from horizontal": 0,
     "tension_n5_kn non-decreasing in SKL": 0,
     "tension_n5_kn non-decreasing in DAF": 0,
-    "tension_n5_kn proportional to weight": 52360,
-    "tension_n5_kn proportional to weight within its 0.1 kN rounding": 0,
-    "tension_n5_kn proportional to DAF within its 0.1 kN rounding": 0,
+    "tension_n5_kn proportional to weight": 0,
+    "tension_n5_kn proportional to DAF": 0,
     "share_n5 = 1/5": 0,
     "skl_n5 = max(SKL, minimum for 5)": 0,
     "passes_n5 only with SKL at or above the minimum": 0,
     "tension_n6_kn non-increasing in angle from horizontal": 0,
     "tension_n6_kn non-decreasing in SKL": 0,
     "tension_n6_kn non-decreasing in DAF": 0,
-    "tension_n6_kn proportional to weight": 52360,
-    "tension_n6_kn proportional to weight within its 0.1 kN rounding": 0,
-    "tension_n6_kn proportional to DAF within its 0.1 kN rounding": 0,
+    "tension_n6_kn proportional to weight": 0,
+    "tension_n6_kn proportional to DAF": 0,
     "share_n6 = 1/6": 0,
     "skl_n6 = max(SKL, minimum for 6)": 0,
     "passes_n6 only with SKL at or above the minimum": 0,
@@ -192,15 +180,8 @@
     "T(5 slings) <= T(4 slings) at equal share": 0,
     "T(6 slings) <= T(5 slings) at equal share": 0
    },
-   "breaks_total": 314160,
-   "breaks_with_known_cause": {
-    "tension_n1_kn proportional to weight": 6348,
-    "tension_n2_kn proportional to weight": 6348,
-    "tension_n3_kn proportional to weight": 6348,
-    "tension_n4_kn proportional to weight": 6348,
-    "tension_n5_kn proportional to weight": 6348,
-    "tension_n6_kn proportional to weight": 6348
-   },
+   "breaks_total": 0,
+   "breaks_with_known_cause": {},
    "breaks_without_known_cause": 0
   },
   "rsl_271": {
@@ -502,20 +483,20 @@
   }
  },
  "total_cells": 84733,
- "build_seconds": 25.9,
- "checks_total": 4339952,
- "invariants_total": 174,
+ "build_seconds": 50.1,
+ "checks_total": 4025792,
+ "invariants_total": 168,
  "sling_rounding": {
-  "rel": 0.02839513226304069,
-  "slings": 6,
+  "rel": 6.661338147750939e-16,
+  "slings": 5,
   "cell": {
-   "weight_kn": 10.0,
+   "weight_kn": 31.622776601683793,
    "daf": 1.0,
-   "sling_angle_deg": 89.0,
-   "skew_load_factor": 1.0
+   "sling_angle_deg": 62.5,
+   "skew_load_factor": 1.15
   },
-  "tension_kn": 1.8,
-  "proportional_kn": 1.7503
+  "tension_kn": 8.609703809301957,
+  "proportional_kn": 8.609703809301953
  },
  "hand_cells": [
   {
@@ -554,9 +535,9 @@
     "skew_load_factor": 1.0
    },
    "output": "tension_n4_kn",
-   "hand": 403.1,
-   "module": 403.1,
-   "rel_diff": 0.0,
+   "hand": 403.13482546,
+   "module": 403.13482546165625,
+   "rel_diff": 4.108491324927854e-12,
    "table_node": true
   },
   {
@@ -569,9 +550,9 @@
     "skew_load_factor": 1.2
    },
    "output": "tension_n2_kn",
-   "hand": 115.8,
-   "module": 115.8,
-   "rel_diff": 0.0,
+   "hand": 115.82409076,
+   "module": 115.82409075835649,
+   "rel_diff": 1.4189760477734126e-11,
    "table_node": true
   },
   {
@@ -658,8 +639,8 @@
    "rel_error_median": 5.336858016180557e-06,
    "rel_error_p99": 0.0009441855326097759,
    "rel_error_max": 0.0009562966462084432,
-   "lookup_us": 13.425030920188874,
-   "direct_us": 0.972960697254166
+   "lookup_us": 19.990390865132213,
+   "direct_us": 3.336658701300621
   },
   "sling_tension_n4": {
    "output": "tension_n4_kn",
@@ -667,11 +648,11 @@
    "fixed": {},
    "trusted": 230,
    "untrusted": 170,
-   "rel_error_median": 0.0009607045535118264,
-   "rel_error_p99": 0.012152966846705526,
-   "rel_error_max": 0.01227119724659298,
-   "lookup_us": 101.91264140303247,
-   "direct_us": 29.933766421416532
+   "rel_error_median": 0.0005184474890903568,
+   "rel_error_p99": 0.012150437125820979,
+   "rel_error_max": 0.012274942722519278,
+   "lookup_us": 84.28137400187552,
+   "direct_us": 68.01800032996613
   },
   "rsl_271_n3": {
    "output": "rsl_n3_kn",
@@ -682,8 +663,8 @@
    "rel_error_median": 5.011408751753876e-06,
    "rel_error_p99": 0.0009509800394738033,
    "rel_error_max": 0.0009562885735905358,
-   "lookup_us": 9.921103192027658,
-   "direct_us": 1.755201956257224
+   "lookup_us": 19.30265687406063,
+   "direct_us": 11.809255229309201
   },
   "dnv273_R60_n4": {
    "output": "rsf_over_weight_R60_n4",
@@ -696,8 +677,8 @@
    "rel_error_median": 0.0032993881810446934,
    "rel_error_p99": 0.0076013052491443744,
    "rel_error_max": 0.007648262144174467,
-   "lookup_us": 26.928052684525028,
-   "direct_us": 28.2643323589582
+   "lookup_us": 36.05511621572077,
+   "direct_us": 76.66738936677575
   },
   "n001_daf_offshore": {
    "output": "daf_offshore",
@@ -708,8 +689,8 @@
    "rel_error_median": 0.0,
    "rel_error_p99": 1.0224075167375446e-05,
    "rel_error_max": 1.1076971555334936e-05,
-   "lookup_us": 10.907223622780293,
-   "direct_us": 9.169375407509506
+   "lookup_us": 21.86336903832853,
+   "direct_us": 22.801386658102274
   }
  },
  "range_probes": [
@@ -740,11 +721,11 @@
    "input": "applied_vertical_load",
    "value": "True",
    "expected": "refuse",
-   "refused": false,
-   "as_expected": false,
-   "result": "0.5773502691896257",
-   "message": null,
-   "known_cause_issue": 6350
+   "refused": true,
+   "as_expected": true,
+   "result": null,
+   "message": "applied_vertical_load must be a real number, got True",
+   "known_cause_issue": null
   },
   {
    "function": "two_leg",
@@ -762,11 +743,11 @@
    "input": "angle_from_vertical_deg",
    "value": "True",
    "expected": "refuse",
-   "refused": false,
-   "as_expected": false,
-   "result": "50.00761640219538",
-   "message": null,
-   "known_cause_issue": 6350
+   "refused": true,
+   "as_expected": true,
+   "result": null,
+   "message": "angle_from_vertical_deg must be a real number, got True",
+   "known_cause_issue": null
   },
   {
    "function": "two_leg",
@@ -784,66 +765,66 @@
    "input": "weight",
    "value": "NaN",
    "expected": "refuse",
-   "refused": false,
-   "as_expected": false,
-   "result": "nan",
-   "message": null,
-   "known_cause_issue": 6349
+   "refused": true,
+   "as_expected": true,
+   "result": null,
+   "message": "weight must be finite and positive",
+   "known_cause_issue": null
   },
   {
    "function": "rsl_271",
    "input": "weight",
    "value": "0",
    "expected": "refuse",
-   "refused": false,
-   "as_expected": false,
-   "result": "0.0",
-   "message": null,
-   "known_cause_issue": 6349
+   "refused": true,
+   "as_expected": true,
+   "result": null,
+   "message": "weight must be finite and positive",
+   "known_cause_issue": null
   },
   {
    "function": "rsl_271",
    "input": "weight",
    "value": "-100",
    "expected": "refuse",
-   "refused": false,
-   "as_expected": false,
-   "result": "-173.20508075688772",
-   "message": null,
-   "known_cause_issue": 6349
+   "refused": true,
+   "as_expected": true,
+   "result": null,
+   "message": "weight must be finite and positive",
+   "known_cause_issue": null
   },
   {
    "function": "rsl_271",
    "input": "weight",
    "value": "True",
    "expected": "refuse",
-   "refused": false,
-   "as_expected": false,
-   "result": "1.7320508075688772",
-   "message": null,
-   "known_cause_issue": 6349
+   "refused": true,
+   "as_expected": true,
+   "result": null,
+   "message": "weight must be a real number, not bool",
+   "known_cause_issue": null
   },
   {
    "function": "rsl_271",
    "input": "n_legs",
    "value": "2.5",
    "expected": "refuse",
-   "refused": false,
-   "as_expected": false,
-   "result": "230.9401076758503",
-   "message": null,
-   "known_cause_issue": 6349
+   "refused": true,
+   "as_expected": true,
+   "result": null,
+   "message": "n_legs must be an integer, not float",
+   "known_cause_issue": null
   },
   {
    "function": "rsl_271",
    "input": "n_legs",
    "value": "NaN",
    "expected": "refuse",
-   "refused": false,
-   "as_expected": false,
-   "result": "nan",
-   "message": null,
-   "known_cause_issue": 6349
+   "refused": true,
+   "as_expected": true,
+   "result": null,
+   "message": "n_legs must be an integer, not float",
+   "known_cause_issue": null
   },
   {
    "function": "rsl_271",
@@ -875,7 +856,7 @@
    "refused": true,
    "as_expected": true,
    "result": null,
-   "message": "hook_load_kN must be finite and non-negative",
+   "message": "hook_load_kN must be finite, got nan",
    "known_cause_issue": null
   },
   {
@@ -894,11 +875,11 @@
    "input": "hook_load_kN",
    "value": "True",
    "expected": "refuse",
-   "refused": false,
-   "as_expected": false,
-   "result": "0.4",
-   "message": null,
-   "known_cause_issue": 6350
+   "refused": true,
+   "as_expected": true,
+   "result": null,
+   "message": "hook_load_kN must be a number, got True",
+   "known_cause_issue": null
   },
   {
    "function": "sling",
@@ -907,7 +888,7 @@
    "expected": "accept",
    "refused": false,
    "as_expected": true,
-   "result": "403.1",
+   "result": "403.13482546165625",
    "message": null,
    "known_cause_issue": null
   },
@@ -916,11 +897,11 @@
    "input": "num_slings",
    "value": "True",
    "expected": "refuse",
-   "refused": false,
-   "as_expected": false,
-   "result": "1612.5",
-   "message": null,
-   "known_cause_issue": 6350
+   "refused": true,
+   "as_expected": true,
+   "result": null,
+   "message": "1 validation error for SlingConfig",
+   "known_cause_issue": null
   },
   {
    "function": "sling",
@@ -940,7 +921,7 @@
    "expected": "accept",
    "refused": false,
    "as_expected": true,
-   "result": "537.5",
+   "result": "537.5131006155417",
    "message": null,
    "known_cause_issue": null
   },
@@ -993,11 +974,11 @@
    "input": "static_hook_load_t",
    "value": "numpy int64 50",
    "expected": "accept",
-   "refused": true,
-   "as_expected": false,
-   "result": null,
-   "message": "static_hook_load_t must be finite and positive",
-   "known_cause_issue": 6285
+   "refused": false,
+   "as_expected": true,
+   "result": "1.3535533905932737",
+   "message": null,
+   "known_cause_issue": null
   },
   {
    "function": "n001",
@@ -1015,11 +996,11 @@
    "input": "dynamic_factor",
    "value": "True",
    "expected": "refuse",
-   "refused": false,
-   "as_expected": false,
-   "result": "1.0",
-   "message": null,
-   "known_cause_issue": 6350
+   "refused": true,
+   "as_expected": true,
+   "result": null,
+   "message": "the lift dynamic factor must be a number, got True",
+   "known_cause_issue": null
   },
   {
    "function": "lift",
@@ -1037,44 +1018,44 @@
    "input": "static_hook_load_t",
    "value": "numpy int64 50",
    "expected": "accept",
-   "refused": true,
-   "as_expected": false,
-   "result": null,
-   "message": "static_hook_load_t must be finite and positive",
-   "known_cause_issue": 6285
+   "refused": false,
+   "as_expected": true,
+   "result": "1.2",
+   "message": null,
+   "known_cause_issue": null
   },
   {
    "function": "dnv273",
    "input": "legs",
    "value": "numpy int64 4",
    "expected": "accept",
-   "refused": true,
-   "as_expected": false,
-   "result": null,
-   "message": "num_slings must be an integer from 1 to 4",
-   "known_cause_issue": 6285
+   "refused": false,
+   "as_expected": true,
+   "result": "1.1539403401542732",
+   "message": null,
+   "known_cause_issue": null
   },
   {
    "function": "dnv273",
    "input": "gross_mass_t",
    "value": "numpy int64 20",
    "expected": "accept",
-   "refused": true,
-   "as_expected": false,
-   "result": null,
-   "message": "gross_mass_t must be finite and positive",
-   "known_cause_issue": 6285
+   "refused": false,
+   "as_expected": true,
+   "result": "1.1539403401542732",
+   "message": null,
+   "known_cause_issue": null
   },
   {
    "function": "dnv273",
    "input": "sling_angle_deg",
    "value": "True",
    "expected": "refuse",
-   "refused": false,
-   "as_expected": false,
-   "result": "0.9994938767838486",
-   "message": null,
-   "known_cause_issue": 6350
+   "refused": true,
+   "as_expected": true,
+   "result": null,
+   "message": "sling_angle_deg must be from 0 to 60 degrees from vertical",
+   "known_cause_issue": null
   },
   {
    "function": "dnv273",
@@ -1099,6 +1080,6 @@
    "known_cause_issue": null
   }
  ],
- "range_probes_unexpected": 16,
+ "range_probes_unexpected": 0,
  "range_probes_unexpected_without_issue": 0
 }

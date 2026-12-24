@@ -40,9 +40,14 @@ per sling at equal share; tension scales linearly with weight; no NaN.
 from __future__ import annotations
 
 import bisect
+import dataclasses
+import decimal
 import math
+import numbers
 from dataclasses import dataclass, field
 from typing import Mapping, Optional, Sequence
+
+import numpy as np
 
 from digitalmodel.lifting_lug import code_checks as cc
 from digitalmodel.lookup.invariants import Invariant, Monotone, NoNaN, RowRule, Violation
@@ -196,7 +201,7 @@ def sling_cell(weight_kn: float, daf: float, sling_angle_deg: float,
     sling count n gets the equal share 1/n (no CoG input), the module's
     leg-count SKL minimum, its default tilt factor 1.05 and the default
     required factor 4 on ``SLING_MBL_KN``. ``tension_n{n}_kn`` and
-    ``static_n{n}_kn`` are the module's values, which it rounds to 0.1 kN.
+    ``static_n{n}_kn`` are the module's values (unrounded since #6545).
     ``passes_n{n}`` is the module's verdict.
     """
     w, d = _f(weight_kn), _f(daf)
@@ -225,14 +230,17 @@ def rsl_cell(rsl_weight_kn: float, rsl_angle_deg: float) -> dict:
 
 
 def _dnv273_product(mass: float, cls: str, legs: int, skl: float, angle: float) -> float:
-    """Product of the module's factors; NaN where the module refuses the inputs."""
-    try:
-        if legs == 1:
-            factors = cc.dnv_273_load_factors(mass, cls, 1)
-        else:
-            factors = cc.dnv_273_load_factors(mass, cls, legs, skl, 1.0 / legs, angle)
-    except ValueError:
+    """Product of the module's factors; NaN where the SKL is below the leg-count minimum.
+
+    Only that refusal becomes NaN (it is what ``skl_accepted_n{legs}``
+    records); any other refusal, such as an angle above 60 deg or NaN, raises.
+    """
+    if legs == 1:
+        factors = cc.dnv_273_load_factors(mass, cls, 1)
+    elif skl < cc._DNV_273_SKEW[legs]:
         return math.nan
+    else:
+        factors = cc.dnv_273_load_factors(mass, cls, legs, skl, 1.0 / legs, angle)
     return math.prod(f.value for f in factors)
 
 
@@ -313,6 +321,10 @@ def build_table(
     if max_cells is None:
         max_cells = MAX_CELLS[name]
     over = dict(grid or {})
+    unknown = sorted(set(over) - set(_GRID_KEYS[name]))
+    if unknown:
+        raise ValueError(f"grid keys {unknown} are not axes of {name!r}; "
+                         f"the axes are {_GRID_KEYS[name]}")
     g = {k: list(over.get(k, AXES[k])) for k in _GRID_KEYS[name]}
     if name == "two_leg":
         func, flags, tol = two_leg_cell, (), {"log10_tension_over_load": 0.002}
@@ -475,10 +487,7 @@ def invariants(name: str) -> list:
                 Monotone(t, "skew_load_factor", "non_decreasing", name=f"{t} non-decreasing in SKL"),
                 Monotone(t, "daf", "non_decreasing", name=f"{t} non-decreasing in DAF"),
                 Linear(t, "weight_kn", name=f"{t} proportional to weight"),
-                Linear(t, "weight_kn", abs_tol=0.05 + 1e-9, rel_tol=1e-12,
-                       name=f"{t} proportional to weight within its 0.1 kN rounding"),
-                Linear(t, "daf", abs_tol=0.05 + 1e-9, rel_tol=1e-12,
-                       name=f"{t} proportional to DAF within its 0.1 kN rounding"),
+                Linear(t, "daf", name=f"{t} proportional to DAF"),
                 RowRule(f"share_n{n} = 1/{n}", lambda r, n=n: r[f"share_n{n}"] == 1.0 / n,
                         lambda r, n=n: f"{r[f'share_n{n}']!r}"),
                 RowRule(f"skl_n{n} = max(SKL, minimum for {n})",
@@ -629,9 +638,7 @@ _BASE = {
 
 
 def _np(kind: str, value):
-    """A NumPy scalar, built lazily so that the module does not need NumPy."""
-    import numpy as np
-
+    """A NumPy scalar of ``kind`` (``int64`` or ``float64``)."""
     return {"int64": np.int64, "float64": np.float64}[kind](value)
 
 
@@ -679,30 +686,16 @@ PROBES = (
 )
 
 #: Issue that records why a probe does not do what ``expected`` says, keyed by
-#: (function, input, label): #6349 RSL input checks, #6350 booleans read as 1,
-#: #6285 NumPy integers refused in ``lifting_lug.code_checks``.
-KNOWN_CAUSES = {
-    ("two_leg", "applied_vertical_load", "True"): 6350,
-    ("two_leg", "angle_from_vertical_deg", "True"): 6350,
-    ("rsl_271", "weight", "NaN"): 6349,
-    ("rsl_271", "weight", "0"): 6349,
-    ("rsl_271", "weight", "-100"): 6349,
-    ("rsl_271", "weight", "True"): 6349,
-    ("rsl_271", "n_legs", "2.5"): 6349,
-    ("rsl_271", "n_legs", "NaN"): 6349,
-    ("sling", "hook_load_kN", "True"): 6350,
-    ("sling", "num_slings", "True"): 6350,
-    ("n001", "static_hook_load_t", "numpy int64 50"): 6285,
-    ("lift", "dynamic_factor", "True"): 6350,
-    ("lift", "static_hook_load_t", "numpy int64 50"): 6285,
-    ("dnv273", "legs", "numpy int64 4"): 6285,
-    ("dnv273", "gross_mass_t", "numpy int64 20"): 6285,
-    ("dnv273", "sling_angle_deg", "True"): 6350,
-}
+#: (function, input, label). Empty: main fixed every cause the first build
+#: found (#6349 RSL input checks, #6350 booleans read as 1, #6285 NumPy
+#: integers refused in ``lifting_lug.code_checks``). The tests fail if a probe
+#: misbehaves without an entry here, or if an entry no longer misbehaves.
+KNOWN_CAUSES: dict = {}
 
-#: Issue that records each invariant break, by invariant name prefix:
-#: #6348, ``SlingConfig`` rounds tension to 0.1 kN.
-KNOWN_BREAKS = {f"tension_n{n}_kn proportional to weight": 6348 for n in SLING_COUNTS}
+#: Issue that records each invariant break, by invariant name. Empty: #6348
+#: (``SlingConfig`` rounded tension to 0.1 kN) is fixed on main by #6545. The
+#: tests fail if an invariant breaks without an entry, or if an entry holds.
+KNOWN_BREAKS: dict = {}
 
 
 def range_probes() -> list:
@@ -736,7 +729,8 @@ class SlingLookupResult(LookupResult):
     ``steps_crossed`` lists (axis, limit) of each :data:`STEPS` limit inside
     the enclosing cell; ``non_finite`` lists requested outputs that came out
     NaN or infinite (a refused input, such as an SKL below the leg-count
-    minimum). Either makes ``trusted`` False.
+    minimum). Either makes ``trusted`` False, as do the reasons of
+    :class:`LookupResult` (outside the grid, a flag edge, ``nan_outputs``).
     """
 
     steps_crossed: list = field(default_factory=list)
@@ -744,24 +738,56 @@ class SlingLookupResult(LookupResult):
 
     @property
     def trusted(self) -> bool:
-        return (not self.outside_grid and not self.flag_boundary
-                and not self.steps_crossed and not self.non_finite)
+        return super().trusted and not self.steps_crossed and not self.non_finite
 
 
-def _is_bool(x) -> bool:
-    """A Python or NumPy boolean (``numpy.bool_`` or a 0-d boolean array)."""
-    return isinstance(x, bool) or getattr(getattr(x, "dtype", None), "kind", None) == "b"
+def _real(name: str, raw) -> float:
+    """``raw`` as a finite float, or ``ValueError`` naming ``name``.
+
+    Accepted: Python ``int``, ``float`` and other ``numbers.Real`` (not
+    ``bool``), ``decimal.Decimal``, NumPy integer and floating scalars, and
+    0-d arrays holding one of these. Refused: booleans of any kind, complex
+    numbers, ``timedelta64`` and ``datetime64``, strings, ``None``, ``pandas.NA``,
+    dates and times, masked values, arrays with one or more dimensions, and NaN
+    or infinite values (including an ``int`` too large for a float).
+    """
+    x = raw
+    if isinstance(x, np.ma.MaskedArray) and np.ma.is_masked(x):
+        raise ValueError(f"{name} must be a number, got a masked value")
+    if isinstance(x, np.ndarray):
+        if x.dtype.kind == "b":
+            raise ValueError(f"{name} must be a number, not a boolean")
+        if x.ndim != 0:
+            raise ValueError(f"{name} must be a scalar number, got an array of shape {x.shape}")
+        x = x.item()  # a 0-d array: its element (an object array gives the object)
+    if isinstance(x, (bool, np.bool_)):
+        raise ValueError(f"{name} must be a number, not a boolean")
+    if isinstance(x, np.generic):
+        if x.dtype.kind not in "iuf":
+            raise ValueError(f"{name} must be a real number, got {type(x).__name__} {raw!r}")
+    elif not isinstance(x, (numbers.Real, decimal.Decimal)):
+        raise ValueError(f"{name} must be a real number, got {type(x).__name__} {raw!r}")
+    try:
+        v = float(x)
+    except OverflowError:
+        v = math.inf
+    if not math.isfinite(v):
+        raise ValueError(f"{name} must be finite, got {raw!r}")
+    return v
 
 
 def lookup_sling(table: Table, outputs: Optional[Sequence[str]] = None,
                  **point: float) -> SlingLookupResult:
-    """:func:`digitalmodel.lookup.lookup` that refuses a non-finite, negative or boolean input.
+    """:func:`digitalmodel.lookup.lookup` that refuses a non-finite, negative or non-real input.
 
-    Angles may be zero; every other swept input must be positive. NumPy
-    numbers are accepted; Python and NumPy booleans are refused. An unknown
+    Each swept input must be a finite real number (see :func:`_real`: booleans,
+    complex numbers, ``timedelta64``, strings and arrays are refused with
+    ``ValueError``). Angles may be zero; every other swept input must be
+    positive. Any other key is passed to :func:`lookup`, which refuses a key
+    the table neither sweeps nor fixes (the sling tables fix none). An unknown
     output raises ``KeyError``. The result is untrusted outside the grid,
     across a flag edge, across a :data:`STEPS` limit (a Table 16-1 row edge)
-    and where a requested output is not finite.
+    and where a requested output is NaN at a weighted corner or not finite.
     """
     may_be_zero = {"angle_from_vertical_deg", "rsl_angle_deg", "dnv273_angle_deg"}
     clean = {}
@@ -769,19 +795,16 @@ def lookup_sling(table: Table, outputs: Optional[Sequence[str]] = None,
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
         raw = point[a]
-        if _is_bool(raw):
-            raise ValueError(f"{a} must be a number, not a boolean")
-        v = float(raw)
-        if not math.isfinite(v):
-            raise ValueError(f"{a} must be finite, got {raw!r}")
+        v = _real(a, raw)
         if v < 0 or (v == 0 and a not in may_be_zero):
             raise ValueError(f"{a} must be {'non-negative' if a in may_be_zero else 'positive'}, got {raw!r}")
         clean[a] = v
+    extra = {k: v for k, v in point.items() if k not in clean}
     outputs = list(outputs or table.outputs)
     unknown = [c for c in outputs if c not in table.outputs and c not in table.flags]
     if unknown:
         raise KeyError(f"unknown outputs {unknown}; the table has {table.outputs}")
-    res = lookup(table, clean, outputs)
+    res = lookup(table, {**extra, **clean}, outputs)
     crossed = []
     for a, limits in STEPS.get(table.meta.get("table"), {}).items():
         vals, x = table.axes.get(a, []), clean.get(a)
@@ -792,5 +815,5 @@ def lookup_sling(table: Table, outputs: Optional[Sequence[str]] = None,
         if lo < x < hi:  # on a node the value is the module's own
             crossed += [(a, s) for s in limits if lo <= s < hi]
     non_finite = [c for c in outputs if not math.isfinite(_num(res.values.get(c)))]
-    return SlingLookupResult(res.values, res.outside_grid, res.flag_boundary, res.flags,
-                             res.cell, crossed, non_finite)
+    fields = {f.name: getattr(res, f.name) for f in dataclasses.fields(res)}
+    return SlingLookupResult(**fields, steps_crossed=crossed, non_finite=non_finite)
