@@ -57,6 +57,27 @@ def test_signed_knots_and_halfway_interpolation(signed_database, heading, expect
     assert tuple(getattr(values, name) for name in COEFFICIENTS) == pytest.approx(expected)
 
 
+def test_regular_grid_at_a_tabulated_point_needs_no_interpolation(monkeypatch):
+    """At a repeated knot the grid contains the mean of the signed samples."""
+    from scipy.interpolate import RegularGridInterpolator
+
+    database = coefficient_database([
+        (0, 10000, *([0] * 6)),
+        (0, 30000, *([2] * 6)),
+        (90, 10000, *([4] * 6)),
+        (90, 30000, -3, -2, -1, 0, 1, 2),
+        (90, 30000, -1, 0, 1, 2, 3, 4),
+    ])
+
+    def unexpected_interpolation(*args, **kwargs):
+        pytest.fail("an exact grid lookup invoked the interpolator")
+
+    monkeypatch.setattr(RegularGridInterpolator, "__call__", unexpected_interpolation)
+    actual = database.get_coefficients(270, 30000)
+    assert (actual.heading, actual.displacement) == (90, 30000)
+    assert tuple(getattr(actual, name) for name in COEFFICIENTS) == (-2, -1, 0, 1, 2, 3)
+
+
 def test_regular_surface_uses_bilinear_corner_weights():
     database = coefficient_database([
         (0, 10000, *([0] * 6)),

@@ -30,7 +30,8 @@ OPAQUE_STEPS = {
     "docs": "0af977b47e8a9060459b",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards
     # report, failures included (failed tests are not listed).
-    "full-matrix-sweep": "d97789c9c6cd7e3bdfea",
+    # The subsea step sets OpenBLAS variables only. All domain commands are unchanged.
+    "full-matrix-sweep": "fd05969b046b8af781e2",
     # Runtime resolver added to explicit pytest and Ruff lists; OC4 selectors retained.
     "gmsh-meshing-tests": "caecda72b3e29afde591",
     # Calls docs.yml for validation before the strict build and deployment.
@@ -58,7 +59,8 @@ OPAQUE_STEPS = {
     "publish": "b40937cfdd7c3fa2f5fd",
     # Locked project environments. Pushes defer two timing checks to the full sweep.
     # c145: no push-to-main trigger; develop pushes and manual runs keep every command.
-    "quality-gates-by-domain": "e26ea9a1905d27b125db",
+    # The same subsea OpenBLAS setup runs before the unchanged domain gate.
+    "quality-gates-by-domain": "ff99ea476abb4d600302",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     # c131: pull requests mount the CI image; the checks below it are unchanged.
     # c145: quality_gates_cli and its uploads removed; pr_legal_scans.py runs the two

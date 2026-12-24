@@ -1106,7 +1106,7 @@ def test_bulk_shard_routing(filename, job_id, event):
                    "workflows", "capabilities"):
         image = "ubuntu-24.04" if domain == "capabilities" else "ubuntu-latest"
         expected = ["self-hosted", "Linux"]
-        if domain in {"solver-smoke", "specialized", "marine-engineering"}:
+        if domain in {"solver-smoke", "specialized", "marine-engineering", "subsea"}:
             expected.append("X64")
         if domain in {"capabilities", "workflows"}:
             expected = image
@@ -1114,6 +1114,31 @@ def test_bulk_shard_routing(filename, job_id, event):
             context = {"github.event_name": trigger, "github.ref": "refs/heads/main",
                        "matrix.domain": domain, "matrix.runner": image}
             assert rendered(route, context) == (expected if trigger in {event, "workflow_dispatch"} else image)
+
+
+@pytest.mark.parametrize("filename, job_id", [
+    ("quality-gates-by-domain.yml", "domain-tests"),
+    ("full-matrix-sweep.yml", "sweep-tests"),
+])
+@pytest.mark.parametrize("flags", ["avx2 fma", "avx2", "fma", ""])
+def test_subsea_uses_reference_blas_only_on_compatible_cpus(filename, job_id, flags, tmp_path):
+    """Keep the riser JSON byte check on the same kernel in both matrices."""
+    steps = load_workflow(filename)["jobs"][job_id]["steps"]
+    setup = next(step for step in steps if step.get("id") == "subsea-blas")
+    gate = next(step for step in steps if step.get("id") == "domain-gate")
+    assert steps.index(setup) < steps.index(gate)
+    assert setup["if"] == "matrix.domain == 'subsea'"
+    cpuinfo = tmp_path / "cpuinfo"
+    cpuinfo.write_text(f"flags : {flags}\n")
+    output = tmp_path / "env"
+    subprocess.run(
+        ["bash", "-e", "-c", setup["run"].replace("/proc/cpuinfo", '"$CPUINFO"')],
+        env={**os.environ, "CPUINFO": str(cpuinfo), "GITHUB_ENV": str(output)}, check=True,
+    )
+    expected = ["OPENBLAS_NUM_THREADS=1"]
+    if flags == "avx2 fma":
+        expected.append("OPENBLAS_CORETYPE=Haswell")
+    assert output.read_text().splitlines() == expected
 
 
 @pytest.mark.parametrize("filename,job_id,event", [
