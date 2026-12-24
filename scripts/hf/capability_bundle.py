@@ -68,6 +68,18 @@ SOURCES = {
         "scripts/capabilities/build_pore_pressure_explorer.py",
         "Synthetic sonic trend; no calibrated log or drilling approval.",
     ),
+    "casing_design_checks": (
+        "well/casing-design-explorer.json",
+        "scripts/capabilities/build_casing_design_explorer.py",
+        "Eight candidate products in one reference frac well; rounded checks; "
+        "rating and max_load units vary by mode (load_unit). No well approval.",
+    ),
+    "casing_design_profiles": (
+        "well/casing-design-explorer.json",
+        "scripts/capabilities/build_casing_design_explorer.py",
+        "Product-independent pressure profiles of the same reference well, "
+        "61 depth points rounded to 0.1 psi.",
+    ),
     "field_economics": (
         "structural/field-economics-explorer.json",
         "scripts/capabilities/build_field_economics_explorer.py",
