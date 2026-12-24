@@ -39,6 +39,8 @@ from __future__ import annotations
 import math
 from typing import Optional, Sequence
 
+import numpy as np
+
 from digitalmodel.asset_integrity import corroded_pipe as cp
 from digitalmodel.asset_integrity import dnv_rp_f101 as f101
 from digitalmodel.lookup.invariants import Monotone, RowRule
@@ -104,10 +106,21 @@ def _grade(smys_psi: float) -> str:
     return g
 
 
+def _real(name: str, x) -> float:
+    """``x`` as a float when it is a real number: int, float or a NumPy real scalar.
+
+    The same types the module functions accept (``_is_finite_number`` in
+    ``corroded_pipe`` and ``dnv_rp_f101``). Booleans (Python or NumPy), text,
+    ``Decimal``, arrays and complex numbers are refused rather than converted.
+    """
+    if (isinstance(x, (bool, np.bool_)) or isinstance(x, np.complexfloating)
+            or not isinstance(x, (int, float, np.integer, np.floating))):
+        raise ValueError(f"{name} must be a real number, got {type(x).__name__} {x!r}")
+    return float(x)
+
+
 def _finite_positive(name: str, x) -> float:
-    if isinstance(x, bool):
-        raise ValueError(f"{name} must be a number, got {x!r}")
-    v = float(x)
+    v = _real(name, x)
     if not math.isfinite(v) or v <= 0.0:
         raise ValueError(f"{name} must be finite and positive, got {x!r}")
     return v
@@ -119,12 +132,14 @@ def cell(d_t: float, L_ratio: float, D_t: float, D_in: float, smys_psi: float) -
     A function that refuses the inputs (``ValueError``) gives NaN pressures and
     sets its ``*_refused`` flag; the other functions are still evaluated.
     """
-    if isinstance(d_t, bool) or not math.isfinite(float(d_t)) or not 0.0 <= float(d_t) <= 1.0:
+    v = _real("d_t", d_t)
+    if not math.isfinite(v) or not 0.0 <= v <= 1.0:
         raise ValueError(f"d_t must be finite and in [0, 1], got {d_t!r}")
-    d_t = float(d_t)
+    d_t = v
     L_ratio = _finite_positive("L_ratio", L_ratio)
     D_t = _finite_positive("D_t", D_t)
     D = _finite_positive("D_in", D_in)
+    _real("smys_psi", smys_psi)
     if D_t <= 1.0:
         raise ValueError(f"D_t must be above 1 (t < D), got {D_t!r}")
     grade = _grade(smys_psi)
@@ -202,6 +217,8 @@ def part_a_depth_limits() -> dict:
 
 def depth_axis(n: int = 21) -> list:
     """d/t from 0 to 1 in ``n`` equal steps, plus the boundary probes."""
+    if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 2:
+        raise ValueError(f"n must be an integer of at least 2 (0 and 1), got {n!r}")
     vals = [round(i / (n - 1), 12) for i in range(n)]
     vals += [0.80 * (1.0 + PROBE), 0.85 * (1.0 + PROBE), 0.999]
     vals += list(part_a_depth_limits().values())
@@ -331,8 +348,9 @@ def _pressure(res) -> float:
 def range_probes() -> list:
     """(name, D, t, d, L, strength, expected) for every method.
 
-    ``expected`` is "refuse" (ValueError) or "accept". Strength is SMYS for
-    B31G and SMTS for DNV, X65 unless the probe changes it.
+    ``expected`` is "refuse" (ValueError) or "accept", or a dict of those per
+    method key of ``_FUNCS``. Strength is SMYS for B31G and SMTS for DNV, X65
+    unless the probe changes it.
     """
     nan, inf = math.nan, math.inf
     D, t, d, L = _OK
@@ -358,7 +376,9 @@ def range_probes() -> list:
         ("strength zero", D, t, d, L, 0.0, "refuse"),
         ("strength negative", D, t, d, L, -65_000.0, "refuse"),
         ("strength True", D, t, d, L, True, "refuse"),
-        ("D/t 1.01", D, D / 1.01, 0.5 * D / 1.01, L, None, "accept"),
+        # F101 refuses 2t >= D (#6250); corroded_pipe still accepts 1 < D/t <= 2.
+        ("D/t 1.01", D, D / 1.01, 0.5 * D / 1.01, L, None,
+         {"b31g": "accept", "mb31g": "accept", "dnvb": "refuse", "dnva": "refuse"}),
     ]
 
 
@@ -383,8 +403,9 @@ def numpy_probe() -> dict:
 def run_range_probes() -> list:
     """Run :func:`range_probes` through every method; one row per probe and method."""
     rows = []
-    for name, D, t, d, L, strength, expected in range_probes():
+    for name, D, t, d, L, strength, expect in range_probes():
         for key, fn in _FUNCS.items():
+            expected = expect[key] if isinstance(expect, dict) else expect
             s = strength
             if s is None:
                 s = GRADES["X65"][0 if key.endswith("b31g") else 1]
@@ -406,9 +427,9 @@ THROUGH_WALL = "through-wall defect gives zero or a refusal"
 ZERO_DEPTH = "zero-depth defect gives the intact pressure"
 
 #: Invariant breaks found on main, with the issue that records each cause.
+#: B31G and Modified B31G at d = t (#6406) were fixed on main by #6571, so a
+#: break there now fails the tests.
 KNOWN_CAUSES = {
-    f"{THROUGH_WALL}: b31g_pf_psi": 6406,   # 2/3 dL area leaves a ligament at d = t
-    f"{THROUGH_WALL}: mb31g_pf_psi": 6406,  # 0.85 dL area leaves a ligament at d = t
     f"{THROUGH_WALL}: dnvb_cap_psi": 6035,  # Part B clamps d/t at 0.999
 }
 
@@ -558,7 +579,12 @@ def tool_check(cases, rel: float = 1e-12) -> dict:
             continue
         for field, col in TOOL_FIELDS.items():
             x, y = float(c["result"][field]), float(m[col])
-            diff = abs(x - y) / max(abs(x), abs(y)) if (x or y) else 0.0
+            if not (math.isfinite(x) and math.isfinite(y)):
+                # NaN or infinity on either side: a match only when both are the
+                # same infinity (NaN never equals anything).
+                diff = 0.0 if x == y else math.inf
+            else:
+                diff = abs(x - y) / max(abs(x), abs(y)) if (x or y) else 0.0
             worst = max(worst, diff)
             compared += 1
             if diff > rel:

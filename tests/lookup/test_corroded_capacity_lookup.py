@@ -1,16 +1,18 @@
 """Corroded-pipe remaining-strength lookup table (pilot P14, module 27).
 
-The small grids below run in a few seconds. On main the only invariant breaks
-are at a through-wall defect (d = t): original B31G (where z <= 20), Modified
-B31G and DNV-RP-F101 Part B return a positive pressure (issues #6406 and
-#6035). The tests check that every break has one of those causes, not that the
-break exists, so they stay green after the module fix.
+The small grids below run in a few seconds. On main the only invariant break
+is at a through-wall defect (d = t): DNV-RP-F101 Part B returns a positive
+capacity (issue #6035, d/t clamped at 0.999). The tests check that every break
+has that cause, not that the break exists, so they stay green after the module
+fix. Original and Modified B31G return 0 at d = t since #6571 (issue #6406), and
+a positive B31G pressure there fails the tests.
 """
 
 from __future__ import annotations
 
 import json
 import math
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -32,8 +34,10 @@ HAND = [
     ((0.7, 10.0, 15.0, 4.5, 42_000.0), "mb31g_pf_psi", 3090.9398814564),
     ((0.5, 2.0, 20.0, 24.0, 70_000.0), "dnvb_cap_psi", 6536.2341490939),
     ((0.3, 2.0, 30.0, 24.0, 65_000.0), "dnva_normal_psi", 3013.4151659058),
-    ((1.0, 2.0, 50.0, 24.0, 65_000.0), "mb31g_pf_psi", 829.0761815854),
-    ((1.0, 2.0, 50.0, 24.0, 65_000.0), "b31g_pf_psi", 1412.9737182325),
+    # Through-wall (d = t): 0 since #6571 (#6406). The area formulas alone give
+    # 829.0762 (Modified B31G) and 1412.9737 (B31G) here.
+    ((1.0, 2.0, 50.0, 24.0, 65_000.0), "mb31g_pf_psi", 0.0),
+    ((1.0, 2.0, 50.0, 24.0, 65_000.0), "b31g_pf_psi", 0.0),
 ]
 
 
@@ -51,8 +55,14 @@ def test_every_break_has_a_known_cause(table):
         assert v.invariant in cc.KNOWN_CAUSES, v.invariant
         (c,) = v.cells
         assert c["d_t"] == 1.0
-        if v.invariant.endswith("b31g_pf_psi") and not v.invariant.endswith("mb31g_pf_psi"):
-            assert c["L_ratio"] ** 2 <= 20.0
+
+
+def test_b31g_through_wall_is_zero(table):
+    rows = [r for r in table if r["d_t"] == 1.0]
+    assert rows
+    for r in rows:
+        assert r["b31g_pf_psi"] == 0.0 and not r["b31g_refused"]
+        assert r["mb31g_pf_psi"] == 0.0 and not r["mb31g_refused"]
 
 
 def test_part_a_is_zero_at_and_beyond_the_depth_limit(table):
@@ -103,7 +113,11 @@ def test_flags_flip_at_the_validity_limits():
 
 @pytest.mark.parametrize("inputs, col, expected", HAND)
 def test_hand_cells(inputs, col, expected):
-    assert cc.cell(*inputs)[col] == pytest.approx(expected, rel=1e-10, abs=0)
+    got = cc.cell(*inputs)[col]
+    if expected == 0.0:
+        assert got == 0.0
+    else:
+        assert got == pytest.approx(expected, rel=1e-10, abs=0)
 
 
 def test_summary_matches_the_code():
@@ -132,17 +146,67 @@ def test_deckhand_capture_matches_the_module():
         assert a["defect_depth_in"] / a["wall_thickness_in"] > 0.85
 
 
+def _capture_with(field, value):
+    doc = json.loads((DOCS / "deckhand_capture.json").read_text(encoding="utf-8"))
+    case = next(c for c in doc["cases"] if "result" in c)
+    case = json.loads(json.dumps(case))
+    case["result"][field] = value
+    return [case]
+
+
+@pytest.mark.parametrize("field", sorted(cc.TOOL_FIELDS))
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
+def test_tool_check_counts_a_non_finite_capture_as_a_mismatch(field, value):
+    res = cc.tool_check(_capture_with(field, value))
+    assert [m["field"] for m in res["mismatches"]] == [field]
+    assert res["max_rel_difference"] == math.inf
+
+
+def test_tool_check_reads_json_nan_as_a_mismatch():
+    case = _capture_with("Q", 1.0)[0]
+    text = json.dumps([case]).replace('"Q": 1.0', '"Q": NaN')
+    res = cc.tool_check(json.loads(text))
+    assert len(res["mismatches"]) == 1
+
+
 def test_range_probes_behave_as_expected():
     unexpected = [p for p in cc.run_range_probes() if p["expected"] != p["got"]]
     assert unexpected == []
 
 
+def test_range_probe_dnv_refuses_two_t_at_least_d():
+    got = {p["method"]: p["got"] for p in cc.run_range_probes() if p["probe"] == "D/t 1.01"}
+    assert got == {"b31g": "accept", "mb31g": "accept", "dnvb": "refuse", "dnva": "refuse"}
+
+
 def test_numpy_inputs_match_floats():
     assert all(v == 0.0 for v in cc.numpy_probe().values())
-    a = cc.cell(np.float64(0.4), np.int64(3), np.int64(30), np.int64(24), np.int64(65_000))
     b = cc.cell(0.4, 3.0, 30.0, 24.0, 65_000.0)
-    for col in ("b31g_pf_psi", "mb31g_pf_psi", "dnvb_cap_psi", "dnva_normal_psi"):
-        assert a[col] == b[col]
+    for typ in (np.int64, np.int32):
+        a = cc.cell(np.float64(0.4), typ(3), typ(30), typ(24), typ(65_000))
+        for col in ("b31g_pf_psi", "mb31g_pf_psi", "dnvb_cap_psi", "dnva_normal_psi"):
+            assert a[col] == b[col]
+    a = cc.cell(np.float32(0.5), 3, 30, 24, 65_000)
+    assert a["dnvb_cap_psi"] == cc.cell(0.5, 3.0, 30.0, 24.0, 65_000.0)["dnvb_cap_psi"]
+
+
+_NOT_REAL = [np.True_, np.False_, np.array(True), np.array(0.5), np.array([0.5]), "0.5",
+             Decimal("0.5"), 0.5 + 0j, np.complex128(0.5), None]
+
+
+@pytest.mark.parametrize("pos", range(5))
+@pytest.mark.parametrize("bad", _NOT_REAL, ids=lambda b: f"{type(b).__name__}:{b!r}")
+def test_cell_refuses_non_real_inputs(pos, bad):
+    args = [0.5, 1.0, 30.0, 24.0, 65_000.0]
+    args[pos] = bad
+    with pytest.raises(ValueError):
+        cc.cell(*args)
+
+
+@pytest.mark.parametrize("n", [0, 1, -3, 2.0, True])
+def test_depth_axis_needs_two_steps(n):
+    with pytest.raises(ValueError):
+        cc.depth_axis(n)
 
 
 @pytest.mark.parametrize("args", [

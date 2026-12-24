@@ -59,7 +59,7 @@
   "b31g_safety_factor": 1.39,
   "ratio_tol": 0.02
  },
- "total_cells": 630832,
+ "total_cells": 636726,
  "base_grid": {
   "axes": {
    "d_t": 27,
@@ -95,60 +95,10 @@
   "refine_capped": false,
   "invariants": 77,
   "violations": {
-   "through-wall defect gives zero or a refusal: b31g_pf_psi": 3456,
-   "through-wall defect gives zero or a refusal: mb31g_pf_psi": 6624,
    "through-wall defect gives zero or a refusal: dnvb_cap_psi": 6624
   },
   "violating_cells": 6624,
   "regions": {
-   "through-wall defect gives zero or a refusal: b31g_pf_psi": {
-    "count": 3456,
-    "cells": 3456,
-    "d_t": [
-     1.0,
-     1.0
-    ],
-    "L_ratio": [
-     0.05,
-     4.4721359326389
-    ],
-    "D_t": [
-     5.0,
-     150.0
-    ],
-    "D_in": [
-     4.5,
-     48.0
-    ],
-    "smys_psi": [
-     42000.0,
-     80000.0
-    ]
-   },
-   "through-wall defect gives zero or a refusal: mb31g_pf_psi": {
-    "count": 6624,
-    "cells": 6624,
-    "d_t": [
-     1.0,
-     1.0
-    ],
-    "L_ratio": [
-     0.05,
-     50.0
-    ],
-    "D_t": [
-     5.0,
-     150.0
-    ],
-    "D_in": [
-     4.5,
-     48.0
-    ],
-    "smys_psi": [
-     42000.0,
-     80000.0
-    ]
-   },
    "through-wall defect gives zero or a refusal: dnvb_cap_psi": {
     "count": 6624,
     "cells": 6624,
@@ -174,12 +124,12 @@
     ]
    }
   },
-  "build_seconds": 15.753201199986506
+  "build_seconds": 29.394960983656347
  },
  "full_table": {
   "axes": {
-   "d_t": 54,
-   "L_ratio": 38,
+   "d_t": 56,
+   "L_ratio": 37,
    "D_t": 12,
    "D_in": 3,
    "smys_psi": 8
@@ -206,68 +156,18 @@
     80000.0
    ]
   },
-  "cells": 590976,
+  "cells": 596736,
   "refine_passes": 2,
   "refine_capped": true,
   "invariants": 77,
   "violations": {
-   "through-wall defect gives zero or a refusal: b31g_pf_psi": 7776,
-   "through-wall defect gives zero or a refusal: mb31g_pf_psi": 10944,
-   "through-wall defect gives zero or a refusal: dnvb_cap_psi": 10944
+   "through-wall defect gives zero or a refusal: dnvb_cap_psi": 10656
   },
-  "violating_cells": 10944,
+  "violating_cells": 10656,
   "regions": {
-   "through-wall defect gives zero or a refusal: b31g_pf_psi": {
-    "count": 7776,
-    "cells": 7776,
-    "d_t": [
-     1.0,
-     1.0
-    ],
-    "L_ratio": [
-     0.05,
-     4.4721359326389
-    ],
-    "D_t": [
-     5.0,
-     150.0
-    ],
-    "D_in": [
-     4.5,
-     48.0
-    ],
-    "smys_psi": [
-     42000.0,
-     80000.0
-    ]
-   },
-   "through-wall defect gives zero or a refusal: mb31g_pf_psi": {
-    "count": 10944,
-    "cells": 10944,
-    "d_t": [
-     1.0,
-     1.0
-    ],
-    "L_ratio": [
-     0.05,
-     50.0
-    ],
-    "D_t": [
-     5.0,
-     150.0
-    ],
-    "D_in": [
-     4.5,
-     48.0
-    ],
-    "smys_psi": [
-     42000.0,
-     80000.0
-    ]
-   },
    "through-wall defect gives zero or a refusal: dnvb_cap_psi": {
-    "count": 10944,
-    "cells": 10944,
+    "count": 10656,
+    "cells": 10656,
     "d_t": [
      1.0,
      1.0
@@ -290,17 +190,17 @@
     ]
    }
   },
-  "build_seconds": 75.43661859998247,
+  "build_seconds": 161.80044845771044,
   "file_bytes": {
-   "csv": 238070548,
-   "meta": 3842,
-   "parquet": 12175915
+   "csv": 239649090,
+   "meta": 3612,
+   "parquet": 12061731
   }
  },
  "ratio_table": {
   "axes": {
-   "d_t": 212,
-   "L_ratio": 188,
+   "d_t": 215,
+   "L_ratio": 186,
    "D_t": 1,
    "D_in": 1,
    "smys_psi": 1
@@ -327,68 +227,18 @@
     65000.0
    ]
   },
-  "cells": 39856,
+  "cells": 39990,
   "refine_passes": 4,
   "refine_capped": true,
   "invariants": 77,
   "violations": {
-   "through-wall defect gives zero or a refusal: b31g_pf_psi": 121,
-   "through-wall defect gives zero or a refusal: mb31g_pf_psi": 188,
-   "through-wall defect gives zero or a refusal: dnvb_cap_psi": 188
+   "through-wall defect gives zero or a refusal: dnvb_cap_psi": 186
   },
-  "violating_cells": 188,
+  "violating_cells": 186,
   "regions": {
-   "through-wall defect gives zero or a refusal: b31g_pf_psi": {
-    "count": 121,
-    "cells": 121,
-    "d_t": [
-     1.0,
-     1.0
-    ],
-    "L_ratio": [
-     0.05,
-     4.4721359326389
-    ],
-    "D_t": [
-     20.0,
-     20.0
-    ],
-    "D_in": [
-     24.0,
-     24.0
-    ],
-    "smys_psi": [
-     65000.0,
-     65000.0
-    ]
-   },
-   "through-wall defect gives zero or a refusal: mb31g_pf_psi": {
-    "count": 188,
-    "cells": 188,
-    "d_t": [
-     1.0,
-     1.0
-    ],
-    "L_ratio": [
-     0.05,
-     50.0
-    ],
-    "D_t": [
-     20.0,
-     20.0
-    ],
-    "D_in": [
-     24.0,
-     24.0
-    ],
-    "smys_psi": [
-     65000.0,
-     65000.0
-    ]
-   },
    "through-wall defect gives zero or a refusal: dnvb_cap_psi": {
-    "count": 188,
-    "cells": 188,
+    "count": 186,
+    "cells": 186,
     "d_t": [
      1.0,
      1.0
@@ -411,37 +261,31 @@
     ]
    }
   },
-  "build_seconds": 4.2535374000435695,
+  "build_seconds": 9.328058968298137,
   "file_bytes": {
-   "csv": 16172129,
-   "meta": 10201,
-   "parquet": 3180032
+   "csv": 16208338,
+   "meta": 9674,
+   "parquet": 3143456
   }
  },
  "through_wall": {
   "b31g_pf_psi": {
-   "cells_at_d_eq_t": 10944,
-   "positive_cells": 7776,
-   "max_fraction_of_intact": 0.9980069750894285,
-   "min_fraction_of_intact": 0.3976255792282581,
-   "z_range_positive": [
-    0.0025,
-    19.999999800000012
-   ]
+   "cells_at_d_eq_t": 10656,
+   "positive_cells": 0,
+   "max_fraction_of_intact": 0.0,
+   "min_fraction_of_intact": 0.0,
+   "z_range_positive": null
   },
   "mb31g_pf_psi": {
-   "cells_at_d_eq_t": 10944,
-   "positive_cells": 10944,
-   "max_fraction_of_intact": 0.9955801128367228,
-   "min_fraction_of_intact": 0.1515463917525773,
-   "z_range_positive": [
-    0.0025,
-    2500.0000000000005
-   ]
+   "cells_at_d_eq_t": 10656,
+   "positive_cells": 0,
+   "max_fraction_of_intact": 0.0,
+   "min_fraction_of_intact": 0.0,
+   "z_range_positive": null
   },
   "dnvb_cap_psi": {
-   "cells_at_d_eq_t": 10944,
-   "positive_cells": 10944,
+   "cells_at_d_eq_t": 10656,
+   "positive_cells": 10656,
    "max_fraction_of_intact": 0.7210389464765695,
    "min_fraction_of_intact": 0.0010371959308685787,
    "z_range_positive": [
@@ -450,21 +294,21 @@
    ]
   },
   "dnva_low_psi": {
-   "cells_at_d_eq_t": 10944,
+   "cells_at_d_eq_t": 10656,
    "positive_cells": 0,
    "max_fraction_of_intact": 0.0,
    "min_fraction_of_intact": 0.0,
    "z_range_positive": null
   },
   "dnva_normal_psi": {
-   "cells_at_d_eq_t": 10944,
+   "cells_at_d_eq_t": 10656,
    "positive_cells": 0,
    "max_fraction_of_intact": 0.0,
    "min_fraction_of_intact": 0.0,
    "z_range_positive": null
   },
   "dnva_high_psi": {
-   "cells_at_d_eq_t": 10944,
+   "cells_at_d_eq_t": 10656,
    "positive_cells": 0,
    "max_fraction_of_intact": 0.0,
    "min_fraction_of_intact": 0.0,
@@ -586,9 +430,9 @@
    "D_t": 50.0,
    "D_in": 24.0,
    "smys_psi": 65000.0,
-   "b31g_pf_psi": 1412.9737182324789,
+   "b31g_pf_psi": 0.0,
    "b31g_intact_psi": 2860.0,
-   "mb31g_pf_psi": 829.0761815853967,
+   "mb31g_pf_psi": 0.0,
    "mb31g_intact_psi": 3000.0,
    "dnvb_cap_psi": 9.525424352199368,
    "dnvb_intact_psi": 3167.3469387755104,
@@ -625,12 +469,12 @@
  },
  "timing": {
   "points": 2000,
-  "lookup_us": 120.49454997759312,
-  "direct_cell_us": 48.31220000050962,
+  "lookup_us": 241.8127004057169,
+  "direct_cell_us": 104.44631893187761,
   "full_table_rel_error": {
    "b31g_pf_psi": {
     "points": 1948,
-    "median": 0.017804787967817814,
+    "median": 0.01778996806652966,
     "p99": 0.041662872277711926,
     "max": 0.042831659442971626
    },
@@ -656,26 +500,26 @@
   "ratio_table_rel_error": {
    "b31g_rsf": {
     "points": 1987,
-    "median": 3.7945824049590016e-07,
+    "median": 3.8626260945306967e-07,
     "p99": 7.863156971255059e-05,
     "max": 0.0001412142622574386
    },
    "mb31g_rsf": {
     "points": 1987,
-    "median": 2.9105243493088295e-06,
-    "p99": 0.0001413115996089509,
+    "median": 3.010093360122923e-06,
+    "p99": 0.00014118141645336202,
     "max": 0.00022090712349265296
    },
    "dnvb_rsf": {
     "points": 1987,
-    "median": 3.4749575282821965e-06,
+    "median": 3.5307405840123707e-06,
     "p99": 0.0001540287903574189,
     "max": 0.0003385943053921814
    },
    "dnva_normal_ratio": {
     "points": 1731,
-    "median": 9.007276186911994e-06,
-    "p99": 0.0004662800268122602,
+    "median": 9.018615982236966e-06,
+    "p99": 0.00048038376100123514,
     "max": 0.021744847313410864
    }
   }
