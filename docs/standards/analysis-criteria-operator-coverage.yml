@@ -88,10 +88,12 @@ rows:
     class: gap
     follow_up: 6994
   - module: src/digitalmodel/ansys/native_tensor_audit.py
-    line: 178
-    operator: "value <= limit.value (local; equilibrium gate at lines 215-216 passes max(abs(sum)), linearized-stress measures at line 416)"
-    class: gap
-    follow_up: 6996
+    line: 183
+    operator: >-
+      Criterion(comparator=<=): absolute_residual |sum - 0| for the force (N) and
+      moment (N mm) equilibrium gate (line 242), signed_value for the stress
+      measures in the result set's stress unit (line 443) (#6996)
+    class: shared-operator
   - module: src/digitalmodel/ansys/native_plot_evidence.py
     line: 132
     operator: "abs(native_peak - raw_von_mises) <= peak_tolerance (local absolute residual)"
