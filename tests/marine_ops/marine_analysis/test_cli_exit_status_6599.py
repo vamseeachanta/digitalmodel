@@ -136,7 +136,12 @@ CHAIN_HEADER = ["Chain Brand", "Chain Type", "Diameter", "Weight per Unit Length
 CHAIN_UNITS = ["", "", "mm", "kg/m", "N", "m2", "Pa", "N"]
 
 
-def _mooring_book(path, chain_rows, wire=True, line=True, chain_header=CHAIN_HEADER):
+WIRE_DATA = [[76, 25.3, 5000]]
+LINE_DATA = [["Polyester", 160, 9000]]
+
+
+def _mooring_book(path, chain_rows, wire=True, line=True, chain_header=CHAIN_HEADER,
+                  wire_data=WIRE_DATA, line_data=LINE_DATA, title=None):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Mooring Chain Data"
@@ -149,14 +154,18 @@ def _mooring_book(path, chain_rows, wire=True, line=True, chain_header=CHAIN_HEA
             ws.cell(row=r, column=col, value=value)
     if wire:
         w = wb.create_sheet("Mooring Wire Data (2)")
+        if title:
+            w.append([title])
         w.append(["Diameter", "Weight", "Breaking Load"])
         w.append(["mm", "kg/m", "kN"])
-        w.append([76, 25.3, 5000])
+        for row in wire_data:
+            w.append(row)
     if line:
         s = wb.create_sheet("Mooring Line Data")
         s.append(["Material", "Diameter", "Breaking Load"])
         s.append(["", "mm", "kN"])
-        s.append(["Polyester", 160, 9000])
+        for row in line_data:
+            s.append(row)
     wb.save(path)
     return path
 
@@ -207,6 +216,31 @@ def test_mooring_missing_mbl_column_fails(tmp_path):
     header = [h if h != "Minimum Breaking Strength" else "Other" for h in CHAIN_HEADER]
     src = _mooring_book(tmp_path / "book.xlsx", [CHAIN_ROW], chain_header=header)
     assert _extract_mooring(src, tmp_path / "out") == 1
+
+
+@pytest.mark.parametrize("empty", ["wire", "line"])
+def test_mooring_header_and_units_only_sheet_fails(tmp_path, capsys, empty):
+    # A template sheet: header row + units row, 0 data rows. The units row
+    # must not be counted as a component (round-2 review point 1).
+    kwargs = {"wire_data": []} if empty == "wire" else {"line_data": []}
+    src = _mooring_book(tmp_path / "book.xlsx", [CHAIN_ROW], **kwargs)
+    assert _extract_mooring(src, tmp_path / "out") == 1
+    assert "[OK] Extraction complete!" not in capsys.readouterr().out
+
+
+def test_mooring_title_above_wire_header_fails_with_no_data(tmp_path):
+    src = _mooring_book(tmp_path / "book.xlsx", [CHAIN_ROW], wire_data=[],
+                        title="Wire rope data")
+    assert _extract_mooring(src, tmp_path / "out") == 1
+
+
+def test_mooring_title_above_wire_header_skips_units_row(tmp_path):
+    src = _mooring_book(tmp_path / "book.xlsx", [CHAIN_ROW], title="Wire rope data")
+    out = tmp_path / "out"
+    assert _extract_mooring(src, out) == 0
+    wire = pd.read_csv(out / "wire_properties.csv")
+    # 1 data row, read as numbers: the units row ["mm", "kg/m", "kN"] is gone.
+    assert wire.values.tolist() == [[76.0, 25.3, 5000.0]]
 
 
 def test_mooring_empty_input_string_is_a_usage_error(monkeypatch, tmp_path):

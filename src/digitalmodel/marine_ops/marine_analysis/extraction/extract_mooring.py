@@ -147,7 +147,7 @@ def extract_wire_database(excel_path: str, output_csv: str,
         )
 
         # Skip units row if present
-        if header_row + 1 < len(df):
+        if len(df) > 0:
             first_row = df.iloc[0]
             if any('mm' in str(x) or 'kg' in str(x) or 'kn' in str(x).lower() for x in first_row if pd.notna(x)):
                 df = df.iloc[1:].reset_index(drop=True)
@@ -226,7 +226,7 @@ def extract_line_database(excel_path: str, output_csv: str,
         )
 
         # Skip units row if present
-        if header_row + 1 < len(df):
+        if len(df) > 0:
             first_row = df.iloc[0]
             if any('mm' in str(x) or 'kg' in str(x) or 'kn' in str(x).lower() for x in first_row if pd.notna(x)):
                 df = df.iloc[1:].reset_index(drop=True)
