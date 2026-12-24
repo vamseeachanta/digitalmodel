@@ -294,7 +294,7 @@ def test_recorded_revision_holds_the_recorded_digest():
     path = form["implementation"]
     original = form["original_review"]
     assert original["revision"] != form["reviewed_revision"]
-    assert form["bindings"][-1] == {"review_revision": 7, "revision": form["reviewed_revision"],
+    assert form["bindings"][-1] == {"review_revision": 9, "revision": form["reviewed_revision"],
                                     "sha256": form["sha256"]}
     assert form["bindings"][0]["revision"] == original["revision"]
     document = DOCUMENT.read_text(encoding="utf-8")
@@ -304,3 +304,22 @@ def test_recorded_revision_holds_the_recorded_digest():
     assert _blob_digest(original["revision"], path) == original["sha256"]
     for binding in form["bindings"]:
         assert _blob_digest(binding["revision"], path) == binding["sha256"], binding
+
+
+def test_reviewed_revision_is_a_baseline_and_digest_names_the_calculation_source():
+    """#6168 review round 2: the old revision cannot identify the patched strategy.
+
+    The form was first reviewed at ``original_review``; #6112 changed the strategy
+    after it. The record labels that revision as a historical baseline and names
+    the calculation source by its content digest and the change since baseline.
+    """
+    record = json.loads(RECORD.read_text(encoding="utf-8"))
+    form = record["form"]
+    assert form["original_review"]["role"] == "historical baseline"
+    source = form["calculation_source"]
+    assert source["path"] == form["implementation"]
+    assert source["sha256"] == form["sha256"]
+    assert hashlib.sha256((ROOT / source["path"]).read_bytes()).hexdigest() == source["sha256"]
+    assert "#6112" in source["changes_since_baseline"]
+    text = DOCUMENT.read_text(encoding="utf-8")
+    assert "historical baseline" in text

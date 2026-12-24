@@ -22,7 +22,9 @@ with the code strategy. No strategy calculation changes accompany this record.
 | 4 | 2026-12-19 | Bind the record to the strategy after #5141. The collapse check now uses the minimum wall t1. The pressure term here keeps t2, and its collapse pressure now includes the 0.96 material strength factor. The interaction form and the finding do not change. |
 | 5 | 2026-12-19 | Bind the record to the strategy after the pressure containment check took the system pressure test factor in safety class low. The combined check, its factors, the interaction form and the finding do not change. |
 | 6 | 2026-12-20 | Bind the record to the strategy after #1588 relabelled its edition keys to DNV-OS-F101 (2013), the edition the factors were checked against. `_check_combined_loading` and every other check method are unchanged; the interaction form and the finding do not change. |
-| 7 | 2026-12-23 | Bind the record to the strategy after #5984: the moment and tension terms take the safety class factor for the other limit states, and the pressure term is the larger of the unfactored internal overpressure and the factored external pressure with no internal pressure credited. The root-sum-square form and the finding do not change. Revisions 4 to 6 updated the digest but kept the original revision `3a5ea5e7`, which does not hold those bytes; the record now names the commit that holds the current digest and lists every earlier binding. |
+| 7 | 2026-12-23 | Bind the record to the strategy after #6356 added D/t2 range and collapse-pressure flags to `_check_propagation_buckling`. The source of `_check_combined_loading` is byte-identical; the interaction form and the finding do not change. |
+| 8 | 2026-12-23 | Bind the record to the strategy after #6112: the moment and tension terms use the safety class factor for the other limit states. Revision `3a5ea5e7` is now labelled a historical baseline, and the digest identifies the calculation source after #6112 and #6356. The interaction form and the finding do not change. |
+| 9 | 2026-12-23 | Bind the record to the strategy after #5984, merged with #6112 and #6356: the pressure term is the larger of the unfactored internal overpressure and the factored external pressure with no internal pressure credited. The root-sum-square form and the finding do not change. Revisions 4 to 6 updated the digest but kept the original revision `3a5ea5e7`, which does not hold those bytes; the record now names the commit that holds the current digest and lists every earlier binding. |
 
 Table 1. Review issues.
 
@@ -33,11 +35,12 @@ source, comparison points, agreement and status with reasons. The inspected
 implementation is `DnvStF101Strategy._check_combined_loading` in
 `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`.
 The original review on 2026-10-26 inspected revision
-`3a5ea5e79f1197335d032c6d6b17cb8751d9911f` (file digest `1ecb39c1…`). The current
-record (revision 7) binds revision `11f4c8e7f4a8dfc02c133f6624a84503bf37d0f8`, whose
-file digest `9b0d30ae…` holds the #5984 combined term. The JSON lists every
-binding as a commit and the digest of the file at that commit, so a changed
-strategy needs a new review.
+`3a5ea5e79f1197335d032c6d6b17cb8751d9911f` (file digest `1ecb39c1…`). That revision is a
+historical baseline: #6112 later changed the safety class factor on the moment and
+tension terms, and #5984 the pressure term. The current record (revision 9) binds
+revision `MERGE_REVISION`, whose file digest `bf61782a…` holds the #5984 combined
+term after #6112 and #6356. The JSON lists every binding as a commit and the digest
+of the file at that commit, so a changed strategy needs a new review.
 
 The secondary source is *Yield and Plastic Flow*, **2001**,
 *Modules in Mechanics of Materials*, Massachusetts Institute of Technology,
@@ -65,8 +68,8 @@ q = max(max(p_i - p_e, 0) / p_c, gamma_sc_other * gamma_m * p_e / p_c)
 These expressions identify the code being reviewed; they are not attributed to
 the textbook. `M` is bending moment, `S` is effective tension, `p_i` and `p_e`
 are internal and external pressure, and `gamma_sc` and `gamma_m` are the
-implementation's factors; `gamma_sc_other` is the safety class factor of the
-row for limit states other than pressure containment (#5984). `M_p` and `S_p` are its plastic moment and tension
+implementation's factors; since #6112 `gamma_sc_other`, the safety class factor of the
+row for limit states other than pressure containment, sets the moment and tension terms. `M_p` and `S_p` are its plastic moment and tension
 capacities on `t2`, the nominal wall minus corrosion allowance. `p_c` is its
 characteristic collapse pressure, rather than a yield-pressure normalisation.
 Since #5984 the external pressure term carries `gamma_sc_other * gamma_m` and

@@ -52,12 +52,12 @@ def test_low_class_pressure_between_the_old_and_new_limit_now_fails():
     assert not result.is_safe
 
 
-def test_combined_loading_keeps_the_factor_without_the_test():
+def test_combined_loading_uses_the_other_row_without_the_test():
     """Moment only: U = 1.15 x 1.04 x M / (SMYS (D - t)^2 t) = 1.196 / 2.064384 (MN m).
 
-    Local buckling takes gamma_SC from the row for the other limit states
-    (1.04, #5984), and the system pressure test factor 1.03 never applies.
+    Eq. 5.28 takes gamma_SC from the "other" row of Table 5-3 (#6112), with
+    no system-pressure-test increase.
     """
     utilisation, _ = _analyzer(SafetyClass.LOW, bending_moment=1e6).check_combined_loading()
-    assert utilisation == pytest.approx(1.15 * 1.04 / 2.064384, rel=1e-12)
+    assert utilisation == pytest.approx(1.196 / 2.064384, rel=1e-12)
     assert utilisation == pytest.approx(0.579350, abs=1e-6)

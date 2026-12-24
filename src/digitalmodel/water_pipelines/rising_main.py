@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 from typing import Sequence
 
 from digitalmodel.common.hydraulics import swamee_jain_friction_factor
+from digitalmodel.common.validate import real
 from digitalmodel.subsea.hipps.pressure_surge import joukowsky_rise, wave_speed
 
 GRAVITY = 9.80665  # m/s2, standard gravity (CGPM 1901)
@@ -94,21 +95,32 @@ MATERIALS: dict[str, PipeMaterial] = {
 }
 
 
+def _real(value: object) -> float | None:
+    """Python or NumPy real scalar as float; None for bool, str, None and other types."""
+    try:
+        return real("value", value)
+    except (TypeError, ValueError):
+        return None
+
+
 def _positive(**values: float) -> None:
     for name, value in values.items():
-        if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        number = _real(value)
+        if number is None or not math.isfinite(number) or number <= 0:
             raise ValueError(f"{name} must be finite and > 0")
 
 
 def _finite(**values: float) -> None:
     for name, value in values.items():
-        if not isinstance(value, (int, float)) or not math.isfinite(value):
+        number = _real(value)
+        if number is None or not math.isfinite(number):
             raise ValueError(f"{name} must be finite")
 
 
 def _nonnegative(**values: float) -> None:
     for name, value in values.items():
-        if not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+        number = _real(value)
+        if number is None or not math.isfinite(number) or number < 0:
             raise ValueError(f"{name} must be finite and >= 0")
 
 

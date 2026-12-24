@@ -9,6 +9,11 @@ import warnings
 from typing import Dict, List, Optional, Tuple
 
 from digitalmodel.citations.edition_evidence import EditionLabelWarning
+from digitalmodel.code_checks.dnv_os_f101 import (
+    PropagationValidityWarning,
+    propagation_d_over_t_in_range,
+    warn_propagation_d_over_t,
+)
 
 from digitalmodel.structural.analysis.wall_thickness import (
     CodeEdition,
@@ -371,6 +376,24 @@ class DnvStF101Strategy:
         else:
             utilisation = p_e / p_pr_design
 
+        # Validity (#6356): Eq. 5.16 is stated for 15 < D/t2 < 45 (2013 Sec. 5
+        # D500), and p_c > p_init > p_pr (D500 Guidance note 1). Flag, do not
+        # refuse: the utilisation is unchanged and rests on an extrapolated p_pr.
+        d_over_t2 = D / t2
+        in_range = propagation_d_over_t_in_range(D, t2)
+        p_c = self.characteristic_collapse(geometry, material, t2)["p_c"]
+        above_collapse = p_pr >= p_c
+        if not in_range:
+            warn_propagation_d_over_t(D, t2)
+        if above_collapse:
+            warnings.warn(
+                f"p_pr = {p_pr:.6g} >= p_c = {p_c:.6g} at D/t2 = {d_over_t2:.4g}; "
+                "DNV-OS-F101 requires p_c > p_pr, the propagation pressure is "
+                "extrapolated (issue #6356)",
+                PropagationValidityWarning,
+                stacklevel=3,
+            )
+
         details = {
             "t2": t2,
             "f_y": f_y,
@@ -380,6 +403,10 @@ class DnvStF101Strategy:
             "p_pr_design": p_pr_design,
             "p_e": p_e,
             "utilisation": utilisation,
+            "D_over_t2": d_over_t2,
+            "D_over_t2_in_range": in_range,
+            "p_c": p_c,
+            "p_pr_above_collapse": above_collapse,
         }
 
         logger.info("Propagation buckling: p_pr=%.2f MPa, util=%.3f", p_pr / 1e6, utilisation)
@@ -402,6 +429,8 @@ class DnvStF101Strategy:
         smys = material.smys
         alpha_fab = material.alpha_fab
 
+        # Eq. 5.28 factors M and S by gamma_SC from the "other" row of
+        # Table 5-3, not the pressure-containment row (#6112).
         gamma_sc = factors.gamma_sc_other
         gamma_m = factors.gamma_m
 

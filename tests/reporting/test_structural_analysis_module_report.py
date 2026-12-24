@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_structural_analysis_module_report.py"
 REPORT = ROOT / "docs/reports/modules/structural_analysis"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "11f4c8e7f4a8dfc02c133f6624a84503bf37d0f8"  # holds the revision D package bytes
+REVISION = "MERGE_REVISION"  # holds the revision D package bytes
 ORIGINAL_REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"  # cited by revisions A to C
 
 # Synthetic inputs [H], repeated here rather than read from the builder.
@@ -39,7 +39,7 @@ SMYS, SMTS, E, NU = 450e6, 535e6, 207e9, 0.3
 P_I, P_E, M, TENSION = 30e6, 7e6, 100e3, 500e3
 # Factors as implemented in the reviewed source [S]; not standards values.
 GAMMA = 1.138 * 1.15 * 1.0  # pressure containment
-GAMMA_OTHER = 1.14 * 1.15 * 1.0  # collapse, propagation and combined loading (#5984)
+GAMMA_OTHER = 1.14 * 1.15 * 1.0  # collapse, propagation and combined loading (#6112, #5984)
 ALPHA_U, F_0, ALPHA_FAB = 0.96, 0.005, 1.0
 F_D, F_C, F_P = 0.90 * 0.80, 0.70, 0.80  # pipeline zone; seamless pipe
 
@@ -192,6 +192,10 @@ def assert_manifest(directory):
     assert set(manifest["artifacts"]) == ARTIFACTS - {"manifest.json"}
     assert manifest["reviewed_source_revision"] == REVISION
     assert manifest["original_source_revision"] == ORIGINAL_REVISION
+    # #6168 round 2: the baseline revision is labelled; the source digests
+    # identify the calculation source, which adds revision D (#6112).
+    assert manifest["original_source_revision_role"] == "historical baseline"
+    assert "#6112" in manifest["calculation_source"]
     assert manifest["sources"]
     for name, digest in manifest["artifacts"].items():
         assert hashlib.sha256((directory / name).read_bytes()).hexdigest() == digest
@@ -274,6 +278,10 @@ def test_report_links_and_required_sections():
     for change in json.loads((REPORT / "changes.json").read_text()):
         assert all(html_value in page for html_value in (change["revision"], change["date"]))
         assert change["change"].replace("'", "&#x27;") in page
+    changes = json.loads((REPORT / "changes.json").read_text())
+    assert changes[-1]["revision"] == "D" and "#6112" in changes[-1]["change"]
+    assert "historical baseline" in page
+    assert "Public package source at reviewed revision" not in page
 
 
 def test_index_points_to_report():

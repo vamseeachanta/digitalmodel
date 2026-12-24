@@ -1,0 +1,1816 @@
+# Naval architecture and stability benchmark: hydrostatics of boxes and
+# simple hulls, GM and GZ, the IMO 2008 Intact Stability Code criteria, the
+# 46 CFR 170.170 weather criterion, free-surface correction, hull girder
+# bending and section modulus (IACS UR S11), heave and roll natural periods,
+# tank sloshing, semisubmersible screens and hull wastage screens.
+# Run with benchmarks/naval_architecture/run.py.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   raises       exception name, for a case whose input must be refused
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section, table or equation only
+#                (values only, no text from licensed documents)
+#   hand_calculation   the arithmetic behind the expected value
+#   assumed      true when the value rests on one source only: run, not scored
+#
+# Sources checked for this benchmark (December 2026), values only:
+#   IMO   Resolution MSC.267(85), 2008 IS Code, Part A 2.2 and 2.3, Tables
+#         2.3.4-1 to 2.3.4-4 (IMO official PDF), cross-checked with the UK MCA
+#         Instructions to Surveyors MSIS43 Rev 05.23 (which adds an EU cap
+#         r <= 1.0 that the IMO text does not have).
+#   CFR   46 CFR 170.170 (eCFR, current text, nomenclature changes of
+#         17 Mar 2025), cross-checked with the 2011 GPO edition.
+#   S11   IACS UR S11 Rev.10 (Dec 2020), S11.2.2 and S11.3.1 (IACS official
+#         PDF), cross-checked with ABS Rules for Steel Vessels 2003, 3-2-1/3.5
+#         and 3-2-1/3.7 (same coefficients, Figs. 2 to 4 distribution factors).
+#   S4    IACS UR S4 Rev.4 (Apr 2017): k = 0.78 (315), 0.72 (355), 0.68 (390,
+#         without fatigue assessment); ABS 2003 3-2-1/7: Q = 0.78, 0.72.
+#   S7    IACS UR S7 Rev.4: Cb not less than 0.60 in the rule formulae.
+#   Box-barge hydrostatics (KB = T/2, BM = B^2/(12 T), wall-sided GZ) are the
+#   textbook closed forms: Tupper, Introduction to Naval Architecture, 5th ed.,
+#   Ch. 4 (Flotation: metacentre, trim) and Ch. 5 (Stability: GZ, cross curves,
+#   free surface, damage); USNA EN400 Principles of Ship Performance (Summer 2020), Ch. 2-4.
+#
+# Constants: SI cases use sea water 1.025 t/m3 (1025 kg/m3) unless stated.
+# g = 9.81 m/s2 in the IS Code lever formula, the seakeeping module and the
+# fluid-column module (their stated basis); g = 9.80665 m/s2 in the
+# semisubmersible heave engine (its stated basis). EN400 customary cases use
+# 64 lb/ft3 sea water, 62.4 lb/ft3 fresh water, 2240 lb per long ton and
+# g = 32.17 ft/s2, the EN400 values.
+#
+# Tolerances: a closed-form evaluation in double precision gets rel 1e-9; a
+# bisection or quadrature in the module gets a tolerance stated with the case.
+
+cases:
+
+# ===========================================================================
+# Hydrostatics, EN400 customary units (digitalmodel.naval_architecture.hydrostatics)
+# ===========================================================================
+- id: hydrostatics-buoyant-force-saltwater
+  function: digitalmodel.naval_architecture.hydrostatics:buoyant_force
+  call: digitalmodel.naval_architecture.hydrostatics:buoyant_force
+  kwargs: {volume_ft3: 1000.0, water: saltwater}
+  expected: {F: 64000.0}
+  outputs: {F: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {volume_ft3: ft3, water: "-", F: lb}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), Ch. 2, Fb = gamma V with gamma_sw = 64 lb/ft3
+  hand_calculation: 64 lb/ft3 x 1000 ft3 = 64 000 lb.
+
+- id: hydrostatics-buoyant-force-freshwater
+  function: digitalmodel.naval_architecture.hydrostatics:buoyant_force
+  call: digitalmodel.naval_architecture.hydrostatics:buoyant_force
+  kwargs: {volume_ft3: 1000.0, water: freshwater}
+  expected: {F: 62400.0}
+  outputs: {F: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {volume_ft3: ft3, water: "-", F: lb}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), Ch. 2, gamma_fw = 62.4 lb/ft3
+  hand_calculation: 62.4 x 1000 = 62 400 lb.
+
+- id: hydrostatics-buoyant-force-seawater-label
+  function: digitalmodel.naval_architecture.hydrostatics:buoyant_force
+  call: digitalmodel.naval_architecture.hydrostatics:buoyant_force
+  kwargs: {volume_ft3: 1000.0, water: seawater}
+  expected: {F: 64000.0}
+  outputs: {F: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {volume_ft3: ft3, water: "-", F: lb}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), Ch. 2, gamma_sw = 64 lb/ft3 for sea water
+  hand_calculation: >-
+    "seawater" names sea water: 64 x 1000 = 64 000 lb. The function now normalizes salt and
+    fresh synonyms and raises ValueError for an unknown label (#6141). Before that fix any label
+    other than the exact string "saltwater" took the fresh-water branch (62 400 lb, 2.5 % low)
+    (#6055).
+
+- id: hydrostatics-buoyant-force-zero-volume
+  function: digitalmodel.naval_architecture.hydrostatics:buoyant_force
+  call: digitalmodel.naval_architecture.hydrostatics:buoyant_force
+  kwargs: {volume_ft3: 0.0}
+  expected: {F: 0.0}
+  outputs: {F: ""}
+  tolerance: {abs: 1.0e-12}
+  units: {volume_ft3: ft3, F: lb}
+  source:
+    type: hand_calculation
+    ref: USNA EN400 (Summer 2020), Ch. 2, Fb = gamma V (limit V = 0)
+  hand_calculation: Zero displaced volume gives zero buoyant force.
+
+- id: hydrostatics-buoyant-force-nan-refused
+  function: digitalmodel.naval_architecture.hydrostatics:buoyant_force
+  call: digitalmodel.naval_architecture.hydrostatics:buoyant_force
+  kwargs: {volume_ft3: .nan}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {volume_ft3: ft3, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: Input domain; a NaN volume has no buoyant force
+  hand_calculation: NaN must be refused, not propagated into a force.
+
+- id: hydrostatics-submerged-volume-1000lt
+  function: digitalmodel.naval_architecture.hydrostatics:submerged_volume
+  call: digitalmodel.naval_architecture.hydrostatics:submerged_volume
+  kwargs: {displacement_lt: 1000.0}
+  expected: {V: 35000.0}
+  outputs: {V: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {displacement_lt: LT, V: ft3}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), Ch. 2, V = W / gamma, 35 ft3 of sea water per long ton
+  hand_calculation: 1000 LT x 2240 lb/LT / 64 lb/ft3 = 35 000 ft3.
+
+- id: hydrostatics-kg-after-adding-weight
+  function: digitalmodel.naval_architecture.hydrostatics:vertical_cg_after_weight_change
+  call: digitalmodel.naval_architecture.hydrostatics:vertical_cg_after_weight_change
+  kwargs: {displacement_lt: 5000.0, initial_kg_ft: 20.0, weight_lt: 200.0, weight_kg_ft: 35.0}
+  expected: {KG: 20.576923076923077}
+  outputs: {KG: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {displacement_lt: LT, initial_kg_ft: ft, weight_lt: LT, weight_kg_ft: ft, KG: ft}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), Ch. 3, KG_new = (W KG + w kg) / (W + w)
+  hand_calculation: (5000 x 20 + 200 x 35) / 5200 = 107 000 / 5200 = 20.576923 ft.
+
+- id: hydrostatics-kg-after-removing-weight
+  function: digitalmodel.naval_architecture.hydrostatics:vertical_cg_after_weight_change
+  call: digitalmodel.naval_architecture.hydrostatics:vertical_cg_after_weight_change
+  kwargs: {displacement_lt: 5000.0, initial_kg_ft: 20.0, weight_lt: -200.0, weight_kg_ft: 35.0}
+  expected: {KG: 19.375}
+  outputs: {KG: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {displacement_lt: LT, initial_kg_ft: ft, weight_lt: LT, weight_kg_ft: ft, KG: ft}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), Ch. 3, removal as a negative weight
+  hand_calculation: (100 000 - 7000) / 4800 = 19.375 ft.
+
+- id: hydrostatics-tcg-after-shift-starboard
+  function: digitalmodel.naval_architecture.hydrostatics:transverse_cg_after_weight_shift
+  call: digitalmodel.naval_architecture.hydrostatics:transverse_cg_after_weight_shift
+  kwargs: {displacement_lt: 5000.0, initial_tcg_ft: 0.0, weight_moved_lt: 50.0, distance_ft: 30.0, direction: starboard}
+  expected: {TCG: 0.3}
+  outputs: {TCG: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {displacement_lt: LT, initial_tcg_ft: ft, weight_moved_lt: LT, distance_ft: ft, direction: "-", TCG: ft}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), Ch. 3, GG' = w d / W
+  hand_calculation: 50 x 30 / 5000 = 0.3 ft to starboard.
+
+- id: hydrostatics-tcg-after-shift-port-capitalised
+  function: digitalmodel.naval_architecture.hydrostatics:transverse_cg_after_weight_shift
+  call: digitalmodel.naval_architecture.hydrostatics:transverse_cg_after_weight_shift
+  kwargs: {displacement_lt: 5000.0, initial_tcg_ft: 0.0, weight_moved_lt: 50.0, distance_ft: 30.0, direction: Port}
+  expected: {TCG: -0.3}
+  outputs: {TCG: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {displacement_lt: LT, initial_tcg_ft: ft, weight_moved_lt: LT, distance_ft: ft, direction: "-", TCG: ft}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), Ch. 3, GG' = w d / W toward the side the weight moves
+  hand_calculation: >-
+    A shift to port moves G 50 x 30 / 5000 = 0.3 ft to port (TCG -0.3 ft). The function now
+    normalizes the direction, so "Port" gives -0.3 ft, and a misspelling such as "prot" raises
+    ValueError (#6082). Before that fix only the exact string "port" subtracted, and "Port" moved
+    G to starboard (#6056).
+
+- id: hydrostatics-inclining-experiment-gm
+  function: digitalmodel.naval_architecture.hydrostatics:gm_from_inclining_experiment
+  call: digitalmodel.naval_architecture.hydrostatics:gm_from_inclining_experiment
+  kwargs: {weight_moved_lt: 20.0, distance_ft: 40.0, displacement_lt: 4000.0, tan_phi: 0.05}
+  expected: {GM: 4.0}
+  outputs: {GM: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {weight_moved_lt: LT, distance_ft: ft, displacement_lt: LT, tan_phi: "-", GM: ft}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), Ch. 3, inclining experiment GM = w d / (W tan phi)
+  hand_calculation: 20 x 40 / (4000 x 0.05) = 800 / 200 = 4.0 ft.
+
+- id: hydrostatics-inclining-experiment-numpy-int
+  function: digitalmodel.naval_architecture.hydrostatics:gm_from_inclining_experiment
+  call: digitalmodel.naval_architecture.hydrostatics:gm_from_inclining_experiment
+  kwargs:
+    weight_moved_lt: {new: "numpy:int64", args: [20]}
+    distance_ft: {new: "numpy:int64", args: [40]}
+    displacement_lt: {new: "numpy:int64", args: [4000]}
+    tan_phi: 0.05
+  expected: {GM: 4.0}
+  outputs: {GM: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {weight_moved_lt: LT, distance_ft: ft, displacement_lt: LT, tan_phi: "-", GM: ft}
+  source:
+    type: hand_calculation
+    ref: Same as hydrostatics-inclining-experiment-gm, inputs as numpy.int64
+  hand_calculation: NumPy integer inputs give the same 4.0 ft.
+
+# ===========================================================================
+# Fluid-column hydrostatics (digitalmodel.hydrostatics; Deckhand seabed_pressure)
+# ===========================================================================
+- id: hydrostatics-seabed-pressure-1000m
+  function: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  call: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  kwargs: {density: 1025.0, height: 1000.0}
+  expected: {p: 10055250.0}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {density: kg/m3, height: m, p: Pa}
+  source:
+    type: hand_calculation
+    ref: Pascal's law p = rho g h, with the module's stated g = 9.81 m/s2
+  hand_calculation: 1025 x 9.81 x 1000 = 10 055 250 Pa (gauge).
+
+- id: hydrostatics-seabed-pressure-absolute
+  function: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  call: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  kwargs: {density: 1025.0, height: 1000.0, surface_pressure: 101325.0}
+  expected: {p: 10156575.0}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {density: kg/m3, height: m, surface_pressure: Pa, p: Pa}
+  source:
+    type: hand_calculation
+    ref: p = p_surface + rho g h; standard atmosphere 101 325 Pa (ISO 2533)
+  hand_calculation: 101 325 + 10 055 250 = 10 156 575 Pa absolute.
+
+- id: hydrostatics-pressure-zero-height
+  function: digitalmodel.hydrostatics.fluid_column:hydrostatic_pressure
+  call: digitalmodel.hydrostatics.fluid_column:hydrostatic_pressure
+  kwargs: {density: 1025.0, height: 0.0}
+  expected: {p: 0.0}
+  outputs: {p: ""}
+  tolerance: {abs: 1.0e-12}
+  units: {density: kg/m3, height: m, p: Pa}
+  source:
+    type: hand_calculation
+    ref: p = rho g h at h = 0
+  hand_calculation: Zero column height gives zero pressure rise.
+
+- id: hydrostatics-pressure-negative-height-refused
+  function: digitalmodel.hydrostatics.fluid_column:hydrostatic_pressure
+  call: digitalmodel.hydrostatics.fluid_column:hydrostatic_pressure
+  kwargs: {density: 1025.0, height: -10.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {density: kg/m3, height: m, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: The module documents height as positive downward from the column top
+  hand_calculation: A negative column height must be refused.
+
+- id: hydrostatics-ppg-to-kg-m3
+  function: digitalmodel.hydrostatics.fluid_column:ppg_to_kg_m3
+  call: digitalmodel.hydrostatics.fluid_column:ppg_to_kg_m3
+  kwargs: {density_ppg: 10.0}
+  expected: {rho: 1198.2642731689664}
+  outputs: {rho: ""}
+  tolerance: {rel: 1.0e-7}
+  units: {density_ppg: lb/gal, rho: kg/m3}
+  source:
+    type: standard
+    ref: NIST SP 811 (2008), Appendix B.8, pound per gallon (US) = 1.198264 E+02 kg/m3 (exact lb and gal definitions)
+  hand_calculation: >-
+    10 x 0.45359237 kg / 0.003785411784 m3 = 1198.264273 kg/m3. The module constant
+    119.826426627972 differs by 6e-9 relative, inside the tolerance.
+
+- id: hydrostatics-psi-to-pa
+  function: digitalmodel.hydrostatics.fluid_column:psi_to_pa
+  call: digitalmodel.hydrostatics.fluid_column:psi_to_pa
+  kwargs: {pressure_psi: 1.0}
+  expected: {p: 6894.757293168361}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-12}
+  units: {pressure_psi: psi, p: Pa}
+  source:
+    type: standard
+    ref: NIST SP 811 (2008), Appendix B.8, psi = 6.894757 E+03 Pa
+  hand_calculation: 4.4482216152605 N / (0.0254 m)^2 = 6894.757293 Pa.
+
+# ===========================================================================
+# GM and GZ, EN400 customary units (digitalmodel.naval_architecture.stability)
+# ===========================================================================
+- id: stability-gz-from-cross-curves
+  function: digitalmodel.naval_architecture.stability:gz_from_cross_curves
+  call: digitalmodel.naval_architecture.stability:gz_from_cross_curves
+  kwargs: {heel_deg: 30.0, kn_ft: 12.0, kg_ft: 18.0}
+  expected: {GZ: 3.0}
+  outputs: {GZ: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {heel_deg: deg, kn_ft: ft, kg_ft: ft, GZ: ft}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), Ch. 4, GZ = KN - KG sin(phi); Tupper (5th ed.), Ch. 5, statical stability and cross curves
+  hand_calculation: 12 - 18 x sin 30 = 12 - 9 = 3.0 ft.
+
+- id: stability-gz-tcg-cosine-correction
+  function: digitalmodel.naval_architecture.stability:gz_with_tcg_correction
+  call: digitalmodel.naval_architecture.stability:gz_with_tcg_correction
+  kwargs: {gz_ft: 3.0, tcg_ft: 0.5, heel_deg: 30.0}
+  expected: {GZ: 2.566987298107781}
+  outputs: {GZ: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {gz_ft: ft, tcg_ft: ft, heel_deg: deg, GZ: ft}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), Ch. 4 (4.8.5), GZ = GZ0 - TCG cos(phi)
+  hand_calculation: 3.0 - 0.5 x cos 30 = 3.0 - 0.4330127 = 2.5669873 ft.
+
+- id: stability-gz-after-cg-shift
+  function: digitalmodel.naval_architecture.stability:gz_after_cg_shift
+  call: digitalmodel.naval_architecture.stability:gz_after_cg_shift
+  kwargs: {heel_deg: 20.0, gz_ft: 2.0, delta_kg_ft: 1.0, tcg_ft: 0.3}
+  expected: {GZ: 1.3760720704385587}
+  outputs: {GZ: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {heel_deg: deg, gz_ft: ft, delta_kg_ft: ft, tcg_ft: ft, GZ: ft}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), 4.8.5, GZ = GZ0 - GG' sin(phi) - TCG cos(phi)
+  hand_calculation: 2.0 - 1.0 x 0.3420201 - 0.3 x 0.9396926 = 1.3760721 ft.
+
+- id: stability-free-surface-correction-en400
+  function: digitalmodel.naval_architecture.stability:free_surface_correction
+  call: digitalmodel.naval_architecture.stability:free_surface_correction
+  kwargs: {displacement_lt: 4000.0, kg_ft: 20.0, km_ft: 24.0, tank_length_ft: 40.0, tank_breadth_ft: 30.0, rho_fluid: 1.99}
+  outputs: {FSC: "0", GM_eff: "1"}
+  expected: {FSC: 0.6430409598214286, GM_eff: 3.3569590401785714}
+  tolerance: {rel: 1.0e-9}
+  units: {displacement_lt: LT, kg_ft: ft, km_ft: ft, tank_length_ft: ft, tank_breadth_ft: ft, rho_fluid: slug/ft3, FSC: ft, GM_eff: ft}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), 4.8.3, FSC = rho g i / Delta with i = l b^3 / 12
+  hand_calculation: >-
+    i = 40 x 30^3 / 12 = 90 000 ft4; rho g = 1.99 x 32.17 = 64.0183 lb/ft3;
+    FSC = 64.0183 x 90 000 / (4000 x 2240) = 0.6430410 ft; GM = (24 - 20) - 0.6430410 = 3.3569590 ft.
+
+- id: stability-list-angle
+  function: digitalmodel.naval_architecture.stability:list_angle_deg
+  call: digitalmodel.naval_architecture.stability:list_angle_deg
+  kwargs: {tcg_ft: 0.5, gm_ft: 4.0}
+  expected: {list: 7.125016348901798}
+  outputs: {list: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {tcg_ft: ft, gm_ft: ft, list: deg}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), 3.4, tan(list) = TCG / GM
+  hand_calculation: atan(0.5 / 4.0) = atan(0.125) = 7.1250163 deg.
+
+- id: stability-list-angle-zero-gm-refused
+  function: digitalmodel.naval_architecture.stability:list_angle_deg
+  call: digitalmodel.naval_architecture.stability:list_angle_deg
+  kwargs: {tcg_ft: 0.5, gm_ft: 0.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {tcg_ft: ft, gm_ft: ft, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: The small-angle list relation needs GM > 0
+  hand_calculation: At GM = 0 the list is undefined; it must be refused.
+
+# ===========================================================================
+# Free-surface correction, SI (tank_gauging.free_surface, vessel_stability_screening)
+# ===========================================================================
+- id: freesurface-rectangular-moment-slack
+  function: digitalmodel.naval_architecture.tank_gauging.free_surface:rectangular_free_surface_moment_kg_m
+  call: digitalmodel.naval_architecture.tank_gauging.free_surface:rectangular_free_surface_moment_kg_m
+  kwargs: {length_m: 10.0, breadth_m: 8.0, density_kg_m3: 1025.0, fill_state: slack}
+  expected: {FSM: 437333.3333333333}
+  outputs: {FSM: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, breadth_m: m, density_kg_m3: kg/m3, fill_state: "-", FSM: kg m}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), 4.8.3.1, i = l b^3 / 12; Tupper (5th ed.), Ch. 5 free surface
+  hand_calculation: 1025 x 10 x 8^3 / 12 = 1025 x 426.6667 = 437 333.33 kg m.
+
+- id: freesurface-pressed-full-zero
+  function: digitalmodel.naval_architecture.tank_gauging.free_surface:rectangular_free_surface_moment_kg_m
+  call: digitalmodel.naval_architecture.tank_gauging.free_surface:rectangular_free_surface_moment_kg_m
+  kwargs: {length_m: 10.0, breadth_m: 8.0, density_kg_m3: 1025.0, fill_state: pressed_full}
+  expected: {FSM: 0.0}
+  outputs: {FSM: ""}
+  tolerance: {abs: 1.0e-12}
+  units: {length_m: m, breadth_m: m, density_kg_m3: kg/m3, fill_state: "-", FSM: kg m}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), 4.8.3, a pressed-full tank has no free surface
+  hand_calculation: No free surface, so the moment is zero.
+
+- id: freesurface-gm-loss
+  function: digitalmodel.naval_architecture.tank_gauging.free_surface:gm_loss_m
+  call: digitalmodel.naval_architecture.tank_gauging.free_surface:gm_loss_m
+  kwargs: {free_surface_moment_kg_m: 437333.3333333333, displacement_kg: 5248000.0}
+  expected: {FSC: 0.08333333333333333}
+  outputs: {FSC: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {free_surface_moment_kg_m: kg m, displacement_kg: kg, FSC: m}
+  source:
+    type: textbook
+    ref: USNA EN400 (Summer 2020), 4.8.3, FSC = rho i / Delta
+  hand_calculation: 437 333.33 / 5 248 000 = 0.0833333 m.
+
+- id: freesurface-fsm-tonnes
+  function: digitalmodel.naval_architecture.vessel_stability_screening:rectangular_fsm_t_m
+  call: digitalmodel.naval_architecture.vessel_stability_screening:rectangular_fsm_t_m
+  kwargs: {length_m: 10.0, breadth_m: 8.0, density_t_m3: 1.025}
+  expected: {FSM: 437.3333333333333}
+  outputs: {FSM: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, breadth_m: m, density_t_m3: t/m3, FSM: t m}
+  source:
+    type: textbook
+    ref: Tupper (5th ed.), Ch. 5, free-surface moment rho l b^3 / 12
+  hand_calculation: 1.025 x 10 x 512 / 12 = 437.3333 t m.
+
+- id: freesurface-fsm-nan-refused
+  function: digitalmodel.naval_architecture.vessel_stability_screening:rectangular_fsm_t_m
+  call: digitalmodel.naval_architecture.vessel_stability_screening:rectangular_fsm_t_m
+  kwargs: {length_m: .nan, breadth_m: 8.0, density_t_m3: 1.025}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {length_m: m, breadth_m: m, density_t_m3: t/m3, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: Input domain; the function documents that it needs positive l, b and density
+  hand_calculation: >-
+    NaN is not a positive length. The function now checks for finite inputs and raises ValueError
+    before multiplying (#6106), as the tank_gauging equivalent does. Before that fix the check was
+    "length_m <= 0.0", which is false for NaN, so it let NaN through and returned NaN (#6057).
+
+- id: freesurface-fsm-numpy-int
+  function: digitalmodel.naval_architecture.vessel_stability_screening:rectangular_fsm_t_m
+  call: digitalmodel.naval_architecture.vessel_stability_screening:rectangular_fsm_t_m
+  kwargs:
+    length_m: {new: "numpy:int64", args: [10]}
+    breadth_m: {new: "numpy:int64", args: [8]}
+    density_t_m3: 1.025
+  expected: {FSM: 437.3333333333333}
+  outputs: {FSM: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, breadth_m: m, density_t_m3: t/m3, FSM: t m}
+  source:
+    type: hand_calculation
+    ref: Same as freesurface-fsm-tonnes with numpy.int64 dimensions
+  hand_calculation: Same 437.3333 t m.
+
+# ===========================================================================
+# Box barge loading condition and equilibrium (vessel_stability_screening)
+# L 80 m, B 16 m, T 4 m, sea water 1.025 t/m3: Delta = 5248 t, KB = 2 m,
+# BM = B^2/(12 T) = 5.333333 m, KM = 7.333333 m; BML = L^2/(12 T) = 133.3333 m.
+# ===========================================================================
+- id: stab-loading-condition-box-barge
+  function: digitalmodel.naval_architecture.vessel_stability_screening:build_loading_condition
+  call: digitalmodel.naval_architecture.vessel_stability_screening:build_loading_condition
+  args:
+    - departure
+    - - {new: "digitalmodel.naval_architecture.vessel_stability_screening:WeightItem", kwargs: {name: lightship, weight_t: 3000.0, vcg_m: 5.0, lcg_m: 40.0, contents: solid}}
+      - {new: "digitalmodel.naval_architecture.vessel_stability_screening:WeightItem", kwargs: {name: cargo, weight_t: 2000.0, vcg_m: 6.0, lcg_m: 42.0, contents: solid}}
+      - {new: "digitalmodel.naval_architecture.vessel_stability_screening:WeightItem", kwargs: {name: fuel, weight_t: 248.0, vcg_m: 1.0, lcg_m: 30.0, fsm_t_m: 437.3333333333333, contents: slack}}
+  outputs: {W: displacement_t, KG: kg_m, LCG: lcg_m, FSC: fsc_m, KG_fluid: kg_fluid_m}
+  expected: {W: 5248.0, KG: 5.192073170731708, LCG: 40.28963414634146, FSC: 0.08333333333333333, KG_fluid: 5.275406504065041}
+  tolerance: {rel: 1.0e-9}
+  units: {W: t, KG: m, LCG: m, FSC: m, KG_fluid: m}
+  source:
+    type: textbook
+    ref: Tupper (5th ed.), Ch. 5, KG = sum(w kg)/W and virtual rise FSC = sum(FSM)/W
+  hand_calculation: >-
+    W = 3000 + 2000 + 248 = 5248 t; KG = (15 000 + 12 000 + 248) / 5248 = 5.1920732 m;
+    LCG = (120 000 + 84 000 + 7440) / 5248 = 40.2896341 m; FSC = 437.3333 / 5248 = 0.0833333 m;
+    KG fluid = 5.2754065 m.
+
+- id: stab-hydrostatic-table-interpolation
+  function: digitalmodel.naval_architecture.vessel_stability_screening:HydrostaticTable.at_displacement
+  call: digitalmodel.naval_architecture.vessel_stability_screening:HydrostaticTable.at_displacement
+  instance:
+    new: "digitalmodel.naval_architecture.vessel_stability_screening:HydrostaticTable"
+    kwargs:
+      rows:
+        - {new: "digitalmodel.naval_architecture.vessel_stability_screening:HydroRow", kwargs: {draft_m: 3.0, displacement_t: 3936.0, km_m: 8.61111111111111}}
+        - {new: "digitalmodel.naval_architecture.vessel_stability_screening:HydroRow", kwargs: {draft_m: 4.0, displacement_t: 5248.0, km_m: 7.333333333333333}}
+  kwargs: {displacement_t: 4592.0}
+  outputs: {T: draft_m, KM: km_m}
+  expected: {T: 3.5, KM: 7.972222222222221}
+  tolerance: {rel: 1.0e-9}
+  units: {displacement_t: t, T: m, KM: m}
+  source:
+    type: hand_calculation
+    ref: Box KM = T/2 + B^2/(12 T) (Tupper, Ch. 4, the metacentre) tabulated at 3 and 4 m, linear interpolation in displacement
+  hand_calculation: >-
+    Rows: KM(3) = 1.5 + 256/36 = 8.611111, KM(4) = 7.333333. Midway (4592 t): T = 3.5 m,
+    KM = (8.611111 + 7.333333)/2 = 7.972222 m (the table's linear interpolation; the true
+    box KM at 3.5 m is 7.845238 m, which a two-row table cannot give).
+
+- id: stab-equilibrium-gm-and-trim
+  function: digitalmodel.naval_architecture.vessel_stability_screening:solve_equilibrium
+  call: digitalmodel.naval_architecture.vessel_stability_screening:solve_equilibrium
+  args:
+    - new: "digitalmodel.naval_architecture.vessel_stability_screening:build_loading_condition"
+      args:
+        - departure
+        - - {new: "digitalmodel.naval_architecture.vessel_stability_screening:WeightItem", kwargs: {name: lightship, weight_t: 3000.0, vcg_m: 5.0, lcg_m: 40.0, contents: solid}}
+          - {new: "digitalmodel.naval_architecture.vessel_stability_screening:WeightItem", kwargs: {name: cargo, weight_t: 2000.0, vcg_m: 6.0, lcg_m: 42.0, contents: solid}}
+          - {new: "digitalmodel.naval_architecture.vessel_stability_screening:WeightItem", kwargs: {name: fuel, weight_t: 248.0, vcg_m: 1.0, lcg_m: 30.0, fsm_t_m: 437.3333333333333, contents: slack}}
+    - new: "digitalmodel.naval_architecture.vessel_stability_screening:HydrostaticTable"
+      kwargs:
+        rows:
+          - {new: "digitalmodel.naval_architecture.vessel_stability_screening:HydroRow", kwargs: {draft_m: 3.0, displacement_t: 3936.0, km_m: 8.61111111111111, lcb_m: 40.0, lcf_m: 40.0, mct_t_m_per_cm: 87.46666667}}
+          - {new: "digitalmodel.naval_architecture.vessel_stability_screening:HydroRow", kwargs: {draft_m: 4.0, displacement_t: 5248.0, km_m: 7.333333333333333, lcb_m: 40.0, lcf_m: 40.0, mct_t_m_per_cm: 87.46666667}}
+          - {new: "digitalmodel.naval_architecture.vessel_stability_screening:HydroRow", kwargs: {draft_m: 5.0, displacement_t: 6560.0, km_m: 6.766666666666667, lcb_m: 40.0, lcf_m: 40.0, mct_t_m_per_cm: 87.46666667}}
+  kwargs: {lbp_m: 80.0}
+  outputs: {T: draft_m, GM_solid: gm_solid_m, GM_fluid: gm_fluid_m, trim: trim_m, T_aft: draft_aft_m, T_fwd: draft_fwd_m}
+  expected: {T: 4.0, GM_solid: 2.1412601626016254, GM_fluid: 2.057926829268292, trim: -0.17378048779825503, T_aft: 3.9131097561008725, T_fwd: 4.086890243899128}
+  tolerance: {rel: 1.0e-9}
+  units: {lbp_m: m, T: m, GM_solid: m, GM_fluid: m, trim: m, T_aft: m, T_fwd: m}
+  source:
+    type: textbook
+    ref: Tupper (5th ed.), Ch. 4 (metacentre, trim = W (LCB - LCG) / MCT, shared about LCF) and Ch. 5 (GM = KM - KG)
+  hand_calculation: >-
+    GM solid = 7.333333 - 5.192073 = 2.141260 m; GM fluid = 7.333333 - 5.275407 = 2.057927 m.
+    MCT = W BML / (100 L) = 5248 x 133.3333 / 8000 = 87.46667 t m/cm. Trim = 5248 x (40 - 40.289634)
+    / 87.46667 = -17.378 cm, i.e. 0.173780 m by the head; LCF amidships (40 m of 80 m) so
+    T_aft = 4 - 0.086890 = 3.913110 m and T_fwd = 4.086890 m.
+
+- id: stab-gz-from-kn-wall-sided
+  function: digitalmodel.naval_architecture.vessel_stability_screening:gz_from_kn
+  call: digitalmodel.naval_architecture.vessel_stability_screening:gz_from_kn
+  kwargs:
+    heel_deg: [0.0, 5.0, 10.0, 15.0, 20.0, 25.0]
+    kn_m: [0.0, 0.6409210821756783, 1.2878171187252472, 1.9475593211025874, 2.6289714239169686, 3.3442547506601583]
+    kg_fluid_m: 5.275406504065041
+  outputs: {GZ20: gz_m.4}
+  expected: {GZ20: 0.8246761352954787}
+  tolerance: {rel: 1.0e-9}
+  units: {heel_deg: deg, kn_m: m, kg_fluid_m: m, GZ20: m}
+  source:
+    type: textbook
+    ref: Tupper (5th ed.), Ch. 5, stability at large angles, wall-sided formula GZ = sin(phi) (GM + BM tan^2(phi) / 2)
+  hand_calculation: >-
+    KN = sin(phi) (KM + BM tan^2(phi)/2) for KM 7.333333, BM 5.333333 (box; wall-sided while
+    tan(phi) <= 2 f / B = 0.5 with depth 8 m). Expected GZ(20) from the wall-sided formula with
+    the fluid GM: sin 20 x (2.057927 + 2.666667 x 0.132474) = 0.3420201 x 2.411191 = 0.8246761 m,
+    equal to KN - KG sin(phi) = 2.6289714 - 5.2754065 x 0.3420201.
+
+- id: stab-kn-at-displacement
+  function: digitalmodel.naval_architecture.vessel_stability_screening:kn_at_displacement
+  call: digitalmodel.naval_architecture.vessel_stability_screening:kn_at_displacement
+  kwargs:
+    heel_deg: [0.0, 10.0, 20.0]
+    displacements_t: [4000.0, 6000.0]
+    kn_grid_m: [[0.0, 1.0, 2.0], [0.0, 1.2, 2.2]]
+    displacement_t: 4500.0
+  outputs: {KN10: "1"}
+  expected: {KN10: 1.05}
+  tolerance: {rel: 1.0e-9}
+  units: {heel_deg: deg, displacements_t: t, kn_grid_m: m, displacement_t: t, KN10: m}
+  source:
+    type: hand_calculation
+    ref: Linear interpolation of cross curves in displacement (Tupper, Ch. 5, cross curves of stability)
+  hand_calculation: 1.0 + (4500 - 4000)/(6000 - 4000) x (1.2 - 1.0) = 1.05 m.
+
+# ===========================================================================
+# IMO 2008 IS Code Part A 2.2 general intact criteria
+# Curve A: heel [0,10,20,30,40,50] deg, GZ [0,0.10,0.25,0.40,0.45,0.35] m.
+# Curve B: heel [0,10,20,30,40] deg, GZ [0,0.15,0.25,0.18,0.05] m.
+# Both piecewise linear, so trapezoid areas are exact.
+# ===========================================================================
+- id: imo-intact-areas-curve-a
+  function: digitalmodel.naval_architecture.vessel_stability_screening:imo_intact_criteria
+  call: digitalmodel.naval_architecture.vessel_stability_screening:imo_intact_criteria
+  args:
+    - {new: "digitalmodel.naval_architecture.vessel_stability_screening:GZCurve", kwargs: {heel_deg: [0.0, 10.0, 20.0, 30.0, 40.0, 50.0], gz_m: [0.0, 0.1, 0.25, 0.4, 0.45, 0.35]}}
+    - 1.0
+  outputs: {A30: "0.value", A40: "1.value", A3040: "2.value", GZ30: "3.value", angle_max: "4.value", all_30_40_pass: "2.passed"}
+  expected: {A30: 0.09599310885968812, A40: 0.17016960206944715, A3040: 0.07417649320975903, GZ30: 0.4, angle_max: 40.0, all_30_40_pass: true}
+  tolerance: {rel: 1.0e-9}
+  units: {A30: m rad, A40: m rad, A3040: m rad, GZ30: m, angle_max: deg, all_30_40_pass: "-"}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), 2008 IS Code, Part A 2.2.1 to 2.2.4 (0.055, 0.09, 0.03 m rad; 0.20 m; 25 deg; 0.15 m)
+  hand_calculation: >-
+    Trapezoids in deg m: 0-10 0.5, 10-20 1.75, 20-30 3.25, 30-40 4.25. Area 0-30 = 5.5 deg m
+    = 0.0959931 m rad; 0-40 = 9.75 deg m = 0.1701696; 30-40 = 4.25 deg m = 0.0741765.
+    GZ(30) = 0.40 m; maximum 0.45 m at 40 deg.
+
+- id: imo-intact-downflooding-35
+  function: digitalmodel.naval_architecture.vessel_stability_screening:imo_intact_criteria
+  call: digitalmodel.naval_architecture.vessel_stability_screening:imo_intact_criteria
+  args:
+    - {new: "digitalmodel.naval_architecture.vessel_stability_screening:GZCurve", kwargs: {heel_deg: [0.0, 10.0, 20.0, 30.0, 40.0, 50.0], gz_m: [0.0, 0.1, 0.25, 0.4, 0.45, 0.35]}}
+    - 1.0
+  kwargs: {downflooding_angle_deg: 35.0}
+  outputs: {A_df: "1.value", A30_df: "2.value", angle_max: "4.value", A30_df_pass: "2.passed"}
+  expected: {A_df: 0.13199052468207118, A30_df: 0.035997415822383055, angle_max: 35.0, A30_df_pass: true}
+  tolerance: {rel: 1.0e-9}
+  units: {downflooding_angle_deg: deg, A_df: m rad, A30_df: m rad, angle_max: deg, A30_df_pass: "-"}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.2.1 (areas end at the downflooding angle when below 40 deg)
+  hand_calculation: >-
+    GZ(35) = 0.425 m; area 30-35 = (0.40 + 0.425)/2 x 5 = 2.0625 deg m = 0.0359974 m rad (>= 0.03);
+    0-35 = 5.5 + 2.0625 = 7.5625 deg m = 0.1319905 m rad. Only the curve to 35 deg counts, so the
+    maximum lever on it is at 35 deg.
+
+- id: imo-intact-fails-curve-b
+  function: digitalmodel.naval_architecture.vessel_stability_screening:imo_intact_criteria
+  call: digitalmodel.naval_architecture.vessel_stability_screening:imo_intact_criteria
+  args:
+    - {new: "digitalmodel.naval_architecture.vessel_stability_screening:GZCurve", kwargs: {heel_deg: [0.0, 10.0, 20.0, 30.0, 40.0], gz_m: [0.0, 0.15, 0.25, 0.18, 0.05]}}
+    - 1.0
+  outputs: {A30: "0.value", A3040: "2.value", A30_pass: "0.passed", A3040_pass: "2.passed", GZ30_pass: "3.passed", angle_pass: "4.passed"}
+  expected: {A30: 0.08552113334772214, A3040: 0.02007128639793479, A30_pass: true, A3040_pass: false, GZ30_pass: false, angle_pass: false}
+  tolerance: {rel: 1.0e-9}
+  units: {A30: m rad, A3040: m rad, A30_pass: "-", A3040_pass: "-", GZ30_pass: "-", angle_pass: "-"}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.2.1 to 2.2.3
+  hand_calculation: >-
+    Area 0-30 = 0.75 + 2.0 + 2.15 = 4.9 deg m = 0.0855211 m rad (passes 0.055); 30-40 = 1.15 deg m
+    = 0.0200713 m rad (fails 0.03); GZ(30) = 0.18 m and no larger lever beyond 30 deg (fails 0.20);
+    maximum at 20 deg (fails 25).
+
+- id: imo-intact-gm-at-limit
+  function: digitalmodel.naval_architecture.vessel_stability_screening:imo_intact_criteria
+  call: digitalmodel.naval_architecture.vessel_stability_screening:imo_intact_criteria
+  args:
+    - {new: "digitalmodel.naval_architecture.vessel_stability_screening:GZCurve", kwargs: {heel_deg: [0.0, 10.0, 20.0, 30.0, 40.0, 50.0], gz_m: [0.0, 0.1, 0.25, 0.4, 0.45, 0.35]}}
+    - 0.15
+  outputs: {GM_pass: "5.passed", GM_margin: "5.margin"}
+  expected: {GM_pass: true, GM_margin: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {GM_pass: "-", GM_margin: m}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.2.4, GM0 not less than 0.15 m (equality passes)
+  hand_calculation: GM0 = 0.15 m exactly meets "not less than 0.15 m"; margin 0.
+
+- id: imo-intact-check-rounded-status
+  function: digitalmodel.naval_architecture.damage_stability:check_imo_intact_stability
+  call: digitalmodel.naval_architecture.damage_stability:check_imo_intact_stability
+  kwargs:
+    angles_deg: [0.0, 10.0, 20.0, 30.0, 40.0, 50.0]
+    gz_values: [0.0, 0.1, 0.25, 0.4, 0.45, 0.35]
+    gm_m: 1.0
+    downflooding_not_limiting: weathertight to 60 deg (benchmark input)
+  outputs: {status: status, A30: criteria.0.value, A40: criteria.1.value}
+  expected: {status: pass, A30: 0.096, A40: 0.1702}
+  tolerance: {abs: 1.0e-12}
+  units: {angles_deg: deg, gz_values: m, gm_m: m, downflooding_not_limiting: "-", status: "-", A30: m rad, A40: m rad}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.2.1 to 2.2.4
+  hand_calculation: Curve A areas 0.0959931 and 0.1701696 m rad reported to 4 decimals; all six criteria pass.
+
+- id: imo-intact-check-missing-downflooding
+  function: digitalmodel.naval_architecture.damage_stability:check_imo_intact_stability
+  call: digitalmodel.naval_architecture.damage_stability:check_imo_intact_stability
+  kwargs:
+    angles_deg: [0.0, 10.0, 20.0, 30.0, 40.0, 50.0]
+    gz_values: [0.0, 0.1, 0.25, 0.4, 0.45, 0.35]
+    gm_m: 1.0
+  outputs: {status: status}
+  expected: {status: not_evaluated}
+  units: {angles_deg: deg, gz_values: m, gm_m: m, status: "-"}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.2.1 (areas end at the downflooding angle when below 40 deg)
+  hand_calculation: Without the downflooding angle the 2.2.1 areas cannot be bounded, so no pass is given.
+
+- id: imo-gz-area-under-curve
+  function: digitalmodel.naval_architecture.damage_stability:gz_area_under_curve
+  call: digitalmodel.naval_architecture.damage_stability:gz_area_under_curve
+  kwargs: {angles_deg: [0.0, 10.0, 20.0, 30.0, 40.0, 50.0], gz_values: [0.0, 0.1, 0.25, 0.4, 0.45, 0.35], limit_deg: 35.0}
+  expected: {A: 0.13199052468207118}
+  outputs: {A: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {angles_deg: deg, gz_values: m, limit_deg: deg, A: m rad}
+  source:
+    type: hand_calculation
+    ref: Trapezoidal area of a piecewise-linear GZ curve
+  hand_calculation: 7.5625 deg m x pi/180 = 0.1319905 m rad (see imo-intact-downflooding-35).
+
+- id: imo-gz-nan-refused
+  function: digitalmodel.naval_architecture.damage_stability:gz_area_under_curve
+  call: digitalmodel.naval_architecture.damage_stability:gz_area_under_curve
+  kwargs: {angles_deg: [0.0, 10.0, 20.0], gz_values: [0.0, .nan, 0.25], limit_deg: 20.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {angles_deg: deg, gz_values: m, limit_deg: deg, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: Input domain; a NaN lever has no area
+  hand_calculation: A NaN point must be refused.
+
+# ===========================================================================
+# 46 CFR 170.170 weather criterion GM >= P A H / (W tan T)
+# Box barge W = 5248 t, L = 80 m (ocean service): P = 0.055 + (L/1309)^2
+# = 0.0587351 t/m2; A = 400 m2, H = 6 m. T = the lesser of 14 deg and the
+# angle at which one half of the freeboard to the deck edge is immersed.
+# ===========================================================================
+- id: cfr170-weather-gm-required-14deg
+  function: digitalmodel.naval_architecture.vessel_stability_screening:weather_criterion_cfr_170_170
+  call: digitalmodel.naval_architecture.vessel_stability_screening:weather_criterion_cfr_170_170
+  args:
+    - new: "digitalmodel.naval_architecture.vessel_stability_screening:WeatherCriterion"
+      kwargs:
+        wind_pressure_t_m2: 0.05873508664525606
+        windage_area_m2: 400.0
+        windage_lever_m: 6.0
+        max_heel_deg: 14.0
+        citation: {new: "digitalmodel.naval_architecture.vessel_stability_screening:Citation", kwargs: {standard: 46 CFR 170.170, edition: eCFR 2026, clause: "170.170(a)"}}
+  kwargs: {displacement_t: 5248.0, gm_fluid_m: 2.057926829268292, deck_edge_immersion_deg: 40.0}
+  outputs: {GM_req: required, passed: passed}
+  expected: {GM_req: 0.10773181355779063, passed: true}
+  tolerance: {rel: 1.0e-9}
+  units: {displacement_t: t, gm_fluid_m: m, deck_edge_immersion_deg: deg, GM_req: m, passed: "-"}
+  source:
+    type: standard
+    ref: 46 CFR 170.170(a) (eCFR), P = 0.055 + (L/1309)^2 metric t/m2, T <= 14 deg
+  hand_calculation: >-
+    P = 0.055 + (80/1309)^2 = 0.0587351 t/m2. With a deck edge at 40 deg (half-freeboard angle
+    well above 14 deg) T = 14: GM_req = 0.0587351 x 400 x 6 / (5248 x tan 14) = 140.9642 /
+    (5248 x 0.2493280) = 0.1077318 m.
+
+- id: cfr170-weather-half-freeboard-angle
+  function: digitalmodel.naval_architecture.vessel_stability_screening:weather_criterion_cfr_170_170
+  call: digitalmodel.naval_architecture.vessel_stability_screening:weather_criterion_cfr_170_170
+  args:
+    - new: "digitalmodel.naval_architecture.vessel_stability_screening:WeatherCriterion"
+      kwargs:
+        wind_pressure_t_m2: 0.05873508664525606
+        windage_area_m2: 400.0
+        windage_lever_m: 6.0
+        max_heel_deg: 14.0
+        citation: {new: "digitalmodel.naval_architecture.vessel_stability_screening:Citation", kwargs: {standard: 46 CFR 170.170, edition: eCFR 2026, clause: "170.170(a)"}}
+  kwargs: {displacement_t: 5248.0, gm_fluid_m: 2.057926829268292, deck_edge_immersion_deg: 20.556045219583464}
+  outputs: {GM_req: required}
+  expected: {GM_req: 0.14325630889086846}
+  tolerance: {rel: 1.0e-6}
+  units: {displacement_t: t, gm_fluid_m: m, deck_edge_immersion_deg: deg, GM_req: m}
+  source:
+    type: standard
+    ref: 46 CFR 170.170(a) (eCFR), definition of T (one half the freeboard to the deck edge immersed)
+  hand_calculation: >-
+    Box B 16 m, T 4 m, depth 7 m: freeboard f = 3 m. Upright wall-sided box: deck edge
+    immerses at atan(f / (B/2)) = atan(0.375) = 20.5560 deg (the input, as the parameter is
+    named and documented); half the freeboard immerses at atan(1.5/8) = 10.6197 deg < 14, so
+    T = 10.6197 deg and GM_req = 140.9642 / (5248 x 0.1875) = 0.1432563 m. Using 14 deg
+    (0.1077318 m) understates the requirement by 25 %.
+
+# ===========================================================================
+# Crane heel and max-KG (vessel_stability_screening)
+# ===========================================================================
+- id: stab-crane-equilibrium-heel
+  function: digitalmodel.naval_architecture.vessel_stability_screening:equilibrium_heel_deg
+  call: digitalmodel.naval_architecture.vessel_stability_screening:equilibrium_heel_deg
+  args:
+    - {new: "digitalmodel.naval_architecture.vessel_stability_screening:GZCurve", kwargs: {heel_deg: [0.0, 5.0, 10.0, 20.0, 30.0, 40.0], gz_m: [0.0, 0.2, 0.4, 0.75, 1.0, 1.1]}}
+    - {new: "digitalmodel.naval_architecture.vessel_stability_screening:CraneHeelingCase.from_hook_load", args: [lift, 50.0, 12.0]}
+    - 5248.0
+  expected: {heel: 2.854684809658658}
+  outputs: {heel: ""}
+  tolerance: {abs: 2.0e-4}
+  units: {heel: deg}
+  source:
+    type: textbook
+    ref: Tupper (5th ed.), Ch. 5, static heel where GZ equals the heeling arm HM cos(phi) / W
+  hand_calculation: >-
+    HM = 50 t x 12 m = 600 t m; HA(0) = 600/5248 = 0.1143293 m. On the first segment GZ = 0.04 phi
+    (deg). Root of 0.04 phi = 0.1143293 cos(phi): phi = 2.854685 deg (bisection to 1e-12; check
+    0.04 x 2.854685 = 0.1141874 = 0.1143293 x cos 2.854685 deg). The module bisects to 1e-4 deg.
+
+- id: stab-max-kg-gm0-limit
+  function: digitalmodel.naval_architecture.vessel_stability_screening:max_kg_screening
+  call: digitalmodel.naval_architecture.vessel_stability_screening:max_kg_screening
+  kwargs:
+    heel_deg: [0.0, 10.0, 20.0, 30.0, 40.0]
+    kn_m: [0.0, 1.3, 2.6, 3.9, 5.0]
+    km_m: 7.333333333333333
+    displacement_t: 5248.0
+    downflooding_angle_deg: 40.0
+  outputs: {key: "5.key", KG_limit: "5.kg_limit_m"}
+  expected: {key: imo_gm0, KG_limit: 7.183333333333333}
+  tolerance: {abs: 1.0e-4}
+  units: {heel_deg: deg, kn_m: m, km_m: m, displacement_t: t, downflooding_angle_deg: deg, key: "-", KG_limit: m}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.2.4 (GM0 >= 0.15 m) gives KG_max = KM - 0.15
+  hand_calculation: 7.333333 - 0.15 = 7.183333 m; the module bisects to 1e-4 m.
+
+# ===========================================================================
+# Damage: lost buoyancy (damage_stability)
+# ===========================================================================
+- id: damage-lost-buoyancy-sinkage
+  function: digitalmodel.naval_architecture.damage_stability:lost_buoyancy_sinkage
+  call: digitalmodel.naval_architecture.damage_stability:lost_buoyancy_sinkage
+  kwargs: {compartment_volume_m3: 200.0, permeability: 0.95, waterplane_area_m2: 1280.0}
+  expected: {s: 0.1484375}
+  outputs: {s: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {compartment_volume_m3: m3, permeability: "-", waterplane_area_m2: m2, s: m}
+  source:
+    type: textbook
+    ref: Tupper (5th ed.), Ch. 5, flooding and damaged stability, lost buoyancy, sinkage = mu v / A_wp (compartment below the waterline, box)
+  hand_calculation: 0.95 x 200 / (80 x 16) = 190 / 1280 = 0.1484375 m.
+
+- id: damage-lost-buoyancy-zero-volume
+  function: digitalmodel.naval_architecture.damage_stability:lost_buoyancy_sinkage
+  call: digitalmodel.naval_architecture.damage_stability:lost_buoyancy_sinkage
+  kwargs: {compartment_volume_m3: 0.0, permeability: 0.95, waterplane_area_m2: 1280.0}
+  expected: {s: 0.0}
+  outputs: {s: ""}
+  tolerance: {abs: 1.0e-12}
+  units: {compartment_volume_m3: m3, permeability: "-", waterplane_area_m2: m2, s: m}
+  source:
+    type: hand_calculation
+    ref: sinkage = mu v / A_wp at v = 0
+  hand_calculation: No flooded volume, no sinkage.
+
+- id: damage-permeability-above-one-refused
+  function: digitalmodel.naval_architecture.damage_stability:lost_buoyancy_sinkage
+  call: digitalmodel.naval_architecture.damage_stability:lost_buoyancy_sinkage
+  kwargs: {compartment_volume_m3: 200.0, permeability: 1.2, waterplane_area_m2: 1280.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {compartment_volume_m3: m3, permeability: "-", waterplane_area_m2: m2, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: Permeability is a volume fraction in [0, 1]
+  hand_calculation: 1.2 is outside [0, 1] and must be refused.
+
+- id: damage-flooded-gm-lost-inertia
+  function: digitalmodel.naval_architecture.damage_stability:flooded_gm
+  call: digitalmodel.naval_architecture.damage_stability:flooded_gm
+  kwargs: {intact_gm_m: 2.0, lost_waterplane_inertia_m4: 1000.0, displacement_tonnes: 5248.0}
+  expected: {GM: 1.8046875}
+  outputs: {GM: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {intact_gm_m: m, lost_waterplane_inertia_m4: m4, displacement_tonnes: t, GM: m}
+  source:
+    type: textbook
+    ref: Tupper (5th ed.), Ch. 5, stability in the damaged state, BM = I / V, lost waterplane inertia reduces BM by i_lost / V
+  hand_calculation: V = 5248 / 1.025 = 5120 m3; 2.0 - 1000/5120 = 2.0 - 0.1953125 = 1.8046875 m.
+
+# ===========================================================================
+# IMO 2008 IS Code Part A 2.3 severe wind and rolling (imo_weather_criterion)
+# ===========================================================================
+- id: weather-x1-table-point
+  function: digitalmodel.naval_architecture.imo_weather_criterion:factor_x1
+  call: digitalmodel.naval_architecture.imo_weather_criterion:factor_x1
+  kwargs: {beam_m: 30.0, draft_m: 10.0}
+  expected: {X1: 0.90}
+  outputs: {X1: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {beam_m: m, draft_m: m, X1: "-"}
+  source:
+    type: published_table
+    ref: IMO MSC.267(85), Part A Table 2.3.4-1 (B/d 3.0 -> 0.90); MCA MSIS43 Rev 05.23 (same table)
+  hand_calculation: B/d = 3.0, a table row.
+
+- id: weather-x1-interpolated
+  function: digitalmodel.naval_architecture.imo_weather_criterion:factor_x1
+  call: digitalmodel.naval_architecture.imo_weather_criterion:factor_x1
+  kwargs: {beam_m: 33.0, draft_m: 10.0}
+  expected: {X1: 0.84}
+  outputs: {X1: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {beam_m: m, draft_m: m, X1: "-"}
+  source:
+    type: published_table
+    ref: IMO MSC.267(85), Table 2.3.4-1 (3.2 -> 0.86, 3.4 -> 0.82) with the linear interpolation the Code prescribes
+  hand_calculation: B/d = 3.3, midway between 0.86 and 0.82 = 0.84.
+
+- id: weather-x1-beyond-table
+  function: digitalmodel.naval_architecture.imo_weather_criterion:factor_x1
+  call: digitalmodel.naval_architecture.imo_weather_criterion:factor_x1
+  kwargs: {beam_m: 40.0, draft_m: 10.0}
+  expected: {X1: 0.80}
+  outputs: {X1: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {beam_m: m, draft_m: m, X1: "-"}
+  source:
+    type: published_table
+    ref: IMO MSC.267(85), Table 2.3.4-1, last row ">= 3.5 -> 0.80"
+  hand_calculation: B/d = 4.0 >= 3.5 takes 0.80 (and lies outside the 2.3.5 data basis).
+
+- id: weather-x2-interpolated
+  function: digitalmodel.naval_architecture.imo_weather_criterion:factor_x2
+  call: digitalmodel.naval_architecture.imo_weather_criterion:factor_x2
+  kwargs: {block_coefficient: 0.575}
+  expected: {X2: 0.92}
+  outputs: {X2: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {block_coefficient: "-", X2: "-"}
+  source:
+    type: published_table
+    ref: IMO MSC.267(85), Table 2.3.4-2 (0.55 -> 0.89, 0.60 -> 0.95)
+  hand_calculation: (0.89 + 0.95)/2 = 0.92.
+
+- id: weather-k-bilge-keels
+  function: digitalmodel.naval_architecture.imo_weather_criterion:factor_k
+  call: digitalmodel.naval_architecture.imo_weather_criterion:factor_k
+  kwargs: {bilge: round, bilge_keel_area_m2: 35.0, lwl_m: 100.0, beam_m: 20.0}
+  expected: {k: 0.915}
+  outputs: {k: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {bilge: "-", bilge_keel_area_m2: m2, lwl_m: m, beam_m: m, k: "-"}
+  source:
+    type: published_table
+    ref: IMO MSC.267(85), Table 2.3.4-3 (1.5 -> 0.95, 2.0 -> 0.88)
+  hand_calculation: Ak x 100 / (L B) = 3500 / 2000 = 1.75; (0.95 + 0.88)/2 = 0.915.
+
+- id: weather-k-sharp-bilge
+  function: digitalmodel.naval_architecture.imo_weather_criterion:factor_k
+  call: digitalmodel.naval_architecture.imo_weather_criterion:factor_k
+  kwargs: {bilge: sharp, bilge_keel_area_m2: null, lwl_m: 100.0, beam_m: 20.0}
+  expected: {k: 0.7}
+  outputs: {k: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {bilge: "-", bilge_keel_area_m2: m2, lwl_m: m, beam_m: m, k: "-"}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.3.4, k = 0.7 for sharp bilges
+  hand_calculation: Sharp bilge, k = 0.7.
+
+- id: weather-k-no-bilge-keels
+  function: digitalmodel.naval_architecture.imo_weather_criterion:factor_k
+  call: digitalmodel.naval_architecture.imo_weather_criterion:factor_k
+  kwargs: {bilge: round, bilge_keel_area_m2: 0.0, lwl_m: 100.0, beam_m: 20.0}
+  expected: {k: 1.0}
+  outputs: {k: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {bilge: "-", bilge_keel_area_m2: m2, lwl_m: m, beam_m: m, k: "-"}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.3.4, k = 1.0 round bilge without bilge or bar keels
+  hand_calculation: Ak = 0, k = 1.0.
+
+- id: weather-s-interpolated
+  function: digitalmodel.naval_architecture.imo_weather_criterion:factor_s
+  call: digitalmodel.naval_architecture.imo_weather_criterion:factor_s
+  kwargs: {roll_period_s: 10.0}
+  expected: {s: 0.079}
+  outputs: {s: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {roll_period_s: s, s: "-"}
+  source:
+    type: published_table
+    ref: IMO MSC.267(85), Table 2.3.4-4 (8 -> 0.093, 12 -> 0.065)
+  hand_calculation: 0.093 + (10 - 8)/4 x (0.065 - 0.093) = 0.079.
+
+- id: weather-s-beyond-table
+  function: digitalmodel.naval_architecture.imo_weather_criterion:factor_s
+  call: digitalmodel.naval_architecture.imo_weather_criterion:factor_s
+  kwargs: {roll_period_s: 25.0}
+  expected: {s: 0.035}
+  outputs: {s: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {roll_period_s: s, s: "-"}
+  source:
+    type: published_table
+    ref: IMO MSC.267(85), Table 2.3.4-4, last row ">= 20 -> 0.035"
+  hand_calculation: T = 25 s >= 20 s takes 0.035.
+
+- id: weather-roll-period-estimate
+  function: digitalmodel.naval_architecture.imo_weather_criterion:roll_period_estimate_s
+  call: digitalmodel.naval_architecture.imo_weather_criterion:roll_period_estimate_s
+  kwargs: {beam_m: 20.0, draft_m: 8.0, lwl_m: 100.0, gm_m: 1.5}
+  expected: {T: 12.655697004379755}
+  outputs: {T: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {beam_m: m, draft_m: m, lwl_m: m, gm_m: m, T: s}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.3.4, T = 2 C B / sqrt(GM), C = 0.373 + 0.023 (B/d) - 0.043 (Lwl/100); MCA MSIS43 (same)
+  hand_calculation: C = 0.373 + 0.0575 - 0.043 = 0.3875; T = 2 x 0.3875 x 20 / sqrt(1.5) = 15.5 / 1.2247449 = 12.655697 s.
+
+- id: weather-roll-factor-r
+  function: digitalmodel.naval_architecture.imo_weather_criterion:roll_factor_r
+  call: digitalmodel.naval_architecture.imo_weather_criterion:roll_factor_r
+  kwargs: {kg_m: 9.0, draft_m: 8.0}
+  expected: {r: 0.805}
+  outputs: {r: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {kg_m: m, draft_m: m, r: "-"}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.3.4, r = 0.73 + 0.6 OG/d, OG = KG - d
+  hand_calculation: 0.73 + 0.6 x (9 - 8)/8 = 0.805.
+
+- id: weather-roll-angle-phi1
+  function: digitalmodel.naval_architecture.imo_weather_criterion:roll_angle_phi1_deg
+  call: digitalmodel.naval_architecture.imo_weather_criterion:roll_angle_phi1_deg
+  kwargs: {k: 1.0, x1: 1.0, x2: 0.92, r: 0.805, s: 0.079}
+  expected: {phi1: 25.28865962932792}
+  outputs: {phi1: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {k: "-", x1: "-", x2: "-", r: "-", s: "-", phi1: deg}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.3.4, phi1 = 109 k X1 X2 sqrt(r s)
+  hand_calculation: 109 x 0.92 x sqrt(0.805 x 0.079) = 100.28 x 0.2521805 = 25.28866 deg.
+
+- id: weather-wind-lever-lw1
+  function: digitalmodel.naval_architecture.imo_weather_criterion:wind_lever_lw1_m
+  call: digitalmodel.naval_architecture.imo_weather_criterion:wind_lever_lw1_m
+  kwargs: {wind_pressure_pa: 504.0, windage_area_m2: 1000.0, windage_lever_m: 10.0, displacement_t: 10000.0}
+  expected: {lw1: 0.05137614678899083}
+  outputs: {lw1: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {wind_pressure_pa: Pa, windage_area_m2: m2, windage_lever_m: m, displacement_t: t, lw1: m}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.3.2, lw1 = P A Z / (1000 g Delta), P = 504 Pa, g = 9.81
+  hand_calculation: 504 x 1000 x 10 / (1000 x 9.81 x 10 000) = 0.0513761 m.
+
+- id: weather-criterion-full-pass
+  function: digitalmodel.naval_architecture.imo_weather_criterion:imo_weather_criterion
+  call: digitalmodel.naval_architecture.imo_weather_criterion:imo_weather_criterion
+  kwargs:
+    heel_deg: [0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
+    gz_m: [0.0, 0.2, 0.45, 0.7, 0.8, 0.75, 0.6]
+    displacement_t: 10000.0
+    windage_area_m2: 1000.0
+    windage_lever_m: 10.0
+    lwl_m: 100.0
+    beam_m: 20.0
+    draft_m: 8.0
+    block_coefficient: 0.575
+    kg_m: 9.0
+    gm_m: 1.5
+    deck_edge_immersion_deg: 30.0
+    downflooding_angle_deg: 55.0
+    bilge: round
+    bilge_keel_area_m2: 35.0
+    roll_period_s: 10.0
+  outputs: {status: status, phi1: values.phi1_deg, phi0: values.phi0_deg, phi2: values.phi2_deg, area_a: values.area_a_m_rad, area_b: values.area_b_m_rad}
+  expected: {status: PASS, phi1: 22.676341089618347, phi0: 2.5688073394495414, phi2: 50.0, area_a: 0.10466003851351206, area_b: 0.37603574861423233}
+  tolerance: {rel: 1.0e-9}
+  units: {heel_deg: deg, gz_m: m, displacement_t: t, windage_area_m2: m2, windage_lever_m: m, lwl_m: m, beam_m: m, draft_m: m, block_coefficient: "-", kg_m: m, gm_m: m, deck_edge_immersion_deg: deg, downflooding_angle_deg: deg, bilge: "-", bilge_keel_area_m2: m2, roll_period_s: s, status: "-", phi1: deg, phi0: deg, phi2: deg, area_a: m rad, area_b: m rad}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.3.1 to 2.3.4 and Tables 2.3.4-1 to 2.3.4-4
+  hand_calculation: >-
+    lw1 = 0.0513761 m, lw2 = 0.0770642 m. X1 (B/d 2.5) = 0.98, X2 (0.575) = 0.92, k (1.75) = 0.915,
+    r = 0.805, s (10 s) = 0.079: phi1 = 109 x 0.915 x 0.98 x 0.92 x 0.2521805 = 22.67634 deg.
+    phi0 on the first segment (0.02 m/deg): 2.568807 deg <= min(16, 0.8 x 30). lw2 meets GZ at
+    3.853211 deg. The curve is mirrored to windward (GZ(-phi) = -GZ(phi)); the roll starts at
+    2.568807 - 22.67634 = -20.10753 deg. Area a = -integral(GZ - lw2) from -20.10753 to 3.853211 deg
+    = 0.1046600 m rad; GZ stays above lw2 to 60 deg, so phi2 = min(50, 55) = 50 deg and
+    area b = integral(GZ - lw2) from 3.853211 to 50 deg = 0.3760357 m rad >= a.
+
+- id: weather-criterion-wind-pressure-without-basis
+  function: digitalmodel.naval_architecture.imo_weather_criterion:imo_weather_criterion
+  call: digitalmodel.naval_architecture.imo_weather_criterion:imo_weather_criterion
+  kwargs:
+    heel_deg: [0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
+    gz_m: [0.0, 0.2, 0.45, 0.7, 0.8, 0.75, 0.6]
+    displacement_t: 10000.0
+    windage_area_m2: 1000.0
+    windage_lever_m: 10.0
+    lwl_m: 100.0
+    beam_m: 20.0
+    draft_m: 8.0
+    block_coefficient: 0.575
+    kg_m: 9.0
+    gm_m: 1.5
+    deck_edge_immersion_deg: 30.0
+    downflooding_angle_deg: 55.0
+    bilge: round
+    bilge_keel_area_m2: 35.0
+    roll_period_s: 10.0
+    wind_pressure_pa: 400.0
+  outputs: {status: status}
+  expected: {status: NOT_EVALUATED}
+  units: {heel_deg: deg, gz_m: m, displacement_t: t, windage_area_m2: m2, windage_lever_m: m, lwl_m: m, beam_m: m, draft_m: m, block_coefficient: "-", kg_m: m, gm_m: m, deck_edge_immersion_deg: deg, downflooding_angle_deg: deg, bilge: "-", bilge_keel_area_m2: m2, roll_period_s: s, wind_pressure_pa: Pa, status: "-"}
+  source:
+    type: standard
+    ref: IMO MSC.267(85), Part A 2.3.2, a reduced P needs the Administration's approval
+  hand_calculation: P = 400 Pa without a stated approval cannot be evaluated.
+
+- id: weather-criterion-nan-displacement
+  function: digitalmodel.naval_architecture.imo_weather_criterion:imo_weather_criterion
+  call: digitalmodel.naval_architecture.imo_weather_criterion:imo_weather_criterion
+  kwargs:
+    heel_deg: [0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
+    gz_m: [0.0, 0.2, 0.45, 0.7, 0.8, 0.75, 0.6]
+    displacement_t: .nan
+    windage_area_m2: 1000.0
+    windage_lever_m: 10.0
+    lwl_m: 100.0
+    beam_m: 20.0
+    draft_m: 8.0
+    block_coefficient: 0.575
+    kg_m: 9.0
+    gm_m: 1.5
+    deck_edge_immersion_deg: 30.0
+    downflooding_angle_deg: 55.0
+    bilge: round
+    bilge_keel_area_m2: 35.0
+    roll_period_s: 10.0
+  outputs: {status: status}
+  expected: {status: NOT_EVALUATED}
+  units: {heel_deg: deg, gz_m: m, displacement_t: t, windage_area_m2: m2, windage_lever_m: m, lwl_m: m, beam_m: m, draft_m: m, block_coefficient: "-", kg_m: m, gm_m: m, deck_edge_immersion_deg: deg, downflooding_angle_deg: deg, bilge: "-", bilge_keel_area_m2: m2, roll_period_s: s, status: "-"}
+  source:
+    type: hand_calculation
+    ref: Input domain; NaN displacement has no lever
+  hand_calculation: A NaN displacement gives no verdict.
+
+# ===========================================================================
+# Natural periods (naval_architecture.seakeeping; g = 9.81, rho = 1025 basis)
+# ===========================================================================
+- id: seakeeping-roll-period-kxx
+  function: digitalmodel.naval_architecture.seakeeping:natural_roll_period
+  call: digitalmodel.naval_architecture.seakeeping:natural_roll_period
+  kwargs: {beam_m: 20.0, gm_m: 2.0, kxx_m: 8.0}
+  expected: {T: 11.348026827543098}
+  outputs: {T: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {beam_m: m, gm_m: m, kxx_m: m, T: s}
+  source:
+    type: textbook
+    ref: Journee & Massie, Offshore Hydromechanics (2001), Ch. 6, uncoupled roll T = 2 pi k_xx / sqrt(g GM) (no added inertia)
+  hand_calculation: 2 pi x 8 / sqrt(9.81 x 2) = 50.265482 / 4.4294469 = 11.348027 s.
+
+- id: seakeeping-roll-period-zero-gm-refused
+  function: digitalmodel.naval_architecture.seakeeping:natural_roll_period
+  call: digitalmodel.naval_architecture.seakeeping:natural_roll_period
+  kwargs: {beam_m: 20.0, gm_m: 0.0, kxx_m: 8.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {beam_m: m, gm_m: m, kxx_m: m, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: The roll period needs a positive restoring GM
+  hand_calculation: GM = 0 has no restoring moment and no finite period.
+
+- id: seakeeping-heave-period-box
+  function: digitalmodel.naval_architecture.seakeeping:natural_heave_period
+  call: digitalmodel.naval_architecture.seakeeping:natural_heave_period
+  kwargs: {displacement_tonnes: 5248.0, waterplane_area_m2: 1280.0}
+  expected: {T: 4.012133361421295}
+  outputs: {T: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {displacement_tonnes: t, waterplane_area_m2: m2, T: s}
+  source:
+    type: textbook
+    ref: Journee & Massie (2001), Ch. 6, T = 2 pi sqrt(m / (rho g A_wp)), no added mass; for a box T = 2 pi sqrt(d/g)
+  hand_calculation: >-
+    2 pi sqrt(5 248 000 / (1025 x 9.81 x 1280)) = 4.012133 s, the same as 2 pi sqrt(4 / 9.81) for the
+    4 m draught box (closed-form check).
+
+- id: seakeeping-pitch-period-kyy
+  function: digitalmodel.naval_architecture.seakeeping:natural_pitch_period
+  call: digitalmodel.naval_architecture.seakeeping:natural_pitch_period
+  kwargs: {lwl_m: 80.0, gml_m: 133.33333333333334, displacement_tonnes: 5248.0, kyy_m: 20.0}
+  expected: {T: 3.4746094143618937}
+  outputs: {T: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {lwl_m: m, gml_m: m, displacement_tonnes: t, kyy_m: m, T: s}
+  source:
+    type: textbook
+    ref: Journee & Massie (2001), Ch. 6, T = 2 pi k_yy / sqrt(g GM_L)
+  hand_calculation: 2 pi x 20 / sqrt(9.81 x 133.3333) = 125.66371 / 36.166283 = 3.474609 s.
+
+- id: seakeeping-encounter-frequency-head-seas
+  function: digitalmodel.naval_architecture.seakeeping:encounter_frequency
+  call: digitalmodel.naval_architecture.seakeeping:encounter_frequency
+  kwargs: {wave_freq_rad: 0.6, speed_ms: 5.0, heading_deg: 180.0}
+  expected: {we: 0.7834862385321101}
+  outputs: {we: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {wave_freq_rad: rad/s, speed_ms: m/s, heading_deg: deg, we: rad/s}
+  source:
+    type: textbook
+    ref: Journee & Massie (2001), Ch. 6, omega_e = omega - omega^2 V cos(mu) / g (deep water)
+  hand_calculation: 0.6 - 0.36 x 5 x cos 180 / 9.81 = 0.6 + 0.1834862 = 0.7834862 rad/s.
+
+- id: seakeeping-heave-rao-resonance
+  function: digitalmodel.naval_architecture.seakeeping:simple_heave_rao
+  call: digitalmodel.naval_architecture.seakeeping:simple_heave_rao
+  kwargs: {wave_freq_rad: 1.0, natural_freq_rad: 1.0, damping_ratio: 0.1}
+  expected: {H: 5.0}
+  outputs: {H: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {wave_freq_rad: rad/s, natural_freq_rad: rad/s, damping_ratio: "-", H: "-"}
+  source:
+    type: textbook
+    ref: Single-degree-of-freedom magnification factor 1/sqrt((1-r^2)^2 + (2 zeta r)^2); Journee & Massie (2001), Ch. 6
+  hand_calculation: r = 1, 1/(2 x 0.1) = 5.0.
+
+- id: seakeeping-heave-rao-above-resonance
+  function: digitalmodel.naval_architecture.seakeeping:simple_heave_rao
+  call: digitalmodel.naval_architecture.seakeeping:simple_heave_rao
+  kwargs: {wave_freq_rad: 2.0, natural_freq_rad: 1.0, damping_ratio: 0.0}
+  expected: {H: 0.3333333333333333}
+  outputs: {H: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {wave_freq_rad: rad/s, natural_freq_rad: rad/s, damping_ratio: "-", H: "-"}
+  source:
+    type: textbook
+    ref: Same magnification factor, undamped, r = 2
+  hand_calculation: 1/|1 - 4| = 1/3.
+
+- id: seakeeping-operability-workflow
+  function: digitalmodel.vessel_seakeeping.workflow:router
+  adapter: workflow_router
+  inputs:
+    router: "digitalmodel.vessel_seakeeping.workflow:router"
+    basename: vessel_seakeeping
+    settings:
+      vessel: benchmark box
+      spectrum_type: pm
+      required_operability_pct: 60.0
+      rao_frequency_rad_s: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3.0]
+      sea_states:
+        - {hs: 2.0, tp: 10.0, probability: 0.7}
+        - {hs: 4.0, tp: 10.0, probability: 0.3}
+      dofs:
+        - name: heave
+          unit: m
+          criterion: 1.5
+          rao_amplitude: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    outputs: {operability: governing_operability_pct, screening_status: ""}
+  expected: {operability: 70.0, screening_status: pass}
+  tolerance: {rel: 1.0e-9}
+  units: {router: "-", basename: "-", settings: "-", outputs: "-", operability: "%", screening_status: "-"}
+  source:
+    type: textbook
+    ref: Response spectrum |RAO|^2 S and s_1/3 = 2 sqrt(m0) = Hs/2 for a unit RAO (Journee & Massie, Ch. 5-6; DNV-RP-C205 Sec. 3.5)
+  hand_calculation: >-
+    A unit RAO returns the wave spectrum, so s_1/3 = 2 sqrt(Hs^2/16) = Hs/2: 1.0 m (Hs 2 m,
+    within the 1.5 m criterion) and 2.0 m (Hs 4 m, beyond it). Operable fraction 0.7 = 70 %,
+    above the required 60 %. The criterion sits far from both amplitudes, so the spectrum
+    truncation on 0.1-3.0 rad/s cannot change the verdicts.
+
+# ===========================================================================
+# Tank sloshing (naval_architecture.tank_sloshing; Deckhand tank_sloshing_period)
+# ===========================================================================
+- id: sloshing-first-mode-frequency
+  function: digitalmodel.naval_architecture.tank_sloshing:tank_natural_frequency_hz
+  call: digitalmodel.naval_architecture.tank_sloshing:tank_natural_frequency_hz
+  args:
+    - {new: "digitalmodel.naval_architecture.tank_sloshing:SloshingInput", kwargs: {breadth_m: 10.0, liquid_depth_m: 5.0, gravity_m_s2: 9.81}}
+  expected: {f: 0.26757794244081406}
+  outputs: {f: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {f: Hz}
+  source:
+    type: textbook
+    ref: Faltinsen & Timokha, Sloshing (2009), Ch. 4, sigma^2 = g k tanh(k h), k = pi / l; NASA SP-106 (Abramson, 1966), Ch. 2 (same relation)
+  hand_calculation: >-
+    k = pi/10 = 0.3141593; tanh(k h) = tanh(1.5707963) = 0.9171523; sigma^2 = 9.81 x 0.3141593 x
+    0.9171523 = 2.826574; sigma = 1.681242 rad/s; f = 0.2675779 Hz.
+
+- id: sloshing-tank-response-period-ratio
+  function: digitalmodel.naval_architecture.tank_sloshing:calculate_tank_response
+  call: digitalmodel.naval_architecture.tank_sloshing:calculate_tank_response
+  args:
+    - new: "digitalmodel.naval_architecture.tank_sloshing:TankModelInput"
+      kwargs:
+        ship_period_s: 12.0
+        gravity_m_s2: 9.81
+        geometry: {new: "digitalmodel.naval_architecture.tank_sloshing:TankGeometryInput", kwargs: {overall_height_m: 11.0, bottom_height_m: 1.0}}
+        cases:
+          - {new: "digitalmodel.naval_architecture.tank_sloshing:TankCaseInput", kwargs: {fill_fraction_dimensionless: 0.5, breadth_m: 10.0}}
+  outputs: {h: 0.liquid_depth_m, T: 0.period_s, ratio: 0.ship_to_tank_period_ratio_dimensionless}
+  expected: {h: 5.0, T: 3.7372288271526393, ratio: 3.210935309289769}
+  tolerance: {rel: 1.0e-9}
+  units: {h: m, T: s, ratio: "-"}
+  source:
+    type: textbook
+    ref: As sloshing-first-mode-frequency; h = fill x (overall - bottom height)
+  hand_calculation: h = 0.5 x 10 = 5 m; T = 1/0.2675779 = 3.737229 s; 12 / 3.737229 = 3.210935.
+
+- id: sloshing-shallow-limit
+  function: digitalmodel.naval_architecture.tank_sloshing:tank_natural_frequency_hz
+  call: digitalmodel.naval_architecture.tank_sloshing:tank_natural_frequency_hz
+  args:
+    - {new: "digitalmodel.naval_architecture.tank_sloshing:SloshingInput", kwargs: {breadth_m: 20.0, liquid_depth_m: 0.5, gravity_m_s2: 9.80665}}
+  expected: {f: 0.05530182951657223}
+  outputs: {f: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {f: Hz}
+  source:
+    type: textbook
+    ref: Faltinsen & Timokha (2009), Ch. 4; shallow-liquid limit T -> 2 l / sqrt(g h)
+  hand_calculation: >-
+    k h = (pi/20) x 0.5 = 0.0785398; sigma^2 = 9.80665 x 0.1570796 x tanh(0.0785398) = 0.1207365;
+    T = 18.082584 s (f = 0.0553018 Hz), 0.10 % above the shallow-water limit 2 x 20 / sqrt(9.80665 x 0.5)
+    = 18.064030 s, as expected for kh = 0.079.
+
+- id: sloshing-zero-fill-refused
+  function: digitalmodel.naval_architecture.tank_sloshing:liquid_depth_m
+  call: digitalmodel.naval_architecture.tank_sloshing:liquid_depth_m
+  args:
+    - new: "digitalmodel.naval_architecture.tank_sloshing:TankDepthInput"
+      kwargs:
+        geometry: {new: "digitalmodel.naval_architecture.tank_sloshing:TankGeometryInput", kwargs: {overall_height_m: 11.0, bottom_height_m: 1.0}}
+        fill_fraction_dimensionless: 0.0
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source:
+    type: hand_calculation
+    ref: An empty tank has no free surface and no sloshing period
+  hand_calculation: Fill 0 must be refused.
+
+# ===========================================================================
+# Hull girder: IACS UR S11 wave loads, permissible stress, section modulus
+# ===========================================================================
+- id: hullgirder-wave-coefficient-L200
+  function: digitalmodel.naval_architecture.hull_girder_strength:wave_coefficient
+  call: digitalmodel.naval_architecture.hull_girder_strength:wave_coefficient
+  kwargs: {length_m: 200.0}
+  expected: {C: 9.75}
+  outputs: {C: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, C: "-"}
+  source:
+    type: standard
+    ref: IACS UR S11 Rev.10 (2020), S11.2.2.1, C = 10.75 - ((300 - L)/100)^1.5; ABS Steel Vessel Rules 2003, 3-2-1/3.5.1 (C1, same)
+  hand_calculation: 10.75 - 1^1.5 = 9.75.
+
+- id: hullgirder-wave-coefficient-L90
+  function: digitalmodel.naval_architecture.hull_girder_strength:wave_coefficient
+  call: digitalmodel.naval_architecture.hull_girder_strength:wave_coefficient
+  kwargs: {length_m: 90.0}
+  expected: {C: 7.706810883300218}
+  outputs: {C: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, C: "-"}
+  source:
+    type: standard
+    ref: IACS UR S11 Rev.10, S11.2.2.1 (lower end of 90-300 m); ABS 2003 3-2-1/3.5.1
+  hand_calculation: 10.75 - 2.1^1.5 = 10.75 - 3.0431891 = 7.7068109.
+
+- id: hullgirder-wave-coefficient-L325
+  function: digitalmodel.naval_architecture.hull_girder_strength:wave_coefficient
+  call: digitalmodel.naval_architecture.hull_girder_strength:wave_coefficient
+  kwargs: {length_m: 325.0}
+  expected: {C: 10.75}
+  outputs: {C: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, C: "-"}
+  source:
+    type: standard
+    ref: IACS UR S11 Rev.10, S11.2.2.1 (C = 10.75 for 300-350 m); ABS 2003 3-2-1/3.5.1
+  hand_calculation: Plateau value 10.75.
+
+- id: hullgirder-wave-coefficient-L425
+  function: digitalmodel.naval_architecture.hull_girder_strength:wave_coefficient
+  call: digitalmodel.naval_architecture.hull_girder_strength:wave_coefficient
+  kwargs: {length_m: 425.0}
+  expected: {C: 10.396446609406727}
+  outputs: {C: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, C: "-"}
+  source:
+    type: standard
+    ref: IACS UR S11 Rev.10, S11.2.2.1, C = 10.75 - ((L - 350)/150)^1.5; ABS 2003 3-2-1/3.5.1
+  hand_calculation: 10.75 - 0.5^1.5 = 10.75 - 0.3535534 = 10.3964466.
+
+- id: hullgirder-wave-coefficient-nan-refused
+  function: digitalmodel.naval_architecture.hull_girder_strength:wave_coefficient
+  call: digitalmodel.naval_architecture.hull_girder_strength:wave_coefficient
+  kwargs: {length_m: .nan}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {length_m: m, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: Input domain
+  hand_calculation: A NaN rule length must be refused.
+
+- id: hullgirder-wave-bending-moment-L200
+  function: digitalmodel.naval_architecture.hull_girder_strength:wave_bending_moment
+  call: digitalmodel.naval_architecture.hull_girder_strength:wave_bending_moment
+  kwargs: {length_m: 200.0, beam_m: 32.0, block_coefficient: 0.8}
+  outputs: {M_hog: hogging_kn_m, M_sag: sagging_kn_m}
+  expected: {M_hog: 1896960.0, M_sag: -2059200.0}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, beam_m: m, block_coefficient: "-", M_hog: kN m, M_sag: kN m}
+  source:
+    type: standard
+    ref: IACS UR S11 Rev.10, S11.2.2.1 (190 M C L^2 B Cb 1e-3; -110 M C L^2 B (Cb + 0.7) 1e-3, M = 1 amidships); ABS 2003 3-2-1/3.5.1 (k2 = 190, k1 = 110)
+  hand_calculation: >-
+    C = 9.75; C L^2 B = 9.75 x 40 000 x 32 = 12 480 000. Hog 0.19 x 12 480 000 x 0.8 = 1 896 960 kN m;
+    sag -0.11 x 12 480 000 x 1.5 = -2 059 200 kN m.
+
+- id: hullgirder-wave-bending-moment-cb-floor
+  function: digitalmodel.naval_architecture.hull_girder_strength:wave_bending_moment
+  call: digitalmodel.naval_architecture.hull_girder_strength:wave_bending_moment
+  kwargs: {length_m: 200.0, beam_m: 32.0, block_coefficient: 0.5}
+  outputs: {M_hog: hogging_kn_m, M_sag: sagging_kn_m}
+  expected: {M_hog: 1422720.0, M_sag: -1784640.0}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, beam_m: m, block_coefficient: "-", M_hog: kN m, M_sag: kN m}
+  source:
+    type: standard
+    ref: IACS UR S11 Rev.10, S11.2.2.1 (Cb not to be taken less than 0.6); ABS 2003 3-2-1/3.5.1
+  hand_calculation: Cb taken as 0.6. Hog 0.19 x 12 480 000 x 0.6 = 1 422 720; sag -0.11 x 12 480 000 x 1.3 = -1 784 640 kN m.
+
+- id: hullgirder-wave-shear-F1-plateau
+  function: digitalmodel.naval_architecture.hull_girder_strength:wave_shear_force
+  call: digitalmodel.naval_architecture.hull_girder_strength:wave_shear_force
+  kwargs: {length_m: 200.0, beam_m: 32.0, block_coefficient: 0.8, x_over_l: 0.25}
+  outputs: {F_pos: positive_kn, F_neg: negative_kn}
+  expected: {F_pos: 23798.225454545456, F_neg: -25833.6}
+  tolerance: {rel: 1.0e-3}
+  units: {length_m: m, beam_m: m, block_coefficient: "-", x_over_l: "-", F_pos: kN, F_neg: kN}
+  source:
+    type: standard
+    ref: IACS UR S11 Rev.10, S11.2.2.2 (30 F C L B (Cb + 0.7) 1e-2); ABS 2003 3-2-1/3.5.3 and Figs. 3-4 (F1 = 0.92 x 190 Cb / (110 (Cb + 0.7)), F2 = 0.92 between 0.2 L and 0.3 L)
+  hand_calculation: >-
+    Base 0.30 x 9.75 x 200 x 32 x 1.5 = 28 080 kN. F1 = 0.92 x 190 x 0.8 / (110 x 1.5) = 0.8475152,
+    F(+) = 28 080 x 0.8475152 = 23 798.23 kN; F2 = 0.92, F(-) = -25 833.6 kN. The module rounds 0.92 x 190/110 = 1.58909 to
+    1.59, giving 23 811.84 kN (0.057 % high, conservative), inside the 1e-3 tolerance.
+
+- id: hullgirder-material-factor-ah36
+  function: digitalmodel.naval_architecture.hull_girder_strength:material_factor_k
+  call: digitalmodel.naval_architecture.hull_girder_strength:material_factor_k
+  kwargs: {yield_mpa: 355.0}
+  expected: {k: 0.72}
+  outputs: {k: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {yield_mpa: MPa, k: "-"}
+  source:
+    type: standard
+    ref: IACS UR S4 Rev.4 (2017), k = 0.72 for ReH = 355; ABS 2003 3-2-1/7 (Q = 0.72, H36)
+  hand_calculation: Table value.
+
+- id: hullgirder-material-factor-390
+  function: digitalmodel.naval_architecture.hull_girder_strength:material_factor_k
+  call: digitalmodel.naval_architecture.hull_girder_strength:material_factor_k
+  kwargs: {yield_mpa: 390.0}
+  expected: {k: 0.68}
+  outputs: {k: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {yield_mpa: MPa, k: "-"}
+  source:
+    type: standard
+    ref: IACS UR S4 Rev.4 (2017), k = 0.68 for ReH = 390 (0.66 only with a fatigue assessment)
+  hand_calculation: Table value without the fatigue-assessment allowance.
+  assumed: true
+
+- id: hullgirder-permissible-stress-ah36
+  function: digitalmodel.naval_architecture.hull_girder_strength:permissible_stress
+  call: digitalmodel.naval_architecture.hull_girder_strength:permissible_stress
+  kwargs: {yield_mpa: 355.0}
+  expected: {sigma: 243.05555555555557}
+  outputs: {sigma: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {yield_mpa: MPa, sigma: MPa}
+  source:
+    type: standard
+    ref: IACS UR S11 Rev.10, S11.3.1.1 (175/k N/mm2); ABS 2003 3-2-1/3.7 (fp = 17.5 kN/cm2 / Q)
+  hand_calculation: 175 / 0.72 = 243.0556 MPa.
+
+- id: hullgirder-section-modulus-check-at-limit
+  function: digitalmodel.naval_architecture.hull_girder_strength:section_modulus_check
+  call: digitalmodel.naval_architecture.hull_girder_strength:section_modulus_check
+  kwargs: {moment_kn_m: 1750000.0, section_modulus_m3: 10.0, yield_mpa: 235.0}
+  outputs: {stress: stress_mpa, util: utilization, passes: passes}
+  expected: {stress: 175.0, util: 1.0, passes: true}
+  tolerance: {rel: 1.0e-9}
+  units: {moment_kn_m: kN m, section_modulus_m3: m3, yield_mpa: MPa, stress: MPa, util: "-", passes: "-"}
+  source:
+    type: standard
+    ref: IACS UR S11 Rev.10, S11.3.1.1, Z >= (Ms + Mw) / sigma with sigma = 175/k (equality meets it)
+  hand_calculation: 1 750 000 kN m / 10 m3 = 175 000 kN/m2 = 175 MPa = 175/1.0; utilisation 1.0.
+
+- id: hullgirder-required-section-modulus
+  function: digitalmodel.naval_architecture.hull_girder_strength:required_section_modulus_m3
+  call: digitalmodel.naval_architecture.hull_girder_strength:required_section_modulus_m3
+  kwargs: {moment_kn_m: -2000000.0, allowable_stress_mpa: 175.0}
+  expected: {Z: 11.428571428571429}
+  outputs: {Z: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {moment_kn_m: kN m, allowable_stress_mpa: MPa, Z: m3}
+  source:
+    type: standard
+    ref: IACS UR S11 Rev.10, S11.3.1.1, Z = |M| / sigma (1e3 cm3 per kN m / MPa)
+  hand_calculation: 2 000 000 / 175 / 1000 = 11.428571 m3.
+
+- id: hullgirder-ultimate-check-explicit-factors
+  function: digitalmodel.naval_architecture.hull_girder_strength:ultimate_strength_check
+  call: digitalmodel.naval_architecture.hull_girder_strength:ultimate_strength_check
+  kwargs: {msw_kn_m: 1000000.0, mwv_kn_m: 1000000.0, ultimate_moment_kn_m: 2750000.0, gamma_s: 1.0, gamma_w: 1.2, gamma_r: 1.1}
+  outputs: {design: design_moment_kn_m, capacity: factored_capacity_kn_m, util: utilization}
+  expected: {design: 2200000.0, capacity: 2500000.0, util: 0.88}
+  tolerance: {rel: 1.0e-9}
+  units: {msw_kn_m: kN m, mwv_kn_m: kN m, ultimate_moment_kn_m: kN m, gamma_s: "-", gamma_w: "-", gamma_r: "-", design: kN m, capacity: kN m, util: "-"}
+  source:
+    type: hand_calculation
+    ref: Partial-factor format gamma_S Msw + gamma_W Mwv <= Mu / gamma_R with the factors supplied as inputs
+  hand_calculation: 1.0 x 1e6 + 1.2 x 1e6 = 2.2e6; 2.75e6 / 1.1 = 2.5e6; 2.2/2.5 = 0.88.
+
+- id: hullgirder-section-properties-box-girder
+  function: digitalmodel.naval_architecture.hull_girder_screening:section_properties
+  call: digitalmodel.naval_architecture.hull_girder_screening:section_properties
+  kwargs:
+    elements:
+      - {new: "digitalmodel.naval_architecture.hull_girder_screening:SectionElement.horizontal", args: [deck, 20.0, 0.02, 15.0]}
+      - {new: "digitalmodel.naval_architecture.hull_girder_screening:SectionElement.horizontal", args: [bottom, 20.0, 0.02, 0.0]}
+      - {new: "digitalmodel.naval_architecture.hull_girder_screening:SectionElement.vertical", args: [side_p, 15.0, 0.015, 7.5]}
+      - {new: "digitalmodel.naval_architecture.hull_girder_screening:SectionElement.vertical", args: [side_s, 15.0, 0.015, 7.5]}
+    depth_m: 15.0
+  outputs: {NA: neutral_axis_m, I: inertia_m4, Z_deck: sm_deck_m3, Z_keel: sm_keel_m3}
+  expected: {NA: 7.5, I: 53.43752666666666, Z_deck: 7.125003555555555, Z_keel: 7.125003555555555}
+  tolerance: {rel: 1.0e-9}
+  units: {elements: "-", depth_m: m, NA: m, I: m4, Z_deck: m3, Z_keel: m3}
+  source:
+    type: textbook
+    ref: Hughes & Paik, Ship Structural Analysis and Design (2010), Ch. 8, parallel-axis section properties
+  hand_calculation: >-
+    Areas: plates 0.4 m2 each, sides 0.225 m2 each; z_NA = (0.4 x 15 + 0.45 x 7.5)/1.25 = 7.5 m.
+    I = 2 (20 x 0.02^3/12 + 0.4 x 7.5^2) + 2 (0.015 x 15^3/12) = 45.0000267 + 8.4375 = 53.4375267 m4;
+    Z = I / 7.5 = 7.1250036 m3 at deck and keel.
+
+- id: hullgirder-still-water-box-barge-strips
+  function: digitalmodel.naval_architecture.hull_girder_screening:still_water_from_strips
+  call: digitalmodel.naval_architecture.hull_girder_screening:still_water_from_strips
+  args:
+    - - {new: "digitalmodel.naval_architecture.hull_girder_screening:LoadStrip", kwargs: {x_end_m: 25.0, weight_t_per_m: 70.0, buoyancy_t_per_m: 50.0}}
+      - {new: "digitalmodel.naval_architecture.hull_girder_screening:LoadStrip", kwargs: {x_end_m: 75.0, weight_t_per_m: 30.0, buoyancy_t_per_m: 50.0}}
+      - {new: "digitalmodel.naval_architecture.hull_girder_screening:LoadStrip", kwargs: {x_end_m: 100.0, weight_t_per_m: 70.0, buoyancy_t_per_m: 50.0}}
+  outputs: {W: displacement_t, M_hog: max_hogging_t_m, x_hog: x_max_hogging_m, F_max: max_shear_t}
+  expected: {W: 5000.0, M_hog: 12500.0, x_hog: 50.0, F_max: 500.0}
+  tolerance: {rel: 1.0e-9}
+  units: {W: t, M_hog: t m, x_hog: m, F_max: t}
+  source:
+    type: textbook
+    ref: Barrass & Derrett, Ship Stability for Masters and Mates (6th ed.), Ch. 51 (box barge load, shear and bending curves)
+  hand_calculation: >-
+    Load q = w - b: +20 t/m on 0-25 m and 75-100 m, -20 t/m on 25-75 m. SF(25) = 500 t, SF(50) = 0;
+    BM(50) = 0.5 x 20 x 25^2 + 500 x 25 - 0.5 x 20 x 25^2 = 12 500 t m (hogging, weight excess at
+    the ends). Total weight 1750 + 1500 + 1750 = 5000 t.
+
+- id: hullgirder-workflow-box-barge
+  function: digitalmodel.hull_girder_screening.workflow:router
+  adapter: workflow_router
+  inputs:
+    router: "digitalmodel.hull_girder_screening.workflow:router"
+    basename: hull_girder_screening
+    settings:
+      length_m: 100.0
+      n_stations: 401
+      weights:
+        lightship:
+          - {name: aft, weight_t: 1750.0, x_start_m: 0.0, x_end_m: 25.0}
+          - {name: mid, weight_t: 1500.0, x_start_m: 25.0, x_end_m: 75.0}
+          - {name: fwd, weight_t: 1750.0, x_start_m: 75.0, x_end_m: 100.0}
+        tanks: []
+        point_weights: []
+      buoyancy: {method: box}
+    outputs: {W: displacement_t, M_hog: max_hogging_t_m}
+  expected: {W: 5000.0, M_hog: 12500.0}
+  tolerance: {rel: 2.0e-3}
+  units: {router: "-", basename: "-", settings: "-", outputs: "-", W: t, M_hog: t m}
+  source:
+    type: textbook
+    ref: Barrass & Derrett (6th ed.), Ch. 51; same barge as hullgirder-still-water-box-barge-strips
+  hand_calculation: >-
+    Same box barge through the workflow (401 stations, box buoyancy 50 t/m): 5000 t and 12 500 t m
+    hogging. The station grid spreads each load step over one 0.25 m interval, so 2e-3 relative.
+
+# ===========================================================================
+# Intact stability workflow (digitalmodel.vessel_stability_screening)
+# Box barge of the stab-* cases, depth 7 m (freeboard 3 m), ocean service.
+# ===========================================================================
+- id: stab-workflow-box-barge-weather
+  function: digitalmodel.vessel_stability_screening.workflow:router
+  adapter: workflow_router
+  inputs:
+    router: "digitalmodel.vessel_stability_screening.workflow:router"
+    basename: vessel_stability_screening
+    settings:
+      vessel: {name: benchmark box barge, lbp_m: 80.0, deck_edge_immersion_deg: 20.556045219583464, downflooding_angle_deg: 40.0}
+      hydrostatics:
+        table:
+          - {draft_m: 2.0, displacement_t: 2624.0, km_m: 11.666666666666666, lcb_m: 40.0, lcf_m: 40.0, mct_t_m_per_cm: 87.46666667, tpc_t_per_cm: 13.12}
+          - {draft_m: 3.0, displacement_t: 3936.0, km_m: 8.61111111111111, lcb_m: 40.0, lcf_m: 40.0, mct_t_m_per_cm: 87.46666667, tpc_t_per_cm: 13.12}
+          - {draft_m: 4.0, displacement_t: 5248.0, km_m: 7.333333333333333, lcb_m: 40.0, lcf_m: 40.0, mct_t_m_per_cm: 87.46666667, tpc_t_per_cm: 13.12}
+          - {draft_m: 5.0, displacement_t: 6560.0, km_m: 6.766666666666667, lcb_m: 40.0, lcf_m: 40.0, mct_t_m_per_cm: 87.46666667, tpc_t_per_cm: 13.12}
+      loading_condition:
+        name: departure
+        items:
+          - {name: lightship, weight_t: 3000.0, vcg_m: 5.0, lcg_m: 40.0, contents: solid}
+          - {name: cargo, weight_t: 2000.0, vcg_m: 6.0, lcg_m: 42.0, contents: solid}
+          - {name: fuel, weight_t: 248.0, vcg_m: 1.0, lcg_m: 30.0, fsm_t_m: 437.3333333333333, contents: slack}
+      gz:
+        heel_deg: [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0]
+        kn_m: [0.0, 0.6409210821756783, 1.2878171187252472, 1.9475593211025874, 2.6289714239169686, 3.3442547506601583, 4.0, 4.5, 4.9]
+      criteria:
+        weather_cfr_170_170:
+          wind_pressure_t_m2: 0.05873508664525606
+          windage_area_m2: 400.0
+          windage_lever_m: 6.0
+          max_heel_deg: 14.0
+          citation: {standard: 46 CFR 170.170, edition: eCFR 2026, clause: "170.170(a)"}
+    outputs: {GM_fluid: gm_fluid_m, trim: trim_m, GM_req: "criteria_results.6.required"}
+  expected: {GM_fluid: 2.057926829268292, trim: -0.17378048779825503, GM_req: 0.14325630889086846}
+  tolerance: {rel: 1.0e-6}
+  units: {router: "-", basename: "-", settings: "-", outputs: "-", GM_fluid: m, trim: m, GM_req: m}
+  source:
+    type: standard
+    ref: 46 CFR 170.170(a) (eCFR) for GM_req; Tupper (5th ed.), Ch. 4 for trim and Ch. 5 for GM
+  hand_calculation: >-
+    GM fluid and trim as stab-equilibrium-gm-and-trim. The vessel's deck edge immerses at
+    20.556 deg (freeboard 3 m on a 16 m beam); half the freeboard immerses at 10.620 deg, so
+    T = 10.620 deg and GM_req = 0.1432563 m (see cfr170-weather-half-freeboard-angle). The
+    workflow passes the one vessel deck-edge angle to the weather criterion.
+
+# ===========================================================================
+# Semisubmersible screens (Deckhand semisub_heave, semisub_stability)
+# ===========================================================================
+- id: semisub-heave-free-column-period
+  function: digitalmodel.naval_architecture.semisub_heave:heave_screen
+  call: digitalmodel.naval_architecture.semisub_heave:heave_screen
+  args:
+    - new: "digitalmodel.naval_architecture.semisub_heave:HeaveInput.from_dict"
+      args:
+        - members:
+            - {name: column, x_m: 0.0, y_m: 0.0, z_bottom_m: -20.0, z_top_m: 10.0, diameter_m: 10.0}
+          mass_t: 1610.066234964769
+          added_mass_t: 0.0
+          damping_kn_s_m: 0.0
+  kwargs: {periods_s: [20.0]}
+  outputs: {Aw: waterplane_area_m2, C: stiffness_kn_m, Tn: natural_period_s, rao20: rao_m_m.0}
+  expected: {Aw: 78.53981633974483, C: 789.4678021558625, Tn: 8.97293513783272, rao20: 1.0234193009477677}
+  tolerance: {rel: 1.0e-9}
+  units: {periods_s: s, Aw: m2, C: kN/m, Tn: s, rao20: m/m}
+  source:
+    type: textbook
+    ref: Faltinsen, Sea Loads on Ships and Offshore Structures (1990), Ch. 3 and 7 (Froude-Krylov heave force on a spar bottom, T_n = 2 pi sqrt(d/g) for a free-floating column)
+  hand_calculation: >-
+    A = pi 25 = 78.539816 m2; mass rho A d = 1.025 x 78.539816 x 20 = 1610.0662 t; C = 1.025 x 9.80665 x A
+    = 789.4678 kN/m; T_n = 2 pi sqrt(20/9.80665) = 8.972935 s. At T = 20 s (deep water) k = omega^2/g =
+    0.01006420; RAO = e^(-k d) x 2 J1(kR)/(kR) / |1 - k d| = 0.817680 x 0.9996835 / 0.798716 = 1.023419
+    (J1 by its series; the mass equals rho A d so C - M omega^2 = C (1 - k d)).
+
+- id: semisub-heave-column-pontoon-period
+  function: digitalmodel.naval_architecture.semisub_heave:heave_screen
+  call: digitalmodel.naval_architecture.semisub_heave:heave_screen
+  args:
+    - new: "digitalmodel.naval_architecture.semisub_heave:HeaveInput.from_dict"
+      args:
+        - members:
+            - {name: column, x_m: 0.0, y_m: 0.0, z_bottom_m: -15.0, z_top_m: 10.0, diameter_m: 10.0}
+            - {name: pontoon, x_m: 0.0, y_m: 0.0, z_bottom_m: -20.0, z_top_m: -15.0, length_m: 40.0, width_m: 10.0}
+          mass_t: 3000.0
+          added_mass_t: 1500.0
+  kwargs: {periods_s: [30.0]}
+  outputs: {A33: added_mass_t, Tn: natural_period_s}
+  expected: {A33: 1500.0, Tn: 15.000955201050632}
+  tolerance: {rel: 1.0e-9}
+  units: {periods_s: s, A33: t, Tn: s}
+  source:
+    type: textbook
+    ref: Faltinsen (1990), Ch. 7, T_n = 2 pi sqrt((M + A33) / (rho g A_w))
+  hand_calculation: 2 pi sqrt(4500 / 789.4678) = 2 pi x 2.387476 = 15.000955 s.
+
+- id: semisub-stability-twin-upright
+  function: digitalmodel.naval_architecture.semisub_stability:semisub_stability
+  call: digitalmodel.naval_architecture.semisub_stability:semisub_stability
+  args:
+    - new: "digitalmodel.naval_architecture.semisub_stability:SemiInput.from_dict"
+      args:
+        - {pontoon: twin, column_length_m: 10.0, column_width_m: 10.0, column_spacing_long_m: 50.0, column_spacing_trans_m: 50.0, column_top_m: 30.0, pontoon_width_m: 10.0, pontoon_height_m: 8.0, draft_m: 20.0, weight_t: 14760.0, kg_m: 15.0}
+  outputs: {W: displacement_t, Aw: waterplane_area_m2, KB: kb_m, BMT: bm_trans_m, GMT: gm_trans_m}
+  expected: {W: 14760.0, Aw: 400.0, KB: 7.333333333333333, BMT: 17.59259259259259, GMT: 9.925925925925924}
+  tolerance: {rel: 1.0e-6}
+  units: {W: t, Aw: m2, KB: m, BMT: m, GMT: m}
+  source:
+    type: textbook
+    ref: Principles of Naval Architecture (SNAME, 1988), Vol. I, Ch. II, KB, BM = I/V, GM = KB + BM - KG
+  hand_calculation: >-
+    Pontoons 2 x 60 x 10 x 8 = 9600 m3 (centroid 4 m); columns 4 x 10 x 10 x 12 = 4800 m3 (centroid 14 m).
+    V = 14 400 m3, W = 14 760 t, KB = (38 400 + 67 200)/14 400 = 7.333333 m. I_T = 4 (10 x 10^3/12 +
+    100 x 25^2) = 253 333.3 m4; BM = 17.592593 m; GM = 7.333333 + 17.592593 - 15 = 9.925926 m.
+    The engine floats a mesh, so 1e-6 relative.
+
+- id: semisub-stability-slack-ballast
+  function: digitalmodel.naval_architecture.semisub_stability:semisub_stability
+  call: digitalmodel.naval_architecture.semisub_stability:semisub_stability
+  args:
+    - new: "digitalmodel.naval_architecture.semisub_stability:SemiInput.from_dict"
+      args:
+        - pontoon: twin
+          column_length_m: 10.0
+          column_width_m: 10.0
+          column_spacing_long_m: 50.0
+          column_spacing_trans_m: 50.0
+          column_top_m: 30.0
+          pontoon_width_m: 10.0
+          pontoon_height_m: 8.0
+          draft_m: 20.0
+          weight_t: 13120.0
+          kg_m: 15.0
+          tanks:
+            - {name: port pontoon tank, x_m: [-20.0, 20.0], y_m: [20.0, 30.0], z_m: [0.0, 8.0]}
+  outputs: {ballast: ballast.required_t, fill: ballast.fill_fraction, KG: kg_m, FSC: free_surface_correction_m, FSC_L: free_surface_correction_long_m, GMT: gm_trans_m}
+  expected: {ballast: 1640.0, fill: 0.5, KG: 13.555555555555555, FSC: 0.2314814814814815, FSC_L: 3.703703703703704, GMT: 11.138888888888888}
+  tolerance: {rel: 1.0e-6}
+  units: {ballast: t, fill: "-", KG: m, FSC: m, FSC_L: m, GMT: m}
+  source:
+    type: textbook
+    ref: PNA (SNAME, 1988), Vol. I, Ch. II (KG of added weight, free-surface correction rho l b^3/12/Delta)
+  hand_calculation: >-
+    Ballast 14 760 - 13 120 = 1640 t in a 40 x 10 x 8 m tank (3280 t full): fill 0.5, water 4 m deep,
+    centroid 2 m. KG = (13 120 x 15 + 1640 x 2)/14 760 = 13.555556 m. FSC = 1.025 x 40 x 10^3/12 / 14 760
+    = 0.2314815 m; longitudinal 1.025 x 10 x 40^3/12 / 14 760 = 3.7037037 m.
+    GM = 7.333333 + 17.592593 - 13.555556 - 0.231481 = 11.138889 m (G kept on the centreline, as stated).
+
+# ===========================================================================
+# Hull wastage screen (digitalmodel.hull_wastage_screen). The CSR and UR Z7
+# rule texts could not be fetched from an official copy here, so the rule
+# definitions below rest on one source and are kept out of the score.
+# ===========================================================================
+- id: wastage-csr-monitor-band
+  function: digitalmodel.hull_wastage_screen.screen:assess
+  call: digitalmodel.hull_wastage_screen.screen:assess
+  args:
+    - rule_family: csr
+      limits: {source: benchmark selected limits, reserve_mm: 0.5}
+      elements:
+        - {id: deck-1, as_built_mm: 15.0, measured_mm: 12.8, uncertainty_mm: 0.1, corrosion_mm: 2.0, voluntary_mm: 0.5}
+  outputs: {renewal: elements.0.renewal_mm, boundary: elements.0.monitor_boundary_mm, lower: elements.0.lower_bound_mm, status: elements.0.status}
+  expected: {renewal: 12.5, boundary: 13.0, lower: 12.7, status: MONITOR}
+  tolerance: {rel: 1.0e-12}
+  units: {renewal: mm, boundary: mm, lower: mm, status: "-"}
+  source:
+    type: standard
+    ref: IACS CSR BC&OT, Pt 1 Ch 13 Sec 2 (t_ren = t_as_built - t_vol_add - t_c; reserve t_res = 0.5 mm)
+  hand_calculation: >-
+    t_ren = 15 - 0.5 - 2.0 = 12.5 mm; boundary 12.5 + 0.5 = 13.0 mm; lower bound 12.8 - 0.1 = 12.7 mm,
+    between the two: monitor.
+  assumed: true
+
+- id: wastage-csr-renew
+  function: digitalmodel.hull_wastage_screen.screen:assess
+  call: digitalmodel.hull_wastage_screen.screen:assess
+  args:
+    - rule_family: csr
+      limits: {source: benchmark selected limits, reserve_mm: 0.5}
+      elements:
+        - {id: deck-1, as_built_mm: 15.0, measured_mm: 12.55, uncertainty_mm: 0.1, corrosion_mm: 2.0, voluntary_mm: 0.5}
+  outputs: {status: elements.0.status, governing: status}
+  expected: {status: RENEW, governing: RENEW}
+  units: {status: "-", governing: "-"}
+  source:
+    type: standard
+    ref: IACS CSR BC&OT, Pt 1 Ch 13 Sec 2 (renewal below t_ren)
+  hand_calculation: Lower bound 12.45 mm < t_ren 12.5 mm, renew; a known renewal governs.
+  assumed: true
+
+- id: wastage-csr-boundary-equality
+  function: digitalmodel.hull_wastage_screen.screen:assess
+  call: digitalmodel.hull_wastage_screen.screen:assess
+  args:
+    - rule_family: csr
+      limits: {source: benchmark selected limits, reserve_mm: 0.5}
+      elements:
+        - {id: deck-1, as_built_mm: 15.0, measured_mm: 13.1, uncertainty_mm: 0.1, corrosion_mm: 2.0, voluntary_mm: 0.5}
+  outputs: {status: elements.0.status}
+  expected: {status: ACCEPT}
+  units: {status: "-"}
+  source:
+    type: standard
+    ref: IACS CSR BC&OT, Pt 1 Ch 13 Sec 2 (t_ren + t_res boundary)
+  hand_calculation: Lower bound 13.1 - 0.1 = 13.0 mm equals the 13.0 mm boundary (decimal arithmetic), accept.
+  assumed: true
+
+- id: wastage-percentage-substantial-corrosion
+  function: digitalmodel.hull_wastage_screen.screen:assess
+  call: digitalmodel.hull_wastage_screen.screen:assess
+  args:
+    - rule_family: percentage
+      limits: {source: benchmark selected limits, substantial_fraction: 0.75}
+      elements:
+        - {id: side-1, as_built_mm: 12.0, measured_mm: 10.19, uncertainty_mm: 0.0, renewal_mm: 9.6}
+  outputs: {boundary: elements.0.monitor_boundary_mm, status: elements.0.status}
+  expected: {boundary: 10.2, status: MONITOR}
+  tolerance: {rel: 1.0e-12}
+  units: {boundary: mm, status: "-"}
+  source:
+    type: standard
+    ref: IACS UR Z7, 1.2.8 (substantial corrosion, wastage in excess of 75 % of the allowable margin)
+  hand_calculation: Margin 12 - 9.6 = 2.4 mm; 75 % = 1.8 mm; boundary 10.2 mm; 10.19 < 10.2, substantial corrosion.
+  assumed: true

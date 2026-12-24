@@ -15,10 +15,10 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/analysis"
 # Revision D: the commit whose package sources (under PACKAGE) hold the digests in
-# the manifest, including the #5984 combined term (PR #6113). The builder, tests
+# the manifest, including #6112 and the #5984 combined term (PR #6113). The builder, tests
 # and styles are bound by digest only, since the builder cannot name its own commit.
-REVIEWED_REVISION = "11f4c8e7f4a8dfc02c133f6624a84503bf37d0f8"
-# Revisions A to C cited this pre-merge commit; it does not hold the current bytes.
+REVIEWED_REVISION = "MERGE_REVISION"
+# Revisions A to C cited this historical baseline; it does not hold the current bytes.
 ORIGINAL_REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"
 REVISION_SCOPE = ("Package sources under src/ hold the listed digests at reviewed_source_revision "
                   "(report revision D); builder, tests and styles are bound by digest only. "
@@ -34,7 +34,7 @@ CHANGES = [{
     "change": "The DNV-ST-F101 pressure containment check includes the system pressure test in safety class low (factor 1.046 x 1.03 = 1.07738). The worked pipe is in class medium, so its values are unchanged.",
 }, {
     "revision": "D", "date": "2026-12-23",
-    "change": "#5984: the DNV combined-loading screen takes gamma_sc 1.14 (other limit states, local buckling) on the moment and tension terms instead of 1.138, and checks external overpressure as 1.311 p_e/p_c with no internal pressure credited (p_min = 0); the larger pressure term governs. Loaded combined utilisation 0.607770 to 0.607888; the internal term still governs the worked pipe, and no verdict changes.",
+    "change": "#6112 and #5984: the DNV-ST-F101 combined check factors its moment and tension terms by 1.15 x gamma_SC for the other limit states (1.04 / 1.14 / 1.26), not the pressure-containment row, and checks external overpressure as 1.311 p_e/p_c with no internal pressure credited (p_min = 0); the larger pressure term governs. The worked combined utilisation moves from 0.6077700081 to 0.6078881137; the internal term still governs it, propagation still governs the pipe, and no verdict changes.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -55,6 +55,10 @@ INVENTORY = {
     "DesignCode": ("None.", "Enum of the nine registered code identifiers."),
     "SafetyClass": ("None.", "Enum low / medium / high."),
     "FabricationType": ("None.", "Enum seamless / uoe / uo / trb / erw."),
+    "wall_tolerance_os_f101_2005": (
+        "Nominal wall [m], fabrication type (FabricationType or its value).",
+        "Negative wall tolerance [-] as a fraction of nominal wall, DNV-OS-F101 (2000/2005) Table 6-14 rows (#5704). Not evaluated here.",
+    ),
     "PipeGeometry": (
         "Outer diameter and wall [m], corrosion allowance [m], fabrication tolerance [-] (default 0.125 as implemented).",
         "Validated geometry; t1 = t(1 - f) - c and t2 = t - c [m]; inner diameter [m]; D/t [-].",
@@ -349,7 +353,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>The review found one input-domain defect, now fixed: <code>PipeMaterial</code> accepted non-finite strengths or modulus and a Poisson's ratio of &plusmn;1, which gave a division by zero or a collapse utilisation of order 10<sup>6</sup>. Open findings that need an owner decision are listed in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package checks pipeline and riser wall thickness against nine registered design-code strategies, and adds sweeps, phase runs, code comparisons and HTML reports around them. Reviewed package source revision: <code>{REVIEWED_REVISION}</code>, which holds every package source digest in section 10 (revision D); revisions A to C cited <code>{ORIGINAL_REVISION}</code> [S]. This report covers the core public check API in <code>wall_thickness.py</code> and <code>wall_thickness_codes/</code>, and evaluates two strategies; the rest is inventoried in section 4.</p>
+<p>The package checks pipeline and riser wall thickness against nine registered design-code strategies, and adds sweeps, phase runs, code comparisons and HTML reports around them. Reviewed package source revision: <code>{REVIEWED_REVISION}</code>, which holds every package source digest in section 10 (revision D, #6112 and #5984); revisions A to C cited the historical baseline revision <code>{ORIGINAL_REVISION}</code> [S]. This report covers the core public check API in <code>wall_thickness.py</code> and <code>wall_thickness_codes/</code>, and evaluates two strategies; the rest is inventoried in section 4.</p>
 <p>Related evidence is linked, not repeated: the <a href="../pipe_capacity/README.md">pipe-capacity worked example</a> covers section properties only and leaves pressure checks NOT_EVALUATED, so it does not overlap; the <a href="../../../examples/wall-thickness-load-example.html">wall-thickness load-interaction example</a> covers the moment-tension grid; the <a href="../../../../src/digitalmodel/structural/analysis/docs/agent-pack.md">module knowledge pack</a> holds the audit history and QA gates; the <a href="../../../domains/structural/reviews/f101-combined-form-review.md">F101 combined-form review</a> records the status of the combined-loading form [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every input as a synthetic arithmetic value for this calculation only. The material is labelled <code>synthetic</code>; no line-pipe grade, product specification or project case is implied. Young's modulus, Poisson's ratio and fabrication tolerance equal the implementation defaults [S]; they are passed explicitly.</p>
@@ -408,7 +412,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Independent hand arithmetic in section 5 from the stated synthetic inputs; repeated in the dedicated test without importing implementation constants.</li>
-<li>[S] Public package source at reviewed revision <code>{REVIEWED_REVISION}</code>, whose package files have the exact hashes that follow; the builder, tests and styles are bound by digest only. Revisions A to C cited <code>{ORIGINAL_REVISION}</code>. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
+<li>[S] Public package source: revision <code>{REVIEWED_REVISION}</code> holds the package files with the exact hashes that follow, which identify the calculation source (revision D, #6112 and #5984); the builder, tests and styles are bound by digest only. Revisions A to C cited the historical baseline revision <code>{ORIGINAL_REVISION}</code>. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
 <li>[W] Linked repository evidence: pipe-capacity worked example, wall-thickness load-interaction example, module knowledge pack and the F101 combined-form review.</li>
 <li>[T] <code>tests/reporting/test_structural_analysis_module_report.py</code> (independent oracle, negative controls, replay, rebuild, manifest and links) and <code>tests/structural/analysis/test_wall_thickness_material_domain.py</code> (input-domain fix). Test outcomes belong to the delivery record; running the builder does not assert a passing test run.</li></ul>
 <p>No external source is cited: every number is computed by the builder from the public API, derived by hand above, or marked as implemented or NOT_EVALUATED.</p>
@@ -462,6 +466,8 @@ def build(scratch, output_dir):
     manifest = {
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
         "original_source_revision": ORIGINAL_REVISION, "revision_scope": REVISION_SCOPE,
+        "original_source_revision_role": "historical baseline",
+        "calculation_source": "The files and digests under sources, held at reviewed_source_revision: the baseline plus revision D (#6112, #5984).",
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},

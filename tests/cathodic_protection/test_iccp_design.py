@@ -3,6 +3,7 @@
 import math
 from decimal import Decimal
 
+import numpy as np
 import pytest
 
 from digitalmodel.cathodic_protection._experimental import ExperimentalModelError
@@ -330,10 +331,12 @@ def test_anode_life_tp16_worked_example():
 
 
 def test_anode_life_hsci_from_cited_density_hand_value():
-    """HSCI in soil, cited values: rho = 7000 kg/m3, C = 0.30 kg/(A yr), u = 0.80.
+    """HSCI in soil, cited values: rho = 7000 kg/m3, C = 1 lb = 0.45359 kg/(A yr), u = 0.50.
 
-    u is the conservative low end of TP-16's 0.80-0.85.
-    m = 7000 * pi * 0.0375**2 * 1.5 = 46.388 kg; life = 4 * 46.388 * 0.80 / (0.30 * 10) = 49.48 yr.
+    C is the high end of 0.30 (GCP soil row) to 1 lb/A-yr (TP-16 s1.3.4); u is the
+    low end of TP-16's worked examples, 0.50-0.85 (#6024).
+    m = 7000 * pi * 0.0375**2 * 1.5 = 46.388 kg; life = 4 * 46.388 * 0.50 / (0.45359 * 10)
+    = 20.45 yr (49.48 yr before #6024).
     """
     m = 7000.0 * math.pi * 0.0375**2 * 1.5
     life = iccp_anode_life(
@@ -344,8 +347,59 @@ def test_anode_life_hsci_from_cited_density_hand_value():
         anode_diameter_m=0.075,
         experimental=True,
     )
-    assert life == pytest.approx(4 * m * 0.80 / (0.30 * 10.0), rel=1e-12)
-    assert life == pytest.approx(49.48, abs=0.01)
+    assert life == pytest.approx(4 * m * 0.50 / (1.0 * LB * 10.0), rel=1e-12)
+    assert life == pytest.approx(20.45, abs=0.01)
+
+
+def test_hsci_soil_consumption_is_dod_one_pound_issue_6024():
+    """#6024: TP-16 s1.2 p5 and s1.3.4 p10 and MIL-HDBK-1004/10 s4.2.7 p55 give about
+    1 lb/A-yr for HSCI; the GCP soil row (0.30 kg) is kept as the low end."""
+    rec = ICCP_ANODE_RECORDS[AnodeMaterial.HIGH_SILICON_CAST_IRON]
+    v = rec.consumption_rate[IccpEnvironment.SOIL]
+    assert (v.range_low, v.range_high, v.conservative_end) == (0.30, 1.0 * LB, "high")
+    assert v.value == 1.0 * LB
+    assert "Technical Paper 16" in v.source
+    assert "s1.3.4 p10" in v.evidence_source
+    # Fresh water and seawater rows are outside #6024 and unchanged.
+    assert rec.consumption_rate[IccpEnvironment.FRESHWATER].value == 0.15
+    assert rec.consumption_rate[IccpEnvironment.SEAWATER].value == 0.50
+
+
+def test_utilisation_factor_low_end_is_tp16_anode_efficiency_issue_6024():
+    """#6024: TP-16's own worked examples use E = 0.50 ('anode efficiency (assumed)
+    50 percent', PDF pp66, 68, 101, 105) beside u = 0.8 and 0.85 (pp56, 117)."""
+    u = DEFAULT_UTILISATION_FACTOR
+    assert (u.range_low, u.range_high, u.conservative_end, u.value) == (0.50, 0.85, "low", 0.50)
+    assert "p66" in u.evidence_source
+
+
+def test_default_utilisation_reproduces_tp16_efficiency_example():
+    """TP-16 PDF p68: W = Y S I / E = 10 yr * 1.0 lb/A-yr * 15.2 A / 0.50 = 304 lb.
+
+    Inverted: 304 lb of HSCBCI at 15.2 A and 1 lb/A-yr lasts 10 yr with the default u.
+    N passed as numpy int32 to cover NumPy integer inputs.
+    """
+    life = iccp_anode_life(
+        15.2,
+        np.int32(1),
+        AnodeMaterial.HIGH_SILICON_CAST_IRON,
+        anode_mass_kg=304 * LB,
+        experimental=True,
+    )
+    assert life == pytest.approx(10.0, rel=1e-12)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), 0.0, -0.5, 1.5, float("inf")])
+def test_anode_life_rejects_bad_utilisation_factor(bad):
+    with pytest.raises(ValueError, match="utilisation_factor"):
+        iccp_anode_life(
+            1.0,
+            1,
+            AnodeMaterial.HIGH_SILICON_CAST_IRON,
+            anode_mass_kg=10.0,
+            utilisation_factor=bad,
+            experimental=True,
+        )
 
 
 def test_anode_life_linear_in_mass_inverse_in_current():
@@ -446,7 +500,7 @@ def test_ranged_defaults_use_the_conservative_end():
                 assert v.conservative_end == "low" and v.value == v.range_low
     assert ranged > 0
     u = DEFAULT_UTILISATION_FACTOR
-    assert (u.range_low, u.range_high, u.conservative_end, u.value) == (0.80, 0.85, "low", 0.80)
+    assert u.conservative_end == "low" and u.value == u.range_low
 
 
 @pytest.mark.parametrize(

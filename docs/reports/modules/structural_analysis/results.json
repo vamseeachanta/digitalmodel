@@ -134,11 +134,15 @@
         "utilisation": 0.6325611504282622
       },
       "propagation_buckling": {
+        "D_over_t2": 19.058823529411768,
+        "D_over_t2_in_range": true,
         "f_y": 432000000.0,
         "gamma_m": 1.15,
         "gamma_sc": 1.14,
+        "p_c": 40124715.70571263,
         "p_e": 7000000.0,
         "p_pr": 9534799.589191271,
+        "p_pr_above_collapse": false,
         "p_pr_design": 7272921.120664586,
         "t2": 0.016999999999999998,
         "utilisation": 0.9624743461208269
@@ -194,11 +198,15 @@
         "utilisation": 0.6325611504282622
       },
       "propagation_buckling": {
+        "D_over_t2": 19.058823529411768,
+        "D_over_t2_in_range": true,
         "f_y": 432000000.0,
         "gamma_m": 1.15,
         "gamma_sc": 1.14,
+        "p_c": 40124715.70571263,
         "p_e": 7000000.0,
         "p_pr": 9534799.589191271,
+        "p_pr_above_collapse": false,
         "p_pr_design": 7272921.120664586,
         "t2": 0.016999999999999998,
         "utilisation": 0.9624743461208269
