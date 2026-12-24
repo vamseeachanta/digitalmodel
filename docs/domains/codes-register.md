@@ -156,13 +156,14 @@ with the 7th edition (June 2018); see issue #6184.
 | IACS UR S11A | 2021 | `naval_architecture/hull_girder_strength.py` | `test_hull_girder_strength` |
 | DNV-RU-SHIP | 2021 | `naval_architecture/compliance.py` | `test_compliance` |
 | DNV Rules for Ships Pt.3 Ch.1 | January 2011 | `naval_architecture/scantlings.py` (#6181) | `test_scantlings` |
-| IACS CSR | 2022 | none since #6181 (no clause or value was tied to it) | — |
+| IACS CSR | 2022 | none (`scantlings.py` dropped the label under #6181; `hull_girder_smith.py` names CSR with no edition) | — |
 
 Multi-source check, 23 Dec 2026 (public sources; the rows above were
 unchanged): UR S11 2020 is Rev.10 (Dec 2020), whose wave-load formulas match the
 code, but the code cites Rev.7 (2010) clause numbers (#6180); the scantling
 formulas follow DNV Rules for Ships, January 2011, Pt.3 Ch.1, and the
-material factor (A34 1.35 included) and the minimum-thickness form
+material factor (A34 1.35 included; between grades the f1 of the grade
+met, no interpolation) and the minimum-thickness form
 differed from that text, and the C402 inner bottom (t0 + 0.03) was not
 modelled (fixed under #6181, which also relabels the scantlings row above), and the 2021 DNV ship
 rules text could not be retrieved to check that label; UR

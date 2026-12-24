@@ -34,7 +34,9 @@ span (m), `p` = lateral pressure (kN/m²), `σ` = permissible bending stress
   `11.0·√(235/355) = 8.95 mm`.
   Superseded under #6181 (DNV Rules for Ships, Jan 2011, Pt.3 Ch.1): bottom
   (C304) keeps (5.0, 0.04) but uses `a + b·L1/√f1`, f1 from the Sec.2 B203
-  table and L1 ≤ 300 m, so L=150 gives 11.000 mm mild steel and
+  table (a steel between grades takes the f1 of the highest tabulated
+  yield not above its ReH, e.g. 1.08 at 314 MPa) and L1 ≤ 300 m, so L=150
+  gives 11.000 mm mild steel and
   `5.0 + 6.0/√1.39 = 10.089 mm` at 355 MPa. The keel (C202) keeps
   (7.0, 0.05). The new `inner_bottom` (C402) is `t0 + 0.03·L1/√f1` with
   t0 7.0 by default (hold below a dry cargo hatchway, no ceiling): L=150

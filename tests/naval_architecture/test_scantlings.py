@@ -109,9 +109,13 @@ def test_material_factor_f1_is_the_rule_table(reh, f1):
 
 
 def test_material_factor_f1_between_and_beyond_the_table():
-    # Linear between tabulated grades (A34 at 335 is 1.35, B203); no credit
-    # beyond NV-40 (390). 325: 1.28 + 0.07 x 10/20 = 1.315.
-    assert material_factor_f1(325.0) == pytest.approx(1.315, abs=1e-12)
+    # B201/B203 give one f1 per strength group ("yield point not less than"):
+    # between grades f1 is that of the highest tabulated yield not above ReH
+    # (A34 at 335 is 1.35); no credit beyond NV-40 (390).
+    for reh, f1 in ((264.999, 1.00), (300.0, 1.08), (314.0, 1.08),
+                    (325.0, 1.28), (334.9, 1.28), (345.0, 1.35),
+                    (354.9, 1.35), (389.9, 1.39), (390.001, 1.47)):
+        assert material_factor_f1(reh) == pytest.approx(f1, abs=1e-12), reh
     assert material_factor_f1(460.0) == pytest.approx(1.47, abs=1e-12)
     assert material_factor_f1(200.0) == pytest.approx(200.0 / 235.0, abs=1e-12)
     for bad in (math.nan, math.inf, 0.0, -235.0):
@@ -206,3 +210,70 @@ def test_nan_and_missing_values_are_refused():
         minimum_plate_thickness(pd.NA, "bottom")
     with pytest.raises(ValueError, match="actual_t_mm"):
         check_minimum_plate_thickness(math.nan, 150.0, "bottom")
+
+
+# --- second read, round 3: f1 between grades ---------------------------------
+@pytest.mark.parametrize("reh, expected", [
+    # Bottom, L 200: 5.0 + 8.0/sqrt(f1) with the grade the steel meets.
+    (300.0, 12.698),   # NV-27, f1 1.08: 8/1.039230 = 7.698
+    (314.0, 12.698),   # NV-27, f1 1.08
+    (345.0, 11.885),   # A34, f1 1.35: 8/1.161895 = 6.885
+])
+def test_bottom_minimum_between_grades_uses_grade_met(reh, expected):
+    assert round(minimum_plate_thickness(200.0, "bottom", reh), 3) == expected
+
+
+def test_thin_plate_between_grades_fails():
+    # 12.082 mm passed with interpolated f1 1.276; the NV-27 rule needs 12.698.
+    chk = check_minimum_plate_thickness(12.082, 200.0, "bottom", 314.0)
+    assert chk["pass"] is False
+    assert chk["required"] == 12.7
+
+
+# --- second read, round 3: strings, bytes and arrays -------------------------
+@pytest.mark.parametrize("bad", ["5", b" 5 ", np.str_("5"), np.bytes_(b"5"),
+                                 np.array(np.timedelta64(5)),
+                                 np.array([np.timedelta64(5)]),
+                                 np.array(True), np.array(["5"])])
+def test_t0_mm_wrong_types_are_refused(bad):
+    with pytest.raises(TypeError, match="t0_mm"):
+        check_minimum_plate_thickness(9.5, 150.0, "inner_bottom", t0_mm=bad)
+
+
+@pytest.mark.parametrize("bad", ["200", b"200", np.str_("200"),
+                                 np.array([True]), np.array(True),
+                                 np.array([np.timedelta64(200)]),
+                                 np.array(np.datetime64("2026-01-01")),
+                                 np.array([200 + 0j]), np.array([[200.0, 1.0]])])
+def test_length_wrong_typed_arrays_and_text_are_refused(bad):
+    with pytest.raises(TypeError, match="length_m"):
+        minimum_plate_thickness(bad, "bottom")
+    with pytest.raises(TypeError, match="length_m"):
+        check_minimum_plate_thickness(8.0, bad, "keel")
+
+
+@pytest.mark.parametrize("wrap", [np.array, lambda v: np.array([v]),
+                                  lambda v: np.array([[v]], dtype=np.int32)])
+def test_one_element_real_arrays_are_read_as_their_value(wrap):
+    t = minimum_plate_thickness(wrap(200), "bottom", wrap(355))
+    assert t == minimum_plate_thickness(200.0, "bottom", 355.0)
+    assert isinstance(t, float)
+    chk = check_minimum_plate_thickness(wrap(20), wrap(150), "bottom")
+    assert chk["pass"] is True
+    assert chk["value"] == 20.0 and isinstance(chk["value"], float)
+    assert minimum_plate_thickness(150.0, "inner_bottom", t0_mm=wrap(5)) \
+        == pytest.approx(9.5)
+
+
+def test_one_element_nan_array_and_masked_are_refused():
+    with pytest.raises(ValueError, match="length_m"):
+        minimum_plate_thickness(np.array([np.nan]), "bottom")
+    with pytest.raises(ValueError, match="length_m"):
+        minimum_plate_thickness(np.ma.masked, "bottom")
+    with pytest.raises(ValueError, match="length_m"):
+        minimum_plate_thickness(np.ma.array([200.0], mask=[True]), "bottom")
+
+
+def test_empty_array_is_refused():
+    with pytest.raises(TypeError, match="length_m"):
+        minimum_plate_thickness(np.array([]), "bottom")

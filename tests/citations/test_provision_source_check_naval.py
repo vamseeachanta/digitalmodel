@@ -241,6 +241,23 @@ def test_bottom_plating_is_compared_bottom_to_bottom(rows):
     assert "Fixed under #6181" in row["finding"]
 
 
+def test_material_factor_between_grades_is_the_grade_met(rows):
+    """Second read, round 3: f1 is the grade met (B201), not interpolated."""
+    from digitalmodel.naval_architecture.scantlings import (
+        material_factor_f1, minimum_plate_thickness)
+
+    row = rows["scantlings.dnv.material_factor"]
+    values = _check_values(row)
+    finding = " ".join(row["finding"].split())
+    assert "linear between grades" not in finding
+    assert "highest tabulated yield not above ReH" in finding
+    assert material_factor_f1(314) == 1.08 and material_factor_f1(325) == 1.28
+    assert minimum_plate_thickness(200, "bottom", 314) == pytest.approx(
+        values["5.0 + 0.04*200/sqrt(1.08)"], abs=5e-4)
+    assert minimum_plate_thickness(200, "bottom", 345) == pytest.approx(
+        values["5.0 + 0.04*200/sqrt(1.35)"], abs=5e-4)
+
+
 def test_lh2_bound_covers_every_quoted_deviation(rows):
     """Point 4: the interpolated NBP is 0.044 % from 20.28 K; the stated bound must cover it."""
     row = rows["fuel.lh2_nbp"]

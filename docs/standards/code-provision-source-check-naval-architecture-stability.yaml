@@ -506,7 +506,8 @@ provisions:
     file: src/digitalmodel/naval_architecture/scantlings.py
     key: _MIN_THICKNESS_COEFF, minimum_plate_thickness
     provision: >-
-      t_min = (a + b L) sqrt(235/ReH); (a, b) keel (7.0, 0.05), bottom
+      As observed 23 Dec 2026, before the #6181 fix (the finding records the
+      fixed code): t_min = (a + b L) sqrt(235/ReH); (a, b) keel (7.0, 0.05), bottom
       (5.0, 0.04), side (5.0, 0.04), deck (5.5, 0.02), tank_top (5.5, 0.04),
       bulkhead (5.0, 0.04); "representative" DNV-RU-SHIP coefficients.
     verdict: issue
@@ -553,7 +554,7 @@ provisions:
   - id: scantlings.dnv.material_factor
     file: src/digitalmodel/naval_architecture/scantlings.py
     key: material_factor_f1
-    provision: "DNV material factor f1 = ReH / 235"
+    provision: "As observed 23 Dec 2026, before the #6181 fix (the finding records the fixed code): DNV material factor f1 = ReH / 235"
     verdict: issue
     issue: "#6181"
     finding: >-
@@ -562,9 +563,15 @@ provisions:
       (NV-40, 390), and (p. 18) f1 1.35 for A34 steel (yield point not less
       than 335). ReH/235 gives 1.340, 1.511 and 1.660 for 315, 355 and 390,
       4.7 %, 8.7 % and 12.9 % above the table.
-      Fixed under #6181: material_factor_f1 now returns the table including
-      A34 (335, 1.35), linear between grades (an assumption, not a rule
-      statement) and held at 1.47 above 390.
+      B201 defines each strength group by "yield point not less than" its
+      value, and Sec.2 interpolates f1 only by temperature, for stainless
+      steel (p. 21), so a steel between grades takes the f1 of the grade it
+      meets: 314 N/mm2 is NV-27, f1 1.08.
+      Fixed under #6181: material_factor_f1 now returns the f1 of the
+      highest tabulated yield not above ReH, A34 (335, 1.35) included, and
+      holds 1.47 above 390; 325 gives 1.28. At L 200 m the bottom minimum
+      5.0 + 8/sqrt(f1) is 12.698 mm at 314 (f1 1.08) and 11.885 mm at 345
+      (f1 1.35).
     sources:
       - title: "Rules for Classification of Ships, Pt.3 Ch.1, January 2011"
         publisher: DNV
@@ -576,6 +583,8 @@ provisions:
     checks:
       - {expr: "(355/235)/1.39 - 1", value: 0.0868}
       - {expr: "(390/235)/1.47 - 1", value: 0.129}
+      - {expr: "5.0 + 0.04*200/sqrt(1.08)", value: 12.698}
+      - {expr: "5.0 + 0.04*200/sqrt(1.35)", value: 11.885}
 
   - id: scantlings.abs_csr_labels
     file: src/digitalmodel/naval_architecture/scantlings.py
