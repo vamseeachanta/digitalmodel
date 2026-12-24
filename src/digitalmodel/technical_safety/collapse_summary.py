@@ -4,11 +4,10 @@
 from load factor against step. Member and joint UCs, pile FOS and the energy
 balance are later steps.
 
-RSR definition: API RP 2A-WSD 21st edition (2000), Section 17 (assessment of
-existing platforms), commentary C17.6.2: the ratio of the platform's ultimate
-lateral load-carrying capacity to its 100-year environmental condition
-lateral loading. The commentary sub-clause number is quoted from the public
-literature and is not yet confirmed against the licensed text.
+RSR definition: API RP 2A-WSD 21st edition (2000), Section 17.5.2
+(assessment for metocean loading; acceptance values in Table 17.5.2b): the
+ratio of the platform's ultimate lateral load-carrying capacity to its
+100-year environmental condition lateral loading.
 
 A pushover applies gravity at full value, then scales a reference lateral
 load P_ref (base shear) by a load factor lambda. At collapse the lateral load
@@ -19,21 +18,34 @@ is lambda_peak * P_ref, so::
 P_100 is the 100-year design base shear. When P_ref = P_100, RSR equals the
 peak load factor.
 
-If the peak is the last step the curve never unloads; the analysis may have
-stopped before collapse. The RSR is then a lower bound and the status says
-so. No acceptance against an RSR target is made here.
+If no step after the first peak falls below it (the peak is the last step,
+or the curve ends on a plateau at the peak), the curve never unloads; the
+analysis may have stopped before collapse. The RSR is then a lower bound and
+the status says so. No acceptance against an RSR target is made here.
+
+Accepted input: at least two finite real load factors with a peak above zero,
+finite positive shears, and (optionally) strictly increasing finite steps of
+the same length. bool, None, NaN, inf, str and Decimal are refused, and so is
+a non-finite RSR (extreme magnitudes).
+
+Limit: the collapse test is "any later step below the first peak". A curve
+that sheds load at a first member failure and then re-hardens (rises again,
+even above the first peak) is still reported as ``collapse_reached`` with RSR
+equal to the first peak. That RSR is then a lower bound on the capacity, but
+the summary does not detect re-hardening; inspect such curves by hand.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Sequence
 
 from digitalmodel.common._screening import require_finite, require_positive
 
 CITATION = (
-    "API RP 2A-WSD 21st ed. (2000), Sec. 17, commentary C17.6.2 "
-    "(RSR definition; sub-clause not confirmed against the licensed text)"
+    "API RP 2A-WSD 21st ed. (2000), Sec. 17.5.2 "
+    "(RSR definition; acceptance values in Table 17.5.2b)"
 )
 
 
@@ -87,6 +99,11 @@ def summarise_load_factor_curve(
     i_peak = lam.index(peak)
     collapse = any(v < peak for v in lam[i_peak + 1:])
     rsr = peak * p_ref / p_100
+    if not (math.isfinite(rsr) and rsr > 0.0):
+        raise ValueError(
+            f"reserve strength ratio is not a finite positive number "
+            f"({peak!r} x {p_ref!r} / {p_100!r} = {rsr!r})"
+        )
     if collapse:
         status = "collapse_reached"
         note = (
@@ -96,9 +113,10 @@ def summarise_load_factor_curve(
     else:
         status = "lower_bound"
         note = (
-            f"Peak load factor {peak:.4g} is at the last step "
-            f"{st[i_peak]:g}: collapse is not established, the curve does "
-            f"not unload, and RSR >= {rsr:.4g} is a lower bound."
+            f"Peak load factor {peak:.4g} is first reached at step "
+            f"{st[i_peak]:g} and no later step falls below it (last step "
+            f"{st[-1]:g}): collapse is not established, and "
+            f"RSR >= {rsr:.4g} is a lower bound."
         )
     return LoadFactorSummary(
         peak_load_factor=peak,

@@ -1,6 +1,6 @@
 """Hand checks for the pushover load-factor summary (#3840 item 4, first step).
 
-RSR definition: API RP 2A-WSD 21st ed. (2000), Section 17 commentary C17.6.2:
+RSR definition: API RP 2A-WSD 21st ed. (2000), Sec. 17.5.2:
 ultimate lateral load-carrying capacity over the 100-year environmental
 lateral loading. A pushover that scales a reference lateral load P_ref by a
 load factor lambda collapses at lambda_peak * P_ref, so
@@ -71,3 +71,71 @@ def test_refuses_bad_input(kwargs, match):
     base.update(kwargs)
     with pytest.raises(ValueError, match=match):
         summarise_load_factor_curve(**base)
+
+
+def test_citation_names_section_17_5_2():
+    s = summarise_load_factor_curve(
+        [0.0, 2.0, 1.0],
+        reference_base_shear_n=1e7, design_base_shear_n=1e7,
+    )
+    assert "Sec. 17.5.2" in s.citation
+    assert "Table 17.5.2b" in s.citation
+    assert "C17.6.2" not in s.citation
+
+
+@pytest.mark.parametrize(
+    "lam, peak_step, last_step",
+    [([0.0, 1.0, 2.0, 2.0], 2, 3), ([0.0, 1.0, 2.0, 2.0, 2.0], 2, 4),
+     ([2.0, 2.0], 0, 1)],
+)
+def test_plateau_at_peak_is_lower_bound_with_true_note(lam, peak_step, last_step):
+    s = summarise_load_factor_curve(
+        lam, reference_base_shear_n=1e7, design_base_shear_n=1e7,
+    )
+    assert s.status == "lower_bound"
+    assert s.collapse_reached is False
+    assert s.peak_step == peak_step
+    assert f"first reached at step {peak_step}" in s.note
+    assert f"(last step {last_step})" in s.note
+
+
+def test_peak_step_is_the_label_not_the_index():
+    s = summarise_load_factor_curve(
+        LAMBDA, steps=[10 * i for i in range(len(LAMBDA))],
+        reference_base_shear_n=1e7, design_base_shear_n=1e7,
+    )
+    assert s.peak_index == 5
+    assert s.peak_step == 50.0
+    assert "after step 50" in s.note
+
+
+def test_dip_exactly_one_ulp_below_peak_counts_as_unloading():
+    s = summarise_load_factor_curve(
+        [0.0, 2.0, math.nextafter(2.0, 0.0)],
+        reference_base_shear_n=1e7, design_base_shear_n=1e7,
+    )
+    assert s.status == "collapse_reached"
+
+
+def test_numpy_int32_and_series_inputs():
+    np = pytest.importorskip("numpy")
+    s = summarise_load_factor_curve(
+        np.array([0, 1, 3, 2], dtype=np.int32),
+        steps=np.array([0, 5, 10, 15], dtype=np.int32),
+        reference_base_shear_n=np.int32(12),
+        design_base_shear_n=np.int32(10),
+    )
+    assert s.peak_step == 10.0
+    assert s.reserve_strength_ratio == pytest.approx(3.6, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "lam, p_ref, p_100",
+    [([0.0, 1e308], 2.0, 1.0), ([0.0, 1.0], 1.0, 5e-324),
+     ([0.0, 0.25], 5e-324, 1.0)],
+)
+def test_non_finite_or_zero_rsr_is_refused(lam, p_ref, p_100):
+    with pytest.raises(ValueError, match="reserve strength ratio"):
+        summarise_load_factor_curve(
+            lam, reference_base_shear_n=p_ref, design_base_shear_n=p_100,
+        )
