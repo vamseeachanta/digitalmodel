@@ -1274,14 +1274,14 @@ cases:
   function: digitalmodel.geotechnical.py_curves:soft_clay_py
   call: digitalmodel.geotechnical.py_curves:soft_clay_py
   args: [{new: "digitalmodel.geotechnical.py_curves:SoftClay", args: [5.0, 8.0, 0.02, 0.5]}]
-  kwargs: {depth_m: 2.0, diameter_m: 2.0, displacements_m: [0.0, 1.5], cyclic: true}
+  kwargs: {depth_m: 2.0, diameter_m: 2.0, displacements_m: [0.0, 1.5], cyclic: true, api_xr_minimum: false}
   outputs: {zr: transition_depth_m, p_15y50: curve.resistances.1}
   expected: {zr: 3.243243243243, p_15y50: 29.748}
   tolerance: {rel: 1.0e-9}
-  units: {depth_m: m, diameter_m: m, displacements_m: m, cyclic: "-", zr: m, p_15y50: kN/m}
+  units: {depth_m: m, diameter_m: m, displacements_m: m, cyclic: "-", api_xr_minimum: "-", zr: m, p_15y50: kN/m}
   source:
     type: standard
-    ref: Matlock (1970) OTC 1204 as given in FHWA/RD-85/106 (March 1986) Eqs. 3.22-3.23 (no lower limit on XR). OpenPile matlock_1970 adds its own floor max(XR, 2.5 D)
+    ref: Matlock (1970) OTC 1204 as given in FHWA/RD-85/106 (March 1986) Eqs. 3.22-3.23 (no lower limit on XR), run with api_xr_minimum=false. API RP 2A-WSD Sec. 6.8.2 recommends a minimum XR of about 2.5 D, which soft_clay_py applies by default
   hand_calculation: >-
     XR = 6 x 2/(8 x 2/5 + 0.5) = 12/3.7 = 3.243243 m (< 2.5 D = 5 m). pu = (3 + 8 x 2/5 + 0.5 x 2/2)
     x 5 x 2 = (3 + 3.2 + 0.5) x 10 = 67 kN/m (< 9 c D = 90). y50 = 0.1 m; at y = 15 y50, p = 0.72 x 67 x

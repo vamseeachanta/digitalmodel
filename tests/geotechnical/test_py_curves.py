@@ -35,7 +35,7 @@ def make(depth=2.0, cyclic=False, degradation=None, points=(0, 0.05, 0.4)):
 def test_static_hand_calculation():
     """pu=min((3*20+6*2)*1+0.5*20*2,9*20*1)=92 kN/m.
 
-    yc=2.5*0.02*1=0.05 m; zr=6/(6/20+0.5)=7.5 m.
+    yc=2.5*0.02*1=0.05 m; zr=max(6/(6/20+0.5),2.5)=7.5 m.
     OTC 1204 (1970) cubic backbone: at y/yc=1,8, p/pu=0.5,1.
     """
     result = make()
@@ -185,36 +185,11 @@ def test_effective_stress_can_be_integrated_from_layers():
     assert result.ultimate_kn_m == 110
 
 
-def test_transition_depth_has_no_lower_bound():
-    """FHWA/RD-85/106 (1986) Eq. 3.22: XR=6D/(gamma'D/c+J), no 2.5D floor.
-
-    gamma'=1000: XR=6/(1000/20+0.5)=0.118812 m, below 2.5D=2.5 m (#5993).
-    """
+def test_transition_depth_minimum():
+    """Public transition equation: gamma'=1000 makes the 2.5D lower bound govern."""
     result = soft_clay_py(SoftClay(20, 1000, 0.02, 0.5), depth_m=2,
                          diameter_m=1, displacements_m=(0, 0.05))
-    assert result.transition_depth_m == pytest.approx(6 / 50.5)
-
-
-def test_cyclic_transition_below_2p5d_hand_calculation():
-    """Benchmark case py-matlock-transition-below-2p5D (#5993).
-
-    su=5, gamma'=8, eps50=0.02, J=0.5, D=2, z=2: XR=12/(8*2/5+0.5)=3.243243 m.
-    pu=(3+8*2/5+0.5*2/2)*5*2=67 kN/m (< 9cD=90). y50=2.5*0.02*2=0.1 m.
-    At y=15y50=1.5 m: p=0.72*pu*z/XR=0.72*67*2/3.243243=29.748 kN/m.
-    """
-    result = soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=2, diameter_m=2,
-                          displacements_m=(0, 1.5), cyclic=True)
-    assert result.ultimate_kn_m == pytest.approx(67)
-    assert result.transition_depth_m == pytest.approx(3.243243, abs=1e-6)
-    assert result.curve.resistances[1] == pytest.approx(29.748, abs=1e-3)
-
-
-def test_cyclic_tail_at_formula_transition_depth_is_plateau():
-    """At z equal to the formula XR (below 2.5D), the cyclic tail is 0.72pu."""
-    zr = 6 * 2 / (8 * 2 / 5 + 0.5)
-    result = soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=zr, diameter_m=2,
-                          displacements_m=(0, 1.5), cyclic=True)
-    assert result.curve.resistances[1] == pytest.approx(0.72 * result.ultimate_kn_m)
+    assert result.transition_depth_m == 2.5
 
 
 @pytest.mark.parametrize("stress", [-1, math.nan, math.inf])
@@ -247,51 +222,87 @@ def test_reject_ambiguous_curve_flags(flag):
         Curve((0, 1), (0, 2), "kN/m", flag)
 
 
-def test_guide_transition_equation_has_no_floor_and_matches_code():
-    """The calculation guide states the same zr as soft_clay_py (#5993 review).
+# --- #5993: API minimum XR (default) and the no-minimum option ----------------
+# su=5, gamma'=8, eps50=0.02, J=0.5, D=2, z=2 (benchmark py-matlock-transition-below-2p5D):
+# formula XR = 12/(8*2/5 + 0.5) = 12/3.7 = 3.243243 m < 2.5D = 5 m.
+# pu = (3*5 + 8*2)*2 + 0.5*5*2 = 67 kN/m (< 9*5*2 = 90). y50 = 2.5*0.02*2 = 0.1 m.
+# At y = 15y50 = 1.5 m: p = 0.72*67*2/XR.
 
-    Guide hand check: zr=6/(6/20+0.5)=7.5 m. Changelog case: zr=12/3.7=3.243 m,
-    which a 2.5D floor would raise to 5 m.
+def _low_xr(**kwargs):
+    return soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=2, diameter_m=2,
+                        displacements_m=(0, 1.5), cyclic=True, **kwargs)
+
+
+def test_default_applies_api_minimum_transition_depth():
+    """API RP 2A-WSD 6.8.2 minimum XR of about 2.5D: 0.72*67*2/5 = 19.296 kN/m."""
+    result = _low_xr()
+    assert result.ultimate_kn_m == pytest.approx(67)
+    assert result.transition_depth_m == 5.0
+    assert result.curve.resistances[1] == pytest.approx(19.296)
+
+
+def test_option_drops_minimum_as_fhwa_eq_3_22():
+    """FHWA/RD-85/106 Eq. 3.22, no minimum: 0.72*67*2/(12/3.7) = 29.748 kN/m."""
+    result = _low_xr(api_xr_minimum=False)
+    assert result.transition_depth_m == pytest.approx(12 / 3.7)
+    assert result.curve.resistances[1] == pytest.approx(29.748)
+    assert 29.748 / 19.296 == pytest.approx(1.5417, abs=1e-4)  # +54 %
+
+
+def test_option_changes_only_cyclic_tail():
+    """D=1, su=20, gamma'=1000, J=0.5, z=2: XR=6/50.5=0.118812 m < 2.5 m.
+
+    pu=min((60+2000)*1+0.5*20*2, 180)=180 kN/m; y50=0.05 m. Static p(y50)=90
+    and cyclic p(3y50)=129.6 do not depend on XR. Cyclic p(15y50): default
+    0.72*180*2/2.5=103.68; option, z > XR, the plateau 0.72*180=129.6.
     """
+    soil_ = SoftClay(20, 1000, 0.02, 0.5)
+    for flag, tail in ((True, 103.68), (False, 129.6)):
+        static = soft_clay_py(soil_, depth_m=2, diameter_m=1, displacements_m=(0, 0.05),
+                              api_xr_minimum=flag)
+        assert static.curve.resistances[1] == pytest.approx(90)
+        cyc = soft_clay_py(soil_, depth_m=2, diameter_m=1, displacements_m=(0, 0.15, 0.75),
+                           cyclic=True, api_xr_minimum=flag)
+        assert cyc.curve.resistances[1] == pytest.approx(129.6)
+        assert cyc.curve.resistances[2] == pytest.approx(tail)
+
+
+def test_option_has_no_effect_when_formula_reaches_2p5d():
+    """su=8, gamma'=7.6, D=2: XR = 12/(7.6*2/8 + 0.5) = 12/2.4 = 5.0 m = 2.5D."""
+    for flag in (True, False):
+        result = soft_clay_py(SoftClay(8, 7.6, 0.02, 0.5), depth_m=2, diameter_m=2,
+                              displacements_m=(0, 1.5), cyclic=True, api_xr_minimum=flag)
+        assert result.transition_depth_m == pytest.approx(5.0)
+
+
+@pytest.mark.parametrize("flag", [1, 0, None, "no", math.nan])
+def test_reject_non_bool_xr_option(flag):
+    with pytest.raises(ValueError):
+        _low_xr(api_xr_minimum=flag)
+
+
+def test_xr_option_unusual_inputs():
+    """NaN refused; NumPy float64 accepted; NumPy int32 and numpy bool refused."""
+    np = pytest.importorskip("numpy")
+    with pytest.raises(ValueError):
+        soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=2, diameter_m=2,
+                     displacements_m=(0, math.nan), cyclic=True, api_xr_minimum=False)
+    result = soft_clay_py(SoftClay(np.float64(5), 8, 0.02, 0.5), depth_m=np.float64(2),
+                          diameter_m=2, displacements_m=(0, 1.5), cyclic=True,
+                          api_xr_minimum=False)
+    assert result.curve.resistances[1] == pytest.approx(29.748)
+    with pytest.raises(ValueError):
+        soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=np.int32(2), diameter_m=2,
+                     displacements_m=(0, 1.5), cyclic=True, api_xr_minimum=False)
+    with pytest.raises(ValueError):
+        _low_xr(api_xr_minimum=np.bool_(False))
+
+
+def test_guide_states_api_minimum_and_option():
+    """The calculation guide matches the code: API minimum default, option off."""
     from pathlib import Path
     guide = (Path(__file__).resolve().parents[2] / "docs" / "domains"
              / "geotechnical" / "soft-clay-pile-analysis.md").read_text(encoding="utf-8")
-    assert "zr = 6 D / (gamma_average' D / su + J)\n" in guide
-    assert "zr = 6/(6/20 + 0.5) = 7.5 m" in guide
-    assert "2.5 D]" not in guide and "max[6" not in guide
-    assert make().transition_depth_m == pytest.approx(7.5)
-
-
-def test_floor_removal_leaves_static_and_initial_cyclic_samples_unchanged():
-    """D=1, su=20, gamma'=1000, J=0.5, z=2: XR=6/50.5=0.118812 m < 2.5 m.
-
-    pu=min((60+2000)*1+0.5*20*2, 180)=180 kN/m; y50=0.05 m.
-    Static p(y50)=0.5*180=90 kN/m. Cyclic p(3y50)=min(0.5*3**(1/3),0.72)*180
-    =129.6 kN/m. Both are independent of XR. With z=2 > XR the cyclic tail at
-    15y50 is the plateau 0.72*180=129.6 kN/m; under the old 2.5 m floor it was
-    0.72*180*2/2.5=103.68 kN/m.
-    """
-    soil_ = SoftClay(20, 1000, 0.02, 0.5)
-    static = soft_clay_py(soil_, depth_m=2, diameter_m=1, displacements_m=(0, 0.05))
-    assert static.curve.resistances[1] == pytest.approx(90)
-    cyc = soft_clay_py(soil_, depth_m=2, diameter_m=1,
-                       displacements_m=(0, 0.15, 0.75), cyclic=True)
-    assert cyc.curve.resistances[1] == pytest.approx(129.6)
-    assert cyc.curve.resistances[2] == pytest.approx(129.6)
-
-
-def test_unusual_inputs():
-    """NaN is refused; NumPy float64 is accepted; NumPy int32 is refused cleanly."""
-    np = pytest.importorskip("numpy")
-    with pytest.raises(ValueError):
-        SoftClay(math.nan, 8, 0.02, 0.5)
-    with pytest.raises(ValueError):
-        soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=2, diameter_m=2,
-                     displacements_m=(0, math.nan), cyclic=True)
-    result = soft_clay_py(SoftClay(np.float64(5), 8, 0.02, 0.5), depth_m=np.float64(2),
-                          diameter_m=2, displacements_m=(0, 1.5), cyclic=True)
-    assert result.transition_depth_m == pytest.approx(12 / 3.7)
-    assert result.curve.resistances[1] == pytest.approx(0.72 * 67 * 2 / (12 / 3.7))
-    with pytest.raises(ValueError):
-        soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=np.int32(2), diameter_m=2,
-                     displacements_m=(0, 1.5), cyclic=True)
+    assert "API RP 2A-WSD 6.8.2" in guide
+    assert "api_xr_minimum=False" in guide
+    assert "29.748 against 19.296 kN/m" in guide
