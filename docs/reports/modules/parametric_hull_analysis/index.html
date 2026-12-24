@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parametric hull analysis module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Parametric hull analysis module analysis</h1><p>Dispersion, encounter frequency, depth classes and shallow-water factors</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The dispersion, encounter-frequency, depth-class and shallow-water-factor functions of <code>hydrodynamics/parametric_hull_analysis</code> reproduce independent hand values: the deep-water and finite-depth wave numbers [H1], encounter frequencies 0.783486, 0.600000 and 0.416514 rad/s in head, beam and following seas at 5 m/s [H2], the PIANC h/T classes inside the bands and the package's local convention at three band edges [H3] and the shallow-water added-mass fit [H4]. Fix F1: <code>wave_number</code> refused no gravity value; g = 0 gave infinite wave numbers. Open finding F2: the shallow-water factor steps from 1.132 to 1.000 at h/T = 5. BEM results, passing-ship forces, squat and physical validation are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-22</td><td>Initial module report for #3327: API inventory, wave number, encounter frequency, depth class and shallow-water factor values checked by hand, fix F1 (wave_number refuses a non-physical g), open findings F2 to F4.</td></tr><tr><td>B</td><td>2026-12-24</td><td>Rebuilt on #6391: wave_number stops on a relative Newton step; no computed value in this report changed.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>7b434eb4ded08a52c121bd37975f2119a723cb2c</code> with the correction of this report. The package sweeps parametric hull variants through a delegated BEM solver and applies forward-speed and shallow-water corrections. This report checks the closed-form helpers; the sweep, the RAO remapping, the passing-ship route and the squat modules are covered by the knowledge pack [A] and the module tests.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py">forward_speed</a></td><td><code>wave_number(omega, water_depth, g, max_iter, tol) [line 32]<br>encounter_frequency(omega, forward_speed, heading_rad, water_depth, g) [line 131]<br>correct_rao_for_speed(rao_result, forward_speed, water_depth, g, n_encounter_freq) [line 200]<br>strip_theory_speed_correction(added_mass, damping, omega_e, forward_speed, length_bp) [line 375]</code></td><td>ω rad/s, depth m, g m/s², speed m/s, heading rad → k 1/m, ω_e rad/s, remapped RAOs, 6×6 speed terms</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py">models</a></td><td><code>DepthClassification [line 21]<br>BankSlopeType [line 33]<br>SweepConfig [line 46]<br>PassingShipSweepConfig [line 82]<br>SweepResultEntry [line 114]<br>PassingShipSweepEntry [line 131]<br>BankEffectResult [line 146]<br>classify_depth(water_depth, draft) [line 162]</code></td><td>depth m and draft m → PIANC depth class; sweep configuration models</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py">shallow_water</a></td><td><code>dnv_shallow_water_factor(h_over_T, dof) [line 33]<br>validate_shallow_water_results(bem_result_deep, bem_result_shallow, draft, water_depth) [line 96]<br>pianc_bank_suction_force(speed_ms, water_depth, midship_area, bank_clearance, slope, beam, vessel_length, rho) [line 204]<br>pianc_bank_clearance_width(beam, draft, water_depth, speed_knots, slope, return_metadata) [line 313]</code></td><td>h/T and degree of freedom → added-mass factor; bank geometry → PIANC suction force and clearance width</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py">sweep</a></td><td><code>run_parametric_sweep(config, catalog, output_dir) [line 27]<br>sweep_to_dataframe(results) [line 209]</code></td><td>hull profile, parameter ranges, BEM delegate → sweep results (solver run delegated)</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Gravity g</td><td>9.81 m/s² (package default)</td><td>[F]</td></tr><tr><td>Deep-water frequency</td><td>ω = 0.6 rad/s</td><td>Synthetic</td></tr><tr><td>Finite depth</td><td>h = 10 m; ω chosen so that k = 0.1 1/m</td><td>Synthetic</td></tr><tr><td>Forward speed and headings</td><td>5 m/s; 180° (head), 90° (beam), 0° (following)</td><td>Synthetic</td></tr><tr><td>Depth classes</td><td>draft 10 m; depths 35, 30, 20, 15 and 12 m</td><td>Synthetic band edges</td></tr><tr><td>Shallow-water factor</td><td>heave at h/T 2, 5 and 5.0001; sway at h/T 3</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[F] Dispersion ω² = g k tanh(kh), deep water k = ω²/g, solved by Newton iteration to a relative step |Δk|/k below 1e-10 (#6391; an absolute step was used before). Encounter frequency ω_e = ω − k U cos β with β = π head seas. [M] PIANC (1992) bands as reported by ITTC (2002): deep h/T &gt; 3, medium 1.5 &lt; h/T &lt; 3, shallow 1.2 &lt; h/T &lt; 1.5, very shallow h/T &lt; 1.2. The published bands use strict inequalities and assign none of the boundaries 3.0, 1.5 and 1.2. The package assigns each boundary to the shallower class by local convention: medium 1.5 &lt; h/T ≤ 3, shallow 1.2 &lt; h/T ≤ 1.5, very shallow h/T ≤ 1.2. [S] Factor 1 + a/(h/T − 1)^b with (a, b) = (0.40, 0.80) heave and (0.30, 0.75) sway, and 1 above h/T = 5.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] k = 0.36/9.81 = 0.036697 1/m. With k = 0.1 and h = 10 m, ω = √(9.81 × 0.1 × tanh 1) = 0.864363 rad/s; the solver must return k = 0.1.</p><p>[H2] ω_e = 0.6 − 0.036697 × 5 × cos β: head 0.6 + 0.183486 = 0.783486, beam 0.6, following 0.416514 rad/s.</p><p>[H3] Draft 10 m: depths 35, 30, 20, 15 and 12 m give h/T = 3.5, 3.0, 2.0, 1.5 and 1.2. The published bands give 3.5 deep and 2.0 medium. 3.0, 1.5 and 1.2 lie on boundaries that the published bands leave unassigned, so these three cases test the package's local convention, not the source: 3.0 medium, 1.5 shallow, 1.2 very shallow.</p><p>[H4] Heave at 2: 1 + 0.4/1 = 1.4. Sway at 3: 1 + 0.3/2^0.75 = 1.178381. Heave at 5: 1 + 0.4/4^0.8 = 1.131951; above 5 the function returns 1.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run with H1 to H4: relative 1e-12 for closed forms and 1e-9 for the Newton solution. A negative control regenerates a consistent report with a wrong encounter frequency and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Fix F1 has its own tests [T], which fail on the reviewed revision.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Deep-water k at ω = 0.6 rad/s</td><td>0.036697</td><td>1/m</td><td>[F, H1]</td></tr><tr><td>ω for k = 0.1 1/m at h = 10 m</td><td>0.864363</td><td>rad/s</td><td>[H1]</td></tr><tr><td>Finite-depth k recovered at that ω</td><td>0.100000</td><td>1/m</td><td>[F, H1]</td></tr><tr><td>Encounter ω, head seas (180°), 5 m/s</td><td>0.783486</td><td>rad/s</td><td>[F, H2]</td></tr><tr><td>Encounter ω, beam seas (90°)</td><td>0.600000</td><td>rad/s</td><td>[F, H2]</td></tr><tr><td>Encounter ω, following seas (0°)</td><td>0.416514</td><td>rad/s</td><td>[F, H2]</td></tr><tr><td>Depth class, h = 35 m, T = 10 m</td><td>DEEP</td><td>—</td><td>[M, H3]</td></tr><tr><td>Depth class, h = 30 m, T = 10 m</td><td>MEDIUM</td><td>—</td><td>[M, H3]</td></tr><tr><td>Depth class, h = 20 m, T = 10 m</td><td>MEDIUM</td><td>—</td><td>[M, H3]</td></tr><tr><td>Depth class, h = 15 m, T = 10 m</td><td>SHALLOW</td><td>—</td><td>[M, H3]</td></tr><tr><td>Depth class, h = 12 m, T = 10 m</td><td>VERY_SHALLOW</td><td>—</td><td>[M, H3]</td></tr><tr><td>Shallow-water factor, heave, h/T = 2</td><td>1.400</td><td>dimensionless</td><td>[S, H4]</td></tr><tr><td>Shallow-water factor, sway, h/T = 3</td><td>1.178</td><td>dimensionless</td><td>[S, H4]</td></tr><tr><td>Shallow-water factor, heave, h/T = 5</td><td>1.132</td><td>dimensionless</td><td>[S, H4]</td></tr><tr><td>Shallow-water factor, heave, h/T = 5.0001</td><td>1.000</td><td>dimensionless</td><td>[S, H4]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (corrected). <code>wave_number</code> validated depth and frequency but not gravity: g = 0 returned infinite wave numbers, a negative g negative ones and NaN a NaN array, and <code>encounter_frequency</code> passed them on. Both now raise <code>ValueError</code>. Tests [T] fail on the reviewed revision.</p><p>F2 (open). <code>dnv_shallow_water_factor</code> returns the fit up to h/T = 5 and 1 above it, so heave added mass drops by 11.7 % across h/T = 5 (1.132 to 1.000). The fit is stated as approximating DNV-RP-C205 Table 7-1; the table and its range are not verified here. A change of either the cut-off or the fit moves published factors and needs the source table.</p><p>F3 (open). At ω = 0 in finite depth <code>wave_number</code> returns 1e-12 1/m (the positivity floor), not 0. The encounter shift this gives is k U |cos β|, at most 10⁻¹² × 10 = 10⁻¹¹ rad/s at 10 m/s (reached at β = 0 and β = π), and does not affect results.</p><p>F4 (open). The package default g = 9.81 m/s² differs from standard gravity 9.80665 m/s²; the docstring states the 3.4e-4 relative effect on k.</p><p>NOT_EVALUATED: BEM sweeps (delegated to Capytaine), RAO remapping against a forward-speed solver, strip-theory speed terms, PIANC bank suction and clearance, squat and passing-ship forces, and physical validation.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>The DNV-RP-C205 table behind the shallow-water fit should be checked against the licensed edition before F2 is resolved; the fit should then be continuous at its upper limit. A forward-speed RAO from a solver with speed terms would be the next validation case for the remapping.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[F] <a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py">src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py</a>: dispersion, encounter frequency, RAO remapping, strip-theory terms.</li><li>[M] <a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py">src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py</a>: depth classes; PIANC (1992) as reported in ITTC (2002), 23rd ITTC, vol. I, Appendix A.1, p. 201, with strict inequalities; the assignment of the three boundaries is a local convention of the package.</li><li>[S] <a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py">src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py</a>: shallow-water factor and bank effects.</li><li>[A] <a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/docs/agent-pack.md">src/digitalmodel/hydrodynamics/parametric_hull_analysis/docs/agent-pack.md</a>: module knowledge pack.</li><li>[T] <a href="../../../../tests/hydrodynamics/parametric_hull_analysis/test_review_fixes_3327.py">tests/hydrodynamics/parametric_hull_analysis/test_review_fixes_3327.py</a>: tests of fix F1.</li><li>[Q] <a href="../../../../tests/reporting/test_parametric_hull_analysis_module_report.py">tests/reporting/test_parametric_hull_analysis_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H4]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/__init__.py">src/digitalmodel/hydrodynamics/parametric_hull_analysis/__init__.py</a>; SHA-256: <code>0a306089d172c28ceee0d6e97959ffcba851bae7ce68c9074392a8f4f17408a4</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py">src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py</a>; SHA-256: <code>0cceef421358250d2cd17f4f2251ee24367d3c2ecf1059637abe4735da96c700</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py">src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py</a>; SHA-256: <code>f9f852d6d39c6633a87869e21bd19cddf7fc5070c0578eca854f60cfe7b1568a</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py">src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py</a>; SHA-256: <code>75fc0b33ffb456664d101d9d96d860dda9fd488fe90b1fce994c8becede9f6fd</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py">src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py</a>; SHA-256: <code>ac63a62d463756cd8c64aae353dd5cff154388174b610a414af719b09dc6695a</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/parametric_hull_analysis/docs/agent-pack.md">src/digitalmodel/hydrodynamics/parametric_hull_analysis/docs/agent-pack.md</a>; SHA-256: <code>872ded4933d0dd6066daef390ab3aa2b72fb99f30fbe3cef317e65ddc6e881e0</code></li><li><a href="../../../../tests/hydrodynamics/parametric_hull_analysis/test_review_fixes_3327.py">tests/hydrodynamics/parametric_hull_analysis/test_review_fixes_3327.py</a>; SHA-256: <code>bd4fd32206de33fd937158cbd5dd3d451f0ffce83ead9a8a6dd7303f427a9207</code></li><li><a href="../../../../tests/reporting/test_parametric_hull_analysis_module_report.py">tests/reporting/test_parametric_hull_analysis_module_report.py</a>; SHA-256: <code>36516c596653327493247ee041910a7fe9c62623c52dd5f3df831568cb64b268</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;deep_k_per_m&quot;: 0.03669724770642,
+  &quot;depth_classes&quot;: {
+    &quot;12&quot;: &quot;VERY_SHALLOW&quot;,
+    &quot;15&quot;: &quot;SHALLOW&quot;,
+    &quot;20&quot;: &quot;MEDIUM&quot;,
+    &quot;30&quot;: &quot;MEDIUM&quot;,
+    &quot;35&quot;: &quot;DEEP&quot;
+  },
+  &quot;encounter_rad_s&quot;: {
+    &quot;0&quot;: 0.4165137614679,
+    &quot;180&quot;: 0.7834862385321,
+    &quot;90&quot;: 0.6
+  },
+  &quot;f1_refused&quot;: [
+    &quot;g = 0&quot;
+  ],
+  &quot;finite_depth_k_per_m&quot;: 0.1,
+  &quot;finite_depth_omega_rad_s&quot;: 0.8643632725843,
+  &quot;inputs&quot;: {
+    &quot;deep_omega_rad_s&quot;: 0.6,
+    &quot;depth_classes&quot;: {
+      &quot;depths_m&quot;: [
+        35.0,
+        30.0,
+        20.0,
+        15.0,
+        12.0
+      ],
+      &quot;draft_m&quot;: 10.0
+    },
+    &quot;encounter&quot;: {
+      &quot;headings_deg&quot;: [
+        180.0,
+        90.0,
+        0.0
+      ],
+      &quot;speed_m_s&quot;: 5.0
+    },
+    &quot;finite_depth&quot;: {
+      &quot;depth_m&quot;: 10.0,
+      &quot;target_k_per_m&quot;: 0.1
+    },
+    &quot;g_m_s2&quot;: 9.81,
+    &quot;shallow_factor&quot;: [
+      [
+        &quot;heave&quot;,
+        2.0
+      ],
+      [
+        &quot;sway&quot;,
+        3.0
+      ],
+      [
+        &quot;heave&quot;,
+        5.0
+      ],
+      [
+        &quot;heave&quot;,
+        5.0001
+      ]
+    ]
+  },
+  &quot;shallow_factor&quot;: {
+    &quot;heave 2&quot;: 1.4,
+    &quot;heave 5&quot;: 1.131950791077,
+    &quot;heave 5.0001&quot;: 1.0,
+    &quot;sway 3&quot;: 1.17838106725
+  }
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #3327: API inventory, wave number, encounter frequency, depth class and shallow-water factor values checked by hand, fix F1 (wave_number refuses a non-physical g), open findings F2 to F4.&quot;,
+    &quot;date&quot;: &quot;2026-12-22&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  },
+  {
+    &quot;change&quot;: &quot;Rebuilt on #6391: wave_number stops on a relative Newton step; no computed value in this report changed.&quot;,
+    &quot;date&quot;: &quot;2026-12-24&quot;,
+    &quot;revision&quot;: &quot;B&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "deep_k_per_m": 0.03669724770642,
+  "depth_classes": {
+    "12": "VERY_SHALLOW",
+    "15": "SHALLOW",
+    "20": "MEDIUM",
+    "30": "MEDIUM",
+    "35": "DEEP"
+  },
+  "encounter_rad_s": {
+    "0": 0.4165137614679,
+    "180": 0.7834862385321,
+    "90": 0.6
+  },
+  "f1_refused": [
+    "g = 0"
+  ],
+  "finite_depth_k_per_m": 0.1,
+  "finite_depth_omega_rad_s": 0.8643632725843,
+  "inputs": {
+    "deep_omega_rad_s": 0.6,
+    "depth_classes": {
+      "depths_m": [
+        35.0,
+        30.0,
+        20.0,
+        15.0,
+        12.0
+      ],
+      "draft_m": 10.0
+    },
+    "encounter": {
+      "headings_deg": [
+        180.0,
+        90.0,
+        0.0
+      ],
+      "speed_m_s": 5.0
+    },
+    "finite_depth": {
+      "depth_m": 10.0,
+      "target_k_per_m": 0.1
+    },
+    "g_m_s2": 9.81,
+    "shallow_factor": [
+      [
+        "heave",
+        2.0
+      ],
+      [
+        "sway",
+        3.0
+      ],
+      [
+        "heave",
+        5.0
+      ],
+      [
+        "heave",
+        5.0001
+      ]
+    ]
+  },
+  "shallow_factor": {
+    "heave 2": 1.4,
+    "heave 5": 1.131950791077,
+    "heave 5.0001": 1.0,
+    "sway 3": 1.17838106725
+  }
+}
+</script>
+</main></body></html>

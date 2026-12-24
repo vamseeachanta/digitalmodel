@@ -21,8 +21,9 @@ stress history, cyclic loading. Design acceptance is NOT_EVALUATED.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
+import numbers
 
 from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
 from digitalmodel.geotechnical.py_curves import Curve, solve_lateral_pile
@@ -254,3 +255,73 @@ def response_at_head_displacements(
         out.append(trial)
         low = (force, trial.head_displacement_m)
     return tuple(out)
+
+
+@dataclass(frozen=True)
+class ScourStiffnessRow:
+    """One row of the head stiffness against scour table."""
+
+    scour_to_diameter: float
+    scour_depth_m: float
+    head_displacement_m: float
+    secant_stiffness_kn_m: float
+    stiffness_ratio: float  # secant stiffness over the unscoured value
+
+
+def _finite_positive(name: str, value) -> float:
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise ValueError(f"{name} must be a real number")
+    value = float(value)
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be finite and positive")
+    return value
+
+
+def head_stiffness_vs_scour(
+    case: MonopileScourCase,
+    scour_to_diameter,
+    *,
+    head_force_kn: float,
+    top_width_to_scour_depth: float | None = None,
+) -> tuple[ScourStiffnessRow, ...]:
+    """Secant head stiffness H / y_head against scour depth over diameter (#5832 step 5).
+
+    ``case`` is the unscoured pile; each row sets scour depth S = ratio * D.
+    ``top_width_to_scour_depth=None`` is general scour (the layer removed);
+    a value gives a local conical hole of top width ratio * S (Shen et al.
+    2023: 6.0 / 4.5). The stiffness is the secant at ``head_force_kn``, not
+    the initial tangent, so a table is valid for that load only. The
+    unscoured run is always solved and is the base of ``stiffness_ratio``.
+    A force beyond the lateral capacity at any row raises ``RuntimeError``.
+    Screening-level candidate for a lookup table; design acceptance is
+    NOT_EVALUATED.
+    """
+    if case.scour_depth_m != 0 or case.scour_top_width_m is not None:
+        raise ValueError("case must be the unscoured pile (scour_depth_m=0, no hole width)")
+    force = _finite_positive("head_force_kn", head_force_kn)
+    width = (None if top_width_to_scour_depth is None
+             else _finite_positive("top_width_to_scour_depth", top_width_to_scour_depth))
+    ratios = []
+    for value in scour_to_diameter:
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            raise ValueError("scour_to_diameter values must be real numbers")
+        value = float(value)
+        if not math.isfinite(value) or value < 0:
+            raise ValueError("scour_to_diameter values must be finite and nonnegative")
+        if value * case.diameter_m >= case.embedded_length_m:
+            raise ValueError("scour depth must be less than the embedded length")
+        ratios.append(value)
+    if not ratios or any(b <= a for a, b in zip(ratios, ratios[1:])):
+        raise ValueError("scour_to_diameter must be non-empty and strictly increasing")
+    base = solve_head_load(case, force).head_displacement_m
+    rows = []
+    for ratio in ratios:
+        depth = ratio * case.diameter_m
+        if depth == 0:
+            y = base
+        else:
+            scoured = replace(case, scour_depth_m=depth,
+                              scour_top_width_m=None if width is None else width * depth)
+            y = solve_head_load(scoured, force).head_displacement_m
+        rows.append(ScourStiffnessRow(ratio, depth, y, force / y, base / y))
+    return tuple(rows)

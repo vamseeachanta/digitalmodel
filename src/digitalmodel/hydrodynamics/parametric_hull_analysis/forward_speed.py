@@ -58,7 +58,9 @@ def wave_number(
     max_iter : int
         Maximum Newton iterations for finite depth.
     tol : float
-        Convergence tolerance for Newton iteration.
+        Relative convergence tolerance for the Newton iteration: it stops
+        when ``max(|delta k| / k) < tol`` over all frequencies above zero
+        (``omega = 0`` returns the floor value ``k = 1e-12``).
 
     Returns
     -------
@@ -69,12 +71,16 @@ def wave_number(
     ------
     ValueError
         If the water depth is NaN, zero or negative (``np.inf`` is deep water),
-        or if *omega* is not finite or is negative.
+        if *g* is not finite and positive, or if *omega* is not finite or is
+        negative.
     ArithmeticError
         If the Newton iteration does not meet *tol* in *max_iter* steps (HL-11).
     """
     if not water_depth > 0:
         raise ValueError(f"water_depth must be > 0 or np.inf, got {water_depth!r}")
+    # #3327 F1: g = 0 gave infinite k, a negative g negative k, NaN a NaN array.
+    if not (np.isfinite(g) and g > 0):
+        raise ValueError(f"g must be finite and > 0 m/s^2, got {g!r}")
     omega = np.atleast_1d(np.asarray(omega, dtype=float))
     if not np.all(np.isfinite(omega)):
         raise ValueError("omega must be finite")
@@ -88,6 +94,7 @@ def wave_number(
     # Finite depth: Newton iteration on f(k) = omega^2 - g*k*tanh(k*h) = 0
     h = water_depth
     k = k_deep.copy()  # Initial guess: deep water
+    active = omega > 0.0
 
     for _ in range(max_iter):
         tanh_kh = np.tanh(k * h)
@@ -101,7 +108,13 @@ def wave_number(
         k -= delta
         k = np.maximum(k, 1e-12)  # Ensure positive
 
-        if np.max(np.abs(delta), initial=0.0) < tol:
+        # #6391: relative stop.  An absolute 1e-10 rad/m let k ~ 1e-7 rad/m
+        # (periods over ~20,000 s) stop at a relative step of ~1e-3.  k is
+        # floored at 1e-12 above, so the division is safe.  omega = 0 has
+        # the root k = 0, which the floor holds at 1e-12; it is left out of
+        # the test because its relative step never shrinks.
+        rel = np.abs(delta[active]) / k[active]
+        if np.max(rel, initial=0.0) < tol:
             return k
 
     raise ArithmeticError(
