@@ -20,51 +20,84 @@ DECISIONS = {"pending", "accept", "revise", "reject"}
 _CONFIG = re.compile(r'<script id="cp-review-config" type="application/json">(.*?)</script>', re.S)
 
 
-def _draft_control(spec: ReportSpec) -> None:
+DATA_BASIS = {
+    "synthetic": "Worked example on synthetic data, not client work.",
+    "published-geometry": ("Worked example on published geometry with synthetic cathodic "
+                           "protection inputs, not client work."),
+}
+_USE_STATUS = ("Use status: approved for client use subject to an engineer-of-record "
+               "check of this deliverable.")
+_PUBLIC_USE_STATUS = "Use status: worked example only; not for design use."
+
+
+def _public_control(spec: ReportSpec) -> None:
     document = spec.document
     histories = document.revision_history
-    if not histories or any("draft" not in row.description.lower() for row in histories):
-        raise ValueError("Every revision must explicitly identify an internal draft")
+    if not histories or any("worked example" not in row.description.lower()
+                            for row in histories):
+        raise ValueError("Every revision must identify a worked example")
     signoffs = [document.checked_by, document.approved_by]
     signoffs.extend(value for row in histories for value in (row.checked, row.approved))
     if any(value.strip().lower() not in {"", "pending", "not assigned"} for value in signoffs):
         raise ValueError("Review portfolio must not carry completed human signoffs")
 
 
-def _sections(spec: ReportSpec) -> list[Section]:
+def _public_use_status(spec: ReportSpec) -> None:
+    """Replace the adapter's client-use sentence in the presentation copy only."""
+    for section in [*spec.sections, *spec.appendices]:
+        for block in section.blocks:
+            if isinstance(block, StatusBlock):
+                block.detail = block.detail.replace(_USE_STATUS, _PUBLIC_USE_STATUS)
+            elif isinstance(block, TextBlock):
+                block.markdown = block.markdown.replace(_USE_STATUS, _PUBLIC_USE_STATUS)
+
+
+def _recommendation(results: dict[str, Any]) -> str:
+    """State the design change from the calculated counts; never invent one."""
+    if results.get("status", {}).get("result") != "FAIL":
+        return "No design change is needed for this worked example."
+    check = results.get("current_output_verification") or {}
+    needed, installed = check.get("recommended_anode_count"), check.get("anode_count")
+    if (check.get("adequate") is False and isinstance(needed, int)
+            and isinstance(installed, int) and needed > installed
+            and needed == check.get("count_by_final_current")):
+        return (f"Use at least {needed} anodes instead of {installed} "
+                f"({needed - installed} more). The final current-output check sets this "
+                "count, not the anode mass. Longer anodes have lower resistance and more "
+                "output each, so fewer of them may pass; rerun the calculation to "
+                "confirm any other arrangement.")
+    return ("A case-specific design change is not established; the calculation records "
+            "do not name a count that passes every check. Revise the arrangement and "
+            "rerun the calculation.")
+
+
+def _sections(spec: ReportSpec, label: str, recommendation: str) -> list[Section]:
     source_links = "\n".join(f"- [{s.title}](#{s.key})" for s in spec.sections)
     findings = _findings(spec)
     texts = (
-        "Internal review draft. No engineering acceptance is implied. Calculation "
-        "PASS/FAIL and route use restrictions remain in the original adequacy records.\n\n"
-        + findings + "\n\nIndependent engineering review is required before design use.",
-        "This module regression report supports engineering review. It is not a client "
-        "issue or an installation instruction. The proposed reporting standard is applied "
-        "to this portfolio only; global adoption remains pending.",
+        f"{label} No engineering acceptance is implied.\n\n" + findings
+        + f"\n\nRecommendation: {recommendation}",
+        f"{label} It shows how the repository calculation runs and reports. It is not "
+        "a design for a real structure or an installation instruction.",
         "The complete input echo and original design-basis tables below preserve the "
         "calculation inputs. Reproduction files are supplied alongside this report.",
-        "The existing CP route calculates the results without portfolio-layer numerical "
-        "changes. Original method notes and citations remain in the calculation appendices.",
+        "The existing CP calculation produces the results; this presentation layer "
+        "changes no numbers. Method notes and citations are in the calculation appendices.",
         "The original numerical tables, status records and figures are retained in the "
         "following keyed calculation appendices:\n\n" + source_links,
-        _findings(spec, numbered=True) + "\n\nA failed assessed arrangement remains FAIL; a recommended count "
-        "is not independently accepted. Comparator class: source analytical criterion. "
-        "Independent validation and numerical uncertainty bounds are not supplied; "
-        "plausibility verdict: not evaluated. Review focus: qualify the physical inputs, "
-        "criterion and anode arrangement. Preparer recommendation: resolve failures "
-        "and obtain EOR review; reviewer decision remains pending.",
-        "Comprehensive desktop/mobile, print and comment-control review is deferred by "
-        "the owner. Independent engineering review, input qualification and EOR acceptance "
-        "remain pending. Legacy or unevaluated limitations remain in the source records.",
-        "Resolve the recorded adequacy failures and evidence gaps, qualify the input "
-        "basis, and obtain independent engineering review before design use. Record "
-        "comments and unresolved decisions in the matching JSON sidecar.",
+        _findings(spec, numbered=True) + "\n\nA failed arrangement remains FAIL. Comparator "
+        "class: source analytical criterion. Independent validation and numerical "
+        "uncertainty bounds are not supplied; plausibility verdict: not evaluated.",
+        "The inputs are illustrative and are not qualified for a real structure. "
+        "Independent engineering review has not been done. Desktop, mobile and print "
+        "layout review is deferred by the owner. Other limitations are in the source records.",
+        recommendation + " Comments and open decisions go in the matching JSON sidecar.",
         "Standards citations, edition labels and source provenance below remain the "
         "calculation basis. Presentation standard: proposed engineering reporting "
-        f"conventions, revision `{STANDARD_REVISION}` (review draft).",
-        "CP: cathodic protection. EOR: engineer of record. PASS/FAIL: satisfaction of "
-        "the specified calculation checks, not engineering acceptance. A: ampere; "
-        "kg: kilogram; m: metre; yr: year. Table units remain explicit in source records.",
+        f"conventions, revision `{STANDARD_REVISION}` (proposed).",
+        "CP: cathodic protection. PASS/FAIL: satisfaction of the specified calculation "
+        "checks, not engineering acceptance. A: ampere; kg: kilogram; m: metre; "
+        "yr: year. Table units remain explicit in source records.",
     )
     return [Section(key=f"review-{i}", title=title, blocks=[TextBlock(markdown=text)])
             for i, (title, text) in enumerate(zip(SECTION_TITLES, texts), 1)]
@@ -130,14 +163,19 @@ destination. Re-load the saved JSON to verify the durable copy.</p>
 <pre id="cp-preview"></pre></section>'''
 
 
-def render_review(spec: ReportSpec, case_id: str) -> str:
-    """Render ten review sections and preserve original evidence as appendices."""
+def render_review(spec: ReportSpec, case_id: str, *, data_basis: str,
+                  results: dict[str, Any]) -> str:
+    """Render ten worked-example sections and preserve original evidence as appendices."""
     if not re.fullmatch(r"[A-Z][A-Z0-9_-]{0,39}", case_id):
         raise ValueError("case_id must be a bounded public identifier")
-    _draft_control(spec)
-    revised = spec.model_copy(deep=True)
-    revised.sections = _sections(spec)
-    revised.appendices = [*spec.sections, *spec.appendices, *_result_cards(spec)]
+    if data_basis not in DATA_BASIS:
+        raise ValueError("unknown data basis; label it synthetic or published-geometry")
+    _public_control(spec)
+    source = spec.model_copy(deep=True)
+    _public_use_status(source)
+    revised = source.model_copy(deep=True)
+    revised.sections = _sections(source, DATA_BASIS[data_basis], _recommendation(results))
+    revised.appendices = [*source.sections, *source.appendices, *_result_cards(source)]
     reserved = {s.key for s in revised.sections}
     if any(s.key in reserved for s in revised.appendices):
         raise ValueError("Source section collides with review section IDs")

@@ -17,6 +17,7 @@ from digitalmodel.reporting.spec import (
     DocumentMeta, FigureBlock, ReportSpec, RevisionRow, Section, StatusBlock, TableBlock,
 )
 
+PUBLIC = {"data_basis": "synthetic", "results": {"status": {"result": "FAIL"}}}
 MODULE = Path(__file__).resolve().parents[2] / "scripts/reporting/cp_review_document.py"
 
 
@@ -34,7 +35,7 @@ def source() -> ReportSpec:
             number="X0000-CP-001-00", revision="00", title="Jacket regression",
             project="CP module", client="Internal", checked_by="Pending",
             approved_by="Pending", revision_history=[RevisionRow(
-                rev="00", description="Internal review draft", checked="Pending",
+                rev="00", description="Worked example for public reading", checked="Pending",
                 approved="Pending",
             )],
         ),
@@ -50,7 +51,7 @@ def test_render_retains_evidence_and_ten_sections_without_mutating_source() -> N
     module = api()
     spec = source()
     before = spec.model_dump()
-    html = module.render_review(spec, "S01")
+    html = module.render_review(spec, "S01", **PUBLIC)
     assert spec.model_dump() == before
     assert "66.499" in html and 'id="demand"' in html
     for title in module.SECTION_TITLES:
@@ -70,7 +71,7 @@ def test_render_retains_evidence_and_ten_sections_without_mutating_source() -> N
 
 def test_comment_seed_binds_exact_document_and_pending_review() -> None:
     module = api()
-    html = module.render_review(source(), "S01")
+    html = module.render_review(source(), "S01", **PUBLIC)
     seed = module.comment_seed(html, "S01", "00")
     module.validate_comments(html, seed)
     assert seed["reviewer_assignment"] == "pending"
@@ -83,7 +84,7 @@ def test_comment_seed_binds_exact_document_and_pending_review() -> None:
 @pytest.mark.parametrize("field,value", [("report_id", "S02"), ("revision", "01")])
 def test_wrong_report_or_revision_cannot_be_loaded(field: str, value: str) -> None:
     module = api()
-    html = module.render_review(source(), "S01")
+    html = module.render_review(source(), "S01", **PUBLIC)
     seed = module.comment_seed(html, "S01", "00")
     seed[field] = value
     with pytest.raises(ValueError):
@@ -92,7 +93,7 @@ def test_wrong_report_or_revision_cannot_be_loaded(field: str, value: str) -> No
 
 def test_malformed_comments_and_issued_metadata_fail_closed() -> None:
     module = api()
-    html = module.render_review(source(), "S01")
+    html = module.render_review(source(), "S01", **PUBLIC)
     seed = module.comment_seed(html, "S01", "00")
     bad = copy.deepcopy(seed)
     bad["results"][0]["decision"] = "APPROVED"
@@ -105,14 +106,14 @@ def test_malformed_comments_and_issued_metadata_fail_closed() -> None:
         module.validate_comments(html, bad)
     spec = source()
     spec.document.revision_history[0].description = "Issued"
-    with pytest.raises(ValueError, match="draft"):
-        module.render_review(spec, "S01")
+    with pytest.raises(ValueError, match="worked example"):
+        module.render_review(spec, "S01", **PUBLIC)
 
 
 def test_embedded_json_cannot_close_script() -> None:
     module = api()
     with pytest.raises(ValueError):
-        module.render_review(source(), '</script><script>alert(1)</script>')
+        module.render_review(source(), '</script><script>alert(1)</script>', **PUBLIC)
 
 
 def test_summary_and_findings_include_actual_governing_result() -> None:
@@ -121,7 +122,7 @@ def test_summary_and_findings_include_actual_governing_result() -> None:
         label="Output", status="FAIL", governing_case="final",
         detail="55 anodes supply 66.499 A against 208 A demand",
     ))
-    rendered = api().render_review(spec, "S01")
+    rendered = api().render_review(spec, "S01", **PUBLIC)
     assert rendered.count("55 anodes supply 66.499 A against 208 A demand") == 4
     assert "Governing case: final" in rendered
     assert 'id="result-demand-1"' in rendered
@@ -136,7 +137,7 @@ def test_numeric_tables_and_plot_payloads_are_preserved() -> None:
         plotly={"data": [{"x": [0, 25], "y": [10, 160], "type": "scatter"}],
                 "layout": {"title": "Demand"}},
     ))
-    before, after = render_html(spec), api().render_review(spec, "S01")
+    before, after = render_html(spec), api().render_review(spec, "S01", **PUBLIC)
     tables = re.findall(r'<table>.*?</table>', before, re.S)
     assert any("66.499" in table for table in tables)
     assert all(table in after for table in tables)
@@ -239,3 +240,71 @@ def test_offline_ui_rejects_unbound_and_reused_exports(tmp_path: Path) -> None:
     result = subprocess.run([node, str(harness), str(script)], capture_output=True,
                             text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     assert result.returncode == 0, result.stderr
+
+
+# --- Issue 3277: public worked-example wording -------------------------------
+
+USE_STATUS = ("Use status: approved for client use subject to an engineer-of-record "
+              "check of this deliverable.")
+
+
+def public_source() -> ReportSpec:
+    spec = source()
+    spec.document.client = "None: worked example, not client work"
+    spec.document.revision_history[0].description = "Worked example for public reading"
+    spec.sections[0].blocks.append(StatusBlock(
+        label="Anode design adequacy", status="FAIL", governing_case="final",
+        detail="25 x 150 kg anodes fail the final current output check; " + USE_STATUS,
+    ))
+    return spec
+
+
+FAIL_RESULTS = {"status": {"result": "FAIL", "governing_case": "final"},
+                "current_output_verification": {
+                    "adequate": False, "anode_count": 25, "anode_count_source": "mass",
+                    "count_by_mass": 25, "count_by_final_current": 40,
+                    "recommended_anode_count": 40}}
+
+
+def visible_text(html: str) -> str:
+    html = re.sub(r"<script.*?</script>", "", html, flags=re.S)
+    return re.sub(r"<[^>]+>", " ", html)
+
+
+def test_public_wording_labels_worked_example_without_internal_or_client_use() -> None:
+    spec = public_source()
+    text = visible_text(api().render_review(spec, "S02", data_basis="synthetic",
+                                            results=FAIL_RESULTS))
+    assert "Worked example on synthetic data, not client work." in text
+    for phrase in ("Internal review draft", "client use", "client issue", "EOR",
+                   "engineer-of-record", "review draft"):
+        assert phrase not in text, phrase
+    assert "25 x 150 kg anodes fail the final current output check" in text
+    assert "No engineering acceptance" in text
+    assert spec.sections[0].blocks[-1].detail.endswith(USE_STATUS)
+
+
+def test_fail_recommendation_uses_the_calculated_counts() -> None:
+    text = visible_text(api().render_review(public_source(), "S02", data_basis="synthetic",
+                                            results=FAIL_RESULTS))
+    assert ("Use at least 40 anodes instead of 25 (15 more). The final "
+            "current-output check sets this count, not the anode mass.") in text
+
+
+def test_pass_needs_no_design_change_and_unknown_fail_is_not_established() -> None:
+    passed = {"status": {"result": "PASS"}}
+    text = visible_text(api().render_review(public_source(), "S06", data_basis="synthetic",
+                                            results=passed))
+    assert "No design change is needed for this worked example." in text
+    text = visible_text(api().render_review(public_source(), "S07", data_basis="synthetic",
+                                            results={"status": {"result": "FAIL"}}))
+    assert "A case-specific design change is not established" in text
+
+
+def test_data_basis_and_revision_label_are_required() -> None:
+    with pytest.raises(ValueError, match="data basis"):
+        api().render_review(public_source(), "S02", data_basis="client", results=FAIL_RESULTS)
+    spec = public_source()
+    spec.document.revision_history[0].description = "Issued"
+    with pytest.raises(ValueError, match="worked example"):
+        api().render_review(spec, "S02", data_basis="synthetic", results=FAIL_RESULTS)

@@ -26,19 +26,19 @@ def validate_release(payload: Any, allowed: Any) -> None:
 
 
 def review_document(case_id: str, title: str) -> dict[str, Any]:
-    """Assign internal module identities; never impersonate client/job numbers."""
+    """Assign worked-example identities; never impersonate client/job numbers."""
     if case_id not in REQUIRED_IDS:
         raise ValueError("unknown case identity")
     sequence = REQUIRED_IDS.index(case_id) + 1
     return {
         "number": f"R2281-CP-{sequence:03d}-00", "revision": "00",
-        "title": f"CP module review: {title}",
-        "project": "Digitalmodel CP regression portfolio",
-        "client": "Internal module review - no client issuance",
+        "title": f"CP worked example: {title}",
+        "project": "digitalmodel CP worked examples",
+        "client": "None: worked example, not client work",
         "date": "2026-10-03", "prepared_by": "Automated regression report",
         "checked_by": "Pending", "approved_by": "Pending",
         "revision_history": [{"rev": "00", "date": "2026-10-03",
-                              "description": "Internal review draft",
+                              "description": "Worked example for public reading",
                               "checked": "Pending", "approved": "Pending"}],
     }
 

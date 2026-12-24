@@ -1,0 +1,1 @@
+- The CP worked-example report builder now labels each report as a worked example on synthetic data, drops the internal-draft and client-use wording, and states the anode count a FAIL case needs (#3277).
