@@ -2,12 +2,12 @@
   "artifacts": {
     "README.md": "05113087a65acc33cbe77e836babdaf16481f32dbfade1b6729306cc6e23ebed",
     "changes.json": "71d12cde78d936c516d6fbdc587d25f171c7ff883d31d6a2676defb2d9089305",
-    "index.html": "30413894834534ffc998ffe22d170d512814428ad6875db5c018a8ac2b9a07e7",
+    "index.html": "3978e0cf14a5ebc56f37439a204fdb1c45ce58c3ff3d303662c0d62d080868d4",
     "results.json": "b52156e6c67fa1f5588081dd54fd51367f672a82f2cf08ace7da75c51aee24ef"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_structural_analysis_buckling_module_report.py",
-  "generator_sha256": "b51830040a776710fa9db10d116420b8a58ffb2382138d5c35397ac0595eafba",
+  "generator_sha256": "a131ba2795d5ab331a890c675b705eeb4891dbab0df34481c027aa636d09a7e9",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
@@ -18,7 +18,7 @@
     "src/digitalmodel/structural/structural_analysis/README.md": "68792f4a0bb9f2fdb4e2da8f0aae097282e5016c80f874f47e29b23f53243a5f",
     "src/digitalmodel/structural/structural_analysis/__init__.py": "ef3283fb44c2309252a92df3d7c935804d38eb1d0134b1bf16e9382b14b209c5",
     "src/digitalmodel/structural/structural_analysis/buckling.py": "a3568a2b7a718dc9352eb0c5d50d7f8ce2050791dd9d26daac2b9c621d28bfb0",
-    "src/digitalmodel/structural/structural_analysis/capacity.py": "dbdf0092dd0f284f67f28fe86a460a506625986c6e0ac611d439ebbbf50e20da",
+    "src/digitalmodel/structural/structural_analysis/capacity.py": "df1c72783614deb74215b646b1a58dc9bc496febf0d8232eadc82cad8b654c15",
     "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
     "src/digitalmodel/structural/structural_analysis/models.py": "cc680e5c1c2e0d26647803f25f4a8a3e126be1ef1511d993a8b6c320587a2544",
     "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "cad9d53af1e983598fe4af8fde55819f1167a8b7829c11b100c8ce9d789b5fbb",
