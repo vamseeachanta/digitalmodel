@@ -271,6 +271,8 @@ def eaton_pore_pressure(
         Selects the ratio form.
     exponent : float, optional
         Eaton exponent. Defaults to 1.2 (resistivity) or 3.0 (sonic).
+        Must be finite and > 0; a zero or negative exponent drops or inverts
+        the log dependence, so ``ValueError`` is raised.
 
     Notes
     -----
@@ -289,10 +291,10 @@ def eaton_pore_pressure(
         raise ValueError("overburden must exceed the normal pore pressure")
 
     if log_type == "resistivity":
-        n = 1.2 if exponent is None else float(exponent)
+        n = 1.2 if exponent is None else _v.positive("exponent", exponent)
         ratio = observed / normal
     else:  # sonic
-        n = 3.0 if exponent is None else float(exponent)
+        n = 3.0 if exponent is None else _v.positive("exponent", exponent)
         ratio = normal / observed
 
     pp = overburden_emw_ppg - (
