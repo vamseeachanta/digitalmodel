@@ -170,8 +170,10 @@ CB_ROUNDOFF = 1e-12
 
 #: Columns whose value is an assumption, not a published value, with the
 #: module's own note. Under the PIANC basis with the Ueda Cm, a partly closed
-#: berth at 5 deg or less takes 1.0 because PIANC 2002 prints no value for
-#: it; the SFT basis prints 0.9 there (KC/D <= 0.5, SFT p. 20).
+#: berth at 5 deg or less takes 1.0. The module's note says PIANC 2002 4.2.7
+#: gives no partly closed value; PIANC 2002 was not read for this table, so
+#: that statement is the module's, not checked here. The SFT basis prints
+#: 0.9 there (KC/D <= 0.5, SFT p. 20).
 ASSUMED_COLUMNS = {"cc_semi_closed_pianc2002_ueda": fd.CC_PARTLY_CLOSED_ASSUMED}
 
 #: Inputs of the step tables (``cc``, ``cs``). Across a step the multilinear
