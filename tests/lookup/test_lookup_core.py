@@ -133,3 +133,39 @@ def test_save_writes_csv_and_parquet_and_reads_back(tmp_path):
     back = read_csv(paths["csv"])
     assert list(back) == list(t)  # floats round-trip exactly through repr
     assert lookup(back, {"x": 0.05, "y": 0.25}).values == lookup(t, {"x": 0.05, "y": 0.25}).values
+
+
+# Issue #6170: a non-finite coordinate must be refused, not interpolated to NaN
+# and reported as trusted.
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_lookup_refuses_a_non_finite_coordinate_naming_the_axis(bad, axis):
+    t = sweep(plane, {"x": [0.0, 0.5, 1.0], "y": [0.0, 1.0]}, refine=False)
+    point = {"x": 0.3, "y": 0.4, axis: bad}
+    with pytest.raises(ValueError, match=f"'{axis}'"):
+        lookup(t, point)
+    with pytest.raises(ValueError, match=f"'{axis}'"):
+        spread(t, point, "z")
+
+
+def test_lookup_refuses_nan_on_a_single_node_axis():
+    t = sweep(plane, {"x": [0.0, 1.0], "y": [0.5]}, refine=False)
+    with pytest.raises(ValueError, match="'y'"):
+        lookup(t, {"x": 0.5, "y": math.nan})
+
+
+def test_lookup_accepts_numpy_scalars_and_rejects_numpy_nan():
+    np = pytest.importorskip("numpy")
+    t = sweep(plane, {"x": [0.0, 0.5, 1.0], "y": [0.0, 1.0]}, refine=False)
+    r = lookup(t, {"x": np.float32(0.5), "y": np.int32(1)})
+    assert r.values["z"] == pytest.approx(2.0 * 0.5 + 3.0 * 1.0)
+    assert r.trusted
+    assert spread(t, {"x": np.int64(0), "y": np.float64(0.0)}, "z")["value"] == 0.0
+    with pytest.raises(ValueError, match="'x'"):
+        lookup(t, {"x": np.float64("nan"), "y": np.int32(0)})
+
+
+def test_lookup_still_raises_key_error_for_a_missing_axis():
+    t = sweep(plane, {"x": [0.0, 1.0], "y": [0.0, 1.0]}, refine=False)
+    with pytest.raises(KeyError):
+        lookup(t, {"x": 0.5})

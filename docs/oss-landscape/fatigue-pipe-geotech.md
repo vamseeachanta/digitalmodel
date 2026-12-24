@@ -229,7 +229,9 @@ fatpack and rainflow.
 
 Script: `scripts/oss_pilots/flife_pilot.py`. Test:
 `tests/scripts/test_oss_pilot_flife.py` (skips when FLife is absent).
-FLife is not added to `pyproject.toml`.
+FLife is the optional extra `digitalmodel[flife]` (pinned 3.0.1). The library entry point is
+`digitalmodel.fatigue.spectral_flife_crosscheck.crosscheck_spectral_fatigue`: Dirlik from both
+libraries and the FLife Jiao-Moan rate with a required split frequency (#5934).
 
 Method. Two one-sided stress PSDs on a 0.0005 Hz grid to 2 Hz:
 `narrow` (0.15 to 0.17 Hz, variance 400 MPa²) and `bimodal` (0.08 to 0.14 Hz,

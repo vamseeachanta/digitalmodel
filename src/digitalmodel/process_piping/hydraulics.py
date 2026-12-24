@@ -1,0 +1,474 @@
+"""Looped pipe-network hydraulics: Darcy-Weisbach pipes solved by Hardy Cross.
+
+Third slice of issue #5826. SI units: flow in m3/s, length and head in m.
+
+* Pipe head loss h = (f L / D + sum K) V^2 / (2 g), signed with the flow
+  direction. The Darcy friction factor f is Colebrook-White (reuses
+  ``water_pipelines.rising_main.colebrook_white_friction_factor``),
+  Swamee-Jain (reuses ``common.hydraulics.swamee_jain_friction_factor``) or a
+  fixed value stated per pipe. Below Re = 2300 both correlations return the
+  laminar 64/Re.
+* ``solve_network`` balances a network of any topology (trees and loops) for
+  fixed nodal demands by the Hardy Cross loop-correction method (Cross 1936,
+  University of Illinois Engineering Experiment Station Bulletin 286). The
+  independent loops are the fundamental cycles of a spanning tree, so the
+  caller states only pipes and demands. Each loop correction is
+  dQ = -sum(s h) / sum(c), where c is the classic Hardy Cross correction
+  slope, not the exact derivative dh/dQ: c = 2 (hf + hm) / Q with f held
+  constant (turbulent or fixed f; it omits df/dQ, so for Colebrook pipes it
+  exceeds the true derivative, e.g. 60.58 against 58.21 s/m2), and
+  c = (hf + 2 hm) / Q when the friction is laminar. At Q = 0 the
+  Hagen-Poiseuille slope 128 nu L / (g pi D^4) is substituted for every pipe,
+  including fixed-f pipes whose true derivative there is zero, so the loop
+  denominator never vanishes. The slope only sets the step size: the
+  converged flows satisfy the loop energy balance whatever slope is used.
+* ``network_system_curve`` wraps a solved network as a system curve
+  H(Q) = static head + head difference between a source and a sink node, so
+  ``water_pipelines.rising_main.pump_duty_point`` intersects it with a
+  tabulated pump curve.
+
+Limits: incompressible, isothermal, steady flow; no pumps or valves inside
+the network (put the pump between source and sink with the system curve);
+transitional flow (2300 <= Re < 4000) is reported in ``warnings`` and uses
+the turbulent correlation. Fixed-head reservoirs inside the network are not
+modelled: one reference node carries the stated head.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import deque
+from dataclasses import dataclass, field
+from numbers import Integral, Real
+from typing import Literal, Mapping, Sequence
+
+from digitalmodel.common.hydraulics import swamee_jain_friction_factor
+from digitalmodel.water_pipelines.rising_main import (
+    WATER_20C,
+    Fluid,
+    colebrook_white_friction_factor,
+)
+
+GRAVITY_M_S2 = 9.80665  # standard gravity (CGPM 1901)
+LAMINAR_LIMIT_RE = 2300.0
+TURBULENT_LIMIT_RE = 4000.0
+
+FrictionMethod = Literal["colebrook", "swamee_jain"]
+
+
+def _real(name: str, value) -> float:
+    """Finite float; Python and NumPy reals pass, bool, text and NaN do not."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number, got {value!r}")
+    x = float(value)
+    if not math.isfinite(x):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    return x
+
+
+def _positive(name: str, value) -> float:
+    x = _real(name, value)
+    if x <= 0:
+        raise ValueError(f"{name} must be positive, got {value!r}")
+    return x
+
+
+def _nonnegative(name: str, value) -> float:
+    x = _real(name, value)
+    if x < 0:
+        raise ValueError(f"{name} must not be negative, got {value!r}")
+    return x
+
+
+def friction_factor(
+    reynolds: float, relative_roughness: float, method: FrictionMethod = "colebrook"
+) -> float:
+    """Darcy friction factor: 64/Re below Re = 2300, else Colebrook-White or Swamee-Jain.
+
+    Swamee-Jain is explicit; over 1e-6 <= k/D <= 1e-2 and 5e3 <= Re <= 1e8 it
+    differs from Colebrook-White by at most 3 % (largest at Re = 5e3,
+    k/D = 1e-2: 2.83 %; see ``tests/process_piping/test_hydraulics.py``).
+    """
+    re = _positive("reynolds", reynolds)
+    eps = _nonnegative("relative_roughness", relative_roughness)
+    if method == "colebrook":
+        return colebrook_white_friction_factor(re, eps)
+    if method == "swamee_jain":
+        return swamee_jain_friction_factor(re, eps)
+    raise ValueError(f"method must be 'colebrook' or 'swamee_jain', got {method!r}")
+
+
+def minor_loss_head(velocity_m_s: float, k: float) -> float:
+    """Minor (fitting) head loss K V^2 / (2 g) in m."""
+    v = _real("velocity_m_s", velocity_m_s)
+    return _nonnegative("k", k) * v * v / (2.0 * GRAVITY_M_S2)
+
+
+@dataclass(frozen=True)
+class Pipe:
+    """One pipe from node ``start`` to node ``end``; positive flow runs start -> end.
+
+    ``friction_factor`` fixes the Darcy f for this pipe (constant with flow);
+    when None, f comes from the network's correlation and ``roughness_m``.
+    """
+
+    start: str
+    end: str
+    length_m: float
+    diameter_m: float
+    roughness_m: float = 0.0
+    minor_loss_k: float = 0.0
+    friction_factor: float | None = None
+    name: str = ""
+
+    def __post_init__(self) -> None:
+        if self.start == self.end:
+            raise ValueError(f"pipe {self.label} starts and ends at node {self.start!r}")
+        object.__setattr__(self, "length_m", _positive("length_m", self.length_m))
+        object.__setattr__(self, "diameter_m", _positive("diameter_m", self.diameter_m))
+        object.__setattr__(self, "roughness_m", _nonnegative("roughness_m", self.roughness_m))
+        object.__setattr__(self, "minor_loss_k", _nonnegative("minor_loss_k", self.minor_loss_k))
+        if self.friction_factor is not None:
+            object.__setattr__(
+                self, "friction_factor", _positive("friction_factor", self.friction_factor)
+            )
+
+    @property
+    def label(self) -> str:
+        return self.name or f"{self.start}->{self.end}"
+
+    @property
+    def area_m2(self) -> float:
+        return math.pi * self.diameter_m**2 / 4.0
+
+    def resistance(self, friction: float) -> float:
+        """r in s2/m5 with h = r Q|Q| for a Darcy f held at ``friction``."""
+        d = self.diameter_m
+        return (friction * self.length_m / d + self.minor_loss_k) * 8.0 / (
+            GRAVITY_M_S2 * math.pi**2 * d**4
+        )
+
+
+@dataclass(frozen=True)
+class PipeFlow:
+    """Head loss of one pipe at one flow; signs follow the flow."""
+
+    flow_m3_s: float
+    velocity_m_s: float
+    reynolds: float
+    friction_factor: float
+    friction_head_m: float
+    minor_head_m: float
+    slope_s_m2: float  # Hardy Cross correction slope, not exact dh/dQ (see pipe_head_loss)
+
+    @property
+    def head_loss_m(self) -> float:
+        return self.friction_head_m + self.minor_head_m
+
+
+def pipe_head_loss(
+    pipe: Pipe,
+    flow_m3_s: float,
+    *,
+    fluid: Fluid = WATER_20C,
+    method: FrictionMethod = "colebrook",
+) -> PipeFlow:
+    """Signed Darcy-Weisbach friction plus minor head loss for ``pipe`` at ``flow_m3_s``.
+
+    ``slope_s_m2`` is the approximate Hardy Cross correction slope, not the
+    exact derivative dh/dQ: 2 (hf + hm) / Q with f held constant when the
+    friction is turbulent or fixed, (hf + 2 hm) / Q when it is laminar. It
+    omits df/dQ, so for a Colebrook pipe it is larger than the true
+    derivative. Zero flow gives zero loss and, for every pipe, the laminar
+    Hagen-Poiseuille slope 128 nu L / (g pi D^4) as a stand-in (the true
+    derivative of a fixed-f loss r Q|Q| is zero there), so the loop
+    correction never divides by zero.
+    """
+    q = _real("flow_m3_s", flow_m3_s)
+    nu = _positive("kinematic_viscosity", fluid.kinematic_viscosity)
+    d, length = pipe.diameter_m, pipe.length_m
+    v = q / pipe.area_m2
+    re = abs(v) * d / nu
+    if q == 0.0:
+        slope = 128.0 * nu * length / (GRAVITY_M_S2 * math.pi * d**4)
+        f = pipe.friction_factor if pipe.friction_factor is not None else math.nan
+        return PipeFlow(0.0, 0.0, 0.0, f, 0.0, 0.0, slope)
+    if pipe.friction_factor is not None:
+        f = pipe.friction_factor
+    else:
+        f = friction_factor(re, pipe.roughness_m / d, method)
+    velocity_head = math.copysign(v * v / (2.0 * GRAVITY_M_S2), q)
+    hf = f * length / d * velocity_head
+    hm = pipe.minor_loss_k * velocity_head
+    laminar = pipe.friction_factor is None and re < LAMINAR_LIMIT_RE
+    # f held constant: laminar friction is linear in Q, else quadratic; minor loss quadratic
+    slope = (hf if laminar else 2.0 * hf) / q + 2.0 * hm / q
+    return PipeFlow(q, v, re, f, hf, hm, slope)
+
+
+@dataclass(frozen=True)
+class NetworkResult:
+    """Balanced network: per-pipe results in input order, node heads, loop residuals."""
+
+    pipes: tuple[Pipe, ...]
+    flows_m3_s: tuple[float, ...]
+    head_losses_m: tuple[float, ...]
+    velocities_m_s: tuple[float, ...]
+    reynolds: tuple[float, ...]
+    friction_factors: tuple[float, ...]
+    node_heads_m: Mapping[str, float]
+    loops: tuple[tuple[tuple[int, int], ...], ...]  # (pipe index, +1/-1) per loop
+    iterations: int
+    max_loop_residual_m: float
+    max_continuity_error_m3_s: float
+    warnings: tuple[str, ...] = field(default=())
+
+    def flow(self, label: str) -> float:
+        """Flow of the one pipe with this name (or ``start->end`` label).
+
+        Raises KeyError when no pipe has the label and ValueError when more
+        than one does (for example unnamed parallel pipes); use
+        ``flows_m3_s[i]`` with the pipe's input index for those.
+        """
+        hits = [i for i, p in enumerate(self.pipes) if p.label == label]
+        if not hits:
+            raise KeyError(label)
+        if len(hits) > 1:
+            raise ValueError(
+                f"label {label!r} is shared by pipes {hits}; name the pipes "
+                "or use flows_m3_s[index]"
+            )
+        return self.flows_m3_s[hits[0]]
+
+
+def _spanning_tree(nodes: list[str], pipes: Sequence[Pipe], root: str):
+    adjacency: dict[str, list[tuple[int, str]]] = {n: [] for n in nodes}
+    for i, p in enumerate(pipes):
+        adjacency[p.start].append((i, p.end))
+        adjacency[p.end].append((i, p.start))
+    parent: dict[str, tuple[str, int] | None] = {root: None}
+    order = [root]
+    queue = deque([root])
+    tree_edges: set[int] = set()
+    while queue:
+        n = queue.popleft()
+        for i, m in adjacency[n]:
+            if m not in parent:
+                parent[m] = (n, i)
+                tree_edges.add(i)
+                order.append(m)
+                queue.append(m)
+    missing = sorted(set(nodes) - set(parent))
+    if missing:
+        raise ValueError(f"network is not connected: no path from {root!r} to {missing}")
+    return parent, order, tree_edges
+
+
+def _path_to_root(node: str, parent) -> list[str]:
+    path = [node]
+    while parent[path[-1]] is not None:
+        path.append(parent[path[-1]][0])
+    return path
+
+
+def _fundamental_loops(pipes: Sequence[Pipe], parent, tree_edges) -> list[list[tuple[int, int]]]:
+    """One loop per chord: chord start -> end, then back to start along the tree."""
+    loops = []
+    for i, p in enumerate(pipes):
+        if i in tree_edges:
+            continue
+        a, b = _path_to_root(p.end, parent), _path_to_root(p.start, parent)
+        common = set(a) & set(b)
+        loop = [(i, 1)]
+        # from chord end up to the common ancestor
+        for n in a:
+            if n in common:
+                apex = n
+                break
+            up, k = parent[n]
+            loop.append((k, 1 if pipes[k].start == n else -1))
+        # from the common ancestor down to the chord start
+        down = []
+        for n in b:
+            if n == apex:
+                break
+            up, k = parent[n]
+            down.append((k, 1 if pipes[k].start == up else -1))
+        loop.extend(reversed(down))
+        loops.append(loop)
+    return loops
+
+
+def solve_network(
+    pipes: Sequence[Pipe],
+    demands_m3_s: Mapping[str, float],
+    *,
+    reference_node: str | None = None,
+    reference_head_m: float = 0.0,
+    fluid: Fluid = WATER_20C,
+    method: FrictionMethod = "colebrook",
+    tolerance_m: float = 1e-9,
+    max_iterations: int = 500,
+) -> NetworkResult:
+    """Balance ``pipes`` for nodal ``demands_m3_s`` (outflow positive, inflow negative).
+
+    Demands must sum to zero within 1e-12 of the largest demand; nodes not in
+    ``demands_m3_s`` have zero demand. Node heads are piezometric heads relative
+    to ``reference_node`` (default: the first pipe's start) at
+    ``reference_head_m``; pressure head is node head minus node elevation.
+
+    Converged when every loop's head imbalance is within ``tolerance_m``.
+    Raises RuntimeError when ``max_iterations`` sweeps do not converge.
+    """
+    pipes = tuple(pipes)
+    if not pipes:
+        raise ValueError("pipes must hold at least one pipe")
+    for p in pipes:
+        if not isinstance(p, Pipe):
+            raise ValueError(f"pipes must be Pipe instances, got {p!r}")
+    tol = _positive("tolerance_m", tolerance_m)
+    if (
+        isinstance(max_iterations, bool)
+        or not isinstance(max_iterations, Integral)
+        or max_iterations < 1
+    ):
+        raise ValueError("max_iterations must be a positive integer")
+    h_ref = _real("reference_head_m", reference_head_m)
+
+    nodes: list[str] = []
+    for p in pipes:
+        for n in (p.start, p.end):
+            if n not in nodes:
+                nodes.append(n)
+    demand = {n: 0.0 for n in nodes}
+    for n, q in demands_m3_s.items():
+        if n not in demand:
+            raise ValueError(f"demand at node {n!r}, which no pipe connects")
+        demand[n] = _real(f"demands_m3_s[{n!r}]", q)
+    scale = max((abs(q) for q in demand.values()), default=0.0)
+    imbalance = math.fsum(demand.values())
+    if abs(imbalance) > 1e-12 * scale:
+        raise ValueError(f"demands must sum to zero, got {imbalance!r} m3/s")
+
+    root = pipes[0].start if reference_node is None else reference_node
+    if root not in demand:
+        raise ValueError(f"reference_node {root!r} is not a network node")
+    parent, order, tree_edges = _spanning_tree(nodes, pipes, root)
+    loops = _fundamental_loops(pipes, parent, tree_edges)
+
+    # Initial flows: chords zero, tree flows carry each subtree's demand.
+    flows = [0.0] * len(pipes)
+    subtree = dict(demand)
+    for n in reversed(order[1:]):
+        up, k = parent[n]
+        flows[k] = subtree[n] if pipes[k].start == up else -subtree[n]
+        subtree[up] += subtree[n]
+
+    def state(i: int) -> PipeFlow:
+        return pipe_head_loss(pipes[i], flows[i], fluid=fluid, method=method)
+
+    iterations = 0
+    residual = 0.0
+    if loops and scale > 0.0:
+        for iterations in range(1, int(max_iterations) + 1):
+            residual = 0.0
+            for loop in loops:
+                states = [(s, state(i)) for i, s in loop]
+                num = math.fsum(s * st.head_loss_m for s, st in states)
+                den = math.fsum(st.slope_s_m2 for _, st in states)
+                dq = -num / den
+                for i, s in loop:
+                    flows[i] += s * dq
+            for loop in loops:
+                residual = max(
+                    residual, abs(math.fsum(s * state(i).head_loss_m for i, s in loop))
+                )
+            if residual <= tol:
+                break
+        else:
+            raise RuntimeError(
+                f"Hardy Cross did not converge in {max_iterations} sweeps; "
+                f"largest loop residual {residual:.3e} m"
+            )
+
+    results = [state(i) for i in range(len(pipes))]
+    heads = {root: h_ref}
+    for n in order[1:]:
+        up, k = parent[n]
+        h = results[k].head_loss_m
+        heads[n] = heads[up] - h if pipes[k].start == up else heads[up] + h
+
+    continuity = {n: -demand[n] for n in nodes}
+    for p, q in zip(pipes, flows):
+        continuity[p.end] += q
+        continuity[p.start] -= q
+    warnings = tuple(
+        f"pipe {i} ({p.label}): transitional flow, Re = {r.reynolds:.0f}; friction factor uncertain"
+        for i, (p, r) in enumerate(zip(pipes, results))
+        if p.friction_factor is None and LAMINAR_LIMIT_RE <= r.reynolds < TURBULENT_LIMIT_RE
+    )
+    return NetworkResult(
+        pipes=pipes,
+        flows_m3_s=tuple(flows),
+        head_losses_m=tuple(r.head_loss_m for r in results),
+        velocities_m_s=tuple(r.velocity_m_s for r in results),
+        reynolds=tuple(r.reynolds for r in results),
+        friction_factors=tuple(r.friction_factor for r in results),
+        node_heads_m=heads,
+        loops=tuple(tuple(loop) for loop in loops),
+        iterations=iterations,
+        max_loop_residual_m=residual,
+        max_continuity_error_m3_s=max(abs(c) for c in continuity.values()),
+        warnings=warnings,
+    )
+
+
+@dataclass(frozen=True)
+class NetworkSystemCurve:
+    """System curve of a network between ``source`` and ``sink`` nodes.
+
+    ``head(Q)`` = ``static_head_m`` + head at ``source`` - head at ``sink``
+    with Q entering at ``source`` and leaving at ``sink``. Duck-types the
+    ``SystemCurve.head`` used by ``rising_main.pump_duty_point``.
+    """
+
+    pipes: tuple[Pipe, ...]
+    source: str
+    sink: str
+    static_head_m: float = 0.0
+    fluid: Fluid = WATER_20C
+    method: FrictionMethod = "colebrook"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "pipes", tuple(self.pipes))
+        object.__setattr__(self, "static_head_m", _real("static_head_m", self.static_head_m))
+        if self.source == self.sink:
+            raise ValueError("source and sink must differ")
+
+    def solve(self, flow_m3_s: float) -> NetworkResult:
+        q = _nonnegative("flow_m3_s", flow_m3_s)
+        return solve_network(
+            self.pipes,
+            {self.source: -q, self.sink: q},
+            reference_node=self.source,
+            fluid=self.fluid,
+            method=self.method,
+        )
+
+    def head(self, flow_m3_s: float) -> float:
+        """Required pump head [m] at ``flow_m3_s``."""
+        result = self.solve(flow_m3_s)
+        return self.static_head_m + result.node_heads_m[self.source] - result.node_heads_m[self.sink]
+
+
+def network_system_curve(
+    pipes: Sequence[Pipe],
+    source: str,
+    sink: str,
+    *,
+    static_head_m: float = 0.0,
+    fluid: Fluid = WATER_20C,
+    method: FrictionMethod = "colebrook",
+) -> NetworkSystemCurve:
+    """Build a ``NetworkSystemCurve``; see that class."""
+    return NetworkSystemCurve(tuple(pipes), source, sink, static_head_m, fluid, method)
