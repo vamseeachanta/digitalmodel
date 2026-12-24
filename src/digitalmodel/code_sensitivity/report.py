@@ -45,14 +45,18 @@ class InputReference:
                   else value in self.values)
         label = "catalogue sizes" if self.catalogue else "tested inputs"
         position = "within" if inside else "outside"
+
+        def shown(v):
+            return fmt_number(v) if isinstance(v, float) else str(v)
+
         if self.catalogue and isinstance(value, (int, float)):
             sizes = sorted(self.values)
             lower = [v for v in sizes if v < value]
             upper = [v for v in sizes if v > value]
             position = ("at listed size" if inside else
-                        f"between {lower[-1] if lower else 'below catalogue'} and "
-                        f"{upper[0] if upper else 'above catalogue'}")
-        text = f"{position}; {label}: {', '.join(map(str, self.values))}"
+                        f"between {shown(lower[-1]) if lower else 'below catalogue'} and "
+                        f"{shown(upper[0]) if upper else 'above catalogue'}")
+        text = f"{position}; {label}: {', '.join(shown(v) for v in self.values)}"
         return not inside, text
 
 
@@ -168,6 +172,12 @@ class FeaDetail:
     findings: tuple[str, ...]
     limits: tuple[str, ...]
     contour: Figure | None = None
+    # r4: elastic-plastic ladder table, its pictures and the utilisation chart beside the side table
+    plastic: tuple[tuple[str, ...], ...] = ()
+    plastic_caption: str = ""
+    plastic_figures: tuple[Figure, ...] = ()
+    spread_chart: Figure | None = None
+    limits_title: str = "Limits of the linear model"
 
 
 def _figure(fig, css="figure"):
@@ -187,11 +197,16 @@ def _detail(detail):
            '<h2>Mesh convergence</h2>',
            _table(detail.convergence[0], detail.convergence[1:]).replace('<table>', '<table id="fea-convergence">', 1),
            f'<p class="caption">{_esc(detail.convergence_caption)}</p>']
+    if detail.plastic:
+        out += ['<h2>Elastic-plastic solve: limit load</h2>',
+                _table(detail.plastic[0], detail.plastic[1:]).replace('<table>', '<table id="fea-plastic">', 1),
+                f'<p class="caption">{_esc(detail.plastic_caption)}</p>']
+        out += [_figure(f, "figure contour") for f in detail.plastic_figures]
     if detail.contour:
         out.append(_figure(detail.contour, "figure contour"))
     out += ['<h2>What the FEA shows that the codes do not</h2>',
             '<ul>' + ''.join(f'<li>{_esc(f)}</li>' for f in detail.findings) + '</ul>',
-            '<h2>Limits of the linear model</h2>',
+            f'<h2>{_esc(detail.limits_title)}</h2>',
             '<ul>' + ''.join(f'<li>{_esc(f)}</li>' for f in detail.limits) + '</ul>']
     return out
 
@@ -224,8 +239,44 @@ def _esc(value):
     return escape(str(value), quote=True)
 
 
+SIGNIFICANT_FIGURES = 4  # fleet-ops reporting/WRITING.md section 8: at most 4 significant figures
+_MOST_DIGITS = 12
+
+
+def _significant(value: float, digits: int) -> str:
+    magnitude = math.floor(math.log10(abs(value)))
+    text = f"{value:.{max(digits - 1 - magnitude, 0)}f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return "0" if text in ("-0", "") else text
+
+
+def fmt_number(value, digits: int = SIGNIFICANT_FIGURES) -> str:
+    """Report number style: ``digits`` significant figures, never an exponent, no trailing zeros.
+
+    Whole numbers longer than ``digits`` keep every integer digit (2064417.6987 reads 2064418);
+    integers, text and booleans are shown as they are; ``None`` reads "not established".
+    A value that is not 1 never prints as 1: digits are added until it differs, so a ratio is
+    never rounded onto its limit (1.00004 reads 1.00004, not 1).
+    Values used for verdicts are never rounded: this is display only.
+    """
+    if value is None:
+        return "not established"
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, int) or not math.isfinite(value):
+        return str(value)
+    if value == 0.0:
+        return "0"
+    text = _significant(value, digits)
+    while text == "1" and value != 1.0 and digits < _MOST_DIGITS:
+        digits += 1
+        text = _significant(value, digits)
+    return text
+
+
 def _num(value):
-    return "not established" if value is None else f"{value:.5g}"
+    return fmt_number(value)
 
 
 def _table(headers, rows):
@@ -343,7 +394,10 @@ def _capacity_section(result, chosen, rows, preparation, detail=None):
     out = ['<section class="capacity"><h1>Capacity: codes and FEA side by side</h1>',
            f'<p>{_esc(result["quantity"][:1].upper() + result["quantity"][1:])}. Code values are those of page 1. '
            'An FEA or other value appears only with the evidence that produced it; '
-           'otherwise the row names what is missing.</p>', _side_table(side)]
+           'otherwise the row names what is missing.</p>']
+    if detail and detail.spread_chart:
+        out.append(_figure(detail.spread_chart, "figure contour"))
+    out.append(_side_table(side))
     if detail:
         out += _detail(detail)
     if any(r.kind == FEA and not r.established for r in rows):
@@ -407,7 +461,7 @@ def render_report(result: Mapping[str, Any], *, references=None, fea=None, revis
              '<h2>Inputs</h2><div class="inputs">']
     for a in assessments:
         name = a["name"]
-        value = f'{a["value"]:.3f}' if 'thickness' in name and entry.input_units.get(name) in ('mm', 'in') else str(a["value"])
+        value = f'{a["value"]:.3f}' if 'thickness' in name and entry.input_units.get(name) in ('mm', 'in') else (fmt_number(a["value"]) if isinstance(a["value"], float) else str(a["value"]))
         flag = "UNUSUAL — " if a["unusual"] else ""
         front.append(f'<div class="input {"unusual" if a["unusual"] else ""}">'
                      f'<b>{_esc(name)}: {_esc(value)} {_esc(entry.input_units.get(name, ""))}</b><br>'
@@ -455,9 +509,9 @@ def render_report(result: Mapping[str, Any], *, references=None, fea=None, revis
                      f'<p>Value: {_num(r["value"])} {_esc(result["unit"])}; '
                      f'{_verdict(r["verdict"])}; ratio to chosen: {_num(r["ratio_to_chosen"])}</p>',
                      _table(("Step", "Kind", "Value", "Unit"),
-                            [(k, v["kind"], repr(v["value"]), v["unit"]) for k, v in r["steps"].items()]),
+                            [(k, v["kind"], _num(v["value"]), v["unit"]) for k, v in r["steps"].items()]),
                      _table(("Difference", "Chosen", "This code", "Ratio"),
-                            [(d["step"], repr(d["chosen"]), repr(d["this_code"]), _num(d["ratio"]))
+                            [(d["step"], _num(d["chosen"]), _num(d["this_code"]), _num(d["ratio"]))
                              for d in r["differences"]]),
                      f'<p>Availability: {_esc(r["available"])}; comparable: {_esc(r["comparable"])}; '
                      f'exclusion: {_esc(r["reason"] or "none")}</p>',

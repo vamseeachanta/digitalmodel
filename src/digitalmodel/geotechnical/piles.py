@@ -18,6 +18,7 @@ Implements:
 """
 from dataclasses import dataclass, field
 import math
+import numbers
 from typing import Any
 
 
@@ -84,7 +85,10 @@ class SkinFrictionClayResult:
 
 
 def _finite(name: str, value: float, *, positive: bool = True) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    # NumPy timedelta64 is a numbers.Real; only integer and floating dtypes are numbers here.
+    dtype_kind = getattr(getattr(value, "dtype", None), "kind", "f")
+    if (isinstance(value, bool) or not isinstance(value, numbers.Real)
+            or dtype_kind not in "iuf" or not math.isfinite(value)):
         raise ValueError(f"{name} must be a finite number, got {value!r}")
     if value < 0 or (positive and value == 0):
         raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}, got {value!r}")
@@ -208,21 +212,27 @@ def skin_friction_clay(
         SkinFrictionClayResult with unit friction and alpha factor.
 
     Raises:
-        ValueError: If validate=True and inputs are out of valid range.
+        ValueError: If Su is not finite and >= 0, if sigma_v' is not finite
+            and > 0, or if validate=True and inputs are out of typical range.
+            Su = 0 returns f = 0 only with validate=False; the project's
+            screen starts at 10 kPa.
     """
+    su = _finite("undrained_shear_strength_kpa", undrained_shear_strength_kpa, positive=False)
+    sigma_v = _finite("effective_overburden_kpa", effective_overburden_kpa)
     if validate:
-        validate_pile_inputs(
-            su_kpa=undrained_shear_strength_kpa,
-            sigma_v_kpa=effective_overburden_kpa,
-        )
-    psi = undrained_shear_strength_kpa / effective_overburden_kpa
+        validate_pile_inputs(su_kpa=su, sigma_v_kpa=sigma_v)
+    if su == 0.0:
+        # f = alpha su gives f = 0 at su = 0. Alpha = 1.0 is the limiting
+        # convention (alpha -> cap as psi -> 0), not a value the standard states.
+        return SkinFrictionClayResult(unit_friction_kpa=0.0, alpha=1.0)
+    psi = su / sigma_v
     if psi <= 1.0:
         alpha = 0.5 * psi ** (-0.5)
     else:
         alpha = 0.5 * psi ** (-0.25)
     alpha = min(alpha, 1.0)
 
-    unit_friction = alpha * undrained_shear_strength_kpa
+    unit_friction = alpha * su
     return SkinFrictionClayResult(
         unit_friction_kpa=unit_friction,
         alpha=alpha,
