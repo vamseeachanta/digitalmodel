@@ -230,13 +230,13 @@ class OrcaWaveOrchestrator:
         logger.info(f"Executing: {batch_script}")
         
         try:
-            # Pass configuration file as argument
+            # Pass configuration file as argument; no shell, so the path
+            # is one argument and is never parsed as shell syntax.
             result = subprocess.run(
                 [str(batch_script), str(self.config_path)],
                 cwd=str(self.scripts_dir),
                 capture_output=True,
                 text=True,
-                shell=True
             )
             
             if result.returncode != 0:
