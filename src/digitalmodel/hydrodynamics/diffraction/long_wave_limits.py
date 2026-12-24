@@ -27,6 +27,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+import numpy as np
+
 __all__ = ["LongWaveCheck", "dynamic_amplification", "expected_rao", "judge", "wavenumber"]
 
 _TRANSLATIONS = ("surge", "sway", "heave")
@@ -37,7 +39,11 @@ def wavenumber(omega: float, depth: float, gravity: float = 9.80665) -> float:
     """Wavenumber k (rad/m) from the linear dispersion relation w^2 = g k tanh(k h).
 
     ``depth`` may be ``math.inf`` for deep water. Solved by Newton iteration to machine precision.
+    A ``bool`` or ``numpy.bool_`` input raises ValueError (#6393).
     """
+    for name, value in (("omega", omega), ("depth", depth), ("gravity", gravity)):
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
     if not (math.isfinite(omega) and omega > 0.0):
         raise ValueError(f"frequency must be finite and positive, got {omega!r}")
     if not (depth > 0.0) or math.isnan(depth):
