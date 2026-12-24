@@ -175,7 +175,7 @@ class TestSeabedPressure:
     def test_negative_gauge_surface_pressure_allowed(self):
         # A negative gauge surface pressure is physically meaningful.
         got = seabed_pressure(1025.0, 100.0, surface_pressure=-5000.0)
-        assert got == pytest.approx(-5000.0 + 1025.0 * 9.81 * 100.0, rel=1e-12)
+        assert got == pytest.approx(-5000.0 + 1025.0 * 9.80665 * 100.0, rel=1e-12)
 
     def test_numpy_integer_surface_pressure_accepted(self):
         got = seabed_pressure(1025.0, 1000.0, np.int32(101325), gravity=9.80665)
@@ -187,13 +187,13 @@ class TestSeabedPressure:
             warnings.simplefilter("error")
             got = seabed_pressure(1025.0, 100.0, surface)
         np.testing.assert_allclose(
-            np.asarray(got, dtype=float), [1_005_525.0, 1_106_850.0], rtol=1e-12
+            np.asarray(got, dtype=float), [1_005_181.625, 1_106_506.625], rtol=1e-12
         )
 
     def test_array_surface_pressure_kept_elementwise(self):
         got = seabed_pressure(1025.0, 100.0, np.array([0.0, 101325.0]))
         np.testing.assert_allclose(
-            got, np.array([0.0, 101325.0]) + 1025.0 * 9.81 * 100.0, rtol=1e-12
+            got, np.array([0.0, 101325.0]) + 1025.0 * 9.80665 * 100.0, rtol=1e-12
         )
 
 

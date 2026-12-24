@@ -36,7 +36,6 @@ KNOWN_GAPS: dict[str, str] = {
         "#6027: depth factor caps k at 1 for D/B > 1; Hansen uses arctan(D/B), q_ult +2.5 %",
     "mudmat-undrained-deep-embedment-D-over-B-2":
         "#6027: dc = 1.4 instead of 1 + 0.4 arctan(2) = 1.4429",
-    "seabed-pressure-nan-surface-refused": "#6029: surface pressure is not validated",
     "seabed-ppg-to-kg-m3-exact-definition":
         "#6147: PPG_TO_KG_M3 = 119.826426627972, exact 119.826427316897 (rel -5.75e-9)",
 }
