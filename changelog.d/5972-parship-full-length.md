@@ -1,0 +1,1 @@
+- Fixed PARSHIP passing-ship forces when the passing ship length is not a multiple of 50 ft: the legacy integer arithmetic gave uneven stations and a rounded-down Simpson step, an error with no fixed size or sign (for example surge 9.3 % low at 499 ft, sway 2.9 % high at 649 ft). The passing hull now uses 50 equal intervals over its exact length (#5972).
