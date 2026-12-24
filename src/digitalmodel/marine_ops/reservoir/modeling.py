@@ -150,7 +150,9 @@ class MaterialBalance:
         # A missing rate (None) becomes NaN, so its cumulative is NaN, not an error.
         for column in ('oil_rate', 'gas_rate', 'water_rate'):
             df[column] = pd.to_numeric(df[column], errors='coerce').astype(float)
-        df['days'] = (df['date'] - df['date'].iloc[0]).dt.days
+        # Elapsed days with the fraction kept (seconds / 86,400): .dt.days
+        # would truncate a 36-hour history to 1 day.
+        df['days'] = (df['date'] - df['date'].iloc[0]).dt.total_seconds() / 86400.0
         
         # Calculate cumulative production using trapezoidal rule
         cum_oil = _trapezoid(df['oil_rate'], df['days'])
@@ -176,8 +178,9 @@ class MaterialBalance:
 
         Above the bubble point the produced gas is the gas dissolved in the
         produced oil (Rp = Rs), so its term (Rp - Rs) Bg is zero and Bo already
-        carries it. Produced gas above Np Rs means free gas, which this balance
-        does not cover: no estimate is made. Produced gas below Np Rs is taken
+        carries it. Produced gas above Np Rs at any production record (both
+        cumulated to that record) means free gas, which this balance does not
+        cover: no estimate is made. Produced gas below Np Rs is taken
         as incomplete gas reporting (for example unmetered or flared gas): the
         estimate does not use Gp, so it rests on the assumed undersaturated
         phase behaviour, not on the gas data.
@@ -193,6 +196,7 @@ class MaterialBalance:
         round-off when Sg is derived as 1 - Sw - So). Only one well is
         supported: the cumulatives are a single trapezoid over all records,
         so production from more than one well ID gives no estimate.
+        Elapsed time keeps fractions of a day (seconds / 86,400).
         Produced water needs Bw. Without a supported withdrawal the method
         warns and ``ooip_estimate`` is None.
 
@@ -340,16 +344,40 @@ class MaterialBalance:
             return reason
         if gas > 0.0:
             rs = float(self.reservoir.fluids.solution_gor)
-            produced_scf = gas * 1000.0
             if not np.isfinite(rs) or rs < 0.0:
                 return f"gas was produced but solution_gor is {rs}"
-            if produced_scf > oil * rs * (1.0 + 1e-9):
-                return (f"produced gas {produced_scf:.6g} scf exceeds the solution "
-                        f"gas Np Rs = {oil * rs:.6g} scf; free gas is outside the "
-                        f"undersaturated balance")
+            # Check Gp <= Np Rs at every record, not only at the end: a later
+            # low gas rate can hide an earlier excess in the final totals.
+            dates, cum_oil, cum_gas = self._running_cumulatives()
+            excess = cum_gas * 1000.0 > cum_oil * rs * (1.0 + 1e-9)
+            if np.any(excess):
+                k = int(np.argmax(excess))
+                return (f"produced gas {cum_gas[k] * 1000.0:.6g} scf by "
+                        f"{dates[k]:%Y-%m-%d %H:%M} exceeds the solution gas "
+                        f"Np Rs = {cum_oil[k] * rs:.6g} scf; free gas is outside "
+                        f"the undersaturated balance")
         if water > 0.0 and water_fvf is None:
             return "water was produced; needs water_fvf (Bw)"
         return None
+
+    def _running_cumulatives(self) -> Tuple[List[datetime], np.ndarray, np.ndarray]:
+        """Return record dates and the cumulative oil (STB) and gas (Mscf) at each.
+
+        Same trapezoids and elapsed days as ``calculate_cumulative_production``.
+        """
+        records = sorted(self.production_history, key=lambda r: r.date)
+        dates = [r.date for r in records]
+        days = np.array([(d - dates[0]).total_seconds() / 86400.0 for d in dates])
+        oil = pd.to_numeric(pd.Series([r.oil_rate for r in records]),
+                            errors='coerce').to_numpy(dtype=float)
+        gas = pd.to_numeric(pd.Series([r.gas_rate for r in records]),
+                            errors='coerce').to_numpy(dtype=float)
+
+        def running(rate: np.ndarray) -> np.ndarray:
+            steps = np.diff(days) * (rate[1:] + rate[:-1]) / 2.0
+            return np.concatenate(([0.0], np.cumsum(steps)))
+
+        return dates, running(oil), running(gas)
 
     @staticmethod
     def _cumulative_value(value: Union[float, np.ndarray]) -> float:

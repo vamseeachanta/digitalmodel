@@ -645,9 +645,55 @@ class TestTankMaterialBalanceHavlenaOdeh:
         result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
         assert result['ooip_estimate'] == pytest.approx(11201281.984043334, rel=1e-6)
 
+    def test_earlier_gas_excess_withholds_estimate(self):
+        # The second reader's case: every pressure clears pb = 4,500 psi. By
+        # day 50 Gp = 600 x 50 x 1,000 = 30e6 scf > Np Rs = 50,000 x 500 =
+        # 25e6 scf; the next 50 days add (600 + 200) / 2 x 50 x 1,000 = 20e6,
+        # so the final Gp = 50e6 = Np Rs hides the excess.
+        mb = self._mid_pressure_case(4550.0, mid_gas_rate=600.0, end_gas_rate=200.0)
+        with pytest.warns(UserWarning, match="2024-02-20"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_gas'] == pytest.approx(50000.0)
+        assert result['ooip_estimate'] is None
+
+    def test_earlier_gas_shortfall_keeps_estimate(self):
+        # Control: 400 then 600 Mscf/d. Day 50: Gp = (400 + 400) / 2 x 50 x
+        # 1,000 = 20e6 <= 25e6 scf; day 100: 20e6 + (400 + 600) / 2 x 50 x
+        # 1,000 = 45e6 <= 50e6 scf. N stays 11,201,281.98 STB.
+        mb = self._mid_pressure_case(4550.0, mid_gas_rate=400.0, end_gas_rate=600.0)
+        mb.production_history[0].gas_rate = 400.0
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_gas'] == pytest.approx(45000.0)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    def test_fractional_day_history_is_not_truncated(self):
+        # The second reader's case: 1,000 STB/d for 36 hours. Np = 1,500 STB,
+        # F = 1,500 x 1.52 = 2,280 rb, N = 2,280 / 0.0135698753246753 =
+        # 168,019.23 STB (truncating to 1 day gave 1,000 STB, 112,012.82 STB).
+        mb = self._mb(Np=1500.0, days=1.5)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_oil'] == pytest.approx(1500.0)
+        assert result['ooip_estimate'] == pytest.approx(168019.22976065, rel=1e-6)
+
+    def test_fractional_day_gas_check_uses_same_time(self):
+        # 36 hours at Rs = 500 and 500 Mscf/d: Gp = 750 Mscf = 750,000 scf =
+        # Np Rs = 1,500 x 500, so no excess and N = 168,019.23 STB.
+        mb = self._mb(Np=1500.0, days=1.5, gas_rate=500.0)
+        mb.reservoir.fluids.solution_gor = 500.0
+        mb.production_history[1].gas_rate = np.int32(500)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_gas'] == pytest.approx(750.0)
+        assert result['ooip_estimate'] == pytest.approx(168019.22976065, rel=1e-6)
+
     def test_two_wells_withhold_estimate(self):
         # The second reader's case: W1 and W2 each give 100,000 STB, so the
-        # tank N is 304,000 / 0.0135698753 = 22,402,563.97 STB; the single
+        # tank N is 304,000 / 0.0135698753246753 = 22,402,563.97 STB; the single
         # trapezoid would give half. Not supported, so no estimate.
         mb = self._mb()
         mb.add_production_data([ProductionData("W2", r.date, 1000.0)
