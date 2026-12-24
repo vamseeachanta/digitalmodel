@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "8f44925a9f08fcdbcc3840c87b315735c93cc1f97350d14641a1ece4753a1ad4",
-    "changes.json": "0699142931a7f4686b9a226ee2d0ce4d21e36aebb7df315bf162c73fb74c39e1",
-    "index.html": "6557a8ca871ed1d15c7e2dc324a584d59824a0e77ef9bf92af3e428237407a6c",
+    "changes.json": "d87e3d5d2002e79d5922cf4e2188f033edc9f0308785875b632a26160a289599",
+    "index.html": "3e01545d19a77316d99c4786d3fa91b303c849c00da58af755a3777763bf93df",
     "results.json": "fb3b178633e87e6c387e9599483cc54546d907818867c75b6068109682e60752"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -11,7 +11,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_well_tubulars_module_report.py": "a5091bcab99c9ad3fab57b220f1ac3a72eac6ca6081e0f9ebf430ba9daed1468",
+    "scripts/reports/build_well_tubulars_module_report.py": "bf8e9614d61e183ddd7e78c429f6e6b36f883aba354971adf64732c8528c683b",
     "src/digitalmodel/well/tubulars/__init__.py": "04cf3a9f7dc7e523bcd3b91b56777bd06f4053037192416c4e8872e1f858976f",
     "src/digitalmodel/well/tubulars/api_5c3_collapse.py": "f425b5fb7ea8b0d0a8c4fa8c17df2719b87574165e7c6e0d1499f711bcf614a4",
     "src/digitalmodel/well/tubulars/casing.py": "5fd50886951d3b80476b083df7aad30a57974de5213ee22980ede763d0bdb826",

@@ -20,9 +20,6 @@ CHANGES = [{
 }, {
     "revision": "B", "date": "2026-12-20",
     "change": "A design factor shown beside its minimum (Table 4 and the summary) now carries the digits that separate it from that minimum, so a factor of 1.0996 against 1.10 reads 1.0996, not 1.100, beside a failed check (PRO-122). No calculated number or pass result changed, and every design factor of this example reads as in revision A.",
-}, {
-    "revision": "C", "date": "2026-12-23",
-    "change": "The inventory in section 4 and the source hashes now include api_5c3_collapse.py, added to the package after revision B, with every symbol marked NOT_EVALUATED; design_envelope.py now cites ISO/TR 10400:2007. No calculated number or pass result changed.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
