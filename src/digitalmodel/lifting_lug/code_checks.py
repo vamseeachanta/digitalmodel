@@ -25,6 +25,7 @@ plate below the hole. Both codes require them.
 from __future__ import annotations
 
 import math
+import numbers
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
@@ -228,8 +229,10 @@ def dnv_273_load_factors(
     design = constant if gross_mass_t >= 50.0 else 1.4 + slope * math.sqrt(50.0 / gross_mass_t)
     factors = [LoadFactor("design", design, f"DNV 2.7-3 (2011-05) Table 3-4, {operational_class}")]
     clause = "DNV 2.7-3 (2011-05) 3.5.4"
-    if type(legs) is not int or legs not in (1, 2, 3, 4):
+    if isinstance(legs, bool) or not isinstance(legs, numbers.Integral) \
+            or legs not in (1, 2, 3, 4):
         raise ValueError("num_slings must be an integer from 1 to 4")
+    legs = int(legs)
     if legs == 1:
         if any(value is not None for value in (most_loaded_share, sling_angle_deg)) \
                 or skew_factor not in (None, 1.0):
@@ -333,7 +336,8 @@ def _result(name: str, demand: float, limit: float, utilization: float, clause: 
 
 
 def _positive(value: float, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+    # numbers.Real covers NumPy integers and floats; bool and numpy.bool_ are refused.
+    if isinstance(value, bool) or not isinstance(value, numbers.Real) \
             or not math.isfinite(value) or value <= 0.0:
         raise ValueError(f"{name} must be finite and positive")
     return float(value)

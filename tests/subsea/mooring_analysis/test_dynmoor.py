@@ -42,6 +42,7 @@ port computes in float64:
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.mooring_analysis.dynmoor import (
@@ -51,6 +52,7 @@ from digitalmodel.subsea.mooring_analysis.dynmoor import (
     Fender,
     NonlinearSpring,
     WindArea,
+    WindLoadModel,
     _stretc,
     _sub,
     anchor_holding_power,
@@ -1023,6 +1025,31 @@ class TestFendersAndWind:
         assert fy == pytest.approx(-0.0338 * 8000.0 * 250.0)
         assert mz == pytest.approx(-0.0338 * 8000.0 * 50.0 * 250.0)
 
+    @pytest.mark.parametrize(
+        ("direction", "yaw", "name"),
+        [
+            (float("nan"), 0.0, "wind_direction_deg"),
+            (90.0, float("nan"), "yaw_rad"),
+            (float("inf"), 0.0, "wind_direction_deg"),
+            (90.0, float("-inf"), "yaw_rad"),
+            (np.float64("nan"), np.int32(0), "wind_direction_deg"),
+        ],
+    )
+    def test_static_wind_force_refuses_non_finite_angles(self, direction, yaw, name):
+        # issue #5975: a NaN direction or yaw returned (nan, nan, nan);
+        # infinity raised a bare "math domain error" from math.cos
+
+        model = WindLoadModel(67.6, 270.4, 13520.0)
+        with pytest.raises(ValueError, match=name):
+            static_wind_force(model, 50.0, direction, yaw)
+
+    def test_static_wind_force_accepts_numpy_integer_angles(self):
+        model = WindLoadModel(67.6, 270.4, 13520.0)
+        fx, fy, mz = static_wind_force(model, np.int32(50), np.int32(90), np.int32(0))
+        assert fx == pytest.approx(0.0, abs=1e-6)
+        assert fy == pytest.approx(-270.4 * 250.0)
+        assert mz == pytest.approx(-13520.0 * 250.0)
+
 
 class TestPassingShipBehaviour:
     def test_parship_zero_stagger_symmetry(self):
@@ -1044,11 +1071,43 @@ class TestPassingShipBehaviour:
         assert f2.sway_lb == pytest.approx(4.0 * f1.sway_lb, rel=1e-12)
         assert f2.surge_lb == pytest.approx(4.0 * f1.surge_lb, rel=1e-12)
 
-    def test_parship_integer_length_quirk(self):
-        # legacy implicit-INTEGER L2 truncates the passing ship length
+    @pytest.mark.parametrize(
+        "length2, surge, sway, yaw",
+        [
+            # issue 5972: independent quadrature of Wang (1975) double
+            # integrals, benchmarks/moored_vessel_loads/reference_wang.py
+            (699.0, 36713.0, 3946.0, 7.633e6),
+            (725.0, 36955.0, 5884.0, 7.676e6),
+        ],
+    )
+    def test_parship_full_passer_length(self, length2, surge, sway, yaw):
+        # Simpson step L2/NT must span the whole passer (no integer division)
+        f = parship_forces(600.0, length2, 250.0, 50.0, 300.0, 10.0, 4000.0, 4000.0)
+        assert f.surge_lb == pytest.approx(surge, rel=2e-4)
+        assert f.sway_lb == pytest.approx(sway, rel=2e-4)
+        assert f.yaw_lb_ft == pytest.approx(yaw, rel=2e-4)
+
+    def test_parship_fractional_length_is_continuous(self):
+        # a fractional passer length is no longer truncated to a whole foot
         a = parship_forces(600.0, 650.0, 300.0, 50.0, 150.0, 10.0, 3000.0, 3200.0)
-        b = parship_forces(600.0, 650.9, 300.0, 50.0, 150.0, 10.0, 3000.0, 3200.0)
-        assert a == b
+        b = parship_forces(600.0, 650.5, 300.0, 50.0, 150.0, 10.0, 3000.0, 3200.0)
+        c = parship_forces(600.0, 651.0, 300.0, 50.0, 150.0, 10.0, 3000.0, 3200.0)
+        assert a != b != c
+        assert min(a.sway_lb, c.sway_lb) < b.sway_lb < max(a.sway_lb, c.sway_lb)
+        assert abs(c.surge_lb - a.surge_lb) < 0.01 * abs(a.surge_lb)
+
+    def test_parship_numpy_int_and_nan_lengths(self):
+        import numpy as np
+
+        ref = parship_forces(600.0, 699.0, 250.0, 50.0, 300.0, 10.0, 4000.0, 4000.0)
+        got = parship_forces(
+            np.int32(600), np.int32(699), np.int32(250), np.int64(50),
+            np.int32(300), np.int32(10), np.int32(4000), np.int32(4000),
+        )
+        assert got.surge_lb == pytest.approx(ref.surge_lb, rel=1e-12)
+        assert got.yaw_lb_ft == pytest.approx(ref.yaw_lb_ft, rel=1e-12)
+        with pytest.raises(ValueError, match="passing_length_ft"):
+            parship_forces(600.0, float("nan"), 250.0, 50.0, 300.0, 10.0, 4000.0, 4000.0)
 
     def test_pership_outside_window_is_zero(self):
         f = pership_forces(
