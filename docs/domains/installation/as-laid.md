@@ -77,6 +77,39 @@ connects `touchdown_state` to `screen_as_laid` without changing those APIs.
 | `free_span/span_allowable_length.py`, `span_rectification.py` | `SpanAllowableLength.limits`, `design_rectification` | Span limits and intermediate support spacing |
 | `free_span/wave_velocity.py`, `free_span/weibull_current.py`, `free_span/jumper_modes.py` | `compute_wave_velocity`, `fit_weibull_current`, `jumper_assessment` | Wave and current inputs, external modes |
 
+## Independent comparator: a beam with bending stiffness
+
+No measured as-laid profile could be used. The publishers of public S-lay
+records were not reachable when this check was written, so a measured
+comparison is not established. The comparator is an independently solved
+profile instead. `installation/pipelay/ils/model.py` `SlayModel` solves the
+same lay as a large-rotation beam with EI, continuous stinger contact and an
+elastic seabed (10 MN/m²). It is a different estimator from the natural
+catenary in `touchdown_state`, not the same formula evaluated twice. The case
+is the hand check above, with 540 kN at the firing line
+([tests](../../../tests/installation/test_as_laid_comparator.py)).
+
+| Quantity | Natural catenary (`touchdown_state`) | Beam, steel EI 27.347 MN m² | Beam, EI / 100 |
+|---|---:|---:|---:|
+| Horizontal tension at the seabed (kN) | 400.000 | 400.028 | 402.416 |
+| Peak sagbend curvature (m⁻¹) | 0.0025000 | 0.0024663 | 0.0024842 |
+| Difference from the catenary | | −1.35 % | −0.63 % |
+| Lift-off angle on the stinger (°) | 36.870 | 34.878 | 36.388 |
+
+Table: natural catenary against the beam solution for the hand-check lay.
+
+The beam keeps the horizontal tension to 0.007 %. Bending stiffness spreads
+the sagbend over the bending length λ = √(EI/H) = 8.27 m, so the peak
+curvature is 1.35 % below 1/a, which is less than λ/a = 2.07 %. The pipe
+also leaves the stinger 2.0° earlier. With EI divided by 100 both
+differences shrink, so the two solutions share the EI → 0 limit. The
+catenary curvature, which the retained-curvature input scales, is therefore
+1.35 % above the stiffened value for this pipe. Whether the larger value
+governs upheaval is not established, because unloading is not modelled. In the retained case
+(fraction 0.2), the beam curvature gives 0.00049326 m⁻¹ in place of
+0.0005 m⁻¹. The adverse crest uplift then falls from 57.205 to 56.435 N/m
+(114.411 kN × curvature). The force terms do not change.
+
 ## Hand checks
 
 All dimensions, loads, material values and retention fractions below define

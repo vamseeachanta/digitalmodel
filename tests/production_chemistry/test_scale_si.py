@@ -299,3 +299,110 @@ def test_mix_brines_linear_concentrations_and_h_ion_mixing():
 def test_mixing_fraction_out_of_range_rejected():
     with pytest.raises(ValueError, match="fraction_b"):
         mix_brines(formation_water(), seawater(), 1.5)
+
+
+# ---------------------------------------------------------------------------
+# Barite pK_cond vs the USGS PHREEQC databases (issue #6046)
+# ---------------------------------------------------------------------------
+
+# Expected pK_cond for a trace brine (I ~ 8e-6 mol/L, 1 atm): the mean of the
+# barite log K in wateq4f.dat, phreeqc.dat and llnl.dat, minus 0.012 for the
+# trace activity correction.  Values only (Parkhurst and Appelo 2013).
+_BARITE_PK_EXPECTED = [(25.0, 9.944), (60.0, 9.605), (100.0, 9.511), (150.0, 9.719)]
+
+
+def _trace_barite_brine() -> BrineComposition:
+    """2e-6 mol/L Ba and SO4 only: I = 8e-6 mol/L (pH set for calcite)."""
+    return BrineComposition(
+        ba=2e-6 * 137.327 * 1000.0, so4=2e-6 * 96.06 * 1000.0, ph=7.0
+    )
+
+
+@pytest.mark.parametrize("t_c, expected", _BARITE_PK_EXPECTED)
+def test_barite_pk_cond_matches_usgs_databases(t_c, expected):
+    """data-anchored: default barite pK_cond within 0.05 log units of the
+    USGS database mean from 25 to 150 degC."""
+    brine = _trace_barite_brine()
+    assert brine.ionic_strength() == pytest.approx(8e-6, rel=1e-9)
+    res = saturation_indices(brine, t_c * 1.8 + 32.0, 14.7)["barite"]
+    assert res.pk_cond == pytest.approx(expected, abs=0.05)
+
+
+def test_barite_solubility_maximum_near_100c():
+    """data-anchored: barite pKsp has its minimum near 100 degC and rises
+    again by 150 degC, as in all three USGS databases."""
+    brine = _trace_barite_brine()
+    pk = {
+        t_c: saturation_indices(brine, t_c * 1.8 + 32.0, 14.7)["barite"].pk_cond
+        for t_c in (60.0, 100.0, 150.0)
+    }
+    assert pk[100.0] < pk[60.0]
+    assert pk[100.0] < pk[150.0]
+    assert pk[150.0] - pk[100.0] == pytest.approx(0.208, abs=0.05)
+
+
+def test_barite_unusual_inputs():
+    """NaN temperature is refused (#6049); NumPy int32 temperature equals the
+    float result; a brine with no barium at all gives SI NaN, not an error."""
+    np = pytest.importorskip("numpy")
+    brine = _trace_barite_brine()
+    with pytest.raises(ValueError, match="t_f"):
+        saturation_indices(brine, float("nan"), 14.7)
+    as_int = saturation_indices(brine, np.int32(212), 14.7)["barite"].pk_cond
+    as_float = saturation_indices(brine, 212.0, 14.7)["barite"].pk_cond
+    assert as_int == pytest.approx(as_float, abs=1e-12)
+    no_ba = BrineComposition(so4=2_700.0, ph=7.0)
+    assert math.isnan(saturation_indices(no_ba, 212.0, 14.7)["barite"].si)
+
+
+# ---------------------------------------------------------------------------
+# Non-finite inputs are refused, not passed through as SI = NaN (#6049)
+# ---------------------------------------------------------------------------
+
+NAN = float("nan")
+INF = float("inf")
+
+
+@pytest.mark.parametrize("bad", [NAN, INF, -INF])
+def test_non_finite_temperature_refused(bad):
+    with pytest.raises(ValueError, match="t_f"):
+        saturation_indices(formation_water(), bad, 14.7)
+
+
+@pytest.mark.parametrize("bad", [NAN, INF, 0.0, -1.0])
+def test_non_finite_or_non_positive_pressure_refused(bad):
+    with pytest.raises(ValueError, match="p_psia"):
+        saturation_indices(formation_water(), 150.0, bad)
+
+
+@pytest.mark.parametrize("bad", [NAN, INF])
+def test_non_finite_ph_refused(bad):
+    with pytest.raises(ValueError, match="ph"):
+        BrineComposition(ca=1_000.0, hco3=500.0, ph=bad)
+
+
+@pytest.mark.parametrize("ion", ["na", "ca", "ba", "cl", "so4", "hco3"])
+def test_nan_ion_refused(ion):
+    with pytest.raises(ValueError, match=ion):
+        BrineComposition(**{ion: NAN})
+
+
+@pytest.mark.parametrize("field_name", ["tds", "co2_mole_fraction_gas"])
+def test_nan_tds_and_co2_fraction_refused(field_name):
+    with pytest.raises(ValueError, match=field_name):
+        BrineComposition(ca=1_000.0, **{field_name: NAN})
+
+
+def test_si_profile_nan_step_refused():
+    with pytest.raises(ValueError, match="t_f"):
+        si_profile(formation_water(), [(200.0, 3_000.0), (NAN, 500.0)])
+
+
+def test_numpy_integer_inputs_still_accepted():
+    """NumPy int32 / int64 inputs pass validation and match float inputs."""
+    np = pytest.importorskip("numpy")
+    as_np = BrineComposition(ca=np.int32(1_000), hco3=np.int64(500), ph=np.int32(7))
+    as_py = BrineComposition(ca=1_000.0, hco3=500.0, ph=7.0)
+    si_np = saturation_indices(as_np, np.int32(150), np.int64(1_000))["calcite"].si
+    si_py = saturation_indices(as_py, 150.0, 1_000.0)["calcite"].si
+    assert si_np == pytest.approx(si_py, abs=1e-12)

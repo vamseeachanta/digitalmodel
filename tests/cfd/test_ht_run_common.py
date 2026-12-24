@@ -4,6 +4,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 COMMON = Path(__file__).resolve().parents[2] / "docs/domains/cfd/runs/common"
@@ -38,6 +39,26 @@ def test_other_triplets_are_not_called_converged(f, state):
     assert u["state"] == state
     assert (u["U_fine_pct"] is None) == (state == "divergent")
 
+
+
+@pytest.mark.parametrize("f", [[1.0, 1.0, 1.1], [1.0, 1.0, 0.9], [2, 2, 3]])
+def test_equal_coarse_pair_with_moving_fine_grid_claims_no_uncertainty(f):
+    # e32 = 0 with e21 != 0: R = e21/e32 is undefined (#5970), so no uncertainty is claimed.
+    u = load("study").uncertainty([4, 2, 1], f)
+    assert u["state"] == "undefined"
+    assert u["U_fine_pct"] is None
+
+
+@pytest.mark.parametrize("f", [[1.0, 1.0, 1.0], [np.int32(3)] * 3, np.array([2.5, 2.5, 2.5])])
+def test_three_equal_values_give_zero_uncertainty(f):
+    u = load("study").uncertainty([4, 2, 1], f)
+    assert u["state"] == "no change"
+    assert u["U_fine_pct"] == 0.0
+
+
+def test_nan_value_claims_no_uncertainty():
+    u = load("study").uncertainty([4, 2, 1], [1.0, 1.0, float("nan")])
+    assert u["U_fine_pct"] is None
 
 def test_patterns_are_quoted_and_lattice_has_every_outer_face(tmp_path):
     of = load("ofcase")
