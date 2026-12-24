@@ -81,9 +81,11 @@ def dnv_collapse_pressure(
     and elastic-property defaults are assumed, based on previous experience;
     they are not qualified project inputs. ``f_0`` is used as given,
     including zero; the 0.005 floor (Eq. 5.14) is applied by
-    ``dnv_external_collapse_check``. The clause, equation and table numbers
-    above and below are checked against the official October 2013 PDF
-    (rules.dnv.com). This function alone leaves compliance with
+    ``dnv_external_collapse_check``. The DNV-OS-F101 clause, equation and
+    table numbers above and below are checked against the official October
+    2013 PDF (rules.dnv.com); the EPRG and TU Delft equation numbers are
+    not part of that check.
+    This function alone leaves compliance with
     DNV-ST-F101 (2021), System collapse, NOT_EVALUATED.
 
     Solved numerically from the cubic interaction equation (Sec. 5 D402,
@@ -204,10 +206,13 @@ def dnv_external_collapse_check(
     ``alpha_fab`` goes to :func:`dnv_collapse_pressure` (p_p, Sec. 5 D402,
     Eq. 5.13; before #6383 the check always used 1.0). Sec. 5 C307,
     Table 5-5 maximum values: 1.00 seamless, 0.93 UO, TRB and ERW, 0.85 UOE.
-    Table 5-5 has no row for HFW or SAW (SAWL, SAWH) pipe; the value for
-    those, and any value raised by documented heat treatment or cold sizing
-    (C307), is the user's choice. It is used as supplied, so
-    ``fabrication_factor`` stays in ``not_evaluated``.
+    Table 5-5 rows are forming routes. By Sec. 7 A401, HFW pipe is
+    electric-resistance welded, so the ERW row (0.93) applies. SAWL pipe
+    takes the row of its forming route (UO or TRB 0.93, UOE 0.85). SAWH is
+    not named. For SAWH, and for a factor raised by documented heat treatment
+    or external cold sizing (C307), the user supplies and documents the
+    value. It is used as supplied and not checked against the forming route,
+    so ``fabrication_factor`` stays in ``not_evaluated``.
 
     Args:
         depth:         Water depth [m].

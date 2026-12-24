@@ -11,7 +11,8 @@ basis. Combined loading also accepts explicit elastic properties. A passing
 | Revision | Date | What changed and why |
 | --- | --- | --- |
 | 0 | 2026-10-21 | Document explicit collapse inputs, assessment limits and an independent arithmetic example to distinguish numerical results from design qualification. |
-| 1 | 2026-12-22 | #5792: `pp` uses f_y = (SMYS - f_y,temp) alpha_U and alpha_fab (DNV-OS-F101, October 2013, Eqs. 5.4 and 5.12); the external check drops gamma_inc and uses the other-limit-states gamma_SC row (Eq. 5.10). The worked example sets SMYS = 350/0.96 so f_y stays 350 MPa. |
+| 1 | 2026-12-22 | #5792: `pp` uses f_y = (SMYS - f_y,temp) alpha_U and alpha_fab (DNV-OS-F101, October 2013, Eqs. 5.4 and 5.12, corrected in revision 2: p_p is Eq. 5.13); the external check drops gamma_inc and uses the other-limit-states gamma_SC row (Eq. 5.10). The worked example sets SMYS = 350/0.96 so f_y stays 350 MPa. |
+| 2 | 2026-12-24 | Follow-up to #6541: `pp` and alpha_fab cite Eq. 5.13 (Eq. 5.12 is `pel`); the DNV-OS-F101 clause, equation and table numbers on this page are checked against the official October 2013 PDF. Table 5-5 rows are forming routes: HFW takes the ERW row (0.93) and SAWL the row of its forming route (UO or TRB 0.93, UOE 0.85), by Sec. 7 A401; SAWH is not named. No computed value changes. |
 
 ## Method and sources
 
@@ -34,8 +35,12 @@ pp  = 2 f_y alpha_fab t/D,   f_y = (SMYS - f_y,temp) alpha_U,  alpha_U = 0.96
 2013) model, Sec. 5 C302, Eq. 5.4, with the material strength factor 0.96
 (Table 5-4); `pel` is Eq. 5.12 and `pp` is Eq. 5.13 (Sec. 5 D402, cubic
 Eq. 5.11, criterion D401 Eq. 5.10). The temperature derating defaults to zero
-and alpha_fab to 1 (#5792); Table 5-5 gives the maximum alpha_fab. Before #5792
-`pp` used SMYS. These clause, equation and table numbers are checked against the
+and alpha_fab to 1 (#5792); Table 5-5 gives the maximum alpha_fab by forming
+route (seamless 1.00; UO, TRB and ERW 0.93; UOE 0.85). HFW pipe is
+electric-resistance welded (Sec. 7 A401) and takes the ERW row; SAWL pipe takes
+the row of its forming route. For SAWH, which the table does not name, the user
+supplies and documents the value. alpha_fab is used as supplied. Before #5792
+`pp` used SMYS. These DNV-OS-F101 clause, equation and table numbers are checked against the
 official October 2013 PDF (rules.dnv.com). Zero elevation correction remains
 assumed. `dnv_external_collapse_check` raises an
 ovality below 0.005 to 0.005, and the sizing workflow checks collapse on the

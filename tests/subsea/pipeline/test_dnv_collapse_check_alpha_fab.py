@@ -122,5 +122,34 @@ def test_docstrings_cite_eq_5_13_for_p_p():
         assert "assumed pending verification" not in doc
 
 
-def test_check_docstring_states_table_5_5_has_no_hfw_or_saw_row():
-    assert "Table 5-5 has no row for HFW or SAW" in _doc(dnv_external_collapse_check)
+def test_check_docstring_maps_hfw_and_saw_to_table_5_5_rows():
+    # Official DNV-OS-F101 (October 2013) PDF, rules.dnv.com. Table 5-5 rows
+    # are forming routes: "Seamless 1.00 / UO & TRB & ERW 0.93 / UOE 0.85".
+    # Sec. 7 A401: HFW pipe is welded "by electric-resistance welding", so it
+    # takes the ERW row; SAWL pipe takes the row of its forming route (UO, TRB
+    # or UOE); SAWH is not named. C307 allows a documented increase.
+    doc = _doc(dnv_external_collapse_check)
+    assert "Table 5-5 rows are forming routes" in doc
+    assert "HFW pipe is electric-resistance welded, so the ERW row (0.93) applies" in doc
+    assert "SAWL pipe takes the row of its forming route (UO or TRB 0.93, UOE 0.85)" in doc
+    assert "SAWH is not named" in doc
+    assert "Sec. 7 A401" in doc
+    assert "Table 5-5 has no row for HFW" not in doc
+    assert "is the user's choice" not in doc
+
+
+def test_uoe_factor_fails_where_seamless_default_would_pass():
+    # Review repro: D 0.3239 m, t 0.0159 m, X65 (SMYS 450 MPa), normal class.
+    # f_y = 450 * 0.96 = 432 MPa; p_el = 2*207000*(0.0159/0.3239)^3/0.91
+    # = 53.81675 MPa; p_p = 2*432*0.0159/0.3239 = 42.41309 MPa; p_c (cubic,
+    # f_0 0.005) = 36.29466 MPa; limit p_c/(1.15*1.14) = 27.68471 MPa, which is
+    # rho g h at h = 27.68471e6/(1025*9.81) = 2753.259 m. At that depth the
+    # seamless factor gives U = 1 (pass), while UOE (0.85) gives p_p 36.05113,
+    # p_c 31.83525 MPa and U = 36.29466/31.83525 = 1.14008 (fail).
+    depth = 2753.25927
+    seamless = dnv_external_collapse_check(depth, D, 0.0159, MAT, "normal", alpha_fab=1.0)
+    uoe = dnv_external_collapse_check(depth, D, 0.0159, MAT, "normal", alpha_fab=0.85)
+    assert seamless["pass"] is True
+    assert seamless["utilization"] == pytest.approx(1.0, abs=1e-5)
+    assert uoe["pass"] is False
+    assert uoe["utilization"] == pytest.approx(1.14008, abs=1e-5)
