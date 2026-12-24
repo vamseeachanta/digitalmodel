@@ -147,7 +147,18 @@ def _report(result):
 
 
 def prepare_sensitivity(receipt, receipt_sha256, output_dir, *, wiki_root):
-    """Generate a hashed master and five lean change files; never invoke OrcaFlex."""
+    """Generate a hashed master and five lean change files; never invoke OrcaFlex.
+
+    ``receipt_sha256`` must be a 64-character lowercase hexadecimal ``str``;
+    anything else is refused before any file is read or written. The output
+    directory holds ``.incomplete`` until every file is read back and the
+    sources are rechecked. ``sensitivity.json`` and ``report.html`` are written
+    to temporary names and appear under their final names only after those
+    checks. A failed run leaves the marker and no final JSON or HTML.
+    """
+    if not (isinstance(receipt_sha256, str) and len(receipt_sha256) == 64
+            and set(receipt_sha256) <= set('0123456789abcdef')):
+        raise ValueError('receipt_sha256 must be 64 lowercase hexadecimal characters')
     output = Path(output_dir).resolve()
     if output.exists():
         raise FileExistsError(output)
@@ -157,6 +168,9 @@ def prepare_sensitivity(receipt, receipt_sha256, output_dir, *, wiki_root):
     if _digest(master) != data['master_sha256'] or _digest(receipt) != receipt_sha256:
         raise ValueError('Source drift before output creation')
     output.mkdir(parents=True, exist_ok=False)
+    incomplete = output / '.incomplete'
+    with incomplete.open('x', encoding='utf-8') as stream:
+        stream.write('Sensitivity preparation has not completed readback.\n')
     (output / 'changes').mkdir()
     (output / 'master.yml').write_bytes(master.read_bytes())
     result = {'schema_version': 1, 'state': 'prepared_not_native_verified',
@@ -169,14 +183,18 @@ def prepare_sensitivity(receipt, receipt_sha256, output_dir, *, wiki_root):
               'units': {'added_mass': 'kg', 'ca': 'dimensionless', 'cd': 'dimensionless'},
               'baseline_limitations': data.get('limitations', []), 'citations': data['citations'],
               'cases': _case_files(output, data, model, fields, scenarios)}
-    path = output / 'sensitivity.json'
+    path = output / 'sensitivity.json.tmp'
+    report = output / 'report.html.tmp'
     path.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
-    (output / 'report.html').write_text(_report(result), encoding='utf-8')
+    report.write_text(_report(result), encoding='utf-8')
     if (json.loads(path.read_text()) != result
             or _digest(master) != data['master_sha256']
             or _digest(output / 'master.yml') != data['master_sha256']
             or _digest(receipt) != receipt_sha256):
         raise ValueError('Output readback/source preservation failure')
+    os.replace(report, output / 'report.html')
+    os.replace(path, output / 'sensitivity.json')
+    incomplete.unlink()
     return result
 
 

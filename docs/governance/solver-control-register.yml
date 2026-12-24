@@ -1,7 +1,7 @@
 # Solver control register (#2096). Generated rows were reviewed by hand; the test
 # tests/governance/test_solver_control_register.py keeps them in step with the code.
-issue: '#6961 (part of #2096)'
-assessed: 2026-12-24 against origin/main 62d969c6
+issue: '#6961 (part of #2096); C1 and C3: slice 2 of #2096'
+assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74
 scope:
 - src/digitalmodel/ansys
 - src/digitalmodel/solvers
@@ -24,70 +24,112 @@ values:
   not-assessed: 'left for a later slice of #2096'
 limits: Launches that do not go through subprocess (for example ctypes CreateProcess in solvers/ghs/_owned_process.py)
   are outside this scan and have no row. No solver was run; C2 was assessed by reading the code only.
+licensed_scope:
+- src/digitalmodel/ansys/
+- src/digitalmodel/solvers/benchmark/solvers.py
+- src/digitalmodel/solvers/ghs/
+- src/digitalmodel/solvers/orcawave/
+- src/digitalmodel/hydrodynamics/aqwa/
+- src/digitalmodel/hydrodynamics/diffraction/
+c3_present_means: a licence check fails closed before launch and a licence denial is classed as a licence failure, never as a result
+routes:
+  C1: '#7049'
+  C3: '#7050'
+c1_c3_limits: The ANSYS runner (ansys/runner.py through runner_process) and ghs/_owned_process.py launch outside the subprocess scan; they have no row and were not assessed.
 rows:
 - module: src/digitalmodel/ansys/analysis_intake.py
   calls:
   - 39
-  C1: not-assessed
+  C1: not-applicable
+  C1_note: 'git cat-file only; no solver launch'
   C2: not-applicable
   reason: git cat-file of a pinned source blob; not a solver launch
-  C3: not-assessed
+  C3: not-applicable
+  C3_note: 'no licensed solver started'
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/ansys/analysis_pressure_source.py
   calls:
   - 44
   - 48
-  C1: not-assessed
+  C1: not-applicable
+  C1_note: 'git rev-parse and cat-file only; no solver launch'
   C2: not-applicable
   reason: git rev-parse and cat-file for source verification; not a solver launch
-  C3: not-assessed
+  C3: not-applicable
+  C3_note: 'no licensed solver started'
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/ansys/cylinder_absence_collection.py
   calls:
   - 156
-  C1: not-assessed
+  C1: not-applicable
+  C1_note: 'PowerShell process-name query only; no solver launch'
   C2: not-applicable
   reason: PowerShell process-name query; not a solver launch
-  C3: not-assessed
+  C3: not-applicable
+  C3_note: 'no licensed solver started'
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/ansys/cylinder_diagnostic_preflight.py
   calls:
   - 104
-  C1: not-assessed
+  C1: not-applicable
+  C1_note: 'no solver launch here; ProductionPreflight binds observations to the driver configuration and approval for a launch made outside this scan'
   C2: not-applicable
   reason: licence-server status query (lmstat); not a solver launch (relevant to C3, not assessed here)
-  C3: not-assessed
+  C3: not-applicable
+  C3_note: 'the lmstat query is recorded as evidence with a timeout; the admit or refuse decision is made by the caller, outside this scan'
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/ansys/cylinder_reference_provenance.py
   calls:
   - 41
-  C1: not-assessed
+  C1: not-applicable
+  C1_note: 'git show only; no solver launch'
   C2: not-applicable
   reason: git show of pinned evidence; not a solver launch
-  C3: not-assessed
+  C3: not-applicable
+  C3_note: 'no licensed solver started'
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/ansys/cylinder_runtime_bundle.py
   calls:
   - 57
   - 61
-  C1: not-assessed
+  C1: not-applicable
+  C1_note: 'git cat-file and git show only; no solver launch'
   C2: not-applicable
   reason: git cat-file and git show of a pinned revision; not a solver launch
-  C3: not-assessed
+  C3: not-applicable
+  C3_note: 'no licensed solver started'
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/ansys/mapdl_queue.py
   calls:
   - 60
-  C1: not-assessed
+  C1: absent
+  C1_note: 'partial: the deck SHA-256 is taken at launch and rechecked after the run (a change fails the job) and the release is recorded; the executable and argv are not bound to an approved packet'
+  C1_evidence:
+  - file: src/digitalmodel/ansys/mapdl_queue.py
+    line: 150
+  - file: src/digitalmodel/ansys/mapdl_queue.py
+    line: 179
   C2: not-applicable
   reason: licence feature query (lmutil lmstat); not a solver launch (relevant to C3, not assessed here)
-  C3: not-assessed
+  C3: present
+  C3_note: 'a seat check runs before each launch; unreadable or ambiguous lmstat counts as zero seats; jobs that never get a seat stay queued after max_idle_checks; the runner classifies licence-denial text as a licence failure, never a result'
+  C3_evidence:
+  - file: src/digitalmodel/ansys/mapdl_queue.py
+    line: 128
+  - file: src/digitalmodel/ansys/mapdl_queue.py
+    line: 143
+  - file: src/digitalmodel/ansys/mapdl_queue.py
+    line: 156
+  - file: src/digitalmodel/ansys/runner.py
+    line: 56
+  - file: src/digitalmodel/ansys/runner.py
+    line: 503
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/solvers/benchmark/env.py
@@ -104,7 +146,13 @@ rows:
   calls:
   - 285
   - 325
-  C1: not-assessed
+  C1: absent
+  C1_note: 'partial: run_mapdl records the deck SHA-256 after the run; the executable, argv and release are not bound to an approved packet before launch'
+  C1_evidence:
+  - file: src/digitalmodel/solvers/benchmark/solvers.py
+    line: 282
+  - file: src/digitalmodel/solvers/benchmark/solvers.py
+    line: 309
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found (MAPDL -smp benchmark and OpenFOAM utilities)
@@ -113,7 +161,11 @@ rows:
     line: 286
   - file: src/digitalmodel/solvers/benchmark/solvers.py
     line: 326
-  C3: not-assessed
+  C3: absent
+  C3_note: 'no licence check before the MAPDL launch and no licence-failure class; a denial is reported only as a non-zero return code'
+  C3_evidence:
+  - file: src/digitalmodel/solvers/benchmark/solvers.py
+    line: 286
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/solvers/blender_automation/core/blender_wrapper.py
@@ -144,14 +196,14 @@ rows:
   C5: not-assessed
 - module: src/digitalmodel/solvers/calculix/elbow_study.py
   calls:
-  - 107
+  - 128
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/solvers/calculix/elbow_study.py
-    line: 108
+    line: 129
   C3: not-assessed
   C4: not-assessed
   C5: not-assessed
@@ -184,23 +236,25 @@ rows:
 - module: src/digitalmodel/solvers/ghs/_sentinel.py
   calls:
   - 33
-  C1: not-assessed
+  C1: not-applicable
+  C1_note: 'qualification sentinel starts a fixed Python child; no solver input or packet'
   C2: not-applicable
   reason: 'qualification sentinel: starts a fixed Python child to test Windows job containment; the containment
     under test is in ghs/_owned_process.py, which does not call subprocess and is outside this scan'
-  C3: not-assessed
+  C3: not-applicable
+  C3_note: 'no licensed solver started'
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/solvers/mystran/fem_chain.py
   calls:
-  - 262
+  - 302
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/solvers/mystran/fem_chain.py
-    line: 267
+    line: 307
   C3: not-assessed
   C4: not-assessed
   C5: not-assessed
@@ -334,7 +388,13 @@ rows:
   - 234
   - 379
   - 453
-  C1: not-assessed
+  C1: absent
+  C1_note: 'a batch script runs through a shell with the config path; no digest or approved packet binds the inputs, runtime or argv'
+  C1_evidence:
+  - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
+    line: 234
+  - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
+    line: 239
   C2: absent
   finding: batch script (shell=True) and Python helper scripts run with no timeout; no containment found
   evidence:
@@ -344,14 +404,22 @@ rows:
     line: 379
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
     line: 453
-  C3: not-assessed
+  C3: absent
+  C3_note: 'the installation check looks for the executable at fixed paths only; no licence check, classification or recovery found'
+  C3_evidence:
+  - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
+    line: 324
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py
   calls:
   - 150
   - 183
-  C1: not-assessed
+  C1: absent
+  C1_note: 'AqwaReader argv is built from the configuration; no digest or approved packet binds the inputs, runtime or argv'
+  C1_evidence:
+  - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py
+    line: 150
   C2: absent
   finding: AqwaReader runs through Popen.communicate() with no timeout; no containment found
   evidence:
@@ -359,14 +427,26 @@ rows:
     line: 150
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py
     line: 183
-  C3: not-assessed
+  C3: absent
+  C3_note: 'no licence check, classification or recovery found; whether AqwaReader checks out a licence is not established'
+  C3_evidence:
+  - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py
+    line: 150
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
   calls:
   - 78
   - 90
-  C1: not-assessed
+  C1: absent
+  C1_note: 'partial: execution needs an explicit allow_solver opt-in and the .dat SHA-256 is rechecked after the run; the executable and argv are not bound to an approved packet'
+  C1_evidence:
+  - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
+    line: 75
+  - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
+    line: 85
+  - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
+    line: 106
   C2: absent
   finding: AQWA runs with no timeout (subprocess.run) or is released with no supervision (launch-only
     Popen); no containment found
@@ -375,7 +455,13 @@ rows:
     line: 78
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
     line: 90
-  C3: not-assessed
+  C3: absent
+  C3_note: 'is_license_available instantiates an OrcaFlex model, not an AQWA licence check, and raises on failure; no AQWA licence classification or recovery found'
+  C3_evidence:
+  - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
+    line: 23
+  - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
+    line: 28
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/hydrodynamics/bemrosetta/core/runner.py
@@ -397,27 +483,43 @@ rows:
 - module: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
   calls:
   - 755
-  C1: not-assessed
+  C1: absent
+  C1_note: 'argv is built from the executable, input file name and extra arguments; no digest or approved packet binds the inputs, runtime or argv'
+  C1_evidence:
+  - file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
+    line: 747
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
     line: 760
-  C3: not-assessed
+  C3: absent
+  C3_note: 'partial: LICENSE ERROR text is detected as a generic solver error after the run; no licence check before launch, no separate licence class and no recovery found'
+  C3_evidence:
+  - file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
+    line: 797
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
   calls:
   - 1032
-  C1: not-assessed
+  C1: absent
+  C1_note: 'argv is built from the executable, input file and extra arguments; no digest or approved packet binds the inputs, runtime or argv'
+  C1_evidence:
+  - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
+    line: 1029
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
     line: 1037
-  C3: not-assessed
+  C3: absent
+  C3_note: 'no licence check, classification or recovery found around the launch'
+  C3_evidence:
+  - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
+    line: 1032
   C4: not-assessed
   C5: not-assessed
 - module: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py
