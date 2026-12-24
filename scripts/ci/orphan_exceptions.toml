@@ -5,6 +5,7 @@
 issue = 2083
 reason = "The subsea row in tests/DOMAINS.md owns these files. The tests-subsea command omits them. Enrollment was deferred in the review of PR #2622."
 paths = [
+    "tests/riser_database/test_agent_pack_evidence_2742.py",
     "tests/riser_database/test_capacity_basis.py",
     "tests/riser_database/test_checkout_eol.py",
     "tests/riser_database/test_citations.py",
@@ -16,6 +17,7 @@ paths = [
     "tests/riser_database/test_lift_class.py",
     "tests/riser_database/test_loader.py",
     "tests/riser_database/test_material_refs.py",
+    "tests/riser_database/test_private_read_record.py",
     "tests/riser_database/test_provenance_tripwire.py",
     "tests/riser_database/test_public_examples.py",
     "tests/riser_database/test_schema.py",
@@ -36,6 +38,8 @@ paths = [
     "tests/cad/test_mesh.py",
     "tests/cad/test_pilot.py",
     "tests/cad/test_reader.py",
+    "tests/cad/test_step_check.py",
+    "tests/cad/test_step_mesh.py",
     "tests/cad/test_units.py",
     "tests/cfd/test_cav02_tall_cavity.py",
     "tests/cfd/test_dc07_data_centre.py",
@@ -82,6 +86,7 @@ paths = [
     "tests/floating_wind/test_fowt_iea15_results.py",
     "tests/floating_wind/test_fowt_oc4.py",
     "tests/floating_wind/test_fowt_static_checks.py",
+    "tests/floating_wind/test_openfast_decay.py",
     "tests/floating_wind/test_openfast_runner.py",
     "tests/floating_wind/test_qualification.py",
     "tests/floating_wind/test_reliability.py",
@@ -207,6 +212,8 @@ paths = [
     "tests/pipelay/test_moment_curvature.py",
     "tests/pipelay/test_pack_gates.py",
     "tests/pipelay/test_pipelay_workflow.py",
+    "tests/pipelay/test_ramberg_osgood.py",
+    "tests/pipelay/test_reeling_eca_inputs.py",
     "tests/pipelay/test_reeling_cycle.py",
     "tests/pipelay/test_reeling_stages.py",
     "tests/pipelay/test_review_clearance_index.py",
