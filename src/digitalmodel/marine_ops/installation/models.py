@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import NamedTuple
 
+from digitalmodel.common.validate import positive
+
 
 class InstallationPhase(Enum):
     """Phases of a subsea structure installation."""
@@ -59,6 +61,10 @@ class Structure:
         Added mass coefficient for submerged phase. Default 1.0 (box-like).
     A_projected_m2 : float | None
         Projected area for slamming [m2]. Defaults to length * width.
+    displaced_volume_m3 : float | None
+        Displaced (steel and buoyancy) volume for buoyancy [m3]. Give it for an
+        open or flooded frame, whose bounding box overstates buoyancy. When
+        None, ``submerged_weight_N`` uses length * width * height.
     """
 
     name: str
@@ -71,6 +77,7 @@ class Structure:
     C_D: float = 2.0
     C_a: float = 1.0
     A_projected_m2: float | None = None
+    displaced_volume_m3: float | None = None
 
     def __post_init__(self):
         """Compute projected area if not explicitly provided."""
@@ -83,10 +90,28 @@ class Structure:
         return self.mass_air_kg * 9.80665
 
     def submerged_weight_N(self, rho_w: float = 1025.0) -> float:
-        """Net submerged weight [N]."""
-        volume = self.length_m * self.width_m * self.height_m
-        buoyancy = rho_w * 9.80665 * volume
-        return self.weight_air_N - buoyancy
+        """Net submerged weight [N]: weight in air minus rho_w * g * volume.
+
+        The volume is ``displaced_volume_m3`` when given, else the bounding
+        box length * width * height. Accepted domain: ``rho_w``,
+        ``mass_air_kg``, ``length_m``, ``width_m``, ``height_m`` and a given
+        ``displaced_volume_m3`` are finite real scalars greater than zero
+        (Python or NumPy). Booleans, NaN, infinity, None, text, complex,
+        datetime, timedelta and masked values raise TypeError or ValueError.
+        """
+        rho = positive("rho_w", rho_w)
+        mass = positive("mass_air_kg", self.mass_air_kg)
+        box = (
+            positive("length_m", self.length_m)
+            * positive("width_m", self.width_m)
+            * positive("height_m", self.height_m)
+        )
+        volume = (
+            box
+            if self.displaced_volume_m3 is None
+            else positive("displaced_volume_m3", self.displaced_volume_m3)
+        )
+        return mass * 9.80665 - rho * 9.80665 * volume
 
 
 @dataclass
