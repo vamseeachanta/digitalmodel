@@ -9,6 +9,7 @@ integrator, so the router is exercised directly).
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -99,6 +100,38 @@ def test_eaton_rejects_bad_inputs():
             observed=-1.0,
             normal=2.0,
         )
+
+
+@pytest.mark.parametrize("log_type", ["resistivity", "sonic"])
+@pytest.mark.parametrize(
+    "exponent",
+    [-1.2, 0.0, -0.0, float("nan"), float("inf"), float("-inf"), np.int32(0), np.int32(-3)],
+    ids=["neg", "zero", "negzero", "nan", "inf", "neginf", "int32-zero", "int32-neg"],
+)
+def test_eaton_refuses_non_finite_or_non_positive_exponent(log_type, exponent):
+    # Issue #6340: on main exponent=-1.2 gave Pp = -4.8929 ppg and exponent=0
+    # gave Pn for any log value. Eaton (1975) uses positive exponents only.
+    with pytest.raises(ValueError, match="exponent"):
+        eaton_pore_pressure(
+            overburden_emw_ppg=19.0,
+            normal_pressure_emw_ppg=8.6,
+            observed=0.5,
+            normal=1.0,
+            log_type=log_type,
+            exponent=exponent,
+        )
+
+
+def test_eaton_accepts_numpy_integer_exponent():
+    # Hand value: 19 - (19 - 8.6) * 0.5**3 = 19 - 10.4 * 0.125 = 17.7 ppg.
+    pp = eaton_pore_pressure(
+        overburden_emw_ppg=19.0,
+        normal_pressure_emw_ppg=8.6,
+        observed=0.5,
+        normal=1.0,
+        exponent=np.int32(3),
+    )
+    assert pp == pytest.approx(17.7, abs=1e-9)
 
 
 # ---------------------------------------------------------------------------
