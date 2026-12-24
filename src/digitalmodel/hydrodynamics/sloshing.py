@@ -47,6 +47,7 @@ References
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass, field
 from decimal import Decimal
 from numbers import Integral, Real
@@ -175,6 +176,10 @@ def api650_convective_period(diameter: float, fill_height: float) -> float:
 #: Fill fractions accepted by the equivalent-rectangle method.
 OVAL_FILL_LIMITS = (0.02, 0.98)
 
+#: Fill fractions over which the stated accuracy holds; outside it a warning is
+#: issued (#6295).
+OVAL_FILL_VALID = (0.15, 0.75)
+
 
 def _ellipse_equivalent_rectangle(width: float, height: float, fill_fraction: float):
     """
@@ -207,20 +212,39 @@ def oval_tank_periods(
     ``width`` and ``height`` are the full cross-section dimensions; a horizontal
     circular cylinder is the special case ``width == height == diameter``.
 
-    Validity: the equivalent-rectangle approximation is good over the mid-fill
-    range (fill_fraction ~0.15-0.75, within ~10-15% of the exact potential-flow
-    value for a circle at half fill).  Near a full tank the free-surface width
-    ``b_s`` collapses and the approximation over-predicts the frequency — those
-    high-fill / violent cases are the ones a VOF free-surface CFD run resolves.
+    Validity (``OVAL_FILL_VALID``, fill_fraction 0.15-0.75): for a circle,
+    checked against a Rayleigh-Ritz solution of the exact linear potential-flow
+    problem (#6295), the periods of modes 1-4 are within 7% over fill 0.15-0.5
+    and within 1.1% at half fill (exact omega^2 R/g = 1.3557, 4.651, 7.820,
+    10.97).  Below fill 0.15 the error grows to about 10% (mode 1) and 12%
+    (modes 2-4) at fill 0.02, so a fill outside ``OVAL_FILL_VALID`` issues a
+    UserWarning.  Near a full tank the free-surface width ``b_s`` collapses and
+    the approximation over-predicts the frequency; those high-fill / violent
+    cases are the ones a VOF free-surface CFD run resolves.
+
+    Higher modes: the periods of modes 2 and up rise with fill below about half
+    fill while mode 1 falls.  This is physical, not an artefact: the exact
+    periods do the same, tending at a nearly empty tank to the shallow-water
+    limit omega^2 R/g = n(n + 1)/2 (6, 15, 28 for n = 3, 5, 7), which lies above
+    the half-fill values.  A lookup that assumes every period falls with fill
+    holds for mode 1 only.
+
     A fill outside ``OVAL_FILL_LIMITS`` raises ValueError; it used to return the
     periods of the nearest limit (HY-19).
     """
-    if width <= 0 or height <= 0:
-        raise ValueError("width and height must be positive")
+    _require_finite_positive(width=width, height=height)
     if not OVAL_FILL_LIMITS[0] <= fill_fraction <= OVAL_FILL_LIMITS[1]:
         raise ValueError(
             f"fill_fraction must be in [{OVAL_FILL_LIMITS[0]}, {OVAL_FILL_LIMITS[1]}], "
             f"got {fill_fraction!r}: the free-surface width vanishes towards empty and full"
+        )
+    if not OVAL_FILL_VALID[0] <= fill_fraction <= OVAL_FILL_VALID[1]:
+        warnings.warn(
+            f"fill_fraction {fill_fraction!r} is outside the equivalent-rectangle "
+            f"validity range [{OVAL_FILL_VALID[0]}, {OVAL_FILL_VALID[1]}]; "
+            "the periods may be in error by 10% or more",
+            UserWarning,
+            stacklevel=2,
         )
     _, b_s, h_eq = _ellipse_equivalent_rectangle(width, height, fill_fraction)
     periods: List[float] = []
