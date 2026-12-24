@@ -53,7 +53,14 @@ def test_verdict_matches_after_normalisation():
 
 def test_every_benchmark_method_is_mapped():
     assert set(gtb.COVERAGE) == set(gtb.METHODS)
-    assert all(gtb.COVERAGE[m] is None for m in ("seepage", "retaining_wall", "pile_group"))
+    assert all(gtb.COVERAGE[m] is None for m in ("retaining_wall", "pile_group"))
+
+
+def test_seepage_maps_to_the_existing_solver():
+    from digitalmodel.geotechnical import slope_stability
+
+    assert callable(slope_stability.run_seepage)
+    assert "slope_stability.run_seepage" in gtb.COVERAGE["seepage"]
 
 
 def test_scripted_cases_call_our_functions():
@@ -71,7 +78,7 @@ def test_evaluate_reports_accuracy_and_cause_per_miss(tmp_path):
     items = [
         _item("GT-016", "pile_axial", [_ans("d_2_ft", gtb.CASES["GT-016"]()["d_2_ft"])]),
         _item("GT-001", "shallow_bearing", [_ans("q_ult_psf", 1.0)]),
-        _item("Z-1", "seepage", [_ans("h", 1.0)]),
+        _item("Z-1", "pile_group", [_ans("h", 1.0)]),
     ]
     path = tmp_path / "items.jsonl"
     path.write_text("\n".join(json.dumps(i) for i in items), encoding="utf-8")

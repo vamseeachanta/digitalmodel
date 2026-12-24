@@ -26,7 +26,7 @@ COVERAGE = {
     "pile_axial": "piles.skin_friction_clay / skin_friction_sand / axial_capacity",
     "pile_group": None,
     "retaining_wall": None,
-    "seepage": None,
+    "seepage": "slope_stability.run_seepage (external solver)",
     "shallow_bearing": "mudmat.mudmat_bearing_capacity",
     "shallow_settlement": None,
     "slope_stability": "slope_stability.analyze_profile (external solver)",
