@@ -154,14 +154,14 @@ and dispersion solver, and they agree to better than 3e-10, relative, for these 
 (and within 0.11 % for gamma 3.2 to 5, where the test normalises with 1 - 0.287 ln gamma). V* = V_ref [(1 + 1/x) ln(1 + x) - 1] / ln(1 + z_ref/z0), with x = D/z0.
 
 * **H1 (clay, KC 19).** W_s 500, D 0.5, Hs 4, Tp 11, V_ref 0.5, mu 0.6. Us = 0.445073 m/s,
-  Tu = 11.0613 s. tau = 10,800 / 11.0613 = 976.37, sqrt(2 ln tau) = 3.71047,
+  Tu = 11.0613 s. tau = 10,800 / 11.0613 = 976.37, sqrt(2 ln tau) = 3.71048,
   k_U = 0.5 (3.71047 + 0.15556) = 1.93302, U* = 0.860336 m/s, KC* = 0.860336 x 11.0613 / 0.5 =
   19.03 (above 4, so C_H = 2.5). x = 1e5: (1.00001)(11.512935) - 1 = 10.513050, over ln(600,001)
   = 13.304687, gives 0.790176, so V* = 0.395088 m/s. q = 256.25 x (1.255424)^2 = 403.873 N/m,
   F_H = 1,009.68 and F_Z = 605.810 N/m. W_req = 1,009.68 / 0.6 + 605.810 = 2,288.62 N/m.
   **Ratio = 500 / 2,288.62 = 0.218473.** Table 0.21847274.
 * **H2 (no current).** W_s 5,000, D 1.0, Hs 7, Tp 15, V_ref 0, mu 0.2. Us = 1.119022, Tu = 13.8056,
-  tau = 782.30, k_U = 1.90420, U* = 2.130838, KC* = 29.4. q = 512.5 x 2.130838^2 = 2,326.99,
+  tau = 782.29, k_U = 1.90420, U* = 2.130838, KC* = 29.4. q = 512.5 x 2.130838^2 = 2,326.99,
   F_H = 5,817.48, F_Z = 3,490.49. W_req = 5,817.48 / 0.2 + 3,490.49 = 32,577.88.
   **Ratio = 0.153478.** Table 0.15347837.
 * **H3 (coarse sand, M 3).** W_s 500, D 0.25, Hs 2, Tp 8, V_ref 1.0, mu 0.4. Us = 0.112590,
@@ -178,7 +178,7 @@ and dispersion solver, and they agree to better than 3e-10, relative, for these 
   F_H = 3,109.94, F_Z = 263.763, W_req = 5,183.23 + 263.763 = 5,447.00, **ratio = 0.0917937**
   (table 0.091793724). Doubling Hs nearly doubles the ratio.
 * **H5 (large pipe, storm).** W_s 20,000, D 1.5, Hs 10, Tp 20, V_ref 1.5, mu 1.0, clay.
-  Us = 1.928533, Tu = 17.2063, tau = 627.67, k_U = 1.87512, U* = 3.616233, KC* = 41.5. x = 3e5:
+  Us = 1.928533, Tu = 17.2063, tau = 627.68, k_U = 1.87512, U* = 3.616233, KC* = 41.5. x = 3e5:
   11.611583 / 13.304687 = 0.872744, V* = 1.309116. q = 768.75 x 4.925349^2 = 18,649.15,
   F_H = 46,622.87, F_Z = 27,973.72, W_req = 74,596.60. **Ratio = 0.268109.** Table 0.26810874.
 
