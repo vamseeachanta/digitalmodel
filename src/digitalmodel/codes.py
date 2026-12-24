@@ -72,7 +72,7 @@ API_RP_1111 = CodeReference(
     "Design, Construction, Operation and Maintenance of Offshore Hydrocarbon "
     "Pipelines (Limit State Design)")
 # #6319: the Recommended Practice is the 1st edition, June 1998, reaffirmed
-# May 2006 (30 CFR 250.198). 2013 is the edition of API STD 2RD below.
+# May 2006 (30 CFR 250.198). 2013 is the edition of the Standard below.
 API_RP_2RD = CodeReference(
     "API RP 2RD", "1998",
     "Design of Risers for Floating Production Systems (FPSs) and "
