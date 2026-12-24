@@ -4,3 +4,5 @@
   did. They used to return `[]` for 0, -1 or NaN, give 3 periods for 2.5 and 1
   for `True`; `screen_tank` and `router` then raised `IndexError`. NumPy
   integers are still accepted.
+  The sloshing entries of `docs/registry/implementation-map.yaml` carry the
+  new line numbers and digests.
