@@ -15,7 +15,7 @@
     "revision": "C"
   },
   {
-    "change": "#6112: the DNV-ST-F101 combined check factors its moment and tension terms by 1.15 x gamma_SC for the other limit states (1.04 / 1.14 / 1.26), not the pressure-containment row. The worked combined utilisation moves from 0.6077700081 to 0.6078881137; propagation still governs.",
+    "change": "#6112 and #5984: the DNV-ST-F101 combined check factors its moment and tension terms by 1.15 x gamma_SC for the other limit states (1.04 / 1.14 / 1.26), not the pressure-containment row, and checks external overpressure as 1.311 p_e/p_c with no internal pressure credited (p_min = 0); the larger pressure term governs. The worked combined utilisation moves from 0.6077700081 to 0.6078881137; the internal term still governs it, propagation still governs the pipe, and no verdict changes.",
     "date": "2026-12-23",
     "revision": "D"
   }
