@@ -20,7 +20,9 @@ flat face non-planar. Polygon shape is checked again on the float32 points
 that are written, with a planarity limit for float32 noise, so rounding cannot
 fold a flat polygon, and the normals of adjacent fan triangles shall lie
 within 0.02 rad of each other, in the input and as stored. Each exact coordinate (int, NumPy integer, Fraction,
-Decimal) is rounded once to binary32, not through binary64 first; text
+Decimal) is rounded once to binary32, not through binary64 first; any other
+real is accepted only if binary64 holds it exactly (an mpmath mpf or NumPy
+longdouble with more bits is refused, not rounded twice); text
 points and coordinates (also inside a zero-dimensional NumPy array) are
 refused, not parsed; complex coordinates are refused, not truncated; a mapping
 or set is not a point; a NumPy datetime64 or timedelta64 is a time, not a
@@ -94,8 +96,9 @@ def _scalar(x):
 def _refuse_temporal(x) -> None:
     """Refuse a NumPy datetime64 or timedelta64 value, scalar or array.
 
-    timedelta64 is registered as ``numbers.Integral`` and ``int()`` gives its
-    count, and ``datetime64.item()`` gives an integer count for units finer
+    timedelta64 is registered as ``numbers.Integral``; for units finer than
+    microseconds ``int()`` gives its count (2 ns gives 2; 2 days and 2 us
+    raise TypeError), and ``datetime64.item()`` gives an integer count for units finer
     than microseconds, so a time would otherwise be read as a length in m.
     """
     kind = getattr(getattr(x, "dtype", None), "kind", None)
@@ -109,8 +112,9 @@ def _exact(point) -> list[Fraction]:
     Integers (including NumPy integer types) are taken whole, so no fixed-width
     product can overflow; Fraction and Decimal values are kept exact, so a
     collinear rational face stays collinear; any other real (float, NumPy
-    float32) through its exact binary value; a zero-dimensional array is read
-    as its contents. A missing, text, complex or non-finite coordinate refuses
+    float32) through its exact binary value, provided ``float()`` keeps it
+    exactly (a wider real such as an mpmath mpf with more bits is refused); a
+    zero-dimensional array is read as its contents. A missing, text, complex or non-finite coordinate refuses
     the export, and so does a point that is text, a mapping, a set or not a
     sequence.
     """
@@ -149,6 +153,12 @@ def _exact(point) -> list[Fraction]:
         f = float(x)
         if not math.isfinite(f):
             raise CadExportError(f"coordinate {tuple(point)!r} is not finite")
+        # A wider real (mpmath mpf, NumPy longdouble) would lose bits in
+        # float(): an mpf equal to a Fraction could then round to another
+        # binary32 value and a zero-area face would get area. Refuse it.
+        if not bool(x == f):
+            raise CadExportError(
+                f"coordinate {tuple(point)!r} is not exact in binary64; pass a Fraction")
         out.append(Fraction(f))
     return out
 

@@ -808,3 +808,72 @@ def test_temporal_nat_and_missing_column(tmp_path, writer, case):
     with pytest.raises(CadExportError):
         writer(g, path)
     assert not path.exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_equal_x_coordinates(tmp_path, writer):
+    """Round 6: an mpmath real equal to a Fraction is not a different point.
+
+    Both X values are exactly 1 + 2**-24 + 2**-54 (55-bit numerator over 2**54,
+    exact at 64-bit precision). float() of the mpf drops 2**-54 and leaves the
+    binary32 midpoint 1 + 2**-24, which ties to 1; the Fraction rounds directly
+    to 1 + 2**-23, so the stored triangle had area 2**-23 / 2 = 5.96e-8 m**2.
+    The mpf cannot be held exactly in binary64, so it is refused.
+    """
+    from fractions import Fraction
+    mp = pytest.importorskip("mpmath")
+
+    q = Fraction(2**54 + 2**30 + 1, 2**54)
+    with mp.workprec(64):
+        x = mp.mpf(q.numerator) / q.denominator
+        assert x * q.denominator == q.numerator
+        g = _one(((x, 0, 0), (q, 0, 0), (1, 1, 0)), "triangle", range(3))
+        path = tmp_path / "face"
+        with pytest.raises(CadExportError):
+            writer(g, path)
+        assert not path.exists()
+
+
+def _other_real(case):
+    np = pytest.importorskip("numpy")
+    mp = pytest.importorskip("mpmath")
+    if case == "mpf_inexact":
+        with mp.workprec(64):
+            return mp.mpf(1) + mp.mpf(2) ** -60
+    if case == "mpf_nan":
+        return mp.nan
+    if case == "longdouble_inexact":
+        if np.finfo(np.longdouble).nmant <= 52:
+            pytest.skip("longdouble is binary64 here")
+        return np.longdouble(1) + np.longdouble(2) ** -60
+    if case == "mpf_exact":
+        return mp.mpf(1)
+    if case == "longdouble_exact":
+        return np.longdouble(1)
+    return np.float32(1)
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["mpf_inexact", "mpf_nan", "longdouble_inexact"])
+def test_refuses_real_not_exact_in_binary64(tmp_path, writer, case):
+    """A real whose float() would lose bits (or is NaN) refuses the export."""
+    y = _other_real(case)
+    g = _one(((0, 0, 0), (1, 0, 0), (0, y, 0)), "triangle", range(3))
+    path = tmp_path / "face"
+    with pytest.raises(CadExportError):
+        writer(g, path)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["mpf_exact", "longdouble_exact", "float32"])
+def test_real_exact_in_binary64_exports(tmp_path, writer, case):
+    """Controls: Y = 1 held exactly gives one 0.5 m**2 triangle."""
+    y = _other_real(case)
+    g = _one(((0, 0, 0), (1, 0, 0), (0, y, 0)), "triangle", range(3))
+    path = tmp_path / ("face.stl" if writer is write_stl else "face.gltf")
+    info = writer(g, path)
+    assert path.exists()
+    if writer is write_stl:
+        assert info["facets"] == 1
+        assert struct.unpack("<9f", path.read_bytes()[96:132]) == (0, 0, 0, 1, 0, 0, 0, 1, 0)
