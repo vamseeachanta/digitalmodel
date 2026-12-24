@@ -105,12 +105,12 @@ def test_numpy_nan_and_negative_infinity_still_refused(bad):
 
 
 # Second-reader round 2: integral loads must be subtracted exactly, not rounded to binary64 first.
-@pytest.mark.parametrize("kind", ["int", "int64", "uint64"])
+@pytest.mark.parametrize("kind", ["int", "int64", "uint64", "ndarray0d"])
 def test_large_integral_loads_subtracted_exactly(kind):
     # W' = 2**53 + 2 = 9,007,199,254,740,994 and V = 2**53 + 1 = 9,007,199,254,740,993; W' - V = 1.
     # float(V) rounds down to 2**53, so a float subtraction gives 2 and doubles the friction.
     np = pytest.importorskip("numpy")
-    cast = {"int": int, "int64": np.int64, "uint64": np.uint64}[kind]
+    cast = {"int": int, "int64": np.int64, "uint64": np.uint64, "ndarray0d": np.array}[kind]
     w, v = cast(2**53 + 2), cast(2**53 + 1)
     r = G.base_friction_resistance(w, v, 45.0)
     assert r == pytest.approx(1.0)  # 1 x tan 45 = 1
@@ -133,3 +133,17 @@ def test_zero_dim_arrays_and_numpy_bool_still_accepted():
     assert G.base_friction_resistance(np.array(1000.0), 200, 45.0) == pytest.approx(800.0)
     assert G.base_friction_resistance(np.array(1000), np.array(200), 45.0) == pytest.approx(800.0)
     assert G.base_friction_resistance(np.bool_(True), 0, 45.0) == pytest.approx(1.0)
+
+
+def test_zero_dim_integer_arrays_of_each_width_subtracted_exactly():
+    # Second-reader round 3: 0-d integer arrays are not numbers.Integral but support __index__.
+    # int32/uint32 hold at most 2**32 - 1, which float holds exactly: (1000 - 200) tan 45 = 800.
+    np = pytest.importorskip("numpy")
+    for dtype in (np.int32, np.uint32, np.int64, np.uint64):
+        r = G.base_friction_resistance(np.array(1000, dtype=dtype), np.array(200, dtype=dtype), 45.0)
+        assert r == pytest.approx(800.0) and type(r) is float
+    # uint64 near 2**64: W' = 2**64 - 1, V = 2**64 - 2; float rounds both to 2**64, exact difference is 1.
+    r = G.base_friction_resistance(np.array(2**64 - 1, dtype=np.uint64), np.array(2**64 - 2, dtype=np.uint64), 45.0)
+    assert r == pytest.approx(1.0)
+    # A uint64 below an int64 still gives zero, not a wrapped value: max(0, 100 - 200) = 0.
+    assert G.base_friction_resistance(np.array(100, dtype=np.uint64), np.array(200, dtype=np.int64), 45.0) == 0.0

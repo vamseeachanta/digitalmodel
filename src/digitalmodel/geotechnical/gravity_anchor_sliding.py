@@ -24,7 +24,6 @@ Units: any consistent set (kN, m, kPa, kN/m3).
 from __future__ import annotations
 
 import math
-import numbers
 import operator
 from fractions import Fraction
 
@@ -68,11 +67,15 @@ def _exact(value) -> int | Fraction:
 
     Converting a large integer to float first can lose units
     (``float(2**53 + 1) == 2**53``), so a difference of two loads is taken
-    exactly and rounded once.
+    exactly and rounded once. Anything with ``__index__`` counts as an integer:
+    Python ``int`` and ``bool``, NumPy integer scalars and 0-d NumPy integer
+    arrays (which are not ``numbers.Integral``). Floats, 0-d float arrays,
+    ``np.bool_`` and ``Fraction`` raise ``TypeError`` there and take the float path.
     """
-    if isinstance(value, numbers.Integral):
+    try:
         return operator.index(value)
-    return Fraction(float(value))
+    except TypeError:
+        return Fraction(float(value))
 
 
 def submerged_weight(mass: float, volume: float, water_density: float, gravity: float = 1.0) -> float:
