@@ -43,12 +43,33 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 __all__ = ["SwabSurgeResult", "TripSpeedLimit", "SwabSurge"]
 
 # Friction constants (identical to WellboreHydraulics; SI-derived field units).
 _K_VISCOUS = 59850.0  # gap D_eq/2 in 12*mu*v/h^2 (#5434); was 239400
 _K_YIELD = 200.0
 _PSI_PER_PPG_FT = 0.052
+
+
+def _check_clinging_constant(value: object) -> float:
+    """Return Burkhardt's Kc as a float in [0, 1], or raise ValueError.
+
+    Kc is the fraction of pipe speed carried by mud clinging to the pipe, so
+    it is accepted only as a finite real number with 0 <= Kc <= 1. Booleans,
+    None, strings and other non-numeric types are refused (#6344).
+    """
+    if isinstance(value, (bool, np.bool_)) or not isinstance(
+        value, (int, float, np.integer, np.floating)
+    ):
+        raise ValueError(
+            f"clinging_constant must be a real number, got {type(value).__name__}"
+        )
+    kc = float(value)
+    if not math.isfinite(kc) or not 0.0 <= kc <= 1.0:
+        raise ValueError(f"clinging_constant must be finite and in [0, 1], got {kc}")
+    return kc
 
 
 class SwabSurgeResult:
@@ -136,6 +157,7 @@ class SwabSurge:
             raise ValueError("PV and YP must be >= 0")
         if pipe_config not in ("closed", "open"):
             raise ValueError("pipe_config must be 'closed' or 'open'")
+        kc = _check_clinging_constant(clinging_constant)
 
         self.pipe_od = float(pipe_od)
         self.pipe_id = float(pipe_id)
@@ -144,7 +166,7 @@ class SwabSurge:
         self.tvd = float(tvd)
         self.plastic_viscosity = float(plastic_viscosity)
         self.yield_point = float(yield_point)
-        self.clinging_constant = float(clinging_constant)
+        self.clinging_constant = kc
         self.pipe_config = pipe_config
 
     # -- geometry ----------------------------------------------------------
