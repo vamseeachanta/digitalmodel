@@ -31,6 +31,8 @@ from dataclasses import dataclass
 import math
 import numbers
 
+import numpy as np
+
 
 @dataclass(frozen=True, slots=True)
 class TwoLegSlingForces:
@@ -72,7 +74,8 @@ def calculate_two_leg_sling_forces(
     """
     for name, value in (("applied_vertical_load", applied_vertical_load),
                         ("angle_from_vertical_deg", angle_from_vertical_deg)):
-        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        # np.timedelta64 passes numbers.Real (it subclasses np.signedinteger).
+        if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, numbers.Real):
             raise ValueError(f"{name} must be a real number, got {value!r}")
     if not math.isfinite(applied_vertical_load) or applied_vertical_load <= 0.0:
         raise ValueError("applied_vertical_load must be finite and positive")

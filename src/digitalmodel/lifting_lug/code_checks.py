@@ -28,6 +28,8 @@ import math
 import numbers
 from dataclasses import dataclass
 
+import numpy as np
+
 from digitalmodel.common.limits import within_limit
 
 G_M_S2 = 9.81  # matches 50 t = 490.5 kN in the reference case of #5102
@@ -146,7 +148,7 @@ def lift_dynamic_factor(
         )
     if dynamic_factor is not None:
         # Booleans and text are refused, not read as 1 or parsed (#6350).
-        if isinstance(dynamic_factor, bool) or not isinstance(dynamic_factor, numbers.Real):
+        if not _is_number(dynamic_factor):
             raise ValueError(f"the lift dynamic factor must be a number, got {dynamic_factor!r}")
         factor = float(dynamic_factor)
         if not (math.isfinite(factor) and factor >= 1.0):
@@ -235,8 +237,7 @@ def dnv_273_load_factors(
     design = constant if gross_mass_t >= 50.0 else 1.4 + slope * math.sqrt(50.0 / gross_mass_t)
     factors = [LoadFactor("design", design, f"DNV 2.7-3 (2011-05) Table 3-4, {operational_class}")]
     clause = "DNV 2.7-3 (2011-05) 3.5.4"
-    if isinstance(legs, bool) or not isinstance(legs, numbers.Integral) \
-            or legs not in (1, 2, 3, 4):
+    if not _is_number(legs, numbers.Integral) or legs not in (1, 2, 3, 4):
         raise ValueError("num_slings must be an integer from 1 to 4")
     legs = int(legs)
     if legs == 1:
@@ -253,8 +254,8 @@ def dnv_273_load_factors(
     _positive(most_loaded_share, "most_loaded_share")
     if not 1.0 / legs - 1e-9 <= most_loaded_share <= 1.0:
         raise ValueError("most_loaded_share must be between 1/num_slings and 1")
-    if isinstance(sling_angle_deg, bool) or not isinstance(sling_angle_deg, numbers.Real) \
-            or not math.isfinite(sling_angle_deg) or not 0.0 <= sling_angle_deg <= 60.0:
+    if not _is_number(sling_angle_deg) or not math.isfinite(sling_angle_deg) \
+            or not 0.0 <= sling_angle_deg <= 60.0:
         raise ValueError("sling_angle_deg must be from 0 to 60 degrees from vertical")
     return [
         *factors,
@@ -342,10 +343,18 @@ def _result(name: str, demand: float, limit: float, utilization: float, clause: 
             "utilization": utilization, "passes": within_limit(utilization, 1.0), "clause": clause}
 
 
+def _is_number(value: object, kind: type = numbers.Real) -> bool:
+    """True for a real number (or integer, with ``kind=numbers.Integral``).
+
+    numbers.Real covers NumPy integers and floats; bool and numpy.bool_ are refused.
+    numpy.timedelta64 is refused too: it subclasses numpy.signedinteger, so NumPy
+    registers it as numbers.Integral, but it is a duration, not a count or a load.
+    """
+    return isinstance(value, kind) and not isinstance(value, (bool, np.timedelta64))
+
+
 def _positive(value: float, name: str) -> float:
-    # numbers.Real covers NumPy integers and floats; bool and numpy.bool_ are refused.
-    if isinstance(value, bool) or not isinstance(value, numbers.Real) \
-            or not math.isfinite(value) or value <= 0.0:
+    if not _is_number(value) or not math.isfinite(value) or value <= 0.0:
         raise ValueError(f"{name} must be finite and positive")
     return float(value)
 

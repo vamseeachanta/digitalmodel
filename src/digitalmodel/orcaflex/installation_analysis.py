@@ -362,6 +362,9 @@ class SlingConfig(BaseModel):
         # Lax pydantic reads True and numpy.bool_ as 1; refuse them (#6350).
         if isinstance(value, (bool, np.bool_)):
             raise ValueError(f"a boolean is not a number, got {value!r}")
+        # Lax pydantic reads np.timedelta64(4) as 4: refuse durations too.
+        if isinstance(value, np.timedelta64):
+            raise ValueError(f"a timedelta is not a number, got {value!r}")
         return value
 
     @property

@@ -10,12 +10,16 @@ import math
 import numbers
 from fractions import Fraction
 
+import numpy as np
+
 
 def _number(name: str, value: object) -> float:
     """Return ``value`` as a float, or raise when it is missing or not finite."""
     if value is None:
         raise ValueError(f"{name} is missing (got None)")
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+    # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real;
+    # float() would read a duration as its tick count. Refuse it as validate.py does.
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, numbers.Real):
         raise ValueError(f"{name} must be a number, got {value!r}")
     number = float(value)
     if not math.isfinite(number):
