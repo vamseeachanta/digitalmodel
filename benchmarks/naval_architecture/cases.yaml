@@ -91,9 +91,10 @@ cases:
     type: textbook
     ref: USNA EN400 (Summer 2020), Ch. 2, gamma_sw = 64 lb/ft3 for sea water
   hand_calculation: >-
-    "seawater" names sea water: 64 x 1000 = 64 000 lb. Any label other than the exact string
-    "saltwater" takes the fresh-water branch (62 400 lb, 2.5 % low); refusing an unknown label
-    would also be acceptable.
+    "seawater" names sea water: 64 x 1000 = 64 000 lb. The function now normalizes salt and
+    fresh synonyms and raises ValueError for an unknown label (#6141). Before that fix any label
+    other than the exact string "saltwater" took the fresh-water branch (62 400 lb, 2.5 % low)
+    (#6055).
 
 - id: hydrostatics-buoyant-force-zero-volume
   function: digitalmodel.naval_architecture.hydrostatics:buoyant_force

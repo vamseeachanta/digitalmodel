@@ -33,8 +33,6 @@ KNOWN_GAPS: dict[str, str] = {
         "deck-edge angle, so GM_req is 0.1077 m instead of 0.1433 m",
     "stab-workflow-box-barge-weather":
         "#6054: the workflow passes the vessel deck-edge angle to the 170.170 weather criterion",
-    "hydrostatics-buoyant-force-seawater-label":
-        "#6055: any water label but 'saltwater' takes the fresh-water density",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
