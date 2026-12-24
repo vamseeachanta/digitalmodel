@@ -116,6 +116,7 @@ def read_ascii_accelerogram(
     if dt_s is None and "dt_s" in metadata:
         dt_s = float(metadata["dt_s"])
     time_s, acceleration = _time_and_acceleration(rows, dt_s)
+    _validate_finite_samples(time_s, acceleration)
     _validate_uniform_time_step(time_s)
     acceleration_m_s2 = _to_si(acceleration, resolved_units)
     return AccelerogramRecord(
@@ -162,6 +163,11 @@ def _time_and_acceleration(
     if widths == {1}:
         if dt_s is None:
             raise ValueError("single-column accelerogram requires dt_s")
+        dt_s = float(dt_s)
+        if not np.isfinite(dt_s) or dt_s <= 0.0:
+            raise ValueError(
+                f"single-column accelerogram requires a finite positive dt_s, got {dt_s!r}"
+            )
         acceleration = np.array([row[0] for row in rows], dtype=float)
         time_s = np.arange(acceleration.size, dtype=float) * float(dt_s)
         return time_s, acceleration
@@ -170,6 +176,18 @@ def _time_and_acceleration(
         acceleration = np.array([row[1] for row in rows], dtype=float)
         return time_s, acceleration
     raise ValueError("ASCII accelerogram must be one-column or two-column data")
+
+
+def _validate_finite_samples(time_s: np.ndarray, acceleration: np.ndarray) -> None:
+    # float() accepts "nan" and "inf"; IEEE 754 NaN would otherwise propagate
+    # into the PGA and the integrated velocity and displacement (issue #6037).
+    bad = ~(np.isfinite(time_s) & np.isfinite(acceleration))
+    if np.any(bad):
+        row = int(np.flatnonzero(bad)[0]) + 1
+        raise ValueError(
+            f"accelerogram contains a non-finite sample at data row {row} "
+            f"(time {time_s[row - 1]!r} s, acceleration {acceleration[row - 1]!r})"
+        )
 
 
 def _validate_uniform_time_step(time_s: np.ndarray) -> None:
