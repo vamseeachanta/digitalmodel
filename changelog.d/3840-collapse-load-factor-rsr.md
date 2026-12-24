@@ -1,0 +1,1 @@
+- technical_safety: `summarise_load_factor_curve` reports the peak load factor and reserve strength ratio (API RP 2A-WSD C17.6.2 definition) from a solver-neutral pushover load-factor curve, and marks an un-unloaded curve as a lower bound (#3840 item 4, first step).
