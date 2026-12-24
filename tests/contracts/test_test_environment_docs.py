@@ -112,9 +112,32 @@ def test_agent_test_command_pins_assetutilities_like_the_makefile():
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     pins = set(re.findall(r"assetutilities @ git\+[^'\s]+", makefile))
     assert len(pins) == 1, pins
+    assert with_options(command)[0] == pins.pop()
+
+
+def with_options(command):
+    """The ``--with`` requirements given before the editable project."""
     index = command.index("--with-editable")
-    withs = [command[i + 1] for i, arg in enumerate(command[:index]) if arg == "--with"]
-    assert withs == [pins.pop()]
+    return [command[i + 1] for i, arg in enumerate(command[:index]) if arg == "--with"]
+
+
+def locked_version(name):
+    """The version uv.lock records for ``name``."""
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    (version,) = {p["version"] for p in lock["package"] if p["name"] == name}
+    return version
+
+
+def test_agent_test_command_pins_yanked_wkhtmltopdf_to_the_locked_build():
+    """#6156: assetutilities v0.2.1 needs wkhtmltopdf>=0.2 and PyPI yanked 0.2,
+    its only build, so a range cannot resolve from a clean cache. uv accepts a
+    yanked version only through an exact ``==`` pin; the pin is the build
+    uv.lock already installs."""
+    text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    command = shlex.split(re.findall(r"^test_command: (.+)$", text, re.M)[0])
+    assert with_options(command)[1:] == [
+        f"wkhtmltopdf=={locked_version('wkhtmltopdf')}"
+    ]
 
 
 def test_make_test_installs_extra_and_accepts_bounded_arguments():
