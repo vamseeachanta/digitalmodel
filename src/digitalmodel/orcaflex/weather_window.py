@@ -14,6 +14,7 @@ References:
 """
 
 import math
+import numbers
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
@@ -363,6 +364,11 @@ class SeasonalOperability(BaseModel):
         return round(sum(self.operability_pct) / len(self.operability_pct), 1)
 
 
+def _is_real(value) -> bool:
+    """True for int, float and NumPy real scalars; False for bool and text."""
+    return isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
+
+
 # ---------------------------------------------------------------------------
 # Waiting on Weather (WoW) statistics
 # ---------------------------------------------------------------------------
@@ -395,23 +401,36 @@ class WoWEstimate(BaseModel):
     def replay_wow_hours(
         self, hs_timeseries: Sequence[float], hs_limit: float, time_step_hours: float = 1.0
     ) -> Dict[str, float]:
-        """Replay a fixed operation as in metocean-stats WeatherWindow 1.3.
+        """Replay a fixed operation on a regularly sampled Hs record.
 
         Each sample covers one time step. A full window requires consecutive
         samples at or below the inclusive Hs maximum. NaN breaks a window.
         HourlyCampaign retains its separate strict stop threshold (Hs < limit).
 
-        Average waits to the next feasible start, including zero waits.
-        Starts after the last feasible start are right-censored and excluded.
-        Raise ValueError if no complete window exists. The conditional mean
-        ignores operability_pct. Only the design wait includes contingency.
+        Every sample is a start, so all cases share one set of starts. A start
+        waits until the next feasible start, including zero waits. A start
+        with no window left in the record is right-censored: it counts the
+        wait to the record end, a lower bound, and is reported in
+        censored_starts and censored_share. With censoring, base_wow_hours is
+        a lower bound, but it never falls as the operation gets longer or
+        hs_limit lower (issue 6410). Earlier releases, like metocean-stats
+        WeatherWindow 1.3 waiting_time, dropped those starts instead.
+
+        hs_timeseries: 1-D real numbers, nonnegative or NaN (NaN = no data).
+        hs_limit, time_step_hours: finite positive real numbers. Booleans,
+        None and text are refused. Raise ValueError if no complete window
+        exists. The mean ignores operability_pct. Only the design wait
+        includes contingency.
         """
-        if not math.isfinite(time_step_hours) or time_step_hours <= 0:
+        if not _is_real(time_step_hours) or not 0 < time_step_hours < math.inf:
             raise ValueError("time_step_hours must be finite and positive")
-        hs = np.asarray(hs_timeseries, dtype=float)
-        if hs.ndim != 1 or np.isinf(hs).any() or (hs < 0).any():
+        hs = np.asarray(hs_timeseries)
+        if hs.ndim != 1 or hs.dtype.kind not in "iuf":
+            raise ValueError("expected a 1-D series of real Hs values or NaN")
+        hs = hs.astype(float)
+        if np.isinf(hs).any() or (hs < 0).any():
             raise ValueError("expected a series of nonnegative Hs values or NaN")
-        if not math.isfinite(hs_limit) or hs_limit <= 0:
+        if not _is_real(hs_limit) or not 0 < hs_limit < math.inf:
             raise ValueError("hs_limit must be finite and positive")
 
         steps = math.ceil(self.operation_duration_hours / time_step_hours)
@@ -422,8 +441,13 @@ class WoWEstimate(BaseModel):
 
         # Between feasible starts d steps apart the waits are d-1, ..., 0.
         gaps = np.diff(starts, prepend=-1).astype(float)
-        mean_steps = np.sum(gaps * (gaps - 1) / 2) / (starts[-1] + 1)
-        return self._duration_summary(float(mean_steps * time_step_hours))
+        # Censored starts after the last feasible one wait at least n - t.
+        censored = hs.size - 1 - int(starts[-1])
+        total_steps = np.sum(gaps * (gaps - 1) / 2) + censored * (censored + 1) / 2
+        summary = self._duration_summary(float(total_steps / hs.size * time_step_hours))
+        summary["censored_starts"] = censored
+        summary["censored_share"] = censored / hs.size
+        return summary
 
     def _duration_summary(self, wow_base: float) -> Dict[str, float]:
         wow_design = wow_base * self.contingency_factor

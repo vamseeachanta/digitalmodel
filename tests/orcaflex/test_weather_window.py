@@ -187,10 +187,12 @@ class TestWoW:
     def test_replay_clustered_storm(self):
         """metocean-stats WeatherWindow 1.3, waiting_time to next feasible start."""
         wow = WoWEstimate(operation_duration_hours=6, contingency_factor=1, operability_pct=50)
-        # Feasible starts 0, 1, 9, 10. Censor the final step. Sum waits = 28 steps.
+        # Feasible starts 0, 1, 9, 10. Waits 28 steps to start 10; start 11
+        # is censored at the record end (1 step). Mean over 12 starts.
         hs = [1, 1, 1] + [3] * 6 + [1, 1, 1]
         result = wow.replay_wow_hours(hs, hs_limit=1, time_step_hours=3)
-        assert result["base_wow_hours"] == pytest.approx(28 * 3 / 11)
+        assert result["base_wow_hours"] == pytest.approx(29 * 3 / 12)
+        assert result["censored_starts"] == 1
         assert wow.screening_wow_hours()["base_wow_hours"] == 6
 
     def test_replay_no_complete_window(self):
@@ -200,15 +202,68 @@ class TestWoW:
             )
 
     def test_replay_first_window_and_censored_tail(self):
-        # Two full samples required. Only index 2 works, so waits are 2, 1, 0.
+        # Two full samples required. Only index 2 works, so waits are 2, 1, 0;
+        # starts 3, 4, 5 wait at least 3, 2, 1 h to the record end. 9 / 6 h.
         wow = WoWEstimate(operation_duration_hours=1.5, contingency_factor=1.5)
         result = wow.replay_wow_hours([1.1, np.nan, 0.9, 1, 2, 2], hs_limit=1)
         assert result == {
-            "base_wow_hours": 1,
-            "design_wow_hours": 1.5,
-            "total_operation_hours": 3,
-            "total_operation_days": 3 / 24,
+            "base_wow_hours": 1.5,
+            "design_wow_hours": 2.25,
+            "total_operation_hours": 3.75,
+            "total_operation_days": 3.75 / 24,
+            "censored_starts": 3,
+            "censored_share": 0.5,
         }
+
+    ISSUE_6410_HS = [1, 1, 1, 1, 3, 3, 3, 3, 3, 3, 1, 1, 3, 3]
+
+    def test_replay_issue_6410_longer_operation_never_shorter_wait(self):
+        # 2 h: feasible 0, 1, 2, 10; waits 0,0,0,7..1,0 = 28, censored 3+2+1.
+        # 4 h: feasible 0 only; waits 0 then 13..1 = 91. Both over 14 starts.
+        replay = lambda d: WoWEstimate(operation_duration_hours=d).replay_wow_hours(
+            self.ISSUE_6410_HS, 1.5, 1.0
+        )["base_wow_hours"]
+        assert replay(2) == pytest.approx(34 / 14)
+        assert replay(4) == pytest.approx(91 / 14)
+
+    def test_replay_wait_monotone_in_duration_and_limit(self):
+        # Seeded storm-clustered record; the old estimator breaks on it.
+        rng = np.random.default_rng(1)
+        hs = np.convolve(rng.gamma(2.0, 0.6, 240), np.ones(6) / 6, "same")
+        waits = [
+            [WoWEstimate(operation_duration_hours=d).replay_wow_hours(hs, lim)["base_wow_hours"]
+             for d in (1, 2, 3, 6, 9, 12)]
+            for lim in (1.0, 1.25, 1.5, 2.0)
+        ]
+        for row in waits:
+            assert row == sorted(row)
+        for col in zip(*waits):
+            assert list(col) == sorted(col, reverse=True)
+
+    def test_replay_accepts_numpy_integers(self):
+        hs = np.array(self.ISSUE_6410_HS, dtype=np.int32)
+        result = WoWEstimate(operation_duration_hours=np.int32(2)).replay_wow_hours(
+            hs, np.int32(2), np.int64(1)
+        )
+        assert result["base_wow_hours"] == pytest.approx(34 / 14)
+
+    def test_replay_all_nan_series_has_no_window(self):
+        with pytest.raises(ValueError, match="window"):
+            WoWEstimate(operation_duration_hours=1).replay_wow_hours([np.nan] * 4, 1)
+
+    @pytest.mark.parametrize(
+        "series", [[True, False], ["1", "2"], [1, None], np.array([True])]
+    )
+    def test_replay_refuses_non_numeric_heights(self, series):
+        with pytest.raises(ValueError, match="Hs"):
+            WoWEstimate(operation_duration_hours=1).replay_wow_hours(series, hs_limit=1)
+
+    @pytest.mark.parametrize("value", [True, np.bool_(True), "1", None])
+    def test_replay_refuses_non_numeric_limit_or_step(self, value):
+        with pytest.raises(ValueError, match="hs_limit"):
+            WoWEstimate().replay_wow_hours([1], hs_limit=value)
+        with pytest.raises(ValueError, match="time_step_hours"):
+            WoWEstimate().replay_wow_hours([1], hs_limit=1, time_step_hours=value)
 
     @pytest.mark.parametrize("series", [[-99], [np.inf], [[1]]])
     def test_replay_invalid_heights(self, series):

@@ -1068,15 +1068,16 @@ cases:
   instance: {new: "digitalmodel.orcaflex.weather_window:WoWEstimate", kwargs: {operation_duration_hours: 2.0}}
   kwargs: {hs_timeseries: [1.0, 3.0, 1.0, 1.0, 1.0, 3.0, 1.0, 1.0], hs_limit: 2.0, time_step_hours: 1.0}
   outputs: {base: base_wow_hours, design: design_wow_hours}
-  expected: {base: 0.8571428571428571, design: 1.2857142857142856}
+  expected: {base: 0.875, design: 1.3125}
   tolerance: {rel: 1.0e-12}
   units: {hs_timeseries: m, hs_limit: m, time_step_hours: h, base: h, design: h}
   source:
     type: hand_calculation
     ref: Replay of a 2 h operation on an hourly record (wait to the next start with two calm samples)
   hand_calculation: >-
-    Feasible starts 2, 3 and 6. Waits from t = 0..6: 2, 1, 0, 0, 2, 1, 0; mean 6 / 7 = 0.857 h;
-    design wait x contingency 1.5 = 1.286 h.
+    Feasible starts 2, 3 and 6. Waits from t = 0..6: 2, 1, 0, 0, 2, 1, 0; start 7 is censored
+    and waits at least 1 h to the record end; mean 7 / 8 = 0.875 h;
+    design wait x contingency 1.5 = 1.3125 h.
 
 # ===========================================================================
 # J-tube pull-in  (marine_ops.installation.jtube_pull_in)
