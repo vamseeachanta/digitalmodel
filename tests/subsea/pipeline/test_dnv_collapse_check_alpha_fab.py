@@ -43,15 +43,11 @@ def _cubic_root(alpha_fab, f_0=0.005):
     return 0.5 * (lo + hi)
 
 
-def test_hand_values_reproduce():
-    assert _cubic_root(1.0) == pytest.approx(P_C_SEAMLESS, abs=5e-5)
-    assert _cubic_root(0.85) == pytest.approx(P_C_UOE, abs=5e-5)
-
-
 @pytest.mark.parametrize("alpha_fab, p_c", [(1.0, P_C_SEAMLESS), (0.93, None), (0.85, P_C_UOE)])
 def test_check_uses_alpha_fab(alpha_fab, p_c):
     result = dnv_external_collapse_check(1000.0, D, T, MAT, alpha_fab=alpha_fab)
     expected = _cubic_root(alpha_fab) if p_c is None else p_c
+    assert _cubic_root(alpha_fab) == pytest.approx(expected, abs=5e-5)  # hand check
     assert result["p_c"] == pytest.approx(expected, abs=5e-5)
     assert result["p_c"] == pytest.approx(
         dnv_collapse_pressure(D, T, MAT, f_0=0.005, alpha_fab=alpha_fab), rel=1e-12
