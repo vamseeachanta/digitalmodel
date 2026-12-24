@@ -26,13 +26,15 @@ import ast
 import hashlib
 import json
 import math
+import numbers
 import os
 import re
 import shutil
+import sys
 import tarfile
 import tempfile
 import urllib.request
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import htlib as ht
@@ -125,33 +127,79 @@ def sensor_log(path: Path) -> dict:
                                  for item in values for k, v in item.items() if "Cabin" in k}))
     units = sorted(rows[0][1])
     data = np.array([[r[1][u] for u in units] for r in rows])
-    return {"start": rows[0][0], "end": rows[-1][0], "samples": len(rows),
+    stamps = [r[0] for r in rows]
+    return {"start": min(stamps, key=_when), "end": max(stamps, key=_when), "samples": len(rows),
             "unit": units, "mean_c": data.mean(0).tolist(), "std_c": data.std(0, ddof=1).tolist()}
 
 
+COOLER_TAGS = {"supply_c": "SupplyAirTemp", "return_c": "ReturnAirTemp", "flow_metric": "GroupStatusAirFlowMetric",
+               "cool_output": "CoolOutput"}
+
+
+def _when(stamp) -> datetime:
+    """The log stamp as a date and time, so a window runs from the earliest to the latest reading in any order.
+
+    A date alone is refused: ``datetime.fromisoformat`` would read it as midnight and time a span that the log
+    never recorded. An explicit ``00:00:00`` is a time and is accepted.
+    """
+    text = str(stamp)
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        pass
+    else:
+        raise ValueError(f"log stamp {stamp!r} has a date but no time")
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        raise ValueError(f"log stamp {stamp!r} is not a date and time") from None
+
+
+def _finite(v) -> bool:
+    """A finite real reading (Python or NumPy number); a flag, text, NaN or infinity is no reading."""
+    return isinstance(v, numbers.Real) and not isinstance(v, (bool, np.bool_)) and math.isfinite(v)
+
+
+def cooler_means(records) -> dict:
+    """Mean of each cooler metric over ``(stamp, {key: value})`` records, with the window each mean covers.
+
+    ``windows[metric]`` holds the earliest and latest stamp (by date and time, whatever the record order) and the
+    number of stamps with a finite reading of that metric; a stamp missing the metric does not count toward it. The top-level start, end and samples are
+    given only when every reported metric covers the same stamps, so one window never stands for means taken
+    over different readings.
+    """
+    vals: dict[str, list[float]] = {k: [] for k in COOLER_TAGS}
+    seen: dict[str, list[str]] = {k: [] for k in COOLER_TAGS}
+    for stamp, flat in records:
+        for out, tag in COOLER_TAGS.items():
+            got = [float(v) for k, v in flat.items() if tag in k and _finite(v)]
+            if got:
+                vals[out] += got
+                seen[out].append(stamp)
+    res: dict = {k: float(np.mean(v)) for k, v in vals.items() if v}
+    seen = {k: sorted(s, key=_when) for k, s in seen.items() if s}
+    res["windows"] = {k: {"start": s[0], "end": s[-1], "samples": len(s)} for k, s in seen.items()}
+    stamp_sets = {tuple(s) for s in seen.values()}
+    if len(stamp_sets) == 1:       # one shared window: every mean holds the same stamps
+        s = stamp_sets.pop()
+        res.update(start=s[0], end=s[-1], samples=len(s))
+    return res
+
+
 def cooler_log(path: Path) -> dict:
-    keys = {"supply_c": "SupplyAirTemp", "return_c": "ReturnAirTemp", "flow_metric": "GroupStatusAirFlowMetric",
-            "cool_output": "CoolOutput"}
-    acc: dict[str, list[float]] = {k: [] for k in keys}
-    stamps = []
+    records = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("{"):
             (stamp, values), = ast.literal_eval(line).items()
-            stamps.append(stamp)
-            flat = {k: v for item in values for k, v in item.items()}
-            for out, tag in keys.items():
-                acc[out] += [v for k, v in flat.items() if tag in k]
-    out: dict = {k: float(np.mean(v)) for k, v in acc.items() if v}
-    if stamps:                     # the window these means cover, so it is reported, never assumed
-        out.update(start=stamps[0], end=stamps[-1], samples=len(stamps))
-    return out
+            records.append((stamp, {k: v for item in values for k, v in item.items()}))
+    return cooler_means(records)
 
 
 def measured_window(meas: dict) -> str:
     """'<span> mean (<n> samples, <start> to <end>)' from the log's own time stamps, never a fixed label."""
     n = int(meas.get("samples", 0))
     try:
-        t0, t1 = (datetime.fromisoformat(str(meas[k])) for k in ("start", "end"))
+        t0, t1 = (_when(meas[k]) for k in ("start", "end"))
     except (KeyError, ValueError):
         return f"mean over an unrecorded window ({n} samples)"
     sec = (t1 - t0).total_seconds()
@@ -890,19 +938,77 @@ def finish(root: Path, cfg: dict, out: dict) -> dict:
     return out
 
 
+REPORT_FILES = ("results.json", "results.md", "profiles.png")
+
+
 def publish(cfg: dict, out: dict) -> None:
-    """Write the three report files to a staging directory beside DOC and move them in only when all are
-    written: a failure on any of them leaves the stored report as it was, never a mix of old and new."""
+    """Write the three report files to a staging directory beside DOC, then move them in as one set.
+
+    Each previous file is copied to ``old/`` before the first move, and ``old/`` is kept until the new set is
+    in place or a rollback has been checked byte for byte. On any failure or interrupt during the moves, every
+    file is put back from ``old/`` (copied, so the backup survives) and a file that did not exist before is
+    removed; no record of which moves ran is needed, so a rename caught mid-flight is covered. If the rollback
+    fails or is itself interrupted, the staging directory is kept and its path is named in the error.
+    """
     DOC.mkdir(parents=True, exist_ok=True)
-    stage = Path(tempfile.mkdtemp(prefix=".dc07-stage-", dir=DOC.parent))
+    stage = None
+    settled = True                 # False from the first move until success or a verified rollback
     try:
-        ht.write_json(stage / "results.json", out)
-        write_tables(cfg, out, stage)
-        plot(cfg, out, stage)
-        for name in ("results.json", "results.md", "profiles.png"):
-            os.replace(stage / name, DOC / name)
+        stage = Path(tempfile.mkdtemp(prefix=".dc07-stage-", dir=DOC.parent))
+        new, old, back = stage / "new", stage / "old", stage / "restore"
+        new.mkdir()
+        old.mkdir()
+        back.mkdir()
+        ht.write_json(new / "results.json", out)
+        write_tables(cfg, out, new)
+        plot(cfg, out, new)
+        missing = [n for n in REPORT_FILES if not (new / n).is_file()]
+        if missing:
+            raise RuntimeError(f"report files not written: {missing}; stored report unchanged")
+        existed = {n: (DOC / n).is_file() for n in REPORT_FILES}
+        for name in REPORT_FILES:
+            if existed[name]:
+                shutil.copy2(DOC / name, old / name)
+        try:
+            settled = False
+            for name in REPORT_FILES:
+                os.replace(new / name, DOC / name)
+            settled = True
+        except BaseException as err:
+            failed = _roll_back(existed, old, back)
+            if failed:
+                raise RuntimeError(f"report move failed ({err}) and the restore failed for {'; '.join(failed)}; "
+                                   f"previous report kept in {old}; restore it by hand") from err
+            settled = True
+            raise
     finally:
-        shutil.rmtree(stage, ignore_errors=True)
+        if stage is None:
+            pass
+        elif settled:
+            shutil.rmtree(stage, ignore_errors=True)
+        else:                      # rollback failed or was interrupted: the backup stays and is named
+            note = f"previous report kept in {old}; restore it by hand"
+            exc = sys.exc_info()[1]
+            if exc is not None and note not in str(exc):
+                exc.add_note(note)
+            print(f"dc07: report replacement did not finish; {note}", file=sys.stderr)
+
+
+def _roll_back(existed: dict, old: Path, back: Path) -> list[str]:
+    """Put every report file back as it was; return the files that could not be restored or checked."""
+    failed = []
+    for name in REPORT_FILES:
+        try:
+            if existed[name]:
+                shutil.copy2(old / name, back / name)          # the backup in old/ is never moved
+                os.replace(back / name, DOC / name)
+                if (DOC / name).read_bytes() != (old / name).read_bytes():
+                    failed.append(f"{name}: restored bytes differ from the backup")
+            else:
+                (DOC / name).unlink(missing_ok=True)
+        except OSError as undo:
+            failed.append(f"{name}: {undo}")
+    return failed
 
 
 def _no_verdict(check: dict) -> dict:
