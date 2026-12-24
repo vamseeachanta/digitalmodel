@@ -64,6 +64,11 @@
       "change": "The source pin of citations/registry.py is refreshed for #6067: the anchor screening factor 1.5 is labelled a project assumption, with the DNV-OS-E301 July 2021 clause and factor unverified. This record applies no anchor factor; the five static line solutions and acceptance criteria are unchanged. Python 3.12.15 replaces 3.12.3 as run metadata only.",
       "date": "2026-12-23",
       "revision": "R13"
+    },
+    {
+      "change": "The source pin of the simplified catenary module is refreshed for #6473: its solvers now refuse NaN, infinite, boolean and non-numeric input. This record passes only finite force, weight and depth values; the five static line solutions and acceptance criteria are unchanged. Python 3.12.16 replaces 3.12.15 as run metadata only.",
+      "date": "2026-12-24",
+      "revision": "R14"
     }
   ]
 }
