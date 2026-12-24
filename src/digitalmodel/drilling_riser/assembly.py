@@ -54,7 +54,9 @@ class StackupItem:
 
     def __post_init__(self) -> None:
         # An integer count (NumPy integers accepted); NaN, floats, booleans and text are refused.
-        if isinstance(self.count, (bool, np.bool_)) or not isinstance(self.count, (int, np.integer)):
+        # np.timedelta64 subclasses np.signedinteger, so it (and NaT) is refused by name here.
+        if (isinstance(self.count, (bool, np.bool_, np.timedelta64))
+                or not isinstance(self.count, (int, np.integer))):
             raise TypeError(f"count must be an integer, got {self.count!r}")
         if self.count < 1:
             raise ValueError(f"count must be >= 1, got {self.count}")

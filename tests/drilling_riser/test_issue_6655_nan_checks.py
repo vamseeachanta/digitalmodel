@@ -74,3 +74,17 @@ def test_conductor_accepts_numpy_scalars_and_matches_float_result():
     assert result.max_moment_nm == pytest.approx(reference.max_moment_nm, rel=1e-6)
     # M0 = H * h_stack = 1e5 N * 10 m
     assert result.stand_off_moment_nm == pytest.approx(1.0e6)
+
+
+@pytest.mark.parametrize(
+    "count", [np.timedelta64(2, "D"), np.timedelta64(1), np.timedelta64("NaT")]
+)
+def test_stackup_count_refuses_timedelta64(count):
+    # np.timedelta64 subclasses np.signedinteger, so an integer check alone lets it (and NaT) through.
+    with pytest.raises(TypeError):
+        StackupItem(component=_COMPONENT, count=count)
+
+
+def test_stackup_count_is_required():
+    with pytest.raises(TypeError):
+        StackupItem(component=_COMPONENT)
