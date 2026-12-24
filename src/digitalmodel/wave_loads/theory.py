@@ -23,6 +23,7 @@ The dispersion solver is the repository's shared one
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -34,16 +35,37 @@ from digitalmodel.subsea.pipeline.free_span.wave_velocity import solve_dispersio
 __all__ = [
     "G", "AiryWave", "StreamFunctionWave", "TheoryChoice", "apparent_period",
     "breaking_height", "effective_inline_current", "select_theory", "wave_number",
-    "make_wave",
+    "make_wave", "ORDER_TAIL_LIMIT", "StreamFunctionOrderWarning",
 ]
+
+# Module choice (#6382), not a code value: largest |E_N|/|E_1| of the surface
+# series accepted as converged in the order. Order 18 vs 22 inertia base shear
+# differed by 0.15 % at a tail of 1.6e-3 and 0.75 % at 9.9e-3 in the cases scanned.
+ORDER_TAIL_LIMIT = 1.0e-3
+
+
+class StreamFunctionOrderWarning(UserWarning):
+    """A stream-function wave whose Fourier series is not converged in the order."""
+
+
+def _real(value: float, name: str) -> float:
+    """Return ``value`` as a finite float; refuse anything that is not a real number.
+
+    Accepts ``int``, ``float`` and NumPy integer/floating scalars. Refuses
+    ``bool``/``numpy.bool_`` (not read as 0 or 1, issue 6378), ``None``,
+    strings and NaN/infinity with ``ValueError``.
+    """
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.integer, np.floating)):
+        raise ValueError(f"{name} must be a finite number, not {type(value).__name__}")
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite")
+    return value
 
 
 def _positive(value: float, name: str) -> float:
-    """Finite real number > 0 (int, float or NumPy real scalar); refuse bool, text, None."""
-    if isinstance(value, (bool, np.bool_, str, bytes)) or value is None:
-        raise ValueError(f"{name} must be a finite real number > 0")
-    value = float(value)
-    if not math.isfinite(value) or value <= 0.0:
+    value = _real(value, name)
+    if value <= 0.0:
         raise ValueError(f"{name} must be finite and > 0")
     return value
 
@@ -277,6 +299,14 @@ class StreamFunctionWave:
     (NaN, inf, None, bool and text raise ``ValueError``). A wave the solver
     cannot converge, including a singular Newton Jacobian near breaking,
     raises ``RuntimeError`` ("stream function did not converge").
+    ``order`` is an ``int`` or NumPy integer >= 2 (bool, float, text, None
+    raise ``ValueError``).
+
+    ``tail_ratio`` is ``|E_N| / |E_1|`` of the surface cosine series, a check
+    of convergence in the order: above :data:`ORDER_TAIL_LIMIT` a
+    :class:`StreamFunctionOrderWarning` is issued; raise ``order`` (e.g. by 4)
+    and compare. The residual only shows that the order-``N`` equations are
+    solved, not that ``N`` is high enough (issue 6382).
     """
 
     height: float
@@ -294,12 +324,15 @@ class StreamFunctionWave:
     Q: float = field(init=False)
     R: float = field(init=False)
     residual: float = field(init=False)
+    tail_ratio: float = field(init=False)
 
     theory = "stream_function"
 
     def __post_init__(self) -> None:
         h, T, d = (_positive(self.height, "height"), _positive(self.period, "period"),
                    _positive(self.depth, "depth"))
+        if isinstance(self.order, (bool, np.bool_)) or not isinstance(self.order, (int, np.integer)):
+            raise ValueError(f"order must be an integer >= 2, not {type(self.order).__name__}")
         N = int(self.order)
         if N < 2:
             raise ValueError("order must be >= 2")
@@ -341,6 +374,12 @@ class StreamFunctionWave:
         object.__setattr__(self, "Q", float(Q) * sg * d)
         object.__setattr__(self, "R", float(R) * G * d)
         object.__setattr__(self, "residual", res)
+        tail = float(abs(E[-1]) / abs(E[1])) if E[1] != 0.0 else float("inf")
+        object.__setattr__(self, "tail_ratio", tail)
+        if not tail <= ORDER_TAIL_LIMIT:
+            warnings.warn(StreamFunctionOrderWarning(
+                f"stream function order {N} is not converged (H={h}, T={T}, d={d}): |E_N|/|E_1| = {tail:.2e} > "
+                f"{ORDER_TAIL_LIMIT:.0e}; raise the order and compare"), stacklevel=3)
 
     # ---------------------------------------------------------------- solver
     @staticmethod
