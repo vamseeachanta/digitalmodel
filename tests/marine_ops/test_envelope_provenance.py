@@ -96,3 +96,74 @@ def test_provenance_records_are_independent_between_results():
     assert second.citation_sidecar["qualification"]["status"] == "NOT_EVALUATED"
     assert second.citation_sidecar["motion_limits"]
     assert second.alpha_source["dependencies"]["planned_operation_period_h"] is None
+
+
+def _heave_band(frequencies, gains, headings=(0.0, 45.0, 90.0, 135.0, 180.0)):
+    """Synthetic heave gains on every heading; every other DOF responds zero."""
+    import numpy as np
+
+    rao = full_rao()
+    for name in ("surge", "sway", "heave", "roll", "pitch", "yaw"):
+        component = getattr(rao, name)
+        component.frequencies.values = np.array(frequencies, dtype=float)
+        component.headings.values = np.array(headings, dtype=float)
+        gain = np.array(gains, dtype=float) if name == "heave" else np.zeros(len(frequencies))
+        component.magnitude = np.repeat(gain[:, None], len(headings), axis=1)
+        component.phase = np.zeros_like(component.magnitude)
+    return rao
+
+
+def test_sidecar_denies_qualification_without_rao_conventions():
+    """Issue #2768: RAOSet has no origin, heading-direction or phase field.
+
+    The record states that gap. Relabelling every heading by +180 deg keeps the
+    all-heading minimum (2.7 m: transit 0.9 x 3.0 / (2 x 0.5)) and moves only
+    the reported heading, so a reported heading is in the supplied convention.
+    """
+    result = operation_envelope(full_rao(), "transit", tp_range_s=[12.0])
+    data = json.loads(json.dumps(result.to_dict(), allow_nan=False))
+    assert data["citation_sidecar"]["conventions"] == {
+        "status": "NOT_EVALUATED",
+        "reason": "RAOSet declares no reference origin or heading convention.",
+        "analysis_tool": "OrcaWave", "source_file_declared": False,
+        "reference_origin": None, "heading_convention": None,
+        "phase_convention": None, "phase_used": False,
+        "origin_dependent_dofs": ["heave"],
+    }
+    frequencies = [0.001, 0.1, 0.5, 1.0, 5.0, 15.0]
+    base = _heave_band(frequencies, [1.0] * 6)
+    base.heave.magnitude[:, 2] = 2.0
+    turned = _heave_band(frequencies, [1.0] * 6, headings=(180.0, 225.0, 270.0, 315.0, 360.0))
+    turned.heave.magnitude[:, 2] = 2.0
+    first = operation_envelope(base, "transit", tp_range_s=[12.0]).points[0]
+    second = operation_envelope(turned, "transit", tp_range_s=[12.0]).points[0]
+    assert first.hs_limit_m == pytest.approx(2.7, rel=1e-3)
+    assert second.hs_limit_m == pytest.approx(first.hs_limit_m, rel=1e-12)
+    assert (first.governing_heading_deg, second.governing_heading_deg) == (90.0, 270.0)
+
+
+def test_out_of_band_sensitivity_matches_explicit_zero_continuation():
+    """Pierson-Moskowitz (gamma 1), Tp 12 s, unit heave gain on 0.3-2.0 rad/s.
+
+    Basis B3: F(x) = exp(-1.25/x^4), wp = 2 pi/12 = 0.5236 rad/s. The held-edge
+    share outside the band is f = (F(8) - F(2.0/wp) + F(0.3/wp)) / F(8)
+    = (0.9996949 - 0.9941452 + 0.0000092) / 0.9996949 = 0.0055605.
+    Zero response outside the band scales m0 by 1 - f, so the transit limit
+    moves from 5.4 m to 5.4 / sqrt(1 - f) = 5.41508 m, ratio 1.0027919.
+    """
+    band = [0.3, 0.6, 1.0, 1.4, 1.7, 2.0]
+    held = operation_envelope(_heave_band(band, [1.0] * 6), "transit",
+                              tp_range_s=[12.0], gamma=1.0)
+    zero = operation_envelope(
+        _heave_band([0.001, 0.3 - 1e-9, *band, 2.0 + 1e-9, 15.0], [0.0, 0.0, *[1.0] * 6, 0.0, 0.0]),
+        "transit", tp_range_s=[12.0], gamma=1.0)
+    record = held.to_dict()["citation_sidecar"]["out_of_band"]
+    h_held, h_zero = held.points[0].hs_limit_m, zero.points[0].hs_limit_m
+    assert h_held == pytest.approx(5.4, rel=1e-6)
+    assert record["max_extrapolated_energy_fraction"] == pytest.approx(0.0055605, rel=1e-3)
+    assert record["zero_continuation_hs_ratio_max"] == pytest.approx(1.0027919, rel=1e-5)
+    assert h_zero == pytest.approx(5.41508, rel=1e-4)
+    assert h_held < h_zero <= h_held * record["zero_continuation_hs_ratio_max"] * (1 + 1e-4)
+    assert (record["status"], record["continuation"]) == ("NOT_EVALUATED", "held_edge")
+    assert record["unseen_resonance_bounded"] is False
+    assert zero.citation_sidecar["out_of_band"]["max_extrapolated_energy_fraction"] == 0.0

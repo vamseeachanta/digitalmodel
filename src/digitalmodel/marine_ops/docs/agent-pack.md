@@ -5,7 +5,7 @@
 | Module / repository | `marine_ops` / `digitalmodel` |
 | Package path | `src/digitalmodel/marine_ops/` |
 | Scope | Direct Python files; sub-packages retain separate qualification |
-| Pack revision / status | 4 / DRAFT — unverified screening inputs |
+| Pack revision / status | 5 / DRAFT — unverified screening inputs |
 | Current code reference | Functions in the same Git revision as this pack |
 | Prior discovery code pin | `7aad603be1c6136106dbb2381ce5096b050654f8` |
 | Prior implementation-map pin | `3256bab95f84da3d9fadce8d5dcf8458d66d1eb4` |
@@ -28,6 +28,7 @@ table B6. Audit disposition: [2747](https://github.com/vamseeachanta/digitalmode
 |---|---|---|
 | 3 | 2026-10-19 | Define operation selection and reject repeated keys before calculation to prevent silent replacement; retain other qualification gaps. |
 | 4 | 2026-11-05 | Add a current direct-definition inventory and checked neutral documentation references while preserving historical discovery and unresolved provenance. |
+| 5 | 2026-12-24 | Add the current S01–S16 disposition matrix; record missing RAO conventions and the out-of-band sensitivity bound in the sidecar; refuse non-real inputs (#2768). |
 
 ## 2. Inputs and outputs
 
@@ -78,7 +79,8 @@ records the pre-normalization variance fraction (B3), which shall exceed 99%.
 edge magnitudes (B4). A point with more than 1% out-of-band response moment is
 unavailable; other periods continue. The maximum fraction over required DOFs
 and selected headings is reported. This bound assumes no unseen out-of-band
-resonance and does not qualify missing response data.
+resonance and does not qualify missing response data. The sidecar's
+`out_of_band` and `conventions` records state these gaps (matrix S13, S14).
 `heading_column()` uses circular distance and half the smallest observed step
 (B5). Symmetry is not inferred. Unsupported directions raise.
 
@@ -130,6 +132,43 @@ or output. Test names resolve in the dedicated files above.
 | C5-2 / G5 | `envelope_for_operations()` and `plot_envelopes()` | 5.4/3.6/2.55/4.5 m within 0.1%, heave governs each, one image exists | `test_envelope_for_all_operations_and_plot` |
 | C5-3 / G5 | `EnvelopeResult`, `plot_envelopes()`, `compute_envelopes()` | Unknown unevaluated states rejected by each consumer | `test_consumers_reject_unevaluated_point` |
 | C5-4 / G5 | `operation_envelope()`, partial-result consumers | Response-bound gaps survive without publishing numeric limits; realistic decaying bands pass | `test_bad_period_does_not_abort_good_periods`, `test_realistic_decaying_band_on_default_periods`, `test_pamphlet_carries_partial_and_capped_status` |
+
+## Current S01–S16 disposition matrix
+
+Revision 5 (#2768). Each item of the historical inventory below names the
+package function that now carries it and the tests that check it. Every test
+is in `tests/marine_ops/`. The maintainer reviews this matrix.
+
+| ID | Package function | Output or behaviour | Executable checks | Disposition |
+|---|---|---|---|---|
+| S01 | `EnvelopeResult.hs_limit_at()` | An exact period (1e-9 s) returns its limit; an absent or unavailable period returns None | `test_envelope_to_dict_roundtrips_points`, `test_bad_period_does_not_abort_good_periods` | Implemented; None is the intended sentinel |
+| S02 | `EnvelopeResult.to_dict()` | A result with no points, or an unknown point state, raises ValueError in every reader | `test_empty_result_is_refused_by_every_reader`, `test_consumers_reject_unevaluated_point` | Implemented |
+| S03 | `operation_envelope()` | An empty Tp or heading grid raises; only None selects a default grid | `test_invalid_calculation_inputs` | Implemented |
+| S04 | `operation_envelope()` | `status` separates evaluated, capped (DOF `cap`, null heading) and insufficient_coverage | `test_valid_zero_response_is_explicitly_capped_and_json_finite`, `test_no_band_overlap_has_explicit_response_status` | Implemented |
+| S05 | `validate_operation()` | Unknown or miscased DOFs and missing components raise | `test_invalid_criterion`, `test_empty_criteria_and_missing_required_component` | Implemented |
+| S06 | `validate_component()` | A valid zero response is capped; non-finite or negative RAO data raise | `test_valid_zero_response_is_explicitly_capped_and_json_finite`, `test_nonfinite_rao_is_not_silently_dropped` | Implemented |
+| S07 | `_significant_response()` | A non-finite or negative zeroth moment raises | `test_nonfinite_response_moment_rejected` | Implemented |
+| S08 | `plot_envelopes()` | None only when top-level matplotlib is absent; other errors propagate | `test_missing_optional_plotter_returns_none`, `test_transitive_import_error_propagates`, `test_import_initialization_error_propagates` | Implemented |
+| S09 | `plot_envelopes()` | Empty or mixed-vessel selections raise before the plotter is imported | `test_empty_or_mixed_selection_is_rejected_without_plotter` | Implemented |
+| S10 | `envelope_for_operations()` | Empty selections and repeated keys raise before calculation | `test_empty_operations_rejected_before_calculation`, `test_repeated_operation_key_rejected_before_calculation` | Implemented |
+| S11 | `finite_grid()` | Grids and RAO arrays refuse text, booleans, complex, masked, time and non-finite entries; no locale parsing | `test_non_real_inputs_are_refused_by_name`, `test_nonfinite_rao_is_not_silently_dropped` | Implemented |
+| S12 | `heading_column()` | Circular distance within half the smallest heading step; otherwise raises | `test_circular_heading_and_incomplete_heading_domain`, `test_heading_tolerance_includes_wrap_step` | Implemented |
+| S13 | `response_evidence()` | Over 1% held-edge share is unavailable; else `citation_sidecar.out_of_band` gives the zero-continuation ratio 1/sqrt(1-f); unseen resonance unbounded | `test_inadequate_band_is_rejected`, `test_out_of_band_sensitivity_matches_explicit_zero_continuation` | Denies design qualification; qualified RAO data needed |
+| S14 | `response_evidence()` | Units are checked; `citation_sidecar.conventions` records no origin, heading or phase convention as NOT_EVALUATED | `test_declared_units_survive_roundtrip_and_are_rejected`, `test_sidecar_denies_qualification_without_rao_conventions` | Denies design qualification; RAO convention evidence needed |
+| S15 | `positive()` | Alpha, limits, reference Hs, gamma and cap refuse non-real, non-finite and out-of-range values; NumPy integers work | `test_invalid_alpha`, `test_invalid_limit`, `test_non_real_inputs_are_refused_by_name`, `test_numpy_integer_inputs_keep_the_hand_value` | Implemented |
+| S16 | `resolve_operation()` | Unknown keys raise KeyError; custom `Operation` objects get the catalogue's checks | `test_unknown_operation_raises`, `test_invalid_alpha`, `test_empty_criteria_and_missing_required_component` | Implemented |
+
+Conventions (S14): RAOSet declares no reference origin, heading-direction or
+phase convention. Only magnitudes are used, so phase does not enter. Rotation
+amplitudes are the same at every point of a rigid body; translations depend on
+the reference point, so `origin_dependent_dofs` lists the translational criteria.
+The all-heading minimum does not depend on how headings are labelled; a
+selected or reported heading is in the supplied data's convention.
+
+Out-of-band (S13): if the true response outside the RAO band lies between zero
+and the held edge, each evaluated limit H lies in [H, H/sqrt(1-f)], f being the
+largest evaluated extrapolated fraction, to quadrature accuracy. At f = 1% the
+ratio is at most 1/sqrt(0.99) = 1.00504. An unseen out-of-band resonance is not bounded.
 
 The following historical inventory retains the original source pins and search
 evidence. Its pre-fix symptoms are not current runtime claims. Current behavior
@@ -508,7 +547,7 @@ Required accountable discipline: engineering calculations quality manager; maint
 
 | Item | Evidence / unresolved limit | Issue |
 |---|---|---|
-| U1 / S01–S16: input semantics and negative-path coverage | Units, numeric validity, coverage and evaluated status are addressed by revision 1. Revision 3 addresses operation selection (S10). Upstream conventions, empty plots, plot fallbacks and out-of-band response sensitivity remain open. `operation_envelope()`, `envelope_for_operations()` and `plot_envelopes()` remain screening APIs. | #2768 |
+| U1 / S01–S16: input semantics and negative-path coverage | Units, numeric validity, coverage and evaluated status are addressed by revision 1. Revision 3 addresses operation selection (S10). Revision 5 adds the current disposition matrix; RAO conventions and out-of-band response stay recorded as missing evidence that denies design qualification. Maintainer review of the matrix remains open. `operation_envelope()`, `envelope_for_operations()` and `plot_envelopes()` remain screening APIs. | #2768 |
 | U2: standards provenance | The screening sidecar now exposes missing edition/clause/table qualification; standards provenance remains open. [src/digitalmodel/marine_ops/operation_envelope.py:L55-L112] [src/digitalmodel/hydrodynamics/wave_spectra.py:L46-L73] | [2769](https://github.com/vamseeachanta/digitalmodel/issues/2769) |
 | Method-map follow-up and public documentation locators | [Current inventory and checked neutral references](method-inventory.md) classify direct definitions and envelope dependencies. Formal registry additions and withheld-source equivalence remain open; inventory is not qualification. | #2770 |
 | U3: frequency-dependent independent benchmark | The dedicated tests include synthetic constant gains and an analytical low-pass integral; an independent physical benchmark remains open. [tests/marine_ops/test_operation_envelope.py:L24-L56] [tests/marine_ops/test_operation_envelope.py:L73-L148] | [2771](https://github.com/vamseeachanta/digitalmodel/issues/2771) |

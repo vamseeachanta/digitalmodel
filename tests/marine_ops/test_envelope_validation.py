@@ -1,6 +1,7 @@
 """Audit regressions; analytical values are derived in envelope-basis.md."""
 from dataclasses import replace
 import importlib
+import json
 
 import numpy as np
 import pytest
@@ -194,3 +195,85 @@ def test_consumers_reject_unevaluated_point(monkeypatch, tmp_path):
     monkeypatch.setattr(module, 'operation_envelope', lambda *a, **k: result)
     with pytest.raises(ValueError, match='evaluated'):
         calculations.compute_envelopes('synthetic', ['transit'], [12.])
+
+
+def _non_real_inputs():
+    """Every scalar and grid input of operation_envelope(), issue #2768 item S15."""
+    import datetime
+    masked = np.ma.masked_array([12., 14.], mask=[False, True])
+    scalars = [True, np.bool_(True), None, '1', 1 + 0j, datetime.timedelta(1),
+               datetime.datetime(2026, 1, 1), np.datetime64('2026-01-01')]
+    grids = [[True], [np.bool_(True)], [None], ['12'], [12 + 0j], masked,
+             np.array([12], dtype='timedelta64[s]'), [datetime.timedelta(1)]]
+    cases = [(name, {key: bad}) for name, key in (('Hs_ref', 'hs_ref'), ('gamma', 'gamma'),
+                                                 ('Hs cap', 'hs_cap_m')) for bad in scalars]
+    cases += [(name, {key: bad}) for name, key in (('Tp', 'tp_range_s'), ('headings', 'headings'))
+              for bad in grids]
+    cases += [('alpha', {'alpha': bad}) for bad in scalars]
+    cases += [('motion limit', {'limit': bad}) for bad in scalars]
+    cases += [(field, {field: bad}) for field in ('RAO magnitude', 'frequencies')
+              for bad in ('text', 'bool', 'complex', 'masked')]
+    return cases
+
+
+@pytest.mark.parametrize('name, case', _non_real_inputs())
+def test_non_real_inputs_are_refused_by_name(name, case):
+    rao, operation, kwargs = full_rao(), OPERATIONS['transit'], dict(case)
+    if 'alpha' in kwargs:
+        operation = replace(operation, alpha=kwargs.pop('alpha'))
+    if 'limit' in kwargs:
+        operation = replace(operation, limits=(MotionLimit('heave', kwargs.pop('limit'), 'm'),))
+    for field, attribute in (('RAO magnitude', 'magnitude'), ('frequencies', 'values')):
+        kind = kwargs.pop(field, None)
+        if kind is not None:
+            owner = rao.heave if attribute == 'magnitude' else rao.heave.frequencies
+            good = np.asarray(getattr(owner, attribute), dtype=float)
+            setattr(owner, attribute, {'text': good.astype(str), 'bool': good > 0,
+                                       'complex': good + 0j,
+                                       'masked': np.ma.masked_array(good, mask=good == good.flat[0])}[kind])
+    with pytest.raises((TypeError, ValueError), match=name):
+        operation_envelope(rao, operation, tp_range_s=kwargs.pop('tp_range_s', [12.]), **kwargs)
+
+
+def test_numpy_integer_inputs_keep_the_hand_value():
+    """Unit heave gain: transit 0.9 x 3.0 / (1/2) = 5.4 m for any integer dtype."""
+    op = replace(OPERATIONS['transit'], limits=(MotionLimit('heave', np.int32(3), 'm'),))
+    result = operation_envelope(full_rao(), op, tp_range_s=np.array([12], dtype=np.int32),
+                                headings=np.array([0, 90], dtype=np.int64),
+                                hs_ref=np.int64(2), gamma=np.int32(3), hs_cap_m=np.int32(20))
+    assert result.points[0].hs_limit_m == pytest.approx(5.4, rel=1e-3)
+
+
+@pytest.mark.parametrize('kind', ['decimal', 'fraction', '0d', 'int32'])
+def test_exact_numeric_scalars_keep_the_hand_value_and_serialise(kind):
+    """Review N4/N5: every scalar slot keeps the validated float.
+
+    Unit heave gain, Tp 12 s: alpha 0.5 and heave limit 2 give
+    0.5 x 2 / (1/2) = 2.0 m; Hs_ref, gamma and the cap do not move it.
+    """
+    from decimal import Decimal
+    from fractions import Fraction
+
+    make = {'decimal': Decimal, 'fraction': Fraction,
+            '0d': lambda v: np.array(float(v)), 'int32': None}[kind]
+    if make is None:
+        alpha, limit, hs_ref, gamma, cap = np.float32(.5), np.int32(2), np.int32(1), np.int32(3), np.int32(20)
+    else:
+        alpha, limit, hs_ref, gamma, cap = (make(v) for v in ('0.5', '2', '1', '3.3', '20'))
+    op = replace(OPERATIONS['transit'], alpha=alpha, limits=(MotionLimit('heave', limit, 'm'),))
+    result = operation_envelope(full_rao(), op, tp_range_s=[12.], hs_ref=hs_ref,
+                                gamma=gamma, hs_cap_m=cap)
+    assert result.points[0].hs_limit_m == pytest.approx(2.0, rel=1e-3)
+    data = json.loads(json.dumps(result.to_dict(), allow_nan=False))
+    assert data['alpha'] == 0.5
+    assert data['citation_sidecar']['motion_limits'][0]['max_significant'] == 2.0
+
+
+def test_empty_result_is_refused_by_every_reader(tmp_path):
+    """Item S02: a directly built result with no points is not a valid envelope."""
+    module = importlib.import_module('digitalmodel.marine_ops.operation_envelope')
+    empty = module.EnvelopeResult('synthetic', 'transit', .9)
+    for read in (empty.to_dict, empty.require_evaluated, lambda: empty.hs_limit_at(12.),
+                 lambda: module.plot_envelopes({'transit': empty}, tmp_path / 'empty.png')):
+        with pytest.raises(ValueError, match='unevaluated'):
+            read()
