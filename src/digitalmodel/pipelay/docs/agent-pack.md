@@ -48,6 +48,7 @@ blocks raise ValueError. Missing design-basis fields raise before output.
 | `pipe.smys` | Pa | finite positive | code default at the cited line; no standard allowable asserted | `PipelayPipeProperties` [src/digitalmodel/orcaflex/pipelay_analysis.py:L54] |
 | `pipe.poissons_ratio` | fraction | finite positive; unused by this screening formula | code default at the cited line; no standard allowable asserted | `PipelayPipeProperties` |
 | `operability` | m, km/day, km/day/m | optional; finite field constraints; unknown keys rejected | code default at the cited line; no standard allowable asserted | `LayOperability` |
+| `pipelay.units` | text | optional `length`, `force`, `density`, `angle`, `stress`; each shall equal m, kN, kg/m**3, degree, Pa (Pint spelling accepted, no conversion); other or malformed units raise before output; S-Lay-ILS refuses the block | contract units, recorded in `input_units` and `applied_defaults` | `validation.validate_units` |
 | `outputs.directory`, `outputs.summary_json` | path | explicit output paths or recorded defaults | `results/pipelay`, `pipelay_summary.json` | `validation.OUTPUT_DEFAULTS`; `workflow._write_summary` |
 
 Table 2. Validated workflow inputs. Defaults are implementation assumptions, never qualified design allowables. Direct analytical model defaults do not replace workflow completeness checks.
@@ -134,8 +135,9 @@ so the summary stays inside the selected directory
 Tests exercise these branches in `tests/pipelay/test_audit_regressions.py`.
 The legacy 27-item default/fallback inventory is superseded by the validated
 input contract and its executable tests. Applied defaults remain assumptions;
-unit/provenance/destination confirmation is tracked in
-[2763](https://github.com/vamseeachanta/digitalmodel/issues/2763).
+`router` refuses a declared unit other than the section 2 contract units
+(`tests/pipelay/test_audit_regressions.py`). Design-basis provenance remains
+tracked in [2763](https://github.com/vamseeachanta/digitalmodel/issues/2763).
 The S-lay depth-table strict expected failure remains unchanged and outside
 this J-lay/reel-lay repair.
 

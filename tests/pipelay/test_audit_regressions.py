@@ -1,8 +1,10 @@
 """Issue 2745: independent values and failure boundaries for offline screening."""
+import datetime
 import hashlib
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -251,3 +253,65 @@ def test_bare_name_lands_in_the_selected_directory(tmp_path):
     result = router(_destination_cfg(tmp_path, summary_json='case_a.json'))['pipelay']
     assert Path(result['summary_json']) == tmp_path / 'out' / 'case_a.json'
     assert Path(result['summary_json']).is_file()
+
+
+# Unit contract (#2763). An optional pipelay.units block declares the units of
+# the inputs. Each declared unit shall equal the boundary unit in
+# docs/agent-pack.md section 2; any other unit, even a convertible one, is
+# refused before calculation and before any output file is written.
+
+
+def _units_cfg(tmp_path, method='jlay', **units):
+    cfg = template(method)
+    cfg['pipelay']['outputs'] = {'directory': str(tmp_path / 'out')}
+    cfg['pipelay']['units'] = units
+    return cfg
+
+
+@pytest.mark.parametrize('method', ['jlay', 'reel-lay'])
+def test_contract_units_are_accepted_and_reported(tmp_path, method):
+    cfg = _units_cfg(tmp_path, method, length='metre', force='kilonewton',
+                     density='kg/m**3', angle='deg', stress='Pa')
+    result = router(cfg)['pipelay']
+    assert result['input_units'] == {'length': 'm', 'force': 'kN', 'density': 'kg/m**3',
+                                     'angle': 'degree', 'stress': 'Pa'}
+    assert not any(key.startswith('units.') for key in result['applied_defaults'])
+    payload = json.loads(Path(result['summary_json']).read_text())
+    assert payload['input_units'] == result['input_units']
+
+
+def test_omitted_units_are_recorded_as_defaults(tmp_path):
+    result = router(_units_cfg(tmp_path, length='m'))['pipelay']
+    assert 'units.length' not in result['applied_defaults']
+    assert result['applied_defaults']['units.force'] == 'kN'
+    assert result['applied_defaults']['units.stress'] == 'Pa'
+
+
+@pytest.mark.parametrize('key, unit', [
+    ('length', 'mm'), ('length', 'ft'), ('force', 'N'), ('force', 'kip'),
+    ('density', 'lb/ft**3'), ('angle', 'radian'), ('stress', 'MPa'), ('stress', 'psi'),
+    ('length', 'kN'), ('angle', 'm'),
+])
+def test_incompatible_unit_is_rejected_before_output(tmp_path, key, unit):
+    with pytest.raises(ValueError, match=f'units.{key}'):
+        router(_units_cfg(tmp_path, **{key: unit}))
+    assert not (tmp_path / 'out').exists()
+
+
+@pytest.mark.parametrize('unit', [
+    '', '  ', 'not_a_unit', 'm# /s', 'm,s', None, True, np.bool_(True), 1, np.int32(1),
+    float('nan'), 1j, datetime.timedelta(1), datetime.date(2026, 1, 1),
+])
+def test_malformed_unit_is_rejected(tmp_path, unit):
+    with pytest.raises((ValueError, TypeError), match='units.length'):
+        router(_units_cfg(tmp_path, length=unit))
+    assert not (tmp_path / 'out').exists()
+
+
+@pytest.mark.parametrize('units', [{'temperature': 'K'}, ['m'], 'm', None])
+def test_units_block_shape_is_checked(tmp_path, units):
+    cfg = _units_cfg(tmp_path)
+    cfg['pipelay']['units'] = units
+    with pytest.raises(ValueError, match='Unknown units keys|units must be a mapping'):
+        router(cfg)
+    assert not (tmp_path / 'out').exists()

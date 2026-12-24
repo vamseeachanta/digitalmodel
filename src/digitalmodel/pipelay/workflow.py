@@ -42,7 +42,9 @@ from digitalmodel.orcaflex.pipelay_analysis import (
     LayOperability,
     calculate_stinger_radius,
 )
-from digitalmodel.pipelay.validation import OUTPUT_DEFAULTS, validate_outputs, validate_settings
+from digitalmodel.pipelay.validation import (
+    OUTPUT_DEFAULTS, validate_outputs, validate_settings, validate_units,
+)
 from digitalmodel.pipelay.evidence import write_evidence_manifest
 from digitalmodel.common.limits import within_limit
 
@@ -171,6 +173,8 @@ def router(cfg: dict) -> dict:
     if not isinstance(settings, dict):
         raise ValueError('pipelay must be a mapping')
     validate_outputs(settings.get("outputs", {}))
+    # J-lay and reel-lay only; the S-Lay-ILS settings check refuses a units block.
+    input_units, unit_defaults = validate_units(settings.get("units", {}))
     method = str(settings.get("method", LayMethod.J_LAY.value)).strip().lower()
 
     if method in ("j-lay", "jlay", "j_lay"):
@@ -209,6 +213,9 @@ def router(cfg: dict) -> dict:
             1,
         )
 
+    if result["method"] != "S-Lay-ILS":
+        result["input_units"] = input_units
+        result['applied_defaults'].update(unit_defaults)
     result['applied_defaults'].update({f'outputs.{key}': value
         for key, value in OUTPUT_DEFAULTS.items() if key not in settings.get('outputs', {})})
     summary_path = _write_summary(cfg, settings.get("outputs", {}), result)
