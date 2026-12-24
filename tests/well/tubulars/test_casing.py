@@ -231,3 +231,59 @@ def test_collapse_public_regime_interfaces_are_continuous(left_regime, right_reg
     right_pressure, right = collapse_pressure(high, 1.0, 80_000.0)
     assert (left, right) == (left_regime, right_regime)
     assert left_pressure == pytest.approx(right_pressure, rel=1e-9)
+
+
+# --- #6176: published table convention (D/t to two decimals, 10 psi step) ----
+# Published ratings: AADE-19-NTCE-041 Examples 1-3 and the 7" 26# P110 row.
+@pytest.mark.parametrize(
+    "grade, od, ppf, rating",
+    [
+        ("L80", 7.0, 29.00, 7020.0),     # D/t 17.16 -> 7022.98 (full: 7025.60 -> 7,030)
+        ("P110", 7.0, 26.00, 6230.0),    # D/t 19.34
+        ("P110", 7.0, 29.00, 8530.0),    # D/t 17.16
+        ("J55", 13.375, 54.50, 1130.0),  # D/t 35.20, transition
+        ("N80", 9.625, 47.00, 4760.0),
+        ("K55", 13.375, 68.00, 1950.0),
+    ],
+)
+def test_collapse_rating_matches_published_table(grade, od, ppf, rating):
+    c = casing(grade, od_in=od, weight_ppf=ppf)
+    assert c.collapse_rating_psi == rating
+    assert type(c.collapse_rating_psi) is float
+
+
+def test_collapse_psi_keeps_full_precision_formula_value():
+    c = casing("L80", od_in=7.0, weight_ppf=29.0)
+    assert c.collapse_psi == pytest.approx(7025.598, rel=1e-6)
+    assert c.collapse_rating_psi == 7020.0
+
+
+def test_table_collapse_pressure_uses_two_decimal_d_over_t():
+    from digitalmodel.well.tubulars.casing import (
+        collapse_pressure,
+        table_collapse_pressure,
+    )
+
+    p, regime = table_collapse_pressure(7.0, 0.408, 80_000.0)
+    assert regime == "plastic"
+    assert p == pytest.approx(7022.98, abs=0.01)
+    # Same as the raw formula evaluated at D/t = 17.16 exactly.
+    assert p == pytest.approx(collapse_pressure(17.16, 1.0, 80_000.0)[0], rel=1e-12)
+
+
+def test_collapse_rating_numpy_and_bad_inputs():
+    import numpy as np
+
+    from digitalmodel.well.tubulars.casing import table_collapse_pressure
+
+    c = Casing(od_in=np.int32(7), wt_in=np.float32(0.408), grade=casing_grade("L80"))
+    assert c.collapse_rating_psi == 7020.0
+    assert type(c.collapse_rating_psi) is float
+    p, _ = table_collapse_pressure(np.int32(7), 0.408, np.int64(80_000))
+    assert p == pytest.approx(7022.98, abs=0.01)
+    with pytest.raises(ValueError):
+        table_collapse_pressure(float("nan"), 0.408, 80_000.0)
+    with pytest.raises(ValueError):
+        table_collapse_pressure(7.0, float("nan"), 80_000.0)
+    with pytest.raises(ValueError):
+        Casing(od_in=7.0, wt_in=float("nan"), grade=casing_grade("L80"))
