@@ -25,6 +25,18 @@ _FREEBOARD_BASIS = (
     "module screening rule 0.025 x LWL, not ICLL 1966 Type B; "
     "46 CFR 42.20-15(b)(1) table and 42.20-5 corrections not applied"
 )
+# Minimum section modulus: IACS UR S7 Rev.4 (May 2010) S7.1, new-ship value (#6241).
+_SECTION_MODULUS_BASIS = (
+    "IACS UR S7 Rev.4 (May 2010) S7.1, new ships (c = cn); the in-service "
+    "factor 0.9 on cn is not applied; k = 1 (ordinary hull structural steel) "
+    "assumed"
+)
+# Displacement/length band: units stated, source not established (#6241).
+_DISPLACEMENT_LENGTH_BASIS = (
+    "module screening band 30-600 on displacement in long tons over "
+    "(0.01 x length in feet)^3; tonne and metre inputs converted; "
+    "source of the band not established"
+)
 _IMO_INTACT_NAME = "IMO Intact Stability (Part A 2.2, 6 criteria)"
 _POSITIVE_INPUTS = {
     "lwl_m", "beam_m", "draft_m", "depth_m", "prop_diameter_m",
@@ -220,24 +232,28 @@ def check_section_modulus(lwl_m, beam_m, draft_m, cb, actual_z_cm3) -> dict:
     ``SM = C1 * L^2 * B * (Cb + 0.7)`` cm^3. Cb is floored at 0.60 as in the
     wave load formulae. Mild steel (k = 1) is assumed; a higher-tensile hull
     needs the material factor applied by the caller. Outside 90-500 m the
-    screen is NOT_EVALUATED. This is a legacy preliminary screen, not a class
-    approval; ``draft_m`` is validated but not used.
+    screen is NOT_EVALUATED. This is the IACS UR S7 Rev.4 (May 2010) S7.1
+    minimum for new ships, c = cn = C1; the in-service value cs = 0.9 cn is
+    not applied. It is a preliminary screen, not a class approval;
+    ``draft_m`` is validated but not used. Every result carries ``basis``.
     """
-    name, code = "Hull girder section modulus", "ABS-SVR"
+    name, code = "Hull girder section modulus", "IACS-UR-S7"
     unit = "cm³"
     invalid = _validate_inputs(name, code, unit, lwl_m=lwl_m, beam_m=beam_m,
                                draft_m=draft_m, cb=cb, actual_z_cm3=actual_z_cm3)
-    if invalid is not None:
-        return invalid
-    if not wave_length_applicable(lwl_m):
+    if invalid is None and not wave_length_applicable(lwl_m):
         lo, hi = WAVE_LENGTH_RANGE_M
-        return _not_evaluated(
+        invalid = _not_evaluated(
             name, code, f"lwl_m = {lwl_m:g} m is outside the {lo:g}-{hi:g} m "
             "range of the wave coefficient C1", unit)
+    if invalid is not None:
+        invalid["basis"] = _SECTION_MODULUS_BASIS
+        return invalid
     c1 = wave_coefficient(lwl_m)
     z_req = c1 * lwl_m**2 * beam_m * (rule_block_coefficient(cb) + 0.7)
     return _evaluated(name, code, within_limit(z_req, actual_z_cm3),
-                      value=round(actual_z_cm3, 0), required=round(z_req, 0), unit=unit)
+                      value=round(actual_z_cm3, 0), required=round(z_req, 0), unit=unit,
+                      basis=_SECTION_MODULUS_BASIS)
 
 
 # Displacement/length ratio, PNA form: displacement in long tons over the cube
@@ -251,20 +267,23 @@ def check_displacement_lwl_ratio(displacement_tonnes, lwl_m) -> dict:
     """Displacement/length ratio Δ[LT] / (0.01 L[ft])³, 30-600 range screen.
 
     The ratio is the PNA displacement-length ratio in long tons and feet; the
-    tonne and metre inputs are converted first. The 30-600 band is an
-    unqualified legacy screening range (source not established).
+    tonne and metre inputs are converted first. The 30-600 band is a module
+    screening range; its source is not established (#6241). Every result
+    carries ``basis``.
     """
-    name, code = "Displacement/length ratio", "GENERAL"
+    name, code = "Displacement/length ratio", "MODULE-SCREEN"
     unit = "LT/((0.01·L ft)³)"
     invalid = _validate_inputs(name, code, unit,
                                displacement_tonnes=displacement_tonnes, lwl_m=lwl_m)
     if invalid is not None:
+        invalid["basis"] = _DISPLACEMENT_LENGTH_BASIS
         return invalid
     displacement_lt = displacement_tonnes / _TONNES_PER_LONG_TON
     lwl_ft = lwl_m / _M_PER_FT
     r = displacement_lt / (0.01 * lwl_ft) ** 3
     return _evaluated(name, code, (within_limit(30.0, r) and within_limit(r, 600.0)),
-                      value=round(r, 1), required="30-600", unit=unit)
+                      value=round(r, 1), required="30-600", unit=unit,
+                      basis=_DISPLACEMENT_LENGTH_BASIS)
 
 
 def check_propeller_immersion(draft_m, prop_diameter_m=None) -> dict:
