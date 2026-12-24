@@ -1,0 +1,1 @@
+- Add P&A plug placement per zone kind (reservoir, liner top, shallow) in `well/barriers/plug_placement.py`, with rules from a caller table and a bridge to the permanent-barrier screen (#3831).
