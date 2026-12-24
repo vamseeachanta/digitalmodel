@@ -1,9 +1,9 @@
 # Berthing energy lookup tables (P14 module 11)
 
-**Answer.** Five tables, **119,305 cells**, built from the PIANC WG33 (2002) deterministic method as `digitalmodel` implements it. **No cell breaks an invariant**: energy scales exactly with v² and with displacement, and every factor stays in its published range. 1,573,654 cell and neighbour-pair checks were run under 99 declared invariants. Probes outside the published ranges found **two input-check gaps**, each opened as an issue:
+**Answer.** Five tables, **119,305 cells**, built from the PIANC WG33 (2002) deterministic method as `digitalmodel` implements it. **No cell breaks an invariant**: energy scales exactly with v² and with displacement, and every factor stays in its published range. 1,573,654 cell and neighbour-pair checks were run under 99 declared invariants. Probes outside the published ranges found **two input-check gaps**, each opened as an issue and **since fixed on main**. Both energy functions now refuse all 10 probes (`range_probes()`, `summary.json`):
 
-- **#6288.** `hydrodynamics.berthing_energy.berthing_energy` and `tug.fendering.berthing_energy` accept Ce, Cs or Cc above 1 and Cm below 1, and return an energy. Ce = 1.2 gives 360 kNm where Ce = 0.5 gives 150 kNm.
-- **#6289.** `tug.fendering.berthing_energy` reads `True` as 1 (1 t, or 1 m/s). The hydrodynamics function refuses booleans.
+- **#6288, fixed by #6501.** `hydrodynamics.berthing_energy.berthing_energy` and `tug.fendering.berthing_energy` accepted Ce, Cs or Cc above 1 and Cm below 1, and returned an energy. Ce = 1.2 gave 360 kNm where Ce = 0.5 gives 150 kNm.
+- **#6289, fixed by #6510.** `tug.fendering.berthing_energy` read `True` as 1 (1 t, or 1 m/s).
 
 The Deckhand tool `berthing_energy` matches the table at all 24 nodes checked. 14 energies are equal to the last bit, the other 10 differ by at most 3.51e-16 (relative), and all 24 verdicts agree. Five sets of spot checks, H1 to H7 below, agree with hand calculations.
 
@@ -49,7 +49,7 @@ All 99 declared invariants hold on every cell or neighbouring pair:
   - Ce equals the manuals' geometric form to 1e-9 (an independent formula).
   - 0.5 M v² × `factor_product` equals the normal energy, and `factor_product` is finite.
   - The Cb advisory flag (`cb_flagged`) is raised exactly where the requested Cb is outside 0.45–0.90.
-  - The module's own flag (`cb_flag_module`) differs from it only where the rebuilt Cb, M / (ρ L B T), crosses a range edge by roundoff. This happens at all 4,928 cells with Cb 0.90 (2 × 2 × 14 × 8 × 11). There the rebuilt Cb is 0.9000000000000006 at 10,000 t and 0.9000000000000008 at 100,000 t. The table's flag treats a relative gap up to 1e-12 (`CB_ROUNDOFF`) as roundoff. The edge probes 1e-9 outside the range are still flagged.
+  - The module's own flag (`cb_flag_module`, stored as 1.0 or 0.0, not as a bool, so that a lookup does not treat it as a flag edge) differs from it only where the rebuilt Cb, M / (ρ L B T), crosses a range edge by roundoff. This happens at all 4,928 cells with Cb 0.90 (2 × 2 × 14 × 8 × 11). There the rebuilt Cb is 0.9000000000000006 at 10,000 t and 0.9000000000000008 at 100,000 t. The table's flag treats a relative gap up to 1e-12 (`CB_ROUNDOFF`) as roundoff. The edge probes 1e-9 outside the range are still flagged.
   - No NaN.
 - **`velocity`.** Each condition's velocity does not rise with ship size, a < b < c < d < e at every size, every value is within 0.017–0.865 m/s (the table's own extremes), and no NaN.
 - **`cc`.** Every column is within 0.9–1.0 (PIANC basis) or 0.8–1.0 (SFT basis), and does not fall as KC/D or the angle rises. Cc = 1.0 for an open berth, with the keel-clearance Cm, and above 5°. `cc_semi_closed_pianc2002_ueda` is 1.0 at 5° or less by **assumption**. PIANC 2002 prints no partly closed value, and the module labels this choice `CC_PARTLY_CLOSED_ASSUMED`. Under the SFT basis the same berth takes 0.9 at KC/D ≤ 0.5 (for example KC/D 0.3, 2.5°). The column is listed in `ASSUMED_COLUMNS` and in the table's `meta["assumed"]`.
@@ -79,18 +79,19 @@ H3 is a module call, not a table node, because the example ship has L/B 5.49. Th
 
 ## Deckhand tool
 
-The tool `berthing_energy` (server aceengineer 1.0.0, commit c6f946f) is a JavaScript port of `tug.fendering.berthing_energy`. It has no Cc input.
+The tool `berthing_energy` (server aceengineer 1.0.0; checked at commit c6f946f, and the live service at commit 43b5889 returned the same values) is a JavaScript port of `tug.fendering.berthing_energy`. It has no Cc input.
 
 - **How it was checked.** The tool was run at 24 nodes of the `energy` table with Cc = 1: 20 drawn with seed 192, the two nodes nearest the pass/fail edge, and the smallest and largest energies. It ran as the local stdio server of that commit, with a fender of 1,000 kJ. One case was also called on the live service, and it matched the local server exactly.
 - **Result.** All 24 energies match the table: 14 to the last bit, the rest within 3.51e-16 (relative; the largest is 3.509e-16). All 24 verdicts match. The tool warned that 1,000,000 t is above its ordinary range of 700,000 t. These are normal energy comparisons for one fender of 1,000 kJ, at Cc 1, without the abnormal factor or WG211 factors. They do not establish that a design is adequate.
 - **Where the values are.** The tool outputs are in `tests/lookup/data/berthing_deckhand_cells.json`.
-- **The tool is stricter than the module.** Its input schema limits Ce and Cs to (0, 1] and Cm to [1, 5]. It also refuses booleans, so #6288 and #6289 reach only Python callers.
+- **The tool is stricter than the module.** Its input schema limits Ce and Cs to (0, 1] and Cm to [1, 5]. It also refuses booleans, so #6288 and #6289 reached only Python callers before main fixed them.
 
 ## How to read the table
 
-- **Build.** `python scripts/lookup/build_berthing_table.py` writes the tables (CSV, Parquet, meta JSON) and their violation lists to `reports/lookup/berthing/` (git-ignored), and `summary.json` here. The full build takes 15 to 20 s.
+- **Build.** `python scripts/lookup/build_berthing_table.py` writes the tables (CSV, Parquet, meta JSON) and their violation lists to `reports/lookup/berthing/` (git-ignored), and `summary.json` here. The full build took 13 to 21 s on the machines measured.
 - **Look up.** `berthing.lookup_energy(table, outputs, **point)` interpolates multilinearly.
-  - It refuses NaN, infinite and negative inputs, Python and NumPy booleans, and zero where the input must be positive. A missing input raises `KeyError` naming it. The cell functions refuse booleans too.
+  - **Accepted input.** Each point value must be a finite real number: `int`, `float`, or a NumPy integer or float scalar, also as a 0-d array. Booleans, wrapped or not (`True`, `np.bool_`, `np.array(True)`), raise `ValueError`. Arrays of one or more elements, complex numbers, NumPy timedeltas, strings and `None` raise `TypeError`. NaN, infinity, negative values, and zero where the input must be positive raise `ValueError`. Zero is allowed only for the berthing angle and contact position (`pianc2002`) and the `cc` table's KC/D and angle. The cell functions apply the same rules, and `ship_dimensions` refuses a non-positive displacement, Cb or ratio.
+  - A missing input raises `KeyError` naming it. A point key that the table does not sweep (for example `rated_energy_knm`, `structure` or a misspelt name) raises `ValueError`; it is never dropped. Call the cell function for such an input.
   - Its result has `trusted = False` outside the grid or across a flag edge. In the step tables (`cc`, `cs`) it is also untrusted when the cell's corners differ in a requested output (`"step in <output>"` in `flag_boundary`). Example: Cs at 0.150000000075 m, between the probes 0.15 and 0.15000000015 m. Interpolation would give 0.95, where the direct value is 1.0. Then call the cell function directly (`energy_cell`, `pianc_cell`, `cc_cell`, `cs_cell`). Where the corners agree, their value is returned exactly.
   - A non-finite interpolated value raises `ValueError`.
 - **Interpolation error.** These are random points drawn with seed 192, 400 per output. Only the points where the lookup is trusted are scored.
@@ -101,10 +102,10 @@ The tool `berthing_energy` (server aceengineer 1.0.0, commit c6f946f) is a JavaS
   | `pianc2002`, `factor_product` | 400 | 0.20 % | 1.15 % | 1.4 % |
   | `pianc2002`, Ce | 400 | 0.22 % | 1.08 % | 1.3 % |
 
-  All 400 `pianc2002` points are now trusted. In the first build, 14 and 18 of them fell in the band between Cb 0.85 and 0.90, where the module's roundoff flag flipped.
+  All 400 `pianc2002` points are trusted. In the first build, 14 and 18 of them fell in the band between Cb 0.85 and 0.90, where the module's roundoff flag flipped. Main now treats any bool output as a lookup flag (#6527), so `cb_flag_module` is stored as a number; as a bool it would make 30 and 46 of these points untrusted again.
 
   E is quadratic in v, so the `energy` table is a verification table. A direct call takes 5 to 7 µs. In `pianc2002`, interpolate `factor_product` (Ce × Cm × Cs × Cc) and multiply it by 0.5 M v². Do not interpolate the energy across the two-value velocity axis.
-- **Ranges and refusals.** `range_probes()` lists what each energy function does with an out-of-range factor or a boolean. `KNOWN_CAUSES` gives the issue for each probe that is accepted.
+- **Ranges and refusals.** `range_probes()` lists what each energy function does with an out-of-range factor or a boolean; today both refuse all 10 probes. `KNOWN_CAUSES` records the issue that each gap was filed under, and `FIXED_BY` the pull request that fixed it. A test compares the published `summary.json` probes with the live ones.
 
 ## Sources
 

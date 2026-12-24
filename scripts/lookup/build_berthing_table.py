@@ -240,8 +240,11 @@ def main(argv=None):
     # Out-of-range input probes
     probes = bl.range_probes()
     for pr in probes:
-        pr["known_cause_issue"] = bl.KNOWN_CAUSES.get((pr["function"], pr["input"]))
+        # an accepted probe needs a cause; a refused one has none
+        pr["known_cause_issue"] = (None if pr["refused"]
+                                   else bl.KNOWN_CAUSES.get((pr["function"], pr["input"])))
     summary["range_probes"] = probes
+    summary["range_probe_gaps_fixed"] = {f"#{i}": f"fixed by #{pr}" for i, pr in bl.FIXED_BY.items()}
 
     (docs / "summary.json").write_text(json.dumps(summary, indent=1, default=str) + "\n",
                                        encoding="utf-8", newline="\n")

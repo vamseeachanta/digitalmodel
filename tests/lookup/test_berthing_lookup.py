@@ -316,3 +316,90 @@ def test_numpy_int32_inputs_equal_floats():
     assert bl.velocity_cell(np.int32(75_000)) == bl.velocity_cell(75_000.0)
     res = bl.lookup_energy(bl.build_table("cs"), ["cs_tfadm-2024"], fender_deflection_m=np.int32(1))
     assert res.trusted and res.values["cs_tfadm-2024"] == 1.0
+
+
+# --- Review round 2 (the second reader) --------------------------------------------------------
+_WRAPPED_BOOLS = [np.array(True), np.array(False), np.array(True, dtype=object)]
+_NOT_REAL = [np.array([1.0]), np.array([True]), np.complex128(1 + 3j), 1 + 0j, np.timedelta64(5),
+             "1", None]
+
+
+@pytest.mark.parametrize("flag", _WRAPPED_BOOLS)
+def test_cells_refuse_wrapped_booleans(flag):
+    with pytest.raises(ValueError, match="boolean"):
+        bl.energy_cell(flag, 0.2, 0.5, 1.5, 1, 1)
+    with pytest.raises(ValueError, match="boolean"):
+        bl.energy_cell(10_000, 0.2, 0.5, 1.5, flag, 1)
+    with pytest.raises(ValueError, match="boolean"):
+        bl.pianc_cell(10_000, 0.1, flag, 0.25, 0.0, 0.3)
+    with pytest.raises(ValueError, match="boolean"):
+        bl.cs_cell(flag)
+    with pytest.raises(ValueError, match="boolean"):
+        bl.velocity_cell(flag)
+
+
+@pytest.mark.parametrize("bad", _NOT_REAL)
+def test_cells_refuse_arrays_complex_timedelta_and_text(bad):
+    for call in (lambda: bl.energy_cell(10_000, 0.2, 0.5, 1.5, bad, 1),
+                 lambda: bl.cc_cell(0.3, bad),
+                 lambda: bl.cs_cell(bad),
+                 lambda: bl.pianc_cell(10_000, 0.1, bad, 0.25, 0.0, 0.3)):
+        with pytest.raises(TypeError):
+            call()
+
+
+@pytest.mark.parametrize("bad", _WRAPPED_BOOLS + _NOT_REAL)
+def test_lookup_refuses_wrapped_booleans_and_non_reals(energy_table, bad):
+    point = dict(displacement_t=50_000, velocity_m_s=0.15, ce=0.5, cm=1.65, cs=bad, cc=1)
+    with pytest.raises((ValueError, TypeError)):
+        bl.lookup_energy(energy_table, ["energy_knm"], **point)
+
+
+def test_zero_d_numeric_arrays_equal_floats():
+    a = bl.energy_cell(np.array(50_000), np.array(0.15), 0.5, 1.65, np.array(1, dtype=np.int32), 1)
+    assert a == bl.energy_cell(50_000.0, 0.15, 0.5, 1.65, 1.0, 1.0)
+
+
+@pytest.mark.parametrize("m, cb, lb, bt", [
+    (-10_000, 0.8, 6.5, 2.5), (0, 0.8, 6.5, 2.5), (10_000, 0, 6.5, 2.5), (10_000, -0.8, 6.5, 2.5),
+    (10_000, 0.8, 0, 2.5), (10_000, 0.8, 6.5, -2.5),
+])
+def test_ship_dimensions_refuses_non_positive_inputs(m, cb, lb, bt):
+    with pytest.raises(ValueError, match="must be positive"):
+        bl.ship_dimensions(m, cb, lb, bt)
+
+
+@pytest.mark.parametrize("extra", [{"rated_energy_knm": 500.0}, {"structure": "closed"},
+                                   {"cc_typo": 1.0}])
+def test_lookup_refuses_keys_the_table_does_not_cover(energy_table, extra):
+    """A key the table does not sweep must not be dropped: 708.75 kNm > 500 would pass."""
+    p = dict(displacement_t=50_000, velocity_m_s=0.15, ce=0.7, cm=1.8, cs=1.0, cc=1.0)
+    assert not bl.energy_cell(**p, rated_energy_knm=500.0)["passes"]
+    with pytest.raises(ValueError, match="neither swept nor fixed"):
+        bl.lookup_energy(energy_table, ["energy_knm"], **p, **extra)
+
+
+def test_module_cb_flag_does_not_untrust_a_lookup():
+    """Cb 0.875 lies between 0.85 and 0.90, where the module's roundoff flag flips."""
+    g = dict(cb=[0.85, 0.90], x_over_lbp=[0.25], berthing_angle_deg=[0.0], kc_over_d=[0.3])
+    t = bl.build_table("pianc2002", g, refine=False)
+    assert "cb_flag_module" not in t.flags
+    res = bl.lookup_energy(t, ["factor_product"], displacement_t=10_000, velocity_m_s=0.1, cb=0.875,
+                           x_over_lbp=0.25, berthing_angle_deg=0, kc_over_d=0.3)
+    assert res.trusted, res.flag_boundary
+
+
+def test_every_probe_is_refused_now():
+    """#6288 (fixed by #6501) and #6289 (fixed by #6510): main refuses all ten probes."""
+    assert all(p["refused"] for p in bl.range_probes())
+    assert set(bl.KNOWN_CAUSES.values()) == set(bl.FIXED_BY)
+
+
+def test_published_probes_match_the_live_probes():
+    s = json.loads(SUMMARY.read_text(encoding="utf-8"))
+    live = bl.range_probes()
+    assert len(s["range_probes"]) == len(live)
+    for pub, now in zip(s["range_probes"], live):
+        assert (pub["function"], pub["input"]) == (now["function"], now["input"])
+        assert pub["refused"] == now["refused"], pub
+        assert pub["energy_knm"] == now["energy_knm"], pub

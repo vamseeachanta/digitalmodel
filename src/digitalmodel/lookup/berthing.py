@@ -41,7 +41,10 @@ from __future__ import annotations
 
 import itertools
 import math
+import numbers
 from typing import Mapping, Optional, Sequence
+
+import numpy as np
 
 from digitalmodel.common.limits import within_limit
 from digitalmodel.hydrodynamics import fender_design as fd
@@ -75,6 +78,7 @@ __all__ = [
     "invariants",
     "PROBES",
     "KNOWN_CAUSES",
+    "FIXED_BY",
     "range_probes",
     "lookup_energy",
 ]
@@ -176,17 +180,30 @@ STEP_INPUTS = frozenset({"cc_kc_over_d", "cc_angle_deg", "fender_deflection_m"})
 
 
 def _is_bool(x) -> bool:
-    try:
-        import numpy as np
-    except ImportError:  # pragma: no cover - NumPy is a dependency
-        return isinstance(x, bool)
     return isinstance(x, (bool, np.bool_))
 
 
 def _f(x, name: str = "input") -> float:
-    """Finite float of an axis or fixed value (NumPy numbers included, booleans refused)."""
+    """Finite float of an axis or fixed value.
+
+    Accepted: a real number (``int``, ``float``, ``fractions.Fraction``) or a
+    NumPy integer or float scalar, also wrapped in a 0-d array. Refused: a
+    boolean, wrapped or not (``ValueError``); an array of one or more
+    elements, a complex number, a NumPy timedelta or datetime, a string,
+    ``None`` and any other type (``TypeError``); NaN and infinity
+    (``ValueError``).
+    """
+    if isinstance(x, np.ndarray):
+        if x.ndim != 0:
+            raise TypeError(f"{name} must be a single number, not an array of shape {x.shape}")
+        x = x.item()  # 0-d array (object dtype included) -> its Python value
     if _is_bool(x):
         raise ValueError(f"{name} must be a number, not a boolean ({x!r})")
+    if isinstance(x, np.generic):
+        if x.dtype.kind not in "iuf":
+            raise TypeError(f"{name} must be a real number, got {type(x).__name__} {x!r}")
+    elif not isinstance(x, numbers.Real):
+        raise TypeError(f"{name} must be a real number, got {type(x).__name__} {x!r}")
     v = float(x)
     if not math.isfinite(v):
         raise ValueError(f"{name} must be finite, got {x!r}")
@@ -236,10 +253,15 @@ def ship_dimensions(displacement_t: float, cb: float,
                     beam_over_draft: float = BEAM_OVER_DRAFT) -> dict:
     """LBP, beam and draught (m) of a ship of ``displacement_t`` and ``cb``.
 
-    M = rho Cb L B T with B = L / (L/B) and T = B / (B/T).
+    M = rho Cb L B T with B = L / (L/B) and T = B / (B/T). Every input must be
+    a finite positive number (``ValueError`` otherwise).
     """
     m, cb = _f(displacement_t, "displacement_t"), _f(cb, "cb")
     lb, bt = _f(lbp_over_beam, "lbp_over_beam"), _f(beam_over_draft, "beam_over_draft")
+    for nm, val in (("displacement_t", m), ("cb", cb), ("lbp_over_beam", lb),
+                    ("beam_over_draft", bt)):
+        if val <= 0.0:
+            raise ValueError(f"{nm} must be positive, got {val!r}")
     lbp = (m * lb * lb * bt / (SEAWATER_DENSITY_T_M3 * cb)) ** (1.0 / 3.0)
     beam = lbp / lb
     return {"lbp_m": lbp, "beam_m": beam, "draft_m": beam / bt}
@@ -266,8 +288,9 @@ def pianc_cell(
     ``cb_flagged`` is the Cb advisory judged on the requested ``cb``: the
     ship's Cb, rebuilt as M / (rho L B T), differs from it by roundoff (Cb
     0.90 comes back as 0.9000000000000006 at 10,000 t), and the module's own
-    flag (``cb_flag_module``) then fires at the inclusive 0.90 edge. A Cb
-    one part in 1e9 outside the range is still flagged.
+    flag (``cb_flag_module``, stored as 1.0 or 0.0 so that a lookup does not
+    treat it as a flag) then fires at the inclusive 0.90 edge. A Cb one part
+    in 1e9 outside the range is still flagged.
     """
     m, v = _f(displacement_t, "displacement_t"), _f(velocity_m_s, "velocity_m_s")
     cb_req, x, a = _f(cb, "cb"), _f(x_over_lbp, "x_over_lbp"), _f(berthing_angle_deg, "berthing_angle_deg")
@@ -309,7 +332,9 @@ def pianc_cell(
         "lbp_m": dims["lbp_m"],
         "beam_m": dims["beam_m"],
         "draft_m": dims["draft_m"],
-        "cb_flag_module": cb_module,
+        # a number, not a bool: on main any bool output is a lookup flag, and
+        # this roundoff record must not make Cb 0.85-0.90 lookups untrusted
+        "cb_flag_module": 1.0 if cb_module else 0.0,
         "cb_flagged": cb_flagged,
         "velocity_flagged": any(x.startswith("below 0.") for x in flags),
     }
@@ -636,7 +661,8 @@ def invariants(name: str) -> list:
 
 #: Inputs outside the published factor ranges (Ce, Cs and Cc at most 1; Cm at
 #: least 1, the ship's own mass) and a boolean, given to both energy functions.
-#: Each probe that the function accepts is listed in :data:`KNOWN_CAUSES`.
+#: Both functions now refuse all ten; a probe that a function accepts again
+#: must have its cause listed in :data:`KNOWN_CAUSES`.
 PROBES = (
     ("hydrodynamics", "ce", 1.2),
     ("hydrodynamics", "cs", 1.2),
@@ -650,7 +676,11 @@ PROBES = (
     ("tug", "approach_speed_m_s", True),
 )
 
-#: Issue that records why a probe is accepted: #6288 factor ranges, #6289 booleans.
+#: Issue that recorded why a probe was accepted when this table was first
+#: built: #6288 factor ranges, #6289 booleans. Both were found by these probes
+#: and have since been fixed on main (#6288 by #6501, #6289 by #6510), so no
+#: probe is accepted today; the map is kept as the record of what each gap
+#: was. :data:`FIXED_BY` gives the fixing pull request of each issue.
 KNOWN_CAUSES = {
     ("hydrodynamics", "ce"): 6288,
     ("hydrodynamics", "cs"): 6288,
@@ -662,6 +692,9 @@ KNOWN_CAUSES = {
     ("tug", "displacement_t"): 6289,
     ("tug", "approach_speed_m_s"): 6289,
 }
+
+#: Pull request that fixed each issue of :data:`KNOWN_CAUSES`.
+FIXED_BY = {6288: 6501, 6289: 6510}
 
 _PROBE_BASE = {
     "hydrodynamics": {"displacement_t": 10_000.0, "velocity_m_s": 0.2, "ce": 0.5, "cm": 1.5,
@@ -713,8 +746,18 @@ def lookup_energy(table: Table, outputs: Optional[Sequence[str]] = None,
     """:func:`digitalmodel.lookup.lookup` that refuses a non-finite or non-positive input.
 
     Every swept input of these tables is a positive quantity except the
-    angle, contact position and keel clearance, which may be zero. NumPy
-    numbers are accepted; Python and NumPy booleans are refused.
+    berthing angle and contact position (``pianc2002``) and the keel
+    clearance and angle of the ``cc`` table, which may be zero. The
+    ``pianc2002`` keel clearance ``kc_over_d`` must be positive (its axis
+    starts at 0.02). Each value must be a real number as :func:`_f` accepts
+    it: NumPy integer and float scalars, also as 0-d arrays, are accepted;
+    booleans (wrapped or not), complex numbers, timedeltas, strings and
+    arrays of one or more elements are refused.
+
+    A point key that is not a swept input of the table raises ``ValueError``
+    (these tables fix nothing in the point; their fixed inputs are in
+    ``table.meta``), so an input the table does not cover, such as
+    ``rated_energy_knm`` or ``structure``, is never dropped in silence.
 
     In the step tables (``cc``, ``cs``) a cell whose weighted corners differ
     in an output straddles a step: the output is listed in ``flag_boundary``
@@ -724,7 +767,11 @@ def lookup_energy(table: Table, outputs: Optional[Sequence[str]] = None,
     non-finite cell) raises ``ValueError``.
     """
     may_be_zero = {"berthing_angle_deg", "x_over_lbp", "cc_kc_over_d", "cc_angle_deg"}
-    clean = {}
+    extra = [k for k in point if k not in table.inputs and k not in table.fixed]
+    if extra:
+        raise ValueError(f"inputs {extra} are neither swept nor fixed in this table "
+                         f"(swept: {table.inputs}); call the cell function for them")
+    clean = {k: point[k] for k in point if k in table.fixed}  # lookup() checks their values
     for a in table.inputs:
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")

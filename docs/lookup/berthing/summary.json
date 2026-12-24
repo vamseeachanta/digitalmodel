@@ -350,7 +350,7 @@
   }
  },
  "total_cells": 119305,
- "build_seconds": 8.8,
+ "build_seconds": 11.4,
  "ce_below_practice_range": {
   "cells": 7172,
   "of": 59136,
@@ -579,8 +579,8 @@
    "rel_error_median": 0.010416591731255753,
    "rel_error_p99": 0.05338211029915496,
    "rel_error_max": 0.05339711070491138,
-   "lookup_us": 195.01379661960527,
-   "direct_us": 3.018515435714357
+   "lookup_us": 255.22824085783213,
+   "direct_us": 7.054133359812882
   },
   "pianc2002_factor_product": {
    "output": "factor_product",
@@ -590,8 +590,8 @@
    "rel_error_median": 0.0019841079891308455,
    "rel_error_p99": 0.01150686067004525,
    "rel_error_max": 0.01395018727013042,
-   "lookup_us": 203.43345473520458,
-   "direct_us": 47.1065855526831
+   "lookup_us": 290.47194751910865,
+   "direct_us": 50.91525206808001
   },
   "pianc2002_ce": {
    "output": "ce",
@@ -601,8 +601,8 @@
    "rel_error_median": 0.002188394999255938,
    "rel_error_p99": 0.010849718453919244,
    "rel_error_max": 0.01311164174154622,
-   "lookup_us": 185.1609091681894,
-   "direct_us": 46.14244127878919
+   "lookup_us": 282.43024687981233,
+   "direct_us": 49.97367432224564
   }
  },
  "range_probes": [
@@ -610,33 +610,33 @@
    "function": "hydrodynamics",
    "input": "ce",
    "value": 1.2,
-   "refused": false,
-   "energy_knm": 360.0,
-   "known_cause_issue": 6288
+   "refused": true,
+   "energy_knm": null,
+   "known_cause_issue": null
   },
   {
    "function": "hydrodynamics",
    "input": "cs",
    "value": 1.2,
-   "refused": false,
-   "energy_knm": 180.0,
-   "known_cause_issue": 6288
+   "refused": true,
+   "energy_knm": null,
+   "known_cause_issue": null
   },
   {
    "function": "hydrodynamics",
    "input": "cc",
    "value": 1.2,
-   "refused": false,
-   "energy_knm": 180.0,
-   "known_cause_issue": 6288
+   "refused": true,
+   "energy_knm": null,
+   "known_cause_issue": null
   },
   {
    "function": "hydrodynamics",
    "input": "cm",
    "value": 0.8,
-   "refused": false,
-   "energy_knm": 80.00000000000001,
-   "known_cause_issue": 6288
+   "refused": true,
+   "energy_knm": null,
+   "known_cause_issue": null
   },
   {
    "function": "hydrodynamics",
@@ -650,41 +650,45 @@
    "function": "tug",
    "input": "eccentricity_coefficient",
    "value": 1.2,
-   "refused": false,
-   "energy_knm": 360.00000000000006,
-   "known_cause_issue": 6288
+   "refused": true,
+   "energy_knm": null,
+   "known_cause_issue": null
   },
   {
    "function": "tug",
    "input": "softness_coefficient",
    "value": 1.2,
-   "refused": false,
-   "energy_knm": 180.00000000000003,
-   "known_cause_issue": 6288
+   "refused": true,
+   "energy_knm": null,
+   "known_cause_issue": null
   },
   {
    "function": "tug",
    "input": "mass_coefficient",
    "value": 0.8,
-   "refused": false,
-   "energy_knm": 80.00000000000001,
-   "known_cause_issue": 6288
+   "refused": true,
+   "energy_knm": null,
+   "known_cause_issue": null
   },
   {
    "function": "tug",
    "input": "displacement_t",
    "value": true,
-   "refused": false,
-   "energy_knm": 0.015000000000000003,
-   "known_cause_issue": 6289
+   "refused": true,
+   "energy_knm": null,
+   "known_cause_issue": null
   },
   {
    "function": "tug",
    "input": "approach_speed_m_s",
    "value": true,
-   "refused": false,
-   "energy_knm": 3750.0,
-   "known_cause_issue": 6289
+   "refused": true,
+   "energy_knm": null,
+   "known_cause_issue": null
   }
- ]
+ ],
+ "range_probe_gaps_fixed": {
+  "#6288": "fixed by #6501",
+  "#6289": "fixed by #6510"
+ }
 }
