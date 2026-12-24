@@ -47,20 +47,26 @@ point of the model: the clip of S_fr at zero once H exceeds the thermal and
 pressure terms.
 
 **Elastic-limit flag** ``elastic``. The module has no yield check, and grade
-enters only here. At the outer surface the Lame hoop stress for internal
-pressure is sigma_h = 2 dp A_i / A_s (the same hoop stress behind the
-(1 - 2 nu) term), and the true longitudinal wall stress is
-sigma_L = (dp A_i - S_fr) / A_s. ``elastic`` is True when the von Mises stress
-sqrt(sigma_h^2 - sigma_h sigma_L + sigma_L^2) is not above SMYS. Where it is
-False the elastic force and expansion are an upper bound that yielding would
-cap. It is a validity flag, not a design-code check.
+enters only here. The longitudinal wall stress is
+sigma_L = (dp A_i - S_signed) / A_s, where S_signed = E A_s alpha dT +
+dp A_i (1 - 2 nu) - H is the effective force before the clip at zero: a lay
+tension above the thermal and pressure terms puts the wall in tension even
+where S_fr is clipped (``effective_force_signed_mn``). The Lame stresses for
+internal pressure are checked at both wall surfaces: at the outer surface hoop
+sigma_h = 2 dp A_i / A_s and radial 0 (``von_mises_outer_mpa``), at the bore
+hoop dp (D^2 + d^2) / (D^2 - d^2) and radial -dp (``von_mises_bore_mpa``).
+``von_mises_mpa`` is the larger of the two, and ``elastic`` is True when it is
+not above SMYS. Where it is False the linear-elastic model is outside its
+range; the table has no plasticity model, so force, expansion and stress
+there are not valid results. It is a validity flag, not a design-code check.
 
 **Scale-free columns.** L_a f_a = S_fr and end expansion times f_a is
 S_fr^2 / (2 E A_s), so neither depends on friction or weight; at fixed D/t,
 both scale exactly with D^2. ``restrained_force_per_od2_mn_m2`` (S_fr / D^2)
 and ``end_expansion_x_fa_per_od2_n_m2`` (end expansion f_a / D^2) depend on
 temperature, pressure and D/t only. Interpolate those and multiply by D^2
-(and divide by mu_a W): interpolating the raw force or expansion across the
+(L_a in m is 1e6 S_fr in MN over mu_a W in N/m; end expansion in m is the
+N/m^2 column times D^2 over mu_a W): interpolating the raw force or expansion across the
 coarse diameter, friction and weight axes is much less accurate.
 
 Material constants E = 207 GPa, nu = 0.3 and alpha = 1.17e-5 per K are
@@ -165,8 +171,12 @@ OUTPUTS = (
     "restrained_force_per_od2_mn_m2",
     "end_expansion_x_fa_per_od2_n_m2",
     "free_growth_anchor_m",
+    "effective_force_signed_mn",
     "hoop_stress_mpa",
+    "hoop_stress_bore_mpa",
     "longitudinal_stress_mpa",
+    "von_mises_outer_mpa",
+    "von_mises_bore_mpa",
     "von_mises_mpa",
     "von_mises_ratio",
 )
@@ -225,10 +235,24 @@ def thermal_cell(
     l_a = anchor_length(s_fr, f_a)
     end = 0.5 * feed_in_per_buckle(s_fr, 0.0, f_a, E_PA, a_s)
     free = free_thermal_expansion(l_a, ALPHA_PER_K, dt)
-    # Elastic-limit flag (outer surface, Lame hoop, true wall force)
+    # Elastic-limit flag. The wall stress uses the signed effective force: the
+    # module clips S_fr at zero (a compression-only buckling force), but a lay
+    # tension above the thermal and pressure terms still stresses the wall.
+    # With H = 0 the call below equals s_fr; it is never negative because
+    # dT >= 0, dp >= 0 and nu = 0.3 < 0.5.
+    no_lay = effective_driving_force(
+        pipe, temperature_rise_K=dt, internal_pressure_pa=dp, internal_area_m2=a_i,
+        poisson_ratio=NU,
+    )
+    signed = no_lay - lay
+    longitudinal = (dp * a_i - signed) / a_s
+    # Lame stresses for internal pressure: outer surface (radial 0) and bore (radial -dp)
     hoop = 2.0 * dp * a_i / a_s
-    longitudinal = (dp * a_i - s_fr) / a_s
-    vm = math.sqrt(hoop * hoop - hoop * longitudinal + longitudinal * longitudinal)
+    hoop_bore = dp * (od * od + (od - 2.0 * wt) ** 2) / (od * od - (od - 2.0 * wt) ** 2)
+    vm_outer = math.sqrt(hoop * hoop - hoop * longitudinal + longitudinal * longitudinal)
+    vm_bore = math.sqrt(0.5 * ((hoop_bore + dp) ** 2 + (-dp - longitudinal) ** 2
+                               + (longitudinal - hoop_bore) ** 2))
+    vm = max(vm_outer, vm_bore)
     return {
         "wt_m": wt,
         "steel_area_m2": a_s,
@@ -242,8 +266,12 @@ def thermal_cell(
         "restrained_force_per_od2_mn_m2": s_fr / 1e6 / (od * od),
         "end_expansion_x_fa_per_od2_n_m2": end * f_a / (od * od),
         "free_growth_anchor_m": free,
+        "effective_force_signed_mn": signed / 1e6,
         "hoop_stress_mpa": hoop / 1e6,
+        "hoop_stress_bore_mpa": hoop_bore / 1e6,
         "longitudinal_stress_mpa": longitudinal / 1e6,
+        "von_mises_outer_mpa": vm_outer / 1e6,
+        "von_mises_bore_mpa": vm_bore / 1e6,
         "von_mises_mpa": vm / 1e6,
         "von_mises_ratio": vm / 1e6 / smys,
         "elastic": vm / 1e6 <= smys,
@@ -388,9 +416,25 @@ def lay_invariants() -> list:
 def lookup_thermal(table: Table, outputs: Optional[Sequence[str]] = None, **point) -> LookupResult:
     """Interpolate ``outputs`` at ``point``; NaN, infinite and boolean inputs are refused.
 
+    Unknown or repeated output names are refused before interpolation (the
+    shared accumulator would add a repeated name twice and return NaN for a
+    name the table lacks).
+
     ``trusted`` is False outside the grid or across an ``elastic`` (or
     ``in_compression``) edge; call :func:`thermal_cell` directly there.
     """
+    if outputs is not None:
+        if isinstance(outputs, str):
+            raise TypeError("outputs must be a sequence of column names, not a string")
+        outputs = list(outputs)
+        unknown = [o for o in outputs if o not in table.outputs]
+        if unknown:
+            raise KeyError(f"{unknown} are not outputs of this table: {table.outputs}")
+        repeated = sorted({o for o in outputs if outputs.count(o) > 1})
+        if repeated:
+            raise ValueError(f"outputs {repeated} are requested more than once")
+        if not outputs:
+            raise ValueError("outputs is empty; pass None for every output")
     clean = {}
     for axis in table.inputs:
         if axis not in point:

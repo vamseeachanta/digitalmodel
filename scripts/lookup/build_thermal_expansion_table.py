@@ -40,7 +40,10 @@ HAND_CELLS = [
     ("H4 end expansion alpha dT L_a / 2", "main", H_MAIN, "end_expansion_m", 26.1893197),
     ("H5 hoop stress 2 dp A_i / A_s", "main", H_MAIN_P, "hoop_stress_mpa", 170.526316),
     ("H5 true longitudinal stress", "main", H_MAIN_P, "longitudinal_stress_mpa", -191.032105),
-    ("H5 von Mises", "main", H_MAIN_P, "von_mises_mpa", 313.286595),
+    ("H5 von Mises, outer surface", "main", H_MAIN_P, "von_mises_outer_mpa", 313.286595),
+    ("H5 hoop stress at the bore dp (D^2 + d^2) / (D^2 - d^2)", "main", H_MAIN_P,
+     "hoop_stress_bore_mpa", 190.526316),
+    ("H5 von Mises, governing (bore)", "main", H_MAIN_P, "von_mises_mpa", 331.028805),
     ("H6 lay tension above the thermal force: clipped", "lay",
      {"delta_t_k": 10.0, "delta_p_mpa": 0.0, "lay_tension_mn": 5.0}, "restrained_force_mn", 0.0),
     ("H7 lay table S_fr", "lay",
@@ -49,6 +52,9 @@ HAND_CELLS = [
      {"delta_t_k": 100.0, "delta_p_mpa": 25.0, "lay_tension_mn": 5.0}, "anchor_length_m", 5968.41304),
     ("H7 lay table end expansion", "lay",
      {"delta_t_k": 100.0, "delta_p_mpa": 25.0, "lay_tension_mn": 5.0}, "end_expansion_m", 2.23432577),
+    ("H8 lay tension 20 MN, no load: wall tension H / A_s", "lay",
+     {"delta_t_k": 0.0, "delta_p_mpa": 0.0, "lay_tension_mn": 20.0}, "longitudinal_stress_mpa",
+     519.348748),
 ]
 HAND_REL = 1e-7  # hand values are printed to 9 significant figures
 
@@ -67,26 +73,35 @@ def _random_point(table, rng, log_axes):
 
 
 def accuracy(table, name, output, n, rng, log_axes=()):
-    errs, abs_errs, untrusted, zero = [], [], 0, 0
+    errs, untrusted, zero = [], 0, 0
+    worst_rel = worst_abs = None  # (rel, abs, point, table value, direct value)
     for _ in range(n):
         p = _random_point(table, rng, log_axes)
         res = te.lookup_thermal(table, [output], **p)
         if not res.trusted:
             untrusted += 1
             continue
-        want = _direct(name, p)[output]
-        abs_errs.append(abs(res.values[output] - want))
-        if want == 0.0:
+        got, want = res.values[output], _direct(name, p)[output]
+        err = abs(got - want)
+        rel = None if want == 0.0 else abs(got / want - 1.0)
+        here = {"rel_error": rel, "abs_error": err, "point": p, "table": got, "direct": want}
+        if worst_abs is None or err > worst_abs["abs_error"]:
+            worst_abs = here
+        if rel is None:
             zero += 1
             continue
-        errs.append(abs(res.values[output] / want - 1.0))
+        errs.append(rel)
+        if worst_rel is None or rel > worst_rel["rel_error"]:
+            worst_rel = here
     errs.sort()
     k = len(errs)
+    # the largest relative and the largest absolute error are reported at their own points
     return {"output": output, "points": n, "trusted": k, "untrusted_flag_boundary": untrusted,
-            "direct_zero": zero, "abs_error_max": max(abs_errs) if abs_errs else None,
+            "direct_zero": zero, "abs_error_max": worst_abs["abs_error"] if worst_abs else None,
             "rel_error_median": statistics.median(errs) if errs else None,
             "rel_error_p99": errs[min(k - 1, int(0.99 * k))] if errs else None,
-            "rel_error_max": errs[-1] if errs else None}
+            "rel_error_max": errs[-1] if errs else None,
+            "rel_error_max_at": worst_rel, "abs_error_max_at": worst_abs}
 
 
 def main(argv=None):

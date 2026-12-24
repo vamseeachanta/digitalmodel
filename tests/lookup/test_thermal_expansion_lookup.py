@@ -84,7 +84,9 @@ def test_identity_invariant_catches_a_planted_break(main_small):
     (H, "end_expansion_m", 26.1893197),            # 1.17e-5 x 100 x 44768.07 / 2
     (HP, "hoop_stress_mpa", 170.526316),           # 2 x 20 x 0.81 / 0.19
     (HP, "longitudinal_stress_mpa", -191.032105),
-    (HP, "von_mises_mpa", 313.286595),
+    (HP, "von_mises_outer_mpa", 313.286595),
+    (HP, "hoop_stress_bore_mpa", 190.526316),      # 20 x (1 + 0.81) / 0.19
+    (HP, "von_mises_mpa", 331.028805),             # bore governs: sqrt(0.5 x 219,159.7)
 ])
 def test_hand_cells_main(point, output, hand):
     assert te.thermal_cell(**point)[output] == pytest.approx(hand, rel=1e-7, abs=0)
@@ -188,3 +190,70 @@ def test_summary_matches_the_committed_build():
     assert s["deckhand"]["exact_matches"] == s["deckhand"]["cells"] == 24
     assert s["grades_smys_mpa"] == {"B": 245.0, "X42": 290.0, "X52": 360.0, "X60": 415.0,
                                     "X65": 450.0, "X70": 485.0, "X80": 555.0}
+
+
+def test_lay_tension_above_the_clip_still_stresses_the_wall():
+    """Review point 1: the clip of S_fr must not hide the wall tension of a large H."""
+    row = te.lay_cell(0.0, 0.0, 20.0)
+    assert row["restrained_force_mn"] == 0.0 and row["in_compression"] is False
+    assert row["effective_force_signed_mn"] == -20.0
+    # 20e6 / (pi x 0.0254 x 0.4826 = 0.0385097684 m^2) = 519.348748 MPa > 450 MPa
+    assert row["longitudinal_stress_mpa"] == pytest.approx(519.348748, rel=1e-8, abs=0)
+    assert row["von_mises_mpa"] == pytest.approx(519.348748, rel=1e-8, abs=0)
+    assert row["elastic"] is False
+
+
+def test_signed_force_equals_s_fr_without_lay_tension():
+    for point in (H, HP, {**HP, "delta_t_k": 0.0}):
+        row = te.thermal_cell(**point)
+        assert row["effective_force_signed_mn"] == row["restrained_force_mn"]
+
+
+def test_bore_von_mises_governs_the_elastic_flag():
+    """Review point 2: an outer-surface pass can hide a bore exceedance."""
+    row = te.thermal_cell(0.0, 50.0, 0.3239, 20.0, 415.0, 0.3, 1_000.0)
+    # d/D = 0.9: hoop at the bore 50 x 1.81 / 0.19, axial 50 x 0.6 x 0.81 / 0.19
+    assert row["hoop_stress_bore_mpa"] == pytest.approx(476.315789, rel=1e-8, abs=0)
+    assert row["longitudinal_stress_mpa"] == pytest.approx(127.894737, rel=1e-8, abs=0)
+    assert row["von_mises_outer_mpa"] == pytest.approx(378.917762, rel=1e-8, abs=0)
+    assert row["von_mises_bore_mpa"] == pytest.approx(463.709002, rel=1e-8, abs=0)
+    assert row["von_mises_mpa"] == row["von_mises_bore_mpa"]
+    assert row["elastic"] is False  # 463.7 MPa > 415 MPa
+
+
+@pytest.mark.parametrize("outputs, error", [
+    (["restrained_force_per_od2_mn_m2", "restrained_force_per_od2_mn_m2"], ValueError),
+    (["typo"], KeyError),
+    (["restrained_force_per_od2_mn_m2", "typo"], KeyError),
+    ("restrained_force_per_od2_mn_m2", TypeError),
+    ([], ValueError),
+])
+def test_lookup_refuses_unknown_and_repeated_outputs(outputs, error):
+    """Review point 3: a repeat was added twice and a typo gave NaN, both trusted."""
+    table = te.build_scaled_table(SMALL_SCALED, refine=False)
+    with pytest.raises(error):
+        te.lookup_thermal(table, outputs, delta_t_k=25.0, delta_p_mpa=10.0, d_over_t=20.0)
+
+
+def test_lookup_single_output_is_not_doubled():
+    table = te.build_scaled_table(SMALL_SCALED, refine=False)
+    res = te.lookup_thermal(table, ["restrained_force_per_od2_mn_m2"],
+                            delta_t_k=np.int32(25), delta_p_mpa=np.int32(10), d_over_t=np.int32(20))
+    assert res.values == {"restrained_force_per_od2_mn_m2": pytest.approx(
+        te.scaled_cell(25.0, 10.0, 20.0)["restrained_force_per_od2_mn_m2"], rel=1e-12)}
+
+
+def test_lookup_refuses_a_point_with_every_axis_missing():
+    table = te.build_scaled_table(SMALL_SCALED, refine=False)
+    with pytest.raises(KeyError):
+        te.lookup_thermal(table, None)
+
+
+@pytest.mark.parametrize("bad", [math.nan, -1.0, np.bool_(True)])
+def test_lay_cell_refuses_bad_lay_tension(bad):
+    with pytest.raises((TypeError, ValueError)):
+        te.lay_cell(50.0, 10.0, bad)
+
+
+def test_lay_cell_accepts_int32():
+    assert te.lay_cell(np.int32(0), np.int32(0), np.int32(20)) == te.lay_cell(0.0, 0.0, 20.0)
