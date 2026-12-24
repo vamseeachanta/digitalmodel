@@ -4,10 +4,10 @@ The arithmetic is :mod:`digitalmodel.asset_integrity.inspection_planning`
 (``corrosion_rate_mm_yr`` and ``plan_inspection``); this module binds it to the
 corrosion register so each result carries its clause references:
 
-    rate           = (t_previous - t_actual) / years_between     API 570 7.1.1
-    remaining life = (t_actual - t_required) / rate              API 570 7.1.1
-    interval       = min(half the remaining life, class maximum) API 570 6.3
-    FCA            = rate x future time                          API 579 Part 4
+    rate           = (t_previous - t_actual) / years_between     API 570 7.1.2
+    remaining life = (t_actual - t_required) / rate              API 570 7.2
+    interval       = min(half the remaining life, class maximum) API 570 6.3.3, Table 1
+    FCA            = rate x future time                          API 579 Annex 2C (2C.2.8, 2C.2.9)
 
 Thickness in mm, time in years. Clause references are ``to verify``.
 """
@@ -48,7 +48,7 @@ class RemainingLife:
 
 
 def rate_from_readings(t_previous_mm: float, t_actual_mm: float, years_between: float) -> float:
-    """Wall-loss rate (mm/yr) from two thickness readings (API 570 7.1.1)."""
+    """Wall-loss rate (mm/yr) from two thickness readings (API 570 7.1.2)."""
     for name, v in (("t_previous_mm", t_previous_mm), ("t_actual_mm", t_actual_mm)):
         if not math.isfinite(v) or v < 0.0:
             raise ValueError(f"{name} must be finite and >= 0, got {v}")
@@ -83,7 +83,7 @@ def remaining_life_api570(
 
 
 def future_corrosion_allowance(rate_mm_per_yr: float, years: float) -> float:
-    """API 579 Part 4 future corrosion allowance, FCA = rate x years (mm)."""
+    """API 579 future corrosion allowance (Annex 2C), FCA = rate x years (mm)."""
     for name, v in (("rate_mm_per_yr", rate_mm_per_yr), ("years", years)):
         if not math.isfinite(v) or v < 0.0:
             raise ValueError(f"{name} must be finite and >= 0")
