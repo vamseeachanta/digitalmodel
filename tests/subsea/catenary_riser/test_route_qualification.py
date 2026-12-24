@@ -9,11 +9,13 @@ These are a 3:4:5 triangle and cosh(ln(3))=5/3, independent of the package.
 """
 
 import ast
+import datetime
 import json
 import math
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.catenary_riser import (
@@ -285,8 +287,66 @@ def test_simple_plot_refuses_force_output_before_plotting(route, monkeypatch, tm
     assert list(tmp_path.iterdir()) == []
 
 
-def test_legacy_force_without_weight_retains_open_dispatch_defect():
+def test_legacy_force_without_weight_uses_angle_route():
+    """Without w the force route is incomplete; q and d govern and F is kept.
+
+    Hand case: sin(q)=a/(a+d)=3/5 for a=3 m, d=2 m, so S=4 m, X=3 ln(3) m.
+    """
     from digitalmodel.subsea.catenary_riser.legacy.catenaryMethods import catenaryEquation
 
-    with pytest.raises(KeyError, match="w"):
-        catenaryEquation({"F": 50, "d": 2, "q": 10, "X": None})
+    q = math.degrees(math.asin(3 / 5))
+    with pytest.warns(DeprecationWarning):
+        result = catenaryEquation({"F": 50, "d": 2, "q": q, "X": None})
+    assert result["BendRadius"] == pytest.approx(3)
+    assert result["S"] == pytest.approx(4)
+    assert result["X"] == pytest.approx(3 * math.log(3))
+    assert result["F"] == 50
+    assert "w" not in result and "THorizontal" not in result
+
+
+def test_legacy_declination_sweep_completes_with_supplied_force():
+    """The sweep passes F, d and q without w; F must not change its rows."""
+    from digitalmodel.subsea.catenary_riser.legacy.catenaryMethods import (
+        gethorizontalDistanceHangofftoTDPrange,
+    )
+
+    def rows(force):
+        cfg = {"simpleCatenaryDefinition": {"verticalDistance": 10, "axialLineForce": force,
+            "horizontalDistanceHangofftoTDP": {"range": [0.667012170477]}},
+            "catenaryResult": {"X": 1, "q": .85},
+            "commonDefinition": {"TDPToAnchor": {"SCR": 200}, "LengthBeforeHangoff": 0}}
+        with pytest.warns(DeprecationWarning):
+            return gethorizontalDistanceHangofftoTDPrange(cfg)
+
+    supplied = rows(5000)
+    # Same hand case as test_input_defaults: d=10 m, q=0.75 deg, X=0.667 m.
+    assert supplied[0]["q"] == .75
+    assert supplied[0]["X"] == pytest.approx(0.667012170477, rel=0, abs=.0005)
+    assert supplied == rows(None)
+
+
+@pytest.mark.parametrize("key,base", [
+    ("F", {"d": 2, "q": 30}), ("F", {"w": 10, "d": 2}),
+    ("w", {"F": 50, "d": 2}), ("d", {"F": 50, "w": 10}),
+    ("q", {"d": 2}), ("q", {"F": 50, "w": 10, "d": 2}),
+])
+@pytest.mark.parametrize("bad", [
+    True, False, np.bool_(True), math.nan, math.inf, -1.0, 0, "50", 1 + 0j,
+    np.ma.masked, datetime.timedelta(seconds=1), datetime.datetime(2026, 1, 1),
+])
+def test_legacy_equation_refuses_every_bad_supplied_input(key, base, bad):
+    from digitalmodel.subsea.catenary_riser.legacy.catenaryMethods import catenaryEquation
+
+    with pytest.raises((TypeError, ValueError), match=f"data\\.{key}"):
+        catenaryEquation({**base, key: bad})
+
+
+def test_legacy_equation_accepts_numpy_integers():
+    from digitalmodel.subsea.catenary_riser.legacy.catenaryMethods import catenaryEquation
+
+    with pytest.warns(DeprecationWarning):
+        result = catenaryEquation({"F": np.int32(50), "w": np.int64(10), "d": np.int32(2)})
+    # Hand balance: H=50-10*2=30, a=3, S=4, X=3 ln(3), W=w*S=40.
+    assert result["S"] == pytest.approx(4)
+    assert result["X"] == pytest.approx(3 * math.log(3))
+    assert result["W"] == pytest.approx(40)
