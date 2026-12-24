@@ -2,7 +2,7 @@
 
 Issue: #5850. Gap issue: #6494. Checked 23 Dec 2026. Public source only. This note gives clause numbers and values; it copies no text from the document.
 
-**Answer.** The ABS requirements for floating data centres set no thermal limits, no cooling-capacity or intake and discharge temperatures, no ventilation rates and no IT motion limits. The document places IT equipment, cooling and climate control outside the scope of class (1/4, 2/3). For stability, mooring and below-deck cooling water it refers to the ABS Offshore Rules and Barge Rules. The figures it does set cover fire safety in the server space, emergency power, the bilge system, escape routes, notation limits, survey intervals and bottom support. Of the 19 numeric rows, 18 have a screening helper under `power/datacenter/` (fire safety, emergency power and bilge, notation and survey). R17 is covered only in part by `geotechnical/mudmat.py` and stays open in #6494. R20 records that 2/13 applies the battery requirements on a barge at any energy; the 20 kWh threshold of R03 comes from 1/6.1 viii and 1/8 only. The 6 rows the issue asked about but the document leaves unset map to the existing thermal, stability, mooring and seakeeping modules.
+**Answer.** The ABS requirements for floating data centres set no thermal limits, no cooling-capacity or intake and discharge temperatures, no ventilation rates and no IT motion limits. The document places IT equipment, cooling and climate control outside the scope of class (1/4, 2/3). For stability, mooring and below-deck cooling water it refers to the ABS Offshore Rules and Barge Rules. The figures it does set cover fire safety in the server space, emergency power, the bilge system, escape routes, notation limits, survey intervals and bottom support. Of the 19 numeric rows, 18 have a screening helper under `power/datacenter/` (fire safety, emergency power and bilge, notation and survey). R17 is covered by the `unsupported_area_fraction` input of `geotechnical/mudmat.py`. R20 records that 2/13 applies the battery requirements on a barge at any energy; the 20 kWh threshold of R03 comes from 1/6.1 viii and 1/8 only. The 6 rows the issue asked about but the document leaves unset map to the existing thermal, stability, mooring and seakeeping modules.
 
 ## Source
 
@@ -32,7 +32,7 @@ Issue: #5850. Gap issue: #6494. Checked 23 Dec 2026. Public source only. This no
 | R14 | 2/8 | power bilge pumps where cooling water runs below deck, count and capacity each | 2, 11.0 | pumps; m3/h | `power/datacenter/abs_emergency_bilge.py` | #6494 |
 | R15 | 2/11 | escape route minimum width and maximum dead-end corridor length | 0.71, 7 | m | `power/datacenter/abs_fire_safety.py` | #6494 |
 | R16 | 2/19 | liferaft capacity | 100 | percent of persons on board | `power/datacenter/abs_notation_survey.py` | #6494 |
-| R17 | 2/22 | bottom-founded mat barge, share of bottom bearing area taken as unsupported | 20 | percent | `geotechnical/mudmat.py` (in part) | #6494 |
+| R17 | 2/22 | bottom-founded mat barge, share of bottom bearing area taken as unsupported | 20 | percent | `geotechnical/mudmat.py` | #6494 |
 | R18 | 4/3.3.2 | long-term station period that brings in Part 7B site-specific surveys | 5 | years | `power/datacenter/abs_notation_survey.py` | #6494 |
 | R19 | 4/3.3.2 | UWILD taken as drydocking up to Special Periodical Survey No. 4 or this age | 4, 20 | survey number; years | `power/datacenter/abs_notation_survey.py` | #6494 |
 | R20 | 2/13 | data-centre barge within 5 NM of shore, every lithium-ion battery for the data-centre operation needs a recognised standard and third-party certification (no energy threshold) | any size | - | `power/datacenter/abs_fire_safety.py` | #6494 |
@@ -48,7 +48,7 @@ Table 1. Clauses of the ABS data-centre requirements (October 2026) and the digi
 ## Notes
 
 - R08: 2/21 replaces 2/12 to 2/19 for a jetty-moored barge, so the 45 s takeover limit does not apply there; 2/21.2 sets only the 1 h supply. For a barge within 5 NM that is not on shore power (2/16), the emergency source follows Barge Rules 3-5-2/9, which this note has not read; the screen still applies 45 s to `barge_near_shore` when a takeover time is given.
-- R17: `mudmat_bearing_capacity` takes width and length. To apply 2/22 the caller has to cut the bearing area by 20 %. #6494 asks for an explicit input.
+- R17: `mudmat_bearing_capacity(..., unsupported_area_fraction=ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION)` takes 20 % of the effective area as unsupported. The supported area sets the vertical capacity, the cohesion term of the sliding resistance and the inclination factors; the bearing pressure keeps the full effective width and length.
 - N01 to N03: `thermal/datacenter.py` holds the ASHRAE inlet ranges, `thermal/liquid_cooling.py` the coolant energy balance and `thermal/iso8861.py` the engine-room ventilation method. These are owner or industry criteria, not ABS class figures.
 - The related AIC-09 note (PR #5874) could not get the document on 22 Dec. The Rule Manager reader served it on 23 Dec.
 

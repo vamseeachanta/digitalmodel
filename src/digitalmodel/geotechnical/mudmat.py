@@ -24,6 +24,15 @@ Load-inclination factors, for a horizontal load H at base level:
                igamma = (1 - 0.7*H/(V + A'*c'*cot(phi)))**5
                ic     = iq - (1 - iq)/(Nc*tan(phi))
 
+Unsupported bottom area (issue #6494): ``unsupported_area_fraction`` takes a
+share of the effective area A' as unsupported, for scour under a
+bottom-founded barge. The supported area A_s = (1 - fraction) * A' carries
+the load: it sets the vertical capacity q_ult * A_s, the adhesion or cohesion
+term of the sliding resistance and the area in the inclination factors.
+q_ult keeps B' and L', so the bearing pressure is not changed. ABS
+Requirements for Data Centers for Marine and Offshore Applications (October
+2026), 2/22, takes 20 % (``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION``).
+
 References: DNV-RP-C212 (Offshore soil mechanics and geotechnical engineering);
 Brinch Hansen J. (1970) "A revised and extended formula for bearing capacity".
 """
@@ -34,7 +43,15 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
+import numpy as np
+
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
+
+# ABS Requirements for Data Centers for Marine and Offshore Applications
+# (October 2026), 2/22: bottom-founded barge, share of the bottom bearing area
+# taken as unsupported (scour).
+ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION = 0.20
 
 
 @dataclass
@@ -50,6 +67,8 @@ class BearingCapacityResult:
     effective_width_m: float
     effective_length_m: float
     effective_area_m2: float
+    supported_area_m2: float
+    unsupported_area_fraction: float
     q_ult_kpa: float
     vertical_capacity_kn: float
     sliding_capacity_kn: float
@@ -60,7 +79,7 @@ def _validate_finite_inputs(**inputs: float | None) -> None:
     """Reject Boolean and non-finite inputs before calculator arithmetic."""
     for name, value in inputs.items():
         if value is not None and (
-            isinstance(value, bool) or not math.isfinite(value)
+            isinstance(value, (bool, np.bool_)) or not math.isfinite(value)
         ):
             raise ValueError(f"{name} must be a finite number")
 
@@ -149,6 +168,7 @@ def mudmat_bearing_capacity(
     interface_friction_angle_deg: float | None = None,
     eccentricity_axis: Literal["B", "L"] = "B",
     horizontal_load_kn: float = 0.0,
+    unsupported_area_fraction: float = 0.0,
 ) -> BearingCapacityResult:
     """General bearing capacity + sliding for a rectangular mudmat.
 
@@ -167,7 +187,17 @@ def mudmat_bearing_capacity(
     the load acts above the base, include its moment in ``moment_knm``. A
     horizontal load above ``sliding_capacity_kn`` cannot be carried: the base
     slides, and the bearing capacity is returned as zero with a note.
+
+    ``unsupported_area_fraction`` is a real number in [0, 1): the share of the
+    effective area taken as unsupported. It defaults to 0. Pass
+    ``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION`` (0.20) for ABS data-centre
+    barges, 2/22. ``effective_area_m2`` stays A'; ``supported_area_m2`` is
+    (1 - fraction) * A'.
     """
+    unsupported_area_fraction = validate.in_range(
+        "unsupported_area_fraction", unsupported_area_fraction, 0.0, 1.0,
+        high_inclusive=False,
+    )
     # #5364: refuse NaN and values with no physical meaning.
     v = float(submerged_unit_weight_kn_m3)
     if not (math.isfinite(v) and v >= 0):
@@ -238,6 +268,13 @@ def mudmat_bearing_capacity(
             f"effective {dimension} reduced for eccentricity e={eccentricity:.3f} m"
         )
     area_eff = b_eff * l_eff
+    area_supported = area_eff * (1.0 - unsupported_area_fraction)
+    if unsupported_area_fraction > 0.0:
+        notes.append(
+            f"{unsupported_area_fraction:.0%} of the effective area taken as "
+            f"unsupported; supported area {area_supported:.3f} m2 "
+            "(ABS data centers 2/22 takes 20 %)"
+        )
     bearing_b, bearing_l = sorted((b_eff, l_eff))
 
     nc, nq, ngamma = bearing_capacity_factors(phi_deg)
@@ -246,7 +283,7 @@ def mudmat_bearing_capacity(
 
     # Base sliding resistance.
     if condition == "undrained":
-        sliding_capacity = cohesion * area_eff
+        sliding_capacity = cohesion * area_supported
     else:
         delta_deg = (
             float(interface_friction_angle_deg)
@@ -254,7 +291,8 @@ def mudmat_bearing_capacity(
             else phi_deg
         )
         sliding_capacity = (
-            vertical_load_kn * math.tan(math.radians(delta_deg)) + cohesion * area_eff
+            vertical_load_kn * math.tan(math.radians(delta_deg))
+            + cohesion * area_supported
         )
 
     if not within_limit(horizontal_load_kn, max(sliding_capacity, 0.0)):
@@ -265,7 +303,7 @@ def mudmat_bearing_capacity(
         )
     else:
         inclination = _inclination_factors(
-            phi_deg, horizontal_load_kn, vertical_load_kn, cohesion, area_eff, nc
+            phi_deg, horizontal_load_kn, vertical_load_kn, cohesion, area_supported, nc
         )
 
     # Effective overburden at foundation base.
@@ -283,7 +321,7 @@ def mudmat_bearing_capacity(
         * inclination["igamma"]
     )
     q_ult = q_c + q_q + q_g
-    vertical_capacity = q_ult * area_eff
+    vertical_capacity = q_ult * area_supported
 
     return BearingCapacityResult(
         standard="DNV-RP-C212 / Brinch Hansen (1970)",
@@ -297,6 +335,8 @@ def mudmat_bearing_capacity(
         effective_width_m=b_eff,
         effective_length_m=l_eff,
         effective_area_m2=area_eff,
+        supported_area_m2=area_supported,
+        unsupported_area_fraction=unsupported_area_fraction,
         q_ult_kpa=q_ult,
         vertical_capacity_kn=vertical_capacity,
         sliding_capacity_kn=sliding_capacity,
