@@ -59812,7 +59812,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/current_loads/profiles.py
   symbol: SumProfile.water_depth
-  line: 207
+  line: 221
   families:
   - linear-wave-kinematics
   disposition: needs_review
