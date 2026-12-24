@@ -1,0 +1,1 @@
+- orcaflex: `SLayConfig.calculate_sagbend_stress` and `calculate_departure_angle_table` now raise `ValueError` when the lay tension in N or the sagbend radius is not finite, so a `lay_tension` that overflows (for example 1e306 kN) is no longer reported as utilisation 0 (#6913).
