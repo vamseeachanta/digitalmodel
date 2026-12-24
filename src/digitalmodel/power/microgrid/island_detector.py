@@ -44,7 +44,7 @@ class IslandDetector:
     Parameters
     ----------
     rocof_threshold : float
-        ROCOF trip threshold [Hz/s]. Default 1.0 per IEEE 1547.4 §6.4.
+        ROCOF trip threshold [Hz/s]. Default 1.0 (assumed value).
     vector_shift_threshold : float
         Vector shift trip threshold [degrees]. Default 10.0.
     """

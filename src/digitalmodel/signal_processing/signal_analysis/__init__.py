@@ -9,8 +9,8 @@ Main components:
 - core: Core signal processing algorithms (rainflow, FFT, time series)
 - fatigue: Fatigue analysis specific implementations
 - filters: Frequency and time domain filtering
-- visualization: Plotting and visualization utilities
-- utils: Helper functions and utilities
+- visualization: Original versus filtered signal comparison plot
+- utils: Reserved package; holds no helpers yet
 """
 
 __version__ = "1.0.0"

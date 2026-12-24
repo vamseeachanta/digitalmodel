@@ -105,8 +105,9 @@ def erosional_velocity_api_rp_14e(density_kg_per_m3: float, c_factor: float) -> 
 
         Ve = C / sqrt(rho_m)   [Ve in ft/s, rho_m in lb/ft^3]
 
-    with C = 100 for continuous, non-corrosive, solids-free service (lower C
-    for corrosive or sandy service per the RP). This function converts the
+    C = 100 is the RP's conservative value for solids-free continuous service
+    (125 intermittent); 150-200 may be used continuously where corrosion is
+    absent or controlled; use lower C with solids. This function converts the
     field-unit correlation to SI exactly; the C-factor keeps its RP 14E
     field-unit definition and comes from config, never hardcoded.
     """

@@ -102,31 +102,32 @@ record remaining gaps per value. These observations do not qualify experimental 
 | `b401_structures_phases_schema.py` | Riser-base, foundation, mudmat and hatch-cover composition validation plus edition-specific B401 rule citations |
 | `b401_structures_phases_report.py` | Report tables for component composition, phase balances, retrofit results and owner shortfall dispositions |
 | `api_rp_1632.py` | API RP 1632 galvanic CP of underground tanks and piping |
-| `coating.py` | Coating breakdown factors (initial, mean, final) and coating-life estimates per DNV-RP-B401 |
-| `corrosion_rate.py` | CO2 / H2S / galvanic corrosion-rate models (de Waard-Milliams, Norsok M-506) |
+| `coating.py` | Coating breakdown factors (initial, mean, final) and coating-life estimates: paint categories per DNV-RP-B401, linepipe coatings per DNV-RP-F103 |
+| `corrosion_rate.py` | CO2 corrosion-rate models (de Waard-Milliams, Norsok M-506), a pitting-rate estimate and an experimental galvanic model |
 | `cp_monitoring.py` | Reference electrodes, data loggers, remote monitoring and alarm thresholds |
 | `cp_reporting.py` | CP assessment report generation: compliance checks, survey comparison, recommendations |
 | `report_adapters.py` | `report:` consumers of the standard HTML/PDF engine (`anode_design` for every engine-adapter route, `assessment` for `CPAssessmentReport`); see [reporting/standard-report-engine.md](../reporting/standard-report-engine.md) (CP consumer section) |
 | `cp_survey.py` | Survey data interpretation: potential mapping, attenuation curves, DCVG/ACVG, CIS |
-| `dnv_rp_b401.py` | DNV-RP-B401 (2005/2017) sacrificial anode design chain incl. F103 protected length |
+| `dnv_rp_b401.py` | DNV-RP-B401 (2005 to 2021) sacrificial anode design chain incl. F103 protected length |
 | `dnv_rp_f106.py` | DNV-RP-F106 factory-applied external pipeline coating selection and inspection subset |
 | `fuel_system_cp.py` | Impressed-current CP for buried generator fuel piping (extends API RP 1632) |
-| `iccp_design.py` | ICCP system design: rectifier sizing, anode beds, cable sizing, monitoring points |
+| `iccp_design.py` | ICCP system design: rectifier sizing, anode beds, experimental anode life, cable sizing |
 | `iso_15589_2.py` | ISO 15589-2 offshore pipeline galvanic CP design |
-| `marine_cp.py` | Multi-zone marine CP: current density by temperature and depth, calcareous correction |
+| `marine_cp.py` | Deprecated facade over `marine_structure_cp`: multi-zone inputs with B401 current densities by climatic region and depth band |
 | `marine_structure_cp.py` | Zone-based CP for platforms, jackets, monopiles and subsea structures; retrofit assessment |
-| `pipeline_cp.py` | Pipeline CP per NACE SP0169 / ISO 15589-1: current density, anode spacing, interference |
+| `pipeline_cp.py` | Pipeline CP per NACE SP0169 / ISO 15589-1: current density, anode spacing, potential criteria. Separately, a holiday-detection voltage helper: FBE per NACE SP0490 section 5, other coatings delegated to `dnv_rp_f106.py` (DNV-RP-F106 Annex 1) |
 | `pipeline_anode_bank.py` | Typed F103 terminal-bank design: grouped resistance, pipeline plus structure demand, conservative attenuation envelope, isolated-bank protected length (2010 §5.6 Eqs. (16)–(17), 2019 §6.7 Eq. (20)) and far-end potential check |
 | `stray_current.py` | AC/DC interference assessment and mitigation (drainage bonds, polarisation cells) |
 
 ### Legacy solver (router used by the worked examples)
 
 `src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py` —
-`CathodicProtection.router(cfg)` accepts exactly four `inputs.calculation_type` keys:
+`CathodicProtection.router(cfg)` accepts exactly five `inputs.calculation_type` keys:
 
 | Router key | Standard | Helper module |
 |------------|----------|---------------|
 | `ABS_gn_ships_2018` | ABS Guidance Notes on Cathodic Protection of Ships, December 2017 (key misnamed; not renamed) | in-file |
+| `ABS_gn_ships_2018_legacy` | Deprecated legacy ABS ships path (uncited) | engine adapter |
 | `DNV_RP_F103_2010` | DNV-RP-F103 October 2010 (2016 tables not yet in the repo); legacy-router key only, the engine-adapter key is `DNV_RP_F103` | in-file; `cp_DNV_RP_F103_2010.py` is an older standalone |
 | `ABS_gn_offshore_2018` | ABS Guidance Notes on Cathodic Protection of Offshore Structures, December 2018 | in-file |
 | `DNV_RP_B401_offshore` | DNV-RP-B401; `design_data.edition` selects 2005 / 2010 / 2017 / 2021 (requires #2207 or later); reports initial / mean / final demand, `governing_case`, `recommended_anode_count`, `provenance` and `citations` | `cp_DNV_RP_B401_2021.py` on `b401_tables.py` |

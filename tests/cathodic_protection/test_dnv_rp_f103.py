@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+import numpy as np
 import pytest
 
 from digitalmodel.cathodic_protection.dnv_rp_f103 import (
@@ -418,3 +419,96 @@ class TestMcpWorkedCaseAndInputContract:
         inp = _a3_input(seawater_resistivity_ohm_m=1.0e5)
         with pytest.raises(ValueError, match="do not fit on length_m"):
             design_bracelet_cp(inp, edition=EDITION)
+
+
+# ---------------------------------------------------------------------------
+# PR #6324 review round 2: CP doc text matches what the code returns
+# ---------------------------------------------------------------------------
+
+from pathlib import Path  # noqa: E402
+
+_CP_DOCS = Path(__file__).resolve().parents[2] / "docs" / "domains" / "cathodic_protection"
+_EX01 = _CP_DOCS / "examples" / "example-01-pipeline-dnv-f103-2010.md"
+
+
+def _mean_factor_25yr(coating, edition, cwc):
+    """f_cm = a + b x t/2 at t = 25 years."""
+    from digitalmodel.cathodic_protection.f103_tables import linepipe_coating_constants
+
+    a, b = linepipe_coating_constants(coating, edition, concrete_weight_coating=cwc)
+    return float(a.value) + float(b.value) * 12.5
+
+
+class TestExample01EditionNote:
+    def test_fbe_2019_slope_depends_on_concrete_and_doc_gives_both(self):
+        from digitalmodel.cathodic_protection.f103_tables import LinepipeCoating
+
+        no_cwc = _mean_factor_25yr(LinepipeCoating.FBE, "2019", False)
+        cwc = _mean_factor_25yr(LinepipeCoating.FBE, "2019", True)
+        # 0.03 + 12.5 x 0.001 = 0.0425; 0.03 + 12.5 x 0.0003 = 0.03375
+        assert no_cwc == pytest.approx(0.04250)
+        assert cwc == pytest.approx(0.03375)
+        assert no_cwc / cwc - 1.0 == pytest.approx(0.259, abs=5e-4)
+        text = " ".join(_EX01.read_text(encoding="utf-8").split())
+        assert "(0.030, 0.001) without concrete weight coating" in text
+        assert "(0.030, 0.0003) with it" in text
+        assert "0.04250 and 0.03375" in text
+        assert "25.9 % more mean current" in text
+
+    def test_polychloroprene_differs_between_editions_and_doc_says_so(self):
+        from digitalmodel.cathodic_protection.f103_tables import (
+            LinepipeCoating,
+            linepipe_coating_constants,
+        )
+
+        a10, b10 = linepipe_coating_constants(LinepipeCoating.POLYCHLOROPRENE, "2010")
+        a19, b19 = linepipe_coating_constants(LinepipeCoating.POLYCHLOROPRENE, "2019")
+        assert (float(a10.value), float(b10.value)) == pytest.approx((0.001, 0.0001))
+        assert (float(a19.value), float(b19.value)) == pytest.approx((0.010, 0.001))
+        text = " ".join(_EX01.read_text(encoding="utf-8").split())
+        assert "Polychloroprene: 2010 (0.001, 0.0001); 2019 (0.010, 0.001)" in text
+
+    def test_three_layer_constants_are_the_only_unchanged_rows_claimed(self):
+        from digitalmodel.cathodic_protection.f103_tables import (
+            LinepipeCoating,
+            linepipe_coating_constants,
+        )
+
+        for coating in (LinepipeCoating.THREE_LAYER_FBE_PE, LinepipeCoating.THREE_LAYER_FBE_PP):
+            for cwc in (False, True, np.bool_(False)):
+                old = linepipe_coating_constants(coating, "2010", concrete_weight_coating=cwc)
+                new = linepipe_coating_constants(coating, "2019", concrete_weight_coating=cwc)
+                assert [float(v.value) for v in old] == pytest.approx([float(v.value) for v in new])
+        text = " ".join(_EX01.read_text(encoding="utf-8").split())
+        assert "the FBE constants differ (a = 0.03, b = 0.001) and" not in text
+
+    def test_main_example_charge_uses_unrounded_mean_current(self):
+        area = math.pi * 0.3239 * 10000.0
+        i_cm = area * 0.001375 * 0.060
+        q = i_cm * 25 * 8760
+        assert round(q) == 183_848
+        assert round(0.839 * 25 * 8760) == 183_741  # the rounded current is not the basis
+        text = _EX01.read_text(encoding="utf-8")
+        assert "183,847" not in text
+        assert text.count("183,848") == 3
+
+
+class TestPipelineIndexHolidayVoltage:
+    def test_helper_sources_match_index_row(self):
+        from digitalmodel.cathodic_protection.pipeline_cp import holiday_detection_voltage
+
+        # SP0490 section 5: 525 x sqrt(0.4 / 0.0254) = 2,083.4 V
+        assert holiday_detection_voltage(0.4, "FBE") == pytest.approx(2083.4, abs=0.05)
+        assert holiday_detection_voltage(np.float64(0.4), "FBE") == pytest.approx(2083.4, abs=0.05)
+        # F106 Annex 1: min(10 kV/mm x 3 mm, 25 kV) = 25,000 V
+        assert holiday_detection_voltage(3.0, "3LPE") == pytest.approx(25_000.0)
+        assert holiday_detection_voltage(np.int32(3), "3LPE") == pytest.approx(25_000.0)
+        row = next(
+            line
+            for line in (_CP_DOCS / "_index.md").read_text(encoding="utf-8").splitlines()
+            if line.startswith("| `pipeline_cp.py`")
+        )
+        cp_part, _, voltage_part = row.partition("holiday-detection voltage helper")
+        assert "SP0169" in cp_part and "15589-1" in cp_part
+        assert "SP0490" in voltage_part and "dnv_rp_f106.py" in voltage_part
+        assert "SP0169" not in voltage_part

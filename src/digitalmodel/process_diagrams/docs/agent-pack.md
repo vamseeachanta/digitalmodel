@@ -14,6 +14,7 @@
 | Implementation-map data revision | `270c8759c374b67a7f032953e7fcdb14e0224461` |
 
 Code citations below resolve at the code revision; the implementation-map inventory uses the separate map commit above.
+`check.py` (`check_sheet`, a P&ID consistency checker, #4237) was added after that revision and is not covered by this pack.
 
 ## 1. Purpose and scope
 

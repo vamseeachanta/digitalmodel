@@ -279,7 +279,9 @@ demand being only 11% higher. The large difference is driven almost entirely by 
 longer duration (25 vs 5 years) in the anode mass formula M = I × t × 8760 / (acc × u).
 
 **25-year Python configuration change** — set `"design_life": 25` in `design_data`.
-All other parameters remain identical.
+All other parameters remain identical. The table above is legacy arithmetic; the current
+route with the block above returns a mass of 4,635 kg at 5 years and 23,175 kg at
+25 years, with mass-basis counts of 160 and 800 anodes (recommended: 282 and 800).
 
 ---
 
@@ -292,7 +294,9 @@ All other parameters remain identical.
 
 2. **Temperature effect on anode capacity:** At 14 °C, aluminium capacity is 2,162 Ah/kg
    (higher than the nominal 2,000 Ah/kg at 20 °C). In tropical conditions (T = 30 °C),
-   capacity drops to 1,730 Ah/kg — increasing anode mass by 25%.
+   capacity drops to 1,730 Ah/kg — increasing anode mass by 25%. These are values of the
+   retired legacy formula: the current route takes 2,500 Ah/kg for aluminium alloy A1 up
+   to 25 °C and raises above it (a verified manufacturer capacity is required).
 
 3. **Resistivity effect on resistance:** The design uses ρ = 0.325 Ω·m (coastal inlet
    salinity ~24.5 ppt at 14 °C). In higher-salinity open ocean (ρ = 0.25 Ω·m), anode
@@ -430,5 +434,6 @@ M ≈ 89 × 20 × 8760 / (2000 × 0.825) ≈ 9,474 kg and N ≈ 327 anodes — r
 3. **Anode output vs demand:** the initial total output (54.8 A) is below the mean demand
    (66.3 A). Mean current is the sizing basis; instantaneous output is checked separately at
    the initial and final conditions (`anode_performance.checks` in the result).
-4. **Temperature effect on capacity:** at 30 °C the aluminium capacity drops to
-   2000 − 27 × 10 = 1,730 Ah/kg, increasing the required anode mass by about 15 %.
+4. **Temperature effect on capacity (retired legacy formula):** at 30 °C the aluminium
+   capacity drops to 2000 − 27 × 10 = 1,730 Ah/kg, increasing the required anode mass by
+   about 16 %. The current route raises for aluminium above 25 °C.

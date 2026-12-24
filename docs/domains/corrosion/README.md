@@ -45,8 +45,8 @@ against the document, and they shall be read against the project edition before 
 | API RP 1111 (2015) | burst limit on the wall less the allowance (as the burst route in `wall_thickness_codes/api_rp_1111.py`, #5152) | operator-specified | Sec. 4.3.1 | to verify |
 | ASME B31.4 (2019) | `t_n = t + A`, A includes the allowance; `F = 0.72` | operator-specified | 403.2.1, 403.3.1 | to verify |
 | ASME B31.8 (2020) | design formula `P = 2 S t F E T / D`; whether `t` excludes the allowance is to verify (the digitalmodel burst route deducts it, #5152) | operator-specified | 841.1.1, Ch. VI | to verify |
-| API 570 (2016) | rate from two readings; remaining life; half-life interval, Class 2 maximum 10 yr | formula | 7.1.1, 6.3, Table 1 | to verify |
-| API 579-1 (2021) | FCA = rate × future time | formula | Part 4 | to verify |
+| API 570 (2016) | rate from two readings; remaining life; half-life interval, Class 2 maximum 10 yr | formula | 7.1.2, 7.2, 6.3.3, Table 1 | to verify |
+| API 579-1 (2021) | FCA = rate × future time | formula | Annex 2C (2C.2.8, 2C.2.9), used in Part 4 | to verify |
 
 Table: code basis held in the register.
 
