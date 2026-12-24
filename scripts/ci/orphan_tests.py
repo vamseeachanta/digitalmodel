@@ -47,7 +47,7 @@ OPAQUE_STEPS = {
     # and fall back to the same checkout; the budget read starts first in the background.
     # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
     # promisor clone (git only, no test command).
-    "pr-fast": "170077891c4ab6eb0734",
+    "pr-fast": "719e48f82c5b56708c01",
     # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
     # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
     # P130 (#6867): the issue step runs scripts/ci/main_red_issue.py, which calls gh only.

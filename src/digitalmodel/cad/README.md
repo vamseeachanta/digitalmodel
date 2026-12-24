@@ -301,8 +301,19 @@ synthetic box fills to 10 x 20 x 30 mm3 = 6.0e-6 m3, and, where `ccx` is
 installed, a CalculiX static run of it returns base reactions equal to the
 1000 N applied to the free top nodes. Mesh quality is NOT_EVALUATED.
 
-The remaining issue scope is open: real DWG conversion through LibreDWG,
-mixed-format success rate and a one-minute complete rebuild.
+The DXF pilot also takes `.step` and `.stp` inputs in the same batch, so
+one report gives a mixed-format success rate. A STEP row (`"format": "step"`)
+has the checks input, step_check, stl, gltf and artifacts; `check_step`'s
+validity, solid count, bounding box and volume are logged under `"step"`, and
+a solid that is not valid or has no positive volume fails step_check. The
+artifact check compares the STL size (84 + 50 bytes per facet) and the glTF
+index count with the facet count. `--step-deflection` (metres, > 0) sets the
+tessellation chord deflection and is required when a STEP input is given;
+`report.json` is schema version 2. A synthetic 8 DXF + 1 box + 1 malformed
+STEP batch passes 9 of 10 (90.0%).
+
+The remaining issue scope is open: real DWG conversion through LibreDWG and
+a one-minute complete rebuild.
 
 The SVG API basis is the ezdxf drawing add-on documentation,
 [SVGBackend usage](https://ezdxf.readthedocs.io/en/stable/addons/drawing.html#svgbackend).
