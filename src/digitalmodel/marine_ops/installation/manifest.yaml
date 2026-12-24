@@ -50,8 +50,8 @@ functions:
     outputs: [varying_buoyancy_N]
   - name: splash_zone_assessment
     clause: "S4.3.4-S4.3.6"
-    equation: "zeta_a = 0.9 Hs; vw = zeta_a 2 pi / Tz (d = 0, Tz = Tp / 1.4049); vs = vc + sqrt(vct^2 + vw^2); dV = Aw sqrt(zeta_a^2 + eta_ct^2)"
-    description: "Complete splash zone force assessment with min/max hook loads (simplified method, lowering within 30 min)"
+    equation: "zeta_a = 0.9 Hs; vw = zeta_a 2 pi / Tz (d = 0, Tz = Tp / 1.4049); vct = 1.8 x significant tip velocity; vs = vc + sqrt(vct^2 + vw^2); dV = Aw min(sqrt(zeta_a^2 + eta_ct^2), h / 2)"
+    description: "Slamming and varying-buoyancy estimate with simplified-method kinematics (lowering within 30 min); drag and mass forces not included; min/max hook loads are additive estimates"
     inputs: [InstallationCase, crane_tip_velocity_m_s, lowering_velocity_m_s, crane_tip_amplitude_m]
     outputs: [SplashZoneResult]
   - name: compute_operability

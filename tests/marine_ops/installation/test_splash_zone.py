@@ -142,9 +142,11 @@ class TestSplashZoneAssessment:
         )
 
 
-def _box_case(hs: float = 2.0, tp: float = 8.0) -> InstallationCase:
-    """10 x 5 x 2 m box, 100 t in air, Cs = 5 (default), Aw = Ap = 50 m2."""
-    box = Structure("box", 10.0, 5.0, 2.0, 100000.0)
+def _box_case(
+    hs: float = 2.0, tp: float = 8.0, height: float = 2.0, mass: float = 100000.0
+) -> InstallationCase:
+    """10 x 5 x h m box (h = 2 m default), 100 t in air by default, Cs = 5, Aw = Ap = 50 m2."""
+    box = Structure("box", 10.0, 5.0, height, mass)
     return InstallationCase(box, None, InstallationCriteria(), hs, tp)
 
 
@@ -152,45 +154,102 @@ class TestDnvSimplifiedMethodKinematics:
     """DNV-RP-H103 (2011/2014) 4.3 simplified-method wave kinematics (#6307).
 
     Values only: zeta_a = 0.9 Hs (4.3.4.3); vw = zeta_a 2 pi / Tz at d = 0
-    (4.3.4.4); vs = vc + sqrt(vct^2 + vw^2) (4.3.5.2);
-    dV = Aw sqrt(zeta_a^2 + eta_ct^2) (4.3.6.2); Tp = 1.4049 Tz for PM
-    (DNV-RP-C205, October 2010, 3.5.5.4).
+    (4.3.4.4); vct = 1.8 x significant tip velocity (3.6 sigma / 2 sigma);
+    vs = vc + sqrt(vct^2 + vw^2) (4.3.5.2); dV = Aw sqrt(zeta_a^2 + eta_ct^2)
+    (4.3.6.2), bounded by Aw h / 2; Tp = 1.4049 Tz for PM (DNV-RP-C205,
+    October 2010, 3.5.5.4). rho g = 1025 x 9.80665 = 10051.81625 N/m3.
     """
 
-    def test_varying_buoyancy_hs2(self):
-        """dV = 50 x 0.9 x 2.0 = 90 m3; F = 1025 x 9.80665 x 90 = 904663.4625 N.
+    def test_varying_buoyancy_hs2_unbounded(self):
+        """4 m tall box, so h / 2 = 2.0 m >= zeta_a = 0.9 x 2.0 = 1.8 m:
+        dV = 50 x 1.8 = 90 m3; F = 10051.81625 x 90 = 904663.4625 N.
 
-        Before the fix the module used Hs/2 and gave 502590.8 N (56 %).
+        Before #6307 the module used Hs/2 and gave 502590.8 N (56 %).
         """
-        r = splash_zone_assessment(_box_case(), crane_tip_velocity_m_s=0.0)
+        r = splash_zone_assessment(_box_case(height=4.0, mass=300000.0), 0.0)
         assert r.details["wave_amplitude_m"] == pytest.approx(1.8, rel=1e-12)
+        assert r.details["displaced_volume_bounded_by_height"] is False
         assert r.varying_buoyancy_N == pytest.approx(904663.4625, rel=1e-9)
+
+    def test_varying_buoyancy_bounded_by_height(self):
+        """2 m tall box: dV cannot exceed 50 x 2 / 2 = 50 m3, so
+        F = 10051.81625 x 50 = 502590.8125 N, not 904663.4625 N (#6326)."""
+        r = splash_zone_assessment(_box_case(), crane_tip_velocity_m_s=0.0)
+        assert r.details["displaced_volume_amplitude_unbounded_m"] == pytest.approx(1.8)
+        assert r.details["displaced_volume_amplitude_m"] == pytest.approx(1.0)
+        assert r.details["displaced_volume_bounded_by_height"] is True
+        assert r.varying_buoyancy_N == pytest.approx(502590.8125, rel=1e-9)
+
+    def test_min_load_never_below_fully_immersed_weight(self):
+        """120 t, 2 m box, Hs 2 m, Tp 8 s, significant vct 0.5 m/s.
+        W = 120000 x 9.80665 = 1176798 N; fully immersed W - 10051.81625 x 100
+        = 171616.375 N. Unbounded dV gave 674207.1875 - 904663.4625
+        = -230456.275 N and a false snap risk."""
+        r = splash_zone_assessment(_box_case(mass=120000.0), 0.5)
+        assert r.min_crane_load_N == pytest.approx(171616.375, rel=1e-9)
+        assert r.details["snap_risk"] is False
+        # Max: half immersed + varying buoyancy is the weight in air, plus slamming.
+        assert r.max_crane_load_N == pytest.approx(1176798.0 + 756895.889, rel=1e-9)
 
     def test_slamming_hs2(self):
         """Tz = 8 / 1.4049 = 5.694355 s; vw = 1.8 x 2 pi / 5.694355 = 1.986131 m/s;
-        vs = 0.25 + sqrt(0.5^2 + 1.986131^2) = 2.298100 m/s;
-        F = 0.5 x 1025 x 5 x 50 x 2.298100^2 = 676662.1 N.
+        vct = 1.8 x 0.5 = 0.9 m/s; vs = 0.25 + sqrt(0.9^2 + 1.986131^2) = 2.430531 m/s;
+        F = 0.5 x 1025 x 5 x 50 x 2.430531^2 = 756895.889 N.
 
-        Before the fix the module used a linear sum 1.5354 m/s and gave 302048 N (45 %).
+        Before #6307 the module used a linear sum 1.5354 m/s and gave 302048 N (45 %).
         """
         r = splash_zone_assessment(_box_case(), crane_tip_velocity_m_s=0.5)
         assert r.details["wave_particle_velocity_m_s"] == pytest.approx(1.986131, rel=1e-6)
-        assert r.details["total_relative_velocity_m_s"] == pytest.approx(2.298100, rel=1e-6)
-        assert r.slamming_force_N == pytest.approx(676662.056, rel=1e-6)
+        assert r.details["crane_tip_characteristic_velocity_m_s"] == pytest.approx(0.9)
+        assert r.details["total_relative_velocity_m_s"] == pytest.approx(2.430531, rel=1e-6)
+        assert r.slamming_force_N == pytest.approx(756895.889, rel=1e-9)
+
+    def test_significant_velocity_converted_to_characteristic(self):
+        """Pins the convention (#6326): the input is significant (2 sigma).
+        sigma = 0.25 m/s: significant 0.50 m/s gives vct = 0.90 m/s
+        (3.6 sigma), so the result equals the hand value for vct = 0.90 m/s,
+        not 676662.056 N for vct = 0.50 m/s."""
+        r = splash_zone_assessment(_box_case(), crane_tip_velocity_m_s=2 * 0.25)
+        vw = 0.9 * 2.0 * 2 * np.pi / (8.0 / 1.4049)
+        vs = 0.25 + np.hypot(3.6 * 0.25, vw)
+        assert r.slamming_force_N == pytest.approx(0.5 * 1025 * 5 * 50 * vs**2, rel=1e-12)
+        assert r.slamming_force_N != pytest.approx(676662.056, rel=1e-3)
 
     def test_crane_tip_amplitude_in_displaced_volume(self):
-        """eta_ct = 2.4 m with zeta_a = 1.8 m: dV = 50 x sqrt(1.8^2 + 2.4^2) = 50 x 3.0 = 150 m3;
-        F = 1025 x 9.80665 x 150 = 1507772.4375 N."""
+        """6 m tall box (h / 2 = 3 m). eta_ct = 2.4 m with zeta_a = 1.8 m:
+        dV = 50 x sqrt(1.8^2 + 2.4^2) = 50 x 3.0 = 150 m3;
+        F = 10051.81625 x 150 = 1507772.4375 N."""
         r = splash_zone_assessment(
-            _box_case(), crane_tip_velocity_m_s=0.0, crane_tip_amplitude_m=2.4
+            _box_case(height=6.0, mass=400000.0),
+            crane_tip_velocity_m_s=0.0,
+            crane_tip_amplitude_m=2.4,
         )
         assert r.varying_buoyancy_N == pytest.approx(1507772.4375, rel=1e-9)
 
-    def test_calm_water_unchanged(self):
-        """Hs = 0: vs = 0.25 + 0.5 = 0.75 m/s; F = 0.5 x 1025 x 5 x 50 x 0.75^2 = 72070.3125 N."""
+    def test_calm_water(self):
+        """Hs = 0: vs = 0.25 + 1.8 x 0.5 = 1.15 m/s;
+        F = 0.5 x 1025 x 5 x 50 x 1.15^2 = 169445.3125 N."""
         r = splash_zone_assessment(_box_case(hs=0.0), crane_tip_velocity_m_s=0.5)
-        assert r.slamming_force_N == pytest.approx(72070.3125, rel=1e-12)
+        assert r.slamming_force_N == pytest.approx(169445.3125, rel=1e-12)
         assert r.varying_buoyancy_N == pytest.approx(0.0, abs=1e-9)
+
+    def test_numpy_integer_inputs(self):
+        """np.int32 / np.int64 inputs give the same result as floats."""
+        r_f = splash_zone_assessment(_box_case(hs=2.0, tp=8.0), 1.0, 0.0, 1.0)
+        r_i = splash_zone_assessment(
+            _box_case(hs=np.int32(2), tp=np.int64(8)),
+            np.int32(1),
+            np.int32(0),
+            np.int32(1),
+        )
+        assert r_i.slamming_force_N == pytest.approx(r_f.slamming_force_N, rel=1e-12)
+        assert r_i.varying_buoyancy_N == pytest.approx(r_f.varying_buoyancy_N, rel=1e-12)
+        assert r_i.min_crane_load_N == pytest.approx(r_f.min_crane_load_N, rel=1e-12)
+
+    def test_load_sums_labelled_as_estimates(self):
+        """The hook loads are additive estimates without drag and mass (#6326)."""
+        r = splash_zone_assessment(_box_case(), crane_tip_velocity_m_s=0.5)
+        assert "drag and mass forces not included" in r.details["load_combination"]
 
 
 class TestSplashZoneInputChecks:
@@ -204,6 +263,20 @@ class TestSplashZoneInputChecks:
     def test_refuses_negative_hs(self):
         with pytest.raises(ValueError, match="wave_hs_m"):
             splash_zone_assessment(_box_case(hs=-1.0), crane_tip_velocity_m_s=0.5)
+
+    @pytest.mark.parametrize("v", [-0.1, float("nan"), float("inf"), np.float64("nan")])
+    def test_refuses_bad_crane_tip_velocity(self, v):
+        with pytest.raises(ValueError, match="crane_tip_velocity_m_s"):
+            splash_zone_assessment(_box_case(), crane_tip_velocity_m_s=v)
+
+    @pytest.mark.parametrize("v", [float("nan"), float("inf")])
+    def test_refuses_bad_lowering_velocity(self, v):
+        with pytest.raises(ValueError, match="lowering_velocity_m_s"):
+            splash_zone_assessment(_box_case(), 0.5, lowering_velocity_m_s=v)
+
+    def test_refuses_nan_hs(self):
+        with pytest.raises(ValueError, match="wave_hs_m"):
+            splash_zone_assessment(_box_case(hs=float("nan")), crane_tip_velocity_m_s=0.5)
 
     @pytest.mark.parametrize("eta", [-0.1, float("nan")])
     def test_refuses_bad_crane_tip_amplitude(self, eta):

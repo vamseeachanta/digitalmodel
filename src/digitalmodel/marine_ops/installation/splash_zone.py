@@ -1,10 +1,13 @@
-"""Splash zone assessment per DNV-RP-H103 Section 4.
+"""Splash zone screening per DNV-RP-H103 Section 4.
 
-Implements hydrodynamic forces during the splash zone phase of subsea
-structure installation, including:
+Estimates hydrodynamic forces during the splash zone phase of subsea
+structure installation:
 - Slamming forces at water entry (§4.3)
 - Varying buoyancy forces (§4.4)
-- Dynamic hook loads in the splash zone
+- Additive estimates of the hook loads in the splash zone
+
+Drag and mass (inertia) forces are not included, and the force groups are
+added, not combined as the published simplified method combines them.
 
 Reference: DNV-RP-H103 (2011) Modelling and Analysis of Marine Operations.
 """
@@ -99,6 +102,10 @@ def varying_buoyancy_force(
 _WAVE_AMPLITUDE_PER_HS = 0.9
 # Tp / Tz for the Pierson-Moskowitz spectrum, DNV-RP-C205 (October 2010) 3.5.5.4.
 _TP_PER_TZ_PM = 1.4049
+# Characteristic / significant single amplitude for a short lift: 3.6 sigma /
+# 2 sigma (TU Delft splash-zone thesis, eqs. 2.49-2.51). The crane-tip
+# functions in crane_tip_motion.py return significant values (2 sigma).
+_CHARACTERISTIC_PER_SIGNIFICANT = 1.8
 
 
 def splash_zone_assessment(
@@ -107,10 +114,15 @@ def splash_zone_assessment(
     lowering_velocity_m_s: float = 0.25,
     crane_tip_amplitude_m: float = 0.0,
 ) -> SplashZoneResult:
-    """Complete splash zone force assessment per DNV-RP-H103 §4.
+    """Splash-zone slamming and varying-buoyancy estimate, DNV-RP-H103 §4.
 
-    Computes all splash zone forces and determines min/max hook loads with
-    the simplified-method wave kinematics of DNV-RP-H103 4.3 (#6307):
+    Computes slamming and varying buoyancy with the simplified-method wave
+    kinematics of DNV-RP-H103 4.3 (#6307) and adds them to the
+    half-immersed weight to estimate the min/max hook loads. This is not the
+    full simplified method: drag and mass forces are left out and the load
+    groups are added, so ``total_hydrodynamic_force_N``,
+    ``max_crane_load_N`` and ``min_crane_load_N`` are estimates (#6326).
+    The kinematics are:
 
     - characteristic wave amplitude zeta_a = 0.9 Hs (4.3.4.3), valid for a
       lowering through the splash zone within 30 min; the 1.10 factor for
@@ -118,16 +130,22 @@ def splash_zone_assessment(
     - surface vertical water particle velocity vw = zeta_a 2 pi / Tz
       (4.3.4.4 at d = 0), with Tz = Tp / 1.4049 (PM spectrum, DNV-RP-C205
       3.5.5.4);
+    - characteristic crane-tip velocity vct = 1.8 x the significant input
+      (3.6 sigma / 2 sigma, short lift);
     - slamming impact velocity vs = vc + sqrt(vct^2 + vw^2) (4.3.5.2);
     - change in displaced volume dV = Aw sqrt(zeta_a^2 + eta_ct^2)
-      (4.3.6.2).
+      (4.3.6.2), bounded by the box geometry: the still-water level is at
+      half height, so the structure is fully immersed or fully emerged after
+      a relative excursion of height / 2, and dV <= Aw height / 2.
 
     Parameters
     ----------
     case : InstallationCase
         Installation case with structure, vessel, environment.
     crane_tip_velocity_m_s : float
-        Significant crane tip vertical velocity [m/s] from spectral analysis.
+        Significant single-amplitude (2 sigma) crane tip vertical velocity
+        [m/s], as returned by ``crane_tip_significant_velocity``. It is
+        multiplied by 1.8 to give the characteristic velocity vct.
     lowering_velocity_m_s : float
         Steady lowering velocity through crane [m/s].
     crane_tip_amplitude_m : float
@@ -143,14 +161,18 @@ def splash_zone_assessment(
     Raises
     ------
     ValueError
-        If ``case.wave_tp_s`` is not finite and > 0 (#6308), or
-        ``case.wave_hs_m`` or ``crane_tip_amplitude_m`` is not finite and
-        >= 0.
+        If ``case.wave_tp_s`` is not finite and > 0 (#6308),
+        ``case.wave_hs_m``, ``crane_tip_velocity_m_s`` or
+        ``crane_tip_amplitude_m`` is not finite and >= 0, or
+        ``lowering_velocity_m_s`` is not finite.
     """
     positive(wave_tp_s=case.wave_tp_s)
     non_negative(
-        wave_hs_m=case.wave_hs_m, crane_tip_amplitude_m=crane_tip_amplitude_m
+        wave_hs_m=case.wave_hs_m,
+        crane_tip_velocity_m_s=crane_tip_velocity_m_s,
+        crane_tip_amplitude_m=crane_tip_amplitude_m,
     )
+    finite(lowering_velocity_m_s=lowering_velocity_m_s)
     s = case.structure
     rho = case.rho_w_kg_m3
 
@@ -161,16 +183,20 @@ def splash_zone_assessment(
     tz_s = case.wave_tp_s / _TP_PER_TZ_PM
     v_wave = zeta_a * 2.0 * np.pi / tz_s
 
+    # Characteristic crane-tip velocity from the significant input
+    v_ct = _CHARACTERISTIC_PER_SIGNIFICANT * float(crane_tip_velocity_m_s)
+
     # Slamming impact velocity, 4.3.5.2
-    v_total = lowering_velocity_m_s + float(
-        np.hypot(crane_tip_velocity_m_s, v_wave)
-    )
+    v_total = float(lowering_velocity_m_s) + float(np.hypot(v_ct, v_wave))
 
     # Slamming force
     F_slam = slamming_force(s, v_total, rho_w=rho)
 
-    # Varying buoyancy, 4.3.6.2: dV = Aw sqrt(zeta_a^2 + eta_ct^2)
-    dv_amplitude = float(np.hypot(zeta_a, crane_tip_amplitude_m))
+    # Varying buoyancy, 4.3.6.2: dV = Aw sqrt(zeta_a^2 + eta_ct^2), bounded
+    # by the geometry: from half immersion the box is fully immersed or fully
+    # emerged after a relative excursion of height / 2.
+    dv_amplitude_unbounded = float(np.hypot(zeta_a, crane_tip_amplitude_m))
+    dv_amplitude = min(dv_amplitude_unbounded, 0.5 * float(s.height_m))
     F_var = varying_buoyancy_force(s, dv_amplitude, rho_w=rho)
 
     # Static weight in air
@@ -199,6 +225,8 @@ def splash_zone_assessment(
         details={
             "lowering_velocity_m_s": lowering_velocity_m_s,
             "crane_tip_velocity_m_s": crane_tip_velocity_m_s,
+            "crane_tip_velocity_basis": "significant (2 sigma) input x 1.8 = characteristic (3.6 sigma, short lift)",
+            "crane_tip_characteristic_velocity_m_s": v_ct,
             "wave_particle_velocity_m_s": v_wave,
             "total_relative_velocity_m_s": v_total,
             "wave_amplitude_m": zeta_a,
@@ -206,6 +234,9 @@ def splash_zone_assessment(
             "wave_tz_s": tz_s,
             "crane_tip_amplitude_m": crane_tip_amplitude_m,
             "displaced_volume_amplitude_m": dv_amplitude,
+            "displaced_volume_amplitude_unbounded_m": dv_amplitude_unbounded,
+            "displaced_volume_bounded_by_height": dv_amplitude < dv_amplitude_unbounded,
+            "load_combination": "additive estimate; drag and mass forces not included",
             "weight_air_N": W_air,
             "weight_submerged_half_N": W_sub_half,
             "snap_risk": F_min < 0,

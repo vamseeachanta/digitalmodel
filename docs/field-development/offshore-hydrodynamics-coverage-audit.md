@@ -104,7 +104,7 @@ The public names below are defined in the modules. Package exports are narrower,
 ### `orcaflex/installation_analysis.py`
 
 - `VesselType` and `LiftPhase` describe the operation. `VesselRAO.crane_tip_heave` combines scalar motions by root sum of squares. `crane_tip_velocity` assumes sinusoidal motion. `DAFInput.natural_period` and `calculate_daf` use an equivalent oscillator with capped amplification. Callers supply motion values directly. There is no call to `motion_statistics`.
-- `SlingConfig.effective_skew_load_factor` and `calculate_sling_tension` handle load shares, including a small least-squares solve for two or three legs. The skew defaults cite DNVGL-ST-E273 (2016) §3.5.5 for portable units. The code distinguishes the N001 lift basis. DNV-OS-H101 and API RP 2A-WSD appear in the header only.
+- `SlingConfig.effective_skew_load_factor` and `calculate_sling_tension` handle load shares, including a small least-squares solve for two or three legs. The skew defaults cite DNVGL-ST-E273 (2016) §3.5.5 for portable units. The code distinguishes the N001 lift basis. DNV-OS-H101 appears in the header only. API RP 2A-WSD §2.4.2.f is cited in the sling safety-factor checks (`_API_SLING_REFERENCE`).
 - `SplashZoneInput.calculate_splash_zone_loads` cites H103 §6. `WeightManagement` aggregates `WeightItem` via `total_dry_weight`, `total_submerged_weight`, `total_with_contingency`, `calculate_cog` and `generate_summary`. Tests cover geometry, skew, weights and clamp behavior. The component-sum check failed at the audited source; it passes since #6306. `lifting_lug/workflow.py` shares skew constants, without testing the full spectral-to-hook chain.
 
 ### `orcaflex/viv_screening.py`
