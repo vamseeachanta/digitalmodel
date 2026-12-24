@@ -22,7 +22,7 @@ SPEC = kit.ReportSpec(
     title="Capytaine module analysis",
     subtitle="Open-source BEM wrapper: API inventory, coupled RAO solve, natural period, screening helpers",
     package=PACKAGE,
-    reviewed_revision="79790ff08127b49570089e723b258f261c87e1e2",
+    reviewed_revision="db144cf752740b6076842e5275c9a779878d710f",
     builder="scripts/reports/build_capytaine_module_report.py",
     report_test="tests/reporting/test_capytaine_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -195,7 +195,7 @@ def sections(data):
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Heave, single DOF", "M = 1.0e6 kg, A = 2.0e5 kg, B = 5.0e4 N·s/m, K = 1.2e6 N/m, F = 1.0e6 N/m (real); ω = 0.5 and 1.0 rad/s", "Synthetic; ω_n = 1 rad/s"),
             ("Rigid body", "m = 1.0e6 kg; CoG (0, 0, −2) m; I = diag(1e8, 2e8, 2e8) kg·m² at CoG", "Synthetic"),
-            ("Coupled surge-pitch", "ω = 0.6 rad/s; A = diag(1e5 kg, 2e7 kg·m²); B = diag(1e4 N·s/m, 1e6 N·m·s/rad); K = diag(1e5 N/m, 5e8 N·m/rad); unit excitation in surge 1e5 N/m, then pitch 1e6 N·m/m", "Synthetic; M from the rigid-body row"),
+            ("Coupled surge-pitch", "ω = 0.6 rad/s; A = diag(1e5 kg, 2e7 kg·m²); B = diag(1e4 N·s/m, 1e6 N·m·s/rad); K = diag(1e5 N/m, 5e8 N·m/rad); excitation per unit wave amplitude: surge 1e5 N/m, then pitch 1e6 N·m/m", "Synthetic; M from the rigid-body row"),
             ("Natural period", "13 periods 4–10 s; A(T) = 1e5 + 2e4 T kg; M = 1e6 kg; K = 1.2e6 N/m", "Synthetic, linear in T"),
             ("Drag band", "T_n = 6 s: T = 4.8, 7.2, 6.0 s; T_n = 10 s: T = 8, 12, 10 s", "Exact ±20 % edges"),
             ("Wave grid", "from_period_range(5, 20) with defaults", "Package defaults [M]"),
@@ -219,7 +219,7 @@ def sections(data):
         "Z15 = −0.36(−2e6) = 7.2e5, Z55 = −0.36(2.04e8 + 2e7) − 0.6e6 i + 5e8. Cramer's rule: "
         "ξ_surge = F1 Z55/det, ξ_pitch = −F1 Z15/det for surge excitation. Dropping Z15 gives |F1/Z11|.</p>"
         "<p>[H4] With A(T) = a + bT, the fixed point satisfies (K/4π²) T² − b T − (M + a) = 0, so "
-        "T = [b + √(b² + 4c(M + a))]/(2c) with c = K/4π² = 30396.35 N/m·s⁻²: T = 6.353668 s.</p>"
+        "T = [b + √(b² + 4c(M + a))]/(2c) with c = K/4π² = 30396.35 N/m (= kg·s⁻²): T = 6.353668 s.</p>"
         "<p>[H5] 30 samples by default; first ω = 2π/5 = 1.256637 rad/s. Kochin angles: 181 points, last 2π + 0.1 = 6.383185 rad.</p>",
         "<p>The report test [Q] compares a fresh run and the delivered results with H1 to H5. The tolerance is "
         "relative 1e-12 for closed forms and 1e-5 for the natural-period iteration, whose own stop is 1e-6. "
@@ -261,7 +261,7 @@ def sections(data):
         f"<li>[M] {kit.source_link(PACKAGE + '/models.py')}: configuration and result models, defaults.</li>"
         f"<li>[R] {kit.source_link(PACKAGE + '/rao.py')}: RAO operators.</li>"
         f"<li>[S] {kit.source_link(PACKAGE + '/screening.py')}: mass transfer, natural period, drag band. Cites "
-        "Moebs, Ling and Sanny (2016), University Physics Vol. 1, eq. 10.20 and 15.10, assumed (not confirmed).</li>"
+        "Moebs, Ling and Sanny (2016), University Physics Vol. 1, eq. 10.20 (parallel-axis theorem) and 15.10 (T = 2π√(m/k)), confirmed at openstax.org.</li>"
         f"<li>[D] {kit.source_link(PACKAGE + '/mean_drift.py')}: Kochin angles and mean drift.</li>"
         f"<li>[F] {kit.source_link(PACKAGE + '/manifest.yaml')}: CI and website traceability (F1, F5).</li>"
         f"<li>[A] {kit.source_link(PACKAGE + '/docs/agent-pack.md')}: module knowledge pack.</li>"
