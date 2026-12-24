@@ -67,7 +67,11 @@ lengths in mm, Young's modulus in MPa, areas in mm^2, second moments in mm^4.
 
 import math
 from dataclasses import dataclass, field
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
+
+import numpy as np
+
+from digitalmodel.common import validate as _v
 
 from digitalmodel.common.limits import within_limit
 
@@ -164,6 +168,9 @@ class PanelBucklingResult:
     passes: bool
     details: Dict = field(default_factory=dict)
     code_reference: str = ""   # governing code, e.g. "DNV-RP-C201 (2010)"
+    # Applied inputs accepted but not evaluated by a mode, e.g. ("sigma_y",)
+    # from the plate-field check, which has no biaxial interaction (#6739).
+    not_evaluated: Tuple[str, ...] = ()
 
 
 @dataclass
@@ -658,7 +665,29 @@ class StiffenedPanelBucklingAnalyzer:
         ``sigma_y`` is therefore refused unless ``sigma_y_carried_by_girder``
         states that the stiffener is checked neglecting sigma_y (Sec. 7.1,
         method 2 of Sec. 8.4). Sniped stiffeners (Sec. 7.7.2) are not covered.
+
+        The plate-field check has no biaxial interaction, so with the girder
+        flag a nonzero ``sigma_y`` is listed in ``not_evaluated`` (and
+        ``details["not_evaluated"]``) as ``("sigma_y",)``; plate buckling
+        under that load is not established (#6739). No utilisation changes.
+
+        Accepted inputs: ``sigma_x``, ``sigma_y``, ``tau`` and ``z_star`` real
+        and finite; ``lateral_pressure`` real, finite and >= 0;
+        ``sigma_y_carried_by_girder`` a Python or NumPy bool. Bool, None,
+        NaN, infinity, complex, text and masked values are refused for every
+        numeric input.
         """
+        sigma_x = _v.finite("sigma_x", sigma_x)
+        sigma_y = _v.finite("sigma_y", sigma_y)
+        tau = _v.finite("tau", tau)
+        lateral_pressure = _v.non_negative("lateral_pressure", lateral_pressure)
+        z_star = _v.finite("z_star", z_star)
+        if not isinstance(sigma_y_carried_by_girder, (bool, np.bool_)):
+            raise TypeError(
+                "sigma_y_carried_by_girder must be a bool, got "
+                f"{sigma_y_carried_by_girder!r}"
+            )
+        sigma_y_carried_by_girder = bool(sigma_y_carried_by_girder)
         # A negative gamma_m turned a failing column mode into a pass.
         _require_gamma_m(gamma_m)
         if sigma_y != 0.0 and not sigma_y_carried_by_girder:
@@ -706,6 +735,7 @@ class StiffenedPanelBucklingAnalyzer:
             "lateral_pressure": lateral_pressure,
             "pressure_side": pressure_side,
             "standard": "DNV-RP-C201",
+            "not_evaluated": list(plate_res.not_evaluated),
         }
 
         return PanelBucklingResult(
@@ -718,4 +748,5 @@ class StiffenedPanelBucklingAnalyzer:
             passes=within_limit(governing_util, 1.0),
             details=details,
             code_reference=DNV_RP_C201.label,
+            not_evaluated=tuple(plate_res.not_evaluated),
         )

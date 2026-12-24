@@ -107,7 +107,8 @@ def _richardson(cpbs: List[int], freqs: List[float]) -> Optional[Dict[str, float
     fine-grid GCI (Roache, Fs=1.25), using the Celik et al. (2008) extrapolation
     and GCI formulas. Only monotonic convergence is accepted: ITTC 7.5-03-01-01
     Rev. 02 (2008), p. 5, Eqs. 9-12, restricts generalized Richardson extrapolation
-    to 0 < R < 1 with R = e21/e32 (fine-first). Returns None otherwise.
+    to 0 < R < 1 with R = e21/e32 (fine-first). Returns None otherwise, and
+    when the fine value is 0 (the relative GCI is undefined).
     """
     if len(cpbs) < 3 or len(freqs) != len(cpbs):
         return None
@@ -149,6 +150,8 @@ def _richardson(cpbs: List[int], freqs: List[float]) -> Optional[Dict[str, float
     if not (math.isfinite(p) and p > 0 and denom > 0):
         return None
     f0 = f3 + (f3 - f2) / denom                  # extrapolated (h->0)
+    if f3 == 0.0:                                # relative GCI |e32/f_fine| is undefined
+        return None
     gci_fine = 1.25 * abs((f3 - f2) / f3) / denom
     if not (math.isfinite(f0) and math.isfinite(gci_fine)):
         return None
