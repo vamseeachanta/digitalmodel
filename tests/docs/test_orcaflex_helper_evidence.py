@@ -227,3 +227,66 @@ def test_evidence_table_captions_are_first_children():
     for children in parser.tables:
         assert children[0] == "caption"
         assert children.count("caption") == 1
+
+
+GATE_MODULE = "digitalmodel.solvers.orcaflex.orcaflex_api"
+
+
+def _interface_import(source, stem=""):
+    """Direct licensed-interface import, gate import, or none; text is not parsed."""
+    if stem == "orcaflex_api":
+        return "gate"
+    modules = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            modules.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            prefix = "." * node.level
+            if node.module:
+                modules.add(prefix + node.module)
+            else:
+                modules.update(prefix + alias.name for alias in node.names)
+    if any(name.split(".")[0] == "OrcFxAPI" for name in modules):
+        return "direct"
+    if modules & {GATE_MODULE, ".orcaflex_api"}:
+        return "gate"
+    return "none"
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("import OrcFxAPI\n", "direct"),
+        ("def f():\n    from OrcFxAPI import Model\n", "direct"),
+        (f"from {GATE_MODULE} import lazy_api\n", "gate"),
+        ("from . import orcaflex_api\n", "gate"),
+        ("from .orcaflex_api import available\n", "gate"),
+        ("import numpy\n# OrcFxAPI is mentioned only in text\n", "none"),
+        ("", "none"),
+    ],
+)
+def test_helper_import_classifier_cases(source, expected):
+    """Hand-classified synthetic sources; comments and strings are not imports."""
+    assert _interface_import(source) == expected
+
+
+def test_helper_import_inventory_matches_source():
+    """Every directly contained helper is listed once with its import class."""
+    page = (MODULE / "docs/helper-evidence.html").read_text(encoding="utf-8")
+    rows = re.findall(r'data-module="([^"]+)" data-import="([^"]+)"', page)
+    assert len(rows) == len({name for name, _ in rows})
+    actual = {
+        path.name: _interface_import(path.read_text(encoding="utf-8"), path.stem)
+        for path in sorted(MODULE.glob("*.py"))
+    }
+    assert dict(rows) == actual
+    network = {"requests", "urllib", "http", "socket", "httpx", "aiohttp"}
+    for path in MODULE.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                roots = {alias.name.split(".")[0] for alias in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                roots = {(node.module or "").split(".")[0]}
+            else:
+                continue
+            assert not roots & network, path.name
