@@ -131,12 +131,29 @@ jobs:
           sha = os.environ["MERGE_SHA"]
           subject = subprocess.run(["git", "log", "-1", "--format=%s", sha],
                                    capture_output=True, text=True).stdout.strip() or "(subject not read)"
-          failed = []
+          failed, unreadable, read = [], [], 0
           for report in sorted(Path("reports/fast-gate").glob("junit*.xml")):
-              for case in ET.parse(report).iter("testcase"):
+              # An empty or cut-off file must not stop the report (as fast_gate.junit_counts).
+              try:
+                  cases = list(ET.parse(report).iter("testcase"))
+              except (OSError, ET.ParseError):
+                  unreadable.append(report.name)
+                  continue
+              read += 1
+              for case in cases:
                   if case.find("failure") is not None or case.find("error") is not None:
                       failed.append(f"{case.get('classname', '')}::{case.get('name', '')}")
-          tests = "\n".join(f"- `{test}`" for test in failed) or "- no test report; see the run log"
+          # GitHub refuses an issue body over 65,536 characters: at most 200 ids of at most
+          # 250 characters (200 x 255 = 51,000 with the list marks) leave room for the rest.
+          shown, width = 200, 250
+          lines = [f"- `{test if len(test) <= width else test[:width - 3] + '...'}`" for test in failed[:shown]]
+          if len(failed) > shown:
+              lines.append(f"- ... and {len(failed) - shown} more; see the main-after-merge artifact")
+          if not failed:
+              lines.append("- no failing test in the reports; see the run log" if read
+                           else "- no test report; see the run log")
+          lines += [f"- unreadable report {name}; see the main-after-merge artifact" for name in unreadable]
+          tests = "\n".join(lines)
           Path(os.environ["RUNNER_TEMP"], "main-red.md").write_text(
               f"Main is red after merge {sha[:7]}: {subject}\n\nCommit: {sha}\nRun: {os.environ['RUN_URL']}\n\n"
               f"Failing tests ({len(failed)}):\n{tests}\n", encoding="utf-8")
@@ -148,12 +165,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           MERGE_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          body="$RUNNER_TEMP/main-red.md"
+          # If the report step failed, still file the issue with a short body.
+          if [ ! -s "$body" ]; then
+            printf 'Main is red after merge %s\n\nCommit: %s\nRun: %s\n\nThe report step wrote no report; see the run log.\n' \
+              "${MERGE_SHA:0:7}" "$MERGE_SHA" "$RUN_URL" > "$body"
+          fi
           title="main red after ${MERGE_SHA:0:7}"
           number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
             --jq "map(select(.title == \"$title\")) | .[0].number // empty")
           if [ -n "$number" ]; then
-            gh issue comment "$number" --body-file "$RUNNER_TEMP/main-red.md"
+            gh issue comment "$number" --body-file "$body"
           else
-            gh issue create --title "$title" --body-file "$RUNNER_TEMP/main-red.md"
+            gh issue create --title "$title" --body-file "$body"
           fi

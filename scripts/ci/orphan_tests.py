@@ -50,7 +50,9 @@ OPAQUE_STEPS = {
     "pr-fast": "170077891c4ab6eb0734",
     # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
     # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
-    "main-after-merge": "bff4c16445ea667968a9",
+    # Follow-up to #6526: the report skips unreadable JUnit files and caps the list at 200;
+    # the issue step writes a printf fallback body (no test command added).
+    "main-after-merge": "41626e5f9aa0098792cd",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.

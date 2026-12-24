@@ -78,3 +78,98 @@ def test_report_names_the_merge_and_the_failing_tests(tmp_path):
     assert "Failing tests (2):" in body
     assert "`tests.a.test_one::test_bad`" in body and "`tests.b.test_two::test_err`" in body
     assert "test_ok" not in body
+
+
+# Follow-up to #6526 (after-merge read): a red run must always file an issue.
+GITHUB_BODY_LIMIT = 65536  # "Body is too long (maximum is 65536 characters)", the issues API 422 message
+
+
+def run_report(tmp_path, reports):
+    """Run the report heredoc in a fresh repo with the given JUnit files; return the body."""
+    repo = tmp_path / "repo"
+    (repo / "reports/fast-gate").mkdir(parents=True, exist_ok=True)
+    git = ["git", "-C", str(repo)]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "-c", "user.name=T", "-c", "user.email=t@example.invalid",
+                    "commit", "-q", "--allow-empty", "-m", "fix(x): merged change (#1)"], check=True)
+    sha = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    for name, text in reports.items():
+        (repo / "reports/fast-gate" / name).write_text(text, encoding="utf-8")
+    script = steps()["Write the main-red report"]["run"]
+    code = script.split("<<'PY'\n", 1)[1].rsplit("PY", 1)[0]
+    env = {**os.environ, "MERGE_SHA": sha, "RUN_URL": "https://example.invalid/run/1", "RUNNER_TEMP": str(tmp_path)}
+    done = subprocess.run([sys.executable, "-c", code], cwd=repo, env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    return (tmp_path / "main-red.md").read_text(encoding="utf-8")
+
+
+SAMPLE = ('<testsuites><testsuite tests="3" failures="1" errors="1">'
+          '<testcase classname="tests.a.test_one" name="test_ok"/>'
+          '<testcase classname="tests.a.test_one" name="test_bad"><failure message="x"/></testcase>'
+          '<testcase classname="tests.b.test_two" name="test_err"><error message="y"/></testcase>'
+          "</testsuite></testsuites>")
+
+
+def test_report_lists_an_empty_junit_file_as_unreadable(tmp_path):
+    body = run_report(tmp_path, {"junit.xml": "", "junit-1.xml": SAMPLE})
+    assert "unreadable report junit.xml" in body
+    assert "Failing tests (2):" in body and "`tests.b.test_two::test_err`" in body
+
+
+def test_report_lists_a_truncated_junit_file_as_unreadable(tmp_path):
+    body = run_report(tmp_path, {"junit-1.xml": SAMPLE[:60]})
+    assert "unreadable report junit-1.xml" in body
+    assert "Failing tests (0):" in body
+
+
+def test_report_caps_the_list_under_the_github_body_limit(tmp_path):
+    cases = "".join(f'<testcase classname="tests.domain.module.test_file_{i:04d}" '
+                    f'name="test_case_with_a_long_parametrised_id[{"x" * 40}-{i}]"><error message="e"/></testcase>'
+                    for i in range(1000))
+    body = run_report(tmp_path, {"junit.xml": f"<testsuites><testsuite>{cases}</testsuite></testsuites>"})
+    assert len(body) < GITHUB_BODY_LIMIT
+    assert "Failing tests (1000):" in body
+    assert body.count("\n- `") == 200
+    assert "test_file_0199" in body and "test_file_0200" not in body
+    assert "... and 800 more; see the main-after-merge artifact" in body
+
+
+def test_report_with_reports_but_no_failure_says_so(tmp_path):
+    body = run_report(tmp_path, {"junit.xml": '<testsuite><testcase classname="c" name="t"/></testsuite>'})
+    assert "Failing tests (0):\n- no failing test in the reports; see the run log" in body
+
+
+def test_issue_step_files_a_fallback_body_when_the_report_is_missing(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "gh.log"
+    gh = bin_dir / "gh"
+    # A stand-in gh: "issue list" finds no open issue; "issue create" records its body file's text.
+    gh.write_text('#!/usr/bin/env python3\nimport sys, pathlib\nargs = sys.argv[1:]\n'
+                  'if args[:2] == ["issue", "create"]:\n'
+                  '    body = pathlib.Path(args[args.index("--body-file") + 1]).read_text()\n'
+                  f'    pathlib.Path({str(log)!r}).write_text(" ".join(args) + "\\n" + body)\n',
+                  encoding="utf-8")
+    gh.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "RUNNER_TEMP": str(tmp_path),
+           "MERGE_SHA": "0123456789abcdef", "RUN_URL": "https://example.invalid/run/1"}
+    done = subprocess.run(["bash", "-e", "-c", steps()["Open or update the main-red issue"]["run"]],
+                          env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    filed = log.read_text(encoding="utf-8")
+    assert "--title main red after 0123456" in filed
+    assert "Main is red after merge 0123456" in filed and "https://example.invalid/run/1" in filed
+    assert "report step wrote no report" in filed
+
+
+def test_report_cuts_very_long_test_ids(tmp_path):
+    cases = "".join(f'<testcase classname="c" name="t{i}[{"y" * 5000}]"><failure/></testcase>' for i in range(1000))
+    body = run_report(tmp_path, {"junit.xml": f"<testsuite>{cases}</testsuite>"})
+    assert len(body) < GITHUB_BODY_LIMIT
+    assert body.count("\n- `") == 200 and "...`" in body
+
+
+def test_report_lists_a_directory_named_like_a_report_as_unreadable(tmp_path):
+    (tmp_path / "repo/reports/fast-gate/junit-9.xml").mkdir(parents=True)
+    body = run_report(tmp_path, {"junit-1.xml": SAMPLE})
+    assert "unreadable report junit-9.xml" in body and "Failing tests (2):" in body
