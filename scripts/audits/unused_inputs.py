@@ -236,16 +236,19 @@ def runs_at_a_time(cpus):
     """Most forked runs one workflow may overlap: half the processors, at least one.
 
     ``cpus`` is ``os.cpu_count()``: a non-negative integer (NumPy integers too)
-    or ``None`` (unknown, taken as one). Booleans, floats, text and negative
-    counts are refused. A 4-CPU runner gets two runs, not one: run one at a
-    time, the ``platform-screen`` sweep took 611 s against the 600 s test limit
-    (#6619). ``isolated_all`` still starts a second run only on an idle processor.
+    or ``None`` (unknown, taken as one). Booleans (Python and NumPy), floats,
+    text and negative counts are refused. A 4-CPU runner gets two runs, not
+    one: run one at a time, the ``platform-screen`` sweep took 611 s against
+    the 600 s test limit (#6619). ``isolated_all`` still starts a second run
+    only on an idle processor.
     """
     import operator
 
     if cpus is None:
         return 1
-    if isinstance(cpus, bool):
+    # np.bool_ is not a bool subclass, and numpy<2 lets it through
+    # operator.index with only a DeprecationWarning.
+    if isinstance(cpus, bool) or getattr(getattr(cpus, "dtype", None), "kind", "") == "b":
         raise TypeError("cpus must be a processor count, not a Boolean")
     count = operator.index(cpus)  # TypeError for floats (NaN too) and text
     if count < 0:
