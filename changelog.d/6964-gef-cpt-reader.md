@@ -1,0 +1,1 @@
+- Move the GEF CPT reader into `digitalmodel.geotechnical.gef_cpt` (`read_gef_cpt`, optional pygef; `cpt_from_gef_columns` runs without it): void rows dropped, a missing area ratio refused, pressures stored in Pa. The pilot script is now a wrapper (#6964).
