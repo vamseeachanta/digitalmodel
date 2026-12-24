@@ -201,7 +201,8 @@ def b31g_original(
         safety_factor: applied to failure pressure for the safe pressure.
 
     Accepts finite real numbers (NumPy scalars too) with 0 < t < D,
-    0 <= d <= t and L >= 0; NaN, None, booleans and text raise ValueError.
+    0 <= d <= t, L >= 0 (L > 0 when d > 0) and smys_psi > 0; NaN, None,
+    booleans and text raise ValueError.
     A through-wall defect (d = t) returns a failure pressure of 0.
     """
     _validate(D, t, d, L)
