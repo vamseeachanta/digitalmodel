@@ -20,6 +20,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 10 | 2026-12-24 | Add `dp_capability_number.py` (DP capability numbers on a caller's environment table, intact and worst-case failure, #3832). |
 | 11 | 2026-12-24 | Add `dp_capability_plot.py` (polar plot of the DP capability polar, #3929). |
 | 12 | 2026-12-24 | Replace the 10 `pretension_balance.py` rows with its 19 definitions after the rank-bound fix that follows #5954 (exact headings, proven rank upper bound, one SVD per free set); correct the stated total from 141 to 150. |
+| 13 | 2026-12-24 | Add `dp_thrust_allocation.py` (quadratic thrust allocation, #6954) and the `dp_capability.py` helper `_program` with its moved line numbers, which #6954 merged without inventory rows; correct the stated total to 23 files and 152 definitions. |
 
 ## Evidence and search scope
 
@@ -76,11 +77,12 @@ source comparison. Formal registration of missing families remains open.
 | `barge_environmental_loads.py` | 10 |
 | `batch_envelope.py` | 3 |
 | `dp_asog.py` | 4 |
-| `dp_capability.py` | 9 |
+| `dp_capability.py` | 10 |
 | `dp_capability_number.py` | 8 |
 | `dp_capability_plot.py` | 2 |
 | `dp_capability_table.py` | 3 |
 | `dp_environment_loads.py` | 5 |
+| `dp_thrust_allocation.py` | 1 |
 | `envelope_numerics.py` | 8 |
 | `failure_sequence.py` | 5 |
 | `jackup_failure_sequence.py` | 16 |
@@ -93,7 +95,7 @@ source comparison. Formal registration of missing families remains open.
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 22 direct files and 150 explicit definitions.
+Total: 23 direct files and 152 explicit definitions.
 
 ## Direct definitions
 
@@ -131,12 +133,13 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_capability.py` | `Thruster.__post_init__` | 81 | DP capability polar | helper | not mapped |
 | `dp_capability.py` | `Thruster.allowed_wedges` | 99 | DP capability polar | helper | not mapped |
 | `dp_capability.py` | `_load` | 159 | DP capability polar | helper | not mapped |
-| `dp_capability.py` | `_solve` | 170 | DP capability polar | independent | not mapped |
-| `dp_capability.py` | `_check_balance` | 231 | DP capability polar | helper | not mapped |
-| `dp_capability.py` | `capability_polar` | 249 | DP capability polar | independent | not mapped |
-| `dp_capability.py` | `_no_thrust_point` | 328 | DP capability polar | helper | not mapped |
-| `dp_capability.py` | `failure_groups` | 344 | DP capability polar | helper | not mapped |
-| `dp_capability.py` | `worst_case_failure_polar` | 359 | DP capability polar | wrapper | not mapped |
+| `dp_capability.py` | `_program` | 170 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `_solve` | 228 | DP capability polar | independent | not mapped |
+| `dp_capability.py` | `_check_balance` | 238 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `capability_polar` | 256 | DP capability polar | independent | not mapped |
+| `dp_capability.py` | `_no_thrust_point` | 335 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `failure_groups` | 351 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `worst_case_failure_polar` | 366 | DP capability polar | wrapper | not mapped |
 | `dp_capability_number.py` | `_zero` | 43 | DP capability number | helper | not mapped |
 | `dp_capability_number.py` | `_table` | 47 | DP capability number | helper | not mapped |
 | `dp_capability_number.py` | `_numbers` | 66 | DP capability number | independent | not mapped |
@@ -155,6 +158,7 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `combined_load.load` | 68 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `environment_loads` | 77 | DP capability polar | wrapper | not mapped |
+| `dp_thrust_allocation.py` | `allocate_thrust` | 55 | DP thrust allocation | independent | not mapped |
 | `envelope_numerics.py` | `positive` | 10 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `finite_grid` | 15 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `validate_operation` | 24 | envelope validation and quadrature | helper | not mapped |
