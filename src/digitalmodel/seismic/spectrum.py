@@ -189,7 +189,7 @@ def housner_spectrum_intensity(
         ground_acceleration_m_s2: Finite acceleration samples (m/s²), same
             length as time_s and with the same real-number restriction.
         damping_ratio: Finite real scalar >= 0 (fraction of critical);
-            5 % by default, the value most quoted for SI.
+            5 % by default.
 
     Raises:
         TypeError: Non-real samples or damping ratio.
