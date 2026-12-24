@@ -35,7 +35,7 @@ class _FakeModel:
         pass
 
     def SaveSimulation(self, path):
-        Path(path).write_text("sim")
+        Path(path).write_text("sim", encoding="utf-8")
 
 
 class _FakeApi:
