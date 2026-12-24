@@ -242,6 +242,57 @@ def test_lookup_never_returns_an_unconfirmed_pass(small, point, low_kc):
         assert res.values[c] == direct[c]
 
 
+REQUIRED_ALONE = [["required_clay"], ["log10_required_clay"]]
+
+
+@pytest.mark.parametrize("cols", REQUIRED_ALONE)
+@pytest.mark.parametrize("point,low_kc", FALSE_PASSES)
+def test_required_weight_alone_never_implies_an_unconfirmed_pass(small, point, low_kc, cols):
+    # Demand below the supplied weight is a pass; it is confirmed like a ratio >= 1.
+    direct = F.f109_cell(**point)
+    raw = F.lookup_stability(small, cols, verify=False, **point)
+    req = raw.values[cols[0]] if cols[0] == "required_clay" else 10.0 ** raw.values[cols[0]]
+    assert req <= point["W_s"] < direct["required_clay"]  # raw demand implies a false pass
+    res = F.lookup_stability(small, cols, **point)
+    assert res.verified and res.values[cols[0]] == direct[cols[0]]
+
+
+@pytest.fixture(scope="module")
+def full():
+    return F.build_table()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("cols", REQUIRED_ALONE)
+def test_required_weight_alone_on_full_table_matches_direct(full, cols):
+    # The second reader's two repros on the full table, demand requested alone.
+    for x in [(3040, .5, 4, 11, .75, .6), (50, .1, .5, 4, .0625, .2)]:
+        point = dict(zip(full.inputs, x))
+        direct = F.f109_cell(**point)
+        assert direct["stable_clay"] is False
+        res = F.lookup_stability(full, cols, **point)
+        assert res.verified and res.values[cols[0]] == direct[cols[0]]
+
+
+def test_required_weight_check_accepts_numpy_ints_and_ignores_fails(small):
+    point = dict(W_s=np.int32(1234), D=0.5, Hs=np.int32(4), Tp=np.int64(11), V_ref=0.5, mu=0.6)
+    res = F.lookup_stability(small, ["required_clay"], **point)
+    assert res.values["required_clay"] > 1234 and not res.verified
+
+
+@pytest.mark.parametrize("cols", REQUIRED_ALONE + [["ratio_clay"], ["util_clay"]])
+def test_missing_demand_column_is_confirmed_not_returned_as_nan(small, cols):
+    # A fully missing (NaN) demand column is neither a pass nor a fail: confirm it.
+    holed = F.Table([{**r, "log10_required_clay": float("nan")} for r in small],
+                    axes=small.axes, outputs=small.outputs, flags=small.flags,
+                    fixed=small.fixed, meta=small.meta)
+    point = dict(W_s=1234.5, D=0.5, Hs=4.0, Tp=11.0, V_ref=0.5, mu=0.6)
+    assert math.isnan(F.lookup_stability(holed, ["log10_required_clay"], verify=False,
+                                         **point).values["log10_required_clay"])
+    res = F.lookup_stability(holed, cols, **point)
+    assert res.verified and res.values[cols[0]] == F.f109_cell(**point)[cols[0]]
+
+
 def test_lookup_interpolated_fail_is_returned_unverified(small):
     point = dict(W_s=1234.5, D=0.5, Hs=4.0, Tp=11.0, V_ref=0.5, mu=0.6)
     res = F.lookup_stability(small, ["ratio_clay"], **point)

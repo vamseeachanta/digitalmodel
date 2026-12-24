@@ -329,7 +329,8 @@ def lookup_stability(table: Table, outputs: Optional[Sequence[str]] = None,
 
     With ``verify=True`` (default) :func:`f109_cell` is called at the point,
     and every requested value is replaced by the direct one, when either an
-    interpolated ratio passes (``>= 1``, utilisation ``<= 1``) or a
+    interpolated demand passes (``required_<soil>`` or its log10 at most
+    ``W_s``, ratio ``>= 1``, utilisation ``<= 1``; each alone suffices) or a
     non-numeric output (``stable_<soil>``, ``governing_<soil>``, ``low_kc``)
     is requested. Interpolation can put a failing pipe above 1 (in the
     low-KC branch by more than a factor of ten, #6253), so no pass is
@@ -358,11 +359,16 @@ def lookup_stability(table: Table, outputs: Optional[Sequence[str]] = None,
     derived = {}
     plain = []
     categorical = []
+    demand = []  # soils whose required weight is asked for in any form
     for c in wanted:
         kind, _, soil = c.partition("_")
         if kind in ("ratio", "util", "required") and soil in SOILS:
             derived[c] = (kind, soil)
             plain.append(f"log10_required_{soil}")
+            demand.append(soil)
+        elif c.startswith("log10_required_") and c[len("log10_required_"):] in SOILS:
+            plain.append(c)
+            demand.append(c[len("log10_required_"):])
         elif _is_categorical(c):
             categorical.append(c)
         elif c in known:
@@ -373,7 +379,6 @@ def lookup_stability(table: Table, outputs: Optional[Sequence[str]] = None,
         raise ValueError(f"{categorical} are not numbers and need a direct call: use verify=True")
     res = lookup(table, point, list(dict.fromkeys(plain)))
     values = {c: v for c, v in res.values.items() if c in wanted}
-    passed = False
     for c, (kind, soil) in derived.items():
         req = 10.0 ** res.values[f"log10_required_{soil}"]
         if kind == "required":
@@ -382,7 +387,12 @@ def lookup_stability(table: Table, outputs: Optional[Sequence[str]] = None,
             values[c] = W / req
         else:
             values[c] = req / W
-        passed = passed or (kind != "required" and req <= W)
+    # A demand at or below the supplied weight is a pass in every form it is
+    # asked for (ratio, utilisation, required weight or its log10), so each one
+    # is confirmed. Only a finite demand above W_s skips the direct call: a NaN
+    # (missing column or node) is not a fail, so it is confirmed too.
+    passed = any(not 10.0 ** res.values[f"log10_required_{s}"] > W
+                 for s in dict.fromkeys(demand))
     res.verified = False
     if verify and (categorical or passed):
         cell = f109_cell(**{a: point[a] for a in inputs})

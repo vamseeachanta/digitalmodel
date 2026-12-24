@@ -33,12 +33,18 @@ r.flags     # {"low_kc": False}: True means the cell is in the branch of #6253
 ```
 
 * **No unconfirmed pass.** Interpolation can put a failing pipe above 1: in the seeded sample of
-  Table 2, 3 of the 793 trusted points did (draws 28, 193 and 375; one in the low-KC branch,
-  12.98 against a direct 0.759 at one point, and two outside it, for example 1.0104 against
-  0.9917). So `lookup_stability` calls `f109_cell` at the point whenever an interpolated ratio is
-  at least 1, and returns the direct values with `verified` True. An interpolated fail is
-  returned as is: it can be a false fail, never a false pass. `verify=False` gives the raw
-  interpolation.
+  Table 2, 3 of the 793 trusted points did. Draw 28 is in the low-KC branch (interpolated clay
+  ratio 19.21 against a direct 0.9438); draws 193 (1.0054 against 0.9931) and 375 (1.0142
+  against 0.9771) are outside it. Two separate points show the same: W_s = 50 N/m, D = 0.1 m,
+  Hs = 0.5 m, Tp = 4 s, V_ref = 0.0625 m/s, mu = 0.2 gives 12.98 against 0.759 (low KC), and
+  W_s = 3,040 N/m, D = 0.5 m, Hs = 4 m, Tp = 11 s, V_ref = 0.75 m/s, mu = 0.6 gives 1.0104
+  against 0.9917. So `lookup_stability` calls `f109_cell` at the point whenever an interpolated
+  demand passes in any requested form: ratio at least 1, utilisation at most 1, or
+  `required_<soil>` (or `log10_required_<soil>`) at most `W_s`, each asked for alone. It then
+  returns the direct values with `verified` True; in the seeded sample that is 366 direct calls
+  for the ratio, the required weight or its log alone, with no false pass left. A demand that is
+  not a number (a missing column) is confirmed the same way. An interpolated fail is returned as
+  is: it can be a false fail, never a false pass. `verify=False` gives the raw interpolation.
 * **Verdicts are never interpolated.** `stable_` and `governing_` are a boolean and a name, so
   asking for them (the default output set includes them) makes the lookup a direct call.
   With `verify=False` they raise `ValueError`.
