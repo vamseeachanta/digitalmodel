@@ -28,8 +28,8 @@ CASES = run.load_cases()
 SCORED = [c for c in CASES if not c.get("assumed")]
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-# Empty: the six NaN refusals (#6062-#6064) were fixed on main by #6108,
-# #6110 and #6123 and now pass; a new gap goes here as a strict xfail.
+# Empty: the six NaN refusals were fixed on main (#6062 by #6110, #6063 by
+# #6123, #6064 by #6108) and now pass; a new gap goes here as a strict xfail.
 KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
