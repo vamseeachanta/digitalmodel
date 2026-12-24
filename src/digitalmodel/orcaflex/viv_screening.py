@@ -19,7 +19,7 @@ References:
 
 import math
 from enum import Enum
-from numbers import Integral
+from numbers import Integral, Real
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -51,18 +51,30 @@ class BoundaryCondition(str, Enum):
     FIXED_PINNED = "fixed_pinned"
 
 
-def _validate_n_modes(n_modes: int) -> None:
+def _positive_integer(name: str, value: int) -> int:
+    """Return a positive whole count as ``int``; NumPy integers pass, booleans do not."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral) or value < 1:
+        raise ValueError(f"{name} must be a positive integer")
+    return int(value)
+
+
+def _validate_n_modes(n_modes: int) -> int:
     """Require a positive integer count, excluding booleans and coercion."""
-    if isinstance(n_modes, bool) or not isinstance(n_modes, int) or n_modes < 1:
-        raise ValueError("n_modes must be a positive integer")
+    return _positive_integer("n_modes", n_modes)
 
 
-def _finite_argument(name: str, value: float, *, positive: bool = False) -> None:
-    """Reject nonnumeric, non-finite and out-of-domain scalar arguments."""
-    if (isinstance(value, bool) or not isinstance(value, (int, float))
-            or not math.isfinite(value) or value < 0 or (positive and value == 0)):
-        domain = "positive" if positive else "nonnegative"
+def _finite_argument(name: str, value: float, *, positive: bool = False) -> float:
+    """Return a finite real argument as ``float``; reject other types and domains.
+
+    ``numbers.Real`` admits NumPy integer and float scalars (#6234).
+    """
+    domain = "positive" if positive else "nonnegative"
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
         raise ValueError(f"{name} must be finite and {domain}")
+    value = float(value)
+    if not math.isfinite(value) or value < 0 or (positive and value == 0):
+        raise ValueError(f"{name} must be finite and {domain}")
+    return value
 
 
 # ---------------------------------------------------------------------------
@@ -80,7 +92,7 @@ def strouhal_number(reynolds: float) -> float:
     Returns:
         Strouhal number.
     """
-    _finite_argument("reynolds", reynolds)
+    reynolds = _finite_argument("reynolds", reynolds)
     if reynolds < 300:
         raise ValueError("reynolds below 300 is outside this Strouhal approximation")
     if reynolds < 3e5:
@@ -207,7 +219,7 @@ class VIVScreeningInput(BaseModel):
         Returns:
             Dict with reduced velocity and lock-in assessment.
         """
-        _finite_argument("natural_freq", natural_freq, positive=True)
+        natural_freq = _finite_argument("natural_freq", natural_freq, positive=True)
         vr = self.current_speed / (natural_freq * self.outer_diameter)
         _finite_argument("reduced_velocity", vr)
 
@@ -342,8 +354,7 @@ class BeamProperties(BaseModel):
 
         Reference: DNV-RP-F105 Section 4.3.
         """
-        if isinstance(mode, bool) or not isinstance(mode, int) or mode < 1:
-            raise ValueError("mode must be a positive integer")
+        mode = _positive_integer("mode", mode)
         if self.boundary != BoundaryCondition.PINNED_PINNED and self.effective_tension != 0:
             raise ValueError("effective_tension must be zero for non-pinned boundary conditions")
         if self.is_unstable:
@@ -376,7 +387,7 @@ class BeamProperties(BaseModel):
         Raises:
             ValueError: If n_modes is not a positive integer.
         """
-        _validate_n_modes(n_modes)
+        n_modes = _validate_n_modes(n_modes)
         return [
             {"mode": n, "frequency_Hz": round(self.natural_frequency(n), 4)}
             for n in range(1, n_modes + 1)
@@ -447,7 +458,7 @@ def viv_screening(
 
     Reference: DNV-RP-C205 Section 9, DNV-RP-F105 Section 5.
     """
-    _validate_n_modes(n_modes)
+    n_modes = _validate_n_modes(n_modes)
     undeclared = _undeclared_inputs(viv_input, beam)
     if beam.is_unstable:
         return VIVScreeningResult(screening_pass=False, modes_checked=0, disposition="unstable",
@@ -544,9 +555,9 @@ def estimate_response_amplitude(
 
     Reference: DNV-RP-C205 Figure 9-3.
     """
-    _finite_argument("reduced_velocity", reduced_velocity)
-    _finite_argument("outer_diameter", outer_diameter, positive=True)
-    _finite_argument("stability_parameter", stability_parameter)
+    reduced_velocity = _finite_argument("reduced_velocity", reduced_velocity)
+    outer_diameter = _finite_argument("outer_diameter", outer_diameter, positive=True)
+    stability_parameter = _finite_argument("stability_parameter", stability_parameter)
     if decimals is not None and (
         isinstance(decimals, bool) or not isinstance(decimals, Integral) or decimals < 0
     ):

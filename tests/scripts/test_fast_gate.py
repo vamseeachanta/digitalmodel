@@ -255,6 +255,13 @@ def test_history_is_fetched_for_the_provenance_retention_tests(tmp_path):
     assert fast_gate.needs_history([real], ROOT) is True
 
 
+def test_history_is_fetched_for_the_module_report_revision_check():
+    # #5933: the fatigue module report test reads its reviewed revision, an older
+    # commit of main, through module_report_kit.check_reviewed_revision.
+    real = "tests/reporting/test_fatigue_module_report.py"
+    assert fast_gate.needs_history([real], ROOT) is True
+
+
 @pytest.mark.parametrize("changed", [
     ["docs/domains/subsea/notes.md"],
     ["docs/domains/subsea/notes.md", "docs/img/plot.png", "data/new_table.csv"],
@@ -414,6 +421,8 @@ def test_group_commands_install_the_extras_and_keep_files_together():
     assert command[:10] == ["uv", "run", "--no-sources", "--extra", "cfd", "--extra", "test",
                             "--with", "pkg @ git+url", "python"]
     assert command[-4:] == ["-n", "logical", "--dist", "loadfile"]
+    # No .pytest_cache writes from agents sharing a checkout.
+    assert command[command.index("no:cacheprovider") - 1] == "-p"
     alone = fast_gate.pytest_command({**group, "serial": True}, Path("junit.xml"), "logical", "")
     assert alone[0] == sys.executable and "-n" not in alone
     # A small group runs in one process: worker start-up costs more than it saves.
