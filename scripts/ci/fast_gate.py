@@ -92,6 +92,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts/ci"))
 
 from digitalmodel.workflow_registry import REGISTRY as ATLAS_REGISTRY, load_registry  # noqa: E402
+import aggregate_verdict  # noqa: E402
 import detect_touched_domains as detector  # noqa: E402
 from generate_owners import OUTPUT as OWNERS_PATH, expand, unit_of  # noqa: E402
 
@@ -309,7 +310,7 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
     def domain_fallback(path: str, why: str) -> None:
         names = [domain.name for domain in detector.touched_domains([path], domains)]
         if not names:
-            reasons[path] = "no domain owns this path"
+            reasons[path] = UNROUTED
             return
         if pr:
             reasons[path] = f"{why}: smoke set only; the nightly full run covers it"
@@ -600,6 +601,19 @@ def publication_tests(changed: list[str], pages: list[str]) -> set[str]:
             if any(path.startswith(prefixes) for path in changed + pages)}
 
 
+UNROUTED = "no domain owns this path"
+
+
+def unrouted(reasons: dict[str, str]) -> list[str]:
+    """Test-relevant changed paths that select no test (issue #3346).
+
+    A path keeps the bare reason ``UNROUTED`` only when nothing else (a test
+    that names it, a recorded run, a pinned record) selected tests for it.
+    The required "Domain test aggregate" check fails on any such path."""
+    return sorted(path for path, reason in reasons.items()
+                  if reason == UNROUTED and aggregate_verdict.test_relevant([path]))
+
+
 def command_select(args: argparse.Namespace) -> int:
     domains = detector.parse_domains(ROOT / "tests/DOMAINS.md")
     changed = changed_files(args.base, args.head)
@@ -635,7 +649,7 @@ def command_select(args: argparse.Namespace) -> int:
                                        if path in result["reasons"] else reason)
         result = {**result, **needs(set(result["selected"]) | set(nodes), owners),
                   "workflow_nodes": nodes, "workflow_sample": runs["sampled"],
-                  "generated_pages": runs["pages"]}
+                  "generated_pages": runs["pages"], "unrouted": unrouted(result["reasons"])}
         # Supplemental PR timings affect scheduling only. Keep the nightly data
         # as the sole input to the slow-file cutoffs above.
         priority = DURATIONS.with_name("pr_durations.json")
@@ -684,6 +698,9 @@ def command_select(args: argparse.Namespace) -> int:
         print(f"{len(result['deferred_slow'])} slow unchanged test files left to the nightly run")
     if not current:
         print("tests/OWNERS.toml is stale; selected from a fresh generation")
+    for path in result.get("unrouted", []):
+        print(f"::error::{path} is test-relevant but selects no test; the Domain test "
+              f"aggregate fails until tests/DOMAINS.md or DOMAIN_PATHS routes it")
     return 0
 
 

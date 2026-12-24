@@ -18,6 +18,10 @@ from typing import Any
 import pytest
 import yaml
 
+# Spelled in two parts: fast_gate.named_tests treats a test file that holds a
+# file name as a reader of that file, which would hide the gap tested here.
+HELPER = "tests/engine_test_support" ".py"
+
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 # Workflows that gate pull requests and also run on develop pushes.
@@ -409,12 +413,22 @@ def test_required_aggregate_needs_all_successful_runners(status, tmp_path):
     for runner, path in enumerate(["a", "b", "c", "d"], 1):
         folder = tmp_path / f"pr-fast-gate-{runner}"
         folder.mkdir()
-        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b", "c", "d"], "selected": [path]}))
+        (folder / "selection.json").write_text(json.dumps(
+            {"all_selected": ["a", "b", "c", "d"], "selected": [path], "unrouted": []}))
         (folder / "result.json").write_text(json.dumps({"verdict": "pass", "selected_count": 1, "junit": {"tests": 3}}))
     assert (aggregate().returncode == 0) == (status == "success")
     if status == "success":
         assert "12 tests" in (tmp_path / "summary").read_text()
-        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b", "c", "d"], "selected": ["a"]}))
+        # Issue #3346: a test-relevant path that selects no test fails the check,
+        # and so does a selection that does not record the list.
+        for unrouted in ({"unrouted": [HELPER]}, {}):
+            for runner in range(1, 5):
+                selection = tmp_path / f"pr-fast-gate-{runner}" / "selection.json"
+                selection.write_text(json.dumps({**{k: v for k, v in json.loads(selection.read_text()).items()
+                                                    if k != "unrouted"}, **unrouted}))
+            assert aggregate().returncode != 0, unrouted
+        (folder / "selection.json").write_text(json.dumps(
+            {"all_selected": ["a", "b", "c", "d"], "selected": ["a"], "unrouted": []}))
         assert aggregate().returncode != 0  # duplicate a and missing b
         (folder / "result.json").unlink()
         assert aggregate().returncode != 0

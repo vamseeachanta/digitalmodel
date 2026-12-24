@@ -10,6 +10,10 @@ import yaml
 
 from scripts.ci import detect_touched_domains as detector
 
+# Spelled in two parts: fast_gate.named_tests treats a test file that holds a
+# file name as a reader of that file, which would hide the gap tested here.
+HELPER = "tests/engine_test_support" ".py"
+
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/quality-gates-by-domain.yml"
 OK = {"detect": "success", "harness": "success", "domain": "success"}
@@ -24,7 +28,7 @@ def verdict_module():
 def test_helper_change_selects_no_shard_but_is_test_relevant():
     # The detector gives an empty matrix for this helper; the aggregate must not pass.
     domains = detector.parse_domains(ROOT / "tests/DOMAINS.md")
-    path = "tests/engine_test_support.py"
+    path = HELPER
     assert detector.touched_domains([path], domains, src_routes=detector.load_src_routes()) == []
     assert verdict_module().test_relevant([path]) is True
     errors = verdict_module().verdict({**OK, "domain": "skipped"}, "false", "true")
@@ -32,7 +36,7 @@ def test_helper_change_selects_no_shard_but_is_test_relevant():
 
 
 @pytest.mark.parametrize("paths, expected", [
-    (["tests/engine_test_support.py"], True),
+    ([HELPER], True),
     (["tests/unit/__init__.py"], True),
     (["src/digitalmodel/units.py"], True),
     (["docs/index.md", "README.md"], False),

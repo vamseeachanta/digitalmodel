@@ -14,6 +14,10 @@ import detect_touched_domains as detector  # noqa: E402
 import fast_gate  # noqa: E402
 import generate_owners  # noqa: E402
 
+# Spelled in two parts: fast_gate.named_tests treats a test file that holds a
+# file name as a reader of that file, which would hide the gap tested here.
+HELPER = "tests/engine_test_support" ".py"
+
 FIXTURES = Path(__file__).parent / "fixtures" / "fast_gate"
 OWNERS = fast_gate.load_owners((FIXTURES / "OWNERS.toml").read_text(encoding="utf-8"))
 CASES = json.loads((FIXTURES / "selection_cases.json").read_text(encoding="utf-8"))["cases"]
@@ -844,3 +848,36 @@ def test_parse_cache_gives_the_same_imports_and_ignores_edited_files(tmp_path, m
     monkeypatch.setattr(generate_owners, "_PARSED", {})
     generate_owners.prefetch(tasks)
     assert generate_owners.imported_names(*tasks[0])[0] == {"digitalmodel.c"}
+
+
+@pytest.mark.parametrize("changed, unrouted", [
+    ([HELPER], [HELPER]),
+    (["tests/unit/__init__.py", "docs/a.md"], ["tests/unit/__init__.py"]),
+    (["docs/a.md", "scripts/ci/fast_gate.py"], []),
+    (["tests/conftest.py"], []),
+    (["src/digitalmodel/units.py"], []),
+    (["tests/workflows/automation/test_quality_gates.py"], []),
+])
+def test_pr_selection_records_test_relevant_paths_that_select_no_test(select_for, changed, unrouted):
+    """Issue #3346: a helper no domain owns selected nothing and the PR check passed."""
+    assert select_for(changed)["unrouted"] == unrouted
+
+
+def test_unrouted_keeps_a_path_that_another_route_covers():
+    reasons = {"tests/a_helper.py": fast_gate.UNROUTED,
+               "tests/b_helper.py": f"{fast_gate.UNROUTED}; named by 1 test files",
+               "docs/a.md": fast_gate.UNROUTED}
+    assert fast_gate.unrouted(reasons) == ["tests/a_helper.py"]
+
+
+@pytest.mark.parametrize("path", [float("nan"), None, 3, "tests//a.py"])
+def test_unrouted_rejects_a_malformed_path(path):
+    """A path git cannot have stops the selection, so the runner and the check fail."""
+    with pytest.raises(ValueError):
+        fast_gate.unrouted({path: fast_gate.UNROUTED})
+
+
+def test_unrouted_rejects_a_numpy_integer_path():
+    np = pytest.importorskip("numpy")
+    with pytest.raises(ValueError):
+        fast_gate.unrouted({np.int32(3): fast_gate.UNROUTED})
