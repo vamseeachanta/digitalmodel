@@ -117,8 +117,10 @@ def check_one(table, name, out, secs):
     }
     for f in table.flags:
         s.setdefault("flag_cells", {})[f] = sum(bool(r.get(f)) for r in table)
-    if "solver_error" in table.outputs:
-        s["linalg_error_cells"] = sum(r.get("solver_error") == "LinAlgError" for r in table)
+    if "solver_error" in table.flags or "solver_error" in table.outputs:
+        # The stream-function exception per cell, by type (a text column is a flag of the table).
+        errs = [r.get("solver_error") for r in table]
+        s["solver_error_cells"] = {e: errs.count(e) for e in sorted({e for e in errs if e and e == e})}
     s["known_cause_issues"] = sorted({ml.KNOWN_BREAKS[k] for k in s["invariant_breaks"] if k in ml.KNOWN_BREAKS})
     return s
 

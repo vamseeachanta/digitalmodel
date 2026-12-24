@@ -50,11 +50,63 @@ def test_pile_shear_break_is_the_moment_phase():
     assert "shear_kn >= inertia_shear_kn" in ml.KNOWN_BREAKS
 
 
-def test_stream_function_singular_cell_is_a_known_cause():
+def test_stream_function_singular_cell_raises_runtime_error():
+    """Since #6377 a singular Jacobian raises the documented RuntimeError."""
     row = ml.member_cell(15.0, 12.0, 20.0, current_m_s=1.0)
     assert row["no_convergence"]
-    if row["solver_error"] not in ("", "RuntimeError"):
-        assert "a stream function that fails raises RuntimeError (documented)" in ml.KNOWN_BREAKS
+    assert row["solver_error"] == "RuntimeError"
+    assert math.isnan(row["rough_shear_kn"])
+
+
+def test_order_warning_is_a_flag():
+    """#6382: order 18 at H 30 m, T 13 s, d 50 m, 1 m/s has |E_N|/|E_1| above the module limit."""
+    assert ml.member_cell(30.0, 13.0, 50.0, current_m_s=1.0)["order_warning"]
+    assert not ml.member_cell(27.5, 13.0, 50.0, current_m_s=1.0)["order_warning"]
+
+
+def test_pile_cell_records_refusal_at_twice_depth():
+    """morison_pile_load refuses H >= 2d (#6376); the cell records it and the table builds."""
+    row = ml.pile_cell(20.0, 8.0, 10.0, 1.0)
+    assert row["pile_refused"] is True
+    assert math.isnan(row["shear_kn"]) and math.isnan(row["member_shear_kn"])
+    below = ml.pile_cell(19.9, 8.0, 10.0, 1.0)
+    assert below["pile_refused"] is False and below["shear_kn"] == pytest.approx(815.87, rel=1e-4)
+    t = ml.build_table("pile", {"height_m": [2.0, 20.0], "period_s": [8.0], "depth_m": [10.0, 20.0],
+                                "diameter_m": [1.0]}, refine=False)
+    assert sum(r["pile_refused"] for r in t) == 1
+    rep = check(t, ml.invariants("pile"))
+    assert rep.checked["pile refused only at H >= 2d"] == 4
+    assert not [v for v in rep.violations if v.invariant not in ml.KNOWN_BREAKS], rep.violations
+
+
+BAD_SCALARS = [True, False, np.bool_(True), None, "2.0"]
+
+
+@pytest.mark.parametrize("bad", BAD_SCALARS)
+def test_cells_refuse_booleans_and_non_numbers(bad):
+    """#6378: booleans are not read as 0 or 1 by the cells either."""
+    for call in (lambda: ml.member_cell(bad, 12.0, 100.0),
+                 lambda: ml.member_cell(6.0, 12.0, 100.0, current_m_s=bad),
+                 lambda: ml.coeff_cell(bad, 1.05, 1.2),
+                 lambda: ml.coeff_cell(1.0, bad, 1.2),
+                 lambda: ml.elevation_cell(-0.5, bad, 8.0, 50.0),
+                 lambda: ml.pile_cell(bad, 8.0, 30.0, 1.0),
+                 lambda: ml.pile_cell(2.0, 8.0, 30.0, 1.0, cd=bad),
+                 lambda: ml.instant_cell(0.4239, bad, 0.5, 0.7, 3.29, 0.9),
+                 lambda: ml.instant_cell(0.4239, 1.0, 0.5, 0.7, 3.29, 0.9, rho=bad)):
+        with pytest.raises(ValueError):
+            call()
+
+
+@pytest.mark.parametrize("bad", [math.nan, np.float64("nan"), math.inf, True, np.bool_(False), -1.5, 0.2, None])
+def test_elevation_cell_refuses_bad_elevation(bad):
+    with pytest.raises(ValueError):
+        ml.elevation_cell(bad, 2.0, 8.0, 50.0)
+
+
+def test_elevation_cell_accepts_the_water_column_ends():
+    assert ml.elevation_cell(np.int32(-1), 2.0, 8.0, 50.0)["drag_n_per_m"] > 0
+    assert ml.elevation_cell(0, 2.0, 8.0, 50.0)["drag_n_per_m"] > 0
 
 
 def test_scaling_invariant_catches_a_planted_break():
@@ -141,6 +193,9 @@ def test_numpy_inputs_equal_floats():
     assert ml.coeff_cell(np.int64(1), np.float64(1.05), np.int64(2), case="airy_none") == \
         ml.coeff_cell(1.0, 1.05, 2.0, case="airy_none")
     assert ml.member_cell(np.int64(6), np.int64(12), np.int64(100)) == ml.member_cell(6.0, 12.0, 100.0)
+    assert ml.pile_cell(np.int32(2), np.int32(8), np.int32(30), np.int32(1)) == ml.pile_cell(2.0, 8.0, 30.0, 1.0)
+    assert ml.instant_cell(np.int32(1), np.int32(-2), np.int32(1), np.int32(1), np.int32(2), 0) == \
+        ml.instant_cell(1.0, -2.0, 1.0, 1.0, 2.0, 0.0)
 
 
 @pytest.fixture(scope="module")
@@ -181,3 +236,38 @@ def test_published_summary():
         assert h["table_node"], h
     for p in s["range_probes"]:
         assert (p["refused"] and p["error"] == "ValueError") or p["known_cause_issue"] is not None, p
+    for t in s["tables"].values():
+        assert "linalg_error_cells" not in t
+        assert set(t.get("solver_error_cells", {})) <= {"RuntimeError"}, t["solver_error_cells"]
+
+
+@pytest.fixture(scope="module")
+def member_table():
+    return ml.build_table("member_u0", {"height_m": [2.0, 6.0], "period_s": [8.0, 12.0], "depth_m": [50.0, 100.0]},
+                          refine=False)
+
+
+@pytest.mark.parametrize("extra", [{"current_m_s": 1.5}, {"cd": 2.0}, {"cm": 0.0}, {"current_m_s": math.nan},
+                                   {"current_m_s": True}, {"case": "reference"}])
+def test_lookup_refuses_an_input_the_table_does_not_cover(member_table, extra):
+    """A current, Cd or Cm the table does not sweep is refused, not dropped."""
+    with pytest.raises(ValueError):
+        ml.lookup_load(member_table, ["rough_shear_kn"], height_m=4, period_s=10, depth_m=75, **extra)
+
+
+def test_lookup_accepts_the_fixed_value(member_table):
+    a = ml.lookup_load(member_table, ["rough_shear_kn"], height_m=4, period_s=10, depth_m=75)
+    b = ml.lookup_load(member_table, ["rough_shear_kn"], height_m=np.int32(4), period_s=10, depth_m=75,
+                       current_m_s=np.int32(0))
+    assert a.values == b.values and a.trusted
+
+
+@pytest.mark.parametrize("bad", [None, "4", np.bool_(True)])
+def test_lookup_refuses_non_numbers(member_table, bad):
+    with pytest.raises(ValueError):
+        ml.lookup_load(member_table, height_m=bad, period_s=10, depth_m=75)
+
+
+def test_lookup_refuses_an_unknown_output(member_table):
+    with pytest.raises(KeyError):
+        ml.lookup_load(member_table, ["nope"], height_m=4, period_s=10, depth_m=75)
