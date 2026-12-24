@@ -45,8 +45,10 @@ class PeriodComparison:
 
 
 def _numeric_array(name: str, values: object) -> np.ndarray:
-    # finite_values accepts booleans, numeric text and masked arrays (mask
-    # dropped), so these are refused before it checks finiteness.
+    # finite_values refuses booleans, text dtypes and masked entries, but it
+    # accepts object arrays (text cells included) and masked arrays with no
+    # masked entry. This pre-filter is stricter, and raises TypeError for
+    # None, any masked array and any dtype other than integer or float.
     if values is None or isinstance(values, np.ma.MaskedArray):
         raise TypeError(f"{name} must be a plain numeric array, got {type(values).__name__}")
     array = np.asarray(values)

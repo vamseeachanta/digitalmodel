@@ -1,0 +1,1 @@
+- `uv.lock` again locks assetutilities from its git tag v0.2.1, as `pyproject.toml` pins it; #6329 had re-locked PyPI 0.1.0, which lacks `workflow_api`, so `uv sync --frozen` installs broke `import digitalmodel.workflow_api` (#6329 after-merge read).
