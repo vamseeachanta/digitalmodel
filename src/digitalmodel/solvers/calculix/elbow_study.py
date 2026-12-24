@@ -9,7 +9,15 @@ and grid convergence index, safety factor 1.25).
 
 The representative element size is h = sqrt(A / n), with A the analytic
 mid-surface area 2 pi r (pi R / 2 + 2 L) and n the element count
-nc (nb + 2 nt). Doubling every division count halves h (ratio 2).
+nc (nb + 2 nt). Doubling every division count halves h (ratio 2). The GCI
+assumes one refinement ratio in every direction (Slater, NASA GRC); h does
+not check that, so refine nc, nb and nt by the same factor. The two ratios
+of h, medium/fine and coarse/medium, must each be at least 1.1; this is
+checked from ``levels`` before ccx runs.
+
+Positive ``end_rotation`` closes the bend, negative opens it. The study
+takes the peak of the moment and rotation multiplied by the sign of
+``end_rotation``, so both modes give a positive peak moment (a magnitude).
 
 A run that stops before its peak gives a lower bound only, so the study
 refuses it (raise ``end_rotation``). Each level's ``passed`` flag and drop
@@ -17,11 +25,14 @@ are kept in the result. The peak is the largest printed increment, so its
 resolution is one rotation increment (``end_rotation / increments``); keep
 that fixed across the three meshes.
 
-Accepted input: bend radius, pipe radius and tangent length as for
-:func:`~digitalmodel.fea.mesh_machine.components.elbow.elbow_mesh`;
-``levels`` exactly three (circumferential, along_bend, along_tangent)
-triples of plain or NumPy integers (not booleans), giving three distinct
-element sizes; deck keywords as for ``elbow_bending_deck``. NaN, infinity,
+Accepted input: bend radius, pipe radius, tangent length and division
+counts as for
+:func:`~digitalmodel.fea.mesh_machine.components.elbow.elbow_mesh` (pipe
+radius below bend radius, even circumferential and along_bend counts,
+along_tangent zero exactly when tangent length is zero), also in
+:func:`element_size`; ``levels`` exactly three (circumferential,
+along_bend, along_tangent) triples of plain or NumPy integers (not
+booleans), giving element sizes whose ratios are at least 1.1; deck keywords as for ``elbow_bending_deck``. NaN, infinity,
 None, booleans, complex, text and time values are refused for every input.
 """
 
@@ -33,12 +44,14 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from digitalmodel.common.validate import non_negative, positive
-from digitalmodel.fea.mesh_machine.components.elbow import _count, elbow_mesh
+from digitalmodel.fea.mesh_machine.components.elbow import elbow_inputs, elbow_mesh
 from digitalmodel.verification import GridConvergence, grid_convergence
 
 from .elbow_deck import elbow_bending_deck, moment_rotation
 from .elbow_response import PeakMoment, peak_moment
+
+
+MIN_RATIO = 1.1  # smallest refinement ratio grid_convergence accepts
 
 
 @dataclass(frozen=True)
@@ -55,21 +68,20 @@ class ElbowStudy:
 
 
 def element_size(bend_radius, pipe_radius, tangent_length, divisions) -> float:
-    """Return sqrt(mid-surface area / element count) of the elbow shell mesh."""
-    big_r = positive("bend_radius", bend_radius)
-    r = positive("pipe_radius", pipe_radius)
-    length = non_negative("tangent_length", tangent_length)
-    nc, nb, nt = _divisions(divisions)
+    """Return sqrt(mid-surface area / element count) of the elbow shell mesh.
+
+    Refuses every input that :func:`elbow_mesh` refuses.
+    """
+    big_r, r, length, nc, nb, nt = elbow_inputs(
+        bend_radius, pipe_radius, tangent_length, *_divisions(divisions))
     area = 2 * math.pi * r * (math.pi * big_r / 2 + 2 * length)
     return math.sqrt(area / (nc * (nb + 2 * nt)))
 
 
-def _divisions(level) -> tuple[int, int, int]:
+def _divisions(level) -> tuple:
     if isinstance(level, (str, bytes)) or len(level) != 3:
         raise ValueError("each level is (circumferential, along_bend, along_tangent)")
-    return (_count("circumferential", level[0], 4),
-            _count("along_bend", level[1], 2),
-            _count("along_tangent", level[2], 0))
+    return level[0], level[1], level[2]
 
 
 def peak_moment_study(
@@ -90,25 +102,34 @@ def peak_moment_study(
     work = Path(workdir)
     jobs = []
     for level in levels:
-        nc, nb, nt = _divisions(level)
+        h = element_size(bend_radius, pipe_radius, tangent_length, level)
+        _, _, _, nc, nb, nt = elbow_inputs(bend_radius, pipe_radius,
+                                           tangent_length, *level)
         mesh = elbow_mesh(bend_radius, pipe_radius, circumferential=nc,
                           along_bend=nb, tangent_length=tangent_length,
                           along_tangent=nt)
-        h = element_size(bend_radius, pipe_radius, tangent_length, (nc, nb, nt))
         jobs.append(((nc, nb, nt), h, mesh, elbow_bending_deck(mesh, **deck)))
-    if len({job[1] for job in jobs}) != 3:
-        raise ValueError("levels must give three distinct element sizes")
+    h1, h2, h3 = sorted(job[1] for job in jobs)
+    if min(h2 / h1, h3 / h2) < MIN_RATIO:
+        raise ValueError("levels must give element-size ratios of at least "
+                         f"{MIN_RATIO}: r21={h2 / h1:.3f}, r32={h3 / h2:.3f}")
+    # elbow_bending_deck has checked end_rotation: finite, non-zero, real.
+    sign = math.copysign(1.0, float(deck["end_rotation"]))
     if shutil.which("ccx") is None:
         raise RuntimeError("CalculiX (ccx) not found on PATH")
-    runs = []
-    for divisions, h, mesh, text in jobs:
+    names = []
+    for divisions, _, _, text in jobs:
         name = "elbow_{}_{}_{}".format(*divisions)
         (work / f"{name}.inp").write_text(text)
+        names.append(name)
+    runs = []
+    for name, (divisions, h, mesh, _) in zip(names, jobs):
         out = subprocess.run(["ccx", "-i", name], cwd=work, capture_output=True,
                              text=True, timeout=3600)
         if "*ERROR" in out.stdout or out.returncode != 0:
             raise RuntimeError(f"ccx failed on mesh {name}: {out.stdout[-500:]}")
-        peak = peak_moment(*moment_rotation(work / f"{name}.dat", mesh))
+        rotation, moment = moment_rotation(work / f"{name}.dat", mesh)
+        peak = peak_moment(sign * rotation, sign * moment)
         if not peak.passed:
             raise ValueError(f"mesh {name} stopped before its peak moment; "
                              "raise end_rotation")
