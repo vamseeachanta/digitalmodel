@@ -105,6 +105,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+pdf = [
+    # WeasyPrint (BSD-3-Clause): optional PDF of the jumper installation HTML
+    # report (#479 decision 14 Nov 2026, #6962). Imported only inside
+    # marine_ops.installation.jumper_report.write_installation_report_pdf.
+    "weasyprint==70.0",
+]
 slope = [
     # Benchmarked API: xslope v1.0.3, README limit-equilibrium example.
     "xslope==1.0.3",
