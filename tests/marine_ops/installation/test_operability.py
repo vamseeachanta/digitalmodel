@@ -239,3 +239,55 @@ class TestWeatherWindowCountValidation:
             self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), [[10, 10], [5, 5]]
         )
         assert pct == pytest.approx(200.0 / 3.0)
+
+    def test_masked_count_is_refused(self):
+        # asarray drops the mask: the hidden 9999 would give
+        # 100 * 9999 / 10009 = 99.90 % although all ten known counts fail.
+        counts = np.ma.array([[9999, 0], [5, 5]], mask=[[1, 0], [0, 0]])
+        with pytest.raises(ValueError, match="masked"):
+            weather_window_operability(
+                self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), counts
+            )
+
+    def test_masked_array_without_active_mask_is_accepted(self):
+        counts = np.ma.array([[10, 10], [5, 5]], mask=False)
+        pct = weather_window_operability(
+            self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), counts
+        )
+        assert pct == pytest.approx(200.0 / 3.0)
+
+    @pytest.mark.parametrize(
+        "counts",
+        [
+            np.array([[complex(10, np.nan), 10], [0, 0]]),
+            np.array([[10 + 0j, 10], [5, 5]]),
+            [[complex(10, np.nan), 10], [0, 0]],
+        ],
+    )
+    def test_complex_count_is_refused(self, counts):
+        # The complex-to-real cast drops the imaginary NaN: 20 / 20 = 100 %.
+        with pytest.raises(ValueError, match="real"):
+            weather_window_operability(
+                self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), counts
+            )
+
+    @pytest.mark.parametrize(
+        "counts",
+        [
+            [[10, None], [5, None]],  # a fully missing column
+            np.array([["10", "10"], ["5", "5"]]),
+            np.array([[True, False], [True, True]]),
+        ],
+    )
+    def test_non_numeric_count_is_refused(self, counts):
+        with pytest.raises(ValueError, match="real"):
+            weather_window_operability(
+                self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), counts
+            )
+
+    def test_nan_column_is_refused(self):
+        counts = np.array([[10.0, np.nan], [5.0, np.nan]])
+        with pytest.raises(ValueError, match="finite"):
+            weather_window_operability(
+                self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), counts
+            )

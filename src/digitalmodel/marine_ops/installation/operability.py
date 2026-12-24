@@ -217,10 +217,25 @@ def weather_window_operability(
     Raises
     ------
     ValueError
-        If ``scatter_counts`` does not have shape (n_hs, n_tp), or holds a
-        non-finite or negative occurrence count (#6013).
+        If ``scatter_counts`` does not have shape (n_hs, n_tp), holds a
+        non-finite or negative occurrence count, has masked entries, or is
+        not a real integer or float array (complex, bool, string or object
+        with None) (#6013).
     """
-    scatter_counts = np.asarray(scatter_counts, dtype=float)
+    # Check the mask and dtype before any cast: np.asarray drops a mask
+    # (hidden placeholders would count as observations) and a complex-to-real
+    # cast drops the imaginary part, NaN included (#6013).
+    if np.ma.isMaskedArray(scatter_counts):
+        if np.any(np.ma.getmaskarray(scatter_counts)):
+            raise ValueError("scatter_counts must not hold masked (missing) counts")
+        scatter_counts = np.ma.getdata(scatter_counts)
+    raw_counts = np.asarray(scatter_counts)
+    if raw_counts.dtype.kind not in "iuf":
+        raise ValueError(
+            "scatter_counts must be real numbers (integer or float), "
+            f"not dtype {raw_counts.dtype}"
+        )
+    scatter_counts = raw_counts.astype(float)
     expected_shape = (len(scatter_hs), len(scatter_tp))
     if scatter_counts.shape != expected_shape:
         raise ValueError(
