@@ -50,7 +50,7 @@ class Scipy_Interpolation():
             numpy.ndarray: Predicted values for the input array.
         """
         from sklearn.neighbors import KNeighborsRegressor
-        neigh = KNeighborsRegressor(n_neighbors=2)
+        neigh = KNeighborsRegressor(n_neighbors=int(n_neighbors))
         neigh.fit(X, y)
         return neigh.predict([input_array_to_predict])
 
@@ -95,24 +95,30 @@ class Geometry():
 
         Returns:
             dict: Dictionary with 'distance_max', 'distance_min',
-                'max_data_set', and 'min_data_set' keys.
-        """
-        import random as rd
+                'max_data_set', and 'min_data_set' keys. The minimum is the
+                smallest distance over all pairs of points.
 
+        Raises:
+            ValueError: If there are fewer than two points or a coordinate
+                is not finite.
+        """
         import numpy as np
         from scipy.spatial.distance import pdist, squareform
 
-        # Running a sample example data
-        spatial_data_sets_sample = np.array([np.array([rd.randint(-5, 5) for x in range(3)]) for y in range(500)])
+        points = np.asarray(spatial_data_sets, dtype=float)
+        if points.ndim != 2 or points.shape[0] < 2:
+            raise ValueError("spatial_data_sets needs at least two points as rows")
+        if not np.all(np.isfinite(points)):
+            raise ValueError("spatial_data_sets must hold finite coordinates only")
 
-        D = pdist(spatial_data_sets)
-        D = squareform(D)
-        distance_max = D.max()
-        distance_list = list(D[0])
-        distance_list.sort()
-        distance_min = distance_list[1]
+        # issue #6320: the minimum is over all pairs, not only point 0's pairs
+        pair_distances = pdist(points)
+        D = squareform(pair_distances)
+        distance_max = pair_distances.max()
+        distance_min = pair_distances.min()
         max_data_set = np.where(D == distance_max)
-        min_data_set = np.where(D == distance_min)
+        off_diagonal = ~np.eye(len(points), dtype=bool)
+        min_data_set = np.where((D == distance_min) & off_diagonal)
         result = {
             'distance_max': distance_max,
             'distance_min': distance_min,

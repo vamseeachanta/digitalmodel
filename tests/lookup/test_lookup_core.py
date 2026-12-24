@@ -38,9 +38,11 @@ def test_lookup_is_exact_for_a_multilinear_function():
     t = sweep(plane, {"x": [0.0, 0.5, 1.0], "y": [0.0, 1.0]}, refine=False)
     r = lookup(t, {"x": 0.3, "y": 0.4})
     assert r.values["z"] == pytest.approx(2.0 * 0.3 + 3.0 * 0.4)
-    # "pass" is a boolean output (not a declared flag) that differs over the cell.
-    assert r.bool_mix == ["pass"] and r.values["pass"] is None and not r.trusted
-    assert lookup(t, {"x": 0.3, "y": 0.4}, ["z"]).trusted
+    # The unlisted bool output "pass" is a flag and flips inside this cell.
+    assert r.flag_boundary == ["pass"] and not r.trusted
+    # Asked for by name, the boolean is not interpolated either.
+    rb = lookup(t, {"x": 0.3, "y": 0.4}, ["pass"])
+    assert rb.bool_mix == ["pass"] and rb.values["pass"] is None and not rb.trusted
 
 
 def test_lookup_flags_points_outside_the_grid_and_clamps():
@@ -218,4 +220,7 @@ def test_boolean_outputs_are_not_interpolated(tmp_path):
         assert r.values["ok"] is False and r.values["np_ok"] is False and r.trusted
         r = lookup(tab, {"x": np.int32(1)}, ["ok"])  # at a node
         assert r.values["ok"] is True and r.trusted
-        assert lookup(tab, {"x": 1.5}, ["v"]).trusted  # a numeric output alone is not judged
+        # A numeric output alone is not interpolated as a boolean, but the
+        # flipping boolean outputs are flags of the table and mark the cell (#6527).
+        rv = lookup(tab, {"x": 1.5}, ["v"])
+        assert not rv.bool_mix and rv.flag_boundary == ["ok", "np_ok"] and not rv.trusted

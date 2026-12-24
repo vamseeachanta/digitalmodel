@@ -38,8 +38,10 @@ class Table(list):
     Attributes:
         inputs: names of the swept axes, in grid order.
         axes: sorted axis values per swept input.
-        outputs: numeric output columns.
-        flags: boolean output columns (pass/fail or validity flags).
+        outputs: numeric output columns, each named once.
+        flags: flag columns (pass/fail, validity, regime or step), compared
+            by value and never interpolated. An output column holding a
+            ``bool`` or text value in any row is a flag whether listed or not.
         fixed: inputs held constant over the sweep.
         meta: free-form provenance (build time, refinement passes, cap).
     """
@@ -57,8 +59,12 @@ class Table(list):
         super().__init__(rows)
         self.axes = {k: sorted(float(v) for v in vals) for k, vals in axes.items()}
         self.inputs = list(self.axes)
-        self.outputs = list(outputs)
-        self.flags = list(flags)
+        flags = list(dict.fromkeys(flags))
+        for c in dict.fromkeys(outputs):
+            if c not in flags and any(_is_flag_value(r.get(c)) for r in self):
+                flags.append(c)
+        self.outputs = [c for c in dict.fromkeys(outputs) if c not in flags]
+        self.flags = flags
         self.fixed = dict(fixed or {})
         self.meta = dict(meta or {})
         self._index: Optional[dict] = None
@@ -108,6 +114,35 @@ def _as_outputs(value: Any) -> dict:
     return {"value": value}
 
 
+def _is_flag_value(x: Any) -> bool:
+    """``True`` for a bool or text value (including NumPy bool and string scalars)."""
+    if isinstance(x, (bool, str, bytes)):
+        return True
+    kind = getattr(getattr(x, "dtype", None), "kind", None)
+    return kind in ("b", "U", "S")
+
+
+def _flag_key(x: Any) -> Any:
+    """A flag value as a comparable key: NaN equals NaN, NumPy scalars become Python."""
+    if hasattr(x, "item") and getattr(x, "ndim", 1) == 0:
+        x = x.item()
+    if isinstance(x, float) and math.isnan(x):
+        return "nan"
+    return x
+
+
+def _same_value(a: Any, b: Any) -> bool:
+    """Equal by value: numbers compare as floats (NaN equals NaN), others by ``==``."""
+    if not (_is_flag_value(a) or _is_flag_value(b)):
+        try:
+            x, y = float(a), float(b)
+        except (TypeError, ValueError):
+            pass
+        else:
+            return x == y or (math.isnan(x) and math.isnan(y))
+    return _flag_key(a) == _flag_key(b)
+
+
 def _num(x: Any) -> float:
     try:
         return float(x)
@@ -119,7 +154,7 @@ def _differs(a: dict, b: dict, tol: Mapping[str, float], flags: Sequence[str]) -
     """Score of the difference between two neighbouring rows (0 = refine not needed)."""
     score = 0.0
     for f in flags:
-        if bool(a.get(f)) != bool(b.get(f)):
+        if _flag_key(a.get(f)) != _flag_key(b.get(f)):
             return math.inf
     for col, limit in tol.items():
         x, y = _num(a.get(col)), _num(b.get(col))
@@ -158,8 +193,10 @@ def sweep(
         func: returns a dict of outputs (or a scalar, stored as ``value``).
         grid: axis name to the axis values.
         fixed: keyword inputs held constant (stored in every row).
-        flags: boolean output columns; a flip between neighbours triggers
-            refinement and marks a boundary for :func:`lookup`.
+        flags: flag columns; a change of value between neighbours triggers
+            refinement and marks a boundary for :func:`lookup`. Any other
+            output holding a bool or text value is a flag of the table too
+            (it marks a boundary) but does not trigger refinement.
         refine_tol: output column to the absolute neighbour difference above
             which a midpoint is inserted on that axis.
         refine: ``False`` evaluates the given grid only. Otherwise midpoints
@@ -272,11 +309,12 @@ class LookupResult:
     nonfinite_mix: list = field(default_factory=list)  # finite and inf/NaN corners mixed, or NaN
     checks_failed: list = field(default_factory=list)  # reasons from the table's lookup check
     bool_mix: list = field(default_factory=list)  # boolean outputs that differ over the cell
+    nan_outputs: list = field(default_factory=list)  # outputs with a NaN weighted corner
 
     @property
     def trusted(self) -> bool:
         return not (self.outside_grid or self.flag_boundary or self.nonfinite_mix
-                    or self.checks_failed or self.bool_mix)
+                    or self.checks_failed or self.bool_mix or self.nan_outputs)
 
 
 def _is_bool(x: Any) -> bool:
@@ -315,6 +353,9 @@ def lookup(
     listed in ``outside_grid``. Flags that are not equal at every corner of
     the enclosing cell are listed in ``flag_boundary``: the interpolated value
     then mixes two regimes and must not be used without a direct call.
+    Flags are compared by value, so a step or regime column can be a flag.
+    An output with a NaN at a corner of positive weight (a refusal) is listed
+    in ``nan_outputs`` and the result is not trusted.
     Outputs whose corners mix finite and infinite or NaN values, or whose
     value is NaN, are listed in ``nonfinite_mix`` (the interpolated value is
     then infinite or NaN, not a blend). An output the table does not hold
@@ -327,12 +368,22 @@ def lookup(
     value it is returned as that ``bool``; where they differ the value is
     ``None`` and the column is listed in ``bool_mix``, so a decision cannot
     come back as a truthy fraction.
-    A NaN or infinite coordinate raises ``ValueError`` naming the axis.
+    A NaN or infinite coordinate raises ``ValueError`` naming the axis. A
+    point key that is neither a swept input nor a fixed input at its fixed
+    value raises ``ValueError``: the table does not cover that input.
     """
     missing = [a for a in table.inputs if a not in point]
     if missing:
         raise KeyError(f"point lacks swept inputs {missing}")
-    outputs = list(outputs or table.outputs)
+    for k, v in point.items():
+        if k in table.axes:
+            continue
+        if k not in table.fixed:
+            raise ValueError(f"input {k!r} is neither swept nor fixed in this table")
+        if not _same_value(v, table.fixed[k]):
+            raise ValueError(f"input {k!r}={v!r} differs from the table's fixed value "
+                             f"{table.fixed[k]!r}")
+    outputs = list(dict.fromkeys(outputs or table.outputs))
     unknown = [c for c in outputs if c not in table.outputs and c not in table.flags]
     if unknown:
         raise KeyError(f"table has no output columns {unknown}")
@@ -345,7 +396,8 @@ def lookup(
             outside.append(a)
     acc = {c: 0.0 for c in outputs}
     corners = []
-    flag_vals: dict[str, set] = {f: set() for f in table.flags}
+    flag_vals: dict[str, dict] = {f: {} for f in table.flags}
+    nan_outputs: list = []
     finite: dict[str, set] = {c: set() for c in outputs}
     bools: dict[str, set] = {c: set() for c in outputs}
     numeric: set = set()
@@ -363,7 +415,8 @@ def lookup(
         if weight == 0.0:
             continue  # a point on a cell face or node takes only the touching corners
         for f in table.flags:
-            flag_vals[f].add(bool(row.get(f)))
+            v = row.get(f)
+            flag_vals[f].setdefault(_flag_key(v), v)
         for c in outputs:
             raw = row.get(c)
             if _is_bool(raw):
@@ -371,11 +424,13 @@ def lookup(
                 continue
             numeric.add(c)
             v = _num(raw)
+            if math.isnan(v) and c not in nan_outputs:
+                nan_outputs.append(c)
             if not isinstance(raw, str):  # text columns (a governing-screen name) are not judged
                 finite[c].add(math.isfinite(v))
             acc[c] += weight * v
     boundary = [f for f, s in flag_vals.items() if len(s) > 1]
-    uniform = {f: next(iter(s)) for f, s in flag_vals.items() if len(s) == 1}
+    uniform = {f: next(iter(s.values())) for f, s in flag_vals.items() if len(s) == 1}
     bool_mix = []
     for c, s in bools.items():
         if not s:
@@ -387,7 +442,8 @@ def lookup(
             acc[c] = next(iter(s))
     mixed = [c for c, s in finite.items()
              if c not in bool_mix and (len(s) > 1 or (s and math.isnan(acc[c])))]
-    result = LookupResult(acc, outside, boundary, uniform, corners, mixed)
+    result = LookupResult(acc, outside, boundary, uniform, corners, nonfinite_mix=mixed,
+                          nan_outputs=nan_outputs)
     result.bool_mix = bool_mix
     hook = _lookup_check(table)
     if hook is not None:

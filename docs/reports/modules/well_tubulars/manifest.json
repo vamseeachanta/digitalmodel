@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "8f44925a9f08fcdbcc3840c87b315735c93cc1f97350d14641a1ece4753a1ad4",
     "changes.json": "d87e3d5d2002e79d5922cf4e2188f033edc9f0308785875b632a26160a289599",
-    "index.html": "390d2c8fe384d879aa46d07a7c648a017f1f6693c6affd1a3fd907ee7437dd5e",
+    "index.html": "3e01545d19a77316d99c4786d3fa91b303c849c00da58af755a3777763bf93df",
     "results.json": "fb3b178633e87e6c387e9599483cc54546d907818867c75b6068109682e60752"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -11,11 +11,12 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_well_tubulars_module_report.py": "bafecb00032c757ba48a5306def140549b47010b65272177a1de0c1a267ac8ba",
+    "scripts/reports/build_well_tubulars_module_report.py": "bf8e9614d61e183ddd7e78c429f6e6b36f883aba354971adf64732c8528c683b",
     "src/digitalmodel/well/tubulars/__init__.py": "04cf3a9f7dc7e523bcd3b91b56777bd06f4053037192416c4e8872e1f858976f",
+    "src/digitalmodel/well/tubulars/api_5c3_collapse.py": "f425b5fb7ea8b0d0a8c4fa8c17df2719b87574165e7c6e0d1499f711bcf614a4",
     "src/digitalmodel/well/tubulars/casing.py": "5fd50886951d3b80476b083df7aad30a57974de5213ee22980ede763d0bdb826",
     "src/digitalmodel/well/tubulars/casing_design.py": "976203757625c6832b8f1a5c43a0b687e711f94743e1e2f674a82039e6edbe68",
-    "src/digitalmodel/well/tubulars/design_envelope.py": "44763e0e117070c2bfc82fece6ab01ebab5fd954e8964272d31637f57ddc99fe",
+    "src/digitalmodel/well/tubulars/design_envelope.py": "6d844837a5ff70bad9e4275af8b757bf19ef4b9f9cc8f64ef1b0694c898e3d95",
     "src/digitalmodel/well/tubulars/sucker_rod.py": "5266057ceb649e1d71ff88c8aca1cbaa105c1ba156a28b11e025e5e3d8af79b6",
     "src/digitalmodel/well/tubulars/tubing_design.py": "9ae96cf5679a1d5d5c040aa42d59cb426c13cca7de56588974569b7a6f4b1ef6",
     "tests/reporting/test_well_tubulars_module_report.py": "3c541233181398e6bccf087b2d5e624028106c9c807a3f4e74834373bf0f31a8"

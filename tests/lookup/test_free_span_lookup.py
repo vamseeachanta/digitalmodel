@@ -290,7 +290,9 @@ def test_r2_p3_mixed_finite_and_infinite_limits_are_not_trusted():
                         "Uc": [0.0, 0.1], "Uw": [0.0]}, refine=False)
     p = {"L_m": 2.0, "od_m": 0.3, "S_kN": 0.0, "e_D": 1.5, "Uc": 0.05, "Uw": 0.0}
     lr = lookup(t, p, ["L_allow_pp"])
-    assert not lr.flag_boundary  # the 12 flags agree at Uc 0 and 0.1
+    # The 12 declared flags agree at Uc 0 and 0.1; the governing-screen text
+    # columns differ, and text outputs are flags too (#6527).
+    assert lr.flag_boundary == ["gov_pp", "gov_fp", "gov_ff"]
     assert math.isinf(lr.values["L_allow_pp"])
     assert lr.nonfinite_mix == ["L_allow_pp"] and not lr.trusted
     EI, m, _ = _section(0.3, 1.5)
@@ -424,7 +426,9 @@ def test_r3_p3_screen_booleans_are_not_interpolated(tmp_path):
     for tab in (t, read_csv(tmp_path / "cf.csv")):
         lr = lookup(tab, R3_CF_POINT, ["cf_screen_pp", "il_screen_pp", "wave_check_required",
                                        "beyond_L_D_140"])
-        assert not lr.flag_boundary  # the 12 flags agree at 1.0 and 1.5 m/s
+        # The 12 declared flags agree at 1.0 and 1.5 m/s; cf_screen_pp flips,
+        # and a boolean output is a flag too (#6527).
+        assert lr.flag_boundary == ["cf_screen_pp"]
         assert lr.values["cf_screen_pp"] is None and "cf_screen_pp" in lr.bool_mix
         assert not lr.trusted
         assert lr.values["wave_check_required"] is False

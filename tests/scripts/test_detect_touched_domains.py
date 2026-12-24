@@ -1101,11 +1101,17 @@ def test_replay_pr_2481_changed_paths() -> None:
     domains = detector.parse_domains(SCRIPT.parents[2] / "tests/DOMAINS.md")
     paths = json.loads((Path(__file__).parent / "fixtures/pr_2481_changed_paths.json").read_text(encoding="utf-8"))
     assert len(paths) == 15
-    # The legacy-evidence manifest pins mooring_design_fowt.py and has no test reader, so every shard runs.
+    # The legacy-evidence manifest pins mooring_design_fowt.py. Its tests read
+    # it through digitalmodel.legacy_evidence, not by the folder string, so the
+    # detector finds no reader and every shard runs. The synthetic manifest in
+    # tests/workflows/test_ci_triggers.py must not count as a reader (#6528).
+    every_shard = {domain.name for domain in domains}
+    pinned_domains = head_pinned_domains(detector, domains)
+    assert pinned_domains["src/digitalmodel/orcaflex/mooring_design_fowt.py"] == every_shard
     assert {d.name for d in detector.touched_domains(
         paths, domains, pinned_paths=head_pinned_paths(detector),
-        pinned_domains=head_pinned_domains(detector, domains),
-    )} == {domain.name for domain in domains}
+        pinned_domains=pinned_domains,
+    )} == every_shard
     assert {d.name for d in detector.touched_domains(
         paths, domains, pinned_paths=set(),
     )} == {"orcaflex", "orcaflex-solver", "workflows"}

@@ -27,6 +27,8 @@ def pre_event_mean(
     """Remove the mean of the first ``samples`` acceleration values."""
 
     values = np.asarray(acceleration_m_s2, dtype=float)
+    if not np.all(np.isfinite(values)):
+        raise ValueError("acceleration_m_s2 must be finite (no NaN or inf)")
     samples = _require_integer(samples, "pre_event_mean samples")
     if samples <= 0:
         raise ValueError("pre_event_mean samples must be positive")
@@ -48,6 +50,10 @@ def polynomial_detrend(
     values = np.asarray(acceleration_m_s2, dtype=float)
     if time.size != values.size:
         raise ValueError("time_s and acceleration_m_s2 must have the same length")
+    if not np.all(np.isfinite(time)):
+        raise ValueError("time_s must be finite (no NaN or inf)")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("acceleration_m_s2 must be finite (no NaN or inf)")
     order = _require_integer(order, "polynomial order")
     if order < 0:
         raise ValueError("polynomial order must be non-negative")
