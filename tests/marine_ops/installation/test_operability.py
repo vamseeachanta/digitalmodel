@@ -291,3 +291,49 @@ class TestWeatherWindowCountValidation:
             weather_window_operability(
                 self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), counts
             )
+
+
+class TestWeatherWindowAllOperableEndpoint:
+    """Fractional weights must not push workability past 100 % (#6409)."""
+
+    @staticmethod
+    def _hs_limit(hs_m: float) -> OperabilityResult:
+        return OperabilityResult(hs_m, np.array([]), "given", 0.0, {})
+
+    def test_default_scatter_all_operable_is_exactly_100(self):
+        from digitalmodel.orcaflex.weather_window import ScatterDiagram
+
+        sd = ScatterDiagram()  # largest Hs bin is 6.0 m, inside a 6.0 m limit
+        pct = weather_window_operability(
+            self._hs_limit(6.0),
+            np.array(sd.hs_bins, float),
+            np.array(sd.tp_bins, float),
+            sd.get_occurrences(),
+        )
+        assert pct == 100.0
+
+    def test_small_fractional_scatter_all_operable_is_exactly_100(self):
+        # Summed column by column, (0.1 + 0.3) + 0.7 + 0.1 rounds above
+        # np.sum of the same four weights, so the raw ratio is 100.00000000000001.
+        counts = np.array([[0.1, 0.7], [0.3, 0.1]])
+        pct = weather_window_operability(
+            self._hs_limit(2.0), np.array([1.0, 2.0]), np.array([6.0, 8.0]), counts
+        )
+        assert pct == 100.0
+
+    def test_zero_weight_above_limit_still_all_operable(self):
+        # The bin above the limit holds no weight, so every observation counts.
+        counts = np.array([[0.1, 0.7], [0.3, 0.1], [0.0, 0.0]])
+        pct = weather_window_operability(
+            self._hs_limit(2.0), np.array([1.0, 2.0, 3.0]), np.array([6.0, 8.0]), counts
+        )
+        assert pct == 100.0
+
+    def test_tiny_inoperable_weight_stays_within_100(self):
+        # 1e-18 of the weight is above the limit: the result is just under
+        # 100 % in exact arithmetic and must not round above it.
+        counts = np.array([[0.1, 0.7], [0.3, 0.1], [1e-18, 0.0]])
+        pct = weather_window_operability(
+            self._hs_limit(2.0), np.array([1.0, 2.0, 3.0]), np.array([6.0, 8.0]), counts
+        )
+        assert 0.0 <= pct <= 100.0
