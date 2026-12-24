@@ -105,7 +105,7 @@ pipe_bending_external_pressure,high_strain_fail,nonlinear,ovality_reduction_fact
 pipe_bending_external_pressure,high_strain_fail,nonlinear,collapse_pressure_mpa,MPa,34.1474677929,34.1474677929,0,1e-09,match
 pipe_bending_external_pressure,high_strain_fail,nonlinear,pure_bending_buckling_strain_percent,%,2.45446125347,2.45446125347,0,1e-09,match
 pipe_bending_external_pressure,high_strain_fail,nonlinear,pass_fail,-,FAIL,FAIL,,1e-09,match
-pipe_bending_external_pressure,d_over_t_above_50,unusual,outcome,,REFUSED,"accepted: {""utilisation"": 1.1203399727171375, ""collapse_pressure_mpa"": 3.366648457633202, ""pure_bending_buckling_strain_percent"": ",,,wrong
+pipe_bending_external_pressure,d_over_t_above_50,unusual,outcome,,REFUSED,"ValueError: D/t must not exceed 50, the limit of Equation (13); got D/t=51",,,match
 propagating_buckle,typical,typical,propagating_buckle_pressure_mpa,MPa,7.79454158891,7.79454158891,0,1e-09,match
 propagating_buckle,typical,typical,transition_water_depth_m,m,775.171337252,775.171337252,0,1e-09,match
 propagating_buckle,typical,typical,arrestor_pressure_limit_mpa,MPa,6.23563327112,6.23563327112,0,1e-09,match

@@ -625,7 +625,6 @@ case(
     REFUSED,
     "D/t = 51 lies outside the validity of Eq. (13) that the tool and digitalmodel slay_bending_check state (D/t <= 50, assumed)",
     "api1111-bending",
-    engine_gap=6195,
 )
 
 
