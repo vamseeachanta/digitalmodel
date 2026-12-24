@@ -17,6 +17,8 @@ Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked aga
 
 Accuracy update, 2026-12-24: statements marked `#6744 e5211ff76` were checked against revision `e5211ff7684ad321237dd78f9e3e45ac3e458e30` (the #6744 fix); at the code pin these lines still hold the old 50-point default and `parallel: bool = True`.
 
+Accuracy update, 2026-12-24 (round 3): statements marked `#6744 7e6aa4476` were checked against revision `7e6aa4476ce8b8b1b2c10d43c53e894187850de5`, which raises the stagger count floor from 10 to 100; at the code pin the models.py lines hold the old 50-point default and `parallel: bool = True`.
+
 ## 1. Purpose and scope
 
 The main sweep generates hull variants, exports GDF meshes, delegates BEM and RAO calculation, and stores a comparison database; the passing-ship route delegates force histories to a separate calculator. [src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L101-L160] [src/digitalmodel/hydrodynamics/parametric_hull_analysis/passing_ship_sweep.py:L86-L157]
@@ -40,7 +42,7 @@ Input defaults describe code behavior, not approved design values or licensed-st
 | `headings_deg`, `water_depth`, `rho` | degree, m, kg/m³ | Five heading defaults; infinite depth; density 1025.0 passed downstream | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L58-L64] [src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L226-L237] |
 | `target_panels`, `symmetry`, `n_jobs` | panels, boolean, processes | 100–10000 / 1000; true; at least 1 / 1 | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L66-L71] |
 | `forward_speed_ms` | m/s | Optional, default None; copied into metadata | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L73-L76] [src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L139-L154] |
-| Separation, passing speed, depth axes | m, m/s, m | Required lists; no item bounds here; stagger count none (1 s step) or a whole number at least 10; parallel false only | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L84-L139] (#6744 e5211ff76) |
+| Separation, passing speed, depth axes | m, m/s, m | Required lists; no item bounds here; stagger count none (1 s step) or a whole number at least 100, so the step is at most LOA/25; each peak is the largest sampled value, and 11 samples would read peak sway 27 % low; parallel false only | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L84-L149] (#6744 7e6aa4476) |
 | `wave_number` inputs | rad/s, m, m/s² | Infinite-depth default, gravity 9.81; 50 Newton iterations; relative step tolerance 1e-10 (#6391) | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py:L30-L64] |
 | Bank-effect arguments | m/s, m, m², m, category | Beam and length default 1.0 m; density default 1025.0 kg/m³ | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py:L196-L243] |
 
@@ -202,7 +204,7 @@ Rows include intentional fallbacks and unit assumptions; a regression test that 
 | Declared N output has force-per-length dimensions under documented SI arguments; yaw inherits this concern. [src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py:L245-L254] | no detection check exists | issue pending (1); observed at code pin, 2026-10-18 |
 | Speed interpreted as knots, unlike suction function m/s. [src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py:L300-L317] | no detection check exists | issue pending (1); observed at code pin, 2026-10-18 |
 | Center of mass assumes mid-length and half-draft without supplied mass model. [src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L259-L263] | no detection check exists | #1705; observed at code pin, 2026-10-18 |
-| Configured stagger count is forwarded as the history sample count; parallel true is refused (#6744). [src/digitalmodel/hydrodynamics/parametric_hull_analysis/passing_ship_sweep.py:L147-L152] (#6744 e5211ff76) | `tests/hydrodynamics/parametric_hull_analysis/test_sweep_config_6744.py` | fixed (#6744) |
+| Configured stagger count is forwarded as the history sample count; parallel true is refused (#6744). [src/digitalmodel/hydrodynamics/parametric_hull_analysis/passing_ship_sweep.py:L147-L152] (#6744 e5211ff76) [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L84-L149] (#6744 7e6aa4476) | `tests/hydrodynamics/parametric_hull_analysis/test_sweep_config_6744.py` | fixed (#6744) |
 | Wave limits, period count, heading and density use defaults without field bounds. [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L54-L64] | no detection check exists | issue pending (2); observed at code pin, 2026-10-18 |
 | Scenario lists accept empty or physically invalid values at this layer. [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L82-L94] | no detection check exists | issue pending (2); observed at code pin, 2026-10-18 |
 | Empty sweep still attempts database persistence without an empty-result safeguard. [src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L166-L173] | no detection check exists | #1705; observed at code pin, 2026-10-18 |
