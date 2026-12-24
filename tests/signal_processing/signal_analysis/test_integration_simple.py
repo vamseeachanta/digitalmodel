@@ -6,8 +6,10 @@ test that returns a value, so it passed without running any code.
 
 Hand values:
 - Rainflow, ASTM E1049-85 example series [-2, 1, -3, 5, -1, 3, -4, 4, -2]:
-  ranges 3, 4, 4, 6, 8, 9 with counts summing to 4 cycles; largest range 9,
-  smallest 3 (counts as quoted in iamlikeme/rainflow issue 4).
+  seven rows, ranges 3, 4, 4, 6, 8, 8, 9 (the two range-8 halves have means
+  1 and 0, so they are separate rows), counts 0.5 each except one full
+  range-4 cycle, summing to 4 cycles; largest range 9, smallest 3 (counts
+  as quoted in iamlikeme/rainflow issue 4).
 - Spectrum of 3 sin(2 pi 5 t) + sin(2 pi 12 t), fs = 100 Hz, N = 1000: the
   bin width is 0.1 Hz and both tones are bin-centred, so the two largest
   peaks are 5 Hz then 12 Hz.
@@ -28,7 +30,9 @@ ASTM = np.array([-2, 1, -3, 5, -1, 3, -4, 4, -2], dtype=float)
 
 def test_rainflow_statistics_on_the_astm_example():
     counter = RainflowCounter()
-    stats = counter.get_statistics(counter.count_cycles(ASTM))
+    cycles = counter.count_cycles(ASTM)
+    assert sorted(cycles["range"].tolist()) == [3.0, 4.0, 4.0, 6.0, 8.0, 8.0, 9.0]
+    stats = counter.get_statistics(cycles)
     assert stats["total_cycles"] == pytest.approx(4.0, abs=0)
     assert stats["max_range"] == 9.0
     assert stats["min_range"] == 3.0

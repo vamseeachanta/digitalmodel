@@ -3,30 +3,37 @@
 The earlier version of this file replaced the module with a MagicMock and
 compared a literal list with itself, so it never called the code.
 
-Hand count for the dataset [1, 1, 2, 2, 2, 2, 3] with 5 bins on (0, 5):
-the edges are 0, 1, 2, 3, 4, 5. numpy.histogram bins are half-open
-[a, b) except the last, which is closed, so the counts are
-[0, 2, 4, 1, 0] (NumPy reference, numpy.histogram).
+Dataset [1, 1, 2, 2, 2, 2, 3], 5 bins. numpy.histogram bins are half-open
+[a, b) except the last, which is closed (NumPy reference, numpy.histogram).
 
-Without bin_range, get_bins_from_dataset widens (1, 3) to the same
-(0, 5): bin size ceil((3 - 1 + 1) / 5) = 1, the three existing bins
-1, 2, 3 are two short of five, so one bin is added on each side; the left
-edge 1 - 1 = 0 and the right edge 3 + 1 + 1 = 5.
+Given bin_range (0, 10): the edges are 0, 2, 4, 6, 8, 10, so [0, 2) holds
+1, 1 and [2, 4) holds 2, 2, 2, 2, 3: counts [2, 5, 0, 0, 0]. This range
+differs from the one inferred below, so a method that ignored bin_range
+would give [0, 2, 4, 1, 0] and fail.
+
+Without bin_range, get_bins_from_dataset widens (1, 3) to (0, 5): bin
+size ceil((3 - 1 + 1) / 5) = 1, the three existing bins 1, 2, 3 are two
+short of five, so one bin is added on each side; the left edge 1 - 1 = 0
+and the right edge 3 + 1 + 1 = 5. The edges are 0, 1, 2, 3, 4, 5 and the
+counts [0, 2, 4, 1, 0].
 """
 
 import numpy as np
+import pytest
 
 from digitalmodel.infrastructure.utils.basic_statistics import BasicStatistics
 
 DATASET = [1, 1, 2, 2, 2, 2, 3]
+GIVEN_RANGE = (0, 10)
+EXPECTED_GIVEN = [2, 5, 0, 0, 0]
 EXPECTED = [0, 2, 4, 1, 0]
 
 
 def test_histogram_with_given_range():
-    df = BasicStatistics().get_histograms(DATASET, {"bins": 5, "bin_range": (0, 5)})
-    assert df["frequency"].tolist() == EXPECTED
-    assert df["start_value"].tolist() == [0.0, 1.0, 2.0, 3.0, 4.0]
-    assert df["end_value"].tolist() == [1.0, 2.0, 3.0, 4.0, 5.0]
+    df = BasicStatistics().get_histograms(DATASET, {"bins": 5, "bin_range": GIVEN_RANGE})
+    assert df["frequency"].tolist() == EXPECTED_GIVEN
+    assert df["start_value"].tolist() == [0.0, 2.0, 4.0, 6.0, 8.0]
+    assert df["end_value"].tolist() == [2.0, 4.0, 6.0, 8.0, 10.0]
 
 
 def test_histogram_range_from_dataset():
@@ -36,7 +43,10 @@ def test_histogram_range_from_dataset():
     assert df["end_value"].iloc[-1] == 5.0
 
 
-def test_histogram_accepts_numpy_integer_samples():
-    data = np.array(DATASET, dtype=np.int64)
-    df = BasicStatistics().get_histograms(data, {"bins": 5, "bin_range": (0, 5)})
-    assert df["frequency"].tolist() == EXPECTED
+@pytest.mark.parametrize("dtype", [np.int32, np.int64])
+def test_histogram_accepts_numpy_integer_samples(dtype):
+    data = np.array(DATASET, dtype=dtype)
+    given = BasicStatistics().get_histograms(data, {"bins": 5, "bin_range": GIVEN_RANGE})
+    assert given["frequency"].tolist() == EXPECTED_GIVEN
+    inferred = BasicStatistics().get_histograms(data, {"bins": 5})
+    assert inferred["frequency"].tolist() == EXPECTED

@@ -41,6 +41,16 @@ def test_point_off_texas_returns_corpus_christi():
     assert NOAAClient()._find_nearest_buoy({"lat": 26.5, "lon": -96.0}) == "42020"
 
 
-@pytest.mark.xfail(strict=True, reason="planar degree distance, issue #6331")
+class PlanarNearestBuoy(Exception):
+    """The known #6331 result: 42001, the planar-degree nearest buoy."""
+
+
+@pytest.mark.xfail(strict=True, raises=PlanarNearestBuoy, reason="planar degree distance, issue #6331")
 def test_gulf_point_returns_the_great_circle_nearest_buoy():
-    assert NOAAClient()._find_nearest_buoy({"lat": 28.0, "lon": -90.0}) == "42040"
+    # Only the known wrong answer 42001 is an expected failure. Any other
+    # exception, or any other buoy id, fails the test; 42040 makes the
+    # strict marker fail as an unexpected pass once #6331 is fixed.
+    result = NOAAClient()._find_nearest_buoy({"lat": 28.0, "lon": -90.0})
+    if result == "42001":
+        raise PlanarNearestBuoy(result)
+    assert result == "42040"
