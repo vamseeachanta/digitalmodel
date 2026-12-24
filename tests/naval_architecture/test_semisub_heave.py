@@ -191,6 +191,66 @@ def test_added_mass_with_no_submerged_member_is_refused_by_name():
         2 * math.pi * math.sqrt(40_000.0 / (RHO * G * math.pi * 100.0)), rel=1e-12)
 
 
+def _twin_pontoon(extra=(), column_bottom_m=-12.0):
+    """Issue #6438 hull: four 12 m columns on two 80 x 12 m pontoons, draught 20 m."""
+    members = [Member(f"pontoon {y:+.0f}", 0.0, y, -20.0, -12.0, length_m=80.0, width_m=12.0)
+               for y in (-30.0, 30.0)]
+    members += [Member(f"column {x:+.0f} {y:+.0f}", x, y, column_bottom_m, 10.0, diameter_m=12.0)
+                for x in (-30.0, 30.0) for y in (-30.0, 30.0)]
+    return HeaveInput(members=(*members, *extra), mass_t=20_000.0,
+                      pontoon_added_mass_coefficient=1.5, coefficient_source="test value")
+
+
+def test_overlapping_members_are_refused_by_name():
+    """#6438: overlapping volumes counted the shared waterplane, faces and added mass twice."""
+    r = heave_screen(_twin_pontoon())  # columns stand on the pontoons: a shared face only
+    assert r.waterplane_area_m2 == pytest.approx(4 * math.pi * 36.0, rel=1e-12)  # 452.39 m2
+    a33 = 2 * 1.5 * RHO * math.pi / 4 * 12.0 ** 2 * 80.0  # 27,821 t
+    tn = 2 * math.pi * math.sqrt((20_000.0 + a33) / (RHO * G * 4 * math.pi * 36.0))
+    assert r.natural_period_s == pytest.approx(tn, rel=1e-12)  # 20.38 s
+    # A fifth column copied onto the first (452.39 -> 565.49 m2 and 20.38 -> 18.22 s before).
+    copy = Member("column copy", -30.0, -30.0, -12.0, 10.0, diameter_m=12.0)
+    with pytest.raises(ValueError, match=r"'column -30 -30' and 'column copy' overlap"):
+        _twin_pontoon(extra=(copy,))
+    # A column modelled from -18 m through the pontoon (-20 to -12 m).
+    with pytest.raises(ValueError, match=r"'pontoon -30' and 'column -30 -30' overlap"):
+        _twin_pontoon(column_bottom_m=-18.0)
+
+
+@pytest.mark.parametrize("a, b, overlap", [
+    # rectangle and rectangle: side by side (shared face), then 1 m into each other
+    (dict(x_m=0, length_m=10, width_m=4), dict(x_m=10, length_m=10, width_m=4), False),
+    (dict(x_m=0, length_m=10, width_m=4), dict(x_m=9, length_m=10, width_m=4), True),
+    # circle and circle: tangent, then overlapping
+    (dict(x_m=0, diameter_m=10), dict(x_m=10, diameter_m=10), False),
+    (dict(x_m=0, diameter_m=10), dict(x_m=9.5, diameter_m=10), True),
+    # circle and rectangle: near the corner, outside (7.07 m > 7 m) and inside (5.66 m < 7 m)
+    (dict(x_m=0, diameter_m=14), dict(x_m=10, y_m=10, length_m=10, width_m=10), False),
+    (dict(x_m=0, diameter_m=14), dict(x_m=9, y_m=9, length_m=10, width_m=10), True),
+    # one inside the other in plan
+    (dict(x_m=0, length_m=40, width_m=40), dict(x_m=np.int32(3), diameter_m=2), True),
+])
+def test_plan_overlap_by_shape(a, b, overlap):
+    a, b = {"y_m": 0, **a}, {"y_m": 0, **b}
+    one = Member("a", z_bottom_m=-20, z_top_m=5, **a)
+    two = Member("b", z_bottom_m=-20, z_top_m=5, **b)
+    if overlap:
+        with pytest.raises(ValueError, match="'a' and 'b' overlap"):
+            HeaveInput(members=(one, two), mass_t=100.0, added_mass_t=0.0)
+    else:
+        HeaveInput(members=(one, two), mass_t=100.0, added_mass_t=0.0)
+    # Stacked (b above a, one shared face) is accepted whatever the plan.
+    low = Member("a", z_bottom_m=-20, z_top_m=-10, **a)
+    high = Member("b", z_bottom_m=-10, z_top_m=5, **b)
+    HeaveInput(members=(low, high), mass_t=100.0, added_mass_t=0.0)
+
+
+@pytest.mark.parametrize("value", [True, np.bool_(False), "12", math.nan, None])
+def test_member_numbers_refuse_bool_text_nan_and_none(value):
+    with pytest.raises(ValueError, match="x_m"):
+        Member("a", value, 0.0, -20.0, 5.0, diameter_m=10.0)
+
+
 _FLAG = "must be a number, not a boolean"
 
 

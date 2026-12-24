@@ -36,9 +36,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
-from ..case_builder import OpenFOAMCaseBuilder
+from ..case_builder import _FOOTER, OpenFOAMCaseBuilder, _foam_header
 from ..marine_solvers import VIVSetup
 from ..models import DomainConfig, TurbulenceModel, TurbulenceType
+from .cylinder_mesh import (
+    render_cylinder_block_mesh,
+    render_cylinder_fields,
+    render_force_functions,
+)
 
 # Validation tolerance for the Re=100 cylinder known-answer gate (~5%).
 CYLINDER_TOLERANCE = 0.05
@@ -47,6 +52,9 @@ CYLINDER_TOLERANCE = 0.05
 CYLINDER_RE100_CD = 1.35  # mean drag coefficient (target centre of 1.33-1.37)
 CYLINDER_RE100_CD_RANGE: Tuple[float, float] = (1.33, 1.37)
 CYLINDER_RE100_STROUHAL = 0.164  # Strouhal number St = f*D/U
+
+# Density written to the forces object; the solve test uses the same value.
+_WATER_DENSITY = 1000.0
 
 
 # ---------------------------------------------------------------------------
@@ -171,11 +179,11 @@ def build_cylinder_case(
     Reuses :class:`VIVSetup` (transient single-phase ``pimpleFoam`` — the
     riser/cylinder cross-flow path) and forces a laminar closure, which is the
     correct closure at Re=100. No new CaseType is introduced: the routing layer
-    owns the enum, so we reuse ``CaseType.VIV`` (see #1166). The block mesh
-    emitted by :class:`OpenFOAMCaseBuilder` is a plain box without the
-    cylinder body or 2D ``empty`` patches; the analytical gate is solver-
-    independent. This remains an incomplete validation case until a cylinder
-    mesh and force extraction are supplied and verified with a solver.
+    owns the enum, so we reuse ``CaseType.VIV`` (see #1166). The generic
+    box mesh and fields are then replaced (#4274 item 44) by the coarse VS-01
+    O-grid round a ``cylinder`` wall patch, one cell deep with ``empty``
+    ends, and the controlDict gains ``forces`` and ``forceCoeffs`` function
+    objects on that patch (water, rho = 1000 kg/m^3, Aref = D x D).
 
     Args:
         config: Cylinder configuration; defaults to ``CylinderConfig()``.
@@ -231,6 +239,22 @@ def build_cylinder_case(
     if count != 1:
         raise ValueError("nu: expected one generated transportProperties entry")
     transport.write_text(content)
+
+    # #4274 item 44: a cylinder body, matching fields and its force history.
+    velocity = config.free_stream_velocity
+    (case_dir / "system" / "blockMeshDict").write_text(
+        _foam_header("dictionary", "blockMeshDict")
+        + render_cylinder_block_mesh(config.diameter) + _FOOTER
+    )
+    for field, (cls, body) in render_cylinder_fields(velocity).items():
+        (case_dir / "0" / field).write_text(_foam_header(cls, field) + body + _FOOTER)
+    control = case_dir / "system" / "controlDict"
+    text = control.read_text()
+    if "functions" in text:
+        raise ValueError("controlDict: unexpected functions block from the builder")
+    footer_at = text.rindex(_FOOTER)
+    functions = render_force_functions(config.diameter, velocity, _WATER_DENSITY)
+    control.write_text(text[:footer_at] + functions + text[footer_at:])
     return case_dir
 
 

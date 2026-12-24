@@ -274,6 +274,25 @@ def test_round_trip_over_the_float_range(n):
         assert np.isfinite(mat.stress(1.7e308))
 
 
+def test_stress_where_sigma_over_sr_leaves_the_normal_range():
+    # E / sr = 444.4..., not an integer, so the elastic quotient is inexact.
+    # Strain 5e-324 is elastic: sigma = E eps = 200e9 * 4.94e-324 = 9.8813e-313
+    # (a subnormal; within one subnormal step of the exact value).
+    mat = RambergOsgood(200e9, SY, 0.002, 10.0)
+    assert mat.stress(5e-324) == pytest.approx(200e9 * 5e-324, rel=0.0, abs=5e-324)
+    # 1e-318 * 200e9 = 2.0e-307, a normal stress built from sigma / sr = 4.4e-316.
+    assert mat.stress(1e-318) == pytest.approx(200e9 * 1e-318, rel=1e-12)
+    # Odd, and vector equals scalar across the switch at |u| = 700.
+    a = np.array([5e-324, -1e-318, 1e-300, 0.01, np.int64(1)])
+    assert np.array_equal(mat.stress(a), [mat.stress(x) for x in a])
+    # sr < 1 (inputs in GPa): sigma = 1e306 / (1/207 + 0.002/0.45) = 1.078125e308
+    # in the n -> 1 limit; n = 1 + 1e-12 gives 1.0781249996331e308 (60-digit
+    # bisection). It is finite, though sigma / sr = 2.4e308 is not.
+    gpa = RambergOsgood(207.0, 0.45, 0.002, 1 + 1e-12)
+    assert gpa.stress(1e306) == pytest.approx(1.0781249996331e308, rel=1e-12)
+    assert gpa.stress(np.array([-1e306])) == pytest.approx([-1.0781249996331e308], rel=1e-12)
+
+
 def test_stress_beyond_float_range_raises_overflow():
     # n = 1.0001: sigma = 450e6 (1.7e308 / 0.002)^(1/1.0001) ~ 1e319 > 1.8e308.
     with pytest.raises(OverflowError):
