@@ -80,15 +80,15 @@ Config schema (YAML basename ``vessel_stability_screening``)::
         tolerance_m: 0.0001
       damage_cases:                      # optional damage screening (slice 2)
         water_density_t_m3: 1.025        # floodwater density (added weight)
-        criteria:                        # cited thresholds (46 CFR 174 per
-          max_equilibrium_heel_deg: 15.0 #   class / IMO MODU Code 2009 —
-          min_gm_m: 0.05                 #   ALL config-supplied + cited)
-          min_downflooding_margin_deg: 7.0
+        criteria:                        # ALL config-supplied + cited;
+          max_equilibrium_heel_deg: 15.0 #   illustrative values only: MODU
+          min_gm_m: 0.05                 #   Code 2009 damage criteria (3.4)
+          min_downflooding_margin_deg: 7.0        # are unit-type specific
           min_range_beyond_equilibrium_deg: 7.0   # needs damaged gz
           min_residual_area_m_rad: 0.05            # needs damaged gz
           # min_area_ratio: 1.0          # needs gz + heeling arm
-          citation: {standard: "IMO MODU Code 2009 (Res. A.1023(26))",
-                     edition: "2009", clause: "3.6"}
+          citation: {standard: "Project damage criteria (example)",
+                     edition: "job-specific", clause: "owner specification"}
         cases:
           - name: side compartment       # added-weight path
             compartments:

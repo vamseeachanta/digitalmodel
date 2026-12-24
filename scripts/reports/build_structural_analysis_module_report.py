@@ -47,6 +47,10 @@ INVENTORY = {
     "DesignCode": ("None.", "Enum of the nine registered code identifiers."),
     "SafetyClass": ("None.", "Enum low / medium / high."),
     "FabricationType": ("None.", "Enum seamless / uoe / uo / trb / erw."),
+    "wall_tolerance_os_f101_2005": (
+        "Nominal wall [m], fabrication type (FabricationType or its value).",
+        "Negative wall tolerance [-] as a fraction of nominal wall, DNV-OS-F101 (2000/2005) Table 6-14 rows (#5704). Not evaluated here.",
+    ),
     "PipeGeometry": (
         "Outer diameter and wall [m], corrosion allowance [m], fabrication tolerance [-] (default 0.125 as implemented).",
         "Validated geometry; t1 = t(1 - f) - c and t2 = t - c [m]; inner diameter [m]; D/t [-].",
