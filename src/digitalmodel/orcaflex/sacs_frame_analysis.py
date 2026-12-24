@@ -14,7 +14,8 @@ Model
   mass per metre x g on each member, and each plate's weight lumped at its
   corners by area (one third of each fan triangle per corner), which keeps
   the plate's resultant at its area centroid.
-* Each sacinp LOADCN becomes one case of the same name: joint forces and
+* Each sacinp LOADCN becomes one case of the same name (a sacinp case
+  named ``SW`` is refused, so it cannot merge with the self-weight): joint forces and
   moments as nodal loads, UNIF member loads as global line loads along the
   offset member, using the reader's own span (``SacsModel.unif_span``).
 
@@ -29,14 +30,22 @@ import json
 import math
 from pathlib import Path
 
-from digitalmodel.orcaflex.sacs_input import GRAVITY, SacsModel, parse_sacinp
+from digitalmodel.orcaflex.sacs_input import GRAVITY, SacsInputError, SacsModel, parse_sacinp
 
 RIGID_FACTOR = 1.0e3
 SELF_WEIGHT_CASE = "SW"
 
 
+def _refuse_case_collision(model: SacsModel) -> None:
+    """A sacinp case named like the self-weight case would merge with it."""
+    if SELF_WEIGHT_CASE in model.cases():
+        raise SacsInputError(f"load case {SELF_WEIGHT_CASE!r} is reserved for the computed self-weight; "
+                             "rename the sacinp LOADCN")
+
+
 def build_frame(model: SacsModel):
     """Return a PyNite FEModel3D with one load combination per case."""
+    _refuse_case_collision(model)
     from Pynite import FEModel3D
 
     frame = FEModel3D()
@@ -123,6 +132,7 @@ def run_analysis(model: SacsModel) -> dict:
 def summary(sacinp: str | Path) -> dict:
     """Mass, applied resultants and PyNite reactions for one sacinp."""
     model = parse_sacinp(sacinp)
+    _refuse_case_collision(model)
     sw = model.self_weight()
     weight = sw["mass_t"] * GRAVITY
     cog = sw["cog_m"]

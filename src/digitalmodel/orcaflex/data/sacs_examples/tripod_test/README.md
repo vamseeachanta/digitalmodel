@@ -74,7 +74,16 @@ The converted values agree within the check tolerances; they are not exact:
 - buoy masses agree within 0.000001 t.
 
 The checks compare global positions. Each line end and buoy is placed
-through its parent buoy, as OrcaFlex does.
+through its parent buoy, as OrcaFlex does. Each load and plate buoy must
+also hang from `COG`, directly or through other buoys; a `Free`, `Fixed`
+or `None` buoy transfers no weight to the structure and fails its check.
+
+Horizontal forces and load couples (joint moments, and the couple of a UNIF
+load whose intensities cancel) are counted per load, before any summing, so
+opposing loads cannot cancel into a pass. Seastate LOADCN factors (overall
+12-18, user LOAD 33-39) scale every LOAD card of their case. The reader
+refuses PGRUP plate offsets (columns 10 and 36-41), and the frame analysis
+refuses a sacinp case named `SW`, the name of its self-weight case.
 
 Checks: `tests/orcaflex/test_sacs_matched_case.py` and
 `tests/orcaflex/test_sacs_input.py`.

@@ -253,20 +253,143 @@ def test_fixed_keyword_support_matches_digit_code():
 
 
 def test_frame_plate_weight_acts_at_area_centroid():
-    # Trapezoid leg face 101-102-202-201 (planar: the legs meet at one apex on the Z axis).
+    # Trapezoid leg face 101-102-202-201. The fixture's rounded leg tops miss coplanarity
+    # by 0.002469 m at 201, so the tops are moved to half the base radius: 201 (7, 0, 12),
+    # 202 (-3.5, 6.06, 12), 203 (-3.5, -6.06, 12). Both legs then pass through (0, 0, 69)
+    # (101 + 2 x (-7, 0, 57) and 102 + 2 x (3.5, -6.06, 57)), so the face is exactly planar.
     # The self-weight moment about the origin must equal the reader's mass x centre of
     # gravity: area-weighted corner loads, not equal quarters at the corner average.
     pytest.importorskip("Pynite", reason="optional PyNiteFEA is not installed")
     from digitalmodel.orcaflex.sacs_frame_analysis import run_analysis
 
     text = SACINP.read_text().replace("PLATE P001  201 202 203    PL1", "PLATE P001  101 102 202 201PL1")
+    text = text.replace("JOINT  201    6.50   0.00", "JOINT  201    7.00   0.00", 1)
+    text = text.replace("JOINT  202   -3.25   5.63", "JOINT  202   -3.50   6.06", 1)
+    text = text.replace("JOINT  203   -3.25  -5.63", "JOINT  203   -3.50  -6.06", 1)
     model = parse_sacinp(text)
+    pts = [np.array(model.joints[j]) for j in ("101", "102", "202", "201")]
+    normal = np.cross(pts[1] - pts[0], pts[2] - pts[0])
+    assert abs(np.dot(pts[3] - pts[0], normal / np.linalg.norm(normal))) < 1e-9
     sw = model.self_weight()
     w = sw["mass_t"] * 9.80665
     cog = sw["cog_m"]
     moment = run_analysis(model)["SW"]["base_moment_about_origin_knm"]
     assert moment[:2] == pytest.approx([cog[1] * w, -cog[0] * w], abs=2e-3)
-    # the plate centroid differs from the corner average, so equal shares would fail this
+    # Parallel edges 24.24653377 and 12.12326689 m, midline 57.107297 m: area 1038.4905 m2,
+    # weight 1998.3776 kN. The centroid lies 4/9 up the midline, (2.72222, 4.71333) m; the
+    # corner average lies 1/2 up, (2.625, 4.545) m. Equal quarters would miss the moment by
+    # W x (0.168333, 0.097222) = (336.394, 194.287) kN m, far above the 2e-3 tolerance.
     plate = model.plates[0]
+    assert model.plate_area_m2(plate) == pytest.approx(1038.4905, abs=1e-4)
     average = [sum(model.joints[j][i] for j in plate.joints) / 4 for i in range(3)]
-    assert math.dist(model.plate_centroid(plate)[:2], average[:2]) > 0.2
+    shift = [model.plate_centroid(plate)[i] - average[i] for i in range(2)]
+    assert shift == pytest.approx([0.0972222, 0.1683333], abs=1e-6)
+
+
+# ---- round 3 -------------------------------------------------------------------
+from digitalmodel.orcaflex.sacs_matched_case import check_model  # noqa: E402
+
+TEXT = SACINP.read_text()
+
+
+def _put(line, first, last, text):
+    line = line.ljust(80)
+    return (line[:first - 1] + text.rjust(last - first + 1) + line[last:]).rstrip()
+
+
+def _edit_line(text, start, first, last, value):
+    lines = text.splitlines()
+    (i,) = [k for k, ln in enumerate(lines) if ln.startswith(start)]
+    lines[i] = _put(lines[i], first, last, value)
+    return "\n".join(lines) + "\n"
+
+
+def _depth45(doc):
+    doc["Environment"]["WaterDepth"] = 45
+
+
+def test_opposing_horizontal_loads_are_unsupported_per_load():
+    # FX 40, -40, 0 kN cancel in the sum but leave Mz = 40 x 5.63 = 225.2 kN m
+    text = _edit_line(TEXT, "LOAD    202       40.00", 17, 23, "-40.00")
+    text = _edit_line(text, "LOAD    203       40.00", 17, 23, "0.000")
+    model = parse_sacinp(text)
+    force, moment = model.load_resultant("3")
+    assert force == pytest.approx((0.0, 0.0, 0.0)) and moment[2] == pytest.approx(225.2)
+    doc = load_orcaflex_yml(YML)
+    _depth45(doc)
+    checks = check_model(model, doc)
+    (h,) = [c for c in checks if c.name.startswith("horizontal applied loads")]
+    assert h.status == "unsupported" and h.expected == pytest.approx(80.0)
+    assert tally(checks) == {"passed": 25, "failed": 0, "unsupported": 1}
+    assert not all_passed(checks)
+
+
+def test_zero_net_unif_couple_is_unsupported_without_its_buoy():
+    text = _edit_line(TEXT, "LOAD Z  101 102", 38, 44, "0.500")
+    doc = load_orcaflex_yml(YML)
+    doc["6DBuoys"] = [b for b in doc["6DBuoys"] if b["Name"] != "ANODE_101-102"]
+    checks = check_model(parse_sacinp(text), doc)
+    (c,) = [c for c in checks if c.name.startswith("load couples")]
+    # |(24.48900, 42.43143, 0)| = L^2 / 12 = 48.99140 kN m
+    assert c.status == "unsupported" and c.expected == pytest.approx(24.24653377**2 / 12, abs=1e-4)
+    assert tally(checks) == {"passed": 23, "failed": 0, "unsupported": 3}
+
+
+def test_loadcn_factor_doubles_expected_loads():
+    text = _edit_line(TEXT, "LOADCN   1", 12, 18, "2.0")
+    checks = check_model(parse_sacinp(text), load_orcaflex_yml(YML))
+    (v,) = [c for c in checks if c.name.startswith("vertical applied loads")]
+    # 3 x 1000 + 12.12326689 kN
+    assert v.expected == pytest.approx(3012.1233) and v.status == "failed"
+    assert sum(c.status == "failed" for c in checks if c.name.startswith("load buoy: case 1")) == 3
+
+
+@pytest.mark.parametrize("connection", ["Free", "Fixed", "None"])
+def test_detached_load_buoy_is_not_carried(connection):
+    doc = load_orcaflex_yml(YML)
+    _buoy(doc, "TOPS_201")["Connection"] = connection  # COG at the origin: same global position
+    checks = check_model(parse_sacinp(SACINP), doc)
+    (c,) = [c for c in checks if c.name.startswith("load buoy: case 1") and "201" in c.name]
+    assert c.status == "failed" and "not connected to COG" in c.note
+    assert tally(checks) == {"passed": 23, "failed": 1, "unsupported": 2}
+
+
+def test_detached_plate_buoy_is_not_carried():
+    doc = load_orcaflex_yml(YML)
+    _buoy(doc, "PLATE_P001")["Connection"] = "Free"
+    checks = check_model(parse_sacinp(SACINP), doc)
+    assert [c.status for c in checks if c.name.startswith("plate P001 centroid")] == ["failed"]
+
+
+def test_load_buoy_connected_through_another_buoy_reaches_cog():
+    # TOPS_201 hung from PLATE_P001: still loads COG; its local position is relative to the plate buoy
+    doc = load_orcaflex_yml(YML)
+    plate = _buoy(doc, "PLATE_P001")["InitialPosition"]
+    tops = _buoy(doc, "TOPS_201")
+    tops["Connection"] = "PLATE_P001"
+    tops["InitialPosition"] = [np.float64(6.5) - plate[0], np.int32(0) - plate[1], 12.0 - plate[2]]
+    assert tally(check_model(parse_sacinp(SACINP), doc)) == EXPECTED_TALLY
+
+
+def test_case_named_sw_is_refused_before_solving():
+    from digitalmodel.orcaflex import sacs_frame_analysis as fa
+
+    text = _edit_line(TEXT, "LOADCN   1", 7, 10, "SW")
+    text = _edit_line(text, "LOADLB   1", 7, 10, "SW")
+    model = parse_sacinp(text)
+    assert "SW" in model.cases()
+    with pytest.raises(SacsInputError, match="reserved"):
+        fa.build_frame(model)
+    with pytest.raises(SacsInputError, match="reserved"):
+        fa.summary(text)
+
+
+def test_frame_balances_zero_net_unif_couple():
+    # the solver and the resultant agree on the couple (24.4890, 42.4314, 0) kN m
+    pytest.importorskip("Pynite", reason="optional PyNiteFEA is not installed")
+    from digitalmodel.orcaflex.sacs_frame_analysis import run_analysis
+
+    model = parse_sacinp(_edit_line(TEXT, "LOAD Z  101 102", 38, 44, "0.500"))
+    result = run_analysis(model)["2"]
+    assert result["base_reaction_kn"] == pytest.approx([0.0, 0.0, 0.0], abs=1e-6)
+    assert result["base_moment_about_origin_knm"] == pytest.approx([-24.489, -42.431, 0.0], abs=2e-3)

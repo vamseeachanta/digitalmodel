@@ -20,13 +20,17 @@ GRUP       id 6-8; taper 9; section 10-16; OD 18-23; WT 24-29;         cm
 MEMBER     offsets 7; joints 8-11, 12-15; MEMB2 flag 16; group 17-19;
            gap 22; end releases 23-28 and 29-34; density 65-70
 MEMBER     OFFSETS: end A X, Y, Z 36-53, end B X, Y, Z 54-71          cm
-PGRUP      id 7-9; thickness 11-16; stiffeners 42-48 and 58-64;       cm, t/m3
-           density 73-80
+PGRUP      id 7-9; thickness 11-16; density 73-80. Refused: z offset   cm, t/m3
+           generation 10, group z offset 36-41, stiffeners 42-48, 58-64
 PLATE      id 7-10; joints 12-15 .. 24-27; group 28-30; thickness
            33-38; offsets 43; density 70-74
-LOADCN     load case 7-10; LOADLB: case 7-10, label 11-
+LOADCN     load case 7-10. With LDOPT (Seastate): overall factor 12-18,
+           user LOAD factor 33-39, both default 1, applied to every LOAD
+           card of the case; 47-80 blank. Without LDOPT (SACS IV): 11-80
+           blank. LOADLB: case 7-10, label 11-
 LOAD JOIN  joint 8-11; FX FY FZ 17-23, 24-30, 31-37; MX MY MZ        kN, kN m
-           38-44, 45-51, 52-58; axes 61-64; type 66-69; label 73-80
+           38-44, 46-52, 53-59; axes 61-64; type 66-69; label 73-80;
+           unassigned columns 45, 60, 65, 70-72 must be blank
 LOAD UNIF  direction 6; joints 8-11, 12-15; start 17-23; w1 24-30;   m, kN/m
            loaded length 31-37; w2 38-44; axes 61-64; type 66-69
 =========  =========================================================  ==========
@@ -48,7 +52,7 @@ did not read. Weights use g = 9.80665 m/s2.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from digitalmodel.structural.mass_properties import (
@@ -165,6 +169,12 @@ class UnifSpan:
     @property
     def total_kn(self) -> float:
         return 0.5 * (self.w_start + self.w_end) * (self.end_m - self.start_m)
+
+    @property
+    def first_moment_kn(self) -> float:
+        """Integral of (s - start) q(s) ds over the span [kN m]."""
+        span = self.end_m - self.start_m
+        return span * span * (self.w_start + 2.0 * self.w_end) / 6.0
 
     @property
     def centroid_m(self) -> float:
@@ -321,6 +331,25 @@ class SacsModel:
         force["XYZ".index(load.direction)] = total
         return [(tuple(force), point)]  # type: ignore[list-item]
 
+    def load_couple(self, load: Load) -> Point:
+        """Moment of one load card not carried by ``load_parts`` [kN m].
+
+        Joint moments, and the couple of a UNIF load whose net force is zero
+        (intensities of opposite sign that cancel): its first moment times
+        (member direction x load direction). A UNIF load with a net force is
+        exact as that force at its centroid, so its couple is zero.
+        """
+        if load.kind == "JOIN":
+            return load.moment_knm
+        span = self.unif_span(load)
+        if span.total_kn != 0.0:
+            return (0.0, 0.0, 0.0)
+        u = tuple((span.b[i] - span.a[i]) / span.length_m for i in range(3))
+        e = [0.0, 0.0, 0.0]
+        e["XYZ".index(load.direction)] = 1.0
+        c = _cross(u, tuple(e))  # type: ignore[arg-type]
+        return tuple(span.first_moment_kn * c[i] for i in range(3))  # type: ignore[return-value]
+
     def load_resultant(self, case: str) -> tuple[Point, Point]:
         """Resultant force [kN] of one case and its moment about the origin [kN m].
 
@@ -334,8 +363,9 @@ class SacsModel:
                 for i in range(3):
                     force[i] += f[i]
                     moment[i] += r_x_f[i]
+            couple = self.load_couple(ld)
             for i in range(3):
-                moment[i] += ld.moment_knm[i]
+                moment[i] += couple[i]
         return tuple(force), tuple(moment)  # type: ignore[return-value]
 
     def find_member(self, joint_a: str, joint_b: str) -> Member:
@@ -390,6 +420,8 @@ def parse_sacinp(source: str | Path) -> SacsModel:
     text = source if isinstance(source, str) and "\n" in source else Path(source).read_text(encoding="latin-1")
     model = SacsModel()
     case = ""
+    factor = 1.0
+    seastate = False
     last_member: Member | None = None
     raw_groups: dict[str, tuple[float, float, float, float, float | None]] = {}
     raw_pgroups: dict[str, tuple[float, float | None]] = {}
@@ -416,6 +448,7 @@ def parse_sacinp(source: str | Path) -> SacsModel:
                                      f"only {METRIC_KN!r} is supported")
             if _cols(line, 49, 52).strip() not in ("", "GLOB"):
                 raise SacsInputError(f"{where}: LDOPT {_cols(line, 49, 52)!r} axes; GLOB only")
+            seastate = True
             model.steel_density_t_m3 = _num(_cols(line, 25, 32), where)
             model.mudline_z_m = _num(_cols(line, 33, 40), where)
             model.water_depth_m = _num(_cols(line, 41, 48), where)
@@ -463,6 +496,8 @@ def parse_sacinp(source: str | Path) -> SacsModel:
             if not flag:
                 last_member = None
         elif line.startswith("PGRUP "):
+            _blank(line, 10, 10, "PGRUP local z offset generation", where)
+            _blank(line, 36, 41, "PGRUP plate group z offset", where)
             _blank(line, 42, 48, "PGRUP stiffener", where)
             _blank(line, 58, 64, "PGRUP stiffener", where)
             raw_pgroups[_cols(line, 7, 9).strip()] = (_req(_cols(line, 11, 16), where), _num(_cols(line, 73, 80), where))
@@ -478,12 +513,13 @@ def parse_sacinp(source: str | Path) -> SacsModel:
             model.plates.append(Plate(_cols(line, 7, 10).strip(), joints, _cols(line, 28, 30).strip()))
         elif line.startswith("LOADCN"):
             case = _cols(line, 7, 10).strip()
+            factor = _case_factor(line, seastate, where)
         elif line.startswith("LOADLB"):
             model.case_labels[_cols(line, 7, 10).strip()] = line[10:].strip()
         elif line.startswith("LOAD") and line[4] in " XYZxyz":
             if not case:
                 raise SacsInputError(f"{where}: LOAD before any LOADCN card")
-            model.loads.append(_parse_load(line, case, where))
+            model.loads.append(_scaled(_parse_load(line, case, where), factor))
         elif not any(line.startswith(k) for k in IGNORED_CARDS):
             raise SacsInputError(f"{where}: card {stripped.split()[0]!r} is not read by this reader")
     if model.units != METRIC_KN:
@@ -498,12 +534,34 @@ def parse_sacinp(source: str | Path) -> SacsModel:
     return model
 
 
+def _case_factor(line: str, seastate: bool, where: str) -> float:
+    """Factor on the case's LOAD cards: Seastate overall x user LOAD factor."""
+    if not seastate:
+        _blank(line, 11, 80, "SACS IV LOADCN field", where)
+        return 1.0
+    _blank(line, 11, 11, "LOADCN column", where)
+    _blank(line, 47, 80, "LOADCN field", where)
+    overall = _num(_cols(line, 12, 18), where, 1.0)
+    user = _num(_cols(line, 33, 39), where, 1.0)
+    return overall * user  # type: ignore[operator]
+
+
+def _scaled(load: Load, factor: float) -> Load:
+    if factor == 1.0:
+        return load
+    return replace(load, force_kn=tuple(factor * v for v in load.force_kn),
+                   moment_knm=tuple(factor * v for v in load.moment_knm),
+                   w1_kn_m=factor * load.w1_kn_m, w2_kn_m=factor * load.w2_kn_m)
+
+
 def _parse_load(line: str, case: str, where: str) -> Load:
     axes, kind, label = _cols(line, 61, 64).strip(), _cols(line, 66, 69).strip(), _cols(line, 73, 80).strip()
     if axes != "GLOB":
         raise SacsInputError(f"{where}: LOAD in {axes or 'unstated'!r} axes is not supported (GLOB only)")
     if kind == "JOIN":
-        vals = [_num(_cols(line, s, s + 6), where, 0.0) or 0.0 for s in (17, 24, 31, 38, 45, 52)]
+        for first, last in ((45, 45), (60, 60), (65, 65), (70, 72)):
+            _blank(line, first, last, "unassigned LOAD JOIN column", where)
+        vals = [_num(_cols(line, s, s + 6), where, 0.0) or 0.0 for s in (17, 24, 31, 38, 46, 53)]
         return Load(case, label, kind, (_cols(line, 8, 11).strip(),), force_kn=tuple(vals[:3]),  # type: ignore[arg-type]
                     moment_knm=tuple(vals[3:]))  # type: ignore[arg-type]
     if kind == "UNIF":

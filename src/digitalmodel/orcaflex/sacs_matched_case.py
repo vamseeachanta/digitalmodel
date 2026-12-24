@@ -153,6 +153,20 @@ class _Placement:
         self._cache[name] = point  # type: ignore[assignment]
         return point  # type: ignore[return-value]
 
+    def reaches(self, name: str, target: str) -> bool:
+        """True when ``name``'s connection chain passes through ``target``.
+
+        A buoy that is Free, Fixed or None is independent (Orcina, "Object
+        connections") and transfers no load to the structure.
+        """
+        seen: set[str] = set()
+        while name in self.buoys and name not in seen:
+            seen.add(name)
+            name = str(self.buoys[name].get("Connection", "Fixed"))
+            if name == target:
+                return True
+        return False
+
     def mass_point(self, name: str) -> Point | None:
         """Global centre of mass of a 6D buoy [m]."""
         pos = self.buoy(name)
@@ -302,8 +316,10 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
         name = f"PLATE_{p.name}"
         at = place.mass_point(name) if name in plate_buoys else None
         err = math.dist(model.plate_centroid(p), at) if at else math.inf
-        add(Check(f"plate {p.name} centroid, global (error, m)", 0.0, round(err, 6), f"<= {TOL_POSITION_M} m",
-                  _status(err <= TOL_POSITION_M)))
+        carried = name in plate_buoys and place.reaches(name, COG_BUOY)
+        add(Check(f"plate {p.name} centroid, global (error, m)", 0.0, round(err, 6),
+                  f"<= {TOL_POSITION_M} m, connected to {COG_BUOY}", _status(err <= TOL_POSITION_M and carried),
+                  "" if carried or name not in plate_buoys else f"{name} is not connected to {COG_BUOY}"))
     cog_mass = _real(cog.get("Mass")) if cog else None
     add(Check("COG reference buoy mass (t)", "<= 0.001", cog.get("Mass", "missing") if cog else "missing",
               "converter default", _status(cog_mass is not None and 0.0 <= cog_mass <= 0.001)))
@@ -353,27 +369,28 @@ def _load_checks(model: SacsModel, buoys: dict, plate_buoys: dict, place: _Place
         if best is not None:
             del unused[best]
         act_mass = masses.get(best) if best else None
+        carried = best is not None and place.reaches(best, COG_BUOY)
         ok = (best is not None and best_d <= TOL_POSITION_M and act_mass is not None
-              and abs(act_mass - mass) <= TOL_MASS_ROUNDING_T)
+              and abs(act_mass - mass) <= TOL_MASS_ROUNDING_T and carried)
+        note = f"position error {best_d:.6f} m" if best else ""
+        if best is not None and not carried:
+            note += f"; {best} is not connected to {COG_BUOY}, so its weight does not load the structure"
         add(Check(f"{name}: mass (t) and global position", round(mass, 8),
                   "no buoy" if best is None else f"{best}: {act_mass}",
-                  f"<= {TOL_MASS_ROUNDING_T} t, <= {TOL_POSITION_M} m", _status(ok),
-                  f"position error {best_d:.6f} m" if best else ""))
+                  f"<= {TOL_MASS_ROUNDING_T} t, <= {TOL_POSITION_M} m, connected to {COG_BUOY}", _status(ok), note))
     add(Check("load buoys without a sacinp load", 0, len(unused), "exact", _status(not unused),
               ", ".join(unused)))
 
-    horizontal = 0.0
-    moments = 0.0
-    for case in model.cases():
-        force, _ = model.load_resultant(case)
-        horizontal += math.hypot(force[0], force[1])
-        moments += sum(abs(m) for ld in model.loads if ld.case == case for m in ld.moment_knm)
+    # Per load, before any summing, so that opposing loads cannot cancel.
+    horizontal = sum(math.hypot(f[0], f[1]) for ld in model.loads for f, _ in model.load_parts(ld))
+    couples = sum(math.sqrt(sum(c * c for c in model.load_couple(ld))) for ld in model.loads)
     if horizontal > 0.0:
-        add(Check("horizontal applied loads carried (kN)", round(horizontal, 4), 0.0, "exact", UNSUPPORTED,
+        add(Check("horizontal applied loads carried (sum of |F| per load, kN)", round(horizontal, 4), 0.0,
+                  "exact", UNSUPPORTED,
                   "the converted model has no applied-force objects; horizontal loads are not converted"))
-    if moments > 0.0:
-        add(Check("joint load moments carried (kN m)", round(moments, 4), 0.0, "exact", UNSUPPORTED,
-                  "the converter reads forces only"))
+    if couples > 0.0:
+        add(Check("load couples carried (sum of |M| per load, kN m)", round(couples, 4), 0.0, "exact",
+                  UNSUPPORTED, "joint moments and zero-net UNIF couples; the converter writes weights only"))
 
 
 def tally(checks: list[Check]) -> dict[str, int]:

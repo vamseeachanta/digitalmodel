@@ -216,7 +216,7 @@ def test_joint_moment_components_are_carried():
 
 def test_plate_corner_weights_act_at_the_area_centroid():
     # trapezoid (0,0), (4,0), (2,2), (0,2): area 6 m2, centroid (14/9, 8/9).
-    # weight 6 x 0.025 x 7.849 x 9.80665 = 11.54585948 kN
+    # weight 6 x 0.025 x 7.849 x 9.80665 = 11.54585938 kN
     text = TEXT
     for jid, (x, y) in zip(("201", "202", "203"), ((0.0, 0.0), (4.0, 0.0), (2.0, 2.0))):
         old = line_of(f"JOINT  {jid}")
@@ -262,3 +262,110 @@ def test_numpy_scalars_in_resultant_arithmetic():
     force, moment = model.load_resultant("1")
     assert np.allclose(np.asarray(force, dtype=np.float64), [0.0, 0.0, -1500.0])
     assert model.joints[str(np.int32(101))] == (14.0, 0.0, -45.0)
+
+
+# ---- round 3 -------------------------------------------------------------------
+def _wind_line_201() -> str:
+    return line_of("LOAD    201       40.00")
+
+
+@pytest.mark.parametrize("first, last, value, expected", [
+    (38, 44, "12.5", (12.5, 0.0, 0.0)),  # MX 38-44
+    (46, 52, "12.5", (0.0, 12.5, 0.0)),  # MY 46-52
+    (53, 59, "12.5", (0.0, 0.0, 12.5)),  # MZ 53-59
+    (59, 59, "5", (0.0, 0.0, 5.0)),  # last digit of MZ
+])
+def test_join_moment_columns_follow_bentley(first, last, value, expected):
+    # Bentley SACS v26 LOAD JOIN: MX 38-44, MY 46-52, MZ 53-59; column 45 unassigned
+    model = parse_sacinp(replace_line("LOAD    201       40.00", put(_wind_line_201(), first, last, value)))
+    assert model.loads[-3].moment_knm == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("column", [45, 60, 65, 71])
+def test_join_unassigned_columns_are_refused(column):
+    with pytest.raises(SacsInputError, match="unassigned"):
+        parse_sacinp(replace_line("LOAD    201       40.00", put(_wind_line_201(), column, column, "5")))
+
+
+def test_sign_changing_unif_keeps_its_couple():
+    # w1 = -0.5, w2 = +0.5 kN/m over L = 24.24653377 m: net force 0,
+    # first moment L^2 (w1 + 2 w2) / 6 = L^2 / 12 = 48.99140 kN m about end 101.
+    # direction u = (-21, 12.12, 0) / L; u x e_z = (12.12, 21, 0) / L;
+    # couple = (12.12, 21, 0) L / 12 = (24.48900, 42.43143, 0) kN m
+    old = line_of("LOAD Z  101 102")
+    model = parse_sacinp(replace_line("LOAD Z  101 102", put(old, 38, 44, "0.500")))
+    length = math.hypot(21.0, 12.12)
+    assert length == pytest.approx(24.24653377, abs=1e-8)
+    force, moment = model.load_resultant("2")
+    assert force == pytest.approx((0.0, 0.0, 0.0), abs=1e-12)
+    assert moment == pytest.approx((12.12 * length / 12, 21 * length / 12, 0.0), abs=1e-9)
+    assert moment[:2] == pytest.approx((24.4890, 42.4314), abs=1e-4)
+
+
+def test_unif_couple_is_zero_when_net_force_is_carried():
+    # the fixture's -0.5 kN/m: the force at its centroid already gives the moment
+    model = parse_sacinp(SACINP)
+    ld = next(ld for ld in model.loads if ld.kind == "UNIF")
+    assert model.load_couple(ld) == (0.0, 0.0, 0.0)
+    # (3.5, 6.06, -45) x (0, 0, -12.12326689) = (-73.467, 42.431, 0)
+    assert model.load_resultant("2")[1] == pytest.approx((-6.06 * 12.12326689, 3.5 * 12.12326689, 0.0))
+
+
+@pytest.mark.parametrize("first, last, value", [(36, 41, "10.00"), (10, 10, "Z")])
+def test_plate_group_offsets_are_refused(first, last, value):
+    # PGRUP 36-41: z offset of every plate in the group (cm); 10: offset generation
+    old = line_of("PGRUP PL1")
+    with pytest.raises(SacsInputError, match="offset"):
+        parse_sacinp(replace_line("PGRUP PL1", put(old, first, last, value)))
+
+
+@pytest.mark.parametrize("fields, factor", [
+    ({(12, 18): "2.0"}, 2.0),  # overall factor
+    ({(33, 39): "2.0"}, 2.0),  # user LOAD factor
+    ({(12, 18): "2.0", (33, 39): "1.5"}, 3.0),  # product
+    ({(19, 25): "3.0", (26, 32): "4.0", (40, 46): "5.0"}, 1.0),  # dead, environment, buoyancy: generated loads only
+    ({}, 1.0),
+])
+def test_seastate_loadcn_factors_scale_the_case(fields, factor):
+    old = line_of("LOADCN   1")
+    new = old
+    for (first, last), value in fields.items():
+        new = put(new, first, last, value)
+    model = parse_sacinp(replace_line("LOADCN   1", new))
+    # three 500 kN joint loads
+    assert model.load_resultant("1")[0] == pytest.approx((0.0, 0.0, -1500.0 * factor))
+    assert model.load_resultant("2")[0][2] == pytest.approx(-0.5 * 24.24653377, abs=1e-7)
+
+
+def test_loadcn_factor_scales_unif_and_moments():
+    new = put(line_of("LOADCN   2"), 12, 18, "2.0")
+    model = parse_sacinp(replace_line("LOADCN   2", new))
+    assert model.load_resultant("2")[0][2] == pytest.approx(-24.24653377, abs=1e-7)
+    new = put(line_of("LOADCN   3"), 33, 39, "-1.0")
+    text = replace_line("LOAD    201       40.00", put(_wind_line_201(), 46, 52, "12.5"))
+    model = parse_sacinp(replace_line("LOADCN   3", new, text))
+    assert model.loads[-3].force_kn == pytest.approx((-40.0, 0.0, 0.0))
+    assert model.loads[-3].moment_knm == pytest.approx((0.0, -12.5, 0.0))
+
+
+@pytest.mark.parametrize("first, last, value, message", [
+    (12, 18, "nan", "finite"), (33, 39, "inf", "finite"), (12, 18, "x", "not a number"),
+    (11, 11, "1", "LOADCN column"), (47, 52, "2.0", "LOADCN field"),
+])
+def test_bad_loadcn_fields_are_refused(first, last, value, message):
+    with pytest.raises(SacsInputError, match=message):
+        parse_sacinp(replace_line("LOADCN   1", put(line_of("LOADCN   1"), first, last, value)))
+
+
+def test_sacs_iv_loadcn_without_ldopt_keeps_11_80_blank():
+    text = replace_line("LDOPT", "")
+    assert parse_sacinp(text).load_resultant("1")[0][2] == pytest.approx(-1500.0)
+    with pytest.raises(SacsInputError, match="SACS IV LOADCN"):
+        parse_sacinp(replace_line("LOADCN   1", put(line_of("LOADCN   1"), 12, 18, "2.0"), text))
+
+
+def test_loadcn_factor_from_numpy_types_in_arithmetic():
+    model = parse_sacinp(replace_line("LOADCN   1", put(line_of("LOADCN   1"), 12, 18, "2.0")))
+    force = np.asarray(model.load_resultant("1")[0], dtype=np.float32)
+    assert force[2] == np.float32(-3000.0)
+    assert model.load_resultant(str(np.int32(1)))[0][2] == pytest.approx(-3000.0)

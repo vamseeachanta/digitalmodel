@@ -195,8 +195,8 @@ The following were not run:
 - SACS itself.
 
 The Bentley column numbers come from the SACS v26 input reference pages
-for these cards: OPTIONS, LDOPT, GRUP, MEMBER, MEMBER OFFSETS, PGRUP, PLATE
-and LOAD UNIF. The JOINT fixity columns 55-60 and the `FIXED` and `PINNED`
+for these cards: OPTIONS, LDOPT, GRUP, MEMBER, MEMBER OFFSETS, PGRUP, PLATE,
+LOAD JOIN, LOAD UNIF, and LOADCN in both its SACS IV and Seastate forms. The JOINT fixity columns 55-60 and the `FIXED` and `PINNED`
 keywords come from the SACS model components page.
 
 ## Continual improvement
