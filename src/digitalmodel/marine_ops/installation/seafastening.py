@@ -22,6 +22,9 @@ Quasi-static rigid-body statics; one cargo on n >= 3 deck supports, SI units.
 * Lashings (``lashing_loads``): the same solver with tension-only axial
   springs; each tension is resolved into its plan and vertical components.
   Stoppers and lashings acting together are not modelled yet (#6734).
+* Capacity (``capacity_check``): utilisation ``u_i = D_i / C_i`` of each
+  demand against a capacity stated by value, with the criterion (code,
+  clause, edition) given by the caller; no capacity or criterion is assumed.
 
 Source status: static equilibrium, the rigid-cap formula and the linear
 spring energy minimum are textbook statics; no standard clause is claimed.
@@ -42,12 +45,14 @@ from digitalmodel.common.validate import (
 )
 
 __all__ = [
+    "CapacityCheck",
     "LASHING_ASSUMPTION",
     "LOAD_SHARING_ASSUMPTION",
     "LashingLoads",
     "STOPPER_ASSUMPTION",
     "StopperLoads",
     "SupportForces",
+    "capacity_check",
     "lashing_loads",
     "stopper_loads",
     "support_forces",
@@ -330,3 +335,49 @@ def lashing_loads(
     tension = _one_way_share(g, k, fx, fy, cog, "lashings")
     forces = tension[:, None] * e
     return LashingLoads(tensions_n=tension, forces_on_cargo_n=forces, vertical_down_n=-forces[:, 2])
+
+
+@dataclass(frozen=True)
+class CapacityCheck:
+    """Utilisation (-) and margin (N) of each element, with the criterion it was checked to."""
+
+    utilisation: np.ndarray
+    margin_n: np.ndarray
+    criterion: str
+
+    @property
+    def governing_index(self) -> int:
+        return int(np.argmax(self.utilisation))
+
+    @property
+    def max_utilisation(self) -> float:
+        return float(self.utilisation.max())
+
+    @property
+    def passes(self) -> bool:
+        return self.max_utilisation <= 1.0
+
+
+def capacity_check(demand_n: object, capacity_n: object, criterion: str) -> CapacityCheck:
+    """Check each seafastening demand against a capacity stated by value.
+
+    Accepted inputs: ``demand_n`` a 1-D array of n >= 1 finite values >= 0
+    (for example ``np.maximum(reactions_n, 0)``, ``uplift_n``, stopper loads
+    or lashing tensions); ``capacity_n`` one finite value > 0 for every
+    element, or n of them (the allowable or design capacity already
+    factored as the criterion requires); ``criterion`` one line of text,
+    not blank, naming the code, clause and edition the capacity comes from.
+
+    ``u_i = D_i / C_i`` and ``margin_i = C_i - D_i``; the check passes when
+    ``max u_i <= 1``.
+    """
+    if not isinstance(criterion, str) or not criterion.strip() or not criterion.isprintable():
+        raise ValueError(f"criterion must be one line of text naming the code, clause and edition, got {criterion!r}")
+    demand = non_negative_values("demand_n", demand_n)
+    if demand.ndim != 1 or demand.size < 1:
+        raise ValueError(f"demand_n must be a 1-D array with n >= 1, got shape {demand.shape}")
+    capacity = non_negative_values("capacity_n", capacity_n)
+    if capacity.shape not in ((), demand.shape) or (capacity <= 0.0).any():
+        raise ValueError(f"capacity_n must be one value > 0 or {demand.size} values > 0, got shape {capacity.shape}")
+    capacity = np.broadcast_to(capacity, demand.shape)
+    return CapacityCheck(utilisation=demand / capacity, margin_n=capacity - demand, criterion=criterion.strip())
