@@ -5,10 +5,11 @@ test_nearest_buoy_selection) is in a module skipped unless RUN_LIVE_METOCEAN=1,
 although it makes no network call, and it accepted any of the nine table ids,
 so a method that returned the farthest buoy also passed.
 
-Each buoy's own position must return that buoy (distance 0). The Gulf point
-(28.0 N, 90.0 W) is nearest to 42040 by great-circle distance (haversine,
-R = 6371.0088 km: 42040 220.6 km, 42001 235.4 km), but the method's planar
-degree distance ranks 42001 first (2.1213 against 2.1633 degrees): issue #6331.
+Each buoy's own position must return that buoy (distance 0), and a point
+off Texas must return Corpus Christi. The method ranks by great-circle
+(haversine) distance; the Gulf point (28.0 N, 90.0 W), where planar degree
+distance and great-circle distance disagree (issue #6331), is covered by
+test_noaa_nearest_buoy_6331.py::test_cos_latitude_case_picks_42040.
 """
 
 import pytest
@@ -36,21 +37,7 @@ def test_a_buoy_position_returns_that_buoy(buoy_id):
 
 
 def test_point_off_texas_returns_corpus_christi():
-    # (26.5 N, 96.0 W): 42020 is 0.81 deg away; the next, 42019, is 1.52 deg
-    # (also nearest by great-circle distance, 82.5 km against 166.6 km).
+    # (26.5 N, 96.0 W): by great-circle distance (R = 6371.0088 km) 42020 is
+    # 82.5 km away and the next, 42019, 166.6 km.
     assert NOAAClient()._find_nearest_buoy({"lat": 26.5, "lon": -96.0}) == "42020"
 
-
-class PlanarNearestBuoy(Exception):
-    """The known #6331 result: 42001, the planar-degree nearest buoy."""
-
-
-@pytest.mark.xfail(strict=True, raises=PlanarNearestBuoy, reason="planar degree distance, issue #6331")
-def test_gulf_point_returns_the_great_circle_nearest_buoy():
-    # Only the known wrong answer 42001 is an expected failure. Any other
-    # exception, or any other buoy id, fails the test; 42040 makes the
-    # strict marker fail as an unexpected pass once #6331 is fixed.
-    result = NOAAClient()._find_nearest_buoy({"lat": 28.0, "lon": -90.0})
-    if result == "42001":
-        raise PlanarNearestBuoy(result)
-    assert result == "42040"
