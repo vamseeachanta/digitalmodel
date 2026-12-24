@@ -166,6 +166,31 @@ def test_invalid_envelope_is_checked_without_plotter(
     plotter.use.assert_not_called()
 
 
+@pytest.mark.parametrize("selection", ["none", "two_vessels"])
+def test_empty_or_mixed_selection_is_rejected_without_plotter(
+    monkeypatch, envelopes, tmp_path, selection
+):
+    """S09: an empty selection drew an empty figure with a blank vessel title,
+    and two vessels were titled with whichever came last."""
+    missing = ModuleNotFoundError("No module named 'matplotlib'", name="matplotlib")
+    plotter, imports = inject_plotter(
+        monkeypatch, import_name="matplotlib", error=missing
+    )
+    if selection == "none":
+        results, message = {}, "at least one envelope"
+    else:
+        other = replace(envelopes["synthetic"], vessel="other", operation="other")
+        results, message = {**envelopes, "other": other}, "mix vessels"
+    output = tmp_path / "invalid.png"
+
+    with pytest.raises(ValueError, match=message):
+        plot_envelopes(results, output)
+
+    assert not imports
+    plotter.use.assert_not_called()
+    assert not output.exists()
+
+
 @pytest.fixture
 def pyplot():
     """Use real Agg rendering and preserve figures belonging to other callers."""

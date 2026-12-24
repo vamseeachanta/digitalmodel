@@ -76,6 +76,8 @@ _DEFAULT_T_REF = 25.0
 # verified against the 2011 edition, #2165). Used only when t > t_ref.
 _THICKNESS_EXPONENT = {name: p.k for name, p in _c203.BILINEAR.items()}
 _DEFAULT_K = 0.25
+# Below this many allowable cycles the result carries a note (#6186).
+_LOW_CYCLE_CAP_CYCLES = 1e5
 
 
 @dataclass
@@ -157,6 +159,8 @@ def weld_fatigue_quickcheck(
     Returns
     -------
     WeldFatigueResult
+        ``notes`` warns when an occupied bin has fewer than 1e5 allowable
+        cycles, where the C203 low-cycle cap is not applied.
 
     Raises
     ------
@@ -232,6 +236,20 @@ def weld_fatigue_quickcheck(
     occupied = block["cycles"] > 0
     if (block.loc[occupied, "allowable_cycles"] < 10_000).any():
         raise ValueError("low-cycle fatigue outside S-N screen (fewer than 10,000 allowable cycles)")
+    # Same warning as the MCP sn_fatigue_life tool (#6186). The C203 low-cycle
+    # cap (Sec. 2.4.4, 2011) is not modelled below 1e5 cycles.
+    if (block.loc[occupied, "allowable_cycles"] < _LOW_CYCLE_CAP_CYCLES).any():
+        notes.append(
+            "A stress range gives fewer than 1e5 allowable cycles. The low-cycle "
+            "cap of DNV-RP-C203 in that range is not applied, so its damage may "
+            "be understated."
+        )
+        if weld_class.upper() in ("B1", "B2") and environment == "free_corrosion":
+            notes.append(
+                "B1 and B2 below 1e5 cycles: the published curves cross (m = 3 "
+                "free corrosion, m = 4 in air and with CP), so free corrosion can "
+                "give more life than CP or air here."
+            )
     block_damage = float(block.attrs["total_damage"])
 
     # --- extrapolate to design life -----------------------------------
@@ -367,6 +385,63 @@ def result_to_html(result: WeldFatigueResult) -> str:
  S-N class parameters: DNV-RP-C203 Table 2-1 (air) / Table 2-2
  (seawater with cathodic protection). N = a·S<sup>-m</sup>.</p>
 </body></html>"""
+
+
+def result_to_dict(result: WeldFatigueResult) -> dict:
+    """Return the result as plain JSON-ready values, with one record per bin."""
+    payload = {
+        key: getattr(result, key)
+        for key in (
+            "weld_class",
+            "environment",
+            "standard",
+            "thickness_mm",
+            "t_ref_mm",
+            "thickness_exponent",
+            "design_life_years",
+            "block_years",
+            "total_damage",
+            "allowable_damage",
+            "life_factor",
+            "pass_fail",
+        )
+    }
+    payload["bins"] = result.bins.to_dict(orient="records")
+    payload["notes"] = list(result.notes)
+    return payload
+
+
+def router(cfg: dict) -> dict:
+    """Engine arm for the ``weld_fatigue`` basename (#818).
+
+    Runs :func:`run_from_config` on ``cfg["weld_fatigue"]`` and writes
+    ``weld_fatigue_summary.json``, ``weld_fatigue_result.csv`` and
+    ``weld_fatigue_result.html`` to ``<result folder>/weld_fatigue``. The result
+    goes back in ``cfg["weld_fatigue"]["result"]``.
+    """
+    import json
+    import pathlib
+
+    settings = cfg["weld_fatigue"]
+    result = run_from_config({"weld_fatigue": settings})
+
+    analysis = cfg.get("Analysis") or {}
+    if analysis.get("result_folder"):
+        base = pathlib.Path(analysis["result_folder"])
+    else:
+        base = pathlib.Path(cfg.get("_config_dir_path") or pathlib.Path.cwd()) / "results"
+    out_dir = base / "weld_fatigue"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    payload = result_to_dict(result)
+    summary_path = out_dir / "weld_fatigue_summary.json"
+    summary_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    (out_dir / "weld_fatigue_result.csv").write_text(result_to_csv(result), encoding="utf-8")
+    (out_dir / "weld_fatigue_result.html").write_text(result_to_html(result), encoding="utf-8")
+
+    cfg["weld_fatigue"] = {**settings, "result": payload, "summary_json": str(summary_path)}
+    cfg["screening_status"] = "pass" if result.passed else "fail"
+    return cfg
 
 
 def main(argv: Sequence[str] | None = None) -> int:
