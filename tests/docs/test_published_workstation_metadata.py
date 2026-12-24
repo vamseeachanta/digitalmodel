@@ -56,9 +56,11 @@ HISTORICAL_EXCEPTIONS = (
 )
 HISTORICAL_FOLDER = ROOT / "docs/reports/2026-10-09-compute-program"
 HISTORICAL_PATHS = frozenset(HISTORICAL_FOLDER / name for name in HISTORICAL_EXCEPTIONS)
-# A whole filename: not joined to a name character before or after it.
+# A whole filename: not joined to a name character before or after it. A dot
+# may follow only as punctuation (end of sentence, ellipsis), never as the start
+# of a further extension such as ".bak", ".md" or ".2027-01-02" (review s1).
 HISTORICAL_NAME_PATTERNS = tuple(
-    re.compile(r"(?<![a-z0-9_.-])" + re.escape(name) + r"(?![a-z0-9_-])")
+    re.compile(r"(?<![a-z0-9_.-])" + re.escape(name) + r"(?![a-z0-9_-]|\.[a-z0-9_])")
     for name in HISTORICAL_EXCEPTIONS
 )
 
@@ -214,8 +216,14 @@ def test_historical_exception_covers_only_the_exact_report_filename(tmp_path):
     ("docs/README.md", "see the 2027-{name} page"),
     ("docs/README.md", "see the {name}x page"),
     ("docs/README.md", "see {name_upper}_old"),
+    ("docs/README.md", "see the {name}.bak file"),
+    ("docs/README.md", "see {name}.sha256"),
+    ("docs/README.md", "[x]({name}.md)"),
+    ("docs/README.md", "{name}.2027-01-02"),
 ), ids=("prefixed-filename", "copy-in-other-folder", "same-folder-outside-repo",
-        "prefixed-name-in-text", "suffixed-name-in-text", "upper-case-suffixed-name"))
+        "prefixed-name-in-text", "suffixed-name-in-text", "upper-case-suffixed-name",
+        "second-extension-bak", "second-extension-sha256", "second-extension-link",
+        "dated-suffix"))
 def test_historical_exception_rejects_a_prefixed_name_or_a_copy(tmp_path, relative, body):
     name = HISTORICAL_EXCEPTIONS[0]
     page = tmp_path / relative.format(name=name)
@@ -227,8 +235,9 @@ def test_historical_exception_rejects_a_prefixed_name_or_a_copy(tmp_path, relati
 
 @pytest.mark.parametrize("text", (
     "/{name}", "`{name}`", '("{name}", "title")', "{name}", "{name}.", "{upper}",
+    "see {name}...", "{name}#top", "{name}?v=2",
 ), ids=("after-slash", "backticks", "call-argument", "whole-file", "end-of-sentence",
-        "upper-case"))
+        "upper-case", "ellipsis", "anchor", "query"))
 def test_historical_exception_accepts_the_whole_filename(tmp_path, text):
     name = HISTORICAL_EXCEPTIONS[0]
     (tmp_path / "README.md").write_text(text.format(name=name, upper=name.upper()),
