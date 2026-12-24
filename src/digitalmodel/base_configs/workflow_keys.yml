@@ -284,6 +284,7 @@ _read_by_code:
 - mooring_fatigue
 - mooring_mbl
 - mooring_mbl_design
+- mooring_tension_iteration
 - motion_forecast
 - mud_density_kg_m3
 - mudmat_bearing_capacity
@@ -458,6 +459,7 @@ _read_by_code:
 - water_depth
 - weather_window
 - weld_class
+- weld_fatigue
 - well
 - well_access
 - well_bore_design

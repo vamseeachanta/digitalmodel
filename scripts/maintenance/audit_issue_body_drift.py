@@ -50,11 +50,23 @@ def title_tokens(title: str) -> set[str]:
     return {t for t in re.split(r"[^a-z0-9]+", title.lower()) if len(t) > 2}
 
 
-def classify(issue: dict) -> dict | None:
-    """Return a drift record if the issue body looks machine-overwritten."""
+def issue_repo(issue: dict) -> str:
+    """Return `owner/name` of the repo the issue lives in now ('' if unknown)."""
+    url = issue.get("repository_url") or ""
+    return url.split("/repos/", 1)[-1] if "/repos/" in url else ""
+
+
+def classify(issue: dict, repo: str | None = None) -> dict | None:
+    """Return a drift record if the issue body looks machine-overwritten.
+
+    `repo` is the repo that was asked for. GitHub follows a transferred issue
+    to its new repo (digitalmodel#18 -> assethold#81), so a record whose own
+    repo differs gets a `transferred:<owner/name>` flag.
+    """
     body = issue.get("body") or ""
     title = issue.get("title") or ""
     num = issue.get("number")
+    actual_repo = issue_repo(issue)
 
     m = WRK_HEADER.match(body.strip())
     if not m:
@@ -75,6 +87,8 @@ def classify(issue: dict) -> dict | None:
     foreign = [r for r in FOREIGN_REPOS if r in body.lower()]
     if foreign:
         flags.append("foreign-repo:" + ",".join(foreign))
+    if repo and actual_repo and actual_repo.lower() != repo.lower():
+        flags.append("transferred:" + actual_repo)
 
     # Confidence: header alone is weak; header+metadata+mismatch is strong.
     strong = "template-metadata" in flags and (
@@ -82,6 +96,7 @@ def classify(issue: dict) -> dict | None:
     )
     return {
         "issue": num,
+        "repo": actual_repo,
         "title": title,
         "stamped_wrk": wrk_id,
         "template_title": tmpl_title,
@@ -124,7 +139,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     issues = iter_issues(args.repo, args)
-    drift = [d for d in (classify(it) for it in issues) if d]
+    drift = [d for d in (classify(it, args.repo) for it in issues) if d]
 
     if args.json:
         print(json.dumps(drift, indent=2))
@@ -134,7 +149,8 @@ def main(argv=None) -> int:
         else:
             print(f"DRIFT: {len(drift)} issue(s) with machine-overwritten bodies:\n")
             for d in drift:
-                print(f"  #{d['issue']} [{d['confidence']}] {d['title']!r}")
+                where = "" if d["repo"].lower() == args.repo.lower() else d["repo"]
+                print(f"  {where}#{d['issue']} [{d['confidence']}] {d['title']!r}")
                 print(f"      stamped {d['stamped_wrk']} ('{d['template_title']}')")
                 print(f"      flags: {', '.join(d['flags'])}")
     return 1 if drift else 0
