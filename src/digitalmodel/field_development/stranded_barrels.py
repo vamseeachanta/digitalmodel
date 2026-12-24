@@ -1,0 +1,129 @@
+# ABOUTME: Stranded/deferred barrels aggregate across fields as a low/high range (#894).
+"""Aggregate stranded and deferred barrels across a set of fields.
+
+For each field the stranded volume is the recovery gap times the oil in place::
+
+    stranded = max(analog_recovery - observed_recovery, 0) * OOIP
+
+computed once with the low analog recovery and once with the high one, so the
+result is a range, never a point. A field whose observed recovery already
+reaches the analog strands nothing (the gap is not allowed to go negative and
+offset other fields).
+
+``deferred_mmbbl`` holds production deferred by interventions not performed
+(for example, from a rig-supply shortfall). It is reported apart from the
+recovery gap and is not added to it, because the gap may already include it.
+
+Value is stranded volume times a gross price range (no royalty, cost or
+discounting): low volume at the low price, high volume at the high price.
+
+Accepted domain: OOIP finite and > 0 (MMbbl); each recovery a fraction in
+[0, 1] with analog low <= analog high; deferred volume finite and >= 0
+(MMbbl); prices finite and >= 0 (USD/bbl) with low <= high. Booleans, None,
+NaN, text, complex, time and masked values are refused for every input.
+
+Inputs are the caller's; this module holds no field data.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+from digitalmodel.common.validate import in_range, non_negative, positive
+
+_REQUIRED = ("name", "ooip_mmbbl", "observed_recovery",
+             "analog_recovery_low", "analog_recovery_high")
+
+
+@dataclass(frozen=True)
+class FieldRecovery:
+    """One field's oil in place, observed recovery and analog recovery range."""
+
+    name: str
+    ooip_mmbbl: float
+    observed_recovery: float
+    analog_recovery_low: float
+    analog_recovery_high: float
+    deferred_mmbbl: float = 0.0
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError(f"name must be non-empty text, got {self.name!r}")
+        set_ = lambda k, v: object.__setattr__(self, k, v)  # noqa: E731
+        set_("ooip_mmbbl", positive("ooip_mmbbl", self.ooip_mmbbl))
+        for key in ("observed_recovery", "analog_recovery_low", "analog_recovery_high"):
+            set_(key, in_range(key, getattr(self, key), 0.0, 1.0))
+        set_("deferred_mmbbl", non_negative("deferred_mmbbl", self.deferred_mmbbl))
+        if self.analog_recovery_low > self.analog_recovery_high:
+            raise ValueError(
+                f"{self.name}: analog_recovery_low {self.analog_recovery_low} "
+                f"exceeds analog_recovery_high {self.analog_recovery_high}"
+            )
+
+    def stranded_range_mmbbl(self) -> tuple[float, float]:
+        """Return (low, high) stranded volume in MMbbl."""
+        gap = lambda r: max(r - self.observed_recovery, 0.0) * self.ooip_mmbbl  # noqa: E731
+        return gap(self.analog_recovery_low), gap(self.analog_recovery_high)
+
+
+@dataclass(frozen=True)
+class StrandedBarrels:
+    """Aggregate range; volumes in MMbbl, values in billion USD."""
+
+    stranded_low_mmbbl: float
+    stranded_high_mmbbl: float
+    deferred_mmbbl: float
+    value_low_busd: float
+    value_high_busd: float
+    per_field: dict[str, tuple[float, float]]
+
+
+def aggregate_stranded_barrels(
+    fields, price_low_usd_per_bbl, price_high_usd_per_bbl
+) -> StrandedBarrels:
+    """Sum the stranded range over ``fields`` and value it at a price range."""
+    p_low = non_negative("price_low_usd_per_bbl", price_low_usd_per_bbl)
+    p_high = non_negative("price_high_usd_per_bbl", price_high_usd_per_bbl)
+    if p_low > p_high:
+        raise ValueError(f"price_low_usd_per_bbl {p_low} exceeds price_high_usd_per_bbl {p_high}")
+    fields = list(fields)
+    if not fields:
+        raise ValueError("fields must hold at least one FieldRecovery")
+    per_field: dict[str, tuple[float, float]] = {}
+    for f in fields:
+        if not isinstance(f, FieldRecovery):
+            raise TypeError(f"fields must hold FieldRecovery items, got {type(f).__name__}")
+        if f.name in per_field:
+            raise ValueError(f"duplicate field name {f.name!r}")
+        per_field[f.name] = f.stranded_range_mmbbl()
+    low = sum(v[0] for v in per_field.values())
+    high = sum(v[1] for v in per_field.values())
+    # MMbbl * USD/bbl = 1e6 USD; / 1e3 gives billion USD.
+    return StrandedBarrels(
+        stranded_low_mmbbl=low,
+        stranded_high_mmbbl=high,
+        deferred_mmbbl=sum(f.deferred_mmbbl for f in fields),
+        value_low_busd=low * p_low / 1e3,
+        value_high_busd=high * p_high / 1e3,
+        per_field=per_field,
+    )
+
+
+def load_field_recoveries(path: str | Path) -> list[FieldRecovery]:
+    """Read a YAML file with a ``fields`` list of FieldRecovery mappings."""
+    with open(path, encoding="utf-8") as fh:
+        data = yaml.safe_load(fh)
+    if not isinstance(data, dict) or not isinstance(data.get("fields"), list):
+        raise ValueError(f"{path}: expected a top-level 'fields' list")
+    out = []
+    for i, row in enumerate(data["fields"]):
+        if not isinstance(row, dict):
+            raise ValueError(f"{path}: fields[{i}] must be a mapping")
+        missing = [k for k in _REQUIRED if k not in row]
+        if missing:
+            raise ValueError(f"{path}: fields[{i}] lacks {', '.join(missing)}")
+        out.append(FieldRecovery(**row))
+    return out
