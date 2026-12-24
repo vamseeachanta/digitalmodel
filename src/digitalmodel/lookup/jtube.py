@@ -44,7 +44,10 @@ of the module's closed form, for the cross-check in the build script and tests.
 from __future__ import annotations
 
 import math
+import numbers
 from typing import Mapping, Optional, Sequence
+
+import numpy as np
 
 from digitalmodel.lookup.invariants import Monotone, NoNaN, RowRule
 from digitalmodel.lookup.table import LookupResult, Table, lookup, sweep
@@ -130,8 +133,13 @@ COMPRESSION = "requires compression"
 
 
 def _f(name: str, x) -> float:
-    """Plain finite float of an input (NumPy scalars included); bool, NaN, inf refused."""
-    if isinstance(x, bool):
+    """Plain finite float of a real input (NumPy real scalars included).
+
+    The rule of the wrapped module (``isinstance(value, bool) or not
+    isinstance(value, numbers.Real)``) plus timedelta: bool, NumPy bool, 0-d
+    arrays, text, complex, Decimal, None, timedelta, NaN and inf are refused.
+    """
+    if isinstance(x, (bool, np.timedelta64)) or not isinstance(x, numbers.Real):
         raise ValueError(f"{name} must be a real number, got {x!r}")
     v = float(x)
     if not math.isfinite(v):
@@ -402,8 +410,9 @@ def lookup_tension(table: Table, outputs: Optional[Sequence[str]] = None,
                    **point: float) -> LookupResult:
     """:func:`digitalmodel.lookup.lookup` that names every axis and refuses bad inputs.
 
-    Inputs must be real finite numbers (NumPy scalars accepted; bool, NaN and
-    infinity refused). Arguments that are not axes of the table raise
+    Inputs must be real finite numbers (``numbers.Real``; NumPy integer and
+    float scalars accepted). ``ValueError`` for bool, NumPy bool, 0-d arrays,
+    text, complex, Decimal, None, timedelta, NaN and infinity. Arguments that are not axes of the table raise
     ``TypeError``. Outputs default to the numeric tension and contact columns;
     one name may be given as a string, and a repeated name raises ``ValueError``.
 

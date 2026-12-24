@@ -7,6 +7,7 @@ docs/lookup/jtube/README.md. The Deckhand cells are outputs of the MCP tool
 
 from __future__ import annotations
 
+import decimal
 import json
 import math
 import random
@@ -194,12 +195,28 @@ def test_numpy_scalars_give_the_float_result():
     assert c["top_tension_kn"] == pytest.approx(298.2050807568877, rel=1e-12, abs=0)
 
 
-@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, np.float64("nan"), True])
+_NOT_REAL = [np.True_, np.False_, np.array(True), "0.5", np.complex128(0.5 + 1j), 0.5 + 0j,
+             np.timedelta64(1), decimal.Decimal("0.5"), None]
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, np.float64("nan"), True]
+                         + _NOT_REAL)
 def test_cells_refuse_non_finite_and_bool(bad):
     with pytest.raises(ValueError):
         jt.jtube_cell(90.0, 10.0, bad, 1.0, 10.0, 1.0)
     with pytest.raises(ValueError):
         jt.itube_cell(60.0, 0.25, 1.0, 10.0, bad)
+
+
+def test_cells_accept_numpy_reals_with_the_plain_float_value():
+    J = dict(bend_angle_deg=60.0, bend_radius_m=10.0, mu=0.25, w_kn_m=1.0, tube_length_m=50.0,
+             back_tension_kn=100.0)
+    half = jt.jtube_cell(**dict(J, mu=np.float32(0.5)))["top_tension_kn"]
+    one = jt.jtube_cell(**dict(J, mu=np.int32(1)))["top_tension_kn"]
+    assert half == jt.jtube_cell(**dict(J, mu=0.5))["top_tension_kn"]
+    assert one == jt.jtube_cell(**dict(J, mu=1.0))["top_tension_kn"]
+    assert half == pytest.approx(226.33312895, abs=1e-8)
+    assert one == pytest.approx(339.21366036, abs=1e-8)
 
 
 def test_zero_and_out_of_range_inputs():
@@ -227,7 +244,7 @@ def test_lookup_tension_checks_its_point(small):
     assert node.values["top_tension_kn"] == _row(
         t, dict(inclination_deg=45.0, mu=0.25, w_kn_m=1.0, tube_length_m=1000.0,
                 back_tension_kn=100.0))["top_tension_kn"]
-    for bad in (math.nan, math.inf, True):
+    for bad in (math.nan, math.inf, True, *_NOT_REAL):
         with pytest.raises(ValueError):
             jt.lookup_tension(t, inclination_deg=bad, mu=0.25, w_kn_m=1, tube_length_m=10,
                               back_tension_kn=1)
