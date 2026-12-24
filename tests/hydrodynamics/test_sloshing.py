@@ -108,3 +108,65 @@ def test_input_validation():
         s.screen_tank(geometry="rectangular", fill_depth=20.0)  # missing length
     with pytest.raises(ValueError):
         s.screen_tank(geometry="spherical", fill_depth=20.0, diameter=10.0)
+
+
+# --- #6298: non-finite sizes and g, and omega^2 underflow, are refused -----------
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"width": math.nan, "height": 4.0},
+        {"width": 4.0, "height": math.nan},
+        {"width": math.inf, "height": 4.0},
+        {"width": 4.0, "height": math.inf},
+        {"width": True, "height": 4.0},
+        {"width": 4.0, "height": 4.0, "g": math.nan},
+        {"width": 4.0, "height": 4.0, "g": math.inf},
+        {"width": 4.0, "height": 4.0, "g": 0.0},
+        {"width": 4.0, "height": 4.0, "g": -1.0},
+    ],
+)
+def test_oval_refuses_nonfinite_or_nonpositive_sizes_and_g(kwargs):
+    # Before #6298 these returned [nan], a period for a bool, or a math domain error.
+    with pytest.raises(ValueError, match="must be a finite positive number"):
+        s.oval_tank_periods(fill_fraction=0.5, n_modes=1, **kwargs)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        (math.inf, 0.5, 1),
+        (math.nan, 0.5, 1),
+        (True, 0.5, 1),
+        (4.0, 0.5, 1, math.nan),
+        (4.0, 0.5, 1, -1.0),
+    ],
+)
+def test_horizontal_cylinder_refuses_bad_diameter_and_g(args):
+    with pytest.raises(ValueError, match="must be a finite positive number"):
+        s.horizontal_cylinder_periods(*args)
+
+
+def test_rectangular_omega_sq_underflow_is_value_error():
+    # A finite 1e200 m length makes omega^2 underflow to 0; before #6298 this
+    # raised ZeroDivisionError.
+    with pytest.raises(ValueError, match="omega"):
+        s.rectangular_tank_periods(1e200, 5.0, n_modes=1)
+
+
+def test_oval_omega_sq_underflow_is_value_error():
+    # width 1e300 m, height 1 m: k ~ 3e-300 and k*h_eq ~ 2e-300, so omega^2
+    # underflows to 0; before #6298 this raised ZeroDivisionError.
+    with pytest.raises(ValueError, match="omega"):
+        s.oval_tank_periods(width=1e300, height=1.0, fill_fraction=0.5, n_modes=1)
+
+
+def test_ordinary_periods_unchanged_by_guard():
+    # The guard changes only refused inputs: the McIver half-fill case and the
+    # rectangular closed form keep their values.
+    T = s.horizontal_cylinder_periods(diameter=40.0, fill_fraction=0.5, n_modes=1)[0]
+    assert T == pytest.approx(7.795, abs=2e-3)
+    k = math.pi / 10.0
+    expected = 2.0 * math.pi / math.sqrt(s.G_STD * k * math.tanh(k * 5.0))
+    assert s.rectangular_tank_periods(10.0, 5.0, n_modes=1)[0] == expected
