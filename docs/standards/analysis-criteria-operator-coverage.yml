@@ -104,7 +104,7 @@ rows:
     follow_up: 6998
   - module: src/digitalmodel/ansys/results_extractor.py
     line: 57
-    operator: "Criterion(operator=absolute_residual, comparator=<=).evaluate(force value, 0), limit |criterion|"
+    operator: "Criterion(operator=absolute_residual, comparator=<=).evaluate(force value, zero origin), limit |criterion| as printed by the solver"
     class: shared-operator
   - module: src/digitalmodel/ansys/fatigue_postprocessor.py
     line: 444
