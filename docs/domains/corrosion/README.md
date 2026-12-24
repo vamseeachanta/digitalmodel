@@ -1,6 +1,7 @@
 # Corrosion allowance and remaining life (#5003, corrosion phase)
 
 Code: `src/digitalmodel/corrosion_allowance/`. Tests: `tests/corrosion_allowance/`.
+[Module report](../../reports/modules/corrosion_allowance/index.html): public API, worked example, design-life sweep and code-review findings.
 This phase runs parallel to the current phase (`docs/domains/current/README.md`):
 one reference case, each code's basis, the spread across codes, the step that
 causes it, and a lookup table.

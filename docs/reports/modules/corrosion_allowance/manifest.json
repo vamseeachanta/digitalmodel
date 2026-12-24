@@ -1,0 +1,25 @@
+{
+  "artifacts": {
+    "README.md": "6db13a4d0a89f7b0135289a05f47bd020943ba9296306a38ea8eb46a08631606",
+    "changes.json": "881f831ce61ab53ca370cacec82fc82f8218c79dc4b334e7e3fef4f3f5d01b0a",
+    "index.html": "b440767f464d327a16e4f405558d9034ecfc3d5ef3d40433e40bff96ca1ef902",
+    "results.json": "7bc9272f892ecbedd9d8c740e25e6f8c987e0f5d226ebde09a187a3a0ebe0e17"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "docs/domains/corrosion/README.md": "b42e3b0d88e5c0396192abb60865ebab41c3334e2cfffa5bc05f87314bccdbdb",
+    "scripts/reports/build_corrosion_allowance_module_report.py": "b340806eacf340192bed4c1978d0287fe656a564a7130918d7e6f5ad07ddb9a1",
+    "src/digitalmodel/asset_integrity/inspection_planning.py": "e734443ed925b8eb3b3d9b53df65fe6e15cce829a1c40ff22043baa2fbb3c4e3",
+    "src/digitalmodel/corrosion_allowance/__init__.py": "f6ed43e45078340c040d21a7a81592157313da16ec5dc4572c7a9650460f7206",
+    "src/digitalmodel/corrosion_allowance/allowance.py": "861a72cf8cf353a33f16f571ca17d38e94ee5b6f1c7b485401dfd0f214d06218",
+    "src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml": "a6611200d2b4afaf698909a1b6279316feeb76ce4b7d360b2261ea284f4fa70f",
+    "src/digitalmodel/corrosion_allowance/lookup.py": "8992f59bdf408a46c9cf4f649c76bd1aa87ed67a681d7a1263ae20349a378e78",
+    "src/digitalmodel/corrosion_allowance/remaining_life.py": "ab9220fe999612688d515c11f7025d9c525a71b5d8bdc93f925af819b15e7765",
+    "src/digitalmodel/corrosion_allowance/sources.py": "6feb71f51f43f0ed49724babcf3773c225d453f368766dd2e1981202514716d3",
+    "tests/corrosion_allowance/test_corrosion_allowance.py": "bba808ada068046371e06dcd28626ed4599e2edef22eeb1a43bd366b5151158d",
+    "tests/reporting/test_corrosion_allowance_module_report.py": "66c673b10a19bb4c8ac84e9e4519c3ec55042978523a0d8f0ded52edceb752e7"
+  }
+}

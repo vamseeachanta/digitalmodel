@@ -506,6 +506,14 @@ docs/reports/*
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
 
+# corrosion_allowance module report (#7122)
+!/docs/reports/modules/corrosion_allowance/
+/docs/reports/modules/corrosion_allowance/*
+!/docs/reports/modules/corrosion_allowance/README.md
+!/docs/reports/modules/corrosion_allowance/index.html
+!/docs/reports/modules/corrosion_allowance/changes.json
+!/docs/reports/modules/corrosion_allowance/results.json
+!/docs/reports/modules/corrosion_allowance/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -928,6 +936,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_corrosion_allowance_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py

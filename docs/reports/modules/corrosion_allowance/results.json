@@ -1,0 +1,936 @@
+{
+  "inputs": {
+    "api570": {
+      "t_actual_mm": 11.5,
+      "t_previous_mm": 12.7,
+      "t_required_mm": 8.0,
+      "years_between": 6.0
+    },
+    "b314": {
+      "outer_diameter_mm": 323.9,
+      "p_internal_mpa": 10.0,
+      "smys_mpa": 448.0,
+      "weld_joint_factor": 1.0
+    },
+    "design_life_yr": 25.0,
+    "sweep_life_yr": [
+      0.0,
+      10.0,
+      15.0,
+      17.5,
+      20.0,
+      25.0,
+      30.0,
+      40.0
+    ],
+    "wall_mm": 12.7
+  },
+  "life_sweep": [
+    {
+      "design_life_yr": 0.0,
+      "rows": [
+        {
+          "above_norsok_max": false,
+          "allowance_mm": 3.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-F101",
+          "governs": "code minimum",
+          "key": "f101.ca.riser_splash_min",
+          "rate_mm_per_yr": null,
+          "service": "riser",
+          "wall_after_mm": 9.7,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 5.0,
+          "clause_status": "confirmed",
+          "coating": "thin",
+          "code": "NORSOK M-001",
+          "governs": "code minimum",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": null,
+          "clause_status": "confirmed",
+          "coating": "thick",
+          "code": "NORSOK M-001",
+          "governs": "not held",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 0.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_low",
+          "rate_mm_per_yr": 0.3,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 0.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_high",
+          "rate_mm_per_yr": 0.5,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 0.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.chain.rate_splash",
+          "rate_mm_per_yr": 0.4,
+          "service": "mooring_chain",
+          "wall_after_mm": null,
+          "zone": "splash"
+        }
+      ],
+      "summary": {
+        "j101_high_over_low": null,
+        "norsok_thin_over_thick": null,
+        "splash_max_mm": 5.0,
+        "splash_min_mm": 0.0,
+        "splash_ratio": null
+      }
+    },
+    {
+      "design_life_yr": 10.0,
+      "rows": [
+        {
+          "above_norsok_max": false,
+          "allowance_mm": 3.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-F101",
+          "governs": "code minimum",
+          "key": "f101.ca.riser_splash_min",
+          "rate_mm_per_yr": null,
+          "service": "riser",
+          "wall_after_mm": 9.7,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 5.0,
+          "clause_status": "confirmed",
+          "coating": "thin",
+          "code": "NORSOK M-001",
+          "governs": "code minimum",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": null,
+          "clause_status": "confirmed",
+          "coating": "thick",
+          "code": "NORSOK M-001",
+          "governs": "not held",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 3.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_low",
+          "rate_mm_per_yr": 0.3,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 5.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_high",
+          "rate_mm_per_yr": 0.5,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 4.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.chain.rate_splash",
+          "rate_mm_per_yr": 0.4,
+          "service": "mooring_chain",
+          "wall_after_mm": null,
+          "zone": "splash"
+        }
+      ],
+      "summary": {
+        "j101_high_over_low": 1.6666666666666667,
+        "norsok_thin_over_thick": null,
+        "splash_max_mm": 5.0,
+        "splash_min_mm": 3.0,
+        "splash_ratio": 1.6666666666666667
+      }
+    },
+    {
+      "design_life_yr": 15.0,
+      "rows": [
+        {
+          "above_norsok_max": false,
+          "allowance_mm": 3.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-F101",
+          "governs": "code minimum",
+          "key": "f101.ca.riser_splash_min",
+          "rate_mm_per_yr": null,
+          "service": "riser",
+          "wall_after_mm": 9.7,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 5.0,
+          "clause_status": "confirmed",
+          "coating": "thin",
+          "code": "NORSOK M-001",
+          "governs": "code minimum",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": null,
+          "clause_status": "confirmed",
+          "coating": "thick",
+          "code": "NORSOK M-001",
+          "governs": "not held",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 4.5,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_low",
+          "rate_mm_per_yr": 0.3,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 7.5,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_high",
+          "rate_mm_per_yr": 0.5,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 6.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.chain.rate_splash",
+          "rate_mm_per_yr": 0.4,
+          "service": "mooring_chain",
+          "wall_after_mm": null,
+          "zone": "splash"
+        }
+      ],
+      "summary": {
+        "j101_high_over_low": 1.6666666666666667,
+        "norsok_thin_over_thick": null,
+        "splash_max_mm": 7.5,
+        "splash_min_mm": 3.0,
+        "splash_ratio": 2.5
+      }
+    },
+    {
+      "design_life_yr": 17.5,
+      "rows": [
+        {
+          "above_norsok_max": false,
+          "allowance_mm": 3.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-F101",
+          "governs": "code minimum",
+          "key": "f101.ca.riser_splash_min",
+          "rate_mm_per_yr": null,
+          "service": "riser",
+          "wall_after_mm": 9.7,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 5.0,
+          "clause_status": "confirmed",
+          "coating": "thin",
+          "code": "NORSOK M-001",
+          "governs": "code minimum",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": null,
+          "clause_status": "confirmed",
+          "coating": "thick",
+          "code": "NORSOK M-001",
+          "governs": "not held",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 5.25,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_low",
+          "rate_mm_per_yr": 0.3,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 8.75,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_high",
+          "rate_mm_per_yr": 0.5,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 7.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.chain.rate_splash",
+          "rate_mm_per_yr": 0.4,
+          "service": "mooring_chain",
+          "wall_after_mm": null,
+          "zone": "splash"
+        }
+      ],
+      "summary": {
+        "j101_high_over_low": 1.6666666666666667,
+        "norsok_thin_over_thick": null,
+        "splash_max_mm": 8.75,
+        "splash_min_mm": 3.0,
+        "splash_ratio": 2.9166666666666665
+      }
+    },
+    {
+      "design_life_yr": 20.0,
+      "rows": [
+        {
+          "above_norsok_max": false,
+          "allowance_mm": 3.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-F101",
+          "governs": "code minimum",
+          "key": "f101.ca.riser_splash_min",
+          "rate_mm_per_yr": null,
+          "service": "riser",
+          "wall_after_mm": 9.7,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 6.0,
+          "clause_status": "confirmed",
+          "coating": "thin",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 4.0,
+          "clause_status": "confirmed",
+          "coating": "thick",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 6.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_low",
+          "rate_mm_per_yr": 0.3,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 10.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_high",
+          "rate_mm_per_yr": 0.5,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 8.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.chain.rate_splash",
+          "rate_mm_per_yr": 0.4,
+          "service": "mooring_chain",
+          "wall_after_mm": null,
+          "zone": "splash"
+        }
+      ],
+      "summary": {
+        "j101_high_over_low": 1.6666666666666667,
+        "norsok_thin_over_thick": 1.5,
+        "splash_max_mm": 10.0,
+        "splash_min_mm": 3.0,
+        "splash_ratio": 3.3333333333333335
+      }
+    },
+    {
+      "design_life_yr": 25.0,
+      "rows": [
+        {
+          "above_norsok_max": false,
+          "allowance_mm": 3.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-F101",
+          "governs": "code minimum",
+          "key": "f101.ca.riser_splash_min",
+          "rate_mm_per_yr": null,
+          "service": "riser",
+          "wall_after_mm": 9.7,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 8.0,
+          "clause_status": "confirmed",
+          "coating": "thin",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 6.0,
+          "clause_status": "confirmed",
+          "coating": "thick",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 7.5,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_low",
+          "rate_mm_per_yr": 0.3,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 12.5,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_high",
+          "rate_mm_per_yr": 0.5,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 10.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.chain.rate_splash",
+          "rate_mm_per_yr": 0.4,
+          "service": "mooring_chain",
+          "wall_after_mm": null,
+          "zone": "splash"
+        }
+      ],
+      "summary": {
+        "j101_high_over_low": 1.6666666666666667,
+        "norsok_thin_over_thick": 1.3333333333333333,
+        "splash_max_mm": 12.5,
+        "splash_min_mm": 3.0,
+        "splash_ratio": 4.166666666666667
+      }
+    },
+    {
+      "design_life_yr": 30.0,
+      "rows": [
+        {
+          "above_norsok_max": false,
+          "allowance_mm": 3.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-F101",
+          "governs": "code minimum",
+          "key": "f101.ca.riser_splash_min",
+          "rate_mm_per_yr": null,
+          "service": "riser",
+          "wall_after_mm": 9.7,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 10.0,
+          "clause_status": "confirmed",
+          "coating": "thin",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 8.0,
+          "clause_status": "confirmed",
+          "coating": "thick",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 9.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_low",
+          "rate_mm_per_yr": 0.3,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 15.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_high",
+          "rate_mm_per_yr": 0.5,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 12.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.chain.rate_splash",
+          "rate_mm_per_yr": 0.4,
+          "service": "mooring_chain",
+          "wall_after_mm": null,
+          "zone": "splash"
+        }
+      ],
+      "summary": {
+        "j101_high_over_low": 1.6666666666666667,
+        "norsok_thin_over_thick": 1.25,
+        "splash_max_mm": 15.0,
+        "splash_min_mm": 3.0,
+        "splash_ratio": 5.0
+      }
+    },
+    {
+      "design_life_yr": 40.0,
+      "rows": [
+        {
+          "above_norsok_max": false,
+          "allowance_mm": 3.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-F101",
+          "governs": "code minimum",
+          "key": "f101.ca.riser_splash_min",
+          "rate_mm_per_yr": null,
+          "service": "riser",
+          "wall_after_mm": 9.7,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 14.0,
+          "clause_status": "confirmed",
+          "coating": "thin",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 12.0,
+          "clause_status": "confirmed",
+          "coating": "thick",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.splash.rate",
+          "rate_mm_per_yr": 0.4,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 12.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_low",
+          "rate_mm_per_yr": 0.3,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 20.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "DNV-OS-J101",
+          "governs": "rate",
+          "key": "j101.rate.splash_high",
+          "rate_mm_per_yr": 0.5,
+          "service": "structure",
+          "wall_after_mm": null,
+          "zone": "splash"
+        },
+        {
+          "above_norsok_max": null,
+          "allowance_mm": 16.0,
+          "clause_status": "confirmed",
+          "coating": "",
+          "code": "NORSOK M-001",
+          "governs": "rate",
+          "key": "norsok.chain.rate_splash",
+          "rate_mm_per_yr": 0.4,
+          "service": "mooring_chain",
+          "wall_after_mm": null,
+          "zone": "splash"
+        }
+      ],
+      "summary": {
+        "j101_high_over_low": 1.6666666666666667,
+        "norsok_thin_over_thick": 1.1666666666666667,
+        "splash_max_mm": 20.0,
+        "splash_min_mm": 3.0,
+        "splash_ratio": 6.666666666666667
+      }
+    }
+  ],
+  "worked": {
+    "api570_interval_yr": 8.750000000000005,
+    "api570_rate_mm_per_yr": 0.19999999999999987,
+    "api570_remaining_life_yr": 17.50000000000001,
+    "api579_fca_mm": 1.75,
+    "b314_nominal_wall_mm": 8.020771329365079,
+    "b314_pressure_wall_mm": 5.020771329365079,
+    "rows": [
+      {
+        "above_norsok_max": false,
+        "allowance_mm": 3.0,
+        "clause_status": "confirmed",
+        "coating": "",
+        "code": "DNV-OS-F101",
+        "governs": "code minimum",
+        "key": "f101.ca.riser_splash_min",
+        "rate_mm_per_yr": null,
+        "service": "riser",
+        "wall_after_mm": 9.7,
+        "zone": "splash"
+      },
+      {
+        "above_norsok_max": null,
+        "allowance_mm": 8.0,
+        "clause_status": "confirmed",
+        "coating": "thin",
+        "code": "NORSOK M-001",
+        "governs": "rate",
+        "key": "norsok.splash.rate",
+        "rate_mm_per_yr": 0.4,
+        "service": "structure",
+        "wall_after_mm": null,
+        "zone": "splash"
+      },
+      {
+        "above_norsok_max": null,
+        "allowance_mm": 6.0,
+        "clause_status": "confirmed",
+        "coating": "thick",
+        "code": "NORSOK M-001",
+        "governs": "rate",
+        "key": "norsok.splash.rate",
+        "rate_mm_per_yr": 0.4,
+        "service": "structure",
+        "wall_after_mm": null,
+        "zone": "splash"
+      },
+      {
+        "above_norsok_max": null,
+        "allowance_mm": 7.5,
+        "clause_status": "confirmed",
+        "coating": "",
+        "code": "DNV-OS-J101",
+        "governs": "rate",
+        "key": "j101.rate.splash_low",
+        "rate_mm_per_yr": 0.3,
+        "service": "structure",
+        "wall_after_mm": null,
+        "zone": "splash"
+      },
+      {
+        "above_norsok_max": null,
+        "allowance_mm": 12.5,
+        "clause_status": "confirmed",
+        "coating": "",
+        "code": "DNV-OS-J101",
+        "governs": "rate",
+        "key": "j101.rate.splash_high",
+        "rate_mm_per_yr": 0.5,
+        "service": "structure",
+        "wall_after_mm": null,
+        "zone": "splash"
+      },
+      {
+        "above_norsok_max": null,
+        "allowance_mm": 10.0,
+        "clause_status": "confirmed",
+        "coating": "",
+        "code": "NORSOK M-001",
+        "governs": "rate",
+        "key": "norsok.chain.rate_splash",
+        "rate_mm_per_yr": 0.4,
+        "service": "mooring_chain",
+        "wall_after_mm": null,
+        "zone": "splash"
+      },
+      {
+        "above_norsok_max": false,
+        "allowance_mm": 0.0,
+        "clause_status": "confirmed",
+        "coating": "",
+        "code": "DNV-OS-F101",
+        "governs": "code value",
+        "key": "f101.ca.external_submerged_cp",
+        "rate_mm_per_yr": null,
+        "service": "riser",
+        "wall_after_mm": 12.7,
+        "zone": "submerged_cp"
+      },
+      {
+        "above_norsok_max": null,
+        "allowance_mm": 0.0,
+        "clause_status": "to verify",
+        "coating": "",
+        "code": "DNV-RP-B401",
+        "governs": "rate",
+        "key": "b401.rate.submerged_cp",
+        "rate_mm_per_yr": 0.0,
+        "service": "structure",
+        "wall_after_mm": null,
+        "zone": "submerged_cp"
+      },
+      {
+        "above_norsok_max": null,
+        "allowance_mm": 2.5,
+        "clause_status": "confirmed",
+        "coating": "",
+        "code": "NORSOK M-001",
+        "governs": "rate",
+        "key": "norsok.chain.rate_submerged",
+        "rate_mm_per_yr": 0.1,
+        "service": "mooring_chain",
+        "wall_after_mm": null,
+        "zone": "submerged_free"
+      },
+      {
+        "above_norsok_max": false,
+        "allowance_mm": 3.0,
+        "clause_status": "confirmed",
+        "coating": "",
+        "code": "DNV-OS-F101",
+        "governs": "code minimum",
+        "key": "f101.ca.internal_cmn_min",
+        "rate_mm_per_yr": null,
+        "service": "riser",
+        "wall_after_mm": 9.7,
+        "zone": "internal"
+      },
+      {
+        "above_norsok_max": null,
+        "allowance_mm": null,
+        "clause_status": "to verify",
+        "coating": "",
+        "code": "API RP 1111",
+        "governs": "not prescribed",
+        "key": "api1111.ca.treatment",
+        "rate_mm_per_yr": null,
+        "service": "riser",
+        "wall_after_mm": null,
+        "zone": "internal"
+      },
+      {
+        "above_norsok_max": null,
+        "allowance_mm": null,
+        "clause_status": "to verify",
+        "coating": "",
+        "code": "ASME B31.4",
+        "governs": "not prescribed",
+        "key": "b314.ca.treatment",
+        "rate_mm_per_yr": null,
+        "service": "riser",
+        "wall_after_mm": null,
+        "zone": "internal"
+      },
+      {
+        "above_norsok_max": null,
+        "allowance_mm": null,
+        "clause_status": "to verify",
+        "coating": "",
+        "code": "ASME B31.8",
+        "governs": "not prescribed",
+        "key": "b318.ca.treatment",
+        "rate_mm_per_yr": null,
+        "service": "riser",
+        "wall_after_mm": null,
+        "zone": "internal"
+      }
+    ],
+    "summary": {
+      "j101_high_over_low": 1.6666666666666667,
+      "norsok_thin_over_thick": 1.3333333333333333,
+      "splash_max_mm": 12.5,
+      "splash_min_mm": 3.0,
+      "splash_ratio": 4.166666666666667
+    }
+  }
+}
