@@ -37,13 +37,14 @@ def cases():
             "tolerance": 0,
         },
     ]
+    # Scour 7 and total 70 since 304a2992b (#5839) added post_scour_vertical_stress_kpa.
     stated = {
         "second-order-slow-drift-response": 5,
         "extreme-statistics": 14,
         "design-waves": 5,
         "sloshing": 8,
         "geotechnics": 22,
-        "scour": 7,  # post_scour_vertical_stress_kpa added in revision 5 (#5832)
+        "scour": 7,
         "pipelay-screening": 9,
     }
     for k, n in stated.items():

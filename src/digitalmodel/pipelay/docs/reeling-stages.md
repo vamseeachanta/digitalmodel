@@ -112,10 +112,33 @@ edition was not reachable from the worker's network, and values are taken only
 from the standard itself. The second reader is asked to supply the edition,
 clause and value before the comparison is used for a decision.
 
+## ECA inputs and out-of-straightness
+
+`reeling_cycle_eca_inputs` runs the stage report and returns the peak
+outer-fibre nominal strain and its stage, the outer-fibre accumulated plastic
+strain after the cycle (the plastic pre-strain an ECA takes as input), the
+residual curvature and the mid-span out-of-straightness `|kappa_res| L^2 / 8`
+over a caller-given span. `tests/pipelay/test_reeling_eca_inputs.py` checks
+the accumulated plastic strain by hand for an EPP case (0.0475956) and the
+residual curvature against the second-slice EPP route.
+
+## Liner wrinkle screen
+
+`liner_screen.liner_wrinkle_screen` takes the stage curvatures of the report
+and gives the compressive strain of a bonded liner at its mean radius on the
+reel intrados and on the reel extrados, so a reverse bend flags the opposite
+side. The default onset is the classical thin-cylinder axial buckling strain
+`t / (r sqrt(3 (1 - nu^2)))`, an indicative value that ignores host support,
+liner plasticity and imperfections; a qualified onset can be given instead.
+`tests/pipelay/test_liner_screen.py` checks 0.0149568 for a 3 mm liner in the
+illustrative tube (reel-on utilisation 1.0145). The effect of internal
+pressure during reeling is not represented.
+
 ## Not established
 
 - A published full reeling case as the known answer for the cycle (#2765).
 - Ramberg-Osgood hardening in reverse bending and its effect on the
   straightener setting (the monotonic moment is in `ramberg_osgood`).
 - DNV-ST-F101 threshold values (above).
-- Wiring into `workflow.run_reel_lay` in place of `straightener_efficiency`.
+- Wiring `reeling_cycle_eca_inputs` into `workflow.run_reel_lay` in place of
+  `straightener_efficiency`.

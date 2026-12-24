@@ -3,7 +3,7 @@
 Source: ABS Requirements for Data Centers for Marine and Offshore
 Applications, October 2026 edition. Clause numbers and values only; see
 ``docs/research/ai-compute-infrastructure/abs-data-center-requirements-map.md``
-(rows R01 to R06 and R15). Screening result only: verify with a qualified
+(rows R01 to R06, R15 and R20). Screening result only: verify with a qualified
 engineer before use.
 
 Accepted input domain: every numeric input is a real number (Python or NumPy
@@ -21,7 +21,10 @@ import numpy as np
 
 OIL_TRANSFORMER_KVA_LIMIT = 10.0  # 1/6.1 vi, category A above this
 COOLANT_FLASH_POINT_C_LIMIT = 135.0  # 1/6.1 vii, category A below this
-LI_ION_KWH_LIMIT = 20.0  # 1/6.1 viii, 1/8, 2/13, applies above this
+LI_ION_KWH_LIMIT = 20.0  # 1/6.1 viii, 1/8, applies above this
+# 2/13 (data-centre barge within 5 NM of shore) sets no threshold: every
+# lithium-ion battery for the data-centre operation needs a recognised
+# standard and third-party certification.
 LI_ION_CONTROL_STATION_KWH_LIMIT = 2.0  # 1/8, applies above this
 CALL_POINT_MAX_DISTANCE_M = 20.0  # 1/6.4
 ESCAPE_MIN_WIDTH_M = 0.71  # 2/11
@@ -65,12 +68,26 @@ def server_space_category(
     return "server_space"
 
 
-def battery_requirements_apply(energy_kwh: float, in_control_station: bool = False) -> bool:
-    """True when a lithium-ion battery is above 20 kWh (above 2 kWh in a control station)."""
+def battery_requirements_apply(
+    energy_kwh: float,
+    in_control_station: bool = False,
+    data_centre_barge: bool = False,
+) -> bool:
+    """True when the lithium-ion battery requirements apply.
+
+    Offshore data centre (Section 1): above 20 kWh, or above 2 kWh in a
+    control station (1/6.1 viii, 1/8). Data-centre barge within 5 NM of shore
+    (``data_centre_barge=True``): at any energy (2/13 sets no threshold).
+    """
     if not isinstance(in_control_station, bool):
         raise TypeError("in_control_station must be a bool")
+    if not isinstance(data_centre_barge, bool):
+        raise TypeError("data_centre_barge must be a bool")
+    energy = _real("energy_kwh", energy_kwh)
+    if data_centre_barge:
+        return True
     limit = LI_ION_CONTROL_STATION_KWH_LIMIT if in_control_station else LI_ION_KWH_LIMIT
-    return _real("energy_kwh", energy_kwh) > limit
+    return energy > limit
 
 
 def portable_extinguisher_count(floor_area_m2: float) -> int:

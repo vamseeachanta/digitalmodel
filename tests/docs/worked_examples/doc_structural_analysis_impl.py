@@ -46,7 +46,7 @@ def cases():
         plate=PlateGeometry(length=3000, width=800, thickness=12), sigma_x=200, tau=40
     )
     add("UC2 critical stress MPa", 170.8, r.critical_stress, 0.05)
-    # 1.389 until #5799 checked shear against tau_y = fy/sqrt(3) (#6697).
+    # 1.389 before 33cdddf9f (#5799): the shear term now uses tau_y = fy/sqrt(3).
     add("UC2 utilisation", 1.428, r.utilization, 0.0005)
     add("UC2 passes", False, bool(r.passes), 0)
     printed = f"Utilization: {r.utilization:.3f} ({100 * r.utilization:.1f}%)"
