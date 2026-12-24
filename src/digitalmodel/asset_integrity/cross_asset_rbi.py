@@ -15,12 +15,15 @@ Mixed asset classes (bridge, pipeline, vessel, turbine, utility) share the
 Rank: overdue first, risk score desc, condition rating asc. The budget queue
 funds greedily in rank order, skipping rows that no longer fit (screening
 queue, not an optimiser).
+
+:func:`load_asset_register` reads the register from a CSV file (#5947).
 """
 
 from __future__ import annotations
 
 import math
-from typing import Optional, Sequence
+import os
+from typing import IO, Optional, Sequence, Union
 
 import pandas as pd
 
@@ -31,6 +34,11 @@ from .rbi_screening import RBIParameters, cof_category, risk_band
 REQUIRED_COLUMNS: tuple[str, ...] = (
     "asset_id", "asset_class", "condition_rating", "consequence_class",
     "years_since_inspection", "statutory_interval_yr", "est_cost",
+)
+
+NUMERIC_COLUMNS: tuple[str, ...] = (
+    "condition_rating", "years_since_inspection", "statutory_interval_yr",
+    "est_cost",
 )
 
 # Descending edges on the 0-9 NBI condition scale -> PoF category 1-5.
@@ -46,6 +54,76 @@ def condition_pof_category(
         if value >= edge:
             return i + 1
     return len(edges) + 1
+
+
+def _parse_number(asset: str, column: str, text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        value = math.nan
+    if not math.isfinite(value):
+        raise ValueError(
+            f"asset {asset!r}: {column} must be a finite number, got {text!r}"
+        )
+    return value
+
+
+def load_asset_register(
+    source: Union[str, os.PathLike, IO[str]],
+) -> pd.DataFrame:
+    """Read an asset register CSV for :func:`prioritize_backlog`.
+
+    ``source`` is a path or an open text file. The header must hold
+    :data:`REQUIRED_COLUMNS` (any order; extra columns kept as text). Header
+    names and cells are stripped of surrounding spaces; every cell is read as
+    text, so ``asset_id`` "007" keeps its zeros.
+
+    Refused with ValueError naming the asset: a blank or duplicate
+    ``asset_id``; a :data:`NUMERIC_COLUMNS` cell that is blank, not a number,
+    NaN or infinite (``float`` syntax, so "1,5" and "True" are refused); a
+    ``consequence_class`` other than A-E (any case) or 1-5. Digit classes are
+    returned as int, letters upper-case. Range checks (rating 0-9, costs and
+    intervals) stay in :func:`prioritize_backlog`. A missing column or an
+    empty register is refused; a source that is not a path or file raises
+    TypeError.
+    """
+    if not isinstance(source, (str, os.PathLike)) and not hasattr(source, "read"):
+        raise TypeError(
+            f"source must be a path or a text file, got {type(source).__name__}"
+        )
+    raw = pd.read_csv(source, dtype=str, keep_default_na=False)
+    raw.columns = [str(c).strip() for c in raw.columns]
+    missing = [c for c in REQUIRED_COLUMNS if c not in raw.columns]
+    if missing:
+        raise ValueError(f"asset register is missing columns {missing}")
+    if raw.empty:
+        raise ValueError("asset register has no rows")
+    df = raw.apply(lambda col: col.str.strip())
+
+    seen: set[str] = set()
+    classes: list[Union[int, str]] = []
+    numbers: dict[str, list[float]] = {c: [] for c in NUMERIC_COLUMNS}
+    for line, rec in enumerate(df.to_dict("records"), start=2):
+        asset = rec["asset_id"]
+        if not asset:
+            raise ValueError(f"CSV line {line}: asset_id is blank")
+        if asset in seen:
+            raise ValueError(f"duplicate asset_id {asset!r} at CSV line {line}")
+        seen.add(asset)
+        for column in NUMERIC_COLUMNS:
+            numbers[column].append(_parse_number(asset, column, rec[column]))
+        text = rec["consequence_class"]
+        cls: Union[int, str] = int(text) if text.isascii() and text.isdigit() else text.upper()
+        try:
+            cof_category(cls)
+        except ValueError as exc:
+            raise ValueError(f"asset {asset!r}: {exc}") from exc
+        classes.append(cls)
+
+    for column, values in numbers.items():
+        df[column] = pd.Series(values, index=df.index, dtype="float64")
+    df["consequence_class"] = pd.Series(classes, index=df.index, dtype=object)
+    return df
 
 
 def prioritize_backlog(
