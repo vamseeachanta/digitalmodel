@@ -17,7 +17,12 @@ Load directions, for an attached plate standing on a base plate:
 
 * ``parallel_kn`` acts along the weld axis;
 * ``normal_kn`` acts perpendicular to the base plate (pulls the plate off);
-* ``transverse_kn`` acts in the base plate, perpendicular to the weld axis;
+* ``transverse_kn`` acts in the base plate, perpendicular to the weld axis.
+  For a single fillet (``n_welds == 1``) its sign fixes the loaded throat:
+  positive points from the attached plate towards the side the fillet is on.
+  With the throat at 45 degrees this gives sigma_perp = (N - T)/sqrt(2) and
+  tau_perp = (N + T)/sqrt(2) per unit length. For two fillets, one each side,
+  both signs are checked and the worse governs;
 * ``moment_knm`` bends the attached plate in its own plane. It adds
   6 M / (n L**2) to the normal force per unit length at the weld end
   (elastic line weld).
@@ -414,11 +419,15 @@ def en1993_directional(
     details: dict[str, float] = {}
     for par, normal, trans in _line_loads(geometry, loads, length, load_factor):
         if geometry.weld_type == "fillet":
-            # 45 degree throat. The fillet on the other side of the plate sees the
-            # transverse load with the opposite sign, so both signs are checked.
+            # 45 degree throat. A single fillet lies on the side that positive
+            # transverse_kn points to (module docstring), so T > 0 opens the
+            # throat in shear: sigma = (N - T)/sqrt(2), tau = (N + T)/sqrt(2).
+            # The second fillet of a pair sees T with the opposite sign, so for
+            # n_welds == 2 both signs are checked.
+            signs = (1, -1) if geometry.n_welds == 2 else (1,)
             states = [
-                ((normal + s * trans) / math.sqrt(2), (normal - s * trans) / math.sqrt(2))
-                for s in (1, -1)
+                ((normal - s * trans) / math.sqrt(2), (normal + s * trans) / math.sqrt(2))
+                for s in signs
             ]
         else:
             states = [(normal, trans)]

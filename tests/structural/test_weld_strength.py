@@ -168,6 +168,33 @@ def test_en_combined_fillet_checks_both_sides_of_the_plate():
     assert a.utilization == pytest.approx(b.utilization)
 
 
+def test_en_single_fillet_takes_the_loaded_side_from_the_transverse_sign():
+    """Single 8 mm fillet, 200 mm long, f_u 490, S355, N = 220 kN, T = +/-220 kN.
+
+    Hand: a = 8/sqrt(2) = 5.657 mm; l_eff = 200 - 2a = 188.686 mm;
+    N/l = T/l = 220e3/188.686 = 1165.96 N/mm. Limits: f_u/(beta_w gamma_M2)
+    = 490/(0.9 x 1.25) = 435.56 MPa; 0.9 f_u/gamma_M2 = 352.80 MPa.
+    T > 0 points to the fillet side: sigma = 0, tau = 2 x 1165.96/sqrt(2)/a
+    = 291.50 MPa; equivalent = sqrt(3) x 291.50 = 504.89 MPa; u = 1.1592.
+    T < 0: sigma = 291.50 MPa, tau = 0; first criterion 291.50/435.56 = 0.6693,
+    second 291.50/352.80 = 0.8262, which governs.
+    """
+    g = WeldGeometry("fillet", 8.0, 200.0, 1)
+    pos = en1993_directional(g, WeldLoads(normal_kn=220, transverse_kn=220), 490, "S355")
+    neg = en1993_directional(g, WeldLoads(normal_kn=220, transverse_kn=-220), 490, "S355")
+    assert pos.utilization == pytest.approx(1.1592, abs=1e-4)
+    assert pos.governing.startswith("equivalent")
+    assert pos.details["sigma_perp_mpa"] == pytest.approx(0.0, abs=1e-9)
+    assert neg.utilization == pytest.approx(0.8262, abs=1e-4)
+    assert neg.governing.startswith("sigma_perp")
+    assert neg.details["tau_perp_mpa"] == pytest.approx(0.0, abs=1e-9)
+    pair = en1993_directional(
+        WeldGeometry("fillet", 8.0, 200.0, 2),
+        WeldLoads(normal_kn=440, transverse_kn=-440), 490, "S355",
+    )
+    assert pair.utilization == pytest.approx(pos.utilization)
+
+
 @pytest.mark.parametrize(
     "size, length, clause", [(8.0, 40.0, "4.5.1"), (4.0, 200.0, "4.5.2")]
 )

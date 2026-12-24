@@ -864,7 +864,8 @@ def _build_aws_curves() -> List[SNCurveRecord]:
             m1=d["m1"], log_a1=d["log_a1"],
             n_transition=2e6,
             endurance_limit=d["cafl"],
-            note=f"AWS D1.1 Table 2.5, Category {cls}",
+            note=(f"AWS D1.1 Category {cls}; constants assumed from AASHTO LRFD "
+                  "for the same letter, not checked against an AWS D1.1 edition"),
         ))
     return out
 

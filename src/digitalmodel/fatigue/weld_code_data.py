@@ -20,8 +20,9 @@ AWS_VALUE_SOURCE: Final[str] = (
     "(Wassef, 2015), slides 18 and 19"
 )
 AWS_VALUE_STATUS: Final[str] = (
-    "AASHTO values for the same category letters; to verify against the fatigue "
-    "table and formulas of the project edition of AWS D1.1"
+    "assumed: AASHTO values for the same category letters, not checked against "
+    "any AWS D1.1 edition (the held D1.1:2010 copy could not be read); to verify "
+    "against the fatigue table of the project edition of AWS D1.1"
 )
 
 

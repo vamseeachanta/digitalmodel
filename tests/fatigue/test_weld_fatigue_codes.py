@@ -80,6 +80,15 @@ def test_library_aws_curves_use_the_same_data(cat):
     )
 
 
+@pytest.mark.parametrize("cat", [c for c in data.AWS_CATEGORIES if c != "C'"])
+def test_aws_records_are_marked_assumed_not_checked(cat):
+    """No AWS D1.1 edition was read for the fatigue constants (review round 2)."""
+    rec = get_library_curve(f"AWS-D1.1:{cat}:air")
+    assert "assumed" in rec.note and "AASHTO" in rec.note
+    assert "checked against" not in rec.note.replace("not checked against", "")
+    assert data.AWS_VALUE_STATUS.startswith("assumed")
+
+
 def test_steelconstruction_info_bridge_example():
     """steelconstruction.info 'Worked example of fatigue assessment for a 3-span
     bridge': 58 MPa damage-equivalent range at 2e6 cycles, strength factor 1.1.
@@ -191,6 +200,25 @@ def test_dnv_design_fatigue_factor_sets_allowable_damage():
         dnv_design_fatigue_factor=3.0,
     )["dnv_rp_c203"]
     assert out.allowable_damage == pytest.approx(1 / 3)
+
+
+@pytest.mark.parametrize("factor", [0.5, 0.999, float("nan")])
+def test_dnv_design_fatigue_factor_below_one_rejected(factor):
+    """As fatigue.design_fatigue_factor: 0.5 would let damage up to 2 pass."""
+    with pytest.raises(ValueError, match="dnv_design_fatigue_factor"):
+        weld_fatigue_comparison(
+            [StressBin(90.0, 1e4)], "butt_as_welded", thickness_mm=20,
+            en_gamma_mf=1.15, dnv_design_fatigue_factor=factor,
+        )
+
+
+def test_dnv_design_fatigue_factor_numpy_integer_accepted():
+    np = pytest.importorskip("numpy")
+    out = weld_fatigue_comparison(
+        [StressBin(90.0, 1e4)], "butt_as_welded", thickness_mm=20,
+        en_gamma_mf=1.15, dnv_design_fatigue_factor=np.int32(1),
+    )["dnv_rp_c203"]
+    assert out.allowable_damage == pytest.approx(1.0)
 
 
 @pytest.mark.parametrize(

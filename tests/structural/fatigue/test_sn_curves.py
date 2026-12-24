@@ -373,9 +373,11 @@ class TestStandardSNCurvesGetCurve:
         assert curve.standard_edition == "2014"
 
     def test_aws_a_curve(self):
-        # AWS D1.1 (2020) Table 2.5 category A, log10 A = 12.90 in MPa (#5434).
+        # AWS category A from sn_library (#5446), constants assumed from AASHTO
+        # (#5025): N = 250e8 / S**3, S in ksi. In MPa,
+        # log10 A = log10(250e8 x 6.894757**3) = 10.398 + 2.516 = 12.913.
         curve = StandardSNCurves.get_curve("AWS", "A")
-        assert curve.A == pytest.approx(10**12.90, rel=1e-9)
+        assert curve.A == pytest.approx(10**12.913, rel=1e-9)
         assert curve.standard_edition == "2020"
 
     def test_curve_name_format(self, dnv_d_curve):

@@ -313,6 +313,10 @@ def weld_fatigue_comparison(
         ("dnv_design_fatigue_factor", dnv_design_fatigue_factor),
     ):
         _positive(value, name)
+    if dnv_design_fatigue_factor < 1.0:
+        # Same bound as fatigue.design_fatigue_factor: a factor below 1 would
+        # allow Miner damage above 1 to pass.
+        raise ValueError("dnv_design_fatigue_factor must be >= 1")
     if thickness_mm is not None:
         _positive(thickness_mm, "thickness_mm")
     bins = [b for b in bins if b.cycles > 0]
