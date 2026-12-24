@@ -37,6 +37,7 @@ from typing import Final, Optional
 import yaml
 
 from digitalmodel.citations import resolver
+from digitalmodel.common import validate as _v
 from digitalmodel.citations.schema import (
     Citation,
     CitationResolutionError,
@@ -194,7 +195,6 @@ def get_riser_scf(
         "1.0 = no stress concentration (neutral default)"
     )
     if override is not None:
-        from digitalmodel.common import validate as _v
         value = _v.positive("scf override", override)
         note = f"user override; standard value {RISER_SCF_DEFAULT}"
     citation = Citation(
@@ -215,11 +215,12 @@ def get_tension_weight_factor(
     (``drilling_riser.stackup.minimum_slip_ring_tension``, and its default
     ``F_WT_DEFAULT``). ``override`` wins when provided (user-override-wins
     defense); the note then records both the override and the standard value.
+    ``override``: positive finite real scalar (#6723).
     """
     value = RISER_F_WT_DEFAULT
     note = "Submerged-weight tolerance factor (f_wt) for minimum slip-ring tension"
     if override is not None:
-        value = float(override)
+        value = _v.positive("f_wt override", override)
         note = f"user override; standard value {RISER_F_WT_DEFAULT}"
     citation = Citation(
         section="Sec.3.3 (tension factors)",
@@ -240,12 +241,12 @@ def get_buoyancy_tension_factor(
     factor Rf that 16Q §3.3.2 applies to the top-tension chain — that is a
     rig-specific input handled in
     ``drilling_riser.assembly.tensioner_system_factor``. ``override`` wins when
-    provided.
+    provided; it is a loss factor, so a real scalar in (0, 1] (#6723).
     """
     value = RISER_F_BT_DEFAULT
     note = "Buoyancy loss and tolerance factor (f_bt) for minimum slip-ring tension"
     if override is not None:
-        value = float(override)
+        value = _v.in_range("f_bt override", override, 0.0, 1.0, low_inclusive=False)
         note = f"user override; standard value {RISER_F_BT_DEFAULT}"
     citation = Citation(
         section="Sec.3.3 (tension factors)",
@@ -264,12 +265,13 @@ def get_von_mises_design_factor(
     The well-known operating design case (2/3). Consumed by the operating-
     envelope engine (``drilling_riser.envelope``) and matches the public default
     in ``orcaflex.code_check_engine.APIRP2RDInput.design_factor``. ``override``
-    wins when provided.
+    wins when provided; it is a real scalar in (0, 1] (#6723).
     """
     value = RISER_VON_MISES_DESIGN_FACTOR
     note = "Von Mises equivalent-stress design factor (allowable = DF x SMYS)"
     if override is not None:
-        value = float(override)
+        value = _v.in_range(
+            "design factor override", override, 0.0, 1.0, low_inclusive=False)
         note = f"user override; standard value {RISER_VON_MISES_DESIGN_FACTOR}"
     citation = Citation(
         section="Sec.5 (dynamic riser design criteria)",
@@ -290,7 +292,8 @@ def get_flexjoint_angle_limit(
 
     ``kind`` selects the ``"mean"`` (2.0 deg) or ``"max"`` (4.0 deg) operating
     limit — the well-known drilling operating envelope. ``override`` wins when
-    provided. Raises ``ValueError`` for an unknown ``kind``.
+    provided; it is in degrees, a real scalar in (0, 90] (#6723); no
+    radians inference is made. Raises ``ValueError`` for an unknown ``kind``.
     """
     if kind not in ("mean", "max"):
         raise ValueError(f"kind must be 'mean' or 'max', got {kind!r}")
@@ -302,7 +305,7 @@ def get_flexjoint_angle_limit(
     value = standard
     note = f"Drilling operating flex-joint {kind} angle limit"
     if override is not None:
-        value = float(override)
+        value = _v.in_range("angle override", override, 0.0, 90.0, low_inclusive=False)
         note = f"user override; standard value {standard}"
     citation = Citation(
         section="operating limits (flex-joint angle)",
