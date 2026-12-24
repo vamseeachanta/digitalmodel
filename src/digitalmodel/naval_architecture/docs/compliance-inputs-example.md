@@ -141,7 +141,13 @@ edition and clause have not been qualified here. No new engineering limit is
 introduced. A `PASS` denotes the implemented preliminary screen only. Supply
 missing measurements, adopt the applicable published rule basis and obtain
 an approved stability and structural assessment before drawing a compliance
-conclusion. The legacy strength coefficient, section-modulus unit conversion
-and per-clause stability citations remain unqualified. GZ coverage is checked
+conclusion. The section-modulus screen applies
+`SM = C1 L^2 B (Cb + 0.7)` cm³, with `C1` the IACS UR S11 wave coefficient
+and `C2 = 0.01` cm²·m converted at 100 cm³ per cm²·m; it is not evaluated
+outside 90-500 m and assumes mild steel (#6241). Whether a 0.9 factor on `C1`
+applies under IACS UR S7 is not established; the UR S7 text was not
+retrieved. The displacement/length ratio is formed in long tons and feet; the
+30-600 band has no established source. Per-clause stability citations remain
+unqualified. GZ coverage is checked
 over the implemented integration interval; downflooding applicability and the
 weather criterion still require a separate assessment.

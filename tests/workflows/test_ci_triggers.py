@@ -688,6 +688,19 @@ def test_only_main_pushes_queue_for_domain_setup() -> None:
     assert groups("workflow_dispatch", "refs/heads/main") == independent
 
 
+def test_pages_deploys_keep_only_the_newest_pending_run() -> None:
+    """A newer main push replaces the older pending deploy, and the deploy already running finishes.
+
+    With ``queue: max`` every merge kept its own pending deploy: on 24 Dec 2026, 68 deploys waited and the
+    site was about 4 hours behind main. Cancelling the running deploy as well would let a busy merge rate
+    keep the site from ever publishing, so only pending runs are replaced.
+    """
+    concurrency = load_workflow("pages.yml")["concurrency"]
+    assert concurrency["group"] == "pages"
+    assert "queue" not in concurrency
+    assert concurrency["cancel-in-progress"] is False
+
+
 @pytest.mark.parametrize("filename", PUSH_ISOLATED)
 def test_scheduled_runs_are_never_cancelled(filename: str) -> None:
     """Scheduled runs keep separate groups identified by run ID."""
@@ -1536,7 +1549,10 @@ def test_history_step_fetches_legacy_blobs_in_the_blob_less_image(tmp_path) -> N
     git("commit", "-q", "-m", "c1", cwd=origin)
     frozen = git("rev-parse", "HEAD:old.txt", cwd=origin)
     (origin / "old.txt").write_text("changed since\n", encoding="utf-8")
-    manifest = origin / "atlases/legacy-evidence/manifest.json"
+    # Split path parts: detect_touched_domains finds manifest readers by the
+    # fixed string of the folder, and this synthetic copy is not a reader of
+    # the real manifest (#6528). Naming it whole would narrow its shards.
+    manifest = origin / "atlases" / "legacy-evidence" / "manifest.json"
     manifest.parent.mkdir(parents=True)
     manifest.write_text(json.dumps({"files": {"c1": {"old.txt": {
         "storage": "same-as-root", "blob": frozen}}}}), encoding="utf-8")

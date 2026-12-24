@@ -1,0 +1,1 @@
+- `morison_member_load` refuses booleans, `None` and text with `ValueError` instead of reading `True` as 1 (#6378).
