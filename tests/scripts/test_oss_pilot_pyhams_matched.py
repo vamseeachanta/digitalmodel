@@ -78,6 +78,20 @@ def test_finite_depth_wave_number(cases):
     assert cases.G * k * math.tanh(k * 10.0) == pytest.approx(1.0, rel=1e-12)
 
 
+@pytest.mark.parametrize("omega, depth", [(2.0, 1000.0), (1.0, 3500.0), (1.0, 3433.0), (0.05, 1e5)])
+def test_wave_number_in_deep_finite_water(cases, omega, depth):
+    # kh 408 at (2.0, 1000.0): cosh(kh) ** 2 overflowed before round 4.
+    k = cases.deep_or_finite_k(omega, depth)
+    assert cases.G * k * math.tanh(k * depth) == pytest.approx(omega * omega, rel=1e-13)
+    assert k == pytest.approx(omega * omega / cases.G, rel=1e-13)
+
+
+def test_haskind_damping_beyond_kh_355(cases):
+    # kh = 2.8 ** 2 / G * 1000 m, about 799: equals the deep-water value.
+    assert cases.haskind_damping(2.8, 23000.0, "heave", 1000.0) == pytest.approx(
+        cases.haskind_damping(2.8, 23000.0, "heave", math.inf), rel=1e-12)
+
+
 def test_hemisphere_mesh_area_and_outward_normals(cases):
     nodes, panels = cases.hemisphere_panels(1.0, 64, 16)
     assert len(panels) == 64 * 16

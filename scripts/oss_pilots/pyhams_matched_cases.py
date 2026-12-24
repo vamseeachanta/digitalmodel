@@ -158,7 +158,11 @@ def hemisphere_limit(mode: str, limit: str, nmax: int = 400) -> float:
 
 
 def deep_or_finite_k(omega: float, depth: float) -> float:
-    """Wave number from omega^2 = g k tanh(k h); h = inf gives omega^2 / g."""
+    """Wave number from omega^2 = g k tanh(k h) for finite positive omega and depth.
+
+    h = inf gives omega^2 / g. Deep finite water (kh in the hundreds or more)
+    converges to the same value.
+    """
     omega, depth = float(omega), float(depth)
     if not (math.isfinite(omega) and omega > 0):
         raise ValueError(f"omega must be finite and positive, got {omega}")
@@ -168,8 +172,10 @@ def deep_or_finite_k(omega: float, depth: float) -> float:
     if math.isinf(depth):
         return k
     for _ in range(100):
-        f = G * k * math.tanh(k * depth) - omega * omega
-        df = G * math.tanh(k * depth) + G * k * depth / math.cosh(k * depth) ** 2
+        t = math.tanh(k * depth)
+        f = G * k * t - omega * omega
+        # 1 / cosh^2 = 1 - tanh^2; cosh(kh) ** 2 overflows above kh ~ 355.
+        df = G * t + G * k * depth * (1 - t * t)
         k_new = k - f / df
         if abs(k_new - k) < 1e-14 * k:
             return k_new
