@@ -36,6 +36,12 @@ from .wed_calibration import (
     FleetSupply,
     load_wed_calibration,
 )
+from .recovery_comparison import (
+    FieldRecord,
+    RecoveryRow,
+    RecoveryComparison,
+    compare_recovery,
+)
 from .router import router
 
 __all__ = [
@@ -62,5 +68,9 @@ __all__ = [
     "BandDemand",
     "FleetSupply",
     "load_wed_calibration",
+    "FieldRecord",
+    "RecoveryRow",
+    "RecoveryComparison",
+    "compare_recovery",
     "router",
 ]

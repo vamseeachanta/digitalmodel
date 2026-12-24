@@ -458,6 +458,7 @@ _read_by_code:
 - water_depth
 - weather_window
 - weld_class
+- weld_fatigue
 - well
 - well_access
 - well_bore_design
