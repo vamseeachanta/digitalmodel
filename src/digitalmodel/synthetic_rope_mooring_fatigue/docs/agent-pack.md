@@ -11,7 +11,7 @@
 | Quality role | Engineering calculations quality manager |
 | Status | DRAFT |
 
-Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; statements marked `PR #6731 7ff5c56c` were checked against that commit (the base-config change of #2744 item 2; the file is unchanged at the PR head); all other citations keep the code pin above.
 
 ## 1. Purpose and scope
 
@@ -23,7 +23,7 @@ This is an algebraic screening calculation using prescribed tension bins, rather
 
 ## 2. Inputs and outputs
 
-Inputs reside in `cfg["synthetic_rope_mooring_fatigue"]`; absent numeric model parameters raise errors rather than acquiring standard coefficients. This holds on the engine path too: the base config that the engine merges under the input holds no model values (#2744 item 2), with tests in `tests/workflows/test_synthetic_rope_base_config_2744.py`. [src/digitalmodel/base_configs/modules/synthetic_rope_mooring_fatigue/synthetic_rope_mooring_fatigue.yml:L3-L10] [src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py:L17-L35] [src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py:L300-L361]
+Inputs reside in `cfg["synthetic_rope_mooring_fatigue"]`; absent numeric model parameters raise errors rather than acquiring standard coefficients. This holds on the engine path too: the base config that the engine merges under the input holds no model values (#2744 item 2), with tests in `tests/workflows/test_synthetic_rope_base_config_2744.py` (PR #6731 7ff5c56c). [src/digitalmodel/base_configs/modules/synthetic_rope_mooring_fatigue/synthetic_rope_mooring_fatigue.yml:L3-L10] (PR #6731 7ff5c56c) [src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py:L17-L35] [src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py:L300-L361]
 
 | Input | Unit | Range / default | Source and evidence |
 |---|---|---|---|
