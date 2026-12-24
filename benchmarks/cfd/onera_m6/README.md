@@ -110,6 +110,12 @@ is not on main (issue open), so the run was not put through it.
 Friction drag (0.0054 against 0.0053) and y+ (medium: 0.26 to 1.15, mean 0.65; coarse: 0.33 to
 1.90, mean 0.89) show that the boundary layer and wall treatment are not the source.
 
+## Follow-ups
+
+- #6440: fine mesh (2,444,904 cells), three-level GCI and the #5909 gate.
+- #6441: density-based solver on the same meshes, to place the drag gap.
+- #6442: tip trailing-edge cells of the TMR grids (GAMG failure, CD limit cycle, mapping stall).
+
 ## Interventions log
 
 Every step the agent (worker) took, every mesh or set-up it rejected and why.
