@@ -80,7 +80,7 @@ def read_force_history(dat_path, set_name: str = "XZERO") -> list[tuple[float, f
 
     The force is minus the x reaction on the fixed end, so tension is positive.
     """
-    text = Path(dat_path).read_text()
+    text = Path(dat_path).read_text(encoding="utf-8")
     history = [(float(time), -float(fx)) for name, time, fx in _TOTAL.findall(text)
                if name.upper() == set_name.upper()]
     if not history:
