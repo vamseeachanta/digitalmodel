@@ -79,7 +79,7 @@ Table 1. Register revision history.
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/c203_sn_tables.py` | py | 14 | S-N classes (air, seawater with CP) | populated | module docstring cites DNV-RP-C203 | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/c203_sn_tables.py` | py | 14 | S-N classes (free corrosion) | populated | module docstring cites DNV-RP-C203 | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/fatg.py` | py | 3 | S-N curves | populated | none | none |
-| S-N, SCF, DFF | `src/digitalmodel/fatigue/sn_library.py` | py | 222 | S-N curve records | populated | source on 222 of 222 records | none |
+| S-N, SCF, DFF | `src/digitalmodel/fatigue/sn_library.py` | py | 224 | S-N curve records | populated | source on 224 of 224 records | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/sn_curves.py` | py | 14 | air curve keys | populated | derived from c203_sn_tables.BILINEAR | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/weld_classification.py` | py | 15 | weld detail labels | populated | function docstring cites DNV-RP-C203 | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/design_fatigue_factor.py` | py | 4 | DFF categories (no default factors) | populated | caller supplies a Citation for each selected factor | none |
