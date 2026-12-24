@@ -17,6 +17,7 @@ paths = [
     "tests/riser_database/test_lift_class.py",
     "tests/riser_database/test_loader.py",
     "tests/riser_database/test_material_refs.py",
+    "tests/riser_database/test_private_read_record.py",
     "tests/riser_database/test_provenance_tripwire.py",
     "tests/riser_database/test_public_examples.py",
     "tests/riser_database/test_schema.py",
