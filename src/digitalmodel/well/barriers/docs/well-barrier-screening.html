@@ -27,6 +27,7 @@ is never assigned to permanent cement.</p>
 <tr><td>1</td><td>2026-11-02</td><td>Initial screen, graph and synthetic example.</td></tr>
 <tr><td>2</td><td>2026-11-02</td><td>Require caller criteria and rates; correct cemented coverage and enforce graph boundaries.</td></tr>
 <tr><td>3</td><td>2026-11-03</td><td>Reject envelopes with no cement above inflow even when the supplied coverage minimum is zero.</td></tr>
+<tr><td>4</td><td>2026-12-24</td><td>Add the barrier-envelope count per well state (issue 3831).</td></tr>
 </tbody>
 </table>
 
@@ -54,6 +55,15 @@ requires assessment outside this screen.</p>
 holds the screen for investigation. A false observation does not establish an
 absence of leakage over the abandonment lifetime. Each result retains the
 selected criteria, rejected-barrier reasons and citation sidecars.</p>
+
+<h2>Barrier envelopes per well state</h2>
+<p><code>assess_well_states</code> takes each <code>WellState</code> with its
+<code>BarrierEnvelope</code> list and a <code>TwoBarrierCriteria</code>: the
+required number of envelopes (a caller input; two is the common principle) and
+its basis. An envelope qualifies when every element is verified. A state fails
+with <code>envelope_count</code> when too few envelopes qualify, and with
+<code>shared_element</code> when one element name appears in two qualified
+envelopes. Element acceptance and element position are not assessed.</p>
 
 <h2>Leak-path graph and probability</h2>
 <p>Nodes represent sources, cavities (annuli, tubing, wellhead voids) and sinks.

@@ -16,6 +16,7 @@ from typing import Any, Callable
 import yaml
 
 from digitalmodel.parametric.atlas import Atlas
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -377,11 +378,36 @@ def _handle_utilisation(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     return _utilisation_result(atlas, u, _truth_band(u, e), e)
 
 
+def _load_case(point: dict[str, Any]) -> tuple[float, float]:
+    """Required load case of a capacity query (#2746 item 5).
+
+    ``demand_kN`` is a finite real >= 0; ``factor_of_safety`` is a finite real
+    >= 1 with no default, since the atlases hold ultimate capacity. Booleans,
+    NaN, None, text, complex, masked and date/time values raise.
+    """
+    for key in ("demand_kN", "factor_of_safety"):
+        if key not in point:
+            raise ValueError(f"parametric_query: {key} is required for a capacity query")
+    demand = validate.non_negative("demand_kN", point["demand_kN"])
+    fos = validate.positive("factor_of_safety", point["factor_of_safety"])
+    if fos < 1.0:
+        raise ValueError(f"factor_of_safety must be at least 1, got {fos!r}")
+    return demand, fos
+
+
 def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     """Boundary class where the atlas predicts a CAPACITY (pile, anchor) and the
     load case (demand, factor of safety) is applied at query time:
     utilisation = demand * FoS / capacity. The atlas axes stay geometry/soil
-    only; the demand is not baked into the grid."""
+    only; the demand is not baked into the grid. Every result echoes the load
+    case it used."""
+    demand, fos = _load_case(point)
+    result = _capacity_verdict(atlas, point, demand, fos)
+    return {**result, "demand_kN": demand, "factor_of_safety": fos}
+
+
+def _capacity_verdict(atlas: Atlas, point: dict[str, Any], demand: float,
+                      fos: float) -> dict[str, Any]:
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
@@ -398,8 +424,6 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
             f"interpolated capacity {capacity:g} kN is not positive inside the atlas "
             "coverage; utilisation is undefined",
         )
-    demand = float(point["demand_kN"])
-    fos = float(point.get("factor_of_safety", 1.0))
     e = _verdict_error(atlas, atlas.local_error(point))
     if (bad := _error_escalation(atlas, e)) is not None:
         return bad
