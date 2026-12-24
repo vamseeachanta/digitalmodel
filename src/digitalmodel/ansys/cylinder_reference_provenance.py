@@ -137,5 +137,9 @@ def verify_prepared_reference(reference_path):
     replay=compare_reference(response)
     if comparison!={**replay,'checker_capture_commit':CAPTURE_COMMIT} or replay['status']!='AGREEMENT' or len(replay['comparisons'])!=126:
         raise ValueError('Independent comparison replay differs')
+    # cylinder_agreement is frozen; its verdicts are rechecked by the shared operator (#6994).
+    from digitalmodel.ansys import cylinder_criterion_operators as operators
+    if any(operators.evaluate_agreement_row(row).status!='PASS' for row in replay['comparisons']):
+        raise ValueError('Agreement row fails the shared absolute_residual operator')
     _rows(reference,replay)
     return True

@@ -121,3 +121,55 @@ def test_all_frozen_cylinder_checks_have_explicit_equivalent_operators():
         "refinement_magnitude",
         "refinement_decreasing",
     }
+
+
+def _agreement_rows(**changes):
+    """Rows of cylinder_agreement.compare_reference for synthetic checker expressions."""
+    from digitalmodel.ansys.cylinder_agreement import compare_reference
+    from tests.ansys.test_cylinder_agreement import EXPRESSIONS, synthetic
+
+    return compare_reference(synthetic({**EXPRESSIONS, **changes}))["comparisons"]
+
+
+@pytest.mark.parametrize("sigma_z", ["0", "1e-10", "1.000001e-10", "-1e-8"])
+def test_agreement_rows_replay_through_the_shared_absolute_residual_operator(sigma_z):
+    """#6994: every agreement verdict equals |checker - producer| <= tolerance from the shared operator.
+
+    Tolerances 1e-10 MPa and 1e-12 mm are those of the canary proposal, key "agreement";
+    a sigma_z offset equal to the tolerance agrees and one part in a million above does not.
+    """
+    from digitalmodel.ansys.cylinder_criterion_operators import evaluate_agreement_row
+
+    rows = _agreement_rows(sigma_z=sigma_z)
+    results = [evaluate_agreement_row(row) for row in rows]
+    assert len(results) == 126
+    assert {r.criterion.operator for r in results} == {"absolute_residual"}
+    assert {r.criterion.comparator for r in results} == {"<="}
+    assert [r.status == "PASS" for r in results] == [row["passes"] for row in rows]
+    sigma_z_status = {r.status for r, row in zip(results, rows) if row["quantity"] == "sigma_z"}
+    assert sigma_z_status == ({"PASS"} if sigma_z in ("0", "1e-10") else {"FAIL"})
+
+
+def test_agreement_replay_does_not_trust_the_passes_flag():
+    """Synthetic row: |2e-10 - 0| = 2e-10 MPa > 1e-10 MPa, so a forged passes=True still fails."""
+    from digitalmodel.ansys.cylinder_criterion_operators import evaluate_agreement_row
+
+    row = {"quantity": "sigma_z", "producer": "0", "checker": "2e-10",
+           "tolerance": "1e-10", "unit": "MPa", "passes": True}
+    result = evaluate_agreement_row(row)
+    assert result.status == "FAIL"
+    assert result.metric == Fraction(Decimal("2e-10"))
+    assert result.unit == "MPa"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"tolerance": "1e-9"}, {"unit": "mm"}, {"quantity": "u_r"}, {"quantity": "p"}],
+)
+def test_agreement_replay_refuses_tolerance_or_unit_not_in_the_frozen_basis(change):
+    from digitalmodel.ansys.cylinder_criterion_operators import evaluate_agreement_row
+
+    row = {"quantity": "sigma_z", "producer": "0", "checker": "0",
+           "tolerance": "1e-10", "unit": "MPa", "passes": True, **change}
+    with pytest.raises(ValueError):
+        evaluate_agreement_row(row)

@@ -84,7 +84,10 @@ rows:
     follow_up: 6993
   - module: src/digitalmodel/ansys/cylinder_agreement.py
     line: 38
-    operator: "abs(observed - value) <= tolerance (local absolute residual)"
+    operator: >-
+      abs(observed - value) <= tolerance (local absolute residual; the module is a
+      hash-frozen reference input, so cylinder_reference_provenance replays every row
+      through cylinder_criterion_operators.evaluate_agreement_row, absolute_residual)
     class: gap
     follow_up: 6994
   - module: src/digitalmodel/ansys/native_tensor_audit.py

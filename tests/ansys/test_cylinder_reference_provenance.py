@@ -48,3 +48,19 @@ def test_reference_provenance_mutations_refuse(tmp_path,monkeypatch,fault):
     if fault=='single_invocation':data['invocation_ordinal']=2
     target.write_text(json.dumps(data))
     with pytest.raises(ValueError):verify_prepared_reference(path)
+
+
+def test_replayed_agreement_verdicts_pass_through_the_shared_operator(tmp_path,monkeypatch):
+    """#6994: a row the shared absolute_residual operator fails refuses the reference."""
+    from digitalmodel.ansys import cylinder_criterion_operators as ops
+    path=captured_bundle(tmp_path,monkeypatch)
+    seen=[]
+    original=ops.evaluate_agreement_row
+    def spy(row):
+        result=original(row);seen.append(result);return result
+    monkeypatch.setattr(ops,'evaluate_agreement_row',spy)
+    assert verify_prepared_reference(path) is True
+    assert len(seen)==126 and {r.status for r in seen}=={'PASS'}
+    monkeypatch.setattr(ops,'evaluate_agreement_row',lambda row:type('R',(),{'status':'FAIL'})())
+    with pytest.raises(ValueError,match='shared absolute_residual'):
+        verify_prepared_reference(path)
