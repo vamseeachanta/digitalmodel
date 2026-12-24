@@ -6,7 +6,7 @@ sections:
     sha256_lf: 757e5f95cde8bc80e82b657542e1571c84d7bd0ac065344912498a861b1de1b8
   - name: Section B, 12.75 in line
     path: examples/workflows/ffs-metal-loss/input.yml
-    sha256_lf: ec3382b0370c3ba649a701f2f52a5bb293f8cf97810e271aee4260bd6ed53b7f
+    sha256_lf: 40ad7d543286fae66779a6a4230714f560b245306cacea7e49634a49ce3abd65
 corrosion_rate_in_per_yr: 0.005
 rate_basis: assumed for this assessment; to be replaced by a rate from repeat inspection
 sensitivity_multipliers: [0.5, 1.0, 2.0]

@@ -13,13 +13,20 @@ an engine basename (``ffs``) so it is callable both from the durable CLI path
 No assessment physics lives here -- every number comes from the validated
 Phase-1 chain. The router only normalises the cfg inputs into a
 :class:`FFSComponent` + grid, runs ``assess_component``, and parks the indexed
-16-key ``FFSAssessmentResult.to_dict()`` (the #1066 indexed result surface) on
+17-key ``FFSAssessmentResult.to_dict()`` (the #1066 indexed result surface) on
 ``cfg["ffs"]`` so the registry ``result: {kind: in_memory, key: ffs}`` descriptor
 can locate it.
+
+When the ``ffs_assessment`` block sets ``output_dir`` (a non-empty path string),
+the router also writes ``ffs-metal-loss-report.html`` there with
+:meth:`FFSReport.generate_html` and puts its path on ``cfg["ffs_report_path"]``
+(#2180). ``report_date`` is then required as an ISO ``YYYY-MM-DD`` string, so
+the report never reads the clock and two runs give the same bytes.
 """
 
 from __future__ import annotations
 
+import datetime
 from typing import Any
 
 import numpy as np
@@ -28,6 +35,11 @@ from digitalmodel.asset_integrity.assessment import (
     FFSComponent,
     assess_component,
 )
+from digitalmodel.asset_integrity.assessment.ffs_coordinator import _to_grid_df
+from digitalmodel.asset_integrity.assessment.ffs_report import FFSReport
+from digitalmodel.asset_integrity.assessment.screening_report import store_report
+
+REPORT_FILENAME = "ffs-metal-loss-report.html"
 
 
 class FFSWorkflow:
@@ -41,21 +53,85 @@ class FFSWorkflow:
                 "'component' and 'grid' keys"
             )
 
+        output_dir = _output_dir(ffs_cfg.get("output_dir"))
+        report_date = ffs_cfg.get("report_date")
+        if output_dir is not None or report_date is not None:
+            report_date = _report_date(report_date)
+
         component = FFSComponent(**ffs_cfg["component"])
         grid = _to_grid(ffs_cfg["grid"])
+        input_units = ffs_cfg.get("input_units", "in")
         result = assess_component(
             component,
             grid,
-            input_units=ffs_cfg.get("input_units", "in"),
+            input_units=input_units,
             force_type=ffs_cfg.get("force_type"),
             row_spacing_in=ffs_cfg.get("row_spacing_in"),
             repair_context=ffs_cfg.get("repair_context"),
         )
 
-        # in-memory locator target: cfg[basename] == cfg["ffs"] (the 16-key
+        # in-memory locator target: cfg[basename] == cfg["ffs"] (the 17-key
         # indexed FFSAssessmentResult.to_dict() indexed shape, #1066).
         cfg[cfg["basename"]] = result.to_dict()
+        if output_dir is not None:
+            html = _render_report(component, grid, input_units, result, report_date)
+            stored = store_report(
+                {"report_html": html},
+                {"output_dir": output_dir},
+                REPORT_FILENAME,
+                cfg.get("_config_dir_path"),
+            )
+            cfg["ffs_report_path"] = stored["report_path"]
         return cfg
+
+
+def _output_dir(value: Any) -> str | None:
+    """Accept a non-empty path string; ``None`` means no report is written."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(
+            f"ffs_assessment.output_dir must be a non-empty path string, got {value!r}"
+        )
+    return value
+
+
+def _report_date(value: Any) -> str:
+    """Accept only an ISO ``YYYY-MM-DD`` string naming a real calendar date.
+
+    A YAML date written without quotes loads as ``datetime.date``; it is refused
+    so the report date is always the exact text of the input file.
+    """
+    if isinstance(value, str) and len(value) == 10:
+        try:
+            if datetime.date.fromisoformat(value).isoformat() == value:
+                return value
+        except ValueError:
+            pass
+    raise ValueError(
+        "ffs_assessment.report_date must be a quoted ISO date string "
+        f"'YYYY-MM-DD' when output_dir is set, got {value!r}"
+    )
+
+
+def _render_report(component, grid, input_units, result, report_date) -> str:
+    """Render the metal-loss result with the existing FFS HTML report."""
+    return FFSReport.generate_html(
+        _to_grid_df(grid, input_units),
+        result.decision,
+        component.component_id,
+        component.nominal_od_in,
+        component.nominal_wt_in,
+        result.t_min_in,
+        component.design_code,
+        component.design_pressure_psi,
+        assessment_date=report_date,
+        smys_psi=component.smys_psi,
+        corrosion_rate_in_per_yr=component.corrosion_rate_in_per_yr,
+        sufficiency=result.sufficiency,
+        repair_recommendation=result.repair_recommendation,
+        applicability=result.applicability,
+    )
 
 
 def _to_grid(grid: Any):
