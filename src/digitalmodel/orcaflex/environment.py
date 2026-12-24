@@ -123,7 +123,8 @@ class CurrentProfile(BaseModel):
 class WaveSpectrumParams(BaseModel):
     """Wave spectrum parameters.
 
-    Reference: DNV-RP-C205 Section 3.5 (JONSWAP), Section 3.5.2 (PM).
+    Reference: DNV-RP-C205 (October 2010), Sec. 3.5.5.2 (JONSWAP) and
+    Sec. 3.5.5.1 (PM).
     """
     spectrum_type: WaveSpectrumType = WaveSpectrumType.JONSWAP
     hs: float = Field(3.0, gt=0.0, description="Significant wave height Hs (m)")
