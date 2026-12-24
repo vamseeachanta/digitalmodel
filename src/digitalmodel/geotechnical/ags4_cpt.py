@@ -268,5 +268,12 @@ def read_ags4_cpt(path, **kwargs) -> CPTData:
             "read_ags4_cpt needs the optional python-ags4 package (LGPL-3.0): "
             "pip install python-ags4"
         ) from error
-    tables, _ = AGS4.AGS4_to_dataframe(str(path), only_groups=["SCPG", "SCPT"])
+    # The default renames a repeated heading (SCPG_CAR -> SCPG_CAR_1), which
+    # would hide the repeat from the heading check and keep the first value.
+    try:
+        tables, _ = AGS4.AGS4_to_dataframe(
+            str(path), only_groups=["SCPG", "SCPT"], rename_duplicate_headers=False
+        )
+    except AGS4.AGS4Error as error:
+        raise AGS4CPTError(f"{path}: {error}") from error
     return cpt_from_ags4_tables(tables, **kwargs)

@@ -584,3 +584,62 @@ def test_pandas_na_in_optional_cells_is_missing():
     t["SCPT"].at[1, "SCPT_RES"] = pd.NA
     with pytest.raises(AGS4CPTError, match="SCPT_RES is blank"):
         cpt_from_ags4_tables(t, loca_id="CPT01")
+
+
+# Round 7: python-ags4 renames a repeated heading (SCPG_CAR -> SCPG_CAR_1) by
+# default, which hid the repeat from the table check. Unrefused, the two
+# orders give qt at 1 m of 2.5e6 + 5.0e4 * (1 - 0.80) = 2,510,000 Pa and
+# 2.5e6 + 5.0e4 * (1 - 0.70) = 2,515,000 Pa, a 5,000 Pa swing.
+
+_SCPT_BLOCK = AGS_TEXT.split("\r\n\r\n", 1)[1]
+
+
+def _duplicate_heading_file(tmp_path, scpg_rows):
+    path = tmp_path / "duplicate.ags"
+    text = "\r\n".join([*scpg_rows, "", _SCPT_BLOCK])
+    path.write_bytes(text.encode("ascii"))
+    return path
+
+
+@pytest.mark.parametrize("a, b", [("0.80", "0.70"), ("0.70", "0.80"), ("0.80", "0.80")])
+def test_duplicate_car_heading_in_file_is_refused(tmp_path, a, b):
+    pytest.importorskip("python_ags4")
+    path = _duplicate_heading_file(tmp_path, [
+        '"GROUP","SCPG"',
+        '"HEADING","LOCA_ID","SCPG_TESN","SCPG_CAR","SCPG_CAR"',
+        '"UNIT","","","",""',
+        '"TYPE","ID","X","2DP","2DP"',
+        f'"DATA","CPT01","1","{a}","{b}"',
+    ])
+    with pytest.raises(AGS4CPTError, match="duplicate"):
+        read_ags4_cpt(path, loca_id="CPT01")
+
+
+def test_duplicate_scpt_heading_in_file_is_refused(tmp_path):
+    pytest.importorskip("python_ags4")
+    path = tmp_path / "duplicate_scpt.ags"
+    scpt = _SCPT_BLOCK.replace('"SCPT_RES","SCPT_FRES"', '"SCPT_RES","SCPT_RES"')
+    scpg = AGS_TEXT.split("\r\n\r\n", 1)[0]
+    path.write_bytes((scpg + "\r\n\r\n" + scpt).encode("ascii"))
+    with pytest.raises(AGS4CPTError, match="duplicate"):
+        read_ags4_cpt(path, loca_id="CPT01")
+
+
+def test_reader_asks_python_ags4_not_to_rename_headings(monkeypatch, tmp_path):
+    # Runs without the optional library: a stand-in records the call.
+    import sys
+    import types
+
+    seen = {}
+
+    def fake_to_dataframe(path, **kwargs):
+        seen.update(kwargs)
+        return _tables(), {}
+
+    fake = types.ModuleType("python_ags4")
+    fake.AGS4 = types.SimpleNamespace(
+        AGS4_to_dataframe=fake_to_dataframe, AGS4Error=type("AGS4Error", (Exception,), {})
+    )
+    monkeypatch.setitem(sys.modules, "python_ags4", fake)
+    read_ags4_cpt(tmp_path / "x.ags", loca_id="CPT01")
+    assert seen.get("rename_duplicate_headers") is False
