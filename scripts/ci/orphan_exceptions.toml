@@ -87,6 +87,7 @@ paths = [
     "tests/floating_wind/test_fowt_iea15_results.py",
     "tests/floating_wind/test_fowt_oc4.py",
     "tests/floating_wind/test_fowt_static_checks.py",
+    "tests/floating_wind/test_oc4_raft_periods.py",
     "tests/floating_wind/test_openfast_decay.py",
     "tests/floating_wind/test_openfast_decay_deck.py",
     "tests/floating_wind/test_openfast_decay_run.py",
