@@ -110,7 +110,8 @@ _EN_S420_SRC = ("EN 10025-3 (S420N/NL) or EN 10025-4 (S420M/ML); product standar
 _EN_SRC = ("EN 10025-2, structural steel (3 mm <= t <= 16 mm; "
            "ReH for t <= 16 mm, Rm minimum for 3 mm <= t <= 100 mm)")
 _EN_THIN_NOTE = ("Rm minimum for 3 mm <= t <= 100 mm; plate under 3 mm has a "
-                 "higher Rm minimum ({thin} MPa). Not the EN 1993-1-1 nominal fu.")
+                 "higher Rm minimum ({thin} MPa). Source is the EN 10025-2 "
+                 "product minimum.")
 
 
 def _api5l(name, ksi, smys, smts2, smts1, iso, *, note=""):

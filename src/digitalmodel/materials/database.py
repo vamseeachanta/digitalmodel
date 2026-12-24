@@ -23,7 +23,7 @@ from .database_schema import MaterialRecord, RepositoryProvenance, Strengths
 _SOURCE_REVISION: str | None = None
 # SHA-256 of UTF-8-decoded grade text, CRLF and lone CR replaced by LF,
 # then encoded as UTF-8.
-_SOURCE_SHA256 = "d1af2c74bbe1c77e67292c9edce5ce6939ba6f9c405f00028416a43f743c9282"
+_SOURCE_SHA256 = "16dedda0e09e77fbc0a197cd4a832ab22db4ff45d8dff7c82f1fca4105dec879"
 _RETRIEVED_ON_UTC = "2026-12-23"
 _SOURCE_PATH = "src/digitalmodel/materials/grades.py"
 _LINK_FIELDS = ("sn_curve_ids", "standards_registry_id", "structural_shape_id")
