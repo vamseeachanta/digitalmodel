@@ -262,7 +262,7 @@ def calculate_endurance(
     curve : SNCurve
         S-N curve parameters.
     stress_range : float or np.ndarray
-        Applied stress range(s) in MPa.
+        Applied stress range(s) in MPa: Python or NumPy int/float.
 
     Returns
     -------
@@ -274,6 +274,10 @@ def calculate_endurance(
     UnconfirmedSNCurveError
         If ``curve.unconfirmed`` is set or ``curve.curve_id`` is a withdrawn
         library curve (#5886 review).
+    ValueError
+        If ``stress_range`` contains NaN (#6489).
+    TypeError
+        If ``stress_range`` is None, boolean, text or another non-numeric type.
 
     Examples
     --------
