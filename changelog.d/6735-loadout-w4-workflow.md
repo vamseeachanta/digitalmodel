@@ -1,0 +1,1 @@
+- W4 loadout workflow: stages, ballast and barge strength chained into one report, a committed synthetic sample report and the W4 spec with its writer rules (`marine_ops.installation.loadout_workflow`, #6735).

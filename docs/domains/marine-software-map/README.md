@@ -65,16 +65,30 @@ Table 5. Independent checks.
 
 | Module | Question | Codes |
 |---|---|---:|
+| `berth_line_limit` | Berth mooring line: highest steady tension allowed in one line | 3 |
+| `berthing_energy` | Berthing energy: fender rated energy needed for one design ship | 8 |
+| `bracelet_anode_mass` | Coated submarine pipeline with bracelet anodes: net anode mass for the design life | 2 |
 | `cathodic_protection` | Net anode mass for a protected surface | 5 |
-| `collapse` | Pipe collapse under external pressure | 8 |
+| `collapse` | Pipe collapse under external pressure | 9 |
+| `corroded_pipe_pressure` | Corroded pipe: allowable operating pressure with one blunt metal-loss defect | 3 |
 | `lift_dynamic_factor` | Dynamic factor of a lift in air on the static load | 3 |
+| `lift_point_tension` | Lift-point member in axial tension: utilisation of the net section for one lift | 3 |
 | `lifting_padeye` | Lifting padeye: governing utilisation of bearing and tear-out for one lift | 2 |
+| `mooring_line_fatigue` | Mooring line tension fatigue for one constant-amplitude block of tension ranges | 3 |
 | `mooring_strength` | Mooring line strength: required breaking strength for one line tension | 3 |
+| `morison_member` | Morison drag and inertia on a vertical cylinder: maximum base shear | 3 |
 | `on_bottom_stability` | Pipeline on-bottom stability: required submerged weight | 0 |
-| `pressure_containment` | Pipe pressure containment (burst or hoop) under internal pressure | 9 |
+| `plate_longitudinal_buckling` | Unstiffened plate in longitudinal compression: utilisation of the buckling resistance | 2 |
+| `pressure_containment` | Pipe pressure containment (burst or hoop) under internal pressure | 10 |
+| `propagating_buckle` | Pipeline propagating buckle under external pressure | 7 |
+| `required_wall_thickness` | Required nominal wall for pressure containment (burst or hoop) under internal pressure | 10 |
 | `sn_fatigue` | Cycles to failure of a welded detail at one stress range | 3 |
 | `sn_fatigue_damage` | Miner damage of one stress range block on a welded detail | 3 |
 | `sn_fatigue_knee` | Knee of the S-N curve of a welded detail: stress range and endurance at the slope change | 3 |
+| `splash_corrosion_allowance` | Splash-zone corrosion allowance of a carbon-steel structure for one design life | 3 |
+| `tank_vertical_acceleration` | Rule vertical acceleration at a tank point, gravity included | 2 |
+| `towline_mbl` | Tug towline: required minimum breaking load for one bollard pull | 3 |
+| `tubular_column_compression` | Tubular column in axial compression: column buckling utilisation | 2 |
 | `tubular_joints` | Tubular joint strength | 0 |
 | `viv_screening` | Free-span VIV onset comparison | 2 |
 | `wind_basis` | Wind averaging basis at 10 m | 8 |

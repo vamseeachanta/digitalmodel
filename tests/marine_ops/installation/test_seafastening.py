@@ -280,7 +280,10 @@ def _kkt_reference(g, k, p):
             gs, ks = g[s], k[s]
             kmat = (ks[:, None] * gs).T @ gs
             mu = np.linalg.lstsq(kmat, -p, rcond=None)[0]
-            if np.abs(kmat @ mu + p).max() > 1e-9 * max(np.abs(p).max(), 1.0):
+            # Backward-error test: scale by the terms of K mu as well as P, so an
+            # ill-conditioned set (cond ~ 5e6) is not refused for rounding (#6955).
+            scale = max(np.abs(p).max(), np.abs(kmat).max() * np.abs(mu).max(), 1.0)
+            if np.abs(kmat @ mu + p).max() > 1e-9 * scale:
                 continue
             f_s = ks * (gs @ mu)
             if (f_s < -1e-9 * max(np.abs(p).max(), 1.0)).any():
@@ -351,6 +354,31 @@ def test_random_layouts_match_kkt_reference():
     assert checked > 100
 
 
+def test_kkt_reference_is_stable_to_rounding():
+    # Layout 46 of the random sweep: its KKT set {1, 4, 5} has cond(K) ~ 5e6 and
+    # a lstsq residual ~ 5e-10 |P|. A 1e-15 relative change to G (rounding, as on
+    # another BLAS) must not turn a holdable load into "no reference" (#6955).
+    stops = np.array([
+        [-2.433336445428824, -2.245674024363665, 0.9810339597665493, -0.19383593522555242],
+        [-4.733816426827479, 2.983619419804622, 0.7631430771002776, 0.6462295597339383],
+        [-3.5018108524886538, -1.5040445301030858, 0.894729324076296, -0.44660881836118554],
+        [4.536986969696017, 2.5852395693054238, 0.5668079723080766, 0.8238499393263355],
+        [-1.5742279302066753, 2.294148674420607, -0.43585548597200224, 0.9000166639280129],
+        [-4.070459199690553, 2.74768746626836, -0.5803928191012352, -0.8143366475455472],
+        [-4.945628821014026, -1.4872909335528437, -0.11059931475379317, -0.9938650771488006]])
+    k = np.array([1.0, 1.0, 5.0, 1.0, 2.0, 5.0, 5.0])
+    fx, fy, cog = 43155.260047053715, -11265.120739794394, (-1.233649753796959, -0.8242266780513834)
+    g = _plan_g(stops)
+    p = np.array([fx, fy, cog[0] * fy - cog[1] * fx])
+    assert _holdable(g, p)
+    want = stopper_loads(fx, fy, cog, stops, k).loads_n
+    for seed in range(200):
+        gp = g * (1 + 1e-15 * np.random.default_rng(seed).standard_normal(g.shape))
+        ref = _kkt_reference(gp, k, p)
+        assert ref is not None, seed
+        np.testing.assert_allclose(ref, want, rtol=1e-6, atol=1e-6 * max(abs(fx), abs(fy)))
+
+
 def test_box_numpy_integer_and_extreme_loads():
     # NumPy integer types, Fx = 100 at CoG (-3, 0): the load has no moment, so
     # f0 = 100, f2 = f3 and Mz: 100 * 1 - f2 - f3 = 0 gives f2 = f3 = 50.
@@ -373,3 +401,64 @@ def test_box_missing_values_refused(bad, message):
     kw = {"horizontal_x_n": 1e5, "horizontal_y_n": 0.0, "cog_xy_m": (-3.0, 0.5), "stoppers_m": BOX}
     with pytest.raises(ValueError, match=message):
         stopper_loads(**{**kw, **bad})
+
+
+# --- Capacity checks by value (#6734 step 4) --------------------------------
+# Expected values are worked by hand: u_i = D_i / C_i, margin_i = C_i - D_i.
+# The criterion text is the caller's (code, clause, edition); none is assumed.
+
+from digitalmodel.marine_ops.installation.seafastening import capacity_check  # noqa: E402
+
+CRIT = "deck allowable stated by the user, edition A"
+
+
+def test_capacity_check_hand_values_from_support_reactions():
+    # Rectangle reactions of test_rectangle_hand_values against 300 kN each:
+    # u = 390/300 = 1.3, 310/300, 110/300, 190/300; support 0 governs and fails.
+    r = support_forces(100_000.0, (0.0, 0.0, 4.0), RECT, (2.0, 3.0, 10.0))
+    c = capacity_check(np.maximum(r.reactions_n, 0.0), 300_000.0, CRIT)
+    np.testing.assert_allclose(c.utilisation, [1.3, 310 / 300, 110 / 300, 190 / 300], rtol=1e-12)
+    np.testing.assert_allclose(c.margin_n, [-90_000.0, -10_000.0, 190_000.0, 110_000.0], rtol=1e-12)
+    assert (c.governing_index, c.max_utilisation, c.passes) == (0, pytest.approx(1.3), False)
+    assert c.criterion == CRIT
+
+
+def test_capacity_check_per_element_capacity_and_limit():
+    # 50/100 = 0.5, 80/80 = 1.0 (at the limit passes), 0/10 = 0.
+    c = capacity_check([50.0, 80.0, 0.0], [100.0, 80.0, 10.0], CRIT)
+    assert c.utilisation.tolist() == [0.5, 1.0, 0.0]
+    assert (c.governing_index, c.passes) == (1, True)
+    assert not capacity_check([50.0, 80.000001], [100.0, 80.0], CRIT).passes
+
+
+def test_capacity_check_numpy_integer_types():
+    c = capacity_check(np.array([30, 60], dtype=np.int32), np.int64(120), "  rule X  ")
+    assert c.utilisation.tolist() == [0.25, 0.5]
+    assert c.criterion == "rule X"
+
+
+@pytest.mark.parametrize(("demand", "capacity", "criterion", "message"), [
+    ([1.0, np.nan], 10.0, CRIT, "finite"),
+    ([np.nan, np.nan], 10.0, CRIT, "finite"),  # demand column fully missing
+    ([1.0, None], 10.0, CRIT, ""),
+    ([1.0, -1.0], 10.0, CRIT, "non-negative"),
+    ([1.0, True], 10.0, CRIT, ""),
+    (np.ma.array([1.0, 2.0], mask=[0, 1]), 10.0, CRIT, ""),
+    ([1.0 + 1j], 10.0, CRIT, ""),
+    ([np.timedelta64(1, "s")], 10.0, CRIT, ""),
+    ([[1.0, 2.0]], 10.0, CRIT, "shape"),
+    ([], 10.0, CRIT, "shape"),
+    ([1.0, 2.0], 0.0, CRIT, "> 0"),
+    ([1.0, 2.0], [1.0, 2.0, 3.0], CRIT, "shape"),
+    ([1.0, 2.0], np.nan, CRIT, "finite"),
+    ([1.0, 2.0], np.bool_(True), CRIT, ""),
+    ([1.0, 2.0], np.datetime64("2026-01-01"), CRIT, ""),
+    ([1.0], 10.0, "", "criterion"),
+    ([1.0], 10.0, "   ", "criterion"),
+    ([1.0], 10.0, b"DNV", "criterion"),
+    ([1.0], 10.0, None, "criterion"),
+    ([1.0], 10.0, "rule\nX", "criterion"),
+])
+def test_capacity_check_refuses_bad_inputs(demand, capacity, criterion, message):
+    with pytest.raises((ValueError, TypeError), match=message):
+        capacity_check(demand, capacity, criterion)
