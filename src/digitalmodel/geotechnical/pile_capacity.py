@@ -153,7 +153,11 @@ def alpha_method_capacity_multilayer(
     # Su and sigma_v' must be > 0: alpha divides Su by sigma_v' and raises
     # the ratio to a negative power.
     for i, (thickness, su, sigma_v) in enumerate(layers):
-        for name, value in (("thickness", thickness), ("Su", su), ("sigma_v", sigma_v)):
+        for name, value in (
+            ("thickness", thickness),
+            ("Su (undrained_shear_strength_kpa)", su),
+            ("sigma_v (effective_overburden_kpa)", sigma_v),
+        ):
             v = float(value)
             if not (math.isfinite(v) and v > 0):
                 raise ValueError(f"layer {i} {name} must be finite and > 0, got {value!r}")
