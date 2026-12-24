@@ -1,0 +1,1 @@
+- DNV-ST-F101 combined loading: moment and tension terms use gamma_SC for the other limit states (1.04 / 1.14 / 1.26), not the pressure-containment row; structural_analysis report revision D (#6112).

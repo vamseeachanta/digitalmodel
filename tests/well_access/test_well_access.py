@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from digitalmodel.well_access import (
@@ -120,6 +121,52 @@ class TestNHPP:
             "x", [AgeBandRate(0, 100, 0.1)], duration_days=1.0, resource_class="modu"
         )
         assert expected_demand_per_well(itype, 5) == pytest.approx(0.5)
+
+
+class TestNHPPInputGuard:
+    """#6020: a NaN or negative life must be refused, not integrate to 0 events."""
+
+    @staticmethod
+    def _two_bands():
+        return InterventionType(
+            "x",
+            [AgeBandRate(0, 5, 0.1), AgeBandRate(5, 20, 0.2)],
+            duration_days=1.0,
+            resource_class="modu",
+        )
+
+    @pytest.mark.parametrize(
+        "life", [float("nan"), np.float64("nan"), float("inf"), -1.0, np.int32(-3)]
+    )
+    def test_rejects_bad_life(self, life):
+        with pytest.raises(ValueError, match="life_years"):
+            expected_demand_per_well(self._two_bands(), life)
+
+    def test_nan_life_refused_through_expected_events(self):
+        prog = WellProgram(4, float("nan"), AccessClass.DRY_TREE_TLP)
+        with pytest.raises(ValueError, match="life_years"):
+            expected_events(prog, [self._two_bands()], {})
+
+    @pytest.mark.parametrize(
+        "band",
+        [
+            AgeBandRate(0, 5, float("nan")),
+            AgeBandRate(0, 5, float("inf")),
+            AgeBandRate(float("nan"), 5, 0.1),
+            AgeBandRate(0, float("nan"), 0.1),
+            AgeBandRate(0, float("inf"), 0.1),
+        ],
+    )
+    def test_rejects_non_finite_band(self, band):
+        itype = InterventionType("x", [band], duration_days=1.0, resource_class="modu")
+        with pytest.raises(ValueError, match="band"):
+            expected_demand_per_well(itype, 10)
+
+    def test_valid_inputs_unchanged(self):
+        # 5*0.1 + 10*0.2 = 2.5 events per well over 15 years
+        assert expected_demand_per_well(self._two_bands(), 15) == pytest.approx(2.5)
+        assert expected_demand_per_well(self._two_bands(), np.int32(15)) == pytest.approx(2.5)
+        assert expected_demand_per_well(self._two_bands(), 0) == 0.0
 
 
 class TestCircularityGuard:

@@ -97,6 +97,7 @@ class PorePressureDistribution:
     """Pore-pressure estimate as a distribution in EMW (ppg).
 
     ``p10 < p50 < p90`` by construction (low / median / high pore pressure).
+    ``p50`` must be a finite real scalar and ``sigma`` finite and >= 0.
     """
 
     def __init__(
@@ -109,10 +110,9 @@ class PorePressureDistribution:
         model_sigma: float = 0.0,
         calibration: dict[str, Any] | None = None,
     ) -> None:
-        if sigma < 0:
-            raise ValueError("sigma must be >= 0")
-        self.p50 = float(p50)
-        self.sigma = float(sigma)
+        # #6341: NaN passed the < 0 check and gave NaN P10/P90.
+        self.p50 = _v.finite("p50", p50)
+        self.sigma = _v.non_negative("sigma", sigma)
         self.p10 = self.p50 - _Z_P90 * self.sigma
         self.p90 = self.p50 + _Z_P90 * self.sigma
         self.methods = dict(methods or {})
@@ -271,6 +271,8 @@ def eaton_pore_pressure(
         Selects the ratio form.
     exponent : float, optional
         Eaton exponent. Defaults to 1.2 (resistivity) or 3.0 (sonic).
+        Must be finite and > 0; a zero or negative exponent drops or inverts
+        the log dependence, so ``ValueError`` is raised.
 
     Notes
     -----
@@ -281,18 +283,21 @@ def eaton_pore_pressure(
     """
     if log_type not in ("resistivity", "sonic"):
         raise ValueError("log_type must be 'resistivity' or 'sonic'")
-    if observed <= 0 or normal <= 0:
-        raise ValueError("observed and normal log values must be > 0")
+    # #6299: NaN passed the <= 0 check and gave a NaN pore pressure.
+    _v.positive("observed", observed)
+    _v.positive("normal", normal)
+    if exponent is not None:
+        _v.finite("exponent", exponent)
     _v.positive("overburden_emw_ppg", overburden_emw_ppg)
     _v.positive("normal_pressure_emw_ppg", normal_pressure_emw_ppg)
     if overburden_emw_ppg <= normal_pressure_emw_ppg:
         raise ValueError("overburden must exceed the normal pore pressure")
 
     if log_type == "resistivity":
-        n = 1.2 if exponent is None else float(exponent)
+        n = 1.2 if exponent is None else _v.positive("exponent", exponent)
         ratio = observed / normal
     else:  # sonic
-        n = 3.0 if exponent is None else float(exponent)
+        n = 3.0 if exponent is None else _v.positive("exponent", exponent)
         ratio = normal / observed
 
     pp = overburden_emw_ppg - (
@@ -332,22 +337,22 @@ def bowers_pore_pressure(
         Mudline / fluid velocity intercept ``V0``, ft/s.
     a, b : float
         Bowers loading-curve constants ``A`` and ``B``.
+
+    Every numeric input must be a finite real scalar (Python or NumPy) > 0;
+    NaN, infinity, booleans, None and text raise ``ValueError``/``TypeError``.
     """
-    if tvd_ft <= 0:
-        raise ValueError("tvd_ft must be > 0")
-    _v.positive("overburden_emw_ppg", overburden_emw_ppg)
-    _v.positive("v0_ft_s", v0_ft_s)
+    # #6341: NaN passed the <= 0 checks below and gave a NaN pore pressure.
+    tvd_ft = _v.positive("tvd_ft", tvd_ft)
+    overburden_emw_ppg = _v.positive("overburden_emw_ppg", overburden_emw_ppg)
+    v0_ft_s = _v.positive("v0_ft_s", v0_ft_s)
     if velocity_ft_s is not None:
-        _v.positive("velocity_ft_s", velocity_ft_s)
+        velocity_ft_s = _v.positive("velocity_ft_s", velocity_ft_s)
     if (velocity_ft_s is None) == (sonic_dt_us_ft is None):
         raise ValueError("provide exactly one of velocity_ft_s or sonic_dt_us_ft")
-    if a <= 0 or b <= 0:
-        raise ValueError("Bowers a and b must be > 0")
-
+    a = _v.positive("a", a)
+    b = _v.positive("b", b)
     if velocity_ft_s is None:
-        if sonic_dt_us_ft <= 0:
-            raise ValueError("sonic_dt_us_ft must be > 0")
-        velocity_ft_s = 1.0e6 / sonic_dt_us_ft
+        velocity_ft_s = 1.0e6 / _v.positive("sonic_dt_us_ft", sonic_dt_us_ft)
 
     if velocity_ft_s <= v0_ft_s:
         # At/below the fluid velocity there is no skeleton stress; pore
@@ -384,11 +389,12 @@ def combine_methods(
 
     A single method therefore yields ``sigma = model_sigma_ppg`` (the model
     uncertainty alone), never zero — honest uncertainty communication.
+    Each estimate must be finite and ``model_sigma_ppg`` finite and >= 0.
     """
     if not estimates:
         raise ValueError("estimates must contain at least one method")
-    if model_sigma_ppg < 0:
-        raise ValueError("model_sigma_ppg must be >= 0")
+    model_sigma_ppg = _v.non_negative("model_sigma_ppg", model_sigma_ppg)
+    estimates = {k: _v.finite(f"estimates[{k!r}]", v) for k, v in estimates.items()}
 
     values = list(estimates.values())
     p50 = statistics.fmean(values)
@@ -415,9 +421,11 @@ def calibrate(
     value (offset bias). ``mode='scale'`` multiplies by ``measured / P50``
     (proportional correction). ``mode='none'`` returns the input unchanged.
     The calibration delta/factor is recorded on the returned object.
+    For 'shift' and 'scale', ``measured_emw_ppg`` must be a finite real scalar.
     """
     if mode == "none":
         return dist
+    measured_emw_ppg = _v.finite("measured_emw_ppg", measured_emw_ppg)
     if mode == "shift":
         delta = measured_emw_ppg - dist.p50
         out = dist.shifted(delta)
@@ -471,11 +479,12 @@ def safe_drilling_window(
         Equivalent circulating-density rise from annular friction, ppg.
     kick_margin_ppg, loss_margin_ppg : float
         Operational safety margins (trip/kick and loss/riser margins), ppg.
+        All three must be finite real scalars >= 0; NaN raises ``ValueError``.
     """
-    if ecd_delta_ppg < 0:
-        raise ValueError("ecd_delta_ppg must be >= 0")
-    if kick_margin_ppg < 0 or loss_margin_ppg < 0:
-        raise ValueError("margins must be >= 0")
+    # #6341: a NaN margin gave a half-NaN window; refuse it here.
+    ecd_delta_ppg = _v.non_negative("ecd_delta_ppg", ecd_delta_ppg)
+    kick_margin_ppg = _v.non_negative("kick_margin_ppg", kick_margin_ppg)
+    loss_margin_ppg = _v.non_negative("loss_margin_ppg", loss_margin_ppg)
 
     static_low = pore_pressure.p90 + kick_margin_ppg
     static_high = fracture.p10 - loss_margin_ppg
