@@ -21,15 +21,22 @@ either file, and nodes 3 and 4 have no coordinates; it is reported
 ## Element identity
 
 A trace is formed only when the element has one row in every state, with the
-same superelement and the same 12 nodal coordinates, all present and finite.
+same shell surface (the `Shell surface` line of the file header, for example
+`Lower`), the same superelement and the same 12 nodal coordinates, all present
+and finite. The Upper and Lower faces of a shell element are two locations;
+a file without a `Shell surface` line gives `NOT_EVALUATED`.
 Otherwise the element is reported `NOT_EVALUATED` with the reason. The element
 number alone does not fix the material location. A file without the
 `Superelement` column or any coordinate column stops the run, as do two fatigue
 states with the same label and a row whose element number is not a whole
 number written in digits (`1300.0` reads as 1300; fractions, exponents, `inf`
 and text stop the run). Element numbers are matched exactly, as integers, and
-the superelement as its exact token; a superelement of `N/A`, `nan` or `inf`
-counts as missing. With `data: All`, every element found in any state is
+the superelement as its exact text (`12`, `12.0` and `1_2` are three
+superelements); a superelement of `N/A`, `nan` or `inf` counts as missing.
+Coordinates are compared as exact decimal values, not as binary floats:
+`301.9`, `301.90` and `3.019e2` match, `301.90000000000001` does not. A
+coordinate that is not a plain decimal number in ASCII digits (`30_1.9`, hex,
+`nan`) counts as missing. With `data: All`, every element found in any state is
 reported. An element with any of its four P1 values missing or nonfinite in a
 state is `NOT_EVALUATED`, whatever the `stress_method` (`mean`, `min` or
 `max`).
@@ -96,7 +103,10 @@ about 3.47e15 over the scaled result.
 - A two-state trace (Min, Max) is one half cycle. Fewer than two states, or a
   negative, NaN or infinite `n_traces`, stop the run. A stress trace given
   directly to the rainflow counter must hold finite real numbers (complex is
-  refused). Integer traces, NumPy or Python, are counted as exact integers; an
-  integer beyond 2^53 mixed with floats is refused, as it has no exact float.
+  refused). Integer traces, NumPy or Python, are counted as exact integers; a
+  sample given as a 0-D NumPy array is read as its scalar, and an array with a
+  dimension is refused. In a trace mixed with floats, an integer with no exact
+  float (such as 2^53 + 1) is refused; one with an exact float (such as
+  2^53 + 2) is counted.
 - Comparator class: closed-form hand calculation of the same Miner sum. No
   independent solver or measured result exists for these fixtures.

@@ -721,3 +721,113 @@ def test_file_without_element_column_is_refused(tmp_path):
     b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "noelcol/max.txt", keep)
     with pytest.raises(ValueError, match=r"lacks columns \['Element'\]"):
         _run_raw(tmp_path, [a, b])
+
+
+# --- Round 5 of the second reader's read (#5957) -----------------------------------------
+
+
+def _with_surface(src, dst, surface):
+    """Copy an Xtract fixture with its 'Shell surface' preamble line set (None drops it)."""
+    lines = src.read_text(encoding="utf-8").splitlines()
+    assert lines[3] == "Shell surface : Lower"
+    if surface is None:
+        lines[3] = ""
+    else:
+        lines[3] = f"Shell surface : {surface}"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return dst
+
+
+def test_opposite_shell_surfaces_are_not_evaluated(tmp_path):
+    """The reader's repro: Upper in one state, Lower in the other gave the
+    lower/lower damage 2.0025e-08; the range then crosses the plate thickness."""
+    upper = _with_surface(MAX_DRAFT_MATCHED, tmp_path / "upper/max.txt", "Upper")
+    rows = _run(tmp_path, [MIN_DRAFT, upper])
+    assert rows[1300.0]["status"] == (
+        "NOT_EVALUATED: shell surface differs between states 2-00 (Lower) and 2-01 (Upper)"
+    )
+    assert rows[1300.0]["lcf_damage"] == ""
+
+
+def test_same_upper_surface_is_evaluated(tmp_path):
+    a = _with_surface(MIN_DRAFT, tmp_path / "up2/min.txt", "Upper")
+    b = _with_surface(MAX_DRAFT_MATCHED, tmp_path / "up2/max.txt", "Upper")
+    rows = _run(tmp_path, [a, b])
+    assert rows[1300.0]["status"] == "evaluated"
+    assert float(rows[1300.0]["lcf_damage"]) == pytest.approx(
+        _hand_damage_element_1300(cycles_per_trace=0.5), rel=1e-9, abs=0
+    )
+
+
+def test_unstated_shell_surface_is_not_evaluated(tmp_path):
+    a = _with_surface(MIN_DRAFT, tmp_path / "nosurf/min.txt", None)
+    b = _with_surface(MAX_DRAFT_MATCHED, tmp_path / "nosurf/max.txt", None)
+    rows = _run(tmp_path, [a, b])
+    assert rows[1300.0]["status"] == "NOT_EVALUATED: shell surface not stated in state 2-00"
+    assert rows[1300.0]["lcf_damage"] == ""
+
+
+@pytest.mark.parametrize(
+    "column, first, second, reason",
+    [
+        ("Superelement", "1_2", "12", "superelement differs"),
+        ("Superelement", "12", "12.0", "superelement differs"),
+        ("X-coord(1)", "9007199254740992", "9007199254740993", "nodal coordinates differ"),
+        ("X-coord(1)", "301.9", "301.90000000000001", "nodal coordinates differ"),
+    ],
+)
+def test_distinct_location_tokens_are_not_evaluated(tmp_path, column, first, second, reason):
+    """The reader's repro: Decimal drops underscores, and binary64 joins the two
+    integers and the two decimals, so each pair gave the evaluated 2.0025e-08."""
+    a = _edit_fixture(MIN_DRAFT, tmp_path / "tok/min.txt", _set_field(column, first))
+    b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "tok/max.txt", _set_field(column, second))
+    rows = _run(tmp_path, [a, b])
+    assert rows[1300.0]["status"].startswith(f"NOT_EVALUATED: {reason} between states 2-00")
+    assert rows[1300.0]["lcf_damage"] == ""
+
+
+def test_equal_coordinate_values_in_other_spellings_match(tmp_path):
+    """301.9, 301.90 and 3.019e2 are one decimal value: the element is evaluated."""
+    b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "spell/max.txt", _set_field("X-coord(1)", "3.019e2"))
+    b = _edit_fixture(b, tmp_path / "spell/max2.txt", _set_field("X-coord(2)", "301.90"))
+    rows = _run(tmp_path, [MIN_DRAFT, b])
+    assert rows[1300.0]["status"] == "evaluated"
+
+
+@pytest.mark.parametrize("value", ["30_1.9", "0x12d", "\u0663\u0660\u0661.9"])
+def test_unsupported_coordinate_spelling_is_incomplete(tmp_path, value):
+    """Underscores, hex and non-ASCII digits are no plain decimal coordinate."""
+    edit = _set_field("X-coord(1)", value)
+    a = _edit_fixture(MIN_DRAFT, tmp_path / "odd/min.txt", edit)
+    b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "odd/max.txt", edit)
+    rows = _run(tmp_path, [a, b])
+    assert rows[1300.0]["status"] == "NOT_EVALUATED: nodal coordinates incomplete in state 2-00"
+    assert rows[1300.0]["lcf_damage"] == ""
+
+
+def test_zero_dimensional_integer_arrays_keep_their_cycle():
+    """The reader's repro: float() of a 0-D int64 array rounded 2**53 + 1 to
+    2**53 and gave 0.0; the same integers in one vector give 200 / 10^12.1817."""
+    expected = 200 * 1**3 / A_M3
+    trace = [np.array(x, dtype=np.int64) for x in (_B, _B + 1, _B)]
+    assert _trace_damage(trace) == pytest.approx(expected, rel=1e-12, abs=0)
+    assert _trace_damage(np.array([_B, _B + 1, _B], dtype=np.int64)) == pytest.approx(
+        expected, rel=1e-12, abs=0
+    )
+
+
+@pytest.mark.parametrize("bad", [np.array(True), np.array("5"), np.array([1, 2])])
+def test_array_wrapped_non_numbers_are_refused(bad):
+    """[0, np.array(True), 0] gave 1.3162e-10 and [5, np.array('5'), 5] gave 0.0."""
+    with pytest.raises(TypeError, match="sample 1 is"):
+        TimeSeriesComponents().count_cycles([5.0, bad, 5.0])
+    with pytest.raises(TypeError, match="sample 1 is"):
+        _trace_damage([0, bad, 0])
+
+
+def test_exact_float_integer_beyond_2_53_mixes_with_floats():
+    """2**53 + 2 has an exact float: range 2, two halves, 200 x 2^3 / 10^12.1817."""
+    expected = 200 * 2**3 / A_M3
+    assert expected == pytest.approx(1.0529796611822412e-09, rel=1e-12, abs=0)
+    assert _trace_damage([float(_B), _B + 2, float(_B)]) == pytest.approx(expected, rel=1e-12, abs=0)

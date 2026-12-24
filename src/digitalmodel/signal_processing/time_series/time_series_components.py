@@ -60,7 +60,16 @@ def _finite_sample(index, value):
     and their cycles vanish (#5957 round 4). Complex is refused before any
     conversion: NumPy's float() of a complex scalar only warns and keeps the
     real part, even when the imaginary part is NaN (#5957 round 4).
+
+    A 0-D array is unwrapped to its scalar first, so the checks below see
+    its true type: float() of np.array(2**53 + 1) would round it, and of
+    np.array(True) or np.array("5") would pass it (#5957 round 5). An array
+    with any dimension is not one sample.
     """
+    if isinstance(value, np.ndarray):
+        if value.ndim != 0:
+            raise TypeError(f"time series sample {index} is an array, not a number: {value!r}")
+        value = value[()]
     if isinstance(value, (bool, np.bool_, str, bytes)) or np.iscomplexobj(value):
         raise TypeError(f"time series sample {index} is not a number: {value!r}")
     try:
