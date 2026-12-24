@@ -23,13 +23,13 @@ Issue: #5850. Gap issue: #6494. Checked 23 Dec 2026. Public source only. This no
 | R05 | 1/6.3 | portable C-II extinguishers by server-space floor area | <250: 1; >250: 2; >1600: 4; >2500: 6; >3500: 8 | m2 | none | #6494 |
 | R06 | 1/6.4 | maximum distance from any point to a manual call point | 20 | m | none | #6494 |
 | R07 | 1/7 | low-flashpoint fuel tank capacity share of deadweight that triggers IGC stability criteria | 40 | percent | none | #6494 |
-| R08 | 1/9 ii | emergency source takes load after loss of main power within | 45 | s | none | #6494 |
-| R09 | 1/9 iii | emergency power duration, offshore unit on external power | 18 | h | none | #6494 |
-| R10 | 2/16, 2/17 | emergency power duration, barge within 5 NM of shore | 6 | h | none | #6494 |
-| R11 | 2/21.2 | self-contained emergency supply, jetty-moored barge | 1 | h | none | #6494 |
+| R08 | 1/9 ii | emergency source takes load after loss of main power within | 45 | s | `power/datacenter/abs_emergency_bilge.py` | #6494 |
+| R09 | 1/9 iii | emergency power duration, offshore unit on external power | 18 | h | `power/datacenter/abs_emergency_bilge.py` | #6494 |
+| R10 | 2/16, 2/17 | emergency power duration, barge within 5 NM of shore | 6 | h | `power/datacenter/abs_emergency_bilge.py` | #6494 |
+| R11 | 2/21.2 | self-contained emergency supply, jetty-moored barge | 1 | h | `power/datacenter/abs_emergency_bilge.py` | #6494 |
 | R12 | 2/2.1 | barge notation site limit, distance from shore | 5 | NM | none | #6494 |
 | R13 | 2/2.1, 2/2.2, 2/2.3 | barge notation limit, persons on board | 36 | persons | none | #6494 |
-| R14 | 2/8 | power bilge pumps where cooling water runs below deck, count and capacity each | 2, 11.0 | pumps; m3/h | none | #6494 |
+| R14 | 2/8 | power bilge pumps where cooling water runs below deck, count and capacity each | 2, 11.0 | pumps; m3/h | `power/datacenter/abs_emergency_bilge.py` | #6494 |
 | R15 | 2/11 | escape route minimum width and maximum dead-end corridor length | 0.71, 7 | m | none | #6494 |
 | R16 | 2/19 | liferaft capacity | 100 | percent of persons on board | none | #6494 |
 | R17 | 2/22 | bottom-founded mat barge, share of bottom bearing area taken as unsupported | 20 | percent | `geotechnical/mudmat.py` (in part) | #6494 |
