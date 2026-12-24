@@ -4,13 +4,15 @@
 """
 Triaxial Stress Design Envelope for Casing / Tubing Strings
 =============================================================
-Implements three standard design envelope representations used in casing/tubing
-string design per API TR 5C3 / ISO 10400:
+Implements three design envelope representations of the kind used in
+casing/tubing string design.  Clause-level conformance to API TR 5C3 /
+ISO 10400 is not established here:
 
 1. **IsotropicVmeEnvelope**  — Von Mises equivalent (VME) ellipse for isotropic
    steel grades (J-55, N-80, L-80, P-110, Q-125).
-2. **ApiEllipseEnvelope**    — API biaxial correction applied to rated burst and
-   collapse capacities; burst/collapse limits corrected for axial load.
+2. **ApiEllipseEnvelope**    — rated burst and collapse pressures each
+   multiplied by a root of the von Mises ellipse in axial stress.  Both
+   pressure multipliers are this model's assumptions (see the class).
 3. **AnisotropicVmeEnvelope** — Modified VME for CRA (corrosion resistant alloy) /
    chrome grades with different hoop and axial yield strengths (e.g. 25Cr duplex).
 
@@ -25,7 +27,9 @@ Sign conventions
 
 Key references
 --------------
-- API TR 5C3 / ISO 10400:2011 — Formulae and equations for casing/tubing properties
+- API TR 5C3 / ISO 10400:2011 — Formulae and equations for casing/tubing
+  properties (cited as background; no clause of it is verified against this
+  code)
 - Bourgoyne et al., *Applied Drilling Engineering*, SPE Textbook Vol. 2, Ch. 7
 - SPE 48330 — Casing design for directional and horizontal wells
 """
@@ -184,20 +188,25 @@ def _validate_n_points(n_points: int) -> int:
     return int(n_points)
 
 
-def _closed_sweep(limit: float, n_points: int) -> tuple[np.ndarray, int]:
-    """Axial values for a closed envelope: burst branch -limit -> +limit,
-    then collapse branch +limit -> -limit.
+def _closed_sweep(limit: float, n_points: int) -> tuple[np.ndarray, np.ndarray]:
+    """Axial values for a closed envelope on one shared grid.
 
-    Returns the concatenated axial values and the number of burst-branch
-    points (the first ``n_burst`` rows).  An odd extra point goes to burst.
+    ``n_points // 2`` grid values from -limit to +limit form the burst
+    branch; the same grid reversed (+limit -> -limit) forms the collapse
+    branch, so every burst row has a collapse row at the same axial value.
+    For an odd count the spare last row repeats the start point (burst root
+    at -limit), which closes the loop.
+
+    Returns the axial values and a boolean mask that is True on burst rows.
     """
     half = n_points // 2
-    n_burst = n_points - half
-    sweep = np.concatenate([
-        np.linspace(-limit, limit, n_burst),
-        np.linspace(limit, -limit, half),
-    ])
-    return sweep, n_burst
+    grid = np.linspace(-limit, limit, half)
+    sweep = np.concatenate([grid, grid[::-1]])
+    is_burst = np.concatenate([np.ones(half, bool), np.zeros(half, bool)])
+    if n_points % 2:
+        sweep = np.append(sweep, grid[0])
+        is_burst = np.append(is_burst, True)
+    return sweep, is_burst
 
 
 # ---------------------------------------------------------------------------
@@ -242,9 +251,9 @@ class IsotropicVmeEnvelope:
         Parameters
         ----------
         n_points : int
-            Number of points along the closed envelope (>= 4).  The burst
-            branch holds ``n_points - n_points // 2`` points and the collapse
-            branch ``n_points // 2``.
+            Number of points along the closed envelope (>= 4).  Each branch
+            holds ``n_points // 2`` points on the same axial grid; for an odd
+            count the last row repeats the first (burst root at -S_allow).
 
         Returns
         -------
@@ -259,7 +268,7 @@ class IsotropicVmeEnvelope:
         # dp_factor converts sigma_t -> dp: dp = sigma_t * (2*t / d_mean)
         dp_factor = 2.0 * geom.wall_thickness_in / geom.mean_diameter_in
 
-        axial_stress, n_burst = _closed_sweep(s_allow, n_points)
+        axial_stress, is_burst = _closed_sweep(s_allow, n_points)
         axial_forces = np.empty(n_points)
         dp_values = np.empty(n_points)
 
@@ -267,7 +276,7 @@ class IsotropicVmeEnvelope:
             # Quadratic: sigma_t^2 - sa*sigma_t + (sa^2 - s_allow^2) = 0
             # discriminant = 4*s_allow^2 - 3*sa^2 (>= s_allow^2 for |sa| <= S)
             sqrt_disc = math.sqrt(max(0.0, 4.0 * s_allow**2 - 3.0 * sa**2))
-            if i < n_burst:
+            if is_burst[i]:
                 st = (sa + sqrt_disc) / 2.0  # burst (upper) root
             else:
                 st = (sa - sqrt_disc) / 2.0  # collapse (lower) root
@@ -296,10 +305,16 @@ class ApiEllipseEnvelope:
         p_collapse(sa) = p_collapse_rated * (sqrt(1 - 0.75*r^2) - 0.5*r)
 
     Tension therefore raises the burst limit and lowers the collapse limit;
-    compression does the reverse.  The collapse factor is the axial-stress
-    yield correction of the API TR 5C3 / ISO 10400 collapse formulation; the
-    burst factor is the other root of the same ellipse.  Both factors are
-    clipped at zero and equal 1 at r = 0.
+    compression does the reverse.  Both factors are clipped at zero and equal
+    1 at r = 0.
+
+    Both multipliers are assumptions of this model: each scales the rated
+    *pressure* directly.  API practice for collapse instead reduces the
+    *yield strength* for axial stress (Ypa) and recomputes collapse from the
+    regime formulas (see ``casing_design.collapse_pressure_under_tension``);
+    pressure scaling of that kind is a historical simplification, and the two
+    differ outside the yield-collapse regime.  No API clause is verified here
+    for the burst increase under tension.
     """
 
     def __init__(
@@ -362,12 +377,12 @@ class ApiEllipseEnvelope:
         burst_rated = geom.burst_rating_psi / df
         collapse_rated = geom.collapse_rating_psi / df
 
-        axial_all, n_burst = _closed_sweep(geom.yield_force_lbf, n_points)
+        axial_all, is_burst = _closed_sweep(geom.yield_force_lbf, n_points)
         dp_all = np.empty(n_points)
 
         for i, f_ax in enumerate(axial_all):
             sa_ratio = (f_ax / area) / smys
-            if i < n_burst:
+            if is_burst[i]:
                 dp_all[i] = burst_rated * self._burst_factor(sa_ratio)
             else:
                 dp_all[i] = -collapse_rated * self._collapse_factor(sa_ratio)
@@ -431,7 +446,7 @@ class AnisotropicVmeEnvelope:
         d_mean = geom.mean_diameter_in
         dp_factor = 2.0 * t / d_mean
 
-        axial_stress_range, n_burst = _closed_sweep(ya, n_points)
+        axial_stress_range, is_burst = _closed_sweep(ya, n_points)
 
         axial_forces = np.empty(n_points)
         dp_values = np.empty(n_points)
@@ -454,7 +469,7 @@ class AnisotropicVmeEnvelope:
             st_pos = (-b_coef + sqrt_disc) / (2.0 * a_coef)  # burst root
             st_neg = (-b_coef - sqrt_disc) / (2.0 * a_coef)  # collapse root
 
-            st = st_pos if i < n_burst else st_neg
+            st = st_pos if is_burst[i] else st_neg
 
             axial_forces[i] = sa * area
             dp_values[i] = st * dp_factor

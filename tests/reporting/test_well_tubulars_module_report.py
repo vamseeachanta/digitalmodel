@@ -170,19 +170,26 @@ def assert_hand_balance(data):
     close(data["max_frac_surface_pressure_psi"], h["max_frac"])
     env = data["vme_envelope_probe"]
     assert len(env) == 10
-    # Finding F2 fixed (#6275): closed envelope, burst branch -Fy -> +Fy then
-    # collapse branch +Fy -> -Fy, so each axial sense carries both roots.
-    for force, dp in env[:5]:
-        assert dp >= 0
-    for force, dp in env[5:]:
-        assert dp <= 0
+    # Finding F2 closed (#6275, revision C): burst root on F/F_y = -1 .. 1
+    # (points 0-4), collapse root on the same forces reversed (points 5-9).
+    # dp = q x YP x 2t / D_mean, q = r/2 +/- sqrt(1 - 3 r^2 / 4).
+    # Area 6.629624437 in2, F_y 729,258.688 lbf, 110,000 x 0.830 / 5.085 = 17,954.769 psi.
+    d_mean = (OD + h["d_in"]) / 2.0
+    s_dp = YP * 2.0 * WALL / d_mean
+    close(h["area"] * YP, 729_258.688076, rel=1e-11)
+    close(s_dp, 17_954.768928, rel=1e-10)
+    grid = [-1.0, -0.5, 0.0, 0.5, 1.0]
+    expected = [(r, r / 2 + math.sqrt(1 - 0.75 * r * r)) for r in grid]
+    expected += [(r, r / 2 - math.sqrt(1 - 0.75 * r * r)) for r in reversed(grid)]
+    for (force, dp), (r, q) in zip(env, expected):
+        assert force == pytest.approx(r * YP * h["area"], rel=1e-12, abs=1e-6)
+        assert dp == pytest.approx(q * s_dp, rel=1e-12, abs=1e-9)
+    close(env[4][0], 729_258.688076, rel=1e-11)
+    close(env[4][1], 17_954.768928, rel=1e-10)
+    close(env[-1][0], -729_258.688076, rel=1e-11)
     for side in (lambda f: f < 0, lambda f: f > 0):
         assert any(side(f) and dp > 0 for f, dp in env)
         assert any(side(f) and dp < 0 for f, dp in env)
-    close(env[0][0], -YP * h["area"])
-    close(env[4][0], YP * h["area"])
-    close(env[5][0], YP * h["area"])
-    close(env[-1][0], -YP * h["area"])
 
 
 def test_public_api_matches_hand_arithmetic():

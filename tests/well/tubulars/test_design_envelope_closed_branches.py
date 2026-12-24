@@ -121,9 +121,18 @@ class TestApiEllipseBurstSideFactor:
 # #6275: VME envelopes carry both hoop roots at every axial stress
 # ---------------------------------------------------------------------------
 
-def _rows_by_axial(pts, n_burst):
-    burst = {round(x, 6): y for x, y in pts[:n_burst]}
-    collapse = {round(x, 6): y for x, y in pts[n_burst:]}
+# Odd n: rows 0..h-1 burst on grid -1 -> +1, rows h..2h-1 collapse on the
+# same grid reversed, last row repeats row 0 (h = n // 2).
+R_11 = [-1, -0.5, 0, 0.5, 1, 1, 0.5, 0, -0.5, -1, -1]
+
+
+def _paired(pts):
+    """Return (burst, collapse) rows paired by axial value, one grid for both."""
+    h = len(pts) // 2
+    burst, collapse = pts[:h], pts[h:2 * h][::-1]
+    np.testing.assert_allclose(collapse[:, 0], burst[:, 0], rtol=0, atol=1e-6)
+    if len(pts) % 2:
+        np.testing.assert_array_equal(pts[-1], pts[0])
     return burst, collapse
 
 
@@ -165,14 +174,37 @@ class TestIsotropicVmeClosed:
         for f, dp in pts:
             vme = compute_vme_stress(f / area, dp / DP_PER_HOOP)
             assert vme == pytest.approx(80_000.0 / df, rel=1e-9)
-        n_burst = n_points - n_points // 2
-        burst, collapse = _rows_by_axial(pts, n_burst)
-        # Each collapse-branch axial level also has a burst root (even n:
-        # identical grids; odd n: burst grid is finer, so compare by count).
-        if n_points % 2 == 0:
-            assert burst.keys() == collapse.keys()
-        assert all(v >= 0.0 for v in burst.values())
-        assert all(v <= 0.0 for v in collapse.values())
+        burst, collapse = _paired(pts)
+        assert np.all(burst[:, 1] >= 0.0)
+        assert np.all(collapse[:, 1] <= 0.0)
+
+    def test_odd_count_pairs_both_limits_by_hand(self):
+        # Review round 2: at 11 points the old split put 6 burst rows on
+        # [-1, -0.6, -0.2, 0.2, 0.6, 1] and 5 collapse rows on
+        # [1, 0.5, 0, -0.5, -1]; zero force had -7,271.266 psi and no burst row.
+        df = 1.2
+        pts = IsotropicVmeEnvelope(geom(), design_factor=df).compute(n_points=11)
+        fy = 80_000.0 / df * math.pi / 4.0 * (7.0**2 - 6.276**2)   # 503,273.928 lbf
+        assert fy == pytest.approx(503_273.927767, rel=1e-11)
+        np.testing.assert_allclose(pts[:, 0] / fy, R_11, rtol=0, atol=1e-12)
+        s = S_DP / df   # 7,271.266446 psi
+        assert s == pytest.approx(7_271.266446, rel=1e-10)
+        expected = [0.0, F_LOW * s, s, F_HIGH * s, s,
+                    0.0, -F_LOW * s, -s, -F_HIGH * s, -s, 0.0]
+        np.testing.assert_allclose(pts[:, 1], expected, rtol=1e-12, atol=1e-9)
+        zero = np.abs(pts[:, 0]) < 1.0
+        assert sorted(pts[zero, 1]) == pytest.approx([-s, s], rel=1e-12)
+
+    @pytest.mark.parametrize("cls", ["iso", "aniso", "api"])
+    @pytest.mark.parametrize("n_points", [5, 11, 81, 203])
+    def test_odd_counts_pair_forces_for_every_envelope(self, cls, n_points):
+        make = {"iso": lambda: IsotropicVmeEnvelope(geom(), 1.2),
+                "aniso": lambda: AnisotropicVmeEnvelope(geom(), 1.05, 1.2),
+                "api": lambda: ApiEllipseEnvelope(geom(), 1.2)}[cls]
+        pts = make().compute(n_points=n_points)
+        assert pts.shape == (n_points, 2)
+        burst, collapse = _paired(pts)
+        assert np.all(burst[:, 1] >= 0.0) and np.all(collapse[:, 1] <= 0.0)
 
     def test_closed_traversal_order(self):
         pts = IsotropicVmeEnvelope(geom(), design_factor=1.0).compute(n_points=10)
@@ -199,6 +231,32 @@ class TestAnisotropicVmeClosed:
         assert pts[6, 1] == pytest.approx(-F_LOW * yt_dp, rel=REL)
         assert pts[8, 1] == pytest.approx(-F_HIGH * yt_dp, rel=REL)
         assert pts[7, 1] == pytest.approx(-yt_dp, rel=REL)
+
+    @pytest.mark.parametrize("n_points", [10, 11, 80, 202])
+    def test_every_point_on_anisotropic_limit(self, n_points):
+        # (sa/Ya)^2 + (st/Yt)^2 - sa st/(Ya Yt) = 1, Ya = 80,000/DF, Yt = 1.05 Ya,
+        # on both branches.
+        df, ratio = 1.2, 1.05
+        pts = AnisotropicVmeEnvelope(geom(), ratio, df).compute(n_points=n_points)
+        area = math.pi / 4.0 * (7.0**2 - 6.276**2)
+        ya = 80_000.0 / df
+        yt = ratio * ya
+        sa = pts[:, 0] / area
+        st = pts[:, 1] / DP_PER_HOOP
+        lhs = (sa / ya) ** 2 + (st / yt) ** 2 - sa * st / (ya * yt)
+        np.testing.assert_allclose(lhs, 1.0, rtol=0, atol=1e-12)
+        burst, collapse = _paired(pts)
+        assert np.all(burst[:, 1] >= 0.0) and np.all(collapse[:, 1] <= 0.0)
+
+    def test_isotropic_identity_does_not_hold_for_ratio_above_one(self):
+        # Row 2 of compute(10): sa = 0 and st = Yt = 84,000 psi, so the
+        # single-yield identity gives 84,000^2 = 1.1025 x 80,000^2, not S^2.
+        pts = AnisotropicVmeEnvelope(geom(), 1.05, 1.0).compute(n_points=10)
+        sa = pts[2, 0] / (math.pi / 4.0 * (7.0**2 - 6.276**2))
+        st = pts[2, 1] / DP_PER_HOOP
+        assert sa == pytest.approx(0.0, abs=1e-9)
+        assert st == pytest.approx(84_000.0, rel=1e-12)
+        assert (sa**2 + st**2 - sa * st) / 80_000.0**2 == pytest.approx(1.1025, rel=1e-12)
 
     def test_ratio_one_matches_isotropic(self):
         iso = IsotropicVmeEnvelope(geom(), 1.1).compute(n_points=12)
@@ -242,6 +300,19 @@ class TestUnusualInputs:
     def test_bad_n_points_rejected(self, n_points):
         with pytest.raises(ValueError, match="n_points"):
             IsotropicVmeEnvelope(geom(), 1.0).compute(n_points=n_points)
+
+    def test_int32_inputs_match_python(self):
+        ref = design_envelope_points(geom(), design_factor=1.2, n_points=11,
+                                     yield_hoop_ratio=1.05)
+        g32 = TubularGeometry(
+            od_in=np.float64(7.0), id_in=np.float64(6.276), smys_psi=np.int32(80_000),
+            burst_rating_psi=np.int32(5_180), collapse_rating_psi=np.int32(5_550),
+        )
+        got = design_envelope_points(g32, design_factor=np.float64(1.2),
+                                     n_points=np.int32(11), yield_hoop_ratio=np.float64(1.05))
+        for key in ref:
+            assert got[key].shape == (11, 2) and got[key].dtype == np.float64
+            np.testing.assert_allclose(got[key], ref[key], rtol=1e-12, atol=1e-9)
 
     def test_numpy_scalar_inputs_match_python_floats(self):
         ref = design_envelope_points(geom(), design_factor=1.2, n_points=10,

@@ -281,19 +281,28 @@ class TestApiEllipseEnvelope:
             expected_collapse = -self.geom.collapse_rating_psi / 1.0
             assert min_dp == pytest.approx(expected_collapse, rel=0.05)
 
-    def test_axial_tension_reduces_burst_capacity(self):
-        # Biaxial correction: burst is reduced by tensile axial load
-        result = self.envelope.compute(n_points=200)
+    def test_axial_tension_raises_burst_capacity(self):
+        # Burst-side ellipse root (#6276): tension raises the burst limit.
+        # 202 points: 101 per branch on F/F_y = -1 + 0.02 k, so k = 50 is
+        # zero load and k = 81 is r = +0.62.  At 200 points the smallest |F|
+        # was 6,100 lbf and the |F| < 5,000 lbf mask was empty.
+        result = self.envelope.compute(n_points=202)
         axial = result[:, 0]
         dp = result[:, 1]
-        # Burst side (dp > 0)
         burst_pts = dp > 0
         low_axial = (axial > -5_000) & (axial < 5_000)
         high_tension = axial > self.geom.yield_force_lbf * 0.6
-        if burst_pts.any() and low_axial.any() and high_tension.any():
-            dp_low = dp[burst_pts & low_axial].max()
-            dp_high = dp[burst_pts & high_tension].max()
-            assert dp_high < dp_low
+        assert (burst_pts & low_axial).sum() == 1
+        assert (burst_pts & high_tension).sum() == 20   # k = 81 .. 100
+        dp_low = dp[burst_pts & low_axial].max()
+        dp_high = dp[burst_pts & high_tension].max()
+        assert dp_low == pytest.approx(5_180.0, rel=1e-12)
+        assert dp_high > dp_low
+        # r = 0.62: 5,180 x (sqrt(1 - 0.75 x 0.3844) + 0.31)
+        #         = 5,180 x (0.84362313861 + 0.31) = 5,975.768 psi
+        assert axial[81] / self.geom.yield_force_lbf == pytest.approx(0.62, rel=1e-12)
+        assert dp[81] == pytest.approx(5_180.0 * (math.sqrt(0.7117) + 0.31), rel=1e-12)
+        assert dp[81] == pytest.approx(5_975.768, abs=5e-4)
 
     def test_all_points_finite(self):
         result = self.envelope.compute(n_points=100)
