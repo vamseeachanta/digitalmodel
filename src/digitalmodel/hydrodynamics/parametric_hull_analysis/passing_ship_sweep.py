@@ -281,17 +281,28 @@ def pianc_operability_check(
 
 
 def _parse_variation_id(variation_id: str) -> dict[str, float]:
-    """Parse hull parameters from a variation_id string."""
+    """Parse hull parameters from a variation_id string.
+
+    ``HullParametricSpace`` builds ``<base>__<k1>=<v1>_<k2>=<v2>``; keys such
+    as ``length_scale`` contain ``_``, values do not. Each value therefore ends
+    at its first ``_`` and the rest up to the next ``=`` is the next key.
+    Non-numeric values are skipped.
+    """
     params: dict[str, float] = {}
-    if "__" in variation_id:
-        suffix = variation_id.split("__", 1)[1]
-        for part in suffix.split("_"):
-            if "=" in part:
-                key, val_str = part.split("=", 1)
-                try:
-                    params[key] = float(val_str)
-                except ValueError:
-                    pass
+    if "__" not in variation_id:
+        return params
+    tokens = variation_id.split("__", 1)[1].split("=")
+    key = tokens[0]
+    for position, token in enumerate(tokens[1:], start=1):
+        if position < len(tokens) - 1:
+            val_str, _, next_key = token.partition("_")
+        else:
+            val_str, next_key = token, ""
+        try:
+            params[key] = float(val_str)
+        except ValueError:
+            pass
+        key = next_key
     return params
 
 

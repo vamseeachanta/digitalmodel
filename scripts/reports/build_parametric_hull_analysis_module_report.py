@@ -21,20 +21,27 @@ SPEC = kit.ReportSpec(
     reviewed_revision="7b434eb4ded08a52c121bd37975f2119a723cb2c",
     builder="scripts/reports/build_parametric_hull_analysis_module_report.py",
     report_test="tests/reporting/test_parametric_hull_analysis_module_report.py",
-    sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "forward_speed", "models", "shallow_water", "sweep")]
+    sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "forward_speed", "models", "shallow_water", "sweep",
+                                                        "passing_ship_sweep")]
             + [f"{PACKAGE}/docs/agent-pack.md",
-               "tests/hydrodynamics/parametric_hull_analysis/test_review_fixes_3327.py"],
+               "tests/hydrodynamics/parametric_hull_analysis/test_review_fixes_3327.py",
+               "tests/hydrodynamics/parametric_hull_analysis/test_variation_id_scale_keys_3327.py"],
     changes=[{"revision": "A", "date": "2026-12-22", "change":
               "Initial module report for #3327: API inventory, wave number, encounter frequency, "
               "depth class and shallow-water factor values checked by hand, fix F1 (wave_number "
               "refuses a non-physical g), open findings F2 to F4."},
              {"revision": "B", "date": "2026-12-24", "change":
               "Rebuilt on #6391: wave_number stops on a relative Newton step; no computed "
-              "value in this report changed."}],
+              "value in this report changed."},
+             {"revision": "C", "date": "2026-12-24", "change":
+              "Fix F5 (passing-ship hull parameters keep underscore keys such as length_scale), "
+              "open finding F6 (#6744, two passing-ship sweep settings ignored), issue #6743 for F2, "
+              "passing_ship_sweep added to the inventory, source status of ITTC (2002) and "
+              "DNV-RP-C205 stated; no computed value in this report changed."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/parametric_hull_analysis`, checks the dispersion,\n"
                   "encounter-frequency, depth-class and shallow-water-factor functions against hand\n"
-                  "calculations and records fix F1 and open findings F2 to F4. All inputs are\n"
+                  "calculations and records fixes F1 and F5 and open findings F2 to F4 and F6. All inputs are\n"
                   "synthetic; BEM results and physical validation are `NOT_EVALUATED`."),
 )
 G = 9.81
@@ -103,9 +110,10 @@ def sections(data):
         ("models", "depth m and draft m → PIANC depth class; sweep configuration models"),
         ("shallow_water", "h/T and degree of freedom → added-mass factor; bank geometry → PIANC suction force and clearance width"),
         ("sweep", "hull profile, parameter ranges, BEM delegate → sweep results (solver run delegated)"),
+        ("passing_ship_sweep", "hull variants, passing vessel, separations m, speeds m/s, depths m → peak surge and sway N, yaw N·m (calculator delegated)"),
     ])
     return [
-        f"<p>The dispersion, encounter-frequency, depth-class and shallow-water-factor functions of <code>hydrodynamics/parametric_hull_analysis</code> reproduce independent hand values: the deep-water and finite-depth wave numbers [H1], encounter frequencies {e['180']:.6f}, {e['90']:.6f} and {e['0']:.6f} rad/s in head, beam and following seas at 5 m/s [H2], the PIANC h/T classes inside the bands and the package's local convention at three band edges [H3] and the shallow-water added-mass fit [H4]. Fix F1: <code>wave_number</code> refused no gravity value; g = 0 gave infinite wave numbers. Open finding F2: the shallow-water factor steps from {sf['heave 5']:.3f} to {sf['heave 5.0001']:.3f} at h/T = 5. BEM results, passing-ship forces, squat and physical validation are NOT_EVALUATED.</p>",
+        f"<p>The dispersion, encounter-frequency, depth-class and shallow-water-factor functions of <code>hydrodynamics/parametric_hull_analysis</code> reproduce independent hand values: the deep-water and finite-depth wave numbers [H1], encounter frequencies {e['180']:.6f}, {e['90']:.6f} and {e['0']:.6f} rad/s in head, beam and following seas at 5 m/s [H2], the PIANC h/T classes inside the bands and the package's local convention at three band edges [H3] and the shallow-water added-mass fit [H4]. Fix F1: <code>wave_number</code> refused no gravity value; g = 0 gave infinite wave numbers. Fix F5: the passing-ship sweep reduced the hull library's parameter labels such as <code>length_scale=0.9</code> to <code>scale</code>. Open finding F2: the shallow-water factor steps from {sf['heave 5']:.3f} to {sf['heave 5.0001']:.3f} at h/T = 5 (#6743); open finding F6: two passing-ship sweep settings are ignored (#6744). BEM results, passing-ship forces, squat and physical validation are NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction of this report. The package sweeps parametric hull variants through a delegated BEM solver and applies forward-speed and shallow-water corrections. This report checks the closed-form helpers; the sweep, the RAO remapping, the passing-ship route and the squat modules are covered by the knowledge pack [A] and the module tests.</p>{inventory}",
         "<p>All inputs are synthetic.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -121,20 +129,24 @@ def sections(data):
         "<p>[H2] ω_e = 0.6 − 0.036697 × 5 × cos β: head 0.6 + 0.183486 = 0.783486, beam 0.6, following 0.416514 rad/s.</p>"
         "<p>[H3] Draft 10 m: depths 35, 30, 20, 15 and 12 m give h/T = 3.5, 3.0, 2.0, 1.5 and 1.2. The published bands give 3.5 deep and 2.0 medium. 3.0, 1.5 and 1.2 lie on boundaries that the published bands leave unassigned, so these three cases test the package's local convention, not the source: 3.0 medium, 1.5 shallow, 1.2 very shallow.</p>"
         "<p>[H4] Heave at 2: 1 + 0.4/1 = 1.4. Sway at 3: 1 + 0.3/2^0.75 = 1.178381. Heave at 5: 1 + 0.4/4^0.8 = 1.131951; above 5 the function returns 1.</p>",
-        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H4: relative 1e-12 for closed forms and 1e-9 for the Newton solution. A negative control regenerates a consistent report with a wrong encounter frequency and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Fix F1 has its own tests [T], which fail on the reviewed revision.</p>",
+        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H4: relative 1e-12 for closed forms and 1e-9 for the Newton solution. A negative control regenerates a consistent report with a wrong encounter frequency and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Fixes F1 and F5 have their own tests [T, T5], which fail on the code before each fix.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (corrected). <code>wave_number</code> validated depth and frequency but not gravity: g = 0 returned infinite wave numbers, a negative g negative ones and NaN a NaN array, and <code>encounter_frequency</code> passed them on. Both now raise <code>ValueError</code>. Tests [T] fail on the reviewed revision.</p>"
-        "<p>F2 (open). <code>dnv_shallow_water_factor</code> returns the fit up to h/T = 5 and 1 above it, so heave added mass drops by 11.7 % across h/T = 5 (1.132 to 1.000). The fit is stated as approximating DNV-RP-C205 Table 7-1; the table and its range are not verified here. A change of either the cut-off or the fit moves published factors and needs the source table.</p>"
+        "<p>F2 (open). <code>dnv_shallow_water_factor</code> returns the fit up to h/T = 5 and 1 above it, so heave added mass drops by 11.7 % across h/T = 5 (1.132 to 1.000). The fit is stated as approximating DNV-RP-C205 Table 7-1; the table and its range are not verified here. A change of either the cut-off or the fit moves published factors and needs the source table. Tracked in <a href=\"https://github.com/vamseeachanta/digitalmodel/issues/6743\">#6743</a>.</p>"
         "<p>F3 (open). At ω = 0 in finite depth <code>wave_number</code> returns 1e-12 1/m (the positivity floor), not 0. The encounter shift this gives is k U |cos β|, at most 10⁻¹² × 10 = 10⁻¹¹ rad/s at 10 m/s (reached at β = 0 and β = π), and does not affect results.</p>"
         "<p>F4 (open). The package default g = 9.81 m/s² differs from standard gravity 9.80665 m/s²; the docstring states the 3.4e-4 relative effect on k.</p>"
+        "<p>F5 (corrected). <code>HullParametricSpace</code> labels each variant <code>&lt;base&gt;__beam_scale=1.1_length_scale=0.9</code>, and the code and its docstring name only underscore keys (<code>length_scale</code>, <code>beam_scale</code>, <code>draft_scale</code>, <code>depth_scale</code>). <code>_parse_variation_id</code> in <code>passing_ship_sweep</code> split the label at every <code>_</code>, so <code>run_passing_ship_sweep</code> stored <code>hull_params = {'scale': 0.9}</code> for that variant and lost the other parameters. A value now ends at its first <code>_</code>. Tests [T5] fail on the code before the fix.</p>"
+        "<p>F6 (open). <code>PassingShipSweepConfig.stagger_n_points</code> (default 50, described as points along the track) and <code>parallel</code> (default true) are not read by <code>run_passing_ship_sweep</code>: the time history uses its own 1 s step over −2 to +2 LOA and the scenarios run in series. Code and description disagree; a caller who sets either field gets no change and no error. Tracked in <a href=\"https://github.com/vamseeachanta/digitalmodel/issues/6744\">#6744</a>.</p>"
         "<p>NOT_EVALUATED: BEM sweeps (delegated to Capytaine), RAO remapping against a forward-speed solver, strip-theory speed terms, PIANC bank suction and clearance, squat and passing-ship forces, and physical validation.</p>",
         "<p>The DNV-RP-C205 table behind the shallow-water fit should be checked against the licensed edition before F2 is resolved; the fit should then be continuous at its upper limit. A forward-speed RAO from a solver with speed terms would be the next validation case for the remapping.</p>",
         f"<ul><li>[F] {kit.source_link(PACKAGE + '/forward_speed.py')}: dispersion, encounter frequency, RAO remapping, strip-theory terms.</li>"
-        f"<li>[M] {kit.source_link(PACKAGE + '/models.py')}: depth classes; PIANC (1992) as reported in ITTC (2002), 23rd ITTC, vol. I, Appendix A.1, p. 201, with strict inequalities; the assignment of the three boundaries is a local convention of the package.</li>"
-        f"<li>[S] {kit.source_link(PACKAGE + '/shallow_water.py')}: shallow-water factor and bank effects.</li>"
+        f"<li>[M] {kit.source_link(PACKAGE + '/models.py')}: depth classes; PIANC (1992) as reported in ITTC (2002), 23rd ITTC, vol. I, Appendix A.1, p. 201, with strict inequalities; the assignment of the three boundaries is a local convention of the package. The ITTC report is confirmed as the Manoeuvring Committee final report, Proceedings of the 23rd ITTC, Venice 2002, pp. 153–234; the band values at p. 201 were not re-read for revision C and are assumed as recorded in revision A. The PIANC (1992) report itself is not established.</li>"
+        f"<li>[S] {kit.source_link(PACKAGE + '/shallow_water.py')}: shallow-water factor and bank effects. The cited DNV-RP-C205 (2021) Table 7-1 is assumed: table number, content and range are not established without the licensed edition.</li>"
+        f"<li>[P] {kit.source_link(PACKAGE + '/passing_ship_sweep.py')}: passing-ship sweep and variation-label parsing.</li>"
         f"<li>[A] {kit.source_link(PACKAGE + '/docs/agent-pack.md')}: module knowledge pack.</li>"
         f"<li>[T] {kit.source_link('tests/hydrodynamics/parametric_hull_analysis/test_review_fixes_3327.py')}: tests of fix F1.</li>"
+        f"<li>[T5] {kit.source_link('tests/hydrodynamics/parametric_hull_analysis/test_variation_id_scale_keys_3327.py')}: tests of fix F5.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         "<li>[H1] to [H4]: hand calculations in section 5.</li></ul>",
     ]
