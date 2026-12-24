@@ -298,6 +298,35 @@ class TestScatterOccurrenceValidation:
         with pytest.raises(ValueError):
             self._sd(bad)
 
+    def test_int_too_large_for_float_refused_as_value_error(self):
+        # 10**400 exceeds the float range (~1.8e308); float() raised
+        # OverflowError, which escaped pydantic as a non-ValueError.
+        with pytest.raises(ValueError):
+            self._sd([[10**400, 0.0], [0.0, 1.0]])
+        sd = ScatterDiagram.model_construct(
+            hs_bins=self.HS, tp_bins=self.TP, occurrences=[[10**400, 0.0], [0.0, 1.0]]
+        )
+        with pytest.raises(ValueError, match="finite"):
+            sd.get_occurrences()
+
+    @pytest.mark.parametrize(
+        "bad", [np.timedelta64(1, "s"), np.timedelta64("NaT"), np.datetime64("2020-01-01")]
+    )
+    def test_time_scalar_refused_via_model_construct(self, bad):
+        # np.timedelta64 subclasses np.signedinteger; it is not a count.
+        sd = ScatterDiagram.model_construct(
+            hs_bins=self.HS, tp_bins=self.TP, occurrences=[[bad, 0.5], [0.0, 0.5]]
+        )
+        with pytest.raises(ValueError, match="real numbers"):
+            sd.get_occurrences()
+
+    @pytest.mark.parametrize("bad", ["0.5", None, True, float("nan"), -1.0])
+    def test_bad_cell_by_assignment_refused_at_use(self, bad):
+        sd = self._sd([[0.5, 0.0], [0.5, 0.0]])
+        sd.occurrences = [[bad, 0.0], [0.5, 0.0]]
+        with pytest.raises(ValueError):
+            sd.total_probability_below(1.5)
+
     def test_explicit_none_uses_default_scatter(self):
         sd = ScatterDiagram(occurrences=None)
         assert sd.get_occurrences().shape == (len(sd.hs_bins), len(sd.tp_bins))

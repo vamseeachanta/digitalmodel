@@ -51,9 +51,9 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Crane-tip operating limits | `marine_ops/installation/operability.py` | DNV-RP-H103, DNV-ST-N001 | 1/43 | 3/3 (100.0%) | 73 | 90/90 (100.0%) | 44/44 (100.0%) | PARTIAL |
 | Jumper lift decisions | `marine_ops/installation/go_no_go.py` | DNV-RP-H103, DNV-ST-N001 | 1/47 | 6/6 (100.0%) | 26 | 127/139 (91.4%) | 35/46 (76.1%) | STRONG |
 | Rolling motion decisions | `motion_forecast/decision.py` | Per criterion configuration | 1/8 | 1/2 (50.0%) | 8 | 42/42 (100.0%) | 8/8 (100.0%) | PARTIAL |
-| Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/39 | 6/7 (85.7%) | 96 | 161/161 (100.0%) | 68/70 (97.1%) | STRONG |
+| Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/42 | 6/7 (85.7%) | 118 | 171/171 (100.0%) | 73/74 (98.6%) | STRONG |
 
-The wave-only weather window row was remeasured on 2026-12-24 with Python 3.12, after the occurrence checks of #6411, using the focused suite below. The other rows retain the original audit results.
+The wave-only weather window row was remeasured on 2026-12-24 with Python 3.12 and coverage.py 7.3.2, on the #6411 branch after it merged main (which brought the cell checks of #6623), using the focused suite below; `tests/orcaflex/test_scatter_counts_6408.py` joined that suite for this row. The other rows retain the original audit results.
 
 ## Per-module review
 
@@ -215,7 +215,7 @@ python -m pytest -q -rxs --cov --cov-config=.r5-coveragerc --cov-context=test \
   --cov-report= --hypothesis-seed=1802 -p no:randomly \
   tests/orcawave/test_{rao_processing,motion_statistics,hydro_coefficients,wave_spectrum,vessel_database,audit_acceptance_values,audit_p1,audit_p2,pack_gates,rayleigh_domain,drift_force_validation,drift_force_variance,drift_forces}.py \
   tests/naval_architecture/test_{seakeeping,seakeeping_citations,gyradius_seakeeping_integration,heave_rao_resonance,hull_form,na_fundamentals,vessel_fleet_adapter}.py \
-  tests/orcaflex/test_{installation_analysis,viv_screening,viv_input_domains,viv_parametric_screening_inputs,weather_window,operability_limits}.py \
+  tests/orcaflex/test_{installation_analysis,viv_screening,viv_input_domains,viv_parametric_screening_inputs,weather_window,operability_limits,scatter_counts_6408}.py \
   tests/hydrodynamics/test_seakeeping{,_closed_form}.py \
   tests/marine_ops/installation/test_{operability,go_no_go}.py \
   tests/hydrodynamics/capytaine/test_{rao_manual_input_contract,rao_manual_sign,result_coordinates,solver_compatibility,solver_smoke}.py \
