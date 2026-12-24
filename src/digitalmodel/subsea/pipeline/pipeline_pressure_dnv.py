@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common import validate as _v
 from digitalmodel.code_checks.dnv_os_f101 import (
     MINIMUM_OVALITY,
     PROPAGATION_D_OVER_T_RANGE,
@@ -97,7 +98,7 @@ def dnv_collapse_pressure(
         mat:  Pipeline material (SMYS used through f_y).
         f_0:  Initial ovality (D_max - D_min)/D. Default 0.005.
         E:    Young's modulus [MPa]. Default 207000 MPa.
-        nu:   Poisson's ratio. Default 0.3.
+        nu:   Poisson's ratio, -1 < nu <= 0.5. Default 0.3.
         alpha_fab:     Fabrication factor (Table 5-5). Default 1.0.
         temp_derating: Yield strength temperature de-rating f_y,temp [MPa].
                        Default 0; must be >= 0.
@@ -106,19 +107,24 @@ def dnv_collapse_pressure(
         Characteristic collapse pressure p_c [MPa].
 
     Raises:
+        TypeError: An input is not a real scalar (bool, None, text).
         ValueError: Inputs are nonfinite or outside the mathematical domain.
     """
-    values = (D, t, mat.SMYS, E, nu, f_0, alpha_fab, temp_derating)
-    if not all(math.isfinite(value) for value in values):
-        raise ValueError("Collapse inputs must be finite")
-    if D <= 0.0 or not 0.0 < t < D / 2.0:
-        raise ValueError("Collapse geometry requires D > 0 and 0 < t < D/2")
-    if E <= 0.0 or mat.SMYS <= 0.0 or not -1.0 < nu < 1.0 or f_0 < 0.0:
-        raise ValueError("Collapse requires E, SMYS > 0, |nu| < 1 and f_0 >= 0")
+    # Issue #6384: booleans, None and text are refused (TypeError), as in
+    # api_external_collapse_check; NaN and inf raise ValueError.
+    D = _v.positive("D", D)
+    t = _v.positive("t", t)
+    smys = _v.positive("SMYS", mat.SMYS)
+    E = _v.positive("E", E)
+    # Isotropic range of api_elastic_collapse_pressure; only nu**2 enters p_el.
+    nu = _v.in_range("nu", nu, -1.0, 0.5, low_inclusive=False)
+    f_0 = _v.non_negative("f_0", f_0)
+    alpha_fab = _v.finite("alpha_fab", alpha_fab)
     # A negative de-rating would raise f_y above SMYS alpha_U (as dnv_burst_resistance).
-    if temp_derating < 0.0:
-        raise ValueError("Collapse requires temp_derating >= 0")
-    f_y = (mat.SMYS - temp_derating) * ALPHA_U
+    temp_derating = _v.non_negative("temp_derating", temp_derating)
+    if not t < D / 2.0:
+        raise ValueError("Collapse geometry requires D > 0 and 0 < t < D/2")
+    f_y = (smys - temp_derating) * ALPHA_U
     if not 0.0 < alpha_fab <= 1.0 or f_y <= 0.0:
         raise ValueError("Collapse requires 0 < alpha_fab <= 1 and SMYS > temp_derating")
 
@@ -198,7 +204,7 @@ def dnv_external_collapse_check(
         f_0:           Initial ovality. Default 0.005; values below 0.005
                        are raised to 0.005.
         E:             Young's modulus [MPa]. Default 207000 MPa.
-        nu:            Poisson's ratio. Default 0.3.
+        nu:            Poisson's ratio, -1 < nu <= 0.5. Default 0.3.
         rho_sw:        Seawater density [kg/m3]. Default 1025 kg/m3.
 
     Returns:
@@ -207,14 +213,13 @@ def dnv_external_collapse_check(
         ``not_evaluated``.
 
     Raises:
+        TypeError: An input is not a real scalar (bool, None, text).
         ValueError: If f_0 is not finite and nonnegative, or another input is
             invalid.
     """
     _validate_safety_class(safety_class)
     gsc = GAMMA_SC_BUCKLING[safety_class]
-    if not math.isfinite(f_0) or f_0 < 0.0:
-        raise ValueError("f_0 must be finite and >= 0")
-    f_0 = max(f_0, MINIMUM_OVALITY)
+    f_0 = max(_v.non_negative("f_0", f_0), MINIMUM_OVALITY)
 
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
     p_c = dnv_collapse_pressure(D=D, t=t, mat=mat, f_0=f_0, E=E, nu=nu)
