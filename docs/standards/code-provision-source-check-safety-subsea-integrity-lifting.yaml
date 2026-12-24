@@ -54,7 +54,7 @@ meta:
   observed_on: "2026-12-23"
   scope: safety and seismic, subsea, asset integrity and RBI, lifting
   part: 6
-  counts: {provisions: 21, confirmed: 7, issue: 3, assumed: 11}
+  counts: {provisions: 21, confirmed: 8, issue: 2, assumed: 11}
 
 provisions:
   # ------------------------------------------------------------ safety: NORSOK S-DP-001 Rev. 2 (1996)
@@ -233,14 +233,14 @@ provisions:
   # ------------------------------------------------------------ lifting
   - id: lifting.padeye.design_load_factors
     file: [src/digitalmodel/lifting_lug/padeye_checks.py, src/digitalmodel/lifting_lug/docs/agent-pack.md]
-    provision: "api17d_padeye_design_load: single lift point 5 W LAF g; 2 to 4 points 3 W LAF g / ((n - 1) cos alpha), 'the DNV 2.7-1 sec. 4.2.3 form'; 5 and 3 with a separate LAF are workbook values not checked against an edition"
-    verdict: issue
-    issue: "#6193"
-    finding: "The factors are confirmed as a complete design force: 3Rg over (n - 1) pad eyes for 2 to 4 pad eyes, and 5Rg for a single pad eye, R the rating (maximum gross mass). No source applies an LAF on top, so the code's separate LAF departs from the rule, and an LAF between 0 and 1 is accepted and gives less than the rule. The locator 4.2.3 is the lifting load on the primary structure (2.5Rg) in the 2006 edition; the 2013 clause number is not confirmed. All sources descend from DNV 2.7-1 and MSC/Circ.860."
+    provision: "api17d_padeye_design_load: single lift point 5 W LAF g; 2 to 4 points 3 W LAF g / ((n - 1) cos alpha), 'the DNV 2.7-1 form'; 'laf must be finite and at least 1: 1 gives the rule, above 1 is a workbook margin not checked against an edition'"
+    verdict: confirmed
+    confirmed_scope: "the 3Rg and 5Rg factors and the (n - 1) cos alpha form for 2 to 4 pad eyes, which the code gives at LAF 1; the code names no edition or clause; an LAF above 1 is a workbook margin on top of the rule and is not checked"
+    finding: "The factors are confirmed as a complete design force: 3Rg over (n - 1) pad eyes for 2 to 4 pad eyes, and 5Rg for a single pad eye, R the rating (maximum gross mass). No source applies an LAF on top. The code now refuses an LAF below 1 (#6485, which closed #6193), so LAF 1 gives the rule and an LAF above 1 only adds margin. Before #6485 the code accepted an LAF between 0 and 1 and cited 'sec. 4.2.3', which in the 2006 edition is the lifting load on the primary structure (2.5Rg); the current code cites no clause. The two sources are of different publishers, but both descend from DNV 2.7-1 and MSC/Circ.860."
     checks:
       - {what: "single pad eye, R 10 t, 5Rg (N)", expr: "5*10000*9.80665", value: 490332.5}
       - {what: "four pad eyes, R 10 t, 30 deg, 3Rg/((n-1) cos alpha) (N)", expr: "3*10000*9.80665/(3*sqrt(3)/2)", value: 113237.44}
-      - {what: "two pad eyes, R 10 t, 0 deg, with the code's accepted LAF 0.5 (N), against 3Rg = 294199.5", expr: "0.5*3*10000*9.80665", value: 147099.75}
+      - {what: "two pad eyes, R 10 t, 0 deg, 3Rg/((n-1) cos alpha) at LAF 1, the least the code accepts (N)", expr: "3*10000*9.80665/((2-1)*1)", value: 294199.5}
     sources:
       - {title: "Guide for Certification of Offshore Containers", publisher: ABS, year: 2020, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/233_guide_for_certification_of_offshore_containers/offshore-containers-guide-feb20.pdf", locator: "Ch. 2 Sec. 3 2.4.1, printed pp. 37-38; R in 2-3/2.1.1, p. 35", value: "3Rg over (n-1) pad eyes, 2 <= n <= 4; single pad eye 5Rg; slings at most 45 deg", kind: publisher}
       - {title: "Analisa perbandingan kekuatan profil padeye berdasarkan desain standar DNV dan BS-EN, J. Mechanical Design and Testing 3(2):103-117", publisher: "Universitas Gadjah Mada", year: 2021, url: "https://journal.ugm.ac.id/jmdt/article/download/60379/32255", locator: "p. 107, Eq. (2), citing DNV 2.7-1 (2013)", value: "F = 3Rg/((n-1) cos v); primary structure 2.5Rg (Eq. 1)", kind: peer-reviewed}

@@ -137,7 +137,8 @@ def tolerance(value) -> float:
 
 def check_matches(check: dict) -> bool:
     """True when the expression rounds to the recorded value at its precision,
-    and that precision is within ``MAX_REL_TOL`` of a non-integer result."""
+    and that precision is within ``MAX_REL_TOL`` of the result (at least 0.5 for
+    an integer result)."""
     for key in ("expr", "value"):
         if key not in check:
             raise ValueError(f"check without {key}: {check!r}")
@@ -146,11 +147,13 @@ def check_matches(check: dict) -> bool:
     computed = evaluate(check["expr"])
     if abs(computed - float(value)) > tol * (1 + 1e-9):
         return False
-    # Precision floor: a non-integer result must be recorded to within 1 %, so a
-    # coarse value (0.0044 or 0.0 for 0.00438) cannot pass by dropping digits.
-    if not computed.is_integer() and tol > MAX_REL_TOL * abs(computed):
-        return False
-    return True
+    # Precision floor: the recorded precision must be within 1 % of the result, so
+    # a coarse value (0.0044 or 0.0 for 0.00438, 1.e+3 for 600) cannot pass by
+    # dropping digits. Half a unit (0.5) is always allowed for an integer result.
+    limit = MAX_REL_TOL * abs(computed)
+    if computed.is_integer():
+        limit = max(0.5, limit)
+    return tol <= limit
 
 
 def origin(source: dict) -> str:
@@ -386,3 +389,28 @@ def test_precision_floor():
     assert check_matches({"expr": "3*7", "value": 21})
     assert check_matches({"expr": "1 + (-1)", "value": 0.0})
     assert check_matches({"expr": "1 + (-1)", "value": np.int32(0)})
+    assert check_matches({"expr": "10*60", "value": 600})
+    assert check_matches({"expr": "10*60", "value": np.int32(600)})
+    assert check_matches({"expr": "10*60", "value": 600.0})
+    assert check_matches({"expr": "8760", "value": 8.76e3})
+    assert not check_matches({"expr": "10*60", "value": "1.e+3"})
+    assert not check_matches({"expr": "8760", "value": "1e4"})
+
+
+@pytest.mark.parametrize(
+    ("expr", "written"),
+    [("10*60", "1.e+3"), ("3*7", "0.e+2"), ("8760", "1.e+4"), ("10*60", "6e2"), ("3*7", "2e1")],
+)
+def test_integer_result_in_exponent_form_is_refused(expr, written):
+    # Round 3 review point 2: an integer result skipped the 1 % floor, so 600
+    # recorded as 1.e+3 (half-ulp 500) passed. The floor now holds for integers
+    # too, with half a unit (0.5) always allowed.
+    assert not check_matches(_loaded_check(written) | {"expr": expr})
+
+
+def test_audit_file_integer_exponent_mutation_is_refused():
+    text = AUDIT.read_text(encoding="utf-8")
+    target = 'expr: "1e-6*8760/2", value: 0.00438}'
+    doc = load_exact(text.replace(target, 'expr: "10*60", value: 1.e+3}'))
+    checks = [c for r in doc["provisions"] for c in r.get("checks", []) if c["expr"] == "10*60"]
+    assert len(checks) == 1 and not check_matches(checks[0])
