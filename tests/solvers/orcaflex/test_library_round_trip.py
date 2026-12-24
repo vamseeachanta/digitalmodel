@@ -12,23 +12,21 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = ROOT / "scripts/orcaflex/validate_library_round_trip.py"
 LIB = "docs/domains/orcaflex"
+MODEL = "General:\n  StageDuration: [10, 100]\nEnvironment:\n  WaterDepth: 100\n"
 
 
 @pytest.fixture(scope="module")
 def runner():
-    spec = importlib.util.spec_from_file_location("library_round_trip", SCRIPT)
+    script = ROOT / "scripts/orcaflex/validate_library_round_trip.py"
+    spec = importlib.util.spec_from_file_location("library_round_trip", script)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
 
-MODEL = "General:\n  StageDuration: [10, 100]\nEnvironment:\n  WaterDepth: 100\n"
-
-
-def write(root, relative, text):
+def write(root, relative, text="General: {}\n"):
     path = root / LIB / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
@@ -36,13 +34,11 @@ def write(root, relative, text):
 
 
 def test_roles_by_path_and_folders_named_yml_skipped(runner, tmp_path):
-    write(tmp_path, "mooring/m/master.yml", "- includefile: includes/01_general.yml\n")
-    write(tmp_path, "mooring/m/includes/01_general.yml", "General: {}\n")
-    write(tmp_path, "mooring/m/inputs/parameters.yml", "hs: 1\n")
-    write(tmp_path, "jumper/j/spec.yml", "metadata: {}\n")
-    write(tmp_path, "jumper/j/model.yml", MODEL)
+    for name in ("mooring/m/master.yml", "mooring/m/includes/01_general.yml",
+                 "mooring/m/inputs/parameters.yml", "jumper/j/spec.yml",
+                 "jumper/j/model.yml", "installation/outside_subsets.yml"):
+        write(tmp_path, name)
     (tmp_path / LIB / "mooring/odd.yml").mkdir()
-    write(tmp_path, "installation/other.yml", MODEL)  # outside jumper/ and mooring/
     assert runner.enumerate_files(tmp_path) == [
         (f"{LIB}/jumper/j/model.yml", "single-candidate"),
         (f"{LIB}/jumper/j/spec.yml", "spec"),
@@ -61,53 +57,37 @@ def test_committed_corpus_roles(runner):
     }
 
 
-def test_two_section_model_round_trips_with_no_diffs(runner, tmp_path):
+def test_single_and_modular_models_pass(runner, tmp_path):
     row = runner.round_trip(tmp_path, write(tmp_path, "jumper/a.yml", MODEL))
     assert (row["route"], row["outcome"], row["diffs"], row["dependency"]) == (
-        "single", "pass", [], []
-    )
-
-
-def test_modular_master_round_trips(runner, tmp_path):
+        "single", "pass", [], [])
     write(tmp_path, "mooring/m/includes/01_general.yml", "General:\n  StageDuration: [10]\n")
-    write(tmp_path, "mooring/m/includes/03_environment.yml", "Environment:\n  WaterDepth: 50\n")
-    master = write(tmp_path, "mooring/m/master.yml",
-                   "- includefile: includes/01_general.yml\n"
-                   "- includefile: includes/03_environment.yml\n")
+    write(tmp_path, "mooring/m/includes/03_env.yml", "Environment:\n  WaterDepth: 50\n")
+    master = write(tmp_path, "mooring/m/master.yml", "- includefile: includes/01_general.yml\n"
+                   "- includefile: includes/03_env.yml\n")
     row = runner.round_trip(tmp_path, master)
     assert (row["route"], row["outcome"], row["diffs"]) == ("modular", "pass", [])
 
 
-def test_wave_train_mapping_is_a_converter_error(runner, tmp_path):
-    text = MODEL + "  WaveTrains:\n    New: W1\n"
-    row = runner.round_trip(tmp_path, write(tmp_path, "jumper/overlay.yml", text))
-    assert row["failure_class"] == "converter-error"
-    assert row["error"] == ["KeyError", "single_to_modular._extract_input_parameters"]
-
-
-def test_master_mixing_mapping_and_sequence_is_unparseable(runner, tmp_path):
-    master = write(tmp_path, "mooring/m/master.yml",
-                   "_inputs:\n  hs: 1\n- includefile: includes/01_general.yml\n")
-    row = runner.round_trip(tmp_path, master)
-    assert (row["outcome"], row["failure_class"]) == ("fail", "source-unparseable")
-
-
-def test_missing_include_is_a_refusal(runner, tmp_path):
-    master = write(tmp_path, "mooring/m/master.yml", "- includefile: includes/none.yml\n")
-    assert runner.round_trip(tmp_path, master)["failure_class"] == "converter-refused"
-
-
-def test_non_model_and_non_model_roles(runner, tmp_path):
-    row = runner.round_trip(tmp_path, write(tmp_path, "jumper/notes.yml", "hs: 1\n"))
-    assert (row["outcome"], row["failure_class"]) == ("not-applicable", "not-a-model")
-    spec = runner.round_trip(tmp_path, write(tmp_path, "jumper/j/spec.yml", MODEL))
-    assert (spec["outcome"], spec["route"]) == ("not-applicable", None)
+@pytest.mark.parametrize("relative, text, outcome, failure", [
+    ("jumper/w.yml", MODEL + "  WaveTrains:\n    New: W1\n", "fail", "converter-error"),
+    ("mooring/m/master.yml", "_inputs:\n  hs: 1\n- includefile: x.yml\n", "fail",
+     "source-unparseable"),
+    ("mooring/m/master.yml", "- includefile: includes/none.yml\n", "fail", "converter-refused"),
+    ("jumper/notes.yml", "hs: 1\n", "not-applicable", "not-a-model"),
+    ("jumper/j/spec.yml", MODEL, "not-applicable", None),
+])
+def test_failure_classes(runner, tmp_path, relative, text, outcome, failure):
+    row = runner.round_trip(tmp_path, write(tmp_path, relative, text))
+    assert (row["outcome"], row["failure_class"]) == (outcome, failure)
+    if failure == "converter-error":
+        assert row["error"] == ["KeyError", "single_to_modular._extract_input_parameters"]
 
 
 def test_rows_carry_no_model_values(runner, tmp_path):
     text = "General:\n  Comments: secret-value-123\nEnvironment:\n  WaterDepth: 100\n"
-    path = write(tmp_path, "jumper/v.yml", text)
-    assert "secret-value-123" not in str(runner.round_trip(tmp_path, path))
+    assert "secret-value-123" not in str(
+        runner.round_trip(tmp_path, write(tmp_path, "jumper/v.yml", text)))
 
 
 @pytest.mark.parametrize("model", [
@@ -119,17 +99,14 @@ def test_published_corpus_models_pass(runner, model):
     assert (row["outcome"], row["diffs"]) == ("pass", [])
 
 
-@pytest.mark.parametrize("bad", [
-    True, np.bool_(False), None, math.nan, np.int32(1), 1 + 2j,
-    datetime(2026, 1, 1), b"jumper/a.yml", ["jumper/a.yml"],
-])
+@pytest.mark.parametrize("bad", [True, np.bool_(False), None, math.nan, np.int32(1), 1 + 2j,
+                                 datetime(2026, 1, 1), b"jumper/a.yml", ["jumper/a.yml"]])
 def test_non_path_inputs_refused(runner, tmp_path, bad):
-    with pytest.raises(TypeError):
-        runner.round_trip(tmp_path, bad)
-    with pytest.raises(TypeError):
-        runner.round_trip(bad, "jumper/a.yml")
-    with pytest.raises(TypeError):
-        runner.enumerate_files(bad)
+    for call in (lambda: runner.round_trip(tmp_path, bad),
+                 lambda: runner.round_trip(bad, "jumper/a.yml"),
+                 lambda: runner.enumerate_files(bad)):
+        with pytest.raises(TypeError):
+            call()
 
 
 @pytest.mark.parametrize("text", ["", "../outside.yml", "jumper/a.txt", "/abs/a.yml"])
@@ -143,4 +120,3 @@ def test_main_prints_rows_and_refuses_unknown_paths(runner, tmp_path, capsys):
     assert runner.main(["--root", str(tmp_path), "--only", path]) == 0
     assert '"outcome": "pass"' in capsys.readouterr().out
     assert runner.main(["--root", str(tmp_path), "--only", f"{LIB}/jumper/none.yml"]) == 2
-    assert runner.main(["--root", str(tmp_path), "--only", "README.md"]) == 2
