@@ -120,7 +120,7 @@ class VesselGeometry:
     draft: float  # Draft in meters
     frontal_area_wind: Optional[float] = None  # Projected frontal area for wind (m²)
     lateral_area_wind: Optional[float] = None  # Projected lateral area for wind (m²)
-    frontal_area_current: Optional[float] = None  # Projected frontal area for current (m²)
+    frontal_area_current: Optional[float] = None  # Surge current reference area, L x T (m²)
     lateral_area_current: Optional[float] = None  # Projected lateral area for current (m²)
 
     def __post_init__(self):
@@ -136,8 +136,9 @@ class VesselGeometry:
             self.lateral_area_wind = self.loa * freeboard
 
         if self.frontal_area_current is None:
-            # Simplified estimate: beam × draft
-            self.frontal_area_current = self.beam * self.draft
+            # OCIMF surge current force is referred to L x T, like sway
+            # (Fxc = 0.5 C_Xc rho V^2 L_BP T); LOA stands in for L_BP here.
+            self.frontal_area_current = self.loa * self.draft
 
         if self.lateral_area_current is None:
             # Simplified estimate: loa × draft

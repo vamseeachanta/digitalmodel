@@ -135,7 +135,7 @@ class FPSOMooringFullWorkflow:
             draft=draft,
             frontal_area_wind=beam * freeboard,
             lateral_area_wind=loa * freeboard,
-            frontal_area_current=beam * draft,
+            frontal_area_current=loa * draft,  # OCIMF surge area L x T
             lateral_area_current=loa * draft,
         )
 
