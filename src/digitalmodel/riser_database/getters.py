@@ -89,7 +89,37 @@ _AMJIG_CITATION_TEMPLATE: Final = {
 }
 
 _AMJIG_CRITERIA_BLOCK = "amjig_envelope_criteria_v1"
-_YAML_FENCE_RE = re.compile(r"```yaml\s*\n(.*?)\n```", re.DOTALL)
+#: Horizontal space only after the info string, so a blank-line (empty) fence
+#: cannot run on into the next fence's body (#6723 S18).
+_YAML_FENCE_RE = re.compile(r"```yaml[ \t]*\n(.*?)\n```", re.DOTALL)
+#: Accepted domain of each AMJIG criteria field (#6723 S19): a real finite
+#: YAML number, low bound exclusive, high bound inclusive.
+_AMJIG_FIELD_RANGES: Final = {
+    "von_mises_design_factor": (0.0, 1.0),
+    "flexjoint_angle_mean_deg": (0.0, 90.0),
+    "flexjoint_angle_max_deg": (0.0, 90.0),
+}
+
+
+class _UniqueKeySafeLoader(yaml.SafeLoader):
+    """``SafeLoader`` that refuses a repeated mapping key in a criteria fence."""
+
+
+def _unique_key_mapping(loader: _UniqueKeySafeLoader, node: yaml.MappingNode) -> dict:
+    seen: list = []
+    for key_node, _value in node.value:
+        key = loader.construct_object(key_node)
+        if key in seen:
+            raise yaml.constructor.ConstructorError(
+                None, None, f"repeated key {key!r}", key_node.start_mark
+            )
+        seen.append(key)
+    return loader.construct_mapping(node)
+
+
+_UniqueKeySafeLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_key_mapping
+)
 
 #: Matches riser_fatigue/touchdown.py TouchdownFatigueInput.dff — the live
 #: riser literal these getters must stay in parity with (#1246 wires the calc).
@@ -332,18 +362,40 @@ def _citation_page(citation: Citation, *, repo_root: Optional[Path]) -> Path:
 
 
 def _amjig_criteria_payload(citation: Citation, *, repo_root: Optional[Path]) -> dict:
+    """The one criteria mapping on the page (#6723 S18).
+
+    Fences that parse to anything but a mapping (empty, list, text) cannot hold
+    the block and are skipped. A malformed fence, a repeated key, a block that
+    is not a mapping and a block given twice are refused.
+    """
     path = _citation_page(citation, repo_root=repo_root)
     text = path.read_text(encoding="utf-8")
+    found: list = []
     for match in _YAML_FENCE_RE.finditer(text):
-        block = yaml.safe_load(match.group(1)) or {}
-        if _AMJIG_CRITERIA_BLOCK in block:
-            payload = block[_AMJIG_CRITERIA_BLOCK]
-            if isinstance(payload, dict):
-                return payload
+        try:
+            parser = _UniqueKeySafeLoader(match.group(1))
+            try:
+                block = parser.get_single_data()
+            finally:
+                parser.dispose()
+        except yaml.YAMLError as exc:
+            raise CitationResolutionError(
+                code_id=citation.code_id,
+                wiki_path=citation.wiki_path,
+                reason=f"criteria_yaml_malformed:{type(exc).__name__}",
+            ) from exc
+        if isinstance(block, dict) and _AMJIG_CRITERIA_BLOCK in block:
+            found.append(block[_AMJIG_CRITERIA_BLOCK])
+    if not found:
+        reason = f"criteria_block_missing:{_AMJIG_CRITERIA_BLOCK}"
+    elif len(found) > 1:
+        reason = f"criteria_block_duplicate:{_AMJIG_CRITERIA_BLOCK}"
+    elif not isinstance(found[0], dict):
+        reason = f"criteria_block_invalid:{_AMJIG_CRITERIA_BLOCK}"
+    else:
+        return found[0]
     raise CitationResolutionError(
-        code_id=citation.code_id,
-        wiki_path=citation.wiki_path,
-        reason=f"criteria_block_missing:{_AMJIG_CRITERIA_BLOCK}",
+        code_id=citation.code_id, wiki_path=citation.wiki_path, reason=reason
     )
 
 
@@ -357,6 +409,11 @@ def get_amjig_envelope_criteria(
     The numeric ceilings are licensed AMJIG content, so this getter validates
     the private page and reads the machine-readable block at calc time. No
     AMJIG ceiling value is stored in this public repo.
+
+    Each mode row states its ``category`` as non-blank text, a
+    ``von_mises_design_factor`` in (0, 1] and flex-joint mean and max angles in
+    (0, 90] degrees, each a real finite YAML number (#6723 S19, S20). Text,
+    booleans, dates, null and NaN are refused with ``value_invalid``.
     """
     mode_key = getattr(mode, "value", str(mode))
     citation = Citation(
@@ -388,14 +445,34 @@ def get_amjig_envelope_criteria(
                 wiki_path=citation.wiki_path,
                 reason=f"field_missing:{mode_key}:{field}",
             )
-        return CitedValue(value=float(row[field]), citation=citation, units=units)
+        low, high = _AMJIG_FIELD_RANGES[field]
+        try:
+            value = _v.in_range(field, row[field], low, high, low_inclusive=False)
+        except (TypeError, ValueError) as exc:
+            raise CitationResolutionError(
+                code_id=citation.code_id,
+                wiki_path=citation.wiki_path,
+                reason=f"value_invalid:{mode_key}:{field}",
+            ) from exc
+        return CitedValue(value=value, citation=citation, units=units)
 
+    von_mises = cited("von_mises_design_factor", "dimensionless")
+    angle_mean = cited("flexjoint_angle_mean_deg", "degrees")
+    angle_max = cited("flexjoint_angle_max_deg", "degrees")
+    # #6723 S20: the category is stated text; it never falls back to the mode key.
+    category = row.get("category")
+    if not isinstance(category, str) or not category.strip():
+        raise CitationResolutionError(
+            code_id=citation.code_id,
+            wiki_path=citation.wiki_path,
+            reason=f"category_invalid:{mode_key}",
+        )
     return AmjigEnvelopeCriteria(
         criteria_set="16q-amjig",
-        category=str(row.get("category", mode_key)),
-        von_mises_design_factor=cited("von_mises_design_factor", "dimensionless"),
-        flexjoint_angle_mean_deg=cited("flexjoint_angle_mean_deg", "degrees"),
-        flexjoint_angle_max_deg=cited("flexjoint_angle_max_deg", "degrees"),
+        category=category,
+        von_mises_design_factor=von_mises,
+        flexjoint_angle_mean_deg=angle_mean,
+        flexjoint_angle_max_deg=angle_max,
     )
 
 
