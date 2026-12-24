@@ -1,6 +1,8 @@
 """Worked examples of docs/domains/structural/STRUCTURAL_ANALYSIS_IMPLEMENTATION.md, run on the current code (#5416)."""
 
 # docs/domains/structural/STRUCTURAL_ANALYSIS_IMPLEMENTATION.md lines 276-374.
+from pathlib import Path
+
 from digitalmodel.structural.structural_analysis import (
     StressState,
     StressCalculator,
@@ -16,9 +18,9 @@ DOCUMENT = "docs/domains/structural/STRUCTURAL_ANALYSIS_IMPLEMENTATION.md"
 
 def cases():
     out = []
-    add = lambda l, s, c, t: out.append(
-        dict(label=l, stated=s, computed=c, tolerance=t)
-    )
+    def add(label, stated, computed, tolerance):
+        out.append(dict(label=label, stated=stated, computed=computed, tolerance=tolerance))
+
     add("Ex1 uniaxial VM MPa", 100.0, StressState(sigma_x=100.0).von_mises(), 0.05)
     add("Ex2 pure shear VM MPa", 173.2, StressState(tau_xy=100.0).von_mises(), 0.05)
     add(
@@ -44,8 +46,12 @@ def cases():
         plate=PlateGeometry(length=3000, width=800, thickness=12), sigma_x=200, tau=40
     )
     add("UC2 critical stress MPa", 170.8, r.critical_stress, 0.05)
-    add("UC2 utilisation", 1.389, r.utilization, 0.0005)
+    # 1.389 until #5799 checked shear against tau_y = fy/sqrt(3) (#6697).
+    add("UC2 utilisation", 1.428, r.utilization, 0.0005)
     add("UC2 passes", False, bool(r.passes), 0)
+    printed = f"Utilization: {r.utilization:.3f} ({100 * r.utilization:.1f}%)"
+    text = Path(DOCUMENT).read_text(encoding="utf-8")
+    add("UC2 utilisation printed in the document", printed, printed if printed in text else None, 0)
     c = StressCalculator(STEEL_S420)
     h = c.hoop_stress(pressure=15.0, radius=1.5, thickness=0.025)
     lg = c.longitudinal_stress(pressure=15.0, radius=1.5, thickness=0.025)
