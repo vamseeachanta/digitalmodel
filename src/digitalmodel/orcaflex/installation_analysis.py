@@ -14,7 +14,6 @@ References:
 """
 
 import math
-import numbers
 from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
@@ -482,13 +481,11 @@ class SlingConfig(BaseModel):
         The sling factor is an API RP 2A-WSD Sec. 2.4.2.f factor on static load,
         so hook_load_kN is the static hook load; a load that includes dynamics
         gives a stricter check. static_sling_load_kN = W_hook * PL / sin(theta)
-        leaves out SKL and tilt. Below-minimum inputs cannot pass.
-        hook_load_kN is a finite real number of zero or more; booleans, None
+        leaves out SKL and tilt. Below-minimum inputs cannot pass. Loads are unrounded
+        floats. hook_load_kN is a finite real number of zero or more; booleans, None
         and text are refused, NumPy numbers are accepted.
         """
-        if isinstance(hook_load_kN, bool) or not isinstance(hook_load_kN, numbers.Real) \
-                or not math.isfinite(hook_load_kN) or hook_load_kN < 0:
-            raise ValueError("hook_load_kN must be finite and non-negative")
+        hook_load_kN = require_non_negative("hook_load_kN", hook_load_kN)
         self._select_skew_default()
         self._check_safety_factor()
         share, share_basis = self._load_share()
@@ -510,7 +507,7 @@ class SlingConfig(BaseModel):
         static_sf = self.sling_mbl_kN / static_load if static_load > 0 else float("inf")
 
         return {
-            "sling_tension_per_leg_kN": round(sling_tension, 1),
+            "sling_tension_per_leg_kN": sling_tension,
             "sling_utilisation": round(utilisation, 4),
             "achieved_safety_factor": display_round(achieved_sf, 2, self.safety_factor),
             "pass": (within_limit(self.safety_factor, achieved_sf) and not below_minimum
@@ -522,7 +519,7 @@ class SlingConfig(BaseModel):
                 "not a DNV design-load check"
             ),
             "safety_factor_justification": self.safety_factor_justification,
-            "static_sling_load_kN": round(static_load, 1),
+            "static_sling_load_kN": static_load,
             "safety_factor_on_static_load": round(static_sf, 2),
             "tilt_factor": self.tilt_factor,
             "tilt_factor_basis": _TILT_FACTOR_BASIS,

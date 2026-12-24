@@ -56,6 +56,23 @@ def _real(name: str, value) -> float:
     return value
 
 
+def _real_array(name: str, value) -> np.ndarray:
+    """Finite float array; refuses bool, None, text, complex, dates and times.
+
+    Only signed, unsigned and float dtypes (kinds ``i``, ``u``, ``f``) pass:
+    ``timedelta64`` is an ``np.number`` but carries a time unit (and NaT reads
+    as a finite -9.2e18), and complex input would silently lose its imaginary
+    part in ``astype(float)``.
+    """
+    raw = np.asarray(value)
+    if raw.dtype.kind not in "iuf":
+        raise TypeError(f"{name} must be real numbers; got dtype {raw.dtype}")
+    out = raw.astype(float)
+    if not np.all(np.isfinite(out)):
+        raise ValueError(f"{name} must be finite")
+    return out
+
+
 def _pos(name: str, value) -> float:
     value = _real(name, value)
     if value <= 0.0:
@@ -81,34 +98,50 @@ class RambergOsgood:
         object.__setattr__(self, "exponent", n)
 
     def strain(self, stress):
-        s = np.asarray(stress, dtype=float)
+        """Strain at finite stress (Pa)."""
+        s = _real_array("stress", stress)
         e, sr, eo, n = self.youngs_modulus_pa, self.reference_stress_pa, self.offset_strain, self.exponent
         return s / e + eo * np.sign(s) * (np.abs(s) / sr) ** n
 
     def stress(self, strain):
         """Stress (Pa) at finite strain; scalar in, float out."""
-        raw = np.asarray(strain)
-        if raw.dtype == bool or not np.issubdtype(raw.dtype, np.number):
-            raise TypeError(f"strain must be numeric; got dtype {raw.dtype}")
-        eps = raw.astype(float)
-        if not np.all(np.isfinite(eps)):
-            raise ValueError("strain must be finite")
+        eps = _real_array("strain", strain)
         a = np.where(eps == 0.0, 1.0, np.abs(eps))
         e, sr, eo, n = self.youngs_modulus_pa, self.reference_stress_pa, self.offset_strain, self.exponent
         # Solve g(u) = ln(sr e^u / E + eo e^(n u)) - ln|eps| = 0 for
         # u = ln(sigma / sr). g is convex (log-sum-exp) and increasing, and
         # each term alone gives an upper bound, so Newton from the smaller
-        # bound converges monotonically.
-        u = np.minimum(np.log(e * a / sr), np.log(a / eo) / n)
+        # bound converges monotonically. All terms stay in log space, so no
+        # strain from subnormal to the float maximum overflows.
+        ln_a = np.log(a)
+        ln_p0, ln_eo = math.log(sr / e), math.log(eo)
+        u = np.minimum(ln_a - ln_p0, (ln_a - ln_eo) / n)
+        # Rounding in g is a few ulps of the logs (|ln a|, |u|, |n u|), so a
+        # fixed absolute stop such as 1e-14 cannot be met once |ln a| >= 64.
+        tiny = 16.0 * np.finfo(float).eps
+        done = np.zeros(u.shape, dtype=bool)
         for _ in range(100):
-            p, q = sr * np.exp(u) / e, eo * np.exp(n * u)
-            g = np.log(p + q) - np.log(a)
-            u = u - g * (p + q) / (p + n * q)
-            if np.all(np.abs(g) <= 1e-14):
+            ln_p, ln_q = ln_p0 + u, ln_eo + n * u
+            ln_pq = np.logaddexp(ln_p, ln_q)
+            g = ln_pq - ln_a
+            w = np.exp(ln_q - ln_pq)  # q / (p + q), in [0, 1]
+            du = g / (1.0 + (n - 1.0) * w)
+            scale = np.maximum.reduce([np.ones_like(u), np.abs(ln_a), np.abs(u), np.abs(n * u)])
+            u = np.where(done, u, u - du)
+            done |= (np.abs(g) <= tiny * scale) | (np.abs(du) <= tiny * scale)
+            if np.all(done):
                 break
         else:
             raise ArithmeticError("Ramberg-Osgood stress did not converge")
-        out = np.where(eps == 0.0, 0.0, np.sign(eps) * sr * np.exp(u))
+        # exp(u) = sigma / sr. Where it would leave the normal float range
+        # (|u| > ~708) it loses bits as a subnormal or overflows early when
+        # sr < 1, so fold ln sr into the exponent there. Not everywhere: the
+        # added ln sr costs ~4e-15 relative, which n amplifies in the strain.
+        with np.errstate(over="ignore", under="ignore"):
+            mag = np.where(np.abs(u) < 700.0, sr * np.exp(u), np.exp(u + math.log(sr)))
+        if not np.all(np.isfinite(mag)):
+            raise OverflowError("Ramberg-Osgood stress exceeds the float range")
+        out = np.where(eps == 0.0, 0.0, np.sign(eps) * mag)
         return float(out) if out.ndim == 0 else out
 
 
@@ -138,6 +171,10 @@ def tube_moment_from_stress(
     th = math.pi / 4.0 * (1.0 + _XT)
     y = np.outer(r, np.sin(th))
     sig = np.asarray(stress_of_strain(k * y), dtype=float)
+    if sig.shape != y.shape:
+        raise ValueError(f"stress_of_strain returned shape {sig.shape}; expected {y.shape}")
+    if not np.all(np.isfinite(sig)):
+        raise ValueError("stress_of_strain returned a non-finite stress")
     w = np.outer(_WR * (ro - ri) / 2.0 * r, _WT * math.pi / 4.0)
     return float(4.0 * np.sum(w * sig * y))
 
@@ -226,13 +263,14 @@ def ro_straightener_curvature_for_zero_residual(
     """Straightener curvature (1/m) that leaves the pipe straight on release.
 
     Root of ``ro_residual_curvature`` by brentq on ``[-kr, 0]``; returns
-    ``0.0`` for a zero reel curvature.
+    ``0.0`` for a zero reel curvature (after the tube is checked).
     """
     mat = _material(material)
     kr = _real("reel_curvature", reel_curvature)
+    d, t = outer_diameter_m, wall_thickness_m
+    _tube(d, t)  # before the short-cut: a bad tube fails even at kr = 0
     if kr == 0.0:
         return 0.0
-    d, t = outer_diameter_m, wall_thickness_m
     a = abs(kr)
     ks = brentq(
         lambda s: ro_residual_curvature(d, t, mat, a, s), -a, 0.0, xtol=1e-12 * a, rtol=1e-12
