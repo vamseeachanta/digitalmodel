@@ -28,8 +28,18 @@ def _json_identity(o: Any) -> Any:
     their C-order bytes; masked arrays add their mask. ``str()`` is not used for
     them because it rounds to 8 digits and elides arrays over 1000 items, so
     distinct arrays shared one identity (#2313). Object arrays are encoded item
-    by item. Any other value keeps the earlier ``str()`` encoding.
+    by item. pandas objects are encoded as dtype, names, index and values for
+    the same reason: their ``str()`` rounds floats and elides rows. Any other
+    value keeps the earlier ``str()`` encoding.
     """
+    if isinstance(o, pd.Index):
+        return {"__index__": str(o.dtype), "names": list(o.names), "values": o.to_numpy()}
+    if isinstance(o, pd.Series):
+        return {"__series__": str(o.dtype), "name": o.name, "index": o.index,
+                "values": o.to_numpy()}
+    if isinstance(o, pd.DataFrame):
+        return {"__dataframe__": o.columns, "index": o.index,
+                "data": [o.iloc[:, i] for i in range(o.shape[1])]}
     if isinstance(o, np.ma.MaskedArray):
         return {"__masked__": np.ma.getdata(o), "mask": np.ma.getmaskarray(o)}
     if isinstance(o, (np.ndarray, np.generic)):
