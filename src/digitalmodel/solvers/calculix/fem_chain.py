@@ -7,6 +7,7 @@ ABOUTME: End-to-end FEM analysis chain — geometry creation via gmsh, INP expor
 CalculiX solve, and result extraction in a single pipeline call.
 """
 
+import numbers
 import shutil
 import subprocess
 import tempfile
@@ -14,6 +15,8 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
+
+from digitalmodel.common.validate import positive
 
 from .inp_writer import ELEMENT_TYPE_MAP, INPWriter
 from .result_parser import CalculiXResultParser
@@ -217,7 +220,16 @@ class FEMChain:
     # ------------------------------------------------------------------
 
     def solve(self, n_threads: int = 1) -> dict:
-        """Run ccx solver. Returns dict with 'success' and 'message'."""
+        """Run ccx solver. Returns dict with 'success' and 'message'.
+
+        Domain (issue 3040): ``n_threads`` is a Python or NumPy integer >= 1,
+        checked before launch. Booleans, floats (even 2.0), text, NaN, masked,
+        complex, Decimal and time values are refused, not passed to ccx.
+        """
+        positive("FEMChain.solve n_threads", n_threads)  # bool, text, NaN, complex
+        if not isinstance(n_threads, numbers.Integral):
+            raise TypeError(f"n_threads must be an integer count, got {n_threads!r}")
+        n_threads = int(n_threads)
         if not is_calculix_available():
             raise RuntimeError("CalculiX (ccx) not found in PATH")
         if self._inp_path is None:

@@ -14,6 +14,8 @@ from typing import Optional, Sequence
 
 import numpy as np
 
+from digitalmodel.common.validate import positive
+
 from .bdf_writer import BDFWriter
 from .convergence import MeshConvergenceStudy
 from .result_parser import MystranResultParser
@@ -237,7 +239,13 @@ class MystranChain:
     # ------------------------------------------------------------------
 
     def solve(self, timeout: float = 300.0) -> dict:
-        """Run MYSTRAN. Returns dict with ``success``, ``message``, ``errors``."""
+        """Run MYSTRAN. Returns dict with ``success``, ``message``, ``errors``.
+
+        Domain (issue 3040): ``timeout`` in seconds is a finite real > 0
+        (Python or NumPy), checked before stale outputs are removed. Booleans,
+        text, None, NaN, infinity, masked, complex and time values are refused.
+        """
+        timeout = positive("MystranChain.solve timeout", timeout)
         exe = find_mystran()
         if exe is None:
             raise RuntimeError("MYSTRAN executable not found (PATH or $MYSTRAN_EXE)")
