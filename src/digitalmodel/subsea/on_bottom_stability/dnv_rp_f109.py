@@ -15,6 +15,8 @@ import math
 from typing import NamedTuple
 import warnings
 
+import numpy as np
+
 from digitalmodel.common.limits import within_limit
 
 
@@ -69,7 +71,13 @@ C_M_ROUGH: float = 3.29
 
 def _finite(name: str, value: float, *, minimum: float | None = None,
             positive: bool = False) -> None:
-    """Reject invalid numerical domains before evaluating an equation."""
+    """Reject invalid numerical domains before evaluating an equation.
+
+    Booleans (``bool`` and ``numpy.bool_``) are refused, not read as 0 or 1
+    (issue 6334), matching ``e305_simplified._real``.
+    """
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} must be a finite number, not a boolean")
     if not math.isfinite(value):
         raise ValueError(f"{name} must be finite")
     if positive and value <= 0:
@@ -248,10 +256,16 @@ def submerged_weight_per_meter(
     inner = D_outer_m - 2 * t_wall_m
     coated = D_outer_m + 2 * t_coat_m
     area = math.pi / 4
-    mass = area * (rho_steel_kg_m3 * (D_outer_m**2 - inner**2)
-                   + rho_coat_kg_m3 * (coated**2 - D_outer_m**2)
-                   + rho_contents_kg_m3 * inner**2 - rho_w_kg_m3 * coated**2)
-    return mass * 9.81
+    try:
+        mass = area * (rho_steel_kg_m3 * (D_outer_m**2 - inner**2)
+                       + rho_coat_kg_m3 * (coated**2 - D_outer_m**2)
+                       + rho_contents_kg_m3 * inner**2 - rho_w_kg_m3 * coated**2)
+    except OverflowError:
+        # Finite inputs can still overflow a square (issue 6335).
+        raise ValueError("submerged weight overflows for D_outer_m and t_coat_m") from None
+    weight = mass * 9.81
+    _finite("submerged weight", weight)
+    return weight
 
 
 def absolute_stability_check(
