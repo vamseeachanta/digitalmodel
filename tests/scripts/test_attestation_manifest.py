@@ -232,6 +232,108 @@ def test_alternate_schema_retained_without_generator(domain, tmp_path):
     )
     assert result["cases"][1]["generation"]["status"] == "NOT_EVALUATED"
     assert "alternate" in result["cases"][1]["generation"]["error"]
+    assert result["cases"][1]["generation"]["error"].endswith(": passing_ship")
+
+
+@pytest.mark.parametrize(
+    ("text", "label"),
+    [
+        ("moored_vessel: {}\n", "passing_ship"),
+        ("passing_ship: {}\n", "passing_ship"),
+        ("pipe: {}\njumper: {}\npassing_ship: {}\n", "passing_ship"),
+        ("pipe: {}\n", "jumper_installation"),
+        ("jumper: {}\n", "jumper_installation"),
+        ("environment:\n  metocean: {}\n", "jumper_installation"),
+        ("environment:\n  water: {}\n", None),
+        ("- a\n", None),
+    ],
+)
+def test_alternate_schema_label_matches_audit_discriminator(tmp_path, text, label):
+    import audit_all_specs
+
+    spec = tmp_path / "spec.yml"
+    spec.write_text(text)
+    assert am._alternate_schema(spec) == label
+    data = __import__("yaml").safe_load(text)
+    if isinstance(data, dict):
+        assert audit_all_specs._is_different_schema(data) == label
+
+
+def test_jumper_schema_uses_registered_adapter(domain, tmp_path):
+    (domain / "library/templates/a/spec.yml").write_text(
+        "environment:\n  metocean: {}\n"
+    )
+    result = am.generate_cases(
+        am.build_manifest(domain, "v"),
+        domain,
+        tmp_path / "out",
+        fake_generate,
+        adapters={"jumper_installation": fake_generate},
+    )
+    case = result["cases"][1]
+    assert case["generation"] == {"status": "PASS", "adapter": "jumper_installation"}
+    assert len(case["files"]) == 2
+    assert result["cases"][0]["generation"] == {"status": "PASS"}
+
+
+def test_adapter_failure_retained_and_import_error_stops(domain, tmp_path):
+    (domain / "library/templates/a/spec.yml").write_text("pipe: {}\n")
+
+    def broken(spec, output):
+        raise ValueError("synthetic adapter failure")
+
+    result = am.generate_cases(
+        am.build_manifest(domain, "v"),
+        domain,
+        tmp_path / "out",
+        fake_generate,
+        adapters={"jumper_installation": broken},
+    )
+    assert result["cases"][1]["generation"] == {
+        "status": "FAIL",
+        "error": "ValueError: synthetic adapter failure",
+    }
+    assert result["cases"][0]["generation"]["status"] == "PASS"
+
+    def missing(spec, output):
+        raise ImportError("synthetic missing dependency")
+
+    with pytest.raises(ImportError):
+        am.generate_cases(
+            am.build_manifest(domain, "v"),
+            domain,
+            tmp_path / "out2",
+            fake_generate,
+            adapters={"jumper_installation": missing},
+        )
+
+
+def test_repository_jumper_specs_generate_through_adapter(tmp_path):
+    root = Path(__file__).resolve().parents[2] / "docs/domains/orcaflex"
+    names = [
+        f"subsea/jumper/installation/{n}/spec.yml"
+        for n in ("gom_tieback_mf_plet", "gom_tieback_plet_plem")
+    ]
+    solver_loaded = {m for m in sys.modules if m.lower().startswith("orcfxapi")}
+    result = am.generate_cases(
+        am.build_manifest(root, "v", paths=names), root, tmp_path / "out"
+    )
+    assert {m for m in sys.modules if m.lower().startswith("orcfxapi")} == solver_loaded
+    expected = {
+        "master.yml",
+        "includes/01_general.yml",
+        "includes/03_environment.yml",
+        "includes/20_generic_objects.yml",
+        "inputs/parameters.yml",
+        "input-manifest.json",
+    }
+    for case in result["cases"]:
+        assert case["generation"] == {
+            "status": "PASS",
+            "adapter": "jumper_installation",
+        }
+        prefix = case["master"].rsplit("/", 1)[0] + "/"
+        assert {f.removeprefix(prefix) for f in case["files"]} == expected
 
 
 @pytest.fixture

@@ -7,6 +7,7 @@ docs/lookup/pile_clay/README.md. The Deckhand cells are outputs of the MCP tool
 
 from __future__ import annotations
 
+import copy
 import importlib.util
 import json
 import math
@@ -477,3 +478,59 @@ def test_profile_layer_outputs_odd_inputs(profile_refined):
         pc.lookup_capacity(profile_refined, ["f_kpa"], D=1, L=12, su0=0, k=2)
     with pytest.raises(ValueError):
         pc.lookup_capacity(profile_refined, [], D=1, L=12, su0=0, k=2, gamma=8)
+
+
+# Issue #6464: alpha in (0, 1], a wider pile never has less capacity, capacity never negative.
+@pytest.mark.parametrize("name", pc.TABLES)
+def test_issue_6464_invariants_are_declared(name):
+    names = {inv.name for inv in pc.invariants(name)}
+    every = "(every layer)" if name == "profile_plugged" else ""
+    assert {f"alpha > 0 {every}".strip(), "Q non-decreasing in D", "capacity >= 0"} <= names
+
+
+def _planted(table, column, value, row=0):
+    out = copy.copy(table)
+    out[row] = dict(out[row], **{column: value})
+    return out
+
+
+@pytest.mark.parametrize("name", pc.TABLES)
+@pytest.mark.parametrize("column, value, rule", [
+    ("Q_tip_kn", -1.0, "capacity >= 0"),
+    ("Q_shaft_kn", -1e-9, "capacity >= 0"),
+    ("Q_total_kn", -0.5, "capacity >= 0"),
+])
+def test_negative_capacity_is_a_violation(small, name, column, value, rule):
+    report = check(_planted(small[name], column, value), pc.invariants(name))
+    assert report.counts().get(rule, 0) >= 1, report.counts()
+
+
+@pytest.mark.parametrize("name", pc.TABLES)
+def test_zero_alpha_is_a_violation(small, name):
+    col = "alpha_min_layer" if name == "profile_plugged" else "alpha"
+    report = check(_planted(small[name], col, 0.0), pc.invariants(name))
+    rule = "alpha > 0 (every layer)" if name == "profile_plugged" else "alpha > 0"
+    assert report.counts().get(rule, 0) == 1, report.counts()
+
+
+@pytest.mark.parametrize("name", pc.TABLES)
+def test_capacity_falling_with_diameter_is_a_violation(small, name):
+    t = small[name]
+    # The cell at the widest D of the first grid line gets a capacity below its narrower neighbour.
+    i = max(range(len(t)), key=lambda j: (t[j]["D"] == max(t.axes["D"]), -j))
+    report = check(_planted(t, "Q_total_kn", 0.0, row=i), pc.invariants(name))
+    assert report.counts().get("Q non-decreasing in D", 0) >= 1, report.counts()
+
+
+def test_profile_alpha_min_layer_is_the_smallest_layer_alpha():
+    row = pc.profile_cell(1.0, 10.0, 10.0, 2.0, 8.0)
+    # H6 layers: layer 1 alpha 0.388273 is the smallest (README hand check H6).
+    assert row["alpha_min_layer"] == pytest.approx(0.388273, abs=5e-7)
+    assert 0.0 < row["alpha_min_layer"] <= row["alpha"] <= row["alpha_max_layer"] <= 1.0
+
+
+def test_profile_alpha_min_layer_is_direct_not_interpolated(profile_refined):
+    # Between L nodes the interpolated minimum would mix two layer sets; it comes from the layers.
+    r = pc.lookup_capacity(profile_refined, ["alpha_min_layer"], D=1.0, L=np.int32(12),
+                           su0=10.0, k=2.0, gamma=8.0)
+    assert r.values["alpha_min_layer"] == pc.profile_cell(1.0, 12.0, 10.0, 2.0, 8.0)["alpha_min_layer"]
