@@ -82,7 +82,7 @@ Lay-table nodes: OD 0.508 m, D/t 20, so A_s = π × 0.0254 × 0.4826 ≈ 0.03850
 
 ## Checks
 
-- **Lookup tests.** `tests/lookup`: see the PR body for the current count. They include NaN, ±inf, zero, negative, boolean, string and NumPy int32/int64/float32/bool_ inputs, and planted breaks to prove that the invariants fire.
+- **Lookup tests.** `tests/lookup`: 99 passed, 2 skipped. They include NaN, ±inf, zero, negative, boolean, string and NumPy int32/int64/float32/bool_ inputs, unknown, repeated and empty output lists, a point with every axis missing, and planted breaks to prove that the invariants fire.
 - **CI** is the check of record.
 
 Screening result. Verify with a qualified engineer before use.
