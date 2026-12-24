@@ -33,9 +33,6 @@ ASSUMED = [c for c in CASES if c.get("assumed")]
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "cyl-hoop-numpy-int-inputs": "#6033: cylinder_pressure_limits refuses numpy.int64 inputs",
-    "pv-shell-loss-numpy-int": "#6033: pressure_vessel_metal_loss refuses numpy.int64 inputs",
-    "flaw-extents-numpy-int-length": "#6033: FlawFootprint refuses a numpy.int64 length",
     "dnv-through-wall-zero-capacity":
         "#6035: 0.999 clamp gives 7.845 psi for d = t instead of 0",
     "rstreng-through-wall-zero": "#6035: 0.999 clamp gives 4.364 psi for A/A0 = 1 instead of 0",
