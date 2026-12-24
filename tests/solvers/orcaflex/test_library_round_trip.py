@@ -84,6 +84,14 @@ def test_failure_classes(runner, tmp_path, relative, text, outcome, failure):
         assert row["error"] == ["KeyError", "single_to_modular._extract_input_parameters"]
 
 
+def test_changed_value_is_a_blocking_diff(runner, tmp_path, monkeypatch):
+    changed = {"General": {"StageDuration": [10, 100]}, "Environment": {"WaterDepth": 99}}
+    monkeypatch.setattr(runner, "_split_and_merge", lambda *_: (changed, 0))
+    row = runner.round_trip(tmp_path, write(tmp_path, "jumper/a.yml", MODEL))
+    assert (row["outcome"], row["failure_class"], row["diffs"]) == (
+        "fail", "blocking-diff", [["Environment", "WaterDepth", "physics-significant"]])
+
+
 def test_rows_carry_no_model_values(runner, tmp_path):
     text = "General:\n  Comments: secret-value-123\nEnvironment:\n  WaterDepth: 100\n"
     assert "secret-value-123" not in str(
