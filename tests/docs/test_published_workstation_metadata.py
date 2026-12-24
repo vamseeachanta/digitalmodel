@@ -75,8 +75,11 @@ def assert_no_internal_host(root: Path, aliases=INTERNAL_HOSTS) -> None:
     for path in pages:
         relative = path.relative_to(base).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace").casefold()
-        for pattern in HISTORICAL_NAME_PATTERNS:
-            text = pattern.sub(" ", text)
+        for name, pattern in zip(HISTORICAL_EXCEPTIONS, HISTORICAL_NAME_PATTERNS):
+            # The substring test skips the regex on the ~1 GB of pages that
+            # never mention the name; the regex alone took ~30 s on docs/.
+            if name in text:
+                text = pattern.sub(" ", text)
         searched = text
         if path.resolve() not in HISTORICAL_PATHS:
             searched = relative.casefold() + "\n" + text
