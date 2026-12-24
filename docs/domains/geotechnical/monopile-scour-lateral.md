@@ -79,4 +79,4 @@ Table 4. Head force at the nominal Sec. 3.3 travel. Published F is plotted again
 
 ## Limits
 
-These are static monotonic backbones. Cyclic loading, soil stress history after scour, pile-soil gapping, and base shear and moment at the toe are NOT_EVALUATED. The Boussinesq stress is an elastic half-space estimate. The PISA comparison (step 4, through openpile) and the head-stiffness lookup (step 5) remain open.
+These are static monotonic backbones. Cyclic loading, soil stress history after scour, pile-soil gapping, and base shear and moment at the toe are NOT_EVALUATED. The Boussinesq stress is an elastic half-space estimate. The head-stiffness lookup (step 5) is `head_stiffness_vs_scour` in `monopile_scour_lateral.py`. The PISA comparison (step 4, through openpile) remains open; it depends on #5773. The maximum bending moment is not compared: Shen et al. (2023) publish a moment profile only for the field-test validation pile without scour (Fig. 4b, 272.16 kN), and none for a scour case.
