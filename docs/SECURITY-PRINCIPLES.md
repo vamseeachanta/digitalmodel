@@ -1,5 +1,8 @@
 # Threat model for a public repository
 
+This file is the agents' threat model, not a vulnerability-reporting policy.
+It is not named `SECURITY.md`, so GitHub does not show it as the security policy.
+
 digitalmodel is public. Anything committed, or written in a pull request, is published.
 This file restates rules that other files already set. Each rule names its source.
 Where sources disagree, the conflict is listed at the end. No rule here is new.
@@ -27,17 +30,20 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
 - Licensed standard text. Cite the edition and clause and give the values.
   Source: `AGENTS.md` lines 14 and 38.
   Report text says when a clause was not checked against the licensed text.
-  Source: `src/digitalmodel/code_checks/plan_appraisal_report.py` line 246.
+  Source: `src/digitalmodel/code_checks/plan_appraisal_report.py` line 247.
 
 ## What an agent may do
 
 - Work one issue in one branch and open one pull request.
   Source: `AGENTS.md` line 20.
-- Run the fast gate, the legal scans and `scripts/ci/main_health.py`.
-  The health check is read-only.
-  Source: `AGENTS.md` line 29; `scripts/ci/README.md`.
-- Change a number on purpose, with a `Numbers-changed: <reason>` trailer.
-  Source: `scripts/ci/pr_legal_scans.py`, docstring.
+- Run the fast gate with `make fast-check`.
+  Source: `AGENTS.md` line 29.
+- Run `scripts/ci/main_health.py`. It is read-only.
+  Source: `scripts/ci/README.md` line 7; `scripts/ci/main_health.py`, docstring.
+- Change a number on purpose, with a `Numbers-changed: <reason>` trailer in the
+  pull request's last commit. CI checks out the merge commit at depth 2, so a
+  trailer in an earlier commit is not seen and the scan fails.
+  Source: `scripts/ci/pr_legal_scans.py`, docstring; `docs/ci/per-merge-matrix-pilot.md`.
 
 ## What an agent must not do
 
@@ -61,10 +67,12 @@ These are routine. They need no extra caution.
 - Public standard names, editions, clause numbers and the values taken from them.
   Results must give them.
   Source: `AGENTS.md` line 14; `tests/contracts/mcp_candidate_functions.yaml`, field `standard`.
-- Public published references and their figures, such as ASTM E1049-85 Fig. 6.
-  Source: `tests/contracts/mcp_candidate_functions.yaml`.
-- Synthetic inputs in examples and tests.
-  Source: `benchmarks/mcp_independent_check/README.md` line 48.
+- Values taken from a cited table or figure, such as the load history of
+  ASTM E1049-85 Fig. 6. Do not reproduce the figure or its text.
+  Source: `tests/contracts/mcp_candidate_functions.yaml`, rainflow entry, field `source`.
+- Synthetic inputs in examples and tests, labelled as synthetic.
+  Source: `docs/README.md`, module report rows (for example lines 71, 72 and 74);
+  `benchmarks/mcp_independent_check/README.md` line 48.
 - An intended change of a calculated number. 19 of 49 commits on main
   before 22 Dec 2026 changed numbers on purpose.
   Source: `scripts/ci/pr_legal_scans.py`, docstring.
@@ -80,7 +88,9 @@ These are routine. They need no extra caution.
 1. `docs/legal-scanning.md` says the scans were retired from CI on 2026-10-03,
    and that "this repository defines no required status check".
    Its own header says the pull request scan was restored on 2026-12-22.
-   `AGENTS.md` line 29 and `scripts/ci/README.md` name `pr-fast.yml` as the required check.
+   `scripts/ci/README.md` line 11 says `pr-fast.yml` runs the required check.
+   `.github/workflows/quality-gates.yml` calls `Run Quality Gates` "the required check itself".
+   So two checks are called required. `AGENTS.md` line 29 names neither as required.
 2. `docs/legal-scanning.md`, "Known remaining gap", says the gitleaks hook passes
    `../.gitleaks.toml`. `.pre-commit-config.yaml` line 66 now passes `.gitleaks.toml`.
 3. `AGENTS.md` line 38 names hostnames. No source in this repository names

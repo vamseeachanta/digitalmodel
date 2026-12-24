@@ -21,12 +21,13 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
 - A function that a website tool ports is pinned in
   `tests/contracts/mcp_ported_functions.yaml`. Change the table and the website together.
   Source: `AGENTS.md` line 28.
-- Module reports list the module's public API.
-  Source: `docs/README.md`, module report rows (for example line 74).
+- Some module reports list the module's public API.
+  Source: `docs/README.md`, module report rows (for example lines 73, 74, 77 and 78).
 
 ## Units
 
-- Force, moment and pressure are SI inside the engine. kN, kN·m and MPa appear
+- In the twin, motion-forecast and analytical-engine layers, force, moment and
+  pressure are SI. The convention's scope is four packages. kN, kN·m and MPa appear
   only at legacy `orcaflex` and `mooring` interfaces.
   Source: `docs/UNITS.md` rule 1.
 - A conversion happens once, at a named boundary, through a module-level constant.
@@ -55,11 +56,15 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
   Source: `docs/vision/CALCULATIONS-VISION.md`, "Give the answer".
 - A value without a source is written `not established`, with the gap named.
   Source: `AGENTS.md` line 14.
-- A reference value names its source: a cited table or a closed form worked by hand.
-  Source: `tests/contracts/mcp_ported_functions.yaml`, header ("hand").
+- A pinned reference value names its source. In the ported-function table it is
+  one of two kinds: "hand", a closed form evaluated by hand in the source note,
+  or "website parity", the Python engine's own output recorded in the website's
+  parity file.
+  Source: `tests/contracts/mcp_ported_functions.yaml`, header and field `source`.
 - Citations follow `docs/standards/calc-output-citation.md`.
-- A changed number in a JSON, YAML or CSV file fails the scan unless a commit
-  carries a `Numbers-changed: <reason>` trailer.
+- A changed number in a JSON, YAML or CSV file fails the scan unless the pull
+  request's last commit carries a `Numbers-changed: <reason>` trailer.
+  CI checks out the merge commit at depth 2, so an earlier commit's trailer is not seen.
   Source: `scripts/ci/pr_legal_scans.py`; `.github/workflows/quality-gates.yml`.
 
 ## Tests and checks
@@ -114,3 +119,7 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
    (`docs/UNITS.md` scope). No source covers other quantities.
 7. A public API is pinned only for MCP functions and listed in some module reports.
    No source requires a declared public API for every module.
+8. In `tests/contracts/mcp_ported_functions.yaml`, 15 of the 24 reference values
+   are "website parity": the engine's own output, so they catch a change but are
+   not an independent check. `docs/vision/CALCULATIONS-VISION.md` asks to
+   "Record the independent check". The other 9 are worked by hand.

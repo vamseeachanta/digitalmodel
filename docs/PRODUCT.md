@@ -64,8 +64,10 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
 - A screening result carries this notice word for word:
   "Screening result. Verify with a qualified engineer before use."
   Source: `benchmarks/mcp_independent_check/README.md` line 50;
+  `benchmarks/mcp_independent_check/check.py` line 21;
+  `benchmarks/mcp_independent_check/review.md` line 64;
   `docs/lookup/sn_c203/README.md` line 173;
-  `src/digitalmodel/code_checks/plan_appraisal_report.py` line 247.
+  `src/digitalmodel/code_checks/plan_appraisal_report.py` line 248.
 
 ## How work is chosen
 
@@ -77,11 +79,14 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
 ## Conflicts and gaps
 
 1. The notice "Screening result. Verify with a qualified engineer before use."
-   appears in three files only. `AGENTS.md`, the mission and the calculation
-   guide do not require it, and no test or CI step checks for it.
-2. The mission describes "senior-engineer opinion and deliverables" and design
-   checks for project reports. The calculation guide separates an initial screen
-   from a design check. No source says that every module is a screening tool.
+   appears word for word in five files only (listed above). Two more use near
+   wording: `src/digitalmodel/subsea/catenary_riser/report.py` lines 707-709 and
+   `src/digitalmodel/wind_energy/__init__.py` lines 30-31. `AGENTS.md`, the
+   mission and the calculation guide do not require it, and no test or CI step
+   checks for it.
+2. The mission describes "senior-engineer opinion and deliverables" through the
+   public MCP. The calculation guide separates an initial screen from a design
+   check (`docs/vision/CALCULATIONS-VISION.md` line 34). No source says that every module is a screening tool.
    Which results must carry the notice is not established.
 3. `AGENTS.md` asks for an edition and clause in every result. The citation
    schema that records them (`docs/standards/calc-output-citation.md`) is opt-in.
