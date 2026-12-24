@@ -2,7 +2,7 @@
 
 Bundled values are issue-supplied (#3821) NORSOK S-DP-001 Rev. 2 (1996), clauses
 7.8/8.1, 11.3 step 3, 12.5 item 6/12.7 and the blowdown clauses 9.4, 11.3
-steps 4-5 and 13.3.2: superseded regression inputs, not independently
+steps 4-5 and 13.3.2 and the flare helideck radiation limit: superseded regression inputs, not independently
 source-verified design data. Current licensed values must be supplied by the
 caller. Structural validation does not authenticate a standard or its contents.
 """
@@ -47,6 +47,7 @@ CriterionKey = Literal[
     "blowdown_inventory_threshold",
     "unmanned_exemption_volume",
     "manual_blowdown_start_delay",
+    "helideck_radiation_limit",
 ]
 
 

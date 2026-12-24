@@ -1,4 +1,4 @@
-"""Cited offshore screening: ship impact, fire heat flux, move-off and blowdown.
+"""Cited offshore screening: ship impact, fire heat flux, move-off, blowdown, flare.
 
 See docs/domains/fire_safety/technical-safety-screens.html for worked examples
 and the required distinction between test criteria and design inputs.
@@ -21,6 +21,13 @@ from .fire_heat_load import (
     FireWaterEvidence,
     screen_fire_heat_load,
     select_fire_types,
+)
+from .flare import (
+    FlareSource,
+    RadiationLocation,
+    RadiationResult,
+    point_source_flux_kw_m2,
+    screen_flare_radiation,
 )
 from .impact_absorption import (
     TubularDentInput,
@@ -58,4 +65,9 @@ __all__ = [
     "RuptureInputs",
     "RuptureResult",
     "screen_time_to_rupture",
+    "FlareSource",
+    "RadiationLocation",
+    "RadiationResult",
+    "point_source_flux_kw_m2",
+    "screen_flare_radiation",
 ]

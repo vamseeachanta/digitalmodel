@@ -73,3 +73,11 @@ editions:
           edition: Rev. 2 (1996)
           clause: "11.3 steps 4-5; 9.4; 13.3.2"
           note: Historical regression input (manual start 3 min after detection) from issue #3821; sub-clause of this value not verified; unverified; tests only.
+      helideck_radiation_limit:
+        value: 1.9
+        unit: kW/m2
+        citation:
+          standard: NORSOK S-DP-001
+          edition: Rev. 2 (1996)
+          clause: "flare radiation (sub-clause not verified)"
+          note: Historical regression input (helideck flare radiation 1.9 kW/m2) from issue #3821; clause number not verified; unverified; tests only.
