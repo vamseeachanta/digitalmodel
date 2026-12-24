@@ -61,6 +61,7 @@ def test_csv_window_fft_with_filter_off_writes_full_spectrum(tmp_path):
         tmp_path / "record.csv", index=False
     )
     cfg = {
+        "basename": "time_series",
         "Analysis": {
             "analysis_root_folder": str(tmp_path),
             "result_folder": str(tmp_path),
@@ -88,3 +89,4 @@ def test_csv_window_fft_with_filter_off_writes_full_spectrum(tmp_path):
     assert written["fft_freq"].min() == pytest.approx(0.0)
     peak = written.loc[written["power"].idxmax(), "fft_freq"]
     assert peak == pytest.approx(125.0)
+    assert cfg["time_series"]["csv"]["signal_fft"].endswith("case_g1_signal_fft.csv")
