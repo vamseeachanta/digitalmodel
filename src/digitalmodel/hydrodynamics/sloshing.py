@@ -112,6 +112,19 @@ def _require_finite_positive(**values: float) -> None:
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
 
 
+def _require_n_modes(n_modes: int, max_modes: int | None = None) -> None:
+    """Raise ValueError unless ``n_modes`` is an integer >= 1 (bool refused) (#6296).
+
+    NumPy integers are accepted. ``max_modes`` bounds families with a fixed
+    number of tabulated roots (the upright cylinder).
+    """
+    if isinstance(n_modes, bool) or not isinstance(n_modes, Integral) or n_modes < 1:
+        span = f"in 1..{max_modes}" if max_modes is not None else ">= 1"
+        raise ValueError(f"n_modes must be an integer {span}, got {n_modes!r}")
+    if max_modes is not None and n_modes > max_modes:
+        raise ValueError(f"n_modes must be <= {max_modes}")
+
+
 def _period_from_omega_sq(omega_sq: float) -> float:
     """Return 2*pi/sqrt(omega_sq); raise ValueError if omega_sq is not finite and > 0.
 
@@ -138,6 +151,7 @@ def rectangular_tank_periods(
     if length <= 0 or fill_depth <= 0:
         raise ValueError("length and fill_depth must be positive")
     _require_finite_positive(length=length, fill_depth=fill_depth, g=g)
+    _require_n_modes(n_modes)
     periods: List[float] = []
     n = 1
     while len(periods) < n_modes:
@@ -160,12 +174,7 @@ def cylindrical_tank_periods(
     if diameter <= 0 or fill_depth <= 0:
         raise ValueError("diameter and fill_depth must be positive")
     _require_finite_positive(diameter=diameter, fill_depth=fill_depth, g=g)
-    if isinstance(n_modes, bool) or not isinstance(n_modes, Integral) or n_modes < 1:
-        raise ValueError(
-            f"n_modes must be an integer in 1..{len(_BESSEL_J1_PRIME_ROOTS)}, got {n_modes!r}"
-        )
-    if n_modes > len(_BESSEL_J1_PRIME_ROOTS):
-        raise ValueError(f"n_modes must be <= {len(_BESSEL_J1_PRIME_ROOTS)}")
+    _require_n_modes(n_modes, len(_BESSEL_J1_PRIME_ROOTS))
     radius = diameter / 2.0
     periods: List[float] = []
     for eps in _BESSEL_J1_PRIME_ROOTS[:n_modes]:
@@ -237,6 +246,7 @@ def oval_tank_periods(
             f"fill_fraction must be in [{OVAL_FILL_LIMITS[0]}, {OVAL_FILL_LIMITS[1]}], "
             f"got {fill_fraction!r}: the free-surface width vanishes towards empty and full"
         )
+    _require_n_modes(n_modes)
     _, b_s, h_eq = _ellipse_equivalent_rectangle(width, height, fill_fraction)
     periods: List[float] = []
     n = 1
