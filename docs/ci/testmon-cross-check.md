@@ -6,8 +6,8 @@ Measured 23 Dec 2026 (batch c171) on five pull requests merged to main from 21 t
 
 **Recommendation: adopt pytest-testmon as an optional cross-check beside the fast gate. Do not let it replace or narrow `scripts/ci/fast_gate.py`.**
 
-- Across the five pull requests the changes broke 16 tests. The fast gate caught 14 and testmon caught 11. Together they caught all 16.
-- testmon missed 5 failures. Each one depends on a changed non-Python input: the rope catalogue CSV, an example script run as a subprocess, and a shipped atlas. A testmon-only gate would have let these through.
+- Across the five pull requests, 16 tests that pass at the base commit failed once the pull request's changes outside `tests/` were applied. The replay keeps the base tests, so it does not show that these 16 failed after merge. The fast gate caught 14 and testmon caught 11. Together they caught all 16.
+- testmon missed 5 of these failures: 4 in #5677 and 1 in #5682. Neither pull request would have passed a testmon-only run, because both testmon runs exited 1 ([pytest: tests failed](https://docs.pytest.org/en/stable/reference/exit-codes.html)). In #5677 testmon caught the other 6. In #5682 it caught none of the regressions, and the JSON does not record which test failed. The replay therefore shows five missed failures, not a pull request that testmon alone would have passed.
 - The gate missed 2 failures and testmon caught both. They were the hull-wastage goldens broken by #5722. They reached main and needed a follow-up pull request, #5758. Their cause is a gap in the generated `tests/OWNERS.toml`, and that gap is still on main (see [Gate miss](#gate-miss-on-5722)).
 - testmon ran 846 tests where the gate ran 10,678, about 13 times fewer. It was not faster overall: 158.1 s against 132.7 s summed over the five runs. Collecting the widened scope costs more time than the skipped tests save.
 - The optional `make testmon-check` target added here changes no default, no CI job and no dependency.
@@ -29,8 +29,9 @@ Table 1. Tests run, wall time in seconds and regressions caught for each selecto
 
 Tests missed by testmon:
 
-- #5677: `test_aqwa_reference_data::test_q12_stiffness_reproduces_the_published_elongation`, `test_berth_stiffness_example::test_hmpe_lines_are_flagged_as_estimates`, `test_berth_stiffness_example::test_table_values`, `test_berth_worked_example::test_key_results`. They read `src/digitalmodel/data/marine_engineering/aqwa/rope.csv` or run `examples/mooring/berth_worked_example.py`. testmon tracks neither.
-- #5682: `test_fpso_atlas_query_current_4354::test_shipped_query_interpolates_instead_of_escalating`. It reads `atlases/fpso_mooring_full/`. The gate selects it from `ATLAS_TESTS`.
+- #5677: `test_aqwa_reference_data::test_q12_stiffness_reproduces_the_published_elongation` reads `rope.csv` and `rope_average_break.csv` directly through `importlib.resources`, and both CSV files changed. testmon tracks Python code, not data files, so a CSV change alone does not select it.
+- #5677: `test_berth_stiffness_example::test_hmpe_lines_are_flagged_as_estimates`, `test_berth_stiffness_example::test_table_values` and `test_berth_worked_example::test_key_results`. Their fixtures load `examples/mooring/berth_stiffness_ropes.py` and `examples/mooring/berth_worked_example.py` in-process with `exec_module` and call `compute()`. Both scripts reach `berth_stiffness.py`, which the pull request changed together with the rope CSV files. This check did not trace why testmon left these three tests out. The cause is not established.
+- #5682: `test_fpso_atlas_query_current_4354::test_shipped_query_interpolates_instead_of_escalating`. It reads `atlases/fpso_mooring_full/` files (`default.txt`, the atlas manifest) directly. The pull request changed those files and no Python file that the test imports. The gate selected it because the pull request also changed the test file itself. Rerunning `fast_gate.py select --pr --base ff7b410a --head 31bc8da9` gives the reason "changed test file (not yet in OWNERS.toml)" and 206 selected files, matching the run. In the replay the test stays at its base version.
 
 Tests missed by the gate:
 
@@ -38,7 +39,7 @@ Tests missed by the gate:
 
 Other costs:
 
-- Building the database cost 1.8 to 2.1 times a plain run of the same scope: 40.9 s against 22.9 s at the smallest scope, and 545.2 s against 258.6 s at the largest. In CI it would come from a cache kept on main.
+- Building the database took 1.6 to 2.3 times as long as the reference run, which is the whole scope on the changed tree without testmon. The lowest is #5722 at 109.3 s against 67.4 s, and the highest is #5751 at 540.4 s against 236.1 s. The other three are 1.8 (#5729), 2.1 (#5677) and 2.0 (#5682). In CI it would come from a cache kept on main.
 - testmon also re-runs every test that failed on its previous run. Locally this means a red test stays selected until it passes.
 
 ## Method
