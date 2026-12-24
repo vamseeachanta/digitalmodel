@@ -491,7 +491,7 @@ def dnv_system_pressure_test(
         Minimum required test pressure p_test [MPa].
 
     Raises:
-        ValueError: If p_d is not positive, factor is not positive or the
+        ValueError: If p_d or factor is not finite and positive, or the
             safety class is unknown.
     """
     if factor is None:
@@ -501,8 +501,7 @@ def dnv_system_pressure_test(
             )
         factor = ALPHA_SPT[safety_class] * GAMMA_INC
     _v.positive("factor", factor)
-    if p_d <= 0.0:
-        raise ValueError(f"p_d must be > 0, got {p_d}")
+    p_d = _v.positive("p_d", p_d)  # issue #6320: NaN and inf p_d gave NaN or inf
     return factor * p_d
 
 

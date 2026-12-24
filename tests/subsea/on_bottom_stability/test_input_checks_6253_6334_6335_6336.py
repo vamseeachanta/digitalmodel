@@ -133,3 +133,38 @@ def test_low_kc_trend_is_the_published_formula_6253():
                                       1.5, 1, 1).horizontal_N_m for U in (0.01910, 0.03820)]
     assert still[1] > still[0]
     assert math.isfinite(loads[0])
+
+
+@pytest.mark.parametrize("KC,anchor,C_H", [
+    (1e-310, 4.0, 2.5),  # the issue's call: 10 / 1e-310 is past float max
+    (np.float64(1e-310), np.float64(4.0), np.float64(2.5)),
+    (1.0, 1e308, 10.0),  # 10 x 1e308 overflows before the division
+])
+def test_low_kc_overflow_is_refused_6253(KC, anchor, C_H):
+    """Issue 6253: KC near zero gave C_H = inf, not an error."""
+    with pytest.raises(ValueError, match="overflow"):
+        f109.low_kc_horizontal_coefficient(KC, anchor, C_H)
+
+
+def test_low_kc_int32_inputs_do_not_wrap_6253():
+    """Hand: 5e4 x 5e4 / 1 = 2.5e9 > int32 max 2,147,483,647.
+
+    int32 arithmetic wraps it to -1,794,967,296: a negative coefficient.
+    """
+    i = np.int32
+    assert f109.low_kc_horizontal_coefficient(i(1), i(50000), i(50000)) == pytest.approx(2.5e9)
+    assert f109.low_kc_horizontal_coefficient(i(2), i(4), i(3)) == pytest.approx(6)
+
+
+@pytest.mark.parametrize("KC,anchor,C_H,expected", [
+    (1e-300, 4.0, 2.5, 1e301),  # tiny but finite: 10 / 1e-300
+    (1e-310, 4.0, 0.0, 0.0),  # a zero anchor coefficient stays zero
+])
+def test_low_kc_small_finite_results_kept_6253(KC, anchor, C_H, expected):
+    assert f109.low_kc_horizontal_coefficient(KC, anchor, C_H) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("bad", [math.nan, np.nan, math.inf, 0.0, -1.0])
+def test_low_kc_refuses_nan_and_nonpositive_kc_6253(bad):
+    with pytest.raises(ValueError, match="KC_extreme"):
+        f109.low_kc_horizontal_coefficient(bad, 4.0, 2.5)
