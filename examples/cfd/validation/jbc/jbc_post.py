@@ -253,7 +253,17 @@ def attitude_check(run: Path, geom_check: dict, cond: dict, fz: float, window: i
 
 
 def xing_stern_ug(e21: float, e32: float, r: float, s1: float, p_th: float = 2.0) -> dict:
-    """ITTC 7.5-03-01-01 factor-of-safety grid uncertainty (Xing and Stern 2010)."""
+    """ITTC 7.5-03-01-01 factor-of-safety grid uncertainty (Xing and Stern 2010).
+
+    Raises ``ValueError`` for non-finite input or ``r`` <= 1. With e32 = 0 the
+    ratio R is undefined (as in ``study.uncertainty``), unless e21 is 0 too.
+    """
+    if not all(math.isfinite(x) for x in (e21, e32, r, s1, p_th)) or not r > 1:
+        raise ValueError(f"need finite inputs and r > 1: e21 {e21}, e32 {e32}, r {r}, s1 {s1}")
+    if e32 == 0:
+        if e21 == 0:
+            return {"R": None, "convergence": "no change", "UG": 0.0, "UG_pct_S1": 0.0}
+        return {"R": None, "convergence": "undefined", "UG_pct_S1": None}
     R = e21 / e32
     if not (0 < R < 1):
         conv = "monotonic divergence" if R >= 1 else ("oscillatory" if R > -1 else "oscillatory divergence")
@@ -267,7 +277,7 @@ def xing_stern_ug(e21: float, e32: float, r: float, s1: float, p_th: float = 2.0
     fs = 1.6 * P + 2.45 * (1 - P) if P <= 1 else 1.6 * P + 14.8 * (P - 1)
     ug = fs * abs(d_re)
     return {"R": R, "convergence": "monotonic", "p": p, "P": P, "delta_RE": d_re, "FS": fs,
-            "UG": ug, "UG_pct_S1": ug / abs(s1) * 100, "S_C": s1 - d_re}
+            "UG": ug, "UG_pct_S1": ug / abs(s1) * 100 if s1 != 0 else None, "S_C": s1 - d_re}
 
 
 def grid_study(rows: dict[str, dict]) -> dict:
