@@ -1,0 +1,1 @@
+- ci: main-after-merge comments "still red after <sha>" on the open main-red issue that already lists a failing test and opens an issue titled by the first test id only for failures no open issue lists (`scripts/ci/main_red_issue.py`, #6867).
