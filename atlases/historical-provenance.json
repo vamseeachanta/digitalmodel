@@ -12459,6 +12459,183 @@
         "atlases/weather_window/8d28814d2334/surrogate.json": "4dae5d3b4c0cf0028749f589db94fa82b318ff4b5cb4f8cf532504bb8c4d0d2d",
         "atlases/weather_window/8d28814d2334/validation.json": "0957f0ac81ad0a5dff5b09233b86ce0f38039cf700a82cc0d58c05c390ad1cd6"
       }
+    },
+    {
+      "manifest": "atlases/free_span/86d324aba84e/manifest.yaml",
+      "workflow_id": "free-span-f105",
+      "recorded_code_version": "8f196b508",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "86d324aba84e65dbfaba63d92aa404073324246b0f6c335f24e8f2e030d05b3c",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "span_utilisation",
+          "axes": [
+            {
+              "name": "span_length_m",
+              "scale": "linear",
+              "grid": [
+                10,
+                20,
+                30,
+                40,
+                50,
+                60,
+                70
+              ]
+            },
+            {
+              "name": "od_m",
+              "scale": "linear",
+              "grid": [
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6
+              ]
+            },
+            {
+              "name": "wt_m",
+              "scale": "linear",
+              "grid": [
+                0.012,
+                0.018,
+                0.024,
+                0.03
+              ]
+            },
+            {
+              "name": "current_velocity_ms",
+              "scale": "linear",
+              "grid": [
+                0.2,
+                0.5,
+                0.8,
+                1.1,
+                1.4
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNV-RP-F105",
+            "edition": "2006-02"
+          }
+        ],
+        "input": "examples/workflows/free-span-f105/input.yml",
+        "response_sources": [
+          "src/digitalmodel/subsea/pipeline/free_span/__init__.py",
+          "src/digitalmodel/subsea/pipeline/free_span/models.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_viv_response.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_fatigue_damage.py",
+          "src/digitalmodel/subsea/pipeline/free_span/_bilinear_sn.py",
+          "src/digitalmodel/fatigue/c203_sn_tables.py",
+          "src/digitalmodel/common/limits.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/free-span-f105.yaml": "33e47ed81a0a79fe16b02453be89af9744a00883a9ed33b3ea3b751611cd4db7",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "21c0a852dfeacfcff4eaa49bc1dc4e0df93841b40e60a103004cf56706a3c6bf",
+        "examples/workflows/free-span-f105/input.yml": "8bb854982cd0e1cb0a504a890d6c6e0f073923f25c51f0b4d3628325abb2cf5b",
+        "src/digitalmodel/subsea/pipeline/free_span/__init__.py": "15a21c8b353603f92440bf9d9cb477d9df8243dd26f13eb6b9760b849efd23a9",
+        "src/digitalmodel/subsea/pipeline/free_span/models.py": "4b113dd1e436450c14dbefafdd694edcc38e22c0ca467469fd91bf3af21611c1",
+        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "22462098fb63dd760e935bff63da39eb4173cc14fa166afea42fca5aaa642bd5",
+        "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "4f0cb0bb60628b105ea87931b22ee0f3932fcfd18d9ad12a090249bf83362a48",
+        "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py": "47797cdf82101f7972bc6b3a37d9c6a95aeb76e68de3be1cea797ea02751265b",
+        "src/digitalmodel/subsea/pipeline/free_span/span_viv_response.py": "442c6b54467e21a5cc270da7fed5f39e99ba0026da7862c6866ba485420009a2",
+        "src/digitalmodel/subsea/pipeline/free_span/span_fatigue_damage.py": "8e09e8ed4d85a7bebb9af271612faffbd5a240d30e3f27ccb1b8f635b5d9b646",
+        "src/digitalmodel/subsea/pipeline/free_span/_bilinear_sn.py": "bee2ed10d112c6f2908ea299cdfdc5f4bf285b6062cb8fc2d90275c2c928b4c3",
+        "src/digitalmodel/fatigue/c203_sn_tables.py": "c2986dc8b56ec8a0e018f0dbdb522c05a5d81ab9028a5cf1ad7c17798589df6e",
+        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+      },
+      "artifacts": {
+        "atlases/free_span/86d324aba84e/manifest.yaml": "b7cd44f3c7381c393830e7fc935f8d2f60629b83c46a4498b5ad342094ae249a",
+        "atlases/free_span/86d324aba84e/grid.parquet": "6a62e39d55e198e278925c94cfc04b3ff3d9bcfcd74fb58bbb736d2560eb7ff8",
+        "atlases/free_span/86d324aba84e/surrogate.json": "b78c875fe5aa4457bbcc6df7c486b7cb48a707b81646a6ec16c3b4d9922c46f8",
+        "atlases/free_span/86d324aba84e/validation.json": "96b7f4233b66261af2a5612bbb6df932e1f47755bcbe4c27c574fde6b58cbb99"
+      }
+    },
+    {
+      "manifest": "atlases/span_rectification/5091481a7c6d/manifest.yaml",
+      "workflow_id": "span-rectification",
+      "recorded_code_version": "8f196b508",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "5091481a7c6d944fb0aef7feaef3e00641e48ffca1acca20c8d47804a393922e",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "governing_utilisation",
+          "axes": [
+            {
+              "name": "actual_span_length_m",
+              "scale": "linear",
+              "grid": [
+                8,
+                10.5,
+                13,
+                15.5,
+                18
+              ]
+            },
+            {
+              "name": "current_velocity_ms",
+              "scale": "linear",
+              "grid": [
+                0.4,
+                0.6,
+                0.8,
+                1.0,
+                1.2
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNV-RP-F105",
+            "edition": "2006-02"
+          }
+        ],
+        "input": "examples/workflows/span-rectification/input.yml",
+        "response_sources": [
+          "src/digitalmodel/subsea/pipeline/span_rectification.py",
+          "src/digitalmodel/subsea/pipeline/free_span/models.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/span-rectification.yaml": "bdbc2672e4b90f4bebd1a197ac3ef8978583125e7aebcf2820777bab4364ebee",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "21c0a852dfeacfcff4eaa49bc1dc4e0df93841b40e60a103004cf56706a3c6bf",
+        "examples/workflows/span-rectification/input.yml": "4539478247053a0b7b1065ba8e348c87c51f49041abeb436d3e785b04c10b770",
+        "src/digitalmodel/subsea/pipeline/span_rectification.py": "b260ed1cf27402a97f1a420c01614b04baea4cb4d1869ee578cf343019d00e5f",
+        "src/digitalmodel/subsea/pipeline/free_span/models.py": "4b113dd1e436450c14dbefafdd694edcc38e22c0ca467469fd91bf3af21611c1",
+        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "22462098fb63dd760e935bff63da39eb4173cc14fa166afea42fca5aaa642bd5",
+        "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "4f0cb0bb60628b105ea87931b22ee0f3932fcfd18d9ad12a090249bf83362a48",
+        "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py": "47797cdf82101f7972bc6b3a37d9c6a95aeb76e68de3be1cea797ea02751265b"
+      },
+      "artifacts": {
+        "atlases/span_rectification/5091481a7c6d/manifest.yaml": "3442abe67ff1fa294a624f58569f81186496562fb423fdb5cf7eb844ff3150d9",
+        "atlases/span_rectification/5091481a7c6d/grid.parquet": "33ece96086c8ff46c38b24b3c81260e83617c7fa5e796fdd1373ef46271c89fb",
+        "atlases/span_rectification/5091481a7c6d/surrogate.json": "53f783e689e337368005bb7bda494c558a6a8481225448c96a9553f7ebbf561a",
+        "atlases/span_rectification/5091481a7c6d/validation.json": "a2fbe967daf0dad01a71f6752c4553ce4109846b301704f2914a27e3eb110194"
+      }
     }
   ]
 }
