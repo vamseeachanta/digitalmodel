@@ -8,6 +8,7 @@ probes and executors are never evaluated. This is not native runtime evidence.
 """
 
 import ast
+import importlib.util
 import inspect
 import logging
 import re
@@ -541,3 +542,40 @@ def test_test_file_status_matches_source():
     summary = re.search(r"Test file counts: (\d+) files; (\d+) offline,\s+(\d+) interface-dependent, "
                         r"(\d+) external-service-dependent", page)
     assert summary and list(map(int, summary.groups())) == [len(actual), *counts]
+
+
+SPEC = importlib.util.spec_from_file_location(
+    "build_orcaflex_pin_spans", ROOT / "scripts/docs/build_orcaflex_pin_spans.py")
+PIN_SPANS = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PIN_SPANS)
+_definition_spans = PIN_SPANS.definition_spans
+
+
+def test_definition_span_cases():
+    """Hand-counted synthetic source: a decorated method, a nested function inside
+    a loop, and an empty file with no definitions."""
+    source = "class A:\n    @staticmethod\n    def f():\n        for i in []:\n            def g():\n                pass\n        return 1\n"
+    assert _definition_spans(source) == {"A": [(1, 7)], "A.f": [(3, 7)], "A.f.g": [(5, 6)]}
+    assert _definition_spans("") == {}
+
+
+def test_map_row_citations_match_pinned_definitions():
+    """Each implementation-map row's line range is its symbol's definition span at
+    the pack's code pin, as the pack states; rows marked absent are excluded. The
+    pin predates the history reset and is not on main, so the spans come from the
+    record that scripts/docs/build_orcaflex_pin_spans.py builds from Git at the pin."""
+    import json
+
+    pack = (MODULE / "docs/agent-pack.md").read_text(encoding="utf-8")
+    assert f"| Code revision        | {PIN_SPANS.PIN}" in pack
+    record = json.loads(PIN_SPANS.RECORD.read_text(encoding="utf-8"))
+    assert record["pin"] == PIN_SPANS.PIN
+    rows = PIN_SPANS.map_rows(pack)
+    assert len(rows) > 1000
+    assert set(record["files"]) == {path for _, path, _, _ in rows}
+    wrong = []
+    for name, path, start, end in rows:
+        spans = record["files"][path]["definitions"].get(name, [])
+        if [start, end] not in spans:
+            wrong.append(f"{name} {path}:L{start}-L{end} pin={spans}")
+    assert wrong == []
