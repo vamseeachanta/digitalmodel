@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
 import pytest
@@ -813,3 +814,121 @@ def test_fully_missing_column_and_nan_cells_are_refused():
         )
     with pytest.raises(ValueError):
         WeightEntry("A", np.float32("nan"), 0, 0, 1)
+
+
+# -- review round 3 --------------------------------------------------------------------
+
+
+def _unnamed(xs):
+    return read_weight_lines(
+        "\n".join(f"WEIGHT 1,{x},0,1" for x in xs), longitudinal_positive="fwd"
+    )
+
+
+def _named(xs, origin=0.0):
+    return WeightList(
+        tuple(WeightEntry(str(i), 1, x, 0, 1) for i, x in enumerate(xs)),
+        datum=Datum((origin, 0, 0)),
+    )
+
+
+R3_A = _named([0, 10, 20])
+
+
+def test_r3_permutation_of_unnamed_rows_has_no_discrepancy():
+    # same three rows in another order: 3 t, LCG 0.0027/3 = 0.0009 m in both lists
+    r = reconcile_weight_lists(
+        _unnamed([0, 0.0009, 0.0018]), _unnamed([0.0009, 0.0018, 0])
+    )
+    assert r.discrepancies == ()
+    assert len(r.by_kind("matched")) == 3
+    # pairing prefers exact matches: every pair has zero LCG difference
+    for it in r.items:
+        assert it.centre_a == it.centre_b
+
+
+def test_r3_value_matching_keeps_a_maximum_set_of_pairs():
+    # first fit pairs A 0.0005 with B 0 and leaves A 0 against B 0.0014 (0.0014 > 0.001);
+    # A 0.0005 -> B 0.0014 (0.0009) and A 0 -> B 0 (exact) pair both
+    r = reconcile_weight_lists(_unnamed([0.0005, 0]), _unnamed([0, 0.0014]))
+    assert not r.by_kind("only_in_a") and not r.by_kind("only_in_b")
+    assert len(r.by_kind("matched")) == 2
+
+
+def test_r3_printed_origin_removes_the_offset_when_copied():
+    xs = [0.9995, 11.0004, 21.0013]  # offsets 0.9995, 1.0004, 1.0013; midpoint 1.0004
+    r = reconcile_weight_lists(R3_A, _named(xs))
+    (d,) = r.datum_findings
+    assert (d.count, d.of) == (3, 3)
+    assert d.origin == pytest.approx(-1.0004, abs=1e-12)
+    text = r.to_markdown()
+    printed = re.search(r"origin (-?[0-9.,e+-]+) m", text).group(1)
+    assert printed == "-1.0004"
+    fixed = reconcile_weight_lists(R3_A, _named(xs, float(printed)))
+    assert fixed.discrepancies == ()  # residuals -0.0009, 0, +0.0009 m
+
+
+def test_r3_cli_origin_round_trip(tmp_path, capsys):
+    xs = [0.9995, 11.0004, 21.0013]
+    pa, pb = tmp_path / "a.csv", tmp_path / "b.csv"
+    head = "name,weight,lcg,tcg,vcg\n"
+    pa.write_text(head + "".join(f"{i},1,{x},0,1\n" for i, x in enumerate([0, 10, 20])))
+    pb.write_text(head + "".join(f"{i},1,{x},0,1\n" for i, x in enumerate(xs)))
+    assert main([str(pa), str(pb)]) == 0
+    printed = re.search(r"origin (-?[0-9.]+) m", capsys.readouterr().out).group(1)
+    assert main([str(pa), str(pb), "--b-origin", printed, "0", "0"]) == 0
+    out = capsys.readouterr().out
+    assert "Datum:" not in out
+    assert "| differs" not in out and "| datum" not in out
+
+
+def test_r3_window_search_finds_three_row_offset():
+    # offsets 1, 1, 1.0018 span 0.0018 <= 2 x 0.001; midpoint 1.0009 fits all three
+    r = reconcile_weight_lists(R3_A, _named([1, 11, 21.0018]))
+    (d,) = r.datum_findings
+    assert (d.kind, d.count, d.of) == ("offset", 3, 3)
+    assert d.value == pytest.approx(1.0009, abs=1e-12)
+    assert len(r.by_kind("datum")) == 3 and not r.by_kind("differs")
+    assert (
+        reconcile_weight_lists(R3_A, _named([1, 11, 21.0018], d.origin)).discrepancies
+        == ()
+    )
+
+
+def test_r3_counted_pair_is_classed_datum_even_within_tolerance_of_zero():
+    # offsets 0.0008, 0.0016, 0.0016: midpoint 0.0012 fits all three to 0.0004 m
+    r = reconcile_weight_lists(R3_A, _named([0.0008, 10.0016, 20.0016]))
+    (d,) = r.datum_findings
+    assert (d.count, d.of) == (3, 3)
+    assert d.value == pytest.approx(0.0012, abs=1e-12)
+    assert len(r.by_kind("datum")) == d.count == 3
+
+
+@pytest.mark.parametrize("make", [np.int32, np.int64, float])
+def test_r3_numpy_integer_coordinates(make):
+    a = WeightList(
+        tuple(
+            WeightEntry(str(i), make(1), make(x), make(0), make(1))
+            for i, x in enumerate([0, 10, 20])
+        )
+    )
+    b = WeightList(
+        tuple(
+            WeightEntry(str(i), make(1), make(x), make(0), make(1))
+            for i, x in enumerate([2, 12, 22])
+        )
+    )
+    (d,) = reconcile_weight_lists(a, b).datum_findings
+    assert (d.value, d.origin, d.count) == (2.0, -2.0, 3)
+
+
+def test_r3_nan_coordinate_is_refused():
+    with pytest.raises(ValueError):
+        WeightEntry("x", 1, float("nan"), 0, 1)
+    with pytest.raises(ValueError):
+        Datum((float("nan"), 0, 0))
+
+
+def test_r3_missing_column_is_refused():
+    with pytest.raises(ValueError):
+        weight_list_from_rows([{"name": "x", "weight": 1, "lcg": 0, "tcg": 0}])

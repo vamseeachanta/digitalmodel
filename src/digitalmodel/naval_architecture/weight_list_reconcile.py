@@ -39,7 +39,9 @@ Method
    the other is counted twice as well (the first copy is matched or is a one-list item).
 3. **Match** the remaining rows by name (case and spacing ignored, ``aliases`` maps
    names of list B to names of list A), then the rest by value: equal weight and centre
-   within the tolerances, with a ``name differs`` finding.
+   within the tolerances, with a ``name differs`` finding. Value matching takes the
+   largest set of compatible pairs and, among those, the smallest summed distance, so
+   the order of identical rows does not matter.
 4. **Classify** each matched pair:
 
    * ``sign_error``: the weight of B is minus that of A, or one coordinate is minus A's
@@ -51,8 +53,10 @@ Method
    * ``datum``: a coordinate differs by the offset (or reversal) that at least
      ``datum_min_items`` and at least half of the matched pairs share; the list-level
      :class:`DatumFinding` gives the origin and sign that would remove it. Its value is
-     the midpoint of the offsets it counts, and a pair counts (and is classed ``datum``)
-     exactly when its offset lies within ``length_abs`` of that value. A reversal is
+     the midpoint of the sorted window of offsets (spanning at most ``2 * length_abs``)
+     that holds the most of them, and a pair counts (and is classed ``datum``) exactly
+     when its offset lies within ``length_abs`` of that value, even when the offset alone
+     is within tolerance of zero. The report prints value and origin in full. A reversal is
      counted only on pairs that differ, so a pair on the reflection plane (``x_A =
      value / 2``) does not count towards ``datum_min_items``;
    * ``differs``: any other difference beyond tolerance;
@@ -519,8 +523,9 @@ class Reconciliation:
         if self.datum_findings:
             for d in self.datum_findings:
                 lines.append(
-                    f"- Datum: {d.axis.upper()} {d.kind} {f(d.value)} {lu} in {d.count} of {d.of} "
-                    f"matched pairs (origin {f(d.origin)} {lu}, sign {d.sign:+d} would remove it)."
+                    f"- Datum: {d.axis.upper()} {d.kind} {_exact(d.value)} {lu} in {d.count} "
+                    f"of {d.of} matched pairs (origin {_exact(d.origin)} {lu}, sign "
+                    f"{d.sign:+d} would remove it)."
                 )
             lines.append("")
         shown = self.items if all_items else self.discrepancies
@@ -544,6 +549,11 @@ class Reconciliation:
 
 
 # -- loading -------------------------------------------------------------------------------
+
+
+def _exact(v: float) -> str:
+    """A number as the shortest text that reads back as the same float."""
+    return repr(float(v) + 0.0)
 
 
 def _text(raw: Any) -> str:
@@ -785,22 +795,71 @@ def _unit_ratios(gravity: float) -> list[tuple[float, str]]:
     return out
 
 
+def _members(values: Sequence[float], centre: float, tol: float) -> set[int]:
+    """Indices of the values within ``tol`` of ``centre``: the one membership rule."""
+    return {i for i, v in enumerate(values) if abs(v - centre) <= tol}
+
+
 def _cluster(values: Sequence[float], tol: float) -> tuple[float, int]:
     """A value and the number of entries within ``tol`` of it, the largest such number.
 
-    Each candidate is the midpoint of the entries within ``tol`` of one entry (all of
-    them lie within ``tol`` of that midpoint). The count is taken against the returned
-    value itself, so the value fits every entry counted, by the same test the caller
-    uses to classify them.
+    Any set of entries that one value fits within ``tol`` spans at most ``2 * tol``, so
+    every sorted window of entries spanning at most ``2 * tol`` is tried, and its midpoint
+    is the candidate. The count is taken against the candidate itself, by the same test
+    the caller uses to classify the entries, so the value fits every entry counted.
     """
+    ordered = sorted(values)
     best, count = 0.0, 0
-    for c in values:
-        members = [v for v in values if abs(v - c) <= tol]
-        mid = 0.5 * (min(members) + max(members))
-        n = sum(1 for v in values if abs(v - mid) <= tol)
+    j = 0
+    for i, lo in enumerate(ordered):
+        j = max(j, i)
+        while j + 1 < len(ordered) and ordered[j + 1] - lo <= 2.0 * tol:
+            j += 1
+        mid = 0.5 * (lo + ordered[j])
+        n = len(_members(values, mid, tol))
         if n > count:
             best, count = mid, n
     return best, count
+
+
+def _short(value: float, values: Sequence[float], tol: float) -> float:
+    """``value`` rounded to a thousandth of ``tol`` or finer, as short as that allows.
+
+    The rounding moves the value by at most ``tol / 2000``, and it is kept only when the
+    same entries stay within ``tol`` and the value stays on the same side of ``tol``. The
+    report prints this number exactly, so copying it back as a datum origin removes the
+    difference on every entry counted.
+    """
+    keep = _members(values, value, tol)
+    beyond = abs(value) > tol
+    start = max(0, math.ceil(-math.log10(tol)) + 3) if tol > 0.0 else 16
+    for decimals in range(start, 16):
+        v = round(value, decimals)
+        if _members(values, v, tol) == keep and (abs(v) > tol) == beyond:
+            return v
+    return value
+
+
+def _value_pairs(
+    left_a: Sequence[_Row], left_b: Sequence[_Row], cost
+) -> list[tuple[int, int]]:
+    """A largest set of compatible (A, B) pairs, then the smallest summed distance.
+
+    ``cost(ra, rb)`` is None for an incompatible pair and otherwise a distance in
+    ``[0, 4]``. A pair left incompatible costs more than any set of compatible pairs, so
+    the assignment first maximises the number of pairs and then prefers exact matches.
+    """
+    if not left_a or not left_b:
+        return []
+    from scipy.optimize import linear_sum_assignment
+
+    big = 4.0 * (min(len(left_a), len(left_b)) + 1)
+    table = [[cost(ra, rb) for rb in left_b] for ra in left_a]
+    matrix = [[big if c is None else c for c in row] for row in table]
+    rows, cols = linear_sum_assignment(matrix)
+    return sorted(
+        (int(i), int(j)) for i, j in zip(rows, cols) if table[i][j] is not None
+    )
 
 
 def reconcile_weight_lists(
@@ -925,21 +984,31 @@ def reconcile_weight_lists(
     def same_x(xa: tuple, xb: tuple) -> bool:
         return all(abs(p - q) <= tol.length_abs for p, q in zip(xa, xb))
 
-    unmatched_a = []
-    for ra in left_a:
-        hit = next(
-            (rb for rb in left_b if same_w(ra.w, rb.w) and same_x(ra.x, rb.x)), None
+    def distance(ra: _Row, rb: _Row) -> float | None:
+        if not (same_w(ra.w, rb.w) and same_x(ra.x, rb.x)):
+            return None
+
+        def part(d: float, t: float) -> float:
+            return 0.0 if d == 0.0 else (min(1.0, d / t) if t > 0.0 else 1.0)
+
+        wt = tol.weight_abs + tol.weight_rel * abs(ra.w)
+        return part(abs(rb.w - ra.w), wt) + sum(
+            part(abs(p - q), tol.length_abs) for p, q in zip(ra.x, rb.x)
         )
-        if hit is None:
-            unmatched_a.append(ra)
-        else:
-            left_b.remove(hit)
-            notes = (
-                [f"name differs ({ra.name!r} / {hit.name!r})"]
-                if ra.named and hit.named
-                else []
-            )
-            pairs.append((ra, hit, notes))
+
+    matched = _value_pairs(left_a, left_b, distance)
+    used_a = {i for i, _ in matched}
+    used_b = {j for _, j in matched}
+    for i, j in matched:
+        ra, hit = left_a[i], left_b[j]
+        notes = (
+            [f"name differs ({ra.name!r} / {hit.name!r})"]
+            if ra.named and hit.named
+            else []
+        )
+        pairs.append((ra, hit, notes))
+    unmatched_a = [ra for i, ra in enumerate(left_a) if i not in used_a]
+    left_b = [rb for j, rb in enumerate(left_b) if j not in used_b]
     for ra in unmatched_a:
         pending.append(("only_in_a", [ra], [], ["not in B"]))
     for rb in left_b:
@@ -955,10 +1024,11 @@ def reconcile_weight_lists(
         diffs = [rb.x[k] - ra.x[k] for ra, rb, _ in pairs]
         sums = [rb.x[k] + ra.x[k] for ra, rb, _ in pairs]
         off, n_off = _cluster(diffs, tol.length_abs)
+        off = _short(off, diffs, tol.length_abs)
         # a reversal only counts on pairs that actually differ
-        rev, n_rev = _cluster(
-            [s for d, s in zip(diffs, sums) if abs(d) > tol.length_abs], tol.length_abs
-        )
+        differing = [s for d, s in zip(diffs, sums) if abs(d) > tol.length_abs]
+        rev, n_rev = _cluster(differing, tol.length_abs)
+        rev = _short(rev, differing, tol.length_abs)
         if (
             n_pairs >= need
             and abs(off) > tol.length_abs
@@ -968,9 +1038,7 @@ def reconcile_weight_lists(
             datum_findings.append(
                 DatumFinding(axis, "offset", off, n_off, n_pairs, -off, 1)
             )
-            datum_fit[k] = {
-                i for i, d in enumerate(diffs) if abs(d - off) <= tol.length_abs
-            }
+            datum_fit[k] = _members(diffs, off, tol.length_abs)
         elif n_pairs >= need and n_rev >= need:
             datum_findings.append(
                 DatumFinding(axis, "reversed", rev, n_rev, n_pairs, rev, -1)
@@ -1016,8 +1084,8 @@ def reconcile_weight_lists(
                     )
         for k, axis in enumerate(_AXES):
             xa, xb = ra.x[k], rb.x[k]
-            if abs(xb - xa) <= tol.length_abs:
-                continue
+            # a pair the datum finding counts is classed datum, even when its own
+            # offset is within tolerance of zero
             if i in datum_fit[k]:
                 found.append(
                     (
@@ -1025,6 +1093,9 @@ def reconcile_weight_lists(
                         f"{axis.upper()} fits the list {('reversal' if k in reversed_axis else 'offset')}",
                     )
                 )
+                continue
+            if abs(xb - xa) <= tol.length_abs:
+                continue
             elif abs(xb + xa) <= tol.length_abs and k not in reversed_axis:
                 found.append(("sign_error", f"{axis.upper()} sign reversed"))
             elif abs(xa) > tol.length_abs and any(
