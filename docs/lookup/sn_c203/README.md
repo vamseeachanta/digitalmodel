@@ -7,7 +7,10 @@ invariant. They have two causes, filed as #6185 and #6186. Only #6185 is a modul
 * **#6185, step at the knee.** In 9 classes the life is not monotone at the knee, by at most
   0.154 %. Either the life rises with stress as the stress crosses the knee (C1, D, F, F3, W1, B1
   and B2), or seawater with CP gives more life than air at the air knee (F1 and W3). This
-  accounts for 252 cells: 120 neighbouring pairs and 12 single cells.
+  accounts for 252 cells: 120 neighbouring pairs and 12 single cells. **Fixed in the library
+  (#6185):** each DNV-RP-C203 curve is now the larger of its two tabulated segments, so it is
+  continuous. The counts, `summary.json` and cell G2 below are from the build before that fix;
+  G2 is now 10,007,678, the same as G1.
 * **#6186, B1 and B2 below 1e5 cycles: the ordering check fails, not the module.** On the
   published 2011 curves, free corrosion gives more life than CP below 98,401 cycles and more than
   air below 24,717 cycles. The module evaluates those curves correctly. DNV-RP-C203 (2011) sets
