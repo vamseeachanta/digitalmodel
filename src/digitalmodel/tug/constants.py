@@ -79,7 +79,7 @@ GRAVITY_M_S2 = 9.80665
 SEAWATER_DENSITY_T_M3 = 1.025
 # Air 1.222 kg/m3: Det Norske Veritas, DNV-OS-C301 (April 2011), Stability
 # and Watertight Integrity, Ch. 2 Sec. 1 B101, p. 12. 46 CFR 174.055(b) gives
-# the same value, k = 0.0623 kgf s2/m4 = 0.5 x 1.222 kg/m3 x g0 / g0.
+# the same value: 0.5 x 1.222 kg/m3 / g0 = 0.0623 kgf s2/m4 (g0 = 9.80665 m/s2).
 AIR_DENSITY_T_M3 = 0.001222
 
 # Typical wave reflection R, Det Norske Veritas, DNV-RP-H103 (April 2011),

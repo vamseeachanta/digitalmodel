@@ -47,10 +47,10 @@ pull is 160 kN, leaving **33.9 kN**. Increasing the current to 2.5 m/s raises
 demand to 193.6 kN and the same tug falls short by 33.6 kN.
 
 The 100 m line cannot span 140 m. The 200 m line exceeds the sag limit.
-The 150 m line spans 149.65 m and drops 4.45 m below the ends. Each end
+The 150 m line spans 149.65 m and drops 4.44 m below the ends. Each end
 supports 15 kN of line weight. Multiplying the end tension by 1.3 gives
-165.09 kN, so the line safety factor is 3.94. The 60° bridle needs two
-12 m legs carrying 95.31 kN each under the same amplification.
+165.10 kN, so the line safety factor is 3.94. The 60° bridle needs two
+12 m legs carrying 95.32 kN each under the same amplification.
 
 ## Model and design checks
 

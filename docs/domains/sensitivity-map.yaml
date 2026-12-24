@@ -1596,7 +1596,7 @@ tools:
     drivers: Wind areas and coefficients, current area and drag, beam and reflection scale squared wind speed,
       current speed and wave height terms. Efficiency divides required pull. Gravity affects force conversion.
     implemented_codes: [DNV-OS-C301, DNV-RP-H103]
-    method: 2012 wind and 2011 drag and drift references for a stationary head tow. Edition verification not
+    method: April 2011 wind and 2011 drag and drift references for a stationary head tow. Edition verification not
       established. Verify the force conversion for nonstandard gravity.
     other_python: []
     sensitivity: class
@@ -1613,20 +1613,20 @@ tools:
         reflection_coefficient: 0.8
         tug_efficiency: 0.8
         gravity_m_s2: 9.81
-      baseline: {required_pull_t: 46.362723254}
+      baseline: {required_pull_t: 46.397138676}
       change_pct:
-        wind_parts.area_m2: {required_pull_t: [-4.528079, 4.528079]}
-        wind_parts.shape_coefficient: {required_pull_t: [-4.528079, 4.528079]}
-        wind_parts.height_coefficient: {required_pull_t: [-4.528079, 4.528079]}
-        wind_speed_m_s: {required_pull_t: [-8.60335, 9.508966]}
-        current_speed_m_s: {required_pull_t: [-5.35424, 5.917845]}
-        bow_area_m2: {required_pull_t: [-2.818021, 2.818021]}
-        drag_coefficient: {required_pull_t: [-2.818021, 2.818021]}
-        beam_m: {required_pull_t: [-2.6539, 2.6539]}
-        hs_m: {required_pull_t: [-5.042409, 5.573189]}
-        reflection_coefficient: {required_pull_t: [-5.042409, 5.573189]}
+        wind_parts.area_m2: {required_pull_t: [-4.532138, 4.532138]}
+        wind_parts.shape_coefficient: {required_pull_t: [-4.532138, 4.532138]}
+        wind_parts.height_coefficient: {required_pull_t: [-4.532138, 4.532138]}
+        wind_speed_m_s: {required_pull_t: [-8.611062, 9.51749]}
+        current_speed_m_s: {required_pull_t: [-5.350269, 5.913455]}
+        bow_area_m2: {required_pull_t: [-2.815931, 2.815931]}
+        drag_coefficient: {required_pull_t: [-2.815931, 2.815931]}
+        beam_m: {required_pull_t: [-2.651931, 2.651931]}
+        hs_m: {required_pull_t: [-5.038669, 5.569055]}
+        reflection_coefficient: {required_pull_t: [-5.038669, 5.569055]}
         tug_efficiency: {required_pull_t: [11.111111, -9.090909]}
-        gravity_m_s2: {required_pull_t: [-2.6539, 2.6539]}
+        gravity_m_s2: {required_pull_t: [-2.651931, 2.651931]}
     reason: Aligned contributions add. Compare the terms at coincident conditions and bound efficiency. Recheck
       units when changing gravity.
     subfields:

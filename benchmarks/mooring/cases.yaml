@@ -707,12 +707,12 @@ cases:
   kwargs:
     continuous_bp_n: {value: 200000, unit: N}
     efficiency: {value: 0.8, unit: "-"}
-    required_pull_n: {value: 126100, unit: N}
+    required_pull_n: {value: 126110, unit: N}
   output: margin_n
-  expected: {value: 33900.0, unit: N}
+  expected: {value: 33890.0, unit: N}
   tolerance: {rel: 1.0e-12}
   source: "standard: DNV-ST-N001 (Dec 2023) 11.12.2.8, effective pull = continuous BP x efficiency"
-  hand_calc: 0.8 x 200000 - 126100 = 33900 N
+  hand_calc: 0.8 x 200000 - 126110 = 33890 N
   reused: tests/marine_ops/marine_engineering/test_towing.py::test_river_tow_worked_example
 
 - id: n001-towline-rtbl-70t
@@ -784,7 +784,7 @@ cases:
   function: digitalmodel.marine_operations.towing:optimize_tow
   kwargs:
     equipment: *river_tow_equipment
-    horizontal_pull_n: {value: 126100, unit: N}
+    horizontal_pull_n: {value: 126110, unit: N}
     weight_n_m: {value: 200, unit: N/m}
     lengths_m: [200, 100, 150]
     apex_angles_deg: [45, 60, 70, 50]
@@ -794,10 +794,10 @@ cases:
     minimum_safety_factor: 3
     dynamic_factor: 1.3
   output: design_line_tension_n
-  expected: {value: 165085.71985, unit: N}
+  expected: {value: 165098.62885, unit: N}
   tolerance: {rel: 1.0e-8}
   source: "hand: 150 m line chosen, each end carries half its weight (150 x 200 / 2 = 15000 N)"
-  hand_calc: 1.3 x sqrt(126100^2 + 15000^2) = 1.3 x 126989.0 = 165085.7 N
+  hand_calc: 1.3 x sqrt(126110^2 + 15000^2) = 1.3 x 126998.9 = 165098.6 N
   reused: tests/marine_ops/marine_engineering/test_towing.py::test_river_tow_worked_example
 
 - id: simulate-tow-stationary-peak-tension
