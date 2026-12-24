@@ -39,7 +39,7 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
   Update the table and the website together.
   Source: `AGENTS.md` line 28; `tests/contracts/mcp_ported_functions.yaml`.
 - It can be found in the module index, the operator map and the registry.
-  Source: `AGENTS.md` line 36.
+  Source: `AGENTS.md` line 34.
 
 ## A good result
 
@@ -63,11 +63,10 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
   Source: `tests/contracts/test_report_writers_never_pass.py`.
 - A screening result carries this notice word for word:
   "Screening result. Verify with a qualified engineer before use."
-  Source: `benchmarks/mcp_independent_check/README.md` line 50;
-  `benchmarks/mcp_independent_check/check.py` line 21;
-  `benchmarks/mcp_independent_check/review.md` line 64;
-  `docs/lookup/sn_c203/README.md` line 173;
-  `src/digitalmodel/code_checks/plan_appraisal_report.py` line 248.
+  Source, for example: `benchmarks/mcp_independent_check/check.py` line 21;
+  `src/digitalmodel/code_checks/plan_appraisal_report.py` line 248;
+  `src/digitalmodel/structural/structural_analysis/abs_buckling_workflow.py` line 17;
+  `docs/lookup/sn_c203/README.md` line 173.
 
 ## How work is chosen
 
@@ -78,12 +77,16 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
 
 ## Conflicts and gaps
 
-1. The notice "Screening result. Verify with a qualified engineer before use."
-   appears word for word in five files only (listed above). Two more use near
-   wording: `src/digitalmodel/subsea/catenary_riser/report.py` lines 707-709 and
-   `src/digitalmodel/wind_energy/__init__.py` lines 30-31. `AGENTS.md`, the
-   mission and the calculation guide do not require it, and no test or CI step
-   checks for it.
+1. No source requires the notice "Screening result. Verify with a qualified
+   engineer before use." for every screening result: `AGENTS.md`, the mission
+   and the calculation guide do not. Several files use it word for word (for
+   example those listed above), and several modules use near wording (for
+   example `src/digitalmodel/subsea/catenary_riser/report.py` and
+   `src/digitalmodel/power/datacenter/abs_fire_safety.py`). One test checks the
+   exact wording, the W5 ABS report test
+   (`tests/structural/structural_analysis/test_abs_w5_report.py`). One checks
+   the catenary riser's near wording
+   (`tests/subsea/catenary_riser/test_report_qualification.py`).
 2. The mission describes "senior-engineer opinion and deliverables" through the
    public MCP. The calculation guide separates an initial screen from a design
    check (`docs/vision/CALCULATIONS-VISION.md` line 34). No source says that every module is a screening tool.

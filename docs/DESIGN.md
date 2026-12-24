@@ -7,11 +7,11 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
 
 - Code lives in `src/digitalmodel/`, tests in `tests/`, examples in `examples/`
   and docs in `docs/`.
-  Source: `AGENTS.md` line 35; checked by `scripts/maintenance/verify_repo_structure.py`
+  Source: `AGENTS.md` line 33; checked by `scripts/maintenance/verify_repo_structure.py`
   in `.github/workflows/quality-gates.yml`.
 - Each module is listed in `docs/README.md`, the operator map and
   `docs/registry/module-routing.yaml`.
-  Source: `AGENTS.md` line 36.
+  Source: `AGENTS.md` line 34.
 
 ## Public API
 
@@ -69,11 +69,16 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
 
 ## Tests and checks
 
-- Before each pull request run `make fast-check`. It runs
-  `scripts/ci/fast_gate.py select --pr`, then `run --enforce`, as CI does.
-  Source: `AGENTS.md` line 29; `.github/workflows/pr-fast.yml`.
-- The base is `origin/main`. The full suite runs nightly on main.
-  Source: `AGENTS.md` lines 30-31.
+- Before pushing, run `scripts/test_changed.sh` (`make test-changed`). It runs
+  the pull request gate's selection for the branch. Never run the whole suite in
+  a job; the nightly run covers everything.
+  Source: `AGENTS.md` line 29.
+- The selection is `scripts/ci/fast_gate.py select --pr` against `origin/main`,
+  as in `.github/workflows/pr-fast.yml`. `FAST_BASE` sets another base.
+  Source: `scripts/test_changed.sh`, header comment.
+- `make fast-check` is a second route: it runs `select --pr`, then
+  `run --enforce`, as CI does.
+  Source: `Makefile`, target `fast-check`.
 - A failed or missing result never shows as a pass in any report writer.
   Source: `tests/contracts/test_report_writers_never_pass.py`.
 - A diagnostic report or a strict xfail is not evidence that a geometry defect is repaired.

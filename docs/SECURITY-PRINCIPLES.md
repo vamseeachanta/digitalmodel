@@ -11,7 +11,7 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
 
 - Client names, hostnames, private paths, licensed standard text and prices.
   This covers files, commits and pull requests.
-  Source: `AGENTS.md` line 38.
+  Source: `AGENTS.md` line 36.
 - Client identifiers, such as a client name bound to a job code.
   Every pull request scans its changed files. A finding fails the check.
   Source: `scripts/ci/pr_legal_scans.py`; `scripts/legal/check_identifiers.py`;
@@ -28,7 +28,7 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
   Finance code reads credentials from the environment, with no literals in the code.
   Source: `tests/contracts/test_finance_credentials.py`.
 - Licensed standard text. Cite the edition and clause and give the values.
-  Source: `AGENTS.md` lines 14 and 38.
+  Source: `AGENTS.md` lines 14 and 36.
   Report text says when a clause was not checked against the licensed text.
   Source: `src/digitalmodel/code_checks/plan_appraisal_report.py` line 247.
 
@@ -36,8 +36,11 @@ Where sources disagree, the conflict is listed at the end. No rule here is new.
 
 - Work one issue in one branch and open one pull request.
   Source: `AGENTS.md` line 20.
-- Run the fast gate with `make fast-check`.
+- Run `scripts/test_changed.sh` (`make test-changed`) before pushing.
+  Never run the whole suite in a job; the nightly run covers everything.
   Source: `AGENTS.md` line 29.
+- Run the fast gate with `make fast-check`, as a second route.
+  Source: `Makefile`, target `fast-check`.
 - Run `scripts/ci/main_health.py`. It is read-only.
   Source: `scripts/ci/README.md` line 7; `scripts/ci/main_health.py`, docstring.
 - Change a number on purpose, with a `Numbers-changed: <reason>` trailer in the
@@ -73,9 +76,9 @@ These are routine. They need no extra caution.
 - Synthetic inputs in examples and tests, labelled as synthetic.
   Source: `docs/README.md`, module report rows (for example lines 71, 72 and 74);
   `benchmarks/mcp_independent_check/README.md` line 48.
-- An intended change of a calculated number. 19 of 49 commits on main
-  before 22 Dec 2026 changed numbers on purpose.
-  Source: `scripts/ci/pr_legal_scans.py`, docstring.
+- An intended change of a calculated number. The pilot note records that 19 of
+  the 49 commits on main before the pilot changed a number.
+  Source: `docs/ci/per-merge-matrix-pilot.md`; `scripts/ci/pr_legal_scans.py`, docstring.
 - Issue numbers and links to this public repository.
   Source: `AGENTS.md` line 19; `.claude/rules/geometry-validation.md` line 22.
 - Workflow permissions in the pull request gate are read-only.
@@ -90,12 +93,13 @@ These are routine. They need no extra caution.
    Its own header says the pull request scan was restored on 2026-12-22.
    `scripts/ci/README.md` line 11 says `pr-fast.yml` runs the required check.
    `.github/workflows/quality-gates.yml` calls `Run Quality Gates` "the required check itself".
-   So two checks are called required. `AGENTS.md` line 29 names neither as required.
+   So two checks are called required. `AGENTS.md` names no check as required;
+   line 29 asks only for `scripts/test_changed.sh` before pushing.
 2. `docs/legal-scanning.md`, "Known remaining gap", says the gitleaks hook passes
    `../.gitleaks.toml`. `.pre-commit-config.yaml` line 66 now passes `.gitleaks.toml`.
-3. `AGENTS.md` line 38 names hostnames. No source in this repository names
+3. `AGENTS.md` line 36 names hostnames. No source in this repository names
    machine or seat names as such.
 4. No source in this repository limits deletions to a job's own worktree.
-   That rule comes from the fleet-ops harness, which `AGENTS.md` line 34 applies.
+   That rule comes from the fleet-ops harness, which `AGENTS.md` line 32 applies.
 5. `AGENTS.md` line 22 says "Never force-push". Merging by hand is not named;
    it says only that merges are left to the machine manager.
