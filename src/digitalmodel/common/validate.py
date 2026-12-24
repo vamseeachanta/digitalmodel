@@ -248,12 +248,12 @@ def quantity(name: str, value: object, unit: str) -> float:
 
 
 def non_negative_values(name: str, values: object) -> np.ndarray:
-    """Return a float array whose entries are all finite and at least zero."""
-    try:
-        numbers = np.asarray(values, dtype=float)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(f"{name} must be finite and non-negative numbers") from exc
-    bad = ~(np.isfinite(numbers) & (numbers >= 0.0))
+    """Return a float array whose entries are all finite and at least zero.
+
+    Accepts what ``finite_values`` accepts and refuses an entry below zero.
+    """
+    numbers = finite_values(name, values)
+    bad = numbers < 0.0
     if bad.any():
         raise ValueError(
             f"{name} must be finite and non-negative, got {numbers[bad].flat[0]!r}"
@@ -271,18 +271,33 @@ def finite_values(name: str, values: object) -> np.ndarray:
     hide its own contents the same way, so such a cell is refused. A
     structured (record) array also hides a complex field from the dtype
     check, so structured arrays and record cells are refused too.
+
+    Booleans are refused, as the scalar checks refuse them: a boolean
+    dtype, or a ``bool``/``np.bool_`` element of an object array or of a
+    sequence (``[1.0, False]`` would otherwise cast to a float array). A
+    ``numpy.ma`` array with any masked entry is refused, because the cast
+    drops the mask and reads the hidden value; one with no masked entry
+    is accepted and returned as a plain array.
     """
     try:
         if np.iscomplexobj(values):
             raise TypeError("complex input")
+        if np.ma.isMaskedArray(values) and np.ma.getmask(values).any():
+            raise TypeError("masked entry")
         array = np.asarray(values)
         if array.dtype.fields is not None:
             raise TypeError("structured (record) array")
-        if array.dtype == object and any(
-            isinstance(item, (np.ndarray, np.void)) or np.iscomplexobj(item)
-            for item in array.flat
+        if array.dtype.kind == "b":
+            raise TypeError("boolean array")
+        # A sequence that mixes booleans with numbers casts to a numeric dtype,
+        # so read its elements as objects to find them.
+        cells = array if array.dtype == object or isinstance(values, np.ndarray) \
+            else np.asarray(values, dtype=object)
+        if cells.dtype == object and any(
+            isinstance(item, (np.ndarray, np.void, bool, np.bool_)) or np.iscomplexobj(item)
+            for item in cells.flat
         ):
-            raise TypeError("array, record or complex element in an object array")
+            raise TypeError("array, record, boolean or complex element")
         numbers = np.asarray(array, dtype=float)
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} must be finite numbers") from exc

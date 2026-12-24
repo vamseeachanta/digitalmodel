@@ -5,11 +5,14 @@ from decimal import Decimal
 from fractions import Fraction
 
 import numpy as np
+import pandas as pd
 import pint
 import pytest
 from hypothesis import example, given, strategies as st
 
-from digitalmodel.common.validate import finite, in_range, non_negative, positive, quantity, real
+from digitalmodel.common.validate import (
+    finite, finite_values, in_range, non_negative, non_negative_values, positive, quantity, real,
+)
 from digitalmodel.units import Q_
 
 finite_floats = st.floats(allow_nan=False, allow_infinity=False)
@@ -500,3 +503,75 @@ def test_long_identifier_keyword_guard_runs_in_linear_time():
     # 40,000 characters: the quadratic scan takes about 9 s, the linear one under 0.01 s.
     assert _GLUED_AREA_VOLUME_KEYWORD.search("a" * 40_000) is None
     assert time.perf_counter() - start < 2.0
+
+
+# Issue #6674: the array validators refuse booleans and masked entries.
+_ARRAY_VALIDATORS = pytest.mark.parametrize("check", [finite_values, non_negative_values])
+
+
+@_ARRAY_VALIDATORS
+@pytest.mark.parametrize("values", [
+    [True, False],
+    np.array([True, False]),
+    np.array([1.0, np.bool_(True)], dtype=object),
+    [1.0, False],
+    pd.Series([True, False]),
+], ids=["bool-list", "bool-array", "np-bool-object", "mixed-list", "bool-series"])
+def test_array_validators_refuse_booleans(check, values):
+    with pytest.raises(ValueError, match="x must be"):
+        check("x", values)
+
+
+@_ARRAY_VALIDATORS
+@pytest.mark.parametrize("values", [
+    np.ma.array([1.0, 2.0], mask=[False, True]),
+    np.ma.masked,
+    [1.0, np.ma.masked],
+], ids=["masked-entry", "masked-constant", "masked-constant-in-list"])
+@pytest.mark.filterwarnings("ignore:Warning. converting a masked element")
+def test_array_validators_refuse_a_masked_entry(check, values):
+    # The mask hides a valid-looking 2.0; reading it would treat missing data as real.
+    with pytest.raises(ValueError, match="x must be"):
+        check("x", values)
+
+
+@_ARRAY_VALIDATORS
+@pytest.mark.parametrize("mask", [np.ma.nomask, [False, False]], ids=["nomask", "all-false"])
+def test_array_validators_accept_a_masked_array_without_masked_entries(check, mask):
+    result = check("x", np.ma.array([1.0, 2.0], mask=mask))
+    assert type(result) is np.ndarray
+    np.testing.assert_array_equal(result, [1.0, 2.0])
+
+
+@_ARRAY_VALIDATORS
+@pytest.mark.parametrize("values", [
+    [1.0, 1 + 0j],
+    np.array([1.0, 1j], dtype=object),
+    np.zeros(2, dtype=[("a", "f8")]),
+    np.array([1.0, np.array([2.0])], dtype=object),
+    [1.0, math.nan],
+    ["a"],
+    None,
+], ids=["complex", "complex-object", "structured", "array-cell", "nan", "text", "none"])
+def test_array_validators_refuse_hidden_or_malformed_values(check, values):
+    with pytest.raises(ValueError, match="x must be"):
+        check("x", values)
+
+
+@_ARRAY_VALIDATORS
+@pytest.mark.parametrize("values", [
+    np.array([0, 3], dtype=np.int32),
+    [np.int64(0), np.float32(2.5)],
+    np.uint8(4),
+], ids=["int32-array", "numpy-scalars", "uint8-scalar"])
+def test_array_validators_accept_numpy_numbers(check, values):
+    result = check("x", values)
+    np.testing.assert_array_equal(result, np.asarray(values, dtype=float))
+    assert result.dtype == np.float64
+
+
+def test_non_negative_values_refuses_negatives_but_finite_values_allows_them():
+    np.testing.assert_array_equal(finite_values("x", [-1.0, 0.0]), [-1.0, 0.0])
+    with pytest.raises(ValueError, match="x must be finite and non-negative, got -1.0"):
+        non_negative_values("x", [-1.0, 0.0])
+    np.testing.assert_array_equal(non_negative_values("x", [-0.0, 2]), [0.0, 2.0])
