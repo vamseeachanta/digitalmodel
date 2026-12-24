@@ -1,0 +1,1 @@
+- technical_safety: local-denting resistance and dent energy of a struck tubular (DNV-RP-C204 October 2010, Eq. 3.6), its inverse from impact energy, and boat-landing fender energy-deflection from a tabulated curve (#3840, first slice).

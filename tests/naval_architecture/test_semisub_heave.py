@@ -189,3 +189,52 @@ def test_added_mass_with_no_submerged_member_is_refused_by_name():
     assert r.added_mass_t == 0.0
     assert r.natural_period_s == pytest.approx(
         2 * math.pi * math.sqrt(40_000.0 / (RHO * G * math.pi * 100.0)), rel=1e-12)
+
+
+_FLAG = "must be a number, not a boolean"
+
+
+@pytest.mark.parametrize("flag", [True, False, np.True_, np.False_])
+@pytest.mark.parametrize("name", [
+    "mass_t", "added_mass_t", "damping_kn_s_m", "heading_deg", "rho_t_m3", "gravity_m_s2"])
+def test_boolean_hull_input_is_refused_by_name(name, flag):
+    """#6436: float(True) is 1.0, so a flag in a numeric field gave a 1 t hull or C_a = 1."""
+    with pytest.raises(ValueError, match=f"{name} {_FLAG}"):
+        _four_column(**{"damping_kn_s_m": 500.0, name: flag})
+
+
+@pytest.mark.parametrize("flag", [True, np.True_])
+def test_boolean_depth_coefficient_and_period_are_refused_by_name(flag):
+    with pytest.raises(ValueError, match="water_depth_m must be a positive number, not a boolean"):
+        _four_column(water_depth_m=flag)
+    with pytest.raises(ValueError, match=f"pontoon_added_mass_coefficient {_FLAG}"):
+        _four_column(added_mass_t=None, pontoon_added_mass_coefficient=flag,
+                     coefficient_source="invented for this test")
+    with pytest.raises(ValueError, match=f"period {_FLAG}"):
+        heave_screen(_four_column(damping_kn_s_m=500.0), periods_s=(10.0, flag))
+
+
+@pytest.mark.parametrize("field", ["x_m", "y_m", "z_bottom_m", "z_top_m", "diameter_m"])
+def test_boolean_member_size_or_position_is_refused_by_name(field):
+    kw = dict(name="c", x_m=0.0, y_m=0.0, z_bottom_m=-10.0, z_top_m=5.0, diameter_m=10.0)
+    with pytest.raises(ValueError, match=f"member 'c' {field} {_FLAG}"):
+        Member(**{**kw, field: np.False_ if field == "x_m" else True})
+    rect = dict(name="r", x_m=0.0, y_m=0.0, z_bottom_m=-10.0, z_top_m=5.0,
+                length_m=10.0, width_m=10.0)
+    for side in ("length_m", "width_m"):
+        with pytest.raises(ValueError, match=f"member 'r' {side} {_FLAG}"):
+            Member(**{**rect, side: True})
+
+
+def test_numpy_numbers_still_accepted_and_nan_still_refused():
+    """NumPy integer and float scalars are numbers and give the plain-float result."""
+    plain = heave_screen(_four_column(damping_kn_s_m=500.0), periods_s=(10.0, 25.0))
+    r = heave_screen(_four_column(mass_t=np.float64(30_700.8), added_mass_t=np.int32(12_000),
+                                  damping_kn_s_m=np.int64(500), heading_deg=np.int32(0)),
+                     periods_s=(np.int32(10), np.float32(25.0)))
+    assert r.natural_period_s == pytest.approx(plain.natural_period_s, rel=1e-12)
+    assert r.rao_m_m == pytest.approx(plain.rao_m_m, rel=1e-12)
+    with pytest.raises(ValueError, match="mass_t must be finite and positive"):
+        _four_column(mass_t=math.nan)
+    with pytest.raises(ValueError, match="missing input: period"):
+        heave_screen(_four_column(), periods_s=(None,))

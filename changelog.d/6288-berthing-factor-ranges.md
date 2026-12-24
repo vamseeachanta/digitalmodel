@@ -1,0 +1,1 @@
+- Berthing energy functions refuse Ce, Cs or Cc above 1 and Cm below 1 (#6288).
