@@ -305,8 +305,8 @@ class TimeSeriesComponents:
                 sum_window_fft["fft"] = sum_window_fft["fft"] + window_fft["fft"]
 
         average_fft_df = sum_window_fft.copy()
-        average_fft_df["power"] = average_fft_df["power"] / (number_of_windows + 1)
-        average_fft_df["fft"] = average_fft_df["fft"] / (number_of_windows + 1)
+        average_fft_df["power"] = average_fft_df["power"] / number_of_windows
+        average_fft_df["fft"] = average_fft_df["fft"] / number_of_windows
 
         if cfg_fft["window"]["moving_average"]["flag"]:
             rolling_window_size = cfg_fft["window"]["moving_average"]["window_size"]
