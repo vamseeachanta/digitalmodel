@@ -13,6 +13,8 @@ from typing import Optional, List
 import pandas as pd
 import numpy as np
 
+from digitalmodel.common import validate
+
 from digitalmodel.data.mooring_component_schema import load_tables, find_provenance
 from digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client import (
     CHAIN_SUBMERGED_FACTOR,
@@ -102,10 +104,11 @@ class ChainProperties:
         """
         Calculate properties using Excel formulas.
 
-        - MBL [kN] = c d^2 (44 - 0.08 d), d in mm, with the grade
+        - MBL [kN] = c d^2 (44 - 0.08 d), d in mm, the break load of
+          DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 Table C1 with the grade
           coefficient c of ``chain_db_client.CHAIN_MBL_COEFFICIENTS`` (R3
           0.0223, R3S 0.0249, R4 0.0274, R4S 0.0304, R5 0.0320), for stud
-          link and studless alike (#5432). The former "Chain Data" sheet
+          link and studless alike (#5432, #4363). The former "Chain Data" sheet
           values 21.9 d^2/1000 (stud link) and 19.9 d^2/1000 (studless) with
           grade factors 1.0/1.12/1.25 are mass coefficients (kg/m) used as a
           strength: 141.7 kN for 76 mm R4 against 6001.3 kN.
@@ -124,7 +127,8 @@ class ChainProperties:
         Parameters
         ----------
         diameter : float
-            Nominal diameter [mm]
+            Nominal diameter [mm], a finite real scalar above zero; booleans,
+            None, text, complex, NaN and inf raise.
         grade : ChainGrade
             Chain grade
         link_type : LinkType
@@ -142,8 +146,7 @@ class ChainProperties:
         MBL: 6001.3 kN
         """
         # The fits depend on diameter squared, so -D would return the +D chain.
-        if not np.isfinite(diameter) or diameter <= 0:
-            raise ValueError(f"Chain diameter must be finite and positive, got {diameter} mm")
+        validate.positive("Chain diameter", diameter)
 
         stud_type = "studlink" if link_type == LinkType.STUD_LINK else "studless"
         # Axial stiffness EA (kN), not a modulus (#5434, PRO-118).

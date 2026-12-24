@@ -37,18 +37,22 @@ import json
 import numpy as np
 
 from ...common.base_client import BaseAPIClient
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
 
 
-# MBL (kN) = c * d^2 * (44 - 0.08 d), d in mm, with the grade coefficients of
-# solvers/orcaflex/modular_generator/routers/mooring_router.py CHAIN_DATABASE
-# (attributed there to DNV-OS-E302; edition and clause not selected). R6 has no
-# coefficient in this repository. Before #5426 the MBL was 3 d^2 x "grade factor"
-# with the factor 44 taken from (44 - 0.08 d), 79 to 88 % below this formula.
+# MBL (kN) = c * d^2 * (44 - 0.08 d), d in mm: break load of DNV-OS-E302
+# (October 2008, amended October 2009) Ch.2 Sec.2 Table C1, the same c for stud
+# link and studless chain (#4363). The values agree with the Ramnas Bruk
+# Technical Brochure (URL below), PDF p. 8, "Proof and break loads", within its
+# whole-kN rounding. Later editions may differ: check the edition in force.
+# R6 has no coefficient in this repository. Before #5426 the MBL was 3 d^2 x
+# "grade factor" with the factor 44 taken from (44 - 0.08 d), 79 to 88 % below.
 CHAIN_MBL_COEFFICIENTS = {'R3': 0.0223, 'R3S': 0.0249, 'R4': 0.0274, 'R4S': 0.0304, 'R5': 0.0320}
+CHAIN_MBL_BASIS = 'DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 Table C1 break load, c d^2 (44 - 0.08 d)'
 # Mass in air (kg/m) = c d^2, d in mm (#4363):
 #   stud link c = 0.0219: Orcina, OrcaFlex help "Chain" and "Chain: Mechanical
 #     properties" (21.9 d^2 te/m, d in m, from Scana Ramnas catalogue data 1990
@@ -113,12 +117,15 @@ def chain_ea_kn(diameter_mm: float, stud_type: str) -> float:
 
 
 def chain_mbl_kn(grade: str, diameter_mm: float) -> float:
-    """Minimum breaking load (kN) of a chain grade; ValueError for a grade with no coefficient."""
+    """Minimum breaking load (kN), DNV-OS-E302 (2008) Table C1 break load (#4363).
+
+    ``diameter_mm`` must be a finite real scalar above zero (Python or NumPy);
+    booleans, None, text, complex, NaN and inf raise. ValueError for a grade
+    with no coefficient in this repository.
+    """
     if grade not in CHAIN_MBL_COEFFICIENTS:
         raise ValueError(f"no breaking-load coefficient in this repository for chain grade {grade}")
-    d = float(diameter_mm)
-    if not np.isfinite(d) or d <= 0:
-        raise ValueError("Chain diameter must be finite and positive")
+    d = validate.positive("Chain diameter", diameter_mm)
     return CHAIN_MBL_COEFFICIENTS[grade] * d ** 2 * (44 - 0.08 * d)
 
 
@@ -293,8 +300,7 @@ class ChainDatabaseClient(BaseAPIClient):
                                  if confirmed else 'no proof-load source in this repository'),
             'minimum_breaking_load': None if mbl is None else float(mbl),  # kN, full value
             'confirmed': confirmed,
-            'strength_basis': ('c d^2 (44 - 0.08 d), grade coefficient from mooring_router CHAIN_DATABASE'
-                               if confirmed else 'no breaking-load source in this repository'),
+            'strength_basis': (CHAIN_MBL_BASIS if confirmed else 'no breaking-load source in this repository'),
             'elongation_at_break': 15.0,  # % minimum per standards
 
             # Physical properties

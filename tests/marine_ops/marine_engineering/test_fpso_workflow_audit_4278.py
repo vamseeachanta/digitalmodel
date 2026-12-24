@@ -127,22 +127,27 @@ def test_item21_formula_chain_has_no_claim_of_certification():
     assert chain.certification == "not specified"
 
 
-def test_item21_formula_chain_properties_are_placeholders(tmp_path, capsys):
-    # Design decision (#4278 item 18): the formula chain's safety factor is a
-    # screening placeholder, not a pass or fail. The formula gave R4 120 mm an
-    # MBL of about 321 kN from a mass coefficient; since #5432 it gives the
-    # grade formula, 0.0274 x 120^2 x (44 - 0.08 x 120) = 13572.864 kN, still
-    # not a certified property.
+def test_item21_formula_chain_properties_cite_sources(tmp_path, capsys):
+    # #4363: each formula property now names its published source, so the
+    # "placeholder" label is gone. The chain's certification is still not
+    # specified, so the safety factor stays a screening result, not a pass or
+    # fail. R4 120 mm MBL = 0.0274 x 120^2 x (44 - 0.08 x 120) = 13572.864 kN
+    # (Ramnas brochure p. 8 lists 13573 kN).
     cfg, summary, _ = _example_cfg(tmp_path)
     result = FPSOMooringFullWorkflow().router(cfg)["fpso_mooring_full"]
-    placeholder = "placeholder, not a certified property"
-    assert result["chain_property_status"] == {
-        "mbl": placeholder, "ea": placeholder, "weight": placeholder,
-    }
-    assert result["summary"]["verdict"].startswith("screening placeholder")
-    assert "not a pass or fail" in result["summary"]["verdict"]
+    status = result["chain_property_status"]
+    assert set(status) == {"mbl", "ea", "weight"}
+    assert "placeholder" not in " ".join(status.values())
+    assert status["mbl"].startswith("DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 Table C1")
+    assert status["ea"].startswith("Orcina OrcaFlex help \"Chain\"")
+    assert status["weight"].startswith("Orcina OrcaFlex help \"Chain\"")
+    assert result["chain"]["mbl"] == pytest.approx(13572.864, abs=1e-6)
+    verdict = result["summary"]["verdict"]
+    assert verdict.startswith("screening result")
+    assert "placeholder" not in verdict
+    assert "not a pass or fail" in verdict
     saved = __import__("json").loads(summary.read_text(encoding="utf-8"))
-    assert saved["summary"]["verdict"] == result["summary"]["verdict"]
+    assert saved["summary"]["verdict"] == verdict
 
 
 def test_item21_database_chain_has_no_placeholder_verdict(monkeypatch, tmp_path):
