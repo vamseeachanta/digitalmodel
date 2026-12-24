@@ -30,6 +30,7 @@ import numpy as np
 from pydantic import BaseModel, Field
 
 from .sn_library import (
+    _CONTINUOUS_STANDARDS,
     SNCurveRecord,
     _bilinear_cycles,
     _switch_stress,
@@ -255,7 +256,8 @@ def calculate_endurance(
         if S >= S_s:  N = 10^(log_a1) · S^(-m1)
         else:         N = 10^(log_a2) · S^(-m2)   (if m2 defined)
 
-    For single-slope curves, one slope is used throughout.
+    For single-slope curves, one slope is used throughout. DNV-RP-C203 curves
+    take the larger of the two segments, so they are continuous (#6185).
 
     Parameters
     ----------
@@ -292,7 +294,8 @@ def calculate_endurance(
         curve.curve_id,
     )
     return _bilinear_cycles(
-        stress_range, curve.log_a1, curve.m1, curve.m2, curve.log_a2, s_switch
+        stress_range, curve.log_a1, curve.m1, curve.m2, curve.log_a2, s_switch,
+        continuous=curve.standard in _CONTINUOUS_STANDARDS,
     )
 
 

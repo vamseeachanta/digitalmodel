@@ -223,13 +223,15 @@ class SNCurveRecord(BaseModel):
 
         DNV-RP-C203 and every BS 7608 class in air switch at the knee stress.
         Other bilinear curves switch at the stated endurance limit. Single-slope
-        curves use the first segment throughout.
+        curves use the first segment throughout. DNV-RP-C203 curves take the
+        larger of the two segments (see :data:`_CONTINUOUS_STANDARDS`).
 
         Raises :class:`UnconfirmedSNCurveError` for an unconfirmed curve.
         """
         self.require_confirmed()
         return _bilinear_cycles(
-            stress_range, self.log_a1, self.m1, self.m2, self.log_a2, self.switch_stress
+            stress_range, self.log_a1, self.m1, self.m2, self.log_a2, self.switch_stress,
+            continuous=self.standard in _CONTINUOUS_STANDARDS,
         )
 
 
@@ -251,6 +253,15 @@ def _knee_stress(
 #: with CP the knee is at 1e6 cycles while the tabulated fatigue limit is at
 #: 1e7 cycles on the second segment (#2165).
 _KNEE_SWITCH_STANDARDS = frozenset({"DNV-RP-C203"})
+
+#: Standards whose curve is the larger of its two tabulated segments, so it is
+#: continuous and its slope changes where they meet (#6185). DNV-RP-C203 (2011)
+#: Tables 2-1 and 2-2 round log a1 and log a2 separately, so the second segment
+#: misses (S_D, N_knee) by up to 0.154 % in N (C1, D, F, F3, W1). Switching at
+#: S_D made life rise with stress there, and in F1 and W3 put seawater with CP
+#: above air at the air knee. The segments meet within 0.08 % in stress of S_D;
+#: :attr:`SNCurveRecord.switch_stress` still reports S_D.
+_CONTINUOUS_STANDARDS = frozenset({"DNV-RP-C203"})
 
 #: Individual curves whose knee is defined in cycles (no stated fatigue limit
 #: on the second segment, or one that is not the switch point).
@@ -293,9 +304,13 @@ def _bilinear_cycles(
     m2: Optional[float],
     log_a2: Optional[float],
     s_switch: Optional[float],
+    continuous: bool = False,
 ) -> Union[float, np.ndarray]:
     """Allowable cycles; m1 at and above ``s_switch``, m2 below it, and a
-    single slope when ``s_switch`` is ``None`` (see :func:`_switch_stress`)."""
+    single slope when ``s_switch`` is ``None`` (see :func:`_switch_stress`).
+
+    With ``continuous`` and ``m2 > m1``, the larger of the two segments at
+    every stress: the curve changes slope where they meet (#6185)."""
     S = np.asarray(stress_range, dtype=float)
     scalar = S.ndim == 0
     S = np.atleast_1d(S)
@@ -303,7 +318,10 @@ def _bilinear_cycles(
     N = np.full_like(S, np.inf)
     mask_pos = S > 0
 
-    if s_switch is not None and m2 is not None and log_a2 is not None:
+    if continuous and s_switch is not None and m2 is not None and log_a2 is not None and m2 > m1:
+        Sp = S[mask_pos]
+        N[mask_pos] = np.maximum(10**log_a1 * Sp ** (-m1), 10**log_a2 * Sp ** (-m2))
+    elif s_switch is not None and m2 is not None and log_a2 is not None:
         high = mask_pos & (S >= s_switch)
         low = mask_pos & (S < s_switch)
         N[high] = 10**log_a1 * S[high] ** (-m1)
