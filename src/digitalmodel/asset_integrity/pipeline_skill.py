@@ -34,6 +34,14 @@ SMYS_TABLE: dict[str, float] = {
 # Hoop stress factor assumed for this assessment; not a universal design factor.
 HOOP_DESIGN_FACTOR = 0.72
 
+# The FFS step screens the remaining wall only; the defect length is not used
+# (issue #3279, A57).
+FFS_METHOD_UNIFORM_WALL = "uniform_wall_loss_thickness_screen"
+LIMITATION_LENGTH_NOT_USED = (
+    "CORROSION_LENGTH_NOT_USED: the corrosion depth is screened as uniform "
+    "wall loss; no length-dependent local metal loss method was evaluated"
+)
+
 
 # ---------------------------------------------------------------------------
 # Public dataclasses
@@ -54,6 +62,13 @@ class PipelineInput:
     corroded pipe is the Barlow pressure of the remaining wall times F. It
     must lie in (0, 1]; the default is the 0.72 of ``HOOP_DESIGN_FACTOR``
     (issue #5434, PRO-118).
+
+    ``corrosion_length_mm`` is validated and echoed but does not enter the
+    assessment: the FFS step is a thickness screen that treats the corrosion
+    depth as uniform wall loss over the whole pipe. No length-dependent
+    (local metal loss) method is evaluated, and the result says so in
+    ``summary["ffs_method"]`` and ``summary["limitations"]`` (issue #3279,
+    A57).
     """
 
     outer_diameter_mm: float
@@ -149,6 +164,12 @@ def pipeline_integrity(inp: PipelineInput) -> PipelineIntegrityResult:
         has_corrosion = False
         ffs_verdict = "not_applicable"
         ffs_safe_pressure_mpa = inp.design_pressure_mpa
+    limitations: list[str] = []
+    if has_corrosion:
+        ffs_method = FFS_METHOD_UNIFORM_WALL
+        limitations.append(LIMITATION_LENGTH_NOT_USED)
+    else:
+        ffs_method = None
     safe_pressure_out = (
         None if ffs_safe_pressure_mpa is None else round(ffs_safe_pressure_mpa, 3)
     )
@@ -164,6 +185,10 @@ def pipeline_integrity(inp: PipelineInput) -> PipelineIntegrityResult:
         "ffs_verdict": ffs_verdict,
         "ffs_safe_pressure_mpa": safe_pressure_out,
         "has_corrosion": has_corrosion,
+        "ffs_method": ffs_method,
+        "corrosion_length_mm": inp.corrosion_length_mm,
+        "corrosion_length_used": False,
+        "limitations": limitations,
     }
 
     return PipelineIntegrityResult(

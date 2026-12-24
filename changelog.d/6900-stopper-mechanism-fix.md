@@ -1,0 +1,1 @@
+- `stopper_loads` and `lashing_loads` no longer refuse loads that the stoppers or lashings can hold when the springs in contact leave a mechanism; the shared solver now minimises the spring energy with Newton steps and an exact line search (follow-up to #6900).
