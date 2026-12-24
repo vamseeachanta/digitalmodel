@@ -1,0 +1,1 @@
+- `python -m digitalmodel.marine_ops.marine_analysis` runs its profile, extract, validate, visualize and analyze commands; each previously raised TypeError or AttributeError (#6474).

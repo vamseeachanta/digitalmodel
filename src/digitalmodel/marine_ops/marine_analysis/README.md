@@ -57,7 +57,7 @@ python -m digitalmodel.marine_ops.marine_analysis extract --type ocimf --input d
 python -m digitalmodel.marine_ops.marine_analysis validate --phase 2
 
 # Generate integration charts
-python -m digitalmodel.marine_ops.marine_analysis visualize --type integration --input data/
+python -m digitalmodel.marine_ops.marine_analysis visualize --type integration
 
 # Analyze Excel data
 python -m digitalmodel.marine_ops.marine_analysis analyze --input vessel_data.xlsx
@@ -181,6 +181,10 @@ summary.save('tests/outputs/analysis/')
 
 ## CLI Commands
 
+Every command calls its module functions with keyword arguments (#6474). Usage
+errors, including a missing `--input` file, exit with code 2; a failing run exits
+with code 1.
+
 ### Profile Command
 
 Run performance profiling on marine engineering modules.
@@ -189,7 +193,7 @@ Run performance profiling on marine engineering modules.
 python -m digitalmodel.marine_ops.marine_analysis profile [OPTIONS]
 
 Options:
-  --module TEXT   Module to profile (default: all)
+  --module TEXT   [all|wave_spectra|ocimf|catenary|hydro] (default: all)
   --output PATH   Output directory (default: tests/outputs/profiling)
 
 Examples:
@@ -199,34 +203,41 @@ Examples:
 
 ### Extract Command
 
-Extract data from various marine engineering sources.
+Extract tables from an Excel workbook.
 
 ```bash
 python -m digitalmodel.marine_ops.marine_analysis extract [OPTIONS]
 
 Options:
-  --type TEXT     Type of extraction [ocimf|hydro|mooring] (required)
-  --input PATH    Input file or database (required)
+  --type TEXT     [ocimf|hydro|mooring] (required)
+  --input PATH    Excel workbook (required): ocimf reads the 'OCIMF (raw)'
+                  sheet, hydro the 'Damping' sheet, mooring the chain, wire
+                  and line sheets
   --output PATH   Output directory (default: tests/outputs/extraction)
 
+Outputs:
+  ocimf    <output>/ocimf_database.csv
+  hydro    data files and charts from HydrodynamicCoefficientExtractor
+  mooring  <output>/chain_properties.csv, wire_properties.csv, line_properties.csv
+
 Examples:
-  python -m digitalmodel.marine_ops.marine_analysis extract --type ocimf --input database.xlsx
-  python -m digitalmodel.marine_ops.marine_analysis extract --type hydro --input aqwa_output.lis
+  python -m digitalmodel.marine_ops.marine_analysis extract --type ocimf --input data.xlsm
+  python -m digitalmodel.marine_ops.marine_analysis extract --type mooring --input data.xlsm
 ```
 
 ### Validate Command
 
-Run validation tests on marine engineering computations.
+Run the Phase 2 validation suite. Phase 2 is the only phase with a suite, so
+`--phase 1` and `--phase 3` are refused.
 
 ```bash
 python -m digitalmodel.marine_ops.marine_analysis validate [OPTIONS]
 
 Options:
-  --phase INT     Phase to validate [1|2|3] (default: 2)
+  --phase INT     [2] (default: 2)
   --output PATH   Output directory (default: tests/outputs/validation)
 
 Examples:
-  python -m digitalmodel.marine_ops.marine_analysis validate --phase 2
   python -m digitalmodel.marine_ops.marine_analysis validate --phase 2 --output results/
 ```
 
@@ -238,25 +249,25 @@ Generate visualizations for marine engineering data.
 python -m digitalmodel.marine_ops.marine_analysis visualize [OPTIONS]
 
 Options:
-  --type TEXT     Type of visualization [integration|ocimf|performance] (required)
-  --input PATH    Input data file or directory (required)
+  --type TEXT     [integration|ocimf|performance] (required)
+  --input PATH    ocimf: OCIMF CSV (default: the packaged database);
+                  performance: metrics JSON from 'profile' (required);
+                  integration: not used, and refused if given
   --output PATH   Output directory (default: tests/outputs/visualization)
 
 Examples:
-  python -m digitalmodel.marine_ops.marine_analysis visualize --type integration --input data/
+  python -m digitalmodel.marine_ops.marine_analysis visualize --type integration
   python -m digitalmodel.marine_ops.marine_analysis visualize --type ocimf --input ocimf_data.csv
 ```
 
 ### Analyze Command
 
-Run general analysis on marine engineering datasets.
+Describe the sheets, formulas and named ranges of an Excel workbook. The JSON
+report is written beside the workbook as `<stem>_analysis.json`; the command
+has no `--output` option.
 
 ```bash
-python -m digitalmodel.marine_ops.marine_analysis analyze [OPTIONS]
-
-Options:
-  --input PATH    Input file to analyze (required)
-  --output PATH   Output directory (default: tests/outputs/analysis)
+python -m digitalmodel.marine_ops.marine_analysis analyze --input PATH
 
 Examples:
   python -m digitalmodel.marine_ops.marine_analysis analyze --input vessel_data.xlsx
