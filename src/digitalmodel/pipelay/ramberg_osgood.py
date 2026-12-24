@@ -11,8 +11,15 @@ plastic strain at ``sigma_r``) and the exponent ``n > 1`` all caller inputs;
 no grade value is assumed. A large exponent approaches the EPP tube with
 ``sigma_y = sigma_r``.
 
-Not represented: reverse bending (the reeling cycle with Masing's rule is a
-follow-up), ovalisation, axial force, internal pressure and liner.
+Reverse bending (issue #6665) uses Masing's rule at the section: after a
+reversal at ``(kappa_p, M_p)`` the moment is ``M_p + 2 M((kappa - kappa_p) / 2)``.
+For a tube of Ramberg-Osgood fibres with strain ``kappa * y`` every fibre
+reverses at once, so the section rule follows from the fibre rule. The release
+to zero moment after the straightener is a second reversal on the doubled
+curve, softer than ``E I``, not an elastic unload.
+
+Not represented: the aligner stage, ovalisation, axial force, internal
+pressure and liner.
 """
 
 from __future__ import annotations
@@ -23,11 +30,15 @@ from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
+from scipy.optimize import brentq
 
 __all__ = [
     "RambergOsgood",
     "tube_moment_from_stress",
     "ro_moment",
+    "ro_masing_moment",
+    "ro_residual_curvature",
+    "ro_straightener_curvature_for_zero_residual",
 ]
 
 _NR, _NT = 32, 96
@@ -134,3 +145,96 @@ def tube_moment_from_stress(
 def ro_moment(outer_diameter_m, wall_thickness_m, material: RambergOsgood, curvature_1_per_m) -> float:
     """Monotonic moment (N m) of the Ramberg-Osgood tube at a signed curvature."""
     return tube_moment_from_stress(outer_diameter_m, wall_thickness_m, material.stress, curvature_1_per_m)
+
+
+def _material(material) -> RambergOsgood:
+    if not isinstance(material, RambergOsgood):
+        raise TypeError(f"material must be RambergOsgood; got {type(material).__name__}")
+    return material
+
+
+def _reverse(d, t, mat, kp, k) -> float:
+    """Masing branch from a reversal at ``kp`` (inputs already checked)."""
+    if kp == 0.0:
+        return ro_moment(d, t, mat, k)
+    return ro_moment(d, t, mat, kp) + 2.0 * ro_moment(d, t, mat, (k - kp) / 2.0)
+
+
+def ro_masing_moment(
+    outer_diameter_m, wall_thickness_m, material: RambergOsgood, peak_curvature, curvature
+) -> float:
+    """Moment (N m) after one reversal at ``peak_curvature`` from straight.
+
+    ``M(kp) + 2 M((k - kp) / 2)`` with ``M`` the monotonic ``ro_moment``. The
+    branch closes on ``-M(kp)`` at ``k = -kp``; ``curvature`` must lie in
+    ``[-|kp|, |kp|]`` (ValueError otherwise).
+    """
+    mat = _material(material)
+    kp = _real("peak_curvature", peak_curvature)
+    k = _real("curvature", curvature)
+    if abs(k) > abs(kp):
+        raise ValueError(f"curvature {k!r} lies beyond the reversal range |{kp!r}|")
+    return _reverse(outer_diameter_m, wall_thickness_m, mat, kp, k)
+
+
+def ro_residual_curvature(
+    outer_diameter_m,
+    wall_thickness_m,
+    material: RambergOsgood,
+    reel_curvature,
+    straightener_curvature,
+) -> float:
+    """Residual curvature (1/m) after reel on, straightener and release.
+
+    The pipe is bent from straight to ``reel_curvature`` (non-zero), back to
+    ``straightener_curvature`` in ``[-|kr|, |kr|]`` on the Masing branch, and
+    released to zero moment. A setting equal to ``reel_curvature`` gives the
+    springback residual without a straightener. The release follows the
+    doubled curve: if the moment at the setting still has the sign of the
+    reel bend, the release continues the reverse branch from the reel;
+    otherwise it is a second reversal ``M_s + 2 M((k - ks) / 2)``, which by
+    Masing closure returns to ``(kr, M_r)``. The residual therefore rises
+    strictly with the setting while the moment at the setting is reversed,
+    and equals the springback residual for any setting whose moment keeps the
+    reel sign.
+    """
+    mat = _material(material)
+    kr = _real("reel_curvature", reel_curvature)
+    ks = _real("straightener_curvature", straightener_curvature)
+    if kr == 0.0:
+        raise ValueError("reel_curvature must be non-zero")
+    if abs(ks) > abs(kr):
+        raise ValueError(f"straightener_curvature {ks!r} lies beyond |{kr!r}|")
+    d, t = outer_diameter_m, wall_thickness_m
+    _tube(d, t)
+    sgn = math.copysign(1.0, kr)
+    kr, ks = abs(kr), sgn * ks
+    ms = _reverse(d, t, mat, kr, ks)
+    tol = dict(xtol=1e-13 * kr, rtol=1e-13)
+    if ms == 0.0:
+        res = ks
+    elif ms > 0.0:
+        res = brentq(lambda k: _reverse(d, t, mat, kr, k), -kr, ks, **tol)
+    else:
+        res = brentq(lambda k: ms + 2.0 * ro_moment(d, t, mat, (k - ks) / 2.0), ks, kr, **tol)
+    return sgn * float(res)
+
+
+def ro_straightener_curvature_for_zero_residual(
+    outer_diameter_m, wall_thickness_m, material: RambergOsgood, reel_curvature
+) -> float:
+    """Straightener curvature (1/m) that leaves the pipe straight on release.
+
+    Root of ``ro_residual_curvature`` by brentq on ``[-kr, 0]``; returns
+    ``0.0`` for a zero reel curvature.
+    """
+    mat = _material(material)
+    kr = _real("reel_curvature", reel_curvature)
+    if kr == 0.0:
+        return 0.0
+    d, t = outer_diameter_m, wall_thickness_m
+    a = abs(kr)
+    ks = brentq(
+        lambda s: ro_residual_curvature(d, t, mat, a, s), -a, 0.0, xtol=1e-12 * a, rtol=1e-12
+    )
+    return math.copysign(1.0, kr) * float(ks)
