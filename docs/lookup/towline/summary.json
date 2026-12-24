@@ -4,8 +4,8 @@
  "invariants_total": 109,
  "violations_total": 0,
  "build_seconds": {
-  "base": 7.002295499958564,
-  "refined": 47.03504069999326
+  "base": 25.911646175198257,
+  "refined": 97.45943273045123
  },
  "tables": {
   "pull": {
@@ -131,7 +131,7 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 71928128,
-     "meta": 1582,
+     "meta": 1478,
      "parquet": 726169
     }
    }
@@ -187,7 +187,7 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 6781310,
-     "meta": 2266,
+     "meta": 2081,
      "parquet": 45337
     }
    }
@@ -230,9 +230,9 @@
     "violations": {},
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 1024885,
-     "meta": 4566,
-     "parquet": 254249
+     "csv": 1024878,
+     "meta": 4253,
+     "parquet": 254255
     }
    }
   },
@@ -290,7 +290,7 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 660570,
-     "meta": 10765,
+     "meta": 10247,
      "parquet": 173780
     }
    }
@@ -337,7 +337,7 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 6203193,
-     "meta": 11958,
+     "meta": 11434,
      "parquet": 361512
     }
    }
@@ -425,7 +425,7 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 3779356,
-     "meta": 1453,
+     "meta": 1352,
      "parquet": 135905
     }
    }
@@ -512,7 +512,7 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 4200547,
-     "meta": 1434,
+     "meta": 1332,
      "parquet": 146713
     }
    }
@@ -532,9 +532,9 @@
    "max": 0.01258239312969641
   },
   "lookup_us": {
-   "pull_table": 7482.779099984327,
-   "unit_tables": 33.63200000603683,
-   "direct_cell": 9.986999997636303
+   "pull_table": 10946.435289923102,
+   "unit_tables": 64.98467130586505,
+   "direct_cell": 52.624663803726435
   }
  },
  "continuity": [
@@ -1953,42 +1953,42 @@
   {
    "probe": "required_bollard_pull tug_efficiency=True",
    "expected": "refuse",
-   "outcome": "accepted",
-   "as_expected": false,
-   "known_cause": "boolean read as a number",
-   "issue": 6399
+   "outcome": "refused: ValueError: tug_efficiency must be a number, not a boolean",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "required_bollard_pull reflection_coefficient=True",
    "expected": "refuse",
-   "outcome": "accepted",
-   "as_expected": false,
-   "known_cause": "boolean read as a number",
-   "issue": 6399
+   "outcome": "refused: ValueError: reflection_coefficient must be a number, not a boolean",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "required_bollard_pull hs_m=True",
    "expected": "refuse",
-   "outcome": "accepted",
-   "as_expected": false,
-   "known_cause": "boolean read as a number",
-   "issue": 6399
+   "outcome": "refused: ValueError: hs_m must be a number, not a boolean",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "required_bollard_pull tug_efficiency=numpy.bool_(True)",
    "expected": "refuse",
-   "outcome": "accepted",
-   "as_expected": false,
-   "known_cause": "boolean read as a number",
-   "issue": 6399
+   "outcome": "refused: ValueError: tug_efficiency must be a number, not a boolean",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "required_bollard_pull WindPart(True, True, True)",
    "expected": "refuse",
-   "outcome": "accepted",
-   "as_expected": false,
-   "known_cause": "boolean read as a number",
-   "issue": 6399
+   "outcome": "refused: ValueError: wind part area_m2 must be a number, not a boolean",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "required_bollard_pull tug_efficiency=0",
@@ -2049,50 +2049,50 @@
   {
    "probe": "required_bollard_pull wind_speed_m_s=1e200",
    "expected": "refuse",
-   "outcome": "raised OverflowError: (34, 'Result too large')",
-   "as_expected": false,
-   "known_cause": "overflow: OverflowError or infinite pull",
-   "issue": 6400
+   "outcome": "refused: ValueError: required bollard pull is not finite: the inputs overflow a float",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "required_bollard_pull hs_m=1e200",
    "expected": "refuse",
-   "outcome": "raised OverflowError: (34, 'Result too large')",
-   "as_expected": false,
-   "known_cause": "overflow: OverflowError or infinite pull",
-   "issue": 6400
+   "outcome": "refused: ValueError: required bollard pull is not finite: the inputs overflow a float",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "required_bollard_pull wind_speed_m_s=numpy.float64(1e200)",
    "expected": "refuse",
-   "outcome": "accepted, non-finite result",
-   "as_expected": false,
-   "known_cause": "overflow: OverflowError or infinite pull",
-   "issue": 6400
+   "outcome": "refused: ValueError: required bollard pull is not finite: the inputs overflow a float",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "required_bollard_pull beam_m=1e308, hs_m=30",
    "expected": "refuse",
-   "outcome": "accepted, non-finite result",
-   "as_expected": false,
-   "known_cause": "overflow: OverflowError or infinite pull",
-   "issue": 6400
+   "outcome": "refused: ValueError: required bollard pull is not finite: the inputs overflow a float",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "required_bollard_pull WindPart(1e308, 5, 5)",
    "expected": "refuse",
-   "outcome": "accepted, non-finite result",
-   "as_expected": false,
-   "known_cause": "overflow: OverflowError or infinite pull",
-   "issue": 6400
+   "outcome": "refused: ValueError: required bollard pull is not finite: the inputs overflow a float",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "towline_load bollard_pull_t=True",
    "expected": "refuse",
-   "outcome": "accepted",
-   "as_expected": false,
-   "known_cause": "boolean read as a number",
-   "issue": 6399
+   "outcome": "refused: ValueError: bollard_pull_t must be a number, not a boolean",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "towline_load bollard_pull_t=nan",
@@ -2129,10 +2129,10 @@
   {
    "probe": "check_bollard_pull efficiency=True",
    "expected": "refuse",
-   "outcome": "accepted",
-   "as_expected": false,
-   "known_cause": "boolean read as a number",
-   "issue": 6399
+   "outcome": "refused: ValueError: efficiency must be a number, not a boolean",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "check_bollard_pull efficiency=nan",
@@ -2145,10 +2145,10 @@
   {
    "probe": "check_towing_gear continuous_bp_n=True",
    "expected": "refuse",
-   "outcome": "accepted",
-   "as_expected": false,
-   "known_cause": "boolean read as a number",
-   "issue": 6399
+   "outcome": "refused: ValueError: continuous_bp_n must be a number, not a boolean",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "check_towing_gear continuous_bp_n=nan",
@@ -2177,10 +2177,10 @@
   {
    "probe": "drift_force Flow area_m2=True",
    "expected": "refuse",
-   "outcome": "accepted",
-   "as_expected": false,
-   "known_cause": "boolean read as a number",
-   "issue": 6399
+   "outcome": "refused: ValueError: area_m2 must be a number, not a boolean",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
   },
   {
    "probe": "drift_force Flow area_m2=nan",
@@ -2193,7 +2193,7 @@
   {
    "probe": "drift_force tow velocity nan",
    "expected": "refuse",
-   "outcome": "refused: ValueError: tow velocity must be finite",
+   "outcome": "refused: ValueError: tow_velocity_m_s[0] must be finite, got nan",
    "as_expected": true,
    "known_cause": null,
    "issue": null

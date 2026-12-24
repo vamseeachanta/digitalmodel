@@ -179,18 +179,12 @@ def test_deckhand_tools_match_the_module():
     assert withheld == 2
 
 
-def test_probes_break_only_with_known_causes():
+def test_every_probe_behaves_as_expected():
+    # The 14 probes that failed on this PR's base (#6399 booleans, #6400 overflow)
+    # pass since main fixed both (#6555, #6556).
     rows = tl.run_probes()
     assert len(rows) == 63
-    for r in rows:
-        if not r["as_expected"]:
-            # Known causes #6399 (booleans) and #6400 (overflow). The test stays green
-            # after the module refuses them, because those probes then pass.
-            assert r["issue"] in tl.KNOWN_CAUSES.values(), r
-    # numpy integers and the ordinary range limits are handled correctly today.
-    for r in rows:
-        if "numpy.int64" in r["probe"] or "nan" in r["probe"] or "1 + 1e-12" in r["probe"]:
-            assert r["as_expected"], r
+    assert [r["probe"] for r in rows if not r["as_expected"]] == []
 
 
 def test_rule_factors_have_no_step_at_their_breakpoints():
@@ -217,12 +211,44 @@ def test_speed_unit_refines_where_the_load_bends():
     assert len(t.axes["wind_speed_m_s"]) > 10
 
 
-@pytest.mark.parametrize("bad", [math.nan, math.inf, -1.0, True])
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -1.0, True, np.bool_(True), None])
 def test_cells_refuse_a_bad_tow_speed(bad):
     with pytest.raises(ValueError):
         tl.speed_unit_cell(bad, 10.0, 1.0)
     with pytest.raises(ValueError):
         tl.drift_cell(bad, 1.0, 10.0, 1.0, 1.0, 1.0, 1.0)
+
+
+_CELL_ARGS = {
+    "pull_cell": (tl.pull_cell, dict(
+        tow_speed_m_s=1.0, wind_speed_m_s=20.0, current_speed_m_s=1.0, hs_m=2.0,
+        tug_efficiency=0.8, reflection_coefficient=0.67, wind_area_m2=1000.0,
+        shape_coefficient=1.0, bow_area_m2=500.0, drag_coefficient=1.0, beam_m=30.0)),
+    "speed_unit_cell": (tl.speed_unit_cell, dict(
+        tow_speed_m_s=1.0, wind_speed_m_s=20.0, current_speed_m_s=1.0)),
+    "drift_unit_cell": (tl.drift_unit_cell, dict(hs_m=2.0, reflection_coefficient=0.67)),
+    "gear_cell": (tl.gear_cell, dict(bp_t=60.0, dynamic_factor=1.0)),
+    "gear_check_cell": (tl.gear_check_cell, dict(bp_t=60.0, selected_mbl_t=175.0)),
+    "drift_cell": (tl.drift_cell, dict(
+        tow_speed_m_s=1.0, current_speed_m_s=1.0, wind_speed_m_s=10.0, water_area_m2=1.0,
+        water_cd=1.0, air_area_m2=1.0, air_cd=1.0)),
+}
+_CELL_CASES = [(c, a) for c, (_, kw) in _CELL_ARGS.items() for a in kw]
+
+
+@pytest.mark.parametrize("bad", [np.bool_(True), np.bool_(False), True, None, "2", math.nan])
+@pytest.mark.parametrize("cell,arg", _CELL_CASES)
+def test_every_cell_input_refuses_booleans_none_text_and_nan_by_name(cell, arg, bad):
+    # numpy.bool_ is not a bool subclass; before the fix it was read as 1 or 0.
+    fn, kw = _CELL_ARGS[cell]
+    with pytest.raises(ValueError, match=arg):
+        fn(**{**kw, arg: bad})
+
+
+def test_numpy_int32_and_0d_array_give_the_float_result():
+    fn, kw = _CELL_ARGS["pull_cell"]
+    assert fn(**{**kw, "beam_m": np.int32(30)}) == fn(**kw)
+    assert fn(**{**kw, "hs_m": np.asarray(2.0)}) == fn(**kw)
 
 
 def test_numpy_scalars_give_the_float_result():
@@ -246,8 +272,8 @@ def test_zero_inputs():
 
 def test_lookup_towline_refuses_non_finite_boolean_and_missing():
     t = _small("speed_unit")
-    for bad in (math.nan, math.inf, True):
-        with pytest.raises(ValueError):
+    for bad in (math.nan, math.inf, True, np.bool_(True), np.bool_(False), None, "1"):
+        with pytest.raises(ValueError, match="tow_speed_m_s"):
             tl.lookup_towline(t, tow_speed_m_s=bad, wind_speed_m_s=10.0, current_speed_m_s=1.0)
     with pytest.raises(KeyError):
         tl.lookup_towline(t, tow_speed_m_s=1.0, wind_speed_m_s=10.0)
@@ -284,4 +310,5 @@ def test_summary_matches_a_rebuild():
     assert pull["refined"]["cells"] == math.prod(pull["refined"]["axes"].values())
     assert doc["violations_total"] == total == 0
     assert doc["cells_refined_total"] == sum(p["refined"]["cells"] for p in doc["tables"].values())
-    assert sum(1 for p in doc["probes"] if not p["as_expected"]) == 14
+    assert len(doc["probes"]) == 63
+    assert sum(1 for p in doc["probes"] if not p["as_expected"]) == 0

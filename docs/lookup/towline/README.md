@@ -3,20 +3,25 @@
 **Answer.** Seven tables hold 694,042 cells in all. No cell breaks any of the 109 declared
 invariants. More tow speed, wind, current, area, drag coefficient, Hs, R or beam never lowers the
 towline load. The required bollard pull is never below the towline load divided by the stated
-efficiency, and it equals that value in every cell. Three issues were filed, none from a table cell:
+efficiency, and it equals that value in every cell. All 63 unusual-input probes behave as
+expected. This work filed three issues, none from a table cell. Two are fixed on main, and one is
+open:
 
-* #6399: booleans are read as 1 by `required_bollard_pull`, `towline_load`, `check_bollard_pull`,
-  `check_towing_gear` and `drift_force.Flow`. Nine probes.
-* #6400: `required_bollard_pull` raises `OverflowError`, or returns an infinite pull, for finite
-  inputs that overflow. Five probes.
-* #6401: the module's air density of 1.22 kg/m3 is below the 1.222 kg/m3 in the DNV-OS-C301
-  clause it cites, and below the same value in 46 CFR 174.055. Every wind force is 0.16 % low.
+* #6399 (fixed on main by #6555): booleans were read as 1 by `required_bollard_pull`,
+  `towline_load`, `check_bollard_pull`, `check_towing_gear` and `drift_force.Flow`. Nine probes
+  found it, and all nine now see a refusal.
+* #6400 (fixed on main by #6556): `required_bollard_pull` raised `OverflowError`, or returned an
+  infinite pull, for finite inputs that overflow. Five probes found it, and all five now see a
+  `ValueError`.
+* #6401 (open): the module's air density of 1.22 kg/m3 is below the 1.222 kg/m3 in the
+  DNV-OS-C301 clause it cites, and below the same value in 46 CFR 174.055. Every wind force is
+  0.16 % low (1 - 1.22 / 1.222 = 0.164 %).
 
 The Deckhand tool `bollard_pull_required` matches the module at all 16 cells checked, with a
 largest relative difference of 1.6e-16. The tool `towline_load` matches `check_towing_gear` at all
 16 cells, and its pass/fail verdict agrees at all 12 cells where it gives one. At the other 2 it
 withholds the verdict because a unit check warns, which is how the tool is designed. The tool's
-known gravity fault is already open as aceengineer-website #511. Seven hand calculations
+gravity fault, aceengineer-website #511, is closed as fixed. Seven hand calculations
 (26 values) agree with the module to 3e-10 relative or better.
 
 ## How to read the tables
@@ -41,12 +46,13 @@ known gravity fault is already open as aceengineer-website #511. Seven hand calc
   (seed 223), this gives the required pull to a median error of 0.048 %, a 99th percentile of
   0.26 % and a largest error of 1.3 %. The ranges were tow 0-3 m/s, wind 0-40 m/s, current
   0-2 m/s, Hs 0-8 m, efficiency 0.4-1, R 0.4-1, and areas, coefficients and beam in their
-  ordinary ranges. One composed lookup takes about 34 µs, against about 10 µs for a direct call.
+  ordinary ranges. In the last rebuild, on a shared machine under load, one composed lookup took
+  about 65 µs, against about 53 µs for a direct call. Both times depend on the machine and its load.
 * **The 11-axis `pull` table** holds every input at once, so it carries the invariants over the
   joint range. It is a review table, not an interpolation table. Its speed, Hs and efficiency axes
   have only 3 to 6 nodes, and its quadratic terms then interpolate to a median error of 14 % (99th
-  percentile 59 %) over the same points. A lookup in it also takes about 7.5 ms, because one point
-  has 2,048 cell corners. Along the linear axes, and at the nonlinear nodes, it is exact.
+  percentile 59 %) over the same points. A lookup in it is also slow (about 11 ms in the last
+  rebuild), because one point has 2,048 cell corners. Along the linear axes, and at the nonlinear nodes, it is exact.
 * **Towline strength.** `gear` gives the DNV-ST-N001 minimum towline MBL and bridle-leg ULC
   (benign and other areas), and the class rules' required MBL (DNV 2020, DNV 2010, ABS 2014) with
   the module's dynamic factor, against the tug's continuous bollard pull. `gear_check` holds the
@@ -92,11 +98,14 @@ The sweep tool (`digitalmodel.lookup.table`, `digitalmodel.lookup.invariants`) i
 | `drift_head` | tow speed 0-5; current 0-10; wind 0-100 m/s; water and air areas and Cd | 6 x 6 x 6 x 2^4 = 3,456 | 13 x 14 x 13 x 2^4 = 37,856 (2 passes, capped) |
 | `drift_beam` | as `drift_head`, flows from the beam | 3,456 | 10 x 13 x 19 x 2^4 = 39,520 (3 passes, capped) |
 
-Table 1: Sweep definition. Building every table takes about 47 s here, plus about 7 s for the
-base grids.
+Table 1: Sweep definition. In the last rebuild, on a shared machine under load, the refined
+tables took about 97 s to build and the base grids about 26 s.
 
 * **Ranges.** The module requires only non-negative speeds, areas, coefficients and Hs, an
-  efficiency in (0, 1], R in [0, 1] and a positive beam. The axes run to the input limits of the
+  efficiency in (0, 1], R in [0, 1] and a positive beam. The cell functions and `lookup_towline`
+  accept Python and NumPy integers and floats (for example `numpy.int32`) and 0-d arrays. They
+  refuse Python and NumPy booleans, `None`, text, complex numbers, NaN and infinity with a
+  `ValueError` that names the input (`digitalmodel.tug._inputs._finite`). The axes run to the input limits of the
   Deckhand tool, so the two can be compared. Tow speed has no stated limit: 5 m/s (9.7 kn) is
   assumed.
 * **Linear axes.** Areas, Cs, Cd and beam have only their end nodes, because multilinear
@@ -177,17 +186,19 @@ The module constants are rho_a = 1.22 kg/m3, rho_w = 1025 kg/m3 and g = 9.80665 
 63 probes call the module functions directly, outside the tables (`summary.json`, `probes`). NaN,
 inf and negative values of every scalar input of `required_bollard_pull` are refused, as are an
 efficiency of 0 or 1 + 1e-12, R = 1 + 1e-12, beam 0, a NaN Cs, NaN gravity, an LR society and a
-dynamic factor below 1. NumPy integers give the float result. 14 probes do not behave as
-expected, and each is mapped to its issue:
+dynamic factor below 1. NumPy integers give the float result. All 63 probes behave as expected.
+On this work's base, 14 did not, and those findings became two issues that main has since fixed:
 
-* booleans read as 1, #6399: `tug_efficiency`, `reflection_coefficient` and `hs_m` = True,
-  `numpy.bool_(True)` efficiency, `WindPart(True, True, True)`, `towline_load(True)`,
-  `check_bollard_pull(efficiency=True)`, `TowEquipment(continuous_bp_n=True)` and
-  `Flow(area_m2=True)`;
-* overflow, #6400: wind 1e200 and Hs 1e200 (`OverflowError`), NumPy wind 1e200, beam 1e308 with
-  Hs 30, and a wind part of 1e308 m2 (infinite results).
+* booleans read as 1, #6399, fixed by #6555: `tug_efficiency`, `reflection_coefficient` and
+  `hs_m` = True, `numpy.bool_(True)` efficiency, `WindPart(True, True, True)`,
+  `towline_load(True)`, `check_bollard_pull(efficiency=True)`,
+  `TowEquipment(continuous_bp_n=True)` and `Flow(area_m2=True)`. All nine are now refused;
+* overflow, #6400, fixed by #6556: wind 1e200 and Hs 1e200 (which raised `OverflowError`), NumPy
+  wind 1e200, beam 1e308 with Hs 30, and a wind part of 1e308 m2 (which gave infinite results).
+  All five are now refused with a `ValueError`.
 
-The tests accept either today's behaviour or a refusal, so they stay green after the fixes.
+The test asserts that every probe behaves as expected. The cell wrappers of this module also
+refuse `numpy.bool_` in every input, which the test checks for each input of each cell.
 
 ## Sources
 

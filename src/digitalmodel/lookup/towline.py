@@ -62,6 +62,7 @@ from digitalmodel.marine_operations.towing.design_checks import (
     check_towing_gear,
 )
 from digitalmodel.marine_operations.towing.drift_force import Flow, drift_force
+from digitalmodel.tug._inputs import _finite
 from digitalmodel.tug.bollard_pull import WindPart, required_bollard_pull
 from digitalmodel.tug.constants import (
     AIR_DENSITY_T_M3,
@@ -191,13 +192,15 @@ def _tow(wind_area, cs, ch, bow_area, cd, beam, hs, r, wind, current):
                                  hs_m=hs, reflection_coefficient=r, flow=flow)
 
 
-def _floats(values: Sequence) -> list:
-    out = []
-    for v in values:
-        if isinstance(v, bool):
-            raise ValueError(f"a boolean is not a number here, got {v!r}")
-        out.append(float(v))
-    return out
+def _floats(**named) -> list:
+    """Each value as a finite float, in order; the error names the input.
+
+    Uses :func:`digitalmodel.tug._inputs._finite`: Python and NumPy booleans,
+    None, text, complex numbers, arrays with ndim > 0 and NaN or infinity are
+    refused with a ``ValueError``. NumPy integers, floats and 0-d arrays are
+    accepted.
+    """
+    return [_finite(name, v) for name, v in named.items()]
 
 
 def pull_cell(tow_speed_m_s: float, wind_speed_m_s: float, current_speed_m_s: float,
@@ -207,9 +210,12 @@ def pull_cell(tow_speed_m_s: float, wind_speed_m_s: float, current_speed_m_s: fl
               height_coefficient: float = HEIGHT_COEFFICIENT) -> dict:
     """One cell of ``pull``: speeds in m/s, Hs and beam in m, areas in m2; forces in tf."""
     (vt, vw, vc, hs, eta, r, aw, cs, ab, cd, b, ch) = _floats(
-        (tow_speed_m_s, wind_speed_m_s, current_speed_m_s, hs_m, tug_efficiency,
-         reflection_coefficient, wind_area_m2, shape_coefficient, bow_area_m2,
-         drag_coefficient, beam_m, height_coefficient))
+        tow_speed_m_s=tow_speed_m_s, wind_speed_m_s=wind_speed_m_s,
+        current_speed_m_s=current_speed_m_s, hs_m=hs_m, tug_efficiency=tug_efficiency,
+        reflection_coefficient=reflection_coefficient, wind_area_m2=wind_area_m2,
+        shape_coefficient=shape_coefficient, bow_area_m2=bow_area_m2,
+        drag_coefficient=drag_coefficient, beam_m=beam_m,
+        height_coefficient=height_coefficient)
     if not (math.isfinite(vt) and vt >= 0):
         # _pull adds the speed to both fluid speeds and does not check its sign.
         raise ValueError(f"tow_speed_m_s must be finite and >= 0, got {tow_speed_m_s!r}")
@@ -239,7 +245,8 @@ def pull_cell(tow_speed_m_s: float, wind_speed_m_s: float, current_speed_m_s: fl
 def speed_unit_cell(tow_speed_m_s: float, wind_speed_m_s: float,
                     current_speed_m_s: float) -> dict:
     """One cell of ``speed_unit``: wind and current load per unit A Cs Ch and A Cd (tf/m2)."""
-    vt, vw, vc = _floats((tow_speed_m_s, wind_speed_m_s, current_speed_m_s))
+    vt, vw, vc = _floats(tow_speed_m_s=tow_speed_m_s, wind_speed_m_s=wind_speed_m_s,
+                         current_speed_m_s=current_speed_m_s)
     if not (math.isfinite(vt) and vt >= 0):
         raise ValueError(f"tow_speed_m_s must be finite and >= 0, got {tow_speed_m_s!r}")
     u = _pull(_tow(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, vw, vc), vt, 1.0)
@@ -248,7 +255,7 @@ def speed_unit_cell(tow_speed_m_s: float, wind_speed_m_s: float,
 
 def drift_unit_cell(hs_m: float, reflection_coefficient: float) -> dict:
     """One cell of ``drift_unit``: zero-speed wave drift per metre of beam (tf/m)."""
-    hs, r = _floats((hs_m, reflection_coefficient))
+    hs, r = _floats(hs_m=hs_m, reflection_coefficient=reflection_coefficient)
     u = required_bollard_pull(wind_parts=(), wind_speed_m_s=0.0, current_speed_m_s=0.0,
                               bow_area_m2=0.0, drag_coefficient=0.0, beam_m=1.0, hs_m=hs,
                               reflection_coefficient=r, tug_efficiency=1.0)
@@ -261,7 +268,7 @@ _DRIFT_CONSTANT = drift_unit_cell(1.0, 1.0)["drift_unit_t_m"]
 
 def gear_cell(bp_t: float, dynamic_factor: float) -> dict:
     """One cell of ``gear``: continuous bollard pull (tf) and dynamic factor (-)."""
-    bp, df = _floats((bp_t, dynamic_factor))
+    bp, df = _floats(bp_t=bp_t, dynamic_factor=dynamic_factor)
     big = 1e12  # certified capacities do not enter the required values
     eq = TowEquipment(bp * N_PER_TF, 1.0, big, big)
     other = check_towing_gear(eq)
@@ -286,7 +293,7 @@ def gear_check_cell(bp_t: float, selected_mbl_t: float) -> dict:
 
     The capacity is used for the towline MBL and for the weaker bridle leg ULC.
     """
-    bp, mbl = _floats((bp_t, selected_mbl_t))
+    bp, mbl = _floats(bp_t=bp_t, selected_mbl_t=selected_mbl_t)
     g = check_towing_gear(TowEquipment(bp * N_PER_TF, 1.0, mbl * N_PER_TF, mbl * N_PER_TF))
     return {
         "required_mbl_t": g.required_mbl_n / N_PER_TF,
@@ -306,8 +313,10 @@ def drift_cell(tow_speed_m_s: float, current_speed_m_s: float, wind_speed_m_s: f
     ``beam``: current and wind flow towards +y (from the beam) on lateral areas.
     Forces in N; the towline load is the force against the direction of tow.
     """
-    vt, vc, vw, aw, cdw, aa, cda = _floats((tow_speed_m_s, current_speed_m_s, wind_speed_m_s,
-                                            water_area_m2, water_cd, air_area_m2, air_cd))
+    vt, vc, vw, aw, cdw, aa, cda = _floats(
+        tow_speed_m_s=tow_speed_m_s, current_speed_m_s=current_speed_m_s,
+        wind_speed_m_s=wind_speed_m_s, water_area_m2=water_area_m2, water_cd=water_cd,
+        air_area_m2=air_area_m2, air_cd=air_cd)
     if not (math.isfinite(vt) and vt >= 0):
         raise ValueError(f"tow_speed_m_s must be finite and >= 0, got {tow_speed_m_s!r}")
     if heading == "head":
@@ -592,6 +601,8 @@ def invariants(name: str) -> list:
 # ---------------------------------------------------------------------------
 # Unusual-input probes of the module functions (not table cells)
 # ---------------------------------------------------------------------------
+# Issues the probes found on this work's base; main fixed both (#6555, #6556), so on
+# current main no probe maps to them.
 KNOWN_CAUSES = {
     "boolean read as a number": 6399,
     "overflow: OverflowError or infinite pull": 6400,
@@ -711,17 +722,14 @@ def lookup_towline(table: Table, outputs: Optional[Sequence[str]] = None,
                    **point: float) -> LookupResult:
     """:func:`digitalmodel.lookup.lookup` that names a missing or non-finite input.
 
-    NumPy scalars are accepted; the point is converted to plain floats. A
-    boolean is refused.
+    NumPy integers, floats and 0-d arrays are accepted; the point is converted
+    to plain floats. Python and NumPy booleans, None, text and NaN or infinity
+    are refused with a ``ValueError`` that names the input
+    (:func:`digitalmodel.tug._inputs._finite`).
     """
     clean = {}
     for a in table.inputs:
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
-        if isinstance(point[a], bool):
-            raise ValueError(f"{a} must be a number, got {point[a]!r}")
-        v = float(point[a])
-        if not math.isfinite(v):
-            raise ValueError(f"{a} must be finite, got {point[a]!r}")
-        clean[a] = v
+        clean[a] = _finite(a, point[a])
     return lookup(table, clean, outputs)
