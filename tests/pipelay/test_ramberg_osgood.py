@@ -36,7 +36,9 @@ def test_material_round_trip_scalar_array_and_numpy_types():
     # Offset definition: stress SY at strain SY/E + 0.002.
     assert SOFT.stress(SY / E + 0.002) == pytest.approx(SY, rel=1e-10)
     assert SOFT.stress(np.float32(0.01)) == pytest.approx(SOFT.stress(0.01), rel=1e-6)
-    assert RambergOsgood(np.int32(207_000_000_000 // 1000) * 1000, SY, 0.002, np.int32(10))
+    # NumPy integer parameters are accepted and keep their value (int64: no overflow).
+    m = RambergOsgood(np.int64(207_000_000) * 1000, SY, 0.002, np.int32(10))
+    assert m.youngs_modulus_pa == 207e9 and m.exponent == 10.0
 
 
 def test_power_law_closed_form_any_wall():
@@ -92,6 +94,12 @@ def test_moment_refuses_bad_inputs():
         ro_moment(D, 0.6 * D, SOFT, KR)
     with pytest.raises(TypeError):
         SOFT.stress(np.array([True]))
+    # Times and complex numbers are not strains (#6666 after-merge read, point 1).
+    for bad in (np.timedelta64("NaT"), np.timedelta64(1, "ms"), complex(0.01, np.nan)):
+        with pytest.raises(TypeError):
+            SOFT.stress(bad)
+    with pytest.raises(TypeError):
+        ro_moment(D, T, SOFT, np.timedelta64(1, "ms"))
 
 
 # --- Reverse bending by Masing's rule (issue #6665) -------------------------
@@ -195,3 +203,92 @@ def test_reverse_bending_refuses_bad_inputs():
     assert ro_residual_curvature(D, T, SOFT, np.float32(KR), np.int32(0)) == pytest.approx(
         ro_residual_curvature(D, T, SOFT, float(np.float32(KR)), 0.0)
     )
+
+
+# --- after-merge read of #6666 -------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None,
+        "4.5e8",
+        True,
+        np.array([True, False]),
+        np.datetime64("2026-12-24"),
+        np.timedelta64(100, "s"),
+        np.timedelta64("NaT"),
+        complex(4.5e8, 0.0),
+        np.array([None, None, None]),  # a fully missing column
+    ],
+)
+def test_strain_refuses_non_numbers(bad):
+    with pytest.raises(TypeError):
+        SOFT.strain(bad)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), np.array([np.nan, np.nan, np.nan])])
+def test_strain_and_stress_refuse_non_finite(bad):
+    with pytest.raises(ValueError):
+        SOFT.strain(bad)
+    with pytest.raises(ValueError):
+        SOFT.stress(bad)
+
+
+def test_numpy_integer_and_empty_inputs():
+    # sigma_r = 450e6 Pa gives eps = sigma/E + eps_o = 450e6/207e9 + 0.002.
+    assert SOFT.strain(np.int64(450_000_000)) == pytest.approx(SY / E + 0.002, rel=1e-15)
+    assert SOFT.strain(np.uint32(450_000_000)) == pytest.approx(SY / E + 0.002, rel=1e-15)
+    assert SOFT.stress(np.int8(0)) == 0.0
+    assert SOFT.stress(np.array([0, 0], dtype=np.uint16)).tolist() == [0.0, 0.0]
+    assert SOFT.strain([]).shape == (0,)
+    assert SOFT.stress([]).shape == (0,)
+
+
+def test_stress_converges_where_logs_exceed_float_resolution():
+    # |ln eps| >= 64 makes one ulp of ln eps >= 1.4e-14, finer than the old stop.
+    soft15 = RambergOsgood(E, SY, 0.002, 1.5)
+    # Elastic: M = E I k = 207e9 * 9.390e-5 * 1e-25 = 1.944e-18 N m.
+    assert ro_moment(D, T, soft15, 1e-25) == pytest.approx(E * I_SEC * 1e-25, rel=1e-10)
+    # n = 1.1 is not elastic even here (q/p ~ sigma^0.1 is 13 % at k = 1e-10), so
+    # check that the moment exists, stays below E I k and rises with k.
+    soft11 = RambergOsgood(E, SY, 0.002, 1.1)
+    ks = np.logspace(-40, -10, 61)
+    ratio = np.array([ro_moment(D, T, soft11, k) / (E * I_SEC * k) for k in ks])
+    assert np.all((ratio > 0.0) & (ratio <= 1.0))
+    assert np.all(np.diff(ratio * ks) > 0.0)
+    # Subnormal strains: elastic, sigma = E eps (5.2e-311 * 207e9 = 1.0764e-299).
+    for eps in (5.2e-311, 3.8e-309):
+        assert SOFT.stress(eps) == pytest.approx(E * eps, rel=1e-12)
+
+
+@pytest.mark.parametrize("n", [1.0001, 1.1, 1.5, 2.0, 10.0, 400.0, 5000.0])
+def test_round_trip_over_the_float_range(n):
+    mat = RambergOsgood(E, SY, 0.002, n)
+    a = np.logspace(-300, 300, 601)
+    a = a[a < 1e280] if n < 1.05 else a  # n -> 1: sigma ~ sr (a/eps_o)^(1/n) overflows
+    sig = mat.stress(a)
+    assert np.all(np.isfinite(sig))
+    assert np.allclose(mat.strain(sig) / a, 1.0, rtol=1e-11, atol=0.0)
+    if n >= 1.05:
+        assert np.isfinite(mat.stress(1.7e308))
+
+
+def test_stress_beyond_float_range_raises_overflow():
+    # n = 1.0001: sigma = 450e6 (1.7e308 / 0.002)^(1/1.0001) ~ 1e319 > 1.8e308.
+    with pytest.raises(OverflowError):
+        RambergOsgood(E, SY, 0.002, 1.0001).stress(1.7e308)
+
+
+@pytest.mark.parametrize(
+    "fn",
+    [
+        lambda e: None,
+        lambda e: np.full_like(e, np.nan),
+        lambda e: 1.0,  # scalar: not vectorised
+        lambda e: np.array([]),
+    ],
+)
+def test_tube_moment_checks_the_stress_function(fn):
+    with pytest.raises(ValueError):
+        tube_moment_from_stress(D, T, fn, 0.01)
