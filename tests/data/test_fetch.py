@@ -372,3 +372,37 @@ def test_scp_runs_in_c_locale(fetch_module, store_case, monkeypatch):
     assert seen["LC_ALL"] == "C" and seen["LANG"] == "C"
     assert "LANGUAGE" not in seen and "LC_MESSAGES" not in seen
     assert seen["ACE_DATA_REMOTE"] == "store-role:archive"
+
+
+def test_verified_existing_file_is_reused(fetch_module, store_case, monkeypatch, capsys):
+    """A destination whose size and SHA-256 match is kept without a transfer (#2554)."""
+    root, _, store_id, payload = store_case
+    target = root / "data/sample.dat"
+    target.write_bytes(payload)
+    before = target.stat()
+
+    def no_transfer(row, staged):
+        raise AssertionError("store must not be contacted for a verified file")
+
+    monkeypatch.setattr(fetch_module, "stage_blob", no_transfer)
+    assert fetch_module.main([store_id], repo_root=root) == 0
+    after = target.stat()
+    assert (after.st_ino, after.st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
+    assert "Kept, already present" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("existing", [b"stored payloaD\n", b"stored payload\n\n", b""])
+def test_mismatched_existing_file_is_replaced(fetch_module, store_case, existing):
+    """Same-size different bytes, a longer file and an empty file are all refetched."""
+    root, _, store_id, payload = store_case
+    target = root / "data/sample.dat"
+    target.write_bytes(existing)
+    assert fetch_module.main([store_id], repo_root=root) == 0
+    assert target.read_bytes() == payload
+
+
+def test_existing_directory_is_not_reused(fetch_module, store_case):
+    root, _, store_id, _ = store_case
+    (root / "data/sample.dat").mkdir()
+    assert fetch_module.main([store_id], repo_root=root) != 0
+    assert (root / "data/sample.dat").is_dir()

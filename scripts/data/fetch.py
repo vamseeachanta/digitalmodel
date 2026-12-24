@@ -148,9 +148,39 @@ def stage_blob(row, staged):
     raise StoreUnavailable("Set ACE_DATA_ROOT or ACE_DATA_REMOTE, then run scripts/data/fetch.py again")
 
 
+def file_digest(path):
+    """Return the SHA-256 hex digest of a file, read in 1 MiB chunks."""
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def is_verified(target, row):
+    """Return whether a regular, non-symlink file already holds the manifest bytes."""
+    try:
+        info = target.lstat()
+    except FileNotFoundError:
+        return False
+    return (stat.S_ISREG(info.st_mode) and info.st_size == int(row["bytes"])
+            and file_digest(target) == row["sha256"])
+
+
 def fetch_row(root, row):
-    """Verify staged bytes before restoring a manifest-listed file."""
+    """Restore a manifest-listed file and return its path."""
+    return restore_row(root, row)[0]
+
+
+def restore_row(root, row):
+    """Keep a verified destination, else verify staged bytes before restoring.
+
+    Returns (path, reused), where reused is True when the existing file already
+    matched the manifest size and SHA-256 and the store was not contacted.
+    """
     target = destination(root, row)
+    if is_verified(target, row):
+        return target, True
     with tempfile.TemporaryDirectory(prefix="store-fetch-") as temp_dir:
         staged = Path(temp_dir) / "blob"
         stage_blob(row, staged)
@@ -158,11 +188,7 @@ def fetch_row(root, row):
         # when umask removes creator read; retain group/other restrictions.
         # https://docs.python.org/3.11/library/stat.html#stat.S_IRUSR
         staged.chmod(staged.stat().st_mode | stat.S_IRUSR | stat.S_IWUSR)
-        digest = hashlib.sha256()
-        with staged.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(chunk)
-        if staged.stat().st_size != int(row["bytes"]) or digest.hexdigest() != row["sha256"]:
+        if staged.stat().st_size != int(row["bytes"]) or file_digest(staged) != row["sha256"]:
             raise ValueError("Store blob failed SHA-256 or size verification")
         target = destination(root, row)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -175,7 +201,7 @@ def fetch_row(root, row):
             os.replace(pending, destination(root, row))
         finally:
             pending.unlink(missing_ok=True)
-    return target
+    return target, False
 
 
 def main(argv=None, repo_root=None):
@@ -189,8 +215,9 @@ def main(argv=None, repo_root=None):
             raise StoreUnavailable("Set ACE_DATA_ROOT or ACE_DATA_REMOTE, then run scripts/data/fetch.py again")
         rows = select_rows(read_manifest(root), args.selector)
         for row in rows:
-            fetch_row(root, row)
-            print(f"Fetched {row['path']} (SHA-256 verified)")
+            _, reused = restore_row(root, row)
+            action = "Kept, already present:" if reused else "Fetched"
+            print(f"{action} {row['path']} (SHA-256 verified)")
     except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
