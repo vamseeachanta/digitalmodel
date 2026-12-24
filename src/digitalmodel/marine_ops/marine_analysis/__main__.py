@@ -181,7 +181,7 @@ def _run_visualize(args) -> int:
         generator = IntegrationChartGenerator(output_dir=args.output)
         generator.generate_all_charts()
         metrics_file = generator.data_dir / "generation_metrics.json"
-        with open(metrics_file, "w") as f:
+        with open(metrics_file, "w", encoding="utf-8") as f:
             json.dump(generator.metrics, f, indent=2)
         print(f"\nMetrics saved to: {metrics_file}")
     elif args.type == "ocimf":
