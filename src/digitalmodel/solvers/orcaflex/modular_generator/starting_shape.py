@@ -15,6 +15,16 @@ _XYZ = ("StartingShapeX", "StartingShapeY", "StartingShapeZ")
 _CONNECTIONS = ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ")
 
 
+class StartingShapeNotCertified(ValueError):
+    """Valid finite SI data whose geometry the offline screen does not certify.
+
+    Only this subclass may be downgraded for a named starting-guess line:
+    native full statics starts from the given nodes and finds equilibrium.
+    Missing or malformed tables, non-finite values and section errors raise
+    plain ValueError and block every line, named or not (#6616 follow-up).
+    """
+
+
 def _connections(line: dict) -> tuple[list[list], set[str]]:
     """Return offline end targets and the ends attached to another object.
 
@@ -49,7 +59,7 @@ def _connections(line: dict) -> tuple[list[list], set[str]]:
             targets.append([name, *(row[key] for key in _CONNECTIONS[1:])])
             continue
         if row.get("ConnectionzRelativeTo") not in (None, "~"):
-            raise ValueError("global connection position not established")
+            raise StartingShapeNotCertified("global connection position not established")
         # Compare against the declared XYZ position even for an initially
         # free end. This target exists only in the offline distance check.
         targets.append(["Fixed", *(row[key] for key in _CONNECTIONS[1:])])
@@ -88,7 +98,7 @@ def check_starting_shape(line: dict) -> None:
         raise ValueError("expected positive finite section lengths")
     counts = [_segment_count(row) for row in sections]
     if sum(counts) + 1 != len(points):
-        raise ValueError("starting shape nodes disagree with section segmentation")
+        raise StartingShapeNotCertified("starting shape nodes disagree with section segmentation")
 
     # Each generated segment is a single comparison interval. This also
     # catches compensating size errors within one section. Bound allocation
@@ -113,4 +123,9 @@ def check_starting_shape(line: dict) -> None:
         if finding.check in attached and finding.status == "NOT_EVALUATED":
             continue
         label = labels.get(finding.check, finding.check)
-        raise ValueError(f"{label} {finding.status}: {finding.message}")
+        # A finite measured value means the screen compared valid geometry.
+        # Findings without one (overflow, malformed rows, a non-finite Fixed
+        # end) are data errors and stay blocking.
+        measured = finding.actual is not None and math.isfinite(finding.actual)
+        error = StartingShapeNotCertified if measured else ValueError
+        raise error(f"{label} {finding.status}: {finding.message}")

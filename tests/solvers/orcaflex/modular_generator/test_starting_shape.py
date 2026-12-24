@@ -14,7 +14,10 @@ from digitalmodel.solvers.orcaflex.modular_generator import (
 )
 from digitalmodel.solvers.orcaflex.modular_generator.post_validator import PostGenerationValidator
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
-from digitalmodel.solvers.orcaflex.modular_generator.starting_shape import check_starting_shape
+from digitalmodel.solvers.orcaflex.modular_generator.starting_shape import (
+    StartingShapeNotCertified,
+    check_starting_shape,
+)
 from scripts.semantic_validate import load_modular
 
 NODES = "StartingShapeX, StartingShapeY, StartingShapeZ"
@@ -327,3 +330,105 @@ def test_starting_guess_lines_must_be_line_names(line, tmp_path, names):
     with pytest.raises(TypeError, match="starting_guess_lines must be"):
         generator.generate(tmp_path / "out", starting_guess_lines=names)
     assert not (tmp_path / "out").exists()
+
+
+# After-merge read of #6616: naming a starting guess downgrades only the
+# geometry screen. A NaN or missing node gives native statics no position to
+# start from, so data errors still block a named line.
+@pytest.mark.parametrize("change,reason", [
+    ({NODES: [[0, 0, 0], [float("nan"), 0, 0], [4, 0, 0], [4, 0, -3]]},
+     "finite starting shape"),
+    ({NODES: [[0, 0, 0], [float("inf"), 0, 0], [4, 0, 0], [4, 0, -3]]},
+     "finite starting shape"),
+    ({NODES: [[0, 0, 0], [None, 0, 0], [4, 0, 0], [4, 0, -3]]}, "finite starting shape"),
+    ({NODES: None}, "missing user-specified starting shape table"),
+    ({"NumberOfSections": 3}, "section count"),
+    ({SECTIONS: [["A", 4, 2], ["B", float("nan"), 1]]}, "positive finite section lengths"),
+    ({SECTIONS: [["A", 4, 2], ["B", 0, 1]]}, "positive finite section lengths"),
+])
+def test_named_starting_guess_keeps_data_errors_blocking(line, tmp_path, change, reason):
+    line.update(change)
+    if line[NODES] is None:
+        del line[NODES]
+    generator = ModularModelGenerator.from_spec(_elbow_spec(line))
+    with pytest.raises(ModelValidationError, match=reason):
+        generator.generate(tmp_path / "out", starting_guess_lines=["Elbow"])
+    assert not (tmp_path / "out").exists()
+
+
+def test_named_starting_guess_numpy_integer_node_is_data_not_geometry(line):
+    # _finite accepts only built-in int and float (and float subclasses).
+    # A NumPy integer node is refused as data, never downgraded as geometry.
+    line[NODES][1][0] = np.int64(2)
+    with pytest.raises(ValueError, match="finite starting shape") as caught:
+        check_starting_shape(line)
+    assert type(caught.value) is ValueError
+    line[NODES][1][0] = np.float64(1)  # float subclass: a geometry finding
+    with pytest.raises(StartingShapeNotCertified, match="segment size FAIL"):
+        check_starting_shape(line)
+
+
+@pytest.mark.parametrize("change,reason", [
+    ({SECTIONS: [["A", 4, 2], ["B", 4, 1]]}, "arc length FAIL"),
+    ({NODES: [[0, 0, 0], [4, 0, 0], [4, 0, -3]]}, "nodes disagree"),
+    ({ENDS: [["Fixed", 0, 0, 0], ["Fixed", 4, 0.5, -3]]}, "EndB endpoint FAIL"),
+])
+def test_geometry_findings_are_certification_only(line, change, reason):
+    line.update(change)
+    with pytest.raises(StartingShapeNotCertified, match=reason):
+        check_starting_shape(line)
+
+
+def test_seabed_relative_fixed_end_is_certification_only(line):
+    del line[ENDS]
+    line[ENDS + ", ConnectionzRelativeTo"] = [
+        ["Fixed", 0, 0, 0, None], ["Fixed", 4, 0, -3, "Seabed"]]
+    with pytest.raises(StartingShapeNotCertified, match="global connection position"):
+        check_starting_shape(line)
+
+
+@pytest.mark.parametrize("change", [
+    {ENDS: [["Fixed", 0, 0, 0], ["Fixed", float("nan"), 0, -3]]},
+    {NODES: [[0, 0, 0], [-1.7e308, 0, 0], [1.7e308, 0, 0], [4, 0, -3]]},
+])
+def test_nonfinite_fixed_end_or_overflow_is_a_data_error(line, change):
+    line.update(change)
+    with pytest.raises(ValueError) as caught:
+        check_starting_shape(line)
+    assert not isinstance(caught.value, StartingShapeNotCertified)
+
+
+def _write_attached_line(includes, value, units="SI"):
+    includes.mkdir()
+    (includes / "lines.yml").write_text(
+        "Lines:\n"
+        "  - Name: Elbow\n"
+        "    StaticsStep1: User specified\n"
+        f"    {ENDS}:\n"
+        "      - [Fixed, 0, 0, 0]\n"
+        f"      - [Vessel1, {value}, 0, -3]\n"
+        "    NumberOfSections: 2\n"
+        f"    {SECTIONS}:\n"
+        "      - [A, 4, 2]\n"
+        "      - [B, 3, 1]\n"
+        f"    {NODES}:\n"
+        "      - [0, 0, 0]\n      - [2, 0, 0]\n      - [4, 0, 0]\n      - [4, 0, -3]\n",
+        encoding="utf-8")
+    (includes / "general.yml").write_text(
+        f"General:\n  UnitsSystem: {units}\n", encoding="utf-8")
+    (includes / "vessels.yml").write_text(
+        "Vessels:\n  - Name: Vessel1\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("value,units,reason", [
+    (".nan", "SI", "connection XYZ must be finite"),
+    ("abc", "SI", "connection XYZ must be finite"),
+    ("~", "SI", "connection XYZ must be finite"),
+    ("0", "US", "SI length units not established"),
+])
+def test_named_attached_end_data_errors_still_block(line, tmp_path, value, units, reason):
+    includes = tmp_path / "includes"
+    _write_attached_line(includes, value, units)
+    generator = ModularModelGenerator.from_spec(_elbow_spec(line))
+    with pytest.raises(ModelValidationError, match=reason):
+        generator._run_post_validation(includes, starting_guess_lines=frozenset({"Elbow"}))

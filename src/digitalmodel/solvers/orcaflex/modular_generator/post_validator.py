@@ -20,7 +20,7 @@ import yaml
 
 from digitalmodel.common import fast_yaml
 from .schema.generic import SECTION_REGISTRY, SINGLETON_SECTIONS
-from .starting_shape import check_starting_shape
+from .starting_shape import StartingShapeNotCertified, check_starting_shape
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +132,9 @@ class ValidationWarning:
     message: str
     file: str = ""
     object_name: str = ""
+    # True only for a starting-shape geometry finding on valid data, which a
+    # named starting-guess line may downgrade. Data errors never set it.
+    certification_only: bool = False
 
 
 @dataclass
@@ -724,6 +727,7 @@ class PostGenerationValidator:
                     findings.append(ValidationWarning(
                         level="error", category="starting_shape", file=filename,
                         object_name=str(name), message=f"Line '{name}': {exc}",
+                        certification_only=isinstance(exc, StartingShapeNotCertified),
                     ))
         return findings
 
