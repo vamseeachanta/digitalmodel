@@ -102,3 +102,14 @@ def test_writer_accepts_numpy_result_types(tmp_path):
     rows = dict(list(csv.reader(paths["csv"].open(newline="")))[1:])
     assert rows["total_stroke_m"] == "6.0"
     assert rows["design_stroke_m"] == "7.5"
+
+
+@pytest.mark.parametrize("output_dir", [None, "out"])
+def test_dump_validates_again(output_dir):
+    data = {"riser_type": "SLWR"}
+    if output_dir is not None:
+        data["output_dir"] = output_dir
+    model = validate_riser_input(data)
+    dumped = model.model_dump(mode="json")
+    assert ("output_dir" in dumped) is (output_dir is not None)
+    assert validate_riser_input(dumped) == model

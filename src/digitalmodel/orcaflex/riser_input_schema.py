@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Annotated, Literal, Optional, Union
 
 import yaml
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_serializer, model_validator
 
 from digitalmodel.common.validate import finite
 
@@ -186,6 +186,14 @@ class _RiserInputBase(_FiniteFloats):
         if isinstance(data, dict) and "output_dir" in data and data["output_dir"] is None:
             raise ValueError("output_dir shall be non-empty text; omit it for no files")
         return data
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_output_dir(self, handler):
+        # An unset output_dir is left out, so a dump validates again.
+        dumped = handler(self)
+        if isinstance(dumped, dict) and dumped.get("output_dir", "") is None:
+            del dumped["output_dir"]
+        return dumped
 
 
 # ---------------------------------------------------------------------------
