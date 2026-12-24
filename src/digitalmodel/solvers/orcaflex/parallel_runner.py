@@ -17,7 +17,9 @@ worker:
    simulation that reached its stop time) - plan Section 8 "reopen-and-verify";
 4. extracts the required channels from the *reopened* result (``adapter.extract``) to a compact
    JSON results file with its SHA-256;
-5. records timings per step, CPU time, the OrcaFlex DLL version and the digests.
+5. records timings per step, CPU time, the configured pin, the OrcaFlex DLL version and the digests;
+   for dynamics also ``simulated_s`` (``CurrentTime - StartTime`` after the run, finite and positive)
+   and ``wall_s_per_simulated_s``; ``sim_sha256`` is the digest of the saved end image.
 
 The ``.sim`` file is kept locally (referenced by its digest) or deleted after verification.
 
@@ -47,6 +49,8 @@ from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wai
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import Any, Iterable
+
+from digitalmodel.common.validate import finite, positive
 
 from .qa_admission import AdmissionContext, AdmissionRefused
 from .resource_audit import evaluate_budget
@@ -315,6 +319,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
                            "input_sha256": None, "orcaflex_dll": None, "sim_sha256": None, "sim_bytes": None,
                            "sim_kept": None, "results_path": None, "results_sha256": None, "message": ""}
     rec["qa_evidence_sha256"] = qa_evidence_sha256
+    rec["pin"] = pin
     timings: dict[str, float] = {}
     t_all, cpu0 = time.perf_counter(), time.process_time()
     phase = "admission"
@@ -369,6 +374,11 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
             timings["dynamics"] = time.perf_counter() - t
             if model.state == ofx.ModelState.SimulationStoppedUnstable:
                 raise RuntimeError("simulation stopped unstable")
+            ts = model.simulationTimeStatus
+            simulated = positive("simulated duration (s)", finite("simulation CurrentTime (s)", ts.CurrentTime)
+                                 - finite("simulation StartTime (s)", ts.StartTime))
+            rec["simulated_s"] = simulated
+            rec["wall_s_per_simulated_s"] = timings["dynamics"] / simulated
 
         phase = "save"
         t = time.perf_counter()
