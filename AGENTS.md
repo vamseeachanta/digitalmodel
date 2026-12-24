@@ -36,3 +36,4 @@ The 10 standing rules in fleet-ops `harness/AGENTS.md` apply. These rules cover 
 - Find each module in [docs/README.md](docs/README.md), [the operator map](docs/maps/digitalmodel-operator-map.md) and [the registry](docs/registry/module-routing.yaml).
 - All agents follow `.claude/rules/` for engineering writing, geometry validation, formatter scope and PyPI release controls.
 - Keep client names, hostnames, private paths, licensed standard text and prices out of public files, commits and pull requests.
+- Read [the product](docs/PRODUCT.md), [design](docs/DESIGN.md) and [security](docs/SECURITY.md) principles; each cites its source rule.
