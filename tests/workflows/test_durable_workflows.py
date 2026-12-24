@@ -1671,11 +1671,15 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "tubular-design-envelope":
         summary = cfg["tubular_design"]["summary"]
         assert summary["geometry"]["yield_force_lbf"] == pytest.approx(603928.713320)
+        # Closed VME envelope (#6275): both hoop roots on a 40-point axial grid
+        # r_i = -1 + 2 i / 39. The burst peak is at r = 23/39 = 0.589744:
+        # q = (r + sqrt(4 - 3 r^2)) / 2 = 1.154611, dp = q x (80,000 / 1.2)
+        # x (0.724 / 6.638) = 8,395.486 psi; the collapse peak mirrors it.
         assert summary["envelopes"]["vme_isotropic"]["max_pressure_psi"] == (
-            pytest.approx(7224.808854)
+            pytest.approx(8395.485799)
         )
         assert summary["envelopes"]["vme_isotropic"]["min_pressure_psi"] == (
-            pytest.approx(-7224.808854)
+            pytest.approx(-8395.485799)
         )
         assert summary["envelopes"]["api_ellipse"]["max_pressure_psi"] == (
             pytest.approx(4984.071753)
