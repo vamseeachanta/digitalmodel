@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_structural_analysis_module_report.py"
 REPORT = ROOT / "docs/reports/modules/structural_analysis"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "MERGE_REVISION"  # holds the revision D package bytes
+REVISION = "70257fe065e6d5f195aa1cd539c4cb7b059badd0"  # holds the revision D package bytes
 ORIGINAL_REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"  # cited by revisions A to C
 
 # Synthetic inputs [H], repeated here rather than read from the builder.

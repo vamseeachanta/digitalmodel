@@ -38,7 +38,7 @@ The original review on 2026-10-26 inspected revision
 `3a5ea5e79f1197335d032c6d6b17cb8751d9911f` (file digest `1ecb39c1…`). That revision is a
 historical baseline: #6112 later changed the safety class factor on the moment and
 tension terms, and #5984 the pressure term. The current record (revision 9) binds
-revision `MERGE_REVISION`, whose file digest `bf61782a…` holds the #5984 combined
+revision `70257fe065e6d5f195aa1cd539c4cb7b059badd0`, whose file digest `bf61782a…` holds the #5984 combined
 term after #6112 and #6356. The JSON lists every binding as a commit and the digest
 of the file at that commit, so a changed strategy needs a new review.
 

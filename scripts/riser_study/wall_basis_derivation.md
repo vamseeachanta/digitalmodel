@@ -14,6 +14,7 @@ they do not qualify those equations against licensed standards.
 | 1 | 2026-10-25 | Record input provenance, study conventions and independent equations for all code and section maxima; define comparison columns. |
 | 2 | 2026-10-26 | Distinguish W1 hoop from W2 burst in the RP 2RD readback to match the detailed checks. |
 | 3 | 2026-12-23 | Limit the October revision to the original inputs, which used `EDITION_FACTORS[2021]`, and bind the current F101 lookup (`CHECKED_EDITION`, `EDITION_FACTORS[2013]`, #5984 combined term) to the manifest's source digest. |
+| 4 | 2026-12-23 | Re-bind the current F101 lookup to the source digest after merging main's #6112 (combined moment and tension factor, the same as #5984) and #6356 (propagation validity flags). No lookup, formula or value changes. |
 
 ## Versioned repository references
 
@@ -47,10 +48,10 @@ by the `sources` digest of `tab-wt.manifest.json`, not by the October revision:
 
 | Reference | Current source, lookup and SHA-256 |
 | --- | --- |
-| F101 (current) | `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`, `CHECKED_EDITION` (2013), `EDITION_FACTORS[2013]` and `q_external` in `_check_combined_loading`; `9b0d30ae1996532529376304e95dea52e62f0dd21ca4e39533d40cdf8d997fa1` |
+| F101 (current) | `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`, `CHECKED_EDITION` (2013), `EDITION_FACTORS[2013]` and `q_external` in `_check_combined_loading`; `bf61782a14e6a9ec321b2f84df901bb688dd1c09e3d5107c6b1d10737a27fcd1` |
 
 The edition key changed on 20 December 2026 (#1588) and the combined term on
-23 December 2026 (#5984).
+23 December 2026 (#5984), merged with main's #6112 and #6356.
 The pinned matrix documents the adopted sizing projection; it is not evidence of
 measured geometry or independently validated engineering inputs. No independent
 external matrix source is available. The basis maps every matrix column to its

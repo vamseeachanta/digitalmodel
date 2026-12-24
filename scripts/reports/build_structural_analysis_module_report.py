@@ -17,7 +17,7 @@ PACKAGE = "src/digitalmodel/structural/analysis"
 # Revision D: the commit whose package sources (under PACKAGE) hold the digests in
 # the manifest, including #6112 and the #5984 combined term (PR #6113). The builder, tests
 # and styles are bound by digest only, since the builder cannot name its own commit.
-REVIEWED_REVISION = "MERGE_REVISION"
+REVIEWED_REVISION = "70257fe065e6d5f195aa1cd539c4cb7b059badd0"
 # Revisions A to C cited this historical baseline; it does not hold the current bytes.
 ORIGINAL_REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"
 REVISION_SCOPE = ("Package sources under src/ hold the listed digests at reviewed_source_revision "

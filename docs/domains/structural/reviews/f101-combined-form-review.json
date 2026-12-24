@@ -6,7 +6,7 @@
     "id": "f101-root-sum-square",
     "implementation": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
     "symbol": "DnvStF101Strategy._check_combined_loading",
-    "reviewed_revision": "MERGE_REVISION",
+    "reviewed_revision": "70257fe065e6d5f195aa1cd539c4cb7b059badd0",
     "sha256": "bf61782a14e6a9ec321b2f84df901bb688dd1c09e3d5107c6b1d10737a27fcd1",
     "revision_scope": "reviewed_revision is the commit whose file bytes have the sha256 above (the #5984 combined term merged with #6112 and #6356, review revision 9). The original 2026-10-26 review inspected original_review, a historical baseline; bindings lists each recorded digest with the commit that recorded it and holds those bytes.",
     "original_review": {
@@ -29,7 +29,7 @@
       {"review_revision": 7, "revision": "c0353f7f673e8e2b937f14d1c91e8891006e3d97", "sha256": "eb3a2a3a54ef3a7cd4a9c74bd4f2fe41c55643a712869b631b8cd877b179f84b", "note": "#6356 on main; the combined check is unchanged"},
       {"review_revision": 8, "revision": "3a6f67e9855d56e599c64e1c37cd912656b979aa", "sha256": "9e0407a79ce5e57bca05e22c240c0e3f693ad7d33448489050b9652dbe3eca96", "note": "#6112 on main"},
       {"review_revision": 9, "revision": "11f4c8e7f4a8dfc02c133f6624a84503bf37d0f8", "sha256": "9b0d30ae1996532529376304e95dea52e62f0dd21ca4e39533d40cdf8d997fa1", "note": "#5984 on this branch, before main's #6112 and #6356 were merged in"},
-      {"review_revision": 9, "revision": "MERGE_REVISION", "sha256": "bf61782a14e6a9ec321b2f84df901bb688dd1c09e3d5107c6b1d10737a27fcd1"}
+      {"review_revision": 9, "revision": "70257fe065e6d5f195aa1cd539c4cb7b059badd0", "sha256": "bf61782a14e6a9ec321b2f84df901bb688dd1c09e3d5107c6b1d10737a27fcd1"}
     ],
     "expression": "sqrt(m**2 + n**2 + q**2)",
     "terms": {
