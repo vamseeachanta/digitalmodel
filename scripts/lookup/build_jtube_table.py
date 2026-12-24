@@ -15,6 +15,7 @@ import argparse
 import json
 import math
 import random
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -115,14 +116,26 @@ def _hand(tables):
     return out
 
 
-def _deckhand(tables):
+def _deckhand(tables, row_of=None):
+    """Compare the recorded Deckhand outputs with the table nodes.
+
+    ``row_of(cell)`` gives the table row of a fixture cell (default: the node of
+    ``tables``). Refusal states are compared in both directions, and an accepted
+    pair with a non-finite value counts as a mismatch (``all_finite`` False,
+    maximum difference NaN).
+    """
     doc = json.loads(DECKHAND.read_text(encoding="utf-8"))
-    out, worst = [], 0.0
+    if row_of is None:
+        def row_of(c):
+            return _row_at(tables[c["table"]], c["inputs"])
+    out, worst, finite = [], 0.0, True
     for c in doc["cells"]:
-        row = _row_at(tables[c["table"]], c["inputs"])
-        if c["refused"]:
-            out.append({"table": c["table"], "inputs": c["inputs"], "tool_refused": True,
-                        "table_refused": bool(row.get("refused"))})
+        row = row_of(c)
+        tool_refused, table_refused = bool(c["refused"]), bool(row.get("refused"))
+        rec = {"table": c["table"], "inputs": c["inputs"], "tool_refused": tool_refused,
+               "table_refused": table_refused}
+        out.append(rec)
+        if tool_refused or table_refused:
             continue
         pairs = {
             "top_tension_kn": (row["top_tension_kn"], c["top_tension_kn"]),
@@ -131,18 +144,20 @@ def _deckhand(tables):
                                   c["components_kn"]["straight_friction"]),
             "bend_friction": (row["bend_friction_kn"], c["components_kn"]["bend_friction"]),
         }
+        ok = all(math.isfinite(t) and math.isfinite(d) for t, d in pairs.values())
         scale = max(abs(c["top_tension_kn"]), 1.0)
-        rel = max(abs(t - d) / scale for t, d in pairs.values())
-        worst = max(worst, rel)
-        same_contact = True
-        if c["bend_contact"]:
+        rel = max(abs(t - d) / scale for t, d in pairs.values()) if ok else math.nan
+        finite = finite and ok
+        worst = max(worst, rel) if ok else worst
+        same_contact = ok
+        if ok and c["bend_contact"]:
             same_contact = (c["bend_contact"][0]["extrados_contact"] == row["extrados_contact"])
-        out.append({"table": c["table"], "inputs": c["inputs"],
-                    "tool_T_kn": c["top_tension_kn"], "table_T_kn": row["top_tension_kn"],
+        rec.update({"tool_T_kn": c["top_tension_kn"], "table_T_kn": row["top_tension_kn"],
                     "max_diff_over_top_tension": rel, "same_contact_side": same_contact})
     return {"source": doc["note"], "server": doc["server"], "cells": out,
-            "max_diff_over_top_tension": worst,
-            "refusals_match": all(o["table_refused"] for o in out if o.get("tool_refused")),
+            "all_finite": finite,
+            "max_diff_over_top_tension": worst if finite else math.nan,
+            "refusals_match": all(o["tool_refused"] == o["table_refused"] for o in out),
             "contact_sides_match": all(o.get("same_contact_side", True) for o in out)}
 
 
@@ -163,6 +178,16 @@ def _direct(name, p):
     return jt.jtube_cell(**p, allow_refusal=name == "jtube_buoyant")
 
 
+def _stats(xs):
+    """Median (mean of the two middle values for an even count), p99 as the
+    lower nearest rank, and maximum; None for no values."""
+    xs = sorted(xs)
+    if not xs:
+        return None
+    return {"points": len(xs), "median": statistics.median(xs),
+            "p99": xs[int(0.99 * (len(xs) - 1))], "max": xs[-1]}
+
+
 def _timing(name, table, n=1000, seed=194):
     rng = random.Random(seed)
     pts = [_random_point(table, rng) for _ in range(n)]
@@ -173,8 +198,18 @@ def _timing(name, table, n=1000, seed=194):
     direct = [_direct(name, p)["top_tension_kn"] for p in pts]
     t_direct = (time.perf_counter() - t0) / n
     all_e, trusted_e, nan_points = [], [], 0
+    # Refusal disagreements, counted before the NaN points are skipped.
+    # A trusted lookup must agree with the direct call on refusal (NaN) both ways.
+    disagree = {"lookup_finite_direct_refused": 0, "lookup_nan_direct_finite": 0,
+                "trusted_finite_direct_refused": 0, "trusted_nan_direct_finite": 0}
     for lr, q in zip(res, direct):
         v = lr.values["top_tension_kn"]
+        if math.isnan(q) and not math.isnan(v):
+            disagree["lookup_finite_direct_refused"] += 1
+            disagree["trusted_finite_direct_refused"] += lr.trusted
+        if math.isnan(v) and not math.isnan(q):
+            disagree["lookup_nan_direct_finite"] += 1
+            disagree["trusted_nan_direct_finite"] += lr.trusted
         if math.isnan(v) or math.isnan(q):
             nan_points += 1
             continue
@@ -183,21 +218,55 @@ def _timing(name, table, n=1000, seed=194):
         if lr.trusted:
             trusted_e.append(e)
 
-    def stats(xs):
-        xs = sorted(xs)
-        if not xs:
-            return None
-        return {"points": len(xs), "median": xs[len(xs) // 2],
-                "p99": xs[int(0.99 * (len(xs) - 1))], "max": xs[-1]}
-
     return {"points": n, "lookup_us": t_lookup * 1e6, "direct_call_us": t_direct * 1e6,
-            "points_with_nan": nan_points, "rel_error_all": stats(all_e),
-            "rel_error_trusted": stats(trusted_e)}
+            "points_with_nan": nan_points, "refusal_disagreements": disagree,
+            "rel_error_all": _stats(all_e),
+            "rel_error_trusted": _stats(trusted_e)}
+
+
+# Deckhand ``jtube_pull_in`` input limits (tool schema): friction 0-2, one line
+# section at most 10,000 m long, weight -100 to 100 kN/m, radius and straight
+# length at most 5,000 m, back tension at most 100,000 kN.
+TOOL_MU_MAX, TOOL_LINE_MAX_M = 2.0, 10_000.0
+
+
+def _line_m(p):
+    return p["bend_radius_m"] * math.radians(p["bend_angle_deg"]) + p["tube_length_m"]
+
+
+class _Ranges:
+    """Actual sampled range of each input, and the cases outside the tool limits."""
+
+    def __init__(self):
+        self.lo, self.hi, self.cases, self.outside = {}, {}, 0, {}
+
+    def add(self, p):
+        self.cases += 1
+        for k, v in p.items():
+            self.lo[k] = min(self.lo.get(k, v), v)
+            self.hi[k] = max(self.hi.get(k, v), v)
+        line = _line_m(p)
+        self.lo["line_m"] = min(self.lo.get("line_m", line), line)
+        self.hi["line_m"] = max(self.hi.get("line_m", line), line)
+        for key, bad in (("mu above 2", p["mu"] > TOOL_MU_MAX),
+                         ("line section above 10,000 m", line > TOOL_LINE_MAX_M)):
+            self.outside[key] = self.outside.get(key, 0) + bool(bad)
+
+    def report(self):
+        return {"cases": self.cases, "min": self.lo, "max": self.hi,
+                "outside_tool_limits": self.outside}
 
 
 def probes(n, seed=13):
-    """Random paired probes over the tool limits, off the grid (w >= 0 and buoyant)."""
+    """Random paired module probes off the grid (w >= 0 and buoyant).
+
+    They exercise the module, not only tool-valid cases: the nudged friction may
+    exceed the tool's 2 and the line section its 10,000 m. ``ranges`` records
+    the sampled ranges and the cases outside the tool limits.
+    """
     rng = random.Random(seed)
+    base_r, nudged_r, buoy_r = _Ranges(), _Ranges(), _Ranges()
+    at_90 = 0
 
     def lu(lo, hi):
         return math.exp(rng.uniform(math.log(lo), math.log(hi)))
@@ -213,6 +282,8 @@ def probes(n, seed=13):
                  w_kn_m=rng.choice([0.0, lu(1e-4, 100.0)]),
                  tube_length_m=lu(0.5, 5000.0),
                  back_tension_kn=rng.choice([0.0, lu(1e-3, 1e5)]))
+        base_r.add(p)
+        at_90 += p["bend_angle_deg"] == 90.0
         try:
             T = jt.jtube_cell(**p)["top_tension_kn"]
             if T < p["back_tension_kn"] * (1 - 1e-12) - 1e-12:
@@ -223,6 +294,8 @@ def probes(n, seed=13):
                             ("back_tension_kn", "T falls as back tension rises")):
                 q = dict(p)
                 q[ax] = min(90.0, p[ax] * 1.01 + 0.01) if ax == "bend_angle_deg" else p[ax] * 1.01 + 1e-3
+                if q[ax] != p[ax]:
+                    nudged_r.add(q)
                 if q[ax] != p[ax] and jt.jtube_cell(**q)["top_tension_kn"] < T * (1 - 1e-9) - 1e-12:
                     breaks[key] += 1
                     examples.append(q)
@@ -243,6 +316,7 @@ def probes(n, seed=13):
         p = dict(bend_angle_deg=rng.uniform(0.5, 90.0), bend_radius_m=lu(1.0, 300.0),
                  mu=rng.uniform(0.0, 2.0), w_kn_m=-lu(1e-3, 20.0), tube_length_m=lu(0.5, 500.0),
                  back_tension_kn=rng.choice([0.0, lu(1e-2, 1e4)]))
+        buoy_r.add(p)
         r = jt.jtube_cell(**p, allow_refusal=True)
         o = jt.ode_top_tension(**p, steps=2000)
         low = min(o["min_bend_tension_kn"], o["top_tension_kn"])
@@ -255,7 +329,10 @@ def probes(n, seed=13):
             b["accepted_but_ODE_in_compression"] += low < -1e-6 * scale
             b["accepted_differs_from_ODE"] += abs(o["top_tension_kn"] - r["top_tension_kn"]) / scale > 1e-6
     return {"probes": n, "seed": seed, "breaks": breaks, "ode_checked": (n + 3) // 4,
-            "ode_max_rel_diff": worst, "examples": examples[:20], "buoyant": b}
+            "ode_max_rel_diff": worst, "examples": examples[:20], "buoyant": b,
+            "bend_angle_at_90_deg": at_90,
+            "ranges": {"base": base_r.report(), "nudged": nudged_r.report(),
+                       "buoyant": buoy_r.report()}}
 
 
 def main(argv=None):

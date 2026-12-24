@@ -4,9 +4,9 @@
  "cells_base_total": 138480,
  "violations_total": 0,
  "build_seconds": {
-  "base": 84.61636390001513,
-  "refined": 144.31257900001947,
-  "probes": 9.806193299998995
+  "base": 125.81338528729975,
+  "refined": 207.70116530545056,
+  "probes": 12.38490585796535
  },
  "tables": {
   "jtube": {
@@ -137,9 +137,9 @@
      "friction >= 0": 0
     },
     "file_bytes": {
-     "csv": 41100148,
-     "meta": 1602,
-     "parquet": 3939690
+     "csv": 41099495,
+     "meta": 1489,
+     "parquet": 3938528
     }
    },
    "flag_counts": {
@@ -148,14 +148,20 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 291.0161999752745,
-    "direct_call_us": 584.5302999950945,
+    "lookup_us": 362.81927302479744,
+    "direct_call_us": 746.7598915100098,
     "points_with_nan": 0,
+    "refusal_disagreements": {
+     "lookup_finite_direct_refused": 0,
+     "lookup_nan_direct_finite": 0,
+     "trusted_finite_direct_refused": 0,
+     "trusted_nan_direct_finite": 0
+    },
     "rel_error_all": {
      "points": 1000,
-     "median": 0.002821739153910114,
+     "median": 0.0028206101763643657,
      "p99": 0.1804830372553903,
-     "max": 1.1906403460653625
+     "max": 1.190640346065362
     },
     "rel_error_trusted": {
      "points": 647,
@@ -269,9 +275,9 @@
      "friction >= 0": 0
     },
     "file_bytes": {
-     "csv": 4908910,
-     "meta": 1472,
-     "parquet": 476646
+     "csv": 4908911,
+     "meta": 1377,
+     "parquet": 476609
     }
    },
    "flag_counts": {
@@ -279,18 +285,24 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 244.99469995498654,
-    "direct_call_us": 578.0316000455059,
+    "lookup_us": 621.0021041333675,
+    "direct_call_us": 728.7886179983616,
     "points_with_nan": 500,
+    "refusal_disagreements": {
+     "lookup_finite_direct_refused": 0,
+     "lookup_nan_direct_finite": 445,
+     "trusted_finite_direct_refused": 0,
+     "trusted_nan_direct_finite": 0
+    },
     "rel_error_all": {
      "points": 500,
-     "median": 0.01550984457665641,
+     "median": 0.015475800024269843,
      "p99": 0.09276454088295197,
      "max": 0.10138586450312004
     },
     "rel_error_trusted": {
      "points": 500,
-     "median": 0.01550984457665641,
+     "median": 0.015475800024269843,
      "p99": 0.09276454088295197,
      "max": 0.10138586450312004
     }
@@ -396,25 +408,31 @@
     },
     "file_bytes": {
      "csv": 1754041,
-     "meta": 1262,
+     "meta": 1178,
      "parquet": 80278
     }
    },
    "flag_counts": {},
    "timing": {
     "points": 1000,
-    "lookup_us": 118.30710002686828,
-    "direct_call_us": 16.232100024353713,
+    "lookup_us": 142.82155223190784,
+    "direct_call_us": 18.678491935133934,
     "points_with_nan": 0,
+    "refusal_disagreements": {
+     "lookup_finite_direct_refused": 0,
+     "lookup_nan_direct_finite": 0,
+     "trusted_finite_direct_refused": 0,
+     "trusted_nan_direct_finite": 0
+    },
     "rel_error_all": {
      "points": 1000,
-     "median": 9.848997293170273e-05,
+     "median": 9.778079260716461e-05,
      "p99": 0.002849418000459268,
      "max": 0.0036476335312127612
     },
     "rel_error_trusted": {
      "points": 1000,
-     "median": 9.848997293170273e-05,
+     "median": 9.778079260716461e-05,
      "p99": 0.002849418000459268,
      "max": 0.0036476335312127612
     }
@@ -442,6 +460,84 @@
    "refused_but_ODE_in_tension": 0,
    "accepted_but_ODE_in_compression": 0,
    "accepted_differs_from_ODE": 0
+  },
+  "bend_angle_at_90_deg": 725,
+  "ranges": {
+   "base": {
+    "cases": 2000,
+    "min": {
+     "bend_angle_deg": 0.001004207713395341,
+     "bend_radius_m": 0.5037068023422792,
+     "mu": 0.0,
+     "w_kn_m": 0.0,
+     "tube_length_m": 0.5041442221817517,
+     "back_tension_kn": 0.0,
+     "line_m": 0.5364577254365953
+    },
+    "max": {
+     "bend_angle_deg": 90.0,
+     "bend_radius_m": 4992.688496983115,
+     "mu": 1.9978457748222542,
+     "w_kn_m": 99.66147451782257,
+     "tube_length_m": 4999.692970694473,
+     "back_tension_kn": 96306.4960051619,
+     "line_m": 12331.717505725668
+    },
+    "outside_tool_limits": {
+     "mu above 2": 0,
+     "line section above 10,000 m": 3
+    }
+   },
+   "nudged": {
+    "cases": 5275,
+    "min": {
+     "bend_angle_deg": 0.001004207713395341,
+     "bend_radius_m": 0.5037068023422792,
+     "mu": 0.0,
+     "w_kn_m": 0.0,
+     "tube_length_m": 0.5041442221817517,
+     "back_tension_kn": 0.0,
+     "line_m": 0.5364577254365953
+    },
+    "max": {
+     "bend_angle_deg": 90.0,
+     "bend_radius_m": 4992.688496983115,
+     "mu": 2.0188242325704766,
+     "w_kn_m": 99.66147451782257,
+     "tube_length_m": 4999.692970694473,
+     "back_tension_kn": 97269.56196521352,
+     "line_m": 12331.717505725668
+    },
+    "outside_tool_limits": {
+     "mu above 2": 10,
+     "line section above 10,000 m": 6
+    }
+   },
+   "buoyant": {
+    "cases": 1000,
+    "min": {
+     "bend_angle_deg": 0.5406497752968596,
+     "bend_radius_m": 1.002128920769489,
+     "mu": 0.006305297952472255,
+     "w_kn_m": -19.931104041021896,
+     "tube_length_m": 0.505271451476957,
+     "back_tension_kn": 0.0,
+     "line_m": 0.6605954769199723
+    },
+    "max": {
+     "bend_angle_deg": 89.95175079024813,
+     "bend_radius_m": 299.1317635672736,
+     "mu": 1.9986726160808044,
+     "w_kn_m": -0.0010113495261108003,
+     "tube_length_m": 497.9092060361353,
+     "back_tension_kn": 9650.596824787337,
+     "line_m": 698.0758771557964
+    },
+    "outside_tool_limits": {
+     "mu above 2": 0,
+     "line section above 10,000 m": 0
+    }
+   }
   }
  },
  "deckhand": {
@@ -469,6 +565,8 @@
      "tube_length_m": 50.0,
      "back_tension_kn": 100.0
     },
+    "tool_refused": false,
+    "table_refused": false,
     "tool_T_kn": 200.60572411793487,
     "table_T_kn": 200.60572411793487,
     "max_diff_over_top_tension": 0.0,
@@ -484,6 +582,8 @@
      "tube_length_m": 50.0,
      "back_tension_kn": 1.0
     },
+    "tool_refused": false,
+    "table_refused": false,
     "tool_T_kn": 325.29878958607355,
     "table_T_kn": 325.29878958607355,
     "max_diff_over_top_tension": 0.0,
@@ -499,6 +599,8 @@
      "tube_length_m": 1000.0,
      "back_tension_kn": 10.0
     },
+    "tool_refused": false,
+    "table_refused": false,
     "tool_T_kn": 23881.016285023965,
     "table_T_kn": 23881.01628502397,
     "max_diff_over_top_tension": 1.5233768796402218e-16,
@@ -514,6 +616,8 @@
      "tube_length_m": 50.0,
      "back_tension_kn": 10.0
     },
+    "tool_refused": false,
+    "table_refused": false,
     "tool_T_kn": 67.07106781186548,
     "table_T_kn": 67.07106781186548,
     "max_diff_over_top_tension": 0.0,
@@ -529,6 +633,8 @@
      "tube_length_m": 1.0,
      "back_tension_kn": 1000.0
     },
+    "tool_refused": false,
+    "table_refused": false,
     "tool_T_kn": 8120.527396669779,
     "table_T_kn": 8120.527396669775,
     "max_diff_over_top_tension": 4.479978490785764e-16,
@@ -544,6 +650,8 @@
      "tube_length_m": 1.0,
      "back_tension_kn": 10000.0
     },
+    "tool_refused": false,
+    "table_refused": false,
     "tool_T_kn": 10043.837278369576,
     "table_T_kn": 10043.837278369576,
     "max_diff_over_top_tension": 0.0,
@@ -559,6 +667,8 @@
      "tube_length_m": 1000.0,
      "back_tension_kn": 0.0
     },
+    "tool_refused": false,
+    "table_refused": false,
     "tool_T_kn": 10.005240292319606,
     "table_T_kn": 10.005240292319606,
     "max_diff_over_top_tension": 0.0,
@@ -574,6 +684,8 @@
      "tube_length_m": 50.0,
      "back_tension_kn": 10.0
     },
+    "tool_refused": false,
+    "table_refused": false,
     "tool_T_kn": 11.12852300464332,
     "table_T_kn": 11.128523004643316,
     "max_diff_over_top_tension": 3.192439533366781e-16,
@@ -601,6 +713,8 @@
      "tube_length_m": 200.0,
      "back_tension_kn": 100.0
     },
+    "tool_refused": false,
+    "table_refused": false,
     "tool_T_kn": 298.2050807568877,
     "table_T_kn": 298.2050807568877,
     "max_diff_over_top_tension": 0.0,
@@ -615,6 +729,8 @@
      "tube_length_m": 1000.0,
      "back_tension_kn": 1000.0
     },
+    "tool_refused": false,
+    "table_refused": false,
     "tool_T_kn": 6000,
     "table_T_kn": 6000.0,
     "max_diff_over_top_tension": 0.0,
@@ -629,12 +745,15 @@
      "tube_length_m": 10.0,
      "back_tension_kn": 0.0
     },
+    "tool_refused": false,
+    "table_refused": false,
     "tool_T_kn": 200,
     "table_T_kn": 200.0,
     "max_diff_over_top_tension": 0.0,
     "same_contact_side": true
    }
   ],
+  "all_finite": true,
   "max_diff_over_top_tension": 4.479978490785764e-16,
   "refusals_match": true,
   "contact_sides_match": true

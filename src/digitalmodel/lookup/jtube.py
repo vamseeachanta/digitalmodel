@@ -78,10 +78,13 @@ BASIS = "lookup sweep input (P14), not a design value"
 # ranges where it states one (radius 1-300 m, weight to 20 kN/m, back tension to
 # 10000 kN). Straights shorter than the tool's ordinary 0.5 m are not swept.
 #
-# Within one contact regime the tension is affine in back tension and, for a fixed
-# angle and friction, linear in weight, radius and length, so multilinear
-# interpolation is exact along those axes. It grows as exp(mu * angle), so the
-# friction and angle axes are dense.
+# While the line bears on the inner wall over the whole bend (no extrados contact
+# at any corner of a cell), the tension is affine in back tension, weight, radius
+# and length for a fixed angle and friction, so multilinear interpolation is exact
+# along those axes. Where the line switches walls, the switch inclination moves
+# with these inputs and interpolation is not exact, even when the flags agree at
+# every corner. The tension grows as exp(mu * angle), so the friction and angle
+# axes are dense.
 AXES = {
     "jtube": {
         "bend_angle_deg": [1.0, 5.0, 10.0, 15.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0],
@@ -401,7 +404,16 @@ def lookup_tension(table: Table, outputs: Optional[Sequence[str]] = None,
 
     Inputs must be real finite numbers (NumPy scalars accepted; bool, NaN and
     infinity refused). Arguments that are not axes of the table raise
-    ``TypeError``. Outputs default to the numeric tension and contact columns.
+    ``TypeError``. Outputs default to the numeric tension and contact columns;
+    one name may be given as a string, and a repeated name raises ``ValueError``.
+
+    In ``jtube_buoyant`` the module can refuse a point inside a cell whose
+    corners are all accepted (the line needs compression between the nodes), so
+    corner flags do not establish feasibility. Where the corners agree, the
+    point itself is checked by a direct call of the module. If the module
+    disagrees with the corners, the values are NaN, ``flags["refused"]`` holds
+    the module's answer and ``"refused"`` is listed in ``flag_boundary`` (not
+    trusted). A buoyant lookup therefore costs about one direct call.
     """
     extra = set(point) - set(table.inputs)
     if extra:
@@ -411,8 +423,21 @@ def lookup_tension(table: Table, outputs: Optional[Sequence[str]] = None,
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
         clean[a] = _f(a, point[a])
+    if isinstance(outputs, str):
+        outputs = [outputs]
     outputs = list(outputs or OUTPUTS)
+    repeated = sorted({c for c in outputs if outputs.count(c) > 1})
+    if repeated:
+        raise ValueError(f"{repeated} are repeated in outputs; name each output once")
     bad = [c for c in outputs if c not in table.outputs]
     if bad:
         raise ValueError(f"{bad} are not numeric outputs of this table")
-    return lookup(table, clean, outputs)
+    res = lookup(table, clean, outputs)
+    corner = res.flags.get("refused") if "refused" in table.flags else None
+    if corner is not None:
+        direct = jtube_cell(**clean, allow_refusal=True)["refused"]
+        if direct != corner:
+            res.values = {c: math.nan for c in res.values}
+            res.flags["refused"] = direct
+            res.flag_boundary.append("refused")
+    return res

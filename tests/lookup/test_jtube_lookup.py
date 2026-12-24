@@ -281,3 +281,144 @@ def test_summary_is_consistent_with_the_axes_and_spot_cells():
     assert doc["deckhand"]["max_diff_over_top_tension"] < 1e-12
     assert doc["deckhand"]["refusals_match"] and doc["deckhand"]["contact_sides_match"]
     assert all(v == 0 for v in doc["probes"]["breaks"].values())
+    assert doc["deckhand"]["all_finite"]
+    for name in jt.TABLES:
+        d = doc["tables"][name]["timing"]["refusal_disagreements"]
+        assert d["trusted_finite_direct_refused"] == 0 and d["trusted_nan_direct_finite"] == 0
+
+
+# Review round 2 regressions.
+def _build_script():
+    import importlib.util
+    path = Path(__file__).resolve().parents[2] / "scripts" / "lookup" / "build_jtube_table.py"
+    spec = importlib.util.spec_from_file_location("build_jtube_table", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+BUOY = dict(bend_radius_m=30, mu=0.25, w_kn_m=-5, tube_length_m=1, back_tension_kn=100)
+
+
+@pytest.fixture(scope="module")
+def buoy_two():
+    grid = {k: [v] for k, v in BUOY.items()}
+    return jt.build_table("jtube_buoyant", dict(grid, bend_angle_deg=[60, 75]), refine=False)
+
+
+@pytest.mark.parametrize("angle", [67.5, np.float32(67.5), np.int32(68), np.int64(70)])
+def test_buoyant_refusal_inside_accepted_cell_is_not_trusted(buoy_two, angle):
+    # Both corners accepted (0.735 and 1.623 kN), but at 67.5 deg the bend gives
+    # 4.416 kN and the vertical straight loses 5 kN: the module refuses.
+    assert not any(r["refused"] for r in buoy_two)
+    q = dict(BUOY, bend_angle_deg=angle)
+    assert jt.jtube_cell(**q, allow_refusal=True)["refused"]
+    r = jt.lookup_tension(buoy_two, **q)
+    assert not r.trusted and r.flags["refused"] and "refused" in r.flag_boundary
+    assert all(math.isnan(v) for v in r.values.values())
+    ode = jt.ode_top_tension(**dict(BUOY, bend_angle_deg=67.5))
+    assert ode["top_tension_kn"] == pytest.approx(-0.584484255, rel=1e-8)
+
+
+def test_buoyant_feasible_interpolation_and_nodes_stay_trusted(buoy_two):
+    for angle in (60, 75):
+        r = jt.lookup_tension(buoy_two, **dict(BUOY, bend_angle_deg=angle))
+        assert r.trusted and not r.flags["refused"]
+    t = jt.build_table("jtube_buoyant", {**{k: [v] for k, v in BUOY.items()},
+                                         "back_tension_kn": [100.0],
+                                         "bend_angle_deg": [5.0, 30.0]}, refine=False)
+    q = dict(BUOY, bend_angle_deg=17.5)
+    assert not jt.jtube_cell(**q, allow_refusal=True)["refused"]
+    r = jt.lookup_tension(t, **q)
+    assert r.trusted and math.isfinite(r.values["top_tension_kn"])
+    with pytest.raises(ValueError):
+        jt.lookup_tension(buoy_two, **dict(BUOY, bend_angle_deg=math.nan))
+
+
+def test_lookup_refuses_repeated_outputs():
+    p = dict(inclination_deg=0, mu=1, w_kn_m=20, tube_length_m=10, back_tension_kn=0)
+    t = jt.build_table("itube", {k: [v] for k, v in p.items()})
+    with pytest.raises(ValueError, match="repeated"):
+        jt.lookup_tension(t, ["top_tension_kn"] * 2, **p)
+    # H6: 1 x 20 x 10 = 200 kN, also with one name given as a string.
+    assert jt.lookup_tension(t, "top_tension_kn", **p).values == {"top_tension_kn": 200.0}
+    assert jt.lookup_tension(t, ["top_tension_kn"], **p).values["top_tension_kn"] == 200.0
+
+
+def _fixture_rows():
+    doc = json.loads(DATA.read_text(encoding="utf-8"))
+    rows = {}
+    for i, c in enumerate(doc["cells"]):
+        t = jt.build_table(c["table"], {a: [v] for a, v in c["inputs"].items()}, refine=False)
+        rows[i] = dict(t[0])
+    return doc, rows
+
+
+def test_deckhand_summary_compares_refusals_both_ways():
+    bj = _build_script()
+    doc, rows = _fixture_rows()
+    key = {json.dumps(c["inputs"], sort_keys=True): i for i, c in enumerate(doc["cells"])}
+
+    def row_of(rows):
+        return lambda c: rows[key[json.dumps(c["inputs"], sort_keys=True)]]
+
+    good = bj._deckhand(None, row_of(rows))
+    assert good["refusals_match"] and good["contact_sides_match"] and good["all_finite"]
+    assert good["max_diff_over_top_tension"] < 1e-12
+    # The accepted buoyant fixture (Deckhand 11.128523005 kN), refused by a bad table.
+    i = next(i for i, c in enumerate(doc["cells"])
+             if c["table"] == "jtube_buoyant" and not c["refused"])
+    assert doc["cells"][i]["top_tension_kn"] == pytest.approx(11.128523005, rel=1e-9)
+    bad = dict(rows)
+    bad[i] = {**rows[i], **jt._refused_row(True), "refused": True, "refused_i": 1.0}
+    out = bj._deckhand(None, row_of(bad))
+    assert not out["refusals_match"]
+    # Accepted but NaN: not finite, no maximum reported.
+    nan = dict(rows)
+    nan[i] = {**rows[i], "top_tension_kn": math.nan}
+    out = bj._deckhand(None, row_of(nan))
+    assert not out["all_finite"] and math.isnan(out["max_diff_over_top_tension"])
+    assert not out["contact_sides_match"]
+
+
+def test_median_of_an_even_count_is_the_mean_of_the_middle_pair():
+    bj = _build_script()
+    assert bj._stats([4.0, 1.0, 3.0, 2.0])["median"] == 2.5
+    assert bj._stats([3.0, 1.0, 2.0])["median"] == 2.0
+    assert bj._stats([]) is None
+
+
+def test_buoyant_tension_can_fall_below_back_tension_and_with_bend_angle():
+    # Scope of the invariants: w = -1, mu = 0, R = 3, L = 1, T0 = 10 gives
+    # T = 10 - (3 sin(theta) + 1): 7.5 kN at 30 deg and 6 kN at 90 deg.
+    a = jt.jtube_cell(30.0, 3.0, 0.0, -1.0, 1.0, 10.0)["top_tension_kn"]
+    b = jt.jtube_cell(90.0, 3.0, 0.0, -1.0, 1.0, 10.0)["top_tension_kn"]
+    assert a == pytest.approx(7.5, rel=1e-12) and b == pytest.approx(6.0, rel=1e-12)
+
+
+def test_interpolation_is_not_exact_across_a_moving_switch():
+    # Both flags hold at T0 = 1 and 10 kN, but the switch moves from 50.552 to
+    # 46.019 deg; the average of the ends is not the midpoint value.
+    r1, r5, r10 = (jt.jtube_cell(90.0, 10.0, 0.5, 5.0, 1.0, t0) for t0 in (1.0, 5.5, 10.0))
+    assert all(r["extrados_contact"] and r["contact_switch"] for r in (r1, r5, r10))
+    assert r1["switch_inclination_deg"] == pytest.approx(50.551968, rel=1e-7)
+    assert r10["switch_inclination_deg"] == pytest.approx(46.019491, rel=1e-7)
+    avg = 0.5 * (r1["top_tension_kn"] + r10["top_tension_kn"])
+    assert avg == pytest.approx(84.546014067, rel=1e-10)
+    assert r5["top_tension_kn"] == pytest.approx(84.462075864, rel=1e-10)
+    # Inner wall throughout (T0 / R > w at the bellmouth): affine in T0.
+    s1, s5, s10 = (jt.jtube_cell(90.0, 10.0, 0.5, 1.0, 1.0, t0)["top_tension_kn"]
+                   for t0 in (100.0, 150.0, 200.0))
+    assert s5 == pytest.approx(0.5 * (s1 + s10), rel=1e-13)
+
+
+def test_buoyant_lookup_withholds_trust_when_refused_corners_hide_a_feasible_point():
+    grid = {k: [v] for k, v in BUOY.items()}
+    t = jt.build_table("jtube_buoyant", dict(grid, bend_angle_deg=[5.0, 30.0]), refine=False)
+    for row in t:  # doctor both corners to refused; the point between is feasible
+        row.update(jt._refused_row(True), refused=True, refused_i=1.0)
+    q = dict(BUOY, bend_angle_deg=np.int32(17))
+    assert not jt.jtube_cell(**q, allow_refusal=True)["refused"]
+    r = jt.lookup_tension(t, **q)
+    assert not r.trusted and r.flags["refused"] is False and "refused" in r.flag_boundary
+    assert math.isnan(r.values["top_tension_kn"])
