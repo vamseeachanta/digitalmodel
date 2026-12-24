@@ -1,0 +1,323 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-07-seawater-lake-deepwater-cooling.md
+issue: 5855
+checked: '2026-12-22'
+notes:
+- Tons are refrigeration tons; 1 ton = 3.517 kW (definition). MW values marked computed use this factor.
+- A null value means no read source gave it. Values from search snippets only are flagged in the note field.
+- Costs are nominal, in the currency and year of the source.
+tables:
+- id: installations
+  title: Deep lake, fjord and seawater cooling installations and projects
+  columns: [name, location, water_body, use, status, year, intake_depth_m, intake_length_km, intake_diameter_m, pipe_material,
+    intake_temp_c, capacity, capacity_mw_computed, capex, energy_saving, level, sources, note]
+  rows:
+  - name: Google Hamina data centre
+    location: Hamina, Finland
+    water_body: Gulf of Finland (Baltic Sea)
+    use: data-centre cooling, with heat export to district heating
+    status: operating
+    year: 2011
+    intake_depth_m: null
+    intake_length_km: null
+    intake_diameter_m: null
+    pipe_material: 1950s paper-mill tunnel
+    intake_temp_c: null
+    capacity: null
+    capacity_mw_computed: null
+    capex: EUR 3.5 billion invested in the region to date (not cooling-specific)
+    energy_saving: null
+    level: L5/L6
+    sources: [S1, S2, S3, S5, S41]
+    note: Return water mixed to near the temperature of the receiving water, which can differ from intake temperature [S2];
+      intake about 25 ft is an opinion-column claim [S3]; quarter-mile tunnel from a snippet [S41]; recovered heat forecast
+      to be 80% of local district heat demand, not a measured delivery [S5]; no chiller-saving figure published.
+  - name: Green Mountain SVG1
+    location: Rennesoy, Norway
+    water_body: threshold fjord
+    use: data-centre cooling
+    status: operating
+    year: null
+    intake_depth_m: 100
+    intake_length_km: null
+    intake_diameter_m: null
+    pipe_material: null
+    intake_temp_c: 8
+    capacity: null
+    capacity_mw_computed: null
+    capex: null
+    energy_saving: PUE 1.2 or below design, close to 1.10 in operation (vendor claim)
+    level: L5/L6
+    sources: [S6]
+    note: Gravity-fed intake; titanium heat exchanger; N+N cooling.
+  - name: Lefdal Mine Datacenter
+    location: Nordfjord, Norway
+    water_body: fjord
+    use: data-centre cooling
+    status: operating
+    year: 2017
+    intake_depth_m: null
+    intake_length_km: null
+    intake_diameter_m: null
+    pipe_material: null
+    intake_temp_c: 8
+    capacity: up to 200 MW (site)
+    capacity_mw_computed: null
+    capex: null
+    energy_saving: PUE 1.08-1.1 for a 5 kW rack (designer claim)
+    level: L5/L6
+    sources: [S7, S8]
+    note: Seawater cools a freshwater loop.
+  - name: Toronto Deep Lake Water Cooling (original three intakes)
+    location: Toronto, Canada
+    water_body: Lake Ontario
+    use: district cooling, water then goes to potable supply
+    status: operating
+    year: 2004
+    intake_depth_m: 83
+    intake_length_km: 5
+    intake_diameter_m: 1.6
+    pipe_material: HDPE (3 pipes)
+    intake_temp_c: 4
+    capacity: 75,000 tons system maximum [S9, S63]; 59,000 tons sold by 2007 [S63], also given by S24; 58,000 tons [S17]
+    capacity_mw_computed: 263.8 / 207.5 / 204.0
+    capex: C$230 million system cost at launch [S11, S52], C$0.87 million/MW on the 75,000-ton capacity (computed; C$1.11
+      million/MW on the 59,000 tons sold); S9's C$200 million is attached to the Metro Hall retrofit and is not used
+    energy_saving: 90%, more than 61 MW freed, 85 million kWh/yr [S9]
+    level: L5/L6
+    sources: [S9, S10, S11, S17, S24, S52, S63]
+    note: 453 ML/day raw water (pipe sizing) and 440 ML/day potable [S11]; the 4.4 to 12.5 C rise is on the filtered water
+      at the heat exchangers [S9], so the heat check uses 440 ML/day = 5.09 m3/s, giving 172.8 MW (computed; 177.9 MW
+      at the raw maximum is a hypothetical bound only); potable route, return to City no more than 13 C [S10]; no thermal
+      outfall on this route.
+  - name: Toronto Deep Lake Water Cooling (fourth intake)
+    location: Toronto, Canada
+    water_body: Lake Ontario
+    use: district cooling expansion
+    status: operating
+    year: 2024
+    intake_depth_m: 70
+    intake_length_km: 3.3
+    intake_diameter_m: 1.6
+    pipe_material: 1,600 mm as installed [S11, S60]; the 2019 proposal gave 1,450 mm HDPE, about 3 km long [S48]; plus
+      3 km tunnel and shaft 90 m below ground [S11]
+    intake_temp_c: null
+    capacity: +251 ML/day, to 704 ML/day total
+    capacity_mw_computed: null
+    capex: null
+    energy_saving: null
+    level: L5/L6
+    sources: [S11, S48, S49, S60]
+    note: Construction 2021-2024. 1.45 m is the 2019 proposal figure only; inside or outside diameter basis not established;
+      S60 (June 2025 project account) was cited by the second reader and not retrieved here. Raw water bypasses the filtration plant, passes Enwave heat exchangers and the Simcoe Street
+      Cooling Plant, then is discharged by permit via the Simcoe Street sewer to the inner harbour [S48, S49]; permit limits
+      not found.
+  - name: Cornell Lake Source Cooling
+    location: Ithaca, New York, USA
+    water_body: Cayuga Lake
+    use: campus district cooling
+    status: operating
+    year: 2000
+    intake_depth_m: 76
+    intake_length_km: 3.17
+    intake_diameter_m: 1.6
+    pipe_material: HDPE 63 in, 3 in wall (SDR 21, computed)
+    intake_temp_c: 3.9-4.4
+    capacity: 20,000 tons [S13, S14]; 14,500-ton load [S24]
+    capacity_mw_computed: 70.3 / 51
+    capex: US$58 million [S14]
+    energy_saving: 86%, more than 20 million kWh/yr [S13]
+    level: L5/L6
+    sources: [S12, S13, S14, S15, S16, S24]
+    note: 250 ft = 76 m and 10,400 ft = 3.17 km (unit conversions); outfall 48 in, about 750 ft, 38 nozzles in 14 ft of water;
+      permit flow 2.0 m3/s, effluent 21.1 C daily max, total phosphorus 6.4 lb/d [S16].
+  - name: InterContinental Bora Bora Resort and Thalasso Spa SWAC
+    location: Bora Bora, French Polynesia
+    water_body: Pacific Ocean
+    use: resort air conditioning
+    status: operating
+    year: 2006
+    intake_depth_m: 900
+    intake_length_km: 2.3
+    intake_diameter_m: 0.4
+    pipe_material: null
+    intake_temp_c: null
+    capacity: 450 tons [S17]; 1,500-1,600 kW [S61]
+    capacity_mw_computed: 1.58
+    capex: null
+    energy_saving: about 90%; return on investment after 7 years [S18]; more than 40% of hotel electricity [S61]
+    level: L6
+    sources: [S17, S18, S61, S62]
+    note: Dimensions differ by source. Length 2.0 km [S62], 2.3 km [S17], 2.4 km [S18], 2.412 km [S61]; depth 900 m [S17,
+      S62], 915 m [S61], 3,000 ft [S18]; diameter 400 mm [S61]. Part of the pipe is suspended off a seabed sloping up to
+      60 degrees [S62], so it is not fully bed-supported; span length not published. Titanium heat exchanger [S18]; 1,200
+      gpm [S17].
+  - name: CHPF hospital SWAC
+    location: Tahiti, French Polynesia
+    water_body: Pacific Ocean
+    use: hospital air conditioning
+    status: operating
+    year: 2022
+    intake_depth_m: 900
+    intake_length_km: 3.8
+    intake_diameter_m: null
+    pipe_material: null
+    intake_temp_c: null
+    capacity: 6,000 kW
+    capacity_mw_computed: 6.0
+    capex: null
+    energy_saving: null
+    level: L6
+    sources: [S42]
+    note: Search snippet only; not verified.
+  - name: Honolulu Seawater Air Conditioning
+    location: Honolulu, Hawaii, USA
+    water_body: Pacific Ocean
+    use: downtown district cooling
+    status: stopped December 2020, not built
+    year: null
+    intake_depth_m: 534.9
+    intake_length_km: 7.62
+    intake_diameter_m: 1.6
+    pipe_material: HDPE
+    intake_temp_c: 6.7
+    capacity: 25,000 tons design [S51]
+    capacity_mw_computed: 87.9
+    capex: estimate rose from US$275 million to US$400 million; US$25 million spent [S19]
+    energy_saving: 77.5 million kWh/yr expected [S20]
+    level: L6
+    sources: [S19, S20, S43, S50, S51]
+    note: 'Design (2014 final EIS, preferred Alternative 4) [S50]: 63 in (1.6002 m) intake about 25,000 ft (7.62 km), pipe end
+      1,755 ft (534.92 m), drawing from 1,741 ft (530.66 m), 44 F (6.67 C), 44,000 gpm; 54 in return to a 25-port diffuser
+      at 326-423 ft (99.36-128.93 m). Design values, not permit conditions. S19 gives a 4.7 mile (7.564 km) pipe from more
+      than 1,700 ft (>518.16 m). The 120-150 ft return in S20 is Alternative 1. Return 53-58 F (11.67-14.44 C) [S20]. Snippet
+      S43 agrees with S50. 25,000 tons x 3.517 kW = 87.925 MW (computed). Scope of the US$400 million estimate not stated.'
+  - name: NELHA deep seawater conduit
+    location: Keahole Point, Hawaii, USA
+    water_body: Pacific Ocean
+    use: aquaculture, OTEC tests, cooling
+    status: operating
+    year: 2001
+    intake_depth_m: 900
+    intake_length_km: 2.8
+    intake_diameter_m: 1.4
+    pipe_material: HDPE
+    intake_temp_c: null
+    capacity: null
+    capacity_mw_computed: null
+    capex: null
+    energy_saving: null
+    level: L6
+    sources: [S27]
+    note: Largest such conduit to date per S27.
+  - name: Makai 100 kW OTEC plant at NELHA
+    location: Keahole Point, Hawaii, USA
+    water_body: Pacific Ocean
+    use: OTEC power
+    status: grid-connected 2015
+    year: 2015
+    intake_depth_m: null
+    intake_length_km: null
+    intake_diameter_m: null
+    pipe_material: uses NELHA pipelines
+    intake_temp_c: null
+    capacity: 100 kW electric
+    capacity_mw_computed: 0.1
+    capex: null
+    energy_saving: null
+    level: L6
+    sources: [S28]
+    note: Heat exchangers about a third of 100 MW OTEC plant cost (vendor statement).
+  - name: OTEC-1
+    location: off Keahole Point, Hawaii, USA
+    water_body: Pacific Ocean
+    use: OTEC test (floating)
+    status: ended April 1981
+    year: 1980
+    intake_depth_m: null
+    intake_length_km: 0.67
+    intake_diameter_m: 1.2
+    pipe_material: three suspended pipes
+    intake_temp_c: null
+    capacity: null
+    capacity_mw_computed: null
+    capex: refit about US$45 million [S26]
+    energy_saving: null
+    level: L6
+    sources: [S26]
+    note: Three 2,200 ft, 4 ft pipes (670.56 x 1.2192 m each); operations ended April 1981. In 1983 the salvaged lengths
+      were welded end to end for placement off Keahole; a joint failure and a flotation-bag rupture occurred during that
+      installation and one section was lost [S26]. Installation failures, not in-service riser failures.
+  - name: Kumejima deep ocean water and OTEC
+    location: Kumejima, Okinawa, Japan
+    water_body: Pacific Ocean
+    use: OTEC demonstration, aquaculture, other uses
+    status: operating
+    year: 2013
+    intake_depth_m: 612
+    intake_length_km: null
+    intake_diameter_m: null
+    pipe_material: null
+    intake_temp_c: null
+    capacity: 13,000 t/day deep water [S33]; 100 kW OTEC demonstration, 1 MW planned by 2026 [S32]
+    capacity_mw_computed: null
+    capex: null
+    energy_saving: null
+    level: L6
+    sources: [S32, S33]
+    note: Depth and flow from a search snippet only; 13,000 t/day / 1,025 kg/m3 = 0.1468 m3/s (computed). The 1 MW expansion
+      is a plan; completion not confirmed, and 1 MW net at 2.5-3 m3/s per MW [S27] needs far more water than 0.15 m3/s.
+  - name: Sandals Runaway Bay SWAC
+    location: Runaway Bay, Jamaica
+    water_body: Caribbean Sea
+    use: resort air conditioning
+    status: proposed / in development
+    year: null
+    intake_depth_m: null
+    intake_length_km: 4.418
+    intake_diameter_m: null
+    pipe_material: null
+    intake_temp_c: null
+    capacity: 854 tons
+    capacity_mw_computed: 3.0
+    capex: US$16.5 million [S21, S22]; US$16.4 million [S39]
+    energy_saving: 92% electricity; 25.4% air-conditioning cost [S21]
+    level: L6
+    sources: [S21, S22, S39]
+    note: Pipe length from a snippet [S39].
+  - name: Pedernales SWAC
+    location: Pedernales, Dominican Republic
+    water_body: Caribbean Sea
+    use: district cooling (tourism)
+    status: proposed
+    year: null
+    intake_depth_m: null
+    intake_length_km: null
+    intake_diameter_m: null
+    pipe_material: null
+    intake_temp_c: null
+    capacity: 7,100 tons
+    capacity_mw_computed: 25.0
+    capex: US$70 million
+    energy_saving: 94.5% electricity; 30% overall cost
+    level: L6
+    sources: [S21]
+    note: null
+  - name: Grenada district SWAC
+    location: Grenada
+    water_body: Caribbean Sea
+    use: district cooling
+    status: proposed
+    year: null
+    intake_depth_m: null
+    intake_length_km: null
+    intake_diameter_m: null
+    pipe_material: null
+    intake_temp_c: null
+    capacity: 3,500 tons
+    capacity_mw_computed: 12.3
+    capex: US$50 million
+    energy_saving: 83% electricity; more than 40% annual savings
+    level: L6
+    sources: [S21]
+    note: null
