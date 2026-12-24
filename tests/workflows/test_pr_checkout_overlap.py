@@ -240,6 +240,36 @@ def test_budget_comes_from_the_newest_nightly_of_seven_days_that_published_one(t
     assert not (runner / "slow-tests.txt").exists()
 
 
+def test_budget_download_names_the_repository_before_any_checkout(tmp_path):
+    """The budget step runs first, in an empty workspace. There `gh run download`
+    without --repo exits with "failed to run git: fatal: not a git repository", so
+    every PR run from 20 to 24 Dec 2026 logged "No nightly budget" (run 51632787305,
+    runner 2) and the budget never applied. This stub fails the same way unless the
+    repository is named, and runs the step in a folder that is not a git checkout."""
+    fetch = steps()[0][BUDGET]["run"] + WAIT_FOR_BUDGET
+    runner = tmp_path / "runner"
+    runner.mkdir()
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    stub = """
+    gh() {
+        if [ "$1" = api ]; then printf '33\\n'; return; fi
+        case " $* " in
+            *" --repo example/repo "*) ;;
+            *) echo "failed to run git: fatal: not a git repository" >&2; return 1 ;;
+        esac
+        mkdir -p "$RUNNER_TEMP/test-budget"
+        echo "tests/a/test_unit.py::test_slow" > "$RUNNER_TEMP/test-budget/slow-tests.txt"
+    }
+    """
+    env = {**os.environ, "RUNNER_TEMP": str(runner), "GITHUB_REPOSITORY": "example/repo",
+           "GIT_CEILING_DIRECTORIES": str(tmp_path)}
+    done = subprocess.run(["bash", "-e", "-c", stub + fetch], cwd=workspace, env=env,
+                          check=True, capture_output=True, text=True)
+    assert "Test budget from nightly run 33." in done.stdout
+    assert (runner / "slow-tests.txt").read_text(encoding="utf-8") == "tests/a/test_unit.py::test_slow\n"
+
+
 def test_no_pr_test_above_ten_seconds_outside_the_mandatory_lists(tmp_path, monkeypatch):
     """Owner target (21 Dec 2026): a test above 10 s runs nightly only.
 
