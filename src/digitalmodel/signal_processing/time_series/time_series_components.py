@@ -79,7 +79,10 @@ def _finite_sample(index, value):
     except (TypeError, ValueError) as error:
         raise TypeError(f"time series sample {index} is not a number: {value!r}") from error
     if not math.isfinite(sample):
-        raise ValueError(f"time series sample {index} is not finite: {value!r}")
+        raise ValueError(
+            f"time series sample {index} is not finite "
+            f"(NaN or infinite values are refused): {value!r}"
+        )
     if isinstance(value, (int, np.integer)):
         return int(value)
     return sample
@@ -321,11 +324,11 @@ class TimeSeriesComponents:
         )
 
     def filter_spectrum(self, cfg, average_fft_df):
-        cfg_fft = cfg["fft"].copy()
-        if cfg_fft.__contains__("filter") and cfg_fft["filter"]["flag"]:
-            min_frequency = cfg_fft["filter"].get("min_frequency", None)
-            max_frequency = cfg_fft["filter"].get("max_frequency", None)
-
+        cfg_filter = cfg["fft"].get("filter") or {}
+        if not cfg_filter.get("flag", False):
+            return average_fft_df  # filter off or absent: unfiltered (#6332)
+        min_frequency = cfg_filter.get("min_frequency", None)
+        max_frequency = cfg_filter.get("max_frequency", None)
         fft_freq = average_fft_df["fft_freq"]
         index_selected = (fft_freq > min_frequency) & (fft_freq < max_frequency)
         average_fft_df = average_fft_df[index_selected].copy()
@@ -362,8 +365,8 @@ class TimeSeriesComponents:
                 sum_window_fft["fft"] = sum_window_fft["fft"] + window_fft["fft"]
 
         average_fft_df = sum_window_fft.copy()
-        average_fft_df["power"] = average_fft_df["power"] / (number_of_windows + 1)
-        average_fft_df["fft"] = average_fft_df["fft"] / (number_of_windows + 1)
+        average_fft_df["power"] = average_fft_df["power"] / number_of_windows
+        average_fft_df["fft"] = average_fft_df["fft"] / number_of_windows
 
         if cfg_fft["window"]["moving_average"]["flag"]:
             rolling_window_size = cfg_fft["window"]["moving_average"]["window_size"]
@@ -713,6 +716,9 @@ class TimeSeriesComponents:
         # nothing for the two-point check below (#5957 round 2). Each sample
         # becomes an exact int or a finite float (#5957 rounds 3-4), see
         # _finite_sample and _exact_trace.
+        # A NaN sample silently drops every range that crosses it (#5966), so
+        # refuse non-finite input as fatigue.rainflow_count does: _exact_trace
+        # raises ValueError for a NaN or infinite sample, naming its index.
         series = _exact_trace(time_series)
         # A zero range is no stress cycle, and 0 ** -m has no fatigue life:
         # rainflow 3.2.0 emits one for [5, 5, 5], and 3.3.0 also for [5, 5].

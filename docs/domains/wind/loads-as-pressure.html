@@ -1105,19 +1105,27 @@ b.addEventListener('click',function(){show(b)});});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')hide();});addEventListener('scroll',function(){if(now)hide();},true);})();
 
 (function(){var c=document.getElementById('chooser');if(!c)return;
-var ans=document.getElementById('chooser-answer'),first=ans.innerHTML;
-function group(g){c.querySelectorAll('.pick[data-group]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-group')===g));});
-c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=!!g&&b.getAttribute('data-in')!==g;});}
-function pick(id,keep){var src=document.getElementById('choice-'+id);if(!src)return;ans.innerHTML=src.innerHTML;
-group(src.getAttribute('data-group'));
-c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-leaf')===id));});
-document.querySelectorAll('svg .leaf').forEach(function(g){var on=g.getAttribute('data-leaf')===id;g.classList.toggle('on',on);g.classList.toggle('off',!on);});}
-function reset(){ans.innerHTML=first;group(null);c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=false;b.setAttribute('aria-pressed','false');});
-document.querySelectorAll('svg .leaf').forEach(function(g){g.classList.remove('on');g.classList.remove('off');});}
-c.querySelectorAll('.pick[data-group]').forEach(function(b){b.addEventListener('click',function(){group(b.getAttribute('data-group'));});});
-c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.addEventListener('click',function(){pick(b.getAttribute('data-leaf'));});});
-document.getElementById('chooser-reset').addEventListener('click',reset);
-document.querySelectorAll('svg .leaf').forEach(function(g){var id=g.getAttribute('data-leaf');
-g.addEventListener('click',function(){pick(id);});g.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(id);}});});
-c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=false;});})();
+var ans=document.getElementById('chooser-answer'),first=ans.innerHTML,st={i:null,g:null};
+function each(s,f,r){Array.prototype.forEach.call((r||c).querySelectorAll(s),f);}
+function press(s,a,v){each(s,function(b){b.setAttribute('aria-pressed',String(v!==null&&b.getAttribute(a)===v));});}
+function show(id){var s=id?document.getElementById(id):null;ans.innerHTML=s?s.innerHTML:first;}
+function light(id){each('svg .leaf',function(g){var on=g.getAttribute('data-leaf')===id;g.classList.toggle('on',!!id&&on);g.classList.toggle('off',!!id&&!on);},document);}
+function clear(){press('.pick[data-leaf]','data-leaf',null);light(null);}
+function intent(i){st.i=i;st.g=null;press('.pick[data-intent]','data-intent',i);press('.pick[data-group]','data-group',null);clear();
+each('.pick[data-group]',function(b){b.hidden=!i||b.getAttribute('data-intent-of')!==i;});
+each('.pick[data-leaf]',function(b){b.hidden=true;});show(i?'intent-'+i:null);}
+function group(g){var b=c.querySelector('.pick[data-group="'+g+'"]');if(!b||!st.i||b.getAttribute('data-intent-of')!==st.i)return;
+st.g=g;press('.pick[data-group]','data-group',g);clear();
+each('.pick[data-leaf]',function(b){b.hidden=b.getAttribute('data-in')!==g;});show('chooser-group-'+g);}
+function pick(id){var s=document.getElementById('choice-'+id);if(!s)return;var i=s.getAttribute('data-intent'),g=s.getAttribute('data-group');
+if(st.i!==i){clear();show('chooser-hold-'+i);return;}
+if(st.g!==g)group(g);
+press('.pick[data-leaf]','data-leaf',id);light(id);show('choice-'+id);}
+each('.pick[data-intent]',function(b){b.addEventListener('click',function(){intent(b.getAttribute('data-intent'));});});
+each('.pick[data-group]',function(b){b.addEventListener('click',function(){group(b.getAttribute('data-group'));});});
+each('.pick[data-leaf]',function(b){b.addEventListener('click',function(){pick(b.getAttribute('data-leaf'));});});
+document.getElementById('chooser-reset').addEventListener('click',function(){intent(null);});
+each('svg .leaf',function(g){var id=g.getAttribute('data-leaf');
+g.addEventListener('click',function(){pick(id);});g.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(id);}});},document);
+intent(null);})();
 </script></body></html>

@@ -141,3 +141,52 @@ def test_ipb_is_independent_of_chord_length():
     short = scf.TubularJointGeometry(D=1200, T=50, d=600, t=25, L=2500)
     long = short.model_copy(update={"L": 7200})
     assert scf.efthymiou_ty_ipb(short) == scf.efthymiou_ty_ipb(long)
+
+
+# General chord-end fixity, DNV-RP-C203 (October 2011) App. B Table B-1,
+# Eqns 5, 6a, 3 and 7a with C1 = 2(C-0.5), C2 = C/2, C3 = C/5 (#4068).
+# Goldens: independent 30-digit mpmath evaluation of the printed equations.
+@pytest.mark.parametrize("fixity, chord, brace", [
+    (0.5, 2.695, 2.530),  # 2.69537975723 / max(2.52983188629, 2.41277298911)
+    (0.7, 2.617, 2.530),  # 2.61681018863 / 2.52983188629
+    (1.0, 2.499, 2.538),  # 2.49895583572 / brace crown 2.53777298911
+])
+def test_general_fixity_oblique_goldens(fixity, chord, brace):
+    geom = scf.TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=45)
+    result = scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=fixity)
+    assert (result.scf_chord, result.scf_brace) == (chord, brace)
+    assert f"C={fixity:g}" in result.method
+    assert "Eqns 5, 6a, 3, 7a" in result.method
+
+
+def test_general_fixity_half_equals_pinned():
+    for theta in (30, 45, 60, 90):
+        for length in (0, 3000, 7200):
+            geom = scf.TubularJointGeometry(
+                D=1200, T=50, d=600, t=25, theta=theta, L=length)
+            pinned = scf.efthymiou_ty_axial(geom, chord_ends="pinned")
+            general = scf.efthymiou_ty_axial(
+                geom, chord_ends="general", fixity=0.5)
+            assert (general.scf_chord, general.scf_brace) == (
+                pinned.scf_chord, pinned.scf_brace)
+
+
+def test_pinned_is_not_an_upper_bound_when_brace_crown_governs():
+    geom = scf.TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=45)
+    pinned = scf.efthymiou_ty_axial(geom, chord_ends="pinned")
+    fixed_c = scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=1.0)
+    assert fixed_c.scf_brace > pinned.scf_brace
+
+
+@pytest.mark.parametrize("fixity", [None, 0.49, 1.01, float("nan"), True])
+def test_general_fixity_requires_c_in_range(fixity):
+    geom = scf.TubularJointGeometry(D=1200, T=50, d=600, t=25)
+    with pytest.raises(ValueError, match="fixity"):
+        scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=fixity)
+
+
+@pytest.mark.parametrize("chord_ends", ["fixed", "pinned"])
+def test_fixity_refused_outside_general(chord_ends):
+    geom = scf.TubularJointGeometry(D=1200, T=50, d=600, t=25)
+    with pytest.raises(ValueError, match="fixity"):
+        scf.efthymiou_ty_axial(geom, chord_ends=chord_ends, fixity=0.7)
