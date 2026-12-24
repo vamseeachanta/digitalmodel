@@ -190,14 +190,19 @@ def _check_values(row) -> dict[str, float]:
 
 
 def test_s11a_resistance_factor_finding_matches_the_code(rows):
-    """Point 1: gamma_R 1.1 passes a hogging case that 1.05 x 1.15 fails."""
+    """Point 1: gamma_R 1.1 passes a hogging case that 1.05 x 1.15 fails.
+
+    Since #6254 the default is the rule's 1.05 x 1.15; the finding's 1.1 is
+    supplied explicitly to reproduce the recorded check.
+    """
     from digitalmodel.naval_architecture.hull_girder_strength import ultimate_strength_check
 
     row = rows["hull.s11a.partial_factors"]
     assert row["verdict"] == "issue"
     assert any(s["seen"] == "opened" and "s11a" in s["url"] for s in row["sources"])
-    code = ultimate_strength_check(250000, 500000, 1000000)
-    rule = ultimate_strength_check(250000, 500000, 1000000, gamma_r=1.05 * 1.15)
+    code = ultimate_strength_check(250000, 500000, 1000000, gamma_r=1.1)
+    rule = ultimate_strength_check(250000, 500000, 1000000)
+    assert rule.gamma_r == pytest.approx(1.05 * 1.15, rel=1e-12)
     assert code.passes and not rule.passes
     values = _check_values(row)
     assert code.design_moment_kn_m == pytest.approx(values["1.0*250000 + 1.2*500000"])
