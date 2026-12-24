@@ -81,9 +81,10 @@ Table 1. Named getter defaults S07–S11 and their basis. The crosswalk row and
 getters cite the 1st Edition, title *Recommended Practice for Design,
 Selection, Operation and Maintenance of Marine Drilling Riser Systems*. The
 2001 reaffirmation is assumed; it is not shown in the 1993 copy. The 2nd
-Edition (2017) is not the citation basis. Overrides of the f_wt, f_bt and
-flex-joint getters must be finite positive real scalars; the von Mises
-override must be a finite real scalar in (0, 1].
+Edition (2017) is not the citation basis. Overrides are checked by
+`digitalmodel.common.validate` (#6860): f_wt must be a finite positive real
+scalar; f_bt and the von Mises design factor a finite real scalar in (0, 1];
+the flex-joint angle a finite real scalar in (0, 90] deg.
 
 Direct getter calls are **fail-closed** (`CitationResolutionError` carrying the
 `code_id`). The consumer helper returns an empty mapping with a one-shot

@@ -80,7 +80,8 @@ unit_conversions:
   m_to_mm: 1000.0
 
 # Identifiers + wiki_path ONLY — no clause text, no table values (plan D2/[R2-B4]).
-# registry_revision mirrors wiki data/standards-registry.json verbatim.
+# registry_revision is one of the revisions listed in wiki
+# data/standards-registry.json (api-rp-16q lists two; 1993 is the getter edition).
 crosswalk_rows:
   - code_id: amjig-2000
     family_key: amjig-2000

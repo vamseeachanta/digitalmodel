@@ -1,0 +1,1 @@
+- Return None from the sloshing `_richardson` for a zero fine value (was ZeroDivisionError), run the GCI repository-copy tests without pyGCS, and restate the P15 report counts and Table 4 after the #5967 to #5971 fixes.

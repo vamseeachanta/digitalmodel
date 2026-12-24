@@ -61,7 +61,8 @@ _CALLS = {
     "fj": lambda v: getters.get_flexjoint_angle_limit("max", override=v, repo_root=FIXTURES),
 }
 _BAD = [math.nan, math.inf, -1.0, 0.0, True, np.bool_(True), 1 + 0j, "1.1",
-        dt.timedelta(1), dt.datetime(2026, 1, 1), np.ma.masked]
+        dt.timedelta(1), dt.datetime(2026, 1, 1), np.ma.masked,
+        np.float32("nan"), np.int32(-1), np.int32(0), [0.5]]
 
 
 @pytest.mark.parametrize("name", sorted(_CALLS))
@@ -74,14 +75,32 @@ def test_override_refuses_values_outside_domain(name, bad):
 @pytest.mark.parametrize("name", sorted(_CALLS))
 def test_override_accepts_numpy_scalars(name):
     assert _CALLS[name](np.float32(0.5)).value == 0.5
-    if name != "vm":
+    assert _CALLS[name](np.int32(1)).value == 1.0
+    if name in ("f_wt", "fj"):
         assert _CALLS[name](np.int32(2)).value == 2.0
 
 
-def test_von_mises_override_above_one_refused():
+# Upper bounds from #6860: f_bt is a loss factor in (0, 1]; DF in (0, 1];
+# the flex-joint angle in (0, 90] deg. f_wt has no upper bound.
+_UPPER = {"f_bt": 1.0, "vm": 1.0, "fj": 90.0}
+
+
+@pytest.mark.parametrize("name", sorted(_UPPER))
+def test_override_upper_bound_inclusive(name):
+    top = _UPPER[name]
+    assert _CALLS[name](top).value == top
+    assert _CALLS[name](np.int32(int(top))).value == top
     with pytest.raises(ValueError):
-        _CALLS["vm"](1.2)
-    assert _CALLS["vm"](1).value == 1.0
+        _CALLS[name](math.nextafter(top, math.inf))
+    with pytest.raises(ValueError):
+        _CALLS[name](1.2 * top)
+
+
+def test_doc_states_main_override_domains():
+    text = " ".join(DOC.read_text(encoding="utf-8").split())
+    assert "f_wt, f_bt and flex-joint getters must be finite positive" not in text
+    assert "f_bt and the von Mises design factor a finite real scalar in (0, 1]" in text
+    assert "flex-joint angle a finite real scalar in (0, 90] deg" in text
 
 
 def test_doc_lists_five_tables_and_eight_getters():

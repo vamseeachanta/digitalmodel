@@ -1,0 +1,134 @@
+"""Write an OpenFAST free-decay case beside a public r-test case (#5780).
+
+The OC4 basis is the OpenFAST r-test case ``5MW_OC4Semi_*`` (Apache-2.0,
+revision in ``docs/domains/orcaflex/wind/fowt-oc4/basis.yml``). It is not
+vendored: the caller passes the ``.fst`` of a downloaded case. The decay case
+is written into the same folder, so the case's relative paths (for example
+``../5MW_Baseline``) still resolve. The new ``.fst`` and copies of its
+ElastoDyn, HydroDyn and (OpenFAST 3.5 and later) SeaState files are named
+``<fst stem>_decay_<dof>``. The originals are not changed.
+
+Changes made for a free decay in still water and no wind:
+- ``.fst``: ``TMax``; ``CompInflow``, ``CompAero`` and ``CompServo`` set to 0;
+  ``OutFileFmt`` set to 1 (text ``.out``, the file ``run_openfast`` reads; the
+  r-test OC4 cases write binary ``.outb`` only).
+- ElastoDyn: the initial platform displacement of the chosen DOF (m for
+  surge, sway and heave; deg for roll, pitch and yaw); ``RotSpeed`` set to 0;
+  ``GenDOF`` and ``YawDOF`` set to False. Without ServoDyn there is no
+  generator torque, brake or nacelle-yaw spring, so these DOFs would be free;
+  locked, the rotor stays parked and the nacelle stays aligned.
+- ``WaveMod`` set to 0 (still water) in the SeaState file when the ``.fst``
+  sets ``CompSeaSt`` non-zero, else in HydroDyn (OpenFAST before 3.5).
+- HydroDyn: ``PotFile`` set to the given WAMIT root (for example from
+  ``wamit_files.write_wamit``) when one is passed.
+
+Input lines use the OpenFAST layout ``<value> <Key> - <description>``.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Dict, Optional, Union
+
+from digitalmodel.common.validate import finite, positive
+
+PathLike = Union[str, Path]
+
+DECAY_DOFS: Dict[str, str] = {
+    "surge": "PtfmSurge", "sway": "PtfmSway", "heave": "PtfmHeave",
+    "roll": "PtfmRoll", "pitch": "PtfmPitch", "yaw": "PtfmYaw",
+}
+
+
+def _value_line(key: str) -> "re.Pattern[str]":
+    return re.compile(rf'^(\s*)("[^"\n]*"|\S+)(\s+{re.escape(key)})(?=\s|$)', re.MULTILINE)
+
+
+def read_value(text: str, key: str) -> str:
+    """Return the value token of the single ``<value> <key>`` line, quotes removed."""
+    matches = list(_value_line(key).finditer(text))
+    if len(matches) != 1:
+        raise ValueError(f"expected one {key!r} line, found {len(matches)}")
+    return matches[0].group(2).strip('"')
+
+
+def set_value(text: str, key: str, value: str) -> str:
+    """Replace the value token of the single ``<value> <key>`` line."""
+    read_value(text, key)  # exactly one line, else ValueError
+    return _value_line(key).sub(lambda m: m.group(1) + value + m.group(3), text)
+
+
+def write_decay_case(
+    fst_path: PathLike,
+    dof: str,
+    offset: float,
+    *,
+    tmax_s: float,
+    wamit_root: Optional[PathLike] = None,
+) -> Path:
+    """Write the free-decay case and return the new ``.fst`` path.
+
+    Accepted inputs: ``dof`` one of ``DECAY_DOFS``; ``offset`` a finite,
+    non-zero real (m or deg); ``tmax_s`` a finite positive real (s);
+    ``wamit_root`` a path without suffix (written as an absolute path), or
+    None to keep the case's PotFile. The ElastoDyn, HydroDyn and SeaState
+    files named by the ``.fst`` must sit in its folder.
+
+    Raises:
+        FileNotFoundError: the ``.fst`` or a file it names does not exist.
+        TypeError: ``offset`` or ``tmax_s`` is not a real scalar.
+        ValueError: unknown ``dof``, zero or non-finite ``offset``, bad
+            ``tmax_s``, a key missing or repeated in an input file, or a
+            named file outside the ``.fst`` folder.
+    """
+    if not isinstance(dof, str) or dof not in DECAY_DOFS:
+        raise ValueError(f"dof must be one of {sorted(DECAY_DOFS)}, got {dof!r}")
+    offset = finite("offset", offset)
+    if offset == 0.0:
+        raise ValueError("offset must be non-zero for a free decay")
+    tmax_s = positive("tmax_s", tmax_s)
+    fst = Path(fst_path)
+    if not fst.is_file():
+        raise FileNotFoundError(f"OpenFAST input file {fst} does not exist")
+    folder, stem = fst.parent, f"{fst.stem}_decay_{dof}"
+
+    fst_text = fst.read_text(encoding="utf-8")
+    keys = ["EDFile", "HydroFile"]
+    if _value_line("CompSeaSt").search(fst_text) and read_value(fst_text, "CompSeaSt") != "0":
+        keys.append("SeaStFile")
+    texts = {}
+    for key in keys:
+        source = folder / read_value(fst_text, key)
+        if not source.is_file():
+            raise FileNotFoundError(f"{key} {source} named in {fst} does not exist")
+        if source.resolve().parent != folder.resolve():
+            # The copy is written beside the .fst; its own relative paths
+            # (blade, tower, WAMIT files) would then point elsewhere.
+            raise ValueError(f"{key} {source} is not in the folder of {fst}")
+        texts[key] = source.read_text(encoding="utf-8")
+
+    for name in DECAY_DOFS.values():
+        value = repr(offset) if name == DECAY_DOFS[dof] else "0"
+        texts["EDFile"] = set_value(texts["EDFile"], name, value)
+    texts["EDFile"] = set_value(texts["EDFile"], "RotSpeed", "0")
+    for name in ("GenDOF", "YawDOF"):
+        texts["EDFile"] = set_value(texts["EDFile"], name, "False")
+    sea = "SeaStFile" if "SeaStFile" in texts else "HydroFile"
+    texts[sea] = set_value(texts[sea], "WaveMod", "0")
+    if wamit_root is not None:
+        texts["HydroFile"] = set_value(
+            texts["HydroFile"], "PotFile", f'"{Path(wamit_root).resolve().as_posix()}"')
+
+    suffix = {"EDFile": "ElastoDyn", "HydroFile": "HydroDyn", "SeaStFile": "SeaState"}
+    for key, text in texts.items():
+        name = f"{stem}_{suffix[key]}.dat"
+        (folder / name).write_text(text, encoding="utf-8")
+        fst_text = set_value(fst_text, key, f'"{name}"')
+    fst_text = set_value(fst_text, "TMax", repr(tmax_s))
+    fst_text = set_value(fst_text, "OutFileFmt", "1")
+    for key in ("CompInflow", "CompAero", "CompServo"):
+        fst_text = set_value(fst_text, key, "0")
+    out = folder / f"{stem}.fst"
+    out.write_text(fst_text, encoding="utf-8")
+    return out

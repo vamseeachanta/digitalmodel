@@ -13,6 +13,8 @@ solution or licensed solver result is produced by these infrastructure checks.
 | 1 | 2026-10-19 | Enforce iterator ceilings and bounded requests, clarify executable memory-file failures, and skip incompatible utility aliases in tests. |
 | 2 | 2026-10-24 | Preserve working-directory permission errors and retry memory-file creation without an unsupported executable flag for older kernels. |
 | 3 | 2026-12-24 | Classify the issue 3040 adapters and make the OrcaFlex batch worker count strict. |
+| 4 | 2026-12-24 | Add `require_hosted_enrollment`, the hosted refusal check for the classified adapters. |
+| 5 | 2026-12-24 | Make the CalculiX thread count and MYSTRAN timeout strict, checked before launch or output removal. |
 
 ## Inputs, method and guarantees
 
@@ -156,9 +158,27 @@ contract exists, and a hosted caller must refuse it.
 `orcaflex_run_batch.resolve_workers` accepts `None` (host default) or a Python or
 NumPy integer of at least 1. Booleans, floats (including `2.0`), text, NaN,
 masked, complex, `Decimal`, time and sequence values raise `TypeError` or
-`ValueError` before any case file is written. Remaining issue 3040 work:
-destination and locator adoption, executable evidence and the hosted refusal
-check for each row above.
+`ValueError` before any case file is written.
+
+`calculix.FEMChain.solve(n_threads)` accepts a Python or NumPy integer of at
+least 1; anything else raises `TypeError` or `ValueError` before `ccx` starts.
+`mystran.MystranChain.solve(timeout)` accepts a finite real number of seconds
+greater than 0 (Python or NumPy) and passes it on as a float; booleans, text,
+`None`, NaN, infinity, masked, complex and time values are refused before any
+stale output is removed. Both adapters remain **NOT_ENROLLED**.
+
+`require_hosted_enrollment(adapter)` is the hosted refusal check. Its registry
+`HOSTED_ADAPTER_STATUS` holds the eight paths above (relative to
+`src/digitalmodel`), each `NOT_ENROLLED`. It returns the name only for an exact
+built-in `str` key marked `ENROLLED`; unknown or non-normalized names and every
+`NOT_ENROLLED` adapter raise `PermissionError`, and non-text values (`None`,
+booleans, numbers, paths, bytes, `str` subclasses) raise `TypeError`. A hosted
+caller must call it before any launch. No adapter calls it yet; local runs are
+unchanged.
+
+Remaining issue 3040 work: destination and locator adoption, executable
+evidence, and the enrollment call inside each hosted entry point.
+The CalculiX environment is still inherited, and its fixed 300 s timeout is unchanged.
 
 ## Sources and tests
 
@@ -176,3 +196,9 @@ values are synthetic runtime inputs, not engineering criteria. Cache ancestry
 above the isolated fixture root is excluded in tests because an approved cache
 can itself reside inside a checkout; root and nested checks inside the fixture
 use real filesystem descriptors. Production checks have no such exclusion.
+`tests/solvers/calculix/test_solve_inputs.py` and
+`tests/solvers/mystran/test_solve_inputs.py` replace `subprocess.run`, so no
+solver starts, and check that refused values launch nothing and remove no output.
+`tests/workflows/test_hosted_enrollment.py` checks the registry against the
+classification table, refusal of each adapter, unknown and malformed names and
+non-text values.
