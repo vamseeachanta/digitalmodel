@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import os
 import subprocess
-import sys
 
 if __package__:
     from . import detect_touched_domains as detector
