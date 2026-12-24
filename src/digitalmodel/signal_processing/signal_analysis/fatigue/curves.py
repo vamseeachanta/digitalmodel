@@ -317,13 +317,13 @@ class SNCurve:
 
     def _basquin(self, S: np.ndarray) -> np.ndarray:
         """
-        Basquin's equation: S = sigma_f * (2N)^b
-        
+        Basquin's equation: S_a = sigma_f * (2N)^b, S_a = S / 2
+
         Parameters
         ----------
         S : np.ndarray
-            Stress range
-            
+            Stress range (twice the alternating stress S_a)
+
         Returns
         -------
         np.ndarray
@@ -332,7 +332,7 @@ class SNCurve:
         sigma_f = self.params.get('sigma_f', 1000)  # Fatigue strength coefficient
         b = self.params.get('b', -0.1)  # Fatigue strength exponent
 
-        N = 0.5 * ((S / sigma_f) ** (1 / b))
+        N = 0.5 * ((0.5 * S / sigma_f) ** (1 / b))
 
         return N
 
@@ -380,7 +380,8 @@ class SNCurve:
         elif self.curve_type == 'basquin':
             sigma_f = self.params.get('sigma_f', 1000)
             b = self.params.get('b', -0.1)
-            S = sigma_f * (2 * n_cycles) ** b
+            # Range = 2 * S_a, with S_a = sigma_f * (2N)^b
+            S = 2 * sigma_f * (2 * n_cycles) ** b
 
         else:
             raise ValueError(f"Unknown curve type: {self.curve_type}")
