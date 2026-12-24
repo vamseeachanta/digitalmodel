@@ -76,6 +76,8 @@ _DEFAULT_T_REF = 25.0
 # verified against the 2011 edition, #2165). Used only when t > t_ref.
 _THICKNESS_EXPONENT = {name: p.k for name, p in _c203.BILINEAR.items()}
 _DEFAULT_K = 0.25
+# Below this many allowable cycles the result carries a note (#6186).
+_LOW_CYCLE_CAP_CYCLES = 1e5
 
 
 @dataclass
@@ -157,6 +159,8 @@ def weld_fatigue_quickcheck(
     Returns
     -------
     WeldFatigueResult
+        ``notes`` warns when an occupied bin has fewer than 1e5 allowable
+        cycles, where the C203 low-cycle cap is not applied.
 
     Raises
     ------
@@ -232,6 +236,20 @@ def weld_fatigue_quickcheck(
     occupied = block["cycles"] > 0
     if (block.loc[occupied, "allowable_cycles"] < 10_000).any():
         raise ValueError("low-cycle fatigue outside S-N screen (fewer than 10,000 allowable cycles)")
+    # Same warning as the MCP sn_fatigue_life tool (#6186). The C203 low-cycle
+    # cap (Sec. 2.4.4, 2011) is not modelled below 1e5 cycles.
+    if (block.loc[occupied, "allowable_cycles"] < _LOW_CYCLE_CAP_CYCLES).any():
+        notes.append(
+            "A stress range gives fewer than 1e5 allowable cycles. The low-cycle "
+            "cap of DNV-RP-C203 in that range is not applied, so its damage may "
+            "be understated."
+        )
+        if weld_class.upper() in ("B1", "B2") and environment == "free_corrosion":
+            notes.append(
+                "B1 and B2 below 1e5 cycles: the published curves cross (m = 3 "
+                "free corrosion, m = 4 in air and with CP), so free corrosion can "
+                "give more life than CP or air here."
+            )
     block_damage = float(block.attrs["total_damage"])
 
     # --- extrapolate to design life -----------------------------------
