@@ -39,8 +39,8 @@ to be physically consistent:
   pKH ~ 1.47 in molal/bar);
 * with temperature, pressure, and ionic-strength trends that reproduce the
   well-known qualitative behaviors (calcite SI rises with temperature and
-  with pressure drop; barite solubility increases with temperature below
-  ~150 degC; gypsum→anhydrite stability crossover near ~40 degC;
+  with pressure drop; barite solubility increases with temperature up to
+  ~100 degC, then falls; gypsum→anhydrite stability crossover near ~40 degC;
   salting-in at moderate ionic strength).
 
 Calibrate/override the coefficients (``coefficients=`` argument) against a
@@ -76,6 +76,8 @@ from dataclasses import dataclass, field, replace
 from typing import Iterable, Mapping, Optional, Sequence, Tuple
 
 import pandas as pd
+
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 
 __all__ = [
     "BrineComposition",
@@ -148,15 +150,16 @@ class BrineComposition:
     density_g_ml: Optional[float] = None
 
     def __post_init__(self) -> None:
+        # NaN is refused, not passed through: a NaN SI means "family not
+        # applicable" downstream, so a NaN input would read as no scaling.
         for name in ION_PROPERTIES:
-            if getattr(self, name) < 0:
-                raise ValueError(f"{name} concentration must be >= 0 mg/L")
-        if self.tds is not None and self.tds < 0:
-            raise ValueError("tds must be >= 0 mg/L")
-        if self.co2_mole_fraction_gas is not None and not (
-            0.0 <= self.co2_mole_fraction_gas <= 1.0
-        ):
-            raise ValueError("co2_mole_fraction_gas must be in [0, 1]")
+            non_negative(f"{name} concentration (mg/L)", getattr(self, name))
+        if self.tds is not None:
+            non_negative("tds (mg/L)", self.tds)
+        if self.ph is not None:
+            finite("ph", self.ph)
+        if self.co2_mole_fraction_gas is not None:
+            in_range("co2_mole_fraction_gas", self.co2_mole_fraction_gas, 0.0, 1.0)
         if _given(self.density_g_ml) and (
             self.density_g_ml <= self.tds_mg_l / 1.0e6
         ):
@@ -273,6 +276,8 @@ class CorrelationCoefficients:
     def value(self, t_f: float, p_psia: float, i_molar: float) -> float:
         if i_molar < 0:
             raise ValueError("ionic strength must be >= 0")
+        # Python floats: NumPy integer inputs would wrap around in t_f**3.
+        t_f = float(t_f)
         return (
             self.a0
             + self.a_t * t_f
@@ -290,22 +295,40 @@ class CorrelationCoefficients:
 #: standard 25 degC thermodynamic constants; they are NOT the coefficient
 #: values printed in the 1994 paper.  Override via ``coefficients=``.
 DEFAULT_COEFFICIENTS: Mapping[str, CorrelationCoefficients] = {
-    # SI = log10(mCa * mHCO3) + pH - K(T,P,I); K ~ (pK2 - pKsp,calcite)
-    # plus activity absorption.  Anchor K(77F, 14.7 psia, I=0) ~ 1.85.
+    # Carbonate constants (issue #6047).  T terms are a cubic least-squares
+    # fit (I = 0, 14.7 psia, 1 degC grid, 77-302 degF) to the mean of the
+    # analytical log K expressions in the USGS PHREEQC databases wateq4f.dat,
+    # phreeqc.dat and llnl.dat (usgs-coupled/phreeqc3 commit c58ac3f, 21 Dec
+    # 2026), all without a pressure correction.  PHREEQC's gas standard
+    # state is 1 atm, so the gas constants add log10(101325 / 6894.757)
+    # = 1.167198 to move fCO2 to psia.  Max residual 0.0025 log units; the
+    # tests recompute the targets from the transcribed expressions.
+    #
+    # SI = log10(mCa * mHCO3) + pH - K(T,P,I); K = log K(CaCO3 + H+ =
+    # Ca+2 + HCO3-) = log Ksp,calcite + pK2.  Database mean
+    # K = 1.852 / 1.349 / 0.815 / 0.138 at 25 / 60 / 100 / 150 degC.
     "calcite_ph": CorrelationCoefficients(
-        a0=2.274, a_t=-5.5e-3, a_p=3.5e-5, a_sqrt_i=2.55, a_i=-1.0
+        a0=2.548, a_t=-9.93e-3, a_t2=1.256e-5, a_t3=-2.03e-8, a_p=3.5e-5,
+        a_sqrt_i=2.55, a_i=-1.0,
     ),
     # SI = log10(mCa * mHCO3^2 / fCO2[psia]) + K(T,P,I);
-    # K ~ (pKH + pK1 + pKsp,calcite - pK2) + psia/bar offset.
-    # Anchor K(77F, I=0) ~ 5.97 (bar basis) + 1.161 = 6.538 (psia basis).
+    # K = pKH + pK1 + pKsp,calcite - pK2 + 1.167198 (atm -> psia).
+    # Database mean K = 7.138 / 7.888 / 8.738 / 9.842 at 25 / 60 / 100 /
+    # 150 degC.
     "calcite_co2": CorrelationCoefficients(
-        a0=6.538, a_t=7.7e-3, a_p=-3.5e-5, a_sqrt_i=-3.05, a_i=1.2
+        a0=6.188, a_t=1.28e-2, a_t2=-6.698e-6, a_t3=1.455e-8, a_p=-3.5e-5,
+        a_sqrt_i=-3.05, a_i=1.2,
     ),
     # In-situ pH estimate from the gas CO2 fraction:
-    # pH = log10(mHCO3 / fCO2[psia]) + K(T,I); anchor ~ (pKH + pK1) at 77F
-    # = 7.82 (bar basis) + 1.161 = 8.981 (psia basis).
+    # pH = log10(mHCO3 / fCO2[psia]) + K(T,I); K = pKH + pK1 + 1.167198.
+    # Database mean K = 8.990 / 9.237 / 9.553 / 9.980 at 25 / 60 / 100 /
+    # 150 degC.  The T coefficients are the exact sums of the calcite_ph and
+    # calcite_co2 ones, so K_ph_from_co2 = K_calcite_ph + K_calcite_co2 at
+    # I = 0 (substituting this pH into the measured-pH route gives the
+    # gas-CO2 route); the a_p terms of those two cancel.
     "ph_from_co2": CorrelationCoefficients(
-        a0=8.796, a_t=2.4e-3, a_sqrt_i=-0.51, a_i=0.3
+        a0=8.736, a_t=2.87e-3, a_t2=5.862e-6, a_t3=-5.75e-9, a_sqrt_i=-0.51,
+        a_i=0.3,
     ),
     # Sulfates & halite: SI = log10(m_cation * m_anion) + pKsp_cond(T,P,I).
     # Gypsum CaSO4.2H2O — pKsp(77F) ~ 4.58, solubility max near ~104F.
@@ -322,10 +345,14 @@ DEFAULT_COEFFICIENTS: Mapping[str, CorrelationCoefficients] = {
     "anhydrite": CorrelationCoefficients(
         a0=3.744, a_t=8.0e-3, a_p=-4.0e-5, a_sqrt_i=-4.0, a_i=1.7
     ),
-    # Barite BaSO4 — pKsp(77F) ~ 9.98; solubility increases with T below
-    # ~300F (SI falls with T at low T), increases with P.
+    # Barite BaSO4 — solubility maximum (pKsp minimum) near 210F / 100C,
+    # increases with P.  T terms least-squares fitted (I = 0, 14.7 psia) to
+    # the mean of the USGS PHREEQC databases (wateq4f, phreeqc, llnl):
+    # pKsp = 9.956 / 9.617 / 9.523 / 9.731 at 25 / 60 / 100 / 150 degC;
+    # residuals < 0.02 (issue #6046).  Fitted range 77-302 degF.
     "barite": CorrelationCoefficients(
-        a0=10.785, a_t=-1.2e-2, a_t2=2.0e-5, a_p=-5.0e-5, a_sqrt_i=-4.0, a_i=1.7
+        a0=10.618, a_t=-1.0597e-2, a_t2=2.541e-5, a_p=-5.0e-5, a_sqrt_i=-4.0,
+        a_i=1.7,
     ),
     # Celestite SrSO4 — pKsp(77F) ~ 6.63, mildly retrograde above ambient.
     "celestite": CorrelationCoefficients(
@@ -473,8 +500,8 @@ def saturation_indices(
     :data:`SCALE_FAMILIES`.  ``SI > 0`` means supersaturated (scaling
     tendency); families whose ions are absent return ``si = nan``.
     """
-    if p_psia <= 0:
-        raise ValueError("p_psia must be > 0")
+    finite("t_f", t_f)
+    positive("p_psia", p_psia)
     coeffs = dict(DEFAULT_COEFFICIENTS)
     if coefficients:
         coeffs.update(coefficients)
