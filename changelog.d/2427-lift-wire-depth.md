@@ -1,0 +1,1 @@
+- Lift-wire screening for subsea lowering (#2427): spare wire on the drum, wire self-weight at depth, the heave natural period of the object on the wire and the paid-out length at which it meets a wave period (`marine_ops.installation.lift_wire`).
