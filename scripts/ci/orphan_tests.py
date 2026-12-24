@@ -46,8 +46,9 @@ OPAQUE_STEPS = {
     # c131: the runners mount the CI image (scripts/ci/ci_image.sh, git and mounts only)
     # and fall back to the same checkout; the budget read starts first in the background.
     # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
-    # promisor clone (git only, no test command).
-    "pr-fast": "719e48f82c5b56708c01",
+    # promisor clone (git only, no test command). #5509: a background step syncs the
+    # test environment and imports digitalmodel and pytest only; it runs no test.
+    "pr-fast": "0447a212d0ade0d95f75",
     # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
     # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
     # P130 (#6867): the issue step runs scripts/ci/main_red_issue.py, which calls gh only.
