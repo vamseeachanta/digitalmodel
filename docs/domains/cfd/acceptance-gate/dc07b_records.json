@@ -1,0 +1,135 @@
+{
+ "source": {
+  "record": "docs/domains/cfd/runs/dc-07b-cooler-boundary/results.json",
+  "pull_request": 5882,
+  "branch": "desk/cfdcav5-feed-4",
+  "commit": "069156064f829ce342b6493162edd4ed0b90604d",
+  "note": "Trimmed copy of the heat-balance terms of the eight DC-07b runs (public data centre of Kuzay et al. 2022). The gate recomputes each balance from server_heat_w and cooler_heat_w."
+ },
+ "run_acceptance": {
+  "heat_balance_pct": 1.0,
+  "return_k": 0.1,
+  "max_drift_k": 1.5
+ },
+ "runs": [
+  {
+   "name": "cooler_balance-coarse, 4000 it",
+   "variant": "cooler_balance",
+   "grid": "coarse",
+   "cells": 163843,
+   "iterations": 4000,
+   "server_heat_w": 1999.0,
+   "cooler_heat_w": 1945.58,
+   "recorded_heat_balance_pct": -2.67234,
+   "recorded_status": "failed diagnostic",
+   "recorded_failed": [
+    "heat balance",
+    "return"
+   ]
+  },
+  {
+   "name": "cooler_balance-medium, 4000 it",
+   "variant": "cooler_balance",
+   "grid": "medium",
+   "cells": 551449,
+   "iterations": 4000,
+   "server_heat_w": 1999.0,
+   "cooler_heat_w": 1841.4,
+   "recorded_heat_balance_pct": -7.88394,
+   "recorded_status": "failed diagnostic",
+   "recorded_failed": [
+    "heat balance",
+    "return"
+   ]
+  },
+  {
+   "name": "cooler_balance-fine, 4000 it",
+   "variant": "cooler_balance",
+   "grid": "fine",
+   "cells": 1328835,
+   "iterations": 4000,
+   "server_heat_w": 1999.0,
+   "cooler_heat_w": 1406.49,
+   "recorded_heat_balance_pct": -29.6403,
+   "recorded_status": "failed diagnostic",
+   "recorded_failed": [
+    "heat balance",
+    "return",
+    "drift"
+   ]
+  },
+  {
+   "name": "cooler_balance-coarse, 8000 it",
+   "variant": "cooler_balance",
+   "grid": "coarse",
+   "cells": 163843,
+   "iterations": 8000,
+   "server_heat_w": 1999.0,
+   "cooler_heat_w": 1946.15,
+   "recorded_heat_balance_pct": -2.64382,
+   "recorded_status": "failed diagnostic",
+   "recorded_failed": [
+    "heat balance",
+    "return"
+   ]
+  },
+  {
+   "name": "cooler_balance-medium, 8000 it",
+   "variant": "cooler_balance",
+   "grid": "medium",
+   "cells": 551449,
+   "iterations": 8000,
+   "server_heat_w": 1999.0,
+   "cooler_heat_w": 1921.86,
+   "recorded_heat_balance_pct": -3.85893,
+   "recorded_status": "failed diagnostic",
+   "recorded_failed": [
+    "heat balance",
+    "return"
+   ]
+  },
+  {
+   "name": "log_load-coarse, 4000 it",
+   "variant": "log_load",
+   "grid": "coarse",
+   "cells": 163843,
+   "iterations": 4000,
+   "server_heat_w": 4432.47,
+   "cooler_heat_w": 4378.04,
+   "recorded_heat_balance_pct": -1.22798,
+   "recorded_status": "failed diagnostic",
+   "recorded_failed": [
+    "heat balance"
+   ]
+  },
+  {
+   "name": "log_load-medium, 4000 it",
+   "variant": "log_load",
+   "grid": "medium",
+   "cells": 551449,
+   "iterations": 4000,
+   "server_heat_w": 4432.47,
+   "cooler_heat_w": 4383.32,
+   "recorded_heat_balance_pct": -1.10886,
+   "recorded_status": "failed diagnostic",
+   "recorded_failed": [
+    "heat balance"
+   ]
+  },
+  {
+   "name": "log_load-fine, 4000 it",
+   "variant": "log_load",
+   "grid": "fine",
+   "cells": 1328835,
+   "iterations": 4000,
+   "server_heat_w": 4432.47,
+   "cooler_heat_w": 4211.44,
+   "recorded_heat_balance_pct": -4.98661,
+   "recorded_status": "failed diagnostic",
+   "recorded_failed": [
+    "heat balance",
+    "return"
+   ]
+  }
+ ]
+}
