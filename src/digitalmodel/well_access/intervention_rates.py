@@ -24,6 +24,7 @@ multiplier is an ENGINEERING ASSUMPTION supplied as input, never a result.
 
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 from .models import (
@@ -46,10 +47,25 @@ def expected_demand_per_well(itype: InterventionType, life_years: float) -> floa
     """NHPP integral: expected demand events for ONE well over field life.
 
     :math:`\\int_0^L \\lambda(a)\\,da` evaluated as a sum over age bands.
+
+    Raises ``ValueError`` for a non-finite or negative ``life_years`` and for a
+    non-finite band rate or bound: the integral is undefined there, and
+    ``max(0.0, nan)`` would otherwise return 0 events silently (#6020).
     """
+    life = float(life_years)
+    if not math.isfinite(life) or life < 0.0:
+        raise ValueError(
+            f"life_years must be finite and >= 0, got {life_years!r}"
+        )
+    for band in itype.age_curve:
+        values = (band.age_min_yr, band.age_max_yr, band.rate_per_well_year)
+        if not all(math.isfinite(float(v)) for v in values):
+            raise ValueError(
+                f"{itype.name!r} age band has a non-finite rate or bound: {band!r}"
+            )
     return round(
         sum(
-            band.rate_per_well_year * _years_in_band(band, life_years)
+            band.rate_per_well_year * _years_in_band(band, life)
             for band in itype.age_curve
         ),
         6,
