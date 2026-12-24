@@ -54,6 +54,7 @@ References
 """
 
 import math
+import numbers
 from enum import Enum
 from pathlib import Path
 from types import MappingProxyType
@@ -299,10 +300,28 @@ def _bilinear_cycles(
     single slope when ``s_switch`` is ``None`` (see :func:`_switch_stress`).
 
     ``stress_range`` (MPa) must be a real number or an array of them: Python
-    or NumPy int/float. Zero and negative stress give ``inf``. NaN raises
-    ValueError; None, booleans, text and other types raise TypeError (#6489).
+    or NumPy int/float, including an object-dtype array or pandas Series whose
+    elements are all such numbers and Python ints beyond int64. Zero and
+    negative stress give ``inf``. NaN raises ValueError; None, booleans, text,
+    dates, timedeltas (including np.timedelta64 and NaT) and other types
+    raise TypeError (#6489). A Python int beyond float range raises
+    OverflowError.
     """
     raw = np.asarray(stress_range)
+    if raw.dtype.kind == "O" and all(
+        isinstance(x, numbers.Real)
+        # np.timedelta64 subclasses np.signedinteger, so it passes
+        # numbers.Real; astype(float) would read 100 s as 100 MPa and NaT
+        # as -9.2e18 (N = inf).
+        and not isinstance(x, (bool, np.bool_, np.timedelta64))
+        for x in raw.flat
+    ):
+        try:
+            raw = raw.astype(float)
+        except OverflowError:
+            raise OverflowError(
+                "stress_range is too large to convert to float"
+            ) from None
     if raw.dtype.kind not in "iuf":
         raise TypeError(
             f"stress_range must be real numbers in MPa, got {type(stress_range).__name__}"
