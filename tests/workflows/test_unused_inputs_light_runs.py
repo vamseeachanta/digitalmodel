@@ -99,3 +99,23 @@ def test_light_platform_screen_result_is_the_full_result_without_sensitivity(swe
     light = module.platform_screen(settings)
     assert "sensitivity" in full and "sensitivity" not in light
     assert light == {k: v for k, v in full.items() if k != "sensitivity"}
+
+
+@pytest.mark.parametrize("cpus, expected", [
+    (4, 2),  # the 4-CPU runner: two runs overlap (#6619: 611 s one at a time, 303 s two)
+    (1, 1), (2, 1), (3, 1), (32, 16), (None, 1), (0, 1),
+])
+def test_runs_at_a_time_lets_two_overlap_on_a_four_cpu_runner(sweep, cpus, expected):
+    assert sweep.runs_at_a_time(cpus) == expected
+
+
+def test_runs_at_a_time_takes_numpy_integers(sweep):
+    np = pytest.importorskip("numpy")
+    assert sweep.runs_at_a_time(np.int32(4)) == 2
+    assert type(sweep.runs_at_a_time(np.int64(8))) is int
+
+
+@pytest.mark.parametrize("cpus", [True, False, 4.0, float("nan"), "4", -1])
+def test_runs_at_a_time_refuses_what_is_not_a_processor_count(sweep, cpus):
+    with pytest.raises((TypeError, ValueError)):
+        sweep.runs_at_a_time(cpus)
