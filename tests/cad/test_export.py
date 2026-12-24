@@ -877,3 +877,93 @@ def test_real_exact_in_binary64_exports(tmp_path, writer, case):
     if writer is write_stl:
         assert info["facets"] == 1
         assert struct.unpack("<9f", path.read_bytes()[96:132]) == (0, 0, 0, 1, 0, 0, 0, 1, 0)
+
+
+# After-merge read of #6012, point 1: a straight vertex next to the fan start.
+# 2 x 1 m rectangle with a straight vertex at (1, 0). Fan triangles by hand
+# (double areas, z of the cross product): from point 0, (0,1,2) = 1*0 - 0*2 = 0,
+# (0,2,3) = 2*1 - 0*2 = 2, (0,3,4) = 2*1 - 1*0 = 2; from point 1, 1 + 1 + 2.
+# Area 2 m^2 from every start; facets 2 when the start or the vertex after it
+# sits next to (1, 0) on the straight run, else 3.
+RECT_T = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (2.0, 0.0, 0.0), (2.0, 1.0, 0.0), (0.0, 1.0, 0.0))
+
+
+def _stl_area_and_normals(raw):
+    count = struct.unpack_from("<I", raw, 80)[0]
+    total, normals = 0.0, set()
+    for f in range(count):
+        v = [struct.unpack_from("<3f", raw, 84 + 50 * f + 12 * (j + 1)) for j in range(3)]
+        u, w = [v[1][i] - v[0][i] for i in range(3)], [v[2][i] - v[0][i] for i in range(3)]
+        total += 0.5 * (u[0] * w[1] - u[1] * w[0])
+        normals.add(struct.unpack_from("<3f", raw, 84 + 50 * f))
+    return count, total, normals
+
+
+@pytest.mark.parametrize("order, facets", [
+    ((0, 1, 2, 3, 4), 2), ((0, 1, 2, 3, 4, 0), 2), ((1, 2, 3, 4, 0), 3),
+    ((2, 3, 4, 0, 1), 2), ((3, 4, 0, 1, 2), 3), ((4, 0, 1, 2, 3), 3)])
+def test_straight_vertex_next_to_fan_start_is_exported(tmp_path, order, facets):
+    g = CadGeometry(RECT_T, (GeometryEntity("polygon", order),), M, "obj")
+    info = write_stl(g, tmp_path / "r.stl")
+    assert info == {"facets": facets, "bytes": 84 + 50 * facets, "skipped_entities": 0, "units": "m"}
+    count, total, normals = _stl_area_and_normals((tmp_path / "r.stl").read_bytes())
+    assert (count, total, normals) == (facets, 2.0, {(0.0, 0.0, 1.0)})
+    gl = write_gltf(g, tmp_path / "r")
+    assert gl["triangles"] == facets
+    # Unused points are not written: 4 vertices (48 B) + 6 indices (24 B) = 72 B,
+    # or 5 vertices (60 B) + 9 indices (36 B) = 96 B.
+    assert gl["bytes"] == {2: 72, 3: 96}[facets]
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_hexagon_with_two_straight_vertices_is_exported(tmp_path, writer):
+    """2 x 2 m square with straight vertices (1, 0) and (2, 1). From (0, 0):
+    (0,1,2) is a segment; (0,2,3) = 2*1 - 0*2 = 2, (0,3,4) = 2*2 - 1*2 = 2,
+    (0,4,5) = 2*2 - 2*0 = 4: double area 8, so 4 m^2 in 3 facets."""
+    pts = ((0.0, 0, 0), (1.0, 0, 0), (2.0, 0, 0), (2.0, 1, 0), (2.0, 2, 0), (0.0, 2, 0))
+    g = CadGeometry(pts, (GeometryEntity("polygon", (0, 1, 2, 3, 4, 5)),), M, "obj")
+    info = writer(g, tmp_path / "h")
+    assert info.get("facets", info.get("triangles")) == 3
+    if writer is write_stl:
+        assert _stl_area_and_normals((tmp_path / "h").read_bytes())[:2] == (3, 4.0)
+
+
+@pytest.mark.parametrize("dtype", ["int64", "uint8", "float32"])
+def test_numpy_rectangle_with_straight_vertex_is_exported(tmp_path, dtype):
+    np = pytest.importorskip("numpy")
+    pts = tuple(tuple(np.array(p, dtype=dtype)) for p in RECT_T)
+    order = tuple(np.array((0, 1, 2, 3, 4), dtype="int64"))
+    g = CadGeometry(pts, (GeometryEntity("polygon", order),), M, "obj")
+    assert write_stl(g, tmp_path / "r.stl")["facets"] == 2
+    assert _stl_area_and_normals((tmp_path / "r.stl").read_bytes())[1] == 2.0
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("bad", [float("nan"), None, "missing"])
+def test_straight_vertex_polygon_still_refuses_bad_coordinates(tmp_path, writer, bad):
+    pts = [list(p) for p in RECT_T]
+    if bad == "missing":
+        pts = [p[:2] for p in pts]
+        match = "three coordinates"
+    else:
+        pts[1][1] = bad  # on the straight vertex itself
+        match = "not finite" if bad is not None else "not a number"
+    g = CadGeometry(tuple(map(tuple, pts)), (GeometryEntity("polygon", (0, 1, 2, 3, 4)),), M, "obj")
+    with pytest.raises(CadExportError, match=match):
+        writer(g, tmp_path / "r")
+    assert not (tmp_path / "r").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_refuses_straight_vertex_that_float32_bends(tmp_path, writer):
+    """Exact input points (0,0), (3,5), (7, 35/3) on y = 5x/3, then (7,14), (0,14).
+    35/3 = 11 + 2/3; the float32 step in [8, 16) is 2**-20 and (2/3) * 2**20 =
+    699050.67 rounds up to 699051, so the stored y is 35/3 + 2**-20/3. Stored
+    fan triangle (0,1,2): 3 * y - 5 * 7 = 2**-20 > 0 (convex as stored), so the
+    skipped segment would have area once written: refused."""
+    from fractions import Fraction
+
+    pts = ((0, 0, 0), (3, 5, 0), (7, Fraction(35, 3), 0), (7, 14, 0), (0, 14, 0))
+    g = CadGeometry(pts, (GeometryEntity("polygon", (0, 1, 2, 3, 4)),), M, "obj")
+    with pytest.raises(CadExportError, match="not straight after float32"):
+        writer(g, tmp_path / "b")

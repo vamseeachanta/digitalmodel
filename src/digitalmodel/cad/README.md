@@ -261,7 +261,9 @@ face with zero area in the float32 coordinates written. Triangle areas,
 windings and polygon turns are computed in exact rational arithmetic, so
 binary64 cancellation cannot turn a collinear face into a surface, and any
 reflex vertex, however shallow, refuses the export in the input or as stored
-(a straight vertex is allowed). Every fan triangle must
+(a straight vertex is allowed, wherever the fan starts: a fan triangle that a
+straight vertex next to the first vertex makes a segment is not written, and
+is refused only if float32 rounding gives it area). Every fan triangle must
 face the polygon's normal, so a crossing polygon whose turns look nearly
 straight is refused too. One exact Newell normal serves the planarity, turn
 and fan tests, so translating a flat face (for example to X = 1e6 m) does not

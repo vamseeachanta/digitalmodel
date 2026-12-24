@@ -12,7 +12,10 @@ and refuses the export, however shallow; straight vertices are allowed. No weldi
 applied: winding is kept, and a triangle whose stored float32 vertices have
 zero area, in the input or as stored, refuses the export instead of being
 dropped, and so does a triangle whose stored winding is reversed. This holds
-for each fan triangle of a polygon as well as for a standalone triangle. These
+for each fan triangle of a polygon as well as for a standalone triangle, with
+one exception: in a polygon that has passed the shape checks, a fan triangle
+of exactly zero input area (a straight vertex next to the fan start) is a
+segment and is not written, provided it is a segment as stored too. These
 area and winding tests use exact rational arithmetic, so a collinear triangle
 is refused however binary64 cancellation would round it; one exact Newell
 normal serves the planarity, turn and fan tests, so translation cannot make a
@@ -374,7 +377,10 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
     in the input and in the float32 coordinates that are written
     (``stored_point``), and the same winding in both. Each fan triangle of a
     polygon must also face the polygon's Newell normal, in the input and as
-    stored, so that no two fan triangles overlap with opposite windings.
+    stored, so that no two fan triangles overlap with opposite windings. A
+    fan triangle of exactly zero input area in such a polygon (a straight
+    vertex next to the fan start) adds no area and is not written; it is
+    refused if float32 rounding gives it area.
     """
     triangles: list[tuple[int, int, int]] = []
     skipped = 0
@@ -407,6 +413,15 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
             # non-zero area as stored, and the stored winding that of the input.
             n = _cross(*(at(i) for i in tri))  # first: refuses non-finite points
             n_in = _cross(*(geometry.points[i] for i in tri))
+            if unit is not None and not any(n_in):
+                # A straight vertex next to the fan start: in a polygon that has
+                # passed the convex and planar checks this fan triangle is a
+                # segment and adds no area, so it is not written. It must stay a
+                # segment as stored, or the written fan would leave a gap.
+                if any(n):
+                    raise CadExportError("straight vertex is not straight after float32 "
+                                         "rounding; the exporter does not repair geometry")
+                continue
             if not any(n_in) or not any(n):
                 raise CadExportError("zero-area triangle; the exporter does not repair geometry")
             if not _dot(n, n_in) > 0.0:
