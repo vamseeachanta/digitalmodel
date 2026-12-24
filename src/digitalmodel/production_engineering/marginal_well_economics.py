@@ -36,6 +36,10 @@ like they lose money often still rationally stay online::
     NPV(keep)     = PV(net operating cash to economic limit) - PV(P&A at limit)
     NPV(plug now) = -P&A today + bond release today
 
+Every cash item is the operator's share: revenue at the net revenue interest,
+and opex, shut-in cost, P&A net of bond release and workover cost at the
+working interest.
+
 So a well can carry a *negative* operating margin and still beat plugging, as
 long as the deferral of the P&A cost is worth more than the losses. This module
 makes that trade explicit rather than hiding it.
@@ -136,8 +140,10 @@ class WellCosts:
             "plugging_cost_usd",
             "bond_release_usd",
         ):
-            if getattr(self, name) < 0:
-                raise ValueError(f"{name} must be >= 0")
+            value = getattr(self, name)
+            # ``value < 0`` is False for NaN, so test finiteness first (#6278).
+            if not (math.isfinite(value) and value >= 0):
+                raise ValueError(f"{name} must be finite and >= 0, got {value}")
 
 
 @dataclass(frozen=True)
@@ -195,8 +201,9 @@ class MarginalWellInput:
     royalty_fraction: float = 0.0
     severance_tax_fraction: float = 0.0
     working_interest_fraction: float = 1.0
-    """Operator's share of costs. Net revenue interest is derived as
-    ``working_interest * (1 - royalty)``."""
+    """Operator's share of costs: recurring opex, shut-in cost, plugging net
+    of bond release, and workover cost all scale by it (#6277). Net revenue
+    interest is derived as ``working_interest * (1 - royalty)``."""
 
     # --- evaluation ---------------------------------------------------------
     discount_rate_per_yr: float = 0.10
@@ -416,10 +423,15 @@ def _produce(
     return flows, None, gross_oil
 
 
+def _net_plug_cost(inp: MarginalWellInput) -> float:
+    """Operator's net P&A bill: (cost - bond release) x working interest (#6277)."""
+    gross = inp.costs.plugging_cost_usd - inp.costs.bond_release_usd
+    return gross * inp.working_interest_fraction
+
+
 def _pv_plug(inp: MarginalWellInput, month: int) -> float:
-    """PV of the net P&A cash outflow (cost less bond release) at ``month``."""
-    net_cost = inp.costs.plugging_cost_usd - inp.costs.bond_release_usd
-    return -net_cost * _discount_factor(inp.discount_rate_per_yr, month)
+    """PV of the operator's net P&A cash outflow at ``month``."""
+    return -_net_plug_cost(inp) * _discount_factor(inp.discount_rate_per_yr, month)
 
 
 # ---------------------------------------------------------------------------
@@ -456,7 +468,7 @@ def evaluate_well(inp: MarginalWellInput) -> WellEconomicsResult:
     npv_keep = pv_ops + pv_plug_deferred
 
     # --- PLUG NOW: settle today (month 0, undiscounted) ---------------------
-    npv_plug_now = -(inp.costs.plugging_cost_usd - inp.costs.bond_release_usd)
+    npv_plug_now = -_net_plug_cost(inp)
 
     # --- SHUT IN: carry the well to the horizon, then plug ------------------
     # No revenue, but idle-well cost and the annual carry keep running.
@@ -487,7 +499,7 @@ def evaluate_well(inp: MarginalWellInput) -> WellEconomicsResult:
         )
         wo_plug_month = wo_limit if wo_limit is not None else inp.max_horizon_months
         npv_workover = (
-            -wo.cost_usd
+            -wo.cost_usd * inp.working_interest_fraction
             + sum(cf.discounted_net_cash_usd for cf in wo_flows)
             + _pv_plug(inp, wo_plug_month)
         )
@@ -559,7 +571,7 @@ def _rationale(
         if limit is not None
         else f"still cash-positive at the {inp.max_horizon_months}-month horizon"
     )
-    deferral = inp.costs.plugging_cost_usd - inp.costs.bond_release_usd + pv_plug_deferred
+    deferral = _net_plug_cost(inp) + pv_plug_deferred
 
     if decision is Decision.KEEP:
         return (
