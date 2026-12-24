@@ -67,4 +67,5 @@ def test_window_averaged_fft_dc_equals_mean():
         np.full(512, 3.0), window_size=64, overlap=0.5, window_function="boxcar"
     )
     assert spec["magnitude"].iloc[0] == pytest.approx(3.0)
-    assert spec["power"].iloc[0] == pytest.approx((3.0 * 64) ** 2 / 64)
+    # PSD (#6160): |X0|**2 / (fs * N), not doubled.
+    assert spec["power"].iloc[0] == pytest.approx((3.0 * 64) ** 2 / (10.0 * 64))

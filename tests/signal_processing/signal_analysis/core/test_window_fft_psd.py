@@ -1,0 +1,101 @@
+"""window_averaged_fft power is a one-sided PSD (#6160).
+
+Each window's density is 2|X_w|^2 / (fs * sum(w^2)), with the DC bin and
+the even-window Nyquist bin not doubled, averaged over windows. This is
+``scipy.signal.welch(..., scaling='density')`` with no detrending (SciPy
+reference, ``welch`` and ``periodogram``). With a boxcar window its area
+sum(power) * df equals the mean square of the windows (Parseval).
+"""
+
+import numpy as np
+import pytest
+import scipy.signal
+
+from digitalmodel.signal_processing.signal_analysis.core.spectral import (
+    SpectralAnalyzer,
+)
+
+
+def _wfft(signal, window_size, fs, window="boxcar", overlap=0.0):
+    return SpectralAnalyzer(sampling_rate=fs).window_averaged_fft(
+        signal, window_size=window_size, overlap=overlap, window_function=window
+    )
+
+
+@pytest.mark.parametrize("window", ["hann", "boxcar", "hamming"])
+@pytest.mark.parametrize("window_size, overlap", [(64, 0.5), (63, 0.0), (64, 0.75)])
+def test_power_matches_welch_density(window, window_size, overlap):
+    rng = np.random.default_rng(6160)
+    sig = rng.standard_normal(1000)
+    fs = 25.0
+    spec = _wfft(sig, window_size, fs, window=window, overlap=overlap)
+    step = int(window_size * (1 - overlap))
+    freq, psd = scipy.signal.welch(
+        sig, fs=fs, window=window, nperseg=window_size,
+        noverlap=window_size - step, detrend=False, scaling="density",
+    )
+    assert spec["frequency"].to_numpy() == pytest.approx(freq, rel=1e-12, abs=0)
+    assert spec["power"].to_numpy() == pytest.approx(psd, rel=1e-10, abs=0)
+
+
+def test_boxcar_tone_hand_values():
+    # N = fs = 32, A = 3 on bin 4: |X[4]| = N*A/2 = 48, df = 1 Hz.
+    # Density 2*48**2 / (32*32) = 4.5 = A**2/2 per Hz; the old 2|X|^2/N
+    # gave 144.
+    k = np.arange(64)
+    spec = _wfft(3 * np.sin(2 * np.pi * 4 * k / 32), 32, fs=32)
+    assert spec["power"].iloc[4] == pytest.approx(4.5, rel=1e-12, abs=0)
+    assert spec["power"].sum() * 1.0 == pytest.approx(4.5, rel=1e-12, abs=0)
+
+
+def test_hann_area_equals_mean_square():
+    # Periodic Hann, N = fs = 256, A = 4 on bin 16: densities 4/3, 16/3,
+    # 4/3 at bins 15..17 (sum(w^2) = 3N/8 = 96), area 8 = A**2/2.
+    k = np.arange(1024)
+    sig = 4 * np.sin(2 * np.pi * 16 * k / 256)
+    spec = _wfft(sig, 256, fs=256, window="hann")
+    assert spec["power"].iloc[15:18].to_numpy() == pytest.approx(
+        [4 / 3, 16 / 3, 4 / 3], rel=1e-9, abs=0
+    )
+    assert spec["power"].sum() * 1.0 == pytest.approx(8.0, rel=1e-12, abs=0)
+
+
+def test_dc_and_nyquist_not_doubled():
+    # Constant 3, N = 64, fs = 10: |X0| = 192, density 192**2/(10*64) = 57.6,
+    # and 57.6 * df (10/64) = 9 = mean square.
+    spec = _wfft(np.full(512, 3.0), 64, fs=10.0, overlap=0.5)
+    assert spec["power"].iloc[0] == pytest.approx(57.6, rel=1e-12, abs=0)
+    # 3*(-1)**n, N = 16, fs = 8: |X8| = 48, density 48**2/(8*16) = 18.
+    alt = _wfft(3.0 * (-1.0) ** np.arange(64), 16, fs=8.0)
+    assert alt["power"].iloc[-1] == pytest.approx(18.0, rel=1e-12, abs=0)
+
+
+def test_power_scales_inversely_with_sampling_rate():
+    sig = np.sin(2 * np.pi * np.arange(512) / 16)
+    low = _wfft(sig, 64, fs=10.0)
+    high = _wfft(sig, 64, fs=20.0)
+    assert high["power"].to_numpy() == pytest.approx(
+        low["power"].to_numpy() / 2, rel=1e-12, abs=1e-300
+    )
+
+
+def test_numpy_integer_inputs_match_float():
+    sig = (3 * (-1) ** np.arange(64)).astype(np.int32)
+    ref = _wfft(sig.astype(float), 16, fs=8.0, window="hann")
+    out = _wfft(sig, np.int32(16), fs=np.int32(8), window="hann")
+    assert out["power"].to_numpy() == pytest.approx(
+        ref["power"].to_numpy(), rel=1e-12, abs=0
+    )
+    # Hann sum(w) = 8, sum(w^2) = 6: |X8| = 24, density 24**2/(8*6) = 12.
+    assert out["power"].iloc[-1] == pytest.approx(12.0, rel=1e-12, abs=0)
+
+
+def test_nan_sample_and_all_nan_signal():
+    sig = np.sin(np.arange(128.0))
+    sig[5] = np.nan
+    spec = _wfft(sig, 32, fs=4.0)
+    assert np.isnan(spec["power"]).all()
+    assert np.isfinite(spec["frequency"]).all()
+    missing = _wfft(np.full(128, np.nan), 32, fs=4.0)
+    assert len(missing) == 17
+    assert np.isnan(missing["power"]).all()

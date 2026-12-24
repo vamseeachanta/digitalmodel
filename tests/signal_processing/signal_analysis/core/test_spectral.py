@@ -289,9 +289,9 @@ class TestWindowAveragedFFT:
     @pytest.mark.parametrize(
         "overlap, amplitudes, expected_magnitude, expected_power",
         [
-            (0.0, (3, 3), 3, 144),
-            (0.5, (3, 3), 3, 144),
-            (0.0, (1, 7), 5, 400),
+            (0.0, (3, 3), 3, 4.5),
+            (0.5, (3, 3), 3, 4.5),
+            (0.0, (1, 7), 5, 12.5),
         ],
         ids=["nonoverlap", "half-overlap", "unequal-amplitudes"],
     )
@@ -305,17 +305,18 @@ class TestWindowAveragedFFT:
         multiple of N, when the sum is N. Expanding
         x[n]=A*sin(2*pi*k*n/N) into exponentials therefore gives
         X[k]=N*A/(2*i) for an interior bin k. Thus magnitude
-        2*abs(X[k])/N=A and positive-bin power 2*abs(X[k])**2/N
-        =N*A*A/2; every other interior bin is zero.
+        2*abs(X[k])/N=A and positive-bin power (one-sided PSD, #6160)
+        2*abs(X[k])**2/(fs*N)=A*A/2 per Hz when fs=N; every other
+        interior bin is zero.
 
         Synthetic controls N=fs=32 and k=4 give four complete cycles
         per block and a 4 Hz tone. Half overlap starts at sample 16,
         two full cycles later, so the equal-amplitude record yields
         three identical windows; non-overlap yields two. With A=3,
-        magnitude=3 and power=32*9/2=144. Unequal non-overlapping
+        magnitude=3 and power=9/2=4.5. Unequal non-overlapping
         blocks A=1,7 have mean(A**2)=(1+49)/2=25, so averaging
         squared FFT coefficients gives magnitude=sqrt(25)=5 and
-        power=32*25/2=400, rather than the mean amplitude 4.
+        power=25/2=12.5, rather than the mean amplitude 4.
 
         Only interior bins are compared, avoiding DC/Nyquist scaling.
         Absolute tolerance 1e-10, with zero relative tolerance, allows

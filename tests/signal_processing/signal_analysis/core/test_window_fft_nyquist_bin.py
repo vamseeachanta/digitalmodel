@@ -38,7 +38,8 @@ def test_alternating_record_energy_is_at_nyquist(dtype):
     spec = _wfft(sig, n)
     assert spec["frequency"].iloc[-1] == pytest.approx(4.0)  # +fs/2
     assert spec["magnitude"].iloc[-1] == pytest.approx(3.0, rel=1e-12, abs=0)
-    assert spec["power"].iloc[-1] == pytest.approx(9.0 * n, rel=1e-12, abs=0)
+    # PSD (#6160): |X| = 3n = 48, 48**2 / (fs * n) = 2304 / 128 = 18.
+    assert spec["power"].iloc[-1] == pytest.approx(18.0, rel=1e-12, abs=0)
     assert spec["magnitude"].iloc[1:-1].to_numpy() == pytest.approx(
         np.zeros(n // 2 - 1), rel=0, abs=1e-9
     )
@@ -51,7 +52,8 @@ def test_parseval_holds_with_nyquist_and_interior_tone():
     sig = (-1.0) ** k + 4 * np.sin(2 * np.pi * 5 * k / n)
     spec = _wfft(sig, n, fs=float(n))
     assert np.mean(sig**2) == pytest.approx(9.0, rel=1e-12, abs=0)
-    assert spec["power"].sum() / n == pytest.approx(9.0, rel=1e-12, abs=0)
+    # PSD area sum(power) * df, df = fs / n = 1 Hz (#6160).
+    assert spec["power"].sum() * 1.0 == pytest.approx(9.0, rel=1e-12, abs=0)
     assert spec["magnitude"].iloc[5] == pytest.approx(4.0, rel=1e-12, abs=0)
 
 
@@ -76,14 +78,15 @@ def test_nan_sample_propagates_into_nyquist_row():
 def test_default_hann_window_reads_amplitude_times_window_mean_at_nyquist():
     # Periodic Hann, N = 16: sum(w) = 8. At fs/2 the signs of 3*(-1)**n and
     # the DFT kernel cancel, so |X| = 3*8 = 24: magnitude 24/16 = 1.5 and
-    # power 24**2/16 = 36. Boxcar (sum 16) gives 48/16 = 3 and 48**2/16 = 144.
+    # PSD 24**2/(fs sum(w^2)) = 576/(8*6) = 12 (#6160). Boxcar (sum 16)
+    # gives 48/16 = 3 and 48**2/(8*16) = 18.
     analyzer = SpectralAnalyzer(sampling_rate=8.0)
     record = 3.0 * (-1.0) ** np.arange(64)
     default = analyzer.window_averaged_fft(record, window_size=16, overlap=0.0)
     boxcar = analyzer.window_averaged_fft(
         record, window_size=16, overlap=0.0, window_function="boxcar"
     )
-    for spec, magnitude, power in ((default, 1.5, 36.0), (boxcar, 3.0, 144.0)):
+    for spec, magnitude, power in ((default, 1.5, 12.0), (boxcar, 3.0, 18.0)):
         row = spec.iloc[-1]
         assert row["frequency"] == pytest.approx(4.0)
         assert row["magnitude"] == pytest.approx(magnitude, rel=1e-12)
