@@ -196,6 +196,8 @@ def skin_friction_clay(
     undrained_shear_strength_kpa: float,
     effective_overburden_kpa: float,
     validate: bool = False,
+    *,
+    alpha: float | None = None,
 ) -> SkinFrictionClayResult:
     """Alpha method for unit skin friction in clay per API RP 2GEO Sec. 8.1.3.
 
@@ -207,13 +209,18 @@ def skin_friction_clay(
         undrained_shear_strength_kpa: Undrained shear strength Su (kPa).
         effective_overburden_kpa: Effective vertical overburden stress (kPa).
         validate: If True, raise ValueError if inputs are outside the typical ranges.
+        alpha: Optional adhesion factor, a finite real in (0, 1]. When given,
+            f = alpha * Su and Eq. 17/18 are not used (for example alpha = 1,
+            adhesion equal to cohesion, in textbook examples); the result's
+            ``standard`` then says so. None (default) uses Eq. 17/18.
 
     Returns:
         SkinFrictionClayResult with unit friction and alpha factor.
 
     Raises:
         ValueError: If Su is not finite and >= 0, if sigma_v' is not finite
-            and > 0, or if validate=True and inputs are out of typical range.
+            and > 0, if alpha is given and is not a finite real in (0, 1],
+            or if validate=True and inputs are out of typical range.
             Su = 0 returns f = 0 only with validate=False; the project's
             screen starts at 10 kPa.
     """
@@ -221,6 +228,12 @@ def skin_friction_clay(
     sigma_v = _finite("effective_overburden_kpa", effective_overburden_kpa)
     if validate:
         validate_pile_inputs(su_kpa=su, sigma_v_kpa=sigma_v)
+    if alpha is not None:
+        alpha = _finite("alpha", alpha)
+        if alpha > 1.0:
+            raise ValueError(f"alpha must be at most 1.0, got {alpha!r}")
+        return SkinFrictionClayResult(unit_friction_kpa=alpha * su, alpha=alpha,
+                                      standard="user-supplied alpha (not API RP 2GEO Eq. 17/18)")
     if su == 0.0:
         # f = alpha su gives f = 0 at su = 0. Alpha = 1.0 is the limiting
         # convention (alpha -> cap as psi -> 0), not a value the standard states.
