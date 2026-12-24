@@ -311,8 +311,8 @@ client (<code>requests</code>, <code>httpx</code>, <code>aiohttp</code>, <code>s
 <code>http.client</code> or <code>urllib.request</code>); mocked calls are not
 distinguished. <strong>offline</strong>: neither. The root and OrcaFlex conftest files are
 offline by the same trace. Subdirectory tests, imports loaded by name at run time and
-third-party packages are not traced. Test file counts: 103 files; 61 offline,
-42 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
+third-party packages are not traced. Test file counts: 106 files; 62 offline,
+44 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
 <table>
   <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
   <tr><th>Test file</th><th>Dependency status</th></tr>
@@ -325,6 +325,7 @@ third-party packages are not traced. Test file counts: 103 files; 61 offline,
   <tr data-test-file="test_corpus_inventory.py" data-test-status="offline"><td><code>test_corpus_inventory.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_cumulative_histogram_bins_4349.py" data-test-status="interface-dependent"><td><code>test_cumulative_histogram_bins_4349.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_duplicate_inventory.py" data-test-status="offline"><td><code>test_duplicate_inventory.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_dynamics_evidence_2520.py" data-test-status="interface-dependent"><td><code>test_dynamics_evidence_2520.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_dynamics_progress.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_dynamics_progress.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
   <tr data-test-file="test_environment_defaults_vs_orcfxapi.py" data-test-status="offline"><td><code>test_environment_defaults_vs_orcfxapi.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_examples_downloader.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_examples_downloader.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
@@ -332,6 +333,7 @@ third-party packages are not traced. Test file counts: 103 files; 61 offline,
   <tr data-test-file="test_fea_model_axial_bar_cantilever_2674.py" data-test-status="offline"><td><code>test_fea_model_axial_bar_cantilever_2674.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_fea_model_inactive_controls_2132.py" data-test-status="offline"><td><code>test_fea_model_inactive_controls_2132.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_fixed_bottom_workflow.py" data-test-status="offline"><td><code>test_fixed_bottom_workflow.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_gate_checks_2520.py" data-test-status="interface-dependent"><td><code>test_gate_checks_2520.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_generator_paths.py" data-test-status="offline"><td><code>test_generator_paths.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_goal_seek_examples.py" data-test-status="offline"><td><code>test_goal_seek_examples.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_hybrid_templates.py" data-test-status="interface-dependent"><td><code>test_hybrid_templates.py</code></td><td>interface-dependent</td></tr>
@@ -394,6 +396,7 @@ third-party packages are not traced. Test file counts: 103 files; 61 offline,
   <tr data-test-file="test_slay_layout.py" data-test-status="offline"><td><code>test_slay_layout.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_layout_campaign.py" data-test-status="offline"><td><code>test_slay_layout_campaign.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_layout_reader.py" data-test-status="offline"><td><code>test_slay_layout_reader.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_layout_report.py" data-test-status="offline"><td><code>test_slay_layout_report.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_layout_svg.py" data-test-status="interface-dependent"><td><code>test_slay_layout_svg.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_slay_load_form.py" data-test-status="interface-dependent"><td><code>test_slay_load_form.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_slay_native_readback.py" data-test-status="offline"><td><code>test_slay_native_readback.py</code></td><td>offline</td></tr>
