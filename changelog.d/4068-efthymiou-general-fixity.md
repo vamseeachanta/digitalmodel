@@ -1,0 +1,1 @@
+- fatigue: `efthymiou_ty_axial(chord_ends="general", fixity=C)` adds the DNV-RP-C203 App. B general chord-end fixity Eqns 5, 6a and 7a (checked against the public October 2011 text). Fixed and pinned results are unchanged; pinned equals C = 0.5 (#4068).
