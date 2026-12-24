@@ -26,7 +26,7 @@ COVERAGE = {
     "pile_axial": "piles.skin_friction_clay / skin_friction_sand / axial_capacity",
     "pile_group": None,
     "retaining_wall": None,
-    "seepage": None,
+    "seepage": "slope_stability.run_seepage (external solver)",
     "shallow_bearing": "mudmat.mudmat_bearing_capacity",
     "shallow_settlement": None,
     "slope_stability": "slope_stability.analyze_profile (external solver)",
@@ -60,11 +60,15 @@ def _clay_shaft_kn(top_ft, thickness_ft, su_psf, sigma_top_psf, gamma_pcf, slice
     return total
 
 
-def _required_d2_ft() -> float:
+def _required_d2_ft(target_kn: float = 80 * TON_KN) -> float:
     # FHWA NHI-06-089 Ex. 9-3: 40 tons x SF 2 by shaft friction only, 1 ft square pile.
-    target = 80 * TON_KN
+    target = float(target_kn)
+    if not math.isfinite(target) or target <= 0:
+        raise ValueError(f"target must be positive and finite, got {target_kn!r}")
     upper = _clay_shaft_kn(0, 10, 500, 0, 120)
     lo, hi = 0.0, 500.0
+    if upper + _clay_shaft_kn(10, hi, 1100, 1200, 130) < target:
+        raise ValueError(f"target {target:.1f} kN not reached within {hi:.0f} ft")
     for _ in range(60):
         mid = 0.5 * (lo + hi)
         if upper + _clay_shaft_kn(10, mid, 1100, 1200, 130) < target:
@@ -74,6 +78,9 @@ def _required_d2_ft() -> float:
     return 0.5 * (lo + hi)
 
 
+# Benchmark family of each scripted ID; an item from another family is not ours.
+FAMILIES = {"GT-001": "gt_cited.fhwa_ex_8_1", "GT-002": "gt_cited.fhwa_ex_8_1",
+            "GT-016": "gt_cited.fhwa_ex_9_3", "GT-017": "gt_cited.fhwa_ex_9_3"}
 CASES = {
     "GT-001": lambda: _strip_footing(125.0),
     "GT-002": lambda: _strip_footing(125.0 - 62.4),
@@ -82,15 +89,17 @@ CASES = {
 }
 # Cause of a known miss, from the scripted run; reviewed by hand.
 CAUSES = {
-    "GT-001": "wrong formula: Hansen factors and depth factors; given Nc, Nq, Ngamma cannot be passed",
-    "GT-002": "wrong formula as GT-001, and missing input: one unit weight for overburden and base",
+    "GT-001": ("different method: Brinch Hansen factors and depth factors;"
+               " given Nc, Nq, Ngamma cannot be passed"),
+    "GT-002": ("different method as GT-001, and missing input:"
+               " one unit weight for overburden and base"),
     "GT-016": "wrong default: API alpha fixed; adhesion = cohesion (alpha = 1) cannot be set",
     "GT-017": "wrong default: API alpha fixed; adhesion = cohesion (alpha = 1) cannot be set",
 }
 
 
 def load_items(path: str | Path) -> list[dict]:
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    lines = Path(path).read_text(encoding="utf-8-sig").splitlines()
     return [json.loads(line) for line in lines if line.strip()]
 
 
@@ -106,7 +115,10 @@ def _norm(text) -> str:
 
 
 def grade(item: dict, answers: dict | None) -> tuple[bool, list[dict]]:
-    """Benchmark rule; a missing, Boolean, non-numeric or non-finite answer fails."""
+    """Benchmark rule; a missing, Boolean, non-numeric or non-finite answer fails.
+
+    An item with no answers fails (the benchmark would pass it vacuously).
+    """
     detail = []
     for a in item["answers"]:
         given = (answers or {}).get(a["name"])
@@ -117,7 +129,7 @@ def grade(item: dict, answers: dict | None) -> tuple[bool, list[dict]]:
             g = _number(given)
             ok = g is not None and abs(g - ref) <= abs(ref) * a["tolerance_pct"] / 100.0
         detail.append({"name": a["name"], "ref": ref, "given": given, "pass": ok})
-    return all(d["pass"] for d in detail), detail
+    return bool(detail) and all(d["pass"] for d in detail), detail
 
 
 def evaluate(items: list[dict]) -> dict:
@@ -125,22 +137,41 @@ def evaluate(items: list[dict]) -> dict:
     by_method = {}
     misses = []
     for item in items:
+        absent = [key for key in ("method", "problem_id") if key not in item]
+        if absent:
+            misses.append({"problem_id": item.get("problem_id"), "method": item.get("method"),
+                           "cause": f"malformed item: missing {', '.join(absent)}"})
+            continue
         stats = by_method.setdefault(item["method"], {"items": 0, "scripted": 0, "passed": 0})
         stats["items"] += 1
         pid = item["problem_id"]
-        if pid not in CASES:
-            tool = COVERAGE.get(item["method"])
-            cause = "not scripted" if tool else "missing tool"
+        family = item.get("family", FAMILIES.get(pid))
+        if pid not in CASES or family != FAMILIES.get(pid):
+            if item["method"] not in COVERAGE:
+                cause = f"unknown method: {item['method']}"
+            else:
+                cause = "not scripted" if COVERAGE[item["method"]] else "missing tool"
             misses.append({"problem_id": pid, "method": item["method"], "cause": cause})
             continue
         stats["scripted"] += 1
         try:
-            ok, detail = grade(item, CASES[pid]())
+            result = CASES[pid]()
         except (ValueError, ZeroDivisionError) as error:
-            ok, detail = False, []
-            cause = f"error: {error}"
+            ok, detail, cause = False, [], f"error: {error}"
         else:
-            cause = CAUSES.get(pid, "unexplained miss")
+            try:
+                ok, detail = grade(item, result)
+            except (KeyError, TypeError) as error:
+                ok, detail = False, []
+                cause = f"malformed item: {type(error).__name__} {error}"
+            else:
+                lost = [d["name"] for d in detail if d["given"] is None]
+                if not detail:
+                    cause = "malformed item: no answers"
+                elif lost:
+                    cause = f"missing quantity: {', '.join(lost)}"
+                else:
+                    cause = CAUSES.get(pid, "unexplained miss")
         if ok:
             stats["passed"] += 1
         else:
