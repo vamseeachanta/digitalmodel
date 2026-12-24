@@ -265,3 +265,19 @@ def test_stiffness_table_refuses_a_case_that_already_has_scour():
 
     with pytest.raises(ValueError, match="unscoured"):
         head_stiffness_vs_scour(LOCAL, (0.5,), head_force_kn=STIFF_FORCE_KN)
+
+
+def test_benchmark_records_that_no_moment_is_published_for_the_scour_cases():
+    moment = DATA["moment_profile_published"]
+    assert moment["scour_cases"] is False
+    assert moment["validation_case_only"]["figure"] == "4b"
+    assert moment["validation_case_only"]["head_load_kn"] == pytest.approx(272.16)
+
+
+def test_docs_limits_match_the_merged_scope():
+    page = (Path(__file__).resolve().parents[2]
+            / "docs/domains/geotechnical/monopile-scour-lateral.md").read_text()
+    limits = page.split("## Limits", 1)[1]
+    assert "step 5) remain open" not in limits
+    assert "head_stiffness_vs_scour" in limits
+    assert "Fig. 4b" in limits

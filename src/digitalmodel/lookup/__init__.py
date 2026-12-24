@@ -7,8 +7,9 @@ and says when a point is outside the grid or across a flag boundary.
 variation a reader should see next to a single value. :func:`check` runs
 declared invariants and names the cells that break them.
 
-The worked example is :mod:`digitalmodel.lookup.f101` (DNV-RP-F101 Part A
-single longitudinal defect).
+The worked examples are :mod:`digitalmodel.lookup.f101` (DNV-RP-F101 Part A
+single longitudinal defect) and :mod:`digitalmodel.lookup.f101_collapse`
+(DNV-ST-F101 system collapse, propagation buckling and combined loading).
 """
 
 from digitalmodel.lookup.invariants import (
