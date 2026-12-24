@@ -22,6 +22,8 @@ import math
 from dataclasses import dataclass
 from enum import Enum
 
+from digitalmodel.common import validate as _v
+
 
 class HobbsMode(Enum):
     """Hobbs (1984) lateral post-buckling mode shapes.
@@ -105,9 +107,7 @@ class PipeSection:
             "submerged_weight_N_m",
             "thermal_expansion_per_K",
         ):
-            value = getattr(self, name)
-            if not math.isfinite(value) or value <= 0.0:
-                raise ValueError(f"{name} must be finite and positive, got {value!r}")
+            _v.positive(name, getattr(self, name))
 
     @classmethod
     def from_dimensions(
@@ -120,10 +120,8 @@ class PipeSection:
         thermal_expansion_per_K: float = 1.17e-5,
     ) -> PipeSection:
         """Build from the steel annulus: A = pi/4 (D^2 - d^2), I = pi/64 (D^4 - d^4)."""
-        if not math.isfinite(od_m) or od_m <= 0.0:
-            raise ValueError("od_m must be finite and positive")
-        if not math.isfinite(wt_m) or wt_m <= 0.0:
-            raise ValueError("wt_m must be finite and positive")
+        od_m = _v.positive("od_m", od_m)
+        wt_m = _v.positive("wt_m", wt_m)
         if 2.0 * wt_m >= od_m:
             raise ValueError("wt_m must be less than half of od_m")
         id_m = od_m - 2.0 * wt_m
@@ -148,8 +146,7 @@ class PipeSection:
 
     def fully_restrained_thermal_force(self, temperature_rise_K: float) -> float:
         """Compressive force E*A*alpha*dT in a fully-restrained line [N]."""
-        if not math.isfinite(temperature_rise_K) or temperature_rise_K < 0.0:
-            raise ValueError("temperature_rise_K must be finite and non-negative")
+        temperature_rise_K = _v.non_negative("temperature_rise_K", temperature_rise_K)
         return self.EA * self.thermal_expansion_per_K * temperature_rise_K
 
 

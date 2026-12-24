@@ -151,10 +151,14 @@ class RainflowCounter:
                 'statistics': {}
             }
         
-        # Apply gate filter
-        max_range = np.max(ranges) if len(ranges) > 0 else 0
-        filtered_mask = self.apply_gate_filter(ranges, max_range) if self.gate_value > 0 else ranges
-        
+        # Apply gate filter to the ranges and their counts
+        if self.gate_value > 0:
+            kept = np.isin(ranges, self.apply_gate_filter(ranges, np.max(ranges)))
+            ranges, counts = ranges[kept], counts[kept]
+            if len(ranges) == 0:
+                logger.warning(f"Gate filter removed every cycle in {label}")
+                return {'label': label, 'ranges': ranges, 'counts': counts, 'statistics': {}}
+
         # Calculate statistics
         statistics = {
             'total_cycles': float(np.sum(counts)),

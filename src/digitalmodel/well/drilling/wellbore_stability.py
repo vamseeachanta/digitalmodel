@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import operator
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
@@ -193,6 +194,19 @@ def _bound(pressure, status):
     }
 
 
+def _sample_count(value, name: str, minimum: int) -> int:
+    """Return an integral count (Python or NumPy int) as int; refuse bool."""
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} must be an integer >= {minimum}")
+    try:
+        count = operator.index(value)
+    except TypeError:
+        raise ValueError(f"{name} must be an integer >= {minimum}") from None
+    if count < minimum:
+        raise ValueError(f"{name} must be an integer >= {minimum}")
+    return count
+
+
 def pressure_bounds(
     case: StabilityInput,
     *,
@@ -219,10 +233,8 @@ def pressure_bounds(
         or not 0 <= allowed_breakout_width_deg <= 60
     ):
         raise ValueError("allowed breakout width must be in [0, 60] degrees")
-    if not isinstance(angular_samples, int) or angular_samples < 36:
-        raise ValueError("angular_samples must be an integer >= 36")
-    if not isinstance(pressure_samples, int) or pressure_samples < 17:
-        raise ValueError("pressure_samples must be an integer >= 17")
+    angular_samples = _sample_count(angular_samples, "angular_samples", 36)
+    pressure_samples = _sample_count(pressure_samples, "pressure_samples", 17)
     theta = np.arange(angular_samples) * 180 / angular_samples
     hoop0, axial, shear = _wall_terms(case, theta)
     ts = case.tensile_strength_psi
