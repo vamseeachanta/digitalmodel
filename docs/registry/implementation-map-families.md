@@ -19,6 +19,7 @@ Membership establishes neither numerical correctness nor design suitability.
 | 6 | 2026-12-23 | `gumbel_quantile` now refuses a `p` outside (0, 1) (#6211), so its body digest and the `drilling_riser/postprocess/extremes.py` file digest were refreshed and `gumbel_fit` moved from line 117 to 122. No member was added or removed. |
 | 7 | 2026-12-23 | `assess_liquefaction` now refuses a non-finite `N1_60cs` (#6299), so its body digest and the `geotechnical/liquefaction.py` file digest were refreshed. Member lines are unchanged and no member was added or removed. |
 | 8 | 2026-12-24 | Added the riser database family at `8a8a29a81` (#6725), covering its four method families, and rejected `get_buoyancy_tension_factor` as an on-bottom stability candidate. |
+| 9 | 2026-12-24 | `run_reel_lay` now adds the reeling-cycle ECA inputs on request (#5870), so its body digest, the `pipelay/workflow.py` file digest and five member lines were refreshed. No member was added or removed. |
 
 ## Scope and method
 

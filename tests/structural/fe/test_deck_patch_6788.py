@@ -178,3 +178,97 @@ def test_girder_planes_exact_when_float_sum_rounds():
     mesh = build_mesh(_patch(girder_x=(0.2, 0.9), girder_h=200.0, girder_t=12.0), per_bay=2)
     xs = {mesh.nodes[n, 0] for e in mesh.elements[-mesh.n_girder:] for n in e}
     assert xs == {0.2, 0.9}
+
+
+# Pedestal shell on the plate, load at its top (#6808).
+_LOAD = (5.0e3, -3.0e3, -2.0e5, 4.0e7, -6.0e7, 1.5e7)   # N and N*mm
+
+
+def _pedestal(**kw):
+    return _patch(pedestal=(250.0, 250.0, 120.0, 300.0, 15.0), pedestal_load=_LOAD, **kw)
+
+
+def test_pedestal_base_ring_is_plate_nodes_on_circle():
+    # 125 mm elements; grid lines at 250 +- 100 give a 2 x 2 element square,
+    # 8 edges -> 16 ring nodes; height 300 mm -> 3 rows -> 8 * 3 = 24 elements.
+    mesh = build_mesh(_pedestal(), per_bay=4)
+    ped = mesh.elements[len(mesh.elements) - mesh.n_pedestal:]
+    plate = {n for e in mesh.elements[:mesh.n_plate] for n in e}
+    base = {n for e in ped for n in e if mesh.nodes[n, 2] == 0.0}
+    assert mesh.n_pedestal == 24 and len(base) == 16 and base <= plate
+    radius = np.hypot(*(mesh.nodes[sorted(base), :2] - 250.0).T)
+    assert np.allclose(radius, 120.0, rtol=0, atol=1e-9)
+    webs = {n for e in mesh.elements[mesh.n_plate:-mesh.n_pedestal] for n in e}
+    assert all(mesh.nodes[n, 1] in (500.0,) for n in webs)   # stiffener plane exact
+
+
+def _loads(nodes, forces):
+    pts = np.array([nodes[n] for n in forces]) - (250.0, 250.0, 300.0)
+    f = np.array(list(forces.values()))
+    return np.concatenate([f.sum(axis=0), np.cross(pts, f).sum(axis=0)])
+
+
+def test_pedestal_decks_identical_and_load_totals(tmp_path):
+    patch = _pedestal(girder_x=(600.0,), girder_h=400.0, girder_t=12.0)
+    mesh = build_mesh(patch, per_bay=4)
+    text = write_apdl(patch, mesh)
+    an, ae, _ = _apdl(text)
+    inp = write_calculix(patch, mesh, tmp_path / "p.inp").read_text()
+    cn, ce, _ = _inp(inp)
+    assert an == cn and ae == ce and len(ae) == len(mesh.elements)
+    top = {n + 1 for n in mesh.nodal_f}
+    assert all(an[n][2] == 300.0 for n in top)
+    af, cf, sets = {}, {}, {}
+    for line in text.splitlines():
+        p = line.split(",")
+        if p[0] == "F" and int(p[1]) in top:
+            af.setdefault(int(p[1]), [0.0] * 3)["XYZ".index(p[2][1])] += float(p[3])
+    block = ""
+    for line in inp.split("*END STEP")[0].splitlines():
+        if line.startswith("*"):
+            block, name = line.split(",")[0].upper(), line.split("=")[-1].strip()
+            continue
+        p = [v.strip() for v in line.split(",")]
+        if block == "*NSET":
+            sets[name] = [int(v) for v in p]
+        elif block == "*CLOAD" and p[0].startswith("PED"):
+            (n,) = sets[p[0]]
+            cf.setdefault(n, [0.0] * 3)[int(p[1]) - 1] += float(p[2])
+    for forces in (af, cf):
+        assert set(forces) == top
+        np.testing.assert_allclose(_loads(an, forces), _LOAD, rtol=1e-3)
+    assert "SECTYPE,4,SHELL" in text and "ELSET=PEDESTAL" in inp
+
+
+@pytest.mark.parametrize("kw", [
+    dict(pedestal=(250.0, 250.0, math.nan, 300.0, 15.0)),
+    dict(pedestal=(250.0, 250.0, True, 300.0, 15.0)),
+    dict(pedestal=(250.0, 250.0, None, 300.0, 15.0)),
+    dict(pedestal=(250.0, 250.0, 120 + 1j, 300.0, 15.0)),
+    dict(pedestal=(250.0, 250.0, "120", 300.0, 15.0)),
+    dict(pedestal=(250.0, 250.0, np.timedelta64(1, "s"), 300.0, 15.0)),
+    dict(pedestal=np.ma.masked_array([250.0, 250.0, 120.0, 300.0, 15.0], mask=[0, 0, 1, 0, 0])),
+    dict(pedestal=(250.0, 250.0, 120.0, 300.0)),
+    dict(pedestal=(250.0, 250.0, -120.0, 300.0, 15.0)),
+    dict(pedestal=(250.0, 250.0, 120.0, 0.0, 15.0)),
+    dict(pedestal=(250.0, 250.0, 120.0, 300.0, np.bool_(True))),
+    dict(pedestal=(250.0, 400.0, 120.0, 300.0, 15.0)),     # reaches the stiffener
+    dict(pedestal=(100.0, 250.0, 120.0, 300.0, 15.0)),     # reaches edge x0
+    dict(pedestal=(500.0, 250.0, 120.0, 300.0, 15.0), girder_x=(600.0,),
+         girder_h=400.0, girder_t=12.0),                   # reaches the girder
+    dict(pedestal_load=_LOAD),
+    dict(pedestal=(250.0, 250.0, 120.0, 300.0, 15.0), pedestal_load=(0.0,) * 5),
+    dict(pedestal=(250.0, 250.0, 120.0, 300.0, 15.0), pedestal_load=(math.nan,) * 6),
+    dict(pedestal=(250.0, 250.0, 120.0, 300.0, 15.0), pedestal_load=(False,) * 6),
+])
+def test_refuses_bad_pedestal(kw):
+    with pytest.raises(ValueError):
+        _patch(**kw)
+
+
+def test_pedestal_accepts_numpy_integers_and_no_load():
+    patch = _patch(pedestal=np.array([250, 250, 120, 300, 15], dtype=np.int32))
+    assert patch.pedestal == (250.0, 250.0, 120.0, 300.0, 15.0)
+    assert patch.pedestal_load == (0.0,) * 6
+    mesh = build_mesh(patch, per_bay=2)
+    assert mesh.n_pedestal > 0 and not any(any(v) for v in mesh.nodal_f.values())
