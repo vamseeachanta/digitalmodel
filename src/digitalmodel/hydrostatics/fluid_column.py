@@ -32,7 +32,7 @@ from __future__ import annotations
 from typing import Union
 
 from digitalmodel.common.units import PA_PER_PSI
-from digitalmodel.common.validate import non_negative_values
+from digitalmodel.common.validate import finite_values, non_negative_values
 
 __all__ = [
     "G_STANDARD",
@@ -161,5 +161,18 @@ def seabed_pressure(
     -------
     float or np.ndarray
         Seabed (bottom) pressure in pascals (Pa).
+
+    Raises
+    ------
+    ValueError
+        If ``surface_pressure`` is not finite (NaN or infinity), is complex
+        (including a complex element in an object array), holds a nested
+        array or record in an object array, is a structured (record) array,
+        or cannot be converted to float (such as
+        ``"abc"`` or ``None``); a negative gauge value is allowed.
+    TypeError
+        If ``surface_pressure`` converts to float but cannot be added to the
+        column pressure, such as numeric text (``"100"``).
     """
+    finite_values("surface_pressure", surface_pressure)
     return surface_pressure + hydrostatic_pressure(density, height, gravity)
