@@ -165,6 +165,82 @@
    "normal": 9887,
    "high": 7845
   },
+  "max_reference_util_where_module_passes_at": {
+   "low": {
+    "value": 1.3098746861679362,
+    "module_util": 0.998764203905272,
+    "inputs": {
+     "D_t": 12.24744871391589,
+     "p_e_mpa": 2.5,
+     "m_knm": 400.0,
+     "s_kn": -6000.0,
+     "smys_mpa": 358.0
+    }
+   },
+   "normal": {
+    "value": 1.3317532434848438,
+    "module_util": 0.999469756377914,
+    "inputs": {
+     "D_t": 32.4037034920393,
+     "p_e_mpa": 1.25,
+     "m_knm": 150.0,
+     "s_kn": -3000.0,
+     "smys_mpa": 448.0
+    }
+   },
+   "high": {
+    "value": 1.4466726606682982,
+    "module_util": 0.9983938306889568,
+    "inputs": {
+     "D_t": 30.0,
+     "p_e_mpa": 15.0,
+     "m_knm": 0.0,
+     "s_kn": 0.0,
+     "smys_mpa": 448.0
+    }
+   }
+  },
+  "criterion_range": "15 <= D/t <= 45 and |S|/S_p < 0.4, S_p on f_y = alpha_U SMYS",
+  "module_pass_reference_fail_in_criterion_range": {
+   "low": 2085,
+   "normal": 3058,
+   "high": 3518
+  },
+  "max_reference_util_where_module_passes_in_criterion_range": {
+   "low": {
+    "value": 1.1940790215039925,
+    "module_util": 0.9983938306889568,
+    "inputs": {
+     "D_t": 30.0,
+     "p_e_mpa": 15.0,
+     "m_knm": 0.0,
+     "s_kn": 0.0,
+     "smys_mpa": 448.0
+    }
+   },
+   "normal": {
+    "value": 1.3088943120332222,
+    "module_util": 0.9983938306889568,
+    "inputs": {
+     "D_t": 30.0,
+     "p_e_mpa": 15.0,
+     "m_knm": 0.0,
+     "s_kn": 0.0,
+     "smys_mpa": 448.0
+    }
+   },
+   "high": {
+    "value": 1.4466726606682982,
+    "module_util": 0.9983938306889568,
+    "inputs": {
+     "D_t": 30.0,
+     "p_e_mpa": 15.0,
+     "m_knm": 0.0,
+     "s_kn": 0.0,
+     "smys_mpa": 448.0
+    }
+   }
+  },
   "hand_cells": [
    {
     "cell": "H1 moment only",
@@ -295,16 +371,25 @@
   ],
   "accuracy": {
    "points": 2000,
-   "trusted": 1881,
-   "untrusted_flag_boundary": 119,
-   "compared_util_at_most_2": 187,
+   "trusted": 1715,
+   "untrusted_flag_boundary": 285,
+   "flags": [
+    "pass_low",
+    "pass_normal",
+    "pass_high",
+    "ref_pass_low",
+    "ref_pass_normal",
+    "ref_pass_high",
+    "in_lcc_d_t_range"
+   ],
+   "compared_util_at_most_2": 169,
    "abs_error": {
-    "median": 0.004566396379221294,
+    "median": 0.004397466741501821,
     "p99": 0.023286699867012928,
     "max": 0.04157513585888006
    },
-   "lookup_us": 150.5766506306827,
-   "direct_us": 78.44821854822777
+   "lookup_us": 173.36063738912344,
+   "direct_us": 98.0621545898671
   },
   "range_probes": [
    {
@@ -519,15 +604,21 @@
    "points": 2000,
    "trusted": 1565,
    "untrusted_flag_boundary": 435,
+   "flags": [
+    "pass_seamless_installation",
+    "pass_seamless_in_place",
+    "pass_dsaw_installation",
+    "pass_dsaw_in_place"
+   ],
    "compared_util_at_most_2": 367,
    "abs_error": {
     "median": 0.0008131683911698495,
     "p99": 0.010841153056747599,
     "max": 0.0154633877367647
    },
-   "lookup_us": 108.27755066566169,
-   "direct_us": 58.95552670243925
+   "lookup_us": 159.69982836395502,
+   "direct_us": 98.30797585054708
   }
  },
- "build_seconds": 118.4
+ "build_seconds": 173.9
 }

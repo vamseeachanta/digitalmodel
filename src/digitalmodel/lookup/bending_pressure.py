@@ -70,6 +70,8 @@ __all__ = [
     "PROBE_CAUSES",
     "range_probes",
     "lookup_checked",
+    "F101_FLAGS",
+    "in_criterion_range",
 ]
 
 #: Outer diameter held fixed (12.75 in), m.
@@ -127,6 +129,19 @@ THIN_WALL_D_T = 3.0
 #: 2013 edition, Sec. 5 D605 and D607 (both public PDFs on rules.dnv.com).
 #: The lower bound 15 is in the 2013 edition only (assumed).
 LCC_MAX_D_T = 45.0
+
+#: Lower D/t and |S|/S_p limit of the criterion (2013 edition only, assumed).
+LCC_MIN_D_T = 15.0
+LCC_MAX_AXIAL_RATIO = 0.4
+
+#: Boolean columns of an F101 cell. Each is categorical: the lookup never
+#: averages one, and lists it in ``flag_boundary`` where it changes across the
+#: cell. Only the module pass flags drive refinement, so the grid is the same.
+F101_FLAGS = (
+    tuple(f"pass_{sc}" for sc in SAFETY_CLASSES)
+    + tuple(f"ref_pass_{sc}" for sc in SAFETY_CLASSES)
+    + ("in_lcc_d_t_range",)
+)
 
 
 def _material(smys_mpa: float) -> pp.PipeMaterial:
@@ -191,6 +206,21 @@ def api_cell(D_t: float, p_e_mpa: float, strain: float, ovality: float, smys_mpa
     return out
 
 
+def _as_flags(table: Table, flags: Sequence[str]) -> Table:
+    """Register ``flags`` as categorical columns of ``table`` (none is averaged)."""
+    table.outputs = [c for c in table.outputs if c not in flags]
+    table.flags = list(dict.fromkeys(list(table.flags) + list(flags)))
+    return table
+
+
+def in_criterion_range(row: Mapping[str, Any]) -> bool:
+    """15 <= D/t <= 45 and |S|/S_p < 0.4, S_p on f_y = alpha_U SMYS (2013 limits)."""
+    d_t = float(row["D_t"])
+    s_p = pp.ALPHA_U * _num(row["s_p_kn"])
+    return (LCC_MIN_D_T <= d_t <= LCC_MAX_D_T
+            and abs(_num(row["s_kn"])) / s_p < LCC_MAX_AXIAL_RATIO)
+
+
 def _grid(base: Mapping[str, Sequence[float]], given: Optional[Mapping]) -> dict:
     given = dict(given or {})
     unknown = set(given) - set(base)
@@ -214,6 +244,7 @@ def build_f101_table(
         axis_scale={"D_t": "log"},
         max_cells=max_cells,
     )
+    _as_flags(table, F101_FLAGS)
     table.meta.update({
         "functions": [
             "digitalmodel.subsea.pipeline.pipeline_pressure_dnv.dnv_combined_loading_check",
@@ -523,8 +554,22 @@ def lookup_checked(table: Table, outputs: Optional[Sequence[str]] = None,
 
     ``D_t`` and ``smys_mpa`` must be positive; ``p_e_mpa``, ``m_knm``,
     ``strain`` and ``ovality`` non-negative; ``s_kn`` may take either sign.
-    NumPy scalars are accepted.
+    NumPy scalars are accepted. ``outputs`` must name numeric columns of the
+    table: a flag (a pass, reference or range verdict) is read from
+    ``result.flags`` where it is uniform over the cell and is listed in
+    ``result.flag_boundary`` where it changes; it is never interpolated.
+    Use the result only where ``result.trusted`` is true, and for screening
+    only: a design decision needs an applicable, verified design check.
     """
+    if outputs is not None:
+        outputs = list(outputs)
+        flagged = [c for c in outputs if c in table.flags]
+        if flagged:
+            raise ValueError(f"{flagged} are flags, not numeric outputs: read result.flags and "
+                             "result.flag_boundary instead")
+        unknown = [c for c in outputs if c not in table.outputs]
+        if unknown:
+            raise KeyError(f"{unknown} are not columns of the table; the outputs are {table.outputs}")
     clean = {}
     for a in table.inputs:
         if a not in point:

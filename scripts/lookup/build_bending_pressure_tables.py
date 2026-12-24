@@ -79,6 +79,7 @@ def accuracy(table, cell, col, n, rng):
         if want <= bp.UTIL_CAP:
             errs.append(abs(res.values[col] - want))
     return {"points": n, "trusted": k, "untrusted_flag_boundary": untrusted,
+            "flags": list(table.flags),
             "compared_util_at_most_2": len(errs), "abs_error": _stats(errs),
             "lookup_us": 1e6 * t_lookup / n, "direct_us": 1e6 * t_direct / max(k, 1)}
 
@@ -139,6 +140,21 @@ def main(argv=None):
     }
     flips_in_range = {sc: sum(1 for r in v if r["in_lcc_d_t_range"]) for sc, v in flips.items()}
     summary["f101"]["module_pass_reference_fail_d_t_at_most_45"] = flips_in_range
+
+    def worst(rows, sc):
+        r = max(rows, key=lambda r: r[f"ref_util_{sc}"], default=None)
+        return None if r is None else {"value": r[f"ref_util_{sc}"], "module_util": r[f"util_{sc}"],
+                                       "inputs": {a: r[a] for a in bp.F101_AXES}}
+
+    in_crit = {sc: [r for r in v if bp.in_criterion_range(r)] for sc, v in flips.items()}
+    summary["f101"]["max_reference_util_where_module_passes_at"] = {
+        sc: worst(v, sc) for sc, v in flips.items()}
+    summary["f101"]["criterion_range"] = (
+        f"{bp.LCC_MIN_D_T:g} <= D/t <= {bp.LCC_MAX_D_T:g} and |S|/S_p < {bp.LCC_MAX_AXIAL_RATIO:g}, "
+        "S_p on f_y = alpha_U SMYS")
+    summary["f101"]["module_pass_reference_fail_in_criterion_range"] = {sc: len(v) for sc, v in in_crit.items()}
+    summary["f101"]["max_reference_util_where_module_passes_in_criterion_range"] = {
+        sc: worst(v, sc) for sc, v in in_crit.items()}
 
     hand = []
     for label, values, sc, u, ref in HAND_F101:

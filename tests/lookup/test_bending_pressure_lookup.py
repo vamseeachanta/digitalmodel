@@ -175,3 +175,76 @@ def test_summary_matches_the_hand_cells_and_deckhand():
     assert s["api"]["deckhand"]["pass_fail_agree"] == s["api"]["deckhand"]["cells"]
     assert set(s["f101"]["breaks_by_cause"]) <= set(bp.KNOWN_CAUSES)
     assert s["api"]["breaks_total"] == 0
+
+
+# -- Every boolean column is categorical (review round 2, point 1) -------------
+def _bool_columns(table):
+    return {c for r in table for c, v in r.items() if isinstance(v, (bool, np.bool_))}
+
+
+def test_every_boolean_column_is_a_flag(f101_small, api_small):
+    for table in (f101_small, api_small):
+        bools = _bool_columns(table)
+        assert bools <= set(table.flags), bools - set(table.flags)
+        assert not bools & set(table.outputs)
+    assert {"ref_pass_low", "ref_pass_normal", "ref_pass_high", "in_lcc_d_t_range"} <= set(f101_small.flags)
+
+
+def test_changing_reference_verdict_is_not_trusted():
+    """All module flags pass at 10 and 12.5 MPa; the high-class reference flips."""
+    t = bp.build_f101_table(dict(D_t=[30], p_e_mpa=[10, 12.5], m_knm=[0], s_kn=[0], smys_mpa=[448]),
+                            refine=False)
+    p = dict(D_t=30, p_e_mpa=11, m_knm=0, s_kn=0, smys_mpa=448)
+    direct = bp.f101_cell(**p)
+    assert direct["pass_high"] and not direct["ref_pass_high"]
+    q = bp.lookup_checked(t, **p)
+    assert not q.trusted
+    assert "ref_pass_high" in q.flag_boundary
+    assert "ref_pass_high" not in q.values  # never averaged into a fraction
+    assert q.flags["pass_high"] is True  # the module flag is uniform over the cell
+
+
+def test_changing_range_flag_is_not_trusted():
+    """D/t 46 lies between 45 (inside the criterion) and sqrt(45 x 60) (outside)."""
+    hi = math.sqrt(45.0 * 60.0)
+    t = bp.build_f101_table(dict(D_t=[45.0, hi], p_e_mpa=[0], m_knm=[0], s_kn=[0], smys_mpa=[448]),
+                            refine=False)
+    q = bp.lookup_checked(t, D_t=46.0, p_e_mpa=0, m_knm=0, s_kn=0, smys_mpa=448)
+    assert not q.trusted and "in_lcc_d_t_range" in q.flag_boundary
+    assert "in_lcc_d_t_range" not in q.values
+    q = bp.lookup_checked(t, D_t=np.int32(45), p_e_mpa=np.int32(0), m_knm=0, s_kn=0, smys_mpa=448)
+    assert q.trusted and q.flags["in_lcc_d_t_range"] is True
+
+
+def test_lookup_checked_refuses_flag_and_missing_outputs(f101_small):
+    p = {"D_t": 20.0, "p_e_mpa": 10.0, "m_knm": 400.0, "s_kn": 0.0, "smys_mpa": 358.0}
+    with pytest.raises(ValueError, match="flag"):
+        bp.lookup_checked(f101_small, ["ref_pass_high"], **p)
+    with pytest.raises(KeyError):
+        bp.lookup_checked(f101_small, ["no_such_column"], **p)
+    with pytest.raises(ValueError):
+        bp.lookup_checked(f101_small, ["util_normal"], **dict(p, s_kn=np.float32("nan")))
+
+
+# -- Worst case of the form disagreement (review round 2, point 2) -------------
+def test_worst_case_cell_reference_values():
+    """At D/t 30, 15 MPa, X65 and no load the module passes every class at q = 0.998394."""
+    row = bp.f101_cell(30, 15, 0, 0, 448)
+    q = 15.0 / row["p_c_mpa"]
+    assert row["p_c_mpa"] == pytest.approx(15.0241313, rel=1e-8, abs=0)
+    assert q == pytest.approx(0.99839383, rel=1e-7, abs=0)
+    assert all(row[f"pass_{sc}"] for sc in bp.SAFETY_CLASSES)
+    assert row["ref_util_normal"] == pytest.approx(1.311 * q, rel=1e-6, abs=0)  # 1.308894
+    assert row["ref_util_high"] == pytest.approx(1.449 * q, rel=1e-6, abs=0)  # 1.446673
+
+
+def test_summary_reports_overall_and_restricted_maxima():
+    s = json.loads(SUMMARY.read_text(encoding="utf-8"))["f101"]
+    overall = s["max_reference_util_where_module_passes"]
+    restricted = s["max_reference_util_where_module_passes_in_criterion_range"]
+    for sc in bp.SAFETY_CLASSES:
+        assert restricted[sc]["value"] <= overall[sc] + 1e-15
+        row = bp.f101_cell(**restricted[sc]["inputs"])
+        assert row[f"ref_util_{sc}"] == pytest.approx(restricted[sc]["value"], rel=1e-12, abs=0)
+        assert row[f"pass_{sc}"] and 15.0 <= restricted[sc]["inputs"]["D_t"] <= 45.0
+    assert overall["high"] == pytest.approx(1.446673, abs=1e-6)

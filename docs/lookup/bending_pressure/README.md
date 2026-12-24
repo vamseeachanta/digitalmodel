@@ -3,7 +3,7 @@
 **Answer.** There are two tables with 541,440 cells in all. The F101 combined-loading table has 391,680 cells and the API RP 1111 bending-strain table has 149,760. The F101 table has 203,009 invariant breaks with two causes:
 
 - **177,784 thin-wall breaks (#6369).** Below D/t 3, a thicker wall raises the utilisation, because M_p = SMYS (D - t)^2 t falls once t > D/3. The function accepts any wall below D/2.
-- **25,225 form breaks (#6368).** Counted over the three safety classes, these are cells the module passes and the DNV external-overpressure form fails. Its worst case passes a pipe at 99.8 % of its collapse pressure.
+- **25,225 form breaks (#6368).** Counted over the three safety classes, these are cells the module passes and the DNV external-overpressure form fails. Its worst case passes a pipe at 99.8 % of its collapse pressure (D/t 30, p_e 15 MPa, X65, no moment or force), where the reference gives 1.447 in the high class.
 
 The API table has no break. The out-of-range probes found #6370 (NaN, infinite, negative and boolean loads accepted) and #6371 (net internal pressure judged against the collapse pressure). The Deckhand tool `pipe_bending_external_pressure` gives the same utilisation, to the last bit, at 34 nodes of the API table. No Deckhand tool calls the F101 function.
 
@@ -52,16 +52,17 @@ Both sweeps refined where a pass flag flipped or the utilisation, capped at 2, m
 ## How to read the tables
 
 - Rebuild them with `python scripts/lookup/build_bending_pressure_tables.py`. This writes `reports/lookup/bending_pressure/{f101_combined,api_bending}.{csv,parquet,meta.json}` and the violation lists (git ignores them), plus `summary.json` here. It took about 2 minutes.
-- Interpolate with `bending_pressure.lookup_checked(table, outputs, **point)`. It refuses NaN, boolean or out-of-sign inputs. The result's `flag_boundary` lists the pass flags that change across the cell. A point on a flag boundary is not trusted: call the function directly there.
+- Interpolate with `bending_pressure.lookup_checked(table, outputs, **point)`. It refuses NaN, boolean or out-of-sign inputs. Every boolean column is a flag and is never interpolated: the module verdicts `pass_<class>`, the reference verdicts `ref_pass_<class>` and the range flag `in_lcc_d_t_range` (`F101_FLAGS`). Where a flag is the same at every corner of the cell its value is in `result.flags`. Where it changes, it is listed in `result.flag_boundary` and `result.trusted` is false. A point outside the grid is clamped and is also not trusted. Asking `lookup_checked` to interpolate a flag, or a column the table lacks, raises an error. Only the module pass flags drive refinement, so the grid is unchanged.
 - **Other diameters.** The function depends on D only through t/D, M/D^3 and S/D^2. A cell therefore holds for another diameter D' at the same D/t, pressure and grade, with M scaled by (D'/D)^3 and S by (D'/D)^2. A test checks this at D' = 0.762 m.
 - **Interpolation error** at 2,000 random points (absolute, in utilisation, where the direct value is at most 2):
 
   | table | median | 99th percentile | maximum |
   |---|---|---|---|
-  | F101 (`util_normal`) | 0.0046 | 0.023 | 0.042 |
+  | F101 (`util_normal`) | 0.0044 | 0.023 | 0.042 |
   | API (`util_seamless_installation`) | 0.0008 | 0.011 | 0.015 |
 
-  Most random F101 points fail by a wide margin, so only 187 of them were compared. The table is a review and screening aid: use the function for a design value.
+  Most random F101 points fail by a wide margin, so only 169 of them were compared. 285 F101 points and 435 API points sit on a flag boundary and are not trusted.
+- **Screening only.** The tables and the functions they call are screening aids. A direct call removes the interpolation error but not the form disagreement: at H6 below, the module passes at 0.932353 where the reference fails at 1.06222. A design decision needs an applicable, verified design check, not this table or these functions.
 - **Validity.** `in_lcc_d_t_range` marks D/t <= 45, the upper limit of the DNV load-controlled criterion. Cells outside it, and cells with |S|/S_p of 0.4 or more, are in the table because the function accepts them, not because the criterion covers them.
 
 ## Invariants (`f101_invariants`, `api_invariants`)
@@ -89,7 +90,17 @@ The F101 D/t, SMYS, axial-force, moment and pressure checks run on the reference
 | G | the pressure-containment gamma_SC row (1.138) is used, not the row for the other limit states (1.14) | 176 |
 | F | the form is a^2 + b^2 + q^2, not (a + b^2)^2 + q^2 | 3,025 |
 
-With all four applied, the module's terms rebuild the reference to 1.3e-15. Inside 15 <= D/t <= 45 and |S|/S_p < 0.4, 2,085, 3,058 and 3,518 cells (low, normal, high) disagree. The largest reference utilisation where the module passes is 1.309 in the normal class (D/t 30, p_e 15 MPa, X65, no moment or force; module 0.998).
+With all four applied, the module's terms rebuild the reference to 1.3e-15. Inside 15 <= D/t <= 45 and |S|/S_p < 0.4 (S_p on f_y = 0.96 SMYS), 2,085, 3,058 and 3,518 cells (low, normal, high) disagree.
+
+The largest reference utilisation where the module passes (`summary.json`):
+
+| class | whole table | cell | inside the range above | cell |
+|---|---|---|---|---|
+| low | 1.309875 | D/t 12.2474, 2.5 MPa, 400 kN m, -6,000 kN, X52 | 1.194079 | D/t 30, 15 MPa, no load, X65 |
+| normal | 1.331753 | D/t 32.4037, 1.25 MPa, 150 kN m, -3,000 kN, X65 | 1.308894 | D/t 30, 15 MPa, no load, X65 |
+| high | 1.446673 | D/t 30, 15 MPa, no load, X65 | 1.446673 | the same cell |
+
+The overall maximum is 1.446673, in the high class. At D/t 30, 15 MPa and X65 the collapse pressure is 15.0241313 MPa, so the module gives q = 15/15.0241313 = 0.998394 and passes every class. The reference multiplies q by gamma_m gamma_SC: 1.15 x 1.04 = 1.196 gives 1.194079 (low), 1.15 x 1.14 = 1.311 gives 1.308894 (normal) and 1.15 x 1.26 = 1.449 gives 1.446673 (high).
 
 ## Hand checks
 
