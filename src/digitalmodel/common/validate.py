@@ -259,3 +259,34 @@ def non_negative_values(name: str, values: object) -> np.ndarray:
             f"{name} must be finite and non-negative, got {numbers[bad].flat[0]!r}"
         )
     return numbers
+
+
+def finite_values(name: str, values: object) -> np.ndarray:
+    """Return a float array whose entries are all finite; negatives are allowed.
+
+    Complex input is refused before the float cast, which would otherwise
+    drop the imaginary part, and with it any NaN or infinity held there.
+    An object array hides a complex element from the dtype check, so its
+    elements are checked one by one. A cell that is itself an array would
+    hide its own contents the same way, so such a cell is refused. A
+    structured (record) array also hides a complex field from the dtype
+    check, so structured arrays and record cells are refused too.
+    """
+    try:
+        if np.iscomplexobj(values):
+            raise TypeError("complex input")
+        array = np.asarray(values)
+        if array.dtype.fields is not None:
+            raise TypeError("structured (record) array")
+        if array.dtype == object and any(
+            isinstance(item, (np.ndarray, np.void)) or np.iscomplexobj(item)
+            for item in array.flat
+        ):
+            raise TypeError("array, record or complex element in an object array")
+        numbers = np.asarray(array, dtype=float)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be finite numbers") from exc
+    bad = ~np.isfinite(numbers)
+    if bad.any():
+        raise ValueError(f"{name} must be finite, got {numbers[bad].flat[0]!r}")
+    return numbers
