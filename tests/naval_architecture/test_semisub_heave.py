@@ -332,3 +332,82 @@ def test_subnormal_density_or_gravity_is_refused(name):
     """5e-324 passed _num and gave T_n = inf with no refusal."""
     with pytest.raises(ValueError, match="natural period is not finite"):
         heave_screen(_four_column(damping_kn_s_m=500.0, **{name: 5e-324}), periods_s=(10.0,))
+
+
+# #6715 after-merge read, point 1: a masked (missing) NumPy value is an ndarray, and .item()
+# returned the data under the mask (0.0 for np.ma.masked), so the field ran as that number.
+_MASKED = {
+    "np.ma.masked": lambda: np.ma.masked,
+    "masked 0-d float": lambda: np.ma.array(7.0, mask=True),
+    "masked 0-d int32": lambda: np.ma.array(np.int32(7), mask=True),
+    "masked NaN cell": lambda: np.ma.masked_invalid(np.array([math.nan]))[0],
+    "object 0-d holding masked": lambda: _object_0d(np.ma.masked),
+}
+
+
+def _object_0d(value):
+    """np.array(np.ma.masked, dtype=object) already unwraps to 0.0; set the cell instead."""
+    out = np.empty((), dtype=object)
+    out[()] = value
+    return out
+
+
+@pytest.mark.parametrize("make", list(_MASKED))
+@pytest.mark.parametrize("name", _HULL_FIELDS)
+def test_masked_values_are_missing_inputs(name, make):
+    """np.ma.masked as added_mass_t ran a zero-added-mass hull: T_n 14.468 s, not 17.063 s."""
+    with pytest.raises(ValueError, match=f"missing input: {name}$"):
+        _four_column(**{"damping_kn_s_m": 500.0, name: _MASKED[make]()})
+
+
+@pytest.mark.parametrize("make", list(_MASKED))
+def test_masked_coefficient_member_and_period_are_missing_inputs(make):
+    with pytest.raises(ValueError, match="missing input: pontoon_added_mass_coefficient$"):
+        _four_column(added_mass_t=None, pontoon_added_mass_coefficient=_MASKED[make](),
+                     coefficient_source="invented for this test")
+    with pytest.raises(ValueError, match="missing input: member 'c' x_m$"):
+        Member(name="c", x_m=_MASKED[make](), y_m=0, z_bottom_m=-10, z_top_m=5, diameter_m=10)
+    with pytest.raises(ValueError, match="missing input: member 'c' diameter_m$"):
+        Member(name="c", x_m=0, y_m=0, z_bottom_m=-10, z_top_m=5, diameter_m=_MASKED[make]())
+    with pytest.raises(ValueError, match="missing input: period$"):
+        heave_screen(_four_column(damping_kn_s_m=500.0), periods_s=(10.0, _MASKED[make]()))
+
+
+def test_unmasked_masked_array_gives_the_plain_float_result():
+    """A masked array whose cell is present is still that number."""
+    plain = heave_screen(_four_column(damping_kn_s_m=500.0), periods_s=(10.0,))
+    r = heave_screen(_four_column(mass_t=np.ma.array(30_700.8), damping_kn_s_m=500.0,
+                                  added_mass_t=np.ma.masked_invalid(np.array([12_000.0]))[0]),
+                     periods_s=(np.ma.array(10.0),))
+    assert r.natural_period_s == plain.natural_period_s == pytest.approx(17.063352473, rel=1e-9)
+    assert r.rao_m_m == plain.rao_m_m
+
+
+# Point 2: float() of a NumPy complex scalar only warns and drops the imaginary part.
+_COMPLEX = {
+    "complex128": lambda: np.complex128(7 + 3j),
+    "complex64": lambda: np.complex64(7),
+    "complex128 NaN imaginary": lambda: np.complex128(complex(7.0, math.nan)),
+    "clongdouble": lambda: np.clongdouble(7),
+    "object 0-d complex128": lambda: np.array(np.complex128(7 + 3j), dtype=object),
+    "0-d complex64 array": lambda: np.array(7, dtype=np.complex64),
+}
+
+
+@pytest.mark.parametrize("make", list(_COMPLEX))
+@pytest.mark.parametrize("name", _HULL_FIELDS)
+def test_numpy_complex_is_refused_by_name(name, make):
+    """mass_t=np.complex128(complex(7, nan)) ran a 7 t hull, T_n 9.048 s, with no message."""
+    with pytest.raises(ValueError, match=f"{name} must be a number"):
+        _four_column(**{"damping_kn_s_m": 500.0, name: _COMPLEX[make]()})
+
+
+@pytest.mark.parametrize("make", list(_COMPLEX))
+def test_numpy_complex_coefficient_member_and_period_are_refused(make):
+    with pytest.raises(ValueError, match="pontoon_added_mass_coefficient must be a number"):
+        _four_column(added_mass_t=None, pontoon_added_mass_coefficient=_COMPLEX[make](),
+                     coefficient_source="invented for this test")
+    with pytest.raises(ValueError, match="member 'c' x_m must be a number"):
+        Member(name="c", x_m=_COMPLEX[make](), y_m=0, z_bottom_m=-10, z_top_m=5, diameter_m=10)
+    with pytest.raises(ValueError, match="period must be a number"):
+        heave_screen(_four_column(damping_kn_s_m=500.0), periods_s=(10.0, _COMPLEX[make]()))
