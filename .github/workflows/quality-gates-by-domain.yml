@@ -50,6 +50,8 @@ jobs:
     outputs:
       matrix: ${{ steps.detect.outputs.matrix }}
       has-domains: ${{ steps.detect.outputs.has_domains }}
+      # Python under tests/ or src/digitalmodel/ changed; an empty matrix then fails the aggregate.
+      test-relevant: ${{ steps.detect.outputs.test_relevant }}
       selected-count: ${{ steps.scope.outputs.selected-count }}
       total-count: ${{ steps.scope.outputs.total-count }}
       skipped-count: ${{ steps.scope.outputs.skipped-count }}
@@ -178,6 +180,8 @@ jobs:
               --head "$PR_HEAD_SHA" \
               --domains-file tests/DOMAINS.md \
               --longest-first --output-format json-matrix)
+            test_relevant=$(uv run --no-sources python scripts/ci/aggregate_verdict.py relevant \
+              --diff-from merge-base --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")
           elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" = "develop" ]; then
             # Scope develop to its changes. github.event.before is the
             # all-zero SHA on branch-create and may be pruned after a force-push;
@@ -190,17 +194,21 @@ jobs:
               --on-missing-base full \
               --domains-file tests/DOMAINS.md \
               --longest-first --output-format json-matrix)
+            test_relevant=$(uv run --no-sources python scripts/ci/aggregate_verdict.py relevant \
+              --base "$PUSH_BEFORE_SHA" --head "$PUSH_AFTER_SHA")
           else
             # A main push or manual run always covers the entire matrix.
             matrix=$(uv run --no-sources python scripts/ci/detect_touched_domains.py \
               --mode full \
               --domains-file tests/DOMAINS.md \
               --longest-first --output-format json-matrix)
+            test_relevant=true  # The full matrix is never allowed to be empty.
           fi
 
           has_domains=$(uv run --no-sources python -c 'import json,sys; print("true" if json.loads(sys.argv[1])["include"] else "false")' "$matrix")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "has_domains=$has_domains" >> "$GITHUB_OUTPUT"
+          echo "test_relevant=$test_relevant" >> "$GITHUB_OUTPUT"
 
       - name: Report shard scope
         id: scope
@@ -321,6 +329,7 @@ jobs:
             tests/scripts/test_detect_touched_domains.py \
             tests/scripts/test_src_domain_routes.py \
             tests/scripts/test_select_family_tests.py \
+            tests/scripts/test_aggregate_verdict.py \
             tests/scripts/test_reporting_ci_registration.py \
             tests/docs/test_implementation_map.py \
             tests/docs/test_implementation_map_search.py \
@@ -728,6 +737,17 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
+      - name: Fail closed on skipped jobs or an empty matrix
+        # Issue #3346: a skipped, cancelled or failed needed job, or an empty
+        # matrix for a diff that changes test or source Python, fails here.
+        if: always()
+        env:
+          DETECT_RESULT: ${{ needs.detect-domains.result }}
+          HARNESS_RESULT: ${{ needs.ci-harness-tests.result }}
+          DOMAIN_RESULT: ${{ needs.domain-tests.result }}
+          HAS_DOMAINS: ${{ needs.detect-domains.outputs.has-domains }}
+          TEST_RELEVANT: ${{ needs.detect-domains.outputs.test-relevant }}
+        run: python scripts/ci/aggregate_verdict.py check
       - name: Set up comparison runtime
         if: needs.detect-domains.outputs.has-domains == 'true'
         uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
