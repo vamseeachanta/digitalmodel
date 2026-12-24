@@ -110,18 +110,18 @@ def wall_tolerance_os_f101_2005(wall_thickness, fabrication, *, assume_thick_row
     - 15 < t < 20 mm: welded +-1.0 mm, seamless +-12.5 % t;
     - t <= 20 mm: welded +1.5 / -1.0 mm, seamless +-10 % t but max. 3 mm.
 
-    The third row is printed t <= 20 mm (both official prints of this
-    edition). It overlaps the two rows above and covers no wall above
-    20 mm. Reading it as t >= 20 mm is an inference, not a printed value;
-    the code-values register holds that reading unresolved
-    (PIPE-093/096/097). This helper therefore:
+    The third row is printed t <= 20 mm (all three official prints:
+    2000-01, 2003-10 and 2005-10). It overlaps the two rows above and
+    covers no wall above 20 mm. Reading it as t >= 20 mm is an inference;
+    DNV prints no row for walls above 20 mm (register PIPE-093/096/097).
+    This helper therefore:
 
     - for t < 20 mm uses the first two rows and does not take the
       overlapping third row (which would give seamless 10 % t, welded
       1.0 mm);
     - at t = 20 mm uses the third row, the only printed row covering it;
     - above 20 mm raises ``ValueError`` unless ``assume_thick_row=True``,
-      which applies the t >= 20 mm reading of the third row.
+      which applies the inferred t >= 20 mm reading of the third row.
 
     ``wall_thickness`` is the specified nominal wall in metres (int, float
     or NumPy real); ``fabrication`` a :class:`FabricationType` or its
@@ -150,10 +150,11 @@ def wall_tolerance_os_f101_2005(wall_thickness, fabrication, *, assume_thick_row
     t_mm = round(t * 1000.0, 9)
     if t_mm > 20.0 and not assume_thick_row:
         raise ValueError(
-            f"Wall {t_mm:g} mm is above the rows of DNV-OS-F101 (2000/2005) "
-            "Table 6-14: its third row is printed t <= 20 mm. The t >= 20 mm "
-            "reading is unresolved (register PIPE-093/096/097); pass "
-            "assume_thick_row=True to apply it."
+            f"Wall {t * 1000.0:.12g} mm is above the rows of DNV-OS-F101 (2000/2005) "
+            "Table 6-14: its third row is printed t <= 20 mm. Reading it as "
+            "t >= 20 mm is an inference; DNV prints no row for walls above "
+            "20 mm (register PIPE-093/096/097). Pass assume_thick_row=True "
+            "to apply that reading."
         )
     if route is FabricationType.SEAMLESS:
         if t_mm < 20.0:

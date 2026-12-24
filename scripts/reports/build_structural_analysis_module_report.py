@@ -49,7 +49,7 @@ INVENTORY = {
     "FabricationType": ("None.", "Enum seamless / uoe / uo / trb / erw."),
     "wall_tolerance_os_f101_2005": (
         "Nominal wall [m], fabrication type (FabricationType or its value), assume_thick_row flag (default False).",
-        "Negative wall tolerance [-] as a fraction of nominal wall, DNV-OS-F101 (2000/2005) Table 6-14 rows (#5704). The third row is printed t <= 20 mm; walls above 20 mm raise unless assume_thick_row=True applies the unresolved t >= 20 mm reading. Not evaluated here.",
+        "Negative wall tolerance [-] as a fraction of nominal wall, DNV-OS-F101 (2000/2005) Table 6-14 rows (#5704). The third row is printed t <= 20 mm; walls above 20 mm raise unless assume_thick_row=True applies the inferred t >= 20 mm reading. Not evaluated here.",
     ),
     "PipeGeometry": (
         "Outer diameter and wall [m], corrosion allowance [m], fabrication tolerance [-] (default 0.125 as implemented).",

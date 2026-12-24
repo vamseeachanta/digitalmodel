@@ -5,9 +5,10 @@ t <= 15 mm: welded +-0.75 mm, seamless +-12.5 % t;
 15 < t < 20 mm: welded +-1.0 mm, seamless +-12.5 % t;
 t <= 20 mm: welded +1.5 / -1.0 mm, seamless +-10 % t but max. +-3 mm.
 
-The third row is printed t <= 20 mm, which overlaps the two rows above and covers no
-wall above 20 mm. Reading it as t >= 20 mm is not a printed value: the code-values
-register holds that reading unresolved (PIPE-093/096/097). The helper therefore
+The third row is printed t <= 20 mm (all three official prints: 2000-01, 2003-10 and
+2005-10), which overlaps the two rows above and covers no wall above 20 mm. Reading it
+as t >= 20 mm is an inference; DNV prints no row for walls above 20 mm (register
+PIPE-093/096/097). The helper therefore
 refuses t > 20 mm unless the caller passes assume_thick_row=True. At t = 20 mm the
 third row is the only printed row that applies, so no flag is needed there.
 The helper returns the negative tolerance as a fraction of t, the form
@@ -51,7 +52,7 @@ def test_printed_rows(t_m, fab, expected):
 @pytest.mark.parametrize(
     "t_m, fab, expected",
     [
-        # Not printed: the t >= 20 mm reading of the third row (register PIPE-093/096/097, unresolved).
+        # Not printed: the inferred t >= 20 mm reading of the third row (register PIPE-093/096/097).
         (0.025, FabricationType.UOE, 0.04),  # 1.0 mm / 25 mm
         (0.030, S, 0.10),  # 10 % t = 3.0 mm, at the cap
         (0.040, S, 0.003 / 0.040),  # cap: 3 mm / 40 mm = 0.075
@@ -178,3 +179,22 @@ def test_feeds_pipe_geometry_and_default_unchanged():
     # t1 = t(1 - f) - c = 25.4 x 0.9 - 3 = 19.86 mm
     assert g.t1 == pytest.approx(0.01986, rel=1e-12)
     assert PipeGeometry(0.3239, 0.0254).fabrication_tolerance == 0.125
+
+
+def test_public_text_claims_no_register_status():
+    # Review round 2, point 1: the text states what the prints show, not a register status.
+    doc = wall_tolerance_os_f101_2005.__doc__
+    with pytest.raises(ValueError) as err:
+        wall_tolerance_os_f101_2005(0.025, S)
+    for text in (doc, str(err.value)):
+        assert "unresolved" not in text
+        assert "DNV prints no row for walls above 20 mm" in text
+    assert "all three official prints" in doc
+
+
+@pytest.mark.parametrize("t_m, shown", [(0.0200000000006, "20.0000000006"), (0.0200000001, "20.0000001")])
+def test_refusal_text_does_not_round_the_wall_to_20(t_m, shown):
+    # Review round 2, note: f"{t_mm:g}" printed these walls as "Wall 20 mm"; the text shows t in mm to 12 digits.
+    with pytest.raises(ValueError) as err:
+        wall_tolerance_os_f101_2005(t_m, S)
+    assert f"Wall {shown} mm" in str(err.value)
