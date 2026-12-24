@@ -8,7 +8,7 @@ so a vertically loaded drained mudmat lost capacity between phi = 0 and phi = 0.
 Issue #6300 row 4: drained, B = 5 m, L = 10 m, D = 0.5 m, gamma' = 8 kN/m3,
 c' = 20 kPa, V = 1000 kN, H = 0, M = 0, interface angle = phi'.
 Hand-worked published values (Brinch Hansen 1970 factors), k = 0.1, B'/L' = 0.5:
-    phi = 0:       q = 20 x 5.141593 x 1.1 x 1.04 + 4 = 121.6395 kPa; V_ult = 6081.98 kN
+    phi = 0:       q = 20 x 5.141593 x 1.1 x 1.04 + 4 = 121.6396 kPa; V_ult = 6081.98 kN
     phi = 0.1 deg: Nc = 5.164731, Nq = 1.009014, Ngamma = 2.360e-5,
                    sc = 1.097683, sq = 1.000873, dq = 1.000348, dc = 1.04,
                    q = 20 x 5.164731 x 1.097683 x 1.04 + 4 x 1.009014 x 1.000873

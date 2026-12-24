@@ -126,8 +126,9 @@ def test_cohesion_depth_factor_is_hansen_not_handbook_form(phi_deg):
 
     Handbook Equation 4-22 writes 1 + 2*(1 - sin phi)**2 * k * Nq/Nc, the form the
     module used before; it tends to 1 + 0.389 k as phi -> 0, not to the phi = 0
-    value. At D/B = 0.5 it is 0.46 % below 1.2 at phi = 0.01 deg, 0.19 % above at
-    10 deg and 6.08 % below at 35 deg.
+    value. At D/B = 0.5, relative to the handbook value (the basis of the rel = 0.065
+    check), 1.2 is 0.46 % above it at phi = 0.01 deg, 0.19 % below it at 10 deg and
+    6.08 % above it at 35 deg.
     """
     phi = math.radians(phi_deg)
     nq = math.exp(math.pi * math.tan(phi)) * (1 + math.sin(phi)) / (1 - math.sin(phi))
