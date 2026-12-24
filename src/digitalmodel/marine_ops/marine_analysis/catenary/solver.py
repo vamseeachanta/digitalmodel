@@ -79,8 +79,11 @@ class CatenarySolver:
         Args:
             tolerance: Root tolerance and relative endpoint closure tolerance.
                 Endpoint error must not exceed tolerance * max(length, 1 m).
-            max_iterations: Maximum number of Brent (``brentq``) iterations;
-                the bracket search before it doubles at least 200 times.
+            max_iterations: Maximum number of Brent (``brentq``) iterations
+                for the free-hanging solve. The bracket search before it
+                stops at the first finite sign change and allows up to
+                ``max(max_iterations, 200)`` doublings; the grounded span
+                solve allows ``max(max_iterations, 200)`` Brent iterations.
         """
         self.tolerance = tolerance
         self.max_iterations = max_iterations
