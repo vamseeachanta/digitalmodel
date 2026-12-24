@@ -1,0 +1,1 @@
+- Add flexible-joint rotation sharing, tensioned-pipe moment decay, non-linear joint stiffness correction and two-slope S-N damage screens for catenary riser tops.

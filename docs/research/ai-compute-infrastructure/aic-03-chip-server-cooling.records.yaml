@@ -1,0 +1,529 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-03-chip-server-cooling.md
+issue: 5855
+source_of_entries: values checked against the opened source pages on 22 Dec 2026; see sources file
+checked: '2026-12-22'
+companion_file: aic-03-chip-server-cooling.sources.yaml
+records:
+- id: R1
+  level: L1
+  item: Air, DGX H100 8U
+  metric: airflow
+  value: 1105
+  unit: CFM
+  source: S35
+  basis: reported, 80 % fan PWM
+  status: read
+- id: R2
+  level: L1
+  item: Air, DGX H100 8U
+  metric: heat output
+  value: 11.3
+  unit: kW
+  source: S35
+  basis: 'computed: 38,557 BTU/h x 0.29307'
+  status: read
+- id: R3
+  level: L1
+  item: Air, DGX H100 8U
+  metric: airflow per kW
+  value: 97.8
+  unit: CFM/kW
+  source: S35
+  basis: 'computed: R1 / R2'
+  status: read
+- id: R4
+  level: L1
+  item: Air, DGX H100 8U
+  metric: air temperature rise
+  value: 18.0
+  unit: K
+  source: S35
+  basis: 'computed: assumed air 1.2 kg/m3, 1005 J/kg K'
+  status: read
+- id: R5
+  level: L3
+  item: Air, SuperPOD planning
+  metric: airflow per kW
+  value: 157
+  unit: CFM/kW
+  source: S36
+  basis: design guide minimum airflow, in general
+  status: read
+- id: R6
+  level: L1
+  item: Single-phase cold plate
+  metric: design flow per kW at 10 K rise
+  value: 1.5
+  unit: L/min per kW
+  source: S1
+  basis: guideline
+  status: read
+- id: R7
+  level: L1
+  item: Single-phase cold plate
+  metric: water flow per kW at 10 K rise
+  value: 1.44
+  unit: L/min per kW
+  source: S1
+  basis: 'computed: assumed water 997 kg/m3, 4180 J/kg K; S1 basis is PG25'
+  status: read
+- id: R8
+  level: L1
+  item: PG25 against water
+  metric: extra flow at equal heat and rise
+  value: 4
+  unit: '%'
+  source: S39
+  basis: secondary
+  status: read
+- id: R9
+  level: L1
+  item: PG25 against water
+  metric: viscosity ratio at 20 C
+  value: 2.4
+  unit: '-'
+  source: S39
+  basis: secondary
+  status: read
+- id: R10
+  level: L1
+  item: GB200 superchip cold plate
+  metric: inlet temperature
+  value: 45
+  unit: C
+  source: S17
+  basis: secondary
+  status: read
+- id: R11
+  level: L1
+  item: GB200 superchip cold plate
+  metric: flow
+  value: 1.8
+  unit: L/min
+  source: S17
+  basis: secondary
+  status: read
+- id: R12
+  level: L1
+  item: GB200 superchip cold plate
+  metric: pressure drop, upper bound
+  value: 20
+  unit: kPa
+  source: S17
+  basis: secondary
+  status: read
+- id: R13
+  level: L2
+  item: GB200 NVL72 rack
+  metric: maximum liquid inlet
+  value: 45
+  unit: C
+  source: S16
+  basis: vendor
+  status: read
+- id: R14
+  level: L2
+  item: GB200 NVL72 rack
+  metric: maximum return
+  value: 65
+  unit: C
+  source: S16
+  basis: vendor
+  status: read
+- id: R15
+  level: L2
+  item: GB200 NVL72 rack
+  metric: flow, up to
+  value: 130
+  unit: L/min
+  source: S16
+  basis: vendor; rack liquid load 115 kW (R39); [S51] estimates 170 to 195 at a 10 K rise for 120 to 130 kW electrical, liquid fraction not given
+  status: read
+- id: R16
+  level: L2
+  item: GB300 NVL72 rack
+  metric: flow
+  value: 177
+  unit: L/min
+  source: S18
+  basis: secondary citing Lenovo guide
+  status: read
+- id: R17
+  level: L2
+  item: GB300 NVL72 rack
+  metric: pressure drop
+  value: 126.9
+  unit: kPa
+  source: S18
+  basis: 'computed: 18.4 psi x 6.895'
+  status: read
+- id: R18
+  level: L2
+  item: GB300 NVL72 rack
+  metric: hydraulic pumping power
+  value: 374
+  unit: W
+  source: S18
+  basis: 'computed: R16 x R17'
+  status: read
+- id: R19
+  level: L1
+  item: Single-phase cold plate, 4 kW, 6 L/min
+  metric: thermal resistance, upper bound
+  value: 0.009
+  unit: K/W
+  source: S2
+  basis: vendor claim; TIM inclusion and case-to-inlet definition unverified (technical brief not read)
+  status: read
+- id: R20
+  level: L1
+  item: Single-phase cold plate, Xeon
+  metric: thermal resistance
+  value: 0.0267
+  unit: K/W
+  source: S3
+  basis: vendor claim at 700 W, 45 C inlet, 1.6 L/min; inconsistent with listed Tcase 55.4 C (computed 0.015 K/W)
+  status: read
+- id: R21
+  level: L1
+  item: Two-phase cold plate
+  metric: power per socket reached
+  value: 4500
+  unit: W
+  source: S37
+  basis: vendor claim, rig-limited
+  status: read
+- id: R22
+  level: L1
+  item: Two-phase cold plate on R515B
+  metric: unit thermal resistance at 500 W/cm2
+  value: 0.08
+  unit: C cm2/W
+  source: S19
+  basis: vendor claim
+  status: read
+- id: R23
+  level: L0
+  item: R1233zd(E) microchannel
+  metric: heat flux tested
+  value: 64
+  unit: W/cm2
+  source: S20
+  basis: paper; 640 kW/m2; unverified
+  status: located_not_read
+- id: R24
+  level: L1
+  item: Single-phase dielectric (precision, not tank), 1 kW
+  metric: thermal resistance
+  value: 0.039
+  unit: K/W
+  source: S27
+  basis: vendor claim, Shell S3X at 40 C
+  status: read
+- id: R25
+  level: L1
+  item: Two-phase immersion, planar copper
+  metric: practical heat flux
+  value: 15
+  unit: W/cm2
+  source: S46
+  basis: paper
+  status: read
+- id: R26
+  level: L0
+  item: Non-polar dielectric pool boiling
+  metric: critical heat flux, upper bound
+  value: 20
+  unit: W/cm2
+  source: S50
+  basis: patent text, below about 20
+  status: read
+- id: R27
+  level: L0
+  item: Embedded microfluidics
+  metric: heat removal against cold plate, up to
+  value: 3
+  unit: x
+  source: S13
+  basis: company claim, laboratory
+  status: read
+- id: R28
+  level: L0
+  item: Embedded microfluidics
+  metric: reduction in peak silicon temperature rise
+  value: 65
+  unit: '%'
+  source: S14
+  basis: company claim
+  status: read
+- id: R29
+  level: L0
+  item: ICECool target
+  metric: chip heat flux
+  value: 1000
+  unit: W/cm2
+  source: S44
+  basis: programme target, chip heat flux above 1 kW/cm2
+  status: read
+- id: R30
+  level: L0
+  item: UMD bonded embedded cooler
+  metric: heat flux reached
+  value: 700
+  unit: W/cm2
+  source: S45
+  basis: dissertation abstract; bonded chips, about 30 % vapour quality
+  status: read
+- id: R31
+  level: L0
+  item: Indium TIM, 0.004 in
+  metric: unit thermal resistance
+  value: 5.14
+  unit: mm2 K/W
+  source: S25
+  basis: vendor ASTM D5470 at 100 psi
+  status: read
+- id: R32
+  level: L0
+  item: 52In/48Sn TIM, 0.004 in
+  metric: unit thermal resistance
+  value: 3.9
+  unit: mm2 K/W
+  source: S25
+  basis: vendor ASTM D5470 at 100 psi
+  status: read
+- id: R33
+  level: L1
+  item: UQD04
+  metric: flow at 5 m/s
+  value: 9.4
+  unit: L/min
+  source: S23
+  basis: vendor reference flow at 5 m/s, stated as not the maximum allowable flow; not the rated flow (R56)
+  status: read
+- id: R34
+  level: L1
+  item: UQD04 (OCP limit)
+  metric: fluid loss per disconnect, maximum
+  value: 0.03
+  unit: mL
+  source: S22
+  basis: OCP UQD v2.0.0 limit; CPC [S24] lists the same value (unverified)
+  status: read
+- id: R35
+  level: L1
+  item: Cold-plate fin gap
+  metric: typical
+  value: 50
+  unit: um
+  source: S42
+  basis: secondary
+  status: read
+- id: R36
+  level: L1
+  item: CDU filtration (NVIDIA requirement)
+  metric: particle size
+  value: 25
+  unit: um
+  source: S41
+  basis: OCP webinar slide 11 lists "NVIDIA CDU requirements, 25 um filtration"; no NVIDIA document read (unverified as an NVIDIA specification)
+  status: read
+- id: R37
+  level: L1
+  item: ASHRAE W classes
+  metric: lower supply limit, all classes
+  value: 2
+  unit: C
+  source: S61
+  basis: ASHRAE 5th ed. reference card [S61], minimum for all classes; earlier W1 to W4 [S4][S5]
+  status: read
+- id: R38
+  level: L1
+  item: Lenovo SD650 V3 water-cooled power supply, class W+
+  metric: rack inlet, up to
+  value: 50
+  unit: C
+  source: S7
+  basis: vendor; the SD650 V3 tray itself is W45, 45 C (R52)
+  status: read
+- id: R39
+  level: L2
+  item: GB200 NVL72 rack
+  metric: liquid cooling load
+  value: 115
+  unit: kW
+  source: S16
+  basis: vendor
+  status: read
+- id: R40
+  level: L2
+  item: GB200 NVL72 rack
+  metric: flow per kW
+  value: 1.13
+  unit: L/min per kW
+  source: S16
+  basis: 'computed: 130 / 115'
+  status: read
+- id: R41
+  level: L2
+  item: GB200 NVL72 rack
+  metric: coolant rise
+  value: 13.2
+  unit: K
+  source: S16
+  basis: 'computed: PG25 rho cp 4,017 kJ/m3 K [S39]'
+  status: read
+- id: R42
+  level: L1
+  item: DGX H100
+  metric: airflow per kW on maximum power
+  value: 108
+  unit: CFM/kW
+  source: S36
+  basis: 'computed: 1105 CFM [S35] / 10.2 kW [S36]'
+  status: read
+- id: R43
+  level: L1
+  item: Accelerator module, air
+  metric: nominal air-cooling limit
+  value: 450
+  unit: W
+  source: S1
+  basis: OAM Spec 1.1 value cited by guideline; about 600 W sought
+  status: read
+- id: R44
+  level: L1
+  item: Single-phase cold plate, 4 kW
+  metric: full-loop pressure drop
+  value: 8
+  unit: psi
+  source: S2
+  basis: vendor claim, includes fittings and QDs
+  status: read
+- id: R45
+  level: L0
+  item: Two-phase jet on die, V100, R1233zd(E)
+  metric: junction-to-coolant resistance
+  value: 0.056
+  unit: C/W
+  source: S55
+  basis: paper abstract; air-cooled plate 0.1709
+  status: read
+- id: R46
+  level: L0
+  item: Two-phase multi-jet, lidded V100
+  metric: thermal resistance, lowest
+  value: 0.05
+  unit: K/W
+  source: S56
+  basis: paper abstract; 300 W, 37.5 C saturation
+  status: read
+- id: R47
+  level: L1
+  item: Two-phase cold plate on heaters, R-134a
+  metric: resistance, case to saturation, maximum
+  value: 0.012
+  unit: C/W
+  source: S52
+  basis: paper; 250 to 2500 W per plate
+  status: read
+- id: R48
+  level: L1
+  item: Two-phase vs single-phase, 8x B200
+  metric: junction temperature reduction
+  value: 9
+  unit: K
+  source: S38
+  basis: vendor-sponsored claim; 14 K at 3.0 L/min facility flow
+  status: read
+- id: R49
+  level: L1
+  item: UQD sizes 02/04/06/08
+  metric: rated flow, size 04
+  value: 6.44
+  unit: L/min
+  source: S22
+  basis: OCP UQD v2.0.0
+  status: read
+- id: R50
+  level: L1
+  item: UQD size 04
+  metric: minimum Cv
+  value: 1.1
+  unit: '-'
+  source: S22
+  basis: OCP UQD v2.0.0
+  status: read
+- id: R51
+  level: L1
+  item: UQD all sizes
+  metric: minimum coupling cycles
+  value: 5000
+  unit: cycles
+  source: S22
+  basis: OCP UQD v2.0.0
+  status: read
+- id: R52
+  level: L1
+  item: Lenovo SD650 V3 tray, class W45
+  metric: rack inlet, up to
+  value: 45
+  unit: C
+  source: S7
+  basis: vendor
+  status: read
+- id: R53
+  level: L1
+  item: PG25 TCS filtration
+  metric: preferred fluid filtration
+  value: 25
+  unit: um
+  source: S40
+  basis: OCP PG25 guideline, guidance not requirement
+  status: read
+- id: R54
+  level: L1
+  item: PG25 new fluid
+  metric: chloride, less than (strict, < 5 ppm)
+  value: 5
+  unit: ppm
+  source: S40
+  basis: OCP PG25 guideline, representative value
+  status: read
+- id: R55
+  level: L1
+  item: Single-phase dielectric, 1 kW
+  metric: flow at stated resistance
+  value: 7.01
+  unit: L/min
+  source: S27
+  basis: vendor claim, Shell S3X at 40 C, fluid to Tcase
+  status: read
+- id: R56
+  level: L1
+  item: UQD04 (Danfoss)
+  metric: rated flow
+  value: 6.4
+  unit: L/min
+  source: S23
+  basis: vendor, rated per OCP definition; OCP size 04 rated flow is 6.44 (R49)
+  status: read
+- id: R57
+  level: L1
+  item: GB300 NVL72 rack, 45 C supply, 177 L/min
+  metric: coolant rise, conditional, at 135 kW TDP
+  value: 10.3
+  unit: K
+  source: S62
+  basis: 'computed, conditional: 0.9 x 135 = 121.5 kW to liquid assumed for the 45 C row; PG25 rho cp 4,017 [S39]'
+  status: read
+- id: R58
+  level: L1
+  item: GB300 NVL72 rack, 45 C supply, 177 L/min
+  metric: coolant rise, conditional, at 155 kW peak
+  value: 11.8
+  unit: K
+  source: S62
+  basis: 'computed, conditional: 0.9 x 155 = 139.5 kW to liquid assumed for the 45 C row; PG25 rho cp 4,017 [S39]'
+  status: read

@@ -95,7 +95,7 @@ def fetch(
     rows = []
     for f in list_files(record_id(entry_name, registry), opener):
         target = dest / Path(f["key"]).name
-        md5, sha = hashlib.md5(), hashlib.sha256()  # noqa: S324 - matches Zenodo's published digest
+        md5, sha = hashlib.md5(usedforsecurity=False), hashlib.sha256()  # noqa: S324 - matches Zenodo's published digest
         size = 0
         with opener(f["url"]) as src, target.open("wb") as out:
             for chunk in iter(lambda: src.read(1 << 20), b""):

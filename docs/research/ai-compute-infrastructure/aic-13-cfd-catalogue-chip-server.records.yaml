@@ -1,0 +1,280 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-13-cfd-catalogue-chip-server.md
+issue: 5855
+checked: '2026-12-22'
+title: CFD problem catalogue, chip, package and server (AIC-13)
+notes:
+- Case ids CS-01 to CS-10 are proposals. The case matrix docs/domains/cfd/cfd-programme-2026-12-cases.yaml is not edited.
+- The prefix CS (chip and server) does not clash with HT, FS, WL or SW ids in the repository on 22 Dec 2026.
+- 'run_hours_m3 is computed: sum over grids of cells x iterations x rate / 3600, with the case-matrix M3 rates [R2]: steady_cht
+  0.6, steady_simple 1.0, transient_interfoam 1.45, transient_buoyant 4.5 microseconds per cell-iteration. Planning estimates,
+  good to about a factor of two.'
+- 'memory_gb_largest is computed as the largest grid in million cells x memory_gb_per_million_cells of the named kernel in
+  R2: steady_cht 2.5, steady_simple 1.5, transient_interfoam 2.0, transient_buoyant 2.0. No padding is added.'
+- run_hours_m3 of the existing cases P01 to P04 is per operating point [R2]; added powers, inlets or flows multiply it.
+- 'Effort scale: S under 5 M3 hours (5.0 exactly is M) and under 3 days of set-up; M 5 to 25 hours or up to 2 weeks of set-up; L over 25
+  hours or needs a new solver. The label follows the hours band; a row may sit above its band only if effort_raised_by
+  states the set-up or solver need, and never below it.'
+common_kpis:
+- R_base_inlet = (T_base - T_inlet) / P, as in the OCP cold plate test specification [C7]
+- R_case_inlet, as in the OAI guideline [C11]
+- R_junction_inlet, maximum die temperature minus inlet temperature, over power
+- pressure drop at six or more flows from 25 to 150 % of rated flow, including 100 % [C7]; fitted as dp = A Q + B Q^2,
+  a programme choice (C7 names coefficients A and B but not the form)
+- heat balance within 1 % (programme rule [R1]), or the tighter case limit in R2 (HT-05 0.5 %)
+problems:
+- id: P01
+  case_id: HT-03
+  existing_case: true
+  title: Micro-channel heat sink, water in copper
+  level: L0
+  physics: laminar single-phase conjugate heat transfer, temperature-dependent viscosity, developing flow
+  inputs: 231 x 713 micrometre channels in copper; 100 and 200 W/cm2; Re 139 to 1 672 [C1]
+  kpis: [pressure drop, thermocouple temperature rise, R_base_inlet]
+  solver: chtMultiRegionSimpleFoam
+  mesh: unit cell 0.35 / 1.0 / 2.8 M cells [R2]
+  validation: Qu and Mudawar 2002 measured pressure drop and thermocouple temperatures [C1]
+  status: 'run; limits not met on the fine grid: temperature rise up to +13.6 %, pressure drop +22.5 to +29.3 % [R2]'
+  proposed_solution: The reported pressure already includes plenum contraction and expansion losses; if plenums are
+    meshed they replace those terms, not add to them; recheck thermocouple depth and heat-loss correction
+  run_hours_m3: 2.8
+  effort: S
+- id: P02
+  case_id: HT-05
+  existing_case: true
+  title: GPU cold plate, 700 W, extended to 1 000 and 1 400 W
+  level: L1
+  physics: laminar water, copper fins, interface layer, die
+  inputs: 700 W (existing); add 1 000 and 1 400 W [C11][C13]; inlet 30, 37 and 45 C [C7][C11]
+  kpis: [R_base_inlet, R_case_inlet, R_junction_inlet, pressure drop]
+  solver: chtMultiRegionSimpleFoam
+  mesh: 0.24 / 0.81 / 2.7 M cells [R2]
+  validation: Shah and London friction; OAI 1 kW test vehicle measured 0.015 to 0.020 K/W case to inlet [C11]
+  status: coarse grid run; fine grid stopped at iteration 3 465 of 4 000 [R3]
+  proposed_solution: Finish the grid study; then run the power and inlet matrix and report all three resistances; six
+    added points cost about 15 M3 hours if every grid repeats (6 x 2.5)
+  run_hours_m3: 2.5
+  effort: S
+- id: P03
+  case_id: HT-06
+  existing_case: true
+  title: Production-pitch cold plate with manifold, resolved and porous
+  level: L1
+  physics: laminar conjugate heat transfer; Darcy-Forchheimer fin block; manifold flow split
+  inputs: production fin pitch; six or more flows from 25 to 150 % of rated, including 100 %; fluid typically 45 C [C7]
+  kpis: [R_base_inlet, pressure drop curve A and B, manifold flow split]
+  solver: chtMultiRegionSimpleFoam
+  mesh: 6.0 M resolved, 0.8 M porous [R2]
+  validation: own resolved model; no public vendor curve [R2]
+  status: not run [R2]
+  proposed_solution: Use the OCP flow points and fit; derive porous coefficients from the resolved run; six flows cost
+    about 34 M3 hours if both models repeat (6 x 5.667)
+  run_hours_m3: 5.7
+  effort: M
+- id: P04
+  case_id: HT-11
+  existing_case: true
+  title: Single-phase immersion, cold plate on heater in dielectric fluid
+  level: L1
+  physics: forced flow in cold plate, natural convection outside, Pr above 100
+  inputs: EC-100, 40 C inlet, 3 L/min, 400 W heater, TIM 8 W/m K [C6]
+  kpis: [heater temperature, R_case_inlet, pressure drop]
+  solver: chtMultiRegionSimpleFoam
+  mesh: 1.0 / 2.0 / 4.0 M cells [R2]
+  validation: Simon et al. 2023, values read from figures [C6]
+  status: not run [R2]
+  proposed_solution: Rebuild the published set-up; first match the air-environment case, then the immersed case
+  run_hours_m3: 9.3
+  effort: M
+- id: P05
+  case_id: CS-01
+  existing_case: false
+  title: Package stack with hot-spot power map
+  level: L0
+  physics: 3D conduction through die, TIM1, lid, TIM2 and cold-plate base; non-uniform power map; contact resistance layers
+  inputs: die and lid sizes; power map with hot spots; TIM conductivity over 5 W/m K and bond line from warpage under 0.2
+    mm [C11]; convective film from HT-05
+  kpis: [R_junction_case, R_junction_inlet, hot-spot temperature rise, spreading resistance]
+  solver: chtMultiRegionSimpleFoam, solid regions only; contact layers with thickness and conductivity [C22]
+  mesh: 0.5 / 1.5 / 4.0 M cells; cells no larger than a quarter of the hot-spot side (assumed)
+  validation: known answer (analytical solution, not measurement), spreading resistance of isoflux rectangles on two-layer
+    flux channels [C19]
+  proposed_solution: Build a parametric solid stack; match the analytical spreading resistance within 2 %; then add the
+    power map and bond-line sensitivity
+  iterations: 2000
+  kernel: steady_cht
+  run_hours_m3: 2.0
+  memory_gb_largest: 10.0
+  effort: S
+  priority: 1
+- id: P06
+  case_id: CS-02
+  existing_case: false
+  title: HBM stack beside the logic die
+  level: L0
+  physics: anisotropic conduction through stacked DRAM with polymer and solder layers
+  inputs: effective in-plane and through-plane conductivity of the HBM stack (assumed; no sound source found, C20 withdrawn)
+  kpis: [HBM top-die temperature, share of heat leaving through the HBM path]
+  solver: as CS-01, anisotropic solid
+  mesh: 0.3 / 1.0 / 3.0 M cells
+  validation: none; unvalidated pending a sound source. C20 was withdrawn by its authors (wrong X-ray scale bar) and is
+    not used as evidence
+  proposed_solution: Lumped anisotropic block first, layer-resolved block second; compare both at the same power map;
+    run as a sensitivity study until conductivities are sourced
+  iterations: 2000
+  kernel: steady_cht
+  run_hours_m3: 1.4
+  memory_gb_largest: 7.5
+  effort: S
+  priority: 2
+- id: P07
+  case_id: CS-03
+  existing_case: false
+  title: Micro-pin-fin array, single phase
+  level: L0, L1
+  physics: laminar flow across cylinder arrays, conjugate heat transfer
+  inputs: 31 to 131 rows; pin diameter 45 to 100 micrometres; spacing 74 to 298 micrometres; R245fa liquid [C23]
+  kpis: [pressure drop, average heat-transfer coefficient, R_base_inlet]
+  solver: chtMultiRegionSimpleFoam, laminar
+  mesh: 1.0 / 2.5 / 6.0 M cells, symmetric strip of the array
+  validation: Kong et al. 2019 measurements [C23]
+  proposed_solution: Strip model with symmetry planes; fit Darcy-Forchheimer coefficients for use in CS-08
+  iterations: 4000
+  kernel: steady_cht
+  run_hours_m3: 6.3
+  memory_gb_largest: 15.0
+  effort: M
+  priority: 1
+- id: P08
+  case_id: CS-04
+  existing_case: false
+  title: Jet-impingement and split-flow cold plate
+  level: L1
+  physics: impinging slot or jet flow onto finned base; stagnation heat transfer; split flow halves flow length
+  inputs: slot aspect ratio, fin height and pitch [C15]
+  kpis: [R_base_inlet, pressure drop, uniformity of base temperature]
+  solver: chtMultiRegionSimpleFoam, laminar or k-omega SST
+  mesh: 1.0 / 3.0 / 8.0 M cells
+  validation: numerical and analytical comparison of split and parallel flow [C15]; MIT microjet thesis located, not
+    read [C27]
+  proposed_solution: Compare split and parallel flow on one geometry; keep as screening until measured data are found
+  iterations: 4000
+  kernel: steady_cht
+  run_hours_m3: 8.0
+  memory_gb_largest: 20.0
+  effort: M
+  priority: 3
+- id: P09
+  case_id: CS-05
+  existing_case: false
+  title: Two-phase cold plate, flow boiling in micro-channels
+  level: L0, L1
+  physics: saturated flow boiling, annular flow, phase change, conjugate heat transfer
+  inputs: 21 channels of 231 x 713 micrometres; water; 135 to 402 kg/m2 s; inlet 30 and 60 C; outlet 1.17 bar [C2]
+  kpis: [two-phase heat-transfer coefficient against quality, pressure drop, wall temperature]
+  solver: VOF with added phase-change libraries on OpenFOAM v2106 [C25], or the standard OpenFOAM 8 Eulerian two-fluid
+    solver with RPI wall partitioning and tuned closures, micro-channel limits reported [C24]
+  mesh: 0.5 / 1.0 / 2.0 M cells, one channel; 100 000 time steps (assumed)
+  validation: Qu and Mudawar 2003 [C2]
+  proposed_solution: Screen with correlations first; defer CFD on cost (141 M3 hours) and model limits [C24][C25]. The
+    benchmark fluid is deionized water [C2], so PFAS limits do not apply to it
+  iterations: 100000
+  kernel: transient_interfoam
+  run_hours_m3: 141.0
+  memory_gb_largest: 4.0
+  effort: L
+  priority: defer
+- id: P10
+  case_id: CS-06
+  existing_case: false
+  title: Two-phase immersion, pool boiling on a chip lid
+  level: L1
+  physics: nucleate pool boiling, critical heat flux, vapour condensation
+  inputs: HFE-7100 on copper; roughness 0.480 to 7.564 micrometres; 1 to 3 mm holes at pitch ratios 1.75 to 3.5 [C18]
+  kpis: [boiling curve, critical heat flux]
+  solver: none recommended now; correlation screening
+  mesh: not estimated
+  validation: 'Mlakar et al. 2023 [C18]: coefficient rises with roughness; 1 mm holes at pitch ratio 2.5 beat, and at 3.5
+    fall below, a 0.480 micrometre bare surface; every enhancement lowered critical heat flux'
+  proposed_solution: Defer; two-phase immersion growth has halted after the 3M PFAS exit, as reported by Schneider Electric
+    [C16][C17]; a halt is not evidence of shrinkage
+  run_hours_m3: null
+  effort: L
+  priority: defer
+- id: P11
+  case_id: CS-07
+  existing_case: false
+  title: In-silicon manifold micro-channels (embedded cooling)
+  level: L0
+  physics: laminar single-phase flow in manifold micro-channels etched in the die; very short flow lengths
+  inputs: heat flux above 1.7 kW/cm2 at 0.57 W/cm2 pumping power (abstract values) [C5]; vendor claim of up to three
+    times better than cold plates and 65 % lower peak temperature rise [C3]
+  kpis: [R_junction_inlet, pumping power per area, coefficient of performance]
+  solver: chtMultiRegionSimpleFoam, periodic unit cell
+  mesh: 0.5 / 1.5 / 4.0 M cells
+  validation: van Erp et al. 2020 abstract values; geometry from supplementary data, not yet read [C5]
+  proposed_solution: Periodic unit cell; compare with a straight micro-channel at equal pumping power
+  iterations: 4000
+  kernel: steady_cht
+  run_hours_m3: 4.0
+  memory_gb_largest: 10.0
+  effort: S
+  priority: 1
+- id: P12
+  case_id: CS-08
+  existing_case: false
+  title: Server tray coolant network
+  level: L1
+  physics: flow split between cold plates in parallel and series; manifold and quick-disconnect losses; preheat of
+    downstream plates
+  inputs: 4 parallel x 2 series cold plates; 5 mm quick disconnects; 1 kW per plate; 1.25 to 2.0 L/min per kW [C11]
+  kpis: [flow per plate, inlet temperature per plate, tray pressure drop, highest case temperature]
+  solver: 1D network in Python; simpleFoam for manifold and quick-disconnect loss curves
+  mesh: 2.0 / 4.0 M cells for the manifold
+  validation: 'prototype only: OAI 4 x 2 loop, 17 psi QD to QD at 8 L/min, staged heater loading, flow uniformity inferred
+    from case temperatures [C11, section 6.3]; no measured branch flows or production curves'
+  proposed_solution: Network model fed by CFD loss curves and the porous coefficients of HT-06 and CS-03
+  iterations: 3000
+  kernel: steady_simple
+  run_hours_m3: 5.0
+  memory_gb_largest: 6.0
+  effort: M
+  priority: 1
+- id: P13
+  case_id: CS-09
+  existing_case: false
+  title: Air side of a hybrid tray
+  level: L1
+  physics: forced air through DIMMs, VRMs and NICs; fans as pressure jumps; conjugate heat transfer
+  inputs: DIMM power up to 12 W at W27 in the ASHRAE case study [C9]; four 80 mm fans in the OAI chassis [C11]
+  kpis: [component temperatures, air-side heat share, fan pressure]
+  solver: chtMultiRegionSimpleFoam; OpenFOAM cpuCabinet tutorial as template [R1]
+  mesh: 2.0 / 5.0 / 10.0 M cells
+  validation: none open; HT-04 validates the heat-sink method [R2]
+  proposed_solution: Screening model; gives the air share that HT-10 needs for hybrid halls
+  iterations: 4000
+  kernel: steady_cht
+  run_hours_m3: 11.3
+  memory_gb_largest: 25.0
+  effort: M
+  priority: 2
+- id: P14
+  case_id: CS-10
+  existing_case: false
+  title: Power step at the die, transient response
+  level: L0, L1
+  physics: transient conduction and convection after a power step
+  inputs: HT-05 medium grid; step from idle to full power (assumed 20 to 100 %)
+  kpis: [junction temperature overshoot, time constants]
+  solver: chtMultiRegionFoam, transient
+  mesh: 0.8 M cells; 20 000 time steps (assumed)
+  validation: 'none yet: a steady fit fixes R but not C, so it cannot check the transient (20 to 100 % step on 1 kW,
+    R 0.020 K/W: C 50 and 500 J/K both end 16 K higher, but at 1 s give 10.11 and 1.52 K). Needs independently specified
+    R and C or a measured step trace. JESD51-14 measures junction-to-case resistance only [C21]'
+  proposed_solution: Run the transient; fit a Foster RC network as an output for AIC-05 load-swing work, not as validation
+  iterations: 20000
+  kernel: transient_buoyant
+  run_hours_m3: 20.0
+  memory_gb_largest: 1.6
+  effort: M
+  priority: 2

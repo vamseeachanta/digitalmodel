@@ -1,0 +1,1 @@
+- `cathodic_protection.design_ground_bed` uses Sunde's equation for N anodes in a line at the actual spacing instead of an unsourced 0.8 utilisation divisor; the benchmark case (rho 30 ohm m, 5 A, N = 3) falls from 5.405 to 4.803 ohm (#5790).

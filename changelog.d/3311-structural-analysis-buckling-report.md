@@ -1,0 +1,1 @@
+- structural.structural_analysis (#3311): module report in `docs/reports/modules/structural_analysis_buckling/` with its builder and rebuild test. `ColumnBucklingAnalyzer.reduction_factor` refuses an unknown EC3 curve (it used curve b), and `check_combined_loading` counts a negative moment by its magnitude (it reduced the utilization).

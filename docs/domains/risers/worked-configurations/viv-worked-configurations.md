@@ -22,6 +22,7 @@ With lock-in and no modal stress supplied, escalation is certain. Escalation alo
 | 4 | 2026-12-15 | Clarified the added-mass assumption and modal-coverage limit; selected vertical estimates by case identity. |
 | 5 | 2026-12-15 | Stated that decreasing tension raises locked-mode counts and required both vertical cases for the static estimates. |
 | 6 | 2026-12-19 | The cross-flow band is 3 to 16, from DNV-RP-C205 (October 2010) Sec. 9.1.7; it was 4 to 8. The stability parameter follows Sec. 9.1.8. More modes lock in (#5193). |
+| 7 | 2026-12-22 | The in-line band is 1 to 4.5 with Ks <= 1.8, the steady-current band of DNV-RP-C205 (October 2010) Sec. 9.6.3.2, p. 94; it was 1 to 3.5, the wave-induced band of Sec. 9.7.3.3 (#5718). |
 
 ## Inputs and scope
 
@@ -61,7 +62,7 @@ to 0.12 m/s at 25% of the span. All speeds and stations are assumed for #3952. N
 
 ## Criteria and independent comparisons
 
-The dimensionless reduced-velocity bands come from [`src/digitalmodel/viv_lock_in_bands.py:19-21`](../../../../src/digitalmodel/viv_lock_in_bands.py#L19-L21), the definition shared by every VIV screening module. A mode locks in when its Vr = U/(fₙD) interval intersects **[3, 16] cross-flow (CF)** or **[1, 3.5] in-line (IL)**, endpoints included ([lines 145–158](../../../../src/digitalmodel/viv_screening/workflow.py#L145-L158)). A mode flagged in both directions counts once. The cross-flow band is the one DNV-RP-C205 (October 2010) Sec. 9.1.7 gives for low mass ratios such as risers and pipelines. The in-line band is an implemented screening criterion.
+The dimensionless reduced-velocity bands come from [`src/digitalmodel/viv_lock_in_bands.py:19-21`](../../../../src/digitalmodel/viv_lock_in_bands.py#L19-L21), the definition shared by every VIV screening module. A mode locks in when its Vr = U/(fₙD) interval intersects **[3, 16] cross-flow (CF)** or **[1, 4.5] in-line (IL)**, endpoints included ([lines 150–167](../../../../src/digitalmodel/viv_screening/workflow.py#L150-L167)). A mode flagged in both directions counts once. The cross-flow band is the one DNV-RP-C205 (October 2010) Sec. 9.1.7 gives for low mass ratios such as risers and pipelines. The in-line band is the steady-current band of Sec. 9.6.3.2, p. 94, which applies only for a stability parameter Ks <= 1.8; every case here has Ks below that limit.
 
 The [workflow escalation tests](../../../../src/digitalmodel/viv_screening/workflow.py#L232-L270) are T1 for lock-in without modal stress, T2 for cross-flow A/D > 0.8, T3 for at least three unique locked modes, T4 for last-mode Vr high ≥ 1, T5 for Reynolds number outside [300, 10⁷] and T7 for a cross-flow mode outside reduced velocities of 4 to 8, where the amplitude curve gives no response. The amplitude criterion uses the workflow's rounded A/D. The tests reconstruct it from the parabolic
 [response curve](../../../../src/digitalmodel/orcaflex/viv_screening.py#L483-L532) and check the reasons against
@@ -156,9 +157,9 @@ Table viv-drilling-1524m-1. Unique locked modes and their highest frequency. Eac
 | n | Beam (Hz) | String (Hz) | Δf (%) | String dominated | Uniform Vr | Linear Vr | Slab Vr |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 0.029347 | 0.029345 | 0.009 | yes | 14.054 CF | 3.194–19.165 CF+IL | 7.666–22.998 CF |
-| 2 | 0.058710 | 0.058689 | 0.034 | yes | 7.025 CF | 1.597–9.580 CF+IL | 3.832–11.496 CF |
+| 2 | 0.058710 | 0.058689 | 0.034 | yes | 7.025 CF | 1.597–9.580 CF+IL | 3.832–11.496 CF+IL |
 | 3 | 0.088102 | 0.088034 | 0.077 | yes | 4.681 CF | 1.064–6.384 CF+IL | 2.554–7.661 CF+IL |
-| 4 | 0.117540 | 0.117379 | 0.137 | yes | 3.509 CF | 0.798–4.785 CF+IL | 1.914–5.742 CF+IL |
+| 4 | 0.117540 | 0.117379 | 0.137 | yes | 3.509 CF+IL | 0.798–4.785 CF+IL | 1.914–5.742 CF+IL |
 | 5 | 0.147037 | 0.146724 | 0.214 | yes | 2.805 IL | 0.638–3.825 CF+IL | 1.530–4.590 CF+IL |
 | 6 | 0.176610 | 0.176068 | 0.308 | yes | 2.335 IL | 0.531–3.185 CF+IL | 1.274–3.821 CF+IL |
 | 7 | 0.206273 | 0.205413 | 0.419 | yes | 2.000 IL | 0.454–2.727 IL | 1.091–3.272 CF+IL |
@@ -269,10 +270,10 @@ Table viv-ttr-1500m-1. Unique locked modes and their highest frequency. Each per
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 0.036516 | 0.036515 | 0.002 | yes | 22.061 – | 5.014–30.083 CF | 12.033–36.100 CF |
 | 2 | 0.073036 | 0.073030 | 0.009 | yes | 11.030 CF | 2.507–15.040 CF+IL | 6.016–18.049 CF |
-| 3 | 0.109567 | 0.109545 | 0.021 | yes | 7.352 CF | 1.671–10.026 CF+IL | 4.010–12.031 CF |
+| 3 | 0.109567 | 0.109545 | 0.021 | yes | 7.352 CF | 1.671–10.026 CF+IL | 4.010–12.031 CF+IL |
 | 4 | 0.146114 | 0.146059 | 0.037 | yes | 5.513 CF | 1.253–7.518 CF+IL | 3.007–9.022 CF+IL |
-| 5 | 0.182680 | 0.182574 | 0.058 | yes | 4.410 CF | 1.002–6.013 CF+IL | 2.405–7.216 CF+IL |
-| 6 | 0.219272 | 0.219089 | 0.083 | yes | 3.674 CF | 0.835–5.010 CF+IL | 2.004–6.012 CF+IL |
+| 5 | 0.182680 | 0.182574 | 0.058 | yes | 4.410 CF+IL | 1.002–6.013 CF+IL | 2.405–7.216 CF+IL |
+| 6 | 0.219272 | 0.219089 | 0.083 | yes | 3.674 CF+IL | 0.835–5.010 CF+IL | 2.004–6.012 CF+IL |
 | 7 | 0.255894 | 0.255604 | 0.114 | yes | 3.148 CF+IL | 0.715–4.293 CF+IL | 1.717–5.151 CF+IL |
 | 8 | 0.292552 | 0.292119 | 0.148 | yes | 2.754 IL | 0.626–3.755 CF+IL | 1.502–4.506 CF+IL |
 | 9 | 0.329250 | 0.328634 | 0.188 | yes | 2.447 IL | 0.556–3.336 CF+IL | 1.335–4.004 CF+IL |
