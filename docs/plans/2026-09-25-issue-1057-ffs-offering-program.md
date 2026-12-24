@@ -124,7 +124,7 @@ wiki  knowledge base issue 913 (API 653 pointers, 2007->2021 crosswalk, Part 9 d
 
 1. **Plan-lite** on the issue (scope, sources, files, tests, acceptance); adversarial review per `../workspace-hub/docs/standards/AI_REVIEW_ROUTING_POLICY.md` (workspace-hub repo; Claude + Codex + Gemini by default, any provider shortfall recorded with its artifact); owner applies `status:plan-approved`.
 2. **TDD**: golden test from a published example first; applicability-limit tests (flags, never silent extrapolation); negative fixtures for guards.
-3. **Implement** in an isolated worktree on the lane's host (`machine:dev-primary` for closed-form work; `machine:licensed-win-1` (ace-win-1) for ANSYS; Linux host for CalculiX). Use `uv run`.
+3. **Implement** in an isolated worktree on the lane's host (the Linux development workstation for closed-form work; `machine:licensed-win-1` (ace-win-1) for ANSYS; Linux host for CalculiX). Use `uv run`.
 4. **Wire**: registry row + `examples/workflows/<id>/` with committed results + durable test + `ffs_report` output + catalog status update; `test_offering_catalog.py` fails if a `live`/`workflow` engine lacks a registry id or a committed example input, or a `live`/`validated` row lacks a validation record.
 5. **Validate**: validation record under `docs/domains/asset-integrity/` with reference case, the calculated value, difference, limits; the record's numbers asserted by a test.
 6. **Land** via PR with cross-review; never `git merge` on main in-session (use `gh pr merge`); write a handoff before stopping.

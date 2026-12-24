@@ -44,6 +44,15 @@ ISSUE_DOCUMENTATION = (
 )
 
 
+# Intentional historical exceptions, each recorded individually (issue 3197).
+# The OpenFOAM baseline report keeps its published filename because
+# docs/audits/module-report-evidence.json pins the report by path and content
+# hash; only this exact filename is exempt, never the bare alias.
+HISTORICAL_EXCEPTIONS = (
+    "openfoam-baseline-" + INTERNAL_HOSTS[2] + ".html",
+)
+
+
 def assert_no_internal_host(root: Path, aliases=INTERNAL_HOSTS) -> None:
     candidates = [root] if root.is_file() else root.rglob("*")
     base = root.parent if root.is_file() else root
@@ -54,7 +63,10 @@ def assert_no_internal_host(root: Path, aliases=INTERNAL_HOSTS) -> None:
     for path in pages:
         relative = path.relative_to(base).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
-        if any(alias in (relative + "\n" + text).casefold() for alias in aliases):
+        searched = (relative + "\n" + text).casefold()
+        for exception in HISTORICAL_EXCEPTIONS:
+            searched = searched.replace(exception, " ")
+        if any(alias in searched for alias in aliases):
             offenders.append(relative)
     assert offenders == [], f"Internal workstation alias in: {offenders}"
 
@@ -151,15 +163,43 @@ def test_published_documentation_has_no_internal_host():
     docs = ROOT / "docs"
     assert (docs / "api/cfd/sloshing-cfd-study.html").is_file()
     assert (docs / "api/cfd/cfd-runtime-estimator.html").is_file()
-    # Preserve the repository-wide guard; expanded coverage follows this change's
-    # publication directories rather than unrelated historical documents.
-    assert_no_internal_host(docs, INTERNAL_HOSTS[:1])
-    assert_no_internal_host(docs / "api/cfd")
+    # Issue 3197: every documentation file is checked for the full alias set.
+    assert_no_internal_host(docs)
 
 
 def test_rendered_examples_have_no_internal_host():
-    assert_no_internal_host(ROOT / "examples", INTERNAL_HOSTS[:1])
-    assert_no_internal_host(ROOT / "examples/reporting")
+    assert_no_internal_host(ROOT / "examples")
+
+
+@pytest.mark.parametrize("folder", ("docs/plans/2026", "examples/reporting/old"))
+@pytest.mark.parametrize("alias", INTERNAL_HOSTS, ids=("retired", "shared", "primary", "gpu"))
+def test_full_alias_guard_rejects_a_new_historical_occurrence(tmp_path, folder, alias):
+    page = tmp_path / folder / "notes.md"
+    page.parent.mkdir(parents=True)
+    page.write_text(f"Tests pass on {alias.upper()}.", encoding="utf-8")
+    with pytest.raises(AssertionError, match="notes.md"):
+        assert_no_internal_host(tmp_path)
+
+
+def test_historical_exception_covers_only_the_exact_report_filename(tmp_path):
+    exception = HISTORICAL_EXCEPTIONS[0]
+    page = tmp_path / "README.md"
+    page.write_text(f"| `{exception}` | baseline |", encoding="utf-8")
+    assert_no_internal_host(tmp_path)
+    page.write_text(f"`{exception}` was run on {INTERNAL_HOSTS[2]}", encoding="utf-8")
+    with pytest.raises(AssertionError, match="README.md"):
+        assert_no_internal_host(tmp_path)
+    (tmp_path / "README.md").unlink()
+    (tmp_path / exception.replace(".html", "-v2.html")).write_text("x", encoding="utf-8")
+    with pytest.raises(AssertionError, match="v2.html"):
+        assert_no_internal_host(tmp_path)
+
+
+def test_historical_exception_is_the_pinned_report():
+    exception = HISTORICAL_EXCEPTIONS[0]
+    assert (ROOT / "docs/reports/2026-10-09-compute-program" / exception).is_file()
+    audit = (ROOT / "docs/audits/module-report-evidence.json").read_text(encoding="utf-8")
+    assert f"docs/reports/2026-10-09-compute-program/{exception}" in audit
 
 
 def test_study_renders_capacity_instead_of_input_host():
