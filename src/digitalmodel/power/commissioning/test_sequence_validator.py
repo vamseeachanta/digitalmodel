@@ -8,7 +8,7 @@ validates results against expected sequences, and produces punch lists.
 import csv
 import re
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Decimal, localcontext
 from enum import Enum
 
 from digitalmodel.common import validate
@@ -183,9 +183,15 @@ _RESISTANCE_READING = re.compile(rf"\s*({_NUMBER}) ?{_UNIT}\s*")
 
 
 def _ohms(name: str, number: str, unit: str) -> Decimal:
-    """Return a finite, nonnegative resistance in ohms; Decimal keeps unit scaling exact."""
+    """Return a finite, nonnegative resistance in ohms, scaled to the unit without rounding.
+
+    The default Decimal context rounds a product to 28 digits, which would put a
+    29-digit reading just below a limit onto the limit; the widest context keeps it exact.
+    """
     validate.non_negative(name, Decimal(number))
-    return Decimal(number) * _OHMS_PER_UNIT[unit]
+    with localcontext() as ctx:
+        ctx.prec, ctx.Emax, ctx.Emin = MAX_PREC, MAX_EMAX, MIN_EMIN
+        return Decimal(number) * _OHMS_PER_UNIT[unit]
 
 
 class TestResultsValidator:
@@ -198,20 +204,25 @@ class TestResultsValidator:
     def _assess(self, step: TestStep, r: TestResult) -> tuple[str | None, str | None, bool]:
         """Return (effective status, error, overridden by the resistance criterion).
 
-        Accepts status "pass", "fail" or "not_run" and a text ``actual_value``.
-        A "pass" on a step whose criterion is "R >= x <unit>" or "R <= x <unit>"
-        (units Ohm, kOhm, MOhm, GOhm; limit inclusive) becomes "fail" when the
-        reading misses the limit or is not a finite, nonnegative "<number> <unit>".
+        Accepts status "pass", "fail" or "not_run"; any other status is an error
+        and counts nowhere. A "pass" on a step whose criterion is "R >= x <unit>"
+        or "R <= x <unit>" (units Ohm, kOhm, MOhm, GOhm; limit inclusive) becomes
+        "fail" when the reading misses the limit or is not a finite, nonnegative
+        "<number> <unit>" text. Elsewhere the stated status stands; a non-text
+        reading (e.g. None from a short CSV row) is then only reported as an error.
         """
         if not isinstance(r.status, str) or r.status not in _STATUSES:
             return None, f"Step {r.step_id}: unknown status {r.status!r}", False
-        if not isinstance(r.actual_value, str):
-            return None, f"Step {r.step_id}: actual_value must be text, got {r.actual_value!r}", False
-        criterion = _RESISTANCE_CRITERION.fullmatch(step.acceptance_criteria)
+        text = isinstance(r.actual_value, str)
+        criteria = step.acceptance_criteria
+        criterion = _RESISTANCE_CRITERION.fullmatch(criteria) if isinstance(criteria, str) else None
         if r.status != "pass" or criterion is None:
-            return r.status, None, False
-        reading = _RESISTANCE_READING.fullmatch(r.actual_value)
+            error = None if text else f"Step {r.step_id}: actual_value must be text, got {r.actual_value!r}"
+            return r.status, error, False
         try:
+            if not text:
+                raise ValueError(f"actual_value must be text, got {r.actual_value!r}")
+            reading = _RESISTANCE_READING.fullmatch(r.actual_value)
             if reading is None:
                 raise ValueError(f"reading must be '<number> <unit>', got {r.actual_value!r}")
             actual = _ohms("actual_value", *reading.groups())

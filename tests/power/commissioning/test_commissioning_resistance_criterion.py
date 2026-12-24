@@ -1,6 +1,7 @@
 """Resistance readings are judged against inclusive "R >= x" / "R <= x" criteria (#3936)."""
 
 import datetime
+import decimal
 
 import numpy as np
 import pytest
@@ -28,7 +29,13 @@ def _counts(validator, result):
     return summary["passed"], summary["failed"], summary["errors"]
 
 
-@pytest.mark.parametrize("reading", ["99.9 MOhm", "99999999 Ohm", "0.0999 GOhm", "0 MOhm"])
+# The last two have 31 and 32 significant digits; the default 28-digit Decimal
+# context would round them up onto 100 MOhm and pass them.
+@pytest.mark.parametrize(
+    "reading",
+    ["99.9 MOhm", "99999999 Ohm", "0.0999 GOhm", "0 MOhm",
+     "99.99999999999999999999999999999 MOhm", "0.09999999999999999999999999999999 GOhm"],
+)
 def test_reading_below_inclusive_minimum_fails_with_critical_punch(reading):
     result = _result("FAT-001", reading)
     assert _counts(_FAT, result)[:2] == (0, 1)
@@ -46,7 +53,8 @@ def test_reading_at_or_above_minimum_passes(reading):
 
 @pytest.mark.parametrize(
     "reading, passes",
-    [("1 Ohm", True), ("0.000001 MOhm", True), ("0 Ohm", True), ("1.01 Ohm", False), ("0.001 kOhm", True)],
+    [("1 Ohm", True), ("0.000001 MOhm", True), ("0 Ohm", True), ("1.01 Ohm", False), ("0.001 kOhm", True),
+     ("1.00000000000000000000000000001 Ohm", False)],
 )
 def test_inclusive_maximum(reading, passes):
     assert _counts(_SAT, _result("SAT-002", reading))[:2] == ((1, 0) if passes else (0, 1))
@@ -70,11 +78,60 @@ def test_unreadable_reading_is_an_error_and_fails(reading):
     [None, True, np.bool_(True), float("nan"), np.int32(250), 250.0, 250j,
      datetime.datetime(2026, 1, 1), datetime.timedelta(1), np.ma.masked],
 )
-def test_non_text_reading_is_refused_on_every_step(reading):
-    for validator, step_id in ((_FAT, "FAT-001"), (_FAT, "FAT-002")):
-        passed, failed, errors = _counts(validator, _result(step_id, reading))
-        assert (passed, failed) == (0, 0)
-        assert errors == [f"Step {step_id}: actual_value must be text, got {reading!r}"]
+def test_non_text_reading_fails_a_judged_pass(reading):
+    result = _result("FAT-001", reading)
+    passed, failed, errors = _counts(_FAT, result)
+    assert (passed, failed) == (0, 1)
+    assert errors == [f"Step FAT-001: actual_value must be text, got {reading!r} for 'R >= 100 MOhm'"]
+    (item,) = _FAT.generate_punch_list([result])
+    assert item.description.endswith("(criterion: R >= 100 MOhm)")
+
+
+@pytest.mark.parametrize("reading", [None, 0.0, float("nan"), np.int32(0)])
+@pytest.mark.parametrize(
+    "step_id, status, counts, punched",
+    # (passed, failed, not_run); the four FAT steps without a result count as not_run.
+    [("FAT-001", "fail", (0, 1, 4), True), ("FAT-002", "fail", (0, 1, 4), True),
+     ("FAT-001", "not_run", (0, 0, 5), False), ("FAT-002", "not_run", (0, 0, 5), False),
+     # FAT-002 "No breakdown" is not judged, so its stated pass stands.
+     ("FAT-002", "pass", (1, 0, 4), False)],
+)
+def test_non_text_reading_keeps_an_unjudged_status(reading, step_id, status, counts, punched):
+    result = _result(step_id, reading, status)
+    summary = _FAT.validate([result])
+    assert (summary["passed"], summary["failed"], summary["not_run"]) == counts
+    assert summary["errors"] == [f"Step {step_id}: actual_value must be text, got {reading!r}"]
+    items = _FAT.generate_punch_list([result])
+    assert [(i.step_id, i.severity) for i in items] == ([(step_id, "critical")] if punched else [])
+    if punched:
+        assert "(criterion:" not in items[0].description
+
+
+def test_short_csv_row_with_stated_fail_stays_failed(tmp_path):
+    # csv.DictReader fills a short row's missing cells with None.
+    rows = ["step_id,status,actual_value,notes,timestamp",
+            "FAT-001,pass,250 MOhm,,t", "FAT-002,fail",
+            "FAT-003,pass,OK,,t", "FAT-004,pass,OK,,t", "FAT-005,pass,OK,,t"]
+    path = tmp_path / "results.csv"
+    path.write_text("\n".join(rows) + "\n")
+    results = _FAT.load_results_csv(str(path))
+    summary = _FAT.validate(results)
+    assert (summary["passed"], summary["failed"], summary["not_run"]) == (4, 1, 0)
+    assert summary["errors"] == ["Step FAT-002: actual_value must be text, got None"]
+    assert [(i.step_id, i.severity) for i in _FAT.generate_punch_list(results)] == [("FAT-002", "critical")]
+
+
+def test_scaling_does_not_depend_on_the_callers_decimal_context():
+    with decimal.localcontext() as ctx:
+        ctx.prec = 3
+        assert _counts(_FAT, _result("FAT-001", "99.99 MOhm"))[:2] == (0, 1)
+
+
+def test_missing_criterion_text_stays_advisory():
+    steps = _GEN.generate_sequence(CommissioningPhase.FAT)
+    steps[0].acceptance_criteria = None
+    validator = TestResultsValidator(steps)
+    assert _counts(validator, _result("FAT-001", "1 MOhm")) == (1, 0, [])
 
 
 @pytest.mark.parametrize("status", ["PASS", "passed", None, True, np.bool_(False), 1])
