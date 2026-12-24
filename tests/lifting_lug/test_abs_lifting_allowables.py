@@ -1,0 +1,118 @@
+# # Copyright (c) 2024 Digital Model Project
+# # Licensed under the MIT License. See LICENSE file for details.
+
+"""ABS lifting-appliance allowables, hand-worked from 2-2/5.5 and 2-2/Table 1.
+
+Source: ABS Guide for Certification of Lifting Appliances, July 2007
+(consolidated August 2014). Steel strengths below are synthetic inputs.
+"""
+
+import datetime
+from decimal import Decimal
+from fractions import Fraction
+
+import numpy as np
+import pytest
+
+from digitalmodel.lifting_lug.abs_lifting_allowables import (
+    abs_lifting_appliance_allowables,
+)
+from digitalmodel.lifting_lug.assessment import (
+    DirectWeld,
+    PlateGeometry,
+    SlingLoad,
+    assess_padeye,
+)
+
+
+def test_ultimate_cap_governs_shipboard_offshore():
+    """Fy 355, Fu 490: 0.72*490 = 352.8 < 355, so the design Fy is 352.8.
+
+    Bearing 0.68*352.8 = 239.904; net tension 0.33*352.8 = 116.424;
+    tear-out 0.23*490 = 112.7 MPa. No weld allowable is in the guide.
+    """
+    a = abs_lifting_appliance_allowables(355, 490, "shipboard_offshore")
+    assert a.pin_bearing.allowable_mpa == pytest.approx(239.904, rel=1e-12, abs=0)
+    assert a.net_tension.allowable_mpa == pytest.approx(116.424, rel=1e-12, abs=0)
+    assert a.shear_tearout.allowable_mpa == pytest.approx(112.7, rel=1e-12, abs=0)
+    assert a.weld_direct_shear is None
+    assert "2-2/Table 1, note 3" in a.pin_bearing.source
+    assert "pin-connected members (net area)" in a.net_tension.source
+    assert "2-2/Table 1, note 4" in a.shear_tearout.source
+
+
+def test_yield_governs_heavy_lift():
+    """Fy 250, Fu 400: 0.72*400 = 288 > 250, so the design Fy is 250.
+
+    Bearing 0.68*250 = 170; net tension 0.45*250 = 112.5; tear-out
+    0.23*400 = 92 MPa.
+    """
+    a = abs_lifting_appliance_allowables(250, 400, "heavy_lift")
+    assert a.pin_bearing.allowable_mpa == pytest.approx(170, rel=1e-12, abs=0)
+    assert a.net_tension.allowable_mpa == pytest.approx(112.5, rel=1e-12, abs=0)
+    assert a.shear_tearout.allowable_mpa == pytest.approx(92, rel=1e-12, abs=0)
+    assert "heavy lift cranes, Sc 0.45" in a.net_tension.source
+
+
+def test_feeds_assess_padeye():
+    """180 kN on the test_assessment plate: 225, 90 and 90 MPa demands.
+
+    Utilizations 225/239.904, 90/116.424 and 90/112.7 are all below 1; the
+    weld and ABS compliance stay NOT_EVALUATED.
+    """
+    result = assess_padeye(
+        PlateGeometry(20, 40, 50, 150, 75),
+        SlingLoad(100, 1.5, 1.2, "synthetic load case"),
+        abs_lifting_appliance_allowables(355, 490, "shipboard_offshore"),
+        DirectWeld(200, 8),
+    )
+    by_name = {c.name: c for c in result.checks}
+    assert by_name["pin_bearing"].utilization == pytest.approx(225 / 239.904, rel=1e-12, abs=0)
+    assert by_name["net_tension"].utilization == pytest.approx(90 / 116.424, rel=1e-12, abs=0)
+    assert by_name["shear_tearout"].utilization == pytest.approx(90 / 112.7, rel=1e-12, abs=0)
+    assert by_name["weld_direct_shear"].status == "NOT_EVALUATED"
+    assert result.screening_status == "NOT_EVALUATED"
+
+
+def test_numpy_and_exact_number_types():
+    """int32, float64, Decimal and Fraction give the same values as floats."""
+    expected = abs_lifting_appliance_allowables(355.0, 490.0, "shipboard_offshore")
+    for fy, fu in (
+        (np.int32(355), np.int64(490)),
+        (np.float64(355), np.array(490.0)),
+        (Decimal("355"), Fraction(490)),
+    ):
+        got = abs_lifting_appliance_allowables(fy, fu, "shipboard_offshore")
+        assert got.pin_bearing.allowable_mpa == expected.pin_bearing.allowable_mpa
+        assert got.shear_tearout.allowable_mpa == expected.shear_tearout.allowable_mpa
+
+
+BAD_NUMBERS = [
+    True, np.bool_(True), None, "355", 355 + 0j, float("nan"), float("inf"),
+    0, -1, np.ma.masked, datetime.timedelta(1), datetime.datetime(2026, 1, 1),
+]
+
+
+@pytest.mark.parametrize("bad", BAD_NUMBERS)
+def test_refuses_bad_yield(bad):
+    with pytest.raises((TypeError, ValueError), match="yield_mpa"):
+        abs_lifting_appliance_allowables(bad, 490, "shipboard_offshore")
+
+
+@pytest.mark.parametrize("bad", BAD_NUMBERS)
+def test_refuses_bad_tensile(bad):
+    with pytest.raises((TypeError, ValueError), match="tensile_mpa"):
+        abs_lifting_appliance_allowables(355, bad, "shipboard_offshore")
+
+
+def test_refuses_tensile_below_yield():
+    with pytest.raises(ValueError, match="tensile_mpa"):
+        abs_lifting_appliance_allowables(355, 300, "shipboard_offshore")
+
+
+@pytest.mark.parametrize(
+    "bad", ["", "Heavy Lift", "heavy_lift ", "offshore", None, True, 1, b"heavy_lift"]
+)
+def test_refuses_bad_crane_class(bad):
+    with pytest.raises((TypeError, ValueError), match="crane_class"):
+        abs_lifting_appliance_allowables(355, 490, bad)
