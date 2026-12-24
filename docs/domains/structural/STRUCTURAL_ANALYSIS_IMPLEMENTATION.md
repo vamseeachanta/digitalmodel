@@ -95,7 +95,7 @@ Successfully implemented a complete structural analysis module from scratch foll
    - `MemberCapacityChecker`:
      - Tension capacity (gross + net section)
      - Combined axial + biaxial bending
-     - EC3 interaction formulas
+     - Simplified linear interaction screen (not the EC3 6.3.3 factors)
      - Partial safety factors
 
 ### Phase 3: CLI Development ✅

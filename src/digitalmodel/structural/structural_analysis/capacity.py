@@ -3,12 +3,12 @@ Capacity Verification
 
 Member capacity checks for combined loading including:
 - Tension capacity
-- Combined axial and bending
 - Combined axial and bending as a simplified screen (not the EC3 6.3.3 check)
 """
 
 from typing import Dict
 
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
 from .models import MaterialProperties, CapacityResult
 from .stress_calculator import StressCalculator
@@ -110,9 +110,29 @@ class MemberCapacityChecker:
             N_cr_z: Critical buckling load z (N)
             gamma_m1: Material factor
 
+        Accepted inputs: N, M_y and M_z finite (N <= 0 leaves util_N = 0,
+        so the screen covers compression only); area, W_pl_y, W_pl_z,
+        N_cr_y, N_cr_z and gamma_m1 finite and > 0. Python or NumPy real
+        scalars only.
+
         Returns:
             CapacityResult
+
+        Raises:
+            TypeError: an input is not a real scalar (None, bool, array).
+            ValueError: an input is NaN, infinite or outside its range.
         """
+        # PR #6688 review: NaN, zero or negative inputs dropped a term and
+        # passed, or divided by zero. Refuse them by name.
+        N = _v.finite("N", N)
+        M_y = _v.finite("M_y", M_y)
+        M_z = _v.finite("M_z", M_z)
+        area = _v.positive("area", area)
+        W_pl_y = _v.positive("W_pl_y", W_pl_y)
+        W_pl_z = _v.positive("W_pl_z", W_pl_z)
+        N_cr_y = _v.positive("N_cr_y", N_cr_y)
+        N_cr_z = _v.positive("N_cr_z", N_cr_z)
+        gamma_m1 = _v.positive("gamma_m1", gamma_m1)
         fy = self.material.yield_strength
 
         # Capacities

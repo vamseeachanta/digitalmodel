@@ -54,3 +54,63 @@ def test_tension_check_keeps_the_ec3_label():
     r = MemberCapacityChecker(STEEL_S355).check_tension_member(
         axial_force=1.0e5, area_gross=5000.0, area_net=4500.0)
     assert r.code_reference == codes.EUROCODE_3.label
+
+
+# PR #6688 review round 2: the screen must refuse inputs it cannot check
+# instead of dropping a term and passing. H5 member from the review probe.
+H5 = dict(N=5.0e5, M_y=-1.0e8, M_z=0.0, area=AREA, W_pl_y=5.0e5,
+          W_pl_z=2.0e5, N_cr_y=5.0e6, N_cr_z=4.0e6, gamma_m1=1.0)
+
+
+def _h5(**change):
+    return MemberCapacityChecker(STEEL_S355).check_combined_loading(**{**H5, **change})
+
+
+def test_h5_member_value_unchanged():
+    # 5e5/2.13e6 + 1e8/(5e5*355) = 0.234742 + 0.563380 = 0.798122
+    r = _h5()
+    assert r.utilization == pytest.approx(0.7981220657, rel=1e-9)
+    assert r.passes is True
+
+
+@pytest.mark.parametrize("name, value", [
+    ("N", math.nan), ("M_y", math.nan), ("M_z", math.nan),
+    ("N", math.inf), ("M_y", -math.inf), ("M_z", math.inf),
+    ("area", math.nan), ("area", 0.0), ("area", -6000.0), ("area", math.inf),
+    ("W_pl_y", math.nan), ("W_pl_y", 0.0), ("W_pl_y", -5.0e5),
+    ("W_pl_z", math.nan), ("W_pl_z", 0.0), ("W_pl_z", math.inf),
+    ("N_cr_y", math.nan), ("N_cr_y", 0.0), ("N_cr_y", -1.0e6),
+    ("N_cr_z", math.nan), ("N_cr_z", 0.0), ("N_cr_z", -1.0e6),
+    ("gamma_m1", math.nan), ("gamma_m1", 0.0), ("gamma_m1", -1.0),
+    ("gamma_m1", math.inf),
+])
+def test_screen_refuses_non_finite_or_non_positive_input(name, value):
+    with pytest.raises(ValueError, match=name):
+        _h5(**{name: value})
+
+
+@pytest.mark.parametrize("name", ["N", "area", "gamma_m1"])
+def test_screen_refuses_bool(name):
+    with pytest.raises(TypeError, match=name):
+        _h5(**{name: True})
+
+
+@pytest.mark.parametrize("name", list(H5))
+def test_screen_refuses_missing_value(name):
+    with pytest.raises(TypeError):
+        _h5(**{name: None})
+
+
+def test_screen_accepts_numpy_scalars():
+    np = pytest.importorskip("numpy")
+    r = _h5(N=np.int32(500_000), M_y=np.float32(-1.0e8), M_z=np.int64(0),
+            area=np.int32(6000), W_pl_y=np.float64(5.0e5))
+    assert r.utilization == pytest.approx(0.7981220657, rel=1e-9)
+
+
+def test_screen_keeps_tension_and_zero_axial_out_of_util_n():
+    # The screen covers compression only: N <= 0 leaves util_N = 0.
+    for n in (0.0, -5.0e5):
+        r = _h5(N=n)
+        assert r.details["util_N"] == 0
+        assert r.utilization == pytest.approx(0.5633802817, rel=1e-9)

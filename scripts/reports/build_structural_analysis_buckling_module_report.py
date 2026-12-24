@@ -28,7 +28,11 @@ SPEC = kit.ReportSpec(
     changes=[{"revision": "A", "date": "2026-12-22", "change":
               "Initial module report for #3311: API inventory, a synthetic S355 stress point, plate, "
               "column, tension member and combined check worked by hand, fixes F1 (unknown EC3 "
-              "curve refused) and F2 (hogging moment no longer reduces utilization), open F3 and F4."}],
+              "curve refused) and F2 (hogging moment no longer reduces utilization), open F3 and F4."},
+             {"revision": "B", "date": "2026-12-24", "change":
+              "#6564: the combined check result is labelled a simplified screen, not EN 1993-1-1 "
+              "6.3.1.2 and 6.3.3, and it refuses NaN, infinite and non-positive section and "
+              "buckling inputs; no computed value changes."}],
     readme_intro=("inventories the stress, buckling and capacity API of\n"
                   "`src/digitalmodel/structural/structural_analysis` (the `structural/analysis`\n"
                   "wall-thickness report is in `../structural_analysis/`), works a synthetic S355\n"
@@ -137,13 +141,13 @@ def sections(data):
         "<p>F1 (corrected). <code>ColumnBucklingAnalyzer.reduction_factor</code> looked up the imperfection factor with a default of 0.34, so any unknown curve name, including a typo or the upper-case <code>\"B\"</code>, ran as curve b. It now raises <code>ValueError</code>; every caller in the repository passes a valid curve.</p>"
         "<p>F2 (corrected). <code>MemberCapacityChecker.check_combined_loading</code> added M/M_Rk with its sign, so a hogging moment subtracted from the axial ratio. With M_y = −200 kN·m the member above reported −0.89 and passed against the 1.0 limit; the magnitude gives 1.36 and a fail. No repository caller passes a negative moment, so no published value changes.</p>"
         "<p>F3 (open). <code>PlateBucklingAnalyzer.check_plate_buckling</code> accepts <code>sigma_y</code> and never uses it, so transverse compression is ignored. The panel, grillage, bulkhead and metal-loss routes call it with σ_y; refusing a nonzero σ_y would stop them, and adding a biaxial interaction needs the governing clause. Until then a result with σ_y ≠ 0 is not established.</p>"
-        "<p>F4 (open). The combined check takes χ = min(N_cr/N_Rk, 1), not the EN 1993-1-1 curve, and sums ratios linearly without the k_yy and k_zz interaction factors of 6.3.3. It is a screening sum, not the code check; since #6564 its result carries the label \"Simplified screen after EN 1993-1-1 (2005); not clauses 6.3.1.2 and 6.3.3\" in place of the bare EC3 label.</p>"
+        "<p>F4 (open). The combined check takes χ = min(N_cr/N_Rk, 1), not the EN 1993-1-1 curve, and sums ratios linearly without the k_yy and k_zz interaction factors of 6.3.3. It is a screening sum, not the code check; since #6564 its result carries the label \"Simplified screen after EN 1993-1-1 (2005); not clauses 6.3.1.2 and 6.3.3\" in place of the bare EC3 label. It refuses a NaN or infinite N, M_y or M_z and a zero, negative, NaN or infinite area, W_pl, N_cr or γ_M1 with <code>ValueError</code>; before, a NaN axial force or section modulus dropped its term and passed.</p>"
         "<p>NOT_EVALUATED: DNV-RP-C201 clause conformance of the plate route (the coded form is a Johnson-Ostenfeld knockdown, not the RP's effective-width method), EN 1993-1-1 6.3.3 interaction, the legacy package and physical validation.</p>",
         "<p>F3 should be resolved first: a biaxial plate interaction from a cited clause, or an explicit not-evaluated status for σ_y ≠ 0, followed by the callers. The combined check should then gain the 6.3.3 interaction factors (F4).</p>",
         f"<ul><li>[M] {kit.source_link(PACKAGE + '/models.py')}: stress state and materials.</li>"
         f"<li>[B] {kit.source_link(PACKAGE + '/buckling.py')}: plate and column buckling; EN 1993-1-1:2005, 6.3.1.2 and Table 6.1 (imperfection factors).</li>"
         f"<li>[W] {kit.source_link(PACKAGE + '/girder_web_frame.py')}: shear-buckling coefficient k_τ.</li>"
-        f"<li>[C] {kit.source_link(PACKAGE + '/capacity.py')}: tension and combined member checks; EN 1993-1-1:2005, 6.2.3.</li>"
+        f"<li>[C] {kit.source_link(PACKAGE + '/capacity.py')}: tension check, EN 1993-1-1:2005, 6.2.3; combined check, a simplified screen (not 6.3.1.2 or 6.3.3).</li>"
         f"<li>[R] {kit.source_link(PACKAGE + '/README.md')}: module overview.</li>"
         f"<li>[F] {kit.source_link('tests/structural/structural_analysis/test_review_fixes_3311.py')}: tests of fixes F1 and F2.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"

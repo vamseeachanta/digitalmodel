@@ -3,5 +3,10 @@
     "change": "Initial module report for #3311: API inventory, a synthetic S355 stress point, plate, column, tension member and combined check worked by hand, fixes F1 (unknown EC3 curve refused) and F2 (hogging moment no longer reduces utilization), open F3 and F4.",
     "date": "2026-12-22",
     "revision": "A"
+  },
+  {
+    "change": "#6564: the combined check result is labelled a simplified screen, not EN 1993-1-1 6.3.1.2 and 6.3.3, and it refuses NaN, infinite and non-positive section and buckling inputs; no computed value changes.",
+    "date": "2026-12-24",
+    "revision": "B"
   }
 ]

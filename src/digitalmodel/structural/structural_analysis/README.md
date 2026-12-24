@@ -34,7 +34,7 @@ Comprehensive structural analysis for offshore and marine structures including s
 ### Capacity Verification
 - **Tension capacity** - Gross section and net section checks
 - **Combined loading** - Axial force + biaxial bending
-- **Interaction formulas** - EC3 interaction checks
+- **Interaction** - simplified linear screen, not the EC3 6.3.3 interaction factors
 - **Safety factors** - Code-compliant partial factors
 
 ## Installation
