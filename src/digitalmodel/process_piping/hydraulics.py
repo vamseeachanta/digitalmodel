@@ -8,6 +8,12 @@ Third slice of issue #5826. SI units: flow in m3/s, length and head in m.
   Swamee-Jain (reuses ``common.hydraulics.swamee_jain_friction_factor``) or a
   fixed value stated per pipe. Below Re = 2300 both correlations return the
   laminar 64/Re.
+* A pipe given a Hazen-Williams C takes its friction head from the SI form
+  h_f = 10.67 L |Q|^1.852 / (C^1.852 D^4.8704) (reuses
+  ``water_pipelines.rising_main.hazen_williams_head_loss``) instead of the
+  network's Darcy correlation; its reported friction factor is the Darcy f
+  giving the same head. Hazen-Williams ignores viscosity and suits water at
+  ordinary temperature in turbulent flow; a pipe above 3 m/s is warned.
 * ``solve_network`` balances a network of any topology (trees and loops) for
   fixed nodal demands by the Hardy Cross loop-correction method (Cross 1936,
   University of Illinois Engineering Experiment Station Bulletin 286). The
@@ -47,11 +53,14 @@ from digitalmodel.water_pipelines.rising_main import (
     WATER_20C,
     Fluid,
     colebrook_white_friction_factor,
+    hazen_williams_head_loss,
 )
 
 GRAVITY_M_S2 = 9.80665  # standard gravity (CGPM 1901)
 LAMINAR_LIMIT_RE = 2300.0
 TURBULENT_LIMIT_RE = 4000.0
+HW_FLOW_EXPONENT = 1.852  # Hazen-Williams h_f proportional to Q^1.852
+HW_VELOCITY_LIMIT_M_S = 3.0  # same warning limit as rising_main
 
 FrictionMethod = Literal["colebrook", "swamee_jain"]
 
@@ -110,6 +119,8 @@ class Pipe:
 
     ``friction_factor`` fixes the Darcy f for this pipe (constant with flow);
     when None, f comes from the network's correlation and ``roughness_m``.
+    ``hazen_williams_c`` (a positive real C) makes the friction head
+    Hazen-Williams instead; it may not be combined with ``friction_factor``.
     """
 
     start: str
@@ -120,6 +131,7 @@ class Pipe:
     minor_loss_k: float = 0.0
     friction_factor: float | None = None
     name: str = ""
+    hazen_williams_c: float | None = None
 
     def __post_init__(self) -> None:
         if self.start == self.end:
@@ -131,6 +143,14 @@ class Pipe:
         if self.friction_factor is not None:
             object.__setattr__(
                 self, "friction_factor", _positive("friction_factor", self.friction_factor)
+            )
+        if self.hazen_williams_c is not None:
+            if self.friction_factor is not None:
+                raise ValueError(
+                    f"pipe {self.label}: give friction_factor or hazen_williams_c, not both"
+                )
+            object.__setattr__(
+                self, "hazen_williams_c", _positive("hazen_williams_c", self.hazen_williams_c)
             )
 
     @property
@@ -182,7 +202,9 @@ def pipe_head_loss(
     derivative. Zero flow gives zero loss and, for every pipe, the laminar
     Hagen-Poiseuille slope 128 nu L / (g pi D^4) as a stand-in (the true
     derivative of a fixed-f loss r Q|Q| is zero there), so the loop
-    correction never divides by zero.
+    correction never divides by zero. A Hazen-Williams pipe has slope
+    (1.852 hf + 2 hm) / Q, the exact derivative, and f is the equivalent
+    Darcy factor (NaN at zero flow).
     """
     q = _real("flow_m3_s", flow_m3_s)
     nu = _positive("kinematic_viscosity", fluid.kinematic_viscosity)
@@ -193,13 +215,19 @@ def pipe_head_loss(
         slope = 128.0 * nu * length / (GRAVITY_M_S2 * math.pi * d**4)
         f = pipe.friction_factor if pipe.friction_factor is not None else math.nan
         return PipeFlow(0.0, 0.0, 0.0, f, 0.0, 0.0, slope)
+    velocity_head = math.copysign(v * v / (2.0 * GRAVITY_M_S2), q)
+    hm = pipe.minor_loss_k * velocity_head
+    if pipe.hazen_williams_c is not None:
+        hw = hazen_williams_head_loss(abs(q), d, length, pipe.hazen_williams_c)
+        hf = math.copysign(hw.friction_head_m, q)
+        f = hf / (length / d * velocity_head)
+        slope = (HW_FLOW_EXPONENT * hf + 2.0 * hm) / q
+        return PipeFlow(q, v, re, f, hf, hm, slope)
     if pipe.friction_factor is not None:
         f = pipe.friction_factor
     else:
         f = friction_factor(re, pipe.roughness_m / d, method)
-    velocity_head = math.copysign(v * v / (2.0 * GRAVITY_M_S2), q)
     hf = f * length / d * velocity_head
-    hm = pipe.minor_loss_k * velocity_head
     laminar = pipe.friction_factor is None and re < LAMINAR_LIMIT_RE
     # f held constant: laminar friction is linear in Q, else quadratic; minor loss quadratic
     slope = (hf if laminar else 2.0 * hf) / q + 2.0 * hm / q
@@ -405,7 +433,14 @@ def solve_network(
     warnings = tuple(
         f"pipe {i} ({p.label}): transitional flow, Re = {r.reynolds:.0f}; friction factor uncertain"
         for i, (p, r) in enumerate(zip(pipes, results))
-        if p.friction_factor is None and LAMINAR_LIMIT_RE <= r.reynolds < TURBULENT_LIMIT_RE
+        if p.friction_factor is None
+        and p.hazen_williams_c is None
+        and LAMINAR_LIMIT_RE <= r.reynolds < TURBULENT_LIMIT_RE
+    ) + tuple(
+        f"pipe {i} ({p.label}): velocity {abs(r.velocity_m_s):.2f} m/s above 3 m/s; "
+        "Hazen-Williams is outside its usual range"
+        for i, (p, r) in enumerate(zip(pipes, results))
+        if p.hazen_williams_c is not None and abs(r.velocity_m_s) > HW_VELOCITY_LIMIT_M_S
     )
     return NetworkResult(
         pipes=pipes,

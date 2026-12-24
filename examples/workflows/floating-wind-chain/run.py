@@ -37,12 +37,12 @@ def main() -> None:
             for row in json.loads(args.results.read_text(encoding="utf-8"))
         ]
     document = DocumentMeta(
-        number="R0000-RPT-001-02",
-        revision="02",
+        number="R0000-RPT-001-03",
+        revision="03",
         title="Floating wind sizing analysis",
         project="Generic",
         client="Generic",
-        date="2026-10-22",
+        date="2026-12-24",
         revision_history=[
             RevisionRow(
                 rev="00",
@@ -58,6 +58,11 @@ def main() -> None:
                 rev="02",
                 date="2026-10-22",
                 description="Correct screening limits and basis; retain output directory permissions.",
+            ),
+            RevisionRow(
+                rev="03",
+                date="2026-12-24",
+                description="Validate the diffraction input against the repository schema without loading the solver subpackage.",
             ),
         ],
     )
