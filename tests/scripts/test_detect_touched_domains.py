@@ -1101,16 +1101,16 @@ def test_replay_pr_2481_changed_paths() -> None:
     domains = detector.parse_domains(SCRIPT.parents[2] / "tests/DOMAINS.md")
     paths = json.loads((Path(__file__).parent / "fixtures/pr_2481_changed_paths.json").read_text(encoding="utf-8"))
     assert len(paths) == 15
-    # The legacy-evidence manifest pins mooring_design_fowt.py; its reader
-    # tests/workflows/test_ci_triggers.py (#5786) routes the pin to workflows
-    # plus contracts instead of every shard.
+    # The legacy-evidence manifest pins mooring_design_fowt.py and has no test
+    # reader: test_ci_triggers.py only builds a synthetic copy of its path from
+    # split parts (#6600), so the pin keeps every shard.
+    all_names = {domain.name for domain in domains}
     pinned_domains = head_pinned_domains(detector, domains)
-    assert pinned_domains["src/digitalmodel/orcaflex/mooring_design_fowt.py"] == {
-        "contracts", "workflows"}
+    assert pinned_domains["src/digitalmodel/orcaflex/mooring_design_fowt.py"] == all_names
     assert {d.name for d in detector.touched_domains(
         paths, domains, pinned_paths=head_pinned_paths(detector),
         pinned_domains=pinned_domains,
-    )} == {"contracts", "orcaflex", "orcaflex-solver", "workflows"}
+    )} == all_names
     assert {d.name for d in detector.touched_domains(
         paths, domains, pinned_paths=set(),
     )} == {"orcaflex", "orcaflex-solver", "workflows"}
