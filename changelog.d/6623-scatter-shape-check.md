@@ -1,0 +1,1 @@
+- `ScatterDiagram` refuses occurrences whose shape is not one row per Hs bin and one cell per Tp bin, so cells beyond the bins no longer leave the total and overstate operability; it also refuses 0-d boolean, array-valued and overflowing cells, and gives the share instead of NaN when finite cells sum past the float range (follow-up to #6623).
