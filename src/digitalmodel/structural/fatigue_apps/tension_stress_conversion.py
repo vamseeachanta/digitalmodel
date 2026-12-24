@@ -4,8 +4,9 @@ Tension to Stress Conversion Module for Fatigue Analysis
 ========================================================
 
 This module converts tension ranges from rainflow counting to stress ranges
-using FEA (Finite Element Analysis) lookup tables. It supports linear interpolation
-and extrapolation for values outside the lookup table range.
+using FEA (Finite Element Analysis) lookup tables. It interpolates linearly and
+extrapolates linearly outside the lookup table range; each output record states
+the SCF applied and which ranges were extrapolated.
 
 Key Features:
 - FEA-based tension to stress conversion
@@ -21,6 +22,7 @@ Input Files Required:
 """
 
 import os
+import re
 import pandas as pd
 import numpy as np
 from pathlib import Path
@@ -30,12 +32,41 @@ from datetime import datetime
 import json
 from scipy import interpolate
 
+from digitalmodel.common import validate
+
 # Set up logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+# Lookup-table units the converter works in; a header may name only these (#6750).
+_ACCEPTED_UNITS = {'tension': {'kn'}, 'stress': {'mpa', 'n/mm2', 'n/mm^2'}}
+_UNIT_FREE_WORDS = {'range', 'ranges'}
+
+
+def _find_column(columns, keyword: str, path) -> str:
+    """Return the one header naming ``keyword``; refuse none, several or a foreign unit.
+
+    Every word after ``keyword`` (bracketed or not) must be an accepted unit
+    or the word 'range', so 'Tension (N)' or 'stress_psi' is refused rather
+    than read as kN or MPa.
+    """
+    matches = [c for c in columns if keyword in str(c).lower()]
+    if not matches:
+        raise ValueError(
+            f"Lookup table {path} needs tension and stress columns; found {list(columns)}")
+    if len(matches) > 1:
+        raise ValueError(f"Lookup table {path} needs one {keyword} column; found {matches}")
+    header = str(matches[0]).lower()
+    words = re.findall(r"[a-z0-9/^]+", header[header.index(keyword) + len(keyword):])
+    bad = [w for w in words if w not in _ACCEPTED_UNITS[keyword] | _UNIT_FREE_WORDS]
+    if bad:
+        raise ValueError(
+            f"Lookup table {path} column {matches[0]!r} names unit {bad[0]!r}; "
+            f"{keyword} must be in {sorted(_ACCEPTED_UNITS[keyword])}")
+    return matches[0]
 
 
 class TensionStressConverter:
@@ -82,13 +113,9 @@ class TensionStressConverter:
             raise FileNotFoundError(f"Tension-stress lookup table not found: {path}")
         table = pd.read_csv(path)
         required_cols = ['tension_kn', 'stress_mpa']
-        if not all(col in table.columns for col in required_cols):
-            tension_cols = [c for c in table.columns if 'tension' in c.lower()]
-            stress_cols = [c for c in table.columns if 'stress' in c.lower()]
-            if not (tension_cols and stress_cols):
-                raise ValueError(
-                    f"Lookup table {path} needs tension and stress columns; found {list(table.columns)}")
-            table = table.rename(columns={tension_cols[0]: 'tension_kn', stress_cols[0]: 'stress_mpa'})
+        tension_col = _find_column(table.columns, 'tension', path)
+        stress_col = _find_column(table.columns, 'stress', path)
+        table = table.rename(columns={tension_col: 'tension_kn', stress_col: 'stress_mpa'})
         values = table[required_cols].to_numpy(dtype=float)
         if len(table) < 2 or not np.isfinite(values).all():
             raise ValueError(f"Lookup table {path} needs at least two finite rows")
@@ -96,22 +123,29 @@ class TensionStressConverter:
         logger.info(f"Loaded {len(self.lookup_table)} lookup points")
 
     def _load_scf_data(self):
-        """Load stress concentration factors if available"""
-        if self.scf_path and Path(self.scf_path).exists():
-            logger.info(f"Loading SCF data from {self.scf_path}")
-            self.scf_data = pd.read_csv(self.scf_path)
-            
-            # Create SCF lookup dictionary
-            if 'location' in self.scf_data.columns and 'scf' in self.scf_data.columns:
-                self.scf_dict = dict(zip(
-                    self.scf_data['location'],
-                    self.scf_data['scf']
-                ))
-            else:
-                self.scf_dict = {}
-        else:
+        """Load stress concentration factors; refuse a missing file or unreadable columns.
+
+        Headers 'location' and 'scf' are matched without regard to case or
+        surrounding spaces. Each SCF must be finite and positive (#6750).
+        """
+        self.scf_dict = {}
+        if not self.scf_path:
             logger.info("No SCF data provided, using SCF = 1.0")
-            self.scf_dict = {}
+            return
+        path = Path(self.scf_path)
+        if not path.exists():
+            raise FileNotFoundError(f"SCF file not found: {path}")
+        logger.info(f"Loading SCF data from {path}")
+        self.scf_data = pd.read_csv(path, keep_default_na=False)
+        names = {str(c).strip().lower(): c for c in self.scf_data.columns}
+        if 'location' not in names or 'scf' not in names:
+            raise ValueError(
+                f"SCF file {path} needs location and scf columns; found {list(self.scf_data.columns)}")
+        for loc, raw in zip(self.scf_data[names['location']], self.scf_data[names['scf']]):
+            value = pd.to_numeric(raw, errors='coerce') if isinstance(raw, str) else raw
+            if isinstance(raw, str) and pd.isna(value):
+                raise ValueError(f"SCF for {loc!r} must be a number, got {raw!r}")
+            self.scf_dict[str(loc)] = validate.positive(f"SCF for {loc!r}", value)
     
     def _create_interpolator(self):
         """Create the linear interpolation function from the lookup table."""
@@ -125,29 +159,48 @@ class TensionStressConverter:
         )
         logger.info("Created interpolation function for tension-stress conversion")
 
-    def convert_tension_to_stress(self, 
+    def scf_for(self, location: Optional[str] = None) -> float:
+        """Return the SCF applied at ``location``: 1.0 for None, else the SCF file value.
+
+        A location that is not text, or that is not in the SCF file, is refused;
+        it used to get SCF 1.0 without a record (#6750).
+        """
+        if location is None:
+            return 1.0
+        if not isinstance(location, str):
+            raise TypeError(f"location must be text or None, got {location!r}")
+        if location not in self.scf_dict:
+            raise KeyError(f"No SCF for location {location!r}; known: {sorted(self.scf_dict)}")
+        return self.scf_dict[location]
+
+    def extrapolated(self, tension_range) -> np.ndarray:
+        """Return True where a tension range (kN) lies outside the lookup table."""
+        tensions = validate.non_negative_values('tension_range', tension_range)
+        column = self.lookup_table['tension_kn']
+        return (tensions < column.min()) | (tensions > column.max())
+
+    def convert_tension_to_stress(self,
                                  tension_range: Union[float, np.ndarray],
                                  location: Optional[str] = None) -> Union[float, np.ndarray]:
         """
         Convert tension range to stress range
-        
+
         Args:
-            tension_range: Tension range(s) in kN
-            location: Location identifier for SCF lookup
-        
+            tension_range: Tension range(s) in kN; real, finite and non-negative
+                (checked with validate.non_negative_values).
+            location: None (SCF 1.0) or a location in the SCF file.
+
         Returns:
-            Stress range(s) in MPa
+            Stress range(s) in MPa. Values outside the table are extrapolated
+            linearly and logged as a warning; see ``extrapolated``.
         """
-        # Apply interpolation
-        stress_range = self.interpolator(tension_range)
-        
-        # Apply SCF if available
-        if location and location in self.scf_dict:
-            scf = self.scf_dict[location]
-            stress_range = stress_range * scf
-            logger.debug(f"Applied SCF={scf} for location {location}")
-        
-        return stress_range
+        tensions = validate.non_negative_values('tension_range', tension_range)
+        scf = self.scf_for(location)
+        outside = self.extrapolated(tensions)
+        if outside.any():
+            logger.warning(f"{int(outside.sum())} tension range(s) outside the lookup table "
+                           f"were extrapolated linearly")
+        return self.interpolator(tensions) * scf
     
     def process_rainflow_results(self,
                                 cycles_file: Union[str, Path],
@@ -176,11 +229,14 @@ class TensionStressConverter:
         
         df = pd.read_csv(cycles_file, skiprows=data_start)
         
+        scf = self.scf_for(location)
         if len(df) == 0:
             logger.warning(f"No cycles found in {cycles_file}")
             return {
                 'file': cycles_file.name,
                 'location': location,
+                'scf': scf,
+                'extrapolated': np.array([], dtype=bool),
                 'stress_ranges': np.array([]),
                 'cycle_counts': np.array([]),
                 'statistics': {}
@@ -191,6 +247,7 @@ class TensionStressConverter:
         cycle_counts = df['cycles'].values
         
         stress_ranges = self.convert_tension_to_stress(tension_ranges, location)
+        extrapolated = self.extrapolated(tension_ranges)
         
         # Calculate statistics
         statistics = {
@@ -199,12 +256,15 @@ class TensionStressConverter:
             'min_stress': float(np.min(stress_ranges)) if len(stress_ranges) > 0 else 0,
             'mean_stress': float(np.mean(stress_ranges)) if len(stress_ranges) > 0 else 0,
             'weighted_mean_stress': float(np.average(stress_ranges, weights=cycle_counts)) if len(stress_ranges) > 0 else 0,
-            'total_cycles': float(np.sum(cycle_counts)) if len(cycle_counts) > 0 else 0
+            'total_cycles': float(np.sum(cycle_counts)) if len(cycle_counts) > 0 else 0,
+            'num_extrapolated': int(np.sum(extrapolated))
         }
-        
+
         result = {
             'file': cycles_file.name,
             'location': location,
+            'scf': scf,
+            'extrapolated': extrapolated,
             'stress_ranges': stress_ranges,
             'cycle_counts': cycle_counts,
             'statistics': statistics
@@ -236,6 +296,9 @@ class TensionStressConverter:
             f.write(f"# Stress Range Data\n")
             f.write(f"# Source: {result['file']}\n")
             f.write(f"# Location: {result.get('location', 'default')}\n")
+            f.write(f"# SCF: {result.get('scf', 1.0)}\n")
+            f.write(f"# Extrapolated ranges: {int(np.sum(result.get('extrapolated', [])))} "
+                    f"of {len(result['stress_ranges'])}\n")
             f.write(f"# Max Stress: {result['statistics'].get('max_stress', 0):.2f} MPa\n")
             f.write(f"# Mean Stress: {result['statistics'].get('mean_stress', 0):.2f} MPa\n")
             f.write(f"# Total Cycles: {result['statistics'].get('total_cycles', 0):.2f}\n")
@@ -283,7 +346,9 @@ class TensionStressConverter:
             results.append({
                 'file': file_path.name,
                 'location': location or 'default',
+                'scf': result['scf'],
                 'num_ranges': result['statistics']['num_ranges'],
+                'num_extrapolated': result['statistics'].get('num_extrapolated', 0),
                 'max_stress_mpa': result['statistics']['max_stress'],
                 'mean_stress_mpa': result['statistics']['mean_stress'],
                 'weighted_mean_mpa': result['statistics']['weighted_mean_stress'],

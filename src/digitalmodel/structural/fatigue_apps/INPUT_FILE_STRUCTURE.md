@@ -142,8 +142,16 @@ tension_kn,stress_mpa
 2000,500.0
 ```
 
+Headers may carry units, such as `Tension (kN)` or `Stress Range (MPa)`. A unit
+other than kN for tension, or other than MPa (or N/mm2) for stress, is refused.
+Tensions outside the table are extrapolated linearly; the output file records
+how many were (`# Extrapolated ranges:`).
+
 #### 2. `input/stress_concentration_factors.csv` (Optional)
-SCF values for different locations.
+SCF values for different locations. The `location` and `scf` headers are matched
+without regard to case. Each SCF must be finite and positive. A named SCF file
+that is missing, or a location not listed in it, is refused. With no SCF file,
+the SCF is 1.0. The output file records the SCF applied (`# SCF:`).
 
 ```csv
 location,scf,description
