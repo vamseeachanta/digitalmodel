@@ -132,8 +132,14 @@ that earlier correction is already delivered by
 |---|---|---|---|
 | API 5L / ISO 3183 | 2018 | `materials/grades.py`, `materials/line_pipe.py` | `test_grade_matrix`, `test_line_pipe` |
 | API 5CT | 2018 | `well/tubulars/casing.py` | `test_casing` |
-| API 5C3 / API TR 5C3 | 2018 | `well/tubulars/casing.py`, `asset_integrity/custom/PipeCapacity.py` | `test_casing` |
+| API 5C3 / API TR 5C3 | 2018 | `asset_integrity/custom/PipeCapacity.py` | `test_casing` |
+| API Bulletin 5C3 | 6th edition (1994) | `well/tubulars/casing.py`, `well/tubulars/api_5c3_collapse.py` | `test_casing`, `test_api_5c3_collapse` |
 | API 11B | 2018 | `well/tubulars/sucker_rod.py` | `test_sucker_rod` |
+
+The collapse and burst formula factors in `casing.py` and `api_5c3_collapse.py`
+are labelled with Bulletin 5C3, 6th edition (1 October 1994). That label stays
+until the factors (Formulas 21 to 27 and the 0.875 burst factor) are compared
+with the 7th edition (June 2018); see issue #6184.
 
 ## Materials (structural / marine)
 
