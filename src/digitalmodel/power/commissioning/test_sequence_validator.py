@@ -8,7 +8,7 @@ validates results against expected sequences, and produces punch lists.
 import csv
 import re
 from dataclasses import dataclass
-from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Decimal, localcontext
+from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Decimal, InvalidOperation, localcontext
 from enum import Enum
 
 from digitalmodel.common import validate
@@ -187,11 +187,19 @@ def _ohms(name: str, number: str, unit: str) -> Decimal:
 
     The default Decimal context rounds a product to 28 digits, which would put a
     29-digit reading just below a limit onto the limit; the widest context keeps it exact.
+    The sign is checked on the Decimal too, since a float check rounds -1e-400 to -0.0.
+    An exponent past the C decimal limit (19 or more digits) is refused as out of range.
     """
-    validate.non_negative(name, Decimal(number))
+    try:
+        value = Decimal(number)
+    except InvalidOperation as exc:
+        raise ValueError(f"{name} is out of range, got {number!r}") from exc
+    validate.non_negative(name, value)
+    if value < 0:
+        raise ValueError(f"{name} must be finite and nonnegative, got {number!r}")
     with localcontext() as ctx:
         ctx.prec, ctx.Emax, ctx.Emin = MAX_PREC, MAX_EMAX, MIN_EMIN
-        return Decimal(number) * _OHMS_PER_UNIT[unit]
+        return value * _OHMS_PER_UNIT[unit]
 
 
 class TestResultsValidator:

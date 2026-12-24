@@ -29,7 +29,7 @@ def _counts(validator, result):
     return summary["passed"], summary["failed"], summary["errors"]
 
 
-# The last two have 31 and 32 significant digits; the default 28-digit Decimal
+# The last two each have 31 significant digits; the default 28-digit Decimal
 # context would round them up onto 100 MOhm and pass them.
 @pytest.mark.parametrize(
     "reading",
@@ -54,7 +54,9 @@ def test_reading_at_or_above_minimum_passes(reading):
 @pytest.mark.parametrize(
     "reading, passes",
     [("1 Ohm", True), ("0.000001 MOhm", True), ("0 Ohm", True), ("1.01 Ohm", False), ("0.001 kOhm", True),
-     ("1.00000000000000000000000000001 Ohm", False)],
+     ("1.00000000000000000000000000001 Ohm", False), ("-0 Ohm", True),
+     # A float sign check rounds these to -0.0 and would pass them.
+     ("-1e-400 Ohm", False), ("-2.4e-324 Ohm", False), ("-1e-330 GOhm", False), ("-1e-999999 Ohm", False)],
 )
 def test_inclusive_maximum(reading, passes):
     assert _counts(_SAT, _result("SAT-002", reading))[:2] == ((1, 0) if passes else (0, 1))
@@ -62,7 +64,9 @@ def test_inclusive_maximum(reading, passes):
 
 @pytest.mark.parametrize(
     "reading",
-    ["OK", "", "250", "nan MOhm", "inf MOhm", "-5 MOhm", "1e999 MOhm", "250 mOhm", "True", "２５０ MOhm"],
+    ["OK", "", "250", "nan MOhm", "inf MOhm", "-5 MOhm", "1e999 MOhm", "250 mOhm", "True", "２５０ MOhm",
+     # Exponents past the C decimal limit of 999999999999999999 (18 digits).
+     "1e-9999999999999999999 MOhm", "1e99999999999999999999 MOhm"],
 )
 def test_unreadable_reading_is_an_error_and_fails(reading):
     result = _result("FAT-001", reading)
@@ -125,6 +129,14 @@ def test_scaling_does_not_depend_on_the_callers_decimal_context():
     with decimal.localcontext() as ctx:
         ctx.prec = 3
         assert _counts(_FAT, _result("FAT-001", "99.99 MOhm"))[:2] == (0, 1)
+
+
+@pytest.mark.parametrize("limit", ["-1e-400 Ohm", "1e-999999999999999999999 Ohm"])
+def test_malformed_criterion_limit_raises_value_error(limit):
+    steps = _GEN.generate_sequence(CommissioningPhase.FAT)
+    steps[0].acceptance_criteria = f"R >= {limit}"
+    with pytest.raises(ValueError, match="acceptance limit"):
+        TestResultsValidator(steps).validate([_result("FAT-001", "250 MOhm")])
 
 
 def test_missing_criterion_text_stays_advisory():
