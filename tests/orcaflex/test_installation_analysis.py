@@ -175,6 +175,41 @@ class TestDAF:
         with pytest.raises(ValueError, match="wave_period"):
             DAFInput().calculate_daf(wave_period=0.0)
 
+    @pytest.mark.parametrize("period", [float("nan"), float("inf"), -float("inf")])
+    def test_daf_rejects_non_finite_period(self, period):
+        """Issue #6303: NaN gave NaN DAF with both flags clean."""
+        with pytest.raises(ValueError, match="wave_period"):
+            DAFInput().calculate_daf(wave_period=period)
+
+    @pytest.mark.parametrize("limit", [float("nan"), float("inf")])
+    def test_daf_rejects_non_finite_flag_limit(self, limit):
+        """Issue #6303: NaN limit lost the resonance flag at beta = 0.8."""
+        daf_input = DAFInput()
+        period = daf_input.natural_period / 0.8
+        with pytest.raises(ValueError, match="amplification_flag_limit"):
+            daf_input.calculate_daf(period, limit)
+
+    def test_daf_accepts_numpy_scalar_inputs(self):
+        """NumPy scalars give the same result as Python floats."""
+        import numpy as np
+
+        daf_input = DAFInput()
+        ref = daf_input.calculate_daf(10.0, 2.0)
+        got = daf_input.calculate_daf(np.float32(10.0), np.int32(2))
+        assert got["daf"] == pytest.approx(ref["daf"], rel=1e-6)
+        assert got["near_resonance"] == ref["near_resonance"]
+
+    @pytest.mark.parametrize(
+        "field",
+        ["static_weight_kN", "crane_tip_heave_m", "sling_stiffness_kN_per_m",
+         "lifted_mass_kg", "added_mass_factor"],
+    )
+    @pytest.mark.parametrize("value", [float("nan"), float("inf")])
+    def test_daf_input_rejects_non_finite_fields(self, field, value):
+        """Issue #6303: infinite stiffness gave ZeroDivisionError later."""
+        with pytest.raises(ValueError):
+            DAFInput(**{field: value})
+
     def test_natural_period_positive(self):
         """System natural period should be positive."""
         daf_input = DAFInput(

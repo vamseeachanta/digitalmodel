@@ -83,8 +83,7 @@ _REF_DEPTH_M = 1500.0
 
 # Subsea tieback benchmarks keyed by distance band (km)
 # (low_bn, base_bn, high_bn)
-_TIEBACK_NEAR = (0.10, 0.35, 0.50)   # < 10 km
-_TIEBACK_MID  = (0.25, 0.65, 1.00)   # 10-20 km
+_TIEBACK_NEAR = (0.10, 0.35, 0.50)   # < 10 km; 10-20 km interpolates to FAR
 _TIEBACK_FAR  = (0.50, 0.85, 1.20)   # > 20 km
 
 
