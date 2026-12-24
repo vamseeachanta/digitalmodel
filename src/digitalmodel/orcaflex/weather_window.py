@@ -224,8 +224,19 @@ def analyse_persistence(
     Returns:
         PersistenceResult with window statistics.
 
+    Raises:
+        ValueError: if ``time_step_hours`` is not finite and positive, or
+            ``hs_limit`` is not finite. A NaN Hs value stays a gap.
+
     Reference: DNV-OS-H101 Section 3, Noble Denton 0027/ND.
     """
+    # Window hours are steps x step length, so a zero, negative or NaN step
+    # would go straight into the result; a NaN limit fails every comparison
+    # and would report a record with no workable window (#6210).
+    if not math.isfinite(time_step_hours) or time_step_hours <= 0:
+        raise ValueError("time_step_hours must be finite and positive")
+    if not math.isfinite(hs_limit):
+        raise ValueError("hs_limit must be finite")
     below = np.array([within_limit(hs, hs_limit) for hs in hs_timeseries], dtype=bool)
     total_below = float(np.sum(below)) * time_step_hours
 
