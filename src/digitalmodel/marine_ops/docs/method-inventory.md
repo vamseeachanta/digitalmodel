@@ -19,6 +19,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 9 | 2026-12-24 | Add `dp_environment_loads.py` (environment loads per heading from coefficient tables for the DP capability polar, #3929). |
 | 10 | 2026-12-24 | Add `dp_capability_number.py` (DP capability numbers on a caller's environment table, intact and worst-case failure, #3832). |
 | 11 | 2026-12-24 | Add `dp_capability_plot.py` (polar plot of the DP capability polar, #3929). |
+| 12 | 2026-12-24 | Update `pretension_balance.py` to its #6103 definitions: remove `_pinv`, add `_headings`, `_rank`, `_cross_zero`, the `_RankBound` and `_Kept` methods (19 definitions, was 10), and move every line number. |
 
 ## Evidence and search scope
 
@@ -87,12 +88,12 @@ source comparison. Formal registration of missing families remains open.
 | `jackup_screening.py` | 6 |
 | `operation_envelope.py` | 15 |
 | `preload_sequence.py` | 7 |
-| `pretension_balance.py` | 10 |
+| `pretension_balance.py` | 19 |
 | `response_benchmark.py` | 3 |
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 22 direct files and 141 explicit definitions.
+Total: 22 direct files and 150 explicit definitions.
 
 ## Direct definitions
 
@@ -219,16 +220,25 @@ is checked against the source AST, including nested local functions and classes.
 | `preload_sequence.py` | `_settlement_rate` | 173 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `_hold_evidence` | 192 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `screen_preload_sequence` | 216 | preload history screening | independent | not mapped |
-| `pretension_balance.py` | `_matrix` | 50 | mooring pretension balance | helper | not mapped |
-| `pretension_balance.py` | `_independent_rows` | 66 | mooring pretension balance | helper | not mapped |
-| `pretension_balance.py` | `_pinv` | 87 | mooring pretension balance | helper | not mapped |
-| `pretension_balance.py` | `_scipy` | 96 | mooring pretension balance | wrapper | not mapped |
-| `pretension_balance.py` | `_gekko` | 123 | mooring pretension balance | wrapper | not mapped |
-| `pretension_balance.py` | `_stationary` | 140 | mooring pretension balance | helper | not mapped |
-| `pretension_balance.py` | `_nearest` | 162 | mooring pretension balance | independent | not mapped |
-| `pretension_balance.py` | `balance_pretension` | 211 | mooring pretension balance | independent | not mapped |
-| `pretension_balance.py` | `balance_pretension.unbalance` | 265 | mooring pretension balance | helper | not mapped |
-| `pretension_balance.py` | `balance_pretension.balanced` | 269 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_headings` | 58 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_matrix` | 85 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_rank` | 123 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_cross_zero` | 140 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_RankBound.__init__` | 182 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_RankBound.upper` | 191 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_RankBound._upper` | 199 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_RankBound.lost` | 218 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_independent_rows` | 228 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_Kept.__init__` | 258 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_Kept.project` | 269 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_Kept.multipliers` | 273 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_scipy` | 278 | mooring pretension balance | wrapper | not mapped |
+| `pretension_balance.py` | `_gekko` | 305 | mooring pretension balance | wrapper | not mapped |
+| `pretension_balance.py` | `_stationary` | 322 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_nearest` | 349 | mooring pretension balance | independent | not mapped |
+| `pretension_balance.py` | `balance_pretension` | 402 | mooring pretension balance | independent | not mapped |
+| `pretension_balance.py` | `balance_pretension.unbalance` | 457 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `balance_pretension.balanced` | 461 | mooring pretension balance | helper | not mapped |
 | `response_benchmark.py` | `ReferenceIntake.intake_complete` | 68 | benchmark evidence intake | helper | not mapped |
 | `response_benchmark.py` | `inspect_response_reference` | 73 | benchmark evidence intake | helper | not mapped |
 | `response_benchmark.py` | `_present` | 121 | benchmark evidence intake | helper | not mapped |
