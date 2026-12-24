@@ -48,7 +48,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Diffraction result screening | `hydrodynamics/diffraction/output_validator.py` | None | 1/22 | 2/2 (100.0%) | 40 | 191/198 (96.5%) | 98/108 (90.7%) | PARTIAL |
 | Mean and slow drift | `orcawave/drift_forces.py` | None | 1/11 | 6/8 (75.0%) | 115 | 161/161 (100.0%) | 52/52 (100.0%) | PARTIAL |
 | Per-axis vessel criteria | `vessel_seakeeping/workflow.py` | DNV-RP-C205 for spectra | 2/12 | 1/1 (100.0%) | 10 | 103/124 (83.1%) | 36/57 (63.2%) | PARTIAL |
-| Crane-tip operating limits | `marine_ops/installation/operability.py` | DNV-RP-H103, DNV-ST-N001 | 1/31 | 3/3 (100.0%) | 35 | 69/69 (100.0%) | 32/32 (100.0%) | PARTIAL |
+| Crane-tip operating limits | `marine_ops/installation/operability.py` | DNV-RP-H103, DNV-ST-N001 | 1/52 | 3/3 (100.0%) | 92 | 107/107 (100.0%) | 56/56 (100.0%) | PARTIAL |
 | Jumper lift decisions | `marine_ops/installation/go_no_go.py` | DNV-RP-H103, DNV-ST-N001 | 1/47 | 6/6 (100.0%) | 26 | 127/139 (91.4%) | 35/46 (76.1%) | STRONG |
 | Rolling motion decisions | `motion_forecast/decision.py` | Per criterion configuration | 1/8 | 1/2 (50.0%) | 8 | 42/42 (100.0%) | 8/8 (100.0%) | PARTIAL |
 | Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/26 | 6/7 (85.7%) | 76 | 126/126 (100.0%) | 40/42 (95.2%) | STRONG |

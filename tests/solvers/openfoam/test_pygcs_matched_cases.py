@@ -453,16 +453,12 @@ def test_mean_ratio_values_in_report(referent, study, slosh):
     assert study(h[::-1], f[::-1], p_theory=99)["U_fine_pct"] == pytest.approx(9.484899, abs=5e-7)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="#5969: no positive-order check in sloshing _richardson")
-def test_sloshing_richardson_refuses_divergence(slosh):
-    h, f, _, _ = CASES["divergent_monotone"]
+@pytest.mark.parametrize("name", ["divergent_monotone", "equal_differences", "nan_value"])
+def test_sloshing_richardson_refuses_divergence(slosh, name):
+    # Fixed in #6165 (#5969): before it, divergent_monotone gave p -1.0 and
+    # GCI -25.0 %, equal_differences a GCI of order 1e15 %, nan_value NaN.
+    h, f, _, _ = CASES[name]
     assert slosh([1 / x for x in h], list(f)) is None
-
-
-def test_sloshing_divergence_values_in_report(slosh):
-    h, f, _, _ = CASES["divergent_monotone"]
-    assert slosh([1 / x for x in h], list(f)) == {
-        "observed_order_p": -1.0, "extrapolated_freq_hz": 1.2, "gci_fine_pct": -25.0}
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="#5970: zero uncertainty when the two coarse values are equal")
