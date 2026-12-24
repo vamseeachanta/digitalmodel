@@ -132,7 +132,7 @@ def _patched_outcome(case_id, value):
     [
         pytest.param(np.complex128(0.4 + 9j), id="numpy-complex"),
         pytest.param(complex(0.4, 9.0), id="python-complex"),
-        pytest.param(np.complex64(0.4 + 0j), id="numpy-complex-zero-imag"),
+        pytest.param(np.complex128(0.4 + 0j), id="numpy-complex-zero-imag"),
         pytest.param(np.array([0.4, 0.4]), id="array"),
         pytest.param("0.4", id="string"),
         pytest.param(None, id="none"),
@@ -175,3 +175,26 @@ def test_integer_results_are_scored(value):
 
 def test_nan_result_fails_against_finite_expected():
     assert _patched_outcome("st-shedding-typical", np.float64("nan")).status == "FAIL"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [np.timedelta64(1, "ns"), np.array(np.timedelta64(1, "ns")), np.timedelta64(1, "s")],
+    ids=["timedelta-ns", "timedelta-0d-array", "timedelta-s"],
+)
+def test_duration_is_not_scored_as_coefficient(value):
+    """Ca = 1.0 is a mass ratio; a 1 ns or 1 s duration must FAIL, not PASS or raise."""
+    from unittest.mock import patch
+
+    case = _case("rd-added-mass-circular")
+    with patch(case["function"].replace(":", "."), return_value=value):
+        assert bench.run_case(case, _DEFAULTS).status == "FAIL"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [np.timedelta64(4, "ns"), np.datetime64(4, "ns"), np.array(np.timedelta64(4, "s"))],
+    ids=["timedelta", "datetime", "timedelta-0d-array"],
+)
+def test_compare_rejects_time_values(value):
+    assert bench._compare(value, 4.0, {"rel": 1e-9}) == (False, None)

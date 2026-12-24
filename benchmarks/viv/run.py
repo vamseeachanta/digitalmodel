@@ -121,7 +121,8 @@ def _expected(case: dict[str, Any]) -> Any:
 def _real(value: Any) -> float | None:
     """``value`` as a float when it is a real number, else None.
 
-    Booleans (``bool``, ``numpy.bool_``), complex numbers (even with a zero
+    Booleans (``bool``, ``numpy.bool_``), durations (``numpy.timedelta64``,
+    which NumPy registers as ``numbers.Real``), complex numbers (even with a zero
     imaginary part), strings and arrays of more than one element are not real
     results: ``float()`` would otherwise turn ``True`` into 1.0, drop the
     imaginary part of a NumPy complex scalar or parse ``"0.4"``. Real NumPy
@@ -129,9 +130,12 @@ def _real(value: Any) -> float | None:
     """
     if isinstance(value, np.ndarray) and value.ndim == 0:
         value = value[()]
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
+    if isinstance(value, (bool, np.bool_, np.timedelta64)) or not isinstance(value, numbers.Real):
         return None
-    return float(value)
+    try:
+        return float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def _compare(actual: Any, expected: Any, tol: dict[str, float]) -> tuple[bool, float | None]:
