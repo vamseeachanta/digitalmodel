@@ -11,7 +11,7 @@ directly applicable to ultrasonic NDE of subsea structures.
 
 Dataset variants
 ----------------
-basic        acoustic_scattering              — single cylinder obstacles
+basic        acoustic_scattering_discontinuous — piecewise-constant media
 maze         acoustic_scattering_maze         — labyrinthine obstacle geometries
 inclusions   acoustic_scattering_inclusions   — multi-scatter inclusions fields
 
@@ -31,6 +31,7 @@ continue to function normally.
 
 from __future__ import annotations
 
+import numbers
 from typing import Any
 
 # ---------------------------------------------------------------------------
@@ -60,12 +61,15 @@ THE_WELL_ATTRIBUTION: str = (
 # ---------------------------------------------------------------------------
 
 VARIANT_DATASET_MAP: dict[str, str] = {
-    "basic": "acoustic_scattering",
+    "basic": "acoustic_scattering_discontinuous",
     "maze": "acoustic_scattering_maze",
     "inclusions": "acoustic_scattering_inclusions",
 }
 
 VALID_VARIANTS = frozenset(VARIANT_DATASET_MAP.keys())
+
+# Upstream README streams from the Hugging Face hub with this base path.
+WELL_BASE_PATH: str = "hf://datasets/polymathic-ai/"
 
 
 # ---------------------------------------------------------------------------
@@ -103,6 +107,14 @@ class AcousticScatteringLoader:
     # Public API
     # ------------------------------------------------------------------
 
+    def dataset_kwargs(self, split: str = "train") -> dict[str, Any]:
+        """Keyword arguments passed to ``the_well.data.WellDataset``."""
+        return {
+            "well_base_path": WELL_BASE_PATH,
+            "well_dataset_name": VARIANT_DATASET_MAP[self.variant],
+            "well_split_name": split,
+        }
+
     def stream_sample(self, n_steps: int = 10) -> dict[str, Any]:
         """Stream *n_steps* frames from the dataset without downloading the full set.
 
@@ -122,9 +134,17 @@ class AcousticScatteringLoader:
 
         Raises
         ------
+        TypeError
+            When *n_steps* is not an integer (bool, float and NaN included).
+        ValueError
+            When *n_steps* is less than 1.
         RuntimeError
             When ``the_well`` package is not installed.
         """
+        if isinstance(n_steps, bool) or not isinstance(n_steps, numbers.Integral):
+            raise TypeError(f"n_steps must be an integer, got {n_steps!r}")
+        if n_steps < 1:
+            raise ValueError(f"n_steps must be at least 1, got {n_steps!r}")
         if not WELL_AVAILABLE:
             raise RuntimeError(
                 "the_well package is required for AcousticScatteringLoader. "
@@ -132,7 +152,7 @@ class AcousticScatteringLoader:
             )
 
         dataset_name = VARIANT_DATASET_MAP[self.variant]
-        dataset = WellDataset(dataset_name=dataset_name, split="train")
+        dataset = WellDataset(**self.dataset_kwargs())
 
         frames: list[Any] = []
         for frame in dataset:

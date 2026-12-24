@@ -66,7 +66,7 @@ Line:
   OuterDiameter: 0.2731
   WallThickness: 0.0135
   ContentsFluidType: Oil
-  MassPerUnitLength: 0.0805  # te/m
+  MassPerUnitLength: 0.086429  # te/m, bare steel at 7850 kg/m^3
 
   # Structural properties (from lookup; SCR_10inch_X65 row of risers.csv:
   # OD 0.2731 m, ID 0.2461 m, E 207 GPa)

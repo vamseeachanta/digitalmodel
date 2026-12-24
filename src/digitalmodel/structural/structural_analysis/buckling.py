@@ -9,9 +9,19 @@ Implements:
 
 import numpy as np
 
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
 from .models import MaterialProperties, PlateGeometry, BucklingResult
 from digitalmodel.codes import DNV_RP_C201, EUROCODE_3
+
+
+def _require_gamma_m(gamma_m: float) -> float:
+    """Return a finite positive material factor; refuse bool, zero and negative.
+
+    A negative gamma_m made the utilisation negative and a zero one made the
+    capacity infinite: both reported a pass.
+    """
+    return _v.positive("gamma_m", gamma_m)
 
 
 def shear_yield_stress(fy: float) -> float:
@@ -118,6 +128,7 @@ class PlateBucklingAnalyzer:
         Returns:
             Critical buckling stress
         """
+        _v.finite("sigma_e", sigma_e)  # #6291: NaN returned NaN
         return johnson_ostenfeld(sigma_e, self.fy)
 
     def johnson_ostenfeld_shear(
@@ -163,6 +174,7 @@ class PlateBucklingAnalyzer:
         Returns:
             BucklingResult with utilization
         """
+        _require_gamma_m(gamma_m)
         # Calculate individual buckling stresses
         b = plate.width
         t = plate.thickness
@@ -263,7 +275,13 @@ class ColumnBucklingAnalyzer:
             "c": 0.49,
             "d": 0.76
         }
-        alpha = alpha_dict.get(buckling_curve, 0.34)
+        if buckling_curve not in alpha_dict:
+            # An unknown key used to fall back to curve "b" silently.
+            raise ValueError(
+                f"buckling_curve must be one of {', '.join(alpha_dict)}, got {buckling_curve!r}"
+            )
+        alpha = alpha_dict[buckling_curve]
+        _v.finite("lambda_bar", lambda_bar)  # #6291: NaN returned NaN
 
         # Calculate reduction factor
         phi = 0.5 * (1 + alpha * (lambda_bar - 0.2) + lambda_bar**2)
@@ -299,6 +317,13 @@ class ColumnBucklingAnalyzer:
         Returns:
             BucklingResult
         """
+        _v.positive("area", area)
+        _v.positive("I_min", I_min)
+        # Zero is a stub column at the squash load; negative made lambda_bar
+        # negative and reported a pass.
+        _v.non_negative("L_eff", L_eff)
+        _require_gamma_m(gamma_m)
+
         # Calculate slenderness
         r = np.sqrt(I_min / area)
         lambda_1 = np.pi * np.sqrt(self.E / self.fy)

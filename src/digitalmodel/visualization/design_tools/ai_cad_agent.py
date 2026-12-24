@@ -687,7 +687,7 @@ def main():
                 print(agent.get_help())
                 continue
             elif command.lower() in ['clear', 'cls']:
-                os.system('clear' if os.name == 'posix' else 'cls')
+                print("\033[2J\033[H", end="", flush=True)  # ANSI clear; no shell
                 continue
             elif not command:
                 continue

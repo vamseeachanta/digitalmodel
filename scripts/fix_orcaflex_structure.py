@@ -7,7 +7,7 @@ ABOUTME: Creates section wrappers and regenerates analysis models
 from pathlib import Path
 
 # Configuration
-PROJECT_DIR = Path("D:/workspace-hub/digitalmodel/projects/TEST_OPERABILITY/orcaflex")
+PROJECT_DIR = Path(__file__).resolve().parents[1] / "projects/TEST_OPERABILITY/orcaflex"
 BASE_DIR = PROJECT_DIR / "base_files"
 SECTIONS_DIR = BASE_DIR / "sections"
 ENV_SECTIONS_DIR = SECTIONS_DIR / "env"

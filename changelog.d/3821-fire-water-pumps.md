@@ -1,0 +1,1 @@
+- Fire-water pump redundancy screen for `foam_system` (#3821 job 6): two independent 100 % pump systems and capacity against demand, against cited, edition-keyed criteria.

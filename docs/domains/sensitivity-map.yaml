@@ -10,7 +10,7 @@ sensitivity_modes:
 limitations: Historical cases and universal input ranges are not established. These local numerical
   responses apply only to the example cases and branches below.
 class_sweep:
-  run_date: '2026-12-20'
+  run_date: '2026-12-22'
   script: scripts/sensitivity/class_sweep.py
   digitalmodel_revision: 24d653026976d76336e6a0759953286f28e1a8ca
   worldenergydata_revision: db0787dad0b769fb30ffe77b70ea690d7067702e
@@ -858,14 +858,14 @@ tools:
         youngs_modulus_mpa: 207000
         poisson_ratio: 0.3
         ovality_fraction: 0.005
-      baseline: {collapse_mpa: 23.397976282}
+      baseline: {collapse_mpa: 22.956831271}
       change_pct:
-        outside_diameter_m: {collapse_mpa: [23.931234, -20.437685]}
-        wall_thickness_m: {collapse_mpa: [-22.447527, 21.653037]}
-        smys_mpa: {collapse_mpa: [-5.113724, 3.89996]}
-        youngs_modulus_mpa: {collapse_mpa: [-6.156798, 4.948583]}
-        poisson_ratio: {collapse_mpa: [-1.042136, 1.147186]}
-        ovality_fraction: {collapse_mpa: [1.394047, -1.316287]}
+        outside_diameter_m: {collapse_mpa: [22.901873, -19.926785]}
+        wall_thickness_m: {collapse_mpa: [-21.907591, 20.73323]}
+        smys_mpa: {collapse_mpa: [-5.515477, 4.282335]}
+        youngs_modulus_mpa: {collapse_mpa: [-5.777231, 4.54593]}
+        poisson_ratio: {collapse_mpa: [-0.968595, 1.061704]}
+        ovality_fraction: {collapse_mpa: [1.42055, -1.339598]}
     reason: At fixed geometry and material the physical root falls with ovality. Bound it against the round-pipe
       case.
     references_only: [DNV-ST-F101]

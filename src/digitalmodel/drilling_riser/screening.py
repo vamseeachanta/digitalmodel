@@ -31,6 +31,13 @@ _DEFAULT_STROUHAL: float = 0.2
 # Field unit conversion factor: psi = 0.052 * mud_weight_ppg * depth_ft
 _MUD_PRESSURE_FACTOR: float = 0.052
 
+# Standard gravity in ft/s² (9.80665 m/s² / 0.3048 m/ft)
+_G_FT_PER_S2: float = 9.80665 / 0.3048
+
+# Relative band around zero tension that kim_natural_frequency_with_pressure
+# treats as exact cancellation (roundoff in T_0 is near 1e-16).
+_KIM_CANCEL_TOL: float = 1e-12
+
 
 def gardner_bottom_tension(
     w_air_lbf_per_ft: float,
@@ -98,50 +105,67 @@ def kim_natural_frequency_with_pressure(
     pipe_cross_section_in2: float,
     riser_length_ft: float,
     riser_weight_lbf: float,
+    mode_number: int = 1,
 ) -> float:
     """Compute riser natural frequency accounting for internal/external pressure effects.
 
-    Per Kim (1975), pressure loads modify the effective axial tension in a riser,
-    which in turn shifts the natural frequency. The pressure-modified effective
+    Pressure loads modify the effective axial tension in a riser, which in
+    turn shifts the natural frequency. The pressure change in effective
     tension is:
 
       delta_T = (P_ext - P_int) * A_pipe
 
-    This tension change scales the natural frequency as:
+    This takes one area for both pressures (the bore area). The general wall
+    tension balance is P_o * A_o - P_i * A_i, so the result is a screening
+    simplification when inner and outer areas differ.
 
-      fn_p = fn_vac * sqrt(1 + delta_T / (riser_weight / pi^2))
+    Model: a taut string fixed at both ends with uniform tension T and mass
+    per unit length m = W / (g L). Its mode n has
 
-    The ratio delta_T / (W / pi^2) is lbf / lbf, dimensionless, so fn_p is in
-    the unit of fn_vac (Hz). ``riser_length_ft`` does not enter the
-    expression. A positive length and weight are required.
-    A negative radicand raises ValueError. The attribution of this
-    normalization to the paper is not established.
+      f_n = n / (2 L) * sqrt(T / m)
+
+    so the tension that gives ``fn_vac`` in mode n is
+
+      T_0 = 4 * fn_vac**2 * L * W / (g * n**2)
+
+    and, because f_n**2 is proportional to T in the same mode,
+
+      fn_p = fn_vac * sqrt(1 + delta_T / T_0)
+
+    delta_T / T_0 is lbf / lbf, dimensionless, with g = 9.80665 / 0.3048
+    ft/s². ``mode_number`` must name the mode of ``fn_vacuum_hz``: T_0 for
+    mode 2 is a quarter of T_0 for mode 1. The string derivation above is
+    the whole basis. It replaces the earlier normalisation by W / pi**2,
+    which had no source and ignored ``riser_length_ft`` (#5895). The module
+    header cites Kim et al. (1975); that paper has not been shown to contain
+    this correction. Bending stiffness and end conditions are outside the
+    model, so the size of their effect is not established here.
 
     Args:
         fn_vacuum_hz: Natural frequency in vacuum (no pressure) in Hz,
-            positive.
+            positive, of mode ``mode_number``.
         internal_pressure_psi: Internal bore pressure in psi, zero or more.
         external_pressure_psi: External hydrostatic pressure in psi, zero or
             more.
         pipe_cross_section_in2: Pipe cross-sectional bore area, in²
             (square inches, inch²), zero or more.
-        riser_length_ft: Riser suspended length in feet, positive. Only
-            checked; the expression does not use it (assetutilities #325).
-        riser_weight_lbf: Total riser weight in lbf (used as modal mass
-            proxy), positive.
+        riser_length_ft: Riser suspended length in feet, positive.
+        riser_weight_lbf: Total riser weight in lbf (mass W / g spread over
+            ``riser_length_ft``), positive.
+        mode_number: String mode n of ``fn_vacuum_hz``, an integer of 1 or
+            more. Defaults to 1, the fundamental.
 
     Returns:
         Natural frequency in Hz after pressure correction. Exactly 0.0 when
-        the net pressure force just cancels W / pi^2.
+        the net pressure force cancels T_0 to within a relative 1e-12, which
+        absorbs binary roundoff in T_0.
 
     Raises:
         ValueError: If an input is missing, NaN, infinite or outside the
             range above, naming it; or if the net internal pressure makes
-            1 + delta_T / (W / pi^2) negative, which means the riser has
-            buckled under the effective compression (assetutilities #325).
-
-    Reference: attributed to Kim et al. (1975) in the module header; the
-    normalisation by W / pi^2 has not been checked against that paper.
+            1 + delta_T / T_0 negative beyond that tolerance. The string
+            then has negative tension, which is outside this model; whether
+            the real riser buckles is not decided here (assetutilities #325).
     """
     _checks.require_positive("fn_vacuum_hz", fn_vacuum_hz)
     _checks.require_non_negative("internal_pressure_psi", internal_pressure_psi)
@@ -149,6 +173,14 @@ def kim_natural_frequency_with_pressure(
     _checks.require_non_negative("pipe_cross_section_in2", pipe_cross_section_in2)
     _checks.require_positive("riser_length_ft", riser_length_ft)
     _checks.require_positive("riser_weight_lbf", riser_weight_lbf)
+    if (
+        isinstance(mode_number, bool)
+        or not isinstance(mode_number, int)
+        or mode_number < 1
+    ):
+        raise ValueError(
+            f"mode_number must be an integer of 1 or more, got {mode_number!r}"
+        )
 
     # Net pressure change on pipe cross-section (lbf/in^2 * in^2 = lbf)
     # External pressure increases effective tension; internal reduces it.
@@ -157,17 +189,27 @@ def kim_natural_frequency_with_pressure(
     # pipe_cross_section already in in^2)
     delta_tension_lbf = delta_pressure_psi * pipe_cross_section_in2
 
-    # Normalised stiffness change parameter
-    reference_axial = riser_weight_lbf / (math.pi**2)
-    ratio = delta_tension_lbf / reference_axial
+    # Tension that gives fn_vac in string mode n: T_0 = 4 f^2 L W / (g n^2)
+    reference_tension_lbf = (
+        4.0
+        * fn_vacuum_hz**2
+        * riser_length_ft
+        * riser_weight_lbf
+        / (_G_FT_PER_S2 * mode_number**2)
+    )
+    ratio = delta_tension_lbf / reference_tension_lbf
 
     radicand = 1.0 + ratio
+    # T_0 carries a few ulps of roundoff, so an exact cancellation can leave
+    # about 1e-16 either side of zero. Treat that as zero tension.
+    if abs(radicand) <= _KIM_CANCEL_TOL:
+        return 0.0
     if radicand < 0.0:
         raise ValueError(
             "internal_pressure_psi exceeds external_pressure_psi by so much that "
-            f"1 + delta_T / (W / pi^2) = {radicand:.6g} is negative: the riser has "
-            "buckled under the effective compression and has no real natural "
-            "frequency (assetutilities #325)"
+            f"1 + delta_T / T_0 = {radicand:.6g} is negative: the string tension "
+            "is negative, outside the taut-string model, which gives no real "
+            "natural frequency (assetutilities #325)"
         )
 
     return fn_vacuum_hz * math.sqrt(radicand)
