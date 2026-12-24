@@ -168,6 +168,8 @@ def seabed_pressure(
         If ``surface_pressure`` is not finite (NaN or infinity), is complex
         (including a complex element in an object array), holds a nested
         array or record in an object array, is a structured (record) array,
+        converts to complex though its own dtype is not complex (such as a
+        pandas categorical of complex values), is a timedelta or datetime,
         or cannot be converted to float (such as
         ``"abc"`` or ``None``); a negative gauge value is allowed.
     TypeError
