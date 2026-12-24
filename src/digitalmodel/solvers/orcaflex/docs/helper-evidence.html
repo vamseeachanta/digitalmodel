@@ -30,6 +30,7 @@ it does not qualify native analyses or the full helper package.</p>
   <tr><td>2</td><td>2026-10-25</td><td>Remaining maturity, thread-safety and benchmark claims are qualified; recursive patterns are distinguished from the default; captions precede rows to satisfy the HTML table content model.</td></tr>
   <tr><td>3</td><td>2026-12-24</td><td>Every directly contained helper is classified by its own licensed-interface imports (issue #2522), separating offline-test candidates from interface-dependent files.</td></tr>
   <tr><td>4</td><td>2026-12-24</td><td>Two helpers that import the gate as <code>from digitalmodel.solvers.orcaflex import orcaflex_api</code> are reclassified from none to gate, because the classifier missed that form; helper-to-helper import chains are traced (issue #2522).</td></tr>
+  <tr><td>5</td><td>2026-12-24</td><td>The twelve helpers whose chains leave this folder are traced through every <code>digitalmodel</code> module; none reaches a licensed-interface or gate import by static import (issue #2522).</td></tr>
 </table>
 
 <h2>Source basis and reading boundary</h2>
@@ -82,6 +83,8 @@ Conditional skips: none. Parameter variants are included in the listed entry.</p
   <tr data-test="test_helper_import_inventory_matches_source" data-status="offline"><td><code>test_helper_import_inventory_matches_source</code></td><td>offline</td><td>The inventory below lists each top-level helper once, with the class recomputed from its parsed imports.</td></tr>
   <tr data-test="test_helper_sibling_reach_cases" data-status="offline"><td><code>test_helper_sibling_reach_cases</code></td><td>offline</td><td>Hand-traced synthetic chains: one-step and two-step reach, a cycle, an outside module, a subpackage, an <code>__init__</code> name, a commented import and an empty file.</td></tr>
   <tr data-test="test_helper_sibling_reach_matches_source" data-status="offline"><td><code>test_helper_sibling_reach_matches_source</code></td><td>offline</td><td>The chain table lists each helper without its own interface import once, with its reach and counts recomputed from parsed source.</td></tr>
+  <tr data-test="test_helper_package_reach_cases" data-status="offline"><td><code>test_helper_package_reach_cases</code></td><td>offline</td><td>Hand-traced synthetic packages: direct and deferred gate reach through a subpackage, an interface import in a parent package, a cycle, a commented import, a missing module and an empty file.</td></tr>
+  <tr data-test="test_helper_package_reach_matches_source" data-status="offline"><td><code>test_helper_package_reach_matches_source</code></td><td>offline</td><td>The package-wide table lists each outside-reach helper once, with its reach and counts recomputed from parsed source.</td></tr>
   <tr data-test="test_evidence_table_captions_are_first_children" data-status="offline"><td><code>test_evidence_table_captions_are_first_children</code></td><td>offline</td><td>Parsed table children contain exactly one caption, before any rows or row groups. CSS retains caption placement below the table.</td></tr>
 </table>
 
@@ -170,6 +173,7 @@ proven offline. Subpackages are outside this inventory. Counts at main revision
   <tr data-module="sim_retention.py" data-import="none"><td><code>sim_retention.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="simulation_stages.py" data-import="none"><td><code>simulation_stages.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="slay_layout_reader.py" data-import="none"><td><code>slay_layout_reader.py</code></td><td>no interface import in this file</td></tr>
+  <tr data-module="slay_layout_svg.py" data-import="none"><td><code>slay_layout_svg.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="spec_author.py" data-import="none"><td><code>spec_author.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="spec_upgrader.py" data-import="none"><td><code>spec_upgrader.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="starting_shape_validation.py" data-import="none"><td><code>starting_shape_validation.py</code></td><td>no interface import in this file</td></tr>
@@ -200,7 +204,7 @@ library, third-party packages and other closed helpers. The package
 <code>__init__.py</code> resolves its optional exports through
 <code>import_module</code> on attribute access; such dynamic imports, and
 third-party packages, are not traced. Closed is a source-parsing result, not a
-test run. Reach counts: 9 sibling, 12 outside, 32 closed.</p>
+test run. Reach counts: 9 sibling, 13 outside, 32 closed.</p>
 <table>
   <caption>Import-chain reach of each helper without its own interface import, from source parsing.</caption>
   <tr><th>Helper file</th><th>Reach</th></tr>
@@ -243,6 +247,7 @@ test run. Reach counts: 9 sibling, 12 outside, 32 closed.</p>
   <tr data-reach-module="sim_retention.py" data-reach="closed"><td><code>sim_retention.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="simulation_stages.py" data-reach="closed"><td><code>simulation_stages.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="slay_layout_reader.py" data-reach="outside"><td><code>slay_layout_reader.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="slay_layout_svg.py" data-reach="outside"><td><code>slay_layout_svg.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="spec_author.py" data-reach="outside"><td><code>spec_author.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="spec_upgrader.py" data-reach="outside"><td><code>spec_upgrader.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="starting_shape_validation.py" data-reach="closed"><td><code>starting_shape_validation.py</code></td><td>no interface import in its helper chain</td></tr>
@@ -259,12 +264,41 @@ test run. Reach counts: 9 sibling, 12 outside, 32 closed.</p>
   <tr data-reach-module="yaml_validator.py" data-reach="closed"><td><code>yaml_validator.py</code></td><td>no interface import in its helper chain</td></tr>
 </table>
 
+<h2>Package-wide chains of outside helpers</h2>
+<p>Each helper of the <em>outside</em> reach class above is traced through the
+static imports of every <code>digitalmodel</code> module file, at any depth,
+including imports inside functions and the parent packages that Python runs
+when a module is imported. <em>interface</em>: the chain reaches a module that
+imports the licensed interface or the availability gate. <em>closed</em>: it
+does not. Not traced: third-party packages, and modules loaded by name at run
+time (the lazy attribute loaders in the <code>digitalmodel</code> and
+<code>digitalmodel.reporting</code> package files, the compatibility redirect
+finder, and the file loader in <code>model_catalogue.py</code>). Closed is a
+source-parsing result, not a test run.
+Package reach counts: 0 interface, 12 closed.</p>
+<table>
+  <caption>Package-wide static import reach of each outside-reach helper, from source parsing.</caption>
+  <tr><th>Helper file</th><th>Package-wide reach</th></tr>
+  <tr data-package-module="calm_workflow.py" data-package-reach="closed"><td><code>calm_workflow.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="inverse_resolver.py" data-package-reach="closed"><td><code>inverse_resolver.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="library_generator.py" data-package-reach="closed"><td><code>library_generator.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="model_catalogue.py" data-package-reach="closed"><td><code>model_catalogue.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="operability_analysis.py" data-package-reach="closed"><td><code>operability_analysis.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="orcaflex_fatigue_analysis.py" data-package-reach="closed"><td><code>orcaflex_fatigue_analysis.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="orcaflex_model_components.py" data-package-reach="closed"><td><code>orcaflex_model_components.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="slay_layout_reader.py" data-package-reach="closed"><td><code>slay_layout_reader.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="spec_author.py" data-package-reach="closed"><td><code>spec_author.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="spec_upgrader.py" data-package-reach="closed"><td><code>spec_upgrader.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="windio_orcaflex.py" data-package-reach="closed"><td><code>windio_orcaflex.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="yaml_utils.py" data-package-reach="closed"><td><code>yaml_utils.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+</table>
+
 <h2>Remaining evidence</h2>
 <p>Independent repeated benchmarks and native output readback remain absent.
 Worker execution, resource-manager boundary behavior, Windows process setup,
-behavior of the other directly contained helpers, the imports of modules outside
-this inventory (the outside reach class) and subpackage interfaces remain outside
-these slices; the inventory and chains above cover imports only. This supplement does not replace the existing pack's skip inventory.
+behavior of the other directly contained helpers, imports loaded by name at run time, subpackage interfaces
+and whether closed helpers pass offline tests remain outside these slices; the
+inventory and chains above cover static imports only. This supplement does not replace the existing pack's skip inventory.
 Dependency-inventory revisions, deputy designation and a shared lesson-log
 reference remain unverified; source code cannot establish those assignments.
 No external service is required by the focused matrix. Separate provider review
