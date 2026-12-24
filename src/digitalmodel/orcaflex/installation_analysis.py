@@ -18,7 +18,7 @@ from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from digitalmodel.common._screening import require_non_negative, require_positive
 from digitalmodel.common.limits import display_round, within_limit
@@ -140,7 +140,11 @@ class DAFInput(BaseModel):
     ``crane_tip_velocity_mps`` is not used by :meth:`calculate_daf`; the tip
     velocity follows from ``crane_tip_heave_m`` and the wave period. The field
     is kept so existing callers do not break.
+
+    All fields must be finite: NaN and infinity are rejected (issue #6303).
     """
+    model_config = ConfigDict(allow_inf_nan=False)
+
     static_weight_kN: float = Field(100.0, gt=0.0, description="Static hook load (kN)")
     crane_tip_heave_m: float = Field(1.0, ge=0.0, description="Crane tip heave SA (m)")
     crane_tip_velocity_mps: float = Field(
@@ -197,14 +201,16 @@ class DAFInput(BaseModel):
             amplification, dynamic force, DAF, dynamic hook load and flags.
 
         Raises:
-            ValueError: for a non-positive wave period or flag limit, or at
-                resonance (``beta = 1``).
+            ValueError: for a non-finite or non-positive wave period or flag
+                limit, or at resonance (``beta = 1``).
         """
-        if wave_period <= 0.0:
-            raise ValueError(f"wave_period must be > 0 s, got {wave_period}")
-        if amplification_flag_limit <= 0.0:
+        # ``not (x > 0)`` also rejects NaN; isfinite rejects infinity (#6303).
+        if not (wave_period > 0.0 and math.isfinite(wave_period)):
+            raise ValueError(f"wave_period must be finite and > 0 s, got {wave_period}")
+        if not (amplification_flag_limit > 0.0 and math.isfinite(amplification_flag_limit)):
             raise ValueError(
-                f"amplification_flag_limit must be > 0, got {amplification_flag_limit}"
+                "amplification_flag_limit must be finite and > 0, "
+                f"got {amplification_flag_limit}"
             )
 
         T_n = self.natural_period
