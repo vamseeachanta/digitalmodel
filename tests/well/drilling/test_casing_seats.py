@@ -506,6 +506,35 @@ def test_committed_synthetic_example_reports_both_methods():
     assert rows[(3000.0, 0.5)]["status"] == "no tolerance"
 
 
+# Issue #6386: the squared diameters must not overflow into an error of the
+# wrong type, an infinite passing volume or a wrapped negative volume.
+@pytest.mark.parametrize("overrides", [
+    {"hole_diameter_in": 1e160},
+    {"hole_diameter_in": 1e200},
+])
+def test_overflowing_annular_capacity_is_refused(overrides):
+    import numpy as np
+
+    with pytest.raises(ValueError, match="annular capacity"):
+        tolerance(**overrides)
+    with pytest.raises(ValueError, match="annular capacity"):
+        tolerance(**{k: np.float64(v) for k, v in overrides.items()})
+
+
+def test_numpy_integer_diameters_do_not_wrap_around():
+    import numpy as np
+
+    big = tolerance(hole_diameter_in=np.int64(4_000_000_000),
+                    pipe_diameter_in=np.int64(5))
+    # (4e9^2 - 25) / 1029.4 bbl/ft, computed in float, not wrapped int64.
+    assert big.annular_capacity_bbl_ft == pytest.approx(1.6e19 / 1029.4)
+    assert big.volume_bbl > 0.0
+    small = tolerance(hole_diameter_in=np.int32(9), pipe_diameter_in=np.int32(5))
+    assert small.annular_capacity_bbl_ft == pytest.approx((81 - 25) / 1029.4)
+    assert type(small.hole_diameter_in) is float
+    assert type(small.pipe_diameter_in) is float
+
+
 # Issue #6385: a boolean is not a number for any kick tolerance input.
 @pytest.mark.parametrize("overrides", [
     {"hole_diameter_in": True, "pipe_diameter_in": 0.5},

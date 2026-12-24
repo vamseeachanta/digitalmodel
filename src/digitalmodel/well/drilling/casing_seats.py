@@ -365,6 +365,8 @@ def kick_tolerance(
     rounding of KI_0, or above it, gives "no tolerance", even at zero minimum
     volume. A height at, or within rounding of, the open-section length raises
     :class:`InfluxAboveShoeRefused` (see the module docstring).
+    Diameters are squared as Python floats; a capacity or volume that is
+    not finite raises ValueError (issue #6386).
     """
     if section.criterion != "fracture_gradient":
         raise ValueError("kick tolerance requires a selected casing seat")
@@ -379,6 +381,9 @@ def kick_tolerance(
         raise ValueError("influx density must be below mud weight")
     _positive(hole_diameter_in, "hole diameter")
     _positive(pipe_diameter_in, "pipe diameter")
+    # Square in float: NumPy integer squares wrap around (issue #6386).
+    hole_diameter_in = float(hole_diameter_in)
+    pipe_diameter_in = float(pipe_diameter_in)
     if pipe_diameter_in >= hole_diameter_in:
         raise ValueError("hole diameter must exceed pipe diameter")
     _nonnegative(design_kick_intensity_ppg, "design kick intensity")
@@ -410,10 +415,15 @@ def kick_tolerance(
             shoe_fracture_pressure_psi=PPG_TO_PSI_PER_FT
             * section.fracture_at_shoe_ppg * section.shoe_ft,
         )
-    capacity = (hole_diameter_in ** 2 - pipe_diameter_in ** 2) / (
-        ANNULAR_CAPACITY_DIVISOR
-    )
-    volume = height * capacity
+    try:
+        capacity = (hole_diameter_in ** 2 - pipe_diameter_in ** 2) / (
+            ANNULAR_CAPACITY_DIVISOR
+        )
+        volume = height * capacity
+    except OverflowError:
+        capacity = math.inf
+    if not (math.isfinite(capacity) and math.isfinite(volume)):
+        raise ValueError("annular capacity or influx volume is not finite")
     passes = height > 0.0 and within_limit(minimum_volume_bbl, volume)
     status: Literal[
         "no tolerance", "below minimum volume", "meets minimum volume"
