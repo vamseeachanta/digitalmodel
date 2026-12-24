@@ -9,6 +9,7 @@ All inputs are synthetic examples, not field data or standard-derived limits.
 from dataclasses import replace
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.well.drilling.casing_seats import (
@@ -532,3 +533,50 @@ def test_numpy_integer_diameters_do_not_wrap_around():
     assert small.annular_capacity_bbl_ft == pytest.approx((81 - 25) / 1029.4)
     assert type(small.hole_diameter_in) is float
     assert type(small.pipe_diameter_in) is float
+
+
+# Issue #6385: a boolean is not a number for any kick tolerance input.
+@pytest.mark.parametrize("overrides", [
+    {"hole_diameter_in": True, "pipe_diameter_in": 0.5},
+    {"hole_diameter_in": np.True_, "pipe_diameter_in": 0.5},
+    {"pipe_diameter_in": True},
+    {"design_kick_intensity_ppg": True},
+    {"design_kick_intensity_ppg": False},
+    {"design_kick_intensity_ppg": np.False_},
+    {"influx_density_ppg": True},
+    {"minimum_volume_bbl": True},
+    {"minimum_volume_bbl": None},
+    {"influx_density_ppg": "2.0"},
+])
+def test_boolean_and_nonnumeric_kick_inputs_are_refused(overrides):
+    with pytest.raises(TypeError, match="real scalar"):
+        tolerance(**overrides)
+
+
+@pytest.mark.parametrize("field", [
+    "shoe_ft", "bottom_ft", "mud_weight_ppg", "fracture_at_shoe_ppg",
+])
+@pytest.mark.parametrize("flag", [True, False, np.True_])
+def test_boolean_section_fields_are_refused(field, flag):
+    with pytest.raises(TypeError, match="real scalar"):
+        tolerance(replace(selection().sections[0], **{field: flag}))
+
+
+def test_boolean_profile_and_selection_inputs_are_refused():
+    with pytest.raises(TypeError, match="real scalar"):
+        profile(depths_ft=(False, 6000.0, 12000.0))
+    with pytest.raises(TypeError, match="real scalar"):
+        selection(trip_margin_ppg=True)
+
+
+def test_numpy_scalar_kick_inputs_match_plain_floats():
+    plain = tolerance()
+    numpy_inputs = tolerance(
+        influx_density_ppg=np.int32(2),
+        hole_diameter_in=np.float64(8.5),
+        pipe_diameter_in=np.int64(5),
+        design_kick_intensity_ppg=np.float32(0.0),
+        minimum_volume_bbl=np.int32(10),
+    )
+    assert numpy_inputs.volume_bbl == pytest.approx(plain.volume_bbl, rel=1e-12)
+    assert numpy_inputs.status == plain.status
