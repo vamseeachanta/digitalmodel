@@ -74,6 +74,37 @@ def test_operability_atlas_uses_its_own_fingerprint(monkeypatch):
     assert "registry unreadable" in query._staleness(atlas)
 
 
+def _derived_atlas(monkeypatch, fn):
+    from digitalmodel.parametric import atlas as atlas_mod
+
+    monkeypatch.setitem(atlas_mod.DERIVED_TRANSFORMS, "probe_2746", fn)
+    axis = Axis(name="x", grid=[0.0, 1.0], derived={"fn": "probe_2746", "inputs": ["a"]})
+    validation = {**MEASURED, "max_rel_error": 0.01,
+                  "local_error_map": {"": {"x": [0.002]}}}
+    return Atlas(
+        basename="synthetic", atlas_id="0123456789ab", physics="linear",
+        response="utilisation", axes=[axis],
+        grid=pd.DataFrame({"x": [0.0, 1.0], "utilisation": [0.1, 0.2]}),
+        validation=validation, provenance={},
+    )
+
+
+def _divide(a):
+    return 1.0 / a
+
+
+def test_local_error_raises_when_the_derived_transform_fails(monkeypatch):
+    atlas = _derived_atlas(monkeypatch, _divide)
+    assert atlas.local_error({"a": 2.0}) == 0.002
+    with pytest.raises(ZeroDivisionError):
+        atlas.local_error({"a": 0.0})  # a bug, not a miss: never the global error
+
+
+def test_local_error_missing_derived_input_falls_back_to_global(monkeypatch):
+    atlas = _derived_atlas(monkeypatch, _divide)
+    assert atlas.local_error({}) == 0.01
+
+
 def _routed(tmp_path, monkeypatch, provenance):
     pytest.importorskip("pyarrow")
     root = _atlas(provenance).save(tmp_path / "atlases").parent.parent
