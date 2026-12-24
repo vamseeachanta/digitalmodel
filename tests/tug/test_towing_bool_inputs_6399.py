@@ -5,10 +5,12 @@ A bool is an int subclass, so ``True`` was read as 1 (efficiency 1.0,
 """
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+from digitalmodel.marine_operations.towing import _validation
 from digitalmodel.marine_operations.towing import (
     Flow,
     TowEquipment,
@@ -129,3 +131,40 @@ def test_flow_refuses_bool(name, flag):
     kwargs[name] = flag
     with pytest.raises(ValueError, match=f"{name} must be a number, not a boolean"):
         Flow(**kwargs)
+
+
+def test_no_type_name_bool_check_6682():
+    # Issue #6682: under NumPy 2 type(np.True_).__name__ is "bool", not
+    # "bool_", so a type-name check lets np.True_ through as 1.0. Refuse
+    # NumPy booleans with isinstance(value, (bool, np.bool_)).
+    text = Path(_validation.__file__).read_text(encoding="utf-8")
+    assert '"bool_"' not in text
+
+
+@pytest.mark.parametrize("flag", [np.True_, np.False_, np.bool_(1)])
+def test_numpy_bool_refused_by_shared_checks_6682(flag):
+    with pytest.raises(ValueError, match="not a boolean"):
+        _validation.number("efficiency", flag)
+    with pytest.raises(ValueError, match="not a boolean"):
+        _validation.positive(area_m2=flag)
+    with pytest.raises(ValueError, match="not a boolean"):
+        _validation.efficiency(flag)
+
+
+@pytest.mark.parametrize("value", [np.int32(3), np.int64(3), np.float32(2.5), 3, 2.5])
+def test_numpy_numbers_still_accepted_6682(value):
+    assert _validation.number("x", value) == float(value)
+
+
+@pytest.mark.parametrize("value", [None, "1.0", b"1", [1.0]])
+def test_other_bad_inputs_still_refused_6682(value):
+    with pytest.raises(ValueError):
+        _validation.number("x", value)
+
+
+def test_nan_refused_by_domain_checks_6682():
+    # number() only converts; positive() and efficiency() refuse NaN.
+    with pytest.raises(ValueError):
+        _validation.positive(x=float("nan"))
+    with pytest.raises(ValueError):
+        _validation.efficiency(np.float64("nan"))
