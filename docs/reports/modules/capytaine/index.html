@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capytaine module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Capytaine module analysis</h1><p>Open-source BEM wrapper: API inventory, coupled RAO solve, natural period, screening helpers</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The functions of <code>hydrodynamics/capytaine</code> that run without a BEM solve reproduce independent hand values. The manual RAO gives 20.000 m/m at +90° at the single-DOF heave resonance [H1]. The rigid-body mass transfer gives M15 = m z_G = -2.000e+06 kg·m [H2]. The coupled surge-pitch solve gives 0.3364 m/m against 0.3378 m/m when the coupling is dropped [H3]. The natural-period iteration gives 6.3537 s [H4]. Documentation faults F1 to F3 (manifest RAO sign, solver options, damping units) are filed as #6741. Defect F4 is filed as #6742: the ±20 % drag band leaves out its own edges for a 6 s natural period. Native Capytaine coefficients, hydrostatics, mean drift, NetCDF export and physical validation are NOT_EVALUATED: Capytaine is not installed in the build environment and no solver output is used.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-24</td><td>Initial module report for #3316: API inventory, single-DOF and coupled surge-pitch RAO, rigid-body mass transfer, natural-period iteration and screening helpers checked by hand; documentation faults F1 to F3 filed as #6741, band-edge defect F4 filed as #6742; native BEM results NOT_EVALUATED.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>79790ff08127b49570089e723b258f261c87e1e2</code>. The package wraps the open-source Capytaine BEM solver (Apache-2.0). It configures a floating body, solves radiation and diffraction problems through Capytaine, extracts added mass, radiation damping and excitation into <code>BEMResult</code>, and post-processes RAOs, tables, plots and mean drift. This report checks the parts that need no solve. The knowledge pack [A] and the module tests in <code>tests/hydrodynamics/capytaine/</code> cover the solver path; those tests skip when Capytaine is absent.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/models.py">models</a></td><td><code>MeshFormat [line 19]<br>DOF [line 29]<br>DOF.all_dofs() [line 39]<br>DOF.translational() [line 44]<br>DOF.rotational() [line 49]<br>MeshConfig [line 55]<br>BodyConfig [line 74]<br>BodyConfig.rotation_center_or_com() [line 91]<br>WaveConditions [line 97]<br>WaveConditions.omega_array() [line 115]<br>WaveConditions.period_array() [line 122]<br>WaveConditions.from_period_range(t_min, t_max, n_periods, headings_deg, water_depth, rho) [line 129]<br>WaveConditions.from_omega_range(omega_min, omega_max, n_omega, headings_deg, water_depth, rho) [line 147]<br>SolverConfig [line 166]<br>BEMResult [line 187]<br>RAOResult [line 213]</code></td><td>configuration dataclasses: periods s or ω rad/s, headings rad, depth m (inf deep), ρ kg/m³, g m/s²</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/mesh_adapter.py">mesh_adapter</a></td><td><code>create_floating_body(config) [line 51]</code></td><td>BodyConfig → Capytaine FloatingBody (needs Capytaine ≥ 3)</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/lid.py">lid</a></td><td><code>resolved_lid(mesh, z, initial_radius) [line 16]<br>merge_lid_cells(mesh, maximum_edge) [line 73]</code></td><td>immersed mesh, lid z m, radius m → interior lid mesh</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/solver.py">solver</a></td><td><code>CapytaineSolver [line 34]<br>CapytaineSolver.validate_inputs() [line 62]<br>CapytaineSolver.solve(compute_hydrostatics) [line 109]<br>CapytaineSolver.dataset() [line 321]<br>CapytaineSolver.bem_solver() [line 326]<br>CapytaineSolver.body() [line 331]<br>run_bem_analysis(body_config, wave_conditions, solver_config, compute_hydrostatics) [line 347]</code></td><td>body, waves, solver settings → BEMResult (A kg…, B N·s/m…, F N/m…), via Capytaine</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/rao.py">rao</a></td><td><code>compute_rao(bem_result) [line 18]<br>compute_rao_manual(bem_result, mass_matrix, stiffness_matrix, damping_extra) [line 72]</code></td><td>BEMResult [+ M, K, B_ext] → complex RAO, magnitude, phase deg</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/results.py">results</a></td><td><code>export_netcdf(bem_result, path) [line 27]<br>added_mass_table(bem_result, dof_pair) [line 52]<br>excitation_force_table(bem_result, heading_idx) [line 89]<br>plot_added_mass_damping(bem_result, dofs, save_path, show) [line 135]<br>plot_rao(rao_result, dofs, heading_idx, save_path, show) [line 191]<br>plot_excitation_force(bem_result, dofs, heading_idx, save_path, show) [line 255]</code></td><td>BEMResult → NetCDF, Markdown tables, Plotly figures</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/mean_drift.py">mean_drift</a></td><td><code>default_kochin_theta(n) [line 36]<br>MeanDriftResult [line 46]<br>compute_mean_drift(solver, far_field, near_field) [line 90]</code></td><td>solved CapytaineSolver → mean drift N/m², N·m/m² (needs Capytaine ≥ 3.1)</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/screening.py">screening</a></td><td><code>normalised_difference(computed, held) [line 19]<br>rigid_body_mass_matrix(mass, cog, inertia_at_cog) [line 43]<br>finite_depth_wave_number(period, depth, gravity) [line 74]<br>natural_period(periods, added_mass, mass, stiffness) [line 126]<br>drag_band_flags(periods, natural_periods) [line 173]</code></td><td>mass kg, CoG m, inertia kg·m² → 6×6 mass; periods s → natural period s, band flags</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/screening_io.py">screening_io</a></td><td><code>read_reference(root) [line 26]<br>diffraction_results(bem, response, hydrostatics, created_date) [line 80]</code></td><td>held reference workbook data → SI arrays, DiffractionResults</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/cylinder_benchmark.py">cylinder_benchmark</a></td><td><code>NotEvaluated [line 36]<br>load_cylinder_reference(path, source) [line 40]<br>compare_cylinder_coefficients(computed, reference) [line 150]</code></td><td>recorded cylinder coefficients → PASS / FAIL / NOT_EVALUATED screening record</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/cylinder_benchmark_report.py">cylinder_benchmark_report</a></td><td><code>write_cylinder_report(result, output_dir) [line 51]</code></td><td>screening record → HTML and figures</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic. Each one exercises the software and represents no vessel.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Heave, single DOF</td><td>M = 1.0e6 kg, A = 2.0e5 kg, B = 5.0e4 N·s/m, K = 1.2e6 N/m, F = 1.0e6 N/m (real); ω = 0.5 and 1.0 rad/s</td><td>Synthetic; ω_n = 1 rad/s</td></tr><tr><td>Rigid body</td><td>m = 1.0e6 kg; CoG (0, 0, −2) m; I = diag(1e8, 2e8, 2e8) kg·m² at CoG</td><td>Synthetic</td></tr><tr><td>Coupled surge-pitch</td><td>ω = 0.6 rad/s; A = diag(1e5 kg, 2e7 kg·m²); B = diag(1e4 N·s/m, 1e6 N·m·s/rad); K = diag(1e5 N/m, 5e8 N·m/rad); unit excitation in surge 1e5 N/m, then pitch 1e6 N·m/m</td><td>Synthetic; M from the rigid-body row</td></tr><tr><td>Natural period</td><td>13 periods 4–10 s; A(T) = 1e5 + 2e4 T kg; M = 1e6 kg; K = 1.2e6 N/m</td><td>Synthetic, linear in T</td></tr><tr><td>Drag band</td><td>T_n = 6 s: T = 4.8, 7.2, 6.0 s; T_n = 10 s: T = 8, 12, 10 s</td><td>Exact ±20 % edges</td></tr><tr><td>Wave grid</td><td>from_period_range(5, 20) with defaults</td><td>Package defaults [M]</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[R] <code>compute_rao_manual</code> solves Z ξ = F per frequency and heading, with Z = −ω²(M + A) − iω(B + B_ext) + K in the exp(−iωt) convention of Capytaine's excitation force (rao.py, #2147). A condition number above 1/ε raises <code>ValueError</code>, so an undamped resonance is refused instead of returning a least-squares value. [S] <code>rigid_body_mass_matrix</code> forms Tᵀ diag(mI, I_G) T with T = [[I, −[r]×], [0, I]]. The result is [[mI, −m[r]×], [m[r]×, I_G − m[r]×[r]×]]. <code>natural_period</code> iterates T = 2π √((M + A(T))/K) on the linearly interpolated added-mass curve to a relative step of 1e-6. <code>drag_band_flags</code> flags 0.8 T_n ≤ T ≤ 1.2 T_n. The ±20 % band is stated in the code as a screening assumption, not a standard value. [M] <code>WaveConditions</code> converts ω = 2π/T; <code>from_period_range</code> spaces periods uniformly. [D] <code>default_kochin_theta</code> spans −0.1 to 2π + 0.1 rad.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] ω_n = √(1.2e6/1.2e6) = 1 rad/s. At ω = 1: Z = −1.2e6 − i·5e4 + 1.2e6 = −5e4 i, ξ = 1e6/(−5e4 i) = 20 i, |ξ| = 20 m/m, phase +90°. At ω = 0.5: Z = 9.0e5 − 2.5e4 i, |ξ| = 1e6/√(8.1e11 + 6.25e8) = 1.110683 m/m, phase = atan(2.5e4/9.0e5) = +1.5911°. With the opposite sign (+iωB, F1) the phases would be −90° and −1.5911°.</p><p>[H2] With r = (0, 0, z_G): M15 = m z_G = −2.0e6 kg·m, M24 = −m z_G = +2.0e6 kg·m, M44 = I_xx + m z_G² = 1.04e8 kg·m², M55 = I_yy + m z_G² = 2.04e8 kg·m², M66 = I_zz = 2.0e8 kg·m².</p><p>[H3] Z = [[Z11, Z15], [Z15, Z55]] with Z11 = −0.36(1e6 + 1e5) − 0.6e4 i + 1e5, Z15 = −0.36(−2e6) = 7.2e5, Z55 = −0.36(2.04e8 + 2e7) − 0.6e6 i + 5e8. Cramer's rule: ξ_surge = F1 Z55/det, ξ_pitch = −F1 Z15/det for surge excitation. Dropping Z15 gives |F1/Z11|.</p><p>[H4] With A(T) = a + bT, the fixed point satisfies (K/4π²) T² − b T − (M + a) = 0, so T = [b + √(b² + 4c(M + a))]/(2c) with c = K/4π² = 30396.35 N/m·s⁻²: T = 6.353668 s.</p><p>[H5] 30 samples by default; first ω = 2π/5 = 1.256637 rad/s. Kochin angles: 181 points, last 2π + 0.1 = 6.383185 rad.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares a fresh run and the delivered results with H1 to H5. The tolerance is relative 1e-12 for closed forms and 1e-5 for the natural-period iteration, whose own stop is 1e-6. A negative control regenerates a consistent report with a wrong resonance amplitude and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The sign check of H1 pins the exp(−iωt) convention of the code, which F1 shows the manifest contradicts.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Heave RAO amplitude, ω = 0.5 rad/s</td><td>1.110683</td><td>m/m</td><td>[R, H1]</td></tr><tr><td>Heave RAO phase, ω = 0.5 rad/s</td><td>1.5911</td><td>deg</td><td>[R, H1]</td></tr><tr><td>Heave RAO amplitude at resonance, ω = 1.0 rad/s</td><td>20.000000</td><td>m/m</td><td>[R, H1]</td></tr><tr><td>Heave RAO phase at resonance</td><td>90.0000</td><td>deg</td><td>[R, H1]</td></tr><tr><td>M15 (surge-pitch), z_G = −2 m</td><td>-2.0000e+06</td><td>kg·m</td><td>[S, H2]</td></tr><tr><td>M24 (sway-roll)</td><td>2.0000e+06</td><td>kg·m</td><td>[S, H2]</td></tr><tr><td>M44 = I_xx + m z_G²</td><td>1.0400e+08</td><td>kg·m²</td><td>[S, H2]</td></tr><tr><td>M55 = I_yy + m z_G²</td><td>2.0400e+08</td><td>kg·m²</td><td>[S, H2]</td></tr><tr><td>Coupled surge RAO amplitude, ω = 0.6 rad/s</td><td>0.336364</td><td>m/m</td><td>[R, H3]</td></tr><tr><td>Surge amplitude if M15 is ignored</td><td>0.337768</td><td>m/m</td><td>[H3]</td></tr><tr><td>Natural period, A(T) = 1e5 + 2e4 T</td><td>6.353668</td><td>s</td><td>[S, H4]</td></tr><tr><td>from_period_range default sample count</td><td>30</td><td>—</td><td>[M, H5]</td></tr><tr><td>First ω of 5–20 s grid</td><td>1.256637</td><td>rad/s</td><td>[M, H5]</td></tr><tr><td>Default density ρ</td><td>1025.0</td><td>kg/m³</td><td>[M]</td></tr><tr><td>Default gravity g</td><td>9.81</td><td>m/s²</td><td>[M]</td></tr><tr><td>default_kochin_theta count, first, last</td><td>181, -0.1, 6.383185</td><td>—, rad, rad</td><td>[D, H5]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p><table><thead><tr><th>T_n (s)</th><th>Periods (s)</th><th>Flags</th></tr></thead><tbody><tr><td>6</td><td>4.8, 7.2, 6</td><td>no, no, yes</td></tr><tr><td>10</td><td>8, 12, 10</td><td>yes, yes, yes</td></tr></tbody></table><p class="caption">Table 7.2. drag_band_flags at the exact ±20 % edges (finding F4).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (open, #6741). <code>manifest.yaml</code> states <code>compute_rao</code> as RAO = F_exc / (−ω²(M+A) + jωB + K). <code>rao.py</code> uses −jωB, the exp(−jωt) convention of Capytaine's excitation force. The manifest feeds CI and the website, so readers there see the other convention. The code is consistent with Capytaine; the documentation is wrong.</p><p>F2 (open, #6741). <code>SolverConfig</code> comments list Green function "XieStokesChu" and method "direct". <code>CapytaineSolver</code> refuses every value except Delhommeau and indirect.</p><p>F3 (open, #6741). The <code>compute_rao_manual</code> docstring gives N·s/m for all of <code>damping_extra</code>. Rotational terms are N·m·s/rad.</p><p>F4 (open, #6742). The <code>drag_band_flags</code> docstring says "within twenty percent". 0.8 × 6 = 4.800000000000001 and 1.2 × 6 = 7.199999999999999 in binary floating point, so 4.8 s and 7.2 s are not flagged for T_n = 6 s, while 8 s and 12 s are flagged for T_n = 10 s (Table 7.2).</p><p>F5 (observation). Clause references in the package (DNV-RP-C205 §7.1, §7.1.2, §7.2.1, §7.2.5, Eq 7.2.1, §2.3.1 for ρ = 1025 kg/m³ and §3.3) and its 2021 edition are assumed. They are not confirmed against the DNV publication, which this review could not reach. No result in this report depends on them.</p><p>NOT_EVALUATED: native Capytaine added mass, damping and excitation; mesh hydrostatics and inertia; <code>compute_rao</code> (it delegates to Capytaine); lid irregular-frequency removal; mean drift; NetCDF round trip; the cylinder and OC4 benchmarks; and physical validation. Capytaine is not installed in the build environment, so these were not run.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>F1 to F3 should be corrected in the documentation; the code needs no change for them. F4 should compare the edges with a tolerance and add a 6 s test. The next evidence step is a Capytaine run of the cylinder case against the held reference (<code>cylinder_benchmark</code>), and the DNV clause references should be checked against the current edition.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[M] <a href="../../../../src/digitalmodel/hydrodynamics/capytaine/models.py">src/digitalmodel/hydrodynamics/capytaine/models.py</a>: configuration and result models, defaults.</li><li>[R] <a href="../../../../src/digitalmodel/hydrodynamics/capytaine/rao.py">src/digitalmodel/hydrodynamics/capytaine/rao.py</a>: RAO operators.</li><li>[S] <a href="../../../../src/digitalmodel/hydrodynamics/capytaine/screening.py">src/digitalmodel/hydrodynamics/capytaine/screening.py</a>: mass transfer, natural period, drag band. Cites Moebs, Ling and Sanny (2016), University Physics Vol. 1, eq. 10.20 and 15.10, assumed (not confirmed).</li><li>[D] <a href="../../../../src/digitalmodel/hydrodynamics/capytaine/mean_drift.py">src/digitalmodel/hydrodynamics/capytaine/mean_drift.py</a>: Kochin angles and mean drift.</li><li>[F] <a href="../../../../src/digitalmodel/hydrodynamics/capytaine/manifest.yaml">src/digitalmodel/hydrodynamics/capytaine/manifest.yaml</a>: CI and website traceability (F1, F5).</li><li>[A] <a href="../../../../src/digitalmodel/hydrodynamics/capytaine/docs/agent-pack.md">src/digitalmodel/hydrodynamics/capytaine/docs/agent-pack.md</a>: module knowledge pack.</li><li>[Q] <a href="../../../../tests/reporting/test_capytaine_module_report.py">tests/reporting/test_capytaine_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>DNV-RP-C205, Environmental conditions and environmental loads, edition 2021 as named in [F]; clauses assumed, not confirmed (F5).</li><li>Capytaine changelog, https://capytaine.org/stable/changelog.html, as cited in [D] and solver.py; not re-read in this review.</li><li>[H1] to [H5]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/__init__.py">src/digitalmodel/hydrodynamics/capytaine/__init__.py</a>; SHA-256: <code>03901c2bc43967bb4e974e1c81bb316d1e1a64d91039a6cd1c683464be146266</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/models.py">src/digitalmodel/hydrodynamics/capytaine/models.py</a>; SHA-256: <code>4c2aaf06f74f17fc24535c3bd901121d3200986a5c56fa378eea2ce660b3d329</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/mesh_adapter.py">src/digitalmodel/hydrodynamics/capytaine/mesh_adapter.py</a>; SHA-256: <code>6ceaac973392ec0a971e4b01994d6ad913fc65db9fc2001c31c1c18cd9015c57</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/lid.py">src/digitalmodel/hydrodynamics/capytaine/lid.py</a>; SHA-256: <code>1f78851ce9724df8ca3b34a5ce2241e6ca449581644f8d40486fcc79c060bd26</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/solver.py">src/digitalmodel/hydrodynamics/capytaine/solver.py</a>; SHA-256: <code>14e72dba3a6f20d34264b722c526e42eda5d7fa1488d3235d0ca2ea66b4994e3</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/rao.py">src/digitalmodel/hydrodynamics/capytaine/rao.py</a>; SHA-256: <code>561afff6e3c800e2bf394ac4494984bb8e8eb89abb36ee5fd1ad91daca62e1e0</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/results.py">src/digitalmodel/hydrodynamics/capytaine/results.py</a>; SHA-256: <code>31f2c2c9ec70b9058da541b5432cd1e929aecf9944d49280f4aa416479b92547</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/mean_drift.py">src/digitalmodel/hydrodynamics/capytaine/mean_drift.py</a>; SHA-256: <code>c08cffd550e61ef5949dba47beb90bc8c50c9aa73f3e8d7359cfcb8f7ba67101</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/screening.py">src/digitalmodel/hydrodynamics/capytaine/screening.py</a>; SHA-256: <code>a1ea98f8c585819e9bd8e500458b176a8ed8eec9d6463733807ac48402f854b6</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/screening_io.py">src/digitalmodel/hydrodynamics/capytaine/screening_io.py</a>; SHA-256: <code>f8492653967b42894093051d4e8b8481894e13e3edb43b1abf9e9d2f8a816316</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/cylinder_benchmark.py">src/digitalmodel/hydrodynamics/capytaine/cylinder_benchmark.py</a>; SHA-256: <code>1e463366c9f2f80c93df57a7f0a638692095bae01dc2b392657225aa851e3d67</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/cylinder_benchmark_report.py">src/digitalmodel/hydrodynamics/capytaine/cylinder_benchmark_report.py</a>; SHA-256: <code>570358ea53af303d854ce97a93c71d1dca9534cd000a19e4d9094f3ffdddfcea</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/manifest.yaml">src/digitalmodel/hydrodynamics/capytaine/manifest.yaml</a>; SHA-256: <code>ef88784b98c358f2f5bf73b6a867e7063da714d58a0005fb9f029ccda710ef32</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/capytaine/docs/agent-pack.md">src/digitalmodel/hydrodynamics/capytaine/docs/agent-pack.md</a>; SHA-256: <code>6aa1d8adf9a2c012d425357c1e14a6a9edcca8da3a5f77ddc5682e1028a44bea</code></li><li><a href="../../../../tests/reporting/test_capytaine_module_report.py">tests/reporting/test_capytaine_module_report.py</a>; SHA-256: <code>c39785864cd3abe0229cf2b0e9b20c3888babef10b191a15935000cd81113839</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;coupled_rao&quot;: {
+    &quot;pitch_only&quot;: {
+      &quot;pitch_im&quot;: 3.583541499647e-06,
+      &quot;pitch_re&quot;: 0.002374667478364,
+      &quot;surge_im&quot;: -0.0001083242726022,
+      &quot;surge_re&quot;: 0.005774022428332
+    },
+    &quot;surge_only&quot;: {
+      &quot;pitch_im&quot;: -1.083242726022e-05,
+      &quot;pitch_re&quot;: 0.0005774022428333,
+      &quot;surge_im&quot;: 0.006790455613258,
+      &quot;surge_re&quot;: -0.3362957015253
+    }
+  },
+  &quot;coupled_surge_amplitude_m_m&quot;: 0.3363642507042,
+  &quot;diagonal_only_surge_amplitude_m_m&quot;: 0.337768453162,
+  &quot;drag_band_flags&quot;: {
+    &quot;10&quot;: [
+      true,
+      true,
+      true
+    ],
+    &quot;6&quot;: [
+      false,
+      false,
+      true
+    ]
+  },
+  &quot;heave_rao&quot;: {
+    &quot;0.5&quot;: {
+      &quot;amplitude_m_m&quot;: 1.110682689614,
+      &quot;phase_deg&quot;: 1.591140271195
+    },
+    &quot;1&quot;: {
+      &quot;amplitude_m_m&quot;: 20.0,
+      &quot;phase_deg&quot;: 90.0
+    }
+  },
+  &quot;inputs&quot;: {
+    &quot;coupled_surge_pitch&quot;: {
+      &quot;added_mass&quot;: [
+        100000.0,
+        20000000.0
+      ],
+      &quot;damping&quot;: [
+        10000.0,
+        1000000.0
+      ],
+      &quot;excitation&quot;: [
+        [
+          100000.0,
+          0.0
+        ],
+        [
+          0.0,
+          1000000.0
+        ]
+      ],
+      &quot;omega_rad_s&quot;: 0.6,
+      &quot;stiffness&quot;: [
+        100000.0,
+        500000000.0
+      ]
+    },
+    &quot;drag_band&quot;: {
+      &quot;natural_s&quot;: [
+        6.0,
+        10.0
+      ],
+      &quot;periods_s&quot;: [
+        [
+          4.8,
+          7.2,
+          6.0
+        ],
+        [
+          8.0,
+          12.0,
+          10.0
+        ]
+      ]
+    },
+    &quot;heave&quot;: {
+      &quot;added_mass_kg&quot;: 200000.0,
+      &quot;damping_N_s_m&quot;: 50000.0,
+      &quot;excitation_N_m&quot;: 1000000.0,
+      &quot;mass_kg&quot;: 1000000.0,
+      &quot;omegas_rad_s&quot;: [
+        0.5,
+        1.0
+      ],
+      &quot;stiffness_N_m&quot;: 1200000.0
+    },
+    &quot;natural_period&quot;: {
+      &quot;added_mass_kg&quot;: [
+        100000.0,
+        20000.0
+      ],
+      &quot;mass_kg&quot;: 1000000.0,
+      &quot;periods_s&quot;: [
+        4.0,
+        10.0,
+        13
+      ],
+      &quot;stiffness_N_m&quot;: 1200000.0
+    },
+    &quot;period_range&quot;: {
+      &quot;t_max_s&quot;: 20.0,
+      &quot;t_min_s&quot;: 5.0
+    },
+    &quot;rigid_body&quot;: {
+      &quot;cog_m&quot;: [
+        0.0,
+        0.0,
+        -2.0
+      ],
+      &quot;inertia_kg_m2&quot;: [
+        100000000.0,
+        200000000.0,
+        200000000.0
+      ],
+      &quot;mass_kg&quot;: 1000000.0
+    }
+  },
+  &quot;kochin_theta&quot;: {
+    &quot;first_rad&quot;: -0.1,
+    &quot;last_rad&quot;: 6.38318530718,
+    &quot;n&quot;: 181
+  },
+  &quot;natural_period_s&quot;: 6.353667636069,
+  &quot;period_range&quot;: {
+    &quot;g_m_s2&quot;: 9.81,
+    &quot;n&quot;: 30,
+    &quot;omega_first_rad_s&quot;: 1.256637061436,
+    &quot;rho_kg_m3&quot;: 1025.0
+  },
+  &quot;rigid_mass&quot;: {
+    &quot;M11_kg&quot;: 1000000.0,
+    &quot;M15_kg_m&quot;: -2000000.0,
+    &quot;M24_kg_m&quot;: 2000000.0,
+    &quot;M44_kg_m2&quot;: 104000000.0,
+    &quot;M55_kg_m2&quot;: 204000000.0,
+    &quot;M66_kg_m2&quot;: 200000000.0
+  },
+  &quot;undamped_resonance_refused&quot;: &quot;Impedance matrix is singular or ill-conditioned at omega=1 rad/s&quot;
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #3316: API inventory, single-DOF and coupled surge-pitch RAO, rigid-body mass transfer, natural-period iteration and screening helpers checked by hand; documentation faults F1 to F3 filed as #6741, band-edge defect F4 filed as #6742; native BEM results NOT_EVALUATED.&quot;,
+    &quot;date&quot;: &quot;2026-12-24&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "coupled_rao": {
+    "pitch_only": {
+      "pitch_im": 3.583541499647e-06,
+      "pitch_re": 0.002374667478364,
+      "surge_im": -0.0001083242726022,
+      "surge_re": 0.005774022428332
+    },
+    "surge_only": {
+      "pitch_im": -1.083242726022e-05,
+      "pitch_re": 0.0005774022428333,
+      "surge_im": 0.006790455613258,
+      "surge_re": -0.3362957015253
+    }
+  },
+  "coupled_surge_amplitude_m_m": 0.3363642507042,
+  "diagonal_only_surge_amplitude_m_m": 0.337768453162,
+  "drag_band_flags": {
+    "10": [
+      true,
+      true,
+      true
+    ],
+    "6": [
+      false,
+      false,
+      true
+    ]
+  },
+  "heave_rao": {
+    "0.5": {
+      "amplitude_m_m": 1.110682689614,
+      "phase_deg": 1.591140271195
+    },
+    "1": {
+      "amplitude_m_m": 20.0,
+      "phase_deg": 90.0
+    }
+  },
+  "inputs": {
+    "coupled_surge_pitch": {
+      "added_mass": [
+        100000.0,
+        20000000.0
+      ],
+      "damping": [
+        10000.0,
+        1000000.0
+      ],
+      "excitation": [
+        [
+          100000.0,
+          0.0
+        ],
+        [
+          0.0,
+          1000000.0
+        ]
+      ],
+      "omega_rad_s": 0.6,
+      "stiffness": [
+        100000.0,
+        500000000.0
+      ]
+    },
+    "drag_band": {
+      "natural_s": [
+        6.0,
+        10.0
+      ],
+      "periods_s": [
+        [
+          4.8,
+          7.2,
+          6.0
+        ],
+        [
+          8.0,
+          12.0,
+          10.0
+        ]
+      ]
+    },
+    "heave": {
+      "added_mass_kg": 200000.0,
+      "damping_N_s_m": 50000.0,
+      "excitation_N_m": 1000000.0,
+      "mass_kg": 1000000.0,
+      "omegas_rad_s": [
+        0.5,
+        1.0
+      ],
+      "stiffness_N_m": 1200000.0
+    },
+    "natural_period": {
+      "added_mass_kg": [
+        100000.0,
+        20000.0
+      ],
+      "mass_kg": 1000000.0,
+      "periods_s": [
+        4.0,
+        10.0,
+        13
+      ],
+      "stiffness_N_m": 1200000.0
+    },
+    "period_range": {
+      "t_max_s": 20.0,
+      "t_min_s": 5.0
+    },
+    "rigid_body": {
+      "cog_m": [
+        0.0,
+        0.0,
+        -2.0
+      ],
+      "inertia_kg_m2": [
+        100000000.0,
+        200000000.0,
+        200000000.0
+      ],
+      "mass_kg": 1000000.0
+    }
+  },
+  "kochin_theta": {
+    "first_rad": -0.1,
+    "last_rad": 6.38318530718,
+    "n": 181
+  },
+  "natural_period_s": 6.353667636069,
+  "period_range": {
+    "g_m_s2": 9.81,
+    "n": 30,
+    "omega_first_rad_s": 1.256637061436,
+    "rho_kg_m3": 1025.0
+  },
+  "rigid_mass": {
+    "M11_kg": 1000000.0,
+    "M15_kg_m": -2000000.0,
+    "M24_kg_m": 2000000.0,
+    "M44_kg_m2": 104000000.0,
+    "M55_kg_m2": 204000000.0,
+    "M66_kg_m2": 200000000.0
+  },
+  "undamped_resonance_refused": "Impedance matrix is singular or ill-conditioned at omega=1 rad/s"
+}
+</script>
+</main></body></html>

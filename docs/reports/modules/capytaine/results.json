@@ -1,0 +1,147 @@
+{
+  "coupled_rao": {
+    "pitch_only": {
+      "pitch_im": 3.583541499647e-06,
+      "pitch_re": 0.002374667478364,
+      "surge_im": -0.0001083242726022,
+      "surge_re": 0.005774022428332
+    },
+    "surge_only": {
+      "pitch_im": -1.083242726022e-05,
+      "pitch_re": 0.0005774022428333,
+      "surge_im": 0.006790455613258,
+      "surge_re": -0.3362957015253
+    }
+  },
+  "coupled_surge_amplitude_m_m": 0.3363642507042,
+  "diagonal_only_surge_amplitude_m_m": 0.337768453162,
+  "drag_band_flags": {
+    "10": [
+      true,
+      true,
+      true
+    ],
+    "6": [
+      false,
+      false,
+      true
+    ]
+  },
+  "heave_rao": {
+    "0.5": {
+      "amplitude_m_m": 1.110682689614,
+      "phase_deg": 1.591140271195
+    },
+    "1": {
+      "amplitude_m_m": 20.0,
+      "phase_deg": 90.0
+    }
+  },
+  "inputs": {
+    "coupled_surge_pitch": {
+      "added_mass": [
+        100000.0,
+        20000000.0
+      ],
+      "damping": [
+        10000.0,
+        1000000.0
+      ],
+      "excitation": [
+        [
+          100000.0,
+          0.0
+        ],
+        [
+          0.0,
+          1000000.0
+        ]
+      ],
+      "omega_rad_s": 0.6,
+      "stiffness": [
+        100000.0,
+        500000000.0
+      ]
+    },
+    "drag_band": {
+      "natural_s": [
+        6.0,
+        10.0
+      ],
+      "periods_s": [
+        [
+          4.8,
+          7.2,
+          6.0
+        ],
+        [
+          8.0,
+          12.0,
+          10.0
+        ]
+      ]
+    },
+    "heave": {
+      "added_mass_kg": 200000.0,
+      "damping_N_s_m": 50000.0,
+      "excitation_N_m": 1000000.0,
+      "mass_kg": 1000000.0,
+      "omegas_rad_s": [
+        0.5,
+        1.0
+      ],
+      "stiffness_N_m": 1200000.0
+    },
+    "natural_period": {
+      "added_mass_kg": [
+        100000.0,
+        20000.0
+      ],
+      "mass_kg": 1000000.0,
+      "periods_s": [
+        4.0,
+        10.0,
+        13
+      ],
+      "stiffness_N_m": 1200000.0
+    },
+    "period_range": {
+      "t_max_s": 20.0,
+      "t_min_s": 5.0
+    },
+    "rigid_body": {
+      "cog_m": [
+        0.0,
+        0.0,
+        -2.0
+      ],
+      "inertia_kg_m2": [
+        100000000.0,
+        200000000.0,
+        200000000.0
+      ],
+      "mass_kg": 1000000.0
+    }
+  },
+  "kochin_theta": {
+    "first_rad": -0.1,
+    "last_rad": 6.38318530718,
+    "n": 181
+  },
+  "natural_period_s": 6.353667636069,
+  "period_range": {
+    "g_m_s2": 9.81,
+    "n": 30,
+    "omega_first_rad_s": 1.256637061436,
+    "rho_kg_m3": 1025.0
+  },
+  "rigid_mass": {
+    "M11_kg": 1000000.0,
+    "M15_kg_m": -2000000.0,
+    "M24_kg_m": 2000000.0,
+    "M44_kg_m2": 104000000.0,
+    "M55_kg_m2": 204000000.0,
+    "M66_kg_m2": 200000000.0
+  },
+  "undamped_resonance_refused": "Impedance matrix is singular or ill-conditioned at omega=1 rad/s"
+}

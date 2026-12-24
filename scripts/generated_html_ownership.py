@@ -148,6 +148,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_bemrosetta_module_report.py verifies "
         "byte reproduction, digest bindings and independent values"
     ),
+    "scripts/reports/build_capytaine_module_report.py": (
+        "renders the Capytaine analysis under docs/reports/modules/capytaine, "
+        "not docs/api; tests/reporting/test_capytaine_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_aqwa_module_report.py": (
         "renders the AQWA analysis under docs/reports/modules/aqwa, "
         "not docs/api; tests/reporting/test_aqwa_module_report.py verifies "

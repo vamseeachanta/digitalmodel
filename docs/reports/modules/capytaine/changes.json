@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #3316: API inventory, single-DOF and coupled surge-pitch RAO, rigid-body mass transfer, natural-period iteration and screening helpers checked by hand; documentation faults F1 to F3 filed as #6741, band-edge defect F4 filed as #6742; native BEM results NOT_EVALUATED.",
+    "date": "2026-12-24",
+    "revision": "A"
+  }
+]

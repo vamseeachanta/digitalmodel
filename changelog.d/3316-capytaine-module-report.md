@@ -1,0 +1,1 @@
+- Capytaine module report (`docs/reports/modules/capytaine`): API inventory, hand-checked RAO, mass-transfer, natural-period and screening values, and findings filed as #6741 and #6742 (#3316).
