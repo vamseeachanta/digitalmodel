@@ -102,7 +102,7 @@ def write_deck(path, divisions, element="MITC4") -> Path:
 def read_tip_deflection(f06_path, divisions) -> float:
     """Downward displacement (positive down) of the tip grid from a MYSTRAN F06."""
     parser = MystranResultParser("roof", Path(f06_path).parent)
-    summary = parser.parse_f06_text(Path(f06_path).read_text(errors="replace"))
+    summary = parser.parse_f06_text(Path(f06_path).read_text(encoding="utf-8", errors="replace"))
     if summary["errors"]:
         raise ValueError(f"MYSTRAN errors in {f06_path}: {summary['errors'][:3]}")
     try:
