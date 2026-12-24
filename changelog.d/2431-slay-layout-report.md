@@ -1,0 +1,1 @@
+- S-lay campaign report: committed declared-layout schematics of the six cases and a "Layout schematics" section in `analysis.html` (#2431).
