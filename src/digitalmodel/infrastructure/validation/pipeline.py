@@ -21,6 +21,32 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 
+def _json_identity(o: Any) -> Any:
+    """JSON stand-in for values json cannot encode.
+
+    NumPy arrays and scalars are identified by dtype, shape and the SHA-256 of
+    their C-order bytes; masked arrays add their mask. ``str()`` is not used for
+    them because it rounds to 8 digits and elides arrays over 1000 items, so
+    distinct arrays shared one identity (#2313). Object arrays are encoded item
+    by item. Any other value keeps the earlier ``str()`` encoding.
+    """
+    if isinstance(o, np.ma.MaskedArray):
+        return {"__masked__": np.ma.getdata(o), "mask": np.ma.getmaskarray(o)}
+    if isinstance(o, (np.ndarray, np.generic)):
+        a = np.asarray(o)
+        if a.dtype.hasobject:
+            return {"__ndarray__": "object", "shape": list(a.shape), "items": a.ravel().tolist()}
+        digest = hashlib.sha256(np.ascontiguousarray(a).tobytes()).hexdigest()
+        return {"__ndarray__": str(a.dtype), "shape": list(a.shape), "sha256": digest}
+    return str(o)
+
+
+def _data_identity(data: Any) -> str:
+    """SHA-256 of ``data`` as sorted-key JSON; plain JSON data keeps its earlier digest."""
+    data_str = json.dumps(data, sort_keys=True, default=_json_identity)
+    return hashlib.sha256(data_str.encode()).hexdigest()
+
+
 class ValidationSeverity(IntEnum):
     """Validation issue severity levels with ordering"""
     INFO = 1
@@ -99,8 +125,7 @@ class BaseValidator(ABC):
 
     def _generate_data_hash(self, data: Any) -> str:
         """Generate SHA256 hash of data for caching"""
-        data_str = json.dumps(data, sort_keys=True, default=str)
-        return hashlib.sha256(data_str.encode()).hexdigest()
+        return _data_identity(data)
 
 
 class RangeValidator(BaseValidator):
@@ -731,8 +756,8 @@ class ValidationCache:
         self._cache: Dict[str, Tuple[ValidationResult, float]] = {}
 
     def store(self, key: str, result: ValidationResult):
-        """Store result in cache with timestamp"""
-        self._cache[key] = (result, time.time())
+        """Store a private copy of result with a timestamp"""
+        self._cache[key] = (result.model_copy(deep=True), time.time())
 
     def retrieve(self, key: str) -> Optional[ValidationResult]:
         """Retrieve result from cache if not expired"""
@@ -746,12 +771,11 @@ class ValidationCache:
             del self._cache[key]
             return None
 
-        return result
+        return result.model_copy(deep=True)
 
     def generate_key(self, data: Any) -> str:
         """Generate cache key from data"""
-        data_str = json.dumps(data, sort_keys=True, default=str)
-        return hashlib.sha256(data_str.encode()).hexdigest()
+        return _data_identity(data)
 
 
 class ValidationPipeline:
@@ -838,7 +862,9 @@ class ValidationPipeline:
     def _run_validator(self, validator: BaseValidator, data: Any) -> ValidationResult:
         """Run single validator with caching"""
         if validator.cacheable:
-            cache_key = self.cache.generate_key(data) + type(validator).__name__
+            # Two validators of one class can differ in field and limits.
+            settings = _data_identity(vars(validator))
+            cache_key = f"{self.cache.generate_key(data)}:{type(validator).__name__}:{settings}"
             cached = self.cache.retrieve(cache_key)
 
             if cached is not None:
