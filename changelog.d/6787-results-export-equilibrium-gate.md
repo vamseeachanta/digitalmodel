@@ -1,0 +1,1 @@
+- ANSYS results export block, CSV parser and equilibrium gate: reactions must balance applied loads within 0.1 % per component (1 N floor), and missing, empty or non-finite data fails the run (#6787).
