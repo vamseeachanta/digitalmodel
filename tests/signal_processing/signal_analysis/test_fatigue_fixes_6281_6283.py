@@ -94,7 +94,17 @@ class _Int32Counts(RainflowCounter):
         return df.astype({"range": np.int32, "count": np.float32})
 
 
-@pytest.mark.parametrize("cls", [_DropsLast, _NanCount, _InfRange, _NoCountColumn])
+class _OffsettingCounts(RainflowCounter):
+    """Adds +0.5 and -0.5 cycles at range 7, which net to zero (r2 point 3)."""
+
+    def count_cycles(self, *args, **kwargs):
+        df = super().count_cycles(*args, **kwargs)
+        extra = pd.DataFrame({"range": [7.0, 7.0], "count": [0.5, -0.5]})
+        return pd.concat([df, extra], ignore_index=True)
+
+
+@pytest.mark.parametrize("cls", [_DropsLast, _NanCount, _InfRange, _NoCountColumn,
+                                 _OffsettingCounts])
 def test_validation_runs_the_receivers_own_counter(cls):
     """A broken subclass fails validation (review round 1, point 3)."""
     assert cls().validate_against_astm() is False
@@ -147,6 +157,39 @@ def test_integer_stress_on_standard_curves(stress):
                     fatigue_limit=40.0)
     np.testing.assert_array_equal(curve.get_allowable_cycles(stress),
                                   curve.get_allowable_cycles(s))
+
+
+@pytest.mark.parametrize("stress", [np.datetime64("2026-12-24"), np.timedelta64(100, "s"),
+                                    True, np.True_, [True] * 2, "100", None])
+def test_non_numeric_stress_is_refused(stress):
+    """Dates, times, booleans, text and None raise TypeError on every curve
+    rather than being read as MPa (r2 point 2; mirrors #6602)."""
+    for curve in _all_curves():
+        with pytest.raises(TypeError, match="real numbers"):
+            curve.get_allowable_cycles(stress)
+
+
+def _all_curves():
+    return (SNCurve("power_law", A=1e12, m=3.0, fatigue_limit=60.0),
+            SNCurve("bilinear", A=1e12, m=3.0, m2=5.0, fatigue_limit=40.0),
+            _wj(), SNCurve("standard", standard="BS", **{"class": "C"}),
+            SNCurve("standard", standard="BS", **{"class": "D"}),
+            SNCurve("standard", standard="DNV", **{"class": "D"}))
+
+
+def test_nan_stress_gives_nan_life_on_every_curve():
+    """NaN life on all curves, including the catalogue records that raise on
+    NaN themselves (r2 point 1); 2-D shape kept."""
+    for curve in _all_curves():
+        for first in ([np.nan, 100.0], [100.0, np.nan]):
+            n = curve.get_allowable_cycles(first)
+            assert np.isnan(n).tolist() == np.isnan(first).tolist()
+            assert np.isfinite(n[~np.isnan(first)]).all()
+        grid = curve.get_allowable_cycles([[30.0, 100.0], [np.nan, 50.0]])
+        assert grid.shape == (2, 2) and np.isnan(grid[1, 0])
+        # Other entries equal their own lives (inf below a fatigue limit).
+        np.testing.assert_array_equal(grid[[0, 0, 1], [0, 1, 1]],
+                                      curve.get_allowable_cycles([30.0, 100.0, 50.0]))
 
 
 def test_nan_stress_gives_nan_life():

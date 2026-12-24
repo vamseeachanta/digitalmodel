@@ -61,12 +61,14 @@ _DELEGATED_RECORDS = {"API-RP-2A:WJ:air": get_library_curve("API-RP-2A:WJ:air")}
 def _record_cycles(record, S: np.ndarray) -> np.ndarray:
     """Lives from a catalogue record, with NaN life for a NaN stress (#6282).
 
-    The library starts from infinite life and fills only positive stresses,
-    so a NaN stress would otherwise come back infinite.
+    The library refuses NaN (ValueError, #6489), so NaN entries are replaced
+    by a placeholder stress before the call and set to NaN afterwards.
     """
     S = np.asarray(S, dtype=float)
-    N = np.array(record.cycles(S), dtype=float, ndmin=1).reshape(S.shape)
-    N[np.isnan(S)] = np.nan
+    nan = np.isnan(S)
+    N = np.array(record.cycles(np.where(nan, 1.0, S)), dtype=float,
+                 ndmin=1).reshape(S.shape)
+    N[nan] = np.nan
     return N
 
 
@@ -244,17 +246,33 @@ class SNCurve:
         Parameters
         ----------
         stress_range : float or array-like
-            Stress range(s) in MPa
-            
+            Stress range(s) in MPa: Python or NumPy int/float, scalar or
+            array of any shape. NaN gives NaN life; zero, negative and -inf
+            give infinite life.
+
         Returns
         -------
         float or array
             Allowable number of cycles
+
+        Raises
+        ------
+        TypeError
+            For None, booleans, text, dates, times or any other non-real
+            dtype (as in the S-N library, #6489).
         """
         self._resolve_class_c_parameters()
-        # Float, so that an integer stress can hold the infinite life below
-        # the fatigue limit and take negative powers (#6282).
-        stress_range = np.asarray(stress_range, dtype=float)
+        # Real numbers only, as in the S-N library (#6489): dates, times,
+        # booleans, text and None are refused, not read as MPa. Then float,
+        # so that an integer stress can hold the infinite life below the
+        # fatigue limit and take negative powers (#6282).
+        raw = np.asarray(stress_range)
+        if raw.dtype.kind not in "iuf":
+            raise TypeError(
+                f"stress_range must be real numbers in MPa, got "
+                f"{type(stress_range).__name__} (dtype {raw.dtype})"
+            )
+        stress_range = raw.astype(float)
 
         if self.curve_type == 'power_law':
             N = self._power_law(stress_range)

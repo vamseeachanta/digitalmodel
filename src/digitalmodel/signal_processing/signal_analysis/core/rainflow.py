@@ -186,8 +186,9 @@ class RainflowCounter:
         Check this counter against the ASTM E1049-85 rainflow worked example
 
         The example load history is A..I = -2, 1, -3, 5, -1, 3, -4, 4, -2
-        (ASTM E1049-85, section 5.4.4). Its published rainflow count is range 3: 0.5, range 4: 1.5, range 6: 0.5, range 8: 1.0,
-        range 9: 0.5 cycles, and zero cycles at ranges 5, 7 and 10.
+        (ASTM E1049-85, section 5.4.4). Its published rainflow count is
+        range 3: 0.5, range 4: 1.5, range 6: 0.5, range 8: 1.0, range 9: 0.5
+        cycles, and zero cycles at ranges 5, 7 and 10.
 
         Parameters
         ----------
@@ -199,7 +200,8 @@ class RainflowCounter:
         -------
         bool
             True when the cycles counted per range equal the published count,
-            False otherwise.
+            False otherwise, and False when a row has a nonfinite range or
+            count, a negative count, or the range or count column is missing.
 
         Raises
         ------
@@ -225,6 +227,11 @@ class RainflowCounter:
         # groupby drops a NaN key, so reject nonfinite rows before aggregating.
         if not (np.isfinite(ranges).all() and np.isfinite(counts).all()):
             logger.warning("ASTM E1049-85 example: nonfinite range or count in the count")
+            return False
+        # A negative count is never valid, and summing would let it offset
+        # a spurious positive count at the same range.
+        if (counts < 0).any():
+            logger.warning("ASTM E1049-85 example: negative cycle count in the count")
             return False
         counted = pd.Series(counts).groupby(ranges).sum()
         counted = {float(r): float(c) for r, c in counted.items() if c != 0}
