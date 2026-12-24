@@ -29,6 +29,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from digitalmodel.common import validate as _v
+
 
 @dataclass(frozen=True)
 class ConductorResponse:
@@ -67,14 +69,22 @@ def solve_conductor_moment(
     ei_nm2 : float
         Conductor bending stiffness EI_c [N.m^2], > 0.
     n_char_lengths : float
-        Depth of the grid in characteristic lengths 1/b (>= a few for decay).
+        Depth of the grid in characteristic lengths 1/b (> 0; a few or more for decay).
     n_nodes : int
-        Number of depth nodes (>= 2).
+        Number of depth nodes, an integer >= 2 (NumPy integers accepted).
+
+    The real inputs are finite real scalars (NumPy accepted); NaN, infinity, None,
+    booleans and text are refused.
     """
-    if soil_modulus_n_per_m2 <= 0 or ei_nm2 <= 0:
-        raise ValueError("soil_modulus_n_per_m2 and ei_nm2 must be positive")
-    if shear_n < 0 or stand_off_m < 0:
-        raise ValueError("shear_n and stand_off_m must be non-negative")
+    soil_modulus_n_per_m2 = _v.positive("soil_modulus_n_per_m2", soil_modulus_n_per_m2)
+    ei_nm2 = _v.positive("ei_nm2", ei_nm2)
+    shear_n = _v.non_negative("shear_n", shear_n)
+    stand_off_m = _v.non_negative("stand_off_m", stand_off_m)
+    n_char_lengths = _v.positive("n_char_lengths", n_char_lengths)
+    if isinstance(n_nodes, (bool, np.bool_)) or not isinstance(n_nodes, (int, np.integer)):
+        raise TypeError(f"n_nodes must be an integer, got {n_nodes!r}")
+    if n_nodes < 2:
+        raise ValueError(f"n_nodes must be >= 2, got {n_nodes}")
 
     beta = (soil_modulus_n_per_m2 / (4.0 * ei_nm2)) ** 0.25
     m0 = float(shear_n) * float(stand_off_m)

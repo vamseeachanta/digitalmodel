@@ -1,5 +1,5 @@
 # ABOUTME: USNA EN400 worked examples as pytest fixtures for naval architecture TDD
-# ABOUTME: Tests validated against textbook answers from 6 chapters (24 tests)
+# ABOUTME: Five cases (inclining, Rn, Cf, Froude, density) are independent hand calculations
 """
 USNA EN400 Worked Examples — Parametrized Test Fixtures
 
@@ -257,8 +257,18 @@ class TestEN400Ch3Hydrostatics:
         )
         assert abs(result - 1.633) < 0.01
 
-    def test_example_3_4_inclining_experiment(self):
-        """Example 3.4 (p.122): GM from inclining experiment."""
+    def test_inclining_experiment_gm_hand_calc(self):
+        """GM from an inclining experiment, an independent hand-calculated case.
+
+        Not EN400 Example 3.4: that example (Summer 2020 notes) reads GM from
+        the slope of a tan(phi) plot, 28591 / 7986 = 3.58 ft, before solving
+        for KG. The inputs here are this test's own.
+
+        Hand calculation, GM = w d / (W tan phi), with W the displacement
+        before the shift: 30 * 20 / (4092 * 0.0149) = 600 / 60.9708 =
+        9.840776 ft. Adding the moved weight to W (4122 LT) gives 9.769 ft;
+        the old 0.5 ft band let that through.
+        """
         from digitalmodel.naval_architecture.hydrostatics import (
             gm_from_inclining_experiment,
         )
@@ -269,7 +279,7 @@ class TestEN400Ch3Hydrostatics:
             displacement_lt=4092.0,
             tan_phi=0.0149,
         )
-        assert abs(result - 9.84) < 0.5
+        assert result == pytest.approx(9.840776, rel=1e-6)
 
 
 # ---------------------------------------------------------------------------
@@ -281,18 +291,33 @@ class TestEN400Ch4Stability:
     @pytest.mark.parametrize(
         "heel_deg, kn_ft, kg_ft, expected_gz_ft",
         [
-            # Example 4.1 (p.153): DDG51 at 8600 LT, KG=23.84 ft
+            # Inputs from EN400 Example 4.1 (Summer 2020 notes): DDG51 at
+            # 8600 LT, KG = 23.84 ft, cross-curve KN values. Targets are
+            # recalculated from those inputs, KN - 23.84 sin(heel), not the
+            # printed table (see the docstring).
             pytest.param(0, 0.0, 23.84, 0.0, id="heel_0"),
-            pytest.param(10, 5.08, 23.84, 0.94, id="heel_10"),
-            pytest.param(20, 10.10, 23.84, 1.95, id="heel_20"),
-            pytest.param(30, 15.02, 23.84, 3.10, id="heel_30"),
-            pytest.param(40, 19.67, 23.84, 4.35, id="heel_40"),
+            pytest.param(10, 5.08, 23.84, 0.940227, id="heel_10"),
+            pytest.param(20, 10.10, 23.84, 1.946240, id="heel_20"),
+            pytest.param(30, 15.02, 23.84, 3.100000, id="heel_30"),
+            pytest.param(40, 19.67, 23.84, 4.345943, id="heel_40"),
         ],
     )
     def test_righting_arm_gz_correction(
         self, heel_deg, kn_ft, kg_ft, expected_gz_ft
     ):
-        """GZ = KN(cross curves) - KG * sin(heel)."""
+        """GZ = KN(cross curves) - KG * sin(heel), recalculated targets.
+
+        Each target is KN - 23.84 sin(heel) to 6 decimals, so the check is
+        1e-6 ft. Hand calculation at 10 deg: 5.08 - 23.84 * 0.173648 =
+        0.940227 ft. KG * tan(heel) instead of sin gives 0.876365 ft there,
+        which the old 0.15 ft band let through.
+
+        Two discrepancies with the printed Example 4.1 table: it gives 3.11 ft
+        at 30 deg and 4.36 ft at 40 deg, because its sine-correction row
+        prints 11.91 and 15.31 ft where 23.84 sin(30) = 11.92 and
+        23.84 sin(40) = 15.3241. The published inputs give 3.100000 and
+        4.345943 ft, which this test checks.
+        """
         from digitalmodel.naval_architecture.stability import (
             gz_from_cross_curves,
         )
@@ -300,7 +325,7 @@ class TestEN400Ch4Stability:
         result = gz_from_cross_curves(
             heel_deg=heel_deg, kn_ft=kn_ft, kg_ft=kg_ft
         )
-        assert abs(result - expected_gz_ft) < 0.15
+        assert result == pytest.approx(expected_gz_ft, rel=0.0, abs=1e-6)
 
     def test_example_4_2_cosine_correction_for_tcg(self):
         """Example 4.2 (p.157): GZ with TCG offset (cosine correction)."""
@@ -346,8 +371,12 @@ class TestEN400Ch7ResistancePowering:
         result = shaft_horsepower(ehp=30000.0, propulsive_coefficient=0.60)
         assert abs(result - 50000.0) < 100.0
 
-    def test_example_7_2_reynolds_number(self):
-        """Example 7.2 (p.260): Rn for 450 ft ship at 15 knots."""
+    def test_reynolds_number_450ft_15kn_hand_calc(self):
+        """Rn for a 450 ft ship at 15 kn, an independent hand-calculated case.
+
+        Not EN400 Example 7.2: that example (Summer 2020 notes) uses a 250 ft
+        ship, 250 * 15 * 1.688 / 1.2791e-5 = 4.949e8.
+        """
         from digitalmodel.naval_architecture.resistance import (
             reynolds_number,
         )
@@ -357,20 +386,39 @@ class TestEN400Ch7ResistancePowering:
             speed_knots=15.0,
             nu=1.2791e-5,
         )
-        assert abs(result - 8.91e8) / 8.91e8 < 0.05
+        # Hand calculation: 1 kn = 1852 m/h and 1 ft = 0.3048 m (both exact,
+        # NIST SP 811), so 1 kn = 1.687810 ft/s and
+        # Rn = 15 * 1.687810 * 450 / 1.2791e-5 = 8.90682e8. A 6000 ft
+        # nautical mile gives 8.795e8, 1.3 % low, which the old 5 % band let
+        # through.
+        assert result == pytest.approx(8.90682e8, rel=1e-4)
 
-    def test_example_7_3_model_frictional_resistance(self):
-        """Example 7.3 (p.261): ITTC 1957 friction coefficient."""
+    def test_ittc_1957_cf_model_hand_calc(self):
+        """ITTC 1957 Cf for a model, an independent hand-calculated case.
+
+        Not EN400 Example 7.3: that example (Summer 2020 notes) asks only for
+        the Reynolds number of a 5 ft model at 5 ft/s,
+        5 * 5 / 1.092e-5 = 2.29e6.
+        """
         from digitalmodel.naval_architecture.resistance import (
             ittc_1957_cf,
         )
 
         rn_model = 5.0 * 15.0 / 1.2260e-5
         result = ittc_1957_cf(rn=rn_model)
-        assert abs(result - 0.00327) < 0.0005
+        # Hand calculation with the ITTC 1957 line, Cf = 0.075/(log10 Rn - 2)^2
+        # (ITTC Recommended Procedure 7.5-02-02-01): Rn = 6.117455e6,
+        # log10 Rn - 2 = 4.786571, Cf = 0.075 / 22.911260 = 0.0032735.
+        # A 0.070 numerator gives 0.003055, which the old 0.0005 band (15 %)
+        # let through.
+        assert result == pytest.approx(0.0032735, rel=1e-4)
 
-    def test_example_7_4_froude_scaling(self):
-        """Example 7.4 (p.275): Model-to-ship speed via Froude number."""
+    def test_froude_scaling_model_to_ship_hand_calc(self):
+        """Model-to-ship speed by Froude scaling, an independent case.
+
+        Not EN400 Example 7.4: that example (Summer 2020 notes) goes the other
+        way, ship to model, 59.08 * sqrt(18 / 435) = 12.02 ft/s.
+        """
         from digitalmodel.naval_architecture.resistance import (
             froude_speed_scaling,
         )
@@ -380,7 +428,10 @@ class TestEN400Ch7ResistancePowering:
             ship_length_ft=435.0,
             model_length_ft=15.0,
         )
-        assert abs(result_knots - 9.57) < 0.5
+        # Hand calculation: Vs = 3 * sqrt(435 / 15) = 16.15549 ft/s, and
+        # 16.15549 / 1.687810 ft/s per kn = 9.57187 kn. A 6000 ft nautical
+        # mile gives 9.693 kn, which the old 0.5 kn band let through.
+        assert result_knots == pytest.approx(9.57187, rel=1e-4)
 
 
 # ---------------------------------------------------------------------------
@@ -400,8 +451,13 @@ class TestEN400Ch10Submarines:
         )
         assert abs(result - 900.0) < 1.0
 
-    def test_example_10_2_water_density_compensation(self):
-        """Example 10.2 (p.350): Water adjustment for density change."""
+    def test_water_density_compensation_hand_calc(self):
+        """Water to flood for a density change, an independent case.
+
+        Not EN400 Example 10.2: that example (Summer 2020 notes) has an
+        8000 LT submarine and densities 1.9827 to 1.9890,
+        8000 * (1.9890 / 1.9827 - 1) = 25.42 LT, printed as 25 LT.
+        """
         from digitalmodel.naval_architecture.submarines import (
             density_compensation,
         )
@@ -411,8 +467,12 @@ class TestEN400Ch10Submarines:
             rho_initial=1.9890,
             rho_final=1.9976,
         )
-        assert result > 0
-        assert abs(result - 31.1) < 2.0
+        # Hand calculation: the hull volume is fixed, so the buoyancy grows
+        # by the density ratio. Water to flood = W (rho_f / rho_i - 1) =
+        # 7200 * (1.9976 / 1.9890 - 1) = 31.1312 LT. Taking the change
+        # against the final density, W (1 - rho_i / rho_f) = 30.997 LT,
+        # which the old 2 LT band let through.
+        assert result == pytest.approx(31.13122, rel=1e-5)
 
     def test_example_10_3_submerged_stability(self):
         """Example 10.3 (p.355): Submarine stability with weight shift."""

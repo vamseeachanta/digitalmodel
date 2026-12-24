@@ -1,0 +1,15 @@
+# Software test input (#1318): EA-based iteration on two elastic stand-in lines.
+# Stand-in tension T = EA (Ls - L0) / L0 [kN, m]; not an OrcaFlex result.
+basename: mooring_tension_iteration
+mooring_tension_iteration:
+  method: ea_based
+  convergence: {tolerance: 1.0, max_iterations: 10, min_tolerance: 0.1}
+  mock_lines:
+    Line1: {sections: [100.0, 148.0], EA: 100000.0, stretched_length: 250.0}
+    Line2: {sections: [150.0, 147.0], EA: 200000.0, stretched_length: 300.0}
+  groups:
+    - vessel_config: {fix_vessels: false}
+      target_pretension: {type: yaml, tensions: {Line1: 1000.0, Line2: 1500.0}}
+      line_properties:
+        Line1: {EA: 100000.0}
+        Line2: {EA: 200000.0}
