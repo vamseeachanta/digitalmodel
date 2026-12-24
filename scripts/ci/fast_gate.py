@@ -521,16 +521,48 @@ def atlas_basis(root: Path = ROOT) -> set[str]:
 HISTORY_READERS = ("legacy_evidence", "historical_provenance", "check_reviewed_revision")
 
 
+def code_names(source: str) -> set[str] | None:
+    """Module, import and attribute names a Python source uses; None if it does not parse.
+
+    Comments, docstrings, strings and the names of defined functions are left out."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return None
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            names.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            names.add(node.attr)
+        elif isinstance(node, ast.alias):
+            names.update(node.name.split("."))
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names.update(node.module.split("."))
+    return names
+
+
 def needs_history(selected: list[str], root: Path = ROOT) -> bool:
     """True when a selected test reads evidence at an earlier commit of main.
 
     The pull request checkout holds two commits; those tests need the history.
     Both evidence readers count: ``legacy_evidence`` and ``historical_provenance``,
-    whose check of atlases/historical-provenance.json reads retained blobs."""
+    whose check of atlases/historical-provenance.json reads retained blobs.
+    A test counts when its code imports or calls a reader; a mention in a
+    comment, docstring or string does not (#5509). A file that does not parse
+    counts when its text names a reader."""
     files = {test.partition("::")[0] for test in selected}
-    return any(any(reader in (root / path).read_text(encoding="utf-8", errors="replace")
-                   for reader in HISTORY_READERS)
-               for path in files if (root / path).is_file())
+    for path in files:
+        if not (root / path).is_file():
+            continue
+        text = (root / path).read_text(encoding="utf-8", errors="replace")
+        names = code_names(text)
+        if names is None:
+            if any(reader in text for reader in HISTORY_READERS):
+                return True
+        elif names.intersection(HISTORY_READERS):
+            return True
+    return False
 
 
 def read_list(path: Path) -> list[str]:
