@@ -95,10 +95,11 @@ rows:
       measures in the result set's stress unit (line 443) (#6996)
     class: shared-operator
   - module: src/digitalmodel/ansys/native_plot_evidence.py
-    line: 132
-    operator: "abs(native_peak - raw_von_mises) <= peak_tolerance (local absolute residual)"
-    class: gap
-    follow_up: 6997
+    line: 135
+    operator: >-
+      Criterion(operator=absolute_residual, comparator=<=).evaluate(native_peak,
+      raw_von_mises) in the result set's stress unit (#6997)
+    class: shared-operator
   - module: src/digitalmodel/ansys/analysis_lookup.py
     line: 190
     operator: "abs(actual - expected) > tolerance (local absolute residual, exact Fraction)"
