@@ -1,0 +1,1 @@
+- `tug.bollard_pull.required_bollard_pull` raises `ValueError` instead of `OverflowError` or an infinite pull when finite inputs overflow a float (#6400).
