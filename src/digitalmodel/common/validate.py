@@ -268,16 +268,21 @@ def finite_values(name: str, values: object) -> np.ndarray:
     drop the imaginary part, and with it any NaN or infinity held there.
     An object array hides a complex element from the dtype check, so its
     elements are checked one by one. A cell that is itself an array would
-    hide its own contents the same way, so such a cell is refused.
+    hide its own contents the same way, so such a cell is refused. A
+    structured (record) array also hides a complex field from the dtype
+    check, so structured arrays and record cells are refused too.
     """
     try:
         if np.iscomplexobj(values):
             raise TypeError("complex input")
         array = np.asarray(values)
+        if array.dtype.fields is not None:
+            raise TypeError("structured (record) array")
         if array.dtype == object and any(
-            isinstance(item, np.ndarray) or np.iscomplexobj(item) for item in array.flat
+            isinstance(item, (np.ndarray, np.void)) or np.iscomplexobj(item)
+            for item in array.flat
         ):
-            raise TypeError("array or complex element in an object array")
+            raise TypeError("array, record or complex element in an object array")
         numbers = np.asarray(array, dtype=float)
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} must be finite numbers") from exc

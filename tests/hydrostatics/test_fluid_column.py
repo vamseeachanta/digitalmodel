@@ -136,6 +136,14 @@ class TestSeabedPressure:
             # Review round 4: a 0-d object array nested in an object cell.
             _nested_object(np.complex128(complex(101325.0, np.nan))),
             _nested_object(np.complex128(complex(101325.0, np.inf))),
+            # Review round 5: a single-field record hides the complex dtype.
+            np.array([(complex(101325.0, np.nan),)], dtype=[("pa", np.complex128)]),
+            np.array([(complex(101325.0, np.inf),)], dtype=[("pa", np.complex128)]),
+            np.array([(complex(101325.0, np.nan),)], dtype=[("pa", np.complex128)])[0],
+            np.array(
+                [np.array([(complex(101325.0, np.nan),)], dtype=[("pa", np.complex128)])[0]],
+                dtype=object,
+            ),
         ],
         ids=[
             "array-nan-imag",
@@ -147,6 +155,10 @@ class TestSeabedPressure:
             "object-mixed-complex",
             "nested-object-nan-imag",
             "nested-object-inf-imag",
+            "record-nan-imag",
+            "record-inf-imag",
+            "record-scalar-nan-imag",
+            "object-record-nan-imag",
         ],
     )
     def test_complex_surface_pressure_refused(self, surface):
