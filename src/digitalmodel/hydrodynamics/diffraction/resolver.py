@@ -160,10 +160,11 @@ INERTIA_ESTIMATE_TAG = "uncited-estimate:vessel.inertia"
 class MissingInertiaError(ValueError):
     """The mesh alone cannot establish the requested mass properties."""
 
-    def __init__(self, missing: list[str]):
+    def __init__(self, missing: list[str], message: str | None = None):
         self.missing = missing
         super().__init__(
-            "A mesh cannot establish " + ", ".join(missing)
+            message
+            or "A mesh cannot establish " + ", ".join(missing)
             + ". Supply these inputs or set estimate_inertia=True for an uncited estimate."
         )
 
@@ -584,6 +585,15 @@ def _lookup_values(
     config: ResolverConfig,
     ledger: AssumptionLedger,
 ) -> dict[str, Any] | None:
+    """Mass from the nearest hull, or None to fall through to the estimate.
+
+    Built-in hulls (source ``builtin``) carry an assumed block coefficient, so
+    their mass is that Cb times rho times the *target* L x B x T; the result never
+    exceeds the target's own box. A built-in without a Cb (a semi-submersible,
+    whose L x B x T box encloses open water) has no mass to give: the caller must
+    supply displacement_t or block_coefficient, otherwise MissingInertiaError.
+    Other records give their displacement unscaled, as before.
+    """
     if dims is None:
         return None
     from digitalmodel.hydrodynamics.hull_library.lookup import (
@@ -609,7 +619,17 @@ def _lookup_values(
     )
     entry = match.matched_entry
     displacement_t = _entry_value(entry, "displacement_t")
+    builtin = match.source == "builtin"
+    cb = _entry_value(entry, "block_coefficient") if builtin else None
     if displacement_t is None:
+        if builtin and dims.displacement_t is None and dims.block_coefficient is None:
+            raise MissingInertiaError(
+                ["vessel.inertia.mass"],
+                f"The nearest built-in hull {match.hull_id} is a semi-submersible: "
+                "its L x B x T box encloses open water, so no box-based mass "
+                "estimate applies. Supply dimensions.displacement_t, "
+                "dimensions.block_coefficient or vessel.inertia.mass.",
+            )
         return None
     ledger.record(
         "vessel.hull_lookup",
@@ -620,10 +640,21 @@ def _lookup_values(
         reference=match.hull_id,
         impact=2,
     )
+    if builtin and cb is not None:
+        return {
+            "mass": float(cb) * config.water_density * dims.length * dims.beam * dims.draft,
+            "confidence": confidence,
+            "reference": match.hull_id,
+            "basis": (
+                f"Mass = assumed Cb {float(cb):g} of built-in hull {match.hull_id} "
+                "x water density x target L x B x T"
+            ),
+        }
     return {
         "mass": float(displacement_t) * 1000.0,
         "confidence": confidence,
         "reference": match.hull_id,
+        "basis": "Mass from gated nearest-neighbour hull lookup",
     }
 
 
@@ -632,13 +663,31 @@ def _mass_from_sources(
     lookup_values: dict[str, Any] | None,
     config: ResolverConfig,
 ) -> tuple[float, AssumptionSource, Confidence, str | None, str]:
+    # A displacement or Cb the caller supplied wins over any hull record.
+    if dims is not None and dims.displacement_t is not None:
+        return (
+            float(dims.displacement_t) * 1000.0,
+            AssumptionSource.USER_SUPPLIED,
+            Confidence.HIGH,
+            "dimensions.displacement_t",
+            "Mass from supplied displacement_t",
+        )
+    if dims is not None and dims.block_coefficient is not None:
+        return (
+            dims.block_coefficient * config.water_density
+            * dims.length * dims.beam * dims.draft,
+            AssumptionSource.ESTIMATED_FROM_DATA,
+            Confidence.MEDIUM,
+            "dimensions.block_coefficient",
+            "Mass = supplied Cb x water density x L x B x T",
+        )
     if lookup_values is not None:
         return (
             lookup_values["mass"],
             AssumptionSource.DATABASE_LOOKUP,
             lookup_values["confidence"],
             lookup_values["reference"],
-            "Mass from gated nearest-neighbour hull lookup",
+            lookup_values["basis"],
         )
     if dims is None:
         raise ValueError("dimensions are required to estimate mass")
