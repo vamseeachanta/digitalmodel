@@ -119,6 +119,13 @@ def _opex_per_bbl(base_mm_yr: float, capacity_bopd: float) -> float:
     return (base_mm_yr * 1_000_000) / annual_bbl
 
 
+# Base-case $/bbl range the table gives at reference conditions (#6279).
+_REF_PER_BBL_RANGE: tuple[float, float] = (
+    min(_opex_per_bbl(b, _REF_CAPACITY_BOPD) for _, b, _ in _BASE_OPEX_MM_YR.values()),
+    max(_opex_per_bbl(b, _REF_CAPACITY_BOPD) for _, b, _ in _BASE_OPEX_MM_YR.values()),
+)
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -195,7 +202,10 @@ def estimate_opex(
         f"GoM {host_type.value} OPEX; "
         f"ref 100k bopd, age {_AGING_REFERENCE_AGE} yr; "
         f"capacity_factor={cap_factor:.3f}, age_factor={age_fac:.3f}. "
-        "GoM deepwater OPEX: assumed $15-50/bbl, not a sourced range."
+        f"Reference base-case OPEX/bbl across hosts: "
+        f"${_REF_PER_BBL_RANGE[0]:.2f}-{_REF_PER_BBL_RANGE[1]:.2f}/bbl "
+        f"at 100k bopd, age {_AGING_REFERENCE_AGE} yr (from the base table, "
+        "not a sourced range)."
         + money.index_note
     )
 
