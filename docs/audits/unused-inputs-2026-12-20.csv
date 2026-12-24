@@ -108,7 +108,7 @@ riser-fatigue-atlas-query,1,parametric_query.point.design_life_years,changed,cha
 riser-fatigue-atlas-query,1,parametric_query.point.dff,changed,changed the result,used: the earlier row was recorded while the atlas was stale (PRO-107 rerun)
 riser-fatigue-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 mooring-fatigue,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-mooring-fatigue,1,mooring_fatigue.zz_misspelled_key,added,accepted silently,open
+mooring-fatigue,1,mooring_fatigue.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 mooring-fatigue,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 mooring-fatigue,1,mooring_fatigue.design_life_years,changed,changed the result,used
 mooring-fatigue,1,mooring_fatigue.dff,changed,changed the result,used
@@ -128,7 +128,7 @@ mooring-fatigue,1,mooring_fatigue.lines.1.tension_range_bins.2.tension_range_kN,
 mooring-fatigue,1,mooring_fatigue.lines.1.tension_range_bins.2.n_cycles,changed,changed the result,used
 mooring-fatigue,1,default.config.overwrite.output,changed,changed the result,used
 mooring-fatigue,2,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-mooring-fatigue,2,mooring_fatigue.zz_misspelled_key,added,accepted silently,open
+mooring-fatigue,2,mooring_fatigue.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 mooring-fatigue,2,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 mooring-fatigue,2,mooring_fatigue.design_life_years,changed,changed the result,used
 mooring-fatigue,2,mooring_fatigue.dff,changed,changed the result,used
@@ -160,7 +160,7 @@ mooring-fatigue-atlas-query,1,parametric_query.point.tension_range_bins.1.tensio
 mooring-fatigue-atlas-query,1,parametric_query.point.tension_range_bins.1.n_cycles,changed,changed the result,used
 mooring-fatigue-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 synthetic-rope-mooring-fatigue,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.zz_misspelled_key,added,accepted silently,open
+synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 synthetic-rope-mooring-fatigue,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.design_life_years,changed,changed the result,used
 synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.dff,changed,changed the result,used
@@ -1833,3 +1833,16 @@ flange-analysis,1,flange_analysis.design.apply_bolt_spacing_correction,changed,c
 swab-surge,1,,baseline,KeyError,not run: KeyError
 code-sensitivity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 platform-screen,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
+ship-design-seasam,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
+ship-design-seasam,1,inputs.zz_misspelled_key,added,accepted silently,open: ship_design declares no keys for its inputs block (#6532)
+ship-design-seasam,1,fatigue_data.zz_misspelled_key,added,accepted silently,open: ship_design declares no keys for its fatigue_data block (#6532)
+ship-design-seasam,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
+ship-design-seasam,1,Analysis.zz_misspelled_key,added,accepted silently,"open: Analysis is an engine block; the engine merges it without a key check (#6532)"
+ship-design-seasam,1,inputs.files.locations.coordinate.flag,changed,no effect,open: not read on the fast_optimum path; only get_stress_data_by_set reads the location flags (#6532)
+ship-design-seasam,1,inputs.files.locations.element.flag,changed,no effect,open: not read on the fast_optimum path; only get_stress_data_by_set reads the location flags (#6532)
+ship-design-seasam,1,inputs.files.locations.element.settings.thickness,changed,no effect,"open: passed to the S-N damage, which applies no thickness correction (fatigue_analysis _SN_NOT_USED, #5415)"
+ship-design-seasam,1,inputs.files.locations.element.settings.wave_damage,changed,no effect,open: not read on the fast_optimum path; the ABS combination with wave damage runs only on the other path (#6532)
+ship-design-seasam,1,inputs.files.locations.element.settings.n_traces,changed,changed the result,used
+ship-design-seasam,1,fatigue_data.csv,changed,refused (UnboundLocalError),"open: csv: false stops the run with UnboundLocalError, not a message naming the input (#6532)"
+ship-design-seasam,1,default.config.overwrite.output,changed,changed the result,used
+ship-design-seasam,1,default.config.cfg_sensitivities,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"

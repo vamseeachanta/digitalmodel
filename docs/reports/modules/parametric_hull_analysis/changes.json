@@ -1,0 +1,12 @@
+[
+  {
+    "change": "Initial module report for #3327: API inventory, wave number, encounter frequency, depth class and shallow-water factor values checked by hand, fix F1 (wave_number refuses a non-physical g), open findings F2 to F4.",
+    "date": "2026-12-22",
+    "revision": "A"
+  },
+  {
+    "change": "Rebuilt on #6391: wave_number stops on a relative Newton step; no computed value in this report changed.",
+    "date": "2026-12-24",
+    "revision": "B"
+  }
+]

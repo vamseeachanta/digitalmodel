@@ -1,0 +1,346 @@
+# ABOUTME: Closed-form DNV-RP-B401 anode design relations and the DNV-RP-F103 protected length at
+# ABOUTME: chosen inputs, evaluated with Python math outside digitalmodel; #161
+source_type: standard
+source_description: Closed-form DNV-RP-B401 sacrificial-anode design relations (current demand, coating breakdown, net anode
+  mass, Table 10-7 anode resistance, equivalent radius, anode count) and the DNV-RP-F103 protected length. Inputs are synthetic
+  test choices, not values printed in the standards. Outputs are the formulas evaluated in double precision with Python math
+  (comparator class closed-form). Neither the formulas nor the outputs were taken from digitalmodel code.
+extracted_date: '2026-12-23'
+category: cathodic_protection
+subcategory: closed_form_b401
+worked_examples:
+- id: current_demand_mean_final_1
+  description: Coated jacket zone of 5000 m^2, coating constants a = 0.05 and b = 0.015 per year over a 25-year life, mean
+    and final design current densities 0.07 and 0.09 A/m^2
+  provenance_type: closed_form_evaluation
+  source: DNV-RP-B401, Cathodic protection design, DNV, 2021 edition (formulas unchanged from the 2010 and 2017 editions in
+    form)
+  source_version: 2021 edition
+  source_section: Sec. 7.4.1 Eq. (1) current demand I_c = A_c f_c i_c; Sec. 7.4 coating breakdown f_c = a + b t with the mean
+    factor at t_f/2 and the final factor at t_f (constants a, b from Table 10-4; here chosen inputs). Section, equation and
+    table numbers were not confirmed against a copy of the standard; where the engine docstring names a clause, the same number
+    is used.
+  formula: f_cm = a + b t_f/2; f_cf = a + b t_f; I_cm = A f_cm i_cm; I_cf = A f_cf i_cf
+  inputs:
+    area: 5000.0
+    i_mean: 0.07
+    i_final: 0.09
+    a: 0.05
+    b: 0.015
+    design_life: 25.0
+  input_units:
+    area: m^2
+    i_mean: A/m^2
+    i_final: A/m^2
+    a: '-'
+    b: 1/yr
+    design_life: yr
+  outputs:
+    f_cm: 0.2375
+    f_cf: 0.425
+    I_cm: 83.12500000000001
+    I_cf: 191.25
+  output_units:
+    f_cm: '-'
+    f_cf: '-'
+    I_cm: A
+    I_cf: A
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: coating_breakdown_cap_1
+  description: 'Coating constants a = 0.10, b = 0.05 per year: breakdown factor at 10 years (below the cap) and at 30 years
+    (linear value 1.6, capped at bare steel)'
+  provenance_type: closed_form_evaluation
+  source: DNV-RP-B401, Cathodic protection design, DNV, 2021 edition (formulas unchanged from the 2010 and 2017 editions in
+    form)
+  source_version: 2021 edition
+  source_section: Sec. 7.4 coating breakdown f_c = a + b t; a factor of 1 means bare steel, so the linear value is limited
+    to 1. Section, equation and table numbers were not confirmed against a copy of the standard; where the engine docstring
+    names a clause, the same number is used.
+  formula: f_c(t) = min(a + b t, 1)
+  inputs:
+    a: 0.1
+    b: 0.05
+    t_early: 10.0
+    t_late: 30.0
+  input_units:
+    a: '-'
+    b: 1/yr
+    t_early: yr
+    t_late: yr
+  outputs:
+    f_c_early: 0.6
+    f_c_late: 1.0
+    f_c_late_uncapped: 1.6
+  output_units:
+    f_c_early: '-'
+    f_c_late: '-'
+    f_c_late_uncapped: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: anode_mass_requirement_1
+  description: Mean current 12 A over 25 years, electrochemical capacity 2000 Ah/kg and utilisation factor 0.90 (chosen inputs)
+  provenance_type: closed_form_evaluation
+  source: DNV-RP-B401, Cathodic protection design, DNV, 2021 edition (formulas unchanged from the 2010 and 2017 editions in
+    form)
+  source_version: 2021 edition
+  source_section: Sec. 7.7.1 Eq. (2) total net anode mass M_a = I_cm t_f 8760 / (u epsilon), 8760 hours per year. Section,
+    equation and table numbers were not confirmed against a copy of the standard; where the engine docstring names a clause,
+    the same number is used.
+  formula: M_a = I_cm t_f 8760 / (u epsilon)
+  inputs:
+    I_cm: 12.0
+    design_life: 25.0
+    capacity: 2000.0
+    utilisation: 0.9
+  input_units:
+    I_cm: A
+    design_life: yr
+    capacity: A h/kg
+    utilisation: '-'
+  outputs:
+    net_mass: 1460.0
+  output_units:
+    net_mass: kg
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: long_slender_standoff_resistance_1
+  description: Stand-off anode 2.0 m long, equivalent radius 0.10 m (L >= 4r) in 0.30 ohm m seawater; free (factor 1) and
+    at 0.15-0.30 m from the steel (factor 1.3); current output at 0.25 V driving voltage
+  provenance_type: closed_form_evaluation
+  source: Dwight, H. B., Calculation of resistances to ground, Transactions of the AIEE 55 (1936) 1319-1328; as adopted in
+    DNV-RP-B401 (2021)
+  source_version: Dwight 1936; DNV-RP-B401 2021 edition
+  source_section: DNV-RP-B401 Table 10-7 long slender stand-off formula (from Dwight 1936) and Table 10-7 note 1 factor 1.3
+    for 0.15-0.30 m stand-off; Sec. 7.8 anode current output I_a = Delta E / R_a. Section, equation and table numbers were
+    not confirmed against a copy of the standard; where the engine docstring names a clause, the same number is used.
+  formula: R_a = rho/(2 pi L) (ln(4L/r) - 1); R_a,close = 1.3 R_a; I_a = Delta E / R_a
+  inputs:
+    resistivity: 0.3
+    length: 2.0
+    radius: 0.1
+    driving_voltage: 0.25
+    proximity_factor: 1.3
+  input_units:
+    resistivity: ohm m
+    length: m
+    radius: m
+    driving_voltage: V
+    proximity_factor: '-'
+  outputs:
+    R_free: 0.08073993848651938
+    R_close: 0.10496192003247519
+    I_free: 3.0963610412180445
+    I_close: 2.381816185552342
+  output_units:
+    R_free: ohm
+    R_close: ohm
+    I_free: A
+    I_close: A
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: short_slender_standoff_resistance_1
+  description: Stubby stand-off anode 0.30 m long, equivalent radius 0.10 m (L < 4r) in 0.30 ohm m seawater
+  provenance_type: closed_form_evaluation
+  source: DNV-RP-B401, Cathodic protection design, DNV, 2021 edition (formulas unchanged from the 2010 and 2017 editions in
+    form)
+  source_version: 2021 edition
+  source_section: Table 10-7 short slender stand-off formula, valid for L < 4r. Section, equation and table numbers were not
+    confirmed against a copy of the standard; where the engine docstring names a clause, the same number is used.
+  formula: R_a = rho/(2 pi L) [ln((2L/r)(1 + sqrt(1 + (r/2L)^2))) + r/(2L) - sqrt(1 + (r/2L)^2)]
+  inputs:
+    resistivity: 0.3
+    length: 0.3
+    radius: 0.1
+  input_units:
+    resistivity: ohm m
+    length: m
+    radius: m
+  outputs:
+    resistance: 0.26175461710202713
+  output_units:
+    resistance: ohm
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: long_flush_resistance_1
+  description: Flush-mounted anode 1.2 m long, 0.20 m wide, 0.05 m thick (L >= 4W and L >= 4T) in 0.25 ohm m seawater
+  provenance_type: closed_form_evaluation
+  source: DNV-RP-B401, Cathodic protection design, DNV, 2021 edition (formulas unchanged from the 2010 and 2017 editions in
+    form)
+  source_version: 2021 edition
+  source_section: Table 10-7 long flush-mounted formula R_a = rho/(2S), S the arithmetic mean of length and width, valid for
+    L >= 4 width and L >= 4 thickness. Section, equation and table numbers were not confirmed against a copy of the standard;
+    where the engine docstring names a clause, the same number is used.
+  formula: S = (L + W)/2; R_a = rho/(2 S)
+  inputs:
+    resistivity: 0.25
+    length: 1.2
+    width: 0.2
+    thickness: 0.05
+  input_units:
+    resistivity: ohm m
+    length: m
+    width: m
+    thickness: m
+  outputs:
+    resistance: 0.17857142857142858
+  output_units:
+    resistance: ohm
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: short_flush_resistance_1
+  description: Flush-mounted anode 0.40 m by 0.30 m, 0.05 m thick (L < 4W, so the short form applies) in 0.25 ohm m seawater;
+    exposed area L W
+  provenance_type: closed_form_evaluation
+  source: DNV-RP-B401, Cathodic protection design, DNV, 2021 edition (formulas unchanged from the 2010 and 2017 editions in
+    form)
+  source_version: 2021 edition
+  source_section: Table 10-7 short flush-mounted, bracelet and other types formula R_a = 0.315 rho / sqrt(A), A the exposed
+    surface area. Section, equation and table numbers were not confirmed against a copy of the standard; where the engine
+    docstring names a clause, the same number is used.
+  formula: A = L W; R_a = 0.315 rho / sqrt(A)
+  inputs:
+    resistivity: 0.25
+    length: 0.4
+    width: 0.3
+    thickness: 0.05
+  input_units:
+    resistivity: ohm m
+    length: m
+    width: m
+    thickness: m
+  outputs:
+    exposed_area: 0.12
+    resistance: 0.22733166849341516
+  output_units:
+    exposed_area: m^2
+    resistance: ohm
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: equivalent_radius_1
+  description: Equivalent radius of a non-cylindrical stand-off anode from a 0.60 m cross-section periphery, and of a 200
+    kg, 1.5 m anode of alloy density 2700 kg/m^3 taken as a cylinder of equal mass and length
+  provenance_type: closed_form_evaluation
+  source: DNV-RP-B401, Cathodic protection design, DNV, 2021 edition (formulas unchanged from the 2010 and 2017 editions in
+    form)
+  source_version: 2021 edition
+  source_section: 'Table 10-7 note 2: for a non-cylindrical cross-section r = c/(2 pi), c the periphery. The equal-mass cylinder
+    r = sqrt(m/(pi L rho_alloy)) is elementary geometry; the alloy density is a chosen input, not a B401 value. Section, equation
+    and table numbers were not confirmed against a copy of the standard; where the engine docstring names a clause, the same
+    number is used.'
+  formula: r_c = c/(2 pi); r_m = sqrt(m/(pi L rho_alloy))
+  inputs:
+    periphery: 0.6
+    net_mass: 200.0
+    length: 1.5
+    alloy_density: 2700.0
+  input_units:
+    periphery: m
+    net_mass: kg
+    length: m
+    alloy_density: kg/m^3
+  outputs:
+    radius_from_periphery: 0.0954929658551372
+    radius_from_mass: 0.1253754630106125
+  output_units:
+    radius_from_periphery: m
+    radius_from_mass: m
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: anode_count_mass_and_current_1
+  description: Net mass 1460 kg met with 170 kg anodes (plain and rounded to an even count), and a final current demand of
+    22.5 A met with anodes delivering 2.6 A each
+  provenance_type: closed_form_evaluation
+  source: DNV-RP-B401, Cathodic protection design, DNV, 2021 edition (formulas unchanged from the 2010 and 2017 editions in
+    form)
+  source_version: 2021 edition
+  source_section: 'Sec. 7.9 anode number: the installed anodes shall meet both the mass requirement N m_a >= M_a and the final
+    current requirement N I_af >= I_cf; the count is the next whole number. Rounding to an even count is a layout choice,
+    not a B401 requirement. Section, equation and table numbers were not confirmed against a copy of the standard; where the
+    engine docstring names a clause, the same number is used.'
+  formula: N_mass = ceil(M_a/m_a); N_even = N_mass rounded up to even; N_current = ceil(I_cf/I_af)
+  inputs:
+    total_mass: 1460.0
+    anode_net_mass: 170.0
+    I_cf: 22.5
+    I_af: 2.6
+  input_units:
+    total_mass: kg
+    anode_net_mass: kg
+    I_cf: A
+    I_af: A
+  outputs:
+    mass_ratio: 8.588235294117647
+    n_mass: 9
+    n_mass_even: 10
+    current_ratio: 8.653846153846153
+    n_current: 9
+  output_units:
+    mass_ratio: '-'
+    n_mass: '-'
+    n_mass_even: '-'
+    current_ratio: '-'
+    n_current: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Counts are integers and must match exactly; the relative tolerance applies
+    to the real-valued ratios only.
+  use_as_test: true
+- id: f103_protected_length_1
+  description: Line pipe 323.9 mm OD, 25.4 mm wall, steel resistivity 2.0e-7 ohm m, final coating breakdown 0.10, mean current
+    density 0.05 A/m^2 and a 0.15 V metallic voltage drop (chosen inputs)
+  provenance_type: closed_form_evaluation
+  source: DNV-RP-F103, Cathodic protection of submarine pipelines, DNV, 2010 edition and DNVGL-RP-F103 (2016 edition, amended
+    2019)
+  source_version: 2010 and 2019 editions
+  source_section: 'F103 (2010) Sec. 5.6 Eq. (14); F103 (2019) Sec. 6.7 Eq. (16): protected length on each side of an anode
+    from the metallic voltage drop. Section, equation and table numbers were not confirmed against a copy of the standard;
+    where the engine docstring names a clause, the same number is used.'
+  formula: PL = sqrt(Delta E_me WT (D - WT) / (rho_me D f_cf i_cm))
+  inputs:
+    metallic_drop: 0.15
+    wall_thickness: 0.0254
+    outer_diameter: 0.3239
+    steel_resistivity: 2.0e-07
+    f_cf: 0.1
+    i_cm: 0.05
+  input_units:
+    metallic_drop: V
+    wall_thickness: m
+    outer_diameter: m
+    steel_resistivity: ohm m
+    f_cf: '-'
+    i_cm: A/m^2
+  outputs:
+    protected_length: 1873.8256587974688
+  output_units:
+    protected_length: m
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true

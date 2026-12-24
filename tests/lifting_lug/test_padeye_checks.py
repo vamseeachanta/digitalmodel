@@ -1,6 +1,7 @@
 """Hand-worked checks of the built-up padeye and API 17D (2021) Annex G padeye functions."""
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.lifting_lug import padeye_checks as P
@@ -74,6 +75,23 @@ def test_sling_angle_outside_dnv_2_7_1_is_rejected(angle):
         P.api17d_padeye_design_load(2000.0, 4, angle, 2.0)
     with pytest.raises(ValueError):
         P.dnv_shackle_wll(9000.0, 4, angle)
+
+
+@pytest.mark.parametrize("laf", [0.5, 0.999, 0.0, -1.0, float("nan"), float("inf"), np.float32(0.9)])
+@pytest.mark.parametrize("lift_points", [1, 2, np.int32(4)])
+def test_laf_below_one_cannot_undercut_the_3rg_5rg_rule(laf, lift_points):
+    # The public rule (3Rg over n - 1 pad eyes, 5Rg for one) is the whole
+    # design force; LAF 0.5, R = 10 t, n = 2 used to give 147,099.75 N < 3Rg.
+    with pytest.raises(ValueError, match="laf must be finite and at least 1"):
+        P.api17d_padeye_design_load(10_000.0, lift_points, 0.0, laf)
+
+
+def test_laf_of_one_gives_the_public_rule_values():
+    # Hand checks: 5 x 10,000 kg x 9.80665; 3Rg / (3 cos 30 deg); 3Rg / 1.
+    assert P.api17d_padeye_design_load(10_000.0, 1, 0.0, 1.0) == pytest.approx(490_332.5, rel=1e-12)
+    assert P.api17d_padeye_design_load(10_000.0, np.int32(4), 30.0, np.int64(1)) == pytest.approx(
+        113_237.4, rel=1e-6)
+    assert P.api17d_padeye_design_load(10_000.0, 2, 0.0, 1.0) == pytest.approx(294_199.5, rel=1e-12)
 
 
 def test_three_leg_shackle_rule_is_not_invented():

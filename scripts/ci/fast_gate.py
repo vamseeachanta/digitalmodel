@@ -516,7 +516,9 @@ def atlas_basis(root: Path = ROOT) -> set[str]:
 
 
 # Modules whose tests read blobs or commits older than the two-commit PR checkout.
-HISTORY_READERS = ("legacy_evidence", "historical_provenance")
+# check_reviewed_revision (scripts/reports/module_report_kit.py) reads the commit a
+# module report names as its reviewed revision (#5933).
+HISTORY_READERS = ("legacy_evidence", "historical_provenance", "check_reviewed_revision")
 
 
 def needs_history(selected: list[str], root: Path = ROOT) -> bool:

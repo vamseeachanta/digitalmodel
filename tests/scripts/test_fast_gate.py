@@ -255,6 +255,13 @@ def test_history_is_fetched_for_the_provenance_retention_tests(tmp_path):
     assert fast_gate.needs_history([real], ROOT) is True
 
 
+def test_history_is_fetched_for_the_module_report_revision_check():
+    # #5933: the fatigue module report test reads its reviewed revision, an older
+    # commit of main, through module_report_kit.check_reviewed_revision.
+    real = "tests/reporting/test_fatigue_module_report.py"
+    assert fast_gate.needs_history([real], ROOT) is True
+
+
 @pytest.mark.parametrize("changed", [
     ["docs/domains/subsea/notes.md"],
     ["docs/domains/subsea/notes.md", "docs/img/plot.png", "data/new_table.csv"],

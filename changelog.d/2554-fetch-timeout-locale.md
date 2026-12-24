@@ -1,0 +1,1 @@
+- `scripts/data/fetch.py` reports a transfer that outlasts 120 s as `StoreTransferTimeout` rather than "Store not reachable", and runs scp in the C locale so its network diagnostics are classified the same in every language.

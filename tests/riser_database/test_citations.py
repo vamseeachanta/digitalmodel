@@ -92,6 +92,29 @@ def test_get_riser_dff_emits_f201_citation():
     assert cv.units == "dimensionless"
 
 
+def test_get_riser_dff_without_class_states_high_class_basis():
+    # #2742 item 3: 10.0 is the DNV-OS-F201 High-class value; the note must say so.
+    cv = getters.get_riser_dff(repo_root=_fixture_repo_root())
+    assert "High safety class (no safety_class given): DFF 10.0" in cv.citation.note
+    assert "Low 3.0, Normal 6.0, High 10.0" in cv.citation.note
+
+
+@pytest.mark.parametrize(("safety_class", "expected"),
+                         [("low", 3.0), ("normal", 6.0), ("high", 10.0)])
+def test_get_riser_dff_by_safety_class(safety_class, expected):
+    cv = getters.get_riser_dff(safety_class=safety_class, repo_root=_fixture_repo_root())
+    assert cv.value == expected
+    assert f"{safety_class.capitalize()} safety class" in cv.citation.note
+    assert cv.citation.code_id == "dnv-os-f201"
+
+
+def test_get_riser_dff_override_cites_class_value():
+    cv = getters.get_riser_dff(safety_class="normal", override=4.0,
+                               repo_root=_fixture_repo_root())
+    assert cv.value == 4.0
+    assert cv.citation.note == "user override; standard value 6.0 (Normal safety class)"
+
+
 def test_get_riser_scf_emits_c203_citation():
     cv = getters.get_riser_scf(repo_root=_fixture_repo_root())
     assert cv.value == 1.0
@@ -521,3 +544,35 @@ def test_user_override_wins_for_von_mises_and_angle_limits():
         limit = getters.get_flexjoint_angle_limit(kind, override=1.5, repo_root=root)
         assert limit.value == 1.5
         assert limit.citation.note == f"user override; standard value {standard}"
+
+
+# -- #3272: SCF clause locator and override domain --------------------------------
+
+
+def test_get_riser_scf_cites_the_scf_section_3272():
+    """The official October 2011 contents list Sec.2 as fatigue analysis based
+    on S-N data and Sec.3 as stress concentration factors. The 2021 numbering
+    was not checked against the licensed copy, so the locator says so."""
+    for override in (None, 1.2):
+        cv = getters.get_riser_scf(override=override, repo_root=_fixture_repo_root())
+        assert cv.citation.section == (
+            "Sec.3 (stress concentration factors; 2021 numbering assumed)")
+
+
+def test_get_riser_scf_override_domain_3272():
+    """A positive finite real scalar, NumPy integers included; nothing else."""
+    import datetime
+
+    import numpy as np
+
+    for value in (np.int32(2), np.int64(2), np.float32(1.5), 0.8):
+        cv = getters.get_riser_scf(override=value, repo_root=_fixture_repo_root())
+        assert cv.value == float(value) and type(cv.value) is float
+    bad_values = (
+        True, False, np.bool_(True), float("nan"), float("inf"), np.float64("nan"),
+        0.0, -1.0, np.int32(0), object(), "1.2", "", 1 + 0j, np.complex128(1),
+        datetime.timedelta(1), datetime.datetime(2021, 1, 1), np.ma.masked,
+    )
+    for bad in bad_values:
+        with pytest.raises((TypeError, ValueError), match="scf override"):
+            getters.get_riser_scf(override=bad, repo_root=_fixture_repo_root())

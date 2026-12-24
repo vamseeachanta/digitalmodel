@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from digitalmodel.marine_ops._checks import finite, positive
+from digitalmodel.marine_ops._checks import finite, non_negative, positive
 from .models import Structure, InstallationCase, SplashZoneResult
 
 
@@ -80,7 +80,16 @@ def varying_buoyancy_force(
     -------
     float
         Peak varying buoyancy force [N].
+
+    Raises
+    ------
+    ValueError
+        If ``wave_amplitude_m`` is not finite or is negative, or ``rho_w``
+        is not finite and > 0 (#6011). A negative force would raise the
+        minimum hook load in :func:`splash_zone_assessment`.
     """
+    non_negative(wave_amplitude_m=wave_amplitude_m)
+    positive(rho_w=rho_w)
     A_wp = structure.length_m * structure.width_m
     return rho_w * 9.80665 * A_wp * wave_amplitude_m
 
