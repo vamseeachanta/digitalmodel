@@ -3840,7 +3840,7 @@ families:
     body_sha256: 1654565169ae3275ac50d253c5aba19c41bc6fe88e3a5482f14122c9847b6642
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
-    line: 63
+    line: 65
     kind: function
     what: Uses the J-lay sagbend calculation for top tension and strain utilisation.
     signals: *ac227a1b9d3
@@ -3848,7 +3848,7 @@ families:
     delegates_to:
     - {path: src/digitalmodel/orcaflex/pipelay_analysis.py, symbol: JLayConfig.calculate_sagbend}
     module: pipelay/workflow.py
-    file_sha256: 88821dc1554e6a81c936573fe47c8457bb025eb27e19087cca024cecb411af00
+    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
   - path: *aa9e31d180b
     symbol: _lazy_row
@@ -27578,12 +27578,12 @@ families:
   implementations:
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: router
-    line: 168
+    line: 196
     kind: function
     what: Routes J-lay and reel-lay requests and adds the minimum stinger radius to both summaries.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 88821dc1554e6a81c936573fe47c8457bb025eb27e19087cca024cecb411af00
+    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
     body_sha256: c78dc22e0b128cf6e1aad4f40a0428d6eac4957356bb1bf7af9f031141a1988d
     signals: []
     delegates_to:
@@ -27595,12 +27595,12 @@ families:
       symbol: calculate_stinger_radius
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
-    line: 63
+    line: 65
     kind: function
     what: Compares the calculated sagbend strain with the supplied limit and optionally checks laying and welding.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 88821dc1554e6a81c936573fe47c8457bb025eb27e19087cca024cecb411af00
+    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
     signals: []
     delegates_to:
@@ -27610,13 +27610,13 @@ families:
       symbol: _operability
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_reel_lay
-    line: 98
+    line: 100
     kind: function
-    what: Requests the residual curvature screen and optional lay-only operability.
+    what: Requests the residual curvature screen, optional lay-only operability and, when an aligner radius is given, the reeling-cycle ECA inputs from reeling_stages (outside this family's source paths).
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 88821dc1554e6a81c936573fe47c8457bb025eb27e19087cca024cecb411af00
-    body_sha256: 7972cdab275e067c76cb828fdbe2a70f25743cc41a1b5db1f7b7510c9b500aa7
+    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
+    body_sha256: b795c1f5e3dd78f4d79bb17c6e79ebbc307e29b99beab2a11d78e302024b2b1c
     signals: []
     delegates_to:
     - path: src/digitalmodel/pipelay/workflow.py
@@ -27625,22 +27625,22 @@ families:
       symbol: _operability
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: _reel_result
-    line: 118
+    line: 146
     kind: function
     what: Computes reeling strain, residual curvature and midspan offset after straightening.
     relation: independent
     module: pipelay/workflow.py
-    file_sha256: 88821dc1554e6a81c936573fe47c8457bb025eb27e19087cca024cecb411af00
+    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
     body_sha256: 3aea4757f8e5a3d15a558b2695c5891227b54f7c175206c8115d61ee008afeb1
     signals: []
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: _operability
-    line: 50
+    line: 52
     kind: function
     what: Selects the applicable wave height limit and requests a lay rate table.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 88821dc1554e6a81c936573fe47c8457bb025eb27e19087cca024cecb411af00
+    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
     body_sha256: 867ffb5c5ba434eeceb6fd128d1e3efb6cee228864660141da701715d0d5c058
     signals: []
     delegates_to:
