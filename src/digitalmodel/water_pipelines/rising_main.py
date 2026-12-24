@@ -103,25 +103,40 @@ def _real(value: object) -> float | None:
         return None
 
 
-def _positive(**values: float) -> None:
+# The checks below validate first (bool, str and None are refused) and then
+# return the values as Python floats, in argument order. Callers must compute
+# with the returned floats: NumPy integer scalars keep their dtype in
+# arithmetic, so int8 100 x 2 wraps to -56 and uint8 40 - 50 to 246.
+
+
+def _positive(**values: float) -> tuple[float, ...]:
+    out = []
     for name, value in values.items():
         number = _real(value)
         if number is None or not math.isfinite(number) or number <= 0:
             raise ValueError(f"{name} must be finite and > 0")
+        out.append(number)
+    return tuple(out)
 
 
-def _finite(**values: float) -> None:
+def _finite(**values: float) -> tuple[float, ...]:
+    out = []
     for name, value in values.items():
         number = _real(value)
         if number is None or not math.isfinite(number):
             raise ValueError(f"{name} must be finite")
+        out.append(number)
+    return tuple(out)
 
 
-def _nonnegative(**values: float) -> None:
+def _nonnegative(**values: float) -> tuple[float, ...]:
+    out = []
     for name, value in values.items():
         number = _real(value)
         if number is None or not math.isfinite(number) or number < 0:
             raise ValueError(f"{name} must be finite and >= 0")
+        out.append(number)
+    return tuple(out)
 
 
 # --------------------------------------------------------------------------
@@ -142,9 +157,11 @@ def colebrook_white_friction_factor(reynolds: float, relative_roughness: float) 
         reynolds: Reynolds number V D / nu [-].
         relative_roughness: k / D [-], 0 <= k/D < 0.1.
     """
-    _positive(reynolds=reynolds)
-    if not math.isfinite(relative_roughness) or not 0 <= relative_roughness < 0.1:
+    (reynolds,) = _positive(reynolds=reynolds)
+    rr = _real(relative_roughness)
+    if rr is None or not math.isfinite(rr) or not 0 <= rr < 0.1:
         raise ValueError("relative_roughness must be finite and in [0, 0.1)")
+    relative_roughness = rr
     if reynolds < LAMINAR_LIMIT_RE:
         return 64.0 / reynolds
     x = 1.0 / math.sqrt(swamee_jain_friction_factor(reynolds, relative_roughness))
@@ -201,8 +218,9 @@ def darcy_weisbach_head_loss(
         minor_loss_k: Sum of fitting loss coefficients [-].
         fluid: Liquid properties.
     """
-    _positive(diameter_m=diameter_m, length_m=length_m)
-    _nonnegative(flow_m3_s=flow_m3_s, roughness_m=roughness_m, minor_loss_k=minor_loss_k)
+    diameter_m, length_m = _positive(diameter_m=diameter_m, length_m=length_m)
+    flow_m3_s, roughness_m, minor_loss_k = _nonnegative(
+        flow_m3_s=flow_m3_s, roughness_m=roughness_m, minor_loss_k=minor_loss_k)
     velocity = flow_m3_s / _area(diameter_m)
     velocity_head = velocity**2 / (2.0 * GRAVITY)
     if flow_m3_s == 0:
@@ -237,8 +255,9 @@ def hazen_williams_head_loss(
     h_f = 10.67 L Q^1.852 / (C^1.852 D^4.8704). Valid only for water at
     ordinary temperatures in turbulent flow; it ignores viscosity.
     """
-    _positive(diameter_m=diameter_m, length_m=length_m, c_factor=c_factor)
-    _nonnegative(flow_m3_s=flow_m3_s, minor_loss_k=minor_loss_k)
+    diameter_m, length_m, c_factor = _positive(
+        diameter_m=diameter_m, length_m=length_m, c_factor=c_factor)
+    flow_m3_s, minor_loss_k = _nonnegative(flow_m3_s=flow_m3_s, minor_loss_k=minor_loss_k)
     velocity = flow_m3_s / _area(diameter_m)
     friction = (
         HW_SI_CONSTANT * length_m * flow_m3_s**1.852
@@ -394,8 +413,9 @@ def velocity_screen(
     Returns (within_limits, message). The limits come from the employer's
     specification; none is defaulted here.
     """
-    _nonnegative(velocity_m_s=velocity_m_s, minimum_m_s=minimum_m_s)
-    _positive(maximum_m_s=maximum_m_s)
+    velocity_m_s, minimum_m_s = _nonnegative(
+        velocity_m_s=velocity_m_s, minimum_m_s=minimum_m_s)
+    (maximum_m_s,) = _positive(maximum_m_s=maximum_m_s)
     if minimum_m_s >= maximum_m_s:
         raise ValueError("minimum_m_s must be below maximum_m_s")
     if velocity_m_s < minimum_m_s:
@@ -456,14 +476,14 @@ def korteweg_wave_speed(
 
 def joukowsky_head_rise(wave_speed_m_s: float, velocity_change_m_s: float) -> float:
     """Joukowsky head rise dH = a dV / g [m] for an instantaneous flow stop."""
-    _positive(wave_speed_m_s=wave_speed_m_s)
-    _nonnegative(velocity_change_m_s=velocity_change_m_s)
+    (wave_speed_m_s,) = _positive(wave_speed_m_s=wave_speed_m_s)
+    (velocity_change_m_s,) = _nonnegative(velocity_change_m_s=velocity_change_m_s)
     return wave_speed_m_s * velocity_change_m_s / GRAVITY
 
 
 def pipe_period(length_m: float, wave_speed_m_s: float) -> float:
     """Pipe period 2L/a [s]: the time for a wave to travel to the end and back."""
-    _positive(length_m=length_m, wave_speed_m_s=wave_speed_m_s)
+    length_m, wave_speed_m_s = _positive(length_m=length_m, wave_speed_m_s=wave_speed_m_s)
     return 2.0 * length_m / wave_speed_m_s
 
 
@@ -562,19 +582,23 @@ def surge_screen(
         raise TypeError(
             f"closure_verified must be True or False, not {closure_verified!r}")
     mat = MATERIALS[material] if isinstance(material, str) else material
-    _positive(length_m=length_m)
-    _nonnegative(closure_time_s=closure_time_s)
-    _finite(min_allowed_head_m=min_allowed_head_m)
-    points: list[tuple[float, float | None]] = [
-        (float(sh), None if ah is None else float(ah)) for sh, ah in (head_profile or ())]
+    (length_m,) = _positive(length_m=length_m)
+    (closure_time_s,) = _nonnegative(closure_time_s=closure_time_s)
+    (velocity_change_m_s,) = _nonnegative(velocity_change_m_s=velocity_change_m_s)
+    (min_allowed_head_m,) = _finite(min_allowed_head_m=min_allowed_head_m)
+    raw = list(head_profile or ())
     if steady_head_m is not None:
-        points.append((steady_head_m, allowable_head_m))
+        raw.append((steady_head_m, allowable_head_m))
     elif allowable_head_m is not None:
         _finite(allowable_head_m=allowable_head_m)  # unused without a steady head
-    for i, (sh, ah) in enumerate(points):
-        _finite(**{f"steady head at point {i}": sh})
+    # Validate each head before converting (float() would take "50" and True),
+    # then keep the floats: margins below are differences of these heads.
+    points: list[tuple[float, float | None]] = []
+    for i, (sh, ah) in enumerate(raw):
+        (sh,) = _finite(**{f"steady head at point {i}": sh})
         if ah is not None:
-            _finite(**{f"allowable head at point {i}": ah})
+            (ah,) = _finite(**{f"allowable head at point {i}": ah})
+        points.append((sh, ah))
     c1 = restraint_factor(support, mat.poisson_ratio)
     a = korteweg_wave_speed(diameter_m, wall_m, mat.elastic_modulus, c1=c1, fluid=fluid)
     period = pipe_period(length_m, a)
@@ -601,7 +625,7 @@ def surge_screen(
     if friction_head_m is None:
         triggers.append("friction head not given: line packing not checked")
     else:
-        _nonnegative(friction_head_m=friction_head_m)
+        (friction_head_m,) = _nonnegative(friction_head_m=friction_head_m)
         if friction_head_m > 0.1 * dh_j:
             triggers.append(
                 f"friction head {friction_head_m:.1f} m > 10% of Joukowsky head: "

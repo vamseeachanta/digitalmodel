@@ -566,3 +566,71 @@ def test_non_real_or_non_finite_inputs_refused(bad):
         darcy_weisbach_head_loss(0.1, 0.3, bad, 4.5e-5)
     with pytest.raises(ValueError, match="velocity_change_m_s must be finite"):
         joukowsky_head_rise(1000.0, bad)
+
+
+# --------------------------- after-merge read of #6256: keep validated floats
+
+
+def _uint8_screen(steady, allowable, **kw):
+    """Second reader's case: steel, 0.3 m bore, 10 mm wall, 1000 m, dV = 0.1 m/s.
+
+    a = [998.2 (1/2.19e9 + 0.3/(207e9 x 0.01))]^-1/2 = 1290.493669 m/s and an
+    instantaneous closure adds 1290.493669 x 0.1 / 9.80665 = 13.159373 m.
+    """
+    return surge_screen(
+        length_m=1000.0, diameter_m=0.3, wall_m=0.01, material="steel",
+        support="expansion_joints", velocity_change_m_s=0.1, closure_time_s=0.0,
+        friction_head_m=0.0, steady_head_m=steady, allowable_head_m=allowable, **kw)
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize("int_type", [np.uint8, np.uint16, np.int8, np.int64])
+def test_surge_screen_numpy_integer_margin_does_not_wrap(int_type):
+    # Point 0: 50 - 30 = 20 m of margin. Point 1: 40 - 50 = -10 m, which uint8
+    # subtraction turned into 246 m, so point 0 was checked and the breach missed.
+    r = _uint8_screen(int_type(50), int_type(40), head_profile=[(30.0, 50.0)])
+    assert r.joukowsky_head_m == pytest.approx(13.159373, abs=1e-6)
+    assert r.max_head_m == pytest.approx(63.159373, abs=1e-6)
+    assert r.max_head_m - 40.0 == pytest.approx(23.159373, abs=1e-6)
+    assert r.transient_analysis_needed
+    assert any("up-surge head 63.2 m at point 1 above allowable 40.0 m" in x
+               for x in r.reasons)
+    # Same case with the profile itself in uint8 (rows of a NumPy array).
+    rows = np.array([[30, 50], [50, 40]], dtype=int_type)
+    r = _uint8_screen(None, None, head_profile=list(map(tuple, rows)))
+    assert r.transient_analysis_needed
+    assert any("at point 1 above allowable" in x for x in r.reasons)
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_surge_screen_numpy_profile_with_allowable_column_missing():
+    rows = [(np.uint8(30), None), (np.uint8(50), None)]
+    r = _uint8_screen(None, None, head_profile=rows)
+    assert r.transient_analysis_needed
+    assert any("allowable head not given at every point" in x for x in r.reasons)
+    # Lowest steady head 30 m less 13.159373 m = 16.840627 m.
+    assert r.min_head_m == pytest.approx(16.840627, abs=1e-6)
+
+
+@pytest.mark.parametrize("bad", ["50", True, np.bool_(True), float("nan"),
+                                 np.float64("nan"), None])
+def test_surge_screen_head_profile_validated_before_conversion(bad):
+    with pytest.raises(ValueError, match="steady head at point 0 must be finite"):
+        _uint8_screen(None, None, head_profile=[(bad, 60.0)])
+    if bad is not None:  # None is a legal "allowable unknown"
+        with pytest.raises(ValueError, match="allowable head at point 0 must be finite"):
+            _uint8_screen(None, None, head_profile=[(30.0, bad)])
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize("int_type", [np.int8, np.uint8, np.int16])
+def test_joukowsky_numpy_integer_product_does_not_wrap(int_type):
+    # 100 x 2 / 9.80665 = 20.394324 m; int8 wrapped 200 to -56 (-5.710411 m).
+    assert joukowsky_head_rise(int_type(100), int_type(2)) == pytest.approx(
+        20.394324, abs=1e-6)
+
+
+@pytest.mark.parametrize("bad", [False, True, "0.001", None, float("nan")])
+def test_colebrook_relative_roughness_refuses_non_real(bad):
+    with pytest.raises(ValueError, match="relative_roughness"):
+        colebrook_white_friction_factor(1e5, bad)
