@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "#6564: the combined check result is labelled a simplified screen, not EN 1993-1-1 6.3.1.2 and 6.3.3, and it refuses NaN, infinite and non-positive section and buckling inputs; no computed value changes.",
+    "change": "#6564: the combined check result is labelled a simplified screen, not EN 1993-1-1 6.3.1.2 and 6.3.3, and it refuses NaN, infinite and non-positive section and buckling inputs; tension (N ≤ 0) is stated as not evaluated, follow-up #6926; no computed value changes.",
     "date": "2026-12-24",
     "revision": "B"
   }

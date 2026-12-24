@@ -1,0 +1,1 @@
+- Added `digitalmodel.cad.step_mesh.tessellate_step`, which meshes STEP solids into outward triangles in metres for the STL and glTF writers (#3297).

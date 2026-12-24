@@ -33,7 +33,7 @@ Comprehensive structural analysis for offshore and marine structures including s
 
 ### Capacity Verification
 - **Tension capacity** - Gross section and net section checks
-- **Combined loading** - Axial force + biaxial bending
+- **Combined loading** - Axial compression + biaxial bending; tension is not evaluated (N ≤ 0 drops the axial term, #6926)
 - **Interaction** - simplified linear screen, not the EC3 6.3.3 interaction factors
 - **Safety factors** - Code-compliant partial factors
 
@@ -260,7 +260,7 @@ analyzer = PlateBucklingAnalyzer(STEEL_S355)
 result = analyzer.check_plate_buckling(
     plate=plate,
     sigma_x=200,    # Compression
-    sigma_y=50,     # Transverse
+    sigma_y=50,     # Transverse: not evaluated, see result.not_evaluated
     tau=40,         # Shear
     gamma_m=1.15
 )
@@ -271,6 +271,7 @@ result = analyzer.check_plate_buckling(
 - **Thin-walled assumptions**: Applicable for thickness ratios < 1/10
 - **Linear elastic**: Does not include plasticity or large deflections
 - **Simplified interactions**: Uses simplified interaction formulas
+- **Transverse plate stress not evaluated**: `check_plate_buckling` has no biaxial interaction; a nonzero `sigma_y` does not change the utilization and is listed in `result.not_evaluated` (CLI status `NOT ESTABLISHED`)
 - **No FEA**: Analytical methods only, not finite element analysis
 
 For detailed FEA or non-linear analysis, use specialized software.

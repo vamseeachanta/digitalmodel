@@ -110,10 +110,13 @@ class MemberCapacityChecker:
             N_cr_z: Critical buckling load z (N)
             gamma_m1: Material factor
 
-        Accepted inputs: N, M_y and M_z finite (N <= 0 leaves util_N = 0,
-        so the screen covers compression only); area, W_pl_y, W_pl_z,
+        Accepted inputs: N, M_y and M_z finite; area, W_pl_y, W_pl_z,
         N_cr_y, N_cr_z and gamma_m1 finite and > 0. Python or NumPy real
-        scalars only.
+        scalars; a Decimal is also accepted.
+
+        Tension is not evaluated: N <= 0 sets util_N = 0, so a tension
+        load of any size adds nothing and the result can pass. Use
+        check_tension_member for tension (follow-up #6926).
 
         Returns:
             CapacityResult

@@ -114,3 +114,31 @@ def test_screen_keeps_tension_and_zero_axial_out_of_util_n():
         r = _h5(N=n)
         assert r.details["util_N"] == 0
         assert r.utilization == pytest.approx(0.5633802817, rel=1e-9)
+
+
+# PR #6688 review round 3: tension is not evaluated by the screen. Values are
+# pinned (no behaviour change here) and the docs must say so and name #6926.
+REPO = __import__("pathlib").Path(__file__).resolve().parents[3]
+
+
+@pytest.mark.parametrize("n, m_y, util, passes", [
+    (-1.0e9, 0.0, 0.0, True),              # 1e9 / 2.13e6 = 469 x N_Rk, unchecked
+    (-2.0e6, -1.0e8, 0.5633802817, True),  # moment term only
+    (2.0e6, -1.0e8, 1.5023, False),        # 2e6/2.13e6 + 1e8/1.775e8 = 0.9390 + 0.5634
+])
+def test_tension_is_not_evaluated_values_pinned(n, m_y, util, passes):
+    r = _h5(N=n, M_y=m_y)
+    assert r.utilization == pytest.approx(util, abs=1e-4)
+    assert r.passes is passes
+
+
+def test_tension_not_evaluated_is_stated_with_follow_up():
+    np = pytest.importorskip("numpy")
+    r = _h5(N=np.int32(-2_000_000))
+    assert r.details["util_N"] == 0
+    doc = MemberCapacityChecker.check_combined_loading.__doc__
+    readme = (REPO / "src/digitalmodel/structural/structural_analysis/README.md").read_text()
+    report = (REPO / "docs/reports/modules/structural_analysis_buckling/index.html").read_text()
+    for text in (doc, readme, report):
+        assert "#6926" in text
+        assert "not evaluated" in text
