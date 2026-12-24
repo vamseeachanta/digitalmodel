@@ -59669,14 +59669,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/current_loads/loads.py
   symbol: MemberLoad.lever_above_seabed
-  line: 60
+  line: 62
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/current_loads/profiles.py
   symbol: SumProfile.water_depth
-  line: 194
+  line: 207
   families:
   - linear-wave-kinematics
   disposition: needs_review

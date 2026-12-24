@@ -1,0 +1,1 @@
+- `current_loads` refuses `bool` and `numpy.bool_` with a `ValueError` where it expects a real number: `dnv_cd_steady`, `drag_per_metre`, `reynolds_number`, `member_load` and the profile builders (#6367). Real-number results are unchanged.

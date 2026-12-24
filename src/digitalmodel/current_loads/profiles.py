@@ -24,7 +24,14 @@ from typing import Sequence
 import numpy as np
 
 
+def _refuse_bool(value: object, name: str) -> None:
+    """Raise ValueError for bool and numpy.bool_, which float() would read as 1 or 0 (#6367)."""
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} must be a real number, not a boolean ({value!r})")
+
+
 def _check_positive(value: float, name: str) -> float:
+    _refuse_bool(value, name)
     value = float(value)
     if not np.isfinite(value) or value <= 0.0:
         raise ValueError(f"{name} must be finite and > 0")
@@ -32,6 +39,7 @@ def _check_positive(value: float, name: str) -> float:
 
 
 def _check_speed(value: float, name: str) -> float:
+    _refuse_bool(value, name)
     value = float(value)
     if not np.isfinite(value) or value < 0.0:
         raise ValueError(f"{name} must be finite and >= 0 (unidirectional current)")

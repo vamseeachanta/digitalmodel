@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from digitalmodel.current_loads.profiles import CurrentProfile, _check_positive
+from digitalmodel.current_loads.profiles import CurrentProfile, _check_positive, _refuse_bool
 
 #: Sea water density, kg/m3 (register key ``fluid.seawater_density``).
 RHO_SEAWATER = 1025.0
@@ -30,6 +30,7 @@ def drag_per_metre(speed: float, diameter: float, cd: float, rho: float = RHO_SE
     _check_positive(diameter, "diameter")
     _check_positive(cd, "cd")
     _check_positive(rho, "rho")
+    _refuse_bool(speed, "speed")
     if speed < 0:
         raise ValueError("speed must be >= 0")
     return 0.5 * rho * cd * diameter * speed * speed
@@ -39,6 +40,7 @@ def reynolds_number(speed: float, diameter: float, nu: float = NU_SEAWATER) -> f
     """Re = V D / nu for in-line speed ``speed`` >= 0 (m/s)."""
     _check_positive(diameter, "diameter")
     _check_positive(nu, "nu")
+    _refuse_bool(speed, "speed")
     if not math.isfinite(speed) or speed < 0:
         raise ValueError(f"speed must be finite and >= 0, got {speed}")
     return speed * diameter / nu
