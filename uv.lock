@@ -1615,6 +1615,10 @@ nastran = [
 nde = [
     { name = "the-well" },
 ]
+pynite = [
+    { name = "pip" },
+    { name = "pynitefea" },
+]
 slope = [
     { name = "xslope" },
 ]
@@ -1771,6 +1775,7 @@ requires-dist = [
     { name = "pandas", specifier = ">=2.0.0,<3.0.0" },
     { name = "pillow", specifier = "==10.1.0" },
     { name = "pint", specifier = ">=0.25.3,<1.0.0" },
+    { name = "pip", marker = "extra == 'pynite'" },
     { name = "planetary-computer", marker = "extra == 'gis-imagery'", specifier = ">=0.5.0,<2.0.0" },
     { name = "playwright", marker = "extra == 'test'", specifier = ">=1.50,<2" },
     { name = "plotly", specifier = "==5.17.0" },
@@ -1783,6 +1788,7 @@ requires-dist = [
     { name = "pygmt", marker = "extra == 'test'", specifier = ">=0.13.0,<1.0.0" },
     { name = "pylife", specifier = ">=2.2,<3.0" },
     { name = "pynastran", marker = "extra == 'nastran'", specifier = ">=1.4.1,<2.0.0" },
+    { name = "pynitefea", marker = "extra == 'pynite'", specifier = "==2.0.2" },
     { name = "pypdf", specifier = ">=6.19.0,<7.0.0" },
     { name = "pypdf2", marker = "extra == 'test'", specifier = ">=3.0.0,<4.0.0" },
     { name = "pyproj", specifier = "==3.6.1" },
@@ -1847,7 +1853,7 @@ requires-dist = [
     { name = "xslope", marker = "extra == 'slope'", specifier = "==1.0.3" },
     { name = "xslope", marker = "extra == 'slope-seepage'", specifier = "==1.0.3" },
 ]
-provides-extras = ["slope", "slope-seepage", "metocean", "fowt", "mooring-dynamics", "flife", "drawings", "cad", "gis-imagery", "curvature", "dev", "test", "docs", "well", "nde", "solvers", "nastran", "mesh", "cfd", "gci", "viz", "web", "async", "markitdown"]
+provides-extras = ["slope", "slope-seepage", "metocean", "fowt", "mooring-dynamics", "flife", "drawings", "cad", "gis-imagery", "curvature", "dev", "test", "docs", "well", "nde", "solvers", "nastran", "pynite", "mesh", "cfd", "gci", "viz", "web", "async", "markitdown"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -5205,6 +5211,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pip"
+version = "26.3.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/a0/8b/08f444d34df3d628402a0ab6ba23de930808fe69f56f4a6cd25aecbf7609/pip-26.3.1.tar.gz", hash = "sha256:ee241985dd691cdaad474d27452e5014a546fb24b174c8b6419f8b77792c6a79", size = 1934584, upload-time = "2026-12-10T06:47:35.631Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl", hash = "sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb", size = 1951159, upload-time = "2026-12-10T06:47:33.919Z" },
+]
+
+[[package]]
 name = "pkginfo"
 version = "1.12.1.2"
 source = { registry = "https://pypi.org/simple" }
@@ -5351,6 +5366,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/88/e8/4330d06f2b00ad3a9c66e07a68fe23f70233a4e7e1aaba5a738a93d2cb5d/pre_commit-3.6.0.tar.gz", hash = "sha256:d30bad9abf165f7785c15a21a1f46da7d0677cb00ee7ff4c579fd38922efe15d", size = 177069, upload-time = "2023-12-09T21:25:31.535Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e2/e3/54cd906d377e1766299df14710ded125e195d5c685c8f1bafecec073e9c6/pre_commit-3.6.0-py2.py3-none-any.whl", hash = "sha256:c255039ef399049a5544b6ce13d135caba8f2c28c3b4033277a788f434308376", size = 204021, upload-time = "2023-12-09T21:25:28.932Z" },
+]
+
+[[package]]
+name = "prettytable"
+version = "3.19.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "wcwidth" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a5/40/61fccab02f0021d99251c4a34d989a72a1b76da658f84d87541af709773e/prettytable-3.19.0.tar.gz", hash = "sha256:0ecedd6d9a560b330503bef15791b77954fa46b7123203d91e463330b61959ba", size = 78157, upload-time = "2026-11-17T11:11:44.778Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b8/d0/2d400c99b00d83b6aa7a1e595f1ad48fc62e888d5848e9ecbc70622cf067/prettytable-3.19.0-py3-none-any.whl", hash = "sha256:66d0eaf75f21198e92ce09e59a12c140be76c78b8a89252e7e87ac8994f96383", size = 37554, upload-time = "2026-11-17T11:11:43.342Z" },
 ]
 
 [[package]]
@@ -5970,6 +5997,21 @@ dependencies = [
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a3/7d/5c9c9db25c454669148c7d2a32711d14e400a449a94919314fe4784d3693/pyNastran-1.4.1-py3-none-any.whl", hash = "sha256:0025cc3e76f678fde039192d6d0b98b92b880316fdea3cac4e0e17a37fbe6b4a", size = 8098347, upload-time = "2024-03-26T01:33:47.159Z" },
+]
+
+[[package]]
+name = "pynitefea"
+version = "2.0.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "matplotlib" },
+    { name = "numpy" },
+    { name = "prettytable" },
+    { name = "scipy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b7/c9/8968e831e742495d28b0250a4fed2c8532838c0afba4b29881d9cc6db7e7/pynitefea-2.0.2.tar.gz", hash = "sha256:453e1139416fd38ceee0991ca3b392423a4988878c356f86ef24de2b8cf3673e", size = 165554, upload-time = "2025-12-20T16:50:34.032Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/bd/a4/a78115069ea5334abf92e797b9801a674b5173491b728d61abb233fa83f7/pynitefea-2.0.2-py3-none-any.whl", hash = "sha256:83932de0085c173a6f42c7b6b8258b9bff6b9ef69b1ebed3dbddf1fad5a306f1", size = 169530, upload-time = "2025-12-20T16:50:33.044Z" },
 ]
 
 [[package]]
