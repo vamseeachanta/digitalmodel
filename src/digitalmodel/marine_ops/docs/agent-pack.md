@@ -168,7 +168,7 @@ selected or reported heading is in the supplied data's convention.
 Out-of-band (S13): if the true response outside the RAO band lies between zero
 and the held edge, each evaluated limit H lies in [H, H/sqrt(1-f)], f being the
 largest evaluated extrapolated fraction, to quadrature accuracy. At f = 1% the
-ratio is at most 1.0050. An unseen out-of-band resonance is not bounded.
+ratio is at most 1/sqrt(0.99) = 1.00504. An unseen out-of-band resonance is not bounded.
 
 The following historical inventory retains the original source pins and search
 evidence. Its pre-fix symptoms are not current runtime claims. Current behavior

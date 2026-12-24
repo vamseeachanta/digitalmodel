@@ -16,7 +16,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 6 | 2026-12-24 | Update the line numbers of three `operation_envelope.py` helpers after the `plot_envelopes()` selection checks (#2768). The definitions and their relations are unchanged. |
 | 7 | 2026-12-24 | Add `barge_environmental_loads.py`, `pretension_balance.py` (#5954) and `rudder_forces.py`, which merged without inventory rows; add the `arps.py` input check `_check` and its moved line numbers (#6124); correct the stated total, which still read 12 files and 75 definitions. |
 | 8 | 2026-12-24 | Add `dp_capability_table.py` (table and CSV export of the DP capability polar, #3929). |
-| 9 | 2026-12-24 | Add `envelope_numerics.py` `response_evidence` (RAO convention and out-of-band records, #2768) and update two line numbers after its input checks moved to the shared validator. |
+| 9 | 2026-12-24 | Add `envelope_numerics.py` `response_evidence` (RAO convention and out-of-band records, #2768); update the line numbers of the `envelope_numerics.py` definitions and of the six `operation_envelope.py` definitions after `operation_envelope`, which moved when the input checks began returning the validated float. |
 
 ## Evidence and search scope
 
@@ -134,15 +134,15 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_capability_table.py` | `_ratio` | 38 | DP capability polar | helper | not mapped |
 | `dp_capability_table.py` | `polar_rows` | 47 | DP capability polar | independent | not mapped |
 | `dp_capability_table.py` | `write_polar_csv` | 97 | DP capability polar | wrapper | not mapped |
-| `envelope_numerics.py` | `positive` | 10 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `finite_grid` | 15 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `validate_operation` | 25 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `validate_component` | 39 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `integrate` | 60 | envelope validation and quadrature | wrapper | not mapped |
-| `envelope_numerics.py` | `spectrum` | 64 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `extrapolated_fraction` | 86 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `heading_column` | 117 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `response_evidence` | 130 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `positive` | 12 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `finite_grid` | 17 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `validate_operation` | 27 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `validate_component` | 43 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `integrate` | 64 | envelope validation and quadrature | wrapper | not mapped |
+| `envelope_numerics.py` | `spectrum` | 68 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `extrapolated_fraction` | 90 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `heading_column` | 121 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `response_evidence` | 134 | envelope validation and quadrature | helper | not mapped |
 | `failure_sequence.py` | `FailureMode.utilization` | 28 | failure threshold ranking | helper | not mapped |
 | `failure_sequence.py` | `FailureSequence.ordered` | 59 | failure threshold ranking | helper | not mapped |
 | `failure_sequence.py` | `FailureSequence.governing` | 65 | failure threshold ranking | helper | not mapped |
@@ -187,12 +187,12 @@ is checked against the source AST, including nested local functions and classes.
 | `operation_envelope.py` | `EnvelopeResult.hs_limit_at` | 196 | result lookup and serialization | helper | not mapped |
 | `operation_envelope.py` | `EnvelopeResult.to_dict` | 203 | result lookup and serialization | helper | not mapped |
 | `operation_envelope.py` | `operation_envelope` | 229 | vessel spectral envelope | independent | wave-spectra / independent |
-| `operation_envelope.py` | `_evaluate_point` | 304 | vessel spectral envelope | helper | not mapped |
-| `operation_envelope.py` | `envelope_for_operations` | 326 | operation selection and aggregation | wrapper | not mapped |
-| `operation_envelope.py` | `plot_envelopes` | 355 | envelope presentation | helper | not mapped |
-| `operation_envelope.py` | `_component_for` | 406 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_rao_by_heading` | 410 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_significant_response` | 424 | vessel spectral envelope | wrapper | wave-spectra / independent |
+| `operation_envelope.py` | `_evaluate_point` | 303 | vessel spectral envelope | helper | not mapped |
+| `operation_envelope.py` | `envelope_for_operations` | 325 | operation selection and aggregation | wrapper | not mapped |
+| `operation_envelope.py` | `plot_envelopes` | 354 | envelope presentation | helper | not mapped |
+| `operation_envelope.py` | `_component_for` | 405 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_rao_by_heading` | 409 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_significant_response` | 423 | vessel spectral envelope | wrapper | wave-spectra / independent |
 | `preload_sequence.py` | `_decimal_input` | 29 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `PreloadCriteria.validate` | 84 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `_validate_history` | 135 | preload history screening | helper | not mapped |

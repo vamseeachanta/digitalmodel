@@ -125,7 +125,7 @@ def test_sidecar_denies_qualification_without_rao_conventions():
     assert data["citation_sidecar"]["conventions"] == {
         "status": "NOT_EVALUATED",
         "reason": "RAOSet declares no reference origin or heading convention.",
-        "analysis_tool": "OrcaWave", "source_file": None,
+        "analysis_tool": "OrcaWave", "source_file_declared": False,
         "reference_origin": None, "heading_convention": None,
         "phase_convention": None, "phase_used": False,
         "origin_dependent_dofs": ["heave"],

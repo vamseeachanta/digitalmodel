@@ -1,6 +1,7 @@
 """Audit regressions; analytical values are derived in envelope-basis.md."""
 from dataclasses import replace
 import importlib
+import json
 
 import numpy as np
 import pytest
@@ -241,6 +242,31 @@ def test_numpy_integer_inputs_keep_the_hand_value():
                                 headings=np.array([0, 90], dtype=np.int64),
                                 hs_ref=np.int64(2), gamma=np.int32(3), hs_cap_m=np.int32(20))
     assert result.points[0].hs_limit_m == pytest.approx(5.4, rel=1e-3)
+
+
+@pytest.mark.parametrize('kind', ['decimal', 'fraction', '0d', 'int32'])
+def test_exact_numeric_scalars_keep_the_hand_value_and_serialise(kind):
+    """Review N4/N5: every scalar slot keeps the validated float.
+
+    Unit heave gain, Tp 12 s: alpha 0.5 and heave limit 2 give
+    0.5 x 2 / (1/2) = 2.0 m; Hs_ref, gamma and the cap do not move it.
+    """
+    from decimal import Decimal
+    from fractions import Fraction
+
+    make = {'decimal': Decimal, 'fraction': Fraction,
+            '0d': lambda v: np.array(float(v)), 'int32': None}[kind]
+    if make is None:
+        alpha, limit, hs_ref, gamma, cap = np.float32(.5), np.int32(2), np.int32(1), np.int32(3), np.int32(20)
+    else:
+        alpha, limit, hs_ref, gamma, cap = (make(v) for v in ('0.5', '2', '1', '3.3', '20'))
+    op = replace(OPERATIONS['transit'], alpha=alpha, limits=(MotionLimit('heave', limit, 'm'),))
+    result = operation_envelope(full_rao(), op, tp_range_s=[12.], hs_ref=hs_ref,
+                                gamma=gamma, hs_cap_m=cap)
+    assert result.points[0].hs_limit_m == pytest.approx(2.0, rel=1e-3)
+    data = json.loads(json.dumps(result.to_dict(), allow_nan=False))
+    assert data['alpha'] == 0.5
+    assert data['citation_sidecar']['motion_limits'][0]['max_significant'] == 2.0
 
 
 def test_empty_result_is_refused_by_every_reader(tmp_path):

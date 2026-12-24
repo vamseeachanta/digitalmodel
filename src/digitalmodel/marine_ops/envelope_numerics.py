@@ -1,4 +1,6 @@
 """Envelope input and quadrature contracts; see docs/envelope-basis.md B1–B5."""
+from dataclasses import replace
+
 import numpy as np
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -9,7 +11,7 @@ MAX_EXTRAPOLATED_ENERGY = .01  # Response-moment screening tolerance, basis B4.
 
 def positive(value, name):
     from digitalmodel.common import validate  # Refuses bool, text, None, complex and time.
-    validate.positive(name, value)
+    return validate.positive(name, value)  # The float, so Decimal and 0-d arrays serialise.
 
 
 def finite_grid(values, name, *, positive_values=False):
@@ -23,8 +25,8 @@ def finite_grid(values, name, *, positive_values=False):
 
 
 def validate_operation(op):
-    positive(op.alpha, 'alpha')
-    if op.alpha > 1:
+    alpha = positive(op.alpha, 'alpha')
+    if alpha > 1:
         raise ValueError('alpha must be <= 1')
     if not op.limits:
         raise ValueError('operation must contain motion limits')
@@ -33,7 +35,9 @@ def validate_operation(op):
             raise ValueError(f'unknown DOF: {limit.dof}')
         if limit.unit != DOF_UNITS[limit.dof]:
             raise ValueError(f'invalid motion unit for {limit.dof}: {limit.unit}')
-        positive(limit.max_significant, 'motion limit')
+    return replace(op, alpha=alpha, limits=tuple(
+        replace(limit, max_significant=positive(limit.max_significant, 'motion limit'))
+        for limit in op.limits))
 
 
 def validate_component(component, dof):
@@ -143,7 +147,8 @@ def response_evidence(rao_set, op, points):
         'conventions': {
             'status': 'NOT_EVALUATED',
             'reason': 'RAOSet declares no reference origin or heading convention.',
-            'analysis_tool': rao_set.analysis_tool, 'source_file': rao_set.source_file,
+            'analysis_tool': rao_set.analysis_tool,
+            'source_file_declared': rao_set.source_file is not None,
             'reference_origin': None, 'heading_convention': None,
             'phase_convention': None, 'phase_used': False,
             'origin_dependent_dofs': [lim.dof for lim in op.limits if DOF_UNITS[lim.dof] == 'm'],
