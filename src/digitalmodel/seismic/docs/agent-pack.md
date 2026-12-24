@@ -17,6 +17,8 @@ Housner SI. The elastic layer model returns a scalar amplification.
 | --- | --- | --- |
 | `pre_event_mean` | Acceleration and window size to residuals and mean (m/s²) | [src/digitalmodel/seismic/baseline.py:L22-L38] |
 | `polynomial_detrend` | Time (s), acceleration and order to residuals and descending coefficients | [src/digitalmodel/seismic/baseline.py:L41-L64] |
+| `DesignSpectrum` | Periods (s), design spectral acceleration Sa (g) and corner periods T0, TS, TL (s) | [src/digitalmodel/seismic/design_spectra.py:L34-L41] |
+| `asce7_design_spectrum` | Periods (s), SDS and SD1 (g) and TL (s) to the ASCE 7 two-period design spectrum | [src/digitalmodel/seismic/design_spectra.py:L44-L78] |
 | `ElasticLayerAmplitude` | Surface/outcrop amplitude ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L65-L69] |
 | `elastic_layer_amplification` | Frequency (Hz), thickness (m) and shear speed (m/s) to ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L72-L130] |
 | `layer_on_rock_transfer` | Frequencies (Hz), damped soil layer and damped rock to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L35-L86] |
@@ -31,6 +33,8 @@ Housner SI. The elastic layer model returns a scalar amplification.
 | `compute_kinematics` | Record and processing choices to corrected motion history | [src/digitalmodel/seismic/response_spectrum/calculations.py:L35-L64] |
 | `render_report` | Kinematics and provenance to HTML or output path | [src/digitalmodel/seismic/response_spectrum/render.py:L30-L59] |
 | `router` | Preprocessing configuration to CSV, HTML and screening metadata | [src/digitalmodel/seismic/response_spectrum/workflow.py:L16-L47] |
+| `MDOFResult` | Time, relative motion and absolute acceleration in SI, one column per DOF | [src/digitalmodel/seismic/mdof.py:L26-L37] |
+| `integrate_mdof` | Uniform time, ground acceleration, mass, damping and stiffness matrices and influence vector to motion history | [src/digitalmodel/seismic/mdof.py:L40-L113] |
 | `SDOFResult` | Time, relative motion and absolute acceleration in SI | [src/digitalmodel/seismic/sdof.py:L37-L50] |
 | `integrate_sdof` | Uniform time, ground acceleration, period and oscillator settings to motion history | [src/digitalmodel/seismic/sdof.py:L53-L162] |
 | `ResponseSpectrum` | Periods (s), damping ratio, SD (m), PSV (m/s), PSA and SA (m/s²) | [src/digitalmodel/seismic/spectrum.py:L45-L54] |
