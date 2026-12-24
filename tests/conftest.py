@@ -11,12 +11,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
-# Each pytest-xdist worker otherwise starts one BLAS thread per core, so four
-# workers run sixteen threads on four cores. Set before numpy is imported; an
-# explicit setting in the environment wins.
-if "PYTEST_XDIST_WORKER" in os.environ:
-    for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
-        os.environ.setdefault(_name, "1")
+# One BLAS thread in every pytest process. Each pytest-xdist worker otherwise
+# starts one BLAS thread per core, so four workers run sixteen threads on four
+# cores. A run in one process (a local check, or a fast-gate group of up to eight
+# files) otherwise sums in another order than the xdist workers, the nightly
+# shards (scripts/ci/full_suite.py) and the recorded outputs: a byte-exact
+# reproduction check failed in one process and passed under xdist. Set before
+# numpy is imported; an explicit setting in the environment wins.
+for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_name, "1")
 
 @pytest.hookimpl(wrapper=True)
 def pytest_collection(session):
