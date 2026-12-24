@@ -84,7 +84,7 @@ The table generator, outside the package, extracts geometry from the unified exa
 | DNV-OS-E301 | Named only as the mooring-getter pattern, not as this package's factor basis | No package E301 getter or crosswalk row. [src/digitalmodel/riser_database/getters.py:L1-L17] [data/riser_database/standards_crosswalk.csv:L1-L6] |
 | Additional envelope-criteria reference | AMJIG drilling-riser integrity management guideline, revision 2 (2000), criteria by operating category | `get_amjig_envelope_criteria` reads wiki-side values; clause text not checked against the licensed copy. [src/digitalmodel/riser_database/getters.py:L80-L89] [src/digitalmodel/riser_database/getters.py:L310-L359] |
 
-The API RP 16Q crosswalk still carries `public-metadata-required-before-citation-use`, whereas the getter and documentation select 1993; this is a metadata defect, not an inferred edition correction, tracked as #6724. [data/riser_database/standards_crosswalk.csv:L3-L3] [src/digitalmodel/riser_database/getters.py:L61-L69] [docs/riser_database.md:L70-L79]
+On main the API RP 16Q crosswalk row carries revision `1993`, the getter edition; the factor and flex-joint locators read §3.3.2 and Table 3.1, and the API STD 2RD von Mises clause and value are marked assumed (#6724). [data/riser_database/standards_crosswalk.csv:L3-L3] [src/digitalmodel/riser_database/getters.py:L64-L72] [docs/riser_database.md:L70-L86]
 
 `validate_citation` checks page existence and `code_id`, `publisher`, `revision` metadata, but explicitly does not validate clause locators; a successful fixture-based getter test therefore establishes metadata behavior rather than independent standards correctness. [src/digitalmodel/citations/schema.py:L141-L180] [tests/riser_database/test_citations.py:L27-L30]
 
@@ -205,7 +205,7 @@ rg -n 'float\(|int\(|DEFAULT|FACTOR|LIMIT|\.get\(|units=|_m\b|_mm\b|_in\b|_ft\b|
 
 No package `continue`, `int()` conversion, zero/epoch/percentage fallback or persistent empty-result cache write is present in the inspected Python files; the only caught conversion error re-raises with table and column context rather than swallowing the record. [src/digitalmodel/riser_database/loader.py:L49-L57] [src/digitalmodel/riser_database/loader.py:L183-L214] [src/digitalmodel/riser_database/getters.py:L294-L307] [src/digitalmodel/riser_database/getters.py:L365-L395]
 
-Additional confirmed pitfalls: API RP 16Q metadata differs between the crosswalk and getter (#6724); the brief historical three-table documentation omits later tables; and citation fixtures cannot verify clause text. [data/riser_database/standards_crosswalk.csv:L3-L3] [src/digitalmodel/riser_database/getters.py:L61-L69] [docs/riser_database.md:L3-L6] [src/digitalmodel/citations/schema.py:L141-L154]
+Additional confirmed pitfalls: citation fixtures cannot verify clause text. The API RP 16Q crosswalk mismatch and the three-table documentation were corrected on main (#6724). [data/riser_database/standards_crosswalk.csv:L3-L3] [docs/riser_database.md:L3-L9] [src/digitalmodel/citations/schema.py:L141-L154]
 
 ## 7. Lessons log
 
@@ -279,7 +279,7 @@ The 61 baseline skips comprise one unimplemented migration module, one unavailab
 |---|---|---|
 | S01 configured-wiki fail-open | Maintainer correction; current code confirms the existing incident (at the pin; fixed in code on main, see S01 above) | #2166 |
 | Numeric completeness, finite/physical domains, mixed units, unverified elevation datum/sign, YAML criteria/category shape and flattening loss, S03–S04/S12–S27/S29–S37 | Maintainer validation work; no module code changed here | #6723 |
-| API RP 16Q placeholder crosswalk, historical docs and standards-basis uncertainty | Maintainer metadata/documentation reconciliation; licensed clause text remains unchecked | #6724 |
+| API RP 16Q crosswalk, module docs and S07–S11 standards basis | Corrected on main: revision `1993`, §3.3.2/Table 3.1 locators checked; API STD 2RD 0.67 clause and value assumed | #6724 |
 | Empty in-package map inventory | Maintainer map update/classification for the section-3 methods | #6725 |
 | No independent response-analysis benchmark, target model/version or consuming-model G1–G3/G5 signed evidence | Riser/mooring consumer review; section-9 consumer checks remain NOT_RUN; package G1/G2 evidence is separate | #6726 |
 | Deputy assignment and prior clearance (section 8) | Maintainer assignment and second-provider clearance | #6726 |

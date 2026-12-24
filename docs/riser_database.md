@@ -1,9 +1,12 @@
 # Riser Database (#1245 / #1199a)
 
-First slice of the riser domain database (parent #1199, exemplar of the
-data-source flywheel epic wiki issue 799). This slice ships the tabular
-foundation: a fail-closed loader, three public reference tables, two
-citation-emitting getters, and the leak gate.
+Riser domain database (parent #1199, exemplar of the data-source flywheel
+epic wiki issue 799): a fail-closed loader, five public reference tables
+(`config_catalog`, `standards_crosswalk`, `material_sn_scf_dff`,
+`riser_stackup`, `rig_riser_interface`), eight citation-emitting getters plus
+the `riser_citations()` helper, and the leak gate. The first slice (#1245)
+shipped three tables and two getters; the later tables are described under
+#1259 below.
 
 ## Tables (`data/riser_database/`)
 
@@ -16,7 +19,7 @@ loader refuses a table whose fingerprint drifted.
 | Table | Route | Content |
 |---|---|---|
 | `config_catalog` | public | 42 configurations: 5 `examples/riser_input/*.yml` + 22 explicit `config/pipe` files + 1 lift reference + 14 public examples. Pipe filename depth uses ft → m × 0.3048; pipe OD/WT use inches → mm × 25.4. Missing evidence yields an empty cell. |
-| `standards_crosswalk` | public | Clause **identifiers** + `wiki_path` only: `api-std-2rd` (there is no `api-rp-2rd` — API reclassified RP 2RD as STD 2RD), `api-rp-16q`, `dnv-os-f201`, `dnv-rp-c203`. `registry_revision` mirrors wiki `data/standards-registry.json` verbatim. |
+| `standards_crosswalk` | public | Clause **identifiers** + `wiki_path` only: `amjig-2000`, `api-std-2rd` (there is no `api-rp-2rd` — API reclassified RP 2RD as STD 2RD), `api-rp-16q`, `dnv-os-f201`, `dnv-rp-c203`. `registry_revision` is one of the revisions listed in wiki `data/standards-registry.json` and matches the getter edition (`api-rp-16q`: `1993`, #6724). |
 | `material_sn_scf_dff` | public | References into `fatigue/sn_curves.py` vocabulary (plain detail-category letters + environment — the REAL riser fatigue consumer, used by `riser_fatigue/workflow.py` and `touchdown.py`; NOT the composite ids of `sn_library_api`). `scf_ref`/`dff_ref` name getters. |
 
 **Licensing rule:** no DNV/API clause text, table content, or S-N parameter
@@ -47,16 +50,40 @@ raise with reason.
 from digitalmodel.riser_database import (
     get_riser_dff, get_riser_scf,
     get_tension_weight_factor, get_buoyancy_tension_factor, riser_citations,
+    get_von_mises_design_factor, get_flexjoint_angle_limit,
+    get_amjig_envelope_criteria, get_dnv_safety_class_factor,
 )
 
 get_riser_dff().value                  # 10.0 — DNV-OS-F201 High safety class (allowable damage = 1/DFF)
 get_riser_dff(safety_class="normal")   # 6.0 (Low 3.0, High 10.0); the note names the class
 get_riser_scf().value                  # 1.0  — DNV-RP-C203 methodology (neutral default)
-get_tension_weight_factor().value      # 1.05 — API RP 16Q (1st Ed. 1993) §3.3, f_wt
-get_buoyancy_tension_factor().value    # 0.96 — API RP 16Q (1st Ed. 1993) §3.3, f_bt
+get_tension_weight_factor().value      # 1.05 — API RP 16Q (1st Ed. 1993) §3.3.2, f_wt
+get_buoyancy_tension_factor().value    # 0.96 — API RP 16Q (1st Ed. 1993) §3.3.2, f_bt
+get_von_mises_design_factor().value    # 0.67 — API STD 2RD (2013) Sec.5; assumed
+get_flexjoint_angle_limit("max").value # 4.0 deg (mean 2.0) — API RP 16Q (1993) Table 3.1
+get_amjig_envelope_criteria("connected")  # AMJIG values read wiki-side only
+get_dnv_safety_class_factor("normal").value  # 1.14 — legacy code-check factor
 get_riser_dff(override=3.0)            # user override wins; note records both values
 riser_citations()                      # {dff, scf, f_wt, f_bt, von_mises_df}; standalone may return {}
 ```
+
+### Standards basis of the named defaults (#6724)
+
+| Default | Value | Edition and clause | Check |
+|---|---|---|---|
+| `RISER_F_WT_DEFAULT` | 1.05 (minimum) | API RP 16Q, 1st Ed., 1 Nov 1993, §3.3.2 | Value and clause checked against the 1993 edition |
+| `RISER_F_BT_DEFAULT` | 0.96 (maximum) | API RP 16Q, 1993, §3.3.2 | Value and clause checked against the 1993 edition |
+| `RISER_VON_MISES_DESIGN_FACTOR` | 0.67 | API STD 2RD, 2nd Ed., 2013, Sec.5 | Assumed; no copy of the 2013 edition was checked. API RP 16Q (1993) Table 3.1 gives 0.67 for drilling, Method B |
+| `RISER_FLEXJOINT_ANGLE_MEAN_DEG` | 2.0 deg | API RP 16Q, 1993, §3.3.2, Table 3.1, drilling | Value and clause checked against the 1993 edition |
+| `RISER_FLEXJOINT_ANGLE_MAX_DEG` | 4.0 deg | API RP 16Q, 1993, §3.3.2, Table 3.1, drilling | Value and clause checked against the 1993 edition |
+
+Table 1. Named getter defaults S07–S11 and their basis. The crosswalk row and
+getters cite the 1st Edition, title *Recommended Practice for Design,
+Selection, Operation and Maintenance of Marine Drilling Riser Systems*. The
+2001 reaffirmation is assumed; it is not shown in the 1993 copy. The 2nd
+Edition (2017) is not the citation basis. Overrides of the f_wt, f_bt and
+flex-joint getters must be finite positive real scalars; the von Mises
+override must be a finite real scalar in (0, 1].
 
 Direct getter calls are **fail-closed** (`CitationResolutionError` carrying the
 `code_id`). The consumer helper returns an empty mapping with a one-shot
@@ -81,7 +108,7 @@ default on a pass/fail input).
 
 Getter provenance discipline: a getter only cites a standard the code actually
 sources the value from. #1246 adds the two API RP 16Q **1st Ed. 1993**
-(reaffirmed 2001) §3.3 tension factors — the revision string is pinned to
+(2001 reaffirmation assumed) §3.3.2 tension factors — the revision string is pinned to
 `1993` to match the 1993-numbered clause locators (a 2nd Edition, 2017,
 exists but is not the citation basis; the wiki page's `revision_note` records
 the drift; #2161 applies the same rule to DNV-RP-C203, pinned to the 2021
@@ -347,7 +374,7 @@ solution was calculated.
 | A05 FPSO | 899.16 | 304.8 | 25.400 |
 | B01 drilling | 1020 | 650 | 25.000 |
 
-Table 1. Selected cited dimensions before CSV rounding. The independent
+Table 2. Selected cited dimensions before CSV rounding. The independent
 [YAML comparison](../tests/riser_database/test_public_examples.py) checks all
 14 rows. The absolute error limits for six-significant-digit `%g` serialization
 are 0.005 m for depth and 0.0005 mm for OD and wall, with zero relative

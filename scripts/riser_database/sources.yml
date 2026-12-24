@@ -104,8 +104,8 @@ crosswalk_rows:
     section: "Sec.3.3"
     topic: marine drilling riser design and operation
     wiki_path: wikis/engineering-standards/wiki/standards/api-rp-16q.md
-    registry_revision: public-metadata-required-before-citation-use
-    note: wiki revision metadata pending; citation getters deferred to issue 1246
+    registry_revision: "1993"
+    note: first edition is the getter basis; the second edition is not
   - code_id: dnv-os-f201
     family_key: dnv-os-f201
     publisher: DNV
