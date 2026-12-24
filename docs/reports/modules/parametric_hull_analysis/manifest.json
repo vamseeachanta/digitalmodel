@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "d25a1b1d56116fb5793061d5d75a65a716b560b7f68eaa383747d5534145ae9a",
     "changes.json": "e75859d9d7014fd2b5b654b60c5b0d1a6410113d47a9adb406186aa53b4ae14a",
-    "index.html": "63470cbf5bb88a2a4116a470483dda415342c3893700c2c3fd02446d6b639380",
+    "index.html": "fa7a9e1d401a2ba1698f8dae7ebfa8b6bbfa299320a5ed13bf8c4289bf4cf2c4",
     "results.json": "388aba694a6c3964e5fcd0065b2c62f6042763b3e2075d1391b246403daa2594"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -24,6 +24,6 @@
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py": "ac63a62d463756cd8c64aae353dd5cff154388174b610a414af719b09dc6695a",
     "tests/hydrodynamics/parametric_hull_analysis/test_review_fixes_3327.py": "bd4fd32206de33fd937158cbd5dd3d451f0ffce83ead9a8a6dd7303f427a9207",
     "tests/hydrodynamics/parametric_hull_analysis/test_variation_id_scale_keys_3327.py": "ad26205386febb2e189faec9ea20285cbfd17556cf88dbc1cd24c30d2fb381fb",
-    "tests/reporting/test_parametric_hull_analysis_module_report.py": "36516c596653327493247ee041910a7fe9c62623c52dd5f3df831568cb64b268"
+    "tests/reporting/test_parametric_hull_analysis_module_report.py": "ab319463d82ff22f49036f05313285ddfdac159d766db5ed90ae747821873625"
   }
 }
