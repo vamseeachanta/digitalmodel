@@ -3,4 +3,5 @@
   utilisations side by side with standard, edition and clause, blank sign-off) and an
   appendix (inputs, model, convergence, equilibrium, twin comparison, excluded peaks, run
   receipts). A FAIL or NOT_EVALUATED check shows in the answer line; missing evidence
-  reads "missing"; `write_structural_calc` adds the PDF where a renderer exists.
+  (no table, a headers-only table, None, NaN or blank text) reads "missing", while Rev 0
+  reads "0"; `overall_status([])` is NOT_EVALUATED; `write_structural_calc` adds the PDF where a renderer exists.

@@ -132,8 +132,10 @@ answer, the governing case, up to 12 `Check` rows (code and FE utilisation side 
 standard, edition and clause; failed and not-evaluated rows first) and a blank sign-off.
 The appendix holds the inputs with drawing revision and load source, model, mesh convergence,
 equilibrium checks, twin comparison, excluded peaks and run receipts; missing evidence reads
-`missing`. The answer is FAIL if any check fails, otherwise NOT_EVALUATED if any check is not
-evaluated, otherwise PASS. A PASS row needs a utilisation of at most 1 and its standard, edition
+`missing`: a table that is None, empty or headers only, and a text field that is None, NaN,
+pandas NA/NaT or blank (Rev 0 reads `0`). Exclusions and receipts may be any iterable,
+generators included. The answer is FAIL if any check fails, otherwise NOT_EVALUATED if any
+check is not evaluated, otherwise PASS; `overall_status([])` is NOT_EVALUATED. A PASS row needs a utilisation of at most 1 and its standard, edition
 and clause. `write_structural_calc` writes the HTML and a PDF where `reporting.pdf` finds a renderer.
 
 ## Tests

@@ -126,3 +126,66 @@ def test_page1_fits_one_a4_page():
     except Exception as exc:  # no browser on this host
         pytest.skip(f"chromium not available: {exc}")
     assert height <= 273 / 25.4 * 96  # A4 297 mm less 2 x 12 mm margins, at 96 px/in
+
+
+# --- second-reader round 2 -------------------------------------------------------------------
+
+def test_overall_status_of_no_checks_is_not_evaluated_and_map_keeps_later_groups():
+    p = Check("a", "x", code=0.5, status="PASS", **STD)
+    f = Check("b", "y", code=1.2, status="FAIL", **STD)
+    assert overall_status([]) == "NOT_EVALUATED" and overall_status(()) == "NOT_EVALUATED"
+    # a StopIteration inside map() would end the iteration silently and drop the FAIL group
+    assert list(map(overall_status, [[p], [], [f]])) == ["PASS", "NOT_EVALUATED", "FAIL"]
+
+
+def test_generator_exclusions_and_receipts_are_kept():
+    p = [Check("LC1", "Shell", code=0.5, status="PASS", **STD)]
+    e = Exclusion("node 812", 812.0, "re-entrant corner singularity")
+    r = Receipt("LC1", "ab" * 32, "solver 1.0", 12.5)
+    html = render_structural_calc("t", p, exclusions=(x for x in [e]), receipts=iter([r]))
+    assert "node 812" in html and "re-entrant corner singularity" in html and "solver 1.0" in html
+    assert "<tbody></tbody>" not in html
+
+
+def test_none_exclusions_and_receipts_read_as_none_and_missing():
+    html = render_structural_calc("t", [Check("LC1", "Shell", code=0.5, status="PASS", **STD)],
+                                  exclusions=None, receipts=None)
+    assert "No peak is excluded." in html and "Run receipts: missing." in html
+
+
+@pytest.mark.parametrize("key", ["inputs", "convergence", "equilibrium", "twin"])
+def test_header_only_table_reads_missing(key):
+    html = render_structural_calc("t", [Check("LC1", "Shell", code=0.5, status="PASS", **STD)],
+                                  **{key: (("Quantity", "FE", "Twin", "Tol."),)})
+    assert "<tbody></tbody>" not in html
+    assert "Tolerances fixed before the run." not in html if key == "twin" else True
+    title = {"inputs": "Input values", "convergence": "Mesh and convergence",
+             "equilibrium": "Equilibrium and other checks", "twin": "Twin comparison"}[key]
+    assert f"{title}: missing." in html
+
+
+@pytest.mark.parametrize("rev, shown", [(0, "0"), (np.int32(0), "0"), (np.int64(3), "3"), ("A", "A"),
+                                        (None, "missing"), ("  ", "missing"), ("", "missing"),
+                                        (float("nan"), "missing"), (np.float32("nan"), "missing"),
+                                        (np.nan, "missing")])
+def test_drawing_revision_and_load_source_show_value_or_missing(rev, shown):
+    html = render_structural_calc("t", [Check("LC1", "Shell", code=0.5, status="PASS", **STD)],
+                                  drawing_revision=rev, load_source=rev, model=rev)
+    assert f"Drawing revision: {shown}. Load source: {shown}." in html
+    assert f"Model: {shown}." in html
+
+
+def test_pandas_missing_values_read_missing():
+    pd = pytest.importorskip("pandas")
+    for v in (pd.NA, pd.NaT):
+        html = render_structural_calc("t", [Check("LC1", "Shell", code=0.5, status="PASS", **STD)],
+                                      drawing_revision=v)
+        assert "Drawing revision: missing." in html
+
+
+def test_receipt_and_reference_fields_use_the_same_missing_rule():
+    rows = [Check("LC1", "Shell", code=None, status="FAIL", standard="DNV-RP-C201 (fixture)",
+                  edition=2016, clause=float("nan"))]
+    html = render_structural_calc("t", rows, receipts=[Receipt("LC1", "  ", float("nan"), None)])
+    assert "DNV-RP-C201 (fixture), 2016, not established" in html
+    assert "<td>LC1</td><td>missing</td><td>missing</td><td>missing</td>" in html

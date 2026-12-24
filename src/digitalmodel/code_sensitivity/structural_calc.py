@@ -33,6 +33,16 @@ def _text(value):
     return value if isinstance(value, str) and value.strip() else None
 
 
+def _shown(value):
+    """Text for a free field: None, NaN, pandas NA/NaT and blank text read "missing"; 0 reads "0"."""
+    if value is None or type(value).__name__ in ("NAType", "NaTType"):
+        return MISSING
+    if isinstance(value, numbers.Real) and not isinstance(value, bool) and math.isnan(value):
+        return MISSING
+    text = str(value)
+    return text if text.strip() else MISSING
+
+
 @dataclass(frozen=True)
 class Check:
     """One check of one load case. ``status`` comes from the acceptance stage (#6789)."""
@@ -92,9 +102,12 @@ class Receipt:
 
 
 def overall_status(checks: Sequence[Check]) -> str:
-    """FAIL if any check fails, else NOT_EVALUATED if any is not evaluated, else PASS."""
+    """FAIL if any check fails, else NOT_EVALUATED if any is not evaluated, else PASS.
+
+    No checks at all (for example an empty load-case group) is NOT_EVALUATED, never PASS.
+    """
     statuses = {c.status for c in checks}
-    return next(s for s in ("FAIL", "NOT_EVALUATED", "PASS") if s in statuses)
+    return next((s for s in ("FAIL", "NOT_EVALUATED", "PASS") if s in statuses), "NOT_EVALUATED")
 
 
 def _u(value):
@@ -102,7 +115,8 @@ def _u(value):
 
 
 def _ref(c):
-    return ", ".join(v or "not established" for v in (c.standard, c.edition, c.clause))
+    return ", ".join("not established" if _shown(v) == MISSING else str(v)
+                     for v in (c.standard, c.edition, c.clause))
 
 
 def _rows(checks):
@@ -110,7 +124,8 @@ def _rows(checks):
 
 
 def _section(title, table, caption):
-    if not table:
+    table = tuple(table) if table is not None else ()
+    if len(table) < 2:  # no table, or headers with no rows: the evidence is missing
         return [f"<h2>{_esc(title)}</h2>", f"<p>{_esc(title)}: missing.</p>"]
     return [f"<h2>{_esc(title)}</h2>", _table(table[0], table[1:]), f'<p class="caption">{_esc(caption)}</p>']
 
@@ -127,6 +142,8 @@ def render_structural_calc(title: str, checks: Sequence[Check], *, drawing_revis
         raise ValueError("at least one check is required")
     if any(not isinstance(c, Check) for c in checks):
         raise TypeError("checks must be Check instances")
+    exclusions = tuple(exclusions) if exclusions is not None else ()  # a generator is read once only
+    receipts = tuple(receipts) if receipts is not None else ()
     if any(not isinstance(e, Exclusion) for e in exclusions) or any(not isinstance(r, Receipt) for r in receipts):
         raise TypeError("exclusions and receipts must be Exclusion and Receipt instances")
     status = overall_status(checks)
@@ -153,9 +170,9 @@ def render_structural_calc(title: str, checks: Sequence[Check], *, drawing_revis
              '<div class="signoff"><h2>Sign-off</h2>',
              _table(("Prepared", "Checked", "Approved", "Date"), [("", "", "", "")]), "</div></section>"]
     app = ['<section class="appendix"><h1>Appendix</h1>', "<h2>Inputs</h2>",
-           f"<p>Drawing revision: {_esc(drawing_revision or MISSING)}. Load source: {_esc(load_source or MISSING)}.</p>"]
+           f"<p>Drawing revision: {_esc(_shown(drawing_revision))}. Load source: {_esc(_shown(load_source))}.</p>"]
     app += _section("Input values", inputs, "Inputs as supplied.")[1:]
-    app += ["<h2>Model</h2>", f"<p>Model: {_esc(model or MISSING)}.</p>"]
+    app += ["<h2>Model</h2>", f"<p>Model: {_esc(_shown(model))}.</p>"]
     app += _section("Mesh and convergence", convergence, "Mesh ladder as supplied.")
     app += _section("Equilibrium and other checks", equilibrium, "Gate results as supplied.")
     app += _section("Twin comparison", twin, "Tolerances fixed before the run.")
@@ -166,7 +183,7 @@ def render_structural_calc(title: str, checks: Sequence[Check], *, drawing_revis
                                                            for e in exclusions]) if exclusions
             else "<p>No peak is excluded.</p>", "<h2>Run receipts</h2>"]
     app.append(_table(("Load case", "Deck SHA-256", "Solver version", "Wall time (s)"),
-                      [(r.load_case, r.deck_sha256 or MISSING, r.solver_version or MISSING, _u(r.wall_time_s))
+                      [(r.load_case, _shown(r.deck_sha256), _shown(r.solver_version), _u(r.wall_time_s))
                        for r in receipts]) if receipts else "<p>Run receipts: missing.</p>")
     app.append("</section>")
     return ReportRenderer().render_html(front + app, title=_esc(title), css=_CSS)
