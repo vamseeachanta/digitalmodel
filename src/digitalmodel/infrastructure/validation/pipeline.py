@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
+import math
+from fractions import Fraction
 import time
 from datetime import datetime
 
@@ -141,6 +143,74 @@ class BaseValidator(ABC):
         return _data_identity(data)
 
 
+
+def _exact_limit(name: str, limit: Any) -> Any:
+    """Return a finite real limit unrounded: int, float, Decimal or Fraction.
+
+    ``check.finite`` refuses booleans, NaN, infinities, complex, text and time
+    values and anything that does not fit in a float. The exact value is then
+    kept, so ``2**53 + 1`` is not stored as ``2**53``.
+    """
+    if limit is None:
+        return None
+    check.finite(name, limit)
+    if isinstance(limit, np.ndarray):
+        limit = limit[()]
+    if isinstance(limit, np.integer):
+        return int(limit)
+    if isinstance(limit, (np.floating, float)):
+        return float(limit)
+    return limit  # int, Decimal, Fraction or another exact Real
+
+
+def _exact_cell(x: Any) -> Any:
+    """An object-array cell as an exact Python number (finite_values passed it)."""
+    if isinstance(x, np.integer):
+        return int(x)
+    if isinstance(x, np.floating):
+        # A float wider than 64 bits keeps its exact value as a Fraction.
+        return Fraction(*x.as_integer_ratio()) if x.dtype.itemsize > 8 else float(x)
+    return x
+
+
+def _exact_compare(values: np.ndarray, numbers: np.ndarray, limit: Any,
+                   below: bool) -> np.ndarray:
+    """Exact ``values < limit`` (below) or ``values > limit``, elementwise.
+
+    ``values`` hold finite reals of integer, float or object dtype, and
+    ``numbers`` is their float cast. Python compares int, float, Decimal and
+    Fraction exactly with one another.
+    """
+    if values.dtype.kind in "iu":
+        # For an integer v: v < L iff v < ceil(L), and v > L iff v > floor(L).
+        bound = math.ceil(limit) if below else math.floor(limit)
+        info = np.iinfo(values.dtype)
+        if bound > info.max:
+            return np.full(values.shape, below)
+        if bound < info.min:
+            return np.full(values.shape, not below)
+        bound = values.dtype.type(bound)
+        return values < bound if below else values > bound
+    # Rounding to the nearest float is monotone, so float(v) < float(L)
+    # implies v < L, and float(v) > float(L) implies v > L. Only a tie,
+    # float(v) == float(L), needs the exact values. For a float v the tie
+    # is v == float(L), and v < L exactly when float(L) < L.
+    nearest = float(limit)
+    hits = numbers < nearest if below else numbers > nearest
+    if values.dtype.kind == "f":
+        tie_hit = nearest < limit if below else nearest > limit
+        return hits | ((numbers == nearest) & tie_hit)
+    ties = np.flatnonzero(numbers == nearest)
+    if ties.size:
+        flat_hits = hits.reshape(-1)
+        flat_values = values.reshape(-1)
+        for i in ties:
+            cell = _exact_cell(flat_values[i])
+            flat_hits[i] = cell < limit if below else cell > limit
+        hits = flat_hits.reshape(values.shape)
+    return hits
+
+
 class RangeValidator(BaseValidator):
     """Validates that values are within specified min/max range"""
 
@@ -161,10 +231,16 @@ class RangeValidator(BaseValidator):
             cacheable: Whether to cache results
 
         Accepted inputs: ``field_name`` is a ``str``; each limit is None or a
-        finite real scalar (Python or NumPy integer or float), stored as
-        ``float``; ``cacheable`` is a ``bool`` or ``np.bool_``. Booleans,
-        NaN, infinities, complex values, text and time values are refused
-        as limits.
+        finite real scalar that fits in a float: a Python or NumPy integer or
+        float, a ``Decimal``, a ``Fraction`` or a 0-d array of one. The exact
+        value is kept and compared exactly, so ``2**53 + 1``, an int64
+        nanosecond timestamp or a 20-digit ``Decimal`` is not rounded to the
+        nearest float first. NumPy integers are stored as ``int`` and NumPy
+        floats as ``float`` (``np.longdouble`` is rounded to ``float``).
+        ``expected_range`` in an issue reports the limits rounded to float.
+        ``cacheable`` is a ``bool`` or ``np.bool_``. Booleans, NaN,
+        infinities, complex values, text and time values are refused as
+        limits.
 
         Raises:
             TypeError: If an input has the wrong type
@@ -174,10 +250,8 @@ class RangeValidator(BaseValidator):
             raise TypeError(f"field_name must be a str, got {field_name!r}")
         if not isinstance(cacheable, (bool, np.bool_)):
             raise TypeError(f"cacheable must be boolean, got {cacheable!r}")
-        if min_value is not None:
-            min_value = check.finite("min_value", min_value)
-        if max_value is not None:
-            max_value = check.finite("max_value", max_value)
+        min_value = _exact_limit("min_value", min_value)
+        max_value = _exact_limit("max_value", max_value)
         super().__init__(cacheable=bool(cacheable))
         self.field_name = field_name
         self.min_value = min_value
@@ -188,8 +262,17 @@ class RangeValidator(BaseValidator):
             if min_value > max_value:
                 raise ValueError(f"min_value ({min_value}) must be less than or equal to max_value ({max_value})")
 
+    def _expected_range(self) -> Tuple[Optional[float], Optional[float]]:
+        """The limits rounded to float, for ``ValidationIssue.expected_range``."""
+        return tuple(None if limit is None else float(limit)
+                     for limit in (self.min_value, self.max_value))
+
     def validate(self, data: Any) -> ValidationResult:
-        """Validate field is within range"""
+        """Validate field is within range.
+
+        Integer and object data are compared with the exact limits; float data
+        are compared exactly too. An empty input passes with no values checked.
+        """
         issues = []
 
         # Extract field value
@@ -212,7 +295,7 @@ class RangeValidator(BaseValidator):
 
         # Values must be finite reals; NaN would pass both comparisons below.
         try:
-            values = np.atleast_1d(check.finite_values(self.field_name, value))
+            numbers = np.atleast_1d(check.finite_values(self.field_name, value))
         except (TypeError, ValueError) as exc:
             return ValidationResult(
                 passed=False,
@@ -221,16 +304,22 @@ class RangeValidator(BaseValidator):
                     message=f"Field '{self.field_name}' must hold finite real values: {exc}",
                     validator_name="RangeValidator",
                     field_name=self.field_name,
-                    expected_range=(self.min_value, self.max_value)
+                    expected_range=self._expected_range()
                 )],
                 summary={},
                 validator_name="RangeValidator",
                 data_hash=self._generate_data_hash(data)
             )
 
+        # finite_values is the guard; compare the caller's own integers and
+        # objects exactly, since their float cast can round onto a limit.
+        values = np.atleast_1d(np.asarray(value))
+        if values.dtype.kind not in "iuO":
+            values = numbers
+
         # Check range violations
         if self.min_value is not None:
-            below_min = values < self.min_value
+            below_min = _exact_compare(values, numbers, self.min_value, below=True)
             if np.any(below_min):
                 count = np.sum(below_min)
                 issues.append(ValidationIssue(
@@ -238,11 +327,11 @@ class RangeValidator(BaseValidator):
                     message=f"{count} value(s) below minimum {self.min_value}",
                     validator_name="RangeValidator",
                     field_name=self.field_name,
-                    expected_range=(self.min_value, self.max_value)
+                    expected_range=self._expected_range()
                 ))
 
         if self.max_value is not None:
-            above_max = values > self.max_value
+            above_max = _exact_compare(values, numbers, self.max_value, below=False)
             if np.any(above_max):
                 count = np.sum(above_max)
                 issues.append(ValidationIssue(
@@ -250,7 +339,7 @@ class RangeValidator(BaseValidator):
                     message=f"{count} value(s) above maximum {self.max_value}",
                     validator_name="RangeValidator",
                     field_name=self.field_name,
-                    expected_range=(self.min_value, self.max_value)
+                    expected_range=self._expected_range()
                 ))
 
         return ValidationResult(

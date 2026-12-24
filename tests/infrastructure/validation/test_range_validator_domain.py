@@ -6,6 +6,8 @@ Hand check: with min_value = 0.0, the value -1.0 is below the limit, so one
 ERROR issue with expected_range (0.0, None) is reported."""
 
 from datetime import datetime, timedelta
+from decimal import Decimal
+from fractions import Fraction
 
 import numpy as np
 import pandas as pd
@@ -34,7 +36,7 @@ def test_max_only_breach_reports_issue():
 
 def test_numpy_integer_limits_and_data_accepted():
     v = RangeValidator("v", min_value=np.int32(0), max_value=np.int64(10))
-    assert v.min_value == 0.0 and type(v.min_value) is float
+    assert v.min_value == 0 and type(v.min_value) is int
     assert v.validate({"v": np.array([1, 9], dtype=np.int32)}).passed is True
     assert v.validate({"v": pd.Series([1.0, 11.0])}).passed is False
     assert v.validate({"v": [1, 2, 3]}).passed is True
@@ -87,3 +89,68 @@ def test_bad_value_fails_validation(bad):
     assert result.passed is False
     assert result.issues[0].severity == ValidationSeverity.ERROR
     assert "finite real" in result.issues[0].message
+
+
+# Exact limits: one float ulp at 2**53 is 2, so float(2**53 + 1) == 2**53; one
+# ulp at 1.7e18 is 256, so +100 ns rounds back onto the limit; both 20-digit
+# Decimals below round to 1.0. A float comparison passes all five breaches.
+NS = 1_700_000_000_000_000_000
+EXACT_BREACHES = {
+    "int_above_2_53": (0, 2**53, 2**53 + 1, "above maximum 9007199254740992"),
+    "int64_above_2_53": (0, 2**53, np.array([2**53 + 1], dtype=np.int64), "above maximum"),
+    "int64_ns_epoch": (0, NS, np.array([NS + 100], dtype=np.int64), "above maximum"),
+    "decimal_20_digit": (Decimal(0), Decimal("1.00000000000000000001"),
+                         Decimal("1.00000000000000000002"), "above maximum"),
+    "int_below_minus_2_53": (-(2**53), 0, -(2**53) - 1, "below minimum -9007199254740992"),
+}
+
+
+@pytest.mark.parametrize("lo,hi,value,text", EXACT_BREACHES.values(), ids=EXACT_BREACHES.keys())
+def test_breach_beyond_float_precision_is_reported(lo, hi, value, text):
+    result = RangeValidator("v", min_value=lo, max_value=hi).validate({"v": value})
+    assert result.passed is False
+    assert len(result.issues) == 1
+    assert text in result.issues[0].message
+
+
+def test_min_above_max_beyond_float_precision_refused():
+    with pytest.raises(ValueError):
+        RangeValidator("v", min_value=2**53 + 1, max_value=2**53)
+
+
+def test_exact_limits_kept_and_reported_as_floats():
+    v = RangeValidator("v", min_value=Fraction(1, 3), max_value=Decimal("0.1") * 10)
+    assert v.min_value == Fraction(1, 3) and v.max_value == Decimal("1.0")
+    assert v.validate({"v": [0.5, 1.0]}).passed is True
+    # 1/3 is not a float: the nearest float, 0.33333333333333331483, lies
+    # below it and so breaches the minimum; the next float up passes.
+    result = v.validate({"v": np.array([float(Fraction(1, 3))])})
+    assert result.passed is False
+    assert v.validate({"v": np.nextafter(float(Fraction(1, 3)), 1.0)}).passed is True
+    assert result.issues[0].expected_range == (float(Fraction(1, 3)), 1.0)
+    assert RangeValidator("v", min_value=np.array(Decimal("0.1"), dtype=object).item()).validate(
+        {"v": 0.1}).passed is True  # float 0.1 is above Decimal("0.1")
+    assert RangeValidator("v", max_value=Decimal("0.1")).validate({"v": 0.1}).passed is False
+
+
+@pytest.mark.parametrize("dtype", [np.int8, np.int32, np.uint8, np.uint64])
+def test_integer_dtypes_compare_exactly(dtype):
+    v = RangeValidator("v", min_value=Fraction(1, 2), max_value=Decimal("100.5"))
+    assert v.validate({"v": np.array([1, 100], dtype=dtype)}).passed is True
+    assert v.validate({"v": np.array([101], dtype=dtype)}).passed is False
+    assert v.validate({"v": np.array([0, 1], dtype=dtype)}).passed is False
+    # A limit beyond the dtype range: nothing is above 2**70, everything is below.
+    assert RangeValidator("v", max_value=2**70).validate(
+        {"v": np.array([1], dtype=dtype)}).passed is True
+    assert RangeValidator("v", min_value=2**70).validate(
+        {"v": np.array([1], dtype=dtype)}).passed is False
+
+
+def test_object_and_big_int_values_compare_exactly():
+    v = RangeValidator("v", min_value=0, max_value=2**64)
+    assert v.validate({"v": [2**64]}).passed is True
+    assert v.validate({"v": [2**64 + 1]}).passed is False
+    mixed = np.array([np.int32(1), Decimal("2"), Fraction(1, 2), 2**63], dtype=object)
+    assert v.validate({"v": mixed}).passed is True
+    assert v.validate({"v": pd.Series([1, 2], dtype="Int64")}).passed is True
+    assert v.validate({"v": pd.Series([1, None], dtype="Int64")}).passed is False
