@@ -95,3 +95,66 @@ def test_bad_supports_refused(xy):
 def test_bad_friction_refused(mu):
     with pytest.raises((TypeError, ValueError)):
         support_forces(1000.0, (0, 0, 1), RECT, (0, 0, 10), mu)
+
+
+# Step 2: stopper load sharing. Stoppers (x, y, n_x, n_y), n the unit
+# direction each pushes on the cargo; hand values from plan statics.
+from digitalmodel.marine_ops.installation.seafastening import stopper_loads  # noqa: E402
+
+STOPS = [(5, 2, -1, 0), (5, -2, -1, 0), (-5, 2, 1, 0), (-5, -2, 1, 0),
+         (3, 3, 0, -1), (-3, 3, 0, -1), (3, -3, 0, 1), (-3, -3, 0, 1)]
+
+
+def test_stoppers_facing_the_load_share_it_equally():
+    # CoG at the centre, no yaw: the four stoppers facing away from the load
+    # go slack; the two facing +x take 2e5/2, the two facing +y take 3e5/2.
+    r = stopper_loads(2e5, 3e5, (0.0, 0.0), STOPS)
+    np.testing.assert_allclose(r.loads_n, [1e5, 1e5, 0, 0, 1.5e5, 1.5e5, 0, 0], atol=1e-6)
+    assert "compression only" in r.assumption
+
+
+def test_statically_determinate_set_is_lever_rule():
+    # F_x = 2e5 at y = 1 between stoppers at y = 2 and y = -2:
+    # f_A = 2e5 * 3/4 = 1.5e5, f_B = 2e5 * 1/4 = 0.5e5; the y stopper carries 0.
+    r = stopper_loads(2e5, 0.0, (0.0, 1.0), [(5, 2, -1, 0), (5, -2, -1, 0), (0, 3, 0, -1)])
+    np.testing.assert_allclose(r.loads_n, [1.5e5, 0.5e5, 0.0], atol=1e-6)
+
+
+def test_stopper_equilibrium_skewed_and_stiffness():
+    s = np.array([(4, 1, -0.6, -0.8), (4, -2, -1, 0), (-3, 2, 0.8, -0.6), (-4, -1, 1, 0),
+                  (1, 3, 0, -1), (-1, -3, 0, 1), (2, -3, 0, 1)], dtype=float)
+    fx, fy, g = -1.2e5, 0.7e5, np.array([0.4, -0.3])
+    r = stopper_loads(fx, fy, g, s, stiffness_n_m=[1e8, 2e8, 1e8, 3e8, 1e8, 1e8, 2e8])
+    assert (r.loads_n >= 0).all()
+    f = r.loads_n[:, None] * s[:, 2:]
+    np.testing.assert_allclose(f.sum(axis=0), [-fx, -fy], atol=1e-3)
+    m = np.cross(s[:, :2], f).sum()
+    assert m == pytest.approx(-(g[0] * fy - g[1] * fx), abs=1e-3)
+
+
+def test_stoppers_that_cannot_hold_the_load_refused():
+    # Only the stopper at y = 3 resists y, and it pushes -y; a -y load is free.
+    with pytest.raises(ValueError, match="cannot hold"):
+        stopper_loads(0.0, -1e5, (0.0, 1.0), [(5, 2, -1, 0), (5, -2, -1, 0), (0, 3, 0, -1)])
+
+
+def test_stopper_numpy_integer_inputs():
+    r = stopper_loads(np.int32(200), np.int64(0), np.array([0, 0], dtype=np.int32),
+                      np.array(STOPS, dtype=np.int32))
+    np.testing.assert_allclose(r.loads_n[:2], [100.0, 100.0])
+
+
+@pytest.mark.parametrize("bad", [
+    {"horizontal_x_n": np.nan}, {"horizontal_y_n": True}, {"horizontal_x_n": None},
+    {"horizontal_y_n": 1j}, {"horizontal_x_n": "1"}, {"horizontal_x_n": np.timedelta64(1, "s")},
+    {"cog_xy_m": (0.0, np.nan)}, {"cog_xy_m": (0.0,)}, {"cog_xy_m": (0, None)},
+    {"stoppers_m": [(5, 2, -1), (5, -2, -1)]}, {"stoppers_m": [(5, 2, 0, 0)] + STOPS},
+    {"stoppers_m": [(5, 2, True, 0)] + STOPS}, {"stoppers_m": []},
+    {"stiffness_n_m": [1.0] * 7}, {"stiffness_n_m": [0.0] + [1.0] * 7},
+    {"stiffness_n_m": [np.nan] + [1.0] * 7},
+    {"cog_xy_m": np.ma.masked_array([0, 0], mask=[0, 1])},
+])
+def test_bad_stopper_inputs_refused(bad):
+    kw = {"horizontal_x_n": 1.0, "horizontal_y_n": 1.0, "cog_xy_m": (0, 0), "stoppers_m": STOPS}
+    with pytest.raises((TypeError, ValueError)):
+        stopper_loads(**{**kw, **bad})
