@@ -11,6 +11,7 @@ import ast
 import inspect
 import logging
 import re
+import warnings
 from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
@@ -541,3 +542,56 @@ def test_test_file_status_matches_source():
     summary = re.search(r"Test file counts: (\d+) files; (\d+) offline,\s+(\d+) interface-dependent, "
                         r"(\d+) external-service-dependent", page)
     assert summary and list(map(int, summary.groups())) == [len(actual), *counts]
+
+
+PIN = "fb8a214bdb622ed04f0b6473a9311695c9a5a314"
+MAP_ROW = re.compile(r"^\| `([\w.]+)` \[([\w./-]+\.py):L(\d+)-L(\d+)\] \|", re.M)
+
+
+def _definition_spans(source: str) -> dict[str, list[tuple[int, int]]]:
+    """Qualified name -> (def line, end line) for every class and function,
+    including definitions nested in loops or branches of a function body."""
+    spans: dict[str, list[tuple[int, int]]] = {}
+
+    def visit(node, stack):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                name = ".".join([*stack, child.name])
+                spans.setdefault(name, []).append((child.lineno, child.end_lineno))
+                visit(child, [*stack, child.name])
+            else:
+                visit(child, stack)
+
+    with warnings.catch_warnings():  # pinned sources hold invalid escape sequences
+        warnings.simplefilter("ignore", SyntaxWarning)
+        tree = ast.parse(source)
+    visit(tree, [])
+    return spans
+
+
+def test_definition_span_cases():
+    """Hand-counted synthetic source: a decorated method, a nested function inside
+    a loop, and an empty file with no definitions."""
+    source = "class A:\n    @staticmethod\n    def f():\n        for i in []:\n            def g():\n                pass\n        return 1\n"
+    assert _definition_spans(source) == {"A": [(1, 7)], "A.f": [(3, 7)], "A.f.g": [(5, 6)]}
+    assert _definition_spans("") == {}
+
+
+def test_map_row_citations_match_pinned_definitions():
+    """Each implementation-map row's line range is its symbol's definition span at
+    the pack's code pin, as the pack states; rows marked absent are excluded."""
+    from digitalmodel.legacy_evidence import git_output
+
+    pack = (MODULE / "docs/agent-pack.md").read_text(encoding="utf-8")
+    rows = [m for m in MAP_ROW.finditer(pack)
+            if "Mapped symbol absent at code revision" not in pack[m.end():pack.find("\n", m.end())]]
+    assert len(rows) > 1000
+    cache, wrong = {}, []
+    for match in rows:
+        name, path, start, end = match.group(1), match.group(2), int(match.group(3)), int(match.group(4))
+        if path not in cache:
+            blob = git_output(["-C", str(ROOT)], "show", f"{PIN}:{path}")
+            cache[path] = _definition_spans(blob.decode("utf-8"))
+        if (start, end) not in cache[path].get(name, []):
+            wrong.append(f"{name} {path}:L{start}-L{end} pin={cache[path].get(name)}")
+    assert wrong == []
