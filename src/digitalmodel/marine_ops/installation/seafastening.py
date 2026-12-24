@@ -16,9 +16,12 @@ Quasi-static rigid-body statics; one cargo on n >= 3 deck supports, SI units.
 * Sliding: friction is off unless ``friction_coefficient`` is given. The
   stopper demand is ``max(hypot(F_x, F_y) - mu max(N, 0), 0)``.
 
-Source status: static equilibrium and the rigid-cap formula are textbook
-statics; no standard clause is claimed. Load sharing between stoppers is
-not modelled (issue #6734, later step).
+* Stoppers (``stopper_loads``): the horizontal loads at the CoG are shared
+  by compression-only plan springs on a rigid cargo, solved by an active set.
+  Lashings (tension and vertical components) are not modelled yet (#6734).
+
+Source status: static equilibrium, the rigid-cap formula and the linear
+spring active set are textbook statics; no standard clause is claimed.
 """
 
 from __future__ import annotations
@@ -27,9 +30,22 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from digitalmodel.common.validate import finite, finite_values, non_negative, positive
+from digitalmodel.common.validate import (
+    finite,
+    finite_values,
+    non_negative,
+    non_negative_values,
+    positive,
+)
 
-__all__ = ["LOAD_SHARING_ASSUMPTION", "SupportForces", "support_forces"]
+__all__ = [
+    "LOAD_SHARING_ASSUMPTION",
+    "STOPPER_ASSUMPTION",
+    "StopperLoads",
+    "SupportForces",
+    "stopper_loads",
+    "support_forces",
+]
 
 LOAD_SHARING_ASSUMPTION = (
     "Rigid cargo on supports of equal vertical stiffness; reactions vary linearly "
@@ -103,3 +119,79 @@ def support_forces(
         vertical_n=float(n_total),
         sliding_demand_n=float(max(np.hypot(fx, fy) - friction, 0.0)),
     )
+
+
+STOPPER_ASSUMPTION = (
+    "Rigid cargo in plan on linear stopper springs that act in compression only, "
+    "equal stiffness unless stated; horizontal loads act at the CoG. Friction and "
+    "lashings carry nothing."
+)
+
+
+@dataclass(frozen=True)
+class StopperLoads:
+    """Compressive load (N) in each stopper, in input order."""
+
+    loads_n: np.ndarray
+    assumption: str = STOPPER_ASSUMPTION
+
+
+def stopper_loads(
+    horizontal_x_n: float,
+    horizontal_y_n: float,
+    cog_xy_m: object,
+    stoppers_m: object,
+    stiffness_n_m: object = None,
+) -> StopperLoads:
+    """Share the horizontal cargo loads between stoppers.
+
+    Accepted inputs: forces finite (N, vessel axes, e.g. ``SupportForces``
+    ``horizontal_x_n``); ``cog_xy_m`` two finite values; ``stoppers_m`` an
+    (n, 4) array of finite rows ``(x, y, n_x, n_y)``, n >= 1, with ``(n_x, n_y)``
+    the non-zero direction the stopper pushes on the cargo (normalised here);
+    ``stiffness_n_m`` None (equal) or n finite values > 0.
+
+    Each stopper i has the plan vector ``g_i = (n_x, n_y, x n_y - y n_x)``. For the
+    active set, ``K d = P`` with ``K = sum k_i g_i g_i^T`` and
+    ``P = (F_x, F_y, x_g F_y - y_g F_x)``; ``f_i = -k_i g_i . d``. Stoppers in
+    tension leave the set and stoppers pressed by ``d`` join it until neither
+    happens. Raises ValueError when the stoppers cannot hold the load.
+    """
+    fx = finite("horizontal_x_n", horizontal_x_n)
+    fy = finite("horizontal_y_n", horizontal_y_n)
+    cog = finite_values("cog_xy_m", cog_xy_m)
+    if cog.shape != (2,):
+        raise ValueError(f"cog_xy_m must hold 2 values, got shape {cog.shape}")
+    stops = finite_values("stoppers_m", stoppers_m)
+    if stops.ndim != 2 or stops.shape[1] != 4 or stops.shape[0] < 1:
+        raise ValueError(f"stoppers_m must be an (n, 4) array with n >= 1, got shape {stops.shape}")
+    length = np.hypot(stops[:, 2], stops[:, 3])
+    if (length == 0.0).any():
+        raise ValueError("each stopper direction (n_x, n_y) must be non-zero")
+    count = len(stops)
+    if stiffness_n_m is None:
+        k = np.ones(count)
+    else:
+        k = non_negative_values("stiffness_n_m", stiffness_n_m)
+        if k.shape != (count,) or (k <= 0.0).any():
+            raise ValueError(f"stiffness_n_m must hold {count} values > 0")
+    nx, ny = stops[:, 2] / length, stops[:, 3] / length
+    g = np.column_stack([nx, ny, stops[:, 0] * ny - stops[:, 1] * nx])
+    load = np.array([fx, fy, cog[0] * fy - cog[1] * fx])
+    tol = 1e-9 * max(float(np.abs(load).max()), 1.0)
+    active = np.ones(count, dtype=bool)
+    for _ in range(4 * count + 10):
+        stiff = (k[active, None] * g[active]).T @ g[active]
+        disp = np.linalg.lstsq(stiff, load, rcond=None)[0]
+        forces = np.where(active, -k * (g @ disp), 0.0)
+        pressed = ~active & (-(g @ disp) * k > tol)
+        slack = active & (forces < -tol)
+        if not (pressed.any() or slack.any()):
+            break
+        active = (active & ~slack) | pressed
+    else:
+        raise ValueError("stopper active set did not converge; the stoppers cannot hold the load")
+    forces = np.maximum(forces, 0.0)
+    if np.abs(forces @ g + load).max() > 1e-6 * max(float(np.abs(load).max()), 1.0):
+        raise ValueError("the stoppers cannot hold the load (no equilibrium with compression only)")
+    return StopperLoads(loads_n=forces)
