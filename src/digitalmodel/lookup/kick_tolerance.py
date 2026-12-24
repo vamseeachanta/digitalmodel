@@ -38,9 +38,10 @@ after the kick intensity), and ``signed_height_ft`` = that over (MW - rho), the
 height before the module clips it at 0 (in a refused cell, the refusal's
 formula height). Invariant 13 checks the signed height against the module
 height in every cell. ``available_ft_ppg`` is multilinear in the swept inputs,
-so :func:`kick_volume` interpolates it to rounding, divides by (MW - rho) and
-applies the module's last step (clip at 0, refuse at the open hole, times the
-capacity).
+so :func:`kick_volume` interpolates it to rounding and divides by (MW - rho);
+it decides the regime (no tolerance, refused) with the module's own tests on
+the point's inputs, so an interpolation residue cannot change the regime.
+``margin_filled_psi`` holds a number only in refused cells.
 
 Invariants on every cell (both tables unless stated):
 
@@ -54,16 +55,20 @@ Invariants on every cell (both tables unless stated):
 7. a longer open hole (deeper TD at the same shoe) never raises the volume;
    (``geometry``) a deeper shoe at the same TD never lowers it;
 8. "no tolerance" holds exactly where the volume is 0, and exactly where the
-   kick intensity is at least the zero-volume intensity ``ki0_ppg``;
+   margin shoe (FG - MW) is within the demand TD KI (KI at least ``ki0_ppg``),
+   judged with :func:`~digitalmodel.common.limits.within_limit` (1e-9
+   relative) as the module does;
 9. volume = height x annular capacity, capacity = (D_h^2 - D_p^2) / 1029.4,
    and a reported height stays below the open-hole length;
-10. a refusal happens exactly where the formula height reaches the open hole;
+10. a refusal happens exactly where the formula height reaches the open hole
+    (``within_limit``, as the module);
 11. ``ki0_ppg`` = shoe (FG - MW) / TD and the shoe margin = 0.052 shoe (FG - MW);
 12. (``geometry``) the height does not change with hole or pipe diameter, the
     volume does not fall with the hole diameter or rise with the pipe diameter;
 13. ``signed_height_ft`` equals the module height where there is a tolerance,
-    is not above 0 (to the module's rounding) where there is none, and equals
-    the refusal's formula height, at or above the open hole, where refused.
+    is not above 0 (to the module's 1e-9 relative limit tolerance) where there
+    is none, and equals the refusal's formula height, at or within rounding of
+    the open hole or above it, where refused.
 """
 
 from __future__ import annotations
@@ -71,6 +76,7 @@ from __future__ import annotations
 import math
 from typing import Mapping, Optional, Sequence
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.lookup.invariants import Monotone, RowRule
 from digitalmodel.lookup.table import LookupResult, Table, lookup, sweep
 from digitalmodel.well.drilling.casing_seats import (
@@ -89,6 +95,7 @@ __all__ = [
     "GEOMETRY_AXES",
     "MAX_CELLS",
     "FLAGS",
+    "REFUSED_ONLY_OUTPUTS",
     "kick_cell",
     "geometry_cell",
     "build_table",
@@ -106,6 +113,9 @@ TABLES = ("kick", "geometry")
 MAX_CELLS = {"kick": 400_000, "geometry": 200_000}
 FLAGS = ("no_tolerance", "refused")
 REL_TOL = 1e-9  # the repository's limit tolerance (digitalmodel.common.limits)
+#: Outputs that hold a number only in refused cells (NaN elsewhere); left out
+#: of :func:`lookup_kick`'s default outputs so a NaN there does not untrust it.
+REFUSED_ONLY_OUTPUTS = ("margin_filled_psi",)
 _BASIS = "lookup table sweep (P14); value is a swept table input, not a design choice"
 
 # Axis order matters: refinement ties are taken in grid order, so the inputs
@@ -199,17 +209,23 @@ def kick_cell(mw_ppg, rho_ppg, fg_ppg, ki_ppg, shoe_ft, open_ft, *,
     """One cell of the ``kick`` table (TD = shoe + open length).
 
     NumPy scalars are converted to plain floats first, so a NumPy integer
-    cannot wrap around in the module's squares.
+    cannot wrap around in the module's squares. A boolean (Python or NumPy)
+    raises TypeError, as the module does; NaN and infinity give an ``invalid``
+    or NaN row.
     """
-    shoe, open_ = float(shoe_ft), float(open_ft)
-    return _evaluate(float(mw_ppg), float(rho_ppg), float(fg_ppg), float(ki_ppg),
-                     shoe, shoe + open_, float(hole_in), float(pipe_in))
+    shoe, open_ = _as_float("shoe_ft", shoe_ft), _as_float("open_ft", open_ft)
+    return _evaluate(_as_float("mw_ppg", mw_ppg), _as_float("rho_ppg", rho_ppg),
+                     _as_float("fg_ppg", fg_ppg), _as_float("ki_ppg", ki_ppg),
+                     shoe, shoe + open_, _as_float("hole_in", hole_in),
+                     _as_float("pipe_in", pipe_in))
 
 
 def geometry_cell(mw_ppg, rho_ppg, fg_ppg, ki_ppg, shoe_ft, td_ft, hole_in, pipe_in) -> dict:
-    """One cell of the ``geometry`` table (TD and hole and pipe are axes)."""
-    return _evaluate(float(mw_ppg), float(rho_ppg), float(fg_ppg), float(ki_ppg),
-                     float(shoe_ft), float(td_ft), float(hole_in), float(pipe_in))
+    """One cell of the ``geometry`` table (TD and hole and pipe are axes); see :func:`kick_cell`."""
+    return _evaluate(_as_float("mw_ppg", mw_ppg), _as_float("rho_ppg", rho_ppg),
+                     _as_float("fg_ppg", fg_ppg), _as_float("ki_ppg", ki_ppg),
+                     _as_float("shoe_ft", shoe_ft), _as_float("td_ft", td_ft),
+                     _as_float("hole_in", hole_in), _as_float("pipe_in", pipe_in))
 
 
 _CELLS = {"kick": kick_cell, "geometry": geometry_cell}
@@ -291,12 +307,16 @@ def _no_tolerance_iff_zero(r) -> bool:
     return _skip(r) or bool(r["no_tolerance"]) == (r["volume_bbl"] == 0.0)
 
 
+def _margin_demand(r) -> tuple:
+    """Shoe margin shoe (FG - MW) and demand TD KI, in ft ppg, from the row inputs."""
+    return r["shoe_ft"] * (r["fg_ppg"] - r["mw_ppg"]), r["td_ft"] * r["ki_ppg"]
+
+
 def _no_tolerance_iff_ki0(r) -> bool:
+    """KI >= KI0 is margin <= demand, judged by ``within_limit`` as the module does."""
     if _skip(r):
         return True
-    ki, ki0 = r["ki_ppg"], r["ki0_ppg"]
-    at_or_above = ki >= ki0 or _close(ki, ki0, abs_tol=1e-12)
-    return bool(r["no_tolerance"]) == at_or_above
+    return bool(r["no_tolerance"]) == within_limit(*_margin_demand(r))
 
 
 def _hole(r) -> tuple:
@@ -316,7 +336,7 @@ def _volume_is_height_times_capacity(r) -> bool:
 def _refused_iff_reaches_shoe(r) -> bool:
     if r["invalid"]:
         return True
-    reaches = r["formula_height_ft"] >= r["open_hole_ft"]
+    reaches = within_limit(r["open_hole_ft"], r["formula_height_ft"])
     return bool(r["refused"]) == reaches
 
 
@@ -334,10 +354,12 @@ def _signed_height_agrees(r) -> bool:
         return True
     s = r["signed_height_ft"]
     if r["refused"]:
-        return s == r["formula_height_ft"] and s >= r["open_hole_ft"]
+        return s == r["formula_height_ft"] and within_limit(r["open_hole_ft"], s)
     if r["no_tolerance"]:
-        # the module zeroes |available| <= 1e-9 ft ppg; allow that rounding
-        return s <= 1e-9 / (r["mw_ppg"] - r["rho_ppg"])
+        # the module gives no height where margin <= demand to 1e-9 relative
+        # (within_limit); allow that, doubled for the rounding of (KI0 - KI) TD
+        m, d = _margin_demand(r)
+        return s * (r["mw_ppg"] - r["rho_ppg"]) <= 2 * REL_TOL * max(abs(m), abs(d))
     return _close(s, r["influx_height_ft"], abs_tol=1e-9)
 
 
@@ -402,7 +424,8 @@ def invariants(name: str) -> list:
 _PROBE_BASE = {"shoe_ft": 8800.0, "bottom_ft": 12000.0, "mw_ppg": 15.5, "fg_ppg": 16.0,
                "rho_ppg": 2.0, "ki_ppg": 0.25, "hole_in": 8.5, "pipe_in": 5.0, "vmin_bbl": 0.0}
 
-#: Issue numbers of the probes whose outcome is not the expected one.
+#: Issue numbers of the module faults the probes found, both fixed on main
+#: (c2668caf7, dc5473bfb). A probe that is not as expected must name one of these.
 KNOWN_CAUSES = {
     "boolean": 6385,
     "overflow": 6386,
@@ -439,8 +462,9 @@ def _probe_cases() -> list:
         ("hole_in=numpy.True_", {"hole_in": np.True_, "pipe_in": 0.5}, "refuse", "boolean"),
         ("hole_in=1e160", {"hole_in": 1e160}, "refuse", "overflow"),
         ("hole_in=numpy.float64(1e200)", {"hole_in": np.float64(1e200)}, "refuse", "overflow"),
+        # a finite volume is right here; the fault was a wrapped (negative) square
         ("hole_in=numpy.int64(4e9), pipe_in=numpy.int64(5)",
-         {"hole_in": np.int64(4_000_000_000), "pipe_in": np.int64(5)}, "refuse", "overflow"),
+         {"hole_in": np.int64(4_000_000_000), "pipe_in": np.int64(5)}, "accept", "overflow"),
     ]
     return out
 
@@ -449,7 +473,8 @@ def run_probes() -> list:
     """Call ``kick_tolerance`` on unusual inputs; one record per probe.
 
     ``outcome`` is ``"refuse"`` (ValueError, including the refusal of an
-    influx reaching the shoe), ``"error"`` (any other exception) or
+    influx reaching the shoe, or TypeError, the module's refusal of a
+    boolean), ``"error"`` (any other exception) or
     ``"accept"`` (a result). An accepted result with a non-finite or negative
     volume is recorded as ``"accept-bad"``. ``as_expected`` compares the
     outcome with the expected one; ``cause`` names the known cause
@@ -475,7 +500,7 @@ def run_probes() -> list:
             ok = math.isfinite(vol) and vol >= 0.0
             rec.update({"outcome": "accept" if ok else "accept-bad", "volume_bbl": vol,
                         "status": k.status, "passes": bool(k.passes)})
-        except ValueError as e:
+        except (ValueError, TypeError) as e:
             rec.update({"outcome": "refuse", "error": f"{type(e).__name__}: {e}"[:160]})
         except Exception as e:  # noqa: BLE001 - a probe records any other error
             rec.update({"outcome": "error", "error": f"{type(e).__name__}: {e}"[:160]})
@@ -490,7 +515,11 @@ def lookup_kick(table: Table, outputs: Optional[Sequence[str]] = None, *,
 
     For the ``kick`` table, give ``td_ft`` instead of ``open_ft`` if you like;
     it is converted to ``open_ft = td_ft - shoe_ft``. NumPy scalars are
-    accepted; a missing, non-finite or boolean input is refused.
+    accepted; a missing, non-finite or boolean input is refused. Any other key
+    (``hole_in``, ``pipe_in``) is passed on, so :func:`lookup` refuses one that
+    differs from the table's fixed value or that the table does not hold.
+    Without ``outputs``, every output except :data:`REFUSED_ONLY_OUTPUTS` is
+    interpolated (``margin_filled_psi`` is NaN outside refused cells).
     """
     if td_ft is not None and "open_ft" in table.inputs:
         if "open_ft" in point:
@@ -505,6 +534,11 @@ def lookup_kick(table: Table, outputs: Optional[Sequence[str]] = None, *,
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
         clean[a] = _clean(a, point[a])
+    for k, v in point.items():
+        if k not in clean:
+            clean[k] = _clean(k, v)
+    if outputs is None:
+        outputs = [c for c in table.outputs if c not in REFUSED_ONLY_OUTPUTS]
     return lookup(table, clean, outputs)
 
 
@@ -515,12 +549,22 @@ def kick_volume(table: Table, *, mw_ppg, rho_ppg, fg_ppg, ki_ppg, shoe_ft, td_ft
     Interpolates ``available_ft_ppg`` = shoe (FG - MW) - TD KI. It is linear in
     each of shoe, open length, FG, MW and KI separately and does not depend on
     the influx density, so multilinear interpolation reproduces it to
-    rounding, whatever regime the cell corners are in. The height is that
-    over (MW - rho) at the point; then the module's last step is applied: no
-    tolerance when the height is not above 0, refused when it reaches the
-    open hole (TD - shoe), else volume = height x (hole^2 - pipe^2) / 1029.4.
-    ``near_boundary`` is True when the enclosing cell holds more than one
-    regime; ``trusted`` is False outside the grid.
+    rounding, whatever regime the cell corners are in. The reported height is
+    that over (MW - rho) at the point.
+
+    The regime is decided with the module's own tests on the point's inputs,
+    not on the interpolated value, so a rounding residue cannot change it:
+    no tolerance where the margin shoe (FG - MW) is within the demand TD KI
+    (``within_limit``, 1e-9 relative); refused where the open hole TD - shoe
+    is within the height (margin - demand) / (MW - rho); else volume =
+    height x (hole^2 - pipe^2) / 1029.4. As in the module, a capacity or
+    volume that is not finite raises ValueError. ``near_boundary`` is True
+    when the enclosing cell holds more than one regime; ``trusted`` is False
+    outside the grid.
+
+    Accepted inputs: finite real numbers (Python or NumPy, not booleans) with
+    0 < pipe_in < hole_in and 0 <= rho_ppg < mw_ppg; points beyond the grid
+    are clamped and flagged.
     """
     h, p = _clean("hole_in", hole_in), _clean("pipe_in", pipe_in)
     if not 0.0 < p < h:
@@ -531,23 +575,38 @@ def kick_volume(table: Table, *, mw_ppg, rho_ppg, fg_ppg, ki_ppg, shoe_ft, td_ft
     r = lookup_kick(table, ["available_ft_ppg"], mw_ppg=mw, rho_ppg=rho, fg_ppg=fg_ppg,
                     ki_ppg=ki_ppg, shoe_ft=shoe_ft, td_ft=td_ft)
     s = r.values["available_ft_ppg"] / (mw - rho)
-    open_ft = _clean("td_ft", td_ft) - _clean("shoe_ft", shoe_ft)
-    if s <= 0.0:
-        status, height, volume = "no tolerance", 0.0, 0.0
-    elif s >= open_ft:
-        status, height, volume = "refused: influx reaches shoe", math.nan, math.nan
+    shoe, td = _clean("shoe_ft", shoe_ft), _clean("td_ft", td_ft)
+    margin = shoe * (_clean("fg_ppg", fg_ppg) - mw)
+    demand = td * _clean("ki_ppg", ki_ppg)
+    no_height = within_limit(margin, demand)
+    direct_height = 0.0 if no_height else (margin - demand) / (mw - rho)
+    if within_limit(td - shoe, direct_height):
+        return {"status": "refused: influx reaches shoe", "influx_height_ft": math.nan,
+                "volume_bbl": math.nan, "signed_height_ft": s,
+                "near_boundary": bool(r.flag_boundary), "trusted": not r.outside_grid,
+                "outside_grid": r.outside_grid}
+    capacity = (h * h - p * p) / ANNULAR_CAPACITY_DIVISOR
+    if no_height:
+        status, height = "no tolerance", 0.0
     else:
-        status, height = "tolerance", s
-        volume = s * (h * h - p * p) / ANNULAR_CAPACITY_DIVISOR
+        status, height = "tolerance", max(s, 0.0)
+    volume = height * capacity
+    if not (math.isfinite(capacity) and math.isfinite(volume)):
+        raise ValueError("annular capacity or influx volume is not finite")
     return {"status": status, "influx_height_ft": height, "volume_bbl": volume,
             "signed_height_ft": s, "near_boundary": bool(r.flag_boundary),
             "trusted": not r.outside_grid, "outside_grid": r.outside_grid}
 
 
-def _clean(name: str, value) -> float:
+def _as_float(name: str, value) -> float:
+    """``float(value)``, refusing a Python or NumPy boolean with TypeError."""
     if isinstance(value, bool) or type(value).__name__ == "bool_":
         raise TypeError(f"{name} must be a number, not a boolean")
-    v = float(value)
+    return float(value)
+
+
+def _clean(name: str, value) -> float:
+    v = _as_float(name, value)
     if not math.isfinite(v):
         raise ValueError(f"{name} must be finite, got {value!r}")
     return v

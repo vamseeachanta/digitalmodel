@@ -10,13 +10,14 @@ pipe diameter as axes.
 - Zero margin gives zero tolerance.
 - The ten other invariants below also hold.
 
-Unusual inputs found two module faults: booleans are read as numbers (#6385), and the squared
-diameters overflow (#6386). Neither reaches a table cell.
+Unusual inputs found three module faults: booleans read as numbers (#6385), overflowing squared
+diameters (#6386) and exact limit comparisons (#6387). Main has fixed all three (c2668caf7,
+dc5473bfb, fa94a4f10), and all 58 probes now behave as expected. The table functions refuse
+booleans and non-finite capacities as the module does.
 
 The Deckhand tool `casing_kick_tolerance` matches the table exactly at all 18 cells checked:
-volume, height, shoe margin, KI0, capacity and verdict. Equality probes found the module and
-the tool comparing at a limit differently (#6387): an exact or absolute test in the module, a
-1e-9 relative test in the tool. The tool's output also contradicts itself at one such limit
+volume, height, shoe margin, KI0, capacity and verdict. At 7 probes at a limit, the module and
+the tool now give the same verdict. The tool's output contradicts itself at one such limit
 (aceengineer-website#516). Seven hand calculations agree with the table to 1e-12.
 
 ## What is built
@@ -27,7 +28,8 @@ the tool comparing at a limit differently (#6387): an exact or absolute test in 
   produce a tabulated value.
 * `scripts/lookup/build_kick_tolerance_table.py`: builds the tables and writes `summary.json`
   in this folder. The tables (CSV, Parquet, meta JSON) and the violation list go to
-  `reports/lookup/kick_tolerance/`, which git ignores. A build takes about 15 s.
+  `reports/lookup/kick_tolerance/`, which git ignores. The recorded build took 51 s for the tables
+(12 s base, 39 s refined) and about 90 s with the accuracy checks; timings vary by machine.
 * `tests/lookup/test_kick_tolerance_lookup.py`: small grids, the hand checks, the Deckhand
   cells and probes, unusual inputs, and a rebuild against `summary.json` (marked slow).
 * `tests/lookup/data/kick_tolerance_deckhand_cells.json`: the recorded tool outputs.
@@ -62,8 +64,10 @@ Table 1: Sweep definition. Minimum acceptable volume 0 in every cell.
   because the result bends only in them, through 1/(MW - rho). The height is linear in FG, KI,
   shoe and open length separately.
 * **Regimes.** In the `kick` table, 231,390 cells have no tolerance (FG at or below
-  MW + KI TD / shoe), 107,832 are refused because the influx would reach the shoe, and 54,762
-  give a volume.
+  MW + KI TD / shoe), 107,833 are refused because the influx would reach the shoe, and 54,761
+  give a volume (231,390 + 107,833 + 54,761 = 393,984). One cell (MW 9, influx 0.2, FG 20, KI 0,
+  shoe 200 ft, open 250 ft) has H = 200 x 11 / 8.8 = 250 ft, the open hole exactly; in floating
+  point H = 249.99999999999997, which the module refuses since #6387 was fixed.
 
 ## How to read the table
 
@@ -81,7 +85,9 @@ Each cell holds these columns:
 
 A refused cell keeps the refusal's `formula_height_ft` and `margin_filled_psi`; its volume is
 NaN. The module refuses such a case because, once the influx fills the open hole, the static
-shoe pressure stops rising, so this method has no volume limit to report.
+shoe pressure stops rising, so this method has no volume limit to report. `margin_filled_psi`
+is NaN in every other cell, so `lookup_kick` leaves it out of its default outputs; asked for by
+name, it marks a result untrusted unless every weighted corner is refused.
 
 **Use `kick_volume`, not interpolation of `volume_bbl`.** The volume has two regime boundaries
 (no tolerance, refused). They cut through most cells that hold a tolerance: of 2,000 random
@@ -100,22 +106,35 @@ rho_ppg=, fg_ppg=, ki_ppg=, shoe_ft=, td_ft=, hole_in=, pipe_in=)` does four thi
 
 1. interpolates `available_ft_ppg`;
 2. divides it by (MW - rho) at the point;
-3. gives "no tolerance" at a height of 0 or less, and "refused" at a height of at least the
-   open hole;
-4. multiplies by (D_h^2 - D_p^2) / 1029.4 for any hole and pipe.
+3. decides the regime with the module's own tests on the point's inputs, not on the
+   interpolated value: "no tolerance" where the margin shoe (FG - MW) is within the demand
+   TD KI, and "refused" where the open hole is within the height (margin - demand) / (MW - rho),
+   each by `within_limit` (1e-9 relative), so a rounding residue cannot change the regime;
+4. multiplies the height by (D_h^2 - D_p^2) / 1029.4 for any hole and pipe, and raises
+   ValueError when the capacity or volume is not finite, as the module does.
+
+Accepted inputs: finite real numbers, Python or NumPy (int32, int64, float32, float64), not
+booleans, with 0 < pipe < hole and 0 <= influx density < MW. A point beyond the grid is clamped
+and returned with `trusted` False and the axis named in `outside_grid`. `lookup_kick` passes any
+key other than the swept inputs on to `lookup`, so `hole_in=12.0` against the `kick` table's
+fixed 8.5 in is refused, not ignored.
 
 | Check (4,000 random points inside the `kick` ranges, random hole 6-26 in and pipe) | Result |
 |---|---|
 | same regime as a direct call | 4,000 of 4,000 |
 | volume, relative error (693 points with a tolerance) | median 2e-16, largest 2e-14 |
-| time per call, `kick_volume` / direct `kick_tolerance` | about 0.2 ms / 0.005-0.01 ms |
+| time per call, `kick_volume` / direct `kick_tolerance` | 0.44 ms / 0.031 ms in the recorded build |
 
 Table 2: Accuracy of `kick_volume`. Interpolating `volume_bbl` itself is accurate only where
-all corners have a tolerance: median 0.4 %, largest 2.4 %, at the 46 such points.
+all corners have a tolerance: median 0.4 %, largest 2.4 %, at the 46 such points. Separate tests
+check the regime at the thresholds: zero margin off the grid, KI 1e-10 below KI0, an open hole
+1e-10 relative above the height, a height equal to the open hole, and KI equal to KI0.
 
 The lookup is exact because the method is a closed form. The table is a record and an
-invariant check of the module over its range, not a speed-up: a direct call is 30 to 45 times
-faster than a lookup in pure Python.
+invariant check of the module over its range, not a speed-up: in pure Python a direct call was
+about 12 to 14 times faster than a lookup in the recorded build (`lookup_kick` 507 us against
+42 us, `kick_volume` 438 us against 31 us). The ratio varies by machine; an earlier build gave
+about 30 to 50.
 
 ## Invariants (every cell)
 
@@ -129,16 +148,17 @@ faster than a lookup in pure Python.
 6. A denser influx never lowers the volume (a gas kick is the worst case).
 7. A longer open hole (deeper TD at the same shoe) never raises the volume. In `geometry`, a
    deeper shoe at the same TD never lowers it.
-8. "No tolerance" holds exactly where the volume is 0, and exactly where KI >= KI0.
+8. "No tolerance" holds exactly where the volume is 0, and exactly where KI >= KI0, judged as
+   the module does: shoe (FG - MW) within TD KI by `within_limit` (1e-9 relative).
 9. Volume = height x capacity, capacity = (D_h^2 - D_p^2) / 1029.4, and a reported height is
    below the open hole.
-10. A refusal happens exactly where the formula height reaches the open hole.
+10. A refusal happens exactly where the formula height reaches the open hole (`within_limit`).
 11. KI0 = shoe (FG - MW) / TD, and the shoe margin = 0.052 shoe (FG - MW).
 12. (`geometry`) The height does not change with hole or pipe diameter. The volume does not
     fall with hole diameter or rise with pipe diameter.
 13. `signed_height_ft` equals the module height where there is a tolerance. Where there is
-    none, it is not above 0 (to the module's rounding). Where refused, it equals the refusal's
-    formula height and is at or above the open hole.
+    none, it is not above 0 (to the module's 1e-9 relative tolerance). Where refused, it equals
+    the refusal's formula height and is at, within rounding of, or above the open hole.
 
 Every invariant held in every cell and pair of neighbours checked, in both tables
 (`summary.json`, `checked`). A refused or invalid cell has NaN volume and is skipped by the
@@ -176,34 +196,36 @@ through the MCP connector and returned the same 43.576447383630125 bbl.
   cover tolerance, below minimum, zero margin, FG below MW, KI = KI0, refused, KI 0 and 3, and
   hole sizes 6 to 26 in. All 18 match the table exactly in kick tolerance, height, shoe margin,
   KI0 and capacity. The verdict and the refusal match too.
-* **7 probes at a limit to rounding.**
-  * Two match: a height exactly equal to the open hole (both refuse), and a minimum volume
-    equal to the tolerance (both pass).
-  * Four differ, issue #6387:
-    * P1 and P2, KI 1e-10 below KI0. The module gives 1.67e-9 bbl and passes a zero minimum;
-      the tool says no tolerance.
-    * P3b, a height 1e-10 below the open hole. The module gives 45.90 bbl; the tool refuses.
-    * P5, influx density 1e-12 below the mud weight. The module gives no tolerance; the tool
-      refuses the input.
-  * In P1 and P2 the tool also reports `no_tolerance: true` beside a nonzero volume, issue
-    aceengineer-website#516.
-  * P3, a height 1e-9 below the open hole, falls just outside the tool's tolerance band, and
-    both report 45.90 bbl.
+* **7 probes at a limit to rounding.** The module and the tool give the same verdict at all 7.
+  * P4, a height exactly equal to the open hole: both refuse. P6, a minimum volume equal to the
+    tolerance: both pass.
+  * P3b, a height 1e-10 relative below the open hole: both refuse. P5, influx density 1e-12
+    below the mud weight: both refuse the input. Before fa94a4f10 (#6387) the module compared
+    these limits exactly and gave 45.90 bbl and no tolerance.
+  * P1 and P2, KI 1e-10 below KI0: both say no tolerance, and the module gives 0 bbl. The tool
+    reports `no_tolerance: true` beside a nonzero 1.67e-9 bbl, issue aceengineer-website#516;
+    this is the only remaining difference.
+  * P3, a height 1e-9 relative below the open hole, falls just outside the 1e-9 band, and both
+    report 45.90 bbl.
 
 ## Unusual inputs
 
 `kick_tolerance` was called directly on 58 probes (`run_probes`): NaN, infinite, negative and
 zero values of every input; shoe at the datum; zero influx density and KI; influx equal to the
 mud weight; pipe equal to the hole; shoe at TD; NumPy integer and float32 inputs; booleans;
-and huge diameters. 48 behave as expected. The other 10 have two causes:
+and huge diameters. All 58 behave as expected on the current module. A probe counts as
+refused on ValueError or TypeError.
 
-| Cause | Probes | Issue |
-|---|---|---|
-| Booleans read as numbers: `hole_in=True` gives 0.0756 bbl, `ki_ppg=False` gives 14.96 bbl, `numpy.True_` is accepted | 7 | #6385 |
-| Squared diameters overflow: 1e160 in raises `OverflowError`; `numpy.float64(1e200)` gives an infinite volume that passes; `numpy.int64(4e9)` wraps to a negative volume | 3 | #6386 |
+| Former fault | Probes | Issue | Fixed on main | Behaviour now |
+|---|---|---|---|---|
+| Booleans read as numbers (`hole_in=True` gave 0.0756 bbl, `ki_ppg=False` 14.96 bbl, `numpy.True_` accepted) | 7 | #6385 | c2668caf7 (#6551) | TypeError |
+| Squared diameters overflow (1e160 in raised `OverflowError`, `numpy.float64(1e200)` gave an infinite volume that passed, `numpy.int64(4e9)` wrapped to a negative volume) | 3 | #6386 | dc5473bfb (#6565) | 1e160 and 1e200: ValueError; int64 4e9: a finite 1.61e18 bbl |
+| Exact limit comparisons (Deckhand probes P1, P2, P3b, P5) | - | #6387 | fa94a4f10 (#6605) | `within_limit`, 1e-9 relative |
 
-Table 4: Probe faults. NumPy integer and float32 inputs of ordinary size are accepted. The
-table cells convert every input to a plain float, so neither fault reaches a cell.
+Table 4: Module faults found by the probes, all fixed on main. NumPy integer and float32 inputs
+of ordinary size are accepted. `kick_cell`, `geometry_cell`, `lookup_kick` and `kick_volume`
+refuse booleans with TypeError and convert other inputs to plain floats; `kick_volume` refuses a
+non-finite capacity or volume with ValueError.
 
 ## Sources
 
@@ -215,8 +237,9 @@ table cells convert every input to a plain float, so neither fault reaches a cel
 | Static shut-in kick tolerance, influx at bottom, shoe as weakest point | BSEE TAP project 008, *Improved Kick Tolerance Analysis* (LSU/MMS, Ohara and Flores-Avila, ed. J. R. Smith), Eq. (1): KT = (rho_ff - rho_m) Dff/D - (rho_m - rho_k) Lk/D; solved for Lk at KT = KI this is the module's H | Santos, Catak and Valluri, "Concepts, misconceptions about kick tolerance", *Drilling Contractor* (IADC), Nov 2010: maximum influx height at the shoe from FG, MW, influx density and pore pressure, turned into a volume with the annular capacity (method steps only, no closed form) | confirmed (closed form from one source, steps from both) |
 | Hole and pipe sizes, axis ranges | - | - | assumed (example sizes; the tool's ordinary ranges) |
 
-Table 5: Sources. Values are quoted; no text is copied. The second source adds a Boyle's-law
-expansion of the influx from the shoe to the bottom and takes the smaller volume. The module
+Table 5: Sources. Values are quoted; no text is copied. The second source describes the
+current practice of a Boyle's-law expansion of the influx from the shoe to the bottom, taking
+the smaller volume, and argues that this step is flawed. The module
 leaves that out ("no gas expansion", its screening basis), so the table gives the module's
 static number, not a full kick tolerance.
 

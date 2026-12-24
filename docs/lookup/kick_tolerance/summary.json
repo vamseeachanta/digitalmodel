@@ -3,8 +3,8 @@
  "cells_base_total": 300096,
  "violations_total": 0,
  "build_seconds": {
-  "base": 3.044769699976314,
-  "refined": 15.152215200010687
+  "base": 12.366148141212761,
+  "refined": 38.692871890962124
  },
  "tables": {
   "kick": {
@@ -65,15 +65,15 @@
     "refine_capped": true,
     "status_counts": {
      "no tolerance": 231390,
-     "meets minimum volume": 54762,
-     "refused": 107832
+     "meets minimum volume": 54761,
+     "refused": 107833
     },
     "checked": {
      "finite outputs where valid": 393984,
-     "stronger shoe never lowers the volume": 253320,
-     "heavier mud never raises the volume": 265818,
+     "stronger shoe never lowers the volume": 253319,
+     "heavier mud never raises the volume": 265817,
      "zero margin gives zero tolerance": 393984,
-     "higher kick intensity never raises the volume": 231917,
+     "higher kick intensity never raises the volume": 231916,
      "denser influx never lowers the volume": 236551,
      "no tolerance exactly where the volume is 0": 393984,
      "no tolerance exactly where KI >= KI0": 393984,
@@ -81,21 +81,21 @@
      "refused exactly where the formula height reaches the shoe": 393984,
      "KI0 and shoe margin match the hand forms": 393984,
      "signed height agrees with the module height": 393984,
-     "longer open hole never raises the volume": 226617
+     "longer open hole never raises the volume": 226616
     },
     "violations": {},
     "violating_cells": 0,
     "break_extent": {},
     "file_bytes": {
-     "csv": 77088963,
-     "meta": 1678,
-     "parquet": 3318452
+     "csv": 77088880,
+     "meta": 1559,
+     "parquet": 3318276
     }
    },
    "accuracy": {
     "points": 4000,
-    "lookup_us": 235.27817500871606,
-    "direct_call_us": 5.0063999951817095,
+    "lookup_us": 506.62239524535835,
+    "direct_call_us": 42.44112269952893,
     "kinds": {
      "flag boundary (not trusted)": 1716,
      "no tolerance cell": 1865,
@@ -122,19 +122,19 @@
    },
    "accuracy_kick_volume": {
     "points": 4000,
-    "kick_volume_us": 208.3262505911989,
-    "direct_call_us": 7.44794963975437,
+    "kick_volume_us": 437.85577872768044,
+    "direct_call_us": 31.440553488209844,
     "regimes": {
      "same regime": 4000
     },
     "tolerance_points": 693,
-    "rel_error_volume_median": 2.1149600189681384e-16,
+    "rel_error_volume_median": 2.0277115464398624e-16,
     "rel_error_volume_p99": 3.750026971541945e-15,
     "rel_error_volume_max": 1.9739681375664433e-14,
     "abs_error_height_ft_max": 5.4569682106375694e-12,
     "tolerance_points_inside_one_regime": 16,
     "rel_error_inside_median": 1.9150896699673605e-16,
-    "rel_error_inside_p99": 4.245352196627094e-16
+    "rel_error_inside_p99": 4.9357341158638935e-16
    }
   },
   "geometry": {
@@ -235,7 +235,7 @@
     "break_extent": {},
     "file_bytes": {
      "csv": 12759652,
-     "meta": 1440,
+     "meta": 1343,
      "parquet": 126453
     }
    }
@@ -598,99 +598,8 @@
  ],
  "probes": {
   "total": 58,
-  "as_expected": 48,
-  "not_as_expected": [
-   {
-    "probe": "hole_in=True",
-    "expected": "refuse",
-    "outcome": "accept",
-    "cause": "boolean",
-    "volume_bbl": 0.07555641905748764,
-    "status": "meets minimum volume",
-    "error": null
-   },
-   {
-    "probe": "pipe_in=True",
-    "expected": "refuse",
-    "outcome": "accept",
-    "cause": "boolean",
-    "volume_bbl": 7.177859810461326,
-    "status": "meets minimum volume",
-    "error": null
-   },
-   {
-    "probe": "ki_ppg=True",
-    "expected": "refuse",
-    "outcome": "accept",
-    "cause": "boolean",
-    "volume_bbl": 0.0,
-    "status": "no tolerance",
-    "error": null
-   },
-   {
-    "probe": "ki_ppg=False",
-    "expected": "refuse",
-    "outcome": "accept",
-    "cause": "boolean",
-    "volume_bbl": 14.960170973382551,
-    "status": "meets minimum volume",
-    "error": null
-   },
-   {
-    "probe": "rho_ppg=True",
-    "expected": "refuse",
-    "outcome": "accept",
-    "cause": "boolean",
-    "volume_bbl": 4.43177478678574,
-    "status": "meets minimum volume",
-    "error": null
-   },
-   {
-    "probe": "vmin_bbl=True",
-    "expected": "refuse",
-    "outcome": "accept",
-    "cause": "boolean",
-    "volume_bbl": 4.760054400621721,
-    "status": "meets minimum volume",
-    "error": null
-   },
-   {
-    "probe": "hole_in=numpy.True_",
-    "expected": "refuse",
-    "outcome": "accept",
-    "cause": "boolean",
-    "volume_bbl": 0.07555641905748764,
-    "status": "meets minimum volume",
-    "error": null
-   },
-   {
-    "probe": "hole_in=1e160",
-    "expected": "refuse",
-    "outcome": "error",
-    "cause": "overflow",
-    "volume_bbl": null,
-    "status": null,
-    "error": "OverflowError: (34, 'Result too large')"
-   },
-   {
-    "probe": "hole_in=numpy.float64(1e200)",
-    "expected": "refuse",
-    "outcome": "accept-bad",
-    "cause": "overflow",
-    "volume_bbl": Infinity,
-    "status": "meets minimum volume",
-    "error": null
-   },
-   {
-    "probe": "hole_in=numpy.int64(4e9), pipe_in=numpy.int64(5)",
-    "expected": "refuse",
-    "outcome": "accept-bad",
-    "cause": "overflow",
-    "volume_bbl": -2.464896274128311e+17,
-    "status": "below minimum volume",
-    "error": null
-   }
-  ],
+  "as_expected": 58,
+  "not_as_expected": [],
   "known_causes": {
    "boolean": 6385,
    "overflow": 6386

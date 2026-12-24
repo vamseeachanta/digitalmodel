@@ -119,14 +119,13 @@ def test_hand_values_from_the_written_arithmetic():
     assert refused["refused"] and math.isnan(refused["volume_bbl"])
 
 
-# Tool probes whose tool outcome differs from the module at rounding level:
-# digitalmodel #6387 (limit comparisons), aceengineer-website #516 (no_tolerance
-# reported with a nonzero volume).
+# Tool probes whose tool output differs from the module: the tool reports
+# no_tolerance with a nonzero volume of 1.67e-9 bbl (aceengineer-website #516);
+# the module gives 0. Since fa94a4f10 (#6387 fixed) the module's limit
+# comparisons agree with the tool on P3b and P5.
 KNOWN_TOOL_PROBE_DIFFERENCES = {
     "P1 KI 1e-10 below KI0",
     "P2 KI 1e-10 below KI0, min 10",
-    "P3b height 1e-10 relative below open hole",
-    "P5 influx 1e-12 below mud, no tolerance",
 }
 
 
@@ -180,7 +179,10 @@ def test_tool_probe_differences_have_known_causes():
     differ = {p["label"] for p in doc["probes"] if not _agrees(p)}
     assert differ <= KNOWN_TOOL_PROBE_DIFFERENCES, differ - KNOWN_TOOL_PROBE_DIFFERENCES
     # The minimum-volume equality and the exact refusal agree.
-    assert {"P4 height equals open hole", "P6 minimum volume equals tolerance"}.isdisjoint(differ)
+    assert {"P3 height 1e-9 relative below open hole",
+            "P3b height 1e-10 relative below open hole", "P4 height equals open hole",
+            "P5 influx 1e-12 below mud, no tolerance",
+            "P6 minimum volume equals tolerance"}.isdisjoint(differ)
 
 
 def test_unusual_inputs_have_known_causes():
@@ -295,3 +297,107 @@ def test_summary_matches_a_rebuild():
         assert doc["tables"][name]["refined"]["axes"] == {k: len(v) for k, v in t.axes.items()}
         total += len(check(t, kt.invariants(name)).violations)
     assert doc["violations_total"] == total
+
+
+# Round-2 review points (each test failed before its fix).
+P = dict(rho_ppg=2.0, shoe_ft=7000.0, hole_in=8.5, pipe_in=5.0)
+THRESHOLDS = [
+    # point 1: zero margin (FG = MW) off the grid (the review's case, and one that
+    # leaves a rounding residue on this test grid)
+    dict(P, mw_ppg=13.7, fg_ppg=13.7, ki_ppg=0.0, td_ft=9000.0),
+    dict(P, mw_ppg=11.1, fg_ppg=11.1, ki_ppg=0.0, shoe_ft=25000.0, td_ft=27000.0),
+    # point 2: KI 1e-10 below KI0 = 7000 x 1 / 9000
+    dict(P, mw_ppg=12.0, fg_ppg=13.0, ki_ppg=7000.0 / 9000.0 - 1e-10, td_ft=9000.0),
+    # point 2: open hole 1e-10 relative above H = 7000 x 1 / 10 = 700 ft
+    dict(P, mw_ppg=12.0, fg_ppg=13.0, ki_ppg=0.0, td_ft=7000.0 + 700.0 * (1.0 + 1e-10)),
+    # height exactly the open hole, and KI exactly KI0
+    dict(P, mw_ppg=12.0, fg_ppg=13.0, ki_ppg=0.0, td_ft=7700.0),
+    dict(P, mw_ppg=11.5, fg_ppg=12.5, ki_ppg=0.5, td_ft=14000.0),
+]
+
+
+@pytest.mark.parametrize("p", THRESHOLDS)
+def test_kick_volume_regime_matches_the_module_at_thresholds(small_kick, p):
+    r = kt.kick_volume(small_kick, **p)
+    d = kt.geometry_cell(**p)
+    if d["refused"]:
+        assert r["status"].startswith("refused") and math.isnan(r["volume_bbl"]), r
+    elif d["no_tolerance"]:
+        assert r["status"] == "no tolerance" and r["volume_bbl"] == 0.0, r
+    else:
+        assert r["status"] == "tolerance"
+        assert r["volume_bbl"] == pytest.approx(d["volume_bbl"], rel=1e-9, abs=0)
+
+
+def test_kick_volume_refuses_a_non_finite_capacity(small_kick):
+    p = dict(mw_ppg=15.0, rho_ppg=2.0, fg_ppg=16.0, ki_ppg=0.5, shoe_ft=10000.0, td_ft=12500.0)
+    for hole in (1e160, 1e200, np.float64(1e200)):
+        with pytest.raises(ValueError, match="not finite"):
+            kt.kick_volume(small_kick, hole_in=hole, pipe_in=5.0, **p)
+    # a large finite NumPy integer hole stays finite (no wrap-around)
+    r = kt.kick_volume(small_kick, hole_in=np.int64(4_000_000_000), pipe_in=np.int32(5), **p)
+    assert r["status"] == "tolerance" and math.isfinite(r["volume_bbl"]) and r["volume_bbl"] > 0
+
+
+def test_lookup_kick_default_outputs_are_trusted_at_a_node(small_kick):
+    node = kt.lookup_kick(small_kick, mw_ppg=15.0, rho_ppg=2.0, fg_ppg=16.0, ki_ppg=0.5,
+                          shoe_ft=10000.0, td_ft=12500.0)
+    assert node.trusted, node.nan_outputs
+    assert "margin_filled_psi" not in node.values
+    asked = kt.lookup_kick(small_kick, ["margin_filled_psi"], mw_ppg=15.0, rho_ppg=2.0,
+                           fg_ppg=16.0, ki_ppg=0.5, shoe_ft=10000.0, td_ft=12500.0)
+    assert not asked.trusted  # NaN outside refused cells, so asked for, it is flagged
+
+
+def test_lookup_kick_forwards_fixed_inputs(small_kick):
+    p = dict(mw_ppg=15.0, rho_ppg=2.0, fg_ppg=16.0, ki_ppg=0.5, shoe_ft=10000.0, open_ft=2500.0)
+    with pytest.raises(ValueError, match="differs from the table's fixed value"):
+        kt.lookup_kick(small_kick, ["volume_bbl"], hole_in=12.0, **p)
+    with pytest.raises(ValueError, match="neither swept nor fixed"):
+        kt.lookup_kick(small_kick, ["volume_bbl"], casing_in=9.625, **p)
+    with pytest.raises(TypeError, match="boolean"):
+        kt.lookup_kick(small_kick, ["volume_bbl"], pipe_in=True, **p)
+    ok = kt.lookup_kick(small_kick, ["volume_bbl"], hole_in=np.float64(8.5), pipe_in=5, **p)
+    assert ok.values["volume_bbl"] == pytest.approx(HAND[0][3], rel=1e-12, abs=0)
+
+
+def test_cells_refuse_booleans():
+    base = [15.0, 2.0, 16.0, 0.5, 10000.0, 2500.0]
+    for i in range(len(base)):
+        for b in (True, False, np.True_):
+            args = list(base)
+            args[i] = b
+            with pytest.raises(TypeError, match="boolean"):
+                kt.kick_cell(*args)
+    for kw in ({"hole_in": True}, {"pipe_in": np.True_}):
+        with pytest.raises(TypeError, match="boolean"):
+            kt.kick_cell(*base, **kw)
+    with pytest.raises(TypeError, match="boolean"):
+        kt.geometry_cell(15.0, 2.0, 16.0, 0.5, 10000.0, 12500.0, 8.5, True)
+
+
+def test_invariants_use_the_module_limit_tolerance():
+    # H = 200 x 11 / 8.8 = 250 ft = the open hole; in floats 249.99999999999997.
+    # The module refuses it (within_limit); the invariants must agree.
+    t = kt.build_table("kick", {"mw_ppg": [9.0], "rho_ppg": [0.2], "fg_ppg": [20.0],
+                                "ki_ppg": [0.0], "shoe_ft": [200.0], "open_ft": [250.0]},
+                       refine=False)
+    assert t[0]["refused"]
+    report = check(t, kt.invariants("kick"))
+    assert report.ok, [(v.invariant, v.detail) for v in report.violations]
+    # KI 1e-10 below KI0: the module gives no tolerance; invariants 8 and 13 agree
+    g = kt.build_table("kick", {"mw_ppg": [12.0], "rho_ppg": [2.0], "fg_ppg": [13.0],
+                                "ki_ppg": [7000.0 / 9000.0 - 1e-10], "shoe_ft": [7000.0],
+                                "open_ft": [2000.0]}, refine=False)
+    assert g[0]["no_tolerance"]
+    report = check(g, kt.invariants("kick"))
+    assert report.ok, [(v.invariant, v.detail) for v in report.violations]
+
+
+def test_probes_count_a_type_error_as_a_refusal():
+    records = {r["probe"]: r for r in kt.run_probes()}
+    for label in ("hole_in=True", "ki_ppg=False", "hole_in=numpy.True_"):
+        assert records[label]["outcome"] == "refuse", records[label]
+        assert records[label]["as_expected"]
+    assert all(r["as_expected"] for r in records.values()), [
+        r for r in records.values() if not r["as_expected"]]
