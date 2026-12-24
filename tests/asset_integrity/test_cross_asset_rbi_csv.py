@@ -1,0 +1,106 @@
+"""CSV loader for the cross-asset RBI register (#5947)."""
+
+import io
+
+import numpy as np
+import pytest
+
+from digitalmodel.asset_integrity.cross_asset_rbi import (
+    load_asset_register,
+    prioritize_backlog,
+)
+
+HEADER = (
+    "asset_id,asset_class,condition_rating,consequence_class,"
+    "years_since_inspection,statutory_interval_yr,est_cost"
+)
+ROWS = [
+    "BR-1,bridge,4,D,1.0,2.0,50",
+    "PL-1,pipeline,7,E,3.0,2.0,30",
+    "VS-1,vessel,6,B,2.5,5.0,10",
+    "WT-1,turbine,3,C,0.5,1.0,80",
+]
+
+
+def _csv(rows=ROWS, header=HEADER):
+    return io.StringIO("\n".join([header, *rows]) + "\n")
+
+
+def test_csv_round_trip_matches_frame_ranking():
+    out = prioritize_backlog(load_asset_register(_csv()), budget=100.0)
+    # Same register as test_cross_asset_rbi: overdue PL-1 first, then risk.
+    assert list(out["asset_id"]) == ["PL-1", "BR-1", "WT-1", "VS-1"]
+    assert list(out["funded"]) == [True, True, False, True]
+
+
+def test_path_source_and_numeric_dtypes(tmp_path):
+    path = tmp_path / "register.csv"
+    path.write_text(_csv().getvalue())
+    df = load_asset_register(path)
+    assert df["condition_rating"].dtype == np.float64
+    assert df["est_cost"].tolist() == [50.0, 30.0, 10.0, 80.0]
+
+
+def test_ids_kept_as_text_and_extra_columns_kept():
+    df = load_asset_register(_csv(["007,bridge,4,D,1,2,50,city"], HEADER + ",owner"))
+    assert df.loc[0, "asset_id"] == "007"
+    assert df.loc[0, "owner"] == "city"
+
+
+def test_header_and_cell_whitespace_stripped():
+    header = " " + HEADER.replace(",", " , ")
+    rows = [" BR-1 , bridge , 4 , d , 1 , 2 , 50 "]
+    df = load_asset_register(_csv(rows, header))
+    assert df.loc[0, "asset_id"] == "BR-1"
+    assert df.loc[0, "consequence_class"] == "D"
+
+
+def test_numeric_consequence_class_accepted():
+    df = load_asset_register(_csv(["BR-1,bridge,4,4,1,2,50"]))
+    out = prioritize_backlog(df)
+    assert out.loc[0, "cof_category"] == 4
+    assert out.loc[0, "cof_class"] == "D"
+
+
+def test_missing_column_named():
+    header = HEADER.replace(",est_cost", "")
+    rows = [r.rsplit(",", 1)[0] for r in ROWS]
+    with pytest.raises(ValueError, match="est_cost"):
+        load_asset_register(_csv(rows, header))
+
+
+def test_no_rows_refused():
+    with pytest.raises(ValueError, match="no rows"):
+        load_asset_register(_csv([]))
+
+
+@pytest.mark.parametrize(
+    "cell", ["", "nan", "NaN", "inf", "-inf", "True", "abc", "4 5", "1,5"]
+)
+def test_malformed_number_refused_with_asset_and_column(cell):
+    rows = list(ROWS)
+    rows[2] = f'VS-1,vessel,"{cell}",B,2.5,5.0,10'
+    with pytest.raises(ValueError, match=r"VS-1.*condition_rating"):
+        load_asset_register(_csv(rows))
+
+
+@pytest.mark.parametrize("cls", ["", "F", "6", "0", "x", "\u00b2", "05x"])
+def test_bad_consequence_class_refused(cls):
+    rows = list(ROWS)
+    rows[0] = f"BR-1,bridge,4,{cls},1.0,2.0,50"
+    with pytest.raises(ValueError, match=r"BR-1.*consequence"):
+        load_asset_register(_csv(rows))
+
+
+def test_blank_and_duplicate_asset_id_refused():
+    with pytest.raises(ValueError, match="asset_id"):
+        load_asset_register(_csv([",bridge,4,D,1,2,50"]))
+    with pytest.raises(ValueError, match="duplicate.*BR-1"):
+        load_asset_register(_csv([ROWS[0], ROWS[0]]))
+
+
+def test_non_text_source_refused():
+    with pytest.raises(TypeError):
+        load_asset_register(None)
+    with pytest.raises(TypeError):
+        load_asset_register(True)
