@@ -46,6 +46,8 @@ except ImportError:
     interpolate = DummyModule()
     signal = DummyModule()
 
+from digitalmodel.common.validate import finite_values, non_negative_values
+
 from .sn_curves import BilinearSNCurve, PowerLawSNCurve, SNCurveBase
 from .damage_accumulation import LinearDamageAccumulation
 
@@ -544,9 +546,19 @@ class ResponsePSDCalculator:
         input_psd : np.ndarray
             Input power spectral density
         transfer_function : callable or np.ndarray
-            Transfer function H(f) or array of |H(f)|^2
+            Callable complex H(f), evaluated on the response grid, or an
+            array of the power gain |H(f)|^2 with one value per entry of
+            ``input_frequency``. An array always belongs to the input grid,
+            also when its length equals that of ``response_frequency``; it
+            is interpolated linearly onto the response grid and taken as
+            zero outside the input band, as the input PSD is.
         response_frequency : np.ndarray, optional
             Desired response frequency array
+
+        Accepted inputs: one-dimensional arrays of finite real numbers;
+        ``input_psd`` and an array gain are also non-negative, and
+        ``input_psd`` has one value per input frequency. Booleans, complex,
+        masked, NaN, None, time and text entries raise ``ValueError``.
 
         Returns
         -------
@@ -555,11 +567,17 @@ class ResponsePSDCalculator:
         psd_response : np.ndarray
             Response power spectral density
         """
+        input_frequency = finite_values("input_frequency", input_frequency)
+        input_psd = non_negative_values("input_psd", input_psd)
+        if input_frequency.ndim != 1 or input_psd.shape != input_frequency.shape:
+            raise ValueError("input_frequency and input_psd must be matching one-dimensional arrays")
         # Use input frequency if response frequency not specified
         if response_frequency is None:
             freq_response = input_frequency.copy()
         else:
-            freq_response = np.asarray(response_frequency)
+            freq_response = finite_values("response_frequency", response_frequency)
+            if freq_response.ndim != 1:
+                raise ValueError("response_frequency must be one-dimensional")
 
         # Interpolate input PSD to response frequency grid
         psd_interp = interpolate.interp1d(
@@ -575,25 +593,31 @@ class ResponsePSDCalculator:
             H_squared = np.abs(H_values) ** 2
         else:
             # An array is a power gain |H(f)|^2: real and nonnegative.
-            masked = np.ma.is_masked(transfer_function)
-            transfer_function = np.asarray(transfer_function)
-            if (masked or transfer_function.ndim != 1 or np.iscomplexobj(transfer_function)
-                    or not np.all(np.isfinite(transfer_function))
-                    or np.any(transfer_function < 0)):
+            try:
+                gain = non_negative_values("transfer_function", transfer_function)
+                if gain.ndim != 1:
+                    raise ValueError("transfer_function must be one-dimensional")
+            except ValueError as exc:
                 raise ValueError(
                     "Array transfer_function must be the real, nonnegative, finite, "
                     "unmasked and one-dimensional power gain |H(f)|^2; "
                     "pass np.abs(H)**2 or a callable H(f)"
+                ) from exc
+            if len(gain) != len(input_frequency):
+                raise ValueError(
+                    "Array transfer_function must hold one gain per input frequency; "
+                    "pass a callable H(f) to evaluate it on another grid"
                 )
-            if len(transfer_function) != len(freq_response):
-                # Interpolate transfer function
+            if response_frequency is None:
+                H_squared = gain
+            else:
+                # The gain belongs to the input grid, whatever its length
+                # relative to the response grid (#4275 item U3).
                 tf_interp = interpolate.interp1d(
-                    input_frequency, transfer_function,
+                    input_frequency, gain,
                     kind='linear', bounds_error=False, fill_value=0.0
                 )
                 H_squared = tf_interp(freq_response)
-            else:
-                H_squared = np.asarray(transfer_function)
 
         # Calculate response PSD
         psd_response = psd_input_interp * H_squared
