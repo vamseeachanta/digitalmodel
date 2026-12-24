@@ -86,3 +86,34 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_buckling_rows_ignore_eigen_round_off(monkeypatch):
+    """#6946: an aarch64 runner moved the stored Euler error in its 6th figure.
+
+    A relative change of 2e-12 in the eigenvalue (LAPACK round-off) must not
+    change the stored rows: the error is derived from the stored loads.
+    """
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    module = builder()
+    reference = module.calculate()
+    router = elastic_buckling_workflow.router
+
+    def perturbed(cfg):
+        result = router(cfg)
+        block = result["elastic_buckling"]
+        load = block["first_critical_load"] * (1.0 + 2e-12)
+        block["first_critical_load"] = load
+        euler = block["euler_reference_load"]
+        block["euler_relative_error"] = abs(load - euler) / euler
+        return result
+
+    monkeypatch.setattr(elastic_buckling_workflow, "router", perturbed)
+    shifted = module.calculate()
+    for key in ("fixed_free", "pinned_pinned"):
+        assert shifted[key] == reference[key], key
+    for rows in (reference["fixed_free"], reference["pinned_pinned"]):
+        for row in rows:
+            first, euler = row["first_critical_load"], row["euler_reference_load"]
+            assert row["euler_relative_error"] == float(f"{abs(first - euler) / euler:.10g}")
