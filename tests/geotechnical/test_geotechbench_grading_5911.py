@@ -53,7 +53,14 @@ def test_verdict_matches_after_normalisation():
 
 def test_every_benchmark_method_is_mapped():
     assert set(gtb.COVERAGE) == set(gtb.METHODS)
-    assert all(gtb.COVERAGE[m] is None for m in ("seepage", "retaining_wall", "pile_group"))
+    assert all(gtb.COVERAGE[m] is None for m in ("retaining_wall", "pile_group"))
+
+
+def test_seepage_maps_to_the_existing_solver():
+    from digitalmodel.geotechnical import slope_stability
+
+    assert callable(slope_stability.run_seepage)
+    assert "slope_stability.run_seepage" in gtb.COVERAGE["seepage"]
 
 
 def test_scripted_cases_call_our_functions():
@@ -62,17 +69,16 @@ def test_scripted_cases_call_our_functions():
     assert math.isfinite(q1) and q1 > q2 > 0
     d2 = gtb.CASES["GT-016"]()["d_2_ft"]
     assert gtb.CASES["GT-017"]()["total_length_ft"] == pytest.approx(10.0 + d2)
-    # Regression pins of today's results; the FHWA references they miss are
-    # 13425 psf and 32 ft (NHI-06-089 Ex. 8-1, 9-3), see CAUSES.
+    # Regression pin of today's result; it misses the FHWA reference 13425 psf
+    # (NHI-06-089 Ex. 8-1), see CAUSES. Ex. 9-3 (32 ft) is checked below.
     assert q1 == pytest.approx(15887.2, rel=1e-4)
-    assert d2 == pytest.approx(39.155, rel=1e-4)
 
 
 def test_evaluate_reports_accuracy_and_cause_per_miss(tmp_path):
     items = [
         _item("GT-016", "pile_axial", [_ans("d_2_ft", gtb.CASES["GT-016"]()["d_2_ft"])]),
         _item("GT-001", "shallow_bearing", [_ans("q_ult_psf", 1.0)]),
-        _item("Z-1", "seepage", [_ans("h", 1.0)]),
+        _item("Z-1", "pile_group", [_ans("h", 1.0)]),
     ]
     path = tmp_path / "items.jsonl"
     path.write_text("\n".join(json.dumps(i) for i in items), encoding="utf-8")
@@ -91,3 +97,31 @@ def test_case_that_raises_is_a_miss_not_a_crash(monkeypatch):
     monkeypatch.setitem(gtb.CASES, "GT-001", boom)
     report = gtb.evaluate([_item("GT-001", "shallow_bearing", [_ans("q_ult_psf", 1.0)])])
     assert "error: bad input" in report["misses"][0]["cause"]
+
+
+def test_clay_alpha_override_gives_adhesion_equal_to_cohesion():
+    from digitalmodel.geotechnical.piles import skin_friction_clay
+
+    r = skin_friction_clay(50.0, 100.0, alpha=1.0)
+    assert r.unit_friction_kpa == 50.0 and r.alpha == 1.0
+    assert skin_friction_clay(50.0, 100.0, alpha=np.int32(1)).unit_friction_kpa == 50.0
+    assert skin_friction_clay(50.0, 100.0, alpha=0.4).unit_friction_kpa == pytest.approx(20.0)
+    # Default path is unchanged: API alpha = 0.5 * (50/100)^-0.5 = 0.7071.
+    assert skin_friction_clay(50.0, 100.0).alpha == pytest.approx(0.70711, rel=1e-4)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), math.inf, True, "1", 0.0, -0.5, 1.01])
+def test_clay_alpha_override_refuses_bad_values(bad):
+    from digitalmodel.geotechnical.piles import skin_friction_clay
+
+    with pytest.raises(ValueError):
+        skin_friction_clay(50.0, 100.0, alpha=bad)
+
+
+def test_fhwa_ex_9_3_matches_with_alpha_one():
+    # Hand check: 80 tons = 160 kips; upper 10 ft x 4 ft x 500 psf = 20 kips;
+    # D2 = 140 kips / (4 ft x 1100 psf) = 31.82 ft, within 1 % of 32 ft.
+    d2 = gtb.CASES["GT-016"]()["d_2_ft"]
+    assert d2 == pytest.approx(140000.0 / 4400.0, rel=1e-6)
+    items = [_item("GT-016", "pile_axial", [_ans("d_2_ft", 32.0, 1.0)])]
+    assert gtb.evaluate(items)["by_method"]["pile_axial"]["passed"] == 1

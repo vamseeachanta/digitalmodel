@@ -26,7 +26,7 @@ COVERAGE = {
     "pile_axial": "piles.skin_friction_clay / skin_friction_sand / axial_capacity",
     "pile_group": None,
     "retaining_wall": None,
-    "seepage": None,
+    "seepage": "slope_stability.run_seepage (external solver)",
     "shallow_bearing": "mudmat.mudmat_bearing_capacity",
     "shallow_settlement": None,
     "slope_stability": "slope_stability.analyze_profile (external solver)",
@@ -55,7 +55,8 @@ def _clay_shaft_kn(top_ft, thickness_ft, su_psf, sigma_top_psf, gamma_pcf, slice
     total = 0.0
     for i in range(slices):
         sigma = sigma_top_psf + gamma_pcf * (i + 0.5) * dz
-        f = skin_friction_clay(su_psf * PSF_KPA, sigma * PSF_KPA).unit_friction_kpa
+        # Ex. 9-3 takes adhesion = cohesion, so alpha = 1.
+        f = skin_friction_clay(su_psf * PSF_KPA, sigma * PSF_KPA, alpha=1.0).unit_friction_kpa
         total += f * perimeter_m * dz * FT_M
     return total
 
@@ -84,8 +85,6 @@ CASES = {
 CAUSES = {
     "GT-001": "wrong formula: Hansen factors and depth factors; given Nc, Nq, Ngamma cannot be passed",
     "GT-002": "wrong formula as GT-001, and missing input: one unit weight for overburden and base",
-    "GT-016": "wrong default: API alpha fixed; adhesion = cohesion (alpha = 1) cannot be set",
-    "GT-017": "wrong default: API alpha fixed; adhesion = cohesion (alpha = 1) cannot be set",
 }
 
 
