@@ -254,6 +254,7 @@ paths = [
     "tests/seismic/test_record_integrity.py",
     "tests/seismic/test_response_spectrum_workflow.py",
     "tests/seismic/test_sdof.py",
+    "tests/seismic/test_site_response.py",
     "tests/seismic/test_spectrum.py",
     "tests/solver/test_licensed_e2e_arbitrary_mesh.py",
     "tests/solver/test_solver_queue.py",
