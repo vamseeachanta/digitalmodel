@@ -51,6 +51,7 @@ from digitalmodel.installation.pipelay.integrity import (
 )
 from digitalmodel.installation.pipelay.stress import _require_finite
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 
 CATENARY_SOURCE = "https://doi.org/10.1007/s40868-023-00131-8#Sec3"
@@ -118,7 +119,14 @@ def _validated_citations(citations: tuple[Citation, ...]) -> tuple[Citation, ...
     return citations
 
 
+def _real(values: dict[str, object]) -> None:
+    """Refuse a boolean, None or text with TypeError; NumPy real scalars pass."""
+    for name, value in values.items():
+        _v.real(name, value)
+
+
 def _positive(**values: float) -> None:
+    _real(values)
     _require_finite(**values)
     for name, value in values.items():
         if value <= 0:
@@ -126,6 +134,7 @@ def _positive(**values: float) -> None:
 
 
 def _nonnegative(**values: float) -> None:
+    _real(values)
     _require_finite(**values)
     for name, value in values.items():
         if value < 0:
@@ -133,6 +142,7 @@ def _nonnegative(**values: float) -> None:
 
 
 def _factors(**values: float) -> None:
+    _real(values)
     _require_finite(**values)
     for name, value in values.items():
         if value < 1:

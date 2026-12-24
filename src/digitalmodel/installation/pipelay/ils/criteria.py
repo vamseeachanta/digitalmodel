@@ -103,6 +103,8 @@ def sagbend_stress(*, bending_strain: float, effective_tension_n: float, depth_m
 def sagbend_check(name: str, *, bending_strain: float, effective_tension_n: float,
                   depth_m: float, section: PipeSection, dynamic_factor: float = 1.0) -> Check:
     """Equivalent stress against 87 % of SMYS."""
+    _v.non_negative("bending_strain", bending_strain)
+    _v.finite("dynamic_factor", dynamic_factor)
     stress = sagbend_stress(bending_strain=bending_strain * dynamic_factor,
                             effective_tension_n=effective_tension_n, depth_m=depth_m,
                             section=section)
