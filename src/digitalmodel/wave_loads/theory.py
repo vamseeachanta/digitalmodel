@@ -39,9 +39,22 @@ __all__ = [
 
 
 def _positive(value: float, name: str) -> float:
+    """Finite real number > 0 (int, float or NumPy real scalar); refuse bool, text, None."""
+    if isinstance(value, (bool, np.bool_, str, bytes)) or value is None:
+        raise ValueError(f"{name} must be a finite real number > 0")
     value = float(value)
     if not math.isfinite(value) or value <= 0.0:
         raise ValueError(f"{name} must be finite and > 0")
+    return value
+
+
+def _finite(value: float, name: str) -> float:
+    """Finite real number (int, float or NumPy real scalar); refuse bool, text, None, NaN, inf."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating)):
+        raise ValueError(f"{name} must be a finite real number")
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite real number")
     return value
 
 
@@ -83,14 +96,23 @@ def apparent_period(period: float, depth: float, current: float | Callable[[floa
     ``k`` and is iterated. Returns ``(T_app, k, V_I)``; ``T_app = 2 pi / sigma``
     is the period in the frame moving with the current. A following current
     (V_I > 0) lengthens the wave and gives ``T_app > T``.
+
+    Accepted input: ``period`` and ``depth`` finite and > 0; a uniform
+    ``current`` a finite real number (int, float or NumPy real scalar, m/s).
+    NaN, inf, booleans, None and text raise ``ValueError`` naming the
+    current, as does a profile whose effective in-line speed is not finite.
     """
     period, depth = _positive(period, "period"), _positive(depth, "depth")
+    if not callable(current):
+        current = _finite(current, "current")
     omega = 2.0 * math.pi / period
-    prof = current if callable(current) else (lambda s, c=float(current): c)
+    prof = current if callable(current) else (lambda s, c=current: c)
     k = wave_number(period, depth)
     vi = 0.0
     for _ in range(200):
-        vi = effective_inline_current(prof, k, depth) if callable(current) else float(current)
+        vi = effective_inline_current(prof, k, depth) if callable(current) else current
+        if not math.isfinite(vi):
+            raise ValueError("current profile gives a non-finite effective in-line speed")
 
         def f(kk: float) -> float:
             return (omega - kk * vi) ** 2 - G * kk * math.tanh(kk * depth)
@@ -250,6 +272,11 @@ class StreamFunctionWave:
     R. Conditions: psi = -Q and Bernoulli = R on the surface, mean depth d,
     crest-to-trough height H, and Eulerian mean current ``c - u_bar = c_e``
     (``c_e = 0``: no current; the current is added in the loads).
+
+    Inputs: ``height``, ``period`` and ``depth`` are finite real numbers > 0
+    (NaN, inf, None, bool and text raise ``ValueError``). A wave the solver
+    cannot converge, including a singular Newton Jacobian near breaking,
+    raises ``RuntimeError`` ("stream function did not converge").
     """
 
     height: float
@@ -372,7 +399,11 @@ class StreamFunctionWave:
                 xp = x.copy()
                 xp[i] += dx
                 J[:, i] = (self._residuals(xp, Hn, Tn, cen, N) - r) / dx
-            step = np.linalg.solve(J, -r)
+            try:
+                step = np.linalg.solve(J, -r)
+            except np.linalg.LinAlgError as exc:  # singular Jacobian near breaking (#6377)
+                raise RuntimeError(f"stream function did not converge (H/d={Hn:.4g}, "
+                                   f"T*sqrt(g/d)={Tn:.4g}): singular Jacobian") from exc
             # damp large steps
             scale = min(1.0, 0.5 / max(1e-30, float(np.max(np.abs(step[1:N + 2])))))
             x = x + scale * step

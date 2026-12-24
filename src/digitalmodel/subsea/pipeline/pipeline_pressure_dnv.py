@@ -13,6 +13,7 @@ All pressures in MPa; all dimensions in metres (SI throughout).
 from __future__ import annotations
 
 import math
+import numbers
 
 from digitalmodel.common import validate as _v
 from digitalmodel.code_checks.dnv_os_f101 import (
@@ -170,6 +171,8 @@ def dnv_external_collapse_check(
     E: float = _E_STEEL,
     nu: float = _NU_STEEL,
     rho_sw: float = _RHO_SW,
+    *,
+    alpha_fab: float = 1.0,
 ) -> dict[str, object]:
     """Screen external hydrostatic pressure using the legacy collapse model.
 
@@ -195,6 +198,11 @@ def dnv_external_collapse_check(
     floor of ``code_checks.dnv_os_f101.collapse_pressure``) is raised to
     0.005 before p_c is solved; the value used is returned as ``f_0``.
 
+    ``alpha_fab`` goes to :func:`dnv_collapse_pressure` (p_p, Eq. 5.12;
+    before #6383 the check always used 1.0). Sec. 5 C307, Table 5-5 maximum
+    values: 1.00 seamless, 0.93 UO, TRB and ERW, 0.85 UOE. It is used as
+    supplied, so ``fabrication_factor`` stays in ``not_evaluated``.
+
     Args:
         depth:         Water depth [m].
         D:             Outside diameter [m].
@@ -206,23 +214,33 @@ def dnv_external_collapse_check(
         E:             Young's modulus [MPa]. Default 207000 MPa.
         nu:            Poisson's ratio, -1 < nu <= 0.5. Default 0.3.
         rho_sw:        Seawater density [kg/m3]. Default 1025 kg/m3.
+        alpha_fab:     Fabrication factor, keyword only: a real number
+                       (int, float or NumPy scalar; not bool) with
+                       0 < alpha_fab <= 1. Default 1.0 (seamless).
 
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``p_water``, ``p_c``,
-        ``p_allowable``, ``f_0`` (ovality used), ``standard_compliance`` and
-        ``not_evaluated``.
+        ``p_allowable``, ``f_0`` (ovality used), ``alpha_fab`` (float used),
+        ``standard_compliance`` and ``not_evaluated``.
 
     Raises:
         TypeError: An input is not a real scalar (bool, None, text).
-        ValueError: If f_0 is not finite and nonnegative, or another input is
-            invalid.
+        ValueError: If f_0 is not finite and nonnegative, alpha_fab is not a
+            real number in (0, 1], or another input is invalid.
     """
     _validate_safety_class(safety_class)
     gsc = GAMMA_SC_BUCKLING[safety_class]
     f_0 = max(_v.non_negative("f_0", f_0), MINIMUM_OVALITY)
+    if isinstance(alpha_fab, bool) or not isinstance(alpha_fab, numbers.Real):
+        raise ValueError("alpha_fab must be a real number, not bool or text")
+    alpha_fab = float(alpha_fab)
+    if not 0.0 < alpha_fab <= 1.0:  # NaN and inf fail here too
+        raise ValueError("alpha_fab must satisfy 0 < alpha_fab <= 1")
 
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
-    p_c = dnv_collapse_pressure(D=D, t=t, mat=mat, f_0=f_0, E=E, nu=nu)
+    p_c = dnv_collapse_pressure(
+        D=D, t=t, mat=mat, f_0=f_0, E=E, nu=nu, alpha_fab=alpha_fab
+    )
     p_allowable = p_c / (GAMMA_M * gsc)
     utilization = p_water / p_allowable if p_allowable > 0.0 else float("inf")
 
@@ -233,6 +251,7 @@ def dnv_external_collapse_check(
         "p_c": p_c,
         "p_allowable": p_allowable,
         "f_0": f_0,
+        "alpha_fab": alpha_fab,
         "standard_compliance": "NOT_EVALUATED",
         "not_evaluated": _COLLAPSE_NOT_EVALUATED,
     }

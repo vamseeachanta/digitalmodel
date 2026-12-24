@@ -316,6 +316,7 @@ paths = [
     "tests/well_access/test_wed_calibration.py",
     "tests/well_access/test_well_access.py",
     "tests/wind_energy/test_physics_layers.py",
+    "tests/wind_energy/test_waves_input_domain.py",
     "tests/wind_energy/test_workflow.py",
     "tests/workflow_api/test_determinism_harness.py",
     "tests/workflow_api/test_failure_retention.py",

@@ -46,6 +46,7 @@ import math
 from typing import TYPE_CHECKING, Literal
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from digitalmodel.well.drilling.dual_gradient import DualGradientScreen
@@ -80,7 +81,11 @@ ANNULAR_CAPACITY_DIVISOR = 1029.4
 
 
 def _nonnegative(value: float, name: str) -> None:
-    if not math.isfinite(value) or value < 0:
+    """Refuse non-real input (booleans, None, text) with TypeError, then NaN/inf/<0.
+
+    Accepts Python and NumPy int/float scalars (issue #6385).
+    """
+    if finite(name, value) < 0:
         raise ValueError(f"{name} must be finite and nonnegative")
 
 
