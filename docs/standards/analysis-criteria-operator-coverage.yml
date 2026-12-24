@@ -90,7 +90,7 @@ rows:
     follow_up: 6994
   - module: src/digitalmodel/ansys/native_tensor_audit.py
     line: 178
-    operator: "value <= limit.value (local; equilibrium passes max(abs(sum)))"
+    operator: "value <= limit.value (local; equilibrium gate at lines 215-216 passes max(abs(sum)), linearized-stress measures at line 416)"
     class: gap
     follow_up: 6996
   - module: src/digitalmodel/ansys/native_plot_evidence.py
