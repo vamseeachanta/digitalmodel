@@ -90,13 +90,14 @@ def test_hand_calculated_cells(cell, expected):
 
 def test_hand_calculated_combined_cell():
     r = fc.combined_cell(30.0, 10.0, 0.4)
-    # p_c 15.0359 MPa on t2; module sqrt((1.138*1.15*0.4)^2 + (10/15.0359)^2),
+    # p_c 15.0359 MPa on t2; module sqrt((1.14*1.15*0.4)^2 + (10/15.0359)^2)
+    # since #6112 (gamma_SC for the other limit states on the moment term),
     # reference sqrt((1.311*0.4)^2 + (1.311*10/15.0359)^2).
     assert r["p_c_mpa"] == pytest.approx(15.0359, abs=6e-5)
     assert r["reference_util"] == pytest.approx(1.0175, abs=6e-5)
     if r["module_pass"] == r["reference_pass"]:
         pytest.skip("combined pressure term now carries gamma_m gamma_SC")
-    assert r["module_util"] == pytest.approx(0.8464, abs=6e-5)
+    assert r["module_util"] == pytest.approx(0.8469, abs=6e-5)
 
 
 def test_cell_is_a_direct_call():

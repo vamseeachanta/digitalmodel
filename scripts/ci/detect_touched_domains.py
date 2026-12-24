@@ -311,6 +311,56 @@ def git_pinned_paths(ref: str) -> set[str]:
     return {pin for pins in git_record_pins(ref).values() for pin in pins}
 
 
+def git_folder_readers(ref: str, folders: set[str]) -> dict[str, list[str]]:
+    """Map each folder string to the test modules under tests/ that contain it.
+
+    One ``git grep`` finds every test file holding any of the strings, and one
+    ``git cat-file --batch`` reads those files. A file reads a folder when its
+    bytes contain the folder string, as a per-folder ``git grep -F`` would
+    find it (#5509). A folder string with a line break is not searched and
+    gets no readers, so its record selects every shard. Git read failures
+    propagate.
+    """
+    readers: dict[str, list[str]] = {folder: [] for folder in folders}
+    searched = {folder for folder in folders if "\n" not in folder and "\r" not in folder}
+    if not searched:
+        return readers
+    patterns = [arg for folder in sorted(searched) for arg in ("-e", folder)]
+    result = subprocess.run(
+        ["git", "grep", "-l", "-z", "-F", *patterns, ref, "--", "tests/"],
+        check=False, text=True, encoding="utf-8", capture_output=True,
+    )
+    if result.returncode not in (0, 1):
+        raise subprocess.CalledProcessError(result.returncode, result.args)
+    candidates = [
+        item.removeprefix(f"{ref}:") for item in result.stdout.split("\0")
+        if item and (
+            posixpath.basename(item).startswith("test_") and item.endswith(".py")
+            or item.endswith("_test.py")
+        )
+    ]
+    if not candidates:
+        return readers
+    batch = subprocess.run(
+        ["git", "cat-file", "--batch"],
+        input="".join(f"{ref}:{path}\n" for path in candidates).encode("utf-8"),
+        check=True, capture_output=True,
+    )
+    output, offset = batch.stdout, 0
+    for path in candidates:
+        end = output.index(b"\n", offset)
+        header = output[offset:end].split()
+        if len(header) != 3 or header[1] != b"blob":
+            raise subprocess.CalledProcessError(1, batch.args, output[offset:end])
+        size = int(header[2])
+        data = output[end + 1:end + 1 + size]
+        offset = end + 2 + size
+        for folder in searched:
+            if folder.encode("utf-8") in data:
+                readers[folder].append(path)
+    return readers
+
+
 def git_pinned_domains(ref: str, domains: list[Domain]) -> dict[str, set[str]]:
     """Route each record and its pins to contracts and its committed test readers.
 
@@ -320,21 +370,11 @@ def git_pinned_domains(ref: str, domains: list[Domain]) -> dict[str, set[str]]:
     """
     all_names = {domain.name for domain in domains}
     routes: dict[str, set[str]] = {}
-    for manifest, pins in git_record_pins(ref).items():
-        folder = posixpath.dirname(manifest) or manifest
-        result = subprocess.run(
-            ["git", "grep", "-l", "-z", "-F", "-e", folder, ref, "--", "tests/"],
-            check=False, text=True, encoding="utf-8", capture_output=True,
-        )
-        if result.returncode not in (0, 1):
-            raise subprocess.CalledProcessError(result.returncode, result.args)
-        readers = [
-            item.removeprefix(f"{ref}:") for item in result.stdout.split("\0")
-            if item and (
-                posixpath.basename(item).startswith("test_") and item.endswith(".py")
-                or item.endswith("_test.py")
-            )
-        ]
+    records = git_record_pins(ref)
+    folders = {posixpath.dirname(manifest) or manifest for manifest in records}
+    readers_of = git_folder_readers(ref, folders)
+    for manifest, pins in records.items():
+        readers = readers_of[posixpath.dirname(manifest) or manifest]
         names = {"contracts"}
         for reader in readers:
             owners = mapped_domain_names(reader) or {
