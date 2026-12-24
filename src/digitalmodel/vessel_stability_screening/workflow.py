@@ -67,14 +67,17 @@ Config schema (YAML basename ``vessel_stability_screening``)::
         transverse_outreach_m: 15.0
         # or heeling_moment_t_m: 1500.0  (one form only)
         criteria:                        # thresholds cited (job criteria)
-          max_equilibrium_heel_deg: 5.0  # example values: 46 CFR 173
-          residual_area_ratio_min: 1.4   #   Subpart B states none of
-          residual_range_limit_deg: 40.0 #   these three; cite their source
+          max_equilibrium_heel_deg: 5.0  # example values: Subpart B
+          residual_area_ratio_min: 1.4   #   states no 5 deg heel limit
+          residual_range_limit_deg: 40.0 #   and no 1.4 ratio; its 40 deg
+          #   is the area cap in 173.020(b); cite the job's source
           citation: {standard: "Project lifting criteria (example)",
                      edition: "job-specific", clause: "owner specification"}
-          # 46 CFR 173.020: area to min(max-GZ angle, downflooding, 40 deg)
-          #   >= 3.05 m-deg (protected) / 4.57 m-deg (exposed waters);
-          # 173.025: Area II > Area I + K, K = 0 or 2.13 m-deg (not checked here)
+          # 46 CFR 173.020(b): area to min(max-GZ angle, downflooding, 40 deg)
+          #   >= 3.05 m-deg (protected/partially protected) / 4.57 m-deg
+          #   (exposed waters); 173.020(d): geometric heel limits for the
+          #   173.020(c) route; 173.025: Area II > Area I + K, K = 0 or
+          #   2.13 m-deg (none of these checked here)
       max_kg:                            # optional KG-limit screening
         enabled: true
         tolerance_m: 0.0001
