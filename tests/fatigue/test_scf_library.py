@@ -510,3 +510,62 @@ class TestPetersonGeometries:
         """Invalid groove dimensions raise ValueError."""
         with pytest.raises(ValueError, match="D > d > 0"):
             scf_circumferential_groove(D=30.0, d=40.0, r=2.0)
+
+
+# -- Test: IPB validity box and input refusals (#6778) ------------------------
+
+class TestEfthymiouTYIpbValidity6778:
+    """Eqns 8-9 refuse what the axial set refuses; in-box results are unchanged."""
+
+    GEOM = dict(D=1000.0, T=50.0, d=500.0, t=25.0)  # beta .5, gamma 10, tau .5
+
+    @pytest.mark.parametrize(
+        "field, value, name",
+        [
+            ("t", float("nan"), "t"),
+            ("L", float("nan"), "L"),
+            ("theta", float("inf"), "theta"),
+            ("D", 0.0, "D"),
+            ("L", -1.0, "L"),
+            ("d", 1200.0, "beta"),   # d > D
+            ("d", True, "beta"),     # the model stores 1.0: beta = 0.001
+            ("t", 6.0, "tau"),
+            ("T", 15.0, "gamma"),    # gamma = 33.3 > 32 (test_ipb_angle_exponents uses 20)
+            ("L", 1500.0, "alpha"),
+            ("theta", 10.0, "theta"),
+        ],
+    )
+    def test_ipb_refuses_inputs_outside_the_box(self, field, value, name):
+        geom = TubularJointGeometry(**{**self.GEOM, field: value})
+        with pytest.raises(ValueError, match=rf"^{name}\b"):
+            efthymiou_ty_ipb(geom)
+
+    @pytest.mark.parametrize("func", [efthymiou_ty_ipb, efthymiou_ty_axial])
+    @pytest.mark.parametrize("field", ["d", "L"])
+    @pytest.mark.parametrize(
+        "bad", ["true", "np_true", "none", "text", "complex", "timedelta", "datetime", "masked"]
+    )
+    def test_non_real_values_assigned_later_are_refused(self, func, field, bad):
+        import datetime
+
+        import numpy as np
+
+        values = {
+            "true": True, "np_true": np.True_, "none": None, "text": "500",
+            "complex": 500 + 0j, "timedelta": datetime.timedelta(days=1),
+            "datetime": datetime.datetime(2026, 1, 1), "masked": np.ma.masked,
+        }
+        geom = TubularJointGeometry(**self.GEOM)
+        setattr(geom, field, values[bad])  # assignment is not validated by the model
+        with pytest.raises((TypeError, ValueError), match=rf"^{field}\b"):
+            func(geom)
+
+    @pytest.mark.parametrize("func", [efthymiou_ty_ipb, efthymiou_ty_axial])
+    def test_numpy_scalars_give_the_float_result(self, func):
+        import numpy as np
+
+        expected = func(TubularJointGeometry(**self.GEOM))
+        for cast in (np.int32, np.int64, np.float32):
+            geom = TubularJointGeometry(**self.GEOM)
+            geom.d, geom.L = cast(500), cast(0)
+            assert func(geom) == expected
