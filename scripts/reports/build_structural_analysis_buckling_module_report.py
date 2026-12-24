@@ -13,6 +13,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/structural/structural_analysis"
+ISSUES = "https://github.com/vamseeachanta/digitalmodel/issues/"
+
+
+def kit_issue(number):
+    """Link a repository issue by number."""
+    return f'<a href="{ISSUES}{number}">#{number}</a>'
+
+
 SPEC = kit.ReportSpec(
     slug="structural_analysis_buckling",
     title="Structural analysis buckling and capacity module analysis",
@@ -28,12 +36,17 @@ SPEC = kit.ReportSpec(
     changes=[{"revision": "A", "date": "2026-12-22", "change":
               "Initial module report for #3311: API inventory, a synthetic S355 stress point, plate, "
               "column, tension member and combined check worked by hand, fixes F1 (unknown EC3 "
-              "curve refused) and F2 (hogging moment no longer reduces utilization), open F3 and F4."}],
+              "curve refused) and F2 (hogging moment no longer reduces utilization), open F3 and F4."},
+             {"revision": "B", "date": "2026-12-24", "change":
+              "Open findings F3 and F4 filed as issues #6739 and #6740, with the docstring, CLI "
+              "and README statements that disagree with the code. Section 10 states which clause "
+              "numbers and coefficients were checked and against what; all remain assumed until the "
+              "official text is inspected. No computed value changed."}],
     readme_intro=("inventories the stress, buckling and capacity API of\n"
                   "`src/digitalmodel/structural/structural_analysis` (the `structural/analysis`\n"
                   "wall-thickness report is in `../structural_analysis/`), works a synthetic S355\n"
                   "plate, column and member against hand calculations and records fixes F1 and F2\n"
-                  "and open findings F3 and F4. Clause conformance is `NOT_EVALUATED`."),
+                  "and open findings F3 (#6739) and F4 (#6740). Clause conformance is `NOT_EVALUATED`."),
 )
 INPUTS = {
     "material": "S355 (fy 355 MPa, fu 510 MPa, E 210 000 MPa, nu 0.3)",
@@ -114,7 +127,7 @@ def sections(data):
         ("capacity", "forces N, moments N·mm, areas mm², moduli mm³ → capacity N and utilization"),
     ])
     return [
-        f"<p>The stress, buckling and capacity functions of <code>structural/structural_analysis</code> reproduce independent hand values for a synthetic S355 case: von Mises {data['von_mises_MPa']:.3f} MPa [H1], plate utilization {data['plate_utilization']:.4f} [H2], column utilization {data['column_utilization']:.4f} on EC3 curve b [H3], tension utilization {data['tension_utilization']:.4f} governed by the net section [H4] and combined utilization {data['combined_utilization']:.4f} under a hogging moment [H5]. Fix F1: an unknown EC3 buckling curve used curve b; it is now refused. Fix F2: a negative moment reduced the combined utilization, so a member at 1.36 reported −0.89 and passed. Open findings F3 (σ_y ignored by the plate check) and F4 are in section 8. Clause conformance is NOT_EVALUATED.</p>",
+        f"<p>The stress, buckling and capacity functions of <code>structural/structural_analysis</code> reproduce independent hand values for a synthetic S355 case: von Mises {data['von_mises_MPa']:.3f} MPa [H1], plate utilization {data['plate_utilization']:.4f} [H2], column utilization {data['column_utilization']:.4f} on EC3 curve b [H3], tension utilization {data['tension_utilization']:.4f} governed by the net section [H4] and combined utilization {data['combined_utilization']:.4f} under a hogging moment [H5]. Fix F1: an unknown EC3 buckling curve used curve b; it is now refused. Fix F2: a negative moment reduced the combined utilization, so a member at 1.36 reported −0.89 and passed. Open findings F3 (σ_y ignored by the plate check, issue {kit_issue(6739)}) and F4 (combined check is a linear screening sum labelled EN 1993-1-1, issue {kit_issue(6740)}) are in section 8. Clause conformance is NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the corrections of this report. The package supplies point stress, plate buckling to a DNV-RP-C201 style Johnson-Ostenfeld form, EN 1993-1-1 column buckling and member checks, and the panel, grillage, girder and bulkhead routes built on them. This report checks the three base modules below; the other routes have their own tests. The <code>structural/analysis</code> wall-thickness report is a different package (<a href=\"../structural_analysis/index.html\">wall-thickness report</a>).</p>{inventory}",
         "<p>All inputs are synthetic; S355 is the package material constant.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -136,8 +149,8 @@ def sections(data):
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (corrected). <code>ColumnBucklingAnalyzer.reduction_factor</code> looked up the imperfection factor with a default of 0.34, so any unknown curve name, including a typo or the upper-case <code>\"B\"</code>, ran as curve b. It now raises <code>ValueError</code>; every caller in the repository passes a valid curve.</p>"
         "<p>F2 (corrected). <code>MemberCapacityChecker.check_combined_loading</code> added M/M_Rk with its sign, so a hogging moment subtracted from the axial ratio. With M_y = −200 kN·m the member above reported −0.89 and passed against the 1.0 limit; the magnitude gives 1.36 and a fail. No repository caller passes a negative moment, so no published value changes.</p>"
-        "<p>F3 (open). <code>PlateBucklingAnalyzer.check_plate_buckling</code> accepts <code>sigma_y</code> and never uses it, so transverse compression is ignored. The panel, grillage, bulkhead and metal-loss routes call it with σ_y; refusing a nonzero σ_y would stop them, and adding a biaxial interaction needs the governing clause. Until then a result with σ_y ≠ 0 is not established.</p>"
-        "<p>F4 (open). The combined check takes χ = min(N_cr/N_Rk, 1), not the EN 1993-1-1 curve, and sums ratios linearly without the k_yy and k_zz interaction factors of 6.3.3. It is a screening sum, not the code check.</p>"
+        f"<p>F3 (open). <code>PlateBucklingAnalyzer.check_plate_buckling</code> accepts <code>sigma_y</code> and never uses it, so transverse compression is ignored. The panel, grillage, bulkhead and metal-loss routes call it with σ_y; refusing a nonzero σ_y would stop them, and adding a biaxial interaction needs the governing clause. Until then a result with σ_y ≠ 0 is not established. The code and its documentation disagree: the docstring (“Compressive stress in y”), the CLI option <code>--sigma-y</code> (“Transverse stress (MPa)”) and the module README example (<code>sigma_y=50</code>, “Transverse”) present σ_y as used. With σ_y = 0 and σ_y = 150 MPa the plate above gives the same utilization, 0.718328. Tracked in issue {kit_issue(6739)}.</p>"
+        f"<p>F4 (open). The combined check takes χ = min(N_cr/N_Rk, 1), not the EN 1993-1-1 curve, and sums ratios linearly without the k_yy and k_zz interaction factors of 6.3.3. It is a screening sum, not the code check. The result is labelled <code>EN 1993-1-1 (2005)</code>, and the module README lists “EC3 interaction checks”. For a pure axial 1500 kN on the same 6000 mm² S355 section with N_cr = 3000 kN, the check gives χ = 1 and utilization 0.704 (pass). The package's own 6.3.1.2 curve-b route gives λ̄ = 0.843, χ = 0.698 and utilization 1.009 (fail); curve b is assumed, because the curve depends on the section. Tracked in issue {kit_issue(6740)}.</p>"
         "<p>NOT_EVALUATED: DNV-RP-C201 clause conformance of the plate route (the coded form is a Johnson-Ostenfeld knockdown, not the RP's effective-width method), EN 1993-1-1 6.3.3 interaction, the legacy package and physical validation.</p>",
         "<p>F3 should be resolved first: a biaxial plate interaction from a cited clause, or an explicit not-evaluated status for σ_y ≠ 0, followed by the callers. The combined check should then gain the 6.3.3 interaction factors (F4).</p>",
         f"<ul><li>[M] {kit.source_link(PACKAGE + '/models.py')}: stress state and materials.</li>"
@@ -147,7 +160,8 @@ def sections(data):
         f"<li>[R] {kit.source_link(PACKAGE + '/README.md')}: module overview.</li>"
         f"<li>[F] {kit.source_link('tests/structural/structural_analysis/test_review_fixes_3311.py')}: tests of fixes F1 and F2.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
-        "<li>[H1] to [H5]: hand calculations in section 5.</li></ul>",
+        "<li>[H1] to [H5]: hand calculations in section 5.</li></ul>"
+        "<p>Clause and value check (revision B). EN 1993-1-1:2005: Table 6.1 imperfection factors 0.13, 0.21, 0.34, 0.49 and 0.76 for curves a0, a, b, c and d; 6.3.1.2 Eq. (6.49) for Φ and χ, with χ ≤ 1; 6.2.3 Eqs. (6.6) and (6.7) for N_pl,Rd = A f_y/γ_M0 and N_u,Rd = 0.9 A_net f_u/γ_M2; recommended γ_M0 = 1.00 and γ_M2 = 1.25 (6.1, Note 2B); interaction factors in 6.3.3, Eqs. (6.61) and (6.62). These agree with the code and with published secondary sources, but the official CEN text was not inspected, so each clause number and value is <em>assumed</em>. DNV-RP-C201 (edition 2010, as labelled in <code>codes.py</code>) and its plate material factor γ_M = 1.15 were also not inspected and are assumed. The 2022 edition of EN 1993-1-1 was not reviewed.</p>",
     ]
 
 
