@@ -227,3 +227,35 @@ def test_plet_to_plem_attached_lines_reach_the_geometry_checks(tmp_path):
         *(f"Sling#{i}" for i in range(1, 7)),
     }
     assert all("arc length FAIL" in f.message for f in findings)
+
+
+def _elbow_spec(line):
+    return ProjectInputSpec(
+        metadata=dict(name="shape", description="shape", structure="generic",
+                      operation="generic", project="test"),
+        environment=dict(water=dict(depth=100), seabed=dict(stiffness=dict(normal=100, shear=100))),
+        generic={"line_types": [{"name": "A"}, {"name": "B"}],
+                 "lines": [{"name": "Elbow", "properties": line}]},
+    )
+
+
+def test_named_starting_guess_is_reported_but_publishes(line, tmp_path, caplog):
+    # A shape copied from a native model is a statics starting guess (#6574).
+    line[NODES][1][0] = 1
+    generator = ModularModelGenerator.from_spec(_elbow_spec(line))
+    with pytest.raises(ModelValidationError, match="segment size"):
+        generator.generate(tmp_path / "gated")
+    generator.generate(tmp_path / "guess", starting_guess_lines={"Elbow"})
+    assert (tmp_path / "guess/master.yml").exists()
+    assert "Line 'Elbow': segment size FAIL" in caplog.text
+    # Naming a different line leaves this one gated.
+    with pytest.raises(ModelValidationError, match="segment size"):
+        generator.generate(tmp_path / "other", starting_guess_lines=["Other"])
+
+
+@pytest.mark.parametrize("names", ["Elbow", None, [1], [None], [b"Elbow"], [True]])
+def test_starting_guess_lines_must_be_line_names(line, tmp_path, names):
+    generator = ModularModelGenerator.from_spec(_elbow_spec(line))
+    with pytest.raises(TypeError, match="starting_guess_lines must be"):
+        generator.generate(tmp_path / "out", starting_guess_lines=names)
+    assert not (tmp_path / "out").exists()

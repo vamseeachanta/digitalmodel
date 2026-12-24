@@ -226,7 +226,9 @@ def weather_window_operability(
     Returns
     -------
     float
-        Operability percentage (0–100).
+        Operability percentage, within [0, 100]. Exactly 100.0 when no
+        weight lies outside the Hs limit, whatever the rounding of
+        fractional weights (#6409).
 
     Raises
     ------
@@ -287,6 +289,7 @@ def weather_window_operability(
         return 0.0
 
     operable = 0.0
+    inoperable = 0.0
     for j, tp_bin in enumerate(scatter_tp):
         # Interpolate Hs limit at this Tp
         if len(tp_limits) > 0:
@@ -295,5 +298,12 @@ def weather_window_operability(
         for i, hs_bin in enumerate(scatter_hs):
             if within_limit(hs_bin, hs_lim):
                 operable += scatter_counts[i, j]
+            else:
+                inoperable += scatter_counts[i, j]
 
-    return 100.0 * operable / total
+    # Fractional weights summed in a different order from np.sum can round
+    # the ratio past 100 %: keep the all-operable endpoint exact and never
+    # report more than 100 % (#6409).
+    if inoperable == 0.0:
+        return 100.0
+    return min(100.0, 100.0 * operable / total)
