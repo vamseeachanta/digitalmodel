@@ -9,6 +9,8 @@ name: Main after merge
 # tests, and opens one issue titled "main red: <first test id>" only for tests no
 # open issue lists (scripts/ci/main_red_issue.py); a run with no test report opens
 # or comments on "main red after <short sha>". The desk gives it the first fix slot.
+# The issue step reads at most 200 open issues per query (title "main red", label
+# main-red); on 24 Dec 2026 16 were open.
 # tests/workflows/test_main_after_merge.py and test_main_red_issue.py check this file.
 
 on:
