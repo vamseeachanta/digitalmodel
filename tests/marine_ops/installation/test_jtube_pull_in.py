@@ -176,6 +176,15 @@ def _call(path=HAND_PATH, line=None, **overrides):
         {"line": [LineSection("ring", 40.0, 1.0, Product(0.3, 0.3, 500.0))]},
         {"line": [LineSection("soft", 40.0, 1.0, Product(0.3, 0.2, 0.0))]},
         {"line": [LineSection("buoyant", 40.0, -5.0, PRODUCT)]},  # needs compression
+        # Unusual inputs after #5943: NaN or a missing value in any path or product field.
+        {"path": [Arc(np.float64("nan"), 0.0, 1.0)]},
+        {"path": [Arc(None, 0.0, 1.0)]},
+        {"path": [Arc(5.0, None, 1.0)]},
+        {"path": [Straight(None, 0.0)]},
+        {"line": [LineSection("missing", None, 1.0, PRODUCT)]},
+        {"line": [LineSection("p", 40.0, 1.0, Product(np.nan, 0.25, 500.0))]},
+        {"line": [LineSection("p", 40.0, 1.0, Product(0.30, None, 500.0))]},
+        {"line": [LineSection("p", 40.0, 1.0, (0.30, 0.25, 500.0))]},
     ],
 )
 def test_refuses_missing_non_finite_and_impossible_inputs(overrides):
@@ -264,3 +273,54 @@ def test_d04_screen_at_end_of_haul_in(d04):
     assert result["components_kn"]["submerged_weight"] == pytest.approx(26.20, abs=0.01)
     # R = 1 / 0.26 m on the intrados less 0.225 m: sigma = 117.1875 kappa 0.175 / I.
     assert result["peak_bending_stress_mpa"] == pytest.approx(10.39, abs=0.01)
+
+
+def _bend(arc, line):
+    return jtube_pull_in(
+        [arc],
+        line,
+        friction=given(0.0),
+        back_tension_kn=given(5.0),
+        radial_clearance_m=given(0.125),
+    )
+
+
+@pytest.mark.parametrize("kind", [np.uint8, np.int8, np.uint16, np.int32, float])
+def test_fixed_width_integer_arc_does_not_wrap(kind):
+    """Follow-up to #5943: a 100 m radius arc from 0 to 3 rad is 300 m long.
+
+    With uint8 fields, 100 * 3 wrapped to 300 - 256 = 44 m. By hand, with
+    mu = 0, w = 1 kN/m and T_back = 5 kN, the arc rises
+    100 * (1 - cos 3) = 198.999250 m, so T_top = 203.999250 kN.
+    """
+    arc = Arc(kind(100), kind(0), kind(3))
+    with pytest.raises(ValueError, match="fill the J-tube path"):
+        _bend(arc, [LineSection("line", 44.0, 1.0)])
+    result = _bend(arc, [LineSection("line", 300.0, 1.0)])
+    assert result["path_length_m"] == pytest.approx(300.0)
+    assert result["top_tension_kn"] == pytest.approx(203.999250, abs=1e-6)
+    assert result["top_tension_kn"] == pytest.approx(5.0 + 100.0 * (1.0 - math.cos(3.0)))
+    assert type(result["path_length_m"]) is float
+
+
+def test_fixed_width_integer_arc_turning_back_does_not_wrap():
+    """uint8 3 -> 0 rad: 0 - 3 wrapped to 253, so 100 * 253 gave a false length.
+
+    By hand the arc is 300 m. Travel inclination stays in (0, 3) rad, so
+    sin(phi) > 0 throughout and the arc rises
+    -100 * (cos 3 - cos 0) = 198.999250 m, as in the 0 -> 3 rad case;
+    with mu = 0 and T_back = 5 kN, T_top = 203.999250 kN.
+    """
+    result = _bend(
+        Arc(np.uint8(100), np.uint8(3), np.uint8(0)), [LineSection("line", 300.0, 1.0)]
+    )
+    assert result["path_length_m"] == pytest.approx(300.0)
+    assert result["top_tension_kn"] == pytest.approx(203.999250, abs=1e-6)
+
+
+def test_fixed_width_integer_line_lengths_do_not_wrap():
+    """Two uint8 sections of 200 m fill a 300 m arc (guard: 200 + 200 must not wrap to 144)."""
+    arc = Arc(100.0, 0.0, 3.0)
+    line = [LineSection("a", np.uint8(200), np.uint8(1)), LineSection("b", np.uint8(200), 1.0)]
+    result = _bend(arc, line)
+    assert result["top_tension_kn"] == pytest.approx(203.999250, abs=1e-6)

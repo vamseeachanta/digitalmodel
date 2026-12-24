@@ -279,12 +279,12 @@ class TestLinearDamageAccumulation:
         result = calc.calculate_damage(df, simple_curve)
         assert result["total_damage"] > 0
 
-    def test_missing_count_column_defaults_to_one(self, simple_curve):
+    def test_missing_count_column_is_refused(self, simple_curve):
+        # #5433 D2: no count is not one cycle per row.
         df = pd.DataFrame({"range": [100.0], "mean": [0.0]})
         calc = LinearDamageAccumulation()
-        result = calc.calculate_damage(df, simple_curve)
-        expected = 1.0 / 1e6
-        assert pytest.approx(result["total_damage"], rel=1e-6) == expected
+        with pytest.raises(ValueError, match="count"):
+            calc.calculate_damage(df, simple_curve)
 
     def test_missing_range_column_raises(self, simple_curve):
         df = pd.DataFrame({"stress": [100.0], "count": [1000.0]})

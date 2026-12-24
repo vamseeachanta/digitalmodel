@@ -926,7 +926,8 @@ class ThicknessCorrection:
         Returns
         -------
         PowerLawSNCurve
-            Thickness-corrected S-N curve
+            Thickness-corrected S-N curve. Below the reference thickness the
+            curve is returned unchanged (factor max(1, (t / t_ref)^k)).
         """
         _validate_thicknesses(base_curve, actual_thickness, reference_thickness)
 
@@ -940,8 +941,12 @@ class ThicknessCorrection:
         # ANSYS post-processor and the free-span engine) already do this. A
         # non-DNV curve used to get (t_ref/t)^(k*m) times the life: 1.988 at
         # 10 mm with k = 0.25 and m = 3, 3.144 with m = 5 (#5433 D3).
-        thickness_factor = max(
-            (actual_thickness / reference_thickness) ** thickness_exponent, 1.0
+        # The factor is the shared max(1, (t / t_ref)^k) helper. This is the
+        # shared default: BS 7608 (combined thickness and bending) and IIW
+        # (with test evidence) can give thin-section credit, but this helper
+        # has no bending or evidence input.
+        thickness_factor = _shared_thickness_factor(
+            actual_thickness, reference_thickness, thickness_exponent
         )
 
         # Apply to fatigue strength coefficient
@@ -1143,6 +1148,7 @@ def get_bs_curve(curve_class: str) -> PowerLawSNCurve:
 # DNV-RP-C203 values come from the verified tables (#2165). Imported here, after
 # every class above is defined, because digitalmodel.fatigue imports this module
 # back (a top-of-module import is circular).
+from digitalmodel.fatigue.sn_curve_algebra import thickness_factor as _shared_thickness_factor  # noqa: E402
 from digitalmodel.fatigue import c203_sn_tables as _c203  # noqa: E402
 from digitalmodel.fatigue.sn_library import BS7608_BASIS_ROOT, get_library_curve  # noqa: E402
 

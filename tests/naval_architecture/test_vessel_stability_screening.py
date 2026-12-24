@@ -271,6 +271,42 @@ def test_rectangular_fsm_hand_value():
     assert rectangular_fsm_t_m(12.0, 8.0, 0.85) == pytest.approx(435.2)
 
 
+@pytest.mark.parametrize(
+    "length_m, breadth_m, density_t_m3",
+    [
+        (math.nan, 8.0, 1.025),
+        (12.0, math.nan, 1.025),
+        (12.0, 8.0, math.nan),
+        (math.inf, 8.0, 1.025),
+        (12.0, math.inf, 1.025),
+        (12.0, 8.0, math.inf),
+        (-math.inf, 8.0, 1.025),
+        (0.0, 8.0, 1.025),
+        (12.0, -8.0, 1.025),
+        (12.0, 8.0, 0.0),
+    ],
+)
+def test_rectangular_fsm_refuses_nonfinite_or_nonpositive_input(
+    length_m, breadth_m, density_t_m3
+):
+    # Issue #6057: NaN passed the "<= 0" checks and returned a NaN moment.
+    with pytest.raises(ValueError, match="finite"):
+        rectangular_fsm_t_m(length_m, breadth_m, density_t_m3)
+
+
+def test_rectangular_fsm_refuses_overflow_to_infinity():
+    # Finite but huge dimensions must not return an infinite moment.
+    with pytest.raises(ValueError, match="finite"):
+        rectangular_fsm_t_m(1e300, 1e300, 1.025)
+
+
+def test_rectangular_fsm_accepts_numpy_scalars():
+    np = pytest.importorskip("numpy")
+    value = rectangular_fsm_t_m(np.int32(12), np.int64(8), np.float32(0.85))
+    assert isinstance(value, float)
+    assert value == pytest.approx(435.2, rel=1e-6)
+
+
 def test_weight_item_rejects_nonpositive_weight():
     with pytest.raises(ValueError, match="weight_t must be > 0"):
         WeightItem("bad", 0.0, 1.0, 1.0)

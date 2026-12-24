@@ -14,7 +14,7 @@ from typing import Optional
 
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
-from digitalmodel.naval_architecture._checks import non_negative, positive
+from digitalmodel.naval_architecture._checks import finite, non_negative, positive
 from digitalmodel.naval_architecture.reference_constants import (
     FT_LBF_PER_SECOND_PER_HP,
     KNOTS_TO_FPS,
@@ -117,9 +117,14 @@ def froude_speed_scaling(
 
     Vs = Vm * sqrt(lambda), where lambda = Ls/Lm
 
+    Both lengths must be finite and > 0. The model speed must be finite; it
+    is signed, so a negative (astern) speed scales to a negative ship speed.
+
     Returns:
         Ship speed in knots
     """
+    positive(ship_length_ft=ship_length_ft, model_length_ft=model_length_ft)
+    finite(model_speed_fps=model_speed_fps)
     scale_ratio = ship_length_ft / model_length_ft
     ship_speed_fps = model_speed_fps * math.sqrt(scale_ratio)
     return ship_speed_fps / KNOTS_TO_FPS
