@@ -6,11 +6,11 @@ Batch c158, 23 December 2026. Pilot P15 (decision 28 December 2026). Feeds the m
 
 **Keep ours.** `digitalmodel.verification.grid_convergence` agrees with pyGCS 1.1.1 on 9 of 16 matched cases. Only 5 of the 9 are agreement on finite numbers (cases 1, 4, 5, 7 and 13). In the other 4 (cases 9, 10, 11 and 15) both refuse: digitalmodel raises `GridConvergenceError`, and pyGCS raises a named exception inside its own order iteration. The test checks the exact exception and the pyGCS function that raised it, so an adapter error cannot count as agreement.
 
-In 6 of the 7 disagreements the repository value is the correct one. It reproduces Celik et al. (2008) Table 1 (order, extrapolate and GCI in all three columns), the exact order of a manufactured solution, and Celik Eq. (3) to a residual below 1e-9. pyGCS gives the wrong order on 4 of the 5 cases with r21 ≠ r32 (cases 2, 3, 6 and 8). On case 1 it agrees, because both orders round to 1.5340. It also returns an order for a divergent monotone triplet (case 12) and for equal differences (case 14). The seventh disagreement (fine value 0, case 16) is a repository false pass. Neither implementation can form a relative GCI. The repository returns NaN, and the OpenFOAM convergence guard then reports PASS (#5967, open at this head).
+In 6 of the 7 disagreements the repository value is the correct one. It reproduces Celik et al. (2008) Table 1 (order, extrapolate and GCI in all three columns), the exact order of a manufactured solution, and Celik Eq. (3) to a residual below 1e-9. pyGCS gives the wrong order on 4 of the 5 cases with r21 ≠ r32 (cases 2, 3, 6 and 8). On case 1 it agrees, because both orders round to 1.5340. It also returns an order for a divergent monotone triplet (case 12) and for equal differences (case 14). The seventh disagreement (fine value 0, case 16) was a repository false pass. Neither implementation can form a relative GCI. The repository returns NaN; the OpenFOAM convergence guard reported PASS (#5967) and, since #6084, reports NOT_ESTABLISHED.
 
 For the mesh machine, `digitalmodel.verification.grid_convergence` should be called directly; pyGCS should be neither adopted as the calculator nor wrapped. pyGCS should remain what #5769 made it, an optional comparator. It is reliable as a cross-check on equal-ratio triplets only.
 
-The search for other repository convergence code found three more copies of the procedure. They replace unequal ratios by a mean ratio (#5968) and have input-handling defects (#5969, #5970, #5971). These copies, not the canonical function, are where the repository's errors sit.
+The search for other repository convergence code found three more copies of the procedure. At batch c158 they replaced unequal ratios by a mean ratio (#5968) and had input-handling defects (#5969, #5970, #5971). These copies, not the canonical function, were where the repository's errors sat. All four defects are fixed on main (#6169, #6165, #6119 and #6157), and on the cases in Table 4 the copies now give the `grid_convergence` order and GCI.
 
 ## Repository convergence code found
 
@@ -18,9 +18,9 @@ The search for other repository convergence code found three more copies of the 
 |---|---|---|
 | `src/digitalmodel/verification.py`, `grid_convergence`, `mesh_independence` | p (unequal-ratio bisection; Celik fixed point when oscillatory), f_ext, GCI fine and medium | yes, canonical |
 | `src/digitalmodel/solvers/openfoam/grid_convergence.py`, `convergence_guard.py`; `fea/mesh_machine/convergence.py`; `scripts/cfd/heat_transfer/htlib.py`; `docs/domains/cfd/runs/cav-02-tall-cavity/postprocess.py`; `solvers/openfoam/validation/kcs_step1.py`, `free_surface_closed_form.py`; `resistance_campaign.py`; `scripts/cfd/jbc/reduce_jbc.py` | wrappers of `grid_convergence` | no |
-| `src/digitalmodel/solvers/openfoam/validation/referent_free_resistance.py`, `grid_uncertainty` | ITTC classification, p, f_ext, U_G = 1.25·abs(δ_RE) | yes, geometric-mean ratio |
-| `docs/domains/cfd/runs/common/study.py`, `uncertainty` (VS-01, HT-02, HT-03, HT-04 reduce scripts) | ITTC classification, p, f_ext, GCI with the order capped | yes, geometric-mean ratio |
-| `scripts/cfd/run_sloshing_convergence.py`, `_richardson` | p, f_ext, GCI | yes, arithmetic-mean ratio |
+| `src/digitalmodel/solvers/openfoam/validation/referent_free_resistance.py`, `grid_uncertainty` | ITTC classification, p, f_ext, U_G = 1.25·abs(δ_RE) | yes; both refinement ratios since #6169 (geometric-mean ratio at batch c158) |
+| `docs/domains/cfd/runs/common/study.py`, `uncertainty` (VS-01, HT-02, HT-03, HT-04 reduce scripts) | ITTC classification, p, f_ext, GCI with the order capped | yes; both refinement ratios since #6169 (geometric-mean ratio at batch c158) |
+| `scripts/cfd/run_sloshing_convergence.py`, `_richardson` | p, f_ext, GCI | yes; both refinement ratios since #6169 (arithmetic-mean ratio at batch c158) |
 | `src/digitalmodel/solvers/mystran/convergence.py`, `richardson_extrapolation` | two-level f_ext at a given order | yes; matches `grid_convergence` for the given p |
 
 Table 1. Convergence code in the repository.
@@ -46,7 +46,7 @@ Both implementations received the same h (fine to coarse) and f. pyGCS 1.1.1 ran
 | 13 | Divergent, oscillatory | 2.000 / 2.000 | 1.0, 1.1, 1.05 | 1.0000 | 0.90000 | 12.5000 | 1.0000 | 0.90000 | 12.5000 | yes | ITTC R = −2, divergent; both return Celik Eq. (3) as printed (absolute value); dm flags it oscillatory and the guard returns NOT_ESTABLISHED |
 | 14 | Equal differences (p = 0) | 2.000 / 2.000 | 1.0, 1.1, 1.2 | refused | | | 3.2e-15 | −4.5e13 | 5.6e15 | no | no order: dm |
 | 15 | NaN value | 2.000 / 2.000 | 1.0, nan, 0.9 | refused | | | TypeError | | | yes | no order |
-| 16 | Fine value 0 | 2.000 / 2.000 | 0.0, 0.01, 0.04 | 1.5850 | −0.00500 | nan | ZeroDivisionError | | | no | relative GCI undefined; dm returns NaN, guard reports PASS: repository false pass, #5967 |
+| 16 | Fine value 0 | 2.000 / 2.000 | 0.0, 0.01, 0.04 | 1.5850 | −0.00500 | nan | ZeroDivisionError | | | no | relative GCI undefined; dm returns NaN; the guard reported PASS (repository false pass, #5967) and reports NOT_ESTABLISHED since #6084 |
 
 Table 2. Matched cases, digitalmodel (dm) against pyGCS 1.1.1. pyGCS raises every exception named in the table inside `__find_apparent_order_iteratively`, except case 16, where it is raised in `__calculate_relative_normalised_error`. Celik et al. (2008) Table 1 uses 2-D grids of 18 000, 8 000 and 4 500 cells (column 1) and 18 000, 4 500 and 980 cells (columns 2 and 3), h = N^(−1/2).
 
@@ -66,19 +66,20 @@ The 7 disagreements have three causes. The first two are in pyGCS 1.1.1 (`pyGCS/
 
 - Cases 2, 3, 6 and 8: the fixed-point stopping test `eps = residual/norm` has no absolute value, so iteration stops as soon as the residual changes sign. The order is off by up to 3.8 % (case 6). On the oscillatory cases 3 and 8, the sign function also maps a negative e32/e21 to 0 rather than −1. In case 8, starting at p = 2, pyGCS (s = 0) iterates 1.290489 then 1.793895 and stops. Celik's s = −1 gives 1.647070 then 1.878493, and the fixed point is 1.787885. Both defects were noted in #5769. The Celik Table 1 columns 2 and 3 are new evidence of them. Case 1 also has r21 ≠ r32 (1.5 and 4/3), but there both orders round to 1.5340 and agree to 1e-6.
 - Cases 12 and 14: the absolute value in Eq. (3) turns a divergent triplet into a positive order, and pyGCS has no divergence check. For case 14 the result is a GCI of 5.6e15 %. A start value equal to the root raises `ZeroDivisionError` (norm 0), seen while building case 7 (f = 1.0, 1.02, 0.94). The calculator does not refuse every divergent triplet. For case 13 (ITTC R = −2) `grid_convergence` returns the same diagnostics as pyGCS, and it is the OpenFOAM guard that rejects them.
-- Case 16 is a repository false pass. pyGCS raises `ZeroDivisionError`. digitalmodel returns NaN, and the guard reports PASS because the comparison NaN > 1 is false (#5967, open at this head).
+- Case 16 was a repository false pass. pyGCS raises `ZeroDivisionError`. digitalmodel returns NaN, and the guard reported PASS because the comparison NaN > 1 is false (#5967). Since #6084 the guard reports NOT_ESTABLISHED for a non-finite fine-grid GCI.
 
 ## Other repository copies against the same cases
 
 | Case | Comparator | `grid_convergence` | `referent_free_resistance.grid_uncertainty` | `runs/common/study.py` | `run_sloshing_convergence._richardson` |
 |---|---|---|---|---|---|
-| 1, Celik col. 1 | p 1.53, GCI 2.2 % | 1.534, 2.175 % | 0.521, 9.485 % | 0.521, 9.485 % | 0.518, 9.485 % |
-| 6, manufactured p 1.7 | p 1.7, GCI 20.833 % | 1.700, 20.833 % | 2.744, 5.881 % | 2.744, 10.336 % at its default cap `p_theory=2` (order used 2); 5.881 % with the cap lifted (`p_theory=99`) | 2.694, 5.881 % |
-| 10, coarse pair equal | no estimate | refused | degenerate | **U 0.0 %** (#5970) | None |
-| 12, divergent monotone | no estimate | refused | divergent | divergent | None (was p −1.0, GCI −25.0 % before the #5969 fix) |
-| 15, NaN | no estimate | refused | **monotonic, U nan** (#5971) | divergent | None (was p nan before the #5969 fix) |
+| 1, Celik col. 1 | p 1.53, GCI 2.2 % | 1.534, 2.175 % | 1.534, 2.175 % | 1.534, 2.175 % | 1.534, 2.175 % |
+| 6, manufactured p 1.7 | p 1.7, GCI 20.833 % | 1.700, 20.833 % | 1.700, 20.833 % | 1.700, 20.833 % (p below the default cap `p_theory=2`) | 1.700, 20.833 % |
+| 10, coarse pair equal | no estimate | refused | degenerate | undefined, U None (was **U 0.0 %**, #5970, fixed by #6119) | None |
+| 12, divergent monotone | no estimate | refused | divergent | divergent | None (was p −1.0, GCI −25.0 % before the #5969 fix, #6165) |
+| 15, NaN | no estimate | refused | non-finite input, not estimable (was **monotonic, U nan**, #5971, fixed by #6157) | undefined, U None | None (was p nan before the #5969 fix) |
+| 16, fine value 0 | relative GCI undefined | 1.585, GCI nan (guard NOT_ESTABLISHED) | 1.585, U_G 0.00625 absolute; relative undefined | 1.585, U None | None (raised `ZeroDivisionError` before the #6634 follow-up) |
 
-Table 4. Order and fine-grid uncertainty from each repository copy (bold: defect). `study.py` is called as `uncertainty(h[::-1], f[::-1])` (coarse to fine). Its GCI uses the order capped at `p_theory`, 2 by default. For case 6 the capped GCI is 125 × 0.198460372/[1.2 × (3 − 1)] = 10.336478 %. With the cap lifted (`p_theory=99`) it is 5.880572 %, the value the other mean-ratio copies give. In case 1 the order 0.521 is below the cap, so both settings give 9.484899 %. The mean-ratio copies are defect #5968. The committed run records use one refinement ratio (VS-01 and HT-02 1.5, HT-03 1.414, HT-04 1.3) and no committed record has the state "no change". The sloshing script's three finest grids, 80, 120 and 160 cells per breadth, have r21 = 1.333 and r32 = 1.5.
+Table 4. Order and fine-grid uncertainty from each repository copy on main after the #6634 follow-up (bold: defect at batch c158). `study.py` is called as `uncertainty(h[::-1], f[::-1])` (coarse to fine). Its GCI uses the order capped at `p_theory`, 2 by default. Since #6169 every copy solves the order with both refinement ratios. Case 1 then gives the `grid_convergence` values of Table 2 in every copy. Case 6 gives f_ext 1 and GCI = 125 × (1.2 − 1.0)/1.2 = 20.833 %; its order 1.7 is below the cap, so `study.py` gives the same value at either cap setting. At batch c158 the mean-ratio copies gave 0.521 and 9.485 % (case 1; 0.518 for the sloshing copy) and 2.744 or 2.694 (case 6), defect #5968. Case 16: the referent's U_G = 1.25 × abs(δ_RE) = 1.25 × 0.005 = 0.00625 is absolute; divided by the fine value 0 it has no relative form. The committed run records use one refinement ratio (VS-01 and HT-02 1.5, HT-03 1.414, HT-04 1.3) and no committed record has the state "no change". The sloshing script's three finest grids, 80, 120 and 160 cells per breadth, have r21 = 1.333 and r32 = 1.5.
 
 ## Recommendation for the mesh machine
 
@@ -86,24 +87,24 @@ Table 4. Order and fine-grid uncertainty from each repository copy (bold: defect
 |---|---|---|
 | Adopt pyGCS as the calculator | no | Wrong order on 4 of the 5 unequal-ratio cases (agrees on case 1 only) and an order for the divergent monotone and equal-difference triplets; last release 1 July 2022 |
 | Wrap pyGCS behind a repository interface | no | A wrapper would need its own unequal-ratio solve, sign rule and divergence check, which is `grid_convergence` again; the plan's rule "avoid a second ... GCI implementation" applies |
-| Keep ours (`digitalmodel.verification.grid_convergence`) | **yes** | Reproduces Celik Table 1 (3 columns), NPARC and exact manufactured orders. It refuses divergent monotone, degenerate and NaN triplets. It returns diagnostics for divergent oscillatory triplets (case 13), and the guard rejects those. A zero fine value gives a NaN GCI, which the guard passes (#5967) |
+| Keep ours (`digitalmodel.verification.grid_convergence`) | **yes** | Reproduces Celik Table 1 (3 columns), NPARC and exact manufactured orders. It refuses divergent monotone, degenerate and NaN triplets. It returns diagnostics for divergent oscillatory triplets (case 13), and the guard rejects those. A zero fine value gives a NaN GCI, which the guard reports as NOT_ESTABLISHED since #6084 (#5967) |
 
 Table 5. Options for the mesh machine's convergence adapter (plan step 2).
 
-- The mesh machine's `convergence.py` already calls `grid_convergence`; it should keep doing so. It should treat a non-finite GCI as not established. The guard has the same defect, which is open at this head (#5967).
+- The mesh machine's `convergence.py` already calls `grid_convergence`; it should keep doing so. It should treat a non-finite GCI as not established, as the guard does since #6084 (#5967).
 - Mesh ladders with unequal ratios (for example the plate ladder if a level is added) need the unequal-ratio solve; none of the mean-ratio copies should be reused.
 - pyGCS should stay an optional comparator, as in #5769. It is meaningful only where r21 = r32 and the triplet is monotone and convergent, which is where it agreed to round-off here.
-- The three mean-ratio copies should be replaced by calls to `grid_convergence` (#5968), which also removes the defects in #5969 to #5971.
+- The three other copies now use both refinement ratios (#6169), and #5969 to #5971 are fixed. They are still separate arithmetic; replacing them by calls to `grid_convergence` would leave one implementation to maintain.
 
 ## Reproduce
 
 ```bash
 uv venv "$TMPDIR/p15" && uv pip install --python "$TMPDIR/p15/bin/python" pyGCS==1.1.1 numpy scipy pandas matplotlib pytest pyyaml loguru
 PYTHONPATH=src "$TMPDIR/p15/bin/python" -m pytest tests/solvers/openfoam/test_pygcs_matched_cases.py -q
-PYTHONPATH=src "$TMPDIR/p15/bin/python" -m pytest tests/solvers/openfoam/test_pygcs_matched_cases.py -q --runxfail  # each of the 7 fails on its assertion
+PYTHONPATH=src "$TMPDIR/p15/bin/python" -m pytest tests/solvers/openfoam/test_gci_repository_copies.py -q
 ```
 
-Test module: `tests/solvers/openfoam/test_pygcs_matched_cases.py` gives 48 passed and 7 strict xfails (one or more per defect issue) with pyGCS 1.1.1 and Python 3.12. Each xfail is limited to `raises=AssertionError`, with the code under test loaded in a fixture. A missing import (for example scipy, needed by the sloshing script) therefore fails the test or errors in setup instead of counting as an xfail. The module skips without pyGCS, which stays an optional extra (`gci`), not a required dependency. Run alone without pyGCS, pytest exits with code 5 because no tests are collected.
+Test modules: `tests/solvers/openfoam/test_pygcs_matched_cases.py` gives 44 passed and no strict xfails with pyGCS 1.1.1 and Python 3.12 (run of the #6634 follow-up). The module skips without pyGCS, which stays an optional extra (`gci`), not a required dependency. Run alone without pyGCS, pytest exits with code 5 because no tests are collected. The repository copies (guard, referent, `study.py`, sloshing `_richardson`, MYSTRAN) are tested in `tests/solvers/openfoam/test_gci_repository_copies.py`, which does not need pyGCS and gives 17 passed. The seven strict xfails of batch c158 (#5967, #5968 three times, #5969, #5970, #5971) are plain tests there, because each defect is fixed on main.
 
 ## Limits
 
