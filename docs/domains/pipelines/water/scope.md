@@ -121,7 +121,7 @@ A pump trip on a rising main is normally a rapid event; the TU Delft lecture not
 
 ## 3. Module delivered in this change
 
-`src/digitalmodel/water_pipelines/rising_main.py`, tests in `tests/water_pipelines/test_rising_main.py` (63 tests).
+`src/digitalmodel/water_pipelines/rising_main.py`, tests in `tests/water_pipelines/test_rising_main.py` (79 tests).
 
 | Check | Public source | Value checked | Result |
 |---|---|---|---|
@@ -134,7 +134,7 @@ A pump trip on a rising main is normally a rapid event; the TU Delft lecture not
 | Hazen-Williams SI vs foot-second constant | [Hazen-Williams equation](https://en.wikipedia.org/wiki/Hazen%E2%80%93Williams_equation) | 10.67 (SI) vs 4.73 (ft, ft³/s) | within 0.5% |
 | Wave-speed formula and pipe period | [TU Delft OCW CT5550 waterhammer lecture](https://ocw.tudelft.nl/wp-content/uploads/CT5550_Waterhammer.pdf) | c = 1/√(ρ(1/K + c₁D/(eE))), 2L/c | same form |
 
-Material moduli in `MATERIALS` (steel 207 GPa, ductile iron 172 GPa, PVC-U 3.0 GPa with Poisson's ratio 0.45, PE100 1.0 GPa short-term; ductile iron and PVC per Bentley HAMMER help Table 14-2 and Sydney Water D0002125 v1 Table 1) are typical values marked **assumed**; use the manufacturer's value in design.
+Material moduli in `MATERIALS` (steel 207 GPa, ductile iron 172 GPa, PVC-U 3.0 GPa, PE100 1.0 GPa short-term) are typical values marked **assumed**; use the manufacturer's value in design. The ductile-iron modulus and the PVC Poisson's ratio (0.45) follow Bentley HAMMER help Table 14-2 and Sydney Water D0002125 v1 Table 1.
 The surge screen is a screen, not a design check: its friction allowance is a bound, not a model, and it has no column separation or pump model.
 
 ## 4. Continual improvement
