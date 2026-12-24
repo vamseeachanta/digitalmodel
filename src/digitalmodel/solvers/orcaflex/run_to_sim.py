@@ -13,6 +13,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from threading import Lock
 from typing import List, Dict, Optional, Any
 
+from digitalmodel.common import validate
+
 # #3838: routed through the facade instead of `import OrcFxAPI`. A module-scope
 # import binds the DLL before OrcFxAPIConfig.setLibPath() can select a version,
 # and this module is on the import path of the package __init__.
@@ -22,7 +24,6 @@ from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _lazy_orcafle
 ORCAFLEX_AVAILABLE = _orcaflex_available()
 OrcFxAPI = _lazy_orcaflex_api() if ORCAFLEX_AVAILABLE else None
 
-from digitalmodel.common import validate
 from digitalmodel.solvers.orcaflex.core.exceptions import LicenseError
 from digitalmodel.solvers.orcaflex.core.mock_artifacts import write_mock_artifact
 from digitalmodel.solvers.orcaflex.run_state import check_statics
