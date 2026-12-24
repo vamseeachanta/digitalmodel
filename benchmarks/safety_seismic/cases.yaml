@@ -1,0 +1,1346 @@
+# Technical safety and seismic benchmark: ship-impact kinetic energy, fire
+# heat-load case selection, emergency move-off kinematics
+# (digitalmodel.technical_safety), and the linear SDOF solver, elastic response
+# spectrum, ground-motion intensity measures, single-layer site amplification,
+# baseline correction, accelerogram reading and kinematic integration
+# (digitalmodel.seismic). Run with benchmarks/safety_seismic/run.py.
+#
+# Not covered, because the package has no such code: blast overpressure and
+# impulse (TNO multi-energy, Baker-Strehlow, TNT equivalence), jet and pool
+# fire sizes and radiation (TNO Yellow Book, CCPS), gas dispersion, API 521
+# relief and blowdown, and code design spectra, base shear and spectral
+# acceleration by API RP 2EQ / ISO 19901-2 or ASCE 7. No Deckhand MCP tool
+# calls technical_safety or seismic (benchmarks/mcp_independent_check lists
+# the 34 tools).
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value; "raises: ValueError" expects
+#                the call to refuse the input
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section or equation number only
+#                (no text from paid standards)
+#   hand_calculation   the arithmetic behind the expected value
+#   assumed      true when the expected value could not be confirmed from two
+#                sources: the case runs but is kept out of the score
+#
+# Constants: standard gravity g_n = 9.80665 m/s2 (exact, NIST SP 811 (2008)
+# B.8 and B.9). Conversion factors, NIST SP 811 (2008) appendix B.8, checked
+# against the NIST web edition: ft = 0.3048 m and ft/s = 0.3048 m/s (exact),
+# lb = 0.45359237 kg (exact by the 1959 international yard and pound; B.8
+# lists 4.535 924 E-01), knot = 1852/3600 m/s (B.8 lists 5.144 444 E-01),
+# long ton = 2240 lb, short ton = 2000 lb, slug = lb g_n / ft = 14.593 903 kg
+# (B.8 lists 1.459 390 E+01), minute = 60 s.
+#
+# Technical safety criteria (limits, fluxes, move-off distance and time) are
+# caller-supplied "project" values in every scored case: the modules compare
+# against them and do not compute them. The bundled NORSOK S-DP-001 Rev. 2
+# (1996) values (14 MJ, 250 kW/m2, 150 m in 10 min, issue #3821) are not
+# confirmable from a public primary source; cases that use them are assumed.
+#
+# Tolerances: closed-form evaluation in double precision gets rel 1e-9.
+# Newmark average-acceleration integration gets a tolerance from its period
+# error: the discrete frequency satisfies tan(w' h / 2) = w h / 2, so the
+# relative phase error after time t is about (w h)^2 / 12 x w t. Trapezoid
+# integrals of piecewise-smooth records get h^2/12 per kink (stated per case).
+
+cases:
+
+# ===========================================================================
+# Ship-impact kinetic energy  E = 0.5 m (1 + Ca) v^2   (technical_safety)
+# ===========================================================================
+- id: impact-supply-5000t-2ms-ca04
+  function: digitalmodel.technical_safety:screen_ship_impact
+  adapter: ship_impact
+  inputs: {mass: 5000.0, mass_unit: tonne, speed: 2.0, speed_unit: m/s, Ca: 0.4, limit_MJ: 20.0}
+  expected: {E: 14.0, within: true, margin: 6.0}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: tonne, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, E: MJ, within: "-", margin: MJ}
+  source:
+    type: hand_calculation
+    ref: RISP JIP report v2 (Offshore Norge, 2023), ST-16725-2 Sec. 3.4, E = (m + a) v^2 / 2, a = Ca m
+  hand_calculation: >-
+    E = 0.5 x 5.0e6 kg x 1.4 x (2 m/s)^2 = 1.4e7 J = 14.0 MJ; margin = 20 - 14 = 6 MJ.
+
+- id: impact-supply-5000t-2ms-ca01
+  function: digitalmodel.technical_safety:screen_ship_impact
+  adapter: ship_impact
+  inputs: {mass: 5.0e+6, mass_unit: kg, speed: 2.0, speed_unit: m/s, Ca: 0.1, limit_MJ: 20.0}
+  expected: {E: 11.0}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: kg, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, E: MJ}
+  source:
+    type: hand_calculation
+    ref: RISP ST-16725-2 (2023) Sec. 3.4
+  hand_calculation: E = 0.5 x 5.0e6 x 1.1 x 4 = 1.1e7 J = 11.0 MJ.
+
+- id: impact-no-added-mass
+  function: digitalmodel.technical_safety:screen_ship_impact
+  adapter: ship_impact
+  inputs: {mass: 5.0e+6, mass_unit: kg, speed: 2.0, speed_unit: m/s, Ca: 0.0, limit_MJ: 20.0}
+  expected: {E: 10.0}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: kg, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, E: MJ}
+  source:
+    type: hand_calculation
+    ref: RISP ST-16725-2 (2023) Sec. 3.4 (Ca = 0, rigid-body kinetic energy m v^2 / 2)
+  hand_calculation: E = 0.5 x 5.0e6 x 1.0 x 4 = 1.0e7 J = 10.0 MJ.
+
+- id: impact-zero-speed
+  function: digitalmodel.technical_safety:screen_ship_impact
+  adapter: ship_impact
+  inputs: {mass: 5.0e+6, mass_unit: kg, speed: 0.0, speed_unit: m/s, Ca: 0.4, limit_MJ: 14.0}
+  expected: {E: 0.0, within: true, margin: 14.0}
+  tolerance: {abs: 1.0e-12}
+  units: {mass: kg, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, E: MJ, within: "-", margin: MJ}
+  source:
+    type: hand_calculation
+    ref: RISP ST-16725-2 (2023) Sec. 3.4 (v = 0 limit)
+  hand_calculation: E = 0.5 m (1 + Ca) 0^2 = 0; margin = 14 - 0 = 14 MJ.
+
+- id: impact-10000t-3ms-ca01
+  function: digitalmodel.technical_safety:screen_ship_impact
+  adapter: ship_impact
+  inputs: {mass: 10000.0, mass_unit: tonne, speed: 3.0, speed_unit: m/s, Ca: 0.1, limit_MJ: 50.0}
+  expected: {E: 49.5, within: true, margin: 0.5}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: tonne, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, E: MJ, within: "-", margin: MJ}
+  source:
+    type: hand_calculation
+    ref: RISP ST-16725-2 (2023) Sec. 3.4; vessel size and speed of the 2017 NORSOK N-003 design event as reported in public theses (10 000 t, 3 m/s bow)
+  hand_calculation: E = 0.5 x 1.0e7 x 1.1 x 9 = 4.95e7 J = 49.5 MJ; margin 50 - 49.5 = 0.5 MJ.
+
+- id: impact-limit-exceeded
+  function: digitalmodel.technical_safety:ShipImpactResult.within_design_energy
+  adapter: ship_impact
+  inputs: {mass: 5.0e+6, mass_unit: kg, speed: 2.0, speed_unit: m/s, Ca: 0.4, limit_MJ: 13.99}
+  expected: {E: 14.0, within: false, margin: -0.01}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: kg, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, E: MJ, within: "-", margin: MJ}
+  source:
+    type: hand_calculation
+    ref: RISP ST-16725-2 (2023) Sec. 3.4
+  hand_calculation: E = 14.0 MJ > 13.99 MJ, so within is false; margin = 13.99 - 14.0 = -0.01 MJ.
+
+- id: impact-limit-equality
+  function: digitalmodel.technical_safety:ShipImpactResult.within_design_energy
+  adapter: ship_impact
+  inputs: {mass: 5.0e+6, mass_unit: kg, speed: 2.0, speed_unit: m/s, Ca: 0.4, limit_MJ: 14.0}
+  expected: {within: true, margin: 0.0}
+  tolerance: {abs: 1.0e-9}
+  units: {mass: kg, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, within: "-", margin: MJ}
+  source:
+    type: hand_calculation
+    ref: RISP ST-16725-2 (2023) Sec. 3.4; the module's stated rule energy <= limit
+  hand_calculation: E = 14.0 MJ = limit 14.0 MJ; E <= limit holds; margin 0.
+
+- id: impact-riser-protection-application
+  function: digitalmodel.technical_safety:screen_ship_impact
+  adapter: ship_impact
+  inputs: {mass: 2000.0, mass_unit: tonne, speed: 1.5, speed_unit: m/s, Ca: 0.4, application: riser_protection, limit_MJ: 5.0}
+  expected: {E: 3.15, criterion_MJ: 5.0, within: true}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: tonne, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", application: "-", limit_MJ: MJ, E: MJ, criterion_MJ: MJ, within: "-"}
+  source:
+    type: hand_calculation
+    ref: RISP ST-16725-2 (2023) Sec. 3.4
+  hand_calculation: >-
+    E = 0.5 x 2.0e6 x 1.4 x 2.25 = 3.15e6 J = 3.15 MJ; the riser criterion (5 MJ) is the one
+    selected for application riser_protection.
+
+- id: impact-units-tonne-knot
+  function: digitalmodel.technical_safety:ShipImpactInputs.from_units
+  adapter: ship_impact
+  inputs: {mass: 5000.0, mass_unit: tonne, speed: 4.0, speed_unit: knot, Ca: 0.4, limit_MJ: 20.0}
+  expected: {speed_m_s: 2.0577777777777778, E: 14.820572839506175}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: tonne, mass_unit: "-", speed: knot, speed_unit: "-", Ca: "-", limit_MJ: MJ, speed_m_s: m/s, E: MJ}
+  source:
+    type: standard
+    ref: NIST SP 811 (2008) App. B.8, knot = 5.144 444 E-01 m/s (international nautical mile 1852 m per hour)
+  hand_calculation: >-
+    v = 4 x 1852 / 3600 = 2.057777778 m/s; E = 0.5 x 5.0e6 x 1.4 x 2.057777778^2 =
+    3.5e6 x 4.234449383 = 1.482057284e7 J = 14.82057284 MJ.
+
+- id: impact-units-lb-ftps
+  function: digitalmodel.technical_safety:ShipImpactInputs.from_units
+  adapter: ship_impact
+  inputs: {mass: 1.0e+7, mass_unit: lb, speed: 10.0, speed_unit: ft/s, Ca: 0.1, limit_MJ: 30.0}
+  expected: {mass_kg: 4535923.7, speed_m_s: 3.048, E: 23.177060551592643}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: lb, mass_unit: "-", speed: ft/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, mass_kg: kg, speed_m_s: m/s, E: MJ}
+  source:
+    type: standard
+    ref: NIST SP 811 (2008) App. B.8, pound (avoirdupois) and foot per second (exact 0.3048)
+  hand_calculation: >-
+    m = 1.0e7 x 0.45359237 = 4 535 923.7 kg; v = 10 x 0.3048 = 3.048 m/s;
+    E = 0.5 x 4 535 923.7 x 1.1 x 3.048^2 = 2 494 758.0 x 9.290304 = 2.317706055e7 J.
+
+- id: impact-units-long-ton
+  function: digitalmodel.technical_safety:ShipImpactInputs.from_units
+  adapter: ship_impact
+  inputs: {mass: 5000.0, mass_unit: long_ton, speed: 1.0, speed_unit: m/s, Ca: 0.0, limit_MJ: 10.0}
+  expected: {mass_kg: 5080234.544, E: 2.540117272}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: long_ton, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, mass_kg: kg, E: MJ}
+  source:
+    type: standard
+    ref: NIST SP 811 (2008) App. B.8, ton, long (2240 lb) = 1.016 047 E+03 kg
+  hand_calculation: m = 5000 x 2240 x 0.45359237 = 5 080 234.544 kg; E = 0.5 x m x 1 = 2.540117272 MJ.
+
+- id: impact-units-short-ton
+  function: digitalmodel.technical_safety:ShipImpactInputs.from_units
+  adapter: ship_impact
+  inputs: {mass: 5000.0, mass_unit: short_ton, speed: 1.0, speed_unit: m/s, Ca: 0.0, limit_MJ: 10.0}
+  expected: {mass_kg: 4535923.7}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: short_ton, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, mass_kg: kg}
+  source:
+    type: standard
+    ref: NIST SP 811 (2008) App. B.8, ton, short (2000 lb) = 9.071 847 E+02 kg
+  hand_calculation: m = 5000 x 2000 x 0.45359237 = 4 535 923.7 kg.
+
+- id: impact-units-slug
+  function: digitalmodel.technical_safety:ShipImpactInputs.from_units
+  adapter: ship_impact
+  inputs: {mass: 1000.0, mass_unit: slug, speed: 1.0, speed_unit: m/s, Ca: 0.0, limit_MJ: 10.0}
+  expected: {mass_kg: 14593.902937206362}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: slug, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, mass_kg: kg}
+  source:
+    type: standard
+    ref: NIST SP 811 (2008) App. B.8, slug = 1.459 390 E+01 kg (= lbf s^2/ft)
+  hand_calculation: slug = 0.45359237 x 9.80665 / 0.3048 = 14.593 902 94 kg; 1000 slug = 14 593.902 94 kg.
+
+- id: impact-numpy-int64-mass
+  function: digitalmodel.technical_safety:ShipImpactInputs.from_units
+  adapter: ship_impact
+  inputs: {mass: {new: "numpy:int64", args: [5000000]}, mass_unit: kg, speed: 2.0, speed_unit: m/s, Ca: 0.4, limit_MJ: 20.0}
+  expected: {E: 14.0}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: kg, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, E: MJ}
+  source:
+    type: hand_calculation
+    ref: RISP ST-16725-2 (2023) Sec. 3.4; a NumPy integer mass is the same mass
+  hand_calculation: m = numpy.int64(5 000 000) kg; E = 0.5 x 5.0e6 x 1.4 x 4 = 14.0 MJ.
+
+- id: impact-nan-speed-refused
+  function: digitalmodel.technical_safety:ShipImpactInputs.from_units
+  adapter: ship_impact
+  inputs: {mass: 5.0e+6, mass_unit: kg, speed: .nan, speed_unit: m/s, Ca: 0.4, limit_MJ: 20.0}
+  expected: {raises: ValueError}
+  units: {mass: kg, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: RISP ST-16725-2 (2023) Sec. 3.4 needs a finite speed; IEEE 754 NaN is not one
+  hand_calculation: E = 0.5 m (1 + Ca) NaN^2 is NaN, so the input must be refused, not screened.
+
+- id: impact-zero-mass-refused
+  function: digitalmodel.technical_safety:ShipImpactInputs.from_units
+  adapter: ship_impact
+  inputs: {mass: 0.0, mass_unit: kg, speed: 2.0, speed_unit: m/s, Ca: 0.4, limit_MJ: 20.0}
+  expected: {raises: ValueError}
+  units: {mass: kg, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: RISP ST-16725-2 (2023) Sec. 3.4 (a striking vessel has positive displacement)
+  hand_calculation: m = 0 is not a vessel; the module's stated domain is mass > 0, so it must refuse.
+
+- id: impact-ambiguous-ton-refused
+  function: digitalmodel.technical_safety:ShipImpactInputs.from_units
+  adapter: ship_impact
+  inputs: {mass: 5000.0, mass_unit: ton, speed: 2.0, speed_unit: m/s, Ca: 0.4, limit_MJ: 20.0}
+  expected: {raises: ValueError}
+  units: {mass: ton, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, raises: "-"}
+  source:
+    type: standard
+    ref: NIST SP 811 (2008) App. B.8 lists ton, long; ton, short and ton, metric as different units
+  hand_calculation: '"ton" could be 1016.047, 907.1847 or 1000 kg (up to 12 % apart), so it must be refused.'
+
+- id: impact-overflow-refused
+  function: digitalmodel.technical_safety:screen_ship_impact
+  adapter: ship_impact
+  inputs: {mass: 1.0e+300, mass_unit: kg, speed: 1.0e+10, speed_unit: m/s, Ca: 0.4, limit_MJ: 20.0}
+  expected: {raises: ValueError}
+  units: {mass: kg, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", limit_MJ: MJ, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: IEEE 754 binary64 range (max 1.8e308)
+  hand_calculation: E = 0.5 x 1e300 x 1.4 x 1e20 = 7e319 J overflows binary64; an infinite energy must be refused.
+
+- id: impact-superseded-criteria-refused
+  function: digitalmodel.technical_safety:screen_ship_impact
+  adapter: ship_impact
+  inputs: {mass: 5.0e+6, mass_unit: kg, speed: 2.0, speed_unit: m/s, Ca: 0.4, library: true, allow_test_criteria: false}
+  expected: {raises: ValueError}
+  units: {mass: kg, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", library: "-", allow_test_criteria: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: Module rule, technical_safety/criteria.py EditionCriteria.require (superseded editions need explicit opt-in)
+  hand_calculation: The bundled edition has status superseded; without allow_test_criteria the screen must refuse it.
+
+- id: impact-norsok-n003-broadside-14MJ
+  function: digitalmodel.technical_safety:screen_ship_impact
+  adapter: ship_impact
+  assumed: true
+  inputs: {mass: 5000.0, mass_unit: tonne, speed: 2.0, speed_unit: m/s, Ca: 0.4, library: true}
+  expected: {E: 14.0, criterion_MJ: 14.0, within: true}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: tonne, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", library: "-", E: MJ, criterion_MJ: MJ, within: "-"}
+  source:
+    type: published_table
+    ref: >-
+      NORSOK N-003 (before the 2017 revision): 5000 t supply vessel at 2 m/s, 14 MJ broadside and
+      11 MJ bow/stern, as reported in public theses (UiS 2024, NTNU 2018). The added-mass
+      coefficient 0.4 that links the two could not be confirmed from a second source; the bundled
+      14 MJ limit cites S-DP-001 Rev. 2 (1996), not publicly checkable. Assumed, not scored.
+  hand_calculation: E = 0.5 x 5.0e6 x 1.4 x 4 = 14.0 MJ = bundled limit 14.0 MJ; within (equality).
+
+- id: impact-norsok-n003-bow-11MJ
+  function: digitalmodel.technical_safety:screen_ship_impact
+  adapter: ship_impact
+  assumed: true
+  inputs: {mass: 5000.0, mass_unit: tonne, speed: 2.0, speed_unit: m/s, Ca: 0.1, library: true}
+  expected: {E: 11.0, within: true, margin: 3.0}
+  tolerance: {rel: 1.0e-9}
+  units: {mass: tonne, mass_unit: "-", speed: m/s, speed_unit: "-", Ca: "-", library: "-", E: MJ, within: "-", margin: MJ}
+  source:
+    type: published_table
+    ref: NORSOK N-003 (before 2017) bow/stern 11 MJ as reported in public theses; Ca = 0.1 unconfirmed. Assumed, not scored.
+  hand_calculation: E = 0.5 x 5.0e6 x 1.1 x 4 = 11.0 MJ; margin 14 - 11 = 3 MJ against the bundled 14 MJ.
+
+# ===========================================================================
+# Emergency move-off  t_reach = t_release + d / v ;  d(T) = max(0, T - t_release) v
+# ===========================================================================
+- id: moveoff-typical
+  function: digitalmodel.technical_safety:screen_move_off
+  adapter: move_off
+  inputs: {release_time: 120.0, time_unit: s, speed: 0.5, speed_unit: m/s, d_req: 150.0, t_req: 600.0}
+  expected: {t_reach: 420.0, d_at_t_req: 240.0, within: true, time_margin: 180.0, v_required: 0.3125}
+  tolerance: {rel: 1.0e-9}
+  units: {release_time: s, time_unit: "-", speed: m/s, speed_unit: "-", d_req: m, t_req: s, t_reach: s, d_at_t_req: m, within: "-", time_margin: s, v_required: m/s}
+  source:
+    type: hand_calculation
+    ref: Constant-speed kinematics after a fixed delay (module docstring model), x = v (t - t0)
+  hand_calculation: >-
+    t_reach = 120 + 150 / 0.5 = 420 s; d(600) = (600 - 120) x 0.5 = 240 m; margin 600 - 420 = 180 s;
+    v_required = 150 / (600 - 120) = 0.3125 m/s.
+
+- id: moveoff-zero-release-time
+  function: digitalmodel.technical_safety:screen_move_off
+  adapter: move_off
+  inputs: {release_time: 0.0, time_unit: s, speed: 0.25, speed_unit: m/s, d_req: 150.0, t_req: 600.0}
+  expected: {t_reach: 600.0, d_at_t_req: 150.0, within: true, v_required: 0.25}
+  tolerance: {rel: 1.0e-9}
+  units: {release_time: s, time_unit: "-", speed: m/s, speed_unit: "-", d_req: m, t_req: s, t_reach: s, d_at_t_req: m, within: "-", v_required: m/s}
+  source:
+    type: hand_calculation
+    ref: x = v t from rest at t = 0
+  hand_calculation: t_reach = 150 / 0.25 = 600 s = required time (within, equality); d(600) = 150 m; v_req = 150/600.
+
+- id: moveoff-equality-with-delay
+  function: digitalmodel.technical_safety:MoveOffResult.within_required_time
+  adapter: move_off
+  inputs: {release_time: 300.0, time_unit: s, speed: 0.5, speed_unit: m/s, d_req: 150.0, t_req: 600.0}
+  expected: {t_reach: 600.0, within: true, time_margin: 0.0}
+  tolerance: {rel: 1.0e-9, time_margin: {abs: 1.0e-9}}
+  units: {release_time: s, time_unit: "-", speed: m/s, speed_unit: "-", d_req: m, t_req: s, t_reach: s, within: "-", time_margin: s}
+  source:
+    type: hand_calculation
+    ref: x = v (t - t0)
+  hand_calculation: t_reach = 300 + 150 / 0.5 = 600 s; equal to the requirement, so within; margin 0.
+
+- id: moveoff-late-release
+  function: digitalmodel.technical_safety:screen_move_off
+  adapter: move_off
+  inputs: {release_time: 700.0, time_unit: s, speed: 0.5, speed_unit: m/s, d_req: 150.0, t_req: 600.0}
+  expected: {t_reach: 1000.0, d_at_t_req: 0.0, within: false, time_margin: -400.0, v_required: .inf}
+  tolerance: {rel: 1.0e-9, d_at_t_req: {abs: 1.0e-12}}
+  units: {release_time: s, time_unit: "-", speed: m/s, speed_unit: "-", d_req: m, t_req: s, t_reach: s, d_at_t_req: m, within: "-", time_margin: s, v_required: m/s}
+  source:
+    type: hand_calculation
+    ref: x = v max(0, t - t0)
+  hand_calculation: >-
+    Release at 700 s is after the 600 s requirement: d(600) = max(0, -100) x 0.5 = 0; t_reach =
+    700 + 300 = 1000 s; margin -400 s; no finite speed meets it (v_required infinite).
+
+- id: moveoff-units-minute-knot
+  function: digitalmodel.technical_safety:MoveOffInputs.from_units
+  adapter: move_off
+  inputs: {release_time: 2.0, time_unit: minute, speed: 1.0, speed_unit: knot, d_req: 150.0, t_req: 600.0}
+  expected: {release_time_s: 120.0, speed_m_s: 0.5144444444444445, t_reach: 411.5766738660907, d_at_t_req: 246.93333333333334}
+  tolerance: {rel: 1.0e-9}
+  units: {release_time: minute, time_unit: "-", speed: knot, speed_unit: "-", d_req: m, t_req: s, release_time_s: s, speed_m_s: m/s, t_reach: s, d_at_t_req: m}
+  source:
+    type: standard
+    ref: NIST SP 811 (2008) App. B.8, minute = 60 s (exact), knot = 1852/3600 m/s
+  hand_calculation: >-
+    t0 = 120 s; v = 1852/3600 = 0.51444444 m/s (exact fraction, not the rounded 0.514444);
+    t_reach = 120 + 150 x 3600/1852 = 120 + 291.576674 = 411.576674 s; d(600) = 480 x 1852/3600 = 246.933333 m.
+
+- id: moveoff-units-ftps
+  function: digitalmodel.technical_safety:MoveOffInputs.from_units
+  adapter: move_off
+  inputs: {release_time: 60.0, time_unit: s, speed: 3.0, speed_unit: ft/s, d_req: 150.0, t_req: 600.0}
+  expected: {speed_m_s: 0.9144, t_reach: 224.04199475065616, d_at_t_req: 493.776}
+  tolerance: {rel: 1.0e-9}
+  units: {release_time: s, time_unit: "-", speed: ft/s, speed_unit: "-", d_req: m, t_req: s, speed_m_s: m/s, t_reach: s, d_at_t_req: m}
+  source:
+    type: standard
+    ref: NIST SP 811 (2008) App. B.8, ft/s = 0.3048 m/s (exact)
+  hand_calculation: v = 0.9144 m/s; t_reach = 60 + 150 / 0.9144 = 224.04199 s; d(600) = 540 x 0.9144 = 493.776 m.
+
+- id: moveoff-numpy-int64-release
+  function: digitalmodel.technical_safety:MoveOffInputs.from_units
+  adapter: move_off
+  inputs: {release_time: {new: "numpy:int64", args: [60]}, time_unit: s, speed: 1.0, speed_unit: m/s, d_req: 150.0, t_req: 600.0}
+  expected: {t_reach: 210.0, d_at_t_req: 540.0}
+  tolerance: {rel: 1.0e-9}
+  units: {release_time: s, time_unit: "-", speed: m/s, speed_unit: "-", d_req: m, t_req: s, t_reach: s, d_at_t_req: m}
+  source:
+    type: hand_calculation
+    ref: x = v (t - t0); a NumPy integer delay is the same delay
+  hand_calculation: t_reach = 60 + 150 / 1 = 210 s; d(600) = 540 x 1 = 540 m.
+
+- id: moveoff-zero-speed-refused
+  function: digitalmodel.technical_safety:MoveOffInputs.from_units
+  adapter: move_off
+  inputs: {release_time: 60.0, time_unit: s, speed: 0.0, speed_unit: m/s, d_req: 150.0, t_req: 600.0}
+  expected: {raises: ValueError}
+  units: {release_time: s, time_unit: "-", speed: m/s, speed_unit: "-", d_req: m, t_req: s, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: t_reach = t0 + d / v is undefined at v = 0
+  hand_calculation: d / 0 has no finite value; a stationary unit never moves off, so the input must be refused.
+
+- id: moveoff-nan-release-refused
+  function: digitalmodel.technical_safety:MoveOffInputs.from_units
+  adapter: move_off
+  inputs: {release_time: .nan, time_unit: s, speed: 1.0, speed_unit: m/s, d_req: 150.0, t_req: 600.0}
+  expected: {raises: ValueError}
+  units: {release_time: s, time_unit: "-", speed: m/s, speed_unit: "-", d_req: m, t_req: s, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: IEEE 754 NaN ordered comparisons are all false (nan <= 600 and nan > 600 are both false), so a guard that rejects only out-of-range values (if t0 < 0 or t0 > limit) lets NaN through
+  hand_calculation: t_reach = NaN + 150 would make within_required_time meaningless; must be refused.
+
+- id: moveoff-bundled-150m-10min
+  function: digitalmodel.technical_safety:screen_move_off
+  adapter: move_off
+  assumed: true
+  inputs: {release_time: 120.0, time_unit: s, speed: 0.5, speed_unit: m/s, library: true}
+  expected: {t_reach: 420.0, d_at_t_req: 240.0, within: true}
+  tolerance: {rel: 1.0e-9}
+  units: {release_time: s, time_unit: "-", speed: m/s, speed_unit: "-", library: "-", t_reach: s, d_at_t_req: m, within: "-"}
+  source:
+    type: standard
+    ref: >-
+      NORSOK S-DP-001 Rev. 2 (1996) 12.5/12.7 as supplied in issue #3821 (150 m in 10 min); not publicly checkable. Assumed, not scored.
+  hand_calculation: Same arithmetic as moveoff-typical with the bundled 150 m and 600 s.
+
+# ===========================================================================
+# Fire heat load: credible fire types and the cited flux returned
+# ===========================================================================
+- id: fire-gas-jet-only
+  function: digitalmodel.technical_safety:screen_fire_heat_load
+  adapter: fire_heat_load
+  inputs: {inventory: 1000.0, rate: 5.0, phase: gas, pressurised: true, pool: false, enclosure: open, ventilation: fuel_controlled, fluxes: {jet_peak: 350.0}}
+  expected: {types: jet, n_cases: 1, q_first: 350.0, credit: false}
+  tolerance: {rel: 1.0e-12}
+  units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", fluxes: kW/m2, types: "-", n_cases: "-", q_first: kW/m2, credit: "-"}
+  source:
+    type: hand_calculation
+    ref: Fire and Explosion Guidance issue 2 (OEUK, 2018) 2.10.1 (pressurised release -> jet/spray fire)
+  hand_calculation: A pressurised gas release with no liquid pool gives one jet case; flux = the cited 350 kW/m2 supplied.
+
+- id: fire-two-phase-jet-and-pool
+  function: digitalmodel.technical_safety:select_fire_types
+  adapter: fire_heat_load
+  inputs: {inventory: 1000.0, rate: 5.0, phase: two_phase, pressurised: true, pool: true, enclosure: enclosed, ventilation: ventilation_controlled, fluxes: {jet_peak: 350.0, pool_ventilation_controlled_peak: 200.0}}
+  expected: {types: "jet,pool_ventilation_controlled", n_cases: 2, q_first: 350.0, q_second: 200.0}
+  tolerance: {rel: 1.0e-12}
+  units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", fluxes: kW/m2, types: "-", n_cases: "-", q_first: kW/m2, q_second: kW/m2}
+  source:
+    type: hand_calculation
+    ref: Fire and Explosion Guidance issue 2 (2018) 2.10.1-2.10.2 (both jet and pool are kept when both are credible)
+  hand_calculation: Pressurised and pool-capable -> jet then pool (ventilation controlled, enclosed); fluxes 350 and 200 as supplied.
+
+- id: fire-liquid-pool-fuel-controlled
+  function: digitalmodel.technical_safety:screen_fire_heat_load
+  adapter: fire_heat_load
+  inputs: {inventory: 20000.0, rate: 2.0, phase: liquid, pressurised: false, pool: true, enclosure: open, ventilation: fuel_controlled, flux_basis: average, fluxes: {pool_fuel_controlled_average: 100.0}}
+  expected: {types: pool_fuel_controlled, n_cases: 1, q_first: 100.0}
+  tolerance: {rel: 1.0e-12}
+  units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", flux_basis: "-", fluxes: kW/m2, types: "-", n_cases: "-", q_first: kW/m2}
+  source:
+    type: hand_calculation
+    ref: Fire and Explosion Guidance issue 2 (2018) 2.10.2 (liquid accumulation -> pool fire)
+  hand_calculation: Unpressurised liquid with a credible pool in open air -> one fuel-controlled pool case at the supplied 100 kW/m2 average.
+
+- id: fire-water-credit-all-evidence
+  function: digitalmodel.technical_safety:screen_fire_heat_load
+  adapter: fire_heat_load
+  inputs: {inventory: 1000.0, rate: 5.0, phase: gas, pressurised: true, pool: false, enclosure: open, ventilation: fuel_controlled, flux_basis: average, water_evidence: all, fluxes: {jet_average: 250.0, jet_water_average: 150.0}}
+  expected: {q_first: 150.0, credit: true, n_unmet: 0}
+  tolerance: {rel: 1.0e-12}
+  units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", flux_basis: "-", water_evidence: "-", fluxes: kW/m2, q_first: kW/m2, credit: "-", n_unmet: "-"}
+  source:
+    type: hand_calculation
+    ref: >-
+      Screening rule of the module, adopted as a project assumption (not a Guidance requirement): water credit needs all nine conditions listed in run.py FIRE_WATER_FLAGS, on the average basis only. Guidance issue 2 (2018) 3.4.2.2 (heat transfer to vessels) and
+      8.7.4 (active fire protection) discuss deluge effectiveness but do not set these conditions.
+  hand_calculation: All nine listed flags true and average basis -> the cited reduced average 150 kW/m2 replaces 250.
+
+- id: fire-water-partial-evidence
+  function: digitalmodel.technical_safety:screen_fire_heat_load
+  adapter: fire_heat_load
+  inputs: {inventory: 1000.0, rate: 5.0, phase: gas, pressurised: true, pool: false, enclosure: open, ventilation: fuel_controlled, flux_basis: average, water_evidence: [spray_from_below, spray_from_above], fluxes: {jet_average: 250.0, jet_water_average: 150.0}}
+  expected: {q_first: 250.0, credit: false, n_unmet: 7}
+  tolerance: {rel: 1.0e-12}
+  units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", flux_basis: "-", water_evidence: "-", fluxes: kW/m2, q_first: kW/m2, credit: "-", n_unmet: "-"}
+  source:
+    type: hand_calculation
+    ref: >-
+      Screening rule of the module, adopted as a project assumption (not a Guidance requirement): water credit needs all nine conditions listed in run.py FIRE_WATER_FLAGS; the count is fixed by that list, not by the module's fields.
+  hand_calculation: 2 of the 9 listed conditions met -> 9 - 2 = 7 unmet; no credit; the unreduced 250 kW/m2 is kept.
+
+- id: fire-water-evidence-peak-basis
+  function: digitalmodel.technical_safety:screen_fire_heat_load
+  adapter: fire_heat_load
+  inputs: {inventory: 1000.0, rate: 5.0, phase: gas, pressurised: true, pool: false, enclosure: open, ventilation: fuel_controlled, flux_basis: peak, water_evidence: all, fluxes: {jet_peak: 350.0, jet_water_average: 150.0}}
+  expected: {q_first: 350.0, credit: false, n_unmet: 1, unmet_last: average_flux_required}
+  tolerance: {rel: 1.0e-12}
+  units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", flux_basis: "-", water_evidence: "-", fluxes: kW/m2, q_first: kW/m2, credit: "-", n_unmet: "-", unmet_last: "-"}
+  source:
+    type: hand_calculation
+    ref: >-
+      Screening rule of the module (fire_heat_load docstring), adopted as a project assumption:
+      water credit applies to spatial-average loads only, never the local peak. Not a Guidance requirement.
+  hand_calculation: Peak basis -> no reduction even with full evidence; one unmet condition (average_flux_required); 350 kW/m2 kept.
+
+- id: fire-gas-pool-refused
+  function: digitalmodel.technical_safety:FireScenario
+  call: digitalmodel.technical_safety:FireScenario
+  kwargs: {inventory_kg: 1000.0, release_rate_kg_s: 5.0, phase: gas, pressurised_release: true, liquid_pool_possible: true, enclosure: open, ventilation: fuel_controlled}
+  expected: {raises: ValueError}
+  raises_match: liquid pool
+  units: {inventory_kg: kg, release_rate_kg_s: kg/s, phase: "-", pressurised_release: "-", liquid_pool_possible: "-", enclosure: "-", ventilation: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: Guidance issue 2 (2018) 2.10.2 (a pool forms from a liquid release)
+  hand_calculation: >-
+    A gas-only release cannot form a liquid pool; the constructor must refuse the contradictory
+    scenario. Called alone so no later step (a missing pool flux) can supply the error.
+
+- id: fire-open-ventilation-controlled-refused
+  function: digitalmodel.technical_safety:FireScenario
+  call: digitalmodel.technical_safety:FireScenario
+  kwargs: {inventory_kg: 1000.0, release_rate_kg_s: 5.0, phase: liquid, pressurised_release: false, liquid_pool_possible: true, enclosure: open, ventilation: ventilation_controlled}
+  expected: {raises: ValueError}
+  raises_match: enclosed
+  units: {inventory_kg: kg, release_rate_kg_s: kg/s, phase: "-", pressurised_release: "-", liquid_pool_possible: "-", enclosure: "-", ventilation: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: Guidance issue 2 (2018) 3.2.3.3 (confined pool fires become ventilation controlled when air is short)
+  hand_calculation: An open area is not oxygen-limited; a ventilation-controlled open fire is contradictory and must be refused.
+
+- id: fire-reduced-not-below-baseline-refused
+  function: digitalmodel.technical_safety:screen_fire_heat_load
+  adapter: fire_heat_load
+  inputs: {inventory: 1000.0, rate: 5.0, phase: gas, pressurised: true, pool: false, enclosure: open, ventilation: fuel_controlled, flux_basis: average, water_evidence: all, fluxes: {jet_average: 150.0, jet_water_average: 150.0}}
+  expected: {raises: ValueError}
+  raises_match: reduced average flux must be below
+  units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", flux_basis: "-", water_evidence: "-", fluxes: kW/m2, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: >-
+      Screening rule of the module, adopted as a project assumption: a credited flux must be strictly
+      below the uncredited one. Not a Guidance requirement.
+  hand_calculation: A "reduced" 150 equal to the unreduced 150 kW/m2 is inconsistent input and must be refused.
+
+- id: fire-missing-pool-flux-refused
+  function: digitalmodel.technical_safety:screen_fire_heat_load
+  adapter: fire_heat_load
+  inputs: {inventory: 1000.0, rate: 5.0, phase: two_phase, pressurised: true, pool: true, enclosure: open, ventilation: fuel_controlled, fluxes: {jet_peak: 350.0}}
+  expected: {raises: ValueError}
+  raises_match: missing criterion 'pool_fuel_controlled_peak'
+  units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", fluxes: kW/m2, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: Module rule (no substitution of another fire type's flux)
+  hand_calculation: The pool case is credible but no pool flux is cited; the screen must refuse, not reuse the jet value.
+
+- id: fire-zero-release-rate-refused
+  function: digitalmodel.technical_safety:FireScenario
+  call: digitalmodel.technical_safety:FireScenario
+  kwargs: {inventory_kg: 1000.0, release_rate_kg_s: 0.0, phase: gas, pressurised_release: true, liquid_pool_possible: false, enclosure: open, ventilation: fuel_controlled}
+  expected: {raises: ValueError}
+  raises_match: release_rate_kg_s
+  units: {inventory_kg: kg, release_rate_kg_s: kg/s, phase: "-", pressurised_release: "-", liquid_pool_possible: "-", enclosure: "-", ventilation: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: A sustained fire needs a positive release rate
+  hand_calculation: rate = 0 kg/s is no release; the scenario must be refused.
+
+- id: fire-bundled-jet-peak-250
+  function: digitalmodel.technical_safety:screen_fire_heat_load
+  adapter: fire_heat_load
+  assumed: true
+  inputs: {inventory: 1000.0, rate: 5.0, phase: gas, pressurised: true, pool: false, enclosure: open, ventilation: fuel_controlled, library: true}
+  expected: {types: jet, q_first: 250.0}
+  tolerance: {rel: 1.0e-12}
+  units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", library: "-", types: "-", q_first: kW/m2}
+  source:
+    type: standard
+    ref: >-
+      NORSOK S-DP-001 Rev. 2 (1996) 11.3 step 3 as supplied in issue #3821; not publicly checkable. Assumed, not scored.
+  hand_calculation: The bundled jet peak 250 kW/m2 is returned unchanged.
+
+# ===========================================================================
+# Linear SDOF, Newmark average acceleration (seismic.sdof)
+#   u'' + 2 zeta w u' + w^2 u = -ag,  w = 2 pi / T
+# ===========================================================================
+- id: sdof-free-undamped-discrete-n20
+  function: digitalmodel.seismic.sdof:integrate_sdof
+  adapter: sdof
+  inputs: {T: 1.0, zeta: 0.0, dt: 0.05, duration: 10.0, ground: zero, u0: 0.1, t_out: 1.0}
+  expected: {u: 0.09987035866937442}
+  tolerance: {rel: 1.0e-9}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", u0: m, t_out: s, u: m}
+  source:
+    type: textbook
+    ref: Newmark (1959), J. Eng. Mech. Div. ASCE 85(EM3); average-acceleration amplification matrix with eigenvalues exp(+-i theta), cos theta = (1 - W^2/4)/(1 + W^2/4)
+  hand_calculation: >-
+    Undamped free vibration from rest (v0 = 0, a0 = -w^2 u0) is exactly u_n = u0 cos(n theta) in the
+    average-acceleration recursion. W = w h = 2 pi x 0.05 = 0.3141593; q = (W/2)^2 = (pi/20)^2 = 0.0246740110;
+    cos theta = (1 - q)/(1 + q) = 0.9518402717; theta = 0.3116130 (= 2 atan(W/2)).
+    n = 20: u = 0.1 cos(6.232260) = 0.0998703587 m (exact u0 cos(2 pi) = 0.1; the deficit is period elongation).
+
+- id: sdof-free-undamped-discrete-n200
+  function: digitalmodel.seismic.sdof:integrate_sdof
+  adapter: sdof
+  inputs: {T: 1.0, zeta: 0.0, dt: 0.05, duration: 10.0, ground: zero, u0: 0.1, t_out: 10.0}
+  expected: {u: 0.0873108891573669}
+  tolerance: {rel: 1.0e-8}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", u0: m, t_out: s, u: m}
+  source:
+    type: textbook
+    ref: Newmark (1959); average-acceleration method conserves energy (|eigenvalue| = 1)
+  hand_calculation: >-
+    n = 200: u = 0.1 cos(200 x 0.3116130) = 0.1 cos(62.32260) = 0.0873108892 m. The amplitude stays 0.1
+    (no numerical damping); only the phase drifts. rel 1e-8 for 200 steps of roundoff.
+
+- id: sdof-free-undamped-fine-step
+  function: digitalmodel.seismic.sdof:integrate_sdof
+  adapter: sdof
+  inputs: {T: 2.0, zeta: 0.0, dt: 0.001, duration: 1.5, ground: zero, u0: 0.05, t_out: 0.5}
+  expected: {u: 0.0}
+  tolerance: {abs: 1.0e-6}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", u0: m, t_out: s, u: m}
+  source:
+    type: textbook
+    ref: Chopra, Dynamics of Structures (4th ed., 2012), Sec. 2.1, u(t) = u0 cos(w t)
+  hand_calculation: >-
+    t = T/4: u = 0.05 cos(pi/2) = 0. Phase error (w h)^2/12 x w t = (3.14e-3)^2/12 x 1.571 = 1.3e-6 rad
+    -> |u| < 0.05 x 1.3e-6 = 6.5e-8 m; abs 1e-6 m.
+
+- id: sdof-initial-velocity-undamped
+  function: digitalmodel.seismic.sdof:integrate_sdof
+  adapter: sdof
+  inputs: {T: 1.0, zeta: 0.0, dt: 0.0005, duration: 0.5, ground: zero, v0: 1.0, t_out: 0.25}
+  expected: {u: 0.15915494309189535}
+  tolerance: {rel: 1.0e-6}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", v0: m/s, t_out: s, u: m}
+  source:
+    type: textbook
+    ref: Chopra (2012) Sec. 2.1, u(t) = (v0 / w) sin(w t)
+  hand_calculation: >-
+    t = T/4: u = v0 / w = 1 / (2 pi) = 0.1591549431 m. Phase error at the peak is second order in the
+    amplitude. The discrete undamped solution from rest at u0 = 0 is exactly u_n = (v0 / w) sin(n theta),
+    theta = 2 atan(w h / 2): the amplitude is unchanged, only the phase shifts. n theta = pi/2 - delta,
+    delta = (w h)^2/12 x w t = 8.2e-7 x 1.571 = 1.3e-6 rad -> rel error delta^2/2 = 8e-13; rel 1e-6.
+
+- id: sdof-free-damped-5pct
+  function: digitalmodel.seismic.sdof:integrate_sdof
+  adapter: sdof
+  inputs: {T: 1.0, zeta: 0.05, dt: 0.0005, duration: 1.0, ground: zero, u0: 0.1, t_out: 0.5}
+  expected: {u: -0.08544612788818053}
+  tolerance: {rel: 1.0e-5}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", u0: m, t_out: s, u: m}
+  source:
+    type: textbook
+    ref: Chopra (2012) Sec. 2.2, Eq. 2.2.4, u = e^(-zeta w t) [u0 cos(wD t) + (zeta w u0 / wD) sin(wD t)]
+  hand_calculation: >-
+    w = 2 pi, wD = 2 pi sqrt(0.9975) = 6.27532641; t = 0.5: e^(-0.05 x 2 pi x 0.5) = 0.85463600;
+    wD t = 3.13766321, cos = -0.99999228, (0.05/0.99874922) sin = 0.05006262 x 0.00392944 = 1.96718e-4;
+    bracket = -0.99979556; u = 0.1 x 0.85463600 x (-0.99979556) = -0.0854461279 m. Newmark error (w h)^2/12 ~ 8e-7 per radian; rel 1e-5.
+
+- id: sdof-free-critical-damping
+  function: digitalmodel.seismic.sdof:integrate_sdof
+  adapter: sdof
+  inputs: {T: 1.0, zeta: 1.0, dt: 0.001, duration: 2.0, ground: zero, u0: 1.0, t_out: 1.0}
+  expected: {u: 0.013600931465574938}
+  tolerance: {rel: 1.0e-4}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", u0: m, t_out: s, u: m}
+  source:
+    type: textbook
+    ref: Chopra (2012) Sec. 2.2.1, critically damped free vibration u = u0 (1 + w t) e^(-w t)
+  hand_calculation: >-
+    w t = 2 pi: u = (1 + 6.283185) e^(-6.283185) = 7.283185 x 0.0018674 = 0.0136009 m. The solution is
+    a small difference of decaying terms, so the h^2 truncation is ~1e-5 relative; rel 1e-4.
+
+- id: sdof-numpy-int64-period
+  function: digitalmodel.seismic.sdof:integrate_sdof
+  adapter: sdof
+  inputs: {T: {new: "numpy:int64", args: [1]}, zeta: 0.0, dt: 0.05, duration: 1.0, ground: zero, u0: 0.1, t_out: 1.0}
+  expected: {u: 0.09987035866937442}
+  tolerance: {rel: 1.0e-9}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", u0: m, t_out: s, u: m}
+  source:
+    type: textbook
+    ref: Newmark (1959) discrete solution as sdof-free-undamped-discrete-n20
+  hand_calculation: T = numpy.int64(1) s is the same period; u_20 = 0.1 cos(20 x 0.3116130) = 0.0998703587 m.
+
+- id: sdof-nan-period-refused
+  function: digitalmodel.seismic.sdof:integrate_sdof
+  adapter: sdof
+  inputs: {T: .nan, zeta: 0.0, dt: 0.05, duration: 1.0, ground: zero, u0: 0.1}
+  expected: {raises: ValueError}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", u0: m, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: w = 2 pi / T is undefined for NaN
+  hand_calculation: A NaN period gives NaN stiffness and response; must be refused.
+
+- id: sdof-negative-damping-refused
+  function: digitalmodel.seismic.sdof:integrate_sdof
+  adapter: sdof
+  inputs: {T: 1.0, zeta: -0.05, dt: 0.05, duration: 1.0, ground: zero, u0: 0.1}
+  expected: {raises: ValueError}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", u0: m, raises: "-"}
+  source:
+    type: textbook
+    ref: Chopra (2012) Sec. 2.2 (passive viscous damping c >= 0)
+  hand_calculation: zeta < 0 adds energy (growing response); not a physical structure; must be refused.
+
+- id: sdof-nonuniform-step-refused
+  function: digitalmodel.seismic.sdof:integrate_sdof
+  adapter: sdof
+  inputs: {T: 1.0, zeta: 0.05, dt: 0.01, duration: 1.0, ground: const, A: 1.0, time_axis: nonuniform}
+  expected: {raises: ValueError}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, time_axis: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: The fixed-step Newmark recursion assumes one step h
+  hand_calculation: Second sample moved by 0.3 dt -> steps 0.013 and 0.007 s; a fixed-step solver must refuse.
+
+# ===========================================================================
+# Elastic response spectrum (seismic.spectrum)
+# ===========================================================================
+- id: spectrum-step-undamped-daf2
+  function: digitalmodel.seismic.spectrum:elastic_response_spectrum
+  adapter: response_spectrum
+  inputs: {T: 1.0, zeta: 0.0, dt: 0.001, duration: 5.0, ground: const, A: 1.0}
+  expected: {SD: 0.05066059182116889, PSA: 2.0, SA: 2.0, PSV: 0.3183098861837907}
+  tolerance: {rel: 1.0e-6}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, SD: m, PSA: m/s2, SA: m/s2, PSV: m/s}
+  source:
+    type: textbook
+    ref: Chopra (2012) Sec. 4.3, step force, u = u_st (1 - cos w t), peak 2 u_st (dynamic amplification 2)
+  hand_calculation: >-
+    u_st = A / w^2 = 1 / 39.478418 = 0.0253303 m; SD = 2 u_st = 0.0506606 m; PSA = w^2 SD = 2.0 m/s2;
+    SA = max|u'' + ag| = w^2 SD = 2.0 when zeta = 0; PSV = w SD = 0.3183099 m/s.
+    Discrete check: the relative equation u'' + 2 zeta w u' + w^2 u = -ag puts -A on the right, so
+    from rest under the +A step u_n = -u_st (1 - cos(n theta)) exactly in the
+    average-acceleration recursion (|u_n| peaks at 2 u_st; u_500 = -0.0506606 m), theta = 2 atan(w h / 2) = w h (1 - 3.3e-6) at h = 1 ms. At
+    n = 500, n theta = pi (1 - 3.3e-6), so 1 - cos = 2 - 5e-11: the sampled peak is 2 u_st to
+    rel 3e-11; rel 1e-6.
+
+- id: spectrum-step-5pct-overshoot
+  function: digitalmodel.seismic.spectrum:elastic_response_spectrum
+  adapter: response_spectrum
+  inputs: {T: 1.0, zeta: 0.05, dt: 0.001, duration: 5.0, ground: const, A: 1.0}
+  expected: {PSA_over_A: 1.8544678930067566}
+  tolerance: {rel: 1.0e-5}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, PSA_over_A: "-"}
+  source:
+    type: textbook
+    ref: Chopra (2012) Sec. 4.3; damped step response peak u_max / u_st = 1 + exp(-pi zeta / sqrt(1 - zeta^2))
+  hand_calculation: >-
+    zeta = 0.05: exp(-0.05 pi / 0.998749) = exp(-0.157276) = 0.854468; ratio 1.854468 = PSA / A.
+    Newmark period error (w h)^2/12 = 3.3e-6 and sample-peak error ~1e-6; rel 1e-5.
+
+- id: spectrum-step-20pct-overshoot
+  function: digitalmodel.seismic.spectrum:elastic_response_spectrum
+  adapter: response_spectrum
+  inputs: {T: 1.0, zeta: 0.2, dt: 0.001, duration: 5.0, ground: const, A: 1.0}
+  expected: {PSA_over_A: 1.526620599330303, SA_over_A: 1.5717400275847768}
+  tolerance: {rel: 1.0e-5}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, PSA_over_A: "-", SA_over_A: "-"}
+  source:
+    type: textbook
+    ref: >-
+      Chopra (2012) Sec. 4.3, 1 + exp(-pi zeta / sqrt(1 - zeta^2)) for PSA; SA is the peak of
+      |u'' + ag| = |-(w^2 u + 2 zeta w u')| from the same closed-form step response
+  hand_calculation: >-
+    PSA: zeta = 0.2: exp(-0.2 pi / 0.979796) = exp(-0.641275) = 0.526621; ratio 1.526621.
+    SA: from rest, u'' + ag = -(w^2 u + 2 zeta w u') = A [1 - exp(-zeta w t) cos(wD t + phi) / b],
+    b = sqrt(1 - zeta^2)
+    = 0.9797959, phi = asin zeta = 0.2013579 rad. Its peak is at wD t = pi - 2 phi, so
+    t = (pi - 2 asin zeta) / (w b) = 0.4448945 s, where cos(wD t + phi) = -b and SA / A =
+    1 + exp(-zeta w t) = 1 + exp(-0.5590709) = 1.5717400. Average-acceleration stepping at 1 ms
+    gives 1.5717420 at 0.445 s (rel 1.26e-6); reporting PSA as SA gives 1.5266218 (rel -2.87e-2)
+    and fails.
+
+- id: spectrum-step-negative-ground
+  function: digitalmodel.seismic.spectrum:elastic_response_spectrum
+  adapter: response_spectrum
+  inputs: {T: 0.5, zeta: 0.0, dt: 0.0005, duration: 3.0, ground: const, A: -3.0}
+  expected: {PSA: 6.0, SD: 0.03799544386587667}
+  tolerance: {rel: 1.0e-6}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, PSA: m/s2, SD: m}
+  source:
+    type: textbook
+    ref: Chopra (2012) Sec. 4.3 and Sec. 6.6 (spectral ordinates are peak absolute values)
+  hand_calculation: >-
+    w = 4 pi = 12.566371; |A| = 3: SD = 2 x 3 / w^2 = 6 / 157.913670 = 0.0379954 m; PSA = 6.0 m/s2
+    (sign of the ground motion does not change the ordinate).
+
+- id: spectrum-resonance-5pct
+  function: digitalmodel.seismic.spectrum:elastic_response_spectrum
+  adapter: response_spectrum
+  inputs: {T: 1.0, zeta: 0.05, dt: 0.01, duration: 60.0, ground: sine, A: 1.0, Tg: 1.0}
+  expected: {PSA_over_A: 10.0}
+  tolerance: {rel: 2.0e-3}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, Tg: s, PSA_over_A: "-"}
+  source:
+    type: textbook
+    ref: Chopra (2012) Sec. 3.2, steady-state resonant amplitude u0 = (A / w^2) / (2 zeta)
+  hand_calculation: >-
+    At w_g = w the steady amplitude is A / (2 zeta w^2), so PSA / A = 1 / (2 x 0.05) = 10. Transient
+    decays as e^(-zeta w t) = e^(-18.85) at 60 s. Trapezoidal stepping detunes the stiffness and the
+    damping term together: a harmonic sequence gives r = tan(pi h / Tg) / (pi h / Tg) = 1.000329117,
+    so the discrete steady PSA / A = 1 / hypot(1 - r^2, 2 zeta r) = 9.996493, a loss of 3.51e-4
+    before sampling. Stepping from rest for 6,000 intervals gives a sampled peak of 9.996277
+    (loss 3.72e-4); rel 2e-3.
+
+- id: spectrum-rigid-limit-sa-equals-pga
+  function: digitalmodel.seismic.spectrum:elastic_response_spectrum
+  adapter: response_spectrum
+  inputs: {T: 0.02, zeta: 0.05, dt: 0.001, duration: 10.0, ground: sine, A: 2.0, Tg: 1.0}
+  expected: {SA_over_A: 1.0004001584624307}
+  tolerance: {rel: 2.0e-5}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, Tg: s, SA_over_A: "-"}
+  source:
+    type: textbook
+    ref: Chopra (2012) Sec. 3.6 transmissibility TR = sqrt(1 + (2 zeta r)^2) / sqrt((1 - r^2)^2 + (2 zeta r)^2); Sec. 6.8 (SA -> PGA as T -> 0)
+  hand_calculation: >-
+    r = Tn / Tg = 0.02, (2 zeta r)^2 = (2 x 0.05 x 0.02)^2 = 4e-6, (1 - r^2)^2 = 0.9996^2 = 0.99920016:
+    TR = sqrt(1 + 4e-6) / sqrt(0.99920016 + 4e-6) = 1.0000020 / 0.9996020 = 1.0004002. Independent
+    average-acceleration stepping gives 1.0004003274 (peak at 0.750 s), rel 1.7e-7. Sampling a 1 s
+    sine at 1 ms loses at most 1 - cos(pi x 0.001) = 4.9e-6 at the crest; rel 2e-5 holds both and
+    rejects the shortcut SA = PGA (ratio 1, rel error 4.0e-4).
+
+- id: spectrum-numpy-int-periods
+  function: digitalmodel.seismic.spectrum:elastic_response_spectrum
+  adapter: response_spectrum
+  inputs: {periods: {new: "numpy:array", args: [[1, 2]], kwargs: {dtype: int64}}, zeta: 0.0, dt: 0.001, duration: 6.0, ground: const, A: 1.0}
+  expected: {SD: 0.05066059182116889, SD_last: 0.20264236728467555}
+  tolerance: {rel: 1.0e-6}
+  units: {periods: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, SD: m, SD_last: m}
+  source:
+    type: textbook
+    ref: Chopra (2012) Sec. 4.3, SD = 2 A / w^2
+  hand_calculation: T = 1 s -> 2 / (2 pi)^2 = 0.0506606 m; T = 2 s -> 2 / pi^2 = 0.2026424 m.
+
+- id: spectrum-coarse-step-refused
+  function: digitalmodel.seismic.spectrum:elastic_response_spectrum
+  adapter: response_spectrum
+  inputs: {T: 0.5, zeta: 0.05, dt: 0.1, duration: 2.0, ground: const, A: 1.0}
+  expected: {raises: ValueError}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, raises: "-"}
+  source:
+    type: textbook
+    ref: Chopra (2012) Sec. 5.5 (period elongation grows with dt/T; dt <= T/10 is the module's stated policy)
+  hand_calculation: dt / T = 0.2 > 0.1, so the spectrum must be refused.
+
+- id: spectrum-nan-damping-refused
+  function: digitalmodel.seismic.spectrum:elastic_response_spectrum
+  adapter: response_spectrum
+  inputs: {T: 1.0, zeta: .nan, dt: 0.01, duration: 2.0, ground: const, A: 1.0}
+  expected: {raises: ValueError}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: c = 2 zeta m w undefined for NaN
+  hand_calculation: NaN damping must be refused.
+
+- id: spectrum-zero-period-refused
+  function: digitalmodel.seismic.spectrum:elastic_response_spectrum
+  adapter: response_spectrum
+  inputs: {T: 0.0, zeta: 0.05, dt: 0.01, duration: 2.0, ground: const, A: 1.0}
+  expected: {raises: ValueError}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: w = 2 pi / T undefined at T = 0
+  hand_calculation: T = 0 must be refused (the rigid limit is SA = PGA, read from the record, not solved).
+
+# ===========================================================================
+# Ground-motion intensity measures (seismic.spectrum.intensity_measures)
+# ===========================================================================
+- id: im-constant-record
+  function: digitalmodel.seismic.spectrum:intensity_measures
+  adapter: intensity_measures
+  inputs: {dt: 0.01, duration: 10.0, ground: const, A: 2.0}
+  expected: {PGA: 2.0, Ia: 6.407065926875729, CAV: 20.0, D5_95: 9.0}
+  tolerance: {rel: 1.0e-9}
+  units: {dt: s, duration: s, ground: "-", A: m/s2, PGA: m/s2, Ia: m/s, CAV: m/s, D5_95: s}
+  source:
+    type: textbook
+    ref: Arias (1970) Ia = pi/(2g) int a^2 dt; EPRI NP-5930 (1988) CAV = int |a| dt; Trifunac and Brady (1975) BSSA 65(3) D5-95
+  hand_calculation: >-
+    Ia = pi / (2 x 9.80665) x 4 x 10 = 0.1601766 x 40 = 6.4070659 m/s; CAV = 2 x 10 = 20 m/s; the Husid
+    curve is linear so 5 % and 95 % fall at 0.5 s and 9.5 s: D5-95 = 9.0 s. Trapezoid is exact here.
+
+- id: im-constant-record-g981
+  function: digitalmodel.seismic.spectrum:intensity_measures
+  adapter: intensity_measures
+  inputs: {dt: 0.01, duration: 10.0, ground: const, A: 2.0, g: 9.81}
+  expected: {Ia: 6.404877988970016}
+  tolerance: {rel: 1.0e-9}
+  units: {dt: s, duration: s, ground: "-", A: m/s2, g: m/s2, Ia: m/s}
+  source:
+    type: textbook
+    ref: Arias (1970)
+  hand_calculation: Ia = pi / (2 x 9.81) x 40 = 6.4048780 m/s.
+
+- id: im-sine-record
+  function: digitalmodel.seismic.spectrum:intensity_measures
+  adapter: intensity_measures
+  inputs: {dt: 0.01, duration: 10.0, ground: sine, A: 3.0, Tg: 0.5}
+  expected: {PGA: 2.9940801852848145, Ia: 7.207949167735195, CAV: 19.098593171027442, D5_95: 9.0}
+  tolerance: {rel: 1.0e-9, CAV: {rel: 1.5e-3}, D5_95: {rel: 1.0e-6}}
+  units: {dt: s, duration: s, ground: "-", A: m/s2, Tg: s, PGA: m/s2, Ia: m/s, CAV: m/s, D5_95: s}
+  source:
+    type: textbook
+    ref: Arias (1970); EPRI NP-5930 (1988); Trifunac and Brady (1975)
+  hand_calculation: >-
+    20 whole cycles. PGA = largest sample = 3 sin(2 pi x 0.12 / 0.5) = 3 sin(0.48 pi) = 2.9940802 (the 0.125 s
+    crest is not a sample). Ia = pi/(2 g) x A^2 x 10 / 2 = 0.1601766 x 45 = 7.2079492 m/s (trapezoid
+    of a periodic smooth function over whole periods is exact). CAV = A x 10 x 2 / pi = 19.0985932 m/s;
+    the trapezoid loses h^2/12 x 2 A Omega = 6.3e-4 per half cycle at the kinks, 40 half cycles = 0.025
+    (1.3e-3 relative); rel 1.5e-3. Husid I(t) ~ t - sin(2 Omega t)/(2 Omega), Omega = 4 pi: I = 0.5 at
+    t = 0.5 and I = 9.5 at t = 9.5 exactly, so D5-95 = 9.0 s.
+
+- id: im-zero-record
+  function: digitalmodel.seismic.spectrum:intensity_measures
+  adapter: intensity_measures
+  inputs: {dt: 0.01, duration: 1.0, ground: zero}
+  expected: {PGA: 0.0, Ia: 0.0, CAV: 0.0, D5_95: 0.0}
+  tolerance: {abs: 1.0e-15}
+  units: {dt: s, duration: s, ground: "-", PGA: m/s2, Ia: m/s, CAV: m/s, D5_95: s}
+  source:
+    type: hand_calculation
+    ref: Arias (1970); Trifunac and Brady (1975), zero-motion limit
+  hand_calculation: All integrals of a = 0 are 0; with no energy there is no strong-motion interval (0 s).
+
+- id: im-numpy-int-record
+  function: digitalmodel.seismic.spectrum:intensity_measures
+  adapter: intensity_measures
+  inputs: {dt: 1.0, duration: 10.0, ground: const, A: 1.0, dtype: int64}
+  expected: {PGA: 1.0, Ia: 1.6017664817189323, CAV: 10.0, D5_95: 9.0}
+  tolerance: {rel: 1.0e-9}
+  units: {dt: s, duration: s, ground: "-", A: m/s2, dtype: "-", PGA: m/s2, Ia: m/s, CAV: m/s, D5_95: s}
+  source:
+    type: textbook
+    ref: Arias (1970); Trifunac and Brady (1975)
+  hand_calculation: Ia = pi / (2 x 9.80665) x 1 x 10 = 1.6017665 m/s; CAV = 10; D5-95 = 9.5 - 0.5 = 9 s.
+
+- id: im-nan-sample-refused
+  function: digitalmodel.seismic.spectrum:intensity_measures
+  adapter: intensity_measures
+  inputs: {dt: 0.01, duration: 1.0, ground: const, A: 1.0, nan_at: 5}
+  expected: {raises: ValueError}
+  units: {dt: s, duration: s, ground: "-", A: m/s2, nan_at: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: IEEE 754 (NaN propagates through every sum)
+  hand_calculation: One NaN sample makes Ia and CAV NaN; must be refused.
+
+# ===========================================================================
+# Single undamped soil layer on rigid rock (seismic.elastic_layer)
+#   |H| = 1 / |cos(2 pi f h / vs)|,  f_n = (2n + 1) vs / (4 h)
+# ===========================================================================
+- id: layer-static-limit
+  function: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  call: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  kwargs: {frequency_hz: 0.0, thickness_m: 20.0, shear_wave_speed_m_s: 200.0}
+  outputs: {H: amplification, status: status}
+  expected: {H: 1.0, status: finite}
+  tolerance: {rel: 1.0e-12}
+  units: {frequency_hz: Hz, thickness_m: m, shear_wave_speed_m_s: m/s, H: "-", status: "-"}
+  source:
+    type: textbook
+    ref: Kramer, Geotechnical Earthquake Engineering (1996), Sec. 7.2.1 (uniform undamped soil on rigid rock); University of Washington DrLayer theory notes, transfer function
+  hand_calculation: f = 0 -> cos 0 = 1 -> H = 1 (rigid-body motion).
+
+- id: layer-eighth-wavelength
+  function: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  call: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  kwargs: {frequency_hz: 1.25, thickness_m: 20.0, shear_wave_speed_m_s: 200.0}
+  outputs: {H: amplification}
+  expected: {H: 1.4142135623730951}
+  tolerance: {rel: 1.0e-12}
+  units: {frequency_hz: Hz, thickness_m: m, shear_wave_speed_m_s: m/s, H: "-"}
+  source:
+    type: textbook
+    ref: Kramer (1996) Sec. 7.2.1, |F| = 1 / |cos(w H / vs)|
+  hand_calculation: phase = 2 pi x 1.25 x 20 / 200 = pi/4; H = 1 / cos(pi/4) = sqrt 2 = 1.41421356.
+
+- id: layer-sixth-period-phase
+  function: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  call: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  kwargs: {frequency_hz: 1.6666666666666667, thickness_m: 20.0, shear_wave_speed_m_s: 200.0}
+  outputs: {H: amplification}
+  expected: {H: 2.0}
+  tolerance: {rel: 1.0e-12}
+  units: {frequency_hz: Hz, thickness_m: m, shear_wave_speed_m_s: m/s, H: "-"}
+  source:
+    type: textbook
+    ref: Kramer (1996) Sec. 7.2.1
+  hand_calculation: f = vs / (6 h) = 200/120; phase = pi/3; H = 1 / 0.5 = 2.
+
+- id: layer-typical-site
+  function: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  call: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  kwargs: {frequency_hz: 1.5, thickness_m: 30.0, shear_wave_speed_m_s: 250.0}
+  outputs: {H: amplification}
+  expected: {H: 2.348634656054352}
+  tolerance: {rel: 1.0e-12}
+  units: {frequency_hz: Hz, thickness_m: m, shear_wave_speed_m_s: m/s, H: "-"}
+  source:
+    type: textbook
+    ref: Kramer (1996) Sec. 7.2.1
+  hand_calculation: phase = 2 pi x 1.5 x 30 / 250 = 1.1309734 rad; cos = 0.4257793; H = 2.3486347.
+
+- id: layer-fundamental-resonance
+  function: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  call: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  kwargs: {frequency_hz: 2.5, thickness_m: 20.0, shear_wave_speed_m_s: 200.0}
+  outputs: {H: amplification, status: status}
+  expected: {H: .inf, status: unbounded}
+  units: {frequency_hz: Hz, thickness_m: m, shear_wave_speed_m_s: m/s, H: "-", status: "-"}
+  source:
+    type: textbook
+    ref: Kramer (1996) Sec. 7.2.1, f0 = vs / (4 H); US EPA HVSR guidance page, f0 = Vs / 4h
+  hand_calculation: f0 = 200 / (4 x 20) = 2.5 Hz; phase = pi/2; undamped amplification unbounded.
+
+- id: layer-third-mode-resonance
+  function: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  call: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  kwargs: {frequency_hz: 12.5, thickness_m: 10.0, shear_wave_speed_m_s: 100.0}
+  outputs: {status: status}
+  expected: {status: unbounded}
+  units: {frequency_hz: Hz, thickness_m: m, shear_wave_speed_m_s: m/s, status: "-"}
+  source:
+    type: textbook
+    ref: Kramer (1996) Sec. 7.2.1, f_n = (2n + 1) vs / (4 H)
+  hand_calculation: >-
+    n = 2: f = 5 x 100 / 40 = 12.5 Hz; phase = 5 pi/2; unbounded.
+
+- id: layer-half-wavelength
+  function: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  call: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  kwargs: {frequency_hz: 5.0, thickness_m: 10.0, shear_wave_speed_m_s: 100.0}
+  outputs: {H: amplification}
+  expected: {H: 1.0}
+  tolerance: {rel: 1.0e-12}
+  units: {frequency_hz: Hz, thickness_m: m, shear_wave_speed_m_s: m/s, H: "-"}
+  source:
+    type: textbook
+    ref: Kramer (1996) Sec. 7.2.1
+  hand_calculation: f = vs / (2 h) -> phase = pi -> |cos| = 1 -> H = 1 (anti-resonance minimum).
+
+- id: layer-numpy-int-inputs
+  function: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  call: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  kwargs: {frequency_hz: {new: "numpy:int64", args: [1]}, thickness_m: {new: "numpy:int64", args: [25]}, shear_wave_speed_m_s: {new: "numpy:int64", args: [300]}}
+  outputs: {H: amplification}
+  expected: {H: 1.1547005383792515}
+  tolerance: {rel: 1.0e-12}
+  units: {frequency_hz: Hz, thickness_m: m, shear_wave_speed_m_s: m/s, H: "-"}
+  source:
+    type: textbook
+    ref: Kramer (1996) Sec. 7.2.1
+  hand_calculation: phase = 2 pi x 1 x 25 / 300 = pi/6; H = 1 / cos(pi/6) = 2 / sqrt 3 = 1.1547005.
+
+- id: layer-nan-frequency-refused
+  function: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  call: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  kwargs: {frequency_hz: .nan, thickness_m: 20.0, shear_wave_speed_m_s: 200.0}
+  expected: {raises: ValueError}
+  units: {frequency_hz: Hz, thickness_m: m, shear_wave_speed_m_s: m/s, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: IEEE 754 NaN
+  hand_calculation: cos(NaN) is NaN; must be refused.
+
+- id: layer-negative-frequency-refused
+  function: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  call: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  kwargs: {frequency_hz: -1.0, thickness_m: 20.0, shear_wave_speed_m_s: 200.0}
+  expected: {raises: ValueError}
+  units: {frequency_hz: Hz, thickness_m: m, shear_wave_speed_m_s: m/s, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: The module's stated domain (frequency >= 0)
+  hand_calculation: A negative frequency is outside the stated domain; must be refused.
+
+- id: layer-zero-thickness-refused
+  function: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  call: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  kwargs: {frequency_hz: 1.0, thickness_m: 0.0, shear_wave_speed_m_s: 200.0}
+  expected: {raises: ValueError}
+  units: {frequency_hz: Hz, thickness_m: m, shear_wave_speed_m_s: m/s, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: The module's stated domain (h > 0)
+  hand_calculation: h = 0 is no layer; must be refused.
+
+- id: layer-bool-input-refused
+  function: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  call: digitalmodel.seismic.elastic_layer:elastic_layer_amplification
+  kwargs: {frequency_hz: true, thickness_m: 20.0, shear_wave_speed_m_s: 200.0}
+  expected: {raises: ValueError}
+  units: {frequency_hz: Hz, thickness_m: m, shear_wave_speed_m_s: m/s, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: A boolean is not a frequency
+  hand_calculation: True would silently mean 1 Hz; must be refused.
+
+# ===========================================================================
+# Accelerogram reading, baseline correction and kinematics
+# ===========================================================================
+- id: record-g-units-single-column
+  function: digitalmodel.seismic.readers.ascii:read_ascii_accelerogram
+  adapter: ascii_record
+  inputs: {file: g_single_column.txt}
+  expected: {a0: 0.980665, a1: 1.96133, a2: -2.941995, dt: 0.01, npts: 4, PGA: 2.941995, PGA_g: 0.3}
+  tolerance: {rel: 1.0e-12}
+  units: {file: "-", a0: m/s2, a1: m/s2, a2: m/s2, dt: s, npts: "-", PGA: m/s2, PGA_g: g}
+  source:
+    type: standard
+    ref: NIST SP 811 (2008) App. B.8, standard acceleration of free fall g_n = 9.806 65 m/s2 (exact)
+  hand_calculation: 0.1 g = 0.980665; 0.2 g = 1.96133; -0.3 g = -2.941995 m/s2; dt header 0.01 s; PGA 0.3 g.
+
+- id: record-cms2-two-column
+  function: digitalmodel.seismic.readers.ascii:read_ascii_accelerogram
+  adapter: ascii_record
+  inputs: {file: cms2_two_column.txt}
+  expected: {a0: 1.0, a1: -2.5, a2: 0.5, dt: 0.02, PGA: 2.5, PGA_g: 0.25492905324448206}
+  tolerance: {rel: 1.0e-12}
+  units: {file: "-", a0: m/s2, a1: m/s2, a2: m/s2, dt: s, PGA: m/s2, PGA_g: g}
+  source:
+    type: standard
+    ref: NIST SP 811 (2008) App. B.8, gal (cm/s2) = 1.0 E-02 m/s2 (exact)
+  hand_calculation: 100, -250, 50 cm/s2 = 1.0, -2.5, 0.5 m/s2; PGA = 2.5 m/s2 = 2.5 / 9.80665 = 0.254929 g.
+
+- id: record-nonuniform-refused
+  function: digitalmodel.seismic.readers.ascii:read_ascii_accelerogram
+  adapter: ascii_record
+  inputs: {file: nonuniform.txt}
+  expected: {raises: ValueError}
+  units: {file: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: Steps 0.02 and 0.03 s
+  hand_calculation: The time step changes by 50 %; a uniform-step record is required, so the file must be refused.
+
+- id: record-nan-sample-refused
+  function: digitalmodel.seismic.readers.ascii:read_ascii_accelerogram
+  adapter: ascii_record
+  inputs: {file: nan_sample.txt}
+  expected: {raises: ValueError}
+  units: {file: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: IEEE 754 NaN; integrate_sdof and intensity_measures in the same package refuse non-finite samples
+  hand_calculation: >-
+    Sample 2 is "nan". max(|a|) over a NaN is NaN, so PGA (m/s2 and g) becomes NaN and the kinematic
+    workflow integrates NaN into velocity and displacement. A reader must refuse the record.
+
+- id: baseline-pre-event-mean
+  function: digitalmodel.seismic.baseline:pre_event_mean
+  call: digitalmodel.seismic.baseline:pre_event_mean
+  args: [[1.0, 3.0, 3.0, 4.0]]
+  kwargs: {samples: 2}
+  outputs: {a0: "0.0", a3: "0.3", offset: "1"}
+  expected: {a0: -1.0, a3: 2.0, offset: 2.0}
+  tolerance: {rel: 1.0e-12}
+  units: {samples: "-", a0: m/s2, a3: m/s2, offset: m/s2}
+  source:
+    type: hand_calculation
+    ref: Boore and Bommer (2005), Soil Dyn. Earthq. Eng. 25, Sec. 4 (baseline adjustments, removal of the pre-event mean)
+  hand_calculation: offset = (1 + 3) / 2 = 2; corrected = [-1, 1, 1, 2].
+
+- id: baseline-pre-event-mean-numpy-int
+  function: digitalmodel.seismic.baseline:pre_event_mean
+  call: digitalmodel.seismic.baseline:pre_event_mean
+  args: [[1.0, 3.0, 3.0, 4.0]]
+  kwargs: {samples: {new: "numpy:int64", args: [3]}}
+  outputs: {offset: "1"}
+  expected: {offset: 2.3333333333333335}
+  tolerance: {rel: 1.0e-12}
+  units: {samples: "-", offset: m/s2}
+  source:
+    type: hand_calculation
+    ref: Boore and Bommer (2005) Sec. 4
+  hand_calculation: offset = (1 + 3 + 3) / 3 = 2.3333333.
+
+- id: baseline-pre-event-mean-zero-samples-refused
+  function: digitalmodel.seismic.baseline:pre_event_mean
+  call: digitalmodel.seismic.baseline:pre_event_mean
+  args: [[1.0, 3.0]]
+  kwargs: {samples: 0}
+  expected: {raises: ValueError}
+  units: {samples: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: The mean of zero samples is undefined
+  hand_calculation: 0 / 0; must be refused.
+
+- id: baseline-pre-event-mean-nan-refused
+  function: digitalmodel.seismic.baseline:pre_event_mean
+  call: digitalmodel.seismic.baseline:pre_event_mean
+  args: [[1.0, .nan, 3.0, 4.0]]
+  kwargs: {samples: 2}
+  expected: {raises: ValueError}
+  units: {samples: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: IEEE 754 NaN; the package's integrate_sdof and intensity_measures refuse non-finite samples
+  hand_calculation: >-
+    mean(1, NaN) = NaN, and subtracting it turns every sample, including the finite 3 and 4, into NaN.
+    The helper must refuse the record.
+
+- id: baseline-pre-event-mean-bool-samples-refused
+  function: digitalmodel.seismic.baseline:pre_event_mean
+  call: digitalmodel.seismic.baseline:pre_event_mean
+  args: [[1.0, 3.0, 3.0, 4.0]]
+  kwargs: {samples: true}
+  expected: {raises: ValueError}
+  units: {samples: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: A boolean is not a sample count (the elastic_layer module in the same package refuses booleans)
+  hand_calculation: True would silently mean 1 sample; must be refused.
+
+- id: baseline-linear-detrend
+  function: digitalmodel.seismic.baseline:polynomial_detrend
+  call: digitalmodel.seismic.baseline:polynomial_detrend
+  args: [[0.0, 1.0, 2.0, 3.0], [1.0, 3.0, 5.0, 7.0]]
+  kwargs: {order: 1}
+  outputs: {r0: "0.0", r3: "0.3", slope: "1.0", intercept: "1.1"}
+  expected: {r0: 0.0, r3: 0.0, slope: 2.0, intercept: 1.0}
+  tolerance: {rel: 1.0e-12, abs: 1.0e-12}
+  units: {order: "-", r0: m/s2, r3: m/s2, slope: m/s3, intercept: m/s2}
+  source:
+    type: hand_calculation
+    ref: Least-squares line through collinear points (Boore and Bommer 2005, Sec. 4, polynomial baseline)
+  hand_calculation: a = 1 + 2 t exactly; fitted slope 2, intercept 1; residuals 0.
+
+- id: baseline-quadratic-detrend-of-linear
+  function: digitalmodel.seismic.baseline:polynomial_detrend
+  call: digitalmodel.seismic.baseline:polynomial_detrend
+  args: [[0.0, 1.0, 2.0, 3.0, 4.0], [0.0, 1.0, 4.0, 9.0, 16.0]]
+  kwargs: {order: 2}
+  outputs: {r2: "0.2", c2: "1.0"}
+  expected: {r2: 0.0, c2: 1.0}
+  tolerance: {rel: 1.0e-10, abs: 1.0e-10}
+  units: {order: "-", r2: m/s2, c2: m/s4}
+  source:
+    type: hand_calculation
+    ref: Least-squares parabola through points on a = t^2
+  hand_calculation: a = t^2 exactly; leading coefficient 1; residuals 0.
+
+- id: baseline-detrend-nan-refused
+  function: digitalmodel.seismic.baseline:polynomial_detrend
+  call: digitalmodel.seismic.baseline:polynomial_detrend
+  args: [[0.0, 1.0, 2.0, 3.0], [1.0, .nan, 5.0, 7.0]]
+  kwargs: {order: 1}
+  expected: {raises: ValueError}
+  units: {order: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: IEEE 754 NaN; least squares with a NaN observation has no solution
+  hand_calculation: numpy.polyfit returns NaN coefficients and every corrected sample becomes NaN; must be refused.
+
+- id: baseline-detrend-fractional-order-refused
+  function: digitalmodel.seismic.baseline:polynomial_detrend
+  call: digitalmodel.seismic.baseline:polynomial_detrend
+  args: [[0.0, 1.0, 2.0, 3.0], [1.0, 3.0, 5.0, 7.0]]
+  kwargs: {order: 1.5}
+  expected: {raises: ValueError}
+  units: {order: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: A polynomial degree is a non-negative integer
+  hand_calculation: Order 1.5 is not a polynomial degree; it must be refused, not truncated to 1 without notice.
+
+- id: baseline-detrend-negative-order-refused
+  function: digitalmodel.seismic.baseline:polynomial_detrend
+  call: digitalmodel.seismic.baseline:polynomial_detrend
+  args: [[0.0, 1.0, 2.0, 3.0], [1.0, 3.0, 5.0, 7.0]]
+  kwargs: {order: -1}
+  expected: {raises: ValueError}
+  units: {order: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: A polynomial degree is non-negative
+  hand_calculation: Order -1 must be refused.
+
+- id: kinematics-constant-acceleration
+  function: digitalmodel.seismic.response_spectrum.calculations:compute_kinematics
+  adapter: kinematics
+  inputs: {dt: 0.01, duration: 2.0, A: 0.5, baseline: {method: none}}
+  expected: {v_end: 1.0, d_end: 1.0}
+  tolerance: {rel: 1.0e-12}
+  units: {dt: s, duration: s, A: m/s2, baseline: "-", v_end: m/s, d_end: m}
+  source:
+    type: textbook
+    ref: Uniform acceleration, v = a t, d = a t^2 / 2 (trapezoid rule exact for linear integrands)
+  hand_calculation: v(2) = 0.5 x 2 = 1.0 m/s; d(2) = 0.5 x 0.5 x 4 = 1.0 m.
+
+- id: kinematics-pre-event-mean-removes-offset
+  function: digitalmodel.seismic.response_spectrum.calculations:compute_kinematics
+  adapter: kinematics
+  inputs: {dt: 0.01, duration: 2.0, A: 0.5}
+  expected: {offset: 0.5, v_end: 0.0, d_end: 0.0}
+  tolerance: {rel: 1.0e-12, abs: 1.0e-15}
+  units: {dt: s, duration: s, A: m/s2, offset: m/s2, v_end: m/s, d_end: m}
+  source:
+    type: hand_calculation
+    ref: >-
+      Boore and Bommer (2005) Sec. 4 (pre-event mean); the 10-sample default is the module's own
+      (response_spectrum/calculations.py, samples = min(10, npts)), not from the paper
+  hand_calculation: The first 10 samples average 0.5, so the corrected record is 0 and v = d = 0.
+
+- id: kinematics-nan-record-refused
+  function: digitalmodel.seismic.response_spectrum.calculations:compute_kinematics
+  adapter: kinematics
+  inputs: {dt: 0.02, duration: 0.04, A: 10.0, nan_at: 1, baseline: {method: none}}
+  expected: {raises: ValueError}
+  units: {dt: s, duration: s, A: m/s2, nan_at: "-", baseline: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: IEEE 754 NaN
+  hand_calculation: >-
+    Record [10, NaN, 10] m/s2 at 0.02 s, built directly (not read from a file, so a reader that refuses
+    NaN cannot make this case pass). The cumulative trapezoid through a NaN sample makes every later velocity and displacement NaN;
+    the workflow must refuse the record rather than write NaN to its CSV and report.
