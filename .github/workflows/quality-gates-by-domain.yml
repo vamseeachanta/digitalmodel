@@ -339,6 +339,7 @@ jobs:
             tests/workflows/test_sweep_parity.py \
             tests/workflows/test_light_checkout.py \
             tests/riser_bom/test_ci.py \
+            tests/governance/test_solver_control_register.py \
             -q --tb=line
 
       - name: Report implementation map staleness
