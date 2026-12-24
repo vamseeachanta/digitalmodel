@@ -167,6 +167,37 @@ class TestParseConvergenceHistory:
         records = _ext().parse_convergence_history("")
         assert records == []
 
+    def test_force_check_uses_the_shared_absolute_residual_operator(self):
+        """#6999: the verdict and its provenance come from analysis_criteria absolute_residual.
+
+        Synthetic solve.out line: |0.1234E+02| = 12.34 <= |0.5000E+02| = 50, converged.
+        """
+        record = _ext().parse_convergence_history(SAMPLE_OUTPUT)[0]
+        check = record.force_check
+        assert check["status"] == "PASS" and record.converged is True
+        assert check["criterion"]["operator"] == "absolute_residual"
+        assert check["criterion"]["comparator"] == "<="
+        assert check["criterion"]["limit"]["value"] == "50.00"
+        assert check["value"]["value"] == "12.34"
+        assert check["metric"] == {"numerator": "617", "denominator": "50"}
+
+    @pytest.mark.parametrize(
+        "value,criterion,converged",
+        [
+            ("0.5000E+02", "0.5000E+02", True),
+            ("-0.5000E+02", "0.5000E+02", True),
+            ("0.5001E+02", "0.5000E+02", False),
+            ("-0.5001E+02", "-0.5000E+02", False),
+        ],
+    )
+    def test_force_check_is_inclusive_on_the_magnitude(self, value, criterion, converged):
+        """Synthetic: |value| <= |criterion|; equality converges, 50.01 > 50 does not."""
+        text = f" FORCE CONVERGENCE VALUE  =  {value}  CRITERION=  {criterion}"
+        record = _ext().parse_convergence_history(text)[0]
+        assert record.converged is converged
+        assert record.force_check["status"] == ("PASS" if converged else "FAIL")
+        assert record.force_convergence == float(value)
+
 
 # ---------------------------------------------------------------------------
 # Max values extraction (existing)

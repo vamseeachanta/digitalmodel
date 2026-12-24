@@ -35,6 +35,11 @@ nav:
       - Release Authorization: contributing/releases.md
       - Page Layout Standard: _assets/LAYOUT.md
 
+  # ---------------------------------------------------------------------------
+  # Report gallery: curated whitelist of published reports (#913)
+  # ---------------------------------------------------------------------------
+  - Report Gallery: gallery.md
+
 plugins:
   - search
   - mkdocstrings:
