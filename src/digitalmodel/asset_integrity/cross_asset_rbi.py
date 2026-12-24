@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import math
 import os
+import warnings
 from typing import IO, Optional, Sequence, Union
 
 import pandas as pd
@@ -75,24 +76,43 @@ def load_asset_register(
 
     ``source`` is a path or an open text file. The header must hold
     :data:`REQUIRED_COLUMNS` (any order; extra columns kept as text). Header
-    names and cells are stripped of surrounding spaces; every cell is read as
-    text, so ``asset_id`` "007" keeps its zeros.
+    names and cells are stripped of surrounding spaces; header names that are
+    equal after the strip are refused. Every cell is read as text, so
+    ``asset_id`` "007" keeps its zeros.
 
     Refused with ValueError naming the asset: a blank or duplicate
     ``asset_id``; a :data:`NUMERIC_COLUMNS` cell that is blank, not a number,
     NaN or infinite (``float`` syntax, so "1,5" and "True" are refused); a
     ``consequence_class`` other than A-E (any case) or 1-5. Digit classes are
     returned as int, letters upper-case. Range checks (rating 0-9, costs and
-    intervals) stay in :func:`prioritize_backlog`. A missing column or an
-    empty register is refused; a source that is not a path or file raises
+    intervals) stay in :func:`prioritize_backlog`. A missing column, a row
+    with more fields than the header, or an empty register is refused; a source that is not a path or file raises
     TypeError.
     """
     if not isinstance(source, (str, os.PathLike)) and not hasattr(source, "read"):
         raise TypeError(
             f"source must be a path or a text file, got {type(source).__name__}"
         )
-    raw = pd.read_csv(source, dtype=str, keep_default_na=False)
+    # index_col=False: a row longer than the header must not shift columns
+    # (pandas would take the first column as the index). pandas then drops the
+    # extra fields with only a ParserWarning, so refuse instead of losing data.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", pd.errors.ParserWarning)
+        try:
+            raw = pd.read_csv(
+                source, dtype=str, keep_default_na=False, index_col=False
+            )
+        except pd.errors.ParserWarning as exc:
+            raise ValueError(
+                "asset register has a row with more fields than the header"
+            ) from exc
     raw.columns = [str(c).strip() for c in raw.columns]
+    # "asset_id" and "asset_id " are distinct to read_csv but equal after the
+    # strip; to_dict would keep only the last and hide the first's cells.
+    names = list(raw.columns)
+    dup = sorted({c for c in names if names.count(c) > 1})
+    if dup:
+        raise ValueError(f"asset register has duplicate columns {dup}")
     missing = [c for c in REQUIRED_COLUMNS if c not in raw.columns]
     if missing:
         raise ValueError(f"asset register is missing columns {missing}")
