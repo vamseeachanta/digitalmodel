@@ -43,6 +43,7 @@ from __future__ import annotations
 import math
 from typing import Any, Mapping, Optional, Sequence
 
+from digitalmodel.common.validate import finite
 from digitalmodel.lookup.invariants import Invariant, Monotone, RowRule, Violation
 from digitalmodel.lookup.table import Table, _num, sweep
 from digitalmodel.process_piping.b31_wall_thickness import (
@@ -90,16 +91,14 @@ _DNV_HALF_D = "reaches D/2"
 
 
 def _finite(**values: Any) -> dict:
-    """``float()`` of every value (NumPy scalars included); refuse NaN and inf."""
-    out = {}
-    for name, value in values.items():
-        if isinstance(value, bool):
-            raise ValueError(f"{name} must be a number, got {value!r}")
-        x = float(value)
-        if not math.isfinite(x):
-            raise ValueError(f"{name} must be finite, got {value!r}")
-        out[name] = x
-    return out
+    """Float of every value via :func:`digitalmodel.common.validate.finite`.
+
+    Accepts Python and NumPy real scalars (int, float, int32, float32, ...),
+    Decimal, Fraction and 0-d integer/float arrays. Raises TypeError for bool
+    (Python or NumPy), complex, timedelta, strings, None and non-0-d arrays,
+    and ValueError for NaN and inf.
+    """
+    return {name: finite(name, value) for name, value in values.items()}
 
 
 # ---------------------------------------------------------------------------
@@ -396,6 +395,8 @@ class _RoundTrip(RowRule):
 
 def wall_invariants(code: str, axes: Sequence[str]) -> list:
     """Declared invariants for one table; ``axes`` limits the monotone checks."""
+    if code not in CODES:
+        raise ValueError(f"code must be one of {CODES}, got {code!r}")
     axes = set(axes)
 
     def mono(output, along, direction, label):

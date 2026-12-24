@@ -168,12 +168,18 @@ def test_lookup_flags_the_refusal_boundary(tables):
 
 
 # Unusual inputs.
-@pytest.mark.parametrize("bad", [math.nan, math.inf, True])
+@pytest.mark.parametrize("bad", [
+    math.nan, math.inf, -math.inf, True, np.True_, np.array(True), np.array([True]),
+    np.array(True, dtype=object), np.complex128(5 + 3j), np.timedelta64(5), None, "10",
+])
 def test_cells_refuse_non_finite_and_bool(bad):
-    with pytest.raises(ValueError):
+    # common.validate.finite: TypeError for a non-real input, ValueError for NaN/inf.
+    with pytest.raises((TypeError, ValueError)):
         wt.b31_cell(bad, 508, 448, 0.72, code="b31_8")
-    with pytest.raises(ValueError):
+    with pytest.raises((TypeError, ValueError)):
         wt.dnv_cell(10, bad, 415, 1.2)
+    with pytest.raises((TypeError, ValueError)):
+        wt._finite(x=bad)
 
 
 @pytest.mark.parametrize("field", ["p_mpa", "d_mm", "smys_mpa"])
@@ -208,6 +214,9 @@ def test_b31_4_rejects_temperature_factor_and_bad_code():
         wt.b31_cell(10, 508, 448, 0.72, code="b31_3")
     with pytest.raises(ValueError, match="code"):
         wt.base_grid("b31_3")
+    for bad in ("zzz", None, ""):
+        with pytest.raises(ValueError, match="code"):
+            wt.wall_invariants(bad, [])
 
 
 def test_dnv_derating_must_be_below_smys():

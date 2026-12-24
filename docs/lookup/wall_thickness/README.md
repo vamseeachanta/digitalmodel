@@ -17,8 +17,9 @@ more issues: `dnv_wall_thickness` accepted NaN and negative pressure and diamete
 fixed by #6209; zero pressure stays allowed), and the B31 engine refused NumPy integer and
 `float32` inputs (#6174, closed). This change touches no engine module.
 
-Seven wall spot-checks agree with hand calculations to within 2.3e-16 relative error. In the
-other two (S7 and S8) the hand wall reaches D/2 or D/6, and the table refuses the cell. The two
+Six wall spot-checks (S1 to S6) agree with the float hand expressions to within 2.3e-16
+relative error (3e-16 against exact arithmetic). In the other two (S7 and S8) the hand wall
+reaches D/2 or D/6, and the table refuses the cell. The two
 Deckhand tools that call these modules agree with the table (see "Deckhand check" below).
 
 ## What it builds
@@ -112,7 +113,7 @@ t = (t1 + CA) / (1 - tol).
 | S8 | B31.8 refusal: p 100, D 10, SMYS 100, F 0.40, T 1, CA 0 | t = 100 x 10 / (2 x 100 x 0.40) = 12.5 >= D/6 = 1.667 | refused | refused |
 
 Table 3: Spot-checks (p in MPa, lengths in mm, strengths and derating f in MPa). The relative
-difference is at most 2.3e-16. In S4 to S6, MAOP / p_d and the utilisation are 1 within
+difference from the float hand expressions is at most 2.3e-16 (3e-16 from exact arithmetic). In S4 to S6, MAOP / p_d and the utilisation are 1 within
 3.4e-16. The tests repeat these cells.
 
 ## Deckhand check
@@ -147,8 +148,10 @@ engine now refuses that wall itself, so the table and the tool agree.
 * `lookup(table, point)` interpolates multilinearly. Do not use the value if `outside_grid` or
   `flag_boundary` is set, or if `lr.flags["half_D"]` (DNV) or `lr.flags["refused"]` (B31) is True.
   The boundary flag warns only where neighbouring cells disagree. Where every neighbouring cell is
-  flagged, the cell is uniformly invalid and `lookup` still reports `trusted` True: at S7 it
-  returns a NaN wall with `trusted` True and `half_D` True. `spread(table, point, "nominal_mm")` gives the range over the
+  flagged, the cell is uniformly invalid; since #6527 `lookup` also lists the output in
+  `nan_outputs` and sets `trusted` False when a weighted corner is refused (at S7: NaN wall,
+  `nan_outputs` `["t_mm"]`, `trusted` False, `half_D` True). Still reject `flags["half_D"]` /
+  `flags["refused"]`. `spread(table, point, "nominal_mm")` gives the range over the
   neighbouring cells.
 * The table is coarse. Over 1,000 random points per table, at points away from a refusal or D/2
   boundary and not inside a flagged region, the median relative error of the interpolated wall is 0.5 % (B31.4), 0.8 % (B31.8)
@@ -166,7 +169,7 @@ engine now refuses that wall itself, so the table and the tool agree.
 | T 1.000, 0.967, 0.933, 0.900, 0.867 at 250 to 450 deg F | 49 CFR 192.115: eCFR and GPO 2024 | confirmed |
 | E 1.00, 0.80, 0.60 | 49 CFR 192.113(a) (gas) and 195.106(e)(1) (liquid): eCFR and GPO 2024. The sweep feeds E to the B31.4 (liquid) block only, so 195.106(e)(1) is the governing citation; the pipe categories that carry each factor differ between the two parts. | confirmed |
 | B31.4 F 0.72, 0.60, 0.54 | 49 CFR 195.106(a): eCFR and GPO 2024 | confirmed |
-| DNV gamma_SC 1.046, 1.138, 1.308; 1.03 low-class test; gamma_m 1.15; gamma_inc 1.10; alpha_U 0.96 | Module constants (stated as checked against DNV-OS-F101, October 2013). A public second source was not found. | assumed |
+| DNV gamma_SC 1.046, 1.138, 1.308; 1.03 low-class test; gamma_m 1.15; gamma_inc 1.10; alpha_U 0.96 | DNV-OS-F101 October 2013 (official PDF, rules.dnv.com): Table 3-1 (gamma_inc), 5-2 (gamma_m), 5-3 and its note 2 (gamma_SC, low class effectively 3 % higher), 5-4 (alpha_U). Read by the second reader; the worker did not reread the PDF. | confirmed (DNV-OS-F101 2013-10) |
 
 Table 5: The CFR values are the US regulator's. ASME B31.4 and B31.8 themselves were not read,
 and no ASME edition is claimed. The swept SMYS, pressure, diameter, allowance and derating values
