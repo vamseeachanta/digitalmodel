@@ -6,6 +6,7 @@ expected values are analytical, not taken from the implementation.
 
 from __future__ import annotations
 
+import datetime
 import math
 
 import numpy as np
@@ -13,8 +14,10 @@ import pytest
 
 from digitalmodel.seismic.sdof import integrate_sdof
 from digitalmodel.seismic.spectrum import (
+    HOUSNER_PERIODS_S,
     STANDARD_GRAVITY_M_S2,
     elastic_response_spectrum,
+    housner_spectrum_intensity,
     intensity_measures,
 )
 
@@ -119,3 +122,97 @@ def test_intensity_inputs_are_validated():
         intensity_measures([0.0, 0.0, 1.0], [1.0, 1.0, 1.0])
     with pytest.raises(ValueError, match="gravity"):
         intensity_measures([0.0, 1.0], [1.0, 1.0], gravity_m_s2=0.0)
+
+# Housner spectrum intensity: an undamped oscillator at rest hit by a ground
+# velocity step dv moves as u = -(dv/w)*sin(w*t), so SD = dv/w and
+# PSV = w*SD = dv at every period; SI over 0.1-2.5 s is 2.4 s * dv (m).
+
+
+def _pulse(dv_m_s, dt=0.002, duration=3.0, at=0.1):
+    # One nonzero sample of height dv/dt: its trapezoid area is dv.
+    t = np.arange(0.0, duration + 0.5 * dt, dt)
+    ag = np.zeros_like(t)
+    ag[int(round(at / dt))] = dv_m_s / dt
+    return t, ag
+
+
+def test_period_grid_spans_point_one_to_two_point_five_seconds():
+    assert HOUSNER_PERIODS_S[0] == pytest.approx(0.1)
+    assert HOUSNER_PERIODS_S[-1] == pytest.approx(2.5)
+    assert HOUSNER_PERIODS_S.size == 241
+    assert np.allclose(np.diff(HOUSNER_PERIODS_S), 0.01)
+
+
+def test_undamped_velocity_pulse_gives_two_point_four_times_dv():
+    t, ag = _pulse(0.5)
+    si = housner_spectrum_intensity(t, ag, damping_ratio=0.0)
+    assert si == pytest.approx(2.4 * 0.5, rel=0.002)
+
+
+def test_damping_lowers_spectrum_intensity():
+    t, ag = _pulse(0.5)
+    undamped = housner_spectrum_intensity(t, ag, damping_ratio=0.0)
+    damped = housner_spectrum_intensity(t, ag)  # 5 % default
+    assert 0.0 < damped < undamped
+
+
+def test_scales_linearly_and_accepts_numpy_integers():
+    t = np.arange(0, 3001, dtype=np.int32)  # integer milliseconds
+    ag = np.zeros(t.size, dtype=np.int32)
+    ag[100] = 500  # m/s² for one 0.001 s sample: dv = 0.5 m/s
+    base = housner_spectrum_intensity(t / 1000.0, ag, damping_ratio=np.int32(0))
+    double = housner_spectrum_intensity(t / 1000.0, 2 * ag, damping_ratio=0)
+    assert double == pytest.approx(2.0 * base, rel=1e-12)
+    assert base == pytest.approx(2.4 * 0.5, rel=0.002)
+
+
+def test_zero_record_has_zero_intensity():
+    t = np.arange(0.0, 1.0, 0.01)
+    assert housner_spectrum_intensity(t, np.zeros_like(t)) == 0.0
+
+
+def test_time_step_above_a_tenth_of_shortest_period_is_refused():
+    t = np.arange(0.0, 2.0, 0.02)
+    with pytest.raises(ValueError, match="T/10"):
+        housner_spectrum_intensity(t, np.sin(t))
+
+
+_T = np.arange(0.0, 1.0, 0.01)
+_A = np.sin(_T)
+
+
+@pytest.mark.parametrize(
+    "time_s, acc",
+    [
+        (_T, np.where(_T > 0.5, np.nan, _A)),
+        (_T, np.where(_T > 0.5, np.inf, _A)),
+        (_T, _A > 0.0),
+        (_T, _A.astype(complex)),
+        (_T, np.ma.masked_array(_A, mask=_T > 0.5)),
+        (_T, (_A * 1e6).astype("timedelta64[us]")),
+        (_T, [datetime.timedelta(seconds=1)] * _T.size),
+        (_T, None),
+        (_T, "abc"),
+        (np.where(_T > 0.5, np.nan, _T), _A),
+        (_T > 0.5, _A),
+        (_T.astype(complex), _A),
+    ],
+)
+def test_bad_samples_are_refused(time_s, acc):
+    with pytest.raises((TypeError, ValueError)):
+        housner_spectrum_intensity(time_s, acc)
+
+
+@pytest.mark.parametrize(
+    "damping",
+    [-0.01, np.nan, np.inf, None, True, np.bool_(False), 0.05 + 0j, "0.05",
+     datetime.timedelta(0)],
+)
+def test_bad_damping_is_refused(damping):
+    with pytest.raises((TypeError, ValueError)):
+        housner_spectrum_intensity(_T, _A, damping_ratio=damping)
+
+
+def test_missing_column_is_refused():
+    with pytest.raises((TypeError, ValueError)):
+        housner_spectrum_intensity(_T, np.array([]))

@@ -60,6 +60,20 @@ def _positive(**values: float) -> None:
             raise ValueError(f"{name} must be finite and positive, got {value}")
 
 
+def _finite(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+
+
+def _band(name: str, band: Sequence[float]) -> tuple[float, float]:
+    limits = [float(v) for v in band]
+    if len(limits) != 2:
+        raise ValueError(f"{name} must be (low, high), got {band!r}")
+    _finite(**{f"{name}[0]": limits[0], f"{name}[1]": limits[1]})
+    return limits[0], limits[1]
+
+
 def tube_area(diameter: float, wall: float) -> float:
     """Steel area of a circular tube, ``pi/4 (D^2 - (D - 2t)^2)``."""
     _positive(diameter=diameter, wall=wall)
@@ -123,6 +137,7 @@ def froya_turbulence_intensity(model: FroyaTypeModel, u0: float, z: float) -> fl
 
 def reynolds_number(speed: float, diameter: float, kinematic_viscosity: float) -> float:
     """``Re = U D / nu``."""
+    _finite(speed=speed)
     _positive(diameter=diameter, kinematic_viscosity=kinematic_viscosity)
     return speed * diameter / kinematic_viscosity
 
@@ -142,9 +157,15 @@ def screen_vortex_bands(
     stability parameter is below that band's limit. The band limits are code
     inputs, for example the DNV 1977 rules (Appendix B): in-line (1.7, 3.2)
     with ``K_s < 1.8`` and cross-flow (4.7, 8.0) with ``K_s < 25``.
+
+    Every input must be finite: a NaN would make each band comparison false
+    and so read as a clear screen (#6238).
     """
-    lo_il, hi_il = (float(v) for v in in_line_band)
-    lo_cf, hi_cf = (float(v) for v in cross_flow_band)
+    _finite(reduced_velocity=reduced_velocity, stability_parameter=stability_parameter,
+            in_line_max_stability=in_line_max_stability,
+            cross_flow_max_stability=cross_flow_max_stability)
+    lo_il, hi_il = _band("in_line_band", in_line_band)
+    lo_cf, hi_cf = _band("cross_flow_band", cross_flow_band)
     if lo_il <= reduced_velocity < hi_il and stability_parameter < in_line_max_stability:
         return "in-line"
     if lo_cf <= reduced_velocity < hi_cf and stability_parameter < cross_flow_max_stability:
@@ -155,6 +176,7 @@ def screen_vortex_bands(
 def lift_load_per_length(air_density: float, lift_coefficient: float, diameter: float,
                          speed: float, dynamic_amplification: float = 1.0) -> float:
     """Oscillating lift per unit length ``DAF * 0.5 rho C_L D U^2`` (N/m)."""
+    _finite(lift_coefficient=lift_coefficient, speed=speed)
     _positive(air_density=air_density, diameter=diameter, dynamic_amplification=dynamic_amplification)
     return dynamic_amplification * 0.5 * air_density * lift_coefficient * diameter * speed**2
 

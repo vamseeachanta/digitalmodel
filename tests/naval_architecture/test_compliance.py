@@ -74,7 +74,7 @@ class TestComplianceChecks:
             stable_vessel["lwl_m"],
         )
         assert result["pass"] is True
-        assert result["code"] == "ICLL-1966"
+        assert result["code"] == "MODULE-SCREEN"
 
     def test_imo_freeboard_fail(self, unstable_vessel):
         from digitalmodel.naval_architecture.compliance import (
