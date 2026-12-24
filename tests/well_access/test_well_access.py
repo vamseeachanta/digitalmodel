@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -167,6 +169,112 @@ class TestNHPPInputGuard:
         assert expected_demand_per_well(self._two_bands(), 15) == pytest.approx(2.5)
         assert expected_demand_per_well(self._two_bands(), np.int32(15)) == pytest.approx(2.5)
         assert expected_demand_per_well(self._two_bands(), 0) == 0.0
+
+    @pytest.mark.parametrize(
+        "life", [np.int64(10), np.int32(10), np.float32(10.0), 10]
+    )
+    def test_infinite_upper_bound_refused_for_numpy_life(self, life):
+        # Before #6020 a finite life clipped a +inf bound: 10 yr * 0.1 = 1.0 event.
+        # The guard now refuses it for every numeric life type.
+        itype = InterventionType(
+            "x", [AgeBandRate(0, float("inf"), 0.1)], duration_days=1.0,
+            resource_class="modu",
+        )
+        with pytest.raises(ValueError, match="band"):
+            expected_demand_per_well(itype, life)
+
+    def test_nan_float32_life_refused(self):
+        with pytest.raises(ValueError, match="life_years"):
+            expected_demand_per_well(self._two_bands(), np.float32("nan"))
+
+    def test_docstring_states_finite_bands_as_input_requirement(self):
+        # After-merge read of #6223: a +inf upper bound with a finite life
+        # has a finite integral (it is clipped), so the docstring must not call
+        # the integral undefined; finite bounds are an input requirement.
+        doc = expected_demand_per_well.__doc__
+        assert "undefined" not in doc
+        assert "input requirement" in doc
+        assert "+inf upper bound" in doc
+        assert "infinite upper bound" not in doc
+
+    def test_changelog_fragment_does_not_claim_all_returned_zero(self):
+        # The fragment goes into the release notes verbatim. A NaN, -inf or
+        # negative life, a +inf lower bound and a -inf upper bound used to give
+        # 0; other refused inputs gave a positive count, NaN or +/-inf. Each
+        # infinity must carry its sign (see _old_demand_6020 below). Skipped
+        # once folded at release.
+        from pathlib import Path
+
+        frag = (
+            Path(__file__).resolve().parents[2]
+            / "changelog.d"
+            / "6020-nhpp-nan-life.md"
+        )
+        if not frag.exists():
+            pytest.skip("fragment folded into CHANGELOG.md")
+        text = frag.read_text(encoding="utf-8")
+        assert "instead of returning 0" not in text
+        assert "input requirement" in text
+        # Round-2 review: "NaN or infinite upper bound was clipped" was wrong
+        # for -inf (it gave 0). No unsigned "infinite <input>" claims.
+        assert "infinite upper bound" not in text
+        assert "infinite lower bound" not in text
+        assert "infinite field life" not in text
+        for claim in (
+            "a NaN, -inf or negative field life returned 0 events",
+            "a +inf field life summed every band",
+            "a NaN or -inf lower bound was read as 0",
+            "a +inf lower bound gave the band 0 years",
+            "a NaN or +inf upper bound was clipped to the field life",
+            "a -inf upper bound gave the band 0 years",
+            "a NaN, +inf or -inf rate returned NaN, +inf or -inf",
+        ):
+            assert claim in text, claim
+
+    @staticmethod
+    def _old_demand_6020(lo, hi, rate, life):
+        # Pre-#6223 calculation of _years_in_band and the sum, kept here so the
+        # release-note history is checked against the old arithmetic.
+        lo_c = max(0.0, lo)
+        hi_c = min(float(life), hi)
+        return round(rate * max(0.0, hi_c - lo_c), 6)
+
+    @pytest.mark.parametrize(
+        "case, lo, hi, rate, life, expected",
+        [
+            # Band [0, 20), rate 0.1 /well-yr, life 10 yr; one input invalid.
+            ("life nan", 0.0, 20.0, 0.1, float("nan"), 0.0),
+            ("life +inf", 0.0, 20.0, 0.1, float("inf"), 2.0),  # 20 * 0.1
+            ("life -inf", 0.0, 20.0, 0.1, float("-inf"), 0.0),
+            ("life -5", 0.0, 20.0, 0.1, -5.0, 0.0),
+            ("lo nan", float("nan"), 20.0, 0.1, 10.0, 1.0),  # 10 * 0.1
+            ("lo +inf", float("inf"), 20.0, 0.1, 10.0, 0.0),
+            ("lo -inf", float("-inf"), 20.0, 0.1, 10.0, 1.0),
+            ("hi nan", 0.0, float("nan"), 0.1, 10.0, 1.0),
+            ("hi +inf", 0.0, float("inf"), 0.1, 10.0, 1.0),
+            ("hi -inf", 0.0, float("-inf"), 0.1, 10.0, 0.0),
+            ("rate +inf", 0.0, 20.0, float("inf"), 10.0, float("inf")),
+            ("rate -inf", 0.0, 20.0, float("-inf"), 10.0, float("-inf")),
+        ],
+    )
+    def test_old_results_match_release_note(self, case, lo, hi, rate, life, expected):
+        got = self._old_demand_6020(lo, hi, rate, life)
+        assert got == expected, case
+        # Every one of these is now refused.
+        itype = InterventionType(
+            "x", [AgeBandRate(lo, hi, rate)], duration_days=1.0,
+            resource_class="modu",
+        )
+        with pytest.raises(ValueError):
+            expected_demand_per_well(itype, life)
+
+    @pytest.mark.parametrize(
+        "lo, hi, rate",
+        [(0.0, 20.0, float("nan")), (15.0, 20.0, float("inf")), (15.0, 20.0, float("-inf"))],
+    )
+    def test_old_nan_results_match_release_note(self, lo, hi, rate):
+        # NaN rate gave NaN; an infinite rate times zero overlap gave NaN.
+        assert math.isnan(self._old_demand_6020(lo, hi, rate, 10.0))
 
 
 class TestCircularityGuard:
