@@ -79,7 +79,7 @@ Table 1. Register revision history.
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/c203_sn_tables.py` | py | 14 | S-N classes (air, seawater with CP) | populated | module docstring cites DNV-RP-C203 | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/c203_sn_tables.py` | py | 14 | S-N classes (free corrosion) | populated | module docstring cites DNV-RP-C203 | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/fatg.py` | py | 3 | S-N curves | populated | none | none |
-| S-N, SCF, DFF | `src/digitalmodel/fatigue/sn_library.py` | py | 222 | S-N curve records | populated | source on 222 of 222 records | none |
+| S-N, SCF, DFF | `src/digitalmodel/fatigue/sn_library.py` | py | 224 | S-N curve records | populated | source on 224 of 224 records | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/sn_curves.py` | py | 14 | air curve keys | populated | derived from c203_sn_tables.BILINEAR | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/weld_classification.py` | py | 15 | weld detail labels | populated | function docstring cites DNV-RP-C203 | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/design_fatigue_factor.py` | py | 4 | DFF categories (no default factors) | populated | caller supplies a Citation for each selected factor | none |
@@ -146,7 +146,7 @@ Table 2. Computed counts and detected provenance mechanisms for the covered inpu
 `data/drilling_rigs/README.md` is excluded as metadata.
 Documentation under `data/vessels/` is excluded: `data/vessels/COVERAGE.md`, `data/vessels/README.md`, `data/vessels/SCHEMA.yaml`, `data/vessels/SOURCES_INVENTORY.md`, `data/vessels/processed/PROVENANCE_REPORT.md`.
 Launch scripts in `config/pipe/` (`.bat`) and the `docs/` and `basis/` folders of `src/digitalmodel/fatigue/` (documentation pages) are excluded.
-Code tables that are not S-N, SCF or DFF records are excluded: `src/digitalmodel/fatigue/c203_editions.py` `DNV_RP_C203_SN_TABLES`; `src/digitalmodel/fatigue/counting_contract.py` `CONTRACT_EXACT`, `CONTRACT_SIGNALS`, `COUNTING_SCAN_PACKAGES`; `src/digitalmodel/fatigue/crack_growth.py` `BS7910_LAWS`; `src/digitalmodel/fatigue/fatlas_benchmark.py` `DATASET_CITATIONS`, `EXCLUDED_DATASETS`, `GUSSET_CHECK_LENGTH_MM`, `WELD_GROUPS`; `src/digitalmodel/fatigue/fatlas_growth_multiaxial.py` `DATASETS`, `GROWTH_CASES`, `STEEL_FAMILIES`; `src/digitalmodel/fatigue/fatg.py` `FATG_BLOCK_FACTORS`, `FATG_DIRECTION_FACTOR_PRESETS`, `FATG_SPREADING_MATRIX`.
+Code tables that are not S-N, SCF or DFF records are excluded: `src/digitalmodel/fatigue/c203_editions.py` `DNV_RP_C203_SN_TABLES`; `src/digitalmodel/fatigue/c203_sn_tables.py` `LATER_EDITION_REPORTED`; `src/digitalmodel/fatigue/counting_contract.py` `CONTRACT_EXACT`, `CONTRACT_SIGNALS`, `COUNTING_SCAN_PACKAGES`, `CROSS_CHECK_PATHS`; `src/digitalmodel/fatigue/crack_growth.py` `BS7910_LAWS`; `src/digitalmodel/fatigue/fatlas_benchmark.py` `DATASET_CITATIONS`, `EXCLUDED_DATASETS`, `GUSSET_CHECK_LENGTH_MM`, `WELD_GROUPS`; `src/digitalmodel/fatigue/fatlas_growth_multiaxial.py` `DATASETS`, `GROWTH_CASES`, `STEEL_FAMILIES`; `src/digitalmodel/fatigue/fatg.py` `FATG_BLOCK_FACTORS`, `FATG_DIRECTION_FACTOR_PRESETS`, `FATG_SPREADING_MATRIX`.
 Any other file or literal table under a covered root stops generation.
 
 ## Uncounted catalogues

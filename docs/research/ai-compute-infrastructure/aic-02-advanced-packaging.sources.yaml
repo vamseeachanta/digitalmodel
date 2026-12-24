@@ -1,0 +1,352 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-02-advanced-packaging.md
+issue: 5855
+source_of_entries: web search on public sources for work package AIC-02; pages fetched and read on 22 and 23 Dec 2026, except
+  the four marked located_not_read
+checked: '2026-12-22'
+companion_file: aic-02-advanced-packaging.records.yaml
+access_note: 'Verification pass, 22 Dec 2026: every page that could be opened was checked against the numbers that cite it. Pages that
+  refused direct fetches were read from Internet Archive copies or replaced by a readable source, as noted per entry. P3,
+  P50, P51 and P52 could not be read; numbers that rest only on them are marked unverified in the note.'
+sources:
+- id: P1
+  citation: 'TSMC''s details next-gen CoWoS roadmap: over 14-reticle packages and 48x leap in compute power expected by 2029
+    (news on the 2026 North American Technology Symposium). Tom''s Hardware, 27 Apr 2026.'
+  url: https://www.tomshardware.com/tech-industry/semiconductors/tsmcs-details-next-gen-cowos-roadmap-over-14-reticle-packages-and-48x-leap-in-compute-power-expected-by-2029-massive-size-enables-24-hbm5e-stacks-and-additional-memory-bandwidth-jump
+  status: read
+- id: P2
+  citation: 'Wafer-level packaging showdown: TSMC scales up CoWoS reticle size as Intel readies Foveros-S (news). TrendForce,
+    2 May 2025.'
+  url: https://www.trendforce.com/news/2025/05/02/news-wafer-level-packaging-showdown-tsmc-scales-up-cowos-reticle-size-as-intel-readies-foveros-s/
+  status: read
+- id: P3
+  citation: TSMC readies 8x reticle super carrier interposer (news). AnandTech, 2024.
+  url: https://www.anandtech.com/show/21375/tsmc-readies-8x-reticle-size-super-carrier-interposer
+  status: located_not_read
+  note: Direct fetch blocked by a browser check; the archived copy returns a forum page, not the article. The 8-reticle, 120
+    x 120 mm plan is confirmed by P65; the 6 864 mm2 area is unverified.
+- id: P4
+  citation: CoWoS platform page (CoWoS-S, CoWoS-R, CoWoS-L). TSMC 3DFabric, current web page.
+  url: https://3dfabric.tsmc.com/english/dedicatedFoundry/technology/cowos.htm
+  status: read
+  note: 'URL corrected: the earlier HPC platform page (tsmc.com platform_HPC_tech_WLSI) holds no reticle values. Direct fetch
+    returns 403; read from the Internet Archive copy of 21 Dec 2026.'
+- id: P5
+  citation: TSMC's 3D stacked SoIC packaging making quick progress, eyeing ultra-dense 3 micrometre pitch in 2027 (news).
+    AnandTech, 2024.
+  url: https://www.anandtech.com/show/21414/tsmcs-3d-stacked-soic-packaging-making-quick-progress-3um-pitch-in-2027
+  status: read
+  note: URL corrected from the at-web1 mirror host. Direct fetch timed out; read from the Internet Archive copy.
+- id: P6
+  citation: TSMC SoIC 3D stacking roadmap outlines path from 6 micrometre pitches today to 4.5 micrometre in 2029 (news on
+    the 2026 symposium). Tom's Hardware, 29 Apr 2026.
+  url: https://www.tomshardware.com/tech-industry/semiconductors/tsmc-soic-3d-stacking-roadmap-outlines-path-from-6-micron-pitches-today-to-4-5-micron-in-2029-fujitsus-monaka-cpu-to-benefit-from-face-to-face-chiplet-stacking
+  status: read
+- id: P7
+  citation: TSMC's CoWoS-L/S reportedly fully booked; OSAT partners step up (news). TrendForce, 8 Dec 2025.
+  url: https://www.trendforce.com/news/2025/12/08/news-tsmcs-cowos-l-s-reportedly-fully-booked-osat-partners-step-up-with-ases-cowop-in-focus
+  status: read
+- id: P8
+  citation: TSMC CoWoS supply-demand gap reportedly seen narrowing from 20 % to 10 % by end-2026 (news). TrendForce, 15 Jun
+    2026.
+  url: https://www.trendforce.com/news/2026/06/15/news-tsmc-cowos-supply-demand-gap-reportedly-seen-narrowing-from-20-to-10-by-end-2026-as-capacity-expands
+  status: read
+- id: P9
+  citation: TSMC ramps up CoWoS capacity across Taiwan, projected to nearly triple by 2026 (news). TrendForce, 13 Dec 2024.
+  url: https://www.trendforce.com/news/2024/12/13/news-tsmc-ramps-up-cowos-capacity-across-taiwan-projected-to-nearly-triple-by-2026/
+  status: read
+- id: P10
+  citation: Clearwater Forest technology white paper. Intel, Feb 2024.
+  url: https://www.intel.com/content/dam/www/central-libraries/us/en/documents/2024-02/intel-tech-clearwater-wp.pdf
+  status: read
+  note: Direct fetch returns 403; read from the Internet Archive copy of 11 Nov 2026.
+- id: P11
+  citation: Foveros Direct 3D technology brief. Intel, Nov 2025.
+  url: https://www.intel.com/content/dam/www/central-libraries/us/en/documents/2025-11/foveros-direct-3d-tech-brief.pdf
+  status: read
+  note: Direct fetch returns 403; read from the Internet Archive copy of 19 Oct 2026.
+- id: P12
+  citation: 'Intel details new advanced packaging breakthroughs: EMIB-T paves the way for HBM4 and increased UCIe bandwidth
+    (news on ECTC 2025). Tom''s Hardware, 30 May 2025.'
+  url: https://www.tomshardware.com/pc-components/cpus/intel-details-new-advanced-packaging-breakthroughs-emib-t-paves-the-way-for-hbm4-and-increased-ucie-bandwidth
+  status: read
+- id: P13
+  citation: Intel becomes the only foundry able to mass-produce 9x reticle packages spanning 120 x 120 mm, with 240 x 240
+    mm quarter-panel designs in development (news). Wccftech, 4 Dec 2026.
+  url: https://wccftech.com/intel-becomes-the-only-foundry-able-to-mass-produce-9x-reticle-packages-spanning-120-x-120-mm-with-240-x-240-mm-quarter-panel-designs-in-development/
+  status: read
+- id: P14
+  citation: Samsung develops industry-first 36 GB HBM3E 12H DRAM (press release). Samsung, 27 Feb 2024.
+  url: https://news.samsung.com/global/samsung-develops-industry-first-36gb-hbm3e-12h
+  status: read
+  note: The release has no thermal resistance percentage; the 11 % figure in the first draft is unverified.
+- id: P15
+  citation: SK hynix HBM packaging at Hot Chips 2026 (event report). ServeTheHome, 23 Aug 2026.
+  url: https://www.servethehome.com/sk-hynix-hbm-packaging-at-hot-chips-2026/
+  status: read
+- id: P16
+  citation: SK hynix unveils iHBM thermal architecture (news). Tom's Hardware, 26 May 2026.
+  url: https://www.tomshardware.com/tech-industry/semiconductors/sk-hynix-unveils-ihbm-thermal-architecture-that-cools-ai-memory-at-the-source-integrated-cooling-elements-inside-hbm-interface-cut-thermal-resistance-by-30-percent-target-next-gen-hbm5-accelerators-and-dense-ai-data-centers
+  status: read
+- id: P17
+  citation: JEDEC finalizes HBM4 memory standard (news on JESD270-4). Tom's Hardware, 17 Apr 2025.
+  url: https://www.tomshardware.com/pc-components/ram/jedec-finalizes-hbm4-memory-standard-with-major-bandwidth-and-efficiency-upgrades
+  status: read
+- id: P18
+  citation: JEDEC finalizes HBM4 standard, potentially easing pressure on hybrid bonding adoption (news). TrendForce, 21 Apr
+    2025.
+  url: https://www.trendforce.com/news/2025/04/21/news-jedec-finalizes-hbm4-standard-potentially-easing-pressure-on-hybrid-bonding-adoption/
+  status: read
+- id: P19
+  citation: HBM4 sticks with microbumps, postponing hybrid bonding. Semiconductor Engineering, 13 Jan 2026.
+  url: https://semiengineering.com/hbm4-sticks-with-microbumps-postponing-hybrid-bonding/
+  status: read
+- id: P20
+  citation: 'The current state of hybrid bonding in 2026: TSMC sits at 6 microns and the HBM delay that nobody expected (news
+    analysis). Tom''s Hardware, 2 Sep 2026.'
+  url: https://tomshardware.com/tech-industry/semiconductors/hybrid-bonding-roadmap-examined
+  status: read
+- id: P21
+  citation: Besi faces longer wait as SK hynix pushes hybrid bonding to HBM5. Bits & Chips, Aug 2026.
+  url: https://bits-chips.com/article/besi-faces-longer-wait-as-sk-hynix-pushes-hybrid-bonding-to-hbm5/
+  status: read
+- id: P22
+  citation: Besi sees increasing momentum for hybrid bonding. Bits & Chips, Oct 2026.
+  url: https://www.bits-chips.com/article/besi-sees-increasing-momentum-for-hybrid-bonding/
+  status: read
+  note: Only the public part of the article was readable; the rest is for subscribers.
+- id: P23
+  citation: HBM hybrid bonder demand reportedly rising in 2H25, as BESI and ASMPT eye growth (news). TrendForce, Jul 2025.
+  url: https://www.trendforce.com/news/?p=42733
+  status: read
+- id: P24
+  citation: UCIe Consortium introduces 3.0 specification with 64 GT/s performance (press release). UCIe Consortium via Business
+    Wire, 5 Aug 2025.
+  url: https://www.businesswire.com/news/home/20250805909613/en/UCIe-Consortium-Introduces-3.0-Specification-With-64-GTs-Performance-and-Enhanced-Manageability
+  status: read
+  note: Direct fetch returns 403; read from the Internet Archive copy of 20 Dec 2026. The release gives no bit error rates.
+- id: P25
+  citation: UCIe specification page (UCIe 2.0, 3.0 and 4.0 overviews). UCIe Consortium, current web page.
+  url: https://www.uciexpress.org/specification
+  status: read
+- id: P26
+  citation: Intel unveils industry-leading glass substrates to meet demand for more powerful compute (press release). Intel,
+    18 Sep 2023.
+  url: https://newsroom.intel.com/artificial-intelligence/intel-unveils-industry-leading-glass-substrates
+  status: read
+  note: Direct fetch returns 403; read from the Internet Archive copy of 11 Aug 2026.
+- id: P27
+  citation: 'Glass substrate roadmaps examined: Absolics in final qualification and a first product that keeps slipping (news
+    analysis). Tom''s Hardware, 27 Aug 2026.'
+  url: https://tomshardware.com/tech-industry/manufacturing/glass-substrate-roadmap-examined
+  status: read
+- id: P28
+  citation: Intel showcases industry-first glass core substrates with EMIB advanced packaging (news on NEPCON Japan 2026).
+    Wccftech, 22 Jan 2026.
+  url: https://wccftech.com/intel-showcases-glass-core-substrates-with-emib-advanced-packaging/amp/
+  status: read
+  note: The page has no via diameter, aspect ratio or core thickness; the first-draft values (75 micrometres, 20:1, 1 mm)
+    are unverified.
+- id: P29
+  citation: TSMC prepares CoWoS to CoPoS shift with 750 x 620 mm panels (news). TechPowerUp, 15 Aug 2025.
+  url: https://www.techpowerup.com/339963/tsmc-prepares-cowos-to-copos-shift-with-750-x-620-mm-panels
+  status: read
+  note: Direct fetch blocked by a bot check; read from the Internet Archive copy of 28 Aug 2026.
+- id: P30
+  citation: TSMC prepares CoPoS next-gen 310 x 310 mm packages (news). TechPowerUp, 12 Jun 2025.
+  url: https://www.techpowerup.com/337960/tsmc-prepares-copos-next-gen-310-x-310-mm-packages
+  status: read
+  note: Direct fetch blocked by a bot check; read from the Internet Archive copy of 7 Oct 2025.
+- id: P31
+  citation: TSMC advances panel-level packaging, CoPoS pilot line reportedly set for June completion (news). TrendForce, 13
+    Apr 2026.
+  url: https://www.trendforce.com/news/2026/04/13/news-tsmc-advances-panel-level-packaging-copos-pilot-line-reportedly-set-for-june-completion-2028-29-ramp-eyed/
+  status: read
+- id: P32
+  citation: TSMC reportedly runs dual-track evaluation on CoPoS pilot line (news). TrendForce, 16 Jun 2026.
+  url: https://www.trendforce.com/news/2026/06/16/news-tsmc-reportedly-runs-dual-track-evaluation-on-copos-pilot-line-sparking-global-vs-local-vendor-competition/
+  status: read
+- id: P33
+  citation: ASE panel-level packaging line (news). DIGITIMES, 25 Feb 2026.
+  url: https://www.digitimes.com/news/a20260225PD204.html
+  status: read
+  note: Only the headline and opening are public; the article is behind a login.
+- id: P34
+  citation: Thermal implications of non-uniform power in BSPDN-enabled 2.5D/3D chiplet-based systems-in-package using nanosheet
+    technology (preprint). Chen et al., imec, arXiv 2508.02284, 4 Aug 2025.
+  url: https://arxiv.org/pdf/2508.02284v1
+  status: read
+- id: P35
+  citation: Backside power delivery adds new thermal concerns. Semiconductor Engineering, 14 Mar 2024.
+  url: https://semiengineering.com/backside-power-delivery-adds-new-thermal-concerns
+  status: read
+  note: The page does not cover Intel 18A production or TSMC A16; those statements now cite P20 and P36.
+- id: P36
+  citation: TSMC shows kW integrated voltage regulator for AI (news). eeNews Europe, 26 Apr 2025.
+  url: https://www.eenewseurope.com/en/tsmc-shows-kw-integrated-voltage-regulator-for-ai/
+  status: read
+- id: P37
+  citation: Voltage-regulator IC brings vertical power delivery to big AI chips (news on Empower Crescendo). Electronic Design,
+    22 Oct 2024.
+  url: https://www.electronicdesign.com/technologies/power/article/55237347/electronic-design-empower-voltage-regulator-ic-enables-vertical-power-delivery-for-ai-chips
+  status: read
+  note: The page gives up to 50 regulators and more than 3 000 A; the first-draft values (16 regulators, 1 000 A at 0.75 V)
+    are not on it and are withdrawn.
+- id: P38
+  citation: TSMC packaging technology series part 12, power delivery network stabilisation (Japanese column on IEDM 2025 short
+    course). EE Times Japan, Apr 2026.
+  url: https://eetimes.itmedia.co.jp/ee/spv/2604/16/news026_2.html
+  status: read
+  note: Japanese-language page in Shift_JIS; read after conversion to UTF-8.
+- id: P39
+  citation: NVIDIA announces Spectrum-X Photonics, co-packaged optics networking switches (press release). NVIDIA, Mar 2025.
+  url: https://nvidianews.nvidia.com/news/nvidia-spectrum-x-co-packaged-optics-networking-switches-ai-factories
+  status: read
+- id: P40
+  citation: Scaling AI factories with co-packaged optics for better power efficiency (technical blog). NVIDIA Developer.
+  url: https://developer.nvidia.com/blog/scaling-ai-factories-with-co-packaged-optics-for-better-power-efficiency
+  status: read
+- id: P41
+  citation: NVIDIA silicon photonics (product page). NVIDIA, current web page.
+  url: https://www.nvidia.com/silicon-photonics/
+  status: read
+- id: P42
+  citation: Simulation and experimental investigation of liquid-cooling thermal management for high-bandwidth co-packaged
+    optics (journal article, open access). S. Wu et al., Frontiers of Optoelectronics 18, 11, Springer, 2025.
+  url: https://link.springer.com/article/10.1007/s12200-025-00156-4
+  status: read
+  note: 'Title corrected: the first draft named a different title for this DOI. The publisher page did not load; read from
+    the PubMed Central copy, https://pmc.ncbi.nlm.nih.gov/articles/PMC12078904/.'
+- id: P43
+  citation: Thermal impact of 3D stacking photonic and electronic chips (news release on Coenen et al., J. Optical Microsystems
+    4(1) 011004, 2023). SPIE via EurekAlert, Dec 2023.
+  url: https://www.eurekalert.org/news-releases/1010486
+  status: read
+  note: Replaces the SPIE journal PDF, which would not load. The release confirms the 43.3 % heater efficiency loss; the 44.4
+    % crosstalk figure is not in it and is unverified.
+- id: P44
+  citation: Thermal co-simulation testing of co-packaged optics (Ayar Labs and GUC). Semiconductor Engineering, 15 Oct 2026.
+  url: https://semiengineering.com/thermal-co-simulation-testing-of-co-packaged-optics/
+  status: read
+- id: P45
+  citation: Cerebras unveils its next waferscale AI chip (news). IEEE Spectrum, 13 Mar 2024.
+  url: https://spectrum.ieee.org/amp/cerebras-chip-cs3-2667497526
+  status: read
+- id: P46
+  citation: Cerebras CS-4 rack systems juice chips for every last drop of AI performance (news, with WSE-3 and WSE-3T table).
+    The Register, 19 Aug 2026.
+  url: https://www.theregister.com/systems/2026/08/19/cerebras-cs-4-rack-systems-juice-chips-for-every-last-drop-of-ai-performance/5289286
+  status: read
+- id: P47
+  citation: Cerebras WSE-3 AI chip launched 56x larger than NVIDIA H100 (news). ServeTheHome, 13 Mar 2024.
+  url: https://www.servethehome.com/cerebras-wse-3-ai-chip-launched-56x-larger-than-nvidia-h100-vertiv-supermicro-hpe-qualcomm/
+  status: read
+- id: P48
+  citation: Frore claims its LiquidJet can drop NVIDIA Rubin GPU temperatures by 10 C as hyperscalers eye delidded GPUs (news
+    on vendor white paper). Tom's Hardware, 5 Aug 2026.
+  url: https://www.tomshardware.com/pc-components/liquid-cooling/frore-claims-its-liquidjet-can-drop-nvidia-rubin-gpu-temperatures-by-10-c-can-also-boost-performance-by-15-percent-as-hyperscalers-eye-using-delidded-gpus-in-production-environments
+  status: read
+- id: P49
+  citation: Indium-based solder thermal interface materials, product data sheet 100407 R0. Indium Corporation, 2025.
+  url: https://www.indium.com/wp-content/uploads/2025/08/Indium-Based-Solder-Thermal-Interface-Materials-PDS-100407-R0.pdf
+  status: read
+- id: P50
+  citation: Thermal interface materials (technical committee article). Andy Mackie, IEEE Electronics Packaging Society.
+  url: https://eps.ieee.org/images/files/ThMech_TC_article_Thermal_Interface_Materials_-_Mackie_-_IEEE_EPS_Final_Copy.pdf
+  status: located_not_read
+  note: Returns 404 on 22 and 23 Dec 2026 and the archive was offline. Byline corrected to Andy Mackie from the search index
+    and the second reader, who read page 1 (byline) and page 2 (Z = Rc1 + Rc2 + BLT/k in m2 K/W). Not read in this pass.
+- id: P51
+  citation: 2.5D MCM (multi-chip module) technology development for advanced package. ECTC 2023 proceedings, IEEE.
+  url: https://ieeexplore.ieee.org/document/10195766
+  status: located_not_read
+  note: IEEE Xplore page needs scripts and sign-in; no readable copy found. Values marked unverified.
+- id: P52
+  citation: 'ECTC 2025 press figure, paper 4.1: warpage reduction for a large CoWoS-R package. ECTC.'
+  url: https://www.ectc.net/press/assets/75/Paper%204-1/Paper%204.1%20Figure%206%20with%20caption.docx
+  status: located_not_read
+  note: ECTC server returns error 520 and the archive copy is 404. A search summary assigns the 110 x 110 mm, 4 SoC, 12 HBM
+    description to paper 4.2, not 4.1. Values marked unverified.
+- id: P53
+  citation: Thermal analysis of a 3D stacked high-performance commercial microprocessor using face-to-face wafer bonding technology
+    (preprint). Mathur et al., Arm, arXiv 2007.16179, 2020.
+  url: https://arxiv.org/pdf/2007.16179
+  status: read
+- id: P54
+  citation: AMD MI300 (news on SoIC and CoWoS integration). IEEE Spectrum, 6 Dec 2023.
+  url: https://spectrum.ieee.org/amd-mi300
+  status: read
+- id: P55
+  citation: HBM2E controller details, Agilex 7 M-Series FPGA IP user guide 24.3. Intel.
+  url: https://www.intel.com/content/www/us/en/docs/programmable/773264/24-3/m-series-hbm2e-controller-details.html
+  status: read
+  note: Direct fetch returns 403; read from the Internet Archive copy of 17 Dec 2025. The page has no absolute refresh temperatures;
+    the first-draft refresh values are unverified.
+- id: P56
+  citation: NVIDIA Rubin GPUs expected to stick with 12-Hi HBM4 as HBM prices could surge 121 % in 2027 (news). Wccftech,
+    15 Oct 2026.
+  url: https://wccftech.com/nvidia-rubin-gpus-expected-to-stick-with-12-hi-hbm4-despite-reports-of-an-8-hi-shift-as-hbm-prices-could-surge-121-in-2027/
+  status: read
+- id: P57
+  citation: TSMC advanced packaging capex projected to grow 24 % CAGR in 2025-27 (news). TrendForce, 21 Jan 2026.
+  url: https://www.trendforce.com/news/2026/01/21/news-tsmc-advanced-packaging-capex-projected-to-grow-24-cagr-in-2025-27-chiayi-ap7-targets-wmcm-and-copos/
+  status: read
+- id: P58
+  citation: TSMC on packaging at OCP-APAC, 2026-Aug (forum thread quoting the TSMC CFO on the January 2026 earnings call).
+    SemiWiki.
+  url: https://semiwiki.com/forum/threads/tsmc-on-packaging-at-ocp-apac-2026-aug.25684/
+  status: read
+- id: P59
+  citation: '"Samsung is more expensive": NVIDIA activates two-track HBM4 strategy (news citing industry sources). The Asia
+    Business Daily, 19 Feb 2026.'
+  url: https://www.asiae.co.kr/en/article/2026021909420481455
+  status: read
+  note: Replaces a press page whose title and address carried a unit price. Read 23 Dec 2026; gives Samsung HBM4 at 20 % to
+    30 % above HBM3E.
+- id: P60
+  citation: HBM4 contract price forecast for 2027 (news on TrendForce Roadshow Korea, 18 Nov 2026). TechTimes, 18 Nov 2026.
+  url: https://www.techtimes.com/articles/331031/20261118/trendforce-hbm4-contract-prices-2027.htm
+  status: read
+  note: Replaces a FourWeekMBA summary that returned 403. No TrendForce release carries the per-gigabit figures.
+- id: P61
+  citation: TSMC showcases custom C-HBM4E N3P logic dies targeting double efficiency (news). TechPowerUp, 1 Dec 2025.
+  url: https://www.techpowerup.com/343529/tsmc-showcases-custom-c-hbm4e-n3p-logic-dies-target-double-efficiency
+  status: read
+  note: Direct fetch blocked by a bot check; read from the Internet Archive copy of 11 Dec 2025.
+- id: P62
+  citation: TSMC to build base dies for HBM4 memory on its 12 nm and 5 nm nodes (news). Tom's Hardware, 2024.
+  url: https://www.tomshardware.com/pc-components/gpus/tsmc-to-build-base-dies-for-hbm4-memory-on-its-12nm-and-5nm-nodes
+  status: read
+- id: P63
+  citation: NVIDIA alone has TSMC's advanced packaging lines booked for several years ahead (news citing DIGITIMES). Wccftech,
+    10 Dec 2025.
+  url: https://wccftech.com/nvidia-alone-has-tsmc-advanced-packaging-lines-booked-for-several-years-ahead/amp/
+  status: read
+- id: P64
+  citation: 3DIC packaging with hot spot thermal management features. US patent 10 461 009, USPTO.
+  url: https://patents.google.com/patent/US10461009B2/en
+  status: read
+  note: 'URL changed: the USPTO image server returned no document; read on Google Patents.'
+- id: P65
+  citation: TSMC mulls massive 1000 W-class multi-chiplet processors with 40x the performance of standard models (Tom's Hardware
+    article syndicated). Yahoo Tech, 2025.
+  url: https://tech.yahoo.com/computing/articles/tsmc-mulls-massive-1000w-class-164111908.html
+  status: read
+- id: P66
+  citation: HBM supply constraints persist, 2027 price outlook revised upward with blended ASP forecast to rise 121 % YoY
+    (press release). TrendForce, 29 Sep 2026.
+  url: https://www.trendforce.com/presscenter/news/20260929-13255.html
+  status: read
+- id: P67
+  citation: General parameters for High Bandwidth Memory (HBM2E) Interface FPGA IP, section 4.2.1, Agilex 7 M-Series FPGA IP
+    user guide 26.1.1. Altera.
+  url: https://docs.altera.com/r/docs/773264/26.1.1/high-bandwidth-memory-hbm2e-interface-agilex-7-m-series-fpga-ip-user-guide/general-parameters-for-high-bandwidth-memory-hbm2e-interface-fpga-ip?contentId=NKHBohXbSxQTgHYT5A6mCg
+  status: read
+  note: Read 23 Dec 2026. Temperature-based throttling is optional; ratios 0 to 100 % are user-set for 85-94 degC and 95-105
+    degC; none below 85 degC, 100 % above 105 degC. No defaults stated.
+- id: P68
+  citation: TSMC debuts A13 technology at 2026 North America Technology Symposium (press release). TSMC, 23 Apr 2026.
+  url: https://pr.tsmc.com/english/news/3302
+  status: read
+  note: Read 23 Dec 2026. 5.5-reticle CoWoS in production; 14-reticle CoWoS with about 10 large compute dies and 20 HBM
+    stacks in 2028; beyond 14 reticles and a 40-reticle SoW-X in 2029.

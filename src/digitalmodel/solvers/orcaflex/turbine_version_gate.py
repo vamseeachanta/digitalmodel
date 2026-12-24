@@ -1,0 +1,145 @@
+"""Turbine text data files and OrcaFlex 12.0 (#4821).
+
+Orcina's OrcaFlex 12.0 release notes state that a text data file saved by an
+earlier version cannot be opened if it contains a turbine, and nor can an
+earlier simulation file. 12.0 converts turbine blades to the beam model only
+when it opens a *binary* data file written by an earlier version.
+
+This module reads the writer version from the header OrcaFlex puts on every
+text data file (``# Program: OrcaFlex 11.6b``) and refuses, with a message that
+names the fix, a turbine model that 12.0 or later cannot open. It needs no
+licence: the version to check against is passed in, for example the value of
+``OrcFxAPI.DLLVersion()``.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+# libyaml when present: the held turbine files run to several MB.
+_SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+#: First OrcaFlex version that cannot open a pre-12.0 turbine text file.
+TURBINE_TEXT_BREAK: tuple[int, int] = (12, 0)
+
+_PROGRAM_RE = re.compile(r"^#\s*Program:\s*OrcaFlex\s+(\S+)", re.MULTILINE)
+_VERSION_RE = re.compile(r"^\s*(\d+)\.(\d+)")
+_TURBINES_RE = re.compile(r"^Turbines:", re.MULTILINE)
+
+FIX = (
+    "Open it in OrcaFlex 11.x and save it as a binary data file (.dat), or use "
+    "Orcina's convert-text-data-files tool, then open the .dat in 12.0, which "
+    "converts the blades to the beam model (#4821)."
+)
+
+
+class TurbineTextFileError(ValueError):
+    """A pre-12.0 turbine text data file met OrcaFlex 12.0 or later."""
+
+
+def parse_version(value: Any) -> tuple[int, int] | None:
+    """``"11.6b"``, ``"12.0.1"`` or ``(12, 0)`` -> ``(major, minor)``; else None."""
+    if value is None:
+        return None
+    if isinstance(value, tuple) and len(value) >= 2:
+        return int(value[0]), int(value[1])
+    match = _VERSION_RE.match(str(value))
+    if match is None:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
+def written_by(text: str) -> str | None:
+    """The OrcaFlex version named in the file header, as written (``"11.6b"``)."""
+    match = _PROGRAM_RE.search(text[:2000])
+    return match.group(1) if match else None
+
+
+def contains_turbines(data: Any) -> bool:
+    """True when a parsed flat file or fragment holds a non-empty Turbines section."""
+    return isinstance(data, dict) and bool(data.get("Turbines"))
+
+
+def blade_data_format(data: Any) -> str | None:
+    """``"pre-12"``, ``"12"`` or None, from the blade data names of the turbines.
+
+    Before 12.0 a blade is a list of segmented ``BladeSections``. The 12.0 beam
+    blade is given by profile stations (``BladeProfileSpecifiedBy``, read from
+    the OrcFxAPI 12.0 turbine data list, #4820). Any turbine with
+    ``BladeSections`` makes the file pre-12; all turbines with
+    ``BladeProfileSpecifiedBy`` and none with sections make it 12.
+    """
+    if not contains_turbines(data):
+        return None
+    turbines = [t for t in data["Turbines"] if isinstance(t, dict)]
+    if any("BladeSections" in t for t in turbines):
+        return "pre-12"
+    if turbines and all("BladeProfileSpecifiedBy" in t for t in turbines):
+        return "12"
+    return None
+
+
+def turbine_version_issue(
+    text: str, target_version: Any, data: Any = None,
+) -> tuple[str, str] | None:
+    """Return ``(severity, message)`` when *target_version* cannot open *text*.
+
+    severity is ``"error"`` when the blade data are the pre-12.0 segmented
+    sections or the header names a writer before 12.0, and ``"warning"`` when
+    neither the blade data nor a header tell the writer version. None when the
+    file has no turbine, the target is before 12.0, or the file is 12.0 data.
+    """
+    target = parse_version(target_version)
+    if target is None:
+        raise ValueError(f"target OrcaFlex version not understood: {target_version!r}")
+    if target < TURBINE_TEXT_BREAK:
+        return None
+    if data is None:
+        if not _TURBINES_RE.search(text):
+            return None
+        data = yaml.load(text, Loader=_SAFE_LOADER)
+    if not contains_turbines(data):
+        return None
+    blades = blade_data_format(data)
+    if blades == "12":
+        return None
+    writer_text = written_by(text)
+    writer = parse_version(writer_text)
+    target_text = ".".join(str(v) for v in target)
+    if blades == "pre-12" or (writer is not None and writer < TURBINE_TEXT_BREAK):
+        basis = (f"written by OrcaFlex {writer_text}" if writer is not None
+                 and writer < TURBINE_TEXT_BREAK else
+                 "with pre-12.0 segmented BladeSections")
+        return (
+            "error",
+            f"Turbines section in a text data file {basis}: OrcaFlex "
+            f"{target_text} cannot open a turbine text file saved before 12.0 "
+            f"(OrcaFlex 12.0 release notes). {FIX}",
+        )
+    if writer is None:
+        return (
+            "warning",
+            f"Turbines section in a text file with no '# Program: OrcaFlex' "
+            f"header and no blade data that tell the version: if it was "
+            f"written before 12.0, OrcaFlex {target_text} cannot open it. {FIX}",
+        )
+    return None
+
+
+def check_before_load(path: Path | str, target_version: Any) -> None:
+    """Raise :class:`TurbineTextFileError` before ``Model.LoadData`` would fail.
+
+    Only text data files (``.yml``/``.yaml``) are checked; a binary ``.dat``
+    is what 12.0 converts. A turbine file whose writer cannot be told is not
+    refused; :func:`turbine_version_issue` reports it as a warning.
+    """
+    path = Path(path)
+    if path.suffix.lower() not in (".yml", ".yaml"):
+        return
+    issue = turbine_version_issue(path.read_text(encoding="utf-8-sig"), target_version)
+    if issue is not None and issue[0] == "error":
+        raise TurbineTextFileError(f"{path.name}: {issue[1]}")

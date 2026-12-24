@@ -45,7 +45,13 @@ OPAQUE_STEPS = {
     # newest nightly budget of the last seven days.
     # c131: the runners mount the CI image (scripts/ci/ci_image.sh, git and mounts only)
     # and fall back to the same checkout; the budget read starts first in the background.
-    "pr-fast": "fd045a7a9f4ce09a6aac",
+    # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
+    # promisor clone (git only, no test command).
+    "pr-fast": "719e48f82c5b56708c01",
+    # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
+    # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
+    # P130 (#6867): the issue step runs scripts/ci/main_red_issue.py, which calls gh only.
+    "main-after-merge": "51d278af4383698c5868",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.
@@ -63,7 +69,8 @@ OPAQUE_STEPS = {
     # c131: also refreshes the CI image every six hours and prunes superseded images.
     "uv-cache-warm": "ebfce916f630a72c4df3",
     "repo-structure": "45b010c487b5fcf76039",
-    "store-data-tests": "3262b47acef18b6c2fe5",
+    # #2554: the install step pins pytest, pytest-asyncio and pyyaml; no test command changed.
+    "store-data-tests": "8546e02724881d7ca0e6",
     # c131: runs only when a Python file or this workflow changes.
     "text-encoding": "761ba83c82ebfa77f9d9",
     "workflow-automation-tests": "86b7f606943f78d31066",

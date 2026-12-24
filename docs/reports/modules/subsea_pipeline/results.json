@@ -1,0 +1,38 @@
+{
+  "inputs": {
+    "bending_moment_Nm": 300000.0,
+    "effective_axial_force_N": 500000.0,
+    "expansion_coefficient_per_K": 1.17e-05,
+    "hoop_stress_Pa": 200000000.0,
+    "incidental_pressure_Pa": 20000000.0,
+    "internal_overpressure_Pa": 10000000.0,
+    "longitudinal_stress_Pa": 100000000.0,
+    "outer_diameter_m": 0.3239,
+    "pipeline_length_m": 1000.0,
+    "shear_stress_Pa": 20000000.0,
+    "span_content_density_kgm3": 900.0,
+    "span_effective_axial_force_N": -100000.0,
+    "span_length_m": 30.0,
+    "span_sag_m": 0.05,
+    "span_seabed_gap_m": 0.1,
+    "temperature_change_K": 60.0,
+    "tensile_strength_Pa": 535000000.0,
+    "wall_thickness_m": 0.0159,
+    "yield_strength_Pa": 450000000.0
+  },
+  "pressure": {
+    "buckle_arrest_expression_N": 317020.3712868,
+    "burst_capacity_Pa": 36051126.89102,
+    "containment_utilisation": 0.6698819727052,
+    "local_buckling_utilisation": 0.8295791026119,
+    "von_mises_Pa": 176635217.3266
+  },
+  "span": {
+    "EI_Nm2": 37864772.2177,
+    "critical_compressive_load_N": 415233.6916956,
+    "effective_mass_kg_per_m": 291.6380851888,
+    "fn_crossflow_Hz": 0.5492787567917,
+    "fn_inline_Hz": 0.5505799204549
+  },
+  "thermal_growth_m": 0.702
+}

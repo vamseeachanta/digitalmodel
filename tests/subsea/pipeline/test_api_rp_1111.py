@@ -1,5 +1,6 @@
 import pytest
 import math
+import numpy as np
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     api_burst_pressure,
     api_collapse_pressure,
@@ -241,3 +242,67 @@ def test_burst_requires_positive_inside_diameter():
     """API RP 1111 §4.3.1 logarithm requires D - 2t > 0."""
     with pytest.raises(ValueError, match="inside diameter"):
         api_burst_pressure(0.0625, 0.03125, PipeMaterial("X65", 448.16, 530.9))
+
+
+# Fail-open audit 2026-12-22: with t >= D/2 the t/D terms inflated p_c and p_p,
+# so a 3000 m case that fails at t = 20.6 mm passed at t = D (utilisation 0.0036).
+from digitalmodel.subsea.pipeline import pipeline_pressure as _pp  # noqa: E402
+
+_D_AUDIT = 0.3239
+
+
+@pytest.mark.parametrize("t", [_D_AUDIT / 2.0, _D_AUDIT, 1.0])
+@pytest.mark.parametrize("call", [
+    lambda t: _pp.api_collapse_pressure(_D_AUDIT, t, 450.0),
+    lambda t: _pp.api_propagating_buckle_pressure(_D_AUDIT, t, 450.0),
+    lambda t: _pp.api_external_collapse_check(3000.0, _D_AUDIT, t, 450.0),
+    lambda t: _pp.api_propagating_buckle_check(3000.0, _D_AUDIT, t, 450.0),
+    lambda t: _pp.api_transition_water_depth(_D_AUDIT, t, 450.0),
+    lambda t: _pp.api_arrestor_limit(_D_AUDIT, t, 450.0),
+])
+def test_wall_of_half_diameter_or_more_is_refused(call, t):
+    with pytest.raises(ValueError, match="less than D/2"):
+        call(t)
+
+
+@pytest.mark.parametrize("D, t", [(-_D_AUDIT, 0.0206), (_D_AUDIT, -0.0206), (float("nan"), 0.0206)])
+def test_propagating_buckle_pressure_refuses_bad_geometry(D, t):
+    """A negative D used to return a complex pressure; NaN returned NaN."""
+    with pytest.raises(ValueError):
+        _pp.api_propagating_buckle_pressure(D, t, 450.0)
+
+
+def test_valid_wall_still_fails_at_depth():
+    res = _pp.api_propagating_buckle_check(3000.0, _D_AUDIT, 0.0206, 450.0)
+    assert res["pass"] is False
+    assert res["utilization"] > 1.0
+
+
+# Issue 6195: Eq. (13) is limited to D/t <= 50, as in slay_bending_check.
+_EQ13_PIPE = dict(epsilon=0.0005, p_e=2.0, p_i=0.0, t=0.01, SMYS=450.0,
+                  ovality=0.005, condition="installation", manufacturing="seamless")
+
+
+def test_combined_external_accepts_d_over_t_at_limit():
+    result = api_combined_loading_external_check(D=0.50, **_EQ13_PIPE)
+    assert result["utilization"] == pytest.approx(1.0642, rel=1e-4)
+
+
+@pytest.mark.parametrize("D", [0.51, 1.00, np.int32(1), np.float32(0.6)])
+def test_combined_external_refuses_d_over_t_above_50(D):
+    with pytest.raises(ValueError, match="D/t must not exceed 50"):
+        api_combined_loading_external_check(D=D, **_EQ13_PIPE)
+
+
+def test_combined_external_d_over_t_limit_matches_slay_bending_check():
+    from digitalmodel.subsea.pipeline import api_rp_1111_installation as inst
+    from digitalmodel.subsea.pipeline import pipeline_pressure as pp
+
+    assert pp.API_EQ13_MAX_D_OVER_T == inst.MAX_D_OVER_T == 50.0
+
+
+@pytest.mark.parametrize("t", [float("nan"), np.int32(0)])
+def test_combined_external_bad_wall_still_refused(t):
+    pipe = dict(_EQ13_PIPE, t=t)
+    with pytest.raises(ValueError):
+        api_combined_loading_external_check(D=0.5, **pipe)

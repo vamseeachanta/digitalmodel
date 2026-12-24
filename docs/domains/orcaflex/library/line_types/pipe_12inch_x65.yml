@@ -4,10 +4,11 @@
 # Description: 12-inch flowline
 # Units: OrcaFlex SI, te/m, kN, kN.m^2 (#5434: kg/m, N and N.m^2 divided by 1000)
 # Section (#5434): EI and EA from OD and ID with E = 207 GPa (X65_STEEL in materials/steel.csv)
+# Bare steel mass (#4007): OD and ID with density 7850 kg/m^3 (X65_STEEL in templates/components/materials/steel.csv)
 # NOTE: No section header - properties only for IncludeFile
 OD: 0.3239
 ID: 0.2909
-MassPerUnitLength: 0.1158
+MassPerUnitLength: 0.125086
 EA: 3298400.0
 CompressionIsLimited: Yes
 EI:

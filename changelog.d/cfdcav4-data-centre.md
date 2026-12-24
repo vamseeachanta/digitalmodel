@@ -1,0 +1,1 @@
+- Added DC-07, rung 7 of the thermal-enclosure validation ladder: the Kuzay et al. (2022) air-cooled data centre (Zenodo 7035829) on three Cartesian grids rebuilt from the authors' mesh, OpenFOAM v2606, compared with the 2-hour rack-3 rear sensor means.

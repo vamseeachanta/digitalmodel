@@ -38,10 +38,10 @@ The original grid and manifest bytes are preserved. Null or non-finite responses
 Rows: 156; response: `damage`.
 Columns: stress_MPa, n_cycles, sn_curve, damage.
 Standards declared by source: DNVGL-OS-E301 (2018-07).
-Interpolation validation: PASS; max_rel_error = 3.980402134622074e-15 (threshold 0.1) (a surrogate check, not independent physical validation).
+Interpolation validation: PASS; max_rel_error = 2.171128437066586e-15 (threshold 0.1) (a surrogate check, not independent physical validation).
 
-- Source SHA-256 `mooring_fatigue/grid.parquet`: `284ca100231d5b49a071223f937d02301df1da19d48e7abe9f783f4e35f2247c`
-- Source SHA-256 `mooring_fatigue/manifest.yaml`: `b951ac4828ca7abc3ced05be0557f140093a5bdeb9de99790d6d16b74332e5dc`
+- Source SHA-256 `mooring_fatigue/grid.parquet`: `c05bab1a52cd591ac2aad48cc9b919278e7016560caf576df78fdf7d03e0b688`
+- Source SHA-256 `mooring_fatigue/manifest.yaml`: `4127db4b4a1cac894e9f05a20bf2c27c110a0136683e03f07bb675989e07704f`
 
 Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only provenance; complete Citation sidecars and clause-level qualification remain required.
 
@@ -53,7 +53,7 @@ Standards declared by source: DNV-OS-E301 (2018-07).
 Interpolation validation: PASS; max_rel_error = 8.353104168761017e-15 (threshold 0.1) (a surrogate check, not independent physical validation).
 
 - Source SHA-256 `synthetic_rope_mooring_fatigue/grid.parquet`: `a0f48a65f415629a023abbe8080a2dd9fa03e52adbeaff112267c926c129d4e9`
-- Source SHA-256 `synthetic_rope_mooring_fatigue/manifest.yaml`: `16b347b7c7a8a88e39fc8ccdcdc304beda95563c1b2a29487c20ce35ee8feba7`
+- Source SHA-256 `synthetic_rope_mooring_fatigue/manifest.yaml`: `9aafc4f54b1e878ebc3e8918bdf9ab7588499ec59723882c3dfb6148cd1217e7`
 
 Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only provenance; complete Citation sidecars and clause-level qualification remain required.
 
@@ -71,7 +71,7 @@ Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only prove
 
 ## Build
 
-Built from digitalmodel commit `7924088fd72abb96115c007cb377964fb54003ca` on 2026-12-22 by `scripts/hf/republish_capability_datasets.py`.
+Built from digitalmodel commit `d39e97ad6653b1f66296cd417c0136a58dbf7dbd` on 2026-12-24 by `scripts/hf/republish_capability_datasets.py`.
 
 | Table | Standard | Edition |
 |---|---|---|

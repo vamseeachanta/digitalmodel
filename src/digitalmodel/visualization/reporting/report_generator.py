@@ -388,7 +388,7 @@ if __name__ == '__main__':
     report = PlotlyReportGenerator(
         title='Sample Analysis Report',
         module_name='Example Module',
-        repository_name='workspace-hub'
+        repository_name='digitalmodel'
     )
 
     # Add summary stats
