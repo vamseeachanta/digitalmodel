@@ -275,6 +275,7 @@ paths = [
     "tests/solvers/mystran/test_missing_result_rows.py",
     "tests/solvers/mystran/test_native_run.py",
     "tests/solvers/mystran/test_result_parser.py",
+    "tests/solvers/mystran/test_scordelis_lo.py",
     "tests/solvers/mystran/test_solve_inputs.py",
     "tests/technical_safety/test_accidental_loads.py",
     "tests/technical_safety/test_blowdown_screen.py",
