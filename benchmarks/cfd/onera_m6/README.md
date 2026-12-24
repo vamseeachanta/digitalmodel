@@ -9,7 +9,7 @@ of the experiment. Cp RMS against the wind tunnel is 0.06 to 0.13 per station (m
 The upper-surface shock lies 0.05 to 0.13 chord aft of the measured position. Only two mesh
 levels were run, so no grid-convergence index can be given. Between the two levels CL changes
 +2.4 % and CD -12 %, which shows the drag is not mesh-converged. Solver wall time was about
-1 h 54 min on 12 ranks of a shared host, failed runs included. The worker agent ran every
+1 h 51 min (6,648 s) on 12 ranks of a shared host, failed runs included. The worker agent ran every
 step itself, with no manual intervention; the points under "Decisions a person still has to
 take" are left to a person.
 
@@ -45,7 +45,7 @@ Sources and reuse terms: [SOURCES.md](SOURCES.md).
 | Medium | 1,081,344 | 1,700 | **0.2670** | **-0.9 %** | **0.0207 +/- 0.0012** | **+21.9 %** | 0.0141 | 0.0054 |
 | Fine | 2,444,904 | not run | | | | | | |
 | NASA CFL3D, finest grid | 69,206,016 | | 0.2693 | reference | 0.01696 | reference | 0.0117 | 0.0053 |
-| NASA, four codes, finest grids | 60.8 M to 363 M | | 0.2693 to 0.2706 | | 0.01695 to 0.01705 | | | |
+| NASA, four solutions (three codes), finest grids | 60.8 M to 363 M | | 0.2693 to 0.2706 | | 0.01695 to 0.01705 | | | |
 | NASA CFL3D at the medium size (L3) | 1,081,344 | | 0.2660 | | 0.01735 | | 0.0118 | 0.0055 |
 
 Means are over the last 200 steps; CD shows a two-step limit cycle at maxCo 1 (half-amplitude
@@ -97,14 +97,14 @@ is not on main (issue open), so the run was not put through it.
 
 1. **Shock capturing.** The pressure-based solver smears the shocks over 0.1 to 0.2 chord,
    and the shocks sit aft of the measured positions (Figure 2). Wave and pressure drag rise
-   while CL is nearly right. At about the same size (0.96 M to 1.08 M nodes or cells) NASA's codes give CD 0.0171 to 0.0178.
+   while CL is nearly right. At about the same size (0.96 M to 1.08 M nodes or cells) NASA's codes give CD 0.0171 to 0.0177.
 2. **Not mesh-converged.** CD falls 12 % from coarse to medium. NASA's codes change much less
    between the same two sizes (Figure 1), so this discretisation has a larger error at a given h.
 3. **Two-step CD cycle.** CD alternates by +/-0.0012 at maxCo 1 (maxCo 2 diverges). The
    tip-trailing-edge cells (interpolation weight 0.005, volume ratio 0.004) are the likely seat.
 4. **Set-up differences that are small by estimate.** M 0.84 and Re 14.6 M on the root chord
    (TMR) against M 0.8395 and Re 11.72 M on the MAC in the test; conductivity from OpenFOAM's
-   Eucken relation (Pr about 0.74, TMR 0.72); SA (OpenFOAM) against SA-neg (TMR: identical in
+   modified Eucken relation (Pr about 0.69, TMR 0.72); SA (OpenFOAM) against SA-neg (TMR: identical in
    resolved flow). None of these accounts for a 20 % drag difference.
 
 Friction drag (0.0054 against 0.0053) and y+ (medium: 0.26 to 1.15, mean 0.65; coarse: 0.33 to
@@ -153,7 +153,7 @@ Times are local on 23 Dec 2026 and approximate to a few minutes; the run started
 | 28 | 15:06 | Medium (1,081,344 cells), enthalpy form: ramp to 400, second order to 1700. | 47.5 min wall on 12 ranks; no NaN. CL 0.2670, CD 0.0207 +/- 0.0012 (two-step cycle). |
 | 29 | 15:56 | Coarse enthalpy case continued 2900-3500 on 12 ranks. | CL 0.2608, CD 0.0236 +/- 0.0014. |
 | 30 | 15:58 | Fine mesh (2,444,904 cells) generated and converted but **not run**: about 85 min of solver time needed against about 35 min left of the 2.5 h budget. Two levels reported. | |
-| 31 | 16:02 | Scored both levels; plots; scorecard. | Solver wall time, all runs including failed ones: about 114 min (7,312 s summed, less 664 s counted twice for the two concurrent pairs). |
+| 31 | 16:02 | Scored both levels; plots; scorecard. | Solver wall time, all runs including failed ones: about 111 min: 7,312 s summed over all runs, less 664 s that the two concurrent pairs (steps 21 and 27) put in the sum twice, gives 6,648 s = 110.8 min. |
 
 ### Decisions a person still has to take
 
@@ -177,9 +177,11 @@ python3 -I scripts/ugrid2msh.py L2m/wing_strct.1.ugrid L2m/wing_strct.1.mapbc L2
 scripts/run_case.sh mesh  cases/L2m $PWD/L2m/wing.msh
 scripts/run_case.sh solve cases/L2m "100:0.1:1 250:0.5:1 400:1:1 1700:1:2" 12
 # 4. score and plot (needs numpy, matplotlib)
+python3 -I scripts/postprocess.py score cases/L3c 3500 coarse.json
 python3 -I scripts/postprocess.py score cases/L2m 1700 medium.json
 python3 -I scripts/postprocess.py scorecard scorecard.json coarse:456192:coarse.json medium:1081344:medium.json
 python3 -I scripts/postprocess.py plot plots "medium=cases/L2m:1700" "coarse=cases/L3c:3500"
+python3 -I scripts/postprocess.py plot-convergence plots scorecard.json
 ```
 
 Meshes (165 MB to 890 MB as text) and result trees are not committed.
@@ -191,6 +193,7 @@ Meshes (165 MB to 890 MB as text) and result trees are not committed.
 - `data/`: TMR experimental Cp and NASA SA-neg forces, unchanged ([SOURCES.md](SOURCES.md)).
 - `scorecard.json`: measured values per mesh level, reference, errors and mesh-convergence figures.
 - `cp_stations.png`: Cp at the seven stations, coarse and medium meshes against the experiment.
+- `forces_vs_h.png`: CL and CD against h for this run and NASA's SA-neg grid families.
 - Tests: `tests/benchmarks/test_onera_m6_scoring.py` pins the scoring definitions and the reference values.
 
 ## Continual improvement

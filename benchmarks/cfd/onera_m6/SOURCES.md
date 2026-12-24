@@ -19,5 +19,5 @@ URLs (June to November 2025); the NPARC page was fetched directly. A reader
 should re-download from TMR when its certificate is fixed and compare the
 SHA-256 values.
 
-No SU2 files were used: SU2 was not installed (see the install ledger in the
-pull request).
+No SU2 files were used: SU2 was not installed. The only software built for
+this case was the NASA grid generator, compiled with gfortran (GNU Fortran).

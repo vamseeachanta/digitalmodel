@@ -11,6 +11,7 @@ Usage:
     postprocess.py score <case_dir> <time> <out.json>
     postprocess.py plot <out_dir> <label=case_dir:time> [<label=case_dir:time> ...]
     postprocess.py scorecard <out.json> <name:cells:score.json> ...   (coarse -> fine)
+    postprocess.py plot-convergence <out_dir> <scorecard.json>
 
 Definitions (see README):
 - span station y = eta * b, b = 1.47601797621980 (sharp-TE semispan, root chord = 1);
@@ -238,10 +239,8 @@ def nasa_reference() -> dict:
             zones[cur] = []
         elif cur and s and not s.startswith("#") and s[0].isdigit():
             v = s.split()
-            if "CFL3D" in cur:  # columns: N h 1.000 CL CD CDp CDv CM maxmut
-                zones[cur].append((int(v[0]), float(v[3]), float(v[4]), float(v[5]), float(v[6])))
-            else:               # columns: N h h^2 CL CD CDp CDv CM maxmut
-                zones[cur].append((int(v[0]), float(v[3]), float(v[4]), float(v[5]), float(v[6])))
+            # columns: N h (h^2, or 1.000 for CFL3D) CL CD CDp CDv CM maxmut
+            zones[cur].append((int(v[0]), float(v[3]), float(v[4]), float(v[5]), float(v[6])))
     finest = {z: max(rows) for z, rows in zones.items() if rows}
     ref = finest["CFL3D"]
     cls = [r[1] for z, r in finest.items() if "FUN3D-FE" not in z]
@@ -262,8 +261,13 @@ def scorecard(levels: list[tuple[str, int, Path]]) -> dict:
     out = {"reference": {k: v for k, v in ref.items() if k != "all_levels"}, "levels": [], "targets": {
         "CL_error_pct_max": 2.0, "CD_error_pct_max": 5.0}}
     for name, cells, path in levels:
+        cells = int(cells)  # NumPy integers too; keeps the scorecard JSON-serialisable
+        if cells <= 0:
+            raise ValueError(f"{name}: cell count must be positive, got {cells}")
         r = json.loads(Path(path).read_text(encoding="utf-8"))
         c = r["coefficients"]
+        if not all(math.isfinite(c[q]) for q in ("CL", "CD")):
+            raise ValueError(f"{name}: CL or CD is not finite (CL {c['CL']}, CD {c['CD']})")
         out["levels"].append({
             "name": name, "cells": cells, "h": cells ** (-1 / 3),
             "CL": c["CL"], "CL_half_amplitude": c["CL_half_amplitude"],

@@ -6,6 +6,9 @@ The NASA TMR hcf_wing generator writes one record per line: a header
 triangles, boundary quads, one boundary tag per face, then tets, pyramids,
 prisms and hexes. Vertex order of prisms and hexes is the same as gmsh's
 (bottom face then top face); orientation is checked afterwards by checkMesh.
+Pyramids are copied in AFLR3 order, which differs from gmsh's: correct for
+the all-hex grids used here (igrid_type 5), not for the prism or pyramid
+grid types without reordering.
 
 Optionally scales coordinates (the generator uses root chord = 1).
 
