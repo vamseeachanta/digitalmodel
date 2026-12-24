@@ -16,7 +16,8 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 6 | 2026-12-24 | Update the line numbers of three `operation_envelope.py` helpers after the `plot_envelopes()` selection checks (#2768). The definitions and their relations are unchanged. |
 | 7 | 2026-12-24 | Add `barge_environmental_loads.py`, `pretension_balance.py` (#5954) and `rudder_forces.py`, which merged without inventory rows; add the `arps.py` input check `_check` and its moved line numbers (#6124); correct the stated total, which still read 12 files and 75 definitions. |
 | 8 | 2026-12-24 | Add `dp_capability_table.py` (table and CSV export of the DP capability polar, #3929). |
-| 9 | 2026-12-24 | Add `dp_capability_number.py` (DP capability numbers on a caller's environment table, intact and worst-case failure, #3832). |
+| 9 | 2026-12-24 | Add `dp_environment_loads.py` (environment loads per heading from coefficient tables for the DP capability polar, #3929). |
+| 10 | 2026-12-24 | Add `dp_capability_number.py` (DP capability numbers on a caller's environment table, intact and worst-case failure, #3832). |
 
 ## Evidence and search scope
 
@@ -76,6 +77,7 @@ source comparison. Formal registration of missing families remains open.
 | `dp_capability.py` | 9 |
 | `dp_capability_number.py` | 8 |
 | `dp_capability_table.py` | 3 |
+| `dp_environment_loads.py` | 5 |
 | `envelope_numerics.py` | 8 |
 | `failure_sequence.py` | 5 |
 | `jackup_failure_sequence.py` | 16 |
@@ -88,7 +90,7 @@ source comparison. Formal registration of missing families remains open.
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 20 direct files and 134 explicit definitions.
+Total: 21 direct files and 139 explicit definitions.
 
 ## Direct definitions
 
@@ -143,6 +145,11 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_capability_table.py` | `_ratio` | 38 | DP capability polar | helper | not mapped |
 | `dp_capability_table.py` | `polar_rows` | 47 | DP capability polar | independent | not mapped |
 | `dp_capability_table.py` | `write_polar_csv` | 97 | DP capability polar | wrapper | not mapped |
+| `dp_environment_loads.py` | `coefficient_load` | 32 | DP capability polar | independent | not mapped |
+| `dp_environment_loads.py` | `coefficient_load.load` | 54 | DP capability polar | helper | not mapped |
+| `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |
+| `dp_environment_loads.py` | `combined_load.load` | 68 | DP capability polar | helper | not mapped |
+| `dp_environment_loads.py` | `environment_loads` | 77 | DP capability polar | wrapper | not mapped |
 | `envelope_numerics.py` | `positive` | 10 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `finite_grid` | 15 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `validate_operation` | 24 | envelope validation and quadrature | helper | not mapped |

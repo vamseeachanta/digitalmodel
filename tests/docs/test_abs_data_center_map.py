@@ -279,3 +279,26 @@ def test_row_problems_catch_unmapped_and_missing_fields(tmp_path):
     assert any("values: []" in p for p in _row_problems({**unset, "values": 0}, tmp_path))
     assert any("values: []" in p for p in _row_problems({**unset, "kind": "requirement"}, tmp_path))
     assert any("repo path" in p for p in _row_problems({**base, "module": "/etc/passwd"}, tmp_path))
+
+
+def test_records_module_matches_note_table(mapping):
+    # Follow-up to #6686: the note table and the records file must name the
+    # same module for each row (the records still said null for R01 to R16).
+    rec, note = mapping
+    table = {}
+    for m in re.finditer(r"^\| (R\d\d|N\d\d) \|(.*)$", note, flags=re.M):
+        cells = [c.strip() for c in m.group(2).split("|")]
+        paths = re.findall(r"`([^`]+\.py)`", cells[4])
+        table[m.group(1)] = paths[0] if paths else None
+    records = {r["id"]: r["module"] for r in rec["rows"]}
+    expected = {k: (f"src/digitalmodel/{v}" if v else None) for k, v in table.items()}
+    assert records == expected
+
+
+def test_r08_takeover_row_excludes_jetty_moored_barge(mapping):
+    rec, note = mapping
+    row = next(r for r in rec["rows"] if r["id"] == "R08")
+    assert "2/17" in row["clause"].split(", ")
+    assert "not under 2/21" in row["topic"]
+    line = next(ln for ln in note.splitlines() if ln.startswith("| R08 |"))
+    assert "not under 2/21" in line
