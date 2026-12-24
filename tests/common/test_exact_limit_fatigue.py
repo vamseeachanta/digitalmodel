@@ -51,6 +51,8 @@ class _Atlas:
         self.value = value
         self.provenance = {}
         self.atlas_id = "synthetic"
+        # A validated atlas: the limit under test is the verdict, not missing evidence (#5744).
+        self.validation_unavailable_reason = None
 
     def predict(self, point):
         return SimpleNamespace(in_range=True, value=self.value, reason="")

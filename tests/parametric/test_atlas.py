@@ -240,7 +240,31 @@ def test_fatigue_bins_handler_shared_by_both_ropes(tmp_path):
     })
     assert result["in_range"] is True
     assert result["response"] == "fatigue_life_years"
-    assert result["value"] > 0.0
+    # Hand result (#2744 item 6): D = 6e5 / (0.259 x 0.05^-13.46) + 2.5e5 / (0.259 x 0.1^-13.46)
+    # = 3.34759363e-8 (3.3476e-8 to five significant figures); life = 25 / D = 7.468e8 yr;
+    # dff margin = life / (25 x 60) = 4.979e5.
+    assert result["total_damage"] == pytest.approx(3.34759363e-8, rel=1e-8)
+    assert result["value"] == pytest.approx(7.468e8, rel=1e-3)
+    assert result["dff_margin"] == pytest.approx(4.979e5, rel=1e-3)
+    assert result["screening_status"] == "pass"
+
+
+def test_synthetic_rope_query_is_scoped_to_fatigue(tmp_path):
+    # #2744 item 5: the atlas sums T-N damage only; creep and compression are not evaluated,
+    # and the result must say so beside its screening_status.
+    from digitalmodel.parametric.build import build_atlas_from_registry
+    from digitalmodel.parametric.query import _HANDLERS
+
+    atlas = build_atlas_from_registry("synthetic-rope-mooring-fatigue", atlas_root=tmp_path)
+    result = _HANDLERS["synthetic_rope_mooring_fatigue"](atlas, {
+        "MBL_kN": 18000.0, "dff": 60.0, "design_life_years": 25.0,
+        "tension_range_bins": [{"tension_range_kN": 900.0, "n_cycles": 600000}],
+    })
+    assert result["screening_scope"] == "fatigue only"
+    assert result["mechanisms_evaluated"] == ["fatigue"]
+    assert result["mechanisms_not_evaluated"] == {
+        "creep": "NOT_EVALUATED", "compression": "NOT_EVALUATED"}
+    assert "Creep rupture and minimum tension are not evaluated" in result["disclaimer"]
 
 
 def test_spectral_annual_damage_handler(tmp_path):

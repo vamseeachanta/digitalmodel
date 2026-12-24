@@ -1,11 +1,9 @@
 # Fatigue and corrosion protection benchmark (fatigue-cp)
 
-**185 of 188 cases pass.** The 3 failures are 2 confirmed discrepancies, each with an open issue (label `benchmark-gap`):
+**187 of 188 cases pass.** The 1 failure is a confirmed discrepancy with an open issue (label `benchmark-gap`):
 
 | Case | Expected | Computed | Issue |
 |---|---|---|---|
-| `fat-env-temperature-derating-dnv-200c` | 0.93492 (DNV-RP-C203 Sec. 1.2.2) | 0.930 | [#5787](https://github.com/vamseeachanta/digitalmodel/issues/5787) |
-| `fat-env-temperature-derating-dnv-300c` | 0.84242 | 0.860 (unconservative) | #5787 |
 | `corr-norsok-m506-20c-1bar-ph4-6` | 4.79 mm/y (NORSOK M-506 K_t table) | 0.826 mm/y (unconservative) | [#5789](https://github.com/vamseeachanta/digitalmodel/issues/5789) |
 
 ```sh

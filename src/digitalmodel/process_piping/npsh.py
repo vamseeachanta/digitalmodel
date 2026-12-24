@@ -1,4 +1,4 @@
-"""Pump suction screen: net positive suction head available (NPSHa) and margin.
+"""Pump suction screen (NPSHa and margin) and total dynamic head (TDH).
 
 SI units. Steady energy balance from the suction liquid surface to the pump
 suction datum (impeller eye centreline):
@@ -20,8 +20,9 @@ checks.
 """
 
 from dataclasses import dataclass
+from fractions import Fraction
 
-from ._basis import nonnegative, positive
+from ._basis import is_real, nonnegative, positive
 
 GRAVITY_M_S2 = 9.80665
 
@@ -85,7 +86,9 @@ def check_suction(
     """NPSHa against NPSHr x required_ratio; each head term reported apart.
 
     required_ratio >= 1 and its basis are required. Acceptable only when
-    NPSHa >= required_ratio x NPSHr. A negative NPSHa is reported, not hidden.
+    NPSHa >= required_ratio x NPSHr, compared exactly on the float values (no
+    rounding of the ratio or the product can pass a head below the limit).
+    margin_ratio is for reporting only. A negative NPSHa is reported, not hidden.
     """
     positive(npshr_m=npshr_m, required_ratio=required_ratio)
     if required_ratio < 1:
@@ -115,14 +118,82 @@ def check_suction(
         margin_ratio=ratio,
         required_ratio=required_ratio,
         required_ratio_basis=required_ratio_basis,
-        acceptable=ratio >= required_ratio,
+        acceptable=Fraction(npsha) >= Fraction(required_ratio) * Fraction(npshr_m),
         notes=tuple(notes),
     )
 
 
 def _finite(**values: float) -> None:
     for name, value in values.items():
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if not is_real(value):
             raise ValueError(f"{name} must be a finite number")
         if value != value or value in (float("inf"), float("-inf")):
             raise ValueError(f"{name} must be a finite number")
+
+
+@dataclass(frozen=True)
+class PumpHead:
+    pressure_head_m: float
+    static_head_m: float
+    velocity_head_m: float
+    loss_head_m: float
+    tdh_m: float
+    notes: tuple[str, ...]
+
+
+def total_dynamic_head(
+    *,
+    source_pressure_pa: float,
+    destination_pressure_pa: float,
+    density_kg_m3: float,
+    source_elevation_m: float,
+    destination_elevation_m: float,
+    suction_loss_m: float,
+    discharge_loss_m: float,
+    source_velocity_m_s: float = 0.0,
+    destination_velocity_m_s: float = 0.0,
+) -> PumpHead:
+    """Pump total dynamic head (TDH) in metres of liquid, steady energy balance.
+
+        TDH = (p_dest - p_src) / (rho g) + (z_dest - z_src)
+              + (v_dest^2 - v_src^2) / (2 g) + h_suction + h_discharge
+
+    Taken from the source liquid surface to the destination point. Both
+    pressures are on the same basis (both absolute or both gauge). Elevations
+    share one datum. Losses are the friction plus minor losses at the duty flow,
+    for example from water_pipelines.rising_main.darcy_weisbach_head_loss.
+    Velocities default to zero (large vessels). A negative TDH is reported:
+    the flow then runs by gravity and pressure without a pump.
+    """
+    _finite(
+        source_pressure_pa=source_pressure_pa,
+        destination_pressure_pa=destination_pressure_pa,
+        source_elevation_m=source_elevation_m,
+        destination_elevation_m=destination_elevation_m,
+    )
+    positive(density_kg_m3=density_kg_m3)
+    nonnegative(
+        suction_loss_m=suction_loss_m,
+        discharge_loss_m=discharge_loss_m,
+        source_velocity_m_s=source_velocity_m_s,
+        destination_velocity_m_s=destination_velocity_m_s,
+    )
+    rho_g = float(density_kg_m3) * GRAVITY_M_S2
+    pressure = (float(destination_pressure_pa) - float(source_pressure_pa)) / rho_g
+    static = float(destination_elevation_m) - float(source_elevation_m)
+    velocity = (
+        float(destination_velocity_m_s) ** 2 - float(source_velocity_m_s) ** 2
+    ) / (2.0 * GRAVITY_M_S2)
+    loss = float(suction_loss_m) + float(discharge_loss_m)
+    tdh = pressure + static + velocity + loss
+    notes = ["Pressures must share one basis (both absolute or both gauge)."]
+    if tdh <= 0:
+        notes.append("TDH is not positive: the flow runs by gravity and pressure alone.")
+    return PumpHead(
+        pressure_head_m=pressure,
+        static_head_m=static,
+        velocity_head_m=velocity,
+        loss_head_m=loss,
+        tdh_m=tdh,
+        notes=tuple(notes),
+    )

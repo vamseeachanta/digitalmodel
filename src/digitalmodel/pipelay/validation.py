@@ -39,6 +39,24 @@ def finite_number(value, key, lower=0.0, upper=math.inf, inclusive=False):
     return number
 
 
+def validate_outputs(outputs):
+    """Check the output destination before any calculation or file creation (#2763).
+
+    ``summary_json`` shall be a bare ``.json`` file name: a separator, ``..`` or an
+    absolute path would place the summary outside ``directory``. ``directory`` shall
+    be non-empty text; a relative directory resolves against the config folder.
+    """
+    check_keys(outputs, OUTPUT_DEFAULTS, 'outputs')
+    directory = outputs.get('directory', OUTPUT_DEFAULTS['directory'])
+    if not isinstance(directory, str) or not directory.strip():
+        raise ValueError('outputs.directory must be a non-empty path string')
+    name = outputs.get('summary_json', OUTPUT_DEFAULTS['summary_json'])
+    if (not isinstance(name, str) or name in ('.json', '..') or '/' in name or '\\' in name
+            or not name.lower().endswith('.json') or name != name.strip()):
+        raise ValueError('outputs.summary_json must be a bare .json file name inside outputs.directory')
+    return outputs
+
+
 def validate_settings(settings, method):
     """Reject unknown fields before missing-field checks; return applied defaults."""
     check_keys(settings, {'method', 'case', 'pipe', 'config', 'operability', 'outputs', 'vessel_motion'}, 'pipelay')
@@ -53,6 +71,9 @@ def validate_settings(settings, method):
     check_keys(settings.get('operability', {}), LayOperability.model_fields, 'operability')
     require(config, required, 'config')
     require(pipe_cfg, PIPE_REQUIRED, 'pipe')
+    # PyYAML loads 207.0e9 (no exponent sign) as text; the model refuses text (#6583).
+    pipe_cfg = {k: finite_number(v, f'pipe.{k}', lower=-math.inf) if isinstance(v, str) else v
+                for k, v in pipe_cfg.items()}
     config = {**defaults, **config}
     for key, value in config.items():
         upper = {'allowable_sagbend_strain': 0.01, 'allowable_reeling_strain': 0.05,
