@@ -34,7 +34,9 @@ Invariants on every cell and grid line (the owner's three, plus bookkeeping):
    (su, phi, c') rises;
 2. capacity does not rise as the horizontal load (h) or the moment (e) rises;
 3. utilisation V / capacity does not fall as the load rises (V axis);
-4. capacity does not fall as the embedment D rises (an extra physical check);
+4. capacity does not fall as the embedment D rises (an extra physical check;
+   it breaks just above D = B', where Brinch Hansen's k falls from 1 to
+   arctan(D/B'), see :func:`known_cause`);
 5. sliding resistance does not fall as the footprint or the strength rises;
 6. capacity, q_ult and sliding resistance are finite and not negative except
    where the base overturns (|e| >= B/2 across B or |e| >= L/2 along L, so
@@ -45,7 +47,10 @@ Invariants on every cell and grid line (the owner's three, plus bookkeeping):
 from __future__ import annotations
 
 import math
+import numbers
 from typing import Mapping, Optional, Sequence
+
+import numpy as np
 
 from digitalmodel.geotechnical.mudmat import mudmat_bearing_capacity
 from digitalmodel.lookup.invariants import Monotone, RowRule
@@ -145,11 +150,28 @@ _OUTPUTS_NAN = {
 }
 
 
-def _f(x) -> float:
-    """Plain float of an axis or fixed value (NumPy scalars included; bool refused)."""
-    if isinstance(x, bool) or type(x).__name__ == "bool_":
-        raise TypeError(f"expected a number, got {x!r}")
+def _real(x, name: str = "value") -> float:
+    """Plain float of a real number; anything else is refused with TypeError.
+
+    Accepted: ``int``, ``float`` and the NumPy integer and floating scalars, and a
+    0-d NumPy array holding one of these. Refused: ``bool`` and ``np.bool_`` (also
+    wrapped in a 0-d array), arrays with one or more dimensions, object arrays,
+    complex numbers, ``np.timedelta64`` and ``np.datetime64``, strings, ``Decimal``
+    and ``None``. A non-finite value is passed on (the callers refuse it).
+    """
+    if isinstance(x, np.ndarray):
+        if x.ndim != 0 or x.dtype == object:
+            raise TypeError(f"{name} must be a real number, got an array {x!r}")
+        x = x.item()  # 0-d: the Python scalar inside
+    if (isinstance(x, (bool, np.bool_, np.timedelta64, np.datetime64))
+            or not isinstance(x, numbers.Real)):
+        raise TypeError(f"{name} must be a real number, got {x!r}")
     return float(x)
+
+
+def _f(x) -> float:
+    """Plain float of an axis or fixed value (see :func:`_real`)."""
+    return _real(x)
 
 
 def cell(
@@ -221,8 +243,8 @@ def cell(
         "bearing_ok": vcap > 0 and V <= vcap,
         "slides": slides,
         "overturns": False,
-        # D >= B': the depth-factor rule changes here (the module holds k at 1;
-        # Brinch Hansen uses arctan(D/B'), see #6073).
+        # D >= B': the depth-factor rule changes here. Since #6073 the module
+        # uses k = arctan(D/B') above D/B' = 1 (Brinch Hansen); before, k was 1.
         "deep_embedment": D >= min(res.effective_width_m, res.effective_length_m),
         # A drained inclination factor reached its floor of zero.
         "inclination_floor": (not slides) and min(i.values()) == 0.0,
@@ -250,7 +272,7 @@ def build_table(
     Refinement inserts midpoints where neighbouring log10(capacity) differ by
     more than ``log_tol`` (0.15 is a factor of 1.41) or a flag flips: the
     pass/fail boundary (V = capacity), sliding, overturning, the depth-factor
-    cap at D = B' and the floor of a drained inclination factor.
+    change at D = B' and the floor of a drained inclination factor.
     """
     if name not in SPECS:
         raise ValueError(f"name must be one of {TABLES}, got {name!r}")
@@ -310,6 +332,11 @@ def invariants(name: str) -> list:
     return out
 
 
+def _hansen_k(ratio: float) -> float:
+    """Brinch Hansen's depth-factor k at D/B' = ``ratio`` (as on main since #6073)."""
+    return ratio if ratio <= 1.0 else math.atan(ratio)
+
+
 def known_cause(table: Table, violation) -> Optional[str]:
     """The known cause of an invariant break, or None if it is not explained.
 
@@ -318,7 +345,24 @@ def known_cause(table: Table, violation) -> Optional[str]:
     and ic with c', and above 0 the drained forms, whose limits as phi -> 0
     differ (for example ic tends to 1 - 0.486 H/(A' c') rather than
     0.5 + 0.5 sqrt(1 - H/(A' c'))).
+
+    ``hansen_k_step``: a capacity pair along D with D/B' <= 1 at the lower depth
+    and D/B' > 1 at the upper one, where k = arctan(D/B') at the upper depth is
+    below k = D/B' at the lower one. Brinch Hansen's k is D/B' up to D/B' = 1
+    and arctan(D/B') above, so k falls from 1 to pi/4 just above D = B' and
+    stays below 1 until D/B' = tan(1) = 1.557 (#6027, #6073). B' is the
+    smaller effective dimension, as in the module. The test on k keeps the
+    cause from covering a drop where the depth factor did not fall.
     """
+    if violation.invariant == "capacity non-decreasing in D":
+        lo, hi = violation.cells
+        row_lo = table[table.index[table.key(lo)]]
+        row_hi = table[table.index[table.key(hi)]]
+        r_lo = float(lo["D"]) / min(row_lo["b_eff_m"], row_lo["l_eff_m"])
+        r_hi = float(hi["D"]) / min(row_hi["b_eff_m"], row_hi["l_eff_m"])
+        if r_lo <= 1.0 < r_hi and _hansen_k(r_hi) < _hansen_k(r_lo):
+            return "hansen_k_step"
+        return None
     if violation.invariant != "capacity non-decreasing in phi":
         return None
     lo = violation.cells[0]
@@ -332,15 +376,15 @@ def lookup_capacity(table: Table, outputs: Optional[Sequence[str]] = None,
                     **point: float) -> LookupResult:
     """:func:`digitalmodel.lookup.lookup` that refuses a bad point.
 
-    Refused: a missing swept input, a non-finite value, a key that is neither a
+    Refused: a missing swept input, a value that is not a real number (see
+    :func:`_real`: Booleans, also wrapped in a 0-d array, arrays, complex numbers,
+    time deltas, strings and ``Decimal``), a non-finite value, a key that is neither a
     swept input nor a fixed input of the table, and a fixed input given with a
     value other than the table's (for example ``h=0.2`` in ``clay_footprint``,
     which holds h at 0). A fixed input equal to the table's value is accepted.
     """
     def _num(a, x):
-        if isinstance(x, bool) or type(x).__name__ == "bool_":
-            raise TypeError(f"{a} must be a number, got {x!r}")
-        v = float(x)
+        v = _real(x, a)
         if not math.isfinite(v):
             raise ValueError(f"{a} must be finite, got {x!r}")
         return v

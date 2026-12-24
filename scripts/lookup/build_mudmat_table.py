@@ -149,11 +149,33 @@ def _breaks(table, report):
     return dict(out), (drops[0] if drops else None)
 
 
-def _deckhand(tables_rows):
+def _k_held() -> bool:
+    """True if the module still holds Hansen's k at 1 for D/B' > 1 (before #6073)."""
+    from digitalmodel.geotechnical import mudmat
+
+    return mudmat._depth_factors(0.0, 2.0, 1.0, 2 + math.pi)["dc"] == 1.4
+
+
+def _deckhand(tables_rows, k_held=None):
+    """Compare the recorded tool outputs with the table, as the test does.
+
+    The tool outputs were recorded while the tool held k = 1 for D/B' > 1. Once
+    the module uses k = arctan(D/B') there (#6073), a cell with D >= B' is not
+    compared, and is listed under ``skipped`` with the reason.
+    """
+    if k_held is None:
+        k_held = _k_held()
     doc = json.loads(DECKHAND.read_text(encoding="utf-8"))
-    out, worst = [], 0.0
+    out, skipped, worst = [], [], 0.0
     for c in doc["cells"]:
         row = tables_rows[(c["table"], tuple(sorted(c["inputs"].items())))]
+        if row["deep_embedment"] and not k_held:
+            skipped.append({"table": c["table"], "inputs": c["inputs"],
+                            "tool_vcap_kn": c["vertical_capacity_kn"],
+                            "table_vcap_kn": row["vcap_kn"],
+                            "reason": "D >= B': module uses k = arctan(D/B') (#6073), "
+                                      "the recorded tool output holds k = 1"})
+            continue
         rel = 0.0
         for col, key in DECKHAND_PAIRS.items():
             t, v = row[col], c[key]
@@ -166,7 +188,8 @@ def _deckhand(tables_rows):
                     "tool_vcap_kn": c["vertical_capacity_kn"], "table_vcap_kn": row["vcap_kn"],
                     "max_rel_diff": rel, "tool_governing": c["governing_check"],
                     "table_slides": row["slides"], "table_deep_embedment": row["deep_embedment"]})
-    return {"source": doc["note"], "cells": out, "max_rel_diff": worst}
+    return {"source": doc["note"], "k_held_at_1": k_held, "cells": out, "skipped": skipped,
+            "max_rel_diff": worst}
 
 
 def _hand(tables_rows):

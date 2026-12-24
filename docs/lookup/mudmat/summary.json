@@ -6,11 +6,11 @@
  },
  "cells_refined_total": 888920,
  "cells_base_total": 481896,
- "violations_total": 816,
+ "violations_total": 1599,
  "violations_unexplained": 0,
  "build_seconds": {
-  "base": 8.254534199892078,
-  "refined": 45.60130799992476
+  "base": 23.505806919187307,
+  "refined": 98.18997513130307
  },
  "tables": {
   "clay_footprint": {
@@ -87,20 +87,38 @@
      "sliding non-decreasing in L_B": 0,
      "capacity non-decreasing in su": 0,
      "sliding non-decreasing in su": 0,
-     "capacity non-decreasing in D": 0
+     "capacity non-decreasing in D": 783
     },
-    "violations_by_cause": {},
-    "largest_drop": null,
+    "violations_by_cause": {
+     "capacity non-decreasing in D | hansen_k_step": 783
+    },
+    "largest_drop": {
+     "fraction": 0.012692546664413107,
+     "cells": [
+      {
+       "su": 1000.0,
+       "D": 0.25,
+       "B": 0.25,
+       "L_B": 1.0
+      },
+      {
+       "su": 1000.0,
+       "D": 0.3535533905932738,
+       "B": 0.25,
+       "L_B": 1.0
+      }
+     ]
+    },
     "unexplained": 0,
-    "violating_cells": 0,
+    "violating_cells": 1566,
     "file_bytes": {
-     "csv": 16367681,
-     "meta": 2097,
-     "parquet": 2100576
+     "csv": 16663807,
+     "meta": 1959,
+     "parquet": 2292144
     }
    },
    "flag_counts": {
-    "bearing_ok": 34372,
+    "bearing_ok": 34551,
     "slides": 0,
     "overturns": 0,
     "deep_embedment": 22680,
@@ -108,14 +126,14 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 75.27420000405982,
-    "direct_call_us": 9.143200004473329,
-    "trusted_points": 785,
-    "rel_error_median": 0.028691314413141166,
+    "lookup_us": 116.08532350510359,
+    "direct_call_us": 20.96777781844139,
+    "trusted_points": 781,
+    "rel_error_median": 0.027612056157482346,
     "rel_error_p99": 0.11946052262274341,
     "rel_error_max": 0.12451902220110027,
-    "flag_boundary_points": 215,
-    "rel_error_max_at_flag_boundary": 0.053215019389441405,
+    "flag_boundary_points": 219,
+    "rel_error_max_at_flag_boundary": 0.07795175070549923,
     "points_without_capacity": 0
    }
   },
@@ -216,8 +234,8 @@
     "unexplained": 0,
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 41102535,
-     "meta": 1655,
+     "csv": 41102455,
+     "meta": 1532,
      "parquet": 3002817
     }
    },
@@ -230,8 +248,8 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 311.80379999568686,
-    "direct_call_us": 8.071399992331862,
+    "lookup_us": 462.36006543040276,
+    "direct_call_us": 20.717511884868145,
     "trusted_points": 135,
     "rel_error_median": 0.024592531225253653,
     "rel_error_p99": 0.0711939253144931,
@@ -338,8 +356,8 @@
     "unexplained": 0,
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 43064915,
-     "meta": 1654,
+     "csv": 43064709,
+     "meta": 1532,
      "parquet": 3475031
     }
    },
@@ -352,8 +370,8 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 315.0694000069052,
-    "direct_call_us": 9.309999994002283,
+    "lookup_us": 481.66265804320574,
+    "direct_call_us": 20.78239433467388,
     "trusted_points": 189,
     "rel_error_median": 0.020238526948096764,
     "rel_error_p99": 0.06451032697130044,
@@ -445,13 +463,13 @@
     "unexplained": 0,
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 21683324,
-     "meta": 2028,
-     "parquet": 2450287
+     "csv": 21680431,
+     "meta": 1884,
+     "parquet": 2474034
     }
    },
    "flag_counts": {
-    "bearing_ok": 37572,
+    "bearing_ok": 37693,
     "slides": 0,
     "overturns": 0,
     "deep_embedment": 21840,
@@ -459,14 +477,14 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 78.00020003924146,
-    "direct_call_us": 10.442899947520345,
-    "trusted_points": 780,
-    "rel_error_median": 0.037125687807479414,
+    "lookup_us": 121.45571503788233,
+    "direct_call_us": 25.468860752880573,
+    "trusted_points": 782,
+    "rel_error_median": 0.03649784623090735,
     "rel_error_p99": 0.14157549664412133,
     "rel_error_max": 0.17137572969950532,
-    "flag_boundary_points": 220,
-    "rel_error_max_at_flag_boundary": 0.09206201948488085,
+    "flag_boundary_points": 218,
+    "rel_error_max_at_flag_boundary": 0.10379026930975303,
     "points_without_capacity": 0
    }
   },
@@ -568,8 +586,8 @@
     "unexplained": 0,
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 56241446,
-     "meta": 1614,
+     "csv": 56241056,
+     "meta": 1488,
      "parquet": 1853608
     }
    },
@@ -582,8 +600,8 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 279.2998000513762,
-    "direct_call_us": 8.915199956391007,
+    "lookup_us": 465.2722319588065,
+    "direct_call_us": 23.972432129085064,
     "trusted_points": 81,
     "rel_error_median": 0.10998224343723847,
     "rel_error_p99": 0.2897998225602959,
@@ -691,8 +709,8 @@
     "unexplained": 0,
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 60935006,
-     "meta": 1613,
+     "csv": 60933883,
+     "meta": 1488,
      "parquet": 2251873
     }
    },
@@ -705,8 +723,8 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 307.1468999842182,
-    "direct_call_us": 10.350299999117851,
+    "lookup_us": 415.9863134846091,
+    "direct_call_us": 24.507896974682808,
     "trusted_points": 126,
     "rel_error_median": 0.08102030181702201,
     "rel_error_p99": 0.23180202515657228,
@@ -826,8 +844,8 @@
     "unexplained": 0,
     "violating_cells": 1632,
     "file_bytes": {
-     "csv": 22505844,
-     "meta": 1833,
+     "csv": 22505848,
+     "meta": 1700,
      "parquet": 2935536
     }
    },
@@ -840,8 +858,8 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 130.57660002959892,
-    "direct_call_us": 10.953999997582287,
+    "lookup_us": 214.0499223023653,
+    "direct_call_us": 25.54926835000515,
     "trusted_points": 270,
     "rel_error_median": 0.16505884360775958,
     "rel_error_p99": 0.9879789546839413,
@@ -854,6 +872,7 @@
  },
  "deckhand": {
   "source": "Outputs of the Deckhand MCP tool mudmat_bearing_capacity (server commit c6f946f914a353106bfc9ce883aae396c6fa74b7), captured 23 Dec 2026 at table nodes by a POST to the public endpoint.",
+  "k_held_at_1": false,
   "cells": [
    {
     "table": "clay_footprint",
@@ -899,21 +918,6 @@
     "tool_governing": "bearing",
     "table_slides": false,
     "table_deep_embedment": false
-   },
-   {
-    "table": "clay_footprint",
-    "inputs": {
-     "B": 1.0,
-     "L_B": 3.0,
-     "D": 2.0,
-     "su": 50.0
-    },
-    "tool_vcap_kn": 1187.7167544041135,
-    "table_vcap_kn": 1187.7167544041135,
-    "max_rel_diff": 0.0,
-    "tool_governing": "bearing",
-    "table_slides": false,
-    "table_deep_embedment": true
    },
    {
     "table": "clay_loads_B",
@@ -980,21 +984,6 @@
     "tool_governing": "bearing",
     "table_slides": false,
     "table_deep_embedment": false
-   },
-   {
-    "table": "sand_footprint",
-    "inputs": {
-     "B": 10.0,
-     "L_B": 5.0,
-     "D": 20.0,
-     "phi": 45.0
-    },
-    "tool_vcap_kn": 23580391.492697623,
-    "table_vcap_kn": 23580391.49269762,
-    "max_rel_diff": 1.895269253967044e-16,
-    "tool_governing": "bearing",
-    "table_slides": false,
-    "table_deep_embedment": true
    },
    {
     "table": "sand_footprint",
@@ -1076,6 +1065,32 @@
     "tool_governing": "bearing",
     "table_slides": false,
     "table_deep_embedment": false
+   }
+  ],
+  "skipped": [
+   {
+    "table": "clay_footprint",
+    "inputs": {
+     "B": 1.0,
+     "L_B": 3.0,
+     "D": 2.0,
+     "su": 50.0
+    },
+    "tool_vcap_kn": 1187.7167544041135,
+    "table_vcap_kn": 1222.9753182602199,
+    "reason": "D >= B': module uses k = arctan(D/B') (#6073), the recorded tool output holds k = 1"
+   },
+   {
+    "table": "sand_footprint",
+    "inputs": {
+     "B": 10.0,
+     "L_B": 5.0,
+     "D": 20.0,
+     "phi": 45.0
+    },
+    "tool_vcap_kn": 23580391.492697623,
+    "table_vcap_kn": 23877930.958033957,
+    "reason": "D >= B': module uses k = arctan(D/B') (#6073), the recorded tool output holds k = 1"
    }
   ],
   "max_rel_diff": 4.621556573788586e-16
@@ -1197,6 +1212,6 @@
  ],
  "chart": {
   "path": "mudmat_breaks_and_loads.png",
-  "bytes": 82203
+  "bytes": 82218
  }
 }

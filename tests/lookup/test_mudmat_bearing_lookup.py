@@ -4,9 +4,10 @@ Small grids run in well under a second each. The hand-calculated cells are
 worked in docs/lookup/mudmat/README.md. The Deckhand cells are outputs of the
 MCP tool ``mudmat_bearing_capacity`` recorded in data/mudmat_deckhand_cells.json.
 
-The only invariant break on main is the drained phi' = 0 branch (#6300). The
-tests check that every break has that known cause, not that it exists, so they
-stay green when the module is fixed.
+Two invariant breaks have known causes on main: the drained phi' = 0 branch
+(#6300) and the step in Brinch Hansen's depth factor k just above D = B'
+(#6027, #6073). The tests check that every break has a known cause, not that
+it exists, so they stay green when the module changes.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ SUMMARY = Path(__file__).resolve().parents[2] / "docs" / "lookup" / "mudmat" / "
 SMALL = {
     "B": [0.5, 1.0, 5.0, 20.0],
     "L_B": [1.0, 2.0, 4.0],
-    "D": [0.0, 0.5, 2.0, 10.0],
+    "D": [0.0, 0.5, 0.6, 2.0, 10.0],  # 0.6 on B 0.5: D/B' 1.2, inside (1, tan 1)
     "su": [1.0, 20.0, 200.0],
     "phi": [0.0, 0.1, 1.0, 20.0, 35.0, 45.0],
     "c": [1.0, 20.0],
@@ -65,8 +66,53 @@ def test_every_invariant_break_has_a_known_cause(small, name):
     unexplained = [(v.invariant, v.cells, v.detail) for v in report.violations
                    if mb.known_cause(table, v) is None]
     assert not unexplained, unexplained[:5]
-    if name != "cphi_loads":
-        assert report.ok, [(v.invariant, v.cells) for v in report.violations[:5]]
+    allowed = {"cphi_loads": {"drained_phi_zero_branch"}}.get(name, {"hansen_k_step"})
+    causes = {mb.known_cause(table, v) for v in report.violations}
+    assert causes <= allowed, (name, causes)
+
+
+def _k_held():
+    return mudmat._depth_factors(0.0, 2.0, 1.0, 2 + math.pi)["dc"] == 1.4
+
+
+def test_hansen_k_step_is_classified_while_main_has_it(small):
+    # Clay, su 200, B 1, L 2, V 1,000 kN: capacity at D = B' = 1 is above the
+    # capacity one ulp deeper (dc 1.4 -> 1 + 0.4 pi/4 = 1.314).
+    at = mb.cell(condition="undrained", B=1, L_B=2, D=1.0, V=1000, h=0, e=0, su=200)
+    above = mb.cell(condition="undrained", B=1, L_B=2, D=math.nextafter(1.0, 2.0), V=1000,
+                    h=0, e=0, su=200)
+    assert at["dc"] == pytest.approx(1.4, rel=1e-15)
+    if _k_held():
+        pytest.skip("module holds k at 1 above D = B' (before #6073)")
+    assert above["dc"] == pytest.approx(1 + 0.4 * math.pi / 4, rel=1e-12)
+    assert above["vcap_kn"] < at["vcap_kn"]
+    table = small["clay_footprint"]
+    report = check(table, mb.invariants("clay_footprint"))
+    d_breaks = [v for v in report.violations if v.invariant == "capacity non-decreasing in D"]
+    assert d_breaks, "the SMALL grid must hold a pair across D = B'"
+    for v in d_breaks:
+        assert mb.known_cause(table, v) == "hansen_k_step"
+        lo, hi = v.cells
+        assert lo["D"] / lo["B"] <= 1.0 < hi["D"] / hi["B"] < math.tan(1.0)
+
+
+def test_hansen_k_step_rejects_a_drop_where_k_did_not_fall(small):
+    from digitalmodel.lookup.invariants import Violation
+
+    t = small["clay_footprint"]
+    base = {"su": 20.0, "B": 1.0, "L_B": 2.0}
+    inv = "capacity non-decreasing in D"
+    # D/B' 0.5 -> 2.0: k 0.5 -> arctan 2 = 1.107, so k rose.
+    assert mb.known_cause(t, Violation(inv, [{**base, "D": 0.5}, {**base, "D": 2.0}], "")) is None
+    # Both sides at or below D/B' = 1: no step.
+    assert mb.known_cause(t, Violation(inv, [{**base, "D": 0.0}, {**base, "D": 0.5}], "")) is None
+    # B 0.5: D/B' 1.0 -> 1.2, k 1 -> arctan 1.2 = 0.876, the step.
+    b5 = {**base, "B": 0.5}
+    assert mb.known_cause(t, Violation(inv, [{**b5, "D": 0.5}, {**b5, "D": 0.6}], "")) == (
+        "hansen_k_step")
+    # Same pair under another invariant: not this cause.
+    assert mb.known_cause(t, Violation("capacity non-decreasing in B",
+                                       [{**b5, "D": 0.5}, {**b5, "D": 0.6}], "")) is None
 
 
 def test_phi_zero_break_is_classified_while_main_has_it(small):
@@ -139,7 +185,7 @@ def test_overturning_cell_is_nan_and_flagged():
 def test_deckhand_tool_matches_the_table():
     doc = json.loads(DATA.read_text(encoding="utf-8"))
     assert len(doc["cells"]) == 14
-    k_held = mudmat._depth_factors(0.0, 2.0, 1.0, 2 + math.pi)["dc"] == 1.4
+    k_held = _k_held()
     pairs = {"vcap_kn": "vertical_capacity_kn", "sliding_kn": "sliding_capacity_kn",
              "q_ult_kpa": "ultimate_bearing_pressure_kpa", "b_eff_m": "effective_width_m",
              "l_eff_m": "effective_length_m"}
@@ -305,12 +351,39 @@ def test_lookup_refuses_a_fixed_input_with_another_value():
     assert ok.values["vcap_kn"] == direct["vcap_kn"] and ok.trusted
 
 
-@pytest.mark.parametrize("bad", [True, np.bool_(True)])
-def test_boolean_inputs_are_refused(small, bad):
+NOT_REAL = [True, np.bool_(True), np.array(True), np.array([True]),
+            np.array(True, dtype=object), np.array(False), np.array([2.0]),
+            np.array(2.0, dtype=object), np.complex128(2 + 3j), complex(2, 0),
+            np.timedelta64(2), np.datetime64("2026-01-01"), "2", None]
+
+
+@pytest.mark.parametrize("bad", NOT_REAL, ids=repr)
+def test_inputs_that_are_not_real_numbers_are_refused(small, bad):
+    from decimal import Decimal
+
     with pytest.raises(TypeError):
         _direct("clay_footprint", B=bad, L_B=2.0, D=1.0, su=20.0)
     with pytest.raises(TypeError):
+        _direct("clay_footprint", B=1.0, L_B=2.0, D=0.5, su=bad)
+    with pytest.raises(TypeError):
         mb.lookup_capacity(small["clay_footprint"], B=1.0, L_B=bad, D=0.5, su=20.0)
+    with pytest.raises(TypeError):
+        mb.lookup_capacity(small["clay_footprint"], ["vcap_kn"], su=bad, D=0.5, B=1.0, L_B=2.0)
+    # A fixed input (h = 0 in clay_footprint) is refused the same way.
+    with pytest.raises(TypeError):
+        mb.lookup_capacity(small["clay_footprint"], B=1.0, L_B=2.0, D=0.5, su=20.0, h=bad)
+    with pytest.raises(TypeError):
+        mb.lookup_capacity(small["clay_footprint"], B=1.0, L_B=2.0, D=0.5, su=Decimal("20"))
+
+
+def test_a_0d_real_array_is_its_value(small):
+    t = small["clay_footprint"]
+    a = mb.lookup_capacity(t, ["vcap_kn"], su=np.array(20.0), D=np.array(0.5, dtype=np.float32),
+                           B=np.array(1, dtype=np.int32), L_B=2.0, h=np.array(0))
+    b = mb.lookup_capacity(t, ["vcap_kn"], su=20.0, D=0.5, B=1.0, L_B=2.0)
+    assert a.values == b.values and a.trusted
+    assert _direct("clay_footprint", B=np.array(1.0), L_B=2, D=0.5, su=np.int32(20))[
+        "vcap_kn"] == _direct("clay_footprint", B=1.0, L_B=2.0, D=0.5, su=20.0)["vcap_kn"]
 
 
 @pytest.mark.parametrize("col", ["vcap_kn", "q_ult_kpa", "sliding_kn"])
@@ -357,3 +430,18 @@ def test_breaks_counts_a_row_rule_failure_without_a_pair():
     rep = check(t, mb.invariants("clay_footprint"))
     causes, worst = bs._breaks(t, rep)
     assert causes == {"finite and utilisation = V / capacity | None": 1} and worst is None
+
+
+def test_deckhand_summary_skips_deep_cells_once_k_follows_arctan():
+    bs = _build_script()
+    doc = json.loads(DATA.read_text(encoding="utf-8"))
+    rows = {(c["table"], tuple(sorted(c["inputs"].items()))): _direct(c["table"], **c["inputs"])
+            for c in doc["cells"]}
+    deep = sum(1 for r in rows.values() if r["deep_embedment"])
+    assert deep >= 1
+    res = bs._deckhand(rows)
+    assert res["k_held_at_1"] == _k_held()
+    assert res["max_rel_diff"] < 1e-12
+    if not _k_held():
+        assert len(res["skipped"]) == deep and len(res["cells"]) == 14 - deep
+        assert all(s["reason"].startswith("D >= B'") for s in res["skipped"])
