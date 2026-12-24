@@ -484,13 +484,13 @@ class ProductionForecast:
             raise ValueError("b_factor must be in (0, 1]")
 
         origin = self.production_data[0].date
+        if not np.isfinite([p.oil_rate for p in self.production_data]).all():
+            raise ValueError("Fit requires finite rates; NaN or inf is not a shut-in")
         data = [p for p in self.production_data if p.oil_rate > 0]
-        if len(data) < 3:
-            raise ValueError("Insufficient valid production data")
         times = np.array([(p.date - origin) / timedelta(days=1) for p in data])
         rates = np.array([p.oil_rate for p in data], dtype=float)
-        if times[-1] == times[0] or not np.isfinite(rates).all():
-            raise ValueError("Fit requires finite rates over a nonzero time span")
+        if len(data) < 3 or times[-1] == times[0]:
+            raise ValueError("Insufficient valid production data over a nonzero time span")
 
         # Center and scale q**(-b) so the fit remains conditioned near b=0.
         log_ratio = np.log(rates[0] / rates)
