@@ -508,6 +508,32 @@ __BOOTSTRAP__
 """
 
 
+def _require_distinct_destinations(source: Path, output: Path, sidecar: Path) -> None:
+    """Refuse a page or sidecar destination that aliases another file (#2315).
+
+    The sidecar name is derived from the page with ``with_suffix(".json")``.
+    A ``.json`` page would therefore be its own sidecar, and a page named after
+    the study (``wall-thickness-3d.html`` beside ``wall-thickness-3d.json``)
+    would overwrite the full study with the down-sampled payload. Both checks
+    run before any read or write. Paths are compared after ``resolve()`` and
+    case-folding, so ``..`` segments, symlinks and case-only aliases are caught;
+    ``samefile`` catches hard links between existing files.
+    """
+    if output.suffix.casefold() == ".json":
+        raise ValueError("--output must not be a .json file: the sidecar uses that name")
+    named = {"--source": source, "--output": output, "sidecar": sidecar}
+    resolved = {role: path.resolve() for role, path in named.items()}
+    roles = list(resolved)
+    for index, first in enumerate(roles):
+        for second in roles[index + 1:]:
+            a, b = resolved[first], resolved[second]
+            same = str(a).casefold() == str(b).casefold() or (
+                a.exists() and b.exists() and a.samefile(b)
+            )
+            if same:
+                raise ValueError(f"{first} and {second} name the same file")
+
+
 def main(argv: list[str] | None = None) -> None:
     import argparse
 
@@ -516,13 +542,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--output", type=Path, default=_OUTPUT)
     args = parser.parse_args(argv or [])
     source, output = args.source, args.output
+    sidecar = output.with_suffix(".json")
+    _require_distinct_destinations(source, output, sidecar)
     if not source.exists():
         raise FileNotFoundError(
             f"{source.name} is missing; run "
             "scripts/capabilities/build_wall_thickness_3d.py first"
         )
     study = json.loads(source.read_text(encoding="utf-8"))
-    sidecar = output.with_suffix(".json")
     payload, byte_count = _encode_payload(_payload(study))
     html = build_page(study, data_url=sidecar.name)
     output.parent.mkdir(parents=True, exist_ok=True)

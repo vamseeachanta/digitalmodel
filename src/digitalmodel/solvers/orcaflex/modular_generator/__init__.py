@@ -15,7 +15,7 @@ import yaml
 
 from ..yaml_utils import _represent_none, load_yaml_document
 
-from .input_manifest import write_input_manifest
+from .input_manifest import RevisionSources, write_input_manifest
 from .schema import ProjectInputSpec
 from .schema._overrides import _mark_edited_ancestors
 from .builders.base import BaseBuilder
@@ -245,7 +245,7 @@ class ModularModelGenerator:
 
     def generate(
         self, output_dir: Path, *, allow_validation_errors: bool = False,
-        failure_dir: Path | None = None,
+        failure_dir: Path | None = None, revision_sources: RevisionSources | None = None,
     ) -> None:
         """Validate then publish inputs; errors raise ModelValidationError.
 
@@ -255,9 +255,13 @@ class ModularModelGenerator:
         An existing diagnostic directory is never overwritten.
         """
         with _staged_output(Path(output_dir), failure_dir) as staging:
-            self._generate(staging, allow_validation_errors=allow_validation_errors)
+            self._generate(staging, allow_validation_errors=allow_validation_errors,
+                           revision_sources=revision_sources)
 
-    def _generate(self, output_dir: Path, *, allow_validation_errors: bool) -> None:
+    def _generate(
+        self, output_dir: Path, *, allow_validation_errors: bool,
+        revision_sources: RevisionSources | None,
+    ) -> None:
         """Build into temporary storage; callers publish only after validation."""
         output_dir = Path(output_dir)
         includes_dir = output_dir / 'includes'
@@ -305,15 +309,17 @@ class ModularModelGenerator:
 
         # Post-generation cross-builder validation
         self._run_post_validation(includes_dir, allow_validation_errors=allow_validation_errors)
-        self._write_input_manifest(output_dir, generated_files)
+        self._write_input_manifest(output_dir, generated_files, revision_sources)
 
     @staticmethod
-    def _write_input_manifest(output_dir: Path, generated_files: list[str]) -> Path:
+    def _write_input_manifest(
+        output_dir: Path, generated_files: list[str], revision_sources: RevisionSources | None,
+    ) -> Path:
         """Cover every generated input, including parameters outside the include graph."""
         return write_input_manifest(output_dir, [
             "master.yml", "inputs/parameters.yml",
             *(f"includes/{name}" for name in generated_files),
-        ])
+        ], revision_sources=revision_sources)
 
     def _run_post_validation(
         self, includes_dir: Path, *, allow_validation_errors: bool = False,
@@ -422,6 +428,7 @@ class ModularModelGenerator:
         template_base_dir: Path | None = None,
         *,
         allow_validation_errors: bool = False,
+        revision_sources: RevisionSources | None = None,
     ) -> GenerationResult:
         """Validate overridden inputs before publishing, preserving result paths.
 
@@ -432,7 +439,7 @@ class ModularModelGenerator:
         output_dir = Path(output_dir)
         with _staged_output(output_dir) as staging:
             result = self._generate_with_overrides(
-                staging, sections, variables, template_base_dir,
+                staging, sections, variables, template_base_dir, revision_sources=revision_sources,
                 allow_validation_errors=allow_validation_errors,
             )
             result.master_file = output_dir / result.master_file.relative_to(staging)
@@ -449,6 +456,7 @@ class ModularModelGenerator:
         template_base_dir: Path | None,
         *,
         allow_validation_errors: bool,
+        revision_sources: RevisionSources | None,
     ) -> GenerationResult:
         """Generate model with optional section overrides.
 
@@ -547,7 +555,7 @@ class ModularModelGenerator:
                 f"[{finding.level}] {finding.category}: {finding.message}"
             )
 
-        manifest_path = self._write_input_manifest(output_dir, generated_files)
+        manifest_path = self._write_input_manifest(output_dir, generated_files, revision_sources)
         return GenerationResult(
             master_file=master_path,
             manifest_file=manifest_path,

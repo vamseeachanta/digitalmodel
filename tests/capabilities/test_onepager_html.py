@@ -79,6 +79,23 @@ def test_load_explorer_card_has_its_own_grid_figures_and_limits():
     assert all("369" not in bullet and "19.5" not in bullet for bullet in spec["bullets"])
 
 
+def test_mooring_resilience_card_states_the_factors_the_screen_applies():
+    from digitalmodel.mooring_resilience.screening import ResilienceFactors
+
+    spec = next(spec for spec in builder.SPECS if spec["id"] == "mooring-resilience")
+    factors = ResilienceFactors()
+    line = next(bullet for bullet in spec["bullets"] if "intact" in bullet.lower())
+    # Labelled, space-delimited prefix: a swapped pair or 1.59 for 1.5 must fail.
+    assert line.startswith(
+        f"Intact {factors.fos_intact:.2f} / damaged {factors.fos_damaged:.2f} quasi-static ")
+    assert "ABS" in line and "DEC" in line and "new equilibrium" in line
+    assert "ABS" in spec["std"]
+    text = " ".join([spec["std"], spec["blurb"], *spec["bullets"]])
+    assert "2SK" not in text
+    assert any(bullet.startswith(f"Anchor-foundation check at {factors.fos_foundation:g} per ")
+               for bullet in spec["bullets"])
+
+
 def test_section_cards_link_to_the_published_capabilities_page():
     cards = {card["id"]: card for card in builder.build_cards()}
     for spec in builder.SPECS:

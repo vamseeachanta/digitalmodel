@@ -1,0 +1,1 @@
+- The closed-form cathodic protection vector guard (`tests/cathodic_protection/test_test_vectors.py`) now credits a vector ID only when a collected, passing test reads it. Reads from hooks, fixtures, copies of the mapping and fixture reads run through the asyncio runner of a test earn no credit (#5896, #6252).

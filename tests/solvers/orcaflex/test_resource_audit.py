@@ -375,3 +375,60 @@ def test_scope_with_no_recognized_operation_remains_unclassified():
     """A bare constructor does not imply a simulation, extraction or conversion."""
     (row,) = audit_source("model = api.Model()", "example.py")
     assert row["scope_operations"] == []
+
+
+def test_parallel_pool_accounts_for_native_threads(monkeypatch):
+    from digitalmodel.solvers.orcaflex import parallel_runner as runner
+
+    monkeypatch.setattr(runner.os, "cpu_count", lambda: 8)
+    # Two three-thread workers consume six slots. Three would require nine.
+    assert runner.resolve_workers(None, 20, threads=3) == 2
+    assert runner.resolve_workers(4, 20, threads=2) == 4
+    with pytest.raises(ValueError, match="exceed"):
+        runner.resolve_workers(3, 20, threads=3)
+    with pytest.raises(ValueError, match="exceed"):
+        runner.resolve_workers(None, 1, threads=9)
+    for invalid in (True, 0, -1, 1.5, "1", None):
+        with pytest.raises(ValueError, match="threads"):
+            runner.resolve_workers(1, 1, threads=invalid)
+
+
+def test_ledger_keeps_a_thread_mismatch_before_work():
+    from types import SimpleNamespace
+    from digitalmodel.solvers.orcaflex import parallel_runner as runner
+
+    record = {"threads": 1}
+    for observed in (2, True, None):
+        with pytest.raises(runner.CaseFailed, match="requested 1 threads"):
+            runner._check_threads(SimpleNamespace(threadCount=observed), record, "reopen")
+        assert record["observed_threads"]["reopen"] is observed
+
+
+def test_real_solver_paths_distinguish_worker_and_model_arguments():
+    from digitalmodel.solvers.orcaflex import parallel_runner as runner
+
+    path = Path(runner.__file__)
+    rows = audit_source(path.read_text(encoding="utf-8"), path.name)
+    constructors = [r for r in rows if r["kind"] == "model_candidate"]
+    assert [(r["scope"], r["thread_argument"]) for r in constructors] == [
+        ("run_one", "threads"), ("run_one", "threads"), ("reextract", "rec['threads']"),
+    ]
+    pools = [r for r in rows if r["kind"] == "pool_candidate"]
+    assert pools and all(r["worker_argument"] == "workers" for r in pools)
+
+
+@pytest.mark.parametrize("module,scope,operation", [
+    ("run_to_sim.py", "OrcaFlexModelRunner.run_single_model", "simulation"),
+    ("orcaflex_converter_enhanced.py", "OrcaFlexConverterEnhanced._real_convert", "conversion"),
+    ("preprocess/load_vessel.py", "LoadVessel.aqwa_group_item", "conversion"),
+])
+def test_inventory_of_other_native_paths(module, scope, operation):
+    from digitalmodel.solvers.orcaflex import resource_audit
+
+    path = Path(resource_audit.__file__).parent / module
+    rows = audit_source(path.read_text(encoding="utf-8"), module)
+    model, = [r for r in rows if r["scope"] == scope and r["kind"] == "model_candidate"]
+    assert operation in model["scope_operations"]
+    expected = "EXPLICIT_LITERAL" if module.startswith("preprocess/") else "DEFAULT_CORES"
+    assert model["thread_declaration"] == expected
+    assert model["budget_status"] == "NOT_EVALUATED"

@@ -1,0 +1,1 @@
+- Optional extra `gci` pins pyGCS 1.1.1 for the OpenFOAM convergence guard's cross-check; with it installed the guard's NPARC triplet agrees to 1e-6 and governs with the order-capped GCI 0.2474 % (#5769).

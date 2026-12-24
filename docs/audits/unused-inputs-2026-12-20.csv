@@ -108,7 +108,7 @@ riser-fatigue-atlas-query,1,parametric_query.point.design_life_years,changed,cha
 riser-fatigue-atlas-query,1,parametric_query.point.dff,changed,changed the result,used: the earlier row was recorded while the atlas was stale (PRO-107 rerun)
 riser-fatigue-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 mooring-fatigue,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-mooring-fatigue,1,mooring_fatigue.zz_misspelled_key,added,accepted silently,open
+mooring-fatigue,1,mooring_fatigue.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 mooring-fatigue,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 mooring-fatigue,1,mooring_fatigue.design_life_years,changed,changed the result,used
 mooring-fatigue,1,mooring_fatigue.dff,changed,changed the result,used
@@ -128,7 +128,7 @@ mooring-fatigue,1,mooring_fatigue.lines.1.tension_range_bins.2.tension_range_kN,
 mooring-fatigue,1,mooring_fatigue.lines.1.tension_range_bins.2.n_cycles,changed,changed the result,used
 mooring-fatigue,1,default.config.overwrite.output,changed,changed the result,used
 mooring-fatigue,2,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-mooring-fatigue,2,mooring_fatigue.zz_misspelled_key,added,accepted silently,open
+mooring-fatigue,2,mooring_fatigue.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 mooring-fatigue,2,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 mooring-fatigue,2,mooring_fatigue.design_life_years,changed,changed the result,used
 mooring-fatigue,2,mooring_fatigue.dff,changed,changed the result,used
@@ -160,7 +160,7 @@ mooring-fatigue-atlas-query,1,parametric_query.point.tension_range_bins.1.tensio
 mooring-fatigue-atlas-query,1,parametric_query.point.tension_range_bins.1.n_cycles,changed,changed the result,used
 mooring-fatigue-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 synthetic-rope-mooring-fatigue,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.zz_misspelled_key,added,accepted silently,open
+synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 synthetic-rope-mooring-fatigue,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.design_life_years,changed,changed the result,used
 synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.dff,changed,changed the result,used

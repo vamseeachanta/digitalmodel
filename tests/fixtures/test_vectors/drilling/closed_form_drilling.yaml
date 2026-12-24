@@ -1,0 +1,424 @@
+# ABOUTME: Closed-form pump output, capacities, circulation, hydrostatics and slide-arc geometry at chosen
+# ABOUTME: inputs (exact unit definitions; Bourgoyne et al. 1986; circle and spherical geometry); #161
+source_type: literature
+source_description: 'Closed-form drilling relations: pump swept volume, cylinder and annulus capacities, sectioned circulating
+  volumes and transit times, hydrostatic pressure and ECD in field and SI units, constant-curvature slide arcs and the spherical-triangle
+  dogleg and toolface. Unit factors are exact definitions (NIST HB44, SP 811, SI Brochure); the 0.052 field factor follows
+  Bourgoyne et al. (1986). Inputs are synthetic test choices, not values printed in the sources; outputs are the formulas
+  evaluated in double precision with Python math (comparator class closed-form). Neither the formulas nor the outputs were
+  taken from digitalmodel code.'
+extracted_date: '2026-12-23'
+category: drilling
+subcategory: closed_form_drilling
+worked_examples:
+- id: pump_geometry_triplex_1
+  description: Single-acting triplex, 6 in liner, 12 in stroke, 95 % volumetric efficiency, 100 SPM
+  provenance_type: closed_form_evaluation
+  source: Swept-volume geometry of a single-acting triplex pump (Bourgoyne, A. T., Millheim, K. K., Chenevert, M. E. and Young,
+    F. S., Applied Drilling Engineering, SPE Textbook Series Vol. 2, Society of Petroleum Engineers, 1986, ch. 4); unit factors
+    from NIST Handbook 44 (2024), Appendix C, General Tables of Units of Measurement; NIST SP 811 (2008), Appendix B.8 (petroleum
+    barrel = 42 US gallons)
+  source_version: SPE Textbook Series Vol. 2, first printing 1986; NIST Handbook 44, 2024 edition; NIST Special Publication
+    811, 2008 edition
+  source_section: Triplex output per stroke = 3 (pi/4) d_L^2 L_S E_v (ADE ch. 4, pump displacement; equation number not confirmed
+    against a copy). 1 bbl = 42 x 231 in^3 = 9702 in^3 exactly (NIST HB44 App. C; SP 811 B.8).
+  formula: V = 3 (pi/4) d_L^2 L_S E_v / 9702 bbl/stroke; q = 42 V N gal/min
+  inputs:
+    liner: 6.0
+    stroke: 12.0
+    efficiency: 0.95
+    spm: 100.0
+  input_units:
+    liner: in
+    stroke: in
+    efficiency: '-'
+    spm: strokes/min
+  outputs:
+    volume_per_stroke: 0.09966833836064093
+    flow_rate: 418.607021114692
+  output_units:
+    volume_per_stroke: bbl/stroke
+    flow_rate: US gal/min
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine and the formula are the same finite sequence of products and
+    quotients of exact unit factors, so only double-precision rounding separates them; 1e-12 relative bounds it.
+  use_as_test: true
+- id: pump_geometry_duplex_1
+  description: Double-acting duplex, 6.5 in liner, 2.5 in rod, 16 in stroke, 90 % volumetric efficiency, 60 SPM
+  provenance_type: closed_form_evaluation
+  source: Swept-volume geometry of a double-acting duplex pump (Bourgoyne, A. T., Millheim, K. K., Chenevert, M. E. and Young,
+    F. S., Applied Drilling Engineering, SPE Textbook Series Vol. 2, Society of Petroleum Engineers, 1986, ch. 4); unit factors
+    from NIST Handbook 44 (2024), Appendix C, General Tables of Units of Measurement; NIST SP 811 (2008), Appendix B.8 (petroleum
+    barrel = 42 US gallons)
+  source_version: SPE Textbook Series Vol. 2, first printing 1986; NIST Handbook 44, 2024 edition; NIST Special Publication
+    811, 2008 edition
+  source_section: 'Duplex output per cycle = 2 (pi/4) (2 d_L^2 - d_r^2) L_S E_v: each of two cylinders sweeps the full piston
+    area on the forward stroke and the piston area less the rod area on the return (ADE ch. 4, pump displacement; equation
+    number not confirmed against a copy). 1 bbl = 9702 in^3.'
+  formula: V = 2 (pi/4) (2 d_L^2 - d_r^2) L_S E_v / 9702 bbl/cycle; q = 42 V N gal/min
+  inputs:
+    liner: 6.5
+    rod_diameter: 2.5
+    stroke: 16.0
+    efficiency: 0.9
+    spm: 60.0
+  input_units:
+    liner: in
+    rod_diameter: in
+    stroke: in
+    efficiency: '-'
+    spm: cycles/min
+  outputs:
+    volume_per_stroke: 0.18243385910456497
+    flow_rate: 459.7333249435037
+  output_units:
+    volume_per_stroke: bbl/cycle
+    flow_rate: US gal/min
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine and the formula are the same finite sequence of products and
+    quotients of exact unit factors, so only double-precision rounding separates them; 1e-12 relative bounds it.
+  use_as_test: true
+- id: cylinder_capacity_field_1
+  description: '8.5 in hole, 5 in OD x 4.276 in ID drill pipe: bore, annulus, open- and closed-end displacement'
+  provenance_type: closed_form_evaluation
+  source: Volume of a right circular cylinder and of the annulus between two coaxial cylinders; unit factors from NIST Handbook
+    44 (2024), Appendix C, General Tables of Units of Measurement; NIST SP 811 (2008), Appendix B.8 (petroleum barrel = 42
+    US gallons)
+  source_version: NIST Handbook 44, 2024 edition; NIST Special Publication 811, 2008 edition
+  source_section: Capacity per unit length = (pi/4)(D^2 - d^2); 1 ft = 12 in and 1 bbl = 9702 in^3 exactly (NIST HB44 App.
+    C), so 1 in^2 over 1 ft = 12/9702 bbl. The familiar divisor 1029.4 is 4 x 9702 / (12 pi).
+  formula: C_pipe = (pi/4) ID^2 (12/9702); C_ann = (pi/4)(H^2 - OD^2)(12/9702); D_open = (pi/4)(OD^2 - ID^2)(12/9702); D_closed
+    = (pi/4) OD^2 (12/9702) bbl/ft
+  inputs:
+    hole_diameter: 8.5
+    pipe_od: 5.0
+    pipe_id: 4.276
+  input_units:
+    hole_diameter: in
+    pipe_od: in
+    pipe_id: in
+  outputs:
+    pipe_capacity: 0.017761729436778853
+    annular_capacity: 0.04589989266608464
+    open_end_displacement: 0.006523928058504027
+    closed_end_displacement: 0.02428565749528288
+    divisor_1029: 1029.414171918379
+  output_units:
+    pipe_capacity: bbl/ft
+    annular_capacity: bbl/ft
+    open_end_displacement: bbl/ft
+    closed_end_displacement: bbl/ft
+    divisor_1029: in^2 ft/bbl
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine and the formula are the same finite sequence of products and
+    quotients of exact unit factors, so only double-precision rounding separates them; 1e-12 relative bounds it.
+  use_as_test: true
+- id: cylinder_capacity_si_washout_1
+  description: 311.15 mm (12 1/4 in) hole with 20 % excess volume, 168.275 mm OD x 148.3 mm ID pipe
+  provenance_type: closed_form_evaluation
+  source: Volume of a right circular cylinder and of a coaxial annulus; SI prefixes from the SI Brochure
+  source_version: SI Brochure 9th edition (2019)
+  source_section: 'Capacity per metre = (pi/4)(D^2 - d^2) x 1e-6 m^2/mm^2. A washout factor W, defined as gross hole volume
+    over gauge volume, scales the hole term only: C_ann = (pi/4)(W D^2 - OD^2) x 1e-6. The definition of W is the engine''s
+    documented convention, not a value from a source.'
+  formula: C_hole = (pi/4) W H^2 1e-6; C_ann = (pi/4)(W H^2 - OD^2) 1e-6; C_pipe = (pi/4) ID^2 1e-6 m^3/m
+  inputs:
+    hole_diameter: 311.15
+    pipe_od: 168.275
+    pipe_id: 148.3
+    washout_factor: 1.2
+  input_units:
+    hole_diameter: mm
+    pipe_od: mm
+    pipe_id: mm
+    washout_factor: '-'
+  outputs:
+    open_hole_capacity: 0.09124534929848188
+    annular_capacity: 0.06900564134871827
+    pipe_capacity: 0.01727317541380211
+  output_units:
+    open_hole_capacity: m^3/m
+    annular_capacity: m^3/m
+    pipe_capacity: m^3/m
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine and the formula are the same finite sequence of products and
+    quotients of exact unit factors, so only double-precision rounding separates them; 1e-12 relative bounds it.
+  use_as_test: true
+- id: circulation_two_section_field_1
+  description: 9000 ft of 5 in pipe in 8.835 in casing ID over 1000 ft of 6.5 x 2.8125 in collars in 8.5 in hole; 500 bbl
+    surface; 0.1 bbl/stroke at 100 SPM; 15 bbl return line
+  provenance_type: closed_form_evaluation
+  source: Cylinder volumes summed by section and transit time = volume / pump rate; unit factors from NIST Handbook 44 (2024),
+    Appendix C, General Tables of Units of Measurement; NIST SP 811 (2008), Appendix B.8 (petroleum barrel = 42 US gallons)
+  source_version: NIST Handbook 44, 2024 edition; NIST Special Publication 811, 2008 edition
+  source_section: Section volume = capacity x measured length; strokes = volume / output per stroke; minutes = strokes / SPM.
+    Constant flow, no cuttings slip and a gauge hole are assumed (definitions, not values, from a source).
+  formula: V_pipe = sum L (pi/4) ID^2 k; V_ann = sum L (pi/4)(H^2 - OD^2) k; k = 12/9702; strokes = V / v_s; t = strokes /
+    N
+  inputs:
+    lengths:
+    - 9000.0
+    - 1000.0
+    hole_diameters:
+    - 8.835
+    - 8.5
+    pipe_ods:
+    - 5.0
+    - 6.5
+    pipe_ids:
+    - 4.276
+    - 2.8125
+    surface_volume: 500.0
+    volume_per_stroke: 0.1
+    spm: 100.0
+    return_line_volume: 15.0
+  input_units:
+    lengths: ft
+    hole_diameters: in
+    pipe_ods: in
+    pipe_ids: in
+    surface_volume: bbl
+    volume_per_stroke: bbl/stroke
+    spm: strokes/min
+    return_line_volume: bbl
+  outputs:
+    pipe_volume: 167.53969874787654
+    annular_volume: 493.0134428343973
+    open_end_displacement: 92.07397987669746
+    closed_end_displacement: 259.613678624574
+    hole_volume: 752.6271214589713
+    total_volume: 1160.5531415822738
+    surface_to_bit_strokes: 1675.3969874787654
+    surface_to_bit_minutes: 16.753969874787654
+    bottoms_up_strokes: 4930.134428343973
+    bottoms_up_minutes: 49.30134428343973
+    lag_strokes: 5080.134428343973
+    lag_minutes: 50.80134428343973
+  output_units:
+    pipe_volume: bbl
+    annular_volume: bbl
+    open_end_displacement: bbl
+    closed_end_displacement: bbl
+    hole_volume: bbl
+    total_volume: bbl
+    surface_to_bit_strokes: strokes
+    surface_to_bit_minutes: min
+    bottoms_up_strokes: strokes
+    bottoms_up_minutes: min
+    lag_strokes: strokes
+    lag_minutes: min
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine and the formula are the same finite sequence of products and
+    quotients of exact unit factors, so only double-precision rounding separates them; 1e-12 relative bounds it.
+  use_as_test: true
+- id: hydrostatic_field_1
+  description: '12.5 ppg mud at 10,000 ft TVD: gradient, pressure, EMW of 7000 psi and ECD with 350 psi annular loss'
+  provenance_type: closed_form_evaluation
+  source: Bourgoyne, A. T., Millheim, K. K., Chenevert, M. E. and Young, F. S., Applied Drilling Engineering, SPE Textbook
+    Series Vol. 2, Society of Petroleum Engineers, 1986
+  source_version: SPE Textbook Series Vol. 2, first printing 1986
+  source_section: Hydrostatic pressure p = 0.052 rho D (psi, ppg, ft) and equivalent circulating density rho_e = rho + delta_p_annulus
+    / (0.052 D) (ADE ch. 4; equation numbers not confirmed against a copy). 0.052 is the rounded field factor; the exact value
+    12 / 231 = 0.051948 is not used, to match the textbook convention.
+  formula: G = 0.052 MW; p = G TVD; EMW = p / (0.052 TVD); ECD = MW + dp_a / (0.052 TVD)
+  inputs:
+    mud_weight: 12.5
+    tvd: 10000.0
+    annular_pressure_loss: 350.0
+    pressure: 7000.0
+  input_units:
+    mud_weight: ppg
+    tvd: ft
+    annular_pressure_loss: psi
+    pressure: psi
+  outputs:
+    pressure_gradient: 0.65
+    hydrostatic_pressure: 6500.0
+    equivalent_mud_weight: 13.461538461538462
+    ecd: 13.173076923076923
+    exact_field_factor: 0.05194805194805195
+  output_units:
+    pressure_gradient: psi/ft
+    hydrostatic_pressure: psi
+    equivalent_mud_weight: ppg
+    ecd: ppg
+    exact_field_factor: (psi/ft)/ppg
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine and the formula are the same finite sequence of products and
+    quotients of exact unit factors, so only double-precision rounding separates them; 1e-12 relative bounds it.
+  use_as_test: true
+- id: hydrostatic_si_1
+  description: '1500 kg/m^3 mud at 3000 m TVD: rho g h in kPa, ECD with 2500 kPa annular loss'
+  provenance_type: closed_form_evaluation
+  source: BIPM, The International System of Units (SI Brochure), 9th ed., 2019; 3rd CGPM (1901) standard gravity
+  source_version: SI Brochure 9th edition (2019)
+  source_section: Hydrostatic pressure p = rho g_n h with the conventional standard acceleration of gravity g_n = 9.80665
+    m/s^2 (3rd CGPM, 1901; SI Brochure 9th ed.); kPa = 1000 Pa.
+  formula: G = rho g_n / 1000; p = G TVD; ECD = rho + dp_a / (g_n TVD / 1000)
+  inputs:
+    mud_weight: 1500.0
+    tvd: 3000.0
+    annular_pressure_loss: 2500.0
+  input_units:
+    mud_weight: kg/m^3
+    tvd: m
+    annular_pressure_loss: kPa
+  outputs:
+    pressure_gradient: 14.709975
+    hydrostatic_pressure: 44129.925
+    ecd: 1584.976351081494
+  output_units:
+    pressure_gradient: kPa/m
+    hydrostatic_pressure: kPa
+    ecd: kg/m^3
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine and the formula are the same finite sequence of products and
+    quotients of exact unit factors, so only double-precision rounding separates them; 1e-12 relative bounds it.
+  use_as_test: true
+- id: slide_circular_arc_build_1
+  description: Vertical start, azimuth 0, toolface 0 (pure build), 3 deg/100 ft motor yield, 1500 ft slide
+  provenance_type: closed_form_evaluation
+  source: Elementary circle geometry; minimum-curvature convention of Sawaryn, S. J. and Thorogood, J. L., A compendium of
+    directional calculations based on the minimum curvature method, SPE Drilling and Completion 20(1), 24-36, 2005 (SPE 84246-PA)
+  source_version: SPE Drilling and Completion volume 20, issue 1 (March 2005)
+  source_section: 'Plane circular arc of radius R = 100 x 180 / (pi x BUR) ft: from tangent angle a1 to a2 the chord components
+    are R (sin a2 - sin a1) along the initial tangent direction and R (cos a1 - cos a2) across it. This is exact geometry
+    of a circle and does not use the minimum-curvature ratio factor. Here a1 = 0 (vertical) and a2 = 45 deg, so dTVD = R sin
+    45 and dN = R (1 - cos 45).'
+  formula: R = 18000 / (pi BUR); d = BUR L / 100 deg; dTVD = R sin d; dN = R (1 - cos d); dE = 0; I2 = d
+  inputs:
+    start_md: 0.0
+    start_inclination_deg: 0.0
+    start_azimuth_deg: 0.0
+    motor_yield: 3.0
+    toolface_deg: 0.0
+    slide_length: 1500.0
+  input_units:
+    start_md: ft
+    start_inclination_deg: deg
+    start_azimuth_deg: deg
+    motor_yield: deg/100 ft
+    toolface_deg: deg
+    slide_length: ft
+  outputs:
+    md: 1500.0
+    inclination_deg: 45.0
+    azimuth_deg: 0.0
+    tvd: 1350.474474235659
+    north: 559.3848428670849
+    east: 0.0
+    radius: 1909.8593171027442
+  output_units:
+    md: ft
+    inclination_deg: deg
+    azimuth_deg: deg
+    tvd: ft
+    north: ft
+    east: ft
+    radius: ft
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  absolute_tolerance:
+    east: 1.0e-09
+    azimuth_deg: 1.0e-09
+  tolerance_basis: 'Fixed before the engine was run. The engine sums the mean tangent with the minimum-curvature ratio factor,
+    the formula uses the circle directly; both are exact for a constant-curvature arc, so only rounding in sin, cos and tan
+    separates them: 1e-12 relative, and 1e-9 ft or deg absolute on the outputs whose exact value is zero.'
+  use_as_test: true
+- id: slide_circular_arc_turn_1
+  description: Horizontal start (90 deg), azimuth 30, toolface 90 (pure right turn), 4 deg/100 ft, 1125 ft slide
+  provenance_type: closed_form_evaluation
+  source: Elementary circle geometry; minimum-curvature convention of Sawaryn, S. J. and Thorogood, J. L., SPE Drilling and
+    Completion 20(1), 24-36, 2005 (SPE 84246-PA)
+  source_version: SPE Drilling and Completion volume 20, issue 1 (March 2005)
+  source_section: 'Plane circular arc of radius R = 100 x 180 / (pi x BUR) ft: from tangent angle a1 to a2 the chord components
+    are R (sin a2 - sin a1) along the initial tangent direction and R (cos a1 - cos a2) across it. This is exact geometry
+    of a circle and does not use the minimum-curvature ratio factor. Here the arc lies in the horizontal plane, a1 = 0 and
+    a2 = 45 deg about the initial azimuth of 30 deg, so the along-track offset is R sin 45 and the right offset R (1 - cos
+    45); TVD does not change.'
+  formula: R = 18000 / (pi BUR); d = BUR L / 100; a = R sin d; r = R (1 - cos d); dN = a cos A - r sin A; dE = a sin A + r
+    cos A; dTVD = 0; azimuth A + d
+  inputs:
+    start_md: 9000.0
+    start_inclination_deg: 90.0
+    start_azimuth_deg: 30.0
+    motor_yield: 4.0
+    toolface_deg: 90.0
+    slide_length: 1125.0
+    start_tvd: 8000.0
+  input_units:
+    start_md: ft
+    start_inclination_deg: deg
+    start_azimuth_deg: deg
+    motor_yield: deg/100 ft
+    toolface_deg: deg
+    slide_length: ft
+    start_tvd: ft
+  outputs:
+    md: 10125.0
+    inclination_deg: 90.0
+    azimuth_deg: 75.0
+    tvd: 8000.0
+    north: 667.389585312729
+    east: 869.7590411495187
+  output_units:
+    md: ft
+    inclination_deg: deg
+    azimuth_deg: deg
+    tvd: ft
+    north: ft
+    east: ft
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  absolute_tolerance:
+    tvd: 1.0e-09
+  tolerance_basis: 'Fixed before the engine was run. Both routes are exact for a constant-curvature arc; only rounding in
+    sin, cos and tan separates them: 1e-12 relative, and 1e-9 ft absolute on TVD, whose exact change is zero.'
+  use_as_test: true
+- id: inverse_slide_spherical_1
+  description: 'From 30 deg inclination, azimuth 0, to 30 deg, azimuth 90, at 2.5 deg/100 ft: slide length and toolface'
+  provenance_type: closed_form_evaluation
+  source: 'Spherical trigonometry of the direction sphere: dogleg cos d = cos I1 cos I2 + sin I1 sin I2 cos dA (Bourgoyne,
+    A. T., Millheim, K. K., Chenevert, M. E. and Young, F. S., Applied Drilling Engineering, SPE Textbook Series Vol. 2, Society
+    of Petroleum Engineers, 1986, ch. 8, directional drilling); toolface from the spherical law of cosines in the triangle
+    formed by the vertical and the two tangents'
+  source_version: SPE Textbook Series Vol. 2, first printing 1986
+  source_section: Dogleg angle from the spherical law of cosines (ADE ch. 8; equation number not confirmed against a copy).
+    In the triangle vertical-t1-t2 the side opposite the vertical is d and the angle at t1 is the toolface F from high side,
+    so cos I2 = cos I1 cos d - sin I1 sin d cos F, i.e. cos F = (cos I1 cos d - cos I2)/(sin I1 sin d), with F in (0, 180)
+    for a right turn.
+  formula: cos d = cos I1 cos I2 + sin I1 sin I2 cos(A2 - A1); L = 100 d / BUR; cos F = (cos I1 cos d - cos I2)/(sin I1 sin
+    d)
+  inputs:
+    start_inclination_deg: 30.0
+    start_azimuth_deg: 0.0
+    target_inclination_deg: 30.0
+    target_azimuth_deg: 90.0
+    motor_yield: 2.5
+  input_units:
+    start_inclination_deg: deg
+    start_azimuth_deg: deg
+    target_inclination_deg: deg
+    target_azimuth_deg: deg
+    motor_yield: deg/100 ft
+  outputs:
+    dogleg_deg: 41.40962210927085
+    length: 1656.384884370834
+    toolface_deg: 130.89339464913093
+  output_units:
+    dogleg_deg: deg
+    length: ft
+    toolface_deg: deg
+  tolerance: 1.0e-10
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine takes the dogleg from its own acos form and the toolface from
+    atan2 of the tangent components; the vector uses the spherical law of cosines with acos. acos loses about 1e-16 / sin(x)
+    in its argument, so 1e-10 relative covers both routes at a 41 deg dogleg and a 131 deg toolface.
+  use_as_test: true
