@@ -35,6 +35,16 @@ def _name(field: str, value: object) -> None:
         raise ValueError(f"{field} must be a nonempty string")
 
 
+def _unique(field: str, items: object, kind: type) -> tuple:
+    """Return a nonempty tuple of ``kind`` with unique ``name`` attributes."""
+    out = tuple(items) if isinstance(items, (tuple, list)) else ()
+    if not out or not all(isinstance(i, kind) for i in out):
+        raise ValueError(f"{field} must be a nonempty sequence of {kind.__name__}")
+    if len({i.name for i in out}) != len(out):
+        raise ValueError(f"duplicate name in {field}")
+    return out
+
+
 @dataclass(frozen=True)
 class TwoBarrierCriteria:
     """Required qualified envelopes per state (integer >= 1) and its basis."""
@@ -71,12 +81,7 @@ class BarrierEnvelope:
 
     def __post_init__(self) -> None:
         _name("envelope name", self.name)
-        items = tuple(self.elements) if isinstance(self.elements, (tuple, list)) else ()
-        if not items or not all(isinstance(e, BarrierElement) for e in items):
-            raise ValueError("elements must be a nonempty sequence of BarrierElement")
-        if len({e.name for e in items}) != len(items):
-            raise ValueError("duplicate element name in envelope")
-        object.__setattr__(self, "elements", items)
+        object.__setattr__(self, "elements", _unique("elements", self.elements, BarrierElement))
 
 
 @dataclass(frozen=True)
@@ -88,11 +93,7 @@ class WellState:
 
     def __post_init__(self) -> None:
         _name("state name", self.name)
-        items = tuple(self.envelopes) if isinstance(self.envelopes, (tuple, list)) else ()
-        if not items or not all(isinstance(e, BarrierEnvelope) for e in items):
-            raise ValueError("envelopes must be a nonempty sequence of BarrierEnvelope")
-        if len({e.name for e in items}) != len(items):
-            raise ValueError("duplicate envelope name in state")
+        items = _unique("envelopes", self.envelopes, BarrierEnvelope)
         object.__setattr__(self, "envelopes", items)
 
 
@@ -121,16 +122,12 @@ def assess_well_states(
 ) -> TwoBarrierResult:
     """Check every state; the result passes only when every state passes.
 
-    Accepted input: one or more uniquely named ``WellState`` objects and a
+    Accepted input: a list or tuple of uniquely named ``WellState`` objects and a
     ``TwoBarrierCriteria``.
     """
     if not isinstance(criteria, TwoBarrierCriteria):
         raise TypeError("criteria must be a TwoBarrierCriteria")
-    states = tuple(states)
-    if not states or not all(isinstance(s, WellState) for s in states):
-        raise ValueError("states must be a nonempty sequence of WellState")
-    if len({s.name for s in states}) != len(states):
-        raise ValueError("duplicate state name")
+    states = _unique("states", states, WellState)
     required = int(criteria.required_envelopes)
     results = []
     for state in states:
