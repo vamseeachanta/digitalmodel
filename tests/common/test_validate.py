@@ -575,3 +575,30 @@ def test_non_negative_values_refuses_negatives_but_finite_values_allows_them():
     with pytest.raises(ValueError, match="x must be finite and non-negative, got -1.0"):
         non_negative_values("x", [-1.0, 0.0])
     np.testing.assert_array_equal(non_negative_values("x", [-0.0, 2]), [0.0, 2.0])
+
+
+# Issue #6674 fix round: a time, complex, bytes or text dtype is not a real number.
+# timedelta64 and datetime64 cast to tick counts, and NaT to about -9.2e18.
+@_ARRAY_VALIDATORS
+@pytest.mark.parametrize("values", [
+    np.array([1, 2], dtype="timedelta64[s]"),
+    np.array(["2026-01-01", "2026-01-02"], dtype="datetime64[D]"),
+    np.array([np.timedelta64("NaT", "s")]),
+    np.array([1.0, np.timedelta64(5, "s")], dtype=object),
+    np.array([1.0, np.datetime64("2026-01-01")], dtype=object),
+    np.array([1.0 + 0j, 2.0 + 0j]),
+    np.array([b"1.5"]),
+    np.array(["1.5"]),
+    pd.Series(pd.to_timedelta([1, 2], unit="s")),
+], ids=["timedelta64", "datetime64", "nat", "timedelta64-object", "datetime64-object",
+        "complex-array", "bytes-array", "str-array", "timedelta-series"])
+def test_array_validators_refuse_non_real_dtypes(check, values):
+    with pytest.raises(ValueError, match="x must be finite numbers"):
+        check("x", values)
+
+
+@_ARRAY_VALIDATORS
+def test_array_validators_still_accept_a_plain_int32_array(check):
+    result = check("x", np.array([0, 7], dtype=np.int32))
+    np.testing.assert_array_equal(result, [0.0, 7.0])
+    assert result.dtype == np.float64

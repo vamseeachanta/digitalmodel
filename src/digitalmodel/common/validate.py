@@ -278,6 +278,14 @@ def finite_values(name: str, values: object) -> np.ndarray:
     ``numpy.ma`` array with any masked entry is refused, because the cast
     drops the mask and reads the hidden value; one with no masked entry
     is accepted and returned as a plain array.
+
+    Only integer, unsigned integer, float and object dtypes are accepted.
+    A ``timedelta64`` or ``datetime64`` array would cast to tick counts,
+    and NaT to about -9.2e18, a large finite number, so time dtypes are
+    refused, as are bytes and text dtypes. An object array is checked for
+    ``np.timedelta64`` and ``np.datetime64`` cells as well, because
+    ``np.timedelta64`` subclasses ``np.signedinteger`` and so passes
+    ``numbers.Real``.
     """
     try:
         if np.iscomplexobj(values):
@@ -293,11 +301,18 @@ def finite_values(name: str, values: object) -> np.ndarray:
         # so read its elements as objects to find them.
         cells = array if array.dtype == object or isinstance(values, np.ndarray) \
             else np.asarray(values, dtype=object)
+        # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real.
         if cells.dtype == object and any(
-            isinstance(item, (np.ndarray, np.void, bool, np.bool_)) or np.iscomplexobj(item)
+            isinstance(item, (np.ndarray, np.void, bool, np.bool_, np.timedelta64, np.datetime64))
+            or np.iscomplexobj(item)
             for item in cells.flat
         ):
-            raise TypeError("array, record, boolean or complex element")
+            raise TypeError("array, record, boolean, time or complex element")
+        # Only integer, unsigned, float and object dtypes hold real numbers. A
+        # time dtype casts to tick counts (NaT to about -9.2e18, a finite
+        # number), and a bytes or text dtype is not a number at all.
+        if array.dtype.kind not in "iufO":
+            raise TypeError(f"{array.dtype} array")
         numbers = np.asarray(array, dtype=float)
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} must be finite numbers") from exc
