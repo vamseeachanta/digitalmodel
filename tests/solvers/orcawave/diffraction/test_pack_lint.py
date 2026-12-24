@@ -228,6 +228,7 @@ FIXED_REGRESSIONS = {
     "S074": ("test_geometry_results_are_transactional",),
     "S076": ("test_g0_geometry_absence_refused_before_work",
              "test_geometry_results_are_transactional"),
+    "S083": ("test_zero_length_edge_aspect_ratio_unbounded",),
     "S085": ("test_duplicate_vertices_use_topology_context",),
 }
 
