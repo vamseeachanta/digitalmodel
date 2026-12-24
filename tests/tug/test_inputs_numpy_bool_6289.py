@@ -158,14 +158,14 @@ _RBP = dict(
 
 
 def test_required_bollard_pull_value_with_real_efficiency():
-    # wind 0.5*0.00122*20^2*100/9.80665 = 2.48811 t; current
+    # wind 0.5*0.001222*20^2*100/9.80665 = 2.49219 t; current
     # 0.5*1.025*1^2*50*1/9.80665 = 2.61302 t; drift 1.025*20*(0.5*2)^2/8
-    # = 2.5625 t; tow 7.66363 t; /0.8 = 9.57954 t.
+    # = 2.5625 t; tow 7.66771 t; /0.8 = 9.58464 t.
     r = required_bollard_pull(
         wind_parts=[WindPart(100, 1, 1)], tug_efficiency=0.8, **_RBP
     )
-    assert r.tow_force_t == pytest.approx(7.663630, rel=1e-6)
-    assert r.required_bp_t == pytest.approx(9.579538, rel=1e-6)
+    assert r.tow_force_t == pytest.approx(7.667709, rel=1e-6)
+    assert r.required_bp_t == pytest.approx(9.584637, rel=1e-6)
     same = required_bollard_pull(
         wind_parts=[WindPart(100, 1, 1)], tug_efficiency=np.asarray(0.8), **_RBP
     )
@@ -173,7 +173,8 @@ def test_required_bollard_pull_value_with_real_efficiency():
 
 
 def test_required_bollard_pull_refuses_wrapped_bool_efficiency():
-    # On main this gave 7.6636 t (efficiency read as 1.0), not 9.5795 t.
+    # Before #6289 this gave the tow force (efficiency read as 1.0), not
+    # tow / 0.8: now 7.6677 t against 9.5846 t at 0.001222 t/m3.
     with pytest.raises(ValueError, match="tug_efficiency must be a number, not a boolean"):
         required_bollard_pull(
             wind_parts=[WindPart(100, 1, 1)], tug_efficiency=np.asarray(True), **_RBP
@@ -181,7 +182,7 @@ def test_required_bollard_pull_refuses_wrapped_bool_efficiency():
 
 
 def test_required_bollard_pull_refuses_complex_efficiency():
-    # On main np.complex128(0.8+3j) was read as 0.8 and gave 9.5795 t.
+    # Before #6289 np.complex128(0.8+3j) was read as 0.8 (9.5846 t now).
     with pytest.raises(ValueError, match="tug_efficiency must be a real number"):
         required_bollard_pull(
             wind_parts=[WindPart(100, 1, 1)],
