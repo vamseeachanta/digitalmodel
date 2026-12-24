@@ -88,6 +88,18 @@ def test_canonical_alias_resolves_seven_borealis_to_heavy_lift_csv(tmp_path: Pat
     assert CANONICAL_ALIASES["seven-borealis"] == "heavy-lift-csv"
 
 
+def test_alias_ids_have_no_canonical_vessel_file_of_their_own() -> None:
+    # An alias ID must resolve only through CANONICAL_ALIASES. A file with
+    # the alias's own name would never be read on case-sensitive systems,
+    # but would be found for a case variant on case-insensitive ones, and
+    # it would carry particulars nobody checks.
+    vessels_dir = _GTM_DIR / "intake" / "canonical-vessels"
+    stems = {p.stem.lower() for p in vessels_dir.glob("*.yaml")}
+    assert stems, "canonical-vessels directory has no YAML files"
+    for alias, target in CANONICAL_ALIASES.items():
+        assert alias.lower() not in stems, f"{alias}.yaml shadows alias -> {target}"
+        assert target.lower() in stems
+
 def test_enum_target_demo_rejects_demo_99(tmp_path: Path) -> None:
     fixture = FIXTURES_DIR / "prospect-valid.yaml"
     yaml_text = fixture.read_text(encoding="utf-8").replace(
