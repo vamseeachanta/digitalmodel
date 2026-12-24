@@ -82,7 +82,7 @@ The tool `jtube_pull_in` (server aceengineer 1.0.0, commit c6f946f9, a JavaScrip
 ## How to read the table
 
 - Rebuild with `python scripts/lookup/build_jtube_table.py`. It writes CSV, Parquet and meta JSON to `reports/lookup/jtube/`, which git ignores. The `jtube` CSV is about 41 MB.
-- To look up a value, call `digitalmodel.lookup.jtube.lookup_tension(table, bend_angle_deg=..., bend_radius_m=..., mu=..., w_kn_m=..., tube_length_m=..., back_tension_kn=...)`. It returns interpolated tensions with `trusted`, `flags` and `outside_grid`. It refuses NaN, infinity, bool, a missing axis, an argument that is not an axis, and a text output.
+- To look up a value, call `digitalmodel.lookup.jtube.lookup_tension(table, bend_angle_deg=..., bend_radius_m=..., mu=..., w_kn_m=..., tube_length_m=..., back_tension_kn=...)`. It returns interpolated tensions with `trusted`, `flags` and `outside_grid`. It refuses NaN, infinity, bool, a missing axis, an argument that is not an axis, and a text output. On `jtube_buoyant` the lookup calls the module at the point, so an angle the module refuses (above 90°, for example 95°) raises `ValueError`; a valid angle below the grid's 5° edge (for example 2°) returns a clamped value, not trusted, with `outside_grid`.
 - **Accuracy** of `top_tension_kn`, relative to a direct call at 1,000 random points per table (seed 194):
 
   | Table | Trusted points: median / p99 / max | All points: p99 / max |
@@ -91,7 +91,7 @@ The tool `jtube_pull_in` (server aceengineer 1.0.0, commit c6f946f9, a JavaScrip
   | `jtube_buoyant` (500 points not NaN) | 1.5 % / 9.3 % / 10.1 % | same |
   | `itube` | 0.0098 % / 0.28 % / 0.36 % | same |
 
-  The median of an even count is the mean of the two middle values (`statistics.median`); p99 is the lower nearest rank. Where `trusted` is False, the cell spans a change of contact side or a refusal, or the direct feasibility check disagrees with the corners. The interpolated value then mixes two regimes, so call the module directly. Of the 1,000 buoyant points, the direct call refused 500 and the lookup also gave NaN for each; at 445 others a corner is refused while the point is feasible, so the lookup gives NaN untrusted. No trusted lookup disagrees with the direct call on refusal in any table.
+  The median of an even count is the mean of the two middle values (`statistics.median`); p99 is the lower nearest rank. Where `trusted` is False, the cell spans a change of contact side or a refusal, or the direct feasibility check disagrees with the corners. The interpolated value then mixes two regimes, so call the module directly. Of the 1,000 buoyant points, the direct call refused 55 and the lookup gave NaN for each; at 445 others a corner is refused while the point is feasible, so the lookup gives NaN untrusted (500 NaN in all). So 445 of the 945 feasible buoyant points (47 %) get no lookup value; call the module directly there. No trusted lookup disagrees with the direct call on refusal in any table.
 - **Speed** (this build): a lookup takes about 140 µs on `itube` and 360 µs on `jtube`, and about 620 µs on `jtube_buoyant`, because it includes a direct feasibility call. A direct call takes about 730 to 750 µs for a J-tube and 19 µs for an I-tube. The tables are for review and cross-checking, and for speed only on `jtube`.
 
 ## Scope and limits
@@ -106,7 +106,7 @@ The tables carry the module's own exclusions: no bending stiffness of the produc
 
 | Value | Status |
 |---|---|
-| Capstan relation T = T0 exp(mu theta), theta in radians (the w = 0 limit, H1) | **assumed**. Read in one source: Weisstein, "Capstan Equation", Wolfram MathWorld, which gives T_high = T_low e^(mu theta), theta in radians, with the kinetic coefficient for steady sliding. A second source was not read in full: the abstract of Jayawardana, arXiv:2012.13353, does not state the formula. |
+| Capstan relation T = T0 exp(mu theta), theta in radians (the w = 0 limit, H1) | **assumed**. Read in one source: Weisstein, "Capstan Equation", Wolfram MathWorld, which gives T_high = T_low e^(mu theta), theta in radians, with the kinetic coefficient for steady sliding. A second source, Jayawardana, arXiv:2012.13353 v4, p. 2, Eq. (1), states the same relation; that equation was checked by the second reader, not by the worker. |
 | Balance dT/ds = w sin(phi) + mu q and its closed form | The module's own derivation (module docstring). It is checked here only against an independent numerical integration, not against a published source. |
 
 No code clause and no licensed text is used. Friction, back tension and weight are sweep values, not recommended design values.

@@ -422,3 +422,37 @@ def test_buoyant_lookup_withholds_trust_when_refused_corners_hide_a_feasible_poi
     r = jt.lookup_tension(t, **q)
     assert not r.trusted and r.flags["refused"] is False and "refused" in r.flag_boundary
     assert math.isnan(r.values["top_tension_kn"])
+
+
+README = SUMMARY.parent / "README.md"
+
+
+def test_readme_buoyant_refusal_counts_match_the_summary():
+    # NaN points = direct refusals + (lookup NaN, direct finite), because no
+    # lookup is finite where the direct call refuses.
+    import re
+
+    timing = json.loads(SUMMARY.read_text(encoding="utf-8"))["tables"]["jtube_buoyant"]["timing"]
+    d = timing["refusal_disagreements"]
+    assert d["lookup_finite_direct_refused"] == 0
+    refused = timing["points_with_nan"] - d["lookup_nan_direct_finite"]
+    feasible = timing["points"] - refused
+    text = " ".join(README.read_text(encoding="utf-8").split())
+    m = re.search(r"the direct call refused ([\d,]+) and the lookup gave NaN for each; "
+                  r"at ([\d,]+) others .*?\(([\d,]+) NaN in all\)\. So ([\d,]+) of the "
+                  r"([\d,]+) feasible buoyant points \((\d+) %\)", text)
+    assert m, "README buoyant refusal sentence not found"
+    got = [int(g.replace(",", "")) for g in m.groups()]
+    assert got == [refused, d["lookup_nan_direct_finite"], timing["points_with_nan"],
+                   d["lookup_nan_direct_finite"], feasible,
+                   round(100 * d["lookup_nan_direct_finite"] / feasible)]
+
+
+def test_buoyant_lookup_outside_the_angle_grid():
+    t = jt.build_table("jtube_buoyant", {**{k: [v] for k, v in BUOY.items()},
+                                         "bend_angle_deg": [5.0, 30.0]}, refine=False)
+    with pytest.raises(ValueError):
+        jt.lookup_tension(t, **dict(BUOY, bend_angle_deg=95.0))
+    r = jt.lookup_tension(t, **dict(BUOY, bend_angle_deg=np.int32(2)))
+    assert r.outside_grid == ["bend_angle_deg"] and not r.trusted
+    assert math.isfinite(r.values["top_tension_kn"])
