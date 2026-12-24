@@ -181,6 +181,11 @@ summary.save('tests/outputs/analysis/')
 
 ## CLI Commands
 
+Exit status for every command: 0 success, 1 command failed, 2 usage error
+(unknown option; `--input` given but not an existing file, including an empty
+string). A missing default input, such as the repository OCIMF CSV that
+`visualize --type ocimf` reads when `--input` is omitted, gives 1.
+
 ### Profile Command
 
 Run performance profiling on marine engineering modules.
@@ -210,7 +215,13 @@ Options:
   --output PATH   Output directory (default: tests/outputs/extraction)
 
 ocimf writes <output>/ocimf_database.csv; mooring writes chain, wire and line
-property CSVs into <output>.
+property CSVs into <output>. hydro writes frequency and coefficient CSVs into
+<output>; its charts and HTML report go to docs/charts/phase2/ and docs/ under
+the current folder.
+
+Failures exit 1: hydro when the workbook cannot be read or its damping sheet
+has no frequency rows (no sample data is substituted); mooring when any of the
+three sheets cannot be read or gives no components.
 
 Examples:
   python -m digitalmodel.marine_ops.marine_analysis extract --type ocimf --input database.xlsx
@@ -227,6 +238,9 @@ python -m digitalmodel.marine_ops.marine_analysis validate [OPTIONS]
 Options:
   --phase INT     Phase to validate; only phase 2 has a suite [2] (default: 2)
   --output PATH   Output directory (default: tests/outputs/validation)
+
+Exits 1 unless both the OCIMF and the hydro checks pass with their governing
+statistics evaluated.
 
 Examples:
   python -m digitalmodel.marine_ops.marine_analysis validate --phase 2
@@ -254,9 +268,6 @@ Examples:
 ### Analyze Command
 
 Analyze the structure of an Excel workbook.
-
-Exit status for every command: 0 success, 1 command failed, 2 usage error
-(unknown option, missing input file).
 
 ```bash
 python -m digitalmodel.marine_ops.marine_analysis analyze [OPTIONS]

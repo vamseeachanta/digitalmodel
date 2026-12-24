@@ -101,6 +101,26 @@ def _verdict_td(value, tolerance: float) -> str:
     return '<td class="metric-bad">❌ Fail</td>'
 
 
+OCIMF_GOVERNING = [("max_error",)]
+HYDRO_GOVERNING = [("added_mass", "max_error"), ("damping", "max_error")]
+
+
+def _module_passed(results: Dict, governing: List[Tuple[str, ...]]) -> bool:
+    """True only for a real boolean ``passed`` (Python or NumPy) with every
+    governing statistic present: the rule the dashboard badge uses for PASSED."""
+    passed = results.get('passed')
+    if not isinstance(passed, (bool, np.bool_)) or not passed:
+        return False
+    for keys in governing:
+        value = _stat(results, *keys)
+        try:
+            if _missing(value):
+                return False
+        except TypeError:  # not a number
+            return False
+    return True
+
+
 def _module_badge(results: Dict, governing: List[Tuple[str, ...]]) -> str:
     """Module badge; a missing governing statistic withholds PASSED (#5438)."""
     if 'passed' not in results or (results['passed'] and any(
@@ -1076,12 +1096,12 @@ class Phase2Validator:
         <div class="summary">
             <div class="stat-card">
                 <div class="stat-label">OCIMF Module</div>
-                {_module_badge(self.ocimf_results, [("max_error",)])}
+                {_module_badge(self.ocimf_results, OCIMF_GOVERNING)}
             </div>
 
             <div class="stat-card">
                 <div class="stat-label">Hydro Coefficients</div>
-                {_module_badge(self.hydro_results, [("added_mass", "max_error"), ("damping", "max_error")])}
+                {_module_badge(self.hydro_results, HYDRO_GOVERNING)}
             </div>
 
             <div class="stat-card">
@@ -1247,8 +1267,13 @@ class Phase2Validator:
         print(f"JSON summary: {json_path}")
         return json_path
 
-    def run_complete_validation(self):
-        """Run complete validation suite."""
+    def suite_passed(self) -> bool:
+        """True only when both the OCIMF and the hydro checks passed."""
+        return (_module_passed(self.ocimf_results, OCIMF_GOVERNING)
+                and _module_passed(self.hydro_results, HYDRO_GOVERNING))
+
+    def run_complete_validation(self) -> bool:
+        """Run complete validation suite; True only if every module passed."""
         print("\n" + "=" * 80)
         print("STARTING COMPLETE PHASE 2 VALIDATION")
         print("=" * 80)
@@ -1280,14 +1305,15 @@ class Phase2Validator:
         print("VALIDATION COMPLETE!")
         print("=" * 80)
         print(f"\nSummary:")
-        print(f"   OCIMF: {'PASSED' if self.ocimf_results.get('passed', False) else 'FAILED'}")
-        print(f"   Hydro: {'PASSED' if self.hydro_results.get('passed', False) else 'FAILED'}")
+        print(f"   OCIMF: {'PASSED' if _module_passed(self.ocimf_results, OCIMF_GOVERNING) else 'FAILED'}")
+        print(f"   Hydro: {'PASSED' if _module_passed(self.hydro_results, HYDRO_GOVERNING) else 'FAILED'}")
         print(f"   Total Time: {total_time:.2f}s")
         print(f"\nOutputs:")
         print(f"   Charts: {self.png_dir}/")
         print(f"   CSV Stats: {self.csv_dir}/")
         print(f"   Dashboard: {self.output_dir}/phase2_validation_dashboard.html")
         print("\n" + "=" * 80)
+        return self.suite_passed()
 
 
 def main(argv=None):
@@ -1300,10 +1326,11 @@ def main(argv=None):
 
     args = parser.parse_args(argv)
 
-    # Run validation
+    # Run validation; exit 0 only when both modules passed.
     validator = Phase2Validator(output_dir=args.output)
-    validator.run_complete_validation()
+    return 0 if validator.run_complete_validation() is True else 1
 
 
 if __name__ == '__main__':
-    main()
+    import sys
+    sys.exit(main())

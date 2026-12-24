@@ -93,7 +93,8 @@ def extract_chain_database(excel_path: str, output_csv: str) -> int:
     return len(df)
 
 
-def extract_wire_database(excel_path: str, output_csv: str) -> int:
+def extract_wire_database(excel_path: str, output_csv: str,
+                          strict: bool = False) -> int:
     """
     Extract wire rope database from Excel "Mooring Wire Data (2)" sheet.
 
@@ -103,6 +104,8 @@ def extract_wire_database(excel_path: str, output_csv: str) -> int:
         Path to Excel workbook
     output_csv : str
         Output CSV file path
+    strict : bool
+        Raise instead of printing [ERROR]/[WARN] and returning 0.
 
     Returns
     -------
@@ -130,6 +133,8 @@ def extract_wire_database(excel_path: str, output_csv: str) -> int:
                 break
 
         if header_row is None:
+            if strict:
+                raise ValueError("could not find header row in wire data sheet")
             print(f"[WARN] Could not find header row in wire data sheet")
             return 0
 
@@ -161,11 +166,14 @@ def extract_wire_database(excel_path: str, output_csv: str) -> int:
         return len(df)
 
     except Exception as e:
+        if strict:
+            raise
         print(f"[ERROR] Failed to extract wire data: {e}")
         return 0
 
 
-def extract_line_database(excel_path: str, output_csv: str) -> int:
+def extract_line_database(excel_path: str, output_csv: str,
+                          strict: bool = False) -> int:
     """
     Extract synthetic line database from Excel "Mooring Line Data" sheet.
 
@@ -175,6 +183,8 @@ def extract_line_database(excel_path: str, output_csv: str) -> int:
         Path to Excel workbook
     output_csv : str
         Output CSV file path
+    strict : bool
+        Raise instead of printing [ERROR]/[WARN] and returning 0.
 
     Returns
     -------
@@ -202,6 +212,8 @@ def extract_line_database(excel_path: str, output_csv: str) -> int:
                 break
 
         if header_row is None:
+            if strict:
+                raise ValueError("could not find header row in line data sheet")
             print(f"[WARN] Could not find header row in line data sheet")
             return 0
 
@@ -233,61 +245,69 @@ def extract_line_database(excel_path: str, output_csv: str) -> int:
         return len(df)
 
     except Exception as e:
+        if strict:
+            raise
         print(f"[ERROR] Failed to extract line data: {e}")
         return 0
 
 
 def main(excel_path="_temp/marine_analysis_data.xlsm",
          output_dir="data/marine_engineering/mooring_components"):
-    """Extract all mooring component databases from Excel."""
+    """Extract all mooring component databases from Excel.
+
+    Returns 0 only when every sheet (chain, wire, line) was read and gave at
+    least one component; otherwise 1. A failing sheet does not stop the others.
+    """
 
     print("=" * 70)
     print("Mooring Component Database Extraction")
     print("=" * 70)
+
+    # Check Excel file exists
+    if excel_path is None or not Path(excel_path).is_file():
+        print(f"[ERROR] Excel file not found at {excel_path}")
+        return 1
 
     output_dir = Path(output_dir)
 
     # Ensure output directory exists
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Check Excel file exists
-    if not Path(excel_path).exists():
-        print(f"[ERROR] Excel file not found at {excel_path}")
-        return
-
     print(f"\nSource: {excel_path}")
     print(f"Output: {output_dir}")
 
-    # Extract databases
-    total_components = 0
-
-    chain_count = extract_chain_database(
-        excel_path,
-        output_dir / "chain_properties.csv"
-    )
-    total_components += chain_count
-
-    wire_count = extract_wire_database(
-        excel_path,
-        output_dir / "wire_properties.csv"
-    )
-    total_components += wire_count
-
-    line_count = extract_line_database(
-        excel_path,
-        output_dir / "line_properties.csv"
-    )
-    total_components += line_count
+    # Extract databases; each sheet must give at least one component.
+    extractors = [
+        ("Chain components", "chain_properties.csv",
+         lambda x, c: extract_chain_database(x, c)),
+        ("Wire rope components", "wire_properties.csv",
+         lambda x, c: extract_wire_database(x, c, strict=True)),
+        ("Synthetic lines", "line_properties.csv",
+         lambda x, c: extract_line_database(x, c, strict=True)),
+    ]
+    counts = {}
+    failures = []
+    for label, csv_name, extract in extractors:
+        try:
+            count = int(extract(excel_path, output_dir / csv_name))
+        except Exception as e:
+            print(f"[ERROR] {label}: {e}")
+            failures.append(f"{label}: {e}")
+            count = 0
+        else:
+            if count < 1:
+                failures.append(f"{label}: no rows extracted")
+        counts[label] = count
+    total_components = sum(counts.values())
 
     # Summary
     print("\n" + "=" * 70)
     print("Extraction Summary")
     print("=" * 70)
-    print(f"Chain components:     {chain_count:>4}")
-    print(f"Wire rope components: {wire_count:>4}")
-    print(f"Synthetic lines:      {line_count:>4}")
+    for label, count in counts.items():
+        print(f"{label + ':':<22}{count:>4}")
     print(f"{'-' * 30}")
-    print(f"Total components:     {total_components:>4}")
+    print(f"{'Total components:':<22}{total_components:>4}")
     print("=" * 70)
 
     # Verify files created
@@ -296,8 +316,15 @@ def main(excel_path="_temp/marine_analysis_data.xlsm",
         size_kb = csv_file.stat().st_size / 1024
         print(f"   {csv_file.name:30s} ({size_kb:>6.1f} KB)")
 
+    if failures:
+        print("\n[FAILED] Extraction incomplete:")
+        for failure in failures:
+            print(f"   {failure}")
+        return 1
     print("\n[OK] Extraction complete!")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    sys.exit(main())

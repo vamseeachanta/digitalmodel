@@ -22,6 +22,7 @@ import seaborn as sns
 import numpy as np
 from pathlib import Path
 import json
+import sys
 from typing import Dict, List, Tuple, Optional
 import warnings
 
@@ -32,19 +33,28 @@ plt.style.use('seaborn-v0_8-darkgrid')
 sns.set_palette("husl")
 
 
+class HydroExtractionError(ValueError):
+    """The workbook gave no usable coefficients (raised only in strict mode)."""
+
+
 class HydrodynamicCoefficientExtractor:
     """Extract and visualize hydrodynamic coefficients from Excel."""
 
     DOF_LABELS = ['Surge', 'Sway', 'Heave', 'Roll', 'Pitch', 'Yaw']
 
-    def __init__(self, excel_path: str, output_dir: str = None):
+    def __init__(self, excel_path: str, output_dir: str = None,
+                 strict: bool = False):
         """
         Initialize extractor.
 
         Args:
             excel_path: Path to Excel file containing Damping sheet
             output_dir: Output directory for charts and data
+            strict: Raise HydroExtractionError when the workbook cannot be
+                read or holds no frequency rows, instead of substituting
+                demonstration sample data. The CLI always runs strict.
         """
+        self.strict = strict
         self.excel_path = Path(excel_path)
         self.output_dir = Path(output_dir) if output_dir else Path('data/marine_engineering/hydrodynamic')
         self.chart_dir = Path('docs/charts/phase2')
@@ -102,11 +112,25 @@ class HydrodynamicCoefficientExtractor:
 
             self.parse_coefficient_matrices(df)
 
-        except FileNotFoundError:
+            if self.strict and len(self.frequencies) == 0:
+                raise HydroExtractionError(
+                    f"no frequency rows in sheet '{sheet_name}' of {self.excel_path}")
+
+        except HydroExtractionError:
+            raise
+        except Exception as e:
+            if self.strict:
+                raise HydroExtractionError(
+                    f"cannot read coefficients from {self.excel_path}: {e}") from e
+            self._fall_back_to_sample(e)
+
+    def _fall_back_to_sample(self, e: Exception):
+        """Non-strict runs only: replace an unreadable workbook by sample data."""
+        if isinstance(e, FileNotFoundError):
             print(f"❌ File not found: {self.excel_path}")
             print(f"💡 Creating sample data for demonstration...")
             self.create_sample_data()
-        except Exception as e:
+        else:
             print(f"⚠️  Error reading Excel: {e}")
             print(f"💡 Creating sample data for demonstration...")
             self.create_sample_data()
@@ -560,17 +584,9 @@ class HydrodynamicCoefficientExtractor:
             from plotly.subplots import make_subplots
             plotly_available = True
         except ImportError:
-            print("   ⚠️  Plotly not available. Installing...")
-            import subprocess
-            subprocess.run(['.venv/Scripts/python.exe', '-m', 'pip', 'install', 'plotly'],
-                         capture_output=True)
-            try:
-                import plotly.graph_objects as go
-                from plotly.subplots import make_subplots
-                plotly_available = True
-            except:
-                plotly_available = False
-                print("   ⚠️  Could not install plotly. Skipping interactive plots.")
+            # Never install software from here: report the gap and go on.
+            plotly_available = False
+            print("   ⚠️  Plotly not available. Skipping interactive plots.")
 
         html_content = """
 <!DOCTYPE html>
@@ -923,18 +939,32 @@ def main(argv=None):
                        help='Sheet name containing coefficient data')
     parser.add_argument('--output', type=str, default='data/marine_engineering/hydrodynamic',
                        help='Output directory for data files')
+    parser.add_argument('--no-sample', action='store_true',
+                       help='Fail (exit 1) instead of substituting sample data when '
+                            'the workbook cannot be read or has no frequency rows; '
+                            'requires --excel')
 
     args = parser.parse_args(argv)
+
+    if args.no_sample and not args.excel:
+        print("error: --no-sample needs --excel", file=sys.stderr)
+        return 2
 
     # Create extractor
     extractor = HydrodynamicCoefficientExtractor(
         excel_path=args.excel if args.excel else 'sample_data.xlsx',
-        output_dir=args.output
+        output_dir=args.output,
+        strict=args.no_sample,
     )
 
     # Run complete extraction
-    extractor.run_complete_extraction()
+    try:
+        extractor.run_complete_extraction()
+    except HydroExtractionError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

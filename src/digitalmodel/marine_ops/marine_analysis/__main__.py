@@ -22,6 +22,7 @@ Examples:
 
 import sys
 import argparse
+import numbers
 from pathlib import Path
 
 
@@ -34,24 +35,31 @@ def _profile(args):
     return 0
 
 
+def _status(code):
+    """0 only for an explicit integer 0 (NumPy integers too); anything else is 1."""
+    return 0 if isinstance(code, numbers.Integral) and not isinstance(code, bool) \
+        and code == 0 else 1
+
+
 def _extract(args):
     if args.type == 'ocimf':
         from .extraction import extract_ocimf
         extract_ocimf.extract_ocimf_database(
             args.input, str(Path(args.output) / 'ocimf_database.csv'))
-    elif args.type == 'hydro':
+        return 0
+    if args.type == 'hydro':
         from .extraction import extract_hydro
-        extract_hydro.main(['--excel', args.input, '--output', args.output])
-    else:
-        from .extraction import extract_mooring
-        extract_mooring.main(excel_path=args.input, output_dir=args.output)
-    return 0
+        # --no-sample: an unreadable workbook fails, never becomes sample data.
+        return _status(extract_hydro.main(
+            ['--excel', args.input, '--output', args.output, '--no-sample']))
+    from .extraction import extract_mooring
+    return _status(extract_mooring.main(excel_path=args.input,
+                                        output_dir=args.output))
 
 
 def _validate(args):
     from .validation import validate_phase2
-    validate_phase2.main(['--output', args.output])
-    return 0
+    return _status(validate_phase2.main(['--output', args.output]))
 
 
 def _visualize(args):
@@ -143,7 +151,8 @@ def main(argv=None):
     used_input = getattr(args, 'input', None)
     if args.command == 'visualize' and args.type == 'integration':
         used_input = None
-    if used_input and not Path(used_input).exists():
+    # An empty string or a folder is not an input file (exit 2, not "not given").
+    if used_input is not None and not Path(used_input).is_file():
         print(f"error: input not found: {used_input}", file=sys.stderr)
         return 2
 
