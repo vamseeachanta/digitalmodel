@@ -69,8 +69,10 @@ are baked in).
      where the half-freeboard immersion angle is the heel at which one half
      of the freeboard to the deck edge is immersed (170.170(a)(1)). It is
      the vessel input `half_freeboard_immersion_deg`, or
-     `half_freeboard_not_limiting` with a written reason; the deck-edge
-     angle does not stand in for it. A half-freeboard angle above a supplied
+     `half_freeboard_not_limiting` with a written reason. Without either,
+     the check is an open item (`not_evaluated`); a supplied deck-edge
+     angle below `max_heel_deg` is then used as an upper bound on T, so a
+     weather row that fails there gives `fail`. A half-freeboard angle above a supplied
      deck-edge angle, or `half_freeboard_not_limiting` with a deck-edge angle
      below `max_heel_deg`, is refused (half the freeboard immerses first). Accepted
      angles are finite and > 0 degrees; the

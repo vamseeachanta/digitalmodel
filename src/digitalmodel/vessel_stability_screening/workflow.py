@@ -133,8 +133,10 @@ Otherwise a missing input gives ``not_evaluated``: an undeclared free surface,
 intact criteria that were not run and not excluded with a reason, or a
 downflooding, deck-edge or half-freeboard angle that a check needs (the
 170.170 weather check takes ``half_freeboard_immersion_deg`` or
-``half_freeboard_not_limiting``; a half-freeboard input that contradicts a
-supplied deck-edge angle raises ValueError). Exclusions made with a
+``half_freeboard_not_limiting``; without either, a deck-edge angle below
+``max_heel_deg`` is used as an upper bound on T, so its failure still gives
+``fail``; a half-freeboard input that contradicts a supplied deck-edge angle
+raises ValueError). Exclusions made with a
 reason are listed in ``excluded_checks``. Missing trim data does not change the
 status; ``trim_status`` says what was not evaluated.
 
@@ -255,20 +257,33 @@ def router(cfg: dict) -> dict:
             imo_intact_criteria(curve, equilibrium.gm_fluid_m, imo, downflooding)
         )
     if weather is not None:
+        half_reason = _not_limiting(vessel, "half_freeboard", half_freeboard, "vessel")
         check_half_freeboard_against_deck_edge(
-            weather.max_heel_deg,
-            deck_edge,
-            half_freeboard,
-            bool(_not_limiting(vessel, "half_freeboard", half_freeboard, "vessel")),
+            weather.max_heel_deg, deck_edge, half_freeboard, bool(half_reason)
         )
-        criteria_results.append(
-            weather_criterion_cfr_170_170(
-                weather,
-                condition.displacement_t,
-                equilibrium.gm_fluid_m,
-                half_freeboard_immersion_deg=half_freeboard,
+        # Without the half-freeboard angle or a reason, a deck edge below
+        # max_heel_deg still bounds T from above (half the freeboard immerses
+        # first): a fail there is a real fail; a pass stays an open item.
+        bound = (
+            half_freeboard is None
+            and not half_reason
+            and deck_edge is not None
+            and deck_edge < weather.max_heel_deg
+        )
+        weather_row = weather_criterion_cfr_170_170(
+            weather,
+            condition.displacement_t,
+            equilibrium.gm_fluid_m,
+            half_freeboard_immersion_deg=deck_edge if bound else half_freeboard,
+        )
+        if bound:
+            weather_row = replace(
+                weather_row,
+                description=weather_row.description
+                + " (deck-edge angle: upper bound on T, half-freeboard angle "
+                "not supplied)",
             )
-        )
+        criteria_results.append(weather_row)
     if lifting_case is not None:
         if curve is None:
             raise ValueError(

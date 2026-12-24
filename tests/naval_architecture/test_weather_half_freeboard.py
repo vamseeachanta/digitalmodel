@@ -358,3 +358,69 @@ def test_workflow_low_deck_with_true_half_freeboard(tmp_path):
     # P A H / (W tan 5.355825) = 140.964208 / (5248 x 0.09375) = 0.286513 m.
     result = _low_deck_run(tmp_path, {"half_freeboard_immersion_deg": LOW_HALF})
     assert _weather_row(result)["required"] == pytest.approx(0.286513, abs=1e-6)
+
+
+# -- round 5: a supplied deck edge is never discarded ---------------------------
+# Legacy config: deck edge given, no half-freeboard angle and no reason. Main
+# took T = deck edge. The deck edge bounds the half-freeboard angle from above,
+# so a weather row evaluated there that fails is a real fail.
+# KG 7.213333 m -> fluid GM = KM 7.333333 - 7.213333 = 0.12 m.
+GM_012_ITEMS = [
+    {"name": "lightship", "weight_t": 3000.0, "vcg_m": 7.213333333333333,
+     "lcg_m": 40.0, "contents": "solid"},
+    {"name": "cargo", "weight_t": 2248.0, "vcg_m": 7.213333333333333,
+     "lcg_m": 40.0, "contents": "solid"},
+]
+
+
+def _legacy_run(tmp_path, deck_deg):
+    settings = copy.deepcopy(SETTINGS)
+    settings["loading_condition"]["items"] = copy.deepcopy(GM_012_ITEMS)
+    settings["vessel"]["deck_edge_immersion_deg"] = deck_deg
+    del settings["vessel"]["half_freeboard_immersion_deg"]
+    settings["output_dir"] = str(tmp_path / "results")
+    cfg = {"basename": "vessel_stability_screening",
+           "vessel_stability_screening": settings,
+           "_config_dir_path": str(tmp_path)}
+    return router(cfg)["vessel_stability_screening"]
+
+
+@pytest.mark.parametrize("deck_deg, required", [
+    (HALF_FREEBOARD, GM_REQ),   # 140.964208 / (5248 x 0.1875) = 0.143256 m
+    (LOW_HALF, 0.286513),       # 140.964208 / (5248 x 0.09375) = 0.286513 m
+])
+def test_legacy_deck_edge_below_14_still_fails(tmp_path, deck_deg, required):
+    result = _legacy_run(tmp_path, deck_deg)
+    row = _weather_row(result)
+    assert row["required"] == pytest.approx(required, abs=1e-6)
+    assert row["status"] == "fail"
+    assert "upper bound" in row["description"]
+    assert result["screening_status"] == "fail"
+    # The missing half-freeboard angle stays an open item.
+    assert any("half_freeboard_immersion_deg" in item
+               for item in result["status_reasons"])
+
+
+def test_legacy_deck_edge_above_14_keeps_14_deg(tmp_path):
+    # Deck edge 20.556 deg >= 14: T stays 14 deg, GM 0.12 > 0.107732 passes,
+    # and the status stays not_evaluated (half-freeboard angle missing).
+    result = _legacy_run(tmp_path, DECK_EDGE)
+    row = _weather_row(result)
+    assert row["required"] == pytest.approx(GM_REQ_14, abs=1e-6)
+    assert row["status"] == "pass"
+    assert "upper bound" not in row["description"]
+    assert result["screening_status"] == "not_evaluated"
+
+
+@pytest.mark.parametrize("deck_deg", [0.0, -5.0, float("nan")])
+def test_legacy_unusable_deck_edge_rejected(tmp_path, deck_deg):
+    with pytest.raises(ValueError):
+        _legacy_run(tmp_path, deck_deg)
+
+
+@pytest.mark.parametrize("cast", [np.int32, np.int64, np.float32])
+def test_legacy_deck_edge_numpy_types(tmp_path, cast):
+    # Deck edge 10 deg: 140.964208 / (5248 tan 10) = 0.152334 m > GM 0.12.
+    result = _legacy_run(tmp_path, cast(10))
+    assert _weather_row(result)["required"] == pytest.approx(0.152334, abs=1e-6)
+    assert result["screening_status"] == "fail"
