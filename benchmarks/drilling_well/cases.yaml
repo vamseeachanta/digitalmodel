@@ -324,8 +324,8 @@ cases:
     collapse-7in-29ppf-l80-published.
 
 - id: collapse-7in-29ppf-l80-published
-  function: digitalmodel.well.tubulars.casing:Casing.collapse_psi
-  call: digitalmodel.well.tubulars.casing:Casing.collapse_psi
+  function: digitalmodel.well.tubulars.casing:Casing.collapse_rating_psi
+  call: digitalmodel.well.tubulars.casing:Casing.collapse_rating_psi
   instance: {new: "digitalmodel.well.tubulars.casing:casing", args: [L80], kwargs: {od_in: 7.0, weight_ppf: 29.0}}
   expected: {p: 7020.0}
   outputs: {p: ""}
@@ -335,15 +335,15 @@ cases:
     type: published_table
     ref: "[AADE19] Examples 1 and 2: 7 in 29 lb/ft (t = 0.408 in) L80, Pc = 7020 psi"
   hand_calculation: >-
-    Table comparison, a known gap (#6176). The full-precision result
-    7025.598 psi (case collapse-7in-29ppf-l80-formula) rounds to 7,030 psi,
-    not the published 7,020 psi (error 5.598 psi). The ties 7,015 and 7,025
-    both round (ties to even) to 7,020. With D/t rounded to two decimals
-    (17.16) the same formula gives 80000 (3.070754816/17.16 - 0.0667202) -
-    1955.277168 = 7022.98 psi, which rounds to 7,020 psi; the same rounding
-    also reproduces the other three published ratings, with full-precision
-    factors (19.34: 6229.66 -> 6,230; 17.16 P110: 8527.91 -> 8,530; 35.20:
-    1130.23 -> 1,130). The D/t rounding rule is not confirmed from the
+    Table convention (#6176): D/t rounded to two decimals, result to 10 psi.
+    D/t = 7/0.408 = 17.156863 -> 17.16, plastic range for 80 ksi. P =
+    80000 (3.070754816/17.16 - 0.0667202) - 1955.277168 = 7022.98 psi,
+    rounds to 7,020 psi (7,015 and 7,025 both round, ties to even, to
+    7,020). The full-precision collapse_psi 7025.598 psi (case
+    collapse-7in-29ppf-l80-formula) would round to 7,030 psi. The same D/t
+    rounding reproduces the other published ratings (19.34: 6229.66 ->
+    6,230; 17.16 P110: 8527.91 -> 8,530; 35.20: 1130.23 -> 1,130). The
+    rounding rule is inferred from these ratings, not quoted from the
     Bulletin text.
 
 - id: collapse-13p375in-54p5ppf-j55-published

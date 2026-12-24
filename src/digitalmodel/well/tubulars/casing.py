@@ -178,8 +178,32 @@ def collapse_pressure(od_in: float, wt_in: float,
     """
     _check_pipe(od_in, wt_in, min_yield_psi)
     positive("wall thickness", wt_in)
-    dt = od_in / wt_in
-    yp = min_yield_psi
+    return _collapse_at_dt(od_in / wt_in, min_yield_psi)
+
+
+#: Decimals of D/t used for the published API 5C3 collapse tables.
+TABLE_DT_DECIMALS = 2
+
+
+def table_collapse_pressure(od_in: float, wt_in: float,
+                            min_yield_psi: float) -> tuple[float, str]:
+    """API 5C3 collapse (psi) and regime with D/t rounded to two decimals.
+
+    The published collapse tables evaluate the formulas at D/t rounded to two
+    decimals (issue #6176). This reproduces the published ratings 7" 29# L80
+    7,020 psi (D/t 17.16), 7" 26# and 29# P110 6,230 and 8,530 psi and
+    13-3/8" 54.5# J55 1,130 psi; at full-precision D/t the L80 value is
+    7,025.6 psi, which rounds to 7,030 psi. The rounding rule is inferred from
+    those ratings, not quoted from the Bulletin text.
+    """
+    _check_pipe(od_in, wt_in, min_yield_psi)
+    positive("wall thickness", wt_in)
+    dt = round(float(od_in) / float(wt_in), TABLE_DT_DECIMALS)
+    return _collapse_at_dt(dt, float(min_yield_psi))
+
+
+def _collapse_at_dt(dt: float, yp: float) -> tuple[float, str]:
+    """Collapse pressure (psi) and regime at slenderness ``dt`` and yield ``yp``."""
     a, b, c, f, g = _collapse_constants(yp)
 
     # Regime boundaries on D/t.
@@ -260,6 +284,17 @@ class Casing:
         """API 5C3 collapse rating, psi."""
         return collapse_pressure(self.od_in, self.wt_in,
                                  self.grade.min_yield_psi)[0]
+
+    @property
+    def collapse_rating_psi(self) -> float:
+        """Published-table collapse rating, psi (D/t to 2 decimals, 10 psi step).
+
+        Use this to compare with API table values; :attr:`collapse_psi` is the
+        full-precision formula value used in design checks.
+        """
+        p = table_collapse_pressure(self.od_in, self.wt_in,
+                                    self.grade.min_yield_psi)[0]
+        return float(round(p / 10.0) * 10.0)
 
     @property
     def collapse_regime(self) -> str:

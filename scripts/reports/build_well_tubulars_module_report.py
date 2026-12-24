@@ -39,6 +39,7 @@ INVENTORY = {
         "internal_yield_pressure": "Burst rating 0.875 x 2 Yp t / D [psi]. Evaluated.",
         "pipe_body_yield_strength": "Axial body yield Yp x metal area [lbf]. Evaluated.",
         "collapse_pressure": "Four-regime collapse rating [psi] and regime name, selected on D/t. Evaluated (plastic regime only).",
+        "table_collapse_pressure": "Four-regime collapse [psi] and regime at D/t rounded to two decimals, the published-table convention. NOT_EVALUATED.",
         "Casing": "Product: OD, wall [in], grade, optional weight [lb/ft] and drift [in]; rating properties and to_tubular_geometry. Evaluated.",
         "list_sizes": "Sorted casing (OD, weight) catalog keys. NOT_EVALUATED.",
         "wall_for_size": "Catalog wall [in] for a casing (OD, weight) key. Evaluated (5.5 in, 23 lb/ft).",
