@@ -92,25 +92,26 @@ rows:
     class: gap
     follow_up: 6994
   - module: src/digitalmodel/ansys/native_tensor_audit.py
-    line: 178
-    operator: "value <= limit.value (local; equilibrium gate at lines 215-216 passes max(abs(sum)), linearized-stress measures at line 416)"
-    class: gap
-    follow_up: 6996
+    line: 183
+    operator: >-
+      Criterion(comparator=<=): absolute_residual |sum - 0| for the force (N) and
+      moment (N mm) equilibrium gate (line 242), signed_value for the stress
+      measures in the result set's stress unit (line 443) (#6996)
+    class: shared-operator
   - module: src/digitalmodel/ansys/native_plot_evidence.py
-    line: 132
-    operator: "abs(native_peak - raw_von_mises) <= peak_tolerance (local absolute residual)"
-    class: gap
-    follow_up: 6997
+    line: 135
+    operator: >-
+      Criterion(operator=absolute_residual, comparator=<=).evaluate(native_peak,
+      raw_von_mises) in the result set's stress unit (#6997)
+    class: shared-operator
   - module: src/digitalmodel/ansys/analysis_lookup.py
-    line: 190
-    operator: "abs(actual - expected) > tolerance (local absolute residual, exact Fraction)"
-    class: gap
-    follow_up: 6998
+    line: 207
+    operator: "Criterion(operator=absolute_residual, comparator=<=).evaluate(actual, expected), limit absolute_tolerance of the verification entry"
+    class: shared-operator
   - module: src/digitalmodel/ansys/results_extractor.py
-    line: 499
-    operator: "abs(force_val) <= abs(criterion) (local magnitude of parsed convergence value)"
-    class: gap
-    follow_up: 6999
+    line: 57
+    operator: "Criterion(operator=absolute_residual, comparator=<=).evaluate(force value, zero origin), limit |criterion| as printed by the solver"
+    class: shared-operator
   - module: src/digitalmodel/ansys/fatigue_postprocessor.py
     line: 444
     operator: within_limit(utilization, 1.0) from digitalmodel.common.limits

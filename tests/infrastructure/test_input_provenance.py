@@ -9,11 +9,13 @@ boundary values below are enumerated by hand independently of the helper.
 import hashlib
 import json
 
+import numpy as np
 import pytest
 
 from digitalmodel.infrastructure.input_provenance import (
     bounded_leaves,
     load_bounded_json,
+    load_bounded_yaml,
     verify_payload_inventory,
 )
 
@@ -255,3 +257,108 @@ def test_decoder_recursion_error_is_a_controlled_refusal(monkeypatch):
     monkeypatch.setattr(json, "loads", exhausted)
     with pytest.raises(ValueError, match="excessive JSON"):
         load_bounded_json(b"0", max_bytes=1, max_nodes=1, max_depth=0)
+
+
+# YAML admission: one node per value occurrence, aliases charged on every use,
+# keys not counted (as in bounded_leaves).
+
+def _load_yaml(raw, nodes=10, depth=3, aliases=4):
+    return load_bounded_yaml(raw, max_bytes=len(raw) if raw else 1,
+                             max_nodes=nodes, max_depth=depth, max_aliases=aliases)
+
+
+def test_plain_mapping_loads_within_exact_budget():
+    """Root + a + list + two items = 5 nodes; the list items sit at depth 2."""
+    raw = b"a: 1\nb: [x, 2.5]\n"
+    assert _load_yaml(raw, nodes=5, depth=2) == {"a": 1, "b": ["x", 2.5]}
+    with pytest.raises(ValueError, match="node budget"):
+        _load_yaml(raw, nodes=4, depth=2)
+    with pytest.raises(ValueError, match="depth"):
+        _load_yaml(raw, nodes=5, depth=1)
+
+
+def test_alias_expansion_is_charged_per_use():
+    """Root + four occurrences of a 3-node list (list + two items) = 13 nodes."""
+    raw = b"a: &x [1, 2]\nb: *x\nc: *x\nd: *x\n"
+    assert _load_yaml(raw, nodes=13, aliases=3)["d"] == [1, 2]
+    with pytest.raises(ValueError, match="node budget"):
+        _load_yaml(raw, nodes=12, aliases=3)
+
+
+def test_alias_count_is_limited_before_construction():
+    """Three alias events exceed an alias budget of two."""
+    raw = b"a: &x [1]\nb: *x\nc: *x\nd: *x\n"
+    with pytest.raises(ValueError, match="alias"):
+        _load_yaml(raw, nodes=100, aliases=2)
+
+
+def test_nested_alias_bomb_refuses_on_node_budget():
+    """Root + 3 + 7 + 15 + 31 + 63 = 120 expanded nodes, beyond a budget of 20."""
+    raw = (b"l0: &a [x, x]\nl1: &b [*a, *a]\nl2: &c [*b, *b]\n"
+           b"l3: &d [*c, *c]\nl4: [*d, *d]\n")
+    with pytest.raises(ValueError, match="node budget"):
+        _load_yaml(raw, nodes=20, depth=6, aliases=8)
+
+
+def test_depth_is_checked_on_events_before_composition():
+    """Depth 5 flow sequence refuses at max_depth=4 without recursion."""
+    raw = b"[[[[[1]]]]]"
+    with pytest.raises(ValueError, match="depth"):
+        _load_yaml(raw, nodes=10, depth=4)
+    deep = b"[" * 5000 + b"]" * 5000
+    with pytest.raises(ValueError, match="depth"):
+        load_bounded_yaml(deep, max_bytes=len(deep), max_nodes=10,
+                          max_depth=10, max_aliases=0)
+
+
+@pytest.mark.parametrize("raw,match", [
+    (b"a: 1\na: 2\n", "Duplicate YAML key"),  # PyYAML alone keeps the last value
+    (b"base: &b {k: 1}\nderived:\n  <<: *b\n  k: 2\n", "merge keys"),
+    (b"a: !!python/object:builtins.dict {}\n", "Explicit YAML tags"),
+    (b"a: !!binary aGk=\n", "Explicit YAML tags"),
+    (b"a: !!str 1\n", "Explicit YAML tags"),
+    (b"a: !custom 1\n", "Explicit YAML tags"),
+    (b"a: 1\n---\nb: 2\n", "one YAML document"),
+    (b"", "one YAML document"),
+    (b"? [1]\n: x\n", "Invalid or excessive YAML|keys must be strings"),
+    (b"a: .nan\n", "Non-finite"),
+    (b"a: [.inf]\n", "Non-finite"),
+    (b"a: 2026-01-01\n", "Unsupported source value type"),  # implicit datetime
+    (b"a: [1\n", "Invalid or excessive YAML"),
+    (b"a: \"\\x\"\n", "Invalid or excessive YAML"),
+    (b"\xff\xfe", "Invalid or excessive YAML"),  # not UTF-8
+])
+def test_unsafe_or_ambiguous_yaml_refuses(raw, match):
+    with pytest.raises(ValueError, match=match):
+        load_bounded_yaml(raw, max_bytes=max(len(raw), 1), max_nodes=50,
+                          max_depth=5, max_aliases=4)
+
+
+def test_byte_budget_refuses_before_parsing():
+    raw = b"a: 1\n"
+    with pytest.raises(ValueError, match="bounded bytes"):
+        load_bounded_yaml(raw, max_bytes=len(raw) - 1, max_nodes=5,
+                          max_depth=1, max_aliases=0)
+
+
+@pytest.mark.parametrize("raw", ["a: 1", bytearray(b"a: 1"), None, 1])
+def test_non_bytes_input_refuses(raw):
+    with pytest.raises(ValueError, match="bounded bytes"):
+        load_bounded_yaml(raw, max_bytes=10, max_nodes=5, max_depth=1, max_aliases=0)
+
+
+@pytest.mark.parametrize("name", ["max_bytes", "max_nodes", "max_depth", "max_aliases"])
+@pytest.mark.parametrize("bad", [True, np.int32(5), 5.0, -1, None, float("nan"), "5"])
+def test_limits_must_be_plain_non_negative_ints(name, bad):
+    limits = {"max_bytes": 10, "max_nodes": 5, "max_depth": 1, "max_aliases": 0}
+    limits[name] = bad
+    with pytest.raises(ValueError, match="limit"):
+        load_bounded_yaml(b"a: 1", **limits)
+
+
+def test_zero_alias_budget_and_root_scalars():
+    """A scalar root is one node at depth zero; explicit null is kept."""
+    assert load_bounded_yaml(b"null", max_bytes=4, max_nodes=1, max_depth=0,
+                             max_aliases=0) is None
+    assert load_bounded_yaml(b"'yes'", max_bytes=5, max_nodes=1, max_depth=0,
+                             max_aliases=0) == "yes"
