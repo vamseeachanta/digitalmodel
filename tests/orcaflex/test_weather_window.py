@@ -292,3 +292,12 @@ class TestScatterOccurrenceValidation:
         )
         with pytest.raises(ValueError, match="shape"):
             sd.total_probability_below(1.5)
+
+    @pytest.mark.parametrize("bad", [[0.5, 0.5], "0.5", 0.5])
+    def test_not_two_dimensional_refused(self, bad):
+        with pytest.raises(ValueError):
+            self._sd(bad)
+
+    def test_explicit_none_uses_default_scatter(self):
+        sd = ScatterDiagram(occurrences=None)
+        assert sd.get_occurrences().shape == (len(sd.hs_bins), len(sd.tp_bins))
