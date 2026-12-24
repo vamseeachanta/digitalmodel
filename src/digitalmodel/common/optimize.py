@@ -80,20 +80,42 @@ class Problem:
     names: Sequence[str] | None = None
 
     def __post_init__(self) -> None:
+        # Validate, then keep immutable copies: the frozen dataclass would
+        # otherwise hold references to the caller's lists, and a later change
+        # to them would bypass these checks.
         x0 = np.asarray(self.x0, dtype=float).ravel()
         if x0.size == 0 or not np.all(np.isfinite(x0)):
             raise ValueError("x0 must be a non-empty sequence of finite values")
+        bounds = None
         if self.bounds is not None:
-            if len(self.bounds) != x0.size:
+            pairs = [tuple(b) for b in self.bounds]
+            if len(pairs) != x0.size:
                 raise ValueError("bounds must give one (lo, hi) pair per variable")
-            for i, (lo, hi) in enumerate(self.bounds):
+            bounds = []
+            for i, pair in enumerate(pairs):
+                if len(pair) != 2:
+                    raise ValueError(f"bounds[{i}] must be a (lo, hi) pair: {pair}")
+                lo, hi = (None if s is None else float(s) for s in pair)
                 for side in (lo, hi):
-                    if side is not None and math.isnan(float(side)):
-                        raise ValueError(f"bounds[{i}] has a NaN side: ({lo}, {hi})")
-                if lo is not None and hi is not None and float(lo) > float(hi):
-                    raise ValueError(f"bounds[{i}] has lo > hi: ({lo}, {hi})")
-        if self.names is not None and len(self.names) != x0.size:
-            raise ValueError("names must give one label per variable")
+                    if side is not None and math.isnan(side):
+                        raise ValueError(f"bounds[{i}] has a NaN side: {pair}")
+                if lo is not None and hi is not None and lo > hi:
+                    raise ValueError(f"bounds[{i}] has lo > hi: {pair}")
+                bounds.append((lo, hi))
+            bounds = tuple(bounds)
+        constraints = tuple(self.constraints)
+        for c in constraints:
+            if not isinstance(c, Constraint):
+                raise TypeError(f"constraints must be Constraint objects, got {c!r}")
+        names = None
+        if self.names is not None:
+            names = tuple(str(a) for a in self.names)
+            if len(names) != x0.size:
+                raise ValueError("names must give one label per variable")
+        object.__setattr__(self, "x0", tuple(float(v) for v in x0))
+        object.__setattr__(self, "bounds", bounds)
+        object.__setattr__(self, "constraints", constraints)
+        object.__setattr__(self, "names", names)
         _require_unique("variable names", _labels(self))
         _require_unique("constraint names", _constraint_labels(self))
 
@@ -206,7 +228,8 @@ def evaluate(problem: Problem, x: Sequence[float]) -> Evaluation:
         worst = max(worst, miss if math.isfinite(v) else math.inf)
     lo, hi = problem.bound_arrays()
     outside = np.maximum(lo - xv, 0.0) + np.maximum(xv - hi, 0.0)
-    worst = max(worst, float(outside.max(initial=0.0)))
+    out = float(outside.max(initial=0.0))
+    worst = max(worst, out if math.isfinite(out) else math.inf)
     if not math.isfinite(f):
         worst = math.inf
     return Evaluation(f, values, worst)
@@ -323,14 +346,19 @@ def _checked_result(
     message: str,
     feas_tol: float = FEAS_TOL,
     seconds: float = 0.0,
+    evaluation: Evaluation | None = None,
 ) -> Result:
-    """A :class:`Result` whose values and feasibility come from :func:`evaluate`."""
+    """A :class:`Result` whose values and feasibility come from :func:`evaluate`.
+
+    ``evaluation`` reuses an evaluation of ``problem`` at ``x`` already made,
+    so that one call of the true functions decides every report at that point.
+    """
     feas_tol = _require_feas_tol(feas_tol)
     xv = np.asarray(x, dtype=float).ravel()
     if not np.all(np.isfinite(xv)):
         converged = False
         message += " (non-finite answer)"
-    ev = evaluate(problem, xv)
+    ev = evaluate(problem, xv) if evaluation is None else evaluation
     return Result(
         x=[float(v) for v in xv],
         objective=ev.objective,

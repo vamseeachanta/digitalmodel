@@ -296,6 +296,57 @@ def test_numpy_integer_inputs():
     assert r.objective == pytest.approx(1.0, abs=1e-8)
 
 
+def test_problem_snapshots_bounds_against_later_changes():
+    # x = (0, 2) is 2 - 1 = 1 outside the second bound. Changing the caller's
+    # list afterwards (even to a NaN side) must not change the check.
+    bounds = [(0.0, 1.0), (0.0, 1.0)]
+    p = Problem(lambda x, ops: 0.0, [0.0, 0.0], bounds=bounds)
+    bounds[0] = (math.nan, 1.0)
+    bounds[1] = (None, None)
+    assert p.bounds == ((0.0, 1.0), (0.0, 1.0))
+    assert evaluate(p, [0.0, 2.0]).max_violation == 1.0
+
+
+def test_problem_snapshots_bound_pairs():
+    pair = [0.0, 1.0]
+    p = Problem(lambda x, ops: 0.0, [0.0], bounds=[pair])
+    pair[1] = -5.0
+    assert evaluate(p, [2.0]).max_violation == 1.0  # 2 - 1
+
+
+def test_problem_snapshots_constraints_names_and_x0():
+    cs = [Constraint(lambda x, ops: -1.0, name="low"), Constraint(lambda x, ops: 1.0)]
+    names = ["x", "y"]
+    x0 = [0.0, 0.0]
+    p = Problem(lambda x, ops: 0.0, x0, constraints=cs, names=names)
+    cs[0] = Constraint(cs[0].fun, name="c1")
+    cs.append(Constraint(lambda x, ops: -9.0))
+    names[1] = "x"
+    x0.append(5.0)
+    ev = evaluate(p, [0.0, 0.0])
+    assert ev.constraints == {"low": -1.0, "c1": 1.0}
+    assert ev.max_violation == 1.0
+    assert p.n == 2
+    r = solve(p)
+    assert r.as_dict().keys() == {"x", "y"}
+
+
+def test_problem_refuses_bad_bound_pairs_and_constraints():
+    with pytest.raises(ValueError, match="pair"):
+        Problem(lambda x, ops: 0.0, [0.0], bounds=[(0.0, 1.0, 2.0)])
+    with pytest.raises(TypeError, match="Constraint"):
+        Problem(lambda x, ops: 0.0, [0.0], constraints=[lambda x, ops: 1.0])
+
+
+def test_problem_bounds_accept_numpy_integers():
+    p = Problem(
+        lambda x, ops: 0.0, [0.0], bounds=[(np.int32(0), np.int32(2))]
+    )
+    assert p.bounds == ((0.0, 2.0),)
+    assert type(p.bounds[0][1]) is float
+    assert evaluate(p, [3]).max_violation == 1.0  # 3 - 2
+
+
 def test_refuses_unknown_backend_and_kind():
     with pytest.raises(ValueError, match="backend"):
         solve(ROSENBROCK, backend="cplex")

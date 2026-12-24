@@ -285,3 +285,55 @@ def test_mismatched_problems_refused(surrogate):
 def test_surrogate_runs_on_scipy_directly(surrogate):
     sur_p, _ = _problems(surrogate)
     assert solve(sur_p).feasible
+
+
+def test_one_true_evaluation_decides_confirmed_and_answer():
+    # A calculation that reads -0.15 first and +0.10 second (noisy or
+    # stateful). Both reports must come from the first reading: one call,
+    # violation 0.15, failed answer.
+    q = Surrogate.build(lambda x: x * x, {"x": [0, 1]}, refine=False)
+    readings = iter([-0.15, 0.10])
+    calls = []
+
+    def g(x, ops):
+        calls.append(float(x[0]))
+        return next(readings)
+
+    true_p = Problem(
+        lambda x, ops: (x[0] - 0.5) ** 2,
+        [0.5],
+        bounds=q.bounds,
+        constraints=[Constraint(g, name="g")],
+    )
+    out = solve_with_surrogate(_two_node_problems(q, q), true_p, [q], polish=False)
+    assert len(calls) == 1
+    assert out.confirmed.max_violation == pytest.approx(0.15, abs=1e-12)
+    assert out.answer.max_violation == out.confirmed.max_violation
+    assert out.answer.constraints == {"g": -0.15}
+    assert not out.answer.feasible
+    assert not out.answer.success
+
+
+def test_mixed_cell_outside_grid_calls_direct_at_the_clamped_edge():
+    # x = 2 clamps to the edge x = 1, where the direct value is 10 x 1 = 10,
+    # not 10 x 2 = 20. y = 0.5 sits in the mixed cell of flag "on".
+    seen = []
+
+    def fun(x, y):
+        seen.append((x, y))
+        return {"z": 10 * x, "on": y >= 0.5}
+
+    f = Surrogate.build(
+        fun, {"x": [0, 1], "y": [0, 1]}, output="z", flags=["on"], refine=False
+    )
+    seen.clear()
+    assert f([2, 0.5]) == 10.0
+    assert seen == [(1.0, 0.5)]
+    assert f.clamped == 1
+    assert f.direct_calls == 1
+    assert f([1, 0.5]) == 10.0
+    assert f([-3, 0.5]) == 0.0  # clamps to x = 0: 10 x 0 = 0
+    assert f([np.int32(2), 0.5]) == 10.0
+    assert f.clamped == 3
+    with pytest.raises(ValueError):
+        f([math.nan, 0.5])

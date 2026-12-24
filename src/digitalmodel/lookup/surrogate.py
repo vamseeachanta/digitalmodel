@@ -9,7 +9,7 @@ those calls in :attr:`Surrogate.clamped` so a result that relied on them can
 be refused. Where the table cannot be trusted inside the grid (a ``flags``
 column differs over the enclosing cell, so the interpolation mixes two
 regimes, or the interpolated value is NaN), the surrogate calls the direct
-function instead and counts it in :attr:`Surrogate.direct_calls`; without a
+function instead, at the same clamped point, and counts it in :attr:`Surrogate.direct_calls`; without a
 direct function it raises ``ValueError``.
 
 The surrogate is used for search, not for the answer. :func:`solve_with_surrogate`
@@ -123,7 +123,15 @@ class Surrogate:
                 "used there without a direct call (give Surrogate a direct function)"
             )
         self.direct_calls += 1
-        return self._value(self.direct(**p))
+        # The direct call uses the same clamped point as the table, so a
+        # point outside the grid never gets a value from beyond the edge.
+        return self._value(self.direct(**self._clamp(p)))
+
+    def _clamp(self, p: Mapping[str, float]) -> dict[str, float]:
+        return {
+            a: min(max(v, self.table.axes[a][0]), self.table.axes[a][-1])
+            for a, v in p.items()
+        }
 
     def check(
         self,
@@ -221,6 +229,8 @@ def solve_with_surrogate(
     before = sum(s.clamped for s in surrogates)
     first = solve(surrogate_problem, **solve_kw)
     clamped = sum(s.clamped for s in surrogates) - before
+    # One evaluation of the true problem decides both reports, so a noisy or
+    # stateful calculation cannot pass one and fail the other.
     confirmed = evaluate(true_problem, first.x)
     direct = _checked_result(
         true_problem,
@@ -231,6 +241,7 @@ def solve_with_surrogate(
         + "; values from the true problem at the surrogate optimum",
         feas_tol=solve_kw.get("feas_tol", FEAS_TOL),
         seconds=first.seconds,
+        evaluation=confirmed,
     )
     polished = None
     if polish:
