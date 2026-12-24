@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import random
 import statistics
 import sys
@@ -115,6 +116,10 @@ def main(argv=None):
         "cells_that_float": len(table) - sinks,
         "specific_gravity_range": [min(r["specific_gravity"] for r in table),
                                    max(r["specific_gravity"] for r in table)],
+        "f109_max_diff_over_buoyancy": max(
+            abs(r["f109_submerged_weight_n_m"] - r["submerged_weight_n_m"]) / r["buoyancy_n_m"]
+            for r in table),
+        "platform": f"{platform.system()} {platform.machine()}, Python {platform.python_version()}",
         "invariants_checked": rep.checked,
         "invariant_breaks": rep.counts(),
         "breaks_total": len(rep.violations),
@@ -133,7 +138,7 @@ def main(argv=None):
     summary["hand_cells"] = hand
 
     doc = json.loads(DECKHAND.read_text(encoding="utf-8"))
-    diffs, exact, missing = [], 0, 0
+    diffs, exact, exact_args, missing = [], 0, 0, 0
     for c in doc["cells"]:
         pos = table.index.get(tuple(float(c["inputs"][a]) for a in table.inputs))
         if pos is None:
@@ -142,10 +147,16 @@ def main(argv=None):
         row = table[pos]
         diffs.append(abs(c["submerged_weight_n_per_m"] - row["submerged_weight_n_m"]) / row["buoyancy_n_m"])
         exact += c["submerged_weight_n_per_m"] == row["f109_submerged_weight_n_m"]
+        ta = c["tool_arguments"]
+        exact_args += c["submerged_weight_n_per_m"] == swl.f109.submerged_weight_per_meter(
+            ta["outside_diameter_m"], ta["wall_thickness_m"], ta["steel_density_kg_m3"],
+            ta["coating_density_kg_m3"], ta["coating_thickness_m"], ta["contents_density_kg_m3"],
+            ta["water_density_kg_m3"])
     summary["deckhand"] = {
         "tool": "submerged_pipe_weight", "commit": doc["commit"], "cells": len(doc["cells"]),
         "cells_not_table_nodes": missing,
         "equal_to_f109_column": exact,
+        "equal_to_f109_at_tool_arguments": exact_args,
         "max_diff_over_buoyancy_vs_build_up": max(diffs),
     }
 
@@ -154,7 +165,6 @@ def main(argv=None):
 
     probes = swl.range_probes()
     for pr in probes:
-        pr["known_cause_issue"] = swl.KNOWN_CAUSES.get((pr["function"], pr["input"], repr(pr["value"])))
         pr["value"] = repr(pr["value"])
     summary["range_probes"] = probes
     summary["build_seconds"] = round(time.perf_counter() - t0, 1)

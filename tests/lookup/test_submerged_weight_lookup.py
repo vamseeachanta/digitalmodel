@@ -11,6 +11,7 @@ import pytest
 
 from digitalmodel.lookup import check
 from digitalmodel.lookup import submerged_weight as swl
+from digitalmodel.subsea.on_bottom_stability import dnv_rp_f109 as f109
 
 DATA = Path(__file__).parent / "data" / "submerged_weight_deckhand_cells.json"
 SUMMARY = Path(__file__).resolve().parents[2] / "docs" / "lookup" / "submerged_weight" / "summary.json"
@@ -103,21 +104,32 @@ def test_hand_cell_masses_bare_20_in():
 def test_deckhand_tool_matches_the_table():
     doc = json.loads(DATA.read_text(encoding="utf-8"))
     assert len(doc["cells"]) == 24
+    n_equal = 0
     for c in doc["cells"]:
         row = swl.cell(**c["inputs"])
-        # The tool is a port of the F109 function: equal to the last bit.
-        assert c["submerged_weight_n_per_m"] == row["f109_submerged_weight_n_m"]
+        ta = c["tool_arguments"]
+        # The tool is a port of the F109 function: equal to the last bit at its own arguments.
+        assert c["submerged_weight_n_per_m"] == f109.submerged_weight_per_meter(
+            ta["outside_diameter_m"], ta["wall_thickness_m"], ta["steel_density_kg_m3"],
+            ta["coating_density_kg_m3"], ta["coating_thickness_m"], ta["contents_density_kg_m3"],
+            ta["water_density_kg_m3"])
+        # The table's equivalent density can differ from the one the tool was given in
+        # the last bit (both layers); the F109 column then differs by under 1e-15 B.
+        assert abs(c["submerged_weight_n_per_m"] - row["f109_submerged_weight_n_m"]) <= 1e-15 * row["buoyancy_n_m"]
+        if c["kind"] != "both":
+            assert c["submerged_weight_n_per_m"] == row["f109_submerged_weight_n_m"]
+        n_equal += c["submerged_weight_n_per_m"] == row["f109_submerged_weight_n_m"]
         assert c["submerged_weight_n_per_m"] == pytest.approx(row["submerged_weight_n_m"], rel=1e-12, abs=0)
         assert c["coated_diameter_m"] == pytest.approx(row["outer_diameter_m"], rel=1e-15, abs=0)
         assert (c["submerged_weight_n_per_m"] < 0) == (not row["sinks"]) == bool(c["warnings"])
+    assert n_equal == 20
     live = doc["live_check"]
     assert swl.cell(**live["inputs"])["f109_submerged_weight_n_m"] == live["submerged_weight_n_per_m"]
 
 
-def test_every_accepted_probe_has_a_known_cause():
+def test_every_probe_is_refused_with_value_error():
     for p in swl.range_probes():
-        if not p["refused"]:
-            assert (p["function"], p["input"], repr(p["value"])) in swl.KNOWN_CAUSES, p
+        assert p["refused"] and p["error"] is None and p["weight_n_m"] is None, p
 
 
 def test_numpy_inputs_equal_floats():
@@ -176,12 +188,13 @@ def test_published_summary():
     s = json.loads(SUMMARY.read_text(encoding="utf-8"))
     assert s["breaks_total"] == 0
     assert s["cells"] == s["cells_that_sink"] + s["cells_that_float"]
-    assert s["deckhand"]["cells"] == s["deckhand"]["equal_to_f109_column"] == 24
+    assert s["deckhand"]["cells"] == s["deckhand"]["equal_to_f109_at_tool_arguments"] == 24
+    assert s["deckhand"]["equal_to_f109_column"] == 20
     assert s["deckhand"]["cells_not_table_nodes"] == 0
     for h in s["hand_cells"]:
         assert h["rel_diff_w"] < 5e-6 and h["rel_diff_sg"] < 5e-6
     for p in s["range_probes"]:
-        assert p["refused"] or p["known_cause_issue"] is not None
+        assert p["refused"] and p["error"] is None
 
 
 # --- Review round: equivalent density, F109 tolerance, NaN coverage, booleans ---
@@ -273,3 +286,79 @@ def test_equivalent_density_accepts_numpy_integers():
                                        np.float32(0.05), np.int64(2250))
     assert a == pytest.approx(2250.0, rel=1e-12)
     assert swl.equivalent_coating_density(0.508, 0, 900, 0, 2250) == 0.0
+
+
+# --- Review round 3: wrapped booleans, dropped inputs, tiny layers, probes ---
+
+import datetime  # noqa: E402
+from decimal import Decimal  # noqa: E402
+
+WRAPPED = [np.array(True), np.array(True, dtype=object), np.array([True]), np.timedelta64(1),
+           np.complex128(1 + 3j), Decimal("1"), "1", np.array([1.0]), [1.0],
+           datetime.date(2026, 12, 24)]
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True)] + WRAPPED)
+def test_cell_refuses_wrapped_booleans_and_non_numbers(bad):
+    with pytest.raises((ValueError, TypeError)):
+        swl.cell(0.05, bad, 0.02, 0.005, 1175, 2825, 625, 1025)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True)] + WRAPPED)
+def test_lookup_refuses_wrapped_booleans_and_non_numbers(small, bad):
+    with pytest.raises((ValueError, TypeError)):
+        swl.lookup_weight(small, **dict(POINT, steel_od_m=bad))
+
+
+def test_zero_d_float_array_is_unwrapped_in_cell_and_lookup(small):
+    assert swl.cell(0.05, np.array(0.508), 0.02, 0.005, 1175, 2825, 625, 1025) == \
+        swl.cell(0.05, 0.508, 0.02, 0.005, 1175, 2825, 625, 1025)
+    a = swl.lookup_weight(small, **dict(POINT, steel_od_m=np.array(0.508)))
+    b = swl.lookup_weight(small, **POINT)
+    assert a.values == b.values
+
+
+@pytest.mark.parametrize("key, value", [
+    ("steel_density_kg_m3", 9000.0), ("marine_growth_m", 0.1), ("water_density", 1050.0),
+])
+def test_lookup_refuses_an_input_the_table_does_not_cover(small, key, value):
+    with pytest.raises(ValueError):
+        swl.lookup_weight(small, **dict(POINT, **{key: value}))
+
+
+def test_lookup_accepts_a_held_input_at_its_held_value(small):
+    a = swl.lookup_weight(small, **dict(POINT, steel_density_kg_m3=7850.0, marine_growth_m=0))
+    assert a.values == swl.lookup_weight(small, **POINT).values and a.trusted
+
+
+@pytest.mark.parametrize("od", [0.1143, 0.508, 1.524])
+@pytest.mark.parametrize("layer", ["corrosion_coating_m", "concrete_m"])
+@pytest.mark.parametrize("t", [5e-324, 3e-18, 5e-17])
+def test_tiny_layer_does_not_crash(od, layer, t):
+    p = dict(POINT, steel_od_m=od, wall_m=0.005, concrete_m=0.0, corrosion_coating_m=0.0)
+    p[layer] = t
+    row = swl.cell(**p)
+    want = p["corrosion_coating_density_kg_m3" if layer == "corrosion_coating_m" else "concrete_density_kg_m3"]
+    assert row["equivalent_coating_density_kg_m3"] == want
+    assert row["f109_submerged_weight_n_m"] == pytest.approx(row["submerged_weight_n_m"], rel=1e-12)
+
+
+def test_lookup_tiny_coating_density(small):
+    res = swl.lookup_weight(small, **dict(POINT, steel_od_m=0.1143, concrete_m=0.0,
+                                          corrosion_coating_m=5e-324))
+    assert res.values["equivalent_coating_density_kg_m3"] == POINT["corrosion_coating_density_kg_m3"]
+
+
+@pytest.mark.parametrize("args", [
+    (0.508, -0.005, 900, 0, 2250), (0.508, 0, 900, -0.01, 2250), (0.508, -0.508, 900, 0, 2250),
+    (0.0, 0.005, 900, 0, 2250), (0.508, 0.005, -900, 0, 2250), (0.508, np.array(True), 900, 0, 2250),
+    (0.508, np.timedelta64(1), 900, 0, 2250), (math.nan, 0.005, 900, 0, 2250),
+])
+def test_equivalent_density_refuses_bad_inputs(args):
+    with pytest.raises(ValueError):
+        swl.equivalent_coating_density(*args)
+
+
+def test_all_range_probes_are_refused():
+    """#6334, #6335 and #6336 are fixed on main (#6427): every probe is now refused."""
+    assert all(p["refused"] and p["error"] is None for p in swl.range_probes())

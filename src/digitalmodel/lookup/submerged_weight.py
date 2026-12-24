@@ -44,7 +44,6 @@ __all__ = [
     "build_table",
     "invariants",
     "PROBES",
-    "KNOWN_CAUSES",
     "range_probes",
     "lookup_weight",
 ]
@@ -98,14 +97,27 @@ MAX_CELLS = 300_000
 SG_TOL = 0.25
 
 
-def _f(x) -> float:
-    """Plain float of an axis or fixed value (NumPy scalars included).
+def _unwrap(x):
+    """A 0-d NumPy array becomes its scalar; anything else is returned unchanged.
 
-    A boolean is refused: ``float(True)`` would silently model 1 m or 1 kg/m3.
+    An array with one or more dimensions is refused here: it is not a point.
     """
-    if isinstance(x, (bool, np.bool_)):
-        raise ValueError(f"expected a number, not a boolean ({x!r})")
-    return float(x)
+    if isinstance(x, np.ndarray):
+        if x.ndim > 0:
+            raise ValueError(f"expected a number, not an array of shape {x.shape}")
+        return x.item()
+    return x
+
+
+def _number(name: str, x, *, positive: bool = False) -> float:
+    """``x`` as a finite float, checked by the build-up's own input rule.
+
+    The allow-list is that of ``e305_simplified`` (int, float, NumPy integer
+    and floating scalars; not bool, ``numpy.bool_``, ``timedelta64``, complex,
+    Decimal, strings, lists or arrays), applied after a 0-d array is
+    unwrapped. ``positive`` refuses zero; a negative value is always refused.
+    """
+    return e305._finite(name, _unwrap(x), positive=positive)
 
 
 def equivalent_coating_density(
@@ -121,18 +133,33 @@ def equivalent_coating_density(
     area ``pi*tc*(D + tc)``; the concrete ring starts at ``D + 2*tc`` and has
     area ``pi*tk*(D + 2*tc + tk)``. A bare pipe (both thicknesses zero) gives
     0.0, the placeholder the single-coating function accepts with a zero
-    coating thickness.
+    coating thickness. With one layer only, the result is that layer's
+    density exactly, however thin the layer.
+
+    Accepted inputs: finite real numbers (NumPy scalars and 0-d arrays
+    included), a positive ``steel_od_m`` and non-negative thicknesses and
+    densities. Anything else raises ``ValueError``.
 
     :func:`lookup_weight` uses this at the requested point instead of
     interpolating the column: between a bare node (0.0) and a coated node the
     interpolated placeholder is not a physical density.
     """
-    d, tc, tk = _f(steel_od_m), _f(corrosion_coating_m), _f(concrete_m)
-    if tc == 0.0 and tk == 0.0:
+    d = _number("steel_od_m", steel_od_m, positive=True)
+    tc = _number("corrosion_coating_m", corrosion_coating_m)
+    tk = _number("concrete_m", concrete_m)
+    rho_c = _number("corrosion_coating_density_kg_m3", corrosion_coating_density_kg_m3)
+    rho_k = _number("concrete_density_kg_m3", concrete_density_kg_m3)
+    s = max(tc, tk)
+    if s == 0.0:
         return 0.0
-    a_c = math.pi * tc * (d + tc)
-    a_k = math.pi * tk * (d + 2.0 * tc + tk)
-    return (a_c * _f(corrosion_coating_density_kg_m3) + a_k * _f(concrete_density_kg_m3)) / (a_c + a_k)
+    # Both areas are divided by pi*s, so neither underflows to zero for a
+    # tiny layer: the larger ratio is 1 and the sum is at least ``d``.
+    a_c = (tc / s) * (d + tc)
+    a_k = (tk / s) * (d + 2.0 * tc + tk)
+    rho = (a_c * rho_c + a_k * rho_k) / (a_c + a_k)
+    if not math.isfinite(rho):
+        raise ValueError("the layer areas overflow for the supplied pipe")
+    return rho
 
 
 def cell(
@@ -152,25 +179,28 @@ def cell(
     """
     kw = dict(FIXED)
     kw.update(fixed)
+    # The raw values go to ``e305.Pipe``, whose own check refuses booleans,
+    # wrapped booleans, time types, complex numbers and strings; only a 0-d
+    # array is unwrapped first.
     pipe = e305.Pipe(
-        steel_od_m=_f(steel_od_m),
-        wall_m=_f(wall_m),
-        corrosion_coating_m=_f(corrosion_coating_m),
-        corrosion_coating_density_kg_m3=_f(corrosion_coating_density_kg_m3),
-        concrete_m=_f(concrete_m),
-        concrete_density_kg_m3=_f(concrete_density_kg_m3),
-        contents_density_kg_m3=_f(contents_density_kg_m3),
-        water_density_kg_m3=_f(water_density_kg_m3),
-        **{k: _f(v) for k, v in kw.items()},
+        steel_od_m=_unwrap(steel_od_m),
+        wall_m=_unwrap(wall_m),
+        corrosion_coating_m=_unwrap(corrosion_coating_m),
+        corrosion_coating_density_kg_m3=_unwrap(corrosion_coating_density_kg_m3),
+        concrete_m=_unwrap(concrete_m),
+        concrete_density_kg_m3=_unwrap(concrete_density_kg_m3),
+        contents_density_kg_m3=_unwrap(contents_density_kg_m3),
+        water_density_kg_m3=_unwrap(water_density_kg_m3),
+        **{k: _unwrap(v) for k, v in kw.items()},
     )
     res = e305.weight_build_up(pipe, g=G)
     masses = dict(res.component_mass_kg_m)
     # One coating with the same outer diameter and the same coating mass.
     coat_t = pipe.corrosion_coating_m + pipe.concrete_m
-    coat_mass = masses["corrosion_coating"] + masses["concrete"]
-    d, dc = pipe.steel_od_m, pipe.steel_od_m + 2.0 * coat_t
-    coat_area = math.pi * (dc * dc - d * d) / 4.0
-    rho_eq = coat_mass / coat_area if coat_t > 0 else 0.0
+    d = pipe.steel_od_m
+    rho_eq = equivalent_coating_density(
+        d, pipe.corrosion_coating_m, pipe.corrosion_coating_density_kg_m3,
+        pipe.concrete_m, pipe.concrete_density_kg_m3)
     w_f109 = f109.submerged_weight_per_meter(
         d, pipe.wall_m, pipe.steel_density_kg_m3, rho_eq, coat_t,
         pipe.contents_density_kg_m3, pipe.water_density_kg_m3)
@@ -205,7 +235,9 @@ def build_table(
     """
     over = dict(grid or {})
     g = {a: list(over.get(a, vals)) for a, vals in AXES.items()}
-    table = sweep(cell, g, {}, flags=("sinks",), refine_tol={"specific_gravity": sg_tol},
+    # FIXED goes in as the sweep's fixed inputs, so that ``lookup`` accepts a
+    # held input only at its held value.
+    table = sweep(cell, g, dict(FIXED), flags=("sinks",), refine_tol={"specific_gravity": sg_tol},
                   refine=refine, max_cells=max_cells)
     table.meta.update({
         "function": "digitalmodel.subsea.on_bottom_stability.e305_simplified.weight_build_up; "
@@ -245,7 +277,7 @@ class LayerThickness(Invariant):
         self.name = name or f"{output} follows sign of density - {displaced} in {along}"
 
     def _rho(self, row) -> float:
-        return _f(self.density) if not isinstance(self.density, str) else _num(row[self.density])
+        return float(self.density) if not isinstance(self.density, str) else _num(row[self.density])
 
     def evaluate(self, table: Table) -> tuple[list, int]:
         out, n = [], 0
@@ -371,7 +403,11 @@ _BASE_E305 = dict(FIXED, steel_od_m=0.508, wall_m=0.02, corrosion_coating_m=0.00
                   water_density_kg_m3=1025.0)
 
 #: (function, input, value): booleans, a zero density under a positive
-#: thickness, and finite inputs so large that the squares overflow.
+#: thickness, and finite inputs so large that the squares overflow. When this
+#: table was first built, seven of the nine were accepted or raised
+#: ``OverflowError`` (#6334, #6335, #6336). #6427 fixed all three on main, and
+#: every probe is now refused with ``ValueError``; the probes stay as a
+#: regression check.
 PROBES = (
     ("f109", "D_outer_m", True),
     ("f109", "rho_w_kg_m3", True),
@@ -383,21 +419,6 @@ PROBES = (
     ("e305", "corrosion_coating_density_kg_m3", 0.0),
     ("e305", "steel_od_m", 1e155),
 )
-
-#: Issue that records why a probe is accepted or raises something other than
-#: the modules' ``ValueError``, keyed by (function, input, repr(value)):
-#: #6334 booleans, #6335 overflow, #6336 zero density under a positive
-#: thickness. The refused probes need no entry.
-KNOWN_CAUSES = {
-    ("f109", "D_outer_m", "True"): 6334,
-    ("f109", "rho_w_kg_m3", "True"): 6334,
-    ("f109", "rho_contents_kg_m3", "True"): 6334,
-    ("f109", "D_outer_m", "1e+155"): 6335,
-    ("e305", "steel_od_m", "1e+155"): 6335,
-    ("e305", "concrete_density_kg_m3", "0.0"): 6336,
-    ("e305", "corrosion_coating_density_kg_m3", "0.0"): 6336,
-}
-
 
 def range_probes() -> list:
     """Call both functions with each of :data:`PROBES`.
@@ -431,29 +452,32 @@ def range_probes() -> list:
 
 def lookup_weight(table: Table, outputs: Optional[Sequence[str]] = None,
                   **point: float) -> LookupResult:
-    """:func:`digitalmodel.lookup.lookup` that refuses a non-finite, negative or boolean input.
+    """:func:`digitalmodel.lookup.lookup` that refuses a non-finite, negative or non-numeric input.
 
-    Diameter, wall and densities other than the contents must be positive;
-    the two layer thicknesses and the contents density may be zero. NumPy
-    scalars are accepted.
+    Accepted input domain: every swept axis must be given, as a finite real
+    number (int, float, a NumPy integer or floating scalar, or a 0-d array of
+    one). Diameter, wall and densities other than the contents must be
+    positive; the two layer thicknesses and the contents density may be zero.
+    Booleans (bare or wrapped), ``timedelta64``, complex numbers, Decimal,
+    strings and arrays with a dimension raise ``ValueError``. An input held
+    constant in the table (:data:`FIXED`) may be given only at its held value;
+    any other key raises ``ValueError`` from ``lookup``.
 
     ``equivalent_coating_density_kg_m3`` is not interpolated: it is computed
     from the requested annuli by :func:`equivalent_coating_density`.
     """
     may_be_zero = {"corrosion_coating_m", "concrete_m", "contents_density_kg_m3"}
-    clean = {}
     for a in table.inputs:
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
-        raw = point[a]
-        if isinstance(raw, (bool, np.bool_)):
-            raise ValueError(f"{a} must be a number, not a boolean")
-        v = float(raw)
-        if not math.isfinite(v):
-            raise ValueError(f"{a} must be finite, got {raw!r}")
-        if v < 0 or (v == 0 and a not in may_be_zero):
-            raise ValueError(f"{a} must be {'non-negative' if a in may_be_zero else 'positive'}, got {raw!r}")
-        clean[a] = v
+    clean = {}
+    for a, raw in point.items():
+        if a in table.inputs:
+            clean[a] = _number(a, raw, positive=a not in may_be_zero)
+        else:
+            # Not swept: passed on, so that ``lookup`` refuses a key the table
+            # does not hold, or a held input at another value.
+            clean[a] = _number(a, raw)
     res = lookup(table, clean, outputs)
     key = "equivalent_coating_density_kg_m3"
     if key in res.values:

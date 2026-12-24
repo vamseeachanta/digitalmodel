@@ -65,6 +65,8 @@
   0.09779084372983582,
   7.2556534927884675
  ],
+ "f109_max_diff_over_buoyancy": 2.865037397021654e-15,
+ "platform": "Linux aarch64, Python 3.12.15",
  "invariants_checked": {
   "no NaN": 284310,
   "W non-decreasing in concrete thickness": 255879,
@@ -209,7 +211,8 @@
   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
   "cells": 24,
   "cells_not_table_nodes": 0,
-  "equal_to_f109_column": 24,
+  "equal_to_f109_column": 20,
+  "equal_to_f109_at_tool_arguments": 24,
   "max_diff_over_buoyancy_vs_build_up": 9.61646631521158e-16
  },
  "accuracy": {
@@ -226,49 +229,45 @@
    "p99": 0.009495291838589104,
    "max": 0.018990068078683087
   },
-  "lookup_us": 1318.1549497821834,
-  "direct_us": 34.61109616091202
+  "lookup_us": 1395.1755047019105,
+  "direct_us": 15.177028559706859
  },
  "range_probes": [
   {
    "function": "f109",
    "input": "D_outer_m",
    "value": "True",
-   "refused": false,
+   "refused": true,
    "error": null,
-   "weight_n_m": 4194.777347345851,
-   "finite": true,
-   "known_cause_issue": 6334
+   "weight_n_m": null,
+   "finite": null
   },
   {
    "function": "f109",
    "input": "rho_w_kg_m3",
    "value": "True",
-   "refused": false,
+   "refused": true,
    "error": null,
-   "weight_n_m": 5842.164631877831,
-   "finite": true,
-   "known_cause_issue": 6334
+   "weight_n_m": null,
+   "finite": null
   },
   {
    "function": "f109",
    "input": "rho_contents_kg_m3",
    "value": "True",
-   "refused": false,
+   "refused": true,
    "error": null,
-   "weight_n_m": 1872.6210941994732,
-   "finite": true,
-   "known_cause_issue": 6334
+   "weight_n_m": null,
+   "finite": null
   },
   {
    "function": "f109",
    "input": "D_outer_m",
    "value": "1e+155",
-   "refused": false,
-   "error": "OverflowError",
+   "refused": true,
+   "error": null,
    "weight_n_m": null,
-   "finite": null,
-   "known_cause_issue": 6335
+   "finite": null
   },
   {
    "function": "f109",
@@ -277,8 +276,7 @@
    "refused": true,
    "error": null,
    "weight_n_m": null,
-   "finite": null,
-   "known_cause_issue": null
+   "finite": null
   },
   {
    "function": "e305",
@@ -287,39 +285,35 @@
    "refused": true,
    "error": null,
    "weight_n_m": null,
-   "finite": null,
-   "known_cause_issue": null
+   "finite": null
   },
   {
    "function": "e305",
    "input": "concrete_density_kg_m3",
    "value": "0.0",
-   "refused": false,
+   "refused": true,
    "error": null,
-   "weight_n_m": 494.16918018429396,
-   "finite": true,
-   "known_cause_issue": 6336
+   "weight_n_m": null,
+   "finite": null
   },
   {
    "function": "e305",
    "input": "corrosion_coating_density_kg_m3",
    "value": "0.0",
-   "refused": false,
+   "refused": true,
    "error": null,
-   "weight_n_m": 2893.8531843718374,
-   "finite": true,
-   "known_cause_issue": 6336
+   "weight_n_m": null,
+   "finite": null
   },
   {
    "function": "e305",
    "input": "steel_od_m",
    "value": "1e+155",
-   "refused": false,
-   "error": "OverflowError",
+   "refused": true,
+   "error": null,
    "weight_n_m": null,
-   "finite": null,
-   "known_cause_issue": 6335
+   "finite": null
   }
  ],
- "build_seconds": 44.6
+ "build_seconds": 43.6
 }

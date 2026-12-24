@@ -1,6 +1,6 @@
 # Submerged weight and specific gravity lookup table (P14 module 17)
 
-**Answer.** The table has 284,310 cells of the submerged weight and specific gravity of a coated pipe. The layers are steel, a corrosion coating, concrete and contents. No cell breaks an invariant: 0 breaks over 16 invariants. The Deckhand tool `submerged_pipe_weight` matches the table at all 24 nodes it was called at. Five hand calculations agree with the module to within their 6-figure rounding. The out-of-range probes found three faults in the module's input checks, filed as #6334, #6335 and #6336. The module is not changed here.
+**Answer.** The table has 284,310 cells of the submerged weight and specific gravity of a coated pipe. The layers are steel, a corrosion coating, concrete and contents. No cell breaks an invariant: 0 breaks over 16 invariants. The Deckhand tool `submerged_pipe_weight` matches the table at all 24 nodes it was called at. Five hand calculations agree with the module to within their 6-figure rounding. When the table was first built, the out-of-range probes found three faults in the module's input checks (#6334, #6335, #6336). #6427 fixed them on main, and all nine probes are now refused. This PR does not change the module.
 
 Build: `python scripts/lookup/build_submerged_weight_table.py`. It takes about 45 s and writes the table to `reports/lookup/submerged_weight/` (ignored by git) and this folder's `summary.json`. Code: `src/digitalmodel/lookup/submerged_weight.py`. Tests: `tests/lookup/test_submerged_weight_lookup.py`.
 
@@ -15,7 +15,7 @@ Specific gravity (`specific_gravity`) is the pipe's mass per metre over the mass
 
 ## How to read the table
 
-Columns: the eight swept inputs, then the outputs `submerged_weight_n_m` (N/m, positive downward), `specific_gravity`, `mass_kg_m`, `buoyancy_n_m`, `outer_diameter_m`, the four layer masses (kg/m), `equivalent_coating_density_kg_m3`, `f109_submerged_weight_n_m` and `sinks`.
+Columns: the eight swept inputs, the nine held-constant inputs (`FIXED`), then the outputs `submerged_weight_n_m` (N/m, positive downward), `specific_gravity`, `mass_kg_m`, `buoyancy_n_m`, `outer_diameter_m`, the four layer masses (kg/m), `equivalent_coating_density_kg_m3`, `f109_submerged_weight_n_m` and `sinks`.
 
 | Axis | Nodes | Range | Note |
 |---|---|---|---|
@@ -30,7 +30,9 @@ Columns: the eight swept inputs, then the outputs `submerged_weight_n_m` (N/m, p
 
 Steel density is held at 7850 kg/m3.
 
-To read a value, call `lookup_weight(table, outputs, **point)`. It interpolates multilinearly, and it refuses NaN, infinite, negative and boolean inputs; NumPy scalars are accepted. The thicknesses and the contents density may be zero. If `result.trusted` is false, the point lies outside the grid or in a cell where `sinks` flips; call `cell(...)` directly there.
+To read a value, call `lookup_weight(table, outputs, **point)`. It interpolates multilinearly.
+
+Accepted inputs for `lookup_weight` and `cell`: finite real numbers, meaning int, float, NumPy integer and floating scalars, or a 0-d array of one. The steel OD, wall, steel, coating, concrete and water densities must be positive. The two thicknesses and the contents density may be zero. Both functions use the build-up's own input check, so the following raise `ValueError`: NaN, inf, negative values, booleans (bare or wrapped in an array), `timedelta64`, complex numbers, Decimal, strings and arrays with a dimension. A held-constant input (steel density 7850 and the zero terms) may be given only at its held value. Any other key (a different steel density, marine growth, a misspelt name) raises `ValueError`, because the table does not cover it. If `result.trusted` is false, the point lies outside the grid or in a cell where `sinks` flips; call `cell(...)` directly there.
 
 Interpolation error at 2,000 random points (seed 1717): 1,514 were trusted, and 486 fell in a cell where `sinks` flips.
 
@@ -41,9 +43,9 @@ Interpolation error at 2,000 random points (seed 1717): 1,514 were trusted, and 
 
 The weight is quadratic in the diameters, so interpolation is not exact along the geometry axes. Along the coating, concrete and contents density axes it is exact for W and SG, because both are linear in them. Along the water density axis it is exact for W, which is linear in water density, but not for SG, which varies as 1/ρw: for H1 at 1012.5 kg/m3 the mean of the 1000 and 1025 nodes is SG 1.17306805, and a direct call gives 1.17288926. W itself is not given as a relative error, because W passes through zero.
 
-The column `equivalent_coating_density_kg_m3` is not interpolated. A bare node stores 0 there as a placeholder, so `lookup_weight` computes it from the requested coating and concrete annuli and returns 0 only for a bare pipe.
+The column `equivalent_coating_density_kg_m3` is not interpolated. A bare node stores 0 there as a placeholder, so `lookup_weight` computes it from the requested coating and concrete annuli and returns 0 only for a bare pipe. `cell` uses the same function, `equivalent_coating_density`. It divides both ring areas by the thicker layer, so the areas cannot underflow: one layer of any positive thickness, down to 5e-324 m, gives that layer's density exactly.
 
-A direct call takes about 35 µs and a table lookup about 1.3 ms. The table is a coverage and invariant record; it is not a faster path.
+A direct call takes about 15 µs and a table lookup about 1.4 ms (this build; timings vary by machine). The table is a coverage and invariant record; it is not a faster path.
 
 Refinement: the sweep tool adds midpoints where `sinks` flips or where neighbouring SG values differ by more than 0.25. It ran 2 passes and then stopped at the 300,000-cell cap (`refine_capped`). Where candidates tie, the tool takes them in axis order, so the axes are ordered concrete first and the thin coating last, and the cap went to concrete, OD and wall. The density axes were not refined. W is linear in all four densities, and SG is linear in the three material densities; SG is not linear in water density (see above).
 
@@ -59,7 +61,7 @@ The other checks:
 - SG and W are non-increasing in water density.
 - A thicker layer moves W with the sign of (layer density minus the density it displaces). This holds for concrete against water, for the steel wall against the contents (the wall grows inward), and for the corrosion coating against water in cells without concrete. A 900 kg/m3 coating in 1025 kg/m3 water lowers W.
   - The coating rule does not hold under concrete. There, a thicker coating also pushes the concrete ring outward and enlarges it, so W can rise even for a coating lighter than water. It can also fall: at 60 in × 20 mm, 25 mm concrete at 2250, empty, water 1025, adding 5 mm of 900 kg/m3 coating lowers W from −9603.0222 to −9623.0353 N/m. Of the 56,862 neighbour pairs along the coating axis with concrete and a 900 kg/m3 coating, W rises in 42,768 and falls in 14,094. The test `test_light_coating_under_concrete_still_adds_weight` keeps one rising case.
-- The single-coating F109 function equals the layered build-up within 1e-12 of the buoyancy: |W(F109) − W(build-up)| ≤ 1e-12 × B, with B alone as the scale. The largest value on the table is 2.87e-15 × B.
+- The single-coating F109 function equals the layered build-up within 1e-12 of the buoyancy: |W(F109) − W(build-up)| ≤ 1e-12 × B, with B alone as the scale. The largest value on the table is 2.87e-15 × B (`f109_max_diff_over_buoyancy` in `summary.json`, 2.865037e-15). It occurs at OD 0.1143 m × 40 mm, 5 mm coating at 1450, no concrete, contents 625 and water 1000, where B = 119.04 N/m. Built on Linux aarch64 with Python 3.12; the arithmetic is plain IEEE double with no library functions, so other platforms should give the same bits.
 - Outer diameter = OD + 2 coating + 2 concrete.
 - `sinks` equals W > 0.
 - No NaN or infinite value, and no missing value, in any numeric output column (the four layer masses and the equivalent density included).
@@ -89,20 +91,20 @@ The tool `submerged_pipe_weight` is a JavaScript port of `dnv_rp_f109.submerged_
 - 8 with both layers, given as one coating of the table's equivalent density;
 - 2 bare, one of them the node with the lowest SG on the grid (H4, SG 0.0978), which floats.
 
-At all 24 nodes the tool's weight equals the table's `f109_submerged_weight_n_m` to the last bit, and it is within about 9.6e-16 of the buoyancy of the layered build-up. The tool's coated diameter equals the table's outer diameter. The tool warns exactly where the table says the pipe floats. One more node was called on the live service, and it matched the module's F109 value exactly. The values are in `tests/lookup/data/submerged_weight_deckhand_cells.json`.
+At all 24 nodes the tool's weight equals the Python F109 function, called with the same arguments, to the last bit. It equals the table's `f109_submerged_weight_n_m` to the last bit at 20 nodes. At the other 4 (both layers) the table now computes the equivalent density with `equivalent_coating_density`. That value differs in the last bit from the density the tool was given, and the weights differ by at most 9.6e-16 × B. At every node the tool is within about 9.6e-16 of the buoyancy of the layered build-up. The tool's coated diameter equals the table's outer diameter. The tool warns exactly where the table says the pipe floats. One more node was called on the live service, and it matched the module's F109 value exactly. The values are in `tests/lookup/data/submerged_weight_deckhand_cells.json`.
 
 ## Out-of-range probes
 
-The probes are booleans, a zero density under a positive thickness, and a finite diameter whose square overflows. Each one that is accepted, or that fails with something other than the modules' `ValueError`, names an issue (`KNOWN_CAUSES`).
+The probes are booleans, a zero density under a positive thickness, and a finite diameter whose square overflows. When the table was first built, seven of the nine were accepted or raised `OverflowError` (#6334, #6335, #6336). #6427 fixed all three on main on 23 Dec 2026. All nine are now refused with the modules' `ValueError`, and they stay as a regression test.
 
-| Function | Input | Result | Issue |
+| Function | Input | Result now | Before #6427 |
 |---|---|---|---|
-| F109 single coating | `D_outer_m=True`, `rho_w_kg_m3=True`, `rho_contents_kg_m3=True` | accepted as 1.0 | #6334 |
-| F109 single coating | `D_outer_m=1e155` | `OverflowError` | #6335 |
-| F109 single coating | `rho_coat_kg_m3=0` with a coating | refused | |
-| Build-up | `steel_od_m=True` | refused | |
-| Build-up | `steel_od_m=1e155` | `OverflowError` | #6335 |
-| Build-up | concrete or coating density 0 with a positive thickness | accepted | #6336 |
+| F109 single coating | `D_outer_m=True`, `rho_w_kg_m3=True`, `rho_contents_kg_m3=True` | refused since #6427 | accepted as 1.0 (#6334) |
+| F109 single coating | `D_outer_m=1e155` | refused since #6427 | `OverflowError` (#6335) |
+| F109 single coating | `rho_coat_kg_m3=0` with a coating | refused | refused |
+| Build-up | `steel_od_m=True` | refused | refused |
+| Build-up | `steel_od_m=1e155` | refused since #6427 | `OverflowError` (#6335) |
+| Build-up | concrete or coating density 0 with a positive thickness | refused since #6427 | accepted (#6336) |
 
 ## Sources and assumed values
 
