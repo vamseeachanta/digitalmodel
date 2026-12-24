@@ -170,6 +170,7 @@ proven offline. Subpackages are outside this inventory. Counts at main revision
   <tr data-module="sim_retention.py" data-import="none"><td><code>sim_retention.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="simulation_stages.py" data-import="none"><td><code>simulation_stages.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="slay_layout_reader.py" data-import="none"><td><code>slay_layout_reader.py</code></td><td>no interface import in this file</td></tr>
+  <tr data-module="slay_layout_svg.py" data-import="none"><td><code>slay_layout_svg.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="spec_author.py" data-import="none"><td><code>spec_author.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="spec_upgrader.py" data-import="none"><td><code>spec_upgrader.py</code></td><td>no interface import in this file</td></tr>
   <tr data-module="starting_shape_validation.py" data-import="none"><td><code>starting_shape_validation.py</code></td><td>no interface import in this file</td></tr>
@@ -200,7 +201,7 @@ library, third-party packages and other closed helpers. The package
 <code>__init__.py</code> resolves its optional exports through
 <code>import_module</code> on attribute access; such dynamic imports, and
 third-party packages, are not traced. Closed is a source-parsing result, not a
-test run. Reach counts: 9 sibling, 12 outside, 32 closed.</p>
+test run. Reach counts: 9 sibling, 13 outside, 32 closed.</p>
 <table>
   <caption>Import-chain reach of each helper without its own interface import, from source parsing.</caption>
   <tr><th>Helper file</th><th>Reach</th></tr>
@@ -243,6 +244,7 @@ test run. Reach counts: 9 sibling, 12 outside, 32 closed.</p>
   <tr data-reach-module="sim_retention.py" data-reach="closed"><td><code>sim_retention.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="simulation_stages.py" data-reach="closed"><td><code>simulation_stages.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="slay_layout_reader.py" data-reach="outside"><td><code>slay_layout_reader.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="slay_layout_svg.py" data-reach="outside"><td><code>slay_layout_svg.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="spec_author.py" data-reach="outside"><td><code>spec_author.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="spec_upgrader.py" data-reach="outside"><td><code>spec_upgrader.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="starting_shape_validation.py" data-reach="closed"><td><code>starting_shape_validation.py</code></td><td>no interface import in its helper chain</td></tr>

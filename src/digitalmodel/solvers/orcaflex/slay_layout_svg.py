@@ -22,13 +22,12 @@ import math
 from xml.sax.saxutils import escape
 
 from digitalmodel.common.validate import finite, positive
-from digitalmodel.solvers.orcaflex.pipeline_schematic import BC_COLORS, BoundaryConditionType
 from digitalmodel.solvers.orcaflex.slay_layout_reader import Point, SlayLayout
 
 _LEFT, _WIDTH, _PANEL, _TOP, _HEIGHT = 60.0, 900.0, 300.0, 40.0, 220.0
-_SUPPORT = BC_COLORS[BoundaryConditionType.VERTICAL_RESTRAINT]
-_END_A = BC_COLORS[BoundaryConditionType.FREE_6DOF]
-_END_B = BC_COLORS[BoundaryConditionType.FIXED_SEABED]
+# Same colours as pipeline_schematic.BC_COLORS (vertical restraint, free, fixed seabed);
+# copied so this licence-free module does not import plotly or the interface gate.
+_SUPPORT, _END_A, _END_B = "#9932CC", "#1E90FF", "#8B4513"
 _NOTE = "declared inputs only; suspended configuration not computed"
 
 

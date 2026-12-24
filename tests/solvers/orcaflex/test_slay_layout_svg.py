@@ -62,6 +62,14 @@ def test_output_is_byte_stable_lf_only_and_says_what_it_is_not():
     assert "-0.000" not in svg
 
 
+def test_colours_match_the_pipeline_schematic_legend():
+    from digitalmodel.solvers.orcaflex import slay_layout_svg as svg
+    from digitalmodel.solvers.orcaflex.pipeline_schematic import BC_COLORS, BoundaryConditionType as B
+
+    assert (svg._SUPPORT, svg._END_A, svg._END_B) == (
+        BC_COLORS[B.VERTICAL_RESTRAINT], BC_COLORS[B.FREE_6DOF], BC_COLORS[B.FIXED_SEABED])
+
+
 def test_vessel_name_is_escaped():
     assert "a&lt;b&amp;c" in render_svg(layout(vessel_name="a<b&c"))
 
