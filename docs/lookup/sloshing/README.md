@@ -37,7 +37,7 @@ The sweep tool (`digitalmodel.lookup.table`, `digitalmodel.lookup.invariants`) i
 | `upright_cylinder` | diameter D 1-200 m; fill depth h 0.1-100 m | 15 x 19 = 285 | 127 x 157 = 19,939 (4 passes, stopped at the cap) |
 | `horizontal_cylinder` | diameter D 1-200 m; fill = depth / D, 0.02-0.98 | 68 x 15 = 1,020 | 68 x 253 = 17,204 (6 passes) |
 
-Table 1: Sweep definition. Building all three takes about 1.4 s.
+Table 1: Sweep definition. Building all three takes a few seconds (1.4 s and 3.2 s measured; it depends on the machine).
 
 * **Ranges.** The module states no limits for these functions. L, D and h use the input limits
   of the Deckhand tool (D 1-200 m, H 0.1-100 m) for every table, so the tables can be compared.
@@ -114,8 +114,11 @@ g = 9.80665 m/s2. Values to 7 figures; the table matches each to better than 3 p
   **4.771686 s**.
 * **H7, horizontal cylinder, half fill, D 2 m.** R = 1 m; b_s = 2 m; h_eq = pi/4 m;
   k = pi/2 = 1.570796; k h_eq = 1.233701; tanh = 0.8436494; omega^2 R / g = 1.325201;
-  T = **1.742925 s**. Dodge (2000), Eq. (1.42), gives 1.3 for this frequency parameter by the
-  same method.
+  T = **1.742925 s**. In Dodge's parameter omega_1 sqrt(a/g), with a = R, this is
+  sqrt(1.325201) = 1.151174. Dodge (2000), Eq. (1.42), prints [pi tanh(pi^2/16)]^0.5 = 1.3
+  (1.313209 unrounded) for the same equivalent rectangle; the module's value is 12.3 % lower,
+  so (1.42) does not confirm it. Dodge's own Eq. (1.19a) with width 2a and depth pi a/4 gives
+  omega^2 a / g = (pi/2) tanh(pi^2/8), the module's value; Dodge reads 1.2 from his Figure 1.9.
 
 ## Deckhand tool check
 
@@ -137,6 +140,10 @@ r.values["T1_s"], r.values["T2_s"]           # periods, s
 r.trusted                                    # False if a point was clamped to the grid
 spread(t, {"L": 12.0, "h": 3.0}, "T1_s")     # range over the neighbouring cells
 ```
+
+`lookup_period` takes exactly the table's axes (L, h; D, h; or D, fill) as finite real scalars.
+The tables hold g = 9.80665 m/s^2 and no other input, so any other key, `g` included, raises
+`ValueError`; call the cell function directly for another gravity.
 
 * Columns: the axes; `T1_s` .. `T4_s`; for the rectangle and upright cylinder the bound columns
   `Tn_deep_s`, `Tn_shallow_s` and `depth_factor`; `T1_naval_s` (rectangle); `Tc_api650_s` and
@@ -160,7 +167,7 @@ Each value was checked against the source named; "confirmed" means two sources a
 | Roots of J1'(x) = 0: 1.841, 5.331, 8.536 | Dodge (2000), Eq. (1.41); Wolfram MathWorld, "Bessel Function Zeros" (1.8412, 5.3314, 8.5363) | confirmed |
 | Fourth root 11.7060 | MathWorld; SciPy `jnp_zeros(1, 4)` gives 11.7060049, as the module holds | **assumed** (one source plus a computation) |
 | API 650 Annex E: Tc = 1.8 Ks sqrt(D), Ks = 0.578 / sqrt(tanh(3.68 H / D)) | E. N. Wami et al., J. Sci. Eng. Res. 2017, 4(8):318-329, section 2.2.2.1 (citing API 650, 2007). API's own 12th-edition Addendum 2 was searched and does not state it | **assumed** (one source) |
-| Horizontal cylinder, half fill, equivalent rectangle: omega^2 R / g about 1.3 | Dodge (2000), Eq. (1.42) | one source; used as a hand check only |
+| Horizontal cylinder, half fill, equivalent rectangle: (1.19a) with width 2a, depth pi a/4 gives omega_1 sqrt(a/g) = 1.151; (1.42) prints 1.3 and Figure 1.9 reads 1.2 | Dodge (2000), Eq. (1.19a), Eq. (1.42) and Figure 1.9, p. 17 | one source; (1.42) does not agree with the substitution (12.3 %); used as a hand check only |
 
 Dodge's Table 3.2 prints xi_2 = 5.329 and xi_3 = 8.531, which differ from his Eq. (1.41) and
 from MathWorld; the module uses 5.33144277 and 8.53631637. No standard text is reproduced here.

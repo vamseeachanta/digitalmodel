@@ -145,17 +145,13 @@ def test_refinement_adds_nodes_where_the_period_bends():
 ])
 @pytest.mark.parametrize("bad", [0.0, -1.0, math.nan, math.inf])
 def test_cells_never_give_a_finite_period_for_a_bad_input(cell, args, bad):
+    # Every cell raises for a zero, negative, NaN or infinite input, the NaN
+    # diameter of the horizontal cylinder included since #6298 was fixed.
     for i in range(2):
         a = list(args)
         a[i] = bad
-        try:
-            row = cell(*a)
-        except (ValueError, ZeroDivisionError):
-            continue
-        # Only the horizontal cylinder returns here: a NaN diameter gives NaN
-        # periods instead of an error (#6298). It must not be finite.
-        assert cell is sl.horizontal_cylinder_cell and i == 0, (cell.__name__, a)
-        assert not any(math.isfinite(row[p]) for p in sl.PERIODS), row
+        with pytest.raises(ValueError):
+            cell(*a)
 
 
 def test_numpy_scalars_give_the_float_result():
@@ -253,3 +249,32 @@ def test_unusual_inputs_none_string_and_empty_axis():
             sl.rectangular_cell(bad, 1.0)
     with pytest.raises(ValueError, match="no nodes"):
         sl.build_table("rectangular", {"L": [], "h": [1.0]}, refine=False)
+
+
+@pytest.mark.parametrize("name,point,extra", [
+    ("rectangular", {"L": 10.0, "h": 5.0}, {"g": 1.62}),
+    ("rectangular", {"L": 10.0, "h": 5.0}, {"g": sl.G}),
+    ("rectangular", {"L": 10.0, "h": 5.0}, {"fill": 0.9}),
+    ("upright_cylinder", {"D": 10.0, "h": 5.0}, {"g": np.int32(3)}),
+    ("horizontal_cylinder", {"D": 10.0, "fill": 0.5}, {"h": 0.3}),
+    ("horizontal_cylinder", {"D": 10.0, "fill": 0.5}, {"g": math.nan}),
+])
+def test_lookup_period_refuses_an_input_the_table_does_not_cover(name, point, extra):
+    # The tables are built at standard gravity with no other input; a key the
+    # table does not hold must not be dropped to give the default-grid value.
+    t = _small(name)
+    with pytest.raises(ValueError, match="neither swept nor fixed"):
+        sl.lookup_period(t, **point, **extra)
+    assert sl.lookup_period(t, **point).trusted
+
+
+def test_build_table_refuses_a_grid_key_that_is_not_an_axis():
+    # {"H": [1.0]} once built the default grid silently; a typo must raise.
+    with pytest.raises(ValueError, match="not an axis"):
+        sl.build_table("rectangular", {"H": [1.0]}, refine=False)
+    with pytest.raises(ValueError, match="not an axis"):
+        sl.build_table("horizontal_cylinder", {"D": [1.0], "fill": [0.5], "h": [1.0]},
+                       refine=False)
+    # build_all still spreads one grid over the three tables.
+    assert set(sl.build_all(refine=False, grid={"L": [1.0], "D": [1.0], "h": [1.0],
+                                                "fill": [0.5]})) == set(sl.TABLES)

@@ -207,6 +207,10 @@ def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) 
     def default(a):
         return AXES["D_horizontal"] if (name, a) == ("horizontal_cylinder", "D") else AXES[a]
 
+    stray = sorted(set(over) - set(_TABLE_AXES[name]))
+    if stray:
+        raise ValueError(f"grid key(s) {stray} not an axis of {name!r}; "
+                         f"its axes are {list(_TABLE_AXES[name])}")
     out = {}
     for a in _TABLE_AXES[name]:
         nodes = [_f(f"{a} node", x) for x in over.get(a, default(a))]
@@ -225,7 +229,8 @@ def build_table(
     depth_tol: float = 0.01,
     lambda_tol: float = 0.02,
 ) -> Table:
-    """Sweep one of :data:`TABLES`. ``grid`` overrides axis values by name.
+    """Sweep one of :data:`TABLES`. ``grid`` overrides axis values by name; a key
+    that is not an axis of table ``name`` raises ``ValueError``.
 
     Refinement inserts midpoints where the result bends: where neighbouring
     ``depth_factor`` (sqrt(tanh(k1 h)), rectangle and upright cylinder) differ
@@ -309,10 +314,12 @@ def lookup_period(table: Table, outputs: Optional[Sequence[str]] = None,
                   **point: float) -> LookupResult:
     """:func:`digitalmodel.lookup.lookup` that names a missing or non-finite input.
 
-    NumPy scalars are accepted; the point is converted to plain floats. A bool,
-    string or None raises ``TypeError``.
+    NumPy scalars are accepted; the swept inputs are converted to plain floats.
+    A bool, string or None raises ``TypeError``. Any other key (``g``, or an
+    axis of another table) is passed through, so ``lookup`` refuses it with
+    ``ValueError``: the tables hold standard gravity and no other input.
     """
-    clean = {}
+    clean = dict(point)
     for a in table.inputs:
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
