@@ -14,6 +14,7 @@ References:
 """
 
 import math
+from collections.abc import Mapping, Set
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
@@ -29,7 +30,13 @@ from digitalmodel.common.limits import within_limit
 def _require_real_cells(rows) -> None:
     """Raise ValueError unless ``rows`` is a nested sequence of real numbers."""
     def _is_seq(x):
-        return not isinstance(x, (str, bytes)) and hasattr(x, "__len__")
+        # A set or dict has a length, but iterates unordered or over keys; a
+        # bytes-like row iterates over bytes; a 0-d array cannot be iterated.
+        if isinstance(x, (str, bytes, bytearray, memoryview, Set, Mapping)):
+            return False
+        if isinstance(x, np.ndarray):
+            return x.ndim >= 1
+        return hasattr(x, "__len__") and hasattr(x, "__iter__")
 
     if not _is_seq(rows) or not all(_is_seq(row) for row in rows):
         raise ValueError("occurrences must be a 2D array of numbers")
@@ -48,12 +55,14 @@ def _require_real_cells(rows) -> None:
 def _checked_occurrences(occurrences, n_hs: int, n_tp: int) -> np.ndarray:
     """Return ``occurrences`` as a float array after checking it (#6411).
 
-    Accepted domain: a rectangular ``[n_hs x n_tp]`` nested sequence (or
-    NumPy array) of finite, non-negative real numbers: ``int``, ``float`` or
-    NumPy integer/floating scalars. Booleans, strings, None, NumPy time
-    scalars, NaN, inf, an int beyond the float range, negative counts, ragged
-    rows and a shape that differs from the bins are refused with
-    ``ValueError``; a missing row or column is not read as zero.
+    Accepted domain: a rectangular ``[n_hs x n_tp]`` nested sequence (list,
+    tuple, range, NumPy array, or rows such as a pandas Series) of finite,
+    non-negative real numbers: ``int``, ``float`` or NumPy integer/floating
+    scalars. Booleans, strings, None, NumPy time scalars, NaN, inf, an int
+    beyond the float range, negative counts, ragged rows, rows that are sets,
+    dicts, bytes-like or 0-d arrays, and a shape that differs from the bins
+    are refused with ``ValueError``; a missing row or column is not read as
+    zero.
     """
     rows = occurrences.tolist() if isinstance(occurrences, np.ndarray) else occurrences
     shape_err = ValueError(

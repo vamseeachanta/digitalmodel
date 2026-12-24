@@ -327,6 +327,43 @@ class TestScatterOccurrenceValidation:
         with pytest.raises(ValueError):
             sd.total_probability_below(1.5)
 
+    @pytest.mark.parametrize(
+        "rows",
+        [
+            [{1: 9, 2: 9}, {3: 9, 4: 9}],  # dict rows: keys were read as cells
+            [{0.1, 0.2}, {0.3, 0.4}],  # set rows: order is not defined
+            [bytearray(b"\x01\x02"), bytearray(b"\x03\x04")],
+            {0: [0.1, 0.2], 1: [0.3, 0.4]},  # dict as the outer container
+        ],
+    )
+    def test_unordered_or_byte_rows_refused(self, rows):
+        # Set, dict and bytes-like rows are refused (second-reader round-2
+        # NOTE 1); the previous head read dict keys as cells on assignment.
+        sd = self._sd([[0.5, 0.0], [0.5, 0.0]])
+        sd.occurrences = rows
+        with pytest.raises(ValueError, match="2D array"):
+            sd.total_probability_below(1.5)
+        sd = ScatterDiagram.model_construct(
+            hs_bins=self.HS, tp_bins=self.TP, occurrences=rows
+        )
+        with pytest.raises(ValueError, match="2D array"):
+            sd.get_occurrences()
+
+    def test_zero_d_array_row_refused_as_value_error(self):
+        # Iterating a 0-d array raised TypeError (round-2 NOTE 3).
+        with pytest.raises(ValueError, match="2D array"):
+            self._sd([np.array(0.5), np.array(0.5)])
+
+    def test_range_int32_and_series_rows_accepted(self):
+        sd = self._sd([range(0, 2), np.array([1, 2], dtype=np.int32)])
+        # Hs <= 1.5 keeps the first row: (0 + 1) / (0 + 1 + 1 + 2) = 0.25.
+        assert sd.total_probability_below(1.5) == pytest.approx(0.25)
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame([[0.1, 0.2], [0.3, 0.4]])
+        sd = self._sd([df.iloc[0], df.iloc[1]])
+        # (0.1 + 0.2) / 1.0 = 0.3, as before this check.
+        assert sd.total_probability_below(1.5) == pytest.approx(0.3)
+
     def test_explicit_none_uses_default_scatter(self):
         sd = ScatterDiagram(occurrences=None)
         assert sd.get_occurrences().shape == (len(sd.hs_bins), len(sd.tp_bins))

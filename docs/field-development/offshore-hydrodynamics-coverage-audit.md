@@ -51,9 +51,9 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Crane-tip operating limits | `marine_ops/installation/operability.py` | DNV-RP-H103, DNV-ST-N001 | 1/52 | 3/3 (100.0%) | 92 | 107/107 (100.0%) | 56/56 (100.0%) | PARTIAL |
 | Jumper lift decisions | `marine_ops/installation/go_no_go.py` | DNV-RP-H103, DNV-ST-N001 | 1/47 | 6/6 (100.0%) | 26 | 127/139 (91.4%) | 35/46 (76.1%) | STRONG |
 | Rolling motion decisions | `motion_forecast/decision.py` | Per criterion configuration | 1/8 | 1/2 (50.0%) | 8 | 42/42 (100.0%) | 8/8 (100.0%) | PARTIAL |
-| Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/42 | 6/7 (85.7%) | 118 | 171/171 (100.0%) | 73/74 (98.6%) | STRONG |
+| Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/45 | 6/7 (85.7%) | 124 | 176/176 (100.0%) | 77/78 (98.7%) | STRONG |
 
-The wave-only weather window row was remeasured on 2026-12-24 with Python 3.12 and coverage.py 7.3.2, on the #6411 branch after it merged main (which brought the cell checks of #6623), using the focused suite below; `tests/orcaflex/test_scatter_counts_6408.py` joined that suite for this row. The other rows retain the original audit results.
+The wave-only weather window row was remeasured on 2026-12-24 with Python 3.12.16 and coverage.py 7.3.2, on the #6411 branch after it merged main (which brought the cell checks of #6623), using the focused suite below; `tests/orcaflex/test_scatter_counts_6408.py` joined that suite for this row. Its branch total depends on the Python version: coverage.py 7.3.2 counts list, set and dict comprehensions as branches only below Python 3.12, so Python 3.10 or 3.11 report more branches for the same code. The other rows retain the original audit results.
 
 ## Per-module review
 
