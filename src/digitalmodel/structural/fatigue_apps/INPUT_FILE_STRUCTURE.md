@@ -193,7 +193,7 @@ fsts_l095_125km3_l000_pb,3.75,FSTs Full + LNGC Light
 #### 2. `config/sn_curve_parameters.yml`
 Not read by `fatigue_damage.py`: its curves are built in and chosen with `--sn-curve`. For reference, the built-in ABS E in-air curve is:
 
-``yaml
+```yaml
 sn_curve:
   type: ABS_E_in_air
   parameters:

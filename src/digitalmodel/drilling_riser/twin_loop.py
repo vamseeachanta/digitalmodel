@@ -17,9 +17,14 @@ composed gauges into ONE conservative, fail-closed verdict per timestep:
     BEFORE any classify (never a silent GO); ESCALATE is indeterminate, never a clean
     CAUTION;
   * the atlas is FROZEN at its build seastate (built at zero Hs) — a rolling ``wave_hs``
-    above ``hs_ceiling_m`` (default ``STATIC_SCREEN_HS_CEILING_M`` = 1.0 m), or a missing
-    or NaN Hs, puts the operability gauge OUT OF ITS DOMAIN, so the verdict fails closed
-    (the seastate-domain guard) rather than trusting a frozen operability call;
+    more than 1e-9 m above ``hs_ceiling_m`` (default ``STATIC_SCREEN_HS_CEILING_M`` =
+    1.0 m) puts the operability gauge OUT OF ITS DOMAIN, so the verdict is NO_GO (the
+    seastate-domain guard) rather than trusting a frozen operability call. An Hs up to
+    ``hs_ceiling_m + 1e-9`` m does not trip the guard. A NaN or infinite Hs passed to
+    ``_roll_verdict`` also gives NO_GO. Through ``run_twin_loop`` no verdict is returned
+    for a bad Hs: an absent ``wave_hs_m`` raises ``KeyError``, a null raises
+    ``TypeError``, and a NaN or infinite value raises ``ValueError`` in
+    ``EnvironmentalConditions`` before the guard is reached;
   * drift-off is gated on the lead-time MAGNITUDE (a negative EDS window is NO_GO), not
     the categorical status alone;
   * ``lead_time_s`` is the drift-off physics projection only (``lead_time_margin_s``) —
@@ -166,8 +171,9 @@ def _roll_verdict(point: Mapping, *, wave_hs_m: float, hs_ceiling_m: float):
       * operability — the atlas ``light`` directly (OPERABLE->GO, INOPERABLE->NO_GO,
         ESCALATE->NO_GO when the value is missing/out-of-range else MARGINAL). None is
         normalised to fail-closed BEFORE any classify (never ``_classify(None, ...)``).
-      * seastate-domain guard — a rolling Hs above the static-screen ceiling (or a
-        missing / NaN Hs) -> NO_GO.
+      * seastate-domain guard — a rolling Hs more than 1e-9 m above the static-screen
+        ceiling, or a NaN or infinite Hs -> NO_GO. ``wave_hs_m`` must be a number here;
+        ``None`` raises ``TypeError``.
       * flex-joint — the twin-B decision UC via the shared ``_classify`` (caution 0.9).
       * drift-off — magnitude-gated: escalate, a non-positive OR a missing EDS window
         -> NO_GO; an open (finite, positive) window -> MARGINAL; station held -> GO.
@@ -186,9 +192,10 @@ def _roll_verdict(point: Mapping, *, wave_hs_m: float, hs_ceiling_m: float):
         states.append(DecisionState.NO_GO if uc is None else DecisionState.MARGINAL)
 
     # seastate-domain guard: the wave-blind static operability screen is out of its
-    # validated domain above the ceiling -> the verdict cannot be a trusted GO. A
-    # missing / NaN rolling Hs (a dropped metocean sample) is treated as out-of-domain
-    # too (fail-closed), never silently skipped.
+    # validated domain more than 1e-9 m above the ceiling -> the verdict cannot be a
+    # trusted GO. A NaN or infinite Hs that reaches this guard is treated as
+    # out-of-domain too (fail-closed), never silently skipped. run_twin_loop raises
+    # before this point for an absent, null, NaN or infinite Hs.
     if not math.isfinite(wave_hs_m) or wave_hs_m > hs_ceiling_m + 1e-9:
         states.append(DecisionState.NO_GO)
 

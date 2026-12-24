@@ -404,14 +404,19 @@ def build_calc_note(
     lines.append("p_b          = 0.45 * (SMYS + SMTS) * ln(OD / (OD - 2t))")
     lines.append("p_cap        = p_b if p_i >= p_e, otherwise p_c (collapse)")
     lines.append("F_d_corr     = sqrt(max(F_d^2 - ((p_i - p_e) / p_cap)^2, 0))")
-    lines.append("utilisation  = (|T| / T_y + |M| / M_y) / F_d_corr")
+    lines.append("utilisation  = (|T| / T_y + |M| / M_y) / F_d_corr  if |p_i - p_e| < F_d * p_cap")
+    lines.append("             = 0 if T = M = 0, else infinite       if |p_i - p_e| = F_d * p_cap")
+    lines.append("             = infinite                            if |p_i - p_e| > F_d * p_cap")
     lines.append("T_y = SMYS * A,   M_y = (pi/4) * SMYS * (D - t)^2 * t")
     lines.append("```")
     lines.append("")
-    lines.append("Reference: API STD 2RD, Section 5 (LRFD). For net internal "
-                 "pressure the combined check reproduces the legacy "
-                 "`APISTD2RDAnalyzer` Method 1 utilisation "
-                 "(cross-validated to machine precision).")
+    lines.append("Reference: API STD 2RD, Section 5 (LRFD). At the pressure limit "
+                 "F_d_corr is zero, so the first line does not apply; above it no "
+                 "mechanical load is accepted. For net internal pressure below the "
+                 "limit (F_d_corr > 0) the combined check reproduces the legacy "
+                 "`APISTD2RDAnalyzer` Method 1 utilisation to a relative 1e-9 in "
+                 "the four cross-check cases tested (net pressure 10 to 17 MPa); "
+                 "the legacy helper refuses a zero F_d_corr.")
     lines.append("")
     return "\n".join(lines)
 

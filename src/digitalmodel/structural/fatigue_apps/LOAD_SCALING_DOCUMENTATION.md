@@ -283,15 +283,19 @@ This will show:
 The load scaling module outputs are designed to feed directly into the next stage (Rainflow Counting):
 
 ```python
-# Output from Load Scaling
-scaled_loads_dir = "output/scaled_loads/"
+# Output from Load Scaling, with output.base_folder = "output/scaled_loads":
+# the bundled writer puts one CSV per case in tension_data/,
+# named {config}_FC{nnn}_Strut{n}_tension.csv
 
 # Input to Rainflow Counting
 from digitalmodel.structural.fatigue_apps.rainflow_counting import RainflowCounter
 
 counter = RainflowCounter()
-counter.process_batch(scaled_loads_dir, pattern="*.npz")
+counter.process_batch("output/scaled_loads/tension_data", pattern="*_tension.csv")
 ```
+
+The default pattern `*.npz` finds none of these files. With no file matched,
+the summary step raises `KeyError: 'total_cycles'`.
 
 ## References
 
