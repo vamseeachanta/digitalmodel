@@ -1,6 +1,6 @@
 """Correctness gate for every cycle-counting path in the repository.
 
-Issue: https://github.com/vamseeachanta/workspace-hub/issues/3839
+Issue: workspace-hub #3839
 Plan:  workspace-hub docs/plans/2026-09-11-issue-3839-rainflow-divergence.md
 
 The contract under test lives in ``digitalmodel.fatigue.counting_contract`` and is
@@ -47,7 +47,7 @@ from digitalmodel.fatigue.counting_contract import (
     unregistered_counting_callables,
 )
 
-ISSUE = "https://github.com/vamseeachanta/workspace-hub/issues/3839"
+ISSUE = "workspace-hub #3839"
 
 SIGNAL_KEYS = tuple(CONTRACT_SIGNALS)
 
@@ -433,3 +433,14 @@ def test_14_registry_completeness_over_known_packages():
         + "\n  ".join(unregistered)
         + f"\n\nRegister each in COUNTING_PATHS[...].implementations — {ISSUE}"
     )
+
+
+# --- c124 audit: target_years=True read as a 1-year target -------------------
+
+@pytest.mark.parametrize("target", [True, 0.0, -25.0, float("nan"), float("inf")])
+def test_fatigue_life_refuses_invalid_target_years(target):
+    from digitalmodel.fatigue.rainflow import fatigue_life
+
+    series = 80.0 * np.sin(np.linspace(0.0, 40.0 * np.pi, 2000))
+    with pytest.raises((ValueError, TypeError)):
+        fatigue_life(series, "F", target_years=target)

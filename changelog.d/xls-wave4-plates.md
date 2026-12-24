@@ -1,0 +1,1 @@
+- Add Roark-form rectangular plate bending screens for uniform, central and patch loads (digitalmodel.structural.plate_bending).

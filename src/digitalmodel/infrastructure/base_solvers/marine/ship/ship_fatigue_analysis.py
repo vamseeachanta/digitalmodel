@@ -14,6 +14,28 @@ from digitalmodel.infrastructure.base_solvers.fatigue.fatigue_analysis import (
 read_data = ReadData()
 fatigue_analysis = FatigueAnalysis()
 
+#: Factor from a stated SESAM Xtract stress unit to MPa, the unit of the S-N
+#: table (its headings read "Transfer Stress 1 (Mpa)"). SESAM writes stresses
+#: in the model's own units, so the caller states the unit (#785).
+STRESS_UNIT_TO_MPA = {"Pa": 1.0e-6, "MPa": 1.0}
+
+
+def stress_scale_to_mpa(settings):
+    """Return the factor that takes the element stresses in ``settings`` to MPa.
+
+    ``settings`` is ``inputs.files.locations.element.settings``. Its
+    ``stress_unit`` must be "Pa" or "MPa"; a missing or other unit raises,
+    because the S-N curve is in MPa and an unscaled Pa stress range gives a
+    damage about 10^18 times too large on an m = 3 branch.
+    """
+    unit = settings.get("stress_unit")
+    if unit not in STRESS_UNIT_TO_MPA:
+        raise ValueError(
+            "inputs.files.locations.element.settings.stress_unit must be one of "
+            f"{sorted(STRESS_UNIT_TO_MPA)} (the S-N table is in MPa); got {unit!r}"
+        )
+    return STRESS_UNIT_TO_MPA[unit]
+
 
 class ShipFatigueAnalysis:
     def __init__(self):
@@ -68,20 +90,23 @@ class ShipFatigueAnalysis:
             "Calculating LCF fatigue damage by Timetraces ... START    P1 Fast"
         )
         stress_df = self.get_stress_output_df_P1_fast(stress_output, cfg)
-        df = pd.DataFrame(columns=["element", "lcf_damage"])
+        df = pd.DataFrame(columns=["element", "lcf_damage", "status"])
         df["element"] = stress_df["element"]
 
-        fatigue_curve = cfg["inputs"]["files"]["locations"]["element"]["settings"][
-            "fatigue_curve"
-        ]
-        n_traces = cfg["inputs"]["files"]["locations"]["element"]["settings"][
-            "n_traces"
-        ]
-        thickness = cfg["inputs"]["files"]["locations"]["element"]["settings"][
-            "thickness"
-        ]
+        settings = cfg["inputs"]["files"]["locations"]["element"]["settings"]
+        fatigue_curve = settings["fatigue_curve"]
+        n_traces = settings["n_traces"]
+        thickness = settings["thickness"]
+        to_mpa = stress_scale_to_mpa(settings)
 
         for idx in range(0, len(stress_df)):
+            s_trace = [float(s) * to_mpa for s in stress_df.iloc[idx]["stress_timetrace"]]
+            # An element with no stress in any state (N/A in the Xtract file)
+            # has no damage to report; it is not a zero damage (#785).
+            if not all(np.isfinite(s_trace)):
+                df.loc[idx, "lcf_damage"] = np.nan
+                df.loc[idx, "status"] = "NOT_EVALUATED: stress missing in a fatigue state"
+                continue
 
             if idx % 5000 == 0:
                 logging.info(
@@ -89,11 +114,14 @@ class ShipFatigueAnalysis:
                 )
 
             cfg_fat_dam = fatigue_analysis.get_default_timetrace_cfg()
+            if "fatigue_data" in cfg:
+                # The S-N table named by the input file, not the default path.
+                cfg_fat_dam["fatigue_data"] = dict(cfg["fatigue_data"])
             cfg_fat_dam["inputs"].update(
                 {
                     "timetraces": [
                         {
-                            "s_trace": stress_df.iloc[idx]["stress_timetrace"],
+                            "s_trace": s_trace,
                             "n_traces": n_traces,
                             "thickness": thickness,
                         }
@@ -105,6 +133,7 @@ class ShipFatigueAnalysis:
             cfg_fat_dam = fatigue_analysis.router(cfg_fat_dam)
 
             df.loc[idx, "lcf_damage"] = cfg_fat_dam["fatigue_analysis"]["total_damage"]
+            df.loc[idx, "status"] = "evaluated"
 
         logging.info("Calculating LCF fatigue damage  by Timetraces ... COMPLETE")
 
@@ -196,7 +225,8 @@ class ShipFatigueAnalysis:
             cfg["Analysis"]["result_folder"],
             cfg["Analysis"]["file_name"] + "_combined_fatigue_summary.csv",
         )
-        df_summary = df[["element", "lcf_damage"]].copy()
+        columns = ["element", "lcf_damage"] + (["status"] if "status" in df else [])
+        df_summary = df[columns].copy()
         df_summary.to_csv(file_name, index=False)
 
     def get_fatigue_states_and_stress_timetrace(self, cfg):

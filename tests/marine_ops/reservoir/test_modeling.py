@@ -435,7 +435,7 @@ class TestWellTestAnalysis:
 
     def test_buildup_analysis_returns_expected_keys(self):
         wta = self._make_buildup_data(n_points=20)
-        result = wta.analyze_buildup_test()
+        result = wta.analyze_buildup_test(flow_rate_stb_d=100.0, producing_time_hours=24.0)
         expected_keys = {
             'permeability', 'skin_factor', 'slope', 'intercept',
             'extrapolated_pressure', 'flow_efficiency', 'r_squared',
@@ -444,18 +444,18 @@ class TestWellTestAnalysis:
 
     def test_buildup_permeability_positive(self):
         wta = self._make_buildup_data(n_points=30)
-        result = wta.analyze_buildup_test()
+        result = wta.analyze_buildup_test(flow_rate_stb_d=100.0, producing_time_hours=24.0)
         assert result['permeability'] > 0
 
     def test_buildup_r_squared_reasonable(self):
         wta = self._make_buildup_data(n_points=30)
-        result = wta.analyze_buildup_test()
+        result = wta.analyze_buildup_test(flow_rate_stb_d=100.0, producing_time_hours=24.0)
         # Synthetic data should give a decent R-squared
         assert result['r_squared'] > 0.5
 
     def test_buildup_extrapolated_pressure(self):
         wta = self._make_buildup_data(n_points=20)
-        result = wta.analyze_buildup_test()
+        result = wta.analyze_buildup_test(flow_rate_stb_d=100.0, producing_time_hours=24.0)
         # Extrapolated pressure should be a finite number
         assert np.isfinite(result['extrapolated_pressure'])
 
@@ -499,8 +499,56 @@ class TestWellTestAnalysis:
             t = i * 0.5
             p = 3000.0 + 150.0 * np.log10(t + 0.1)
             wta.add_test_data(t, p)
-        result = wta.analyze_buildup_test()
+        result = wta.analyze_buildup_test(flow_rate_stb_d=100.0, producing_time_hours=24.0)
         assert result['permeability'] > 0
+
+
+def _ideal_horner_buildup(q_stb_d, tp_hours, k_md=50.0, p_star=4000.0):
+    """WellTestAnalysis loaded with an ideal Horner buildup.
+
+    Slope m = 162.6 q B mu / (k h) (Horner 1951; Earlougher, SPE
+    Monograph 5, Ch. 5) using the fixture fluids (B 1.2, mu 2.0 cp) and
+    rock (h 50 ft); pressure p = p* - m log10((tp + dt) / dt).
+    """
+    rp = _make_reservoir()
+    m = 162.6 * q_stb_d * 1.2 * 2.0 / (k_md * 50.0)
+    wta = WellTestAnalysis(rp, _make_well())
+    for dt in np.logspace(-1, 2, 30):
+        wta.add_test_data(float(dt), p_star - m * np.log10((tp_hours + dt) / dt))
+    return wta
+
+
+class TestBuildupRateAndProducingTime:
+    """Issue #5979: rate and producing time are inputs, not 100 STB/d, 24 h."""
+
+    @pytest.mark.parametrize("q, tp", [(100.0, 24.0), (200.0, 24.0), (200.0, 72.0)])
+    def test_permeability_recovered(self, q, tp):
+        wta = _ideal_horner_buildup(q, tp)
+        result = wta.analyze_buildup_test(flow_rate_stb_d=q, producing_time_hours=tp)
+        assert result["permeability"] == pytest.approx(50.0, rel=1e-9)
+        assert result["extrapolated_pressure"] == pytest.approx(4000.0, rel=1e-9)
+
+    def test_inputs_set_on_constructor(self):
+        ref = _ideal_horner_buildup(200.0, 72.0)
+        wta = WellTestAnalysis(ref.reservoir, ref.well, flow_rate_stb_d=np.int32(200),
+                               producing_time_hours=np.int32(72))
+        wta.test_data = list(ref.test_data)
+        assert wta.analyze_buildup_test()["permeability"] == pytest.approx(50.0, rel=1e-9)
+
+    def test_missing_inputs_raise(self):
+        wta = _ideal_horner_buildup(100.0, 24.0)
+        with pytest.raises(ValueError, match="flow_rate_stb_d"):
+            wta.analyze_buildup_test(producing_time_hours=24.0)
+        with pytest.raises(ValueError, match="producing_time_hours"):
+            wta.analyze_buildup_test(flow_rate_stb_d=100.0)
+
+    @pytest.mark.parametrize("bad", [float("nan"), 0.0, -5.0, float("inf")])
+    def test_bad_inputs_raise(self, bad):
+        wta = _ideal_horner_buildup(100.0, 24.0)
+        with pytest.raises(ValueError):
+            wta.analyze_buildup_test(flow_rate_stb_d=bad, producing_time_hours=24.0)
+        with pytest.raises(ValueError):
+            wta.analyze_buildup_test(flow_rate_stb_d=100.0, producing_time_hours=bad)
 
 
 # ===========================================================================
@@ -1073,7 +1121,7 @@ class TestReservoirModel:
         rp = _make_reservoir()
         model = ReservoirModel(rp)
         wd = _make_well()
-        wta = WellTestAnalysis(rp, wd)
+        wta = WellTestAnalysis(rp, wd, flow_rate_stb_d=100.0, producing_time_hours=24.0)
         # Add sufficient test data
         for i in range(1, 25):
             t = i * 0.5

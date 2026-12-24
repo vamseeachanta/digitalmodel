@@ -1,0 +1,108 @@
+"""Flat rectangular plate bending screens in the form of Roark's tables, one step per function.
+
+Young, Budynas and Sadegh, Roark's Formulas for Stress and Strain, 8th ed.
+(2012), Table 11.4 (rectangular plates, constant thickness ``t``, short
+side ``b``):
+
+* uniform pressure ``q``: ``sigma_max = beta q b^2 / t^2`` and
+  ``y_max = alpha q b^4 / (E t^3)``, with ``alpha``, ``beta`` read from the
+  table for the edge condition and ``a/b`` (inputs here);
+* load ``W`` on a small central circle of radius ``r_o`` (simply supported):
+  ``sigma_max = 3 W / (2 pi t^2) [(1 + nu) ln(2 b / (pi r'_o)) + beta]`` and
+  ``y_max = alpha W b^2 / (E t^3)``;
+* the same table's form ``sigma = beta W / t^2`` for a load spread over a
+  small area;
+* equivalent radius (Roark Sec. 11.1): ``r'_o = sqrt(1.6 r_o^2 + t^2) - 0.675 t``
+  when ``r_o < 0.5 t``, otherwise ``r'_o = r_o``.
+
+Also the self-weight pressure of a plate ``rho g t`` and a deflection limit
+``min(span / ratio, cap)``.
+
+Units: any consistent set (the coefficients are dimensionless), except
+``deflection_limit``, whose span, cap and result are in millimetres.
+"""
+
+from __future__ import annotations
+
+import math
+
+__all__ = [
+    "plate_self_weight_pressure",
+    "uniform_load_stress",
+    "uniform_load_deflection",
+    "equivalent_load_radius",
+    "central_load_stress",
+    "central_load_deflection",
+    "patch_load_stress",
+    "deflection_limit",
+]
+
+
+def _pos(**values: float) -> None:
+    for name, value in values.items():
+        if not (math.isfinite(value) and value > 0.0):
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+
+
+def plate_self_weight_pressure(thickness: float, density: float, gravity: float = 9.81) -> float:
+    """Self-weight pressure ``rho g t``."""
+    _pos(thickness=thickness, density=density, gravity=gravity)
+    return density * gravity * thickness
+
+
+def uniform_load_stress(beta: float, pressure: float, short_side: float, thickness: float) -> float:
+    """``beta q b^2 / t^2``."""
+    _pos(short_side=short_side, thickness=thickness)
+    return beta * pressure * short_side**2 / thickness**2
+
+
+def uniform_load_deflection(alpha: float, pressure: float, short_side: float, youngs_modulus: float,
+                            thickness: float) -> float:
+    """``alpha q b^4 / (E t^3)``."""
+    _pos(short_side=short_side, youngs_modulus=youngs_modulus, thickness=thickness)
+    return alpha * pressure * short_side**4 / (youngs_modulus * thickness**3)
+
+
+def equivalent_load_radius(radius: float, thickness: float) -> float:
+    """Roark's equivalent radius ``r'_o`` of a small loaded circle."""
+    _pos(radius=radius, thickness=thickness)
+    if radius >= 0.5 * thickness:
+        return radius
+    return math.sqrt(1.6 * radius**2 + thickness**2) - 0.675 * thickness
+
+
+def central_load_stress(load: float, thickness: float, short_side: float, equivalent_radius: float,
+                        beta: float, poisson: float = 0.3) -> float:
+    """``3 W / (2 pi t^2) [(1 + nu) ln(2 b / (pi r'_o)) + beta]``."""
+    _pos(thickness=thickness, short_side=short_side, equivalent_radius=equivalent_radius)
+    return 3.0 * load / (2.0 * math.pi * thickness**2) * (
+        (1.0 + poisson) * math.log(2.0 * short_side / (math.pi * equivalent_radius)) + beta)
+
+
+def central_load_deflection(alpha: float, load: float, short_side: float, youngs_modulus: float,
+                            thickness: float) -> float:
+    """``alpha W b^2 / (E t^3)``."""
+    _pos(short_side=short_side, youngs_modulus=youngs_modulus, thickness=thickness)
+    return alpha * load * short_side**2 / (youngs_modulus * thickness**3)
+
+
+def patch_load_stress(beta: float, load: float, thickness: float) -> float:
+    """``beta W / t^2``."""
+    _pos(thickness=thickness)
+    return beta * load / thickness**2
+
+
+def deflection_limit(span_mm: float, ratio: float = 200.0, cap_mm: float | None = 6.0) -> float:
+    """Allowable deflection ``min(span / ratio, cap)``, mm.
+
+    ``span_mm`` and ``cap_mm`` are in millimetres; the 6 mm default cap is a
+    fixed length, so the span must be in millimetres too (a 2 m span is
+    ``2000``). No cap when ``cap_mm`` is None. The 1/200 ratio and 6 mm cap
+    are workbook defaults, not a cited code limit.
+    """
+    _pos(span_mm=span_mm, ratio=ratio)
+    limit = span_mm / ratio
+    if cap_mm is None:
+        return limit
+    _pos(cap_mm=cap_mm)
+    return min(limit, cap_mm)

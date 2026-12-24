@@ -12,6 +12,8 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 2 | 2026-12-19 | Add `arps.py` (shared scalar Arps decline equations, #4814), which the inventory omitted, so the file and definition counts match the source AST. |
 | 3 | 2026-12-19 | Update the line numbers of the files that import the shared limit comparison. The definitions and their relations are unchanged. |
 | 4 | 2026-12-20 | Add `_checks.py` (shared input checks for the #5364 input sweep, PRO-59) and update the line numbers of `arps.py`, which now calls it. |
+| 5 | 2026-12-23 | Add `dp_asog.py` (ASOG limit status, #3832) and `dp_capability.py` (DP capability polar by linear programming, #3929), which PR #5786 added without inventory rows. |
+| 6 | 2026-12-24 | Update the line numbers of three `operation_envelope.py` helpers after the `plot_envelopes()` selection checks (#2768). The definitions and their relations are unchanged. |
 
 ## Evidence and search scope
 
@@ -66,6 +68,8 @@ source comparison. Formal registration of missing families remains open.
 | `_checks.py` | 5 |
 | `arps.py` | 3 |
 | `batch_envelope.py` | 3 |
+| `dp_asog.py` | 4 |
+| `dp_capability.py` | 9 |
 | `envelope_numerics.py` | 8 |
 | `failure_sequence.py` | 5 |
 | `jackup_failure_sequence.py` | 16 |
@@ -96,6 +100,19 @@ is checked against the source AST, including nested local functions and classes.
 | `batch_envelope.py` | `allowable_hs_table` | 59 | batch spectral envelope | independent | not mapped |
 | `batch_envelope.py` | `_criterion_component` | 141 | batch spectral envelope | helper | not mapped |
 | `batch_envelope.py` | `_cell` | 182 | batch spectral envelope | helper | not mapped |
+| `dp_asog.py` | `AsogLimit.__post_init__` | 50 | ASOG limit status | helper | not mapped |
+| `dp_asog.py` | `AsogLimit.status` | 64 | ASOG limit status | independent | not mapped |
+| `dp_asog.py` | `evaluate_asog` | 84 | ASOG limit status | independent | not mapped |
+| `dp_asog.py` | `shared_failure_modes` | 115 | ASOG limit status | independent | not mapped |
+| `dp_capability.py` | `Thruster.__post_init__` | 81 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `Thruster.allowed_wedges` | 99 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `_load` | 159 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `_solve` | 170 | DP capability polar | independent | not mapped |
+| `dp_capability.py` | `_check_balance` | 231 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `capability_polar` | 249 | DP capability polar | independent | not mapped |
+| `dp_capability.py` | `_no_thrust_point` | 328 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `failure_groups` | 344 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `worst_case_failure_polar` | 359 | DP capability polar | wrapper | not mapped |
 | `envelope_numerics.py` | `positive` | 10 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `finite_grid` | 15 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `validate_operation` | 24 | envelope validation and quadrature | helper | not mapped |
@@ -151,9 +168,9 @@ is checked against the source AST, including nested local functions and classes.
 | `operation_envelope.py` | `_evaluate_point` | 304 | vessel spectral envelope | helper | not mapped |
 | `operation_envelope.py` | `envelope_for_operations` | 326 | operation selection and aggregation | wrapper | not mapped |
 | `operation_envelope.py` | `plot_envelopes` | 355 | envelope presentation | helper | not mapped |
-| `operation_envelope.py` | `_component_for` | 400 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_rao_by_heading` | 404 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_significant_response` | 418 | vessel spectral envelope | wrapper | wave-spectra / independent |
+| `operation_envelope.py` | `_component_for` | 406 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_rao_by_heading` | 410 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_significant_response` | 424 | vessel spectral envelope | wrapper | wave-spectra / independent |
 | `preload_sequence.py` | `_decimal_input` | 29 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `PreloadCriteria.validate` | 84 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `_validate_history` | 135 | preload history screening | helper | not mapped |
