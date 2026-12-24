@@ -30,7 +30,11 @@ SPEC = kit.ReportSpec(
               "refuses a non-physical g), open findings F2 to F4."},
              {"revision": "B", "date": "2026-12-24", "change":
               "Rebuilt on #6391: wave_number stops on a relative Newton step; no computed "
-              "value in this report changed."}],
+              "value in this report changed."},
+             {"revision": "C", "date": "2026-12-24", "change":
+              "Rebuilt on #6681: the bank suction function reports force per unit "
+              "length in N/m as an uncited screening assumption, with force in N and "
+              "yaw moment NaN; no computed value in this report changed."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/parametric_hull_analysis`, checks the dispersion,\n"
                   "encounter-frequency, depth-class and shallow-water-factor functions against hand\n"
@@ -101,7 +105,7 @@ def sections(data):
     inventory = kit.inventory(PACKAGE, [
         ("forward_speed", "ω rad/s, depth m, g m/s², speed m/s, heading rad → k 1/m, ω_e rad/s, remapped RAOs, 6×6 speed terms"),
         ("models", "depth m and draft m → PIANC depth class; sweep configuration models"),
-        ("shallow_water", "h/T and degree of freedom → added-mass factor; bank geometry → PIANC suction force and clearance width"),
+        ("shallow_water", "h/T and degree of freedom → added-mass factor; bank geometry → suction force per unit length N/m (uncited screening) and PIANC clearance width"),
         ("sweep", "hull profile, parameter ranges, BEM delegate → sweep results (solver run delegated)"),
     ])
     return [
