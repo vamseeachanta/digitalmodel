@@ -166,15 +166,18 @@ def _check_water_depth(container, result, filename):
     """Require a finite WaterDepth greater than zero, or the default token ``~``.
 
     The domain is unit-independent; bool, NaN, infinity, zero, negatives,
-    text, dates and collections are refused (#2519).
+    text, dates and collections are refused (#2519). OrcaFlex files only:
+    an OrcaWave deck's ``WaterDepth: Infinity`` is out of this domain.
     """
     if "WaterDepth" not in container or container["WaterDepth"] is None:
         return
     try:
         positive("WaterDepth", container["WaterDepth"])
     except (TypeError, ValueError) as exc:
+        # common.validate messages end ", got <value>"; state the rule once.
+        got = str(exc).rpartition(", got ")[2]
         result.add(
-            Severity.ERROR, f"WaterDepth must be numeric, finite and positive: {exc}",
+            Severity.ERROR, f"WaterDepth must be numeric, finite and positive, got {got}",
             file=filename, prop="WaterDepth",
         )
 
