@@ -40,13 +40,11 @@ Three methods are provided:
    (``c`` circumferential flaw width, ``Dm`` mean diameter, ``d`` flaw depth).
    The allowable axial membrane stress is ``RSF_circ * sigma_flow``.
 
-3. **DNV-RP-F101 combined loading (Sec. 3.7.4), Part A.**
+3. **DNV-RP-F101 (October 2010) Sec. 4.3 combined loading, Part A.**
    Internal pressure plus superimposed longitudinal compressive stress reduces
    the Part A pressure-only allowable by a factor ``H1``; see
-   :func:`dnv_f101_combined_loading`.  The closed form reproduces the DNV
-   Sesam RP-F101 worked example (171.6 and 163.31 bar) recorded in
-   ``docs/domains/circumferential-defect-validation-2026-06-29.md``, but is
-   not verified against an edition, so it never reports a pass (#1146).
+   :func:`dnv_f101_combined_loading`.  The form is checked against the
+   October 2010 edition text and its Appendix A Example 3 (#1146).
 
 Units are US customary throughout (inches, psi) unless noted.
 """
@@ -62,6 +60,7 @@ from typing import Optional
 from digitalmodel.asset_integrity.applicability import Applicability, flagged, merge
 
 from digitalmodel.asset_integrity.dnv_rp_f101 import (  # noqa: F401 - re-exported
+    PSF_TABLE_EDITIONS,
     dnv_f101_psf,
     dnv_f101_single_defect,
     factored_depth_at_limit,
@@ -69,6 +68,7 @@ from digitalmodel.asset_integrity.dnv_rp_f101 import (  # noqa: F401 - re-export
 )
 from digitalmodel.codes import API_579, DNV_RP_F101
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 
 # ---------------------------------------------------------------------------
 # API 579-1/ASME FFS-1 Part 5 — cylinder (longitudinal) Folias factor M_t.
@@ -385,10 +385,10 @@ def api579_part5_circumferential_netsection(
 
 
 # ---------------------------------------------------------------------------
-# 3) DNV-RP-F101 Sec. 3.7.4 combined loading (Part A, longitudinal compression)
+# 3) DNV-RP-F101 (October 2010) Sec. 4.3 combined loading (Part A)
 # ---------------------------------------------------------------------------
-DNV_F101_COMBINED_UNVERIFIED_FLAG = "DNV_F101_COMBINED_H1_UNVERIFIED"
-"""The H1 closed form is not verified against an edition (#1146): no pass."""
+H1_BASIS = "H1 per DNV-RP-F101 (October 2010) Sec. 4.3"
+"""Edition and clause of the H1 form, checked against the edition text (#1146)."""
 
 DNV_F101_COMPRESSION_LIMIT_FLAG = "DNV_F101_COMPRESSION_LIMIT"
 """Longitudinal compression at or beyond xi*f_u*A_r: allowable is zero."""
@@ -399,20 +399,13 @@ DNV_F101_H1_DENOMINATOR_FLAG = "DNV_F101_H1_DENOMINATOR_LE_0"
 DNV_F101_COMBINED_GEOMETRY_FLAG = "DNV_F101_COMBINED_WIDTH_GT_LENGTH"
 """Circumferential width c > axial length L: outside the longitudinal-defect case."""
 
-H1_VERIFICATION_STATUS = (
-    "not verified for acceptance: the H1 closed form is reproduced from one "
-    "worked example (DNV Sesam RP-F101 user manual); the Sec. 3.7.4 edition "
-    "text, area ratio, limits and H2 scope are not checked (#1146)"
-)
-
-
 @dataclass
 class DNVF101CombinedLoadingResult:
     """Part A corroded capacity with superimposed longitudinal compression.
 
-    ``acceptable`` is never True: the H1 method is not verified for
-    acceptance (#1146).  It is False when the computed allowable is below the
-    MAOP and None otherwise.
+    ``acceptable`` is False when the allowable is below the MAOP, True when
+    it reaches the MAOP on a checked basis, and None otherwise (no MAOP,
+    outside applicability, or unchecked 2015 factor tables).
     """
 
     method: str  # "DNV-F101-PSF-combined-compression"
@@ -425,7 +418,7 @@ class DNVF101CombinedLoadingResult:
     # "pressure_only" | "longitudinal_compression" | "compression_limit"
     # | "factored_depth_limit" | "h1_denominator"
     governing: str
-    acceptable: Optional[bool] = None  # False below MAOP; never True (#1146)
+    acceptable: Optional[bool] = None  # see the class docstring
     applicability: Applicability = field(default_factory=Applicability)
     details: dict = field(default_factory=dict)
     code_reference: str = DNV_RP_F101.label
@@ -450,14 +443,16 @@ def dnv_f101_combined_loading(
     gamma_d: Optional[float] = None,
     epsilon_d: Optional[float] = None,
 ) -> DNVF101CombinedLoadingResult:
-    """DNV-RP-F101 Part A single defect with longitudinal compression (Sec. 3.7.4 form).
+    """DNV-RP-F101 (October 2010) Sec. 4.3: single longitudinal defect, Part A,
+    internal pressure with superimposed longitudinal compressive stress.
 
-    **Not verified for acceptance (#1146).**  The H1 closed form below is
-    reproduced from one worked example only; the edition text of Sec. 3.7.4,
-    the area ratio, the limits and the scope of H2 are not checked.  The
-    result therefore never reports a pass: ``acceptable`` is False when the
-    computed allowable is below ``maop_psi`` and None otherwise, and the
-    record carries ``DNV_F101_COMBINED_H1_UNVERIFIED``.
+    The H1 form, ``A_r`` and ``theta = c/(pi D)`` (Sec. 1.14) are checked
+    against the October 2010 edition text, and the result against its
+    Appendix A Example 3 (#1146).  Sec. 4.3 is valid for single defects only
+    and caps ``p_corr,comp`` at ``p_corr``.  ``H2`` (tensile longitudinal
+    stress) is defined in Sec. 1.14 but no 2010 equation uses it; a tensile
+    or zero ``sigma_L`` takes the Sec. 4.2 pressure-only allowable here.  The
+    clause number in later editions is not checked.
 
     The pressure-only Part A allowable ``P_corr`` comes from
     :func:`digitalmodel.asset_integrity.dnv_rp_f101.dnv_f101_psf` (same
@@ -470,8 +465,16 @@ def dnv_f101_combined_loading(
         P_corr,comp = P_corr * H1
 
     ``sigma_L`` is negative in compression; ``xi`` is the usage factor for
-    longitudinal stress and must be stated (its table is not held here).
-    The governing allowable is ``min(P_corr, P_corr,comp)``.
+    longitudinal stress and must be stated (2010 Table 3-10: 0.90 / 0.85 /
+    0.80 for safety class low / normal / high).  The governing allowable is
+    ``min(P_corr, P_corr,comp)``.
+
+    Accepted inputs (``digitalmodel.common.validate``): real, finite
+    ``D``, ``t``, ``smts_psi`` > 0 and ``maop_psi`` > 0 when given; ``d``, ``L``,
+    ``c``, ``std_rel_depth`` >= 0; ``sigma_L_psi`` finite; ``xi`` in (0, 1];
+    ``gamma_m``, ``gamma_d``, ``epsilon_d`` finite when given (their ranges are
+    checked by ``dnv_f101_psf``).  A boolean, None, text, complex, date,
+    timedelta or masked value raises TypeError; NaN or inf raises ValueError.
 
     Checks are made before any division, each with its own outcome:
 
@@ -486,7 +489,11 @@ def dnv_f101_combined_loading(
       0, governing ``compression_limit``, flag ``DNV_F101_COMPRESSION_LIMIT``.
     - ``c > L`` (wider than long) is flagged ``DNV_F101_COMBINED_WIDTH_GT_LENGTH``.
 
-    Check: DNV Sesam RP-F101 user manual, Part A "combined loading" example
+    Check: DNV-RP-F101 (October 2010) Appendix A Example 3 (D 219.0 mm,
+    t 14.5 mm, d/t 0.62, L 200.0 mm, c 100.0 mm, SMTS 455.1 N/mm2, sigma_L
+    -200 N/mm2, gamma_m 0.74, gamma_d 1.28, epsilon_d 1.0, StD 0.08, xi 0.85)
+    prints H1 0.4711 and p_corr,comp 3.93 N/mm2; this code gives 0.47115 and
+    3.9301 N/mm2.  Also the DNV Sesam RP-F101 user manual, Part A example
     (D 812.8 mm, t 19.1 mm, d 4.78 mm, L 200 mm, c 50.00 mm, StD 0.078,
     epsilon_d 0.964, gamma_m 0.85, gamma_d 1.275, xi 0.85, sigma_L -190 MPa,
     f_u (530.90 - 15.00) x 0.960 = 495.264 MPa) prints 171.6 bar and
@@ -494,18 +501,24 @@ def dnv_f101_combined_loading(
     (tests/asset_integrity/test_circumferential_defect.py).
 
     ``code_reference`` keeps the factor basis of ``dnv_f101_psf`` (selected
-    edition, or "factors given by the caller").
+    edition, or "factors given by the caller") and adds the H1 basis.  A pass
+    needs the 2010 factor tables or caller factors; with the 2015 tables (not
+    checked against a held copy) ``acceptable`` is None at or above the MAOP.
 
     Units: inches and psi.  ``smts_psi`` is f_u as used by ``dnv_f101_psf``.
     """
-    for name, value in (("c", c), ("sigma_L_psi", sigma_L_psi), ("xi", xi)):
-        if not _is_finite_number(value):
-            raise ValueError(f"{name}={value!r} must be a finite number.")
-    if not 0.0 < xi <= 1.0:
-        raise ValueError(f"xi={xi!r} (usage factor for longitudinal stress) must be in (0, 1].")
-    if c < 0:
-        raise ValueError(f"c={c!r} (circumferential defect length) must be >= 0.")
-    if _is_finite_number(D) and c > math.pi * D:
+    D, t, smts_psi = positive("D", D), positive("t", t), positive("smts_psi", smts_psi)
+    d, L, c = non_negative("d", d), non_negative("L", L), non_negative("c", c)
+    std_rel_depth = non_negative("std_rel_depth", std_rel_depth)
+    sigma_L_psi = finite("sigma_L_psi", sigma_L_psi)
+    xi = in_range("xi", xi, 0.0, 1.0, low_inclusive=False)
+    if maop_psi is not None:
+        maop_psi = positive("maop_psi", maop_psi)
+    gamma_m, gamma_d, epsilon_d = (
+        None if value is None else finite(name, value)
+        for name, value in (("gamma_m", gamma_m), ("gamma_d", gamma_d), ("epsilon_d", epsilon_d))
+    )
+    if c > math.pi * D:
         raise ValueError(f"c={c!r} exceeds the pipe circumference pi*D.")
 
     psf = dnv_f101_psf(
@@ -533,17 +546,12 @@ def dnv_f101_combined_loading(
     if A_r <= 0.0:
         raise ValueError(
             f"A_r = 1 - (d/t) theta = {A_r!r}: no remaining cross-section "
-            "(invalid geometry for Sec. 3.7.4)."
+            "(invalid geometry for Sec. 4.3)."
         )
     p_corr = psf.allowable_pressure_psi
 
     applicability = merge(
         psf.applicability,
-        flagged(
-            DNV_F101_COMBINED_UNVERIFIED_FLAG,
-            "DNV-RP-F101 Sec. 3.7.4 H1 form not verified against an edition "
-            "(#1146): no pass is reported",
-        ),
         flagged(
             DNV_F101_COMBINED_GEOMETRY_FLAG,
             f"circumferential width c = {c:.6g} in exceeds axial length "
@@ -560,7 +568,7 @@ def dnv_f101_combined_loading(
         h1_basis = "gamma_d (d/t)* >= 1: no Part A pressure capacity"
     elif sigma_L_psi >= 0.0:
         H1 = 1.0
-        h1_basis = "tensile or zero longitudinal stress: no Sec. 3.7.4 reduction"
+        h1_basis = "tensile or zero longitudinal stress: no Sec. 4.3 reduction"
     else:
         # Q >= 1 > factored_depth (below the limit tolerance), so this
         # ratio's denominator is positive.
@@ -576,7 +584,7 @@ def dnv_f101_combined_loading(
                 flagged(
                     DNV_F101_H1_DENOMINATOR_FLAG,
                     f"H1 denominator 1 - gamma_m/(2 xi A_r) R = {denominator:.6g} <= 0 "
-                    "(DNV-RP-F101 Sec. 3.7.4 form); allowable pressure set to zero",
+                    "(DNV-RP-F101 (October 2010) Sec. 4.3); allowable pressure set to zero",
                 ),
             )
         elif numerator <= 0.0:
@@ -590,27 +598,36 @@ def dnv_f101_combined_loading(
                 flagged(
                     DNV_F101_COMPRESSION_LIMIT_FLAG,
                     "Longitudinal compression at or beyond xi*f_u*A_r "
-                    "(DNV-RP-F101 Sec. 3.7.4); allowable pressure is zero",
+                    "(DNV-RP-F101 (October 2010) Sec. 4.3); allowable pressure is zero",
                 ),
             )
         else:
             H1 = numerator / denominator
-            h1_basis = "DNV-RP-F101 Sec. 3.7.4 H1 form (not verified, #1146)"
+            h1_basis = H1_BASIS
     p_comp = max(p_corr * H1, 0.0)
     allowable = min(p_corr, p_comp)
     if governing is None:
         governing = "longitudinal_compression" if p_comp < p_corr else "pressure_only"
 
-    # #1146: no pass until the method is verified; a shortfall stays a failure.
+    # #1146: a pass needs a checked factor basis (2010 tables or the caller's
+    # factors) and no applicability flag; a shortfall is always a failure.
+    factors_checked = (
+        not psf.details["factors_from_table"]
+        or psf.details["psf_table_edition"] == PSF_TABLE_EDITIONS["2010"]
+    )
+    acceptable = None
     if maop_psi is None:
-        acceptable = None
         acceptance_status = "not_evaluated_no_maop"
     elif not within_limit(maop_psi, allowable):
         acceptable = False
         acceptance_status = "fails_computed_allowable"
+    elif not applicability.ok:
+        acceptance_status = "not_evaluated_outside_applicability"
+    elif not factors_checked:
+        acceptance_status = "not_evaluated_factors_not_checked"
     else:
-        acceptable = None
-        acceptance_status = "not_evaluated_method_not_verified"
+        acceptable = True
+        acceptance_status = "evaluated"
 
     return DNVF101CombinedLoadingResult(
         method="DNV-F101-PSF-combined-compression",
@@ -640,13 +657,10 @@ def dnv_f101_combined_loading(
             "H1_numerator": numerator,
             "H1_denominator": denominator,
             "H1_basis": h1_basis,
-            "verification": H1_VERIFICATION_STATUS,
             "acceptance_status": acceptance_status,
             "psf_code_reference": psf.code_reference,
             "psf_acceptance_status": psf.details["acceptance_status"],
             "psf_table_edition": psf.details["psf_table_edition"],
         },
-        code_reference=(
-            f"{psf.code_reference}; Sec. 3.7.4 H1 form not verified for acceptance (#1146)"
-        ),
+        code_reference=f"{psf.code_reference}; {H1_BASIS}",
     )

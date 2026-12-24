@@ -1,14 +1,16 @@
 # ABOUTME: Tests for circumferential / combined-loading metal-loss FFS — API 579-1
 # ABOUTME: Part 5 longitudinal RSF + circumferential net-section golden values; DNV combined loading H1.
 import math
+from datetime import datetime, timedelta
 from pathlib import Path
+
+import numpy as np
 
 import pytest
 import yaml
 
 from digitalmodel.asset_integrity.circumferential_defect import (
     DNV_F101_COMBINED_GEOMETRY_FLAG,
-    DNV_F101_COMBINED_UNVERIFIED_FLAG,
     DNV_F101_COMPRESSION_LIMIT_FLAG,
     DNV_F101_H1_DENOMINATOR_FLAG,
     api579_part5_circumferential_netsection,
@@ -345,15 +347,44 @@ def test_combined_loading_small_compression_never_raises_allowable():
     assert r.governing == "pressure_only"
 
 
-# --- acceptance is withheld until #1146 verifies the method ----------------
-def test_combined_loading_never_reports_a_pass():
-    r = dnv_f101_combined_loading(**SESAM, maop_psi=2000.0)
-    assert r.allowable_pressure_psi > 2000.0
-    assert r.acceptable is None
-    assert r.details["acceptance_status"] == "not_evaluated_method_not_verified"
-    assert DNV_F101_COMBINED_UNVERIFIED_FLAG in r.applicability.flags
-    assert r.applicability.ok is False
-    assert "#1146" in r.details["verification"]
+# --- DNV-RP-F101 (October 2010) Appendix A Example 3 (Sec. 4.3) ------------
+# Inputs as printed: D 219.0 mm, t 14.5 mm, SMTS 455.1 N/mm2, L 200.0 mm,
+# c 100.0 mm, d/t 0.62, sigma_L -200 N/mm2, StD 0.08, gamma_m 0.74,
+# gamma_d 1.28, epsilon_d 1.0, xi 0.85.  Printed: theta 0.1453, A_r 0.9098,
+# Q 2.2147, p_corr 8.34, H1 0.4711, p_corr,comp 3.93 N/mm2 (39.3 bar).
+EX3 = dict(
+    D=219.0 * MM, t=14.5 * MM, d=0.62 * 14.5 * MM, L=200.0 * MM, c=100.0 * MM,
+    smts_psi=455.1 * MPA_TO_PSI, sigma_L_psi=-200.0 * MPA_TO_PSI, xi=0.85,
+    std_rel_depth=0.08, gamma_m=0.74, gamma_d=1.28, epsilon_d=1.0,
+)
+
+
+def test_dnv_2010_example_3_published_values():
+    r = dnv_f101_combined_loading(**EX3)
+    assert round(r.theta, 4) == 0.1453
+    # Unrounded A_r is 0.909885; the RP prints 0.9098 (truncated).
+    assert r.A_r == pytest.approx(0.909885, abs=5e-7)
+    assert round(r.details["Q"], 4) == 2.2147
+    assert round(r.p_corr_psi / MPA_TO_PSI, 2) == 8.34
+    assert round(r.H1, 4) == 0.4711
+    assert round(r.p_corr_comp_psi / MPA_TO_PSI, 2) == 3.93
+    assert r.governing == "longitudinal_compression"
+    assert "October 2010) Sec. 4.3" in r.code_reference
+
+
+def test_dnv_2010_example_3_downrating_is_a_failure():
+    # Example 3: 3.93 N/mm2 is below the 150 bar MAOP, so the line is downrated.
+    r = dnv_f101_combined_loading(**EX3, maop_psi=15.0 * MPA_TO_PSI)
+    assert r.acceptable is False
+    assert r.details["acceptance_status"] == "fails_computed_allowable"
+
+
+def test_combined_loading_reports_a_pass_on_a_checked_basis():
+    r = dnv_f101_combined_loading(**EX3, maop_psi=3.9 * MPA_TO_PSI)
+    assert r.acceptable is True
+    assert r.details["acceptance_status"] == "evaluated"
+    assert r.applicability.ok is True
+    assert "DNV_F101_COMBINED_H1_UNVERIFIED" not in r.applicability.flags
 
 
 def test_combined_loading_shortfall_is_still_a_failure():
@@ -363,20 +394,27 @@ def test_combined_loading_shortfall_is_still_a_failure():
     assert r.details["acceptance_status"] == "fails_computed_allowable"
 
 
-def test_combined_loading_no_pass_even_with_checked_2010_tables():
-    kwargs = {k: v for k, v in SESAM.items()
-              if k not in ("gamma_m", "gamma_d", "epsilon_d")}
+def _table_kwargs():
+    return {k: v for k, v in SESAM.items() if k not in ("gamma_m", "gamma_d", "epsilon_d")}
+
+
+def test_combined_loading_passes_with_checked_2010_tables():
     r = dnv_f101_combined_loading(
-        **kwargs, maop_psi=1000.0, edition="2010",
+        **_table_kwargs(), maop_psi=1000.0, edition="2010",
         safety_class="normal", measurement_method="relative",
     )
-    psf = dnv_f101_psf(
-        SESAM["D"], SESAM["t"], SESAM["d"], SESAM["L"], SESAM["smts_psi"],
-        maop_psi=1000.0, std_rel_depth=0.078, edition="2010",
-        safety_class="normal", measurement_method="relative",
+    assert r.allowable_pressure_psi > 1000.0
+    assert r.acceptable is True
+
+
+def test_combined_loading_no_pass_with_unchecked_2015_tables():
+    r = dnv_f101_combined_loading(
+        **_table_kwargs(), maop_psi=1000.0, edition="2015",
+        safety_class="medium", measurement_method="relative",
     )
-    assert psf.acceptable is True  # the checked pressure-only helper passes
-    assert r.acceptable is None  # the unverified combined method does not
+    assert r.allowable_pressure_psi > 1000.0
+    assert r.acceptable is None
+    assert r.details["acceptance_status"] == "not_evaluated_factors_not_checked"
 
 
 def test_combined_loading_keeps_the_factor_basis():
@@ -391,7 +429,7 @@ def test_combined_loading_keeps_the_factor_basis():
     )
     assert r2010.code_reference.startswith("DNV-RP-F101 (2010); ")
     assert r2010.details["psf_table_edition"].startswith("DNV-RP-F101 (October 2010)")
-    assert "not verified for acceptance (#1146)" in r2010.code_reference
+    assert r2010.code_reference.endswith("H1 per DNV-RP-F101 (October 2010) Sec. 4.3")
 
 
 # --- factored depth: guarded before any division ---------------------------
@@ -691,3 +729,35 @@ def test_combined_loading_requires_xi():
     kwargs = {k: v for k, v in SESAM.items() if k != "xi"}
     with pytest.raises(TypeError):
         dnv_f101_combined_loading(**kwargs)
+
+
+NON_REAL = [True, np.bool_(True), None, "1.0", "abc", complex(1.0, 0.0),
+            timedelta(days=1), datetime(2026, 1, 1), np.ma.masked]
+INPUTS = ["D", "t", "d", "L", "c", "smts_psi", "sigma_L_psi", "xi", "std_rel_depth"]
+
+
+@pytest.mark.parametrize("name", INPUTS + ["maop_psi"])
+@pytest.mark.parametrize("bad", NON_REAL, ids=repr)
+def test_combined_loading_refuses_non_real_inputs(name, bad):
+    if name == "maop_psi" and bad is None:
+        return  # None means no MAOP given
+    with pytest.raises(TypeError, match=name):
+        dnv_f101_combined_loading(**{**SESAM, name: bad})
+
+
+@pytest.mark.parametrize("name", INPUTS + ["maop_psi"])
+def test_combined_loading_refuses_nan(name):
+    with pytest.raises(ValueError, match=name):
+        dnv_f101_combined_loading(**{**SESAM, name: float("nan")})
+
+
+def test_combined_loading_accepts_numpy_scalars():
+    ints = dict(D=np.int32(32), t=np.int64(1), d=np.int32(0), L=np.int32(8),
+                c=np.int32(2), smts_psi=np.int32(70_000), sigma_L_psi=np.int32(-5_000))
+    r = dnv_f101_combined_loading(**ints, xi=np.float32(0.85), std_rel_depth=0.08,
+                                  gamma_m=0.74, gamma_d=1.28, epsilon_d=1.0)
+    py = dnv_f101_combined_loading(D=32.0, t=1.0, d=0.0, L=8.0, c=2.0, smts_psi=70_000.0,
+                                   sigma_L_psi=-5_000.0, xi=float(np.float32(0.85)),
+                                   std_rel_depth=0.08, gamma_m=0.74, gamma_d=1.28,
+                                   epsilon_d=1.0)
+    assert r.allowable_pressure_psi == py.allowable_pressure_psi

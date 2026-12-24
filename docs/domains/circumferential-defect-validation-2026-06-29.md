@@ -30,7 +30,7 @@ width/load acceptance remain open in [the source audit](asset-integrity/uniform-
 |---|--------|--------|--------|
 | 1 | API 579-1 Part 5 longitudinal LTA RSF | Repository arithmetic regression | RSF = 0.8178 |
 | 2 | API 579-1 Part 5 circumferential extent — net-section membrane RSF | **Implemented (verified)** | RSF_circ = 0.9001 |
-| 3 | DNV-RP-F101 Sec. 3.7.4 combined loading (H1), Part A | **Calculated, not verified for acceptance (#1146 open)** | 171.642 / 163.306 bar (Sesam prints 171.6 / 163.31) |
+| 3 | DNV-RP-F101 (October 2010) Sec. 4.3 combined loading (H1), Part A | **Checked against the 2010 edition text and Appendix A Example 3 (#1146)** | H1 0.47115 / 3.9301 N/mm2 (RP prints 0.4711 / 3.93); Sesam 171.642 / 163.306 bar (prints 171.6 / 163.31) |
 
 ---
 
@@ -116,7 +116,7 @@ The stored fixture RSF of 0.887 is a three-decimal display value only.
 
 ---
 
-## 3. DNV-RP-F101 Sec. 3.7.4 combined loading — Part A, not verified for acceptance (#1146)
+## 3. DNV-RP-F101 (October 2010) Sec. 4.3 combined loading — Part A (#1146)
 
 Internal pressure plus a superimposed **longitudinal compressive** stress
 reduces the Part A pressure-only allowable by a factor `H1`:
@@ -131,15 +131,24 @@ p_corr,comp = p_corr * H1
 
 `p_corr` is `dnv_rp_f101.dnv_f101_psf` (same `gamma_m`, `gamma_d`,
 `epsilon_d`, `std_rel_depth`). `sigma_L` is negative in compression. `xi`, the
-usage factor for longitudinal stress, is a required input: its table is not
-held in the repository. `dnv_f101_combined_loading(...)` reports the governing
+usage factor for longitudinal stress, is a required input (2010 Table 3-10:
+0.90 / 0.85 / 0.80 for safety class low / normal / high). `dnv_f101_combined_loading(...)` reports the governing
 allowable as `min(p_corr, p_corr,comp)`, because `H1` exceeds 1 at small
 compression. Tensile `sigma_L` gives `H1 = 1`.
 
-The result never reports a pass: `acceptable` is False when the allowable is
-below the MAOP and None otherwise, and every result carries
-`DNV_F101_COMBINED_H1_UNVERIFIED`. The code reference keeps the factor basis
-of `dnv_f101_psf` (the selected edition, or factors given by the caller).
+The H1 form, `A_r` and `theta = c/(pi D)` were checked on 24 Dec 2026 against
+the October 2010 edition (Sec. 1.14 symbols, Sec. 4.3, Table 3-10) and its
+Appendix A Example 3: printed H1 0.4711 and p_corr,comp 3.93 N/mm2; the code
+gives 0.47115 and 3.9301 N/mm2. Sec. 4.3 is valid for single defects only and
+caps p_corr,comp at p_corr. H2 (tensile longitudinal stress) is defined in
+Sec. 1.14 but no 2010 equation uses it. The clause number in later editions
+is not checked.
+
+`acceptable` is False below the MAOP. At or above it, it is True when the
+factors come from the 2010 tables or the caller and no applicability flag is
+raised, and None otherwise (2015 tables not checked against a held copy).
+The code reference keeps the factor basis of `dnv_f101_psf` and adds
+"H1 per DNV-RP-F101 (October 2010) Sec. 4.3".
 
 Each limit is checked before any division and has its own outcome:
 
@@ -218,14 +227,16 @@ StD 0.075, epsilon_d 1.0) and gave 171.70 and 163.41 bar; its documented
 171.71 bar was also mis-rounded. Those inputs are withdrawn. The ratio
 alone (0.95167 against 0.95169) hid the pressure difference.
 
-**Not established (issue #1146 open):** the edition text of Sec. 3.7.4 was not
-read from a clean copy; the closed form, the area ratio `A_r`, the limits and
-the scope of H2 are qualified by one worked example only, which shows outputs
-and not the equation. The method is therefore not verified for acceptance and
-reports no pass. The `xi` table by safety class is not held, so `xi` has no
-default.
+**Established 24 Dec 2026 (#1146):** the H1 form, `A_r`, `theta` and the
+p_corr cap were read from the October 2010 edition (Sec. 4.3, equations
+rendered from the PDF page, not the text layer). **Not established:** the
+clause number and any change in the 2015, 2017 and 2019 editions (the Sesam
+manual's "Sec. 3.7.4" is assumed to be a later-edition number). `xi` has no
+default; the caller states it.
 
 ### Sources consulted
+
+- DNV-RP-F101 *Corroded pipelines*, October 2010 (Sec. 1.14, Sec. 4.3, Table 3-10, Appendix A Example 3) — https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-F101.pdf
 
 - DNV Sesam *RP-F101* user manual (worked example; references "Sec. 3.7.4" without reproducing the equation) — https://sesam.dnv.com/download/userdocumentation/rp-f101-user-manual.pdf
 - BSEE TAP report 265AH (BG/DNV background to RP-F101; Sec. 3.3 combined loading — equation is an image, text layer garbled) — https://www.bsee.gov/sites/bsee.gov/files/tap-technical-assessment-program//265ah.pdf
