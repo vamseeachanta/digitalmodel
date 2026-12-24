@@ -1,0 +1,1 @@
+- Marginal well economics: plugging net of bond release and workover cost now scale by the working interest as revenue and opex do (#6277), and `WellCosts` refuses NaN and infinite costs, so a well is no longer judged PLUG_NOW from a NaN (#6278).
