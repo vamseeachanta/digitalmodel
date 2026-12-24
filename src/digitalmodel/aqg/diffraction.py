@@ -27,7 +27,7 @@ from types import MappingProxyType
 from typing import Iterable, Mapping
 
 SOURCE_DOCUMENT = "hydrodynamics/diffraction/docs/agent-pack.md"
-SOURCE_DIGEST = "9520e25530f8f48bdd21e6467f2690221585cfab3d0e14034429427f46c23053"
+SOURCE_DIGEST = "5ab17a6a053fe5a2436dcb5c9fd7824b091632ed1e2cd384a45c6dc4bc649ef1"
 
 # Each criterion below is transcribed from knowledge pack r4, section 5,
 # rows G4.1a-G4.8e (AQG r0 section 8). These are internal QA requirements,

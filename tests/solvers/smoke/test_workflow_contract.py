@@ -12,7 +12,7 @@ from digitalmodel.solvers.smoke.workflow import SolverSmokeTestWorkflow
 
 @pytest.mark.parametrize("require_all", [True, False])
 @pytest.mark.parametrize("keep", [True, False])
-def test_failure_report_precedes_raise_and_preserves_scratch_policy(
+def test_failure_report_precedes_raise_and_retains_failed_scratch(
     monkeypatch, tmp_path, require_all, keep
 ):
     observed = []
@@ -34,27 +34,60 @@ def test_failure_report_precedes_raise_and_preserves_scratch_policy(
             assert SolverSmokeTestWorkflow().router(cfg) is cfg
         report = json.loads((tmp_path / "solver_smoke_test.json").read_text())
         assert report["ok"] is False
-        assert observed[0].exists() is keep
+        # A failed probe keeps its scratch (#2124) whatever keep_scratch says.
+        assert (observed[0] / "owned.txt").read_text() == "fixture"
         assert not observed[0].is_relative_to(tmp_path)
-        if keep:
-            assert cfg["solver_smoke_test"]["scratch_dir"] == str(observed[0])
+        assert cfg["solver_smoke_test"]["scratch_dir"] == str(observed[0])
     finally:
         if observed and observed[0].exists():
             (observed[0] / "owned.txt").unlink()
             observed[0].rmdir()
 
 
-def test_workflow_cleans_scratch_when_injected_probe_raises(monkeypatch, tmp_path):
+@pytest.mark.parametrize("error", [RuntimeError("injected"), KeyboardInterrupt()])
+def test_workflow_retains_scratch_and_exception_when_probe_raises(
+    monkeypatch, tmp_path, error
+):
     observed = []
 
     def fail(solvers, scratch):
         observed.append(scratch)
-        raise RuntimeError("injected")
+        (scratch / "partial.lis").write_text("partial")
+        raise error
 
     monkeypatch.setattr(probes, "run_probes", fail)
-    with pytest.raises(RuntimeError, match="injected"):
-        SolverSmokeTestWorkflow().router({"Analysis": {"result_folder": str(tmp_path)}})
-    assert not observed[0].exists()
+    cfg = {"Analysis": {"result_folder": str(tmp_path)}}
+    try:
+        with pytest.raises(type(error)) as caught:
+            SolverSmokeTestWorkflow().router(cfg)
+        assert caught.value is error
+        assert (observed[0] / "partial.lis").read_text() == "partial"
+        assert cfg["solver_smoke_test"]["scratch_dir"] == str(observed[0])
+        assert not (tmp_path / "solver_smoke_test.json").exists()
+    finally:
+        if observed and observed[0].exists():
+            (observed[0] / "partial.lis").unlink(missing_ok=True)
+            observed[0].rmdir()
+
+
+@pytest.mark.parametrize("keep", [True, False])
+def test_passing_probe_scratch_follows_keep_scratch(monkeypatch, tmp_path, keep):
+    observed = []
+
+    def ok(solvers, scratch):
+        observed.append(scratch)
+        return {"ok": True, "results": [{"solver": "orcaflex", "ok": True}]}
+
+    monkeypatch.setattr(probes, "run_probes", ok)
+    cfg = {"Analysis": {"result_folder": str(tmp_path)},
+           "solver_smoke_test": {"keep_scratch": keep}}
+    try:
+        SolverSmokeTestWorkflow().router(cfg)
+        assert observed[0].exists() is keep
+        assert ("scratch_dir" in cfg["solver_smoke_test"]) is keep
+    finally:
+        if observed and observed[0].exists():
+            observed[0].rmdir()
 
 
 def test_mixed_dispatch_and_hostname_remain_explicit(monkeypatch, tmp_path):
@@ -111,3 +144,40 @@ def test_engine_dispatch_uses_real_smoke_configuration(monkeypatch, tmp_path):
     assert result["solver_smoke_test"]["report"]["ok"] is True
     path = Path(result["solver_smoke_test"]["report_path"])
     assert path.is_relative_to(tmp_path) and path.is_file()
+
+
+@pytest.mark.parametrize("outcome", ["fail", "raise", "pass"])
+def test_cli_temp_scratch_kept_only_for_failed_probe(monkeypatch, capsys, outcome):
+    script = Path(__file__).resolve().parents[3] / "scripts/solver_smoke_test.py"
+    spec = importlib.util.spec_from_file_location("smoke_cli_scratch", script)
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    observed = []
+
+    def fake(solvers, scratch, include_host=False):
+        observed.append(scratch)
+        (scratch / "partial.lis").write_text("partial")
+        if outcome == "raise":
+            raise RuntimeError("injected")
+        ok = outcome == "pass"
+        return {"ok": ok, "results": [{"solver": "orcaflex", "ok": ok}]}
+
+    monkeypatch.setattr(cli, "run_probes", fake)
+    try:
+        if outcome == "raise":
+            with pytest.raises(RuntimeError, match="injected"):
+                cli.main(["--solver", "orcaflex", "--json"])
+        else:
+            assert cli.main(["--solver", "orcaflex", "--json"]) == (outcome == "fail")
+        out, err = capsys.readouterr()
+        if outcome == "pass":
+            assert not observed[0].exists() and err == ""
+        else:
+            assert (observed[0] / "partial.lis").read_text() == "partial"
+            assert f"Failed probe scratch retained: {observed[0]}" in err
+        if outcome != "raise":
+            assert json.loads(out)["ok"] is (outcome == "pass")
+    finally:
+        if observed and observed[0].exists():
+            (observed[0] / "partial.lis").unlink(missing_ok=True)
+            observed[0].rmdir()

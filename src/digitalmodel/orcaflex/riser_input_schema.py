@@ -20,11 +20,12 @@ This module is **additive and backward-compatible**: it imports (and does not
 modify) the existing ``riser_config`` types, and the legacy loaders are left
 untouched.
 
-NOTE (deferred / follow-on for #809): wiring a ``riser`` study type into the
-``python -m digitalmodel`` package router (CLI parity with the existing
-``scripts/run_riser_analysis.py`` entry, which needs OrcFxAPI) is intentionally
-NOT done here. This module provides only the schema + validation + loader +
-adapters. See the issue's "Register a ``riser`` workflow/study type" item.
+``python -m digitalmodel <input.yml>`` runs a file whose YAML mapping has a
+top-level ``riser_type`` and no ``basename`` through ``run_riser_input``.
+Every float input shall be a finite real number: booleans, text, None,
+complex and infinite or NaN values are refused. The three boolean flags take
+only ``true`` or ``false``. Migrating ``scripts/run_riser_analysis.py`` (which
+needs OrcFxAPI) behind this entry is not done here.
 
 References:
     - API RP 2RD: Design of Risers for Floating Production Systems
@@ -38,7 +39,9 @@ from pathlib import Path
 from typing import Annotated, Literal, Optional, Union
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from digitalmodel.common.validate import finite
 
 from .riser_config import (
     LazyWaveDesignInput,
@@ -72,7 +75,25 @@ class UnifiedRiserType(str, Enum):
 # Shared blocks
 # ---------------------------------------------------------------------------
 
-class GeometryBlock(BaseModel):
+class _FiniteFloats(BaseModel):
+    """Refuse a float input that is not a finite real number, before coercion."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _finite_floats(cls, data):
+        if not isinstance(data, dict):
+            return data
+        checked = dict(data)
+        for key, info in cls.model_fields.items():
+            if info.annotation is float and key in checked:
+                try:
+                    checked[key] = finite(key, checked[key])
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+        return checked
+
+
+class GeometryBlock(_FiniteFloats):
     """Shared riser geometry common to all riser types."""
 
     model_config = {"extra": "forbid"}
@@ -84,7 +105,7 @@ class GeometryBlock(BaseModel):
     vessel_draft: float = Field(12.0, ge=0.0, description="Vessel draft (m)")
 
 
-class MaterialBlock(BaseModel):
+class MaterialBlock(_FiniteFloats):
     """Shared pipe / material properties.
 
     Mirrors the fields of ``RiserPipeProperties`` so a unified input maps
@@ -107,7 +128,7 @@ class MaterialBlock(BaseModel):
         return RiserPipeProperties(**self.model_dump())
 
 
-class EnvironmentBlock(BaseModel):
+class EnvironmentBlock(_FiniteFloats):
     """Shared metocean / environment block.
 
     Optional; informational for the schema today (the analytical legacy models
@@ -122,13 +143,13 @@ class EnvironmentBlock(BaseModel):
     wave_period: float = Field(0.0, ge=0.0, description="Peak wave period Tp (s)")
 
 
-class AnalysisBlock(BaseModel):
+class AnalysisBlock(_FiniteFloats):
     """Shared analysis options."""
 
     model_config = {"extra": "forbid"}
 
-    run_statics: bool = Field(True, description="Run statics analysis")
-    run_dynamics: bool = Field(False, description="Run dynamics simulation")
+    run_statics: bool = Field(True, strict=True, description="Run statics analysis")
+    run_dynamics: bool = Field(False, strict=True, description="Run dynamics simulation")
     safety_factor: float = Field(1.5, gt=0.0, description="Design safety factor")
 
 
@@ -136,7 +157,7 @@ class AnalysisBlock(BaseModel):
 # Common base for every riser variant
 # ---------------------------------------------------------------------------
 
-class _RiserInputBase(BaseModel):
+class _RiserInputBase(_FiniteFloats):
     """Common envelope shared by all unified riser inputs."""
 
     model_config = {"extra": "forbid"}
@@ -222,7 +243,7 @@ class FlexibleInput(_LazyWaveLikeInput):
     min_bend_radius: float = Field(
         4.0, gt=0.0, description="Manufacturer minimum bend radius (m)"
     )
-    bend_stiffener: bool = Field(True, description="Bend stiffener fitted at hang-off")
+    bend_stiffener: bool = Field(True, strict=True, description="Bend stiffener fitted at hang-off")
 
 
 class _TopTensionedInput(_RiserInputBase):
@@ -327,7 +348,38 @@ def load_riser_input(path: str | Path) -> "RiserInputUnion":
 RiserInputUnion = Union[SCRInput, SLWRInput, TTRInput, DrillingInput, FlexibleInput]
 
 
+def run_riser_input(model: RiserInputUnion) -> dict:
+    """Run the ``riser_config`` calculator for a validated unified input.
+
+    SCR runs ``calculate_geometry``; SLWR and flexible run
+    ``size_buoyancy_section``; TTR and drilling run ``calculate_stroke`` and
+    ``calculate_top_tension``. ``inputs_not_passed`` names every input that
+    the calculator does not receive, so a result is never read as using it.
+    """
+    legacy = model.to_legacy()
+    if isinstance(legacy, SCRDesignInput):
+        results = legacy.calculate_geometry()
+    elif isinstance(legacy, LazyWaveDesignInput):
+        results = legacy.size_buoyancy_section()
+    else:
+        results = {**legacy.calculate_stroke(), **legacy.calculate_top_tension()}
+    passed = type(legacy).model_fields
+    shared = set(_RiserInputBase.model_fields) | {"riser_type"}
+    not_passed = [k for k in GeometryBlock.model_fields if k not in passed]
+    not_passed += ["environment", "analysis"]
+    not_passed += [k for k in type(model).model_fields if k not in shared | set(passed)]
+    return {
+        "riser_type": model.riser_type.value,
+        "name": model.name,
+        "calculator": f"riser_config.{type(legacy).__name__}",
+        "results": results,
+        "inputs_not_passed": not_passed,
+        "input": model.model_dump(mode="json"),
+    }
+
+
 __all__ = [
+    "run_riser_input",
     "UnifiedRiserType",
     "GeometryBlock",
     "MaterialBlock",

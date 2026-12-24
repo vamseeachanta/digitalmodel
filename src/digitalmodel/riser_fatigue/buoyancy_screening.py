@@ -21,6 +21,7 @@ import numpy as np
 
 from digitalmodel.fatigue.spectral_fatigue import SpectralMoments, narrow_band_damage
 from digitalmodel.parametric.atlas import Atlas
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -63,10 +64,16 @@ def _increasing(values, name: str) -> None:
 
 @dataclass(frozen=True)
 class BuoyancyLayout:
-    """Uniform modules; spacing is clear gap, uplift is per-module net uplift.
+    """Modules of one length and uplift; spacing is clear gap, uplift per module.
 
-    Distribution is set by the start position and gap. Irregular distributions
-    require an upstream response/parameterisation extension, not interpolation.
+    Accepted input: module_count a positive whole number (Python or NumPy
+    integer, or a whole float); module length and net uplift positive and
+    finite; spacing and start nonnegative and finite. Booleans, None, text,
+    complex and time values are refused. A uniform layout leaves
+    ``module_gaps_m`` empty. An irregular layout gives one nonnegative finite
+    clear gap per adjacent module pair, in order from the start; then
+    ``module_spacing_m`` shall equal their mean, so the run length is
+    unchanged. Empty or equal gaps are stored as the uniform layout.
     """
 
     module_count: int
@@ -74,20 +81,65 @@ class BuoyancyLayout:
     module_spacing_m: float
     net_buoyancy_per_module_N: float
     buoyancy_start_m: float
+    module_gaps_m: tuple[float, ...] = ()
 
     def __post_init__(self):
-        values = tuple(asdict(self).values())
-        _finite(values, "layout")
-        if (
-            isinstance(self.module_count, bool)
-            or self.module_count <= 0
-            or self.module_count != int(self.module_count)
-        ):
+        def number(name, value, check, message):
+            try:
+                return check(name, value)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(message) from exc
+
+        count = number("module_count", self.module_count, validate.positive,
+                       "module_count must be a positive integer")
+        if count != int(count):
             raise ValueError("module_count must be a positive integer")
-        if self.module_length_m <= 0 or self.net_buoyancy_per_module_N <= 0:
-            raise ValueError("module length and net buoyancy must be positive")
-        if self.module_spacing_m < 0 or self.buoyancy_start_m < 0:
-            raise ValueError("module spacing and start must be nonnegative")
+        sizes = "module length and net buoyancy must be positive"
+        places = "module spacing and start must be nonnegative"
+        values = dict(
+            module_count=int(count),
+            module_length_m=number("module_length_m", self.module_length_m,
+                                   validate.positive, sizes),
+            module_spacing_m=number("module_spacing_m", self.module_spacing_m,
+                                    validate.non_negative, places),
+            net_buoyancy_per_module_N=number(
+                "net_buoyancy_per_module_N", self.net_buoyancy_per_module_N,
+                validate.positive, sizes),
+            buoyancy_start_m=number("buoyancy_start_m", self.buoyancy_start_m,
+                                    validate.non_negative, places),
+        )
+        gaps = self.module_gaps_m
+        if isinstance(gaps, tuple) and not gaps:
+            values["module_gaps_m"] = ()
+        else:
+            if np.ndim(gaps) != 1 or isinstance(gaps, (str, bytes)):
+                raise ValueError("module_gaps_m must be a sequence of gaps")
+            gaps = validate.non_negative_values("module_gaps_m", gaps)
+            if len(gaps) and len(gaps) != values["module_count"] - 1:
+                raise ValueError("module_gaps_m needs module_count - 1 gaps")
+            mean = float(gaps.mean()) if len(gaps) else values["module_spacing_m"]
+            if not math.isclose(mean, values["module_spacing_m"],
+                                rel_tol=1e-9, abs_tol=1e-12):
+                raise ValueError("module_spacing_m must equal the mean of module_gaps_m")
+            # Empty (a parquet round trip of ()) or equal gaps: uniform layout.
+            same = bool(np.all(gaps == values["module_spacing_m"]))
+            values["module_gaps_m"] = () if same else tuple(map(float, gaps))
+        for name, value in values.items():
+            object.__setattr__(self, name, value)
+
+    @property
+    def module_starts_m(self) -> tuple[float, ...]:
+        """Arc position of each module's start [m], from the riser top."""
+        gaps = self.module_gaps_m or (self.module_spacing_m,) * (self.module_count - 1)
+        starts = [self.buoyancy_start_m]
+        for gap in gaps:
+            starts.append(starts[-1] + self.module_length_m + gap)
+        return tuple(starts)
+
+    @property
+    def end_m(self) -> float:
+        """Arc position where the last module ends [m]."""
+        return self.module_starts_m[-1] + self.module_length_m
 
     def to_dict(self) -> dict:
         """Return the exact parameter fields stored in each atlas row."""
@@ -222,12 +274,7 @@ class CandidateResponse:
             s not in self.arc_length_m for s in stations
         ):
             raise ValueError("spectra must have unique, sampled arc stations")
-        end = (
-            self.layout.buoyancy_start_m
-            + self.layout.module_count * self.layout.module_length_m
-            + (self.layout.module_count - 1) * self.layout.module_spacing_m
-        )
-        if end > self.arc_length_m[-1]:
+        if self.layout.end_m > self.arc_length_m[-1]:
             raise ValueError("module layout extends beyond the sampled riser")
         _source(self.source)
 
@@ -482,8 +529,9 @@ def rank_buoyancy_candidates(
     rows = []
     layouts = []
     for record in records:
+        # An atlas written before irregular gaps has no gap column: uniform.
         layout = BuoyancyLayout(
-            **{k: record[k] for k in BuoyancyLayout.__dataclass_fields__}
+            **{k: record[k] for k in BuoyancyLayout.__dataclass_fields__ if k in record}
         )
         if layout in layouts:
             raise ValueError("atlas layout values must be unique")
