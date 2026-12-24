@@ -3,6 +3,7 @@
 """Synthetic byte-binding and plot-state tests; no images or solver are opened."""
 
 from dataclasses import replace
+from decimal import Decimal
 from hashlib import sha256
 
 import pytest
@@ -204,3 +205,44 @@ def test_changed_source_bytes_are_a_raw_evidence_failure():
     )
     assert result["status"] == "INCOMPLETE"
     assert result["native_peak_reconciliation"]["status"] == "NOT_EVALUATED"
+
+
+def test_peak_reconciliation_uses_shared_absolute_residual_operator():
+    """|6 - 6| = 0 <= 0 in the declared stress unit, recorded with provenance (#6997)."""
+    result = validate()["native_peak_reconciliation"]
+    assert result["status"] == "PASS"
+    criterion = result["criterion"]["criterion"]
+    assert criterion["operator"] == "absolute_residual"
+    assert criterion["comparator"] == "<="
+    assert criterion["response_unit"] == RESULT.stress_unit
+    assert criterion["limit"] == {"value": "0", "unit": RESULT.stress_unit}
+    assert criterion["source"] == "Exact synthetic reconciliation"
+    assert result["criterion"]["value"] == {"value": "6", "unit": RESULT.stress_unit}
+
+
+@pytest.mark.parametrize(
+    "peak, tolerance, status",
+    (("6.5", "0.5", "PASS"), ("6.5", "0.4", "NON_PASS"), ("5.5", "0.5", "PASS")),
+)
+def test_peak_reconciliation_bound_is_inclusive_and_two_sided(peak, tolerance, status):
+    """|6.5 - 6| = |5.5 - 6| = 0.5: inclusive at 0.5, NON_PASS at 0.4 (#6997)."""
+    tensor_audit = audit(
+        [sample(k, ("6", "0", "0", "0", "0", "0")) for k in KEYS],
+        source_result_sha256=DIGEST,
+    )
+    result = validate_plot_evidence(
+        dict(evidence(), native_raw_vm_max=peak),
+        result_before=RESULT_BYTES,
+        result_after=RESULT_BYTES,
+        png=PNG_BYTES,
+        result_set=RESULT,
+        pressure_mpa="2",
+        tensor_audit=tensor_audit,
+        peak_tolerance=CitedLimit(tolerance, "Synthetic tolerance"),
+    )
+    reconciliation = result["native_peak_reconciliation"]
+    assert reconciliation["status"] == status
+    assert reconciliation["difference"] == Decimal("0.5")
+    assert reconciliation["criterion"]["status"] == (
+        "PASS" if status == "PASS" else "FAIL"
+    )

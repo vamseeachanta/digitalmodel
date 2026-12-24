@@ -1,0 +1,10 @@
+id: weld-fatigue-quickcheck
+basename: weld_fatigue
+title: Weld-fatigue S-N quick-check, Miner damage over the design life (DNV-RP-C203)
+input: examples/workflows/weld-fatigue-quickcheck/input.yml
+outputs:
+  - examples/workflows/weld-fatigue-quickcheck/results/weld_fatigue/weld_fatigue_summary.json
+  - examples/workflows/weld-fatigue-quickcheck/results/weld_fatigue/weld_fatigue_result.csv
+  - examples/workflows/weld-fatigue-quickcheck/results/weld_fatigue/weld_fatigue_result.html
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[weld-fatigue-quickcheck]
+runtime: offline
