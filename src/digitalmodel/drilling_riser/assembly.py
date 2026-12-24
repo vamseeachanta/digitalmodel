@@ -53,9 +53,8 @@ class StackupItem:
     count: int
 
     def __post_init__(self) -> None:
-        # A joint count is a Python or NumPy integer (not a bool): NaN, 2.5
-        # and True would otherwise pass ``count < 1``.
-        if isinstance(self.count, bool) or not isinstance(self.count, (int, np.integer)):
+        # An integer count (NumPy integers accepted); NaN, floats, booleans and text are refused.
+        if isinstance(self.count, (bool, np.bool_)) or not isinstance(self.count, (int, np.integer)):
             raise TypeError(f"count must be an integer, got {self.count!r}")
         if self.count < 1:
             raise ValueError(f"count must be >= 1, got {self.count}")
@@ -236,6 +235,8 @@ def minimum_top_tension_16q(
 
     Example (synthetic): ``minimum_top_tension_16q(1000.0, n_units=8,
     n_fail=1, efficiency=0.9, fleet_angle_factor=1.02)``.
+    ``fleet_angle_factor`` is a finite real scalar >= 1.0 (NumPy accepted); NaN,
+    infinity, None, booleans and text are refused.
     """
     _v.non_negative("t_srmin_kn", t_srmin_kn)
     fleet_angle_factor = _v.finite("fleet_angle_factor", fleet_angle_factor)

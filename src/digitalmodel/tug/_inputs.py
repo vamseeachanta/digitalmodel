@@ -2,6 +2,8 @@
 
 import math
 
+import numpy as np
+
 
 def _number(name: str, value) -> float:
     """Return ``value`` as a float; refuse booleans, text, None and non-numbers.
@@ -10,7 +12,9 @@ def _number(name: str, value) -> float:
     Python and NumPy integers and floats are accepted. Range and finiteness
     checks stay with the caller, except that the result is a plain float.
     """
-    if isinstance(value, bool) or type(value).__name__ == "bool_":
+    # numpy.bool_ is not a bool subclass; its type name is "bool" under
+    # NumPy 2, so test the class, not the name (#6289).
+    if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a number, not a boolean")
     if isinstance(value, (str, bytes)) or value is None:
         raise ValueError(f"{name} must be a number, got {value!r}")
