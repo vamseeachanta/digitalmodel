@@ -181,35 +181,35 @@ class TestCatenaryEquationAngleMethod:
         assert result["d"] == data["d"]
 
     def test_angle_method_exact_legacy_match(self):
-        """Test that results exactly match legacy implementation."""
-        data = {
-            "q": 45.0,
-            "d": 80.0,
-            "F": None,
-            "w": None,
-            "X": None
-        }
+        """Angle method against a hand-worked catenary.
+
+        q is measured from the vertical, so the line meets the fairlead at
+        theta = 90 - q to the horizontal. With the catenary parameter a, a
+        line hanging from its vertex obeys d = a (cosh(X/a) - 1),
+        S = a sinh(X/a) and tan(theta) = sinh(X/a), so sec(theta) =
+        cosh(X/a) and a = d cos(theta) / (1 - cos(theta)).
+
+        At q = 30 deg, theta = 60 deg and cos(theta) = 1/2, so a = d,
+        S = d tan(60) = d sqrt(3) and X = d asinh(sqrt(3)) = d ln(2 + sqrt(3)).
+        The old case, q = 45 deg, has theta = q, so it could not tell
+        90 - q from q.
+        """
+        d = 80.0
+        data = {"q": 30.0, "d": d, "F": None, "w": None, "X": None}
 
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             result = catenaryEquation(data)
 
-        # Calculate expected values using legacy formulas
-        q = data["q"]
-        d = data["d"]
-
-        angle_rad = math.radians(90 - q)
-        tanq = math.tan(angle_rad)
-        cos_angle = math.cos(angle_rad)
-
-        expected_BendRadius = d * cos_angle / (1 - cos_angle)
-        expected_S = expected_BendRadius * tanq
-        expected_X = expected_BendRadius * math.asinh(tanq)
-
-        # Check exact match
-        assert abs(result["BendRadius"] - expected_BendRadius) < 1e-9
-        assert abs(result["S"] - expected_S) < 1e-9
-        assert abs(result["X"] - expected_X) < 1e-9
+        assert result["BendRadius"] == pytest.approx(d, rel=1e-12)
+        assert result["S"] == pytest.approx(d * math.sqrt(3.0), rel=1e-12)
+        assert result["X"] == pytest.approx(
+            d * math.log(2.0 + math.sqrt(3.0)), rel=1e-12
+        )
+        # The returned shape closes on the stated depth and arc length.
+        a, x = result["BendRadius"], result["X"]
+        assert a * (math.cosh(x / a) - 1.0) == pytest.approx(d, rel=1e-12)
+        assert a * math.sinh(x / a) == pytest.approx(result["S"], rel=1e-12)
 
     def test_angle_method_various_angles(self):
         """Test angle method with various angle values."""
@@ -329,31 +329,28 @@ class TestCatenaryForces:
         assert abs(result["Fv"] - expected_Fv) < 1e-9
 
     def test_forces_exact_legacy_match(self):
-        """Test that forces match legacy implementation exactly."""
-        data = {
-            "weightPerUnitLength": 600.0,
-            "S": 200.0,
-            "q": 45.0
-        }
+        """Fairlead forces against a hand-worked case.
+
+        The suspended weight is carried by the vertical component,
+        Fv = w S = 600 * 200 = 120000 N. The line meets the fairlead at
+        theta = 90 - q = 60 deg to the horizontal (q from the vertical), so
+        F = Fv / sin(60) = 2 Fv / sqrt(3) = 138564.065 N and
+        Fh = F cos(60) = Fv / sqrt(3) = 69282.032 N. The old case,
+        q = 45 deg, has sin = cos, so it could not tell 90 - q from q.
+        """
+        data = {"weightPerUnitLength": 600.0, "S": 200.0, "q": 30.0}
 
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             result = catenaryForces(data)
 
-        # Calculate expected values
-        weight_per_length = data["weightPerUnitLength"]
-        S = data["S"]
-        q = data["q"]
-
-        expected_Fv = weight_per_length * S
-        angle_rad = math.radians(90 - q)
-        expected_F = expected_Fv / math.sin(angle_rad)
-        expected_Fh = expected_F * math.cos(angle_rad)
-
-        # Check exact match
-        assert abs(result["Fv"] - expected_Fv) < 1e-9
-        assert abs(result["F"] - expected_F) < 1e-9
-        assert abs(result["Fh"] - expected_Fh) < 1e-9
+        fv = 120000.0
+        assert result["Fv"] == pytest.approx(fv, rel=1e-12)
+        assert result["F"] == pytest.approx(2.0 * fv / math.sqrt(3.0), rel=1e-12)
+        assert result["Fh"] == pytest.approx(fv / math.sqrt(3.0), rel=1e-12)
+        assert math.hypot(result["Fh"], result["Fv"]) == pytest.approx(
+            result["F"], rel=1e-12
+        )
 
     def test_forces_various_scenarios(self):
         """Test forces with various parameter combinations."""

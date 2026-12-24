@@ -1,0 +1,1 @@
+- `inverse_time_curve` and `OvercurrentRelay` now refuse a NaN or infinite fault current, pickup current or time dial, and direct curve calls refuse a pickup or time dial that is not positive, with ValueError instead of returning NaN (#6064).
