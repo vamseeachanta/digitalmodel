@@ -22,7 +22,7 @@ def model():
         "Environment": {"WaterSurfaceZ": 0, "SeabedOriginDepth": 50.0,
                         "SeabedType": "Flat", "SeabedSlope": 0.0},
         "Vessels": [{
-            "Name": "hull", "Length": 100.0, "InitialPosition": [10, 5, 0],
+            "Name": "hull", "Length": 100.0, "Connection": "Free", "InitialPosition": [10, 5, 0],
             "InitialHeading": 90, "SupportGeometrySpecification": "Explicit",
             "SupportCoordinateSystems": [{
                 "SupportCoordinateSystemName": "S",
@@ -56,6 +56,14 @@ def test_numpy_integer_inputs_are_accepted():
     assert layout.seabed_z == -50.0
 
 
+@pytest.mark.parametrize("connection", ["Free", "Fixed"])
+def test_free_and_fixed_vessels_give_the_same_global_supports(connection):
+    data = model()
+    data["Vessels"][0]["Connection"] = connection
+    # (10 + (-2 cos 90 - 0 sin 90), 5 + (-2 sin 90 + 0 cos 90), 0 - 1) = (10, 3, -1)
+    assert layout_from_model(data).supports[0] == pytest.approx((10.0, 3.0, -1.0), abs=1e-9)
+
+
 def _set(path, value):
     def edit(data):
         target = data
@@ -85,6 +93,21 @@ REFUSALS = {
     "zero depth": (_set(("Environment", "SeabedOriginDepth"), 0.0), "SeabedOriginDepth"),
     "short position": (_set(V + ("InitialPosition",), [1, 2]), "InitialPosition"),
     "short end row": (_set(END + (1,), ["Anchored", 1.0]), "End B"),
+    # #6709 after-merge read: only Free and Fixed vessels have a global InitialPosition.
+    "anchored vessel": (_set(V + ("Connection",), "Anchored"), "Connection"),
+    "vessel on parent": (_set(V + ("Connection",), "SomeBuoy"), "Connection"),
+    "vessel connection missing": (lambda d: d["Vessels"][0].pop("Connection"), "Connection"),
+    "vessel connection none": (_set(V + ("Connection",), None), "Connection"),
+    "vessel connection nan": (_set(V + ("Connection",), math.nan), "Connection"),
+    "vessel connection numpy int": (_set(V + ("Connection",), np.int64(0)), "Connection"),
+    "duplicate cs name": (lambda d: d["Vessels"][0]["SupportCoordinateSystems"].append(
+        {"SupportCoordinateSystemName": "S", "SupportCoordinateSystemPos": [100, 0, 0],
+         "SupportCoordinateSystemOrientation": [0, 0, 0]}), "duplicate"),
+    "unnamed cs": (lambda d: (d["Vessels"][0]["SupportCoordinateSystems"][0].pop(
+        "SupportCoordinateSystemName"), d["Vessels"][0]["Supports"][0].pop(
+        "SupportCoordinateSystem")), "SupportCoordinateSystemName"),
+    "none cs entry": (_set(V + ("SupportCoordinateSystems",), [None]), "mapping"),
+    "none support entry": (_set(V + ("Supports",), [None]), "mapping"),
 }
 TYPE_REFUSALS = {
     "missing depth": (lambda d: d["Environment"].pop("SeabedOriginDepth"), "SeabedOriginDepth"),
