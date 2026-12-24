@@ -2,6 +2,11 @@
   {
     "revision": "A",
     "date": "2026-12-23",
-    "change": "First issue. The module inventory, code-review findings, five worked examples and their limits are presented for initial review (issue #3314). The LIS response transform now returns the data frame when a transform flag is off (finding F1); before the fix the CSV writer received None."
+    "change": "First issue. The module inventory, code-review findings, five worked examples and their limits are presented for initial review (issue #3314). The LIS response transform now returns the data frame when a transform flag is off (finding F1). Before the fix, velocity on with acceleration off, or both off, passed None to the CSV writer; velocity off with acceleration on raised AttributeError before the writer."
+  },
+  {
+    "revision": "B",
+    "date": "2026-12-23",
+    "change": "After-merge read. Finding F1 and the summary now separate the two failure paths: (on, off) and (off, off) returned None to the CSV writer, while (off, on) raised AttributeError in the acceleration step; the revision A entry is corrected to match. Table 1 credits the 1 m wave amplitude to the builder [G] and only the peak-amplitude convention to the damping basis [B], which states the motion X = 1 m, not the wave amplitude. The checks in [H] now cover every value in results.json, including all damping totals and the six natural periods and effective masses. F2 now states that the four-decimal rounding loss depends on frequency, with a worked case. No value in results.json changed."
   }
 ]

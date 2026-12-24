@@ -4,12 +4,16 @@
 
 from __future__ import annotations
 
+import datetime as dt
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
 from digitalmodel.well_access import (
     AccessClass,
     AgeBandRate,
+    FieldRecord,
     InterventionType,
     ResourcePool,
     WellProgram,
@@ -20,6 +24,7 @@ from digitalmodel.well_access import (
     rollup_uptime,
     run_lifecycle,
     compare_architectures,
+    compare_recovery,
 )
 
 
@@ -253,3 +258,70 @@ class TestComparisonAndDeterminism:
         assert a.total_demand_events == b.total_demand_events
         assert a.total_realized_events == b.total_realized_events
         assert a.uptime.field_uptime == b.uptime.field_uptime
+
+
+# --- Dry-tree vs subsea recovery comparison (#893) ---
+
+UNIT = "distinct API_WELL_NUMBER"
+SUB = AccessClass.SUBSEA_HUB_SPOKE
+
+# BSEE OGOR-A 1996-2025 cumulative oil and distinct well numbers (issue #893 comments).
+MARS = FieldRecord("Mars", AccessClass.DRY_TREE_TLP, "Miocene", 1_855_059_903, 230, UNIT)
+JULIA = FieldRecord("Julia", SUB, "Lower Tertiary", 75.2e6, 8, UNIT)
+STONES = FieldRecord("Stones", SUB, "Lower Tertiary", 87.3e6, 23, UNIT)
+
+
+def test_mars_julia_stones_table_is_confounded():
+    out = compare_recovery([MARS, JULIA, STONES])
+    per_well = {r.name: r.cum_per_well_bbl for r in out.rows}
+    # 1,855,059,903 / 230; 75.2e6 / 8; 87.3e6 / 23
+    assert per_well["Mars"] == pytest.approx(8_065_477.8, abs=0.1)
+    assert per_well["Julia"] == pytest.approx(9_400_000.0)
+    assert per_well["Stones"] == pytest.approx(3_795_652.2, abs=0.1)
+    assert out.well_count_unit == UNIT
+    assert out.architecture_effect_separable is False
+    assert out.within_play_dry_to_subsea_ratio == {}
+    assert any("confounded" in c for c in out.caveats)
+    assert any("not a recovery factor" in c for c in out.caveats)
+    assert all(r.recovery_factor is None for r in out.rows)
+
+
+def test_within_play_ratio_and_recovery_factor():
+    dry = FieldRecord("D", AccessClass.DRY_TREE_SPAR, "P", 300.0, 3, UNIT, 10, 1000.0)
+    wet = FieldRecord("W", SUB, "P", 100.0, np.int32(2), UNIT, 10, 500.0)
+    out = compare_recovery([dry, wet])
+    # pooled per well: 300/3 = 100 vs 100/2 = 50
+    assert out.within_play_dry_to_subsea_ratio == {"P": pytest.approx(2.0)}
+    assert out.architecture_effect_separable is True
+    assert [r.recovery_factor for r in out.rows] == [pytest.approx(0.3), pytest.approx(0.2)]
+    assert [r.cum_per_well_year_bbl for r in out.rows] == [pytest.approx(10.0), pytest.approx(5.0)]
+    assert out.caveats == ()
+
+
+@pytest.mark.parametrize("field", ["cumulative_oil_bbl", "well_count", "producing_years", "ooip_bbl"])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, np.bool_(False), 1 + 2j,
+                                 dt.timedelta(days=1), dt.datetime(2020, 1, 1), "12",
+                                 np.ma.masked])
+def test_refuses_bad_numbers(field, bad):
+    with pytest.raises((TypeError, ValueError)):
+        compare_recovery([replace(JULIA, **{field: bad})])
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("cumulative_oil_bbl", None), ("cumulative_oil_bbl", -1.0), ("well_count", None),
+    ("well_count", 0), ("well_count", 2.5), ("producing_years", 0.0), ("ooip_bbl", 1.0),
+    ("name", ""), ("name", None), ("play", 3), ("well_count_unit", " "),
+    ("access_class", "subsea_hub_spoke"),
+])
+def test_refuses_out_of_domain(field, bad):
+    with pytest.raises((TypeError, ValueError)):
+        compare_recovery([replace(JULIA, **{field: bad})])
+
+
+def test_refuses_mixed_units_duplicates_and_empty():
+    with pytest.raises(ValueError, match="one unit"):
+        compare_recovery([MARS, replace(JULIA, well_count_unit="completions")])
+    with pytest.raises(ValueError, match="unique"):
+        compare_recovery([JULIA, JULIA])
+    with pytest.raises(ValueError):
+        compare_recovery([])
