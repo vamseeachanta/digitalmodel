@@ -27,7 +27,7 @@ def control_fingerprint(master, case):
     return hashlib.sha256(material.encode()).hexdigest()
 
 
-def make_qa(cases, root, fingerprints=None, version="test-version"):
+def make_qa(cases, root, fingerprints=None, version="test-version", gate_overrides=None):
     """Approve exact synthetic records with a separate in-memory trust store.
 
     Expected decisions come from agent-pack.md section 5, B1–B9 (AQG r0
@@ -53,8 +53,18 @@ def make_qa(cases, root, fingerprints=None, version="test-version"):
             "producer": "synthetic-producer",
             "configuration": "synthetic-configuration",
             "sample": "synthetic-sample",
-            "gates": {gate: {"status": "PASS"} for gate in
-                      ("G0", "G1", "G2", "G3", "G4", "G5")},
+            "gates": {**{gate: {"status": "PASS"} for gate in
+                         ("G0", "G1", "G3", "G4")},
+                      # G2 and G5 keep their own synthetic check registers.
+                      "G2": {"status": "PASS", "checks": [{
+                          "criterion": "synthetic statics criterion",
+                          "disposition": "synthetic statics disposition",
+                          "status": "PASS"}]},
+                      "G5": {"status": "PASS", "checks": [{
+                          "criterion": "synthetic traceability criterion",
+                          "disposition": "synthetic traceability disposition",
+                          "status": "PASS"}]},
+                      **(gate_overrides or {})},
             "images": {"static": image_digest},
             "deviations": [],
             "representatives": [{
@@ -69,8 +79,11 @@ def make_qa(cases, root, fingerprints=None, version="test-version"):
             "signature": {"reviewer": "synthetic-reviewer", "approval": "test-only"},
         }
         payload = {key: value for key, value in record.items() if key != "signature"}
-        approved.add(json.dumps(payload, sort_keys=True, separators=(",", ":"),
-                                allow_nan=False).encode())
+        try:
+            approved.add(json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                                    allow_nan=False).encode())
+        except (TypeError, ValueError):
+            pass  # NaN or a NumPy value has no canonical payload, so it stays unapproved
         requests[case["case_id"]] = AdmissionRequest(
             record=record, input_sha256=fingerprint,
             configuration="synthetic-configuration", sample="synthetic-sample",
