@@ -178,7 +178,13 @@ def _instance_probe(target, error, new="builtins:list", args=(3,)):
     ("builtins:dict.index", "AttributeError"),    # instance is not of the declared class
 ])
 def test_instance_refusal_with_a_bad_owner_or_member_is_not_a_pass(target, error):
-    """Review round 3 repro: these passed without running any operation under test."""
+    """Review round 3 repro: a setup fault must crash the case, not be scored.
+
+    The missing member and the nonexistent class passed in round 2 without
+    running any operation under test. The wrong owner (dict.index on a list)
+    already failed in round 2, but as a failed refusal row from AttributeError
+    inside the handler; it is here for the setup-crash assertion below.
+    """
     result = run.run([_instance_probe(target, error)])[0]
     assert not result["passes"]
     assert "error" in result  # a setup crash, not a failed refusal row
@@ -191,13 +197,20 @@ def test_instance_refusal_of_a_real_method_passes():
 def test_instance_refusing_property_getter_passes(tmp_path, monkeypatch):
     """A real refusing getter: the property is evaluated inside the handler."""
     (tmp_path / "bench_probe_mod.py").write_text(
+        "import functools\n"
         "class Gauge:\n"
         "    @property\n"
         "    def reading(self):\n"
         "        raise ValueError('no reading')\n"
         "    @property\n"
         "    def zero(self):\n"
-        "        return 0.0\n", encoding="utf-8")
+        "        return 0.0\n"
+        "    @property\n"
+        "    def popper(self):\n"
+        "        return [].pop\n"
+        "    @functools.cached_property\n"
+        "    def cached(self):\n"
+        "        return [].pop\n", encoding="utf-8")
     monkeypatch.syspath_prepend(str(tmp_path))
     refusing = _instance_probe("bench_probe_mod:Gauge.reading", "ValueError",
                                new="bench_probe_mod:Gauge", args=())
@@ -207,6 +220,16 @@ def test_instance_refusing_property_getter_passes(tmp_path, monkeypatch):
     result = run.run_case(returning)
     assert not result["passes"]
     assert result["rows"][0]["actual"] == "returned 0"
+    # Review round 4 repro: a getter that returns a callable returned normally;
+    # the runner must not call the value and credit its IndexError to the getter.
+    callable_value = _instance_probe("bench_probe_mod:Gauge.popper", "IndexError",
+                                     new="bench_probe_mod:Gauge", args=())
+    cached_value = _instance_probe("bench_probe_mod:Gauge.cached", "IndexError",
+                                   new="bench_probe_mod:Gauge", args=())
+    for case in (callable_value, cached_value):
+        result = run.run_case(case)
+        assert not result["passes"]
+        assert result["rows"][0]["actual"].startswith("returned <built-in method pop")
     missing = _instance_probe("bench_probe_mod:Gauge.readin", "AttributeError",
                               new="bench_probe_mod:Gauge", args=())
     with pytest.raises(AttributeError, match="readin"):

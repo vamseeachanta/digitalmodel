@@ -34,7 +34,9 @@ Case format (the hydrodynamics benchmark's, see cases.yaml):
   a setup error (a typo, an unknown target) is a crash of the case, not a pass.
   For an ``instance`` call the declared class must exist, the instance must be
   of that class and the member must exist (static lookup) before the handler;
-  only the method call or property evaluation runs inside it.
+  only the method call or property evaluation runs inside it. Static lookup
+  also decides method or property: a property's value is the result and is
+  never called, even when it is callable.
 * ``tolerance``: ``{rel: x}`` and/or ``{abs: x}``; a mapping keyed by output
   name overrides it for that output.
 * ``units``: unit of every kwarg or adapter input and every expected output.
@@ -45,6 +47,7 @@ Case format (the hydrodynamics benchmark's, see cases.yaml):
 from __future__ import annotations
 
 import argparse
+import functools
 import importlib
 import inspect
 import math
@@ -224,8 +227,9 @@ def _prepare(case: dict) -> tuple[Any, str | None, list, dict]:
 
     Returns ``(target, member, args, kwargs)``. For a function call ``target``
     is the resolved callable and ``member`` is None; for an ``instance`` case
-    ``target`` is the built instance and ``member`` the method or property
-    name, read only in :func:`_invoke` (a property getter is under test).
+    ``target`` is the built instance and ``member`` is ``(name, is_method)``
+    from static lookup. The member is read only in :func:`_invoke` (a property
+    getter is under test); a method is then called, a property value is not.
     """
     args = [_build(v) for v in case.get("args", [])]
     kwargs = {k: _build(v) for k, v in case.get("kwargs", {}).items()}
@@ -239,15 +243,22 @@ def _prepare(case: dict) -> tuple[Any, str | None, list, dict]:
         if not (isinstance(owner, type) and isinstance(instance, owner)):
             raise ValueError(f"instance {type(instance).__name__!r} is not a {module}:{owner_name}")
         # Static lookup: finds the member without running a property getter,
-        # so a missing member is a setup crash, not a refusal pass.
-        inspect.getattr_static(instance, member)
-        return instance, member, args, kwargs
+        # so a missing member is a setup crash, not a refusal pass. It also
+        # decides here, before anything runs, whether the member is a method
+        # (called) or a property/attribute (its value is the result, never
+        # called, even when that value is itself callable).
+        found = inspect.getattr_static(instance, member)
+        is_method = inspect.isroutine(found) and not isinstance(found, functools.cached_property)
+        return instance, (member, is_method), args, kwargs
     return _resolve(case["call"]), None, args, kwargs
 
 
-def _invoke(target: Any, member: str | None, args: list, kwargs: dict) -> Any:
-    fn = target if member is None else getattr(target, member)
-    return fn(*args, **kwargs) if callable(fn) else fn
+def _invoke(target: Any, member: tuple[str, bool] | None, args: list, kwargs: dict) -> Any:
+    if member is None:
+        return target(*args, **kwargs) if callable(target) else target
+    name, is_method = member
+    value = getattr(target, name)  # a property getter runs here
+    return value(*args, **kwargs) if is_method else value
 
 
 def _call(case: dict) -> Any:
