@@ -1655,7 +1655,7 @@ cases:
   source: *id014
   mcp_tool: mudmat_bearing_capacity
   hand_calculation: Drained square base on sand, c' = 0. Nc = 30.13963, Nq = 18.40112, Ngamma = 15.06981; B' = 3.0
-    m, A' = 9.0 m2; k = 0.1666667; sc = 1.610529, sq = 1.57735, sgamma = 0.6; dc = 1.050877, dq = 1.048113; ic =
+    m, A' = 9.0 m2; k = 0.1666667; sc = 1.610529, sq = 1.57735, sgamma = 0.6; dc = 1 + 0.4 k = 1.066667 (c' = 0, so dc does not enter q_ult), dq = 1.048113; ic =
     1.0, iq = 1.0, igamma = 1.0; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5 gamma' B' Ngamma sgamma igamma = 258.9621605
     kPa; V_cap = q_ult A' = 2330.659445 kN; H_cap = 577.3502692 kN.
 - id: mudmat-drained-inclined-load
@@ -1684,7 +1684,7 @@ cases:
   source: *id014v
   mcp_tool: mudmat_bearing_capacity
   hand_calculation: 'Product variant (inclination multiplied with shape and depth factors). As mudmat-drained-square-sand with H = 200 kN: H/V = 0.2. Nc = 30.13963, Nq = 18.40112, Ngamma
-    = 15.06981; B'' = 3.0 m, A'' = 9.0 m2; k = 0.1666667; sc = 1.610529, sq = 1.57735, sgamma = 0.6; dc = 1.050877,
+    = 15.06981; B'' = 3.0 m, A'' = 9.0 m2; k = 0.1666667; sc = 1.610529, sq = 1.57735, sgamma = 0.6; dc = 1 + 0.4 k = 1.066667 (c'' = 0, so dc does not enter q_ult),
     dq = 1.048113; ic = 0.5669565, iq = 0.59049, igamma = 0.470427; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5
     gamma'' B'' Ngamma sgamma igamma = 138.2590191 kPa; V_cap = q_ult A'' = 1244.331172 kN; H_cap = 577.3502692
     kN.'
@@ -1738,7 +1738,7 @@ cases:
   source: *id014
   mcp_tool: mudmat_bearing_capacity
   hand_calculation: 'Drained, D/B = 1.2 > 1: k = arctan(1.2) = 0.876058 rad. Nc = 35.49026, Nq = 23.17678, Ngamma
-    = 20.78638; B'' = 2.5 m, A'' = 6.25 m2; k = 0.8760581; sc = 1.653046, sq = 1.624869, sgamma = 0.6; dc = 1.252843,
+    = 20.78638; B'' = 2.5 m, A'' = 6.25 m2; k = 0.8760581; sc = 1.653046, sq = 1.624869, sgamma = 0.6; dc = 1 + 0.4 k = 1.350423 (c'' = 0, so dc does not enter q_ult),
     dq = 1.241934; ic = 1.0, iq = 1.0, igamma = 1.0; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5 gamma'' B'' Ngamma
     sgamma igamma = 1403.105759 kPa; V_cap = q_ult A'' = 8769.410991 kN; H_cap = 499.8954815 kN.'
 - id: mudmat-undrained-sliding-exceeded

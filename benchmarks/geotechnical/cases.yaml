@@ -893,27 +893,26 @@ cases:
     sliding = 1000 tan 30 = 577.350269 kN.
 
 - id: mudmat-drained-embedded-cohesion
-  assumed: true  # the drained depth factor dq is confirmed by one public source only
+  assumed: true  # dq is confirmed by one public source only; the dc = 1 + 0.4 k source is not confirmed (#6300)
   function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
   call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
   kwargs: {width_b_m: 3.0, length_l_m: 12.0, embedment_depth_m: 1.5, condition: drained,
            friction_angle_deg: 35.0, effective_cohesion_kpa: 5.0, submerged_unit_weight_kn_m3: 10.0,
            vertical_load_kn: 3000.0}
   outputs: {q: q_ult_kpa, V: vertical_capacity_kn, H: sliding_capacity_kn, dq: depth_factors.dq, dc: depth_factors.dc}
-  expected: {q: 1427.498470440, V: 51389.94493580, H: 2280.622614630, dq: 1.127323677080, dc: 1.131266063640}
+  expected: {q: 1446.210467214, V: 52063.57681971, H: 2280.622614630, dq: 1.127323677080, dc: 1.2}
   tolerance: {rel: 1.0e-9}
   units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", friction_angle_deg: deg,
           effective_cohesion_kpa: kPa, submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN,
           q: kPa, V: kN, H: kN, dq: "-", dc: "-"}
   source:
     type: textbook
-    ref: Brinch Hansen (1970) depth factors dq = 1 + 2 tan phi (1 - sin phi)^2 D/B, dc = dq - (1 - dq)/(Nc tan phi); De Beer shape factors (the module's stated set)
+    ref: Brinch Hansen (1970) depth factors dq = 1 + 2 tan phi (1 - sin phi)^2 D/B, dc = 1 + 0.4 k with k = D/B for D/B <= 1 (source not confirmed, assumed; #6300); De Beer shape factors (the module's stated set)
   hand_calculation: >-
     B/L = 0.25; sc = 1 + 0.25 x 33.296091/46.123599 = 1.180472; sq = 1 + 0.25 tan 35 = 1.175052; sgamma = 0.9;
-    D/B = 0.5: dq = 1 + 2 x 0.700208 x (1 - 0.573576)^2 x 0.5 = 1.127324; dc = dq - (1 - dq)/(46.123599 x
-    0.700208) = 1.131266. q = 5 x 46.123599 x
-    1.180472 x 1.131266 + 15 x 33.296091 x 1.175052 x 1.127324 + 0.5 x 10 x 3 x 33.920950 x 0.9 =
-    1427.498470 kPa; V = x 36 = 51389.944936 kN; sliding = 3000 tan 35 + 5 x 36 = 2280.622615 kN.
+    D/B = 0.5: dq = 1 + 2 x 0.700208 x (1 - 0.573576)^2 x 0.5 = 1.127324; k = 0.5, dc = 1 + 0.4 x 0.5 = 1.2.
+    q = 5 x 46.123599 x 1.180472 x 1.2 + 15 x 33.296091 x 1.175052 x 1.127324 + 0.5 x 10 x 3 x 33.920950 x 0.9
+    = 326.685729 + 661.591912 + 457.932826 = 1446.210467 kPa; V = x 36 = 52063.576820 kN; sliding = 3000 tan 35 + 5 x 36 = 2280.622615 kN.
 
 - id: mudmat-drained-horizontal
   assumed: true  # the drained inclination exponent 5 is confirmed by one public source only

@@ -14,8 +14,8 @@ Bearing-capacity factors (Brinch Hansen 1970 / DNV-RP-C212):
     Nc     = (Nq - 1) / tan(phi)          (phi -> 0: Nc = 2 + pi = 5.14)
     Ngamma = 1.5 * (Nq - 1) * tan(phi)
 
-Depth factors (Brinch Hansen 1970), k = D/B for D/B <= 1, arctan(D/B) above:
-    dc = 1 + 0.4*k (every phi),  dq = 1 + 2*tan(phi)*(1 - sin(phi))**2*k,  dgamma = 1
+Depth factors (dc = 1 + 0.4*k cited to Brinch Hansen 1970, unchecked: assumed, #6300):
+    k = D/B or atan(D/B) if D/B > 1; dq = 1 + 2*tan(phi)*(1 - sin(phi))**2*k; dgamma = 1
 
 Load-inclination factors, for a horizontal load H at base level:
     undrained: ic = 0.5 + 0.5*sqrt(1 - H/(A'*su)), and p0' is not reduced.
