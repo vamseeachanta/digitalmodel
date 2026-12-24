@@ -70,12 +70,16 @@ def wave_number(
     Raises
     ------
     ValueError
-        If the water depth is NaN, zero or negative (``np.inf`` is deep water),
+        If the water depth or *g* is a boolean (#6393), if the water depth is
+        NaN, zero or negative (``np.inf`` is deep water),
         if *g* is not finite and positive, or if *omega* is not finite or is
         negative.
     ArithmeticError
         If the Newton iteration does not meet *tol* in *max_iter* steps (HL-11).
     """
+    for name, value in (("water_depth", water_depth), ("g", g)):
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
     if not water_depth > 0:
         raise ValueError(f"water_depth must be > 0 or np.inf, got {water_depth!r}")
     # #3327 F1: g = 0 gave infinite k, a negative g negative k, NaN a NaN array.

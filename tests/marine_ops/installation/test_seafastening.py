@@ -95,3 +95,281 @@ def test_bad_supports_refused(xy):
 def test_bad_friction_refused(mu):
     with pytest.raises((TypeError, ValueError)):
         support_forces(1000.0, (0, 0, 1), RECT, (0, 0, 10), mu)
+
+
+# Step 2: stopper load sharing. Stoppers (x, y, n_x, n_y), n the unit
+# direction each pushes on the cargo; hand values from plan statics.
+from digitalmodel.marine_ops.installation.seafastening import stopper_loads  # noqa: E402
+
+STOPS = [(5, 2, -1, 0), (5, -2, -1, 0), (-5, 2, 1, 0), (-5, -2, 1, 0),
+         (3, 3, 0, -1), (-3, 3, 0, -1), (3, -3, 0, 1), (-3, -3, 0, 1)]
+
+
+def test_stoppers_facing_the_load_share_it_equally():
+    # CoG at the centre, no yaw: the four stoppers facing away from the load
+    # go slack; the two facing +x take 2e5/2, the two facing +y take 3e5/2.
+    r = stopper_loads(2e5, 3e5, (0.0, 0.0), STOPS)
+    np.testing.assert_allclose(r.loads_n, [1e5, 1e5, 0, 0, 1.5e5, 1.5e5, 0, 0], atol=1e-6)
+    assert "compression only" in r.assumption
+
+
+def test_statically_determinate_set_is_lever_rule():
+    # F_x = 2e5 at y = 1 between stoppers at y = 2 and y = -2:
+    # f_A = 2e5 * 3/4 = 1.5e5, f_B = 2e5 * 1/4 = 0.5e5; the y stopper carries 0.
+    r = stopper_loads(2e5, 0.0, (0.0, 1.0), [(5, 2, -1, 0), (5, -2, -1, 0), (0, 3, 0, -1)])
+    np.testing.assert_allclose(r.loads_n, [1.5e5, 0.5e5, 0.0], atol=1e-6)
+
+
+def test_stopper_equilibrium_skewed_and_stiffness():
+    s = np.array([(4, 1, -0.6, -0.8), (4, -2, -1, 0), (-3, 2, 0.8, -0.6), (-4, -1, 1, 0),
+                  (1, 3, 0, -1), (-1, -3, 0, 1), (2, -3, 0, 1)], dtype=float)
+    fx, fy, g = -1.2e5, 0.7e5, np.array([0.4, -0.3])
+    r = stopper_loads(fx, fy, g, s, stiffness_n_m=[1e8, 2e8, 1e8, 3e8, 1e8, 1e8, 2e8])
+    assert (r.loads_n >= 0).all()
+    f = r.loads_n[:, None] * s[:, 2:]
+    np.testing.assert_allclose(f.sum(axis=0), [-fx, -fy], atol=1e-3)
+    m = np.cross(s[:, :2], f).sum()
+    assert m == pytest.approx(-(g[0] * fy - g[1] * fx), abs=1e-3)
+
+
+def test_stoppers_that_cannot_hold_the_load_refused():
+    # Only the stopper at y = 3 resists y, and it pushes -y; a -y load is free.
+    with pytest.raises(ValueError, match="cannot hold"):
+        stopper_loads(0.0, -1e5, (0.0, 1.0), [(5, 2, -1, 0), (5, -2, -1, 0), (0, 3, 0, -1)])
+
+
+def test_stopper_numpy_integer_inputs():
+    r = stopper_loads(np.int32(200), np.int64(0), np.array([0, 0], dtype=np.int32),
+                      np.array(STOPS, dtype=np.int32))
+    np.testing.assert_allclose(r.loads_n[:2], [100.0, 100.0])
+
+
+@pytest.mark.parametrize("bad", [
+    {"horizontal_x_n": np.nan}, {"horizontal_y_n": True}, {"horizontal_x_n": None},
+    {"horizontal_y_n": 1j}, {"horizontal_x_n": "1"}, {"horizontal_x_n": np.timedelta64(1, "s")},
+    {"cog_xy_m": (0.0, np.nan)}, {"cog_xy_m": (0.0,)}, {"cog_xy_m": (0, None)},
+    {"stoppers_m": [(5, 2, -1), (5, -2, -1)]}, {"stoppers_m": [(5, 2, 0, 0)] + STOPS},
+    {"stoppers_m": [(5, 2, True, 0)] + STOPS}, {"stoppers_m": []},
+    {"stiffness_n_m": [1.0] * 7}, {"stiffness_n_m": [0.0] + [1.0] * 7},
+    {"stiffness_n_m": [np.nan] + [1.0] * 7},
+    {"cog_xy_m": np.ma.masked_array([0, 0], mask=[0, 1])},
+])
+def test_bad_stopper_inputs_refused(bad):
+    kw = {"horizontal_x_n": 1.0, "horizontal_y_n": 1.0, "cog_xy_m": (0, 0), "stoppers_m": STOPS}
+    with pytest.raises((TypeError, ValueError)):
+        stopper_loads(**{**kw, **bad})
+
+
+# Step 3: lashing load sharing. Lashings (x_a, y_a, z_a, x_d, y_d, z_d) run
+# from the cargo point a to the deck point d; hand values from plan statics,
+# tension T_i along the unit vector e_i, vertical press -T_i e_z.
+from digitalmodel.marine_ops.installation.seafastening import lashing_loads  # noqa: E402
+
+LASH = [(5, 2, 3, 2, 2, 0), (5, -2, 3, 2, -2, 0), (-5, 2, 3, -2, 2, 0), (-5, -2, 3, -2, -2, 0),
+        (2, 3, 3, 2, 0, 0), (-2, -3, 3, -2, 0, 0)]
+
+
+def test_lashings_at_45_degrees_hand_values():
+    # F_x = 2e5 at the centre: the two lashings pulling -x take 1e5 each in
+    # plan, so T = 1e5 * sqrt(2) and each presses the cargo down by 1e5.
+    r = lashing_loads(2e5, 0.0, (0.0, 0.0), LASH)
+    t = 1e5 * np.sqrt(2.0)
+    np.testing.assert_allclose(r.tensions_n, [t, t, 0, 0, 0, 0], atol=1e-6)
+    np.testing.assert_allclose(r.vertical_down_n, [1e5, 1e5, 0, 0, 0, 0], atol=1e-6)
+    assert r.total_vertical_down_n == pytest.approx(2e5)
+    np.testing.assert_allclose(r.forces_on_cargo_n[0], [-1e5, 0.0, -1e5], atol=1e-6)
+    assert "tension only" in r.assumption
+
+
+def test_lashings_of_different_slope_statically_determinate():
+    # F_x = -1e5 at the origin; A at y = 2 with e = (0.8, 0, -0.6), B at y = -2
+    # with e = (0.6, 0, -0.8). Plan: 0.8 T_A + 0.6 T_B = 1e5 and moments
+    # -1.6 T_A + 1.2 T_B = 0, so T_A = 62500, T_B = 83333.3; press
+    # 0.6 * 62500 + 0.8 * 83333.3 = 104166.7.
+    lash = [(-5, 2, 3, -1, 2, 0), (-5, -2, 4, -2, -2, 0)]
+    r = lashing_loads(-1e5, 0.0, (0.0, 0.0), lash, stiffness_n_m=[3e7, 1e7])
+    np.testing.assert_allclose(r.tensions_n, [62_500.0, 250_000.0 / 3.0], rtol=1e-9)
+    assert r.total_vertical_down_n == pytest.approx(312_500.0 / 3.0, rel=1e-9)
+
+
+def test_lashing_equilibrium_redundant_set():
+    lash = np.array(LASH, dtype=float)
+    fx, fy, g = 0.9e5, -1.3e5, np.array([0.5, -0.4])
+    r = lashing_loads(fx, fy, g, lash, stiffness_n_m=[1e7, 2e7, 1e7, 3e7, 1e7, 2e7])
+    assert (r.tensions_n >= 0).all()
+    f = r.forces_on_cargo_n
+    np.testing.assert_allclose(f[:, :2].sum(axis=0), [-fx, -fy], atol=1e-3)
+    assert np.cross(lash[:, :2], f[:, :2]).sum() == pytest.approx(-(g[0] * fy - g[1] * fx), abs=1e-3)
+    assert r.total_vertical_down_n == pytest.approx(-f[:, 2].sum())
+
+
+def test_vertical_lashings_cannot_hold_horizontal_load():
+    with pytest.raises(ValueError, match="cannot hold"):
+        lashing_loads(1e5, 0.0, (0.0, 0.0), [(1, 1, 3, 1, 1, 0), (-1, -1, 3, -1, -1, 0)])
+
+
+def test_lashing_numpy_integer_inputs():
+    r = lashing_loads(np.int32(200), np.int64(0), np.array([0, 0], dtype=np.int32),
+                      np.array(LASH, dtype=np.int32), np.ones(6, dtype=np.int32))
+    np.testing.assert_allclose(r.tensions_n[:2], [100.0 * np.sqrt(2.0)] * 2)
+
+
+@pytest.mark.parametrize("bad", [
+    {"horizontal_x_n": np.nan}, {"horizontal_y_n": True}, {"horizontal_x_n": None},
+    {"horizontal_y_n": 1j}, {"horizontal_x_n": "1"}, {"horizontal_x_n": np.datetime64("2026-01-01")},
+    {"cog_xy_m": (0.0, np.nan)}, {"cog_xy_m": (0.0,)}, {"cog_xy_m": (0, None)},
+    {"cog_xy_m": np.ma.masked_array([0, 0], mask=[0, 1])},
+    {"lashings_m": [r[:5] for r in LASH]}, {"lashings_m": [(1, 1, 1, 1, 1, 1)] + LASH},
+    {"lashings_m": [(5, 2, np.bool_(True), 2, 2, 0)] + LASH}, {"lashings_m": []},
+    {"lashings_m": [(5, 2, 3, 2, 2, np.nan)] + LASH},
+    {"stiffness_n_m": [1.0] * 5}, {"stiffness_n_m": [0.0] + [1.0] * 5},
+    {"stiffness_n_m": [np.inf] + [1.0] * 5}, {"stiffness_n_m": [None] + [1.0] * 5},
+])
+def test_bad_lashing_inputs_refused(bad):
+    kw = {"horizontal_x_n": 1.0, "horizontal_y_n": 1.0, "cog_xy_m": (0, 0), "lashings_m": LASH}
+    with pytest.raises((TypeError, ValueError)):
+        lashing_loads(**{**kw, **bad})
+
+
+# Follow-up to #6900: an active set that leaves a mechanism must not refuse a
+# load the stoppers can hold. BOX has one stopper per face of a box.
+BOX = [(6, 1, -1, 0), (-6, -1, 1, 0), (1, 3, 0, -1), (-1, -3, 0, 1)]
+
+
+def test_box_load_held_by_three_stoppers():
+    # Fx = 1e5 at CoG (-3, 0.5). Stoppers 0, 2, 3 carry (1e5, 2.5e4, 2.5e4):
+    # Fx: -1e5 + 1e5 = 0; Fy: -2.5e4 + 2.5e4 = 0; Mz about the origin:
+    # +1e5 (stopper 0) - 2.5e4 (stopper 2) - 2.5e4 (stopper 3) - 0.5 * 1e5
+    # (load, x_g F_y - y_g F_x) = 0. det(g) of the three = 1, so it is unique.
+    r = stopper_loads(1e5, 0.0, (-3.0, 0.5), BOX)
+    np.testing.assert_allclose(r.loads_n, [1e5, 0.0, 2.5e4, 2.5e4], rtol=1e-9, atol=1e-6)
+
+
+def test_box_lashing_mechanism_case_held():
+    # The same plan problem with lashings: lashing i pulls the cargo along the
+    # direction stopper i pushes, so the tensions equal the stopper loads.
+    lash = [(x, y, 0.0, x + nx, y + ny, 0.0) for x, y, nx, ny in BOX]
+    r = lashing_loads(1e5, 0.0, (-3.0, 0.5), lash)
+    np.testing.assert_allclose(r.tensions_n, [1e5, 0.0, 2.5e4, 2.5e4], rtol=1e-9, atol=1e-6)
+
+
+def _plan_g(stops):
+    s = np.asarray(stops, dtype=float)
+    n = s[:, 2:] / np.hypot(s[:, 2], s[:, 3])[:, None]
+    return np.column_stack([n, s[:, 0] * n[:, 1] - s[:, 1] * n[:, 0]])
+
+
+def _holdable(g, p):
+    # Farkas feasibility of G^T f = -P, f >= 0 by linear programming. (scipy
+    # 1.15 nnls reported a zero residual for an infeasible case, so it is not
+    # used as the oracle here.)
+    from scipy.optimize import linprog
+    lp = linprog(np.zeros(len(g)), A_eq=g.T, b_eq=-p, bounds=[(0, None)] * len(g))
+    return lp.status == 0 and np.abs(lp.x @ g + p).max() <= 1e-6 * max(np.abs(p).max(), 1.0)
+
+
+def _kkt_reference(g, k, p):
+    """Brute force: a set S whose equality QP gives f_S >= 0 and dual-feasible rest."""
+    from itertools import combinations
+
+    from scipy.optimize import linprog
+    n = len(g)
+    for size in range(n + 1):
+        for subset in combinations(range(n), size):
+            s = list(subset)
+            gs, ks = g[s], k[s]
+            kmat = (ks[:, None] * gs).T @ gs
+            mu = np.linalg.lstsq(kmat, -p, rcond=None)[0]
+            if np.abs(kmat @ mu + p).max() > 1e-9 * max(np.abs(p).max(), 1.0):
+                continue
+            f_s = ks * (gs @ mu)
+            if (f_s < -1e-9 * max(np.abs(p).max(), 1.0)).any():
+                continue
+            rest = [i for i in range(n) if i not in subset]
+            if rest:
+                # mu + N z must keep g_i . mu <= 0 off the set (N: null space of g_S).
+                null = np.linalg.svd(gs, full_matrices=True)[2][np.linalg.matrix_rank(gs) if s else 0:].T \
+                    if s else np.eye(3)
+                a_ub, b_ub = g[rest] @ null, -(g[rest] @ mu)
+                if null.shape[1] == 0:
+                    if (b_ub < -1e-9 * max(np.abs(p).max(), 1.0)).any():
+                        continue
+                elif linprog(np.zeros(null.shape[1]), A_ub=a_ub, b_ub=b_ub + 1e-12,
+                             bounds=[(None, None)] * null.shape[1]).status != 0:
+                    continue
+            f = np.zeros(n)
+            f[s] = np.maximum(f_s, 0.0)
+            return f
+    return None
+
+
+def test_box_sweep_every_holdable_load_is_held():
+    # 36 load directions x 81 CoG points over the box. A returned share must
+    # be compressive and in equilibrium; a refusal must be truly infeasible.
+    g = _plan_g(BOX)
+    refused_but_holdable, held = 0, 0
+    for ang in np.radians(np.arange(0, 360, 10)):
+        fx, fy = 1e5 * np.cos(ang), 1e5 * np.sin(ang)
+        for xg in np.linspace(-6, 6, 9):
+            for yg in np.linspace(-3, 3, 9):
+                p = np.array([fx, fy, xg * fy - yg * fx])
+                try:
+                    f = stopper_loads(fx, fy, (xg, yg), BOX).loads_n
+                except ValueError as exc:
+                    assert "cannot hold" in str(exc)
+                    refused_but_holdable += _holdable(g, p)
+                    continue
+                held += 1
+                assert (f >= 0).all()
+                np.testing.assert_allclose(f @ g, -p, atol=1e-3)
+    assert refused_but_holdable == 0
+    assert held > 1000
+
+
+def test_random_layouts_match_kkt_reference():
+    rng = np.random.default_rng(6900)
+    checked = 0
+    for _ in range(400):
+        n = int(rng.integers(1, 8))
+        xy = rng.uniform(-5, 5, (n, 2))
+        ang = rng.uniform(0, 2 * np.pi, n)
+        stops = np.column_stack([xy, np.cos(ang), np.sin(ang)])
+        k = rng.choice([1.0, 2.0, 5.0], n)
+        fx, fy = rng.uniform(-1e5, 1e5, 2)
+        cog = rng.uniform(-3, 3, 2)
+        g = _plan_g(stops)
+        p = np.array([fx, fy, cog[0] * fy - cog[1] * fx])
+        ref = _kkt_reference(g, k, p)
+        assert (ref is not None) == _holdable(g, p)
+        if ref is None:
+            with pytest.raises(ValueError, match="cannot hold"):
+                stopper_loads(fx, fy, cog, stops, k)
+            continue
+        checked += 1
+        np.testing.assert_allclose(stopper_loads(fx, fy, cog, stops, k).loads_n, ref,
+                                   rtol=1e-6, atol=1e-6 * max(abs(fx), abs(fy), 1.0))
+    assert checked > 100
+
+
+def test_box_numpy_integer_and_extreme_loads():
+    # NumPy integer types, Fx = 100 at CoG (-3, 0): the load has no moment, so
+    # f0 = 100, f2 = f3 and Mz: 100 * 1 - f2 - f3 = 0 gives f2 = f3 = 50.
+    r = stopper_loads(np.int16(100), np.uint8(0), np.array([-3, 0], dtype=np.int64),
+                      np.array(BOX, dtype=np.int8))
+    np.testing.assert_allclose(r.loads_n, [100.0, 0.0, 50.0, 50.0], atol=1e-9)
+    # Zero load carries nothing; 1e300 N does not overflow: (1e300, 1e300) at
+    # the centre splits as 1e300 / 2 = 5e299 on each facing stopper.
+    assert stopper_loads(0.0, 0.0, (0, 0), STOPS).loads_n.tolist() == [0.0] * 8
+    big = stopper_loads(1e300, 1e300, (0, 0), STOPS).loads_n
+    np.testing.assert_allclose(big, [5e299, 5e299, 0, 0, 5e299, 5e299, 0, 0], rtol=1e-9)
+
+
+@pytest.mark.parametrize(("bad", "message"), [
+    ({"stoppers_m": [(*row[:3], np.nan) for row in BOX]}, "must be finite"),  # column all NaN
+    ({"stoppers_m": [row[:3] for row in BOX]}, "shape"),  # the column absent
+    ({"cog_xy_m": (np.nan, np.nan)}, "must be finite"), ({"horizontal_y_n": np.inf}, "must be finite"),
+])
+def test_box_missing_values_refused(bad, message):
+    kw = {"horizontal_x_n": 1e5, "horizontal_y_n": 0.0, "cog_xy_m": (-3.0, 0.5), "stoppers_m": BOX}
+    with pytest.raises(ValueError, match=message):
+        stopper_loads(**{**kw, **bad})

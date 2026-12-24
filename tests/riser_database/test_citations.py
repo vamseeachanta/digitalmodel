@@ -13,11 +13,14 @@ consumer helper degrades.
 
 from __future__ import annotations
 
+import datetime
+import math
 import shutil
 import time
 import warnings
 from pathlib import Path, PureWindowsPath
 
+import numpy as np
 import pytest
 
 from digitalmodel.citations.resolver import find_wiki_content_root
@@ -576,3 +579,59 @@ def test_get_riser_scf_override_domain_3272():
     for bad in bad_values:
         with pytest.raises((TypeError, ValueError), match="scf override"):
             getters.get_riser_scf(override=bad, repo_root=_fixture_repo_root())
+
+
+# -- #6723 S14-S17: f_wt, f_bt, design factor and angle override domains ----------
+# f_wt: positive finite real scalar. f_bt: (0, 1], a buoyancy loss factor.
+# Von Mises design factor: (0, 1], allowable = DF x SMYS. Angle: (0, 90] degrees.
+
+
+def _angle_mean_6723(**kw):
+    return getters.get_flexjoint_angle_limit("mean", **kw)
+
+
+def _angle_max_6723(**kw):
+    return getters.get_flexjoint_angle_limit("max", **kw)
+
+
+CASES_6723 = [
+    ("f_wt override", getters.get_tension_weight_factor, (1.1, np.int32(2), 5.0), ()),
+    ("f_bt override", getters.get_buoyancy_tension_factor, (0.9, 1.0, np.float32(0.5)), (1.01, 2.0)),
+    ("design factor override", getters.get_von_mises_design_factor, (0.8, 1.0, np.int64(1)), (1.01,)),
+    ("angle override", _angle_mean_6723, (1.5, np.int32(3), 90.0), (90.5, 360.0)),
+    ("angle override", _angle_max_6723, (1.5, np.int16(10), 0.5), (91.0,)),
+]
+
+COMMON_BAD_6723 = (
+    True, False, np.bool_(True), math.nan, math.inf, -math.inf, np.float64("nan"),
+    0.0, -1.0, np.int32(0), np.int32(-2), object(), "1.0", "nan", "",
+    1 + 0j, np.complex128(1), datetime.timedelta(1), datetime.datetime(2021, 1, 1),
+    np.ma.masked, [1.0], np.array([1.0]),
+)
+
+
+@pytest.mark.parametrize("name, getter, good, _bad", CASES_6723)
+def test_override_accepts_domain_6723(name, getter, good, _bad):
+    for value in good:
+        cv = getter(override=value, repo_root=_fixture_repo_root())
+        assert cv.value == float(value) and type(cv.value) is float
+        assert "user override" in cv.citation.note
+
+
+@pytest.mark.parametrize("name, getter, _good, extra_bad", CASES_6723)
+def test_override_refuses_outside_domain_6723(name, getter, _good, extra_bad):
+    for bad in COMMON_BAD_6723 + tuple(extra_bad):
+        with pytest.raises((TypeError, ValueError), match=name):
+            getter(override=bad, repo_root=_fixture_repo_root())
+
+
+@pytest.mark.parametrize("name, getter, _good, _bad", CASES_6723)
+def test_no_override_keeps_standard_value_6723(name, getter, _good, _bad):
+    expected = {
+        getters.get_tension_weight_factor: 1.05,
+        getters.get_buoyancy_tension_factor: 0.96,
+        getters.get_von_mises_design_factor: 0.67,
+        _angle_mean_6723: 2.0,
+        _angle_max_6723: 4.0,
+    }[getter]
+    assert getter(repo_root=_fixture_repo_root()).value == expected
