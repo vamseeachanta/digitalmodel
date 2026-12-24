@@ -333,3 +333,42 @@ def test_git_metadata_aliases_rejected_before_io(fetch_module, monkeypatch, path
 def test_nonmetadata_names_remain_unchanged(fetch_module, path):
     """Alias comparison must not rewrite or broadly reject payload names."""
     assert str(fetch_module.manifest_path(path)) == path
+
+
+def test_transfer_timeout_is_distinct_from_unreachable(fetch_module, store_case, monkeypatch):
+    """#2554: outlasting the 120 s transfer budget is not a connection failure."""
+    root, _, store_id, _ = store_case
+    monkeypatch.delenv("ACE_DATA_ROOT")
+    monkeypatch.setenv("ACE_DATA_REMOTE", "store-role:archive")
+
+    def slow(command, **kwargs):
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr(fetch_module.subprocess, "run", slow)
+    with pytest.raises(fetch_module.StoreTransferTimeout, match="did not finish within 120 s"):
+        fetch_module.fetch_row(root, fetch_module.select_rows(fetch_module.read_manifest(root), store_id)[0])
+    # Still a StoreUnavailable, so store_data tests keep skipping rather than failing.
+    assert issubclass(fetch_module.StoreTransferTimeout, fetch_module.StoreUnavailable)
+
+
+def test_scp_runs_in_c_locale(fetch_module, store_case, monkeypatch):
+    """#2554: a translated scp message would escape the English network-error list."""
+    root, _, store_id, payload = store_case
+    monkeypatch.delenv("ACE_DATA_ROOT")
+    monkeypatch.setenv("ACE_DATA_REMOTE", "store-role:archive")
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
+    monkeypatch.setenv("LANGUAGE", "de")
+    monkeypatch.setenv("LC_MESSAGES", "de_DE.UTF-8")
+    seen = {}
+
+    def transfer(command, **kwargs):
+        seen.update(kwargs["env"])
+        Path(command[-1]).write_bytes(payload)
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(fetch_module.subprocess, "run", transfer)
+    assert fetch_module.main([store_id], repo_root=root) == 0
+    assert seen["LC_ALL"] == "C" and seen["LANG"] == "C"
+    assert "LANGUAGE" not in seen and "LC_MESSAGES" not in seen
+    assert seen["ACE_DATA_REMOTE"] == "store-role:archive"

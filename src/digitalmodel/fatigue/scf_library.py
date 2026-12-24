@@ -251,7 +251,10 @@ def _check_efthymiou_ty_inputs(geom: TubularJointGeometry) -> None:
 
 
 def efthymiou_ty_axial(
-    geom: TubularJointGeometry, *, chord_ends: Literal["fixed", "pinned"] = "fixed",
+    geom: TubularJointGeometry,
+    *,
+    chord_ends: Literal["fixed", "pinned", "general"] = "fixed",
+    fixity: float | None = None,
 ) -> SCFResult:
     """T/Y axial SCF, DNV-RP-C203 (2021) App. B Table B-1; OTC 4829 (1988).
 
@@ -268,18 +271,69 @@ def efthymiou_ty_axial(
 
     Fixed ends use F1 on both saddles; pinned ends use F2 for ``alpha < 12``.
     Default ``L=2.5*D`` gives ``alpha=5``. Crowns are never factor-corrected.
-    Pinned approximation: F2 applied to fixed-end saddle form; Eqn-5/6/7
-    general-fixity base equations deferred because the appendix is unavailable.
-    Fixed-end crowns (Eqns 2/4) and saddles (Eqns 1/3) are retained.
-    An upper bound is not established: retained crowns may understate the
-    general-fixity brace SCF at oblique angles when the brace crown governs.
+    Pinned: the fixed-end saddle forms with F2, and the fixed-end crown forms
+    uncorrected. This is the
+    general-fixity set below at ``C = 0.5`` (``C1 = 0``, ``C2 = 0.25``,
+    ``C3 = 0.1``), the lower end of the stated range. It is not an upper
+    bound: a larger ``C`` raises both crowns, so the brace crown can govern
+    at oblique angles. Use ``chord_ends="general"`` with the analysed ``C``.
+
+    General fixity (``chord_ends="general"``, ``fixity=C``, ``0.5 <= C <=
+    1.0``, typically 0.7), DNV-RP-C203 (October 2011) App. B Table B-1,
+    Eqns 5, 6a, (3) and 7a, checked against the public October 2011 text::
+
+        chord saddle = [Eqn 1 + C1 (0.8 alpha - 6) tau beta^2
+                        (1 - beta^2)^0.5 sin^2(2 theta)] * F2      (5)
+        chord crown  = gamma^0.2 tau (2.65 + 5 (beta - 0.65)^2)
+                       + tau beta (C2 alpha - 3) sin(theta)          (6a)
+        brace saddle = Eqn 3 * F2
+        brace crown  = 3 + gamma^1.2 (0.12 exp(-4 beta) + 0.011 beta^2
+                       - 0.045) + beta tau (C3 alpha - 1.2)          (7a)
+
+    with ``C1 = 2 (C - 0.5)``, ``C2 = C/2`` and ``C3 = C/5``. ``fixity`` is
+    required for ``"general"`` and refused for the other two options.
     """
-    if chord_ends not in ("fixed", "pinned"):
-        raise ValueError("chord_ends must be 'fixed' or 'pinned'")
+    if chord_ends not in ("fixed", "pinned", "general"):
+        raise ValueError("chord_ends must be 'fixed', 'pinned' or 'general'")
+    if chord_ends == "general":
+        if fixity is None or isinstance(fixity, bool):
+            raise ValueError(
+                "fixity (chord end fixity parameter C) is required for "
+                "chord_ends='general'"
+            )
+        c_fix = float(fixity)
+        if not math.isfinite(c_fix) or not 0.5 <= c_fix <= 1.0:
+            raise ValueError(
+                f"fixity C={fixity!r} is outside 0.5 <= C <= 1.0 "
+                "(DNV-RP-C203 App. B Table B-1)"
+            )
+    elif fixity is not None:
+        raise ValueError(
+            "fixity applies only to chord_ends='general'; "
+            f"got chord_ends={chord_ends!r}"
+        )
     _check_efthymiou_ty_inputs(geom)
     b, g, t, a = geom.beta, geom.gamma, geom.tau, geom.alpha
     sin_th = math.sin(math.radians(geom.theta))
     scf_cs, scf_cc, scf_bs, scf_bc = _axial_base_terms(b, g, t, a, sin_th)
+    if chord_ends == "general":
+        c1, c2, c3 = 2.0 * (c_fix - 0.5), c_fix / 2.0, c_fix / 5.0
+        # Eqn 5: Eqn 1 plus the fixity term (F2 applied below).
+        scf_cs += (
+            c1 * (0.8 * a - 6.0) * t * b**2 * math.sqrt(1.0 - b**2)
+            * math.sin(2.0 * math.radians(geom.theta)) ** 2
+        )
+        # Eqn 6a: chord crown with C2 in place of 0.25.
+        scf_cc = (
+            g**0.2 * t * (2.65 + 5.0 * (b - 0.65) ** 2)
+            + t * b * (c2 * a - 3.0) * sin_th
+        )
+        # Eqn 7a: brace crown with C3 in place of 0.1.
+        scf_bc = (
+            3.0
+            + g**1.2 * (0.12 * math.exp(-4.0 * b) + 0.011 * b**2 - 0.045)
+            + b * t * (c3 * a - 1.2)
+        )
     factor = short_chord_factor_f1 if chord_ends == "fixed" else short_chord_factor_f2
     correction = factor(b, g, a)
     scf_cs *= correction
@@ -289,15 +343,23 @@ def efthymiou_ty_axial(
     scf_brace = max(abs(scf_bs), abs(scf_bc), 1.0)
 
     factor_name = "F1" if chord_ends == "fixed" else "F2"
-    approximation = (
-        "; fixed-end base approximation; upper bound not established"
-        if chord_ends == "pinned" else ""
-    )
+    if chord_ends == "pinned":
+        approximation = (
+            "; fixed-end base approximation (general fixity C=0.5); "
+            "upper bound not established"
+        )
+        eqns = factor_name
+    elif chord_ends == "general":
+        approximation = f", C={c_fix:g}"
+        eqns = f"Eqns 5, 6a, 3, 7a, {factor_name}"
+    else:
+        approximation = ""
+        eqns = factor_name
     return SCFResult(
         scf_chord=round(scf_chord, 3),
         scf_brace=round(scf_brace, 3),
         method=f"Efthymiou T/Y axial, {chord_ends} chord ends{approximation} "
-        f"(DNV-RP-C203 App. B Table B-1, {factor_name})",
+        f"(DNV-RP-C203 App. B Table B-1, {eqns})",
     )
 
 

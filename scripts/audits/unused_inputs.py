@@ -152,8 +152,27 @@ def fingerprint(cfg_base, cfg, root):
     return digest.hexdigest()
 
 
-def run(row, cfg):
-    """Fingerprint and warnings of one run, or the exception class name."""
+def _platform_screen_light():
+    """Run ``platform_screen`` without its sensitivity pass in this forked child."""
+    import functools
+
+    from digitalmodel.naval_architecture import platform_screen as module
+
+    module.platform_screen = functools.partial(module.platform_screen, with_sensitivity=False)
+
+
+# Workflows with a light run (#6619): the same engine run minus a pass that only
+# re-runs the same inputs varied by a step, so a light result is part of the full
+# result. A trial whose light result differs from the light baseline therefore
+# differs in full too; a trial whose light result equals it is run again in full.
+LIGHT = {"platform-screen": _platform_screen_light}
+
+
+def run(row, cfg, light=False):
+    """Fingerprint and warnings of one run, or the exception class name.
+
+    ``light`` applies the row's ``LIGHT`` patch first (in the forked child only).
+    """
     import tempfile
 
     from digitalmodel.engine import engine
@@ -163,6 +182,8 @@ def run(row, cfg):
         os.dup2(sink.fileno(), 2)
     root = tempfile.mkdtemp(prefix="dm_unused_")
     try:
+        if light:
+            LIGHT[row["id"]]()
         cfg_base = engine(cfg=copy.deepcopy(cfg), embed=True, root_folder=root,
                           log_to_file=False)
         return fingerprint(cfg_base, cfg, root), []
@@ -170,13 +191,13 @@ def run(row, cfg):
         return type(exc).__name__, []
 
 
-def _start(row, cfg):
+def _start(row, cfg, light=False):
     """Fork one run of ``cfg``; return the pipe its result arrives on and the process."""
     context = mp.get_context("fork")
     reader, writer = context.Pipe(duplex=False)
 
     def child():
-        writer.send(run(row, cfg))
+        writer.send(run(row, cfg, light))
         writer.close()
 
     process = context.Process(target=child)
@@ -211,7 +232,31 @@ def _idle_cpus():
         return 0.0
 
 
-def isolated_all(seconds, row, cfgs, workers=1):
+def runs_at_a_time(cpus):
+    """Most forked runs one workflow may overlap: half the processors, at least one.
+
+    ``cpus`` is ``os.cpu_count()``: a non-negative integer (NumPy integers too)
+    or ``None`` (unknown, taken as one). Booleans (Python and NumPy), floats,
+    text and negative counts are refused. A 4-CPU runner gets two runs, not
+    one: run one at a time, the ``platform-screen`` sweep took 611 s against
+    the 600 s test limit (#6619). ``isolated_all`` still starts a second run
+    only on an idle processor.
+    """
+    import operator
+
+    if cpus is None:
+        return 1
+    # np.bool_ is not a bool subclass, and numpy<2 lets it through
+    # operator.index with only a DeprecationWarning.
+    if isinstance(cpus, bool) or getattr(getattr(cpus, "dtype", None), "kind", "") == "b":
+        raise TypeError("cpus must be a processor count, not a Boolean")
+    count = operator.index(cpus)  # TypeError for floats (NaN too) and text
+    if count < 0:
+        raise ValueError(f"cpus must not be negative: {count}")
+    return max(1, count // 2)
+
+
+def isolated_all(seconds, row, cfgs, workers=1, light=False):
     """``isolated`` of each cfg, in order; up to ``workers`` forked runs at a time.
 
     Each run is the same fork with the same deadline as ``isolated``. A run
@@ -228,7 +273,7 @@ def isolated_all(seconds, row, cfgs, workers=1):
     while queue or running:
         while queue and (not running or (len(running) < workers and _idle_cpus() >= 1.0)):
             index, cfg = queue.pop()
-            reader, process = _start(row, cfg)
+            reader, process = _start(row, cfg, light)
             running[reader] = (index, process, time.monotonic() + seconds)
         soonest = min(deadline for _, _, deadline in running.values())
         # Wake at least every second to start another run if a processor came free.
@@ -276,7 +321,18 @@ def audit(job):
         effect = first if len(first) != 64 else "baseline not reproducible"
         return [(name, version, "", "baseline", effect, "not run")]
     todo = trials(cfg)
-    results = isolated_all(seconds, row, [trial for _, _, trial in todo], workers)
+    cfgs = [trial for _, _, trial in todo]
+    if row["id"] in LIGHT:
+        (light, _), (again, _) = isolated_all(seconds, row, [cfg, cfg], workers, light=True)
+        if len(light) != 64 or light != again:
+            effect = light if len(light) != 64 else "light baseline not reproducible"
+            return [(name, version, "", "baseline", effect, "not run")]
+        results = isolated_all(seconds, row, cfgs, workers, light=True)
+        same = [i for i, (result, _) in enumerate(results) if result == light]
+        for i, full in zip(same, isolated_all(seconds, row, [cfgs[i] for i in same], workers)):
+            results[i] = full
+    else:
+        results = isolated_all(seconds, row, cfgs, workers)
     for (input_name, change, _), (result, warns) in zip(todo, results):
         if len(result) != 64:
             effect = f"refused ({result})"
