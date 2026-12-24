@@ -1,11 +1,15 @@
 """Reduce the HT-06 runs to results.json, results.md and one figure.
 
     python reduce.py <runs folder>
+    python reduce.py --rejudge          # recompute the verdict of the committed results.json
 
 Run folders are named ``<res|por>_<grid>_q<flow>``. Values are means over the last
 ``WINDOW`` iterations; the swing is the range over that window. The grid
 uncertainty is the three-grid GCI of ``digitalmodel.verification`` (Celik et al.
-2008, unequal ratios 1.5 and 4/3), safety factor 1.25.
+2008, unequal ratios 1.5 and 4/3), safety factor 1.25. The porous grids round their
+y cells per segment (20, 29, 39 across the half plate), so their true ratios differ from
+1.5 and 4/3 and their GCIs are indicative only; the verdict uses the resolved GCIs alone.
+The verdict counts that uncertainty: see ``judge``.
 """
 
 from __future__ import annotations
@@ -146,6 +150,62 @@ def finest(runs, model, flow):
     return None
 
 
+def uncertainty_pct(entry):
+    """Grid uncertainty of the resolved reference: the fine-grid GCI, else the half-range across grids."""
+    if not entry:
+        return float("nan")
+    return float(entry.get("gci_fine_pct", entry.get("half_range_pct", float("nan"))))
+
+
+def judge(compare, grid, flows, lim):
+    """Verdict per criterion: True (pass), False (fail) or None (not established), with the reason.
+
+    A flow passes when |error| + U <= lim and fails when |error| - U > lim, where U is the
+    resolved reference's grid uncertainty at that flow. Anything else, a flow that was not
+    compared, or a NaN, leaves the criterion not established.
+    """
+    by_flow = {float(c["flow_l_min"]): c for c in compare}
+    verdict, basis = {}, {}
+    for k in ("r_heater_mean_k_w", "dp_ports_pa"):
+        states = []
+        for q in flows:
+            c = by_flow.get(float(q))
+            if c is None:
+                states.append((None, f"{q} L/min not compared"))
+                continue
+            e = abs(float(c[f"{k}_error_pct"]))
+            ref = {float(f): v for f, v in (grid.get("resolved") or {}).items()}.get(float(q)) or {}
+            u = uncertainty_pct(ref.get(k))
+            if not (np.isfinite(e) and np.isfinite(u)):
+                states.append((None, f"{q} L/min: error or grid uncertainty not finite"))
+            elif e + u <= lim:
+                states.append((True, f"{q} L/min: |{e:.3f}| + {u:.3f} <= {lim} %"))
+            elif e - u > lim:
+                states.append((False, f"{q} L/min: |{e:.3f}| - {u:.3f} > {lim} %"))
+            else:
+                states.append((None, f"{q} L/min: |{e:.3f}| +/- {u:.3f} straddles {lim} %"))
+        flags = [s for s, _ in states]
+        if not flags:
+            verdict[k] = None
+        elif any(f is False for f in flags):
+            verdict[k] = False
+        elif all(f is True for f in flags):
+            verdict[k] = True
+        else:
+            verdict[k] = None
+        basis[k] = "; ".join(b for _, b in states) or "no flows"
+    return verdict, basis
+
+
+def rejudge(path=HERE / "results.json"):
+    """Recompute the verdict of a committed results.json from its own comparison and grid study."""
+    out = json.loads(Path(path).read_text(encoding="utf-8"))
+    out["pass"], out["pass_basis"] = judge(out["porous_against_resolved"], out["grid_study"],
+                                           mc.CFG["flows_l_min"], out["pass_limit_pct"])
+    Path(path).write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+    return out["pass"]
+
+
 def main(root):
     root = Path(root)
     runs = [reduce_case(c) for c in sorted(root.iterdir())
@@ -164,9 +224,9 @@ def main(root):
                             "band_share_resolved": a["flow_split"]["band_share"],
                             "band_share_porous": b["flow_split"]["band_share"]})
     lim = mc.CFG["pass"]["porous_against_resolved_pct"]
-    verdict = {k: all(abs(c[f"{k}_error_pct"]) <= lim for c in compare) for k in ("r_heater_mean_k_w", "dp_ports_pa")}
+    verdict, basis = judge(compare, grid, flows, lim)
     out = {"case": "HT-06", "window_iterations": WINDOW, "pass_limit_pct": lim, "runs": runs, "grid_study": grid,
-           "porous_against_resolved": compare, "pass": verdict,
+           "porous_against_resolved": compare, "pass": verdict, "pass_basis": basis,
            "all_three_flows": len(compare) == len(flows)}
     for r in out["runs"]:
         r["flow_split"].pop("y_mm")
@@ -211,4 +271,7 @@ def plot(runs, root):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if sys.argv[1] == "--rejudge":          # re-derive the verdict of the committed record; no runs needed
+        print(json.dumps(rejudge(), indent=1))
+    else:
+        main(sys.argv[1])

@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 CASE = Path(__file__).resolve().parents[2] / "docs/domains/cfd/runs/ht-06-production-cold-plate"
@@ -52,10 +53,62 @@ def test_porous_case_files(tmp_path):
 def test_record():
     r = json.loads((CASE / "results.json").read_text(encoding="utf-8"))
     assert len(r["runs"]) == 18 and all(x["finished"] for x in r["runs"])
-    assert r["all_three_flows"] and r["pass"]["r_heater_mean_k_w"]
+    assert r["all_three_flows"] and r["pass"]["r_heater_mean_k_w"] is True
+    assert r["pass"]["dp_ports_pa"] is None                                 # GCI 9 to 18 % straddles the 5 % limit
     for c in r["porous_against_resolved"]:
         assert c["resolved_grid"] == c["porous_grid"] == "fine"
         assert abs(c["r_heater_mean_k_w_error_pct"]) < 1.0
     for x in r["runs"]:
         if x["model"] == "resolved":
             assert x["heat_through_wetted_walls_w_half"] == pytest.approx(500.0, rel=1e-3)
+
+
+def load_reduce():
+    load()
+    spec = importlib.util.spec_from_file_location("ht06_reduce", CASE / "reduce.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _cmp(q, e_r, e_dp):
+    return {"flow_l_min": q, "r_heater_mean_k_w_error_pct": e_r, "dp_ports_pa_error_pct": e_dp}
+
+
+def _grid(u_r, u_dp, flows=(1.0, 1.5, 2.0)):
+    return {"resolved": {str(q): {"r_heater_mean_k_w": {"gci_fine_pct": u_r},
+                                  "dp_ports_pa": {"state": "no order", "half_range_pct": u_dp}} for q in flows}}
+
+
+def test_verdict_needs_every_flow():
+    rd = load_reduce()
+    flows = [1.0, 1.5, 2.0]
+    assert rd.judge([], _grid(0.1, 0.1), flows, 5.0)[0] == {"r_heater_mean_k_w": None, "dp_ports_pa": None}
+    one = [_cmp(1.5, 0.1, 0.1)]
+    assert rd.judge(one, _grid(0.1, 0.1), flows, 5.0)[0] == {"r_heater_mean_k_w": None, "dp_ports_pa": None}
+
+
+def test_verdict_counts_grid_uncertainty():
+    rd = load_reduce()
+    flows = [1.0, 1.5, 2.0]
+    three = [_cmp(q, -0.7, 4.16) for q in flows]
+    v, basis = rd.judge(three, _grid(0.003, 8.56), flows, 5.0)
+    assert v == {"r_heater_mean_k_w": True, "dp_ports_pa": None}
+    assert "straddles" in basis["dp_ports_pa"]
+    v, _ = rd.judge([_cmp(q, 6.0, 5.6) for q in flows], _grid(0.5, 0.5), flows, 5.0)
+    assert v == {"r_heater_mean_k_w": False, "dp_ports_pa": False}
+    v, _ = rd.judge([_cmp(q, 4.5, 5.0000001) for q in flows], _grid(0.5, 0.0), flows, 5.0)
+    assert v == {"r_heater_mean_k_w": True, "dp_ports_pa": False}           # 4.5 + 0.5 = 5.0 is within the limit
+
+
+def test_verdict_unusual_inputs():
+    rd = load_reduce()
+    flows = [1.0, 1.5, 2.0]
+    nan = float("nan")
+    v, _ = rd.judge([_cmp(q, nan, 1.0) for q in flows], _grid(0.1, 0.1), flows, 5.0)
+    assert v == {"r_heater_mean_k_w": None, "dp_ports_pa": True}
+    v, _ = rd.judge([_cmp(q, 1.0, 1.0) for q in flows], {"resolved": {}}, flows, 5.0)   # no grid study at all
+    assert v == {"r_heater_mean_k_w": None, "dp_ports_pa": None}
+    ints = [np.int32(1), np.int32(2)]                                       # NumPy integer flows match 1.0 / 2.0
+    v, _ = rd.judge([_cmp(1.0, 1.0, 1.0), _cmp(2.0, 1.0, 1.0)], _grid(0.1, 0.1, (1.0, 2.0)), ints, 5.0)
+    assert v == {"r_heater_mean_k_w": True, "dp_ports_pa": True}

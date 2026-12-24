@@ -2582,7 +2582,11 @@
  ],
  "pass": {
   "r_heater_mean_k_w": true,
-  "dp_ports_pa": true
+  "dp_ports_pa": null
  },
- "all_three_flows": true
+ "all_three_flows": true,
+ "pass_basis": {
+  "r_heater_mean_k_w": "1.0 L/min: |0.712| + 0.003 <= 5.0 %; 1.5 L/min: |0.516| + 0.005 <= 5.0 %; 2.0 L/min: |0.285| + 0.074 <= 5.0 %",
+  "dp_ports_pa": "1.0 L/min: |4.159| +/- 8.564 straddles 5.0 %; 1.5 L/min: |2.865| +/- 15.540 straddles 5.0 %; 2.0 L/min: |2.226| +/- 17.953 straddles 5.0 %"
+ }
 }
