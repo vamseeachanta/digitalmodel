@@ -278,6 +278,7 @@ paths = [
     "tests/solvers/mystran/test_result_parser.py",
     "tests/solvers/mystran/test_scordelis_lo.py",
     "tests/solvers/mystran/test_solve_inputs.py",
+    "tests/solvers/mystran/test_stale_output_removal.py",
     "tests/technical_safety/test_accidental_loads.py",
     "tests/technical_safety/test_blowdown_screen.py",
     "tests/technical_safety/test_criteria.py",

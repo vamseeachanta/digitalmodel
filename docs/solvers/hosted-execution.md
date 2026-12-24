@@ -211,6 +211,8 @@ use real filesystem descriptors. Production checks have no such exclusion.
 `tests/solvers/calculix/test_solve_inputs.py` and
 `tests/solvers/mystran/test_solve_inputs.py` replace `subprocess.run`, so no
 solver starts, and check that refused values launch nothing and remove no output.
+`tests/solvers/mystran/test_stale_output_removal.py` uses synthetic links
+and directories in the output slots; no solver starts.
 `tests/workflows/test_hosted_enrollment.py` checks the registry against the
 classification table, refusal of each adapter, unknown and malformed names and
 non-text values.
