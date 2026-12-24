@@ -38,12 +38,24 @@ __all__ = [
 ]
 
 
-def _positive(value: float, name: str) -> float:
-    """Finite real number > 0 (int, float or NumPy real scalar); refuse bool, text, None."""
-    if isinstance(value, (bool, np.bool_, str, bytes)) or value is None:
-        raise ValueError(f"{name} must be a finite real number > 0")
+def _real(value: float, name: str) -> float:
+    """Return ``value`` as a finite float; refuse anything that is not a real number.
+
+    Accepts ``int``, ``float`` and NumPy integer/floating scalars. Refuses
+    ``bool``/``numpy.bool_`` (not read as 0 or 1, issue 6378), ``None``,
+    strings and NaN/infinity with ``ValueError``.
+    """
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.integer, np.floating)):
+        raise ValueError(f"{name} must be a finite number, not {type(value).__name__}")
     value = float(value)
-    if not math.isfinite(value) or value <= 0.0:
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite")
+    return value
+
+
+def _positive(value: float, name: str) -> float:
+    value = _real(value, name)
+    if value <= 0.0:
         raise ValueError(f"{name} must be finite and > 0")
     return value
 
