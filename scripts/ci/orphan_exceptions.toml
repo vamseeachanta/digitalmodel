@@ -253,6 +253,7 @@ paths = [
     "tests/seismic/test_design_spectra.py",
     "tests/seismic/test_ec8_spectrum.py",
     "tests/seismic/test_elastic_layer.py",
+    "tests/seismic/test_inelastic.py",
     "tests/seismic/test_mdof.py",
     "tests/seismic/test_readers.py",
     "tests/seismic/test_record_integrity.py",
