@@ -18,7 +18,7 @@ screening, writes strict JSON, and merges the output into the supplied configura
 `run_reel_lay` reports core strain, residual curvature and out-of-straightness.
 The package also contains `validation.py`, which validates inputs and records defaults.
 `moment_curvature.py` gives the elastic-perfectly-plastic tube moment at a curvature and the springback residual curvature; it is not yet wired into `run_reel_lay` ([reeling-cycle-scope.md](reeling-cycle-scope.md), #5870).
-`reeling_stages.py` traces the section through reel on, reel off, aligner and straightener with bilinear kinematic hardening and reports per-stage strains; it is not yet wired into `run_reel_lay` either ([reeling-stages.md](reeling-stages.md), #5870).
+`reeling_stages.py` traces the section through reel on, reel off, aligner and straightener with bilinear kinematic hardening and reports per-stage strains ([reeling-stages.md](reeling-stages.md), #5870). When `config.cycle_aligner_radius_m` is given, `run_reel_lay` adds a `reeling_cycle` block from `reeling_cycle_eca_inputs` (yield stress `pipe.smys`, straight reel-off span, aligner in the reel sense): peak outer-fibre strain and its stage, accumulated plastic strain, residual curvature and out-of-straightness over `residual_out_of_straightness_span_m`. The fixed-efficiency outputs and `screening_status` do not change.
 No native model, dynamics, cyclic-plasticity or ovalisation solution is produced.
 Source: [workflow.py](../workflow.py), [validation.py](../validation.py).
 
@@ -39,6 +39,9 @@ blocks raise ValueError. Missing design-basis fields raise before output.
 | `config.reel_core_radius_m` | m | finite positive; required | none | `validation.validate_settings` |
 | `config.allowable_reeling_strain` | fraction | finite, strictly between zero and 0.05 | code default at the cited line; no standard allowable asserted | `validation.REEL_DEFAULTS` |
 | `config.straightener_efficiency` | fraction | finite, zero to one inclusive | 0.95 | `validation.REEL_DEFAULTS` |
+| `config.cycle_aligner_radius_m` | m | optional; real, finite, positive; required once any `cycle_*` key is given; reel-lay only | none (no `reeling_cycle` block) | `validation.validate_cycle` |
+| `config.cycle_hardening_ratio` | fraction | real, finite, zero inclusive to one exclusive | 0.0 (elastic-perfectly-plastic), recorded when applied | `validation.validate_cycle` |
+| `config.cycle_straightener_curvature_1_per_m` | 1/m | real, finite; signed, reel bend positive | zero-residual setting | `validation.validate_cycle` |
 | `config.residual_out_of_straightness_span_m` | m | finite positive | 12.0 | `validation.REEL_DEFAULTS` |
 | `config.allowable_overbend_strain` | fraction | finite, strictly between zero and one | code default at the cited line; no standard allowable asserted | `validation.COMMON_DEFAULTS` [src/digitalmodel/pipelay/validation.py:L9]; `calculate_stinger_radius` |
 | `pipe.outer_diameter`, `pipe.wall_thickness` | m | required; finite, 0<t<D/2 | none | `PipelayPipeProperties.validate_annulus` |
@@ -126,6 +129,10 @@ functions reject unknown keys and non-finite or implausible numerical limits.
 `router` rejects invalid overbend strain before output and `_write_summary`
 serializes with `allow_nan=False` before directory creation. Existing output
 files are not erased when a later invalid request is rejected.
+`router` also rejects, before any calculation, an `outputs.summary_json` that
+is not a bare `.json` file name and an empty or non-text `outputs.directory`,
+so the summary stays inside the selected directory
+(`tests/pipelay/test_audit_regressions.py`).
 
 Tests exercise these branches in `tests/pipelay/test_audit_regressions.py`.
 The legacy 27-item default/fallback inventory is superseded by the validated

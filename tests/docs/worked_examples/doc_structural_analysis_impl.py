@@ -44,7 +44,8 @@ def cases():
         plate=PlateGeometry(length=3000, width=800, thickness=12), sigma_x=200, tau=40
     )
     add("UC2 critical stress MPa", 170.8, r.critical_stress, 0.05)
-    add("UC2 utilisation", 1.389, r.utilization, 0.0005)
+    # 1.389 before 33cdddf9f (#5799): the shear term now uses tau_y = fy/sqrt(3).
+    add("UC2 utilisation", 1.428, r.utilization, 0.0005)
     add("UC2 passes", False, bool(r.passes), 0)
     c = StressCalculator(STEEL_S420)
     h = c.hoop_stress(pressure=15.0, radius=1.5, thickness=0.025)

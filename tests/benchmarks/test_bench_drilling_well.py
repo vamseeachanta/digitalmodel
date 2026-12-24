@@ -35,8 +35,6 @@ KNOWN_GAPS: dict[str, str] = {
         "(1994 Bulletin) gives DF 0.953, the module 1.0014",
     "design-collapse-internal-pressure-tr5c3-2015":
         "#6015: the 2015 Addendum adds Pi to the axial stress in Ypa; DF 0.9886, the module 1.0014",
-    "hydraulics-nan-depth-refused":
-        "#6016: WellboreHydraulics accepts NaN inputs and returns a NaN ECD",
     "collapse-7in-29ppf-l80-published":
         "#6176: collapse_psi gives 7025.598 psi, which rounds to 7,030; the published rating "
         "is 7,020 psi (the raw formula is checked by collapse-7in-29ppf-l80-formula)",
