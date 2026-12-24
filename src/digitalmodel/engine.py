@@ -408,6 +408,10 @@ def engine(
         from digitalmodel.lifting_lug.workflow import router as lifting_lug
 
         cfg_base = lifting_lug(cfg_base)
+    elif basename == "weld_fatigue":
+        from digitalmodel.fatigue.weld_fatigue_quickcheck import router as weld_fatigue
+
+        cfg_base = weld_fatigue(cfg_base)
     elif basename == "inspection_planning":
         from digitalmodel.asset_integrity.inspection_planning import (
             router as inspection_planning,
