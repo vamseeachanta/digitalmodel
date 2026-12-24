@@ -155,7 +155,7 @@ def test_f3_quotes_match_the_documentation_in_source():
 
 
 def test_f3_claims_match_the_plate_check():
-    """F3: sigma_y does not move the utilization and is listed as not evaluated."""
+    """F3: sigma_y does not move the utilization or passes; it is listed as not evaluated."""
     from digitalmodel.structural.structural_analysis.buckling import PlateBucklingAnalyzer
     from digitalmodel.structural.structural_analysis.models import STEEL_S355, PlateGeometry
 
@@ -166,8 +166,13 @@ def test_f3_claims_match_the_plate_check():
         res = analyzer.check_plate_buckling(plate, 100.0, sigma_y, 30.0, 1.15)
         assert res.utilization == base.utilization
         assert tuple(res.not_evaluated) == ("sigma_y",)
+        # The Python result still passes on sigma_x and tau alone (#6739).
+        assert res.passes is True and res.passes == base.passes
     assert tuple(base.not_evaluated) == ()
     paragraph = _f3_paragraph()
+    assert "rather than as a pass" not in paragraph
+    assert "Only the CLI reports" in paragraph and "<code>passes</code>" in paragraph
+    assert "sigma_y_carried_by_girder=True" in paragraph and "ValueError" in paragraph
     assert f"{base.utilization:.6f}" in paragraph
     assert "not_evaluated" in paragraph and "NOT ESTABLISHED" in paragraph
     assert "disagree" not in paragraph
@@ -183,3 +188,26 @@ def test_issue_link_accepts_numpy_integers():
     assert builder().kit_issue(np.int32(6739)) == (
         '<a href="https://github.com/vamseeachanta/digitalmodel/issues/6739">#6739</a>'
     )
+
+
+def test_f3_panel_without_girder_flag_refuses_sigma_y():
+    """F3 says check_panel refuses a nonzero sigma_y without the girder flag."""
+    from digitalmodel.structural.structural_analysis.models import STEEL_S355
+    from digitalmodel.structural.structural_analysis.panel_buckling import (
+        StiffenedPanelBucklingAnalyzer,
+        StiffenedPanelGeometry,
+        StiffenerGeometry,
+    )
+
+    stiffener = StiffenerGeometry(web_height=200.0, web_thickness=10.0,
+                                  flange_width=0.0, flange_thickness=0.0,
+                                  spacing=800.0, section_type="flatbar")
+    panel = StiffenedPanelGeometry(plate_length=2400.0, plate_thickness=12.0,
+                                   stiffener=stiffener)
+    analyzer = StiffenedPanelBucklingAnalyzer(STEEL_S355)
+    for sigma_y in (50.0, np.int32(50)):
+        with pytest.raises(ValueError):
+            analyzer.check_panel(panel, sigma_x=100.0, sigma_y=sigma_y, tau=30.0)
+    res = analyzer.check_panel(panel, sigma_x=100.0, sigma_y=50.0, tau=30.0,
+                               sigma_y_carried_by_girder=True)
+    assert "sigma_y" in tuple(res.not_evaluated)

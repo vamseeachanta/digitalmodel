@@ -2,12 +2,12 @@
   "artifacts": {
     "README.md": "27db6796e34eaec3837ae4b923855e61854818698c16103b93fd4b3dd9fe286f",
     "changes.json": "6302f893cc91cc6746e35225ad1e9d3c420f8123ce92f456cefef644e5a5aafb",
-    "index.html": "2894492b257cfba3912736266c98080751169519a7beb1e81cd6a8cadaed10f5",
+    "index.html": "93acc6d2a2d6d3dd0656d4458621006ed968a43b0ce57849358ff0132f185cea",
     "results.json": "b52156e6c67fa1f5588081dd54fd51367f672a82f2cf08ace7da75c51aee24ef"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_structural_analysis_buckling_module_report.py",
-  "generator_sha256": "3e65ed52772852d8918754a31c5684ddf68a754aa246f2a418e9622ebe18caa6",
+  "generator_sha256": "130dedb8b4c58874951e8ea76efee2f87b8615f94ff32bbd293ad7670cf87524",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
@@ -22,7 +22,7 @@
     "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
     "src/digitalmodel/structural/structural_analysis/models.py": "dfa3fa77d66a7e5bc6cbb0f560245cfc432a17b22458ce03413f79ebb4cae1c4",
     "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "cad9d53af1e983598fe4af8fde55819f1167a8b7829c11b100c8ce9d789b5fbb",
-    "tests/reporting/test_structural_analysis_buckling_module_report.py": "395ef5f3f96f224b7703b8d045ad46450a156d2ac65676bdb2910654c44cb535",
+    "tests/reporting/test_structural_analysis_buckling_module_report.py": "3e15b5209dc145a6e8991a38137c3c8fc88eba8610f22667226784e921206b15",
     "tests/structural/structural_analysis/test_review_fixes_3311.py": "fd2d08bcf9094f37d47dabc8cc9fc1d984eb87c696ff206408c7993e4514e37a"
   }
 }
