@@ -1,6 +1,7 @@
 # Historical regression values supplied in issue #3821 only. Not independently verified
 # against a public primary copy of this edition. No standard text is reproduced.
 # Pool, average and water-reduced fluxes are deliberately required caller inputs.
+# Blowdown pressure and strength-temperature curves are never bundled: caller inputs.
 schema_version: 1
 editions:
   s_dp_001_1996_rev2:
