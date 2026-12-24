@@ -207,6 +207,7 @@ paths = [
     "tests/pipelay/test_pack_gates.py",
     "tests/pipelay/test_pipelay_workflow.py",
     "tests/pipelay/test_reeling_cycle.py",
+    "tests/pipelay/test_reeling_stages.py",
     "tests/pipelay/test_review_clearance_index.py",
     "tests/pipelay/test_vessel_motion_check.py",
     "tests/process_diagrams/test_check.py",
