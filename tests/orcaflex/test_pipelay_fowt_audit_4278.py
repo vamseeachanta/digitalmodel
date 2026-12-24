@@ -61,7 +61,7 @@ def test_item58_weighted_pipe_unchanged():
     w = slay.pipe.submerged_weight_per_m
     expected_radius = 500e3 * math.cos(math.radians(60.0)) / w
     result = slay.calculate_sagbend_stress()
-    assert result["sagbend_radius_m"] == pytest.approx(round(expected_radius, 1))
+    assert result["sagbend_radius_m"] == pytest.approx(expected_radius, rel=1e-12, abs=0)
 
 
 # ---------------------------------------------------------------------------
