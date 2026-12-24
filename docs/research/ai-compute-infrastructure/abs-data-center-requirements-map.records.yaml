@@ -1,0 +1,52 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/abs-data-center-requirements-map.md
+issue: 5850
+gap_issue: 6494
+source:
+  title: Requirements for Data Centers for Marine and Offshore Applications
+  publisher: American Bureau of Shipping
+  short_label: ABS-RQ-DATACENTER
+  edition: October 2026
+  rule_manager_version: 5
+  announced: '2026-12-16'
+  url: https://pub-rm20.apps.eagle.org/r/Data-Centers-for-Marine-and-Offshore-Applications
+  retrieved: '2026-12-23'
+notes:
+- Clause numbers follow the document's Section/Subsection form (2/8 = Section 2, Subsection 8). Values only; no text copied.
+- kind numeric = the clause sets a figure; not_set = the issue asked for it but this document sets no figure.
+- module is a repo path that covers the check (fully or in part); gap_issue names the issue that tracks a missing check.
+rows:
+- {id: R01, clause: 1/6.1 vi, topic: 'oil-filled transformer in a server space makes it a category A machinery space above', kind: numeric, values: [10], unit: kVA, module: null, gap_issue: 6494}
+- {id: R02, clause: 1/6.1 vii, topic: 'coolant flash point below which a server space is a category A machinery space', kind: numeric, values: [135], unit: degC, module: null, gap_issue: 6494}
+- {id: R03, clause: '1/6.1 viii, 1/8, 2/13', topic: 'lithium-ion battery rated energy above which the battery requirements apply', kind: numeric, values: [20], unit: kWh, module: null, gap_issue: 6494}
+- {id: R04, clause: 1/8, topic: 'lithium-ion battery in a control station, threshold', kind: numeric, values: [2], unit: kWh, module: null, gap_issue: 6494}
+- id: R05
+  clause: 1/6.3
+  topic: portable C-II extinguishers by server-space floor area
+  kind: numeric
+  values: [250, 1600, 2500, 3500]
+  unit: m2
+  area_thresholds_m2: [250, 1600, 2500, 3500]
+  extinguishers: [1, 2, 4, 6, 8]
+  module: null
+  gap_issue: 6494
+- {id: R06, clause: 1/6.4, topic: 'maximum distance from any point to a manual call point', kind: numeric, values: [20], unit: m, module: null, gap_issue: 6494}
+- {id: R07, clause: 1/7, topic: 'low-flashpoint fuel tank capacity share of deadweight that triggers IGC stability criteria', kind: numeric, values: [40], unit: percent, module: null, gap_issue: 6494}
+- {id: R08, clause: 1/9 ii, topic: 'emergency source takes load after loss of main power within', kind: numeric, values: [45], unit: s, module: null, gap_issue: 6494}
+- {id: R09, clause: 1/9 iii, topic: 'emergency power duration, offshore unit on external power', kind: numeric, values: [18], unit: h, module: null, gap_issue: 6494}
+- {id: R10, clause: '2/16, 2/17', topic: 'emergency power duration, barge within 5 NM of shore', kind: numeric, values: [6], unit: h, module: null, gap_issue: 6494}
+- {id: R11, clause: 2/21.2, topic: 'self-contained emergency supply, jetty-moored barge', kind: numeric, values: [1], unit: h, module: null, gap_issue: 6494}
+- {id: R12, clause: 2/2.1, topic: 'barge notation site limit, distance from shore', kind: numeric, values: [5], unit: NM, module: null, gap_issue: 6494}
+- {id: R13, clause: '2/2.1, 2/2.2, 2/2.3', topic: 'barge notation limit, persons on board', kind: numeric, values: [36], unit: persons, module: null, gap_issue: 6494}
+- {id: R14, clause: 2/8, topic: 'power bilge pumps where cooling water runs below deck, count and capacity each', kind: numeric, values: [2, 11.0], unit: pumps; m3/h, module: null, gap_issue: 6494}
+- {id: R15, clause: 2/11, topic: 'escape route minimum width and maximum dead-end corridor length', kind: numeric, values: [0.71, 7], unit: m, module: null, gap_issue: 6494}
+- {id: R16, clause: 2/19, topic: 'liferaft capacity', kind: numeric, values: [100], unit: percent of persons on board, module: null, gap_issue: 6494}
+- {id: R17, clause: 2/22, topic: 'bottom-founded mat barge, share of bottom bearing area taken as unsupported', kind: numeric, values: [20], unit: percent, module: src/digitalmodel/geotechnical/mudmat.py, gap_issue: 6494}
+- {id: R18, clause: 4/3.3.2, topic: 'long-term station period that brings in Part 7B site-specific surveys', kind: numeric, values: [5], unit: years, module: null, gap_issue: 6494}
+- {id: R19, clause: 4/3.3.2, topic: 'UWILD taken as drydocking up to Special Periodical Survey No. 4 or this age', kind: numeric, values: [4, 20], unit: survey number; years, module: null, gap_issue: 6494}
+- {id: N01, clause: '1/4, 2/3', topic: 'thermal limits and cooling capacity of IT equipment (outside class scope; above-deck cooling performance excluded for barges)', kind: not_set, values: [], unit: null, module: src/digitalmodel/thermal/datacenter.py, gap_issue: null}
+- {id: N02, clause: 1/4, topic: 'cooling-water intake and discharge temperatures (below-deck cooling water follows Offshore Rules Part 4 Ch 2 for sea inlets and overboard discharges)', kind: not_set, values: [], unit: null, module: src/digitalmodel/thermal/liquid_cooling.py, gap_issue: null}
+- {id: N03, clause: 1/4, topic: 'ventilation of server spaces (Offshore Rules apply; no rate set)', kind: not_set, values: [], unit: null, module: src/digitalmodel/thermal/iso8861.py, gap_issue: null}
+- {id: N04, clause: '1/4, 2/6', topic: 'intact and damage stability (Offshore Rules Parts 3A to 6; Barge Rules Part 3 Ch 6)', kind: not_set, values: [], unit: null, module: src/digitalmodel/naval_architecture/stability.py, gap_issue: null}
+- {id: N05, clause: '1/4, 2/3, 2/9', topic: 'position mooring (in class for offshore units; for barges a designer statement only)', kind: not_set, values: [], unit: null, module: src/digitalmodel/dynmoor_mooring/workflow.py, gap_issue: null}
+- {id: N06, clause: 2/3, topic: 'motion or acceleration limits for IT equipment (none set; App 2 optional VIB-M notation uses conventional marine vibration limits)', kind: not_set, values: [], unit: null, module: src/digitalmodel/vessel_seakeeping/workflow.py, gap_issue: null}
