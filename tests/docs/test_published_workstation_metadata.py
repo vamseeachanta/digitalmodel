@@ -6,6 +6,7 @@
 import importlib.util
 import json
 import os
+import re
 import socket
 import sys
 from pathlib import Path
@@ -47,9 +48,18 @@ ISSUE_DOCUMENTATION = (
 # Intentional historical exceptions, each recorded individually (issue 3197).
 # The OpenFOAM baseline report keeps its published filename because
 # docs/audits/module-report-evidence.json pins the report by path and content
-# hash; only this exact filename is exempt, never the bare alias.
+# hash. The exemption is narrow (review round 2): the path is exempt only for
+# the pinned file itself, and in text only the whole filename is exempt, never
+# the bare alias, a name with a prefix or suffix, or a copy in another folder.
 HISTORICAL_EXCEPTIONS = (
     "openfoam-baseline-" + INTERNAL_HOSTS[2] + ".html",
+)
+HISTORICAL_FOLDER = ROOT / "docs/reports/2026-10-09-compute-program"
+HISTORICAL_PATHS = frozenset(HISTORICAL_FOLDER / name for name in HISTORICAL_EXCEPTIONS)
+# A whole filename: not joined to a name character before or after it.
+HISTORICAL_NAME_PATTERNS = tuple(
+    re.compile(r"(?<![a-z0-9_.-])" + re.escape(name) + r"(?![a-z0-9_-])")
+    for name in HISTORICAL_EXCEPTIONS
 )
 
 
@@ -62,10 +72,12 @@ def assert_no_internal_host(root: Path, aliases=INTERNAL_HOSTS) -> None:
     offenders = []
     for path in pages:
         relative = path.relative_to(base).as_posix()
-        text = path.read_text(encoding="utf-8", errors="replace")
-        searched = (relative + "\n" + text).casefold()
-        for exception in HISTORICAL_EXCEPTIONS:
-            searched = searched.replace(exception, " ")
+        text = path.read_text(encoding="utf-8", errors="replace").casefold()
+        for pattern in HISTORICAL_NAME_PATTERNS:
+            text = pattern.sub(" ", text)
+        searched = text
+        if path.resolve() not in HISTORICAL_PATHS:
+            searched = relative.casefold() + "\n" + text
         if any(alias in searched for alias in aliases):
             offenders.append(relative)
     assert offenders == [], f"Internal workstation alias in: {offenders}"
@@ -193,6 +205,40 @@ def test_historical_exception_covers_only_the_exact_report_filename(tmp_path):
     (tmp_path / exception.replace(".html", "-v2.html")).write_text("x", encoding="utf-8")
     with pytest.raises(AssertionError, match="v2.html"):
         assert_no_internal_host(tmp_path)
+
+
+@pytest.mark.parametrize("relative, body", (
+    ("docs/reports/2027-01-02/rerun-{name}", "<p>baseline rerun</p>"),
+    ("docs/reports/copy/{name}", "<p>copy</p>"),
+    ("docs/reports/2026-10-09-compute-program/{name}", "<p>copy</p>"),
+    ("docs/README.md", "see the 2027-{name} page"),
+    ("docs/README.md", "see the {name}x page"),
+    ("docs/README.md", "see {name_upper}_old"),
+), ids=("prefixed-filename", "copy-in-other-folder", "same-folder-outside-repo",
+        "prefixed-name-in-text", "suffixed-name-in-text", "upper-case-suffixed-name"))
+def test_historical_exception_rejects_a_prefixed_name_or_a_copy(tmp_path, relative, body):
+    name = HISTORICAL_EXCEPTIONS[0]
+    page = tmp_path / relative.format(name=name)
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(body.format(name=name, name_upper=name.upper()), encoding="utf-8")
+    with pytest.raises(AssertionError, match="Internal workstation alias"):
+        assert_no_internal_host(tmp_path)
+
+
+@pytest.mark.parametrize("text", (
+    "/{name}", "`{name}`", '("{name}", "title")', "{name}", "{name}.", "{upper}",
+), ids=("after-slash", "backticks", "call-argument", "whole-file", "end-of-sentence",
+        "upper-case"))
+def test_historical_exception_accepts_the_whole_filename(tmp_path, text):
+    name = HISTORICAL_EXCEPTIONS[0]
+    (tmp_path / "README.md").write_text(text.format(name=name, upper=name.upper()),
+                                        encoding="utf-8")
+    assert_no_internal_host(tmp_path)
+
+
+def test_historical_exception_accepts_the_pinned_report_itself():
+    for path in HISTORICAL_PATHS:
+        assert_no_internal_host(path)
 
 
 def test_historical_exception_is_the_pinned_report():
