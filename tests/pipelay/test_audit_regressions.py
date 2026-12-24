@@ -276,7 +276,7 @@ def test_contract_units_are_accepted_and_reported(tmp_path, method):
     assert result['input_units'] == {'length': 'm', 'force': 'kN', 'density': 'kg/m**3',
                                      'angle': 'degree', 'stress': 'Pa'}
     assert not any(key.startswith('units.') for key in result['applied_defaults'])
-    payload = json.loads(Path(result['summary_json']).read_text())
+    payload = json.loads(Path(result['summary_json']).read_text(encoding="utf-8"))
     assert payload['input_units'] == result['input_units']
 
 
