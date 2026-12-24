@@ -115,7 +115,7 @@ At `pc = 28.0 MPa`, the interaction residual is exactly zero:
 
 The root lies below both component pressures. With no moment or effective
 tension, the combined-loading screen reduces to the factored pressure term of
-the external-overpressure form (DNV-OS-F101, October 2013, Sec. 5 D605/D607):
+the external-overpressure form (DNV-OS-F101, October 2013, Sec. 5 D607, Eq. 5.28):
 `UF = (1.15 × 1.14 × (14 - 0)/28)² = 0.4297` (#6368; the legacy screen gave
 `abs((0 - 14)/28) = 0.5`). This arithmetic passes the unity comparison;
 standard compliance remains `NOT_EVALUATED`.

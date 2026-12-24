@@ -19,8 +19,9 @@ N.mm and forces in N when areas are mm^2). No internal unit conversion is done.
 References
 ----------
 - DNV-OS-F101 (October 2013), Sec.5 D — Local buckling:
-    * Load-controlled combined-loading criteria (Sec.5 D602, Eq. 5.20,
-      internal overpressure; D605, Eq. 5.28, external overpressure).
+    * Load-controlled combined-loading criteria (Sec.5 D605, Eq. 5.19,
+      internal overpressure; D607, Eq. 5.28, external overpressure;
+      capacities S_p and M_p, Eqs. 5.20 and 5.21).
     * External-pressure collapse Pc (Sec.5 D401, the collapse cubic).
     * Propagation buckling Pprop (Sec.5 D501).
   Clause and equation numbers are assumed pending verification against the
@@ -54,12 +55,14 @@ def plastic_moment_capacity(diameter: float, t: float, f_y: float) -> float:
 
     This is the thin-wall form. Its derivative in t, fy (D - t)(D - 3t), is
     negative for t > D/3, so a thicker wall would lower Mp: such walls
-    (D/t < 3) raise ValueError (#6369). DNV-OS-F101 (October 2013) Sec. 5
-    D605/D607 states the load-controlled criterion for 15 <= D/t2 <= 45; that
+    (D/t < 3, judged to 1e-9 relative so an exact D/t 3 is kept) raise
+    ValueError (#6369). DNV-OS-F101 (October 2013) Sec. 5
+    D607 states the load-controlled criterion for 15 <= D/t2 <= 45; that
     narrower range is the caller's to apply.
     """
     _require_pipe_inputs(diameter, t, f_y=f_y)
-    if 3.0 * t > diameter:
+    # Judged to rounding: 3.0 * 0.003 > 0.009 in floats at an exact D/t 3.
+    if not within_limit(3.0 * t, diameter):
         raise ValueError(
             "D/t below 3: the thin-wall plastic moment (D - t)^2 t falls as t rises"
         )
@@ -86,7 +89,7 @@ def pressure_containment_resistance(
 # capacities Sp (axial) and Mp (moment) and pressure-containment Pb, the
 # load-controlled utilisation for the two net-pressure regimes is:
 #
-# INTERNAL net overpressure (pi > pe), Sec.5 D602 Eq. 5.20:
+# INTERNAL net overpressure (pi > pe), Sec.5 D605 Eq. 5.19:
 #   UF = { gamma_m*gamma_SC*(|Md|/Mp) + [(gamma_m*gamma_SC*Sd)/Sp]^2 }^2
 #        + [ (pi - pe)/Pb ]^2
 #
@@ -142,9 +145,9 @@ def local_buckling_lcc(
     tension group {g |M|/M_cap + (g S/S_cap)^2}^2 with g = gamma_m gamma_sc.
     The pressure term depends on the regime (#5793):
 
-    * internal overpressure, p_i > p_e (D602, Eq. 5.20):
+    * internal overpressure, p_i > p_e (D605, Eq. 5.19):
       ((p_i - p_e) / pressure_capacity)^2, with no gamma_m gamma_sc;
-    * external overpressure, p_e >= p_i (D605, Eq. 5.28):
+    * external overpressure, p_e >= p_i (D607, Eq. 5.28):
       (g (p_e - p_i) / pressure_capacity)^2.
 
     The code's alpha_c (Eq. 5.22) and alpha_p (Eqs. 5.23, 5.24) are not

@@ -3,7 +3,7 @@
 """Combined-loading regressions for #6368, #6369, #6370 and #6371.
 
 The reference is the load-controlled criterion for external overpressure,
-DNV-OS-F101 (October 2013) Sec. 5 D605/D607 (public PDF on rules.dnv.com),
+DNV-OS-F101 (October 2013) Sec. 5 D607, Eq. 5.28 (public PDF on rules.dnv.com),
 worked by hand below with alpha_c = 1:
 
     UF = (g |M|/M_p + (g S/S_p)^2)^2 + (g (p_e - p_min)/p_c)^2,  g = 1.15 * 1.14
@@ -94,7 +94,7 @@ def test_6368_issue_example_fails():
 
 @pytest.mark.parametrize("d_over_t", [2.2, 2.5, 14.9])
 def test_6369_wall_below_criterion_range_refused(d_over_t):
-    """D/t below 15 (Sec. 5 D605/D607) is refused; the #6369 pair was 2.2 and 2.5."""
+    """D/t below 15 (Sec. 5 D607) is refused; the #6369 pair was 2.2 and 2.5."""
     with pytest.raises(ValueError, match="D/t"):
         dnv_combined_loading_check(
             D=0.3239, t=0.3239 / d_over_t, mat=X52,
@@ -166,7 +166,7 @@ def test_6370_numpy_and_negative_mechanical_loads_accepted():
 
 
 def test_6371_net_internal_pressure_refused():
-    """p_li = 20 > p_e = 10 MPa is the burst-based form (Sec. 5 D602), not p_c."""
+    """p_li = 20 > p_e = 10 MPa is the internal form (D605 Eq. 5.19), not p_c."""
     with pytest.raises(ValueError, match="internal overpressure"):
         dnv_combined_loading_check(**{**BASE, "p_li": 20.0})
 
@@ -179,3 +179,73 @@ def test_6371_internal_pressure_up_to_p_e_lowers_pressure_term():
     assert result["utilization"] == pytest.approx(0.32775**2, rel=1e-10)
     equal = dnv_combined_loading_check(M_Sd=0.0, S_Sd=0.0, p_li=14.0, p_e=14.0, **SYNTHETIC)
     assert equal["utilization"] == 0.0
+
+
+# --- #6369 round 2: walls exactly on a D/t limit --------------------------------
+# Exact decimal walls whose float D/t lands one ulp outside the limit:
+# 0.1065/0.0071 = 15 (float 14.999999999999998), 0.2025/0.0045 = 45
+# (float 45.00000000000001), 0.009/0.003 = 3 (3.0 * 0.003 > 0.009 in floats).
+
+
+def test_6369_wall_exactly_at_d_over_t_15_accepted():
+    """DNV-OS-F101 (2013) Sec. 5 D607 range 15 <= D/t2 <= 45 includes 15."""
+    assert 0.1065 / 0.0071 < 15.0  # the float trap this test guards
+    result = dnv_combined_loading_check(
+        D=0.1065, t=0.0071, mat=X65, M_Sd=10e3, S_Sd=0.0, p_li=0.0, p_e=1.0,
+    )
+    assert result["d_over_t"] == pytest.approx(15.0, rel=1e-12)
+    assert result["d_over_t_in_range"] is True
+
+
+def test_6369_wall_exactly_at_d_over_t_45_in_range():
+    assert 0.2025 / 0.0045 > 45.0
+    result = dnv_combined_loading_check(
+        D=0.2025, t=0.0045, mat=X65, M_Sd=10e3, S_Sd=0.0, p_li=0.0, p_e=1.0,
+    )
+    assert result["d_over_t_in_range"] is True
+
+
+def test_6369_plastic_moment_exact_d_over_t_3_kept():
+    """M_p = f_y (D - t)^2 t = 1 * 0.006^2 * 0.003 = 1.08e-7 at D/t 3."""
+    assert 3.0 * 0.003 > 0.009
+    assert plastic_moment_capacity(0.009, 0.003, 1.0) == pytest.approx(1.08e-7, rel=1e-12)
+
+
+def test_6369_tolerance_does_not_admit_real_violations():
+    """A few ulps only: D/t 14.9999 and 45.0001 stay outside."""
+    with pytest.raises(ValueError, match="D/t"):
+        dnv_combined_loading_check(
+            D=0.3239, t=0.3239 / 14.9999, mat=X65, M_Sd=0.0, S_Sd=0.0, p_li=0.0, p_e=1.0,
+        )
+    result = dnv_combined_loading_check(
+        D=0.3239, t=0.3239 / 45.0001, mat=X65, M_Sd=0.0, S_Sd=0.0, p_li=0.0, p_e=1.0,
+    )
+    assert result["d_over_t_in_range"] is False
+    with pytest.raises(ValueError, match="D/t below 3"):
+        plastic_moment_capacity(1.0, 1.0 / 2.9999, 1.0)
+
+
+@pytest.mark.parametrize("name", ["f_0", "E", "nu"])
+@pytest.mark.parametrize("value", [None, True, "1"])
+def test_6369_non_scalar_material_inputs_raise_type_error(name, value):
+    """The collapse inputs keep main's TypeError (#6548), as documented."""
+    with pytest.raises(TypeError):
+        dnv_combined_loading_check(
+            D=0.3239, t=0.0127, mat=X65, M_Sd=0.0, S_Sd=0.0, p_li=0.0, p_e=1.0,
+            **{name: value},
+        )
+
+
+def test_6369_exact_limit_sweep():
+    """t 1.0 to 200.0 mm in 0.1 mm steps, D = 15t, 45t, 3t as exact decimals."""
+    from decimal import Decimal
+    for k in range(10, 2001):
+        t_dec = Decimal(k) / Decimal(10000)  # metres
+        t = float(t_dec)
+        for ratio, check in ((15, "low"), (45, "high")):
+            r = dnv_combined_loading_check(
+                D=float(t_dec * ratio), t=t, mat=X65,
+                M_Sd=0.0, S_Sd=0.0, p_li=0.0, p_e=1.0,
+            )
+            assert r["d_over_t_in_range"] is True, (ratio, k)
+        plastic_moment_capacity(float(t_dec * 3), t, 1.0)

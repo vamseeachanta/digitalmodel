@@ -152,7 +152,7 @@ cases:
            p_li: {value: 0.0, unit: MPa}, p_e: {value: 5.0, unit: MPa}, safety_class: normal}
   output: utilization
   expected: {value: 0.4454215900, unit: "-"}
-  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D605/D607 external overpressure, alpha_c = 1 (#6368)"}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D607 Eq. 5.28 external overpressure, alpha_c = 1 (#6368)"}
   hand_calc: |
     f_y = 0.96 x 450 = 432 MPa; M_p = 432e+6 (0.308)^2 0.0159 = 651 601.8 N m (case dnv-cc-plastic-moment);
     S_p = 432e+6 pi 0.308 0.0159 = 6.646323e+6 N (case dnv-cc-plastic-axial); p_c = 36.294655 MPa (case dnv-collapse-pressure-fy)
@@ -167,14 +167,14 @@ cases:
   function: digitalmodel.code_checks.dnv_os_f101:plastic_axial_capacity
   inputs: {diameter: *D_A, t: *t_A, f_y: {value: 432.0, unit: MPa}}
   expected: {value: 6.646323259, unit: MN}
-  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D602 S_p"}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D605 Eq. 5.20 S_p"}
   hand_calc: "S_p = f_y pi (D - t) t = 432 x pi x 0.308 x 0.0159 = 6.646323 MN"
 
 - id: dnv-cc-plastic-moment
   function: digitalmodel.code_checks.dnv_os_f101:plastic_moment_capacity
   inputs: {diameter: *D_A, t: *t_A, f_y: {value: 432.0, unit: MPa}}
   expected: {value: 0.6516018432, unit: MN m}
-  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D602 M_p"}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D605 Eq. 5.21 M_p"}
   hand_calc: "M_p = f_y (D - t)^2 t = 432 x 0.308^2 x 0.0159 = 0.651602 MN m"
 
 - id: dnv-cc-burst
@@ -234,7 +234,7 @@ cases:
     pressure_capacity: {value: 34.27049686, unit: MPa}
   output: utilisation
   expected: {value: 0.4373240636, unit: "-"}
-  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D602 Eq. 5.20 (internal overpressure), Eqs. 5.21-5.24 alpha_c, alpha_p, beta"}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D605 Eq. 5.19 (internal overpressure), Eqs. 5.22-5.24 alpha_c, alpha_p, beta"}
   hand_calc: |
     Pipe D 0.4064 m, t 0.01016 m (D/t 40), f_y 432, f_u 513.6 MPa.
     beta = (60 - 40)/90 = 0.222222; alpha_c = (1-beta) + beta f_u/f_y = 1.041975

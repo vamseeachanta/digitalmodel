@@ -33,7 +33,7 @@ def test_combined_loading_accepts_explicit_elastic_properties():
     Pel=2*144000*0.05**3=36 MPa; Pp=2*350*0.05=35 MPa.
     (28-36)*(28**2-35**2)=3528=28*36*35*0.005/0.05.
     With zero mechanical loads, pi=0 and pe=14 MPa, the external-overpressure
-    form (DNV-OS-F101 2013 Sec. 5 D605/D607, #6368) gives
+    form (DNV-OS-F101 2013 Sec. 5 D607 Eq. 5.28, #6368) gives
     UF = (1.15 * 1.14 * 14/28)^2 = 0.6555^2 = 0.42968025.
     The unity comparison is a screen, not a qualified code check.
     """

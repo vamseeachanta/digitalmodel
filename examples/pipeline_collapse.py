@@ -9,7 +9,7 @@ f_y = SMYS * 0.96 = 350 MPa (DNV-OS-F101, October 2013, Eq. 5.4;
 alpha_U = 0.96 and Eq. 5.4 assumed, unverified).
 At Pc=28 MPa, (28-36)*(28**2-35**2)=3528=28*36*35*0.005/0.05.
 For pi=0, pe=14 MPa and zero mechanical loads, the external-overpressure form
-(DNV-OS-F101, October 2013, Sec. 5 D605/D607) gives
+(DNV-OS-F101, October 2013, Sec. 5 D607, Eq. 5.28) gives
 UF=(1.15*1.14*14/28)**2=0.4297.
 All input values are chosen for arithmetic, not standard material properties.
 """

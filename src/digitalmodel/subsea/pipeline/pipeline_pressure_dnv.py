@@ -52,7 +52,7 @@ _COLLAPSE_NOT_EVALUATED = (
 
 
 # D/t range of the load-controlled criterion, DNV-OS-F101 (October 2013)
-# Sec. 5 D605/D607 (#6369): refused below, flagged above.
+# Sec. 5 D607 (#6369): refused below, flagged above.
 _DT_MIN_COMBINED = 15.0
 _DT_MAX_COMBINED = 45.0
 
@@ -418,7 +418,8 @@ def dnv_combined_loading_check(
     same input basis as the external-collapse screen.
 
     Criterion: the load-controlled form for external overpressure,
-    DNV-OS-F101 (October 2013) Sec. 5 D605/D607, evaluated by
+    DNV-OS-F101 (October 2013) Sec. 5 D607, Eq. 5.28 (capacities Eqs. 5.20
+    and 5.21 of D605), evaluated by
     ``code_checks.dnv_os_f101.local_buckling_lcc`` (#6368)::
 
         UF = ( g |M_Sd| / M_p + (g S_Sd / S_p)^2 )^2
@@ -432,8 +433,8 @@ def dnv_combined_loading_check(
         M_p = f_y [Pa] * (D - t)^2 * t
         S_p = f_y [Pa] * pi * (D - t) * t
 
-    The DNV alpha_c is at least 1 when SMTS >= SMYS, so alpha_c = 1 fails every
-    cell the DNV form fails. ``utilization`` is UF itself, as in DNV, not its
+    The DNV alpha_c is at least 1 when SMTS >= SMYS and D/t <= 60 (beta >= 0),
+    so in the criterion's range alpha_c = 1 fails every cell the DNV form fails. ``utilization`` is UF itself, as in DNV, not its
     square root (before #6368 it was the root of a sum of three squares with
     unfactored pressure and SMYS capacities). ``p_li`` acts as p_min, the
     minimum internal pressure sustained with p_e.
@@ -445,7 +446,8 @@ def dnv_combined_loading_check(
       False above 45, where the result is outside the criterion's range;
     * a load that is NaN, infinite or boolean, or a negative pressure (#6370);
     * net internal overpressure, p_li > p_e (#6371). That case is the
-      burst-based form (Sec. 5 D602), not computed here.
+      internal-overpressure criterion (Sec. 5 D605, Eq. 5.19), not computed
+      here.
 
     Args:
         D:             Outside diameter [m].
@@ -465,9 +467,14 @@ def dnv_combined_loading_check(
         ``p_c``, ``pressure_ratio``, ``d_over_t``, ``d_over_t_in_range``,
         ``standard_compliance`` and ``not_evaluated``.
 
+    The D/t limits are judged to rounding: within 1e-9 relative of 15 or 45
+    counts as on the limit (``common.limits.within_limit``).
+
     Raises:
-        ValueError: For the refused cases above, or invalid geometry,
-            material, ovality or elastic properties.
+        TypeError: ``f_0``, ``E`` or ``nu`` is not a real scalar (bool, None,
+            text), from ``dnv_collapse_pressure`` (#6548).
+        ValueError: For the refused cases above, or nonfinite or out-of-domain
+            geometry, material, ovality or elastic properties.
     """
     _validate_safety_class(safety_class)
     gsc = GAMMA_SC_BUCKLING[safety_class]
@@ -483,12 +490,15 @@ def dnv_combined_loading_check(
     if p_li > p_e:
         raise ValueError(
             f"net internal overpressure (p_li={p_li} > p_e={p_e} MPa) needs the "
-            "burst-based criterion (DNV-OS-F101 Sec. 5 D602), not computed here"
+            "internal-overpressure criterion (DNV-OS-F101 Sec. 5 D605, Eq. 5.19), "
+            "not computed here"
         )
     d_over_t = D / t
-    if d_over_t < _DT_MIN_COMBINED:
+    # Limits judged to rounding (within_limit, 1e-9 relative): an exact
+    # 0.1065/0.0071 = 15 gives 14.999999999999998 in floats (#6369).
+    if not within_limit(_DT_MIN_COMBINED, d_over_t):
         raise ValueError(
-            f"D/t = {d_over_t:.4g} is below {_DT_MIN_COMBINED:g}, the lower limit of "
+            f"D/t = {d_over_t:.10g} is below {_DT_MIN_COMBINED:g}, the lower limit of "
             "the load-controlled criterion; below D/t 3 the thin-wall M_p falls "
             "as the wall thickens"
         )
@@ -511,7 +521,7 @@ def dnv_combined_loading_check(
         "p_c": p_c,
         "pressure_ratio": pressure_ratio,
         "d_over_t": d_over_t,
-        "d_over_t_in_range": d_over_t <= _DT_MAX_COMBINED,
+        "d_over_t_in_range": within_limit(d_over_t, _DT_MAX_COMBINED),
         "standard_compliance": "NOT_EVALUATED",
         "not_evaluated": _COLLAPSE_NOT_EVALUATED,
     }
