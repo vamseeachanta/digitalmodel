@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 from digitalmodel.tug.constants import GRAVITY_M_S2
 from digitalmodel.common.limits import within_limit
+from digitalmodel.tug._inputs import _number
 
 
 def _dnv_2020_factor(bollard_pull_t: float) -> float:
@@ -165,6 +166,10 @@ def towline_load(
         ValueError: nonfinite or out-of-range input, or a society without a
             cited rule.
     """
+    bollard_pull_t = _number("bollard_pull_t", bollard_pull_t)
+    dynamic_factor = _number("dynamic_factor", dynamic_factor)
+    if selected_mbl_t is not None:
+        selected_mbl_t = _number("selected_mbl_t", selected_mbl_t)
     if not math.isfinite(bollard_pull_t) or bollard_pull_t <= 0:
         raise ValueError("bollard_pull_t must be positive and finite")
     if not math.isfinite(dynamic_factor) or dynamic_factor < 1.0:
@@ -225,16 +230,20 @@ def snapback_recoil_energy(
     Raises:
         ValueError: if line_load_t is non-finite or negative (a rope carries
             tension only; U = P^2 / 2k holds for P >= 0), or if a line
-            property is not positive.
+            property is not finite and positive.
     """
     if not (math.isfinite(line_load_t) and line_load_t >= 0):
         raise ValueError(
             f"line_load_t must be finite and >= 0 (tension), got {line_load_t!r}"
         )
-    if line_length_m <= 0 or line_mbl_t <= 0 or elongation_at_break <= 0:
-        raise ValueError(
-            "line_length_m, line_mbl_t, elongation_at_break must be positive"
-        )
+    for name, value in (
+        ("line_length_m", line_length_m),
+        ("line_mbl_t", line_mbl_t),
+        ("elongation_at_break", elongation_at_break),
+    ):
+        # `value <= 0` is False for NaN, so test finiteness explicitly (#6028).
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be finite and positive, got {value!r}")
 
     f = line_load_t * 1000.0 * GRAVITY_M_S2  # N
     mbl_n = line_mbl_t * 1000.0 * GRAVITY_M_S2  # N

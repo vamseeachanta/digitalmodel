@@ -71,6 +71,11 @@ fast-check:
 	  --uv-with '$(FAST_GATE_AU)' --selection reports/fast-gate/selection.json \
 	  --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
 
+# The PR gate selection for this branch, run locally (Linux and Git Bash on Windows).
+.PHONY: test-changed
+test-changed:
+	@bash scripts/test_changed.sh
+
 # The whole suite in about two minutes on four cores (the nightly run adds the
 # tests listed in scripts/ci/nightly_only_tests.txt; FULL_ARGS=--all runs them too).
 .PHONY: full-check

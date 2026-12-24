@@ -27,22 +27,14 @@ _spec.loader.exec_module(run)
 
 CASES = run.load_cases()
 
-_CLAY_INPUTS = "#5986: skin_friction_clay does not check su (zero, NaN, negative)"
 _NUMPY_INT = "#5987: _finite/_number refuse NumPy integers (isinstance int, float)"
 _PILE_INPUTS = "#5988: pile_capacity does not check D or layer thickness"
 _MUDMAT_SIGN = "#5990: mudmat_bearing_capacity accepts negative su and c'"
-_GRAVITY = "#5996: gravity_anchor_sliding does not check W' or su"
 _HANSEN_DEPTH = ("#5989: undrained Hansen sc x dc product (cross term) and k held at 1 for D/B > 1; "
                  "Hansen phi = 0 adds s'c + d'c")
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "alpha-zero-su": _CLAY_INPUTS,
-    "alpha-nan-su": _CLAY_INPUTS,
-    "alpha-negative-su": _CLAY_INPUTS,
-    "sand-friction-int64-stress": _NUMPY_INT,
-    "sand-bearing-int64-stress": _NUMPY_INT,
-    "pile-axial-int64-diameter": _NUMPY_INT,
     "py-int64-depth": _NUMPY_INT,
     "sandlat-int64-depth": _NUMPY_INT,
     "pile-alpha-nan-diameter": _PILE_INPUTS,
@@ -54,8 +46,6 @@ KNOWN_GAPS: dict[str, str] = {
     "mudmat-negative-cohesion": _MUDMAT_SIGN,
     "py-matlock-transition-below-2p5D":
         "#5993: soft_clay_py floors XR at 2.5 D (5 m, not 3.2432 m)",
-    "gravity-base-friction-nan-weight": _GRAVITY,
-    "gravity-undrained-bearing-negative-su": _GRAVITY,
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
