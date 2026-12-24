@@ -1,0 +1,1 @@
+- fatigue: `efthymiou_ty_opb` enforces the Efthymiou validity box. Short-chord factors F1/F2/F3 and the general-fixity `C` refuse NaN, `None`, booleans and strings. The F2/F3 record lists the Eqn 11 OPB brace values that replace the superseded 1.000 column. Finite results inside the box are unchanged (#4068).

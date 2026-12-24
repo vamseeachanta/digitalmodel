@@ -75,7 +75,10 @@ jobs:
               --jq '.workflow_runs[].id') || runs=""
             for run in $runs; do
               rm -rf "$RUNNER_TEMP/test-budget"
-              if gh run download "$run" --name test-budget --dir "$RUNNER_TEMP/test-budget" &&
+              # --repo: this step runs before any checkout, and without it gh
+              # looks for a git remote and fails ("not a git repository").
+              if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name test-budget \
+                    --dir "$RUNNER_TEMP/test-budget" &&
                   [ -f "$RUNNER_TEMP/test-budget/slow-tests.txt" ]; then
                 mv "$RUNNER_TEMP/test-budget/slow-tests.txt" "$RUNNER_TEMP/slow-tests.txt"
                 echo "Test budget from nightly run $run."
@@ -197,6 +200,21 @@ jobs:
           test "$(git rev-parse HEAD)" = "$MERGE_SHA"
           test -z "$(git status --porcelain --untracked-files=no)"
 
+      # The gate's first `uv run` checks the lock and rebuilds the editable digitalmodel
+      # (uv keys it on the ctime of pyproject.toml, which every mount and checkout
+      # renews): 2.1 to 3.3 s per runner on 24 Dec 2026. Start it beside the selection
+      # with the gate's own launcher. "Run the selected tests" waits for it, so no two
+      # uv syncs write the environment at once. On failure the first group repeats it.
+      - name: Prepare the test environment in the background
+        run: |
+          (
+            if uv run --no-sources --extra test \
+                --with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
+                python -c "import digitalmodel, pytest" > "$RUNNER_TEMP/test-env.log" 2>&1
+            then status=0; else status=$?; fi
+            echo "$status" > "$RUNNER_TEMP/test-env.status"
+          ) < /dev/null > /dev/null 2>&1 &
+
       - name: Select test files
         id: select
         run: |
@@ -262,6 +280,8 @@ jobs:
           until [ -s "$RUNNER_TEMP/test-budget.status" ]; do sleep 0.2; done
           cat "$RUNNER_TEMP/test-budget.log"
           test "$(cat "$RUNNER_TEMP/test-budget.status")" = 0
+          until [ -s "$RUNNER_TEMP/test-env.status" ]; do sleep 0.2; done
+          cat "$RUNNER_TEMP/test-env.log"
           uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py run --enforce --workers logical \
             --uv-with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
             --budget-marker "$RUNNER_TEMP/slow-tests.txt" \
