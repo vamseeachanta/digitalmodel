@@ -181,13 +181,12 @@ def get_riser_dff(
 def get_riser_scf(
     *, override: Optional[float] = None, repo_root: Optional[Path] = None
 ) -> CitedValue:
-    """Riser stress concentration factor default (DNV-RP-C203 methodology).
+    """Riser SCF default (DNV-RP-C203 methodology); 1.0 = no concentration.
 
-    The standard sources the METHODOLOGY (SCF applied to nominal stress ranges
-    before S-N lookup); 1.0 is the neutral no-concentration default matching
-    the live riser_fatigue defaults, not a C203-tabulated value. The code
-    follows the 2021 edition table numbering; the crosswalk and the wiki page
-    both record revision ``2021``.
+    The standard sources the METHODOLOGY (SCF on nominal stress ranges before
+    S-N lookup); 1.0 matches the live riser_fatigue defaults, not a C203 value.
+    Sec.3 is the SCF section in the official October 2011 edition; the 2021
+    numbering is assumed (#3272). ``override``: positive finite real scalar.
     """
     value = RISER_SCF_DEFAULT
     note = (
@@ -195,10 +194,11 @@ def get_riser_scf(
         "1.0 = no stress concentration (neutral default)"
     )
     if override is not None:
-        value = float(override)
+        from digitalmodel.common import validate as _v
+        value = _v.positive("scf override", override)
         note = f"user override; standard value {RISER_SCF_DEFAULT}"
     citation = Citation(
-        section="Sec.2 (stress concentration factors)",
+        section="Sec.3 (stress concentration factors; 2021 numbering assumed)",
         note=note,
         **_DNV_RP_C203_CITATION_TEMPLATE,
     )
