@@ -25,7 +25,7 @@ No module is changed.
 
 ## How to read the tables
 
-- Build: `python scripts/lookup/build_corroded_capacity_table.py`. It takes about 3 minutes; the full-table sweep is about 75 s of that. It writes CSV, Parquet and meta files to the git-ignored `reports/lookup/corroded_capacity/`. The full table is 240 MB as CSV and 12 MB as Parquet; prefer the Parquet file. `summary.json` here holds the counts, regions, hand cells, timing and errors.
+- Build: `python scripts/lookup/build_corroded_capacity_table.py`. It takes about 3 to 6 minutes, depending on the machine; the full-table sweep is 75 to 160 s of that. It writes CSV, Parquet and meta files to the git-ignored `reports/lookup/corroded_capacity/`. The full table is 240 MB as CSV and 12 MB as Parquet; prefer the Parquet file. `summary.json` here holds the counts, regions, hand cells, timing and errors.
 - **For a value, use the ratio table**, then multiply by the method's intact pressure:
   - B31G: intact = 2 (1.1 SMYS) t / D;
   - Modified B31G: intact = 2 (SMYS + 10,000 psi) t / D;
