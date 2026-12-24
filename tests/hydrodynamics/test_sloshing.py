@@ -108,3 +108,31 @@ def test_input_validation():
         s.screen_tank(geometry="rectangular", fill_depth=20.0)  # missing length
     with pytest.raises(ValueError):
         s.screen_tank(geometry="spherical", fill_depth=20.0, diameter=10.0)
+
+
+# --- #6297: api650_convective_period refuses non-finite and bool inputs ------
+
+
+@pytest.mark.parametrize(
+    "diameter, fill_height",
+    [
+        (math.nan, 20.0),
+        (40.0, math.nan),
+        (40.0, math.inf),
+        (math.inf, 20.0),
+        (-math.inf, 20.0),
+        (True, True),
+        (40.0, False),
+    ],
+)
+def test_api650_convective_period_refuses_non_finite_and_bool(diameter, fill_height):
+    with pytest.raises(ValueError):
+        s.api650_convective_period(diameter, fill_height)
+
+
+def test_api650_convective_period_keeps_numpy_and_int_inputs():
+    np = pytest.importorskip("numpy")
+    ref = s.api650_convective_period(40.0, 20.0)
+    for d, h in [(np.int32(40), np.int32(20)), (np.int64(40), 20), (40, 20),
+                 (np.float32(40.0), np.float64(20.0))]:
+        assert s.api650_convective_period(d, h) == pytest.approx(ref, rel=1e-12)
