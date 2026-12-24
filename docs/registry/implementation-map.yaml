@@ -27340,7 +27340,7 @@ families:
     what: Evaluates the existing depth-dependent stress-reduction approximation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 25d3bbe77f43eecf9638ff4a624297ff510ad1e5122db7d8f4aa3c946bd4536e
+    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
     body_sha256: 8a25e892e61e1e77eca0b6baaab349a9572500a090606fbe04d1198b3ec5c433
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
@@ -27350,7 +27350,7 @@ families:
     what: Evaluates the existing earthquake magnitude adjustment.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 25d3bbe77f43eecf9638ff4a624297ff510ad1e5122db7d8f4aa3c946bd4536e
+    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
     body_sha256: eb76f827d4d3bb716e526f1b59ec2b330e4afd159057918b673a5caca3154926
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
@@ -27360,7 +27360,7 @@ families:
     what: Calculates earthquake-induced cyclic stress ratio.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 25d3bbe77f43eecf9638ff4a624297ff510ad1e5122db7d8f4aa3c946bd4536e
+    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
     body_sha256: 63b6840008fc193b31f08a4293c5feb6f4ea328b4aee1b90ad46300fb0bb73ef
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
@@ -27370,7 +27370,7 @@ families:
     what: Evaluates the stored penetration-resistance correlation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 25d3bbe77f43eecf9638ff4a624297ff510ad1e5122db7d8f4aa3c946bd4536e
+    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
     body_sha256: 0a72cd807e6d2fc7cd22b745e1ab6aa1f5ada18463247746a33a3cb52379239e
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
@@ -27380,8 +27380,8 @@ families:
     what: Screens soil layers using cyclic resistance and demand.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 25d3bbe77f43eecf9638ff4a624297ff510ad1e5122db7d8f4aa3c946bd4536e
-    body_sha256: 291e37b4f32666f0ce967d6006e372c2e7cb6dbcd20763940eda47f0a4fb5ba4
+    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
+    body_sha256: 2e6f41b0672f6e994083b4d3af42291b8467b62d29a1cd738de6f40380dc58ed
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: AnchorCapacityWorkflow.router

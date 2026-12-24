@@ -30,6 +30,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
+from digitalmodel.common import validate as _v
+
 from ._money_year import restatement
 from .concept_selection import HostType
 
@@ -190,6 +192,9 @@ def estimate_capex(
     True
     """
     # --- Validation ---
+    # #6299: NaN passed the <= checks; max(0, nan - 1500) gave the 1500 m value.
+    _v.finite("production_capacity_bopd", production_capacity_bopd)
+    _v.finite("water_depth", water_depth)
     if production_capacity_bopd <= 0:
         raise ValueError(
             f"production_capacity_bopd must be positive, got {production_capacity_bopd!r}. "
@@ -206,6 +211,7 @@ def estimate_capex(
                 "tieback_distance_km is required for Subsea_Tieback host type. "
                 "Provide the distance from subsea wells to the host facility in km."
             )
+        _v.finite("tieback_distance_km", tieback_distance_km)
         if tieback_distance_km < 0:
             raise ValueError(
                 f"tieback_distance_km must be >= 0, got {tieback_distance_km!r}."
