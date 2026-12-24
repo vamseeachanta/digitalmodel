@@ -414,3 +414,90 @@ class TestWeatherWindowLimitAndBinValidation:
         )
         expected = 100.0 if float(hs_limit) >= 2.0 else 100.0 * 15.0 / 23.0
         assert pct == pytest.approx(expected)
+
+
+class TestWeatherWindowMaskedAndOrderedCurve:
+    """Masked bins or curve nodes and a descending Tp curve are refused (#6563 read)."""
+
+    COUNTS = np.array([[12.0, 3.0], [1.0, 7.0]])  # total 23
+    HS = np.array([1.0, 2.0])
+    TP = np.array([6.0, 8.0])
+
+    @staticmethod
+    def _flat(hs_limit=1.5) -> OperabilityResult:
+        return OperabilityResult(hs_limit, np.array([]), "g", 0.0, {})
+
+    def test_masked_curve_node_is_refused(self):
+        # The fill 9.96921e36 under the mask set the limit near 1e36 m at both
+        # Tp bins, so 23 / 23 passed and the result was 100 % for an unknown limit.
+        result = OperabilityResult(
+            1.5,
+            np.ma.array([1.5, 9.96921e36], mask=[False, True]),
+            "g", 0.0, {"tp_range_s": np.array([5.0, 10.0])},
+        )
+        with pytest.raises(ValueError, match="tp_limits_s.*masked"):
+            weather_window_operability(result, self.HS, self.TP, self.COUNTS)
+
+    def test_masked_tp_curve_node_is_refused(self):
+        result = OperabilityResult(
+            1.5, np.array([1.5, 1.5]), "g", 0.0,
+            {"tp_range_s": np.ma.array([5.0, 10.0], mask=[False, True])},
+        )
+        with pytest.raises(ValueError, match="tp_range_s.*masked"):
+            weather_window_operability(result, self.HS, self.TP, self.COUNTS)
+
+    @pytest.mark.parametrize("fill", [0.0, 9.97e36])
+    def test_masked_hs_bin_is_refused(self, fill):
+        # A 0.0 placeholder passed the 1.5 m limit (100 %); a 9.97e36 fill
+        # failed it but stayed in the total (15 / 23 = 65.2 %).
+        hs = np.ma.array([1.0, fill], mask=[False, True])
+        with pytest.raises(ValueError, match="scatter_hs.*masked"):
+            weather_window_operability(self._flat(), hs, self.TP, self.COUNTS)
+
+    def test_masked_tp_bin_is_refused(self):
+        # The fill lay past the curve end and took the end limit (2.0 m), 95.7 %.
+        result = OperabilityResult(
+            1.5, np.array([1.0, 2.0]), "g", 0.0, {"tp_range_s": np.array([5.0, 10.0])}
+        )
+        tp = np.ma.array([6.0, 9.97e36], mask=[False, True])
+        with pytest.raises(ValueError, match="scatter_tp.*masked"):
+            weather_window_operability(result, self.HS, tp, self.COUNTS)
+
+    def test_masked_array_without_masked_entries_is_accepted(self):
+        # By hand: a 1.5 m limit passes the 1 m row only, 12 + 3 = 15 / 23.
+        hs = np.ma.array([1, 2], mask=[False, False], dtype=np.int64)
+        pct = weather_window_operability(self._flat(np.int32(1)), hs, self.TP, self.COUNTS)
+        assert pct == pytest.approx(100.0 * 15.0 / 23.0)
+
+    @pytest.mark.parametrize(
+        "tp_curve, hs_curve",
+        [([12.0, 8.0, 4.0], [1.0, 2.0, 3.0]), ([4.0, 8.0, 8.0], [3.0, 2.0, 1.0])],
+    )
+    def test_tp_curve_not_strictly_ascending_is_refused(self, tp_curve, hs_curve):
+        # np.interp(t, [12, 8, 4], [1, 2, 3]) returned 3.0 at 6 s and 10 s,
+        # so 23 / 23 passed (100 %) instead of 16 / 23 = 69.6 %.
+        result = OperabilityResult(
+            1.0, np.array(hs_curve), "g", 0.0, {"tp_range_s": np.array(tp_curve)}
+        )
+        with pytest.raises(ValueError, match="ascending"):
+            weather_window_operability(result, self.HS, np.array([6.0, 10.0]), self.COUNTS)
+
+    @pytest.mark.parametrize("dtype", [np.float64, np.int64, np.int32])
+    def test_ascending_tp_curve_hand_value(self, dtype):
+        # Limits 2.5 m at 6 s and 1.5 m at 10 s: 6 s column passes both rows
+        # (12 + 1 = 13), 10 s column the 1 m row only (3): 16 / 23 = 69.565 %.
+        result = OperabilityResult(
+            1.0, np.array([3.0, 2.0, 1.0]), "g", 0.0,
+            {"tp_range_s": np.array([4, 8, 12], dtype=dtype)},
+        )
+        pct = weather_window_operability(result, self.HS, np.array([6.0, 10.0]), self.COUNTS)
+        assert pct == pytest.approx(100.0 * 16.0 / 23.0)
+        assert pct == pytest.approx(69.565, abs=1e-3)
+
+    def test_single_node_curve_is_accepted(self):
+        # One node (8 s -> 1.5 m) holds 1.5 m everywhere: 15 / 23.
+        result = OperabilityResult(
+            1.0, np.array([1.5]), "g", 0.0, {"tp_range_s": np.array([8.0])}
+        )
+        pct = weather_window_operability(result, self.HS, self.TP, self.COUNTS)
+        assert pct == pytest.approx(100.0 * 15.0 / 23.0)
