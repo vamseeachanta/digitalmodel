@@ -325,3 +325,56 @@ def test_refuses_mixed_units_duplicates_and_empty():
         compare_recovery([JULIA, JULIA])
     with pytest.raises(ValueError):
         compare_recovery([])
+
+
+# --- Side-by-side recovery table (#893) ---
+
+from digitalmodel.well_access import recovery_table  # noqa: E402
+
+
+def test_recovery_table_mars_julia_stones():
+    text = recovery_table(compare_recovery([MARS, JULIA, STONES]))
+    lines = text.splitlines()
+    assert lines[0] == ("| Field | Architecture | Play | Cumulative oil (MMbbl) "
+                        "| Wells (distinct API_WELL_NUMBER) | Oil per well (MMbbl) "
+                        "| Oil per well-year (MMbbl/yr) | Recovery factor |")
+    # 1,855,059,903 / 1e6 = 1,855.06; / 230 = 8.07 MMbbl per well
+    assert lines[2] == ("| Mars | dry_tree_tlp | Miocene | 1,855.06 | 230 | 8.07 "
+                        "| n/a | n/a |")
+    # 75.2e6 / 8 = 9.40; 87.3e6 / 23 = 3.80
+    assert lines[3] == "| Julia | subsea_hub_spoke | Lower Tertiary | 75.20 | 8 | 9.40 | n/a | n/a |"
+    assert lines[4] == ("| Stones | subsea_hub_spoke | Lower Tertiary | 87.30 | 23 | 3.80 "
+                        "| n/a | n/a |")
+    assert "Within-play dry/subsea ratio of oil per well: none" in text
+    assert text.count("\n- ") == 3  # three caveats
+    # caption below the table
+    assert text.index("Table:") > text.index("| Stones")
+
+
+def test_recovery_table_within_play_ratio_and_rf():
+    dry = FieldRecord("D", AccessClass.DRY_TREE_SPAR, "P", 3e6, np.int32(3), UNIT, 10, 10e6)
+    wet = FieldRecord("W", SUB, "P", 1e6, 2, UNIT, 10, 5e6)
+    text = recovery_table(compare_recovery([dry, wet]))
+    # 3e6/3 = 1.00 MMbbl/well; /10 yr = 0.10; RF 3e6/10e6 = 30.0 %
+    assert "| D | dry_tree_spar | P | 3.00 | 3 | 1.00 | 0.10 | 30.0% |" in text
+    assert "| W | subsea_hub_spoke | P | 1.00 | 2 | 0.50 | 0.05 | 20.0% |" in text
+    assert "P: 2.00" in text
+    assert "Caveats" not in text
+
+
+@pytest.mark.parametrize("bad", [None, True, np.bool_(True), "table", 1.0, [], float("nan")])
+def test_recovery_table_refuses_non_comparison(bad):
+    with pytest.raises(TypeError):
+        recovery_table(bad)
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("cum_per_well_bbl", float("nan")), ("cumulative_oil_bbl", -1.0),
+    ("well_count", True), ("cum_per_well_year_bbl", float("inf")),
+    ("recovery_factor", 1.5), ("recovery_factor", np.ma.masked), ("name", "a|b"),
+])
+def test_recovery_table_refuses_bad_rows(field, bad):
+    out = compare_recovery([JULIA])
+    row = replace(out.rows[0], **{field: bad})
+    with pytest.raises((TypeError, ValueError)):
+        recovery_table(replace(out, rows=(row,)))
