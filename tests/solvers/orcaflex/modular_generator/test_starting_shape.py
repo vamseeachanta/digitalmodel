@@ -3,7 +3,9 @@
 from copy import deepcopy
 from pathlib import Path
 
+import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.solvers.orcaflex.modular_generator import (
     ModelValidationError,
@@ -74,7 +76,7 @@ def test_length_boundary_is_inclusive(length):
     ({SECTIONS: [["A", 4, 2], ["B", 4, 1]]}, "arc length"),
     ({SECTIONS: [["A", 3, 2], ["B", 4, 1]]}, "segment size"),
     ({SECTIONS: [["A", 4, True], ["B", 3, 1]]}, "NumberOfSegments"),
-    ({ENDS: [["Anchored", 0, 0, 0], ["Fixed", 4, 0, -3]]}, "not established"),
+    ({ENDS: [[None, 0, 0, 0], ["Fixed", 4, 0, -3]]}, "non-empty name"),
     ({ENDS: [["Fixed", 0, 0, 0]]}, "two connection rows"),
 ])
 def test_incomplete_or_mismatched_shapes(line, change, reason):
@@ -166,3 +168,62 @@ def test_parallel_arrays_and_translated_threshold():
     line["StartingShapeX"][1] += 1e-6
     with pytest.raises(ValueError, match="arc length"):
         check_starting_shape(line)
+
+
+# --- #6614: attached ends follow the shared screen (NOT_EVALUATED) --------
+
+ATTACHED = [["Vessel1", 50, 0, -10, "End B"], ["Anchored", 9, 9, 3, "~"]]
+
+
+def test_attached_ends_are_not_evaluated_but_the_shape_still_is(line):
+    attached = {k: v for k, v in line.items() if k != ENDS}
+    attached[ENDS + ", ConnectionzRelativeTo"] = ATTACHED
+    check_starting_shape(attached)
+    attached[SECTIONS] = [["A", 4, 2], ["B", 4, 1]]
+    with pytest.raises(ValueError, match="arc length"):
+        check_starting_shape(attached)
+
+
+def test_fixed_end_is_still_checked_beside_an_attached_end(line):
+    line[ENDS][1][0] = "Vessel1"
+    line[ENDS][1][1] = 99
+    check_starting_shape(line)
+    line[ENDS][0][1] = 0.02
+    with pytest.raises(ValueError, match="EndA endpoint FAIL"):
+        check_starting_shape(line)
+
+
+def test_attached_scalar_end(line):
+    scalar = {k: v for k, v in line.items() if k != ENDS}
+    scalar.update(EndAConnection="Fixed", EndAX=0, EndAY=0, EndAZ=0,
+                  EndBConnection="Sling#1", EndBX=0, EndBY=0, EndBZ=0,
+                  EndBzRelativeTo="End A")
+    check_starting_shape(scalar)
+
+
+@pytest.mark.parametrize("target", [
+    None, "", "  ", "~", True, float("nan"), np.int32(1), 3.0,
+])
+def test_malformed_connection_target_is_refused(line, target):
+    line[ENDS][1][0] = target
+    with pytest.raises(ValueError, match="connection"):
+        check_starting_shape(line)
+
+
+def test_plet_to_plem_attached_lines_reach_the_geometry_checks(tmp_path):
+    spec_path = (Path(__file__).resolve().parents[4]
+                 / "docs/domains/orcaflex/jumper/plet_to_plem/spec.yml")
+    spec = ProjectInputSpec(**yaml.safe_load(spec_path.read_text(encoding="utf-8")))
+    ModularModelGenerator.from_spec(spec).generate(
+        tmp_path, allow_validation_errors=True)
+    findings = [f for f in PostGenerationValidator().validate_directory(tmp_path / "includes")
+                if f.category == "starting_shape"]
+    # No line is refused for an attached end any more. All ten lines with
+    # User specified shapes still fail the 0.1 % arc-length screen (polyline
+    # from +0.12 % to +572 % of the section sum, Connector1-2 at -0.64 %), so
+    # the model stays unpublished until the spec or an allowance is decided.
+    assert {f.object_name for f in findings} == {
+        "Cranewire#1", "Cranewire#2", "Connector1", "Connector2",
+        *(f"Sling#{i}" for i in range(1, 7)),
+    }
+    assert all("arc length FAIL" in f.message for f in findings)
