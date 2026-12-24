@@ -69,6 +69,38 @@ def test_wave_number_refuses_invalid_period(bad):
     with pytest.raises(ValueError):
         finite_depth_wave_number(bad, 1000.0, 9.80665)
 
+@pytest.mark.parametrize(
+    ("period", "depth", "gravity", "term"),
+    [
+        (1e-160, 10.0, 9.80665, "omega^2 ="),  # omega^2 overflows (was OverflowError)
+        (1e200, 10.0, 9.80665, "omega^2 ="),  # omega^2 underflows to 0 (was k = 0.0)
+        (1.0, 10.0, 1e-307, "omega^2 / g"),  # omega^2 / g overflows (was a brentq message)
+        (1e154, 10.0, 1e10, "omega^2 / g"),  # omega^2 / g below the smallest normal float
+        (1.0, 1e308, 9.80665, "omega^2 h / g"),  # omega^2 h / g overflows
+        (1e150, 1e-160, 9.80665, "omega^2 h / g"),  # omega^2 h / g underflows
+        (np.float64(1e-160), np.int32(10), np.float32(9.80665), "omega^2 ="),  # NumPy scalars
+    ],
+)
+def test_wave_number_refuses_out_of_range_dispersion_terms_6392(period, depth, gravity, term):
+    """Issue 6392: a term of the dispersion relation outside the float range raises ValueError."""
+    from digitalmodel.hydrodynamics.capytaine.screening import finite_depth_wave_number
+    with pytest.raises(ValueError, match=term.replace("^", r"\^")):
+        finite_depth_wave_number(period, depth, gravity)
+
+
+@pytest.mark.parametrize(
+    ("period", "depth", "gravity"),
+    [(1e-150, 10.0, 9.80665), (1e150, 10.0, 9.80665), (1e100, 1e-100, 9.80665), (1.0, 1e300, 9.80665)],
+)
+def test_wave_number_in_range_extremes_still_solve_6392(period, depth, gravity):
+    """Inputs whose terms stay in range keep a residual within 1e-12 of omega squared."""
+    from digitalmodel.hydrodynamics.capytaine.screening import finite_depth_wave_number
+    omega = 2.0 * np.pi / period
+    k = finite_depth_wave_number(period, depth, gravity)
+    assert np.isfinite(k) and k > 0.0
+    assert abs(gravity * k * np.tanh(k * depth) - omega * omega) <= 1e-12 * omega * omega
+
+
 def test_natural_period_matches_constant_added_mass_hand_example():
     """Mass one plus added mass three gives four pi for unit restoring stiffness."""
     from digitalmodel.hydrodynamics.capytaine.screening import natural_period
