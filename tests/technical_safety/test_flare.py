@@ -58,7 +58,7 @@ def test_each_location_checked_against_its_limit():
 
 
 def test_exactly_at_limit_passes():
-    # D at which q = 1.9: sqrt(2e4 / (4 pi 1.9)) = 28.9422 m
+    # D at which q = 1.9: sqrt(2e4 / (4 pi 1.9)) = 28.9423 m
     d = math.sqrt(2.0e4 / (4.0 * math.pi * 1.9))
     (result,) = screen_flare_radiation(
         source(), (RadiationLocation("edge", d, HELIDECK),), criteria()
@@ -158,3 +158,36 @@ def test_historical_criteria_require_opt_in():
     )
     assert result.limit.value == 1.9
     assert result.limit.unit == "kW/m2"
+
+
+def test_extreme_distances_give_a_result_not_a_crash():
+    # D**2 underflows to 0 below about 1.5e-162 m and overflows above about
+    # 1.34e154 m; dividing by D twice avoids both. 2e4 / (4 pi) = 1591.549 kW.
+    near = point_source_flux_kw_m2(source(), 1.0e-170)
+    assert near == math.inf
+    (result,) = screen_flare_radiation(
+        source(), (RadiationLocation("at tip", 1.0e-170, HELIDECK),), criteria()
+    )
+    assert not result.within_limit
+    far = point_source_flux_kw_m2(source(), 1.0e160)
+    assert 0.0 < far < 1.0e-300
+    assert far == pytest.approx(2.0e4 / (4.0 * math.pi) * 1.0e-320, rel=1e-3)
+
+
+def test_numpy_integer_distance_accepted():
+    for d in (np.int32(50), np.int64(50), np.float32(50.0)):
+        assert point_source_flux_kw_m2(source(), d) == pytest.approx(0.636620, rel=1e-6)
+
+
+def test_none_source_or_criteria_raise_type_error():
+    loc = (RadiationLocation("deck", 50.0, HELIDECK),)
+    with pytest.raises(TypeError, match="FlareSource"):
+        point_source_flux_kw_m2(None, 50.0)
+    with pytest.raises(TypeError, match="EditionCriteria"):
+        screen_flare_radiation(source(), loc, None)
+
+
+def test_array_limit_key_refused_at_construction():
+    with pytest.raises(ValueError, match="limit_key"):
+        RadiationLocation("deck", 50.0, np.array([HELIDECK]))
+    assert RadiationLocation("deck", 50.0, np.str_(HELIDECK)).limit_key == HELIDECK

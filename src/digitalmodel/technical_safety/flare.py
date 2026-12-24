@@ -62,8 +62,9 @@ class RadiationLocation:
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("location name must be a non-empty string")
-        if self.limit_key not in RADIATION_LIMIT_KEYS:
+        if not isinstance(self.limit_key, str) or self.limit_key not in RADIATION_LIMIT_KEYS:
             raise ValueError(f"limit_key must be one of {RADIATION_LIMIT_KEYS}")
+        object.__setattr__(self, "limit_key", str(self.limit_key))
         object.__setattr__(self, "distance_m", validate.positive("distance_m", self.distance_m))
 
 
@@ -86,13 +87,13 @@ class RadiationResult:
 
 def point_source_flux_kw_m2(source: FlareSource, distance_m: float) -> float:
     """q [kW/m2] = tau F Q / (4 pi D^2)."""
+    if not isinstance(source, FlareSource):
+        raise TypeError("source must be a FlareSource")
     distance = validate.positive("distance_m", distance_m)
-    return (
-        source.transmissivity
-        * source.radiant_fraction
-        * source.heat_release_kw
-        / (4.0 * math.pi * distance**2)
-    )
+    # Divide by D twice, not by D**2: D**2 underflows to 0 or overflows for
+    # extreme D, while this form gives inf (fails) or a tiny flux instead.
+    power = source.transmissivity * source.radiant_fraction * source.heat_release_kw
+    return power / (4.0 * math.pi) / distance / distance
 
 
 def screen_flare_radiation(
@@ -108,6 +109,8 @@ def screen_flare_radiation(
         raise ValueError("at least one location is required")
     if not isinstance(source, FlareSource):
         raise TypeError("source must be a FlareSource")
+    if not isinstance(criteria, EditionCriteria):
+        raise TypeError("criteria must be EditionCriteria")
     results = []
     for location in locations:
         if not isinstance(location, RadiationLocation):
