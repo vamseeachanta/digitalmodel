@@ -158,3 +158,74 @@ def test_bad_stopper_inputs_refused(bad):
     kw = {"horizontal_x_n": 1.0, "horizontal_y_n": 1.0, "cog_xy_m": (0, 0), "stoppers_m": STOPS}
     with pytest.raises((TypeError, ValueError)):
         stopper_loads(**{**kw, **bad})
+
+
+# Step 3: lashing load sharing. Lashings (x_a, y_a, z_a, x_d, y_d, z_d) run
+# from the cargo point a to the deck point d; hand values from plan statics,
+# tension T_i along the unit vector e_i, vertical press -T_i e_z.
+from digitalmodel.marine_ops.installation.seafastening import lashing_loads  # noqa: E402
+
+LASH = [(5, 2, 3, 2, 2, 0), (5, -2, 3, 2, -2, 0), (-5, 2, 3, -2, 2, 0), (-5, -2, 3, -2, -2, 0),
+        (2, 3, 3, 2, 0, 0), (-2, -3, 3, -2, 0, 0)]
+
+
+def test_lashings_at_45_degrees_hand_values():
+    # F_x = 2e5 at the centre: the two lashings pulling -x take 1e5 each in
+    # plan, so T = 1e5 * sqrt(2) and each presses the cargo down by 1e5.
+    r = lashing_loads(2e5, 0.0, (0.0, 0.0), LASH)
+    t = 1e5 * np.sqrt(2.0)
+    np.testing.assert_allclose(r.tensions_n, [t, t, 0, 0, 0, 0], atol=1e-6)
+    np.testing.assert_allclose(r.vertical_down_n, [1e5, 1e5, 0, 0, 0, 0], atol=1e-6)
+    assert r.total_vertical_down_n == pytest.approx(2e5)
+    np.testing.assert_allclose(r.forces_on_cargo_n[0], [-1e5, 0.0, -1e5], atol=1e-6)
+    assert "tension only" in r.assumption
+
+
+def test_lashings_of_different_slope_statically_determinate():
+    # F_x = -1e5 at the origin; A at y = 2 with e = (0.8, 0, -0.6), B at y = -2
+    # with e = (0.6, 0, -0.8). Plan: 0.8 T_A + 0.6 T_B = 1e5 and moments
+    # -1.6 T_A + 1.2 T_B = 0, so T_A = 62500, T_B = 83333.3; press
+    # 0.6 * 62500 + 0.8 * 83333.3 = 104166.7.
+    lash = [(-5, 2, 3, -1, 2, 0), (-5, -2, 4, -2, -2, 0)]
+    r = lashing_loads(-1e5, 0.0, (0.0, 0.0), lash, stiffness_n_m=[3e7, 1e7])
+    np.testing.assert_allclose(r.tensions_n, [62_500.0, 250_000.0 / 3.0], rtol=1e-9)
+    assert r.total_vertical_down_n == pytest.approx(312_500.0 / 3.0, rel=1e-9)
+
+
+def test_lashing_equilibrium_redundant_set():
+    lash = np.array(LASH, dtype=float)
+    fx, fy, g = 0.9e5, -1.3e5, np.array([0.5, -0.4])
+    r = lashing_loads(fx, fy, g, lash, stiffness_n_m=[1e7, 2e7, 1e7, 3e7, 1e7, 2e7])
+    assert (r.tensions_n >= 0).all()
+    f = r.forces_on_cargo_n
+    np.testing.assert_allclose(f[:, :2].sum(axis=0), [-fx, -fy], atol=1e-3)
+    assert np.cross(lash[:, :2], f[:, :2]).sum() == pytest.approx(-(g[0] * fy - g[1] * fx), abs=1e-3)
+    assert r.total_vertical_down_n == pytest.approx(-f[:, 2].sum())
+
+
+def test_vertical_lashings_cannot_hold_horizontal_load():
+    with pytest.raises(ValueError, match="cannot hold"):
+        lashing_loads(1e5, 0.0, (0.0, 0.0), [(1, 1, 3, 1, 1, 0), (-1, -1, 3, -1, -1, 0)])
+
+
+def test_lashing_numpy_integer_inputs():
+    r = lashing_loads(np.int32(200), np.int64(0), np.array([0, 0], dtype=np.int32),
+                      np.array(LASH, dtype=np.int32), np.ones(6, dtype=np.int32))
+    np.testing.assert_allclose(r.tensions_n[:2], [100.0 * np.sqrt(2.0)] * 2)
+
+
+@pytest.mark.parametrize("bad", [
+    {"horizontal_x_n": np.nan}, {"horizontal_y_n": True}, {"horizontal_x_n": None},
+    {"horizontal_y_n": 1j}, {"horizontal_x_n": "1"}, {"horizontal_x_n": np.datetime64("2026-01-01")},
+    {"cog_xy_m": (0.0, np.nan)}, {"cog_xy_m": (0.0,)}, {"cog_xy_m": (0, None)},
+    {"cog_xy_m": np.ma.masked_array([0, 0], mask=[0, 1])},
+    {"lashings_m": [r[:5] for r in LASH]}, {"lashings_m": [(1, 1, 1, 1, 1, 1)] + LASH},
+    {"lashings_m": [(5, 2, np.bool_(True), 2, 2, 0)] + LASH}, {"lashings_m": []},
+    {"lashings_m": [(5, 2, 3, 2, 2, np.nan)] + LASH},
+    {"stiffness_n_m": [1.0] * 5}, {"stiffness_n_m": [0.0] + [1.0] * 5},
+    {"stiffness_n_m": [np.inf] + [1.0] * 5}, {"stiffness_n_m": [None] + [1.0] * 5},
+])
+def test_bad_lashing_inputs_refused(bad):
+    kw = {"horizontal_x_n": 1.0, "horizontal_y_n": 1.0, "cog_xy_m": (0, 0), "lashings_m": LASH}
+    with pytest.raises((TypeError, ValueError)):
+        lashing_loads(**{**kw, **bad})
