@@ -180,6 +180,11 @@ class LinePipe:
     schedule: Optional[str] = None
 
     def __post_init__(self) -> None:
+        # NaN fails every comparison below, so refuse non-finite values first.
+        for name in ("od_in", "wt_in"):
+            if not math.isfinite(getattr(self, name)):
+                raise ValueError(
+                    f"{name} must be finite, got {getattr(self, name)}")
         if self.od_in <= 0.0:
             raise ValueError(f"od_in must be > 0, got {self.od_in}")
         if self.wt_in <= 0.0:

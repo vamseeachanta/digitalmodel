@@ -37,7 +37,8 @@ def test_lookup_is_exact_for_a_multilinear_function():
     t = sweep(plane, {"x": [0.0, 0.5, 1.0], "y": [0.0, 1.0]}, refine=False)
     r = lookup(t, {"x": 0.3, "y": 0.4})
     assert r.values["z"] == pytest.approx(2.0 * 0.3 + 3.0 * 0.4)
-    assert r.trusted
+    # The unlisted bool output "pass" is a flag and flips inside this cell.
+    assert r.flag_boundary == ["pass"] and not r.trusted
 
 
 def test_lookup_flags_points_outside_the_grid_and_clamps():
