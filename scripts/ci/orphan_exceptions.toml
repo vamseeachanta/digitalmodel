@@ -343,6 +343,7 @@ paths = [
     "tests/workflow_api/test_failure_retention.py",
     "tests/workflow_api/test_result_descriptors.py",
     "tests/workflow_api/test_run_workflow_buckling.py",
+    "tests/workflow_api/test_run_workflow_carded.py",
     "tests/workflow_api/test_run_workflow_ffs.py",
     "tests/workflow_api/test_run_workflow_mooring_mbl.py",
     "tests/workflow_api/test_run_workflow_viv_screening.py",
