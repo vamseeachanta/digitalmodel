@@ -9,6 +9,8 @@ References:
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 from dataclasses import dataclass, field
 from enum import Enum
@@ -221,7 +223,9 @@ class InstallationCriteria:
     max_tilt_deg : float
         Maximum allowable structure tilt during lowering [deg].
     alpha_operational : float
-        DNV-ST-N001 operational contingency factor (typically 1.0–1.5).
+        DNV-ST-N001 alpha factor, in (0, 1]. The forecast Hs limit is
+        alpha x the operational Hs limit, so alpha never raises the limit.
+        A value above 1 or at most 0 raises ``ValueError``.
     """
 
     max_crane_tip_heave_m: float = 2.0
@@ -229,6 +233,16 @@ class InstallationCriteria:
     max_hook_load_factor: float = 1.3
     max_tilt_deg: float = 3.0
     alpha_operational: float = 1.0
+
+    def __post_init__(self) -> None:
+        # Values of 1.0-1.5 were once documented here, and 1.5 raised a
+        # 1.70 m Hs limit to 2.55 m. The DNV-ST-N001 alpha factor is at most
+        # 1 and reduces the limit, as in marine_ops.batch_envelope (#6249).
+        alpha = self.alpha_operational
+        if not (math.isfinite(alpha) and 0.0 < alpha <= 1.0):
+            raise ValueError(
+                f"alpha_operational must be in (0, 1], got {alpha!r}"
+            )
 
 
 class OperabilityResult(NamedTuple):
