@@ -1,0 +1,1 @@
+- de Waard-Milliams CO2 input now refuses a NaN, infinite or at-or-below absolute zero temperature with a validation error (#6052).
