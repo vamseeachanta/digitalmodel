@@ -13,6 +13,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 3 | 2026-12-19 | Update the line numbers of the files that import the shared limit comparison. The definitions and their relations are unchanged. |
 | 4 | 2026-12-20 | Add `_checks.py` (shared input checks for the #5364 input sweep, PRO-59) and update the line numbers of `arps.py`, which now calls it. |
 | 5 | 2026-12-23 | Add `dp_asog.py` (ASOG limit status, #3832) and `dp_capability.py` (DP capability polar by linear programming, #3929), which PR #5786 added without inventory rows. |
+| 6 | 2026-12-24 | Update the line numbers of three `operation_envelope.py` helpers after the `plot_envelopes()` selection checks (#2768). The definitions and their relations are unchanged. |
 
 ## Evidence and search scope
 
@@ -167,9 +168,9 @@ is checked against the source AST, including nested local functions and classes.
 | `operation_envelope.py` | `_evaluate_point` | 304 | vessel spectral envelope | helper | not mapped |
 | `operation_envelope.py` | `envelope_for_operations` | 326 | operation selection and aggregation | wrapper | not mapped |
 | `operation_envelope.py` | `plot_envelopes` | 355 | envelope presentation | helper | not mapped |
-| `operation_envelope.py` | `_component_for` | 400 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_rao_by_heading` | 404 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_significant_response` | 418 | vessel spectral envelope | wrapper | wave-spectra / independent |
+| `operation_envelope.py` | `_component_for` | 406 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_rao_by_heading` | 410 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_significant_response` | 424 | vessel spectral envelope | wrapper | wave-spectra / independent |
 | `preload_sequence.py` | `_decimal_input` | 29 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `PreloadCriteria.validate` | 84 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `_validate_history` | 135 | preload history screening | helper | not mapped |

@@ -128,6 +128,7 @@ class PlateBucklingAnalyzer:
         Returns:
             Critical buckling stress
         """
+        _v.finite("sigma_e", sigma_e)  # #6291: NaN returned NaN
         return johnson_ostenfeld(sigma_e, self.fy)
 
     def johnson_ostenfeld_shear(
@@ -280,6 +281,7 @@ class ColumnBucklingAnalyzer:
                 f"buckling_curve must be one of {', '.join(alpha_dict)}, got {buckling_curve!r}"
             )
         alpha = alpha_dict[buckling_curve]
+        _v.finite("lambda_bar", lambda_bar)  # #6291: NaN returned NaN
 
         # Calculate reduction factor
         phi = 0.5 * (1 + alpha * (lambda_bar - 0.2) + lambda_bar**2)

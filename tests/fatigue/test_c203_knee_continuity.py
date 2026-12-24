@@ -95,7 +95,6 @@ def test_numpy_integer_and_nan_inputs():
     assert np.array_equal(rec.cycles(ints), rec.cycles(ints.astype(float)))
     assert rec.cycles(np.int32(41)) == rec.cycles(41.0)
     assert isinstance(rec.cycles(np.int64(41)), float)
-    # A NaN entry leaves its neighbours as they are; what it returns itself is
-    # the existing rule for non-positive input and is not changed here.
-    mixed = rec.cycles(np.array([20.0, math.nan, 100.0]))
-    assert mixed[0] == rec.cycles(20.0) and mixed[2] == rec.cycles(100.0)
+    # NaN is refused since #6489 (bef1028163), on the continuous path too.
+    with pytest.raises(ValueError):
+        rec.cycles(np.array([20.0, math.nan, 100.0]))
