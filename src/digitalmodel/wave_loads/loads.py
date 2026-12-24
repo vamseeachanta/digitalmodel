@@ -28,7 +28,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from digitalmodel.current_loads.profiles import CurrentProfile
-from digitalmodel.wave_loads.theory import AiryWave, StreamFunctionWave
+from digitalmodel.wave_loads.theory import AiryWave, StreamFunctionWave, _positive, _real
 
 RHO_SEAWATER = 1025.0
 
@@ -97,16 +97,23 @@ def morison_member_load(wave: AiryWave | StreamFunctionWave, diameter: float, cd
     signed external actions added at every phase before extracting absolute
     maxima. They do not alter the wave/current kinematics. Defaults preserve
     hydrodynamic-only results. Shear and moment maxima may occur separately.
+
+    Numeric inputs are ``int``, ``float`` or NumPy integer/floating scalars;
+    ``diameter``, ``rho`` and ``kinematics_factor`` are > 0, ``cd``, ``cm``
+    and ``blockage`` are >= 0, ``accel_scale`` and the steady actions are any
+    finite value. Booleans, ``None``, text, NaN and infinity raise
+    ``ValueError``.
     """
     # Signed external actions, e.g. steady wind, enter before peak extraction.
-    for value in (steady_force, steady_moment):
-        if not math.isfinite(value):
-            raise ValueError("steady actions must be finite")
-    for v, n in ((diameter, "diameter"), (rho, "rho"), (kinematics_factor, "kinematics_factor")):
-        if not (math.isfinite(v) and v > 0):
-            raise ValueError(f"{n} must be finite and > 0")
+    steady_force = _real(steady_force, "steady_force")
+    steady_moment = _real(steady_moment, "steady_moment")
+    accel_scale = _real(accel_scale, "accel_scale")
+    diameter = _positive(diameter, "diameter")
+    rho = _positive(rho, "rho")
+    kinematics_factor = _positive(kinematics_factor, "kinematics_factor")
+    cd, cm, blockage = (_real(cd, "cd"), _real(cm, "cm"), _real(blockage, "blockage"))
     for v, n in ((cd, "cd"), (cm, "cm"), (blockage, "blockage")):
-        if not (math.isfinite(v) and v >= 0):
+        if v < 0:
             raise ValueError(f"{n} must be finite and >= 0")
     d = wave.depth
     cur = _current_lookup(current, d)

@@ -14,11 +14,12 @@ References:
 """
 
 import math
+import numbers
 from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.common._screening import require_non_negative, require_positive
 from digitalmodel.common.limits import display_round, within_limit
@@ -353,6 +354,17 @@ class SlingConfig(BaseModel):
         None, description="Independent SKL assessment basis; required outside clause scope",
     )
 
+    @field_validator(
+        "num_slings", "sling_angle_deg", "sling_mbl_kN", "safety_factor", "skew_load_factor",
+        "most_loaded_share", "tilt_factor", "portable_unit_mgw_t", mode="before",
+    )
+    @classmethod
+    def _refuse_boolean(cls, value: object) -> object:
+        # Lax pydantic reads True and numpy.bool_ as 1; refuse them (#6350).
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"a boolean is not a number, got {value!r}")
+        return value
+
     @property
     def effective_skew_load_factor(self) -> float:
         """Governing factor; preserve None in serialized input for provenance."""
@@ -471,8 +483,11 @@ class SlingConfig(BaseModel):
         so hook_load_kN is the static hook load; a load that includes dynamics
         gives a stricter check. static_sling_load_kN = W_hook * PL / sin(theta)
         leaves out SKL and tilt. Below-minimum inputs cannot pass.
+        hook_load_kN is a finite real number of zero or more; booleans, None
+        and text are refused, NumPy numbers are accepted.
         """
-        if not math.isfinite(hook_load_kN) or hook_load_kN < 0:
+        if isinstance(hook_load_kN, bool) or not isinstance(hook_load_kN, numbers.Real) \
+                or not math.isfinite(hook_load_kN) or hook_load_kN < 0:
             raise ValueError("hook_load_kN must be finite and non-negative")
         self._select_skew_default()
         self._check_safety_factor()
