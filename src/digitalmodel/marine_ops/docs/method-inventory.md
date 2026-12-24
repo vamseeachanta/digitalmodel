@@ -18,6 +18,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 8 | 2026-12-24 | Add `dp_capability_table.py` (table and CSV export of the DP capability polar, #3929). |
 | 9 | 2026-12-24 | Add `dp_environment_loads.py` (environment loads per heading from coefficient tables for the DP capability polar, #3929). |
 | 10 | 2026-12-24 | Add `dp_capability_number.py` (DP capability numbers on a caller's environment table, intact and worst-case failure, #3832). |
+| 11 | 2026-12-24 | Add `dp_capability_plot.py` (polar plot of the DP capability polar, #3929). |
 
 ## Evidence and search scope
 
@@ -76,6 +77,7 @@ source comparison. Formal registration of missing families remains open.
 | `dp_asog.py` | 4 |
 | `dp_capability.py` | 9 |
 | `dp_capability_number.py` | 8 |
+| `dp_capability_plot.py` | 2 |
 | `dp_capability_table.py` | 3 |
 | `dp_environment_loads.py` | 5 |
 | `envelope_numerics.py` | 8 |
@@ -90,7 +92,7 @@ source comparison. Formal registration of missing families remains open.
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 21 direct files and 139 explicit definitions.
+Total: 22 direct files and 141 explicit definitions.
 
 ## Direct definitions
 
@@ -142,6 +144,8 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_capability_number.py` | `capability_numbers` | 97 | DP capability number | wrapper | not mapped |
 | `dp_capability_number.py` | `worst_case_capability_numbers` | 114 | DP capability number | wrapper | not mapped |
 | `dp_capability_number.py` | `_rank` | 145 | DP capability number | helper | not mapped |
+| `dp_capability_plot.py` | `polar_curves` | 36 | DP capability polar | independent | not mapped |
+| `dp_capability_plot.py` | `plot_capability_polar` | 73 | DP capability polar | wrapper | not mapped |
 | `dp_capability_table.py` | `_ratio` | 38 | DP capability polar | helper | not mapped |
 | `dp_capability_table.py` | `polar_rows` | 47 | DP capability polar | independent | not mapped |
 | `dp_capability_table.py` | `write_polar_csv` | 97 | DP capability polar | wrapper | not mapped |
