@@ -176,6 +176,38 @@ def test_g0_control_stale_reason_is_rejected():
         check_dispositions(pack, records)
 
 
+def check_resolution_citations(pack):
+    # A citation without @revision resolves at the pack's Code revision pin,
+    # which predates every "Resolved on main" fix. Such a citation must be
+    # followed in its row by the main revision that holds the fixed lines.
+    for key, text in re.findall(r"^\| (S\d{3}) \| (.+)$", pack, flags=re.MULTILINE):
+        symptom = text.split(" | ")[0]
+        found = re.search(r"[Rr]esolved on main", symptom)
+        if not found:
+            continue
+        tail = symptom[found.start():]
+        for match in CITATION.finditer(tail):
+            if "@" in match.group(1):
+                continue
+            assert re.search(r"\(main [0-9a-f]{7,40}\)", tail[match.end():]), (
+                f"resolution citation without main revision: {key}")
+
+
+def test_resolution_citations_name_main_revision():
+    check_resolution_citations(PACK.read_text(encoding="utf-8"))
+
+
+def test_resolution_citation_without_revision_is_rejected():
+    pack = PACK.read_text(encoding="utf-8")
+    broken = pack.replace(
+        "the JSON results (test_zero_length_edge_aspect_ratio_unbounded).",
+        "the JSON results. [src/digitalmodel/solvers/orcawave/diffraction/scripts/"
+        "validate_geometry.py:L306-L317]")
+    assert broken != pack
+    with pytest.raises(AssertionError, match="without main revision: S083"):
+        check_resolution_citations(broken)
+
+
 @pytest.mark.parametrize("workflow,job", [
     ("quality-gates-by-domain.yml", "domain-tests"),
     ("full-matrix-sweep.yml", "sweep-tests"),
