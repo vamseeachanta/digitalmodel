@@ -25,6 +25,7 @@ class FatigueDamageResult:
     cycles: float
     stress_range_rms: float
     standard: str = "DNV-RP-C203"
+    clause: str = "October 2011, App. D, Eq. (D.13-6), one sea state"
 
 
 def spectral_moment(freqs: list, spectrum: list, n: int = 0) -> float:
@@ -133,7 +134,10 @@ def narrow_band_damage(
     sn_log_a: float,
     sn_m: float,
 ) -> FatigueDamageResult:
-    """Narrow-band fatigue damage per DNV-RP-C203 Section 4.3.
+    """Narrow-band fatigue damage, DNV-RP-C203 (October 2011) App. D, Eq. (D.13-6).
+
+    The equation is applied to one sea state and one heading (r_ij = 1);
+    nu_0 * T_d is the cycle count N below (#4275 item 35).
 
     Uses Rayleigh distribution of stress ranges for a Gaussian
     narrow-band process.

@@ -5,6 +5,7 @@
 issue = 2083
 reason = "The subsea row in tests/DOMAINS.md owns these files. The tests-subsea command omits them. Enrollment was deferred in the review of PR #2622."
 paths = [
+    "tests/riser_database/test_agent_pack_evidence_2742.py",
     "tests/riser_database/test_capacity_basis.py",
     "tests/riser_database/test_checkout_eol.py",
     "tests/riser_database/test_citations.py",
@@ -82,6 +83,7 @@ paths = [
     "tests/floating_wind/test_fowt_iea15_results.py",
     "tests/floating_wind/test_fowt_oc4.py",
     "tests/floating_wind/test_fowt_static_checks.py",
+    "tests/floating_wind/test_openfast_decay.py",
     "tests/floating_wind/test_openfast_runner.py",
     "tests/floating_wind/test_qualification.py",
     "tests/floating_wind/test_reliability.py",
@@ -207,6 +209,7 @@ paths = [
     "tests/pipelay/test_moment_curvature.py",
     "tests/pipelay/test_pack_gates.py",
     "tests/pipelay/test_pipelay_workflow.py",
+    "tests/pipelay/test_ramberg_osgood.py",
     "tests/pipelay/test_reeling_cycle.py",
     "tests/pipelay/test_reeling_stages.py",
     "tests/pipelay/test_review_clearance_index.py",
@@ -268,6 +271,7 @@ paths = [
     "tests/technical_safety/test_criteria.py",
     "tests/technical_safety/test_documented_example.py",
     "tests/technical_safety/test_fire_heat_load.py",
+    "tests/technical_safety/test_impact_absorption.py",
     "tests/technical_safety/test_move_off.py",
     "tests/test_engine_embed_root.py",
     "tests/test_engine_mock_isolation.py",
