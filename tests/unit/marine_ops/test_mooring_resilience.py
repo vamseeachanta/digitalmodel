@@ -6,6 +6,7 @@ test runner, so they never turn a green CI domain red on an environment quirk.
 """
 
 import math
+from pathlib import Path
 
 import pytest
 
@@ -187,6 +188,32 @@ def test_safety_factor_citations_resolve_and_match_factors(tmp_path):
     assert cites["foundation"].citation.code_id == "DNV-OS-E301"
 
 
+def test_anchor_factor_locator_is_sec4_and_value_marked_assumed(tmp_path):
+    """#6067: anchors sit in Ch.2 Sec.4 (Sec.2 is line tension); 1.5 is unconfirmed."""
+    from digitalmodel.citations.registry import get_anchor_safety_factor
+    cv = get_anchor_safety_factor(repo_root=_write_e301_fixture(tmp_path))
+    assert cv.value == 1.5 and type(cv.value) is float
+    section = cv.citation.section
+    assert "Section 2" not in section and "Sec.2" not in section
+    assert "assumption" in section and "suction" in section
+    assert "assumption" in cv.citation.note
+
+
+def test_anchor_factor_edition_and_locator_agree(tmp_path):
+    """The emitted edition carries no locator read from another edition.
+
+    The citation is July 2021; that clause was not read, so the section says so
+    first, and the October 2010 locator appears only labelled as 2010.
+    """
+    from digitalmodel.citations.registry import get_anchor_safety_factor
+    cv = get_anchor_safety_factor(repo_root=_write_e301_fixture(tmp_path))
+    revision, section = cv.citation.revision, cv.citation.section
+    assert revision == "2021-07"
+    assert section.startswith("July 2021 clause and factor unverified"), section
+    assert section.count("Ch.2 Sec.4") == section.count("Oct 2010 edition: Ch.2 Sec.4") == 1
+    assert "unverified" in cv.citation.note
+
+
 def test_safety_factor_citations_degrade_gracefully(tmp_path):
     import digitalmodel.mooring_resilience.screening as mod
     from digitalmodel.mooring_resilience import safety_factor_citations
@@ -195,3 +222,47 @@ def test_safety_factor_citations_degrade_gracefully(tmp_path):
     (empty / "wikis").mkdir(parents=True)  # valid clone, no E301 page
     with pytest.warns(RuntimeWarning):
         assert safety_factor_citations(repo_root=empty) == {}
+
+
+# --- fail-closed inputs (c124 audit) -----------------------------------------
+
+@pytest.mark.parametrize("mbl", [-15000.0, 0.0, math.nan, math.inf, True, None])
+def test_invalid_mbl_is_refused_not_green(mbl):
+    cfg = MooringConfig(12, mbl, 22600, 5.0, 20.0, 60.0, 1000.0)
+    with pytest.raises((ValueError, TypeError)):
+        assess(cfg, Metocean(3.0, 11.0))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("fos_intact", 0.0), ("fos_damaged", math.nan), ("fos_foundation", 0.5),
+    ("redistribution", -1.3), ("redistribution", 0.9),
+    ("dyn_tension_per_Hs_kN", -45.0), ("sn_a_D", -6.0e10), ("sn_a_D", math.nan),
+    ("sn_m", 0.0), ("design_life_years", math.nan), ("fos_intact", True),
+])
+def test_invalid_factor_is_refused_not_green(field, value):
+    with pytest.raises((ValueError, TypeError)):
+        assess(BASE, Metocean(3.0, 11.0), ResilienceFactors(**{field: value}))
+
+
+def _example_dir():
+    return Path(__file__).resolve().parents[3] / "examples" / "marine_ops" / "mooring_resilience"
+
+
+def test_example_foundation_factor_labelled_assumed():
+    """The example README and its generator call 1.5 assumed, not DNV-sourced."""
+    for name in ("README.md", "run_resilience_curves.py"):
+        text = (_example_dir() / name).read_text(encoding="utf-8")
+        row = next(line for line in text.splitlines() if line.startswith("| Foundation"))
+        assert "assumed" in row and "DNV" not in row, (name, row)
+
+
+def test_onepager_line_factors_match_screen_defaults():
+    """The one-pager advertises the factors the linked example actually uses."""
+    from scripts.capabilities.build_onepagers import SPECS
+    spec = next(s for s in SPECS if s["id"] == "mooring-resilience")
+    f = ResilienceFactors()
+    text = " ".join([spec["std"], *spec["bullets"]])
+    assert "2SK" not in text and "1.67" not in text and "1.25" not in text
+    assert f"{f.fos_intact:.2f}" in text and f"{f.fos_damaged:.2f}" in text
+    assert "ABS" in text and "quasi-static" in text
+    assert "assumed" in spec["bullets"][1]

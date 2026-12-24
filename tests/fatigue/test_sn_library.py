@@ -1,6 +1,8 @@
 """Tests for sn_library — 221 S-N curves from 17 international standards."""
 
 import math
+
+import numpy as np
 import pytest
 
 from digitalmodel.fatigue.sn_library import (
@@ -17,9 +19,9 @@ from digitalmodel.fatigue.sn_library import (
 class TestSNLibraryCatalog:
     """Test the catalogue and registry functions."""
 
-    def test_total_curve_count_is_222(self):
-        """The library must expose exactly 222 S-N curves (API WJ, #4265)."""
-        assert curve_count() == 222
+    def test_total_curve_count_is_224(self):
+        """The library must expose exactly 224 S-N curves (API WJ #4265, X and X' #6021)."""
+        assert curve_count() == 224
 
     def test_17_standards_present(self):
         """All 17 international standards must be represented."""
@@ -106,7 +108,48 @@ class TestSNLibraryCycleCalculation:
     def test_summary_table_is_list_of_dicts(self):
         """summary_table() returns a list of dicts with expected keys."""
         table = summary_table()
-        assert len(table) == 222
+        assert len(table) == 224
         assert "curve_id" in table[0]
         assert "m1" in table[0]
         assert "log_a1" in table[0]
+
+
+_BAD_STRESS = [
+    float("nan"),
+    np.float32("nan"),
+    [100.0, float("nan")],
+    np.full(3, np.nan),
+    None,
+    [100.0, None],
+    True,
+    np.bool_(False),
+    "100",
+    "abc",
+]
+
+
+class TestStressRangeDomain:
+    """#6489: NaN or non-numeric stress must be refused, not read as infinite life."""
+
+    @pytest.mark.parametrize("bad", _BAD_STRESS)
+    def test_record_cycles_refuses(self, bad):
+        curve = get_library_curve("DNV-RP-C203:F:air")
+        with pytest.raises((TypeError, ValueError), match="stress_range"):
+            curve.cycles(bad)
+
+    @pytest.mark.parametrize("bad", _BAD_STRESS)
+    def test_calculate_endurance_refuses(self, bad):
+        from digitalmodel.fatigue.sn_library_api import calculate_endurance, get_curve
+
+        with pytest.raises((TypeError, ValueError), match="stress_range"):
+            calculate_endurance(get_curve("DNV-RP-C203:F:air"), bad)
+
+    @pytest.mark.parametrize("value", [np.int32(100), np.int64(100), np.float32(100.0), 100])
+    def test_numpy_and_int_scalars_match_float(self, value):
+        curve = get_library_curve("DNV-RP-C203:F:air")
+        assert curve.cycles(value) == pytest.approx(curve.cycles(100.0), rel=1e-12)
+
+    def test_non_positive_stress_keeps_infinite_life(self):
+        curve = get_library_curve("DNV-RP-C203:F:air")
+        n = curve.cycles(np.array([0.0, -5.0], dtype=np.float64))
+        assert np.all(np.isinf(n))

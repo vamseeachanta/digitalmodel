@@ -204,6 +204,33 @@ the returned config (`demand`, `concentrate_result`,
 `proportioner_result`, `hydraulics_result`). Feeds the standard report
 pack (`report_pack`).
 
+## Fire-water pump redundancy screen
+
+`digitalmodel.foam_system.pump_redundancy.screen_pump_redundancy` checks
+whether the fire-water supply has at least `N` mutually independent pump
+systems, each able on its own to deliver a fraction `f` of the design demand
+at the required head (#3821 job 6). A system counts when
+`f * Q_demand <= Q_i` and `H_demand <= H_i`, with `Q_i` read from the pump
+curve or test record at the required head and cited. Two systems are
+independent when every declared common-mode category (for example `power`,
+`driver`, `fire_area`, `suction`) differs; every system shall declare the
+same categories, and a missing category is refused rather than read as
+independence. The result reports the largest pairwise-independent qualifying
+set, the shortfall against `N`, the flow margin of each system and every pair
+of qualifying systems that share a common mode.
+
+`N` and `f` come from an edition-keyed, cited criteria file
+(`foam_system/data/fire_water_pump_criteria.yml`). The bundled entry
+`s_dp_001_1996_rev2` (two independent 100 % systems, NORSOK S-DP-001 Rev. 2,
+1996, clause 11.5) is the value supplied in issue #3821; it is superseded,
+has not been verified against a primary copy, and is refused unless
+`allow_test_criteria=True`. Design work supplies `status: project` criteria
+with their own citation.
+
+Not calculated: physical separation and fire rating of pump rooms, start
+logic, diesel fuel endurance, ring-main sectioning and the parallel
+operation of several pumps inside one system.
+
 ## Gaps / follow-ups
 
 - Looped/gridded network balancing (Hardy Cross or solver-based) — out of

@@ -158,16 +158,24 @@ def _blocks(text: str, base: Path, tips: dict[str, str], widgets: dict[str, str]
                 i += 1
             out.append(_table(lines[start:i], tips, _caption_id(lines, i, "Table"), stack))
         elif marker := re.match(r"(- |\d+\. )", line):
+            # Each item is [text, sub-items]; an indented "- " line opens a sub-item of the item above.
             ordered, items = marker[1] != "- ", []
             while i < len(lines) and lines[i].strip() and not lines[i].startswith("<!--"):
                 item = re.match(r"(- |\d+\. )(.*)", lines[i])
+                sub = re.match(r" {2,}- (.*)", lines[i])
                 if item:
-                    items.append(item[2])
+                    items.append([item[2], []])
+                elif sub:
+                    items[-1][1].append(sub[1])
+                elif items[-1][1]:
+                    items[-1][1][-1] += " " + lines[i].strip()
                 else:
-                    items[-1] += " " + lines[i].strip()
+                    items[-1][0] += " " + lines[i].strip()
                 i += 1
             tag = "ol" if ordered else "ul"
-            out.append(f"<{tag}>" + "".join(f"<li>{_inline(x)}</li>" for x in items) + f"</{tag}>")
+            out.append(f"<{tag}>" + "".join(
+                f"<li>{_inline(x)}" + ("<ul>" + "".join(f"<li>{_inline(s)}</li>" for s in subs) + "</ul>" if subs else "")
+                + "</li>" for x, subs in items) + f"</{tag}>")
         else:
             while i < len(lines) and lines[i].strip() and not re.match(r"(<!--|\||```|#+ |!\[)", lines[i]):
                 i += 1

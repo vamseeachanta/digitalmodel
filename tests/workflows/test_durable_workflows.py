@@ -47,6 +47,11 @@ _INPUT_COMPANIONS = {
     "ocimf-tanker-loads": ("data/ocimf_vlcc_coefficients.csv",),
     "orcawave-input-prep": ("spec.yml", "sample_box.gdf"),
     "response-spectrum": ("data/elcentro_ns_1940.txt",),
+    "ship-design-seasam": (
+        "fatigue_data.csv",
+        "seasam_test/MinDraft/SigXX-Lower_P1.txt",
+        "seasam_test/MaxDraft/SigXX-Lower_P1.txt",
+    ),
     "riser-joint-ffs": (
         f"{_INSPECTION_DATA}/gml_results_register.csv",
         f"{_INSPECTION_DATA}/README.md",
@@ -544,16 +549,18 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["in_range"] is True
         assert result["response"] == "heave_rao_m_per_m"
         assert result["value"] > 0.0
-        lo, hi = result["confidence"]["band"]
-        assert lo <= result["value"] <= hi
+        # #2118: the library has no held-out validation, so no band is given.
+        assert result["validation_available"] is False
+        assert result["confidence"]["band"] is None
     elif workflow["id"] == "orcaflex-library-query":
         result = cfg["parametric_query"]["result"]
         # licensed-solver sparse library: covered load case interpolates heading
         assert result["in_range"] is True
         assert result["response"] == "max_effective_tension_N"
         assert result["value"] > 0.0
-        lo, hi = result["confidence"]["band"]
-        assert lo <= result["value"] <= hi
+        # #2118: the library has no held-out validation, so no band is given.
+        assert result["validation_available"] is False
+        assert result["confidence"]["band"] is None
     elif workflow["id"] == "drilling-riser-envelope-library-query":
         result = cfg["parametric_query"]["result"]
         # licensed-solver sparse library: covered operating mode interpolates
@@ -561,8 +568,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["in_range"] is True
         assert result["response"] == "von_mises_daf"
         assert result["value"] >= 1.0
-        lo, hi = result["confidence"]["band"]
-        assert lo <= result["value"] <= hi
+        # #2118: the library has no held-out validation, so no band is given.
+        assert result["validation_available"] is False
+        assert result["confidence"]["band"] is None
         # the STUB must self-identify at the query surface (#1346 governance fix)
         assert result["provenance"]["solver"]["licensed"] is False
         assert result["provenance"]["solver"]["version"] == "STUB"
@@ -1116,7 +1124,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["span_utilization"] == pytest.approx(34.0 / 11.469134, rel=1e-6)
         assert "Sec. 2.3.3" in result["allowable_span_criterion"]
         # gamma_on_CF = 1.2, DNV-RP-F105 (2006) Table 2-2 (#5193); it was 1.3.
-        assert result["cf_stress_mpa"] == pytest.approx(99.00500614173939)
+        # #5794/#5795: V_R,1 = 5.43478 gives A/D 0.770405 (was 0.751106 at
+        # peak 5.0); S = 2 x 4.93 x D (D - t) E / L**2 x A/D (Eq. 6.9), was
+        # (pi/L)**2 E D**2 x A/D = 99.00500614 MPa.
+        assert result["cf_stress_mpa"] == pytest.approx(96.73222092950223)
     elif workflow["id"] == "pipeline-lateral-buckling":
         result = cfg["pipeline"]["lateral_buckling"]
         assert result["lateral_buckling_check"] == "Pass"
@@ -2183,6 +2194,15 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         report = (Path(cfg["Analysis"]["result_folder"]) / result["report_file"]).read_text(encoding="utf-8")
         assert "Method comparison" in report
         assert all(path in report for path in result["validation_records"])
+    elif workflow["id"] == "ship-design-seasam":
+        rows = pd.read_csv(Path(cfg["Analysis"]["result_folder"]) / "input_combined_fatigue.csv")
+        rows = rows.set_index("element")
+        # Element 1300: 200 x 2.5 cycles of 31.0132 - 24.28715 = 6.72605 MPa on
+        # N = 1.51949753540689e12 / dS^3 (#785).
+        assert rows.loc[1300.0, "lcf_damage"] == pytest.approx(
+            200 * 2.5 * 6.72605**3 / 1.51949753540689e12, rel=1e-9)
+        assert rows.loc[1488.0, "status"].startswith("NOT_EVALUATED")
+        assert pd.isna(rows.loc[1488.0, "lcf_damage"])
     else:
         raise AssertionError(f"Missing workflow assertion for {workflow['id']}")
 

@@ -251,10 +251,10 @@ rg -n -i 'richardson|cantilever.*deflection|PL\^3|P \* L \*\* 3' . --glob '*.py'
 |---|---|---|
 | CalculiX `INPWriter` / `FEMChain.solve` | Separate structural deck writer / subprocess solver launch, not a MYSTRAN wrapper; external solver map follow-up | [src/digitalmodel/solvers/calculix/inp_writer.py:L28-L52] [src/digitalmodel/solvers/calculix/fem_chain.py:L166-L189] |
 | OpenFOAM `grid_convergence` | Own three-grid observed-order calculation and Richardson/GCI computation; separate numerical convergence family | [src/digitalmodel/solvers/openfoam/grid_convergence.py:L60-L105] |
-| Sloshing convergence `_richardson` | Own observed-order and extrapolated-limit algorithm in scripts; separate implementation, map gap | [scripts/cfd/run_sloshing_convergence.py:L91-L120] |
+| Sloshing convergence `_richardson` | Own observed-order and extrapolated-limit algorithm in scripts; separate implementation, map gap | [scripts/cfd/run_sloshing_convergence.py:L102-L155] |
 | MYSTRAN validation helpers | Delegate beam deflection to listed `cantilever_tip_deflection`; evaluate solver response and convergence using listed implementations, not additional hidden definitions | [src/digitalmodel/solvers/mystran/fem_chain.py:L325-L432] |
 
-These supplemental findings belong in the map follow-up (issue pending (5)); no claim of a repository-wide mathematical equivalence audit is made. [src/digitalmodel/solvers/mystran/convergence.py:L127-L139] [src/digitalmodel/solvers/openfoam/grid_convergence.py:L79-L104] [scripts/cfd/run_sloshing_convergence.py:L110-L120]
+These supplemental findings belong in the map follow-up (issue pending (5)); no claim of a repository-wide mathematical equivalence audit is made. [src/digitalmodel/solvers/mystran/convergence.py:L127-L139] [src/digitalmodel/solvers/openfoam/grid_convergence.py:L79-L104] [scripts/cfd/run_sloshing_convergence.py:L141-L155]
 
 ## 10. Coverage and open items
 

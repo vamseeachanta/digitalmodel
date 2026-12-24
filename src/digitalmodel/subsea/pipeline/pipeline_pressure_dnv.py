@@ -13,14 +13,20 @@ All pressures in MPa; all dimensions in metres (SI throughout).
 from __future__ import annotations
 
 import math
+import numbers
 
-from digitalmodel.code_checks.dnv_os_f101 import propagation_pressure
+from digitalmodel.common import validate as _v
+from digitalmodel.code_checks.dnv_os_f101 import (
+    MINIMUM_OVALITY,
+    PROPAGATION_D_OVER_T_RANGE,
+    propagation_d_over_t_in_range,
+    propagation_pressure,
+)
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     ALPHA_U,
     GAMMA_SC,
     GAMMA_SC_BUCKLING,
     GAMMA_M,
-    GAMMA_INC,
     MATERIAL_LIBRARY,
     PipeMaterial,
     _E_STEEL,
@@ -53,6 +59,9 @@ def dnv_collapse_pressure(
     f_0: float = 0.005,
     E: float = _E_STEEL,
     nu: float = _NU_STEEL,
+    *,
+    alpha_fab: float = 1.0,
+    temp_derating: float = 0.0,
 ) -> float:
     """Solve the existing DNV-type collapse interaction equation.
 
@@ -63,11 +72,18 @@ def dnv_collapse_pressure(
     Collapse of Thick Walled pipe (2016), Eqs. (3.9), (3.10):
     https://repository.tudelft.nl/file/File_09e16762-ff32-49eb-bff8-85cffa889063
 
-    This numerical solution retains the existing plastic component model,
-    without fabrication or material-strength reduction factors. Legacy
+    The plastic term uses f_y = (SMYS - temp_derating) * alpha_U
+    (DNV-OS-F101, October 2013, Eq. 5.4, alpha_U = ``ALPHA_U`` = 0.96) and
+    the fabrication factor alpha_fab (Eq. 5.12; default 1.0, seamless), the
+    basis of the burst and propagating-buckle routes. SMYS was used before
+    #5792 and overstated p_c (3.1 % for D 0.3239 m, t 0.0159 m, X65). Legacy
     ovality and elastic-property defaults are assumed, based on previous
-    experience; they are not qualified project inputs. This function alone
-    leaves compliance with DNV-ST-F101 (2021), System collapse, NOT_EVALUATED.
+    experience; they are not qualified project inputs. ``f_0`` is used as
+    given, including zero; the 0.005 floor is applied by
+    ``dnv_external_collapse_check``. The value 0.96, its clause mapping and
+    the 2013 clause and equation numbers are assumed pending verification
+    against the licensed text. This function alone leaves compliance with
+    DNV-ST-F101 (2021), System collapse, NOT_EVALUATED.
 
     Solved numerically from the cubic interaction equation::
 
@@ -75,33 +91,47 @@ def dnv_collapse_pressure(
 
     where::
         p_el = 2 * E * (t/D)^3 / (1 - nu^2)
-        p_p  = SMYS * 2 * t / D
+        p_p  = f_y * alpha_fab * 2 * t / D
 
     Args:
         D:    Outside diameter [m].
         t:    Wall thickness [m].
-        mat:  Pipeline material (SMYS used).
+        mat:  Pipeline material (SMYS used through f_y).
         f_0:  Initial ovality (D_max - D_min)/D. Default 0.005.
         E:    Young's modulus [MPa]. Default 207000 MPa.
-        nu:   Poisson's ratio. Default 0.3.
+        nu:   Poisson's ratio, -1 < nu <= 0.5. Default 0.3.
+        alpha_fab:     Fabrication factor (Table 5-5). Default 1.0.
+        temp_derating: Yield strength temperature de-rating f_y,temp [MPa].
+                       Default 0; must be >= 0.
 
     Returns:
         Characteristic collapse pressure p_c [MPa].
 
     Raises:
+        TypeError: An input is not a real scalar (bool, None, text).
         ValueError: Inputs are nonfinite or outside the mathematical domain.
     """
-    values = (D, t, mat.SMYS, E, nu, f_0)
-    if not all(math.isfinite(value) for value in values):
-        raise ValueError("Collapse inputs must be finite")
-    if D <= 0.0 or not 0.0 < t < D / 2.0:
+    # Issue #6384: booleans, None and text are refused (TypeError), as in
+    # api_external_collapse_check; NaN and inf raise ValueError.
+    D = _v.positive("D", D)
+    t = _v.positive("t", t)
+    smys = _v.positive("SMYS", mat.SMYS)
+    E = _v.positive("E", E)
+    # Isotropic range of api_elastic_collapse_pressure; only nu**2 enters p_el.
+    nu = _v.in_range("nu", nu, -1.0, 0.5, low_inclusive=False)
+    f_0 = _v.non_negative("f_0", f_0)
+    alpha_fab = _v.finite("alpha_fab", alpha_fab)
+    # A negative de-rating would raise f_y above SMYS alpha_U (as dnv_burst_resistance).
+    temp_derating = _v.non_negative("temp_derating", temp_derating)
+    if not t < D / 2.0:
         raise ValueError("Collapse geometry requires D > 0 and 0 < t < D/2")
-    if E <= 0.0 or mat.SMYS <= 0.0 or not -1.0 < nu < 1.0 or f_0 < 0.0:
-        raise ValueError("Collapse requires E, SMYS > 0, |nu| < 1 and f_0 >= 0")
+    f_y = (smys - temp_derating) * ALPHA_U
+    if not 0.0 < alpha_fab <= 1.0 or f_y <= 0.0:
+        raise ValueError("Collapse requires 0 < alpha_fab <= 1 and SMYS > temp_derating")
 
     # Component definitions: TU Delft (2016), Eqs. (3.9), (3.10), cited above.
     p_el = 2.0 * E * (t / D) ** 3 / (1.0 - nu ** 2)
-    p_p = mat.SMYS * 2.0 * t / D
+    p_p = f_y * alpha_fab * 2.0 * t / D
     coeff = p_el * p_p * f_0 * (D / t)
 
     if f_0 == 0.0 or coeff == 0.0:
@@ -141,6 +171,8 @@ def dnv_external_collapse_check(
     E: float = _E_STEEL,
     nu: float = _NU_STEEL,
     rho_sw: float = _RHO_SW,
+    *,
+    alpha_fab: float = 1.0,
 ) -> dict[str, object]:
     """Screen external hydrostatic pressure using the legacy collapse model.
 
@@ -150,9 +182,26 @@ def dnv_external_collapse_check(
     Defaults are assumed, based on previous experience; no standard-qualified
     ovality, elastic properties or seawater density is inferred from them.
 
-    Criterion (DNV-ST-F101 Section 5.4.4)::
+    Criterion (DNV-OS-F101, October 2013, Sec. 5 D401, Eq. 5.10)::
 
-        p_water <= p_c / (gamma_inc * gamma_m * gamma_sc)
+        p_water <= p_c / (gamma_m * gamma_sc)
+
+    gamma_sc is the other-limit-states row ``GAMMA_SC_BUCKLING`` (1.04, 1.14,
+    1.26), not the pressure containment row. Before #5792 the check also
+    divided by gamma_inc (1.1) and used the containment row, and p_c used
+    SMYS in place of f_y. Internal pressure is taken as zero (empty pipe).
+    Clause, equation and factor values are assumed pending verification
+    against the licensed 2013 text.
+
+    ``t`` is used as supplied; for D401 pass the minimum wall t1 (the
+    sizing workflow does). ``f_0`` below ``MINIMUM_OVALITY`` (0.005, the
+    floor of ``code_checks.dnv_os_f101.collapse_pressure``) is raised to
+    0.005 before p_c is solved; the value used is returned as ``f_0``.
+
+    ``alpha_fab`` goes to :func:`dnv_collapse_pressure` (p_p, Eq. 5.12;
+    before #6383 the check always used 1.0). Sec. 5 C307, Table 5-5 maximum
+    values: 1.00 seamless, 0.93 UO, TRB and ERW, 0.85 UOE. It is used as
+    supplied, so ``fabrication_factor`` stays in ``not_evaluated``.
 
     Args:
         depth:         Water depth [m].
@@ -160,21 +209,39 @@ def dnv_external_collapse_check(
         t:             Wall thickness [m].
         mat:           Pipeline material.
         safety_class:  One of ``"low"``, ``"normal"``, ``"high"``.
-        f_0:           Initial ovality. Default 0.005.
+        f_0:           Initial ovality. Default 0.005; values below 0.005
+                       are raised to 0.005.
         E:             Young's modulus [MPa]. Default 207000 MPa.
-        nu:            Poisson's ratio. Default 0.3.
+        nu:            Poisson's ratio, -1 < nu <= 0.5. Default 0.3.
         rho_sw:        Seawater density [kg/m3]. Default 1025 kg/m3.
+        alpha_fab:     Fabrication factor, keyword only: a real number
+                       (int, float or NumPy scalar; not bool) with
+                       0 < alpha_fab <= 1. Default 1.0 (seamless).
 
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``p_water``, ``p_c``,
-        ``p_allowable``, ``standard_compliance`` and ``not_evaluated``.
+        ``p_allowable``, ``f_0`` (ovality used), ``alpha_fab`` (float used),
+        ``standard_compliance`` and ``not_evaluated``.
+
+    Raises:
+        TypeError: An input is not a real scalar (bool, None, text).
+        ValueError: If f_0 is not finite and nonnegative, alpha_fab is not a
+            real number in (0, 1], or another input is invalid.
     """
     _validate_safety_class(safety_class)
-    gsc = GAMMA_SC[safety_class]
+    gsc = GAMMA_SC_BUCKLING[safety_class]
+    f_0 = max(_v.non_negative("f_0", f_0), MINIMUM_OVALITY)
+    if isinstance(alpha_fab, bool) or not isinstance(alpha_fab, numbers.Real):
+        raise ValueError("alpha_fab must be a real number, not bool or text")
+    alpha_fab = float(alpha_fab)
+    if not 0.0 < alpha_fab <= 1.0:  # NaN and inf fail here too
+        raise ValueError("alpha_fab must satisfy 0 < alpha_fab <= 1")
 
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
-    p_c = dnv_collapse_pressure(D=D, t=t, mat=mat, f_0=f_0, E=E, nu=nu)
-    p_allowable = p_c / (GAMMA_INC * GAMMA_M * gsc)
+    p_c = dnv_collapse_pressure(
+        D=D, t=t, mat=mat, f_0=f_0, E=E, nu=nu, alpha_fab=alpha_fab
+    )
+    p_allowable = p_c / (GAMMA_M * gsc)
     utilization = p_water / p_allowable if p_allowable > 0.0 else float("inf")
 
     return {
@@ -183,6 +250,8 @@ def dnv_external_collapse_check(
         "p_water": p_water,
         "p_c": p_c,
         "p_allowable": p_allowable,
+        "f_0": f_0,
+        "alpha_fab": alpha_fab,
         "standard_compliance": "NOT_EVALUATED",
         "not_evaluated": _COLLAPSE_NOT_EVALUATED,
     }
@@ -252,9 +321,19 @@ def dnv_propagating_buckle_check(
         safety_class:  One of ``"low"``, ``"normal"``, ``"high"``.
         rho_sw:        Seawater density [kg/m3]. Default 1025 kg/m3.
 
+    Validity (issue #6356): DNV-OS-F101 (2013) Sec. 5 D500 states Eq. 5.16 for
+    15 < D/t2 < 45, and its guidance has p_c > p_init > p_pr. The result
+    carries ``D_over_t``, ``D_over_t_in_range``, the characteristic collapse
+    pressure ``p_c`` (:func:`dnv_collapse_pressure`, f_0 0.005, alpha_fab 1.0,
+    the same f_y basis) and ``p_pr_above_collapse`` (p_pr >= p_c). When either
+    flag is raised, ``validity`` names it and the verdict rests on an
+    extrapolated p_pr; otherwise ``validity`` is ``"in_range"``. Values and
+    the verdict are unchanged by the flags.
+
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``p_water``, ``p_pr``,
-        ``p_pr_allowable``, ``arrestors_required``.
+        ``p_pr_allowable``, ``arrestors_required``, ``D_over_t``,
+        ``D_over_t_in_range``, ``p_c``, ``p_pr_above_collapse``, ``validity``.
     """
     _validate_safety_class(safety_class)
     gsc = GAMMA_SC_BUCKLING[safety_class]
@@ -265,6 +344,17 @@ def dnv_propagating_buckle_check(
     utilization = p_water / p_pr_allowable if p_pr_allowable > 0.0 else float("inf")
     check_passes = within_limit(utilization, 1.0)
 
+    d_over_t = D / t
+    in_range = propagation_d_over_t_in_range(D, t)
+    p_c = dnv_collapse_pressure(D=D, t=t, mat=mat, f_0=MINIMUM_OVALITY)
+    above_collapse = p_pr >= p_c
+    notes = []
+    if not in_range:
+        low, high = PROPAGATION_D_OVER_T_RANGE
+        notes.append(f"D/t2 = {d_over_t:.4g} outside {low:g} < D/t2 < {high:g} (Eq. 5.16)")
+    if above_collapse:
+        notes.append(f"p_pr = {p_pr:.6g} MPa >= p_c = {p_c:.6g} MPa (p_c > p_pr required)")
+
     return {
         "pass": check_passes,
         "utilization": utilization,
@@ -272,6 +362,11 @@ def dnv_propagating_buckle_check(
         "p_pr": p_pr,
         "p_pr_allowable": p_pr_allowable,
         "arrestors_required": not check_passes,
+        "D_over_t": d_over_t,
+        "D_over_t_in_range": in_range,
+        "p_c": p_c,
+        "p_pr_above_collapse": above_collapse,
+        "validity": "; ".join(notes) + "; p_pr extrapolated" if notes else "in_range",
     }
 
 

@@ -1,4 +1,8 @@
-"""Native parallel OrcaFlex runner: N worker processes, one licence and one solver thread each.
+"""Native parallel OrcaFlex runner: N worker processes, one licence per worker.
+
+Each model requests one native thread by default. The process count times
+the configured threads per model must fit the host CPU count. This limits
+requested solver threads and does not measure process-tree CPU usage.
 
 No queue service. The caller passes a list of cases and an *adapter* (``"module:attribute"``) that
 knows how to build a text-YAML model for a case and what to extract from the result. Per case, a
@@ -6,14 +10,16 @@ worker:
 
 1. builds the model (``adapter.build(case, model_dir) -> master.yml``) and hashes the input
    (the selected relative master path, every model file and the canonical case JSON);
-2. loads it with one solver thread, applies ``adapter.prepare(model, case)`` if present, and solves
+2. loads it with the requested solver thread count, applies ``adapter.prepare(model, case)`` if present, and solves
    statics (``adapter.statics(model, case)`` if present, else ``CalculateStatics``) and, for
    ``analysis == "dynamics"``, the simulation;
 3. saves the result (``.sim``), **reopens it** and verifies its state (static state, or a completed
    simulation that reached its stop time) - plan Section 8 "reopen-and-verify";
 4. extracts the required channels from the *reopened* result (``adapter.extract``) to a compact
    JSON results file with its SHA-256;
-5. records timings per step, CPU time, the OrcaFlex DLL version and the digests.
+5. records timings per step, CPU time, the configured pin, the OrcaFlex DLL version and the digests;
+   for dynamics also ``simulated_s`` (``CurrentTime - StartTime`` after the run, finite and positive)
+   and ``wall_s_per_simulated_s``; ``sim_sha256`` is the digest of the saved end image.
 
 The ``.sim`` file is kept locally (referenced by its digest) or deleted after verification.
 
@@ -44,7 +50,10 @@ from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import Any, Iterable
 
+from digitalmodel.common.validate import finite, positive
+
 from .qa_admission import AdmissionContext, AdmissionRefused
+from .resource_audit import evaluate_budget
 
 DEFAULT_MAX_WORKERS = 57  # owner decision W325: 90 % of the 64 cores of the licensed host
 ANALYSES = ("statics", "dynamics")
@@ -106,27 +115,36 @@ class BatchGuard:
                 self.stop_reason = self.stop_reason or f"more than 5 % of the batch failed ({self.failed} cases)"
 
 
-def resolve_workers(max_workers: int | None, n_cases: int) -> int:
-    """Worker count for a batch of ``n_cases``.
-
-    ``None`` means the default: ``DEFAULT_MAX_WORKERS`` capped at the cores of
-    this host, so the default never raises on a smaller machine (#4957). An
-    explicit ``max_workers`` above the cores still raises in ``check_workers``.
-    """
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(n_cases)
-    if not (math.isfinite(v) and v >= 0 and float(v).is_integer()):
+def resolve_workers(max_workers: int | None, n_cases: int, *, threads: int = 1) -> int:
+    """Fit the default pool to the native budget and refuse excess demand."""
+    if type(n_cases) is not int or n_cases < 0:
         raise ValueError(f"n_cases must be a whole number >= 0, got {n_cases!r}")
+    if type(threads) is not int or threads < 1:
+        raise ValueError("threads must be a positive integer")
+    ceiling = os.cpu_count() or 1
     if max_workers is None:
-        max_workers = min(DEFAULT_MAX_WORKERS, os.cpu_count() or 1)
-    return check_workers(min(max_workers, max(1, n_cases)))
+        max_workers = min(DEFAULT_MAX_WORKERS, max(1, ceiling // threads))
+    if type(max_workers) is not int or max_workers < 1:
+        raise ValueError("max_workers must be a positive integer")
+    workers = check_workers(min(max_workers, max(1, n_cases)))
+    if evaluate_budget(workers, threads, ceiling)["status"] != "WITHIN_BUDGET":
+        raise ValueError(f"{workers} workers x {threads} threads exceed {ceiling} host CPUs")
+    return workers
 
 
 def check_workers(n: int) -> int:
     ceiling = os.cpu_count() or 1
-    if not 1 <= int(n) <= ceiling:
+    if type(n) is not int or not 1 <= n <= ceiling:
         raise ValueError(f"max_workers must be 1..{ceiling} (cores on this host), got {n}")
-    return int(n)
+    return n
+
+
+def _check_threads(model, record: dict, phase: str) -> None:
+    """Check OrcFxAPI.Model.threadCount before each native operation."""
+    actual = model.threadCount
+    record.setdefault("observed_threads", {})[phase] = actual
+    if type(actual) is not int or actual != record["threads"]:
+        raise CaseFailed("thread_mismatch", f"{phase}: requested {record['threads']} threads, got {actual}")
 
 
 def check_cases(cases: Iterable[dict], *, qa: AdmissionContext | None = None,
@@ -172,6 +190,40 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+_REFERENCE_LINE = re.compile(
+    r"^[ \t]*(?:-[ \t]+)?(BaseFile|IncludeFile|RestartingFrom)[ \t]*:[ \t]*(.*?)[ \t]*$")
+
+
+def _check_reference_closure(root: Path, files: list[Path]) -> None:
+    """Refuse file references that leave ``root`` or name no file below it.
+
+    The scan is textual so it also covers YAML that a safe loader would refuse.
+    Quoted values are unquoted; empty values and comments are ignored.
+    """
+    base = root.resolve()
+    for path in files:
+        if path.suffix.lower() not in (".yml", ".yaml"):
+            continue
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+        for number, line in enumerate(text.splitlines(), 1):
+            match = _REFERENCE_LINE.match(line)
+            if not match:
+                continue
+            key, value = match.groups()
+            value = value.split(" #", 1)[0].strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+                value = value[1:-1]
+            if not value or value.startswith("#"):
+                continue
+            target = (path.parent / value.replace("\\", "/")).resolve()
+            where = f"{path.relative_to(root).as_posix()}:{number}"
+            if not target.is_relative_to(base):
+                raise ValueError(f"{where}: {key} {value!r} resolves outside the model folder; "
+                                 "the referenced input would not enter the input digest")
+            if not target.is_file():
+                raise ValueError(f"{where}: {key} {value!r} names no file in the model folder")
+
+
 def input_digest(master: Path, case: dict) -> str:
     """SHA-256 over the selected relative master path, all model files and case JSON.
 
@@ -179,14 +231,20 @@ def input_digest(master: Path, case: dict) -> str:
     Every file below that folder follows, sorted by relative path, regardless of
     type (YAML, CSV, external-function or hydrodynamic data). The canonical case
     JSON is appended last. Absolute preparation and worker paths do not participate.
+
+    A ``BaseFile``, ``IncludeFile`` or ``RestartingFrom`` reference in any YAML file
+    must resolve to a file inside that folder; otherwise the referenced input would
+    load without entering the digest, so ``ValueError`` is raised (#2519).
     """
     master = Path(master)
     root = master.parent
+    files = sorted((q for q in root.rglob("*") if q.is_file()),
+                   key=lambda q: q.relative_to(root).as_posix())
+    _check_reference_closure(root, files)
     h = hashlib.sha256()
     h.update(json.dumps({"master": master.relative_to(root).as_posix()},
                         separators=(",", ":")).encode() + b"\n")
-    for p in sorted((q for q in root.rglob("*") if q.is_file()),
-                    key=lambda q: q.relative_to(root).as_posix()):
+    for p in files:
         h.update(f"{p.relative_to(root).as_posix()}:{sha256_file(p)}\n".encode())
     h.update(json.dumps(case, sort_keys=True, separators=(",", ":")).encode())
     return h.hexdigest()
@@ -261,6 +319,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
                            "input_sha256": None, "orcaflex_dll": None, "sim_sha256": None, "sim_bytes": None,
                            "sim_kept": None, "results_path": None, "results_sha256": None, "message": ""}
     rec["qa_evidence_sha256"] = qa_evidence_sha256
+    rec["pin"] = pin
     timings: dict[str, float] = {}
     t_all, cpu0 = time.perf_counter(), time.process_time()
     phase = "admission"
@@ -269,6 +328,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
     try:
         if not admitted_input_sha256 or not qa_evidence_sha256:
             raise AdmissionRefused("B1", "worker is missing parent admission identities")
+        resolve_workers(1, 1, threads=threads)
         phase = "load"
         ad = _adapter(adapter)
         if work.exists():
@@ -291,8 +351,8 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
             rec.update(status="version_drift", retry=False, message=f"DLL {dll} != pinned {expected_dll}")
             return rec
         t = time.perf_counter()
-        model = ofx.Model(str(master))
-        model.threadCount = threads
+        model = ofx.Model(str(master), threadCount=threads)
+        _check_threads(model, rec, "load")
         timings["load"] = time.perf_counter() - t
         phase = "prepare"
         if hasattr(ad, "prepare"):
@@ -300,6 +360,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
 
         phase = "statics"
         t = time.perf_counter()
+        _check_threads(model, rec, "statics")
         info = ad.statics(model, case) if hasattr(ad, "statics") else None
         if not hasattr(ad, "statics"):
             model.CalculateStatics()
@@ -308,10 +369,16 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
         if case["analysis"] == "dynamics":
             phase = "dynamics"
             t = time.perf_counter()
+            _check_threads(model, rec, "dynamics")
             model.RunSimulation()
             timings["dynamics"] = time.perf_counter() - t
             if model.state == ofx.ModelState.SimulationStoppedUnstable:
                 raise RuntimeError("simulation stopped unstable")
+            ts = model.simulationTimeStatus
+            simulated = positive("simulated duration (s)", finite("simulation CurrentTime (s)", ts.CurrentTime)
+                                 - finite("simulation StartTime (s)", ts.StartTime))
+            rec["simulated_s"] = simulated
+            rec["wall_s_per_simulated_s"] = timings["dynamics"] / simulated
 
         phase = "save"
         t = time.perf_counter()
@@ -323,7 +390,8 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
 
         phase = "reopen"
         t = time.perf_counter()
-        reopened = ofx.Model(str(sim))
+        reopened = ofx.Model(str(sim), threadCount=threads)
+        _check_threads(reopened, rec, "reopen")
         timings["reopen"] = time.perf_counter() - t
         phase = "verify"
         _verify(ofx, reopened, case["analysis"])
@@ -390,7 +458,9 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
         ofx, dll = _api(pin, expected_dll)
         if dll != ledger_record["orcaflex_dll"]:
             raise RuntimeError(f"DLL {dll} != recorded {ledger_record['orcaflex_dll']}")
-        model = ofx.Model(str(sim))
+        resolve_workers(1, 1, threads=rec["threads"])
+        model = ofx.Model(str(sim), threadCount=rec["threads"])
+        _check_threads(model, rec, "reextract")
         _verify(ofx, model, case["analysis"])
         channels = _adapter(adapter).extract(model, case)
         del model
@@ -455,7 +525,7 @@ def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_w
     are recorded as ``infra_fault`` attempts (retried within ``max_attempts``), nothing more is submitted to it,
     and a new pool is started once they are drained; after ``MAX_POOL_RESTARTS`` restarts the batch stops."""
     cases, bindings = check_cases(cases, qa=qa, expected_dll=expected_dll)
-    workers = resolve_workers(max_workers, len(cases))
+    workers = resolve_workers(max_workers, len(cases), threads=threads)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     ledger = out / "ledger.jsonl"

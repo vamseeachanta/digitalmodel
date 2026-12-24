@@ -1,0 +1,1 @@
+- Added a mooring pretension balance (scipy SLSQP, optional GEKKO) and a wiki note mapping optimization methods to modules (#5871).

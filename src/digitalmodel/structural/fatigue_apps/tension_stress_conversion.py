@@ -68,51 +68,33 @@ class TensionStressConverter:
         self._create_interpolator()
     
     def _load_lookup_table(self):
-        """Load FEA tension to stress lookup table"""
+        """Load the FEA tension to stress lookup table; refuse a missing or unreadable one.
+
+        A missing table or unrecognised columns used to be replaced by an
+        invented Stress = Tension / 4 table written back to disk. A recognised
+        table of fewer than two rows kept its bytes but was interpolated by the
+        same Tension / 4 relation in memory. Either way every stress range came
+        from an assumed cross-section (#3322 F1).
+        """
         logger.info(f"Loading lookup table from {self.lookup_table_path}")
-        
-        if Path(self.lookup_table_path).exists():
-            self.lookup_table = pd.read_csv(self.lookup_table_path)
-            
-            # Validate required columns
-            required_cols = ['tension_kn', 'stress_mpa']
-            if not all(col in self.lookup_table.columns for col in required_cols):
-                # Try alternative column names
-                tension_cols = [c for c in self.lookup_table.columns if 'tension' in c.lower()]
-                stress_cols = [c for c in self.lookup_table.columns if 'stress' in c.lower()]
-                
-                if tension_cols and stress_cols:
-                    self.lookup_table = self.lookup_table.rename(columns={
-                        tension_cols[0]: 'tension_kn',
-                        stress_cols[0]: 'stress_mpa'
-                    })
-                else:
-                    logger.warning("Could not find tension/stress columns in lookup table")
-                    self._create_default_lookup_table()
-            
-            logger.info(f"Loaded {len(self.lookup_table)} lookup points")
-        else:
-            logger.warning(f"Lookup table not found: {self.lookup_table_path}")
-            self._create_default_lookup_table()
-    
-    def _create_default_lookup_table(self):
-        """Create default lookup table based on typical relationships"""
-        logger.info("Creating default tension-stress lookup table")
-        
-        # Create linear relationship: Stress = Tension / 4 (typical for steel)
-        # This assumes a cross-sectional area that gives this relationship
-        tensions = np.linspace(0, 2000, 21)  # 0 to 2000 kN
-        stresses = tensions / 4  # Linear relationship
-        
-        self.lookup_table = pd.DataFrame({
-            'tension_kn': tensions,
-            'stress_mpa': stresses
-        })
-        
-        # Save the default table
-        self.lookup_table.to_csv(self.lookup_table_path, index=False)
-        logger.info(f"Saved default lookup table to: {self.lookup_table_path}")
-    
+        path = Path(self.lookup_table_path)
+        if not path.exists():
+            raise FileNotFoundError(f"Tension-stress lookup table not found: {path}")
+        table = pd.read_csv(path)
+        required_cols = ['tension_kn', 'stress_mpa']
+        if not all(col in table.columns for col in required_cols):
+            tension_cols = [c for c in table.columns if 'tension' in c.lower()]
+            stress_cols = [c for c in table.columns if 'stress' in c.lower()]
+            if not (tension_cols and stress_cols):
+                raise ValueError(
+                    f"Lookup table {path} needs tension and stress columns; found {list(table.columns)}")
+            table = table.rename(columns={tension_cols[0]: 'tension_kn', stress_cols[0]: 'stress_mpa'})
+        values = table[required_cols].to_numpy(dtype=float)
+        if len(table) < 2 or not np.isfinite(values).all():
+            raise ValueError(f"Lookup table {path} needs at least two finite rows")
+        self.lookup_table = table
+        logger.info(f"Loaded {len(self.lookup_table)} lookup points")
+
     def _load_scf_data(self):
         """Load stress concentration factors if available"""
         if self.scf_path and Path(self.scf_path).exists():
@@ -132,26 +114,17 @@ class TensionStressConverter:
             self.scf_dict = {}
     
     def _create_interpolator(self):
-        """Create interpolation function from lookup table"""
-        if self.lookup_table is not None and len(self.lookup_table) > 1:
-            # Sort by tension for proper interpolation
-            self.lookup_table = self.lookup_table.sort_values('tension_kn')
-            
-            # Create interpolator
-            self.interpolator = interpolate.interp1d(
-                self.lookup_table['tension_kn'].values,
-                self.lookup_table['stress_mpa'].values,
-                kind='linear',
-                bounds_error=False,
-                fill_value='extrapolate'
-            )
-            
-            logger.info("Created interpolation function for tension-stress conversion")
-        else:
-            # Fallback to simple linear relationship
-            self.interpolator = lambda x: x / 4
-            logger.warning("Using fallback linear relationship: Stress = Tension / 4")
-    
+        """Create the linear interpolation function from the lookup table."""
+        self.lookup_table = self.lookup_table.sort_values('tension_kn')
+        self.interpolator = interpolate.interp1d(
+            self.lookup_table['tension_kn'].values,
+            self.lookup_table['stress_mpa'].values,
+            kind='linear',
+            bounds_error=False,
+            fill_value='extrapolate'
+        )
+        logger.info("Created interpolation function for tension-stress conversion")
+
     def convert_tension_to_stress(self, 
                                  tension_range: Union[float, np.ndarray],
                                  location: Optional[str] = None) -> Union[float, np.ndarray]:
@@ -459,16 +432,21 @@ def main():
         viz_path = Path(args.output_dir) / "lookup_visualization.png"
         converter.visualize_lookup_table(viz_path)
     
+    # Match each file to the longest SCF location in its name
+    locations = {loc: loc for loc in sorted(converter.scf_dict, key=lambda k: -len(str(k)))}
+
     if args.single_file:
         # Process single file
-        result = converter.process_rainflow_results(args.single_file)
+        name = Path(args.single_file).name
+        location = next((loc for loc in locations if str(loc) in name), None)
+        result = converter.process_rainflow_results(args.single_file, location)
         output_path = Path(args.output_dir) / f"{Path(args.single_file).stem}_stress.csv"
         converter.save_stress_data(result, output_path)
         logger.info(f"Processed {args.single_file}")
         logger.info(f"Results saved to: {output_path}")
     else:
         # Process batch
-        summary = converter.process_batch(args.input_dir, args.pattern)
+        summary = converter.process_batch(args.input_dir, args.pattern, locations)
         logger.info("Stress conversion complete!")
         logger.info(f"Processed {len(summary)} files")
         logger.info(f"Results saved to: {args.output_dir}")

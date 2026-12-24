@@ -34,6 +34,7 @@ from digitalmodel.hydrodynamics.diffraction.orcawave_backend import OrcaWaveBack
 
 
 if TYPE_CHECKING:
+    from digitalmodel.hydrodynamics.diffraction.geometry_quality import GeometryQualityChecker
     from digitalmodel.hydrodynamics.diffraction.quality_gates import QualityGateResult
 
 
@@ -79,6 +80,7 @@ class SpecConverter:
         format: str = "single",
         output_dir: Path = Path("output"),
         quality_gates: bool = True,
+        quality_checker: GeometryQualityChecker | None = None,
     ) -> Path:
         """Convert spec to solver-specific input files.
 
@@ -141,6 +143,7 @@ class SpecConverter:
                 spec_dir=self.spec_path.parent,
                 solver=solver,
                 quality_gates=quality_gates,
+                quality_checker=quality_checker,
             )
 
         spec_dir = self.spec_path.parent if solver == "aqwa" else None
@@ -166,6 +169,8 @@ class SpecConverter:
         self,
         format: str = "single",
         output_dir: Path = Path("output"),
+        quality_gates: bool = True,
+        quality_checker: GeometryQualityChecker | None = None,
     ) -> dict[str, Path]:
         """Generate inputs for all registered solvers.
 
@@ -177,6 +182,10 @@ class SpecConverter:
             Output format: ``"single"`` or ``"modular"``.
         output_dir : Path
             Root output directory.
+        quality_gates : bool
+            Passed to :meth:`convert` for every solver (#608).
+        quality_checker : GeometryQualityChecker, optional
+            Caller screening thresholds, passed to :meth:`convert`.
 
         Returns
         -------
@@ -185,11 +194,19 @@ class SpecConverter:
         """
         output_dir = Path(output_dir)
         results: dict[str, Path] = {}
+        warnings: list[str] = []
         for name in self.backends:
             solver_dir = output_dir / name
             results[name] = self.convert(
-                solver=name, format=format, output_dir=solver_dir
+                solver=name,
+                format=format,
+                output_dir=solver_dir,
+                quality_gates=quality_gates,
+                quality_checker=quality_checker,
             )
+            warnings.extend(self.quality_warnings)
+        # convert() resets the list per solver; keep every solver's warnings.
+        self.quality_warnings = warnings
         return results
 
     def validate(self) -> list[str]:
@@ -257,7 +274,9 @@ class SpecConverter:
                 )
         return issues
 
-    def check_mesh_quality(self) -> list["QualityGateResult"]:
+    def check_mesh_quality(
+        self, quality_checker: GeometryQualityChecker | None = None
+    ) -> list["QualityGateResult"]:
         """Run geometry quality gates on every resolvable mesh (#608).
 
         Source meshes are checked in place (no packaging side effects);
@@ -274,6 +293,8 @@ class SpecConverter:
             )
             if resolved.is_file():
                 results.append(
-                    run_mesh_quality_gate(resolved, label=reference.label)
+                    run_mesh_quality_gate(
+                        resolved, label=reference.label, checker=quality_checker
+                    )
                 )
         return results
