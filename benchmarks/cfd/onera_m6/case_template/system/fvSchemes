@@ -1,0 +1,36 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSchemes;
+}
+
+ddtSchemes      { default localEuler; }
+gradSchemes
+{
+    default         Gauss linear;
+    limited         cellLimited Gauss linear 1;
+    grad(U)         $limited;
+    grad(e)         $limited;
+    grad(nuTilda)   $limited;
+}
+divSchemes
+{
+    default         none;
+    div(phi,U)      Gauss linearUpwind limited;
+    energy          Gauss linearUpwind limited;
+    div(phi,e)      $energy;
+    div(phi,h)      $energy;
+    div(phi,K)      $energy;
+    div(phi,Ekp)    $energy;
+    div(phi,nuTilda) Gauss upwind;   // first-order SA advection (as FUN3D/USM3D on TMR)
+    div(phid,p)     Gauss upwind;
+    div(phiv,p)     Gauss linearUpwind limited;   // only used with internal energy
+    div((phi|interpolate(rho)),p) Gauss upwind;
+    div(((rho*nuEff)*dev2(T(grad(U)))))    Gauss linear;
+}
+laplacianSchemes { default Gauss linear limited corrected 0.5; }
+interpolationSchemes { default linear; }
+snGradSchemes   { default limited corrected 0.5; }
+wallDist        { method meshWave; }

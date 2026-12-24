@@ -1,0 +1,110 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+#include "../flowConditions"
+application     rhoPimpleFoam;
+startFrom       latestTime;
+startTime       0;
+stopAt          endTime;
+endTime         3000;      // overwritten by run_case.sh
+deltaT          1;
+writeControl    timeStep;
+writeInterval   50;        // segment ends in run_case.sh are multiples of 50
+purgeWrite      1;
+writeFormat     binary;
+writePrecision  10;
+writeCompression off;
+timeFormat      general;
+timePrecision   8;
+runTimeModifiable true;
+
+functions
+{
+    residuals
+    {
+        type            solverInfo;
+        libs            (utilityFunctionObjects);
+        fields          (U p h nuTilda);
+        writeResidualFields no;
+    }
+    forceCoeffs
+    {
+        type            forceCoeffs;
+        libs            (forces);
+        writeControl    timeStep;
+        writeInterval   1;
+        patches         (wing);
+        rho             rho;
+        rhoInf          $rhoInf;
+        pRef            $pinf;      // wing surface is open at the symmetry plane
+        CofR            (0 0 0);    // TMR moment centre, root chord = 1
+        liftDir         $liftDir;
+        dragDir         $dragDir;
+        pitchAxis       (0 1 0);
+        magUInf         $magUInf;
+        lRef            $lRef;
+        Aref            $Aref;
+    }
+    forces
+    {
+        type            forces;
+        libs            (forces);
+        writeControl    timeStep;
+        writeInterval   50;
+        patches         (wing);
+        rho             rho;
+        rhoInf          $rhoInf;
+        pRef            $pinf;
+        CofR            (0 0 0);
+    }
+    Cp
+    {
+        type            pressure;
+        libs            (fieldFunctionObjects);
+        mode            staticCoeff;
+        result          Cp;
+        rho             rho;
+        pInf            $pinf;
+        UInf            $Uinf;
+        rhoInf          $rhoInf;
+        writeControl    writeTime;
+    }
+    Mach
+    {
+        type            MachNo;
+        libs            (fieldFunctionObjects);
+        writeControl    writeTime;
+    }
+    yPlus
+    {
+        type            yPlus;
+        libs            (fieldFunctionObjects);
+        writeControl    writeTime;
+    }
+    wingSurface
+    {
+        type            surfaces;
+        libs            (sampling);
+        writeControl    writeTime;
+        surfaceFormat   vtk;
+        formatOptions   { vtk { format ascii; legacy true; } }
+        fields          (Cp p wallShearStress);
+        interpolationScheme cellPoint;
+        surfaces
+        {
+            wing { type patch; patches (wing); interpolate true; }
+        }
+    }
+    wallShearStress
+    {
+        type            wallShearStress;
+        libs            (fieldFunctionObjects);
+        patches         (wing);
+        writeControl    writeTime;
+    }
+}

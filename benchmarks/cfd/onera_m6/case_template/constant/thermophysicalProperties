@@ -1,0 +1,27 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      thermophysicalProperties;
+}
+
+// Calorically perfect air, gamma = 1.4, R = 287.0 J/(kg K), Sutherland viscosity
+// (As = 1.458e-6, Ts = 110.4 K) as in the TMR set-up. Conductivity uses
+// OpenFOAM's modified Eucken relation, Pr about 0.74 at 300 K (TMR: Pr = 0.72).
+thermoType
+{
+    type            hePsiThermo;
+    mixture         pureMixture;
+    transport       sutherland;
+    thermo          hConst;
+    equationOfState perfectGas;
+    specie          specie;
+    energy          sensibleEnthalpy;   // internal energy with an upwind p-work term smeared shocks (README)
+}
+mixture
+{
+    specie         { molWeight 28.97; }
+    thermodynamics { Cp 1004.5088; Hf 0; }
+    transport      { As 1.458e-06; Ts 110.4; }
+}
