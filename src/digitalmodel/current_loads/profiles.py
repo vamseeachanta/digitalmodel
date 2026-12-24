@@ -28,16 +28,18 @@ def _refuse_bool(value: object, name: str) -> None:
     """Raise ValueError for Booleans, which float() would read as 1 or 0 (#6367).
 
     Covers ``bool``, ``numpy.bool_``, any ndarray of bool dtype (0-d, size-1 or
-    larger, masked or not) and an object-dtype ndarray holding a Boolean. The
+    larger, masked or not) and an object-dtype ndarray holding any of these,
+    at any nesting depth. The
     array is not unwrapped with ``.item()``, which would drop a mask (#6715).
     """
     if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a real number, not a boolean ({value!r})")
-    if isinstance(value, np.ndarray) and (
-        value.dtype.kind == "b"
-        or (value.dtype == object and any(isinstance(x, (bool, np.bool_)) for x in value.flat))
-    ):
+    if isinstance(value, np.ndarray) and value.dtype.kind == "b":
         raise ValueError(f"{name} must be a real number, not a boolean ({value!r})")
+    if isinstance(value, np.ndarray) and value.dtype == object:
+        # Recurse: an object array can hold a 0-d or size-1 Boolean array (review s1).
+        for x in value.flat:
+            _refuse_bool(x, name)
 
 
 def _check_positive(value: float, name: str) -> float:

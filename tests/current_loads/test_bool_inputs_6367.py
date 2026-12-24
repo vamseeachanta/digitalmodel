@@ -135,3 +135,35 @@ def test_real_depths_and_tables_unchanged():
 def test_tabulated_profile_missing_speed_still_refused(bad):
     with pytest.raises(ValueError):
         TabulatedProfile((0.0, 100.0), (1.0, bad), 100.0)
+
+
+T = np.array(True)
+
+
+@pytest.mark.parametrize(
+    ("depths", "speeds", "water_depth"),
+    [
+        # Each used to build a valid profile; the first gave F = 33,312.5 N (review s1).
+        ((0.0, 100.0), (T, T), 100.0),
+        ((0.0, 100.0), (np.array([True]), 1.0), 100.0),
+        ((0.0, 100.0), (np.array(True, dtype=object), 1.0), 100.0),
+        ((0.0, 100.0), (np.ma.masked_array([True], mask=[False]), 1.0), 100.0),
+        ((np.array(False), np.array(True)), (1.0, 1.0), 1.0),
+    ],
+    ids=repr,
+)
+def test_tabulated_profile_refuses_bool_array_entries(depths, speeds, water_depth):
+    with pytest.raises(ValueError, match="must be a real number, not a boolean"):
+        TabulatedProfile(depths, speeds, water_depth)
+
+
+def test_dnv_cd_steady_refuses_nested_bool_array():
+    # Used to return 1.05: the inner 0-d array was read as k/D = 1.
+    with pytest.raises(ValueError, match="roughness_ratio must be a real number"):
+        dnv_cd_steady(np.array([np.array(True)], dtype=object))
+
+
+def test_real_array_entries_in_tables_still_accepted():
+    # 0-d real arrays and NumPy integers as entries: slab 1 m/s, 0.5*1025*0.65*100 = 33,312.5 N.
+    prof = TabulatedProfile((np.array(0.0), np.int32(100)), (np.array(1.0), np.float32(1)), 100.0)
+    assert member_load(prof, 1.0, 0.65).force == pytest.approx(33312.5)
