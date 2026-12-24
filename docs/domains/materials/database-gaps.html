@@ -32,7 +32,7 @@ recorded S420 as an EN 10025-3/-4 grade whose product standard is unresolved.
 While the pin is digest-only, assignment and reachability from main are reported
 as pending (skipped tests) and are enforced on main.
 The normalized digest is
-<code>d1af2c74bbe1c77e67292c9edce5ce6939ba6f9c405f00028416a43f743c9282</code>.
+<code>16dedda0e09e77fbc0a197cd4a832ab22db4ff45d8dff7c82f1fca4105dec879</code>.
 Normalization decodes UTF-8, replaces CRLF and lone CR with LF, and encodes UTF-8
 before hashing. The loader reports digest drift through
 <code>source_digest_matches</code>; the provenance tests require a match.
@@ -40,8 +40,10 @@ A changed grade module requires inspection and refresh of the provenance
 constants and documentation. API edition metadata is extracted from the
 existing citation; editions not recorded there remain null. Repository
 <a href="../../../LICENSE">LICENSE</a> states <q>MIT License</q> for software.
-That licence does not establish original standards reuse rights. The source was
-inspected on 2026-10-18 UTC; no original standard was fetched.
+That licence does not establish original standards reuse rights. The earlier grade
+source was inspected on 2026-10-18 UTC. The revised source (issue #5999) was
+retrieved, and its digest and the records' <code>retrieved_on_utc</code> set, on
+2026-12-23 UTC. No original standard was fetched.
 <a href="https://github.com/vamseeachanta/digitalmodel/issues/2778">#2778</a>
 records the provenance assignment and knowledge-pack citation audit. Once
 assigned, the revision must identify bytes matching the digest; missing Git

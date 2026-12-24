@@ -4,9 +4,9 @@
 | --- | --- |
 | Module / repository | materials / digitalmodel |
 | Package | `src/digitalmodel/materials` |
-| Pack revision / date | 4 / 2026-10-21 |
+| Pack revision / date | 5 / 2026-12-23 |
 | Code revision | digest-only; assigned after merge ([#2778](https://github.com/vamseeachanta/digitalmodel/issues/2778)) |
-| Normalized grades.py SHA-256 | `d1af2c74bbe1c77e67292c9edce5ce6939ba6f9c405f00028416a43f743c9282` |
+| Normalized grades.py SHA-256 | `16dedda0e09e77fbc0a197cd4a832ab22db4ff45d8dff7c82f1fca4105dec879` |
 | Analysis family | Engineering calculations (EC), AQG r0 Python calculations |
 | Review role | Engineering calculations quality manager |
 | Status | DRAFT; independent review pending |
@@ -15,7 +15,8 @@ The code revision is not yet assigned: the pin is digest-only, so assignment
 and reachability from main are pending (reported as skipped tests) and are
 enforced on main (issue #2778). The digest above hashes UTF-8 text after
 replacing CRLF and lone CR with LF; it identifies the inspected grade source
-bytes only.
+bytes only. That digest was recorded, and the records' `retrieved_on_utc`
+set, on 2026-12-23 UTC.
 
 Issue #5999 changed the EN 10025-2 S275 and S355 tensile minima to 410 and
 470 MPa (3 mm <= t <= 16 mm) and recorded S420 as an EN 10025-3/-4 grade with
@@ -38,6 +39,7 @@ original-standard qualification remains pending.
 | 2 | 2026-10-18 | Normalized digest recorded the inspected source while a reachable revision was pending. |
 | 3 | 2026-10-18 | Assigned reachable source history, re-anchored locators and removed stale inventory claims. |
 | 4 | 2026-10-21 | Linked the executable PSL1 lookup example and expanded the product-level regression coverage; the inspected grade source is unchanged. |
+| 5 | 2026-12-23 | Issue #5999 changed the grade source, so the revision-3 pin no longer identified it; the pin became digest-only, with assignment and re-anchoring pending (#2778, #6120). |
 
 ## 1. Purpose and scope
 
@@ -62,7 +64,7 @@ The line-pipe factory returns geometry and a reference string, with no product-s
 | `lower_bound_toughness` | J, °C, mm, MPa; Pint quantities converted | Method defaults to auto, class to ferritic; reference routes require temperature and yield; method-specific reference thickness, fractile, cap and scope constants remain in source | [src/digitalmodel/materials/ffs_material_library.py:L84-L114] [src/digitalmodel/materials/ffs_material_library.py:L216-L230] [src/digitalmodel/materials/ffs_material_library.py:L267-L368] |
 | `TrueStressStrainCurve` | MPa, °C; true/plastic strain dimensionless | Positive moduli/strengths; exponent strictly between 0 and 1; explicit uniform ultimate true strain required; temperature default is recorded only | [src/digitalmodel/materials/ffs_material_library.py:L395-L452] |
 | Curve evaluation / tables | Tensile strain positive; stress MPa | Negative strain rejected; total/plastic tables default to 20 rows; plateau strain defaults to twice ultimate; minimum row counts 4/3 respectively | [src/digitalmodel/materials/ffs_material_library.py:L473-L556] |
-| `Strengths`, `MaterialRecord`, `RepositoryProvenance` | MPa and repository metadata | Finite positive strengths, tensile at least yield; nonempty identities; mandatory digest and ISO date; schema permits a null revision; shipped records assign a full commit hash; unestablished links remain null | [src/digitalmodel/materials/database_schema.py:L20-L37] [src/digitalmodel/materials/database_schema.py:L52-L78] [src/digitalmodel/materials/database_schema.py:L91-L118] |
+| `Strengths`, `MaterialRecord`, `RepositoryProvenance` | MPa and repository metadata | Finite positive strengths, tensile at least yield; nonempty identities; mandatory digest and ISO date; schema permits a null revision; shipped records carry a null revision while the pin is digest-only, and assignment of a full commit hash is pending (#2778); unestablished links remain null | [src/digitalmodel/materials/database_schema.py:L20-L37] [src/digitalmodel/materials/database_schema.py:L52-L78] [src/digitalmodel/materials/database_schema.py:L91-L118] |
 
 ### Outputs
 
@@ -283,13 +285,13 @@ Historical revision-1 receipt: 212 materials tests passed, with 0 failures/skips
 
 Historical revision-2 receipt: `python -m pytest tests/materials -q -p no:cacheprovider` passes 245 nodes, with 0 failures/skips. The starting materials suite passed 238 nodes. Before documentation corrections, the database suite produced 2 expected failures and 93 passes. Configured-revision tests cover matching normalized bytes, altered bytes and missing Git history. Materials plus structure tests pass 299 nodes; the structure validator passes 18,053 paths. Licensed API verification and independent review remain pending.
 
-Current revision-3 receipt: `python -m pytest tests/materials tests/repo_structure -q -rA -p no:cacheprovider` passes 301 nodes, with no failures or skips: 247 materials and 54 structure tests. Materials counts by file: database 97, audit 49, FFS 33, grade matrix 29 and line pipe 39. The structure validator passes 18,138 paths. The source revision is a main ancestor and its normalized grade-source digest matches the recorded digest. Configured-revision checks retain altered-byte and unavailable-history rejection; the new assertions guard assigned provenance, pack locator resolution and CI history. Original-source qualification and independent review remain pending.
+Historical revision-3 receipt (not the current code pin; the shipped revision is now null): `python -m pytest tests/materials tests/repo_structure -q -rA -p no:cacheprovider` passes 301 nodes, with no failures or skips: 247 materials and 54 structure tests. Materials counts by file: database 97, audit 49, FFS 33, grade matrix 29 and line pipe 39. The structure validator passes 18,138 paths. The source revision then pinned was a main ancestor and its normalized grade-source digest matched the digest then recorded. Configured-revision checks retained altered-byte and unavailable-history rejection; the assertions added then guarded assigned provenance, pack locator resolution and CI history. Original-source qualification and independent review remain pending.
 
 ### Open items
 
 | Item | Scope / evidence needed | Tracking / responsible role |
 | --- | --- | --- |
-| Repository provenance | Assigned source revision and normalized digest identify the same grade text. Locators use that revision; generated inventory claims are bounded to their snapshot. CI retains full history and missing history fails the check. | #2778; materials maintainer |
+| Repository provenance | Pending: shipped records carry a null revision and only the normalized digest identifies the grade text. A source revision is to be assigned after merge, shown to identify the same grade text as the digest, and the locators re-anchored to it (#6120); until then they resolve at the PR #2741 merge. Generated inventory claims are bounded to their snapshot. CI retains full history and missing history fails the check. | #2778; materials maintainer |
 | U1 | UNVERIFIED: original qualification of grade values, dimensions and physical defaults; publisher sources and editions have not been checked here; existing values stay referenced rather than reproduced. [docs/domains/materials/database-gaps.html:L39-L61] | #1204 and issue pending (3); materials maintainer |
 | U2 | UNVERIFIED: correspondence of toughness coefficients and published-anchor tests to the named original publications; only the repository statements were inspected. [src/digitalmodel/materials/ffs_material_library.py:L123-L165] [tests/materials/test_ffs_material_library.py:L5-L17] | issue pending (3); engineering calculations quality manager |
 | U3 | UNVERIFIED: calibrated, independent end-to-end FFS material assessment example; V1 covers a synthetic boundary; V2–V6 are formula anchors, not calibrated end-to-end assessments. [tests/materials/test_ffs_material_library.py:L269-L297] | issue pending (3); engineering calculations quality manager |

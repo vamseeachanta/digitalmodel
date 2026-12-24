@@ -91,6 +91,13 @@ def test_provenance_pins_the_repository_source(database):
 # The PR #2741 merge: the revision the pack's line locators were last anchored
 # at. Historical evidence only; it does not identify the current grade source.
 _HISTORICAL_LOCATOR_ANCHOR = "b4c10284fa7d28398e6fa02c262c219c0fec8fef"
+_UNPINNED_FORBIDDEN_CLAIMS = (
+    r"shipped records assign",
+    r"\bCurrent revision-\d+ receipt",
+    r"\bAssigned source revision\b",
+    r"source revision is a main ancestor",
+    r"Locators use that revision",
+)
 
 
 def _require_assigned_revision(revision):
@@ -287,6 +294,14 @@ def test_shipped_docs_match_source_provenance(database, path):
             r"\b[a-f0-9]{40}\b", document.replace(_HISTORICAL_LOCATOR_ANCHOR, "")
         )
         assert "https://github.com/vamseeachanta/digitalmodel/issues/2778" in document
+        # While unpinned, no present-tense claim of an assigned revision.
+        flat = " ".join(document.split())
+        for claim in _UNPINNED_FORBIDDEN_CLAIMS:
+            assert not re.search(claim, flat, re.IGNORECASE), (
+                f"{path} claims an assigned revision while unpinned: {claim}"
+            )
+        # The stored retrieval date must be stated, apart from older dates.
+        assert provenance.retrieved_on_utc in document
     else:
         assert provenance.repository_revision in document
         assert "digest-only" not in document
