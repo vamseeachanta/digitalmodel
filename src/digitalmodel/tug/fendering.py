@@ -113,6 +113,21 @@ def optimize_fender_height(
     return best
 
 
+def _number(name: str, value) -> float:
+    """Return ``value`` as a finite float; refuse booleans and non-numbers."""
+    if isinstance(value, bool) or type(value).__name__ == "bool_":
+        raise ValueError(f"{name} must be a number, not a boolean")
+    if isinstance(value, (str, bytes)):
+        raise ValueError(f"{name} must be a number, got {value!r}")
+    try:
+        x = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a number, got {value!r}") from exc
+    if not math.isfinite(x):
+        raise ValueError(f"{name} must be finite, got {value}")
+    return x
+
+
 def berthing_energy(
     displacement_t: float,
     approach_speed_m_s: float,
@@ -136,9 +151,7 @@ def berthing_energy(
     Returns:
         BerthingEnergyResult with required energy, utilisation and pass/fail.
     """
-    if displacement_t <= 0 or approach_speed_m_s < 0:
-        raise ValueError("invalid displacement or approach speed")
-    inputs = {
+    raw = {
         "displacement_t": displacement_t,
         "approach_speed_m_s": approach_speed_m_s,
         "fender_rated_energy_kj": fender_rated_energy_kj,
@@ -146,9 +159,17 @@ def berthing_energy(
         "eccentricity_coefficient": eccentricity_coefficient,
         "softness_coefficient": softness_coefficient,
     }
-    for name, value in inputs.items():
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite, got {value}")
+    # A bool is an int subclass, so True would be read as 1 t or 1 m/s
+    # (issue #6289); refuse it as hydrodynamics.berthing_energy does.
+    inputs = {name: _number(name, value) for name, value in raw.items()}
+    displacement_t = inputs["displacement_t"]
+    approach_speed_m_s = inputs["approach_speed_m_s"]
+    fender_rated_energy_kj = inputs["fender_rated_energy_kj"]
+    mass_coefficient = inputs["mass_coefficient"]
+    eccentricity_coefficient = inputs["eccentricity_coefficient"]
+    softness_coefficient = inputs["softness_coefficient"]
+    if displacement_t <= 0 or approach_speed_m_s < 0:
+        raise ValueError("invalid displacement or approach speed")
     # A negative coefficient or rating makes the required energy negative and
     # passes any fender.
     for name in ("fender_rated_energy_kj", "mass_coefficient",
