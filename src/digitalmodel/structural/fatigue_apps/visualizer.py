@@ -26,6 +26,22 @@ sns.set_palette("husl")
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_DESIGN_LIFE_YEARS = 20.0
+
+
+def _design_life_years(given: Optional[float], summary_data: Dict[str, Any]) -> float:
+    """Given design life, else the summary's, else 20 years; None counts as missing."""
+    value = given if given is not None else summary_data.get('design_life_years')
+    if value is None:
+        return DEFAULT_DESIGN_LIFE_YEARS
+    try:
+        years = float(value)
+    except (TypeError, ValueError):
+        years = float('nan')
+    if not np.isfinite(years) or years <= 0:
+        raise ValueError(f"design life must be a finite number of years above zero, got {value!r}")
+    return years
+
 
 class FatigueVisualizer:
     """Create visualizations for fatigue analysis results"""
@@ -180,7 +196,11 @@ class FatigueVisualizer:
             
         Returns:
             Matplotlib figure object
+
+        Raises:
+            ValueError: if the design life is not a finite number above zero
         """
+        design_life = _design_life_years(design_life_years, summary_data)
         fig, axes = plt.subplots(2, 2, figsize=(14, 10))
         
         configs = summary_data.get('configurations', [])
@@ -259,8 +279,6 @@ class FatigueVisualizer:
         ax4.axis('off')
         
         # Create summary text
-        design_life = float(design_life_years if design_life_years is not None
-                            else summary_data.get('design_life_years', 20.0))
         overall_life = summary_data.get('overall_fatigue_life', 0)
         num_conditions = summary_data.get('num_conditions', 0)
         num_struts = summary_data.get('num_struts', 0)

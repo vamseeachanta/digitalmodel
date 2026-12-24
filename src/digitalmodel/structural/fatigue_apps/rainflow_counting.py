@@ -144,32 +144,31 @@ class RainflowCounter:
         
         if len(ranges) == 0:
             logger.warning(f"No cycles found in {label}")
-            return {
-                'label': label,
-                'ranges': np.array([]),
-                'counts': np.array([]),
-                'statistics': {}
-            }
         
         # Apply gate filter to the ranges and their counts
-        if self.gate_value > 0:
+        if self.gate_value > 0 and len(ranges) > 0:
             kept = np.isin(ranges, self.apply_gate_filter(ranges, np.max(ranges)))
             ranges, counts = ranges[kept], counts[kept]
             if len(ranges) == 0:
                 logger.warning(f"Gate filter removed every cycle in {label}")
-                return {'label': label, 'ranges': ranges, 'counts': counts, 'statistics': {}}
 
-        # Calculate statistics
+        # Calculate statistics; with no cycle left the counts are 0 and the ranges NaN
         statistics = {
             'total_cycles': float(np.sum(counts)),
             'unique_ranges': len(ranges),
-            'max_range': float(np.max(ranges)),
-            'min_range': float(np.min(ranges)),
-            'mean_range': float(np.mean(ranges)),
-            'weighted_mean_range': float(np.average(ranges, weights=counts)),
             'turning_points': len(turning_points),
             'original_points': len(time_series)
         }
+        if len(ranges) > 0:
+            statistics.update({
+                'max_range': float(np.max(ranges)),
+                'min_range': float(np.min(ranges)),
+                'mean_range': float(np.mean(ranges)),
+                'weighted_mean_range': float(np.average(ranges, weights=counts)),
+            })
+        else:
+            statistics.update(dict.fromkeys(
+                ('max_range', 'min_range', 'mean_range', 'weighted_mean_range'), float('nan')))
         
         result = {
             'label': label,

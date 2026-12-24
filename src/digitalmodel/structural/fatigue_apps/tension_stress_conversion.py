@@ -21,6 +21,7 @@ Input Files Required:
 """
 
 import os
+import re
 import pandas as pd
 import numpy as np
 from pathlib import Path
@@ -36,6 +37,36 @@ logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+
+def _location_token(location) -> Optional[str]:
+    """Text a location shows in a file name; None for a blank (NaN) entry."""
+    if location is None:
+        return None
+    if isinstance(location, (float, np.floating)):
+        if not np.isfinite(location):
+            return None
+        if float(location).is_integer():
+            return str(int(location))  # pandas reads 1, 2, NaN as 1.0, 2.0, NaN
+    token = str(location).strip()
+    return token or None
+
+
+def match_location(file_name: Union[str, Path], locations: Dict) -> Optional[object]:
+    """Location whose pattern is a whole "_"-separated token of the file stem.
+
+    The longest matching pattern wins, so FC001_Strut1_top_cycles.csv takes
+    Strut1_top over Strut1, and Strut1 never matches FC001_Strut12_cycles.csv.
+    """
+    stem = Path(file_name).stem
+    best = None
+    for pattern, location in locations.items():
+        token = _location_token(pattern)
+        if token is None or not re.search(rf"(?:^|_){re.escape(token)}(?:_|$)", stem):
+            continue
+        if best is None or len(token) > len(best[0]):
+            best = (token, location)
+    return best[1] if best else None
 
 
 class TensionStressConverter:
@@ -142,7 +173,7 @@ class TensionStressConverter:
         stress_range = self.interpolator(tension_range)
         
         # Apply SCF if available
-        if location and location in self.scf_dict:
+        if location is not None and location in self.scf_dict:
             scf = self.scf_dict[location]
             stress_range = stress_range * scf
             logger.debug(f"Applied SCF={scf} for location {location}")
@@ -183,7 +214,14 @@ class TensionStressConverter:
                 'location': location,
                 'stress_ranges': np.array([]),
                 'cycle_counts': np.array([]),
-                'statistics': {}
+                'statistics': {
+                    'num_ranges': 0,
+                    'max_stress': float('nan'),
+                    'min_stress': float('nan'),
+                    'mean_stress': float('nan'),
+                    'weighted_mean_stress': float('nan'),
+                    'total_cycles': 0.0,
+                }
             }
         
         # Convert tension ranges to stress ranges
@@ -251,7 +289,9 @@ class TensionStressConverter:
         Args:
             input_dir: Directory containing cycle count files
             pattern: File pattern to match
-            locations: Dictionary mapping file patterns to locations
+            locations: Dictionary mapping file patterns to locations; a
+                pattern matches a whole "_"-separated token of the file stem
+                (see match_location). A file that matches none is logged.
         
         Returns:
             Summary DataFrame with all results
@@ -266,11 +306,10 @@ class TensionStressConverter:
         for i, file_path in enumerate(files):
             # Determine location if provided
             location = None
-            if locations:
-                for pattern, loc in locations.items():
-                    if pattern in file_path.name:
-                        location = loc
-                        break
+            if locations is not None:
+                location = match_location(file_path.name, locations)
+                if location is None:
+                    logger.warning(f"{file_path.name} matches no SCF location; SCF 1.0 is used")
             
             # Process file
             result = self.process_rainflow_results(file_path, location)
@@ -432,13 +471,15 @@ def main():
         viz_path = Path(args.output_dir) / "lookup_visualization.png"
         converter.visualize_lookup_table(viz_path)
     
-    # Match each file to the longest SCF location in its name
-    locations = {loc: loc for loc in sorted(converter.scf_dict, key=lambda k: -len(str(k)))}
+    # Match each file to the SCF location that is a whole token of its name
+    locations = {loc: loc for loc in converter.scf_dict} if args.scf_file else None
 
     if args.single_file:
         # Process single file
         name = Path(args.single_file).name
-        location = next((loc for loc in locations if str(loc) in name), None)
+        location = match_location(name, locations) if locations is not None else None
+        if locations is not None and location is None:
+            logger.warning(f"{name} matches no SCF location; SCF 1.0 is used")
         result = converter.process_rainflow_results(args.single_file, location)
         output_path = Path(args.output_dir) / f"{Path(args.single_file).stem}_stress.csv"
         converter.save_stress_data(result, output_path)

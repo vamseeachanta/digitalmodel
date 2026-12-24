@@ -1,0 +1,179 @@
+"""Faults found by the after-merge read of #6511 (SCF match, empty gate result, null design life)."""
+
+import logging
+import sys
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from digitalmodel.structural.fatigue_apps import tension_stress_conversion
+from digitalmodel.structural.fatigue_apps.rainflow_counting import RainflowCounter
+from digitalmodel.structural.fatigue_apps.tension_stress_conversion import TensionStressConverter
+from digitalmodel.structural.fatigue_apps.visualizer import FatigueVisualizer
+
+
+# Review point 1: an SCF location matches only a whole "_"-separated token of the file stem.
+def _cli_inputs(tmp_path, scf_rows, cycle_files):
+    lookup = tmp_path / "lookup.csv"
+    # 0 to 1000 kN onto 0 to 1000 MPa, so 250 kN is 250 MPa before the SCF
+    pd.DataFrame({"tension_kn": [0.0, 1000.0], "stress_mpa": [0.0, 1000.0]}).to_csv(lookup, index=False)
+    scf = tmp_path / "scf.csv"
+    pd.DataFrame(scf_rows).to_csv(scf, index=False)
+    cycles = tmp_path / "in"
+    cycles.mkdir()
+    for name in cycle_files:
+        pd.DataFrame({"range": [250.0], "cycles": [1]}).to_csv(cycles / name, index=False)
+    out = tmp_path / "out"
+    out.mkdir()
+    return lookup, scf, cycles, out
+
+
+def _run_cli(monkeypatch, lookup, scf, cycles, out, single=None):
+    argv = ["prog", "--lookup-table", str(lookup), "--scf-file", str(scf),
+            "--input-dir", str(cycles), "--output-dir", str(out)]
+    if single:
+        argv += ["--single-file", str(cycles / single)]
+    monkeypatch.setattr(sys, "argv", argv)
+    tension_stress_conversion.main()
+
+
+def _stress(path):
+    return float(pd.read_csv(path, comment="#")["stress_mpa"].iloc[0])
+
+
+@pytest.mark.parametrize("single", [True, False])
+def test_location_inside_another_name_does_not_match(tmp_path, monkeypatch, single):
+    files = ["FC001_Strut12_cycles.csv", "FC001_Strut1_cycles.csv"]
+    lookup, scf, cycles, out = _cli_inputs(tmp_path, {"location": ["Strut1"], "scf": [1.5]}, files)
+    for name in files if not single else files[:1]:
+        _run_cli(monkeypatch, lookup, scf, cycles, out, single=name if single else None)
+    # Strut12 has no SCF entry: 250 x 1.0
+    assert _stress(out / "FC001_Strut12_cycles_stress.csv") == pytest.approx(250.0)
+    if not single:
+        # Strut1 matches as a whole token: 250 x 1.5
+        assert _stress(out / "FC001_Strut1_cycles_stress.csv") == pytest.approx(375.0)
+
+
+@pytest.mark.parametrize("single", [True, False])
+@pytest.mark.parametrize("ids", [[1, 2, 3], [1.0, 2.0, 3.0, np.nan]], ids=["int", "float-with-blank"])
+def test_numeric_location_ids(tmp_path, monkeypatch, single, ids):
+    scfs = [2.0, 1.1, 1.3, 9.9][: len(ids)]
+    files = ["FC010_Strut3_cycles.csv", "FC010_3_cycles.csv"]
+    lookup, scf, cycles, out = _cli_inputs(tmp_path, {"location": ids, "scf": scfs}, files)
+    if single:
+        for name in files:
+            _run_cli(monkeypatch, lookup, scf, cycles, out, single=name)
+    else:
+        _run_cli(monkeypatch, lookup, scf, cycles, out)
+    # "1" is not a token of FC010_Strut3_cycles, so no SCF: 250 x 1.0 (main gave 500.0 or TypeError)
+    assert _stress(out / "FC010_Strut3_cycles_stress.csv") == pytest.approx(250.0)
+    # "3" is a whole token of FC010_3_cycles: 250 x 1.3 = 325.0
+    assert _stress(out / "FC010_3_cycles_stress.csv") == pytest.approx(325.0)
+
+
+def test_numpy_integer_location_key(tmp_path):
+    lookup, scf, cycles, out = _cli_inputs(tmp_path, {"location": [3], "scf": [1.3]}, ["FC010_3_cycles.csv"])
+    conv = TensionStressConverter(lookup_table_path=lookup, scf_path=scf, output_dir=out)
+    conv.scf_dict = {np.int64(3): 1.3}  # a caller building the dict from .to_numpy() gets NumPy keys
+    summary = conv.process_batch(cycles, "*_cycles.csv", {k: k for k in conv.scf_dict})
+    assert summary["max_stress_mpa"].iloc[0] == pytest.approx(325.0)
+
+
+def test_location_zero_applies_its_scf(tmp_path):
+    lookup, scf, _, out = _cli_inputs(tmp_path, {"location": [0], "scf": [2.0]}, [])
+    conv = TensionStressConverter(lookup_table_path=lookup, scf_path=scf, output_dir=out)
+    # 250 x 2.0 = 500.0; main skipped the SCF because location 0 is falsy
+    assert float(conv.convert_tension_to_stress(250.0, 0)) == pytest.approx(500.0)
+
+
+def test_unmatched_file_logs_a_warning(tmp_path, monkeypatch, caplog):
+    lookup, scf, cycles, out = _cli_inputs(
+        tmp_path, {"location": ["Strut1_top"], "scf": [1.15]}, ["FC001_cycles.csv"])
+    with caplog.at_level(logging.WARNING):
+        _run_cli(monkeypatch, lookup, scf, cycles, out)
+    assert "FC001_cycles.csv matches no SCF location" in caplog.text
+    assert _stress(out / "FC001_cycles_stress.csv") == pytest.approx(250.0)
+
+
+# Review point 2: a file whose every cycle is gated out gives zero cycles, not a batch abort.
+def _load_files(tmp_path):
+    src = tmp_path / "loads"
+    src.mkdir()
+    for name, load in [("calm", [100, 101, 100, 101, 100]), ("storm", [100, 200, 100, 200, 100]),
+                       ("flat", [100, 100, 100, 100, 100])]:
+        pd.DataFrame({"time": range(5), "load": load}).to_csv(src / f"{name}.csv", index=False)
+    return src
+
+
+def test_gate_removing_every_cycle_keeps_the_batch(tmp_path):
+    src = _load_files(tmp_path)
+    counter = RainflowCounter(gate_value=5.0, output_dir=tmp_path / "out")
+    summary = counter.process_batch(src, "*.csv").set_index("label")
+    # calm ranges are 1.0 kN, below the 5 kN gate; flat has no reversals; storm keeps 2 cycles of 100
+    assert summary.loc["calm", "total_cycles"] == 0.0
+    assert summary.loc["flat", "total_cycles"] == 0.0
+    assert summary.loc["storm", "total_cycles"] == 2.0
+    assert summary.loc["storm", "max_range"] == 100.0
+    assert np.isnan(summary.loc["calm", "max_range"])
+    assert summary.loc["calm", "unique_ranges"] == 0
+
+
+def test_empty_gate_result_statistics(tmp_path):
+    result = RainflowCounter(gate_value=50.0, output_dir=tmp_path).process_time_series(
+        np.array([0, 10, 9.5, 10, 0, 9.5, 0], dtype=float))
+    stats = result["statistics"]
+    assert stats["total_cycles"] == 0.0 and stats["unique_ranges"] == 0
+    assert stats["turning_points"] == 7 and stats["original_points"] == 7
+    assert np.isnan(stats["max_range"]) and np.isnan(stats["weighted_mean_range"])
+
+
+def test_stress_batch_accepts_a_zero_cycle_file(tmp_path):
+    src = _load_files(tmp_path)
+    cycles = tmp_path / "cycles"
+    RainflowCounter(gate_value=5.0, output_dir=cycles).process_batch(src, "*.csv")
+    lookup, _, _, out = _cli_inputs(tmp_path, {"location": ["x"], "scf": [1.0]}, [])
+    summary = TensionStressConverter(lookup_table_path=lookup, output_dir=out).process_batch(
+        cycles, "*_cycles.csv").set_index("file")
+    assert summary.loc["calm_cycles.csv", "total_cycles"] == 0.0
+    assert summary.loc["calm_cycles.csv", "num_ranges"] == 0
+    # 100 kN range onto the 1 MPa/kN table: 100.0 MPa, 2 cycles
+    assert summary.loc["storm_cycles.csv", "max_stress_mpa"] == pytest.approx(100.0)
+    assert summary.loc["storm_cycles.csv", "total_cycles"] == 2.0
+
+
+# Review point 3: a null design life falls back to 20 years; a bad one is refused.
+DATA = {"overall_fatigue_life": 50.0, "configurations": [
+    {"config_name": "A", "weight_pct": 100.0, "min_fatigue_life": 50.0}]}
+
+
+def _panel_text(fig):
+    return "\n".join(t.get_text() for ax in fig.axes for t in ax.texts)
+
+
+@pytest.mark.parametrize("stored,expected", [
+    (None, "Design Life Target: 20 years"),
+    (np.int64(25), "Design Life Target: 25 years"),
+    ("25", "Design Life Target: 25 years"),
+])
+def test_stored_design_life(tmp_path, stored, expected):
+    fig = FatigueVisualizer(tmp_path).plot_configuration_comparison({**DATA, "design_life_years": stored})
+    text = _panel_text(fig)
+    assert expected in text
+    # 50 / 20 = 2.50, 50 / 25 = 2.00
+    assert ("Safety Factor: 2.50" if stored is None else "Safety Factor: 2.00") in text
+
+
+@pytest.mark.parametrize("bad", [0, -5, np.nan, np.inf, np.float32(0.0)])
+@pytest.mark.parametrize("where", ["argument", "summary"])
+def test_bad_design_life_is_refused(tmp_path, bad, where):
+    vis = FatigueVisualizer(tmp_path)
+    with pytest.raises(ValueError, match="design life"):
+        if where == "argument":
+            vis.plot_configuration_comparison(DATA, design_life_years=bad)
+        else:
+            vis.plot_configuration_comparison({**DATA, "design_life_years": bad})
