@@ -369,6 +369,16 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             pytest.approx(0.358704)
         )
         assert result["thickness"]["With Corrosion Allowance"] == pytest.approx(0.375)
+    elif workflow["id"] == "weld-fatigue-quickcheck":
+        result = cfg["weld_fatigue"]["result"]
+        # DNV-RP-C203 Table 2-2, class F with CP above 1e6 cycles: m = 5, log a = 15.091;
+        # thickness factor (40/25)^0.25. D = 25 x (1e5/N(28 MPa) + 1e6/N(16 MPa)).
+        factor = (40.0 / 25.0) ** 0.25
+        allowable = [10**15.091 / (s * factor) ** 5 for s in (28.0, 16.0)]
+        damage = 25.0 * (1.0e5 / allowable[0] + 1.0e6 / allowable[1])
+        assert result["total_damage"] == pytest.approx(damage, rel=1e-9)
+        assert result["pass_fail"] == "PASS"
+        assert cfg["screening_status"] == "pass"
     elif workflow["id"] == "fatigue-analysis":
         damage = cfg["fatigue_analysis"]["damage"]
         # Miner sum: 500000/460740.162 + 2000000/2087133.789

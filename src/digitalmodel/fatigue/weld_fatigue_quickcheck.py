@@ -387,6 +387,63 @@ def result_to_html(result: WeldFatigueResult) -> str:
 </body></html>"""
 
 
+def result_to_dict(result: WeldFatigueResult) -> dict:
+    """Return the result as plain JSON-ready values, with one record per bin."""
+    payload = {
+        key: getattr(result, key)
+        for key in (
+            "weld_class",
+            "environment",
+            "standard",
+            "thickness_mm",
+            "t_ref_mm",
+            "thickness_exponent",
+            "design_life_years",
+            "block_years",
+            "total_damage",
+            "allowable_damage",
+            "life_factor",
+            "pass_fail",
+        )
+    }
+    payload["bins"] = result.bins.to_dict(orient="records")
+    payload["notes"] = list(result.notes)
+    return payload
+
+
+def router(cfg: dict) -> dict:
+    """Engine arm for the ``weld_fatigue`` basename (#818).
+
+    Runs :func:`run_from_config` on ``cfg["weld_fatigue"]`` and writes
+    ``weld_fatigue_summary.json``, ``weld_fatigue_result.csv`` and
+    ``weld_fatigue_result.html`` to ``<result folder>/weld_fatigue``. The result
+    goes back in ``cfg["weld_fatigue"]["result"]``.
+    """
+    import json
+    import pathlib
+
+    settings = cfg["weld_fatigue"]
+    result = run_from_config({"weld_fatigue": settings})
+
+    analysis = cfg.get("Analysis") or {}
+    if analysis.get("result_folder"):
+        base = pathlib.Path(analysis["result_folder"])
+    else:
+        base = pathlib.Path(cfg.get("_config_dir_path") or pathlib.Path.cwd()) / "results"
+    out_dir = base / "weld_fatigue"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    payload = result_to_dict(result)
+    summary_path = out_dir / "weld_fatigue_summary.json"
+    summary_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    (out_dir / "weld_fatigue_result.csv").write_text(result_to_csv(result), encoding="utf-8")
+    (out_dir / "weld_fatigue_result.html").write_text(result_to_html(result), encoding="utf-8")
+
+    cfg["weld_fatigue"] = {**settings, "result": payload, "summary_json": str(summary_path)}
+    cfg["screening_status"] = "pass" if result.passed else "fail"
+    return cfg
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI: ``python -m digitalmodel.fatigue.weld_fatigue_quickcheck cfg.yml``."""
     import argparse
