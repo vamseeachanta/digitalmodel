@@ -1,0 +1,1 @@
+- Add binary STL and glTF 2.0 export of CadGeometry triangle and convex planar polygon faces; geometry that would need repair, including faces that collapse or reverse in float32, is refused.

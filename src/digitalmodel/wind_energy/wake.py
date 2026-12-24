@@ -269,12 +269,23 @@ def farm_table(layout: Layout, curve, model: str = "gaussian", k: float | None =
            *((a.shape, a.tobytes()) for a in arrays))
     if key not in _KEPT_TABLES:
         table = _tabulate(layout, curve, model, k, direction_step_deg, direction_sigma_deg, speeds.copy())
-        for a in table:
-            a.flags.writeable = False
         while len(_KEPT_TABLES) >= _KEPT_MAX:
             _KEPT_TABLES.pop(next(iter(_KEPT_TABLES)))
-        _KEPT_TABLES[key] = table
-    return FarmTable(*_KEPT_TABLES[key])
+        # Keep immutable bytes, not arrays (#2313). setflags(write=False) on an
+        # array that owns its data can be undone by any caller, and a shared
+        # header lets a caller reshape the kept table in place.
+        _KEPT_TABLES[key] = tuple((a.tobytes(), a.dtype, a.shape) for a in table)
+    return FarmTable(*(_kept_array(*kept) for kept in _KEPT_TABLES[key]))
+
+
+def _kept_array(data: bytes, dtype, shape) -> np.ndarray:
+    """A fresh read-only header over immutable kept bytes.
+
+    NumPy cannot make an array writable when its ultimate base is a ``bytes``
+    object, and each call gets its own header, so shape or dtype changes do
+    not reach the kept table. https://numpy.org/doc/stable/reference/generated/numpy.ndarray.flags.html
+    """
+    return np.ndarray(shape, dtype=dtype, buffer=data)
 
 
 def _tabulate(layout, curve, model, k, direction_step_deg, direction_sigma_deg, speeds) -> tuple:

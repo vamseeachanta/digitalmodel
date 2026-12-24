@@ -71,7 +71,7 @@ No maintained Python package implementing the Eça–Hoekstra least-squares proc
 
 ## 3. Pilot: convergence guard with a pyGCS cross-check
 
-Module: `src/digitalmodel/solvers/openfoam/convergence_guard.py` (#5769), called by `grid_convergence.gci_report` (key `guard`); test `tests/solvers/openfoam/test_convergence_guard.py`. pyGCS is used only at version 1.1.1 and only when installed; no optional extra is declared yet. Script: `scripts/oss_pilots/openfoam_pygcs_crosscheck.py`. Test: `tests/scripts/test_openfoam_pygcs_crosscheck.py` (the pyGCS-dependent tests skip when the package is absent). pyGCS is not a dependency of digitalmodel. Reproduce with:
+Module: `src/digitalmodel/solvers/openfoam/convergence_guard.py` (#5769), called by `grid_convergence.gci_report` (key `guard`); test `tests/solvers/openfoam/test_convergence_guard.py`. pyGCS is used only at version 1.1.1 and only when installed; install it with the optional extra `gci` (`uv sync --extra gci`), which pins it at that version. Script: `scripts/oss_pilots/openfoam_pygcs_crosscheck.py`. Test: `tests/scripts/test_openfoam_pygcs_crosscheck.py` (the pyGCS-dependent tests skip when the package is absent). pyGCS is not a required dependency of digitalmodel. Reproduce with:
 
 ```bash
 uv venv /tmp/pilot && uv pip install --python /tmp/pilot/bin/python pyGCS==1.1.1 numpy
@@ -147,3 +147,63 @@ Table 6. Groups and entry routes. No 2026 ESI/Keysight OpenFOAM Conference was f
 - NASA NPARC, "Examining Spatial (Grid) Convergence", www.grc.nasa.gov/www/wind/valid/tutorial/spatconv.html.
 - W. L. Oberkampf and C. J. Roy (2010), *Verification and Validation in Scientific Computing*, Cambridge University Press, Chapter 8.
 - G. Olenik et al., OGL, arXiv 2509.16081; amgxCoupled4Foam, arXiv 2403.07882; petsc4Foam, arXiv 2209.06105; Maric et al. 2024, arXiv 2402.16196.
+
+## Update 24 December 2026 (CFD scout, Thursday)
+
+### Answer
+
+1. **ADD pymbar (MIT) as an optional comparator for the standard error of a settled force mean** ([#6821](https://github.com/vamseeachanta/digitalmodel/issues/6821)). `pymbar.timeseries.statistical_inefficiency` is applied to the window chosen by `force_cycle_average.central_value`. On noise-dominated histories it reproduces the exact AR(1) statistical inefficiency within 2.0 %, and its 2-standard-error interval covers the true mean in 93.7 % of 300 replicates (repository half-period blocks: 88.0 %). On deterministic vortex shedding (VS-01 mean Cd) it overstates the standard error by a factor of 61 to 109, so the comparator reports `NOT_ESTABLISHED` there. pymbar is the comparator only, and the repository code remains the calculator.
+2. **Do not use `pymbar.timeseries.detect_equilibration` for the transient cut.** On the VS-01 medium and fine histories it keeps the start-up transient from t = 0 and biases mean Cd low by 0.78 % and 0.73 %.
+3. **No release changes since 22 December.** ESI v2612 is not announced in any source found (*not verified*: openfoam.com could not be opened). foamlib, fluidfoam, pybFoam, pyprecice, SALib and OpenTURNS have no new PyPI release since that report. **WATCH brae** (AGPL-3.0, CUDA port of OpenFOAM solvers including interFoam), as an external program only.
+
+### New candidates scored
+
+Scales as in Table 2.
+
+| Candidate | URL | SPDX | Activity (latest release; stars; last push) | Validation evidence | Plug-in route | Fit | Mat. | Lic. | Val. | Effort | Verdict |
+|---|---|---|---|---|---|---:|---:|---:|---:|---:|---|
+| pymbar `timeseries` | github.com/choderalab/pymbar | MIT | 4.0.3 (21 Mar 2024, PyPI); 321; 12 Feb 2026. Documentation lists 4.1 and 4.2 (*not verified* on conda-forge) | Chodera et al. 2007 and Chodera 2016; own test suite; pilot below | Optional comparator script | 3 | 4 | 5 | 3 | 5 | **ADD** |
+| pyblock | github.com/jsspencer/pyblock | BSD-3-Clause (PyPI) | 0.7.2 (14 Dec 2026); 46 | Flyvbjerg–Petersen blocking | Optional comparator | 3 | 2 | 5 | 3 | 4 | WATCH (alternative to pymbar) |
+| pymser | github.com/IBM/pymser | BSD-3-Clause | 1.0.22 (8 May 2025) | MSER equilibration detection | Optional dependency | 2 | 2 | 5 | 2 | 3 | SKIP: requires torch and statsmodels |
+| emcee `autocorr` | github.com/dfm/emcee | MIT | 3.1.6 (19 Apr 2024); 1,610 | Goodman–Weare/Sokal windowing | Optional comparator | 2 | 4 | 5 | 3 | 4 | WATCH |
+| brae | github.com/simd-ai/brae | AGPL-3.0 | No tags; created 2 Jul 2026; pushed 24 Dec 2026 | Field-by-field gates against serial OpenFOAM v2412; interFoam stepped 2 to 520 steps, none to end time; its benchmarks compare 1 GH200 with 72 Grace CPU cores, not "GPU-accelerated OpenFOAM" | External program on a case directory | 3 | 2 | 2 | 2 | 3 | WATCH |
+| XCALibre.jl | github.com/mberto79/XCALibre.jl | MPL-2.0 | 65; 24 Dec 2026 | Not established: no marine VoF case found | External (Julia) | 1 | 2 | 5 | 2 | 2 | SKIP |
+| NeoFOAM | github.com/exasim-project/NeoFOAM | none listed | 77; 24 Dec 2026 | — | — | 1 | 2 | 1 | 1 | 1 | SKIP: no licence |
+| Foam-Agent, OpenReynolds | github.com/csml-rpi/Foam-Agent, github.com/InviscidAI/OpenReynolds | MIT | 420 and 227 stars; pushed Dec 2026 | Foam-Agent: CMAME paper; OpenReynolds claims 88 published experiments (*not verified*) | External LLM case generators | 1 | 2 | 5 | 2 | 2 | WATCH: no convergence or uncertainty gate is evident in either |
+| solids4foam | github.com/solids4foam/solids4foam | GPL-3.0 | 122; 24 Dec 2026 | Published FSI benchmarks | External solver | 2 | 4 | 2 | 4 | 1 | WATCH with preCICE for sloshing FSI |
+
+Table 7. Candidates new since 22 December 2026. Stars and push dates come from the GitHub search API, and release dates from PyPI.
+
+### Pilot: pymbar standard error beside the half-period block standard error
+
+Script: `scripts/oss_pilots/openfoam_pymbar_settled_mean.py`. Test: `tests/scripts/test_openfoam_pymbar_settled_mean.py` (tests that need pymbar skip when it is absent). The comparator reports AGREE when the two standard errors are within a factor of 2, otherwise `NOT_ESTABLISHED` with the reason. Reproduce with:
+
+```bash
+uv venv /tmp/pilot && uv pip install --python /tmp/pilot/bin/python pymbar==4.0.3 numpy scipy loguru pyyaml pydantic
+PYTHONPATH=src /tmp/pilot/bin/python scripts/oss_pilots/openfoam_pymbar_settled_mean.py --reps 300
+```
+
+| Grid | Mean Cd, central value | Mean Cd, run record (20 cycles) | Difference | SE, half-period blocks | SE, pymbar same window (g) | Ratio | Verdict | detect_equilibration t0 / mean Cd |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| coarse | 1.345100 | 1.345107 | 7.2 × 10⁻⁶ | 1.56 × 10⁻⁵ | 1.34 × 10⁻³ (19.2) | 86.0 | NOT_ESTABLISHED | 45.5 / 1.344621 |
+| medium | 1.348946 | 1.348959 | 1.35 × 10⁻⁵ | 2.24 × 10⁻⁵ | 1.36 × 10⁻³ (18.9) | 60.8 | NOT_ESTABLISHED | **0.0** / 1.338422 (−0.78 %) |
+| fine | 1.349556 | 1.349561 | 4.9 × 10⁻⁶ | 1.25 × 10⁻⁵ | 1.36 × 10⁻³ (19.1) | 109.1 | NOT_ESTABLISHED | **0.0** / 1.339749 (−0.73 %) |
+
+Table 8. VS-01 cylinder Re 100, mean Cd from `docs/domains/cfd/runs/vs-01-cylinder-re100/results/history_*.csv`. Period is the shedding period 1/St, and the repository transient end is 34.3 to 34.6 time units. The run-record window is independent of the four-period central window, and the two means differ by less than the repository standard error on every grid.
+
+| Synthetic history (300 replicates, P 400, 8,000 samples, transient 5 e^(−t/600)) | RMS error of mean | Mean SE, blocks | Coverage ±2 SE, blocks | Mean SE, pymbar | Coverage ±2 SE, pymbar |
+|---|---:|---:|---:|---:|---:|
+| AR(1) noise, phi 0.9, sigma 0.05 | 0.0126 | 0.0114 | 0.880 | 0.0125 | 0.937 |
+| AR(1) noise, phi 0.99, sigma 0.02 (integrated correlation time 199 samples, window 1,600) | 0.0496 | 0.0331 | 0.797 | 0.0383 | 0.833 |
+| Sinusoid A 0.2 at the stated period + AR(1) phi 0.9 | 0.0126 | 0.0328 | 0.987 | 0.0405 | 1.000 |
+| Sinusoid A 0.2 at the stated period + white noise sigma 10⁻⁴ | 9.4 × 10⁻⁵ | 0.0303 | 1.000 | 0.0394 | 1.000 |
+
+Table 9. Monte Carlo against the exact mean 1. Python 3.12, pymbar 4.0.3, run 24 December 2026, 4.6 s wall.
+
+Findings:
+
+- On noise the two estimators agree within a factor of 1.1, and pymbar's coverage is closer to the nominal 95 %. The 88.0 % coverage of the block estimate is consistent with eight blocks (seven degrees of freedom): a coverage factor of 2 gives about 91 % for Student t with 7 degrees of freedom. A 95 % statement from eight blocks therefore needs a coverage factor of 2.365, not 2. This observation is recorded only, and no repository number changes.
+- When the record is short relative to the correlation time (phi 0.99), both estimators understate the error (coverage 0.80 and 0.83). Neither tool removes the need for a longer run.
+- When a deterministic oscillation has a fundamental at the stated period, the half-period block standard error is about 320 times the actual RMS error of the mean (0.0303 against 9.4 × 10⁻⁵). The estimate is large, not small, so coverage remains 100 %. Mean Cd in VS-01 does not show this because Cd oscillates at twice the shedding frequency, so each half-period block contains a whole Cd cycle. For the LTS hull-force wobble, whose period is the stated period, the reported standard error is therefore an upper bound and not an estimate. The settled-window half range should be quoted alongside it.
+- pymbar applies a noise model to every signal. A disagreement of more than a factor of 2 therefore identifies a deterministic oscillation or a short record, and in both cases the standard error is `not established` by either tool alone.
+- pymbar's import prints a JAX banner and a timeseries warning to the console. The pilot suppresses both.

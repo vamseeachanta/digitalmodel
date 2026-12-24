@@ -67,12 +67,16 @@ lengths in mm, Young's modulus in MPa, areas in mm^2, second moments in mm^4.
 
 import math
 from dataclasses import dataclass, field
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
+
+import numpy as np
+
+from digitalmodel.common import validate as _v
 
 from digitalmodel.common.limits import within_limit
 
 from .models import MaterialProperties, PlateGeometry
-from .buckling import PlateBucklingAnalyzer, ColumnBucklingAnalyzer
+from .buckling import PlateBucklingAnalyzer, ColumnBucklingAnalyzer, _require_gamma_m
 from digitalmodel.codes import DNV_RP_C201
 
 
@@ -164,6 +168,9 @@ class PanelBucklingResult:
     passes: bool
     details: Dict = field(default_factory=dict)
     code_reference: str = ""   # governing code, e.g. "DNV-RP-C201 (2010)"
+    # Applied inputs accepted but not evaluated by a mode, e.g. ("sigma_y",)
+    # from the plate-field check, which has no biaxial interaction (#6739).
+    not_evaluated: Tuple[str, ...] = ()
 
 
 @dataclass
@@ -363,10 +370,31 @@ class StiffenedPanelBucklingAnalyzer:
         applied-stress interaction. Validated against the 0119-015 worked
         example (fET=441.66 MPa, lambda_T=0.729, fT=215.61 MPa).
 
+        Stresses are compression positive. Eq. 7.35 raises each stress ratio
+        to the non-integer power c = 2 - s/l, so (#6942): the shear term uses
+        |tau| (the shear sign does not change buckling), and when sigma_x or
+        sigma_y is tensile beta = 1.0, the Sec. 7.5.2 value and the minimum
+        of (3C + 0.2) / (C + 0.2) over C >= 0, so fET is not raised above the
+        Eq. 7.35 value. ``beta_basis`` records which rule set beta.
+
+        Accepted inputs: ``sigma_x``, ``sigma_y`` and ``tau`` real and
+        finite; ``gamma_m``, and ``torsional_length`` and ``beta`` when
+        given, real, finite and > 0. Bool, None, NaN, infinity, complex,
+        text, masked, datetime and timedelta values are refused.
+
         Returns a dict with ``fET`` (elastic torsional buckling stress),
         ``lambda_T`` (torsional slenderness), ``fT`` (characteristic torsional
-        buckling resistance) and ``utilization`` (= sigma_x / (fT/gamma_m)).
+        buckling resistance), ``beta``, ``beta_basis`` and ``utilization``
+        (= sigma_x / (fT/gamma_m), floored at 0).
         """
+        sigma_x = _v.finite("sigma_x", sigma_x)
+        sigma_y = _v.finite("sigma_y", sigma_y)
+        tau = _v.finite("tau", tau)
+        gamma_m = _require_gamma_m(gamma_m)
+        if torsional_length is not None:
+            torsional_length = _v.positive("torsional_length", torsional_length)
+        if beta is not None:
+            beta = _v.positive("beta", beta)
         st = panel.stiffener
         t_p = panel.plate_thickness
         s = st.spacing
@@ -392,15 +420,21 @@ class StiffenedPanelBucklingAnalyzer:
         ref = self.plate_elastic_reference(panel)
         sigma_j = self._von_mises(sigma_x, sigma_y, tau)
         if beta is not None:
-            pass
+            beta_basis = "caller"
         elif sigma_j <= 0:
             beta = 1.0  # no in-plane stress -> no plate restraint reduction
+            beta_basis = "no stress: beta = 1.0"
+        elif sigma_x < 0 or sigma_y < 0:
+            # #6942: a negative ratio to the power c is complex.
+            beta = 1.0
+            beta_basis = "tension: Sec. 7.5.2 beta = 1.0"
         else:
+            beta_basis = "Eq. 7.35"
             c = 2.0 - s / panel.plate_length
             interaction = (
                 (sigma_x / ref["fEpx"]) ** c
                 + (sigma_y / ref["fEpy"]) ** c
-                + (tau / ref["fEpt"]) ** c
+                + (abs(tau) / ref["fEpt"]) ** c
             ) ** (1.0 / c)
             lambda_e = fy / sigma_j * interaction
             fe_p = fy / math.sqrt(1.0 + lambda_e ** 2)
@@ -443,6 +477,7 @@ class StiffenedPanelBucklingAnalyzer:
             "lambda_T": lambda_T,
             "fT": fT,
             "beta": beta,
+            "beta_basis": beta_basis,
             "utilization": max(0.0, util),
         }
 
@@ -658,7 +693,31 @@ class StiffenedPanelBucklingAnalyzer:
         ``sigma_y`` is therefore refused unless ``sigma_y_carried_by_girder``
         states that the stiffener is checked neglecting sigma_y (Sec. 7.1,
         method 2 of Sec. 8.4). Sniped stiffeners (Sec. 7.7.2) are not covered.
+
+        The plate-field check has no biaxial interaction, so with the girder
+        flag a nonzero ``sigma_y`` is listed in ``not_evaluated`` (and
+        ``details["not_evaluated"]``) as ``("sigma_y",)``; plate buckling
+        under that load is not established (#6739). No utilisation changes.
+
+        Accepted inputs: ``sigma_x``, ``sigma_y``, ``tau`` and ``z_star`` real
+        and finite; ``lateral_pressure`` real, finite and >= 0;
+        ``sigma_y_carried_by_girder`` a Python or NumPy bool. Bool, None,
+        NaN, infinity, complex, text and masked values are refused for every
+        numeric input.
         """
+        sigma_x = _v.finite("sigma_x", sigma_x)
+        sigma_y = _v.finite("sigma_y", sigma_y)
+        tau = _v.finite("tau", tau)
+        lateral_pressure = _v.non_negative("lateral_pressure", lateral_pressure)
+        z_star = _v.finite("z_star", z_star)
+        if not isinstance(sigma_y_carried_by_girder, (bool, np.bool_)):
+            raise TypeError(
+                "sigma_y_carried_by_girder must be a bool, got "
+                f"{sigma_y_carried_by_girder!r}"
+            )
+        sigma_y_carried_by_girder = bool(sigma_y_carried_by_girder)
+        # A negative gamma_m turned a failing column mode into a pass.
+        _require_gamma_m(gamma_m)
         if sigma_y != 0.0 and not sigma_y_carried_by_girder:
             raise ValueError(
                 "sigma_y != 0: DNV-RP-C201 Sec. 7.3 Cys (Eq. 7.16) and p0 "
@@ -704,6 +763,7 @@ class StiffenedPanelBucklingAnalyzer:
             "lateral_pressure": lateral_pressure,
             "pressure_side": pressure_side,
             "standard": "DNV-RP-C201",
+            "not_evaluated": list(plate_res.not_evaluated),
         }
 
         return PanelBucklingResult(
@@ -716,4 +776,5 @@ class StiffenedPanelBucklingAnalyzer:
             passes=within_limit(governing_util, 1.0),
             details=details,
             code_reference=DNV_RP_C201.label,
+            not_evaluated=tuple(plate_res.not_evaluated),
         )

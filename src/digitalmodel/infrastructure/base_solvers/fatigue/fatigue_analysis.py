@@ -6,10 +6,12 @@ from assetutilities.common.yml_utilities import WorkingWithYAML
 
 # Reader imports
 from digitalmodel.common.validate import non_negative
-from digitalmodel.signal_processing.time_series.time_series_analysis import TimeSeriesAnalysis
+from digitalmodel.signal_processing.time_series.time_series_components import TimeSeriesComponents
 
 wwy = WorkingWithYAML()
-tsa = TimeSeriesAnalysis()
+# TimeSeriesAnalysis is the router and has no count_cycles; the ASTM E1049
+# rainflow count lives on TimeSeriesComponents (#785).
+tsa = TimeSeriesComponents()
 
 
 class FatigueAnalysis:

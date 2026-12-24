@@ -1,0 +1,19 @@
+{
+  "part": "plates",
+  "ra_star": 50,
+  "grid": "coarse",
+  "nx": 12,
+  "ny": 60,
+  "n_entry": 15,
+  "cells": 900,
+  "entry_length_m": 0.03,
+  "spacing_m": 0.01,
+  "height_m": 0.1,
+  "depth_m": 0.001,
+  "delta_t_k": 10.0,
+  "prandtl": 0.71,
+  "nu": 2.1548549834120302e-05,
+  "alpha": 3.0350070188901836e-05,
+  "t_wall": 310.0,
+  "t_amb": 300.0
+}

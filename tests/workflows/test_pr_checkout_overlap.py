@@ -32,6 +32,7 @@ MOUNT = "Mount the CI image and check out the merge commit"
 START = "Start the full checkout in the background"
 WAIT = "Wait for the full checkout"
 SETUP = "Install uv and Python 3.12 (with cache)"
+HISTORY = "Fetch the history of main"
 
 
 def steps():
@@ -85,6 +86,8 @@ def origin(tmp_path):
     git("commit", "-q", "-m", "c1", cwd=work)
     c1 = git("rev-parse", "HEAD", cwd=work)
     (work / "src.py").write_text("x = 2\n", encoding="utf-8")
+    # c2 changes the lock, so c1's lock blob exists only in history.
+    (work / "uv.lock").write_text("lock 2\n", encoding="utf-8")
     git("add", ".", cwd=work)
     git("commit", "-q", "-m", "c2", cwd=work)
     c2 = git("rev-parse", "HEAD", cwd=work)
@@ -121,7 +124,7 @@ def test_background_checkout_gives_the_merge_commit_and_its_parents(origin, tmp_
     assert copied.returncode == 0, copied.stderr
     # The root-file copy holds top-level files only: no folder contents.
     copy = runner / "root-files"
-    assert (copy / "uv.lock").read_text(encoding="utf-8") == "lock\n"
+    assert (copy / "uv.lock").read_text(encoding="utf-8") == "lock 2\n"
     assert (copy / "pyproject.toml").is_file()
     assert not (copy / "docs" / "domains" / "page.html").exists()
     assert not (copy / "scripts").exists()
@@ -143,9 +146,42 @@ def test_background_checkout_gives_the_merge_commit_and_its_parents(origin, tmp_
         assert (workspace / path).is_file(), path
     assert git("status", "--porcelain", "--untracked-files=no", cwd=workspace) == ""
     # The later history step still works on this shallow clone.
-    git("fetch", "--quiet", "--no-tags", "--unshallow", "origin", "+refs/heads/main:refs/remotes/origin/main",
-        cwd=workspace)
+    fetched = run_step(HISTORY, workspace, runner, env)
+    assert fetched.returncode == 0, fetched.stderr
     assert git("cat-file", "-t", origin["c1"], cwd=workspace) == "commit"
+
+
+def test_history_step_gives_blobs_on_the_blob_less_image_clone(origin, tmp_path):
+    """The CI image path: a blob-less depth-2 promisor clone of the merge commit.
+
+    legacy_evidence runs git with GIT_NO_LAZY_FETCH=1. Before the fix the history
+    step only unshallowed, so `git show HEAD:src.py` (a file the PR left
+    unchanged) exited 128, as in PR #5847's runner 4 on 22 Dec 2026."""
+    workspace, runner = tmp_path / "workspace", tmp_path / "runner"
+    workspace.mkdir()
+    runner.mkdir()
+    git("init", "-q", cwd=workspace)
+    git("remote", "add", "origin", origin["url"], cwd=workspace)
+    git("config", "remote.origin.promisor", "true", cwd=workspace)
+    git("config", "remote.origin.partialclonefilter", "blob:none", cwd=workspace)
+    git("fetch", "-q", "--no-tags", "--depth=2", "--filter=blob:none", "origin",
+        f"+{origin['merge']}:refs/remotes/pull/7/merge", cwd=workspace)
+    git("update-ref", "--no-deref", "HEAD", origin["merge"], cwd=workspace)
+    no_lazy = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    no_lazy["GIT_NO_LAZY_FETCH"] = "1"
+
+    def show(revision):
+        return subprocess.run(["git", "show", revision], cwd=workspace, env=no_lazy,
+                              capture_output=True, text=True)
+
+    assert show("HEAD:src.py").returncode != 0  # the image clone holds no blobs
+    fetched = run_step(HISTORY, workspace, runner, {"REPOSITORY_URL": origin["url"]})
+    assert fetched.returncode == 0, fetched.stderr
+    assert git("rev-parse", "--is-shallow-repository", cwd=workspace) == "false"
+    assert show("HEAD:src.py").stdout == "x = 2\n"
+    assert show("HEAD:uv.lock").stdout == "lock 2\n"
+    # c1's lock differs from HEAD's: a blob reachable only from history.
+    assert show(f"{origin['c1']}:uv.lock").stdout == "lock\n"
 
 
 def test_wait_fails_when_the_background_checkout_failed(origin, tmp_path):
@@ -202,6 +238,36 @@ def test_budget_comes_from_the_newest_nightly_of_seven_days_that_published_one(t
                           check=True, capture_output=True, text=True)
     assert "No nightly budget in the last seven days" in none.stdout
     assert not (runner / "slow-tests.txt").exists()
+
+
+def test_budget_download_names_the_repository_before_any_checkout(tmp_path):
+    """The budget step runs first, in an empty workspace. There `gh run download`
+    without --repo exits with "failed to run git: fatal: not a git repository", so
+    every PR run from 20 to 24 Dec 2026 logged "No nightly budget" (run 51632787305,
+    runner 2) and the budget never applied. This stub fails the same way unless the
+    repository is named, and runs the step in a folder that is not a git checkout."""
+    fetch = steps()[0][BUDGET]["run"] + WAIT_FOR_BUDGET
+    runner = tmp_path / "runner"
+    runner.mkdir()
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    stub = """
+    gh() {
+        if [ "$1" = api ]; then printf '33\\n'; return; fi
+        case " $* " in
+            *" --repo example/repo "*) ;;
+            *) echo "failed to run git: fatal: not a git repository" >&2; return 1 ;;
+        esac
+        mkdir -p "$RUNNER_TEMP/test-budget"
+        echo "tests/a/test_unit.py::test_slow" > "$RUNNER_TEMP/test-budget/slow-tests.txt"
+    }
+    """
+    env = {**os.environ, "RUNNER_TEMP": str(runner), "GITHUB_REPOSITORY": "example/repo",
+           "GIT_CEILING_DIRECTORIES": str(tmp_path)}
+    done = subprocess.run(["bash", "-e", "-c", stub + fetch], cwd=workspace, env=env,
+                          check=True, capture_output=True, text=True)
+    assert "Test budget from nightly run 33." in done.stdout
+    assert (runner / "slow-tests.txt").read_text(encoding="utf-8") == "tests/a/test_unit.py::test_slow\n"
 
 
 def test_no_pr_test_above_ten_seconds_outside_the_mandatory_lists(tmp_path, monkeypatch):

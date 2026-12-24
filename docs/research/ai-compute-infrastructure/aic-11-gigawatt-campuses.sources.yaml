@@ -1,0 +1,343 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-11-gigawatt-campuses.md
+issue: 5855
+source_of_entries: AIC-11 work package of the AI compute research programme
+checked: '2026-12-22'
+companion_file: aic-11-gigawatt-campuses.records.yaml
+access_note: >-
+  Second-reader pass, 22 Dec 2026; third pass 22 Dec 2026. Status read means
+  the cited value was checked against page text that was fetched, with these
+  limits: S44 was read as indexed text only, S25 as an excerpt, and the PDFs
+  S74 to S76 were read as text extracted locally from the publisher's file.
+  S71 and S72 are located_not_read and rest on the second reader's check.
+  located_not_read means every fetch was refused (HTTP 403, bot wall or empty
+  body); the values that rest only on such a source are marked unverified in
+  the note. Epoch AI directory pages change over time; values are as shown on
+  the update date given in the citation.
+sources:
+- id: S1
+  citation: Crusoe's Abilene data center officially live, serving Oracle and OpenAI's Stargate. DatacenterDynamics, date not confirmed.
+  url: https://www.datacenterdynamics.com/en/news/crusoes-abilene-data-center-officially-live-serving-oracle-and-openais-stargate/
+  status: located_not_read
+  note: HTTP 403 on every fetch. Its values (980,000 sq ft, 200 MW, phase 2 mid-2026) are now cited to S2 and S3.
+- id: S2
+  citation: Crusoe adds 4.5 GW natural gas to fuel AI, expands Abilene data center to 1.2 GW. Data Center Frontier, 24 March 2025.
+  url: https://www.datacenterfrontier.com/hyperscale/article/55276169/crusoe-adds-45-gw-natural-gas-to-fuel-ai-expands-abilene-data-center-to-1-2-gw
+  status: read
+- id: S3
+  citation: Crusoe secures $11.6bn for OpenAI's Stargate data center in Texas. RCR Wireless News, 22 May 2025.
+  url: https://www.rcrwireless.com/20250522/ai-ml/crusoe-openai-stargate
+  status: read
+- id: S4
+  citation: An inside look at the Abilene AI data center (blog). Crusoe, 5 August 2025.
+  url: https://www.crusoe.ai/resources/blog/an-inside-look-at-the-abilene-ai-data-center
+  status: read
+- id: S5
+  citation: Texas data center water use. Texas Tribune, 25 September 2025.
+  url: https://www.texastribune.org/2025/09/25/texas-data-center-water-use/
+  status: read
+- id: S6
+  citation: 'Frontier data centers directory: OpenAI Stargate Abilene. Epoch AI, updated 1 November 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/openai-stargate-abilene
+  status: read
+- id: S7
+  citation: 'Satellite explorer: OpenAI Stargate Abilene. Epoch AI.'
+  url: https://epoch.ai/data/data-centers/satellite-explorer/OpenAIStargateAbilene
+  status: read
+  note: The URL now serves the same page as S6; the build-out timeline was read there. The note cites S6.
+- id: S8
+  citation: 'OpenAI Stargate: where the US sites stand. Epoch AI, 17 April 2026, updated 23 April 2026.'
+  url: https://epoch.ai/blog/openai-stargate-where-the-us-sites-stand
+  status: read
+  note: Its Abilene estimate (0.3 GW, four of eight buildings) is superseded by S6. The 44/30/14 billion USD split is on S36, not on this page.
+- id: S10
+  citation: 'Frontier data centers directory: Meta Hyperion. Epoch AI, updated 27 November 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/meta-hyperion
+  status: read
+- id: S11
+  citation: Meta announces joint venture with funds managed by Blue Owl Capital to develop Hyperion data center. Meta, 21 October 2025.
+  url: https://about.fb.com/news/2025/10/meta-blue-owl-capital-develop-hyperion-data-center/
+  status: read
+- id: S12
+  citation: Meta expands Hyperion AI supercluster plans to 5 GW, pushes Louisiana investment past $50 billion. Tom's Hardware, 13 July 2026.
+  url: https://www.tomshardware.com/tech-industry/data-centers/meta-expands-colossal-hyperion-ai-supercluster-plans-to-5gw-pushes-louisiana-investment-past-usd50-billion-as-ai-race-accelerates-says-it-plans-to-invest-over-usd1-billion-in-local-infrastructure-improvements
+  status: read
+- id: S13
+  citation: Entergy Louisiana receives LPSC approval for major infrastructure investments to support Meta's data center and improve reliability. Entergy, 20 August 2025.
+  url: https://www.entergy.com/news/entergy-louisiana-receives-lpsc-approval-for-major-infrastructure-investments-to-support-metas-data-center-and-improve-reliability
+  status: read
+  note: Gives three combined-cycle plants, two online late 2028 and one by end 2029. It gives no MW size and no cost.
+- id: S14
+  citation: Entergy Louisiana gains regulatory approval for massive Meta power project. Louisiana Illuminator, 20 August 2025 (republished by WAFB).
+  url: https://www.wafb.com/2025/08/20/entergy-gains-regulatory-approval-massive-meta-power-project/?outputType=amp
+  status: read
+  note: The original lailluminator.com URL refused every fetch; the WAFB reprint was read. It gives three plants of about 2,200 MW in all and no cost.
+- id: S15
+  citation: Louisiana PSC approves 5,278 MW of gas plants for Meta's Hyperion campus. Baxtel, 17 December 2026.
+  url: https://baxtel.com/news/louisiana-psc-approves-5-278mw-of-gas-plants-for-meta-s-hyperion-campus
+  status: read
+- id: S16
+  citation: In rural Louisiana, Meta's new data center promises growth, but at what cost? Sierra Club, date not confirmed.
+  url: https://www.sierraclub.org/sierra/rural-louisiana-meta-s-new-data-center-promises-growth-what-cost
+  status: located_not_read
+  note: Bot wall returns an empty body. The second reader found that its 5 million gal per day figure describes large data centers generally, not Hyperion; the figure is no longer used.
+- id: S17
+  citation: Mark Zuckerberg says Meta is building a 5 GW AI data center. TechCrunch, 14 July 2025.
+  url: https://techcrunch.com/2025/07/14/mark-zuckerberg-says-meta-is-building-a-5gw-ai-data-center
+  status: read
+- id: S18
+  citation: 'Frontier data centers directory: Meta Prometheus. Epoch AI, updated 14 December 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/meta-prometheus
+  status: read
+- id: S19
+  citation: Onsite gas turbines, reciprocating engines to power Meta data center. Power Engineering, 11 June 2025.
+  url: https://www.power-eng.com/gas/onsite-gas-turbines-reciprocating-engines-to-power-meta-data-center/
+  status: read
+- id: S20
+  citation: Meta builds AI data centers in tents; strategy halves build time. Tech Times, 5 June 2026.
+  url: https://www.techtimes.com/articles/317862/20260605/meta-builds-ai-data-centers-tents-strategy-halves-build-time-amid-145-billion-bet.htm
+  status: read
+- id: S21
+  citation: Meta putting up tents across the US to house AI servers; structures take three months to build. Tom's Hardware, 5 June 2026.
+  url: https://www.tomshardware.com/tech-industry/artificial-intelligence/meta-putting-up-tents-across-the-us-to-house-ai-servers-like-a-scene-out-of-the-movie-mad-max-structures-take-three-months-to-build-and-use-jet-engines-for-power
+  status: read
+- id: S22
+  citation: 'Colossus data center buildouts: can they ever be duplicated? TechTarget, 18 September 2026.'
+  url: https://www.techtarget.com/ai/feature/Colossus-data-center-buildouts-Can-they-ever-be-duplicated
+  status: read
+- id: S23
+  citation: xAI's Colossus 2, the first gigawatt datacenter. SemiAnalysis, 16 September 2025.
+  url: https://newsletter.semianalysis.com/p/xais-colossus-2-first-gigawatt-datacenter
+  status: read
+- id: S24
+  citation: 'Frontier data centers directory: xAI Colossus 2. Epoch AI, updated 27 November 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/colossus-2
+  status: read
+  note: The page no longer carries the January 2026 statement on cooling for 550,000 GPUs; that claim was removed from the note.
+- id: S25
+  citation: Analyzing xAI MLGW bills. Daily Memphian, 29 December 2025 (subscriber excerpt).
+  url: https://dailymemphian.com/article/58474/analyzing-xai-mlgw-bills
+  status: read
+  note: Only the public excerpt was read; it gives the 381,000 gal per day peak. The reuse plant cost is not in the excerpt and is now cited to S63.
+- id: S26
+  citation: Elon Musk's xAI to build wastewater treatment plant for Memphis supercomputer. DatacenterDynamics, date not confirmed.
+  url: https://www.datacenterdynamics.com/en/news/elon-musk-xai-memphis-supercomputer-wastewater-treatment/
+  status: located_not_read
+  note: HTTP 403 on every fetch. The 13 million gal per day capacity is unverified.
+- id: S27
+  citation: How Memphis became a battleground over Elon Musk's xAI supercomputer. NPR, 11 September 2024.
+  url: https://www.npr.org/2024/09/11/nx-s1-5088134/elon-musk-ai-xai-supercomputer-memphis-pollution
+  status: read
+- id: S28
+  citation: Made in Wisconsin, the world's most powerful AI datacenter. Microsoft On the Issues, 18 September 2025.
+  url: https://blogs.microsoft.com/on-the-issues/2025/09/18/made-in-wisconsin-the-worlds-most-powerful-ai-datacenter/
+  status: read
+- id: S29
+  citation: Microsoft completes construction on first datacenter facility in Mount Pleasant, Wisconsin. Microsoft, 23 June 2026.
+  url: https://news.microsoft.com/source/2026/06/23/microsoft-completes-construction-on-first-datacenter-facility-in-mount-pleasant-wisconsin/
+  status: read
+- id: S30
+  citation: Inside the world's most powerful AI datacenter. Microsoft, 18 September 2025.
+  url: https://blogs.microsoft.com/blog/2025/09/18/inside-the-worlds-most-powerful-ai-datacenter/
+  status: read
+- id: S31
+  citation: 'Infinite scale: the architecture behind the Azure AI superfactory. Microsoft, 12 November 2025.'
+  url: https://blogs.microsoft.com/blog/2025/11/12/infinite-scale-the-architecture-behind-the-azure-ai-superfactory/
+  status: read
+- id: S32
+  citation: From Wisconsin to Atlanta, Microsoft connects datacenters to build its first AI superfactory. Microsoft, November 2025.
+  url: https://news.microsoft.com/source/features/ai/from-wisconsin-to-atlanta-microsoft-connects-datacenters-to-build-its-first-ai-superfactory/
+  status: read
+- id: S33
+  citation: Microsoft announces world's most powerful AI data center, 315-acre site. Tom's Hardware, September 2025.
+  url: https://www.tomshardware.com/tech-industry/artificial-intelligence/microsoft-announces-worlds-most-powerful-ai-data-center-315-acre-site-to-house-hundreds-of-thousands-of-nvidia-gpus-and-enough-fiber-to-circle-the-earth-4-5-times
+  status: read
+  note: The note now cites the primary source S30 for the 315 acres.
+- id: S34
+  citation: 'Frontier data centers directory: Microsoft Fairwater Wisconsin. Epoch AI, updated 11 December 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/microsoft-fairwater-wisconsin
+  status: read
+- id: S35
+  citation: 'Frontier data centers directory: Microsoft Fairwater Atlanta. Epoch AI, updated 17 July 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/microsoft-fairwater-atlanta
+  status: read
+- id: S36
+  citation: Introducing the frontier data centers hub. Epoch AI, 4 November 2025.
+  url: https://epoch.ai/blog/introducing-the-frontier-data-centers-hub/
+  status: read
+- id: S37
+  citation: AWS Project Rainier, Trainium chips compute cluster. Amazon, 24 June 2025, updated 29 October 2025.
+  url: https://www.aboutamazon.com/news/aws/aws-project-rainier-ai-trainium-chips-compute-cluster
+  status: read
+- id: S38
+  citation: AWS opens $11B Project Rainier data center campus built for Anthropic. SiliconANGLE, 29 October 2025.
+  url: https://siliconangle.com/2025/10/29/aws-opens-11b-project-rainier-data-center-campus-built-anthropic/
+  status: read
+- id: S39
+  citation: AWS activates Project Rainier data center campus. Converge Digest, date not confirmed.
+  url: https://convergedigest.com/aws-activates-project-rainier-data-center-campus/
+  status: located_not_read
+  note: HTTP 403 on every fetch. Its values are now cited to S37, S38 and S41.
+- id: S40
+  citation: 'Frontier data centers directory: Anthropic-Amazon New Carlisle. Epoch AI, updated 19 October 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/anthropic-amazon-new-carlisle
+  status: read
+- id: S41
+  citation: AWS New Carlisle data center campus. Measured AI (newsletter), 16 June 2026.
+  url: https://measuredai.substack.com/p/aws-new-carlisle-data-center-campus
+  status: read
+- id: S42
+  citation: Servers account for 60% of the total cost of ownership of a one-gigawatt AI data center (data insight). Epoch AI, A. Michael and B. Cottier, 14 May 2026.
+  url: https://epoch.ai/data-insights/ai-datacenter-cost-breakdown
+  status: read
+- id: S43
+  citation: AI data center rush raises alarm over construction supply chain (Data center construction cost index 2025-2026). Turner & Townsend, 2025.
+  url: https://www.turnerandtownsend.com/en-us/news/ai-data-center-rush-raises-alarm-over-construction-supply-chain/
+  status: read
+- id: S44
+  citation: Data Centre Trends 2026. Soben, part of Accenture, 2026.
+  url: https://www.accenture.com/content/dam/accenture/final/accenture-com/document-4/Data-Centre-Trends-2026-Soben-Part-of-Accenture.pdf
+  status: read
+- id: S45
+  citation: Plant Vogtle Unit 4 begins commercial operation. US Energy Information Administration, Today in Energy, 1 May 2024.
+  url: https://www.eia.gov/todayinenergy/detail.php?id=61963
+  status: read
+- id: S46
+  citation: Nuclear plant price doubles to $28.5B as other owners balk. Power Engineering (Associated Press), 5 November 2021.
+  url: https://www.power-eng.com/nuclear/nuclear-plant-price-doubles-to-28-5b-as-other-owners-balk/
+  status: read
+- id: S47
+  citation: Plaquemines LNG ships first cargo (Today in Energy). US Energy Information Administration, 13 January 2025.
+  url: https://www.eia.gov/todayinenergy/detail.php?id=64224
+  status: read
+- id: S48
+  citation: Plaquemines LNG Terminal. Global Energy Monitor wiki.
+  url: https://gem.wiki/Plaquemines_LNG_Terminal
+  status: located_not_read
+  note: HTTP 403 on every fetch. Its values are now cited to S65 and S47.
+- id: S49
+  citation: Venture Global Plaquemines LNG facility cost update. Offshore Technology, 7 March 2025.
+  url: https://www.offshore-technology.com/news/venture-global-plaquemines-lng-facility/
+  status: read
+- id: S50
+  citation: FPSO fleet fills out. Offshore Engineer, March/April 2025, p. 38-39 (cost on p. 39, SBM build times on p. 38).
+  url: https://magazines.marinelink.com/Magazines/OffshoreEngineer/202503/page/39
+  status: read
+- id: S52
+  citation: Stehly, T., Duffy, P. and Mulas Hernando, D. 2022 Cost of Wind Energy Review (NREL/TP-5000-88335). National Renewable Energy Laboratory, December 2023. Values in 2022 USD.
+  url: https://docs.nlr.gov/docs/fy24osti/88335.pdf
+  status: read
+  note: The former nrel.gov host no longer resolves; the same report is served from docs.nlr.gov.
+- id: S53
+  citation: Stehly, T., Duffy, P. and Mulas Hernando, D. Cost of Wind Energy Review, 2024 Edition (NREL/TP-5000-91775). National Renewable Energy Laboratory, November 2024. Values in 2023 USD.
+  url: https://docs.nlr.gov/docs/fy25osti/91775.pdf
+  status: read
+- id: S54
+  citation: The world's biggest offshore wind farm is now fully operational, Orsted says. CNBC, 1 September 2022.
+  url: https://www.cnbc.com/amp/2022/09/01/huge-offshore-wind-farm-hornsea-2-is-fully-operational-orsted-says.html
+  status: read
+- id: S55
+  citation: Flyvbjerg, B. What you should know about megaprojects and why. Project Management Journal 45(2), 2014 (arXiv 1409.0003).
+  url: https://arxiv.org/abs/1409.0003
+  status: read
+- id: S56
+  citation: What Lego can teach us about avoiding energy project boondoggles (reports Flyvbjerg and Gardner, How Big Things Get Done, 2023). Inside Climate News, 2 February 2023.
+  url: https://insideclimatenews.org/news/02022023/inside-clean-energy-lego-building/
+  status: read
+- id: S57
+  citation: Energy and AI, executive summary. International Energy Agency, April 2025.
+  url: https://www.iea.org/reports/energy-and-ai/executive-summary
+  status: read
+- id: S58
+  citation: Shehabi, A. et al. 2024 United States Data Center Energy Usage Report (LBNL-2001637). Lawrence Berkeley National Laboratory, 19 December 2024.
+  url: https://eta-publications.lbl.gov/publications/2024-lbnl-data-center-energy-usage-report
+  status: read
+  note: The landing page was read; it does not state the TWh values. They are confirmed in S67.
+- id: S59
+  citation: GE Vernova expects to end 2025 with an 80 GW gas turbine backlog that stretches into 2029. Utility Dive, 11 December 2025.
+  url: https://www.utilitydive.com/news/ge-vernova-expects-to-end-2025-with-an-80-gw-gas-turbine-backlog-that-stretches-into-2029/807662/
+  status: read
+  note: The article headline calls the 80 GW a backlog; GE Vernova's release (S75) states it is backlog and slot reservation agreements combined. S75 and S76 are used for the scope.
+- id: S60
+  citation: US transformer market faces severe supply constraints as lead times extend to four years. pv magazine USA, 11 May 2026.
+  url: https://pv-magazine-usa.com/2026/05/11/u-s-transformer-market-faces-severe-supply-constraints-as-lead-times-extend-to-four-years/
+  status: read
+- id: S61
+  citation: Meta's Louisiana AI data center could cost over $250B. eWeek, date not confirmed.
+  url: https://www.eweek.com/news/meta-louisiana-ai-data-center-cost-250-billion/
+  status: located_not_read
+  note: HTTP 403 on every fetch. Its "5 GW around 2032" is no longer used; the note cites S17 ("in several years").
+- id: S62
+  citation: 'Frontier data centers directory: xAI Colossus 1. Epoch AI, updated 16 June 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/colossus-1
+  status: read
+  note: Timeline read 22 Dec 2026 - 139 MW IT on 2 Sep 2024 (100k H100s online), 278 MW on 17 Feb 2025, 340 MW from 22 Jul 2025.
+- id: S63
+  citation: Wittenberg, A. and Willson, M. xAI sidelines major water reuse project as IPO looms. E&E News, 4 May 2026.
+  url: https://www.eenews.net/articles/xai-sidelines-major-water-reuse-project-as-ipo-looms/
+  status: read
+- id: S64
+  citation: Tomich, J. Louisiana bets big on Meta, approving major gas power expansion. E&E News, 21 August 2025.
+  url: https://www.eenews.net/articles/louisiana-bets-big-on-meta-approving-major-gas-power-expansion
+  status: read
+- id: S65
+  citation: Venture Global announces final investment decision and financial close for Plaquemines LNG. Venture Global, 25 May 2022.
+  url: https://ventureglobal.com/?p=2748
+  status: read
+- id: S66
+  citation: Petrobras signs contracts for acquisition of the P-84 and P-85 platforms. Agencia Petrobras, 24 April 2024.
+  url: https://agencia.petrobras.com.br/en/w/negocio/petrobras-assina-contratos-para-aquisicao-das-plataformas-p-84-e-p-85
+  status: read
+- id: S67
+  citation: DOE releases new report evaluating increase in electricity demand from data centers. US Department of Energy, December 2024.
+  url: https://www.energy.gov/articles/doe-releases-new-report-evaluating-increase-electricity-demand-data-centers
+  status: read
+- id: S68
+  citation: Vogtle Unit 4 enters commercial operation. Southern Company / Georgia Power (PR Newswire), 29 April 2024.
+  url: https://southerncompany.mediaroom.com/2024-04-29-Vogtle-Unit-4-enters-commercial-operation
+  status: read
+- id: S69
+  citation: Elon is doing it again, SpaceX will... SemiAnalysis, 3 November 2026 (free portion read).
+  url: https://newsletter.semianalysis.com/p/elon-is-doing-it-again-spacex-will
+  status: read
+  note: Gives Colossus 1 as 150 MW in 122 days.
+- id: S70
+  citation: HEA 1406 Section 27 data center report. Indiana Finance Authority, 2026, p. 51.
+  url: https://www.in.gov/ifa/files/HEA%201406%20%C2%A727%20-%20Data%20Center%20Report_.pdf#page=51
+  status: read
+  note: Summary of the I&M large-load tariff (Cause 46097, Feb 2025) - gives the 80 % of contract capacity component only (previously 60 %) and the 12-year term after a ramp of up to five years. The full minimum, with the 11-month lookback, is cited to S74.
+- id: S71
+  citation: The Williams Companies, Inc. Form 10-Q for the quarter ended 31 March 2025. US SEC.
+  url: https://www.sec.gov/Archives/edgar/data/107263/000010726325000102/wmb-20250331.htm
+  status: located_not_read
+  note: The fetch truncated before the Socrates passage. The second reader read it - about USD 1.6 billion including gas pipeline infrastructure, 400 MW committed; the same wording ("committed power generation and associated gas pipeline infrastructure") appears in the Q1 2025 earnings call reported in search results.
+- id: S72
+  citation: The Williams Companies, Inc. Form 10-Q for the quarter ended 30 September 2026, and investor presentation slide 20. US SEC; Williams.
+  url: https://www.sec.gov/Archives/edgar/data/107263/000010726326000036/wmb-20260930.htm
+  status: located_not_read
+  note: Not read in this pass. The second reader reports late July 2026 service and 556 MW expected, identified as ISO capacity on slide 20 (https://investor.williams.com/static-files/2f9652f4-03fd-4b3a-b395-fbbcb5c7f642#page=20). The 556 MW is marked assumed.
+- id: S73
+  citation: First new U.S. nuclear reactor since 2016 is now in operation. US Energy Information Administration, Today in Energy, 1 August 2023.
+  url: https://www.eia.gov/todayinenergy/detail.php?id=57280
+  status: read
+  note: Page fetched and read in the third pass; gives "the new 1,114 megawatt (MW) Unit 3 reactor".
+- id: S74
+  citation: Indiana Michigan Power Company, I.U.R.C. No. 20, Tariff I.P., First Revised Sheet No. 21.3 and Original Sheet No. 21.5 (Large Load Customers), effective 19 February 2025, Cause No. 46097.
+  url: https://www.indianamichiganpower.com/lib/docs/ratesandtariffs/Indiana/IM_IN_TB_20_10-28-2026v1.pdf#page=88
+  status: read
+  note: PDF pages 88 and 90. Sheet 21.3 - Initial Contract Term not less than 12 years; Load Ramp Period no greater than five years, after which the term begins. Sheet 21.5 - Monthly Billing Demand not less than the greater of (a) 80 percent of contract capacity for the period or (b) 80 percent of the highest Monthly Billing Demand in the past 11 months.
+- id: S75
+  citation: GE Vernova raises multi-year financial outlook, doubles dividend and increases buyback authorization. GE Vernova press release, 9 December 2025.
+  url: https://www.gevernova.com/sites/default/files/gev_webcast_pressrelease_12092025.pdf#page=1
+  status: read
+  note: '"expects to reach 80 GW of combined slot reservation agreements and backlog by year-end" - a forecast of the combined figure.'
+- id: S76
+  citation: GE Vernova 4Q and full year 2025 financial results and outlook, webcast transcript, 28 January 2026, p. 3.
+  url: https://www.gevernova.com/sites/default/files/gev_webcast_transcript_01282026.pdf#page=3
+  status: read
+  note: Gas Power equipment backlog and slot reservations rose from 62 GW to 83 GW in 4Q 2025; backlog 33 to 40 GW, slot reservation agreements 29 to 43 GW.
+- id: S77
+  citation: Venture Global's Plaquemines LNG achieves historic first LNG production. Venture Global, 14 December 2024.
+  url: https://ventureglobal.com/2024/12/14/venture-globals-plaquemines-lng-achieves-historic-first-lng-production/
+  status: read
+  note: First LNG production for the 20 MTPA project "30 months from its Final Investment Decision"; no exact production day is given beyond the release date.

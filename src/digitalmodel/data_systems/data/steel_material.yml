@@ -1,6 +1,6 @@
 # DEPRECATED: Canonical location is now data/materials/steel_grades.yaml
 # This file is kept for backward compatibility with pipe_properties.py
-# See workspace-hub/docs/DATA_RESIDENCE_POLICY.md (ADR-004)
+# Policy: data residence policy (ADR-004)
 
 common:
   E: 30000000.0

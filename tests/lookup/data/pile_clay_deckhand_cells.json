@@ -1,0 +1,34 @@
+{
+ "note": "Deckhand MCP tool pile_axial_capacity_clay (server aceengineer 1.0.0, commit c6f946f914a353106bfc9ce883aae396c6fa74b7, a JavaScript port of alpha_method_capacity and tip_resistance), called on 23 Dec 2026 at 12 nodes of the uniform tables (cell 5 recalled with tip plugged on 23 Dec 2026; the earlier closed call at that node is kept under equivalences). Values are the tool's own output, copied unrounded. Nc is the default 9.",
+ "cells": [
+  {"table": "uniform_plugged", "inputs": {"D": 1.0, "L": 40.0, "Su": 40.0, "sigma_v": 100.0}, "tool_args": {"tip_condition": "plugged"},
+   "total_capacity_kn": 4256.5786451415215, "shaft_friction_kn": 3973.83530631844, "end_bearing_kn": 282.7433388230814, "alpha": 0.7905694150420948, "unit_shaft_friction_kpa": 31.62277660168379, "tip_condition": "plugged (stated by the caller)"},
+  {"table": "uniform_plugged", "inputs": {"D": 0.3, "L": 10.0, "Su": 10.0, "sigma_v": 500.0}, "tool_args": {"tip_condition": "plugged"},
+   "total_capacity_kn": 100.60950473121312, "shaft_friction_kn": 94.24777960769379, "end_bearing_kn": 6.3617251235193315, "alpha": 1.0, "unit_shaft_friction_kpa": 10.0, "tip_condition": "plugged (stated by the caller)"},
+  {"table": "uniform_plugged", "inputs": {"D": 3.0, "L": 100.0, "Su": 200.0, "sigma_v": 10.0}, "tool_args": {"tip_condition": "plugged"},
+   "total_capacity_kn": 57290.47361261718, "shaft_friction_kn": 44567.02336557851, "end_bearing_kn": 12723.450247038661, "alpha": 0.23643540225079396, "unit_shaft_friction_kpa": 47.28708045015879, "tip_condition": "plugged (stated by the caller)"},
+  {"table": "uniform_plugged", "inputs": {"D": 2.0, "L": 60.0, "Su": 150.0, "sigma_v": 75.0}, "tool_args": {"tip_condition": "plugged"},
+   "total_capacity_kn": 28016.936087665774, "shaft_friction_kn": 23775.786005319555, "end_bearing_kn": 4241.150082346221, "alpha": 0.42044820762685725, "unit_shaft_friction_kpa": 63.06723114402859, "tip_condition": "plugged (stated by the caller)"},
+  {"table": "uniform_plugged", "inputs": {"D": 0.75, "L": 80.0, "Su": 60.0, "sigma_v": 250.0}, "tool_args": {"tip_condition": "plugged"},
+   "total_capacity_kn": 11548.29824505523, "shaft_friction_kn": 11309.733552923255, "end_bearing_kn": 238.5646921319749, "alpha": 1.0, "unit_shaft_friction_kpa": 60.0, "tip_condition": "plugged (stated by the caller)"},
+  {"table": "uniform_open_lower_bound", "inputs": {"D": 0.5, "L": 20.0, "Su": 25.0, "sigma_v": 100.0}, "tool_args": {"tip_condition": "open_lower_bound"},
+   "total_capacity_kn": 829.5768100885548, "shaft_friction_kn": 785.3981633974483, "end_bearing_kn": 44.178646691106465, "alpha": 1.0, "unit_shaft_friction_kpa": 25.0, "tip_condition": "open-ended, wall not given: lower bound for any wall"},
+  {"table": "uniform_open_lower_bound", "inputs": {"D": 3.0, "L": 10.0, "Su": 10.0, "sigma_v": 10.0}, "tool_args": {"tip_condition": "open_lower_bound"},
+   "total_capacity_kn": 942.4777960769379, "shaft_friction_kn": 471.23889803846896, "end_bearing_kn": 471.23889803846896, "alpha": 0.5, "unit_shaft_friction_kpa": 5.0, "tip_condition": "open-ended, wall not given: lower bound for any wall"},
+  {"table": "uniform_open_lower_bound", "inputs": {"D": 3.0, "L": 20.0, "Su": 10.0, "sigma_v": 40.0}, "tool_args": {"tip_condition": "open_lower_bound"},
+   "total_capacity_kn": 2521.128104505809, "shaft_friction_kn": 1884.9555921538758, "end_bearing_kn": 636.172512351933, "alpha": 1.0, "unit_shaft_friction_kpa": 10.0, "tip_condition": "open-ended, wall not given: lower bound for any wall"},
+  {"table": "uniform_wall", "inputs": {"D": 3.0, "L": 10.0, "Su": 10.0, "sigma_v": 10.0, "t_D": 0.01}, "tool_args": {"wall_thickness_m": 0.03},
+   "total_capacity_kn": 958.2454496053051, "shaft_friction_kn": 471.23889803846896, "end_bearing_kn": 487.00655156683615, "alpha": 0.5, "unit_shaft_friction_kpa": 5.0, "tip_condition": "unplugged"},
+  {"table": "uniform_wall", "inputs": {"D": 1.0, "L": 40.0, "Su": 40.0, "sigma_v": 100.0, "t_D": 0.02}, "tool_args": {"wall_thickness_m": 0.02},
+   "total_capacity_kn": 4256.5786451415215, "shaft_friction_kn": 3973.83530631844, "end_bearing_kn": 282.7433388230814, "alpha": 0.7905694150420948, "unit_shaft_friction_kpa": 31.62277660168379, "tip_condition": "plugged"},
+  {"table": "uniform_wall", "inputs": {"D": 2.5, "L": 30.0, "Su": 100.0, "sigma_v": 100.0, "t_D": 0.08}, "tool_args": {"wall_thickness_m": 0.2},
+   "total_capacity_kn": 16198.83712007237, "shaft_friction_kn": 11780.972450961723, "end_bearing_kn": 4417.864669110647, "alpha": 0.5, "unit_shaft_friction_kpa": 50.0, "tip_condition": "plugged"},
+  {"table": "uniform_wall", "inputs": {"D": 1.5, "L": 20.0, "Su": 15.0, "sigma_v": 20.0, "t_D": 0.005}, "tool_args": {"wall_thickness_m": 0.0075},
+   "total_capacity_kn": 1054.774406037373, "shaft_friction_kn": 816.209713905398, "end_bearing_kn": 238.5646921319749, "alpha": 0.5773502691896257, "unit_shaft_friction_kpa": 8.660254037844386, "tip_condition": "plugged"}
+ ],
+ "equivalences": [
+  {"what": "closed and plugged tip give the same numbers (both use q on the full end area); a closed call is not a node of the plugged table", "inputs": {"D": 0.75, "L": 80.0, "Su": 60.0, "sigma_v": 250.0},
+   "calls": [{"total_capacity_kn": 11548.29824505523, "shaft_friction_kn": 11309.733552923255, "end_bearing_kn": 238.5646921319749, "alpha": 1.0, "unit_shaft_friction_kpa": 60.0, "tip_condition": "closed (stated by the caller)", "tool_args": {"tip_condition": "closed"}},
+    {"total_capacity_kn": 11548.29824505523, "shaft_friction_kn": 11309.733552923255, "end_bearing_kn": 238.5646921319749, "alpha": 1.0, "unit_shaft_friction_kpa": 60.0, "tip_condition": "plugged (stated by the caller)", "tool_args": {"tip_condition": "plugged"}}]}
+ ]
+}

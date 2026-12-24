@@ -1,8 +1,8 @@
 """Serve a sweep-built atlas via the parametric_query workflow (parametrics #975).
 
 End-to-end, offline: parametrics FOWT sweep -> atlas_from_summary -> Atlas.save
--> parametric_query router serves an interpolated utilisation answer, and gates
-out-of-range points to escalation.
+-> parametric_query router. Without held-out validation the in-range verdict
+escalates (#2118); out-of-range points escalate on coverage.
 """
 
 from __future__ import annotations
@@ -53,7 +53,11 @@ def _query(atlas_root: Path, point: dict, out_dir: Path) -> dict:
     return parametric_query(cfg)["parametric_query"]["result"]
 
 
-def test_in_range_query_serves_utilisation(tmp_path: Path):
+def test_in_range_query_without_holdout_validation_escalates(tmp_path: Path):
+    """#2118: a sweep grid has no held-out validation, so its interpolation
+    error is unknown and the pass/fail verdict escalates rather than reading a
+    zero-width band as certainty. The interior point stays inside coverage
+    (in_range True); only the evidence is missing."""
     _save_fowt_atlas(tmp_path / "atlases")
     result = _query(
         tmp_path / "atlases",
@@ -61,9 +65,10 @@ def test_in_range_query_serves_utilisation(tmp_path: Path):
         tmp_path / "out",
     )
     assert result["in_range"] is True
-    assert result["response"] == "utilisation"
-    assert result["screening_status"] == "pass"  # UC about 0.6
-    assert result["value"] > 0.0
+    assert result["validation_available"] is False
+    assert result["action"] == "escalate"
+    assert result["value"] is None
+    assert "validation unavailable" in result["reason"]
 
 
 def test_out_of_range_query_escalates(tmp_path: Path):

@@ -80,6 +80,15 @@ DEMOS = [
         "expected_cases": 300,
         "data_key": "results",
     },
+    {
+        "id": "06",
+        "slug": "marine_structure_cp",
+        "script": "demo_06_marine_structure_cp.py",
+        "results_file": "demo_06_marine_structure_cp_results.json",
+        "report_file": "demo_06_marine_structure_cp_report.html",
+        "expected_cases": 144,
+        "data_key": "results",
+    },
 ]
 
 # Minimum chart-container divs expected per report
