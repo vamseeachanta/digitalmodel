@@ -20,6 +20,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from digitalmodel.common._screening import require_non_negative, require_positive
 from digitalmodel.common.limits import display_round, within_limit
 
 
@@ -77,7 +78,11 @@ class VesselRAO(BaseModel):
 
         Returns:
             Crane tip heave single amplitude (m).
+
+        Raises:
+            ValueError: if ``hs`` is missing, not finite or negative (#6305).
         """
+        hs = require_non_negative("hs", hs)
         sa = hs / 2.0  # wave amplitude
 
         heave_amp = self.heave_rao * sa
@@ -102,7 +107,12 @@ class VesselRAO(BaseModel):
 
         Returns:
             Crane tip velocity single amplitude (m/s).
+
+        Raises:
+            ValueError: if ``hs`` is not a finite number of zero or more, or
+                ``tp`` is not a finite number above zero (#6305).
         """
+        tp = require_positive("tp", tp)
         z_ct = self.crane_tip_heave(hs)
         return 2.0 * math.pi * z_ct / tp
 
