@@ -34,9 +34,11 @@ import math
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+import numpy as np
+
 from digitalmodel.asset_integrity import inspection_planning as _ip
 from digitalmodel.common import validate as _v
-from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
+from digitalmodel.common.limits import within_limit
 from digitalmodel.process_piping.pressure import PressureDesign, pressure_thickness
 
 DAYS_PER_YEAR = 365.25
@@ -68,6 +70,47 @@ DEFAULT_Y_MAX_TEMPERATURE_C = 482.0
 DEFAULT_W = 1.0
 DEFAULT_W_MAX_TEMPERATURE_C = 427.0
 
+#: Whole-day snap in :func:`next_inspection_date`, in units in the last place of
+#: the whole day count. It absorbs floating-point error only: an exact 4 yr gives
+#: 1460.9999999999998 d, 1 ULP from 1461. A real fraction 2.5e-6 d short of
+#: 2768 d is about 5.5e6 ULPs away and is floored.
+WHOLE_DAY_ULPS = 8
+
+
+# ---------------------------------------------------------------------------
+# Numbers: a narrow float keeps the decimal it was given
+# ---------------------------------------------------------------------------
+
+
+def _as_decimal(value: Any) -> Any:
+    """A float32 or float16 scalar becomes the shortest decimal that reproduces it.
+
+    Widening float32 2.2 gives 2.200000047683716, which reads as 4.8e-8 mm above
+    a 2.2 mm limit and would pass a wall that equals it. Reading the float32's own
+    shortest decimal (2.2) keeps the precision the input had. Rounding down
+    (float32 1.8 = 1.7999999523) is treated the same way. Other values pass
+    through unchanged and are validated by the caller.
+    """
+    if isinstance(value, np.floating) and np.finfo(value.dtype).bits < 64:
+        return float(str(value))
+    return value
+
+
+def _positive(name: str, value: Any) -> float:
+    return _v.positive(name, _as_decimal(value))
+
+
+def _non_negative(name: str, value: Any) -> float:
+    return _v.non_negative(name, _as_decimal(value))
+
+
+def _finite(name: str, value: Any) -> float:
+    return _v.finite(name, _as_decimal(value))
+
+
+def _in_range(name: str, value: Any, low: float, high: float) -> float:
+    return _v.in_range(name, _as_decimal(value), low, high)
+
 
 # ---------------------------------------------------------------------------
 # Dates and readings
@@ -97,20 +140,24 @@ def next_inspection_date(last_date: Any, interval_years: Any) -> _dt.date:
     """``last_date`` plus ``floor(interval_years x 365.25)`` days.
 
     Rounding down keeps the date on or before the exact interval. A product
-    within 1e-9 relative of a whole number of days is that whole number, so
-    4 yr computed as 3.999999999999999 still gives 1461 days, not 1460.
+    within :data:`WHOLE_DAY_ULPS` units in the last place of a whole number of
+    days is that whole number, so 4 yr computed as 3.999999999999999 still gives
+    1461 days, not 1460. A real fraction, however small, is floored.
     """
     start = _as_date("last_date", last_date)
-    years = _v.non_negative("interval_years", interval_years)
+    years = _non_negative("interval_years", interval_years)
     days = years * DAYS_PER_YEAR
+    past = ValueError(
+        f"next inspection date is past {_dt.date.max.isoformat()}; check the reading dates"
+    )
+    if not math.isfinite(days) or days > (_dt.date.max - start).days + 1:
+        raise past
     whole = round(days)
-    n = whole if math.isclose(days, whole, rel_tol=LIMIT_REL_TOL, abs_tol=0.0) else math.floor(days)
+    n = whole if abs(days - whole) <= WHOLE_DAY_ULPS * math.ulp(float(whole)) else math.floor(days)
     try:
         return start + _dt.timedelta(days=n)
     except OverflowError as exc:
-        raise ValueError(
-            f"next inspection date is past {_dt.date.max.isoformat()}; check the reading dates"
-        ) from exc
+        raise past from exc
 
 
 @dataclass(frozen=True)
@@ -144,7 +191,7 @@ def parse_readings(readings: Any) -> tuple[list[Reading], list[str]]:
             raise TypeError(f"readings[{i}] must be (date, thickness_mm) or a mapping")
         parsed.append(
             Reading(_as_date(f"readings[{i}].date", date),
-                    _v.positive(f"readings[{i}].thickness_mm", wall))
+                    _positive(f"readings[{i}].thickness_mm", wall))
         )
     notes: list[str] = []
     ordered = sorted(parsed, key=lambda r: r.date)
@@ -272,8 +319,8 @@ def _candidate(i: int, item: Any) -> Candidate:
         raise TypeError(f"candidate_materials[{i}] must be a mapping with name and S")
     if not isinstance(name, str) or not name.strip():
         raise ValueError(f"candidate_materials[{i}] needs a name")
-    s = _v.positive(f"{name} allowable_stress_mpa", s)
-    e = _v.positive(f"{name} quality_factor", e)
+    s = _positive(f"{name} allowable_stress_mpa", s)
+    e = _positive(f"{name} quality_factor", e)
     if e > 1.0:
         raise ValueError(f"{name}: quality_factor E must be <= 1")
     return Candidate(name.strip(), s, e, src)
@@ -299,16 +346,16 @@ def piping_tmin(
     which gives the largest t. No mill tolerance is applied: the reading it is
     compared with is a measured wall.
     """
-    p = _v.positive("design_pressure_mpa", design_pressure_mpa)
-    d = _v.positive("outside_diameter_mm", outside_diameter_mm)
-    temp = _v.finite("design_temperature_c", design_temperature_c)
+    p = _positive("design_pressure_mpa", design_pressure_mpa)
+    d = _positive("outside_diameter_mm", outside_diameter_mm)
+    temp = _finite("design_temperature_c", design_temperature_c)
     if not isinstance(material_known, bool):
         raise TypeError("material_known must be true or false")
-    c_mech = _v.non_negative("mechanical_allowance_mm", mechanical_allowance_mm)
-    c_corr = _v.non_negative("corrosion_allowance_mm", corrosion_allowance_mm)
+    c_mech = _non_negative("mechanical_allowance_mm", mechanical_allowance_mm)
+    c_corr = _non_negative("corrosion_allowance_mm", corrosion_allowance_mm)
     structural = (
         None if structural_minimum_mm is None
-        else _v.positive("structural_minimum_mm", structural_minimum_mm)
+        else _positive("structural_minimum_mm", structural_minimum_mm)
     )
     if isinstance(candidate_materials, (str, bytes, dict)) or not hasattr(
         candidate_materials, "__iter__"
@@ -336,7 +383,7 @@ def piping_tmin(
             f"<= {DEFAULT_Y_MAX_TEMPERATURE_C:g} C, t < D/6)"
         )
     else:
-        y_val = _v.in_range("y", y, 0.0, 1.0)
+        y_val = _in_range("y", y, 0.0, 1.0)
     if weld_strength_factor is None:
         if temp > DEFAULT_W_MAX_TEMPERATURE_C:
             raise ValueError(
@@ -345,11 +392,11 @@ def piping_tmin(
             )
         w = DEFAULT_W
         assumptions.append(
-            f"W = {DEFAULT_W} (B31.3 302.3.5(e), seamless pipe or a weld below "
+            f"W = {DEFAULT_W} (B31.3 302.3.5(e), seamless pipe or a weld at or below "
             f"{DEFAULT_W_MAX_TEMPERATURE_C:g} C)"
         )
     else:
-        w = _v.positive("weld_strength_factor", weld_strength_factor)
+        w = _positive("weld_strength_factor", weld_strength_factor)
         if w > 1.0:
             raise ValueError("weld_strength_factor W must be <= 1")
 
@@ -440,7 +487,7 @@ def code_max_interval(
 ) -> tuple[float, str]:
     """Maximum interval: the stated value, else the API 570 class row."""
     if code_max_interval_years is not None:
-        return _v.positive("code_max_interval_years", code_max_interval_years), "stated"
+        return _positive("code_max_interval_years", code_max_interval_years), "stated"
     if piping_class is None:
         raise ValueError("state piping_class (1, 2, 3, injection_point) or code_max_interval_years")
     if isinstance(piping_class, bool):
@@ -492,10 +539,11 @@ def assess_piping(
     )
     max_years, max_basis = code_max_interval(piping_class, code_max_interval_years)
     actual = rates.actual
-    if 2.0 * actual.thickness_mm >= _v.positive("outside_diameter_mm", outside_diameter_mm):
+    if 2.0 * actual.thickness_mm >= _positive("outside_diameter_mm", outside_diameter_mm):
         raise ValueError("latest reading is at least half the outside diameter")
 
-    # A wall equal to t-min (within 1e-9 relative) is at t-min: no margin, no life.
+    # A wall equal to t-min (within 1e-9 relative, float32 inputs read as their decimal)
+    # is at t-min: no margin, no life.
     at_or_below = within_limit(actual.thickness_mm, tmin.t_min_mm)
     if rates.governing_basis == "unresolved" and not at_or_below:
         raise ValueError(
@@ -507,7 +555,7 @@ def assess_piping(
         required_mm=max(tmin.t_min_mm, actual.thickness_mm) if at_or_below else tmin.t_min_mm,
         code_max_interval_years=max_years,
         corrosion_rate=rates.governing_mm_yr,
-        required_remaining_life_years=required_remaining_life_years,
+        required_remaining_life_years=_as_decimal(required_remaining_life_years),
     )
     if plan.screening_status == "fail" and at_or_below:
         next_date = actual.date
