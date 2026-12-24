@@ -167,13 +167,16 @@ class FatigueVisualizer:
         return fig
     
     def plot_configuration_comparison(self, summary_data: Dict[str, Any],
-                                     save_file: str = "config_comparison.png") -> plt.Figure:
+                                     save_file: str = "config_comparison.png",
+                                     design_life_years: Optional[float] = None) -> plt.Figure:
         """
         Plot comparison between configurations
         
         Args:
             summary_data: Summary dictionary with configuration data
             save_file: Filename for saving plot
+            design_life_years: Design life target; defaults to
+                summary_data['design_life_years'], then 20 years
             
         Returns:
             Matplotlib figure object
@@ -256,6 +259,8 @@ class FatigueVisualizer:
         ax4.axis('off')
         
         # Create summary text
+        design_life = float(design_life_years if design_life_years is not None
+                            else summary_data.get('design_life_years', 20.0))
         overall_life = summary_data.get('overall_fatigue_life', 0)
         num_conditions = summary_data.get('num_conditions', 0)
         num_struts = summary_data.get('num_struts', 0)
@@ -269,8 +274,8 @@ class FatigueVisualizer:
         Number of Struts Analyzed: {num_struts}
         
         Critical Configuration: {min(configs, key=lambda x: x.get('min_fatigue_life', float('inf')))['config_name']}
-        Design Life Target: 20 years
-        Safety Factor: {overall_life / 20:.2f}
+        Design Life Target: {design_life:g} years
+        Safety Factor: {overall_life / design_life:.2f}
         """
         
         ax4.text(0.1, 0.5, summary_text, fontsize=11, 
