@@ -29,3 +29,16 @@ def test_manifest_rows_are_well_formed_and_untracked():
         assert re.fullmatch(r"[0-9a-f]{64}", digest)
         assert re.fullmatch(rf"blobs/sha256/{digest[:2]}/{digest}\.[a-z0-9]+", row['store_id'])
         assert not row['path'].startswith(("tests/", "src/", "examples/"))
+
+
+def test_manifest_paths_are_git_ignored():
+    """A restored payload must not appear as an untracked file (#2554)."""
+    with (ROOT / "data/MANIFEST.tsv").open() as stream:
+        paths = [row["path"] for row in csv.DictReader(stream, delimiter="\t")]
+    result = subprocess.run(
+        ["git", "check-ignore", "--no-index", "--stdin", "-z"],
+        cwd=ROOT, input="\0".join(paths) + "\0", capture_output=True, text=True,
+    )
+    assert result.returncode in (0, 1), result.stderr
+    ignored = set(result.stdout.split("\0")) - {""}
+    assert sorted(set(paths) - ignored) == []

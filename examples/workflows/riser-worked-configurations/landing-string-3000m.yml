@@ -1,0 +1,16 @@
+source: Generic uniform string case for issue 3946. Applies to all fields.
+status: assumed
+length_m: 3000
+od_m: 0.168275
+wall_m: 0.016
+step_m: 0.002
+steel_kg_m3: 7850
+inside_kg_m3: 1050
+outside_kg_m3: 1050
+gravity_m_s2: 9.81
+modulus_pa: 207000000000
+yield_pa: 550000000
+allowable_ratio: 0.67
+payload_n: 250000
+overpull_n: 50000
+surface_pa: 10000000

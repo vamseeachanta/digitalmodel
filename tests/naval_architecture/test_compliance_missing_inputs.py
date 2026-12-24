@@ -107,8 +107,8 @@ def complete_inputs():
         "gz_m": [0.0, 0.30, 0.65, 1.00, 1.30, 1.35, 1.10, 0.70],
         "gm_m": 1.20, "freeboard_m": 5.0, "lwl_m": 150.0,
         "beam_m": 20.0, "draft_m": 7.0, "depth_m": 10.0,
-        "displacement_tonnes": 1000.0, "cb": 0.65,
-        "actual_z_cm3": 500000.0, "prop_diameter_m": 4.0, "trim_m": 0.0,
+        "displacement_tonnes": 14000.0, "cb": 0.65,
+        "actual_z_cm3": 6.0e6, "prop_diameter_m": 4.0, "trim_m": 0.0,
         "imo_weather": {
             "windage_area_m2": 500.0, "windage_lever_m": 6.0, "kg_m": 8.0,
             "deck_edge_immersion_deg": 20.0, "downflooding_angle_deg": 60.0,
@@ -121,8 +121,10 @@ def test_complete_legacy_screen_remains_evaluable():
     """Independent arithmetic for unchanged legacy compliance.py expressions.
 
     T/D=7/10=0.7; B/T=20/7; L/B=150/20=7.5;
-    D/L=1000/(0.01*150)^3=8000/27; freeboard requirement=0.025*150=3.75;
-    Z requirement=0.01*150^2*20*(0.65+0.7)=6075;
+    D/L=(14000/1.0160469)/(0.01*150/0.3048)^3=115.6 (long tons and feet,
+    #6241); freeboard requirement=0.025*150=3.75;
+    Z requirement=C1*150^2*20*(0.65+0.7)=5.415e6 cm^3 with
+    C1=10.75-1.5^1.5=8.9129 (#6241);
     tip immersion=7-4=3 and requirement=0.1*4=0.4;
     trim=0 compared with 0.015*150=2.25.
     Trapezoidal GZ areas to 30 and 40 degrees are 14.5*pi/180 and
@@ -166,7 +168,7 @@ def test_invalid_block_coefficient_is_not_evaluated(cb):
     data.update(cb=cb, actual_z_cm3=5000.0)
     direct = check_section_modulus(150.0, 20.0, 7.0, cb, 5000.0)
     report = run_compliance_checks(data)
-    row = next(c for c in report["checks"] if c["code"] == "ABS-SVR")
+    row = next(c for c in report["checks"] if c["code"] == "IACS-UR-S7")
     for result in (direct, row):
         assert result["status"] == "NOT_EVALUATED"
         assert result["pass"] is False
@@ -234,7 +236,7 @@ def direct_check_cases():
                                   "max_ratio": 0.85}),
         (check_section_modulus, {k: data[k] for k in (
             "lwl_m", "beam_m", "draft_m", "cb", "actual_z_cm3")}),
-        (check_displacement_lwl_ratio, {"displacement_tonnes": 1000.0,
+        (check_displacement_lwl_ratio, {"displacement_tonnes": 14000.0,
                                        "lwl_m": 150.0}),
         (check_propeller_immersion, {"draft_m": 7.0, "prop_diameter_m": 4.0}),
         (check_max_trim, {"trim_m": 0.0, "lwl_m": 150.0,
