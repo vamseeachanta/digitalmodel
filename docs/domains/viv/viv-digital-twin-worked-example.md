@@ -1,6 +1,6 @@
 # VIV digital twin: measured against predicted damage (worked example)
 
-**Answer.** On a synthetic record of mode 1 at A/D = 0.3, the measured damage per hour is 2.289e-04 against a predicted 5.426e-04 at A/D = 0.4. The ratio is 0.422 = (0.3/0.4)^3. With seeded gauge noise, the held-out sensor error is 14.1 % and the ratio becomes 0.480. Reproduction of a public measured dataset is not established: the one open dataset (Glasgow 1412, CC BY 4.0) has not been downloaded.
+**Answer.** On a synthetic record of mode 1 at A/D = 0.3, the measured damage per hour is 2.289e-04 against a predicted 5.426e-04 at A/D = 0.4. The ratio is 0.422 = (0.3/0.4)^3. With seeded gauge noise, the held-out sensor error is 14.1 % and the ratio becomes 0.480. Reproduction of a public measured dataset is not established: no open dataset of a riser in a current was found. The one open dataset (Glasgow 1412, CC BY 4.0) is vibration from gas and liquid flowing inside a jumper, not VIV from a current.
 
 Script: `examples/subsea/viv_digital_twin_worked_example.py`. Test: `tests/subsea/viv_analysis/test_viv_twin_worked_example_5831.py`. Issue #5831, step 4.
 
@@ -46,5 +46,5 @@ Table 2. Measured against predicted damage per hour. The predicted crown stress 
 
 ## Still open on #5831
 
-- Reproduce one public dataset. Glasgow 1412 is open (CC BY 4.0, about 3 GB). Its strain gauges sit only at the two ends, so it fits the acceleration route better than modal strain reconstruction. See `measured-viv-datasets.yaml`.
+- Reproduce one public dataset of a riser in a current. Glasgow 1412 (CC BY 4.0) does not qualify: its riser is a curved jumper in air excited by internal gas-liquid flow (its README lists gas and liquid superficial velocities), so there is no current to predict from. The MIT DHL03 and Miami II records are in a current, but their download needs a signed electronic acknowledgment. See `measured-viv-datasets.yaml`.
 - The Deckhand MCP tool (step 5) waits for the second reader's review.
