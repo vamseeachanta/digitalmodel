@@ -14,7 +14,11 @@ from digitalmodel.naval_architecture.imo_weather_criterion import (
 )
 from digitalmodel.common.limits import within_limit
 
-_FREEBOARD_COEFF = 0.025  # ICLL 1966 simplified Type B
+_FREEBOARD_COEFF = 0.025  # module screening rule, not ICLL Type B (#6178)
+_FREEBOARD_BASIS = (
+    "module screening rule 0.025 x LWL, not ICLL 1966 Type B; "
+    "46 CFR 42.20-15(b)(1) table and 42.20-5 corrections not applied"
+)
 _IMO_INTACT_NAME = "IMO Intact Stability (Part A 2.2, 6 criteria)"
 _POSITIVE_INPUTS = {
     "lwl_m", "beam_m", "draft_m", "depth_m", "prop_diameter_m",
@@ -144,14 +148,22 @@ def check_imo_weather(angles_deg, gz_m, gm_m, lwl_m, beam_m, draft_m,
 
 
 def check_min_freeboard(freeboard_m: float, lwl_m: float) -> dict:
-    """ICLL 1966 minimum freeboard check (simplified Type B)."""
-    name, code = "Minimum freeboard (Type B)", "ICLL-1966"
+    """Module screening rule: freeboard >= 0.025 x LWL (issue #6178).
+
+    This is not the ICLL 1966 Type B freeboard. The Load Line tabular value
+    (46 CFR 42.20-15(b)(1)) is 33 % to 65 % of 0.025 L over 80-1200 ft, and
+    the 42.20-5 corrections are not applied here. A ship at its assigned
+    Load Line freeboard can fail this screen.
+    """
+    name, code = "Minimum freeboard screen (0.025 x LWL)", "MODULE-SCREEN"
     invalid = _validate_inputs(name, code, "m", freeboard_m=freeboard_m, lwl_m=lwl_m)
     if invalid is not None:
+        invalid["basis"] = _FREEBOARD_BASIS
         return invalid
     req = _FREEBOARD_COEFF * lwl_m
     return _evaluated(name, code, within_limit(req, freeboard_m),
-                      value=round(freeboard_m, 2), required=round(req, 2), unit="m")
+                      value=round(freeboard_m, 2), required=round(req, 2), unit="m",
+                      basis=_FREEBOARD_BASIS)
 
 
 def check_beam_draft_ratio(beam_m, draft_m, max_ratio=5.0, min_ratio=1.8) -> dict:

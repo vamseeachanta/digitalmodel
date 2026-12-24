@@ -189,6 +189,17 @@ def screen_operability(
             config, offset_pct, current_speed_mps, None, False, ESCALATE,
             prediction.reason, provenance, configuration,
         )
+    unavailable = atlas.validation_unavailable_reason
+    if unavailable is not None:
+        # #2118: an unknown interpolation error cannot support a verdict. The
+        # point is inside the atlas coverage, so in_range stays True; the
+        # missing evidence is named in reason and no utilisation is given.
+        return OperabilityScreen(
+            config, offset_pct, current_speed_mps, None, True, ESCALATE,
+            f"held-out validation unavailable ({unavailable}) — run "
+            "screen_operability_direct",
+            provenance, configuration,
+        )
     uc = prediction.value
     eps = atlas.local_error(point)
     lo, hi = uc * (1 - eps), uc * (1 + eps)

@@ -3,6 +3,7 @@ from copy import deepcopy
 from html import escape
 import hashlib
 from pathlib import Path
+import re
 import runpy
 
 import pytest
@@ -11,7 +12,7 @@ from digitalmodel.code_sensitivity import REGISTRY, code_sensitivity
 from digitalmodel.code_sensitivity.fea_capacity import (
     CODE_NOT_HELD, FEA, PADEYE_ROWS, CapacityRow, capacity_rows, fea_preparation,
 )
-from digitalmodel.code_sensitivity.report import render_report
+from digitalmodel.code_sensitivity.report import fmt_number, render_report
 from digitalmodel.code_sensitivity.workflow import router
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -107,7 +108,8 @@ def test_every_module_renders_the_template_in_order(module):
     for row in result["codes"]:
         assert row["code"].replace("&", "&amp;") in capacity
         if row["value"] is not None:
-            assert f'{row["value"]:.5g}' in capacity
+            assert f'<td>{fmt_number(row["value"])}</td>' in capacity  # five significant figures, no exponent
+    assert not re.search(r"<td>-?\d(\.\d+)?e[+-]\d+</td>", doc)  # no exponent form in any table cell
     assert "Appendix — full working" in appendix
     assert doc.count("page-break-before: always") == 1  # one CSS rule covers both breaks
     assert ".capacity, .appendix { break-before: page; page-break-before: always; }" in doc
@@ -196,7 +198,7 @@ def test_registered_rows_hold_no_values():
     assert {r.kind for r in PADEYE_ROWS} == {FEA, CODE_NOT_HELD}
 
 
-def test_committed_padeye_r3_matches_the_example_script(tmp_path, monkeypatch):
+def test_committed_padeye_r4_matches_the_example_script(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "docs/domains/lifting").mkdir(parents=True)
     runpy.run_path(str(ROOT / "examples/code_sensitivity/padeye_spread.py"), run_name="__main__")

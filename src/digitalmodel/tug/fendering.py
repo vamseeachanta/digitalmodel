@@ -155,6 +155,12 @@ def berthing_energy(
                  "eccentricity_coefficient", "softness_coefficient"):
         if inputs[name] <= 0:
             raise ValueError(f"{name} must be > 0, got {inputs[name]}")
+    # Ce and Cs never raise the energy; added mass is not negative (#6288).
+    if mass_coefficient < 1.0:
+        raise ValueError(f"mass_coefficient must be >= 1, got {mass_coefficient}")
+    for name in ("eccentricity_coefficient", "softness_coefficient"):
+        if inputs[name] > 1.0:
+            raise ValueError(f"{name} must be <= 1, got {inputs[name]}")
 
     mass_kg = displacement_t * 1000.0
     energy_j = (

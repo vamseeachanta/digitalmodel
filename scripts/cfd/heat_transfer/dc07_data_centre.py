@@ -26,11 +26,15 @@ import ast
 import hashlib
 import json
 import math
+import numbers
+import os
 import re
 import shutil
+import sys
 import tarfile
 import tempfile
 import urllib.request
+from datetime import date, datetime
 from pathlib import Path
 
 import htlib as ht
@@ -123,21 +127,84 @@ def sensor_log(path: Path) -> dict:
                                  for item in values for k, v in item.items() if "Cabin" in k}))
     units = sorted(rows[0][1])
     data = np.array([[r[1][u] for u in units] for r in rows])
-    return {"start": rows[0][0], "end": rows[-1][0], "samples": len(rows),
+    stamps = [r[0] for r in rows]
+    return {"start": min(stamps, key=_when), "end": max(stamps, key=_when), "samples": len(rows),
             "unit": units, "mean_c": data.mean(0).tolist(), "std_c": data.std(0, ddof=1).tolist()}
 
 
+COOLER_TAGS = {"supply_c": "SupplyAirTemp", "return_c": "ReturnAirTemp", "flow_metric": "GroupStatusAirFlowMetric",
+               "cool_output": "CoolOutput"}
+
+
+def _when(stamp) -> datetime:
+    """The log stamp as a date and time, so a window runs from the earliest to the latest reading in any order.
+
+    A date alone is refused: ``datetime.fromisoformat`` would read it as midnight and time a span that the log
+    never recorded. An explicit ``00:00:00`` is a time and is accepted.
+    """
+    text = str(stamp)
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        pass
+    else:
+        raise ValueError(f"log stamp {stamp!r} has a date but no time")
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        raise ValueError(f"log stamp {stamp!r} is not a date and time") from None
+
+
+def _finite(v) -> bool:
+    """A finite real reading (Python or NumPy number); a flag, text, NaN or infinity is no reading."""
+    return isinstance(v, numbers.Real) and not isinstance(v, (bool, np.bool_)) and math.isfinite(v)
+
+
+def cooler_means(records) -> dict:
+    """Mean of each cooler metric over ``(stamp, {key: value})`` records, with the window each mean covers.
+
+    ``windows[metric]`` holds the earliest and latest stamp (by date and time, whatever the record order) and the
+    number of stamps with a finite reading of that metric; a stamp missing the metric does not count toward it. The top-level start, end and samples are
+    given only when every reported metric covers the same stamps, so one window never stands for means taken
+    over different readings.
+    """
+    vals: dict[str, list[float]] = {k: [] for k in COOLER_TAGS}
+    seen: dict[str, list[str]] = {k: [] for k in COOLER_TAGS}
+    for stamp, flat in records:
+        for out, tag in COOLER_TAGS.items():
+            got = [float(v) for k, v in flat.items() if tag in k and _finite(v)]
+            if got:
+                vals[out] += got
+                seen[out].append(stamp)
+    res: dict = {k: float(np.mean(v)) for k, v in vals.items() if v}
+    seen = {k: sorted(s, key=_when) for k, s in seen.items() if s}
+    res["windows"] = {k: {"start": s[0], "end": s[-1], "samples": len(s)} for k, s in seen.items()}
+    stamp_sets = {tuple(s) for s in seen.values()}
+    if len(stamp_sets) == 1:       # one shared window: every mean holds the same stamps
+        s = stamp_sets.pop()
+        res.update(start=s[0], end=s[-1], samples=len(s))
+    return res
+
+
 def cooler_log(path: Path) -> dict:
-    keys = {"supply_c": "SupplyAirTemp", "return_c": "ReturnAirTemp", "flow_metric": "GroupStatusAirFlowMetric",
-            "cool_output": "CoolOutput"}
-    acc: dict[str, list[float]] = {k: [] for k in keys}
+    records = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("{"):
-            (_, values), = ast.literal_eval(line).items()
-            flat = {k: v for item in values for k, v in item.items()}
-            for out, tag in keys.items():
-                acc[out] += [v for k, v in flat.items() if tag in k]
-    return {k: float(np.mean(v)) for k, v in acc.items() if v}
+            (stamp, values), = ast.literal_eval(line).items()
+            records.append((stamp, {k: v for item in values for k, v in item.items()}))
+    return cooler_means(records)
+
+
+def measured_window(meas: dict) -> str:
+    """'<span> mean (<n> samples, <start> to <end>)' from the log's own time stamps, never a fixed label."""
+    n = int(meas.get("samples", 0))
+    try:
+        t0, t1 = (_when(meas[k]) for k in ("start", "end"))
+    except (KeyError, ValueError):
+        return f"mean over an unrecorded window ({n} samples)"
+    sec = (t1 - t0).total_seconds()
+    span = f"{sec / 3600:g} h" if sec >= 3600 else f"{sec / 60:g} min" if sec >= 60 else f"{sec:g} s"
+    return f"{span} mean ({n} samples, {meas['start']} to {meas['end']})"
 
 
 # -------------------------------------------------------------- geometry ---
@@ -867,10 +934,81 @@ def finish(root: Path, cfg: dict, out: dict) -> dict:
     out["authors_cfd_line"] = {"z_rel_extent_m": [float(line[0, 1]), float(line[-1, 1])], "points": len(line),
                                "z_rel_m": line[::10, 1].tolist(), "t_c": line[::10, 0].tolist()}
     out["comparison"] = compare(cfg, out)
-    ht.write_json(DOC / "results.json", out)
-    write_tables(cfg, out)
-    plot(cfg, out)
+    publish(cfg, out)
     return out
+
+
+REPORT_FILES = ("results.json", "results.md", "profiles.png")
+
+
+def publish(cfg: dict, out: dict) -> None:
+    """Write the three report files to a staging directory beside DOC, then move them in as one set.
+
+    Each previous file is copied to ``old/`` before the first move, and ``old/`` is kept until the new set is
+    in place or a rollback has been checked byte for byte. On any failure or interrupt during the moves, every
+    file is put back from ``old/`` (copied, so the backup survives) and a file that did not exist before is
+    removed; no record of which moves ran is needed, so a rename caught mid-flight is covered. If the rollback
+    fails or is itself interrupted, the staging directory is kept and its path is named in the error.
+    """
+    DOC.mkdir(parents=True, exist_ok=True)
+    stage = None
+    settled = True                 # False from the first move until success or a verified rollback
+    try:
+        stage = Path(tempfile.mkdtemp(prefix=".dc07-stage-", dir=DOC.parent))
+        new, old, back = stage / "new", stage / "old", stage / "restore"
+        new.mkdir()
+        old.mkdir()
+        back.mkdir()
+        ht.write_json(new / "results.json", out)
+        write_tables(cfg, out, new)
+        plot(cfg, out, new)
+        missing = [n for n in REPORT_FILES if not (new / n).is_file()]
+        if missing:
+            raise RuntimeError(f"report files not written: {missing}; stored report unchanged")
+        existed = {n: (DOC / n).is_file() for n in REPORT_FILES}
+        for name in REPORT_FILES:
+            if existed[name]:
+                shutil.copy2(DOC / name, old / name)
+        try:
+            settled = False
+            for name in REPORT_FILES:
+                os.replace(new / name, DOC / name)
+            settled = True
+        except BaseException as err:
+            failed = _roll_back(existed, old, back)
+            if failed:
+                raise RuntimeError(f"report move failed ({err}) and the restore failed for {'; '.join(failed)}; "
+                                   f"previous report kept in {old}; restore it by hand") from err
+            settled = True
+            raise
+    finally:
+        if stage is None:
+            pass
+        elif settled:
+            shutil.rmtree(stage, ignore_errors=True)
+        else:                      # rollback failed or was interrupted: the backup stays and is named
+            note = f"previous report kept in {old}; restore it by hand"
+            exc = sys.exc_info()[1]
+            if exc is not None and note not in str(exc):
+                exc.add_note(note)
+            print(f"dc07: report replacement did not finish; {note}", file=sys.stderr)
+
+
+def _roll_back(existed: dict, old: Path, back: Path) -> list[str]:
+    """Put every report file back as it was; return the files that could not be restored or checked."""
+    failed = []
+    for name in REPORT_FILES:
+        try:
+            if existed[name]:
+                shutil.copy2(old / name, back / name)          # the backup in old/ is never moved
+                os.replace(back / name, DOC / name)
+                if (DOC / name).read_bytes() != (old / name).read_bytes():
+                    failed.append(f"{name}: restored bytes differ from the backup")
+            else:
+                (DOC / name).unlink(missing_ok=True)
+        except OSError as undo:
+            failed.append(f"{name}: {undo}")
+    return failed
 
 
 def _no_verdict(check: dict) -> dict:
@@ -963,7 +1101,7 @@ def _f(x: float, n: int = 2) -> str:
     return f"{x:.{n}f}"
 
 
-def write_tables(cfg: dict, out: dict) -> None:
+def write_tables(cfg: dict, out: dict, dest: Path | None = None) -> None:
     runs, meas = out["runs"], out["measured"]
     lines = ["# DC-07 results (generated by `dc07_data_centre.py reduce`; do not edit)", ""]
     lines += ["| Run | Cells | Spacing x, y, z (mm) | Power (W) | Cooler heat (W) | Balance (%) | Return (degC) | "
@@ -989,8 +1127,8 @@ def write_tables(cfg: dict, out: dict) -> None:
                "n/a" if out["authors_cfd_c"][i] is None else _f(out["authors_cfd_c"][i])]
         row += [_f(runs[c]["sensor_c"][i]) for c in cols]
         lines.append("| " + " | ".join(row) + " |")
-    lines += ["", "Table 2. Rack-3 rear temperatures. Measured: 2-hour mean of the door-closed NetBotz log "
-              "(721 samples at 0.1 Hz). Published file: retrofitted column of exhaust_temp.csv. Authors' CFD: "
+    lines += ["", f"Table 2. Rack-3 rear temperatures. Measured: {measured_window(meas)} of the door-closed "
+              "NetBotz log. Published file: retrofitted column of exhaust_temp.csv. Authors' CFD: "
               "their data.csv line at the same heights; n/a where the sensor lies above the line's end "
               f"(z rel {out['authors_cfd_line']['z_rel_extent_m'][1]} m), with no extrapolation.", ""]
     if "comparison" in out:
@@ -1026,7 +1164,7 @@ def write_tables(cfg: dict, out: dict) -> None:
             lines.append(f"| {name} | {_f(e['bias_k'])} | {_f(e['mean_abs_k'])} | {_f(e['max_abs_k'])} | "
                          f"{e['within_1p5_k']} of {e['n']} |")
         port = c.get("mapping_check_medium_vs_authors_mesh")
-        lines += ["", "Table 4. Every temperature set against the 2-hour measured means at the twelve sensors "
+        lines += ["", f"Table 4. Every temperature set against the measured means ({measured_window(meas)}) at the twelve sensors "
                   "(error only; no uncertainty)." + (
                       " Each set is compared on the sensors it covers (the authors' CFD line ends below 42U)."
                       f" Mesh sensitivity (same solver set-up, so not a port-fidelity check): with the authors' "
@@ -1036,10 +1174,10 @@ def write_tables(cfg: dict, out: dict) -> None:
                       f"{_f(port['previous_delta_at_last_max_unit_k'])} K, and the largest difference is "
                       f"{_f(port['max_abs_previous_window_k'])} K at {port['max_abs_previous_window_unit']}U."
                       if port else ""), ""]
-    (DOC / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (dest or DOC).joinpath("results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def plot(cfg: dict, out: dict) -> None:
+def plot(cfg: dict, out: dict, dest: Path | None = None) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -1049,7 +1187,7 @@ def plot(cfg: dict, out: dict) -> None:
     fig, ax = plt.subplots(figsize=(6.0, 5.0))
     zs = np.array(cfg["sensors"]["Z_m"]) + z0
     ax.errorbar(out["measured"]["mean_c"], zs, xerr=cfg["band"]["sensor_accuracy_k"], fmt="ks", ms=4,
-                label="measured, 2 h mean (bar: 1 K accuracy)")
+                label=f"measured, {measured_window(out['measured']).split(' (')[0]} (bar: 1 K accuracy)")
     ax.plot(out["published_file"]["retrofitted_column_c"], zs, "k^", mfc="none", ms=5, label="published file")
     al = out["authors_cfd_line"]
     ax.plot(al["t_c"], np.array(al["z_rel_m"]) + z0, color=ht.TEXT, ls="--", lw=1.0, label="authors' CFD line (OpenFOAM 8, transient mean)")
@@ -1066,7 +1204,7 @@ def plot(cfg: dict, out: dict) -> None:
     ax.grid(alpha=0.3)
     ax.legend(fontsize=7, loc="lower right")
     fig.tight_layout()
-    fig.savefig(DOC / "profiles.png", dpi=110)
+    fig.savefig((dest or DOC) / "profiles.png", dpi=110)
     plt.close(fig)
 
 
