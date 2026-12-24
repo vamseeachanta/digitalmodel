@@ -263,6 +263,90 @@ def test_mooring_sheet_extractors_keep_lenient_default(tmp_path):
         extract_mooring.extract_wire_database(str(src), str(csv), strict=True)
 
 
+# Round-3 review: a row counts as a component only when one of its first 3
+# cells is a number. Unit text inside a data row must not drop the row, and
+# a units row in any units (or a footnote) must not count as a component.
+
+def _sheet_book(path, sheet, rows):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = sheet
+    for row in rows:
+        ws.append(row)
+    wb.save(path)
+    return str(path)
+
+
+WIRE_SHEET = "Mooring Wire Data (2)"
+LINE_SHEET = "Mooring Line Data"
+WIRE_HEADER = ["Diameter", "Weight", "Breaking Load", "Description"]
+LINE_HEADER = ["Material", "Diameter", "Breaking Load"]
+
+
+def test_wire_first_data_row_with_unit_text_is_kept(tmp_path):
+    # Title row, header, no units row, 2 data rows; the first names "76 mm".
+    src = _sheet_book(tmp_path / "w.xlsx", WIRE_SHEET, [
+        ["Wire rope data"], WIRE_HEADER,
+        [76, 25.3, 5000, "6x36 IWRC 76 mm"], [84, 30.0, 6000, "spiral"]])
+    csv = tmp_path / "w.csv"
+    assert extract_mooring.extract_wire_database(src, str(csv), strict=True) == 2
+    assert pd.read_csv(csv)["Diameter"].tolist() == [76, 84]
+
+
+def test_line_data_row_holding_kn_text_is_kept(tmp_path):
+    # "Unknown" contains "kn"; it is a material name, not a units row.
+    src = _sheet_book(tmp_path / "l.xlsx", LINE_SHEET,
+                      [LINE_HEADER, ["Unknown", 160, 9000]])
+    csv = tmp_path / "l.csv"
+    assert extract_mooring.extract_line_database(src, str(csv), strict=True) == 1
+    assert pd.read_csv(csv).values.tolist() == [["Unknown", 160, 9000]]
+
+
+@pytest.mark.parametrize("units", [
+    ["in", "lb/ft", "kips"],
+    ["m", "te/m", "te"],
+    ["MM", "KG/M", "T"],
+])
+def test_wire_header_and_non_metric_units_only_fails(tmp_path, units):
+    src = _sheet_book(tmp_path / "w.xlsx", WIRE_SHEET, [WIRE_HEADER[:3], units])
+    csv = tmp_path / "w.csv"
+    assert extract_mooring.extract_wire_database(src, str(csv), strict=True) == 0
+
+
+def test_line_header_units_and_footnote_only_fails(tmp_path):
+    src = _sheet_book(tmp_path / "l.xlsx", LINE_SHEET, [
+        LINE_HEADER, ["", "mm", "kN"], ["Source: catalogue"]])
+    csv = tmp_path / "l.csv"
+    assert extract_mooring.extract_line_database(src, str(csv), strict=True) == 0
+
+
+def test_mooring_imperial_units_template_exits_1(tmp_path, capsys):
+    src = _mooring_book(tmp_path / "book.xlsx", [CHAIN_ROW])
+    wb = openpyxl.load_workbook(src)
+    del wb[WIRE_SHEET]
+    w = wb.create_sheet(WIRE_SHEET)
+    w.append(WIRE_HEADER[:3])
+    w.append(["in", "lb/ft", "kips"])
+    wb.save(src)
+    assert _extract_mooring(src, tmp_path / "out") == 1
+    assert "[OK] Extraction complete!" not in capsys.readouterr().out
+
+
+def test_wire_rows_keep_numpy_and_nan_cells(tmp_path):
+    # int32 cells, a NaN-led row with a number in column 2, and a row with
+    # NaN in all first 3 cells (dropped) alongside a fully missing column.
+    src = _sheet_book(tmp_path / "w.xlsx", WIRE_SHEET, [
+        WIRE_HEADER + ["Empty"], ["mm", "kg/m", "kN"],
+        [int(np.int32(76)), 25.3, 5000, "a", None],
+        [None, 30.0, None, "b", None],
+        [None, None, None, "note", None]])
+    csv = tmp_path / "w.csv"
+    assert extract_mooring.extract_wire_database(src, str(csv), strict=True) == 2
+    df = pd.read_csv(csv)
+    assert df["Description"].tolist() == ["a", "b"]
+    assert df["Empty"].isna().all()
+
+
 # --- validate ------------------------------------------------------------
 
 

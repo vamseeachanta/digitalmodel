@@ -146,15 +146,11 @@ def extract_wire_database(excel_path: str, output_csv: str,
             engine='openpyxl'
         )
 
-        # Skip units row if present
-        if len(df) > 0:
-            first_row = df.iloc[0]
-            if any('mm' in str(x) or 'kg' in str(x) or 'kn' in str(x).lower() for x in first_row if pd.notna(x)):
-                df = df.iloc[1:].reset_index(drop=True)
-
-        # Remove empty rows
-        df = df.dropna(how='all')
-        df = df.dropna(subset=df.columns[0:3], how='all')  # At least one of first 3 columns must have data
+        # A component row holds a number in one of its first 3 columns; a
+        # units row (in any units), a footnote or a blank row does not.
+        # Unit text elsewhere in a data row ("76 mm") does not drop the row.
+        first3 = df.iloc[:, 0:3].apply(pd.to_numeric, errors='coerce')
+        df = df[first3.notna().any(axis=1)].reset_index(drop=True)
 
         # Save to CSV with all columns
         df.to_csv(output_csv, index=False)
@@ -225,15 +221,11 @@ def extract_line_database(excel_path: str, output_csv: str,
             engine='openpyxl'
         )
 
-        # Skip units row if present
-        if len(df) > 0:
-            first_row = df.iloc[0]
-            if any('mm' in str(x) or 'kg' in str(x) or 'kn' in str(x).lower() for x in first_row if pd.notna(x)):
-                df = df.iloc[1:].reset_index(drop=True)
-
-        # Remove empty rows
-        df = df.dropna(how='all')
-        df = df.dropna(subset=df.columns[0:3], how='all')
+        # A component row holds a number in one of its first 3 columns; a
+        # units row (in any units), a footnote or a blank row does not.
+        # Unit text elsewhere in a data row ("76 mm") does not drop the row.
+        first3 = df.iloc[:, 0:3].apply(pd.to_numeric, errors='coerce')
+        df = df[first3.notna().any(axis=1)].reset_index(drop=True)
 
         # Save to CSV
         df.to_csv(output_csv, index=False)

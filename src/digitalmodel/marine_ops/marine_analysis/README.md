@@ -221,7 +221,10 @@ the current folder.
 
 Failures exit 1: hydro when the workbook cannot be read or its damping sheet
 has no frequency rows (no sample data is substituted); mooring when any of the
-three sheets cannot be read or gives no components.
+three sheets cannot be read or gives no components. A wire or line row counts
+as a component only when one of its first three cells is a number, so units
+rows (in any units), footnotes and blank rows are skipped; a row whose first
+three cells are all text (for example "160 mm") is skipped too.
 
 Examples:
   python -m digitalmodel.marine_ops.marine_analysis extract --type ocimf --input database.xlsx
