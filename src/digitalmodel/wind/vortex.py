@@ -43,25 +43,33 @@ def log_decrement_from_damping_ratio(zeta: float) -> float:
     return 2.0 * math.pi * zeta / math.sqrt(1.0 - zeta * zeta)
 
 
+def _require_positive(**values: float) -> None:
+    # NaN fails every ordered comparison, so test "finite and > 0" positively (#6237).
+    for name, value in values.items():
+        if not (math.isfinite(value) and value > 0.0):
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+
+
 def shedding_frequency(strouhal: float | SourcedValue, speed: float, diameter: float) -> float:
     st = as_number(strouhal, "strouhal")
-    if diameter <= 0.0 or st <= 0.0:
-        raise ValueError("diameter and Strouhal number must be positive")
+    _require_positive(diameter=diameter, strouhal=st)
+    if not (math.isfinite(speed) and speed >= 0.0):
+        raise ValueError(f"speed must be finite and >= 0, got {speed}")
     return st * speed / diameter
 
 
 def critical_speed(natural_frequency: float, diameter: float, strouhal: float | SourcedValue) -> float:
     st = as_number(strouhal, "strouhal")
-    if natural_frequency <= 0.0 or diameter <= 0.0 or st <= 0.0:
-        raise ValueError("frequency, diameter and Strouhal number must be positive")
+    _require_positive(natural_frequency=natural_frequency, diameter=diameter, strouhal=st)
     return natural_frequency * diameter / st
 
 
 def scruton_number(mass_per_length: float, log_decrement: float, rho: float | SourcedValue,
                    diameter: float) -> float:
     rho_v = as_number(rho, "rho")
-    if mass_per_length <= 0.0 or log_decrement < 0.0 or rho_v <= 0.0 or diameter <= 0.0:
-        raise ValueError("mass, density and diameter must be positive; decrement non-negative")
+    _require_positive(mass_per_length=mass_per_length, rho=rho_v, diameter=diameter)
+    if not (math.isfinite(log_decrement) and log_decrement >= 0.0):
+        raise ValueError(f"log_decrement must be finite and >= 0, got {log_decrement}")
     return 2.0 * mass_per_length * log_decrement / (rho_v * diameter * diameter)
 
 

@@ -756,6 +756,10 @@ def _require_api_inputs(finite: dict[str, float], positive: dict[str, float]) ->
             raise ValueError(f"{name} must be finite and > 0, got {value}")
 
 
+#: Largest D/t for Equation (13), API RP 1111 (2009) Section 4.3.2.2.
+API_EQ13_MAX_D_OVER_T: float = 50.0
+
+
 def api_combined_loading_external_check(
     epsilon: float,
     p_e: float,
@@ -785,8 +789,9 @@ def api_combined_loading_external_check(
     The collapse factor f_o is 0.7 (seamless, ERW) or 0.6 (DSAW), as printed in
     the 2009 edition. The May 2011 errata replaces it with f_o / g(delta), which
     lowers the pressure term. This check keeps the printed value, so its
-    utilization is never below the errata value. The standard gives D/t = 50 as
-    the maximum for Eq. (13); the function does not enforce it.
+    utilization is never below the errata value. D/t above 50
+    (``API_EQ13_MAX_D_OVER_T``), the limit of Eq. (13), raises ValueError, as in
+    ``api_rp_1111_installation.slay_bending_check``.
 
     Args:
         epsilon:       Signed bending strain. The check uses its magnitude.
@@ -809,6 +814,11 @@ def api_combined_loading_external_check(
     )
     if t >= D / 2.0:
         raise ValueError(f"t must be less than D/2, got t={t}, D={D}")
+    if D / t > API_EQ13_MAX_D_OVER_T * (1.0 + 1e-9):
+        raise ValueError(
+            f"D/t must not exceed {API_EQ13_MAX_D_OVER_T:g}, the limit of Equation (13); "
+            f"got D/t={D / t:g}"
+        )
     f_i = _api_factor("condition", condition, _BENDING_FACTORS)
     f_o = _api_factor("manufacturing", manufacturing, _MANUFACTURING_FACTORS)
     g_delta = api_ovality_reduction_factor(ovality)

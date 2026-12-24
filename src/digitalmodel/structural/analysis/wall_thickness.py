@@ -322,7 +322,8 @@ class DesignFactors:
         """Safety class resistance factor for the other limit states.
 
         DNV-OS-F101 (October 2013) Table 5-3, row "Other". It applies to
-        collapse (Eq. 5.10) and propagation buckling (Eq. 5.15).
+        collapse (Eq. 5.10), propagation buckling (Eq. 5.15) and combined
+        loading (Eq. 5.28).
         """
         return {
             SafetyClass.LOW: 1.04,
@@ -523,7 +524,8 @@ class WallThicknessAnalyzer:
         smys = self.material.smys
         alpha_fab = self.material.alpha_fab
 
-        gamma_sc = self.factors.gamma_sc
+        # Eq. 5.28: gamma_SC from the "other" row of Table 5-3 (#6112)
+        gamma_sc = self.factors.gamma_sc_other
         gamma_m = self.factors.gamma_m
 
         # Plastic moment capacity — Eq 5.24
