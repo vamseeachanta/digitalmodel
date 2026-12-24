@@ -362,6 +362,16 @@ class TestWeatherWindowAllOperableEndpoint:
         assert pct == pytest.approx(expected, rel=1e-14)
         assert pct <= 100.0
 
+    def test_overflow_is_raised_not_reported_as_100(self, monkeypatch):
+        # Without the power-of-two scaling the sums overflow; the guard must
+        # raise instead of letting min(100.0, inf or nan) return 100 %.
+        monkeypatch.setattr(np, "ldexp", lambda x, e: x)
+        with np.errstate(all="ignore"), pytest.raises(ArithmeticError):
+            weather_window_operability(
+                self._hs_limit(1.0), np.array([1.0, 2.0]), np.array([6.0]),
+                np.array([[1e307], [1e307]]),
+            )
+
     def test_huge_all_operable_still_exactly_100(self):
         counts = np.array([[1e308, 1e308], [1e308, 1e308]])
         pct = weather_window_operability(
