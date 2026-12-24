@@ -133,8 +133,12 @@ class RambergOsgood:
                 break
         else:
             raise ArithmeticError("Ramberg-Osgood stress did not converge")
-        with np.errstate(over="ignore"):
-            mag = sr * np.exp(u)
+        # exp(u) = sigma / sr. Where it would leave the normal float range
+        # (|u| > ~708) it loses bits as a subnormal or overflows early when
+        # sr < 1, so fold ln sr into the exponent there. Not everywhere: the
+        # added ln sr costs ~4e-15 relative, which n amplifies in the strain.
+        with np.errstate(over="ignore", under="ignore"):
+            mag = np.where(np.abs(u) < 700.0, sr * np.exp(u), np.exp(u + math.log(sr)))
         if not np.all(np.isfinite(mag)):
             raise OverflowError("Ramberg-Osgood stress exceeds the float range")
         out = np.where(eps == 0.0, 0.0, np.sign(eps) * mag)

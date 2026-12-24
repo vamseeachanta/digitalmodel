@@ -17,6 +17,9 @@ funds greedily in rank order, skipping rows that no longer fit (screening
 queue, not an optimiser).
 
 :func:`load_asset_register` reads the register from a CSV file (#5947).
+:func:`adjusted_pof_category` steps the PoF category for age and inspection
+history (#5947). The edges are caller-supplied: no published public rule is
+embedded, so the defaults (no edges) leave every result unchanged.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ import os
 import warnings
 from typing import IO, Optional, Sequence, Union
 
+import numpy as np
 import pandas as pd
 
 from digitalmodel.common import validate as _v
@@ -42,6 +46,10 @@ NUMERIC_COLUMNS: tuple[str, ...] = (
     "est_cost",
 )
 
+# Optional columns, parsed as numbers by load_asset_register when present and
+# required by prioritize_backlog when their edges are given.
+OPTIONAL_NUMERIC_COLUMNS: tuple[str, ...] = ("age_yr", "effective_inspections")
+
 # Descending edges on the 0-9 NBI condition scale -> PoF category 1-5.
 DEFAULT_CONDITION_EDGES: tuple[float, float, float, float] = (7.0, 6.0, 5.0, 4.0)
 
@@ -55,6 +63,46 @@ def condition_pof_category(
         if value >= edge:
             return i + 1
     return len(edges) + 1
+
+
+def _edge_steps(name: str, value: object, edges: Sequence[float]) -> int:
+    """Number of ascending ``edges`` that ``value`` reaches (>=)."""
+    if isinstance(edges, (str, bytes)):
+        raise TypeError(f"{name} edges must be a sequence of numbers, got text")
+    arr = _v.non_negative_values(f"{name} edges", list(edges))
+    if arr.size == 0:
+        return 0
+    if np.any(np.diff(arr) <= 0):
+        raise ValueError(f"{name} edges must be strictly ascending, got {list(edges)}")
+    return int(np.sum(_v.non_negative(name, value) >= arr))
+
+
+def adjusted_pof_category(
+    base: int,
+    *,
+    age_yr: Optional[float] = None,
+    age_edges: Sequence[float] = (),
+    effective_inspections: Optional[float] = None,
+    inspection_edges: Sequence[float] = (),
+) -> int:
+    """PoF category 1-5 stepped for age and inspection history.
+
+    Up one category for each of ``age_edges`` (years, ascending) that
+    ``age_yr`` reaches; down one for each of ``inspection_edges`` (ascending)
+    that ``effective_inspections`` (count of effective past inspections, real
+    >= 0) reaches; result clamped to 1-5. The edges come from the operator's
+    RBI procedure: none are embedded. An input is needed only when its edges
+    are non-empty; it must then be real, finite and >= 0 (booleans, NaN,
+    None, text, complex and time values refused). ``base`` must be a whole
+    number 1-5; edges must be non-negative and strictly ascending.
+    """
+    cat = _v.in_range("pof_category", base, 1.0, 5.0)
+    if not cat.is_integer():
+        raise ValueError(f"pof_category must be a whole number 1-5, got {base!r}")
+    cat += _edge_steps("age_yr", age_yr, age_edges) if len(age_edges) else 0
+    if len(inspection_edges):
+        cat -= _edge_steps("effective_inspections", effective_inspections, inspection_edges)
+    return int(min(5.0, max(1.0, cat)))
 
 
 def _parse_number(asset: str, column: str, text: str) -> float:
@@ -85,7 +133,9 @@ def load_asset_register(
     NaN or infinite (``float`` syntax, so "1,5" and "True" are refused); a
     ``consequence_class`` other than A-E (any case) or 1-5. Digit classes are
     returned as int, letters upper-case. Range checks (rating 0-9, costs and
-    intervals) stay in :func:`prioritize_backlog`. A missing column, a row
+    intervals) stay in :func:`prioritize_backlog`. The
+    :data:`OPTIONAL_NUMERIC_COLUMNS`, when present, are parsed the same way.
+    A missing column, a row
     with more fields than the header, or an empty register is refused; a source that is not a path or file raises
     TypeError.
     """
@@ -122,7 +172,8 @@ def load_asset_register(
 
     seen: set[str] = set()
     classes: list[Union[int, str]] = []
-    numbers: dict[str, list[float]] = {c: [] for c in NUMERIC_COLUMNS}
+    optional = [c for c in OPTIONAL_NUMERIC_COLUMNS if c in df.columns]
+    numbers: dict[str, list[float]] = {c: [] for c in (*NUMERIC_COLUMNS, *optional)}
     for line, rec in enumerate(df.to_dict("records"), start=2):
         asset = rec["asset_id"]
         if not asset:
@@ -130,7 +181,7 @@ def load_asset_register(
         if asset in seen:
             raise ValueError(f"duplicate asset_id {asset!r} at CSV line {line}")
         seen.add(asset)
-        for column in NUMERIC_COLUMNS:
+        for column in numbers:
             numbers[column].append(_parse_number(asset, column, rec[column]))
         text = rec["consequence_class"]
         cls: Union[int, str] = int(text) if text.isascii() and text.isdigit() else text.upper()
@@ -152,6 +203,8 @@ def prioritize_backlog(
     budget: Optional[float] = None,
     condition_edges: Sequence[float] = DEFAULT_CONDITION_EDGES,
     params: RBIParameters = RBIParameters(),
+    age_edges: Sequence[float] = (),
+    inspection_edges: Sequence[float] = (),
 ) -> pd.DataFrame:
     """Risk-ranked backlog with overdue flags and a budget-constrained queue.
 
@@ -159,8 +212,15 @@ def prioritize_backlog(
     missing columns, or naming the asset of a row with a NaN, infinite or
     out-of-range value. ``budget=None`` funds every row; costs and budget
     share one (caller-chosen) currency unit.
+
+    Non-empty ``age_edges`` / ``inspection_edges`` also need column
+    ``age_yr`` / ``effective_inspections`` and step ``pof_category`` as in
+    :func:`adjusted_pof_category`; the defaults leave the result unchanged.
     """
-    missing = [c for c in REQUIRED_COLUMNS if c not in register_df.columns]
+    needed = list(REQUIRED_COLUMNS)
+    needed += ["age_yr"] if len(age_edges) else []
+    needed += ["effective_inspections"] if len(inspection_edges) else []
+    missing = [c for c in needed if c not in register_df.columns]
     if missing:
         raise ValueError(f"asset register is missing columns {missing}")
     if register_df.empty:
@@ -171,7 +231,13 @@ def prioritize_backlog(
     for _, rec in register_df.iterrows():
         asset = str(rec["asset_id"])
         try:
-            pof = condition_pof_category(rec["condition_rating"], condition_edges)
+            pof = adjusted_pof_category(
+                condition_pof_category(rec["condition_rating"], condition_edges),
+                age_yr=rec.get("age_yr"),
+                age_edges=age_edges,
+                effective_inspections=rec.get("effective_inspections"),
+                inspection_edges=inspection_edges,
+            )
             cof, cof_cls = cof_category(rec["consequence_class"])
             since = _v.non_negative("years_since_inspection", rec["years_since_inspection"])
             interval = _v.positive("statutory_interval_yr", rec["statutory_interval_yr"])
