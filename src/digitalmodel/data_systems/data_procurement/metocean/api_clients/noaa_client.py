@@ -20,6 +20,7 @@ Critical: Text file streaming with date-based queries - NO file storage!
 """
 
 import logging
+import math
 from typing import Dict, Any, Iterator
 from datetime import datetime
 from ...common.base_client import BaseAPIClient
@@ -233,6 +234,10 @@ class NOAAClient(BaseAPIClient):
             '42039': {'lat': 28.8, 'lon': -86.0, 'name': 'Pensacola'},
             '42040': {'lat': 29.2, 'lon': -88.2, 'name': 'Mississippi Canyon'},
         }
+
+        lat, lon = float(location['lat']), float(location['lon'])
+        if not (math.isfinite(lat) and math.isfinite(lon)):
+            raise ValueError(f"location must have finite lat and lon: got ({lat}, {lon})")
 
         # Find nearest buoy (simple distance calculation)
         min_distance = float('inf')

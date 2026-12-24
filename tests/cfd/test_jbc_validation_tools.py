@@ -82,3 +82,34 @@ def test_xing_stern_monotonic():
 def test_xing_stern_oscillatory_flagged():
     out = post.xing_stern_ug(0.01, -0.02, math.sqrt(2), 4.0)
     assert out["convergence"] == "oscillatory"
+
+
+def test_xing_stern_zero_e32_is_undefined():
+    """#6339: e32 = 0 raised ZeroDivisionError; study.uncertainty calls it undefined."""
+    out = post.xing_stern_ug(0.1, 0.0, math.sqrt(2), 4.0)
+    assert out == {"R": None, "convergence": "undefined", "UG_pct_S1": None}
+
+
+def test_xing_stern_no_change():
+    out = post.xing_stern_ug(np.int32(0), np.int64(0), math.sqrt(2), 4.0)
+    assert out["convergence"] == "no change"
+    assert out["UG"] == 0.0
+
+
+@pytest.mark.parametrize("args", [
+    (float("nan"), 0.1, math.sqrt(2), 4.0),
+    (0.1, float("inf"), math.sqrt(2), 4.0),
+    (0.025, 0.1, float("nan"), 4.0),
+    (0.025, 0.1, 1.0, 4.0),
+    (0.025, 0.1, math.sqrt(2), float("nan")),
+])
+def test_xing_stern_refuses_non_finite_or_unit_ratio(args):
+    """#6339: NaN e21 was labelled 'oscillatory divergence'."""
+    with pytest.raises(ValueError):
+        post.xing_stern_ug(*args)
+
+
+def test_xing_stern_zero_s1_gives_no_percentage():
+    out = post.xing_stern_ug(0.025, 0.1, 2.0, 0.0)
+    assert out["convergence"] == "monotonic"
+    assert out["UG_pct_S1"] is None
