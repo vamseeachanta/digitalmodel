@@ -234,12 +234,16 @@ class FEComponents():
             json.dump(self.vars, fp)
 
     def save_report_data_as_pkl(self):
-        """Save report variables as a pickle file to the result folder."""
-        import pickle
-        file_name_without_extension = self.cfg['Analysis']['result_folder'] + self.cfg.custom_parameters[
-            'field_nickname']
-        file_name = file_name_without_extension + '.pkl'
+        """Deprecated alias of save_report_data_as_json; writes JSON, not pickle.
 
-        with open(file_name, 'wb') as fp:
-            # pickle.dump(self.vars, fp, protocol=pickle.HIGHEST_PROTOCOL)
-            pickle.dump(self.vars, fp, protocol=pickle.DEFAULT_PROTOCOL)
+        Pickle files are not written (security lint B403/B301, #2453). The
+        report variables go to ``<result_folder><field_nickname>.json``.
+        """
+        import warnings
+        warnings.warn(
+            "save_report_data_as_pkl is deprecated and writes JSON; "
+            "use save_report_data_as_json",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        self.save_report_data_as_json()

@@ -418,7 +418,9 @@ class DnvStF101Strategy:
         smys = material.smys
         alpha_fab = material.alpha_fab
 
-        gamma_sc = factors.gamma_sc
+        # Eq. 5.28 factors M and S by gamma_SC from the "other" row of
+        # Table 5-3, not the pressure-containment row (#6112).
+        gamma_sc = factors.gamma_sc_other
         gamma_m = factors.gamma_m
 
         M_p = smys * alpha_fab * (D - t2) ** 2 * t2
