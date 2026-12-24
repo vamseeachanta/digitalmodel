@@ -28,20 +28,9 @@ CASES = run.load_cases()
 SCORED = [c for c in CASES if not c.get("assumed")]
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {
-    "froude-speed-scaling-refuses-nan":
-        "#6062: froude_speed_scaling has no input check and returns NaN",
-    "fuel-endurance-refuses-nan":
-        "#6063: endurance_hours sign check passes NaN",
-    "fuel-electrical-refuses-nan-shaft":
-        "#6063: electrical_power_kw sign check passes NaN",
-    "fuel-mass-flow-refuses-nan-lhv":
-        "#6063: fuel_mass_flow_kg_per_h sign check passes NaN",
-    "trade-refuses-nan-speed":
-        "#6063: shaft_power_at_speed sign check passes NaN",
-    "relay-refuses-nan-current":
-        "#6064: inverse_time_curve pickup comparison passes NaN",
-}
+# Empty: the six NaN refusals (#6062-#6064) were fixed on main by #6108,
+# #6110 and #6123 and now pass; a new gap goes here as a strict xfail.
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 
