@@ -56,6 +56,13 @@ sources:
   url: https://s23.q4cdn.com/956522167/files/doc_financials/2026/q2/08052026-Fleet-Status-Report_FINAL.pdf
   published: '2026-08-05'
   checked: '2026-10-11'
+- key: S8
+  type: Primary, securities filing (8-K Ex. 99.1)
+  title: Transocean Ltd. Reports Second Quarter 2026 Results
+  url: https://www.sec.gov/Archives/edgar/data/1451505/000145150526000058/rig-20260805xex99d1.htm
+  published: '2026-08-05'
+  checked: '2026-12-24'
+  note: Not from the research note; read from the filing for the fleet_operating_statistics block only.
 rigs:
 - name: {value: Deepwater Titan, source_key: S4, as_published_on: file dated 2023-12-14}
   owner_manager: {value: Transocean, source_key: S4, as_published_on: file dated 2023-12-14}
@@ -243,6 +250,21 @@ contracts:
 - {rig: Deepwater Asgard, customer: Not Disclosed, location: USGOM, status: Firm, start: Jun-25, end: Jun-26, dayrate_usd: 515000, source_keys: [S2], as_published_on: '2026-05-04', footnote_1: false}
 - {rig: Deepwater Asgard, customer: Not Disclosed, location: Eastern Med, status: Firm, start: Dec-26, end: Dec-27, dayrate_usd: 405000, source_keys: [S1, S2], as_published_on: '2026-08-05',
   footnote_1: false}
+fleet_operating_statistics:
+  source_key: S8
+  as_published_on: '2026-08-05'
+  checked: '2026-12-24'
+  scope: Transocean fleet only; not a market-wide figure. The release does not state which rigs are counted. Its company paragraph gives a fleet of 27 units, 20 ultra-deepwater
+    drillships and seven harsh environment semisubmersibles. Values are from the Fleet Operating Statistics table, columns "Three months ended" June 30, 2026, March 31, 2026 and June
+    30, 2025.
+  definitions:
+    utilization_pct: Footnote 3. Total operating days divided by total rig calendar days in the measurement period.
+    average_daily_revenue_usd: Footnote 1. Operating revenues, excluding contract terminations, reimbursements and contract intangible amortization, per operating day.
+    revenue_efficiency_pct: Footnote 2. Actual operating revenues, excluding contract terminations and reimbursements, divided by maximum revenue for the measurement period.
+  rows:
+  - {segment: Ultra-deepwater floaters, quarter_ended: '2026-06-30', utilization_pct: 72.6, average_daily_revenue_usd: 455500, revenue_efficiency_pct: 95.7}
+  - {segment: Ultra-deepwater floaters, quarter_ended: '2026-03-31', utilization_pct: 82.1, average_daily_revenue_usd: 480700, revenue_efficiency_pct: 97.6}
+  - {segment: Ultra-deepwater floaters, quarter_ended: '2025-06-30', utilization_pct: 64.7, average_daily_revenue_usd: 457200, revenue_efficiency_pct: 96.7}
 secondary_reports:
 - source_key: S6
   as_published_on: '2024-07-10'
