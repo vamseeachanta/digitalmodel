@@ -1,0 +1,71 @@
+# Shared criterion-operator coverage across solver adapters (#6960, part of #2122).
+# Shared operators: signed_value, absolute_residual, relative_error in
+# src/digitalmodel/infrastructure/analysis_criteria.py.
+# One row per module that defines or evaluates a response-versus-limit criterion.
+# Classes: shared-operator (imports the shared module), signed-by-design (reason
+# given), gap (follow-up issue given). No criterion, limit or tolerance changes here.
+# Excluded on reading: geometric node-selection tolerances, input validation,
+# parser consistency checks and event counters; they compare no response to a limit.
+schema_version: 1
+search_command: >-
+  grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
+  <package> --include=*.py, then grep -rnE "within_limit|relative_error|abs\(" <package>;
+  each hit read by hand
+packages:
+  - path: src/digitalmodel/solvers/calculix
+    status: enumerated
+  - path: src/digitalmodel/solvers/ghs
+    status: enumerated
+  - path: src/digitalmodel/solvers/orcawave
+    status: enumerated
+  - path: src/digitalmodel/ansys
+    status: not-yet-enumerated
+  - path: src/digitalmodel/solvers/orcaflex
+    status: not-yet-enumerated
+  - path: src/digitalmodel/hydrodynamics/diffraction
+    status: not-yet-enumerated
+  - path: src/digitalmodel/solvers/openfoam
+    status: not-yet-enumerated
+rows:
+  - module: src/digitalmodel/solvers/calculix/stress_linearization.py
+    line: 96
+    operator: within_limit(value, limit) from digitalmodel.common.limits
+    class: signed-by-design
+    reason: >-
+      The value is a von Mises equivalent stress, which is non-negative, against a
+      positive upper limit; the signed comparison is the magnitude comparison.
+  - module: src/digitalmodel/solvers/calculix/elbow_response.py
+    line: 119
+    operator: "drop > tol (relative post-peak drop, (peak - last) / peak)"
+    class: signed-by-design
+    reason: >-
+      One-sided criterion: only a fall below the peak shows a limit point; a rise
+      after the peak must not pass, so the magnitude would be wrong here.
+  - module: src/digitalmodel/solvers/calculix/nafems_le1.py
+    line: 107
+    operator: "(value - REFERENCE_STRESS) / REFERENCE_STRESS (signed relative error)"
+    class: signed-by-design
+    reason: >-
+      Returns the signed error for reporting and defines PASS_BAND; no comparison in
+      the module. The solver-run test compares abs(error) <= PASS_BAND
+      (tests/solvers/calculix/test_nafems_le1.py:108).
+  - module: src/digitalmodel/solvers/calculix/scordelis_lo.py
+    line: 108
+    operator: "(value - REFERENCE_DEFLECTION) / REFERENCE_DEFLECTION (signed relative error)"
+    class: signed-by-design
+    reason: >-
+      Returns the signed error for reporting and defines PASS_BAND; no comparison in
+      the module. The solver-run test compares abs(error) <= PASS_BAND
+      (tests/solvers/calculix/test_scordelis_lo.py:84).
+  - module: src/digitalmodel/solvers/ghs/comparison.py
+    line: 83
+    operator: "abs(actual - expected) <= tol (local absolute residual)"
+    class: gap
+    follow_up: 6988
+  - module: src/digitalmodel/solvers/orcawave/diffraction/scripts/validate_geometry.py
+    line: 454
+    operator: "max_aspect_ratio > 5.0 / > 10.0, min_panel_area < 0.001 (score deductions)"
+    class: signed-by-design
+    reason: >-
+      Aspect ratio and panel area are non-negative mesh-quality measures against
+      one-sided limits; they lower an advisory score and set no pass/fail verdict.
