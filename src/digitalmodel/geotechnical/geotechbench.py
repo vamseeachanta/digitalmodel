@@ -24,7 +24,7 @@ METHODS = ("pile_axial", "pile_group", "retaining_wall", "seepage",
 # Benchmark method -> our function(s); None means we have no tool for it.
 COVERAGE = {
     "pile_axial": "piles.skin_friction_clay / skin_friction_sand / axial_capacity",
-    "pile_group": None,
+    "pile_group": "pile_group.pile_group_capacity",
     "retaining_wall": None,
     "seepage": None,
     "shallow_bearing": "mudmat.mudmat_bearing_capacity",
