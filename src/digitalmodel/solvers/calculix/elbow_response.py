@@ -35,7 +35,10 @@ _REFUSED_TYPE_NAMES = ("bool_", "timedelta64", "datetime64")
 
 
 def _real(value, name: str) -> float:
-    if isinstance(value, (bool, str, bytes)) or type(value).__name__ in _REFUSED_TYPE_NAMES:
+    if (
+        isinstance(value, (bool, str, bytes))
+        or type(value).__name__ in _REFUSED_TYPE_NAMES
+    ):
         raise ValueError(f"{name} must be a real number, got {value!r}")
     if not isinstance(value, numbers.Real):
         raise ValueError(f"{name} must be a real number, got {value!r}")
@@ -55,7 +58,9 @@ def _rows(values, name: str) -> list:
     try:
         return list(values)
     except TypeError as exc:
-        raise ValueError(f"{name} must be a sequence, got {type(values).__name__}") from exc
+        raise ValueError(
+            f"{name} must be a sequence, got {type(values).__name__}"
+        ) from exc
 
 
 def _finite(value: float, what: str) -> float:
@@ -75,7 +80,9 @@ class PeakMoment:
     post_peak_drop: float  # (peak - last moment) / peak, 0 when not passed
 
 
-def peak_moment(rotation: Sequence, moment: Sequence, *, drop_tol: float = 0.0) -> PeakMoment:
+def peak_moment(
+    rotation: Sequence, moment: Sequence, *, drop_tol: float = 0.0
+) -> PeakMoment:
     """Return the peak (limit) moment and whether the run went past it.
 
     ``rotation`` must strictly increase (displacement or rotation control),
@@ -92,7 +99,9 @@ def peak_moment(rotation: Sequence, moment: Sequence, *, drop_tol: float = 0.0) 
     tol = _real(drop_tol, "drop_tol")
     if not 0.0 <= tol < 1.0:
         raise ValueError(f"drop_tol must be in [0, 1), got {drop_tol!r}")
-    rot = [_real(v, f"rotation[{i}]") for i, v in enumerate(_rows(rotation, "rotation"))]
+    rot = [
+        _real(v, f"rotation[{i}]") for i, v in enumerate(_rows(rotation, "rotation"))
+    ]
     mom = [_real(v, f"moment[{i}]") for i, v in enumerate(_rows(moment, "moment"))]
     if len(rot) != len(mom):
         raise ValueError(f"rotation has {len(rot)} points, moment has {len(mom)}")
@@ -175,4 +184,6 @@ def ring_ovalization(points: Sequence, nominal_diameter) -> RingOvalization:
         d_min = min(d_min, max(abs(_cross(a, b, p)) / edge for p in hull))
     _finite(d_max, "d_max")
     _finite(d_min, "d_min")
-    return RingOvalization(d_max, d_min, d0, _finite((d_max - d_min) / d0, "ovalization"))
+    return RingOvalization(
+        d_max, d_min, d0, _finite((d_max - d_min) / d0, "ovalization")
+    )

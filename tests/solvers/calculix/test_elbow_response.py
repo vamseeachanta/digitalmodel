@@ -35,7 +35,9 @@ def test_plateau_takes_the_first_maximum_and_is_not_passed():
 
 
 def test_numpy_integer_and_float32_inputs():
-    p = peak_moment(np.arange(4, dtype=np.int32), np.array([0, 3, 7, 6], dtype=np.int32))
+    p = peak_moment(
+        np.arange(4, dtype=np.int32), np.array([0, 3, 7, 6], dtype=np.int32)
+    )
     assert (p.index, p.rotation, p.moment, p.passed) == (2, 2.0, 7.0, True)
     assert type(p.moment) is float and type(p.rotation) is float
     p32 = peak_moment(np.array(ROT, dtype=np.float32), np.array(MOM, dtype=np.float32))
@@ -129,7 +131,9 @@ def test_last_point_equal_to_peak_is_not_passed(mom):
 
 
 def test_last_point_tie_numpy_integers():
-    p = peak_moment(np.arange(4, dtype=np.int64), np.array([0, 5, 4, 5], dtype=np.int64))
+    p = peak_moment(
+        np.arange(4, dtype=np.int64), np.array([0, 5, 4, 5], dtype=np.int64)
+    )
     assert (p.index, p.moment, p.passed, p.post_peak_drop) == (1, 5.0, False, 0.0)
 
 
