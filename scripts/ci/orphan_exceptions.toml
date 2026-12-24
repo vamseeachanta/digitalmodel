@@ -205,6 +205,7 @@ paths = [
     "tests/pipelay/test_gtm_demo04_comparison_matrices.py",
     "tests/pipelay/test_gtm_media_sources.py",
     "tests/pipelay/test_independent_anchors.py",
+    "tests/pipelay/test_jlay_stiffened_catenary_check.py",
     "tests/pipelay/test_moment_curvature.py",
     "tests/pipelay/test_pack_gates.py",
     "tests/pipelay/test_pipelay_workflow.py",
