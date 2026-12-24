@@ -119,3 +119,23 @@ def test_runs_at_a_time_takes_numpy_integers(sweep):
 def test_runs_at_a_time_refuses_what_is_not_a_processor_count(sweep, cpus):
     with pytest.raises((TypeError, ValueError)):
         sweep.runs_at_a_time(cpus)
+
+
+@pytest.mark.parametrize("name", ["True_", "False_", "bool_array"])
+def test_runs_at_a_time_refuses_numpy_booleans(sweep, name):
+    # np.bool_ is not a bool subclass, and operator.index(np.True_) gives 1
+    # with only a DeprecationWarning under numpy<2 (#6698 after-merge read).
+    np = pytest.importorskip("numpy")
+    cpus = np.array(True) if name == "bool_array" else getattr(np, name)
+    with pytest.raises(TypeError):
+        sweep.runs_at_a_time(cpus)
+
+
+def test_runs_at_a_time_refuses_numpy_nan_and_odd_integers(sweep):
+    np = pytest.importorskip("numpy")
+    with pytest.raises(TypeError):
+        sweep.runs_at_a_time(np.float64("nan"))
+    with pytest.raises(ValueError):
+        sweep.runs_at_a_time(np.int64(-1))
+    assert sweep.runs_at_a_time(np.uint8(255)) == 127  # 255 // 2
+    assert sweep.runs_at_a_time(np.array(4)) == 2  # 0-d integer array
