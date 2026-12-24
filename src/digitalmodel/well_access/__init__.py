@@ -41,6 +41,7 @@ from .recovery_comparison import (
     RecoveryRow,
     RecoveryComparison,
     compare_recovery,
+    recovery_table,
 )
 from .router import router
 
@@ -72,5 +73,6 @@ __all__ = [
     "RecoveryRow",
     "RecoveryComparison",
     "compare_recovery",
+    "recovery_table",
     "router",
 ]
