@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "ba35a4dc8697bb574455949ac1bf93bc2c1b14d739bccd08bc086086cac24b5c",
     "changes.json": "52416771e233243adfb23af24382f8d45fbb08839cf38f3c58f3d030fc335ed2",
-    "index.html": "4e22c23ed0d319ed1664b9d6599c40944ebd72512d2f6848d45b7596f01b567b",
+    "index.html": "24fb200209bd7db0ea2c6ef3d40df54ac215de841fa4800454a165b3319ebe7c",
     "results.json": "5a6f47ab678ea19feb13351166276f0f7ffb9d78df606c0dd62b83fa80d4dc9c"
   },
   "calculation_source": "The files and digests under sources: the baseline plus revision D (#6112).",
@@ -13,9 +13,9 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_structural_analysis_module_report.py": "ab87ae337b596fa72b8a73e78c7ca849b1f1107a6081bbd3a04e9887a24be2dd",
+    "scripts/reports/build_structural_analysis_module_report.py": "1a99531b2e7b297245691d0ae97f09799d3eb16007ab60ebe2219b746f8ab1ff",
     "src/digitalmodel/structural/analysis/__init__.py": "a95f5b2b56e782ad680b5a3bd51b4194e3f4619190aa51d426e69a0ad6dccb61",
-    "src/digitalmodel/structural/analysis/wall_thickness.py": "23696da2b602dd06f27c156d93255def5a18e3a35b1fdb4f0b88baa93bbda73c",
+    "src/digitalmodel/structural/analysis/wall_thickness.py": "07c31adf7de0d3db3cd86efcb93455258f21c796485cf5475d1e021664e42d34",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/__init__.py": "45b027cb06e894b8c9d3d16f7811b206b7d6a93e44536e1f73b9b2d88e36e52e",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "c39bf35afd87f325b1c4205cbca12d288a78e04087a792777e64ee1093bef8bd",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/base.py": "caa94f4bb5b869a8db7aaa20b7044b5f51492488c228ab6cd1624be0094becf1",

@@ -100,31 +100,61 @@ class FabricationType(Enum):
     ERW = "erw"
 
 
-def wall_tolerance_os_f101_2005(wall_thickness, fabrication) -> float:
+def wall_tolerance_os_f101_2005(wall_thickness, fabrication, *, assume_thick_row=False) -> float:
     """Negative wall tolerance as a fraction of the nominal wall (#5704).
 
     DNV-OS-F101 (January 2000, amended October 2005) Table 6-14, p. 63,
-    wall thickness rows. Welded pipe: t <= 15 mm 0.75 mm, 15 < t < 20 mm
-    1.0 mm, t >= 20 mm 1.0 mm (minus side). Seamless pipe: t < 20 mm 12.5 % t,
-    t >= 20 mm 10 % t but max. 3 mm. ``wall_thickness`` is the specified
-    nominal wall in metres; ``fabrication`` a :class:`FabricationType` or its
+    wall thickness rows as printed:
+
+    - t <= 15 mm: welded +-0.75 mm, seamless +-12.5 % t;
+    - 15 < t < 20 mm: welded +-1.0 mm, seamless +-12.5 % t;
+    - t <= 20 mm: welded +1.5 / -1.0 mm, seamless +-10 % t but max. 3 mm.
+
+    The third row is printed t <= 20 mm (both official prints of this
+    edition). It overlaps the two rows above and covers no wall above
+    20 mm. Reading it as t >= 20 mm is an inference, not a printed value;
+    the code-values register holds that reading unresolved
+    (PIPE-093/096/097). This helper therefore:
+
+    - for t < 20 mm uses the first two rows and does not take the
+      overlapping third row (which would give seamless 10 % t, welded
+      1.0 mm);
+    - at t = 20 mm uses the third row, the only printed row covering it;
+    - above 20 mm raises ``ValueError`` unless ``assume_thick_row=True``,
+      which applies the t >= 20 mm reading of the third row.
+
+    ``wall_thickness`` is the specified nominal wall in metres (int, float
+    or NumPy real); ``fabrication`` a :class:`FabricationType` or its
     value, every route but ``SEAMLESS`` being welded. The result is the
-    ``PipeGeometry.fabrication_tolerance`` input. That field's 0.125 default
-    is only the seamless t < 20 mm row.
+    ``PipeGeometry.fabrication_tolerance`` input. That field's 0.125
+    default is the seamless t <= 15 mm and 15 < t < 20 mm rows.
     """
     if (
         isinstance(wall_thickness, (bool, np.bool_))
         or not isinstance(wall_thickness, (int, float, np.integer, np.floating))
     ):
-        raise ValueError("Wall thickness must be a real number in metres")
+        raise ValueError(
+            "Wall thickness must be a real number in metres (int, float or "
+            "NumPy real; Decimal and Fraction are not accepted), got "
+            f"{type(wall_thickness).__name__}"
+        )
+    if not isinstance(assume_thick_row, (bool, np.bool_)):
+        raise ValueError("assume_thick_row must be True or False")
     t = float(wall_thickness)
     if not math.isfinite(t) or t <= 0:
         raise ValueError("Wall thickness must be finite and positive")
     try:
         route = FabricationType(fabrication)
-    except ValueError:
+    except (ValueError, TypeError):
         raise ValueError(f"Unknown fabrication route: {fabrication!r}") from None
     t_mm = round(t * 1000.0, 9)
+    if t_mm > 20.0 and not assume_thick_row:
+        raise ValueError(
+            f"Wall {t_mm:g} mm is above the rows of DNV-OS-F101 (2000/2005) "
+            "Table 6-14: its third row is printed t <= 20 mm. The t >= 20 mm "
+            "reading is unresolved (register PIPE-093/096/097); pass "
+            "assume_thick_row=True to apply it."
+        )
     if route is FabricationType.SEAMLESS:
         if t_mm < 20.0:
             return 0.125
@@ -145,8 +175,9 @@ class PipeGeometry:
     outer_diameter: float
     wall_thickness: float
     corrosion_allowance: float = 0.0
-    # 0.125: DNV-OS-F101 (2000/2005) Table 6-14 seamless t < 20 mm row only;
-    # other routes and walls: wall_tolerance_os_f101_2005().
+    # 0.125: DNV-OS-F101 (2000/2005) Table 6-14, seamless,
+    # t <= 15 mm and 15 < t < 20 mm rows. Other routes and walls:
+    # wall_tolerance_os_f101_2005(); its docstring states the third-row conflict.
     fabrication_tolerance: float = 0.125
 
     def __post_init__(self):

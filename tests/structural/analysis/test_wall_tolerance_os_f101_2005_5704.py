@@ -1,9 +1,17 @@
 """Negative wall tolerance from DNV-OS-F101 (January 2000, amended October 2005) Table 6-14 (#5704).
 
-Table 6-14, p. 63, wall thickness rows (t = specified nominal wall):
-welded pipe t <= 15 mm +-0.75 mm, 15 < t < 20 mm +-1.0 mm, t >= 20 mm +1.5 / -1.0 mm;
-seamless pipe t < 20 mm +-12.5 % t, t >= 20 mm +-10 % t but max. +-3 mm.
-The helper returns the negative tolerance as a fraction of t, the form PipeGeometry.fabrication_tolerance takes.
+Table 6-14, p. 63, wall thickness rows as printed (t = specified nominal wall):
+t <= 15 mm: welded +-0.75 mm, seamless +-12.5 % t;
+15 < t < 20 mm: welded +-1.0 mm, seamless +-12.5 % t;
+t <= 20 mm: welded +1.5 / -1.0 mm, seamless +-10 % t but max. +-3 mm.
+
+The third row is printed t <= 20 mm, which overlaps the two rows above and covers no
+wall above 20 mm. Reading it as t >= 20 mm is not a printed value: the code-values
+register holds that reading unresolved (PIPE-093/096/097). The helper therefore
+refuses t > 20 mm unless the caller passes assume_thick_row=True. At t = 20 mm the
+third row is the only printed row that applies, so no flag is needed there.
+The helper returns the negative tolerance as a fraction of t, the form
+PipeGeometry.fabrication_tolerance takes.
 """
 
 import math
@@ -11,6 +19,7 @@ import math
 import numpy as np
 import pytest
 
+from digitalmodel.structural.analysis import wall_thickness as wt
 from digitalmodel.structural.analysis.wall_thickness import (
     FabricationType,
     PipeGeometry,
@@ -23,47 +32,149 @@ S = FabricationType.SEAMLESS
 @pytest.mark.parametrize(
     "t_m, fab, expected",
     [
-        (0.0127, S, 0.125),  # seamless t <= 15 mm
+        # Printed rows, t < 20 mm (the first two rows; see the overlap note in the helper).
+        (0.0127, S, 0.125),  # t <= 15 mm row: 12.5 % t
         (0.015, S, 0.125),
-        (0.019, S, 0.125),  # seamless 15 < t < 20 mm: still 12.5 %
-        (0.020, S, 0.10),  # seamless t >= 20 mm: 10 % t = 2.0 mm < 3 mm
-        (0.030, S, 0.10),  # 10 % t = 3.0 mm, at the cap
-        (0.040, S, 0.003 / 0.040),  # cap: 3 mm / 40 mm = 0.075
-        (0.0127, FabricationType.UOE, 0.00075 / 0.0127),  # welded t <= 15 mm: 0.75 mm
-        (0.015, FabricationType.ERW, 0.05),  # 0.75 / 15 at the boundary
-        (0.018, FabricationType.UO, 0.001 / 0.018),  # welded 15 < t < 20 mm: 1.0 mm
-        (0.020, FabricationType.TRB, 0.05),  # welded t >= 20 mm: minus 1.0 mm
-        (0.025, FabricationType.UOE, 0.04),
+        (0.019, S, 0.125),  # 15 < t < 20 mm row: 12.5 % t
+        (0.0127, FabricationType.UOE, 0.00075 / 0.0127),  # t <= 15 mm row: 0.75 mm
+        (0.015, FabricationType.ERW, 0.05),  # 0.75 / 15 at the row edge
+        (0.018, FabricationType.UO, 0.001 / 0.018),  # 15 < t < 20 mm row: 1.0 mm
+        # t = 20 mm: only the printed "t <= 20 mm" row covers it.
+        (0.020, S, 0.10),  # 10 % t = 2.0 mm, under the 3 mm cap
+        (0.020, FabricationType.TRB, 0.05),  # minus 1.0 mm / 20 mm
     ],
 )
-def test_table_6_14_rows(t_m, fab, expected):
+def test_printed_rows(t_m, fab, expected):
     assert wall_tolerance_os_f101_2005(t_m, fab) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "t_m, fab, expected",
+    [
+        # Not printed: the t >= 20 mm reading of the third row (register PIPE-093/096/097, unresolved).
+        (0.025, FabricationType.UOE, 0.04),  # 1.0 mm / 25 mm
+        (0.030, S, 0.10),  # 10 % t = 3.0 mm, at the cap
+        (0.040, S, 0.003 / 0.040),  # cap: 3 mm / 40 mm = 0.075
+    ],
+)
+def test_thick_row_reading_needs_opt_in(t_m, fab, expected):
+    with pytest.raises(ValueError, match=r"t <= 20 mm"):
+        wall_tolerance_os_f101_2005(t_m, fab)
+    assert wall_tolerance_os_f101_2005(t_m, fab, assume_thick_row=True) == pytest.approx(
+        expected, rel=1e-12
+    )
+
+
+def test_flag_does_not_change_printed_rows():
+    for t_m in (0.0127, 0.015, 0.019, 0.020):
+        for fab in FabricationType:
+            assert wall_tolerance_os_f101_2005(t_m, fab, assume_thick_row=True) == (
+                wall_tolerance_os_f101_2005(t_m, fab)
+            )
+
+
+def test_just_above_20_mm_is_refused():
+    # 20.001 mm is above the printed t <= 20 mm row.
+    with pytest.raises(ValueError, match="assume_thick_row"):
+        wall_tolerance_os_f101_2005(0.020001, S)
+
+
+@pytest.mark.parametrize("flag", [1, 0, "yes", None, np.int64(1)])
+def test_flag_must_be_bool(flag):
+    with pytest.raises(ValueError, match="assume_thick_row"):
+        wall_tolerance_os_f101_2005(0.025, S, assume_thick_row=flag)
+
+
+def test_numpy_bool_flag_accepted():
+    assert wall_tolerance_os_f101_2005(0.025, S, assume_thick_row=np.bool_(True)) == pytest.approx(0.10)
 
 
 def test_string_route_and_numpy_inputs():
     assert wall_tolerance_os_f101_2005(0.0127, "uoe") == pytest.approx(0.00075 / 0.0127, rel=1e-12)
-    assert wall_tolerance_os_f101_2005(np.float32(0.025), S) == pytest.approx(0.10, rel=1e-6)
-    # np.int32(1): a 1 m wall, seamless, capped at 3 mm -> 0.003.
-    assert wall_tolerance_os_f101_2005(np.int32(1), S) == pytest.approx(0.003, rel=1e-12)
-    assert isinstance(wall_tolerance_os_f101_2005(np.int64(1), S), float)
+    assert wall_tolerance_os_f101_2005(np.float32(0.019), S) == 0.125
+    # np.int32(1): a 1 m wall is far above the printed rows.
+    with pytest.raises(ValueError, match="assume_thick_row"):
+        wall_tolerance_os_f101_2005(np.int32(1), S)
+    # Opted in: seamless, capped at 3 mm -> 3 / 1000 = 0.003.
+    assert wall_tolerance_os_f101_2005(np.int32(1), S, assume_thick_row=True) == pytest.approx(
+        0.003, rel=1e-12
+    )
+    out = wall_tolerance_os_f101_2005(np.int64(1), S, assume_thick_row=True)
+    assert type(out) is float
+    assert type(wall_tolerance_os_f101_2005(np.float64(0.015), "erw")) is float
 
 
 @pytest.mark.parametrize(
-    "bad", [math.nan, math.inf, -math.inf, 0.0, -0.01, True, np.bool_(True), "0.0127", None, 1 + 0j]
+    "bad",
+    [
+        math.nan,
+        np.float64("nan"),
+        np.float32("nan"),
+        math.inf,
+        -math.inf,
+        0.0,
+        -0.01,
+        np.int64(0),
+        True,
+        np.bool_(True),
+        "0.0127",
+        None,
+        1 + 0j,
+        np.array([0.0127]),
+        [0.0127],
+    ],
 )
 def test_refuses_invalid_wall(bad):
     with pytest.raises(ValueError):
         wall_tolerance_os_f101_2005(bad, S)
 
 
-def test_refuses_unknown_route():
+def test_refuses_fully_missing_column():
+    pd = pytest.importorskip("pandas")
+    col = pd.Series([np.nan, np.nan], dtype=float)
     with pytest.raises(ValueError):
-        wall_tolerance_os_f101_2005(0.0127, "spiral")
+        wall_tolerance_os_f101_2005(col, S)
+    for missing in (pd.NA, col.iloc[0]):
+        with pytest.raises(ValueError):
+            wall_tolerance_os_f101_2005(missing, S)
+
+
+def test_decimal_and_fraction_refused_by_name():
+    from decimal import Decimal
+    from fractions import Fraction
+
+    for bad in (Decimal("0.0127"), Fraction(127, 10000)):
+        with pytest.raises(ValueError, match="Decimal and Fraction"):
+            wall_tolerance_os_f101_2005(bad, S)
+
+
+@pytest.mark.parametrize("route", ["spiral", None, ["uoe"], "SEAMLESS", 3, math.nan])
+def test_refuses_unknown_route(route):
+    with pytest.raises(ValueError):
+        wall_tolerance_os_f101_2005(0.0127, route)
+
+
+def test_docstrings_quote_the_print_and_the_conflict():
+    doc = wall_tolerance_os_f101_2005.__doc__
+    assert "t <= 20 mm" in doc  # the third row as printed
+    assert "PIPE-093/096/097" in doc
+    assert "t >= 20 mm 1.0 mm" not in doc  # the misquote of #6448
+    assert "10 % t but max. 3 mm" in doc
+
+
+def test_pipe_geometry_comment_names_both_seamless_rows():
+    import inspect
+
+    src = inspect.getsource(wt.PipeGeometry)
+    assert "row only" not in src
+    assert "t <= 15 mm and 15 < t < 20 mm rows" in src
 
 
 def test_feeds_pipe_geometry_and_default_unchanged():
-    # 323.9 x 25.4 mm seamless: Table 6-14 gives 10 % (2.54 mm), not the 12.5 % default.
-    f = wall_tolerance_os_f101_2005(0.0254, S)
+    # 323.9 x 25.4 mm seamless, t >= 20 mm reading opted in: 10 % (2.54 mm), not 12.5 %.
+    f = wall_tolerance_os_f101_2005(0.0254, S, assume_thick_row=True)
+    assert f == pytest.approx(0.10, rel=1e-12)
     g = PipeGeometry(0.3239, 0.0254, corrosion_allowance=0.003, fabrication_tolerance=f)
-    assert g.t1 == pytest.approx(0.0254 - 0.00254 - 0.003, rel=1e-12)
+    # t1 = t(1 - f) - c = 25.4 x 0.9 - 3 = 19.86 mm
+    assert g.t1 == pytest.approx(0.01986, rel=1e-12)
     assert PipeGeometry(0.3239, 0.0254).fabrication_tolerance == 0.125
