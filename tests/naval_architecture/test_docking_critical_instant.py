@@ -213,7 +213,10 @@ def test_free_surface_reduces_both_methods_equally_in_moment():
 # --------------------------------------------------------- unusual inputs
 
 
-@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf"), True, "1", None])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf"), True, "1", None,
+                                 np.timedelta64(5), np.timedelta64(5, "s"),
+                                 np.timedelta64("NaT"), np.datetime64("2026-01-01"),
+                                 10**400], ids=lambda v: type(v).__name__ + str(v)[:12])
 def test_nonfinite_and_non_numeric_rejected(bad):
     with pytest.raises(ValueError):
         critical_instant_upthrust(bad, 0.3, 45.0)
@@ -366,3 +369,22 @@ def test_guide_sign_example_kg_6():
     assert v.righting_moment_per_rad_t_m == -3000.0
     assert v.gm_method1_m == pytest.approx(-0.5)
     assert v.gm_method2_m == pytest.approx(-3000 / 4400)
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(5), np.timedelta64("NaT"), 10**400],
+                         ids=["timedelta64", "NaT", "int_1e400"])
+def test_time_and_huge_inputs_rejected_in_critical_instant(bad):
+    with pytest.raises(ValueError):
+        critical_instant(6000, bad, 7.5, 90, 20, 0.3, 5, 45, 100, gm_limit_m=1.0)
+
+
+@pytest.mark.parametrize("args", [
+    # P = 100 * 0.1 * 6.6 / 1.1: float 59.99999999999999 < W = 60, exact 60 = W
+    (60.0, 1.0, 50.0, 0.1, 1e6, 6.6, 1e6, 1.1, 1e6),
+    # P = 100 * 0.7 * 0.942857142857143 / 1.1: float 59.99999999999999,
+    # exact 6600000000000001/110000000000000 = 60 + 1/110000000000000 > W
+    (60.0, 1.0, 50.0, 0.7, 1e6, 0.942857142857143, 1e6, 1.1, 1e6),
+])
+def test_exact_upthrust_at_or_above_displacement_rejected(args):
+    with pytest.raises(ValueError, match="wholly"):
+        critical_instant(*args)

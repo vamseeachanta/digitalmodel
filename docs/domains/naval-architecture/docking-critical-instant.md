@@ -55,6 +55,10 @@ Table 3. Synthetic docking at the critical instant. The 1 m ballast KG is illust
 
 During float-out, the reaction under a 40 m × 30 m, 4,920 t section (KG 8.0 m) falls linearly from 4,920 t dry to zero at a 4.0 m water depth over the keel. The free-floating GM at lift-off is 12.750 m.
 
+## Accepted inputs
+
+Each argument is a finite real number: Python `int` or `float`, a NumPy integer or float scalar, or `Fraction`. NaN, ±inf, None, `pd.NA`, booleans, strings, `Decimal`, complex numbers, dates and times (including `np.timedelta64` and `np.datetime64`), and an integer too large for a float are refused with `ValueError`. The block upthrust must be less than the displacement; `critical_instant` checks this on the exact P = 100·MCTC·t/l, so a P that rounds just below W is still refused. `max_trim_for_critical_gm` returns the boundary trim in float arithmetic; fed back to `critical_instant` at the same limit it can fall short by about 1e-14 relative GM, so round it down (for example to the millimetre) before using it as an operating limit.
+
 ## Not covered
 
 The screen does not establish block crushing or the distribution of P along the keel, side-block and shore loads, hull or dock longitudinal bending, wind heel, or trim of the dock. KM at the critical draught comes from the caller, except for box bodies. `max_trim_for_critical_gm` holds KM fixed, as the textbooks do. KM changes with the draught reduction P/TPC, and the fixed value can err either way. For the 100 m × 20 m box at a 1 m trim, T falls from 5.000 m to 4.837 m and KM rises from 9.167 m to 9.310 m, so holding the initial KM understates the allowance there; a hull whose KM falls as the draught reduces is overstated.

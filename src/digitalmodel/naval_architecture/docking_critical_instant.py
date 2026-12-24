@@ -47,6 +47,8 @@ import math
 from numbers import Real
 from typing import Iterable
 
+import numpy as np
+
 from digitalmodel.naval_architecture.floating_dock_screen import FloatingDock, _wall_second_moment
 from digitalmodel.naval_architecture.reference_constants import RHO_SEAWATER_T_M3
 
@@ -68,9 +70,15 @@ __all__ = [
 
 
 def _real(name: str, value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, Real):
+    # np.timedelta64 subclasses np.signedinteger, so it passes the Real check;
+    # a time value is not a length, mass or moment.
+    if (isinstance(value, (bool, np.timedelta64, np.datetime64))
+            or not isinstance(value, Real)):
         raise ValueError(f"{name} must be a real number, got {value!r}")
-    out = float(value)
+    try:
+        out = float(value)
+    except (TypeError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real number, got {repr(value):.40}") from exc
     if not math.isfinite(out):
         raise ValueError(f"{name} must be finite, got {value!r}")
     return out
@@ -159,9 +167,6 @@ def virtual_gm(
     kg = _nonnegative("kg_m", kg_m)
     p = _nonnegative("upthrust_t", upthrust_t)
     fsm = _nonnegative("free_surface_moment_t_m", free_surface_moment_t_m)
-    if p >= w:
-        raise ValueError("upthrust_t must be less than displacement_t: the ship would be "
-                         "carried wholly by the blocks")
     return _virtual_gm_exact(w, km, kg, _q(p), fsm)
 
 
@@ -173,9 +178,14 @@ def _virtual_gm_exact(w: float, km: float, kg: float, p: Fraction, fsm: float) -
     deficit (a ship exactly at its limit falling short by 4e-12 t m). Reading each
     input as the decimal it stands for (``_q``), the sign and the comparison with
     W * limit are decided exactly, and each reported value is rounded once from
-    the exact result, so a reported moment of 0.0 is never flagged stable.
+    the exact result. P is checked against W here, in exact arithmetic, before
+    any division by W - P. ``stable`` is the exact sign of the moment; a positive
+    moment far below 1e-308 t m (inputs near 1e-200) still rounds to a reported 0.0.
     """
     W, KM, KG, FSM = _q(w), _q(km), _q(kg), _q(fsm)
+    if p >= W:
+        raise ValueError("upthrust_t must be less than displacement_t: the ship would be "
+                         "carried wholly by the blocks")
     gm0 = KM - KG - FSM / W
     loss1 = p * KM / W
     kg_virtual = (W * KG + FSM) / (W - p)
@@ -243,14 +253,15 @@ def critical_instant(
         raise ValueError("after_block_from_aft_m must lie aft of the centre of flotation")
     tpc = _positive("tpc_t_per_cm", tpc_t_per_cm)
     t_aft = _positive("draught_aft_m", draught_aft_m)
-    p = critical_instant_upthrust(mctc_t_m_per_cm, trim_m, lcf - block)
-    # Validate through the public function, then recompute from the unrounded
-    # P = 100 * MCTC * t / l so the sign and the limit comparison are exact.
-    virtual_gm(displacement_t, km_critical_m, kg_m, p, free_surface_moment_t_m)
-    w = float(displacement_t)
+    critical_instant_upthrust(mctc_t_m_per_cm, trim_m, lcf - block)  # validates MCTC, trim
+    w = _positive("displacement_t", displacement_t)
+    km = _positive("km_critical_m", km_critical_m)
+    kg = _nonnegative("kg_m", kg_m)
+    fsm = _nonnegative("free_surface_moment_t_m", free_surface_moment_t_m)
+    # P from the unrounded P = 100 * MCTC * t / l, so the P < W check, the sign
+    # and the limit comparison are all exact.
     p_exact = 100 * _q(mctc_t_m_per_cm) * _q(trim_m) / (_q(lcf) - _q(block))
-    v = _virtual_gm_exact(w, float(km_critical_m), float(kg_m), p_exact,
-                          float(free_surface_moment_t_m))
+    v = _virtual_gm_exact(w, km, kg, p_exact, fsm)
     p = v.upthrust_t
     parallel = p / (tpc * 100.0)
     trim_aft = float(trim_m) * lcf / length
@@ -292,7 +303,10 @@ def max_trim_for_critical_gm(
 
     Inverts P = (GM_initial - GM_min) * W / KM and t = P * l / (100 * MCTC). KM is
     held at the value given; the textbooks do the same. Returns 0.0 when the
-    initial GM is already at or below the minimum.
+    initial GM is already at or below the minimum. The result is the boundary in
+    float arithmetic: fed back to ``critical_instant`` with the same limit it can
+    fall short by a relative 1e-14, so round it down (to the millimetre, say)
+    before use as an operating limit.
     """
     w = _positive("displacement_t", displacement_t)
     km = _positive("km_m", km_m)
