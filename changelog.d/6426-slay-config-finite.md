@@ -1,0 +1,1 @@
+- orcaflex: `SLayConfig` refuses infinite depth, radius, length, tension and strain limits, and unknown keywords, as `JLayConfig` does (#6426).

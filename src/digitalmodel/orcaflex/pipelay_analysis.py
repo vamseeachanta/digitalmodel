@@ -109,7 +109,11 @@ class SLayConfig(BaseModel):
     """S-Lay configuration parameters.
 
     Reference: Bai & Bai (2014) Chapter 4.
+
+    Accepts finite positive numbers only; NaN, infinity and unknown
+    keywords are refused (#6426).
     """
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
     water_depth: float = Field(200.0, gt=0.0, description="Water depth (m)")
     pipe: PipelayPipeProperties = Field(default_factory=PipelayPipeProperties)
     stinger_radius: float = Field(120.0, gt=0.0, description="Stinger radius of curvature (m)")
