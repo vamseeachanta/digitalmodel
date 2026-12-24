@@ -467,3 +467,77 @@ def test_helper_package_reach_matches_source():
     counts = [list(actual.values()).count(c) for c in ("interface", "closed")]
     summary = re.search(r"Package reach counts: (\d+) interface, (\d+) closed", page)
     assert summary and list(map(int, summary.groups())) == counts
+
+
+NETWORK = ("requests", "httpx", "aiohttp", "socket", "http.client", "urllib.request")
+TESTS = ROOT / "tests/solvers/orcaflex"
+
+
+def _test_status(modules, start):
+    """Statuses of a test module from its whole static import chain, followed
+    through every digitalmodel module and parent package: 'interface-dependent'
+    when the chain reaches the licensed interface or the gate,
+    'external-service-dependent' when it reaches a network client, else 'offline'."""
+    found, seen, stack = set(), set(), [start]
+    while stack:
+        current = stack.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        source, is_package = modules[current]
+        package = current if is_package else current.rpartition(".")[0]
+        names = _imported_modules(source, package)
+        if any(n.split(".")[0] == "OrcFxAPI" for n in names) or GATE_MODULE in names:
+            found.add("interface-dependent")
+        if any(n == m or n.startswith(m + ".") for n in names for m in NETWORK):
+            found.add("external-service-dependent")
+        for name in names | {current}:
+            parts = name.split(".")
+            if parts[0] == "digitalmodel":
+                prefixes = (".".join(parts[:k]) for k in range(1, len(parts) + 1))
+                stack.extend(p for p in prefixes if p in modules)
+    order = ("interface-dependent", "external-service-dependent")
+    return " ".join(s for s in order if s in found) or "offline"
+
+
+@pytest.mark.parametrize(
+    ("modules", "expected"),
+    [
+        ({"t": ("import OrcFxAPI\n", False)}, "interface-dependent"),
+        ({"t": ("from digitalmodel.a import f\n", False), "digitalmodel": ("", True),
+          "digitalmodel.a": ("def f():\n    import requests\n", False)}, "external-service-dependent"),
+        ({"t": ("from urllib import request\nfrom digitalmodel import a\n", False),
+          "digitalmodel": ("", True), "digitalmodel.a": (f"from {GATE_MODULE} import x\n", False)},
+         "interface-dependent external-service-dependent"),
+        ({"t": ("import urllib.parse\nimport http\nfrom unittest.mock import patch\n", False)}, "offline"),
+        ({"t": ("import numpy\n# import requests\n", False)}, "offline"),
+        ({"t": ("from digitalmodel.a import f\n", False), "digitalmodel": ("", True),
+          "digitalmodel.a": ("from . import b\n", False), "digitalmodel.b": ("from . import a\n", False)}, "offline"),
+        ({"t": ("", False)}, "offline"),
+    ],
+)
+def test_test_file_status_cases(modules, expected):
+    """Hand-traced synthetic chains: deferred and nested reach count; urllib.parse,
+    http, mocks, comments and cycles do not mark a test as dependent."""
+    assert _test_status(modules, "t") == expected
+
+
+def test_test_file_status_matches_source():
+    """Each top-level OrcaFlex test file is listed once with its recomputed status."""
+    page = (MODULE / "docs/helper-evidence.html").read_text(encoding="utf-8")
+    rows = re.findall(r'data-test-file="([^"]+)" data-test-status="([^"]+)"', page)
+    assert len(rows) == len({name for name, _ in rows})
+    modules = _package_modules(ROOT / "src")
+    actual = {}
+    for path in sorted(TESTS.glob("test_*.py")):
+        modules["_t"] = (path.read_text(encoding="utf-8"), False)
+        actual[path.name] = _test_status(modules, "_t")
+    assert actual and dict(rows) == actual
+    for conftest in ("tests/conftest.py", "tests/solvers/orcaflex/conftest.py"):
+        modules["_t"] = ((ROOT / conftest).read_text(encoding="utf-8"), False)
+        assert _test_status(modules, "_t") == "offline", conftest
+    words = " ".join(actual.values()).split()
+    counts = [words.count(s) for s in ("offline", "interface-dependent", "external-service-dependent")]
+    summary = re.search(r"Test file counts: (\d+) files; (\d+) offline,\s+(\d+) interface-dependent, "
+                        r"(\d+) external-service-dependent", page)
+    assert summary and list(map(int, summary.groups())) == [len(actual), *counts]
