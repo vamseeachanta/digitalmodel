@@ -17,7 +17,7 @@ import math
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from digitalmodel.common.limits import within_limit
 
@@ -25,6 +25,50 @@ from digitalmodel.common.limits import within_limit
 # ---------------------------------------------------------------------------
 # Scatter diagram
 # ---------------------------------------------------------------------------
+
+def _require_real_cells(rows) -> None:
+    """Raise ValueError unless ``rows`` is a nested sequence of real numbers."""
+    def _is_seq(x):
+        return not isinstance(x, (str, bytes)) and hasattr(x, "__len__")
+
+    if not _is_seq(rows) or not all(_is_seq(row) for row in rows):
+        raise ValueError("occurrences must be a 2D array of numbers")
+    for row in rows:
+        for cell in row:
+            if isinstance(cell, (bool, np.bool_)) or not isinstance(
+                cell, (int, float, np.integer, np.floating)
+            ):
+                raise ValueError(
+                    "occurrences cells must be real numbers (int or float), "
+                    f"not {type(cell).__name__}"
+                )
+
+
+def _checked_occurrences(occurrences, n_hs: int, n_tp: int) -> np.ndarray:
+    """Return ``occurrences`` as a float array after checking it (#6411).
+
+    Accepted domain: a rectangular ``[n_hs x n_tp]`` nested sequence (or
+    NumPy array) of finite, non-negative real numbers: ``int``, ``float`` or
+    NumPy integer/floating scalars. Booleans, strings, None, NaN, inf,
+    negative counts, ragged rows and a shape that differs from the bins are
+    refused with ``ValueError``; a missing row or column is not read as zero.
+    """
+    rows = occurrences.tolist() if isinstance(occurrences, np.ndarray) else occurrences
+    shape_err = ValueError(
+        f"occurrences shape must be (len(hs_bins), len(tp_bins)) = "
+        f"({n_hs}, {n_tp}), with every row of length {n_tp}"
+    )
+    _require_real_cells(rows)
+    if len(rows) != n_hs or any(len(row) != n_tp for row in rows):
+        raise shape_err
+    arr = np.array([[float(c) for c in row] for row in rows], dtype=float)
+    arr = arr.reshape(n_hs, n_tp)
+    if not np.all(np.isfinite(arr)):
+        raise ValueError("occurrences must be finite (no NaN or inf)")
+    if np.any(arr < 0):
+        raise ValueError("occurrences must be non-negative counts or probabilities")
+    return arr
+
 
 class ScatterDiagram(BaseModel):
     """Wave scatter diagram (Hs-Tp joint probability).
@@ -43,6 +87,25 @@ class ScatterDiagram(BaseModel):
         None,
         description="2D array [n_hs x n_tp] of occurrence counts or probabilities",
     )
+
+    @field_validator("occurrences", mode="before")
+    @classmethod
+    def _refuse_non_numeric_cells(cls, value):
+        """Refuse bool/str/None cells before pydantic coerces them (#6411)."""
+        if value is None:
+            return value
+        rows = value.tolist() if isinstance(value, np.ndarray) else value
+        _require_real_cells(rows)
+        return rows
+
+    @model_validator(mode="after")
+    def _check_occurrence_shape_and_values(self) -> "ScatterDiagram":
+        """Refuse a shape that differs from the bins, NaN/inf and negatives."""
+        if self.occurrences is not None:
+            _checked_occurrences(
+                self.occurrences, len(self.hs_bins), len(self.tp_bins)
+            )
+        return self
 
     def generate_default_scatter(self) -> List[List[float]]:
         """Generate a default scatter diagram (GOM-like distribution).
@@ -77,9 +140,15 @@ class ScatterDiagram(BaseModel):
         return scatter.tolist()
 
     def get_occurrences(self) -> np.ndarray:
-        """Return occurrences as numpy array, generating default if not provided."""
+        """Return occurrences as numpy array, generating default if not provided.
+
+        Supplied occurrences are re-checked here so that a value set by
+        assignment or ``model_construct`` is refused too (#6411).
+        """
         if self.occurrences is not None:
-            return np.array(self.occurrences)
+            return _checked_occurrences(
+                self.occurrences, len(self.hs_bins), len(self.tp_bins)
+            )
         return np.array(self.generate_default_scatter())
 
     def total_probability_below(self, hs_limit: float, tp_limit: Optional[float] = None) -> float:

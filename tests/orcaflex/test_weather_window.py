@@ -221,3 +221,74 @@ class TestWoW:
             WoWEstimate().replay_wow_hours([1], hs_limit=value)
         with pytest.raises(ValueError, match="time_step_hours"):
             WoWEstimate().replay_wow_hours([1], hs_limit=1, time_step_hours=value)
+
+
+class TestScatterOccurrenceValidation:
+    """ScatterDiagram refuses occurrence arrays it cannot read safely (#6411).
+
+    Accepted domain: a rectangular [len(hs_bins) x len(tp_bins)] array of
+    finite, non-negative real numbers (int, float or NumPy integer/floating
+    scalars). None means "use the default synthetic scatter".
+    """
+
+    HS = [1.0, 2.0]
+    TP = [6.0, 8.0]
+
+    def _sd(self, occ):
+        return ScatterDiagram(hs_bins=self.HS, tp_bins=self.TP, occurrences=occ)
+
+    def test_negative_occurrence_refused(self):
+        # Issue reproduction: the -3 cancelled an inoperable row.
+        with pytest.raises(ValueError, match="non-negative"):
+            self._sd([[5.0, 0.0], [-3.0, 0.0]])
+
+    def test_fewer_rows_than_hs_bins_refused(self):
+        # Issue reproduction: the missing Hs row was read as zero -> 100 %.
+        with pytest.raises(ValueError, match="shape"):
+            self._sd([[0.5, 0.5]])
+
+    def test_fewer_columns_than_tp_bins_refused(self):
+        with pytest.raises(ValueError, match="shape"):
+            self._sd([[0.5], [0.5]])
+
+    def test_more_rows_than_hs_bins_refused(self):
+        with pytest.raises(ValueError, match="shape"):
+            self._sd([[0.25, 0.25], [0.25, 0.0], [0.25, 0.0]])
+
+    def test_ragged_rows_refused(self):
+        with pytest.raises(ValueError, match="shape"):
+            self._sd([[0.5], [0.25, 0.25]])
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf")])
+    def test_non_finite_refused(self, bad):
+        with pytest.raises(ValueError, match="finite"):
+            self._sd([[bad, 0.0], [0.0, 0.0]])
+
+    @pytest.mark.parametrize("bad", [True, np.bool_(False), "0.5", None])
+    def test_non_numeric_cell_refused(self, bad):
+        with pytest.raises(ValueError):
+            self._sd([[bad, 0.5], [0.0, 0.5]])
+
+    def test_numpy_scalars_and_array_accepted(self):
+        sd = self._sd(np.array([[np.int32(1), 0], [0, 3]], dtype=np.int32))
+        assert sd.get_occurrences().tolist() == [[1.0, 0.0], [0.0, 3.0]]
+        sd = self._sd([[np.float32(0.25), np.int64(0)], [0.25, 0.5]])
+        assert sd.get_occurrences().dtype == np.float64
+
+    def test_valid_probabilities_unchanged(self):
+        # Hs <= 1.5 keeps the hs=1.0 row only: 0.1 + 0.2 = 0.3 (hand sum).
+        sd = self._sd([[0.1, 0.2], [0.3, 0.4]])
+        assert sd.total_probability_below(1.5) == pytest.approx(0.3)
+
+    def test_assignment_after_construction_refused_at_use(self):
+        sd = self._sd([[0.5, 0.0], [0.5, 0.0]])
+        sd.occurrences = [[5.0, 0.0], [-3.0, 0.0]]
+        with pytest.raises(ValueError, match="non-negative"):
+            OperabilityInput(hs_limit=1.5, scatter=sd).calculate_operability()
+
+    def test_model_construct_bypass_refused_at_use(self):
+        sd = ScatterDiagram.model_construct(
+            hs_bins=self.HS, tp_bins=self.TP, occurrences=[[0.5, 0.5]]
+        )
+        with pytest.raises(ValueError, match="shape"):
+            sd.total_probability_below(1.5)

@@ -1,0 +1,1 @@
+- `orcaflex.weather_window.ScatterDiagram` refuses negative, non-finite or non-numeric occurrences and an occurrence array whose shape differs from the Hs/Tp bins (#6411).
