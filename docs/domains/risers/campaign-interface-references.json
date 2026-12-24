@@ -426,6 +426,114 @@
       "consumer_evidence_ref": null,
       "status": "NOT_EVALUATED"
     },
+    "w5_drilling": {
+      "source": "src/digitalmodel/drilling_riser/global_model/w5_channels.py",
+      "source_revision": "0f3aeeaaf2e68e20a0143d02836a0bd117a5ab55",
+      "symbols": [
+        "extract",
+        "stats",
+        "_row",
+        "extreme_rows",
+        "tm_hull_rows",
+        "_range_graph",
+        "RANGE",
+        "LOAD_VARS",
+        "UNITS",
+        "event_series",
+        "recoil_summary"
+      ],
+      "conditions": "Drilling adapter only (w5_channels.extract); open-water and hang-off W5 documents are not covered by this entry. points and range_graphs are always present; points[].static on statics, points[].stats and extremes on dynamics; tm_hull only for stack, lfj, ufj and conductor top points; ez_angle_deg only for angle points; te_above and tw_above only where an above-point is defined; event_series on dynamics with a vessel trajectory or recoil; recoil on dynamics with recoil.",
+      "point_fields": {
+        "static": [
+          "line",
+          "static"
+        ],
+        "dynamic": [
+          "line",
+          "stats",
+          "extremes"
+        ],
+        "dynamic_conditional": [
+          "tm_hull"
+        ]
+      },
+      "point_variable_units": {
+        "te": "kN",
+        "tw": "kN",
+        "mx": "kN.m",
+        "my": "kN.m",
+        "m": "kN.m",
+        "sx": "kN",
+        "sy": "kN",
+        "pi": "kPa",
+        "po": "kPa",
+        "ez_angle_deg": "deg",
+        "te_above": "kN (assumed from the effective tension variable; not declared in UNITS)",
+        "tw_above": "kN (assumed from the wall tension variable; not declared in UNITS)"
+      },
+      "stats_units": {
+        "min": "variable unit",
+        "max": "variable unit",
+        "mean": "variable unit",
+        "std": "variable unit",
+        "n": "count"
+      },
+      "extreme_row_fields": {
+        "driver": "variable key text",
+        "kind": "max or min text",
+        "t": "s"
+      },
+      "range_graph_fields": {
+        "arc_m": "m from End A (node grid)",
+        "z_m": "m",
+        "axis_of": "map of value key to axis key"
+      },
+      "range_axis_pattern": "arc<index>_m added for each further distinct arc-length grid",
+      "range_variable_units": {
+        "te": "kN",
+        "tw": "kN",
+        "m": "kN.m",
+        "vm": "kPa",
+        "s": "kN (assumed from the shear force variable; not declared in UNITS)"
+      },
+      "range_suffixes": {
+        "statics": "<key>",
+        "dynamics": {
+          "minmax": "<key>_min and <key>_max",
+          "max": "<key>_max"
+        }
+      },
+      "event_series_units": {
+        "dt_s": "s",
+        "t": "s",
+        "vessel_x": "m",
+        "vessel_y": "m",
+        "ufj_angle_deg": "deg",
+        "lfj_angle_deg": "deg",
+        "stroke_m": "m",
+        "ring_z_m": "m",
+        "riser_top_te_kn": "kN",
+        "lfj_te_kn": "kN",
+        "datum_m_knm": "kN.m",
+        "datum_te_kn": "kN"
+      },
+      "recoil_units": {
+        "lmrp_lift_max_m": "m",
+        "t_lift_max_s": "s",
+        "clearance_min_after_release_m": "m",
+        "clearance_min_after_peak_m": "m",
+        "ring_z_range_m": "m",
+        "stages": "copied from the recoil specification"
+      },
+      "undeclared_in_UNITS": [
+        "s",
+        "te_above",
+        "tw_above"
+      ],
+      "limitations": "Point names, line names and tensioner names are runtime data, not public evidence references. Units follow the producer declaration or the variable name; solver unit settings and consumer conversions are unverified. Statistics and extremes describe the simulated window only; they are not design extremes or acceptance results. Recoil fields are diagnostics, not a recoil acceptance check.",
+      "consumer_evidence_ref": null,
+      "status": "NOT_EVALUATED"
+    },
     "worked_example": {
       "inputs": [
         "modes[].period_s",
