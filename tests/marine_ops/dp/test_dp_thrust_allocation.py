@@ -197,3 +197,107 @@ def test_previous_off_the_line_of_a_fixed_thruster_refused():
         allocate_thrust(_tunnel_pair(), (0.0, 10.0, 0.0),
                         previous_kN={"TT": (5.0, 10.0), "AZ": (0.0, 0.0)},
                         max_change_kN=(30.0, 80.0))
+
+
+# After-merge read of #6954: the old solve started SLSQP at the LP vertex and checked
+# feasibility only, so a non-optimal start passed as cheapest or SLSQP refused a feasible demand.
+
+@pytest.mark.parametrize("c", [1e-9, 1e-8, 1.0, 1e6, 1e9, 1e12])
+def test_uniform_weight_scale_leaves_thrust_unchanged(c):
+    # Weights c x (1, 1): same (70, 50) split as unit weights, cost 7400 c.
+    a = allocate_thrust(_pair(), (120.0, 0.0, 0.0), weights=(c, c))
+    assert a.thrust_kN["T1"] == pytest.approx((70.0, 0.0), abs=1e-5)
+    assert a.thrust_kN["T2"] == pytest.approx((50.0, 0.0), abs=1e-5)
+    assert a.cost == pytest.approx(7400.0 * c, rel=1e-6)
+
+
+def test_weight_unit_does_not_change_thrust():
+    # Inverse-square capacity weights with T in N are those in kN times 1e-6: same thrust.
+    ts = [Thruster("PS", -40.0, 8.0, 1000.0), Thruster("SB", -40.0, -8.0, 1000.0),
+          Thruster("BOW", 40.0, 0.0, 600.0)]
+    demand = (1200.0, 300.0, 2000.0)
+    kn = allocate_thrust(ts, demand, weights=[1.0 / t.max_thrust_kN**2 for t in ts])
+    n = allocate_thrust(ts, demand, weights=[1.0 / (1e3 * t.max_thrust_kN)**2 for t in ts])
+    for t in ts:
+        assert n.thrust_kN[t.name] == pytest.approx(kn.thrust_kN[t.name], abs=1e-6)
+    assert n.cost == pytest.approx(kn.cost * 1e-6, rel=1e-9)
+
+
+def test_numpy_integer_weights_scaled():
+    a = allocate_thrust(_pair(), (120.0, 0.0, 0.0), weights=np.array([10**9, 10**9], dtype=np.int64))
+    assert a.thrust_kN["T1"] == pytest.approx((70.0, 0.0), abs=1e-5)
+    assert a.cost == pytest.approx(7400.0e9, rel=1e-6)
+
+
+@pytest.mark.parametrize("zone", [(180.0, 360.0), (190.0, 360.0), (90.0, 360.0)])
+def test_thrust_along_a_sector_edge(zone):
+    # T2's allowed wedge starts on the 0 deg ray, and the balance forces T2 onto that ray.
+    # 120 kN: (70, 50), cost 7400 (not the LP start (100, 20), cost 10400).
+    a = allocate_thrust(_pair(forbidden_zones_deg=(zone,)), (120.0, 0.0, 0.0))
+    assert a.thrust_kN["T1"] == pytest.approx((70.0, 0.0), abs=1e-5)
+    assert a.thrust_kN["T2"] == pytest.approx((50.0, 0.0), abs=1e-5)
+    assert a.cost == pytest.approx(7400.0, rel=1e-6)
+    # 60 kN: (30, 30), cost 900 + 900 = 1800.
+    b = allocate_thrust(_pair(forbidden_zones_deg=(zone,)), (60.0, 0.0, 0.0))
+    assert b.thrust_kN["T1"] == pytest.approx((30.0, 0.0), abs=1e-5)
+    assert b.thrust_kN["T2"] == pytest.approx((30.0, 0.0), abs=1e-5)
+    assert b.cost == pytest.approx(1800.0, rel=1e-6)
+
+
+_FEW = [
+    # One azimuth at the origin: all of the 50 kN surge, cost 2500.
+    ([Thruster("A", 0.0, 0.0, 100.0)], (50.0, 0.0, 0.0), {"A": (50.0, 0.0)}, 2500.0),
+    ([Thruster("A", 0.0, 0.0, 100.0)], (0.0, 0.0, 0.0), {"A": (0.0, 0.0)}, 0.0),
+    # At y = 5: Mz = x Fy - y Fx = -5 x 50 = -250.
+    ([Thruster("A", 0.0, 5.0, 100.0)], (50.0, 0.0, -250.0), {"A": (50.0, 0.0)}, 2500.0),
+    # Fixed props at y = +-5: -5 f1 + 5 f2 = 0 and f1 + f2 = 100, so 50 each, cost 5000.
+    ([Thruster("P", 0.0, 5.0, 100.0, azimuth=False), Thruster("S", 0.0, -5.0, 100.0, azimuth=False)],
+     (100.0, 0.0, 0.0), {"P": (50.0, 0.0), "S": (50.0, 0.0)}, 5000.0),
+    # Tunnels at x = 30 and -20: f1 + f2 = 60, 30 f1 - 20 f2 = 800, so (40, 20), cost 2000.
+    ([Thruster("B", 30.0, 0.0, 100.0, azimuth=False, direction_deg=90.0),
+      Thruster("S", -20.0, 0.0, 100.0, azimuth=False, direction_deg=90.0)],
+     (0.0, 60.0, 800.0), {"B": (0.0, 40.0), "S": (0.0, 20.0)}, 2000.0),
+]
+
+
+@pytest.mark.parametrize("ts, demand, thrust, cost", _FEW)
+def test_fewer_free_variables_than_balance_rows(ts, demand, thrust, cost):
+    a = allocate_thrust(ts, demand)
+    assert a.feasible
+    for name, f in thrust.items():
+        assert a.thrust_kN[name] == pytest.approx(f, abs=1e-6)
+    assert a.cost == pytest.approx(cost, rel=1e-9, abs=1e-9)
+
+
+def test_single_thruster_infeasible_demand():
+    # A lone azimuth at the origin cannot give a yaw moment.
+    a = allocate_thrust([Thruster("A", 0.0, 0.0, 100.0)], (10.0, 0.0, 5.0))
+    assert not a.feasible and a.cost == math.inf
+
+
+@pytest.mark.parametrize("zones, limit, thrust", [
+    ((), 150.0, {"T1": (100.0, 0.0), "T2": (50.0, 0.0)}),
+    (((-30.0, 30.0),), 100.0, {"T1": (100.0, 0.0), "T2": (0.0, 0.0)}),
+])
+@pytest.mark.parametrize("excess", [0.0, 1e-12, 1e-10, 1e-9])
+def test_demand_within_rounding_of_the_limit(zones, limit, thrust, excess):
+    # Never an exception: an allocation at the limit (within _LIMIT_RTOL) or no allocation.
+    a = allocate_thrust(_pair(forbidden_zones_deg=zones), (limit * (1.0 + excess), 0.0, 0.0))
+    if excess == 0.0:
+        assert a.feasible
+    if a.feasible:
+        for name, f in thrust.items():
+            assert a.thrust_kN[name] == pytest.approx(f, abs=1e-4)
+    else:
+        assert a.thrust_kN == {} and a.cost == math.inf
+
+
+@pytest.mark.parametrize("demand", [np.full(3, np.nan), [None, None, None]])
+def test_fully_missing_demand_refused(demand):
+    with pytest.raises((TypeError, ValueError)):
+        allocate_thrust(_pair(), demand)
+
+
+def test_fully_missing_weights_refused():
+    with pytest.raises((TypeError, ValueError)):
+        allocate_thrust(_pair(), (10.0, 0.0, 0.0), weights=np.full(2, np.nan))

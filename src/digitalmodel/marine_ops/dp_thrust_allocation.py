@@ -23,9 +23,19 @@ bounds the change of the thrust vector only; separate limits on azimuth
 turning rate and on thrust magnitude rate are not modelled.
 
 Each combination is first checked for feasibility with the linear program of
-``dp_capability`` (rate rows added); its solution starts the SLSQP solve, and
-the result is checked against the balance and the limits in the caller's
-units.
+``dp_capability`` (rate rows added). The quadratic program is then solved
+exactly (#6954 after-merge read): the weights are divided by the largest and
+the forces by the largest thrust limit, the balance rows are reduced to their
+independent part (an SVD; a dependent row, such as the perpendicular row of a
+fixed thruster or a balance row a single thruster cannot vary, is dropped),
+and the rest is a least-distance program solved by non-negative least squares
+(Lawson and Hanson, Solving Least Squares Problems, 1974, ch. 23). That
+method does not need the active limits to be independent of the balance rows
+(thrust forced along a sector edge) and works with fewer free variables than
+balance rows. The result is checked for optimality (KKT complementarity) and
+against the balance and the limits in the caller's units. A demand the linear
+program accepts within its tolerance but that is just outside a limit is
+solved with the limits widened in steps up to half of ``_LIMIT_RTOL``.
 """
 
 from __future__ import annotations
@@ -36,7 +46,7 @@ from dataclasses import dataclass
 from itertools import product
 
 import numpy as np
-from scipy.optimize import linprog, minimize
+from scipy.optimize import linprog
 
 from digitalmodel.common import validate
 from digitalmodel.marine_ops.dp_capability import (
@@ -51,6 +61,122 @@ __all__ = ["Allocation", "allocate_thrust"]
 
 # Limit violation allowed, relative to the largest thrust limit.
 _LIMIT_RTOL = 1e-6
+# Singular values of the balance rows below this fraction of the largest are
+# treated as zero (dependent rows).
+_RANK_RTOL = 1e-10
+# KKT complementarity allowed in the normalised program.
+_KKT_TOL = 1e-8
+# Limit widenings tried in turn, relative to the largest thrust limit.
+_WIDEN = (0.0, 1e-12, 1e-10, 1e-8, 0.5 * _LIMIT_RTOL)
+
+
+def _nnls(e: np.ndarray, f: np.ndarray) -> np.ndarray:
+    """Minimise ||e u - f|| over u >= 0 (Lawson and Hanson, 1974, ch. 23, algorithm NNLS).
+
+    Written out because ``scipy.optimize.nnls`` in SciPy 1.15.3 stopped with
+    an active variable whose gradient was -0.013 on a four-thruster case
+    (#6954 after-merge read). The problems here are small: e has at most
+    2 n + 1 rows.
+    """
+    m = e.shape[1]
+    u = np.zeros(m)
+    passive = np.zeros(m, dtype=bool)
+    tol = 1e-12 * max(1.0, float(np.max(np.abs(e), initial=0.0)))
+    # A column whose own coefficient comes out <= 0 when it enters (rounding in
+    # a degenerate problem) is set aside until u moves, so the loop cannot cycle.
+    aside = np.zeros(m, dtype=bool)
+    for _ in range(3 * m + 10):
+        grad = e.T @ (f - e @ u)
+        grad[passive | aside] = -np.inf
+        j = int(np.argmax(grad))
+        if grad[j] <= tol:
+            return u
+        passive[j] = True
+        first = True
+        while True:
+            s = np.zeros(m)
+            s[passive] = np.linalg.lstsq(e[:, passive], f, rcond=None)[0]
+            if first and s[j] <= 0.0:
+                passive[j] = False
+                aside[j] = True
+                s = u
+                break
+            first = False
+            aside[:] = False
+            if np.all(s[passive] > 0.0):
+                break
+            neg = passive & (s <= 0.0)
+            alpha = float(np.min(u[neg] / (u[neg] - s[neg])))
+            u = u + alpha * (s - u)
+            passive &= u > tol * 1e-3
+            u[~passive] = 0.0
+            if not passive.any():
+                s = np.zeros(m)
+                break
+        u = s
+    raise RuntimeError("thrust allocation did not converge: NNLS iteration limit")
+
+
+def _least_distance(g: np.ndarray, h: np.ndarray,
+                    bound: float) -> tuple[np.ndarray, np.ndarray] | None:
+    """Minimise ||y|| subject to g @ y >= h; return (y, multipliers), or None.
+
+    Lawson and Hanson (1974), ch. 23: with E = [g^T; h^T] and f = (0, ..., 0, 1),
+    the non-negative least squares solution u of E u ~ f gives the residual
+    r = E u - f, and y = -r[:-1] / r[-1]; r = 0 means no y exists. None is
+    also returned when ||y||^2 exceeds ``bound``, the most a feasible point
+    can have: a problem infeasible by rounding leaves a small nonzero r.
+    """
+    k = g.shape[1]
+    e = np.vstack([g.T, h[None, :]])
+    f = np.zeros(k + 1)
+    f[-1] = 1.0
+    u = _nnls(e, f)
+    r = e @ u - f
+    # ||y||^2 = (1 + r[-1]) / -r[-1]
+    if -r[-1] * (1.0 + bound) <= 1.0:
+        return None
+    return -r[:-1] / r[-1], u / -r[-1]
+
+
+def _quadratic(cost_w: np.ndarray, a_eq: np.ndarray, b_eq: np.ndarray, a_ub: np.ndarray,
+               b_ub: np.ndarray) -> np.ndarray | None:
+    """Minimise sum(cost_w z^2) with a_eq z = b_eq, a_ub z <= b_ub; None when infeasible.
+
+    The inputs are normalised (largest weight 1, forces in units of the
+    largest limit). With v = sqrt(cost_w) z the cost is ||v||^2; the balance
+    gives v = v0 + N y, v0 its least-norm solution and N an orthonormal basis
+    of its null space, so the cost is ||v0||^2 + ||y||^2 and the limits are a
+    least-distance program in y.
+    """
+    root = np.sqrt(cost_w)
+    e = a_eq / root
+    norm = np.linalg.norm(e, axis=1)
+    keep = norm > 0.0
+    e, rhs = e[keep] / norm[keep, None], b_eq[keep] / norm[keep]
+    _, sv, vt = np.linalg.svd(e)
+    rank = int(np.sum(sv > _RANK_RTOL * sv[0])) if sv.size else 0
+    v0 = np.linalg.lstsq(e, rhs, rcond=_RANK_RTOL)[0]
+    null = vt[rank:].T
+    a = a_ub / root
+    rows = np.linalg.norm(a, axis=1)
+    rows[rows == 0.0] = 1.0
+    g = -(a @ null) / rows[:, None]
+    h = -(b_ub - a @ v0) / rows
+    # |z| <= 1 per thruster and cost_w <= 1, so a feasible point has
+    # ||v||^2 <= number of thrusters, and ||y||^2 <= ||v||^2.
+    solved = _least_distance(g, h, 1.01 * cost_w.size / 2)
+    if solved is None:
+        return None
+    y, lam = solved
+    slack = g @ y - h
+    if np.min(slack, initial=0.0) < -_KKT_TOL:
+        return None
+    # KKT: y = g^T lam holds by construction and lam >= 0; check complementarity,
+    # so a stopped NNLS is never returned as the minimum.
+    if float(lam @ np.abs(slack)) > _KKT_TOL * (1.0 + float(y @ y)):
+        raise RuntimeError("thrust allocation did not converge: KKT conditions not met")
+    return (v0 + null @ y) / root
 
 
 @dataclass(frozen=True)
@@ -157,7 +283,10 @@ def allocate_thrust(
     rate_a, rate_b = _rate_rows(thrusters, previous_kN, max_change_kN, n_sides)
 
     scale = max(t.max_thrust_kN for t in thrusters)  # solve in units of the largest limit
+    # Weights divided by the largest, so the solve does not depend on their unit;
+    # the cost is reported with the caller's weights (#6954 after-merge read).
     cost_w = np.repeat(w, 2)
+    unit_w = cost_w / np.max(cost_w)
     zero = np.zeros(3)
     best: tuple[float, np.ndarray] | None = None
     for wedges in product(*options):
@@ -168,24 +297,24 @@ def allocate_thrust(
         if rate_b.size:
             lp = linprog(np.zeros(a_eq.shape[1]), A_ub=a_ub, b_ub=b_ub, A_eq=a_eq, b_eq=b_eq,
                          bounds=(None, None), method="highs")
-            start = lp.x
         else:
             lp = _solve(thrusters, wedges, -tau, zero, n_sides, pin_level=True)
-            start = None if lp.status else lp.x[:-1]
         if lp.status != 0:
             continue
-        res = minimize(
-            lambda z: float(np.sum(cost_w * z * z)), start / scale,
-            jac=lambda z: 2.0 * cost_w * z, method="SLSQP",
-            constraints=[
-                {"type": "eq", "fun": lambda z: a_eq @ z - b_eq / scale, "jac": lambda z: a_eq},
-                {"type": "ineq", "fun": lambda z: b_ub / scale - a_ub @ z,
-                 "jac": lambda z: -a_ub},
-            ],
-            options={"ftol": 1e-14, "maxiter": 500})
-        x = res.x * scale
-        if not res.success or np.max(a_ub @ x - b_ub, initial=0.0) > _LIMIT_RTOL * scale:
-            raise RuntimeError(f"thrust allocation did not converge: {res.message}")
+        # A demand the LP accepts within its tolerance can lie just outside a
+        # limit: the limits are then widened in steps up to half _LIMIT_RTOL.
+        for widen in _WIDEN:
+            z = _quadratic(unit_w, a_eq, b_eq / scale, a_ub, b_ub / scale + widen)
+            if z is not None:
+                break
+        else:
+            continue
+        x = z * scale
+        # Limits, and the perpendicular-zero row of each fixed thruster (balance
+        # rows 3 onward; force and moment are checked by _check_balance).
+        if (np.max(a_ub @ x - b_ub, initial=0.0) > _LIMIT_RTOL * scale
+                or np.max(np.abs(a_eq[3:] @ x), initial=0.0) > _LIMIT_RTOL * scale):
+            continue
         cost = float(np.sum(cost_w * x * x))
         if best is None or cost < best[0]:
             best = (cost, x)
