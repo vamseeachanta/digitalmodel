@@ -12,6 +12,7 @@ solution or licensed solver result is produced by these infrastructure checks.
 | Initial | 2026-10-19 | Add reusable execution contracts to address pathname replacement, scalar coercion and nested checkout boundaries. |
 | 1 | 2026-10-19 | Enforce iterator ceilings and bounded requests, clarify executable memory-file failures, and skip incompatible utility aliases in tests. |
 | 2 | 2026-10-24 | Preserve working-directory permission errors and retry memory-file creation without an unsupported executable flag for older kernels. |
+| 3 | 2026-12-24 | Classify the issue 3040 adapters and make the OrcaFlex batch worker count strict. |
 
 ## Inputs, method and guarantees
 
@@ -134,6 +135,30 @@ candidates. Source presence does not establish deployment or runtime coverage.
 | OpenFOAM runner, mesh preparation, smoke and warm-start helpers; solver benchmark and probe utilities | Auxiliary launches need caller/interface inventory during adoption | [3039](https://github.com/vamseeachanta/digitalmodel/issues/3039), [3040](https://github.com/vamseeachanta/digitalmodel/issues/3040) |
 
 No host setup, queue work, solver execution or automatic migration is included.
+
+### Adapter classification (issue 3040)
+
+Classification is from source reading only; no adapter is enrolled for hosted
+execution. Every adapter listed is **NOT_ENROLLED** until its column-four
+contract exists, and a hosted caller must refuse it.
+
+| Adapter | Execution mechanism | Trust boundary today | Fail-closed contract required before enrollment |
+| --- | --- | --- | --- |
+| `workflows/orcaflex_run_batch.py` | In-process OrcFxAPI solves in a process pool (`OrcaFlexParallelAnalysis`) | Windows API worker; outputs written by pathname under `work_dir/sims` | Worker count is strict (done, below). Result paths need `destination_fd` and relative locators; Windows DLL identity needs non-Linux evidence |
+| `workflows/orcaflex_reproduce.py` | `Popen` of `sys.executable -m ...` with `_OrcFxAPIlib` set to a DLL path; `taskkill` on Windows | Interpreter and DLL identified by pathname only | Windows digest/signature evidence for interpreter and DLL; Linux memfd witnesses cannot establish it |
+| `solvers/calculix/fem_chain.py` | `subprocess.run(["ccx", ...])` resolved on `PATH`, full parent environment | `PATH` lookup and inherited loader variables | `witnessed_argv` with an approved digest, empty environment and descriptor working directory |
+| `solvers/mystran/fem_chain.py` | `subprocess.run([exe, bdf])` in the work directory; deletes stale outputs first | Executable by pathname; output deletion by pathname | As CalculiX, plus descriptor-relative removal of stale outputs |
+| `hydrodynamics/bemrosetta/core/runner.py` | `subprocess.run` of an executable found from an environment variable, `PATH` or install folders | Discovery by search order | Operator-supplied executable and digest; no discovery on hosted runs |
+| `hydrodynamics/diffraction/aqwa_runner.py` | `subprocess.run` of `aqwa` from config, `AQWA_PATH` or `PATH` | Windows executable by pathname | Windows executable evidence; output under a validated destination |
+| `hydrodynamics/diffraction/orcawave_runner.py` | OrcFxAPI `Diffraction` in process, or `subprocess.run` of an executable | Windows API and executable by pathname | As OrcaFlex batch for the API path; as AQWA for the subprocess path |
+| `solvers/orcawave/diffraction/orchestrator.py` | `subprocess.run(..., shell=True)` of a `.bat` script; `sys.executable` helper scripts | Shell interpreter and script are unwitnessed | Refuse on hosted runs; a shell launch cannot be witnessed by this module |
+
+`orcaflex_run_batch.resolve_workers` accepts `None` (host default) or a Python or
+NumPy integer of at least 1. Booleans, floats (including `2.0`), text, NaN,
+masked, complex, `Decimal`, time and sequence values raise `TypeError` or
+`ValueError` before any case file is written. Remaining issue 3040 work:
+destination and locator adoption, executable evidence and the hosted refusal
+check for each row above.
 
 ## Sources and tests
 

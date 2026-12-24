@@ -10,6 +10,8 @@ additional measured data.
 
 from __future__ import annotations
 
+import numbers
+
 import numpy as np
 from scipy.optimize import brentq
 
@@ -81,17 +83,44 @@ def finite_depth_wave_number(period: float, depth: float, gravity: float) -> flo
         depth: Water depth in m.
         gravity: Acceleration of gravity in m/s2.
 
+    Accepted inputs are real scalars (Python or NumPy integers and floats)
+    that are finite and positive. NaN, infinity, None, booleans, text and
+    arrays raise ValueError. The terms omega^2, omega^2 / g and omega^2 h / g
+    must also be finite normal floats (at least the smallest normal double,
+    about 2.2e-308); otherwise ValueError names the term (issue 6392).
+
+    The root is solved to a relative tolerance (brentq rtol of four machine
+    epsilons) inside a factor-two bracket, so the residual stays near machine
+    precision relative to omega squared at long periods too (issue 6390).
+
     Returns:
         Wave number in rad/m.
     """
+    values = (period, depth, gravity)
+    if not all(isinstance(v, numbers.Real) and not isinstance(v, (bool, np.bool_)) for v in values):
+        raise ValueError("Dispersion inputs must be real scalars, not booleans")
+    period, depth, gravity = (float(v) for v in values)
     if not all(np.isfinite(value) and value > 0.0 for value in (period, depth, gravity)):
         raise ValueError("Dispersion inputs must be finite and positive")
-    omega_squared = (2.0 * np.pi / period)**2
+    omega = 2.0 * np.pi / period
+    omega_squared = omega * omega
+    terms = (("omega^2", omega_squared), ("omega^2 / g", omega_squared / gravity),
+             ("omega^2 h / g", omega_squared / gravity * depth))
+    for name, term in terms:
+        if not (np.isfinite(term) and term >= np.finfo(float).tiny):
+            raise ValueError(f"{name} = {term!r} is outside the floating-point range "
+                             f"(period={period!r} s, depth={depth!r} m, gravity={gravity!r} m/s2)")
+    # The deep-water root omega^2 / g always gives a negative residual
+    # because tanh(k h) < 1, so the loop doubles at least once and
+    # upper / 2 is a valid lower bracket.
     upper = omega_squared / gravity
     residual = lambda k: gravity * k * np.tanh(k * depth) - omega_squared
     while residual(upper) < 0.0:
         upper *= 2.0
-    return float(brentq(residual, 0.0, upper, xtol=1e-14))
+    if not np.isfinite(upper):
+        raise ValueError(f"omega^2 / g = {omega_squared / gravity!r} leaves no finite bracket")
+    eps = np.finfo(float).eps
+    return float(brentq(residual, 0.5 * upper, upper, xtol=np.finfo(float).tiny, rtol=4.0 * eps))
 
 
 def natural_period(periods: np.ndarray, added_mass: np.ndarray, mass: float, stiffness: float) -> float:

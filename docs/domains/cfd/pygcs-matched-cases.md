@@ -75,8 +75,8 @@ The 7 disagreements have three causes. The first two are in pyGCS 1.1.1 (`pyGCS/
 | 1, Celik col. 1 | p 1.53, GCI 2.2 % | 1.534, 2.175 % | 0.521, 9.485 % | 0.521, 9.485 % | 0.518, 9.485 % |
 | 6, manufactured p 1.7 | p 1.7, GCI 20.833 % | 1.700, 20.833 % | 2.744, 5.881 % | 2.744, 10.336 % at its default cap `p_theory=2` (order used 2); 5.881 % with the cap lifted (`p_theory=99`) | 2.694, 5.881 % |
 | 10, coarse pair equal | no estimate | refused | degenerate | **U 0.0 %** (#5970) | None |
-| 12, divergent monotone | no estimate | refused | divergent | divergent | **p −1.0, GCI −25.0 %** (#5969) |
-| 15, NaN | no estimate | refused | **monotonic, U nan** (#5971) | divergent | p nan |
+| 12, divergent monotone | no estimate | refused | divergent | divergent | None (was p −1.0, GCI −25.0 % before the #5969 fix) |
+| 15, NaN | no estimate | refused | **monotonic, U nan** (#5971) | divergent | None (was p nan before the #5969 fix) |
 
 Table 4. Order and fine-grid uncertainty from each repository copy (bold: defect). `study.py` is called as `uncertainty(h[::-1], f[::-1])` (coarse to fine). Its GCI uses the order capped at `p_theory`, 2 by default. For case 6 the capped GCI is 125 × 0.198460372/[1.2 × (3 − 1)] = 10.336478 %. With the cap lifted (`p_theory=99`) it is 5.880572 %, the value the other mean-ratio copies give. In case 1 the order 0.521 is below the cap, so both settings give 9.484899 %. The mean-ratio copies are defect #5968. The committed run records use one refinement ratio (VS-01 and HT-02 1.5, HT-03 1.414, HT-04 1.3) and no committed record has the state "no change". The sloshing script's three finest grids, 80, 120 and 160 cells per breadth, have r21 = 1.333 and r32 = 1.5.
 

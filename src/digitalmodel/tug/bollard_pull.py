@@ -31,6 +31,7 @@ from digitalmodel.tug.constants import (
     Propulsion,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.tug._inputs import _number
 
 
 @dataclass
@@ -200,6 +201,15 @@ def required_bollard_pull(
     in t/m³ the forces are in kN. One tonne-force is always 9.80665 kN
     (standard gravity, https://physics.nist.gov/cgi-bin/cuu/Value?gn=).
     """
+    wind_speed_m_s = _number("wind_speed_m_s", wind_speed_m_s)
+    current_speed_m_s = _number("current_speed_m_s", current_speed_m_s)
+    bow_area_m2 = _number("bow_area_m2", bow_area_m2)
+    drag_coefficient = _number("drag_coefficient", drag_coefficient)
+    beam_m = _number("beam_m", beam_m)
+    hs_m = _number("hs_m", hs_m)
+    reflection_coefficient = _number("reflection_coefficient", reflection_coefficient)
+    tug_efficiency = _number("tug_efficiency", tug_efficiency)
+    gravity_m_s2 = _number("gravity_m_s2", gravity_m_s2)
     for name, value in (
         ("wind_speed_m_s", wind_speed_m_s),
         ("current_speed_m_s", current_speed_m_s),
@@ -218,24 +228,47 @@ def required_bollard_pull(
 
     effective_area = 0.0
     for part in wind_parts:
-        factors = (part.area_m2, part.shape_coefficient, part.height_coefficient)
+        factors = (
+            _number("wind part area_m2", part.area_m2),
+            _number("wind part shape_coefficient", part.shape_coefficient),
+            _number("wind part height_coefficient", part.height_coefficient),
+        )
         if not all(math.isfinite(v) and v >= 0 for v in factors):
             raise ValueError(
                 "wind areas and coefficients must be finite and nonnegative"
             )
-        effective_area += math.prod(factors)
+        effective_area += math.prod(float(v) for v in factors)
 
-    wind_pressure = 0.5 * AIR_DENSITY_T_M3 * wind_speed_m_s**2
-    current_pressure = 0.5 * SEAWATER_DENSITY_T_M3 * current_speed_m_s**2
-    wind = wind_pressure * effective_area / GRAVITY_M_S2
-    current = current_pressure * bow_area_m2 * drag_coefficient / GRAVITY_M_S2
-    drift_kn = SEAWATER_DENSITY_T_M3 * gravity_m_s2 * beam_m * (reflection_coefficient * hs_m) ** 2 / 8
-    drift = drift_kn / GRAVITY_M_S2
-    tow_force = wind + current + drift
+    # #6400: work in Python floats, so overflow raises or gives inf without a
+    # NumPy warning, and refuse any result that is not finite.
+    wind_speed, current_speed, hs, beam = (
+        float(v) for v in (wind_speed_m_s, current_speed_m_s, hs_m, beam_m)
+    )
+    try:
+        wind_pressure = 0.5 * AIR_DENSITY_T_M3 * wind_speed**2
+        current_pressure = 0.5 * SEAWATER_DENSITY_T_M3 * current_speed**2
+        wind = wind_pressure * effective_area / GRAVITY_M_S2
+        current = (
+            current_pressure * float(bow_area_m2) * float(drag_coefficient)
+            / GRAVITY_M_S2
+        )
+        drift_kn = (
+            SEAWATER_DENSITY_T_M3 * float(gravity_m_s2) * beam
+            * (float(reflection_coefficient) * hs) ** 2 / 8
+        )
+        drift = drift_kn / GRAVITY_M_S2
+        tow_force = wind + current + drift
+        required = tow_force / float(tug_efficiency)
+    except OverflowError:
+        required = math.inf
+    if not math.isfinite(required):
+        raise ValueError(
+            "required bollard pull is not finite: the inputs overflow a float"
+        )
     return RequiredBollardPull(
         wind_t=wind,
         current_t=current,
         wave_drift_t=drift,
         tow_force_t=tow_force,
-        required_bp_t=tow_force / tug_efficiency,
+        required_bp_t=required,
     )
