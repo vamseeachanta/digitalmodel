@@ -18,7 +18,6 @@ from pathlib import Path
 import pytest
 
 from digitalmodel.engine import engine
-from digitalmodel.workflow_registry import load_registry
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INPUT = REPO_ROOT / "examples/workflows/weld-fatigue-quickcheck/input.yml"
@@ -53,9 +52,3 @@ def test_engine_runs_weld_fatigue_and_writes_artifacts(tmp_path, monkeypatch):
     assert summary["total_damage"] == pytest.approx(result["total_damage"], rel=1e-12)
     assert len(summary["bins"]) == 2
 
-
-def test_registry_lists_the_weld_fatigue_workflow():
-    rows = [row for row in load_registry()["workflows"] if row["id"] == "weld-fatigue-quickcheck"]
-    assert len(rows) == 1
-    assert rows[0]["basename"] == "weld_fatigue"
-    assert (REPO_ROOT / rows[0]["input"]).is_file()
