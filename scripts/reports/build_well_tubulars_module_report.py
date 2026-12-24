@@ -22,7 +22,7 @@ CHANGES = [{
     "change": "A design factor shown beside its minimum (Table 4 and the summary) now carries the digits that separate it from that minimum, so a factor of 1.0996 against 1.10 reads 1.0996, not 1.100, beside a failed check (PRO-122). No calculated number or pass result changed, and every design factor of this example reads as in revision A.",
 }, {
     "revision": "C", "date": "2026-12-23",
-    "change": "Finding F2 is closed (#6275): IsotropicVmeEnvelope.compute now returns the burst root from axial compression to tension and the collapse root back on the same grid, so Table 5 has a burst and a collapse point at every axial force; for example point 4 changes from (-81,028.7 lbf, +16,874.0 psi) to (+729,258.7 lbf, +17,954.8 psi), and every point is now checked against hand values of the closed ellipse. The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B. No casing rating, load profile, design factor or pass result of this example changed.",
+    "change": "Finding F2 is closed (#6275): IsotropicVmeEnvelope.compute now returns the burst root from axial compression to tension and the collapse root back on the same grid, so Table 5 has a burst and a collapse point at every axial force; for example point 4 changes from (-81,028.7 lbf, +16,874.0 psi) to (+729,258.7 lbf, +17,954.8 psi), and every point is now checked against hand values of the closed ellipse. The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B. Section 2 and the source list now name revision 141aa9f as the historical baseline of revisions A and B; the revision C calculation source is identified by the SHA-256 digests in section 10, because 141aa9f does not contain the revision C code. Table 5 labels zero axial force (points 2 and 7) none instead of tension. No casing rating, load profile, design factor or pass result of this example changed.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
@@ -319,7 +319,7 @@ def render(data):
         for mode, row in list(ch.items()) + [("triaxial (frac case, called directly)", ft)])
     env = data["vme_envelope_probe"]
     env_rows = "".join(
-        f'<tr><td>{n}</td><td>{x:,.0f}</td><td>{"compression" if x < 0 else "tension"}</td><td>{y:,.1f}</td>'
+        f'<tr><td>{n}</td><td>{x:,.0f}</td><td>{"none" if abs(x) < 0.5 else "compression" if x < 0 else "tension"}</td><td>{y:,.1f}</td>'
         f'<td>{"burst" if y > 0 else "collapse" if y < 0 else "zero"}</td></tr>' for n, (x, y) in enumerate(env))
     numbers = [
         ("Catalog wall, 5.5 in 23 lb/ft", f"{p['wall_in']:.3f} in", "[S] catalog value; NOT_EVALUATED against API 5CT"),
@@ -355,7 +355,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <p>One finding remains open. F1: the triaxial check always uses the tubing-leak case, although the docstring says it uses the governing burst case; called on the governing frac case, the same function returns DF {df_text(ft['min_design_factor'])} instead of {df_text(tri['min_design_factor'])}. Finding F2 is closed in revision C: <code>IsotropicVmeEnvelope.compute</code> now returns a burst and a collapse point at every axial force (Table 5). Both are described in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package rates API casing and tubing products, builds triaxial envelopes, checks production casing and tubing against well load cases and checks sucker rods on a modified Goodman diagram. Reviewed source revision: <code>{REVIEWED_REVISION}</code> [S]. This report evaluates the casing ratings in <code>casing.py</code> and the production-casing checks in <code>casing_design.py</code>, and probes the isotropic VME envelope (Table 5). Every other public symbol is inventoried in section 4 and marked NOT_EVALUATED.</p>
+<p>The package rates API casing and tubing products, builds triaxial envelopes, checks production casing and tubing against well load cases and checks sucker rods on a modified Goodman diagram. Historical baseline revision (revisions A and B): <code>{REVIEWED_REVISION}</code>; the revision C calculation source is the package source given by the SHA-256 digests in section 10, which that baseline does not produce [S]. This report evaluates the casing ratings in <code>casing.py</code> and the production-casing checks in <code>casing_design.py</code>, and probes the isotropic VME envelope (Table 5). Every other public symbol is inventoried in section 4 and marked NOT_EVALUATED.</p>
 <p>Related evidence is linked, not repeated: the <a href="../../../../src/digitalmodel/well/tubulars/docs/agent-pack.md">module knowledge pack</a> holds input contracts, source citations and test inventory; the <a href="../../../../src/digitalmodel/well/tubulars/docs/worked-tubular-stress-invariants.md">tubular stress invariants worked note</a> covers the envelope stress identities; the <a href="../pipe_capacity/README.md">pipe-capacity worked example</a> covers pipeline section properties and does not overlap [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every well input as a synthetic arithmetic value for this calculation only; no project well, operator practice or product selection is implied. The product (grade, OD, nominal weight) is chosen because the module and its tests already use it as their worked example; its wall and yield come from the module's own catalog [S].</p>
@@ -407,7 +407,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Independent hand arithmetic in section 5 from the stated synthetic inputs; repeated in the dedicated test without importing implementation constants.</li>
-<li>[S] Public package source at reviewed revision <code>{REVIEWED_REVISION}</code>; exact hashes follow. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
+<li>[S] Public package source: historical baseline revision <code>{REVIEWED_REVISION}</code> (revisions A and B), plus the revision C change (#6275) after it. The exact hashes that follow identify the calculation source; the baseline revision alone does not reproduce Table 5 or these hashes. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
 <li>[W] Linked repository evidence: module knowledge pack, tubular stress invariants note and the pipe-capacity worked example.</li>
 <li>[T] <code>tests/reporting/test_well_tubulars_module_report.py</code> (independent oracle, finding probes, negative controls, replay, rebuild, manifest and links). Test outcomes belong to the delivery record; running the builder does not assert a passing test run.</li></ul>
 <p>No external source is cited: every number is computed by the builder from the public API, derived by hand above, or marked as implemented or NOT_EVALUATED.</p>
@@ -463,6 +463,8 @@ def build(scratch, output_dir):
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
+        "reviewed_source_revision_role": "historical baseline",
+        "calculation_source": "The files and digests under sources: the baseline plus revision C (#6275).",
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},

@@ -250,6 +250,30 @@ def assert_manifest(directory):
     assert manifest["sources"][SCRIPT.relative_to(ROOT).as_posix()] == hashlib.sha256(SCRIPT.read_bytes()).hexdigest()
 
 
+def test_source_revision_is_named_as_baseline_only():
+    """#6330 r3 point 1: 141aa9f predates revision C, so it is a historical baseline.
+
+    The revision C calculation source is given by the digests, not by that SHA.
+    """
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    assert manifest["reviewed_source_revision_role"] == "historical baseline"
+    assert "revision C" in manifest["calculation_source"]
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Reviewed source revision:" not in page
+    assert "at reviewed revision" not in page
+    assert page.lower().count("historical baseline revision") == 2
+    assert "baseline revision alone does not reproduce Table 5" in page
+
+
+def test_table5_zero_axial_force_is_not_labelled_tension():
+    """Table 5 points 2 and 7 carry F = 0; they are neither tension nor compression."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    rows = re.findall(r"<tr><td>(\d)</td><td>([-\d,]+)</td><td>(\w+)</td>", page)
+    labels = {int(n): (force, label) for n, force, label in rows}
+    assert labels[2] == ("0", "none") and labels[7] == ("0", "none")
+    assert labels[0][1] == "compression" and labels[4][1] == "tension"
+
+
 def test_manifest_binds_delivered_bytes(tmp_path):
     assert_manifest(REPORT)
     assert_manifest(build_delivery(tmp_path / "manifest"))

@@ -291,7 +291,9 @@ class TestApiEllipseEnvelope:
         dp = result[:, 1]
         burst_pts = dp > 0
         low_axial = (axial > -5_000) & (axial < 5_000)
-        high_tension = axial > self.geom.yield_force_lbf * 0.6
+        # 0.61 F_y sits midway between k = 80 (r = 0.60, which lands one ulp
+        # below 0.6 F_y) and k = 81 (r = 0.62), so the count does not hang on roundoff.
+        high_tension = axial > self.geom.yield_force_lbf * 0.61
         assert (burst_pts & low_axial).sum() == 1
         assert (burst_pts & high_tension).sum() == 20   # k = 81 .. 100
         dp_low = dp[burst_pts & low_axial].max()

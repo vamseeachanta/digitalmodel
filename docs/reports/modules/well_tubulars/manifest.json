@@ -1,17 +1,19 @@
 {
   "artifacts": {
     "README.md": "915cd761ac34293f2b4d1495410a13c38dfc8fdf7e57ad4d89d71c34f52eb025",
-    "changes.json": "e45ab12865ad68b7941446396abc9bf1baf2f069a185e64a8648eabe441d92f8",
-    "index.html": "4812b84b8634a1abd8c22b37386dff278d19a1014bc7d746c26fae30ac56f79c",
+    "changes.json": "e53069473908f105868fa0c1446e994f8d17572f80cc36cbd40d51f2bac57517",
+    "index.html": "fd761e086f26761750d4404eda9d1c0cbaed9efbd4059eb48d1ca80c1e0b411d",
     "results.json": "5042e1bb620163a547f24c50f75ef0140a87340b3d23679aa444ef27ee202614"
   },
+  "calculation_source": "The files and digests under sources: the baseline plus revision C (#6275).",
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "reviewed_source_revision": "141aa9fad546739326081a121d16454ac96e5be7",
+  "reviewed_source_revision_role": "historical baseline",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_well_tubulars_module_report.py": "f6e95757cf517819d561fdeb7a37ab50a8a3d325899bec5d653e482e7b4f6306",
+    "scripts/reports/build_well_tubulars_module_report.py": "11ddadf5ca7c4e27fa72795cdc66b96159cc233045fc48e3fdf38aa837fe45f2",
     "src/digitalmodel/well/tubulars/__init__.py": "04cf3a9f7dc7e523bcd3b91b56777bd06f4053037192416c4e8872e1f858976f",
     "src/digitalmodel/well/tubulars/api_5c3_collapse.py": "f425b5fb7ea8b0d0a8c4fa8c17df2719b87574165e7c6e0d1499f711bcf614a4",
     "src/digitalmodel/well/tubulars/casing.py": "5fd50886951d3b80476b083df7aad30a57974de5213ee22980ede763d0bdb826",
@@ -19,6 +21,6 @@
     "src/digitalmodel/well/tubulars/design_envelope.py": "dc36846e4b131bd0fcd633d4f75119315621b59eb7eda3b9243200a5b6c1a89b",
     "src/digitalmodel/well/tubulars/sucker_rod.py": "5266057ceb649e1d71ff88c8aca1cbaa105c1ba156a28b11e025e5e3d8af79b6",
     "src/digitalmodel/well/tubulars/tubing_design.py": "9ae96cf5679a1d5d5c040aa42d59cb426c13cca7de56588974569b7a6f4b1ef6",
-    "tests/reporting/test_well_tubulars_module_report.py": "a93b70285baa7f5228753c497143de8a576b1b9688df834e0b7cdd72201798a9"
+    "tests/reporting/test_well_tubulars_module_report.py": "f341e36c3dc208a4112a9cbbacdd619a7dfa3c4342dda9d0f95e38508e850a1e"
   }
 }
