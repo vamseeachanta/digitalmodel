@@ -18,6 +18,7 @@ from numbers import Real
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import yaml
 
 _SUFFIXES = {".json": "json", ".yaml": "yaml", ".yml": "yaml"}
@@ -118,7 +119,7 @@ def _ratio(value: Any) -> str:
 
 def _flag(value: Any, yes: str, no: str) -> str:
     """Render a bool-like flag; anything other than a real bool is a dash."""
-    if isinstance(value, bool) or type(value).__name__ == "bool_":
+    if isinstance(value, (bool, np.bool_)):
         return yes if bool(value) else no
     return DASH
 
