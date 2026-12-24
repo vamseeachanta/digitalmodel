@@ -21,6 +21,7 @@ paths = [
     "tests/riser_database/test_public_examples.py",
     "tests/riser_database/test_schema.py",
     "tests/riser_database/test_stackup_rig.py",
+    "tests/riser_database/test_standards_basis_6724.py",
 ]
 
 [[unselected]]
