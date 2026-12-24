@@ -6,7 +6,7 @@ into a registry workflow: hydrostatic-table lookup (draft-indexed, CSV or
 inline YAML) -> loading condition with per-tank free-surface correction ->
 draft/trim/GM equilibrium -> GZ curve from a GZ table or KN cross-curves ->
 IMO IS Code 2008 Part A intact criteria + 46 CFR 170.170 weather criterion
--> optional lifting/crane-heel load case (46 CFR 173.005-series style) ->
+-> optional lifting/crane-heel load case (cosine heeling arm, 46 CFR 173.025(c)) ->
 optional max-KG (KG-limit) screening -> optional damage-case screening
 (added-weight flooded-compartment groups or directly supplied damaged
 hydrostatics/KN, cited survival criteria — 46 CFR Part 174 per applicable
@@ -66,12 +66,15 @@ Config schema (YAML basename ``vessel_stability_screening``)::
         hook_load_t: 100.0
         transverse_outreach_m: 15.0
         # or heeling_moment_t_m: 1500.0  (one form only)
-        criteria:                        # thresholds cited (46 CFR 173)
-          max_equilibrium_heel_deg: 5.0
-          residual_area_ratio_min: 1.4   # optional
-          residual_range_limit_deg: 40.0 # optional
-          citation: {standard: "46 CFR Part 173 Subpart B", edition: "2024",
-                     clause: "173.005-series"}
+        criteria:                        # thresholds cited (job criteria)
+          max_equilibrium_heel_deg: 5.0  # example values: 46 CFR 173
+          residual_area_ratio_min: 1.4   #   Subpart B states none of
+          residual_range_limit_deg: 40.0 #   these three; cite their source
+          citation: {standard: "Project lifting criteria (example)",
+                     edition: "job-specific", clause: "owner specification"}
+          # 46 CFR 173.020: area to min(max-GZ angle, downflooding, 40 deg)
+          #   >= 3.05 m-deg (protected) / 4.57 m-deg (exposed waters);
+          # 173.025: Area II > Area I + K, K = 0 or 2.13 m-deg (not checked here)
       max_kg:                            # optional KG-limit screening
         enabled: true
         tolerance_m: 0.0001

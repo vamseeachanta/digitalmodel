@@ -130,6 +130,18 @@ fowt = [
     "shapely==2.1.2",
     "matplotlib==3.10.9",
 ]
+mooring-dynamics = [
+    # MoorDyn (BSD-3-Clause): optional lumped-mass line dynamics for
+    # subsea.mooring_analysis.moordyn_adapter (#5778). Pinned: the adapter and
+    # tests/subsea/mooring_analysis/test_moordyn_matched_cases.py record 2.7.2.
+    "moordyn==2.7.2",
+]
+flife = [
+    # FLife (MIT), optional cross-check of fatigue.spectral_fatigue in
+    # fatigue.spectral_flife_crosscheck (#5934). Imported inside a function, so
+    # it is not a runtime dependency. Pinned: the tests pin numbers from 3.0.1.
+    "FLife==3.0.1",
+]
 drawings = ["ezdxf>=1.3,<2", "defusedxml>=0.7.1,<1"]
 cad = [
     # Optional CAD readers for client geometry ingestion (#2023).

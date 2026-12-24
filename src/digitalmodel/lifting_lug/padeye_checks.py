@@ -294,14 +294,14 @@ def api17d_padeye_design_load(mass_kg: float, lift_points: int, sling_angle_deg:
 
     One lift point: ``Fp = 5 * W * LAF * g``. Two to four lift points:
     ``Fp = 3 * W * LAF * g / ((n - 1) cos(alpha))``, with ``alpha`` the sling
-    angle from vertical, the most-loaded-point convention that one point may
-    go slack (the DNV 2.7-1 sec. 4.2.3 form). ``alpha`` must lie in 0 to 45
-    degrees. More than four points is outside the rule. The 5 and 3 factors
-    combined with a separate LAF are workbook values, not checked against an
-    edition.
+    angle from vertical (one point may go slack; the DNV 2.7-1 form); ``alpha``
+    in 0 to 45 degrees, at most four points. 3Rg and 5Rg are the whole design
+    force, so ``laf`` must be finite and at least 1: 1 gives the rule, above 1
+    is a workbook margin not checked against an edition.
     """
     _pos(mass_kg, "mass_kg")
-    _pos(laf, "laf")
+    if not (math.isfinite(laf) and laf >= 1.0):
+        raise ValueError("laf must be finite and at least 1")
     a = _sling_angle(sling_angle_deg)
     if lift_points == 1:
         return single_point_factor * mass_kg * laf * g

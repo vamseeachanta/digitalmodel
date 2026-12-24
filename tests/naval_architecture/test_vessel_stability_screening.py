@@ -141,7 +141,9 @@ def _lifting_criteria(**overrides) -> LiftingCriteria:
         max_equilibrium_heel_deg=5.0,
         residual_area_ratio_min=1.4,
         residual_range_limit_deg=40.0,
-        citation=Citation("46 CFR Part 173 Subpart B", "2024", "173.005-series"),
+        citation=Citation(
+            "Project lifting criteria (example)", "job-specific", "owner specification"
+        ),
     )
     kwargs.update(overrides)
     return LiftingCriteria(**kwargs)
@@ -502,7 +504,7 @@ def test_lifting_check_passes_criteria():
         0.1829268 * math.sin(math.radians(result.equilibrium_heel_deg)), rel=1e-6
     )
     assert result.residual_area_ratio > 100.0  # barge GZ dwarfs the lift
-    assert "46 CFR Part 173" in by_key["lifting_residual_area_ratio"].citation
+    assert "Project lifting criteria" in by_key["lifting_residual_area_ratio"].citation
 
 
 def test_lifting_equilibrium_heel_exceeding_limit_fails():
@@ -593,3 +595,59 @@ def test_max_kg_criterion_failing_at_zero_kg_reports_none():
     governing = governing_kg_limit(limits)
     assert governing.key == "imo_gz_30"
     assert governing.kg_limit_m is None
+
+
+# -- #6177: lifting-criteria citation -----------------------------------------------
+# 46 CFR Part 173 Subpart B (173.005-173.025) states no 5 deg equilibrium-heel
+# limit and no 1.4 residual-area ratio; only the cosine heeling arm
+# HA = HA0 cos(T) matches it, at 173.025(c).
+
+
+def _lifting_example_block():
+    from digitalmodel.vessel_stability_screening import workflow
+
+    doc = workflow.__doc__
+    start = doc.index("      lifting:")
+    end = doc.index("      max_kg:", start)
+    return doc[start:end]
+
+
+def test_lifting_example_does_not_cite_part_173_for_its_thresholds():
+    block = _lifting_example_block()
+    assert "max_equilibrium_heel_deg: 5.0" in block
+    assert "residual_area_ratio_min: 1.4" in block
+    assert "Part 173" not in block
+
+
+def test_crane_heeling_arm_docstring_names_173_025_c():
+    assert "173.025(c)" in CraneHeelingCase.__doc__
+
+
+def test_lifting_fixture_citation_is_not_part_173():
+    assert "173" not in str(_lifting_criteria().citation)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"max_equilibrium_heel_deg": float("nan")},
+        {"max_equilibrium_heel_deg": 5.0, "residual_area_ratio_min": float("nan")},
+        {"max_equilibrium_heel_deg": 5.0, "residual_range_limit_deg": float("nan")},
+    ],
+)
+def test_lifting_criteria_reject_nan(kwargs):
+    with pytest.raises(ValueError):
+        LiftingCriteria(citation=_lifting_criteria().citation, **kwargs)
+
+
+def test_lifting_criteria_accept_numpy_int32():
+    np = pytest.importorskip("numpy")
+    crit = LiftingCriteria(
+        max_equilibrium_heel_deg=np.int32(5),
+        citation=_lifting_criteria().citation,
+        residual_range_limit_deg=np.int32(40),
+    )
+    case = CraneHeelingCase.from_hook_load("main crane", np.int32(100), np.int32(15))
+    result = lifting_check(_curve(), case, W, crit, downflooding_angle_deg=None)
+    assert result.passed
+    assert result.equilibrium_heel_deg == pytest.approx(1.9377, abs=5e-3)

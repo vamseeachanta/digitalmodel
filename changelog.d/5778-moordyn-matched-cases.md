@@ -1,0 +1,1 @@
+- MoorDyn matched cases: chain and wire static catenary against a closed-form hand calculation and the repository solver, and the published Low and Langley (OMAE 2006) fairlead oscillation (within 0.81 kN); optional extra `mooring-dynamics` pins `moordyn==2.7.2`; the static adapter result also returns node positions (#5778).
