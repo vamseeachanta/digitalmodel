@@ -212,6 +212,8 @@ def test_a02_pliant_s_umbilical_pair(catalogue):
     assert [s["length_m"] for s in upper["sections"]] == [5, 118, 12]
     assert [s["length_m"] for s in lower["sections"]] == [9, 95]
     assert upper["water_depth_m"] == lower["water_depth_m"] == 100
+    # 03_environment.yml Density 1.025 te/m^3 = 1025 kg/m^3.
+    assert upper["seawater_density_kg_m3"] == lower["seawater_density_kg_m3"] == 1025.0
     assert uc.base_case_spec("a02-pliant-s-umb-upper", DIRECTORY)["structure"][
         "total_length_m"] == 135
     assert uc.base_case_spec("a02-pliant-s-umb-lower", DIRECTORY)["structure"][
