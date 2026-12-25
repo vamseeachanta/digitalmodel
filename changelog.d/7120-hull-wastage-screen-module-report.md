@@ -1,0 +1,1 @@
+- `hull_wastage_screen`: module report for the core thickness screen (`screen.py`) with CSR BC&OT and UR Z7 worked examples, a measured-thickness sweep, a builder and a rebuild test (#7120).
