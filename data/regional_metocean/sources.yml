@@ -14,6 +14,15 @@ sources:
       gom_west_central: Table 4.5.2-1A
     retrieved: "2026-06-18"
     licence: posted publicly as a document incorporated by reference in US federal regulations (law.resource.org cfr/ibr); values only, with table locators, never text
+  hywind_buchan_deep_mdb_rev2:
+    publisher: posted by Marine Scotland (marine.gov.scot); the document author is not recorded in the transcription
+    title: Hywind Buchan Deep Metocean Design Basis, RE2014-002
+    edition_or_date: Rev 2
+    url: https://marine.gov.scot/sites/default/files/metocean_design_basis_hywind_buchan_deep_mdb_rev2_0.pdf
+    locators:
+      north_sea_buchan_deep: Table 3.8 (Hs, associated Tp); Table 2.11 (1-hour wind)
+    retrieved: "2026-06-18"
+    licence: publicly posted on marine.gov.scot; licence terms not recorded in the transcription; values only, with table locators, never text
   isd_992790_44008:
     publisher: NOAA National Centers for Environmental Information (NCEI)
     title: Integrated Surface Database (ISD), station 992790-99999 "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (WMO number of NDBC buoy 44008), hourly wind

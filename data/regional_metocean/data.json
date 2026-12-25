@@ -1,9 +1,10 @@
 {
   "schema_version": 1,
   "database": "regional_metocean",
-  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository.",
+  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository.",
   "units": {
     "hs_m": "m", "hmax_m": "m", "crest_elevation_m": "m", "tp_s": "s",
+    "tp_associated_mean_s": "s", "tp_associated_p5_s": "s", "tp_associated_p95_s": "s",
     "wind_1h_10m_m_s": "m/s", "wind_gust_3s_10m_m_s": "m/s", "surface_current_m_s": "m/s"
   },
   "regions": [
@@ -52,6 +53,27 @@
       "scatter_diagrams": [],
       "current_profiles": [],
       "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m; surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
+    },
+    {
+      "id": "north_sea_buchan_deep",
+      "label": "Northern/Central North Sea, Hywind Buchan Deep site (approx. 57.45N, 1.31W)",
+      "transcribed_region": "Northern/Central North Sea",
+      "bounds": {"west_lon_deg": -1.31, "east_lon_deg": -1.31, "north_of_lat_deg": 57.45, "south_of_lat_deg": 57.45},
+      "basis": "omni-directional site extremes from the NORA10 hindcast 1958-2009 (waves and wind), as transcribed",
+      "citation_id": "hywind_buchan_deep_mdb_rev2",
+      "locator": "Table 3.8 (Hs, associated Tp); Table 2.11 (1-hour wind)",
+      "applicability": {"wave_min_water_depth_m": 100, "current_min_water_depth_m": 100, "wind_min_water_depth_m": 100, "max_water_depth_m": 140},
+      "return_periods_years": [1, 10, 50, 100],
+      "extremes": {
+        "hs_m": [7.8, 9.4, 10.9, 13.8],
+        "tp_associated_mean_s": [null, null, 14.6, 16.5],
+        "tp_associated_p5_s": [null, null, 12.8, 14.6],
+        "tp_associated_p95_s": [null, null, 16.5, 18.6],
+        "wind_1h_10m_m_s": [26.5, 29.5, 31.0, null]
+      },
+      "scatter_diagrams": [],
+      "current_profiles": [],
+      "not_established": "surface current: the transcribed 1-year value (139 cm/s) is a 0-degree sector value, and the omni-directional row of Table 4.9 was not transcribed; the verification note in data/vessels/raw/support__metocean.json reports it as 155/170/180/184 cm/s (1/10/50/100 years), not re-read here; associated Tp at the 1-year and 10-year Hs and the 100-year 1-hour wind (not transcribed); Hmax, crest elevation and gusts; directional and monthly tables (Tables 2.11, 3.9, 3.10, 4.9); Hs-Tp scatter diagram (figure only in the source); current profiles; other North Sea and Norwegian Sea sites; NORSOK N-003 values. The 10-to-100-year Hs step (9.4 to 13.8 m) is as in the source table and should not be read as a smooth extrapolation"
     },
     {
       "id": "us_east_nantucket_44008",

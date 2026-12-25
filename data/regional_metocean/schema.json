@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "required": ["schema_version", "database", "description", "units", "regions", "not_established"],
   "$defs": {
-    "series": {"type": "array", "minItems": 1, "items": {"type": "number", "exclusiveMinimum": 0}},
+    "series": {"type": "array", "minItems": 1, "items": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"type": "null"}]}},
     "weibull": {
       "type": "object",
       "additionalProperties": false,
@@ -80,14 +80,16 @@
             "properties": {
               "wave_min_water_depth_m": {"type": "number", "minimum": 0},
               "current_min_water_depth_m": {"type": "number", "minimum": 0},
-              "wind_min_water_depth_m": {"type": "number", "minimum": 0}
+              "wind_min_water_depth_m": {"type": "number", "minimum": 0},
+              "max_water_depth_m": {"type": "number", "exclusiveMinimum": 0}
             }
           },
           "return_periods_years": {"type": "array", "minItems": 0, "items": {"type": "integer", "minimum": 1}},
           "extremes": {
             "type": "object",
             "minProperties": 0,
-            "propertyNames": {"enum": ["hs_m", "hmax_m", "crest_elevation_m", "tp_s", "wind_1h_10m_m_s",
+            "propertyNames": {"enum": ["hs_m", "hmax_m", "crest_elevation_m", "tp_s", "tp_associated_mean_s",
+                                       "tp_associated_p5_s", "tp_associated_p95_s", "wind_1h_10m_m_s",
                                        "wind_gust_3s_10m_m_s", "surface_current_m_s"]},
             "additionalProperties": {"$ref": "#/$defs/series"}
           },

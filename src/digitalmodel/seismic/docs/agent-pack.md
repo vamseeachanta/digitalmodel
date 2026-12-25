@@ -38,8 +38,8 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `AccelerogramRecord.pga_g` | Peak absolute acceleration in g | [src/digitalmodel/seismic/readers/ascii.py:L96-L97] |
 | `AccelerogramRecord.acceleration_g` | Acceleration samples in g | [src/digitalmodel/seismic/readers/ascii.py:L100-L101] |
 | `read_ascii_accelerogram` | ASCII file and sampling metadata to one record | [src/digitalmodel/seismic/readers/ascii.py:L104-L127] |
-| `KinematicResult` | Record, time series, summary and processing chain | [src/digitalmodel/seismic/response_spectrum/calculations.py:L25-L32] |
-| `compute_kinematics` | Record and processing choices to corrected motion history | [src/digitalmodel/seismic/response_spectrum/calculations.py:L35-L64] |
+| `KinematicResult` | Record, time series, summary and processing chain | [src/digitalmodel/seismic/response_spectrum/calculations.py:L38-L131] |
+| `compute_kinematics` | Record and processing choices to corrected motion history | [src/digitalmodel/seismic/response_spectrum/calculations.py:L134-L163] |
 | `render_report` | Kinematics and provenance to HTML or output path | [src/digitalmodel/seismic/response_spectrum/render.py:L30-L59] |
 | `router` | Preprocessing configuration to CSV, HTML and screening metadata | [src/digitalmodel/seismic/response_spectrum/workflow.py:L16-L47] |
 | `MDOFResult` | Time, relative motion and absolute acceleration in SI, one column per DOF | [src/digitalmodel/seismic/mdof.py:L26-L37] |

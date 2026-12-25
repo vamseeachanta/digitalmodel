@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the geotechnical module report: pile capacity and resistance components (#7103)."""
+"""Build the geotechnical module report: pile capacity, resistance components and CPT readers (#7103)."""
 
 import argparse
 import ast
@@ -15,7 +15,7 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/geotechnical"
 OUT = "docs/reports/modules/geotechnical"
-MODULES = ("pile_capacity", "piles", "pile_resistance")
+MODULES = ("pile_capacity", "piles", "pile_resistance", "gef_cpt", "ags4_cpt")
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -51,14 +51,26 @@ CHANGES = [{
         "inf or NaN results silently (F13). All three are now refused with "
         "ValueError."
     ),
+}, {
+    "revision": "D", "date": "2026-12-25",
+    "change": (
+        "Adds the CPT file readers gef_cpt and ags4_cpt: API inventory and a "
+        "hand check of the unit conversion, void handling and area-ratio source "
+        "of each on a synthetic two-row sounding. cpt_from_gef_columns read a "
+        "boolean cell as 1 (True gave 1 MPa of cone resistance) and raised "
+        "TypeError for a text cell (F16); it read area_ratio=True as 1.0 (F17); "
+        "both readers raised OverflowError for an integer too large for a float "
+        "(F18). All are now refused with the reader's own error."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
-    f"{PACKAGE}/pile_resistance.py",
+    f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py",
     "scripts/reports/build_geotechnical_module_report.py",
     "tests/reporting/test_geotechnical_module_report.py",
     "tests/geotechnical/test_pile_capacity_inputs_7103.py",
     "tests/geotechnical/test_piles_inputs_7103.py",
     "tests/geotechnical/test_pile_resistance_7103.py",
+    "tests/geotechnical/test_cpt_readers_7103.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -96,6 +108,25 @@ INVENTORY = {
     "pile_resistance.AxialInputs": ("Outer friction [kN]; full and annulus bearing [kPa]; pile and plug weight [kN].", "Validated axial inputs; all finite and nonnegative."),
     "pile_resistance.AxialComponents": ("-", "Internal friction, full, annulus and open bearing, compression, uplift, installation [kN], suction [kPa], legacy open bearing [kN]."),
     "pile_resistance.axial_components": ("PileSection; AxialInputs.", "AxialComponents; no plugging switch is inferred."),
+    "gef_cpt.PYGEF_VERSION_TESTED": ("-", "pygef version the reader was tested with: 0.14.2."),
+    "gef_cpt.DEPTH": ("-", "pygef column name of the depth: penetrationLength [m]."),
+    "gef_cpt.QC": ("-", "pygef column name of the cone resistance: coneResistance."),
+    "gef_cpt.FS": ("-", "pygef column name of the sleeve friction: localFriction."),
+    "gef_cpt.U2": ("-", "pygef column name of the pore pressure behind the cone: porePressureU2."),
+    "gef_cpt.REQUIRED": ("-", "Columns every sounding must hold: depth, qc and fs."),
+    "gef_cpt.PRESSURE_TO_PA": ("-", "Accepted pressure units and their factor to Pa (MPa, kPa, Pa); SI definitions."),
+    "gef_cpt.GEFCPTError": ("-", "ValueError raised when the columns cannot be read without guessing."),
+    "gef_cpt.GEFCPTRead": ("-", "CPTData, the source of its area ratio (file or caller) and the dropped void rows."),
+    "gef_cpt.cpt_from_gef_columns": ("Columns by pygef name; unit per column (m; Pa, kPa or MPa); void values; file and caller area ratio [-].", "GEFCPTRead; rows with a void depth, qc or fs dropped, a void u2 kept as None, pressures in Pa."),
+    "gef_cpt.read_gef_cpt": ("GEF or BRO XML path; area ratio [-] if the file holds none.", "GEFCPTRead from pygef (optional), without pygef's void interpolation."),
+    "ags4_cpt.PRESSURE_TO_PA": ("-", "Accepted AGS4 pressure units and their factor to Pa (MN/m2, MPa, kN/m2, kPa, N/m2, Pa); SI definitions."),
+    "ags4_cpt.REQUIRED": ("-", "SCPT headings every row must fill: SCPT_DPTH, SCPT_RES, SCPT_FRES."),
+    "ags4_cpt.PORE": ("-", "SCPT heading of the pore pressure behind the cone: SCPT_PWP2."),
+    "ags4_cpt.AGS4CPTError": ("-", "ValueError raised when the tables cannot be read without guessing."),
+    "ags4_cpt.TEST_KEY": ("-", "Test key shared by SCPG and SCPT: SCPG_TESN."),
+    "ags4_cpt.RATIO_UNITS": ("-", "Accepted UNIT entry of SCPG_CAR: blank (dimensionless fraction)."),
+    "ags4_cpt.cpt_from_ags4_tables": ("SCPG and SCPT tables (HEADING, UNIT and DATA rows); LOCA_ID; SCPG_TESN when several; area ratio [-] if SCPG_CAR is blank.", "CPTData in Pa from the UNIT row; a blank required cell refused, a blank u2 kept as None."),
+    "ags4_cpt.read_ags4_cpt": ("AGS4 path; arguments of cpt_from_ags4_tables.", "CPTData from python-ags4 (optional), repeated headings refused."),
     "piles.axial_capacity": ("D [m]; L [m]; clay and sand layer dicts top to bottom; wall [m] or tip condition.", "AxialCapacityResult; shaft summed over layers, tip from the last layer."),
 }
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a design.
@@ -124,6 +155,17 @@ INPUTS = {
     "axial": {"outer_friction_kn": 5000.0, "full_base_bearing_kpa": 2000.0,
               "annulus_bearing_kpa": 3000.0, "pile_submerged_weight_kn": 500.0,
               "plug_weight_kn": 1000.0},
+    # Revision D: a synthetic two-row sounding per reader [H]; the third GEF row has a void qc.
+    "gef_columns": {"penetrationLength": [1.0, 2.0, 3.0], "coneResistance": [1.5, 3.0, -999.0],
+                    "localFriction": [0.02, 0.045, 0.05], "porePressureU2": [0.1, -999.0, 0.2]},
+    "gef_units": {"penetrationLength": "m", "coneResistance": "MPa", "localFriction": "MPa",
+                  "porePressureU2": "MPa"},
+    "gef_voids": {"coneResistance": -999.0, "porePressureU2": -999.0},
+    "gef_area_ratio": 0.8,
+    "ags4_scpt_unit": ["", "", "m", "MN/m2", "kN/m2", "kN/m2"],
+    "ags4_scpt_rows": [["CPT01", "1", "1.00", "2.50", "30", "50"],
+                       ["CPT01", "1", "2.00", "3.00", "40", "65"]],
+    "ags4_scpg_car": "0.80",
 }
 
 
@@ -214,8 +256,10 @@ def calculate():
         "f13_overflow": _refusal(lambda: pr.sand_lateral_resistance(
             pr.SandPoint(1e308, 1.0, 1e308, 1.0, 1.0, 1.0))),
     }
+    readers = cpt_readers(i)
     return {
         "inputs": i,
+        "cpt_readers": readers,
         "pile_resistance": resistance,
         "piles": {
             "mixed": vars(mixed), "mixed_closed": vars(mixed_closed), "per_layer": mixed_layers,
@@ -237,6 +281,56 @@ def calculate():
                 1.0, [(20.0, 50.0, 100.0), (-10.0, 80.0, 200.0)], tip_condition="closed")),
         },
         "psi_sweep": sweep,
+    }
+
+
+def _sounding(cpt):
+    return {"depth_m": list(cpt.depth_m), "qc_pa": list(cpt.qc_pa), "fs_pa": list(cpt.fs_pa),
+            "u2_pa": list(cpt.u2_pa), "area_ratio": cpt.area_ratio}
+
+
+def _ags4_tables(i, res=None):
+    """SCPG and SCPT tables laid out as python-ags4 returns them (HEADING column)."""
+    import pandas as pd
+
+    def frame(headings, units, rows):
+        records = [["UNIT", *units]] + [["DATA", *r] for r in rows]
+        return pd.DataFrame(records, columns=["HEADING", *headings])
+
+    rows = [list(r) for r in i["ags4_scpt_rows"]]
+    if res is not None:
+        rows[0][3] = res
+    return {
+        "SCPG": frame(["LOCA_ID", "SCPG_TESN", "SCPG_CAR"], ["", "", ""],
+                      [["CPT01", "1", i["ags4_scpg_car"]]]),
+        "SCPT": frame(["LOCA_ID", "SCPG_TESN", "SCPT_DPTH", "SCPT_RES", "SCPT_FRES", "SCPT_PWP2"],
+                      i["ags4_scpt_unit"], rows),
+    }
+
+
+def cpt_readers(i):
+    """Revision D: both CPT readers on the synthetic soundings, and the refusals."""
+    from digitalmodel.geotechnical import ags4_cpt, gef_cpt
+
+    cols, units = i["gef_columns"], i["gef_units"]
+    gef = gef_cpt.cpt_from_gef_columns(cols, units=units, voids=i["gef_voids"],
+                                       area_ratio=i["gef_area_ratio"])
+    two = {k: v[:2] for k, v in cols.items()}
+    ags = ags4_cpt.cpt_from_ags4_tables(_ags4_tables(i), loca_id="CPT01")
+    return {
+        "gef": {**_sounding(gef.cpt), "area_ratio_source": gef.area_ratio_source,
+                "dropped_void_rows": list(gef.dropped_void_rows)},
+        "ags4": _sounding(ags),
+        "f16_boolean_cell": _refusal(lambda: gef_cpt.cpt_from_gef_columns(
+            {**two, "coneResistance": [True, 3.0]}, units=units, area_ratio=0.8)),
+        "f16_text_cell": _refusal(lambda: gef_cpt.cpt_from_gef_columns(
+            {**two, "coneResistance": ["1.5", 3.0]}, units=units, area_ratio=0.8)),
+        "f17_boolean_ratio": _refusal(lambda: gef_cpt.cpt_from_gef_columns(
+            two, units=units, area_ratio=True)),
+        "f18_gef_huge_integer": _refusal(lambda: gef_cpt.cpt_from_gef_columns(
+            {**two, "coneResistance": [10**400, 3.0]}, units=units, area_ratio=0.8)),
+        "f18_ags4_huge_integer": _refusal(lambda: ags4_cpt.cpt_from_ags4_tables(
+            _ags4_tables(i, res=10**400), loca_id="CPT01")),
     }
 
 
@@ -281,6 +375,17 @@ def render(data):
     yes = {True: "yes", False: "no"}
     pr = data["pile_resistance"]
     lat, rg, ax = pr["sand_lateral"], pr["rigid"], pr["axial"]
+    rd = data["cpt_readers"]
+    gef, ags = rd["gef"], rd["ags4"]
+    gq, aq = gef["qc_pa"], ags["qc_pa"]
+
+    def u2(value):
+        return "missing" if value is None else f"{value:,.0f}"
+
+    reader_rows = "".join(
+        f"<tr><td>{esc(name)}</td><td>{z:.2f}</td><td>{q:,.0f}</td><td>{f:,.0f}</td><td>{u2(p)}</td></tr>"
+        for name, sounding in (("GEF", gef), ("AGS4", ags))
+        for z, q, f, p in zip(sounding["depth_m"], sounding["qc_pa"], sounding["fs_pa"], sounding["u2_pa"]))
     rigid_rows = "".join(
         f"<tr><td>{z:.1f}</td><td>{f:.1f}</td><td>{fm:.1f}</td><td>{rm:.1f}</td><td>{fl}</td>"
         f"<td>{sh:.1f}</td><td>{bm:.1f}</td></tr>" for (z, f), fm, rm, fl, sh, bm in zip(
@@ -321,11 +426,11 @@ def render(data):
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Geotechnical module report: pile capacity and resistance components</title><style>{brand}\n{layout}
+<title>Geotechnical module report: pile capacity, resistance components and CPT readers</title><style>{brand}\n{layout}
 pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
-<header><h1>Geotechnical module report: pile capacity and resistance components</h1>
+<header><h1>Geotechnical module report: pile capacity, resistance components and CPT readers</h1>
 <p>Shaft friction by the alpha method in clay and the beta method with limiting values in sand, tip bearing and their sum; draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
@@ -334,6 +439,7 @@ nav a {{ margin-right: 1em; }}
 <p>The code review found two defects, now fixed. <code>alpha_method_capacity</code> did not check the diameter: D = -1 m returned a capacity of -1,868.012 kN and NaN returned NaN. <code>alpha_method_capacity_multilayer</code> did not check layer thickness: a -10 m layer subtracted its friction from the shaft, and a NaN layer made the whole result NaN. Both are now refused. Four further findings are recorded in section 8.</p>
 <p>Revision B adds <code>piles</code>. A synthetic 1.0 m open-ended pile with a 0.025 m wall, 30 m through clay over medium dense sand over dense sand, has an axial compression capacity of {mx['total_capacity_kn']:.3f} kN: shaft {mx['skin_friction_kn']:.3f} kN and an {esc(mx['tip_condition'])} tip of {mx['end_bearing_kn']:.3f} kN [H]. The dense-sand friction and bearing are both at their Table 1 limits. Closed-ended, the same pile has {mc['total_capacity_kn']:.3f} kN. <code>tip_resistance</code> accepted a negative diameter (D = -1 m gave +78.540 kN, because the square hides the sign), a negative unit bearing (-100 kPa gave -78.540 kN) and a NaN shaft friction (the plugged value was returned silently); these are now refused (F7).</p>
 <p>Revision C adds <code>pile_resistance</code>, the rigid-pile lateral and axial component kernels. With synthetic caller coefficients, the sand lateral resistance at z = 5 m is {lat['ultimate_kn_m']:.3f} kN/m (the shallow form governs), the explicit-pivot rigid pile with a load at 1 m and a pivot at 4 m has H = {rg['capacity_kn']:.3f} kN, and a 2.0 m tube with a 0.05 m wall has a closed compression of {ax['closed_compression_kn']:,.3f} kN and an open compression of {ax['open_compression_kn']:,.3f} kN [H]. Three input defects are fixed: an integer too large for a float raised <code>OverflowError</code> (F11), plain tuples in place of nodes raised <code>AttributeError</code> (F12) and finite inputs near 10<sup>308</sup> returned inf silently (F13). Each is now a <code>ValueError</code>.</p>
+<p>Revision D adds the CPT file readers <code>gef_cpt</code> and <code>ags4_cpt</code>. A synthetic GEF sounding in MPa gives q<sub>c</sub> {gq[0]:,.0f} and {gq[1]:,.0f} Pa, drops the third row, which has a void q<sub>c</sub> (row index {gef['dropped_void_rows'][0]}) and keeps a void u<sub>2</sub> as missing, not zero. A synthetic AGS4 sounding with a MN/m2 and kN/m2 UNIT row gives q<sub>c</sub> {aq[0]:,.0f} Pa and takes its area ratio {ags['area_ratio']:.2f} from SCPG_CAR [H]. Three input defects are fixed: <code>cpt_from_gef_columns</code> read a boolean cell as 1 and raised <code>TypeError</code> for a text cell (F16), it read <code>area_ratio=True</code> as 1.0 (F17), and both readers raised <code>OverflowError</code> for an integer too large for a float (F18). Each is now the reader's own error, a <code>ValueError</code>.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -356,13 +462,16 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Rigid-pile nodes (z, F); load depth; pivot depth</td><td>(0, 5); (2, 10); (4, 10); (6, 10); 1.0; 4.0</td><td>m, kN; m; m</td><td>[H]</td></tr>
 <tr><td>Tube section (D, wall, bulkhead area, extra perimeter)</td><td>2.0, 0.05, 0, 0</td><td>m, m, m&sup2;, m</td><td>[H]</td></tr>
 <tr><td>Axial inputs (outer friction, full and annulus bearing, pile and plug weight)</td><td>5,000; 2,000; 3,000; 500; 1,000</td><td>kN; kPa; kPa; kN; kN</td><td>[H]</td></tr>
+<tr><td>GEF sounding (depth; q<sub>c</sub>; f<sub>s</sub>; u<sub>2</sub>), void -999</td><td>(1, 2, 3); (1.5, 3.0, -999); (0.02, 0.045, 0.05); (0.1, -999, 0.2); area ratio 0.8 given by the caller</td><td>m; MPa</td><td>[H]</td></tr>
+<tr><td>AGS4 sounding CPT01, test 1 (SCPT_DPTH; SCPT_RES; SCPT_FRES; SCPT_PWP2; SCPG_CAR)</td><td>(1.00, 2.00); (2.50, 3.00); (30, 40); (50, 65); 0.80</td><td>m; MN/m2; kN/m2; kN/m2; -</td><td>[H]</td></tr>
+<tr><td>Pressure unit factors to Pa (MN/m2 and MPa 10<sup>6</sup>, kN/m2 and kPa 10<sup>3</sup>)</td><td>-</td><td>-</td><td>SI definitions, as <code>PRESSURE_TO_PA</code> states</td></tr>
 <tr><td>Open-ended tip: lesser of plugged and unplugged</td><td>-</td><td>-</td><td>[S] API RP 2GEO Sec. 8.1.2, as <code>piles.tip_resistance</code> states</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>&psi; = S<sub>u</sub> / &sigma;'<sub>v</sub>; &alpha; as in Table 2; f = &alpha; S<sub>u</sub>; shaft Q<sub>f</sub> = &pi; D &Sigma; f<sub>i</sub> t<sub>i</sub>; tip Q<sub>p</sub> = N<sub>c</sub> S<sub>u,tip</sub> &pi; D&sup2; / 4 for a closed or plugged tip. An open-ended pile with a stated wall takes the lesser of Q<sub>p</sub> and the unplugged value Q<sub>p</sub> (1 - r&sup2;) + Q<sub>f</sub> r, r = 1 - 2 t<sub>w</sub> / D. Q = Q<sub>f</sub> + Q<sub>p</sub> [S]. In sand (<code>piles</code>), f = min(&beta; &sigma;'<sub>v</sub>, f<sub>lim</sub>) and q = min(N<sub>q</sub> &sigma;'<sub>v</sub>, q<sub>lim</sub>) with the Table 1 values; <code>axial_capacity</code> sums the shaft over clay and sand layers and takes the tip from the last layer through <code>tip_resistance</code> [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
-<p class="caption">Table 3. Module-level public names of <code>pile_capacity</code>, <code>piles</code> and <code>pile_resistance</code>.</p>
+<p class="caption">Table 3. Module-level public names of <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code> and <code>ags4_cpt</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Single layer: &psi; = 50 / 100 = 0.5; &alpha; = 0.5 &times; 0.5<sup>-0.5</sup> = 0.5 &times; 1.414214 = {s['alpha']:.5f}; f = 0.707107 &times; 50 = {s['unit_skin_friction_kpa']:.3f} kPa. Shaft &pi; &times; 1.0 &times; 20 &times; 35.355 = {s['skin_friction_kn']:.3f} kN; tip 9 &times; 50 &times; &pi; / 4 = {s['end_bearing_kn']:.3f} kN; Q = {s['total_capacity_kn']:.3f} kN [H].</p>
 <p>Open-ended with a 0.025 m wall: r = 0.95; unplugged 353.429 &times; (1 - 0.9025) + 2,221.441 &times; 0.95 = 2,144.829 kN, which exceeds the plugged 353.429 kN, so the tip is {esc(wl['tip_condition'])} and Q = {wl['total_capacity_kn']:.3f} kN [H].</p>
@@ -381,8 +490,12 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4b. Explicit-pivot rigid-pile recurrence from the public API.</p>
 <table><thead><tr><th>Component</th><th>Hand arithmetic</th><th>Value</th></tr></thead><tbody>{axial_rows}</tbody></table>
 <p class="caption">Table 4c. Axial components of the 2.0 m tube with a 0.05 m wall (inner diameter 1.9 m).</p>
+<h3>CPT file readers (revision D)</h3>
+<p>GEF: q<sub>c</sub> 1.5 MPa &times; 10<sup>6</sup> = {gq[0]:,.0f} Pa; f<sub>s</sub> 0.045 MPa = {gef['fs_pa'][1]:,.0f} Pa; u<sub>2</sub> 0.1 MPa = {gef['u2_pa'][0]:,.0f} Pa. The third row (index 2, depth 3 m) has the void q<sub>c</sub> -999 and is dropped; the void u<sub>2</sub> at 2 m is kept as missing, so the corrected resistance there stays unavailable. The area ratio source is &quot;{esc(gef['area_ratio_source'])}&quot;, because the columns carry no cone surface quotient. AGS4: SCPT_RES 2.50 MN/m2 &times; 10<sup>6</sup> = {aq[0]:,.0f} Pa; SCPT_FRES 30 kN/m2 &times; 10<sup>3</sup> = {ags['fs_pa'][0]:,.0f} Pa; SCPG_CAR 0.80 from the parent SCPG record [H].</p>
+<table><thead><tr><th>Reader</th><th>Depth [m]</th><th>q<sub>c</sub> [Pa]</th><th>f<sub>s</sub> [Pa]</th><th>u<sub>2</sub> [Pa]</th></tr></thead><tbody>{reader_rows}</tbody></table>
+<p class="caption">Table 4d. Soundings read by <code>cpt_from_gef_columns</code> and <code>cpt_from_ags4_tables</code>.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
+<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>&psi; = S<sub>u</sub>/&sigma;'<sub>v</sub> [-]</th><th>&alpha; [-]</th><th>f [kPa]</th><th>Shaft [kN]</th><th>Q [kN]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 5. Single-layer capacity of the 1.0 m, 20 m pile against &psi; at &sigma;'<sub>v</sub> 100 kPa.</p>
@@ -407,10 +520,16 @@ nav a {{ margin-right: 1em; }}
 <li><b>F13, fixed.</b> Finite inputs near 10<sup>308</sup> overflowed: <code>sand_lateral_resistance</code> returned a shallow resistance of inf, and <code>rigid_pile_response</code> returned inf residuals. Results are now checked. Now: <code>{esc(pr['f13_overflow'])}</code> [S, T].</li>
 <li><b>F14, open.</b> <code>rigid_pile_response</code> takes the pivot from the caller and does not search for the balanced one, so its residuals are diagnostics: the worked example leaves -5 kN and -15 kN m unbalanced. The legacy centroid fields can fall outside the pile (-0.333 m at the toe here); they reproduce a source convention and are not static quantities [S].</li>
 <li><b>F15, open.</b> The API RP 2A clause for the sand lateral, shaft friction, rigid-pile and axial forms is not stated in the module source; C1, C2, C3, K, &delta;, friction knots and bearing pressures are caller values with no table in the package [S].</li>
-<li>NOT_EVALUATED: pivot selection and short-rigid-pile applicability (<code>pile_resistance</code> requires the caller to establish both), tension capacity, set-up and cyclic degradation, factors of safety, lateral response loose sand and silt (Table 1 gives no values; CPT-based methods are not covered) and every module outside <code>pile_capacity</code> and <code>piles</code>.</li>
+<li><b>F16, fixed.</b> <code>cpt_from_gef_columns</code> read a boolean cell as a number: q<sub>c</sub> = True gave 1 MPa. A text cell raised <code>TypeError: can't multiply sequence by non-int of type 'float'</code>. Now: <code>{esc(rd['f16_boolean_cell'])}</code>; <code>{esc(rd['f16_text_cell'])}</code> [S, T].</li>
+<li><b>F17, fixed.</b> <code>cpt_from_gef_columns(..., area_ratio=True)</code> used an area ratio of 1.0. Now: <code>{esc(rd['f17_boolean_ratio'])}</code> [S, T].</li>
+<li><b>F18, fixed.</b> Both readers raised <code>OverflowError: int too large to convert to float</code> for an integer cell of 10<sup>400</sup>, so a caller that catches the reader's error missed it. Now: <code>{esc(rd['f18_gef_huge_integer'])}</code>; <code>{esc(rd['f18_ags4_huge_integer'])}</code> [S, T].</li>
+<li><b>F19, open.</b> Both readers pass an area ratio of 0 to <code>CPTData</code>, which accepts 0 &le; a &le; 1. A lower bound from a cited source is not established here [S].</li>
+<li><b>F20, open.</b> <code>CPTData</code> reports an infinite u<sub>2</sub> as <code>u2 must be finite and &gt;= None</code>; the message is wrong, the refusal is right. It belongs to the <code>cpt</code> revision [S].</li>
+<li><b>F21, open.</b> <code>read_gef_cpt</code> and <code>read_ags4_cpt</code> need the optional pygef and python-ags4 packages and are not run here; the reader functions they call are [S].</li>
+<li>NOT_EVALUATED: pivot selection and short-rigid-pile applicability (<code>pile_resistance</code> requires the caller to establish both), tension capacity, set-up and cyclic degradation, factors of safety, lateral response loose sand and silt (Table 1 gives no values; CPT-based methods are not covered) CPT interpretation (<code>cpt</code>), inclination correction of the GEF depth, and every module outside <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code> and <code>ags4_cpt</code>.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with <code>cpt</code>, <code>ags4_cpt</code> and <code>gef_cpt</code>. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
+<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with <code>cpt</code> (CPT interpretation, with F20). A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -425,17 +544,21 @@ nav a {{ margin-right: 1em; }}
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
 
 
-README = f"""# Geotechnical module report: pile capacity and resistance components
+README = f"""# Geotechnical module report: pile capacity, resistance components and CPT readers
 
 The [module report](index.html) reviews `pile_capacity`, `piles` and
-`pile_resistance` in `{PACKAGE}`. It works a single-layer and a three-layer
-clay pile, a clay over sand profile and the rigid-pile resistance components
-by hand, and sweeps Su/sigma_v' in clay and sigma_v' in dense sand. It records
-six fixed defects (a negative diameter and a negative layer thickness were
-accepted; `tip_resistance` accepted a negative diameter or bearing and a NaN
-shaft friction; `pile_resistance` raised OverflowError for a huge integer and
-AttributeError for plain tuples, and returned inf for overflowing inputs) and
-nine open findings. The other geotechnical modules are not covered yet.
+`pile_resistance`, and the CPT file readers `gef_cpt` and `ags4_cpt`, in
+`{PACKAGE}`. It works a single-layer and a three-layer clay pile, a clay over
+sand profile and the rigid-pile resistance components by hand, checks the
+readers' unit conversion on synthetic soundings, and sweeps Su/sigma_v' in
+clay and sigma_v' in dense sand. It records nine fixed defects (a negative
+diameter and a negative layer thickness were accepted; `tip_resistance`
+accepted a negative diameter or bearing and a NaN shaft friction;
+`pile_resistance` raised OverflowError for a huge integer and AttributeError
+for plain tuples, and returned inf for overflowing inputs; the CPT readers
+accepted a boolean cell and a boolean area ratio, raised TypeError for a text
+cell and OverflowError for a huge integer) and twelve open findings. The other
+geotechnical modules are not covered yet.
 
 Rebuild from the repository root:
 
@@ -443,7 +566,8 @@ Rebuild from the repository root:
 uv run python scripts/reports/build_geotechnical_module_report.py --output-dir {OUT}
 ```
 
-The builder uses the standard library and the public package only. It writes
+The builder uses the standard library, pandas (for the AGS4 tables) and the
+public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_geotechnical_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
