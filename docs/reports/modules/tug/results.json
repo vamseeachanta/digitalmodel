@@ -1,0 +1,73 @@
+{
+  "berthing": {
+    "adequate": true,
+    "energy_kj": 210.0,
+    "utilisation": 0.7
+  },
+  "bollard_pull": {
+    "ahead_t": 43.5,
+    "astern_t": 41.325,
+    "transverse_t": 43.5
+  },
+  "escort": {
+    "braking_t": 124.47780352,
+    "exceeds_bollard_pull": true,
+    "steering_t": 221.2938729245
+  },
+  "f1_probes": {
+    "escort_speed_nan": "refused",
+    "power_nan": "refused",
+    "power_true": "refused"
+  },
+  "inputs": {
+    "berthing": {
+      "approach_speed_m_s": 0.2,
+      "displacement_t": 10000.0,
+      "eccentricity_coefficient": 0.7,
+      "fender_rated_energy_kj": 300.0,
+      "mass_coefficient": 1.5,
+      "softness_coefficient": 1.0
+    },
+    "bollard_pull": {
+      "installed_power_kw": 3000.0,
+      "propulsion": "asd"
+    },
+    "escort": {
+      "lateral_area_m2": 100.0,
+      "speed_kn": 10.0
+    },
+    "required_bp": {
+      "beam_m": 20.0,
+      "bow_area_m2": 100.0,
+      "current_speed_m_s": 1.0,
+      "drag_coefficient": 1.0,
+      "height_coefficient": 1.0,
+      "hs_m": 2.0,
+      "reflection_coefficient": 0.5,
+      "shape_coefficient": 1.0,
+      "tug_efficiency": 0.8,
+      "wind_area_m2": 400.0,
+      "wind_speed_m_s": 20.0
+    },
+    "snapback": {
+      "elongation_at_break": 0.2,
+      "line_length_m": 100.0,
+      "line_load_t": 50.0,
+      "line_mbl_t": 100.0
+    }
+  },
+  "required_bp": {
+    "current_t": 5.226045591512,
+    "required_t": 22.17621978772,
+    "wave_drift_t": 2.5625,
+    "wind_t": 9.952430238665
+  },
+  "snapback_kj": 2451.6625,
+  "towline": {
+    "abs_factor": 2.0,
+    "dnv_2010_factor": 2.944,
+    "dnv_factor": 2.358381703125,
+    "dnv_required_mbl_t": 102.5896040859,
+    "dnv_rule": "DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020"
+  }
+}

@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7113: public API inventory of the bollard pull, towline and fendering core, a synthetic worked example checked against hand calculations, input fix F1 (bollard_pull and escort_force accepted NaN, inf and booleans), open findings F2 and F3.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

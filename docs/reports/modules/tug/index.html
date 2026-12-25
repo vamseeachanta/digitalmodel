@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tug module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Tug module analysis</h1><p>Bollard pull, escort force, required bollard pull, towline MBL, snap-back energy and berthing energy</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The bollard pull, towline and fendering functions of <code>tug</code> reproduce independent hand values for every number in this report: a 3000 kW ASD tug gives 43.500 t ahead [H1], the DNV 2020 utility factor at that pull is 2.358 and the required towline MBL 102.590 t [H4], and a 10 000 t vessel at 0.2 m/s needs 210.000 kJ of fender energy [H6]. The code review found one defect class, fixed here (F1, section 8): <code>bollard_pull</code> and <code>escort_force</code> accepted NaN, inf and booleans, so a NaN power returned a NaN pull and a NaN speed an escort force flagged as exceeding the bollard pull. Open findings F2 and F3 change no value.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7113: public API inventory of the bollard pull, towline and fendering core, a synthetic worked example checked against hand calculations, input fix F1 (bollard_pull and escort_force accepted NaN, inf and booleans), open findings F2 and F3.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>30af44842a57b7688451a34ca8f589b818a03434</code>. The package supports tug selection and towing safety: bollard pull from installed power, escort forces, the pull to hold a tow, towline MBL by class rule, snap-back energy, fender height and berthing energy. Report scope is the core in the table below; <code>stability_girting</code>, <code>jackup_wet_tow</code> and <code>emissions</code> are not exercised here and are listed in the module knowledge pack.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/tug/_inputs.py">_inputs</a></td><td><code></code></td><td>scalar check: refuses booleans, text, arrays and complex</td></tr><tr><td><a href="../../../../src/digitalmodel/tug/constants.py">constants</a></td><td><code>Propulsion [line 16]</code></td><td>bollard pull factors t/kW, fractions, densities t/m³, reflection R</td></tr><tr><td><a href="../../../../src/digitalmodel/tug/bollard_pull.py">bollard_pull</a></td><td><code>BollardPullResult [line 38]<br>EscortForceResult [line 49]<br>bollard_pull(installed_power_kw, propulsion, factor_t_per_kw) [line 58]<br>escort_force(speed_kn, lateral_area_m2, bp_ahead_t, lift_coefficient, drag_coefficient) [line 102]<br>WindPart [line 169]<br>RequiredBollardPull [line 178]<br>required_bollard_pull(wind_parts, wind_speed_m_s, current_speed_m_s, bow_area_m2, drag_coefficient, beam_m, hs_m, reflection_coefficient, tug_efficiency, gravity_m_s2) [line 188]</code></td><td>power kW → pull t; speed kn, area m² → escort force t; loads → required pull t</td></tr><tr><td><a href="../../../../src/digitalmodel/tug/towline.py">towline</a></td><td><code>TowlineLoadResult [line 73]<br>speed_amplification_factor(assist_speed_kn, reference_speed_kn, exponent, cap) [line 87]<br>towline_load(bollard_pull_t, society, dynamic_factor, selected_mbl_t) [line 131]<br>snapback_recoil_energy(line_load_t, line_length_m, line_mbl_t, elongation_at_break) [line 208]<br>PadeyeForce [line 256]<br>bridle_forces(tow_force_t, padeye_spacing_m, reach_m, rise_m) [line 265]</code></td><td>bollard pull t → class factor, required MBL t; load t, length m → recoil kJ; bridle t</td></tr><tr><td><a href="../../../../src/digitalmodel/tug/fendering.py">fendering</a></td><td><code>AssistedVessel [line 24]<br>FenderHeightResult [line 33]<br>BerthingEnergyResult [line 45]<br>optimize_fender_height(fleet, fender_face_height_m, search_step_m) [line 64]<br>berthing_energy(displacement_t, approach_speed_m_s, fender_rated_energy_kj, mass_coefficient, eccentricity_coefficient, softness_coefficient) [line 116]</code></td><td>fleet contact bands m → fender height m; displacement t, speed m/s → energy kJ</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen so every result is a short closed form.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Tug</td><td>3000 kW, ASD (factor 0.0145 t/kW, astern 0.95, transverse 1.00 from constants)</td><td>Synthetic power; module constants</td></tr><tr><td>Escort</td><td>10 kn, lateral area 100 m², C_L = 1.6, C_D = 0.9 (defaults)</td><td>Synthetic</td></tr><tr><td>Tow</td><td>wind 400 m² at C_s = C_h = 1, 20 m/s; current 1 m/s on 100 m², C_D = 1; beam 20 m, Hs 2 m, R = 0.5; efficiency 0.8</td><td>Synthetic</td></tr><tr><td>Towline</td><td>bollard pull 43.5 t; DNV 2020, DNV 2010 and ABS 2014 rules</td><td>Synthetic pull; module rule register</td></tr><tr><td>Snap-back</td><td>load 50 t, length 100 m, MBL 100 t, elongation at break 0.2</td><td>Synthetic</td></tr><tr><td>Berthing</td><td>10 000 t, 0.2 m/s, C_m = 1.5, C_e = 0.7, C_s = 1.0, fender rated 300 kJ</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[B] BP = factor × power; escort F = ½ ρ V² A C; wind F = ½ ρ_air V² Σ C_s C_h A (DNV-OS-C301, 2012, Ch. 2 Sec. 1 B101); current F = ½ ρ V² A C_D (DNV-RP-H103, 2011, 3.2.4.1); zero-speed wave drift F = ρ g B (R Hs)²/8 (DNV-RP-H103, 2011, 7.2.6.4); required pull = Σ F / efficiency; one tonne-force is 9.80665 kN. [T] Required MBL = BP × dynamic factor × K(BP), with K from the cited class rule; snap-back U = F²/(2k), k = MBL g/(L ε). [F] Berthing E = ½ M V² C_m C_e C_s; utilisation E/E_rated.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] 0.0145 × 3000 = 43.500 t; astern 0.95 × 43.5 = 41.325 t; transverse 1.00 × 43.5 = 43.500 t.</p><p>[H2] V = 10 × 0.514444 = 5.14444 m/s; q = ½ × 1025 × 5.14444² = 13 563.4 Pa; steering = q × 100 × 1.6/9806.65 = 221.294 t; braking = q × 100 × 0.9/9806.65 = 124.478 t. The steering force exceeds the 43.5 t bollard pull.</p><p>[H3] Wind = ½ × 0.00122 × 20² × 400/9.80665 = 9.952 t; current = ½ × 1.025 × 1² × 100/9.80665 = 5.226 t; drift = 1.025 × 9.80665 × 20 × 1²/8/9.80665 = 2.563 t; required = (9.952 + 5.226 + 2.563)/0.8 = 22.176 t.</p><p>[H4] T_b = 43.5 × 9.80665 = 426.589 kN, inside 200–1000 kN, so K = 2.625 − 426.589/1600 = 2.358; MBL = 43.5 × 2.358 = 102.590 t. DNV 2010: 3.64 − 0.8 × 43.5/50 = 2.944. ABS 2014: 2.000.</p><p>[H5] With g = 9806.65 N per tonne-force, U = F² L ε/(2 MBL g) = (50 g)² × 100 × 0.2/(2 × 100 g) = 250 g J = 2451.663 kJ.</p><p>[H6] E = ½ × 10⁷ × 0.2² × 1.5 × 0.7 × 1.0/1000 = 210.000 kJ; utilisation 210/300 = 0.700.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H6 at relative tolerance 1e-9, and checks that the F1 probes are refused. A negative control regenerates a consistent report with a wrong required MBL and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The F1 regressions are in <code>tests/tug/test_bollard_escort_nonfinite_7113.py</code>.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Ahead bollard pull</td><td>43.500</td><td>t</td><td>[B, H1]</td></tr><tr><td>Astern bollard pull</td><td>41.325</td><td>t</td><td>[B, H1]</td></tr><tr><td>Escort steering force at 10 kn</td><td>221.294</td><td>t</td><td>[B, H2]</td></tr><tr><td>Escort braking force at 10 kn</td><td>124.478</td><td>t</td><td>[B, H2]</td></tr><tr><td>Wind load</td><td>9.952</td><td>t</td><td>[B, H3]</td></tr><tr><td>Current load</td><td>5.226</td><td>t</td><td>[B, H3]</td></tr><tr><td>Wave drift load</td><td>2.562</td><td>t</td><td>[B, H3]</td></tr><tr><td>Required bollard pull</td><td>22.176</td><td>t</td><td>[B, H3]</td></tr><tr><td>DNV 2020 utility factor K</td><td>2.358</td><td>-</td><td>[T, H4]</td></tr><tr><td>Required towline MBL (DNV 2020)</td><td>102.590</td><td>t</td><td>[T, H4]</td></tr><tr><td>Snap-back stored energy</td><td>2451.662</td><td>kJ</td><td>[T, H5]</td></tr><tr><td>Berthing energy</td><td>210.000</td><td>kJ</td><td>[F, H6]</td></tr><tr><td>Fender utilisation</td><td>0.700</td><td>-</td><td>[F, H6]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (fixed). <code>bollard_pull</code> checked only <code>installed_power_kw &lt;= 0</code>, which is False for NaN, and never checked <code>factor_t_per_kw</code>: NaN power returned a NaN pull, inf an inf pull, <code>True</code> a pull of 0.0145 t and a factor of −0.01 a pull of −30 t. <code>escort_force</code> accepted NaN or inf speed and area and any bollard pull, and returned a NaN or inf force with <code>exceeds_bollard_pull = True</code>. Both now pass every numeric input through the shared <code>_finite</code> check and refuse a non-positive factor and a negative bollard pull.</p><p>F2 (open, not changed). The bollard-pull factors, astern and transverse fractions in <code>constants.py</code> are described as typical industry values with no source edition or table; the bollard pull of H1 is therefore an estimate whose basis is not established. A cited source or a measured bollard-pull certificate should replace them before a design use.</p><p>F3 (open, not changed). <code>snapback_recoil_energy</code> tests <code>math.isfinite</code> only, so <code>True</code> is read as 1 t; the rest of the package refuses booleans through <code>_number</code>.</p><p>NOT_EVALUATED: the class-rule factors against the publisher copies (the module's rule register cites rule, edition and clause); escort lift and drag coefficients against model tests; the girting, wet-tow and emissions modules; physical validation against measured tug performance.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 should be resolved by citing a source for each factor. F3 should be fixed with the shared <code>_number</code> check and a regression test.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[B] <a href="../../../../src/digitalmodel/tug/bollard_pull.py">src/digitalmodel/tug/bollard_pull.py</a> and <a href="../../../../src/digitalmodel/tug/constants.py">src/digitalmodel/tug/constants.py</a>: DNV-OS-C301 (2012) Ch. 2 Sec. 1 B101; DNV-RP-H103 (April 2011) 3.2.4.1, 7.2.6.3–7.2.6.4, Table 7-1.</li><li>[T] <a href="../../../../src/digitalmodel/tug/towline.py">src/digitalmodel/tug/towline.py</a>: DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3] (July 2020); DNV ship rules Pt.5 Ch.7 Sec.2 D104 Table D1 (January 2010); ABS Rules for Steel Vessels Under 90 m (2014) 5-11-1/9.3.</li><li>[F] <a href="../../../../src/digitalmodel/tug/fendering.py">src/digitalmodel/tug/fendering.py</a>: berthing energy and fender height.</li><li>[I] <a href="../../../../src/digitalmodel/tug/_inputs.py">src/digitalmodel/tug/_inputs.py</a>: shared scalar input check.</li><li>[Q] <a href="../../../../tests/reporting/test_tug_module_report.py">tests/reporting/test_tug_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H6]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/tug/__init__.py">src/digitalmodel/tug/__init__.py</a>; SHA-256: <code>3b2aa4174566856786c17af199714bbe5290b781d28c8fa249a8b63215f02f68</code></li><li><a href="../../../../src/digitalmodel/tug/_inputs.py">src/digitalmodel/tug/_inputs.py</a>; SHA-256: <code>2ec95422d302a5c2c3696f10a0594c504a96b2cd2c6818fd190be0d35ea411e4</code></li><li><a href="../../../../src/digitalmodel/tug/constants.py">src/digitalmodel/tug/constants.py</a>; SHA-256: <code>2de046d01fdba38f5b40f2d325a03da171327f6891105b05e461c168f649655e</code></li><li><a href="../../../../src/digitalmodel/tug/bollard_pull.py">src/digitalmodel/tug/bollard_pull.py</a>; SHA-256: <code>a8c36338fdcef4916ad397c634027ed7b0ae3492b05838e8c41bc82697c993c3</code></li><li><a href="../../../../src/digitalmodel/tug/towline.py">src/digitalmodel/tug/towline.py</a>; SHA-256: <code>536222b7330157764acfd55e037498daf2df21b0c72ec4f0f00104faa7785365</code></li><li><a href="../../../../src/digitalmodel/tug/fendering.py">src/digitalmodel/tug/fendering.py</a>; SHA-256: <code>00996a64920ee04cbcff740bbd4f921f35a57a1f0b3ab8623d374a39fd70757d</code></li><li><a href="../../../../tests/reporting/test_tug_module_report.py">tests/reporting/test_tug_module_report.py</a>; SHA-256: <code>d4b3582d17539d390f2dd22d0021ea8985db5f61fd30c17eb61c7ac8616cb305</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;berthing&quot;: {
+    &quot;adequate&quot;: true,
+    &quot;energy_kj&quot;: 210.0,
+    &quot;utilisation&quot;: 0.7
+  },
+  &quot;bollard_pull&quot;: {
+    &quot;ahead_t&quot;: 43.5,
+    &quot;astern_t&quot;: 41.325,
+    &quot;transverse_t&quot;: 43.5
+  },
+  &quot;escort&quot;: {
+    &quot;braking_t&quot;: 124.47780352,
+    &quot;exceeds_bollard_pull&quot;: true,
+    &quot;steering_t&quot;: 221.2938729245
+  },
+  &quot;f1_probes&quot;: {
+    &quot;escort_speed_nan&quot;: &quot;refused&quot;,
+    &quot;power_nan&quot;: &quot;refused&quot;,
+    &quot;power_true&quot;: &quot;refused&quot;
+  },
+  &quot;inputs&quot;: {
+    &quot;berthing&quot;: {
+      &quot;approach_speed_m_s&quot;: 0.2,
+      &quot;displacement_t&quot;: 10000.0,
+      &quot;eccentricity_coefficient&quot;: 0.7,
+      &quot;fender_rated_energy_kj&quot;: 300.0,
+      &quot;mass_coefficient&quot;: 1.5,
+      &quot;softness_coefficient&quot;: 1.0
+    },
+    &quot;bollard_pull&quot;: {
+      &quot;installed_power_kw&quot;: 3000.0,
+      &quot;propulsion&quot;: &quot;asd&quot;
+    },
+    &quot;escort&quot;: {
+      &quot;lateral_area_m2&quot;: 100.0,
+      &quot;speed_kn&quot;: 10.0
+    },
+    &quot;required_bp&quot;: {
+      &quot;beam_m&quot;: 20.0,
+      &quot;bow_area_m2&quot;: 100.0,
+      &quot;current_speed_m_s&quot;: 1.0,
+      &quot;drag_coefficient&quot;: 1.0,
+      &quot;height_coefficient&quot;: 1.0,
+      &quot;hs_m&quot;: 2.0,
+      &quot;reflection_coefficient&quot;: 0.5,
+      &quot;shape_coefficient&quot;: 1.0,
+      &quot;tug_efficiency&quot;: 0.8,
+      &quot;wind_area_m2&quot;: 400.0,
+      &quot;wind_speed_m_s&quot;: 20.0
+    },
+    &quot;snapback&quot;: {
+      &quot;elongation_at_break&quot;: 0.2,
+      &quot;line_length_m&quot;: 100.0,
+      &quot;line_load_t&quot;: 50.0,
+      &quot;line_mbl_t&quot;: 100.0
+    }
+  },
+  &quot;required_bp&quot;: {
+    &quot;current_t&quot;: 5.226045591512,
+    &quot;required_t&quot;: 22.17621978772,
+    &quot;wave_drift_t&quot;: 2.5625,
+    &quot;wind_t&quot;: 9.952430238665
+  },
+  &quot;snapback_kj&quot;: 2451.6625,
+  &quot;towline&quot;: {
+    &quot;abs_factor&quot;: 2.0,
+    &quot;dnv_2010_factor&quot;: 2.944,
+    &quot;dnv_factor&quot;: 2.358381703125,
+    &quot;dnv_required_mbl_t&quot;: 102.5896040859,
+    &quot;dnv_rule&quot;: &quot;DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020&quot;
+  }
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7113: public API inventory of the bollard pull, towline and fendering core, a synthetic worked example checked against hand calculations, input fix F1 (bollard_pull and escort_force accepted NaN, inf and booleans), open findings F2 and F3.&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "berthing": {
+    "adequate": true,
+    "energy_kj": 210.0,
+    "utilisation": 0.7
+  },
+  "bollard_pull": {
+    "ahead_t": 43.5,
+    "astern_t": 41.325,
+    "transverse_t": 43.5
+  },
+  "escort": {
+    "braking_t": 124.47780352,
+    "exceeds_bollard_pull": true,
+    "steering_t": 221.2938729245
+  },
+  "f1_probes": {
+    "escort_speed_nan": "refused",
+    "power_nan": "refused",
+    "power_true": "refused"
+  },
+  "inputs": {
+    "berthing": {
+      "approach_speed_m_s": 0.2,
+      "displacement_t": 10000.0,
+      "eccentricity_coefficient": 0.7,
+      "fender_rated_energy_kj": 300.0,
+      "mass_coefficient": 1.5,
+      "softness_coefficient": 1.0
+    },
+    "bollard_pull": {
+      "installed_power_kw": 3000.0,
+      "propulsion": "asd"
+    },
+    "escort": {
+      "lateral_area_m2": 100.0,
+      "speed_kn": 10.0
+    },
+    "required_bp": {
+      "beam_m": 20.0,
+      "bow_area_m2": 100.0,
+      "current_speed_m_s": 1.0,
+      "drag_coefficient": 1.0,
+      "height_coefficient": 1.0,
+      "hs_m": 2.0,
+      "reflection_coefficient": 0.5,
+      "shape_coefficient": 1.0,
+      "tug_efficiency": 0.8,
+      "wind_area_m2": 400.0,
+      "wind_speed_m_s": 20.0
+    },
+    "snapback": {
+      "elongation_at_break": 0.2,
+      "line_length_m": 100.0,
+      "line_load_t": 50.0,
+      "line_mbl_t": 100.0
+    }
+  },
+  "required_bp": {
+    "current_t": 5.226045591512,
+    "required_t": 22.17621978772,
+    "wave_drift_t": 2.5625,
+    "wind_t": 9.952430238665
+  },
+  "snapback_kj": 2451.6625,
+  "towline": {
+    "abs_factor": 2.0,
+    "dnv_2010_factor": 2.944,
+    "dnv_factor": 2.358381703125,
+    "dnv_required_mbl_t": 102.5896040859,
+    "dnv_rule": "DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020"
+  }
+}
+</script>
+</main></body></html>

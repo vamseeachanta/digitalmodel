@@ -1,0 +1,1 @@
+- `tug`: module report with a worked example of bollard pull, escort force, required bollard pull, towline MBL, snap-back and berthing energy; `bollard_pull` and `escort_force` refuse NaN, inf and booleans (#7113).
