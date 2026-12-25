@@ -1,0 +1,1 @@
+- `tests/contracts/mcp_ported_functions.yaml` pins `hole_stress_concentration`, the engine of the Deckhand tool of the same name: parameter names and the Inglis golden case, peak 500 MPa for a/b = 2 at 100 MPa (aceengineer-website#550).

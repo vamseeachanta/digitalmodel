@@ -224,6 +224,11 @@ def _drift_to_hazard(fn):
     return fn(flow, wave_east_m_s=0.2, wave_north_m_s=0, hazard_distance_m=1800)
 
 
+def _hole_stress_concentration(fn):
+    # Ellipse a/b = 2, load normal to the a-axis: Kt = 1 + 2a/b = 5 (Inglis 1913).
+    return fn("ellipse", 20.0, 10.0, 90.0, 100.0)
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
