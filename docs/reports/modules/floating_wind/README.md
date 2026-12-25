@@ -19,7 +19,10 @@ correlations, checked against independent implementations, and two more
 fixed defects (F20, F21). The `tradespace_economics` LCOE per variant,
 worked by hand, and two more fixed defects (F22, F23) are in revision I.
 Revision J adds the `economics_report` data sheet, each cell checked
-against its closed form, and one more fixed defect (F24).
+against its closed form, and one more fixed defect (F24). Revision K adds
+the `economics_workflow` router summary, checked against the same closed
+forms, and two more fixed defects (F25, F26). Revision L adds an optional
+centre column to the semi-submersible, worked by hand (F14, centre column).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

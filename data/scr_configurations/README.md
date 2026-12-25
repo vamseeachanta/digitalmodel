@@ -38,6 +38,24 @@ stress-joint row's End A is fixed in bending (`Infinity`) and has no table.
 The loader refuses a `tapered_stress_joint` row without `stress_joint`, a
 `stress_joint` on any other row, and a profile that does not start at 0, end at
 the section length and the riser pipe OD, or keep its OD above the bore.
+The two flex-joint rows also carry `flex_joint_section`, the first section
+of the line at End A (line type `Flexjoint` in `07_lines.yml` and
+`05_line_types.yml`): 2.743 m long (9 ft), target segments 0.549 m (1.8 ft,
+semisubmersible) and 0.305 m (1 ft, spar), the riser pipe OD and the
+180.975 mm riser pipe bore, and no coating. The loader refuses a `flex_joint`
+row without `flex_joint_section`, the field on any other row, a bore at or
+above the OD, an OD other than the riser pipe OD, and a section as long as the
+line.
+Every row also carries `flowline_section`, the last run of `Flowline`
+sections at End B (`07_lines.yml` and `05_line_types.yml`), lengths summed:
+426.720 m (600 ft + 800 ft, semisubmersible lines) and 612.648 m (410 ft +
+1600 ft, spar), the riser pipe OD, the `flowline_id_m` bore, and the riser
+pipe's coating (0.006 m, 57.6 lb/ft3 = 922.663 kg/m3). The loader refuses a
+row without it, an OD other than the riser pipe OD, a bore other than
+`flowline_id_m`, and a flowline that leaves no riser pipe after the End A
+section. The source's target segment lengths along the flowline run (80 ft
+on both semisubmersible lines; 40 ft then 80 ft on the spar line) are not held;
+the modular writer uses the caller's segment length.
 
 Not established: published field SCR configurations, TLP and FPSO hosts, site
 touchdown soil, and cited ranges for parametric studies. Study axes passed to

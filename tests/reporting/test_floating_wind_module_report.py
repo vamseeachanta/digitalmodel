@@ -483,3 +483,43 @@ def test_report_records_revision_j():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F24, fixed (revision J).</b>", "Table 5f.", "[H17]", "<td>J</td>"):
         assert marker in text
+
+
+def assert_revision_k(data):
+    """Revision K, economics_workflow: the router summary from closed forms, F25 and F26."""
+    ew = data["economics_workflow"]
+    energy = 350_400.0 * (1.0 - 1.05 ** -20) / 0.05
+    q = 1.02 / 1.05
+    capex, opex, decomex = 400.0e6, 10.0e6 / 1.05 * (1.0 - q ** 20) / (1.0 - q), 20.0e6 / 1.05 ** 20
+    lcoe = ew["summary"]["lcoe"]
+    assert ew["summary"]["farm_capacity_mw"] == 100.0
+    assert lcoe["capex_per_mwh"] == pytest.approx(capex / energy, abs=5e-4)
+    assert lcoe["opex_per_mwh"] == pytest.approx(opex / energy, abs=5e-4)
+    assert lcoe["decomex_per_mwh"] == pytest.approx(decomex / energy, abs=5e-4)
+    assert lcoe["lcoe_usd_per_mwh"] == pytest.approx((capex + opex + decomex) / energy, abs=5e-4)
+    assert ew["f25_unknown_key"].startswith("ValueError: floating_wind_economics: unknown key(s) ['reliablity']")
+    assert ew["f26_empty_reliability"].startswith("ValidationError:")
+    assert "failure_rate_reduction" in ew["f26_empty_reliability"]
+    assert ew["f26_sensitivities_mapping"].startswith("ValueError: floating_wind_economics: sensitivities must be a list")
+
+
+def test_committed_revision_k_matches_hand_values():
+    assert_revision_k(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_k():
+    assert_revision_k(builder().calculate())
+
+
+def test_wrong_revision_k_value_fails_oracle():
+    data = builder().calculate()
+    data["economics_workflow"]["summary"]["lcoe"]["opex_per_mwh"] = 33.7
+    with pytest.raises(AssertionError):
+        assert_revision_k(data)
+
+
+def test_report_records_revision_k():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F25, fixed (revision K).</b>", "<b>F26, fixed (revision K).</b>",
+                   "Table 5g.", "[H18]", "<td>K</td>"):
+        assert marker in text
