@@ -5,10 +5,12 @@ t <= 15 mm: welded +-0.75 mm, seamless +-12.5 % t;
 15 < t < 20 mm: welded +-1.0 mm, seamless +-12.5 % t;
 t <= 20 mm: welded +1.5 / -1.0 mm, seamless +-10 % t but max. +-3 mm.
 
-The third row is printed t <= 20 mm (all three official prints: 2000-01, 2003-10 and
-2005-10), which overlaps the two rows above and covers no wall above 20 mm. Reading it
-as t >= 20 mm is an inference; DNV prints no row for walls above 20 mm (register
-PIPE-093/096/097). The helper therefore
+The third row is printed t <= 20 mm (all four official prints: 2000-01, 2002-04, 2003-10
+and 2005-10), which overlaps the two rows above, so Table 6-14 prints no row for walls
+above 20 mm. Companion Table 6-15 (enhanced dimensional requirements, p. 64 of the
+2005-10 print) uses the same three wall rows and prints the third as t >= 20 mm in all
+four prints. That supports the t >= 20 mm reading of Table 6-14, but Table 6-14 does
+not print it (register PIPE-093/096/097). The helper therefore
 refuses t > 20 mm unless the caller passes assume_thick_row=True. At t = 20 mm the
 third row is the only printed row that applies, so no flag is needed there.
 The helper returns the negative tolerance as a fraction of t, the form
@@ -188,8 +190,13 @@ def test_public_text_claims_no_register_status():
         wall_tolerance_os_f101_2005(0.025, S)
     for text in (doc, str(err.value)):
         assert "unresolved" not in text
-        assert "DNV prints no row for walls above 20 mm" in text
-    assert "all three official prints" in doc
+        # Review round 3, point 1: Table 6-15 does print t >= 20 mm, so the claim names Table 6-14.
+        assert "DNV prints no row" not in text
+        assert "Table 6-14 prints no row for walls above 20 mm" in text
+        assert "Table 6-15" in text and "t >= 20 mm" in text
+    # Review round 3, point 1: rules.dnv.com serves four prints, 2002-04 included.
+    assert "all four official prints" in doc and "2002-04" in doc
+    assert "three official prints" not in doc
 
 
 @pytest.mark.parametrize("t_m, shown", [(0.0200000000006, "20.0000000006"), (0.0200000001, "20.0000001")])
