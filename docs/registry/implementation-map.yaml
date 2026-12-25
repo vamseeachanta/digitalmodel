@@ -27718,26 +27718,26 @@ families:
     method_note: docs/registry/implementation-map-families.md
     basis: Issue 6725 covers bounded table loading, unit-aware catalogue extraction, cited factor lookup and wiki-side criteria lookup for the riser database.
   limitations:
-  - Lookups validate citation metadata, not clause text or factor values against the licensed standards. The generator runs outside the package. Physical input domains and consuming-model checks are not established.
+  - Lookups validate citation metadata, not clause text or factor values against the licensed standards. The generator runs outside the package. Loaded numeric columns are checked for sign, whole counts and the flex-joint angle limit only; the drill-floor elevation datum and sign and consuming-model checks are not established.
   identical_groups: []
   implementations:
   - path: src/digitalmodel/riser_database/loader.py
     symbol: _load_table
-    line: 263
+    line: 321
     kind: function
-    what: Checks the manifest SHA-256, exact column order, non-ragged rows, finite plain-decimal optional floats, unique keys and the manifest row count of one bounded CSV table.
+    what: Checks the manifest SHA-256, exact column order, non-ragged rows, finite plain-decimal optional floats, each numeric column's unit-tagged domain, unique keys and the manifest row count of one bounded CSV table.
     relation: independent
     module: riser_database/loader.py
-    file_sha256: 093a853c541a250b58650eb6569079ae74797d15e89771a76c099536b675e442
-    body_sha256: 63987787263cdb10358424ebeea6a5949740b63c3fe54feb52c6761025f8a917
+    file_sha256: bac631384160def4090cf440d5e95adc9f82f8fcee8be230acd1a4a3d137561a
+    body_sha256: c10284137692e68af754963860a975c35e529ad956116645c715aeddd720ee85
   - path: src/digitalmodel/riser_database/loader.py
     symbol: RiserDatabase.load
-    line: 324
+    line: 383
     kind: function
     what: Reads the bounded manifest, refuses repeated keys, requires its exact table set and a whole positive row count per table, and loads each table.
     relation: delegate
     module: riser_database/loader.py
-    file_sha256: 093a853c541a250b58650eb6569079ae74797d15e89771a76c099536b675e442
+    file_sha256: bac631384160def4090cf440d5e95adc9f82f8fcee8be230acd1a4a3d137561a
     body_sha256: aeecc0d854b76b9e2ec71661254ec5a664c53731a81e2e99572a19e29240f57c
     delegates_to:
     - path: src/digitalmodel/riser_database/loader.py
