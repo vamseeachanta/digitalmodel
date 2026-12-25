@@ -1,0 +1,1 @@
+- Fix P&A plug placement after #6949: inclusive depth limits hold within float round-off (also in the permanent-barrier screen), a rule that cannot be met below MD 0 raises ValueError, and NumPy timedelta barrier counts are refused (#3831).

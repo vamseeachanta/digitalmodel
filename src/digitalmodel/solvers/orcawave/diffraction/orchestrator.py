@@ -19,6 +19,7 @@ from typing import Dict, List, Optional, Any
 import time
 from string import Template
 
+from digitalmodel.ansys.runner import license_failure_excerpt
 from digitalmodel.common.yaml_dump import NoAliasDumper
 
 # Add parent directory to path
@@ -69,6 +70,9 @@ class OrcaWaveOrchestrator:
             'results_converted': False,
             'quality_checked': False
         }
+        # #7050 (C3): "license", "solver_error" or "invocation" after a
+        # failed phase 2; None otherwise.
+        self.failure_kind: Optional[str] = None
     
     def _create_vessel_config(self, vessel_name: str) -> Path:
         """Create vessel-specific configuration from template"""
@@ -215,6 +219,7 @@ class OrcaWaveOrchestrator:
         logger.info("PHASE 2: OrcaWave Execution")
         logger.info("=" * 60)
         
+        self.failure_kind = None
         if self.dry_run:
             logger.info("DRY RUN: Skipping actual OrcaWave execution")
             self.workflow_state['orcawave_executed'] = True
@@ -239,7 +244,26 @@ class OrcaWaveOrchestrator:
                 shell=True
             )
             
+            # #7050: a licence denial is its own failure kind and outranks
+            # the exit code, so a denial reported with exit code 0 still
+            # fails closed. Output that is not text cannot be scanned and
+            # also fails closed.
+            licence_error = None
+            for where, text in (("stdout", result.stdout), ("stderr", result.stderr)):
+                if text is not None and not isinstance(text, str):
+                    self.failure_kind = "invocation"
+                    logger.error(f"OrcaWave {where} is not text; run not accepted")
+                    return False
+                excerpt = license_failure_excerpt(text or "")
+                if excerpt is not None:
+                    licence_error = f"OrcaWave {where} reported a licence failure: {excerpt!r}"
+                    break
+            if licence_error is not None:
+                self.failure_kind = "license"
+                logger.error(licence_error)
+                return False
             if result.returncode != 0:
+                self.failure_kind = "solver_error"
                 logger.error(f"OrcaWave execution failed: {result.stderr}")
                 return False
             
@@ -248,6 +272,7 @@ class OrcaWaveOrchestrator:
             return True
             
         except Exception as e:
+            self.failure_kind = "invocation"
             logger.error(f"Failed to execute OrcaWave: {e}")
             return False
     
@@ -635,6 +660,7 @@ Configuration: {self.config_path.name}
             'timestamp': datetime.now().isoformat(),
             'error': error_msg,
             'workflow_state': self.workflow_state,
+            'failure_kind': self.failure_kind,
             'config': str(self.config_path),
             'vessel': self.vessel_name
         }
