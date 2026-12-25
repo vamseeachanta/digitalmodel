@@ -370,6 +370,21 @@ def embedded_json(value):
     ).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
+def _round_floats(value, places=12):
+    """Round NumPy-derived floats so the committed results rebuild on every runner.
+
+    A least-squares fit or a NumPy sin/cos differs in its last bits between NumPy
+    builds and CPUs (a fitted bias of 4.95e-16 against 0 on another runner).
+    """
+    if isinstance(value, float):
+        return round(value, places) + 0.0
+    if isinstance(value, dict):
+        return {k: _round_floats(v, places) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_round_floats(v, places) for v in value]
+    return value
+
+
 def _refusal(call):
     try:
         call()
@@ -484,11 +499,11 @@ def calculate_response_correction():
     up = models("up")
     fit = {j: {"scale": getattr(up, j).scale, "bias": getattr(up, j).bias, "status": getattr(up, j).status}
            for j in ("upper", "lower")}
-    return {"inputs": d, "fit_up": fit, "up": case(up), "down": case(models("down")),
+    return _round_floats({"inputs": d, "fit_up": fit, "up": case(up), "down": case(models("down")),
             "seven_pairs": case(models("up", n=7)), "out_of_domain": case(up, d["out_of_domain_upper_deg"]),
             "f20_minus_one_deg": rc.flexjoint_utilisation(-1.0, crit),
             "f21_zero_limit": _refusal(lambda: rc.flexjoint_utilisation(1.0, crit, fj_max_limit_deg=0.0)),
-            "f21_nan_limit": _refusal(lambda: rc.flexjoint_utilisation(1.0, crit, fj_max_limit_deg=math.nan))}
+            "f21_nan_limit": _refusal(lambda: rc.flexjoint_utilisation(1.0, crit, fj_max_limit_deg=math.nan))})
 
 
 COND = {"shear_n": 100.0e3, "stand_off_m": 5.0, "soil_modulus_n_per_m2": 4.0e5, "ei_nm2": 1.0e9,

@@ -93,23 +93,23 @@
   },
   "correction": {
     "down": {
-      "corrected_deg": 1.2000000000000008,
-      "decision_deg": 1.5000000000000002,
-      "raw_deg": 1.5000000000000002,
+      "corrected_deg": 1.2,
+      "decision_deg": 1.5,
+      "raw_deg": 1.5,
       "status": "active",
-      "utilisation": 0.7500000000000001
+      "utilisation": 0.75
     },
     "f20_minus_one_deg": 0.5,
     "f21_nan_limit": "ValueError: fj_max_limit_deg must be finite, got nan",
     "f21_zero_limit": "ValueError: fj_max_limit_deg must be finite and positive, got 0.0",
     "fit_up": {
       "lower": {
-        "bias": 4.950088270260303e-16,
-        "scale": 0.8000000000000002,
+        "bias": 0.0,
+        "scale": 0.8,
         "status": "active"
       },
       "upper": {
-        "bias": 0.10000000000000034,
+        "bias": 0.1,
         "scale": 1.2,
         "status": "active"
       }
@@ -161,18 +161,18 @@
       "utilisation": 1.25
     },
     "seven_pairs": {
-      "corrected_deg": 1.5000000000000002,
-      "decision_deg": 1.5000000000000002,
-      "raw_deg": 1.5000000000000002,
+      "corrected_deg": 1.5,
+      "decision_deg": 1.5,
+      "raw_deg": 1.5,
       "status": "escalate",
-      "utilisation": 0.7500000000000001
+      "utilisation": 0.75
     },
     "up": {
-      "corrected_deg": 1.9000000000000006,
-      "decision_deg": 1.9000000000000006,
-      "raw_deg": 1.5000000000000002,
+      "corrected_deg": 1.9,
+      "decision_deg": 1.9,
+      "raw_deg": 1.5,
       "status": "active",
-      "utilisation": 0.9500000000000003
+      "utilisation": 0.95
     }
   },
   "damping": {
