@@ -711,8 +711,8 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "regions"
-    # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02 and Exmouth.
-    assert row["count"] == len(regions) == 7
+    # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02, Exmouth and Cape Naturaliste 02 (#7617).
+    assert row["count"] == len(regions) == 8
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
@@ -736,6 +736,36 @@ def test_regional_metocean_region_without_citation_id_stops_generation(builder, 
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="has no citation_id"):
         builder.build_register(inputs)
+# #7296: the umbilical line types and configurations are two register rows; each citation_id resolves.
+@pytest.mark.parametrize("selector, unit, count", [("line_types", "umbilical line types", 6),
+                                                    ("configurations", "umbilical configurations", 7)])
+def test_umbilical_catalogue_is_registered_with_resolved_citations(builder, selector, unit, count):
+    path = "data/umbilicals/data.json"
+    entries = json.loads((ROOT / path).read_text(encoding="utf-8"))[selector]
+    citations = yaml.safe_load((ROOT / "data/umbilicals/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" for r in entries)
+    assert {r["citation_id"] for r in entries} <= set(citations)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path and r["selector"] == selector]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Umbilicals and dynamic power cables"
+    # Orcina A02, A03, A04 and C03 examples: 6 line types; 7 configurations.
+    assert row["count"] == len(entries) == count
+    assert row["unit"] == unit
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+@pytest.mark.parametrize("selector", ["line_types", "configurations"])
+def test_umbilical_unresolved_citation_id_stops_generation(builder, inputs, selector):
+    path = inputs / "data/umbilicals/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data[selector][0]["citation_id"] = "missing-citation"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-citation"):
+        builder.build_register(inputs)
+
+
 # #7305: the subsea lift-structure catalogue is a register row; each citation_id resolves in sources.yml.
 def test_subsea_lift_structures_are_registered_with_resolved_citations(builder):
     path = "data/subsea_lift_structures/data.json"
