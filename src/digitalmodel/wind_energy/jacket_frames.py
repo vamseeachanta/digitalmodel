@@ -20,7 +20,8 @@ headings into solver-neutral case specs; the sea states are caller inputs.
 
 ``parse_hydrodyn_members`` reads the HydroDyn file of the same model: the
 simple (model 1) cylindrical-member coefficients, the axial coefficient sets
-(Cd, Ca, Cp), each member's coefficient model, the flooded-member groups and
+(Cd, Ca, Cp; the AxFDMod, AxVnCOff and AxFDLoFSc switch columns are not
+stored), each member's coefficient model, the flooded-member groups and
 the marine-growth depth table. Depth-based and member-based coefficient
 tables (MCoefMod 2 and 3) are refused, not read. A row's optional
 ``hydrodynamics`` block holds these values with its own citation; the loader
