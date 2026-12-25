@@ -1,0 +1,245 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Build the hydrodynamics/hull_library module report (#3317) from committed code.
+
+Both --scratch (outside the checkout) and --output-dir must be explicit.
+Only public package functions run on synthetic inputs; no diffraction solver is run.
+"""
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import module_report_kit as kit  # noqa: E402
+
+PACKAGE = "src/digitalmodel/hydrodynamics/hull_library"
+SPEC = kit.ReportSpec(
+    slug="hull_library",
+    title="Hull library module analysis",
+    subtitle="Hull form lookup, panel mesh scaling, RAO database queries and RAO-based motion screening",
+    package=PACKAGE,
+    reviewed_revision="9f86486ee59d69479b2df29ca12a38bc20cc8fac",
+    builder="scripts/reports/build_hull_library_module_report.py",
+    report_test="tests/reporting/test_hull_library_module_report.py",
+    sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "lookup", "mesh_scaler", "rao_database", "catalog")]
+            + [f"{PACKAGE}/docs/agent-pack.md", f"{PACKAGE}/docs/worked-panel-scaling.md"],
+    changes=[{"revision": "A", "date": "2026-12-24", "change":
+              "Initial module report for #3317: API inventory of the lookup, mesh-scaler, RAO-database "
+              "and catalog motion modules; lookup scores, box-mesh scaling, inclusive RAO queries and "
+              "spectral heave, pitch and point-acceleration values checked by hand; findings F1 to F3 "
+              "filed as #6746, #6747 and #6748; no code changed."},
+             {"revision": "B", "date": "2026-12-24", "change":
+              "Reviewed revision moved to main 9f86486ee: F1 (#6746) fixed by #6847 (waterline_z added, "
+              "draft datum and -1e-6 normal tolerance documented) and F3 (#6748) fixed by #6848 "
+              "(refusal documented); waterline_z = 5 m case pinned; H1 refusal distance and score "
+              "corrected to 3.448712 and 0.031787; F2 (#6747) remains open."}],
+    readme_intro=("inventories the public lookup, mesh-scaling, RAO-database and\n"
+                  "motion-screening API of `src/digitalmodel/hydrodynamics/hull_library`, checks\n"
+                  "them against hand calculations on synthetic inputs and records finding F2\n"
+                  "(#6747, open) and findings F1 and F3 (#6746, #6748), fixed on main by #6847\n"
+                  "and #6848. Diffraction results, mesh convergence and physical validation are\n"
+                  "`NOT_EVALUATED`."),
+)
+INPUTS = {
+    "lookup_target_m": {"loa": 260.0, "beam": 44.0, "draft": 13.0, "displacement_t": 100000.0},
+    "lookup_refused_m": {"loa": 1000.0, "beam": 44.0, "draft": 13.0},
+    "box_source_m": {"length": 100.0, "beam": 20.0, "draft": 5.0},
+    "box_target_m": {"length": 150.0, "beam": 25.0, "draft": 7.0},
+    "uniform_factor": 2.0,
+    "keel_at_zero_waterline_z_m": 5.0,
+    "rao_query": {"stored_length_scale": [1.0, 1.5, 2.0], "range": [1.0, 1.5]},
+    "sea_state": {"hs_m": 4.0, "tp_s": 10.0, "gamma": 3.3, "heading_deg": 0.0},
+    "rao": {"freq_rad_s": [0.01, 10.0, 1000], "headings_deg": [0.0, 90.0, 180.0],
+            "heave_m_per_m": 1.0, "pitch_rad_per_m": 0.01, "pitch_deg_per_m": 0.5729577951308232,
+            "point_minus_cog_m": [30.0, 0.0, 0.0]},
+}
+
+
+def _box(length, beam, draft, z_top=0.0):
+    """Closed box below z_top with outward normals: bottom, two sides, two ends."""
+    import numpy as np
+    from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import PanelMesh
+
+    xs, ys, zs = (0.0, length), (-beam / 2, beam / 2), (z_top - draft, z_top)
+    vertices = np.array([[x, y, z] for x in xs for y in ys for z in zs], float)
+
+    def v(i, j, k):
+        return i * 4 + j * 2 + k
+
+    panels = np.array([
+        [v(0, 0, 0), v(0, 1, 0), v(1, 1, 0), v(1, 0, 0)],
+        [v(0, 0, 0), v(1, 0, 0), v(1, 0, 1), v(0, 0, 1)],
+        [v(0, 1, 0), v(0, 1, 1), v(1, 1, 1), v(1, 1, 0)],
+        [v(0, 0, 0), v(0, 0, 1), v(0, 1, 1), v(0, 1, 0)],
+        [v(1, 0, 0), v(1, 1, 0), v(1, 1, 1), v(1, 0, 1)],
+    ])
+    return PanelMesh(vertices=vertices, panels=panels, name="box")
+
+
+def calculate(scratch):
+    """Run the public functions on the synthetic inputs."""
+    kit.check_scratch(scratch)
+    import numpy as np
+    from digitalmodel.hydrodynamics.hull_library import (
+        HullCatalog, HullLookup, HullLookupTarget, HullProfile, HullStation, HullType,
+        RAODatabase, RAODatabaseEntry, ScaleDimensions, SeaStateDefinition, get_hull_form,
+        scale_mesh_to_target, scale_mesh_uniform, validate_scaled_mesh,
+    )
+    from digitalmodel.hydrodynamics.hull_library.lookup import _BUILTIN_HULLS
+    from digitalmodel.hydrodynamics.models import RAOData
+
+    t = INPUTS["lookup_target_m"]
+    matches = HullLookup().find_closest(
+        HullLookupTarget(t["loa"], t["beam"], t["draft"], displacement_t=t["displacement_t"]), n=3)
+    r = INPUTS["lookup_refused_m"]
+    try:
+        get_hull_form({"loa_m": r["loa"], "beam_m": r["beam"], "draft_m": r["draft"]})
+        refused = "returned"
+    except ValueError as exc:
+        refused = str(exc)
+
+    s, g = INPUTS["box_source_m"], INPUTS["box_target_m"]
+    box = _box(s["length"], s["beam"], s["draft"])
+    scaled = scale_mesh_to_target(box, ScaleDimensions(s["length"], s["beam"], s["draft"]),
+                                  ScaleDimensions(g["length"], g["beam"], g["draft"]))
+    uniform = scale_mesh_uniform(box, INPUTS["uniform_factor"])
+    keel_at_zero = validate_scaled_mesh(_box(s["length"], s["beam"], s["draft"], z_top=s["draft"]),
+                                        ScaleDimensions(s["length"], s["beam"], s["draft"]))
+    keel_at_zero_wl = validate_scaled_mesh(_box(s["length"], s["beam"], s["draft"], z_top=s["draft"]),
+                                           ScaleDimensions(s["length"], s["beam"], s["draft"]),
+                                           waterline_z=INPUTS["keel_at_zero_waterline_z_m"])
+
+    q = INPUTS["rao_query"]
+    rr = INPUTS["rao"]
+    freqs = np.linspace(*rr["freq_rad_s"][:2], int(rr["freq_rad_s"][2]))
+    heads = np.array(rr["headings_deg"])
+
+    def rao(heave=0.0, pitch=0.0, unit=None):
+        amp = np.zeros((freqs.size, heads.size, 6))
+        amp[:, :, 2], amp[:, :, 4] = heave, pitch
+        data = RAOData(frequencies=freqs, directions=heads, amplitudes=amp, phases=np.zeros_like(amp))
+        if unit:
+            data.rotation_unit = unit
+        return data
+
+    db = RAODatabase()
+    for i, value in enumerate(q["stored_length_scale"]):
+        db.store(RAODatabaseEntry(variation_id=f"v{i}", hull_params={"length_scale": value}, rao_data=rao()))
+    hits = sorted(e.variation_id for e in db.query({"length_scale": tuple(q["range"])}))
+
+    stations = [HullStation(x_position=x, waterline_offsets=[(0.0, 10.0), (10.0, 10.0)]) for x in (0.0, 100.0)]
+    catalog = HullCatalog()
+    catalog.register_hull(HullProfile(name="box", hull_type=HullType.BARGE, stations=stations, length_bp=100.0,
+                                      beam=20.0, draft=5.0, depth=10.0, source="synthetic"))
+    ss_in = INPUTS["sea_state"]
+    ss = SeaStateDefinition(significant_height=ss_in["hs_m"], peak_period=ss_in["tp_s"],
+                            gamma=ss_in["gamma"], heading=ss_in["heading_deg"])
+    motions = catalog.compute_motions("box", ss, rao(rr["heave_m_per_m"], rr["pitch_rad_per_m"]))
+    lever = tuple(rr["point_minus_cog_m"])
+    acc_heave = catalog.compute_accelerations("box", ss, rao(heave=rr["heave_m_per_m"]), lever, (0.0, 0.0, 0.0))
+    acc_pitch = catalog.compute_accelerations("box", ss, rao(pitch=rr["pitch_rad_per_m"]), lever, (0.0, 0.0, 0.0))
+    acc_pitch_deg = catalog.compute_accelerations("box", ss, rao(pitch=rr["pitch_deg_per_m"], unit="deg/m"),
+                                                  lever, (0.0, 0.0, 0.0))
+    return kit.canonical({
+        "inputs": INPUTS,
+        "lookup": [{"hull_id": m.hull_id, "score": m.similarity_score, "factors": m.scaling_factors,
+                    "displacement_ratio": m.displacement_ratio, "source": m.source} for m in matches],
+        "lookup_refused": refused,
+        "builtin_cb": {h["hull_id"]: h["displacement_t"] / (1.025 * h["loa_m"] * h["beam_m"] * h["draft_m"])
+                       for h in _BUILTIN_HULLS},
+        "scale_factors": list(scaled.scale_factors),
+        "box_areas_m2": {"source": [float(a) for a in box.panel_areas],
+                         "scaled": [float(a) for a in scaled.mesh.panel_areas],
+                         "uniform": float(uniform.total_area)},
+        "validation": scaled.validation,
+        "keel_at_zero": {"draft_m": keel_at_zero["actual_dims"]["draft_m"],
+                         "bounding_box_ok": keel_at_zero["bounding_box_ok"]},
+        "keel_at_zero_waterline_5": {"draft_m": keel_at_zero_wl["actual_dims"]["draft_m"],
+                                     "bounding_box_ok": keel_at_zero_wl["bounding_box_ok"]},
+        "rao_query_hits": hits,
+        "motions": motions.significant_values,
+        "acc_vertical_m_s2": {"heave": acc_heave["vertical"], "pitch_rad": acc_pitch["vertical"],
+                              "pitch_deg": acc_pitch_deg["vertical"]},
+    })
+
+
+def sections(data):
+    """The ten section bodies."""
+    lk, v, mo, acc = data["lookup"], data["validation"], data["motions"], data["acc_vertical_m_s2"]
+    areas, cb = data["box_areas_m2"], data["builtin_cb"]
+    numbers = kit.number_rows([
+        *[(f"Similarity score, {m['hull_id']}", f"{m['score']:.6f}", "dimensionless", "[L, H1]") for m in lk],
+        ("Displacement ratio, FPSO-260", f"{lk[0]['displacement_ratio']:.6f}", "dimensionless", "[L, H1]"),
+        ("Best score, 1000 m target (FPSO-320)", "0.032 (refused)", "dimensionless", "[L, H1]"),
+        ("Scale factors sx, sy, sz", ", ".join(f"{f:g}" for f in data["scale_factors"]), "dimensionless", "[M, H2]"),
+        ("Scaled bottom, side, end panel area", ", ".join(f"{areas['scaled'][i]:g}" for i in (0, 1, 3)),
+         "m²", "[M, H2]"),
+        ("Uniform ×2 total area", f"{areas['uniform']:g}", "m²", "[M, H2]"),
+        ("Maximum panel aspect ratio after scaling", f"{v['max_aspect_ratio']:.6f}", "dimensionless", "[M, H2]"),
+        ("Panels with aspect ratio above 10", v["high_aspect_panels"], "count", "[M, H2]"),
+        ("Draft read with keel at z = 0, default waterline_z = 0", f"{data['keel_at_zero']['draft_m']:g}", "m", "[M, F1]"),
+        ("Draft read with keel at z = 0, waterline_z = 5 m", f"{data['keel_at_zero_waterline_5']['draft_m']:g}", "m", "[M, F1]"),
+        ("RAO query hits, length_scale in [1.0, 1.5]", ", ".join(data["rao_query_hits"]), "—", "[R, H3]"),
+        ("Heave significant amplitude", f"{mo['heave_sig']:.6f}", "m", "[C, H4]"),
+        ("Pitch significant amplitude", f"{mo['pitch_sig']:.6f}", "rad", "[C, H4]"),
+        ("Vertical acceleration, heave RAO 1 m/m", f"{acc['heave']:.6f}", "m/s²", "[C]"),
+        ("Vertical acceleration, pitch 0.01 rad/m at 30 m", f"{acc['pitch_rad']:.6f}", "m/s²", "[C, H5]"),
+        ("Same pitch given as 0.573 deg/m", f"{acc['pitch_deg']:.6f}", "m/s²", "[C, H5]"),
+        ("Built-in Cb, BOX-50 / FST-100 / FST-150 / LNGC-250",
+         f"{cb['BOX-50']:.3f} / {cb['FST-100']:.3f} / {cb['FST-150']:.3f} / {cb['LNGC-250']:.3f}",
+         "dimensionless", "[L, F2]"),
+    ])
+    inventory = kit.inventory(PACKAGE, [
+        ("lookup", "target length, beam, draft m and displacement t → nearest hull, score 0-1, scale factors, displacement ratio"),
+        ("mesh_scaler", "panel mesh in m and scale factors or source/target dimensions m → scaled mesh, validation dict"),
+        ("rao_database", "variation id, hull parameters, RAOData → in-memory store, inclusive range query, Parquet file"),
+        ("catalog", "hull profile, sea state Hs m, Tp s, heading deg, RAOData → significant motions, point accelerations m/s²"),
+    ])
+    return [
+        f"<p>The nearest-hull lookup, panel mesh scaler, RAO database query and RAO-based motion screen of <code>hydrodynamics/hull_library</code> reproduce independent hand values on synthetic inputs: lookup scores {lk[0]['score']:.6f}, {lk[1]['score']:.6f} and {lk[2]['score']:.6f} [H1], exact face areas of a scaled box [H2], inclusive range queries [H3], heave significant amplitude {mo['heave_sig']:.6f} m = Hs/2 for a unit heave RAO [H4] and the pitch lever-arm acceleration ratio 0.3 in rad/m and deg/m [H5]. No code changed in this report. One finding is open: F2, the built-in hull displacements have no source and imply block coefficients {cb['BOX-50']:.3f} to {cb['FST-150']:.3f} for box and tanker forms (#6747). Two findings are fixed on main at the reviewed revision: F1, the scaled-mesh draft datum, now stated and set by <code>waterline_z</code> (#6746, fixed by #6847), and F3, the lookup docstrings now name the minimum-score refusal (#6748, fixed by #6848). Diffraction results, mesh convergence and physical validation are NOT_EVALUATED.</p>",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds hull profiles, panel mesh generators, scalers and refiners, a nearest-hull lookup, RAO stores and a catalog that turns RAOs into spectral motions. This report checks four modules on the decision path hull form → mesh → RAO → motion. Mesh generation, decimation, B-rep surfaces, column-pontoon forms and RAO extraction are covered by the knowledge pack [A], the panel-scaling example [W] and the module tests, not here.</p>{inventory}",
+        "<p>All inputs are synthetic; no vessel data are used.</p>"
+        + kit.table(["Input", "Value and units", "Basis"], [
+            ("Lookup target", "L 260 m, B 44 m, T 13 m, Δ 100 000 t", "Synthetic, near FPSO-260"),
+            ("Lookup refusal target", "L 1000 m, B 44 m, T 13 m", "Synthetic, out of range"),
+            ("Box mesh", "100 × 20 × 5 m, five quad panels below z = 0", "Synthetic"),
+            ("Scaling target", "150 × 25 × 7 m; uniform factor 2", "Synthetic"),
+            ("RAO query", "length_scale 1.0, 1.5, 2.0 stored; range [1.0, 1.5]", "Synthetic"),
+            ("Sea state", "JONSWAP Hs 4 m, Tp 10 s, γ 3.3, heading 0°", "Synthetic"),
+            ("RAOs", "1000 frequencies 0.01-10 rad/s; headings 0°, 90°, 180°; heave 1 m/m; pitch 0.01 rad/m (0.573 deg/m); zero phase", "Synthetic"),
+            ("Point relative to COG", "(30, 0, 0) m", "Synthetic"),
+        ], "Table 3.1. Synthetic inputs."),
+        "<p>[L] distance d = √((ΔL/200)² + (ΔB/40)² + (ΔT/12)²) with the package's reference lengths 200, 40 and 12 m; score = e^−d; a best score below <code>MIN_SIMILARITY_SCORE</code> = 0.05 is refused. The reference lengths and the 0.05 threshold are local screening conventions stated in the source, not physical tolerances. Scale factors are target/candidate per axis; displacement ratio is target/candidate and does not enter the score. [M] Parametric scaling multiplies x, y and z by sx, sy, sz and recomputes normals and areas; validation requires each dimension within 1 % of target, panel areas above 1e-4 m² and normals with dot(n, centre − centroid) &gt; −1e-6, and counts panels with edge ratio above 10. [R] Query bounds are inclusive; reversed or NaN bounds raise. [C] The JONSWAP spectrum is sampled on the response grid 0.02-8 rad/s, 400 points, and rescaled so 4√m0 = Hs; the response spectrum is |RAO|² S(ω), the RAO is linear-interpolated with zero outside its range and the significant amplitude is 2√m0. Point acceleration is (heave − pitch·dx + roll·dy) ω² for the vertical axis, with deg/m rotations converted to rad/m.</p>",
+        "<p>[H1] Target (260, 44, 13) m. FPSO-260 (260, 46, 14): d = √(0 + 0.05² + (1/12)²) = 0.097183, score = 0.907390. LNGC-250 (250, 43, 11.5): d = √(0.05² + 0.025² + 0.125²) = 0.136931, score = 0.872031. LNGC-300 (300, 50, 13): d = √(0.2² + 0.15²) = 0.25, score = 0.778801. FPSO-260 factors 1, 44/46 = 0.956522, 13/14 = 0.928571; displacement ratio 100 000/110 000 = 0.909091. Target (1000, 44, 13) against FPSO-320 (320, 60, 18): d = √(11.56 + 0.16 + 0.173611) = √11.893611 = 3.448712, score = 0.031787 &lt; 0.05, refused.</p>"
+        "<p>[H2] Factors 150/100 = 1.5, 25/20 = 1.25, 7/5 = 1.4. Areas: bottom 100 × 20 = 2000 → 150 × 25 = 3750 m²; side 100 × 5 = 500 → 150 × 7 = 1050 m²; end 20 × 5 = 100 → 25 × 7 = 175 m²; total 3200 → 6200 m². Uniform ×2 multiplies the area by 4: 12 800 m². Edge ratios: bottom 150/25 = 6, sides 150/7 = 21.428571, ends 25/7 = 3.571429; two panels exceed 10.</p>"
+        "<p>[H3] Of 1.0, 1.5 and 2.0, the inclusive range [1.0, 1.5] holds 1.0 and 1.5: v0 and v1.</p>"
+        "<p>[H4] With 4√m0 = Hs on the grid and a unit heave RAO across the whole grid, heave = 2√m0 = Hs/2 = 2 m. A constant pitch RAO of 0.01 rad/m gives 0.01 × 2 = 0.02 rad.</p>"
+        "<p>[H5] The vertical acceleration RAO is −pitch · dx · ω² against heave · ω², so the ratio of significant values is |0.01 × 30| = 0.3 for any spectrum. 0.5729578 deg/m × π/180 = 0.01 rad/m, so the deg/m input must give the same value.</p>",
+        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5: relative 1e-12 for closed forms and 1e-9 for spectral ratios. A negative control regenerates a consistent report with a wrong lookup score and requires the hand checks to fail. Two clean builds must give identical bytes, every manifest digest is read back and the reviewed revision must hold the bound source bytes. The F1 datum cases are pinned: with the keel at z = 0 the default <code>waterline_z = 0</code> reads draft 0 m and fails the bounding-box check, and <code>waterline_z = 5</code> m reads draft 5 m and passes it. The F2 block coefficients are pinned, so a sourced change of the built-in displacements fails the test until the report is revised.</p>",
+        "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
+        + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
+        "<p>F1 (fixed on main, <a href=\"https://github.com/vamseeachanta/digitalmodel/issues/6746\">#6746</a>, by <a href=\"https://github.com/vamseeachanta/digitalmodel/pull/6847\">#6847</a>). Before 42cf7bec3, <code>validate_scaled_mesh</code> read draft as |z_min|, which assumed the waterline at z = 0 without saying so, and its docstring stated a positive normal dot product while the code accepted values above −1e-6. At the reviewed revision it reads draft as |z_min − <code>waterline_z</code>| with default 0, and the docstring states both the datum and the −1e-6 tolerance. The 100 × 20 × 5 m box with its keel at z = 0 reads draft 0 m and fails the bounding-box check with the default, and reads draft 5 m and passes with <code>waterline_z = 5</code>.</p>"
+        f"<p>F2 (open, <a href=\"https://github.com/vamseeachanta/digitalmodel/issues/6747\">#6747</a>). The built-in fallback hulls carry displacements with no source. With 1.025 t/m³ they imply Cb = Δ/(1.025 L B T) of {cb['BOX-50']:.3f} for BOX-50, {cb['FST-100']:.3f} and {cb['FST-150']:.3f} for the FST tankers and {cb['LNGC-250']:.3f} to {cb['FPSO-320']:.3f} for the LNG carriers and FPSOs. A box hull with Cb {cb['BOX-50']:.3f} is not consistent with its name. The similarity score does not use displacement, but <code>displacement_ratio</code> against a built-in hull is not established until the values are sourced.</p>"
+        "<p>F3 (fixed on main, <a href=\"https://github.com/vamseeachanta/digitalmodel/issues/6748\">#6748</a>, by <a href=\"https://github.com/vamseeachanta/digitalmodel/pull/6848\">#6848</a>). <code>HullLookup.get_hull_form</code> and the module-level <code>get_hull_form</code> raise <code>ValueError</code> when the best score is below 0.05, as H1 shows. Before 9f86486ee their docstrings listed only missing or invalid dimensions; at the reviewed revision both name the <code>MIN_SIMILARITY_SCORE</code> refusal.</p>"
+        "<p>Observation (no fault). Catalog candidates are scored on length between perpendiculars and panel-catalog candidates on length overall, as <code>closest_hull</code> documents; a target length should use the supplied catalog's convention.</p>"
+        "<p>NOT_EVALUATED: diffraction RAOs for any hull, mesh convergence, generated hull surface fidelity, panel normals on curved hulls, built-in hull provenance, motion criteria and physical validation. The 2√m0 significant amplitude is the package's narrow-band convention; its accuracy for broad spectra is not established here.</p>",
+        "<p>F2 should be resolved in #6747 with a cited source or a stated Cb for each built-in hull, and a test that fails on the reviewed revision. A diffraction run of the scaled box against an analytic or published box-barge RAO would be the next validation case for the scale → RAO → motion chain.</p>",
+        f"<ul><li>[L] {kit.source_link(PACKAGE + '/lookup.py')}: nearest-hull lookup, built-in hulls, score threshold.</li>"
+        f"<li>[M] {kit.source_link(PACKAGE + '/mesh_scaler.py')}: uniform, parametric and target scaling and validation.</li>"
+        f"<li>[R] {kit.source_link(PACKAGE + '/rao_database.py')}: RAO store and inclusive range query.</li>"
+        f"<li>[C] {kit.source_link(PACKAGE + '/catalog.py')}: spectral motions and point accelerations; response grid from <code>hydrodynamics/wave_spectra.py</code> (RESPONSE_FREQ_MAX 8 rad/s, RESPONSE_N_POINTS 400).</li>"
+        f"<li>[A] {kit.source_link(PACKAGE + '/docs/agent-pack.md')}: module knowledge pack.</li>"
+        f"<li>[W] {kit.source_link(PACKAGE + '/docs/worked-panel-scaling.md')}: worked panel-scaling example.</li>"
+        f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
+        "<li>[H1] to [H5]: hand calculations in section 5. Block coefficient Cb = ∇/(L B T) and significant amplitude 2√m0 are textbook definitions used as stated; no standard clause is cited.</li></ul>",
+    ]
+
+
+def build(scratch, output_dir):
+    """Write the five deliverables."""
+    data = calculate(scratch)
+    kit.build(SPEC, data, sections(data), output_dir)
+
+
+if __name__ == "__main__":
+    kit.main(build, __doc__)
