@@ -23,10 +23,12 @@ contents); see ``docs/lookup/submerged_weight/README.md``.
 from __future__ import annotations
 
 import math
+import sys
 from typing import Mapping, Optional, Sequence
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.lookup.invariants import Invariant, Monotone, NoNaN, RowRule, Violation
 from digitalmodel.lookup.table import LookupResult, Table, _num, lookup, sweep
 from digitalmodel.subsea.on_bottom_stability import dnv_rp_f109 as f109
@@ -37,6 +39,7 @@ __all__ = [
     "FIXED",
     "MAX_CELLS",
     "G",
+    "MIN_STEEL_OD_M",
     "LayerThickness",
     "RisesWithMass",
     "cell",
@@ -52,6 +55,12 @@ __all__ = [
 #: DNV-RP-F109 clause 1.5 for it; the build-up takes g from its caller, and this
 #: table passes the same 9.81.
 G = 9.81
+
+#: Smallest steel OD (m) that ``cell`` accepts: 2**-511 = 1.4916681462400413e-154,
+#: the smallest float whose square, 2**-1022, is a normal float. Below it every
+#: area in the build-up is subnormal and loses resolution (at OD 2e-162 the
+#: weight even changes sign).
+MIN_STEEL_OD_M = 2.0**-511
 
 #: Inputs held constant. Steel density 7850 kg/m3 (assumed: the common C-Mn
 #: value, not confirmed here from two primary sources). The build-up's other
@@ -186,6 +195,12 @@ def cell(
     """One cell: the build-up and the single-coating function at one point.
 
     Positional arguments follow :data:`AXES` (concrete thickness first).
+
+    Accepted inputs: finite real numbers (NumPy scalars and plain 0-d arrays
+    included); a steel OD of at least :data:`MIN_STEEL_OD_M`; a positive wall
+    below OD/2; positive coating, concrete and water densities; non-negative
+    thicknesses and contents density; a buoyancy of at least
+    ``sys.float_info.min``. Anything else raises ``ValueError``.
     """
     kw = dict(FIXED)
     kw.update(fixed)
@@ -203,10 +218,11 @@ def cell(
         water_density_kg_m3=_unwrap(water_density_kg_m3),
         **{k: _unwrap(v) for k, v in kw.items()},
     )
+    validate.in_range("steel_od_m", pipe.steel_od_m, MIN_STEEL_OD_M, sys.float_info.max)
     res = e305.weight_build_up(pipe, g=G)
-    if not res.buoyancy_n_m > 0.0:
-        # A positive OD so small that its area underflows to zero.
-        raise ValueError("steel_od_m is too small: the buoyancy underflows to zero")
+    if res.buoyancy_n_m < sys.float_info.min:
+        # A tiny water density: a subnormal buoyancy would make SG inexact.
+        raise ValueError("buoyancy_n_m is below the smallest normal float")
     masses = dict(res.component_mass_kg_m)
     # One coating with the same outer diameter and the same coating mass.
     coat_t = pipe.corrosion_coating_m + pipe.concrete_m

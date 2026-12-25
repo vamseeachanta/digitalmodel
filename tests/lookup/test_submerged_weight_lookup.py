@@ -403,12 +403,23 @@ def test_numpy_int32_and_object_0d_are_accepted():
     assert a == swl.cell(**POINT)
 
 
-@pytest.mark.parametrize("od", [1e-170, 1e-300, 5e-324])
-def test_cell_refuses_an_od_whose_buoyancy_underflows(od):
-    with pytest.raises(ValueError):
+@pytest.mark.parametrize("od", [1e-170, 1e-300, 1.6e-162, 2e-162, 1e-160,
+                                1.4916681462400412e-154])
+def test_cell_refuses_an_od_whose_square_is_subnormal(od):
+    # Below 2**-511 m, D**2 is subnormal and the build-up's areas lose their
+    # resolution: at 2e-162 the old code gave sinks False and SG 0.
+    with pytest.raises(ValueError, match="steel_od_m"):
         swl.cell(0.0, od, od / 10, 0.0, 900, 2250, 0, 1025)
 
 
-def test_cell_still_accepts_a_tiny_od_whose_buoyancy_is_positive():
-    row = swl.cell(0.0, 1e-160, 1e-161, 0.0, 900, 2250, 0, 1025)
-    assert row["buoyancy_n_m"] > 0 and math.isfinite(row["specific_gravity"])
+@pytest.mark.parametrize("od", [2.0**-511, 1e-150])
+def test_cell_accepts_an_od_at_or_above_the_bound(od):
+    row = swl.cell(0.0, od, od / 10, 0.0, 900, 2250, 0, 1025)
+    # Bare, empty pipe with wall = OD/10: SG = (1 - 0.8**2) * 7850 / 1025.
+    assert row["specific_gravity"] == pytest.approx(2.757073170731707, rel=1e-12)
+    assert row["sinks"] is True
+
+
+def test_cell_refuses_a_subnormal_buoyancy_from_a_tiny_water_density():
+    with pytest.raises(ValueError, match="buoyancy"):
+        swl.cell(0.0, 0.508, 0.0254, 0.0, 900, 2250, 0, 1e-310)
