@@ -28,5 +28,10 @@
     "change": "Adds workflow.py: the router run on the revision A CSR plate writes hull-wastage.json, equal to the assess() result, and hull-wastage.html with eleven sections; an element ID with markup is written escaped; a second issue into the same folder and elements given together with elements_csv are refused, and the first issue's files are left unchanged. The review found no status-changing defect; finding F8 records that the HTML revision row carries the run date and is always revision 0, so the analysis bytes differ from day to day.",
     "date": "2026-12-25",
     "revision": "F"
+  },
+  {
+    "change": "Adds the stiffened-panel path of buckling.py: the revision C plate field with one 150 mm flat-bar stiffener whose web is a second CSR element (lower bound 8.800 mm), worked by hand through the plate field, the DNV-RP-C201 Sec. 7.7.1 column check and the Sec. 7.5.2 tripping check. At 50 MPa the column mode governs at 0.669 (ACCEPT); at 90 MPa it governs at 1.204 (RENEW). A fully consumed web, a span shorter than the spacing and a flat bar with a flange are shown. The review found no status-changing defect; the tripping length is fixed at the panel span.",
+    "date": "2026-12-25",
+    "revision": "G"
   }
 ]

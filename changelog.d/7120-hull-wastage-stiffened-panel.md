@@ -1,0 +1,1 @@
+- Hull wastage screen module report revision G: the stiffened-panel path of `buckling.py` (DNV-RP-C201 column and tripping checks) worked by hand on a flat-bar panel, 0.669 ACCEPT at 50 MPa and 1.204 RENEW at 90 MPa (#7120).
