@@ -22,6 +22,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 12 | 2026-12-24 | Replace the 10 `pretension_balance.py` rows with its 19 definitions after the rank-bound fix that follows #5954 (exact headings, proven rank upper bound, one SVD per free set); correct the stated total from 141 to 150. |
 | 13 | 2026-12-24 | Add `dp_thrust_allocation.py` (quadratic thrust allocation, #6954) and the `dp_capability.py` helper `_program` with its moved line numbers, which #6954 merged without inventory rows; correct the stated total to 23 files and 152 definitions. |
 | 14 | 2026-12-24 | Add the `dp_thrust_allocation.py` helper `_rate_rows` (rate limits on the thrust change, #3929) and the moved `allocate_thrust` line; correct the stated total to 153 definitions. |
+| 15 | 2026-12-24 | Update the line numbers of the two `dp_capability_plot.py` definitions and three `operation_envelope.py` helpers after both plot functions began to check the output extension with the shared `common/figure_path.py` (after-merge read of #6919). The definitions and their relations are unchanged. |
 
 ## Evidence and search scope
 
@@ -149,8 +150,8 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_capability_number.py` | `capability_numbers` | 97 | DP capability number | wrapper | not mapped |
 | `dp_capability_number.py` | `worst_case_capability_numbers` | 114 | DP capability number | wrapper | not mapped |
 | `dp_capability_number.py` | `_rank` | 145 | DP capability number | helper | not mapped |
-| `dp_capability_plot.py` | `polar_curves` | 36 | DP capability polar | independent | not mapped |
-| `dp_capability_plot.py` | `plot_capability_polar` | 73 | DP capability polar | wrapper | not mapped |
+| `dp_capability_plot.py` | `polar_curves` | 37 | DP capability polar | independent | not mapped |
+| `dp_capability_plot.py` | `plot_capability_polar` | 74 | DP capability polar | wrapper | not mapped |
 | `dp_capability_table.py` | `_ratio` | 38 | DP capability polar | helper | not mapped |
 | `dp_capability_table.py` | `polar_rows` | 47 | DP capability polar | independent | not mapped |
 | `dp_capability_table.py` | `write_polar_csv` | 97 | DP capability polar | wrapper | not mapped |
@@ -216,9 +217,9 @@ is checked against the source AST, including nested local functions and classes.
 | `operation_envelope.py` | `_evaluate_point` | 304 | vessel spectral envelope | helper | not mapped |
 | `operation_envelope.py` | `envelope_for_operations` | 326 | operation selection and aggregation | wrapper | not mapped |
 | `operation_envelope.py` | `plot_envelopes` | 355 | envelope presentation | helper | not mapped |
-| `operation_envelope.py` | `_component_for` | 406 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_rao_by_heading` | 410 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_significant_response` | 424 | vessel spectral envelope | wrapper | wave-spectra / independent |
+| `operation_envelope.py` | `_component_for` | 409 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_rao_by_heading` | 413 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_significant_response` | 427 | vessel spectral envelope | wrapper | wave-spectra / independent |
 | `preload_sequence.py` | `_decimal_input` | 29 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `PreloadCriteria.validate` | 84 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `_validate_history` | 135 | preload history screening | helper | not mapped |

@@ -21,7 +21,8 @@ Case format (see cases.yaml for the full description):
 * ``args`` / ``kwargs``: inputs. A value ``{new: "module:Callable", args, kwargs}``
   calls a class or function and passes the result; ``{const: "module:NAME"}``
   reads a module constant; ``{attr: NAME, of: SPEC}`` is an attribute (for
-  example a bound method) of a built object; ``{array: [...]}`` is a numpy array;
+  example a bound method) of a built object; ``{item: KEY, of: SPEC}`` is
+  ``SPEC[KEY]`` (an entry of the wind code-value register); ``{array: [...]}`` is a numpy array;
   ``{linspace: [start, stop, num]}`` is ``numpy.linspace``; ``{int64: n}`` is
   ``numpy.int64(n)`` and ``{int_array: [...]}`` an int64 array, for the NumPy
   integer cases. YAML ``.nan`` is a NaN.
@@ -81,6 +82,8 @@ def _build(value: Any) -> Any:
             return _resolve(value["const"])
         if "attr" in value:
             return getattr(_build(value["of"]), value["attr"])
+        if "item" in value:
+            return _build(value["of"])[value["item"]]
         if "array" in value:
             return np.asarray(value["array"], dtype=float)
         if "linspace" in value:

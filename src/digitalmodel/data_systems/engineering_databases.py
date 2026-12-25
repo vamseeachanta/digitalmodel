@@ -26,6 +26,7 @@ DATABASES = frozenset(
     {
         "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
+        "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -34,6 +35,14 @@ DATABASES = frozenset(
 # Basis: docs/plans/engineering-databases-plan-lite.md, Numerical validation basis;
 # PEP 485 (2015), "Proposed Implementation", https://peps.python.org/pep-0485/.
 CONSISTENCY_REL_TOL = 1e-6
+# Mooring chain coefficient forms (#7303): breaking and proof loads are
+# c d^2 (44 - 0.08 d); mass in air and axial stiffness are c d^2 (d in mm).
+MOORING_CHAIN_FORMULAS = {
+    "breaking_load": "c_d2_44_minus_0p08d",
+    "proof_load": "c_d2_44_minus_0p08d",
+    "mass_in_air": "c_d2",
+    "axial_stiffness": "c_d2",
+}
 
 
 class CatalogueValidationError(ValueError):
@@ -109,6 +118,27 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         pass  # Scalar constraints are enforced by the schema; no cross-field equation.
     elif database == "soil_stiffness":
         _soil_relationships(row)
+    elif database == "pile_axial_capacity":
+        pass  # Each value is a positive table entry; the schema enforces it.
+    elif database == "mooring_chain":
+        expected = MOORING_CHAIN_FORMULAS[row["property"]]
+        if row["formula"] != expected:
+            raise CatalogueValidationError(
+                f"{row['property']} rows use formula {expected}, not {row['formula']}"
+            )
+    elif database == "free_span":
+        pass  # Each value is a table entry of at least 1.0; the schema enforces it.
+    elif database == "scr_configurations":
+        for bore in ("riser_pipe_id_m", "flowline_id_m"):
+            if row[bore] >= row["od_m"]:
+                raise CatalogueValidationError("ID must be less than OD")
+        if not math.isclose(
+            row["hang_off_angle_from_vertical_deg"],
+            180.0 - row["hang_off_declination_deg"],
+            rel_tol=0.0,
+            abs_tol=1e-9,
+        ):
+            raise CatalogueValidationError("hang-off angle must equal 180 minus declination")
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -321,6 +351,13 @@ def load_soil_stiffness(
     return load_database("soil_stiffness", directory, allow_synthetic=allow_synthetic)
 
 
+def load_free_span(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the validated free-span screening factor catalogue (#7298)."""
+    return load_database("free_span", directory, allow_synthetic=allow_synthetic)
+
+
 def load_riser_buoyancy(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
@@ -347,3 +384,24 @@ def load_riser_tensioners(
 ) -> list[dict[str, Any]]:
     """Load tensioners using their explicit catalogue directory."""
     return load_database("riser_tensioners", directory, allow_synthetic=allow_synthetic)
+
+
+def load_pile_axial_capacity(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load pile axial capacity method parameters from a catalogue directory."""
+    return load_database("pile_axial_capacity", directory, allow_synthetic=allow_synthetic)
+
+
+def load_mooring_chain(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load mooring chain property coefficients from a catalogue directory (#7303)."""
+    return load_database("mooring_chain", directory, allow_synthetic=allow_synthetic)
+
+
+def load_scr_configurations(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load steel catenary riser configuration rows from a catalogue directory (#7289)."""
+    return load_database("scr_configurations", directory, allow_synthetic=allow_synthetic)
