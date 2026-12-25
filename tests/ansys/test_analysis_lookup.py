@@ -1,6 +1,7 @@
 """Withdrawal, freshness and exact-key refusal tests: no solver invocation."""
 import copy
 import json
+from decimal import Decimal
 
 import pytest
 
@@ -88,3 +89,31 @@ def test_missing_authority_and_changed_review_refuse_engineering(intake, tmp_pat
     authority["criteria_reference"] = criteria
     with pytest.raises(ValueError, match="changed"):
         lookup(package, query(), resolver, ledger=ledger, authority=authority)
+
+
+def _entry(expected="100", tolerance="0.5"):
+    return {"expected": expected, "absolute_tolerance": tolerance, "criterion_id": "AC-07-synthetic"}
+
+
+@pytest.mark.parametrize("value,status", [("100.5", "PASS"), ("99.5", "PASS"), ("100.5000001", "FAIL"), ("99.4", "FAIL")])
+def test_independent_comparison_uses_the_shared_absolute_residual_operator(value, status):
+    """#6998: |actual - expected| <= tolerance from analysis_criteria, inclusive.
+
+    Synthetic hand calculation: |100.5 - 100| = 0.5 <= 0.5 MPa passes; |99.4 - 100| = 0.6 fails.
+    """
+    from digitalmodel.ansys.analysis_lookup import _independent_comparison
+
+    result = _independent_comparison(_entry(), {"value": value, "unit": "MPa"})
+    assert result.status == status
+    assert result.criterion.operator == "absolute_residual"
+    assert result.criterion.comparator == "<="
+    assert result.unit == "MPa"
+    assert result.criterion.limit.value == Decimal("0.5")
+    assert "AC-07-synthetic" in result.criterion.source
+
+
+def test_independent_comparison_keeps_refusing_a_negative_tolerance():
+    from digitalmodel.ansys.analysis_lookup import _independent_comparison
+
+    with pytest.raises(ValueError, match="independent comparison criterion failed"):
+        _independent_comparison(_entry(tolerance="-0.1"), {"value": "100", "unit": "MPa"})

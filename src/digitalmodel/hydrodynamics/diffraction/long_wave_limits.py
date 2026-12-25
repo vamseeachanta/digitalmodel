@@ -29,6 +29,8 @@ import numbers
 import sys
 from dataclasses import dataclass
 
+import numpy as np
+
 __all__ = ["LongWaveCheck", "dynamic_amplification", "expected_rao", "judge", "wavenumber"]
 
 _TRANSLATIONS = ("surge", "sway", "heave")
@@ -57,7 +59,13 @@ def wavenumber(omega: float, depth: float, gravity: float = 9.80665) -> float:
     floats (at least ``sys.float_info.min``), and so must the result ``k``; otherwise
     ``ValueError`` names the term.
     Solved by Newton iteration to machine precision.
+    A ``bool`` or ``numpy.bool_`` input raises ValueError (#6393).
     """
+    for name, value in (
+        ("frequency omega", omega), ("water depth", depth), ("gravity", gravity)
+    ):
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
     omega_msg = f"frequency must be finite and positive, got {omega!r}"
     omega = _real(omega, omega_msg)
     if not (math.isfinite(omega) and omega > 0.0):
