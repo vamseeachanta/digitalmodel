@@ -9,7 +9,7 @@ import math
 
 import pytest
 
-from digitalmodel.marine_systems.floater_screen import ballast_time, line_pressure_drop
+from digitalmodel.process_piping.floater_screen import ballast_time, line_pressure_drop
 
 G = 9.80665
 SEAWATER = dict(density_kg_m3=1025.0, kinematic_viscosity_m2_s=1.19e-6)
