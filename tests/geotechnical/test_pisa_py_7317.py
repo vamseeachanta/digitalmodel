@@ -89,12 +89,13 @@ def test_catalogue_rows_carry_the_same_calibration():
 
 
 @pytest.mark.parametrize("method", ["pisa_cowden_clay_py", "pisa_dunkirk_sand_py"])
-def test_case_runner_refuses_pisa_rows_until_they_are_wired(method):
-    # The PISA springs are catalogued but not yet built by run_lateral_pile_case.
+def test_case_runner_refuses_pisa_rows_without_layers(method):
+    # The springs are wired into run_lateral_pile_case (see
+    # test_lateral_pile_pisa_7317.py); a case with no soil layer is refused.
     from digitalmodel.geotechnical.lateral_pile_cases import run_lateral_pile_case
 
     spec = {"geometry": {"diameter_m": 8.0, "embedded_length_m": 32.0, "ei_kn_m2": 1.0e9},
             "soil": {"method": method, "layers": []},
             "load_case": {"head_shear_kn": 1000.0}, "numerics": {"nodes": 41}}
-    with pytest.raises(ValueError, match="no spring builder"):
+    with pytest.raises(ValueError, match="needs at least one layer"):
         run_lateral_pile_case(spec)

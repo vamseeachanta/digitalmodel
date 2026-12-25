@@ -1,0 +1,379 @@
+# ABOUTME: Hs-Tp wave scatter diagrams counted from free NDBC buoy records (#7313).
+# ABOUTME: Record length and gaps, cited catalogue loader, solver-neutral sea-state cases.
+"""Wave scatter diagrams computed from free buoy records (#7313).
+
+``count_scatter`` bins hourly significant wave height ``Hs`` and peak period
+``Tp`` into a two-dimensional count table. Bins are left-closed,
+``[edge_i, edge_i+1)``; a value outside the outer edges is refused, not dropped,
+so the table total always equals the number of hours with both values.
+Counting basis: NIST/SEMATECH e-Handbook of Statistical Methods (2012),
+section 1.3.3.14, histogram:
+https://www.itl.nist.gov/div898/handbook/eda/section3/histogra.htm
+
+``record_summary`` gives the record length, the hours with both values, and
+the gaps: maximal runs of consecutive hours without a valid ``Hs``-``Tp`` pair.
+
+``build_record`` computes one catalogue row from the hourly NDBC file held in
+this repository (``src/digitalmodel/wind_energy/data/ndbc_44008_2023_hourly.csv.gz``,
+processing described in that folder's ``SOURCES.md``). ``python -m
+digitalmodel.data_systems.wave_scatter`` rewrites ``data/wave_scatter/data.json``
+from it, so the catalogue is reproducible from the committed record.
+
+NDBC ``DPD`` is the dominant wave period, "the period with the maximum wave
+energy" (NDBC, Measurement Descriptions and Units,
+https://www.ndbc.noaa.gov/faq/measdes.shtml), that is the spectral peak period
+``Tp``. It is reported at the centre of a spectral frequency band, so ``Tp``
+takes discrete values (7.14, 7.69, 8.33, 9.09, 10.0 s, ...) and a 1 s ``Tp``
+bin may hold no value or two band centres. The table records the bins as
+counted; it does not redistribute counts between bins.
+
+``sea_state_cases`` writes each non-empty bin as a solver-neutral case spec
+(``digitalmodel.parametrics.case_spec``) with its occurrence probability;
+``expand_matrix`` varies caller-chosen axes over those cases.
+
+Not established here (#7313): a long-term scatter diagram (one year of one
+buoy is held; NDBC was not reachable from the run that built this slice),
+wave direction distributions (the held hourly file keeps no ``MWD`` column),
+and the regional metocean schema of #7308-#7312.
+"""
+
+from __future__ import annotations
+
+import csv
+import gzip
+import json
+import math
+from collections.abc import Iterable, Sequence
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+import yaml
+from jsonschema import Draft202012Validator, FormatChecker
+from jsonschema.exceptions import SchemaError, ValidationError
+
+from digitalmodel.data_systems.engineering_databases import (
+    CatalogueValidationError,
+    _citation_address,
+    _finite,
+    _unique_pairs,
+    _UniqueSafeLoader,
+)
+from digitalmodel.parametrics.case_spec import full_factorial, validate_case_spec
+
+DATABASE = "wave_scatter"
+_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_CATALOGUE = _ROOT / "data" / DATABASE
+NDBC_44008_2023 = (
+    Path(__file__).resolve().parents[1] / "wind_energy" / "data" / "ndbc_44008_2023_hourly.csv.gz"
+)
+
+# Bin widths of the catalogue rows. They are a counting choice of this
+# catalogue, not values from a standard: 0.5 m in Hs and 1 s in Tp.
+HS_EDGES_M = tuple(0.5 * i for i in range(0, 25))  # 0.0 to 12.0 m
+TP_EDGES_S = tuple(float(i) for i in range(2, 19))  # 2 to 18 s
+_HOUR = timedelta(hours=1)
+
+
+def _strictly_increasing(edges: Sequence[float], label: str) -> list[float]:
+    values = [float(edge) for edge in edges]
+    if len(values) < 2 or any(not math.isfinite(v) for v in values):
+        raise ValueError(f"{label} needs at least two finite edges")
+    if any(b <= a for a, b in zip(values, values[1:])):
+        raise ValueError(f"{label} must be strictly increasing")
+    return values
+
+
+def _bin(value: float, edges: list[float], label: str) -> int:
+    if not math.isfinite(value) or value < edges[0] or value >= edges[-1]:
+        raise ValueError(f"{label} {value} lies outside the bin edges [{edges[0]}, {edges[-1]})")
+    low, high = 0, len(edges) - 1
+    while high - low > 1:
+        mid = (low + high) // 2
+        if value >= edges[mid]:
+            low = mid
+        else:
+            high = mid
+    return low
+
+
+def count_scatter(
+    hs_m: Iterable[float],
+    tp_s: Iterable[float],
+    hs_edges_m: Sequence[float] = HS_EDGES_M,
+    tp_edges_s: Sequence[float] = TP_EDGES_S,
+) -> list[list[int]]:
+    """Count paired ``(Hs, Tp)`` values into ``counts[hs_bin][tp_bin]``.
+
+    Raises:
+        ValueError: unequal lengths, bad edges, or a value outside the edges.
+    """
+    hs_edges = _strictly_increasing(hs_edges_m, "Hs edges")
+    tp_edges = _strictly_increasing(tp_edges_s, "Tp edges")
+    hs_values, tp_values = list(hs_m), list(tp_s)
+    if len(hs_values) != len(tp_values):
+        raise ValueError("Hs and Tp must be paired")
+    counts = [[0] * (len(tp_edges) - 1) for _ in range(len(hs_edges) - 1)]
+    for hs, tp in zip(hs_values, tp_values):
+        counts[_bin(float(hs), hs_edges, "Hs")][_bin(float(tp), tp_edges, "Tp")] += 1
+    return counts
+
+
+def _parse_time(text: str) -> datetime:
+    return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def read_hourly(path: str | Path = NDBC_44008_2023) -> list[dict[str, Any]]:
+    """Read the hourly file: ``time_utc`` with ``hs_m``/``tp_s`` or ``None``."""
+    opener = gzip.open if str(path).endswith(".gz") else open
+    with opener(path, "rt", encoding="utf-8", newline="") as handle:
+        rows = []
+        for row in csv.DictReader(handle):
+            rows.append({
+                "time_utc": _parse_time(row["time_utc"]),
+                "hs_m": float(row["wvht_m"]) if row["wvht_m"] else None,
+                "tp_s": float(row["dpd_s"]) if row["dpd_s"] else None,
+            })
+    return rows
+
+
+def record_summary(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """Record length, valid pairs and gaps of an hourly record.
+
+    The record runs from the first to the last timestamp. Hours absent from the
+    file count as missing, as do hours without both ``Hs`` and ``Tp``.
+    """
+    if not rows:
+        raise ValueError("empty record")
+    times = [row["time_utc"] for row in rows]
+    if any(b <= a for a, b in zip(times, times[1:])):
+        raise ValueError("timestamps must be strictly increasing")
+    if any((t - times[0]) % _HOUR for t in times):
+        raise ValueError("timestamps must lie on whole hours from the first")
+    valid = {row["time_utc"] for row in rows if row["hs_m"] is not None and row["tp_s"] is not None}
+    hours = int((times[-1] - times[0]) / _HOUR) + 1
+    gaps: list[int] = []
+    run = 0
+    for i in range(hours):
+        if times[0] + i * _HOUR in valid:
+            if run:
+                gaps.append(run)
+            run = 0
+        else:
+            run += 1
+    if run:
+        gaps.append(run)
+    return {
+        "start_utc": times[0].strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "end_utc": times[-1].strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "record_hours": hours,
+        "valid_hours": len(valid),
+        "missing_hours": hours - len(valid),
+        "gap_count": len(gaps),
+        "longest_gap_hours": max(gaps, default=0),
+    }
+
+
+def build_record(path: str | Path = NDBC_44008_2023) -> dict[str, Any]:
+    """Catalogue row of NDBC station 44008, 2023, from the held hourly file."""
+    rows = read_hourly(path)
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    return {
+        "id": "ndbc-44008-2023",
+        "status": "cited",
+        "citation_id": "ndbc-44008-stdmet-2023",
+        "station": {"publisher_id": "44008", "latitude_deg": 40.5, "longitude_deg": -69.25,
+                    "water_depth_m": 73.0},
+        "period_basis": "dominant_wave_period_dpd",
+        "record": record_summary(rows),
+        "hs_edges_m": list(HS_EDGES_M),
+        "tp_edges_s": list(TP_EDGES_S),
+        "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs]),
+        "wave_direction": None,
+        "not_established": [
+            "long-term scatter: one year of one buoy only",
+            "wave direction distribution: the held hourly file keeps no MWD column",
+        ],
+    }
+
+
+def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
+    """Return validated rows, each with its resolved ``citation`` mapping.
+
+    Beyond the schema: the count table matches the edges, its total equals
+    ``valid_hours``, and valid plus missing hours equal the record length.
+
+    Raises:
+        CatalogueValidationError: files, schema, citations or values fail.
+    """
+    directory = Path(directory)
+    try:
+        schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"),
+                            object_pairs_hook=_unique_pairs)
+        Draft202012Validator.check_schema(schema)
+        if schema["properties"]["database"]["const"] != DATABASE:
+            raise CatalogueValidationError("schema database does not match request")
+        data = json.loads((directory / "data.json").read_text(encoding="utf-8"),
+                          object_pairs_hook=_unique_pairs)
+        sources = yaml.load((directory / "sources.yml").read_text(encoding="utf-8"),
+                            Loader=_UniqueSafeLoader)
+        _finite(data)
+        Draft202012Validator(schema, format_checker=FormatChecker()).validate(data)
+        Draft202012Validator({"$ref": "#/$defs/sources", "$defs": schema["$defs"]},
+                             format_checker=FormatChecker()).validate(sources)
+    except CatalogueValidationError:
+        raise
+    except ValidationError as exc:
+        location = ".".join(str(part) for part in exc.absolute_path) or "document"
+        raise CatalogueValidationError(f"{location}: {exc.validator} validation failed") from None
+    except (OSError, ValueError, TypeError, KeyError, RecursionError,
+            yaml.YAMLError, SchemaError):
+        raise CatalogueValidationError("cannot read catalogue files or schema") from None
+    citations = sources["citations"]
+    seen: set[str] = set()
+    used: set[str] = set()
+    result = []
+    for row in data["records"]:
+        if row["id"] in seen:
+            raise CatalogueValidationError("duplicate row id")
+        seen.add(row["id"])
+        if row["citation_id"] not in citations:
+            raise CatalogueValidationError("unresolved row citation")
+        used.add(row["citation_id"])
+        citation = citations[row["citation_id"]]
+        _citation_address(citation["url"])
+        _check_row(row)
+        result.append({**row, "citation": citation})
+    if used != set(citations):
+        raise CatalogueValidationError("unreferenced citation")
+    return result
+
+
+def _check_row(row: dict[str, Any]) -> None:
+    try:
+        _strictly_increasing(row["hs_edges_m"], "Hs edges")
+        _strictly_increasing(row["tp_edges_s"], "Tp edges")
+    except ValueError as exc:
+        raise CatalogueValidationError(str(exc)) from None
+    counts = row["counts"]
+    if len(counts) != len(row["hs_edges_m"]) - 1 or any(
+        len(line) != len(row["tp_edges_s"]) - 1 for line in counts
+    ):
+        raise CatalogueValidationError("count table shape does not match the bin edges")
+    record = row["record"]
+    if sum(map(sum, counts)) != record["valid_hours"]:
+        raise CatalogueValidationError("count table total differs from valid hours")
+    if record["valid_hours"] + record["missing_hours"] != record["record_hours"]:
+        raise CatalogueValidationError("valid and missing hours do not sum to the record")
+    if (record["gap_count"] == 0) != (record["missing_hours"] == 0) or (
+        record["longest_gap_hours"] > record["missing_hours"]
+    ):
+        raise CatalogueValidationError("gap summary disagrees with missing hours")
+
+
+def scatter_row(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+    """Return one validated catalogue row with its citation."""
+    rows = {row["id"]: row for row in load_wave_scatter(directory)}
+    if row_id not in rows:
+        raise ValueError(f"no wave scatter row {row_id!r}; known: {sorted(rows)}")
+    return rows[row_id]
+
+
+def sea_state_cases(
+    row_id: str,
+    directory: str | Path = DEFAULT_CATALOGUE,
+    *,
+    min_probability: float = 0.0,
+) -> list[dict[str, Any]]:
+    """One solver-neutral case spec per non-empty scatter bin.
+
+    The representative ``Hs`` and ``Tp`` are the bin centres, a convention of
+    this generator; the bin bounds are kept beside them. ``probability`` is the
+    bin count over the valid hours of the record. Bins with a probability below
+    ``min_probability`` are left out; their total is not redistributed.
+    """
+    if not 0.0 <= min_probability < 1.0:
+        raise ValueError("min_probability must lie in [0, 1)")
+    row = scatter_row(row_id, directory)
+    hs_edges, tp_edges = row["hs_edges_m"], row["tp_edges_s"]
+    total = row["record"]["valid_hours"]
+    citation = row["citation"]
+    source = f"{citation['publisher']}, {citation['title']}"
+    cases = []
+    for i, line in enumerate(row["counts"]):
+        for j, count in enumerate(line):
+            probability = count / total
+            if count == 0 or probability < min_probability:
+                continue
+            hs_bin = [hs_edges[i], hs_edges[i + 1]]
+            tp_bin = [tp_edges[j], tp_edges[j + 1]]
+            bins = f"Hs [{hs_bin[0]}, {hs_bin[1]}) m, Tp [{tp_bin[0]}, {tp_bin[1]}) s"
+            spec = {
+                "case_id": f"seastate-{row['id']}-hs{i:02d}-tp{j:02d}",
+                "basis": {"status": "cited", "statement": (
+                    f"data/wave_scatter row {row['id']}: {count} of {total} valid hours in "
+                    f"{bins}; {source}. Hs and Tp are bin centres")},
+                "structure": {"note": "sea-state set only; combine with a structure row"},
+                "line_types": [],
+                "environment": {
+                    "water_depth_m": row["station"]["water_depth_m"],
+                    "wave": {
+                        "type": "irregular",
+                        "hs_m": 0.5 * (hs_bin[0] + hs_bin[1]),
+                        "tp_s": 0.5 * (tp_bin[0] + tp_bin[1]),
+                        "hs_bin_m": hs_bin,
+                        "tp_bin_s": tp_bin,
+                        "spectrum": "not established: the record gives Hs and Tp only",
+                        "direction_deg": None,
+                    },
+                    "occurrence": {"hours": count, "probability": probability,
+                                   "record_hours_valid": total},
+                },
+                "soil": {},
+                "load_case": {"type": "irregular_wave", "note": "one sea state of the scatter"},
+                "analysis": {"note": "solver-neutral; duration and seeds are the solver writer's"},
+            }
+            validate_case_spec(spec)
+            cases.append(spec)
+    return cases
+
+
+def expand_matrix(
+    row_id: str,
+    axes: dict[str, list[Any]],
+    directory: str | Path = DEFAULT_CATALOGUE,
+    *,
+    min_probability: float = 0.0,
+) -> list[dict[str, Any]]:
+    """Full-factorial matrix of every sea-state case over the caller's axes.
+
+    Axis values are study inputs, not catalogue values: each case keeps them in
+    ``parameters`` and its basis status is ``synthetic``. A varied water depth
+    means the station's depth no longer applies to the case.
+    """
+    cases = []
+    for base in sea_state_cases(row_id, directory, min_probability=min_probability):
+        base["basis"] = {"status": "synthetic", "statement": (
+            f"parametric variation of cited sea state {base['case_id']}; the values in "
+            f"parameters are study axes chosen by the caller. {base['basis']['statement']}")}
+        cases.extend(full_factorial(base, axes))
+    return cases
+
+
+def write_catalogue(directory: str | Path = DEFAULT_CATALOGUE,
+                    path: str | Path = NDBC_44008_2023) -> Path:
+    """Rewrite ``data.json`` of the catalogue from the held hourly file."""
+    target = Path(directory) / "data.json"
+    document = {
+        "schema_version": 1,
+        "database": DATABASE,
+        "units": {"hs": "m", "tp": "s", "record": "h", "latitude": "deg", "longitude": "deg",
+                  "water_depth": "m"},
+        "records": [build_record(path)],
+    }
+    target.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
+    return target
+
+
+if __name__ == "__main__":  # pragma: no cover - maintenance entry point
+    print(write_catalogue())
