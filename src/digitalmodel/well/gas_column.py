@@ -14,9 +14,10 @@ Method:
 * Wichert-Aziz, ``A = y_CO2 + y_H2S``, ``B = y_H2S``:
   ``eps = 120 (A^0.9 - A^1.6) + 15 (B^0.5 - B^4)`` degR,
   ``T'pc = Tpc - eps``, ``P'pc = Ppc T'pc / (Tpc + B (1 - B) eps)``.
-* Hall-Yarborough reduced density ``Y`` by Newton from ``Y = 0.001``
-  (``|f| <= 1e-6``, at most 60 iterations), ``Z = a Ppr / Y``. Fitted to the
-  Standing-Katz chart; a warning is raised outside ``1.2 <= Tpr <= 3`` or
+* Hall-Yarborough ``Z = a Ppr / Y`` from
+  ``production_engineering.gas_pvt.z_hall_yarborough`` (bracketed Newton on
+  the reduced density ``Y``, ``|F| < 1e-12``). Fitted to the Standing-Katz
+  chart; a warning is raised outside ``1.2 <= Tpr <= 3`` or
   ``Ppr > 30``.
 * Density ``rho = p M / (Z 10.732 T_R)``, gradient ``G = rho / 144``.
 * Column, bottom up: ``n = round(TVD / step_ft)`` steps, linear temperature
@@ -34,8 +35,9 @@ issue's 1e-5; assigning the update before the 0.1 psi test instead gives
 (``shut_in_wellhead_pressure_ode``) sits 1.4e-4 to 1.8e-4 relative above the
 golden values, inside the issue's 0.05 % allowance for an ODE variant.
 
-Hall-Yarborough is a private helper here until the gas PVT port (#7824)
-provides ``production_engineering.gas_pvt.z_hall_yarborough``.
+The legacy workbook stops its Newton iteration at ``|f| <= 1e-6`` from
+``Y = 0.001``; the shared solver converges the root fully, and the golden
+cases hold at the tolerances above with it.
 
 References (not confirmed against the publications): Hall and Yarborough,
 *Oil & Gas Journal*, 18 June 1973; Wichert and Aziz, *Hydrocarbon
@@ -52,6 +54,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from digitalmodel.common.validate import finite, non_negative, positive
+from digitalmodel.production_engineering.gas_pvt import z_hall_yarborough
 
 RANKINE_OFFSET = 459.67
 R_PSIA_FT3 = 10.732
@@ -117,28 +120,6 @@ def pseudo_criticals(composition: Mapping[str, float]) -> PseudoCriticals:
     return PseudoCriticals(tpc_c, ppc_c, mw, mw / AIR_MW, eps)
 
 
-def _z_hall_yarborough(tpr: float, ppr: float) -> float:
-    t = 1.0 / tpr
-    a = 0.06125 * t * math.exp(-1.2 * (1.0 - t) ** 2)
-    b = t * (14.76 - 9.76 * t + 4.58 * t * t)
-    c = t * (90.7 - 242.2 * t + 42.4 * t * t)
-    d = 1.18 + 2.82 * t
-    y = 0.001
-    for _ in range(60):
-        g = (1.0 + y + y * y - y ** 3) / (1.0 - y) ** 3
-        f = -a * ppr / y + g - b * y + c * y ** d
-        if abs(f) <= 1e-6:
-            break
-        dg = ((1.0 + 2.0 * y - 3.0 * y * y) / (1.0 - y) ** 3
-              + 3.0 * (1.0 + y + y * y - y ** 3) / (1.0 - y) ** 4)
-        y -= f / (a * ppr / y ** 2 + dg - b + c * d * y ** (d - 1.0))
-        if y > 1.0:
-            y = 0.9
-        elif y < 0.0:
-            y = 1e-6
-    return a * ppr / y
-
-
 def z_factor(p_psia: float, t_f: float, pc: PseudoCriticals) -> float:
     """Hall-Yarborough Z at ``p_psia``, ``t_f`` with the corrected pseudo-criticals."""
     positive("p_psia", p_psia)
@@ -150,7 +131,7 @@ def z_factor(p_psia: float, t_f: float, pc: PseudoCriticals) -> float:
             f"Hall-Yarborough outside its Standing-Katz fit: Tpr={tpr:.3f}, Ppr={ppr:.2f}",
             stacklevel=2,
         )
-    return _z_hall_yarborough(tpr, ppr)
+    return z_hall_yarborough(t_f + RANKINE_OFFSET, p_psia, pc.tpc_r, pc.ppc_psia)[0]
 
 
 def gas_density(p_psia: float, t_f: float, z: float, mw: float) -> float:
