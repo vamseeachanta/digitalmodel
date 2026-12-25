@@ -106,6 +106,9 @@ class FroyaTypeModel:
     def __post_init__(self) -> None:
         if self.z_ref <= 0.0 or self.t_ref <= 0.0:
             raise ValueError("z_ref and t_ref must be positive")
+        if self.restricted_height is not None:
+            object.__setattr__(self, "restricted_height",
+                               validate.positive("restricted height", self.restricted_height))
 
     def speed(self, u0: float, t: float | str, z: float) -> float:
         """U(t, z) from the reference speed U0.
@@ -113,13 +116,21 @@ class FroyaTypeModel:
         Domain: ``u0`` finite and non-negative (m/s), ``z`` finite and positive
         (m), ``t`` a :data:`STANDARD_PERIODS` label or finite positive seconds.
         ``u0`` and ``z`` may be :class:`SourcedValue`. Booleans, complex, None,
-        dates, masked values and numeric text are refused.
+        dates, masked values and numeric text are refused with :class:`ValueError`.
+        With a ``restricted_height``, ``z`` must equal it within
+        ``math.isclose(rel_tol=1e-9)`` (so 10 m built from 100 steps of 0.1 m
+        counts as 10 m) and is then taken as the restricted height.
         """
-        u0 = validate.non_negative("reference speed", _unwrap(u0))
-        z = validate.positive("height", _unwrap(z))
-        t_s = period_seconds(t if isinstance(t, str) else validate.positive("averaging period", t))
-        if self.restricted_height is not None and z != self.restricted_height:
-            raise ValueError("source conversion is confirmed only at its restricted height")
+        try:
+            u0 = validate.non_negative("reference speed", _unwrap(u0))
+            z = validate.positive("height", _unwrap(z))
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        t_s = period_seconds(t)
+        if self.restricted_height is not None:
+            if not math.isclose(z, self.restricted_height, rel_tol=1e-9):
+                raise ValueError("source conversion is confirmed only at its restricted height")
+            z = self.restricted_height
         c = self.c0 * (1.0 + self.c1 * u0) ** self.c2
         intensity = self.i0 * (1.0 + self.i1 * u0) * (z / self.z_ref) ** (-self.i2)
         profile = 1.0 + c * math.log(z / self.z_ref)

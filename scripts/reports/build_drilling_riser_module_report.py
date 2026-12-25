@@ -15,7 +15,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/drilling_riser"
 OUT = "docs/reports/modules/drilling_riser"
-MODULES = ("stackup", "assembly", "heave_response", "motion_clearance")
+MODULES = ("stackup", "assembly", "heave_response", "motion_clearance", "section")
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -39,12 +39,22 @@ CHANGES = [{
         "integer deck elevation or heave too large for a float; it now refuses "
         "it with ValueError like every other invalid input."
     ),
+}, {
+    "revision": "C", "date": "2026-12-25",
+    "change": (
+        "Adds section: hand-calculated area, second and polar moments, shear "
+        "modulus and the EA, EI and GJ stiffnesses of a tubular section, and "
+        "the imperial input layer. Finite diameters or moduli whose powers or "
+        "products exceed the float range raised OverflowError or returned an "
+        "infinite stiffness; section now refuses them with ValueError."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + [
     "scripts/reports/build_drilling_riser_module_report.py",
     "tests/reporting/test_drilling_riser_module_report.py",
     "tests/drilling_riser/test_tension_chain_counts_7102.py",
     "tests/drilling_riser/test_heave_clearance_7102.py",
+    "tests/drilling_riser/test_section_report_7102.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -93,6 +103,15 @@ INVENTORY = {
     "heave_response.riser_travel": ("RiserTravelInput.", "Set-down L - sqrt(L^2 - X^2), stretch (T L - w L^2 / 2) / EA, travel and margins [m]."),
     "motion_clearance.DeckClearanceInput": ("Deck and still-water elevation on one datum, crest, signed upward heave, minimum [m]; datum.", "Input record."),
     "motion_clearance.deck_clearance_with_heave": ("DeckClearanceInput.", "Clearance = deck + heave - still water - crest; margin to the minimum [m]."),
+    "section.INCH_TO_METER": ("-", "0.0254 m per inch (exact)."),
+    "section.KSI_TO_PA": ("-", "6,894,757.293178 Pa per ksi."),
+    "section.SectionProperties": ("-", "A, I, J, G, EA, EI, GJ in the consistent units of the inputs."),
+    "section.cross_sectional_area": ("OD, ID [length], 0 <= ID <= OD.", "A = pi/4 (OD^2 - ID^2) [length^2]."),
+    "section.moment_of_inertia": ("OD, ID [length].", "I = pi/64 (OD^4 - ID^4) [length^4]."),
+    "section.polar_moment_of_inertia": ("OD, ID [length].", "J = 2 I [length^4]."),
+    "section.shear_modulus": ("E > 0; -1 < nu <= 0.5.", "G = E / (2 (1 + nu))."),
+    "section.section_properties": ("OD, ID [length]; E [force/length^2]; nu [-].", "SectionProperties; EA = E A, EI = E I, GJ = G J."),
+    "section.section_properties_imperial": ("OD, ID [in]; E [ksi]; nu [-].", "SectionProperties in SI (m, m^2, m^4, Pa, N, N m^2)."),
 }
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a design.
 INPUTS = {
@@ -120,6 +139,10 @@ INPUTS = {
     "deck": {"deck_elevation_m": 25.0, "still_water_elevation_m": 1.5, "crest_height_m": 12.0,
              "required_clearance_m": 1.5, "datum": "LAT"},
     "deck_heave_sweep_m": [0.0, -2.0, -4.0, -6.0, -8.0, -10.0, -12.0],
+    "section": {"outer_diameter": 0.5, "inner_diameter": 0.45, "youngs_modulus": 207.0e9,
+                "poisson_ratio": 0.3},
+    "section_imperial": {"outer_diameter_in": 21.0, "inner_diameter_in": 19.25,
+                         "youngs_modulus_ksi": 30000.0, "poisson_ratio": 0.3},
 }
 
 
@@ -178,7 +201,22 @@ def calculate():
         sweep.append(row)
     heave, clearance_sweep = calculate_heave(i)
     return {"inputs": i, "worked": worked, "mud_sweep": sweep,
-            "heave": heave, "clearance_sweep": clearance_sweep}
+            "heave": heave, "clearance_sweep": clearance_sweep,
+            "section": calculate_section(i)}
+
+
+def calculate_section(i):
+    """Call section on the synthetic tubular (revision C)."""
+    from dataclasses import asdict
+
+    from digitalmodel.drilling_riser import section as sec
+
+    return {
+        "metric": asdict(sec.section_properties(**i["section"])),
+        "imperial": asdict(sec.section_properties_imperial(**i["section_imperial"])),
+        "f8_overflow_od": _refusal(lambda: sec.section_properties(1.0e100, 0.0, 207.0e9, 0.3)),
+        "f8_infinite_ei": _refusal(lambda: sec.section_properties(1.0e70, 0.0, 1.0e300, 0.3)),
+    }
 
 
 def calculate_heave(i):
@@ -271,6 +309,7 @@ def render(data):
         f"<li><code>{esc(p)}</code>; SHA-256: <code>{hashlib.sha256((ROOT / p).read_bytes()).hexdigest()}</code></li>"
         for p in SOURCES)
     h, cs = data["heave"], data["clearance_sweep"]
+    sm, si = data["section"]["metric"], data["section"]["imperial"]
     tv = h["travel"]
     travel_rows = "".join(
         f"<tr><td>{esc(b)}</td><td>{tv[b]['up_travel_m']:.3f}</td><td>{tv[b]['up_margin_m']:.3f}</td>"
@@ -290,17 +329,18 @@ pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
 <header><h1>Drilling riser module report: tension chain, heave and riser travel</h1>
-<p>Minimum slip-ring tension, minimum top tension with tensioners lost, rig tensioner capacity check and the flat-factor screen (revision A); hull heave, stroke budget, riser travel at the tensioner and deck clearance (revision B); draft for technical review.</p></header>
+<p>Minimum slip-ring tension, minimum top tension with tensioners lost, rig tensioner capacity check and the flat-factor screen (revision A); hull heave, stroke budget, riser travel at the tensioner and deck clearance (revision B); tubular section properties (revision C); draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic string (W<sub>s</sub> 2,000 kN, B<sub>n</sub> 1,500 kN, 15.0 kN/m&sup3; mud over 1,500 m) the minimum slip-ring tension is {w['t_srmin_kn']:.1f} kN and the minimum top tension with one of six tensioners lost at R<sub>f</sub> 0.90 is {w['t_min_kn']:.1f} kN [H]. Five surviving 150-kip units give {w['capacity_kn']:.1f} kN, a utilization of {w['utilization']:.3f} against the limit of 1.000; the verdict is {esc(w['verdict'])} [H, S]. The flat 1.25 screen on the net submerged weight gives {w['flat_screen_kn']:.1f} kN, {100 * w['flat_screen_kn'] / w['t_min_kn']:.1f} % of the 16Q value, because it carries no mud column and no tensioner loss; it is not a minimum tension [H]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
 <p>The code review found two defects, now fixed. <code>check_rig_capability</code> with <code>n_fail=-1</code> counted 7 surviving units of 6 installed (4,670.631 kN) and read PASS; a negative demand also read PASS. <code>tensioner_system_factor</code> truncated a count of 1.5 failed units to 1. Both functions now refuse such inputs. Four further findings are recorded in section 8.</p>
 <p>Revision B adds the heave modules. For the synthetic semi-submersible (four 10 m &times; 8 m columns, four risers of 100 kN/m) the heave period falls from 20.000 s to {h['period']['period_s']:.3f} s with the risers [H]. A 10 m wave at RAO 0.5 gives a {h['wave']['amplitude_m']:.2f} m heave amplitude; the stroke budget nets {h['budget']['net_upstroke_m']:.2f} m of upstroke against a 5.00 m up stop, a margin of {h['stop_margin_m']:.2f} m [H]. Riser travel at the tensioner for a 1,500 m riser at 45 m peak offset reads {esc(tv['untensioned']['verdict'])} with an untensioned neutral position [H]. The deck clearance with the hull 10 m down equals the 1.5 m minimum and still meets it; at 12 m down it does not [H]. One defect was fixed (F7): an integer heave too large for a float raised <code>OverflowError</code> instead of <code>ValueError</code>.</p>
+<p>Revision C adds <code>section</code>. For a synthetic 0.500 m OD, 0.450 m ID steel tube (E 207 GPa, &nu; 0.3) the steel area is {sm['area']:.6f} m&sup2;, I is {sm['moment_of_inertia']:.9f} m&#8308;, EA is {sm['axial_stiffness'] / 1e9:.4f} GN and EI is {sm['bending_stiffness'] / 1e6:.4f} MN m&sup2; [H]. One defect was fixed (F8): finite inputs whose powers or products exceed the float range raised <code>OverflowError</code> or returned an infinite stiffness.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds about 70 modules: stack-up and tension, section properties, operability, tool passage, damping, heave and riser travel, conductor capacity, drift-off, campaign preparation and monitoring replay [S]. This report covers its tension core, the public names of <code>stackup</code> and <code>assembly</code>, with one worked example and a mud-weight sweep (revision A), and the heave, stroke and clearance modules <code>heave_response</code> and <code>motion_clearance</code> (revision B). The other modules are not covered by this revision and are listed as follow-up work on issue #7102.</p>
+<p>The package <code>{PACKAGE}</code> holds about 70 modules: stack-up and tension, section properties, operability, tool passage, damping, heave and riser travel, conductor capacity, drift-off, campaign preparation and monitoring replay [S]. This report covers its tension core, the public names of <code>stackup</code> and <code>assembly</code>, with one worked example and a mud-weight sweep (revision A), the heave, stroke and clearance modules <code>heave_response</code> and <code>motion_clearance</code> (revision B), and the tubular section properties of <code>section</code> (revision C). The other modules are not covered by this revision and are listed as follow-up work on issue #7102.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The factors f<sub>wt</sub> and f<sub>bt</sub> are module defaults with the source the module docstring names [S]; their clause text has not been checked against a held edition of API RP 16Q, as the module itself states.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -323,13 +363,16 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Riser: L; T<sub>top</sub>; w; EA</td><td>1,500; 3.0e6; 1,000; 5.0e9</td><td>m; N; N/m; N</td><td>[H]</td></tr>
 <tr><td>Offsets steady; dynamic; heave, tide, draft amplitudes; stops up, down</td><td>30; 15; 2.0, 1.0, 0.5; 8.0, 8.0</td><td>m</td><td>[H]</td></tr>
 <tr><td>Deck underside; still water; crest; minimum clearance (datum LAT)</td><td>25.0; 1.5; 12.0; 1.5</td><td>m</td><td>[H]; the minimum is a caller criterion, not a code value</td></tr>
+<tr><td>Tube OD; ID; E; &nu; (revision C)</td><td>0.500; 0.450; 207e9; 0.3</td><td>m; m; Pa; -</td><td>[H]</td></tr>
+<tr><td>Imperial tube OD; ID; E; &nu;</td><td>21.000; 19.250; 30,000; 0.3</td><td>in; in; ksi; -</td><td>[H]; 1 in = 0.0254 m, 1 ksi = 6,894,757.293178 Pa, the module constants [S]</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>T<sub>SRmin</sub> = W<sub>s</sub> f<sub>wt</sub> - B<sub>n</sub> f<sub>bt</sub> + A<sub>i</sub> (d<sub>m</sub> H<sub>m</sub> - d<sub>w</sub> H<sub>w</sub>). T<sub>min</sub> = T<sub>SRmin</sub> N / (R<sub>f</sub> (N - n)) &times; fleet-angle factor. Capacity on a per-unit basis = (N - n) &times; unit rating; on a system basis = rating &times; (N - n) / N; an unstated basis gives INSUFFICIENT_DATA. Utilization = T<sub>min</sub> / capacity, PASS when at most 1.0 to 1e-9 relative. Flat screen T = W &times; 1.25. Effective tension T<sub>top</sub> - W &times; depth share. Barlow t = P OD SF / (2 SMYS) [S].</p>
 <p>Heave (revision B): K<sub>w</sub> = &gamma; L B per column, summed; T = T<sub>0</sub> / sqrt(1 + n k / K<sub>w</sub>) at fixed effective mass; heave range = H &times; multiplier &times; RAO, amplitude half of it; upstroke = tide + wave, downstroke = wave + offset + current + surge + tide, net upstroke = upstroke - non-wave downstroke; stop margin = up stop - net upstroke; F = K<sub>w</sub> z, stretch = F / (n k). Riser travel: set-down L - sqrt(L&sup2; - X&sup2;) at X = steady + dynamic offset, stretch (T<sub>top</sub> L - w L&sup2; / 2) / EA, down-travel = set-down + heave + tide + draft, up-travel = heave + tide + draft (+ stretch with an untensioned neutral position). Deck clearance = deck + upward heave - still water - crest, through <code>asset_integrity.air_gap.calculate_air_gap</code> [S]. The heave and travel formulas are first principles; the module names API 2MET only for the environmental inputs [S].</p>
+<p>Section (revision C): A = &pi;/4 (OD&sup2; - ID&sup2;), I = &pi;/64 (OD&#8308; - ID&#8308;), J = 2 I, G = E / (2 (1 + &nu;)), EA = E A, EI = E I, GJ = G J, in the consistent units of the inputs; the imperial layer converts inches and ksi to SI first [S]. The module docstring names Roark's Formulas and API RP 16Q / 2RD for these closed forms; they are standard hollow-circle geometry.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
-<p class="caption">Table 3. Module-level public names of <code>stackup</code>, <code>assembly</code>, <code>heave_response</code> and <code>motion_clearance</code>.</p>
+<p class="caption">Table 3. Module-level public names of <code>stackup</code>, <code>assembly</code>, <code>heave_response</code>, <code>motion_clearance</code> and <code>section</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Slip ring: 2,000 &times; 1.05 = 2,100.0 kN; 1,500 &times; 0.96 = 1,440.0 kN; mud term 0.18 &times; (15.0 &times; 1,500 - 10.05 &times; 1,500) = 0.18 &times; 7,425 = 1,336.5 kN; T<sub>SRmin</sub> = 2,100.0 - 1,440.0 + 1,336.5 = {w['t_srmin_kn']:.1f} kN [H].</p>
 <p>Top tension: 6 / (0.90 &times; 5) = {w['system_factor']:.6f}; T<sub>min</sub> = 1,996.5 &times; 1.333333 &times; 1.00 = {w['t_min_kn']:.1f} kN. Capacity 5 &times; 150 &times; 4.44822 = {w['capacity_kn']:.3f} kN; utilization 2,662.0 / 3,336.165 = {w['utilization']:.6f}, {esc(w['verdict'])} against 1.0 [H].</p>
@@ -339,9 +382,11 @@ nav a {{ margin-right: 1em; }}
 <p>Wave heave: 10 &times; 1.86 &times; 0.5 = {h['wave']['range_m']:.2f} m range, {h['wave']['amplitude_m']:.2f} m amplitude. Budget: up 1.0 + 4.65 = {h['budget']['upstroke_m']:.2f} m; non-wave down 0.7 + 0.3 + 0.5 + 1.0 = 2.50 m; down 4.65 + 2.50 = {h['budget']['downstroke_m']:.2f} m; net upstroke 5.65 - 2.50 = {h['budget']['net_upstroke_m']:.2f} m; margin to the 5.00 m stop {h['stop_margin_m']:.2f} m [H].</p>
 <p>Buoyancy stretch: F = 3,216,000 &times; 0.5 = {h['stretch']['buoyancy_force_n']:,.0f} N; stretch 1,608,000 / 400,000 = {h['stretch']['quasi_static_stretch_m']:.3f} m; &times; 1.3 = {h['stretch']['dynamic_stretch_m']:.3f} m; load per riser 1.3 &times; 1,608,000 / 4 = {h['stretch']['dynamic_load_per_riser_n']:,.0f} N [H]. The force is the imposed-heave increment, not an equilibrium of hull and riser springs, as the module states.</p>
 <p>Riser travel: set-down 1,500 - sqrt(1,500&sup2; - 45&sup2;) = 1,500 - 1,499.32485 = {tv['tensioned']['set_down_total_m']:.5f} m; stretch (3.0e6 &times; 1,500 - 1,000 &times; 1,500&sup2; / 2) / 5.0e9 = 3.375e9 / 5.0e9 = {tv['tensioned']['stretch_m']:.3f} m; bottom tension 3.0e6 - 1.5e6 = {tv['tensioned']['bottom_tension_n']:,.0f} N. Down-travel 0.67515 + 2.0 + 1.0 + 0.5 = {tv['tensioned']['down_travel_m']:.3f} m, margin {tv['tensioned']['down_margin_m']:.3f} m; up-travel {tv['tensioned']['up_travel_m']:.3f} m (tensioned) or 3.5 + 0.675 = {tv['untensioned']['up_travel_m']:.3f} m (untensioned), margin {tv['tensioned']['up_margin_m']:.3f} m or {tv['untensioned']['up_margin_m']:.3f} m [H].</p>
+<h3>Revision C: tubular section</h3>
+<p>OD&sup2; - ID&sup2; = 0.25 - 0.2025 = 0.0475 m&sup2;; A = &pi;/4 &times; 0.0475 = {sm['area']:.6f} m&sup2;. OD&#8308; - ID&#8308; = 0.0625 - 0.04100625 = 0.02149375 m&#8308;; I = &pi;/64 &times; 0.02149375 = {sm['moment_of_inertia']:.9f} m&#8308;; J = 2 I = {sm['polar_moment']:.9f} m&#8308;. G = 207e9 / 2.6 = {sm['shear_modulus'] / 1e9:.4f} GPa. EA = 207e9 &times; {sm['area']:.6f} = {sm['axial_stiffness'] / 1e9:.4f} GN; EI = {sm['bending_stiffness'] / 1e6:.4f} MN m&sup2;; GJ = {sm['torsional_stiffness'] / 1e6:.4f} MN m&sup2; [H]. The imperial 21 in &times; 19.25 in tube at 30,000 ksi gives A = {si['area']:.6f} m&sup2; and EI = {si['bending_stiffness'] / 1e6:.4f} MN m&sup2;, identical to the metric call on the converted inputs [T].</p>
 <p>Deck clearance with the hull 10 m down: 25.0 - 10.0 - 1.5 - 12.0 = {cs[5]['clearance_m']:.3f} m, equal to the 1.5 m minimum, so the margin is {cs[5]['margin_m']:.3f} m and the minimum is met [H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/drilling_riser/test_tension_chain_counts_7102.py</code> asserts the capacity and utilization by hand and the F1 and F2 refusals; the existing <code>tests/drilling_riser/test_assembly.py</code> and <code>test_input_checks_and_small_values.py</code> assert the 16Q composition. <code>tests/reporting/test_drilling_riser_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs and module constants; no rig data, riser analysis or second implementation is compared. Revision B: <code>tests/drilling_riser/test_heave_clearance_7102.py</code> asserts the heave chain, riser travel and deck clearance by hand and the F7 refusal; the existing <code>test_heave_response.py</code> and <code>test_motion_clearance.py</code> cover the input contracts.</p>
+<p><code>tests/drilling_riser/test_tension_chain_counts_7102.py</code> asserts the capacity and utilization by hand and the F1 and F2 refusals; the existing <code>tests/drilling_riser/test_assembly.py</code> and <code>test_input_checks_and_small_values.py</code> assert the 16Q composition. <code>tests/reporting/test_drilling_riser_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs and module constants; no rig data, riser analysis or second implementation is compared. Revision B: <code>tests/drilling_riser/test_heave_clearance_7102.py</code> asserts the heave chain, riser travel and deck clearance by hand and the F7 refusal; the existing <code>test_heave_response.py</code> and <code>test_motion_clearance.py</code> cover the input contracts. Revision C: <code>tests/drilling_riser/test_section_report_7102.py</code> asserts the section values by hand, the imperial layer and the F8 refusals; the existing <code>test_section_properties.py</code> covers the diameter checks.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Mud weight density [kN/m&sup3;]</th><th>T<sub>SRmin</sub> [kN]</th><th>T<sub>min</sub>, one unit lost [kN]</th><th>Utilization [-]</th><th>Verdict</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 4. Tension chain of the synthetic string against mud weight (six 150-kip units, one lost, R<sub>f</sub> 0.90).</p>
@@ -361,8 +406,10 @@ nav a {{ margin-right: 1em; }}
 <li><b>F5, open.</b> <code>top_tension_required</code> is a flat screen on submerged weight with an uncited 1.25 factor. In this example it gives {w['flat_screen_kn']:.1f} kN against {w['t_min_kn']:.1f} kN from the 16Q chain; its name reads as a requirement [S, H].</li>
 <li><b>F6, open.</b> The API RP 16Q clause text and the ABS equation numbers are stated as the module docstrings give them; they are not checked against publisher copies here [S].</li>
 <li><b>F7, fixed.</b> <code>deck_clearance_with_heave</code> with an integer heave or deck elevation of 10**400 raised <code>OverflowError: int too large to convert to float</code>, which a caller catching <code>ValueError</code> misses. Now: <code>{esc(h['f7_huge_int_heave'])}</code> [S, T].</li>
+<li><b>F8, fixed.</b> <code>section_properties(1e100, 0, 207e9, 0.3)</code> raised <code>OverflowError: (34, 'Numerical result out of range')</code>, and <code>section_properties(1e70, 0, 1e300, 0.3)</code> returned EI = inf. Now: <code>{esc(data['section']['f8_overflow_od'])}</code>; <code>{esc(data['section']['f8_infinite_ei'])}</code> [S, T].</li>
+<li>Section limits as the module states: a plain hollow circle; no corrosion allowance, coating, buoyancy, auxiliary lines or joint ends are included [S].</li>
 <li>Heave limits as the module states: linear uncoupled heave, constant waterplane, identical parallel riser springs, scalar RAOs; stroke budgets and riser travel are arithmetic envelopes that assume coincident peaks, not a time history [S].</li>
-<li>NOT_EVALUATED: dynamic tension, stroke and recoil; heave phase, damping and coupled hull-riser dynamics; wave run-up and wave-structure interaction at the deck; riser angles and stresses; the fleet-angle factor of a real wireline rig; every module outside <code>stackup</code>, <code>assembly</code>, <code>heave_response</code> and <code>motion_clearance</code>.</li>
+<li>NOT_EVALUATED: dynamic tension, stroke and recoil; heave phase, damping and coupled hull-riser dynamics; wave run-up and wave-structure interaction at the deck; riser angles and stresses; the fleet-angle factor of a real wireline rig; every module outside <code>stackup</code>, <code>assembly</code>, <code>heave_response</code>, <code>motion_clearance</code> and <code>section</code>, including <code>riser_properties</code>.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F5 should be settled by renaming the flat screen or documenting it beside the 16Q chain in the public API. The other modules of the package should each receive a report revision. A stroke or clearance design should use vessel RAOs, a metocean basis and tensioner data for the rig. A tension design should use rig tensioner data and a held edition of API RP 16Q, not these synthetic values.</p>
@@ -383,14 +430,15 @@ nav a {{ margin-right: 1em; }}
 README = f"""# Drilling riser module report: tension chain, heave and riser travel
 
 The [module report](index.html) reviews `stackup`, `assembly`,
-`heave_response` and `motion_clearance` in `{PACKAGE}`. It works the minimum
+`heave_response`, `motion_clearance` and `section` in `{PACKAGE}`. It works the minimum
 slip-ring tension, the minimum top tension with one tensioner lost and the rig
 capacity check by hand and sweeps the mud weight (revision A). It works the
 heave period with risers, the stroke budget, riser travel at the tensioner and
-the deck clearance against downward heave by hand (revision B). It records
-three fixed defects (a negative failure count read PASS; a fractional failure
-count was truncated; a huge integer heave raised OverflowError) and four open
-findings. The other drilling_riser modules are not covered yet.
+the deck clearance against downward heave by hand (revision B), and the
+tubular section properties of `section` (revision C). It records four fixed
+defects (a negative failure count read PASS; a fractional failure count was
+truncated; a huge integer heave raised OverflowError; a float overflow in the
+section properties raised OverflowError or gave inf) and four open findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 

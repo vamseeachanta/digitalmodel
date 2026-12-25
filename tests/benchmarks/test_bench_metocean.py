@@ -6,7 +6,8 @@ Most references are closed forms. The JONSWAP gamma = 3.3 values have no
 closed form; they are numerical references, recomputed below by two
 integration methods. The Gumbel likelihood fit (extreme-gumbel-mle-seed-maxima)
 and the Weibull moment fit (weibull-fit-over-threshold) are numerical roots,
-checked against their defining equations. A case that disagrees is a finding
+checked against their defining equations. The GEV fits (extreme-gev-fit-*) are
+likelihood maxima, re-fitted below by a second optimiser. A case that disagrees is a finding
 with an open benchmark-gap issue;
 it is marked xfail (strict) here until the module is fixed, so a fix shows up
 as XPASS. Cases marked ``assumed`` run, but are kept out of the score.
@@ -33,15 +34,13 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-# #6210 (#6347), #6211, #6213, #6214 (#6337) and #7273 (#7285) are fixed on main;
-# their cases now pass.
+# #6210 (#6347), #6211, #6213, #6214 (#6337), #7273 (#7285), #7272 (#7329) and
+# #7275 are fixed on main; their cases now pass.
 KNOWN_GAPS: dict[str, str] = {
     "spectrum-statistics-calm-sea":
         "#6212: spectrum_statistics raises ZeroDivisionError on a zero-energy spectrum",
-    "profile-froya-dnv-boolean-speed":
-        "#7272: FroyaTypeModel.speed reads True as 1 m/s",
-    "profile-froya-iso-reference-height-from-steps":
-        "#7275: the ISO entry refuses 10 m built from 100 steps of 0.1 m",
+    "extreme-gev-fit-boolean-maxima":
+        "#7413: fit_gev reads booleans as 1.0 and 0.0 and fits them",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
@@ -353,3 +352,60 @@ def test_weibull_moment_fit_solves_its_equation():
     expected = case["expected"]
     for got, name in ((k, "shape"), (scale, "scale"), (median, "median")):
         assert got == pytest.approx(expected[name], rel=1e-12), name
+
+
+def _gev_nll(theta, x):
+    """GEV negative log-likelihood from the CDF of Gilleland and Katz (2016) eq. (2)."""
+    import numpy as np
+
+    mu, log_sigma, xi = theta
+    sigma = math.exp(log_sigma)
+    t = 1 + xi * (np.asarray(x, dtype=float) - mu) / sigma
+    if np.any(t <= 0):
+        return 1e300
+    return (len(x) * log_sigma + (1 + 1 / xi) * float(np.sum(np.log(t)))
+            + float(np.sum(t ** (-1 / xi))))
+
+
+def _gev_mle(x):
+    """Second fit, independent of scipy.stats.genextreme.fit: Nelder-Mead, two starts."""
+    import numpy as np
+    from scipy.optimize import minimize
+
+    x = np.asarray(x, dtype=float)
+    best = None
+    for xi0 in (0.05, -0.1):
+        r = minimize(_gev_nll, (x.mean(), math.log(x.std()), xi0), args=(x,),
+                     method="Nelder-Mead",
+                     options={"xatol": 1e-12, "fatol": 1e-14, "maxiter": 40000,
+                              "maxfev": 80000})
+        if best is None or r.fun < best.fun:
+            best = r
+    mu, log_sigma, xi = best.x
+    return mu, math.exp(log_sigma), xi
+
+
+def _gev_sample(case):
+    arg = case["args"][0]
+    return arg["int32_array"] if isinstance(arg, dict) else arg
+
+
+@pytest.mark.parametrize("case_id", ["extreme-gev-fit-heavy-tail",
+                                     "extreme-gev-fit-bounded-tail",
+                                     "extreme-gev-fit-int32-maxima"])
+def test_gev_fit_references_by_independent_likelihood(case_id):
+    case = _case(case_id)
+    mu, sigma, xi = _gev_mle(_gev_sample(case))
+    expected = case["expected"]
+    assert mu == pytest.approx(expected["loc"], rel=1e-7)
+    assert sigma == pytest.approx(expected["scale"], rel=1e-6)
+    assert xi == pytest.approx(expected["xi"], abs=1e-6)
+
+
+def test_gev_fit_return_level_follows_eq4():
+    fit = _case("extreme-gev-fit-heavy-tail")["expected"]
+    case = _case("extreme-gev-fit-return-level-T100")
+    assert case["args"][0]["args"][0] == _case("extreme-gev-fit-heavy-tail")["args"][0]
+    y = -math.log1p(-1 / case["kwargs"]["return_period_years"])
+    level = fit["loc"] + fit["scale"] * (y ** -fit["xi"] - 1) / fit["xi"]
+    assert level == pytest.approx(case["expected"]["level"], rel=1e-9)

@@ -10,13 +10,17 @@ MAX_BYTES = 32768
 SELECTION_RULE = 'sorted triggers, then sorted union of initial/final nonzero parents; first-occurrence dedup'
 
 
+def _identifiers(values):
+    """Accept exact int PIDs only: True would alias PID 1 and NumPy ints are not canonical."""
+    if any(type(value) is not int or not 0 <= value < 2**32 for value in values):
+        raise ValueError('Invalid identifier')
+
+
 def _validated(row):
     fields = {'pid', 'creation_time', 'name', 'executable_path'}
     if not isinstance(row, dict) or set(row) not in (fields, fields | {'parent_pid'}):
         raise ValueError('Invalid identity fields')
-    for key in ('pid', 'parent_pid'):
-        if key in row and (type(row[key]) is not int or not 0 <= row[key] < 2**32):
-            raise ValueError('Invalid identifier')
+    _identifiers(row[key] for key in ('pid', 'parent_pid') if key in row)
     value = row['creation_time']
     if not isinstance(value, str) or not re.fullmatch(r'[0-9]{1,20}(?:\.[0-9]{1,20})?', value):
         raise ValueError('Invalid creation time')
@@ -73,6 +77,17 @@ def _candidates(initial, final, triggers):
 
 
 def capture_parent_identities(initial, final, rows, triggers):
+    """Capture refusal-only identities for exact int PID tables and triggers.
+
+    Triggers may be any non-text iterable (list, tuple, set, repeats); the record
+    is the same for each spelling. Bool, NumPy, float or out-of-range PIDs and
+    non-dict tables raise ValueError before any process is sampled.
+    """
+    if (not isinstance(initial, dict) or not isinstance(final, dict)
+            or isinstance(triggers, (str, bytes, dict))):
+        raise ValueError('Invalid identifier containers')
+    triggers = list(triggers)
+    _identifiers([*triggers, *(v for table in (initial, final) for pair in table.items() for v in pair)])
     candidates = _candidates(initial, final, triggers)
     selected = candidates[:MAX_IDENTITIES]
     originals = {row['pid']: row for row in rows if row['pid'] in selected}
