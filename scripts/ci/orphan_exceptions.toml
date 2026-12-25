@@ -93,6 +93,7 @@ paths = [
     "tests/floating_wind/test_openfast_decay_deck.py",
     "tests/floating_wind/test_openfast_decay_run.py",
     "tests/floating_wind/test_openfast_runner.py",
+    "tests/floating_wind/test_platform_cases_7307.py",
     "tests/floating_wind/test_qualification.py",
     "tests/floating_wind/test_reliability.py",
     "tests/floating_wind/test_report.py",
