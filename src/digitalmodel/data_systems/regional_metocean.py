@@ -31,6 +31,9 @@ solver-neutral sea-state case per scatter bin with the marginal wind
 statistics attached. ``python -m digitalmodel.data_systems.regional_metocean
 --check`` recomputes the wind statistics and fails when ``data.json`` differs.
 
+A second US East Coast region, ``us_east_montauk_44017``, holds wind
+statistics only, from the 2003 and 2004 ISD 996330 record of NDBC buoy 44017.
+
 Brazil (#7310): the region ``brazil_campos_albacora_p25`` holds wind
 statistics only, from the 2020 to 2024 ISD 868905 record of the Albacora P-25
 platform (Campos Basin) held in ``data/regional_metocean``. The anemometer
