@@ -43,6 +43,7 @@ modelled: one reference node carries the stated head.
 from __future__ import annotations
 
 import math
+import sys
 from collections import deque
 from dataclasses import dataclass, field
 from numbers import Integral, Real
@@ -204,7 +205,8 @@ def pipe_head_loss(
     derivative of a fixed-f loss r Q|Q| is zero there), so the loop
     correction never divides by zero. A Hazen-Williams pipe has slope
     (1.852 hf + 2 hm) / Q, the exact derivative, and f is the equivalent
-    Darcy factor (NaN at zero flow).
+    Darcy factor (NaN at zero flow, and at a flow so small that its velocity
+    head or (L/D) x velocity head is below the smallest normal float).
     """
     q = _real("flow_m3_s", flow_m3_s)
     nu = _positive("kinematic_viscosity", fluid.kinematic_viscosity)
@@ -220,8 +222,14 @@ def pipe_head_loss(
     if pipe.hazen_williams_c is not None:
         hw = hazen_williams_head_loss(abs(q), d, length, pipe.hazen_williams_c)
         hf = math.copysign(hw.friction_head_m, q)
-        # #7112 F1: a velocity head that underflows to zero gave ZeroDivisionError.
-        f = hf / (length / d * velocity_head) if velocity_head else math.nan
+        # #7112 F1 and its #7192 follow-up: the divisor is (L/D) x velocity head.
+        # A subnormal velocity head or divisor has lost precision, and with
+        # L < D it can round to zero, so f is NaN unless both are normal floats.
+        denom = length / d * velocity_head
+        if min(abs(velocity_head), abs(denom)) >= sys.float_info.min:
+            f = hf / denom
+        else:
+            f = math.nan
         slope = (HW_FLOW_EXPONENT * hf + 2.0 * hm) / q
         return PipeFlow(q, v, re, f, hf, hm, slope)
     if pipe.friction_factor is not None:
