@@ -121,7 +121,10 @@ def _cell(heading: str, value: Any) -> float | None:
         except ValueError as error:
             raise AGS4CPTError(f"{heading}: {value!r} is not a number") from error
     elif isinstance(value, Real) and not isinstance(value, bool):
-        number = float(value)
+        try:
+            number = float(value)
+        except OverflowError:
+            raise AGS4CPTError(f"{heading}: integer too large for a float") from None
     elif _null(value):
         return None
     else:
