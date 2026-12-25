@@ -1,0 +1,198 @@
+# ABOUTME: Pile axial load-displacement by integrating t-z and Q-z springs along the pile (#7316).
+# ABOUTME: Tip-up marching of a compressible pile; head displacement at a given head load.
+"""Axial load-displacement of a single pile from its t-z and Q-z springs.
+
+The pile is an axial bar of stiffness EA (kN) with its head at the mudline,
+resisted by shaft springs (t-z, kPa against displacement) on each segment and
+a tip spring (Q-z, kN against displacement). Compression and downward
+displacement are positive.
+
+Method (load-transfer marching from the tip): choose a tip displacement
+``z_b``; the tip carries ``Q(z_b)``. Going up one element of length h, the
+axial force grows by the mobilised shaft friction ``t(z_mid) p h`` and the
+displacement grows by the elastic shortening ``(P_bottom + P_top) / 2 * h / EA``.
+The element mid-point displacement is iterated to convergence. The head load
+and head displacement of each chosen tip displacement give one point of the
+load-displacement curve, so the curve is traced without a stiffness matrix
+and follows a softening (clay residual) branch.
+
+Comparator: for linear springs t = k z and Q = K_b z the governing equation
+EA w'' = k p w gives the head stiffness
+P/w = EA lam (Omega + tanh(lam L)) / (1 + Omega tanh(lam L)),
+lam = sqrt(k p / EA), Omega = K_b / (EA lam); the tests check the solver
+against it.
+
+The springs come from :mod:`digitalmodel.geotechnical.pile_load_transfer`
+(API RP 2GEO (2011) Sec. 8.4). Not covered: cyclic degradation, a free length
+above the mudline, residual driving stresses, group effects and tension
+loading (tension capacity is not established in this package).
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any
+
+from digitalmodel.geotechnical.pile_axial_cases import DEFAULT_CATALOGUE
+from digitalmodel.geotechnical.pile_load_transfer import case_load_transfer, mobilised
+
+METHOD = ("Load-transfer marching from the tip over t-z and Q-z springs; "
+          "springs by API RP 2GEO (2011) Sec. 8.4")
+_MAX_ITERATIONS = 200
+_TOLERANCE_M = 1e-14
+
+
+def _positive(name: str, value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a number")
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be finite and positive")
+    return float(value)
+
+
+def _tip_displacements(values: Any) -> list[float]:
+    out = [_positive("tip_displacements_m", value) for value in values]
+    if not out or any(b <= a for a, b in zip(out, out[1:])):
+        raise ValueError("tip_displacements_m must be positive and increasing")
+    return out
+
+
+def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
+           ea: float, tip_displacement: float) -> dict[str, Any]:
+    """Head load and displacement for one tip displacement (segments top to bottom)."""
+    force = mobilised(tip, tip_displacement)
+    tip_force = force
+    z = tip_displacement
+    shaft = 0.0
+    for segment in reversed(segments):
+        h = segment["thickness_m"]
+        p = segment["perimeter_m"]
+        z_mid = z
+        for _ in range(_MAX_ITERATIONS):
+            friction = mobilised(segment["tz_kpa"], z_mid) * p * h
+            z_top = z + (2.0 * force + friction) / 2.0 * h / ea
+            new_mid = 0.5 * (z + z_top)
+            if abs(new_mid - z_mid) <= _TOLERANCE_M + 1e-12 * abs(new_mid):
+                z_mid = new_mid
+                break
+            z_mid = new_mid
+        else:
+            raise RuntimeError("element displacement did not converge; "
+                               "use shorter segments")
+        friction = mobilised(segment["tz_kpa"], z_mid) * p * h
+        z = z + (2.0 * force + friction) / 2.0 * h / ea
+        force += friction
+        shaft += friction
+    return {"tip_displacement_m": tip_displacement, "tip_kn": tip_force,
+            "shaft_kn": shaft, "head_load_kn": force, "head_displacement_m": z}
+
+
+def load_displacement_curve(
+    segments: list[dict[str, Any]],
+    tip_qz_kn: list[tuple[float, float]],
+    axial_stiffness_kn: float,
+    tip_displacements_m: list[float] | None = None,
+) -> dict[str, Any]:
+    """Head load-displacement points of a pile.
+
+    Args:
+        segments: Pile elements from the head (mudline) down, each with
+            ``thickness_m``, ``perimeter_m`` and ``tz_kpa`` (displacement m,
+            unit friction kPa) points.
+        tip_qz_kn: Tip (displacement m, resistance kN) points.
+        axial_stiffness_kn: EA of the pile (kN); the caller gives it, there is
+            no default material or section.
+        tip_displacements_m: Increasing tip displacements to evaluate. Default:
+            40 points spaced logarithmically from 1e-3 to 1 times the last
+            ordinate of the tip curve.
+
+    Returns:
+        ``points`` (tip and head displacement m, tip, shaft and head load kN),
+        ``peak_head_load_kn``, ``method`` and the ``model`` inputs used.
+    """
+    ea = _positive("axial_stiffness_kn", axial_stiffness_kn)
+    if not segments:
+        raise ValueError("segments must not be empty")
+    for segment in segments:
+        _positive("thickness_m", segment["thickness_m"])
+        _positive("perimeter_m", segment["perimeter_m"])
+    if tip_displacements_m is None:
+        last = tip_qz_kn[-1][0]
+        tip_displacements_m = [last * 10.0 ** (-3.0 + 3.0 * i / 39) for i in range(40)]
+    tips = _tip_displacements(tip_displacements_m)
+    points = [_march(segments, tip_qz_kn, ea, z) for z in tips]
+    return {
+        "points": points,
+        "peak_head_load_kn": max(point["head_load_kn"] for point in points),
+        "method": METHOD,
+        "model": {"segments": segments, "tip_qz_kn": tip_qz_kn, "axial_stiffness_kn": ea},
+    }
+
+
+def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> dict[str, Any]:
+    """Head displacement at one compressive head load, on the rising branch.
+
+    The load is bracketed between two traced points and the tip displacement
+    is bisected until the head load matches. A load above the highest traced
+    head load returns status ``not established``: the load-displacement
+    curve does not reach it in the traced range.
+    """
+    target = _positive("head_load_kn", head_load_kn)
+    model = result["model"]
+    points = result["points"]
+    if target > result["peak_head_load_kn"]:
+        return {"status": "not established", "head_load_kn": target,
+                "head_displacement_m": None,
+                "reason": (f"load exceeds the peak traced head load "
+                           f"{result['peak_head_load_kn']:.1f} kN")}
+    low = 0.0
+    high = None
+    for point in points:
+        if point["head_load_kn"] >= target:
+            high = point["tip_displacement_m"]
+            break
+        low = point["tip_displacement_m"]
+    for _ in range(200):
+        mid = 0.5 * (low + high)
+        trial = _march(model["segments"], model["tip_qz_kn"], model["axial_stiffness_kn"], mid)
+        if trial["head_load_kn"] < target:
+            low = mid
+        else:
+            high = mid
+        if high - low <= 1e-15 + 1e-13 * high:
+            break
+    answer = _march(model["segments"], model["tip_qz_kn"], model["axial_stiffness_kn"], high)
+    answer["status"] = "established"
+    return answer
+
+
+def case_load_displacement(
+    case: dict[str, Any],
+    axial_stiffness_kn: float,
+    residual_ratio: float | None = None,
+    subdivisions: int = 4,
+    tip_displacements_m: list[float] | None = None,
+    catalogue_directory: str | Path = DEFAULT_CATALOGUE,
+) -> dict[str, Any]:
+    """Load-displacement curve of one solver-neutral case spec.
+
+    The springs are those of :func:`pile_load_transfer.case_load_transfer`;
+    each soil slice is split into ``subdivisions`` elements. ``residual_ratio``
+    is required for clay (0.70 to 0.90, API RP 2GEO Sec. 8.4).
+    """
+    if isinstance(subdivisions, bool) or not isinstance(subdivisions, int) or subdivisions < 1:
+        raise ValueError("subdivisions must be a positive integer")
+    transfer = case_load_transfer(case, residual_ratio, catalogue_directory)
+    perimeter = math.pi * case["geometry"]["outer_diameter_m"]
+    segments = []
+    for layer in transfer["slices"]:
+        h = layer["thickness_m"] / subdivisions
+        segments.extend({"thickness_m": h, "perimeter_m": perimeter, "tz_kpa": layer["tz_kpa"]}
+                        for _ in range(subdivisions))
+    result = load_displacement_curve(segments, transfer["tip"]["qz_kn"], axial_stiffness_kn,
+                                     tip_displacements_m)
+    result["case_id"] = case["case_id"]
+    result["tip_basis"] = transfer["tip"]["tip_basis"]
+    result["method"] = f"{METHOD}; {transfer['method']}"
+    return result
