@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the production_engineering module report: inflow, ESP sizing, outflow and nodal point (#7109)."""
+"""Build the production_engineering module report: inflow, ESP sizing, outflow, nodal point and method selection (#7109)."""
 
 import argparse
 import ast
@@ -17,6 +17,7 @@ MODULE = f"{PACKAGE}/ipr_models.py"
 ESP = f"{PACKAGE}/esp_pump_hydraulics.py"
 VLP = f"{PACKAGE}/vlp_correlations.py"
 NODAL = f"{PACKAGE}/nodal_solver.py"
+SELECTOR = f"{PACKAGE}/method_selector.py"
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -47,9 +48,19 @@ CHANGES = [{
         "cannot flow raised 'range() arg 3 must not be zero' or brentq's sign error; it "
         "now raises a ValueError that names the missing intersection."
     ),
+}, {
+    "revision": "D", "date": "2026-12-25",
+    "change": (
+        "Adds method_selector: nine IPR selection cases and four VLP requests checked "
+        "against the decision rule written from the docstrings, with five input refusals. "
+        "Every selection stays NOT_EVALUATED for qualification. Fix F14: a list regime "
+        "raised TypeError (unhashable) instead of the documented ValueError for an "
+        "unknown regime; a non-text regime is now refused as unknown."
+    ),
 }]
 SOURCES = [
-    f"{PACKAGE}/__init__.py", MODULE, ESP, VLP, NODAL,
+    f"{PACKAGE}/__init__.py", MODULE, ESP, VLP, NODAL, SELECTOR,
+    "tests/production_engineering/test_method_selector_regime_7109.py",
     "tests/production_engineering/test_vlp_zero_rate_7109.py",
     "tests/production_engineering/test_nodal_no_flow_7109.py",
     "tests/production_engineering/test_esp_governing_check_7109.py",
@@ -87,6 +98,29 @@ NODAL_INVENTORY = {
     "NodalSolver": ("IPR; tubing; fluid; watercut; GOR; wellhead pressure [psia]; quality score; method; search limit [bopd].",
                     "Operating point by Brent's method (rate tolerance 0.1 bopd); ValueError naming a missing intersection (F11)."),
 }
+SELECTOR_INVENTORY = {
+    "SelectionAssessment": ("Method or None; rationale; sources; open checks.",
+                            "Record; qualification_status is always NOT_EVALUATED."),
+    "select_ipr_model": ("Reservoir state: Pr, Pb, minimum Pwf [psi], optional multirate flag; fluid: phase, optional solution_gas_drive and significant_skin flags.",
+                         "linear, vogel, composite or fetkovich; ValueError for an invalid pressure or flag; NotImplementedError for an unsupported fluid, skin or drive."),
+    "select_vlp_correlation": ("Regime: screening, vertical_oil, inclined_oil or gas_condensate; fluid phase.",
+                               "simplified_homogeneous for oil screening only; NotImplementedError otherwise; ValueError for an unknown or non-text regime (F14)."),
+    "assess_ipr_selection": ("As select_ipr_model.", "SelectionAssessment; method None with the selector's reason for an unsupported case."),
+    "assess_vlp_selection": ("As select_vlp_correlation.", "SelectionAssessment; method None with the reason for an unsupported request."),
+}
+# Revision D: IPR selection cases [case, Pr, Pb, minimum Pwf (psi), multirate,
+# solution-gas drive, phase, significant skin]; synthetic, not a field case.
+SELECTOR_CASES = [
+    ["interval above Pb", 3000.0, 2000.0, 2500.0, False, True, "oil", False],
+    ["Pwf equal to Pb", 3000.0, 2000.0, 2000.0, False, True, "oil", False],
+    ["crosses Pb", 3000.0, 2000.0, 1000.0, False, True, "oil", False],
+    ["Pr equal to Pb", 2000.0, 2000.0, 1000.0, False, True, "oil", False],
+    ["Pr below Pb", 1800.0, 2000.0, 1000.0, False, True, "oil", False],
+    ["multirate test declared", 3000.0, 2000.0, 2500.0, True, False, "oil", False],
+    ["below Pb, no solution-gas drive", 3000.0, 2000.0, 1000.0, False, False, "oil", False],
+    ["gas phase", 3000.0, 2000.0, 2500.0, False, True, "gas", False],
+    ["significant skin", 3000.0, 2000.0, 2500.0, False, True, "oil", True],
+]
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a field case.
 INPUTS = {
     "undersaturated": {"pr_psi": 3000.0, "pb_psi": 2000.0, "pi_bopd_psi": 1.0},
@@ -153,7 +187,54 @@ def calculate():
               "composite_bopd": comp.flow_rate(x), "fetkovich_bopd": fet.flow_rate(x)}
              for x in i["sweep_pwf_psi"]]
     return {"inputs": i, "worked": worked, "sweep": sweep, "esp": calculate_esp(),
-            "vlp": calculate_vlp()}
+            "vlp": calculate_vlp(), "selector": calculate_selector()}
+
+
+def calculate_selector():
+    """Revision D: IPR and VLP selection through the assessment API, and refusals."""
+    from digitalmodel.production_engineering.method_selector import (
+        assess_ipr_selection, assess_vlp_selection, select_ipr_model, select_vlp_correlation)
+
+    rows, reasons = [], set()
+    for case, pr, pb, pwf, multirate, gas, phase, skin in SELECTOR_CASES:
+        a = assess_ipr_selection(
+            {"reservoir_pressure_psi": pr, "bubble_point_psi": pb, "minimum_pwf_psi": pwf,
+             "multirate_test_available": multirate},
+            {"phase": phase, "solution_gas_drive": gas, "significant_skin": skin})
+        if a.method is None:
+            reasons.add(a.rationale)
+        rows.append({"case": case, "pr_psi": pr, "pb_psi": pb, "pwf_psi": pwf,
+                     "multirate": multirate, "solution_gas_drive": gas, "phase": phase,
+                     "significant_skin": skin, "method": a.method, "rationale": a.rationale,
+                     "qualification_status": a.qualification_status})
+    vlp = {name: assess_vlp_selection(regime, {"phase": phase}).method
+           for name, regime, phase in (("screening_oil", "screening", "oil"),
+                                       ("vertical_oil", "vertical_oil", "oil"),
+                                       ("screening_gas", "screening", "gas"),
+                                       ("gas_condensate", "gas_condensate", "gas"))}
+    good = {"reservoir_pressure_psi": 3000.0, "bubble_point_psi": 2000.0, "minimum_pwf_psi": 1000.0}
+    oil = {"phase": "oil", "solution_gas_drive": True}
+
+    def refusal(call):
+        try:
+            call()
+        except ValueError as error:
+            return str(error)
+        raise RuntimeError("an invalid selector input was not refused")
+
+    ipr_refusals = {
+        "pwf_above_pr": refusal(lambda: select_ipr_model({**good, "minimum_pwf_psi": 3500.0}, oil)),
+        "zero_bubble_point": refusal(lambda: select_ipr_model({**good, "bubble_point_psi": 0.0}, oil)),
+        "negative_pwf": refusal(lambda: select_ipr_model({**good, "minimum_pwf_psi": -1.0}, oil)),
+        "boolean_pressure": refusal(lambda: select_ipr_model({**good, "reservoir_pressure_psi": True}, oil)),
+        "text_flag": refusal(lambda: select_ipr_model(good, {**oil, "solution_gas_drive": "yes"})),
+    }
+    vlp_refusals = {
+        "unknown_text": refusal(lambda: select_vlp_correlation("annular", {"phase": "oil"})),
+        "list": refusal(lambda: select_vlp_correlation(["screening"], {"phase": "oil"})),
+    }
+    return {"ipr": rows, "unsupported_reasons": sorted(reasons), "vlp": vlp,
+            "ipr_refusals": ipr_refusals, "vlp_refusals": vlp_refusals}
 
 
 def calculate_esp():
@@ -250,6 +331,23 @@ def render(data):
     eu = ed["utilizations"]
     v, vi = data["vlp"], data["inputs"]["vlp"]
     vn, vg = v["nodal"], v["nodal_green"]
+    sel = data["selector"]
+    sv = sel["vlp"]
+    selector_rows = "".join(
+        f"<tr><td>{esc(r['case'])}</td><td>{r['pr_psi']:.0f}</td><td>{r['pb_psi']:.0f}</td>"
+        f"<td>{r['pwf_psi']:.0f}</td><td>{'yes' if r['multirate'] else 'no'}</td>"
+        f"<td>{'yes' if r['solution_gas_drive'] else 'no'}</td><td>{esc(r['phase'])}</td>"
+        f"<td>{'yes' if r['significant_skin'] else 'no'}</td><td>{esc(str(r['method']))}</td>"
+        f"<td>{esc(r['rationale'])}</td></tr>" for r in sel["ipr"])
+    refusal_labels = {"pwf_above_pr": "Min. Pwf 3500 psi above Pr 3000 psi",
+                      "zero_bubble_point": "Pb 0 psi", "negative_pwf": "Min. Pwf -1 psi",
+                      "boolean_pressure": "Pr given as True",
+                      "text_flag": "solution_gas_drive given as 'yes'",
+                      "unknown_text": "VLP regime 'annular'",
+                      "list": "VLP regime ['screening'] (F14)"}
+    selector_refusals = "".join(
+        f"<tr><td>{esc(refusal_labels[k])}</td><td><code>{esc(m)}</code></td></tr>"
+        for k, m in (*sel["ipr_refusals"].items(), *sel["vlp_refusals"].items()))
     vlp_rows = "".join(f"<tr><td>{r['q_bopd']:.0f}</td><td>{r['pwf_psi']:.3f}</td></tr>" for r in v["curve"])
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
@@ -283,7 +381,7 @@ pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </style></head><body class="hs-doc"><main class="wrap">
 <header><h1>Production engineering module report: inflow performance</h1>
-<p>Linear, Vogel, Fetkovich and composite inflow performance relationships, ESP sizing by total dynamic head, a simplified outflow traverse and the nodal operating point; draft for technical review.</p></header>
+<p>Linear, Vogel, Fetkovich and composite inflow performance relationships, ESP sizing by total dynamic head, a simplified outflow traverse, the nodal operating point and method selection; draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
@@ -291,10 +389,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>The code review found two defects, now fixed. <code>flowing_pressure</code> turned a non-finite rate into a pressure: a NaN rate gave Pwf = Pr (shut in) for Vogel and 0 psi for Fetkovich; +∞ gave 0 psi and −∞ gave Pr for the composite model. With Pr below Pb, <code>CompositeIpr</code> produced 455.6 bopd at zero drawdown (Pr 2000, Pb 2500, PI 1). Both now raise ValueError. Five inflow findings stay open (section 8).</p>
 <p>Revision B adds <code>esp_pump_hydraulics</code>. For a synthetic well producing 100 m³/d from a 1000 m dynamic fluid level, with the pump at 1200 m in 0.062 m tubing (Hazen-Williams C 120) and 1000 kPa at the wellhead, the TDH is {ed['total_dynamic_head_m']:.3f} m: {ed['friction_head_m']:.3f} m of friction and {ed['discharge_head_m']:.3f} m of discharge head. A pump of 6.0 m and 0.25 hp per stage needs {ed['stages_required']} stages and {ed['brake_power_hp']:.2f} hp, inside the 250-stage housing and the 80 hp motor rating. The screen is {esc(ed['screening_status'])}, governed by the rate check at {eu['rate_within_range']:.3f} [H, S]. The review found and fixed one defect (F8): at 50 m³/d, below the pump's 80 m³/d minimum, the screen failed but named the passing stage check as governing. The rate check now governs, at a utilization of {el['rate_utilization']:.3f} [S, T]. F9 records what the ESP screen leaves out.</p>
 <p>Revision C adds <code>vlp_correlations</code> and <code>nodal_solver</code>. The outflow model is a simplified single-pass homogeneous traverse, not a published correlation; the Hagedorn-Brown and Beggs-Brill names are deprecated aliases that return the same value. For 1000 bbl/d of water up 5000 ft of 2.441 in tubing at 200 psia wellhead pressure, Pwf is {v['water_pwf_psi']:.3f} psia: a 2366.667 psia static column and 17.739 psi of friction. For 35 °API oil without water and with 500 scf/bbl, Pwf is {v['gas_pwf_psi']:.3f} psia, because the gas lightens the column [H, S]. Against a Vogel well with Pr = Pb = 3000 psi and qmax 2000 bopd, the nodal point is {vn['q_bopd']:.1f} bopd at {vn['pwf_psi']:.3f} psia; an independent bisection on the hand traverse gives the same rate within the solver's 0.1 bopd tolerance [H, T]. The review found and fixed two defects. F10: a zero rate raised ZeroDivisionError; it now returns the static column. F11: a well that cannot flow raised "range() arg 3 must not be zero" or a root-finder sign error; it now raises a ValueError that names the missing intersection. F12 and F13 stay open (section 8).</p>
+<p>Revision D adds <code>method_selector</code>. Nine synthetic IPR cases give the method the docstrings state: linear while the interval stays at or above Pb (Pwf = Pb included), composite when it crosses Pb from an undersaturated reservoir, Vogel when Pr is at or below Pb, and Fetkovich when a multirate test is declared. Below Pb without a confirmed solution-gas drive, for a gas phase and with significant skin, no method is returned and the reason is kept. Only oil screening gets a VLP method, the simplified traverse; every selection stays NOT_EVALUATED for qualification. Fix F14: a list regime raised TypeError instead of the documented ValueError [H, S].</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> scores production tests, models inflow and outflow and finds the nodal operating point [S]. This report covers its inflow core, <code>ipr_models.py</code>, which the nodal solver and the reconciliation workflow call. Revision B adds <code>esp_pump_hydraulics.py</code>. Revision C adds <code>vlp_correlations</code> and <code>nodal_solver</code>. Out of scope, for follow-up reports: <code>test_quality_scorer</code>, <code>nonlinearity_flags</code>, <code>gigo_detector</code> and <code>reconciliation_workflow</code>; <code>pi_diagnostics</code>, <code>method_selector</code>, <code>marginal_well_economics</code> and <code>workflow</code>.</p>
+<p>The package <code>{PACKAGE}</code> scores production tests, models inflow and outflow and finds the nodal operating point [S]. This report covers its inflow core, <code>ipr_models.py</code>, which the nodal solver and the reconciliation workflow call. Revision B adds <code>esp_pump_hydraulics.py</code>. Revision C adds <code>vlp_correlations</code> and <code>nodal_solver</code>. Revision D adds <code>method_selector</code>. Out of scope, for follow-up reports: <code>test_quality_scorer</code>, <code>nonlinearity_flags</code>, <code>gigo_detector</code> and <code>reconciliation_workflow</code>; <code>pi_diagnostics</code>, <code>marginal_well_economics</code> and <code>workflow</code>.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a field, well or test record. Pressures share one datum; the module does not distinguish gauge from absolute [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -323,6 +422,9 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p><b>Outflow and nodal point (revision C).</b> The liquid density is ρ<sub>L</sub> = 62.4 SG<sub>o</sub> (1 − WC) + 62.4 WC lb/ft³ with SG<sub>o</sub> = 141.5 / (131.5 + API). A first estimate P<sub>wf</sub> = P<sub>wh</sub> + ρ<sub>L</sub> D / 144 sets the mean pressure p̄. At p̄ the in-situ gas rate is q<sub>g</sub> (14.7 / p̄)(T / 519.67) z, the no-slip holdup λ = q<sub>L</sub> / (q<sub>L</sub> + q<sub>g</sub>), the holdup H = λ<sup>0.85</sup> and ρ<sub>m</sub> = ρ<sub>L</sub> H + ρ<sub>g</sub> (1 − H). Friction uses the Churchill (1977) form of the Darcy factor at Re = ρ<sub>m</sub> v d / μ, or 64 / Re below Re 2100. P<sub>wf</sub> = P<sub>wh</sub> + ρ<sub>m</sub> D / 144 + f ρ<sub>m</sub> v² D / (2 g d 144), in a single pass. There is no flow-pattern map, no PVT and no inclination term. The nodal solver finds q where Pwf<sub>IPR</sub>(q) = Pwf<sub>VLP</sub>(q) by Brent's method on [0.1, min(search limit, 1.1 × AOF)], scanning upward from 10 bopd in steps of one twentieth of the upper bound if both ends share a sign [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{module_rows(VLP, VLP_INVENTORY)}{module_rows(NODAL, NODAL_INVENTORY)}</tbody></table>
 <p class="caption">Table 3a. Public names of <code>vlp_correlations.py</code>, then <code>nodal_solver.py</code>.</p>
+<p><b>Method selection (revision D).</b> <code>select_ipr_model</code> first checks the inputs: each pressure is a finite nonnegative number (not a boolean), each flag a boolean, Pr and Pb positive and Pwf at most Pr. It then applies, in order: a phase other than oil or significant skin is unsupported; a declared multirate test gives Fetkovich; Pwf at or above Pb gives linear; below Pb without solution-gas drive is unsupported; otherwise composite when Pr &gt; Pb, else Vogel. <code>select_vlp_correlation</code> returns the simplified traverse only for the screening regime with an oil phase; the other known regimes are unsupported, and a regime that is not one of the four names is refused. The <code>assess_*</code> functions return the same decision as a record with the rationale, sources and open checks; an unsupported case gives method None with the selector's reason. The selector fits no parameter and states no applicability range [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{module_rows(SELECTOR, SELECTOR_INVENTORY)}</tbody></table>
+<p class="caption">Table 3b. Public names of <code>method_selector.py</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Linear at 1000 psi: 1.0 × (3000 − 1000) = 2000.0 bopd. Composite: q<sub>b</sub> = 1.0 × (3000 − 2000) = 1000.0 bopd; qmax = 1000 + 2000 / 1.8 = 2111.111 bopd. At 1000 psi, s = 0.5, Vogel factor 1 − 0.1 − 0.2 = 0.7, q = 1000 + 1111.111 × 0.7 = 1777.778 bopd. Inverse at 1500 bopd: factor = 500 / 1111.111 = 0.45, so 0.8 s² + 0.2 s − 0.55 = 0, s = (−0.2 + √1.80) / 1.6 = 0.713525, Pwf = 1427.051 psi; the API returns {w['composite_pwf_at_rate_psi']:.3f} psi, within its 0.1 psi tolerance [H, S].</p>
 <p>Vogel from the test: r<sub>t</sub> = 1200 / 2000 = 0.6, factor (0.4)(1.48) = 0.592, qmax = 800 / 0.592 = 1351.351 bopd. At 600 psi, r = 0.3, factor 1 − 0.06 − 0.072 = 0.868, q = 1172.973 bopd. Inverse at 1000 bopd: 0.8 r² + 0.2 r − 0.26 = 0, r = (−0.2 + √0.872) / 1.6 = 0.458631, Pwf = 917.262 psi [H].</p>
@@ -333,6 +435,12 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table><thead><tr><th>Water rate [bbl/d]</th><th>VLP Pwf [psia]</th></tr></thead><tbody>{vlp_rows}</tbody></table>
 <p class="caption">Table 4. Water VLP curve from <code>vlp_curve</code>. The 0 bbl/d row is evaluated at 1 bbl/d (F12), 0.002 psi above the static column.</p>
 <p><b>Nodal point.</b> Vogel inverse Pwf(q) = Pr (−0.2 + √(0.04 + 3.2 (1 − q / qmax))) / 1.6 against the water traverse. An independent bisection in the report test finds the crossing; the API gives {vn['q_bopd']:.1f} bopd, Pwf {vn['pwf_psi']:.3f} psia (IPR {vn['ipr_pwf_psi']:.3f} psia at that rate). With no score the band is {esc(vn['confidence'])}, ±{vn['q_uncertainty_fraction']:.2f}, so {vn['q_low_bopd']:.1f} to {vn['q_high_bopd']:.1f} bopd; a score of 85 gives {esc(vg['confidence'])}, {vg['q_low_bopd']:.1f} to {vg['q_high_bopd']:.1f} bopd [H, S]. A Vogel well with Pr 2000 psi cannot lift the 2366.667 psia water column and is refused (F11) [T].</p>
+<p><b>Method selection (revision D).</b> Interval above Pb: 2500 &ge; 2000, linear. Pwf = Pb: 2000 &ge; 2000, linear. Crossing Pb: 1000 &lt; 2000 with solution-gas drive and 3000 &gt; 2000, composite. Pr = Pb = 2000 and Pr = 1800 &lt; Pb: Pr is not above Pb, Vogel. A declared multirate test gives Fetkovich even without solution-gas drive. Each row of Table 4a is the API record [H, S].</p>
+<table><thead><tr><th>Case</th><th>Pr [psi]</th><th>Pb [psi]</th><th>Min. Pwf [psi]</th><th>Multirate</th><th>Solution-gas drive</th><th>Phase</th><th>Skin</th><th>Method</th><th>Rationale</th></tr></thead><tbody>{selector_rows}</tbody></table>
+<p class="caption">Table 4a. IPR selection from <code>assess_ipr_selection</code>; every row has qualification NOT_EVALUATED.</p>
+<p>VLP: oil screening gives {esc(str(sv['screening_oil']))}; vertical oil, gas screening and gas condensate give {esc(str(sv['vertical_oil']))}, {esc(str(sv['screening_gas']))} and {esc(str(sv['gas_condensate']))} [S].</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{selector_refusals}</tbody></table>
+<p class="caption">Table 4b. Selector refusals (ValueError).</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/reporting/test_production_engineering_module_report.py</code> repeats the arithmetic of section 5 on the committed <a href="results.json">results.json</a>, checks every sweep row against the closed forms, rebuilds the report byte for byte and checks the manifest digests. <code>tests/production_engineering/test_review_findings_7109.py</code> holds the tests for F1 and F2; they failed on the unfixed code (13 failed, 5 passed). <code>tests/production_engineering/test_esp_governing_check_7109.py</code> holds the tests for F8; they failed on the unfixed code (4 failed). <code>test_vlp_zero_rate_7109.py</code> (F10, 3 failed with ZeroDivisionError) and <code>test_nodal_no_flow_7109.py</code> (F11, 2 failed) failed on the unfixed code; the report test repeats the revision C traverse and finds the nodal point by its own bisection. The report test also repeats the ESP arithmetic of section 5. The existing <code>test_ipr_validation.py</code> checks the Vogel calibration against the stabilized-test example cited in the module docstring [T]. No field-data or cross-simulator comparison is made here.</p>
 <h2 id="s7">7. Results</h2>
@@ -355,6 +463,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F11, fixed (revision C).</b> When VLP exceeds IPR at every rate, <code>NodalSolver</code> raised "range() arg 3 must not be zero" for an open flow below about 18 bopd (scan step 0), and otherwise the root finder's "f(a) and f(b) must have different signs". It now raises ValueError naming the missing intersection [S, T].</li>
 <li><b>F12, open.</b> <code>vlp_curve</code> and the nodal residual evaluate any rate below 1 bbl/d at 1 bbl/d. Since F10 the traverse handles zero, so the substitution can be removed; it changes values only below 1 bbl/d. The traverse also divides by the mean pressure, so a 0 psia wellhead with zero depth raises ZeroDivisionError.</li>
 <li><b>F13, open.</b> The traverse constants (z 0.85, 2 cP, holdup exponent 0.85, fresh-water density for oil SG) and the ±5/15/30 % rate bands are fixed and uncited. The bands are a stated screening convention, not a statistical interval. Single-pass mean-pressure evaluation underestimates gas expansion for a long or gassy column; a segmented traverse and a published correlation are not implemented [S].</li>
+<li><b>F14, fixed (revision D).</b> <code>select_vlp_correlation</code> tested the regime with <code>in</code> on a set, so a list raised "unhashable type: 'list'" (TypeError) where the docstring promises ValueError for an unknown regime, and <code>assess_vlp_selection</code> passed it through. A regime that is not text is now refused as unknown: <code>{esc(sel['vlp_refusals']['list'])}</code> [S, T].</li>
+<li><b>Selection limits.</b> The selector reads declared flags; it does not test whether a multirate test is valid, whether the drive is solution gas or whether skin is significant. Fetkovich is returned for any declared multirate test, and its coefficients stay with the caller. No numerical applicability envelope, calibration or original-paper example is evaluated, so a selection is not a qualification [S].</li>
 <li>NOT_EVALUATED: skin, non-Darcy flow, gas wells, water cut effects on inflow, transient inflow, future IPR prediction and any field validation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -386,6 +496,8 @@ drawdown below bubble point) and five open findings. Revision B adds ESP sizing
 minimum now governs the failed screen). Revision C adds the outflow traverse
 (`vlp_correlations.py`) and the nodal operating point (`nodal_solver.py`)
 worked by hand, with fixes F10 (zero rate) and F11 (no intersection).
+Revision D adds the method selector (`method_selector.py`) checked against its
+decision rule, with fix F14 (a non-text VLP regime is refused as unknown).
 
 Rebuild from the repository root:
 
