@@ -5,6 +5,10 @@ unrestricted-channel Romisch estimate, explicit clearance budget, speed-grid API
 citation requirements and synthetic worked example. Navigation remains
 `NOT_EVALUATED`; depth classification alone is not an acceptance criterion.
 
+The [module report](../../../../docs/reports/modules/parametric_hull_analysis/index.html)
+checks the wave number, encounter frequency, depth classes and shallow-water
+factor against hand calculations and lists the open review findings (#3327).
+
 `classify_depth(h, T)` uses the PIANC (1992) bands reported in [1, section 1]
 and independently in [2, Appendix A.1, p. 201]. Neither a PIANC Report 121
 clause nor DNV-RP-C205 is claimed as the depth-band source. The original

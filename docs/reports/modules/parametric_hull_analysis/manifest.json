@@ -1,13 +1,13 @@
 {
   "artifacts": {
-    "README.md": "ea79a5b2d496a4f1d65a8d3cb323e294545f2ec6b29a96f3c308beac66e6e196",
-    "changes.json": "adb5ccbec05d1c6fb41735fa9eb8a655ad378d2b074555b5a8121f364dd6ca42",
-    "index.html": "5ee593296880f3ba7e4a7ac34d85bbdf5da3e63cc4682264f00a17083e05d599",
+    "README.md": "0a71348049f22d4343307995035f2862df2317d28141a97306bc93b90deb63cc",
+    "changes.json": "c407286374527c3f4db6516b5052972184ee005c615e053579339df067dc860a",
+    "index.html": "5464fdd96d5b7cb911cf248f19098a41644012334e8f0a10c5475aeefef6cff2",
     "results.json": "388aba694a6c3964e5fcd0065b2c62f6042763b3e2075d1391b246403daa2594"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_parametric_hull_analysis_module_report.py",
-  "generator_sha256": "aecb8099dda1de79f5e23c255e07c76215ded1110944ebfb1ff52bad32793eff",
+  "generator_sha256": "7dbdfbb3c56d4e037562ef3ac1775ece2c66aba44b4c81ce213a9ebdf1d87399",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
@@ -19,9 +19,11 @@
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/docs/agent-pack.md": "cd018894d101185074c3061cd811d55fb99841504f4bdd9c1caa26802918ddd3",
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py": "235fe7002c05c8f69a85bab2192d0e287de10121ba6bff64a280229f02efff5e",
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py": "e62059cd5495b4ae1f7e66cd92666b26fa4a8233677139046b961d393fd95be1",
+    "src/digitalmodel/hydrodynamics/parametric_hull_analysis/passing_ship_sweep.py": "d81bcb9d0808875e13839c23167199817c2c076ad1a0410d5904e492ac818540",
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py": "75fc0b33ffb456664d101d9d96d860dda9fd488fe90b1fce994c8becede9f6fd",
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py": "ac63a62d463756cd8c64aae353dd5cff154388174b610a414af719b09dc6695a",
     "tests/hydrodynamics/parametric_hull_analysis/test_review_fixes_3327.py": "bd4fd32206de33fd937158cbd5dd3d451f0ffce83ead9a8a6dd7303f427a9207",
-    "tests/reporting/test_parametric_hull_analysis_module_report.py": "36516c596653327493247ee041910a7fe9c62623c52dd5f3df831568cb64b268"
+    "tests/hydrodynamics/parametric_hull_analysis/test_variation_id_scale_keys_3327.py": "ad26205386febb2e189faec9ea20285cbfd17556cf88dbc1cd24c30d2fb381fb",
+    "tests/reporting/test_parametric_hull_analysis_module_report.py": "07c07e08808e084d7251bb13e035cda81480767ba07bf6319ac3f04d6ffacf3c"
   }
 }
