@@ -54,6 +54,8 @@ INPUTS = (
     ("Vessels", "data/vessels/processed/particulars.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/rao_datasets.csv", "", "rows"),
     ("Floating wind platforms", "data/floating_wind_platforms/data.json", "records", "records"),
+    ("Subsea structures for lifting and installation", "data/subsea_lift_structures/data.json", "records",
+     "structure records"),
     ("Metocean", "data/vessels/raw/support__metocean.json", "records", "metocean records"),
     *(("Vessels", f"data/vessels/raw/{name}.json", "records", "vessel records") for name in (
         "floating__particulars", "floating__rao", "install__crane_deck", "install__particulars",
@@ -176,6 +178,12 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
         fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
+            citations = sources["citations"]
+            keys = set(citations) if isinstance(citations, dict) else {c.get("id") for c in citations if isinstance(c, dict)}
+            for index, row in enumerate(records):
+                if isinstance(row, dict) and row.get("citation_id") is not None and row["citation_id"] not in keys:
+                    raise ValueError(f"{relative}: {row.get('id', f'record {index}')} citation_id "
+                                     f"{row['citation_id']!r} is not in sources.yml")
             provenance = "citation_id per row resolved in sources.yml"
     elif selector == "rules":
         data = read_json(root, relative)
@@ -460,7 +468,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 12 | 2026-12-25 | Count the DNV-RP-F105 (2006) free-span safety factors (#7298). |",
              "| 13 | 2026-12-25 | Count the environmental load-case rules (#7288) under Metocean; resolve each citation_id in sources.yml. |",
              "| 14 | 2026-12-25 | Count the lateral pile p-y method catalogue (#7317) under Soil; resolve each source id in sources.yml. |",
-             "| 15 | 2026-12-25 | Count the solver-neutral case-spec examples (#7287) under Analysis inputs; resolve the source id of each cited value in sources.yml. |", "",
+             "| 15 | 2026-12-25 | Count the solver-neutral case-spec examples (#7287) under Analysis inputs; resolve the source id of each cited value in sources.yml. |",
+             "| 16 | 2026-12-25 | Count the subsea lift-structure catalogue (#7305); resolve each citation_id of a records row in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
