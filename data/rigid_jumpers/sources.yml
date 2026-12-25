@@ -1,0 +1,20 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Different value locators require separate citation entries.
+# Quote ISO dates; retain public reuse terms and the exact page or table.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  digitalmodel-jumper-families:
+    title: "Rigid jumper and spool geometry families (repository geometric convention)"
+    publisher: "digitalmodel"
+    url: null
+    catalogue_number: "digitalmodel data/rigid_jumpers"
+    revision: "1"
+    date: "2026-12-25"
+    page: "src/digitalmodel/subsea/jumper_tools/jumper_cases.py, module docstring"
+    table: null
+    source_class: "own_design_basis"
+    reuse_terms: "MIT licence of this repository. Topology templates only: no published dimensions, material constants or design limits; every dimension is a caller input."

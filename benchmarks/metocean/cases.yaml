@@ -1,5 +1,6 @@
 # Metocean benchmark: wave spectra (JONSWAP, Pierson-Moskowitz, Bretschneider,
-# ISSC) and their periods, GEV / Gumbel / Weibull return values, return periods
+# ISSC) and their periods, GEV fits (the extreme_wave_height MCP tool), GEV /
+# Gumbel / Weibull return values, return periods
 # and encounter probability, IFORM environmental contours, weather-window
 # persistence (the code behind the public `weather_window` MCP tool), current
 # and wind profiles, and the Froya offshore wind profile of DNV-RP-C205.
@@ -8,7 +9,7 @@
 # Scope found in src/digitalmodel (23 Dec 2026):
 #   hydrodynamics.wave_spectra       WaveSpectra (band-renormalised spectra)
 #   orcawave.wave_spectrum           analytic spectra, moments, periods
-#   hydrodynamics.extreme_value      GEV return level, IFORM beta and contour
+#   hydrodynamics.extreme_value      GEV fit and return level, IFORM beta, contour
 #   orcaflex.postprocessor           encounter probability, return period
 #   hydrodynamics.river_currents.extremes   Gumbel / Weibull plot fits
 #   drilling_riser.postprocess.extremes     Gumbel quantile and MLE
@@ -440,6 +441,122 @@ cases:
   units: {raises: "-", return_period_years: yr}
   source: {type: hand_calculation, ref: "a NaN return period has no quantile"}
   hand_calculation: "T = NaN must be refused."
+
+# ===========================================================================
+# GEV maximum-likelihood fit (fit_gev; the fit behind the extreme_wave_height
+# MCP tool). G(z) = exp(-(1 + xi (z - mu)/sigma)^(-1/xi)), Gilleland and Katz
+# (2016) eq. (2); scipy's shape c is -xi. There is no closed form: each target
+# is the minimum of the negative log-likelihood
+#   l = n ln sigma + (1 + 1/xi) sum ln t_i + sum t_i^(-1/xi),  t_i = 1 + xi (z_i - mu)/sigma,
+# found by a second, independent fit (Nelder-Mead in (mu, ln sigma, xi) from
+# two starts, xatol 1e-12) that test_bench_metocean.py repeats on every run.
+# scipy.stats.genextreme.fit stops at its own optimiser tolerance, so the
+# parameters get rel 1e-4 (xi abs 1e-3); a flipped shape sign misses by at
+# least 0.04 (the int32 case).
+# Samples are GEV quantiles at plotting positions (i + 0.5)/n, i = 0..n-1,
+# rounded to 10 decimals: z_i = mu + sigma ((-ln p_i)^(-xi) - 1)/xi.
+# ===========================================================================
+- id: extreme-gev-fit-heavy-tail
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[3.0210253427, 3.2737024472, 3.4352455446, 3.5676495668, 3.6864030154, 3.7982633058, 3.9070786181, 4.0155005081, 4.1256769804, 4.2396163221, 4.359442807, 4.4876454555, 4.6273986442, 4.7830635661, 4.9610849514, 5.1717946783, 5.4335645439, 5.7843425546, 6.3252825581, 7.55439943]]
+  outputs: {loc: loc, scale: scale, xi: xi, n: n}
+  expected: {loc: 4.00502872, scale: 0.7748819049, xi: 0.091528504, n: 20}
+  tolerance: {rel: 1.0e-4, xi: {abs: 1.0e-3}, n: {abs: 0}}
+  units: {loc: m, scale: m, xi: "-", n: "-"}
+  source: {type: hand_calculation, ref: "GEV likelihood maximum, Gilleland and Katz (2016) eq. (2); numerical reference"}
+  hand_calculation: >-
+    Sample: 20 quantiles of GEV(mu 4 m, sigma 0.8 m, xi 0.1). The independent
+    Nelder-Mead fit gives mu 4.00502872 m, sigma 0.7748819049 m, xi 0.091528504 (positive: heavy
+    upper tail), negative log-likelihood 27.561838.
+
+- id: extreme-gev-fit-bounded-tail
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[2.8067541344, 3.1612976962, 3.3692713351, 3.5298927916, 3.666950386, 3.7903675794, 3.9054342296, 4.0154555744, 4.1227763101, 4.2292652194, 4.3365918799, 4.446424841, 4.5606194289, 4.6814534535, 4.8119965965, 4.9567942391, 5.1233414548, 5.3259060157, 5.5987572046, 6.082456558]]
+  outputs: {loc: loc, scale: scale, xi: xi, n: n}
+  expected: {loc: 4.016371483, scale: 0.781721284, xi: -0.22547533, n: 20}
+  tolerance: {rel: 1.0e-4, xi: {abs: 1.0e-3}, n: {abs: 0}}
+  units: {loc: m, scale: m, xi: "-", n: "-"}
+  source: {type: hand_calculation, ref: "GEV likelihood maximum, Gilleland and Katz (2016) eq. (2); numerical reference"}
+  hand_calculation: >-
+    Sample: 20 quantiles of GEV(mu 4 m, sigma 0.8 m, xi -0.2). The independent
+    fit gives mu 4.016371483 m, sigma 0.781721284 m, xi -0.22547533 (negative: bounded upper tail),
+    negative log-likelihood 24.165332.
+
+- id: extreme-gev-fit-int32-maxima
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [{int32_array: [3, 4, 4, 5, 4, 3, 6, 4, 5, 4, 5, 4, 7, 3, 5]}]
+  outputs: {loc: loc, scale: scale, xi: xi, n: n}
+  expected: {loc: 3.907523505, scale: 0.8759509219, xi: -0.021174806, n: 15}
+  tolerance: {rel: 1.0e-4, xi: {abs: 1.0e-3}, n: {abs: 0}}
+  units: {loc: m, scale: m, xi: "-", n: "-"}
+  source: {type: hand_calculation, ref: "GEV likelihood maximum for a numpy.int32 array; numerical reference"}
+  hand_calculation: >-
+    15 whole-metre annual maxima as numpy.int32 (mean 4.4 m). The independent
+    fit gives mu 3.907523505 m, sigma 0.8759509219 m, xi -0.021174806.
+
+- id: extreme-gev-fit-return-level-T100
+  function: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  call: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  args: [{new: "digitalmodel.hydrodynamics.extreme_value:fit_gev", args: [[3.0210253427, 3.2737024472, 3.4352455446, 3.5676495668, 3.6864030154, 3.7982633058, 3.9070786181, 4.0155005081, 4.1256769804, 4.2396163221, 4.359442807, 4.4876454555, 4.6273986442, 4.7830635661, 4.9610849514, 5.1717946783, 5.4335645439, 5.7843425546, 6.3252825581, 7.55439943]]}]
+  kwargs: {return_period_years: 100.0}
+  expected: {level: 8.437433253}
+  tolerance: {rel: 1.0e-4}
+  units: {return_period_years: yr, level: m}
+  source: {type: hand_calculation, ref: "fit, then GEV return level, Gilleland and Katz (2016) eq. (4)"}
+  hand_calculation: >-
+    The heavy-tail sample fitted (extreme-gev-fit-heavy-tail), then
+    z = mu + sigma (y^(-xi) - 1)/xi with y = -ln(0.99) = 0.01005034:
+    4.00502872 + 0.7748819049 (0.01005034^(-0.091528504) - 1)/0.091528504 = 8.437433253 m.
+
+- id: extreme-gev-fit-three-maxima-accepted
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[3.0, 4.0, 6.0]]
+  outputs: {n: n}
+  expected: {n: 3}
+  tolerance: {abs: 0}
+  units: {n: "-"}
+  source: {type: hand_calculation, ref: "the documented minimum of three annual maxima"}
+  hand_calculation: "n = 3 is exactly the limit, so it is fitted, not refused; only the count is scored (a three-point MLE is unstable)."
+
+- id: extreme-gev-fit-two-maxima
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[3.0, 4.0]]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "three parameters need at least three maxima"}
+  hand_calculation: "n = 2 is one below the minimum and must be refused."
+
+- id: extreme-gev-fit-constant-maxima
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[4.0, 4.0, 4.0, 4.0]]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "a constant sample has no spread to fit"}
+  hand_calculation: "All maxima equal, so sigma -> 0; the fit must be refused."
+
+- id: extreme-gev-fit-nan-maximum
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[3.0, .nan, 4.0, 5.0]]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "a NaN annual maximum has no likelihood"}
+  hand_calculation: "One NaN maximum must be refused, not dropped."
+
+- id: extreme-gev-fit-boolean-maxima
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[true, false, true, true, false]]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "booleans are not wave heights"}
+  hand_calculation: "True/False must be refused, not read as 1 m and 0 m."
 
 # ===========================================================================
 # Return period and encounter probability  p = 1 - (1 - 1/T)^N
