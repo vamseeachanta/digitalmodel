@@ -442,11 +442,18 @@ exclusions:
     line_sha256:
       - 49e6029982701d742203482512af6c174e6587317b52bdceba7bf7ae0b6d14a2
       - ae0c168768fbc0553e3a47eefb0ad2aada612f3db565a06c00c5ba3a9be0fbf1
+      - 97976abb733ce74cc7a4db69ab31ea0d04c36609383e629a38a44b0acd275cff
+      - f0f36cabc9371fe0a8ac3278dab736471e241f88316b03cc30d708c84b65b1d8
+      - 0568ae183f95d50875d37ebd8f3938d8dd93dc6d9024461e5fe492a91fbe2287
+      - 3c96d2d4beaffba70d4cf149f737ec9f4d12f2a4cbeb9040b8e4749299927e86
   - path: tests/data_systems/test_vessel_specs.py
     reason: The public vessel catalog and its source checks use published operator and vessel identifiers.
     token_sha256: e94099d1f443a20ac48436d7db725f519900c96ef89993a57b7fc7fd38518eb1
     line_sha256:
       - 29bc61b249c5232f44f30299eaaefa17d52c9b5bd0013989270bacdd38017cb5
+      - 6c63194085f7d23c0a1af7db206dcab673c166b8a52ea5c94cc2f9016e6dc3b8
+      - c289dbb78fae2f647e17c08c636df3724b086032395eb7fba818d0d373907398
+      - dc11aaf7da77febae3fe712fedefd47bdd709721e5367448ead2f42c048c1305
   - path: tests/docs/test_field_development_source_evidence_1794.py
     reason: The public field evidence identifies its spar host and preserves source attribution and citation text.
     token_sha256: 0108f22578e20ebafd8c4027091790ac776eefcaa773b8a7cd348ab2a8f9a499
