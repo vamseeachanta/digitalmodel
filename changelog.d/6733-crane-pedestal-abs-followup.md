@@ -1,0 +1,1 @@
+- W2 spec (follow-up to #7073): the 2-2/5.13.3 hold-down bolt check takes M and V from the 2-2/5.1 loads with 3.75 times the vertical design load, not the PF-scaled reactions; PF applies to steps 1 and 3; the bolt limit is Fu times tensile stress area. `STRESS_COEFFICIENTS` and `PF_MIN` are read-only. No computed value changes.

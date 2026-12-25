@@ -1,6 +1,6 @@
 # W4 sample: synthetic box barge loadout, ballast and strength
 
-**PASS**: ballast within capacity at every stage (section 1) and hull girder (section 2).
+**PASS**: ballast within capacity at every stage (section 1) and hull girder section modulus and inertia, ABS 3-2-1/3.1 and /5 (section 2). Other 3-2-1 requirements are listed in section 2 as not established.
 
 ## 1. Stages and ballast
 
@@ -25,5 +25,9 @@ Governing stage 2: still-water moment 33846 t m (332026 kN m), K = 1.160.
 | moment of inertia | 3-2-1/5 | 11.9401 | 13.3920 | m4 | 0.892 | PASS |
 
 Table 2. Ratio is required / actual, passing at 1.0 or less.
+
+Not established: breadth / depth is 5.00, above about 4, so ABS 3-2-1/1 calls for special consideration (up to about 4 is accepted with longitudinal bulkheads and trusses); the ratios in Table 2 do not resolve it.
+
+Not established: still-water shear stress, ABS 3-2-1/7, is not checked; this report has no shear flow model of the section.
 
 Screening result. Verify with a qualified engineer before use.
