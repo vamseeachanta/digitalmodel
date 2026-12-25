@@ -34,6 +34,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
+from digitalmodel.common import validate as _validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -57,12 +58,21 @@ class BearingCapacityResult:
 
 
 def _validate_finite_inputs(**inputs: float | None) -> None:
-    """Reject Boolean and non-finite inputs before calculator arithmetic."""
+    """Reject non-real and non-finite inputs before calculator arithmetic.
+
+    ``common.validate.finite`` accepts a Python or NumPy real scalar (a 0-d
+    numeric array too) and refuses Python and NumPy booleans, NaN, infinities,
+    complex numbers, text, ``np.timedelta64`` and ``np.datetime64``. Every
+    refusal is raised here as ``ValueError`` naming the argument. ``None``
+    marks an optional argument left unset.
+    """
     for name, value in inputs.items():
-        if value is not None and (
-            isinstance(value, bool) or not math.isfinite(value)
-        ):
-            raise ValueError(f"{name} must be a finite number")
+        if value is None:
+            continue
+        try:
+            _validate.finite(name, value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{name} must be a finite number") from exc
 
 
 def bearing_capacity_factors(phi_deg: float) -> tuple[float, float, float]:
@@ -70,12 +80,27 @@ def bearing_capacity_factors(phi_deg: float) -> tuple[float, float, float]:
     _validate_finite_inputs(phi_deg=phi_deg)
     if phi_deg < 0.0:
         raise ValueError("friction angle must be non-negative")
+    if phi_deg >= 90.0:
+        # #5990: tan(phi) is unbounded at 90 deg.
+        raise ValueError(f"friction_angle_deg must be below 90 deg, got {phi_deg!r}")
     phi = math.radians(phi_deg)
     if phi_deg == 0.0:
         return 2.0 + math.pi, 1.0, 0.0
-    nq = math.exp(math.pi * math.tan(phi)) * math.tan(math.pi / 4 + phi / 2) ** 2
+    try:
+        nq = math.exp(math.pi * math.tan(phi)) * math.tan(math.pi / 4 + phi / 2) ** 2
+    except OverflowError:
+        raise ValueError(
+            f"friction_angle_deg {phi_deg!r} is too close to 90 deg: Nq overflows"
+        ) from None
     nc = (nq - 1.0) / math.tan(phi)
     ngamma = 1.5 * (nq - 1.0) * math.tan(phi)
+    # A float product can overflow to inf without raising (e.g. Nq at 89.745 deg,
+    # Ngamma at 89.74 deg); an infinite factor would read as unlimited capacity.
+    if not all(math.isfinite(x) for x in (nc, nq, ngamma)):
+        raise ValueError(
+            f"friction_angle_deg {phi_deg!r} is too close to 90 deg: "
+            "a bearing-capacity factor overflows"
+        )
     return nc, nq, ngamma
 
 
@@ -175,8 +200,9 @@ def mudmat_bearing_capacity(
     slides, and the bearing capacity is returned as zero with a note.
     """
     # #5364: refuse NaN and values with no physical meaning.
-    v = float(submerged_unit_weight_kn_m3)
-    if not (math.isfinite(v) and v >= 0):
+    try:
+        _validate.non_negative("submerged_unit_weight_kn_m3", submerged_unit_weight_kn_m3)
+    except (TypeError, ValueError):
         raise ValueError(f"submerged_unit_weight_kn_m3 must be finite and >= 0, got {submerged_unit_weight_kn_m3!r}")
     _validate_finite_inputs(
         width_b_m=width_b_m,
@@ -204,6 +230,21 @@ def mudmat_bearing_capacity(
         raise ValueError("horizontal_load_kn must be nonnegative")
     if eccentricity_axis not in ("B", "L"):
         raise ValueError("eccentricity_axis must be 'B' or 'L'")
+    # #5990: a negative strength or an interface angle outside [0, 90) deg
+    # gives a negative or unbounded capacity.
+    if undrained_shear_strength_kpa is not None and undrained_shear_strength_kpa < 0.0:
+        raise ValueError(
+            f"undrained_shear_strength_kpa must be >= 0, got {undrained_shear_strength_kpa!r}"
+        )
+    if effective_cohesion_kpa < 0.0:
+        raise ValueError(f"effective_cohesion_kpa must be >= 0, got {effective_cohesion_kpa!r}")
+    if interface_friction_angle_deg is not None and not (
+        0.0 <= interface_friction_angle_deg < 90.0
+    ):
+        raise ValueError(
+            "interface_friction_angle_deg must be in [0, 90) deg, "
+            f"got {interface_friction_angle_deg!r}"
+        )
 
     notes: list[str] = []
     condition = condition.strip().lower()
@@ -293,6 +334,18 @@ def mudmat_bearing_capacity(
     )
     q_ult = q_c + q_q + q_g
     vertical_capacity = q_ult * area_eff
+    # Finite inputs can still overflow here (e.g. phi = 89.738 deg: q_ult is
+    # finite but q_ult * A' is not). Refuse rather than report unlimited capacity.
+    for name, value in (
+        ("q_ult_kpa", q_ult),
+        ("vertical_capacity_kn", vertical_capacity),
+        ("sliding_capacity_kn", sliding_capacity),
+    ):
+        if not math.isfinite(value):
+            raise ValueError(
+                f"{name} is not finite ({value!r}): the inputs overflow the "
+                "calculation"
+            )
 
     return BearingCapacityResult(
         standard="DNV-RP-C212 / Brinch Hansen (1970)",

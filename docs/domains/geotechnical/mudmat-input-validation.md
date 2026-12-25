@@ -1,7 +1,8 @@
 # Mudmat calculator input validation
 
-The mudmat calculator rejects NaN, positive infinity, negative infinity, and
-Boolean values for every supplied numeric argument. A `ValueError` names the
+The mudmat calculator rejects NaN, positive infinity, negative infinity,
+Python and NumPy Boolean values, complex values, text, `np.timedelta64` and
+`np.datetime64` for every supplied numeric argument. A `ValueError` names the
 argument before bearing or sliding arithmetic starts. This applies to soil
 arguments even when the selected drainage condition does not use them.
 
@@ -13,6 +14,8 @@ arguments even when the selected drainage condition does not use them.
 | 2 | 2026-10-20 | Validate horizontal load and safety factor before summary output, collect the examples in normal tests, and identify the example values as synthetic. |
 | 3 | 2026-10-20 | Fail sliding screening when positive load has no positive resistance, check hand-derived capacities, and explain configuration coercion limits. |
 | 4 | 2026-12-10 | Add the `horizontal_load_kn` calculator argument, which lowers the bearing capacity through the load-inclination factors. |
+| 5 | 2026-12-23 | #5990: refuse negative strength, an interface angle outside [0, 90) deg, a drained soil angle of 90 deg or more, and any non-finite factor or capacity from overflow. |
+| 6 | 2026-12-24 | #5990: check every numeric argument with the shared `digitalmodel.common.validate.finite`, so NumPy Booleans, `np.timedelta64`, `np.datetime64`, complex values and text are refused with `ValueError`; list `moment_other_axis_knm` (main's two-way eccentricity). |
 
 ## Input contract
 
@@ -23,7 +26,8 @@ validate finiteness. The mudmat numeric arguments are:
 - `submerged_unit_weight_kn_m3`, `undrained_shear_strength_kpa`,
   `friction_angle_deg`, `effective_cohesion_kpa`,
   `interface_friction_angle_deg`;
-- `vertical_load_kn`, `moment_knm`, `horizontal_load_kn` (zero or positive).
+- `vertical_load_kn`, `moment_knm`, `moment_other_axis_knm`, `horizontal_load_kn`
+  (zero or positive).
 
 The three optional arguments `undrained_shear_strength_kpa`, `friction_angle_deg`,
 and `interface_friction_angle_deg` may be `None` where the selected condition
@@ -32,10 +36,13 @@ requires friction angle. A missing interface angle defaults to the soil friction
 angle in the drained sliding calculation.
 
 Python's [3.11 `math.isfinite` reference](https://docs.python.org/3.11/library/math.html#math.isfinite)
-defines NaN and both infinities as non-finite, and zero as finite. Boolean rejection
-is an additional calculator contract. The existing physical range checks still
-apply after this validation. No additional engineering coefficient, friction-angle
-limit, or unit-weight sign limit is introduced.
+defines NaN and both infinities as non-finite, and zero as finite. Each value must
+also be a Python or NumPy real scalar (a zero-dimensional numeric array is
+accepted), as `digitalmodel.common.validate.finite` checks; Boolean rejection is
+part of that check. The existing physical range checks still
+apply after this validation. The range limits added by #5990 (negative strength,
+interface angle, drained soil angle below 90 degrees) and the overflow refusal are
+described below. No engineering coefficient or unit-weight sign limit is introduced.
 
 ## Worked example
 
@@ -121,8 +128,32 @@ For a positive horizontal load, zero or negative sliding resistance now gives
 infinite sliding utilization and a `fail` screening status. Zero horizontal
 load gives zero sliding utilization, including when resistance is nonpositive;
 bearing screening still applies. This prevents a missing sliding resistance
-from being reported as a sliding pass. It does not validate the physical basis
-of a negative interface angle or effective cohesion.
+from being reported as a sliding pass.
+
+Since #5990 the calculator refuses, with `ValueError`, a negative
+`undrained_shear_strength_kpa` or `effective_cohesion_kpa`, an
+`interface_friction_angle_deg` outside [0, 90) degrees, and a
+`friction_angle_deg` of 90 degrees or more in drained mode. Zero strength and
+a zero interface angle remain accepted. In undrained mode the calculator uses
+phi = 0 and ignores any supplied `friction_angle_deg`, so that angle is not
+range-checked there.
+
+Close to 90 degrees the drained result overflows binary64 (maximum
+1.79769e308) before the angle reaches 90 degrees. A float product returns
+infinity without raising, which would report unlimited capacity and a `pass`.
+The calculator therefore refuses with `ValueError` any non-finite bearing
+factor, `q_ult_kpa`, vertical capacity or sliding capacity, and the config
+workflow refuses a non-finite allowable capacity before it writes a summary.
+For the 4 m x 4 m drained fixture (gamma' = 9 kN/m3, no embedment):
+
+| phi (deg) | Overflowing quantity |
+| --- | --- |
+| 89.9 | exp(pi tan phi): exponent 1799.998 > ln(max float) = 709.783 |
+| 89.745 | Nq = 3.62065e306 x 201940.516 |
+| 89.74 | Ngamma about 2.958e308 (Nq = 8.94754e305 is finite) |
+| 89.738 | vertical capacity = q_ult (1.582e307 kPa) x A' (16 m2) |
+
+Overflow points for the 4 m x 4 m drained fixture.
 
 ## Scope and remaining audit
 
@@ -148,6 +179,7 @@ validation or change any of these modules.
 | `liquefaction.py` | Acceleration, magnitude, stress and required safety factor include positivity comparisons. | Audit scalar and layer inputs. |
 
 Finite input alone does not guarantee finite output: extreme finite values may
-overflow. Wider physical validity limits, overflow handling, and validation in
-other calculators remain outside this change.
-Atlas data and calculator source bytes are retained.
+overflow. Since #5990 this calculator refuses such an overflow (see above) rather
+than report it. Wider physical validity limits, such as a realistic upper soil
+angle, and validation in other calculators remain outside this change.
+Atlas grid values are retained; the calculator source changes only to add the #5990 refusals.
