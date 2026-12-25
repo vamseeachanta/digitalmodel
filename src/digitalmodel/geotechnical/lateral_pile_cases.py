@@ -12,7 +12,8 @@ values suitable for a later MCP tool.
 Supported soil methods: ``matlock_1970_soft_clay`` (layered soft clay),
 ``api_sand`` (sand; C1, C2, C3, k and the effective unit weight are caller
 inputs per layer, with no figure fits built in; layered profiles use the
-integrated vertical effective stress), ``pisa_cowden_clay_py`` and
+integrated vertical effective stress), ``pisa_cowden_clay_py``,
+``pisa_bothkennar_clay_py`` and
 ``pisa_dunkirk_sand_py`` (PISA springs; su, G0 and relative density per
 layer, no defaults; ``soil.pisa_components`` is ``all`` (default: distributed
 lateral load, distributed moment, base shear and base moment) or
@@ -40,6 +41,10 @@ from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resi
 from digitalmodel.geotechnical.pisa_py import (
     DEFAULT_NORMALIZED_DISPLACEMENTS,
     PisaSpring,
+    pisa_bothkennar_clay_hb,
+    pisa_bothkennar_clay_mb,
+    pisa_bothkennar_clay_mt,
+    pisa_bothkennar_clay_py,
     pisa_cowden_clay_hb,
     pisa_cowden_clay_mb,
     pisa_cowden_clay_mt,
@@ -194,9 +199,17 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
 
 _PISA_INPUTS = {
     "pisa_cowden_clay_py": ("su_kpa", "g0_kpa"),
+    "pisa_bothkennar_clay_py": ("su_kpa", "g0_kpa"),
     "pisa_dunkirk_sand_py": ("effective_unit_weight_kn_m3", "relative_density", "g0_kpa"),
 }
 PISA_COMPONENTS = ("all", "distributed_load")
+# Clay methods: p-y, distributed moment, base shear and base moment builders.
+_PISA_CLAY = {
+    "pisa_cowden_clay_py": (pisa_cowden_clay_py, pisa_cowden_clay_mt,
+                            pisa_cowden_clay_hb, pisa_cowden_clay_mb),
+    "pisa_bothkennar_clay_py": (pisa_bothkennar_clay_py, pisa_bothkennar_clay_mt,
+                                pisa_bothkennar_clay_hb, pisa_bothkennar_clay_mb),
+}
 PISA_NOT_ESTABLISHED = (
     "distributed moment, base shear and base moment springs are not carried by "
     "the beam solver (they exist as springs in pisa_py); these results use the "
@@ -245,16 +258,17 @@ def _pisa_rotational_springs(method: str, layers: Sequence[Mapping[str, Any]],
     length = float(geometry["embedded_length_m"])
     mids = tuple(0.5 * (a + b) for a, b in zip(depths, depths[1:]))
     toe = _layer_at(ordered, length, method)
-    if method == "pisa_cowden_clay_py":
+    if method in _PISA_CLAY:
+        _, clay_mt, clay_hb, clay_mb = _PISA_CLAY[method]
         moments = tuple(
-            pisa_cowden_clay_mt(depth_m=z, su_kpa=float(layer["su_kpa"]),
+            clay_mt(depth_m=z, su_kpa=float(layer["su_kpa"]),
                                 g0_kpa=float(layer["g0_kpa"]), diameter_m=diameter,
                                 normalized_displacements=fractions)
             for z, layer in ((z, _layer_at(ordered, z, method)) for z in mids))
         base = {"su_kpa": float(toe["su_kpa"]), "g0_kpa": float(toe["g0_kpa"]),
                 "diameter_m": diameter, "embedded_length_m": length,
                 "normalized_displacements": fractions}
-        return moments, pisa_cowden_clay_hb(**base), pisa_cowden_clay_mb(**base)
+        return moments, clay_hb(**base), clay_mb(**base)
     moments = tuple(
         pisa_dunkirk_sand_mt(depth_m=z, sigma_v_kpa=_effective_stress_kpa(ordered, z),
                              relative_density=float(layer["relative_density"]),
@@ -317,8 +331,8 @@ def _pisa_curves(method: str, layers: Sequence[Mapping[str, Any]], depths: tuple
                       if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
         if layer is None:
             raise ValueError(f"{method} layers do not cover depth {depth:g} m")
-        if method == "pisa_cowden_clay_py":
-            curves.append(pisa_cowden_clay_py(depth_m=depth, su_kpa=float(layer["su_kpa"]),
+        if method in _PISA_CLAY:
+            curves.append(_PISA_CLAY[method][0](depth_m=depth, su_kpa=float(layer["su_kpa"]),
                                               g0_kpa=float(layer["g0_kpa"]),
                                               diameter_m=diameter,
                                               normalized_displacements=fractions))

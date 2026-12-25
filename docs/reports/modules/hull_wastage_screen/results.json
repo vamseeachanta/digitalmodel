@@ -500,5 +500,39 @@
       "status": "MONITOR",
       "uncertainty_mm": 0.1
     }
+  },
+  "workflow": {
+    "both_inputs_refusal": "Supply either elements or elements_csv, never both",
+    "element_status": "ACCEPT",
+    "escaped_id": {
+      "escaped": true,
+      "raw": false
+    },
+    "files": [
+      "hull-wastage.html",
+      "hull-wastage.json"
+    ],
+    "html_has_verdict": true,
+    "html_sections": [
+      "Summary",
+      "Representative thickness measurements",
+      "Hull girder",
+      "Buckling",
+      "Pitting intensity",
+      "Method and basis",
+      "CSR input deviations",
+      "Way forward",
+      "Limitations",
+      "Sources and selected basis",
+      "Revision history"
+    ],
+    "lower_bound_mm": 8.8,
+    "reissue_left_files_unchanged": true,
+    "reissue_refusal": "Use a fresh output directory to retain previous analysis revisions",
+    "revision_row_dated": true,
+    "revision_rows": 1,
+    "saved_equals_assess": true,
+    "status": "NOT_EVALUATED",
+    "verdict": "NOT_EVALUATED"
   }
 }
