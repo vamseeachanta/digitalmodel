@@ -57,8 +57,10 @@ class MooringSegment(BaseModel):
         segment_length: FE mesh target segment length (m). Default 5.0.
         mass_per_length, fibre_density, drag_coefficient,
         added_mass_coefficient, property_basis: explicit rope data, required
-        for hmpe and nylon (no material defaults, #3977) and refused for the
-        other types, whose defaults are in the router.
+        for hmpe and nylon (no material defaults, #3977). Chain, wire rope and
+        polyester take ``mass_per_length`` only, with its source in
+        ``property_basis``, in place of the router's mass coefficient (#7303);
+        the other three are refused for them, whose defaults are in the router.
     """
 
     type: MooringSegmentType = Field(..., description="Segment material type")
@@ -75,7 +77,9 @@ class MooringSegment(BaseModel):
     )
 
     mass_per_length: float | None = Field(
-        default=None, gt=0, description="Dry mass per length (te/m); hmpe and nylon only"
+        default=None, gt=0,
+        description="Dry mass per length (te/m); required for hmpe and nylon, optional with "
+        "property_basis for chain, wire rope and polyester",
     )
     fibre_density: float | None = Field(
         default=None, gt=0,
@@ -89,14 +93,14 @@ class MooringSegment(BaseModel):
         default=None, ge=0, description="Normal added mass Ca; hmpe and nylon only"
     )
     property_basis: str | None = Field(
-        default=None, description="Source of the explicit rope data; hmpe and nylon only"
+        default=None,
+        description="Source of the explicit rope data (hmpe, nylon) or of mass_per_length",
     )
 
     @model_validator(mode="after")
     def validate_explicit_fibre_data(self) -> "MooringSegment":
-        """hmpe and nylon need every property; other types must not carry them (#3977)."""
-        explicit = ("mass_per_length", "fibre_density", "drag_coefficient",
-                    "added_mass_coefficient", "property_basis")
+        """hmpe and nylon need every property (#3977); other types take a cited mass only (#7303)."""
+        explicit = ("fibre_density", "drag_coefficient", "added_mass_coefficient")
         if self.type in EXPLICIT_FIBRE_TYPES:
             missing = [f for f in EXPLICIT_FIBRE_FIELDS if getattr(self, f) is None]
             if not (self.property_basis or "").strip():
@@ -112,6 +116,13 @@ class MooringSegment(BaseModel):
                 raise ValueError(
                     f"{', '.join(given)} apply to hmpe and nylon segments only, "
                     f"not {self.type.value}; they would be ignored"
+                )
+            has_basis = bool((self.property_basis or "").strip())
+            if (self.mass_per_length is not None) != has_basis:
+                raise ValueError(
+                    f"{self.type.value} mass_per_length and property_basis go together: "
+                    "the basis names the source of the mass that replaces the router "
+                    "coefficient (#7303)"
                 )
         return self
 

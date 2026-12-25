@@ -1,0 +1,1 @@
+- The mooring bridge carries the catalogue mass into the OrcaFlex line types: chain, wire and polyester segments take `mass_per_length` with its `property_basis` in place of the router coefficients (R4 studless 76 mm: 0.1149424 te/m, was 0.1264944) (#7303).
