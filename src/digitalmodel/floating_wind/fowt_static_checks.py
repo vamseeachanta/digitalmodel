@@ -265,6 +265,15 @@ def _equilibrium_step(model: Model, thrust: float, hub: np.ndarray, tilt_deg: fl
 
 def mooring_stiffness(model: Model, q0: np.ndarray, step: float = 0.01,
                       angle: float = 1e-4) -> np.ndarray:
+    """6x6 mooring stiffness about the hull origin at ``q0`` by central differences.
+
+    ``step`` (m) and ``angle`` (rad) are the finite-difference increments and
+    must be finite and positive; a boolean is refused (F35, issue 7105).
+    """
+    for name, value in (("step", step), ("angle", angle)):
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value <= 0.0):
+            raise ValueError(f"{name} must be a finite positive number, got {value!r}")
     k = np.zeros((6, 6))
     for j in range(6):
         d = step if j < 3 else angle
