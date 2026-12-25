@@ -1,0 +1,20 @@
+{
+  "artifacts": {
+    "README.md": "5e1a63e1c7ba1e6fc4c736cca30b807c0b5af2738ea36acd5d25413eb5e69af9",
+    "changes.json": "dc22160f657757f6f435324a77011cf458d991758b83cdf1029fe57338e754e0",
+    "index.html": "7f8fa158e3ccacead07656e077fa82520f8537a84b4589b98f27ca046e94a819",
+    "results.json": "2c9873f9ea9e95df70ef5742c410847876f3af028f9e31eee6070cc881745fc9"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_hull_wastage_screen_module_report.py": "2471605be61986c801b1b22afc40bce1adca0581145ba0677fbe315fd723fbf3",
+    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/hull_wastage_screen/__init__.py": "262370dbd16277fe70fae4853e02f9ff10ef4f06e1d27e3c17017b750bba6032",
+    "src/digitalmodel/hull_wastage_screen/screen.py": "2c811b9c7e33009e84f85c1113e7cf3b12c5d64e133c82b5419a29337d3d563a",
+    "tests/asset_integrity/hull_wastage_screen/test_screen.py": "34be1988210c01f62af3f2a34dc711d9cbc4275c2cad181cd2337d612770b9cc",
+    "tests/reporting/test_hull_wastage_screen_module_report.py": "f4fc02ce3e6aab0844ac7391bc9b1ef74ac3264d1868945b6d7b9bcabcbfd0c1"
+  }
+}
