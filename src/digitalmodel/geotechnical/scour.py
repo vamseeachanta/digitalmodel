@@ -162,8 +162,7 @@ def critical_sediment_motion(
     ):
         # Positive finite quantities are the domain of the cited equations,
         # not an empirical sediment-size range or an acceptance limit.
-        if not math.isfinite(value) or value <= 0.0:
-            raise ValueError(f"{name} must be positive and finite")
+        _positive(name, value)
     if sediment_density_kg_m3 <= water_density_kg_m3:
         raise ValueError("sediment_density_kg_m3 must exceed water_density_kg_m3")
 
@@ -185,14 +184,22 @@ def critical_sediment_motion(
     )
 
 
+def _real(name: str, value: float) -> None:
+    """Refuse a boolean or a non-number, which math.isfinite would read or reject (F27)."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number")
+
+
 def _positive(name: str, value: float) -> None:
     """Enforce a mathematical positive finite domain, not a design limit."""
+    _real(name, value)
     if not math.isfinite(value) or value <= 0.0:
         raise ValueError(f"{name} must be positive and finite")
 
 
 def _velocity(name: str, value: float) -> None:
     """Inputs are magnitudes; signed components need a separate flow model."""
+    _real(name, value)
     if not math.isfinite(value) or value < 0.0:
         raise ValueError(f"{name} must be nonnegative and finite")
 
@@ -277,6 +284,7 @@ def pipeline_scour_depth(
     _positive("sediment_d50_mm", sediment_d50_mm)
     _velocity("current_velocity_ms", current_velocity_ms)
     _velocity("wave_orbital_velocity_ms", wave_orbital_velocity_ms)
+    _real("burial_ratio", burial_ratio)
     if not math.isfinite(burial_ratio) or not 0.0 <= burial_ratio <= 1.0:
         raise ValueError("burial_ratio must be finite and in [0, 1]")
     if wave_period_s is not None:

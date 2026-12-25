@@ -750,6 +750,25 @@
       250.0,
       300.0
     ],
+    "scour_screen": {
+      "motion": {
+        "critical_shields_parameter": 0.047,
+        "gravity_ms2": 9.81,
+        "sediment_d50_m": 0.0002,
+        "sediment_density_kg_m3": 2650.0,
+        "water_density_kg_m3": 1025.0
+      },
+      "pipeline": {
+        "burial_ratio": 0.0,
+        "critical_shields_parameter": 0.047,
+        "current_velocity_ms": 0.3,
+        "pipe_od_m": 0.5,
+        "sediment_d50_mm": 0.2,
+        "water_depth_m": 50.0,
+        "wave_orbital_velocity_ms": 0.6,
+        "wave_period_s": 8.0
+      }
+    },
     "section": {
       "bulkhead_area_m2": 0.0,
       "diameter_m": 2.0,
@@ -1084,6 +1103,64 @@
       "unit_friction_kpa": 96.0
     }
   ],
+  "scour_screen": {
+    "inputs": {
+      "motion": {
+        "critical_shields_parameter": 0.047,
+        "gravity_ms2": 9.81,
+        "sediment_d50_m": 0.0002,
+        "sediment_density_kg_m3": 2650.0,
+        "water_density_kg_m3": 1025.0
+      },
+      "pipeline": {
+        "burial_ratio": 0.0,
+        "critical_shields_parameter": 0.047,
+        "current_velocity_ms": 0.3,
+        "pipe_od_m": 0.5,
+        "sediment_d50_mm": 0.2,
+        "water_depth_m": 50.0,
+        "wave_orbital_velocity_ms": 0.6,
+        "wave_period_s": 8.0
+      }
+    },
+    "motion": {
+      "critical_shear_stress_pa": 0.14984775,
+      "critical_shear_velocity_ms": 0.01209102670699508
+    },
+    "no_flow": {
+      "critical_velocity_ms": null,
+      "current_wave_ratio": 0.0,
+      "keulegan_carpenter": 0.0,
+      "pipe_od_m": 0.5,
+      "reason": "Missing motion inputs: water_depth_m, critical_shields_parameter No qualified pipeline depth model or wave/burial model.",
+      "scour_depth_m": 0.0,
+      "sediment_motion_status": "NOT_EVALUATED",
+      "sources": [],
+      "standard": "NOT_ESTABLISHED",
+      "status": "NO_FLOW"
+    },
+    "pipeline": {
+      "critical_velocity_ms": 0.756313069039568,
+      "current_wave_ratio": 0.3333333333333333,
+      "keulegan_carpenter": 9.6,
+      "pipe_od_m": 0.5,
+      "reason": "Current motion only; local scour is not established. No qualified pipeline depth model or wave/burial model.",
+      "scour_depth_m": null,
+      "sediment_motion_status": "BELOW_THRESHOLD",
+      "sources": [
+        "FHWA-RD-03-052 (2005), chapter 5, equation 3 (SI); https://www.fhwa.dot.gov/publications/research/infrastructure/hydraulics/03052/05b.cfm"
+      ],
+      "standard": "NOT_ESTABLISHED",
+      "status": "NOT_EVALUATED"
+    },
+    "refusals": {
+      "burial ratio True (F27)": "ValueError: burial_ratio must be a real number",
+      "grain size '0.2' (F27)": "ValueError: sediment_d50_mm must be a real number",
+      "grain size True (F27)": "ValueError: sediment_d50_m must be a real number",
+      "pipe diameter True (F27)": "ValueError: pipe_od_m must be a real number",
+      "sediment lighter than water": "ValueError: sediment_density_kg_m3 must exceed water_density_kg_m3"
+    }
+  },
   "worked": {
     "f1_negative_diameter": "ValueError: D must be finite and > 0, got -1.0",
     "f2_negative_layer": "ValueError: layer 2 thickness must be finite and > 0 m, got -10.0",
