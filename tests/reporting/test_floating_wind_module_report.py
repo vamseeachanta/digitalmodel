@@ -356,3 +356,299 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def assert_revision_h(data):
+    """Revision H, tradespace: front and correlations by independent methods."""
+    import statistics
+
+    td = data["tradespace"]
+    rec = td["records"]
+    assert [r["case_id"] for r in rec] == [f"case_000{k}" for k in range(6)]
+    assert [r["param_steel_mass_t"] for r in rec] == [2500.0, 2500.0, 3000.0, 3000.0, 3500.0, 3500.0]
+    assert [r["param_draft"] for r in rec] == [110.0, 130.0] * 3
+    for r in rec:
+        assert r["steel_mass_t"] == r["param_steel_mass_t"]
+    front = [a["case_id"] for a in rec if not any(
+        b["steel_mass_t"] <= a["steel_mass_t"] and b["governing_margin"] >= a["governing_margin"]
+        and (b["steel_mass_t"] < a["steel_mass_t"] or b["governing_margin"] > a["governing_margin"])
+        for b in rec if b is not a)]
+    assert td["front"] == front == ["case_0001", "case_0003", "case_0005"]
+    cols = ["param_steel_mass_t", "param_draft", "governing_margin", "GM_m"]
+    for a in cols:
+        for b in cols:
+            ref = statistics.correlation([r[a] for r in rec], [r[b] for r in rec])
+            assert td["correlation"][a][b] == pytest.approx(ref, abs=1e-12)
+    assert td["correlation"]["param_steel_mass_t"]["param_draft"] == pytest.approx(0.0, abs=1e-15)
+    assert set(td["governing_checks"]) == {"motion"}
+    assert td["f20_unknown_objective"].startswith("ValueError: unknown objective key(s) ['steel_mas']")
+    assert td["f21_unknown_column"].startswith("ValueError: unknown column key(s) ['nope']")
+
+
+def test_committed_revision_h_matches_independent_checks():
+    assert_revision_h(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_h():
+    assert_revision_h(builder().calculate())
+
+
+def test_wrong_revision_h_value_fails_oracle():
+    data = builder().calculate()
+    data["tradespace"]["front"].append("case_0000")
+    with pytest.raises(AssertionError):
+        assert_revision_h(data)
+
+
+def test_report_records_revision_h():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F20, fixed (revision H).</b>", "<b>F21, fixed (revision H).</b>",
+                   "Table 5d.", "[H15]", "<td>H</td>"):
+        assert marker in text
+
+
+def assert_revision_i(data):
+    """Revision I, tradespace_economics: LCOE per variant from the closed-form annuity."""
+    te = data["tradespace_economics"]
+    energy = 350_400.0 * (1.0 - 1.05 ** -20) / 0.05
+    assert te["reference_steel_mass_t"] == pytest.approx(3000.0, rel=1e-12)
+    base = te["base_lcoe_usd_per_mwh"]
+    assert base == pytest.approx(data["worked"]["result"]["lcoe_usd_per_mwh"], rel=1e-12)
+    for r in te["records"]:
+        shift = 1000.0 * (r["steel_mass_t"] / 3000.0 - 1.0) * 100_000.0 / energy
+        assert r["lcoe_usd_per_mwh"] == pytest.approx(base + shift, rel=1e-12)
+    assert te["front"] == ["case_0001", "case_0003", "case_0005"]
+    assert te["f22_nan_reference"].startswith("ValueError: reference_steel_mass_t")
+    assert te["f22_inf_reference"].startswith("ValueError: reference_steel_mass_t")
+    assert te["f23_unknown_objective"].startswith("ValueError: unknown objective key(s) ['steel_mas']")
+
+
+def test_committed_revision_i_matches_hand_values():
+    assert_revision_i(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_i():
+    assert_revision_i(builder().calculate())
+
+
+def test_wrong_revision_i_value_fails_oracle():
+    data = builder().calculate()
+    data["tradespace_economics"]["records"][0]["lcoe_usd_per_mwh"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_revision_i(data)
+
+
+def test_report_records_revision_i():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F22, fixed (revision I).</b>", "<b>F23, fixed (revision I).</b>",
+                   "Table 5e.", "[H16]", "<td>I</td>"):
+        assert marker in text
+
+
+def assert_revision_j(data):
+    """Revision J, economics_report: the sheet cells from closed forms."""
+    er = data["economics_report"]
+    energy = 350_400.0 * (1.0 - 1.05 ** -20) / 0.05
+    q = 1.02 / 1.05
+    capex, opex, decomex = 400.0e6, 10.0e6 / 1.05 * (1.0 - q ** 20) / (1.0 - q), 20.0e6 / 1.05 ** 20
+    totex = capex + opex + decomex
+    assert er["sections"] == ["inputs", "capex", "totex", "provenance"]
+    assert er["headline"] == f"${totex / energy:,.1f}/MWh"
+    assert er["capex_rows"][-1] == ["Total overnight CAPEX", "4,000", "0.400"]
+    assert er["totex_rows"] == [
+        ["CAPEX (overnight)", f"{capex / 1e9:,.3f}", f"{capex / energy:,.1f}"],
+        ["OPEX (discounted)", f"{opex / 1e9:,.3f}", f"{opex / energy:,.1f}"],
+        ["DECOMEX (discounted)", f"{decomex / 1e9:,.3f}", f"{decomex / energy:,.1f}"],
+        ["TOTEX / LCOE", f"{totex / 1e9:,.3f}", f"{totex / energy:,.1f}"],
+    ]
+    assert er["f24_other_result"].startswith("ValueError: result does not match compute_lcoe(econ)")
+
+
+def test_committed_revision_j_matches_hand_values():
+    assert_revision_j(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_j():
+    assert_revision_j(builder().calculate())
+
+
+def test_wrong_revision_j_value_fails_oracle():
+    data = builder().calculate()
+    data["economics_report"]["totex_rows"][1][2] = "33.7"
+    with pytest.raises(AssertionError):
+        assert_revision_j(data)
+
+
+def test_report_records_revision_j():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F24, fixed (revision J).</b>", "Table 5f.", "[H17]", "<td>J</td>"):
+        assert marker in text
+
+
+def assert_revision_k(data):
+    """Revision K, economics_workflow: the router summary from closed forms, F25 and F26."""
+    ew = data["economics_workflow"]
+    energy = 350_400.0 * (1.0 - 1.05 ** -20) / 0.05
+    q = 1.02 / 1.05
+    capex, opex, decomex = 400.0e6, 10.0e6 / 1.05 * (1.0 - q ** 20) / (1.0 - q), 20.0e6 / 1.05 ** 20
+    lcoe = ew["summary"]["lcoe"]
+    assert ew["summary"]["farm_capacity_mw"] == 100.0
+    assert lcoe["capex_per_mwh"] == pytest.approx(capex / energy, abs=5e-4)
+    assert lcoe["opex_per_mwh"] == pytest.approx(opex / energy, abs=5e-4)
+    assert lcoe["decomex_per_mwh"] == pytest.approx(decomex / energy, abs=5e-4)
+    assert lcoe["lcoe_usd_per_mwh"] == pytest.approx((capex + opex + decomex) / energy, abs=5e-4)
+    assert ew["f25_unknown_key"].startswith("ValueError: floating_wind_economics: unknown key(s) ['reliablity']")
+    assert ew["f26_empty_reliability"].startswith("ValidationError:")
+    assert "failure_rate_reduction" in ew["f26_empty_reliability"]
+    assert ew["f26_sensitivities_mapping"].startswith("ValueError: floating_wind_economics: sensitivities must be a list")
+
+
+def test_committed_revision_k_matches_hand_values():
+    assert_revision_k(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_k():
+    assert_revision_k(builder().calculate())
+
+
+def test_wrong_revision_k_value_fails_oracle():
+    data = builder().calculate()
+    data["economics_workflow"]["summary"]["lcoe"]["opex_per_mwh"] = 33.7
+    with pytest.raises(AssertionError):
+        assert_revision_k(data)
+
+
+def test_report_records_revision_k():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F25, fixed (revision K).</b>", "<b>F26, fixed (revision K).</b>",
+                   "Table 5g.", "[H18]", "<td>K</td>"):
+        assert marker in text
+
+
+def assert_revision_n(data):
+    """H21: learning factor 0.9^2 at 400 units, 10 % discount, LCOE drop by closed form."""
+    sd = data["standardization"]
+    assert sd["factor"] == pytest.approx(0.81, rel=1e-12)
+    both = sd["capex_both"]
+    assert both["substructure"] == pytest.approx(1000.0 * 0.81 * 0.90, rel=1e-12)
+    assert both["installation"] == pytest.approx(500.0 * 0.81 * 0.90, rel=1e-12)
+    assert both["development"] == pytest.approx(200.0 * 0.90, rel=1e-12)
+    assert sd["capex_both_total_per_kw"] == pytest.approx(3573.5, rel=1e-12)
+    assert sd["capex_learning"]["substructure"] == pytest.approx(810.0, rel=1e-12)
+    base = hand_lcoe(0.05)
+    assert sd["lcoe_both"] == pytest.approx(hand_lcoe(0.05, capex_kw=3573.5)["lcoe_usd_per_mwh"], rel=1e-9)
+    drop = 426.5 * 100_000.0 / base["energy_discounted_mwh"]
+    assert base["lcoe_usd_per_mwh"] - sd["lcoe_both"] == pytest.approx(drop, rel=1e-9)
+    for key in ("f31_nan_units", "f31_infinite_units", "f31_boolean_units"):
+        assert sd[key].startswith("ValueError: cumulative_units"), key
+    for key in ("f32_boolean_rate", "f32_infinite_reference", "f33_repeated_component"):
+        assert sd[key].startswith("ValidationError:"), key
+
+
+def test_committed_revision_n_matches_hand_values():
+    assert_revision_n(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_n():
+    assert_revision_n(builder().calculate())
+
+
+def test_wrong_revision_n_value_fails_oracle():
+    data = builder().calculate()
+    data["standardization"]["capex_both"]["substructure"] = 1000.0 * 0.81 * 0.81  # discount taken twice (F33)
+    with pytest.raises(AssertionError):
+        assert_revision_n(data)
+
+
+def test_report_records_revision_n():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F31, fixed (revision N).</b>", "<b>F33, fixed (revision N).</b>",
+                   "Table 5i.", "[H21]", "<td>N</td>"):
+        assert marker in text
+
+
+def assert_revision_o(data):
+    """H22: grounded endpoint by hand, touchdown continuity, solve_catenary round trip.
+
+    Spans and rises are stored rounded to 1e-9 m, so they are compared within 1e-9 m.
+    """
+    ca = data["catenary"]
+    grounded, touchdown, suspended = ca["rows"]
+    assert grounded["grounded_m"] == pytest.approx(300.0, rel=1e-12)
+    assert grounded["x_m"] == pytest.approx(300.0 + 1000.0 * math.asinh(0.5) + 1.6, abs=1e-9)
+    assert grounded["z_m"] == pytest.approx(1000.0 * (math.sqrt(1.25) - 1.0) + 0.25, abs=1e-9)
+    # V = w L: no line on the seabed; x = (H/w) asinh(0.8) + H L / EA, z = (H/w)(sqrt(1.64) - 1) + w L^2 / (2 EA).
+    assert touchdown["grounded_m"] == 0.0
+    assert touchdown["x_m"] == pytest.approx(1000.0 * math.asinh(0.8) + 1.6, abs=1e-9)
+    assert touchdown["z_m"] == pytest.approx(1000.0 * (math.sqrt(1.64) - 1.0) + 0.64, abs=1e-9)
+    assert suspended["x_m"] < touchdown["x_m"] and suspended["z_m"] > touchdown["z_m"]
+    assert ca["round_trip"]["h_n"] == pytest.approx(1.0e6, rel=1e-8)
+    assert ca["round_trip"]["v_n"] == pytest.approx(1.2e6, rel=1e-8)
+    for key in ("f34_boolean_tension", "f34_boolean_span", "f34_overflow"):
+        assert ca[key].startswith("ValueError:"), key
+
+
+def test_committed_revision_o_matches_hand_values():
+    assert_revision_o(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_o():
+    assert_revision_o(builder().calculate())
+
+
+def test_wrong_revision_o_value_fails_oracle():
+    data = builder().calculate()
+    data["catenary"]["rows"][0]["x_m"] -= 300.0 * 1.6e6 / 5.0e8  # seabed part without its stretch
+    with pytest.raises(AssertionError):
+        assert_revision_o(data)
+
+
+def test_report_records_revision_o():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F34, fixed (revision O).</b>", "Table 5j.", "[H22]", "<td>O</td>"):
+        assert marker in text
+
+
+def assert_revision_p(data):
+    """H23: horizontal stiffness of the three-line spread from the closed-form partials.
+
+    The module differentiates by central differences (step 0.01 m), so stiffnesses
+    are compared within 1e-6 relative; they are stored rounded to 0.01 N/m.
+    """
+    sp = data["spread"]
+    r = 0.5
+    root = math.sqrt(1.0 + r * r)
+    w, length, ea, v = 1000.0, 800.0, 5.0e8, 5.0e5
+    dx_dh = math.asinh(r) / w - r / (w * root) + length / ea
+    dx_dv = -1.0 / w + 1.0 / (w * root)
+    dz_dh = (root - 1.0 - r * r / root) / w
+    dz_dv = r / (w * root) + v / (ea * w)
+    k_t = dz_dv / (dx_dh * dz_dv - dx_dv * dz_dh)
+    k_hand = 1.5 * (k_t + 1.0e6 / sp["span_m"])
+    assert sp["span_m"] == pytest.approx(300.0 + 1000.0 * math.asinh(0.5) + 1.6, abs=1e-9)
+    assert sp["k11_n_per_m"] == pytest.approx(k_hand, rel=1e-6)
+    assert sp["k22_n_per_m"] == pytest.approx(k_hand, rel=1e-6)
+    assert abs(sp["k12_n_per_m"]) <= 0.01
+    for key in ("f35_zero_step", "f35_boolean_angle"):
+        assert sp[key].startswith("ValueError:"), key
+
+
+def test_committed_revision_p_matches_hand_values():
+    assert_revision_p(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_p():
+    assert_revision_p(builder().calculate())
+
+
+def test_wrong_revision_p_value_fails_oracle():
+    data = builder().calculate()
+    data["spread"]["k11_n_per_m"] -= 1.5 * 1.0e6 / data["spread"]["span_m"]  # without the turning term
+    with pytest.raises(AssertionError):
+        assert_revision_p(data)
+
+
+def test_report_records_revision_p():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F35, fixed (revision P).</b>", "[H23]", "<td>P</td>"):
+        assert marker in text

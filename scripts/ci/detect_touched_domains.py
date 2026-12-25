@@ -81,9 +81,12 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/steel_lazy_wave_risers/", ("subsea",)),
     ("data/drilling_riser_stackups/", ("subsea",)),
     ("data/landing_strings/", ("subsea",)),
+    ("data/landing_string_joints/", ("subsea",)),
     ("data/riser_joints/", ("infrastructure-core", "subsea")),
     ("data/riser_tensioners/", ("infrastructure-core", "subsea")),
     ("data/scr_configurations/", ("infrastructure-core", "subsea")),
+    ("data/scr_design_bases/", ("infrastructure-core", "subsea")),
+    ("data/scr_touchdown_soil/", ("infrastructure-core", "subsea")),
     ("data/pipelay_installation/", ("infrastructure-core", "subsea")),
     ("data/line_pipe/", ("infrastructure-core", "subsea")),
     ("data/umbilicals/", ("subsea",)),
@@ -108,6 +111,8 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/case_spec_examples/", ("orcaflex-solver", "subsea")),
     # Read by data_systems/regional_metocean.py (infrastructure-core) and subsea/pipeline/free_span (subsea), and counted by the register (subsea), #7309.
     ("data/regional_metocean/", ("infrastructure-core", "subsea")),
+    # Read by data_systems/wave_scatter.py and regional_metocean.py (infrastructure-core) and subsea/pipeline/free_span (subsea), and counted by the register (subsea), #7313.
+    ("data/wave_scatter/", ("infrastructure-core", "subsea")),
     # Read by marine_ops/installation/lift_structure_cases.py (marine-ops-other) and counted by the register (subsea), #7305.
     ("data/subsea_lift_structures/", ("marine-ops-other", "subsea")),
     ("data/rao_database.manifest.json", ("subsea",)),

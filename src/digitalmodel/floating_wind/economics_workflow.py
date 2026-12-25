@@ -26,7 +26,16 @@ Config shape (under the ``floating_wind_economics`` key)::
 
 For back-compat the project fields may sit directly under
 ``floating_wind_economics`` (no ``project`` wrapper) -- the packaged base case
-(#1221) is exactly that shape.
+(#1221) is exactly that shape. The engine merges that base case beside a user's
+``project`` block, so ``ProjectEconomics`` field names are accepted next to
+``project`` (the ``project`` block wins).
+
+Refusals (#7105, module report revision K): a key under
+``floating_wind_economics`` that is neither a ``ProjectEconomics`` field nor
+``project``, ``reliability``, ``sensitivities`` or ``result`` raises
+``ValueError`` (F25: a misspelt ``reliablity`` ran the case without the
+scenario). A ``reliability`` block that is given is validated even when empty,
+and ``sensitivities`` must be a list (F26).
 """
 
 from __future__ import annotations
@@ -48,12 +57,27 @@ from digitalmodel.floating_wind.sweep import DriverScenario, run_sweep
 
 __all__ = ["FloatingWindEconomicsWorkflow"]
 
+#: Workflow blocks accepted under ``floating_wind_economics`` beside the
+#: ``ProjectEconomics`` fields; ``result`` is the router's own output.
+WORKFLOW_KEYS = frozenset({"project", "reliability", "sensitivities", "result"})
+
+
+def _check_keys(spec: dict) -> None:
+    """Refuse a key that no part of the workflow reads (F25)."""
+    unknown = sorted(set(spec) - WORKFLOW_KEYS - set(ProjectEconomics.model_fields))
+    if unknown:
+        raise ValueError(
+            f"floating_wind_economics: unknown key(s) {unknown}; expected ProjectEconomics "
+            f"fields or {sorted(WORKFLOW_KEYS)}"
+        )
+
 
 class FloatingWindEconomicsWorkflow:
     """Run a floating-wind LCOE/TOTEX case from a cfg dict."""
 
     def router(self, cfg: dict) -> dict:
         spec = cfg.get("floating_wind_economics") or {}
+        _check_keys(spec)
         econ = ProjectEconomics.from_mapping(spec.get("project", spec))
         result = compute_lcoe(econ)
 
@@ -63,7 +87,7 @@ class FloatingWindEconomicsWorkflow:
         }
 
         rel = spec.get("reliability")
-        if rel:
+        if rel is not None:
             scenario = ReliabilityScenario(**rel)
             summary["reliability"] = {
                 "failure_rate_reduction": scenario.failure_rate_reduction,
@@ -72,6 +96,11 @@ class FloatingWindEconomicsWorkflow:
 
         sweep_rows = []
         sens = spec.get("sensitivities")
+        if sens is not None and not isinstance(sens, list):
+            raise ValueError(
+                f"floating_wind_economics: sensitivities must be a list of scenarios, "
+                f"got {type(sens).__name__}"
+            )
         if sens:
             scenarios = [DriverScenario(**s) for s in sens]
             sweep_rows = run_sweep(econ, scenarios)
