@@ -67,10 +67,53 @@
       "status": "not_established",
       "function": null,
       "source_ids": ["byrne-2020-pisa"],
-      "locator": "not read in this run",
+      "locator": "distributed lateral load component: see rows pisa_cowden_clay_py and pisa_dunkirk_sand_py; other components not read in this run",
       "constants": {},
       "required_inputs": [],
-      "gap": "not established: PISA four-component parameter calibrations were not read in this run; distributed moment, base shear and base moment springs are not in the solver"
+      "gap": "not established: distributed moment, base shear and base moment springs and the solver terms for them are not implemented; the distributed lateral load springs are rows pisa_cowden_clay_py and pisa_dunkirk_sand_py"
+    },
+    {
+      "id": "pisa_cowden_clay_py",
+      "soil": "stiff glacial clay till (Cowden calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_cowden_clay_py",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, distributed lateral load only; constants as in OpenPile 1.0.3 openpile/utils/py_curves.py cowden_clay (k, n linear in z/D; p_u = p_u1 + p_u2 exp(p_u_decay z/D)); normalisation v G0/(su D), p/(su D)",
+      "constants": {
+        "v_pu": 241.4,
+        "k_p1": 10.6,
+        "k_p2": -1.65,
+        "n_p1": 0.939,
+        "n_p2": -0.03345,
+        "p_u1": 10.7,
+        "p_u2": -7.101,
+        "p_u_decay": -0.3085
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "depth_m"],
+      "gap": "distributed moment, base shear and base moment springs are not established; calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_dunkirk_sand_py",
+      "soil": "marine sand (General Dunkirk Sand Model), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_dunkirk_sand_py",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, distributed lateral load only; constants as in OpenPile 1.0.3 openpile/utils/py_curves.py dunkirk_sand (each parameter linear in Dr; k linear in z/D; p_u linear in z/L); normalisation v G0/(sigma'_v D), p/(sigma'_v D)",
+      "constants": {
+        "v_pu_0": 146.1,
+        "v_pu_dr": -92.11,
+        "k_p1_0": 8.731,
+        "k_p1_dr": -0.6982,
+        "k_p2": -0.9178,
+        "n_p_0": 0.917,
+        "n_p_dr": 0.06193,
+        "p_u1_0": 0.3667,
+        "p_u1_dr": 25.89,
+        "p_u2_0": 0.3375,
+        "p_u2_dr": -8.9
+      },
+      "required_inputs": ["sigma_v_kpa", "relative_density", "g0_kpa", "diameter_m", "embedded_length_m", "depth_m"],
+      "gap": "distributed moment, base shear and base moment springs are not established; relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
     }
   ]
 }

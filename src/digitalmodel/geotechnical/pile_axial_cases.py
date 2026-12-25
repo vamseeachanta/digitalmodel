@@ -9,16 +9,21 @@ computes the static axial compressive capacity of one spec with
 from the cited catalogue ``data/pile_axial_capacity`` (API RP 2GEO (2011)
 Sec. 8.1.4, Table 1).
 
-Soil profiles are supplied by the caller. A profile is uniform in type: sand
-with one Table 1 density class, or clay with Su = su_mudline + gradient * z.
-Effective vertical stress is the submerged unit weight times depth. The pile is
+Soil profiles are supplied by the caller. A uniform profile is sand with one
+Table 1 density class, or clay with Su = su_mudline + gradient * z. A layered
+profile (``type: layered``) lists strata from the mudline, each with its
+thickness, submerged unit weight and either a Table 1 class or a clay law
+Su = su_top + gradient * (z - z_top). Effective vertical stress is the
+submerged unit weight integrated over depth. Slices never cross a stratum
+boundary. No correction is made for a weaker stratum close below the tip:
+that check is not established here, and profiles must reach the tip. The pile is
 cut into slices; each slice takes the friction at its mid-depth, except the
 last, which carries the tip values (the convention of ``axial_capacity``). Water depth is carried for the solver but does not enter
 the capacity, which depends on effective stress only.
 
 Not covered here (see #7316): CPT-based methods (ICP-05, UWA-05, Fugro-05,
-NGI-05), t-z and Q-z curves, tension capacity, layered profiles from the
-geotechnical database and benchmark piles.
+NGI-05), t-z and Q-z curves, tension capacity, profiles read from the geotechnical
+database and benchmark piles.
 """
 
 from __future__ import annotations
@@ -70,22 +75,45 @@ def _positive_list(name: str, values: Any) -> list[float]:
     return [float(v) for v in values]
 
 
+def _check_number(name: str, value: Any, *, positive: bool) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) \
+            or (value <= 0 if positive else value < 0):
+        kind = "positive" if positive else "non-negative"
+        raise ValueError(f"{name} must be a finite {kind} number")
+
+
+def _check_layer(layer: dict[str, Any], *, su_keys: tuple[str, str]) -> None:
+    if layer.get("type") == "sand":
+        if "relative_density" not in layer:
+            raise ValueError("sand profile needs relative_density")
+    elif layer.get("type") == "clay":
+        for key in su_keys:
+            if key not in layer:
+                raise ValueError(f"clay profile needs finite non-negative {key!r}")
+            _check_number(key, layer[key], positive=False)
+    else:
+        raise ValueError(f"soil type must be 'sand' or 'clay', got {layer.get('type')!r}")
+
+
 def _check_profile(profile: dict[str, Any]) -> None:
-    for key in ("name", "status", "basis", "type", "submerged_unit_weight_kn_m3"):
+    for key in ("name", "status", "basis", "type"):
         if key not in profile:
             raise ValueError(f"soil profile needs {key!r}")
+    if profile["type"] == "layered":
+        layers = profile.get("layers")
+        if not isinstance(layers, list) or not layers:
+            raise ValueError("layered profile needs a non-empty list of layers")
+        for layer in layers:
+            for key in ("thickness_m", "submerged_unit_weight_kn_m3"):
+                if key not in layer:
+                    raise ValueError(f"layer needs {key!r}")
+                _check_number(key, layer[key], positive=True)
+            _check_layer(layer, su_keys=("su_top_kpa", "su_gradient_kpa_per_m"))
+        return
+    if "submerged_unit_weight_kn_m3" not in profile:
+        raise ValueError("soil profile needs 'submerged_unit_weight_kn_m3'")
     _positive_list("submerged_unit_weight_kn_m3", [profile["submerged_unit_weight_kn_m3"]])
-    if profile["type"] == "sand":
-        if "relative_density" not in profile:
-            raise ValueError("sand profile needs relative_density")
-    elif profile["type"] == "clay":
-        for key in ("su_mudline_kpa", "su_gradient_kpa_per_m"):
-            value = profile.get(key)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                    or not math.isfinite(value) or value < 0:
-                raise ValueError(f"clay profile needs finite non-negative {key!r}")
-    else:
-        raise ValueError(f"soil profile type must be 'sand' or 'clay', got {profile['type']!r}")
+    _check_layer(profile, su_keys=("su_mudline_kpa", "su_gradient_kpa_per_m"))
 
 
 def expand_cases(
@@ -140,32 +168,73 @@ def expand_cases(
     return cases
 
 
+def _strata(soil: dict[str, Any]) -> list[dict[str, Any]]:
+    """Soil as a list of strata from the mudline: top, bottom, gamma', su law."""
+    if soil["type"] != "layered":
+        return [{"type": soil["type"], "top_m": 0.0, "bottom_m": math.inf,
+                 "gamma": soil["submerged_unit_weight_kn_m3"],
+                 "su_top_kpa": soil.get("su_mudline_kpa"),
+                 "su_gradient_kpa_per_m": soil.get("su_gradient_kpa_per_m"),
+                 "relative_density": soil.get("relative_density"),
+                 "soil": soil.get("soil", "sand")}]
+    strata, top = [], 0.0
+    for layer in soil["layers"]:
+        bottom = top + layer["thickness_m"]
+        strata.append({"type": layer["type"], "top_m": top, "bottom_m": bottom,
+                       "gamma": layer["submerged_unit_weight_kn_m3"],
+                       "su_top_kpa": layer.get("su_top_kpa"),
+                       "su_gradient_kpa_per_m": layer.get("su_gradient_kpa_per_m"),
+                       "relative_density": layer.get("relative_density"),
+                       "soil": layer.get("soil", "sand")})
+        top = bottom
+    return strata
+
+
+def _sigma_v(strata: list[dict[str, Any]], z: float) -> float:
+    """Effective vertical stress: submerged unit weight integrated to depth z."""
+    return math.fsum(s["gamma"] * (min(z, s["bottom_m"]) - s["top_m"])
+                     for s in strata if s["top_m"] < z)
+
+
+def _su(stratum: dict[str, Any], z: float) -> float:
+    return stratum["su_top_kpa"] + stratum["su_gradient_kpa_per_m"] * (z - stratum["top_m"])
+
+
 def _layers(case: dict[str, Any], directory: str | Path) -> list[dict[str, Any]]:
     soil = case["soil"]
     length = case["geometry"]["penetration_m"]
-    count = max(1, math.ceil(length / soil["slice_m"] - 1e-9))
-    thickness = length / count
-    gamma = soil["submerged_unit_weight_kn_m3"]
-    sand = None
-    if soil["type"] == "sand":
-        sand = sand_parameters_from_catalogue(soil["relative_density"], soil.get("soil", "sand"),
-                                              directory)
+    strata = _strata(soil)
+    if strata[-1]["bottom_m"] < length - 1e-9:
+        raise ValueError(f"layered profile does not reach the pile tip ({strata[-1]['bottom_m']:g} m "
+                         f"< {length:g} m); soil below is not established")
     layers = []
-    for index in range(count):
-        z_mid = (index + 0.5) * thickness
-        layer = {"type": soil["type"], "thickness_m": thickness, "sigma_v_kpa": gamma * z_mid}
-        if sand is not None:
-            layer["sand_parameters"] = sand
-        else:
-            layer["su_kpa"] = soil["su_mudline_kpa"] + soil["su_gradient_kpa_per_m"] * z_mid
-        layers.append(layer)
+    for stratum in strata:
+        top, bottom = stratum["top_m"], min(stratum["bottom_m"], length)
+        if bottom <= top:
+            break
+        sand = None
+        if stratum["type"] == "sand":
+            sand = sand_parameters_from_catalogue(stratum["relative_density"], stratum["soil"],
+                                                  directory)
+        count = max(1, math.ceil((bottom - top) / soil["slice_m"] - 1e-9))
+        thickness = (bottom - top) / count
+        for index in range(count):
+            z_mid = top + (index + 0.5) * thickness
+            layer = {"type": stratum["type"], "thickness_m": thickness,
+                     "sigma_v_kpa": _sigma_v(strata, z_mid)}
+            if sand is not None:
+                layer["sand_parameters"] = sand
+            else:
+                layer["su_kpa"] = _su(stratum, z_mid)
+            layers.append(layer)
+        tip_stratum = stratum
     # axial_capacity takes the end bearing from the last layer, so that layer
     # carries the tip values (Sec. 8.1.3, Eq. 20; Sec. 8.1.4, Eq. 22). Its friction
     # then uses the tip values too: at most half a slice of extra depth.
     tip = layers[-1]
-    tip["sigma_v_kpa"] = gamma * length
-    if sand is None:
-        tip["su_kpa"] = soil["su_mudline_kpa"] + soil["su_gradient_kpa_per_m"] * length
+    tip["sigma_v_kpa"] = _sigma_v(strata, length)
+    if tip_stratum["type"] == "clay":
+        tip["su_kpa"] = _su(tip_stratum, length)
     return layers
 
 
