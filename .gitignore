@@ -419,6 +419,15 @@ docs/reports/*
 !/docs/reports/modules/vertical_riser/manifest.json
 !/docs/reports/modules/vertical_riser/README.md
 
+# Riser database module report (#7854).
+!/docs/reports/modules/riser_database/
+/docs/reports/modules/riser_database/*
+!/docs/reports/modules/riser_database/index.html
+!/docs/reports/modules/riser_database/changes.json
+!/docs/reports/modules/riser_database/results.json
+!/docs/reports/modules/riser_database/manifest.json
+!/docs/reports/modules/riser_database/README.md
+
 # Retain only the deterministic mooring_analysis module report deliverables.
 !/docs/reports/modules/mooring_analysis/
 /docs/reports/modules/mooring_analysis/*
