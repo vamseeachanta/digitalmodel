@@ -1,0 +1,280 @@
+{
+  "by_step": {
+    "cd": {
+      "force": 1.6153846153846154,
+      "moment": 1.6153846153846154
+    },
+    "profile": {
+      "force": 1.2857142857139994,
+      "moment": 1.1428571428569998
+    }
+  },
+  "depth_sweep": [
+    {
+      "centre_depth_m": 10.937500000001366,
+      "force_N": 6477.430555556995,
+      "lever_above_seabed_m": 14.062499999998634,
+      "moment_seabed_Nm": 91088.8671875114
+    },
+    {
+      "centre_depth_m": 21.875000000002732,
+      "force_N": 12954.861111113993,
+      "lever_above_seabed_m": 28.124999999997268,
+      "moment_seabed_Nm": 364355.4687500457
+    },
+    {
+      "centre_depth_m": 43.75000000000547,
+      "force_N": 25909.722222227992,
+      "lever_above_seabed_m": 56.24999999999453,
+      "moment_seabed_Nm": 1457421.8750001823
+    },
+    {
+      "centre_depth_m": 87.50000000001091,
+      "force_N": 51819.44444445597,
+      "lever_above_seabed_m": 112.49999999998909,
+      "moment_seabed_Nm": 5829687.500000732
+    },
+    {
+      "centre_depth_m": 175.00000000002194,
+      "force_N": 103638.88888891194,
+      "lever_above_seabed_m": 224.99999999997806,
+      "moment_seabed_Nm": 23318750.000002913
+    }
+  ],
+  "inputs": {
+    "diameter_m": 1.0,
+    "sum_cd": 0.65,
+    "sum_tidal_m_s": 1.0,
+    "sum_wind_m_s": 0.3,
+    "surface_speed_m_s": 1.0,
+    "sweep_depth_m": [
+      25.0,
+      50.0,
+      100.0,
+      200.0,
+      400.0
+    ],
+    "sweep_speed_m_s": [
+      0.25,
+      0.5,
+      1.0,
+      1.5,
+      2.0
+    ],
+    "water_depth_m": 100.0
+  },
+  "register_cd": {
+    "api2a.cd.smooth": 0.65,
+    "dnv.cd.steady_rough": 1.05,
+    "dnv.cd.steady_smooth": 0.65,
+    "iso19902.cd.smooth": 0.65
+  },
+  "reynolds": {
+    "below_range": true,
+    "reynolds": 840336.1344537815,
+    "reynolds_min": 1000000.0
+  },
+  "reynolds_warnings": 1,
+  "speed_sweep": [
+    {
+      "centre_depth_m": 50.0,
+      "force_N": 2082.03125,
+      "lever_above_seabed_m": 50.0,
+      "moment_seabed_Nm": 104101.5625
+    },
+    {
+      "centre_depth_m": 50.0,
+      "force_N": 8328.125,
+      "lever_above_seabed_m": 50.0,
+      "moment_seabed_Nm": 416406.25
+    },
+    {
+      "centre_depth_m": 50.0,
+      "force_N": 33312.5,
+      "lever_above_seabed_m": 50.0,
+      "moment_seabed_Nm": 1665625.0
+    },
+    {
+      "centre_depth_m": 49.99999999999999,
+      "force_N": 74953.12500000001,
+      "lever_above_seabed_m": 50.00000000000001,
+      "moment_seabed_Nm": 3747656.2500000014
+    },
+    {
+      "centre_depth_m": 50.0,
+      "force_N": 133250.0,
+      "lever_above_seabed_m": 50.0,
+      "moment_seabed_Nm": 6662500.0
+    }
+  ],
+  "spread": [
+    {
+      "cd": 0.65,
+      "code": "DNV-RP-C205",
+      "component_only": false,
+      "f_surface_N_m": 333.125,
+      "load": {
+        "centre_depth_m": 43.75000000000547,
+        "force_N": 25909.722222227992,
+        "lever_above_seabed_m": 56.24999999999453,
+        "moment_seabed_Nm": 1457421.8750001823
+      },
+      "profile": "power_1_7",
+      "statuses": [
+        "confirmed"
+      ],
+      "surface": "smooth"
+    },
+    {
+      "cd": 1.05,
+      "code": "DNV-RP-C205",
+      "component_only": false,
+      "f_surface_N_m": 538.125,
+      "load": {
+        "centre_depth_m": 43.75000000000547,
+        "force_N": 41854.166666675985,
+        "lever_above_seabed_m": 56.24999999999453,
+        "moment_seabed_Nm": 2354296.8750002948
+      },
+      "profile": "power_1_7",
+      "statuses": [
+        "confirmed"
+      ],
+      "surface": "rough"
+    },
+    {
+      "cd": 0.65,
+      "code": "DNV-RP-C205",
+      "component_only": true,
+      "f_surface_N_m": 333.125,
+      "load": {
+        "centre_depth_m": 12.5,
+        "force_N": 5552.083333333334,
+        "lever_above_seabed_m": 87.5,
+        "moment_seabed_Nm": 485807.29166666674
+      },
+      "profile": "dnv_wind_linear_d0",
+      "statuses": [
+        "confirmed"
+      ],
+      "surface": "smooth"
+    },
+    {
+      "cd": 1.05,
+      "code": "DNV-RP-C205",
+      "component_only": true,
+      "f_surface_N_m": 538.125,
+      "load": {
+        "centre_depth_m": 12.5,
+        "force_N": 8968.75,
+        "lever_above_seabed_m": 87.5,
+        "moment_seabed_Nm": 784765.6250000001
+      },
+      "profile": "dnv_wind_linear_d0",
+      "statuses": [
+        "confirmed"
+      ],
+      "surface": "rough"
+    },
+    {
+      "cd": 0.65,
+      "code": "API RP 2A-WSD",
+      "component_only": false,
+      "f_surface_N_m": 333.125,
+      "load": {
+        "centre_depth_m": 50.0,
+        "force_N": 33312.5,
+        "lever_above_seabed_m": 50.0,
+        "moment_seabed_Nm": 1665625.0
+      },
+      "profile": "slab",
+      "statuses": [
+        "to verify"
+      ],
+      "surface": "smooth"
+    },
+    {
+      "cd": 1.05,
+      "code": "API RP 2A-WSD",
+      "component_only": false,
+      "f_surface_N_m": 538.125,
+      "load": {
+        "centre_depth_m": 50.0,
+        "force_N": 53812.5,
+        "lever_above_seabed_m": 50.0,
+        "moment_seabed_Nm": 2690625.0
+      },
+      "profile": "slab",
+      "statuses": [
+        "to verify"
+      ],
+      "surface": "rough"
+    },
+    {
+      "cd": 0.65,
+      "code": "ISO 19902",
+      "component_only": false,
+      "f_surface_N_m": 333.125,
+      "load": {
+        "centre_depth_m": 43.75000000000547,
+        "force_N": 25909.722222227992,
+        "lever_above_seabed_m": 56.24999999999453,
+        "moment_seabed_Nm": 1457421.8750001823
+      },
+      "profile": "power_1_7",
+      "statuses": [
+        "to verify"
+      ],
+      "surface": "smooth"
+    },
+    {
+      "cd": 1.05,
+      "code": "ISO 19902",
+      "component_only": false,
+      "f_surface_N_m": 538.125,
+      "load": {
+        "centre_depth_m": 43.75000000000547,
+        "force_N": 41854.166666675985,
+        "lever_above_seabed_m": 56.24999999999453,
+        "moment_seabed_Nm": 2354296.8750002948
+      },
+      "profile": "power_1_7",
+      "statuses": [
+        "to verify"
+      ],
+      "surface": "rough"
+    },
+    {
+      "cd": null,
+      "code": "API RP 2SK",
+      "component_only": false,
+      "f_surface_N_m": null,
+      "load": null,
+      "profile": "slab",
+      "statuses": [
+        "to verify"
+      ],
+      "surface": "not established"
+    }
+  ],
+  "sum": {
+    "I0": 93.87289526205787,
+    "I1": 3661.1283464385365,
+    "load": {
+      "centre_depth_m": 39.000910073328846,
+      "force_N": 31271.408234173028,
+      "lever_above_seabed_m": 60.999089926671154,
+      "moment_seabed_Nm": 1907527.4430099654
+    },
+    "speed_50_m_s": 0.9057236642639963,
+    "speed_surface_m_s": 1.3
+  },
+  "summary": {
+    "force_max": 53812.5,
+    "force_min": 25909.722222227992,
+    "force_ratio": 2.0769230769226144,
+    "moment_max": 2690625.0,
+    "moment_min": 1457421.8750001823,
+    "moment_ratio": 1.8461538461536153
+  }
+}
