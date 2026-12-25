@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "database": "scr_design_bases",
+  "units": {
+    "water_depth_ft": "ft (report primary value)",
+    "water_depth_m": "m (water_depth_ft x 0.3048)",
+    "od_in": "in (report primary value)",
+    "od_m": "m (od_in x 0.0254)",
+    "wall_thickness_in": "in (report primary value)",
+    "wall_thickness_m": "m (wall_thickness_in x 0.0254)",
+    "printed_si": "water_depth_m in m, od_mm and wall_thickness_mm in mm, as printed (rounded) beside the imperial values",
+    "hang_off_angle_from_vertical_deg": "deg from vertical; null where the report gives none",
+    "internal_pressure_psi": "psi; null where the report gives none"
+  },
+  "records": [
+    {
+      "id": "mms-tdz-gom-semisub-production",
+      "status": "cited",
+      "citation_id": "mms-scr-tdz-jip-2008",
+      "region": "gulf_of_mexico",
+      "host_type": "semisubmersible",
+      "riser_type": "production",
+      "service": "sour",
+      "water_depth_ft": 4000.0,
+      "water_depth_m": 1219.2,
+      "od_in": 10.75,
+      "od_m": 0.27305,
+      "wall_thickness_in": 1.25,
+      "wall_thickness_m": 0.03175,
+      "printed_si": {
+        "water_depth_m": 1220.0,
+        "od_mm": 273.0,
+        "wall_thickness_mm": 31.8
+      },
+      "hang_off_angle_from_vertical_deg": 20.0,
+      "internal_pressure_psi": 10000.0
+    },
+    {
+      "id": "mms-tdz-gom-semisub-oil-export",
+      "status": "cited",
+      "citation_id": "mms-scr-tdz-jip-2008",
+      "region": "gulf_of_mexico",
+      "host_type": "semisubmersible",
+      "riser_type": "oil_export",
+      "service": "non_sour",
+      "water_depth_ft": 4000.0,
+      "water_depth_m": 1219.2,
+      "od_in": 24.0,
+      "od_m": 0.6096,
+      "wall_thickness_in": 0.938,
+      "wall_thickness_m": 0.0238252,
+      "printed_si": {
+        "water_depth_m": 1220.0,
+        "od_mm": 609.0,
+        "wall_thickness_mm": 23.8
+      },
+      "hang_off_angle_from_vertical_deg": null,
+      "internal_pressure_psi": null
+    },
+    {
+      "id": "mms-tdz-woa-fpso-production",
+      "status": "cited",
+      "citation_id": "mms-scr-tdz-jip-2008",
+      "region": "west_of_africa",
+      "host_type": "fpso",
+      "riser_type": "production",
+      "service": "non_sour",
+      "water_depth_ft": 2460.0,
+      "water_depth_m": 749.808,
+      "od_in": 10.75,
+      "od_m": 0.27305,
+      "wall_thickness_in": 0.866,
+      "wall_thickness_m": 0.0219964,
+      "printed_si": {
+        "water_depth_m": 750.0,
+        "od_mm": 273.0,
+        "wall_thickness_mm": 22.0
+      },
+      "hang_off_angle_from_vertical_deg": null,
+      "internal_pressure_psi": null
+    }
+  ]
+}
