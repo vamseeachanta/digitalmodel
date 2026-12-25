@@ -48,7 +48,8 @@ class MeshStatistics:
     centroid: np.ndarray
     waterline_area: Optional[float] = None
     # Issue 2738, row S084: `volume` is the absolute signed volume, so the
-    # winding is reported here, per closed shell (connected component):
+    # winding is reported here, per closed shell (faces connected through
+    # shared edges; shells touching only at a vertex stay separate):
     # "outward" or "inward" when every shell has that sign; "mixed" when
     # shells differ (for example one reversed demi-hull, or an inner void
     # shell); "inconsistent" when a directed edge repeats; "undetermined"
@@ -61,7 +62,9 @@ def _shell_volume_signs(vertices, faces, vertex_ids):
 
     Inputs are the validated finite (n, 3) float vertices, (m, 3) integer
     faces and welded vertex ids of `_compute_mesh_statistics`. Shells are
-    the connected components of the welded faces (union-find). Each shell's
+    the edge-connected components of the welded faces (union-find over
+    faces joined by a shared undirected edge; a shared vertex alone does
+    not join two shells). Each shell's
     volume V = sum(r0 . (e1 x e2)) / 6 is summed about the shell's vertex
     mean c (r0 = v0 - c), which leaves a closed shell's volume unchanged.
     A shell counts as zero when
@@ -69,7 +72,7 @@ def _shell_volume_signs(vertices, faces, vertex_ids):
     a rounding scale for both the sum and the input coordinates (|c| keeps
     a mesh far from the origin from reading rounding as volume).
     """
-    parent = list(range(int(vertex_ids.max()) + 1))
+    parent = list(range(len(faces)))
 
     def find(node):
         while parent[node] != node:
@@ -77,16 +80,21 @@ def _shell_volume_signs(vertices, faces, vertex_ids):
             node = parent[node]
         return node
 
+    # Faces join a shell only through a shared undirected welded edge, so two
+    # closed shells that touch at one vertex stay two shells. A closed shell
+    # is always edge-connected, so no genuine shell is split.
     welded = vertex_ids[faces]
-    for a, b, c in welded:
-        root = find(a)
-        for other in (b, c):
-            other_root = find(other)
+    first_face_of_edge = {}
+    for face_id, (a, b, c) in enumerate(welded.tolist()):
+        for edge in ((a, b), (b, c), (c, a)):
+            key = (edge[0], edge[1]) if edge[0] < edge[1] else (edge[1], edge[0])
+            other = first_face_of_edge.setdefault(key, face_id)
+            root, other_root = find(face_id), find(other)
             if other_root != root:
                 parent[other_root] = root
     shells = {}
-    for face, welded_face in zip(faces, welded):
-        shells.setdefault(find(welded_face[0]), []).append(face)
+    for face_id, face in enumerate(faces):
+        shells.setdefault(find(face_id), []).append(face)
     signs = set()
     for shell_faces in shells.values():
         triangles = vertices[np.asarray(shell_faces)]

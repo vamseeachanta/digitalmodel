@@ -427,6 +427,11 @@ def two_shells(first, second):
     ("skeg", False, False, "outward", 362.5),
     ("skeg", False, True, "mixed", 357.5),  # 360 - 2.5
     ("skeg", True, False, "mixed", 357.5),  # |-360 + 2.5|
+    # The 2.5 m3 box below hull corner (0, 0, 0), sharing that one welded
+    # vertex but no edge: still two shells.
+    ("corner_box", False, False, "outward", 362.5),
+    ("corner_box", False, True, "mixed", 357.5),  # 360 - 2.5
+    ("corner_box", True, False, "mixed", 357.5),  # |-360 + 2.5|
 ])
 @pytest.mark.parametrize("separate_vertices", [False, True])
 def test_orientation_checked_per_shell(
@@ -436,8 +441,10 @@ def test_orientation_checked_per_shell(
     hull = box(30.0, 4.0, 3.0, reverse=reverse_first)
     if second == "demi_hull":
         other = box(30.0, 4.0, 3.0, (0.1, 10.3, -2.7), reverse_second)
-    else:
+    elif second == "skeg":
         other = box(2.5, 1.0, 1.0, (10.0, 1.5, -1.0), reverse_second)
+    else:
+        other = box(2.5, 1.0, 1.0, (-2.5, -1.0, -1.0), reverse_second)
     vertices, faces = two_shells(hull, other)
     if separate_vertices:
         vertices = vertices[faces].reshape(-1, 3)
@@ -450,14 +457,55 @@ def test_orientation_checked_per_shell(
     assert stats.volume == pytest.approx(volume, abs=1e-9)
 
 
+# S084: two unit tetrahedra that share only the origin vertex. Shells join
+# through a shared edge, not a shared vertex, so each sign is checked.
+@pytest.mark.parametrize("reverse_second,expected,volume", [
+    (False, "outward", 1.0 / 3.0),  # 1/6 + 1/6
+    (True, "mixed", 0.0),  # 1/6 - 1/6
+])
+def test_orientation_shells_touching_at_vertex(
+    tmp_path, tetrahedron, reverse_second, expected, volume
+):
+    vertices, faces = tetrahedron
+    # Point reflection keeps the origin and flips the winding, so the copy's
+    # faces are reversed to stay outward; its vertices 1-3 become 4-6.
+    mirrored = -vertices[1:]
+    second = faces[:, ::-1].copy()
+    second[second > 0] += len(vertices) - 1
+    if reverse_second:
+        second = second[:, ::-1]
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "obj", np.vstack((vertices, mirrored)),
+        np.vstack((faces, second)),
+    )
+    assert stats.is_watertight
+    assert stats.orientation == expected
+    assert stats.volume == pytest.approx(volume, abs=1e-12)
+
+
+# S084, zero-volume bound: a real thin body (30 x 10 x 1e-9 m) lies well above
+# the bound (about 64 * eps * 3200 = 4.5e-11 m3 here), so it reads outward.
+def test_thin_box_at_origin_outward(tmp_path):
+    vertices, faces = box(30.0, 10.0, 1e-9)
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "obj", vertices, faces
+    )
+    assert stats.volume == pytest.approx(3e-7)  # 30 * 10 * 1e-9
+    assert stats.orientation == "outward"
+
+
 # S084, zero volume: a closed "flat pillow" (one quad, two triangles a side)
 # on tilted planes has zero true volume; the rounding sign must not decide.
+# At offset 1e4 the pillow sits far from the origin; without the |c| term of
+# the bound 14 of these 40 read outward or inward.
+@pytest.mark.parametrize("offset", [0.0, 1e4])
 @pytest.mark.parametrize("seed", range(40))
-def test_zero_volume_closed_surface_undetermined(tmp_path, seed):
+def test_zero_volume_closed_surface_undetermined(tmp_path, seed, offset):
     rng = np.random.default_rng(seed)
     square = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], dtype=float)
     axes, _ = np.linalg.qr(rng.normal(size=(3, 3)))
     vertices = square @ axes[:2] * rng.uniform(1, 50) + rng.normal(scale=20, size=3)
+    vertices = vertices + offset
     faces = np.array([[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]])
     stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
         "synthetic", "obj", vertices, faces

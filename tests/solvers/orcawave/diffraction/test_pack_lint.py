@@ -263,6 +263,7 @@ FIXED_REGRESSIONS = {
     "S083": ("test_zero_length_edge_aspect_ratio_unbounded",),
     "S084": ("test_orientation_reported_beside_absolute_volume",
              "test_orientation_checked_per_shell",
+             "test_orientation_shells_touching_at_vertex",
              "test_orientation_in_report_and_json"),
     "S085": ("test_duplicate_vertices_use_topology_context",),
 }
