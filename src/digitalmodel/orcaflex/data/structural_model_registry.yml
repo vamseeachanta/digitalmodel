@@ -42,7 +42,7 @@ models:
       readme: sacs_examples/tripod_test/README.md
     checks:
       matched_case:  # sacs_matched_case.check_converted_model tally; unsupported is not a pass
-        passed: 24
+        passed: 25
         failed: 0
         unsupported: 2
       frame_analysis: passed # PyNite base forces and moments balance the applied loads, 4 cases

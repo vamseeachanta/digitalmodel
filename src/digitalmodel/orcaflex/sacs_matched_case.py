@@ -106,7 +106,7 @@ def converted_line_mass_t(doc: dict) -> float:
     """Total line mass [t] of the converted model: sum of rho*A*L per section."""
     types = {t["Name"]: t for t in doc.get("LineTypes") or []}
     return sum(_line_type_mass_per_m(types[name]) * length if name in types else math.nan
-               for line in doc.get("Lines") or [] for name, length, _ in line[K_LINE_TYPE])
+               for line in doc.get("Lines") or [] for name, length, _ in line.get(K_LINE_TYPE) or [])
 
 
 # ---- placement through parents ---------------------------------------------------
@@ -270,7 +270,7 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
               f"<= {TOL_LENGTH_M} m", _status(worst_len <= TOL_LENGTH_M)))
     for m in (m for m in model.members if m.has_offsets):
         joint_len = math.dist(model.joints[m.joint_a], model.joints[m.joint_b])
-        act = sum(float(s[1]) for s in lines[m.name][K_LINE_TYPE]) if m.name in lines else math.nan
+        act = sum(float(s[1]) for s in lines[m.name].get(K_LINE_TYPE) or []) if m.name in lines else math.nan
         add(Check(f"offset member {m.name} length (m)", round(model.member_length(m), 5), act,
                   f"<= {TOL_LENGTH_M} m", _status(abs(act - model.member_length(m)) <= TOL_LENGTH_M),
                   f"joint-to-joint {joint_len:.3f} m"))
@@ -300,6 +300,12 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
         area = math.pi / 4.0 * (float(lt["OD"]) ** 2 - float(lt["ID"]) ** 2)
         add(Check(f"GRUP {gid} area (m2)", round(g.section["A"], 8), round(area, 8), f"rel {TOL_REL}",
                   _status(_close(area, g.section["A"]))))
+
+    # each line's sections use its member's GRUP, so that swapped sections cannot pass
+    wrong_type = [m.name for m in model.members if m.name in lines
+                  and any(str(s[0]) != m.group for s in lines[m.name].get(K_LINE_TYPE) or [[None]])]
+    add(Check("line types = member GRUP, every section (lines that differ)", 0, len(wrong_type), "exact",
+              _status(not wrong_type), ", ".join(wrong_type[:3])))
 
     # masses -------------------------------------------------------------------
     sw = model.self_weight()

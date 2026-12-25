@@ -289,7 +289,7 @@ def test_join_unassigned_columns_are_refused(column):
 
 def test_sign_changing_unif_keeps_its_couple():
     # w1 = -0.5, w2 = +0.5 kN/m over L = 24.24653377 m: net force 0,
-    # first moment L^2 (w1 + 2 w2) / 6 = L^2 / 12 = 48.99140 kN m about end 101.
+    # first moment L^2 (w1 + 2 w2) / 6 = L^2 / 12 = 48.99120 kN m about end 101.
     # direction u = (-21, 12.12, 0) / L; u x e_z = (12.12, 21, 0) / L;
     # couple = (12.12, 21, 0) L / 12 = (24.48900, 42.43143, 0) kN m
     old = line_of("LOAD Z  101 102")
@@ -369,3 +369,10 @@ def test_loadcn_factor_from_numpy_types_in_arithmetic():
     force = np.asarray(model.load_resultant("1")[0], dtype=np.float32)
     assert force[2] == np.float32(-3000.0)
     assert model.load_resultant(str(np.int32(1)))[0][2] == pytest.approx(-3000.0)
+
+
+def test_lcfac_case_factor_is_refused():
+    # Bentley LCFAC: function 7-8 (ST), factor 11-16, case ids 17-75. Ignoring it would
+    # read case 1 as -1500 kN where the factored deck gives -3000 kN.
+    with pytest.raises(SacsInputError, match="LCFAC"):
+        parse_sacinp(TEXT.replace("END\n", "LCFAC ST   2.000   1\nEND\n"))

@@ -1,6 +1,6 @@
 # SACS tripod test: matched case for SACS2OrcaFlex (#6070)
 
-The converted tripod agrees with its sacinp in 24 checks. Two checks are
+The converted tripod agrees with its sacinp in 25 checks. Two checks are
 unsupported because the converter does not carry these inputs:
 
 - the 120 kN horizontal wind load;

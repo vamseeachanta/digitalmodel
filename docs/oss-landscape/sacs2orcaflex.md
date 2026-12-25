@@ -8,7 +8,7 @@ Scout of 23 Dec 2026. Pinned commits:
 ## Answer
 
 **Recommendation: learn from SACS2OrcaFlex; do not adopt it as an adapter
-now.** In the matched case, 24 checks pass, none fail and two are
+now.** In the matched case, 25 checks pass, none fail and two are
 unsupported. Structural mass and vertical loads agree within tolerance.
 Two inputs are not carried, and both are reported as unsupported, not as
 passes:
@@ -52,7 +52,7 @@ lines): 6 joints, 9 members and 1 plate. It is checked by
 | Wind load, case 3 (+X) | 120.000 kN | **not converted (unsupported)** | 120.000 kN; overturning moment 1440.000 kN m |
 | Water depth | 45 m | **100 m (unsupported)** | n/a |
 
-Of the 26 checks, 24 pass, 0 fail and 2 are unsupported. The checks cover:
+Of the 27 checks, 25 pass, 0 fail and 2 are unsupported. The checks cover:
 
 - units (OrcaFlex SI against sacinp `MN`);
 - the reference buoy's fixity and attitude, and the parent connections;
@@ -61,6 +61,7 @@ Of the 26 checks, 24 pass, 0 fail and 2 are unsupported. The checks cover:
 - line lengths, within 0.0001 m;
 - the offset member and the bounding box;
 - section OD, ID, density and E, within a relative 1e-6;
+- each line's section line types against its member's GRUP;
 - line and plate masses, and the plate centroid;
 - the total vertical load and each load buoy's mass and global position;
 - water depth and horizontal loads (the two unsupported checks).
@@ -113,6 +114,7 @@ tubular frames in Bentley's columns. It refuses the following:
 - units other than metric kN;
 - supports other than `FIXED`, `PINNED` or six 0/1 digits;
 - member releases;
+- `LCFAC` load case factors (it reads `LOADCN` factors);
 - unknown cards. The new
 `orcaflex/sacs_frame_analysis.py` gives a member-level load path in PyNite.
 

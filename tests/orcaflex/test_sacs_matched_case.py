@@ -56,7 +56,7 @@ def test_reader_matches_hand_values():
     assert model.load_resultant("3")[0] == pytest.approx((120.0, 0.0, 0.0))
 
 
-EXPECTED_TALLY = {"passed": 24, "failed": 0, "unsupported": 2}
+EXPECTED_TALLY = {"passed": 25, "failed": 0, "unsupported": 2}
 
 
 def test_committed_conversion_matches_sacinp():
@@ -320,7 +320,7 @@ def test_opposing_horizontal_loads_are_unsupported_per_load():
     checks = check_model(model, doc)
     (h,) = [c for c in checks if c.name.startswith("horizontal applied loads")]
     assert h.status == "unsupported" and h.expected == pytest.approx(80.0)
-    assert tally(checks) == {"passed": 25, "failed": 0, "unsupported": 1}
+    assert tally(checks) == {"passed": 26, "failed": 0, "unsupported": 1}
     assert not all_passed(checks)
 
 
@@ -330,9 +330,9 @@ def test_zero_net_unif_couple_is_unsupported_without_its_buoy():
     doc["6DBuoys"] = [b for b in doc["6DBuoys"] if b["Name"] != "ANODE_101-102"]
     checks = check_model(parse_sacinp(text), doc)
     (c,) = [c for c in checks if c.name.startswith("load couples")]
-    # |(24.48900, 42.43143, 0)| = L^2 / 12 = 48.99140 kN m
+    # |(24.48900, 42.43143, 0)| = L^2 / 12 = 48.99120 kN m
     assert c.status == "unsupported" and c.expected == pytest.approx(24.24653377**2 / 12, abs=1e-4)
-    assert tally(checks) == {"passed": 23, "failed": 0, "unsupported": 3}
+    assert tally(checks) == {"passed": 24, "failed": 0, "unsupported": 3}
 
 
 def test_loadcn_factor_doubles_expected_loads():
@@ -351,7 +351,7 @@ def test_detached_load_buoy_is_not_carried(connection):
     checks = check_model(parse_sacinp(SACINP), doc)
     (c,) = [c for c in checks if c.name.startswith("load buoy: case 1") and "201" in c.name]
     assert c.status == "failed" and "not connected to COG" in c.note
-    assert tally(checks) == {"passed": 23, "failed": 1, "unsupported": 2}
+    assert tally(checks) == {"passed": 24, "failed": 1, "unsupported": 2}
 
 
 def test_detached_plate_buoy_is_not_carried():
@@ -393,3 +393,44 @@ def test_frame_balances_zero_net_unif_couple():
     result = run_analysis(model)["2"]
     assert result["base_reaction_kn"] == pytest.approx([0.0, 0.0, 0.0], abs=1e-6)
     assert result["base_moment_about_origin_knm"] == pytest.approx([-24.489, -42.431, 0.0], abs=2e-3)
+
+
+def _line(doc, name):
+    (ln,) = [ln for ln in doc["Lines"] if ln["Name"] == name]
+    return ln
+
+
+def test_swapped_line_sections_fail():
+    # sacinp 101-102 made LEG; its mirror 103-101 stays HOR; both are 24.24653 m long.
+    text = _edit_line(TEXT, "MEMBER  101 102", 17, 19, "LEG")
+    model = parse_sacinp(text)
+    right = load_orcaflex_yml(YML)
+    _line(right, "101-102")["LineType, Length, TargetSegmentLength"][0][0] = "LEG"
+    assert tally(check_model(model, right)) == EXPECTED_TALLY
+    # wrong conversion: 101-102 HOR, 103-101 LEG; same total line mass, so only the type check sees it
+    wrong = load_orcaflex_yml(YML)
+    _line(wrong, "103-101")["LineType, Length, TargetSegmentLength"][0][0] = "LEG"
+    checks = check_model(model, wrong)
+    (c,) = [c for c in checks if c.name.startswith("line types = member GRUP")]
+    assert c.status == "failed" and c.actual == 2 and "101-102" in c.note and "103-101" in c.note
+    assert tally(checks) == {"passed": 24, "failed": 1, "unsupported": 2}
+
+
+def test_split_section_of_another_type_fails():
+    # 1 m of line 101-201 (LEG) written as HOR: total length unchanged
+    doc = load_orcaflex_yml(YML)
+    rows = _line(doc, "101-201")["LineType, Length, TargetSegmentLength"]
+    length = float(rows[0][1])
+    rows[:] = [["LEG", length - 1.0, length - 1.0], ["HOR", 1.0, 1.0]]
+    checks = check_model(parse_sacinp(SACINP), doc)
+    (c,) = [c for c in checks if c.name.startswith("line types = member GRUP")]
+    assert c.status == "failed" and c.note == "101-201"
+
+
+def test_line_without_a_section_table_fails_not_raises():
+    doc = load_orcaflex_yml(YML)
+    del _line(doc, "201-202")["LineType, Length, TargetSegmentLength"]  # the offset member
+    checks = check_model(parse_sacinp(SACINP), doc)
+    (c,) = [c for c in checks if c.name.startswith("line types = member GRUP")]
+    assert c.status == "failed" and c.note == "201-202"
+    assert all_passed(checks) is False

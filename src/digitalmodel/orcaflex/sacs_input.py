@@ -44,7 +44,7 @@ Supports: ``FIXED`` = ``111111``, ``PINNED`` = ``111000``, or six 0/1 digits.
 
 Limits: metric kN files with +Z vertical only; tubular groups given by OD and
 WT on the GRUP card; MEMBER offsets in global axes only (flag 1); no member
-releases; loads in global axes. Anything else, and any card the reader does
+releases; loads in global axes; no LCFAC case factors. Anything else, and any card the reader does
 not know, raises ``SacsInputError`` so that a check never passes on a card it
 did not read. Weights use g = 9.80665 m/s2.
 """
@@ -70,7 +70,8 @@ SUPPORT_KEYWORDS = {"FIXED": "111111", "PINNED": "111000"}
 HEADERS = ("GRUP", "PGRUP", "JOINT", "MEMBER", "PLATE", "LOAD", "SECT")
 # Cards that change nothing the reader reports: options and print control,
 # section libraries (GRUP refuses named sections), load combinations.
-IGNORED_CARDS = ("LCSEL", "LCFAC", "UCPART", "SECT", "LCOMB", "END", "PCODE", "SLVOPT")
+# LCFAC is not here: it factors load cases (Bentley LCFAC), so it is refused.
+IGNORED_CARDS = ("LCSEL", "UCPART", "SECT", "LCOMB", "END", "PCODE", "SLVOPT")
 SPAN_TOL_M = 1.0e-6
 
 Point = tuple[float, float, float]
