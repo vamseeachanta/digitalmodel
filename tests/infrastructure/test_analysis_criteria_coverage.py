@@ -65,3 +65,20 @@ def test_shared_operator_rows_import_the_shared_module(register):
     for row in register["rows"]:
         if row["class"] == "shared-operator":
             assert SHARED_IMPORT in (ROOT / row["module"]).read_text(encoding="utf-8"), row
+
+
+def test_ansys_package_is_enumerated(register):
+    status = {p["path"]: p["status"] for p in register["packages"]}
+    assert status["src/digitalmodel/ansys"] == "enumerated"
+
+
+def test_enumerated_packages_list_every_operator_caller(register):
+    """A module that calls a shared or limit operator in an enumerated package has a row."""
+    listed = {row["module"] for row in register["rows"]}
+    for package in register["packages"]:
+        if package["status"] != "enumerated":
+            continue
+        for path in sorted((ROOT / package["path"]).rglob("*.py")):
+            text = path.read_text(encoding="utf-8")
+            if SHARED_IMPORT in text or "within_limit(" in text:
+                assert path.relative_to(ROOT).as_posix() in listed, path

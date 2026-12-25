@@ -166,3 +166,46 @@ class TestManualAudit:
         out = run(write(tmp_path, "".join(parts) + "\n"))
         assert out.returncode == status, out.stdout
         assert "scanned 1 file" in out.stdout
+
+
+class TestBacklogStructuralFalsePositives:
+    """Issue 2155: structural findings that are not identifiers stay cleared.
+
+    Each listed file had lines that matched a structural rule without naming
+    anything private: a placeholder workspace drive in an example config,
+    this repository's own public SSH remote, a versioned file name, OrcaFlex
+    YAML text and synthetic UNC strings in a path-pattern test. Each such line
+    carries the documented example marker, which skips the structural rules
+    for that line only; denied names are still checked on it.
+    """
+
+    @pytest.mark.parametrize("path", [
+        "config/solver-queue/hosts.example.yaml",
+        "tests/solver/test_solver_queue.py",
+        "tests/workflows/test_registry_versioning.py",
+        "tests/solvers/orcaflex/test_parameterised_model.py",
+        "tests/legal/test_published_pages_have_no_internal_paths.py",
+    ])
+    def test_file_has_no_identifier_findings(self, path):
+        out = run(path)
+        assert "scanned 1 file" in out.stdout
+        assert out.returncode == 0, out.stdout
+
+    def test_public_vessel_catalogue_test_lines_are_cleared(self):
+        """Lines naming catalogue owners carry line digests in the exclusions.
+
+        The vessel-spec test asserts owner names from the public vessel
+        catalogue. Its denied-name exclusions are per line, so lines added
+        after the digests were taken were reported until their digests
+        were recorded.
+        """
+        out = run("tests/data_systems/test_vessel_specs.py")
+        assert "scanned 1 file" in out.stdout
+        assert out.returncode == 0, out.stdout
+
+    def test_marker_clears_only_its_own_line(self, tmp_path):
+        drive = "D:" + "\\workspace"
+        mark = "identifier-gate: " + "example"
+        out = run(write(tmp_path, f"a: '{drive}'  # {mark}\nb: '{drive}'\n", "s.yaml"))
+        assert out.returncode == 1, out.stdout
+        assert out.stdout.count("[mapped-drive-path]") == 1

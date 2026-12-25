@@ -286,8 +286,9 @@ def dnv_wall_thickness(
     Raises:
         ValueError: If safety_class or either sizing allowance is invalid; if
             p_d or p_e is not a finite nonnegative number or D is not a finite
-            positive number; or if the required wall reaches D/2, so that no
-            hollow pipe of diameter D meets the criterion.
+            positive number; or if the required wall reaches D/2, is not
+            finite, or underflows to zero for a positive demand, so that no
+            representable hollow pipe of diameter D meets the criterion.
     """
     _validate_safety_class(safety_class)
     try:
@@ -302,16 +303,37 @@ def dnv_wall_thickness(
     # Only the incidental internal pressure carries gamma_inc; p_e is credited once.
     p_req = max(p_d * GAMMA_INC - p_e, 0.0) * GAMMA_M * gsc
     f_cb = _characteristic_burst_strength(mat)
-    # Invert p_b = 2 t1 / (D - t1) * 2 / sqrt(3) * f_cb for t1.
-    t_bare = p_req * D / (4.0 / math.sqrt(3.0) * f_cb + p_req)
+    # Invert p_b = 2 t1 / (D - t1) * 2 / sqrt(3) * f_cb for t1:
+    # t1 = p_req D / (k + p_req), k = 4 / sqrt(3) f_cb. No ratio k / p_req is
+    # formed: it overflows for a tiny p_req and gave a zero wall (#6260 read).
+    # A p_req that overflowed to inf takes the limit t1 = D (inf/inf = NaN);
+    # a product p_req D that overflows is scaled as D * (p_req / (k + p_req)).
+    k = 4.0 / math.sqrt(3.0) * f_cb
+    if p_req <= 0.0:
+        t_bare = 0.0
+    elif math.isinf(p_req):
+        t_bare = D
+    else:
+        demand_x_d = p_req * D
+        if math.isfinite(demand_x_d):
+            t_bare = demand_x_d / (k + p_req)
+        else:
+            t_bare = D * (p_req / (k + p_req))
     # Invert t1 = t * (1 - fab_tol_pct/100) - t_corr (as in dnv_burst_resistance):
     # the mill tolerance applies to the whole nominal wall, corrosion allowance included.
     t_min = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
     # The checking functions refuse t_nom >= D/2; no hollow pipe meets the criterion.
-    if 2.0 * t_min >= D:
+    # A nonfinite wall is refused too, never returned, and so is a positive
+    # demand whose wall underflowed to zero.
+    if (
+        not math.isfinite(t_min)
+        or 2.0 * t_min >= D
+        or (p_req > 0.0 and t_min <= 0.0)
+    ):
         raise ValueError(
-            f"required wall t_min={t_min} reaches D/2 ({D / 2.0}); no pipe of this "
-            f"diameter meets the criterion (p_d={p_d}, p_e={p_e}, D={D}, "
+            f"required wall t_min={t_min} is not finite, is zero for a positive "
+            f"demand, or reaches D/2 ({D / 2.0}); "
+            f"no pipe of this diameter meets the criterion (p_d={p_d}, p_e={p_e}, D={D}, "
             f"SMYS={mat.SMYS}, SMTS={mat.SMTS}, safety_class={safety_class!r}, "
             f"t_corr={t_corr}, fab_tol_pct={fab_tol_pct})"
         )

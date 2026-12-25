@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production engineering module report: inflow performance</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Production engineering module report: inflow performance</h1>
+<p>Linear, Vogel, Fetkovich and composite inflow performance relationships; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic undersaturated oil well (Pr 3000 psi, Pb 2000 psi, PI 1.0 bopd/psi), the composite model gives 1000.0 bopd at the bubble point, 1777.778 bopd at Pwf 1000 psi and an absolute open flow of 2111.111 bopd [H, S]. The linear model gives 2000.0 bopd at 1000 psi. For a saturated well (Pr = Pb = 2000 psi) calibrated on 800 bopd at 1200 psi, Vogel gives qmax = 1351.351 bopd. Fetkovich with C = 1e-3 bopd/psi^1.6 and n = 0.8 gives 333.021 bopd at 1000 psi. Each forward value equals the hand arithmetic in section 5 to a relative tolerance of 1e-12; the closed-form inverses match to 1e-9 and the composite inverse to its solver tolerance of 0.1 psi [T]. The comparator is hand arithmetic on the models' own equations. It is a representation check, not a field or cross-simulator validation.</p>
+<p>The code review found two defects, now fixed. <code>flowing_pressure</code> turned a non-finite rate into a pressure: a NaN rate gave Pwf = Pr (shut in) for Vogel and 0 psi for Fetkovich; +∞ gave 0 psi and −∞ gave Pr for the composite model. With Pr below Pb, <code>CompositeIpr</code> produced 455.6 bopd at zero drawdown (Pr 2000, Pb 2500, PI 1). Both now raise ValueError. Five findings stay open (section 8).</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the inflow performance models: code review, hand-calculated linear, Vogel, Fetkovich and composite worked examples and an IPR curve sweep. flowing_pressure now refuses a non-finite rate (a NaN rate had returned Pwf = Pr for Vogel and 0 psi for Fetkovich). CompositeIpr now refuses a reservoir pressure below bubble point; it had given 455.6 bopd at zero drawdown for Pr 2000, Pb 2500, PI 1.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/production_engineering</code> scores production tests, models inflow and outflow and finds the nodal operating point [S]. This report covers its inflow core, <code>ipr_models.py</code>, which the nodal solver and the reconciliation workflow call. Out of scope, for follow-up reports: <code>vlp_correlations</code> and <code>nodal_solver</code>; <code>test_quality_scorer</code>, <code>nonlinearity_flags</code>, <code>gigo_detector</code> and <code>reconciliation_workflow</code>; <code>pi_diagnostics</code>, <code>method_selector</code>, <code>esp_pump_hydraulics</code>, <code>marginal_well_economics</code> and <code>workflow</code>.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a field, well or test record. Pressures share one datum; the module does not distinguish gauge from absolute [S].</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Undersaturated case: Pr; Pb; PI</td><td>3000; 2000; 1.0</td><td>psi; psi; bopd/psi</td><td>[H]</td></tr>
+<tr><td>Saturated case: Pr = Pb</td><td>2000</td><td>psi</td><td>[H]</td></tr>
+<tr><td>Saturated case: stabilized test</td><td>800 at 1200</td><td>bopd at psi</td><td>[H]</td></tr>
+<tr><td>Fetkovich C; n</td><td>1.0e-3; 0.8</td><td>bopd/psi^1.6; -</td><td>[H]</td></tr>
+<tr><td>Vogel coefficients</td><td>0.2; 0.8</td><td>-</td><td>[V] Vogel (1968), Eq. (1), p. 88, as cited by the module [S]</td></tr>
+<tr><td>Composite join, qmax − q_b = PI Pb / 1.8</td><td>1.8</td><td>-</td><td>[H] from dq/dPwf of the Vogel form at Pwf = Pb, set equal to PI; [R] record assumed</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Linear: q = PI (Pr − Pwf). Vogel: q = qmax (1 − 0.2 r − 0.8 r²) with r = Pwf / Pr; from one test, qmax = q<sub>t</sub> / ((1 − r<sub>t</sub>)(1 + 0.8 r<sub>t</sub>)). Fetkovich: q = C (Pr² − Pwf²)^n. Composite: above Pb, q = PI (Pr − Pwf); below Pb, q = q<sub>b</sub> + (qmax − q<sub>b</sub>)(1 − 0.2 s − 0.8 s²) with s = Pwf / Pb, q<sub>b</sub> = PI (Pr − Pb) and qmax − q<sub>b</sub> = PI Pb / 1.8. The last relation follows from dq/dPwf at Pwf = Pb: (qmax − q<sub>b</sub>)(0.2 + 1.6) / Pb = PI [H]. Inverses: linear and Fetkovich in closed form, Vogel by the quadratic formula, composite by Brent's method with a 0.1 psi tolerance [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>ReservoirConditions</code></td><td>Pr [psi], Pb [psi], PI [bopd/psi].</td><td>Record; no checks on construction (finding F5). [S]</td></tr><tr><td><code>LinearIpr</code></td><td>ReservoirConditions; PI [bopd/psi].</td><td>q = PI (Pr − Pwf). flow_rate(Pwf [psi]) → q [bopd]; flowing_pressure(q [bopd]) → Pwf [psi]. [S]</td></tr><tr><td><code>VogelIpr</code></td><td>ReservoirConditions; qmax [bopd], or a PI, or one stabilized test.</td><td>q = qmax (1 − 0.2 r − 0.8 r²), r = Pwf / Pr. flow_rate(Pwf [psi]) → q [bopd]; flowing_pressure(q [bopd]) → Pwf [psi]. [S]</td></tr><tr><td><code>FetkovichIpr</code></td><td>ReservoirConditions; C [bopd/psi^2n]; n.</td><td>q = C (Pr² − Pwf²)^n. flow_rate(Pwf [psi]) → q [bopd]; flowing_pressure(q [bopd]) → Pwf [psi]. [S]</td></tr><tr><td><code>CompositeIpr</code></td><td>ReservoirConditions with Pr ≥ Pb.</td><td>Linear above Pb, Vogel from q_b below Pb. flow_rate(Pwf [psi]) → q [bopd]; flowing_pressure(q [bopd]) → Pwf [psi]. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public classes of <code>ipr_models.py</code>, all exported by the package <code>__all__</code>.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Linear at 1000 psi: 1.0 × (3000 − 1000) = 2000.0 bopd. Composite: q<sub>b</sub> = 1.0 × (3000 − 2000) = 1000.0 bopd; qmax = 1000 + 2000 / 1.8 = 2111.111 bopd. At 1000 psi, s = 0.5, Vogel factor 1 − 0.1 − 0.2 = 0.7, q = 1000 + 1111.111 × 0.7 = 1777.778 bopd. Inverse at 1500 bopd: factor = 500 / 1111.111 = 0.45, so 0.8 s² + 0.2 s − 0.55 = 0, s = (−0.2 + √1.80) / 1.6 = 0.713525, Pwf = 1427.051 psi; the API returns 1427.076 psi, within its 0.1 psi tolerance [H, S].</p>
+<p>Vogel from the test: r<sub>t</sub> = 1200 / 2000 = 0.6, factor (0.4)(1.48) = 0.592, qmax = 800 / 0.592 = 1351.351 bopd. At 600 psi, r = 0.3, factor 1 − 0.06 − 0.072 = 0.868, q = 1172.973 bopd. Inverse at 1000 bopd: 0.8 r² + 0.2 r − 0.26 = 0, r = (−0.2 + √0.872) / 1.6 = 0.458631, Pwf = 917.262 psi [H].</p>
+<p>Fetkovich at 1000 psi: Pr² − Pwf² = 9.0e6 − 1.0e6 = 8.0e6 psi², q = 1e-3 × (8.0e6)^0.8 = 333.021 bopd; the inverse returns 1000.000000 psi [H, S].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_production_engineering_module_report.py</code> repeats the arithmetic of section 5 on the committed <a href="results.json">results.json</a>, checks every sweep row against the closed forms, rebuilds the report byte for byte and checks the manifest digests. <code>tests/production_engineering/test_review_findings_7109.py</code> holds the tests for F1 and F2; they failed on the unfixed code (13 failed, 5 passed). The existing <code>test_ipr_validation.py</code> checks the Vogel calibration against the stabilized-test example cited in the module docstring [T]. No field-data or cross-simulator comparison is made here.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Pwf [psi]</th><th>Linear [bopd]</th><th>Composite [bopd]</th><th>Fetkovich [bopd]</th></tr></thead><tbody><tr><td>0</td><td>3000.0</td><td>2111.1</td><td>365.9</td></tr><tr><td>500</td><td>2500.0</td><td>2000.0</td><td>357.8</td></tr><tr><td>1000</td><td>2000.0</td><td>1777.8</td><td>333.0</td></tr><tr><td>1500</td><td>1500.0</td><td>1444.4</td><td>290.7</td></tr><tr><td>2000</td><td>1000.0</td><td>1000.0</td><td>228.7</td></tr><tr><td>2500</td><td>500.0</td><td>500.0</td><td>141.7</td></tr><tr><td>3000</td><td>0.0</td><td>0.0</td><td>0.0</td></tr></tbody></table>
+<p class="caption">Table 4. IPR sweep for the undersaturated case (Pr 3000 psi, Pb 2000 psi, PI 1.0 bopd/psi; Fetkovich C 1e-3, n 0.8).</p>
+<figure><svg viewBox="0 0 720 215" role="img" aria-label="IPR curves, Pwf against rate"><line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/><line x1="70" y1="30" x2="70" y2="170" stroke="currentColor"/><polyline points="595.0,170.0 507.5,146.7 420.0,123.3 332.5,100.0 245.0,76.7 157.5,53.3 70.0,30.0" fill="none" stroke="var(--brand)" stroke-width="2" stroke-dasharray="6 4"/><polyline points="439.4,170.0 420.0,146.7 381.1,123.3 322.8,100.0 245.0,76.7 157.5,53.3 70.0,30.0" fill="none" stroke="var(--brand)" stroke-width="2"/><polyline points="134.0,170.0 132.6,146.7 128.3,123.3 120.9,100.0 110.0,76.7 94.8,53.3 70.0,30.0" fill="none" stroke="var(--brand)" stroke-width="2" stroke-dasharray="2 3"/><text x="60" y="190">0</text><text x="590" y="190">3200 bopd</text><text x="280" y="208">liquid rate q [bopd]</text><text x="5" y="34">3000 psi</text><text x="20" y="174">0</text><text x="420" y="60">dashed: linear; solid: composite; dotted: Fetkovich</text></svg><figcaption>Figure 1. IPR curves from the public API for the inputs of Table 4. The composite curve follows the linear one down to Pb = 2000 psi and bends below it [H, S].</figcaption></figure>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>flowing_pressure</code> clamped a non-finite rate into a pressure. NaN gave Pwf = Pr for Vogel, because <code>min(pr, nan)</code> returns <code>pr</code>, and 0 psi for Fetkovich, because <code>max(0.0, nan)</code> returns 0.0. For the composite model +∞ gave 0 psi and −∞ gave Pr. All four models now raise ValueError, as <code>flow_rate</code> already did for a non-finite Pwf (issue 5983) [S, T].</li>
+<li><b>F2, fixed.</b> <code>CompositeIpr</code> normalises its Vogel branch by Pb. With Pr below Pb it gave flow at zero drawdown: Pr 2000, Pb 2500, PI 1 gave (2500 / 1.8)(1 − 0.16 − 0.512) = 455.6 bopd at Pwf = Pr. It now raises ValueError and names <code>VogelIpr</code> for a saturated reservoir. Pr = Pb remains valid and is the pure Vogel case [S, T].</li>
+<li><b>F3, open.</b> <code>LinearIpr.flowing_pressure</code> returns a negative pressure for a rate above PI × Pr (3500 bopd gives −500 psi), while Vogel and composite return 0 psi for a rate above qmax. Neither states that the rate is not deliverable. The nodal solver brackets on these values, so a change needs a decision on the solver's behaviour.</li>
+<li><b>F4, open.</b> Fetkovich does not check C or n. A negative C gives a negative rate; n outside 0.5 to 1.0 is accepted, and the module docstring states the reported test range 0.568 to 1.000 is not a validity range [S].</li>
+<li><b>F5, open.</b> <code>ReservoirConditions</code>, <code>LinearIpr</code> and <code>VogelIpr(qmax)</code> accept zero, negative or non-finite pressures, PI and qmax on construction. <code>VogelIpr.from_test_point</code> is the only path that checks its inputs.</li>
+<li><b>F6, open.</b> The composite attribution (Brown 1984, Neely 1976) is not checked, as the module says [S]. The repository source check records the join qmax = q<sub>b</sub> + J Pb / 1.8 as assumed, with one public lecture source after a ratio correction [R]; section 4 derives it from continuity of slope.</li>
+<li><b>F7, open.</b> The composite inverse uses a 0.1 psi tolerance; the round trip at 1500 bopd differs from the closed form by 0.025 psi.</li>
+<li>NOT_EVALUATED: skin, non-Darcy flow, gas wells, water cut effects on inflow, transient inflow, future IPR prediction and any field validation.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 and F5 need a decision on refusing rates above the open flow and invalid reservoir records; the nodal solver tests should move with that change. F6 should be closed by a source record checked against the cited texts. Follow-up reports are recommended for the outflow and nodal solver, the test-quality chain and the diagnostics and economics modules listed in section 2.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the inflow performance models: code review, hand-calculated linear, Vogel, Fetkovich and composite worked examples and an IPR curve sweep. flowing_pressure now refuses a non-finite rate (a NaN rate had returned Pwf = Pr for Vogel and 0 psi for Fetkovich). CompositeIpr now refuses a reservoir pressure below bubble point; it had given 455.6 bopd at zero drawdown for Pr 2000, Pb 2500, PI 1.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the derivations in sections 4 and 5.</li>
+<li>[V] Vogel, J.V. (1968), Inflow performance relationships for solution-gas drive wells, JPT 20(1), 83-92, <a href="https://doi.org/10.2118/1476-PA">doi:10.2118/1476-PA</a>, Eq. (1), p. 88, as cited in the module docstring; the paper was not re-opened for this report.</li>
+<li>[R] <a href="../../../standards/code-provision-source-check-process-thermal-corrosion-economics.yaml">Code provision source check</a>, records <code>prod.ipr.vogel_coefficients</code> (confirmed) and <code>prod.ipr.composite_join</code> (assumed).</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/production_engineering/__init__.py</code>; SHA-256: <code>3ce2f840fd80900c6dae865eb1dd19f1a1f635afaea1b7c31740bb93fefeb942</code></li><li><code>src/digitalmodel/production_engineering/ipr_models.py</code>; SHA-256: <code>af370114862b063297ac1b14f5c68bb8ff294daf5eb2abd524455d7df45ecf37</code></li><li><code>scripts/reports/build_production_engineering_module_report.py</code>; SHA-256: <code>63b2126a8b243b1e28166d2dba60470d726c3ebc434b2cc1a04f2b83e9a41226</code></li><li><code>tests/reporting/test_production_engineering_module_report.py</code>; SHA-256: <code>0ce2dc4ec425cce6130618bbda7417b808c7f9003899cce6cea67b712ca7dbd4</code></li><li><code>tests/production_engineering/test_review_findings_7109.py</code>; SHA-256: <code>bc673370cd0a54b3f9648cc4877cda2113b0b922b64624bf97ae851700402620</code></li><li><code>tests/production_engineering/test_ipr_models.py</code>; SHA-256: <code>b6e7c136365d309486e07f4eee7e4d2824f54e740df13ccd5777a8d2f81d8647</code></li><li><code>tests/production_engineering/test_ipr_validation.py</code>; SHA-256: <code>bec1a668b2d8cd8a2b2ce30b52ff0b49332a3ff20be692aebc8aa603654024ed</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"inputs": {"fetkovich": {"c_bopd_psi2n": 0.001, "n": 0.8}, "inverse_rate_bopd": 1500.0, "pwf_eval_psi": 1000.0, "saturated": {"pb_psi": 2000.0, "pr_psi": 2000.0, "test_pwf_psi": 1200.0, "test_rate_bopd": 800.0}, "sweep_pwf_psi": [0.0, 500.0, 1000.0, 1500.0, 2000.0, 2500.0, 3000.0], "undersaturated": {"pb_psi": 2000.0, "pi_bopd_psi": 1.0, "pr_psi": 3000.0}, "vogel_eval_psi": 600.0, "vogel_inverse_rate_bopd": 1000.0}, "sweep": [{"composite_bopd": 2111.1111111111113, "fetkovich_bopd": 365.92662284008065, "linear_bopd": 3000.0, "pwf_psi": 0.0}, {"composite_bopd": 2000.0, "fetkovich_bopd": 357.77207716476966, "linear_bopd": 2500.0, "pwf_psi": 500.0}, {"composite_bopd": 1777.7777777777778, "fetkovich_bopd": 333.0212829607495, "linear_bopd": 2000.0, "pwf_psi": 1000.0}, {"composite_bopd": 1444.4444444444446, "fetkovich_bopd": 290.69865224001774, "linear_bopd": 1500.0, "pwf_psi": 1500.0}, {"composite_bopd": 1000.0, "fetkovich_bopd": 228.65252596366332, "linear_bopd": 1000.0, "pwf_psi": 2000.0}, {"composite_bopd": 500.0, "fetkovich_bopd": 141.73142546419086, "linear_bopd": 500.0, "pwf_psi": 2500.0}, {"composite_bopd": 0.0, "fetkovich_bopd": 0.0, "linear_bopd": 0.0, "pwf_psi": 3000.0}], "worked": {"composite_aof_bopd": 2111.1111111111113, "composite_pwf_at_rate_psi": 1427.075576398025, "composite_q_at_pb_bopd": 1000.0, "composite_q_bopd": 1777.7777777777778, "fetkovich_pwf_round_trip_psi": 999.9999999999967, "fetkovich_q_bopd": 333.0212829607495, "linear_q_bopd": 2000.0, "vogel_pwf_at_rate_psi": 917.2617529928752, "vogel_q_bopd": 1172.9729729729731, "vogel_qmax_bopd": 1351.3513513513515}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the inflow performance models: code review, hand-calculated linear, Vogel, Fetkovich and composite worked examples and an IPR curve sweep. flowing_pressure now refuses a non-finite rate (a NaN rate had returned Pwf = Pr for Vogel and 0 psi for Fetkovich). CompositeIpr now refuses a reservoir pressure below bubble point; it had given 455.6 bopd at zero drawdown for Pr 2000, Pb 2500, PI 1.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
