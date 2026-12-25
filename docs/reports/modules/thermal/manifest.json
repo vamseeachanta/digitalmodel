@@ -1,0 +1,20 @@
+{
+  "artifacts": {
+    "README.md": "f591ea026667073008f9c08716c8615df313cb15b31ac7689958410a4ea2ad00",
+    "changes.json": "573358e0fdf92095596521af714aa6f8a5d52f0e458cd8a9981a97953212b327",
+    "index.html": "825ec8139b6200117eda152f54504087c4222569d3b3d6ac426d603eaf5cd932",
+    "results.json": "d8d0d9ee184bb250da6d9fc8fac7073ea61ede945ba3b778c7ed53367c1356ba"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_thermal_module_report.py": "ccd30ca43262df469525ace6b1459cd584a753fec851501c7d95ac0b954075d6",
+    "src/digitalmodel/thermal/__init__.py": "9922abc2be9f132b559a14a0d3d5396d40758cbc41b30fe2e48c80703d088d44",
+    "src/digitalmodel/thermal/datacenter.py": "d314d0cd3212b145b0f7f51311d828d7915f9172c137e49b4a3ce658cdba9dd8",
+    "src/digitalmodel/thermal/iso8861.py": "3ac8ec3c6c2dc847054c0fdd80fdce99fe5ec5caf7a58d07a662a82e8f3f0f85",
+    "tests/reporting/test_thermal_module_report.py": "ab807b760797ce7a59c566a0595290cf015fb1735bb1dc1158eb083051cb8d8a",
+    "tests/thermal/test_thermal_hand_calcs.py": "cac60a67114e88492a37a8175f02385a845cd8c367dc001c7c0e68b7919866de"
+  }
+}

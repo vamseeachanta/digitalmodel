@@ -77,3 +77,14 @@ def test_wrong_argument_types_refused():
     for bad in ((), list(rows), (rows[0], None)):
         with pytest.raises(ValueError):
             render_w5_report(check, bad, title="t")
+
+
+def test_flange_only_failure_named_in_section_1():
+    # 80 / 2 / 2.5 = 16 > 15 (3-2-A4/3.3.3); every buckling mode passes
+    check = abs_panel_check(SAMPLE_PANEL, STEEL_GRADE_A, as_built_flange_thickness=2.5,
+                            **SAMPLE_LOADS)
+    lines = render_w5_report(check, abs_bulkhead_scantlings(**SAMPLE_BULKHEAD),
+                             title="t").split("\n")
+    assert lines[2].startswith("**FAIL**")
+    verdict = lines[lines.index("## 1. Buckling, ABS 2024 3-2-A4/9.1") + 2]
+    assert verdict.startswith("**FAIL**: flange width-to-thickness b_f/t_f = 16.0 against 15")
