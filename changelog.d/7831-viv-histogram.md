@@ -1,0 +1,1 @@
+- Added the wave plus narrow-band VIV stress-range histogram per wall, with the governing plane (`subsea/viv_analysis/viv_histogram.py`, #7831).
