@@ -14,6 +14,8 @@ from digitalmodel.production_engineering.gas_compressor import (
 from digitalmodel.production_engineering.gas_pvt import pseudo_critical_linear
 
 RTOL = 1e-6
+# The issue rounds golden values to 6 decimals; allow half a unit of that rounding.
+ATOL = 5e-7
 
 # q_MMscfd, T1_F, p1_psia, sg, p2_psia, k, eff_overall, Tb_F, pb_psia
 INPUTS = [
@@ -50,7 +52,9 @@ REC = {
 
 def _cen(i, **over):
     q, t1, p1, sg, p2, k, _, tb, pb = INPUTS[i]
-    args = dict(q_mmscfd=q, T1_F=t1, p1_psia=p1, p2_psia=p2, sg=sg, k=k, Tb_F=tb, pb_psia=pb)
+    args = dict(
+        q_mmscfd=q, T1_F=t1, p1_psia=p1, p2_psia=p2, sg=sg, k=k, Tb_F=tb, pb_psia=pb
+    )
     args.update(over)
     return centrifugal_stage_power(**args)
 
@@ -58,8 +62,15 @@ def _cen(i, **over):
 def _rec(i, **over):
     q, t1, p1, sg, p2, k, eo, tb, pb = INPUTS[i]
     args = dict(
-        q_mmscfd=q, T1_F=t1, p1_psia=p1, p2_psia=p2, sg=sg, k=k, eff_overall=eo,
-        Tb_F=tb, pb_psia=pb,
+        q_mmscfd=q,
+        T1_F=t1,
+        p1_psia=p1,
+        p2_psia=p2,
+        sg=sg,
+        k=k,
+        eff_overall=eo,
+        Tb_F=tb,
+        pb_psia=pb,
     )
     args.update(over)
     return reciprocating_stage_power(**args)
@@ -68,13 +79,13 @@ def _rec(i, **over):
 @pytest.mark.parametrize("i", range(3))
 @pytest.mark.parametrize("field", sorted(CEN))
 def test_centrifugal_golden(i, field):
-    assert getattr(_cen(i), field) == pytest.approx(CEN[field][i], rel=RTOL)
+    assert getattr(_cen(i), field) == pytest.approx(CEN[field][i], rel=RTOL, abs=ATOL)
 
 
 @pytest.mark.parametrize("i", range(3))
 @pytest.mark.parametrize("field", sorted(REC))
 def test_reciprocating_golden(i, field):
-    assert getattr(_rec(i), field) == pytest.approx(REC[field][i], rel=RTOL)
+    assert getattr(_rec(i), field) == pytest.approx(REC[field][i], rel=RTOL, abs=ATOL)
 
 
 def test_pseudo_critical_linear():

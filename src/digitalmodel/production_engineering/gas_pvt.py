@@ -13,6 +13,8 @@ Methods (references unconfirmed against the original editions):
   Behavior*, and Guo, Lyons and Ghalambor (2007), *Petroleum Production
   Engineering*, ch. 2;
 * sweet-gas pseudo-criticals: Standing (1977);
+* linear pseudo-criticals for compressor sizing: source unconfirmed, see
+  ``pseudo_critical_linear``;
 * z factor: Hall and Yarborough (1973), *Oil & Gas Journal*, 18 June 1973;
   Brill and Beggs (1974), *Two-Phase Flow in Pipes*;
 * viscosity: Carr, Kobayashi and Burrows (1954), *Trans. AIME* 201, with the
@@ -33,6 +35,7 @@ __all__ = [
     "gas_density_lbm_ft3",
     "gas_viscosity_ckb",
     "gas_viscosity_one_atm",
+    "pseudo_critical_linear",
     "pseudo_critical_sour",
     "pseudo_critical_standing",
     "z_brill_beggs",
@@ -94,6 +97,17 @@ def pseudo_critical_standing(sg: float) -> tuple[float, float]:
     tpc = 168.0 + 325.0 * sg - 12.5 * sg**2
     ppc = 677.0 + 15.0 * sg - 37.5 * sg**2
     return tpc, ppc
+
+
+def pseudo_critical_linear(sg: float) -> tuple[float, float]:
+    """Linear pseudo-critical pair used by the compressor sheets (#7837).
+
+    ``Tpc = 169 + 314*sg`` [degR], ``Ppc = 708.75 - 57.5*sg`` [psia]. The legacy
+    sheet's formula reads 57.7 while its own label reads 57.5; 57.5 is used.
+    Source unconfirmed; cited to Guo, Lyons and Ghalambor (2007).
+    """
+    _positive("sg", sg)
+    return 169.0 + 314.0 * sg, 708.75 - 57.5 * sg
 
 
 def z_hall_yarborough(
