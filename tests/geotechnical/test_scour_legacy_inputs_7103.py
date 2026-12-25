@@ -76,3 +76,12 @@ def test_rock_armour_without_optional_inputs_names_them():
 def test_rock_armour_refuses_bad_layer_count(layer_count):
     with pytest.raises(ValueError):
         scour.rock_armour_thickness(1.5, **ROCK, layer_count=layer_count)
+
+
+def test_monopile_pile_diameter_does_not_enter_threshold():
+    # The report states the diameter is checked but not used by the eq. 3 threshold.
+    small = scour.monopile_scour_depth(current_velocity_ms=1.0, **{**PILE, "pile_diameter_m": 1.0})
+    large = scour.monopile_scour_depth(current_velocity_ms=1.0, **{**PILE, "pile_diameter_m": 10.0})
+    assert small.critical_velocity_ms == large.critical_velocity_ms
+    with pytest.raises(ValueError):
+        scour.monopile_scour_depth(current_velocity_ms=1.0, **{**PILE, "pile_diameter_m": -5.0})
