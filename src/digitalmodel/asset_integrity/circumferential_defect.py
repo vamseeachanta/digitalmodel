@@ -399,6 +399,9 @@ DNV_F101_H1_DENOMINATOR_FLAG = "DNV_F101_H1_DENOMINATOR_LE_0"
 DNV_F101_COMBINED_GEOMETRY_FLAG = "DNV_F101_COMBINED_WIDTH_GT_LENGTH"
 """Circumferential width c > axial length L: outside the longitudinal-defect case."""
 
+DNV_F101_TENSILE_OUT_OF_SCOPE_FLAG = "DNV_F101_TENSILE_LONGITUDINAL_OUT_OF_SCOPE"
+"""Tensile longitudinal stress: outside DNV-RP-F101 (October 2010) Sec. 1.7 scope."""
+
 @dataclass
 class DNVF101CombinedLoadingResult:
     """Part A corroded capacity with superimposed longitudinal compression.
@@ -450,9 +453,13 @@ def dnv_f101_combined_loading(
     against the October 2010 edition text, and the result against its
     Appendix A Example 3 (#1146).  Sec. 4.3 is valid for single defects only
     and caps ``p_corr,comp`` at ``p_corr``.  ``H2`` (tensile longitudinal
-    stress) is defined in Sec. 1.14 but no 2010 equation uses it; a tensile
-    or zero ``sigma_L`` takes the Sec. 4.2 pressure-only allowable here.  The
-    clause number in later editions is not checked.
+    stress) is defined in Sec. 1.14; Secs. 4.3, 4.4 and 8.3 do not use it
+    (pp.16-23 and 27-30 not checked).  A zero ``sigma_L`` (0 or -0.0) is the
+    Sec. 4.2 pressure-only case.  A tensile ``sigma_L`` is outside the RP
+    (Sec. 1.7: combined pressure and tensile longitudinal loads are not
+    covered; Sec. 8.3 refers to other documents): the pressure-only value is
+    reported with flag ``DNV_F101_TENSILE_LONGITUDINAL_OUT_OF_SCOPE`` and no
+    pass.  The clause number in later editions is not checked.
 
     The pressure-only Part A allowable ``P_corr`` comes from
     :func:`digitalmodel.asset_integrity.dnv_rp_f101.dnv_f101_psf` (same
@@ -482,7 +489,10 @@ def dnv_f101_combined_loading(
     - ``gamma_d (d/t)* >= 1``: no Part A capacity; allowable 0, governing
       ``factored_depth_limit``, flag ``DNV_F101_FACTORED_DEPTH_GE_1`` (from
       ``dnv_f101_psf``).
-    - Tensile or zero ``sigma_L``: ``H1 = 1``.
+    - Zero ``sigma_L``: ``H1 = 1`` (Sec. 4.2 pressure only).
+    - Tensile ``sigma_L``: ``H1 = 1``, flag
+      ``DNV_F101_TENSILE_LONGITUDINAL_OUT_OF_SCOPE``; ``acceptable`` is None at
+      or above the MAOP and False below it.
     - H1 denominator ``<= 0``: H1 is not defined; allowable 0, governing
       ``h1_denominator``, flag ``DNV_F101_H1_DENOMINATOR_LE_0``.
     - Compression at or beyond ``xi f_u A_r`` (numerator ``<= 0``): allowable
@@ -566,9 +576,29 @@ def dnv_f101_combined_loading(
         H1 = 0.0
         governing = "factored_depth_limit"
         h1_basis = "gamma_d (d/t)* >= 1: no Part A pressure capacity"
-    elif sigma_L_psi >= 0.0:
+    elif sigma_L_psi > 0.0:
+        # Review round 2: Sec. 1.7 puts pressure combined with tensile
+        # longitudinal (or bending) loads outside the 2010 RP, and Sec. 8.3
+        # refers to other documents; Figs. 8-1/8-2 end the tensile side at a
+        # circumferential break.  Keep the pressure-only value, report no pass.
         H1 = 1.0
-        h1_basis = "tensile or zero longitudinal stress: no Sec. 4.3 reduction"
+        h1_basis = (
+            "tensile longitudinal stress: outside DNV-RP-F101 (October 2010) "
+            "Sec. 1.7 scope; pressure-only value reported"
+        )
+        applicability = merge(
+            applicability,
+            flagged(
+                DNV_F101_TENSILE_OUT_OF_SCOPE_FLAG,
+                f"tensile longitudinal stress sigma_L = {sigma_L_psi:.6g} psi: pressure "
+                "combined with tensile longitudinal load is outside DNV-RP-F101 "
+                "(October 2010) Sec. 1.7 (Sec. 8.3 refers to other documents); "
+                "pressure-only allowable reported, no pass",
+            ),
+        )
+    elif sigma_L_psi == 0.0:
+        H1 = 1.0
+        h1_basis = "zero longitudinal stress: Sec. 4.2 pressure-only case"
     else:
         # Q >= 1 > factored_depth (below the limit tolerance), so this
         # ratio's denominator is positive.

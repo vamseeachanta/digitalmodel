@@ -134,15 +134,25 @@ p_corr,comp = p_corr * H1
 usage factor for longitudinal stress, is a required input (2010 Table 3-10:
 0.90 / 0.85 / 0.80 for safety class low / normal / high). `dnv_f101_combined_loading(...)` reports the governing
 allowable as `min(p_corr, p_corr,comp)`, because `H1` exceeds 1 at small
-compression. Tensile `sigma_L` gives `H1 = 1`.
+compression. Zero `sigma_L` (0 or -0.0) is the Sec. 4.2 pressure-only case,
+`H1 = 1`. Tensile `sigma_L` is outside the October 2010 RP: Sec. 1.7 (p.6)
+excludes internal pressure combined with tensile longitudinal or bending
+loads, Sec. 8.3 (p.25) refers to other documents for it, and on the tensile
+side of Figs. 8-1 and 8-2 (p.26) the failure mode changes to a
+circumferential break. The code reports the pressure-only value with flag
+`DNV_F101_TENSILE_LONGITUDINAL_OUT_OF_SCOPE`; `acceptable` is None at or
+above the MAOP and False below it.
 
 The H1 form, `A_r` and `theta = c/(pi D)` were checked on 24 Dec 2026 against
 the October 2010 edition (Sec. 1.14 symbols, Sec. 4.3, Table 3-10) and its
 Appendix A Example 3: printed H1 0.4711 and p_corr,comp 3.93 N/mm2; the code
 gives 0.47115 and 3.9301 N/mm2. Sec. 4.3 is valid for single defects only and
 caps p_corr,comp at p_corr. H2 (tensile longitudinal stress) is defined in
-Sec. 1.14 but no 2010 equation uses it. The clause number in later editions
-is not checked.
+Sec. 1.14; Secs. 4.3, 4.4 and 8.3 and Figs. 8-1/8-2 do not use it (pp.16-23
+and 27-30 not checked). The compressive combined method was validated against
+seven full-scale tests on 324 mm X52 pipe only, and its factors were not
+derived from an explicit probabilistic calibration (Sec. 1.12, p.7). The
+clause number in later editions is not checked.
 
 `acceptable` is False below the MAOP. At or above it, it is True when the
 factors come from the 2010 tables or the caller and no applicability flag is
@@ -159,6 +169,7 @@ Each limit is checked before any division and has its own outcome:
 | H1 denominator `<= 0` (low `xi` for the defect) | allowable 0, `h1_denominator` | `DNV_F101_H1_DENOMINATOR_LE_0` |
 | `sigma_L <= -xi f_u A_r` | allowable 0, `compression_limit` | `DNV_F101_COMPRESSION_LIMIT` |
 | `c > L` | calculated, flagged | `DNV_F101_COMBINED_WIDTH_GT_LENGTH` |
+| `sigma_L > 0` (tensile) | pressure-only value, no pass | `DNV_F101_TENSILE_LONGITUDINAL_OUT_OF_SCOPE` |
 
 Before the factored-depth guard, the PSF ratio
 `(1 - gamma_d (d/t)*) / (1 - gamma_d (d/t)* / Q)` failed in two ways. At

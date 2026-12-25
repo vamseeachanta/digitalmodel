@@ -13,6 +13,7 @@ from digitalmodel.asset_integrity.circumferential_defect import (
     DNV_F101_COMBINED_GEOMETRY_FLAG,
     DNV_F101_COMPRESSION_LIMIT_FLAG,
     DNV_F101_H1_DENOMINATOR_FLAG,
+    DNV_F101_TENSILE_OUT_OF_SCOPE_FLAG,
     api579_part5_circumferential_netsection,
     api579_part5_longitudinal_rsf,
     dnv_f101_combined_loading,
@@ -761,3 +762,60 @@ def test_combined_loading_accepts_numpy_scalars():
                                    std_rel_depth=0.08, gamma_m=0.74, gamma_d=1.28,
                                    epsilon_d=1.0)
     assert r.allowable_pressure_psi == py.allowable_pressure_psi
+
+
+# --- Tensile longitudinal stress is outside the 2010 RP (review round 2) ----
+# Sec. 1.7 (p.6): combined pressure and tensile longitudinal (or bending) loads
+# are outside the scope of the RP; Sec. 8.3 refers to other documents.  The
+# pressure-only value is kept, but no pass is reported.  EX3 p_corr is
+# 8.34153 N/mm2, above the 8.0 N/mm2 MAOP used here.
+@pytest.mark.parametrize("sigma_mpa", [300.0, 5000.0, 5e-324])
+def test_tensile_longitudinal_stress_is_not_a_pass(sigma_mpa):
+    r = dnv_f101_combined_loading(
+        **{**EX3, "sigma_L_psi": sigma_mpa * MPA_TO_PSI}, maop_psi=8.0 * MPA_TO_PSI)
+    assert r.H1 == 1.0
+    assert r.allowable_pressure_psi == r.p_corr_psi
+    assert r.p_corr_psi / MPA_TO_PSI == pytest.approx(8.34153, abs=5e-6)
+    assert DNV_F101_TENSILE_OUT_OF_SCOPE_FLAG in r.applicability.flags
+    i = r.applicability.flags.index(DNV_F101_TENSILE_OUT_OF_SCOPE_FLAG)
+    assert "Sec. 1.7" in r.applicability.notes[i]
+    assert r.acceptable is None
+    assert r.details["acceptance_status"] == "not_evaluated_outside_applicability"
+
+
+def test_tensile_longitudinal_stress_with_2010_tables_is_not_a_pass():
+    r = dnv_f101_combined_loading(
+        **{**_table_kwargs(), "sigma_L_psi": 300.0 * MPA_TO_PSI}, maop_psi=1000.0,
+        edition="2010", safety_class="normal", measurement_method="relative",
+    )
+    assert r.allowable_pressure_psi > 1000.0
+    assert r.acceptable is None
+    assert DNV_F101_TENSILE_OUT_OF_SCOPE_FLAG in r.applicability.flags
+
+
+def test_tensile_longitudinal_stress_shortfall_is_still_a_failure():
+    r = dnv_f101_combined_loading(
+        **{**EX3, "sigma_L_psi": 300.0 * MPA_TO_PSI}, maop_psi=9.0 * MPA_TO_PSI)
+    assert r.acceptable is False
+    assert r.details["acceptance_status"] == "fails_computed_allowable"
+
+
+@pytest.mark.parametrize("zero", [0.0, -0.0, 0, np.int32(0), np.float64(-0.0)])
+def test_zero_longitudinal_stress_is_the_pressure_only_pass(zero):
+    r = dnv_f101_combined_loading(**{**EX3, "sigma_L_psi": zero}, maop_psi=8.0 * MPA_TO_PSI)
+    assert r.H1 == 1.0
+    assert DNV_F101_TENSILE_OUT_OF_SCOPE_FLAG not in r.applicability.flags
+    assert r.acceptable is True
+
+
+def test_tensile_numpy_integer_stress_is_not_a_pass():
+    r = dnv_f101_combined_loading(
+        **{**EX3, "sigma_L_psi": np.int32(40_000)}, maop_psi=8.0 * MPA_TO_PSI)
+    assert r.acceptable is None
+    assert DNV_F101_TENSILE_OUT_OF_SCOPE_FLAG in r.applicability.flags
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(1, "D"), np.datetime64("2026-01-01")])
+def test_numpy_time_values_are_refused_for_sigma_L(bad):
+    with pytest.raises(TypeError, match="sigma_L_psi"):
+        dnv_f101_combined_loading(**{**EX3, "sigma_L_psi": bad})
