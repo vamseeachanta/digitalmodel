@@ -64,10 +64,12 @@ def _edited_copy(tmp_path: Path, name: str, attitude: list[float]) -> Path:
     return copy
 
 
-def test_compound_child_attitude_is_not_established(tmp_path):
+def test_compound_child_attitude_keeps_mass_and_gives_centre_of_mass(tmp_path):
+    # The x, new y, new z composition is checked by hand turns in
+    # test_lift_assembly_compound_attitude_7305.py.
     totals = assembly_totals(_edited_copy(tmp_path, "Processor", [90, 30, 0]), "Main Buoy")
-    assert totals["centre_of_mass_m"] is None
-    assert any("centre of mass" in item for item in totals["not_established"])
+    assert totals["centre_of_mass_m"] is not None
+    assert not any("centre of mass" in item for item in totals["not_established"])
     assert totals["mass_kg"] == pytest.approx(HAND_MASS_TE * 1000.0, rel=1e-12)
 
 
