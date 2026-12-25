@@ -2,7 +2,8 @@
 
 [index.html](index.html) inventories the hydraulics and pump-suction API of
 `src/digitalmodel/process_piping`, works one synthetic example against
-independent hand calculations and records fix F1. All inputs are
+independent hand calculations and records fix F1. Revision B adds the
+pressure wall thickness and hydrostatic test target. All inputs are
 synthetic; code values and physical validation are `NOT_EVALUATED`.
 
 ## Rebuild
