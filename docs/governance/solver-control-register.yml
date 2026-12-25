@@ -254,9 +254,9 @@ rows:
   - file: src/digitalmodel/solvers/calculix/fem_chain.py
     line: 250
   C3: not-assessed
-  C4: absent
-  C4_note: 'partial: FRD fields follow the CalculiX 2.22 labels and refuse a malformed header; the DAT reaction regex spans lines (DOTALL) and an unmatched layout returns an empty list, not a refusal'
-  C4_evidence: [{file: src/digitalmodel/solvers/calculix/result_parser.py, line: 383}]
+  C4: present
+  C4_note: 'FRD fields follow the CalculiX 2.22 labels and refuse a malformed header; each DAT total force header needs one following line of three finite reals or is refused'
+  C4_evidence: [{file: src/digitalmodel/solvers/calculix/result_parser.py, line: 381}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/nozzle.py
