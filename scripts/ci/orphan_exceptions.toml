@@ -303,6 +303,7 @@ paths = [
     "tests/riser/test_flex_joint_profile.py",
     "tests/riser_results/test_exchange.py",
     "tests/riser_results/test_native.py",
+    "tests/riser_results/test_input_refusals_7991.py",
     "tests/riser_study/test_wall_basis_table.py",
     "tests/security/test_issue_620_remediation.py",
     "tests/security/test_review_20260523_remaining.py",

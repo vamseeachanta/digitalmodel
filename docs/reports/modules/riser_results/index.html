@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riser results exchange module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Riser results exchange module analysis</h1><p>Strength and fatigue exchange documents from a completed riser simulation snapshot</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The <code>riser_results</code> exporter reproduces hand values on a synthetic four-station dynamic snapshot: allowable 360.000 MPa, peak utilisation 0.500 at the 20 m touchdown station [H1], unit scaling of tension, moment and angle [H2], and an annual FAT80 benchmark damage of 1.419120e-05 per year at each hot spot, a benchmark life of 70466.2 years [H3]. The final-touchdown search returns 30.000 m and keeps the earlier contact [H4]. Fix F1 makes the public guards raise <code>ValueError</code> for an integer too large for a float; fix F2 refuses a boolean case-row value, which was read as 1 mm. Findings F3 and F4 are open; F3 is that the strength validator accepts a tension or moment profile that differs from its envelope. Native solver results and physical validation are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7991: API inventory, a synthetic four-station dynamic snapshot converted to strength and fatigue documents and checked by hand (allowable, utilisation, unit scaling, annualised FAT80 damage), the final-touchdown search, fixes F1 (huge integers raise ValueError) and F2 (boolean case-row values refused) and open findings F3 and F4.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>d1b82b32c540a02d0f2e56c61b97cb458d16e04a</code> with the corrections of this report. The package converts a completed riser simulation snapshot into solver-independent strength and per-sea fatigue exchange documents, validates such documents, and writes them once with SHA-256 identities of the input, result, case row and extraction settings. The native adapter calls a binding only when one is injected; the report injects none.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/riser_results/schema.py">schema</a></td><td><code>number(value, label, minimum) [line 17]<br>text(value, label) [line 30]<br>vector(value, label, size) [line 37]<br>validate_document(doc, kind) [line 252]<br>read_document(path) [line 282]</code></td><td>exchange JSON documents (strength, fatigue) → ValueError on any structural or semantic defect; number, text and vector input guards</td></tr><tr><td><a href="../../../../src/digitalmodel/riser_results/exporter.py">exporter</a></td><td><code>ResultsAdapter [line 42]<br>ResultsAdapter.read(result_file, case_row, options) [line 45]<br>build_documents(snapshot, case, options, run) [line 164]<br>export_results(sim, input_file, case, options, out, adapter) [line 275]</code></td><td>solver snapshot (any of m/mm, N/kN, N.m/kN.m, Pa/kPa/MPa, deg/rad), frozen case row (mm, s), settings (SMYS MPa, factors, period s) → strength.json and fatigue-&lt;sea&gt;.json in kN, kN.m, MPa, deg</td></tr><tr><td><a href="../../../../src/digitalmodel/riser_results/native.py">native</a></td><td><code>final_touchdown(arcs, clearance, tolerance) [line 21]<br>NativeAdapter [line 40]<br>NativeAdapter.read(result_file, case_row, options) [line 47]<br>load_adapter() [line 133]</code></td><td>arc stations (m) and clearance (m) → final touchdown arc; NativeAdapter reads a completed simulation through an injected binding</td></tr><tr><td><a href="../../../../src/digitalmodel/riser_results/__main__.py">__main__</a></td><td><code>main(argv) [line 20]</code></td><td>export command: --sim, --case, --out, --manifest → exit code 0 or 2</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and are listed in full in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Stations</td><td>0, 10, 20 and 30 m from hang-off</td><td>Synthetic</td></tr><tr><td>Equivalent stress, static / max</td><td>90, 100, 120, 0 / 120, 150, 180, 0 MPa (given in Pa)</td><td>Synthetic</td></tr><tr><td>Effective tension, static / min / max</td><td>2000, 1500, 1000, 500 / 1000, 500, −100, 0 / 3000, 2500, 2000, 500 N</td><td>Synthetic</td></tr><tr><td>Top angle</td><td>static π/18 rad; history 0, π/9, π/18 rad</td><td>Synthetic</td></tr><tr><td>Section</td><td>OD 273.100 mm, nominal wall 25.600 mm, checked wall 19.400 mm</td><td>Synthetic</td></tr><tr><td>Strength settings</td><td>SMYS 450 MPa, extreme condition, design case factor 1.2</td><td>Synthetic; factor per [B]</td></tr><tr><td>Stress histories</td><td>0, 40, 0 MPa at hang-off and 20 m, fibres 0° and 180°</td><td>Synthetic</td></tr><tr><td>Fatigue settings</td><td>period 150 to 3750 s, SCF 1.2, sea occurrence 0.015</td><td>Synthetic</td></tr><tr><td>Touchdown search</td><td>arcs 0, 10, 20, 30, 40 m; clearance 2, 0, 1, 0, 0 m; tolerance 0 m</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[E] Allowable = SMYS × 2/3 × C<sub>f</sub>, with C<sub>f</sub> = 1.0 functional and 1.2 extreme, screening assumptions recorded in [B]. The governing equivalent stress at each station is the larger of the static value and the dynamic maximum; utilisation is that stress over the allowable. Snapshot units are scaled to kN, kN.m, MPa and degrees. Each stress history is rainflow-counted [C]. Annual damage = (8760 × 3600 / duration) × occurrence × Σ n (S × SCF)<sup>m</sup> / A with the FAT80 single-slope curve m = 3, A = 2 × 10<sup>6</sup> × 80<sup>3</sup> MPa<sup>3</sup> [S]; the document damage is the governing hot spot. [N] The final touchdown is the first station of the last contiguous run with clearance at or below the tolerance; contact before that run is kept as earlier contact.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] Allowable = 450 × 2/3 × 1.2 = 360 MPa. Governing stress = max(static, max) = 120, 150, 180, 0 MPa; utilisation = 0.333333, 0.416667, 0.5, 0. The peak 0.5 is at 20 m, inside the touchdown range.</p><p>[H2] Tension 3000 N = 3 kN at hang-off and −100 N = −0.1 kN minimum at 20 m. Top angle π/18 rad = 10°, dynamic maximum π/9 rad = 20°. Hang-off tension history maximum 3000 N = 3 kN.</p><p>[H3] The history 0, 40, 0 MPa gives two half cycles of range 40 MPa, one cycle. Duration 3750 − 150 = 3600 s, so annual cycles = 8760 × 3600 / 3600 × 0.015 × 1 = 131.4. Damage = 131.4 × (40 × 1.2)<sup>3</sup> / (2 × 10<sup>6</sup> × 80<sup>3</sup>) = 131.4 × 110592 / 1.024 × 10<sup>12</sup> = 1.419120 × 10<sup>−5</sup> per year; life = 1 / damage = 70466.2 years. All four hot spots carry the same history, so each has this damage.</p><p>[H4] Clearance 2, 0, 1, 0, 0 m at 0 to 40 m with tolerance 0: the last contiguous grounded run is 30 to 40 m, so the final touchdown is 30 m; the contact at 10 m is earlier contact.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run with H1 to H4 to a relative 1e-12. A negative control regenerates a consistent report with a wrong peak utilisation and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The export writes <code>strength.json</code>, <code>fatigue-S1.json</code>; a second identical call returns the same files after 1 adapter read in all, and the written strength document matches the built one apart from its run record. Fixes F1 and F2 have their own tests [T], which fail on the base revision; the package tests [P] still pass.</p><table><thead><tr><th>Case</th><th>Message</th></tr></thead><tbody><tr><td>Boolean outside diameter in the case row (f2)</td><td><code>outside_diameter_mm: expected a number or numeric text, not a boolean</code></td></tr><tr><td>Integer 10**400 as a contact arc (f1)</td><td><code>contact arcs: invalid numeric value</code></td></tr><tr><td>Design case factor 1.3 for the extreme condition</td><td><code>load condition or factor differs from versioned screening basis</code></td></tr><tr><td>Static analysis with a sea state</td><td><code>fatigue requires dynamic histories</code></td></tr><tr><td>Utilisation 0.4 where stress / allowable is 0.5</td><td><code>utilisation: inconsistent equivalent stress / allowable</code></td></tr><tr><td>Whole line grounded</td><td><code>entire line is grounded; final touchdown is unresolved</code></td></tr><tr><td>Duplicate json key</td><td><code>duplicate JSON key</code></td></tr></tbody></table><p class="caption">Table 6.1. Inputs the package refuses, with the message raised.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Allowable equivalent stress, (2/3) × 450 × 1.2</td><td>360.000</td><td>MPa</td><td>[E, H1]</td></tr><tr><td>Governing equivalent stress at 20 m</td><td>180.000</td><td>MPa</td><td>[E, H1]</td></tr><tr><td>Utilisation at 10 m</td><td>0.417</td><td>—</td><td>[E, H1]</td></tr><tr><td>Peak utilisation (touchdown, 20 m)</td><td>0.500</td><td>—</td><td>[E, H1]</td></tr><tr><td>Maximum effective tension at hang-off</td><td>3.000</td><td>kN</td><td>[E, H2]</td></tr><tr><td>Minimum effective tension at 20 m</td><td>-0.100</td><td>kN</td><td>[E, H2]</td></tr><tr><td>Static top angle</td><td>10.000</td><td>deg</td><td>[E, H2]</td></tr><tr><td>Dynamic maximum top angle</td><td>20.000</td><td>deg</td><td>[E, H2]</td></tr><tr><td>Dynamic maximum hang-off tension</td><td>3.000</td><td>kN</td><td>[E, H2]</td></tr><tr><td>Touchdown stress range</td><td>40.000</td><td>MPa</td><td>[E, H3]</td></tr><tr><td>Annual cycles per hot spot</td><td>131.400</td><td>1/year</td><td>[E, H3]</td></tr><tr><td>Annual damage, governing hot spot</td><td>1.419120e-05</td><td>1/year</td><td>[E, S, H3]</td></tr><tr><td>Benchmark life, 1 / damage</td><td>70466.204</td><td>years</td><td>[E, H3]</td></tr><tr><td>Final touchdown arc</td><td>30.000</td><td>m</td><td>[N, H4]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (corrected). <code>schema.number</code> called <code>math.isfinite</code> on the raw value, which raises <code>OverflowError</code> for an integer such as 10<sup>400</sup>. <code>validate_document</code> and <code>build_documents</code> caught it, but the public guards <code>number</code> and <code>vector</code> and <code>native.final_touchdown</code> did not, so a caller expecting <code>ValueError</code> received another exception. The value is now converted first and the overflow is a <code>ValueError</code>.</p><p>F2 (corrected). The exporter read case-row fields with <code>float()</code>, which turns <code>True</code> into 1.0, so a boolean outside diameter or wall became 1 mm. The run then failed later with a section or geometry message that did not name the field, or not at all if the snapshot geometry happened to agree. Booleans are now refused with a message naming the field.</p><p>F3 (open). <code>validate_document(…, "strength")</code> checks the equivalent-stress profile against its governing envelope, but not <code>effective_tension_kN</code> or <code>bending_moment_kNm</code> against theirs. A strength document whose hang-off tension is changed from 3 to 999 kN validates: the result is <code>accepted</code>. The exporter itself writes consistent profiles; the gap matters for documents produced elsewhere.</p><p>F4 (open). Each fatigue document covers one sea state; the package does not sum damage across seas at an identical station and fibre, as its <code>aggregation</code> note requires before a maximum is taken. Total fatigue life is therefore not established by this package.</p><p>NOT_EVALUATED: reading of any real simulation through the native binding, the qualification of the design case factors and the FAT80 one-slope extension and SCF [B, S], thickness correction, hog, sag and buoyancy-transition regions, multi-sea damage summation and physical validation.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 should be closed by checking tension and moment against the same governing envelope as equivalent stress (dynamic maximum, static for a static run). F4 should be served by a separate aggregation step over the per-sea documents. A completed simulation of a public benchmark riser, read back through the native adapter, would be the next validation case.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[E] <a href="../../../../src/digitalmodel/riser_results/exporter.py">src/digitalmodel/riser_results/exporter.py</a>: snapshot conversion, allowable, annualisation, export.</li><li>[V] <a href="../../../../src/digitalmodel/riser_results/schema.py">src/digitalmodel/riser_results/schema.py</a>: document validation and JSON reading.</li><li>[N] <a href="../../../../src/digitalmodel/riser_results/native.py">src/digitalmodel/riser_results/native.py</a>: final-touchdown search and native adapter.</li><li>[C] <a href="../../../../src/digitalmodel/structural/rainflow_cycles.py">src/digitalmodel/structural/rainflow_cycles.py</a>: rainflow counting.</li><li>[B] <a href="../../../../docs/domains/risers/results-exchange/basis-v1.md">docs/domains/risers/results-exchange/basis-v1.md</a>: design case factors C<sub>f</sub> 1.0 and 1.2 as screening assumptions; 8760-hour year.</li><li>[S] FAT80 public comparison, https://strathprints.strath.ac.uk/52862/, section 3.2.1 and Figure 16: 80 MPa range at 2 × 10<sup>6</sup> cycles, m = 3.</li><li>[P] <a href="../../../../tests/riser_results/test_exchange.py">tests/riser_results/test_exchange.py</a> and <a href="../../../../tests/riser_results/test_native.py">tests/riser_results/test_native.py</a>: package tests.</li><li>[T] <a href="../../../../tests/riser_results/test_input_refusals_7991.py">tests/riser_results/test_input_refusals_7991.py</a>: tests of fixes F1 and F2.</li><li>[Q] <a href="../../../../tests/reporting/test_riser_results_module_report.py">tests/reporting/test_riser_results_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H4]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/riser_results/__init__.py">src/digitalmodel/riser_results/__init__.py</a>; SHA-256: <code>81a38d940b34f1a75089fa0edb84677705ce9e4c6e48043618316204fe114344</code></li><li><a href="../../../../src/digitalmodel/riser_results/__main__.py">src/digitalmodel/riser_results/__main__.py</a>; SHA-256: <code>2fab5a3b8eaff6015c647e20d7551da5cad671ae2cff8f5c23680ada8b368467</code></li><li><a href="../../../../src/digitalmodel/riser_results/schema.py">src/digitalmodel/riser_results/schema.py</a>; SHA-256: <code>cd764388377c5befb9c426ac0d00812a6a8918e77712b80d553535befa5eae22</code></li><li><a href="../../../../src/digitalmodel/riser_results/exporter.py">src/digitalmodel/riser_results/exporter.py</a>; SHA-256: <code>8c416abde9e0e8126ad6e751934a71312338fe8fd756e11e638e5d9aefb36035</code></li><li><a href="../../../../src/digitalmodel/riser_results/native.py">src/digitalmodel/riser_results/native.py</a>; SHA-256: <code>2b006721f2f3af997e9f49e51277864316ae2137bfe39fcb9996420def6fb958</code></li><li><a href="../../../../src/digitalmodel/structural/rainflow_cycles.py">src/digitalmodel/structural/rainflow_cycles.py</a>; SHA-256: <code>35188d6ca040cc8e5141a37e9736afeb7c69f9196182fc31e86cb45f63c32cd3</code></li><li><a href="../../../../tests/riser_results/test_exchange.py">tests/riser_results/test_exchange.py</a>; SHA-256: <code>d685fdfb06ba5698c503561346b865058f2f4a66f871a02c73455e15e841fe47</code></li><li><a href="../../../../tests/riser_results/test_native.py">tests/riser_results/test_native.py</a>; SHA-256: <code>e5cf5e1f6d000ca91d4cf7b6a9a760dec1512da4312def8ec05d678ef38878e2</code></li><li><a href="../../../../tests/riser_results/test_input_refusals_7991.py">tests/riser_results/test_input_refusals_7991.py</a>; SHA-256: <code>cfdb03e1e07afa075e945e7a589978e84ed4cafe432392f85f846f97da8f01a7</code></li><li><a href="../../../../tests/reporting/test_riser_results_module_report.py">tests/reporting/test_riser_results_module_report.py</a>; SHA-256: <code>3ad146ade038c4af08d4a26f80f5509383d9bafdc733ee92848cc6bd326d4717</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;export&quot;: {
+    &quot;adapter_reads&quot;: 1,
+    &quot;files&quot;: [
+      &quot;strength.json&quot;,
+      &quot;fatigue-S1.json&quot;
+    ],
+    &quot;second_call_files&quot;: [
+      &quot;strength.json&quot;,
+      &quot;fatigue-S1.json&quot;
+    ],
+    &quot;written_matches_built&quot;: true
+  },
+  &quot;fatigue&quot;: {
+    &quot;damage_per_year&quot;: 1.41912e-05,
+    &quot;hot_spots&quot;: [
+      {
+        &quot;arc_length_m&quot;: 0.0,
+        &quot;cycles_per_year&quot;: 131.4,
+        &quot;damage_per_year&quot;: 1.41912e-05,
+        &quot;fibre_deg&quot;: 0.0,
+        &quot;name&quot;: &quot;hang_off&quot;,
+        &quot;range_histogram&quot;: [
+          {
+            &quot;cycles&quot;: 1.0,
+            &quot;stress_range_MPa&quot;: 40.0
+          }
+        ]
+      },
+      {
+        &quot;arc_length_m&quot;: 0.0,
+        &quot;cycles_per_year&quot;: 131.4,
+        &quot;damage_per_year&quot;: 1.41912e-05,
+        &quot;fibre_deg&quot;: 180.0,
+        &quot;name&quot;: &quot;hang_off&quot;,
+        &quot;range_histogram&quot;: [
+          {
+            &quot;cycles&quot;: 1.0,
+            &quot;stress_range_MPa&quot;: 40.0
+          }
+        ]
+      },
+      {
+        &quot;arc_length_m&quot;: 20.0,
+        &quot;cycles_per_year&quot;: 131.4,
+        &quot;damage_per_year&quot;: 1.41912e-05,
+        &quot;fibre_deg&quot;: 0.0,
+        &quot;name&quot;: &quot;touchdown&quot;,
+        &quot;range_histogram&quot;: [
+          {
+            &quot;cycles&quot;: 1.0,
+            &quot;stress_range_MPa&quot;: 40.0
+          }
+        ]
+      },
+      {
+        &quot;arc_length_m&quot;: 20.0,
+        &quot;cycles_per_year&quot;: 131.4,
+        &quot;damage_per_year&quot;: 1.41912e-05,
+        &quot;fibre_deg&quot;: 180.0,
+        &quot;name&quot;: &quot;touchdown&quot;,
+        &quot;range_histogram&quot;: [
+          {
+            &quot;cycles&quot;: 1.0,
+            &quot;stress_range_MPa&quot;: 40.0
+          }
+        ]
+      }
+    ],
+    &quot;life_years&quot;: 70466.20440837,
+    &quot;sn_curve&quot;: {
+      &quot;log_a&quot;: 12.01029995664,
+      &quot;m&quot;: 3.0,
+      &quot;thickness_correction&quot;: 1.0
+    }
+  },
+  &quot;final_touchdown&quot;: {
+    &quot;arc_length_m&quot;: 30.0,
+    &quot;earlier_contacts_m&quot;: [
+      10.0
+    ]
+  },
+  &quot;inputs&quot;: {
+    &quot;case&quot;: {
+      &quot;case_id&quot;: &quot;SYN-SCR-1&quot;,
+      &quot;checked_wall_mm&quot;: &quot;19.4000&quot;,
+      &quot;fatigue_seas&quot;: &quot;S1;S2&quot;,
+      &quot;fatigue_stationary_seconds&quot;: &quot;3600&quot;,
+      &quot;outside_diameter_mm&quot;: &quot;273.100&quot;,
+      &quot;wall_thickness_mm&quot;: &quot;25.600&quot;
+    },
+    &quot;run&quot;: {
+      &quot;date&quot;: &quot;2026-12-25T00:00:00Z&quot;,
+      &quot;input_sha256&quot;: &quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;,
+      &quot;result_file&quot;: &quot;synthetic.sim&quot;
+    },
+    &quot;settings&quot;: {
+      &quot;analysis_type&quot;: &quot;dynamic&quot;,
+      &quot;design_case_factor&quot;: 1.2,
+      &quot;fibres_deg&quot;: [
+        0,
+        180
+      ],
+      &quot;load_case&quot;: {
+        &quot;current&quot;: {
+          &quot;speed_m_s&quot;: 0
+        },
+        &quot;id&quot;: &quot;synthetic&quot;,
+        &quot;offset&quot;: 0,
+        &quot;wave&quot;: {
+          &quot;toward_deg&quot;: 180
+        }
+      },
+      &quot;load_condition&quot;: &quot;extreme&quot;,
+      &quot;period_s&quot;: [
+        150,
+        3750
+      ],
+      &quot;scf&quot;: 1.2,
+      &quot;sea_state&quot;: {
+        &quot;Hs_m&quot;: 2.0,
+        &quot;Tp_s&quot;: 7.0,
+        &quot;direction_deg&quot;: 180,
+        &quot;id&quot;: &quot;S1&quot;,
+        &quot;occurrence&quot;: 0.015
+      },
+      &quot;smys_MPa&quot;: 450
+    },
+    &quot;snapshot&quot;: {
+      &quot;arc_length&quot;: [
+        0,
+        10,
+        20,
+        30
+      ],
+      &quot;data_basis&quot;: &quot;synthetic&quot;,
+      &quot;earlier_contacts&quot;: [
+        [
+          10
+        ],
+        [
+          10
+        ],
+        [
+          10
+        ]
+      ],
+      &quot;hang_off_tension&quot;: {
+        &quot;history&quot;: [
+          1000,
+          3000,
+          2000
+        ],
+        &quot;static&quot;: 2000
+      },
+      &quot;profiles&quot;: {
+        &quot;bending_moment&quot;: {
+          &quot;max&quot;: [
+            0,
+            2000,
+            4000,
+            0
+          ],
+          &quot;min&quot;: [
+            0,
+            0,
+            0,
+            0
+          ],
+          &quot;static&quot;: [
+            0,
+            1000,
+            2000,
+            0
+          ]
+        },
+        &quot;effective_tension&quot;: {
+          &quot;max&quot;: [
+            3000,
+            2500,
+            2000,
+            500
+          ],
+          &quot;min&quot;: [
+            1000,
+            500,
+            -100,
+            0
+          ],
+          &quot;static&quot;: [
+            2000,
+            1500,
+            1000,
+            500
+          ]
+        },
+        &quot;von_mises_stress&quot;: {
+          &quot;max&quot;: [
+            120000000.0,
+            150000000.0,
+            180000000.0,
+            0
+          ],
+          &quot;min&quot;: [
+            80000000.0,
+            90000000.0,
+            100000000.0,
+            0
+          ],
+          &quot;static&quot;: [
+            90000000.0,
+            100000000.0,
+            120000000.0,
+            0
+          ]
+        }
+      },
+      &quot;software&quot;: {
+        &quot;name&quot;: &quot;synthetic&quot;,
+        &quot;version&quot;: &quot;report&quot;
+      },
+      &quot;stress_geometry&quot;: {
+        &quot;checked_wall_m&quot;: 0.0194,
+        &quot;outside_diameter_m&quot;: 0.2731
+      },
+      &quot;stress_histories&quot;: [
+        {
+          &quot;arc_length&quot;: 0,
+          &quot;fibre_deg&quot;: 0,
+          &quot;name&quot;: &quot;hang_off&quot;,
+          &quot;stress&quot;: [
+            0,
+            40000000.0,
+            0
+          ]
+        },
+        {
+          &quot;arc_length&quot;: 0,
+          &quot;fibre_deg&quot;: 180,
+          &quot;name&quot;: &quot;hang_off&quot;,
+          &quot;stress&quot;: [
+            0,
+            40000000.0,
+            0
+          ]
+        },
+        {
+          &quot;arc_length&quot;: 20,
+          &quot;fibre_deg&quot;: 0,
+          &quot;name&quot;: &quot;touchdown&quot;,
+          &quot;stress&quot;: [
+            0,
+            40000000.0,
+            0
+          ]
+        },
+        {
+          &quot;arc_length&quot;: 20,
+          &quot;fibre_deg&quot;: 180,
+          &quot;name&quot;: &quot;touchdown&quot;,
+          &quot;stress&quot;: [
+            0,
+            40000000.0,
+            0
+          ]
+        }
+      ],
+      &quot;times_s&quot;: [
+        150,
+        1950,
+        3750
+      ],
+      &quot;top_angle&quot;: {
+        &quot;history&quot;: [
+          0,
+          0.3490658503989,
+          0.1745329251994
+        ],
+        &quot;static&quot;: 0.1745329251994
+      },
+      &quot;touchdown_arc_length&quot;: [
+        20,
+        20,
+        20
+      ],
+      &quot;units&quot;: {
+        &quot;angle&quot;: &quot;rad&quot;,
+        &quot;force&quot;: &quot;N&quot;,
+        &quot;length&quot;: &quot;m&quot;,
+        &quot;moment&quot;: &quot;N.m&quot;,
+        &quot;stress&quot;: &quot;Pa&quot;
+      }
+    },
+    &quot;touchdown&quot;: {
+      &quot;arcs&quot;: [
+        0,
+        10,
+        20,
+        30,
+        40
+      ],
+      &quot;clearance&quot;: [
+        2.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      &quot;tolerance&quot;: 0.0
+    }
+  },
+  &quot;refusals&quot;: {
+    &quot;boolean outside diameter in the case row (F2)&quot;: &quot;outside_diameter_mm: expected a number or numeric text, not a boolean&quot;,
+    &quot;design case factor 1.3 for the extreme condition&quot;: &quot;load condition or factor differs from versioned screening basis&quot;,
+    &quot;duplicate JSON key&quot;: &quot;duplicate JSON key&quot;,
+    &quot;integer 10**400 as a contact arc (F1)&quot;: &quot;contact arcs: invalid numeric value&quot;,
+    &quot;static analysis with a sea state&quot;: &quot;fatigue requires dynamic histories&quot;,
+    &quot;utilisation 0.4 where stress / allowable is 0.5&quot;: &quot;utilisation: inconsistent equivalent stress / allowable&quot;,
+    &quot;whole line grounded&quot;: &quot;entire line is grounded; final touchdown is unresolved&quot;
+  },
+  &quot;strength&quot;: {
+    &quot;allowable_MPa&quot;: 360.0,
+    &quot;bending_moment_kNm&quot;: [
+      0.0,
+      2.0,
+      4.0,
+      0.0
+    ],
+    &quot;effective_tension_kN&quot;: [
+      3.0,
+      2.5,
+      2.0,
+      0.5
+    ],
+    &quot;effective_tension_min_kN&quot;: [
+      1.0,
+      0.5,
+      -0.1,
+      0.0
+    ],
+    &quot;hang_off_tension_kN&quot;: {
+      &quot;dynamic_max&quot;: 3.0,
+      &quot;static&quot;: 2.0
+    },
+    &quot;max_utilisation&quot;: {
+      &quot;arc_length_m&quot;: 20.0,
+      &quot;location&quot;: &quot;touchdown&quot;,
+      &quot;value&quot;: 0.5
+    },
+    &quot;top_angle_deg&quot;: {
+      &quot;dynamic_max&quot;: 20.0,
+      &quot;dynamic_min&quot;: 0.0,
+      &quot;static&quot;: 10.0
+    },
+    &quot;touchdown&quot;: {
+      &quot;arc_length_m&quot;: 20.0,
+      &quot;fibre_deg&quot;: 0.0,
+      &quot;stress_range_MPa&quot;: 40.0,
+      &quot;utilisation&quot;: 0.5
+    },
+    &quot;von_mises_stress_MPa&quot;: [
+      120.0,
+      150.0,
+      180.0,
+      0.0
+    ],
+    &quot;von_mises_utilisation&quot;: [
+      0.3333333333333,
+      0.4166666666667,
+      0.5,
+      0.0
+    ]
+  },
+  &quot;tampered_tension_validation&quot;: &quot;accepted&quot;
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7991: API inventory, a synthetic four-station dynamic snapshot converted to strength and fatigue documents and checked by hand (allowable, utilisation, unit scaling, annualised FAT80 damage), the final-touchdown search, fixes F1 (huge integers raise ValueError) and F2 (boolean case-row values refused) and open findings F3 and F4.&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "export": {
+    "adapter_reads": 1,
+    "files": [
+      "strength.json",
+      "fatigue-S1.json"
+    ],
+    "second_call_files": [
+      "strength.json",
+      "fatigue-S1.json"
+    ],
+    "written_matches_built": true
+  },
+  "fatigue": {
+    "damage_per_year": 1.41912e-05,
+    "hot_spots": [
+      {
+        "arc_length_m": 0.0,
+        "cycles_per_year": 131.4,
+        "damage_per_year": 1.41912e-05,
+        "fibre_deg": 0.0,
+        "name": "hang_off",
+        "range_histogram": [
+          {
+            "cycles": 1.0,
+            "stress_range_MPa": 40.0
+          }
+        ]
+      },
+      {
+        "arc_length_m": 0.0,
+        "cycles_per_year": 131.4,
+        "damage_per_year": 1.41912e-05,
+        "fibre_deg": 180.0,
+        "name": "hang_off",
+        "range_histogram": [
+          {
+            "cycles": 1.0,
+            "stress_range_MPa": 40.0
+          }
+        ]
+      },
+      {
+        "arc_length_m": 20.0,
+        "cycles_per_year": 131.4,
+        "damage_per_year": 1.41912e-05,
+        "fibre_deg": 0.0,
+        "name": "touchdown",
+        "range_histogram": [
+          {
+            "cycles": 1.0,
+            "stress_range_MPa": 40.0
+          }
+        ]
+      },
+      {
+        "arc_length_m": 20.0,
+        "cycles_per_year": 131.4,
+        "damage_per_year": 1.41912e-05,
+        "fibre_deg": 180.0,
+        "name": "touchdown",
+        "range_histogram": [
+          {
+            "cycles": 1.0,
+            "stress_range_MPa": 40.0
+          }
+        ]
+      }
+    ],
+    "life_years": 70466.20440837,
+    "sn_curve": {
+      "log_a": 12.01029995664,
+      "m": 3.0,
+      "thickness_correction": 1.0
+    }
+  },
+  "final_touchdown": {
+    "arc_length_m": 30.0,
+    "earlier_contacts_m": [
+      10.0
+    ]
+  },
+  "inputs": {
+    "case": {
+      "case_id": "SYN-SCR-1",
+      "checked_wall_mm": "19.4000",
+      "fatigue_seas": "S1;S2",
+      "fatigue_stationary_seconds": "3600",
+      "outside_diameter_mm": "273.100",
+      "wall_thickness_mm": "25.600"
+    },
+    "run": {
+      "date": "2026-12-25T00:00:00Z",
+      "input_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "result_file": "synthetic.sim"
+    },
+    "settings": {
+      "analysis_type": "dynamic",
+      "design_case_factor": 1.2,
+      "fibres_deg": [
+        0,
+        180
+      ],
+      "load_case": {
+        "current": {
+          "speed_m_s": 0
+        },
+        "id": "synthetic",
+        "offset": 0,
+        "wave": {
+          "toward_deg": 180
+        }
+      },
+      "load_condition": "extreme",
+      "period_s": [
+        150,
+        3750
+      ],
+      "scf": 1.2,
+      "sea_state": {
+        "Hs_m": 2.0,
+        "Tp_s": 7.0,
+        "direction_deg": 180,
+        "id": "S1",
+        "occurrence": 0.015
+      },
+      "smys_MPa": 450
+    },
+    "snapshot": {
+      "arc_length": [
+        0,
+        10,
+        20,
+        30
+      ],
+      "data_basis": "synthetic",
+      "earlier_contacts": [
+        [
+          10
+        ],
+        [
+          10
+        ],
+        [
+          10
+        ]
+      ],
+      "hang_off_tension": {
+        "history": [
+          1000,
+          3000,
+          2000
+        ],
+        "static": 2000
+      },
+      "profiles": {
+        "bending_moment": {
+          "max": [
+            0,
+            2000,
+            4000,
+            0
+          ],
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "static": [
+            0,
+            1000,
+            2000,
+            0
+          ]
+        },
+        "effective_tension": {
+          "max": [
+            3000,
+            2500,
+            2000,
+            500
+          ],
+          "min": [
+            1000,
+            500,
+            -100,
+            0
+          ],
+          "static": [
+            2000,
+            1500,
+            1000,
+            500
+          ]
+        },
+        "von_mises_stress": {
+          "max": [
+            120000000.0,
+            150000000.0,
+            180000000.0,
+            0
+          ],
+          "min": [
+            80000000.0,
+            90000000.0,
+            100000000.0,
+            0
+          ],
+          "static": [
+            90000000.0,
+            100000000.0,
+            120000000.0,
+            0
+          ]
+        }
+      },
+      "software": {
+        "name": "synthetic",
+        "version": "report"
+      },
+      "stress_geometry": {
+        "checked_wall_m": 0.0194,
+        "outside_diameter_m": 0.2731
+      },
+      "stress_histories": [
+        {
+          "arc_length": 0,
+          "fibre_deg": 0,
+          "name": "hang_off",
+          "stress": [
+            0,
+            40000000.0,
+            0
+          ]
+        },
+        {
+          "arc_length": 0,
+          "fibre_deg": 180,
+          "name": "hang_off",
+          "stress": [
+            0,
+            40000000.0,
+            0
+          ]
+        },
+        {
+          "arc_length": 20,
+          "fibre_deg": 0,
+          "name": "touchdown",
+          "stress": [
+            0,
+            40000000.0,
+            0
+          ]
+        },
+        {
+          "arc_length": 20,
+          "fibre_deg": 180,
+          "name": "touchdown",
+          "stress": [
+            0,
+            40000000.0,
+            0
+          ]
+        }
+      ],
+      "times_s": [
+        150,
+        1950,
+        3750
+      ],
+      "top_angle": {
+        "history": [
+          0,
+          0.3490658503989,
+          0.1745329251994
+        ],
+        "static": 0.1745329251994
+      },
+      "touchdown_arc_length": [
+        20,
+        20,
+        20
+      ],
+      "units": {
+        "angle": "rad",
+        "force": "N",
+        "length": "m",
+        "moment": "N.m",
+        "stress": "Pa"
+      }
+    },
+    "touchdown": {
+      "arcs": [
+        0,
+        10,
+        20,
+        30,
+        40
+      ],
+      "clearance": [
+        2.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 0.0
+    }
+  },
+  "refusals": {
+    "boolean outside diameter in the case row (F2)": "outside_diameter_mm: expected a number or numeric text, not a boolean",
+    "design case factor 1.3 for the extreme condition": "load condition or factor differs from versioned screening basis",
+    "duplicate JSON key": "duplicate JSON key",
+    "integer 10**400 as a contact arc (F1)": "contact arcs: invalid numeric value",
+    "static analysis with a sea state": "fatigue requires dynamic histories",
+    "utilisation 0.4 where stress / allowable is 0.5": "utilisation: inconsistent equivalent stress / allowable",
+    "whole line grounded": "entire line is grounded; final touchdown is unresolved"
+  },
+  "strength": {
+    "allowable_MPa": 360.0,
+    "bending_moment_kNm": [
+      0.0,
+      2.0,
+      4.0,
+      0.0
+    ],
+    "effective_tension_kN": [
+      3.0,
+      2.5,
+      2.0,
+      0.5
+    ],
+    "effective_tension_min_kN": [
+      1.0,
+      0.5,
+      -0.1,
+      0.0
+    ],
+    "hang_off_tension_kN": {
+      "dynamic_max": 3.0,
+      "static": 2.0
+    },
+    "max_utilisation": {
+      "arc_length_m": 20.0,
+      "location": "touchdown",
+      "value": 0.5
+    },
+    "top_angle_deg": {
+      "dynamic_max": 20.0,
+      "dynamic_min": 0.0,
+      "static": 10.0
+    },
+    "touchdown": {
+      "arc_length_m": 20.0,
+      "fibre_deg": 0.0,
+      "stress_range_MPa": 40.0,
+      "utilisation": 0.5
+    },
+    "von_mises_stress_MPa": [
+      120.0,
+      150.0,
+      180.0,
+      0.0
+    ],
+    "von_mises_utilisation": [
+      0.3333333333333,
+      0.4166666666667,
+      0.5,
+      0.0
+    ]
+  },
+  "tampered_tension_validation": "accepted"
+}
+</script>
+</main></body></html>

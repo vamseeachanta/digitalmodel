@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7991: API inventory, a synthetic four-station dynamic snapshot converted to strength and fatigue documents and checked by hand (allowable, utilisation, unit scaling, annualised FAT80 damage), the final-touchdown search, fixes F1 (huge integers raise ValueError) and F2 (boolean case-row values refused) and open findings F3 and F4.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

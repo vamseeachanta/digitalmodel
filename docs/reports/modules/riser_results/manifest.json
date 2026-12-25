@@ -1,0 +1,29 @@
+{
+  "artifacts": {
+    "README.md": "91ff784c24cfa20b39a78ce03ef36c6690963b657dfe113be66ca08ee807dd21",
+    "changes.json": "e39225802fa5bf2e69fc0228b4fd347a7822ef8bc9b10865bc839719534ba322",
+    "index.html": "e141d0bff6dd845f1b0fab99b6b045ec9ab620e1d64902c9a6677271ad7d4333",
+    "results.json": "f30d2014e225f6bae74a7fecbb0d68ed52977e1b03ce818f952ca28917bb2ff2"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_riser_results_module_report.py",
+  "generator_sha256": "5c86f9a596bf62d47d05737e6a393b116191e75eb8e117294834e50ec16c18f5",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "reviewed_source_revision": "d1b82b32c540a02d0f2e56c61b97cb458d16e04a",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/riser_results/__init__.py": "81a38d940b34f1a75089fa0edb84677705ce9e4c6e48043618316204fe114344",
+    "src/digitalmodel/riser_results/__main__.py": "2fab5a3b8eaff6015c647e20d7551da5cad671ae2cff8f5c23680ada8b368467",
+    "src/digitalmodel/riser_results/exporter.py": "8c416abde9e0e8126ad6e751934a71312338fe8fd756e11e638e5d9aefb36035",
+    "src/digitalmodel/riser_results/native.py": "2b006721f2f3af997e9f49e51277864316ae2137bfe39fcb9996420def6fb958",
+    "src/digitalmodel/riser_results/schema.py": "cd764388377c5befb9c426ac0d00812a6a8918e77712b80d553535befa5eae22",
+    "src/digitalmodel/structural/rainflow_cycles.py": "35188d6ca040cc8e5141a37e9736afeb7c69f9196182fc31e86cb45f63c32cd3",
+    "tests/reporting/test_riser_results_module_report.py": "3ad146ade038c4af08d4a26f80f5509383d9bafdc733ee92848cc6bd326d4717",
+    "tests/riser_results/test_exchange.py": "d685fdfb06ba5698c503561346b865058f2f4a66f871a02c73455e15e841fe47",
+    "tests/riser_results/test_input_refusals_7991.py": "cfdb03e1e07afa075e945e7a589978e84ed4cafe432392f85f846f97da8f01a7",
+    "tests/riser_results/test_native.py": "e5cf5e1f6d000ca91d4cf7b6a9a760dec1512da4312def8ec05d678ef38878e2"
+  }
+}
