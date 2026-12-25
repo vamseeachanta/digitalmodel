@@ -171,6 +171,7 @@ paths = [
     "tests/hydrodynamics/fender_design/test_workbook.py",
     "tests/hydrodynamics/fender_design/test_workbook_input_checks.py",
     "tests/hydrodynamics/rao_tabulation/test_reliability.py",
+    "tests/hydrodynamics/rao_tabulation/test_query_validation_8003.py",
     "tests/hydrodynamics/test_api650_annex_e.py",
     "tests/hydrodynamics/test_drive_off_balance_example.py",
     "tests/hydrodynamics/test_dual_tank_cfd_evidence.py",
