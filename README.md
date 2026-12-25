@@ -564,6 +564,7 @@ flowchart LR
     sp47 --> p47
     ap47_0["docs/api/structural/sloshing-explorer.json<br/>committed"]
     sp47 --> ap47_0
+    ap47_0 --> tidy
     p48["docs/api/structural/viv-explorer.html<br/>registered generator"]
     p48 --> pages
     sp48["scripts/capabilities/build_viv_explorer.py<br/>src/digitalmodel/subsea/viv_analysis/screening.py"]
