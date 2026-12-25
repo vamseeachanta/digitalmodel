@@ -100,7 +100,7 @@ def test_steep_s_spot_values(steep_s):
 
 def test_rows_with_one_line_carry_no_lower_line():
     for row in load_flexible_rows(DATABASE_DIR):
-        if row["configuration"] not in ("steep_s", "pliant_s"):
+        if row["configuration"] not in ("steep_s", "pliant_s", "pliant_wave_detailed"):
             assert "lower_line" not in row and "arch_buoy" not in row
 
 

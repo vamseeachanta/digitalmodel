@@ -28,8 +28,13 @@ Limits:
   carries its seabed tether as cited data: the link from the anchor to the
   line, its unstretched length and stiffness, and the clamp clump attachment
   at the tether arclength. The bridge writes them as a riser link, a clump
-  type and one clump attachment. The example's detailed tether variant
-  (two lines on a 6D buoy clamp) is not catalogued.
+  type and one clump attachment.
+- The detailed pliant-wave row (same example, lines '10" Pliant Detailed Up'
+  and 'Dn') holds the upper line from the host to the 6D spar buoy 'Clamp',
+  ``lower_line`` from the clamp to the seabed anchor, the clamp's mass,
+  inertia and cylinder in ``clamp_buoy`` and the tether line 'Tether Pliant
+  Detailed' from the anchor to the clamp in ``tether_line``. The bridge
+  refuses it: it builds no 6D buoy or tether line.
 - The steep-S row (A02 Steep S, lines '10" upper East' and '10" lower
   East') holds two lines joined at the 6D buoy 'Arch': the row's line runs
   from the host to the buoy (``end_b`` in the buoy frame) and
@@ -200,12 +205,17 @@ def extract_row(source_dir: str | Path, line_name: str, *,
         row["mid_water_arch"] = arch
     if lower is not None:
         buoy = buoys[end_b[0]]
-        row["arch_buoy"] = {
-            "buoy": buoy["Name"],
-            "buoy_mass_kg": float(buoy["Mass"]) * 1000.0,
-            "buoy_volume_m3": float(buoy["Volume"]),
-            "buoy_initial_position_m": [float(v) for v in buoy["InitialPosition"]],
-        }
+        if buoy.get("BuoyType") == "Spar buoy":
+            row["clamp_buoy"] = _spar_clamp(buoy)
+            row["tether_line"] = _tether_line(lines, types, buoy["Name"],
+                                              exclude={line["Name"], lower["Name"]})
+        else:
+            row["arch_buoy"] = {
+                "buoy": buoy["Name"],
+                "buoy_mass_kg": float(buoy["Mass"]) * 1000.0,
+                "buoy_volume_m3": float(buoy["Volume"]),
+                "buoy_initial_position_m": [float(v) for v in buoy["InitialPosition"]],
+            }
         row["lower_line"] = {
             "line_name": lower["Name"],
             "sections": [{"line_type": name, "length_m": float(length)}
@@ -227,6 +237,76 @@ def extract_row(source_dir: str | Path, line_name: str, *,
     if tether is not None:
         row["tether"] = tether
     return row
+
+
+def _spar_clamp(buoy: dict[str, Any]) -> dict[str, Any]:
+    """A 6D spar buoy used as a line clamp (A01 Pliant wave riser, 'Clamp').
+
+    Mass, inertia, centre of mass, stack base, initial position and attitude,
+    and each cylinder with its drag areas and normal/axial coefficients, as
+    the example gives them (te and te.m2 converted to kg and kg.m2). The
+    buoy volume follows from the cylinders; it is not a field of the example.
+    """
+    cylinders = []
+    for cyl in buoy["Cylinders"]:
+        if cyl.get("InertiaForceCoefficient", [None, None]) != [None, None]:
+            raise ValueError("extract_row reads spar cylinders with default inertia "
+                             "coefficients only")
+        cylinders.append({
+            "outer_diameter_m": float(cyl["CylinderOuterDiameter"]),
+            "inner_diameter_m": float(cyl["CylinderInnerDiameter"]),
+            "length_m": float(cyl["CylinderLength"]),
+            "drag_area_m2": [float(v) for v in cyl["DragArea"]],
+            "drag_coefficient": [float(v) for v in cyl["DragForceCoefficient"]],
+            "added_mass_coefficient": [float(v) for v in cyl["AddedMassForceCoefficient"]],
+        })
+    return {
+        "buoy": buoy["Name"],
+        "buoy_type": "spar",
+        "mass_kg": float(buoy["Mass"]) * 1000.0,
+        "moments_of_inertia_kg_m2": [float(v) * 1000.0 for v in buoy["MomentsOfInertia"]],
+        "centre_of_mass_m": [float(v) for v in buoy["CentreOfMass"]],
+        "stack_base_centre_m": [float(v) for v in buoy["StackBaseCentre"]],
+        "initial_position_m": [float(v) for v in buoy["InitialPosition"]],
+        "initial_attitude_deg": [float(v) for v in buoy["InitialAttitude"]],
+        "cylinders": cylinders,
+    }
+
+
+def _tether_line(lines: list[dict[str, Any]], types: list[dict[str, Any]], buoy: str, *,
+                 exclude: set[str]) -> dict[str, Any]:
+    """The one line from a seabed anchor (End A) to the clamp buoy (End B)."""
+    found = [item for item in lines if item["Name"] not in exclude
+             and any(c[0] == buoy for c in item[_CONNECTION])]
+    if len(found) != 1:
+        raise ValueError(f"extract_row needs one tether line on buoy {buoy!r}")
+    (tether,) = found
+    end_a, end_b = tether[_CONNECTION]
+    if end_a[0] != "Anchored" or end_b[0] != buoy:
+        raise ValueError("extract_row reads a tether line from Anchored (End A) "
+                         "to the clamp buoy (End B) only")
+    sections = tether[_SECTIONS]
+    if len(sections) != 1:
+        raise ValueError("extract_row reads a tether line of one section only")
+    ((type_name, length, _segment),) = sections
+    lt = _named(types, type_name)
+    if isinstance(lt["Cd"][0], str):
+        raise ValueError("extract_row reads a tether line type with a numeric Cd only")
+    return {
+        "line_name": tether["Name"],
+        "line_type": {
+            "name": type_name,
+            "outer_diameter_m": float(lt["OD"]),
+            "mass_per_length_kg_m": float(lt["MassPerUnitLength"]) * 1000.0,
+            "axial_stiffness_n": float(lt["EA"]) * 1000.0,
+            "bending_stiffness_nm2": float(lt["EI"][0]) * 1000.0,
+            "normal_drag_coefficient": float(lt["Cd"][0]),
+            "normal_added_mass_coefficient": float(lt["Ca"][0]),
+        },
+        "length_m": float(length),
+        "end_a": {"position_m": [float(v) for v in end_a[1:4]]},
+        "end_b": {"buoy": buoy, "position_on_buoy_m": [float(v) for v in end_b[1:4]]},
+    }
 
 
 def _lower_line_tether(source_dir: Path, lower: dict[str, Any]) -> dict[str, Any] | None:
@@ -471,8 +551,10 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                                     if "mid_water_arch" in row else {}),
                                  **({"tether": json.loads(json.dumps(row["tether"]))}
                                     if "tether" in row else {}),
-                                 **({"arch_buoy": json.loads(json.dumps(row["arch_buoy"])),
-                                     "lower_line": {
+                                 **{key: json.loads(json.dumps(row[key]))
+                                    for key in ("arch_buoy", "clamp_buoy", "tether_line")
+                                    if key in row},
+                                 **({"lower_line": {
                                          **json.loads(json.dumps(row["lower_line"])),
                                          "total_length_m": sum(
                                              s["length_m"] for s in row["lower_line"]["sections"])}}
@@ -509,6 +591,9 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     if "arch_buoy" in geometry:
         raise ValueError("the bridge does not build a two-line riser on a mid-water arch "
                          "(6D buoy, upper and lower lines, bridles and tethers): not established")
+    if "clamp_buoy" in geometry:
+        raise ValueError("the bridge does not build a two-line riser on a 6D spar buoy "
+                         "clamp with a tether line: not established")
     if "mid_water_arch" in geometry:
         raise ValueError("the bridge does not build a mid-water arch (6D buoy, clamp "
                          "constraint, bridles and tethers): not established")
