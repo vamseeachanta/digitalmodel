@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -130,3 +131,119 @@ def test_misrounded_hand_step_fails_the_step_check():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     with pytest.raises(AssertionError):
         hand_steps(page.replace("= 0.91065.", "= 0.91064."))
+
+
+def _f3_paragraph():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    text = "".join(builder().sections(data))
+    start = text.index("<p>F3 (open).")
+    return text[start:text.index("</p>", start)]
+
+
+def test_f3_quotes_match_the_documentation_in_source():
+    """Every “quoted” documentation text in the F3 paragraph is in the source today."""
+    import re
+
+    sources = "".join(
+        (ROOT / "src/digitalmodel/structural/structural_analysis" / name).read_text(encoding="utf-8")
+        for name in ("buckling.py", "cli.py", "README.md")
+    )
+    quotes = re.findall(r"“([^”]+)”", _f3_paragraph())
+    assert quotes, "F3 paragraph quotes no documentation text"
+    for quote in quotes:
+        assert quote in sources, quote
+
+
+def test_f3_claims_match_the_plate_check():
+    """F3: sigma_y does not move the utilization or passes; it is listed as not evaluated."""
+    from digitalmodel.structural.structural_analysis.buckling import PlateBucklingAnalyzer
+    from digitalmodel.structural.structural_analysis.models import STEEL_S355, PlateGeometry
+
+    analyzer = PlateBucklingAnalyzer(STEEL_S355)
+    plate = PlateGeometry(2400.0, 800.0, 12.0)
+    base = analyzer.check_plate_buckling(plate, 100.0, 0.0, 30.0, 1.15)
+    for sigma_y in (150.0, -50.0, np.int32(150), np.float32(150.0)):
+        res = analyzer.check_plate_buckling(plate, 100.0, sigma_y, 30.0, 1.15)
+        assert res.utilization == base.utilization
+        assert tuple(res.not_evaluated) == ("sigma_y",)
+        # The Python result still passes on sigma_x and tau alone (#6739).
+        assert res.passes is True and res.passes == base.passes
+    assert tuple(base.not_evaluated) == ()
+    paragraph = _f3_paragraph()
+    assert "rather than as a pass" not in paragraph
+    assert "Only the CLI reports" in paragraph and "<code>passes</code>" in paragraph
+    assert "sigma_y_carried_by_girder=True" in paragraph and "ValueError" in paragraph
+    assert f"{base.utilization:.6f}" in paragraph
+    assert "not_evaluated" in paragraph and "NOT ESTABLISHED" in paragraph
+    assert "disagree" not in paragraph
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), 0, -1, 6739.0, float("nan"), None, "", "<script>"])
+def test_issue_link_refuses_non_issue_numbers(bad):
+    with pytest.raises(ValueError):
+        builder().kit_issue(bad)
+
+
+def test_issue_link_accepts_numpy_integers():
+    assert builder().kit_issue(np.int32(6739)) == (
+        '<a href="https://github.com/vamseeachanta/digitalmodel/issues/6739">#6739</a>'
+    )
+
+
+def test_f3_panel_without_girder_flag_refuses_sigma_y():
+    """F3 says check_panel refuses a nonzero sigma_y without the girder flag."""
+    from digitalmodel.structural.structural_analysis.models import STEEL_S355
+    from digitalmodel.structural.structural_analysis.panel_buckling import (
+        StiffenedPanelBucklingAnalyzer,
+        StiffenedPanelGeometry,
+        StiffenerGeometry,
+    )
+
+    stiffener = StiffenerGeometry(web_height=200.0, web_thickness=10.0,
+                                  flange_width=0.0, flange_thickness=0.0,
+                                  spacing=800.0, section_type="flatbar")
+    panel = StiffenedPanelGeometry(plate_length=2400.0, plate_thickness=12.0,
+                                   stiffener=stiffener)
+    analyzer = StiffenedPanelBucklingAnalyzer(STEEL_S355)
+    for sigma_y in (50.0, np.int32(50)):
+        with pytest.raises(ValueError):
+            analyzer.check_panel(panel, sigma_x=100.0, sigma_y=sigma_y, tau=30.0)
+    res = analyzer.check_panel(panel, sigma_x=100.0, sigma_y=50.0, tau=30.0,
+                               sigma_y_carried_by_girder=True)
+    assert "sigma_y" in tuple(res.not_evaluated)
+
+
+def test_f3_grillage_passes_depends_on_sigma_y():
+    """F3: sigma_y enters the grillage transverse-frame mode, so passes can flip."""
+    from digitalmodel.structural.structural_analysis.grillage_buckling import (
+        GrillageBucklingAnalyzer,
+        GrillageGeometry,
+    )
+    from digitalmodel.structural.structural_analysis.models import STEEL_S355
+    from digitalmodel.structural.structural_analysis.panel_buckling import StiffenerGeometry
+
+    longitudinal = StiffenerGeometry(web_height=250.0, web_thickness=12.0,
+                                     flange_width=100.0, flange_thickness=15.0,
+                                     spacing=800.0, section_type="tee")
+    transverse = StiffenerGeometry(web_height=150.0, web_thickness=8.0,
+                                   flange_width=0.0, flange_thickness=0.0,
+                                   spacing=2400.0, section_type="flatbar")
+    grillage = GrillageGeometry(7200.0, 4800.0, 12.0, longitudinal, transverse)
+    analyzer = GrillageBucklingAnalyzer(STEEL_S355)
+    base = analyzer.check_grillage(grillage, 60.0, sigma_y=0.0, tau=10.0)
+    assert base.passes is True and tuple(base.not_evaluated) == ()
+    for sigma_y in (50.0, np.int32(50)):
+        res = analyzer.check_grillage(grillage, 60.0, sigma_y=sigma_y, tau=10.0)
+        assert res.passes is False
+        assert tuple(res.not_evaluated) == ("sigma_y",)
+        # The plate-field mode still ignores sigma_y.
+        assert res.plate_utilization == base.plate_utilization
+    with pytest.raises(ValueError):
+        analyzer.check_grillage(grillage, 60.0, sigma_y=float("nan"), tau=10.0)
+    paragraph = _f3_paragraph()
+    assert "transverse-frame mode" in paragraph and "stiffener-tripping mode" in paragraph
+    assert "assess_panel_uniform_loss" in paragraph
+    # The grillage and panel passes are not described as sigma_x and tau alone.
+    for sentence in paragraph.split("; "):
+        if "from σ_x and τ alone" in sentence:
+            assert "grillage" not in sentence and "panel" not in sentence, sentence

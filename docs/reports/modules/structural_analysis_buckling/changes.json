@@ -3,5 +3,10 @@
     "change": "Initial module report for #3311: API inventory, a synthetic S355 stress point, plate, column, tension member and combined check worked by hand, fixes F1 (unknown EC3 curve refused) and F2 (hogging moment no longer reduces utilization), open F3 and F4.",
     "date": "2026-12-22",
     "revision": "A"
+  },
+  {
+    "change": "Open findings F3 and F4 filed as issues #6739 and #6740. F3 records that a nonzero σ_y is reported as not evaluated (#6815, carried into metal-loss, panel and grillage by #6885, #6923 and #6943) while the utilization still ignores it. Section 10 states which clause numbers and coefficients were checked and against what; the DNV-RP-C201 (October 2010) edition and γ_M = 1.15 are checked against the DNV PDF; the EN 1993-1-1 clause numbers remain assumed. No computed value changed.",
+    "date": "2026-12-24",
+    "revision": "B"
   }
 ]

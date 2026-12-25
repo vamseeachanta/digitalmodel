@@ -1,13 +1,13 @@
 {
   "artifacts": {
-    "README.md": "05113087a65acc33cbe77e836babdaf16481f32dbfade1b6729306cc6e23ebed",
-    "changes.json": "71d12cde78d936c516d6fbdc587d25f171c7ff883d31d6a2676defb2d9089305",
-    "index.html": "642d87f8ee9e591eb206577805a92da43b757dba24bb28655255f81a4c87c161",
+    "README.md": "27db6796e34eaec3837ae4b923855e61854818698c16103b93fd4b3dd9fe286f",
+    "changes.json": "6302f893cc91cc6746e35225ad1e9d3c420f8123ce92f456cefef644e5a5aafb",
+    "index.html": "ec048b6e7ae563aee86695d9cd061c66a820ca016c7e17b5647535ba4aacefc2",
     "results.json": "b52156e6c67fa1f5588081dd54fd51367f672a82f2cf08ace7da75c51aee24ef"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_structural_analysis_buckling_module_report.py",
-  "generator_sha256": "b51830040a776710fa9db10d116420b8a58ffb2382138d5c35397ac0595eafba",
+  "generator_sha256": "eace7777504cf12b72d9a39339f02a1ef576641877a601d66561a9ea8b074152",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
@@ -22,7 +22,7 @@
     "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
     "src/digitalmodel/structural/structural_analysis/models.py": "dfa3fa77d66a7e5bc6cbb0f560245cfc432a17b22458ce03413f79ebb4cae1c4",
     "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "cad9d53af1e983598fe4af8fde55819f1167a8b7829c11b100c8ce9d789b5fbb",
-    "tests/reporting/test_structural_analysis_buckling_module_report.py": "0adf73a83d1da470ee1678d921c67092e87606b595cc0d0f8e76a9171cf6b36b",
+    "tests/reporting/test_structural_analysis_buckling_module_report.py": "272c0f04e477a8c8bd7137722519d464c9c89688fe21165f9ac779419da4a876",
     "tests/structural/structural_analysis/test_review_fixes_3311.py": "fd2d08bcf9094f37d47dabc8cc9fc1d984eb87c696ff206408c7993e4514e37a"
   }
 }

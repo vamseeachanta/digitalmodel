@@ -4,7 +4,7 @@
 `src/digitalmodel/structural/structural_analysis` (the `structural/analysis`
 wall-thickness report is in `../structural_analysis/`), works a synthetic S355
 plate, column and member against hand calculations and records fixes F1 and F2
-and open findings F3 and F4. Clause conformance is `NOT_EVALUATED`.
+and open findings F3 (#6739) and F4 (#6740). Clause conformance is `NOT_EVALUATED`.
 
 ## Rebuild
 
