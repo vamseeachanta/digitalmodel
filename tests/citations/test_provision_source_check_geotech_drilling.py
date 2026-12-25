@@ -6,7 +6,8 @@ the rows, recompute every arithmetic ``checks`` entry, require two sources for
 a confirmed row and an issue for a disagreement, and keep sharing-site copies
 out of the sources.
 
-Metadata and arithmetic only; no runtime value of the package is asserted.
+Metadata and arithmetic only; no runtime value of the package is asserted. Rows
+with ``resolved`` are checked against the current source and register text.
 """
 
 from __future__ import annotations
@@ -271,6 +272,35 @@ def test_api5c3_edition_row_is_internal_not_issue(rows):
     row = rows["well.tubulars.api5c3_edition"]
     assert row["verdict"] == "assumed"
     assert "#6184" in row["finding"]
+
+
+def test_rows_fixed_by_6471_say_resolved_and_match_the_code(rows):
+    # #6471 (fix for #6184) relabelled design_envelope.py and the register after
+    # the 23 Dec observation; the verdicts stay dated, the rows say what the code
+    # says now, and the code text still says it.
+    for rid in ("well.tubulars.iso10400_label", "well.tubulars.api5c3_edition"):
+        resolved = rows[rid].get("resolved")
+        assert isinstance(resolved, str) and "#6471" in resolved, rid
+    assert "ISO/TR 10400:2007" in rows["well.tubulars.iso10400_label"]["resolved"]
+    envelope = (REPO / "src" / "digitalmodel" / "well" / "tubulars" / "design_envelope.py").read_text(
+        encoding="utf-8")
+    assert 'CODE_REFERENCE = "API TR 5C3 / ISO/TR 10400:2007"' in envelope
+    assert "ISO 10400:2011" not in envelope
+
+    row = rows["well.tubulars.api5c3_edition"]
+    assert "Bulletin 5C3 1994" in row["finding"]
+    assert "keeps the reconciliation" not in row["finding"]
+    register = (REPO / "docs" / "domains" / "codes-register.md").read_text(encoding="utf-8")
+    line = next(l for l in register.splitlines() if l.startswith("| API Bulletin 5C3 |"))
+    assert "6th edition (1994)" in line and "well/tubulars/casing.py" in line
+    tr_line = next(l for l in register.splitlines() if l.startswith("| API 5C3 / API TR 5C3 |"))
+    assert "casing.py" not in tr_line
+
+
+def test_mudmat_row_does_not_call_merged_pr_open(rows):
+    finding = rows["geotech.mudmat.brinch_hansen"]["finding"]
+    assert "Open PRs #6073" not in finding
+    assert "#6073" in finding and "arctan(D/B)" in finding
 
 
 # -- regressions: mutations that passed before -------------------------------------

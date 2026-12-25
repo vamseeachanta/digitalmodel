@@ -34,6 +34,8 @@
 #              between two places in this repository, with no public source
 #              taking either side, is not an issue row: it stays assumed and
 #              the finding names the issue that reconciles it
+# resolved (optional): what the code says now, where a fix merged after the
+#   observation date; the verdict stays as observed on that date
 #   assumed    could not be confirmed from two public sources; ``tried`` says
 #              what was searched or fetched and why it failed. A finding may
 #              still record a part that was confirmed (for example the value
@@ -352,7 +354,7 @@ provisions:
     file: src/digitalmodel/geotechnical/mudmat.py
     provision: "DNV-RP-C212 / Brinch Hansen (1970), no edition: Nc = 2 + pi, Nq = e^(pi tan phi) tan^2(45 + phi/2), Ngamma = 1.5 (Nq - 1) tan phi, sc = 1 + 0.2 B/L, dc = 1 + 0.4 k, drained iq and igamma exponent 5"
     verdict: assumed
-    finding: "The Ngamma form is attributed to Brinch Hansen by a Taylor & Francis chapter (search result); the 1970 DGI Bulletin 28 exists (TRID record). The shape, depth and inclination factors were found only on sharing sites (skipped). DNV-RP-C212 editions: DNVGL 2017-08 (inactive), 2019-09 amended 2021-09, and 2026-09 current (DNV page); the module names none, and mudmat-sizing.html says the examples were not compared. Open PRs #6073 and #6109 change mudmat.py."
+    finding: "The Ngamma form is attributed to Brinch Hansen by a Taylor & Francis chapter (search result); the 1970 DGI Bulletin 28 exists (TRID record). The shape, depth and inclination factors were found only on sharing sites (skipped). DNV-RP-C212 editions: DNVGL 2017-08 (inactive), 2019-09 amended 2021-09, and 2026-09 current (DNV page); the module names none, and mudmat-sizing.html says the examples were not compared. #6073 (merged 24 Dec 2026) changed mudmat.py after this observation: k = D/B for D/B <= 1 and k = arctan(D/B) above, so dc = 1 + 0.4 k still holds; open PR #6109 adds input refusals."
     checks:
       - {what: "Nc at phi = 0, 2 + pi", expr: "2+3.141592653589793", value: "5.14"}
       - {what: "Nq at phi = 30 deg", expr: "2.718281828459045**(3.141592653589793*0.5773502691896258)*3.0", value: "18.40"}
@@ -552,7 +554,8 @@ provisions:
     file: src/digitalmodel/well/tubulars/api_5c3_collapse.py
     provision: "'API Bulletin 5C3, 6th edition (1994)' in the module; 'API 5C3 / API TR 5C3 2018' and 'API 5CT 2018' in docs/domains/codes-register.md for casing.py"
     verdict: assumed
-    finding: "A discrepancy inside the repository, not a contradiction by a public source. The register names TR 5C3 2018 for casing.py; api_5c3_collapse.py says Bulletin 5C3 6th edition (1994) and imports its factor helpers (_collapse_constants, _ELASTIC_K) from casing.py, so both labels describe one shared calculation. Both editions exist (Bulletin 5C3 6th edition, 1 October 1994, OGJ reference 1; TR 5C3 7th edition, June 2018, API catalogue p. 13); neither source says which edition the shared calculation implements. Issue #6184 keeps the reconciliation."
+    finding: "A discrepancy inside the repository, not a contradiction by a public source. The register names TR 5C3 2018 for casing.py; api_5c3_collapse.py says Bulletin 5C3 6th edition (1994) and imports its factor helpers (_collapse_constants, _ELASTIC_K) from casing.py, so both labels describe one shared calculation. Both editions exist (Bulletin 5C3 6th edition, 1 October 1994, OGJ reference 1; TR 5C3 7th edition, June 2018, API catalogue p. 13); neither source says which edition the shared calculation implements. Issue #6184 held the reconciliation; since #6471 the register labels casing.py and api_5c3_collapse.py with Bulletin 5C3 1994 and names TR 5C3 2018 only for asset_integrity/custom/PipeCapacity.py."
+    resolved: "register now Bulletin 5C3 1994 for casing.py (fix for #6184 in #6471, 24 Dec 2026)"
     sources: [*ogj_1995, *api_catalog_2024]
     tried: "public sources for which edition's factor tables casing.py reproduces; the TR 5C3 and Bulletin 5C3 texts are licensed"
   - id: well.tubulars.iso10400_label
@@ -561,6 +564,7 @@ provisions:
     verdict: issue
     issue: "#6184"
     finding: "ISO publishes ISO/TR 10400:2007, edition 1; 2011 is CEN ISO/TR 10400:2011, listed as identical. No ISO 10400:2011 was found."
+    resolved: "code now 'API TR 5C3 / ISO/TR 10400:2007' (fix for #6184 in #6471, 24 Dec 2026)"
     sources:
       - {title: "ISO/TR 10400:2007 catalogue entry", publisher: ISO, year: 2007, url: "https://www.iso.org/standard/44107.html", kind: standards-body, seen: search}
       - {title: "ISO/TR 10400:2007 (identical to CEN ISO/TR 10400:2011)", publisher: "NSAI", url: "https://shop.standards.ie/en-ie/standards/iso-tr-10400-2007-593760_saig_iso_iso_1360101", kind: standards-body, seen: search}
