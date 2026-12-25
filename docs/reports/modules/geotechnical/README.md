@@ -14,8 +14,9 @@ for plain tuples, and returned inf for overflowing inputs; the CPT readers
 accepted a boolean cell and a boolean area ratio, raised TypeError for a text
 cell and OverflowError for a huge integer; an infinite u2 gave a wrong
 message; `sand_state` evaluated Dr for a NaN Ic) and eleven open findings.
-Revision G works `undrained_strength` and `sand_state`. The other geotechnical
-modules, the drainage screen and `to_database_rows` are not worked yet.
+Revision G works `undrained_strength` and `sand_state`. Revision H works the
+drainage screen and `to_database_rows`. The other geotechnical modules are not
+worked yet.
 
 Rebuild from the repository root:
 
