@@ -1,0 +1,1 @@
+- Add the SCR (#7289), steel lazy-wave riser (#7290) and drilling-riser stack-up (#7293) catalogues to the riser input-database register.
