@@ -1,0 +1,1 @@
+- The riser input-database register counts `data/scr_touchdown_soil` and reads record schemas that use `oneOf` (part of #7289).
