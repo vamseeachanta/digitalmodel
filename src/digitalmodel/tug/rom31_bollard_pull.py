@@ -12,7 +12,8 @@ coefficient by propeller system, printed as a range for two power bands that
 are usual in harbour work, 500-2000 CV and 2000-4000 CV (``KPF_TABLE``).
 Outside 500 to 4000 CV the section gives no K_PF, so the result is not
 established. At exactly 2000 CV both bands apply; the 500-2000 CV row is used
-and the other row is named in the gaps.
+and the other row is named in the gaps. A power within 1e-9 relative of 500,
+2000 or 4000 CV counts as on that edge (``common.limits.within_limit``).
 
 1 CV (metric horsepower) = 75 kgf m/s = 75 x 9.80665 W = 735.49875 W.
 
@@ -33,6 +34,9 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import positive
+from digitalmodel.tug._inputs import _checked
 from digitalmodel.tug.constants import BP_FACTOR_T_PER_KW, Propulsion
 
 REFERENCE = "Puertos del Estado ROM 3.1-99 (Spanish edition): 5.4.4, p. 159"
@@ -70,11 +74,10 @@ TOOLKIT_PROPULSION = {
 
 
 def _power_kw(value) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"brake_power_kw must be a number, got {value!r}")
-    v = float(value)
-    if not math.isfinite(v) or v <= 0:
-        raise ValueError(f"brake_power_kw must be positive and finite, got {value!r}")
+    """Finite and positive: a Python or NumPy integer or float, also in a 0-d array."""
+    v = _checked(positive, "brake_power_kw", value)
+    if not math.isfinite(v * 1000.0 / W_PER_CV):
+        raise ValueError(f"brake power in CV is not finite: the inputs overflow a float, got {value!r}")
     return v
 
 
@@ -106,12 +109,12 @@ def bollard_pull_from_brake_power(*, brake_power_kw: float, propeller: str) -> d
         "references": [REFERENCE],
         "gaps": [],
     }
-    if 500.0 <= cv <= 2000.0:
+    if within_limit(500.0, cv) and within_limit(cv, 2000.0):
         band = "500-2000"
-        if cv == 2000.0:
+        if within_limit(2000.0, cv):
             out["gaps"].append("2000 CV is the edge of both bands: the 500-2000 CV row is used; "
                                f"the 2000-4000 CV row gives K_PF {KPF_TABLE[propeller]['2000-4000']}")
-    elif 2000.0 < cv <= 4000.0:
+    elif within_limit(2000.0, cv) and within_limit(cv, 4000.0):
         band = "2000-4000"
     else:
         out.update(band_cv=None, k_pf=None, k_pf_t_per_kw=None, bollard_pull_t=None,
@@ -143,7 +146,7 @@ def bollard_pull_from_brake_power(*, brake_power_kw: float, propeller: str) -> d
             "factor_t_per_kw": factor,
             "bollard_pull_t": t,
             "ratio_to_rom_mid": t / bp["mid"],
-            "within_rom_range": bp["min"] <= t <= bp["max"],
+            "within_rom_range": within_limit(bp["min"], t) and within_limit(t, bp["max"]),
             "basis": "typical industry value, no cited source (tug.constants)",
         }
     out["gaps"].append("pull at speed (figure 5.5 curves) and push or pull in directions "
