@@ -8,13 +8,17 @@ cannot find it and check_reviewed_revision fails there. The revision must be an
 ancestor of main's tip, not of HEAD: on a pull request HEAD is the merge ref, and
 every branch commit of that PR is an ancestor of it, so a HEAD test passes the
 fault. Main's tip is ``refs/remotes/origin/main``, which the PR gate's history
-step fetches; without that ref (a plain clone of main) HEAD is used.
+step fetches; when that ref is absent (a checkout with no origin remote) HEAD is
+used. A local clone should fetch main first: a stale origin/main can make the
+test skip or fail there.
 
 Limit, by design: when a change binds source bytes that main does not hold yet,
 no main commit can hold them before the merge, so the test skips on that pull
-request and detects the fault only after the merge, in the nightly full run of
-main (fetch-depth 0). A change that binds bytes main already holds is checked
-before the merge.
+request and detects the fault after the merge: in the "Main after merge" run
+(main-after-merge.yml), which reruns the merge commit's fast-gate selection on
+every push to main and fetches main's history for it, and in the nightly Full
+Matrix Sweep (full-matrix-sweep.yml). A change that binds bytes main already
+holds is checked before the merge.
 
 The test calls check_reviewed_revision, so fast_gate.needs_history fetches the
 history for its shard. Kept out of the report test because that file is a bound
@@ -41,7 +45,7 @@ def builder():
 
 
 def main_ref(kit):
-    """Main's tip: origin/main when this checkout has it, else HEAD (a clone of main)."""
+    """Main's tip: origin/main when this checkout has it, else HEAD."""
     return MAIN if kit._git("rev-parse", "--verify", "--quiet", MAIN).returncode == 0 else "HEAD"
 
 
@@ -78,7 +82,7 @@ def test_reviewed_revision_is_an_ancestor_of_main():
     ref = main_ref(kit)
     if not holds_bound_bytes(kit, ref, manifest):
         pytest.skip(f"this change binds source bytes {ref} does not hold yet; "
-                    "ancestry is checked after the merge, in the nightly full run of main")
+                    "ancestry is checked after the merge, in the Main after merge run")
     check_revision_on_main(kit, manifest, ref)
     kit.check_reviewed_revision(module.SPEC, manifest)
 
