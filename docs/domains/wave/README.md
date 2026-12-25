@@ -206,7 +206,7 @@ dimensionless form (`F_D' = F_D / (rho (H/T)² h / 2)`,
 | Case 7-B (h/L0 0.2, H/L0 0.06247), `L/L0` | 0.931 | 0.931 | 0.0 % |
 | Case 7-B, `F_D'` / `M_D'` at the crest | 8.601 / 6.988 | 8.598 / 6.986 | -0.03 % / -0.03 % |
 | Case 7-B, `F_I'` / `M_I'`, total acceleration Du/Dt, θ = 10° to 140° | e.g. 13.607 / 7.879 at 75° | 13.607 / 7.880 | within 0.1 % |
-| Case 7-B, Du/Dt continuous peaks (`F_I'` at 67.25°, `M_I'` at 56.25°) over Dean's largest tabulated values (75°, 50°) | 13.607 / 8.352 | 13.737 / 8.428 | +1.0 % / +0.9 % |
+| Case 7-B, Du/Dt continuous peaks (`F_I'` at 67.3°, `M_I'` at 56.2°) over Dean's largest tabulated values (75°, 50°) | 13.607 / 8.352 | 13.737 / 8.428 | +1.0 % / +0.9 % |
 | Case 7-B, table inertia maxima (local du/dt) over Du/Dt continuous peaks | 13.737 / 8.428 (module, Du/Dt) | 14.258 / 8.830 | +3.8 % / +4.8 % |
 | Example 1 (H 31.78 ft, T 20 s, h 41 ft, breaking) | 242.39 (`F_D'`) | no convergence | not tabulated |
 
@@ -231,7 +231,7 @@ Table: wave lookup table and generator against Dean (1974), dimensionless.
   19 to 30 do not converge either: most raise, and the few that return a value
   (which orders depends on the NumPy build and platform) carry the module's
   `StreamFunctionOrderWarning` "not converged". Those values (`F_D'` about
-  386 to 426, `F_I'` 451 to 742) change with the order and do not approach
+  386 to 430, `F_I'` 451 to 742) change with the order and do not approach
   Dean's 242.39 and 113.47, so that wave is outside the table.
 
 See [combined environmental loads](../environmental-loads/combined-loads.md) for unit flow profiles and the seven wind-wave-current combinations.

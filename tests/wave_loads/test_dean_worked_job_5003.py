@@ -6,7 +6,9 @@ Special Report No. 1, November 1974 (public domain; Vol. I and Vol. II on
 archive.org, ids ``evaluationdevelo01dean`` and ``evaluationdevelo02dean``).
 Dean's examples use L0 = 5.12 T^2 ft (Vol. I, p. 58 and 90), i.e. g = 32.17 ft/s^2
 = 9.8054 m/s^2; the module uses 9.80665 m/s^2 (0.013 % apart). The checks are
-dimensionless and the cases are set by h/L0, so g cancels.
+dimensionless. Case 7-B is set by h/L0, so g cancels there; Example 7-a is
+built from feet and seconds, so g enters at the 0.013 % level and moves no
+checked value.
 
 Dimensionless values (Dean Vol. I, Tables D and E; ``lookup.dean_scales``):
     F_D' = F_D / (rho Cd D (H/T)^2 h / 2)      M_D' = M_D / (rho Cd D (H/T)^2 h^2 / 2)
