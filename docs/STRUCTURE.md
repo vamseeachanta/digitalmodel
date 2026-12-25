@@ -172,6 +172,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/pile_axial_capacity/`](../data/pile_axial_capacity/) | Catalogs pile axial capacity method parameters with their schema and sources. | — | — |
 | [`data/mooring_chain/`](../data/mooring_chain/) | Catalogs mooring chain property coefficients with their schema and sources. | — | — |
 | [`data/pipelay_installation/`](../data/pipelay_installation/) | Catalogs S-lay pipelay analysis inputs from public examples with their units, schema and sources. | — | Keep each value equal to its cited example file; mark unpublished values as not established. |
+| [`data/umbilicals/`](../data/umbilicals/) | Catalogs umbilical line types and configurations from public examples with their units, schema and sources. | — | Keep each value equal to its cited example file; mark unpublished values as not established. |
 | [`data/riser_buoyancy/`](../data/riser_buoyancy/) | Catalogs riser buoyancy records with their schema and sources. | — | — |
 | [`data/riser_capability/`](../data/riser_capability/) | Defines riser types used for capability screening. | — | — |
 | [`data/riser_coatings/`](../data/riser_coatings/) | Catalogs riser coatings, insulation and VIV suppression with their schema and sources. | — | — |
