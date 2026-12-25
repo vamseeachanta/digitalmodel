@@ -45,6 +45,9 @@
 #   software-vendor (weak), practitioner (weak). A confirmed row needs one
 #   source of a listed kind that is not weak; a missing or unlisted kind is
 #   refused, as is a url or publisher that is not nonblank text.
+#   Publishers are compared ignoring case and repeated blanks, urls ignoring
+#   surrounding blanks and a trailing slash; one body under a former name is
+#   written with one publisher string.
 # supports (per source, rows with ``value_sources`` only): the values the
 #   source was read to give; each url cited for a value must list it.
 # seen: opened (the page or PDF was read) or search (search-result text only)
@@ -189,7 +192,7 @@ common_sources:
     seen: opened
   havtil_2021: &havtil_2021
     title: "Regelverksendringer 2021 til fastsettelse (regulation changes 2021)"
-    publisher: "Havindustritilsynet (Norwegian Ocean Industry Authority)"
+    publisher: "Havindustritilsynet (Norwegian Ocean Industry Authority; formerly Petroleumstilsynet)"
     year: 2021
     url: "https://www.havtil.no/contentassets/6622e9417ff1448995c0acbb7109d2c8/regelverksendringer-2021-til-fastsettelse.pdf"
     locator: "p. 2, list of NORSOK standards: D-010 Edition 5, January 2021"
@@ -197,7 +200,7 @@ common_sources:
     seen: opened
   havtil_veiledning_2019: &havtil_veiledning_2019
     title: "Veiledning til aktivitetsforskriften (guidance to the Activities Regulations), last updated 25 January 2019"
-    publisher: "Petroleumstilsynet (now Havindustritilsynet)"
+    publisher: "Havindustritilsynet (Norwegian Ocean Industry Authority; formerly Petroleumstilsynet)"
     year: 2019
     url: "https://www.havtil.no/contentassets/810559624bcc442692712f244da54365/aktivitetsforskriften_veiledning_n.pdf"
     locator: "p. 43, list of standards: NORSOK D-010 Edition 4, June 2013"

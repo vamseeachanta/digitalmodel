@@ -152,6 +152,16 @@ def check_problems(row) -> list[str]:
     return problems
 
 
+def _pub(source) -> str:
+    """Publisher key: blanks and case do not make a second publisher."""
+    return " ".join(source["publisher"].split()).casefold()
+
+
+def _url(value: str) -> str:
+    """URL key: surrounding blanks and a trailing slash do not make a second citation."""
+    return value.strip().rstrip("/")
+
+
 def _text(value) -> bool:
     """True for a str with something other than blanks (refuses NaN, None, numbers)."""
     return isinstance(value, str) and bool(value.strip())
@@ -176,18 +186,18 @@ def confirmed_source_problems(row) -> list[str]:
             problems.append(f"{rid}: unknown source kind {kind!r} for {s.get('url')!r}")
     if problems:
         return problems
-    urls = [s["url"] for s in sources]
+    urls = [_url(s["url"]) for s in sources]
     if len(set(urls)) != len(urls):
         problems.append(f"{rid}: duplicate citation")
-    if len({s["publisher"] for s in sources}) < 2:
+    if len({_pub(s) for s in sources}) < 2:
         problems.append(f"{rid}: fewer than two publishers")
     if not any(s["kind"] in STRONG_KINDS for s in sources):
         problems.append(f"{rid}: every source is weak")
     if not any(s.get("seen") == "opened" for s in sources):
         problems.append(f"{rid}: no source opened")
-    by_url = {s["url"]: s for s in sources}
+    by_url = {_url(s["url"]): s for s in sources}
     for entry in row.get("value_sources", []):
-        cited = entry.get("urls") or []
+        cited = [_url(u) for u in entry.get("urls") or []]
         missing = [u for u in cited if u not in by_url]
         if missing:
             problems.append(f"{rid} {entry.get('value')}: urls not in sources: {missing}")
@@ -195,7 +205,7 @@ def confirmed_source_problems(row) -> list[str]:
         unsupported = [u for u in cited if entry.get("value") not in (by_url[u].get("supports") or [])]
         if unsupported:
             problems.append(f"{rid} {entry.get('value')}: source does not support this value: {unsupported}")
-        if len(set(cited)) < 2 or len({by_url[u]["publisher"] for u in cited}) < 2:
+        if len(set(cited)) < 2 or len({_pub(by_url[u]) for u in cited}) < 2:
             problems.append(f"{rid} {entry.get('value')}: needs two publishers")
     return problems
 
@@ -451,6 +461,23 @@ def test_d010_2013_row_cites_an_edition_4_source(rows):
     assert any("aktivitetsforskriften_veiledning" in u for u in urls)
     assert any("regelverksendringer-2021" in s["url"] for s in rows["well.kick.norsok_d010_rev5"]["sources"])
     assert confirmed_source_problems(row) == []
+
+
+def test_one_regulator_under_two_names_is_one_publisher(rows):
+    # Round 3 note: without Standard Norge the D-010 2013 row has only the
+    # regulator (Petroleumstilsynet, since renamed Havindustritilsynet).
+    row = copy.deepcopy(rows["well.barriers.norsok_d010_rev4"])
+    row["sources"] = [s for s in row["sources"] if s["publisher"] != "Standard Norge"]
+    assert len(row["sources"]) == 2
+    assert any("publishers" in p for p in confirmed_source_problems(row))
+
+
+@pytest.mark.parametrize("pub_b, url_b", [("p ", "u2"), ("P", "u2"), ("q", "u/"), ("q", " u ")])
+def test_publisher_and_url_compare_after_normalising(pub_b, url_b):
+    row = {"id": "x", "sources": [
+        {"url": "u", "publisher": "p", "kind": "publisher", "seen": "opened"},
+        {"url": url_b, "publisher": pub_b, "kind": "publisher", "seen": "opened"}]}
+    assert confirmed_source_problems(row)
 
 
 def test_swapped_value_url_fails_confirmed_row(rows):
