@@ -1,1 +1,1 @@
-- fix(orcawave): geometry validator reports mesh orientation (outward, inward, inconsistent or undetermined) beside the absolute volume, and refuses boolean, complex and masked vertex values and boolean face indices (#2738, S084).
+- fix(orcawave): geometry validator reports mesh orientation per closed shell (outward, inward, mixed, inconsistent or undetermined, with a rounding-aware zero-volume test) beside the absolute volume, and refuses boolean, complex, masked and time vertex values and boolean or timedelta face indices (#2738, S084).
