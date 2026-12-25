@@ -1,0 +1,1 @@
+- Case-spec expanders for correlated inputs: one case per occupied cell of a joint table (for example Hs-Tp) with its probability, seeded draws from that table, and a Latin hypercube with a target rank correlation by the Iman-Conover method (slice of #7287).
