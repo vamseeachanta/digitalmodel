@@ -189,8 +189,10 @@ PROBES = [
     Probe(
         "marine_ops.installation.realtime_feedback",
         lambda h: _mru(heave=h) is not rt.GoNoGoState.NO_GO,
+        # +/-h readings: std = h, single-amplitude significant heave 2h (#6249)
+        # against the 2.0 m default, so the limit sits at h = 1.0.
         0.1,
-        1.0,
+        2.0,
         "mru_heave",
     ),
     Probe(

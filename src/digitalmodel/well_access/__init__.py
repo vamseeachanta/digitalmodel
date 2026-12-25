@@ -27,7 +27,12 @@ from .intervention_rates import (
     build_intervention_types,
 )
 from .resource_queue import compute_resource_demand
-from .demand_projection import YearDemand, project_rig_days
+from .demand_projection import (
+    YearDemand,
+    load_demand_scenario,
+    project_rig_days,
+    scenario_rig_days,
+)
 from .uptime_rollup import rollup_uptime
 from .lifecycle_summary import run_lifecycle, compare_architectures
 from .wed_calibration import (
@@ -37,10 +42,13 @@ from .wed_calibration import (
     load_wed_calibration,
 )
 from .recovery_comparison import (
+    FieldOOIP,
     FieldRecord,
     RecoveryRow,
     RecoveryComparison,
     compare_recovery,
+    field_ooip,
+    recovery_table,
 )
 from .router import router
 
@@ -61,6 +69,8 @@ __all__ = [
     "compute_resource_demand",
     "YearDemand",
     "project_rig_days",
+    "load_demand_scenario",
+    "scenario_rig_days",
     "rollup_uptime",
     "run_lifecycle",
     "compare_architectures",
@@ -72,5 +82,8 @@ __all__ = [
     "RecoveryRow",
     "RecoveryComparison",
     "compare_recovery",
+    "field_ooip",
+    "FieldOOIP",
+    "recovery_table",
     "router",
 ]

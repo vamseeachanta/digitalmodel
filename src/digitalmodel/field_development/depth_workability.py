@@ -11,7 +11,10 @@ The bands are the generic GoM screening defaults already used by
 :mod:`digitalmodel.field_development.concept_selection` (``_DEPTH_LIMITS`` and
 ``_OPTIMAL_DEPTH``); this module adds no new depth numbers. The status agrees
 with ``_depth_score``: 0 is ``"outside"``, 100 is ``"optimal"``, anything
-between is ``"marginal"``. Both band edges are inclusive.
+between is ``"marginal"``. Both band edges are inclusive, and a depth within
+a relative 1e-9 of an edge (for example 3,000 steps of 0.1 m summed in a loop,
+299.9999999999997) counts as on that edge, where ``_depth_score`` would still
+compare it strictly.
 
 This is a depth-only screen. It says nothing about cost, schedule, reservoir
 size or riser/tendon design, and it is not evidence that a host is economical.
@@ -23,6 +26,7 @@ size or riser/tendon design, and it is not evidence that a host is economical.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Optional
@@ -37,6 +41,14 @@ from digitalmodel.field_development.concept_selection import (
 )
 
 _FT_PER_M = 1.0 / 0.3048  # international foot, exact by definition
+
+
+def _within(depth: float, lo: float, hi: float) -> bool:
+    """True when lo <= depth <= hi, an edge within rel 1e-9 counting as on it."""
+    return (
+        (depth >= lo or math.isclose(depth, lo, rel_tol=1e-9))
+        and (depth <= hi or math.isclose(depth, hi, rel_tol=1e-9))
+    )
 
 
 @dataclass(frozen=True)
@@ -100,9 +112,9 @@ def depth_workability_map(
         lo, hi = _DEPTH_LIMITS[host]
         opt_lo, opt_hi = _OPTIMAL_DEPTH[host]
         for depth in depths.tolist():
-            if depth < lo or depth > hi:
+            if not _within(depth, lo, hi):
                 status = "outside"
-            elif opt_lo <= depth <= opt_hi:
+            elif _within(depth, opt_lo, opt_hi):
                 status = "optimal"
             else:
                 status = "marginal"
@@ -119,4 +131,93 @@ def depth_workability_map(
     return rows
 
 
-__all__ = ["DepthWorkability", "depth_workability_map"]
+_NEED_STATUSES = {"optimal": ("optimal",), "inside": ("optimal", "marginal")}
+
+
+def uncovered_depths(
+    water_depths_m: object,
+    hosts: Optional[Iterable[object]] = None,
+    need: str = "optimal",
+) -> list[float]:
+    """Return the depths at which no listed host reaches the ``need`` level.
+
+    This marks the depth gap a host set leaves, for example the dry-tree hosts
+    (TLP, Spar, dry-tree unit), from the same bands as
+    :func:`depth_workability_map`; it adds no depth numbers.
+
+    Parameters
+    ----------
+    water_depths_m : 1-D array-like of real numbers
+        As for :func:`depth_workability_map` (finite, >= 0, non-empty).
+    hosts : iterable of HostType or host-type names, optional
+        As for :func:`depth_workability_map`; ``None`` means every host type.
+    need : {"optimal", "inside"}
+        ``"optimal"`` (default): a depth is covered when some host has it in its
+        optimal band. ``"inside"``: covered when some host has it in its hard
+        band (optimal or marginal). Any other value, including a non-string,
+        is refused.
+
+    Returns
+    -------
+    list[float]
+        Uncovered depths in metres, in input order (repeats kept).
+    """
+    if not isinstance(need, str) or need not in _NEED_STATUSES:
+        raise ValueError(f"need must be 'optimal' or 'inside', got {need!r}")
+    ok = _NEED_STATUSES[need]
+    rows = depth_workability_map(water_depths_m, hosts)
+    host_count = len({r.host_type for r in rows})
+    n_depths = len(rows) // host_count
+    covered = [False] * n_depths
+    for i, row in enumerate(rows):
+        if row.status in ok:
+            covered[i % n_depths] = True
+    return [rows[j].water_depth_m for j in range(n_depths) if not covered[j]]
+
+
+def depth_workability_table(
+    water_depths_m: object,
+    hosts: Optional[Iterable[object]] = None,
+) -> str:
+    """Return the host x depth map as a Markdown table for the article.
+
+    One row per host (in ``hosts`` order), one column per depth (in input
+    order, repeats kept). A column header gives the depth in metres to six
+    significant figures and in feet to the nearest foot, for example
+    ``1,524 m (5,000 ft)``; the labels are for reading only and each cell is
+    the :func:`depth_workability_map` status of the unrounded depth.
+
+    Parameters
+    ----------
+    water_depths_m, hosts
+        As for :func:`depth_workability_map` (each depth finite and >= 0,
+        non-empty 1-D; ``None`` hosts means every host type). The same inputs
+        are refused.
+
+    Returns
+    -------
+    str
+        The table, lines joined by ``"\\n"``, with no trailing newline.
+    """
+    rows = depth_workability_map(water_depths_m, hosts)
+    host_order = list(dict.fromkeys(r.host_type for r in rows))
+    n_depths = len(rows) // len(host_order)
+    heads = [
+        f"{r.water_depth_m:,g} m ({r.water_depth_ft:,.0f} ft)" for r in rows[:n_depths]
+    ]
+    lines = [
+        "| Host | " + " | ".join(heads) + " |",
+        "|" + "---|" * (n_depths + 1),
+    ]
+    for k, host in enumerate(host_order):
+        cells = [r.status for r in rows[k * n_depths:(k + 1) * n_depths]]
+        lines.append(f"| {host.value} | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+__all__ = [
+    "DepthWorkability",
+    "depth_workability_map",
+    "depth_workability_table",
+    "uncovered_depths",
+]

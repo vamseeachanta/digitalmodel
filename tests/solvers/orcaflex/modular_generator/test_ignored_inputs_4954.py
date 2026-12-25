@@ -6,6 +6,7 @@ OrcaFlex licence. Hand-worked values are stated in each test.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import pytest
@@ -53,7 +54,8 @@ def test_unused_weight_coating_does_not_move_the_slay_seed():
 
     Hand value of the End B contact radius: OD/2 + corrosion + CWC40 =
     0.2731/2 + 0.005 + 0.040 = 0.18155 m. On main the extra 0.12 m coating made
-    it 0.30155 m and moved End B x from -1026.930 m to -1023.580 m.
+    it 0.30155 m and moved End B x from -1026.930 m to -1023.580 m. End B
+    height is emitted raised to the next whole millimetre, 0.182 m (#2625).
     """
     base = _end_b(_sb_sa())
     with_unused = _sb_sa()
@@ -61,7 +63,7 @@ def test_unused_weight_coating_does_not_move_the_slay_seed():
         {"name": "CWC120", "thickness": 0.12, "density": 3.04}
     )
     assert _end_b(with_unused) == base
-    assert base[3] == pytest.approx(0.2731 / 2 + 0.005 + 0.040, abs=1e-12)
+    assert base[3] == math.ceil((0.2731 / 2 + 0.005 + 0.040) * 1000) / 1000 == 0.182
     assert base[1] == pytest.approx(-1026.930, abs=1e-3)
 
 

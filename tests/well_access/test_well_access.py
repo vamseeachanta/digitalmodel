@@ -325,3 +325,116 @@ def test_refuses_mixed_units_duplicates_and_empty():
         compare_recovery([JULIA, JULIA])
     with pytest.raises(ValueError):
         compare_recovery([])
+
+
+# --- Side-by-side recovery table (#893) ---
+
+from digitalmodel.well_access import recovery_table  # noqa: E402
+
+
+def test_recovery_table_mars_julia_stones():
+    text = recovery_table(compare_recovery([MARS, JULIA, STONES]))
+    lines = text.splitlines()
+    assert lines[0] == ("| Field | Architecture | Play | Cumulative oil (MMbbl) "
+                        "| Wells (distinct API_WELL_NUMBER) | Oil per well (MMbbl) "
+                        "| Oil per well-year (MMbbl/yr) | Recovery factor |")
+    # 1,855,059,903 / 1e6 = 1,855.06; / 230 = 8.07 MMbbl per well
+    assert lines[2] == ("| Mars | dry_tree_tlp | Miocene | 1,855.06 | 230 | 8.07 "
+                        "| n/a | n/a |")
+    # 75.2e6 / 8 = 9.40; 87.3e6 / 23 = 3.80
+    assert lines[3] == "| Julia | subsea_hub_spoke | Lower Tertiary | 75.20 | 8 | 9.40 | n/a | n/a |"
+    assert lines[4] == ("| Stones | subsea_hub_spoke | Lower Tertiary | 87.30 | 23 | 3.80 "
+                        "| n/a | n/a |")
+    assert "Within-play dry/subsea ratio of oil per well: none" in text
+    assert text.count("\n- ") == 3  # three caveats
+    # caption below the table
+    assert text.index("Table:") > text.index("| Stones")
+
+
+def test_recovery_table_within_play_ratio_and_rf():
+    dry = FieldRecord("D", AccessClass.DRY_TREE_SPAR, "P", 3e6, np.int32(3), UNIT, 10, 10e6)
+    wet = FieldRecord("W", SUB, "P", 1e6, 2, UNIT, 10, 5e6)
+    text = recovery_table(compare_recovery([dry, wet]))
+    # 3e6/3 = 1.00 MMbbl/well; /10 yr = 0.10; RF 3e6/10e6 = 30.0 %
+    assert "| D | dry_tree_spar | P | 3.00 | 3 | 1.00 | 0.10 | 30.0% |" in text
+    assert "| W | subsea_hub_spoke | P | 1.00 | 2 | 0.50 | 0.05 | 20.0% |" in text
+    assert "P: 2.00" in text
+    assert "Caveats" not in text
+
+
+@pytest.mark.parametrize("bad", [None, True, np.bool_(True), "table", 1.0, [], float("nan")])
+def test_recovery_table_refuses_non_comparison(bad):
+    with pytest.raises(TypeError):
+        recovery_table(bad)
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("cum_per_well_bbl", float("nan")), ("cumulative_oil_bbl", -1.0),
+    ("well_count", True), ("cum_per_well_year_bbl", float("inf")),
+    ("recovery_factor", 1.5), ("recovery_factor", np.ma.masked), ("name", "a|b"),
+])
+def test_recovery_table_refuses_bad_rows(field, bad):
+    out = compare_recovery([JULIA])
+    row = replace(out.rows[0], **{field: bad})
+    with pytest.raises((TypeError, ValueError)):
+        recovery_table(replace(out, rows=(row,)))
+
+
+# --- OOIP from the BSEE 2024 Sands Atlas and recovery factors (#893) ---
+
+from digitalmodel.well_access import FieldOOIP, field_ooip  # noqa: E402
+
+# BSEE 2024 Atlas Update, table 2024sands, column OIP (bbl), one value per sand.
+JULIA_SANDS_OIP = [110_831_885, 191_568_429, 134_160_019, 55_320_121, 206_927_524]
+STONES_SANDS_OIP = [424_686_060, 309_191_925, 80_102_849, 42_124_969, 60_158_920]
+MARS_OIP_REPORTED = 6_076_386_058  # 41 of the 43 MC807 sands; 2 report no OIP
+
+
+def test_field_ooip_sums_atlas_sands():
+    julia = field_ooip("WR627", JULIA_SANDS_OIP)
+    assert julia == FieldOOIP("WR627", 698_807_978.0, 5, 0, False)
+    stones = field_ooip("WR508", np.array(STONES_SANDS_OIP, dtype=np.int64))
+    assert stones.ooip_bbl == 916_264_723.0
+    mars = field_ooip("MC807", [MARS_OIP_REPORTED], unreported_sands=np.int32(2))
+    assert (mars.reported_sands, mars.unreported_sands, mars.lower_bound) == (1, 2, True)
+
+
+@pytest.mark.parametrize("bad", [[], [float("nan")], [-1.0], [True], [1 + 2j], "12",
+                                 [None], [dt.timedelta(days=1)],
+                                 np.ma.masked_array([1.0, 2.0], mask=[0, 1]), [[1.0]], [0.0]])
+def test_field_ooip_refuses_bad_sands(bad):
+    with pytest.raises((TypeError, ValueError)):
+        field_ooip("WR627", bad)
+
+
+@pytest.mark.parametrize("field_code,unreported", [
+    ("", 0), (None, 0), ("WR627", -1), ("WR627", 1.5), ("WR627", True), ("WR627", None),
+    ("WR627", float("nan")), ("WR627", np.bool_(False)),
+])
+def test_field_ooip_refuses_bad_code_or_count(field_code, unreported):
+    with pytest.raises((TypeError, ValueError)):
+        field_ooip(field_code, JULIA_SANDS_OIP, unreported_sands=unreported)
+
+
+def test_mars_julia_stones_recovery_factors():
+    mars = field_ooip("MC807", [MARS_OIP_REPORTED], unreported_sands=2)
+    rows = compare_recovery([
+        replace(MARS, ooip_bbl=mars.ooip_bbl, ooip_lower_bound=mars.lower_bound),
+        replace(JULIA, ooip_bbl=field_ooip("WR627", JULIA_SANDS_OIP).ooip_bbl),
+        replace(STONES, ooip_bbl=field_ooip("WR508", STONES_SANDS_OIP).ooip_bbl),
+    ])
+    rf = {r.name: r.recovery_factor for r in rows.rows}
+    # 1,855,059,903 / 6,076,386,058; 75.2e6 / 698,807,978; 87.3e6 / 916,264,723
+    assert rf["Mars"] == pytest.approx(0.305290, abs=5e-7)
+    assert rf["Julia"] == pytest.approx(0.107612, abs=5e-7)
+    assert rf["Stones"] == pytest.approx(0.095278, abs=5e-7)
+    assert not any("not a recovery factor" in c for c in rows.caveats)
+    assert any("Mars" in c and "upper bound" in c for c in rows.caveats)
+
+
+def test_ooip_lower_bound_needs_ooip_and_a_bool():
+    with pytest.raises(ValueError):
+        compare_recovery([replace(JULIA, ooip_lower_bound=True)])
+    for bad in (1, "yes", None, np.int32(1)):
+        with pytest.raises(TypeError):
+            compare_recovery([replace(JULIA, ooip_bbl=1e9, ooip_lower_bound=bad)])

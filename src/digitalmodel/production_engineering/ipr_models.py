@@ -53,6 +53,18 @@ def _finite_pwf(pwf_psi: float) -> float:
     return value
 
 
+def _finite_rate(q_bopd: float) -> float:
+    """Return q as float, refusing NaN and infinity (issue #7109).
+
+    ``flowing_pressure`` clamps through ``max``/``min``, which turned a NaN
+    rate into Pwf = Pr (Vogel) or 0 psi (Fetkovich) instead of raising.
+    """
+    value = float(q_bopd)
+    if not math.isfinite(value):
+        raise ValueError(f"q_bopd must be finite, got {q_bopd!r}")
+    return value
+
+
 # ---------------------------------------------------------------------------
 # Linear IPR (PI model) — above bubble point
 # ---------------------------------------------------------------------------
@@ -78,6 +90,7 @@ class LinearIpr:
 
     def flowing_pressure(self, q_bopd: float) -> float:
         """Return Pwf (psi) at given liquid rate."""
+        q_bopd = _finite_rate(q_bopd)
         return self.reservoir.reservoir_pressure_psi - q_bopd / self.pi
 
 
@@ -166,6 +179,7 @@ class VogelIpr:
 
     def flowing_pressure(self, q_bopd: float) -> float:
         """Return Pwf (psi) at given liquid rate using quadratic formula."""
+        q_bopd = _finite_rate(q_bopd)
         pr = self.reservoir.reservoir_pressure_psi
         # 0.8*(Pwf/Pr)^2 + 0.2*(Pwf/Pr) + (q/qmax - 1) = 0
         # Use quadratic: x = Pwf/Pr
@@ -184,16 +198,16 @@ class VogelIpr:
 
 class FetkovichIpr:
     """
-    Fetkovich (1973) empirical IPR for oil and gas wells.
-    q = C * (Pr^2 - Pwf^2)^n
+    Fetkovich (1973) IPR: q = C * (Pr^2 - Pwf^2)^n, the gas-well
+    back-pressure form that the paper's oil-well tests followed.
+    C and n are fitted to the test; the constructor does not check n.
 
-    n is the flow exponent:
-    - n = 1.0: Darcy (laminar) flow
-    - n = 0.5: fully turbulent flow
-    - 0.5 < n < 1.0: transitional flow
+    Theoretical reading of n: 1.0 Darcy (laminar), 0.5 fully turbulent,
+    transitional between. That is not an observed validity range: some
+    40 oil-well tests gave n from 0.568 to 1.000 (deposited abstract).
 
     Reference: Fetkovich, M.J. (1973). The Isochronal Testing of Oil Wells.
-    SPE 4529.
+    Fall Meeting of the SPE of AIME, SPE 4529, doi:10.2118/4529-MS.
     """
 
     def __init__(
@@ -215,6 +229,7 @@ class FetkovichIpr:
 
     def flowing_pressure(self, q_bopd: float) -> float:
         """Return Pwf (psi) at given rate using inverse of Fetkovich equation."""
+        q_bopd = _finite_rate(q_bopd)
         pr = self.reservoir.reservoir_pressure_psi
         if self.c <= 0 or q_bopd <= 0:
             return pr
@@ -247,6 +262,13 @@ class CompositeIpr:
         self._pi = reservoir.productivity_index_bopd_psi
         pr = reservoir.reservoir_pressure_psi
         pb = reservoir.bubble_point_psi
+        # Below Pb the Vogel branch is normalised by Pb, not Pr, so it would
+        # give flow at zero drawdown (Pwf = Pr). A saturated reservoir is the
+        # VogelIpr case.
+        if pr < pb:
+            raise ValueError(
+                f"reservoir pressure {pr} psi is below bubble point {pb} psi; "
+                "the composite form needs Pr >= Pb, use VogelIpr")
         # Rate at bubble point from linear segment
         self._q_b = self._pi * max(0.0, pr - pb)
         # AOF contribution from Vogel extension below Pb
@@ -272,6 +294,7 @@ class CompositeIpr:
 
     def flowing_pressure(self, q_bopd: float) -> Optional[float]:
         """Return Pwf (psi) at given rate (bisection search)."""
+        q_bopd = _finite_rate(q_bopd)
         pr = self.reservoir.reservoir_pressure_psi
         if q_bopd <= 0:
             return pr
