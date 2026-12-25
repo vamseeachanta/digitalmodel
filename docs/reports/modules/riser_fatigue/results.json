@@ -1,0 +1,324 @@
+{
+  "inputs": {
+    "cycles": [
+      1000.0,
+      500000.0
+    ],
+    "design_life_years": 25.0,
+    "dff": 10.0,
+    "environment": "seawater_cp",
+    "histogram_period_years": 1.0,
+    "outer_diameter_mm": 323.9,
+    "scf": 1.2,
+    "sn_class": "F1",
+    "stress_ranges_mpa": [
+      50.0,
+      15.0
+    ],
+    "sweep_scf": [
+      1.0,
+      1.1,
+      1.2,
+      1.3,
+      1.5
+    ],
+    "sweep_wall_mm": [
+      20.0,
+      25.0,
+      32.0,
+      40.0,
+      50.0
+    ],
+    "wall_thickness_mm": 32.0
+  },
+  "scf_sweep": [
+    {
+      "allowable_damage": 0.1,
+      "annual_damage": 0.0013885756577167174,
+      "bins": [
+        {
+          "allowable_cycles": 1595159.7507061304,
+          "cycles": 1000.0,
+          "damage": 0.0006268964594657866,
+          "stress_corrected_mpa": 53.18295896944989,
+          "stress_range_mpa": 50.0
+        },
+        {
+          "allowable_cycles": 656444341.8543745,
+          "cycles": 500000.0,
+          "damage": 0.0007616791982509309,
+          "stress_corrected_mpa": 15.954887690834967,
+          "stress_range_mpa": 15.0
+        }
+      ],
+      "design_life_damage": 0.034714391442917936,
+      "fatigue_life_years": 720.1624156686819,
+      "pass_fail": "PASS",
+      "period_damage": 0.0013885756577167174,
+      "thickness_exponent": 0.25,
+      "usage_factor": 0.34714391442917936
+    },
+    {
+      "allowable_damage": 0.1,
+      "annual_damage": 0.0022324547130572474,
+      "bins": [
+        {
+          "allowable_cycles": 994270.2714963665,
+          "cycles": 1000.0,
+          "damage": 0.0010057627474821412,
+          "stress_corrected_mpa": 58.50125486639489,
+          "stress_range_mpa": 50.0
+        },
+        {
+          "allowable_cycles": 407600289.25891477,
+          "cycles": 500000.0,
+          "damage": 0.0012266919655751062,
+          "stress_corrected_mpa": 17.550376459918464,
+          "stress_range_mpa": 15.0
+        }
+      ],
+      "design_life_damage": 0.05581136782643119,
+      "fatigue_life_years": 447.93741801397823,
+      "pass_fail": "PASS",
+      "period_damage": 0.0022324547130572474,
+      "thickness_exponent": 0.25,
+      "usage_factor": 0.5581136782643118
+    },
+    {
+      "allowable_damage": 0.1,
+      "annual_damage": 0.0032010551721102674,
+      "bins": [
+        {
+          "allowable_cycles": 765841.2797231851,
+          "cycles": 1000.0,
+          "damage": 0.0013057535895185123,
+          "stress_corrected_mpa": 63.81955076333987,
+          "stress_range_mpa": 50.0
+        },
+        {
+          "allowable_cycles": 263810258.26837987,
+          "cycles": 500000.0,
+          "damage": 0.001895301582591755,
+          "stress_corrected_mpa": 19.14586522900196,
+          "stress_range_mpa": 15.0
+        }
+      ],
+      "design_life_damage": 0.08002637930275669,
+      "fatigue_life_years": 312.3969898153173,
+      "pass_fail": "PASS",
+      "period_damage": 0.0032010551721102674,
+      "thickness_exponent": 0.25,
+      "usage_factor": 0.8002637930275669
+    },
+    {
+      "allowable_damage": 0.1,
+      "annual_damage": 0.0044882123766799824,
+      "bins": [
+        {
+          "allowable_cycles": 602354.9073107259,
+          "cycles": 1000.0,
+          "damage": 0.0016601508311181537,
+          "stress_corrected_mpa": 69.13784666028485,
+          "stress_range_mpa": 50.0
+        },
+        {
+          "allowable_cycles": 176799546.9492758,
+          "cycles": 500000.0,
+          "damage": 0.0028280615455618286,
+          "stress_corrected_mpa": 20.741353998085458,
+          "stress_range_mpa": 15.0
+        }
+      ],
+      "design_life_damage": 0.11220530941699956,
+      "fatigue_life_years": 222.80585588949322,
+      "pass_fail": "FAIL",
+      "period_damage": 0.0044882123766799824,
+      "thickness_exponent": 0.25,
+      "usage_factor": 1.1220530941699955
+    },
+    {
+      "allowable_damage": 0.1,
+      "annual_damage": 0.00833430139124635,
+      "bins": [
+        {
+          "allowable_cycles": 392110.735218271,
+          "cycles": 1000.0,
+          "damage": 0.002550299979528343,
+          "stress_corrected_mpa": 79.77443845417483,
+          "stress_range_mpa": 50.0
+        },
+        {
+          "allowable_cycles": 86445345.42938264,
+          "cycles": 500000.0,
+          "damage": 0.005784001411718007,
+          "stress_corrected_mpa": 23.932331536252452,
+          "stress_range_mpa": 15.0
+        }
+      ],
+      "design_life_damage": 0.20835753478115876,
+      "fatigue_life_years": 119.98606158523569,
+      "pass_fail": "FAIL",
+      "period_damage": 0.00833430139124635,
+      "thickness_exponent": 0.25,
+      "usage_factor": 2.0835753478115873
+    }
+  ],
+  "wall_sweep": [
+    {
+      "allowable_damage": 0.1,
+      "annual_damage": 0.002477145343725016,
+      "bins": [
+        {
+          "allowable_cycles": 921608.0273088813,
+          "cycles": 1000.0,
+          "damage": 0.0010850599933683578,
+          "stress_corrected_mpa": 60.0,
+          "stress_range_mpa": 50.0
+        },
+        {
+          "allowable_cycles": 359173379.614905,
+          "cycles": 500000.0,
+          "damage": 0.0013920853503566581,
+          "stress_corrected_mpa": 18.0,
+          "stress_range_mpa": 15.0
+        }
+      ],
+      "design_life_damage": 0.0619286335931254,
+      "fatigue_life_years": 403.69048289118416,
+      "pass_fail": "PASS",
+      "period_damage": 0.002477145343725016,
+      "thickness_exponent": 0.25,
+      "usage_factor": 0.6192863359312539
+    },
+    {
+      "allowable_damage": 0.1,
+      "annual_damage": 0.002477145343725016,
+      "bins": [
+        {
+          "allowable_cycles": 921608.0273088813,
+          "cycles": 1000.0,
+          "damage": 0.0010850599933683578,
+          "stress_corrected_mpa": 60.0,
+          "stress_range_mpa": 50.0
+        },
+        {
+          "allowable_cycles": 359173379.614905,
+          "cycles": 500000.0,
+          "damage": 0.0013920853503566581,
+          "stress_corrected_mpa": 18.0,
+          "stress_range_mpa": 15.0
+        }
+      ],
+      "design_life_damage": 0.0619286335931254,
+      "fatigue_life_years": 403.69048289118416,
+      "pass_fail": "PASS",
+      "period_damage": 0.002477145343725016,
+      "thickness_exponent": 0.25,
+      "usage_factor": 0.6192863359312539
+    },
+    {
+      "allowable_damage": 0.1,
+      "annual_damage": 0.0032010551721102674,
+      "bins": [
+        {
+          "allowable_cycles": 765841.2797231851,
+          "cycles": 1000.0,
+          "damage": 0.0013057535895185123,
+          "stress_corrected_mpa": 63.81955076333987,
+          "stress_range_mpa": 50.0
+        },
+        {
+          "allowable_cycles": 263810258.26837987,
+          "cycles": 500000.0,
+          "damage": 0.001895301582591755,
+          "stress_corrected_mpa": 19.14586522900196,
+          "stress_range_mpa": 15.0
+        }
+      ],
+      "design_life_damage": 0.08002637930275669,
+      "fatigue_life_years": 312.3969898153173,
+      "pass_fail": "PASS",
+      "period_damage": 0.0032010551721102674,
+      "thickness_exponent": 0.25,
+      "usage_factor": 0.8002637930275669
+    },
+    {
+      "allowable_damage": 0.1,
+      "annual_damage": 0.004048678662123569,
+      "bins": [
+        {
+          "allowable_cycles": 647822.8492286745,
+          "cycles": 1000.0,
+          "damage": 0.001543631875891137,
+          "stress_corrected_mpa": 67.48095902284189,
+          "stress_range_mpa": 50.0
+        },
+        {
+          "allowable_cycles": 199597070.50102466,
+          "cycles": 500000.0,
+          "damage": 0.002505046786232432,
+          "stress_corrected_mpa": 20.244287706852568,
+          "stress_range_mpa": 15.0
+        }
+      ],
+      "design_life_damage": 0.10121696655308922,
+      "fatigue_life_years": 246.99416364041372,
+      "pass_fail": "FAIL",
+      "period_damage": 0.004048678662123569,
+      "thickness_exponent": 0.25,
+      "usage_factor": 1.012169665530892
+    },
+    {
+      "allowable_damage": 0.1,
+      "annual_damage": 0.005135801724187731,
+      "bins": [
+        {
+          "allowable_cycles": 547991.4116596717,
+          "cycles": 1000.0,
+          "damage": 0.001824846117517343,
+          "stress_corrected_mpa": 71.35242690016327,
+          "stress_range_mpa": 50.0
+        },
+        {
+          "allowable_cycles": 151013803.68636757,
+          "cycles": 500000.0,
+          "damage": 0.003310955606670388,
+          "stress_corrected_mpa": 21.40572807004898,
+          "stress_range_mpa": 15.0
+        }
+      ],
+      "design_life_damage": 0.12839504310469327,
+      "fatigue_life_years": 194.7115667044483,
+      "pass_fail": "FAIL",
+      "period_damage": 0.005135801724187731,
+      "thickness_exponent": 0.25,
+      "usage_factor": 1.2839504310469325
+    }
+  ],
+  "worked": {
+    "allowable_damage": 0.1,
+    "annual_damage": 0.0032010551721102674,
+    "bins": [
+      {
+        "allowable_cycles": 765841.2797231851,
+        "cycles": 1000.0,
+        "damage": 0.0013057535895185123,
+        "stress_corrected_mpa": 63.81955076333987,
+        "stress_range_mpa": 50.0
+      },
+      {
+        "allowable_cycles": 263810258.26837987,
+        "cycles": 500000.0,
+        "damage": 0.001895301582591755,
+        "stress_corrected_mpa": 19.14586522900196,
+        "stress_range_mpa": 15.0
+      }
+    ],
+    "design_life_damage": 0.08002637930275669,
+    "fatigue_life_years": 312.3969898153173,
+    "pass_fail": "PASS",
+    "period_damage": 0.0032010551721102674,
+    "thickness_exponent": 0.25,
+    "usage_factor": 0.8002637930275669
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "artifacts": {
+    "README.md": "e5076eef9b6afb8dd95a35dfdbf981c323d4a0d179ff3cb90a2380d853df9d4e",
+    "changes.json": "052a74987a3dbb32e4c79f20c3f7edaab00db25a4ecf0ff0219f4d71b1f9b2c1",
+    "index.html": "c623dce49cca3536bd0c6d617f9644c9e5fbf526eef5b9a08d0e46fe1fa5074f",
+    "results.json": "6ccd45a40ef6cc3fa15394e1fd07c60d268d7187e6e2ac8ed5ce4073b963e793"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_riser_fatigue_module_report.py": "ca9c6e255bf39cff5571253bb5b9872d5cb3bbba10b908f7ca9e3a3f92540071",
+    "src/digitalmodel/fatigue/c203_sn_tables.py": "c2986dc8b56ec8a0e018f0dbdb522c05a5d81ab9028a5cf1ad7c17798589df6e",
+    "src/digitalmodel/fatigue/damage.py": "7f776f8106ad1858fe6725cd3e6e0890ae1e0f1bf67e4f8d55e5c2c78b87bc15",
+    "src/digitalmodel/fatigue/sn_curves.py": "9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b",
+    "src/digitalmodel/riser_fatigue/__init__.py": "d92d7ae893836ef295b1668c368bc166c97628dab8e5afb7ebdfa39f4c5383db",
+    "src/digitalmodel/riser_fatigue/touchdown.py": "36bf07db2513dc2faab8e7c8db0d9bb91fcc72e339316ab7255bc05727936ee3",
+    "src/digitalmodel/riser_fatigue/validation.py": "1694367ddd1ef8a8fe62d9a274a108c7f2ed68c846eacde707c5c1d93878f266",
+    "tests/reporting/test_riser_fatigue_module_report.py": "3babe8f96df07c8416a33b3679e921d2eb3965c0c4754da84503263e075cdf19",
+    "tests/riser_fatigue/test_dff_below_one.py": "ed8a91563ac3bdb4e51498d531af583faf68ecfec5c9a50beed60bf0e182767a",
+    "tests/riser_fatigue/test_touchdown.py": "3e422cd632095f5934819b71f9ca3b210d349ba77b4fb0aa1d3f4fd871f3e3f2"
+  }
+}
