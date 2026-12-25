@@ -1,1 +1,1 @@
-- Floating-wind module report: revision T checks the equilibrium of the three-line spread under a steady thrust with heave and pitch free against an independent Newton solve of the surge, heave and pitch balances (#7105).
+- Floating-wind module report: revision T checks the equilibrium of the three-line spread under a steady thrust with heave and pitch free against an independent Newton solve of the surge, heave and pitch balances; no defect was found in this path (#7105).
