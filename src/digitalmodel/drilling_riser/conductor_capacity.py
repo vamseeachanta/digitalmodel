@@ -208,6 +208,7 @@ def submerged_string_weight_to_depth(
     ``(apparent_mass_kg_m, length_m)`` from the top down; give the last
     section ``math.inf`` length to extend it indefinitely. ``top_mass`` is a
     lumped apparent mass at the top (e.g. a low-pressure wellhead housing).
+    A boolean, negative, NaN or -inf section length raises ``ValueError``.
     """
     z = _finite("depth_below_mudline", depth_below_mudline)
     h = _finite("stick_up", stick_up)
@@ -218,7 +219,7 @@ def submerged_string_weight_to_depth(
     for section_mass, length in sections:
         m = _finite("section mass", section_mass)
         if isinstance(length, bool) or not (
-            isinstance(length, (int, float)) and (math.isinf(length) or length >= 0)
+            isinstance(length, (int, float)) and (length == math.inf or length >= 0)
         ):
             raise ValueError(f"section length must be >= 0 or inf, got {length!r}")
         if remaining < length:
@@ -335,11 +336,13 @@ def cumulative_shaft_resistance(
     ``dQ_i = (r_{i-1} + r_i) / 2 * w_i * (z_i - z_{i-1})`` with the width
     ``w_i`` taken at the lower node of each step. For axial skin friction the
     width is the perimeter ``pi D``; for lateral soil resistance it is the
-    projected width ``D``.
+    projected width ``D``. A negative width raises ``ValueError``.
     """
     z = _depths(depths)
     r = _same_length("unit_resistance", unit_resistance, len(z))
     w = _same_length("widths", widths, len(z))
+    if any(wi < 0 for wi in w):
+        raise ValueError("widths must be >= 0")
     inc = [0.0]
     cum = [0.0]
     for i in range(1, len(z)):
@@ -483,10 +486,13 @@ def shaft_torsional_resistance(
 ) -> ShaftResistance:
     """Torsional soil resistance from skin friction acting at the shaft radius.
 
-    ``dT_i = dQ_i D_i / 2``; returns increments and their running sum.
+    ``dT_i = dQ_i D_i / 2``; returns increments and their running sum. A
+    negative diameter raises ``ValueError``.
     """
     q = [_finite("axial_increment", v) for v in axial_increments]
     d = _same_length("diameters", diameters, len(q))
+    if any(di < 0 for di in d):
+        raise ValueError("diameters must be >= 0")
     inc = [qi * di / 2 for qi, di in zip(q, d)]
     cum: list[float] = []
     for i, v in enumerate(inc):

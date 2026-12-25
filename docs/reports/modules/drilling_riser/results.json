@@ -1,4 +1,100 @@
 {
+  "capacity": {
+    "f24_huge_integer": "ValueError: outer_diameter must be finite, got an integer too large for a float",
+    "f25_boolean_length": "ValueError: section length must be >= 0 or inf, got True",
+    "f25_minus_inf_length": "ValueError: section length must be >= 0 or inf, got -inf",
+    "f26_negative_diameter": "ValueError: diameters must be >= 0",
+    "f26_negative_width": "ValueError: widths must be >= 0",
+    "f27_below_0_01_day_kn": 554.4485227891673,
+    "friction_kpa": [
+      0.0,
+      30.983866769659336,
+      60.99180272790762,
+      90.99450532861862
+    ],
+    "inputs": {
+      "depths_m": [
+        0.0,
+        20.0,
+        40.0,
+        60.0
+      ],
+      "diameter_m": 0.9144,
+      "matlock_points": [
+        {
+          "su_kpa": 5.0,
+          "sv_kpa": 12.0,
+          "z_m": 2.0
+        },
+        {
+          "su_kpa": 17.0,
+          "sv_kpa": 60.0,
+          "z_m": 10.0
+        }
+      ],
+      "string_weight_n": 1250000.0,
+      "su_gradient_kpa_m": 1.5,
+      "su_mudline_kpa": 2.0,
+      "submerged_unit_weight_kn_m3": 6.0,
+      "times_day": [
+        0.01,
+        1.0,
+        10.0
+      ],
+      "utilisation_ratio": 0.8
+    },
+    "jetted": [
+      {
+        "q_kn": 1000.0,
+        "t_day": 0.01
+      },
+      {
+        "q_kn": 1891.1029544216653,
+        "t_day": 1.0
+      },
+      {
+        "q_kn": 2336.6544316324985,
+        "t_day": 10.0
+      }
+    ],
+    "matlock": [
+      {
+        "deep_kpa": 45.0,
+        "shallow_kpa": 32.46806649168854,
+        "su_kpa": 5.0,
+        "sv_kpa": 12.0,
+        "ultimate_kpa": 32.46806649168854,
+        "z_m": 2.0
+      },
+      {
+        "deep_kpa": 153.0,
+        "shallow_kpa": 203.95713035870517,
+        "su_kpa": 17.0,
+        "sv_kpa": 60.0,
+        "ultimate_kpa": 153.0,
+        "z_m": 10.0
+      }
+    ],
+    "q0_kn": 1000.0,
+    "su_avg_kpa": [
+      2.0,
+      17.0,
+      32.0,
+      47.0
+    ],
+    "su_kpa": [
+      2.0,
+      32.0,
+      62.0,
+      92.0
+    ],
+    "sv_kpa": [
+      0.0,
+      120.0,
+      240.0,
+      360.0
+    ]
+  },
   "clearance_sweep": [
     {
       "clearance_m": 11.5,
