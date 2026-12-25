@@ -1,0 +1,1 @@
+- aqg.diffraction (#7042): `SOURCE_DIGEST` is re-pinned to `5ab17a6a…9ef1` after #5820 documented the #2525 irregular-frequency flag in the diffraction knowledge pack section 5; the AQG criteria rows are unchanged.

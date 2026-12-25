@@ -506,6 +506,30 @@ docs/reports/*
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
 
+# reservoir module report (#7118)
+!/docs/reports/modules/reservoir/
+/docs/reports/modules/reservoir/*
+!/docs/reports/modules/reservoir/README.md
+!/docs/reports/modules/reservoir/index.html
+!/docs/reports/modules/reservoir/changes.json
+!/docs/reports/modules/reservoir/results.json
+!/docs/reports/modules/reservoir/manifest.json
+# thermal module report (#7116)
+!/docs/reports/modules/thermal/
+/docs/reports/modules/thermal/*
+!/docs/reports/modules/thermal/README.md
+!/docs/reports/modules/thermal/index.html
+!/docs/reports/modules/thermal/changes.json
+!/docs/reports/modules/thermal/results.json
+!/docs/reports/modules/thermal/manifest.json
+# weather_window module report (#7123)
+!/docs/reports/modules/weather_window/
+/docs/reports/modules/weather_window/*
+!/docs/reports/modules/weather_window/README.md
+!/docs/reports/modules/weather_window/index.html
+!/docs/reports/modules/weather_window/changes.json
+!/docs/reports/modules/weather_window/results.json
+!/docs/reports/modules/weather_window/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -894,6 +918,21 @@ docs/reports/abstracted-hulls/*
 !data/cfd/calm_water_study/raw/
 !data/cfd/calm_water_study/raw/*
 
+# fetched by scripts/data/fetch.py; listed after the raw/ negation so these stay ignored
+/data/cfd/calm_water_study/cases/coarse/constant/triSurface/kcs.stl
+/data/cfd/calm_water_study/cases/coarse/log.interFoam.full
+/data/cfd/calm_water_study/cases/coarse/postProcessing/forces/100/force.dat
+/data/cfd/calm_water_study/cases/coarse/postProcessing/forces/100/moment.dat
+/data/cfd/calm_water_study/cases/fine/constant/triSurface/kcs.stl
+/data/cfd/calm_water_study/cases/medium/constant/triSurface/kcs.stl
+/data/cfd/calm_water_study/cases/medium/log.interFoam.full
+/data/cfd/calm_water_study/cases/medium/postProcessing/forces/100/force.dat
+/data/cfd/calm_water_study/cases/medium/postProcessing/forces/100/moment.dat
+/data/cfd/calm_water_study/raw/coarse-full-coefficients.csv
+/data/cfd/calm_water_study/raw/coarse-full-force.dat
+/data/cfd/calm_water_study/raw/medium-full-coefficients.csv
+/data/cfd/calm_water_study/raw/medium-full-force.dat
+
 # Reproducible vessel seakeeping module documentation
 !/scripts/reports/
 /scripts/reports/*
@@ -912,7 +951,10 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_reservoir_module_report.py
+!/scripts/reports/build_thermal_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
