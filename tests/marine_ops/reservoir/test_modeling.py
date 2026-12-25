@@ -1534,3 +1534,53 @@ def test_arps_fit_still_skips_zero_and_takes_numpy_integers():
     fit = _monthly_forecaster(ints).arps_decline_analysis()
     assert fit["initial_rate"] == pytest.approx(2500, rel=1e-3)
     assert fit["decline_rate"] == pytest.approx(0.30 / 365, rel=1e-2)
+
+
+class TestBuildupRefusesNumpyTimes:
+    """Round 5, point 1: a NumPy time must not be cast to a bare unit count."""
+
+    @staticmethod
+    def _buildup(make_dt):
+        w = WellTestAnalysis(_make_reservoir(), _make_well(), flow_rate_stb_d=100.0,
+                             producing_time_hours=24.0)
+        w.add_test_data(0.001, 3875.361391318627)
+        for dt in np.logspace(0, 2, 20):
+            w.add_test_data(make_dt(dt), 4000.0 - 15.6096 * np.log10((24 + dt) / dt))
+        return w
+
+    @pytest.mark.parametrize("make_dt", [
+        lambda dt: np.timedelta64(int(round(dt * 3600)), "s"),
+        lambda dt: np.timedelta64(int(round(dt * 60)), "m"),
+        lambda dt: np.timedelta64(int(round(dt)), "h"),
+        lambda dt: np.datetime64("2026-12-24") + np.timedelta64(int(round(dt * 3600)), "s"),
+        lambda dt: np.array(np.timedelta64(int(round(dt * 3600)), "s")),
+        lambda dt: np.bool_(True),
+    ], ids=["td64_s", "td64_m", "td64_h", "dt64", "td64_0d", "bool_"])
+    def test_numpy_time_shut_in_raises(self, make_dt):
+        with pytest.raises(TypeError, match="shut-in time"):
+            self._buildup(make_dt).analyze_buildup_test()
+
+    def test_timedelta64_pressure_raises(self):
+        w = self._buildup(float)
+        w.test_data[5] = (w.test_data[5][0], np.timedelta64(3990, "s"))
+        with pytest.raises(TypeError, match="pressure"):
+            w.analyze_buildup_test()
+
+    def test_explicit_hours_conversion_works(self):
+        w = self._buildup(lambda dt: np.timedelta64(int(round(dt * 3600)), "s")
+                          / np.timedelta64(1, "h"))
+        r = w.analyze_buildup_test()
+        assert r["permeability"] == pytest.approx(50.0, rel=1e-5)
+        assert r["skin_factor"] == pytest.approx(2.0, abs=1e-3)
+
+    @pytest.mark.parametrize("make_dt", [np.float32, np.float64, np.int32],
+                             ids=["float32", "float64", "int32"])
+    def test_numpy_real_shut_in_times_accepted(self, make_dt):
+        w = self._buildup(lambda dt: make_dt(round(dt)) if make_dt is np.int32 else make_dt(dt))
+        r = w.analyze_buildup_test()
+        assert np.isfinite(r["skin_factor"])
+
+    def test_pwf_time_datetime64_ignored(self):
+        w = self._buildup(float)
+        w.test_data[0] = (np.datetime64("2026-12-24"), w.test_data[0][1])
+        assert w.analyze_buildup_test()["skin_factor"] == pytest.approx(2.0, abs=1e-6)

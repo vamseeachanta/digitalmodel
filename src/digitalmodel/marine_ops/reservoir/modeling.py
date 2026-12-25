@@ -301,14 +301,20 @@ class WellTestAnalysis:
             'producing_time_hours',
             self.producing_time_hours if producing_time_hours is None else producing_time_hours)
         
-        # Convert to numpy arrays
-        times = np.array([t for t, p in self.test_data], dtype=float)
+        # Convert to numpy arrays. A float cast turns a NumPy time
+        # (timedelta64/datetime64) into a bare count of its units, so such
+        # values are refused first; the pwf time is not used and not checked.
+        for i, (t, p) in enumerate(self.test_data):
+            if i > 0:
+                self._refuse_numpy_non_real('shut-in time', t)
+            self._refuse_numpy_non_real('pressure', p)
+        times = np.array([t for t, p in self.test_data[1:]], dtype=float)
         pressures = np.array([p for t, p in self.test_data], dtype=float)
         
         # Record 0 is pwf, the flowing pressure just before shut-in. Its
         # timestamp is a placeholder, so it is not a shut-in observation and
         # stays out of the Horner transform and the fit.
-        shut_in_times = times[1:]
+        shut_in_times = times
         shut_in_pressures = pressures[1:]
         if not np.all(np.isfinite(shut_in_times)) or np.any(shut_in_times <= 0):
             raise ValueError("shut-in times (records after the first) must be "
@@ -404,6 +410,14 @@ class WellTestAnalysis:
             'flow_efficiency': flow_efficiency,
             'r_squared': self._calculate_r_squared(log_horner, p_buildup, coeffs)
         }
+    
+    @staticmethod
+    def _refuse_numpy_non_real(name: str, value: object) -> None:
+        """Raise TypeError for a NumPy scalar or 0-d array that is not int or float."""
+        if isinstance(value, (np.generic, np.ndarray)) and np.asarray(value).dtype.kind not in "iuf":
+            raise TypeError(f"{name} must be a real number in hours or psi, "
+                            f"got {value!r}; convert a timedelta64 with "
+                            "/ np.timedelta64(1, 'h')")
     
     @staticmethod
     def _positive_input(name: str, value: Optional[float]) -> float:
