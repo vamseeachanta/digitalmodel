@@ -171,6 +171,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/riser_buoyancy/`](../data/riser_buoyancy/) | Catalogs riser buoyancy records with their schema and sources. | — | — |
 | [`data/riser_capability/`](../data/riser_capability/) | Defines riser types used for capability screening. | — | — |
 | [`data/riser_coatings/`](../data/riser_coatings/) | Catalogs riser coatings, insulation and VIV suppression with their schema and sources. | — | — |
+| [`data/steel_lazy_wave_risers/`](../data/steel_lazy_wave_risers/) | Catalogs steel lazy-wave riser configurations from public examples with their units, schema and sources. | — | Keep each value equal to its cited example file; mark unpublished values as not established. |
 | [`data/riser_database/`](../data/riser_database/) | Catalogs riser configurations, stackups, interfaces and fatigue design inputs. | — | — |
 | [`data/riser_database/structure_properties/`](../data/riser_database/structure_properties/) | Stores structural property records for riser components with their schema and sources. | — | — |
 | [`data/riser_fleet_study/`](../data/riser_fleet_study/) | Holds the inputs, case results and summaries of the fleet-wide riser screening study. | — | — |
