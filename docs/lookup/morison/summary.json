@@ -804,7 +804,7 @@
    "refine_passes": 1,
    "refine_capped": true,
    "max_cells": 8000,
-   "build_seconds": 72.8,
+   "build_seconds": 53.9,
    "invariants_checked": {
     "pile loads finite unless refused (H >= 2d)": 7722,
     "pile refused only at H >= 2d": 7722,
@@ -824,18 +824,16 @@
     "pile shear = wave_loads Airy shear within 0.5 %": 7722
    },
    "invariant_breaks": {
-    "shear_kn >= inertia_shear_kn": 1714,
-    "pile moment = wave_loads Airy moment within 0.5 %": 421,
-    "pile shear = wave_loads Airy shear within 0.5 %": 2682
+    "shear_kn >= inertia_shear_kn": 1711,
+    "pile shear = wave_loads Airy shear within 0.5 %": 2385
    },
-   "breaks_total": 4817,
+   "breaks_total": 4096,
    "flag_cells": {
     "beyond_linear": 6885,
     "pile_refused": 99
    },
    "known_cause_issues": [
-    6374,
-    6375
+    6374
    ],
    "accuracy": {
     "shear_kn": {
@@ -843,11 +841,11 @@
      "trusted": 144,
      "untrusted_flag_boundary": 6,
      "nan_or_zero": 0,
-     "rel_error_median": 0.016395419306788506,
-     "rel_error_p90": 0.038944835094926855,
-     "rel_error_max": 0.12516816926967622,
-     "lookup_us": 155.2658675548931,
-     "direct_ms": 15.460473540264907
+     "rel_error_median": 0.016206350353112353,
+     "rel_error_p90": 0.03894393113819783,
+     "rel_error_max": 0.12505126811694578,
+     "lookup_us": 82.23968635623653,
+     "direct_ms": 7.139128195477598
     }
    }
   },
@@ -925,7 +923,7 @@
  },
  "total_cells": 106691,
  "build_seconds": 437.1,
- "breaks_total": 4818,
+ "breaks_total": 4097,
  "hand_cells": [
   {
    "cell": "H1 drag, Deckhand example",

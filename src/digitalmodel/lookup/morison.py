@@ -659,16 +659,19 @@ PROBES = (
 KNOWN_CAUSES: dict = {}
 
 #: Invariant breaks found in the tables, with the issue that records each
-#: cause: #6374 pile shear taken at the moment peak (open), #6375 pile depth
-#: quadrature (open), #6382 stream function of order 18 not converged near
-#: breaking (closed: the module now issues ``StreamFunctionOrderWarning``,
-#: recorded here as the flag ``order_warning``; the order-18 value is unchanged).
+#: cause: #6374 pile shear taken at the moment peak (open; it also explains
+#: every pile shear cell more than 0.5 % from ``wave_loads``: the largest
+#: |shear| over the same phases agrees to 0.054 % or better), and #6382 stream
+#: function of order 18 not converged near breaking (closed: the module now
+#: issues ``StreamFunctionOrderWarning``, recorded here as the flag
+#: ``order_warning``; the order-18 value is unchanged). The pile moment rule has
+#: no entry: since #6375 (closed, Gauss depth quadrature) it holds everywhere,
+#: so a break of it fails the tests.
 KNOWN_BREAKS = {
     "inertia_shear_kn non-decreasing in H": 6382,
     "shear_kn >= inertia_shear_kn": 6374,
     "shear_kn >= drag_shear_kn": 6374,
-    "pile shear = wave_loads Airy shear within 0.5 %": 6375,
-    "pile moment = wave_loads Airy moment within 0.5 %": 6375,
+    "pile shear = wave_loads Airy shear within 0.5 %": 6374,
 }
 
 _PROBE_BASE = {

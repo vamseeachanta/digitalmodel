@@ -1,11 +1,11 @@
 # Morison wave and current load lookup table (P14 module 19)
 
-**Answer.** There are **106,691 cells** in 12 tables. On the current module code, **4,818 cells or cell pairs break an invariant**, and every one has a known cause in one of three issues. Three more issues (#6376, #6377 and #6378) were filed from this sweep and are now fixed in the module: the table records the fixed behaviour.
+**Answer.** There are **106,691 cells** in 12 tables. On the current module code, **4,097 cells or cell pairs break an invariant**, and every one has a known cause in one of two issues: #6374 (4,096, the pile function) and #6382 (1). Four more issues (#6375, #6376, #6377 and #6378) were filed from this sweep and are now fixed in the module: the table records the fixed behaviour.
 
 | Issue | State | Function | What breaks | Breaks |
 |---|---|---|---|---:|
-| #6374 | open | `wind_energy.waves.morison_pile_load` | "Peak base shear" is the shear at the moment peak. It is below the inertia-only peak at 1,714 `pile` cells. | 1,714 |
-| #6375 | open | `morison_pile_load` | An 80-point trapezoid rule over depth over-predicts deep-water loads: +13.0 % drag and +3.3 % inertia at kd 50 (H 1 m, T 6 s, d 447 m, D 1 m). The pile result differs from `wave_loads` by more than 0.5 % in moment at 421 cells and in shear at 2,682. | 3,103 |
+| #6374 | open | `wind_energy.waves.morison_pile_load` | "Peak base shear" is the shear at the moment peak. It is below the inertia-only peak at 1,711 `pile` cells, and it differs from the `wave_loads` Airy peak shear by more than 0.5 % at 2,385 cells (up to 4.9 %). At all 2,385, the largest \|shear\| over the same 144 phases agrees with `wave_loads` to 0.041 % or better (0.054 % over all 7,623 unrefused cells), so the phase choice is the whole cause. | 4,096 |
+| #6375 | closed | `morison_pile_load` | Fixed by #6612: Gauss quadrature on panels that follow exp(kz) replaced the 80-point trapezoid rule over depth. The pile moment agrees with `wave_loads` to 0.07 % or better at every cell (it differed by more than 0.5 % at 421 cells before the fix). | 0 |
 | #6382 | closed | `wave_loads` stream function, order 18 | Not converged near breaking: the inertia-only shear falls from 103.704 to 103.431 kN between H 27.5 and 30 m (T 13 s, d 50 m, 1 m/s current; H/H_b 0.912 and 0.995). The module now issues `StreamFunctionOrderWarning` for the 30 m wave, and the table flags that cell `order_warning`; the order-18 value is unchanged. | 1 |
 | #6376 | closed | `morison_pile_load` | Fixed: it now refuses NaN, zero, negative and boolean inputs, and H >= 2d. The 99 `pile` cells at H >= 2d are flagged `pile_refused` and hold NaN loads. | 0 |
 | #6377 | closed | `wave_loads.theory.StreamFunctionWave` | Fixed: a singular Jacobian near breaking now raises the documented `RuntimeError`. All 110 member and 112 elevation cells that fail to converge record `RuntimeError`. | 0 |
@@ -44,7 +44,7 @@ Current is a separate table, not an axis. Each cell solves its own stream-functi
 
 ## How to read the table
 
-- **Build.** `python scripts/lookup/build_morison_table.py` builds the 12 tables in 12 parallel processes, which took 437 s (7.3 minutes) here. The script sets one BLAS thread per process (`OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` default to 1); with the default thread pool on a loaded machine one cell ran about 6 times slower. It writes the tables (CSV, Parquet and meta JSON) and their violation lists to `reports/lookup/morison/`, which git ignores, and writes `docs/lookup/morison/summary.json`. `--reuse` re-checks tables that are already built. The cell counts, `RuntimeError` counts and accuracy figures here are those of the published build. The stream function near breaking and the capped refinement react to last-bit floating-point differences, so a rebuild on other hardware can choose slightly different refined grids (the second reader's rebuild gave 106,839 cells: `member_u1p5` 3,990 and `elevation_u1` 7,840). The 4,818 invariant breaks, the hand values, the Deckhand comparison and the probes do not depend on this.
+- **Build.** `python scripts/lookup/build_morison_table.py` builds the 12 tables in 12 parallel processes, which took 437 s (7.3 minutes) here. The script sets one BLAS thread per process (`OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` default to 1); with the default thread pool on a loaded machine one cell ran about 6 times slower. It writes the tables (CSV, Parquet and meta JSON) and their violation lists to `reports/lookup/morison/`, which git ignores, and writes `docs/lookup/morison/summary.json`. `--reuse` re-checks tables that are already built. The cell counts, `RuntimeError` counts and accuracy figures here are those of the published build. The stream function near breaking and the capped refinement react to last-bit floating-point differences, so a rebuild on other hardware can choose slightly different refined grids (the second reader's rebuild gave 106,839 cells: `member_u1p5` 3,990 and `elevation_u1` 7,840). The 4,097 invariant breaks, the hand values, the Deckhand comparison and the probes do not depend on this.
 - **Flags.**
   - `breaking`: H >= H_b at the apparent period. These cells hold NaN loads.
   - `stream_function`: the chart chose the stream function.
@@ -108,7 +108,7 @@ Each hand value is a closed form, with k solved independently by Newton iteratio
 | H5 inertia | same | ρ Cm (πD²/4) ω² a / sinh kd | 15.927328 N/m | 15.927328 |
 | H6 | `pile` H 2 m, T 8 s, d 100 m, D 1 m | inertia amplitude ρ Cm (πD²/4) g (H/2) tanh kd, Cm 2 | 15.789247 kN | 15.789247 |
 
-Here a = H/2. Against the table nodes, the largest relative difference is 3.8e-15 (H3). The table node and a direct call agree exactly. For the deep-water cells of #6375, the same closed forms show that `morison_member_load` is right to 1e-13 and `morison_pile_load` is high.
+Here a = H/2. Against the table nodes, the largest relative difference is 3.8e-15 (H3). The table node and a direct call agree exactly. Before #6375 was fixed, the same closed forms showed that `morison_member_load` was right to 1e-13 in the deep-water cells and the old `morison_pile_load` was high; since #6612 `morison_pile_load` gives the closed-form inertia shear (7.894678 kN at H 1 m, T 4 s, d 200 m, D 1 m).
 
 ## Deckhand tool
 

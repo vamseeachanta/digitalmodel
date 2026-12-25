@@ -51,6 +51,60 @@ def test_pile_shear_break_is_the_moment_phase():
     assert "shear_kn >= inertia_shear_kn" in ml.KNOWN_BREAKS
 
 
+DEEP_PILE = {"height_m": [1.0, 2.0, 4.0], "period_s": [4.0, 6.0, 8.0], "depth_m": [100.0, 200.0],
+             "diameter_m": [1.0, 4.0]}
+MOMENT_RULE = "pile moment = wave_loads Airy moment within 0.5 %"
+SHEAR_RULE = "pile shear = wave_loads Airy shear within 0.5 %"
+
+
+def test_pile_moment_matches_wave_loads_in_deep_water():
+    """Since #6375 (Gauss depth quadrature, #6612) the pile moment agrees with wave_loads; no known cause is left."""
+    t = ml.build_table("pile", DEEP_PILE, refine=False)
+    rep = check(t, ml.invariants("pile"))
+    assert rep.checked[MOMENT_RULE] == len(t) == 36
+    assert MOMENT_RULE not in ml.KNOWN_BREAKS
+    assert 6375 not in ml.KNOWN_BREAKS.values()
+    assert not [v for v in rep.violations if v.invariant == MOMENT_RULE]
+    assert ml.pile_cell(1.0, 4.0, 200.0, 1.0)["inertia_shear_kn"] == pytest.approx(
+        RHO * 2.0 * math.pi / 4 * G * 0.5 / 1e3, rel=1e-6)  # tanh(kd) = 1 at kd 50
+
+
+def _peak_shear_kn(h, T, d, D, cd=1.0, cm=2.0, n_phase=144):
+    """Largest |base shear| over the same phases and depth nodes as morison_pile_load."""
+    from digitalmodel.wind_energy import waves as W
+    k = W.wave_number(T, d)
+    ph = np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False)
+    jac = (d + h / 2.0 * np.cos(ph)) / d
+    zk, w = W._depth_nodes(k, d, 16)
+    u, a = W.kinematics(h, T, d, zk[None, :], -ph[:, None])
+    f = 0.5 * W.RHO_SEAWATER * cd * D * np.abs(u) * u + W.RHO_SEAWATER * cm * math.pi / 4 * D**2 * a
+    return float(np.abs((f * w).sum(axis=1) * jac).max() / 1e3)
+
+
+def test_pile_shear_breaks_are_the_moment_phase_6374():
+    """Every pile shear cell more than 0.5 % from wave_loads is #6374: the peak |shear| agrees."""
+    t = ml.build_table("pile", {"height_m": [1.0, 2.0, 4.0], "period_s": [4.0, 8.0], "depth_m": [10.0, 30.0],
+                                "diameter_m": [1.0, 4.0]}, refine=False)
+    rep = check(t, ml.invariants("pile"))
+    cells = [c for v in rep.violations if v.invariant == SHEAR_RULE for c in v.cells]
+    assert cells and ml.KNOWN_BREAKS[SHEAR_RULE] == 6374
+    for c in cells:
+        row = t[t.index[tuple(c[a] for a in t.inputs)]]
+        peak = _peak_shear_kn(c["height_m"], c["period_s"], c["depth_m"], c["diameter_m"])
+        assert abs(row["shear_kn"] / row["member_shear_kn"] - 1) > 0.005
+        assert peak == pytest.approx(row["member_shear_kn"], rel=0.005), c
+
+
+def test_published_pile_breaks():
+    """The published pile counts are those of main's morison_pile_load after #6375 (pinned)."""
+    s = json.loads(SUMMARY.read_text(encoding="utf-8"))
+    p = s["tables"]["pile"]
+    assert p["cells"] == 7722
+    assert p["invariant_breaks"] == {"shear_kn >= inertia_shear_kn": 1711, SHEAR_RULE: 2385}
+    assert p["breaks_total"] == 4096 and p["known_cause_issues"] == [6374]
+    assert s["breaks_total"] == 4097
+
+
 def test_stream_function_singular_cell_raises_runtime_error():
     """Since #6377 a singular Jacobian raises the documented RuntimeError."""
     row = ml.member_cell(15.0, 12.0, 20.0, current_m_s=1.0)
