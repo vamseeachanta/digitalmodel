@@ -1,0 +1,1 @@
+- Thermal module report revision C adds `lumped_network` with its worked example checked by hand (part of #7116).
