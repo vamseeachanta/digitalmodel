@@ -1,0 +1,329 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Build the well barriers module report (#7864).
+
+Scope: the two record-acceptance checks, pressure test and cement bond. The
+permanent-barrier screen, plug placement, barrier-envelope count and leak-path
+ranking are inventoried here and left to follow-up reports.
+"""
+
+import argparse
+import ast
+import hashlib
+import html
+import json
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGE = "src/digitalmodel/well/barriers"
+CHANGES = [{
+    "revision": "A", "date": "2026-12-25",
+    "change": (
+        "Initial module report for the pressure-test and cement-bond acceptance "
+        "checks: code review, hand-calculated worked examples and four sweeps. "
+        "The review found no defect needing a code change; four open findings "
+        "are recorded. The other four sub-modules are inventoried and left to "
+        "follow-up reports."
+    ),
+}]
+SOURCES = [f"{PACKAGE}/{name}" for name in (
+    "__init__.py", "basis.py", "pressure_test.py", "cement_bond.py",
+    "docs/well-barrier-screening.html",
+)] + [
+    "scripts/reports/build_well_barriers_module_report.py",
+    "tests/reporting/test_well_barriers_module_report.py",
+    "tests/well/barriers/test_pressure_test.py",
+    "tests/well/barriers/test_cement_bond.py",
+    "docs/api/_assets/brand.css",
+    "docs/api/cfd/turbulent-flat-plate-verification.html",
+]
+LATER = "Follow-up report; not reviewed here."
+INVENTORY = {
+    "PressureTestCriteria": ("Test pressure (> 0), hold [min] (> 0), allowed decline (>= 0), all in the caller's pressure unit; basis text.",
+                             "Frozen criteria record; plain floats."),
+    "PressureTestResult": ("-", "passes; start, end and minimum pressure; decline; recorded minutes; defects; criteria."),
+    "assess_pressure_test": ("Times [min], strictly increasing; pressures (>= 0); PressureTestCriteria.",
+                             "PressureTestResult; defects below_test_pressure, decline, short_record."),
+    "CementBondCriteria": ("Minimum bond index in (0, 1]; minimum bonded length (> 0) in the caller's depth unit; basis text.",
+                           "Frozen criteria record; plain floats."),
+    "CementBondResult": ("-", "passes; longest run, its top and base; total bonded and logged length; defects; criteria."),
+    "assess_cement_bond": ("Measured depths, strictly increasing; bond index in [0, 1]; CementBondCriteria.",
+                           "CementBondResult; defect bond_length."),
+}
+for _name in ("BarrierCriteria", "FlowZone", "PermanentBarrier", "PermanentScreen", "ZoneScreen",
+              "screen_permanent_barriers", "PlugPlacementResult", "PlugRule", "PlugZone",
+              "check_plug_placement", "flow_zone", "required_plug_interval", "BarrierElement",
+              "BarrierEnvelope", "TwoBarrierCriteria", "TwoBarrierResult", "WellState",
+              "WellStateResult", "assess_well_states", "ConsequencePolicy", "FailureEvent",
+              "LeakConnection", "LeakPath", "Node", "ProbabilityBand", "RankedLeakRisk",
+              "RateBand", "SinkConsequence", "pfd_average", "rank_leak_paths"):
+    INVENTORY[_name] = ("-", LATER)
+# [H] synthetic records, chosen for clean hand arithmetic; not a well, log or criterion.
+INPUTS = {
+    "pressure_test": {
+        "times_min": [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0],
+        "pressures_psi": [5000.0, 4990.0, 4982.0, 4976.0, 4971.0, 4967.0, 4964.0, 4962.0],
+        "test_pressure": 4900.0, "hold_minutes": 30.0, "allowed_decline": 50.0,
+        "sweep_hold_minutes": [10.0, 22.5, 30.0, 35.0, 40.0],
+        "sweep_allowed_decline": [20.0, 30.0, 36.0, 40.0],
+    },
+    "cement_bond": {
+        "depths_m": [2000.0 + 2.0 * k for k in range(16)],
+        "bond_index": [0.5, 0.85, 0.9, 0.95, 0.6, 0.82, 0.88, 0.91,
+                       0.93, 0.86, 0.84, 0.81, 0.7, 0.9, 0.92, 0.4],
+        "min_bond_index": 0.8, "min_bonded_length_m": 10.0,
+        "sweep_min_bond_index": [0.5, 0.8, 0.85, 0.9, 0.95],
+        "sweep_min_bonded_length_m": [4.0, 10.0, 12.0, 12.5],
+    },
+}
+BASIS = "Synthetic report criterion; not a standard value"
+
+
+def json_text(value):
+    """Stable UTF-8 JSON with finite numbers and LF termination."""
+    return json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def embedded_json(value):
+    """Prevent JSON strings from ending their HTML script element."""
+    return json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False).replace(
+        "&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+
+
+def calculate():
+    """Call the public API on the synthetic records."""
+    from digitalmodel.well.barriers import (
+        CementBondCriteria, PressureTestCriteria, assess_cement_bond, assess_pressure_test,
+    )
+
+    pt, cb = INPUTS["pressure_test"], INPUTS["cement_bond"]
+
+    def pressure(hold=pt["hold_minutes"], allowed=pt["allowed_decline"]):
+        r = assess_pressure_test(pt["times_min"], pt["pressures_psi"],
+                                 PressureTestCriteria(pt["test_pressure"], hold, allowed, BASIS))
+        return {"hold_minutes": hold, "allowed_decline": allowed, "passes": r.passes,
+                "start_pressure": r.start_pressure, "end_pressure": r.end_pressure,
+                "decline": r.decline, "minimum_pressure": r.minimum_pressure,
+                "recorded_minutes": r.recorded_minutes, "defects": list(r.defects)}
+
+    def bond(index=cb["min_bond_index"], length=cb["min_bonded_length_m"]):
+        r = assess_cement_bond(cb["depths_m"], cb["bond_index"],
+                               CementBondCriteria(index, length, BASIS))
+        return {"min_bond_index": index, "min_bonded_length": length, "passes": r.passes,
+                "longest_bonded_length": r.longest_bonded_length, "bonded_top": r.bonded_top,
+                "bonded_base": r.bonded_base, "total_bonded_length": r.total_bonded_length,
+                "logged_length": r.logged_length, "defects": list(r.defects)}
+
+    return {
+        "inputs": INPUTS,
+        "pressure_worked": pressure(),
+        "pressure_hold_sweep": [pressure(hold=h) for h in pt["sweep_hold_minutes"]],
+        "pressure_decline_sweep": [pressure(allowed=a) for a in pt["sweep_allowed_decline"]],
+        "bond_worked": bond(),
+        "bond_index_sweep": [bond(index=k) for k in cb["sweep_min_bond_index"]],
+        "bond_length_sweep": [bond(length=L) for L in cb["sweep_min_bonded_length_m"]],
+    }
+
+
+def inventory_rows():
+    """Bind the inventory to the package's declared public names."""
+    tree = ast.parse((ROOT / PACKAGE / "__init__.py").read_text(encoding="utf-8"))
+    names = []
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets):
+            names = [e.value for e in node.value.elts]
+    if set(names) != set(INVENTORY):
+        raise ValueError("Public API inventory has drifted from __all__")
+    return "".join(
+        f"<tr><td><code>{html.escape(n)}</code></td><td>{html.escape(INVENTORY[n][0])}</td>"
+        f"<td>{html.escape(INVENTORY[n][1])}{'' if INVENTORY[n][1] == LATER else ' [S]'}</td></tr>"
+        for n in names)
+
+
+def outcome(row):
+    return "passes" if row["passes"] else "fails: " + ", ".join(row["defects"])
+
+
+def render(data):
+    """Render a self-contained report in the existing house typography."""
+    exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text(encoding="utf-8")
+    layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
+    brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
+    esc = html.escape
+    pt, cb = data["inputs"]["pressure_test"], data["inputs"]["cement_bond"]
+    pw, bw = data["pressure_worked"], data["bond_worked"]
+    history = "".join(
+        f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
+        for r in CHANGES)
+    provenance = "".join(
+        f"<li><code>{esc(p)}</code>; SHA-256: <code>{hashlib.sha256((ROOT / p).read_bytes()).hexdigest()}</code></li>"
+        for p in SOURCES)
+    record_rows = "".join(f"<tr><td>{t:.1f}</td><td>{p:.1f}</td></tr>"
+                          for t, p in zip(pt["times_min"], pt["pressures_psi"]))
+    log_rows = "".join(f"<tr><td>{z:.1f}</td><td>{b:.2f}</td><td>{'yes' if b >= cb['min_bond_index'] else 'no'}</td></tr>"
+                       for z, b in zip(cb["depths_m"], cb["bond_index"]))
+    hold_rows = "".join(
+        f"<tr><td>{r['hold_minutes']:.1f}</td><td>{r['end_pressure']:.1f}</td><td>{r['decline']:.1f}</td>"
+        f"<td>{r['minimum_pressure']:.1f}</td><td>{esc(outcome(r))}</td></tr>"
+        for r in data["pressure_hold_sweep"])
+    decline_rows = "".join(
+        f"<tr><td>{r['allowed_decline']:.1f}</td><td>{r['decline']:.1f}</td><td>{esc(outcome(r))}</td></tr>"
+        for r in data["pressure_decline_sweep"])
+
+    def run(r):
+        return "none" if r["bonded_top"] is None else f"{r['bonded_top']:.1f} to {r['bonded_base']:.1f}"
+    index_rows = "".join(
+        f"<tr><td>{r['min_bond_index']:.2f}</td><td>{esc(run(r))}</td><td>{r['longest_bonded_length']:.1f}</td>"
+        f"<td>{r['total_bonded_length']:.1f}</td><td>{esc(outcome(r))}</td></tr>"
+        for r in data["bond_index_sweep"])
+    length_rows = "".join(
+        f"<tr><td>{r['min_bonded_length']:.1f}</td><td>{r['longest_bonded_length']:.1f}</td><td>{esc(outcome(r))}</td></tr>"
+        for r in data["bond_length_sweep"])
+    # Figure: the pressure record, the hold end and the test pressure.
+    def xy(t, p):
+        return 70 + 560 * t / 40.0, 170 - 140 * (p - 4890.0) / (5010.0 - 4890.0)
+    poly = " ".join(f"{xy(t, p)[0]:.1f},{xy(t, p)[1]:.1f}" for t, p in zip(pt["times_min"], pt["pressures_psi"]))
+    dots = "".join(f'<circle cx="{xy(t, p)[0]:.1f}" cy="{xy(t, p)[1]:.1f}" r="4" fill="var(--brand)"/>'
+                   for t, p in zip(pt["times_min"], pt["pressures_psi"]))
+    y_test = xy(0, pt["test_pressure"])[1]
+    x_end = xy(pt["hold_minutes"], 0)[0]
+    figure = (f'<svg viewBox="0 0 720 210" role="img" aria-label="Pressure record against time">'
+              f'<line x1="70" y1="{y_test:.1f}" x2="630" y2="{y_test:.1f}" stroke="currentColor" stroke-dasharray="4 3"/>'
+              f'<text x="640" y="{y_test + 4:.1f}">test 4900</text>'
+              f'<line x1="{x_end:.1f}" y1="20" x2="{x_end:.1f}" y2="170" stroke="currentColor" stroke-dasharray="4 3"/>'
+              f'<text x="{x_end - 40:.1f}" y="15">hold end, 30 min</text>'
+              f'<polyline points="{poly}" fill="none" stroke="var(--brand)" stroke-width="2"/>{dots}'
+              f'<line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/>'
+              f'<text x="60" y="195">0 min</text><text x="600" y="195">40 min</text>'
+              f'<text x="5" y="35">5000 psi</text></svg>')
+    page = f'''<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Well barriers module report</title><style>{brand}\n{layout}
+pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
+nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Well barriers module report</h1>
+<p>Pressure-test and cement-bond acceptance of barrier records against caller criteria; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic pressure record, the public API gives an end pressure of {pw['end_pressure']:.1f} psi at the 30 min hold end, a decline of {pw['decline']:.1f} psi against an allowance of {pt['allowed_decline']:.1f} psi and a minimum of {pw['minimum_pressure']:.1f} psi against a test pressure of {pt['test_pressure']:.1f} psi; the hold passes the synthetic criteria [H, S]. For the synthetic bond log, the longest bonded run is {bw['longest_bonded_length']:.1f} m ({run(bw)} m MD) against a minimum of {cb['min_bonded_length_m']:.1f} m at a bond index of {cb['min_bond_index']:.2f}; the log passes the synthetic criteria [H, S]. Every value in section 7 agrees with an independent evaluation written in the rebuild test [T].</p>
+<p>The code review found no defect needing a code change in the two checks: non-finite, negative, Boolean, text and multi-dimensional inputs are refused, and each inclusive limit holds within float round-off. Four open findings are recorded in section 8. No criterion value is embedded; the module neither supplies nor checks a standard's numbers.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>{PACKAGE}</code> holds six sub-modules [S]. This report covers <code>pressure_test</code> and <code>cement_bond</code>, which accept a recorded barrier test or a bond log against numbers the caller supplies. The permanent-barrier screen (<code>permanent</code>), plug placement (<code>plug_placement</code>), the barrier-envelope count per well state (<code>two_barrier</code>) and the leak-path ranking (<code>leak_path</code>) are inventoried in Table 3 and left to follow-up reports. The package's own <a href="../../../../src/digitalmodel/well/barriers/docs/well-barrier-screening.html">screening page</a> describes all six [W].</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All records and criteria are synthetic and chosen for clean hand arithmetic [H]. They are not a well, a log, a test procedure or a standard value. The criteria basis text is "{esc(BASIS)}".</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Test pressure</td><td>{pt['test_pressure']:.1f}</td><td>psi</td><td>[H]</td></tr>
+<tr><td>Hold duration</td><td>{pt['hold_minutes']:.1f}</td><td>min</td><td>[H]</td></tr>
+<tr><td>Allowed decline over the hold</td><td>{pt['allowed_decline']:.1f}</td><td>psi</td><td>[H]</td></tr>
+<tr><td>Minimum bond index for a bonded sample</td><td>{cb['min_bond_index']:.2f}</td><td>-</td><td>[H]</td></tr>
+<tr><td>Minimum continuous bonded length</td><td>{cb['min_bonded_length_m']:.1f}</td><td>m</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Criteria used, with sources. The records are in Tables 4 and 5.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p><b>Pressure test.</b> The hold starts at the first reading t₀. The end pressure is linearly interpolated at t₀ + hold; later readings are ignored. Decline = start − end. The minimum covers every reading in the hold and the interpolated end. Defects: <code>below_test_pressure</code> when the minimum is below the test pressure, <code>decline</code> when the decline exceeds the allowance, <code>short_record</code> when the record ends before the hold does (the end is then the last reading) [S].</p>
+<p><b>Cement bond.</b> A sample is bonded when its index is at least the minimum. A segment between consecutive samples is bonded only when both end samples are bonded. A run is an unbroken chain of bonded segments, of length base − top. The longest run decides acceptance (the shallowest on a tie); the defect is <code>bond_length</code> when it is shorter than the minimum [S].</p>
+<p>Both checks treat a value within 64 machine epsilons of the largest operand as meeting an inclusive limit (<code>basis.short_of</code>, <code>basis.exceeds</code>) [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
+<p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<table><thead><tr><th>Time [min]</th><th>Pressure [psi]</th></tr></thead><tbody>{record_rows}</tbody></table>
+<p class="caption">Table 4. Synthetic pressure record [H].</p>
+<p>Pressure test: the hold end is 0 + 30 = 30 min, which falls on a reading, so the end pressure is 4964.0 psi. Decline = 5000.0 − 4964.0 = 36.0 psi ≤ 50.0 psi. The readings from 0 to 30 min fall monotonically, so the minimum is the end, 4964.0 psi ≥ 4900.0 psi. The record runs 35 min ≥ 30 min. No defect; the hold passes the synthetic criteria [H].</p>
+<table><thead><tr><th>Depth [m MD]</th><th>Bond index [-]</th><th>Bonded at 0.80</th></tr></thead><tbody>{log_rows}</tbody></table>
+<p class="caption">Table 5. Synthetic bond log [H].</p>
+<p>Cement bond at 0.80: the bonded samples are 2002 to 2006, 2010 to 2022 and 2026 to 2028 m. The runs are 2006 − 2002 = 4.0 m, 2022 − 2010 = 12.0 m and 2028 − 2026 = 2.0 m; the total is 18.0 m of a 30.0 m log. The longest run, 12.0 m, is at least 10.0 m; the log passes the synthetic criteria [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_well_barriers_module_report.py</code> re-evaluates every sweep row with its own interpolation and run search, which do not call the module, asserts the worked values above, checks that a perturbed value fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/well/barriers/test_pressure_test.py</code> and <code>tests/well/barriers/test_cement_bond.py</code> cover hand cases, refusal of bad inputs and the round-off rule [T]. The comparator class is hand calculation; no field record or second implementation is compared.</p>
+<h2 id="s7">7. Results</h2>
+<figure>{figure}<figcaption>Figure 1. Synthetic pressure record with the test pressure and the hold end dashed [H].</figcaption></figure>
+<table><thead><tr><th>Hold [min]</th><th>End [psi]</th><th>Decline [psi]</th><th>Minimum [psi]</th><th>Outcome</th></tr></thead><tbody>{hold_rows}</tbody></table>
+<p class="caption">Table 6. Hold-duration sweep, other criteria as the worked example. At 22.5 min the end is interpolated between the 20 and 25 min readings; at 40 min the 35 min record is short.</p>
+<table><thead><tr><th>Allowed decline [psi]</th><th>Decline [psi]</th><th>Outcome</th></tr></thead><tbody>{decline_rows}</tbody></table>
+<p class="caption">Table 7. Allowed-decline sweep at a 30 min hold. A decline equal to the allowance (36.0 psi) passes: the limit is inclusive.</p>
+<table><thead><tr><th>Minimum index [-]</th><th>Longest run [m MD]</th><th>Longest [m]</th><th>Total bonded [m]</th><th>Outcome at 10.0 m</th></tr></thead><tbody>{index_rows}</tbody></table>
+<p class="caption">Table 8. Bond-index threshold sweep.</p>
+<table><thead><tr><th>Minimum length [m]</th><th>Longest run [m]</th><th>Outcome</th></tr></thead><tbody>{length_rows}</tbody></table>
+<p class="caption">Table 9. Minimum-length sweep at a bond index of 0.80. A run equal to the minimum (12.0 m) passes: the limit is inclusive.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, open.</b> A rising record gives a negative decline and passes the decline check. Thermal effects on a closed volume are not separated from a leak or from a supercharged start; the stabilisation trend, volume pumped and volume bled back are not assessed [S].</li>
+<li><b>F2, open.</b> The hold starts at the first reading. A record that includes the pressure-up ramp is evaluated from the ramp's first reading, so the caller must trim the record to the start of the hold [S].</li>
+<li><b>F3, open.</b> A bonded sample between two unbonded samples contributes no length, and the bonded length depends on the sample spacing. How the bond index is derived from amplitude, impedance or attenuation, and its calibration, are not assessed [S].</li>
+<li><b>F4, open.</b> The cement-bond check does not locate the run against a zone, a casing shoe or a required interval; the plug-placement module covers interval position and is left to a follow-up report [S].</li>
+<li>No defect needing a code change was found in the two checks. Probes of non-finite, negative, Boolean, text and two-dimensional inputs and of Boolean criteria all raise ValueError [S, T].</li>
+<li>NOT_EVALUATED: any standard's test pressure, hold time, allowed decline, bond index or length; inflow (negative) tests; temperature correction; log quality control; and the four sub-modules outside this report's scope.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>Follow-up reports are recommended for <code>permanent</code>, <code>plug_placement</code>, <code>two_barrier</code> and <code>leak_path</code>, each with its own worked example. F1 and F2 would need a decision on intended behaviour before results change: a stabilisation-trend check and a hold-start argument. Criteria values from a named standard edition, with clause locators, could be supplied as optional presets; until then the caller's basis text is the only record of where the numbers come from.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the hand arithmetic in section 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[W] <a href="../../../../src/digitalmodel/well/barriers/docs/well-barrier-screening.html">Permanent well barriers and leak-path screening</a>, the package page.</li>
+<li>[T] The three test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+</main><script id="calculation" type="application/json">{embedded_json(data)}</script>
+<script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
+    return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
+
+
+README = """# Well barriers module report
+
+The [module report](index.html) reviews the pressure-test and cement-bond
+acceptance checks of `src/digitalmodel/well/barriers`, works one synthetic
+pressure record and one synthetic bond log by hand, and sweeps hold duration,
+allowed decline, bond-index threshold and minimum bonded length. It records
+no defect needing a code change and four open findings. The other four
+sub-modules are left to follow-up reports.
+
+Rebuild from the repository root:
+
+```sh
+uv run python scripts/reports/build_well_barriers_module_report.py --output-dir docs/reports/modules/well_barriers
+```
+
+The builder uses the standard library and the public package only. It writes
+`index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
+`tests/reporting/test_well_barriers_module_report.py` checks the hand
+calculation against `results.json`, a byte-identical rebuild and the manifest.
+"""
+
+
+def build(output_dir):
+    """Write deterministic artifacts and bind their bytes in a manifest."""
+    data = calculate()
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    outputs = {"index.html": render(data), "results.json": json_text(data),
+               "changes.json": json_text(CHANGES), "README.md": README}
+    for name, text in outputs.items():
+        (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
+    manifest = {
+        "schema_version": 1,
+        "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+        "sources": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES},
+        "artifacts": {n: hashlib.sha256((output_dir / n).read_bytes()).hexdigest() for n in outputs},
+    }
+    (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    build(parser.parse_args().output_dir)
+
+
+if __name__ == "__main__":
+    main()
