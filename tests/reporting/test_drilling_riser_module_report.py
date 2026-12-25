@@ -62,6 +62,26 @@ def assert_oracle(data):
         close(p["utilization"], util)
         assert p["verdict"] == ("PASS" if util <= 1.0 else "EXCEEDS")
     assert_heave_oracle(data)
+    assert_section_oracle(data)
+
+
+def assert_section_oracle(data):
+    """Revision C: section by hand (OD 0.5 m, ID 0.45 m, E 207 GPa, nu 0.3)."""
+    m = data["section"]["metric"]
+    area = math.pi / 4 * (0.5**2 - 0.45**2)
+    inertia = math.pi / 64 * (0.5**4 - 0.45**4)
+    g = 207.0e9 / (2 * 1.3)
+    close(m["area"], area)
+    close(m["moment_of_inertia"], inertia)
+    close(m["polar_moment"], 2 * inertia)
+    close(m["shear_modulus"], g)
+    close(m["axial_stiffness"], 207.0e9 * area)
+    close(m["bending_stiffness"], 207.0e9 * inertia)
+    close(m["torsional_stiffness"], g * 2 * inertia)
+    od, bore = 21.0 * 0.0254, 19.25 * 0.0254
+    close(data["section"]["imperial"]["area"], math.pi / 4 * (od**2 - bore**2))
+    for key in ("f8_overflow_od", "f8_infinite_ei"):
+        assert data["section"][key].startswith("ValueError") and "float" in data["section"][key]
 
 
 def assert_heave_oracle(data):
@@ -117,6 +137,13 @@ def test_wrong_heave_value_fails_oracle():
     data["heave"]["period"]["period_s"] = 20.0  # the period without the risers
     with pytest.raises(AssertionError):
         assert_heave_oracle(data)
+
+
+def test_wrong_section_value_fails_oracle():
+    data = builder().calculate()
+    data["section"]["metric"]["polar_moment"] = data["section"]["metric"]["moment_of_inertia"]
+    with pytest.raises(AssertionError):
+        assert_section_oracle(data)
 
 
 def test_rebuild_is_byte_identical(tmp_path):
