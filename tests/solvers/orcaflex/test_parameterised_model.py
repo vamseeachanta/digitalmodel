@@ -407,3 +407,30 @@ def test_repository_6d_buoys_round_trip():
 def test_malformed_6d_buoys_are_refused(text, message):
     with pytest.raises(ModelTextError, match=message):
         extract(parse_model_text(text))
+
+
+@pytest.mark.parametrize("section", ["6DBuoys", "LineTypes", "Vessels", "Lines"])
+@pytest.mark.parametrize("value", ["", " ~", " []", " {}", " ''"])
+def test_blank_named_section_is_an_empty_section(tmp_path, section, value):
+    # Point 1 of the second read: a blank or ~ section was refused by apply_spec.
+    sections = dict.fromkeys(["6DBuoys", "LineTypes", "Vessels", "Lines"], " []")
+    sections[section] = value
+    text = "Environment:\n  WaterDepth: 100\n" + "".join(
+        f"{name}:{body}\n" for name, body in sections.items()
+    )
+    model = parse_model_text(text)
+    ext = extract(model)
+    assert apply_spec(model, ext.spec) == model.data
+    assert verify_round_trip(model).ok
+    path = tmp_path / "blank.yml"
+    path.write_text(text, encoding="utf-8")
+    from digitalmodel.solvers.orcaflex.parameterised_model import corpus_report
+
+    _, summary = corpus_report(tmp_path, [path])
+    assert summary["status"] == {"ok": 1}
+
+
+@pytest.mark.parametrize("text", ["6DBuoys: 0\n", "6DBuoys: false\n", "6DBuoys: text\n"])
+def test_falsy_or_scalar_named_section_is_refused_by_extract(text):
+    with pytest.raises(ModelTextError, match="neither a list nor a name-keyed mapping"):
+        extract(parse_model_text(text))

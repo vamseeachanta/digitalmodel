@@ -66,6 +66,11 @@ and two keys or table columns that map to one spec parameter. A spec that names
 an object, key or column absent from the base, or that resizes a table holding
 residual columns, is also refused. None of the 508 models was refused.
 
+A blank or `~` object section (`6DBuoys:`, `Lines:`, `LineTypes:`,
+`Vessels:`) is read as an empty section, the same as `[]`; it gives an
+empty spec entry and round-trips. A section holding a scalar (`0`, `false`,
+text) is refused.
+
 14 models carry a byte-order mark inside the text, where two files appear to
 have been joined. libyaml skips the mark; the pure-Python PyYAML parser rejects
 it. The finding is recorded in the row for each such model.

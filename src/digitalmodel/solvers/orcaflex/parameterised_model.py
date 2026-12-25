@@ -1,6 +1,6 @@
 """Parameterised OrcaFlex model YAML: model -> spec -> model round trip.
 
-Issue #2078, phases 2 and 3, first slice. The text format only is used; no
+Issue #2078, phases 2 and 3. The text format only is used; no
 OrcaFlex licence or ``OrcFxAPI`` import is required (the optional ``.dat``
 conversion at the end of this module is the only exception and is never
 called by the licence-free path).
@@ -616,8 +616,11 @@ def _named_objects(items: Any, where: str) -> list[tuple[Any, dict[str, Any]]]:
 
     OrcaFlex writes object sections as a list of mappings carrying ``Name``,
     or as a mapping keyed by name. Both are accepted; ``apply_spec`` writes
-    back into whichever form the base uses.
+    back into whichever form the base uses. A blank or ``~`` section
+    (``None`` or ``""``) is an empty section, as ``[]`` is.
     """
+    if items is None or (isinstance(items, str) and items == ""):
+        return []
     if isinstance(items, dict):
         pairs = []
         for name, obj in items.items():
@@ -680,7 +683,7 @@ def extract(model: ModelText) -> Extraction:
                 raise ModelTextError(f"{section} is not a mapping")
             spec[spec_key] = _extract_object(value, scope, section, coverage, findings, section)
         else:
-            spec[spec_key] = _extract_named_list(value or [], scope, section, coverage, findings, section)
+            spec[spec_key] = _extract_named_list(value, scope, section, coverage, findings, section)
     out_of_scope = {}
     for section, value in data.items():
         if section in SECTION_SCOPES or section in DEPENDENCY_KEYS:
