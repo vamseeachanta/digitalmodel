@@ -99,6 +99,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_pipe_cross_section_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_on_bottom_stability_module_report.py": (
+        "renders the on-bottom stability absolute-check analysis under "
+        "docs/reports/modules/on_bottom_stability, not docs/api; "
+        "tests/reporting/test_on_bottom_stability_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_riser_fatigue_module_report.py": (
         "renders the riser fatigue touchdown-core analysis under "
         "docs/reports/modules/riser_fatigue, not docs/api; "
