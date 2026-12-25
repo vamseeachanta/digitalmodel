@@ -1,9 +1,10 @@
 """Review findings F22 to F24 of the production_engineering module report (#7109).
 
-F22: ``GigoDetector.compare`` did not check the test record. A NaN oil rate
-gave a NaN divergence, which compares False with the 0.20 threshold, so the
-record was reported as not flagged; a static wellhead pressure of 0 psi raised
-ZeroDivisionError in the drawdown rule.
+F22: ``GigoDetector.compare`` did not check the test record. An infinite
+end rate was accepted (the stabilisation rule then compares NaN, False); a
+NaN oil rate or a negative water rate was refused only by the VLP traverse,
+as a water cut, without naming the field; a static wellhead pressure of 0 psi
+raised ZeroDivisionError in the drawdown rule.
 F23: a test GOR of 0 scf/bbl (no gas on test) was replaced by 500 scf/bbl in
 the VLP traverse, because ``0.0 or 500.0`` is 500.0.
 F24: a non-finite model rate from the IPR gave a NaN divergence and no flag.

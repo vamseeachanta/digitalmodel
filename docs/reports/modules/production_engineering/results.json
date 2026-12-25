@@ -20,6 +20,92 @@
       }
     }
   },
+  "gigo": {
+    "base": {
+      "duration_hours": 12.0,
+      "flowing_wellhead_pressure_psi": 200.0,
+      "separator_pressure_psi": 100.0,
+      "static_wellhead_pressure_psi": 1000.0,
+      "test_date": "2026-12-25",
+      "well_id": "SYNTHETIC-1",
+      "well_type": "flowing"
+    },
+    "cases": [
+      {
+        "case": "dead oil, matched (F23)",
+        "causes": [],
+        "divergence": 0.06046532594720505,
+        "fields": {
+          "gas_rate_mscfd": 0.0,
+          "oil_rate_bopd": 1000.0,
+          "water_rate_bwpd": 0.0
+        },
+        "flagged": false,
+        "gor_scf_bbl": 0.0,
+        "model_rate_bopd": 942.9822697001455,
+        "options": {},
+        "pwf_psi": 2057.0177302998545,
+        "test_rate_bopd": 1000.0,
+        "watercut": 0.0
+      },
+      {
+        "case": "500 scf/bbl, model above test",
+        "causes": [
+          "unknown"
+        ],
+        "divergence": 0.42614329425890246,
+        "fields": {
+          "gas_rate_mscfd": 500.0,
+          "oil_rate_bopd": 1000.0,
+          "water_rate_bwpd": 0.0
+        },
+        "flagged": true,
+        "gor_scf_bbl": 500.0,
+        "model_rate_bopd": 1742.5953029660373,
+        "options": {},
+        "pwf_psi": 1257.4046970339627,
+        "test_rate_bopd": 1000.0,
+        "watercut": 0.0
+      },
+      {
+        "case": "75 % water, skin 3",
+        "causes": [
+          "watercut_change",
+          "scale_or_formation_damage"
+        ],
+        "divergence": 0.4927725543192894,
+        "fields": {
+          "gas_rate_mscfd": 250.0,
+          "oil_rate_bopd": 500.0,
+          "water_rate_bwpd": 1500.0
+        },
+        "flagged": true,
+        "gor_scf_bbl": 500.0,
+        "model_rate_bopd": 985.7510752971752,
+        "options": {
+          "model_gor_scf_per_bbl": 500.0,
+          "skin": 3.0
+        },
+        "pwf_psi": 2014.2489247028248,
+        "test_rate_bopd": 500.0,
+        "watercut": 0.75
+      }
+    ],
+    "f23_unfixed": {
+      "divergence": 0.42614329425890246,
+      "model_rate_bopd": 1742.5953029660373
+    },
+    "ipr": {
+      "pb_psi": 2000.0,
+      "pi_bopd_psi": 1.0,
+      "pr_psi": 3000.0
+    },
+    "refusals": {
+      "IPR returns NaN (F24)": "the IPR gave a non-finite model rate, nan bopd, at Pwf 1257.4046970339627 psi",
+      "end rate infinite (F22)": "rate_end_bopd must be finite, got inf",
+      "static WHP 0 psi (F22)": "static_wellhead_pressure_psi must be positive, got 0.0"
+    }
+  },
   "inputs": {
     "esp": {
       "bhp_per_stage_hp": 0.25,
