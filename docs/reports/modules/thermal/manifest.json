@@ -1,23 +1,25 @@
 {
   "artifacts": {
-    "README.md": "a213089167a123a24d65ecfe10696e11591db65b38966b0b9340c0c882986486",
-    "changes.json": "6384ec979b05d47e208628d820a71123af58f3290b045807f3f807ea76477061",
-    "index.html": "b7d88ef71e73a3d88da019d3109597014122cdc63328282103bb5086cbf3ba2c",
-    "results.json": "27d26ed4f994efff273554320e0f6491ed5d94d08dd2486445084e1c9ac2a9cc"
+    "README.md": "3fbe3521ef17d1f512058385741148a58c2ababc8856573b54f42d571e9244f5",
+    "changes.json": "8c75b1a77bfd4ce7f131216ff2f22f46b8834b13f40dd390e0e5539df9a54ba6",
+    "index.html": "bee7c4e5cf1644a3a88ade0e89ccb105fc290fd9206cd059b3160f8e466a4ec1",
+    "results.json": "caf2199ea2a6ab25365c65daff06df9c33873765217001dc32ee491419644e07"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_thermal_module_report.py": "60e0ebd80122e44557733a97da7a65a829a9bdd312292149175c8c4da9eaa9f6",
+    "scripts/reports/build_thermal_module_report.py": "6f77bac55c57b984e3137e14fe70aef04b4d636546e89904ec3f9a3545ffc614",
     "src/digitalmodel/thermal/__init__.py": "9922abc2be9f132b559a14a0d3d5396d40758cbc41b30fe2e48c80703d088d44",
+    "src/digitalmodel/thermal/cold_plate.py": "d233e4fbea8db6c57953e47af898e0fc60d2c26ef966fd64ba69e58e9d062a7e",
     "src/digitalmodel/thermal/datacenter.py": "d314d0cd3212b145b0f7f51311d828d7915f9172c137e49b4a3ce658cdba9dd8",
     "src/digitalmodel/thermal/iso8861.py": "3ac8ec3c6c2dc847054c0fdd80fdce99fe5ec5caf7a58d07a662a82e8f3f0f85",
     "src/digitalmodel/thermal/liquid_cooling.py": "f976e655a7d5ec0a447a35aab1edd3149d70cb401ff48e21eb47a05e7118ebf1",
     "src/digitalmodel/thermal/lumped_network.py": "d83844be3a2bd794083d5de031f1891bc41bb6083c9d02e94db8087edf556160",
     "src/digitalmodel/thermal/natick.py": "e654cfed50dc5eae2005dbb22c7eee0d86b5b6ee7aaeff086ae1d3681b2373e4",
-    "tests/reporting/test_thermal_module_report.py": "e7c7f6d8261975a5aa27b34378bfb416c2070ea6aba67440b17f431e7e004310",
+    "tests/reporting/test_thermal_module_report.py": "9ca0ecc425069c83e49973c7405ad9f2820fc4f48509acebe35897711e131c55",
+    "tests/thermal/test_cold_plate_inputs_7116.py": "e0cd11b198a3c0ef7b85a4abf58ac17318f0a63e98d4485ac9987d21fe13315e",
     "tests/thermal/test_liquid_cooling_inputs_7116.py": "cd22cf7da10de94d3a172189f4fbc70c85ba63a54fee3b47bb2b72734daa4049",
     "tests/thermal/test_lumped_network_inputs_7116.py": "7ed1cd9f7b7a4e3a4e2711c144fb26beb39dbcf1ddd894e196f1b2382c0cdbbf",
     "tests/thermal/test_natick_inputs_7116.py": "bd7683ec7f606b50c046e61f2a9096d0a82d36933635e7223b81a0964f5d1bbd",
