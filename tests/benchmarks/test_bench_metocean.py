@@ -34,13 +34,11 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-# #6210 (#6347), #6211, #6213, #6214 (#6337), #7273 (#7285), #7272 (#7329) and
-# #7275 are fixed on main; their cases now pass.
+# #6210 (#6347), #6211, #6213, #6214 (#6337), #7273 (#7285), #7272 (#7329),
+# #7275 and #7413 (#7420) are fixed on main; their cases now pass.
 KNOWN_GAPS: dict[str, str] = {
     "spectrum-statistics-calm-sea":
         "#6212: spectrum_statistics raises ZeroDivisionError on a zero-energy spectrum",
-    "extreme-gev-fit-boolean-maxima":
-        "#7413: fit_gev reads booleans as 1.0 and 0.0 and fits them",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
