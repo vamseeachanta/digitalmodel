@@ -6,7 +6,7 @@ involved.
 1. Pipe wall under tension T and moment M, no pressure: the axial stress at
    the outer fibre is T/A + M*ro/I and von Mises equals |axial|, so the
    maximum tension is T = A*(sigma_allow - M*ro/I). Pipe OD 0.24765 m,
-   WT 0.034925 m: A = pi/4*(OD^2 - ID^2) = 0.0233400 m^2,
+   WT 0.034925 m: A = pi/4*(OD^2 - ID^2) = 0.0233402 m^2,
    I = pi/64*(OD^4 - ID^4) = 1.35582e-4 m^4; sigma_allow = 0.666*552 MPa.
 2. Bilinear curve E 200 GPa, f_y 400 MPa, hardening 2 GPa. The 0.2 % offset
    line sigma = E*(eps - 0.002) meets 400 + 2000*(eps - 0.002) MPa at
@@ -130,7 +130,7 @@ def test_failure_strain_above_applied_strain_is_not_reached():
 @pytest.mark.parametrize("moment", [1.0e5, 4.6e5, np.int32(100000)])
 def test_maximum_tension_is_symmetric_in_moment(analyzer, moment):
     # The most stressed fibre for -M is at -ro, with the same |sigma_b|,
-    # so the roots are A*(sigma_allow - |M|*ro/I) and -A*(sigma_allow + ...).
+    # so the roots are A*(sigma_allow - |M|*ro/I) and -A*(sigma_allow - |M|*ro/I).
     assert analyzer.calculate_maximum_tension(-moment) == pytest.approx(
         analyzer.calculate_maximum_tension(moment), rel=1e-12
     )
@@ -271,7 +271,7 @@ def test_numpy_integer_minimum_moment_is_not_wrapped(analyzer, moment):
 
 
 def test_int16_minimum_hand_value(analyzer):
-    # sigma_b = 32768*0.123825/1.355824e-4 = 29.927 MPa,
-    # T = 0.0233402*(367.632 - 29.927) MPa = 7.88212e6 N
+    # sigma_b = 32768*0.123825/1.355824e-4 = 29.926 MPa,
+    # T = 0.0233402*(367.632 - 29.926) MPa = 7.88212e6 N
     t_pos, _ = analyzer.calculate_maximum_tension(np.int16(-32768))
     assert t_pos == pytest.approx(7.88212e6, rel=1e-5)
