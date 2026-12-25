@@ -420,3 +420,99 @@ def test_cli_dwg_command_option(tmp_path):
     assert main(["--dwg-command", command, "--output", str(tmp_path / "b"), str(source)]) == 2
     assert main(["--dwg-command", command, "--dwg-timeout", "10",
                  "--output", str(tmp_path / "c"), str(source)]) == 0
+
+
+def test_relative_output_dwg_passes_through_api_and_cli(tmp_path, monkeypatch):
+    """#7072 follow-up: mkdtemp returns an absolute folder, so a relative output failed."""
+    from digitalmodel.cad.pilot import main
+
+    source, converter = fake_dwg(tmp_path / "inputs")
+    monkeypatch.chdir(tmp_path)
+    report = run_dxf_pilot([source], "rel", dwg_converter=converter)
+    row = report["files"][0]
+    assert row["status"] == "pass", row
+    assert (report["succeeded"], report["success_percent"]) == (1, 100.0)
+    assert row["outputs"]["dxf"].startswith("0001/cad-converter-")
+    assert (tmp_path / "rel" / row["outputs"]["dxf"]).is_file()
+    assert str(tmp_path) not in json.dumps(report)
+    command = " ".join(f"'{arg}'" for arg in converter.command)
+    assert main(["--dwg-command", command, "--dwg-timeout", "10",
+                 "--output", "cli_rel", str(source)]) == 0
+    saved = json.loads((tmp_path / "cli_rel" / "report.json").read_text())
+    assert saved["files"][0]["status"] == "pass" and saved["accepted"] is True
+
+
+@pytest.mark.parametrize("quote", ["", '"', "'"])
+def test_windows_dwg_command_keeps_backslashes(tmp_path, monkeypatch, quote):
+    """A folder named a\\b stands in for a Windows path: POSIX splitting drops the \\."""
+    from digitalmodel.cad import pilot
+
+    source, converter = fake_dwg(tmp_path / "a\\b")
+    monkeypatch.setattr(pilot, "_WINDOWS", True, raising=False)
+    command = " ".join(f"{quote}{arg}{quote}" for arg in converter.command)
+    assert pilot.main(["--dwg-command", command, "--dwg-timeout", "10",
+                       "--output", str(tmp_path / "out"), str(source)]) == 0
+    assert pilot.main(["--dwg-command", '"unbalanced {input} {output}', "--dwg-timeout",
+                       "10", "--output", str(tmp_path / "bad"), str(source)]) == 2
+
+
+def test_posix_dwg_command_still_unescapes(tmp_path, monkeypatch):
+    from digitalmodel.cad import pilot
+
+    monkeypatch.setattr(pilot, "_WINDOWS", False, raising=False)
+    assert pilot._split_command(r"tool a\ b {input} {output}") == [
+        "tool", "a b", "{input}", "{output}"]
+
+
+@pytest.mark.parametrize("timeout", [1e300, "next_above_max"])
+def test_dwg_timeout_above_platform_limit_is_refused_before_output(tmp_path, timeout):
+    """threading.TIMEOUT_MAX bounds subprocess waits; 1e300 s overflowed on Windows."""
+    import dataclasses
+    import threading
+
+    from digitalmodel.cad.pilot import main
+
+    if timeout == "next_above_max":
+        timeout = float(np.nextafter(threading.TIMEOUT_MAX, np.inf))
+    source, converter = fake_dwg(tmp_path / "inputs")
+    converter = dataclasses.replace(converter, timeout_seconds=1)
+    object.__setattr__(converter, "timeout_seconds", timeout)
+    with pytest.raises(ValueError, match="timeout_seconds"):
+        run_dxf_pilot([source], tmp_path / "exports", dwg_converter=converter)
+    assert not (tmp_path / "exports").exists()
+    command = " ".join(f"'{arg}'" for arg in converter.command)
+    assert main(["--dwg-command", command, "--dwg-timeout", repr(timeout),
+                 "--output", str(tmp_path / "cli"), str(source)]) == 2
+    assert not (tmp_path / "cli").exists()
+
+
+def test_dwg_timeout_at_platform_limit_and_numpy_types_pass(tmp_path):
+    import dataclasses
+    import threading
+
+    source, converter = fake_dwg(tmp_path / "inputs")
+    for index, timeout in enumerate([threading.TIMEOUT_MAX, np.int64(10), np.float64(10)]):
+        changed = dataclasses.replace(converter, timeout_seconds=timeout)
+        report = run_dxf_pilot([source], tmp_path / f"e{index}", dwg_converter=changed)
+        assert report["succeeded"] == 1, timeout
+
+
+@pytest.mark.parametrize("units", [True, np.bool_(True), np.nan, "furlong", np.str_("mm ")])
+def test_invalid_units_are_refused_before_output(tmp_path, units):
+    with pytest.raises(ValueError, match="units"):
+        run_dxf_pilot([drawing(tmp_path / "inputs")], tmp_path / "exports", units=units)
+    assert not (tmp_path / "exports").exists()
+
+
+@pytest.mark.parametrize("paths", ["drawing.dxf", Path("drawing.dxf"), b"drawing.dxf"])
+def test_single_path_instead_of_a_list_is_refused(tmp_path, paths):
+    with pytest.raises(TypeError, match="paths"):
+        run_dxf_pilot(paths, tmp_path / "exports")
+    assert not (tmp_path / "exports").exists()
+
+
+@pytest.mark.parametrize("bad", [True, None, np.nan, np.int64(1), 1 + 0j])
+def test_non_path_entries_are_refused_before_output(tmp_path, bad):
+    with pytest.raises(TypeError):
+        run_dxf_pilot([drawing(tmp_path / "inputs"), bad], tmp_path / "exports")
+    assert not (tmp_path / "exports").exists()

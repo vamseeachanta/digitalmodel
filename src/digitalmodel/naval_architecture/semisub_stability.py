@@ -374,8 +374,12 @@ def flooded_equilibrium(hull, space: FloodedSpace, displacement_t: float, *, lcg
                         kg_fluid_m: float, x_ap: float, lpp: float,
                         rho_t_m3: float = RHO_SEAWATER_T_M3,
                         max_heels_deg: Sequence[float] = _SWEEP_LIMITS_DEG,
+                        kg_fluid_long_m: Optional[float] = None,
                         ) -> FloodedResult:
     """One compartment open to the sea: equilibrium at the actual heel and the small-angle value.
+
+    ``kg_fluid_m`` carries the transverse free-surface correction (heel); ``kg_fluid_long_m``
+    the longitudinal one (trim, #6198), defaulting to ``kg_fluid_m``.
 
     The heel sweep (0.5 deg steps) is shortened when, at a large heel, the free-trim
     equilibrium has no stable solution (a pontoon or column end leaving the water); the
@@ -383,12 +387,14 @@ def flooded_equilibrium(hull, space: FloodedSpace, displacement_t: float, *, lcg
     """
     comp = space.compartment()
     kw = dict(x_ap=x_ap, lpp=lpp, rho_t_m3=rho_t_m3)
+    kg_long = kg_fluid_m if kg_fluid_long_m is None else kg_fluid_long_m
     res, swept, last_error = None, None, None
     for limit in max_heels_deg:
         heels = tuple(float(h) for h in np.arange(0.0, float(limit) + 1e-9, 0.5))
         try:
             res = damaged_stability(hull, [comp], displacement_t, lcg_m=lcg_from_ap_m,
-                                    kg_fluid_m=kg_fluid_m, heel_deg=heels, **kw)
+                                    kg_fluid_m=kg_fluid_m, kg_fluid_long_m=kg_long,
+                                    heel_deg=heels, **kw)
         except MeshContractError as error:
             last_error = error
             continue
@@ -400,7 +406,7 @@ def flooded_equilibrium(hull, space: FloodedSpace, displacement_t: float, *, lcg
         fixed = float_damaged(hull, [comp], displacement_t, 0.0, lcg_m=lcg_from_ap_m,
                               vcg_m=kg_fluid_m, free_trim=False, **kw)
         gm_long = fixed.i_long_m4 / fixed.volume_m3 + float(
-            fixed.plane_normal @ (fixed.buoyancy_centre - np.array([fixed.g_m[0], 0.0, kg_fluid_m])))
+            fixed.plane_normal @ (fixed.buoyancy_centre - np.array([fixed.g_m[0], 0.0, kg_long])))
         return FloodedResult(
             compartment=space.name, permeability=comp.permeability, equilibrium_heel_deg=None,
             draft_m=None, trim_by_stern_m=None, gm_damaged_m=fixed.gm_m(kg_fluid_m),
@@ -478,7 +484,8 @@ def semisub_stability(semi: SemiInput) -> SemiStabilityResult:
                      f"({abs(pos.trim_angle_deg):.2f} deg); GM and BM are taken at that waterplane")
     flooded = tuple(
         flooded_equilibrium(hull, space, disp, lcg_from_ap_m=lcg - semi.x_ap, kg_fluid_m=kg + fsc,
-                            x_ap=semi.x_ap, lpp=semi.length_m, rho_t_m3=rho)
+                            kg_fluid_long_m=kg + fsc_long, x_ap=semi.x_ap, lpp=semi.length_m,
+                            rho_t_m3=rho)
         for space in semi.compartments)
     return SemiStabilityResult(
         displacement_t=disp, volume_m3=v, waterplane_area_m2=pos.waterplane_area_m2, kb_m=kb,
