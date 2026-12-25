@@ -1,0 +1,1 @@
+- Subsea `TreeEntry` and `TreeCatalog.select` check inputs through `digitalmodel.common.validate`: booleans, NumPy booleans, None, complex, masked values, dates and non-text keys are refused; NumPy scalars are stored as Python numbers; a non-integer valve count now raises TypeError; a selection limit within a relative 1e-9 of an entry value counts as met (part of #2003).
