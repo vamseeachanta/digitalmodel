@@ -23,6 +23,10 @@ pilot = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = pilot  # dataclasses resolve the module by name
 _spec.loader.exec_module(pilot)
 
+# SALib 1.5.1 (the release that installs beside numpy<2) calls pd.unique on a
+# list; pandas 2.2 warns and the repository turns warnings into errors.
+pytestmark = pytest.mark.filterwarnings("ignore:unique with argument:FutureWarning")
+
 
 def _ishigami_analytic(a=7.0, b=0.1):
     v1 = (1 + b * math.pi**4 / 5) ** 2 / 2
