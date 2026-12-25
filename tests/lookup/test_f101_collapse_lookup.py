@@ -1,17 +1,16 @@
 """DNV-ST-F101 collapse, propagation and combined-loading lookup tables (pilot P14).
 
-The small grids below run in well under a second. On main, collapse and
-propagation break no invariant, and the two implementations agree in every
-cell. The combined-loading check breaks two invariants, because its
-external-pressure term has no gamma_m gamma_SC (see
-docs/lookup/f101_collapse/README.md). Those two are allowed to break; any other
-break fails. When the combined check is fixed the allowed set is still a
-superset, so the tests stay green.
+The small grids below run in well under a second. Collapse and propagation
+break no invariant, and the two implementations agree in every cell. Since
+#5984 (gamma_m gamma_SC on the external-pressure term) and #6112 (gamma_SC for
+the other limit states on the moment term), the combined-loading check breaks
+no invariant either: with no moment it equals the collapse check, and it agrees
+with ``local_buckling_lcc`` in every cell (docs/lookup/f101_collapse/README.md).
+Any break fails.
 """
 
 from __future__ import annotations
 
-import math
 import warnings
 
 import pytest
@@ -20,8 +19,6 @@ from digitalmodel.code_checks import dnv_os_f101 as cc
 from digitalmodel.lookup import check, lookup, spread
 from digitalmodel.lookup import f101_collapse as fc
 
-COMBINED_FORM = "module passes only where the Eq. 5.28 form passes"
-KNOWN_COMBINED = {fc.COMBINED_VS_COLLAPSE, COMBINED_FORM}
 
 # Hand calculation in docs/lookup/f101_collapse/README.md (Table 4): f_y = 0.96 SMYS,
 # p_el = 2E/(1-nu^2) (t/D)^3, p_p = 2 f_y alpha_fab t/D, p_c the root of
@@ -60,21 +57,20 @@ def _broken(report):
 
 def test_collapse_and_propagation_break_no_invariant(collapse_table):
     report = check(collapse_table, fc.collapse_invariants())
-    assert _broken(report) <= {fc.COMBINED_VS_COLLAPSE}, _broken(report)
+    assert _broken(report) == set(), _broken(report)
     assert report.checked["p_c_mpa non-increasing in D/t"] > 0
 
 
-def test_combined_breaks_only_the_known_invariants(combined_table):
+def test_combined_breaks_no_invariant(combined_table):
     report = check(combined_table, fc.combined_invariants())
-    assert _broken(report) <= KNOWN_COMBINED, _broken(report)
+    assert _broken(report) == set(), _broken(report)
+    assert report.checked[fc.COMBINED_VS_COLLAPSE] > 0
 
 
-def test_combined_without_moment_is_collapse_over_gamma_while_the_defect_stands(collapse_table):
-    ratios = {r["combined_util_no_moment"] / r["collapse_util"] for r in collapse_table}
-    if all(math.isclose(x, 1.0, rel_tol=1e-6) for x in ratios):
-        pytest.skip("combined pressure term now carries gamma_m gamma_SC")
-    for x in ratios:
-        assert x == pytest.approx(1.0 / (1.15 * 1.14), rel=1e-9)
+def test_combined_without_moment_equals_the_collapse_check(collapse_table):
+    # Before #5984 the ratio was 1 / (1.15 x 1.14) = 0.7628 in every cell.
+    for r in collapse_table:
+        assert r["combined_util_no_moment"] == pytest.approx(r["collapse_util"], rel=1e-12)
 
 
 @pytest.mark.parametrize("cell, expected", HAND)
@@ -90,14 +86,13 @@ def test_hand_calculated_cells(cell, expected):
 
 def test_hand_calculated_combined_cell():
     r = fc.combined_cell(30.0, 10.0, 0.4)
-    # p_c 15.0359 MPa on t2; module sqrt((1.14*1.15*0.4)^2 + (10/15.0359)^2)
-    # since #6112 (gamma_SC for the other limit states on the moment term),
-    # reference sqrt((1.311*0.4)^2 + (1.311*10/15.0359)^2).
+    # p_c 15.0359 MPa on t2; module and reference both
+    # sqrt((1.311*0.4)^2 + (1.311*10/15.0359)^2) = 1.0175, a fail. Before #5984
+    # the module gave sqrt((1.311*0.4)^2 + (10/15.0359)^2) = 0.8469, a pass.
     assert r["p_c_mpa"] == pytest.approx(15.0359, abs=6e-5)
     assert r["reference_util"] == pytest.approx(1.0175, abs=6e-5)
-    if r["module_pass"] == r["reference_pass"]:
-        pytest.skip("combined pressure term now carries gamma_m gamma_SC")
-    assert r["module_util"] == pytest.approx(0.8469, abs=6e-5)
+    assert r["module_util"] == pytest.approx(r["reference_util"], rel=1e-12)
+    assert not r["module_pass"] and not r["reference_pass"]
 
 
 def test_cell_is_a_direct_call():
@@ -131,15 +126,17 @@ def test_refinement_adds_cells_where_the_pass_flag_flips():
     assert flips  # collapse at 10 MPa passes at D/t 20 and fails at 40
 
 
-# --- Review round 2: the split of the 348 disagreements and the solver precision ---
+# --- Review round 2: the disagreement split and the solver precision ---
 
-# On the original grid: the strategy passes, local_buckling_lcc fails, and the
-# strategy still passes once its pressure term carries 1.15 x 1.14.
+# Before #5984 and #6112 the strategy passed these three cells, which
+# local_buckling_lcc fails, even with its pressure term carrying 1.15 x 1.14
+# (0.999210, 0.999882, 0.999271), because its moment multiplier was
+# 1.15 x 1.138. Now it gives the comparator's utilisation.
 MOMENT_CELLS = [
-    # D/t, p_e, M/M_p: p_c MPa, pressure-corrected util, comparator util
-    ((16.25, 15.0, 0.7), (49.285881, 0.999210, 1.000686)),
-    ((17.5, 13.75, 0.7), (44.989249, 0.999882, 1.001358)),
-    ((18.75, 12.5, 0.7), (41.055834, 0.999271, 1.000747)),
+    # D/t, p_e, M/M_p: p_c MPa, comparator util
+    ((16.25, 15.0, 0.7), (49.285881, 1.000686)),
+    ((17.5, 13.75, 0.7), (44.989249, 1.001358)),
+    ((18.75, 12.5, 0.7), (41.055834, 1.000747)),
 ]
 
 
@@ -160,26 +157,22 @@ def _bisect_pc(D_t, f0, smys, af, n=80):
 
 
 @pytest.mark.parametrize("cell, expected", MOMENT_CELLS)
-def test_three_disagreements_need_the_moment_multiplier_too(cell, expected):
+def test_former_moment_disagreements_now_agree(cell, expected):
     r = dict(zip(("D_t", "p_e_mpa", "m_ratio"), cell), **fc.combined_cell(*cell))
-    p_c, u_corr, u_ref = expected
+    p_c, u_ref = expected
     assert r["p_c_mpa"] == pytest.approx(p_c, abs=1e-6)
     assert r["reference_util"] == pytest.approx(u_ref, abs=1e-6)
-    if r["module_pass"] == r["reference_pass"]:
-        pytest.skip("combined check now agrees with local_buckling_lcc")
+    assert r["module_util"] == pytest.approx(r["reference_util"], rel=1e-9)
+    assert not r["module_pass"] and not r["reference_pass"]
     s = fc.split_disagreements([r])
-    assert s["moment_factor_also_needed"] == 1 and s["pressure_factor_explains"] == 0
-    assert s["moment_cells"][0]["util_pressure_corrected"] == pytest.approx(u_corr, abs=1e-6)
-    assert s["moment_multiplier_strategy"] == pytest.approx(1.15 * 1.138, rel=1e-12)
+    assert s["cells"] == 0
+    assert s["moment_multiplier_strategy"] == pytest.approx(1.15 * 1.14, rel=1e-12)
     assert s["multiplier_comparator"] == pytest.approx(1.15 * 1.14, rel=1e-12)
 
 
-def test_pressure_multiplier_alone_explains_the_hand_combined_cell():
+def test_hand_combined_cell_is_no_longer_a_disagreement():
     r = dict(D_t=30.0, p_e_mpa=10.0, m_ratio=0.4, **fc.combined_cell(30.0, 10.0, 0.4))
-    s = fc.split_disagreements([r])
-    if s["cells"] == 0:
-        pytest.skip("combined check now agrees with local_buckling_lcc")
-    assert s["pressure_factor_explains"] == 1 and s["moment_factor_also_needed"] == 0
+    assert fc.split_disagreements([r])["cells"] == 0
 
 
 def test_split_disagreements_unusual_inputs():
@@ -250,3 +243,30 @@ def test_solver_agreement_unusual_inputs():
     assert flip["decision_changes"] == 1
     with pytest.raises(KeyError, match="p_c_st_mpa"):
         fc.solver_agreement([{"p_c_mpa": 1.0}])
+
+
+def test_committed_summary_matches_the_current_code():
+    # The committed summary.json is public text; it went stale once (#6113
+    # round 4: 19,635 breaks and a passing hand cell after #5984 was fixed).
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "docs/lookup/f101_collapse/summary.json"
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    for table in ("collapse", "combined"):
+        for grid in ("base_grid", "refined_grid"):
+            assert summary[table][grid]["violating_cells"] == 0, (table, grid)
+    assert summary["combined_module_pass_reference_fail"]["cells"] == 0
+    for x in summary["combined_over_collapse_util_no_moment"]:
+        assert x == pytest.approx(1.0, rel=1e-12)
+    hand = summary["hand_combined"]
+    live = fc.combined_cell(hand["D_t"], hand["p_e_mpa"], hand["m_ratio"])
+    for key in ("module_util", "reference_util", "collapse_util", "p_c_mpa"):
+        assert hand[key] == pytest.approx(live[key], rel=1e-12), key
+    assert hand["module_pass"] == live["module_pass"]
+    for cell in summary["hand_cells"]:
+        args = (cell["D_t"], cell["ovality"], cell["smys_mpa"], cell["alpha_fab"])
+        assert cell["combined_util_no_moment"] == pytest.approx(
+            fc.collapse_cell(*args)["combined_util_no_moment"], rel=1e-12)
+    split = summary["combined_disagreement_split"]["refined"]
+    assert split["moment_multiplier_strategy"] == pytest.approx(1.15 * 1.14, rel=1e-12)

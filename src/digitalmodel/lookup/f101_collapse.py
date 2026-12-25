@@ -413,17 +413,14 @@ def _require(rows: list, cols: Sequence[str]) -> None:
 def split_disagreements(rows) -> dict:
     """Split the cells where the strategy passes and ``local_buckling_lcc`` fails.
 
-    The two checks differ in two multipliers at zero tension:
-
-    * pressure term: the strategy uses 1 (#5984), the comparator gamma_m gamma_SC
-      = 1.15 x 1.14 = 1.311;
-    * moment term: the strategy uses gamma_m ``DesignFactors.gamma_sc``
-      (1.15 x 1.138 = 1.3087; ``gamma_sc`` is documented as the
-      pressure-containment factor), the comparator gamma_m ``gamma_sc_other``
-      (1.15 x 1.14 = 1.311).
+    The two checks once differed in two multipliers at zero tension: the
+    strategy's pressure term had none (#5984) and its moment term used the
+    pressure-containment gamma_SC 1.138 (#6112). Both now use gamma_m
+    ``gamma_sc_other`` = 1.15 x 1.14 = 1.311, the comparator's multiplier, so
+    on the current code there are no disagreements to split.
 
     Each disagreement is recomputed with the comparator's pressure multiplier
-    but the strategy's own moment multiplier. Where that still passes
+    and the strategy's moment multiplier. Where that still passes
     (<= 1), the pressure term alone does not explain the cell and the moment
     multiplier matters too. Each row needs both pass flags: a row where
     ``module_pass`` or ``reference_pass`` is absent, None, NaN or not a boolean
@@ -433,7 +430,7 @@ def split_disagreements(rows) -> dict:
     rows = list(rows)
     _require(rows, ("module_pass", "reference_pass", "m_ratio", "pe_over_pc"))
     f = DesignFactors(SAFETY_CLASS)
-    k_moment = f.gamma_m * f.gamma_sc
+    k_moment = f.gamma_m * f.gamma_sc_other  # the strategy's since #6112
     k_pressure = f.gamma_m * f.gamma_sc_other
     complete = [r for r in rows if _flag(r.get("module_pass")) and _flag(r.get("reference_pass"))]
     not_evaluated = len(rows) - len(complete)

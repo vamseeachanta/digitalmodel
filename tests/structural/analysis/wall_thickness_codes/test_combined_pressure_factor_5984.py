@@ -1,13 +1,14 @@
 """Combined loading: gamma_m gamma_SC on the external-pressure term (#5984).
 
-DNV-OS-F101 (October 2013) Sec. 5 D605, Eq. 5.28, external overpressure:
+DNV-OS-F101 (October 2013) Sec. 5 D607, Eq. 5.28, external overpressure:
     {g M_Sd / M_p + (g S_Sd / S_p)^2}^2 + (g (p_e - p_min) / p_c)^2 <= 1,
     g = gamma_m gamma_SC, gamma_m 1.15 and gamma_SC from the row for the other
     limit states, 1.04 / 1.14 / 1.26, as the issue assumes. The table numbers
     for these factors (Tables 5-2 and 5-3 in the repository's edition audit and
     pipeline test) are not verified here against the licensed text.
-With no moment and no tension this is p_e <= p_c / (gamma_m gamma_SC), the
-system collapse check (Eq. 5.10) on the same wall.
+With no moment and no tension this is p_e <= p_c(t2) / (gamma_m gamma_SC); it
+equals the system collapse check (Eq. 5.10) here because t1 = t2 and the 2013
+collapse divisor is the same gamma_m gamma_SC.
 
 Pipe: D 0.6 m, t 0.02 m (D/t 30), no tolerance or corrosion, so t1 = t2.
 Clause numbers are those of DNV-OS-F101 (October 2013), the checked edition;
@@ -171,3 +172,27 @@ def test_numpy_integer_pressure_gives_same_result(kind):
 def test_nan_load_is_rejected(field):
     with pytest.raises(ValueError):
         run(**{field: float("nan")})
+
+
+@pytest.mark.parametrize("field", ["internal_pressure", "external_pressure"])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), np.float64("nan")])
+def test_non_finite_pressure_set_after_construction_is_rejected(field, bad):
+    # DesignLoads is mutable. A NaN p_i set later went through max(nan, 0.0)
+    # and gave 0.97352 (p_i 20, p_e 10 MPa, M 1 MN m), a false pass; main gave nan.
+    a = run(p_e=10e6, p_i=20e6, moment=1e6)
+    setattr(a.loads, field, bad)
+    with pytest.raises(ValueError, match="finite pressures"):
+        a.check_combined_loading()
+
+
+def test_strategy_direct_call_rejects_nan_internal_pressure():
+    # The lookup builder calls the strategy directly, without perform_analysis.
+    from digitalmodel.structural.analysis.wall_thickness_codes.dnv_st_f101 import (
+        DnvStF101Strategy,
+    )
+    a = run(p_e=10e6, p_i=20e6)
+    a.loads.internal_pressure = float("nan")
+    with pytest.raises(ValueError, match="finite pressures"):
+        DnvStF101Strategy()._check_combined_loading(
+            a.geometry, a.material, a.loads, a.factors
+        )

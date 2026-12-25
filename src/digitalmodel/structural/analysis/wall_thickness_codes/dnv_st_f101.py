@@ -445,6 +445,13 @@ class DnvStF101Strategy:
 
         p_e = loads.external_pressure
         p_i = loads.internal_pressure
+        # DesignLoads validates on construction but is mutable, and the
+        # max() calls below would turn a NaN pressure into a finite result.
+        if not (math.isfinite(p_e) and math.isfinite(p_i)):
+            raise ValueError(
+                "combined loading needs finite pressures, got "
+                f"internal_pressure={p_i!r}, external_pressure={p_e!r}"
+            )
         # Minimum sustainable internal pressure. DesignLoads.internal_pressure
         # is the local incidental pressure, a maximum, so it is not credited
         # as support; zero, as in the collapse check.
@@ -452,11 +459,12 @@ class DnvStF101Strategy:
 
         # Two pressure terms; the larger governs (signed: + internal, - external).
         # Internal overpressure (Eqs. 5.19, 5.20): (p_i - p_e) / p_c, unfactored.
-        # External overpressure (Sec. 5 D605, Eq. 5.28): g (p_e - p_min) / p_c,
-        # g = gamma_m gamma_SC (other limit states row, Table 5-3). The pipe can
-        # sit at p_min whatever the incidental pressure, so this term applies
-        # whenever p_e > p_min, and with no moment or tension the check equals
-        # system collapse (Eq. 5.10) on the same wall (#5984).
+        # External overpressure (Sec. 5 D607, Eq. 5.28): g (p_e - p_min) / p_c,
+        # g = gamma_m gamma_SC (other limit states row, Table 5-3), p_c on t2.
+        # The pipe can sit at p_min whatever the incidental pressure, so this
+        # term applies whenever p_e > p_min (#5984). With no moment or tension
+        # it equals g p_e / p_c(t2); that is the system collapse value only
+        # when collapse uses the same wall and the same divisor.
         if p_c > 0:
             q_internal = max(p_i - p_e, 0.0) / p_c
             q_external = gamma_m * gamma_sc * max(p_e - p_min, 0.0) / p_c
