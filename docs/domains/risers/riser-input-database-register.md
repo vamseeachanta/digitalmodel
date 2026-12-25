@@ -35,6 +35,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 7 | 2026-12-25 | Count the SCR and drilling-riser stack-up catalogues (#7289, #7293); read record fields behind a local schema reference. |
 | 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |
 | 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |
+| 10 | 2026-12-25 | Count the rigid jumper and spool family templates (#7301). |
 
 Table 1. Register revision history.
 
@@ -54,6 +55,7 @@ Table 1. Register revision history.
 | Tensioners | `data/riser_tensioners/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Steel catenary risers | `data/scr_configurations/data.json` | json | 3 | records | populated | citation_id per row resolved in sources.yml | none |
 | Stack-ups and rig interface | `data/drilling_riser_stackups/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
+| Rigid jumpers and spools | `data/rigid_jumpers/data.json` | json | 4 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
 | Soil | `data/spudcan_penetration/data.json` | json | 2 | records | populated | citation_id per row resolved in sources.yml | none |
