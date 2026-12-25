@@ -418,6 +418,14 @@ class CurveFamily:
         return tuple(curve.resistances for curve in self.curves)
 
 
+def _sequence(value: Any, name: str) -> tuple:
+    """Return the items of an iterable argument, refusing a non-iterable one."""
+    try:
+        return tuple(value)
+    except TypeError as error:
+        raise ValueError(f"{name} must be a sequence") from error
+
+
 def assemble_py_family(
     *, layers: Sequence[ClayLayer], depths_m: Sequence[float], diameter_m: float,
     displacements_m: Sequence[float], cyclic: bool = False,
@@ -430,8 +438,13 @@ def assemble_py_family(
     integrated overburden and average effective unit weight for zr. Layered
     wedge mechanisms, group effects and monopile calibration are NOT_EVALUATED.
     """
-    layers = tuple(layers)
-    depths = tuple(depths_m)
+    # F34: a non-sequence argument raised TypeError and a non-ClayLayer item
+    # raised AttributeError; both are input errors like the other checks.
+    layers = _sequence(layers, "layers")
+    depths = _sequence(depths_m, "depths_m")
+    grid = _sequence(displacements_m, "displacements_m")
+    if not all(isinstance(layer, ClayLayer) for layer in layers):
+        raise ValueError("layers must hold ClayLayer items")
     if not layers or layers[0].top_m != 0:
         raise ValueError("profile must start at mudline")
     if any(a.bottom_m != b.top_m for a, b in zip(layers, layers[1:])):
@@ -444,7 +457,6 @@ def assemble_py_family(
         raise ValueError("depths must increase inside the profile")
     tops = tuple(layer.top_m for layer in layers)
     curves, indices, provenance = [], [], []
-    grid = tuple(displacements_m)
     for depth in depths:
         index = bisect_right(tops, depth) - 1
         layer = layers[index]
