@@ -13,10 +13,15 @@ because the value depends on the code and on whether the condition is
 operating, extreme or damaged. The loads are taken as the solver computed
 them; this summary applies no load or resistance factor of its own.
 
-Not established here: tension piles (a negative load is refused, because
-``pile_capacity`` gives compression capacity with end bearing, which a tension
-pile does not have), lateral pile response, group effects and cyclic
-degradation of capacity.
+Tension piles: ``summarise_pile_tension_fos`` gives FOS = tension capacity /
+tension load, both in kN, with the tension capacity a caller value only. A
+``PileCapacityResult`` is refused there: its total includes end bearing, which
+a tension pile does not have, and a tension capacity derived from it (shaft
+friction, pile weight, any reduction in tension) is not established here.
+``summarise_pile_fos`` still refuses a negative load.
+
+Not established here: tension capacity from ``pile_capacity``, lateral pile
+response, group effects and cyclic degradation of capacity.
 
 Accepted input: loads as a mapping of pile id to load [kN] or a sequence of
 (id, load) pairs; capacities as a mapping of the same ids to a
@@ -59,6 +64,7 @@ class PileFOSSummary:
     margin: float  # governing_fos - required_fos; negative when below
     status: str  # "meets_required" or "below_required"
     note: str
+    loading: str = "compression"  # or "tension"
 
 
 def _loads(loads: Mapping[str, object] | Iterable[tuple[str, object]]) -> list[tuple[str, float]]:
@@ -108,6 +114,41 @@ def summarise_pile_fos(
     required_fos: finite and above zero; FOS == required passes.
     required_fos_source: non-empty text naming where the value comes from.
     """
+    return _summarise(loads, capacities, _capacity, "compression",
+                      required_fos=required_fos, required_fos_source=required_fos_source)
+
+
+def _tension_capacity(pile_id: str, value: object) -> tuple[float, str]:
+    if isinstance(value, PileCapacityResult):
+        raise ValueError(
+            f"tension capacity of {pile_id} from pile_capacity is not established "
+            "(its total includes end bearing); give the tension capacity in kN"
+        )
+    return (require_positive(f"tension capacity of {pile_id}", value),
+            "caller tension capacity [kN]")
+
+
+def summarise_pile_tension_fos(
+    loads: Mapping[str, object] | Iterable[tuple[str, object]],
+    capacities: Mapping[str, object],
+    *,
+    required_fos: float,
+    required_fos_source: str,
+) -> PileFOSSummary:
+    """Tension pile FOS, governing pile and piles below the required FOS.
+
+    loads: pile id to axial tension load [kN] as a positive magnitude.
+    capacities: pile id to tension capacity [kN], caller values only.
+    required_fos: finite and above zero; FOS == required passes. It may differ
+        from the compression value; no default is applied.
+    required_fos_source: non-empty text naming where the value comes from.
+    """
+    return _summarise(loads, capacities, _tension_capacity, "tension",
+                      required_fos=required_fos, required_fos_source=required_fos_source)
+
+
+def _summarise(loads, capacities, capacity, loading: str, *, required_fos: float,
+               required_fos_source: str) -> PileFOSSummary:
     req = require_positive("required_fos", required_fos)
     if not isinstance(required_fos_source, str) or not required_fos_source.strip():
         raise ValueError("required_fos_source must name the code, clause and load case")
@@ -124,7 +165,7 @@ def summarise_pile_fos(
         )
     rows = []
     for pile_id, load in pairs:
-        cap, basis = _capacity(pile_id, capacities[pile_id])
+        cap, basis = capacity(pile_id, capacities[pile_id])
         fos = cap / load
         if fos != fos or fos == float("inf"):
             raise ValueError(f"FOS of {pile_id} is outside the float range")
@@ -139,14 +180,15 @@ def summarise_pile_fos(
     )
     fails = low < req
     tie = f" (tied with {', '.join(governing[1:])})" if len(governing) > 1 else ""
+    piles = "piles" if loading == "compression" else "piles in tension"
     if fails:
         note = (
-            f"{len(below)} of {len(rows)} piles are below FOS {req:g}; "
+            f"{len(below)} of {len(rows)} {piles} are below FOS {req:g}; "
             f"pile {governing[0]}{tie} governs at FOS {low:.4g} < {req:g}."
         )
     else:
         note = (
-            f"All {len(rows)} piles meet FOS {req:g}; "
+            f"All {len(rows)} {piles} meet FOS {req:g}; "
             f"pile {governing[0]}{tie} governs at FOS {low:.4g} >= {req:g}."
         )
     return PileFOSSummary(
@@ -162,4 +204,5 @@ def summarise_pile_fos(
         margin=low - req,
         status="below_required" if fails else "meets_required",
         note=note,
+        loading=loading,
     )

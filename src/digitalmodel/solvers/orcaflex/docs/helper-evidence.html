@@ -34,7 +34,6 @@ it does not qualify native analyses or the full helper package.</p>
   <tr><td>6</td><td>2026-12-24</td><td>Every top-level OrcaFlex test file receives a dependency status from its static import chain, so test entries outside this slice are classified (issue #2522).</td></tr>
   <tr><td>7</td><td>2026-12-24</td><td>The 42 implementation-map rows of the agent pack whose line ranges did not match their symbol at the code pin are corrected, and a test checks every row against the spans recorded from Git at the pin; two test files added after revision 6 are classified (issue #2522).</td></tr>
   <tr><td>8</td><td>2026-12-24</td><td>The inventory counts sentence is corrected from 53 to 55 helpers without an interface import, after two helpers were added, and the inventory test now checks the sentence; one test file added after revision 7 is classified (issue #2522).</td></tr>
-  <tr><td>9</td><td>2026-12-25</td><td>Two test files added after revision 8 are classified, and the test file counts are updated from 117 to 119 files (issue #2522).</td></tr>
 </table>
 
 <h2>Source basis and reading boundary</h2>
@@ -317,8 +316,8 @@ client (<code>requests</code>, <code>httpx</code>, <code>aiohttp</code>, <code>s
 <code>http.client</code> or <code>urllib.request</code>); mocked calls are not
 distinguished. <strong>offline</strong>: neither. The root and OrcaFlex conftest files are
 offline by the same trace. Subdirectory tests, imports loaded by name at run time and
-third-party packages are not traced. Test file counts: 119 files; 63 offline,
-56 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
+third-party packages are not traced. Test file counts: 121 files; 64 offline,
+57 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
 <table>
   <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
   <tr><th>Test file</th><th>Dependency status</th></tr>
@@ -331,6 +330,7 @@ third-party packages are not traced. Test file counts: 119 files; 63 offline,
   <tr data-test-file="test_case_spec_buoyancy_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_buoyancy_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_examples_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_examples_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_examples_riser_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_examples_riser_7287.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_case_spec_hs_tp_fit_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_hs_tp_fit_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_joint_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_joint_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_links_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_links_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_moordyn_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_moordyn_7287.py</code></td><td>interface-dependent</td></tr>
@@ -341,6 +341,7 @@ third-party packages are not traced. Test file counts: 119 files; 63 offline,
   <tr data-test-file="test_corpus_inventory.py" data-test-status="offline"><td><code>test_corpus_inventory.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_cumulative_histogram_bins_4349.py" data-test-status="interface-dependent"><td><code>test_cumulative_histogram_bins_4349.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_duplicate_inventory.py" data-test-status="offline"><td><code>test_duplicate_inventory.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_duplicate_sets_doc_7600.py" data-test-status="offline"><td><code>test_duplicate_sets_doc_7600.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_dynamics_evidence_2520.py" data-test-status="interface-dependent"><td><code>test_dynamics_evidence_2520.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_dynamics_progress.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_dynamics_progress.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
   <tr data-test-file="test_environment_defaults_vs_orcfxapi.py" data-test-status="offline"><td><code>test_environment_defaults_vs_orcfxapi.py</code></td><td>offline</td></tr>
