@@ -369,6 +369,16 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             pytest.approx(0.358704)
         )
         assert result["thickness"]["With Corrosion Allowance"] == pytest.approx(0.375)
+    elif workflow["id"] == "weld-fatigue-quickcheck":
+        result = cfg["weld_fatigue"]["result"]
+        # DNV-RP-C203 Table 2-2, class F with CP above 1e6 cycles: m = 5, log a = 15.091;
+        # thickness factor (40/25)^0.25. D = 25 x (1e5/N(28 MPa) + 1e6/N(16 MPa)).
+        factor = (40.0 / 25.0) ** 0.25
+        allowable = [10**15.091 / (s * factor) ** 5 for s in (28.0, 16.0)]
+        damage = 25.0 * (1.0e5 / allowable[0] + 1.0e6 / allowable[1])
+        assert result["total_damage"] == pytest.approx(damage, rel=1e-9)
+        assert result["pass_fail"] == "PASS"
+        assert cfg["screening_status"] == "pass"
     elif workflow["id"] == "fatigue-analysis":
         damage = cfg["fatigue_analysis"]["damage"]
         # Miner sum: 500000/460740.162 + 2000000/2087133.789
@@ -1671,11 +1681,15 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "tubular-design-envelope":
         summary = cfg["tubular_design"]["summary"]
         assert summary["geometry"]["yield_force_lbf"] == pytest.approx(603928.713320)
+        # Closed VME envelope (#6275): both hoop roots on a 40-point axial grid
+        # r_i = -1 + 2 i / 39. The burst peak is at r = 23/39 = 0.589744:
+        # q = (r + sqrt(4 - 3 r^2)) / 2 = 1.154611, dp = q x (80,000 / 1.2)
+        # x (0.724 / 6.638) = 8,395.486 psi; the collapse peak mirrors it.
         assert summary["envelopes"]["vme_isotropic"]["max_pressure_psi"] == (
-            pytest.approx(7224.808854)
+            pytest.approx(8395.485799)
         )
         assert summary["envelopes"]["vme_isotropic"]["min_pressure_psi"] == (
-            pytest.approx(-7224.808854)
+            pytest.approx(-8395.485799)
         )
         assert summary["envelopes"]["api_ellipse"]["max_pressure_psi"] == (
             pytest.approx(4984.071753)

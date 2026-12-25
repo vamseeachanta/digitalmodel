@@ -17,6 +17,10 @@ Intensity measures, all from the supplied acceleration without filtering:
   NP-5930, 1988, without the 0.025 g threshold of later standardised CAV).
 - Significant duration D5-95: time between 5% and 95% of the final Arias
   intensity (Trifunac and Brady, 1975, BSSA 65(3), 581-626).
+- Housner spectrum intensity SI = integral of PSV(T, zeta) dT over
+  0.1 s <= T <= 2.5 s, in m (Housner, 1952, "Spectrum intensities of
+  strong-motion earthquakes", Proc. Symposium on Earthquake and Blast
+  Effects on Structures, EERI). PSV is evaluated at 0.01 s steps.
 Integrals use the trapezoidal rule on the samples.
 
 The Newmark average-acceleration step elongates the period; this module
@@ -30,9 +34,12 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values, non_negative
 from digitalmodel.seismic.sdof import integrate_sdof
 
 STANDARD_GRAVITY_M_S2 = 9.80665  # CGPM (1901) conventional value
+# Housner (1952) period band, 0.1 s to 2.5 s, sampled every 0.01 s.
+HOUSNER_PERIODS_S = np.linspace(0.1, 2.5, 241)
 
 
 @dataclass(frozen=True)
@@ -162,3 +169,39 @@ def intensity_measures(
         cav_m_s=cav,
         significant_duration_5_95_s=duration,
     )
+
+
+def housner_spectrum_intensity(
+    time_s: list[float] | np.ndarray,
+    ground_acceleration_m_s2: list[float] | np.ndarray,
+    *,
+    damping_ratio: float = 0.05,
+) -> float:
+    """Housner spectrum intensity SI (m) of one record (module docstring).
+
+    PSV is computed at each of HOUSNER_PERIODS_S and integrated over period
+    with the trapezoidal rule. The record must satisfy integrate_sdof and a
+    time step of at most 0.01 s (T/10 at the shortest period, 0.1 s).
+
+    Args:
+        time_s: Finite, uniform, increasing sample times (s); real numbers
+            only (booleans, complex, masked, time-typed entries refused).
+        ground_acceleration_m_s2: Finite acceleration samples (m/s²), same
+            length as time_s and with the same real-number restriction.
+        damping_ratio: Finite real scalar >= 0 (fraction of critical);
+            5 % by default.
+
+    Raises:
+        TypeError: Non-real samples or damping ratio.
+        ValueError: Non-finite or mismatched samples, negative damping, or a
+            time step coarser than 0.01 s.
+    """
+    time = finite_values("time_s", time_s)
+    acc = finite_values("ground_acceleration_m_s2", ground_acceleration_m_s2)
+    damping = non_negative("damping_ratio", damping_ratio)
+    spectrum = elastic_response_spectrum(
+        time, acc, HOUSNER_PERIODS_S, damping_ratio=damping
+    )
+    psv = spectrum.psv_m_s
+    steps = np.diff(HOUSNER_PERIODS_S)
+    return float(np.sum(0.5 * (psv[1:] + psv[:-1]) * steps))
