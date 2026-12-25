@@ -188,9 +188,10 @@ _PISA_INPUTS = {
     "pisa_dunkirk_sand_py": ("effective_unit_weight_kn_m3", "relative_density", "g0_kpa"),
 }
 PISA_NOT_ESTABLISHED = (
-    "distributed moment, base shear and base moment springs are not established; "
-    "these results use the PISA distributed lateral load springs only and do not "
-    "reproduce a PISA monopile analysis"
+    "distributed moment, base shear and base moment springs are not carried by "
+    "the beam solver (they exist as springs in pisa_py); these results use the "
+    "PISA distributed lateral load springs only and do not reproduce a PISA "
+    "monopile analysis"
 )
 
 
