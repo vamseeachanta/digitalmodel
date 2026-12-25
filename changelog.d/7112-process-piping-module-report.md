@@ -1,0 +1,1 @@
+- `process_piping`: module report with a worked example of pipe head loss, NPSH available and pump total dynamic head; `pipe_head_loss` returns a NaN equivalent factor instead of raising ZeroDivisionError at an underflowing Hazen-Williams flow (#7112).

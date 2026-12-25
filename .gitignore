@@ -506,6 +506,14 @@ docs/reports/*
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
 
+# process_piping module report (#7112)
+!/docs/reports/modules/process_piping/
+/docs/reports/modules/process_piping/*
+!/docs/reports/modules/process_piping/README.md
+!/docs/reports/modules/process_piping/index.html
+!/docs/reports/modules/process_piping/changes.json
+!/docs/reports/modules/process_piping/results.json
+!/docs/reports/modules/process_piping/manifest.json
 # weather_window module report (#7123)
 !/docs/reports/modules/weather_window/
 /docs/reports/modules/weather_window/*
@@ -937,6 +945,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
+!/scripts/reports/build_process_piping_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
