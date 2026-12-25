@@ -1,0 +1,1 @@
+- The structural FE module report stores the Euler relative error derived from its stored 10-significant-figure loads, so eigensolver round-off on another platform no longer breaks the byte-identical rebuild (#6946).

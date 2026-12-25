@@ -21,6 +21,15 @@ from .file_namer import FatigueFileNamer, OverallFileNamer, create_output_struct
 logger = logging.getLogger(__name__)
 
 
+def _strut_summary(df_results: pd.DataFrame) -> pd.DataFrame:
+    """Strut life is 1 / annual damage summed over its conditions (Miner sum)."""
+    summary = df_results.groupby('strut', as_index=False)['annual_damage'].sum()
+    damage = summary['annual_damage'].to_numpy(dtype=float)
+    with np.errstate(divide='ignore'):
+        summary['fatigue_life_years'] = np.where(damage > 0, 1.0 / damage, np.inf)
+    return summary
+
+
 class IntegratedFatigueProcessorWithNaming:
     """
     Integrated fatigue analysis processor with proper file naming
@@ -204,10 +213,7 @@ class IntegratedFatigueProcessorWithNaming:
             summary_file = namer.get_summary_filename()
             
             # Group by strut to find critical strut
-            strut_summary = df_results.groupby('strut').agg({
-                'annual_damage': 'sum',
-                'fatigue_life_years': 'min'
-            }).reset_index()
+            strut_summary = _strut_summary(df_results)
             
             # Find critical strut
             critical_strut_idx = strut_summary['fatigue_life_years'].idxmin()
@@ -268,10 +274,7 @@ class IntegratedFatigueProcessorWithNaming:
             summary_file = namer.get_summary_filename()
             
             # Group by strut to find critical strut
-            strut_summary = df_results.groupby('strut').agg({
-                'annual_damage': 'sum',
-                'fatigue_life_years': 'min'
-            }).reset_index()
+            strut_summary = _strut_summary(df_results)
             
             # Find critical strut
             critical_strut_idx = strut_summary['fatigue_life_years'].idxmin()

@@ -272,6 +272,25 @@ class TestTowline:
         with pytest.raises(ValueError, match="line_load_t"):
             snapback_recoil_energy(np.float64("nan"), 200.0, 150.0)
 
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"elongation_at_break": float("nan")},
+            {"elongation_at_break": float("inf")},
+            {"line_length_m": float("nan")},
+            {"line_length_m": float("inf")},
+            {"line_mbl_t": float("nan")},
+            {"line_mbl_t": float("inf")},
+            {"line_mbl_t": -150.0},
+        ],
+    )
+    def test_snapback_energy_refuses_bad_line_property(self, kwargs):
+        """#6028: NaN, infinite or non-positive length, MBL or elongation is refused."""
+        args = {"line_load_t": 50.0, "line_length_m": 200.0, "line_mbl_t": 150.0}
+        args.update(kwargs)
+        with pytest.raises(ValueError, match="finite and positive"):
+            snapback_recoil_energy(**args)
+
 
 # ---------------------------------------------------------------------------
 # emissions / hybrid (#1198)

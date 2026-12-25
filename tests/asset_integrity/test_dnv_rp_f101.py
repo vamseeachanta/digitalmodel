@@ -659,3 +659,47 @@ def test_grade_above_x80_is_flagged_and_not_accepted():
     assert x80.applicability.ok and x80.acceptable is True
     assert x100.applicability.flags == ["DNV_F101_SMTS_GT_X80"]
     assert x100.acceptable is None
+
+# ---------------------------------------------------------------------------
+# #6250: a wall of half the diameter or more leaves no bore (D - 2t <= 0)
+# ---------------------------------------------------------------------------
+import numpy as np  # noqa: E402  (kept here so pinned line ranges above hold)
+
+
+def _assess_each_way(D_in, t_in):
+    """Call the three public assessments that share the geometry check."""
+    dnv_f101_single_defect(D_in, t_in, 0.1, 2.0, 70_000.0)
+    dnv_f101_psf(D_in, t_in, 0.1, 2.0, 70_000.0, **PSF_2015)
+    dnv_f101_interacting(D_in, t_in, [(0.0, 2.0, 0.1)], 70_000.0)
+
+
+@pytest.mark.parametrize("D_in, t_in", [
+    (1.0, 0.6),  # issue case: bore D - 2t = -0.2 in
+    (1.0, 0.5),  # zero bore, D = 2t (issue comment)
+    (np.int32(2), np.int32(1)),  # NumPy integers, D = 2t
+    (np.float64(1.0), np.float32(0.75)),
+])
+def test_wall_of_half_the_diameter_or_more_is_refused(D_in, t_in):
+    with pytest.raises(ValueError, match="2t < D"):
+        _assess_each_way(D_in, t_in)
+
+
+def test_issue_6250_single_defect_case_is_refused():
+    # Before the fix this returned 193,407.217 psi (intact 210,000 psi).
+    with pytest.raises(ValueError, match="no pipe bore"):
+        dnv_f101_single_defect(1.0, 0.6, 0.1, 2.0, 70_000.0)
+
+
+def test_wall_just_under_half_the_diameter_is_assessed():
+    # D = 1.0 in, t = 0.49 in: sqrt(D t) = 0.7, Q = sqrt(1 + 0.31 x (2 / 0.7)^2)
+    # = 1.878992; intact 2 x 0.49 x 70,000 / 0.51 = 134,509.804 psi;
+    # capacity 134,509.804 x (1 - 0.1 / 0.49) / (1 - 0.1 / (0.49 Q)) = 120,103.542 psi.
+    res = dnv_f101_single_defect(1.0, 0.49, 0.1, 2.0, 70_000.0)
+    assert res.capacity_pressure_psi == pytest.approx(120_103.542, abs=0.01)
+    _assess_each_way(1.0, 0.49)
+
+
+@pytest.mark.parametrize("D_in, t_in", [(float("nan"), 0.5), (1.0, float("nan"))])
+def test_nan_geometry_is_still_refused(D_in, t_in):
+    with pytest.raises(ValueError, match="finite"):
+        _assess_each_way(D_in, t_in)

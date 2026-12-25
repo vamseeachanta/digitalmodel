@@ -8,8 +8,8 @@ workflow basename `vessel_stability_screening` run a deterministic
 stability screen from config: a draft-indexed hydrostatic table, a loading
 condition with per-tank free-surface correction, a GZ curve from a GZ table
 or KN cross-curves, cited stability criteria (IMO IS Code 2008 Part A
-intact set, 46 CFR 170.170 weather criterion, 46 CFR 173.005-series style
-lifting/crane-heel criteria), a max-KG (KG-limit) screen per criterion, and
+intact set, 46 CFR 170.170 weather criterion, cited lifting/crane-heel
+criteria), a max-KG (KG-limit) screen per criterion, and
 a `damage_cases` section (slice 2): flooded-compartment groups by the
 added-weight method or directly supplied damaged hydrostatics/KN, screened
 against cited survival criteria (46 CFR Part 174 per the applicable vessel
@@ -68,8 +68,8 @@ are baked in).
      `GM ≥ P·A·H / (W·tan(T))`, `T = min(14°, deck-edge immersion)`; the
      wind pressure `P` (service- and edition-dependent) is a cited config
      input.
-   * Lifting/crane heel (46 CFR 173.005-series style): heeling arm
-     `HA(phi) = HM·cos(phi)/W` from a hook load × transverse outreach (or
+   * Lifting/crane heel: heeling arm
+     `HA(phi) = HM·cos(phi)/W` (the form of 46 CFR 173.025(c)) from a hook load × transverse outreach (or
      a direct heeling moment, not both); static equilibrium heel at the first
      GZ/HA intersection (bisection); criteria are a cited maximum
      equilibrium heel (capped by the deck-edge and downflooding angles) and an

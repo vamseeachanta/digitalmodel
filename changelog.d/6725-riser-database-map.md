@@ -1,0 +1,1 @@
+- Map the riser database loading, catalogue extraction, cited factor lookups and criteria lookup in the implementation map (#6725).

@@ -157,8 +157,8 @@ def _effective_tension_n(settings: dict[str, Any]) -> float:
         if value is None:
             raise ValueError("tsj_sizing effective_tension_N is required")
         value = float(value) * 1000.0
-    if value <= 0.0:
-        raise ValueError("tsj_sizing effective_tension_N must be positive")
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError("tsj_sizing effective_tension_N must be positive and finite")
     return value
 
 
@@ -176,8 +176,8 @@ def _pressure_pa(
         if value is None:
             return default
         pressure = float(value) * 1.0e6
-    if pressure < 0.0:
-        raise ValueError(f"tsj_sizing {pa_aliases[0]} must be non-negative")
+    if not math.isfinite(pressure) or pressure < 0.0:
+        raise ValueError(f"tsj_sizing {pa_aliases[0]} must be non-negative and finite")
     return pressure
 
 
@@ -219,8 +219,8 @@ def _required_positive_float(
     if value is None:
         raise ValueError(f"tsj_sizing {aliases[0]} is required")
     value = float(value)
-    if value <= 0.0:
-        raise ValueError(f"tsj_sizing {aliases[0]} must be positive")
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"tsj_sizing {aliases[0]} must be positive and finite")
     return value
 
 
@@ -232,8 +232,8 @@ def _required_positive_or_zero_float(
     if value is None:
         raise ValueError(f"tsj_sizing {aliases[0]} is required")
     value = float(value)
-    if value < 0.0:
-        raise ValueError(f"tsj_sizing {aliases[0]} must be non-negative")
+    if not math.isfinite(value) or value < 0.0:
+        raise ValueError(f"tsj_sizing {aliases[0]} must be non-negative and finite")
     return value
 
 

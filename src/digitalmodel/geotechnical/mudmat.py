@@ -96,10 +96,11 @@ def _shape_factors(
 def _depth_factors(
     phi_deg: float, depth: float, b_eff: float, nc: float
 ) -> dict[str, float]:
-    # Brinch Hansen depth factors, valid for D/B <= 1. Nc*tan(phi) = Nq - 1, so dc
+    # Brinch Hansen (1970) depth factors: k = D/B for D/B <= 1 and k = arctan(D/B)
+    # (radians) for D/B > 1 (issues #6027, #5989). Nc*tan(phi) = Nq - 1, so dc
     # stays close to the undrained value as the friction angle goes to zero.
-    k = depth / b_eff
-    k = min(k, 1.0)
+    ratio = depth / b_eff
+    k = ratio if ratio <= 1.0 else math.atan(ratio)
     if phi_deg == 0.0:
         return {"dc": 1.0 + 0.4 * k, "dq": 1.0, "dgamma": 1.0}
     phi = math.radians(phi_deg)

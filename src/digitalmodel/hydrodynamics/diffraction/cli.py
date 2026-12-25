@@ -558,7 +558,11 @@ def convert_spec(spec_path, solver, fmt, output, quality_gates):
         converter = SpecConverter(Path(spec_path))
 
         if solver == "all":
-            results = converter.convert_all(format=fmt, output_dir=Path(output))
+            results = converter.convert_all(
+                format=fmt,
+                output_dir=Path(output),
+                quality_gates=quality_gates,
+            )
             click.echo(click.style("[OK] Conversion complete:", fg="green"))
             for name, path in results.items():
                 click.echo(f"  {name}: {path}")

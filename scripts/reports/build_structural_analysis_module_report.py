@@ -24,6 +24,9 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-19",
     "change": "The DNV-ST-F101 pressure containment check includes the system pressure test in safety class low (factor 1.046 x 1.03 = 1.07738). The worked pipe is in class medium, so its values are unchanged.",
+}, {
+    "revision": "D", "date": "2026-12-23",
+    "change": "#6112: the DNV-ST-F101 combined check factors its moment and tension terms by 1.15 x gamma_SC for the other limit states (1.04 / 1.14 / 1.26), not the pressure-containment row. The worked combined utilisation moves from 0.6077700081 to 0.6078881137; propagation still governs.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -44,6 +47,10 @@ INVENTORY = {
     "DesignCode": ("None.", "Enum of the nine registered code identifiers."),
     "SafetyClass": ("None.", "Enum low / medium / high."),
     "FabricationType": ("None.", "Enum seamless / uoe / uo / trb / erw."),
+    "wall_tolerance_os_f101_2005": (
+        "Nominal wall [m], fabrication type (FabricationType or its value).",
+        "Negative wall tolerance [-] as a fraction of nominal wall, DNV-OS-F101 (2000/2005) Table 6-14 rows (#5704). Not evaluated here.",
+    ),
     "PipeGeometry": (
         "Outer diameter and wall [m], corrosion allowance [m], fabrication tolerance [-] (default 0.125 as implemented).",
         "Validated geometry; t1 = t(1 - f) - c and t2 = t - c [m]; inner diameter [m]; D/t [-].",
@@ -304,7 +311,7 @@ def render(data):
         ("p_b (API RP 1111 thin-wall form)", f"{mpa(ab['p_b'])} MPa", "[H, S]"),
         ("p_c (API RP 1111 transition form)", f"{mpa(ac['p_c'])} MPa", "[H, S]"),
         ("p_pr (API RP 1111 form)", f"{mpa(ap['p_pr'])} MPa", "[H, S]"),
-        ("Factors gamma_sc 1.138 (burst, combined) and 1.14 (collapse, propagation), gamma_m 1.15, gamma_inc 1.0, f_y = f_u 0.96, f_0 0.005, alpha_fab 1.00", "as implemented", "[S]"),
+        ("Factors gamma_sc 1.138 (burst) and 1.14 (collapse, propagation, combined), gamma_m 1.15, gamma_inc 1.0, f_y = f_u 0.96, f_0 0.005, alpha_fab 1.00", "as implemented", "[S]"),
         ("Factors f_d 0.90 x 0.80 = 0.72 (pipeline zone), f_c 0.70 (seamless), f_p 0.80", "as implemented", "[S]"),
         ("Standards conformance of every factor and form", "NOT_EVALUATED", "-"),
     ]
@@ -338,7 +345,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>The review found one input-domain defect, now fixed: <code>PipeMaterial</code> accepted non-finite strengths or modulus and a Poisson's ratio of &plusmn;1, which gave a division by zero or a collapse utilisation of order 10<sup>6</sup>. Open findings that need an owner decision are listed in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package checks pipeline and riser wall thickness against nine registered design-code strategies, and adds sweeps, phase runs, code comparisons and HTML reports around them. Reviewed source revision: <code>{REVIEWED_REVISION}</code> [S]. This report covers the core public check API in <code>wall_thickness.py</code> and <code>wall_thickness_codes/</code>, and evaluates two strategies; the rest is inventoried in section 4.</p>
+<p>The package checks pipeline and riser wall thickness against nine registered design-code strategies, and adds sweeps, phase runs, code comparisons and HTML reports around them. Historical baseline revision: <code>{REVIEWED_REVISION}</code> [S]; the calculation source is the files hashed in section 10, which add revision D (#6112) to that baseline. This report covers the core public check API in <code>wall_thickness.py</code> and <code>wall_thickness_codes/</code>, and evaluates two strategies; the rest is inventoried in section 4.</p>
 <p>Related evidence is linked, not repeated: the <a href="../pipe_capacity/README.md">pipe-capacity worked example</a> covers section properties only and leaves pressure checks NOT_EVALUATED, so it does not overlap; the <a href="../../../examples/wall-thickness-load-example.html">wall-thickness load-interaction example</a> covers the moment-tension grid; the <a href="../../../../src/digitalmodel/structural/analysis/docs/agent-pack.md">module knowledge pack</a> holds the audit history and QA gates; the <a href="../../../domains/structural/reviews/f101-combined-form-review.md">F101 combined-form review</a> records the status of the combined-loading form [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every input as a synthetic arithmetic value for this calculation only. The material is labelled <code>synthetic</code>; no line-pipe grade, product specification or project case is implied. Young's modulus, Poisson's ratio and fabrication tolerance equal the implementation defaults [S]; they are passed explicitly.</p>
@@ -355,7 +362,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <pre>{escape(json_text(inputs))}</pre>
 <h2 id="s4">4. Method and public function inventory</h2>
 <p>Walls: t1 = t(1 &minus; f) &minus; c for burst and collapse, and t2 = t &minus; c for propagation and combined loading [S]. With t = {mm(inputs['wall_thickness_m'])} mm, f = 0.125 and c = {mm(inputs['corrosion_allowance_m'])} mm, t1 = {mm(geo['t1_m'])} mm and t2 = {mm(geo['t2_m'])} mm [H].</p>
-<p>DNV-ST-F101 strategy, as implemented [S]: f_cb = min(0.96 SMYS, 0.96 SMTS/1.15); p_b = (2 t1/(D &minus; t1))(2/&radic;3) f_cb; U_burst = (p_i &minus; p_e)/(p_b/(&gamma;_sc &gamma;_m &gamma;_inc)), with &gamma;_sc multiplied by 1.03 in safety class low. Collapse: f_y = 0.96 SMYS, p_el = 2E(t1/D)<sup>3</sup>/(1 &minus; &nu;<sup>2</sup>), p_p = 2 f_y &alpha;_fab t1/D, and p_c is the root in (0, min(p_el, p_p)) of (p_c &minus; p_el)(p_c<sup>2</sup> &minus; p_p<sup>2</sup>) = p_c p_el p_p f_0 D/t1, found by bisection to 1 Pa; U = p_e/(p_c/(&gamma;_sc,o &gamma;_m &gamma;_inc)), where &gamma;_sc,o is the safety class factor for limit states other than containment. Propagation: p_pr = 35 f_y &alpha;_fab (t2/D)<sup>2.5</sup>; U = p_e/(p_pr/(&gamma;_sc,o &gamma;_m &gamma;_inc)). Combined: M_p = SMYS &alpha;_fab (D &minus; t2)<sup>2</sup> t2, S_p = SMYS &alpha;_fab &pi;(D &minus; t2) t2, U = &radic;(m<sup>2</sup> + n<sup>2</sup> + q<sup>2</sup>) with m = &gamma;_sc &gamma;_m |M|/M_p, n = &gamma;_sc &gamma;_m |T|/S_p and q = (p_i &minus; p_e)/p_c, with p_c from the same cubic on t2. The combined form is labelled in the repository as a simplified form not checked against the standard's text [W].</p>
+<p>DNV-ST-F101 strategy, as implemented [S]: f_cb = min(0.96 SMYS, 0.96 SMTS/1.15); p_b = (2 t1/(D &minus; t1))(2/&radic;3) f_cb; U_burst = (p_i &minus; p_e)/(p_b/(&gamma;_sc &gamma;_m &gamma;_inc)), with &gamma;_sc multiplied by 1.03 in safety class low. Collapse: f_y = 0.96 SMYS, p_el = 2E(t1/D)<sup>3</sup>/(1 &minus; &nu;<sup>2</sup>), p_p = 2 f_y &alpha;_fab t1/D, and p_c is the root in (0, min(p_el, p_p)) of (p_c &minus; p_el)(p_c<sup>2</sup> &minus; p_p<sup>2</sup>) = p_c p_el p_p f_0 D/t1, found by bisection to 1 Pa; U = p_e/(p_c/(&gamma;_sc,o &gamma;_m &gamma;_inc)), where &gamma;_sc,o is the safety class factor for limit states other than containment. Propagation: p_pr = 35 f_y &alpha;_fab (t2/D)<sup>2.5</sup>; U = p_e/(p_pr/(&gamma;_sc,o &gamma;_m &gamma;_inc)). Combined: M_p = SMYS &alpha;_fab (D &minus; t2)<sup>2</sup> t2, S_p = SMYS &alpha;_fab &pi;(D &minus; t2) t2, U = &radic;(m<sup>2</sup> + n<sup>2</sup> + q<sup>2</sup>) with m = &gamma;_sc,o &gamma;_m |M|/M_p, n = &gamma;_sc,o &gamma;_m |T|/S_p and q = (p_i &minus; p_e)/p_c, with p_c from the same cubic on t2. The combined form is labelled in the repository as a simplified form not checked against the standard's text [W].</p>
 <p>API RP 1111 strategy, as implemented [S]. Burst, on t2: p_b = 0.90(SMYS + SMTS) t2/(D &minus; t2) for D/t2 &gt; 15, otherwise 0.45(SMYS + SMTS) ln(D/(D &minus; 2 t2)); U = (p_i &minus; p_e)/(f_d p_b), with f_d = 0.90 &times; 0.80 in the pipeline zone and 0.75 &times; 0.80 in the riser zone. Collapse and propagation, on the nominal wall t: p_el = 2E(t/D)<sup>3</sup>/(1 &minus; &nu;<sup>2</sup>), p_y = 2 SMYS t/D, p_c = p_el p_y/&radic;(p_el<sup>2</sup> + p_y<sup>2</sup>); U = p_e/(f_c p_c). Propagation: p_pr = 24 SMYS (t/D)<sup>2.4</sup>; U = p_e/(f_p p_pr).</p>
 <p><code>perform_analysis</code> takes the maximum utilisation and its check name, and sets <code>is_safe</code> only when that maximum is &le; 1.0 and no nonzero moment or tension is left unevaluated by a pressure-only code [S].</p>
 <table><thead><tr><th>Public symbol (wall_thickness.py)</th><th>Inputs and units</th><th>Output and evaluated scope</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
@@ -367,7 +374,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s5">5. Worked calculation</h2>
 <p>[H] Burst, DNV-ST-F101 form: f_cb = min(0.96 &times; 450, 0.96 &times; 535/1.15) MPa = min(432.000, 446.609) = {mpa(pc['f_cb'])} MPa. p_b = 2 &times; 14.750/(324.000 &minus; 14.750) &times; 1.1547 &times; 432.000 = {mpa(pc['p_b'])} MPa. Design resistance = p_b/(1.138 &times; 1.15 &times; 1.0) = {mpa(pc['p_b_design'])} MPa. U = {mpa(pc["p_net"])}/{mpa(pc['p_b_design'])} = {dnv['checks']['pressure_containment']:.3f}.</p>
 <p>[H] Collapse: t1/D = 14.750/324.000; p_el = 2 &times; 207000 &times; (t1/D)<sup>3</sup>/0.91 = {mpa(col['p_el'])} MPa; p_p = 2 &times; 432 &times; 1.00 &times; t1/D = {mpa(col['p_p'])} MPa. Expanding the cubic gives p<sup>3</sup> &minus; p_el p<sup>2</sup> &minus; (p_p<sup>2</sup> + p_el p_p f_0 D/t1) p + p_el p_p<sup>2</sup> = 0; its smallest positive root, from an independent polynomial solver in the test, is {mpa(col['p_c'])} MPa. U = {mpa(col["p_e"])}/({mpa(col['p_c'])}/1.311) = {dnv['checks']['collapse']:.3f}.</p>
-<p>[H] Propagation: p_pr = 35 &times; 432 &times; (t2/D)<sup>2.5</sup> = {mpa(prop['p_pr'])} MPa; U = {mpa(col["p_e"])}/({mpa(prop['p_pr'])}/1.311) = {dnv['checks']['propagation_buckling']:.3f}. Combined, loaded: m = 1.3087 &times; 100/{comb['M_p'] / 1e3:.3f}, n = 1.3087 &times; 500/{comb['S_p'] / 1e3:.3f}, q = {mpa(pc["p_net"])}/{mpa(comb['p_c'])} = {comb['pressure_ratio']:.3f}; U = {dnv_loaded['checks']['combined_loading']:.3f}. With M = T = 0 the combined utilisation reduces to |q| = {comb0['utilisation']:.3f}.</p>
+<p>[H] Propagation: p_pr = 35 &times; 432 &times; (t2/D)<sup>2.5</sup> = {mpa(prop['p_pr'])} MPa; U = {mpa(col["p_e"])}/({mpa(prop['p_pr'])}/1.311) = {dnv['checks']['propagation_buckling']:.3f}. Combined, loaded: m = 1.311 &times; 100/{comb['M_p'] / 1e3:.3f}, n = 1.311 &times; 500/{comb['S_p'] / 1e3:.3f}, q = {mpa(pc["p_net"])}/{mpa(comb['p_c'])} = {comb['pressure_ratio']:.3f}; U = {dnv_loaded['checks']['combined_loading']:.3f}. With M = T = 0 the combined utilisation reduces to |q| = {comb0['utilisation']:.3f}.</p>
 <p>[H] API RP 1111: D/t2 = {ab['d_over_t']:.3f} &gt; 15, so p_b = 0.90 &times; 985 &times; 17.000/307.000 = {mpa(ab['p_b'])} MPa and U = {mpa(pc["p_net"])}/(0.72 p_b) = {api['checks']['burst']:.3f}. p_el = {mpa(ac['p_el'])} MPa, p_y = {mpa(ac['p_y'])} MPa, p_c = {mpa(ac['p_c'])} MPa, U = {mpa(col["p_e"])}/(0.70 p_c) = {api['checks']['collapse']:.3f}. p_pr = 24 &times; 450 &times; (18.000/324.000)<sup>2.4</sup> = {mpa(ap['p_pr'])} MPa, U = {mpa(col["p_e"])}/(0.80 p_pr) = {api['checks']['propagation']:.3f}.</p>
 <figure>{figure}<figcaption>Generated DNV-ST-F101 utilisation bars from public API output; dashed line at the implemented criterion U = 1.0 [H, S].</figcaption></figure>
 <h2 id="s6">6. Checks</h2>
@@ -397,7 +404,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Independent hand arithmetic in section 5 from the stated synthetic inputs; repeated in the dedicated test without importing implementation constants.</li>
-<li>[S] Public package source at reviewed revision <code>{REVIEWED_REVISION}</code>; exact hashes follow. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
+<li>[S] Public package source: historical baseline revision <code>{REVIEWED_REVISION}</code>, plus the revisions after it in the revision table (D, #6112). The exact hashes that follow identify the calculation source. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
 <li>[W] Linked repository evidence: pipe-capacity worked example, wall-thickness load-interaction example, module knowledge pack and the F101 combined-form review.</li>
 <li>[T] <code>tests/reporting/test_structural_analysis_module_report.py</code> (independent oracle, negative controls, replay, rebuild, manifest and links) and <code>tests/structural/analysis/test_wall_thickness_material_domain.py</code> (input-domain fix). Test outcomes belong to the delivery record; running the builder does not assert a passing test run.</li></ul>
 <p>No external source is cited: every number is computed by the builder from the public API, derived by hand above, or marked as implemented or NOT_EVALUATED.</p>
@@ -450,6 +457,8 @@ def build(scratch, output_dir):
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
+        "reviewed_source_revision_role": "historical baseline",
+        "calculation_source": "The files and digests under sources: the baseline plus revision D (#6112).",
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},

@@ -1,0 +1,1 @@
+- subsea.pipeline.pipeline_pressure_dnv (#6383): `dnv_external_collapse_check` takes a keyword `alpha_fab` (default 1.0, seamless; 0 < alpha_fab <= 1, bool and text refused), passes it to `dnv_collapse_pressure` and returns it. Before, the check always used 1.0, so welded pipe was checked as seamless.
