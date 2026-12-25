@@ -603,7 +603,8 @@ def test_free_span_factors_are_registered_with_resolved_citations(builder):
 def test_environmental_load_case_rules_are_registered_with_resolved_citations(builder):
     path = "data/environmental_load_cases/data.json"
     data = json.loads((ROOT / path).read_text(encoding="utf-8"))
-    rules = [row for key in ("return_period_rules", "combination_rules", "direction_count_rules") for row in data[key]]
+    rules = [row for key in ("return_period_rules", "combination_rules", "direction_count_rules",
+                             "associated_return_period_rules", "alignment_rules") for row in data[key]]
     citations = yaml.safe_load((ROOT / "data/environmental_load_cases/sources.yml").read_text(encoding="utf-8"))["citations"]
     assert {row["citation_id"] for row in rules} <= set(citations)
     rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
@@ -611,8 +612,9 @@ def test_environmental_load_case_rules_are_registered_with_resolved_citations(bu
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "rules"
-    # 5 return-period, 3 combination and 1 direction-count rule (ISO/DIS 19901-7, 2004).
-    assert row["count"] == len(rules) == 9
+    # 5 return-period, 3 combination and 1 direction-count rule (ISO/DIS 19901-7, 2004);
+    # 1 associated return-period rule (Ch.2 Sec.1 A205) and 2 alignment rules (B507), DNV-OS-E301 (October 2010).
+    assert row["count"] == len(rules) == 12
     assert row["unit"] == "load-case rule rows"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -624,6 +626,15 @@ def test_environmental_load_case_unresolved_citation_stops_generation(builder, i
     data["combination_rules"][0]["citation_id"] = "missing-clause"
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="missing-clause"):
+        builder.build_register(inputs)
+
+
+def test_environmental_load_case_alignment_unresolved_citation_stops_generation(builder, inputs):
+    path = inputs / "data/environmental_load_cases/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["alignment_rules"][1]["citation_id"] = "missing-b507"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-b507"):
         builder.build_register(inputs)
 
 
