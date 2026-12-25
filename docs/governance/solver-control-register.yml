@@ -452,30 +452,30 @@ rows:
   C5_note: 'the shell manifest at a caller path holds solver, ranks, start time and exit code only; no native header copied'
 - module: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
   calls:
-  - 234
-  - 379
-  - 453
+  - 239
+  - 404
+  - 478
   C1: absent
   C1_note: 'a batch script runs through a shell with the config path; no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 234
-  - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
     line: 239
+  - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
+    line: 244
   C2: absent
   finding: batch script (shell=True) and Python helper scripts run with no timeout; no containment found
   evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 234
+    line: 239
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 379
+    line: 404
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 453
+    line: 478
   C3: absent
   C3_note: 'the installation check looks for the executable at fixed paths only; no licence check, classification or recovery found'
   C3_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 324
+    line: 349
   C4: not-applicable
   C4_note: 'parses no solver output; conversion runs in helper scripts outside the scan'
   C5: not-applicable
@@ -583,26 +583,26 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
   calls:
-  - 1048
+  - 1129
   C1: absent
   C1_note: 'argv is built from the executable, input file and extra arguments; no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1045
+    line: 1126
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1053
+    line: 1134
   C3: absent
   C3_note: 'no licence check, classification or recovery found around the launch'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1048
+    line: 1129
   C4: absent
   C4_note: 'OrcFxAPI attribute conventions are stated as unverified; only empty arrays are refused; no check of the stated shapes found in the read path'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 755}]
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 836}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py
