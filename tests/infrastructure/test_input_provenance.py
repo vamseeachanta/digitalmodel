@@ -14,6 +14,7 @@ import pytest
 
 from digitalmodel.infrastructure.input_provenance import (
     bounded_leaves,
+    check_closed_fields,
     load_bounded_json,
     load_bounded_yaml,
     verify_payload_inventory,
@@ -362,3 +363,72 @@ def test_zero_alias_budget_and_root_scalars():
                              max_aliases=0) is None
     assert load_bounded_yaml(b"'yes'", max_bytes=5, max_nodes=1, max_depth=0,
                              max_aliases=0) == "yes"
+
+
+RIGHTS_REQUIRED = {"decision", "source_id"}
+RIGHTS_OPTIONAL = {"note"}
+
+
+def _closed(record):
+    return check_closed_fields(record, required=RIGHTS_REQUIRED,
+                               optional=RIGHTS_OPTIONAL)
+
+
+def test_closed_record_with_required_and_optional_fields_passes():
+    """Two required plus one optional field: all three are declared."""
+    result = _closed({"decision": "permitted", "source_id": "s1", "note": "x"})
+    assert result == {"field_set": "CLOSED", "field_count": 3,
+                      "terms": "NOT_EVALUATED"}
+    assert _closed({"decision": "permitted", "source_id": "s1"})["field_count"] == 2
+
+
+@pytest.mark.parametrize("term", ["revoked", "expires", "conditions", "scope_excludes"])
+def test_unknown_limiting_rights_term_refuses(term):
+    """An undeclared field is refused, never ignored as permission."""
+    record = {"decision": "permitted", "source_id": "s1", term: "limiting"}
+    with pytest.raises(ValueError, match=f"Undeclared fields: {term}"):
+        _closed(record)
+
+
+def test_missing_required_field_refuses():
+    with pytest.raises(ValueError, match="Missing required fields: source_id"):
+        _closed({"decision": "permitted"})
+
+
+def test_field_names_are_listed_in_sorted_order():
+    record = {"decision": "p", "source_id": "s", "zeta": 1, "alpha": 2}
+    with pytest.raises(ValueError, match="Undeclared fields: alpha, zeta$"):
+        _closed(record)
+
+
+@pytest.mark.parametrize("record", [
+    None, [], "decision", 1, np.int32(1), float("nan"), True,
+    {"decision": "p", "source_id": "s", 1: "x"},
+    {"decision": "p", "source_id": "s", np.str_("note"): "x"},
+    {"decision": "p", "source_id": "s", None: "x"},
+    {"decision": "p", "source_id": "s", True: "x"},
+])
+def test_non_object_or_non_string_keys_refuse(record):
+    with pytest.raises(ValueError, match="Record must be an object with string keys"):
+        _closed(record)
+
+
+@pytest.mark.parametrize("required,optional", [
+    (set(), set()),
+    ({"a"}, {"a"}),
+    (["a"], set()),
+    ({"a"}, ["b"]),
+    ({"a", 1}, set()),
+    ({"a"}, {np.str_("b")}),
+    ({"a"}, {""}),
+    (None, set()),
+])
+def test_declared_field_sets_must_be_disjoint_nonempty_strings(required, optional):
+    with pytest.raises(ValueError, match="Field declaration"):
+        check_closed_fields({"a": 1}, required=required, optional=optional)
+
+
+def test_frozenset_declarations_and_empty_optional_are_admitted():
+    result = check_closed_fields({"a": None}, required=frozenset({"a"}),
+                                 optional=frozenset())
+    assert result["field_count"] == 1

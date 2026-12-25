@@ -116,6 +116,14 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_technical_safety_module_report.py": (
         "renders the technical_safety analysis under docs/reports/modules/technical_safety, "
         "not docs/api; tests/reporting/test_technical_safety_module_report.py verifies "
+    "scripts/reports/build_reservoir_module_report.py": (
+        "renders the reservoir analysis under docs/reports/modules/reservoir, "
+        "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_thermal_module_report.py": (
+        "renders the thermal analysis under docs/reports/modules/thermal, "
+        "not docs/api; tests/reporting/test_thermal_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_weather_window_module_report.py": (
