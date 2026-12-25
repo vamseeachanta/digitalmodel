@@ -73,3 +73,131 @@ def test_docstring_weight_coefficient_matches_density_basis():
     assert "10.691" in line_pipe_module.__doc__
     pipe = line_pipe("X52", od_in=10.0, wt_in=1.0)
     assert pipe.weight_lb_ft == pytest.approx(coeff * 1.0 * 9.0, rel=1e-12)
+
+
+# Follow-up to #7197 (after-merge read): ``LinePipe`` never checked its own
+# ``nps`` field, so ``LinePipe(nps=True)`` was labelled "NPS 1" and
+# ``nps=nan`` "NPS nan". The lookups used an ``isinstance(numbers.Real)``
+# test, which lets ``np.timedelta64`` (a NumPy integer) through.
+np = pytest.importorskip("numpy")
+import datetime  # noqa: E402
+import decimal  # noqa: E402
+import fractions  # noqa: E402
+
+_STD10 = {"od_in": 10.75, "wt_in": 0.365, "schedule": "STD"}
+
+# Refused for every numeric input: booleans, NumPy booleans, masked entries,
+# None, time values, complex values, text, and arrays with a dimension.
+_NOT_REAL = [
+    True, np.True_, np.array(True), np.ma.masked, np.ma.array(10.0, mask=True),
+    None, datetime.timedelta(days=1), datetime.datetime(2026, 12, 25),
+    datetime.date(2026, 12, 25), datetime.time(1), np.timedelta64(10, "D"),
+    np.datetime64("2026-12-25"), 10 + 0j, np.complex128(10), "10", "",
+    np.array([10.0]),
+]
+_NOT_FINITE = [math.nan, math.inf, -math.inf, np.float64("nan")]
+
+
+@pytest.mark.parametrize("value", [v for v in _NOT_REAL if v is not None],
+                         ids=repr)
+def test_linepipe_nps_field_refuses_non_real(value):
+    with pytest.raises(TypeError, match="nps"):
+        LinePipe(grade=get("X52"), nps=value, **_STD10)
+
+
+@pytest.mark.parametrize("value", _NOT_FINITE + [0, -10.0], ids=repr)
+def test_linepipe_nps_field_refuses_non_positive_or_non_finite(value):
+    with pytest.raises(ValueError, match="nps"):
+        LinePipe(grade=get("X52"), nps=value, **_STD10)
+
+
+def test_linepipe_nps_field_must_match_catalog_od():
+    # NPS 7 is not in ASME B36.10M; NPS 1 has OD 1.315 in, not 10.75 in.
+    with pytest.raises(ValueError, match="nps"):
+        LinePipe(grade=get("X52"), nps=7.0, **_STD10)
+    with pytest.raises(ValueError, match="nps"):
+        LinePipe(grade=get("X52"), nps=1, **_STD10)
+
+
+@pytest.mark.parametrize("value", [10, 10.0, np.int64(10), np.uint8(10),
+                                   np.float32(10), fractions.Fraction(10),
+                                   decimal.Decimal("10"), np.array(10)],
+                         ids=repr)
+def test_linepipe_nps_field_accepts_real_numbers(value):
+    pipe = LinePipe(grade=get("X52"), nps=value, **_STD10)
+    assert pipe.nps == 10.0 and type(pipe.nps) is float
+    assert pipe.api_5l_reference == "API 5L X52 line pipe, NPS 10 STD"
+
+
+@pytest.mark.parametrize("field", ["od_in", "wt_in"])
+@pytest.mark.parametrize("value", _NOT_REAL, ids=repr)
+def test_linepipe_dimensions_refuse_non_real(field, value):
+    kwargs = {"od_in": 10.75, "wt_in": 0.365, field: value}
+    with pytest.raises(TypeError, match=field):
+        LinePipe(grade=get("X52"), **kwargs)
+
+
+@pytest.mark.parametrize("value", [None, "X52", 52, True])
+def test_linepipe_grade_must_be_a_material_grade(value):
+    with pytest.raises(TypeError, match="grade"):
+        LinePipe(od_in=10.75, wt_in=0.365, grade=value)
+
+
+@pytest.mark.parametrize("value", [True, 40, b"STD", np.str_("STD").encode()])
+def test_linepipe_schedule_must_be_text(value):
+    with pytest.raises(TypeError, match="schedule"):
+        LinePipe(grade=get("X52"), nps=10.0, od_in=10.75, wt_in=0.365,
+                 schedule=value)
+
+
+@pytest.mark.parametrize("value", ["", "   "])
+def test_linepipe_schedule_refuses_blank_text(value):
+    with pytest.raises(ValueError, match="schedule"):
+        LinePipe(grade=get("X52"), nps=10.0, od_in=10.75, wt_in=0.365,
+                 schedule=value)
+
+
+def test_linepipe_dimensions_are_stored_as_float():
+    pipe = LinePipe(od_in=np.int64(10), wt_in=fractions.Fraction(1, 2),
+                    grade=get("X52"))
+    assert (pipe.od_in, pipe.wt_in) == (10.0, 0.5)
+    assert type(pipe.od_in) is float and type(pipe.wt_in) is float
+
+
+@pytest.mark.parametrize("value", [v for v in _NOT_REAL if v != ""], ids=repr)
+@pytest.mark.parametrize("lookup", [od_for_nps, available_schedules,
+                                    available_walls])
+def test_nps_lookups_refuse_non_real(lookup, value):
+    with pytest.raises(TypeError, match="nps"):
+        lookup(value)
+
+
+@pytest.mark.parametrize("value", _NOT_FINITE + [0, -1.0], ids=repr)
+@pytest.mark.parametrize("lookup", [od_for_nps, available_schedules,
+                                    available_walls])
+def test_nps_lookups_refuse_non_positive_or_non_finite(lookup, value):
+    # NaN gave [] from available_schedules/available_walls, not an error.
+    with pytest.raises(ValueError, match="nps"):
+        lookup(value)
+
+
+@pytest.mark.parametrize("value", [np.timedelta64(10, "D"), math.nan, 0])
+def test_schedule_lookup_refuses_bad_nps(value):
+    with pytest.raises((TypeError, ValueError), match="nps"):
+        wt_for_schedule(value, "STD")
+
+
+@pytest.mark.parametrize("value", [None, 40, True, b"STD"])
+def test_schedule_lookup_refuses_non_text_schedule(value):
+    with pytest.raises(TypeError, match="schedule"):
+        wt_for_schedule(10.0, value)
+
+
+def test_lookup_range_ends_and_numpy_types():
+    assert od_for_nps(0.125) == 0.405 and od_for_nps(80) == 80.0
+    assert od_for_nps(np.int64(10)) == od_for_nps(decimal.Decimal(10)) == 10.75
+    assert wt_for_schedule(np.float32(0.125), "STD") == 0.068
+    assert available_walls(np.int64(80)) == []
+    pipe = line_pipe("X52", nps=np.int64(10), schedule="STD")
+    assert pipe.api_5l_reference == "API 5L X52 line pipe, NPS 10 STD"
+    assert pipe.weight_lb_ft == pytest.approx(40.526170, abs=5e-7)

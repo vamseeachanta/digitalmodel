@@ -3,5 +3,10 @@
     "change": "Initial module report: code review of the grade matrix and the line-pipe catalog, a hand-calculated X52 NPS 10 STD worked example and a wall sweep. A boolean NPS or dimension is now refused (nps=True had found NPS 1); a hull, structural or stainless grade is now refused by line_pipe (it had been labelled API 5L line pipe); the plain-end weight coefficient in the docstring is corrected from 10.68 to the code's own 10.691.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Follow-up to the after-merge read of revision A. LinePipe now checks its own nps field: nps=True had been labelled NPS 1 and nps=nan NPS nan; nps must now be a finite, positive catalog size whose OD equals od_in. Every numeric input of LinePipe and the four NPS lookups is checked with digitalmodel.common.validate, which also refuses np.timedelta64, masked entries and complex values; LinePipe refuses a grade that is not a MaterialGrade and a schedule that is not non-blank text. The F1 text is corrected: text and None were refused only by math.isfinite's unnamed TypeError; they now name the field. No computed value changes.",
+    "date": "2026-12-25",
+    "revision": "B"
   }
 ]
