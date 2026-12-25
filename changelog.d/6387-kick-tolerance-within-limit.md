@@ -1,0 +1,1 @@
+- Kick tolerance (`casing_seats.kick_tolerance`) now judges its three limits with `within_limit` (1e-9 relative), as the Deckhand port does: zero tolerance at KI_0, influx reaching the shoe, and influx density at the mud weight (#6387).

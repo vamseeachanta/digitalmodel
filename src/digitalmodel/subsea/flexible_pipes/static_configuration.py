@@ -12,7 +12,7 @@ curve; both lengths are reported beside the radius for that reason.
 
 The geometry reuses ``riser_configuration_screen.static.scr_offsets``; its
 inputs are geometry and submerged weight only, so it is not restricted to steel
-pipe. Lazy-wave and lazy-S forms, worked configurations, dynamic curvature at the
+pipe. The supported_shape function treats buoyed and arch spans separately. Dynamic curvature at the
 hang-off, bend-stiffener sizing, armour stresses and fatigue are not established
 by this slice.
 
@@ -156,3 +156,84 @@ def free_hanging_configuration(inputs: dict) -> dict:
         ],
         "limitations": list(LIMITATIONS),
     }
+
+
+def supported_shape(depth, weight, *, horizontal_n=None, lower_m=None,
+                    uplift_n_m=None, buoyed_m=None, arch_x_m=None,
+                    arch_z_m=None, upper_fraction=None):
+    """Integrate from horizontal touchdown to the surface (SI units).
+
+    Supply either a fixed arch location relative to touchdown and the upper
+    horizontal fraction of arch tension, or the lower length, horizontal
+    tension and net upward weight and length of the buoyed span. Each trial
+    solves for a new suspended length. No arch contact radius is implied.
+    """
+    arch = (arch_x_m, arch_z_m, upper_fraction)
+    wave = (horizontal_n, lower_m, uplift_n_m, buoyed_m)
+    supported = any(v is not None for v in arch)
+    if supported and any(v is not None for v in wave):
+        raise ValueError("choose one support form")
+    for value in (depth, weight, *(arch if supported else wave)):
+        if value is None or not math.isfinite(value) or value <= 0:
+            raise ValueError("positive finite dimensions and forces required")
+    points = [(0.0, 0.0)]
+
+    def advance(h, start, end, slope):
+        # Exact primitives of dx/dV and dz/dV. Sample only for drawing.
+        x, z = points[-1]
+        for j in range(1, 33):
+            v = start + (end-start)*j/32
+            dx = h*(math.asinh(v/h)-math.asinh(start/h))/slope
+            dz = (math.hypot(h, v)-math.hypot(h, start))/slope
+            points.append((x+dx, z+dz))
+
+    extra = {}
+    if supported:
+        if upper_fraction >= 1 or arch_z_m >= depth:
+            raise ValueError("arch must be submerged with a descending upper span")
+        # Solve (cosh u - 1)/u = rise/run, with u = x/a.
+        lo, hi = 0.0, 1.0
+        def rise_ratio(u):
+            return 2*math.sinh(u/2)**2/u
+        while rise_ratio(hi) < arch_z_m/arch_x_m:
+            hi *= 2
+        for _ in range(80):
+            mid = (lo+hi)/2
+            if rise_ratio(mid) < arch_z_m/arch_x_m:
+                lo = mid
+            else:
+                hi = mid
+        lower_h = weight*arch_x_m/hi
+        incoming = lower_h*math.sinh(hi)
+        advance(lower_h, 0, incoming, weight)
+        tension = math.hypot(lower_h, incoming)
+        h = upper_fraction*tension
+        start = -math.sqrt(tension**2-h**2)
+        extra.update(reaction_x_n=lower_h-h, reaction_z_n=incoming-start)
+        radius = min(lower_h, h) / weight
+        location = "touchdown" if lower_h < h else "upper sag"
+    else:
+        lower_h = h = horizontal_n
+        incoming = weight*lower_m
+        start = incoming-uplift_n_m*buoyed_m
+        if start >= 0:
+            raise ValueError("buoyancy does not produce a hog and sag")
+        advance(h, 0, incoming, weight)
+        advance(h, incoming, 0, -uplift_n_m)
+        tension = h
+        radius = h / max(weight, uplift_n_m)
+        location = "hog" if uplift_n_m > weight else "touchdown and sag"
+    hog = points[-1][1]
+    if not supported:
+        advance(h, 0, start, -uplift_n_m)
+    advance(h, start, 0, weight)
+    sag = points[-1][1]
+    if sag <= 0 or hog >= depth:
+        raise ValueError("sag or hog crosses a boundary")
+    top = h + weight*(depth-sag)
+    vertical = math.sqrt((top-h)*(top+h))
+    advance(h, 0, vertical, weight)
+    return dict(top_n=top, top_vertical_n=vertical, touchdown_n=lower_h,
+                support_tension_n=tension, radius_m=radius, location=location,
+                hog_m=hog, sag_m=sag, upper_m=(vertical-start)/weight,
+                points=points, **extra)

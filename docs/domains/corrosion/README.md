@@ -14,7 +14,7 @@ Uniform wall loss on carbon / C-Mn steel pipelines, risers and structures.
 - Rate from two thickness readings (API 570): `r = (t_previous − t_actual) / Δt`.
 - Remaining life (API 570): `RL = (t_actual − t_required) / r`; next thickness
   interval `min(RL/2, class maximum)`.
-- Future corrosion allowance (API 579 Part 4): `FCA = r × t_future`.
+- Future corrosion allowance (API 579 Annex 2C, used in Part 4): `FCA = r × t_future`.
 
 The API 570 arithmetic is not duplicated. `remaining_life.py` calls
 `digitalmodel.asset_integrity.inspection_planning` (`corrosion_rate_mm_yr`,

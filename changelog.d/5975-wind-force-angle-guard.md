@@ -1,0 +1,1 @@
+- DYNMOOR `static_wind_force` now raises a `ValueError` naming the invalid angle when the wind direction or yaw is NaN or infinite (#5975). Before, NaN gave three NaN loads and infinity raised Python's bare "math domain error". Finite inputs give the same loads as before.

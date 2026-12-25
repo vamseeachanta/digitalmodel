@@ -16,6 +16,8 @@ linear segment.
 
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass, field
 from typing import Sequence
 
@@ -50,6 +52,9 @@ class CurrentProfile:
 
     def _check_depth(self, depth: float) -> float:
         depth = float(depth)
+        # Both bound comparisons are false for NaN, so check it first (#6213).
+        if not math.isfinite(depth):
+            raise ValueError(f"depth must be finite, got {depth}")
         if depth < -1e-12 or depth > self.water_depth * (1 + 1e-12):
             raise ValueError(f"depth {depth} outside 0..{self.water_depth} m")
         return min(max(depth, 0.0), self.water_depth)

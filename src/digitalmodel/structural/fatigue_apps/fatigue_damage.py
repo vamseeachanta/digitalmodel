@@ -518,7 +518,7 @@ class FatigueDamageCalculator:
         report_text = "\n".join(report)
         
         if save_path:
-            with open(save_path, 'w') as f:
+            with open(save_path, 'w', encoding='utf-8') as f:
                 f.write(report_text)
             logger.info(f"Report saved to: {save_path}")
         
@@ -564,29 +564,10 @@ def main():
         logger.info(f"Annual Damage: {result['annual_damage']:.6f}")
         logger.info(f"Fatigue Life: {result['fatigue_life']:.1f} years")
     else:
-        # Process all configurations
-        # This would typically involve loading configuration data
-        # and processing multiple stress directories
-        logger.info("Batch processing mode")
-        logger.info(f"Processing stress files from: {args.stress_dir}")
-        
-        # Generate sample results for demonstration
-        sample_results = {
-            'fsts_l015': {
-                'Strut1': {'annual_damage': 0.02, 'fatigue_life': 50.0, 'critical_condition': 45},
-                'Strut2': {'annual_damage': 0.025, 'fatigue_life': 40.0, 'critical_condition': 23}
-            },
-            'fsts_l095': {
-                'Strut1': {'annual_damage': 0.03, 'fatigue_life': 33.3, 'critical_condition': 67},
-                'Strut2': {'annual_damage': 0.035, 'fatigue_life': 28.6, 'critical_condition': 12}
-            }
-        }
-        
-        # Generate report
-        report_path = Path(args.output_dir) / "fatigue_report.txt"
-        report = calculator.generate_fatigue_report(sample_results, report_path)
-        print(report)
-
+        # Batch mode is not wired to process_configuration(); refuse rather than
+        # report lives that no stress file produced (#6509).
+        parser.error("batch mode is not implemented; pass --single-file <stress.csv>, "
+                     "or call FatigueDamageCalculator.process_configuration() from Python")
 
 if __name__ == "__main__":
     main()

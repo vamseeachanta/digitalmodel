@@ -116,7 +116,7 @@ def derive_hangoff_bend_radius(vertical_span: float, hangoff_angle: float) -> fl
             f"hangoff_angle must be strictly between 0 and 90 degrees from the "
             f"vertical, got {hangoff_angle}."
         )
-    if vertical_span <= 0.0:
+    if not (math.isfinite(vertical_span) and vertical_span > 0.0):
         raise LazyWaveConfigurationError(
             f"hang-off vertical span must be positive, got {vertical_span}. The "
             f"hang-off point must sit above the sag bend."
@@ -200,6 +200,17 @@ class LazyWaveConfiguration:
         return self.vertical_distance - self.sag_bend_elevation
 
     def __post_init__(self) -> None:
+        for name in (
+            "hangoff_angle", "hangoff_below_msl", "hog_bend_above_seabed",
+            "sag_bend_elevation", "weight_without_buoyancy",
+            "weight_with_buoyancy", "vertical_distance", "hangoff_bend_radius",
+        ):
+            value = getattr(self, name)
+            if value is not None and not math.isfinite(value):
+                raise LazyWaveConfigurationError(
+                    f"{name} must be a finite number, got {value}."
+                )
+
         if self.weight_without_buoyancy <= 0.0:
             raise LazyWaveConfigurationError(
                 f"weight_without_buoyancy must be positive (the submerged bare riser "

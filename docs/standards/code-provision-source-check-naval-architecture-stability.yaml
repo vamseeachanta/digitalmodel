@@ -1,0 +1,864 @@
+# Multi-source check of unconfirmed code provisions, part 4:
+# naval architecture, hydrostatics, vessel stability screening, hull girder
+# screening, scantlings, tonnage and ship fuel properties.
+# Observed 23 Dec 2026. Part 1 (structural, fatigue, materials, cathodic
+# protection, corrosion) is code-provision-source-check-structural-fatigue-cp.yaml;
+# part 2 (pipelines, risers, VIV, wind, hydrodynamics, mooring, marine
+# operations) is code-provision-source-check-pipelines-risers-hydro-mooring.yaml.
+#
+# One row per provision in this scope that the source, the tests or the module
+# agent packs mark unverified, "verify against the governing edition",
+# "applicability remains to be confirmed", "edition and clause absent" or
+# flagged, plus the codes-register edition labels for the same modules.
+# src/digitalmodel/citations/edition_evidence.yaml holds no record in this
+# scope, so it is not changed.
+#
+# Rules followed: public sources only (regulators, standards bodies' and class
+# societies' own publications, government data); no unofficial copy of a
+# standard was used (copies on document-sharing sites and third-party mirrors
+# were skipped); values and locators only, no text of a standard is
+# reproduced. No number in the code is changed here: where a source
+# disagrees, an issue holds the evidence.
+#
+# verdict
+#   confirmed  two or more independent public sources agree with the value,
+#              and with the clause and edition where the code states them
+#   issue      a public source disagrees with the value, clause or edition;
+#              the issue named in ``issue`` holds the evidence
+#   assumed    could not be confirmed from two public sources; ``tried`` says
+#              what was searched or fetched and why it failed. A finding may
+#              still record a part that was confirmed.
+# kind (of each source): regulator, standards-body, class-society,
+#   government, government-data
+# seen: opened (the page or PDF was read) or search (search-result text only)
+#
+# A regulation's text can only come from the regulator. For 46 CFR rows the
+# current eCFR text and the GPO annual edition (1 Oct 2024) are recorded as
+# two official publications of that text; the finding says where no
+# independent secondary source was found.
+#
+# ``checks``: arithmetic behind a finding; tests/citations/
+# test_provision_source_check_naval.py recomputes each expression.
+
+meta:
+  observed_on: "2026-12-23"
+  scope: >-
+    naval_architecture, hydrostatics, vessel_stability_screening,
+    hull_girder_screening, scantlings and compliance screens, ITC 1969
+    tonnage and alternative-fuel properties (alt_fuel_ship_sizing)
+  part: 4
+  counts: {provisions: 26, confirmed: 5, issue: 12, assumed: 9}
+  not_covered: >-
+    The IS Code Part A 2.3 weather criterion (naval_architecture/
+    imo_weather_criterion.py) carries no unverified marker and was not
+    re-checked. hull_wastage_screen and vessel_seakeeping hold no provision
+    marked unverified (hull_wastage_screen returns not_evaluated where no
+    criterion is established). No EEXI, EEDI, CII or MARPOL Annex VI
+    calculation exists in this scope. The tanker size-class ASSUMED rows
+    (naval_architecture/data/tanker_size_classes.yml) are market classes,
+    not code provisions. Manoeuvring literature references (Clarke, Nomoto,
+    Soding, Lyster and Knights) and ITTC procedures are outside this pass.
+
+provisions:
+  # ------------------------------------------------------------ intact stability
+  - id: stability.imo_is.part_a_2_2
+    file: src/digitalmodel/naval_architecture/reference_constants.py
+    key: IMO_AREA_30_MIN, IMO_AREA_40_MIN, IMO_AREA_30_40_MIN, IMO_GZ_30_MIN, IMO_MAX_GZ_ANGLE_MIN, IMO_GM_MIN
+    provision: >-
+      IS Code 2008 (Res. MSC.267(85)) Part A 2.2.1-2.2.4: area 0-30 deg
+      >= 0.055 m rad; with phi_u = min(40 deg, downflooding angle), area
+      0-phi_u >= 0.09 and area 30 deg-phi_u >= 0.03;
+      GZ >= 0.20 m at 30 deg or more; maximum GZ at >= 25 deg; GM0 >= 0.15 m.
+      Citation note in vessel_stability_screening.py:582 "verify against the
+      governing edition".
+    verdict: confirmed
+    finding: >-
+      All six values match the IMO text of MSC.267(85), Part A 2.2.1-2.2.4
+      (pp. 12-13), and the UK MCA's MSIS43 (Rev 05.23, 2023), which carries
+      the same six values at 2.2.1-2.2.4. The German flag administration's
+      amendment status lists the Part A amendments as MSC.413(97)/MSC.414(97)
+      (in force 1 Jan 2020) and MSC.443(99)/MSC.444(99); the IMO text of
+      MSC.413(97) and MSC.443(99) changes the Introduction (paragraph 1.2 and
+      new definitions 2.27-2.31), not 2.2. So the 2008 values stand in the
+      amended Code. 2.2.3 lets the Administration accept alternative criteria
+      where 25 deg is not practicable; the code holds only the 25 deg rule.
+      2.2.1 caps both the 0-40 deg and the 30-40 deg integral at the
+      downflooding angle when it is below 40 deg (MSC.267(85) p. 12; MSIS43
+      PDF p. 17); naval_architecture/compliance.py applies the same
+      min(40 deg, downflooding) limit. Example: downflooding at 35 deg and
+      GZ constant at 0.20 m from 30 to 40 deg give 0.0349 m rad over 30-40
+      deg (pass) but 0.0175 m rad over 30-35 deg (fail).
+    sources:
+      - title: "Resolution MSC.267(85), International Code on Intact Stability, 2008"
+        publisher: IMO
+        year: 2008
+        url: "https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.267(85).pdf"
+        locator: "Part A 2.2.1-2.2.4, pp. 12-13"
+        kind: regulator
+        seen: opened
+      - title: "MSIS43 Intact Stability, Rev 05.23"
+        publisher: "UK Maritime and Coastguard Agency"
+        year: 2023
+        url: "https://assets.publishing.service.gov.uk/media/6441189f22ef3b000f66f5dc/MSIS43_Intact_Stability_R05.23.pdf"
+        locator: "2.2.1-2.2.4, PDF p. 17"
+        kind: regulator
+        seen: opened
+      - title: "2008 IS Code amendment status"
+        publisher: "Deutsche Flagge (BSH)"
+        url: "https://www.deutsche-flagge.de/de/redaktion/dokumente/interpretationen/solas/ii-1/is-code-amendment-status.pdf"
+        locator: "amendments table"
+        kind: regulator
+        seen: opened
+      - title: "Resolutions MSC.413(97) and MSC.443(99), amendments to Part A of the 2008 IS Code"
+        publisher: IMO
+        url: "https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.413%2897%29%20and%20MSC.443%2899%29.pdf"
+        locator: "annex items 1-4 (paragraph 1.2, definitions 2.27-2.31)"
+        kind: regulator
+        seen: opened
+    checks:
+      - {expr: "0.20*(40 - 30)*3.141592653589793/180", value: 0.03491}
+      - {expr: "0.20*(min(40, 35) - 30)*3.141592653589793/180", value: 0.01745}
+
+  - id: stability.cfr170.weather
+    file: src/digitalmodel/naval_architecture/vessel_stability_screening.py
+    key: weather_criterion_cfr_170_170, WeatherCriterion
+    provision: >-
+      46 CFR 170.170 (cited edition 2024, 170.170(a)): GM >= P A H / (W tan T),
+      T the lesser of 14 deg and the deck-edge immersion angle; P a cited
+      config input (example 0.055 t/m2).
+    verdict: issue
+    issue: "#6054"
+    finding: >-
+      The formula, the 14 deg cap and the variables match 170.170(a) in the
+      current eCFR text and in the 1 Oct 2024 annual edition, so the 2024
+      label holds (last amended 2010; 2025 nomenclature change only). T
+      differs: for a vessel that is not a sailing vessel the rule takes the
+      lesser of 14 deg and the angle at which one-half the freeboard to the
+      deck edge is immersed; the deck-edge angle is the sailing-vessel case.
+      That is open issue #6054 (fix in an open pull request). The example
+      P = 0.055 t/m2 is only the constant term of the metric ocean-service
+      expression P = 0.055 + (L/1309)^2; P stays a cited input.
+    sources:
+      - title: "46 CFR 170.170 Weather criteria (eCFR, current)"
+        publisher: "US Coast Guard / Office of the Federal Register"
+        url: "https://www.ecfr.gov/current/title-46/part-170/section-170.170"
+        locator: "170.170(a), T definition (1) and (2)"
+        kind: regulator
+        seen: opened
+      - title: "46 CFR 170.170, CFR annual edition 1 Oct 2024"
+        publisher: "US Government Publishing Office"
+        year: 2024
+        url: "https://www.govinfo.gov/content/pkg/CFR-2024-title46-vol7/pdf/CFR-2024-title46-vol7-sec170-170.pdf"
+        locator: "170.170(a)"
+        kind: regulator
+        seen: opened
+    checks:
+      - {expr: "0.055 + (0/1309)**2", value: 0.055}
+
+  - id: stability.cfr173.lifting_criteria
+    file: src/digitalmodel/vessel_stability_screening/workflow.py
+    key: lifting criteria example (lines 69-74); tests/naval_architecture/test_vessel_stability_screening.py:144
+    provision: >-
+      Lifting case cited to "46 CFR Part 173 Subpart B, 2024, 173.005-series":
+      maximum equilibrium heel 5 deg, residual-area ratio >= 1.4, residual
+      range limit 40 deg (config, cited); heeling arm HM cos(phi) / W.
+    verdict: issue
+    issue: "#6177"
+    finding: >-
+      Subpart B is "Lifting", sections 173.005-173.025 (eCFR; 2024 annual
+      edition). The cosine heeling arm matches 173.025(c), HA = HA0 cos(T).
+      The cited thresholds do not appear in Subpart B: 173.020 asks for an
+      area under the righting-arm curve of 10 ft-deg (3.05 m-deg) in
+      protected or partially protected waters and 15 ft-deg (4.57 m-deg) in
+      exposed waters, up to the least of the maximum-arm angle, downflooding
+      and 40 deg; 173.025 asks for Area II > Area I + K with K = 0 or 7
+      ft-deg (2.13 m-deg). No 5 deg heel limit and no 1.4 ratio is stated.
+    sources:
+      - title: "46 CFR Part 173 Subpart B, Lifting (eCFR, current)"
+        publisher: "US Coast Guard / Office of the Federal Register"
+        url: "https://www.ecfr.gov/current/title-46/chapter-I/subchapter-S/part-173/subpart-B"
+        locator: "173.005, 173.020(b), 173.025(b)-(c)"
+        kind: regulator
+        seen: opened
+      - title: "46 CFR 173.025, CFR annual edition 1 Oct 2024"
+        publisher: "US Government Publishing Office"
+        year: 2024
+        url: "https://www.govinfo.gov/content/pkg/CFR-2024-title46-vol7/pdf/CFR-2024-title46-vol7-sec173-025.pdf"
+        locator: "173.025(b)-(c)"
+        kind: regulator
+        seen: opened
+    checks:
+      - {expr: "10*0.3048", value: 3.048}
+      - {expr: "15*0.3048", value: 4.572}
+      - {expr: "7*0.3048", value: 2.1336}
+
+  - id: stability.cfr174.subpart_c
+    file: tests/naval_architecture/test_damage_stability_screening.py
+    key: "DamageCriteria(citation=Citation('46 CFR Part 174', '2024', 'subpart C'))"
+    provision: >-
+      Alternative damage citation 46 CFR Part 174, 2024, subpart C; clause
+      title and vessel-class applicability marked unverified; no Part 174
+      threshold is selected automatically.
+    verdict: confirmed
+    finding: >-
+      Subpart C is "Special Rules Pertaining to Mobile Offshore Drilling
+      Units"; 174.030 applies it to each MODU inspected under Subchapter IA
+      (eCFR and the 1 Oct 2024 annual edition). Its damage rule, 174.065,
+      sets the final waterline below openings under a 50 kn (25.8 m/s) wind
+      and states no heel or GM threshold, which agrees with the code taking
+      no threshold from it. Two official publications of the regulator's
+      text; no independent secondary source sought.
+    sources:
+      - title: "46 CFR Part 174 Subpart C (eCFR, current)"
+        publisher: "US Coast Guard / Office of the Federal Register"
+        url: "https://www.ecfr.gov/current/title-46/chapter-I/subchapter-S/part-174"
+        locator: "174.030, 174.040, 174.045, 174.065"
+        kind: regulator
+        seen: opened
+      - title: "46 CFR Part 174 Subpart C, CFR annual edition 1 Oct 2024"
+        publisher: "US Government Publishing Office"
+        year: 2024
+        url: "https://www.govinfo.gov/content/pkg/CFR-2024-title46-vol7/pdf/CFR-2024-title46-vol7-part174-subpartC.pdf"
+        locator: "174.030"
+        kind: regulator
+        seen: opened
+
+  - id: stability.modu2009.damage_example
+    file: src/digitalmodel/vessel_stability_screening/workflow.py
+    key: damage_cases criteria example (lines 80-88); tests/naval_architecture/test_vessel_stability_screening_damage_workflow.py:31
+    provision: >-
+      Damage criteria example cited to IMO MODU Code 2009 (Res. A.1023(26)),
+      2009, 3.6: maximum equilibrium heel 15 deg, GM >= 0.05 m, downflooding
+      margin 7 deg, range beyond equilibrium 7 deg, residual area 0.05 m rad
+      (all config-supplied).
+    verdict: issue
+    issue: "#6255"
+    finding: >-
+      Wrong section. As read by the second reader (US Coast Guard copy of
+      A.1023(26), pp. 33-37), 3.6 covers watertight integrity and the damage
+      stability criteria are in 3.4. For a self-elevating unit, 3.4.1.2
+      requires a range of at least max(10 deg, 7 deg + 1.5 x static
+      inclination): 22 deg at a 10 deg static inclination. The example's
+      7 deg range passes a case that this test fails. 3.4.3-3.4.4 use 7 deg
+      only in specific column-stabilized cases, with heel limits of 17 deg and
+      25 deg. The generic 15 deg, 0.05 m GM, 7 deg margin and 0.05 m rad
+      area are not supported by 3.6. This pass could not open the text itself
+      (HTTP 403), so the clause readings rest on the second reader's reading.
+      46 CFR 174 Subpart C (the US MODU rule) states no heel or GM threshold
+      for damage (see stability.cfr174.subpart_c).
+    sources:
+      - title: "Resolution A.1023(26), Code for the Construction and Equipment of Mobile Offshore Drilling Units, 2009 (US Coast Guard copy)"
+        publisher: "IMO (hosted by the US Coast Guard)"
+        year: 2009
+        url: "https://www.dco.uscg.mil/Portals/9/OCSNCOE/References/IMO/MODU-Codes/2009/A.1023%2826%29-MODU-Code-2009.pdf?ver=fZm_ekummhxxtf9JTNbK3Q%3D%3D"
+        locator: "3.4.1.2, 3.4.3-3.4.4 and 3.6, PDF pp. 33-37 (read by the second reader; HTTP 403 to this pass)"
+        kind: regulator
+        seen: search
+    tried: >-
+      US Coast Guard copies of A.1023(26) and of the 2024 consolidated
+      edition (dco.uscg.mil) returned HTTP 403 to scripted and fetch-tool
+      requests, again on 23 Dec 2026; the Turkish Ministry copy
+      (denizcilik.uab.gov.tr) did not connect; IMO hosts only the corrigendum
+      A.1023(26)/Corr.1; copies on law.resource.org and document-sharing
+      sites were skipped
+    checks:
+      - {expr: "max(10, 7 + 1.5*10)", value: 22.0}
+
+  # ---------------------------------------------------------- manoeuvring
+  - id: naval.msc137.turning_stopping
+    file: src/digitalmodel/naval_architecture/maneuvering_envelope.py
+    key: IMO_ADVANCE_LIMIT_L, IMO_TACTICAL_DIAMETER_LIMIT_L, IMO_INITIAL_TURNING_LIMIT_L, IMO_STOPPING_TRACK_REACH_LIMIT_L
+    provision: >-
+      IMO Res. MSC.137(76) (2002): advance <= 4.5 L, tactical diameter
+      <= 5 L, initial turning <= 2.5 L (10 deg rudder, 10 deg heading
+      change), stopping track reach <= 15 L.
+    verdict: confirmed
+    finding: >-
+      All four values match MSC.137(76) 5.3 (p. 6) and the ABS Guide for
+      Vessel Maneuverability (Feb 2017) Section 2, which applies the IMO
+      criteria. Both also allow up to 20 L track reach for large, low-powered
+      ships at the Administration's (ABS's) discretion; the code holds only
+      the 15 L value.
+    sources:
+      - title: "Resolution MSC.137(76), Standards for Ship Manoeuvrability"
+        publisher: IMO
+        year: 2002
+        url: "https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.137(76).pdf"
+        locator: "5.3 Criteria, p. 6"
+        kind: regulator
+        seen: opened
+      - title: "Guide for Vessel Maneuverability (updated February 2017)"
+        publisher: ABS
+        year: 2017
+        url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/conventional_ocean_service/145_vesselmaneuverability/Vessel_Maneuverability_Guide_e-Feb17.pdf"
+        locator: "Section 2, Table 1 and eqs. 2.1-2.14, PDF pp. 18-20"
+        kind: class-society
+        seen: opened
+      - title: "MSC/Circ.1053, Explanatory notes to the Standards for ship manoeuvrability (Traficom copy)"
+        publisher: "IMO (hosted by the Finnish Transport and Communications Agency)"
+        url: "https://www.traficom.fi/files/media/regulation/22701-MSC_1-Circ_1053_-_tulkinta_ship_manoeuvrability.pdf"
+        locator: "criteria summary table"
+        kind: regulator
+        seen: opened
+
+  # ------------------------------------------------------------- load line
+  - id: naval.icll.type_b_freeboard
+    file: src/digitalmodel/naval_architecture/compliance.py
+    key: _FREEBOARD_COEFF, check_min_freeboard
+    provision: "ICLL 1966 simplified Type B minimum freeboard 0.025 x LWL (full title and clause not recorded)"
+    verdict: issue
+    issue: "#6178"
+    finding: >-
+      No Load Line relation has this form. The US Load Line regulations that
+      implement ICLL 1966 tabulate the Type B freeboard (46 CFR 42.20-15(b)(1));
+      0.025 L is 1.5 to 3.1 times the tabular value over 80-1200 ft (3.06 at
+      100 ft, 1.53 at 700 ft), before the corrections of 42.20-5 and the
+      related sections.
+    sources:
+      - title: "46 CFR 42.20-15 Freeboard tables (eCFR, current)"
+        publisher: "US Coast Guard / Office of the Federal Register"
+        url: "https://www.ecfr.gov/current/title-46/part-42/section-42.20-15"
+        locator: "Table 42.20-15(b)(1), Type B"
+        kind: regulator
+        seen: opened
+      - title: "46 CFR 42.20-5 Freeboard assignment, Type B vessels (eCFR, current)"
+        publisher: "US Coast Guard / Office of the Federal Register"
+        url: "https://www.ecfr.gov/current/title-46/part-42/section-42.20-5"
+        locator: "42.20-5(a)"
+        kind: regulator
+        seen: opened
+    checks:
+      - {expr: "0.025*100*0.3048/(9.8*0.0254)", value: 3.061}
+      - {expr: "0.025*500*0.3048/(93.1*0.0254)", value: 1.611}
+      - {expr: "0.025*700*0.3048/(137.1*0.0254)", value: 1.532}
+      - {expr: "0.025*1200*0.3048/(209.3*0.0254)", value: 1.72}
+
+  # ----------------------------------------------------------- hull girder
+  - id: hull.s11.wave_bm
+    file: src/digitalmodel/naval_architecture/hull_girder_strength.py
+    key: wave_coefficient, bending_distribution_factor, wave bending moment
+    provision: >-
+      IACS UR S11 "Rev.7, 2010" 2.2.1: M_hog = 190 C L^2 B Cb 1e-3, M_sag =
+      -110 C L^2 B (Cb + 0.7) 1e-3; C = 10.75 - ((300 - L)/100)^1.5 (90-300 m),
+      10.75 (300-350 m), 10.75 - ((L - 350)/150)^1.5 (350-500 m); Cb >= 0.6;
+      M = 0 at the ends, 1.0 from 0.4 L to 0.65 L (Fig. 1). The codes register
+      lists S11 as 2020.
+    verdict: issue
+    issue: "#6180"
+    finding: >-
+      Values confirmed: UR S11 Rev.10 (Dec 2020), S11.2.2.1, p. 4, and ABS
+      Steel Vessel Rules 2014, 3-2-1/3.5.1 (k1 110, k2 190, same C1, Cb not
+      below 0.6) agree with the code; the ABS Figure 2 breakpoints are 0.4 and
+      0.65. The code's edition and locators are out of date: the current
+      revision is Rev.10 (Rev.8 Jun 2015, Rev.9 Jun 2019 followed Rev.7 Nov
+      2010), the clause is S11.2.2.1 and the M figure is Fig. 2. The register
+      year 2020 matches Rev.10.
+    sources:
+      - title: "IACS UR S11 Longitudinal Strength Standard, Rev.10 Dec 2020 (clean)"
+        publisher: IACS
+        year: 2020
+        url: "https://iacs.s3.af-south-1.amazonaws.com/wp-content/uploads/2022/05/18115332/ur-s11rev10.pdf"
+        locator: "revision history p. 1; S11.2.2.1 p. 4"
+        kind: standards-body
+        seen: opened
+      - title: "ABS Rules for Building and Classing Steel Vessels 2014, Part 3"
+        publisher: ABS
+        year: 2014
+        url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/conventional_ocean_service/2_svr2014/SVR_Part_3_e-July14.pdf"
+        locator: "3-2-1/3.5.1, equations from rules p. 33; Figure 2 on rules p. 34 (PDF p. 40)"
+        kind: class-society
+        seen: opened
+    checks:
+      - {expr: "10.75 - ((300 - 200)/100)**1.5", value: 9.75}
+      - {expr: "190*9.75*200**2*32*0.80*1e-3", value: 1896960.0}
+      - {expr: "-110*9.75*200**2*32*(0.80 + 0.7)*1e-3", value: -2059200.0}
+
+  - id: hull.s11.wave_sf
+    file: src/digitalmodel/naval_architecture/hull_girder_strength.py
+    key: shear_distribution_factor_f1, shear_distribution_factor_f2, wave_shear_force
+    provision: >-
+      IACS UR S11 "Rev.7, 2010" 2.2.2: F_w = +/-0.30 F1 (F2) C L B (Cb + 0.7) kN;
+      F1 peak 1.59 Cb/(Cb + 0.7) at 0.2-0.3 L, 0.7 at 0.4-0.6 L, 1.0 at
+      0.7-0.85 L; F2 0.92 at 0.2-0.3 L, 0.7 at 0.4-0.6 L, 1.73 Cb/(Cb + 0.7) at
+      0.7-0.85 L (Figs. 2-3).
+    verdict: issue
+    issue: "#6180"
+    finding: >-
+      Values confirmed: UR S11 Rev.10 S11.2.2.2 (p. 5) and ABS 2014
+      3-2-1/3.5.3 (k = 30, x 1e-2) give the 0.30 factor; the ABS figures give
+      the F1 peak as 0.92 x 190 Cb / (110 (Cb + 0.7)) and the F2 peak as
+      190 Cb / (110 (Cb + 0.7)), with breakpoints 0.2, 0.3, 0.4, 0.6, 0.7 and
+      0.85 L. The code's 1.59 and 1.73 are these ratios to three figures.
+      Locators out of date as in hull.s11.wave_bm (Rev.10 clause S11.2.2.2,
+      Figs. 3 and 4). The 0.7 and 1.0 plateau values are read from figures
+      whose text layer was incomplete; they were not checked number by number.
+    sources:
+      - title: "IACS UR S11 Longitudinal Strength Standard, Rev.10 Dec 2020 (clean)"
+        publisher: IACS
+        year: 2020
+        url: "https://iacs.s3.af-south-1.amazonaws.com/wp-content/uploads/2022/05/18115332/ur-s11rev10.pdf"
+        locator: "S11.2.2.2, p. 5"
+        kind: standards-body
+        seen: opened
+      - title: "ABS Rules for Building and Classing Steel Vessels 2014, Part 3"
+        publisher: ABS
+        year: 2014
+        url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/conventional_ocean_service/2_svr2014/SVR_Part_3_e-July14.pdf"
+        locator: "3-2-1/3.5.3; Figures 3 and 4 on rules p. 35 (PDF p. 41)"
+        kind: class-society
+        seen: opened
+    checks:
+      - {expr: "0.92*190/110", value: 1.5891}
+      - {expr: "190/110", value: 1.7273}
+
+  - id: hull.s11.permissible_stress
+    file: src/digitalmodel/naval_architecture/hull_girder_strength.py
+    key: _SIGMA_PERM_NUMERATOR
+    provision: "IACS UR S11 permissible hull-girder bending stress 175/k N/mm2; exact clause not given in the code"
+    verdict: issue
+    issue: "#6180"
+    finding: >-
+      175/k matches UR S11 Rev.10 S11.3.1.1 (p. 6). The permissible shear
+      stress 110/k is a different clause: S11.4.1 (p. 6) and S11.4.2 (p. 7).
+      The code names no clause and labels the module Rev.7; the bending
+      clause is S11.3.1.1 in Rev.10. A second source for the 175 value was
+      not opened.
+    sources:
+      - title: "IACS UR S11 Longitudinal Strength Standard, Rev.10 Dec 2020 (clean)"
+        publisher: IACS
+        year: 2020
+        url: "https://iacs.s3.af-south-1.amazonaws.com/wp-content/uploads/2022/05/18115332/ur-s11rev10.pdf"
+        locator: "S11.3.1.1 (175/k), p. 6; S11.4.1 (110/k), p. 6; S11.4.2 (110/k), p. 7"
+        kind: standards-body
+        seen: opened
+
+  - id: hull.s11a.partial_factors
+    file: src/digitalmodel/naval_architecture/hull_girder_strength.py
+    key: _GAMMA_S, _GAMMA_W, _GAMMA_R
+    provision: "IACS UR S11A partial safety factors gamma_S 1.0, gamma_W 1.2, gamma_R 1.1; codes register lists S11A as 2021"
+    verdict: issue
+    issue: "#6254"
+    finding: >-
+      gamma_S 1.0 and gamma_W 1.2 match UR S11A (June 2015) S11A.5.2 (p. 19).
+      The resistance side does not: S11A.5.4 (p. 20) divides M_U by
+      gamma_M gamma_DB, gamma_M 1.05, gamma_DB 1.15 hogging and 1.0 sagging
+      (a lower hogging value only where the class society agrees one), so
+      1.2075 hogging and 1.05 sagging. The code uses 1.1 for both. For an
+      intact ship amidships with M_sw 250,000, M_wv 500,000 and M_U
+      1,000,000 kN m, ultimate_strength_check gives demand 850,000 against
+      909,091 kN m (pass); the S11A hogging limit is 828,157 kN m (fail).
+      The 2021 edition label is not verified; the text opened is June 2015.
+    sources:
+      - title: "IACS UR S11A Longitudinal Strength Standard for Container Ships, June 2015"
+        publisher: IACS
+        year: 2015
+        url: "https://iacs.s3.af-south-1.amazonaws.com/wp-content/uploads/2022/05/18115515/ur-s11a.pdf"
+        locator: "S11A.5.2 p. 19; S11A.5.4 p. 20 (of 21)"
+        kind: standards-body
+        seen: opened
+    tried: >-
+      IACS page slugs ur-s11a-cln, ur-s11a-new-cln, ur-s11a-rev1-cln,
+      ur-s11a-rev2-cln and ur-s11a-corr1-cln returned HTTP 500; no 2021
+      revision was found; the Russian Register copy (rs-class.org) did not
+      connect; document-sharing copies were skipped
+    checks:
+      - {expr: "1.05*1.15", value: 1.2075}
+      - {expr: "1.0*250000 + 1.2*500000", value: 850000.0}
+      - {expr: "1000000/1.1", value: 909090.91}
+      - {expr: "1000000/(1.05*1.15)", value: 828157.35}
+      - {expr: "1000000/(1.05*1.0)", value: 952380.95}
+
+  # ------------------------------------------------------------- scantlings
+  - id: scantlings.dnv.plate_pressure
+    file: src/digitalmodel/naval_architecture/scantlings.py
+    key: plate_aspect_factor, plate_thickness_for_pressure, required_section_modulus
+    provision: >-
+      "DNV-RU-SHIP Pt.3" (register 2021): t = 15.8 k_a s sqrt(p) / sqrt(sigma)
+      + t_k, k_a = (1.1 - 0.25 s/l)^2 <= 1.0; Z = 1000 p s l^2 / (m sigma),
+      m = 12 or 8.
+    verdict: issue
+    issue: "#6181"
+    finding: >-
+      The forms match DNV Rules for Classification of Ships, January 2011,
+      Pt.3 Ch.1: Sec.3 B401 (p. 31) gives C = 15.8 and k_a = (1.1 -
+      0.25 s/l)^2, maximum 1.0 at s/l = 0.4, minimum 0.72 at s/l = 1.0; the
+      stiffener rules give Z = 83 l^2 s p w_k / sigma (1000/12 = 83.3). They
+      are DNV's earlier ship rules, not shown to be DNV-RU-SHIP 2021, whose
+      Pt.3 Ch.6 could not be retrieved. One DNV edition only.
+    sources:
+      - title: "Rules for Classification of Ships, Pt.3 Ch.1 Hull Structural Design, Ships with Length 100 metres and above, January 2011"
+        publisher: DNV
+        year: 2011
+        url: "https://rules.dnv.com/docs/pdf/DNVPM/rulesship/2011-01/ts301.pdf"
+        locator: "Sec.3 B401 p. 31; Sec.6 pp. 85-92"
+        kind: class-society
+        seen: opened
+    tried: >-
+      DNV-RU-SHIP Pt.3 Ch.6 July 2021 PDF (rules.dnv.com/docs/pdf/DNV/RU-SHIP/
+      2021-07/DNV-RU-SHIP-Pt3Ch6.pdf) returned an empty page; copies on
+      document-sharing sites skipped
+    checks:
+      - {expr: "1000/12", value: 83.3}
+      - {expr: "(1.1 - 0.25*0.4)**2", value: 1.0}
+      - {expr: "(1.1 - 0.25*1.0)**2", value: 0.7225}
+
+  - id: scantlings.dnv.min_thickness
+    file: src/digitalmodel/naval_architecture/scantlings.py
+    key: _MIN_THICKNESS_COEFF, minimum_plate_thickness
+    provision: >-
+      t_min = (a + b L) sqrt(235/ReH); (a, b) keel (7.0, 0.05), bottom
+      (5.0, 0.04), side (5.0, 0.04), deck (5.5, 0.02), tank_top (5.5, 0.04),
+      bulkhead (5.0, 0.04); "representative" DNV-RU-SHIP coefficients.
+    verdict: issue
+    issue: "#6181"
+    finding: >-
+      DNV 2011 Pt.3 Ch.1 Sec.6 C304 (p. 88) gives bottom plating 7.0 + 0.05
+      L1 / sqrt(f1) + t_k and C402 (p. 89) inner bottom t0 + 0.04 L1 /
+      sqrt(f1) + t_k (t0 5.0 to 7.0), L1 = L but not above 300 m; the strength
+      deck (p. 119) has t0 5.5 and k 0.02 for a single continuous deck. The
+      material factor divides only the length term; the code scales the whole
+      sum and does not cap L. Bottom against bottom at L 200 m, ReH 355
+      (f1 1.39), t_k 0: the rule gives 7.0 + 10/sqrt(1.39) = 15.482 mm and
+      minimum_plate_thickness(200, "bottom", 355) gives (5 + 0.04 x 200) x
+      sqrt(235/355) = 10.577 mm, 31.68 % lower. The code's keel pair is the
+      rule's bottom pair, and its bottom pair the inner-bottom pair. As a
+      fixed-coefficient illustration of the material-factor form alone, the
+      code's "keel" (7.0, 0.05) gives 13.831 mm, 10.66 % below 15.482 mm.
+    sources:
+      - title: "Rules for Classification of Ships, Pt.3 Ch.1, January 2011"
+        publisher: DNV
+        year: 2011
+        url: "https://rules.dnv.com/docs/pdf/DNVPM/rulesship/2011-01/ts301.pdf"
+        locator: "Sec.6 C304 p. 88, C402 p. 89; deck plating p. 119"
+        kind: class-society
+        seen: opened
+    checks:
+      - {expr: "7.0 + 0.05*200/sqrt(1.39)", value: 15.482}
+      - {expr: "(5.0 + 0.04*200)*sqrt(235/355)", value: 10.577}
+      - {expr: "100*(1 - (5.0 + 0.04*200)*sqrt(235/355)/(7.0 + 0.05*200/sqrt(1.39)))", value: 31.68}
+      - {expr: "(7.0 + 0.05*200)*sqrt(235/355)", value: 13.831}
+      - {expr: "100*(1 - (7.0 + 0.05*200)*sqrt(235/355)/(7.0 + 0.05*200/sqrt(1.39)))", value: 10.66}
+
+  - id: scantlings.dnv.material_factor
+    file: src/digitalmodel/naval_architecture/scantlings.py
+    key: material_factor_f1
+    provision: "DNV material factor f1 = ReH / 235"
+    verdict: issue
+    issue: "#6181"
+    finding: >-
+      DNV 2011 Pt.3 Ch.1 Sec.2 B203 (pp. 17-18) tabulates f1 = 1.00 (NV-NS,
+      235), 1.08 (NV-27, 265), 1.28 (NV-32, 315), 1.39 (NV-36, 355), 1.47
+      (NV-40, 390). ReH/235 gives 1.340, 1.511 and 1.660 for 315, 355 and 390,
+      4.7 %, 8.7 % and 12.9 % above the table.
+    sources:
+      - title: "Rules for Classification of Ships, Pt.3 Ch.1, January 2011"
+        publisher: DNV
+        year: 2011
+        url: "https://rules.dnv.com/docs/pdf/DNVPM/rulesship/2011-01/ts301.pdf"
+        locator: "Sec.2 B203, pp. 17-18"
+        kind: class-society
+        seen: opened
+    checks:
+      - {expr: "(355/235)/1.39 - 1", value: 0.0868}
+      - {expr: "(390/235)/1.47 - 1", value: 0.129}
+
+  - id: scantlings.abs_csr_labels
+    file: src/digitalmodel/naval_architecture/scantlings.py
+    key: CODE_REFERENCE, module references
+    provision: "ABS Rules for Steel Vessels (edition and clause absent) and IACS CSR (register 2022, exact clause absent) named as references"
+    verdict: assumed
+    finding: >-
+      Not confirmed: no value in the module is tied to an ABS or CSR clause,
+      so there is nothing to check against them. The formulas that are
+      checked follow DNV 2011 (scantlings.dnv.*).
+    sources: []
+    tried: "no search; the labels name no clause or value"
+
+  # --------------------------------------------------------------- tonnage
+  - id: tonnage.itc69.gross
+    file: src/digitalmodel/alt_fuel_ship_sizing/tonnage.py
+    key: gross_tonnage
+    provision: "ITC 1969 Annex I Reg. 3: GT = K1 V, K1 = 0.2 + 0.02 log10 V"
+    verdict: confirmed
+    finding: >-
+      Matches 46 CFR 69.57 (US Convention Measurement System), UK SI
+      1997/1510 reg. 6 (K1 in Schedule 2) and the Myanmar Department of
+      Marine Administration national standard, Regulation 3.
+    sources:
+      - title: "46 CFR 69.57 Gross tonnage ITC (eCFR, current)"
+        publisher: "US Coast Guard / Office of the Federal Register"
+        url: "https://www.ecfr.gov/current/title-46/part-69/subpart-B"
+        locator: "69.57"
+        kind: regulator
+        seen: opened
+      - title: "Merchant Shipping (Tonnage) Regulations 1997, SI 1997/1510, Part II (as made)"
+        publisher: "UK legislation.gov.uk"
+        year: 1997
+        url: "https://legislation.gov.uk/uksi/1997/1510/part/II/made"
+        locator: "reg. 6"
+        kind: regulator
+        seen: opened
+      - title: "National Standard for Tonnage Measurement of Vessels Engaged on International Voyages (Directive 7/2014)"
+        publisher: "Myanmar Department of Marine Administration"
+        year: 2014
+        url: "https://dma.gov.mm/wp-content/uploads/2017/02/1-directive-7-2014-all.pdf"
+        locator: "Regulation 3, PDF p. 4"
+        kind: regulator
+        seen: opened
+    checks:
+      - {expr: "(0.2 + 0.02*log10(10000))*10000", value: 2800.0}
+
+  - id: tonnage.itc69.net
+    file: src/digitalmodel/alt_fuel_ship_sizing/tonnage.py
+    key: tonnage
+    provision: >-
+      ITC 1969 Annex I Reg. 4: NT = K2 Vc (4d/3D)^2 + K3 (N1 + N2/10);
+      K2 = 0.2 + 0.02 log10 Vc; K3 = 1.25 (GT + 10000)/10000; (4d/3D)^2 <= 1;
+      K2 Vc (4d/3D)^2 >= 0.25 GT; N1 = N2 = 0 when N1 + N2 < 13; NT >= 0.30 GT.
+    verdict: assumed
+    finding: >-
+      Partly confirmed. K2, the four provisos and the N1/N2 definitions match
+      UK SI 1997/1510 reg. 7 and the Myanmar Regulation 4. K3 = 1.25 (GT +
+      10 000)/10 000 and the printed NT expression were read only in the
+      Myanmar text; UK reg. 7 and 46 CFR 69.63 print both as images that were
+      not read, so K3 has one source.
+    sources:
+      - title: "Merchant Shipping (Tonnage) Regulations 1997, SI 1997/1510, Part II (as made)"
+        publisher: "UK legislation.gov.uk"
+        year: 1997
+        url: "https://legislation.gov.uk/uksi/1997/1510/part/II/made"
+        locator: "reg. 7, provisos (a)-(d)"
+        kind: regulator
+        seen: opened
+      - title: "National Standard for Tonnage Measurement of Vessels Engaged on International Voyages (Directive 7/2014)"
+        publisher: "Myanmar Department of Marine Administration"
+        year: 2014
+        url: "https://dma.gov.mm/wp-content/uploads/2017/02/1-directive-7-2014-all.pdf"
+        locator: "Regulation 4(1), PDF pp. 4-5"
+        kind: regulator
+        seen: opened
+    tried: >-
+      46 CFR 69.63 (eCFR and 1 Oct 2024 GPO edition) prints the NT formula as
+      an image; UK Treaty Series 1982 No. 50 (treaties.fcdo.gov.uk) timed out
+      (504); UN Treaty Series vol. 1291 not opened; the UK reg. 7 PDF
+      (data.pdf) returned an empty file
+    checks:
+      - {expr: "1.25*(10000 + 10000)/10000", value: 2.5}
+
+  # ---------------------------------------------------------- fuel properties
+  - id: fuel.h2_lhv
+    file: src/digitalmodel/alt_fuel_ship_sizing/constants.py
+    key: H2_LOWER_HEATING_VALUE_MJ_PER_KG
+    provision: "Hydrogen lower heating value 119.96 MJ/kg"
+    verdict: confirmed
+    finding: >-
+      NIST WebBook water Delta_f H gas -241.826 kJ/mol (CODATA) over the H2
+      molar mass 2.01588 g/mol gives 119.961 MJ/kg; the DOE Alternative
+      Fuels Data Center lists 51,585 Btu/lb (LHV), 119.987 MJ/kg (0.02 %
+      higher).
+    sources:
+      - title: "NIST Chemistry WebBook, water (C7732185) gas-phase thermochemistry; hydrogen (C1333740) molar mass"
+        publisher: NIST
+        url: "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=1"
+        locator: "Delta_f H gas, Cox, Wagman et al. 1984 (CODATA)"
+        kind: government-data
+        seen: opened
+      - title: "Fuel Properties Comparison"
+        publisher: "US DOE Alternative Fuels Data Center"
+        url: "https://afdc.energy.gov/fuels/properties"
+        locator: "Energy content (lower heating value), hydrogen"
+        kind: government
+        seen: opened
+    checks:
+      - {expr: "241.826/2.01588", value: 119.961}
+      - {expr: "51585*1.05505585262/0.45359237/1000", value: 119.987}
+
+  - id: fuel.lh2_nbp
+    file: src/digitalmodel/alt_fuel_ship_sizing/constants.py
+    key: LH2_DENSITY_KG_PER_M3, LH2_HEAT_OF_VAPORIZATION_KJ_PER_KG, LH2_NBP_K
+    provision: "Liquid parahydrogen at the NBP: density 70.85 kg/m3, latent heat 446 kJ/kg, NBP 20.28 K"
+    verdict: assumed
+    finding: >-
+      One source only. NIST saturation data for parahydrogen at 1.01325 bar,
+      interpolated between the bracketing rows, give about 20.27 K, 70.83
+      kg/m3 and 446.1 kJ/kg; 70.85 kg/m3 is the normal-hydrogen value (20.37
+      K). Linear interpolation of the two NIST rows gives 20.245 + (1.01325 -
+      1.0055) x 0.032 / 0.0095 = 20.2711 K, so the code's 20.28 K is 0.044 %
+      high; Sensors 20 (2020) Table 1 (20.271 K, 70.828 kg/m3) gives 0.044 %
+      for the NBP and 0.031 % for the density; the latent heat differs by
+      0.022 %. All deviations are within 0.05 %. A second source for the
+      latent heat was not found, so the row stays assumed. NBS Monograph 168,
+      the code's other cited source, was not opened.
+    sources:
+      - title: "NIST Chemistry WebBook, saturation properties for parahydrogen and hydrogen (fluid.cgi)"
+        publisher: NIST
+        url: "https://webbook.nist.gov/cgi/fluid.cgi?Action=Load&ID=B5000001&Type=SatP&Digits=5&PLow=1.01325&PHigh=1.01325&PInc=1&RefState=DEF&TUnit=K&PUnit=bar&DUnit=kg%2Fm3&HUnit=kJ%2Fkg&WUnit=m%2Fs&VisUnit=uPa*s&STUnit=N%2Fm"
+        locator: "rows 20.245 K / 1.0055 bar and 20.277 K / 1.0150 bar"
+        kind: government-data
+        seen: opened
+      - title: "Sensors 20 (2020), Table 1, parahydrogen properties at the NBP (cited by the second reader)"
+        publisher: "MDPI, via the US National Library of Medicine (PMC7181137)"
+        year: 2020
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7181137/"
+        locator: "Table 1, PDF p. 4"
+        kind: government
+        seen: search
+    checks:
+      - {expr: "20.245 + (1.01325 - 1.0055)*0.032/0.0095", value: 20.2711}
+      - {expr: "100*(20.28/(20.245 + (1.01325 - 1.0055)*0.032/0.0095) - 1)", value: 0.0439}
+      - {expr: "100*(20.28/20.271 - 1)", value: 0.0444}
+      - {expr: "100*(70.85/70.828 - 1)", value: 0.0311}
+      - {expr: "100*(1 - 446/446.1)", value: 0.0224}
+    tried: "h2tools.org heating-value and property pages returned HTTP 403; NBS Monograph 168 not searched"
+
+  - id: fuel.nh3_nbp
+    file: src/digitalmodel/alt_fuel_ship_sizing/constants.py
+    key: NH3_LIQUID_DENSITY_KG_PER_M3, NH3_HEAT_OF_VAPORIZATION_KJ_PER_KG, NH3_NBP_K
+    provision: "Saturated liquid ammonia at the NBP: 682 kg/m3, 1370 kJ/kg, 239.82 K"
+    verdict: assumed
+    finding: >-
+      One source only. NIST saturation data at 1.01325 bar, interpolated,
+      give about 239.83 K, 681.6 kg/m3 and 1369.7 kJ/kg; the code's values
+      agree within 0.06 %.
+    sources:
+      - title: "NIST Chemistry WebBook, saturation properties for ammonia (fluid.cgi, ID C7664417)"
+        publisher: NIST
+        url: "https://webbook.nist.gov/cgi/fluid.cgi?Action=Load&ID=C7664417&Type=SatP&Digits=5&PLow=1.01325&PHigh=1.01325&PInc=1&RefState=DEF&TUnit=K&PUnit=bar&DUnit=kg%2Fm3&HUnit=kJ%2Fkg&WUnit=m%2Fs&VisUnit=uPa*s&STUnit=N%2Fm"
+        locator: "rows 239.60 K / 1.0016 bar and 239.95 K / 1.0194 bar"
+        kind: government-data
+        seen: opened
+    tried: "no second independent property table opened"
+
+  - id: fuel.nh3_lhv
+    file: src/digitalmodel/alt_fuel_ship_sizing/constants.py
+    key: NH3_LOWER_HEATING_VALUE_MJ_PER_KG
+    provision: "Ammonia lower heating value 18.6 MJ/kg, gaseous-NH3 basis (flagged 18.6-18.8)"
+    verdict: assumed
+    finding: >-
+      One source only. From NIST (CODATA) Delta_f H gas, NH3 -45.94 and H2O
+      -241.826 kJ/mol: (1.5 x 241.826 - 45.94) / 17.0305 = 18.602 MJ/kg,
+      which reproduces the code. The AFDC table has no ammonia column.
+    sources:
+      - title: "NIST Chemistry WebBook, ammonia (C7664417) and water (C7732185) gas-phase thermochemistry"
+        publisher: NIST
+        url: "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7664417&Mask=1"
+        locator: "Delta_f H gas, Cox, Wagman et al. 1984 (CODATA)"
+        kind: government-data
+        seen: opened
+    tried: "h2tools.org heating-value table returned HTTP 403; AFDC lists no ammonia"
+    checks:
+      - {expr: "(1.5*241.826 - 45.94)/17.0305", value: 18.602}
+
+  - id: fuel.methanol_props
+    file: src/digitalmodel/alt_fuel_ship_sizing/constants.py
+    key: METHANOL_DENSITY_KG_PER_M3, METHANOL_HEAT_OF_VAPORIZATION_KJ_PER_KG, METHANOL_NBP_K
+    provision: "Methanol: density 791.4 kg/m3 at 20 degC, latent heat 1100 kJ/kg at the NBP, NBP 337.8 K"
+    verdict: assumed
+    finding: >-
+      NBP 337.8 K and the latent heat match NIST (Tboil 337.8 K; Delta_vap H
+      35.21 kJ/mol at 337.7 K, 1098.9 kJ/kg; saturation table about 1101
+      kJ/kg), all from one publisher. The 20 degC density was not found in a
+      public source opened here (the NIST pages give only the saturated
+      liquid, 748 kg/m3 at the NBP).
+    sources:
+      - title: "NIST Chemistry WebBook, methanol (C67561) phase-change data"
+        publisher: NIST
+        url: "https://webbook.nist.gov/cgi/cbook.cgi?ID=C67561&Mask=4"
+        locator: "Tboil; Delta_vap H, Majer and Svoboda 1985"
+        kind: government-data
+        seen: opened
+    tried: "CRC Handbook not public; NIST fluid tables give saturation states only"
+    checks:
+      - {expr: "35.21/32.042*1000", value: 1098.9}
+
+  - id: fuel.methanol_lhv
+    file: src/digitalmodel/alt_fuel_ship_sizing/constants.py
+    key: METHANOL_LOWER_HEATING_VALUE_MJ_PER_KG
+    provision: "Methanol lower heating value 19.9 MJ/kg (flagged 19.9-20.1)"
+    verdict: assumed
+    finding: >-
+      The two public sources differ by about 1 %, as the code's flag says.
+      NIST liquid Delta_c H -725.7 to -726.5 kJ/mol, less 2 x 44.004 kJ/mol
+      for product water, gives 19.90 to 19.93 MJ/kg; AFDC gives 57,250
+      Btu/gal (LHV), 20.16 MJ/kg at the code's 791.4 kg/m3. The code's 19.9
+      gives the larger tank, so it errs on the safe side for sizing.
+    sources:
+      - title: "NIST Chemistry WebBook, methanol (C67561) condensed-phase thermochemistry"
+        publisher: NIST
+        url: "https://webbook.nist.gov/cgi/cbook.cgi?ID=C67561&Mask=2"
+        locator: "Delta_c H liquid, Chao and Rossini 1965; Green 1960; Rossini 1931"
+        kind: government-data
+        seen: opened
+      - title: "Fuel Properties Comparison"
+        publisher: "US DOE Alternative Fuels Data Center"
+        url: "https://afdc.energy.gov/fuels/properties"
+        locator: "Energy content (lower heating value), methanol"
+        kind: government
+        seen: opened
+    checks:
+      - {expr: "(726.1 - 2*(285.830 - 241.826))/32.042", value: 19.914}
+      - {expr: "57250*1.05505585262/3.785411784/0.7914/1000", value: 20.16}
+
+  - id: fuel.iso14687_attribution
+    file: src/digitalmodel/alt_fuel_ship_sizing/constants.py
+    key: module docstring (lines 19-22)
+    provision: "ISO 14687 named, without edition or clause, as using 119.96 MJ/kg for hydrogen"
+    verdict: assumed
+    finding: >-
+      Not confirmed. ISO 14687 is a hydrogen fuel quality specification and
+      a licensed text; no public source was found that shows it states a
+      heating value. The 119.96 value itself is confirmed elsewhere
+      (fuel.h2_lhv), so the attribution, not the number, is open.
+    sources: []
+    tried: "no public extract of ISO 14687 opened; ISO catalogue page not opened"
+
+  # ------------------------------------------------------------ hydrostatics
+  - id: hydrostatics.g_standard
+    file: src/digitalmodel/hydrostatics/fluid_column.py
+    key: G_STANDARD
+    provision: "G_STANDARD = 9.81, commented \"Standard gravity (m/s^2)\"; provenance marked UNVERIFIED in the agent pack"
+    verdict: issue
+    issue: "#6179"
+    finding: >-
+      Standard gravity g_n is exactly 9.80665 m/s^2 (CODATA 2022; NIST SP 811
+      B.8). 9.81 is 0.034 % higher, and the same package derives PA_PER_PSI
+      from 9.80665.
+    sources:
+      - title: "CODATA 2022, standard acceleration of gravity"
+        publisher: "NIST (CODATA Task Group)"
+        year: 2022
+        url: "https://physics.nist.gov/cgi-bin/cuu/Value?gn"
+        locator: "g_n, exact"
+        kind: government-data
+        seen: opened
+      - title: "NIST SP 811, Appendix B.8, conversion factors"
+        publisher: NIST
+        url: "https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8"
+        locator: "acceleration of free fall, standard (g_n)"
+        kind: government
+        seen: opened
+    checks:
+      - {expr: "9.81/9.80665 - 1", value: 0.00034}
+
+  - id: hydrostatics.unit_conversions
+    file: src/digitalmodel/hydrostatics/fluid_column.py
+    key: PPG_TO_KG_M3, FT_TO_M, PSI_TO_PA, BAR_TO_PSI
+    provision: "1 lb/US gal = 119.826426627972 kg/m3; 1 ft = 0.3048 m; psi from exact definitions; 1 bar = 1e5 Pa"
+    verdict: assumed
+    finding: >-
+      All agree with NIST SP 811 B.8 (ft 0.3048 exact, bar 1e5 Pa exact, psi
+      6.894757e3 Pa, lb/gal 1.198264e2 kg/m3). The code's lb/gal constant
+      differs from the exact quotient 0.45359237 / 0.003785411784 =
+      119.826427317 by 6e-9 relative, which is immaterial. Only one source
+      (NIST) was opened for these factors.
+    sources:
+      - title: "NIST SP 811, Appendix B.8, conversion factors"
+        publisher: NIST
+        url: "https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8"
+        locator: "foot; bar; pound-force per square inch; pound per gallon (U.S.)"
+        kind: government
+        seen: opened
+    tried: "BIPM SI Brochure (9th edition, 2019) located but its tables not read for these factors"
+    checks:
+      - {expr: "0.45359237/0.003785411784", value: 119.826427}
+      - {expr: "0.45359237*9.80665/0.0254**2", value: 6894.757}

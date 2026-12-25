@@ -46,11 +46,6 @@ def model_files():
         path = ROOT / name
         if path.is_symlink():
             continue
-        # These diagnostics are deliberately retired before the deletion is committed.
-        retired = {f"docs/domains/pipeline-installation/slay-campaign/probes/{case}-anchor-span.yml"
-                   for case in ("d0-t0", "d1-t0")}
-        if name in retired and not path.exists():
-            continue
         raw = path.read_bytes()
         encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
         try:
@@ -208,14 +203,16 @@ BASE_MODEL_VALUES = {
         '5eb65f9e48f418f2395fca7c2d411cf18d031ea88338dcf4657349955d964902',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t0/includes/05_line_types.yml':
         'a570c24601aeee708f5c5c3ca3ac9bfcab387d05d6a539bc91965fc0f2834025',
+    # #2625: the coordinates are rounded to whole millimetres.
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t0/includes/07_lines.yml':
-        '5e0e9f995b4ac45172528dba816c40c1d0a45f6c725d74c8cb9833fbcee98101',
+        '483784da6f250a94e83ac55069ec36efbb2e167d9841c36c06351702d9bdc81f',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t0/includes/09_shapes.yml':
         '1e9781e2d05ded907687757027ac598823faa7b0902400cc1b44cd90e8b9ddfe',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t0/includes/10_groups.yml':
         'e66d021d8f667b44a6befec778417f687c4182b007f28667e6518ef6c5b0f5f5',
+    # #2625: the coordinates are rounded to whole millimetres.
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t0/includes/11_winches.yml':
-        '94e103080e663bd1f9286109e9f7bb0662f1e77c7a365aaabdff6f15cef2956d',
+        'b2890e1477489edff8404c671b3f33106c655b7dd7f246cdb9c4194a93287f5a',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t0/includes/14_morison.yml':
         'a38d46191070bf8393dea2dd359b92bd5248ec161e5c42a30c183c58d2bb42b5',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t1/includes/01_general.yml':
@@ -226,14 +223,16 @@ BASE_MODEL_VALUES = {
         '5eb65f9e48f418f2395fca7c2d411cf18d031ea88338dcf4657349955d964902',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t1/includes/05_line_types.yml':
         'a570c24601aeee708f5c5c3ca3ac9bfcab387d05d6a539bc91965fc0f2834025',
+    # #2625: the coordinates are rounded to whole millimetres.
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t1/includes/07_lines.yml':
-        '7e82a4dbb74d006ed22485c944fb0e5d408880cfd2bad2e7c7b5e2a6a8e5d3bd',
+        '3e05299176ac1b49f4db598484d0444e7b9fcbae16bd365f6098842f1fb94d2d',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t1/includes/09_shapes.yml':
         '1e9781e2d05ded907687757027ac598823faa7b0902400cc1b44cd90e8b9ddfe',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t1/includes/10_groups.yml':
         'e66d021d8f667b44a6befec778417f687c4182b007f28667e6518ef6c5b0f5f5',
+    # #2625: the coordinates are rounded to whole millimetres.
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t1/includes/11_winches.yml':
-        '1ac9a46df577a304dcc4ec7199d8780dadf4e6be0bd57539982c56fa9aa66864',
+        'a77779bb427f068ffa56c10f54f965dc84294ac36d94d72b28b080111c510224',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t1/includes/14_morison.yml':
         'a38d46191070bf8393dea2dd359b92bd5248ec161e5c42a30c183c58d2bb42b5',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t2/includes/01_general.yml':
@@ -244,14 +243,16 @@ BASE_MODEL_VALUES = {
         '5eb65f9e48f418f2395fca7c2d411cf18d031ea88338dcf4657349955d964902',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t2/includes/05_line_types.yml':
         'a570c24601aeee708f5c5c3ca3ac9bfcab387d05d6a539bc91965fc0f2834025',
+    # #2625: the coordinates are rounded to whole millimetres.
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t2/includes/07_lines.yml':
-        '71fc4540fec5bcff2db4c541c543b8c17e208d37acc3c003d33074970155295f',
+        '43c79ce23768a7006f48c1203a201afbbb2d493086725d3d5a95cfc4387addcc',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t2/includes/09_shapes.yml':
         '1e9781e2d05ded907687757027ac598823faa7b0902400cc1b44cd90e8b9ddfe',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t2/includes/10_groups.yml':
         'e66d021d8f667b44a6befec778417f687c4182b007f28667e6518ef6c5b0f5f5',
+    # #2625: the coordinates are rounded to whole millimetres.
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t2/includes/11_winches.yml':
-        '57a0d14d640f5b293a691c58afd4e5b5289eef28f17343266f1be046a92b5ba4',
+        'e6e43af15c5f36643873a9339629960fde4e5360470ef2f9284bf611e07f23e2',
     'docs/domains/pipeline-installation/slay-campaign/models/d0-t2/includes/14_morison.yml':
         'a38d46191070bf8393dea2dd359b92bd5248ec161e5c42a30c183c58d2bb42b5',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t0/includes/01_general.yml':
@@ -262,14 +263,16 @@ BASE_MODEL_VALUES = {
         '5eb65f9e48f418f2395fca7c2d411cf18d031ea88338dcf4657349955d964902',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t0/includes/05_line_types.yml':
         'a570c24601aeee708f5c5c3ca3ac9bfcab387d05d6a539bc91965fc0f2834025',
+    # #2625: the coordinates are rounded to whole millimetres.
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t0/includes/07_lines.yml':
-        '520912559cce9cca0320dd7eafa9c82d34cfc3a039275dcc7845a66bbf7ee8fb',
+        '27ced4524950b0a75f3c8f4be90d2c0156e72891333a1b7e3e8b69d016326467',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t0/includes/09_shapes.yml':
         '1e9781e2d05ded907687757027ac598823faa7b0902400cc1b44cd90e8b9ddfe',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t0/includes/10_groups.yml':
         'e66d021d8f667b44a6befec778417f687c4182b007f28667e6518ef6c5b0f5f5',
+    # #2625: the coordinates are rounded to whole millimetres.
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t0/includes/11_winches.yml':
-        '57a0d14d640f5b293a691c58afd4e5b5289eef28f17343266f1be046a92b5ba4',
+        'e6e43af15c5f36643873a9339629960fde4e5360470ef2f9284bf611e07f23e2',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t0/includes/14_morison.yml':
         'a38d46191070bf8393dea2dd359b92bd5248ec161e5c42a30c183c58d2bb42b5',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t1/includes/01_general.yml':
@@ -280,14 +283,16 @@ BASE_MODEL_VALUES = {
         '5eb65f9e48f418f2395fca7c2d411cf18d031ea88338dcf4657349955d964902',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t1/includes/05_line_types.yml':
         'a570c24601aeee708f5c5c3ca3ac9bfcab387d05d6a539bc91965fc0f2834025',
+    # #2625: the coordinates are rounded to whole millimetres.
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t1/includes/07_lines.yml':
-        '2258cd02ca8f638edb038c76e6cc57a6179e4edc43251783e1d0e9376f860d39',
+        '2e86bc5ea912ae9d1d1658f6ec07970f34f48fce3968c7c69b34969f2bf6c579',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t1/includes/09_shapes.yml':
         '1e9781e2d05ded907687757027ac598823faa7b0902400cc1b44cd90e8b9ddfe',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t1/includes/10_groups.yml':
         'e66d021d8f667b44a6befec778417f687c4182b007f28667e6518ef6c5b0f5f5',
+    # #2625: the coordinates are rounded to whole millimetres.
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t1/includes/11_winches.yml':
-        '7f68e10d9ebf0b925af7f47242a2659d37d565e92a7b22f9f86555cdb1f3a0f3',
+        '34f7f86fb83cd9fbc07aeef123c0035cda365acffff0a929cb55995e3df9727c',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t1/includes/14_morison.yml':
         'a38d46191070bf8393dea2dd359b92bd5248ec161e5c42a30c183c58d2bb42b5',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t2/includes/01_general.yml':
@@ -298,14 +303,16 @@ BASE_MODEL_VALUES = {
         '5eb65f9e48f418f2395fca7c2d411cf18d031ea88338dcf4657349955d964902',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t2/includes/05_line_types.yml':
         'a570c24601aeee708f5c5c3ca3ac9bfcab387d05d6a539bc91965fc0f2834025',
+    # #2625: the coordinates are rounded to whole millimetres.
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t2/includes/07_lines.yml':
-        '814931b3033924e3d39f786e40bb3d6a51fcb69935702ee7def5e724aaf459aa',
+        '8f783706c9e84c768ad3231b81ae1897904f6adafb6b7b539e465cb0198a8137',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t2/includes/09_shapes.yml':
         '1e9781e2d05ded907687757027ac598823faa7b0902400cc1b44cd90e8b9ddfe',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t2/includes/10_groups.yml':
         'e66d021d8f667b44a6befec778417f687c4182b007f28667e6518ef6c5b0f5f5',
+    # #2625: the coordinates are rounded to whole millimetres.
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t2/includes/11_winches.yml':
-        '5289ec75618dbfafdf83bdeb72304610af12f37cf2638437eed3176378e07bea',
+        '5c6d6dc8d1518e9dbe254302fe061c42b23e32c09511745babf234a616fa5fed',
     'docs/domains/pipeline-installation/slay-campaign/models/d1-t2/includes/14_morison.yml':
         'a38d46191070bf8393dea2dd359b92bd5248ec161e5c42a30c183c58d2bb42b5',
     'tests/solvers/fea/test_data/mooring/C05 Single point mooring.yml':
@@ -465,14 +472,15 @@ def test_wave_order_detection(train, expected):
     assert wave_order_findings(text) == expected
 
 
-def test_model_discovery_handles_uncommitted_probe_retirement(tmp_path, monkeypatch):
-    relative = "docs/domains/pipeline-installation/slay-campaign/probes/d0-t0-anchor-span.yml"
-    removed = tmp_path / relative
-    removed.parent.mkdir(parents=True)
+@pytest.mark.parametrize("case", ["d0-t0", "d1-t0"])
+def test_model_discovery_rejects_missing_retired_probe_paths(tmp_path, monkeypatch, case):
+    """The committed probe deletion leaves no path that may be silently skipped."""
+    relative = f"docs/domains/pipeline-installation/slay-campaign/probes/{case}-anchor-span.yml"
+    (tmp_path / relative).parent.mkdir(parents=True)
     monkeypatch.setitem(globals(), "ROOT", tmp_path)
     monkeypatch.setitem(globals(), "git_output", lambda *args: relative.encode())
-    assert list(model_files()) == []
-
+    with pytest.raises(FileNotFoundError):
+        list(model_files())
 
 
 def test_model_discovery_still_rejects_other_missing_tracked_inputs(tmp_path, monkeypatch):

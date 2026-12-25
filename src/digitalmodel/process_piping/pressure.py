@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from digitalmodel.citations.schema import Citation
 from digitalmodel.common.limits import within_limit
-from ._basis import citations, positive, nonnegative
+from ._basis import citations, is_real, positive, nonnegative
 
 
 @dataclass(frozen=True)
@@ -155,9 +155,7 @@ def hydrotest_pressure(
         test_yield_pa=test_yield_pa,
         component_test_limit_pa=component_test_limit_pa,
     )
-    if isinstance(other_longitudinal_stress_pa, bool) or not isinstance(
-        other_longitudinal_stress_pa, (float, int)
-    ):
+    if not is_real(other_longitudinal_stress_pa):
         raise ValueError("other longitudinal stress must be finite")
     nonnegative(longitudinal_magnitude=abs(other_longitudinal_stress_pa))
     if within_limit(outside_diameter_m / 6, minimum_test_wall_m):

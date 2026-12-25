@@ -1,0 +1,1 @@
+- `SLayConfig.calculate_overbend_stress` and `calculate_sagbend_stress` return unrounded strains, stresses, radii and utilisations, so strains below 5e-7 no longer read 0.0; `SLayConfig` refuses infinite values and unknown fields (#6423).

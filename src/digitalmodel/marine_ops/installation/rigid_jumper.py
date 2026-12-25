@@ -75,14 +75,27 @@ class JumperReference(MonolithicExtractor):
             yield name, ProjectInputSpec.model_validate({**data, "environment": environment})
 
 
+def starting_guess_lines(reference: JumperReference) -> set[str]:
+    """Name the rigging lines whose native node tables are starting guesses (#6574).
+
+    Their ends sit on the crane, the master link, the spreader bar or the
+    jumper, and the crane wire table is a stretched equilibrium shape, so the
+    #2514 offline screen cannot certify them. Native statics settles them.
+    JumperLine, the payload, is not named and stays under the screen.
+    """
+    return {line["Name"] for line in reference._raw["Lines"]
+            if line.get("StaticsStep1") == "User specified" and line["Name"] != "JumperLine"}
+
+
 def generate(
     reference: JumperReference, output: Path,
     depths: Iterable[float] | None = None, hs: Iterable[float] | None = None,
 ) -> list[Path]:
     masters = []
+    guesses = starting_guess_lines(reference)
     for name, spec in reference.cases(depths, hs):
         directory = output / name
-        ModularModelGenerator.from_spec(spec).generate(directory)
+        ModularModelGenerator.from_spec(spec).generate(directory, starting_guess_lines=guesses)
         masters.append(directory / "master.yml")
     return masters
 

@@ -135,7 +135,8 @@ def test_cell_is_a_direct_call(table):
 def test_lookup_and_spread_below_the_limit(table):
     point = {"d_t": 0.45, "L_ratio": 1.0, "D_t": 15.0}
     res = lookup(table, point, ["p_allow_psi"])
-    assert res.trusted and res.flags == {"flagged": False, "beyond_depth_limit": False}
+    assert res.trusted and res.flags == {"flagged": False, "beyond_depth_limit": False,
+                                         "applicability_flags": ""}
     direct = f101.f101_cell(**point)["p_allow_psi"]
     # The test grid is coarse (d/t 0.3 to 0.6): the interpolated value is 9 % low,
     # but both it and the direct call lie inside the spread band.

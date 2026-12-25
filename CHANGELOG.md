@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- diffraction mesh quality gates (#608): `convert-spec --solver all
+  --no-quality-gates` and `SpecConverter.convert_all(quality_gates=False)` now
+  skip the gate, as the single-solver path already did; before, `convert_all`
+  took no switch and always ran it. `convert_all` also forwards a caller
+  `quality_checker` and keeps the quality warnings of every solver.
+
 - structural.analysis wall thickness (#5141): external-pressure checks follow the
   code text, and allowable pressures fall by up to 28 %. API RP 1111 collapse
   uses 0.7 for seamless and ERW pipe and 0.6 for cold expanded pipe (2009

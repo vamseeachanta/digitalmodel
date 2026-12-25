@@ -147,6 +147,7 @@ class TestSummaryStatusAndRecommendations:
     def test_recommendations_follow_damage_bands(self, damage, expected_text, raw_damage_payload):
         payload = dict(raw_damage_payload)
         payload["total_damage"] = damage
+        payload["dff"] = 1.0  # the bands apply to D x DFF (#6321)
         html = DesignCodeReport(standard="BS 7608", result=payload).generate()
         assert expected_text in html
 

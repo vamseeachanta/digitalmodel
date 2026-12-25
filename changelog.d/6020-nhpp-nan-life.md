@@ -1,0 +1,1 @@
+- `expected_demand_per_well` now refuses a NaN, infinite or negative field life and a non-finite age-band rate or bound, instead of returning 0 intervention events (#6020).

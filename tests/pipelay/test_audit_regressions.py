@@ -215,3 +215,39 @@ def test_jlay_welding_wave_limit():
              for row in result['operability']['lay_rate_table']}
     assert rates[3.0] == 0.0
     assert rates[2.5] == 1.75
+
+
+# Output destination contract (#2763). The summary is written inside
+# outputs.directory; a summary_json with a separator, '..' or an absolute path
+# used to override it, because Path(directory) / "/abs/x.json" is "/abs/x.json".
+
+
+def _destination_cfg(tmp_path, **outputs):
+    cfg = yaml.safe_load((ROOT / 'examples/workflows/jlay-pipelay/input.yml').read_text(encoding='utf-8'))
+    cfg['pipelay']['outputs'] = {'directory': str(tmp_path / 'out'), **outputs}
+    return cfg
+
+
+@pytest.mark.parametrize('name', [
+    '../escape.json', 'sub/summary.json', 'sub\\summary.json', '/abs/summary.json',
+    'summary.txt', '.json', '', ' summary.json', 7,
+])
+def test_summary_name_outside_directory_is_rejected_before_writing(tmp_path, name):
+    with pytest.raises(ValueError, match='summary_json'):
+        router(_destination_cfg(tmp_path, summary_json=name))
+    assert not (tmp_path / 'out').exists()
+    assert not (tmp_path / 'escape.json').exists()
+
+
+@pytest.mark.parametrize('directory', ['', '  ', None, 3])
+def test_directory_must_be_a_path_string(tmp_path, directory):
+    cfg = _destination_cfg(tmp_path)
+    cfg['pipelay']['outputs']['directory'] = directory
+    with pytest.raises(ValueError, match='outputs.directory'):
+        router(cfg)
+
+
+def test_bare_name_lands_in_the_selected_directory(tmp_path):
+    result = router(_destination_cfg(tmp_path, summary_json='case_a.json'))['pipelay']
+    assert Path(result['summary_json']) == tmp_path / 'out' / 'case_a.json'
+    assert Path(result['summary_json']).is_file()
