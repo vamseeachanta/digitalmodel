@@ -996,3 +996,45 @@ def test_decimal_spectrum_station_matches_its_float_station():
         _three_excursions(3), "s", spectra=(spectrum,),
     )
     assert response.arc_length_m == (0.0, 0.1, 9.0)
+
+
+@pytest.mark.parametrize("kind", ["decimal", "fraction", "float_grid"])
+def test_non_dyadic_spectrum_stations_are_evaluated(kind):
+    """Stations 0, 0.1, 9 as Decimal or Fraction: damage equals the float case.
+
+    The touchdown interval (0, 9) holds all three stations, each with a PSD of
+    1 MPa²/Hz from 0.1 to 1 Hz. The float-station response gives the reference
+    damage; the same response with Decimal('0.1') or Fraction(1, 10) must give
+    the same damage, not "PSD missing" (second reader, r2 point 1).
+    """
+    from decimal import Decimal
+    from fractions import Fraction
+
+    from digitalmodel.riser_fatigue import buoyancy_screening as bs
+
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    basis = SpectralBasis(3.0, 12.0, 3600.0, "synthetic S-N")
+    limits = ConstraintLimits(1.0e9, 0.5, 0.5, 0.5, "synthetic")
+
+    def response(stations, spectrum_stations):
+        spectra = tuple(
+            StressSpectrum(s, (0.1, 1.0), (1.0, 1.0), "s") for s in spectrum_stations
+        )
+        return CandidateResponse(
+            layout, stations, (0.0, 9.0), _three_excursions(3), "s", spectra=spectra
+        )
+
+    floats = (0.0, 0.1, 9.0)
+    exact = {
+        "decimal": (Decimal("0"), Decimal("0.1"), Decimal("9")),
+        "fraction": (Fraction(0), Fraction(1, 10), Fraction(9)),
+        "float_grid": (Decimal("0"), Decimal("0.1"), Decimal("9")),
+    }[kind]
+    stations = floats if kind == "float_grid" else exact
+    reference = bs._evaluate("c1", layout, response(floats, floats), limits, basis)
+    row = bs._evaluate("c1", layout, response(stations, exact), limits, basis)
+    assert reference["spectral_status"] == "EVALUATED_SCREENING"
+    assert row["spectral_status"] == "EVALUATED_SCREENING"
+    assert row["spectral_arc_length_m"] == floats
+    assert row["screen_spectral_damage"] == reference["screen_spectral_damage"]
+    assert all(d > 0 for d in row["screen_spectral_damage"])

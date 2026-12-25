@@ -566,7 +566,9 @@ def _evaluate(case_id, layout, response, limits, basis) -> dict:
 
 
 def _evaluate_spectra(row, response, indices, basis):
-    spectra = {s.arc_length_m: s for s in response.spectra}
+    # Key by float: the stored stations are floats, and Decimal('0.1') or
+    # Fraction(1, 10) neither equals nor hashes like the float 0.1.
+    spectra = {float(s.arc_length_m): s for s in response.spectra}
     stations = tuple(response.arc_length_m[i] for i in indices)
     if basis is None or not all(s in spectra for s in stations):
         row["reasons"].append("Spectral basis or complete touchdown stress PSD missing")
