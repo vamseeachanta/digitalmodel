@@ -35,10 +35,13 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `layered_column_transfer` | Frequencies (Hz), n damped layers and damped rock (property arrays, rock last) to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L116-L178] |
 | `propagate_outcrop_record` | Rock-outcrop record, time step (s) and layer thickness (m), shear speed (m/s), damping and density (kg/m³) to surface motion | [src/digitalmodel/seismic/site_response.py:L213-L254] |
 | `layer_strain_stress` | Outcrop acceleration (m/s²), time step (s) and layer properties to mid-depth shear strain and stress (Pa) of each layer | [src/digitalmodel/seismic/site_response.py:L257-L326] |
+| `equivalent_linear_column` | Outcrop acceleration (m/s²), time step (s), small-strain column and G/Gmax and damping curves to strain-compatible speeds, damping, strains and stresses (Pa) | [src/digitalmodel/seismic/site_response.py:L357-L444] |
 | `SpectrumScaling` | Scale factor, log-space misfit and scaled record ordinates | [src/digitalmodel/seismic/scaling.py:L48-L54] |
 | `scale_to_target_spectrum` | Record and target spectral ordinates (one shared unit) and optional weights to one amplitude scale factor | [src/digitalmodel/seismic/scaling.py:L66-L105] |
 | `SuiteSelection` | Kept record indices, scale factors, misfits, scaled rows, geometric-mean spectrum and suite misfit | [src/digitalmodel/seismic/scaling.py:L108-L122] |
 | `select_suite` | Record spectra (one row each), target, count, optional weights and factor limits to the best-fitting scaled suite | [src/digitalmodel/seismic/scaling.py:L130-L197] |
+| `SpectralMatch` | Matched acceleration and PSA at the target periods (m/s²), largest abs ln misfit, iterations and converged flag | [src/digitalmodel/seismic/matching.py:L36-L44] |
+| `match_to_target_spectrum` | Uniform time, ground acceleration, periods (s), target PSA (m/s²), damping and ln tolerance to a wavelet-adjusted matched record | [src/digitalmodel/seismic/matching.py:L64-L133] |
 | `AccelerogramRecord` | Immutable SI snapshots and source identity | [src/digitalmodel/seismic/readers/ascii.py:L17-L101] |
 | `AccelerogramRecord.npts` | Number of samples | [src/digitalmodel/seismic/readers/ascii.py:L82-L83] |
 | `AccelerogramRecord.dt_s` | Sampling interval (s) | [src/digitalmodel/seismic/readers/ascii.py:L86-L89] |
@@ -71,7 +74,8 @@ Table 1. Public definitions and their implementation.
 for a free surface and rigid base referenced to rock outcrop motion.
 `site_response.py` derives the damped linear transfer function
 1/(cos(k*h)+iα*sin(k*h)) for one layer on elastic rock, and its n-layer wave-amplitude recursion
-(SHAKE linear step only; no equivalent-linear iteration or record propagation).
+(the SHAKE linear step); `propagate_outcrop_record` applies it to a record and
+`equivalent_linear_column` iterates it to strain-compatible properties.
 `sdof.py` derives the Newmark average-acceleration update from equilibrium
 and cites the OpenSees Newmark Method. At fixed period and damping ratio,
 mass cancels from the base-driven equation.
