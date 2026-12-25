@@ -491,6 +491,41 @@ def test_check_detects_runtime_catalogue_drift(builder, inputs, monkeypatch):
     assert original == {path: (inputs / path).read_bytes() for path in OUTPUTS}
 
 
+# #7289 and #7293: the #7286 riser catalogues are register rows with recounted records.
+RISER_CATALOGUES_7286 = {
+    "data/scr_configurations/data.json": ("Steel catenary risers", 3),
+    "data/drilling_riser_stackups/data.json": ("Stack-ups and rig interface", 1),
+}
+
+
+def test_riser_catalogues_7286_are_registered_and_recounted(builder):
+    by_path = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}
+    for path, (category, expected) in RISER_CATALOGUES_7286.items():
+        records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+        assert all(r["status"] == "cited" for r in records), path
+        row = by_path[path]
+        assert row["category"] == category
+        assert row["count"] == len(records) == expected
+        assert row["status"] == "populated"
+        assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+def test_record_fields_follow_a_local_schema_reference(builder, tmp_path):
+    folder = tmp_path / "data/example"
+    folder.mkdir(parents=True)
+    (folder / "data.json").write_text(json.dumps({"records": [{"id": "a", "citation_id": "s"}]}), encoding="utf-8")
+    (folder / "sources.yml").write_text("citations:\n  - id: s\n", encoding="utf-8")
+    item = {"type": "object", "properties": {"id": {}, "citation_id": {}}}
+    schema = {"properties": {"records": {"items": {"$ref": "#/$defs/record"}}}, "$defs": {"record": item}}
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    assert builder.count_input(tmp_path, "data/example/data.json", "records") == (
+        1, "citation_id per row resolved in sources.yml", "populated")
+    schema["properties"]["records"]["items"] = {"$ref": "https://example.org/record.json"}
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    with pytest.raises(ValueError, match="local"):
+        builder.count_input(tmp_path, "data/example/data.json", "records")
+
+
 # #7307: the floating wind platform catalogue is a register row with recounted, cited records.
 def test_floating_wind_platform_catalogue_is_registered_and_recounted(builder):
     path = "data/floating_wind_platforms/data.json"
