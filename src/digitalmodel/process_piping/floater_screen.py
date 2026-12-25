@@ -46,9 +46,17 @@ correlation:
   spread. ``ballast_time`` reports these steps, with the elapsed time at each
   step, when it is given ``list_trim``.
 
-Not established in this slice: a ring main with
-more than one offtake or with sectioning valves closed; hose-stream demand
-beyond the hydrant allowance.
+* ``ring_main_network``: a single-loop ring main with offtakes at several
+  nodes and optional closed sectioning valves. With all segments open the
+  circulating flow is set by bisection so the signed head losses around the
+  loop sum to zero; a closed valve leaves two branches whose flows follow from
+  continuity. ``fire_water_demand`` uses it when ``ring_main`` has
+  ``segments``. Hagen-Poiseuille (laminar) gives the closed-form comparator
+  in the tests.
+
+Not established in this slice: a ring main with cross-connections (more than
+one loop) or several supply nodes; hose-stream demand beyond the hydrant
+allowance; velocity limits by service for the ring segments.
 """
 
 from __future__ import annotations
@@ -83,6 +91,7 @@ REFERENCES = (
 FIRE_WATER_REFERENCES = (
     "Deluge demand = sum(area x application rate); rates from the caller's cited basis",
     "Ring main split by equal Darcy-Weisbach head loss on the two paths (line_pressure_drop)",
+    "Ring main with several offtakes: single-loop head balance (ring_main_network)",
     "Pump redundancy: foam_system.pump_redundancy.screen_pump_redundancy",
 )
 
@@ -394,6 +403,160 @@ def _ring_split(ring: dict[str, float], flow_m3_h: float) -> dict[str, Any]:
             "basis": "one supply node and one remote offtake; both paths open"}
 
 
+def _node_index(name: str, key: object, n: int) -> int:
+    if isinstance(key, bool):
+        raise ValueError(f"{name} key {key!r} is not a node number")
+    if isinstance(key, str) and key.strip().isdigit():
+        key = int(key)
+    if not isinstance(key, int):
+        raise ValueError(f"{name} key {key!r} is not a node number")
+    if not 0 <= key < n:
+        raise ValueError(f"{name} names node {key}; the ring has nodes 0 to {n - 1}")
+    return key
+
+
+def ring_main_network(
+    *, segments: list[dict[str, Any]], offtakes_m3_h: dict[Any, float],
+    inner_diameter_m: float, roughness_m: float, density_kg_m3: float,
+    kinematic_viscosity_m2_s: float, node_elevations_m: dict[Any, float] | None = None,
+) -> dict[str, Any]:
+    """Steady flows and heads in a single-loop ring main with several offtakes.
+
+    The ring has nodes ``0 .. n-1``; node 0 is the supply. Segment ``i``
+    (``{"length_m", "minor_loss_k", "closed"}``) joins node ``i`` to node
+    ``i+1`` (the last one back to node 0); a positive segment flow runs that
+    way (clockwise). ``offtakes_m3_h`` maps node number to its offtake flow.
+    With every segment open, the circulating flow ``Q0`` in segment 0 is found
+    by bisection so that the signed Darcy-Weisbach head losses around the loop
+    sum to zero; segment ``i`` carries ``Q0 - S_i``, where ``S_i`` is the
+    offtake at nodes ``1..i``. A closed sectioning valve fixes its segment's
+    flow at zero, so the ring becomes two branches fed from node 0 and each
+    flow follows from continuity. Nodes cut off between two closed valves are
+    reported "isolated"; an offtake there is refused. ``head_below_supply_m``
+    at a node is the friction and minor loss along its flow path plus the rise
+    ``z_node - z_0``. The governing node is the offtake with the largest one.
+    """
+    if not isinstance(segments, list) or len(segments) < 2:
+        raise ValueError("segments must be a list of at least two ring segments")
+    n = len(segments)
+    pipe = {"inner_diameter_m": inner_diameter_m, "roughness_m": roughness_m,
+            "density_kg_m3": density_kg_m3, "kinematic_viscosity_m2_s": kinematic_viscosity_m2_s}
+    for key in ("inner_diameter_m", "density_kg_m3", "kinematic_viscosity_m2_s"):
+        _number(key, pipe[key])
+    _number("roughness_m", roughness_m, allow_zero=True)
+    segs = []
+    for i, seg in enumerate(segments):
+        if not isinstance(seg, dict):
+            raise ValueError(f"segments[{i}] must be a mapping")
+        unknown = set(seg) - {"length_m", "minor_loss_k", "closed"}
+        if unknown:
+            raise ValueError(f"segments[{i}] has unknown keys {sorted(unknown)}")
+        closed = seg.get("closed", False)
+        if not isinstance(closed, bool):
+            raise ValueError(f"segments[{i}].closed must be true or false, got {closed!r}")
+        segs.append({"length_m": _number(f"segments[{i}].length_m", seg.get("length_m")),
+                     "minor_loss_k": _number(f"segments[{i}].minor_loss_k",
+                                             seg.get("minor_loss_k", 0.0), allow_zero=True),
+                     "closed": closed})
+    if not isinstance(offtakes_m3_h, dict) or not offtakes_m3_h:
+        raise ValueError("offtakes_m3_h must be a non-empty mapping of node to flow")
+    take = [0.0] * n
+    for key, value in offtakes_m3_h.items():
+        node = _node_index("offtakes_m3_h", key, n)
+        if node == 0:
+            raise ValueError("offtakes_m3_h names the supply node 0; offtakes are at nodes 1+")
+        take[node] += _number(f"offtakes_m3_h[{node}]", value, allow_zero=True)
+    total = sum(take)
+    if total <= 0:
+        raise ValueError("offtakes_m3_h must carry a positive total flow")
+    z = [0.0] * n
+    for key, value in (node_elevations_m or {}).items():
+        node = _node_index("node_elevations_m", key, n)
+        z[node] = _number(f"node_elevations_m[{node}]", value, allow_negative=True)
+    s = [sum(take[1:i + 1]) for i in range(n)]   # offtake before segment i, clockwise
+
+    def head(i: int, q: float) -> dict[str, Any] | None:
+        if q == 0.0:
+            return None
+        return line_pressure_drop(flow_m3_h=abs(q), length_m=segs[i]["length_m"],
+                                  minor_loss_k=segs[i]["minor_loss_k"], **pipe)
+
+    def signed(i: int, q: float) -> float:
+        h = head(i, q)
+        return 0.0 if h is None else math.copysign(h["head_loss_m"], q)
+
+    closed = [i for i, seg in enumerate(segs) if seg["closed"]]
+    if closed:
+        first, last = closed[0], closed[-1]
+        isolated = set(range(first + 1, last + 1))
+        cut = [k for k in sorted(isolated) if take[k] > 0]
+        if cut:
+            raise ValueError(f"offtake at node {cut[0]} is isolated by closed sectioning "
+                             f"valves in segments {first} and {last}")
+        q0 = s[first]
+        basis = f"closed valves in segments {closed}: two branches fed from node 0"
+    else:
+        isolated = set()
+        lo, hi = 0.0, total
+        for _ in range(200):
+            mid = 0.5 * (lo + hi)
+            if sum(signed(i, mid - s[i]) for i in range(n)) > 0:
+                hi = mid
+            else:
+                lo = mid
+            if hi - lo <= 1e-14 * total:
+                break
+        q0 = 0.5 * (lo + hi)
+        basis = "single loop, all segments open: signed head losses sum to zero"
+    # With valves closed, segments from the first to the last closed one carry nothing.
+    flows = [0.0 if closed and first <= i <= last else q0 - s[i] for i in range(n)]
+    seg_out, signed_h = [], []
+    for i, q in enumerate(flows):
+        h = head(i, q)
+        signed_h.append(0.0 if h is None else math.copysign(h["head_loss_m"], q))
+        seg_out.append({
+            "segment": i, "from_node": i, "to_node": (i + 1) % n,
+            "status": "closed" if segs[i]["closed"] else ("no flow" if h is None else "open"),
+            "flow_m3_h": q, "velocity_m_s": 0.0 if h is None else h["velocity_m_s"],
+            "regime": "none" if h is None else h["regime"],
+            "head_loss_m": 0.0 if h is None else h["head_loss_m"],
+            "velocity_check": {"status": "not established",
+                               "gap": "velocity limit by service not supplied"},
+        })
+    drops: list[float | None] = [0.0] + [None] * (n - 1)
+    cw_end = closed[0] if closed else n - 1
+    for node in range(1, cw_end + 1):
+        drops[node] = drops[node - 1] + signed_h[node - 1]
+    if closed:
+        back = 0.0
+        for node in range(n - 1, last, -1):
+            back -= signed_h[node]
+            drops[node] = back
+    nodes = []
+    for node in range(n):
+        hb = None if drops[node] is None else drops[node] + z[node] - z[0]
+        nodes.append({"node": node, "status": "isolated" if node in isolated else
+                      ("supply" if node == 0 else "supplied"),
+                      "offtake_m3_h": take[node], "elevation_m": z[node],
+                      "head_below_supply_m": hb})
+    offtake_nodes = [k for k in range(1, n) if take[k] > 0]
+    governing = max(offtake_nodes, key=lambda k: nodes[k]["head_below_supply_m"])
+    result = {
+        "tool": "ring_main_network", "status": "computed", "basis": basis,
+        "total_offtake_m3_h": total, "segments": seg_out, "nodes": nodes,
+        "loop_head_residual_m": 0.0 if closed else sum(signed_h),
+        "governing_node": governing,
+        "head_loss_m": nodes[governing]["head_below_supply_m"] - (z[governing] - z[0]),
+        "elevation_change_m": z[governing] - z[0],
+        "warnings": [f"segment {o['segment']}: transitional flow, turbulent correlation used"
+                     for o in seg_out if o["regime"] == "transitional"],
+        "references": ["Single-loop balance: signed Darcy-Weisbach head losses sum to zero "
+                       "(line_pressure_drop per segment)"],
+    }
+    json.dumps(result, allow_nan=False)
+    return result
+
+
 def fire_water_demand(
     *, deluge_zones: list[dict[str, Any]], rate_basis: dict[str, str],
     hydrant_count: int = 0, hydrant_flow_m3_h: float = 0.0,
@@ -411,6 +574,10 @@ def fire_water_demand(
     ``density_kg_m3``, ``kinematic_viscosity_m2_s``), the two path lengths
     ``path_a_length_m`` and ``path_b_length_m``, optional ``minor_loss_k_a``,
     ``minor_loss_k_b`` and the rise ``elevation_change_m`` to the remote node.
+    A ``ring_main`` with ``segments`` is instead the keyword set of
+    ``ring_main_network`` (several offtakes, closed sectioning valves); its
+    offtakes must total the demand, and the pump head is set by the governing
+    offtake node.
     ``pump_systems`` are ``{"name", "flow_m3_h", "head_m", "common_mode"}``;
     ``redundancy`` is ``{"required_independent_systems", "capacity_fraction",
     "standard", "edition", "clause"}``.
@@ -445,7 +612,14 @@ def fire_water_demand(
     if ring_main is not None:
         if not isinstance(ring_main, dict):
             raise ValueError("ring_main must be a mapping")
-        ring = _ring_split(ring_main, demand)
+        if "segments" in ring_main:
+            ring = ring_main_network(**ring_main)
+            if not math.isclose(ring["total_offtake_m3_h"], demand, rel_tol=1e-9):
+                raise ValueError(
+                    f"ring_main offtakes total {ring['total_offtake_m3_h']!r} m3/h but the "
+                    f"demand is {demand!r} m3/h; they must agree")
+        else:
+            ring = _ring_split(ring_main, demand)
         result["ring_main"] = ring
         if remote_pressure_required_kpa is not None:
             rho = float(ring_main["density_kg_m3"])

@@ -25,7 +25,7 @@ SPEC = kit.ReportSpec(
              "flange class selection and shell test, a bolt-up screen, and a looped "
              "Hazen-Williams network checked against EPANET",
     package=PACKAGE,
-    reviewed_revision="008502733c3d3707882fe444aa0d64ca1d2b82f6",
+    reviewed_revision="dc6b44a84fd26e78af1b25d773a048214e4cc8c3",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
