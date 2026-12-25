@@ -1,7 +1,8 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the floating_wind module report: LCOE/TOTEX economics core (#7105)."""
+"""Build the floating_wind module report: LCOE/TOTEX economics core and its
+reliability and scaling drivers (#7105)."""
 
 import argparse
 import ast
@@ -25,14 +26,31 @@ CHANGES = [{
         "$1,989.78/MWh for the base case) and accepted infinite inputs (an "
         "infinite turbine rating gave a NaN LCOE). Both are now refused."
     ),
+}, {
+    "revision": "B", "date": "2026-12-25",
+    "change": (
+        "Adds the reliability and scaling drivers: a 50 % failure-rate "
+        "reduction and a 10 MW to 20 MW re-costing of the synthetic project, "
+        "both worked by closed-form annuities (H8, H9), and the packaged "
+        "calibration points as regression values. Two defects are fixed. "
+        "scale_economics did not validate the scaled project: "
+        "turbine_count=True gave one turbine and $1,395.62/MWh for the base "
+        "case, 33.5 turbines were accepted, an infinite rating gave a NaN LCOE "
+        "and a zero rating raised ZeroDivisionError (F6). ReliabilityScenario "
+        "read failure_rate_reduction=True as a 100 % reduction (F7)."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/economics.py",
+    f"{PACKAGE}/reliability.py",
+    f"{PACKAGE}/scaling.py",
+    "src/digitalmodel/base_configs/modules/floating_wind_economics/economies_of_scale.yml",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/floating_wind_economics.yml",
     "scripts/reports/build_floating_wind_module_report.py",
     "tests/reporting/test_floating_wind_module_report.py",
     "tests/floating_wind/test_economics.py",
     "tests/floating_wind/test_economics_inputs_7105.py",
+    "tests/floating_wind/test_scaling_reliability_inputs_7105.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -59,6 +77,14 @@ INPUTS = {
         "opex_per_kw_year": 100.0, "decomex_per_kw": 200.0,
     },
     "discount_sweep": [0.03, 0.05, 0.06, 0.08, 0.10],
+    # Revision B. phi and lambda are the module defaults; the scaling bases are synthetic.
+    "reliability": {"failure_rate_reduction": 0.5, "failure_related_opex_fraction": 0.93,
+                    "base_availability_loss": 0.033},
+    "scaling": {"reference_turbine_mw": 10.0, "reference_farm_mw": 100.0,
+                "capex": {"substructure": {"per_unit": 0.5},
+                          "installation": {"per_farm": 0.6}},
+                "opex": {"per_unit": 0.4}},
+    "scale_target": {"turbine_rating_mw": 20.0, "turbine_count": 10},
 }
 
 
@@ -97,12 +123,56 @@ def calculate():
     except ValueError as exc:
         f1 = f"ValidationError: {exc.errors()[0]['msg']}"
     return {
+        **calculate_drivers(econ, base),
         "inputs": i,
         "worked": {"capex_per_kw": econ.capex.total_per_kw, "result": ec.compute_lcoe(econ).model_dump(),
                    "opex_year_20_usd": ec.opex_year_usd(econ, 20)},
         "base_case": {"inputs": base.model_dump(), "result": ec.compute_lcoe(base).model_dump()},
         "discount_sweep": [sweep(d) for d in i["discount_sweep"]],
         "f1_boolean_life": f1,
+    }
+
+
+def calculate_drivers(econ, base):
+    """Revision B: reliability and scaling on the synthetic project; packaged calibration."""
+    from digitalmodel.floating_wind import economics as ec
+    from digitalmodel.floating_wind.reliability import (
+        ReliabilityScenario, apply_reliability, lcoe_with_reliability,
+    )
+    from digitalmodel.floating_wind.scaling import (
+        EconomiesOfScale, lcoe_at_scale, scale_economics,
+    )
+
+    i = INPUTS
+    rel = apply_reliability(econ, ReliabilityScenario(**i["reliability"]))
+    bases = EconomiesOfScale.from_mapping(i["scaling"])
+    scaled = scale_economics(econ, scaling=bases, **i["scale_target"])
+    identity = lcoe_at_scale(econ, scaling=bases, turbine_rating_mw=10.0, turbine_count=10)
+
+    def refused(call):
+        try:
+            call()
+        except ValueError as exc:
+            return f"ValidationError: {exc.errors()[0]['msg']}"
+        return "accepted"
+
+    return {
+        "reliability": {"opex_per_kw_year": rel.opex_per_kw_year,
+                        "capacity_factor": rel.capacity_factor,
+                        "result": ec.compute_lcoe(rel).model_dump()},
+        "scaling": {"capex_per_kw": scaled.capex.total_per_kw,
+                    "opex_per_kw_year": scaled.opex_per_kw_year,
+                    "result": ec.compute_lcoe(scaled).model_dump(),
+                    "identity_lcoe": identity.lcoe_usd_per_mwh},
+        "packaged_calibration": {
+            "scale_20mw_x33": lcoe_at_scale(base, turbine_rating_mw=20.0, turbine_count=33).lcoe_usd_per_mwh,
+            "scale_20mw_x25": lcoe_at_scale(base, turbine_rating_mw=20.0, turbine_count=25).lcoe_usd_per_mwh,
+            **{f"reliability_{round(r * 100)}": lcoe_with_reliability(
+                base, ReliabilityScenario(failure_rate_reduction=r)).lcoe_usd_per_mwh
+               for r in (0.25, 0.5, 1.0)}},
+        "f6_boolean_count": refused(lambda: scale_economics(
+            base, turbine_rating_mw=15.0, turbine_count=True)),
+        "f7_boolean_reduction": refused(lambda: ReliabilityScenario(failure_rate_reduction=True)),
     }
 
 
@@ -146,6 +216,7 @@ def render(data):
         f"<tr><td>{esc(n)}</td><td>{x['capex_per_mwh']:.3f}</td><td>{x['opex_per_mwh']:.3f}</td>"
         f"<td>{x['decomex_per_mwh']:.3f}</td><td>{x['lcoe_usd_per_mwh']:.3f}</td></tr>"
         for n, x in (("Synthetic, 100 MW", r), ("Packaged base case, 495 MW", br)))
+    rl, sc, pk = data["reliability"], data["scaling"], data["packaged_calibration"]
     sweep_rows = "".join(
         f"<tr><td>{d * 100:.0f}</td><td>{x['energy_discounted_mwh']:,.0f}</td><td>{x['totex_discounted_usd'] / 1e6:.3f}</td>"
         f"<td>{x['capex_per_mwh']:.3f}</td><td>{x['lcoe_usd_per_mwh']:.3f}</td></tr>"
@@ -164,10 +235,11 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s1">1. Summary</h2>
 <p>The synthetic 100 MW project (10 &times; 10 MW, capacity factor 0.40, CAPEX 4,000 $/kW, OPEX 100 $/kW/yr escalating at 2 %, DECOMEX 200 $/kW, 5 % discount rate, 20 years) has an LCOE of {r['lcoe_usd_per_mwh']:.3f} $/MWh [H, S]. CAPEX is {r['capex_per_mwh']:.3f} $/MWh of that, OPEX {r['opex_per_mwh']:.3f} and DECOMEX {r['decomex_per_mwh']:.3f}. The engine agrees with closed-form annuity sums to a relative tolerance of 1e-12 [T]. The packaged base case (15 MW &times; 33) gives {br['lcoe_usd_per_mwh']:.3f} $/MWh. The module states that this reproduces the $184/MWh of its public source; that figure is not checked against the source here [S].</p>
 <p>The code review found two defects, now fixed. A boolean was read as a count: <code>design_life_years=True</code> became a one-year life, which gave $1,989.78/MWh for the base case, and <code>turbine_count=True</code> became one turbine. Infinite inputs were accepted: an infinite turbine rating gave a NaN LCOE, which no ranking can order, and an infinite cost gave an infinite LCOE. Both are now refused with a ValidationError. Three further findings are recorded in section 8.</p>
+<p>Revision B adds the reliability and scaling drivers. A 50 % failure-rate reduction with the module's default coefficients (93 % of OPEX failure-driven, 3.3 % energy lost to failures) cuts OPEX to {rl['opex_per_kw_year']:.3f} $/kW/yr and raises the capacity factor to {rl['capacity_factor']:.5f}; the synthetic LCOE falls to {rl['result']['lcoe_usd_per_mwh']:.3f} $/MWh [H8]. Re-costing the synthetic project from 10 MW to 20 MW turbines (10 of them) with synthetic scaling bases gives CAPEX {sc['capex_per_kw']:.0f} $/kW, OPEX {sc['opex_per_kw_year']:.0f} $/kW/yr and an LCOE of {sc['result']['lcoe_usd_per_mwh']:.3f} $/MWh [H9]. Both agree with closed-form annuities to 1e-12 [T]. The review found two defects in the drivers, now fixed: <code>scale_economics</code> did not validate the scaled project, so <code>turbine_count=True</code> gave one turbine and $1,395.62/MWh for the base case (F6), and <code>ReliabilityScenario</code> read <code>failure_rate_reduction=True</code> as a 100 % reduction (F7).</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
+<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>, and (revision B) the <code>reliability</code> and <code>scaling</code> drivers that adjust its inputs. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The synthetic inputs are chosen for clean hand arithmetic [H]. They are not a cost estimate, a site or a project. The base-case values are the packaged YAML file. The module attributes them to public Wood plc / A. Whooley (2021), NREL 2019 Cost of Wind Energy Review and ORE Catapult (2021) sources; they are not checked against those sources here [S].</p>
 <table><thead><tr><th>Number</th><th>Synthetic</th><th>Base case</th><th>Unit</th></tr></thead><tbody>
@@ -187,6 +259,8 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4. Public names of <code>{MODULE}</code> (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Capacity 100 MW = 100,000 kW. AEP = 100 &times; 8760 &times; 0.40 = {r['aep_mwh']:,.0f} MWh/yr. Annuity factor (1 - 1.05<sup>-20</sup>) / 0.05 = 12.46221, so discounted energy is {r['energy_discounted_mwh']:,.1f} MWh. CAPEX = 4,000 &times; 100,000 = {r['capex_usd'] / 1e6:.3f} M$. Escalating OPEX: 10.000 M$ &times; (1 - (1.02 / 1.05)<sup>20</sup>) / 0.03 = {r['opex_discounted_usd'] / 1e6:.3f} M$. In year 20 the OPEX is 10.000 &times; 1.02<sup>19</sup> = {w['opex_year_20_usd'] / 1e6:.4f} M$. DECOMEX: 20.000 M$ &times; 1.05<sup>-20</sup> = {r['decomex_discounted_usd'] / 1e6:.3f} M$. Discounted TOTEX {r['totex_discounted_usd'] / 1e6:.3f} M$; LCOE = {r['totex_discounted_usd'] / 1e6:.3f} M$ / {r['energy_discounted_mwh']:,.1f} MWh = {r['lcoe_usd_per_mwh']:.3f} $/MWh [H].</p>
+<p>[H8] Reliability, r = 0.5: OPEX = 100 &times; (1 - 0.93 &times; 0.5) = {rl['opex_per_kw_year']:.3f} $/kW/yr; CF = 0.40 &times; (1 + 0.033 &times; 0.5 / 0.967) = {rl['capacity_factor']:.5f}. The closed forms above with these two values give discounted energy {rl['result']['energy_discounted_mwh']:,.1f} MWh, discounted OPEX {rl['result']['opex_discounted_usd'] / 1e6:.3f} M$ and LCOE {rl['result']['lcoe_usd_per_mwh']:.3f} $/MWh.</p>
+<p>[H9] Scaling, synthetic bases: reference 10 MW turbine and 100 MW farm; substructure 50 % per turbine, installation 60 % per farm, OPEX 40 % per turbine, the rest per MW. Target 20 MW &times; 10 = 200 MW, so both ratios are 0.5. Substructure 1,000 &times; (0.5 + 0.5 &times; 0.5) = 750 $/kW; installation 500 &times; (0.4 + 0.6 &times; 0.5) = 350 $/kW; CAPEX 4,000 - 250 - 150 = {sc['capex_per_kw']:.0f} $/kW; OPEX 100 &times; (0.6 + 0.4 &times; 0.5) = {sc['opex_per_kw_year']:.0f} $/kW/yr. LCOE = {sc['result']['lcoe_usd_per_mwh']:.3f} $/MWh. At the reference scale the call returns {sc['identity_lcoe']:.3f} $/MWh, the unscaled value.</p>
 <table><thead><tr><th>Case</th><th>CAPEX [$/MWh]</th><th>OPEX [$/MWh]</th><th>DECOMEX [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{split_rows}</tbody></table>
 <p class="caption">Table 5. Levelised cost split from the public API.</p>
 <h2 id="s6">6. Checks</h2>
@@ -194,6 +268,14 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Discount rate [%]</th><th>Discounted energy [MWh]</th><th>Discounted TOTEX [M$]</th><th>CAPEX share [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Synthetic project against discount rate, other inputs unchanged.</p>
+<table><thead><tr><th>Packaged case</th><th>Source value quoted in the module docstring [$/MWh]</th><th>Engine [$/MWh]</th></tr></thead><tbody>
+<tr><td>20 MW &times; 33 (660 MW)</td><td>161</td><td>{pk['scale_20mw_x33']:.3f}</td></tr>
+<tr><td>20 MW &times; 25 (500 MW)</td><td>172</td><td>{pk['scale_20mw_x25']:.3f}</td></tr>
+<tr><td>Failure-rate reduction 25 %</td><td>173</td><td>{pk['reliability_25']:.3f}</td></tr>
+<tr><td>Failure-rate reduction 50 %</td><td>162</td><td>{pk['reliability_50']:.3f}</td></tr>
+<tr><td>Failure-rate reduction 100 %</td><td>139</td><td>{pk['reliability_100']:.3f}</td></tr>
+</tbody></table>
+<p class="caption">Table 7. Packaged calibration points: regression values of the module, not compared with its public source here [S].</p>
 <p>The discount rate acts mainly through CAPEX. CAPEX is spent at t = 0, while the energy is discounted over the life, so the CAPEX share of LCOE rises with the rate. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -202,14 +284,16 @@ nav a {{ margin-right: 1em; }}
 <li><b>F3, open.</b> CAPEX is overnight at t = 0. There is no construction-period spend profile or interest during construction, so the LCOE of a multi-year build is understated relative to a phased-spend model [S].</li>
 <li><b>F4, open.</b> AEP is constant over the life: there is no degradation, wake loss beyond the capacity factor, or ramp-up year [S].</li>
 <li><b>F5, open.</b> <code>water_depth_m</code>, <code>distance_to_shore_km</code> and <code>fabrication_region</code> are carried for provenance only and do not change any cost. A user who changes them sees the same LCOE [S].</li>
-<li>NOT_EVALUATED: taxes, subsidies and revenue; financing structure; currency year of the cost bases; and the sub-modules floaters, screening, tradespace, reliability, scaling, sweep, qualification, standardisation and the FOWT model builders.</li>
+<li><b>F6, fixed (revision B).</b> <code>scale_economics</code> updated the project with <code>model_copy</code>, which does not validate. <code>turbine_count=True</code> gave one turbine and $1,395.62/MWh for the base case, 33.5 turbines were accepted, an infinite rating gave a NaN LCOE and a zero rating raised ZeroDivisionError. The scaled project is now validated and these raise <code>{esc(data['f6_boolean_count'])}</code> or the matching range error [S, T].</li>
+<li><b>F7, fixed (revision B).</b> <code>ReliabilityScenario</code> read <code>failure_rate_reduction=True</code> as 1.0, a 100 % reduction. Booleans are now refused for all three coefficients: <code>{esc(data['f7_boolean_reduction'])}</code> [S, T].</li>
+<li>NOT_EVALUATED: taxes, subsidies and revenue; financing structure; currency year of the cost bases; the reliability and scaling calibration (Table 7) against the Wood plc / A. Whooley (2021) slides the module cites, which this run did not read; and the sub-modules floaters, screening, tradespace, sweep, qualification, standardisation and the FOWT model builders.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The reliability and scaling drivers, which adjust this engine's inputs, should be the next report revision, and their calibration to the public source should be checked against that source.</p>
+<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The calibration in Table 7 should be checked against the cited slides by a reader who holds them. The sweep and tradespace modules should be the next report revision.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
-<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5.</li>
+<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5; [H8] and [H9] are the revision B hand calculations.</li>
 <li>[S] Module source, docstrings and the packaged base-case YAML; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
@@ -226,7 +310,9 @@ The [module report](index.html) reviews `{MODULE}` in `{PACKAGE}`. It works
 a synthetic 100 MW project by closed-form annuities, reports the packaged
 base case and sweeps the discount rate. It records two fixed defects (a
 boolean count was accepted; infinite inputs were accepted) and three open
-findings. The other floating_wind sub-modules are not covered yet.
+findings. Revision B adds the `reliability` and `scaling` drivers, worked by
+hand, and two more fixed defects (F6, F7). The other floating_wind
+sub-modules are not covered yet.
 
 Rebuild from the repository root:
 
