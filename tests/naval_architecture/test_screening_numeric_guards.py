@@ -57,16 +57,20 @@ WEATHER = WeatherCriterion(0.05, 100.0, 5.0, CITE)
 def test_supplied_limit_angles_are_never_ignored(angle):
     with pytest.raises(ValueError, match="downflooding_angle_deg"):
         imo_intact_criteria(CURVE, 1.0, downflooding_angle_deg=angle)
-    with pytest.raises(ValueError, match="deck_edge_immersion_deg"):
-        weather_criterion_cfr_170_170(WEATHER, 1000.0, 1.0, deck_edge_immersion_deg=angle)
+    with pytest.raises(ValueError, match="half_freeboard_immersion_deg"):
+        weather_criterion_cfr_170_170(
+            WEATHER, 1000.0, 1.0, half_freeboard_immersion_deg=angle
+        )
     for name in ("downflooding_angle_deg", "deck_edge_immersion_deg"):
         with pytest.raises(ValueError, match=name):
             lifting_check(CURVE, LIFT, 1000.0, LIFTING, **{name: angle})
 
 
-def test_deck_edge_angle_still_governs_when_it_is_lower():
+def test_half_freeboard_angle_still_governs_when_it_is_lower():
     free = weather_criterion_cfr_170_170(WEATHER, 1000.0, 1.0)
-    limited = weather_criterion_cfr_170_170(WEATHER, 1000.0, 1.0, deck_edge_immersion_deg=7.0)
+    limited = weather_criterion_cfr_170_170(
+        WEATHER, 1000.0, 1.0, half_freeboard_immersion_deg=7.0
+    )
     # GM required varies as 1 / tan(heel); the weather default is 14 deg.
     ratio = math.tan(math.radians(14.0)) / math.tan(math.radians(7.0))
     assert limited.required == pytest.approx(free.required * ratio, rel=1e-12)

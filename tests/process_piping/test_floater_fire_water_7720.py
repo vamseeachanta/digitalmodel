@@ -1,0 +1,100 @@
+"""Floater marine-systems screen, fire-water slice (#7720).
+
+Comparators are written here independently: area times rate arithmetic, equal
+head loss on the two halves of a ring main checked by line_pressure_drop, and
+plain p = rho g h for the pump discharge.
+"""
+
+import json
+
+import pytest
+
+from digitalmodel.process_piping.floater_screen import fire_water_demand, line_pressure_drop
+
+G = 9.80665
+BASIS = {"standard": "user basis", "edition": "project", "clause": "rate table"}
+ZONES = [
+    {"name": "process deck", "area_m2": 400.0, "application_rate_lpm_m2": 10.0},
+    {"name": "wellhead", "area_m2": 150.0, "application_rate_lpm_m2": 20.0},
+]
+RING = dict(inner_diameter_m=0.3, roughness_m=4.5e-5, density_kg_m3=1025.0,
+            kinematic_viscosity_m2_s=1.19e-6, path_a_length_m=120.0,
+            path_b_length_m=360.0, elevation_change_m=15.0)
+
+
+def test_demand_is_area_times_rate_plus_hydrants():
+    r = fire_water_demand(deluge_zones=ZONES, rate_basis=BASIS, hydrant_count=2,
+                          hydrant_flow_m3_h=60.0, hydrant_basis=BASIS)
+    deluge_lpm = 400.0 * 10.0 + 150.0 * 20.0
+    assert r["deluge_flow_m3_h"] == pytest.approx(deluge_lpm * 60 / 1000)
+    assert r["hydrant_flow_m3_h"] == pytest.approx(120.0)
+    assert r["demand_m3_h"] == pytest.approx(deluge_lpm * 60 / 1000 + 120.0)
+    assert [z["flow_m3_h"] for z in r["zones"]] == pytest.approx([240.0, 180.0])
+    assert r["ring_main"]["status"] == "not established"
+    json.dumps(r, allow_nan=False)
+
+
+def test_rates_need_a_cited_basis():
+    with pytest.raises(ValueError, match="rate_basis"):
+        fire_water_demand(deluge_zones=ZONES, rate_basis={"standard": "x"})
+    with pytest.raises(ValueError, match="hydrant_basis"):
+        fire_water_demand(deluge_zones=ZONES, rate_basis=BASIS, hydrant_count=1,
+                          hydrant_flow_m3_h=60.0)
+
+
+def test_ring_main_splits_for_equal_head_loss_and_sets_pump_pressure():
+    r = fire_water_demand(deluge_zones=ZONES, rate_basis=BASIS, ring_main=RING,
+                          remote_pressure_required_kpa=700.0)
+    ring = r["ring_main"]
+    qa, qb = ring["path_a_flow_m3_h"], ring["path_b_flow_m3_h"]
+    assert qa + qb == pytest.approx(r["demand_m3_h"], rel=1e-12)
+    assert qa > qb  # the shorter path carries more
+    common = dict(inner_diameter_m=0.3, roughness_m=4.5e-5, density_kg_m3=1025.0,
+                  kinematic_viscosity_m2_s=1.19e-6)
+    ha = line_pressure_drop(flow_m3_h=qa, length_m=120.0, **common)["head_loss_m"]
+    hb = line_pressure_drop(flow_m3_h=qb, length_m=360.0, **common)["head_loss_m"]
+    assert ha == pytest.approx(hb, rel=1e-8)
+    assert ring["head_loss_m"] == pytest.approx(ha, rel=1e-8)
+    p = 700.0 + 1025.0 * G * (ha + 15.0) / 1000
+    assert r["pump_discharge_pressure_kpa"] == pytest.approx(p, rel=1e-8)
+    assert r["pump_head_m"] == pytest.approx(p * 1000 / (1025.0 * G), rel=1e-8)
+
+
+def test_equal_paths_split_evenly():
+    ring = {**RING, "path_b_length_m": 120.0}
+    r = fire_water_demand(deluge_zones=ZONES, rate_basis=BASIS, ring_main=ring)
+    assert r["ring_main"]["path_a_flow_m3_h"] == pytest.approx(r["demand_m3_h"] / 2, rel=1e-9)
+
+
+def test_pump_redundancy_through_foam_system_criteria():
+    redundancy = {"required_independent_systems": 2, "capacity_fraction": 1.0, **BASIS}
+    pumps = [
+        {"name": "P1", "flow_m3_h": 450.0, "head_m": 120.0, "common_mode": {"power": "A"}},
+        {"name": "P2", "flow_m3_h": 450.0, "head_m": 120.0, "common_mode": {"power": "B"}},
+        {"name": "P3", "flow_m3_h": 300.0, "head_m": 120.0, "common_mode": {"power": "C"}},
+    ]
+    r = fire_water_demand(deluge_zones=ZONES, rate_basis=BASIS, ring_main=RING,
+                          remote_pressure_required_kpa=700.0, pump_systems=pumps,
+                          redundancy=redundancy)
+    pump = r["pump_redundancy"]
+    assert pump["independent_set"] == ["P1", "P2"]  # P3 is short of 420 m3/h
+    assert pump["meets_requirement"] is True
+    pumps[1]["common_mode"] = {"power": "A"}
+    r = fire_water_demand(deluge_zones=ZONES, rate_basis=BASIS, ring_main=RING,
+                          remote_pressure_required_kpa=700.0, pump_systems=pumps,
+                          redundancy=redundancy)
+    assert r["pump_redundancy"]["meets_requirement"] is False
+    assert r["pump_redundancy"]["shortfall"] == 1
+
+
+def test_pump_check_needs_the_pump_head():
+    with pytest.raises(ValueError, match="remote_pressure_required_kpa"):
+        fire_water_demand(deluge_zones=ZONES, rate_basis=BASIS, pump_systems=[],
+                          redundancy={})
+
+
+def test_zone_rejects_text_area_naming_it():
+    with pytest.raises(ValueError, match="area_m2"):
+        fire_water_demand(deluge_zones=[{"name": "a", "area_m2": "1",
+                                         "application_rate_lpm_m2": 10.0}],
+                          rate_basis=BASIS)

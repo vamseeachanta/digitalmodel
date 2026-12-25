@@ -1,0 +1,2 @@
+- `casing_design` takes a static gas-column result in place of the constant 0.1 psi/ft gas gradient (part of #7827).
+- The well/tubulars module report (revision D) lists `burst_collapse_limits.py` and `gas_column_gradient_psi_ft` in its function inventory.
