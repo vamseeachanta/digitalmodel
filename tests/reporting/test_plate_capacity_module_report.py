@@ -4,10 +4,11 @@
 """Hand checks and delivery integrity of the plate_capacity module report (#7844).
 
 Expected values are the hand calculations H1 to H5 of the report, section 5,
-and an independent Navier double series for the simply supported square,
-never builder output.
+an independent Navier double series for the simply supported square and an
+independent Galerkin solution for the clamped square, never builder output.
 """
 import copy
+from fractions import Fraction
 import importlib.util
 import json
 import math
@@ -44,6 +45,62 @@ def navier_square(terms=801, nu=NU):
     return 16 * w / math.pi**6, 16 * m / math.pi**4
 
 
+def galerkin_clamped(terms, nu=Fraction(3, 10)):
+    """Centre w, centre M and edge-midpoint M coefficients of a clamped square.
+
+    Ritz-Galerkin on [-1, 1]^2 with the clamped, doubly symmetric basis
+    (1 - x^2)^2 x^2i (1 - y^2)^2 y^2j, D = q = 1, exact rational arithmetic.
+    For a clamped boundary the Gaussian-curvature term integrates to zero, so the
+    stiffness is the integral of the products of the Laplacians.
+    """
+    def integral(a, b):
+        return sum(Fraction(2 * ca * cb, pa + pb + 1)
+                   for pa, ca in a.items() for pb, cb in b.items() if (pa + pb) % 2 == 0)
+
+    def value(poly, t):
+        return sum(c * Fraction(t) ** p for p, c in poly.items())
+
+    basis = [{2 * i: 1, 2 * i + 2: -2, 2 * i + 4: 1} for i in range(terms)]
+    second = [{p - 2: c * p * (p - 1) for p, c in g.items() if p >= 2} for g in basis]
+    p0 = [[integral(a, b) for b in basis] for a in basis]
+    p2 = [[integral(a, b) for b in basis] for a in second]
+    p22 = [[integral(a, b) for b in second] for a in second]
+    load = [integral(g, {0: 1}) for g in basis]
+
+    def k(i, j, m, n):
+        return p22[i][m] * p0[j][n] + p2[i][m] * p2[n][j] + p2[m][i] * p2[j][n] + p0[i][m] * p22[j][n]
+
+    pairs = [(i, j) for i in range(terms) for j in range(i, terms)]
+
+    def columns(m, n):
+        return [(m, n)] if m == n else [(m, n), (n, m)]
+
+    rows = []
+    for i, j in pairs:
+        row = [sum(k(i, j, a, b) for a, b in columns(m, n)) for m, n in pairs]
+        rows.append(row + [load[i] * load[j]])
+    size = len(pairs)
+    for c in range(size):
+        pivot = rows[c][c]
+        for r in range(c + 1, size):
+            factor = rows[r][c] / pivot
+            if factor:
+                rows[r] = [x - factor * y for x, y in zip(rows[r], rows[c])]
+    coef = [Fraction(0)] * size
+    for r in range(size - 1, -1, -1):
+        coef[r] = (rows[r][size] - sum(rows[r][q] * coef[q] for q in range(r + 1, size))) / rows[r][r]
+    v0 = [value(g, 0) for g in basis]
+    v2 = [value(g, 0) for g in second]
+    edge = [value(g, 1) for g in second]
+
+    def evaluate(fx, fy):
+        return sum(c * sum(fx[a] * fy[b] for a, b in columns(m, n)) for c, (m, n) in zip(coef, pairs))
+
+    w, wxx, wyy = evaluate(v0, v0), evaluate(v2, v0), evaluate(v0, v2)
+    return float(w / 16), float(-(wxx + nu * wyy) / 4), float(-evaluate(edge, v0) / 4)
+
+
+
 def assert_bending_values(data):
     # H4 and H5: square a = 800 mm, t = 12 mm, q = 0.02 MPa, E = 210 000 MPa.
     a, t, q = 800.0, 12.0, 0.02
@@ -72,6 +129,22 @@ def assert_bending_values(data):
     assert abs(alpha - 0.00406) < 5e-6 and abs(beta - 0.0479) < 5e-5
     # Refusals: non-square, nu other than 0.3, the wrong support helper.
     assert data["refusals"] == {"non_square": True, "nu_0_25": True, "support_mismatch": True}
+    # G: the clamped coefficients against a converged Galerkin solution.
+    alpha, beta, edge = galerkin_clamped(12)
+    coarse = galerkin_clamped(10)
+    assert abs(alpha - coarse[0]) < 1e-11 and abs(beta - coarse[1]) < 1e-8
+    assert abs(edge - coarse[2]) < 2e-6
+    assert data["galerkin_terms"] == 12
+    assert data["galerkin_alpha"] == pytest.approx(alpha, rel=1e-12)
+    assert data["galerkin_beta"] == pytest.approx(beta, rel=1e-12)
+    assert data["galerkin_edge"] == pytest.approx(edge, rel=1e-12)
+    assert alpha == pytest.approx(0.0012653, abs=5e-8)
+    assert beta == pytest.approx(0.022905, abs=5e-7)
+    assert edge == pytest.approx(-0.051334, abs=2e-6)
+    # Edge coefficient within half a unit of its last digit; F3: the centre
+    # coefficients are not (0.00126 is 0.42 % low, 0.0231 is 0.85 % high).
+    assert abs(edge - -0.0513) < 5e-5
+    assert abs(alpha - 0.00126) > 5e-6 and abs(beta - 0.0231) > 5e-5
 
 
 def assert_hand_values(data):
