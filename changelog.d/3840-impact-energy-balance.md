@@ -1,0 +1,1 @@
+- `technical_safety`: impact energy balance (part of #3840). (draft entry)
