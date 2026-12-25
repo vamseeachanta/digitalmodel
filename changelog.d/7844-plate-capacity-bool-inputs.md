@@ -1,0 +1,1 @@
+- `structural.plate_capacity` closed-form core refuses boolean scalar inputs; before, `plate_buckling_coefficient(True)` returned 4.0 (finding F1 of the module report, #7844).
