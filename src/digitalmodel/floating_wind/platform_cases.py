@@ -3,15 +3,15 @@
 The catalogue in ``data/floating_wind_platforms/`` holds public reference
 designs (IEA 15 MW on VolturnUS-S, Allen et al. 2020, NREL/TP-5000-76773;
 NREL 5 MW on OC4-DeepCwind, Robertson et al. 2014, NREL/TP-5000-60601;
-NREL 5 MW on the OC3-Hywind spar, read from the OpenFAST r-test model inputs)
-with one citation per row. Every value equals the sourced entry of the row's
+NREL 5 MW on the OC3-Hywind spar, the ITI Energy barge and the MIT/NREL TLP,
+read from the OpenFAST r-test model inputs) with one citation per row. Every value equals the sourced entry of the row's
 ``basis_file`` (``BASIS_FIELDS``); a test keeps the two from drifting.
 
 ``expand_cases`` turns rows x sea states x headings into solver-neutral case
 specs. ``to_modular_spec`` writes one into a ``ProjectInputSpec`` dictionary
 through the existing rigid FOWT builders (``iea15_orcaflex_spec``,
-``oc4_orcaflex_spec``); a row with ``builder`` null (OC3-Hywind) expands to
-neutral cases only and ``to_modular_spec`` refuses it. Nothing is run in a
+``oc4_orcaflex_spec``); a row with ``builder`` null (OC3-Hywind, ITI barge,
+MIT/NREL TLP) expands to neutral cases only and ``to_modular_spec`` refuses it. Nothing is run in a
 licensed solver.
 
 Limits: the default sea states are the two Allen et al. (2020) Table 12 rows
