@@ -87,6 +87,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_production_engineering_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_vessel_db_module_report.py": (
+        "renders the vessel_db mass-properties analysis under "
+        "docs/reports/modules/vessel_db, not docs/api; "
+        "tests/reporting/test_vessel_db_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_pipe_cross_section_module_report.py": (
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "
