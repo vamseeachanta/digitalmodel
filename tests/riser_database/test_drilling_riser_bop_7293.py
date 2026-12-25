@@ -80,3 +80,14 @@ def test_loader_refuses_a_bop_with_an_unresolved_citation(tmp_path):
 def test_unknown_bop_is_refused():
     with pytest.raises(ValueError, match="no BOP stack"):
         stackups.bop_stack("missing")
+
+
+def test_loader_refuses_a_cylinder_bore_not_below_its_diameter(tmp_path):
+    copy = tmp_path / "catalogue"
+    shutil.copytree(DIRECTORY, copy)
+    data = json.loads((copy / "data.json").read_text(encoding="utf-8"))
+    cylinder = data["bop_stacks"][0]["cylinders"][0]
+    cylinder["inner_diameter_m"] = cylinder["outer_diameter_m"]
+    (copy / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="cylinder inner diameter"):
+        stackups.load_bop_stacks(copy)
