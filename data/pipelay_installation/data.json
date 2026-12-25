@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "database": "pipelay_installation",
+  "units": {
+    "water_depth_m": "m",
+    "seawater_density_kg_m3": "kg/m^3",
+    "pipe.outer_diameter_m": "m",
+    "pipe.inner_diameter_m": "m",
+    "pipe.steel_density_kg_m3": "kg/m^3",
+    "pipe.youngs_modulus_pa": "Pa",
+    "pipe.poisson_ratio": "-",
+    "pipe.coating_thickness_m": "m",
+    "contents_density_kg_m3": "kg/m^3",
+    "line_length_m": "m (sum of the example's Pipe line sections, tensioner slider sections included)",
+    "vessel_end.x_m": "m (vessel axes, OrcaFlex End A)",
+    "vessel_end.z_m": "m (vessel axes, OrcaFlex End A)",
+    "vessel_end.declination_deg": "deg (OrcaFlex End A declination; 90 = horizontal)",
+    "stinger.radius_m": "m (bend radius of the curved support-path section)",
+    "stinger.curved_length_m": "m",
+    "stinger.straight_length_m": "m",
+    "tensioner_set_tension_n": "N (winch specified tension in the final stage, not an equipment capacity)",
+    "seabed.normal_stiffness_n_m_m2": "N/m/m^2",
+    "seabed.shear_stiffness_n_m_m2": "N/m/m^2",
+    "seabed.lateral_friction": "-",
+    "source_environment.wave.hs_m": "m",
+    "source_environment.wave.tz_s": "s",
+    "source_environment.wave.direction_deg": "deg (OrcaFlex global)",
+    "source_environment.current_reference_speed_m_s": "m/s",
+    "source_environment.current_direction_deg": "deg (OrcaFlex global)"
+  },
+  "records": [
+    {
+      "id": "e01-simple-stinger",
+      "status": "cited",
+      "citation_id": "orcina-e01-simple",
+      "lay_method": "s_lay",
+      "stinger_type": "simple_geometry_rigid",
+      "water_depth_m": 100.0,
+      "seawater_density_kg_m3": 1025.0,
+      "pipe": {
+        "outer_diameter_m": 0.25,
+        "inner_diameter_m": 0.22,
+        "steel_density_kg_m3": 7850.0,
+        "youngs_modulus_pa": 212000000000.0,
+        "poisson_ratio": 0.293,
+        "coating_thickness_m": 0.0
+      },
+      "contents_density_kg_m3": 0.0,
+      "line_length_m": 595.0,
+      "vessel_end": {
+        "x_m": -30.0,
+        "z_m": 10.325,
+        "declination_deg": 90.0
+      },
+      "stinger": {
+        "straight_length_m": 20.0,
+        "curved_length_m": 100.0,
+        "radius_m": 150.0
+      },
+      "tensioner_set_tension_n": null,
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5
+      },
+      "source_environment": {
+        "wave": {
+          "type": "JONSWAP",
+          "hs_m": 1.0,
+          "tz_s": 4.0,
+          "direction_deg": 135.0
+        },
+        "current_reference_speed_m_s": 0.5,
+        "current_direction_deg": 160.0
+      }
+    },
+    {
+      "id": "e02-hinged-stinger-piggyback",
+      "status": "cited",
+      "citation_id": "orcina-e02-hinged",
+      "lay_method": "s_lay",
+      "stinger_type": "rigid_hinged",
+      "water_depth_m": 100.0,
+      "seawater_density_kg_m3": 1025.0,
+      "pipe": {
+        "outer_diameter_m": 0.3,
+        "inner_diameter_m": 0.26,
+        "steel_density_kg_m3": 7850.0,
+        "youngs_modulus_pa": 212000000000.0,
+        "poisson_ratio": 0.293,
+        "coating_thickness_m": 0.0
+      },
+      "contents_density_kg_m3": 0.0,
+      "line_length_m": 620.0,
+      "vessel_end": {
+        "x_m": -10.0,
+        "z_m": 14.0,
+        "declination_deg": 94.0
+      },
+      "stinger": {
+        "radius_m": 124.0,
+        "curved_length_m": 50.0,
+        "straight_length_m": 0.0
+      },
+      "tensioner_set_tension_n": 240000.0,
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5
+      },
+      "source_environment": {
+        "wave": {
+          "type": "JONSWAP",
+          "hs_m": 1.0,
+          "tz_s": 8.0,
+          "direction_deg": 135.0
+        },
+        "current_reference_speed_m_s": 1.0,
+        "current_direction_deg": 160.0
+      }
+    },
+    {
+      "id": "e03-detailed-hinged-stinger",
+      "status": "cited",
+      "citation_id": "orcina-e03-detailed",
+      "lay_method": "s_lay",
+      "stinger_type": "detailed_hinged_frame",
+      "water_depth_m": 100.0,
+      "seawater_density_kg_m3": 1025.0,
+      "pipe": {
+        "outer_diameter_m": 0.25,
+        "inner_diameter_m": 0.22,
+        "steel_density_kg_m3": 7850.0,
+        "youngs_modulus_pa": 212000000000.0,
+        "poisson_ratio": 0.293,
+        "coating_thickness_m": 0.0
+      },
+      "contents_density_kg_m3": 0.0,
+      "line_length_m": 703.776,
+      "vessel_end": {
+        "x_m": -30.0,
+        "z_m": 7.35,
+        "declination_deg": 90.0
+      },
+      "stinger": {
+        "radius_m": null,
+        "curved_length_m": null,
+        "straight_length_m": null
+      },
+      "tensioner_set_tension_n": 150000.0,
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5
+      },
+      "source_environment": {
+        "wave": {
+          "type": "JONSWAP",
+          "hs_m": 1.0,
+          "tz_s": 8.0,
+          "direction_deg": 0.0
+        },
+        "current_reference_speed_m_s": 0.5,
+        "current_direction_deg": 225.0
+      }
+    },
+    {
+      "id": "e04-articulated-stinger",
+      "status": "cited",
+      "citation_id": "orcina-e04-articulated",
+      "lay_method": "s_lay",
+      "stinger_type": "articulated",
+      "water_depth_m": 100.0,
+      "seawater_density_kg_m3": 1025.0,
+      "pipe": {
+        "outer_diameter_m": 0.25,
+        "inner_diameter_m": 0.22,
+        "steel_density_kg_m3": 7850.0,
+        "youngs_modulus_pa": 212000000000.0,
+        "poisson_ratio": 0.293,
+        "coating_thickness_m": 0.0
+      },
+      "contents_method": "free_flooding",
+      "contents_density_kg_m3": null,
+      "line_length_m": 703.776,
+      "vessel_end": {
+        "x_m": -30.0,
+        "z_m": 7.5,
+        "declination_deg": 90.0
+      },
+      "stinger": {
+        "radius_m": null,
+        "curved_length_m": null,
+        "straight_length_m": null
+      },
+      "tensioner_set_tension_n": null,
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5
+      },
+      "source_environment": {
+        "wave": {
+          "type": "JONSWAP",
+          "hs_m": 1.5,
+          "tz_s": 8.0,
+          "direction_deg": 180.0
+        },
+        "current_reference_speed_m_s": 0.5,
+        "current_direction_deg": 180.0
+      }
+    },
+    {
+      "id": "e01-explicit-stinger",
+      "status": "cited",
+      "citation_id": "orcina-e01-explicit",
+      "lay_method": "s_lay",
+      "stinger_type": "explicit_geometry_rigid",
+      "water_depth_m": 100.0,
+      "seawater_density_kg_m3": 1025.0,
+      "pipe": {
+        "outer_diameter_m": 0.25,
+        "inner_diameter_m": 0.22,
+        "steel_density_kg_m3": 7850.0,
+        "youngs_modulus_pa": 212000000000.0,
+        "poisson_ratio": 0.293,
+        "coating_thickness_m": 0.0
+      },
+      "contents_density_kg_m3": 0.0,
+      "line_length_m": 595.0,
+      "vessel_end": {
+        "x_m": -30.0,
+        "z_m": 10.325,
+        "declination_deg": 90.0
+      },
+      "stinger": {
+        "straight_length_m": null,
+        "curved_length_m": null,
+        "radius_m": null
+      },
+      "explicit_support_count": 13,
+      "tensioner_set_tension_n": null,
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5
+      },
+      "source_environment": {
+        "wave": {
+          "type": "JONSWAP",
+          "hs_m": 1.0,
+          "tz_s": 4.0,
+          "direction_deg": 135.0
+        },
+        "current_reference_speed_m_s": 0.5,
+        "current_direction_deg": 160.0
+      }
+    }
+  ]
+}

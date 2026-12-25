@@ -37,7 +37,7 @@
         "minimum_static_factor_a": 0.9
       },
       "required_inputs": ["effective_unit_weight_kn_m3", "c1", "c2", "c3", "subgrade_modulus_kn_m3"],
-      "gap": "C1, C2, C3 and subgrade modulus have no built-in figure fits; the caller supplies them per layer. Layered effective unit weight is not established (the law uses gamma' z)"
+      "gap": "C1, C2, C3 and subgrade modulus have no built-in figure fits; the caller supplies them per layer. Layered profiles use the integrated vertical effective stress (OpenPile 1.0.3 api_sand takes sigma'_v); layers must be contiguous from the mudline"
     },
     {
       "id": "linear_winkler",
@@ -62,15 +62,280 @@
       "gap": "not established: OTC 2312 coefficients (A, B, k) were not read from a public source in this run"
     },
     {
+      "id": "reese_1997_weak_rock",
+      "soil": "weak rock (q_u about 1.9 to 16 MPa in the calibration tests), rock surface at the mudline",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.weak_rock_py.reese_1997_weak_rock_py",
+      "source_ids": ["reese-1997", "openpile-weakrock"],
+      "locator": "OpenPile 1.0.3 openpile/utils/py_curves.py reese_weakrock docstring: Ultimate resistance of rock (alpha_r = 1 - 2/3 RQD/100; p_ur = alpha_r q_u b (1 + 1.4 x_r/b) <= 5.2 alpha_r q_u b), Initial portion (E_py,i = (100 + 400 x_r/(3b)) E_i <= 500 E_i; y_A), Remaining non-linear response (p = p_ur/2 (y/y_rm)^0.25 <= p_ur); paper equation numbers not established",
+      "constants": {
+        "rqd_reduction": 0.6666666666666666,
+        "depth_factor": 1.4,
+        "deep_cap_factor": 5.2,
+        "k_ir_surface": 100.0,
+        "k_ir_gradient_per_3b": 400.0,
+        "k_ir_cap": 500.0,
+        "power_exponent": 0.25,
+        "k_rm_min": 0.00005,
+        "k_rm_max": 0.0005
+      },
+      "required_inputs": ["initial_modulus_kpa", "ucs_kpa", "rqd_percent", "k_rm", "diameter_m", "depth_m"],
+      "gap": "Reese (1997) paper not read in this run (cited through OpenPile 1.0.3); soil overburden above the rock surface is not represented; no comparison with a published load test is made"
+    },
+    {
       "id": "pisa_monopile",
       "soil": "clay and sand, large-diameter monopiles",
       "status": "not_established",
       "function": null,
       "source_ids": ["byrne-2020-pisa"],
-      "locator": "not read in this run",
+      "locator": "springs: see rows pisa_cowden_clay_py, pisa_bothkennar_clay_py, pisa_dunkirk_sand_py and the pisa_*_mt, pisa_*_hb, pisa_*_mb rows; the papers were not read in this run",
       "constants": {},
       "required_inputs": [],
-      "gap": "not established: PISA four-component parameter calibrations were not read in this run; distributed moment, base shear and base moment springs are not in the solver"
+      "gap": "not established as a separate method: the four PISA components are solved together through the pisa_cowden_clay_py, pisa_bothkennar_clay_py and pisa_dunkirk_sand_py methods (soil.pisa_components 'all', the default); no comparison with a published field test or 3D finite element benchmark is made"
+    },
+    {
+      "id": "pisa_cowden_clay_py",
+      "soil": "stiff glacial clay till (Cowden calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_cowden_clay_py",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, distributed lateral load only; constants as in OpenPile 1.0.3 openpile/utils/py_curves.py cowden_clay (k, n linear in z/D; p_u = p_u1 + p_u2 exp(p_u_decay z/D)); normalisation v G0/(su D), p/(su D)",
+      "constants": {
+        "v_pu": 241.4,
+        "k_p1": 10.6,
+        "k_p2": -1.65,
+        "n_p1": 0.939,
+        "n_p2": -0.03345,
+        "p_u1": 10.7,
+        "p_u2": -7.101,
+        "p_u_decay": -0.3085
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "depth_m"],
+      "gap": "calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_dunkirk_sand_py",
+      "soil": "marine sand (General Dunkirk Sand Model), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_dunkirk_sand_py",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, distributed lateral load only; constants as in OpenPile 1.0.3 openpile/utils/py_curves.py dunkirk_sand (each parameter linear in Dr; k linear in z/D; p_u linear in z/L); normalisation v G0/(sigma'_v D), p/(sigma'_v D)",
+      "constants": {
+        "v_pu_0": 146.1,
+        "v_pu_dr": -92.11,
+        "k_p1_0": 8.731,
+        "k_p1_dr": -0.6982,
+        "k_p2": -0.9178,
+        "n_p_0": 0.917,
+        "n_p_dr": 0.06193,
+        "p_u1_0": 0.3667,
+        "p_u1_dr": 25.89,
+        "p_u2_0": 0.3375,
+        "p_u2_dr": -8.9
+      },
+      "required_inputs": ["sigma_v_kpa", "relative_density", "g0_kpa", "diameter_m", "embedded_length_m", "depth_m"],
+      "gap": "relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_cowden_clay_mt",
+      "soil": "stiff glacial clay till (Cowden calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_cowden_clay_mt",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, distributed moment m-theta; k, n, m_u linear in z/D; psi_u = m_u/k; normalisation theta G0/su, m/(su D^2); constants as in OpenPile 1.0.3 openpile/utils/mt_curves.py cowden_clay",
+      "constants": {
+        "k_m1": 1.42,
+        "k_m2": -0.09643,
+        "n_m1": 0.0,
+        "n_m2": 0.0,
+        "m_u1": 0.2899,
+        "m_u2": -0.04775
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "depth_m"],
+      "gap": "calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_cowden_clay_hb",
+      "soil": "stiff glacial clay till (Cowden calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_cowden_clay_hb",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, base shear H_b-v; each parameter linear in L/D; normalisation v G0/(su D), H_b/(su D^2); su and G0 at the pile base; constants as in OpenPile 1.0.3 openpile/utils/Hb_curves.py cowden_clay",
+      "constants": {
+        "v_hu1": 235.7,
+        "v_hu2": 0.0,
+        "k_h1": 2.717,
+        "k_h2": -0.3575,
+        "n_h1": 0.8793,
+        "n_h2": -0.0315,
+        "h_u1": 0.4038,
+        "h_u2": 0.04812
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "embedded_length_m"],
+      "gap": "calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_cowden_clay_mb",
+      "soil": "stiff glacial clay till (Cowden calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_cowden_clay_mb",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, base moment M_b-theta; k, n, m_u linear in L/D, psi_u constant; normalisation theta G0/su, M_b/(su D^3); su and G0 at the pile base; constants as in OpenPile 1.0.3 openpile/utils/Mb_curves.py cowden_clay",
+      "constants": {
+        "psi_u": 173.1,
+        "k_m1": 0.2146,
+        "k_m2": -0.002132,
+        "n_m1": 1.079,
+        "n_m2": -0.1087,
+        "m_u1": 0.8192,
+        "m_u2": -0.08588
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "embedded_length_m"],
+      "gap": "calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_bothkennar_clay_py",
+      "soil": "soft normally consolidated clay (Bothkennar calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_bothkennar_clay_py",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, distributed lateral load; k, n linear in z/D; p_u = p_u1 + p_u2 exp(p_u_decay z/D); normalisation v G0/(su D), p/(su D); constants as in OpenPile 1.0.3 openpile/utils/py_curves.py bothkennar_clay",
+      "constants": {
+        "v_pu": 173.8,
+        "k_p1": 12.05,
+        "k_p2": -1.547,
+        "n_p1": 0.7204,
+        "n_p2": -0.002679,
+        "p_u1": 7.743,
+        "p_u2": -3.945,
+        "p_u_decay": -0.8456
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "depth_m"],
+      "gap": "calibration valid only for soils like the Bothkennar clay, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_bothkennar_clay_mt",
+      "soil": "soft normally consolidated clay (Bothkennar calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_bothkennar_clay_mt",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, distributed moment m-theta; k, n, m_u linear in z/D; psi_u = m_u/k; normalisation theta G0/su, m/(su D^2); constants as in OpenPile 1.0.3 openpile/utils/mt_curves.py bothkennar_clay",
+      "constants": {
+        "k_m1": 1.698,
+        "k_m2": -0.1576,
+        "n_m1": 0.0,
+        "n_m2": 0.0,
+        "m_u1": 0.4862,
+        "m_u2": -0.05674
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "depth_m"],
+      "gap": "calibration valid only for soils like the Bothkennar clay, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_bothkennar_clay_hb",
+      "soil": "soft normally consolidated clay (Bothkennar calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_bothkennar_clay_hb",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, base shear H_b-v; each parameter linear in L/D; normalisation v G0/(su D), H_b/(su D^2); su and G0 at the pile base; constants as in OpenPile 1.0.3 openpile/utils/Hb_curves.py bothkennar_clay",
+      "constants": {
+        "v_hu1": 291.5,
+        "v_hu2": 0.0,
+        "k_h1": 3.008,
+        "k_h2": -0.2701,
+        "n_h1": 0.3113,
+        "n_h2": 0.04263,
+        "h_u1": 0.5279,
+        "h_u2": 0.06864
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "embedded_length_m"],
+      "gap": "calibration valid only for soils like the Bothkennar clay, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_bothkennar_clay_mb",
+      "soil": "soft normally consolidated clay (Bothkennar calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_bothkennar_clay_mb",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, base moment M_b-theta; k, n, m_u linear in L/D, psi_u constant; normalisation theta G0/su, M_b/(su D^3); su and G0 at the pile base; constants as in OpenPile 1.0.3 openpile/utils/Mb_curves.py bothkennar_clay",
+      "constants": {
+        "psi_u": 187.0,
+        "k_m1": 0.3409,
+        "k_m2": -0.01995,
+        "n_m1": 0.699,
+        "n_m2": -0.1155,
+        "m_u1": 0.8756,
+        "m_u2": -0.09195
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "embedded_length_m"],
+      "gap": "calibration valid only for soils like the Bothkennar clay, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_dunkirk_sand_mt",
+      "soil": "marine sand (General Dunkirk Sand Model), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_dunkirk_sand_mt",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, distributed moment m-theta; m_u linear in z/L with a Dr term; psi_u = m_u/k; normalisation theta G0/sigma'_v, m/(|p| D) with p the distributed lateral load at the same depth; constants as in OpenPile 1.0.3 openpile/utils/mt_curves.py dunkirk_sand",
+      "constants": {
+        "k_m1": 17.0,
+        "k_m2": 0.0,
+        "n_m": 0.0,
+        "m_u1": 0.2605,
+        "m_u2_0": -0.1989,
+        "m_u2_dr": 0.2019
+      },
+      "required_inputs": ["sigma_v_kpa", "relative_density", "g0_kpa", "p_kn_per_m", "diameter_m", "embedded_length_m", "depth_m"],
+      "gap": "relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_dunkirk_sand_hb",
+      "soil": "marine sand (General Dunkirk Sand Model), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_dunkirk_sand_hb",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, base shear H_b-v; each parameter linear in Dr and in L/D; normalisation v G0/(sigma'_v D), H_b/(sigma'_v D^2); stress and G0 at the pile base; constants as in OpenPile 1.0.3 openpile/utils/Hb_curves.py dunkirk_sand",
+      "constants": {
+        "v_hu1_0": 0.515,
+        "v_hu1_dr": 2.883,
+        "v_hu2_0": 0.1695,
+        "v_hu2_dr": -0.7018,
+        "k_h1_0": 6.505,
+        "k_h1_dr": -2.985,
+        "k_h2_0": -0.007969,
+        "k_h2_dr": -0.4299,
+        "n_h1_0": 0.09978,
+        "n_h1_dr": 0.7974,
+        "n_h2_0": 0.004994,
+        "n_h2_dr": -0.07005,
+        "h_u1_0": 0.09952,
+        "h_u1_dr": 0.7996,
+        "h_u2_0": 0.03988,
+        "h_u2_dr": -0.1606
+      },
+      "required_inputs": ["sigma_v_kpa", "relative_density", "g0_kpa", "diameter_m", "embedded_length_m"],
+      "gap": "relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_dunkirk_sand_mb",
+      "soil": "marine sand (General Dunkirk Sand Model), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_dunkirk_sand_mb",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, base moment M_b-theta; n and m_u linear in Dr (m_u also in L/D), psi_u constant; normalisation theta G0/sigma'_v, M_b/(sigma'_v D^3); stress and G0 at the pile base; constants as in OpenPile 1.0.3 openpile/utils/Mb_curves.py dunkirk_sand",
+      "constants": {
+        "psi_u": 44.89,
+        "k_m1": 0.3515,
+        "k_m2": 0.0,
+        "n_m_0": 0.3,
+        "n_m_dr": 0.4986,
+        "m_u1_0": 0.09981,
+        "m_u1_dr": 0.371,
+        "m_u2_0": 0.01998,
+        "m_u2_dr": -0.09041
+      },
+      "required_inputs": ["sigma_v_kpa", "relative_density", "g0_kpa", "diameter_m", "embedded_length_m"],
+      "gap": "relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
     }
   ]
 }

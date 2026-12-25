@@ -1,0 +1,212 @@
+# ABOUTME: Solver-neutral on-bottom stability case specs from parameter ranges (#7297).
+# ABOUTME: Expands pipe x coating x soil x peak loads; checks by DNV-RP-F109 (2010) Sec. 3.6.
+"""On-bottom stability case generator, DNV-RP-F109 (October 2010).
+
+``safety_factor_from_catalogue`` reads the cited safety class factors
+gamma_SC of ``data/on_bottom_stability`` (Sec. 3.6.3, Tables 3-5 to 3-8,
+safety class normal). ``expand_cases`` turns pipe sections and parameter
+ranges into solver-neutral case specs (geometry, material, environment,
+soil, load case, criteria). ``evaluate_case`` checks one spec with the
+existing engine: submerged weight by
+:func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.submerged_weight_per_meter`
+and the absolute-stability weight margin, Sec. 3.6.2 Eqs. (3.38)-(3.39), by
+:func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.absolute_stability_margin`.
+
+Pipe sections, densities, coating thicknesses, soil friction coefficients
+and the extreme-cycle peak loads are caller inputs. The catalogue holds the
+gamma_SC factors only.
+
+Not established in this slice (see #7297): the peak load coefficients of
+Tables 3-9 and 3-10 (so peak loads are caller inputs and every case is
+``incomplete``); the seabed roughness of Table 3-1; the soil friction
+coefficients; safety classes low and high; the design conditions of
+Tables 3-5 and 3-7; passive resistance; multilayer coatings; a solver writer.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+from pathlib import Path
+from typing import Any
+
+from digitalmodel.data_systems.engineering_databases import load_on_bottom_stability
+
+from .dnv_rp_f109 import absolute_stability_margin, submerged_weight_per_meter
+
+DEFAULT_CATALOGUE = Path(__file__).resolve().parents[4] / "data" / "on_bottom_stability"
+NOT_ESTABLISHED = "not established"
+STANDARD = "DNV-RP-F109 (2010)"
+SOILS = ("sand_rock", "clay")
+TABLES = ("3-5", "3-6", "3-7", "3-8")
+
+# Top-level keys of every case spec, in order.
+CASE_SCHEMA = (
+    "case_id", "status", "geometry", "material", "environment", "soil",
+    "load_case", "criteria", "method",
+)
+_LOAD_GAP = (
+    f"{NOT_ESTABLISHED}: peak load coefficients C_H (Table 3-9) and C_Z (Table 3-10) "
+    "were not read from the standard in this slice; the peak loads are caller inputs"
+)
+_FRICTION_GAP = (
+    f"{NOT_ESTABLISHED}: the F109 soil friction coefficient was not read from the "
+    "standard in this slice; the coefficient is a caller input"
+)
+
+
+def safety_factor_from_catalogue(
+    table: str, soil: str, safety_class: str = "normal",
+    directory: str | Path = DEFAULT_CATALOGUE,
+) -> dict[str, Any]:
+    """Return gamma_SC and its source for one table, soil and safety class.
+
+    Raises ValueError naming the gap when the catalogue holds no such row.
+    """
+    for row in load_on_bottom_stability(directory):
+        if (row["table"], row["soil"], row["safety_class"]) == (table, soil, safety_class):
+            citation = row["citation"]
+            source = (f"{citation['catalogue_number']} ({citation['date'][:4]}) "
+                      f"{citation['table']}, safety class {safety_class}, {soil}")
+            return {"value": row["value"], "source": source, "condition": row["condition"]}
+    raise ValueError(
+        f"gamma_SC for Table {table}, {soil}, safety class {safety_class!r}: "
+        f"{NOT_ESTABLISHED} in data/on_bottom_stability (the catalogue holds "
+        "safety class normal only)"
+    )
+
+
+def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
+    values = list(values)
+    if not values:
+        raise ValueError(f"{name} must not be empty")
+    out = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value):
+            raise ValueError(f"{name} values must be finite numbers")
+        if value < 0 or (positive and value == 0):
+            raise ValueError(f"{name} values must be {'positive' if positive else 'non-negative'}")
+        out.append(float(value))
+    return out
+
+
+def _check_named(kind: str, item: dict[str, Any], keys: tuple[str, ...], positive: bool) -> None:
+    for key in ("name", *keys):
+        if key not in item:
+            raise ValueError(f"{kind} needs {key!r}")
+    _numbers(f"{kind} {', '.join(keys)}", [item[key] for key in keys], positive=positive)
+
+
+def expand_cases(
+    *,
+    pipes: list[dict[str, Any]],
+    coating_thicknesses_m: Any,
+    soils: Any,
+    peak_load_sets: list[dict[str, Any]],
+    friction_coefficients: dict[str, float],
+    table: str,
+    steel_density_kgm3: float,
+    coating_density_kgm3: float,
+    content_density_kgm3: float,
+    water_density_kgm3: float,
+    water_depth_m: float | None = None,
+    safety_class: str = "normal",
+    catalogue: str | Path = DEFAULT_CATALOGUE,
+) -> list[dict[str, Any]]:
+    """Expand pipes and ranges into solver-neutral on-bottom stability case specs.
+
+    Returns one dict per combination, in the order pipe, coating thickness,
+    soil, peak load set; keys as in ``CASE_SCHEMA``. Each pipe gives
+    ``name``, steel ``od_m`` and ``wt_m``; each load set gives ``name``,
+    ``peak_horizontal_n_per_m`` and ``peak_lift_n_per_m`` (extreme-cycle peaks,
+    Sec. 3.6.4). Densities and friction coefficients have no defaults.
+    """
+    if not pipes:
+        raise ValueError("pipes must not be empty")
+    for pipe in pipes:
+        _check_named("pipe", pipe, ("od_m", "wt_m"), positive=True)
+        if 2 * pipe["wt_m"] >= pipe["od_m"]:
+            raise ValueError(f"pipe {pipe['name']!r}: wall must be less than half the OD")
+    if not peak_load_sets:
+        raise ValueError("peak_load_sets must not be empty")
+    for load in peak_load_sets:
+        _check_named("load set", load, ("peak_horizontal_n_per_m", "peak_lift_n_per_m"),
+                     positive=False)
+    coatings = _numbers("coating_thicknesses_m", coating_thicknesses_m, positive=False)
+    soils = list(soils)
+    if not soils or any(soil not in SOILS for soil in soils):
+        raise ValueError(f"soils must be a non-empty list of {SOILS}")
+    missing = [soil for soil in soils if soil not in friction_coefficients]
+    if missing:
+        raise ValueError(f"friction_coefficients needs {', '.join(missing)}")
+    _numbers("friction_coefficients", [friction_coefficients[s] for s in soils], positive=True)
+    if table not in TABLES:
+        raise ValueError(f"table must be one of {TABLES}")
+    _numbers("densities", [steel_density_kgm3, water_density_kgm3], positive=True)
+    _numbers("densities", [coating_density_kgm3, content_density_kgm3], positive=False)
+    if water_depth_m is not None:
+        _numbers("water_depth_m", [water_depth_m], positive=True)
+    factors = {soil: safety_factor_from_catalogue(table, soil, safety_class, catalogue)
+               for soil in soils}
+
+    cases = []
+    for pipe, coat, soil, load in itertools.product(pipes, coatings, soils, peak_load_sets):
+        gamma = factors[soil]
+        cases.append({
+            "case_id": f"{pipe['name']}-c{coat:g}-{soil}-{load['name']}",
+            "status": "incomplete",
+            "geometry": {
+                "pipe": pipe["name"], "od_m": float(pipe["od_m"]), "wt_m": float(pipe["wt_m"]),
+                "coating_thickness_m": coat,
+                "coated_od_m": float(pipe["od_m"]) + 2 * coat,
+            },
+            "material": {"type": "steel line pipe with one coating layer",
+                         "steel_density_kgm3": float(steel_density_kgm3),
+                         "coating_density_kgm3": float(coating_density_kgm3)},
+            "environment": {"water_depth_m": water_depth_m,
+                            "water_density_kgm3": float(water_density_kgm3),
+                            "seabed_roughness": f"{NOT_ESTABLISHED}: Table 3-1"},
+            "soil": {"type": soil, "friction_coefficient": float(friction_coefficients[soil]),
+                     "friction_basis": _FRICTION_GAP},
+            "load_case": {"type": "on_bottom_absolute_stability", "name": load["name"],
+                          "content_density_kgm3": float(content_density_kgm3),
+                          "peak_horizontal_n_per_m": float(load["peak_horizontal_n_per_m"]),
+                          "peak_lift_n_per_m": float(load["peak_lift_n_per_m"]),
+                          "load_basis": _LOAD_GAP},
+            "criteria": {"safety_class": safety_class, "table": table,
+                         "gamma_SC": {"value": gamma["value"], "source": gamma["source"]}},
+            "method": f"{STANDARD} Sec. 3.6.2 Eqs. (3.38)-(3.39), Sec. 3.6.3 Table {table}",
+        })
+    return cases
+
+
+def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
+    """Check one case: submerged weight and the absolute-stability weight margin.
+
+    The status stays ``incomplete``: the peak loads and the friction
+    coefficient are caller inputs, not values read from the standard.
+    """
+    g, m, env, soil, load = (case["geometry"], case["material"], case["environment"],
+                             case["soil"], case["load_case"])
+    weight = submerged_weight_per_meter(
+        g["od_m"], g["wt_m"], m["steel_density_kgm3"], m["coating_density_kgm3"],
+        g["coating_thickness_m"], load["content_density_kgm3"], env["water_density_kgm3"],
+    )
+    margin = absolute_stability_margin(
+        weight, load["peak_horizontal_n_per_m"], load["peak_lift_n_per_m"],
+        soil["friction_coefficient"], case["criteria"]["gamma_SC"]["value"],
+    )
+    return {
+        "case_id": case["case_id"],
+        "status": "incomplete",
+        "submerged_weight_n_per_m": weight,
+        "required_weight_n_per_m": margin.required_weight_N_m,
+        "weight_margin_n_per_m": margin.weight_margin_N_m,
+        "lateral_utilisation": margin.lateral_utilisation,
+        "vertical_utilisation": margin.vertical_utilisation,
+        "governing_check": margin.governing_check,
+        "is_stable": margin.is_stable,
+        "gaps": [load["load_basis"], soil["friction_basis"], env["seabed_roughness"]],
+        "method": case["method"],
+    }

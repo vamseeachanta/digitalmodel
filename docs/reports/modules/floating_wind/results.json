@@ -104,12 +104,30 @@
   "f6_boolean_count": "ValidationError: Value error, turbine_count must be an integer, not a boolean",
   "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
   "inputs": {
+    "criteria": {
+      "max_offset_m": 30.0,
+      "mooring_stiffness_kN_per_m": 100.0
+    },
     "discount_sweep": [
       0.03,
       0.05,
       0.06,
       0.08,
       0.1
+    ],
+    "load_cases": [
+      {
+        "hs_m": 3.0,
+        "name": "operational",
+        "steady_load_kN": 1500.0,
+        "tp_s": 10.0
+      },
+      {
+        "hs_m": 8.0,
+        "name": "severe",
+        "steady_load_kN": 2000.0,
+        "tp_s": 14.0
+      }
     ],
     "reliability": {
       "base_availability_loss": 0.033,
@@ -135,6 +153,20 @@
       "reference_farm_mw": 100.0,
       "reference_turbine_mw": 10.0
     },
+    "semi": {
+      "column_diameter": 12.5,
+      "column_radius": 40.0,
+      "draft": 20.0,
+      "n_columns": 3,
+      "pontoon_height": 7.0,
+      "pontoon_volume": 10000.0,
+      "steel_mass_t": 4000.0
+    },
+    "spar": {
+      "diameter": 15.0,
+      "draft": 120.0,
+      "steel_mass_t": 3000.0
+    },
     "synthetic": {
       "capacity_factor": 0.4,
       "capex": {
@@ -156,6 +188,18 @@
       "opex_per_kw_year": 100.0,
       "turbine_count": 10,
       "turbine_rating_mw": 10.0
+    },
+    "tlp": {
+      "column_diameter": 10.0,
+      "column_radius": 30.0,
+      "draft": 25.0,
+      "n_columns": 4,
+      "n_tendons": 4,
+      "pontoon_height": 6.0,
+      "pontoon_volume": 8000.0,
+      "steel_mass_t": 3000.0,
+      "tendon_EA_N": 5000000000.0,
+      "tendon_length_m": 175.0
     }
   },
   "packaged_calibration": {
@@ -196,6 +240,164 @@
       "opex_discounted_usd": 234646428.98839247,
       "opex_per_mwh": 26.867346656800013,
       "totex_discounted_usd": 969722008.3033125
+    }
+  },
+  "screening": {
+    "checks": [
+      {
+        "basis": "intact GM vs caller-set minimum (default 1.0 m, 0030/ND 10.2.4; DNV-OS-C301 states none)",
+        "limit": 1.0,
+        "margin": 21.065711058020455,
+        "name": "stability",
+        "passed": true,
+        "value": 22.065711058020455
+      },
+      {
+        "basis": "natural periods vs wave band 5-16s",
+        "limit": 16.0,
+        "margin": 14.296115936871924,
+        "name": "modal",
+        "passed": true,
+        "value": 30.296115936871924
+      },
+      {
+        "basis": "max(heave,pitch) DAF at Tp=14s",
+        "limit": 2.0,
+        "margin": 1.7289446932881738,
+        "name": "motion",
+        "passed": true,
+        "value": 0.27105530671182615
+      },
+      {
+        "basis": "steady offset magnitude = |load| / mooring stiffness vs allowable",
+        "limit": 30.0,
+        "margin": 10.0,
+        "name": "mooring",
+        "passed": true,
+        "value": 20.0
+      }
+    ],
+    "f10_no_load_case": "ValueError: screen_concept needs at least one load case",
+    "f8_infinite_tp": "ValidationError: Input should be a finite number",
+    "f9_half_mooring": "ValidationError: Value error, mooring_stiffness_kN_per_m and max_offset_m must be given together; with one alone the offset check would be skipped",
+    "f9_reversed_band": "ValidationError: Value error, modal_band_s must satisfy 0 < low < high, got (16.0, 5.0)",
+    "governing_check": "motion",
+    "governing_margin": 1.7289446932881738,
+    "passed": true,
+    "properties": {
+      "BM_m": 0.11718749999999999,
+      "GM_m": 22.065711058020455,
+      "KB_m": 60.0,
+      "KG_m": 38.051476441979545,
+      "archetype": "spar",
+      "ballast_mass_t": 16455.894172024382,
+      "displacement_t": 21735.894172024382,
+      "draft_m": 120.0,
+      "feasible": true,
+      "heave_natural_period_s": 30.296115936871924,
+      "notes": [],
+      "pitch_natural_period_s": 33.32637466758027,
+      "pitch_radius_gyration_m": 69.78667373802772,
+      "steel_mass_t": 3000.0,
+      "tendon_stabilised": false,
+      "topside_mass_t": 2280.0,
+      "total_mass_t": 21735.894172024382,
+      "waterplane_area_m2": 176.71458676442586
+    },
+    "topside": {
+      "hub_height_m": 150.0,
+      "rna_mass_t": 1017.0,
+      "tower_base_above_swl_m": 15.0,
+      "tower_mass_t": 1263.0
+    },
+    "topside_cg_above_swl_m": 112.60855263157895
+  },
+  "semi": {
+    "checks": [
+      {
+        "basis": "intact GM vs caller-set minimum (default 1.0 m, 0030/ND 10.2.4; DNV-OS-C301 states none)",
+        "limit": 1.0,
+        "margin": 2.9886687937734386,
+        "name": "stability",
+        "passed": true,
+        "value": 3.9886687937734386
+      },
+      {
+        "basis": "natural periods vs wave band 5-16s",
+        "limit": 16.0,
+        "margin": 1.9822732560366383,
+        "name": "modal",
+        "passed": true,
+        "value": 17.98227325603664
+      },
+      {
+        "basis": "max(heave,pitch) DAF at Tp=14s",
+        "limit": 2.0,
+        "margin": 0.49029224678888794,
+        "name": "motion",
+        "passed": true,
+        "value": 1.509707753211112
+      },
+      {
+        "basis": "steady offset magnitude = |load| / mooring stiffness vs allowable",
+        "limit": 30.0,
+        "margin": 10.0,
+        "name": "mooring",
+        "passed": true,
+        "value": 20.0
+      }
+    ],
+    "f12_boolean_diameter": "ValidationError: Value error, must be a number, not a boolean",
+    "f12_infinite_diameter": "ValidationError: Input should be a finite number",
+    "f13_overlapping_columns": "ValidationError: Value error, columns overlap: adjacent spacing 2 R sin(pi/n) must exceed column_diameter",
+    "governing_check": "motion",
+    "governing_margin": 0.49029224678888794,
+    "passed": true,
+    "properties": {
+      "BM_m": 20.162259862501337,
+      "GM_m": 3.9886687937734386,
+      "KB_m": 6.736854839479229,
+      "KG_m": 22.910445908207127,
+      "archetype": "semi",
+      "ballast_mass_t": 8875.670559658281,
+      "displacement_t": 15155.670559658281,
+      "draft_m": 20.0,
+      "feasible": true,
+      "heave_natural_period_s": 17.98227325603664,
+      "notes": [],
+      "pitch_natural_period_s": 64.48090121743597,
+      "pitch_radius_gyration_m": 54.24522788844167,
+      "steel_mass_t": 4000.0,
+      "tendon_stabilised": false,
+      "topside_mass_t": 2280.0,
+      "total_mass_t": 15155.670559658281,
+      "waterplane_area_m2": 368.1553890925539
+    }
+  },
+  "tlp": {
+    "f14_boolean_diameter": "ValidationError: Value error, must be a number, not a boolean",
+    "f14_infinite_ea": "ValidationError: Input should be a finite number",
+    "properties": {
+      "BM_m": 10.260927597308223,
+      "GM_m": -6.45636572251216,
+      "KB_m": 8.341304776680992,
+      "KG_m": 25.058598096501377,
+      "archetype": "tlp",
+      "ballast_mass_t": 9038.251692866123,
+      "displacement_t": 14318.251692866123,
+      "draft_m": 25.0,
+      "feasible": true,
+      "heave_natural_period_s": 1.5398291338059906,
+      "notes": [
+        "tendon-stabilised: heave/pitch periods set by tendon axial stiffness, kept below the wave band by design"
+      ],
+      "pitch_natural_period_s": 1.9598825202890826,
+      "pitch_radius_gyration_m": 56.070550846128924,
+      "steel_mass_t": 3000.0,
+      "tendon_stabilised": true,
+      "topside_mass_t": 2280.0,
+      "total_mass_t": 14318.251692866123,
+      "waterplane_area_m2": 314.1592653589793
     }
   },
   "worked": {

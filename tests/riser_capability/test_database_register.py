@@ -489,3 +489,77 @@ def test_check_detects_runtime_catalogue_drift(builder, inputs, monkeypatch):
     assert (row["count"], row["status"], row["provenance"]) == (0, "empty", "none")
     assert builder.main(["--check"], inputs) == 1
     assert original == {path: (inputs / path).read_bytes() for path in OUTPUTS}
+
+
+# #7289 and #7293: the #7286 riser catalogues are register rows with recounted records.
+RISER_CATALOGUES_7286 = {
+    "data/scr_configurations/data.json": ("Steel catenary risers", 3),
+    "data/drilling_riser_stackups/data.json": ("Stack-ups and rig interface", 1),
+}
+
+
+def test_riser_catalogues_7286_are_registered_and_recounted(builder):
+    by_path = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}
+    for path, (category, expected) in RISER_CATALOGUES_7286.items():
+        records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+        assert all(r["status"] == "cited" for r in records), path
+        row = by_path[path]
+        assert row["category"] == category
+        assert row["count"] == len(records) == expected
+        assert row["status"] == "populated"
+        assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+def test_record_fields_follow_a_local_schema_reference(builder, tmp_path):
+    folder = tmp_path / "data/example"
+    folder.mkdir(parents=True)
+    (folder / "data.json").write_text(json.dumps({"records": [{"id": "a", "citation_id": "s"}]}), encoding="utf-8")
+    (folder / "sources.yml").write_text("citations:\n  - id: s\n", encoding="utf-8")
+    item = {"type": "object", "properties": {"id": {}, "citation_id": {}}}
+    schema = {"properties": {"records": {"items": {"$ref": "#/$defs/record"}}}, "$defs": {"record": item}}
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    assert builder.count_input(tmp_path, "data/example/data.json", "records") == (
+        1, "citation_id per row resolved in sources.yml", "populated")
+    schema["properties"]["records"]["items"] = {"$ref": "https://example.org/record.json"}
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    with pytest.raises(ValueError, match="local"):
+        builder.count_input(tmp_path, "data/example/data.json", "records")
+
+
+# #7307: the floating wind platform catalogue is a register row with recounted, cited records.
+def test_floating_wind_platform_catalogue_is_registered_and_recounted(builder):
+    path = "data/floating_wind_platforms/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Floating wind platforms"
+    # VolturnUS-S, OC4 DeepCwind, OC3-Hywind, ITI barge and MIT/NREL TLP since #7448.
+    assert row["count"] == len(records) == 5
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7321: the spudcan penetration catalogue is a Soil register row with recounted, cited records.
+def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
+    path = "data/spudcan_penetration/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Soil"
+    # Hossain et al. (2019) Sites 2 and 3 are the two catalogue rows (#7342).
+    assert row["count"] == len(records) == 2
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7294: the landing-string catalogue is a register row with recounted, cited records.
+def test_landing_string_catalogue_is_registered_and_recounted(builder):
+    path = "data/landing_strings/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Landing strings and completion/workover strings"
+    # The OrcaFlex B01 drill string is the one catalogue row (#7449).
+    assert row["count"] == len(records) == 1
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"

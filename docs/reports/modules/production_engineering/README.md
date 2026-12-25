@@ -9,6 +9,8 @@ drawdown below bubble point) and five open findings. Revision B adds ESP sizing
 minimum now governs the failed screen). Revision C adds the outflow traverse
 (`vlp_correlations.py`) and the nodal operating point (`nodal_solver.py`)
 worked by hand, with fixes F10 (zero rate) and F11 (no intersection).
+Revision D adds the method selector (`method_selector.py`) checked against its
+decision rule, with fix F14 (a non-text VLP regime is refused as unknown).
 
 Rebuild from the repository root:
 

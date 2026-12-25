@@ -4,7 +4,9 @@
 """Hand-calculation oracle and delivery-integrity checks for the report (#7120).
 
 Revision A covers screen.py; revision B adds pitting.py; revision C adds the
-unstiffened plate path of buckling.py.
+unstiffened plate path of buckling.py; revision D adds the tm_csv.py reader;
+revision E adds the worked global check of screen.global_screen; revision F
+adds workflow.py.
 """
 
 import hashlib
@@ -203,3 +205,158 @@ def test_report_does_not_claim_pitting_refuses_above_nominal():
     """Revision A said pitting returned NOT_EVALUATED above nominal; it returns ACCEPT."""
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "the buckling and pitting checks return NOT_EVALUATED" not in text
+
+
+def assert_csv_oracle(data):
+    c = data["csv"]
+    raw = c["text"].encode("utf-8")
+    # One row, one element: the CSR plate of revision A, millimetres unconverted.
+    assert c["elements"] == [{"id": "plate", "as_built_mm": 12.0, "measured_mm": 9.0,
+                              "uncertainty_mm": 0.2, "corrosion_mm": 3.0, "voluntary_mm": 1.0}]
+    assert c["provenance"] == {"schema": "hull-wastage-elements/v1", "units": "mm",
+                               "sha256": hashlib.sha256(raw).hexdigest(), "record_count": 1}
+    # The imported element screens as the inline one: lower bound 8.8 mm, ACCEPT.
+    assert c["imported_element"] == data["worked"]["csr_element"]
+    assert c["imported_element"]["status"] == "ACCEPT"
+    refused = c["refusals"]
+    assert refused["whitespace_id"].startswith("CSV row 3 field id")
+    assert refused["comma_decimal"].startswith("CSV row 2 field measured_mm")
+    assert refused["inch_header"].startswith("CSV row 1 field header")
+    assert refused["duplicate_id"].startswith("CSV row 3 field id")
+
+
+def test_committed_csv_matches_hand_oracle():
+    assert_csv_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_csv_matches_hand_oracle():
+    assert_csv_oracle(builder().calculate())
+
+
+def test_wrong_csv_value_fails_oracle():
+    data = builder().calculate()
+    data["csv"]["elements"][0]["measured_mm"] = 9.1
+    with pytest.raises(AssertionError):
+        assert_csv_oracle(data)
+
+
+def test_report_lists_f6_as_fixed_with_the_csv_refusals():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F6, fixed (revision D).</b>" in page
+    assert "Table 7. CSV refusals, each naming its row and field." in page
+    assert "CSV row 3 field id: nonempty unique identifier without surrounding whitespace" in page
+
+
+def section_by_hand(t):
+    """Revision E section, plate thickness t [m] on every member (CSR Ch13 Sec2 [2.2.2]).
+
+    Bottom strake 2.0 m wide at z = 0, deck strake 1.0 m wide at z = 2.0 m and a
+    1.0 m vertical web centred at z = 1.0 m; depth D = 2.0 m.
+    """
+    area = 2 * t + t + t
+    na = (2 * t * 0.0 + t * 2.0 + t * 1.0) / area
+    inertia = (2 * t * na**2 + t * (2.0 - na) ** 2 + t * (1.0 - na) ** 2
+               + 2.0 * t**3 / 12 + 1.0 * t**3 / 12 + t * 1.0**3 / 12)
+    return {"area_m2": area, "neutral_axis_m": na, "inertia_m4": inertia,
+            "sm_deck_m3": inertia / (2.0 - na), "sm_keel_m3": inertia / na}
+
+
+def assert_global_oracle(data):
+    g = data["global"]
+    # Gross offered 12 - 1 = 11 mm on every member; NA = (0.011 x 2 + 0.011 x 1) / 0.044 = 0.75 m.
+    gross = section_by_hand(0.011)
+    close(gross["area_m2"], 0.044)
+    close(gross["neutral_axis_m"], 0.75)
+    for case, lower_mm in (("renew", 8.8), ("accept", 10.3)):
+        r = g[case]
+        assert set(r["gross"]) == set(gross)
+        for key, value in gross.items():
+            close(r["gross"][key], value)
+        measured = section_by_hand(lower_mm / 1000)
+        for key, value in measured.items():
+            close(r["measured"][key], value)
+        for key in ("sm_deck_m3", "sm_keel_m3"):
+            close(r["modulus_ratios"][key], measured[key] / gross[key])
+        # Neutral-axis zone: the 1.0 m web at its lower bound, against 11 - 0.5 x 3 = 9.5 mm.
+        close(r["na_area_m2"], lower_mm / 1000)
+        close(r["na_required_m2"], 0.0095)
+    renew, accept = g["renew"], g["accept"]
+    # 8.8 mm: both moduli at 0.800 of gross, below 0.9; web area 0.0088 < 0.0095 m2.
+    assert renew["status"] == "RENEW"
+    assert renew["failed_checks"] == ["deck_modulus", "bottom_modulus", "neutral_axis_area"]
+    assert round(renew["modulus_ratios"]["sm_deck_m3"], 3) == 0.800
+    assert g["renew_local_status"] == "ACCEPT"
+    # 10.3 mm: ratio 0.936 >= 0.9 and web area 0.0103 >= 0.0095 m2.
+    assert accept["status"] == "ACCEPT" and accept["failed_checks"] == []
+    assert round(accept["modulus_ratios"]["sm_keel_m3"], 3) == 0.936
+    assert accept["age_applicability"]["status"] == "AGE_THRESHOLD_MET"
+    assert accept["age_applicability"]["applicable"] is True
+    assert g["percentage_family"]["status"] == "NOT_EVALUATED"
+    assert g["incomplete_section"]["status"] == "NOT_EVALUATED"
+    # F7: one web from keel to deck (top at D >= 0.9D) cannot sit in the neutral-axis zone.
+    assert g["full_depth_web_refusal"] == "deck zone must match geometry above or crossing the 0.9D line"
+
+
+def test_committed_global_matches_hand_calculation():
+    assert_global_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_global_matches_hand_calculation():
+    assert_global_oracle(builder().calculate())
+
+
+def test_wrong_global_value_fails_oracle():
+    data = builder().calculate()
+    data["global"]["renew"]["measured"]["inertia_m4"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_global_oracle(data)
+
+
+WORKFLOW_SECTIONS = [
+    "Summary", "Representative thickness measurements", "Hull girder", "Buckling",
+    "Pitting intensity", "Method and basis", "CSR input deviations", "Way forward",
+    "Limitations", "Sources and selected basis", "Revision history",
+]
+
+
+def assert_workflow_oracle(data):
+    """Revision F: workflow.router on the revision A CSR plate, written to a fresh folder."""
+    w = data["workflow"]
+    assert w["files"] == ["hull-wastage.html", "hull-wastage.json"]
+    # The JSON record is the assess() result itself, unchanged by the router.
+    assert w["saved_equals_assess"] is True
+    # Lower bound 9.000 - 0.200 = 8.800 mm >= 8.500 mm: ACCEPT; global, buckling
+    # and pitting are not supplied, so the overall status is NOT_EVALUATED.
+    assert w["element_status"] == "ACCEPT"
+    close(w["lower_bound_mm"], 8.8)
+    assert w["status"] == "NOT_EVALUATED"
+    assert w["html_sections"] == WORKFLOW_SECTIONS
+    assert w["html_has_verdict"] is True
+    # An element ID with markup is written escaped, never as a tag.
+    assert w["escaped_id"] == {"escaped": True, "raw": False}
+    # F8: the HTML revision row carries the run date, so its bytes vary by day.
+    assert w["revision_row_dated"] is True and w["revision_rows"] == 1
+    assert w["reissue_refusal"] == "Use a fresh output directory to retain previous analysis revisions"
+    assert w["both_inputs_refusal"] == "Supply either elements or elements_csv, never both"
+    assert w["reissue_left_files_unchanged"] is True
+
+
+def test_committed_workflow_matches_hand_oracle():
+    assert_workflow_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_workflow_matches_hand_oracle():
+    assert_workflow_oracle(builder().calculate())
+
+
+def test_wrong_workflow_value_fails_oracle():
+    data = builder().calculate()
+    data["workflow"]["html_sections"] = data["workflow"]["html_sections"][1:]
+    with pytest.raises(AssertionError):
+        assert_workflow_oracle(data)
+
+
+def test_report_records_revision_f_and_finding_f8():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Revision F" in page and "<b>F8, open (revision F).</b>" in page
+    assert "<code>workflow.py</code>" in page

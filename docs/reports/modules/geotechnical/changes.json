@@ -13,5 +13,15 @@
     "change": "Adds the pile_resistance module: API inventory of the sand lateral, shaft friction, rigid-pile and axial component kernels, each worked by hand on synthetic caller coefficients. Every public entry point raised OverflowError instead of ValueError for an integer too large for a float (10**400) (F11); rigid_pile_response raised AttributeError for plain (depth, force) tuples (F12); finite inputs near 1e308 returned inf or NaN results silently (F13). All three are now refused with ValueError.",
     "date": "2026-12-25",
     "revision": "C"
+  },
+  {
+    "change": "Adds the CPT file readers gef_cpt and ags4_cpt: API inventory and a hand check of the unit conversion, void handling and area-ratio source of each on a synthetic two-row sounding. cpt_from_gef_columns read a boolean cell as 1 (True gave 1 MPa of cone resistance) and raised TypeError for a text cell (F16); it read area_ratio=True as 1.0 (F17); both readers raised OverflowError for an integer too large for a float (F18). All are now refused with the reader's own error.",
+    "date": "2026-12-25",
+    "revision": "D"
+  },
+  {
+    "change": "Adds the cpt module: API inventory of its 21 public names and a hand check of correct_cpt (qt, qn, Rf and Bq) on a synthetic three-row sounding in kPa, with a row without u2 that stays NOT_EVALUATED. F20 is recorded as fixed by #7519: an infinite u2 now reads 'u2 must be finite', not 'must be finite and >= None'. normalise_cpt, the drainage screen, undrained_strength, sand_state and to_database_rows are inventoried but not worked by hand.",
+    "date": "2026-12-25",
+    "revision": "E"
   }
 ]
