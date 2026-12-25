@@ -18,9 +18,13 @@ def number(value: Any, label: str, minimum: float | None = None) -> float:
     """Require a finite JSON number, excluding booleans."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{label}: expected a number")
-    if not math.isfinite(value) or (minimum is not None and value < minimum):
+    try:
+        result = float(value)
+    except OverflowError as error:
+        raise ValueError(f"{label}: invalid numeric value") from error
+    if not math.isfinite(result) or (minimum is not None and result < minimum):
         raise ValueError(f"{label}: invalid numeric value")
-    return float(value)
+    return result
 
 
 def text(value: Any, label: str) -> str:
