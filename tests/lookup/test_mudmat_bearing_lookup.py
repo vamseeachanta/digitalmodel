@@ -192,7 +192,7 @@ def test_deckhand_tool_matches_the_table():
              "l_eff_m": "effective_length_m"}
     bs = _build_script()
     dc_new = bs._dc_hansen()
-    compared = 0
+    compared = without_dc = 0
     for c in doc["cells"]:
         row = _direct(c["table"], **c["inputs"])
         if row["deep_embedment"] and not k_held:
@@ -201,6 +201,7 @@ def test_deckhand_tool_matches_the_table():
         if old_dc and bs.recorded_cohesion(c) > 0:
             continue  # module now uses dc = 1 + 0.4 k (#6300); the recorded output does not
         compared += 1
+        without_dc += old_dc
         for col, key in pairs.items():
             assert row[col] == pytest.approx(c[key], rel=1e-12, abs=1e-12), (c["inputs"], col)
         for col, key in (("Nc", "nc"), ("Nq", "nq"), ("Ngamma", "ngamma"), ("sc", "sc"),
@@ -214,6 +215,9 @@ def test_deckhand_tool_matches_the_table():
         direct = mudmat.mudmat_bearing_capacity(**c["tool_args"])
         assert direct.vertical_capacity_kn == pytest.approx(row["vcap_kn"], rel=1e-15, abs=0)
     assert compared >= (10 if dc_new else 12)
+    # README and changelog: three drained c' = 0 cells skip dc only; the fourth
+    # (sand B 10, D 20) is already left out for D > B' unless the tool holds k = 1.
+    assert without_dc == ((4 if k_held else 3) if dc_new else 0)
 
 
 def test_refinement_adds_nodes_at_the_pass_fail_boundary():
