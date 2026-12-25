@@ -1,0 +1,1 @@
+- Added the trawl-board pull-over force screen for pipelines (`subsea/pipeline/trawl_interaction.py`, #7833).
