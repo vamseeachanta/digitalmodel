@@ -22,7 +22,7 @@ def test_departure_table_refuses_tension_that_overflows_in_newtons():
         SLayConfig(lay_tension=1e306).calculate_departure_angle_table()
 
 
-def test_largest_finite_tension_still_computes():
+def test_large_finite_tension_still_computes():
     cfg = SLayConfig(lay_tension=1e300)
     out = cfg.calculate_sagbend_stress()
     w = cfg.pipe.submerged_weight_per_m
@@ -31,6 +31,16 @@ def test_largest_finite_tension_still_computes():
     assert out["sagbend_radius_m"] == pytest.approx(h / w, rel=1e-12)
     assert out["sagbend_bending_strain"] > 0.0
     assert math.isfinite(out["sagbend_radius_m"])
+
+
+def test_overflow_threshold_in_kn():
+    # 1.7976931348623156e305 kN * 1000 = 1.7976931348623155e308 N, still finite;
+    # the next float up, 1.797693134862316e305 kN, gives inf in N.
+    last = 1.7976931348623156e305
+    out = SLayConfig(lay_tension=last).calculate_sagbend_stress()
+    assert math.isfinite(out["sagbend_radius_m"]) and out["sagbend_radius_m"] > 0.0
+    with pytest.raises(ValueError, match="finite"):
+        SLayConfig(lay_tension=math.nextafter(last, math.inf)).calculate_sagbend_stress()
 
 
 def test_int32_tension_unchanged():

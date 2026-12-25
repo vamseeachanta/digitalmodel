@@ -1113,7 +1113,7 @@ families:
     defects:
     - issue: 2050
       affected: not_applicable
-      evidence: 'src/digitalmodel/orcaflex/pipelay_analysis.py:L286-L326'
+      evidence: 'src/digitalmodel/orcaflex/pipelay_analysis.py:L296-L336'
     body_sha256: b9507e2f62261de69a949dca3828f42b5df554bec87c78e8e887cf01a10bea3d
   - path: &af346a9131f src/digitalmodel/orcaflex/riser_config.py
     symbol: &ae2fcc2dd48 SCRDesignInput.calculate_geometry
