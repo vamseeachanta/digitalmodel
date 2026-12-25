@@ -31,7 +31,7 @@
       "report_id": "pipeline-assessment"
     },
     {
-      "action": "Review 67 additional tracked HTML pages in the declared roots; these include supporting pages and are not counts of missing reports.",
+      "action": "Review 68 additional tracked HTML pages in the declared roots; these include supporting pages and are not counts of missing reports.",
       "kind": "coverage",
       "priority": 3,
       "report_id": null
@@ -44,14 +44,14 @@
       "RETAINED": 1,
       "UNKNOWN": 1
     },
-    "discovered_report_count": 72,
+    "discovered_report_count": 73,
     "discovered_roots": [
       "docs/benchmarks",
       "docs/domains/openfoam",
       "docs/reports",
       "docs/subsea/cross_sections"
     ],
-    "discovery_sha256": "5e9c93a243d8cf22b18fc5dba49f4f15a7ec648bcafc40a69e6797ee3488465a",
+    "discovery_sha256": "8b31619020073abc85ff9072756712c864bd56982aa00852b4415177e907a6c2",
     "source_digests": {
       "config/cfd/calm_water_study.json": "e9bb4db5f8a96c11118ae71270dcc3d8479df82a70cf0bdccffa0ba809f2f5ec",
       "data/cfd/calm_water_study/manifest.json": "c359820b5abc9577bc8e98d1198119ceae3c93d129665897c9d31cea0130c474",
@@ -80,7 +80,7 @@
       "tests/solvers/openfoam/test_calm_water_study_criteria.py": "1be7f089828f666c4063815c7d382b653c3b1f02dbf8fc1ec9cc7215104f8eee",
       "tests/subsea/cross_sections/test_reporting.py": "e480bc4445513991e907a8a896d7d20bcc5519b90694c52a316d0225cd3c2d92"
     },
-    "unreviewed_report_count": 67
+    "unreviewed_report_count": 68
   },
   "observations": {
     "observed_at": "2026-12-21T11:11:44+00:00",
