@@ -1,14 +1,19 @@
 # Drilling riser module report: tension chain, heave and riser travel
 
 The [module report](index.html) reviews `stackup`, `assembly`,
-`heave_response` and `motion_clearance` in `src/digitalmodel/drilling_riser`. It works the minimum
+`heave_response`, `motion_clearance`, `section`, `riser_properties` and `tool_passage` in `src/digitalmodel/drilling_riser`. It works the minimum
 slip-ring tension, the minimum top tension with one tensioner lost and the rig
 capacity check by hand and sweeps the mud weight (revision A). It works the
 heave period with risers, the stroke budget, riser travel at the tensioner and
-the deck clearance against downward heave by hand (revision B). It records
-three fixed defects (a negative failure count read PASS; a fractional failure
-count was truncated; a huge integer heave raised OverflowError) and four open
-findings. The other drilling_riser modules are not covered yet.
+the deck clearance against downward heave by hand (revision B), and the
+tubular section properties of `section` (revision C), and the joint
+properties, buoyancy diameter and tension balance of `riser_properties`
+(revision D), and the clearance, minimum bore and connector spacing of
+`tool_passage` (revision E). It records six fixed defects (a negative failure count read
+PASS; a fractional failure count was truncated; a huge integer heave raised
+OverflowError; a float overflow in the section properties raised OverflowError
+or gave inf; a float overflow in the joint properties gave inf; a float overflow in the
+tool-passage sums gave inf) and six open findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 

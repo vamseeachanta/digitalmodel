@@ -36,7 +36,13 @@ _SAFE_NAME_CHARACTERS = frozenset(
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
 )
 class GmshBridgeError(RuntimeError):
-    """Raised when conversion cannot produce a completed attestation."""
+    """Raised when conversion cannot produce a completed attestation.
+
+    ``retained_stage`` names the kept stage folder when conversion failed
+    after the stage was created (see ``_retain_failed_stage``).
+    """
+
+    retained_stage: Path | None = None
 @dataclass(frozen=True)
 class BridgeToolchain:
     gmsh_version: str
@@ -190,27 +196,62 @@ def prepare_gmsh_poly_mesh(
     boundary_contract: BoundaryContract = DEFAULT_BOUNDARY_CONTRACT,
     command_runner: Callable[..., subprocess.CompletedProcess] | None = None,
 ) -> BridgeResult:
-    """Convert one captured source MSH and attest the promoted mesh."""
+    """Convert one captured source MSH and attest the promoted mesh.
+
+    On success the stage folder is removed. On any failure after it is made,
+    the stage (inputs, source copy and partial polyMesh) is kept and marked
+    failed, its path is set on ``GmshBridgeError.retained_stage`` (or added as
+    a note on any other exception), and the original error is re-raised.
+    """
     case, source = Path(case_dir), Path(source_msh)
     manifest_path = case / "constant" / MANIFEST_NAME
     _validate_fresh_inputs(case, source, manifest_path, toolchain)
     original_inputs = hash_case_inputs(case)
     stage = Path(tempfile.mkdtemp(prefix=f".{case.name}.gmsh-stage-", dir=case.parent))
+    success = False
     try:
         staged = _populate_stage(case, source, stage, boundary_contract)
         if original_inputs != staged.case_inputs:
             raise GmshBridgeError("case inputs mutated during staging")
         _verify_source_capture(source, staged.source)
-        return _convert_and_promote(
+        result = _convert_and_promote(
             case, source, staged, stage, manifest_path, toolchain,
             boundary_contract, command_runner or subprocess.run, original_inputs,
         )
+        success = True
+        return result
+    except GmshBridgeError as exc:
+        exc.retained_stage = _retain_failed_stage(case, stage)
+        raise
     except PolyMeshContractError as exc:
-        raise GmshBridgeError(str(exc)) from exc
+        error = GmshBridgeError(str(exc))
+        error.retained_stage = _retain_failed_stage(case, stage)
+        raise error from exc
     except OSError as exc:
-        raise GmshBridgeError(f"conversion filesystem operation failed: {exc}") from exc
+        error = GmshBridgeError(f"conversion filesystem operation failed: {exc}")
+        error.retained_stage = _retain_failed_stage(case, stage)
+        raise error from exc
+    except BaseException as exc:
+        exc.add_note(f"failed gmsh stage kept at {_retain_failed_stage(case, stage)}")
+        raise
     finally:
-        shutil.rmtree(stage, ignore_errors=True)
+        if success:
+            shutil.rmtree(stage, ignore_errors=True)
+def _retain_failed_stage(case: Path, stage: Path) -> Path:
+    """Keep a failed conversion's stage folder as evidence; delete nothing.
+
+    The folder is renamed ``.<case>.gmsh-failed-<suffix>`` so it is marked
+    failed; if the rename fails it stays under its ``.gmsh-stage-`` name.
+    """
+    suffix = stage.name.removeprefix(f".{case.name}.gmsh-stage-")
+    kept = stage.with_name(f".{case.name}.gmsh-failed-{suffix}")
+    try:
+        if kept.exists() or kept.is_symlink():
+            raise FileExistsError(kept)
+        os.rename(stage, kept)
+    except OSError:
+        return stage
+    return kept
 def _validate_fresh_inputs(
     case: Path, source: Path, manifest: Path, toolchain: BridgeToolchain
 ) -> None:

@@ -189,3 +189,126 @@ def test_wrong_esp_value_fails_oracle():
     esp["design"]["total_dynamic_head_m"] += 0.01
     with pytest.raises(AssertionError):
         assert_esp_oracle(esp)
+
+
+def ipr_hand(pr, pb, pwf, multirate=False, solution_gas=True, phase="oil", skin=False):
+    """Decision rule of report section 4 (revision D), written from the docstring."""
+    if phase != "oil" or skin:
+        return None
+    if multirate:
+        return "fetkovich"
+    if pwf >= pb:
+        return "linear"
+    if not solution_gas:
+        return None
+    return "composite" if pr > pb else "vogel"
+
+
+def assert_selector_oracle(sel):
+    """Revision D: method_selector decisions, refusals and the F14 regime fix."""
+    assert len(sel["ipr"]) == 9
+    for row in sel["ipr"]:
+        expected = ipr_hand(row["pr_psi"], row["pb_psi"], row["pwf_psi"], row["multirate"],
+                            row["solution_gas_drive"], row["phase"], row["significant_skin"])
+        assert row["method"] == expected, row["case"]
+        assert row["qualification_status"] == "NOT_EVALUATED"
+        assert (row["method"] is None) == (row["rationale"] in sel["unsupported_reasons"])
+    assert sel["vlp"] == {
+        "screening_oil": "simplified_homogeneous", "vertical_oil": None,
+        "screening_gas": None, "gas_condensate": None,
+    }
+    assert sel["ipr_refusals"] == {
+        "pwf_above_pr": "Require positive reservoir/bubble pressures and 0 <= Pwf <= Pr",
+        "zero_bubble_point": "Require positive reservoir/bubble pressures and 0 <= Pwf <= Pr",
+        "negative_pwf": "minimum_pwf_psi must be a finite nonnegative pressure in psi",
+        "boolean_pressure": "reservoir_pressure_psi must be a finite pressure in psi",
+        "text_flag": "solution_gas_drive must be a boolean",
+    }
+    # F14, fixed: a list regime raised TypeError (unhashable), not the documented ValueError.
+    assert sel["vlp_refusals"] == {"unknown_text": "Unknown VLP regime: annular",
+                                   "list": "Unknown VLP regime: ['screening']"}
+
+
+def test_committed_selector_matches_hand_rule(results):
+    assert_selector_oracle(results["selector"])
+
+
+def test_api_replay_selector_matches_hand_rule():
+    assert_selector_oracle(builder().calculate()["selector"])
+
+
+def test_wrong_selector_value_fails_oracle():
+    data = builder().calculate()["selector"]
+    data["ipr"][0]["method"] = "vogel"
+    with pytest.raises(AssertionError):
+        assert_selector_oracle(data)
+
+
+def test_report_records_revision_d_and_f14():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F14, fixed (revision D).</b>" in page and "<code>method_selector</code>" in page
+
+
+# Revision E: expected triage outcome per case, from the step order of the
+# pre_stimulation_triage docstring (1 Pwf, 2 depletion, 3 mobility, 4 comparability, 5 skin).
+PI_EXPECTED = {
+    "skin damage": ("skin_damage", 5),
+    "no rock and fluid data": ("insufficient_data", 5),
+    "water cut 0.10 to 0.30": ("mobility_change", 3),
+    "choke 32 to 40": ("not_comparable", 4),
+    "PI held, Pr 3000 to 2800": ("depletion", 2),
+    "PI held, rate held": ("no_decline", 2),
+    "calculated Pwf, error 100 psi": ("pwf_uncertainty", 1),
+    "zero rate": ("insufficient_data", 1),
+}
+
+
+def assert_pi_oracle(pi):
+    """Revision E: PI band and Darcy/skin chain from the closed forms; triage order; F15."""
+    band = pi["band"]
+    close(band["pi_stb_d_psi"], 300.0 / 300.0)
+    close(band["pi_low_stb_d_psi"], 300.0 / 400.0)
+    close(band["pi_high_stb_d_psi"], 300.0 / 200.0)
+    close(band["low_change_fraction"], -0.25)
+    close(band["high_change_fraction"], 0.5)
+    c = pi["chain"]
+    x = math.log(1000.0 / 0.25) - 0.75
+    j_ideal = 100.0 * 50.0 / (141.2 * 1.0 * 1.2 * x)
+    skin = x * (j_ideal / 0.8 - 1.0)
+    dp = 141.2 * 800.0 * 1.0 * 1.2 * skin / (100.0 * 50.0)
+    close(c["geometry_term"], x)
+    close(c["pi_ideal_stb_d_psi"], j_ideal)
+    close(c["skin"], skin)
+    close(c["dp_skin_psi"], dp)
+    close(c["flow_efficiency"], (1000.0 - dp) / 1000.0)
+    close(c["pi_ratio_if_skin_removed"], (x + skin) / x)
+    # Rounded values quoted in the report summary.
+    assert (round(j_ideal, 3), round(skin, 2), round(dp, 1)) == (3.912, 29.34, 795.5)
+    assert {r["case"]: (r["cause"], r["step"]) for r in pi["triage"]} == PI_EXPECTED
+    skin_row = pi["triage"][0]
+    close(skin_row["skin"], skin)
+    assert pi["refusals"] == {
+        "choke NaN (F15)": "choke_64ths must be finite, got nan",
+        "water cut 1.5 (F15)": "water_cut_fraction must be between 0 and 1, got 1.5",
+        "GOR -100 scf/STB (F15)": "gor_scf_stb must not be negative, got -100.0",
+    }
+
+
+def test_committed_pi_diagnostics_match_hand_values(results):
+    assert_pi_oracle(results["pi"])
+
+
+def test_api_replay_pi_diagnostics_match_hand_values():
+    assert_pi_oracle(builder().calculate()["pi"])
+
+
+def test_wrong_pi_value_fails_oracle():
+    data = builder().calculate()["pi"]
+    data["chain"]["skin"] += 0.01
+    with pytest.raises(AssertionError):
+        assert_pi_oracle(data)
+
+
+def test_report_records_revision_e_and_f15():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F15, fixed (revision E).</b>" in page and "<code>pi_diagnostics</code>" in page

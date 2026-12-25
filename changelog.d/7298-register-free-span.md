@@ -1,0 +1,1 @@
+- Count the DNV-RP-F105 (2006) free-span safety factors (`data/free_span/`, #7298) (6 safety factor records) as a row of the riser input-database register.

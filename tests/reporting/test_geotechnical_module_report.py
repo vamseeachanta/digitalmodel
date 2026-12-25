@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to C (#7103)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to E (#7103)."""
 
 import hashlib
 import importlib.util
@@ -67,6 +67,53 @@ def assert_oracle(data):
     close(data["psi_sweep"][0]["alpha"], 1.0)
     assert_piles_oracle(data)
     assert_resistance_oracle(data)
+    assert_readers_oracle(data)
+    assert_cpt_oracle(data)
+
+
+def assert_cpt_oracle(data):
+    """Revision E: correct_cpt on a synthetic three-row sounding (kPa input)."""
+    rows = data["cpt_correct"]["rows"]
+    hand = [(1.04e6, 9.5e5, 100 * 20 / 1040, 150 / 950), (2.06e6, 1.88e6, 100 * 30 / 2060, 200 / 1880)]
+    for row, (qt, qn, rf, bq) in zip(rows, hand):
+        close(row["qt_pa"], qt)
+        close(row["qn_pa"], qn)
+        close(row["rf_percent"], rf)
+        close(row["bq"], bq)
+        assert row["status"] == "EVALUATED"
+    assert [rows[2][k] for k in ("qt_pa", "qn_pa", "rf_percent", "bq")] == [None] * 4
+    assert rows[2]["status"] == "NOT_EVALUATED"
+    assert data["cpt_correct"]["f20_infinite_u2"] == "ValueError: u2 must be finite"
+
+
+def assert_readers_oracle(data):
+    """Revision D: gef_cpt and ags4_cpt unit conversion, voids and area ratio."""
+    rd = data["cpt_readers"]
+    gef = rd["gef"]
+    assert gef["depth_m"] == [1.0, 2.0]
+    for got, expected in zip(gef["qc_pa"], (1.5e6, 3.0e6)):
+        close(got, expected)
+    for got, expected in zip(gef["fs_pa"], (2.0e4, 4.5e4)):
+        close(got, expected)
+    close(gef["u2_pa"][0], 1.0e5)
+    assert gef["u2_pa"][1] is None
+    assert gef["dropped_void_rows"] == [2]
+    assert gef["area_ratio_source"] == "caller"
+    close(gef["area_ratio"], 0.8)
+    ags = rd["ags4"]
+    assert ags["depth_m"] == [1.0, 2.0]
+    for got, expected in zip(ags["qc_pa"], (2.5e6, 3.0e6)):
+        close(got, expected)
+    for got, expected in zip(ags["fs_pa"], (3.0e4, 4.0e4)):
+        close(got, expected)
+    for got, expected in zip(ags["u2_pa"], (5.0e4, 6.5e4)):
+        close(got, expected)
+    close(ags["area_ratio"], 0.80)
+    assert rd["f16_boolean_cell"].startswith("GEFCPTError: coneResistance: True is not a number")
+    assert rd["f16_text_cell"].startswith("GEFCPTError: coneResistance: '1.5' is not a number")
+    assert rd["f17_boolean_ratio"].startswith("GEFCPTError: area ratio")
+    assert rd["f18_gef_huge_integer"].startswith("GEFCPTError: coneResistance:")
+    assert rd["f18_ags4_huge_integer"].startswith("AGS4CPTError: SCPT_RES:")
 
 
 def assert_resistance_oracle(data):
@@ -150,6 +197,25 @@ def test_wrong_resistance_value_fails_oracle():
     data["pile_resistance"]["axial"]["open_end_bearing_kn"] = 6283.185307179586  # full base, not capped
     with pytest.raises(AssertionError):
         assert_oracle(data)
+
+
+def test_wrong_reader_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_readers"]["ags4"]["qc_pa"][0] = 2.5e3  # MN/m2 read as kN/m2
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_cpt_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_correct"]["rows"][0]["qt_pa"] = 1.0e6  # qc only, no u2 (1 - a) term
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_records_revision_e():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>E</td>" in text and "<b>F20, fixed.</b>" in text
 
 
 def test_rebuild_is_byte_identical(tmp_path):

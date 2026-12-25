@@ -1,0 +1,464 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Umbilical line types and configurations",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "database",
+    "units",
+    "line_types",
+    "configurations"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "database": {
+      "const": "umbilicals"
+    },
+    "units": {
+      "const": {
+        "outer_diameter_m": "m",
+        "mass_per_length_kg_m": "kg/m (mass in air)",
+        "bending_stiffness_n_m2": "N m^2",
+        "axial_stiffness_n": "N",
+        "torsional_stiffness_n_m2": "N m^2 (null where the model leaves torsion out, GJ = 0)",
+        "minimum_bend_radius_m": "m",
+        "normal_added_mass_coefficient": "-",
+        "normal_drag_coefficient": "-",
+        "axial_drag_coefficient": "-",
+        "water_depth_m": "m",
+        "seawater_density_kg_m3": "kg/m^3",
+        "sections.length_m": "m"
+      }
+    },
+    "line_types": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "citation_id",
+          "source_line_type",
+          "role",
+          "outer_diameter_m",
+          "mass_per_length_kg_m",
+          "bending_stiffness_n_m2",
+          "axial_stiffness_n",
+          "torsional_stiffness_n_m2",
+          "minimum_bend_radius_m",
+          "normal_added_mass_coefficient",
+          "normal_drag_coefficient",
+          "axial_drag_coefficient"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "status": {
+            "enum": [
+              "cited",
+              "synthetic"
+            ]
+          },
+          "citation_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "source_line_type": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "role": {
+            "enum": [
+              "bare_umbilical",
+              "buoyancy_section"
+            ]
+          },
+          "outer_diameter_m": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "mass_per_length_kg_m": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "bending_stiffness_n_m2": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "axial_stiffness_n": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "torsional_stiffness_n_m2": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "minimum_bend_radius_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "normal_added_mass_coefficient": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "normal_drag_coefficient": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "axial_drag_coefficient": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "configurations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "citation_id",
+          "source_line",
+          "configuration",
+          "water_depth_m",
+          "seawater_density_kg_m3",
+          "end_a",
+          "end_b",
+          "sections"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "status": {
+            "enum": [
+              "cited",
+              "synthetic"
+            ]
+          },
+          "citation_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "source_line": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "configuration": {
+            "enum": [
+              "jumper",
+              "lazy_wave",
+              "steep_s_upper",
+              "steep_s_lower",
+              "pliant_s_upper",
+              "pliant_s_lower"
+            ]
+          },
+          "water_depth_m": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "seawater_density_kg_m3": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "end_a": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "end_b": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "sections": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "line_type_id",
+                "length_m"
+              ],
+              "properties": {
+                "line_type_id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]*$"
+                },
+                "length_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            }
+          },
+          "tether": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Seabed tether link on the line (OrcaFlex link), as the example gives it; arclength measured from arclength_from.",
+            "required": [
+              "link",
+              "link_type",
+              "anchor_position_m",
+              "line_arclength_m",
+              "arclength_from",
+              "unstretched_length_m",
+              "axial_stiffness_n"
+            ],
+            "properties": {
+              "link": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "link_type": {
+                "enum": [
+                  "tether"
+                ]
+              },
+              "anchor_position_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "line_arclength_m": {
+                "type": "number",
+                "minimum": 0
+              },
+              "arclength_from": {
+                "enum": [
+                  "End A",
+                  "End B"
+                ]
+              },
+              "unstretched_length_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "axial_stiffness_n": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "catalogue_number",
+        "revision",
+        "date",
+        "page",
+        "table",
+        "source_class",
+        "reuse_terms"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "catalogue_number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "table": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_class": {
+          "enum": [
+            "mill_catalogue",
+            "manufacturer_catalogue",
+            "public_paper",
+            "public_thesis",
+            "public_agency_report",
+            "own_design_basis",
+            "standard_values",
+            "synthetic_fixture"
+          ]
+        },
+        "reuse_terms": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "catalogue_number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "description": "A locator for the values in each referencing row; class declarations require independent source review."
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "citation_schema",
+        "citations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "citation_schema": {
+          "const": "schema.json#/$defs/citation"
+        },
+        "citations": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/citation"
+          }
+        }
+      }
+    }
+  }
+}
