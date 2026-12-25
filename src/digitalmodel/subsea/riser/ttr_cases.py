@@ -642,6 +642,13 @@ _STEP_NODES_PER_SECTION = 16
 _STEP_MAX_INTERVALS = 200_000
 
 
+def _relative(value: float, reference: float) -> float:
+    """``(value - reference) / reference``; 0 when both are zero (an unloaded riser), inf when only the reference is."""
+    if reference == 0.0:
+        return 0.0 if value == 0.0 else math.copysign(math.inf, value)
+    return (value - reference) / reference
+
+
 def stress_joint_step_bending(case: dict[str, Any], *,
                               stress_joint: dict[str, Any]) -> dict[str, Any]:
     """Bending of the stepped stress joint of :func:`to_modular_spec` against the tapered screen.
@@ -679,7 +686,9 @@ def stress_joint_step_bending(case: dict[str, Any], *,
         two peak locations (m above the wellhead); ``base_section_stiffness_ratio``
         (``EI`` of the wellhead section over the taper's ``EI`` at the wellhead);
         ``grid_relative_change``, the larger relative change of the two stepped
-        values between the fine grid and the extrapolation.
+        values between the fine grid and the extrapolation. With no top offset
+        and no current both models carry no bending, and every relative
+        difference is 0.
 
     Raises:
         ValueError: A stress-joint input is missing, unknown or out of range,
@@ -746,13 +755,13 @@ def stress_joint_step_bending(case: dict[str, Any], *,
         "section_count": n,
         "stepped_base_moment_nm": m_x,
         "screen_base_moment_nm": screen.base_moment_nm,
-        "base_moment_relative_difference": (m_x - screen.base_moment_nm) / screen.base_moment_nm,
+        "base_moment_relative_difference": _relative(m_x, screen.base_moment_nm),
         "stepped_peak_stress_pa": s_x,
         "screen_peak_stress_pa": screen.peak_joint_bending_stress_pa,
         "peak_stress_relative_difference":
-            (s_x - screen.peak_joint_bending_stress_pa) / screen.peak_joint_bending_stress_pa,
+            _relative(s_x, screen.peak_joint_bending_stress_pa),
         "stepped_peak_stress_location_m": at,
         "screen_peak_stress_location_m": screen.peak_joint_bending_stress_location_m,
         "base_section_stiffness_ratio": float(inertia[0]) / ei_taper_base,
-        "grid_relative_change": max(abs(m_x - m_f) / abs(m_x), abs(s_x - s_f) / s_x),
+        "grid_relative_change": max(abs(_relative(m_f, m_x)), abs(_relative(s_f, s_x))),
     }
