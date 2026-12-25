@@ -176,6 +176,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/roll_damping/`](../data/roll_damping/) | Collects roll damping benchmarks, calculation methods, sources and acceptance criteria. | — | — |
 | [`data/ship_structure_reference/`](../data/ship_structure_reference/) | Stores elastic reference inputs, research schemas and source metadata for ship structures. | — | — |
 | [`data/soil_stiffness/`](../data/soil_stiffness/) | Catalogs soil stiffness records with their units, schema and sources. | — | — |
+| [`data/spudcan_penetration/`](../data/spudcan_penetration/) | Catalogs published spudcan penetration field cases with their units, schema and sources. | — | Cite each row; mark values the source does not give as not established. |
 | [`data/vessels/`](../data/vessels/) | Supplies response data, engineering inputs and source records that supplement the vessel fleet catalog. | — | Cite measured values, label estimates with their basis and mark missing values as gaps. |
 | [`data/vessels/processed/`](../data/vessels/processed/) | Supplies normalized vessel particulars, response dataset indexes, crane summaries and metocean criteria. | — | — |
 | [`data/vessels/raw/`](../data/vessels/raw/) | Retains vessel-class records of particulars, response data and operating criteria before consolidation. | — | — |

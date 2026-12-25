@@ -85,6 +85,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/geotechnical/", ("subsea",)),
     ("data/fatigue/", ("subsea",)),
     ("data/rao_database.parquet", ("subsea",)),
+    ("data/spudcan_penetration/", ("subsea",)),
     ("data/rao_database.manifest.json", ("subsea",)),
     ("data/drilling_rigs/", ("subsea",)),
     ("data/vessels/", ("subsea",)),
