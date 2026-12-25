@@ -97,7 +97,12 @@ def lcoe_records(
     reference_steel_mass_t: float | None = None,
     feasible_only: bool = True,
 ) -> list[dict[str, Any]]:
-    """Metric records enriched with an ``lcoe_usd_per_mwh`` column."""
+    """Metric records enriched with an ``lcoe_usd_per_mwh`` column.
+
+    A given ``reference_steel_mass_t`` [t] must be finite and > 0, as in
+    :func:`variant_lcoe` (F22, #7105); by default it is the mean steel mass of
+    the variants kept.
+    """
     variants = _variants(results)
     if feasible_only:
         variants = [v for v in variants if v.feasible]
