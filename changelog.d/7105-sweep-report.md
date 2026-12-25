@@ -1,0 +1,1 @@
+- Floating wind module report revision G: cost-driver sweep worked by hand (H14); `apply_change` validates the changed project and refuses non-finite or boolean levers and a fractional integer field (part of #7105). Existing sweep results are unchanged; inputs that were silently accepted now raise.
