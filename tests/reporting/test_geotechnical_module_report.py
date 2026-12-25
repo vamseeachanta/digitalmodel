@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to D (#7103)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to E (#7103)."""
 
 import hashlib
 import importlib.util
@@ -68,6 +68,22 @@ def assert_oracle(data):
     assert_piles_oracle(data)
     assert_resistance_oracle(data)
     assert_readers_oracle(data)
+    assert_cpt_oracle(data)
+
+
+def assert_cpt_oracle(data):
+    """Revision E: correct_cpt on a synthetic three-row sounding (kPa input)."""
+    rows = data["cpt_correct"]["rows"]
+    hand = [(1.04e6, 9.5e5, 100 * 20 / 1040, 150 / 950), (2.06e6, 1.88e6, 100 * 30 / 2060, 200 / 1880)]
+    for row, (qt, qn, rf, bq) in zip(rows, hand):
+        close(row["qt_pa"], qt)
+        close(row["qn_pa"], qn)
+        close(row["rf_percent"], rf)
+        close(row["bq"], bq)
+        assert row["status"] == "EVALUATED"
+    assert [rows[2][k] for k in ("qt_pa", "qn_pa", "rf_percent", "bq")] == [None] * 4
+    assert rows[2]["status"] == "NOT_EVALUATED"
+    assert data["cpt_correct"]["f20_infinite_u2"] == "ValueError: u2 must be finite"
 
 
 def assert_readers_oracle(data):
@@ -188,6 +204,18 @@ def test_wrong_reader_value_fails_oracle():
     data["cpt_readers"]["ags4"]["qc_pa"][0] = 2.5e3  # MN/m2 read as kN/m2
     with pytest.raises(AssertionError):
         assert_oracle(data)
+
+
+def test_wrong_cpt_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_correct"]["rows"][0]["qt_pa"] = 1.0e6  # qc only, no u2 (1 - a) term
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_records_revision_e():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>E</td>" in text and "<b>F20, fixed.</b>" in text
 
 
 def test_rebuild_is_byte_identical(tmp_path):
