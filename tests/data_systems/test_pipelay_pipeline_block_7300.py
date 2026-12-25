@@ -124,3 +124,12 @@ def test_loader_refuses_sections_that_do_not_sum_to_the_line_length(tmp_path):
     (copy / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError, match="line sections"):
         pipelay_cases.load_pipelay_installation(copy)
+
+
+def test_e01_explicit_row_writes_the_same_pipeline_as_the_simple_row():
+    # Both E01 models hold the same Pipe line (07_lines.yml) and line type.
+    simple = pipelay_cases.slay_pipeline("e01-simple-stinger", material="X65",
+                                         corrosion_coating=COATING)
+    explicit = pipelay_cases.slay_pipeline("e01-explicit-stinger", material="X65",
+                                           corrosion_coating=COATING)
+    assert explicit["pipeline"] == simple["pipeline"]
