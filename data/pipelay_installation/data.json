@@ -12,6 +12,7 @@
     "pipe.coating_thickness_m": "m",
     "contents_density_kg_m3": "kg/m^3",
     "line_length_m": "m (sum of the example's Pipe line sections, tensioner slider sections included)",
+    "line_sections": "m; target segment length in m, or a segment count where the source gives one (tensioner slider)",
     "vessel_end.x_m": "m (vessel axes, OrcaFlex End A)",
     "vessel_end.z_m": "m (vessel axes, OrcaFlex End A)",
     "vessel_end.declination_deg": "deg (OrcaFlex End A declination; 90 = horizontal)",
@@ -51,6 +52,32 @@
       },
       "contents_density_kg_m3": 0.0,
       "line_length_m": 595.0,
+      "line_sections": [
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 120.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 205.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 50.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 220.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        }
+      ],
       "vessel_end": {
         "x_m": -30.0,
         "z_m": 10.325,
@@ -165,6 +192,50 @@
       },
       "contents_density_kg_m3": 0.0,
       "line_length_m": 620.0,
+      "line_sections": [
+        {
+          "line_type": "Laypipe Slider",
+          "length_m": 20.0,
+          "target_segment_length_m": null,
+          "number_of_segments": 1
+        },
+        {
+          "line_type": "Laypipe",
+          "length_m": 100.0,
+          "target_segment_length_m": 2.5,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "Laypipe",
+          "length_m": 20.0,
+          "target_segment_length_m": 5.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "Laypipe",
+          "length_m": 20.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "Laypipe",
+          "length_m": 210.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "Laypipe",
+          "length_m": 100.0,
+          "target_segment_length_m": 2.5,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "Laypipe",
+          "length_m": 150.0,
+          "target_segment_length_m": 20.0,
+          "number_of_segments": null
+        }
+      ],
       "vessel_end": {
         "x_m": -10.0,
         "z_m": 14.0,
@@ -210,6 +281,38 @@
       },
       "contents_density_kg_m3": 0.0,
       "line_length_m": 703.776,
+      "line_sections": [
+        {
+          "line_type": "Pipe Slider",
+          "length_m": 10.0,
+          "target_segment_length_m": null,
+          "number_of_segments": 1
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 140.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 153.776,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 100.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 300.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        }
+      ],
       "vessel_end": {
         "x_m": -30.0,
         "z_m": 7.35,
@@ -256,6 +359,32 @@
       "contents_method": "free_flooding",
       "contents_density_kg_m3": null,
       "line_length_m": 703.776,
+      "line_sections": [
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 150.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 153.776,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 100.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 300.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        }
+      ],
       "vessel_end": {
         "x_m": -30.0,
         "z_m": 7.5,
@@ -301,6 +430,32 @@
       },
       "contents_density_kg_m3": 0.0,
       "line_length_m": 595.0,
+      "line_sections": [
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 120.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 205.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 50.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 220.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        }
+      ],
       "vessel_end": {
         "x_m": -30.0,
         "z_m": 10.325,
