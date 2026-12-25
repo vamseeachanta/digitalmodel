@@ -644,6 +644,15 @@ docs/reports/*
 !/docs/reports/modules/aqwa/manifest.json
 !/docs/reports/modules/aqwa/README.md
 
+# umbilicals module report (#7870)
+!/docs/reports/modules/umbilicals/
+/docs/reports/modules/umbilicals/*
+!/docs/reports/modules/umbilicals/README.md
+!/docs/reports/modules/umbilicals/index.html
+!/docs/reports/modules/umbilicals/changes.json
+!/docs/reports/modules/umbilicals/results.json
+!/docs/reports/modules/umbilicals/manifest.json
+
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -1021,6 +1030,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/module_report_kit.py
 !/scripts/reports/build_fatigue_module_report.py
 !/scripts/reports/build_offshore_resilience_module_report.py
+!/scripts/reports/build_umbilicals_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)
