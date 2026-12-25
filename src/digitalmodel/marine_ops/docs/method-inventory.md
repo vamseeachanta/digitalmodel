@@ -21,6 +21,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 11 | 2026-12-24 | Add `dp_capability_plot.py` (polar plot of the DP capability polar, #3929). |
 | 12 | 2026-12-24 | Replace the 10 `pretension_balance.py` rows with its 19 definitions after the rank-bound fix that follows #5954 (exact headings, proven rank upper bound, one SVD per free set); correct the stated total from 141 to 150. |
 | 13 | 2026-12-24 | Add `dp_thrust_allocation.py` (quadratic thrust allocation, #6954) and the `dp_capability.py` helper `_program` with its moved line numbers, which #6954 merged without inventory rows; correct the stated total to 23 files and 152 definitions. |
+| 14 | 2026-12-24 | Add the `dp_thrust_allocation.py` helper `_rate_rows` (rate limits on the thrust change, #3929) and the moved `allocate_thrust` line; correct the stated total to 153 definitions. |
 
 ## Evidence and search scope
 
@@ -82,7 +83,7 @@ source comparison. Formal registration of missing families remains open.
 | `dp_capability_plot.py` | 2 |
 | `dp_capability_table.py` | 3 |
 | `dp_environment_loads.py` | 5 |
-| `dp_thrust_allocation.py` | 1 |
+| `dp_thrust_allocation.py` | 2 |
 | `envelope_numerics.py` | 8 |
 | `failure_sequence.py` | 5 |
 | `jackup_failure_sequence.py` | 16 |
@@ -95,7 +96,7 @@ source comparison. Formal registration of missing families remains open.
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 23 direct files and 152 explicit definitions.
+Total: 23 direct files and 153 explicit definitions.
 
 ## Direct definitions
 
@@ -158,7 +159,8 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `combined_load.load` | 68 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `environment_loads` | 77 | DP capability polar | wrapper | not mapped |
-| `dp_thrust_allocation.py` | `allocate_thrust` | 55 | DP thrust allocation | independent | not mapped |
+| `dp_thrust_allocation.py` | `_rate_rows` | 65 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `allocate_thrust` | 110 | DP thrust allocation | independent | not mapped |
 | `envelope_numerics.py` | `positive` | 10 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `finite_grid` | 15 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `validate_operation` | 24 | envelope validation and quadrature | helper | not mapped |

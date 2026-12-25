@@ -345,3 +345,44 @@ def test_residual_mirrors_for_negative_reel_curvature():
         assert ro_residual_curvature(D, T, SOFT, -KR, -ks) == pytest.approx(
             -ro_residual_curvature(D, T, SOFT, KR, ks), rel=1e-12, abs=1e-15
         )
+
+
+# --- after-merge read of #6882 -------------------------------------------------
+
+# np.timedelta64 subclasses np.signedinteger, so it passed numbers.Real, and
+# float() returns the raw count for the "ns" and generic units.
+TIMES = [np.timedelta64(1, "ns"), np.timedelta64(1), np.timedelta64(1, "s"), np.timedelta64("NaT")]
+
+
+@pytest.mark.parametrize("bad", TIMES)
+@pytest.mark.parametrize("kr", [0.0, KR])
+def test_straightener_refuses_a_time_as_the_diameter(bad, kr):
+    with pytest.raises(TypeError, match="real number"):
+        ro_straightener_curvature_for_zero_residual(bad, T, SOFT, kr)
+
+
+@pytest.mark.parametrize("bad", TIMES)
+def test_straightener_refuses_a_time_as_the_wall_or_reel_curvature(bad):
+    with pytest.raises(TypeError, match="real number"):
+        ro_straightener_curvature_for_zero_residual(D, bad, SOFT, KR)
+    with pytest.raises(TypeError, match="real number"):
+        ro_straightener_curvature_for_zero_residual(D, T, SOFT, bad)
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(1, "ns"), np.timedelta64(1)])
+def test_scalar_guard_refuses_times_elsewhere(bad):
+    with pytest.raises(TypeError, match="real number"):
+        ro_moment(D, T, SOFT, bad)
+    with pytest.raises(TypeError, match="real number"):
+        ro_masing_moment(D, T, SOFT, KR, bad)
+    with pytest.raises(TypeError, match="real number"):
+        ro_residual_curvature(D, T, SOFT, KR, bad)
+    with pytest.raises(TypeError, match="real number"):
+        tube_moment_from_stress(D, T, SOFT.stress, bad)
+    with pytest.raises(TypeError, match="real number"):
+        RambergOsgood(E, SY, 0.002, bad)
+
+
+def test_numpy_integers_still_pass_the_scalar_guard():
+    # np.int64 and np.uint8 are real numbers, not times: 1 m tube, wall T, kr = 0.
+    assert ro_straightener_curvature_for_zero_residual(np.int64(1), T, SOFT, np.uint8(0)) == 0.0

@@ -56,14 +56,15 @@ def positive_integer(name: str, value: int) -> None:
         raise ValueError(f"{name} must be a positive integer")
 
 
-# Round-off allowance for an inclusive depth limit: 64 machine epsilons of the
-# largest magnitude involved (about 1.4e-10 m at 10 000 m MD). A difference of
-# two decimal MDs can fall a few ULP short of the limit it was built to meet.
+# Round-off allowance for an inclusive limit: 64 machine epsilons of the
+# largest magnitude involved (about 1.4e-10 at 10 000, in the operands' unit,
+# e.g. m MD or psi). A difference of two decimal inputs can land a few ULP on
+# the wrong side of the limit it was built to meet.
 _ROUND_OFF = 64 * sys.float_info.epsilon
 
 
 def round_off(*magnitudes: float) -> float:
-    """Return the round-off allowance in metres for the given magnitudes."""
+    """Return the round-off allowance, in the operands' unit, for these magnitudes."""
     return _ROUND_OFF * max(1.0, *(abs(m) for m in magnitudes))
 
 
@@ -74,3 +75,12 @@ def short_of(value: float, limit: float, *operands: float) -> bool:
     round-off is treated as meeting the limit.
     """
     return value < limit - round_off(limit, *operands)
+
+
+def exceeds(value: float, limit: float, *operands: float) -> bool:
+    """Return True when ``value`` passes the inclusive maximum ``limit``.
+
+    ``value`` was computed from ``operands``; an excess within their
+    round-off is treated as meeting the limit.
+    """
+    return value > limit + round_off(limit, *operands)

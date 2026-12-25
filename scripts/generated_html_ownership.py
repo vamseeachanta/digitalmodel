@@ -75,6 +75,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_structural_fe_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_production_engineering_module_report.py": (
+        "renders the production engineering inflow performance analysis under "
+        "docs/reports/modules/production_engineering, not docs/api; "
+        "tests/reporting/test_production_engineering_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_pipe_cross_section_module_report.py": (
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "
@@ -111,6 +117,26 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_hipps_module_report.py": (
         "renders the HIPPS analysis under docs/reports/modules/hipps, "
         "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_hull_wastage_screen_module_report.py": (
+        "renders the hull_wastage_screen analysis under docs/reports/modules/hull_wastage_screen, "
+        "not docs/api; tests/reporting/test_hull_wastage_screen_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_reservoir_module_report.py": (
+        "renders the reservoir analysis under docs/reports/modules/reservoir, "
+        "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_thermal_module_report.py": (
+        "renders the thermal analysis under docs/reports/modules/thermal, "
+        "not docs/api; tests/reporting/test_thermal_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_weather_window_module_report.py": (
+        "renders the weather_window analysis under docs/reports/modules/weather_window, "
+        "not docs/api; tests/reporting/test_weather_window_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/module_report_kit.py": (

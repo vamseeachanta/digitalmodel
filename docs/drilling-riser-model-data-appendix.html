@@ -41,9 +41,15 @@ worked exactly on the decimal text of each value, with nodes = count + 1 per
 component and sum(counts) + 1 for the line. A quotient that is not a whole
 number, or a missing or zero length, stays <code>NOT_EVALUATED</code>; it is
 never rounded. Each interface reports the lower/upper segment-length ratio.</p>
+<p>Figure C-1 data (<code>figures["C-1"]</code>) give one constant step per
+component, top to bottom on the snapshot elevations, for hydrodynamic
+diameter, EI, dry mass per length and added mass per length. Each flagged
+interface names the C.2 metrics whose screen flag is true; with no screening
+limit, no interface is flagged. The figure itself is not drawn
+(<code>render_status</code> is <code>NOT_EVALUATED</code>).</p>
 <p>Later work will implement the solved-model adapter, shared reconciliation
 with the stack-up drawing, lumped bodies, special components, node positions
-and the elevation step-profile figure. No licensed solver will
+and rendering of the step-profile figure. No licensed solver will
 be imported or queried by the snapshot builder.</p>
 <h2>Inputs and output</h2>
 <p>Import <code>ComponentSnapshot</code> and <code>build_appendix</code> from
