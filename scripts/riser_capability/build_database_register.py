@@ -38,6 +38,7 @@ INPUTS = (
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
+    ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
@@ -63,6 +64,7 @@ INPUTS = (
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "FREE_CORROSION", "S-N classes (free corrosion)"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES", "S-N curves"),
 )
+GEOTECH_DATABASE = "data/geotechnical/geotech_database.yaml"
 # Category, directory, count unit, member suffixes excluded by name. One direct member is one file.
 LIBRARIES = (
     ("Line pipe and tubulars", "config/pipe/", "pipe configuration files", (".bat",)),
@@ -169,6 +171,18 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
             provenance = "citation_id per row resolved in sources.yml"
+    elif selector == "soils":
+        # Each profile parameter names a row of the geotechnical database, which carries the source.
+        soils = array(read_json(root, relative)[selector], selector)
+        count = len(soils)
+        database = _parse_yaml(input_file(root, GEOTECH_DATABASE).read_text(encoding="utf-8"))
+        row_ids = {row["row_id"] for row in array(database["parameters"], "parameters")}
+        for soil in soils:
+            missing = sorted(set(soil["parameters"].values()) - row_ids)
+            if missing:
+                raise ValueError(f"{relative}: {soil['id']} names rows absent from {GEOTECH_DATABASE}: {missing}")
+        if count and all(soil["parameters"] for soil in soils):
+            provenance = f"row_id per parameter resolved in {GEOTECH_DATABASE}"
     elif selector == "dimensions_m":
         data = read_json(root, relative)
         count = len(array(data[selector], selector))
@@ -416,7 +430,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 6 | 2026-12-22 | Distinguish runtime curves, weld labels, SCF equations and DFF categories. |",
              "| 7 | 2026-12-25 | Count the SCR and drilling-riser stack-up catalogues (#7289, #7293); read record fields behind a local schema reference. |",
              "| 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |",
-             "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |", "",
+             "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |",
+             "| 10 | 2026-12-25 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

@@ -550,3 +550,31 @@ def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
     assert row["count"] == len(records) == 2
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7319: the mudmat soil profiles are a Soil register row; each parameter names a geotechnical database row.
+def test_mudmat_soil_profiles_are_registered_and_recounted(builder):
+    path = "data/mudmat_soil/data.json"
+    soils = json.loads((ROOT / path).read_text(encoding="utf-8"))["soils"]
+    database = yaml.safe_load((ROOT / "data/geotechnical/geotech_database.yaml").read_text(encoding="utf-8"))
+    row_ids = {r["row_id"] for r in database["parameters"]}
+    assert all(set(s["parameters"].values()) <= row_ids for s in soils)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Soil"
+    # Onsøy Unit II clay, generic GoM NC clay and Øysand Unit II (#7414).
+    assert row["count"] == len(soils) == 3
+    assert row["status"] == "populated"
+    assert row["provenance"] == "row_id per parameter resolved in data/geotechnical/geotech_database.yaml"
+
+
+def test_mudmat_soil_reference_to_a_missing_database_row_is_refused(builder, tmp_path):
+    for relative in ("data/mudmat_soil/data.json", "data/geotechnical/geotech_database.yaml"):
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((ROOT / relative).read_bytes())
+    data_path = tmp_path / "data/mudmat_soil/data.json"
+    data = json.loads(data_path.read_text(encoding="utf-8"))
+    data["soils"][0]["parameters"]["su_pa"] = "P99"
+    data_path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="P99"):
+        builder.count_input(tmp_path, "data/mudmat_soil/data.json", "soils")
