@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from fractions import Fraction
 
 from digitalmodel.common.validate import exact, real
 
@@ -51,10 +52,13 @@ class ShellLossResult:
     longitudinal_stress_mpa: float
 
 
-def _number(name: str, value: float, *, positive: bool = False) -> float:
-    """Return a validated float; reject nonnumeric, nonfinite and invalid inputs.
+def _checked(name: str, value: float, *, positive: bool = False) -> tuple[float, Fraction]:
+    """Return the float and the exact value of a validated input.
 
-    The sign is checked on the exact value: Decimal("-1e-400") rounds to -0.0.
+    Accepted domain: a finite real scalar as ``exact`` accepts it, nonnegative
+    (positive if dimensional). The sign is checked on the exact value:
+    Decimal("-1e-400") rounds to -0.0. A Decimal with more than 20000
+    decimal places is refused (``exact``).
     """
     message = f"{name} must be finite and nonnegative; positive if dimensional"
     try:
@@ -63,15 +67,17 @@ def _number(name: str, value: float, *, positive: bool = False) -> float:
         raise ValueError(f"{name} must be a finite number") from exc
     # Reject nonfinite input before exact(): it is cheap, and exact() only
     # needs to handle values that already fit in a float.
-    if not math.isfinite(number):
+    if not math.isfinite(number) or (positive and number == 0):
         raise ValueError(message)
-    try:
-        exact_value = exact(name, value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be a finite number") from exc
-    if exact_value < 0 or (positive and number == 0):
+    exact_value = exact(name, value)
+    if exact_value < 0:
         raise ValueError(message)
-    return number
+    return number, exact_value
+
+
+def _number(name: str, value: float, *, positive: bool = False) -> float:
+    """Return a validated float; reject nonnumeric, nonfinite and invalid inputs."""
+    return _checked(name, value, positive=positive)[0]
 
 
 def evaluate_shell_loss(inputs: ShellInputs, metal_loss_mm: float) -> ShellLossResult:
@@ -82,12 +88,12 @@ def evaluate_shell_loss(inputs: ShellInputs, metal_loss_mm: float) -> ShellLossR
     """
     pressure = _number("pressure_mpa", inputs.pressure_mpa)
     radius = _number("inner_radius_mm", inputs.inner_radius_mm, positive=True)
-    _number("nominal_thickness_mm", inputs.nominal_thickness_mm, positive=True)
-    loss = _number("metal_loss_mm", metal_loss_mm)
+    _, exact_nominal = _checked("nominal_thickness_mm", inputs.nominal_thickness_mm,
+                                positive=True)
+    loss, exact_loss = _checked("metal_loss_mm", metal_loss_mm)
     # Subtract the exact operands and round once: rounding each wall first
     # turns (2**53 + 3) - (2**53 + 2) = 1 mm into 2 mm.
-    exact_remaining = exact("nominal_thickness_mm", inputs.nominal_thickness_mm) - exact(
-        "metal_loss_mm", metal_loss_mm)
+    exact_remaining = exact_nominal - exact_loss
     if exact_remaining <= 0:
         raise ValueError("metal loss consumes the whole wall")
     remaining = float(exact_remaining)

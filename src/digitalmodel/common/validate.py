@@ -42,36 +42,31 @@ def real(name: str, value: object) -> float:
         raise ValueError(f"{name} must fit in a float, got {_describe(value)}") from exc
 
 
-# Decimal exponents beyond this are not expanded: 10**|exponent| has no size bound
-# (Decimal("1e-999999999999999999") would need a 3.3e18-bit integer). The limit is
-# above the least subnormal of every NumPy float, IEEE quad 2**-16494 ≈ 1e-4966.
-_DECIMAL_EXPONENT_LIMIT = 20_000
+# A Decimal is expanded only down to the 10**-20000 place: 10**|exponent| has no
+# size bound (Decimal("1e-999999999999999999") would need a 3.3e18-bit integer).
+# The limit is below the least subnormal of every NumPy float, IEEE quad
+# 2**-16494 ≈ 6.5e-4966 (16494 decimal places), so it refuses no float value.
+_DECIMAL_PLACES_LIMIT = 20_000
 
 
 def _decimal_fraction(name: str, value: object, scalar: Decimal) -> Fraction:
-    """Return the exact value of a finite Decimal, or a bounded stand-in for a tiny one."""
+    """Return the exact value of a finite Decimal with at most 20000 decimal places."""
     if not scalar.is_finite():
         raise ValueError(f"{name} must be finite, got {_describe(value)}")
     if scalar.is_zero():
         return Fraction(0)
-    sign, digits, exponent = scalar.as_tuple()
-    if -_DECIMAL_EXPONENT_LIMIT <= exponent <= _DECIMAL_EXPONENT_LIMIT:
-        return Fraction(scalar)
-    if exponent > 0:
+    _, digits, exponent = scalar.as_tuple()
+    # Trailing zeros of the coefficient are not decimal places of the value:
+    # Decimal("1." + "0" * 20001) is exactly 1. The scan is linear in the digits.
+    trailing = len(digits) - len(bytes(digits).rstrip(b"\0"))
+    places = -(exponent + trailing)
+    if places > _DECIMAL_PLACES_LIMIT:
+        raise ValueError(
+            f"{name} must have at most {_DECIMAL_PLACES_LIMIT} decimal places, "
+            f"got a Decimal with {places}")
+    if exponent > _DECIMAL_PLACES_LIMIT:
         raise ValueError(f"{name} must fit in a float, got {_describe(value)}")
-    # Cut the value at the 10**-LIMIT place; if anything was cut, add one unit
-    # of the next place so the stand-in stays strictly inside the same cell.
-    shift = -exponent - _DECIMAL_EXPONENT_LIMIT
-    if len(digits) <= shift:
-        kept, inexact = 0, True
-    else:
-        # int() of a Decimal is exact and has no string-length limit.
-        kept, rest = divmod(int(Decimal((0, digits, 0))), 10**shift)
-        inexact = rest != 0
-    result = Fraction(kept, 10**_DECIMAL_EXPONENT_LIMIT)
-    if inexact:
-        result += Fraction(1, 10 ** (_DECIMAL_EXPONENT_LIMIT + 1))
-    return -result if sign else result
+    return Fraction(scalar)
 
 
 def exact(name: str, value: object) -> Fraction:
@@ -82,15 +77,12 @@ def exact(name: str, value: object) -> Fraction:
     nearly equal operands on this value, then round the result once.
 
     Accepted domain: int, float, Fraction, Decimal, NumPy integer and float
-    scalars and their 0-d arrays; NaN and infinities raise ValueError, other
-    types TypeError. The value is exact for every input except a nonzero
-    Decimal whose exponent is outside +-20000, which would need an unbounded
-    integer. Above +20000 it raises ValueError (beyond every float range).
-    Below -20000 it returns a stand-in with the same sign that lies strictly
-    between the same two multiples of 10**-20000 as the value. Every int,
-    binary64 and NumPy float value (and every Decimal with exponent >= -20000)
-    is such a multiple, and so are all binary64 rounding points, so a sum
-    with such an operand compares and rounds to float exactly as the true sum.
+    scalars and their 0-d arrays. The result is always exact. Refused: NaN
+    and infinities (ValueError); a nonzero Decimal with more than 20000
+    decimal places once trailing zeros are dropped, or with an exponent above
+    +20000 (ValueError: its exact value would need an unbounded integer, and
+    no float needs it); booleans, NumPy booleans, None, strings, complex,
+    datetime and timedelta values and arrays that are not 0-d (TypeError).
     """
     scalar = _real_scalar(name, value)
     if isinstance(scalar, np.integer):

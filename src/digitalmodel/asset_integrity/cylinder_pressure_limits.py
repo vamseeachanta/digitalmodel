@@ -57,13 +57,10 @@ def _finite(name: str, value: float, *, positive: bool) -> float:
         number = real(name, value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f'{name} must be a finite number') from exc
-    if not math.isfinite(number):  # before exact(), which then only sees float-range values
+    # Nonfinite and zero checks come before exact(), which then only sees float-range values.
+    if not math.isfinite(number) or (positive and number == 0):
         raise ValueError(message)
-    try:
-        exact_value = exact(name, value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f'{name} must be a finite number') from exc
-    if exact_value < 0 or (positive and number == 0):
+    if exact(name, value) < 0:  # refuses a Decimal with more than 20000 decimal places
         raise ValueError(message)
     return number
 

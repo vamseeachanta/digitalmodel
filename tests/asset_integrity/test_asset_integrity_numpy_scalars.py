@@ -6,7 +6,7 @@ Each NumPy result is compared with the same call made with Python scalars.
 import math
 import subprocess
 import sys
-from decimal import Decimal
+from decimal import Decimal, Inexact, localcontext
 from fractions import Fraction
 
 import numpy as np
@@ -193,43 +193,86 @@ def test_cylinder_rejects_negative_inputs_that_round_to_minus_zero(bad):
 
 
 # Second reader r2, CHANGES 2. Fraction(Decimal) builds 10**|exponent|, so a
-# Decimal with a huge exponent hung here although main returned in under 2 s.
-# Run in a child process so that a regression fails on time instead of hanging.
+# Decimal with a huge exponent hung here. Since r3 such a Decimal (more than
+# 20000 decimal places) is refused at once. Run in a child process so that a
+# regression fails on the timeout instead of hanging the run.
 _HUGE_EXPONENT_CHILD = """
-import time
 from decimal import Decimal
 from digitalmodel.asset_integrity.cylinder_pressure_limits import CylinderPressureInputs
 from digitalmodel.asset_integrity.pressure_vessel_metal_loss import ShellInputs, evaluate_shell_loss
-start = time.perf_counter()
-result = evaluate_shell_loss(ShellInputs(2, 500, 12), Decimal("1e-999999999999999999"))
-print(result.remaining_thickness_mm, result.hoop_stress_mpa)
-for bad in ((1, 0.025, Decimal("1e999999999999999999"), 138e6, 1, 0, 0.4),
-            (1, 0.025, 2e6, 138e6, Decimal("1e-999999999999999999"), 0, 0.4)):
+for call, args in ((evaluate_shell_loss, (ShellInputs(2, 500, 12), Decimal("1e-999999999999999999"))),
+                   (CylinderPressureInputs, (1, 0.025, Decimal("1e999999999999999999"), 138e6, 1, 0, 0.4)),
+                   (CylinderPressureInputs, (1, 0.025, 2e6, 138e6, Decimal("1e-999999999999999999"), 0, 0.4)),
+                   (CylinderPressureInputs, (1, 0.025, 2e6, 138e6, 1, Decimal("1e-999999999999999999"), 0.4))):
     try:
-        CylinderPressureInputs(*bad)
+        call(*args)
     except ValueError as exc:
         print("ValueError", exc)
-print("elapsed", time.perf_counter() - start)
 """
 
 
-def test_huge_exponent_decimals_return_quickly():
+def test_huge_exponent_decimals_are_refused_quickly():
     done = subprocess.run([sys.executable, "-c", _HUGE_EXPONENT_CHILD], capture_output=True,
                           text=True, timeout=60, check=True)
-    lines = done.stdout.splitlines()
-    # 12 mm wall less 1e-999999999999999999 mm rounds to 12.0; hoop 2 * 500 / 12.
-    assert lines[0] == f"12.0 {2 * 500 / 12!r}"
-    assert lines[1] == "ValueError pressure_pa must be finite and nonnegative"
-    assert lines[2] == "ValueError joint_efficiency_ratio must be finite and positive"
-    assert float(lines[3].split()[1]) < 2.0
+    assert done.stdout.splitlines() == [
+        "ValueError metal_loss_mm must have at most 20000 decimal places, "
+        "got a Decimal with 999999999999999999",
+        "ValueError pressure_pa must be finite and nonnegative",
+        "ValueError joint_efficiency_ratio must be finite and positive",
+        "ValueError supplemental_thickness_m must have at most 20000 decimal places, "
+        "got a Decimal with 999999999999999999",
+    ]
 
 
 def test_shell_loss_tiny_decimal_keeps_the_exact_rounding_at_a_tie():
     # 1 + 3 * 2**-53 is a binary64 tie between 1 + 2**-52 and 1 + 2**-51 (even).
-    # Less a positive 1e-25000 mm (past the 10**-20000 cut, so exact() uses its
-    # stand-in) it lies just below the tie and rounds down to 1 + 2**-52;
-    # dropping the tiny loss would round up to 1 + 2**-51.
+    # Less a positive 1e-20000 mm (the last decimal place exact() accepts) it
+    # lies just below the tie and rounds down to 1 + 2**-52; dropping the tiny
+    # loss, as float(1e-20000) = 0 does on main, rounds up to 1 + 2**-51.
     nominal = 1 + Fraction(3, 2**53)
-    result = evaluate_shell_loss(ShellInputs(2, 500, nominal), Decimal("1e-25000"))
+    result = evaluate_shell_loss(ShellInputs(2, 500, nominal), Decimal("1e-20000"))
     assert result.remaining_thickness_mm == 1 + 2**-52
     assert evaluate_shell_loss(ShellInputs(2, 500, nominal), 0).remaining_thickness_mm == 1 + 2**-51
+
+
+# Second reader r3, CHANGES 1. The r3 stand-in for a Decimal past 10**-20000
+# rounded these remaining walls wrongly; they are now refused. TIE = 1 + 3 * 2**-53.
+_TIE = 1 + Fraction(3, 2**53)
+
+
+def _dec_tie(*addends):
+    """Exact Decimal of TIE plus the addends (TIE has 53 decimal places; Inexact is trapped)."""
+    with localcontext() as ctx:
+        ctx.prec = 30_000
+        ctx.traps[Inexact] = True
+        return sum((Decimal(a) for a in addends), Decimal(_TIE.numerator) / Decimal(_TIE.denominator))
+
+
+@pytest.mark.parametrize(("nominal", "loss"), (
+    # A: exact remainder TIE + 2e-20001 rounds up to 1 + 2**-51; r3 gave 1 + 2**-52.
+    (_dec_tie("5e-20001"), Fraction(3, 10**20001)),
+    # B: exact remainder TIE - 2e-20001 rounds down to 1 + 2**-52; r3 and main gave 1 + 2**-51.
+    (_TIE + Fraction(3, 10**20001), Decimal("5e-20001")),
+    # C: exact remainder (2 + 3 * 2**-53 + 5e-20001) - (1 + 7e-20001) = TIE - 2e-20001.
+    (_dec_tie(1, "5e-20001"), Decimal("1." + "0" * 20_000 + "7")),
+), ids=["A", "B", "C"])
+def test_shell_loss_refuses_decimals_past_20000_places(nominal, loss):
+    with pytest.raises(ValueError, match="at most 20000 decimal places"):
+        evaluate_shell_loss(ShellInputs(2, 500, nominal), loss)
+
+
+def test_shell_loss_accepts_decimal_whose_extra_places_are_zeros():
+    # 12.000...0 with 20001 zeros is exactly 12; less 2 mm leaves 10 mm, hoop 2 * 500 / 10 = 100.
+    result = evaluate_shell_loss(ShellInputs(2, 500, Decimal("12." + "0" * 20001)), 2)
+    assert (result.remaining_thickness_mm, result.hoop_stress_mpa) == (10.0, 100.0)
+
+
+@pytest.mark.parametrize(("offset", "expected"), ((2, 1 + 2**-51), (-2, 1 + 2**-52)),
+                         ids=["A-above-tie", "B-below-tie"])
+def test_shell_loss_fractions_past_20000_places_round_once(offset, expected):
+    # The same remainders as A and B given as Fractions, which exact() keeps exactly:
+    # TIE + 2e-20001 rounds up to 1 + 2**-51, TIE - 2e-20001 rounds down to 1 + 2**-52.
+    nominal = _TIE + Fraction(5, 10**20001)
+    loss = Fraction(5 - offset, 10**20001)
+    result = evaluate_shell_loss(ShellInputs(2, 500, nominal), loss)
+    assert result.remaining_thickness_mm == expected
