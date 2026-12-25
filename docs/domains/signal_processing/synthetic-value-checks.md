@@ -20,7 +20,7 @@ fatigue designs.
 |---|---|---|
 | 0 | 2026-10-22 | Added synthetic hand calculations and executable checks to expose numerical and interface gaps. |
 | 1 | 2026-10-26 | Documented the inverse FFT plan and attribute-retention limit alongside its analytic checks. |
-| 2 | 2026-12-23 | Issue 6002: the Nyquist bin became a visible row, scaled by `1/N` and not doubled (DC was already `1/N` on main, #6115); filtering now sets `psd` to 0 in rejected rows; `find_peaks` can report bin `N/2 - 1`; a NaN, infinite or negative FFT sample rate raises `ValueError`; FFT PSD is power divided by the sample rate; older frames with the coefficient in attributes have the row restored before filtering or inversion, and their DC magnitude and power recomputed from `abs(X[0])` scaled by `1/N`. |
+| 2 | 2026-12-23 | Issue 6002: the Nyquist bin became a visible row, scaled by `1/N` and not doubled (DC was already `1/N` on main, #6115); filtering now sets `psd` to 0 in rejected rows; `find_peaks` can report bin `N/2 - 1`; a NaN, infinite or negative FFT sample rate raises `ValueError` and a boolean, complex, text, date or timedelta rate `TypeError`; FFT PSD is power divided by the sample rate; older frames with the coefficient in attributes have the row restored before filtering or inversion, and, when the frame has an `fft_complex` column, the magnitude and power of its row at frequency 0 (found by label, so row order does not matter) recomputed from `abs(X[0])` scaled by `1/N`; an older odd-length FFT PSD frame keeps `psd` as stored. |
 
 ## Plan-lite: inverse FFT reconstruction
 

@@ -8,6 +8,9 @@ because it has no negative-frequency twin (MathWorks ``fft`` documentation,
 ``P1 = P2(1:L/2+1)``).
 """
 
+from decimal import Decimal
+from fractions import Fraction
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -367,14 +370,14 @@ def test_fft_refuses_non_positive_or_non_finite_rate(fs):
     """Round 5: a NaN rate gave NaN labels and psd, and a -4 Hz rate gave a
     negative psd [-1, -0.5, -1] for [3, 0, 1, 0]. Both must raise."""
     a = SpectralAnalyzer()
-    with pytest.raises(ValueError, match="positive and finite"):
+    with pytest.raises(ValueError, match="sampling_rate must be finite"):
         a.compute_psd([3, 0, 1, 0], fs, method="fft", detrend="none")
 
 
 def test_fft_refuses_nan_stored_rate():
     """adapters.py sets 1 / time_step; a NaN time_step gives a NaN rate."""
     a = SpectralAnalyzer(sampling_rate=1.0 / float("nan"), method="fft")
-    with pytest.raises(ValueError, match="positive and finite"):
+    with pytest.raises(ValueError, match="sampling_rate must be finite"):
         a.compute_spectrum([3, 0, 1, 0, 2], detrend="none")
 
 
@@ -385,3 +388,58 @@ def test_fft_positive_rate_still_works(fs):
         [3, 0, 1, 0], fs, method="fft", detrend="none")
     np.testing.assert_allclose(s["psd"], [1.0, 0.5, 1.0])
     np.testing.assert_allclose(s["frequency"], [0.0, 1.0, 2.0])
+
+
+@pytest.mark.parametrize("stored_dc_power", [4.0, 8.0])
+def test_resorted_legacy_frame_scales_dc_row_by_frequency(stored_dc_power):
+    """Round 6: [3, 0, 1, 0] at 4 Hz, older frame re-sorted by power.
+
+    Sorting puts the 1 Hz row first. X[1] = 2 gives magnitude 2*2/4 = 1,
+    power 2*2**2/4 = 2 and psd 2/4 = 0.5; DC X[0] = 4 gives 4/4 = 1,
+    4**2/4 = 4 and psd 1. Taking row 0 as DC gave 0.5 / 1.0 / 0.25 at 1 Hz.
+    """
+    legacy = _legacy_dc_frame(stored_dc_power).sort_values("power")
+    assert legacy["frequency"].iloc[0] == 1.0
+    kept = SpectralAnalyzer(sampling_rate=4).filter_spectrum(
+        legacy, "lowpass", high_freq=2
+    )
+    one = kept[kept["frequency"] == 1.0].iloc[0]
+    assert (one["magnitude"], one["power"], one["psd"]) == (1.0, 2.0, 0.5)
+    dc = kept[kept["frequency"] == 0.0].iloc[0]
+    assert (dc["magnitude"], dc["power"], dc["psd"]) == (1.0, 4.0, 1.0)
+    assert kept["psd"].sum() * 1.0 == 2.5  # mean square 10/4
+
+
+@pytest.mark.parametrize(
+    "fs",
+    [True, np.bool_(True), 4 + 0j, "4", np.timedelta64(4, "s"),
+     np.datetime64("NaT")],
+)
+def test_fft_refuses_non_real_rate(fs):
+    """Booleans, complex, text, timedeltas and dates are not a rate."""
+    with pytest.raises(TypeError, match="sampling_rate must be a real scalar"):
+        SpectralAnalyzer().compute_psd(
+            [3, 0, 1, 0], fs, method="fft", detrend="none")
+
+
+@pytest.mark.parametrize("fs", [Fraction(4), Decimal(4), np.float32(4)])
+def test_fft_accepts_other_real_rate_types(fs):
+    """Fraction was accepted on main; psd [4, 2, 4] / 4 = [1, 0.5, 1]."""
+    s = SpectralAnalyzer().compute_psd(
+        [3, 0, 1, 0], fs, method="fft", detrend="none")
+    np.testing.assert_allclose(s["psd"], [1.0, 0.5, 1.0])
+
+
+def test_refused_rate_restores_analyzer_method():
+    """A refused -4 Hz rate on a welch analyzer leaves the method as welch."""
+    a = SpectralAnalyzer(method="welch")
+    with pytest.raises(ValueError):
+        a.compute_psd([3, 0, 1, 0], -4, method="fft", detrend="none")
+    assert a.method == "welch"
+
+
+def test_legacy_frame_without_frequency_column_still_inverts():
+    """With no labels no row is DC; the inverse of X = [4, 2, 4, 2] is [3, 0, 1, 0]."""
+    legacy = _legacy_dc_frame(8.0).drop(columns="frequency")
+    signal = SpectralAnalyzer(sampling_rate=4).inverse_transform(legacy)
+    np.testing.assert_allclose(signal, [3, 0, 1, 0], rtol=0, atol=1e-15)

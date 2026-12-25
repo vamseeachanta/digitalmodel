@@ -12,6 +12,8 @@ from typing import Union, Tuple, Optional, Dict, Any
 import logging
 import warnings
 
+from digitalmodel.common import validate as _validate
+
 logger = logging.getLogger(__name__)
 
 
@@ -24,8 +26,9 @@ def _restore_legacy_nyquist_row(spectrum: pd.DataFrame) -> pd.DataFrame:
     An older FFT 'psd' column held power; it becomes power / fs, the density
     per Hz, with fs = 2 * nyquist_frequency. Older frames may have doubled
     DC (scaled it by 2/N), so when 'fft_complex' is present the DC magnitude
-    and power are recomputed as |X[0]|/N and |X[0]|**2/N, which is right for
-    either stored convention. Any other frame is returned as an unchanged copy.
+    and power of the row at frequency 0 are recomputed as |X[0]|/N and
+    |X[0]|**2/N, which is right for either stored convention and for rows in
+    any order. Any other frame is returned as an unchanged copy.
     """
     restored = spectrum.copy()
     attrs = spectrum.attrs
@@ -52,12 +55,16 @@ def _restore_legacy_nyquist_row(spectrum: pd.DataFrame) -> pd.DataFrame:
         else:
             row[column] = np.nan
     restored = pd.concat([restored, pd.DataFrame([row])], ignore_index=True)
-    if 'fft_complex' in restored.columns and len(spectrum) > 0:
-        dc = abs(complex(restored['fft_complex'].iloc[0]))
-        if 'magnitude' in restored.columns:
-            restored.loc[0, 'magnitude'] = dc / n
-        if 'power' in restored.columns:
-            restored.loc[0, 'power'] = dc ** 2 / n
+    if 'fft_complex' in restored.columns and 'frequency' in restored.columns:
+        # Pick the DC row by its frequency, not its position: a stored frame
+        # may have been re-sorted, and row 0 is then an interior bin. A NaN
+        # or missing label marks no row as DC, so stored values are kept.
+        for label in restored.index[restored['frequency'] == 0]:
+            dc = abs(complex(restored.at[label, 'fft_complex']))
+            if 'magnitude' in restored.columns:
+                restored.loc[label, 'magnitude'] = dc / n
+            if 'power' in restored.columns:
+                restored.loc[label, 'power'] = dc ** 2 / n
     if 'psd' in restored.columns and 'power' in restored.columns:
         # Older FFT PSD frames copied power into 'psd'. The density per Hz is
         # power / fs (see compute_psd), with fs = 2 * nyquist_frequency.
@@ -104,8 +111,10 @@ class SpectralAnalyzer:
             Input signal
         sampling_rate : float, optional
             Sampling rate in Hz (uses self.sampling_rate if not provided).
-            The FFT method accepts a positive finite rate (any real or
-            NumPy integer type) and raises ValueError for NaN, inf or <= 0.
+            The FFT method accepts a positive finite real scalar (Python or
+            NumPy int or float, Fraction, Decimal); it raises ValueError for
+            NaN, inf or <= 0 and TypeError for bool, complex, text, dates
+            and timedeltas.
         **kwargs
             Additional parameters for specific methods
             
@@ -162,9 +171,7 @@ class SpectralAnalyzer:
         
         # A NaN, infinite, zero or negative rate would label every bin NaN or
         # negative and give a NaN or negative density, so refuse it here.
-        if not np.isfinite(fs) or fs <= 0:
-            raise ValueError(
-                f"Sampling rate must be positive and finite, got {fs}")
+        fs = _validate.positive("sampling_rate", fs)
 
         # Compute FFT
         n = len(signal)
@@ -558,11 +565,11 @@ class SpectralAnalyzer:
         # Set method for PSD
         self.method = method
         
-        # Compute spectrum
-        psd = self.compute_spectrum(signal, sampling_rate, **kwargs)
-        
-        # Restore original method
-        self.method = original_method
+        # Compute spectrum; restore the method even when the input is refused
+        try:
+            psd = self.compute_spectrum(signal, sampling_rate, **kwargs)
+        finally:
+            self.method = original_method
         
         # Ensure it's labeled as PSD. Welch and periodogram already return a
         # density. FFT power is |X|^2 * w / N with sum(power) / N equal to the
@@ -570,7 +577,8 @@ class SpectralAnalyzer:
         # sum(power / fs) * (fs / N) = sum(power) / N.
         if 'power' in psd.columns:
             if method == 'fft':
-                fs = sampling_rate or self.sampling_rate
+                fs = _validate.positive(
+                    "sampling_rate", sampling_rate or self.sampling_rate)
                 psd['psd'] = psd['power'] / fs
             else:
                 psd['psd'] = psd['power']
