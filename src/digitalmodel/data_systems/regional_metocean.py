@@ -33,10 +33,11 @@ statistics attached. ``python -m digitalmodel.data_systems.regional_metocean
 --check`` recomputes the wind statistics and fails when ``data.json`` differs.
 
 Western Australia buoy scatters (#7313): the regions
-``sw_australia_rottnest_island_02`` and ``nw_australia_exmouth`` hold no
-extremes, wind or current. Each references one WA Department of Transport
-Hs-Tp scatter of ``data/wave_scatter`` (Rottnest Island 02, 2005-2010, 48 m;
-Exmouth, 2006-2009, 54 m), so :func:`operational_cases` gives one sea-state
+``sw_australia_rottnest_island_02``, ``nw_australia_exmouth`` and
+``sw_australia_cape_naturaliste_02`` hold no extremes, wind or current. Each
+references one WA Department of Transport Hs-Tp scatter of
+``data/wave_scatter`` (Rottnest Island 02, 2005-2010, 48 m; Exmouth,
+2006-2009, 54 m; Cape Naturaliste 02, 2011-2020, 50 m), so :func:`operational_cases` gives one sea-state
 case per scatter bin with the wind ``not established``.
 
 North West Australia (#7311): the region ``nw_australia_pilbara_pil200`` holds

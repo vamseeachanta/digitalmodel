@@ -129,6 +129,71 @@ functions:
     output: [peak_load_kn, interface_load_kn, preload_equilibrium_depth_m, punch_through_flag]
     expected: [46460.502562083355, 41651.82432727273, 0.4505504427557218, false]
     source: Hossain et al. (2019) Site 3 inputs and preload (data/spudcan_penetration, row hossain-2019-site-3); independent 60-digit evaluation in tests/geotechnical/test_spudcan.py gives 46460.50289356 kN, 41651.82432727 kN and 0.45055044 m (agreement within the 1e-8 root tolerance, 3e-8 relative); Hossain 2019 section 4.1(c) reports a Hu prediction of 46.6 MN
+  - path: digitalmodel.geotechnical.spudcan_clay_crust.stiff_over_soft_clay_screen
+    issue: 7713
+    tool: spudcan_clay_crust_punch_through
+    standard: no design code; cylindrical punching of the open weak-layer paper (2015) equation 6 with 4 alpha = 3, https://jack-up.citystgeorges.ac.uk/wp-content/uploads/2025/09/Jackup-2015-19.pdf; ISO 19905-1:2016 and SNAME T&RB 5-5A methods not established
+    parameters: [diameter_m, crust_thickness_m, su_crust_kpa, su_soft_kpa, soft_bottom_m, crust_weight_kn_m3, soft_weight_kn_m3, preload_kn, crust_cone_factor, depths_m, soft_gradient_kpa_m]
+    units:
+      diameter_m: m
+      crust_thickness_m: m
+      su_crust_kpa: kPa, measured crust undrained strength
+      su_soft_kpa: kPa, soft clay undrained strength
+      soft_bottom_m: m, bottom of the investigated soft clay
+      crust_weight_kn_m3: kN/m3
+      soft_weight_kn_m3: kN/m3
+      preload_kn: kN
+      crust_cone_factor: dimensionless multiplier on crust strength, default off
+      depths_m: m, bearing-plane depths below mudline
+      soft_gradient_kpa_m: kPa/m, soft clay strength increase below the crust; default zero, and with a gradient the uniform-clay factor is not established
+      output: peak_load_kn kN; interface_load_kn kN; preload_to_peak_ratio; punch_through_flag bool
+    limits:
+      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); crust not stronger than the soft clay; soft_bottom_m above the crust base; depths_m below soft_bottom_m
+      server_only: none proposed
+    known_limits: static, vertical, full-area screen; constant crust strength, soft clay constant or linear in depth; no safety factor; a False flag is not an installation acceptance criterion
+    inputs:
+      diameter_m: 12.0
+      crust_thickness_m: 3.0
+      su_crust_kpa: 80.0
+      su_soft_kpa: 15.0
+      soft_bottom_m: 24.0
+      crust_weight_kn_m3: 7.0
+      soft_weight_kn_m3: 6.0
+      preload_kn: 30000.0
+    output: [peak_load_kn, interface_load_kn, preload_to_peak_ratio, punch_through_flag]
+    expected: [17049.42333103181, 12638.627245391737, 1.759590305051358, true]
+    source: hand, governing 6.05 factor; peak (6.05 x 15 + 3 x 80 x 3 / 12) kPa x pi / 4 x 12^2 m2; interface (6.05 x 15 + 7 x 3) kPa x the same area; inputs assumed, not a published case
+  - path: digitalmodel.process_piping.floater_screen.line_pressure_drop
+    issue: 7720
+    tool: line_pressure_drop
+    standard: no design code; Darcy-Weisbach with Colebrook-White friction factor, Swamee and Jain (1976) doi:10.1061/JYCEAJ.0004542 as a check; K-factor table and velocity limits by service not established (inputs)
+    parameters: [flow_m3_h, inner_diameter_m, length_m, roughness_m, density_kg_m3, kinematic_viscosity_m2_s, minor_loss_k, elevation_change_m, velocity_limit_m_s]
+    units:
+      flow_m3_h: m3/h
+      inner_diameter_m: m
+      length_m: m
+      roughness_m: m, absolute wall roughness
+      density_kg_m3: kg/m3
+      kinematic_viscosity_m2_s: m2/s
+      minor_loss_k: dimensionless sum of fitting K values
+      elevation_change_m: m, outlet above inlet
+      velocity_limit_m_s: m/s, user basis
+      output: velocity_m_s m/s; friction_factor; head_loss_m m; pressure_drop_kpa kPa
+    limits:
+      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); zero or negative flow, diameter, length, density or viscosity; negative roughness or K
+      server_only: none proposed
+    known_limits: steady incompressible single-phase flow; transitional flow uses the turbulent correlation with a warning; no K-factor table held
+    inputs:
+      flow_m3_h: 500.0
+      inner_diameter_m: 0.25
+      length_m: 120.0
+      roughness_m: 4.5e-05
+      density_kg_m3: 1025.0
+      kinematic_viscosity_m2_s: 1.19e-06
+      minor_loss_k: 6.0
+    output: [velocity_m_s, friction_factor, head_loss_m, pressure_drop_kpa]
+    expected: [2.8294212105225838, 0.015015645233222288, 5.390952151633004, 54.1888604407571]
+    source: hand; V = Q / (pi D^2 / 4); f by fixed-point iteration of the Colebrook-White equation written independently (100 iterations); h = (f L / D + K) V^2 / (2 g); dp = rho g h; inputs assumed, not a published case
   - path: digitalmodel.geotechnical.pipe_embedment.static_embedment
     issue: 7322
     tool: pipe_static_embedment
@@ -189,3 +254,53 @@ functions:
     output: [penetration_m, lay_factor, static_penetration_m]
     expected: [0.12239491216271647, 1.4164778596365537, 0.05673272689978148]
     source: generic illustrative inputs (no site); groundhog 0.15.0 lay_touchdown_factor and embedment_undrained_method2 with scipy brentq (xtol 1e-15) give 0.12239491216278317 m and k_lay 1.416477859636958 (agreement 6e-13 relative), a second implementation of the same equations, not an independent validation
+  - path: digitalmodel.process_piping.floater_screen.fire_water_demand
+    issue: 7720
+    tool: fire_water_demand
+    standard: no design code held; deluge and hydrant rates are caller inputs with a cited basis (standard, edition, clause); ring-main split by equal Darcy-Weisbach head loss; pump redundancy through foam_system.pump_redundancy with caller-supplied criteria
+    parameters: [deluge_zones, rate_basis, hydrant_count, hydrant_flow_m3_h, hydrant_basis, ring_main, remote_pressure_required_kpa, pump_systems, redundancy]
+    units:
+      deluge_zones: list of {name, area_m2 m2, application_rate_lpm_m2 L/min/m2}
+      rate_basis: "{standard, edition, clause} of the application rates"
+      hydrant_count: count
+      hydrant_flow_m3_h: m3/h per hydrant
+      hydrant_basis: "{standard, edition, clause} of the hydrant flow"
+      ring_main: "{inner_diameter_m m, roughness_m m, density_kg_m3 kg/m3, kinematic_viscosity_m2_s m2/s, path_a_length_m m, path_b_length_m m, minor_loss_k_a, minor_loss_k_b, elevation_change_m m}"
+      remote_pressure_required_kpa: kPa gauge at the remote node, user basis
+      pump_systems: list of {name, flow_m3_h m3/h, head_m m, common_mode}
+      redundancy: "{required_independent_systems, capacity_fraction, standard, edition, clause}"
+      output: demand_m3_h m3/h; path_a_flow_m3_h m3/h; head_loss_m m; pump_discharge_pressure_kpa kPa
+    limits:
+      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); zero or negative area, rate or path length; a rate or hydrant flow without a basis naming standard, edition and clause; a pump check without the ring main and remote pressure
+      server_only: none proposed
+    known_limits: one design fire area; ring main with one supply node and one remote offtake, both paths open; no rate table held; hose streams beyond the hydrant allowance not established
+    inputs:
+      deluge_zones: [{name: deck, area_m2: 400.0, application_rate_lpm_m2: 10.0}]
+      rate_basis: {standard: user basis, edition: project, clause: rate table}
+      ring_main: {inner_diameter_m: 0.3, roughness_m: 4.5e-05, density_kg_m3: 1025.0, kinematic_viscosity_m2_s: 1.19e-06, path_a_length_m: 120.0, path_b_length_m: 360.0, elevation_change_m: 15.0}
+      remote_pressure_required_kpa: 700.0
+    output: [demand_m3_h, path_a_flow_m3_h, head_loss_m, pump_discharge_pressure_kpa]
+    expected: [240.0, 155.0131674331376, 0.13209946367054376, 852.1050832855399]
+    source: "hand: demand = 400 m2 x 10 L/min/m2 = 240 m3/h; split and loss pinned from the module, with equal head loss on both paths checked through line_pressure_drop in tests/process_piping/test_floater_fire_water_7720.py; p = 700 + rho g (h + 15) / 1000; inputs assumed, not a published case"
+  - path: digitalmodel.process_piping.floater_screen.ballast_list_trim
+    issue: 7720
+    tool: ballast_list_trim
+    standard: no design code; small-weight method (sinkage w / TPM, trim w (x - LCF) / MCT 1 m, tan(list) = TCG / GM with free-surface correction rho i / displacement), as naval_architecture.stability (EN400 3.4, 4.8.5)
+    parameters: [hydrostatics, tanks, fill_fractions, hydrostatic_table]
+    units:
+      hydrostatics: "{displacement_t t, kg_m m, tcg_m m (+ starboard), km_t_m m, lcf_m m from the aft perpendicular, mct_t_m_per_m t m/m, tonnes_per_m_immersion t/m, lbp_m m}, tank set empty"
+      tanks: list of {name, capacity_m3 m3, density_t_m3 t/m3, x_m m, y_m m, z_m m, free_surface_inertia_m4 m4 (optional), free_surface_inertia_long_m4 m4 (optional)}
+      fill_fractions: list of fractions in [0, 1]
+      hydrostatic_table: optional list of {displacement_t t (strictly increasing), draft_m m, km_t_m m, lcf_m m, mct_t_m_per_m t m/m}
+      output: list_deg deg (+ starboard); trim_change_m m (+ by the stern); draft_change_fwd_m m; gm_t_m m
+    limits:
+      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); a missing hydrostatic key or tank field; an empty tank list; a fill fraction outside [0, 1]; lcf_m outside [0, lbp_m]
+      server_only: none proposed
+    known_limits: estimate; KM_T, LCF, MCT and TPM held at the reference draft unless hydrostatic_table is given (then linear interpolation at the final displacement, MCT on the table's KG basis, ValueError outside the table); tank centroids fixed; longitudinal free surface reduces MCT only for tanks given free_surface_inertia_long_m4; list not established when GM <= 0; trim not established when the reduced MCT is not positive
+    inputs:
+      hydrostatics: {displacement_t: 10250.0, kg_m: 6.0, tcg_m: 0.0, km_t_m: 9.166666666666668, lcf_m: 50.0, mct_t_m_per_m: 16724.583333333332, tonnes_per_m_immersion: 2050.0, lbp_m: 100.0}
+      tanks: [{name: fwd stbd, capacity_m3: 200.0, density_t_m3: 1.025, x_m: 80.0, y_m: 5.0, z_m: 2.0}]
+      fill_fractions: [1.0]
+    output: [list_deg, trim_change_m, draft_change_fwd_m, gm_t_m]
+    expected: [1.730463961529385, -0.36772216547497444, 0.2838610827374872, 3.245098039215687]
+    source: "hand, box barge 100 x 20 x 5 m at rho 1.025 t/m3 (KM = T/2 + B^2/(12T), MCT = D (T/2 + L^2/(12T) - KG) / L); w = 205 t at 30 m forward of LCF and 5 m to starboard; trim = -w 30 / MCT; tan(list) = (w 5 / D1) / (KM - KG1); a wall-sided box with KM at the new draft gives 1.773 deg (-2.4 % spread) in tests/process_piping/test_floater_list_trim_7720.py; inputs assumed, not a published case"

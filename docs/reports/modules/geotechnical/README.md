@@ -2,19 +2,36 @@
 
 The [module report](index.html) reviews `pile_capacity`, `piles` and
 `pile_resistance`, the CPT file readers `gef_cpt` and `ags4_cpt`, and the
-CPT corrections of `cpt`, in
+CPT corrections and stress normalisation of `cpt`, in
 `src/digitalmodel/geotechnical`. It works a single-layer and a three-layer clay pile, a clay over
 sand profile and the rigid-pile resistance components by hand, checks the
 readers' unit conversion on synthetic soundings, and sweeps Su/sigma_v' in
-clay and sigma_v' in dense sand. It records ten fixed defects (a negative
+clay and sigma_v' in dense sand. It records fourteen fixed defects (a negative
 diameter and a negative layer thickness were accepted; `tip_resistance`
 accepted a negative diameter or bearing and a NaN shaft friction;
 `pile_resistance` raised OverflowError for a huge integer and AttributeError
 for plain tuples, and returned inf for overflowing inputs; the CPT readers
 accepted a boolean cell and a boolean area ratio, raised TypeError for a text
 cell and OverflowError for a huge integer; an infinite u2 gave a wrong
-message) and eleven open findings. The other geotechnical modules, and the
-`cpt` functions beyond `correct_cpt`, are not worked yet.
+message; `sand_state` evaluated Dr for a NaN Ic; `pile_drivability` read a
+boolean as 1 and raised OverflowError or TypeError for a huge integer or text;
+`reese_sand_coefficients` read a boolean as a number) and twelve open findings.
+Revision G works `undrained_strength` and `sand_state`. Revision H works the
+drainage screen and `to_database_rows`. Revision `I` works `pile_drivability`
+(discretisation, free rod, impact momentum and energy ledger) and fixes F23
+(a boolean was read as 1) and F24 (OverflowError and TypeError instead of
+ValueError). Revision J works `pipeline_scour` against the published example
+(F 0.797, Se 0.143 m against the printed 0.80 and 0.14 m) and records F25, the
+steps of the source fit at m = 0.4 and 0.7. Revision K works the Reese sand
+coefficients, the equivalent depths and the post-scour stress of
+`monopile_scour_lateral` (far-field limit at 200 m) and fixes F26. Revision L
+works the `scour.py` sediment-motion and pipeline screens by hand and fixes F27.
+Revision M works the HEC-18 pier scour screen by hand and fixes F28.
+Revision N works the legacy monopile scour and rock armour screens by hand and
+fixes F29. Revision O works the soft-clay p-y backbone of `py_curves` by hand
+and fixes F30. Revision P works its t-z and Q-z backbones by hand and fixes
+F31 to F33.
+The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
 

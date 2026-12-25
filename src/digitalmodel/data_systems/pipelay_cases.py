@@ -8,7 +8,8 @@ converted from the OrcaFlex SI unit system (m, te, kN) to m, kg and N. See the
 catalogue's ``sources.yml``.
 
 ``load_pipelay_installation`` validates the files and joins each row to its
-citation. ``base_case_spec`` writes one row as a solver-neutral case spec with
+citation. Each row's ``support_types`` holds the source support geometry (U, V
+or flat); the loader checks that a support path names only those types. ``base_case_spec`` writes one row as a solver-neutral case spec with
 the eight sections of ``digitalmodel.parametrics.case_spec.CASE_SPEC_SCHEMA``.
 ``line_type`` gives the pipe with closed-form steel section properties:
 
@@ -30,11 +31,14 @@ A row's ``contents_method`` is ``uniform`` (a stated contents density) or
 Not covered (see #7300): tensioner capacity, ramp angle, stinger radius of
 the explicit-geometry stinger (E01 variant, 13 explicit supports), of
 the frame-built stinger (E03, supports on frame lines) and of the articulated
-stinger (E04, roller boxes with explicit supports), steel grade, J-lay and reel-lay rows, and a
-writer to the OrcaFlex modular generator's S-lay schema
-(``solvers/orcaflex/modular_generator/schema/equipment.py`` ``Stinger`` and
-``Tensioner``), which needs the stinger roller layout the catalogue does not
-hold.
+stinger (E04, roller boxes with explicit supports), steel grade, J-lay and reel-lay rows, and the rest of an OrcaFlex
+modular-generator S-lay spec (vessel; the pipeline grade and coating are caller assumptions).
+``slay_stinger`` and ``slay_tensioner`` write the generator's ``Stinger`` and
+``Tensioner`` blocks (``solvers/orcaflex/modular_generator/schema/equipment.py``)
+where the catalogue holds them: the E01 simple-geometry support path and the
+E02 and E03 set tensions. ``slay_pipeline`` writes the ``Pipeline`` block
+(``schema/pipeline.py``) from a row's pipe and line sections, with the grade and
+corrosion coating supplied by the caller.
 """
 
 from __future__ import annotations
@@ -123,10 +127,39 @@ def load_pipelay_installation(
         stinger = row["stinger"]
         if (stinger["radius_m"] is None) != (stinger["curved_length_m"] is None):
             raise CatalogueValidationError("stinger radius and curved length are given together")
+        names = [support["name"] for support in row["support_types"]]
+        if len(names) != len(set(names)):
+            raise CatalogueValidationError("support type names must be unique within a row")
+        if "support_path" in row:
+            _check_support_path(row["support_path"], stinger)
+            if {s["support_type"] for s in row["support_path"]["supports"]} - set(names):
+                raise CatalogueValidationError("support path names a support type the row lacks")
+        _check_line_sections(row["line_sections"], row["line_length_m"])
         result.append({**row, "contents_method": method, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     return result
+
+
+def _check_line_sections(sections: list[dict[str, Any]], line_length: float) -> None:
+    for section in sections:
+        if (section["target_segment_length_m"] is None) == (section["number_of_segments"] is None):
+            raise CatalogueValidationError(
+                "each line section gives a target segment length or a segment count")
+    if not math.isclose(sum(s["length_m"] for s in sections), line_length,
+                        rel_tol=1e-12, abs_tol=1e-9):
+        raise CatalogueValidationError("line sections must sum to the line length")
+
+
+def _check_support_path(path: dict[str, Any], stinger: dict[str, Any]) -> None:
+    if stinger["radius_m"] is None or stinger["straight_length_m"] is None:
+        raise CatalogueValidationError("a support path needs the stinger lengths and radius")
+    total = stinger["straight_length_m"] + stinger["curved_length_m"]
+    arcs = [support["arc_length_m"] for support in path["supports"]]
+    if arcs != sorted(set(arcs)):
+        raise CatalogueValidationError("support arclengths must increase")
+    if arcs[-1] > total:
+        raise CatalogueValidationError("support arclength beyond the support path length")
 
 
 def pipelay_row(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
@@ -236,3 +269,195 @@ def expand_matrix(
                       "are study axes chosen by the caller, not cited values"),
     }
     return full_factorial(base, axes)
+
+
+def _check_writable(value: float, what: str) -> float:
+    if not math.isfinite(value):
+        raise ValueError(f"{what} must be finite")
+    return float(value)
+
+
+def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+    """Modular-generator ``equipment.stinger`` block of a row's vessel support path.
+
+    The source path runs aft from its origin (orientation ``[180, 0, 0]``): a
+    straight section of length ``L`` and then one curved section of radius
+    ``R``. The generator's stinger curves from its own origin and lays a level
+    firing line of ``firing_line_length`` ahead of it, so the block sets the
+    origin ``L`` aft of the source origin (``x0 - L``), ``firing_line_length = L``
+    and one section of the curved length bent with ``R``. A support at source
+    arclength ``s >= L`` becomes a roller at ``s - L``. The generator places
+    firing-line supports itself, at ``firing_line_spacing`` from the curve start
+    forward, with the first roller's type and z offset: the block takes the
+    spacing from the source straight supports and refuses the row if a source
+    station would be lost or the straight supports differ in type or offset.
+    Stations the generator adds are listed in ``notes``.
+
+    Not carried: the support type's geometry (held in the row's
+    ``support_types``; the generator defines the named type with its default
+    flat properties), and the direction of the
+    z offset (the generator applies it vertically). Equivalence of the
+    generated model with the source model is not established by this block.
+
+    Raises:
+        ValueError: the row has no simple vessel support path, or the path
+            cannot be written without losing a source support.
+    """
+    row = pipelay_row(row_id, directory)
+    path = row.get("support_path")
+    if path is None:
+        raise ValueError(
+            f"row {row_id!r} has no simple vessel support path in the catalogue "
+            f"(stinger type {row['stinger_type']}); its stinger block is not established")
+    if path["origin_orientation_deg"] != [180.0, 0.0, 0.0]:
+        raise ValueError("support path orientation other than [180, 0, 0] is not written")
+    stinger = row["stinger"]
+    straight = _check_writable(stinger["straight_length_m"], "straight length")
+    radius = _check_writable(stinger["radius_m"], "stinger radius")
+    curved = _check_writable(stinger["curved_length_m"], "curved length")
+    supports = path["supports"]
+    on_straight = [s for s in supports if s["arc_length_m"] < straight]
+    on_curve = [s for s in supports if s["arc_length_m"] >= straight]
+    if not on_curve:
+        raise ValueError("no support on the curved section; the generator writes "
+                         "firing-line supports only with stinger rollers")
+    first = on_curve[0]
+    spacing = 5.0
+    notes = []
+    if on_straight:
+        stations = sorted({s["arc_length_m"] for s in on_straight} | {straight})
+        steps = {round(b - a, 9) for a, b in zip(stations, stations[1:])}
+        if len(steps) != 1:
+            raise ValueError("straight-section supports are not evenly spaced from the "
+                             "curve start; the generator cannot place them")
+        spacing = steps.pop()
+        if any((s["support_type"], s["z_offset_m"]) != (first["support_type"],
+                                                         first["z_offset_m"])
+               for s in on_straight):
+            raise ValueError("straight-section supports differ from the first roller in "
+                             "type or z offset; the generator uses the first roller's")
+    count = math.ceil(straight / spacing) if straight else 0
+    generated = {round(index * spacing, 9) for index in range(count)}
+    source = {round(s["arc_length_m"], 9) for s in on_straight}
+    if not source <= generated:
+        raise ValueError("a straight-section support would be lost by the generator")
+    for arc in sorted(generated - source):
+        notes.append(f"the generator adds a firing-line support at source arclength {arc:g} m "
+                     "that the source model does not hold")
+    origin = path["origin_position_m"]
+    block = {
+        "radius": radius,
+        "firing_line_length": straight,
+        "firing_line_spacing": spacing,
+        "sections": [{"length": curved, "bend_radius": radius}],
+        "rollers": [{"arc_length": s["arc_length_m"] - straight,
+                     "support_type": s["support_type"], "z_offset": s["z_offset_m"]}
+                    for s in on_curve],
+        "origin_position": [origin[0] - straight, origin[1], origin[2]],
+        "origin_orientation": [180, 0, 0],
+    }
+    notes.append("support type geometry is not carried: the generator defines "
+                 f"{first['support_type']!r} with its default flat properties; the "
+                 "source geometry is in the row's support_types")
+    notes.append("z offsets are applied vertically by the generator; the source "
+                 "offset direction is not checked here")
+    return {"stinger": block, "notes": notes, "source": _source(row)}
+
+
+def slay_tensioner(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+    """Modular-generator ``equipment.tensioner`` block of a row's set tension.
+
+    ``tension_value`` is the source winch set tension in kN (N / 1000). The
+    capacity is not established in any row, so ``capacity_kn`` is left out
+    and the generator reports the capacity check as ``NOT_EVALUATED``.
+
+    Raises:
+        ValueError: the row's source example fixes the pipe end on the vessel.
+    """
+    row = pipelay_row(row_id, directory)
+    tension = row["tensioner_set_tension_n"]
+    if tension is None:
+        raise ValueError(f"row {row_id!r}: tension not established; the source example "
+                         "fixes the pipe end on the vessel")
+    return {
+        "tensioner": {"tension_value": _check_writable(tension, "set tension") / 1000.0},
+        "notes": ["tension is the source winch set tension in its final stage, not a capacity",
+                  "tensioner capacity is not established; the capacity check is not evaluated"],
+        "source": _source(row),
+    }
+
+
+
+def slay_pipeline(
+    row_id: str,
+    *,
+    material: str | None = None,
+    corrosion_coating: dict[str, Any] | None = None,
+    directory: str | Path = DEFAULT_CATALOGUE,
+) -> dict[str, Any]:
+    """Modular-generator ``pipeline`` block of a row's pipe and line sections.
+
+    Dimensions are the row's OD and wall ``(OD - ID) / 2``; ``youngs_modulus``
+    is the row's E in kN/m^2 (Pa / 1000) and ``poissons_ratio`` the row's value.
+    Each source line section becomes a segment of the source line type with its
+    length and target segment length.
+
+    The catalogue holds neither a steel grade nor a coating: every source pipe
+    has coating thickness 0, and the generator schema needs a grade from its
+    material table and a corrosion coating thicker than 0. Both are therefore
+    caller assumptions, listed in ``notes``; a coated pipe is heavier and has a
+    larger hydrodynamic diameter than the source pipe, so the written block is
+    not the source model. The generator's line type also uses its own
+    hydrodynamic coefficients and a steel density of 7.85 te/m^3; the block is
+    refused if the row's steel density differs.
+
+    Raises:
+        ValueError: grade or coating not given, grade outside the generator's
+            material table, a section with a line type other than the pipe
+            (a tensioner slider) or given by segment count, or a steel density
+            the generator does not use.
+    """
+    from digitalmodel.solvers.orcaflex.modular_generator.builders.linetype_builder import (
+        MATERIAL_PROPERTIES,
+    )
+
+    row = pipelay_row(row_id, directory)
+    if material is None:
+        raise ValueError("pipe steel grade not established: the source example gives none; "
+                         "pass material as a caller assumption")
+    if corrosion_coating is None:
+        raise ValueError("corrosion coating not established: the source pipe has coating "
+                         "thickness 0 and the generator needs one; pass corrosion_coating")
+    if material.upper() not in MATERIAL_PROPERTIES:
+        raise ValueError(f"grade {material!r} is not in the generator material table "
+                         f"{sorted(MATERIAL_PROPERTIES)}")
+    pipe = row["pipe"]
+    generator_density = MATERIAL_PROPERTIES[material.upper()]["MaterialDensity"] * 1000.0
+    if not math.isclose(pipe["steel_density_kg_m3"], generator_density, rel_tol=1e-12):
+        raise ValueError("row steel density differs from the generator's 7.85 te/m^3")
+    pipe_types = {s["line_type"] for s in row["line_sections"]
+                  if s["target_segment_length_m"] is not None}
+    if len(pipe_types) != 1 or any(s["number_of_segments"] is not None
+                                   for s in row["line_sections"]):
+        raise ValueError(f"row {row_id!r} has a tensioner slider section (its own line type, "
+                         "one segment); the generator gives every segment the pipe's "
+                         "properties, so the block is not written")
+    od, bore = pipe["outer_diameter_m"], pipe["inner_diameter_m"]
+    block = {
+        "name": "Pipe",
+        "material": material.upper(),
+        "dimensions": {"outer_diameter": od, "wall_thickness": (od - bore) / 2.0},
+        "coatings": {"corrosion": dict(corrosion_coating), "weight": []},
+        "segments": [{"type": s["line_type"], "length": s["length_m"],
+                      "segment_length": s["target_segment_length_m"]}
+                     for s in row["line_sections"]],
+        "youngs_modulus": _check_writable(pipe["youngs_modulus_pa"], "Young's modulus") / 1000.0,
+        "poissons_ratio": pipe["poisson_ratio"],
+    }
+    notes = [
+        f"material {material.upper()} is a caller assumption; the source gives no grade",
+        f"corrosion coating {corrosion_coating} is a caller assumption; the source "
+        f"pipe has coating thickness {pipe['coating_thickness_m']:g} m",
+        "hydrodynamic coefficients are the generator's defaults, not the source line type's",
+    ]
+    return {"pipeline": block, "notes": notes, "source": _source(row)}
