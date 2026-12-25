@@ -23,6 +23,11 @@ against its closed form, and one more fixed defect (F24). Revision K adds
 the `economics_workflow` router summary, checked against the same closed
 forms, and two more fixed defects (F25, F26). Revision L adds an optional
 centre column to the semi-submersible, worked by hand (F14, centre column).
+Revision M adds the `qualification` gate, worked by hand, and four more
+fixed defects (F27 to F30). Revision N adds the `standardization` lever,
+worked by hand, and three more fixed defects (F31 to F33). Revision O adds
+the elastic catenary of `fowt_static_checks`, checked against an integration
+of the line equations, and one more fixed defect (F34).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

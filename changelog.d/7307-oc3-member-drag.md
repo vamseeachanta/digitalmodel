@@ -1,0 +1,1 @@
+- OC3-Hywind generator data: HydroDyn strip-theory members (joints, property sets, simple Cd 0.6 and Ca 0, members) with a PtfmVol0 volume check (part of #7307).

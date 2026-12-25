@@ -28,7 +28,7 @@ DATABASES = frozenset(
         "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness", "rigid_jumpers",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
-        "on_bottom_stability",
+        "on_bottom_stability", "scr_design_bases",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -168,6 +168,9 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             _check_flex_joint_section(row["flex_joint_section"], row)
         _check_flowline_section(row["flowline_section"], row)
         _check_straked_section(row["straked_section"], row)
+        _check_axial_drag(row["axial_drag"], row)
+    elif database == "scr_design_bases":
+        _check_scr_design_basis(row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -258,6 +261,20 @@ def _check_straked_section(section: dict[str, Any], row: dict[str, Any]) -> None
         raise CatalogueValidationError("straked section: Cdn differs from normal_drag for its line type")
 
 
+def _check_axial_drag(drag: dict[str, Any], row: dict[str, Any]) -> None:
+    """Cdz per line type: finite, the line types of normal_drag in order, straked Cdz as its section."""
+    cdz = drag["line_type_cdz"]
+    if not all(math.isfinite(item["cdz"]) for item in cdz):
+        raise CatalogueValidationError("axial drag: Cdz must be finite")
+    names = [item["line_type"] for item in cdz]
+    normal = [item["line_type"] for item in row.get("normal_drag", {}).get("line_type_cdn", [])]
+    if normal and names != normal:
+        raise CatalogueValidationError("axial drag: line types differ from normal_drag (names and order)")
+    straked = row["straked_section"]
+    if dict(zip(names, (item["cdz"] for item in cdz))).get(straked["line_type"], straked["cdz"]) != straked["cdz"]:
+        raise CatalogueValidationError("axial drag: Cdz differs from the straked section for its line type")
+
+
 def _check_normal_drag(drag: dict[str, Any]) -> None:
     """Reynolds-number Cdn table: equal lengths, Re increasing; line types name it or a constant."""
     table = drag["reynolds_table"]
@@ -345,6 +362,45 @@ def _jumper_template(row: dict[str, Any]) -> None:
         raise CatalogueValidationError("vertex template and parameter list disagree")
     if any(axis for axis in row["vertices"][0]):
         raise CatalogueValidationError("the first vertex is the first hub, at the origin")
+
+
+# Exact unit definitions: 1 in = 0.0254 m and 1 ft = 0.3048 m (NIST SP 811,
+# 2008 edition, Appendix B.9, "Length").
+INCH_M = 0.0254
+FOOT_M = 0.3048
+# The design-basis report prints SI values rounded beside its imperial primary
+# values (4,000 ft as 1,220 m; 24 inch as 609 mm). 0.5 % bounds that printed
+# rounding for every row; it is a transcription check, not a design tolerance.
+PRINTED_SI_REL_TOL = 5e-3
+
+
+def _check_scr_design_basis(row: dict[str, Any]) -> None:
+    """Checks for a published SCR design-basis row (#7289).
+
+    The SI values equal the imperial primary values times the exact unit
+    definitions; the wall is less than half the OD; the SI values printed in
+    the source agree with them within ``PRINTED_SI_REL_TOL``.
+    """
+    pairs = (
+        ("od_m", "od_in", INCH_M, "inch"),
+        ("wall_thickness_m", "wall_thickness_in", INCH_M, "inch"),
+        ("water_depth_m", "water_depth_ft", FOOT_M, "foot"),
+    )
+    for si, imperial, factor, unit in pairs:
+        if not math.isclose(row[si], row[imperial] * factor, rel_tol=CONSISTENCY_REL_TOL,
+                            abs_tol=0.0):
+            raise CatalogueValidationError(f"{si} must equal {imperial} times the {unit}")
+    if 2 * row["wall_thickness_m"] >= row["od_m"]:
+        raise CatalogueValidationError("wall must be less than half the OD")
+    printed = row["printed_si"]
+    for value, key, scale in (
+        (row["water_depth_m"], "water_depth_m", 1.0),
+        (row["od_m"], "od_mm", 1e-3),
+        (row["wall_thickness_m"], "wall_thickness_mm", 1e-3),
+    ):
+        if not math.isclose(value, printed[key] * scale, rel_tol=PRINTED_SI_REL_TOL,
+                            abs_tol=0.0):
+            raise CatalogueValidationError(f"printed {key} disagrees with the imperial value")
 
 
 def _validate(schema: dict[str, Any], document: Any) -> None:
@@ -565,6 +621,21 @@ def load_mooring_chain(
     return load_database("mooring_chain", directory, allow_synthetic=allow_synthetic)
 
 
+def load_scr_design_bases(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load published SCR case-study design bases from a catalogue directory (#7289).
+
+    Each row holds the host, region, riser type, service, water depth, OD and
+    wall of one published case study, imperial primary values with their SI
+    equivalents, and the SI values as the source printed them;
+    ``_check_scr_design_basis`` gives the checks applied. The rows are not
+    full model inputs: :func:`digitalmodel.data_systems.scr_cases.cited_design_basis_ranges`
+    reads cited parametric ranges from them.
+    """
+    return load_database("scr_design_bases", directory, allow_synthetic=allow_synthetic)
+
+
 def load_scr_configurations(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
@@ -578,5 +649,7 @@ def load_scr_configurations(
     ``_check_flowline_section`` gives the checks applied. Every row also
     carries ``straked_section``, the run of straked sections after End A with
     its coating layers; ``_check_straked_section`` gives the checks applied.
+    Every row carries ``axial_drag``, the source Cdz of each line type on the
+    line; ``_check_axial_drag`` gives the checks applied.
     """
     return load_database("scr_configurations", directory, allow_synthetic=allow_synthetic)

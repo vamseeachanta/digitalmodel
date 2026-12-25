@@ -449,7 +449,9 @@ def test_ooip_lower_bound_needs_ooip_and_a_bool():
 # BSEE OGOR-A 1996-2025 (ogora<year>delimit), field code MC778: oil summed over
 # all rows, distinct API_WELL_NUMBER over all rows (the unit counted for Mars).
 # OOIP: BSEE 2024 Sands Atlas, 15 of 15 MC778 sands report OIP. Wet-tree subsea
-# wells to a semisubmersible, Upper Miocene turbidites (Oil & Gas Journal).
+# wells to a semisubmersible, middle and lower Miocene turbidites (BSEE 2024
+# atlas chronozones MMM, MML, MLM; Loveland, AAPG 2017). Mars is Upper Miocene
+# and Pliocene (MUU, MLU, PL): "Miocene" pairs the two by epoch only.
 THUNDER_HORSE = FieldRecord("Thunder Horse", SUB, "Miocene", 401_174_667, 39, UNIT,
                             ooip_bbl=1_526_757_061)
 
@@ -464,6 +466,18 @@ def test_thunder_horse_separates_miocene_architecture():
     # 401,174,667 / 1,526,757,061
     assert out.rows[1].recovery_factor == pytest.approx(0.262763, abs=5e-7)
     assert not any("confounded" in c for c in out.caveats)
+
+
+def test_docstring_states_the_miocene_pairing_is_by_epoch():
+    """The module text shall not call the Mars/Thunder Horse ratio separable
+    without the epoch qualifier: the two fields share no atlas chronozone."""
+    from digitalmodel.well_access import recovery_comparison as rc
+
+    doc = " ".join(rc.__doc__.split())
+    assert "makes the Miocene ratio separable" not in doc
+    assert "middle and lower Miocene" in doc
+    assert "Upper Miocene and Pliocene" in doc
+    assert "level of the epoch only" in doc
 
 
 def test_play_with_one_architecture_stays_confounded():

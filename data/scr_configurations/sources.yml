@@ -13,10 +13,10 @@
 # test_scr_flowline_section_7289.py (End B Flowline section, ft and lb/ft^3 to SI),
 # test_scr_straked_section_7289.py (Straked run and Coating and Strake layers, ft and lb/ft^3 to SI)
 # re-read each model file and check every converted value.
-# Not established in this catalogue (#7289): published field SCR configurations
-# (OTC and other papers are paid; open-access papers were not reachable from the
-# run that built this slice), TLP and FPSO hosts, touchdown soil from site data,
-# and cited parametric ranges.
+# Not established in this catalogue (#7289): as-built field SCR configurations
+# (OTC and other papers are paid), TLP hosts and touchdown soil from site data.
+# Published case-study design bases with an FPSO host, and the cited ranges
+# they give, are in data/scr_design_bases/.
 schema_version: 1
 citation_schema: "schema.json#/$defs/citation"
 citations:
@@ -27,7 +27,7 @@ citations:
     catalogue_number: "A05"
     revision: "Model file written by OrcaFlex 11.5e; converted to modular YAML on 2026-01-18"
     date: "2026-01-18"
-    page: "docs/domains/orcaflex/examples/modular/A05/A05 Catenary with semisub/includes/03_environment.yml (KinematicViscosity, ReynoldsNumberCalculation), 02_var_data.yml (Bendingconnectionstiffness: Flexjoint Stiffness; Dragcoefficient: Generic Drag), 01_general.yml (LengthUnits ft), 02_var_data.yml (Linetypediameter: TSJ Profile), 05_line_types.yml (Riser Pipe, Flowline, TSJ, Flexjoint, Straked; Cdn of every line type on the line; Straked Cdz), 02_var_data.yml (Coatingsorlinings: Coating and Strake), 07_lines.yml (Riser with Flexjoint, first section Flexjoint; Riser with TSJ, first section TSJ)"
+    page: "docs/domains/orcaflex/examples/modular/A05/A05 Catenary with semisub/includes/03_environment.yml (KinematicViscosity, ReynoldsNumberCalculation), 02_var_data.yml (Bendingconnectionstiffness: Flexjoint Stiffness; Dragcoefficient: Generic Drag), 01_general.yml (LengthUnits ft), 02_var_data.yml (Linetypediameter: TSJ Profile), 05_line_types.yml (Riser Pipe, Flowline, TSJ, Flexjoint, Straked; Cdn and Cdz of every line type on the line), 02_var_data.yml (Coatingsorlinings: Coating and Strake), 07_lines.yml (Riser with Flexjoint, first section Flexjoint; Riser with TSJ, first section TSJ)"
     table: null
     source_class: "manufacturer_catalogue"
     reuse_terms: "Orcina publishes no licence for the example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence). Only numerical input values are recorded here, with the file and object they come from; no model file, script or description is reproduced."
@@ -38,7 +38,7 @@ citations:
     catalogue_number: "A05"
     revision: "Model file written by OrcaFlex 11.5e; converted to modular YAML on 2026-01-18"
     date: "2026-01-18"
-    page: "docs/domains/orcaflex/examples/modular/A05/A05 Catenary with spar/includes/03_environment.yml (KinematicViscosity, ReynoldsNumberCalculation), 02_var_data.yml (Bendingconnectionstiffness: Flexjoint Stiffness; Dragcoefficient: Generic Drag), 05_line_types.yml (Riser Pipe, Flowline, Flexjoint, Straked; Cdn of every line type on the line; Straked Cdz), 02_var_data.yml (Coatingsorlinings: Coating and Strake), 07_lines.yml (Riser; first section Flexjoint)"
+    page: "docs/domains/orcaflex/examples/modular/A05/A05 Catenary with spar/includes/03_environment.yml (KinematicViscosity, ReynoldsNumberCalculation), 02_var_data.yml (Bendingconnectionstiffness: Flexjoint Stiffness; Dragcoefficient: Generic Drag), 05_line_types.yml (Riser Pipe, Flowline, Flexjoint, Straked; Cdn and Cdz of every line type on the line), 02_var_data.yml (Coatingsorlinings: Coating and Strake), 07_lines.yml (Riser; first section Flexjoint)"
     table: null
     source_class: "manufacturer_catalogue"
     reuse_terms: "Orcina publishes no licence for the example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence). Only numerical input values are recorded here, with the file and object they come from; no model file, script or description is reproduced."
