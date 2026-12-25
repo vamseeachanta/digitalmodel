@@ -21,8 +21,9 @@ depth leaves the riser length unset (``None``) for the stack-up designer or
 solver to supply. ``bop_stack`` returns a BOP record of ``bop_stacks``: the
 first is the BOP of the public example B06 "Running BOP" (mass, inertia,
 centre of mass and cylinder stack), which is not the stack of the B01 riser;
-``bop_apparent_mass`` is its displaced-volume hand check. No OrcaFlex bridge is given: the B01 tensioners are links,
-which the case-spec riser bridge does not cover yet (#7287).
+``bop_apparent_mass`` is its displaced-volume hand check.
+:mod:`digitalmodel.riser_database.drilling_riser_bridge` writes a case as a
+modular-generator spec, with the B01 tensioners as nonlinear spring links.
 """
 
 from __future__ import annotations

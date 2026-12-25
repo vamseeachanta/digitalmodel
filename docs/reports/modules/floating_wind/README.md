@@ -14,7 +14,10 @@ Revision E adds a synthetic TLP, worked by hand, one more fixed defect
 Revision F adds a synthetic barge, worked by hand, the rest of F14 (Spar,
 Barge and TurbineTopside) and one open finding on the barge KB and BM (F16).
 Revision G adds the cost-driver `sweep`, worked by hand, and three more
-fixed defects (F17 to F19).
+fixed defects (F17 to F19). Revision H adds the `tradespace` Pareto front and
+correlations, checked against independent implementations, and two more
+fixed defects (F20, F21). The `tradespace_economics` LCOE per variant,
+worked by hand, and two more fixed defects (F22, F23) are in revision I.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

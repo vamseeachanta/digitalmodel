@@ -1,0 +1,122 @@
+"""Hand checks for the solver-neutral collapse-result reader (#3840 item 4).
+
+The reader takes one JSON document of a damaged-state or collapse analysis and
+passes each section to the existing summary: the load-factor curve to
+summarise_load_factor_curve, member and joint UCs to summarise_unity_checks
+and pile axial compression loads to summarise_pile_fos. All inputs are
+synthetic.
+"""
+
+import json
+import math
+
+import pytest
+
+from digitalmodel.geotechnical.pile_capacity import alpha_method_capacity
+from digitalmodel.technical_safety.collapse_result_reader import (
+    SCHEMA,
+    read_collapse_result,
+)
+
+SOURCE = "synthetic required FOS for the test, not a code value"
+
+
+def _doc():
+    return {
+        "schema": SCHEMA,
+        "load_factor_curve": {
+            "steps": [0, 1, 2, 3, 4],
+            "load_factors": [0.0, 1.2, 2.4, 2.6, 2.1],
+            "reference_base_shear_n": 10.0e6,
+            "design_base_shear_n": 8.0e6,
+        },
+        "member_uc": {"M101": 0.82, "M102": 1.07, "M103": 1.31},
+        "joint_uc": {"J11": 0.64, "J12": 0.91},
+        "pile_axial_compression_kn": {"A1": 1000.0, "A2": 1500.0},
+    }
+
+
+def _cap():
+    # D 1.0 m, L 20 m, Su 50 kPa, sigma_v' 100 kPa, closed tip: 2574.87 kN (see test_pile_fos_summary).
+    return alpha_method_capacity(1.0, 20.0, 50.0, 100.0, tip_condition="closed")
+
+
+def test_all_sections_by_hand(tmp_path):
+    path = tmp_path / "collapse.json"
+    path.write_text(json.dumps(_doc()), encoding="utf-8")
+    cap = _cap()
+    r = read_collapse_result(path, pile_capacities={"A1": cap, "A2": cap},
+                             required_fos=2.0, required_fos_source=SOURCE)
+    # RSR = 2.6 x 10 MN / 8 MN = 3.25; the curve falls to 2.1 after the peak.
+    assert r.load_factor.reserve_strength_ratio == pytest.approx(3.25, rel=1e-12)
+    assert r.load_factor.status == "collapse_reached"
+    assert r.load_factor.peak_step == 3.0
+    assert r.members.governing_id == "M103"
+    assert r.members.over_limit_ids == ("M103", "M102")
+    assert r.joints.status == "within_limit"
+    assert r.joints.governing_uc == pytest.approx(0.91)
+    q = math.pi * 20.0 * (0.5 * 0.5 ** -0.5) * 50.0 + 9.0 * 50.0 * math.pi / 4.0
+    assert r.piles.governing_id == "A2"
+    assert r.piles.governing_fos == pytest.approx(q / 1500.0, rel=1e-12)
+    assert r.not_evaluated == ()
+
+
+def test_mapping_input_and_absent_sections_are_named():
+    doc = {"schema": SCHEMA, "member_uc": {"M1": 0.5}}
+    r = read_collapse_result(doc)
+    assert r.members.governing_id == "M1"
+    assert r.load_factor is None and r.joints is None and r.piles is None
+    assert r.not_evaluated == ("load_factor_curve", "joint_uc", "pile_axial_compression_kn")
+
+
+def test_pile_loads_without_capacities_are_not_evaluated():
+    doc = _doc()
+    r = read_collapse_result(doc)
+    assert r.piles is None
+    assert "pile_axial_compression_kn" in r.not_evaluated
+    assert "no pile capacities" in r.notes["pile_axial_compression_kn"]
+
+
+def test_uc_limit_from_document():
+    doc = _doc()
+    doc["uc_limit"] = 1.1
+    r = read_collapse_result(doc)
+    assert r.members.over_limit_ids == ("M103",)
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        (lambda d: d.update(schema="other/1"), "schema"),
+        (lambda d: d.pop("schema"), "schema"),
+        (lambda d: d.update(member_ucs={"M1": 1.0}), "unknown key"),
+        (lambda d: d["load_factor_curve"].update(extra=1), "unknown key"),
+        (lambda d: d["load_factor_curve"].pop("design_base_shear_n"), "design_base_shear_n"),
+        (lambda d: d.update(member_uc=[["M1", 1.0]]), "mapping"),
+        (lambda d: d["member_uc"].update(M104=float("nan")), "finite"),
+        (lambda d: d.update(uc_limit=True), "uc_limit"),
+    ],
+)
+def test_refusals(change, message):
+    doc = _doc()
+    change(doc)
+    with pytest.raises(ValueError, match=message):
+        read_collapse_result(doc)
+
+
+def test_empty_document_is_refused():
+    with pytest.raises(ValueError, match="no result section"):
+        read_collapse_result({"schema": SCHEMA})
+
+
+def test_capacities_without_required_fos_are_refused():
+    cap = _cap()
+    with pytest.raises(ValueError, match="required_fos"):
+        read_collapse_result(_doc(), pile_capacities={"A1": cap, "A2": cap})
+
+
+def test_json_constants_nan_are_refused(tmp_path):
+    path = tmp_path / "bad.json"
+    path.write_text('{"schema": "%s", "member_uc": {"M1": NaN}}' % SCHEMA, encoding="utf-8")
+    with pytest.raises(ValueError, match="NaN"):
+        read_collapse_result(path)

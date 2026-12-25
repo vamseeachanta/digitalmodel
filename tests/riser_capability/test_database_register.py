@@ -792,3 +792,31 @@ def test_subsea_lift_structure_unresolved_citation_id_stops_generation(builder, 
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="missing-citation"):
         builder.build_register(inputs)
+
+
+# #7313: the buoy-record wave scatter catalogue is a register row; each citation_id resolves in sources.yml.
+def test_wave_scatter_is_registered_with_resolved_citations(builder):
+    path = "data/wave_scatter/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/wave_scatter/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" for r in records)
+    assert {r["citation_id"] for r in records} <= set(citations)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Metocean"
+    assert row["selector"] == "records"
+    # NDBC 44008 (2023 and 2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
+    assert row["count"] == len(records) == 5
+    assert row["unit"] == "buoy scatter diagrams"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+def test_wave_scatter_unresolved_citation_id_stops_generation(builder, inputs):
+    path = inputs / "data/wave_scatter/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["records"][0]["citation_id"] = "missing-citation"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-citation"):
+        builder.build_register(inputs)

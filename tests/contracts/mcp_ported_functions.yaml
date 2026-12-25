@@ -216,3 +216,19 @@ functions:
     output: hazard_min
     expected: 30
     source: hand, 0.5 + 0.02 x 15 + 0.2 = 1 m/s east, 1800 m / (60 s/min x 1 m/s) = 30 min (#4702)
+
+  - path: digitalmodel.structural.stress.hole_stress_concentration.hole_stress_concentration
+    tool: hole_stress_concentration
+    tool_file: mcp-server/tools/hole-stress-concentration.js
+    parameters: [shape, semi_axis_a_mm, semi_axis_b_mm, load_angle_deg, remote_stress_mpa, plate_width_mm]
+    output: peak_stress_mpa
+    expected: 500.0
+    source: hand, ellipse a = 20 mm, b = 10 mm, load normal to the a-axis, Kt = 1 + 2 a / b = 5, 5 x 100 MPa = 500 MPa (Inglis 1913; aceengineer-website#550 golden case)
+
+  - path: digitalmodel.materials.weld_preheat.weld_preheat
+    tool: weld_preheat
+    tool_file: mcp-server/tools/weld-preheat.js
+    parameters: [composition, plate_thickness_mm, heat_input_kj_per_mm, diffusible_hydrogen_ml_per_100g, method]
+    output: min_preheat_c
+    expected: 78.56905755701177
+    source: hand, CET = 0.15 + 1.42/10 + 0.15/20 + 0.10/40 = 0.302; Tp = 697 CET + 160 tanh(30/35) + 62 x 5^0.35 + (53 CET - 32) x 1.5 - 328 = 78.569 degC (EN 1011-2 method B, CET; aceengineer-website#546 golden case, tests/materials/test_weld_preheat.py::test_preheat_hand_value)
