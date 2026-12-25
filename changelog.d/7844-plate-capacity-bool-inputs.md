@@ -1,1 +1,1 @@
-- `structural.plate_capacity` closed-form core refuses boolean scalar inputs; before, `plate_buckling_coefficient(True)` returned 4.0 (finding F1 of the module report, #7844).
+- `structural.plate_capacity` closed-form core refuses boolean scalar inputs; before, `plate_buckling_coefficient(True)` returned 4.0 (finding F1 of the module report, #7844). The report results replace `f1_boolean_aspect_k` (4.0) with `f1_boolean_aspect_refused`; no reported engineering value changes.
