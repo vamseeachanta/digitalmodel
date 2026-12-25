@@ -1,1 +1,1 @@
-- Flexible riser catalogue: the A02 steep-S West pair (`10" upper West`, `10" lower West`) on the same arch as the East pair, read from the example and kept equal to its extraction by a test (part of #7291).
+- Flexible riser catalogue: the A02 steep-S West pair (`10" upper West`, `10" lower West`) on the same arch as the East pair, read from the example and kept equal to its extraction by a test; the example joins the West pair 0.051 m apart on the buoy, recorded as a gap (part of #7291).
