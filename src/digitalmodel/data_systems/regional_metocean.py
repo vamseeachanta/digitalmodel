@@ -1,5 +1,5 @@
 # ABOUTME: Regional metocean criteria in one schema for all regions; Gulf of Mexico (#7308), North Sea (#7309),
-# ABOUTME: US East Coast (#7312). Loads extremes, scatter references and wind statistics; expands solver-neutral cases.
+# ABOUTME: US East Coast (#7312), Brazil (#7310). Loads extremes, scatter and wind statistics; expands solver-neutral cases.
 """Regional metocean criteria.
 
 ``data/regional_metocean`` holds one schema shared by all regions: extremes by
@@ -30,6 +30,11 @@ extremes. It references the NDBC 44008 (2023) Hs-Tp scatter of
 solver-neutral sea-state case per scatter bin with the marginal wind
 statistics attached. ``python -m digitalmodel.data_systems.regional_metocean
 --check`` recomputes the wind statistics and fails when ``data.json`` differs.
+
+Brazil (#7310): the region ``brazil_campos_albacora_p25`` holds wind
+statistics only, from the 2020 to 2024 ISD 868905 record of the Albacora P-25
+platform (Campos Basin) held in ``data/regional_metocean``. The anemometer
+height is ``null`` (not established) and is carried into cases as such.
 """
 
 from __future__ import annotations

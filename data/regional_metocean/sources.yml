@@ -38,3 +38,21 @@ sources:
       scripts/data/wind_isd_44008_hourly.py; 18 calendar years with at least 70 % of
       hours). The wave scatter of the region is the data/wave_scatter row
       ndbc-44008-2023 with its own citation.
+  isd_868905_albacora_p25:
+    publisher: NOAA National Centers for Environmental Information (NCEI)
+    title: Integrated Surface Database (ISD), station 868905-99999 "ALBACORA P25 OIL PLATFORM" (Brazil; METAR identifier SBLB in the record remarks), hourly wind
+    edition_or_date: yearly files 2013 to 2025, read 25 Dec 2026
+    url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/868905-99999-{YEAR}.gz
+    locators:
+      brazil_campos_albacora_p25: "file data/regional_metocean/isd_868905_albacora_p25_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_868905_hourly.py; completeness table in sources.yml"
+    retrieved: "2026-12-25"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      Position 22.100 S 39.917 W (isd-history.csv). Hours with a valid wind record
+      by calendar year (valid / hours, calm, variable): 2013 4,571 / 8,760, 23, 0;
+      2014 4,675 / 8,760, 16, 0; 2015 3,045 / 8,760, 12, 3; 2016 2,622 / 8,784, 12, 1;
+      2017 2,411 / 8,760, 56, 0; 2018 974 / 8,760, 127, 1; 2019 2,691 / 8,760, 0, 2;
+      2020 6,878 / 8,784, 0, 11; 2021 7,208 / 8,760, 0, 27; 2022 7,220 / 8,760, 0, 14;
+      2023 7,531 / 8,760, 0, 10; 2024 7,670 / 8,784, 0, 24; 2025 5,280 / 8,760, 0, 24
+      (file ends in August). Years 2020 to 2024 hold at least 70 % of their hours and
+      are used: 36,507 hours. Speeds are whole METAR knots stored as m/s to 0.1.

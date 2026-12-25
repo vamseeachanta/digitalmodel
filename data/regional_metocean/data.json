@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "database": "regional_metocean",
-  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository.",
+  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. The Brazil region (#7310) carries no extremes or waves: it holds wind statistics computed from the ISD 868905 record of the Albacora P-25 platform in the Campos Basin.",
   "units": {
     "hs_m": "m", "hmax_m": "m", "crest_elevation_m": "m", "tp_s": "s",
     "tp_associated_mean_s": "s", "tp_associated_p5_s": "s", "tp_associated_p95_s": "s",
@@ -109,6 +109,41 @@
         "sector_frequencies": [0.0824, 0.0745, 0.0703, 0.0571, 0.0476, 0.0569, 0.094, 0.1139, 0.1095, 0.102, 0.1033, 0.0885],
         "not_established": "hub-height or 10 m wind (no shear measured at the buoy), turbulence intensity (hourly values only), extremes by return period, joint wind-wave distribution, 2005 to 2007 and 2009 to 2017 (no ISD file)"
       }
+    },
+    {
+      "id": "brazil_campos_albacora_p25",
+      "label": "Brazil, Campos Basin, Albacora P-25 platform (ISD 868905, 22.100 S 39.917 W)",
+      "transcribed_region": "not transcribed: statistics computed from the ISD 868905 platform record held in the repository",
+      "bounds": {"west_lon_deg": -39.917, "east_lon_deg": -39.917, "north_of_lat_deg": -22.1, "south_of_lat_deg": -22.1},
+      "basis": "single-station operational wind statistics at one platform (a point, not a regional field)",
+      "citation_id": "isd_868905_albacora_p25",
+      "locator": "file data/regional_metocean/isd_868905_albacora_p25_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_868905_hourly.py; completeness table in sources.yml",
+      "applicability": {"wave_min_water_depth_m": 0, "current_min_water_depth_m": 0, "wind_min_water_depth_m": 0},
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [],
+      "current_profiles": [],
+      "not_established": "waves (the ISD platform record holds no wave height or period), current profiles (Brazil Current), extremes by return period, Santos Basin, water depth at the platform (not read from a source), West Africa (see the dataset entry west_africa)",
+      "wind_resource": {
+        "citation_id": "isd_868905_albacora_p25",
+        "locator": "file data/regional_metocean/isd_868905_albacora_p25_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_868905_hourly.py; completeness table in sources.yml",
+        "series_file": "data/regional_metocean/isd_868905_albacora_p25_hourly.csv.gz",
+        "height_m": null,
+        "height_status": "not established: the ISD record gives a station elevation of 10 m and no anemometer height; the platform anemometer height was not read from any source",
+        "averaging": "not established: the ISD record does not state the averaging period of the METAR wind",
+        "speed_resolution_m_s": 0.5144,
+        "years_used": [2020, 2021, 2022, 2023, 2024],
+        "record_hours": 36507,
+        "calm_hours": 0,
+        "mean_m_s": 8.847,
+        "std_m_s": 3.612,
+        "max_m_s": 23.2,
+        "weibull_mle_non_calm": {"k": 2.6437, "scale_m_s": 9.951},
+        "weibull_moments_all": {"k": 2.6346, "scale_m_s": 9.957},
+        "direction_sector_count": 12,
+        "sector_frequencies": [0.1888, 0.2712, 0.1219, 0.0758, 0.0705, 0.0642, 0.0629, 0.0538, 0.0369, 0.0196, 0.0113, 0.023],
+        "not_established": "hub-height or 10 m wind (anemometer height not established), turbulence intensity (hourly reports only), extremes by return period (5 years of record), joint wind-wave distribution, 2013 to 2019 and 2025 (under 70 % of hours in the ISD files), calms (the record holds no calm report from 2020)"
+      }
     }
   ],
   "not_established": {
@@ -116,6 +151,8 @@
     "gom_east": "Eastern Gulf of Mexico (85.5W to 82.5W): the earlier transcription names Table 4.5.4 of the same bulletin but holds no values; not re-read here",
     "ndbc_buoy_records": "NDBC buoy records and BOEM or NOAA reports: not read (the cloud network refuses www.ndbc.noaa.gov)",
     "loop_current_profiles": "Loop Current and eddy current profiles with depth: no source read",
-    "us_east_lease_areas": "NREL wind resource and NOAA wave data for the BOEM wind lease areas (Massachusetts/Rhode Island, New York Bight, Mid-Atlantic, Carolina): data.nrel.gov, www.ndbc.noaa.gov, www.boem.gov and coastwatch.pfeg.noaa.gov were refused by the cloud network on 25 Dec 2026"
+    "us_east_lease_areas": "NREL wind resource and NOAA wave data for the BOEM wind lease areas (Massachusetts/Rhode Island, New York Bight, Mid-Atlantic, Carolina): data.nrel.gov, www.ndbc.noaa.gov, www.boem.gov and coastwatch.pfeg.noaa.gov were refused by the cloud network on 25 Dec 2026",
+    "west_africa": "West Africa (Gulf of Guinea, Angola): no public station record or metocean table read; the earlier transcription holds only secondary headline values from paywalled papers (WASP, WAX), not used. ISD holds one buoy off Congo (995880-99999, 1989 to 1997), not read",
+    "brazil_extremes": "Campos and Santos Basin wave and current extremes and scatter: the earlier transcription holds only secondary headline values from paywalled papers, not used; goosbrasil.org (PNBOIA buoys) was refused by the cloud network on 25 Dec 2026"
   }
 }
