@@ -26,16 +26,19 @@ masked values are refused. Allowable stresses carry the code's safety factors,
 so each row's factor is 1. A check without its input (no hydrostatic_pressure,
 or no sf_axial_compression where Sec. 3.3.4 applies) has no utilisation, and
 the result's ``passes`` and ``code_pass`` are then None unless a check fails.
+``submission_agrees`` is None only when no ratio was submitted; a ratio
+exactly at the tolerance agrees (judged with ``common.limits.within_limit``).
+``one_third_increase`` changes only the hydrostatic checks.
 """
 
 from __future__ import annotations
 
-from fractions import Fraction
 from typing import Any
 
 import numpy as np
 
 from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
 from digitalmodel.structural.jacket_topside.member_checks import (
     NOT_EVALUATED,
     MemberLoads,
@@ -112,12 +115,10 @@ def _row(name: str, check: str, result, declared: float | None, tol: float) -> d
     single = check not in _INTERACTIONS
     delta = discrepancy = None
     if declared is not None and uc is not None:
-        # Compare the binary64 values exactly; no second rounding.
-        difference = Fraction(declared) - Fraction(uc)
-        delta = float(difference)
-        discrepancy = abs(difference) > Fraction(tol) * max(
-            Fraction(uc), Fraction(1e-12)
-        )
+        # A ratio exactly at the tolerance agrees: both operands carry
+        # decimal-input noise, so the wall is judged to 1e-9 relative.
+        delta = declared - uc
+        discrepancy = not within_limit(abs(delta), tol * max(uc, 1e-12))
     return dict(case=name, check=check,
                 demand=result.applied_stress if single else None,
                 capacity=result.allowable_stress if single else None,
@@ -167,11 +168,9 @@ def run_member_appraisal(packet: dict) -> dict[str, Any]:
         passes = True if len(evaluated) == len(rows) else None
     submitted = [r for r in rows if r["submitted"] is not None]
     discrepancies = sum(1 for r in submitted if r["discrepancy"])
-    if discrepancies:
-        agrees = False
-    else:  # None while any submitted ratio has no recomputed utilisation.
-        checked = submitted and all(r["discrepancy"] is not None for r in submitted)
-        agrees = True if checked else None
+    # None only when nothing was submitted, as on the F101 path; the report
+    # reads a submitted ratio on an unevaluated check as "not determined".
+    agrees = (discrepancies == 0) if submitted else None
     return {
         "code": code,
         "checks": rows,

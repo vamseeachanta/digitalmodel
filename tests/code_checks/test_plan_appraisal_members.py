@@ -87,8 +87,62 @@ def test_submitted_ratio_on_unevaluated_check_is_undetermined():
     case = {k: v for k, v in CASE.items() if k != "hydrostatic_pressure"}
     case["submitted"] = {"hydrostatic_collapse": 0.3, "bending": 0.4}
     result = run_appraisal({**packet(), "load_cases": [case]})
-    assert result["submission_agrees"] is None
+    # Ratios were submitted, so the comparison is not "nothing to compare".
+    assert (result["submitted_checks"], result["submission_agrees"]) == (2, True)
     assert rows(result)["hydrostatic_collapse"]["discrepancy"] is None
+    report = appraisal_markdown(result)
+    assert ("- Submission agrees: not determined (utilisation not computed for "
+            "storm / hydrostatic_collapse)") in report  # fmt: skip
+    assert "no submitted ratios to compare" not in report
+    # code_pass is None because utilisations are missing, not because of the basis.
+    assert "not assessed" not in report
+    assert "- Code pass: not determined (utilisation not computed for" in report
+
+
+def test_only_unevaluated_ratio_submitted_reads_not_determined():
+    case = {k: v for k, v in CASE.items() if k != "hydrostatic_pressure"}
+    case["submitted"] = {"hydrostatic_collapse": 0.3}
+    report = appraisal_markdown(run_appraisal({**packet(), "load_cases": [case]}))
+    assert "- Submission agrees: not determined (utilisation not computed for" in report
+
+
+def test_no_submitted_ratios_reads_nothing_to_compare():
+    result = run_appraisal(packet())
+    assert result["submission_agrees"] is None
+    assert "- Submission agrees: no submitted ratios to compare" in (
+        appraisal_markdown(result)
+    )
+
+
+@pytest.mark.parametrize(
+    "fb, declared, tol",
+    [(10.8, "0.404", 0.01), (10.8, "0.3996", 0.001)],  # bending 10.8 / 27 = 0.4
+)
+def test_ratio_exactly_at_tolerance_agrees(fb, declared, tol):
+    # |0.404 - 0.4| = 0.004 = 0.01 x 0.4 and |0.3996 - 0.4| = 0.0004 = 0.001 x 0.4:
+    # exactly at the limit, which is not "more than" it.
+    pk = {**packet(fb=fb, submitted={"bending": float(declared)}), "tolerance": tol}
+    result = run_appraisal(pk)
+    assert rows(result)["bending"]["discrepancy"] is False
+    assert result["submission_agrees"] is True
+
+
+def test_tolerance_walls_sweep():
+    from decimal import Decimal
+
+    from digitalmodel.code_checks.plan_appraisal_members import _row
+    from digitalmodel.structural.jacket_topside.member_checks import MemberCheckResult
+
+    flagged_wall = flagged_out = 0
+    for k in range(1, 1501):
+        uc = Decimal(k) / 1000
+        result = MemberCheckResult("bending", float(uc), 1.0, float(uc), True)
+        for sign in (1, -1):
+            wall = float(uc * (1 + sign * Decimal("0.01")))
+            out = float(uc * (1 + sign * Decimal("0.010001")))
+            flagged_wall += _row("c", "bending", result, wall, 0.01)["discrepancy"]
+            flagged_out += _row("c", "bending", result, out, 0.01)["discrepancy"]
+    assert (flagged_wall, flagged_out) == (0, 3000)
 
 
 def test_pressure_inputs_pass_through_to_calculator():
