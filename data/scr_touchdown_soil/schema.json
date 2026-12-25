@@ -1,0 +1,480 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Published SCR touchdown seafloor-riser P-y parameters and test seabed",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "database",
+  "units",
+  "records"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": 1
+  },
+  "database": {
+   "const": "scr_touchdown_soil"
+  },
+  "units": {
+   "const": {
+    "backbone": "dimensionless: Np = F/(c_h D) = a (h/D)^b, Eq. 4; c_h is the undrained shear strength at the trench base",
+    "np_max_cap": "dimensionless: Np_max = intercept - slope (w/D - 1) for w/D < w_over_d_limit, plateau beyond, Eqs. 5 to 8",
+    "ko_over_c": "dimensionless: unload initial stiffness ko over soil strength c, Table 2",
+    "omega, phi, psi": "dimensionless hyperbolic, tension-limit and separation parameters, Table 2",
+    "undrained_shear_strength_psf": "lbf/ft2 (report value)",
+    "undrained_shear_strength_kpa": "kPa (psf x 4.4482216152605 / 0.09290304 / 1000)",
+    "riser_od_in": "in (report value)",
+    "riser_od_m": "m (riser_od_in x 0.0254)",
+    "riser_length_ft": "ft (report value)",
+    "riser_length_m": "m (riser_length_ft x 0.3048)"
+   }
+  },
+  "records": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "status",
+       "citation_id",
+       "kind",
+       "roughness",
+       "backbone",
+       "backbone_second_column",
+       "np_max_cap"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+       },
+       "status": {
+        "enum": [
+         "cited",
+         "synthetic"
+        ]
+       },
+       "citation_id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+       },
+       "kind": {
+        "const": "theoretical_backbone"
+       },
+       "roughness": {
+        "enum": [
+         "smooth",
+         "rough"
+        ]
+       },
+       "backbone": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "a",
+         "b",
+         "h_over_d_max"
+        ],
+        "properties": {
+         "a": {
+          "$ref": "#/$defs/positive"
+         },
+         "b": {
+          "$ref": "#/$defs/positive"
+         },
+         "h_over_d_max": {
+          "const": 0.5
+         }
+        }
+       },
+       "backbone_second_column": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "a",
+         "b",
+         "printed_range",
+         "range_established"
+        ],
+        "properties": {
+         "a": {
+          "$ref": "#/$defs/positive"
+         },
+         "b": {
+          "$ref": "#/$defs/positive"
+         },
+         "printed_range": {
+          "const": "h/D < 0.5"
+         },
+         "range_established": {
+          "const": false
+         }
+        }
+       },
+       "np_max_cap": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "w_over_d_ref",
+         "intercept",
+         "slope",
+         "w_over_d_limit",
+         "plateau"
+        ],
+        "properties": {
+         "w_over_d_ref": {
+          "const": 1.0
+         },
+         "intercept": {
+          "$ref": "#/$defs/positive"
+         },
+         "slope": {
+          "$ref": "#/$defs/positive"
+         },
+         "w_over_d_limit": {
+          "type": "number",
+          "exclusiveMinimum": 1
+         },
+         "plateau": {
+          "$ref": "#/$defs/positive"
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "status",
+       "citation_id",
+       "kind",
+       "test",
+       "backbone",
+       "backbone_b_in_text",
+       "ko_over_c",
+       "omega",
+       "phi",
+       "psi"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+       },
+       "status": {
+        "enum": [
+         "cited",
+         "synthetic"
+        ]
+       },
+       "citation_id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+       },
+       "kind": {
+        "const": "measured_py"
+       },
+       "test": {
+        "type": "string",
+        "minLength": 1
+       },
+       "backbone": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "a",
+         "b"
+        ],
+        "properties": {
+         "a": {
+          "$ref": "#/$defs/positive"
+         },
+         "b": {
+          "$ref": "#/$defs/positive"
+         }
+        }
+       },
+       "backbone_b_in_text": {
+        "$ref": "#/$defs/positive"
+       },
+       "ko_over_c": {
+        "$ref": "#/$defs/positive"
+       },
+       "omega": {
+        "$ref": "#/$defs/positive"
+       },
+       "phi": {
+        "$ref": "#/$defs/positive"
+       },
+       "psi": {
+        "$ref": "#/$defs/positive"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "status",
+       "citation_id",
+       "kind",
+       "test",
+       "soil",
+       "undrained_shear_strength_psf",
+       "undrained_shear_strength_kpa",
+       "strength_basis",
+       "sensitivity",
+       "riser_od_in",
+       "riser_od_m",
+       "riser_length_ft",
+       "riser_length_m"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+       },
+       "status": {
+        "enum": [
+         "cited",
+         "synthetic"
+        ]
+       },
+       "citation_id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+       },
+       "kind": {
+        "const": "field_test_seabed"
+       },
+       "test": {
+        "type": "string",
+        "minLength": 1
+       },
+       "soil": {
+        "enum": [
+         "high_plasticity_clay"
+        ]
+       },
+       "undrained_shear_strength_psf": {
+        "$ref": "#/$defs/positive"
+       },
+       "undrained_shear_strength_kpa": {
+        "$ref": "#/$defs/positive"
+       },
+       "strength_basis": {
+        "const": "estimated"
+       },
+       "sensitivity": {
+        "type": "number",
+        "minimum": 1
+       },
+       "riser_od_in": {
+        "$ref": "#/$defs/positive"
+       },
+       "riser_od_m": {
+        "$ref": "#/$defs/positive"
+       },
+       "riser_length_ft": {
+        "$ref": "#/$defs/positive"
+       },
+       "riser_length_m": {
+        "$ref": "#/$defs/positive"
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "$defs": {
+  "positive": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "citation": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "title",
+    "publisher",
+    "url",
+    "catalogue_number",
+    "revision",
+    "date",
+    "page",
+    "table",
+    "source_class",
+    "reuse_terms"
+   ],
+   "properties": {
+    "title": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "publisher": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "url": {
+     "anyOf": [
+      {
+       "type": "string",
+       "format": "uri",
+       "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "catalogue_number": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "pattern": "\\S"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "revision": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "date": {
+     "type": "string",
+     "format": "date"
+    },
+    "page": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "pattern": "\\S"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "table": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "pattern": "\\S"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "source_class": {
+     "enum": [
+      "mill_catalogue",
+      "manufacturer_catalogue",
+      "public_paper",
+      "public_thesis",
+      "public_agency_report",
+      "own_design_basis",
+      "standard_values",
+      "synthetic_fixture"
+     ]
+    },
+    "reuse_terms": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    }
+   },
+   "allOf": [
+    {
+     "anyOf": [
+      {
+       "properties": {
+        "url": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "\\S"
+        }
+       }
+      },
+      {
+       "properties": {
+        "catalogue_number": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "\\S"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "anyOf": [
+      {
+       "properties": {
+        "page": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "\\S"
+        }
+       }
+      },
+      {
+       "properties": {
+        "table": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "\\S"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "description": "A locator for the values in each referencing row; class declarations require independent source review."
+  },
+  "sources": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "schema_version",
+    "citation_schema",
+    "citations"
+   ],
+   "properties": {
+    "schema_version": {
+     "const": 1
+    },
+    "citation_schema": {
+     "const": "schema.json#/$defs/citation"
+    },
+    "citations": {
+     "type": "object",
+     "propertyNames": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$"
+     },
+     "additionalProperties": {
+      "$ref": "#/$defs/citation"
+     }
+    }
+   }
+  }
+ }
+}
