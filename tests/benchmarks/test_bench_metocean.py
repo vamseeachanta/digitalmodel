@@ -33,16 +33,13 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-# #6210 (#6347), #6211, #6213 and #6214 (#6337) are fixed on main; their cases now pass.
+# #6210 (#6347), #6211, #6213, #6214 (#6337), #7273 and #7275 are fixed on main;
+# their cases now pass.
 KNOWN_GAPS: dict[str, str] = {
     "spectrum-statistics-calm-sea":
         "#6212: spectrum_statistics raises ZeroDivisionError on a zero-energy spectrum",
     "profile-froya-dnv-boolean-speed":
         "#7272: FroyaTypeModel.speed reads True as 1 m/s",
-    "profile-froya-dnv-negative-speed":
-        "#7273: FroyaTypeModel.speed raises TypeError for U0 = -35 m/s",
-    "profile-froya-iso-reference-height-from-steps":
-        "#7275: the ISO entry refuses 10 m built from 100 steps of 0.1 m",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
