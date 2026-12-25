@@ -8,6 +8,7 @@ production function.
 
 import json
 import math
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -17,7 +18,7 @@ from digitalmodel.code_checks.plan_appraisal import run_appraisal
 # Pb = (2 t / (D - t)) * min(fy, fu/1.15) * 2/sqrt(3); D=500, t=20, fy=450
 PB = (2.0 * 20.0 / 480.0) * 450.0 * (2.0 / math.sqrt(3.0))
 # Pel = 2 E (t/D)^3 / (1 - nu^2) = 2*207000*0.04^3/0.91 = 29.11648352
-# Pp = fy * 2t/D = 450 * 0.04 = 36; f0 = 0.005, D/t = 25.
+# Pp = fy * 2t/D = 450 * 0.08 = 36; f0 = 0.005, D/t = 25.
 # Smallest root on [0, Pel] of (x - Pel)(x^2 - Pp^2) - x Pel Pp f0 D/t.
 PC = 24.50173434
 
@@ -268,3 +269,547 @@ def test_output_states_basis_and_unverified_clauses():
     assert basis["assumptions"]["alpha_fab"] == 1.0
     assert all("not verified" in r["reference"] for r in result["checks"])
     json.dumps(result)
+
+
+# --- second-reader round 2 -------------------------------------------------
+
+
+@pytest.mark.parametrize("factors", [
+    None,
+    {"pressure_containment": 1, "collapse": 1},
+    {"pressure_containment": np.int64(1), "collapse": np.int32(1)},
+    {"pressure_containment": 1.2029, "collapse": 1.195},
+])  # fmt: skip
+def test_factors_below_code_minimum_are_not_a_code_pass(factors):
+    # 22 / 24.50173434 = 0.897896 passes as supplied, but the lowest ULS
+    # collapse factor 1.15 x 1.04 = 1.196 gives 26.312 / Pc = 1.073883, fail.
+    case = {"internal_pressure": 0, "external_pressure": 22}
+    if factors is not None:
+        case["resistance_factors"] = factors
+    result = run_appraisal(_packet(**case))
+    assert result["passes"] is bool(factors is None or factors["collapse"] <= 1)
+    assert result["code_pass"] is None
+    assert result["basis"] == "unfactored screen"
+    assert _row(result, "collapse")["basis"] == "unfactored screen"
+
+
+def test_lowest_code_factors_give_a_factored_code_fail():
+    case = {"internal_pressure": 0, "external_pressure": 22,
+            "resistance_factors": {"pressure_containment": 1.2029,
+                                   "collapse": 1.196}}  # fmt: skip
+    result = run_appraisal(_packet(**case))
+    assert _row(result, "collapse")["utilization"] == pytest.approx(1.0738832, abs=1e-7)
+    assert result["basis"] == "factored code check"
+    assert result["code_pass"] is False
+
+
+def test_code_minimum_factors_are_reported():
+    result = run_appraisal(_packet())
+    assert _row(result, "collapse")["code_minimum_factor"] == 1.196
+    assert _row(result, "pressure_containment")["code_minimum_factor"] == 1.2029
+
+
+@pytest.mark.parametrize("ovality, effective, pc", [
+    (0.001, 0.005, 24.50173434),
+    (0, 0.005, 24.50173434),
+    (np.float32(0.004), 0.005, 24.50173434),
+    (np.int32(0), 0.005, 24.50173434),
+    (0.005, 0.005, 24.50173434),
+])  # fmt: skip
+def test_reported_ovality_is_the_value_the_solver_used(ovality, effective, pc):
+    # Pc at the raw 0.001 would be 27.73648153 (bisection); the solver floors
+    # to 0.005, so the report must say 0.005 and keep the input separately.
+    packet = _packet()
+    packet["pipe"]["ovality"] = ovality
+    result = run_appraisal(packet)
+    assumptions = result["calculation_basis"]["assumptions"]
+    assert assumptions["ovality"] == effective
+    assert assumptions["ovality_input"] == pytest.approx(float(ovality))
+    assert _row(result, "collapse")["capacity"] == pytest.approx(pc, abs=1e-8)
+    json.dumps(result)
+
+
+@pytest.mark.parametrize("value", [-0.001, float("nan"), None, "0.01"])
+def test_bad_ovality_rejected_by_name(value):
+    packet = _packet()
+    packet["pipe"]["ovality"] = value
+    with pytest.raises(ValueError, match="pipe.ovality"):
+        run_appraisal(packet)
+
+
+def test_large_finite_inputs_cannot_report_agreement():
+    # Correct ratio 2 x (1e308 / 43.30127019) = 4.61880215e306; multiplying
+    # first gives inf and inf > inf would hide the discrepancy.
+    result = run_appraisal(
+        _packet(internal_pressure=1e308,
+                resistance_factors={"pressure_containment": 2},
+                submitted={"pressure_containment": 0})
+    )  # fmt: skip
+    row = _row(result, "pressure_containment")
+    assert row["utilization"] == pytest.approx(4.61880215e306, rel=1e-8)
+    assert row["discrepancy"] is True
+    assert result["submission_agrees"] is False
+    assert result["passes"] is False
+
+
+def test_unrepresentable_utilisation_rejected():
+    with pytest.raises(ValueError, match="utilisation"):
+        run_appraisal(
+            _packet(internal_pressure=1.7e308,
+                    resistance_factors={"pressure_containment": 1e10})
+        )  # fmt: skip
+
+
+def test_non_finite_capacity_rejected():
+    packet = _packet()
+    packet["pipe"]["E"] = 1e308  # Pel = 2 E (t/D)^3 overflows to inf
+    with pytest.raises(ValueError, match="capacity|finite"):
+        run_appraisal(packet)
+
+
+@pytest.mark.parametrize("value", [-1, np.int32(-1), -1e-9])
+def test_negative_submitted_ratio_rejected(value):
+    with pytest.raises(ValueError, match="submitted"):
+        run_appraisal(_packet(submitted={"collapse": value}))
+
+
+# --- second-reader round 3 -------------------------------------------------
+
+
+@pytest.mark.parametrize("collapse", [
+    1.3087,  # medium containment product copied to collapse
+    1.25, 1.5, 1.2029, np.float32(1.3087),
+])  # fmt: skip
+def test_factor_that_is_no_tabulated_collapse_value_is_a_screen(collapse):
+    # 18.7 x 1.3087 / 24.50173434 = 24.47269 / Pc = 0.998815 passes as
+    # supplied, but medium collapse 1.311 gives 24.5157 / Pc = 1.000570, fail.
+    result = run_appraisal(
+        _packet(external_pressure=18.7,
+                resistance_factors={"pressure_containment": 1.3087,
+                                    "collapse": collapse})
+    )  # fmt: skip
+    row = _row(result, "collapse")
+    assert row["basis"] == "unfactored screen"
+    assert row["safety_class"] is None
+    assert result["code_pass"] is None
+    if collapse == 1.3087:
+        assert result["passes"] is True
+        assert row["utilization"] == pytest.approx(0.998815, abs=1e-6)
+
+
+def test_copied_medium_containment_factor_regression_pair():
+    def run(collapse):
+        return run_appraisal(
+            _packet(external_pressure=18.7,
+                    resistance_factors={"pressure_containment": 1.3087,
+                                        "collapse": collapse})
+        )  # fmt: skip
+
+    copied, medium = run(1.3087), run(1.311)
+    assert (copied["passes"], copied["code_pass"]) == (True, None)
+    assert (medium["passes"], medium["code_pass"]) == (False, False)
+    assert medium["governing"]["utilization"] == pytest.approx(1.000570, abs=1e-6)
+    assert {r["safety_class"] for r in medium["checks"]} == {"medium"}
+
+
+def test_mixed_safety_classes_in_one_case_are_a_screen():
+    # Containment low (1.2029) with collapse medium (1.311): one location has
+    # one safety class, so neither check is a code check.
+    result = run_appraisal(
+        _packet(resistance_factors={"pressure_containment": 1.2029,
+                                    "collapse": 1.311})
+    )  # fmt: skip
+    assert result["code_pass"] is None
+    assert all(r["basis"] == "unfactored screen" for r in result["checks"])
+
+
+@pytest.mark.parametrize("cls, containment, collapse", [
+    ("low", 1.15 * 1.046, 1.15 * 1.04),
+    ("low", 1.2029, 1.196),
+    ("low", np.float32(1.2029), np.float32(1.196)),
+    ("medium", 1.15 * 1.138, 1.15 * 1.14),
+    ("medium", 1.3087, 1.311),
+    ("medium", np.float32(1.3087), np.float32(1.311)),
+])  # fmt: skip
+def test_computed_products_match_like_the_literals(cls, containment, collapse):
+    # 1.15 x 1.046 = 1.2028999999999999 in binary64, one step below 1.2029.
+    # 22 x 1.196 / Pc = 26.312 / 24.50173434; 22 x 1.311 / Pc = 28.842 / Pc.
+    result = run_appraisal(
+        _packet(internal_pressure=0, external_pressure=22,
+                resistance_factors={"pressure_containment": containment,
+                                    "collapse": collapse})
+    )  # fmt: skip
+    row = _row(result, "collapse")
+    assert row["basis"] == "factored code check"
+    assert row["safety_class"] == cls
+    expected = {"low": 1.073883164, "medium": 1.177141161}
+    assert row["utilization"] == pytest.approx(expected[cls], abs=1e-8)
+    assert result["code_pass"] is False
+    json.dumps(result)
+
+
+def test_computed_low_product_is_the_same_code_fail_as_the_literal():
+    def run(containment):
+        result = run_appraisal(
+            _packet(internal_pressure=0, external_pressure=22,
+                    resistance_factors={"pressure_containment": containment,
+                                        "collapse": 1.15 * 1.04})
+        )  # fmt: skip
+        for row in result["checks"]:
+            row.pop("resistance_factor_input")
+        return result
+
+    literal, computed = run(1.2029), run(1.15 * 1.046)
+    assert literal["code_pass"] is False and computed["code_pass"] is False
+    assert literal["checks"] == computed["checks"]
+
+
+@pytest.mark.parametrize("containment, collapse", [
+    (1.15 * 1.308, 1.15 * 1.26), (1.5042, 1.449),
+    (np.float32(1.5042), np.float32(1.449)),
+])  # fmt: skip
+def test_high_class_is_a_factored_code_check(containment, collapse):
+    # High class, ST table (Karamanos 2023, Table 8.2): containment 1.15 x
+    # 1.308 = 1.5042, collapse 1.15 x 1.26 = 1.449. At 0 / 22 MPa collapse is
+    # 22 x 1.449 / Pc = 31.878 / 24.50173434 = 1.301050756, a code failure.
+    result = run_appraisal(
+        _packet(internal_pressure=0, external_pressure=22,
+                resistance_factors={"pressure_containment": containment,
+                                    "collapse": collapse})
+    )  # fmt: skip
+    assert {r["safety_class"] for r in result["checks"]} == {"high"}
+    assert _row(result, "collapse")["utilization"] == pytest.approx(
+        1.301050756, abs=1e-8
+    )
+    assert (result["passes"], result["code_pass"]) == (False, False)
+
+
+def test_tiny_demand_is_not_lost_to_underflow():
+    # Demand 1e-322 is stored as 9.88131e-323; 1e308 x 9.88131e-323 / Pb =
+    # 9.88131e-15 / 43.30127019 = 2.28199147e-16, above 1e-5 x 1e-12 = 1e-17.
+    packet = _packet(internal_pressure=1e-322, external_pressure=0,
+                     resistance_factors={"pressure_containment": 1e308},
+                     submitted={"pressure_containment": 0})  # fmt: skip
+    packet["tolerance"] = 1e-5
+    result = run_appraisal(packet)
+    row = _row(result, "pressure_containment")
+    expected = 2.2819914689903195e-16
+    assert row["utilization"] == pytest.approx(expected, rel=1e-12, abs=0)
+    assert row["discrepancy"] is True
+    assert result["submission_agrees"] is False
+
+
+@pytest.mark.parametrize("p_i, gamma, expected", [
+    (1e308, 2, 4.618802153517e306),  # 2 x 1e308 overflows if multiplied first
+    (1e-322, 1e308, 2.2819914689903195e-16),  # 1e-322 / Pb underflows to 0
+    (25.0, 1, 25.0 / PB),
+])  # fmt: skip
+def test_utilisation_is_exact_at_both_extremes(p_i, gamma, expected):
+    result = run_appraisal(
+        _packet(internal_pressure=p_i, external_pressure=0,
+                resistance_factors={"pressure_containment": gamma})
+    )  # fmt: skip
+    utilization = _row(result, "pressure_containment")["utilization"]
+    assert utilization == pytest.approx(expected, rel=1e-12, abs=0)
+
+
+# --- second-reader round 4 -------------------------------------------------
+
+
+def _near_unity(collapse):
+    # 18.68934 x 1.311 = 24.50172474, below Pc = 24.50173434;
+    # 18.68934 x 1.311001 = 24.50174342934, above Pc.
+    return run_appraisal(
+        _packet(internal_pressure=0, external_pressure=18.68934,
+                resistance_factors={"pressure_containment": 1.3087,
+                                    "collapse": collapse})
+    )  # fmt: skip
+
+
+def test_nearby_factor_is_not_replaced_by_the_tabulated_value():
+    near = _near_unity(1.311001)
+    row = _row(near, "collapse")
+    assert row["resistance_factor"] == 1.311001
+    assert row["safety_class"] is None
+    # 24.50174342934 / 24.50173434364 = 1 + 9.0857e-6 / 24.5017 = 1.000000371
+    assert row["utilization"] == pytest.approx(1.0000003708185092, rel=1e-12, abs=0)
+    assert (near["passes"], near["code_pass"]) == (False, None)
+
+    genuine = _near_unity(1.311)
+    # 24.50172474 / Pc = 1 - 9.6036e-6 / 24.5017 = 0.999999608
+    assert _row(genuine, "collapse")["utilization"] == pytest.approx(
+        0.9999996080423017, rel=1e-12, abs=0
+    )
+    assert (genuine["passes"], genuine["code_pass"]) == (True, True)
+
+
+@pytest.mark.parametrize("collapse", [
+    1.311001, 1.3109995, 1.311 * (1 + 1e-7),
+    math.nextafter(1.311, 2.0), math.nextafter(1.15 * 1.14, 0.0),
+    np.float64(np.float32(1.311)) * (1 + 1e-9),
+])  # fmt: skip
+def test_only_exact_representations_of_a_tabulated_factor_match(collapse):
+    assert _row(_near_unity(collapse), "collapse")["safety_class"] is None
+
+
+@pytest.mark.parametrize("collapse", [
+    1.311, 1.15 * 1.14, 1.14 * 1.15, np.float32(1.311),
+    np.float32(np.float32(1.15) * np.float32(1.14)), np.float64(1.311),
+])  # fmt: skip
+def test_every_supported_representation_of_medium_collapse_matches(collapse):
+    assert _row(_near_unity(collapse), "collapse")["safety_class"] == "medium"
+
+
+def test_sub_ulp_exceedance_fails_although_reported_ratio_rounds_to_one():
+    # Stored demand x 1.2029 = 43.3012701892219394 (decimal), above stored
+    # Pb = 43.3012701892219383; the exact ratio is 1 + 9.4e-17.
+    result = run_appraisal(
+        _packet(internal_pressure=35.99739811224702, external_pressure=0,
+                resistance_factors={"pressure_containment": 1.2029,
+                                    "collapse": 1.196})
+    )  # fmt: skip
+    row = _row(result, "pressure_containment")
+    exact = (Fraction(row["resistance_factor"]) * Fraction(row["demand"])
+             / Fraction(row["capacity"]))  # fmt: skip
+    assert exact > 1
+    assert row["utilization"] == 1.0
+    assert row["passes"] is False
+    assert (result["passes"], result["code_pass"]) == (False, False)
+
+
+@pytest.mark.parametrize("gamma", [1, 2, np.int32(4)])
+def test_exact_unity_still_passes(gamma):
+    # Demand Pb / gamma is exact for powers of two, so gamma x demand / Pb = 1.
+    result = run_appraisal(
+        _packet(internal_pressure=PB / int(gamma), external_pressure=0,
+                resistance_factors={"pressure_containment": gamma})
+    )  # fmt: skip
+    row = _row(result, "pressure_containment")
+    assert row["capacity"] == PB
+    assert row["utilization"] == 1.0
+    assert row["passes"] is True
+
+
+def test_nan_factor_and_missing_pressure_still_raise():
+    with pytest.raises(ValueError, match="finite"):
+        _near_unity(float("nan"))
+    packet = _packet()
+    del packet["load_cases"][0]["external_pressure"]
+    with pytest.raises(ValueError, match="external_pressure"):
+        run_appraisal(packet)
+
+
+_HIGH = {"pressure_containment": 1.5042, "collapse": 1.449}
+
+
+def test_exceedance_lost_to_a_rounded_pressure_difference_fails():
+    # 29 - 0.213089888829983 rounds to 28.786910111170016 in binary64, and
+    # that x 1.5042 sits 6.1e-16 MPa below Pb; the exact difference x 1.5042
+    # is 43.30127018922193903 > Pb = 43.30127018922193827 (ratio 1 + 1.8e-17).
+    p_e = 0.213089888829983
+    result = run_appraisal(
+        _packet(internal_pressure=29, external_pressure=p_e,
+                resistance_factors=_HIGH)
+    )  # fmt: skip
+    row = _row(result, "pressure_containment")
+    exact = (Fraction(29) - Fraction(p_e)) * Fraction(1.5042) / Fraction(PB)
+    assert exact > 1
+    assert Fraction(29 - p_e) * Fraction(1.5042) / Fraction(PB) <= 1
+    assert row["capacity"] == PB
+    assert row["utilization"] == 1.0
+    assert row["passes"] is False
+    assert (result["passes"], result["code_pass"]) == (False, False)
+
+
+@pytest.mark.parametrize("p_i, p_e", [
+    (np.int32(29), 0.213089888829983),
+    (29, np.float64(0.213089888829983)),
+])  # fmt: skip
+def test_exact_difference_holds_for_numpy_inputs(p_i, p_e):
+    result = run_appraisal(
+        _packet(internal_pressure=p_i, external_pressure=p_e,
+                resistance_factors=_HIGH)
+    )  # fmt: skip
+    assert (result["passes"], result["code_pass"]) == (False, False)
+
+
+def test_collapse_difference_is_exact_too():
+    # Min internal pressure 0.1 and external 18.8: demand 18.7 is not exact in
+    # binary64 but the exact difference still gives a finite, stated ratio.
+    result = run_appraisal(
+        _packet(internal_pressure=0.1, external_pressure=18.8,
+                min_internal_pressure=0.1)
+    )  # fmt: skip
+    row = _row(result, "collapse")
+    exact = (Fraction(18.8) - Fraction(0.1)) / Fraction(row["capacity"])
+    assert row["utilization"] == float(exact)
+    assert row["demand"] == float(Fraction(18.8) - Fraction(0.1))
+
+
+@pytest.mark.parametrize("order", [("A", "B"), ("B", "A")])
+def test_governing_case_is_the_exact_maximum_when_ratios_round_to_one(order):
+    # Both containment ratios print 1.0. Exact ratios minus 1: A -1.4e-17
+    # (passes), B +1.1e-16 (fails). B governs in either order.
+    pressures = {"A": 28.786910111170016, "B": 28.78691011117002}
+    packet = _packet(resistance_factors=_HIGH)
+    base = packet["load_cases"][0]
+    packet["load_cases"] = [
+        dict(base, name=n, internal_pressure=pressures[n], external_pressure=0)
+        for n in order
+    ]
+    result = run_appraisal(packet)
+    rows = {r["case"]: r for r in result["checks"]
+            if r["check"] == "pressure_containment"}  # fmt: skip
+    assert rows["A"]["utilization"] == rows["B"]["utilization"] == 1.0
+    assert (rows["A"]["passes"], rows["B"]["passes"]) == (True, False)
+    assert result["governing"] == {"case": "B", "check": "pressure_containment",
+                                   "utilization": 1.0}  # fmt: skip
+    assert (result["passes"], result["code_pass"]) == (False, False)
+
+
+def test_governing_tie_keeps_the_first_case():
+    packet = _packet()
+    base = packet["load_cases"][0]
+    packet["load_cases"] = [dict(base, name="first"), dict(base, name="second")]
+    assert run_appraisal(packet)["governing"]["case"] == "first"
+
+
+HIGH = {"pressure_containment": 1.5042, "collapse": 1.449}
+
+
+@pytest.mark.parametrize("offset", [0, 2**53, np.int64(2**53)])
+def test_integer_pressures_are_not_rounded_before_subtraction(offset):
+    # R6.1: 29 MPa containment demand x 1.5042 = 43.6218 > Pb = 43.30127.
+    # Converting 2**53 + 29 to float gives 2**53 + 28 (demand 28, 42.1176 MPa,
+    # a false pass); exact inputs keep demand 29 at any offset.
+    r = run_appraisal(
+        _packet(
+            internal_pressure=offset + 29,
+            external_pressure=offset,
+            min_internal_pressure=offset,
+            resistance_factors=HIGH,
+        )
+    )
+    row = r["checks"][0]
+    assert row["demand"] == 29.0
+    assert row["passes"] is False and r["code_pass"] is False
+
+
+def test_exact_fraction_pressure_above_capacity_fails():
+    # 28.786910111170017 x stored 1.5042 exceeds stored Pb by ~7.7e-16 MPa;
+    # float(Fraction) rounds it below Pb, so it must be kept exact.
+    p = Fraction("28.786910111170017")
+    r = run_appraisal(
+        _packet(internal_pressure=p, external_pressure=0, resistance_factors=HIGH)
+    )
+    row = r["checks"][0]
+    exact = p * Fraction(1.5042) / Fraction(row["capacity"])
+    assert exact > 1
+    assert row["passes"] is False and r["code_pass"] is False
+
+
+def test_lossy_extended_precision_pressure_rejected():
+    value = np.longdouble(1) / np.longdouble(3)
+    if float(value) == value:
+        pytest.skip("longdouble is binary64 on this platform")
+    with pytest.raises(ValueError, match="exactly"):
+        run_appraisal(_packet(internal_pressure=value))
+
+
+@pytest.mark.parametrize("value", [10**400, Fraction(10**400, 3)])
+def test_pressure_beyond_float_range_rejected(value):
+    with pytest.raises(ValueError, match="finite"):
+        run_appraisal(_packet(internal_pressure=value))
+
+
+def test_int32_and_fraction_pressures_match_floats():
+    a = run_appraisal(
+        _packet(internal_pressure=np.int32(30), external_pressure=Fraction(5))
+    )
+    b = run_appraisal(_packet())
+    assert a["checks"] == b["checks"]
+
+
+def test_submission_comparison_uses_the_exact_utilisation():
+    # R6.2: exact u = 7.9 x 1.5042 / Pb ~= 0.274430286873151043; the submitted
+    # 0.2716859840044195 differs by 0.0027443028687315310 > 1% of u
+    # (0.0027443028687315104); the rounded u hides the excess.
+    declared = 0.2716859840044195
+    r = run_appraisal(
+        _packet(
+            internal_pressure=8,
+            external_pressure=0.1,
+            resistance_factors=HIGH,
+            submitted={"pressure_containment": declared},
+        )
+    )
+    row = r["checks"][0]
+    u = (Fraction(8) - Fraction(0.1)) * Fraction(1.5042) / Fraction(row["capacity"])
+    assert abs(Fraction(declared) - u) > Fraction(r["tolerance"]) * u
+    assert row["discrepancy"] is True
+    assert r["discrepancies"] == 1 and r["submission_agrees"] is False
+    assert row["delta"] == float(Fraction(declared) - u)
+
+
+def test_output_names_the_separate_st_factor_source():
+    basis = run_appraisal(_packet())["calculation_basis"]
+    assert "DNV-OS-F101 (2013)" in basis["edition_references"]
+    assert "DNV-ST-F101" in basis["factor_source"]
+    assert "Table 8.2" in basis["factor_source"]
+
+
+def test_fraction_factor_near_float32_low_is_not_replaced():
+    # r6 point 1: float(g) is the binary32 form of 1.2029, but g is not.
+    g = Fraction("1.2029000520706177")
+    r = run_appraisal(_packet(internal_pressure=35.997397, external_pressure=0,
+                              resistance_factors=dict(pressure_containment=g,
+                                                      collapse=1.196)))  # fmt: skip
+    row = r["checks"][0]
+    assert row["safety_class"] is None and row["basis"] == "unfactored screen"
+    assert g * Fraction(35.997397) / Fraction(row["capacity"]) > 1
+    assert row["passes"] is False
+    assert (r["passes"], r["code_pass"]) == (False, None)
+
+
+def test_genuine_float32_low_factor_still_matches():
+    g32 = Fraction(float(np.float32(1.2029)))
+    assert g32 == Fraction("1.20290005207061767578125")
+    for g in (np.float32(1.2029), g32):
+        r = run_appraisal(_packet(resistance_factors=dict(pressure_containment=g,
+                                                          collapse=1.196)))  # fmt: skip
+        assert r["checks"][0]["safety_class"] == "low"
+        assert r["checks"][0]["resistance_factor"] == 1.2029
+        assert r["basis"] == "factored code check"
+
+
+def test_int32_factor_is_kept_exact():
+    r = run_appraisal(_packet(resistance_factors=dict(pressure_containment=np.int32(2),
+                                                      collapse=np.int32(1))))  # fmt: skip
+    assert r["checks"][0]["utilization"] == float(Fraction(50) / Fraction(PB))
+    assert r["checks"][0]["resistance_factor_input"] == 2.0
+    assert r["basis"] == "unfactored screen"
+
+
+def test_supplied_tolerance_is_kept_exact():
+    # r6 point 2: exact difference 0.01 exceeds the limit by 1e-19.
+    p = _packet(
+        internal_pressure=PB,
+        external_pressure=0,
+        submitted={"pressure_containment": Fraction("1.01")},
+    )
+    p["tolerance"] = Fraction("0.0099999999999999999")
+    r = run_appraisal(p)
+    assert r["checks"][0]["utilization"] == 1.0
+    assert (r["discrepancies"], r["submission_agrees"]) == (1, False)
+    assert r["tolerance"] == 0.01  # rounded for output only
+    p["tolerance"] = Fraction("0.01")
+    r = run_appraisal(p)
+    assert (r["discrepancies"], r["submission_agrees"]) == (0, True)
+
+
+@pytest.mark.parametrize("tol", [float("nan"), 0, -0.01, np.int32(0)])
+def test_bad_tolerance_rejected(tol):
+    p = _packet()
+    p["tolerance"] = tol
+    with pytest.raises(ValueError, match="tolerance"):
+        run_appraisal(p)
