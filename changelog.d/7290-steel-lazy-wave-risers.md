@@ -1,0 +1,1 @@
+- Add a cited steel lazy-wave riser catalogue (`data/steel_lazy_wave_risers/`, public OrcaFlex example A05 on an FPSO), a solver-neutral case generator and an OrcaFlex modular-generator bridge with an 18-case worked matrix (`riser_database/slwr_cases.py`, part of #7290).

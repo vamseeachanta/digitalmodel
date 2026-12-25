@@ -16,8 +16,8 @@ values set. The Latin hypercube puts exactly one sample in each of
 Technometrics 21(2), 239-245), using ``numpy.random.default_rng(seed)``.
 
 No values are supplied here: every number comes from the caller's base spec
-and ranges. A bridge to ``solvers/orcaflex/modular_generator`` specs is not
-part of this slice (see #7287).
+and ranges. ``case_spec_orcaflex`` bridges riser and mooring cases to
+``solvers/orcaflex/modular_generator`` specs (#7287).
 """
 
 from __future__ import annotations
