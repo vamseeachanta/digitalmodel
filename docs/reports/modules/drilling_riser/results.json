@@ -43,6 +43,144 @@
       "upward_heave_m": -12.0
     }
   ],
+  "correction": {
+    "down": {
+      "corrected_deg": 1.2000000000000008,
+      "decision_deg": 1.5000000000000002,
+      "raw_deg": 1.5000000000000002,
+      "status": "active",
+      "utilisation": 0.7500000000000001
+    },
+    "f20_minus_one_deg": 0.5,
+    "f21_nan_limit": "ValueError: fj_max_limit_deg must be finite, got nan",
+    "f21_zero_limit": "ValueError: fj_max_limit_deg must be finite and positive, got 0.0",
+    "fit_up": {
+      "lower": {
+        "bias": 4.950088270260303e-16,
+        "scale": 0.8000000000000002,
+        "status": "active"
+      },
+      "upper": {
+        "bias": 0.10000000000000034,
+        "scale": 1.2,
+        "status": "active"
+      }
+    },
+    "inputs": {
+      "angle_lower_deg": -1.0,
+      "angle_upper_deg": 1.5,
+      "down": {
+        "lower": [
+          0.8,
+          0.0
+        ],
+        "upper": [
+          0.8,
+          0.0
+        ]
+      },
+      "dyn_angle_deg": 0.5,
+      "max_limit_deg": 4.0,
+      "mean_limit_deg": 2.0,
+      "out_of_domain_upper_deg": 2.5,
+      "pred_deg": [
+        0.5,
+        0.75,
+        1.0,
+        1.25,
+        1.5,
+        1.75,
+        2.0,
+        2.25
+      ],
+      "up": {
+        "lower": [
+          0.8,
+          0.0
+        ],
+        "upper": [
+          1.2,
+          0.1
+        ]
+      },
+      "von_mises_factor": 0.67
+    },
+    "out_of_domain": {
+      "corrected_deg": 2.5,
+      "decision_deg": 2.5,
+      "raw_deg": 2.5,
+      "status": "escalate",
+      "utilisation": 1.25
+    },
+    "seven_pairs": {
+      "corrected_deg": 1.5000000000000002,
+      "decision_deg": 1.5000000000000002,
+      "raw_deg": 1.5000000000000002,
+      "status": "escalate",
+      "utilisation": 0.7500000000000001
+    },
+    "up": {
+      "corrected_deg": 1.9000000000000006,
+      "decision_deg": 1.9000000000000006,
+      "raw_deg": 1.5000000000000002,
+      "status": "active",
+      "utilisation": 0.9500000000000003
+    }
+  },
+  "damping": {
+    "alpha": 0.005711986642890533,
+    "beta": 0.0057874524760689215,
+    "f17_unknown_joint": "ValueError: joint_type must be one of ['bare', 'bolted_connector', 'buoyant'] for steel, got 'welded'",
+    "f17_unknown_material": "ValueError: material must be one of ['steel', 'titanium'], got 'aluminium'",
+    "inputs": {
+      "check_hz": [
+        0.02,
+        0.05,
+        0.158113883008419,
+        0.5,
+        1.0
+      ],
+      "f1_hz": 0.05,
+      "f2_hz": 0.5,
+      "zeta": 0.01
+    },
+    "omega_1": 0.3141592653589793,
+    "omega_2": 3.141592653589793,
+    "rows": [
+      {
+        "freq_hz": 0.02,
+        "zeta": 0.02309090909090909
+      },
+      {
+        "freq_hz": 0.05,
+        "zeta": 0.01
+      },
+      {
+        "freq_hz": 0.158113883008419,
+        "zeta": 0.00574959574576069
+      },
+      {
+        "freq_hz": 0.5,
+        "zeta": 0.01
+      },
+      {
+        "freq_hz": 1.0,
+        "zeta": 0.018636363636363635
+      }
+    ],
+    "table": {
+      "steel": {
+        "bare": 0.003,
+        "bolted_connector": 0.01,
+        "buoyant": 0.008
+      },
+      "titanium": {
+        "bare": 0.002,
+        "bolted_connector": 0.008,
+        "buoyant": 0.006
+      }
+    }
+  },
   "drift": {
     "config": {
       "m_eff_low_kg": 150000000.0,

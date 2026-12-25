@@ -385,6 +385,79 @@
       "value": null
     }
   },
+  "drivability": {
+    "free_rod": {
+      "final_displacement_m": [
+        0.001,
+        0.001,
+        0.001,
+        0.001,
+        0.001
+      ],
+      "kinetic_j": 392.5,
+      "max_abs_residual_j": 0.0,
+      "max_abs_stress_pa": 0.0
+    },
+    "impact": {
+      "initial_energy_j": 10000.000000000002,
+      "max_abs_residual_j": 2.1827872842550278e-11,
+      "max_compressive_stress_pa": [
+        130104992.17808999,
+        124203469.22281736,
+        103815738.31515299,
+        31889341.65752018
+      ],
+      "momentum_end_kg_m_s": 6324.555320336759,
+      "peak_cushion_force_n": 1238886.9945535483,
+      "permanent_set_m": null,
+      "ram_velocity_m_s": 3.1622776601683795,
+      "settled": false
+    },
+    "inputs": {
+      "free_rod": {
+        "duration_s": 0.001,
+        "time_step_s": 2e-05,
+        "velocity_m_s": 1.0
+      },
+      "hammer": {
+        "cushion_stiffness_n_m": 1000000000.0,
+        "duration_s": 0.002,
+        "energy_j": 10000.0,
+        "mass_kg": 2000.0,
+        "time_step_s": 2e-05
+      },
+      "pile": {
+        "area_m2": 0.01,
+        "density_kg_m3": 7850.0,
+        "length_m": 10.0,
+        "segments": 4,
+        "youngs_modulus_pa": 200000000000.0
+      }
+    },
+    "pile": {
+      "masses_kg": [
+        98.125,
+        196.25,
+        196.25,
+        196.25,
+        98.125
+      ],
+      "recommended_time_step_s": 3.502231431530475e-05,
+      "settling_window_s": 0.005228202256934565,
+      "stiffnesses_n_m": [
+        800000000.0,
+        800000000.0,
+        800000000.0,
+        800000000.0
+      ]
+    },
+    "refusals": {
+      "hammer mass True (F23)": "ValueError: hammer mass must be a finite real number, got True",
+      "pile length '10' (F24)": "ValueError: length must be a finite real number, got '10'",
+      "pile length 10**400 (F24)": "ValueError: length must be a finite real number, got an integer too large for a float",
+      "pile length True (F23)": "ValueError: length must be a finite real number, got True"
+    }
+  },
   "inputs": {
     "ags4_scpg_car": "0.80",
     "ags4_scpt_rows": [
@@ -513,6 +586,27 @@
       ]
     ],
     "curve_strength_kpa": 75.0,
+    "drivability": {
+      "free_rod": {
+        "duration_s": 0.001,
+        "time_step_s": 2e-05,
+        "velocity_m_s": 1.0
+      },
+      "hammer": {
+        "cushion_stiffness_n_m": 1000000000.0,
+        "duration_s": 0.002,
+        "energy_j": 10000.0,
+        "mass_kg": 2000.0,
+        "time_step_s": 2e-05
+      },
+      "pile": {
+        "area_m2": 0.01,
+        "density_kg_m3": 7850.0,
+        "length_m": 10.0,
+        "segments": 4,
+        "youngs_modulus_pa": 200000000000.0
+      }
+    },
     "gef_area_ratio": 0.8,
     "gef_columns": {
       "coneResistance": [
@@ -583,6 +677,23 @@
         "type": "sand"
       }
     ],
+    "pipeline_scour": {
+      "branch_kc": 28.5,
+      "current_only": {
+        "current_velocity_ms": 0.5
+      },
+      "diameter_m": 0.3,
+      "published_example": {
+        "current_velocity_ms": 0.43,
+        "wave_period_s": 10.0,
+        "wave_velocity_ms": 0.86
+      },
+      "waves_only": {
+        "current_velocity_ms": 0.0,
+        "wave_period_s": 10.0,
+        "wave_velocity_ms": 0.75
+      }
+    },
     "psi_sweep": [
       0.25,
       0.5,
@@ -791,6 +902,60 @@
         "unit_friction_kpa": 96.0
       }
     ]
+  },
+  "pipeline_scour": {
+    "branch_edges": {
+      "m_0.4_lower": 0.8202895990560973,
+      "m_0.4_upper": 0.8354102916892466,
+      "m_0.7": 0.947933685147032,
+      "m_0.7_above": 1.0
+    },
+    "current_only": {
+      "current_ratio": 1.0,
+      "in_checked_range": true,
+      "keulegan_carpenter": 0.0,
+      "scour_depth_m": 0.18,
+      "standard_deviation_m": 0.06,
+      "wave_factor": 1.0
+    },
+    "inputs": {
+      "branch_kc": 28.5,
+      "current_only": {
+        "current_velocity_ms": 0.5
+      },
+      "diameter_m": 0.3,
+      "published_example": {
+        "current_velocity_ms": 0.43,
+        "wave_period_s": 10.0,
+        "wave_velocity_ms": 0.86
+      },
+      "waves_only": {
+        "current_velocity_ms": 0.0,
+        "wave_period_s": 10.0,
+        "wave_velocity_ms": 0.75
+      }
+    },
+    "published_example": {
+      "current_ratio": 0.3333333333333333,
+      "in_checked_range": true,
+      "keulegan_carpenter": 28.666666666666668,
+      "scour_depth_m": 0.14337329210253158,
+      "standard_deviation_m": 0.04779109736751053,
+      "wave_factor": 0.7965182894585088
+    },
+    "refusals": {
+      "current ratio 1.1": "ValueError: current_ratio must not exceed 1",
+      "diameter True": "ValueError: pipe_diameter_m must be a number",
+      "waves without a period": "ValueError: wave_period_s is required when there are waves"
+    },
+    "waves_only": {
+      "current_ratio": 0.0,
+      "in_checked_range": true,
+      "keulegan_carpenter": 25.0,
+      "scour_depth_m": 0.1503882655842057,
+      "standard_deviation_m": 0.050129421861401895,
+      "wave_factor": 0.8354903643566983
+    }
   },
   "psi_sweep": [
     {
