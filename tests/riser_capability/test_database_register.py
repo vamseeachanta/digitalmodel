@@ -603,3 +603,18 @@ def test_regional_soil_profile_unresolved_parameter_id_stops_generation(builder,
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="P98"):
         builder.build_register(inputs)
+
+
+# #7297: the on-bottom stability safety-factor catalogue is a register row with recounted, cited records.
+def test_on_bottom_stability_catalogue_is_registered_and_recounted(builder):
+    path = "data/on_bottom_stability/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline on-bottom stability"
+    # DNV-RP-F109 (2010) Tables 3-5 to 3-8, safety class normal: 8 gamma_SC rows.
+    assert row["count"] == len(records) == 8
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
