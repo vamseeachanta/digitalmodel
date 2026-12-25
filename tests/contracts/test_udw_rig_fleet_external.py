@@ -6,8 +6,11 @@ from pathlib import Path
 import re
 from urllib.parse import urlparse
 
+import numpy as np
 import pytest
 import yaml
+
+from digitalmodel.common.validate import in_range, positive
 
 DATA_PATH = (
     Path(__file__).resolve().parents[2]
@@ -22,6 +25,10 @@ RIG_FIELDS = {
 CONTRACT_FIELDS = {
     "rig", "customer", "location", "status", "start", "end",
     "dayrate_usd", "source_keys", "as_published_on", "footnote_1",
+}
+FLEET_ROW_FIELDS = {
+    "segment", "quarter_ended", "utilization_pct",
+    "average_daily_revenue_usd", "revenue_efficiency_pct",
 }
 
 
@@ -126,6 +133,30 @@ def validate_contract(row, sources, rig_names):
         assert previous["as_published_on"] == sources[previous["source_key"]]["published"]
 
 
+def validate_fleet_statistics(block, sources):
+    """Contractor-reported fleet statistics: one source, three quarter columns."""
+    assert set(block) == {
+        "source_key", "as_published_on", "checked", "scope", "definitions", "rows",
+    }
+    assert block["source_key"] in sources
+    assert block["as_published_on"] == sources[block["source_key"]]["published"]
+    iso_date(block["checked"])
+    assert "not a market-wide figure" in block["scope"]
+    assert set(block["definitions"]) == {
+        "utilization_pct", "average_daily_revenue_usd", "revenue_efficiency_pct",
+    }
+    quarters = []
+    for row in block["rows"]:
+        assert set(row) == FLEET_ROW_FIELDS
+        assert row["segment"] == "Ultra-deepwater floaters"
+        iso_date(row["quarter_ended"])
+        quarters.append(row["quarter_ended"])
+        for field in ("utilization_pct", "revenue_efficiency_pct"):
+            in_range(field, row[field], 0, 100)
+        positive("average_daily_revenue_usd", row["average_daily_revenue_usd"])
+    assert quarters == ["2026-06-30", "2026-03-31", "2025-06-30"]
+
+
 def validate_data(data):
     assert list(data)[:5] == [
         "schema_version", "data_class", "source_of_entries", "checked", "limits",
@@ -140,13 +171,17 @@ def validate_data(data):
     assert "must not be read as a census" in limits
     assert "no trend or forecast is implied" in limits
     keys = [source["key"] for source in data["sources"]]
-    assert keys == [f"S{i}" for i in range(1, 8)]
+    assert keys == [f"S{i}" for i in range(1, 9)]
     sources = {source["key"]: source for source in data["sources"]}
     for source in sources.values():
         parsed = urlparse(source["url"])
         assert parsed.scheme in {"http", "https"} and parsed.netloc
         assert not re.search(r"\s", source["url"])
-        assert source["checked"] == data["checked"]
+        if source["key"] == "S8":
+            assert source["checked"] == data["fleet_operating_statistics"]["checked"]
+        else:
+            assert source["checked"] == data["checked"]
+    validate_fleet_statistics(data["fleet_operating_statistics"], sources)
     validate_rigs(data["rigs"], sources)
     assert len(data["contracts"]) == 18
     names = {rig["name"]["value"] for rig in data["rigs"]}
@@ -232,3 +267,57 @@ def test_invalid_sister_rig_document_dates_rejected(data, defect):
         rig["source_date_remark"] = "undated"
     with pytest.raises(AssertionError):
         validate_shared_source_dates(rig, source)
+
+
+def test_fleet_statistics_values(data):
+    rows = {row["quarter_ended"]: row for row in data["fleet_operating_statistics"]["rows"]}
+    assert rows["2026-06-30"]["utilization_pct"] == 72.6
+    assert rows["2026-06-30"]["average_daily_revenue_usd"] == 455500
+    assert rows["2026-06-30"]["revenue_efficiency_pct"] == 95.7
+    assert rows["2026-03-31"]["utilization_pct"] == 82.1
+    assert rows["2025-06-30"]["average_daily_revenue_usd"] == 457200
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("utilization_pct", float("nan")),
+    ("utilization_pct", None),
+    ("utilization_pct", True),
+    ("utilization_pct", np.bool_(True)),
+    ("utilization_pct", "72.6%"),
+    ("utilization_pct", 172.6),
+    ("utilization_pct", complex(72.6, 0)),
+    ("revenue_efficiency_pct", -1.0),
+    ("average_daily_revenue_usd", 0),
+    ("average_daily_revenue_usd", np.int32(-455500)),
+    ("average_daily_revenue_usd", float("inf")),
+    ("quarter_ended", "2026-13-30"),
+    ("segment", "Harsh environment floaters"),
+])
+def test_invalid_fleet_statistic_rejected(data, field, bad):
+    broken = deepcopy(data)
+    broken["fleet_operating_statistics"]["rows"][0][field] = bad
+    with pytest.raises((AssertionError, ValueError, TypeError)):
+        validate_data(broken)
+
+
+def test_fleet_statistic_accepts_numpy_scalars(data):
+    block = deepcopy(data["fleet_operating_statistics"])
+    block["rows"][0]["average_daily_revenue_usd"] = np.int32(455500)
+    block["rows"][0]["utilization_pct"] = np.float64(72.6)
+    sources = {source["key"]: source for source in data["sources"]}
+    validate_fleet_statistics(block, sources)
+
+
+@pytest.mark.parametrize("defect", ["missing_column", "unknown_source", "market_scope"])
+def test_fleet_statistics_layout_rejected(data, defect):
+    broken = deepcopy(data)
+    block = broken["fleet_operating_statistics"]
+    if defect == "missing_column":
+        for row in block["rows"]:
+            row.pop("utilization_pct")
+    elif defect == "unknown_source":
+        block["source_key"] = "S9"
+    else:
+        block["scope"] = "Market-wide utilization."
+    with pytest.raises((AssertionError, KeyError)):
+        validate_data(broken)

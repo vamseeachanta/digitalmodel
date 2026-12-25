@@ -1,10 +1,10 @@
 # Unlocking the CAD Estate for Blender
 
-**Issue:** adapter epic [#1011](https://github.com/vamseeachanta/digitalmodel/issues/1011) · validated 2026-06-25 (Blender on ace-linux-2, conversion on ace-linux-1).
+**Issue:** adapter epic [#1011](https://github.com/vamseeachanta/digitalmodel/issues/1011) · validated 2026-06-25 (Blender on the second Linux development workstation, conversion on the Linux development workstation).
 **Question:** how to read the CAD data in Blender. **Answer:** Blender can't read CAD natively — convert to glTF
 with the license-free Tier-0 pipeline ([pilot](../pilot-tier0-results.md)) first.
 
-## What Blender reads (5.1, ace-linux-2)
+## What Blender reads (5.1, the second Linux development workstation)
 
 Probed headless (`blender -b --python`):
 
@@ -18,12 +18,12 @@ not "import STEP directly".
 ## The unlock pipeline (proven end-to-end)
 
 ```
- STEP/IGES ──(ace-linux-1: pythonocc/OCC → glTF)──▶ .glb on the share ──▶ Blender (ace-linux-2)
+ STEP/IGES ──(the Linux development workstation: pythonocc/OCC → glTF)──▶ .glb on the share ──▶ Blender (the second Linux development workstation)
  native SW/Inventor ──(one-time seat export)──▶ STEP ──▶ (same as above)
  DWG ──(ODA → DXF)──▶ Blender DXF import (2D)        DXF ──▶ Blender directly (2D)
 ```
 
-- **Geometry conversion stays on ace-linux-1** (where OCC/`cadpilot` lives); **Blender stays on ace-linux-2** and
+- **Geometry conversion stays on the Linux development workstation** (where OCC/`cadpilot` lives); **Blender stays on the second Linux development workstation** and
   reads the resulting `.glb` from the share. No CAD license needed for the neutral path.
 - **Validated:** a real STEP riser sub-assembly → glTF (a1) → **imported into Blender 5.1 on a2** (10,234 verts /
   19,732 faces, matching the source) → **headless-rendered to PNG**. Both import and render confirmed.
