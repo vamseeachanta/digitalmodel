@@ -1,0 +1,252 @@
+# ABOUTME: Bridge from a solver-neutral case spec to an OrcaFlex modular_generator ProjectInputSpec.
+# ABOUTME: Riser and mooring structures; every neutral key names its unit and unknown keys are refused (#7287).
+"""Solver-neutral case spec to ``modular_generator`` ``ProjectInputSpec``.
+
+A neutral key is the modular-generator field name plus a unit suffix, for
+example ``outer_diameter_m`` for ``outer_diameter`` (m) and
+``mass_per_length_te_m`` for ``mass_per_length`` (te/m). The bridge checks the
+suffix against the unit the generator expects and refuses any other key, so a
+value given in another unit (``mass_per_length_kg_m``) or an unknown key is
+never dropped or passed through unconverted. No value is defaulted here: what
+the neutral spec does not give is left to the generator's own defaults, and the
+water depth is required.
+
+Covered structures (``structure.type``): ``riser`` (``Riser``: vessel, line
+types, lines) and ``mooring`` (``MooringSystem`` plus the host vessel under
+``generic``). ``analysis.solver`` must be ``orcaflex``. Wave and current
+headings are passed unchanged as the generator's ``direction`` (degrees).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import ValidationError
+
+from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
+
+# Field -> unit suffix of the neutral key; None means the key carries no unit.
+_LINE_TYPE = {
+    "name": None, "description": None, "outer_diameter": "m", "inner_diameter": "m",
+    "contact_diameter": "m", "mass_per_length": "te_m", "bending_stiffness": "kn_m2",
+    "axial_stiffness": "kn", "torsional_stiffness": "kn_m2", "poisson_ratio": None,
+    "compression_is_limited": None, "allowable_tension": "kn", "min_bend_radius": "m",
+    "drag_coefficient": None, "added_mass_coefficient": None, "axial_drag_coefficient": None,
+    "seabed_lateral_friction": None, "seabed_axial_friction": None, "stress_od": "m",
+    "stress_id": "m",
+}
+_VESSEL = {
+    "name": None, "type_name": None, "length": "m", "position": "m", "orientation": "deg",
+    "primary_motion": None, "superimposed_motion": None, "included_in_statics": None,
+}
+_END = {
+    "type": None, "name": None, "position": "m", "azimuth": "deg", "declination": "deg",
+    "gamma": "deg", "bending_stiffness": "kn_m_rad",
+}
+_SECTION = {"line_type": None, "length": "m", "segment_length": "m"}
+_CONTENTS = {"density": "te_m3", "pressure": "kpa"}
+_RISER_LINE = {
+    "name": None, "configuration": None, "end_a": None, "end_b": None, "sections": None,
+    "contents": None, "lay_azimuth": "deg", "statics_method": None, "include_torsion": None,
+}
+_SEGMENT = {
+    "type": None, "diameter": "m", "length": "m", "grade": None, "breaking_load": "kn",
+    "axial_stiffness": "kn", "segment_length": "m", "mass_per_length": "te_m",
+    "drag_coefficient": None, "added_mass_coefficient": None,
+    "seabed_lateral_friction": None, "property_basis": None,
+}
+_MOORING_END = {"type": None, "position": "m", "vessel": None}
+_MOORING_LINE = {
+    "name": None, "segments": None, "anchor": None, "fairlead": None, "pretension": "kn",
+    "lay_azimuth": "deg",
+}
+# Neutral environment keys -> (modular field, unit suffix).
+_WAVE = {
+    "theory": ("type", None), "height_m": ("height", "m"), "hs_m": ("height", "m"),
+    "period_s": ("period", "s"), "tp_s": ("tp", "s"), "tz_s": ("tz", "s"),
+    "heading_deg": ("direction", "deg"), "gamma": ("gamma", None),
+    "stream_order": ("stream_order", None),
+}
+_CURRENT = {"surface_speed_m_s": "speed", "heading_deg": "direction", "profile": "profile"}
+_WIND = {"speed_m_s": "speed", "heading_deg": "direction"}
+_SEABED = {"slope_deg": "slope", "normal_stiffness_kn_m_m2": "normal",
+           "shear_stiffness_kn_m_m2": "shear"}
+_SPECTRAL = {"jonswap", "pierson_moskowitz", "pierson-moskowitz", "torsethaugen", "ochi-hubble"}
+
+
+def _keys(table: dict[str, str | None]) -> dict[str, str]:
+    return {(field if unit is None else f"{field}_{unit}"): field for field, unit in table.items()}
+
+
+def _map(obj: Any, table: dict[str, str | None], where: str) -> dict[str, Any]:
+    if not isinstance(obj, dict):
+        raise CaseSpecError(f"{where}: expected a mapping")
+    names = _keys(table)
+    out = {}
+    for key, value in obj.items():
+        if key not in names:
+            raise CaseSpecError(
+                f"{where}.{key}: unknown key or unit; expected one of {sorted(names)}")
+        out[names[key]] = value
+    return out
+
+
+def _rename(obj: Any, table: dict[str, str], where: str) -> dict[str, Any]:
+    if not isinstance(obj, dict):
+        raise CaseSpecError(f"{where}: expected a mapping")
+    unknown = sorted(set(obj) - set(table))
+    if unknown:
+        raise CaseSpecError(f"{where}.{unknown[0]}: unknown key; expected one of {sorted(table)}")
+    return {table[key]: value for key, value in obj.items()}
+
+
+def _items(obj: Any, where: str) -> list[Any]:
+    if not isinstance(obj, list) or not obj:
+        raise CaseSpecError(f"{where}: expected a non-empty list")
+    return obj
+
+
+def _environment(env: dict[str, Any]) -> dict[str, Any]:
+    known = {"water_depth_m", "water_density_te_m3", "seabed", "wave", "current", "wind"}
+    unknown = sorted(set(env) - known)
+    if unknown:
+        raise CaseSpecError(f"environment.{unknown[0]}: unknown key; expected one of {sorted(known)}")
+    if "water_depth_m" not in env:
+        raise CaseSpecError("environment.water_depth_m is required (no default depth)")
+    water = {"depth": env["water_depth_m"]}
+    if "water_density_te_m3" in env:
+        water["density"] = env["water_density_te_m3"]
+    seabed = _rename(env.get("seabed", {}), _SEABED, "environment.seabed")
+    out: dict[str, Any] = {
+        "water": water,
+        "seabed": {"stiffness": {k: seabed.pop(k) for k in ("normal", "shear") if k in seabed},
+                   **seabed},
+    }
+    if "wave" in env:
+        wave = env["wave"]
+        if not isinstance(wave, dict):
+            raise CaseSpecError("environment.wave: expected a mapping")
+        theory = str(wave.get("theory", "")).strip().casefold()
+        spectral = theory in _SPECTRAL
+        height_key = "hs_m" if spectral else "height_m"
+        wrong = "height_m" if spectral else "hs_m"
+        if wrong in wave:
+            raise CaseSpecError(
+                f"environment.wave.{wrong}: a {'spectral' if spectral else 'regular'} wave "
+                f"({theory or 'no theory'}) takes {height_key}")
+        out["waves"] = {field: wave[key] for key, (field, _unit) in _WAVE.items() if key in wave}
+        unknown = sorted(set(wave) - set(_WAVE))
+        if unknown:
+            raise CaseSpecError(f"environment.wave.{unknown[0]}: unknown key or unit; "
+                                f"expected one of {sorted(_WAVE)}")
+    if "current" in env:
+        out["current"] = _rename(env["current"], _CURRENT, "environment.current")
+    if "wind" in env:
+        out["wind"] = _rename(env["wind"], _WIND, "environment.wind")
+    return out
+
+
+def _riser(structure: dict[str, Any], line_types: list[Any]) -> dict[str, Any]:
+    lines = []
+    for i, line in enumerate(_items(structure.get("lines"), "structure.lines")):
+        where = f"structure.lines.{i}"
+        mapped = _map(line, _RISER_LINE, where)
+        for end in ("end_a", "end_b"):
+            if end in mapped:
+                mapped[end] = _map(mapped[end], _END, f"{where}.{end}")
+        mapped["sections"] = [_map(s, _SECTION, f"{where}.sections.{j}")
+                              for j, s in enumerate(_items(mapped.get("sections"),
+                                                           f"{where}.sections"))]
+        if "contents" in mapped:
+            mapped["contents"] = _map(mapped["contents"], _CONTENTS, f"{where}.contents")
+        lines.append(mapped)
+    return {
+        "vessel": _map(structure.get("vessel"), _VESSEL, "structure.vessel"),
+        "line_types": [_map(lt, _LINE_TYPE, f"line_types.{i}")
+                       for i, lt in enumerate(_items(line_types, "line_types"))],
+        "lines": lines,
+    }
+
+
+def _mooring(structure: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    lines = []
+    for i, line in enumerate(_items(structure.get("lines"), "structure.lines")):
+        where = f"structure.lines.{i}"
+        mapped = _map(line, _MOORING_LINE, where)
+        mapped["segments"] = [_map(s, _SEGMENT, f"{where}.segments.{j}")
+                              for j, s in enumerate(_items(mapped.get("segments"),
+                                                           f"{where}.segments"))]
+        for end in ("anchor", "fairlead"):
+            if end in mapped:
+                mapped[end] = _map(mapped[end], _MOORING_END, f"{where}.{end}")
+        lines.append(mapped)
+    generic = None
+    if "vessel" in structure:
+        v = _map(structure["vessel"], _VESSEL, "structure.vessel")
+        if "name" not in v or "type_name" not in v:
+            raise CaseSpecError("structure.vessel needs name and type_name")
+        vessel_type = {"name": v["type_name"]}
+        if "length" in v:
+            vessel_type["length"] = v["length"]
+        properties = {native: v[field] for field, native in (
+            ("orientation", "Orientation"), ("included_in_statics", "IncludedInStatics"),
+            ("primary_motion", "PrimaryMotion"), ("superimposed_motion", "SuperimposedMotion"),
+        ) if field in v}
+        vessel = {"name": v["name"], "vessel_type": v["type_name"], "connection": "Free"}
+        if "position" in v:
+            vessel["initial_position"] = v["position"]
+        if properties:
+            vessel["properties"] = properties
+        generic = {"vessel_types": [vessel_type], "vessels": [vessel]}
+    return {"lines": lines}, generic
+
+
+def to_modular_dict(case: dict[str, Any]) -> dict[str, Any]:
+    """The ``ProjectInputSpec`` data for one neutral case, before validation."""
+    validate_case_spec(case)
+    solver = case["analysis"].get("solver")
+    if solver != "orcaflex":
+        raise CaseSpecError(f"analysis.solver must be 'orcaflex' for this bridge, got {solver!r}")
+    kind = case["structure"].get("type")
+    if kind not in ("riser", "mooring"):
+        raise CaseSpecError(f"structure.type {kind!r} has no modular_generator bridge yet; "
+                            "covered: riser, mooring")
+    extra = sorted(set(case["structure"]) - {"type", "vessel", "lines"})
+    if extra:
+        raise CaseSpecError(f"structure.{extra[0]}: unknown key for a {kind} bridge")
+    meta = dict(case.get("metadata", {}))
+    if "parameters" in case or "name" not in meta:
+        meta["name"] = case["case_id"]
+    meta.setdefault("description", case["basis"]["statement"])
+    meta.setdefault("operation", case["load_case"].get("name", "not established"))
+    meta.setdefault("project", "not established")
+    meta["structure"] = kind
+    data: dict[str, Any] = {"metadata": meta, "environment": _environment(case["environment"])}
+    if kind == "riser":
+        data["riser"] = _riser(case["structure"], case["line_types"])
+    else:
+        if case["line_types"]:
+            raise CaseSpecError("line_types: a mooring bridge reads segment properties from "
+                                "structure.lines; line_types must be empty")
+        data["mooring"], generic = _mooring(case["structure"])
+        if generic is not None:
+            data["generic"] = generic
+    settings = {k: v for k, v in case["analysis"].items() if k != "solver"}
+    if "duration_s" in settings:
+        raise CaseSpecError("analysis.duration_s: modular_generator Simulation has no total "
+                            "duration field (it would be ignored); give stages_s")
+    analysis = _rename(settings, {"time_step_s": "time_step", "stages_s": "stages"}, "analysis")
+    if analysis:
+        data["simulation"] = analysis
+    return data
+
+
+def to_modular_spec(case: dict[str, Any]):
+    """Validated ``ProjectInputSpec`` for one neutral case; a refused value raises CaseSpecError."""
+    from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
+
+    data = to_modular_dict(case)
+    try:
+        return ProjectInputSpec(**data)
+    except ValidationError as exc:
+        raise CaseSpecError(f"modular_generator refused the case {case['case_id']}: {exc}") from None
