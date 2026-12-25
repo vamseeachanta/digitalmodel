@@ -58,16 +58,16 @@ def _tables(text: str) -> dict:
 def test_two_strata_sorted_with_supplied_text():
     hole = profile_from_ags4_geol(_tables(AGS_TEXT), loca_id="BH01")
     assert isinstance(hole.profile, SoilProfile)
-    assert [(l.top_m, l.bottom_m) for l in hole.profile.layers] == [(0.0, 4.5), (4.5, 12.0)]
+    assert [(layer.top_m, layer.bottom_m) for layer in hole.profile.layers] == [(0.0, 4.5), (4.5, 12.0)]
     assert hole.legend == ("101", "201")
     assert hole.description == ("Loose brown SAND", "Stiff grey CLAY")
-    assert all(l.kind is SoilType.UNKNOWN for l in hole.profile.layers)
-    assert all(l.su_pa is None and l.bulk_weight_n_m3 is None for l in hole.profile.layers)
+    assert all(layer.kind is SoilType.UNKNOWN for layer in hole.profile.layers)
+    assert all(layer.su_pa is None and layer.bulk_weight_n_m3 is None for layer in hole.profile.layers)
 
 
 def test_kind_only_from_caller_mapping():
     hole = profile_from_ags4_geol(_tables(AGS_TEXT), loca_id="BH01", kinds={"201": "clay"})
-    assert [l.kind for l in hole.profile.layers] == [SoilType.UNKNOWN, SoilType.CLAY]
+    assert [layer.kind for layer in hole.profile.layers] == [SoilType.UNKNOWN, SoilType.CLAY]
 
 
 def test_bad_kind_in_mapping_refused():
@@ -120,7 +120,7 @@ def test_ags4_to_profile_to_yaml_keeps_depths():
     hole = profile_from_ags4_geol(_tables(AGS_TEXT), loca_id="BH01", kinds={"101": SoilType.SAND})
     again = load_soil_profile(dump_soil_profile(hole.profile))
     assert again == hole.profile
-    assert [(l.kind, l.top_m, l.bottom_m) for l in again.layers] == [
+    assert [(layer.kind, layer.top_m, layer.bottom_m) for layer in again.layers] == [
         (SoilType.SAND, 0.0, 4.5), (SoilType.UNKNOWN, 4.5, 12.0)]
 
 
@@ -129,7 +129,7 @@ def test_read_ags4_file_with_python_ags4(tmp_path):
     path = tmp_path / "synthetic.ags"
     path.write_bytes(AGS_TEXT.encode("ascii"))
     hole = read_ags4_geol(path, loca_id="BH01")
-    assert [(l.top_m, l.bottom_m) for l in hole.profile.layers] == [(0.0, 4.5), (4.5, 12.0)]
+    assert [(layer.top_m, layer.bottom_m) for layer in hole.profile.layers] == [(0.0, 4.5), (4.5, 12.0)]
     bad = tmp_path / "bad.ags"
     bad.write_bytes(BAD_UNIT_TEXT.encode("ascii"))
     with pytest.raises(AGS4GeolError, match="GEOL_TOP unit"):
