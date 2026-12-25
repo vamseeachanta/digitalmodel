@@ -35,23 +35,35 @@ would be surprising.
 
 ## Tier 1 — blocking. Without these, no diagnosis is defensible.
 
-### 1. Rod string, as actually run — ✅ ANSWERED
+### 1. Rod string, as actually run — reopened
 
 > "4200' of 3/4" steel rods" — Reed, Collide thread, 27 July 2026
 
-Single-diameter, so the frequency taper factor `Fc = 1.000` and every timing
-result above stands as computed.
+That answer does not fit the card. The measured minimum polished-rod load
+(9,274 lb) is 2,411 lb heavier than 4,200 ft of 3/4 in rod weighs in air
+(6,863 lb at 1.634 lb/ft). Friction acts upward on the downstroke, so it lowers
+polished-rod load and widens a card; it cannot lift the whole card.
 
-**This answer sharpens the next question rather than closing the matter.**
-The measured minimum polished-rod load (9,274 lb) is **2,412 lb heavier than
-the entire rod string weighs in air** (6,863 lb, being 4,200 ft × 1.634 lb/ft).
-That is not mechanically possible: friction acts upward on the downstroke, so
-it lowers polished-rod load and widens a card — it cannot lift the whole card.
+Two hard limits apply to any string: MPRL must not exceed the rod weight in
+air `Wr`, and PPRL must not fall below the static upstroke load `Wrf + Fo`
+(`Wrf = Wr (1 - 0.128 x 0.85)`, `Fo = 2,096 lb` as computed in `analyze2.py`).
+For a single-diameter 4,200 ft string (API rod weights including couplings):
 
-Two explanations were open. With the string confirmed as recorded, only one
-survives: **the load cell**.
+| Rod | `Wr` (lb) | MPRL − `Wr` (lb) | `Wrf + Fo` (lb) | PPRL − (`Wrf + Fo`) (lb) | Verdict |
+|---|---:|---:|---:|---:|---|
+| 3/4 in | 6,863 | +2,411 | 8,212 | +4,226 | MPRL impossible |
+| **7/8 in** | 9,341 | −67 | 10,420 | +2,018 | **Both limits met** |
+| 1 in | 12,197 | −2,923 | 12,965 | −527 | PPRL impossible |
 
-### 2. Load-cell make, model, and last calibration date — now the live question
+7/8 in is the only size that meets both limits. So two causes stay open, and
+neither should be put to the operator as fact until one is confirmed:
+
+1. **The string is heavier than recorded** — for example 7/8 in rod, or
+   heavier top joints that never reached the paperwork. Ask for the rod tally
+   or the last workover ticket.
+2. **A load-cell zero or scale offset** (item 2).
+
+### 2. Load-cell make, model, and last calibration date
 
 If the cell carries a zero or scale offset, the whole card shifts and the
 correction is arithmetic. Worth checking whether it was zeroed with the rods

@@ -1,0 +1,130 @@
+{
+  "inputs": {
+    "csr": {
+      "as_built_mm": 12.0,
+      "corrosion_mm": 3.0,
+      "measured_mm": 9.0,
+      "reserve_mm": 0.5,
+      "uncertainty_mm": 0.2,
+      "voluntary_mm": 1.0
+    },
+    "sweep_measured_mm": [
+      7.0,
+      7.5,
+      7.75,
+      8.0,
+      8.25,
+      8.5,
+      8.75,
+      9.0
+    ],
+    "z7": {
+      "as_built_mm": 10.0,
+      "measured_mm": 7.6,
+      "renewal_mm": 7.0,
+      "substantial_fraction": 0.75,
+      "uncertainty_mm": 0.1
+    }
+  },
+  "sweep": [
+    {
+      "csr_status": "RENEW",
+      "measured_mm": 7.0,
+      "z7_status": "RENEW"
+    },
+    {
+      "csr_status": "RENEW",
+      "measured_mm": 7.5,
+      "z7_status": "MONITOR"
+    },
+    {
+      "csr_status": "RENEW",
+      "measured_mm": 7.75,
+      "z7_status": "MONITOR"
+    },
+    {
+      "csr_status": "RENEW",
+      "measured_mm": 8.0,
+      "z7_status": "ACCEPT"
+    },
+    {
+      "csr_status": "MONITOR",
+      "measured_mm": 8.25,
+      "z7_status": "ACCEPT"
+    },
+    {
+      "csr_status": "MONITOR",
+      "measured_mm": 8.5,
+      "z7_status": "ACCEPT"
+    },
+    {
+      "csr_status": "ACCEPT",
+      "measured_mm": 8.75,
+      "z7_status": "ACCEPT"
+    },
+    {
+      "csr_status": "ACCEPT",
+      "measured_mm": 9.0,
+      "z7_status": "ACCEPT"
+    }
+  ],
+  "worked": {
+    "csr_decision": {
+      "decision": {
+        "action": "ESCALATE",
+        "verdict": "ESCALATE"
+      },
+      "governing": [
+        "global",
+        "buckling",
+        "pitting"
+      ],
+      "status": "NOT_EVALUATED",
+      "verdict": "NOT_EVALUATED"
+    },
+    "csr_element": {
+      "allowable_margin_mm": 4.0,
+      "as_built_mm": 12.0,
+      "diminution_mm": 3.0,
+      "id": "plate",
+      "lower_bound_mm": 8.8,
+      "measured_mm": 9.0,
+      "monitor_boundary_mm": 8.5,
+      "renewal_margin_mm": 0.8,
+      "renewal_mm": 8.0,
+      "status": "ACCEPT",
+      "uncertainty_mm": 0.2
+    },
+    "missing_checks": {
+      "buckling": "NOT_EVALUATED",
+      "global": "NOT_EVALUATED",
+      "pitting": "NOT_EVALUATED"
+    },
+    "z7_decision": {
+      "decision": {
+        "action": "ESCALATE",
+        "verdict": "ESCALATE"
+      },
+      "governing": [
+        "global",
+        "buckling",
+        "pitting"
+      ],
+      "status": "NOT_EVALUATED",
+      "verdict": "NOT_EVALUATED"
+    },
+    "z7_element": {
+      "allowable_margin_mm": 3.0,
+      "as_built_mm": 10.0,
+      "diminution_mm": 2.4,
+      "id": "plate",
+      "lower_bound_mm": 7.5,
+      "measured_mm": 7.6,
+      "monitor_boundary_mm": 7.75,
+      "renewal_margin_mm": 0.5,
+      "renewal_mm": 7.0,
+      "status": "MONITOR",
+      "uncertainty_mm": 0.1
+    }
+  }
+}

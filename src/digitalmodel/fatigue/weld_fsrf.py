@@ -21,6 +21,10 @@ What this module settles:
   amplitude-or-range basis and fit error are checked against the source
   (the "check the library curves first" part of #5621). Pass a curve record
   whose source has been checked instead.
+* Every other library curve is refused too. They are welded-joint or
+  base-metal design curves, none recorded as a Division 2 smooth-bar curve.
+  A welded-joint curve already holds the weld notch, so the factor on top of
+  it is counted twice (K = 2 on class D, m = 3, divides life by 8 again).
 
 Life on a power law: a factor K on stress divides life by K**m on one slope
 (K = 2, m = 3.5 gives 11.3). The library curves take stress *range* in MPa,
@@ -32,7 +36,7 @@ from __future__ import annotations
 import math
 from dataclasses import asdict, dataclass
 
-from digitalmodel.fatigue.sn_library import SNCurveRecord, get_library_curve
+from digitalmodel.fatigue.sn_library import SNCurveRecord, get_catalog
 
 _UNKNOWN = {"", "unknown", "n/a", "na", "none", "not known", "tbd", "default"}
 
@@ -90,7 +94,20 @@ def _curve(curve: SNCurveRecord | str) -> SNCurveRecord:
             "against the source (constants, amplitude or range, fit error); pass a "
             "curve record whose source has been checked (#5621)."
         )
-    return get_library_curve(curve) if isinstance(curve, str) else curve
+    if curve_id in {c.curve_id for c in get_catalog().curves}:
+        raise WeldFactorInputError(
+            f"{curve_id}: library curves are welded-joint or base-metal design "
+            "curves, none recorded as a Division 2 smooth-bar curve; a welded-joint "
+            "curve already holds the weld notch, so the factor would be counted "
+            "twice. Pass a checked smooth-bar curve record with its own curve_id "
+            "(#5621)."
+        )
+    if isinstance(curve, str):
+        raise WeldFactorInputError(
+            f"{curve_id}: pass a smooth-bar SNCurveRecord whose source has been "
+            "checked; a curve id string is not accepted (#5621)."
+        )
+    return curve
 
 
 def weld_fatigue_life(
