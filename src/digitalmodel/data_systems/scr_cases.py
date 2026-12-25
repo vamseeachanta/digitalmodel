@@ -44,7 +44,7 @@ length, added-mass coefficient, wave heading, time step) is caller input,
 because the catalogue holds none of it. With the layout of example
 ``orcaflex_scr_a05_semisub_bare_pipe`` of ``data/case_spec_examples`` the
 writer gives that example's riser pipe line type, End B and environment; the
-example has no flex-joint or flowline section.
+example has no flex-joint, straked or flowline section.
 
 The straked line type carries the steel section and both layers of the
 source coating (``coating_layers``, inner layer first; the source gives the
