@@ -1,8 +1,9 @@
 """Pending Table B rows carry no unsourced comparison bands (#2625 item 3).
 
 Touchdown x, sag-bend strain and stiff closure stay NOT_EVALUATED under #2608.
-No published source gives their comparison tolerance, so the campaign records
-state no band for them. Reporting tests only; no engineering value is asserted.
+No published source for their comparison tolerance is held (#2608), so the
+campaign records state no band for them. Reporting tests only; no engineering
+value is asserted.
 """
 
 import hashlib
