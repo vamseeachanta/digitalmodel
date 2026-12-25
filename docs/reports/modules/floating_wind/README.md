@@ -4,7 +4,9 @@ The [module report](index.html) reviews `economics` in `src/digitalmodel/floatin
 a synthetic 100 MW project by closed-form annuities, reports the packaged
 base case and sweeps the discount rate. It records two fixed defects (a
 boolean count was accepted; infinite inputs were accepted) and three open
-findings. The other floating_wind sub-modules are not covered yet.
+findings. Revision B adds the `reliability` and `scaling` drivers, worked by
+hand, and two more fixed defects (F6, F7). The other floating_wind
+sub-modules are not covered yet.
 
 Rebuild from the repository root:
 
