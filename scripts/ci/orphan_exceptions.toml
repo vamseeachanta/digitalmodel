@@ -122,6 +122,7 @@ paths = [
     "tests/floating_wind/test_oc3_orcaflex_spec_7307.py",
     "tests/floating_wind/test_qualification.py",
     "tests/floating_wind/test_qualification_inputs_7105.py",
+    "tests/floating_wind/test_standardization_inputs_7105.py",
     "tests/floating_wind/test_reliability.py",
     "tests/floating_wind/test_report.py",
     "tests/floating_wind/test_scaling.py",
