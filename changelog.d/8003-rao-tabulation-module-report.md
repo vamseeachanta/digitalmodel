@@ -1,0 +1,1 @@
+- Add the `hydrodynamics/rao_tabulation` module report with a hand-worked RAO lookup; the workflow now refuses booleans as query periods, frequencies, headings and table axes (#8003).
