@@ -941,3 +941,58 @@ def test_per_module_nodes_rank_and_round_trip(tmp_path, limits):
         ("v", 1, 3.0), ("u", 2, 6.0),
     ]
     assert result.candidates[0].layout == varied
+
+
+def _running_sum_end(layout):
+    """The pre-fix end: a running float sum of start, lengths and gaps (2n - 1 roundings)."""
+    gaps = layout.module_gaps_m or (layout.module_spacing_m,) * (layout.module_count - 1)
+    end = layout.buoyancy_start_m
+    for length, gap in zip(layout.lengths_m, gaps):
+        end = end + length + gap
+    return end + layout.lengths_m[-1]
+
+
+@pytest.mark.parametrize("args, old_end, new_end", [
+    ((10, 1.4, 1.4, 100.0, 255.3), 281.8999999999996, 281.90000000000003),
+    ((100, 1.7, 0.7, 100.0, 499.5), 738.8000000000085, 738.8),
+])
+def test_position_move_grows_with_module_count_within_stated_bound(args, old_end, new_end):
+    """Changelog bound: the move from the running sum is at most 2n x 1.12e-16 relative.
+
+    Recursive summation of 2n nonnegative terms errs by at most (2n - 1) u of the
+    sum (u = 2**-53 = 1.11e-16); the correctly rounded end by at most u. By hand:
+    10 modules, |281.8999999999996 - 281.90000000000003| / 281.9 = 1.61e-15, over
+    the old 1.5e-15 claim, under 20 x 1.12e-16 = 2.24e-15; 100 modules, 8.5e-12 /
+    738.8 = 1.15e-14, under 200 x 1.12e-16 = 2.24e-14.
+    """
+    layout = BuoyancyLayout(*args)
+    assert _running_sum_end(layout) == old_end
+    assert layout.end_m == new_end
+    move = abs(old_end - new_end) / new_end
+    assert move > 1.5e-15
+    assert move <= 2 * args[0] * 1.12e-16
+
+
+@pytest.mark.parametrize("count", [1, 2, 8, 10, 20, 40, 100])
+def test_position_move_bound_holds_over_one_decimal_layouts(count):
+    """Every one-decimal layout on a small grid moves by at most 2n x 1.12e-16 relative."""
+    bound = 2 * count * 1.12e-16
+    for length in (0.1, 0.7, 1.4, 2.3):
+        for spacing in (0.0, 0.3, 1.4, 5.9):
+            for start in (0.0, 0.1, 7.4, 255.3, 999.9):
+                layout = BuoyancyLayout(count, length, spacing, 100.0, start)
+                old = _running_sum_end(layout)
+                assert abs(old - layout.end_m) <= bound * layout.end_m
+
+
+def test_decimal_spectrum_station_matches_its_float_station():
+    """Spectrum at Decimal('0.1') on stations (0, 0.1, 9): matched as the float 0.1."""
+    from decimal import Decimal
+
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    spectrum = StressSpectrum(Decimal("0.1"), (0.0, 1.0), (0.0, 0.0), "s")
+    response = CandidateResponse(
+        layout, (Decimal("0"), Decimal("0.1"), Decimal("9")), (0.0, 9.0),
+        _three_excursions(3), "s", spectra=(spectrum,),
+    )
+    assert response.arc_length_m == (0.0, 0.1, 9.0)

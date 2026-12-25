@@ -347,7 +347,9 @@ class CandidateResponse:
         names = [e.name for e in self.excursions]
         if len(set(names)) != len(names):
             raise ValueError("excursion names must be unique")
-        stations = [p.arc_length_m for p in self.spectra]
+        # Compare as floats: the stations above are stored as floats, so a
+        # Decimal('0.1') spectrum station must match the stored 0.1.
+        stations = [float(p.arc_length_m) for p in self.spectra]
         if len(set(stations)) != len(stations) or any(
             s not in self.arc_length_m for s in stations
         ):
