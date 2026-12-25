@@ -147,3 +147,39 @@ def test_zero_dim_integer_arrays_of_each_width_subtracted_exactly():
     assert r == pytest.approx(1.0)
     # A uint64 below an int64 still gives zero, not a wrapped value: max(0, 100 - 200) = 0.
     assert G.base_friction_resistance(np.array(100, dtype=np.uint64), np.array(200, dtype=np.int64), 45.0) == 0.0
+
+
+# Second-reader round 4: complex inputs must be refused. float() keeps only the real part,
+# so a NaN imaginary part was dropped: 0.5 x (8/3) x 9 x 2^2 x 5 = 240 passed FoS 240 / 100 >= 1.5.
+def _complex_cases():
+    np = pytest.importorskip("numpy")
+    nan = float("nan")
+    return [np.complex128(complex(9, nan)), np.complex64(9 + 3j), 9 + 0j, np.array(9 + 3j)]
+
+
+@pytest.mark.parametrize("case", range(4))
+def test_complex_inputs_refused_in_every_guarded_argument(case):
+    bad = _complex_cases()[case]
+    calls = [
+        lambda: G.base_friction_resistance(bad, 200.0, 30.0),
+        lambda: G.base_friction_resistance(1000.0, bad, 30.0),
+        lambda: G.drained_front_resistance(bad, 9.0, 2.0, 5.0),
+        lambda: G.drained_front_resistance(8 / 3, bad, 2.0, 5.0),
+        lambda: G.drained_front_resistance(8 / 3, 9.0, bad, 5.0),
+        lambda: G.drained_front_resistance(8 / 3, 9.0, 2.0, bad),
+        lambda: G.undrained_sliding_resistance(bad, 20.0),
+        lambda: G.undrained_sliding_resistance(10.0, bad),
+    ] + [
+        (lambda i=i: G.undrained_bearing_capacity(*[bad if j == i else a
+                                                    for j, a in enumerate([10.0, 5.14, 1.0, 10.0])]))
+        for i in range(4)
+    ]
+    for call in calls:
+        with pytest.raises(TypeError):
+            call()
+
+
+def test_text_reaction_factor_refused():
+    # main raised TypeError for 0.5 * "5"; float("5") must not turn text into 450.
+    with pytest.raises(TypeError):
+        G.drained_front_resistance("5", 9.0, 2.0, 5.0)

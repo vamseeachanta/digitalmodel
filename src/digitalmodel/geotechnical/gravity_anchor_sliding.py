@@ -56,10 +56,23 @@ def _check_nonnegative(**values: float) -> tuple[float, ...]:
     """
     out = []
     for name, value in values.items():
+        _check_real(name, value)
         if not (math.isfinite(value) and value >= 0.0):
             raise ValueError(f"{name} must be finite and >= 0, got {value}")
         out.append(float(value))
     return tuple(out)
+
+
+def _check_real(name: str, value) -> None:
+    """Refuse complex numbers and text, which ``float()`` would otherwise accept.
+
+    ``float(np.complex128(9 + nan*1j))`` returns 9.0 with only a warning, so a
+    NaN imaginary part would be dropped and a check could pass on a load that
+    is not a number. ``float("5")`` would read text as a number.
+    """
+    kind = getattr(getattr(value, "dtype", None), "kind", None)
+    if isinstance(value, (complex, str, bytes)) or kind in ("c", "S", "U"):
+        raise TypeError(f"{name} must be a real number, got {value!r}")
 
 
 def _exact(value) -> int | Fraction:
@@ -69,8 +82,10 @@ def _exact(value) -> int | Fraction:
     (``float(2**53 + 1) == 2**53``), so a difference of two loads is taken
     exactly and rounded once. Anything with ``__index__`` counts as an integer:
     Python ``int`` and ``bool``, NumPy integer scalars and 0-d NumPy integer
-    arrays (which are not ``numbers.Integral``). Floats, 0-d float arrays,
-    ``np.bool_`` and ``Fraction`` raise ``TypeError`` there and take the float path.
+    arrays (which are not ``numbers.Integral``). Floats, 0-d float arrays and
+    ``Fraction`` raise ``TypeError`` there and take the float path. Under
+    NumPy 1.x ``np.bool_`` passes ``operator.index`` with a DeprecationWarning;
+    either path gives the same value (0 or 1).
     """
     try:
         return operator.index(value)
@@ -116,6 +131,7 @@ def drained_front_resistance(reaction_factor: float, submerged_unit_weight: floa
     """Front-face resistance ``1/2 K_rd gamma' D^2 B``."""
     gamma, depth, width = _check_nonnegative(submerged_unit_weight=submerged_unit_weight, depth=depth,
                                              width=width)
+    _check_real("reaction_factor", reaction_factor)
     return 0.5 * float(reaction_factor) * gamma * depth**2 * width
 
 
