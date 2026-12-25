@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7844: API inventory of the closed-form core (elastic_buckling, classical_elastic_buckling, perry_robertson), a synthetic steel plate and strut worked by hand, open findings F1 (booleans accepted as numbers) and F2 (legacy calculators outside the report).",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

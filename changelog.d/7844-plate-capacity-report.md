@@ -1,0 +1,1 @@
+- structural.plate_capacity (#7844): module report in `docs/reports/modules/plate_capacity/` with its builder and rebuild test, covering the closed-form plate buckling and Perry-Robertson strut functions.
