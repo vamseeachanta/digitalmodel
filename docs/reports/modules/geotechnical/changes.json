@@ -93,5 +93,10 @@
     "change": "Adds gravity_anchor_sliding worked by hand on a synthetic 200 t deadweight anchor with a 500 kN line at 10 deg: submerged weight, line components, drained base friction and front-face resistance at phi' 30 deg, undrained sliding and bearing at su 10 kPa. Fix F37: every public check read a boolean (Python or NumPy) as a number and raised OverflowError for an integer too large for a float, and submerged_weight, line_load_components and factor_of_safety checked nothing (a NaN mass or tension gave NaN, a NaN or negative load gave a NaN or negative factor of safety); each is now ValueError.",
     "date": "2026-12-25",
     "revision": "S"
+  },
+  {
+    "change": "Adds anchors worked by hand: the NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power law for a 10 kip stevpris_mk3 in soft and stiff clay, and the two uplift mechanisms of a synthetic 5 m by 10 m suction caisson at su 10 kPa (wall pull-out governs). Fix F38: drag_anchor_capacity read a boolean (Python or NumPy) as a 1 kN anchor, suction_anchor_capacity accepted a NumPy bool and check_anchor_fos any boolean; each raised OverflowError for an integer too large for a float, suction_anchor_capacity raised OverflowError for a 1e200 m diameter, check_anchor_fos returned an infinite ratio for finite inputs, and a soil or anchor type that is not text raised TypeError; each is now ValueError.",
+    "date": "2026-12-25",
+    "revision": "T"
   }
 ]
