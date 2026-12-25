@@ -1,0 +1,378 @@
+"""Flexible jumpers: cited catalogue, layout hand checks and neutral case specs.
+
+The catalogue in ``data/flexible_jumpers/`` holds flexible jumper
+configurations read from public examples, one citation per row. The first
+rows are the production, gas injection and water injection jumpers of the
+public OrcaFlex example A03 "Jumper to high tower" (Orcina, OrcaFlex 11.6b):
+flexible jumpers from a spread-moored FPSO to the top buoyancy can of a
+riser tower in 1350 m of water. The converted copy is held in
+``docs/domains/orcaflex/examples/modular/A03/``. ``extract_row`` reads a row
+back from those files (SI units, converted from te, kN and kN.m2 to kg, N and
+N.m2), and a test keeps each catalogue row equal to its extraction.
+
+``submerged_weight_n_m`` and ``end_positions_m`` are closed-form hand checks:
+the jumper's weight in water with its contents, and the global end positions
+from which the chord length and the slack ratio (line length / chord) follow.
+``expand_cases`` turns rows x sea states x mean vessel offsets into
+solver-neutral case specs. Nothing is run in a licensed solver.
+
+Limits:
+- End B positions use the tower can's initial position from the example, not
+  its static equilibrium position, which the solver finds. The chord length
+  and slack ratio are therefore layout screens, not static results.
+- The tower can is a 6D buoy in the example. The OrcaFlex modular generator
+  riser bridge has no buoy end yet (#7287), so no modular spec is written.
+- Normal drag is the first (subcritical) value of the example's Reynolds
+  number drag table; the Reynolds dependence is dropped.
+- Minimum bend radius, allowable tension, design pressure and temperature,
+  and the flexible pipe layer structure are not given in the example and are
+  recorded as not established.
+- Sea states other than a row's own and vessel offsets are parametric
+  inputs, not site data.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any, Iterable
+
+import yaml
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError, ValidationError
+
+from digitalmodel.data_systems.engineering_databases import (
+    CatalogueValidationError,
+    _citation_address,
+    _finite,
+    _unique_pairs,
+    _UniqueSafeLoader,
+)
+
+DATABASE = "flexible_jumpers"
+ROOT = Path(__file__).resolve().parents[3]
+DATABASE_DIR = ROOT / "data" / DATABASE
+
+# Standard acceleration of gravity, m/s2 (3rd CGPM, 1901; ISO 80000-3).
+# The A03 general data set no gravity key, so the OrcaFlex default applies.
+STANDARD_GRAVITY = 9.80665
+
+_CONNECTION = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
+               "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, "
+               "ConnectionzRelativeTo")
+_STIFFNESS = "ConnectionxBendingStiffness, ConnectionyBendingStiffness"
+_SECTIONS = "LineType, Length, TargetSegmentLength"
+
+
+def _include(source_dir: Path, name: str) -> Any:
+    return yaml.safe_load((source_dir / "includes" / name).read_text(encoding="utf-8"))
+
+
+def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
+    return next(item for item in items if item["Name"] == name)
+
+
+def _end_fixity(stiffness: Any) -> str:
+    """OrcaFlex end bending stiffness 0 is pinned and Infinity is fixed."""
+    value = float(stiffness)
+    if value == 0.0:
+        return "pinned"
+    if math.isinf(value):
+        return "fixed"
+    raise ValueError("finite non-zero end bending stiffness is not supported")
+
+
+def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
+    """Read the catalogue fields of one example jumper line, in SI units.
+
+    End A must be on a vessel and End B on a 6D buoy, as in A03.
+    """
+    source_dir = Path(source_dir)
+    general = _include(source_dir, "01_general.yml")["General"]
+    if general.get("UnitsSystem") != "SI":
+        raise ValueError("extract_row reads SI examples only")
+    env = _include(source_dir, "03_environment.yml")["Environment"]
+    if env.get("SeabedType") != "Flat":
+        raise ValueError("extract_row reads flat seabeds only")
+    line = _named(_include(source_dir, "07_lines.yml")["Lines"], line_name)
+    types = _include(source_dir, "05_line_types.yml")["LineTypes"]
+    var = _include(source_dir, "02_var_data.yml").get("VariableData", {})
+    tables = {item["Name"]: item["IndependentValue, DependentValue"]
+              for item in var.get("Dragcoefficient", [])}
+    vessel_a, buoy_b = line[_CONNECTION]
+    vessel = _named(_include(source_dir, "06_vessels.yml")["Vessels"], vessel_a[0])
+    buoy = _named(_include(source_dir, "08_buoys.yml")["6DBuoys"], buoy_b[0])
+    if any(float(v) != 0.0 for v in buoy["InitialAttitude"]):
+        raise ValueError("End B buoy must start level")
+    fixity_a, fixity_b = (_end_fixity(pair[0]) for pair in line[_STIFFNESS])
+
+    used: list[str] = []
+    for name, _length, _segment in line[_SECTIONS]:
+        if name not in used:
+            used.append(name)
+    line_types = {}
+    for name in used:
+        lt = _named(types, name)
+        if lt.get("Category") != "General":
+            raise ValueError("jumper line types must be General category")
+        cd = lt["Cd"][0]
+        line_types[name] = {
+            "outer_diameter_m": float(lt["OD"]),
+            "inner_diameter_m": float(lt["ID"]),
+            "mass_per_length_kg_m": float(lt["MassPerUnitLength"]) * 1000.0,
+            "axial_stiffness_n": float(lt["EA"]) * 1000.0,
+            "bending_stiffness_nm2": float(lt["EI"][0]) * 1000.0,
+            "torsional_stiffness_nm2": float(lt["GJ"]) * 1000.0,
+            "minimum_bend_radius_m": (None if lt["MinRadius"][0] is None
+                                      else float(lt["MinRadius"][0])),
+            "allowable_tension_n": (None if lt.get("AllowableTension") is None
+                                    else float(lt["AllowableTension"]) * 1000.0),
+            "normal_drag_coefficient": (float(tables[cd][0][1]) if isinstance(cd, str)
+                                        else float(cd)),
+            "normal_added_mass_coefficient": float(lt["Ca"][0]),
+            "seabed_lateral_friction": float(lt["SeabedLateralFrictionCoefficient"]),
+        }
+    return {
+        "water_depth_m": float(env["SeabedOriginDepth"]),
+        "line_types": line_types,
+        "sections": [{"line_type": name, "length_m": float(length)}
+                     for name, length, _segment in line[_SECTIONS]],
+        "end_a": {
+            "host_name": vessel["Name"],
+            "host_position_m": [float(v) for v in vessel["InitialPosition"]],
+            "host_heading_deg": float(vessel["Orientation"][2]),
+            "position_on_host_m": [float(v) for v in vessel_a[1:4]],
+            "azimuth_deg": float(vessel_a[4]),
+            "declination_deg": float(vessel_a[5]),
+            "fixity": fixity_a,
+        },
+        "end_b": {
+            "buoy_name": buoy["Name"],
+            "buoy_initial_position_m": [float(v) for v in buoy["InitialPosition"]],
+            "position_on_buoy_m": [float(v) for v in buoy_b[1:4]],
+            "azimuth_deg": float(buoy_b[4]),
+            "declination_deg": float(buoy_b[5]),
+            "fixity": fixity_b,
+        },
+        "contents": {"density_kg_m3": float(line["ContentsDensity"]) * 1000.0,
+                     "pressure_pa": float(line["ContentsPressure"]) * 1000.0},
+        "seabed": {"normal_stiffness_n_m_m2": float(env["SeabedNormalStiffness"]) * 1000.0,
+                   "shear_stiffness_n_m_m2": float(env["SeabedShearStiffness"]) * 1000.0},
+        "source_environment": {
+            "water_density_kg_m3": float(env["Density"]) * 1000.0,
+            "wave_trains": [{"name": wave["Name"], "type": "dean_stream",
+                             "height_m": float(wave["WaveHeight"]),
+                             "period_s": float(wave["WavePeriod"]),
+                             "direction_deg": float(wave["WaveDirection"])}
+                            for wave in env["WaveTrains"]],
+            "current": {"profile": "power_law",
+                        "surface_speed_m_s": float(env["CurrentSpeedAtSurface"]),
+                        "seabed_speed_m_s": float(env["CurrentSpeedAtSeabed"]),
+                        "exponent": float(env["CurrentExponent"]),
+                        "direction_deg": float(env["RefCurrentDirection"])},
+        },
+    }
+
+
+def load_jumper_rows(directory: str | Path = DATABASE_DIR, *,
+                     allow_synthetic: bool = False) -> list[dict[str, Any]]:
+    """Return validated rows, each with its resolved ``citation``.
+
+    Raises:
+        CatalogueValidationError: files, schema, references or citations fail.
+    """
+    directory = Path(directory)
+    try:
+        schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"),
+                            object_pairs_hook=_unique_pairs)
+        Draft202012Validator.check_schema(schema)
+        if schema["properties"]["database"]["const"] != DATABASE:
+            raise CatalogueValidationError("schema database does not match request")
+        data = json.loads((directory / "data.json").read_text(encoding="utf-8"),
+                          object_pairs_hook=_unique_pairs)
+        sources = yaml.load((directory / "sources.yml").read_text(encoding="utf-8"),
+                            Loader=_UniqueSafeLoader)
+        _finite(data)
+        Draft202012Validator(schema).validate(data)
+        Draft202012Validator({"$ref": "#/$defs/sources", "$defs": schema["$defs"]}).validate(sources)
+    except CatalogueValidationError:
+        raise
+    except ValidationError as exc:
+        location = ".".join(str(part) for part in exc.absolute_path) or "document"
+        raise CatalogueValidationError(f"{location}: {exc.validator} validation failed") from None
+    except (OSError, ValueError, TypeError, KeyError, RecursionError,
+            yaml.YAMLError, SchemaError):
+        raise CatalogueValidationError("cannot read catalogue files or schema") from None
+    citations = sources["citations"]
+    seen: set[str] = set()
+    used: set[str] = set()
+    result = []
+    for row in data["records"]:
+        if row["id"] in seen:
+            raise CatalogueValidationError("duplicate row id")
+        seen.add(row["id"])
+        if row["citation_id"] not in citations:
+            raise CatalogueValidationError("unresolved row citation")
+        used.add(row["citation_id"])
+        citation = citations[row["citation_id"]]
+        _citation_address(citation["url"])
+        synthetic = citation["source_class"] == "synthetic_fixture"
+        if synthetic != (row["status"] == "synthetic"):
+            raise CatalogueValidationError("synthetic row and citation status disagree")
+        if synthetic and not allow_synthetic:
+            raise CatalogueValidationError("synthetic rows require explicit opt-in")
+        for section in row["sections"]:
+            if section["line_type"] not in row["line_types"]:
+                raise CatalogueValidationError("section names an undefined line type")
+        for props in row["line_types"].values():
+            if props["inner_diameter_m"] >= props["outer_diameter_m"]:
+                raise CatalogueValidationError("line type inner diameter must be below outer")
+        result.append({**row, "citation": citation})
+    if used != set(citations):
+        raise CatalogueValidationError("unreferenced citation")
+    return result
+
+
+def submerged_weight_n_m(row: dict[str, Any], line_type: str | None = None,
+                         contents_density_kg_m3: float | None = None) -> float:
+    """Weight in water per unit length with contents, N/m.
+
+    ``w = (m - rho_w * pi * OD^2 / 4 + rho_c * pi * ID^2 / 4) * g``, with the
+    row's water density and, unless given, its contents density.
+    """
+    name = line_type if line_type is not None else row["sections"][0]["line_type"]
+    props = row["line_types"][name]
+    rho_w = row["source_environment"]["water_density_kg_m3"]
+    rho_c = (row["contents"]["density_kg_m3"] if contents_density_kg_m3 is None
+             else float(contents_density_kg_m3))
+    if not math.isfinite(rho_c) or rho_c < 0:
+        raise ValueError("contents density must be finite and non-negative")
+    area_o = math.pi / 4 * props["outer_diameter_m"] ** 2
+    area_i = math.pi / 4 * props["inner_diameter_m"] ** 2
+    return (props["mass_per_length_kg_m"] - rho_w * area_o + rho_c * area_i) * STANDARD_GRAVITY
+
+
+def end_positions_m(row: dict[str, Any]) -> tuple[list[float], list[float]]:
+    """Global End A and End B positions, m.
+
+    End A is the host connection rotated by the host heading about z; End B
+    is the buoy connection added to the buoy's initial position (the buoy
+    starts level).
+    """
+    end_a, end_b = row["end_a"], row["end_b"]
+    heading = math.radians(end_a["host_heading_deg"])
+    x, y, z = end_a["position_on_host_m"]
+    hx, hy, hz = end_a["host_position_m"]
+    a = [hx + x * math.cos(heading) - y * math.sin(heading),
+         hy + x * math.sin(heading) + y * math.cos(heading), hz + z]
+    b = [p + q for p, q in zip(end_b["buoy_initial_position_m"], end_b["position_on_buoy_m"])]
+    return a, b
+
+
+def _finite_list(values: Iterable[float], name: str, *, positive: bool) -> list[float]:
+    values = list(values)
+    if not values:
+        raise ValueError(f"{name} must not be empty")
+    for value in values:
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or (positive and value <= 0)):
+            raise ValueError(f"{name} must be finite" + (" and positive" if positive else ""))
+    if len(set(values)) != len(values):
+        raise ValueError(f"{name} must be unique")
+    return [float(value) for value in values]
+
+
+def _tag(value: float) -> str:
+    return f"{value:g}".replace(".", "p").replace("-", "m")
+
+
+def _trains(sea_state: dict[str, Any], row: dict[str, Any]) -> tuple[list[dict], str]:
+    if sea_state["name"] == "source":
+        if "trains" in sea_state:
+            raise ValueError("the source sea state takes the row's own wave trains")
+        return ([dict(t) for t in row["source_environment"]["wave_trains"]],
+                "cited: row source environment")
+    trains = sea_state.get("trains") or []
+    if not trains:
+        raise ValueError("a parametric sea state needs at least one wave train")
+    result = []
+    for index, train in enumerate(trains):
+        _finite_list([train["height_m"]], "wave height_m", positive=True)
+        _finite_list([train["period_s"]], "wave period_s", positive=True)
+        _finite_list([train["direction_deg"]], "wave direction_deg", positive=False)
+        result.append({"name": f"train{index + 1}", "type": "dean_stream",
+                       "height_m": float(train["height_m"]),
+                       "period_s": float(train["period_s"]),
+                       "direction_deg": float(train["direction_deg"])})
+    return result, "parametric input, not site data"
+
+
+def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]],
+                 vessel_offsets_m: Iterable[float]) -> list[dict[str, Any]]:
+    """Expand rows x sea states x mean vessel offsets into neutral case specs.
+
+    ``sea_states`` items have a ``name``; the name ``source`` takes the row's
+    own wave trains, any other name needs ``trains`` (``height_m``,
+    ``period_s``, ``direction_deg``, Dean stream). A vessel offset moves the
+    host along global x; the tower can stays at its initial position. The
+    row's cited current is carried in every case.
+    """
+    offsets = _finite_list(vessel_offsets_m, "vessel_offsets_m", positive=False)
+    if not sea_states:
+        raise ValueError("sea_states must not be empty")
+    names = [sea_state["name"] for sea_state in sea_states]
+    if len(set(names)) != len(names):
+        raise ValueError("sea state names must be unique")
+    cases = []
+    for row in rows:
+        env = row["source_environment"]
+        length = sum(s["length_m"] for s in row["sections"])
+        for sea_state in sea_states:
+            trains, wave_source = _trains(sea_state, row)
+            for offset in offsets:
+                end_a = json.loads(json.dumps(row["end_a"]))
+                end_a["host_position_m"][0] += offset
+                shifted = {**row, "end_a": end_a}
+                chord = math.dist(*end_positions_m(shifted))
+                criteria = {name: {
+                    "minimum_bend_radius_m": props["minimum_bend_radius_m"]
+                    if props["minimum_bend_radius_m"] is not None
+                    else "not established: not given in the source",
+                    "allowable_tension_n": props["allowable_tension_n"]
+                    if props["allowable_tension_n"] is not None
+                    else "not established: not given in the source"}
+                    for name, props in row["line_types"].items()}
+                cases.append({
+                    "case_id": f"{row['id']}_{sea_state['name']}_x{_tag(offset)}",
+                    "geometry": {"type": "flexible_jumper", "service": row["service"],
+                                 "host_type": row["host_type"], "end_a": end_a,
+                                 "end_b": json.loads(json.dumps(row["end_b"])),
+                                 "end_b_support": row["end_b_support"],
+                                 "sections": [dict(s) for s in row["sections"]],
+                                 "total_length_m": length,
+                                 "chord_length_m": chord,
+                                 "slack_ratio": length / chord,
+                                 "layout_basis": "initial positions, not static equilibrium"},
+                    "materials": {"line_types": {k: dict(v) for k, v in row["line_types"].items()},
+                                  "contents": dict(row["contents"])},
+                    "environment": {
+                        "water_depth_m": row["water_depth_m"],
+                        "water_density_kg_m3": env["water_density_kg_m3"],
+                        "wave_trains": trains,
+                        "wave_source": wave_source,
+                        "current": dict(env["current"]),
+                        "current_source": "cited: row source environment",
+                    },
+                    "soil": dict(row["seabed"]),
+                    "load_case": {"type": "regular_wave_trains", "sea_state": sea_state["name"],
+                                  "vessel_offset_m": offset,
+                                  "offset_source": ("cited: row layout" if offset == 0.0
+                                                    else "parametric input")},
+                    "criteria": criteria,
+                    "hand_checks": {"submerged_weight_n_m": submerged_weight_n_m(row)},
+                    "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
+                                "source_dir": row["source_dir"], "line_name": row["line_name"],
+                                "gaps": list(row["gaps"])},
+                })
+    return cases

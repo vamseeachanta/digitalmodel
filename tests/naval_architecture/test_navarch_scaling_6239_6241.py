@@ -143,3 +143,40 @@ def test_section_modulus_outside_coefficient_range_not_evaluated(length):
     assert result["status"] == "NOT_EVALUATED"
     assert result["pass"] is False
     assert "lwl_m" in result["reason"]
+
+
+# ---------------------------------------------------------------------------
+# #6241: each screen names its source and unit system
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("args", [
+    (150.0, 25.0, 8.0, 0.7, 7.02e6),   # evaluated
+    (60.0, 25.0, 8.0, 0.7, 1.0e9),     # outside 90-500 m
+    (150.0, 25.0, 8.0, None, 7.02e6),  # missing input
+])
+def test_section_modulus_names_ur_s7_new_ship_basis(args):
+    """IACS UR S7 Rev.4 S7.1: Wmin = c L^2 B (Cb + 0.7) k cm^3, c = cn for
+    new ships (cs = 0.9 cn applies to ships in service, not screened here)."""
+    result = check_section_modulus(*args)
+    assert result["code"] == "IACS-UR-S7"
+    assert "UR S7 Rev.4" in result["basis"]
+    assert "new ships" in result["basis"]
+    assert "0.9" in result["basis"] and "k = 1" in result["basis"]
+
+
+@pytest.mark.parametrize("args", [(20000.0, 150.0), (float("nan"), 150.0)])
+def test_displacement_length_band_states_units_and_unsourced_band(args):
+    result = check_displacement_lwl_ratio(*args)
+    assert result["code"] == "MODULE-SCREEN"
+    assert "long tons" in result["basis"] and "feet" in result["basis"]
+    assert "not established" in result["basis"]
+
+
+def test_basis_survives_numpy_and_boolean_inputs():
+    """np.int32 inputs evaluate; a NumPy boolean is refused; both keep basis."""
+    import numpy as np
+
+    ok = check_section_modulus(np.int32(150), np.int32(25), np.int32(8), 0.7, 7.02e6)
+    bad = check_displacement_lwl_ratio(np.True_, np.int32(150))
+    assert ok["status"] == "PASS" and ok["code"] == "IACS-UR-S7"
+    assert bad["status"] == "NOT_EVALUATED" and bad["code"] == "MODULE-SCREEN"
+    assert "not established" in bad["basis"] and "UR S7" in ok["basis"]
