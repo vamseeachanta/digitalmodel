@@ -341,9 +341,11 @@ class SpanAllowableLength:
         """Expected maximum scour span without better data, Sec. 2.2.2 [m].
 
         Length whose static mid-span deflection equals one outer diameter. Not an
-        allowable span.
+        allowable span. The deflection takes the stiffness EI (1 + CSF), as in the
+        Sec. 6.7.7 static deflection; its axial-force term is not applied here.
         """
         if self._W_sub == 0.0:
             return math.inf
         coefficient = _STATIC_COEFFICIENT[self._inp.bc]
-        return (self._EI * self._inp.od_m / (coefficient * self._W_sub)) ** 0.25
+        stiffness = self._EI * (1.0 + self._inp.concrete_stiffness_factor)  # Sec. 6.7.7
+        return (stiffness * self._inp.od_m / (coefficient * self._W_sub)) ** 0.25
