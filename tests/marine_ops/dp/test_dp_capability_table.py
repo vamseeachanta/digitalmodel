@@ -6,7 +6,12 @@ import math
 import numpy as np
 import pytest
 
-from digitalmodel.marine_ops.dp_capability import CapabilityPoint, Thruster, capability_polar
+from digitalmodel.marine_ops.dp_capability import (
+    CapabilityPoint,
+    Thruster,
+    capability_polar,
+    worst_case_failure_polar,
+)
 from digitalmodel.marine_ops.dp_capability_table import polar_rows, write_polar_csv
 
 
@@ -110,11 +115,11 @@ def _point(**kwargs):
                       "T4": (0.0, 0.0)}),
     _point(thrust_kN={"T1": (True, 0.0), "T2": (0.0, 0.0), "T3": (0.0, 0.0),
                       "T4": (0.0, 0.0)}),
-    _point(thrust_kN={"T1": (0.0, 0.0)}),
     _point(thrust_kN={"X": (0.0, 0.0), "T2": (0.0, 0.0), "T3": (0.0, 0.0),
                       "T4": (0.0, 0.0)}),
+    _point(thrust_kN={"T1": (0.0, 0.0), "X": (0.0, 0.0)}),
+    _point(thrust_kN=None),
     _point(feasible=False),
-    _point(feasible=True, thrust_kN={}),
     (0.0, 1.0, True, {}),
 ])
 def test_malformed_points_are_refused(point):
@@ -129,3 +134,109 @@ def test_thruster_list_is_checked():
         polar_rows([], _four_azimuths() + _four_azimuths()[:1])
     with pytest.raises(TypeError):
         polar_rows([], ["T1"])
+
+
+def _tunnel(reverse_fraction):
+    return Thruster("TT", 0.0, 0.0, 50.0, azimuth=False, direction_deg=90.0,
+                    reverse_fraction=reverse_fraction)
+
+
+@pytest.mark.parametrize("reverse_fraction, thrust", [
+    # 10 kN astern (along 90 deg: 0 cos 90 + (-10) sin 90 = -10) on a 0 kN
+    # astern limit: not 0 (idle) but inf (impossible).
+    (0.0, (0.0, -10.0)),
+    (0.0, (np.int64(0), np.int64(-10))),
+    # 40 kN along x, across a line that pushes only along y: across =
+    # -40 sin 90 + 0 cos 90 = -40 kN, beyond the 1e-6 x 50 kN tolerance.
+    (0.5, (40.0, 0.0)),
+    (0.5, (np.int32(40), np.int32(0))),
+])
+def test_fixed_thruster_outside_its_limits_is_not_idle(reverse_fraction, thrust):
+    (row,) = polar_rows([CapabilityPoint(0.0, 1.0, True, {"TT": thrust})],
+                        [_tunnel(reverse_fraction)])
+    assert row["utilisation"] == math.inf
+    assert row["active_thrusters"] == "TT"
+
+
+def test_fixed_thruster_noise_within_tolerance_is_idle():
+    # -1e-9 kN astern on a zero limit is LP noise (tolerance 1e-6 x 50 = 5e-5 kN).
+    (row,) = polar_rows([CapabilityPoint(0.0, 1.0, True, {"TT": (1e-9, -1e-9)})],
+                        [_tunnel(0.0)])
+    assert row["utilisation"] == 0.0 and row["active_thrusters"] == ""
+
+
+def test_azimuth_overload_is_reported():
+    # Control: 150 kN on a 100 kN azimuth gives 150 / 100 = 1.5.
+    (row,) = polar_rows([_point(thrust_kN={"T1": (150.0, 0.0), "T2": (0.0, 0.0),
+                                           "T3": (0.0, 0.0), "T4": (0.0, 0.0)})],
+                        _four_azimuths())
+    assert row["utilisation"] == pytest.approx(1.5)
+
+
+def test_reverse_zero_tunnel_polar_is_unchanged():
+    # Port load at 90 deg needs astern thrust: level 0, idle. Starboard load
+    # at 270 deg is opposed ahead: q = 50, utilisation 50 / 50 = 1.
+    tunnel = [_tunnel(0.0)]
+    polar = capability_polar(tunnel, [90.0, 270.0],
+                             lambda h: (0.0, math.sin(math.radians(h)), 0.0))
+    rows = polar_rows(polar, tunnel)
+    assert [r["level"] for r in rows] == [0.0, pytest.approx(50.0, rel=1e-9)]
+    assert rows[0]["utilisation"] == 0.0 and rows[0]["active_thrusters"] == ""
+    assert rows[1]["utilisation"] == pytest.approx(1.0, rel=1e-9)
+    assert rows[1]["active_thrusters"] == "TT"
+
+
+def test_missing_thruster_is_lost_not_refused():
+    thrusters = _four_azimuths()
+    (row,) = polar_rows([_point(thrust_kN={"T2": (40.0, 0.0), "T4": (0.0, 0.0)})], thrusters)
+    assert row["utilisation"] == pytest.approx(0.4) and row["active_thrusters"] == "T2"
+    (row,) = polar_rows([_point(thrust_kN={})], thrusters)
+    assert math.isnan(row["utilisation"]) and row["active_thrusters"] == ""
+
+
+def _grouped():
+    return [Thruster(t.name, t.x_m, t.y_m, t.max_thrust_kN,
+                     redundancy_group="bow" if t.x_m > 0 else "stern")
+            for t in _four_azimuths()]
+
+
+def test_worst_case_failure_points_are_tabulated():
+    # Losing the bow pair (T1, T2) or the stern pair leaves two azimuths at
+    # y = +10 and -10 m: surge 2 x 100 = 200 kN with zero yaw (-10 x 100 +
+    # 10 x 100 = 0), so q = 200, sqrt 14.142 m/s, the pair at 100 %.
+    thrusters = _grouped()
+    groups = {"bow": ["T1", "T2"], "stern": ["T3", "T4"]}
+    result = worst_case_failure_polar(thrusters, groups, [0.0, 90.0],
+                                      lambda h: (math.cos(math.radians(h)),
+                                                 math.sin(math.radians(h)), 0.0))
+    rows = polar_rows([p for p, _ in result], thrusters)
+    assert rows[0]["level"] == pytest.approx(200.0, rel=1e-9)
+    assert rows[0]["sqrt_level"] == pytest.approx(math.sqrt(200.0), rel=1e-9)
+    assert rows[0]["utilisation"] == pytest.approx(1.0, rel=1e-9)
+    for row, (_, group) in zip(rows, result):
+        remaining = [n for n in ("T1", "T2", "T3", "T4") if n not in groups[group]]
+        assert set(row["active_thrusters"].split()) <= set(remaining)
+    assert rows[0]["active_thrusters"] == " ".join(
+        n for n in ("T1", "T2", "T3", "T4") if n not in groups[result[0][1]])
+
+
+@pytest.mark.parametrize("groups, scaled, level", [
+    ({"bow": ["T1", "T2"], "all": ["T1", "T2", "T3", "T4"]}, (1.0, 0.0, 0.0), 0.0),
+    ({"all": ["T1", "T2", "T3", "T4"]}, (0.0, 0.0, 0.0), math.inf),
+])
+def test_all_lost_group_gives_a_row(groups, scaled, level, tmp_path):
+    # Every thruster lost: a nonzero scaled load is held at level 0 only (and
+    # 0 < 200 for the bow case, so "all" governs), a zero one at every level.
+    # No allocation, so utilisation NaN (an empty CSV cell).
+    thrusters = _grouped()
+    result = worst_case_failure_polar(thrusters, groups, [0.0], lambda h: scaled)
+    assert result[0][1] == "all" and result[0][0].thrust_kN == {}
+    points = [p for p, _ in result]
+    (row,) = polar_rows(points, thrusters)
+    assert row["level"] == level and row["feasible"] is True
+    assert row["sqrt_level"] == math.sqrt(level)
+    assert math.isnan(row["utilisation"]) and row["active_thrusters"] == ""
+    path = write_polar_csv(tmp_path / "wc.csv", points, thrusters)
+    with open(path, newline="", encoding="utf-8") as handle:
+        (out,) = list(csv.DictReader(handle))
+    assert out["utilisation"] == "" and out["sqrt_level"] == str(math.sqrt(level))

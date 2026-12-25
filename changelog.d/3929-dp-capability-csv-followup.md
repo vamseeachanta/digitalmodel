@@ -1,0 +1,1 @@
+- Fixed the DP capability table: a fixed thruster pushed astern past a zero limit or across its line now reads utilisation inf, not 0 (idle), and points of `worst_case_failure_polar` are tabulated with the full thruster list, lost thrusters having no ratio (follow-up to #6793, #3929).
