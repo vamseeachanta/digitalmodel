@@ -126,3 +126,11 @@ def test_alignment_rule_with_an_unknown_citation_is_refused(tmp_path):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(elc.RuleValidationError, match="missing-clause"):
         elc.load_rules(tmp_path / "rules")
+
+
+def test_dnv_citations_carry_edition_and_page_locators():
+    citations = elc.load_rules(DIRECTORY)["citations"]
+    a205 = citations["dnv-os-e301-2010-ch2-sec1-a205"]
+    b507 = citations["dnv-os-e301-2010-ch2-sec1-b507"]
+    assert (a205["revision"], a205["page"]) == ("October 2010", "18")
+    assert (b507["revision"], b507["page"]) == ("October 2010", "26-27")
