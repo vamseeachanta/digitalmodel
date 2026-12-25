@@ -127,6 +127,10 @@ def _holds_boolean(value: object) -> bool:
     """
     if isinstance(value, (bool, np.bool_)):
         return True
+    if hasattr(value, "to_numpy") and not isinstance(value, np.ndarray):
+        # A categorical column reports kind "O" but is not object, and a
+        # DataFrame has no single dtype; both hide a bool (#7354 read).
+        value = value.to_numpy()
     dtype = getattr(value, "dtype", None)
     if getattr(dtype, "kind", None) == "b":
         return True

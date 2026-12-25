@@ -21,6 +21,8 @@ from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common import validate as _v
+
 logger = logging.getLogger(__name__)
 
 
@@ -74,7 +76,9 @@ def wave_number(
         (#6393), if the water depth is
         NaN, zero or negative (``np.inf`` is deep water),
         if *g* is not finite and positive, or if *omega* is not finite or is
-        negative.
+        negative. *omega* is read by ``validate.finite_values``, so text,
+        complex, masked entries and time values (``timedelta64``,
+        ``datetime64``) are refused too, as ValueError.
     ArithmeticError
         If the Newton iteration does not meet *tol* in *max_iter* steps (HL-11).
     """
@@ -86,9 +90,7 @@ def wave_number(
     # #3327 F1: g = 0 gave infinite k, a negative g negative k, NaN a NaN array.
     if not (np.isfinite(g) and g > 0):
         raise ValueError(f"g must be finite and > 0 m/s^2, got {g!r}")
-    omega = np.atleast_1d(np.asarray(omega, dtype=float))
-    if not np.all(np.isfinite(omega)):
-        raise ValueError("omega must be finite")
+    omega = np.atleast_1d(_v.finite_values("omega", omega))
     if np.any(omega < 0.0):
         raise ValueError("omega must be >= 0 rad/s (wave angular frequency)")
     k_deep = omega**2 / g
@@ -137,6 +139,10 @@ def _holds_boolean(value: object) -> bool:
     """
     if isinstance(value, (bool, np.bool_)):
         return True
+    if hasattr(value, "to_numpy") and not isinstance(value, np.ndarray):
+        # A categorical column reports kind "O" but is not object, and a
+        # DataFrame has no single dtype; both hide a bool (#7354 read).
+        value = value.to_numpy()
     dtype = getattr(value, "dtype", None)
     if getattr(dtype, "kind", None) == "b":
         return True
