@@ -182,6 +182,18 @@ CHANGES = [{
         "degradation argument that is not a CyclicDegradation raised AttributeError; it "
         "is now refused with ValueError."
     ),
+}, {
+    "revision": "P", "date": "2026-12-25",
+    "change": (
+        "Adds py_curves.clay_tz, clay_qz and clay_tz_kraft (the 1981 load-transfer "
+        "equation as held in the module) worked by hand on synthetic 0.8 m pile tables, "
+        "with the degraded t-z curve. Fix F31: the axial curves ignored a falsy "
+        "degradation argument (0, False) and raised AttributeError for any other "
+        "non-CyclicDegradation; both are now ValueError. Fix F32: an integer too large "
+        "for a float raised OverflowError in every py_curves input check; it is now "
+        "ValueError. Fix F33: clay_tz_kraft raised TypeError when load_ratios was not a "
+        "sequence; it is now ValueError."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
     f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py", f"{PACKAGE}/cpt.py",
@@ -201,6 +213,7 @@ SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/
     "tests/geotechnical/test_scour_legacy_inputs_7103.py",
     f"{PACKAGE}/py_curves.py",
     "tests/geotechnical/test_py_curves_inputs_7103.py",
+    "tests/geotechnical/test_py_curves_axial_inputs_7103.py",
     "scripts/reports/build_geotechnical_module_report.py",
     "tests/reporting/test_geotechnical_module_report.py",
     "tests/geotechnical/test_pile_capacity_inputs_7103.py",
@@ -382,6 +395,18 @@ INPUTS = {
         "capped": {"pile_diameter_m": 1.0, "current_velocity_ms": 5.0, "water_depth_m": 10.0,
                    "bed_condition": "clear_water"},
     },
+    # Revision P: synthetic t-z and Q-z tables; not API RP 2GEO values, a site or a published case.
+    "axial_curves": {
+        "clay_tz": {"ultimate_kpa": 50.0, "diameter_m": 0.8,
+                    "normalized_points": [[0.0, 0.0], [0.005, 0.5], [0.01, 1.0]],
+                    "residual_ratio": 0.8, "residual_displacement_ratio": 0.02},
+        "clay_qz": {"ultimate_kpa": 900.0, "diameter_m": 0.8,
+                    "normalized_points": [[0.0, 0.0], [0.02, 0.5], [0.1, 1.0]]},
+        "clay_tz_kraft": {"ultimate_kpa": 50.0, "diameter_m": 0.8, "shear_modulus_kpa": 5000.0,
+                          "load_ratios": [0.0, 0.5, 1.0], "influence_radius_ratio": 10.0,
+                          "curve_factor": 0.9, "residual_ratio": 0.8, "residual_slip_m": 0.01},
+        "cycles": 100.0, "strength_exponent": 0.1, "stiffness_exponent": 0.2,
+    },
     # Revision O: synthetic soft-clay p-y case; not a site or a published case.
     "soft_clay_py": {
         "su_kpa": 20.0, "effective_unit_weight_kn_m3": 6.0, "eps50": 0.02, "j": 0.5,
@@ -527,6 +552,7 @@ def calculate():
         "hec18": hec18(i),
         "legacy_scour": legacy_scour(i),
         "soft_clay_py": soft_clay_py(i),
+        "axial_curves": axial_curves(i),
         "pile_resistance": resistance,
         "piles": {
             "mixed": vars(mixed), "mixed_closed": vars(mixed_closed), "per_layer": mixed_layers,
@@ -831,6 +857,48 @@ def legacy_scour(i):
             "pile diameter -5 m": _refusal(lambda: scour.monopile_scour_depth(
                 -5.0, 1.0, m["water_depth_m"])),
         },
+    }
+
+
+def axial_curves(i):
+    """Revision P: py_curves.clay_tz, clay_qz and clay_tz_kraft by hand; F31 to F33."""
+    from digitalmodel.geotechnical import py_curves as pc
+
+    s = i["axial_curves"]
+    deg = pc.CyclicDegradation(s["cycles"], s["strength_exponent"], s["stiffness_exponent"])
+
+    def tz(**kw):
+        a = dict(s["clay_tz"], normalized_points=[tuple(v) for v in s["clay_tz"]["normalized_points"]])
+        a.update(kw)
+        return pc.clay_tz(**a)
+
+    def qz(**kw):
+        a = dict(s["clay_qz"], normalized_points=[tuple(v) for v in s["clay_qz"]["normalized_points"]])
+        a.update(kw)
+        return pc.clay_qz(**a)
+
+    def kraft(**kw):
+        a = dict(s["clay_tz_kraft"])
+        a.update(kw)
+        return pc.clay_tz_kraft(**a)
+
+    def flat(c):
+        return {"displacements_m": list(c.displacements_m), "resistances_kpa": list(c.resistances)}
+
+    q = qz()
+    refusals = {}
+    for name, call in (("clay_tz", tz), ("clay_qz", qz), ("clay_tz_kraft", kraft)):
+        refusals[f"{name} degradation 0"] = _refusal(lambda c=call: c(degradation=0))
+        refusals[f"{name} degradation 'x'"] = _refusal(lambda c=call: c(degradation="x"))
+        refusals[f"{name} ultimate_kpa 10**400"] = _refusal(lambda c=call: c(ultimate_kpa=10**400))
+    refusals["clay_tz_kraft load_ratios 5"] = _refusal(lambda: kraft(load_ratios=5))
+    return {
+        "inputs": s,
+        "clay_tz": flat(tz()),
+        "clay_tz_degraded": flat(tz(degradation=deg)),
+        "clay_qz": dict(flat(q), resistance_at_negative_kpa=q.resistance_at(-0.01)),
+        "clay_tz_kraft": flat(kraft()),
+        "refusals": refusals,
     }
 
 
@@ -1157,6 +1225,16 @@ def render(data):
         f"<tr><td>{y:g}</td><td>{y / sc['static']['y50_m']:g}</td><td>{ps:.3f}</td><td>{pcy:.3f}</td></tr>"
         for y, ps, pcy in zip(sci["displacements_m"], sc["static"]["resistances_kn_m"],
                               sc["cyclic"]["resistances_kn_m"]))
+    axc = data["axial_curves"]
+    axci = axc["inputs"]
+    axc_rows = "".join(
+        f"<tr><td>{esc(label)}</td><td>{', '.join(f'{z:.6f}' for z in c['displacements_m'])}</td>"
+        f"<td>{', '.join(f'{t:.3f}' for t in c['resistances_kpa'])}</td></tr>"
+        for label, c in (("clay_tz", axc["clay_tz"]), ("clay_tz degraded", axc["clay_tz_degraded"]),
+                         ("clay_qz", axc["clay_qz"]), ("clay_tz_kraft", axc["clay_tz_kraft"])))
+    axc_refusal_rows = "".join(
+        f"<tr><td>{esc(k)}</td><td><code>{esc(v)}</code></td></tr>" for k, v in axc["refusals"].items())
+    axck = axc["clay_tz_kraft"]["displacements_m"]
     scy_refusal_rows = "".join(
         f"<tr><td>{esc(k)}</td><td><code>{esc(v)}</code></td></tr>" for k, v in sc["refusals"].items())
     dx = dh["export"]
@@ -1391,8 +1469,14 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4x. <code>soft_clay_py</code> on the synthetic soft-clay case, static and cyclic.</p>
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{scy_refusal_rows}</tbody></table>
 <p class="caption">Table 4y. Soft-clay p-y refusals (F30).</p>
+<h3>Axial t-z and Q-z backbones (revision P)</h3>
+<p><code>py_curves.clay_tz</code> and <code>clay_qz</code> scale a caller table of (z/D, t/t<sub>ult</sub>) or (z/D, q/q<sub>ult</sub>) pairs by the diameter and the ultimate stress; the module embeds no API RP 2GEO table, and table conformance is NOT_EVALUATED [S]. The tables here are synthetic. For D = {axci['clay_tz']['diameter_m']:g} m and t<sub>ult</sub> = {axci['clay_tz']['ultimate_kpa']:g} kPa, the pairs (0.005, 0.5) and (0.01, 1) and the residual 0.8 t<sub>ult</sub> at z/D 0.02 give z = 0.004, 0.008 and 0.016 m at t = 25, 50 and 40 kPa [H]. The t-z curve is odd-symmetric; the Q-z curve carries compression only, so q = {axc['clay_qz']['resistance_at_negative_kpa']:g} kPa at z = &minus;0.01 m, and q<sub>ult</sub> = 900 kPa with (0.02, 0.5) and (0.1, 1) gives z = 0.016 and 0.08 m at q = 450 and 900 kPa [H]. <code>clay_tz_kraft</code> evaluates z = t D / (2 G) ln[(R &minus; R<sub>f</sub> t/t<sub>ult</sub>) / (1 &minus; R<sub>f</sub> t/t<sub>ult</sub>)], the expression the module docstring cites from the public OpenPile <code>kraft_modification</code> [S]; that source was not re-opened for this report. With G = 5000 kPa, R = 10 and R<sub>f</sub> = 0.9: z = 0.002 ln(9.55/0.55) = {axck[1]:.6f} m at t/t<sub>ult</sub> 0.5 and z = 0.004 ln 91 = {axck[2]:.6f} m at peak, with the residual 0.8 t<sub>ult</sub> 0.01 m beyond the peak [H]. With N 100 and exponents 0.1 and 0.2, the degraded t-z curve has t &times; 100<sup>-0.1</sup> and z &times; 100<sup>0.1</sup> [H]. R, R<sub>f</sub>, G and the residual are caller inputs; no calibration is held. <code>assemble_py_family</code> and <code>solve_lateral_pile</code> are inventoried, not worked, in this revision.</p>
+<table><thead><tr><th>Curve</th><th>z [m]</th><th>t or q [kPa]</th></tr></thead><tbody>{axc_rows}</tbody></table>
+<p class="caption">Table 4z. Axial backbones on the synthetic tables.</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{axc_refusal_rows}</tbody></table>
+<p class="caption">Table 4aa. Axial backbone refusals (F31 to F33).</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/geotechnical/test_cpt_correct_7103.py</code> asserts the revision E corrections by hand, the missing-u<sub>2</sub> row and the F20 message. <code>tests/geotechnical/test_cpt_normalise_7103.py</code> asserts the revision F normalisation by hand for both methods, the 2009 exponent against an independent bisection, and the unavailable row and iteration budget. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. Revision G: <code>tests/geotechnical/test_sand_state_ic_7103.py</code> asserts the clean-sand point by hand, the I<sub>c</sub> = 1.6 bound and the F22 refusal; it failed on the unfixed code (3 failed, 3 passed). The report test repeats S<sub>u</sub>, D<sub>r</sub> and &phi;' from the equations. Revision H: the report test repeats V and the regime of each drainage case from the bands, the row count of the export, q<sub>t</sub> and S<sub>u</sub> at 5 m, and checks the round trip; written before the builder change, it failed on the revision G builder (6 failed, 14 passed). Revision I: <code>tests/geotechnical/test_pile_drivability_inputs_7103.py</code> holds the F23 and F24 tests; they failed on the unfixed code (18 failed, 1 passed). The report test repeats the masses, stiffnesses, bounds, the free-rod translation and the impact momentum from the closed forms; written before the builder change, it failed on the revision H builder (6 failed, 18 passed). The existing <code>tests/geotechnical/test_pile_drivability.py</code> holds the module's own verification cases [T]. Revision J: the report test repeats the published example, current alone, waves alone and the four branch-edge factors from an independent transcription of equations 4 and 13 to 16, and checks the printed F, S<sub>e</sub>/D and S<sub>e</sub>; written before the builder change, it failed on the revision I builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_pipeline_scour.py</code> holds the module's own cases [T]. Revision K: <code>tests/geotechnical/test_monopile_scour_lateral_inputs_7103.py</code> holds the F26 tests and the &phi;' 30&deg; hand coefficients; they failed on the unfixed code (5 failed, 1 passed). The report test repeats the coefficients, the equivalent depths and the far-field limit; written before the builder change, it failed on the revision J builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_monopile_scour_lateral.py</code> holds the comparison with Shen et al. [T]. Revision L: <code>tests/geotechnical/test_scour_inputs_7103.py</code> holds the F27 tests and the hand values; they failed on the unfixed code (31 failed, 3 passed). The report test repeats &tau;<sub>cr</sub>, u<sub>*cr</sub>, U<sub>crit</sub>, KC and the current ratio from the equations; written before the builder change, it failed on the revision K builder (6 failed, 30 passed). The existing <code>tests/geotechnical/test_sediment_motion.py</code> holds the module's own cases [T]. Revision M: <code>tests/geotechnical/test_scour_hec18_inputs_7103.py</code> holds the F28 tests and the two hand piers; they failed on the unfixed code (10 failed, 2 passed). The report test repeats Fr<sub>1</sub>, the uncapped and capped ratios and the depths from Eqs. 7.2 and 7.3; written before the builder change, it failed on the revision L builder (6 failed, 34 passed). The existing <code>tests/geotechnical/test_scour_hec18.py</code> holds HEC-18 Example 1 and the Eq. 7.2 transition [T]. Revision N: <code>tests/geotechnical/test_scour_legacy_inputs_7103.py</code> holds the F29 test and the hand values of both legacy screens; it failed on the unfixed code (1 failed, 8 passed). The report test repeats U<sub>crit</sub>, N<sub>s</sub>, the thickness and the statuses from the equations; written before the builder change, it failed on the revision M builder (6 failed, 38 passed) [T]. Revision O: <code>tests/geotechnical/test_py_curves_inputs_7103.py</code> holds the F30 tests and the soft-clay hand values; it failed on the unfixed code (4 failed, 3 passed). The report test repeats p<sub>u</sub>, y<sub>50</sub>, z<sub>r</sub>, both curves and the degraded values from the equations; written before the builder change, it failed on the revision N builder (6 failed, 42 passed) [T]. The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
+<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/geotechnical/test_cpt_correct_7103.py</code> asserts the revision E corrections by hand, the missing-u<sub>2</sub> row and the F20 message. <code>tests/geotechnical/test_cpt_normalise_7103.py</code> asserts the revision F normalisation by hand for both methods, the 2009 exponent against an independent bisection, and the unavailable row and iteration budget. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. Revision G: <code>tests/geotechnical/test_sand_state_ic_7103.py</code> asserts the clean-sand point by hand, the I<sub>c</sub> = 1.6 bound and the F22 refusal; it failed on the unfixed code (3 failed, 3 passed). The report test repeats S<sub>u</sub>, D<sub>r</sub> and &phi;' from the equations. Revision H: the report test repeats V and the regime of each drainage case from the bands, the row count of the export, q<sub>t</sub> and S<sub>u</sub> at 5 m, and checks the round trip; written before the builder change, it failed on the revision G builder (6 failed, 14 passed). Revision I: <code>tests/geotechnical/test_pile_drivability_inputs_7103.py</code> holds the F23 and F24 tests; they failed on the unfixed code (18 failed, 1 passed). The report test repeats the masses, stiffnesses, bounds, the free-rod translation and the impact momentum from the closed forms; written before the builder change, it failed on the revision H builder (6 failed, 18 passed). The existing <code>tests/geotechnical/test_pile_drivability.py</code> holds the module's own verification cases [T]. Revision J: the report test repeats the published example, current alone, waves alone and the four branch-edge factors from an independent transcription of equations 4 and 13 to 16, and checks the printed F, S<sub>e</sub>/D and S<sub>e</sub>; written before the builder change, it failed on the revision I builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_pipeline_scour.py</code> holds the module's own cases [T]. Revision K: <code>tests/geotechnical/test_monopile_scour_lateral_inputs_7103.py</code> holds the F26 tests and the &phi;' 30&deg; hand coefficients; they failed on the unfixed code (5 failed, 1 passed). The report test repeats the coefficients, the equivalent depths and the far-field limit; written before the builder change, it failed on the revision J builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_monopile_scour_lateral.py</code> holds the comparison with Shen et al. [T]. Revision L: <code>tests/geotechnical/test_scour_inputs_7103.py</code> holds the F27 tests and the hand values; they failed on the unfixed code (31 failed, 3 passed). The report test repeats &tau;<sub>cr</sub>, u<sub>*cr</sub>, U<sub>crit</sub>, KC and the current ratio from the equations; written before the builder change, it failed on the revision K builder (6 failed, 30 passed). The existing <code>tests/geotechnical/test_sediment_motion.py</code> holds the module's own cases [T]. Revision M: <code>tests/geotechnical/test_scour_hec18_inputs_7103.py</code> holds the F28 tests and the two hand piers; they failed on the unfixed code (10 failed, 2 passed). The report test repeats Fr<sub>1</sub>, the uncapped and capped ratios and the depths from Eqs. 7.2 and 7.3; written before the builder change, it failed on the revision L builder (6 failed, 34 passed). The existing <code>tests/geotechnical/test_scour_hec18.py</code> holds HEC-18 Example 1 and the Eq. 7.2 transition [T]. Revision N: <code>tests/geotechnical/test_scour_legacy_inputs_7103.py</code> holds the F29 test and the hand values of both legacy screens; it failed on the unfixed code (1 failed, 8 passed). The report test repeats U<sub>crit</sub>, N<sub>s</sub>, the thickness and the statuses from the equations; written before the builder change, it failed on the revision M builder (6 failed, 38 passed) [T]. Revision O: <code>tests/geotechnical/test_py_curves_inputs_7103.py</code> holds the F30 tests and the soft-clay hand values; it failed on the unfixed code (4 failed, 3 passed). The report test repeats p<sub>u</sub>, y<sub>50</sub>, z<sub>r</sub>, both curves and the degraded values from the equations; written before the builder change, it failed on the revision N builder (6 failed, 42 passed) [T]. Revision P: <code>tests/geotechnical/test_py_curves_axial_inputs_7103.py</code> holds the F31 to F33 tests and the axial hand values; it failed on the unfixed code (25 failed, 4 passed). The report test repeats every point of the three curves and the degraded t-z curve from the equations; written before the builder change, it failed on the revision O builder (6 failed, 46 passed) [T]. The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>&psi; = S<sub>u</sub>/&sigma;'<sub>v</sub> [-]</th><th>&alpha; [-]</th><th>f [kPa]</th><th>Shaft [kN]</th><th>Q [kN]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 5. Single-layer capacity of the 1.0 m, 20 m pile against &psi; at &sigma;'<sub>v</sub> 100 kPa.</p>
@@ -1429,6 +1513,9 @@ nav a {{ margin-right: 1em; }}
 <li><b>F25, open (revision J).</b> The source fit of F has three branches, and <code>wave_factor</code> follows it: at KC 28.5, F steps from {scb['m_0.4_lower']:.6f} to {scb['m_0.4_upper']:.6f} (+{(scb['m_0.4_upper'] / scb['m_0.4_lower'] - 1) * 100:.2f} %) across m = 0.4 and from {scb['m_0.7']:.6f} to 1 (+{(1 / scb['m_0.7'] - 1) * 100:.2f} %) across m = 0.7 (Table 4n). The steps are within the source scatter of 0.2 D F, but a result near either edge depends on the side; whether the source intends a smoothed transition is not established [S].</li>
 <li><b>F27, fixed (revision L).</b> The shared checks of <code>scour.py</code> (<code>_positive</code>, <code>_velocity</code>, the burial-ratio and grain-motion checks) used <code>math.isfinite</code> and a sign test, which accept a boolean: <code>pipeline_scour_depth(True, ...)</code> screened a 1 m pipe and <code>critical_sediment_motion</code> took True as a 1 m grain; a text value raised TypeError. Both are now refused with ValueError in every <code>scour.py</code> function that uses the shared checks (Table 4s) [S, T].</li>
 <li><b>F28, fixed (revision M).</b> The shared <code>_real</code> check of <code>scour.py</code> accepted an integer too large for a float, so <code>math.isfinite</code> then raised OverflowError (10**400 as a pier diameter, a depth, a speed or a grain size). <code>monopile_scour_depth_hec18</code> also kept its own type check, which raised TypeError for a boolean or text input. All are now refused with ValueError (Table 4u) [S, T].</li>
+<li><b>F31, fixed (revision P).</b> <code>clay_tz</code>, <code>clay_qz</code> and <code>clay_tz_kraft</code> passed the degradation argument unchecked to the shared scaling step, which tested its truth value: 0 or False was ignored without notice, and text, a number or a mapping raised AttributeError. Each is now refused with ValueError (Table 4aa) [S, T].</li>
+<li><b>F32, fixed (revision P).</b> The shared input checks of <code>py_curves</code> called <code>math.isfinite</code> on an integer too large for a float, which raised OverflowError (10**400 as an ultimate stress or a depth). It is now refused with ValueError [S, T].</li>
+<li><b>F33, fixed (revision P).</b> <code>clay_tz_kraft</code> raised TypeError when <code>load_ratios</code> was a number or None; it is now refused with ValueError [S, T].</li>
 <li><b>F30, fixed (revision O).</b> <code>soft_clay_py</code> read <code>degradation.strength_factor</code> without a type check, so a degradation argument that is not a <code>CyclicDegradation</code> (text, a number, a boolean or a mapping) raised AttributeError. It is now refused with ValueError (Table 4y) [S, T].</li>
 <li><b>F29, fixed (revision N).</b> When motion inputs were missing, the reason of <code>monopile_scour_depth</code> and <code>pipeline_scour_depth</code> ran the list of missing inputs into the next sentence without a full stop (&quot;Missing motion inputs: sediment_d50_mm, critical_shields_parameter No qualified monopile depth model.&quot;; the revision L pipeline result held the same text). The list now ends with a full stop [S, T].</li>
 <li><b>F26, fixed (revision K).</b> <code>reese_sand_coefficients</code> checked its inputs with <code>math.isfinite</code> only, which accepts a boolean: True was read as a friction angle of 1&deg; (C<sub>1</sub> 0.016) or a k<sub>0</sub> of 1, and a text value raised TypeError. Both are now refused with ValueError (Table 4q) [S, T].</li>
@@ -1436,10 +1523,10 @@ nav a {{ margin-right: 1em; }}
 <li><b>Scour limits.</b> Laboratory fits, not a design code: a pipe resting on sand, flow normal to the pipe, live-bed conditions assumed (the module does not check sediment mobility; <code>scour.pipeline_scour_depth</code> does), no burial, clay, scour along the pipe or time scale [S].</li>
 <li><b>Drivability limits.</b> One blow on a lumped rod. Peak driving stress, blow count and set are not compared here with a published wave-equation or dynamic-monitoring result; resistance to driving is a caller input, not derived from static capacity [S].</li>
 <li><b>F21, open.</b> <code>read_gef_cpt</code> and <code>read_ags4_cpt</code> need the optional pygef and python-ags4 packages and are not run here; the reader functions they call are [S].</li>
-<li>NOT_EVALUATED: pivot selection and short-rigid-pile applicability (<code>pile_resistance</code> requires the caller to establish both), tension capacity, set-up and cyclic degradation, factors of safety, lateral response loose sand and silt (Table 1 gives no values; CPT-based methods are not covered) CPT interpretation beyond <code>correct_cpt</code>, <code>normalise_cpt</code>, <code>undrained_strength</code> and <code>sand_state</code> (the drainage screen and <code>to_database_rows</code> are inventoried, not worked), inclination correction of the GEF depth, and every module outside <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code>, <code>cpt</code>, <code>pile_drivability</code>, <code>pipeline_scour</code> and <code>monopile_scour_lateral</code>, <code>scour</code> and <code>soft_clay_py</code> and <code>degradation_factor</code> of <code>py_curves</code>.</li>
+<li>NOT_EVALUATED: pivot selection and short-rigid-pile applicability (<code>pile_resistance</code> requires the caller to establish both), tension capacity, set-up and cyclic degradation, factors of safety, lateral response loose sand and silt (Table 1 gives no values; CPT-based methods are not covered) CPT interpretation beyond <code>correct_cpt</code>, <code>normalise_cpt</code>, <code>undrained_strength</code> and <code>sand_state</code> (the drainage screen and <code>to_database_rows</code> are inventoried, not worked), inclination correction of the GEF depth, and every module outside <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code>, <code>cpt</code>, <code>pile_drivability</code>, <code>pipeline_scour</code> and <code>monopile_scour_lateral</code>, <code>scour</code> and <code>soft_clay_py</code>, <code>degradation_factor</code>, <code>clay_tz</code>, <code>clay_qz</code> and <code>clay_tz_kraft</code> of <code>py_curves</code>.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with item 3 of the issue list (<code>py_curves</code> and the lateral modules); item 4, <code>pile_drivability</code>, is covered by revision I, and <code>pipeline_scour</code> of item 8 by revision J, <code>monopile_scour_lateral</code> by revision K and the <code>scour.py</code> sediment-motion and pipeline screens by revision L, the HEC-18 pier screen by revision M and the legacy monopile screen and rock armour by revision N, so every public function of <code>scour</code> is worked; revision O starts item 3 with the soft-clay p-y backbone of <code>py_curves</code> (the t-z, Q-z, family assembly and lateral solver of the module and the other lateral modules remain). A rock armour check should use a stability limit with its published velocity basis; none is held. A scour depth with m near 0.4 or 0.7 should be reported from both sides of the edge (F25). A drivability result should be compared with a published wave-equation case before it is used for hammer selection. A soil classification near an I<sub>c</sub> zone boundary should be reported with both methods, as revision F shows. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
+<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with item 3 of the issue list (<code>py_curves</code> and the lateral modules); item 4, <code>pile_drivability</code>, is covered by revision I, and <code>pipeline_scour</code> of item 8 by revision J, <code>monopile_scour_lateral</code> by revision K and the <code>scour.py</code> sediment-motion and pipeline screens by revision L, the HEC-18 pier screen by revision M and the legacy monopile screen and rock armour by revision N, so every public function of <code>scour</code> is worked; revision O starts item 3 with the soft-clay p-y backbone of <code>py_curves</code> and revision P adds its t-z and Q-z backbones (the family assembly and lateral solver of the module and the other lateral modules remain). A rock armour check should use a stability limit with its published velocity basis; none is held. A scour depth with m near 0.4 or 0.7 should be reported from both sides of the edge (F25). A drivability result should be compared with a published wave-equation case before it is used for hammer selection. A soil classification near an I<sub>c</sub> zone boundary should be reported with both methods, as revision F shows. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -1485,7 +1572,8 @@ works the `scour.py` sediment-motion and pipeline screens by hand and fixes F27.
 Revision M works the HEC-18 pier scour screen by hand and fixes F28.
 Revision N works the legacy monopile scour and rock armour screens by hand and
 fixes F29. Revision O works the soft-clay p-y backbone of `py_curves` by hand
-and fixes F30.
+and fixes F30. Revision P works its t-z and Q-z backbones by hand and fixes
+F31 to F33.
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:

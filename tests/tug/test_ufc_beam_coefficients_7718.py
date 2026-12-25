@@ -98,7 +98,7 @@ def test_beam_inputs_feed_tug_push_alongside_and_report_spread():
     lo, hi = c["spread"]["lateral_coefficient"]  # K = 5 and K = 2 at T/d < 1
     assert lo < cy == pytest.approx(hi)
     assert beam["references"][0].startswith("UFC 4-159-03 (12 March 2020)")
-    assert any("sign" in g for g in beam["gaps"])
+    assert any("cg_forward_of_midships_m" in g for g in beam["gaps"])
     # The same numbers run straight through the screen.
     out = pa.tug_push_alongside(
         ship_length_m=124.36, wind_speed_m_s=20.0,
