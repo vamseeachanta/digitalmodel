@@ -17,7 +17,7 @@ A short-crested (directionally spread) sea is handled by linear
 superposition: the components are grouped by heading, each group's asset
 elevation is convolved with the IRF built at that heading, and the results
 are summed. The Cummins radiation-memory equation (added mass at infinite
-frequency and retardation kernel) is not part of this module.
+frequency and retardation kernel) is in :mod:`.cummins`.
 """
 
 from __future__ import annotations
