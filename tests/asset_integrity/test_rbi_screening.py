@@ -1,11 +1,11 @@
 # ABOUTME: Tests for the qualitative API 580-style RBI screening layer —
-# ABOUTME: PoF bands, risk matrix, risk-scaled intervals, real-register ranking.
+# ABOUTME: PoF bands, risk matrix, risk-scaled intervals, synthetic-register ranking.
 """RBI screening tests (issue #1272).
 
 Covers band-edge behaviour, monotonicity (worse condition -> higher PoF ->
 higher risk -> shorter interval), 5x5 matrix corners, interval guardrails
 (never exceeds the half-life rule nor the code maximum), and an integration
-run over the real anonymized GML results register (regression-anchored).
+run over the synthetic GML results register (regression-anchored).
 """
 
 from pathlib import Path
@@ -32,15 +32,15 @@ from digitalmodel.asset_integrity.rbi_screening import (
     summarize_ranking,
 )
 
-DATA = Path(__file__).parent / "test_data" / "real_inspection"
+DATA = Path(__file__).parent / "test_data" / "synthetic_riser_inspection"
 PARAMS = RBIParameters()
 
-# REGRESSION-ANCHOR: RBI screening of the real GML results register (every row)
+# REGRESSION-ANCHOR: RBI screening of the synthetic GML results register (every row)
 # with default practice parameters and default consequence class "C".
 # Update deliberately only (parameter or register changes).
-ANCHOR_BAND_COUNTS_C = {"LOW": 18, "MEDIUM": 79, "MEDIUM-HIGH": 45, "HIGH": 0}
-ANCHOR_POF_COUNTS = {1: 18, 2: 66, 3: 13, 4: 36, 5: 9}
-ANCHOR_MIN_INTERVAL_YR = 1.4528  # half-life of the shortest-life scan (J27)
+ANCHOR_BAND_COUNTS_C = {"LOW": 10, "MEDIUM": 69, "MEDIUM-HIGH": 51, "HIGH": 0}
+ANCHOR_POF_COUNTS = {1: 10, 2: 41, 3: 28, 4: 49, 5: 2}
+ANCHOR_MIN_INTERVAL_YR = 2.1591  # half-life of the shortest-life scan (J01)
 
 
 # ---------------------------------------------------------------- CoF mapping
@@ -274,13 +274,13 @@ def register():
 
 def test_register_ranking_regression_anchor(register):
     ranked = rbi_rank_register(register, default_cof="C")
-    assert len(ranked) == 142
+    assert len(ranked) == 130
     summary = summarize_ranking(ranked)
-    # REGRESSION-ANCHOR: band counts on the real register with default
+    # REGRESSION-ANCHOR: band counts on the synthetic register with default
     # parameters and default CoF class "C". Update deliberately only.
     assert summary["band_counts"] == ANCHOR_BAND_COUNTS_C
     assert summary["pof_counts"] == ANCHOR_POF_COUNTS
-    assert summary["n_rows"] == 142
+    assert summary["n_rows"] == 130
     assert summary["min_recommended_interval_yr"] == pytest.approx(
         ANCHOR_MIN_INTERVAL_YR, abs=1e-4
     )

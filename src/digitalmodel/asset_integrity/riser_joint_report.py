@@ -312,7 +312,7 @@ class RiserJointReport(FFSReport):
             f"<p>{LIMITS}</p>",
             _table(["Input", "Value"], spec.items()),
             "<h2>Provenance</h2>",
-            "<p>Anonymization statement supplied by the example: "
+            "<p>Data statement supplied by the example: "
             + html.escape(str(result["provenance"]["anonymization_statement"]))
             + "</p>",
             _table(

@@ -34,7 +34,6 @@ sections:
     hrefs:
       - "../ffs/ffs-showcase.html"
       - "../ffs/ffs-field-dashboard.html"
-      - "../ffs/riser-joint-acceptance-explorer.html"
       - "https://github.com/vamseeachanta/digitalmodel/blob/main/src/digitalmodel/asset_integrity/assessment/ffs_coordinator.py"
       - "https://github.com/vamseeachanta/digitalmodel/blob/main/src/digitalmodel/asset_integrity/corroded_pipe.py"
       - "https://github.com/vamseeachanta/digitalmodel/blob/main/src/digitalmodel/asset_integrity/dnv_rp_f101.py"

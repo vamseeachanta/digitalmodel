@@ -31,7 +31,7 @@ Composes the validated engines only; no new physics:
   qualified joints is maintained in inventory.
 - **Fleet rollup** — campaign-by-campaign joint status counts from a GML
   results register (the schema of
-  ``tests/asset_integrity/test_data/real_inspection/gml_results_register.csv``).
+  ``tests/asset_integrity/test_data/synthetic_riser_inspection/gml_results_register.csv``).
 
 The fatigue-severity margins are practice parameters (defaults from the source
 program) pending a fatigue flaw-growth clock (follow-up to #1270); the
@@ -453,7 +453,7 @@ def fleet_rollup(
 ) -> dict:
     """Campaign-by-campaign fleet status from a GML results register.
 
-    ``register`` follows the real-inspection fixture schema (columns
+    ``register`` follows the synthetic riser-inspection fixture schema (columns
     ``component / joint_id / min_life_years``).  A joint's governing life is
     its worst scan.  Per campaign horizon N the joint is FIT if life covers
     N campaigns, HIGH-FATIGUE-QUALIFIED if it covers ``high_fatigue_margin``

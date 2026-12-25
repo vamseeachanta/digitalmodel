@@ -1,9 +1,14 @@
-"""Anonymized real riser-inspection fixtures exercise the canonical FFS chain (#1293).
+"""Synthetic riser-inspection fixtures exercise the canonical FFS chain (#1293).
 
-The grids are unmodified UT C-scan measurements (mm) from a real riser
-inspection; the registers are the per-scan GML results of that inspection and the
-weld flaw-register schema. See test_data/real_inspection/README.md for provenance.
+The grids are SYNTHETIC UT C-scan grids (mm) and the registers are synthetic
+per-scan GML results and a weld flaw register, all written by the seeded
+generator scripts/ffs/generate_synthetic_riser_scans.py. See
+test_data/synthetic_riser_inspection/README.md.
 """
+
+import subprocess
+import sys
+
 
 from pathlib import Path
 
@@ -17,7 +22,7 @@ from digitalmodel.asset_integrity.assessment.ffs_coordinator import (
 )
 from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
 
-DATA = Path(__file__).parent / "test_data" / "real_inspection"
+DATA = Path(__file__).parent / "test_data" / "synthetic_riser_inspection"
 
 NOMINAL_OD_IN = 21.25
 NOMINAL_WT_IN = 0.875  # 22.225 mm
@@ -37,10 +42,10 @@ def test_grid_parses_to_physical_thickness(name):
     assert df.shape == (n_axial, 64)
     values = df.to_numpy()
     assert np.isfinite(values).sum() > 0.5 * values.size
-    # physical envelope: ~15.0-26.0 mm observed -> inches
+    # physical envelope: ~15.0-24.0 mm generated -> inches
     assert np.nanmin(values) > 14.9 / 25.4
-    assert np.nanmax(values) < 26.5 / 25.4
-    # real corrosion: every scan sits below nominal somewhere
+    assert np.nanmax(values) < 24.0 / 25.4
+    # corrosion: every scan sits below nominal somewhere
     assert np.nanmin(values) < NOMINAL_WT_IN
 
 
@@ -59,10 +64,10 @@ def test_severe_worstzone_runs_canonical_ffs_chain():
         str(DATA / "ut_grid_scan-a_window_fullres.csv"),
         input_units="mm",
     )
-    # PITTING joined the routing set in #1269 — this scan's isolated sharp
+    # PITTING joined the routing set in #1269: this scan's isolated sharp
     # minima on a near-nominal background are detected as pit morphology.
     assert result.assessment_type in {"GML", "LML", "PITTING"}
-    assert result.t_measured_min_in == pytest.approx(15.02 / 25.4, abs=0.02)
+    assert result.t_measured_min_in == pytest.approx(15.38 / 25.4, abs=0.02)
     assert result.t_measured_avg_in < NOMINAL_WT_IN
     if result.rsf is not None:
         assert 0.0 < result.rsf <= 1.0
@@ -70,9 +75,15 @@ def test_severe_worstzone_runs_canonical_ffs_chain():
 
 def test_gml_results_register_schema_and_ordering():
     reg = pd.read_csv(DATA / "gml_results_register.csv")
-    assert len(reg) == 142
+    assert len(reg) == 130  # 26 joints: two main-tube ends + three auxiliary lines
     assert set(reg["component"]) == {"Line A", "Line B", "Line C", "Line D"}
     assert reg["joint_id"].str.fullmatch(r"J\d{2}").all()
+    assert (reg["notes"] == "synthetic").all()
+    # life is (average wall - required wall) / rate, to the register's rounding
+    life = (reg["measured_avg_wt_mm"] - reg["min_required_wt_mm"]) / reg[
+        "corrosion_rate_mm_per_year"
+    ]
+    assert np.allclose(life, reg["min_life_years"], atol=0.006)
     # severity ordering of the three grid joints (joint-end scans picked per README)
     main = reg[reg["component"] == "Line A"]
     severe = main[(main["joint_id"] == "J01") & (main["scan_location"] == "End 1")]
@@ -91,3 +102,13 @@ def test_flaw_register_schema():
     assert len(flaws) == 3
     assert set(flaws["flaw_type"]) == {"ext", "emb", "int"}
     assert (flaws["flaw_depth_mm"] < flaws["flaw_length_mm"]).all()
+
+
+def test_committed_fixtures_match_the_seeded_generator():
+    """The fixtures are reproducible from the committed generator, byte for byte."""
+    root = Path(__file__).resolve().parents[2]
+    run = subprocess.run(
+        [sys.executable, str(root / "scripts/ffs/generate_synthetic_riser_scans.py"), "--check"],
+        capture_output=True, text=True, cwd=root,
+    )
+    assert run.returncode == 0, run.stdout + run.stderr

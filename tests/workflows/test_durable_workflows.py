@@ -28,7 +28,7 @@ from tests.workflows.field_dev_production_assertions import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Paths are relative to the registry input. Preserve their layout for the real loaders.
-_INSPECTION_DATA = "../../../tests/asset_integrity/test_data/real_inspection"
+_INSPECTION_DATA = "../../../tests/asset_integrity/test_data/synthetic_riser_inspection"
 _INPUT_COMPANIONS = {
     "aqwa-diffraction-deck-prep": ("spec.yml", "sample_box.gdf"),
     "compare-tool": ("data/run_a.csv", "data/run_b.csv"),
@@ -2942,10 +2942,11 @@ def riser_joint_report_run(tmp_path_factory):
 
 
 @pytest.mark.parametrize("grid_name,min_mm,depth_ft,verdict", [
-    ("ut_grid_scan-a_ds8.csv", 15.024, 2133.7, "REPAIR"),
-    ("ut_grid_scan-a_window_fullres.csv", 15.024, 2133.7, "REPAIR"),
-    ("ut_grid_scan-b_ds8.csv", 15.348, 2265.4, "REPAIR"),
-    ("ut_grid_scan-c_ds8.csv", 16.549, 2791.3, "RESTRICTED"),
+    # Synthetic grids (scripts/ffs/generate_synthetic_riser_scans.py).
+    ("ut_grid_scan-a_ds8.csv", 15.635, 2385.8, "REPAIR"),
+    ("ut_grid_scan-a_window_fullres.csv", 15.38, 2278.7, "REPAIR"),
+    ("ut_grid_scan-b_ds8.csv", 16.165, 2616.8, "RESTRICTED"),
+    ("ut_grid_scan-c_ds8.csv", 17.717, 3357.0, "RESTRICTED"),
 ])
 def test_riser_joint_ffs_grid(riser_joint_report_run, grid_name, min_mm, depth_ft, verdict):
     import hashlib

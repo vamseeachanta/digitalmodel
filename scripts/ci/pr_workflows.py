@@ -28,7 +28,7 @@ DOCS = {
 }
 DOCS_DIRS = (
     "docs/api/", "docs/standards/", "tests/repo_structure/", "src/digitalmodel/reporting/assets/",
-    "tests/asset_integrity/test_data/real_inspection/", "tests/drilling_riser/fixtures/",
+    "tests/asset_integrity/test_data/synthetic_riser_inspection/", "tests/drilling_riser/fixtures/",
     "atlases/drilling_riser_operability/",
 )
 ATLAS = {

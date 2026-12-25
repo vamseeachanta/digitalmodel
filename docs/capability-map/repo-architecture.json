@@ -21,14 +21,6 @@
       "evidence": "scripts/capabilities/build_onepagers.py"
     },
     {
-      "node": "c2",
-      "id": "riser-joint-acceptance",
-      "target": "docs/api/ffs/riser-joint-acceptance-explorer.html",
-      "exists": true,
-      "page_node": "p26",
-      "evidence": "scripts/capabilities/build_onepagers.py"
-    },
-    {
       "node": "c3",
       "id": "buckling-plate",
       "target": "docs/api/buckling/ship-plate-buckling.html",
@@ -998,25 +990,6 @@
       ],
       "execution": "page build from repository inputs; upstream solve NOT_EVALUATED",
       "execution_evidence": "scripts/check_generated_html.py"
-    },
-    {
-      "node": "p26",
-      "path": "docs/api/ffs/riser-joint-acceptance-explorer.html",
-      "group": "ffs",
-      "provenance": "registered generator",
-      "producer": "scripts/ffs/build_riser_joint_explorer.py",
-      "prerequisites": [],
-      "inputs": [],
-      "calculations": [
-        "src/digitalmodel/asset_integrity/riser_joint_ffs.py"
-      ],
-      "artifacts": [],
-      "limitation": "Upstream analysis not executed by this inventory.",
-      "execution": "page build from repository inputs; upstream solve NOT_EVALUATED",
-      "execution_evidence": "scripts/check_generated_html.py",
-      "evidence": [
-        "scripts/check_generated_html.py"
-      ]
     },
     {
       "node": "p27",

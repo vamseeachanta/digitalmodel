@@ -231,8 +231,11 @@ def test_a64_valid_inputs_unchanged():
     assert res.measure_required and math.isclose(res.disproportion_ratio, 2.0)
 
 
-def test_committed_riser_explorer_matches_builder():
-    """Review of #4965: the published explorer must reflect the current envelopes."""
+def test_riser_explorer_page_embeds_the_builder_tables():
+    """Review of #4965: the explorer page must reflect the current envelopes.
+
+    No explorer page is committed since 25 Dec 2026; the page is rendered here.
+    """
     import importlib.util
     import json
     from pathlib import Path
@@ -243,6 +246,6 @@ def test_committed_riser_explorer_matches_builder():
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
     expected = json.dumps(builder.build_tables(), separators=(",", ":"))
-    page = (root / "docs/api/ffs/riser-joint-acceptance-explorer.html").read_text(
-        encoding="utf-8")
-    assert expected in page, "regenerate with scripts/ffs/build_riser_joint_explorer.py"
+    page = builder.render()
+    assert expected in page
+    assert "synthetic" in page and "anonymi" not in page.lower()

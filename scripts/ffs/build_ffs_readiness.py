@@ -25,7 +25,7 @@ HISTORICAL = dict(zip((
     "Corroded pipe B31G / Mod B31G / RSTRENG", "RSTRENG 2D river-bottom",
     "DNV-RP-F101 single / PSF / interacting", "Circumferential defect", "Pitting",
     "Dents / dent-gouge", "Crack-like flaw Level 2 FAD", "Legacy BS 7910 flaw limits",
-    "Crack growth (Paris)", "Riser-joint FFS on real C-scans", "RBI screening",
+    "Crack growth (Paris)", "Riser-joint FFS on synthetic C-scans", "RBI screening",
     "Composite repair selector", "Inspection planning", "Acceptance curves + lookup",
     "RSF calculations",
 ), (

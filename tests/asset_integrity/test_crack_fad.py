@@ -130,10 +130,10 @@ def _assess(a, length, sigma_m=150.0, sigma_b=30.0, kmat=100.0):  # noqa: D103
     )
 
 
-def test_real_register_flaw_is_acceptable():
-    """The 23 mm x 2 mm external surface flaw from the real register, on the
-    riser weld at operational stress with tested toughness: inside the FAD."""
-    r = _assess(a=2.0, length=23.0)
+def test_register_flaw_is_acceptable():
+    """The 18 mm x 1.6 mm external surface flaw of the synthetic flaw register,
+    on the riser weld at operational stress with tested toughness: inside the FAD."""
+    r = _assess(a=1.6, length=18.0)
     assert isinstance(r, CrackFlawAssessment)
     assert r.acceptable
     assert r.kr < r.f_lr

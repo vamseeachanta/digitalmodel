@@ -254,7 +254,7 @@ industries:
           - {mechanism: "fatigue (wave, VIV)", codes: [dnv-st-f201, dnv-rp-c203], engines: [riser-fatigue], tiers: [T2], status: workflow}
       - asset: drilling / completion riser joints and wellhead fatigue
         defects:
-          - {mechanism: metal loss / weld flaws / collapse-limited depth, codes: [asme-b31g, dnv-rp-f101, bs-7910], engines: [riser-joint-ffs], tiers: [T1, T2], status: workflow, note: "real C-scan fixtures; bounded composition validation"}
+          - {mechanism: metal loss / weld flaws / collapse-limited depth, codes: [asme-b31g, dnv-rp-f101, bs-7910], engines: [riser-joint-ffs], tiers: [T1, T2], status: workflow, note: "synthetic C-scan fixtures; bounded composition validation"}
           - {mechanism: wellhead / conductor fatigue from riser loads, codes: [api-rp-17g, dnv-rp-c203], engines: [], tiers: [T2], status: none}
       - asset: unbonded flexible pipe
         defects:

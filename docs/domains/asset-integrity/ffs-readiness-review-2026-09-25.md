@@ -35,7 +35,7 @@ A capability is *demonstrable* at R3 or better. Today only the legacy API 579 pi
 | Crack-like flaw Level 2 FAD | `assessment/crack_fad.py` | BS 7910 Opt 1 (labelled API 579 L2, see #2157) | 11 | none | no | none | riser-joint explorer | R1 |
 | Legacy BS 7910 flaw limits | `common/BS7910_critical_flaw_limits.py`, `common/fad.py` | BS 7910:2013 | 6 vacuous + 25 | none | no | none | none | R0 (#2160) |
 | Crack growth (Paris) | `fatigue/crack_growth.py` | BS 7910 Cl 8 | 20 | none | no | none | none | R1 |
-| Riser-joint FFS on real C-scans | `riser_joint_ffs.py` | B31G / F101 / BS 7910 | 12 | engine basename only | no | none | riser-joint explorer, build-wave | R1 |
+| Riser-joint FFS on synthetic C-scans | `riser_joint_ffs.py` | B31G / F101 / BS 7910 | 12 | engine basename only | no | none | build-wave | R1 |
 | RBI screening | `rbi_screening.py` | API RP 580 qualitative | 27 | none | no | none | showcase, dashboard | R1 |
 | Composite repair selector | `composite_repair.py` | ISO 24817, ASME PCC-2 | 8 | none | no | none | none | R1 |
 | Inspection planning | `inspection_planning.py` | API 510/570/653 half-life | via registry | `inspection-planning`, `-atlas-query` | **no** (comment only) | none | none | R3- |
@@ -44,7 +44,7 @@ A capability is *demonstrable* at R3 or better. Today only the legacy API 579 pi
 
 \* R4 on the legacy path only. The canonical `ffs-metal-loss` path that the architecture note designates is unrouted.
 
-**Fixtures.** Four anonymized riser UT C-scan grids with GML and flaw registers (#1293) live under `tests/asset_integrity/test_data/real_inspection/`. They are the strongest readiness asset in the module and are used by tests only.
+**Fixtures.** Four synthetic riser UT C-scan grids with GML and flaw registers live under `tests/asset_integrity/test_data/synthetic_riser_inspection/`, written by the seeded generator `scripts/ffs/generate_synthetic_riser_scans.py`. They are used by tests and the riser-joint example only.
 
 **Weldolet / Part 9 FE work.** Nothing on any digitalmodel branch. The work is planned on #2157 (plan r2.2, ANSYS MAPDL CINT, licensed Windows host (ace-win-1), plan document uncommitted there). It is not yet part of the demonstrable surface.
 
@@ -63,7 +63,7 @@ A capability is *demonstrable* at R3 or better. Today only the legacy API 579 pi
 | #2180 | Make the canonical `ffs-metal-loss` and `inspection-planning` registered workflows the entry points; commit the `ffs-metal-loss` results and report; retire b314 as entry point | R4 for the coordinator and interval |
 | #2181 | `pipeline-corroded-defect-screen`: one river-bottom UT grid through B31G / Mod B31G / RSTRENG / RSTRENG-2D / DNV-F101 / circumferential, side by side, with the existing validation records as goldens | R4 for five engines |
 | #2182 | `api579-pitting-screen` and `api579-dent-screen` workflows with validation records against published Part 6 / Part 12 examples | R1 → R4 |
-| #2183 | `riser-joint-ffs` registered on the #1293 real C-scan fixtures: acceptance envelopes, string placement, fleet roll-up, report | R1 → R4, real data shown |
+| #2183 | `riser-joint-ffs` registered on synthetic C-scan fixtures: acceptance envelopes, string placement, fleet roll-up, report | R1 → R4 |
 | #2184 | `crack-fad-level2-handoff`: flaw register → Level 2 FAD (curve labelled correctly as BS 7910 Option 1 until #2175 lands) → Level 3 handoff package; validation against a BS 7910 worked example | R1 → R3 honestly |
 | #2185 | `ffs-campaign-demo`: sufficiency → RBI rank → repair selector → next interval on one campaign input; readiness matrix published under `docs/api/ffs/` and `ffs` entries in the capability map | field-to-office chain demonstrable |
 

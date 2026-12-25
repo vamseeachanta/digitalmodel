@@ -3,11 +3,12 @@
 Scope: [issue 2183](https://github.com/vamseeachanta/digitalmodel/issues/2183),
 [epic 1057](https://github.com/vamseeachanta/digitalmodel/issues/1057) refreshed Wave 1 plan-lite.
 This record establishes composition and offline execution of the existing engines.
-Independent qualification of the measured fleet is not established.
+Independent qualification of any fleet is not established. The example runs on
+synthetic grids and registers.
 
 The fixture-backed example is [input.yml](../../../examples/workflows/riser-joint-ffs/input.yml).
 Its generated [report](../../../examples/workflows/riser-joint-ffs/report.html) carries
-SHA-256 digests of all four grids, the GML register and the anonymization README.
+SHA-256 digests of all four grids, the GML register and the fixture README.
 
 ## Envelope comparison
 
@@ -67,30 +68,28 @@ rows are rejected before group-by, rather than silently dropped. Numeric practic
 zone margins, default weld Charpy energy, bending assumption and collapse factor
 are shown in the report basis table.
 
-The example references the existing anonymized inspection excerpts in
-`tests/asset_integrity/test_data/real_inspection/`; it makes no copies. Their
-README documents removal of operator, contractor, rig, well, personnel, project,
-timestamps and serial identifiers, replacement with synthetic joint IDs, rounding
-and axial downsampling. Private originals remain off this public repository;
-this workflow neither accesses nor republishes them. Public fixture use is
-limited to the existing excerpts authorized for this demonstration.
+The example references the synthetic inspection fixtures in
+`tests/asset_integrity/test_data/synthetic_riser_inspection/`; it makes no copies.
+Every grid and register value is written by the seeded generator
+`scripts/ffs/generate_synthetic_riser_scans.py`; no value is a field measurement,
+and the fixture README states the generation basis.
 
 ## Grid-bound results
 
 | Grid | Measured minimum (mm) | Collapse depth limit (ft) | Placement |
 |---|---:|---:|---|
-| Scan A ds8 | 15.024 | 2133.7 | REPAIR: below half of 5000 ft campaign depth |
-| Scan A full resolution | 15.024 | 2133.7 | REPAIR: below half of 5000 ft campaign depth |
-| Scan B ds8 | 15.348 | 2265.4 | REPAIR: below half of 5000 ft campaign depth |
-| Scan C ds8 | 16.549 | 2791.3 | RESTRICTED: above half-depth threshold, below 5000 ft |
+| Scan A ds8 | 15.635 | 2385.8 | REPAIR: below half of 5000 ft campaign depth |
+| Scan A full resolution | 15.380 | 2278.7 | REPAIR: below half of 5000 ft campaign depth |
+| Scan B ds8 | 16.165 | 2616.8 | RESTRICTED: above half-depth threshold, below 5000 ft |
+| Scan C ds8 | 17.717 | 3357.0 | RESTRICTED: above half-depth threshold, below 5000 ft |
 
 Table 3. Regenerated collapse/placement outputs use the fully evacuated head basis.
 
 The four-grid registry tests pin measured minimum after mm/in conversion to
 1e-12 in and rounded depth to 0.05 ft. The minima refer only to the retained
-measured stations. The unrounded collapse depths are 2133.699867, 2265.424402
-and 2791.315171 ft, respectively. The governing joint lives are 3.46, 8.70 and
-30.73 yr for scans A, B and C (register joints J01, J02 and J03). A lower-life sibling-row regression
+measured stations. The unrounded collapse depths are 2385.750785, 2278.671647,
+2616.830018 and 3357.023487 ft, respectively. The governing joint lives are 4.32, 12.67 and
+28.89 yr for scans A, B and C (register joints J01, J02 and J03). A lower-life sibling-row regression
 requires every placement assessment to use the joint-minimum life. For the
 3,000 psi comparison case, all three base-metal methods also pin a strict
 campaign-end envelope reduction; the demonstration's low-pressure caps do not

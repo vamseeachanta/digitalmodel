@@ -340,7 +340,7 @@ Test file inventory (counts are collected parameterized cases; tests beyond this
 - `tests/asset_integrity/test_pitting.py`: 36 cases. [tests/asset_integrity/test_pitting.py:L1-L20]
 - `tests/asset_integrity/test_pitting_workflow.py`: 35 cases. [tests/asset_integrity/test_pitting_workflow.py:L1-L20]
 - `tests/asset_integrity/test_rbi_screening.py`: 27 cases. [tests/asset_integrity/test_rbi_screening.py:L1-L20]
-- `tests/asset_integrity/test_real_inspection_fixtures.py`: 7 cases. [tests/asset_integrity/test_real_inspection_fixtures.py:L1-L20]
+- `tests/asset_integrity/test_synthetic_riser_scan_fixtures.py`: 7 cases. [tests/asset_integrity/test_synthetic_riser_scan_fixtures.py:L1-L20]
 - `tests/asset_integrity/test_rerate_wiring.py`: 6 cases. [tests/asset_integrity/test_rerate_wiring.py:L1-L20]
 - `tests/asset_integrity/test_riser_joint_ffs.py`: 12 cases. [tests/asset_integrity/test_riser_joint_ffs.py:L1-L20]
 - `tests/materials/test_ffs_material_library.py`: 33 cases. [tests/materials/test_ffs_material_library.py:L1-L20]

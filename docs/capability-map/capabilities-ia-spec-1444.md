@@ -62,7 +62,7 @@ Sections declared: **22** · clusters: **7** · Card coverage gaps: **0** · unl
 
 | Section | Cluster | Live explorer(s) | Card id | Added |
 |---|---|---|---|---|
-| [`#ffs`](https://www.aceengineer.com/capabilities/#ffs) | structures-ffs | `docs/api/ffs/riser-joint-acceptance-explorer.html` | `sec-ffs` | 2026-09-26 (#2204) |
+| [`#ffs`](https://www.aceengineer.com/capabilities/#ffs) | structures-ffs | *gap* | `sec-ffs` | 2026-09-26 (#2204) |
 | [`#structural`](https://www.aceengineer.com/capabilities/#structural) | structures-ffs | *gap* | `sec-structural` | unknown |
 | [`#fatigue`](https://www.aceengineer.com/capabilities/#fatigue) | structures-ffs | *gap* | `sec-fatigue` | 2026-07-04 (#1396) |
 | [`#hydro`](https://www.aceengineer.com/capabilities/#hydro) | hydro-naval | `docs/api/hydro/ocimf-coefficient-explorer.html` | `sec-hydro` | unknown |
