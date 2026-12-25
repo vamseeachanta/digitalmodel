@@ -35,7 +35,7 @@ import yaml
 
 from digitalmodel.citations.schema import Citation
 
-from ._basis import citations, is_real, positive
+from ._basis import _isfinite, citations, is_real, positive
 from .pressure import HydrotestResult, hydrotest_pressure
 
 PSI_TO_PA = 6894.757293168
@@ -114,9 +114,27 @@ class ShellTestResult:
 
 
 def _finite(value, name: str) -> float:
-    if not is_real(value) or not math.isfinite(value):
+    """A real finite scalar; an integer too large for a float is ValueError (#7112, F8)."""
+    if not is_real(value) or not _isfinite(name, value):
         raise ValueError(f"{name} must be a finite number")
     return float(value)
+
+
+def _pressure_class(raw) -> int:
+    """A positive integer class key, as typed: 150, "150" or 150.0 (#7112, F7).
+
+    A fractional, Boolean, zero or negative key is refused, not truncated, so a
+    typing error cannot relabel a rating as another class.
+    """
+    value = raw
+    if isinstance(raw, str):
+        text = raw.strip()
+        value = int(text) if text.isdecimal() else None
+    elif is_real(raw) and _isfinite("pressure class", raw) and float(raw).is_integer():
+        value = int(raw)
+    if type(value) is not int or value <= 0:
+        raise ValueError(f"pressure class {raw!r} must be a positive integer such as 150")
+    return value
 
 
 def rating_table_from_mapping(data: Mapping) -> RatingTable:
@@ -140,7 +158,11 @@ def rating_table_from_mapping(data: Mapping) -> RatingTable:
         raise ValueError("rating table has no classes")
     classes: dict[int, ClassRating] = {}
     for raw_class, row in raw_classes.items():
-        pressure_class = int(raw_class)
+        pressure_class = _pressure_class(raw_class)
+        if not isinstance(row, Mapping):
+            raise ValueError(f"Class {pressure_class} row must be a mapping with temperatures_f and pressures_psig")
+        if pressure_class in classes:
+            raise ValueError(f"Class {pressure_class} is given twice")
         temps = [_finite(t, f"Class {pressure_class} temperature") for t in row.get("temperatures_f", [])]
         pressures = [_finite(p, f"Class {pressure_class} pressure") for p in row.get("pressures_psig", [])]
         if not temps or len(temps) != len(pressures):

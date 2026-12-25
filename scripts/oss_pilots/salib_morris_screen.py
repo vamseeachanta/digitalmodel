@@ -5,10 +5,11 @@
 """SALib Morris screening pilot (#5770).
 
 SALib (https://github.com/SALib/SALib, MIT, PyPI ``SALib``) is an optional
-adapter, not a dependency of digitalmodel. Tested with SALib 1.6.0. Install it
-into the test environment only:
+adapter, not a dependency of digitalmodel. Tested with SALib 1.5.1 and 1.6.0.
+1.6.0 requires numpy>=2, which conflicts with digitalmodel's numpy<2 pin; install
+1.5.1 into the test environment only:
 
-    pip install SALib==1.6.0
+    pip install SALib==1.5.1
 
 :func:`morris_screen` runs Morris elementary-effects screening of any model
 ``f(row) -> float`` over named inputs with bounds and returns the inputs ranked
@@ -34,7 +35,7 @@ from typing import Callable, Mapping, Sequence
 
 import numpy as np
 
-SALIB_VERSION_TESTED = "1.6.0"
+SALIB_VERSION_TESTED = ("1.5.1", "1.6.0")
 
 
 @dataclass(frozen=True)

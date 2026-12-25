@@ -232,6 +232,8 @@ class OpenFOAMRunner:
                 execution.verify_unchanged()
         except PrebuiltMeshError as exc:
             self._fail(result, str(exc))
+            if exc.retained_snapshot is not None:
+                result.metadata["failed_snapshot"] = str(exc.retained_snapshot)
             result.duration_seconds = time.monotonic() - start
         finally:
             if execution is not None:

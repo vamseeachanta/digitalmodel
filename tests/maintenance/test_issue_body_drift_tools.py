@@ -1,5 +1,6 @@
 """Tests for the #690 audit and recovery helpers (no network)."""
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -18,23 +19,31 @@ audit = _load("audit_issue_body_drift")
 recover = _load("recover_issue_bodies")
 
 WRK_BODY = (
-    "## WRK-023: Property GIS development timeline\n\n"
+    "## WRK-000: Example work item\n\n"
     "**Status:** done | **Priority:** medium\n"
 )
 
 
+def test_wrk_fixture_uses_a_made_up_work_item():
+    # Test data must not copy a real work item from a private repo
+    # (harness rule 5). WRK-000 and WRK-9NN are the made-up numbers used here.
+    header = WRK_BODY.splitlines()[0]
+    assert re.fullmatch(r"## WRK-(000|9\d\d): Example [a-z ]+", header), header
+    assert recover.WRK_SIGNATURE.match(WRK_BODY)
+
+
 def _issue(number, body, repo="vamseeachanta/digitalmodel",
-           title="OrcaFlex | SeastateRAOs | Filtering for analysis"):
+           title="Example issue title"):
     return {"number": number, "title": title, "body": body,
             "repository_url": f"https://api.github.com/repos/{repo}"}
 
 
 def test_audit_flags_issue_transferred_to_another_repo():
-    # Asking for digitalmodel#18 returns assethold#81 (GitHub follows the move).
-    rec = audit.classify(_issue(81, WRK_BODY, repo="vamseeachanta/assethold"),
+    # Asking for digitalmodel#1 returns example-target#2 (GitHub follows the move).
+    rec = audit.classify(_issue(2, WRK_BODY, repo="vamseeachanta/example-target"),
                          repo="vamseeachanta/digitalmodel")
-    assert rec["repo"] == "vamseeachanta/assethold"
-    assert "transferred:vamseeachanta/assethold" in rec["flags"]
+    assert rec["repo"] == "vamseeachanta/example-target"
+    assert "transferred:vamseeachanta/example-target" in rec["flags"]
 
 
 def test_audit_same_repo_has_no_transfer_flag():
@@ -111,7 +120,7 @@ def test_recover_without_deleted_at_field_claims_no_blank_original():
 def test_recover_main_writes_commented_restore_for_blank_original(
         tmp_path, monkeypatch):
     issue = _history([WRK_BODY, None])
-    issue.update(title="modal analysis | results", body=WRK_BODY)
+    issue.update(title="Example issue title", body=WRK_BODY)
     monkeypatch.setattr(recover, "gh_graphql", lambda o, n, num: issue)
     assert recover.main(["--repo", "o/r", "--issues", "14",
                          "--out", str(tmp_path)]) == 0

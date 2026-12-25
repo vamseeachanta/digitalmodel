@@ -125,6 +125,16 @@ class TestOutputAndCounts:
         with pytest.raises(ValueError, match="anode_output_A"):
             k.anodes_for_current(1.0, 0.0)
 
+    def test_exact_multiple_is_not_rounded_up_by_float_noise(self):
+        # #7101: 2.1 / 0.7 is 3.0000000000000004 in binary floating point;
+        # 2.1 A of demand at 0.7 A per anode needs exactly 3 anodes, not 4.
+        assert k.anodes_for_current(2.1, 0.7) == 3
+        # 4.2 kg at 0.6 kg net per anode needs exactly 7 anodes, not 8.
+        assert k.anode_count(4.2, 0.6) == 7
+        assert k.anode_count(4.2, 0.6, round_to_even=True) == 8
+        # A real excess of one part in a million still adds an anode.
+        assert k.anodes_for_current(2.1 * (1 + 1e-6), 0.7) == 4
+
 
 class TestTable107Resistance:
     def test_long_slender_standoff_review_a2(self):
