@@ -51,7 +51,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 import yaml
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 __all__ = [
     "HOURS_PER_YEAR",
@@ -81,11 +81,27 @@ _BASE_CASE_YML = (
 )
 
 
+# --- input checks ------------------------------------------------------------
+
+# #7105: an infinite rating gave a NaN LCOE and an infinite cost an infinite one;
+# NaN was already refused by the range constraints.
+_FINITE = ConfigDict(allow_inf_nan=False)
+
+
+def _refuse_bool(value: Any, info: Any) -> Any:
+    """#7105: ``True`` was read as 1 (a one-year life gave $1,989.78/MWh for the base case)."""
+    if isinstance(value, bool):
+        raise ValueError(f"{info.field_name} must be an integer, not a boolean")
+    return value
+
+
 # --- financial parameters ----------------------------------------------------
 
 
 class FinancialParameters(BaseModel):
     """Discounting parameters for the levelised-cost calculation."""
+
+    model_config = _FINITE
 
     discount_rate: float = Field(
         ..., gt=0.0, lt=1.0, description="Annual (nominal) discount rate, e.g. 0.06"
@@ -100,6 +116,8 @@ class FinancialParameters(BaseModel):
         ..., gt=0, description="Project / operating design life (years)"
     )
 
+    _life_not_bool = field_validator("design_life_years", mode="before")(_refuse_bool)
+
 
 # --- CAPEX -------------------------------------------------------------------
 
@@ -111,6 +129,8 @@ class CapexBreakdown(BaseModel):
     ORE Catapult). Keeping them separate lets the sweep engine (#1223) and the
     reliability driver (#1222) move individual levers.
     """
+
+    model_config = _FINITE
 
     turbine: float = Field(..., ge=0.0, description="Turbine (RNA + tower) $/kW")
     substructure: float = Field(
@@ -154,6 +174,8 @@ class ProjectEconomics(BaseModel):
     (#1223); the base tier does not itself re-derive costs from them.
     """
 
+    model_config = _FINITE
+
     name: str = Field("floating_wind_economics", description="Case label")
 
     turbine_rating_mw: float = Field(
@@ -180,6 +202,8 @@ class ProjectEconomics(BaseModel):
     decomex_per_kw: float = Field(
         0.0, ge=0.0, description="Decommissioning cost per kW ($/kW), at end of life"
     )
+
+    _count_not_bool = field_validator("turbine_count", mode="before")(_refuse_bool)
 
     @property
     def farm_capacity_mw(self) -> float:

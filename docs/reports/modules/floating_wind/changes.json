@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the floating_wind economics core: code review, a synthetic project worked by closed-form annuities, the packaged base case and a discount-rate sweep. The engine read a boolean as a count (design_life_years=True gave a one-year life and $1,989.78/MWh for the base case) and accepted infinite inputs (an infinite turbine rating gave a NaN LCOE). Both are now refused.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

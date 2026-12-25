@@ -1,0 +1,151 @@
+{
+  "base_case": {
+    "inputs": {
+      "capacity_factor": 0.5,
+      "capex": {
+        "array_cable": 393.0,
+        "development": 392.0,
+        "export_cable": 628.0,
+        "installation": 1100.0,
+        "mooring": 707.0,
+        "substructure": 2278.0,
+        "turbine": 2356.0
+      },
+      "decomex_per_kw": 250.0,
+      "distance_to_shore_km": 100.0,
+      "fabrication_region": "Europe",
+      "financial": {
+        "design_life_years": 25,
+        "discount_rate": 0.06,
+        "inflation_rate": 0.03
+      },
+      "name": "wood_orec_base_case_2025",
+      "opex_per_kw_year": 140.0,
+      "turbine_count": 33,
+      "turbine_rating_mw": 15.0,
+      "water_depth_m": 100.0
+    },
+    "result": {
+      "aep_mwh": 2168100.0,
+      "capex_per_mwh": 140.27229334228315,
+      "capex_usd": 3887730000.0,
+      "decomex_discounted_usd": 28833580.524857037,
+      "decomex_per_mwh": 1.0403377975042218,
+      "energy_discounted_mwh": 27715594.48674172,
+      "lcoe_usd_per_mwh": 183.9987993628798,
+      "opex_discounted_usd": 1183072528.6640708,
+      "opex_per_mwh": 42.68616822309245,
+      "totex_discounted_usd": 5099636109.188928
+    }
+  },
+  "discount_sweep": [
+    {
+      "aep_mwh": 350400.0,
+      "capex_per_mwh": 76.73025981376615,
+      "capex_usd": 400000000.0,
+      "decomex_discounted_usd": 11073515.083726691,
+      "decomex_per_mwh": 2.1241842235650186,
+      "energy_discounted_mwh": 5213067.191103608,
+      "lcoe_usd_per_mwh": 112.85879279250938,
+      "opex_discounted_usd": 177266954.85046437,
+      "opex_per_mwh": 34.00434875517821,
+      "totex_discounted_usd": 588340469.934191
+    },
+    {
+      "aep_mwh": 350400.0,
+      "capex_per_mwh": 91.60112693001295,
+      "capex_usd": 400000000.0,
+      "decomex_discounted_usd": 7537789.657460008,
+      "decomex_per_mwh": 1.7261750679618326,
+      "energy_discounted_mwh": 4366758.50402601,
+      "lcoe_usd_per_mwh": 126.9114853189748,
+      "opex_discounted_usd": 146654018.1177453,
+      "opex_per_mwh": 33.58418332100002,
+      "totex_discounted_usd": 554191807.7752053
+    },
+    {
+      "aep_mwh": 350400.0,
+      "capex_per_mwh": 99.52574997357476,
+      "capex_usd": 400000000.0,
+      "decomex_discounted_usd": 6236094.537721686,
+      "decomex_per_mwh": 1.5516299644321594,
+      "energy_discounted_mwh": 4019060.394985264,
+      "lcoe_usd_per_mwh": 134.46046735686667,
+      "opex_discounted_usd": 134168644.5074701,
+      "opex_per_mwh": 33.38308741885976,
+      "totex_discounted_usd": 540404739.0451918
+    },
+    {
+      "aep_mwh": 350400.0,
+      "capex_per_mwh": 116.26964477528615,
+      "capex_usd": 400000000.0,
+      "decomex_discounted_usd": 4290964.1480811285,
+      "decomex_per_mwh": 1.247272193102203,
+      "energy_discounted_mwh": 3440278.8515702295,
+      "lcoe_usd_per_mwh": 150.51776172962064,
+      "opex_discounted_usd": 113532108.31601961,
+      "opex_per_mwh": 33.00084476123228,
+      "totex_discounted_usd": 517823072.4641007
+    },
+    {
+      "aep_mwh": 350400.0,
+      "capex_per_mwh": 134.08632964902495,
+      "capex_usd": 400000000.0,
+      "decomex_discounted_usd": 2972872.560482869,
+      "decomex_per_mwh": 0.9965539253736171,
+      "energy_discounted_mwh": 2983152.7274033986,
+      "lcoe_usd_per_mwh": 167.729694649963,
+      "opex_discounted_usd": 97390423.5010935,
+      "opex_per_mwh": 32.64681107556443,
+      "totex_discounted_usd": 500363296.06157637
+    }
+  ],
+  "f1_boolean_life": "ValidationError: Value error, design_life_years must be an integer, not a boolean",
+  "inputs": {
+    "discount_sweep": [
+      0.03,
+      0.05,
+      0.06,
+      0.08,
+      0.1
+    ],
+    "synthetic": {
+      "capacity_factor": 0.4,
+      "capex": {
+        "array_cable": 200.0,
+        "development": 200.0,
+        "export_cable": 300.0,
+        "installation": 500.0,
+        "mooring": 300.0,
+        "substructure": 1000.0,
+        "turbine": 1500.0
+      },
+      "decomex_per_kw": 200.0,
+      "financial": {
+        "design_life_years": 20,
+        "discount_rate": 0.05,
+        "inflation_rate": 0.02
+      },
+      "name": "synthetic_100MW",
+      "opex_per_kw_year": 100.0,
+      "turbine_count": 10,
+      "turbine_rating_mw": 10.0
+    }
+  },
+  "worked": {
+    "capex_per_kw": 4000.0,
+    "opex_year_20_usd": 14568111.725277988,
+    "result": {
+      "aep_mwh": 350400.0,
+      "capex_per_mwh": 91.60112693001295,
+      "capex_usd": 400000000.0,
+      "decomex_discounted_usd": 7537789.657460008,
+      "decomex_per_mwh": 1.7261750679618326,
+      "energy_discounted_mwh": 4366758.50402601,
+      "lcoe_usd_per_mwh": 126.9114853189748,
+      "opex_discounted_usd": 146654018.1177453,
+      "opex_per_mwh": 33.58418332100002,
+      "totex_discounted_usd": 554191807.7752053
+    }
+  }
+}
