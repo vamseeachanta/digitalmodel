@@ -928,6 +928,164 @@
           124.215170976777,
           14.6379894063767,
           -54.7566205818138
+        ],
+        "height_m": 2.8,
+        "centre_of_mass_m": [
+          0.0,
+          0.0,
+          -3.5
+        ],
+        "centre_of_volume_m": [
+          0.0,
+          0.0,
+          -3.3
+        ],
+        "moments_of_inertia_kg_m2": [
+          1798000.0,
+          1559000.0,
+          1798000.0
+        ],
+        "drag_area_m2": [
+          26.0,
+          13.0,
+          62.0
+        ],
+        "drag_coefficient": [
+          1.2,
+          1.1,
+          0.9
+        ],
+        "added_mass_coefficient": [
+          0.7,
+          0.3,
+          2.6
+        ]
+      },
+      "arch_moorings": {
+        "line_type": {
+          "name": "2\" chain",
+          "outer_diameter_m": 0.0945,
+          "mass_per_length_kg_m": 54.75000000000001,
+          "axial_stiffness_n": 252500000.00000006,
+          "bending_stiffness_nm2": 0.0,
+          "normal_drag_coefficient": 2.6,
+          "axial_drag_coefficient": 1.4,
+          "normal_added_mass_coefficient": 1.0,
+          "axial_added_mass_coefficient": 0.5
+        },
+        "tethers": [
+          {
+            "line_name": "Tether E",
+            "line_type": "2\" chain",
+            "length_m": 32.0,
+            "end_a": {
+              "free_position_m": [
+                124.873911921651,
+                12.1779756054988,
+                -66.4715252870643
+              ]
+            },
+            "end_b": {
+              "position_m": [
+                138.925758599283,
+                15.2786353959911,
+                5.0
+              ],
+              "azimuth_deg": 10.0,
+              "declination_deg": 180.0
+            }
+          },
+          {
+            "line_name": "Tether W",
+            "line_type": "2\" chain",
+            "length_m": 32.0,
+            "end_a": {
+              "free_position_m": [
+                124.28986329359,
+                18.1764252429551,
+                -66.2007881427649
+              ]
+            },
+            "end_b": {
+              "position_m": [
+                137.883869533281,
+                21.1874819140643,
+                5.0
+              ],
+              "azimuth_deg": 0.0,
+              "declination_deg": 180.0
+            }
+          }
+        ],
+        "bridles": [
+          {
+            "line_name": "Bridle NE",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                4.0,
+                -3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether E",
+              "line_end": "End A"
+            }
+          },
+          {
+            "line_name": "Bridle SE",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                -3.99999999999999,
+                -3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether E",
+              "line_end": "End A"
+            }
+          },
+          {
+            "line_name": "Bridle NW",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                4.00000000000001,
+                3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether W",
+              "line_end": "End A"
+            }
+          },
+          {
+            "line_name": "Bridle SW",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                -4.0,
+                3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether W",
+              "line_end": "End A"
+            }
+          }
         ]
       },
       "lower_line": {
@@ -972,7 +1130,7 @@
       },
       "gaps": [
         "minimum bend radius and allowable tension: not given in the example (MinRadius and AllowableTension blank)",
-        "arch tethers and bridles (lines Tether E, Tether W, Bridle NE, Bridle SE, Bridle NW, Bridle SW), arch drag and added mass: not catalogued",
+        "arch drag area moments, hydrodynamic inertia and added inertia coefficients, and seabed contact of the arch chain: not catalogued",
         "the umbilical pair on the same arch (Umb upper, Umb lower): not catalogued; the West pair is row orcina-a02-steep-s-west",
         "seabed friction policy of the lower line (As laid, lay azimuth 190 deg) and the spline statics control points: not catalogued",
         "design pressure, temperature and the flexible pipe structure (layers): not established"
@@ -1068,6 +1226,164 @@
           124.215170976777,
           14.6379894063767,
           -54.7566205818138
+        ],
+        "height_m": 2.8,
+        "centre_of_mass_m": [
+          0.0,
+          0.0,
+          -3.5
+        ],
+        "centre_of_volume_m": [
+          0.0,
+          0.0,
+          -3.3
+        ],
+        "moments_of_inertia_kg_m2": [
+          1798000.0,
+          1559000.0,
+          1798000.0
+        ],
+        "drag_area_m2": [
+          26.0,
+          13.0,
+          62.0
+        ],
+        "drag_coefficient": [
+          1.2,
+          1.1,
+          0.9
+        ],
+        "added_mass_coefficient": [
+          0.7,
+          0.3,
+          2.6
+        ]
+      },
+      "arch_moorings": {
+        "line_type": {
+          "name": "2\" chain",
+          "outer_diameter_m": 0.0945,
+          "mass_per_length_kg_m": 54.75000000000001,
+          "axial_stiffness_n": 252500000.00000006,
+          "bending_stiffness_nm2": 0.0,
+          "normal_drag_coefficient": 2.6,
+          "axial_drag_coefficient": 1.4,
+          "normal_added_mass_coefficient": 1.0,
+          "axial_added_mass_coefficient": 0.5
+        },
+        "tethers": [
+          {
+            "line_name": "Tether E",
+            "line_type": "2\" chain",
+            "length_m": 32.0,
+            "end_a": {
+              "free_position_m": [
+                124.873911921651,
+                12.1779756054988,
+                -66.4715252870643
+              ]
+            },
+            "end_b": {
+              "position_m": [
+                138.925758599283,
+                15.2786353959911,
+                5.0
+              ],
+              "azimuth_deg": 10.0,
+              "declination_deg": 180.0
+            }
+          },
+          {
+            "line_name": "Tether W",
+            "line_type": "2\" chain",
+            "length_m": 32.0,
+            "end_a": {
+              "free_position_m": [
+                124.28986329359,
+                18.1764252429551,
+                -66.2007881427649
+              ]
+            },
+            "end_b": {
+              "position_m": [
+                137.883869533281,
+                21.1874819140643,
+                5.0
+              ],
+              "azimuth_deg": 0.0,
+              "declination_deg": 180.0
+            }
+          }
+        ],
+        "bridles": [
+          {
+            "line_name": "Bridle NE",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                4.0,
+                -3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether E",
+              "line_end": "End A"
+            }
+          },
+          {
+            "line_name": "Bridle SE",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                -3.99999999999999,
+                -3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether E",
+              "line_end": "End A"
+            }
+          },
+          {
+            "line_name": "Bridle NW",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                4.00000000000001,
+                3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether W",
+              "line_end": "End A"
+            }
+          },
+          {
+            "line_name": "Bridle SW",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                -4.0,
+                3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether W",
+              "line_end": "End A"
+            }
+          }
         ]
       },
       "lower_line": {
@@ -1113,7 +1429,7 @@
       "gaps": [
         "minimum bend radius and allowable tension: not given in the example (MinRadius and AllowableTension blank)",
         "joint at the arch: the upper line's End B is at (0, 2, 0.178) m and the lower line's End A at (0, 2, 0.127) m in the buoy frame, 0.051 m apart; the example gives no reason for the offset, and the East pair joins at one point",
-        "arch tethers and bridles (lines Tether E, Tether W, Bridle NE, Bridle SE, Bridle NW, Bridle SW), arch drag and added mass: not catalogued",
+        "arch drag area moments, hydrodynamic inertia and added inertia coefficients, and seabed contact of the arch chain: not catalogued",
         "the umbilical pair on the same arch (Umb upper, Umb lower): not catalogued",
         "seabed friction policy of the lower line (As laid, lay azimuth 190 deg) and the spline statics control points: not catalogued",
         "design pressure, temperature and the flexible pipe structure (layers): not established"
@@ -1209,6 +1525,164 @@
           124.215170976777,
           14.6379894063767,
           -54.7566205818138
+        ],
+        "height_m": 2.8,
+        "centre_of_mass_m": [
+          0.0,
+          0.0,
+          -3.5
+        ],
+        "centre_of_volume_m": [
+          0.0,
+          0.0,
+          -3.3
+        ],
+        "moments_of_inertia_kg_m2": [
+          1798000.0,
+          1559000.0,
+          1798000.0
+        ],
+        "drag_area_m2": [
+          26.0,
+          13.0,
+          62.0
+        ],
+        "drag_coefficient": [
+          1.2,
+          1.1,
+          0.9
+        ],
+        "added_mass_coefficient": [
+          0.7,
+          0.3,
+          2.6
+        ]
+      },
+      "arch_moorings": {
+        "line_type": {
+          "name": "2\" chain",
+          "outer_diameter_m": 0.0945,
+          "mass_per_length_kg_m": 54.75000000000001,
+          "axial_stiffness_n": 252500000.00000006,
+          "bending_stiffness_nm2": 0.0,
+          "normal_drag_coefficient": 2.6,
+          "axial_drag_coefficient": 1.4,
+          "normal_added_mass_coefficient": 1.0,
+          "axial_added_mass_coefficient": 0.5
+        },
+        "tethers": [
+          {
+            "line_name": "Tether East",
+            "line_type": "2\" chain",
+            "length_m": 32.0,
+            "end_a": {
+              "free_position_m": [
+                124.873911921651,
+                12.1779756054988,
+                -66.4715252870643
+              ]
+            },
+            "end_b": {
+              "position_m": [
+                138.925758599283,
+                15.2786353959911,
+                5.0
+              ],
+              "azimuth_deg": 10.0,
+              "declination_deg": 180.0
+            }
+          },
+          {
+            "line_name": "Tether West",
+            "line_type": "2\" chain",
+            "length_m": 32.0,
+            "end_a": {
+              "free_position_m": [
+                124.28986329359,
+                18.1764252429551,
+                -66.2007881427649
+              ]
+            },
+            "end_b": {
+              "position_m": [
+                137.883869533281,
+                21.1874819140643,
+                5.0
+              ],
+              "azimuth_deg": 0.0,
+              "declination_deg": 180.0
+            }
+          }
+        ],
+        "bridles": [
+          {
+            "line_name": "Bridle NE",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                4.0,
+                -3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether East",
+              "line_end": "End A"
+            }
+          },
+          {
+            "line_name": "Bridle SE",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                -3.99999999999999,
+                -3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether East",
+              "line_end": "End A"
+            }
+          },
+          {
+            "line_name": "Bridle NW",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                4.00000000000001,
+                3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether West",
+              "line_end": "End A"
+            }
+          },
+          {
+            "line_name": "Bridle SW",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                -4.0,
+                3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether West",
+              "line_end": "End A"
+            }
+          }
         ]
       },
       "lower_line": {
@@ -1262,7 +1736,7 @@
       },
       "gaps": [
         "minimum bend radius and allowable tension: not given in the example (MinRadius and AllowableTension blank)",
-        "arch tethers and bridles (lines Tether East, Tether West, Bridle NE, Bridle SE, Bridle NW, Bridle SW), arch drag and added mass: not catalogued",
+        "arch drag area moments, hydrodynamic inertia and added inertia coefficients, and seabed contact of the arch chain: not catalogued",
         "the umbilical pair on the same arch (Umb upper, Umb lower) and its link 'Umb tether': not catalogued",
         "seabed friction policy of the lower line and the spline statics control points: not catalogued",
         "design pressure, temperature and the flexible pipe structure (layers): not established"
@@ -1358,6 +1832,164 @@
           124.215170976777,
           14.6379894063767,
           -54.7566205818138
+        ],
+        "height_m": 2.8,
+        "centre_of_mass_m": [
+          0.0,
+          0.0,
+          -3.5
+        ],
+        "centre_of_volume_m": [
+          0.0,
+          0.0,
+          -3.3
+        ],
+        "moments_of_inertia_kg_m2": [
+          1798000.0,
+          1559000.0,
+          1798000.0
+        ],
+        "drag_area_m2": [
+          26.0,
+          13.0,
+          62.0
+        ],
+        "drag_coefficient": [
+          1.2,
+          1.1,
+          0.9
+        ],
+        "added_mass_coefficient": [
+          0.7,
+          0.3,
+          2.6
+        ]
+      },
+      "arch_moorings": {
+        "line_type": {
+          "name": "2\" chain",
+          "outer_diameter_m": 0.0945,
+          "mass_per_length_kg_m": 54.75000000000001,
+          "axial_stiffness_n": 252500000.00000006,
+          "bending_stiffness_nm2": 0.0,
+          "normal_drag_coefficient": 2.6,
+          "axial_drag_coefficient": 1.4,
+          "normal_added_mass_coefficient": 1.0,
+          "axial_added_mass_coefficient": 0.5
+        },
+        "tethers": [
+          {
+            "line_name": "Tether East",
+            "line_type": "2\" chain",
+            "length_m": 32.0,
+            "end_a": {
+              "free_position_m": [
+                124.873911921651,
+                12.1779756054988,
+                -66.4715252870643
+              ]
+            },
+            "end_b": {
+              "position_m": [
+                138.925758599283,
+                15.2786353959911,
+                5.0
+              ],
+              "azimuth_deg": 10.0,
+              "declination_deg": 180.0
+            }
+          },
+          {
+            "line_name": "Tether West",
+            "line_type": "2\" chain",
+            "length_m": 32.0,
+            "end_a": {
+              "free_position_m": [
+                124.28986329359,
+                18.1764252429551,
+                -66.2007881427649
+              ]
+            },
+            "end_b": {
+              "position_m": [
+                137.883869533281,
+                21.1874819140643,
+                5.0
+              ],
+              "azimuth_deg": 0.0,
+              "declination_deg": 180.0
+            }
+          }
+        ],
+        "bridles": [
+          {
+            "line_name": "Bridle NE",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                4.0,
+                -3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether East",
+              "line_end": "End A"
+            }
+          },
+          {
+            "line_name": "Bridle SE",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                -3.99999999999999,
+                -3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether East",
+              "line_end": "End A"
+            }
+          },
+          {
+            "line_name": "Bridle NW",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                4.00000000000001,
+                3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether West",
+              "line_end": "End A"
+            }
+          },
+          {
+            "line_name": "Bridle SW",
+            "line_type": "2\" chain",
+            "length_m": 7.38,
+            "end_a": {
+              "buoy": "Arch",
+              "position_on_buoy_m": [
+                -4.0,
+                3.0,
+                -5.4
+              ]
+            },
+            "end_b": {
+              "line": "Tether West",
+              "line_end": "End A"
+            }
+          }
         ]
       },
       "lower_line": {
@@ -1411,7 +2043,7 @@
       },
       "gaps": [
         "minimum bend radius and allowable tension: not given in the example (MinRadius and AllowableTension blank)",
-        "arch tethers and bridles (lines Tether East, Tether West, Bridle NE, Bridle SE, Bridle NW, Bridle SW), arch drag and added mass: not catalogued",
+        "arch drag area moments, hydrodynamic inertia and added inertia coefficients, and seabed contact of the arch chain: not catalogued",
         "the umbilical pair on the same arch (Umb upper, Umb lower) and its link 'Umb tether': not catalogued",
         "seabed friction policy of the lower line and the spline statics control points: not catalogued",
         "design pressure, temperature and the flexible pipe structure (layers): not established"
