@@ -167,6 +167,19 @@ CHANGES = [{
         "score key that no criterion reads was ignored, so a misspelt key "
         "scored 0 without a note (F30). Each is now refused."
     ),
+}, {
+    "revision": "N", "date": "2026-12-25",
+    "change": (
+        "Adds the standardisation lever: the synthetic project on the packaged "
+        "learning curve at 400 cumulative units (two doublings, factor 0.81) "
+        "with a 10 % standardisation discount, worked by hand (H21). Three "
+        "defects are fixed. LearningCurve.factor took a NaN count (NaN CAPEX), "
+        "an infinite count (zero CAPEX) and True as one unit (F31). A boolean "
+        "learning rate, reference count or discount fraction was read as a "
+        "number, and an infinite reference count passed construction and "
+        "failed later with a ZeroDivisionError (F32). A component named twice "
+        "in a discount took the discount twice (F33). Each is now refused."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/economics.py",
@@ -199,6 +212,9 @@ SOURCES = [
     f"{PACKAGE}/qualification.py",
     "src/digitalmodel/base_configs/modules/floating_wind_qualification/floating_wind_qualification.yml",
     "tests/floating_wind/test_qualification_inputs_7105.py",
+    f"{PACKAGE}/standardization.py",
+    "src/digitalmodel/base_configs/modules/floating_wind_economics/standardization.yml",
+    "tests/floating_wind/test_standardization_inputs_7105.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -273,6 +289,10 @@ INPUTS = {
         "pilot_spar": [5, 0.6, 0.8, 0.5],
         "novel_tlp": [2, 0.4, 0.5, 0.4],
     },
+    # Revision N. The synthetic project on the packaged learning curve at a
+    # synthetic deployment count and discount; not a deployment forecast.
+    "standardization": {"cumulative_units": 400.0, "discount_fraction": 0.10,
+                        "discount_components": ["substructure", "installation", "development"]},
 }
 
 
@@ -323,6 +343,7 @@ def calculate():
         "economics_report": calculate_economics_report(),
         "economics_workflow": calculate_economics_workflow(),
         "qualification": calculate_qualification(),
+        "standardization": calculate_standardization(econ),
         "inputs": i,
         "worked": {"capex_per_kw": econ.capex.total_per_kw, "result": ec.compute_lcoe(econ).model_dump(),
                    "opex_year_20_usd": ec.opex_year_usd(econ, 20)},
@@ -490,6 +511,48 @@ def calculate_qualification():
         "f28_infinite_weight": refusal(lambda: q.Criterion(key="a", weight=math.inf)),
         "f29_boolean_score": refusal(lambda: q.ConceptMaturity(name="x", scores={"track_record": True})),
         "f30_unknown_key": refusal(lambda: q.score_concept(misspelt, criteria)),
+    }
+
+
+def calculate_standardization(econ):
+    """Revision N: the standardisation lever on the synthetic project, and the F31 to F33 refusals."""
+    from pydantic import ValidationError
+
+    from digitalmodel.floating_wind import economics as ec
+    from digitalmodel.floating_wind import standardization as st
+
+    cfg = INPUTS["standardization"]
+    lc = st.default_learning_curve()
+    disc = st.StandardizationDiscount(fraction=cfg["discount_fraction"], components=cfg["discount_components"])
+    n = cfg["cumulative_units"]
+
+    def refusal(fn):
+        try:
+            fn()
+            return "accepted"
+        except ValidationError as exc:
+            return f"ValidationError: {exc.errors()[0]['msg']}"
+        except ValueError as exc:
+            return f"ValueError: {exc}"
+
+    learned = st.apply_standardization(econ, cumulative_units=n, learning=lc)
+    both = st.apply_standardization(econ, cumulative_units=n, learning=lc, discount=disc)
+    return {
+        "learning_curve": lc.model_dump(mode="json"),
+        "factor": lc.factor(n),
+        "capex_learning": learned.capex.model_dump(mode="json"),
+        "capex_both": both.capex.model_dump(mode="json"),
+        "capex_both_total_per_kw": both.capex.total_per_kw,
+        "lcoe_learning": ec.compute_lcoe(learned).lcoe_usd_per_mwh,
+        "lcoe_both": st.lcoe_with_standardization(econ, cumulative_units=n, learning=lc, discount=disc).lcoe_usd_per_mwh,
+        "f31_nan_units": refusal(lambda: lc.factor(math.nan)),
+        "f31_infinite_units": refusal(lambda: lc.factor(math.inf)),
+        "f31_boolean_units": refusal(lambda: lc.factor(True)),
+        "f32_boolean_rate": refusal(lambda: st.LearningCurve(learning_rate=True)),
+        "f32_infinite_reference": refusal(lambda: st.LearningCurve(reference_units=math.inf)),
+        "f33_repeated_component": refusal(
+            lambda: st.StandardizationDiscount(fraction=0.1, components=["substructure", "substructure"])
+        ),
     }
 
 
@@ -755,6 +818,15 @@ def render(data):
     ew = data["economics_workflow"]
     scp = data["semi_centre"]["properties"]
     qu = data["qualification"]
+    sd = data["standardization"]
+    sd_in = INPUTS["standardization"]
+    sd_lc = sd["learning_curve"]
+    sd_base = data["worked"]["result"]["lcoe_usd_per_mwh"]
+    sd_rows = "".join(
+        f"<tr><td>{esc(k)}</td><td>{INPUTS['synthetic']['capex'][k]:,.1f}</td>"
+        f"<td>{sd['capex_learning'][k]:,.1f}</td><td>{sd['capex_both'][k]:,.1f}</td></tr>"
+        for k in INPUTS["synthetic"]["capex"]
+    )
     qu_score = {r["name"]: r["score"] for r in qu["ranked"]}
     qu_rows = "".join(
         f"<tr><td>{esc(r['name'])}</td><td>{INPUTS['qualification'][r['name']][0]}</td>"
@@ -818,8 +890,9 @@ nav a {{ margin-right: 1em; }}
 <p>Revision K adds <code>economics_workflow</code>, the router that runs a case from an <code>input.yml</code>. For the synthetic project its summary gives an LCOE of {ew_lcoe['lcoe_usd_per_mwh']:.3f} $/MWh, equal to the closed form of H1 at the three printed decimals [H18]. The review fixed two defects. F25: a key under <code>floating_wind_economics</code> that no part of the workflow reads was ignored, so a misspelt <code>reliablity</code> block ran the case without the scenario. F26: an empty <code>reliability</code> block, or a <code>sensitivities</code> block that is not a list, was skipped or failed on its keys. Both are now refused.</p>
 <p>Revision L adds an optional centre column to the semi-submersible. The revision D semi with a 10 m centre column displaces {scp['displacement_t']:,.1f} t against {smp['displacement_t']:,.1f} t, has a waterplane of {scp['waterplane_area_m2']:.3f} m&sup2; and GM {scp['GM_m']:.3f} m against {smp['GM_m']:.3f} m; its heave and pitch periods are {scp['heave_natural_period_s']:.3f} s and {scp['pitch_natural_period_s']:.3f} s [H19]. Before this revision a <code>centre_column_diameter</code> was dropped without a note, so the semi was screened without its centre column. A centre column that overlaps the ring columns is now refused: <code>{esc(data['semi_centre']['f14_centre_overlap'][:120])}</code>&hellip; [S, T]. Heave plates are still not modelled.</p>
 <p>Revision M adds the technology-qualification gate <code>qualification</code>. It scores a concept as the weighted mean of its maturity on the packaged criteria (technology readiness 0.35, track record 0.25, supply-chain readiness 0.20, cost confidence 0.20) and splits the score at {qu['criteria']['qualified_threshold']:.2f} and {qu['criteria']['conditional_threshold']:.2f}. The weights and thresholds are module inputs with no cited calibration [S]. Three synthetic concepts score {qu_score['mature_semi']:.2f} (qualified), {qu_score['pilot_spar']:.2f} (conditional) and {qu_score['novel_tlp']:.2f} (not qualified) [H20]. The review fixed four defects. F27: a boolean, NaN or fractional TRL was taken. F28: an infinite criterion weight gave a NaN score, and a boolean weight was read as 1. F29: a boolean maturity score or threshold was read as 1.0. F30: a score key that no criterion reads was ignored. Each is now refused.</p>
+<p>Revision N adds the standardisation lever <code>standardization</code>. A Wright's-law learning curve multiplies the learning components by (n / n<sub>ref</sub>)<sup>log<sub>2</sub> LR</sup>, and a standardisation discount takes a fixed fraction off its own components. The packaged curve has LR {sd_lc['learning_rate']:.2f}, n<sub>ref</sub> {sd_lc['reference_units']:.0f} units, on substructure and installation; the learning rate is a calibration input that the module attributes to IRENA and Wiser et al., not checked here [S]. The synthetic project at {sd_in['cumulative_units']:.0f} units, two doublings, has a learning factor of {sd['factor']:.4f}; with a {sd_in['discount_fraction'] * 100:.0f} % discount on substructure, installation and development its CAPEX falls from {data['worked']['capex_per_kw']:,.1f} to {sd['capex_both_total_per_kw']:,.1f} $/kW and its LCOE from {sd_base:.3f} to {sd['lcoe_both']:.3f} $/MWh [H21]. The review fixed three defects. F31: a NaN, infinite or boolean deployment count was taken. F32: a boolean learning rate, reference count or discount fraction was read as a number, and an infinite reference count failed late. F33: a component named twice in a discount took the discount twice. Each is now refused.</p>
 <p>Revision E adds the tension-leg platform. A synthetic TLP (four columns of 10 m diameter on a 30 m radius, draft 25 m, pontoons 6 m high with 8,000 m&sup3;, 3,000 t of steel, four tendons of EA 5.0 &times; 10<sup>9</sup> N over 175 m) carrying the same topside displaces {tlp['displacement_t']:,.1f} t and has a hydrostatic GM of {tlp['GM_m']:.3f} m; the tendons, not the waterplane, restrain pitch, so the module reports GM without judging it. Its tendon heave and pitch periods are {tlp['heave_natural_period_s']:.3f} s and {tlp['pitch_natural_period_s']:.3f} s [H12]. These periods rest on two module factors with no cited source (F15). <code>TLP</code> had the F12 defects, now fixed: an infinite tendon stiffness or a boolean dimension was accepted (F14, TLP part).</p>
-<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>, (revision B) the <code>reliability</code> and <code>scaling</code> drivers that adjust its inputs, and (revision C) the concept screen, <code>floaters</code> and <code>screening</code>, on one spar and (revision D) one semi-submersible, (revisions E and F) a TLP and a barge, and (revision G) the cost-driver <code>sweep</code>, and (revision H) the trade-space analysis <code>tradespace</code>, and (revision I) its LCOE axis <code>tradespace_economics</code>, and (revision J) the data sheet <code>economics_report</code>, and (revision K) its router <code>economics_workflow</code>, and (revision L) a centre column on the semi, and (revision M) the qualification gate <code>qualification</code>. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
+<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>, (revision B) the <code>reliability</code> and <code>scaling</code> drivers that adjust its inputs, and (revision C) the concept screen, <code>floaters</code> and <code>screening</code>, on one spar and (revision D) one semi-submersible, (revisions E and F) a TLP and a barge, and (revision G) the cost-driver <code>sweep</code>, and (revision H) the trade-space analysis <code>tradespace</code>, and (revision I) its LCOE axis <code>tradespace_economics</code>, and (revision J) the data sheet <code>economics_report</code>, and (revision K) its router <code>economics_workflow</code>, and (revision L) a centre column on the semi, and (revision M) the qualification gate <code>qualification</code>, and (revision N) the standardisation lever <code>standardization</code>. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The synthetic inputs are chosen for clean hand arithmetic [H]. They are not a cost estimate, a site or a project. The base-case values are the packaged YAML file. The module attributes them to public Wood plc / A. Whooley (2021), NREL 2019 Cost of Wind Energy Review and ORE Catapult (2021) sources; they are not checked against those sources here [S].</p>
 <table><thead><tr><th>Number</th><th>Synthetic</th><th>Base case</th><th>Unit</th></tr></thead><tbody>
@@ -864,12 +937,15 @@ nav a {{ margin-right: 1em; }}
 <p>[H20] Qualification gate on the packaged criteria (weights sum to 1.00) [H, S]. The TRL criterion is TRL/7. mature_semi: 0.35 &times; 7/7 + 0.25 &times; 0.8 + 0.20 &times; 0.7 + 0.20 &times; 0.6 = 0.35 + 0.20 + 0.14 + 0.12 = 0.81 &ge; 0.70, qualified. pilot_spar: 0.35 &times; 5/7 + 0.25 &times; 0.6 + 0.20 &times; 0.8 + 0.20 &times; 0.5 = 0.25 + 0.15 + 0.16 + 0.10 = 0.66, between 0.50 and 0.70, conditional. novel_tlp: 0.35 &times; 2/7 + 0.25 &times; 0.4 + 0.20 &times; 0.5 + 0.20 &times; 0.4 = 0.10 + 0.10 + 0.10 + 0.08 = 0.38 &lt; 0.50, not qualified. <code>tests/floating_wind/test_qualification_inputs_7105.py</code> checks the three scores within 1e-12 relative, the ranking and the verdicts (Table 5h) [T].</p>
 <table><thead><tr><th>Concept</th><th>TRL</th><th>Score</th><th>Verdict</th></tr></thead><tbody>{qu_rows}</tbody></table>
 <p class="caption">Table 5h. Synthetic concepts ranked by <code>rank_concepts</code> on the packaged qualification criteria.</p>
+<p>[H21] Standardisation lever on the synthetic project [H, S]. n / n<sub>ref</sub> = 400 / 100 = 4 = 2<sup>2</sup>, so the factor is 0.90<sup>2</sup> = 0.81. Learning only: substructure 1,000 &times; 0.81 = 810.0 and installation 500 &times; 0.81 = 405.0 $/kW. With the 10 % discount: substructure 810 &times; 0.90 = 729.0, installation 405 &times; 0.90 = 364.5 and development 200 &times; 0.90 = 180.0 $/kW; the CAPEX total falls from 4,000.0 to 3,573.5 $/kW. OPEX and DECOMEX do not change, so the LCOE falls by &Delta;CAPEX &times; P / E<sub>disc</sub> = 426.5 &times; 100,000 / E<sub>disc</sub> = {sd_base - sd['lcoe_both']:.3f} $/MWh, with E<sub>disc</sub> from H14. <code>tests/floating_wind/test_standardization_inputs_7105.py</code> checks the factor, each component (Table 5i) and the LCOE drop within 1e-12 relative [T].</p>
+<table><thead><tr><th>CAPEX component</th><th>Synthetic [$/kW]</th><th>Learning at 400 units [$/kW]</th><th>Learning and 10 % discount [$/kW]</th></tr></thead><tbody>{sd_rows}</tbody></table>
+<p class="caption">Table 5i. Synthetic project CAPEX from <code>apply_standardization</code> on the packaged learning curve.</p>
 <table><thead><tr><th>Summary field</th><th>Value [$/MWh]</th></tr></thead><tbody>{ew_rows}</tbody></table>
 <p class="caption">Table 5g. LCOE summary of the synthetic project from <code>FloatingWindEconomicsWorkflow.router</code>.</p>
 <table><thead><tr><th>Case</th><th>CAPEX [$/MWh]</th><th>OPEX [$/MWh]</th><th>DECOMEX [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{split_rows}</tbody></table>
 <p class="caption">Table 5. Levelised cost split from the public API.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals; <code>tests/floating_wind/test_sweep_inputs_7105.py</code> checks the sweep refusals and H14 on the packaged base case. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S]. Revision H: <code>tests/floating_wind/test_tradespace_report_7105.py</code> checks the front against a brute-force filter, checks the correlations against the statistics module, and checks the F20 and F21 refusals. The two refusal tests failed on the unfixed code (2 failed, 2 passed). Revision I: <code>tests/floating_wind/test_tradespace_economics_report_7105.py</code> recomputes the LCOE step from the closed-form annuity, checks the front over LCOE and margin, and checks the F22 and F23 refusals; it failed on the unfixed code (3 failed, 2 passed). Revision J: <code>tests/floating_wind/test_economics_report_7105.py</code> compares every CAPEX and TOTEX cell of the rendered sheet with its closed form and checks the F24 refusal; it failed on the unfixed code (1 failed, 2 passed). Revision K: <code>tests/floating_wind/test_economics_workflow_report_7105.py</code> compares the router summary with the closed forms, runs the engine-merged shape (base-case fields beside <code>project</code>) and checks the F25 and F26 refusals; it failed on the unfixed code (6 failed, 2 passed). Revision M: <code>tests/floating_wind/test_qualification_inputs_7105.py</code> checks H20 and the F27 to F30 refusals; it failed on the unfixed code (9 failed, 2 passed).</p>
+<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals; <code>tests/floating_wind/test_sweep_inputs_7105.py</code> checks the sweep refusals and H14 on the packaged base case. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S]. Revision H: <code>tests/floating_wind/test_tradespace_report_7105.py</code> checks the front against a brute-force filter, checks the correlations against the statistics module, and checks the F20 and F21 refusals. The two refusal tests failed on the unfixed code (2 failed, 2 passed). Revision I: <code>tests/floating_wind/test_tradespace_economics_report_7105.py</code> recomputes the LCOE step from the closed-form annuity, checks the front over LCOE and margin, and checks the F22 and F23 refusals; it failed on the unfixed code (3 failed, 2 passed). Revision J: <code>tests/floating_wind/test_economics_report_7105.py</code> compares every CAPEX and TOTEX cell of the rendered sheet with its closed form and checks the F24 refusal; it failed on the unfixed code (1 failed, 2 passed). Revision K: <code>tests/floating_wind/test_economics_workflow_report_7105.py</code> compares the router summary with the closed forms, runs the engine-merged shape (base-case fields beside <code>project</code>) and checks the F25 and F26 refusals; it failed on the unfixed code (6 failed, 2 passed). Revision M: <code>tests/floating_wind/test_qualification_inputs_7105.py</code> checks H20 and the F27 to F30 refusals; it failed on the unfixed code (9 failed, 2 passed). Revision N: <code>tests/floating_wind/test_standardization_inputs_7105.py</code> checks H21 and the F31 to F33 refusals; it failed on the unfixed code (9 failed, 4 passed).</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Discount rate [%]</th><th>Discounted energy [MWh]</th><th>Discounted TOTEX [M$]</th><th>CAPEX share [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Synthetic project against discount rate, other inputs unchanged.</p>
@@ -914,16 +990,20 @@ nav a {{ margin-right: 1em; }}
 <li><b>F28, fixed (revision M).</b> A criterion weight of inf gave a NaN score with a not_qualified verdict, and a boolean weight was read as 1. Now: <code>{esc(qu['f28_infinite_weight'][:120])}</code> [S, T].</li>
 <li><b>F29, fixed (revision M).</b> A boolean maturity score or threshold was read as 1.0, so <code>True</code> counted as full maturity. Now: <code>{esc(qu['f29_boolean_score'][:120])}</code> [S, T].</li>
 <li><b>F30, fixed (revision M).</b> A score key that no criterion reads was ignored, so a misspelt <code>technology_readines</code> scored 0 without a note (0.65, conditional, for a concept at full maturity). Now: <code>{esc(qu['f30_unknown_key'][:120])}</code>&hellip; [S, T].</li>
+<li><b>F31, fixed (revision N).</b> <code>LearningCurve.factor</code> took a NaN count (NaN CAPEX on the learning components), an infinite count (zero CAPEX) and True as one unit (factor 2.01 at the packaged curve). Now: <code>{esc(sd['f31_nan_units'][:120])}</code>; <code>{esc(sd['f31_boolean_units'][:120])}</code> [S, T].</li>
+<li><b>F32, fixed (revision N).</b> A boolean learning rate (True read as LR 1.0, no learning), reference count or discount fraction was read as a number, and an infinite reference count passed construction and failed at the first call with a ZeroDivisionError. Now: <code>{esc(sd['f32_boolean_rate'][:120])}</code>; <code>{esc(sd['f32_infinite_reference'][:120])}</code> [S, T].</li>
+<li><b>F33, fixed (revision N).</b> A component named twice in a discount took the discount twice: the packaged base-case substructure of 2,278 $/kW at 10 % became 1,845.18 $/kW, a 19 % cut. Now: <code>{esc(sd['f33_repeated_component'][:120])}</code> [S, T].</li>
+<li>Standardisation limits: the learning rate, the reference count and the discount fraction are module inputs; the packaged LR 0.90 and reference 100 units have no cited calibration in this report, and the lever applies the same factor to every learning component [S].</li>
 <li>Qualification limits: the packaged weights and thresholds, and the mapping of TRL 0 to 7 onto a linear 0 to 1 scale, are module inputs with no cited calibration; the gate is a ranking aid, not a DNV-RP-A203 qualification [S].</li>
 <li>Trade-space LCOE limits as the module states: a variant differs from the base project only in substructure CAPEX, scaled linearly with hull steel mass; mooring, installation and OPEX do not change with the floater; the mean-mass reference makes the LCOE relative to the variant set, not to a known design [S].</li>
-<li>NOT_EVALUATED: taxes, subsidies and revenue; financing structure; currency year of the cost bases; the reliability and scaling calibration (Table 7) against the Wood plc / A. Whooley (2021) slides the module cites, which this run did not read; the barge KB and BM for a hull that is not a box (F16); the calibration of the qualification weights and thresholds; and the sub-modules standardisation and the FOWT model builders.</li>
+<li>NOT_EVALUATED: taxes, subsidies and revenue; financing structure; currency year of the cost bases; the reliability and scaling calibration (Table 7) against the Wood plc / A. Whooley (2021) slides the module cites, which this run did not read; the barge KB and BM for a hull that is not a box (F16); the calibration of the qualification weights and thresholds; the calibration of the learning rate and reference count; and the FOWT model builders.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The calibration in Table 7 should be checked against the cited slides by a reader who holds them. A cited basis for the F15 factors and the F16 barge assumptions, then the standardisation records, should be the next report revisions.</p>
+<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The calibration in Table 7 should be checked against the cited slides by a reader who holds them. A cited basis for the F15 factors and the F16 barge assumptions, then the FOWT model builders, should be the next report revisions.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
-<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5; [H8] and [H9] are the revision B hand calculations, [H10] the revision C spar, [H11] the revision D semi-submersible, [H12] the revision E TLP, [H13] the revision F barge, [H14] the revision G sweep, [H15] the revision H trade space, [H16] the revision I trade-space LCOE, [H17] the revision J data sheet, [H18] the revision K workflow summary, [H19] the revision L semi with a centre column, [H20] the revision M qualification gate.</li>
+<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5; [H8] and [H9] are the revision B hand calculations, [H10] the revision C spar, [H11] the revision D semi-submersible, [H12] the revision E TLP, [H13] the revision F barge, [H14] the revision G sweep, [H15] the revision H trade space, [H16] the revision I trade-space LCOE, [H17] the revision J data sheet, [H18] the revision K workflow summary, [H19] the revision L semi with a centre column, [H20] the revision M qualification gate, [H21] the revision N standardisation lever.</li>
 <li>[S] Module source, docstrings and the packaged base-case YAML; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
@@ -960,7 +1040,8 @@ the `economics_workflow` router summary, checked against the same closed
 forms, and two more fixed defects (F25, F26). Revision L adds an optional
 centre column to the semi-submersible, worked by hand (F14, centre column).
 Revision M adds the `qualification` gate, worked by hand, and four more
-fixed defects (F27 to F30).
+fixed defects (F27 to F30). Revision N adds the `standardization` lever,
+worked by hand, and three more fixed defects (F31 to F33).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

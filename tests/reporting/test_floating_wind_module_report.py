@@ -523,3 +523,45 @@ def test_report_records_revision_k():
     for marker in ("<b>F25, fixed (revision K).</b>", "<b>F26, fixed (revision K).</b>",
                    "Table 5g.", "[H18]", "<td>K</td>"):
         assert marker in text
+
+
+def assert_revision_n(data):
+    """H21: learning factor 0.9^2 at 400 units, 10 % discount, LCOE drop by closed form."""
+    sd = data["standardization"]
+    assert sd["factor"] == pytest.approx(0.81, rel=1e-12)
+    both = sd["capex_both"]
+    assert both["substructure"] == pytest.approx(1000.0 * 0.81 * 0.90, rel=1e-12)
+    assert both["installation"] == pytest.approx(500.0 * 0.81 * 0.90, rel=1e-12)
+    assert both["development"] == pytest.approx(200.0 * 0.90, rel=1e-12)
+    assert sd["capex_both_total_per_kw"] == pytest.approx(3573.5, rel=1e-12)
+    assert sd["capex_learning"]["substructure"] == pytest.approx(810.0, rel=1e-12)
+    base = hand_lcoe(0.05)
+    assert sd["lcoe_both"] == pytest.approx(hand_lcoe(0.05, capex_kw=3573.5)["lcoe_usd_per_mwh"], rel=1e-9)
+    drop = 426.5 * 100_000.0 / base["energy_discounted_mwh"]
+    assert base["lcoe_usd_per_mwh"] - sd["lcoe_both"] == pytest.approx(drop, rel=1e-9)
+    for key in ("f31_nan_units", "f31_infinite_units", "f31_boolean_units"):
+        assert sd[key].startswith("ValueError: cumulative_units"), key
+    for key in ("f32_boolean_rate", "f32_infinite_reference", "f33_repeated_component"):
+        assert sd[key].startswith("ValidationError:"), key
+
+
+def test_committed_revision_n_matches_hand_values():
+    assert_revision_n(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_n():
+    assert_revision_n(builder().calculate())
+
+
+def test_wrong_revision_n_value_fails_oracle():
+    data = builder().calculate()
+    data["standardization"]["capex_both"]["substructure"] = 1000.0 * 0.81 * 0.81  # discount taken twice (F33)
+    with pytest.raises(AssertionError):
+        assert_revision_n(data)
+
+
+def test_report_records_revision_n():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F31, fixed (revision N).</b>", "<b>F33, fixed (revision N).</b>",
+                   "Table 5i.", "[H21]", "<td>N</td>"):
+        assert marker in text

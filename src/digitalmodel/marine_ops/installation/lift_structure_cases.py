@@ -371,8 +371,22 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
     }
 
 
-def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
-    """Fully submerged added mass, drag and slam sums over the lumped parts of an assembly (#7305).
+def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
+                                  parent_depth_m: float | None = None) -> dict[str, Any]:
+    """Added mass, drag and slam sums over the lumped parts of an assembly (#7305).
+
+    With ``parent_depth_m`` omitted every part is fully submerged (proportion
+    wet 1). With ``parent_depth_m``, the depth of the parent buoy origin below
+    a flat water surface (m, negative above it; parent at attitude (0, 0, 0),
+    z up), each lumped part's added mass and drag are scaled by its own
+    proportion wet, as :func:`lumped_proportion_wet` gives it: PW = h_wet / h,
+    h_wet = h/2 + depth of the part's centre of volume, held to 0 <= h_wet <= h,
+    with h the part's ``Height`` (Orcina, "6D buoy theory: Overview",
+    "Proportion wet", and "6D buoy theory: Lumped buoy added mass, damping and
+    drag": reference mass PW M_ref and drag factor p = PW; retrieved
+    25 Dec 2026). The centre of volume of a child is its ``CentreOfVolume``
+    turned by its ``InitialAttitude`` and added to its ``InitialPosition``.
+    The slam sums are inputs, not loads, and are not scaled.
 
     The parts are the parent buoy and its lumped child buoys (one level, as
     in :func:`assembly_totals`). Spar children are excluded and named in
@@ -420,12 +434,21 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str) -> d
     buoys = _include(source_dir, "08_buoys.yml")["6DBuoys"]
     if parent_name not in {b["Name"] for b in buoys}:
         raise ValueError(f"no buoy named {parent_name!r}")
+    if parent_depth_m is not None and (
+            isinstance(parent_depth_m, bool) or not isinstance(parent_depth_m, (int, float))
+            or not math.isfinite(parent_depth_m)):
+        raise ValueError(f"parent_depth_m must be a finite number, got {parent_depth_m!r}")
     children = [b for b in buoys if b["Connection"] == parent_name]
     child_names = {b["Name"] for b in children}
     if any(b["Connection"] in child_names for b in buoys):
         raise ValueError("nested child buoys are not read")
-    parts = [_named(buoys, parent_name), *children]
+    parent = _named(buoys, parent_name)
+    if parent_depth_m is not None and any(
+            a != 0.0 for a in _floats(parent.get("InitialAttitude", [0.0, 0.0, 0.0]))):
+        raise ValueError("parent_depth_m needs the parent buoy at attitude (0, 0, 0)")
+    parts = [parent, *children]
     rho = float(env["Density"]) * 1000.0
+    wet_by_part: dict[str, float] | None = None if parent_depth_m is None else {}
     added = [[0.0] * 3 for _ in range(3)]
     cd_area = [[0.0] * 3 for _ in range(3)]
     slam_area = slam_entry = slam_exit = 0.0
@@ -455,10 +478,18 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str) -> d
             part_drag = _turned_tensor(rotation, local_drag)
         else:
             part_added, part_drag = local, local_drag
+        wet = 1.0
+        if wet_by_part is not None:
+            own_centre = _floats(b["CentreOfVolume"])
+            centre = own_centre if b is parent else _turned_offset(
+                _floats(b["InitialPosition"]), attitude, own_centre)
+            wet = lumped_proportion_wet({"id": b["Name"], "height_m": float(b["Height"])},
+                                        float(parent_depth_m) - centre[2])
+            wet_by_part[b["Name"]] = wet
         for i in range(3):
             for j in range(3):
-                added[i][j] += part_added[i][j]
-                cd_area[i][j] += part_drag[i][j]
+                added[i][j] += wet * part_added[i][j]
+                cd_area[i][j] += wet * part_drag[i][j]
         area = float(b["LumpedBuoySlamArea"])
         if is_turned:
             turned.append(b["Name"])
@@ -472,7 +503,9 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str) -> d
         slam_exit += float(exit_) * area
         lumped += 1
     not_established = [
-        "partial submergence: the proportion wet scaling of each part is not applied",
+        "partial submergence: the proportion wet scaling of each part is not applied "
+        "(give parent_depth_m)" if parent_depth_m is None else
+        "wave-surface elevation at the parts: the surface is taken flat and static",
         "rotational added inertia, drag moments and shielding between parts",
     ]
     if spars:
@@ -488,6 +521,8 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str) -> d
         "lumped_part_count": lumped,
         "excluded_spar_parts": spars,
         "turned_lumped_parts": turned,
+        "parent_depth_m": parent_depth_m,
+        "proportion_wet_by_part": wet_by_part,
         "water_density_kg_m3": rho,
         "added_mass_tensor_kg": added,
         "added_mass_kg": [added[axis][axis] for axis in range(3)],

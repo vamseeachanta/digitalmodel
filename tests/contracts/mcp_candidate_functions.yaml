@@ -133,7 +133,7 @@ functions:
     issue: 7713
     tool: spudcan_clay_crust_punch_through
     standard: no design code; cylindrical punching of the open weak-layer paper (2015) equation 6 with 4 alpha = 3, https://jack-up.citystgeorges.ac.uk/wp-content/uploads/2025/09/Jackup-2015-19.pdf; ISO 19905-1:2016 and SNAME T&RB 5-5A methods not established
-    parameters: [diameter_m, crust_thickness_m, su_crust_kpa, su_soft_kpa, soft_bottom_m, crust_weight_kn_m3, soft_weight_kn_m3, preload_kn, crust_cone_factor, depths_m]
+    parameters: [diameter_m, crust_thickness_m, su_crust_kpa, su_soft_kpa, soft_bottom_m, crust_weight_kn_m3, soft_weight_kn_m3, preload_kn, crust_cone_factor, depths_m, soft_gradient_kpa_m]
     units:
       diameter_m: m
       crust_thickness_m: m
@@ -145,11 +145,12 @@ functions:
       preload_kn: kN
       crust_cone_factor: dimensionless multiplier on crust strength, default off
       depths_m: m, bearing-plane depths below mudline
+      soft_gradient_kpa_m: kPa/m, soft clay strength increase below the crust; default zero, and with a gradient the uniform-clay factor is not established
       output: peak_load_kn kN; interface_load_kn kN; preload_to_peak_ratio; punch_through_flag bool
     limits:
       refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); crust not stronger than the soft clay; soft_bottom_m above the crust base; depths_m below soft_bottom_m
       server_only: none proposed
-    known_limits: static, vertical, full-area screen; constant strength per layer; no safety factor; a False flag is not an installation acceptance criterion
+    known_limits: static, vertical, full-area screen; constant crust strength, soft clay constant or linear in depth; no safety factor; a False flag is not an installation acceptance criterion
     inputs:
       diameter_m: 12.0
       crust_thickness_m: 3.0

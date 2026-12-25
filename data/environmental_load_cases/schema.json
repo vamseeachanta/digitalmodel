@@ -4,7 +4,8 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "database", "units", "return_period_rules",
-               "combination_rules", "direction_count_rules", "not_established"],
+               "combination_rules", "direction_count_rules", "associated_return_period_rules",
+               "alignment_rules", "not_established"],
   "properties": {
     "schema_version": {"const": 1},
     "database": {"const": "environmental_load_cases"},
@@ -52,6 +53,45 @@
           "application": {"$ref": "#/$defs/text"},
           "minimum": {"type": "integer", "minimum": 1},
           "maximum": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "associated_return_period_rules": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "status", "citation_id", "application", "return_periods_years"],
+        "properties": {
+          "id": {"$ref": "#/$defs/identifier"},
+          "status": {"$ref": "#/$defs/status"},
+          "citation_id": {"$ref": "#/$defs/identifier"},
+          "application": {"$ref": "#/$defs/text"},
+          "return_periods_years": {
+            "type": "object", "additionalProperties": false,
+            "required": ["wave", "wind", "current"],
+            "properties": {
+              "wave": {"type": "integer", "minimum": 1},
+              "wind": {"type": "integer", "minimum": 1},
+              "current": {"type": "integer", "minimum": 1}
+            }
+          }
+        }
+      }
+    },
+    "alignment_rules": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "status", "citation_id", "application", "wave_relative_to_bow_deg",
+                     "wind_relative_to_wave_deg", "current_relative_to_wave_deg"],
+        "properties": {
+          "id": {"$ref": "#/$defs/identifier"},
+          "status": {"$ref": "#/$defs/status"},
+          "citation_id": {"$ref": "#/$defs/identifier"},
+          "application": {"$ref": "#/$defs/text"},
+          "wave_relative_to_bow_deg": {"type": "number", "minimum": 0, "maximum": 180},
+          "wind_relative_to_wave_deg": {"type": "number", "minimum": 0, "maximum": 180},
+          "current_relative_to_wave_deg": {"type": "number", "minimum": 0, "maximum": 180}
         }
       }
     },
