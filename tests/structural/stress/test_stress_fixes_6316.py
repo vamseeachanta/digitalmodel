@@ -119,3 +119,97 @@ def test_failure_strain_above_applied_strain_is_not_reached():
     assert max(s[0] for s in solution.strain_history) == pytest.approx(0.005)
     assert analyzer.predict_failure(solution, 0.006) is None
     assert analyzer.predict_failure(solution, 0.005) == 9
+
+
+# Round 2 (the second reader): negative moment, absent offset crossing and
+# strain-history rounding.
+
+
+@pytest.mark.parametrize("moment", [1.0e5, 4.6e5, np.int32(100000)])
+def test_maximum_tension_is_symmetric_in_moment(analyzer, moment):
+    # The most stressed fibre for -M is at -ro, with the same |sigma_b|,
+    # so the roots are A*(sigma_allow - |M|*ro/I) and -A*(sigma_allow + ...).
+    assert analyzer.calculate_maximum_tension(-moment) == pytest.approx(
+        analyzer.calculate_maximum_tension(moment), rel=1e-12
+    )
+
+
+def test_maximum_tension_negative_moment_hand_value(analyzer):
+    t_pos, t_neg = analyzer.calculate_maximum_tension(-1.0e5)
+    assert t_pos == pytest.approx(6.44899e6, rel=1e-5)
+    # fibre at -ro: T/A + |M|*ro/I reaches the allowable, not 1.497x it
+    assert (t_pos / AREA + 1.0e5 * (OD / 2) / INERTIA) / SIGMA_ALLOW == (
+        pytest.approx(1.0, rel=1e-9)
+    )
+
+
+def _short_bilinear_curve(end_strain):
+    e, fy, h = 200e9, 400e6, 2e9
+    strains = np.linspace(0.0, end_strain, 31)
+    stresses = np.where(strains <= fy / e, e * strains, fy + h * (strains - fy / e))
+    return StressStrainCurve(list(strains), list(stresses))
+
+
+@pytest.mark.parametrize("end_strain", [0.002, 0.003])
+def test_offset_yield_absent_when_curve_stops_before_offset_line(end_strain):
+    # The offset line meets this material at strain 0.00402 (> 0.003).
+    props = StressStrainAnalyzer().calculate_engineering_properties(
+        _short_bilinear_curve(end_strain)
+    )
+    assert props["yield_strength_02"] is None
+
+
+def test_offset_yield_absent_on_elastic_only_curve():
+    strains = np.linspace(0.0, 0.003, 31)
+    curve = StressStrainCurve(list(strains), list(200e9 * strains))
+    props = StressStrainAnalyzer().calculate_engineering_properties(curve)
+    assert props["yield_strength_02"] is None
+
+
+def test_ramberg_osgood_start_without_offset_crossing_is_flagged():
+    fitted = StressStrainAnalyzer().fit_ramberg_osgood(_short_bilinear_curve(0.003))
+    assert fitted["yield_strength_source"] == "max_sampled_stress"
+    assert fitted["yield_strength"] / 1e6 == pytest.approx(402.0, abs=1e-6)
+    full = StressStrainAnalyzer().fit_ramberg_osgood(_bilinear_curve())
+    assert full["yield_strength_source"] == "offset_0.2pct"
+
+
+@pytest.mark.parametrize("increments", [3, 7, 10, 13])
+@pytest.mark.parametrize("applied", [0.0019, 0.0007, 0.0123, 0.0399])
+def test_last_history_strain_equals_applied_strain(applied, increments):
+    analyzer = NonlinearStressAnalyzer(
+        elastic_modulus=200e9, poisson_ratio=0.3,
+        yield_criterion=VonMisesYield(250e6),
+        hardening_model=LinearHardening(2e9),
+    )
+    solution = analyzer.solve_incremental_plasticity(
+        np.array([applied, 0, 0, 0, 0, 0]), increments
+    )
+    assert solution.strain_history[-1][0] == solution.final_strain[0] == applied
+    assert analyzer.predict_failure(solution, applied) == increments - 1
+
+
+def test_failure_sweep_never_misses_limit_equal_to_applied_strain():
+    analyzer = NonlinearStressAnalyzer(
+        elastic_modulus=200e9, poisson_ratio=0.3,
+        yield_criterion=VonMisesYield(250e6),
+        hardening_model=LinearHardening(2e9),
+    )
+    misses = 0
+    for k in range(1, 400):
+        applied = k * 1e-4
+        for n in (3, 7, 10, 13):
+            sol = analyzer.solve_incremental_plasticity(
+                np.array([applied, 0, 0, 0, 0, 0]), n
+            )
+            misses += analyzer.predict_failure(sol, applied) is None
+    assert misses == 0
+
+
+def test_bilinear_comparison_falls_back_when_no_proof_stress():
+    from digitalmodel.structural.stress.stress_strain import MaterialModel
+
+    curve = _short_bilinear_curve(0.003)
+    result = StressStrainAnalyzer().compare_models(curve, [MaterialModel.BILINEAR])
+    params = result[MaterialModel.BILINEAR.value]["parameters"]
+    assert params["yield_strength"] == pytest.approx(0.8 * 402.0e6, rel=1e-12)

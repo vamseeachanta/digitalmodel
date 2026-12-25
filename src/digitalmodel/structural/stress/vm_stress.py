@@ -392,10 +392,12 @@ class PipeStressAnalyzer:
         sigma_radial = 0.0
         sigma_circumferential = 0.0
 
-        # Full bending stress at the outer fibre, M * ro / I, the same fibre
-        # that calculate_combined_stress checks (#6316). With zero pressure
-        # the quadratic reduces to |T/A + sigma_b| = sigma_allowable.
-        bending_stress_term = (bending_moment / pipe_I) * ro
+        # Full bending stress at the most stressed fibre, |M| * ro / I
+        # (#6316). The sign of M only chooses the fibre (+ro or -ro), so the
+        # admissible tension depends on |M|, matching the mirrored quadrants
+        # of generate_interaction_envelope. With zero pressure the quadratic
+        # reduces to |T/A + sigma_b| = sigma_allowable.
+        bending_stress_term = (abs(bending_moment) / pipe_I) * ro
         tension_lhs = 2 * (bending_stress_term ** 2)
 
         # Right-hand side of equation

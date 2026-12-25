@@ -9,7 +9,7 @@ Comparators, worked by hand:
   = 5.551e8 (finite, no fatigue limit).
 * EN 1993-1-9 detail category 80: the category is the stress range at 2e6
   cycles, so log a1 = 3*log10 80 + log10 2e6 = 12.010; knee at 5e6 cycles,
-  stress 80*(2/5)**(1/3) = 58.94 MPa; m = 5 below the knee, so
+  stress 80*(2/5)**(1/3) = 58.945 MPa (58.931 MPa from the rounded log a1); m = 5 below the knee, so
   log a2 = 5*log10 58.94 + log10 5e6 = 15.551; cut-off limit at 1e8 cycles,
   58.94*(5e6/1e8)**(1/5) = 32.37 MPa. At 80 MPa, N = 2.000e6.
 """
@@ -43,7 +43,9 @@ def test_eurocode3_cat80_preset_meets_at_knee():
     p = curve.parameters
     assert p["log_a1"] == pytest.approx(3 * log10(80) + log10(2e6), abs=5e-4)
     s_knee, ratio = knee_jump(curve)
-    assert s_knee == pytest.approx(58.94, abs=0.01)
+    # Exact knee 80*(2/5)**(1/3) = 58.945 MPa; the curve switches where the
+    # rounded log a1 = 12.010 gives (10**12.010/5e6)**(1/3) = 58.931 MPa.
+    assert s_knee == pytest.approx(58.931, abs=1e-3)
     assert ratio == pytest.approx(1.0, abs=0.002)
     assert curve.calculate_cycles_to_failure(80.0) == pytest.approx(2.0e6, rel=1e-3)
     assert p["endurance_limit"] == pytest.approx(32.37, abs=0.01)

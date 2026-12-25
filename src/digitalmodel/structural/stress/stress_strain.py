@@ -326,13 +326,16 @@ class BilinearModel(StressStrainModel):
 
 
 def _offset_yield_stress(strains, stresses, elastic_modulus: float,
-                         offset: float = 0.002) -> float:
+                         offset: float = 0.002) -> Optional[float]:
     """Offset yield stress: where the curve meets ``E * (strain - offset)``.
 
     The offset line runs parallel to the elastic line and crosses zero stress
     at ``strain = offset`` (0.2 % proof stress, #6316). The crossing is
-    interpolated linearly between the two samples that bracket it; without a
-    crossing the sample nearest the line is returned.
+    interpolated linearly between the two samples that bracket it (a sample
+    lying on the line is returned as is). When no pair of samples brackets
+    the crossing, for example a curve that stops before the line or an
+    elastic-only curve, there is no proof stress in the data and None is
+    returned.
     """
     strains = np.asarray(strains, dtype=float)
     stresses = np.asarray(stresses, dtype=float)
@@ -341,7 +344,7 @@ def _offset_yield_stress(strains, stresses, elastic_modulus: float,
         if gap[i - 1] > 0 and gap[i] <= 0:
             frac = gap[i - 1] / (gap[i - 1] - gap[i])
             return float(stresses[i - 1] + frac * (stresses[i] - stresses[i - 1]))
-    return float(stresses[int(np.argmin(np.abs(gap)))])
+    return None
 
 
 class StressStrainAnalyzer:
@@ -422,6 +425,16 @@ class StressStrainAnalyzer:
 
         # Estimate yield strength as stress at 0.2% offset
         yield_strength = _offset_yield_stress(strains, stresses, elastic_modulus)
+        yield_strength_source = "offset_0.2pct"
+        if yield_strength is None:
+            # No 0.2 % proof stress in the data: use the largest sampled
+            # stress as the Ramberg-Osgood reference stress and say so.
+            yield_strength = float(np.nanmax(np.abs(stresses)))
+            yield_strength_source = "max_sampled_stress"
+            logger.warning(
+                "Curve does not reach the 0.2 % offset line; Ramberg-Osgood "
+                "reference stress set to the largest sampled stress"
+            )
 
         def ramberg_osgood_residual(params):
             """Residual function for curve fitting"""
@@ -467,6 +480,7 @@ class StressStrainAnalyzer:
         return {
             'elastic_modulus': elastic_modulus,
             'yield_strength': yield_strength,
+            'yield_strength_source': yield_strength_source,
             'k': k_fitted,
             'n': n_fitted
         }
@@ -555,7 +569,9 @@ class StressStrainAnalyzer:
                     props = self.calculate_engineering_properties(experimental_data)
                     params = {
                         'elastic_modulus': props['elastic_modulus'],
-                        'yield_strength': props.get('yield_strength_02', props['ultimate_strength'] * 0.8),
+                        'yield_strength': (props.get('yield_strength_02')
+                                           if props.get('yield_strength_02') is not None
+                                           else props['ultimate_strength'] * 0.8),
                         'hardening_modulus': props['elastic_modulus'] * 0.01  # Assume 1% of E
                     }
                 else:
