@@ -66,8 +66,9 @@ def fsicr_framing_extent(
     rel_tol 1e-9 counting as 18 kn. The speed may be passed for every
     region; the upper bow ice belt extension applies only to the bow and
     midbody regions (section 4.3.1: stem to at least 0.2 L abaft the forward
-    perpendicular), so a stern frame is set by Table 4-6 alone. Booleans, NaN, infinity, complex, dates, timedeltas,
-    masked values and numeric text are refused. For IA Super bow the
+    perpendicular), so a stern frame is set by Table 4-6 alone. Booleans,
+    NaN, infinity, complex, dates, timedeltas, masked values and numeric
+    text are refused. For IA Super bow the
     lower limit is None and ``down_to_tank_top`` is True; otherwise
     ``lower_limit_m`` is negative when the framing reaches below the baseline.
     """

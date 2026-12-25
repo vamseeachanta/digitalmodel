@@ -73,8 +73,8 @@ def fsicr_ice_belt_extent(
     every region; it is still checked, but the upper bow ice belt is reported
     only for the bow and midbody regions (stem to at least 0.2 L abaft the
     forward perpendicular), never for the stern. Booleans, NaN, infinity,
-    complex, dates, timedeltas, masked values and numeric text are refused. ``lower_limit_m`` is
-    negative when the belt reaches below the baseline.
+    complex, dates, timedeltas, masked values and numeric text are refused.
+    ``lower_limit_m`` is negative when the belt reaches below the baseline.
     """
     cls = _ice_class(ice_class)
     reg = _region(region)
