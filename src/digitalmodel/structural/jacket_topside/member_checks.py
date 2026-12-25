@@ -441,13 +441,25 @@ def bending_uc(
     )
 
 
-def _shear_inputs(section: TubularSection, name: str, load: object) -> float:
-    """Validate every section field and the load with ``common.validate``."""
-    for attr in ("outer_diameter", "wall_thickness", "yield_strength", "elastic_modulus"):
-        _validate.positive(attr, getattr(section, attr))
+def _shear_inputs(
+    section: TubularSection, name: str, load: object
+) -> tuple[float, float, float, float]:
+    """
+    Validate every section field and the load with ``common.validate``.
+
+    Returns plain floats ``(load, D, t, Fy)``.  The shear checks compute A
+    and Ip from these floats, never from the section properties, which
+    evaluate ``D ** 4`` in the caller's dtype: a NumPy int32 D >= 216 in
+    overflows there (216^4 > 2^31 - 1) and Decimal fields raise TypeError.
+    """
+    D = _validate.positive("outer_diameter", section.outer_diameter)
+    t = _validate.positive("wall_thickness", section.wall_thickness)
+    Fy = _validate.positive("yield_strength", section.yield_strength)
+    _validate.positive("elastic_modulus", section.elastic_modulus)
     _validate.non_negative("effective_length", section.effective_length)
-    _validate_section(section)
-    return _validate.non_negative(name, load)
+    if t >= D / 2.0:
+        raise ValueError("wall_thickness must be less than half the outer_diameter")
+    return _validate.non_negative(name, load), D, t, Fy
 
 
 def _shear_result(check_type: str, applied: float, Fy: float, details: Dict) -> MemberCheckResult:
@@ -467,20 +479,24 @@ def beam_shear_uc(section: TubularSection, shear_force: float) -> MemberCheckRes
     """
     Beam shear unity check per API RP 2A-WSD Sec. 3.2.4.a.
 
-    fv = V / (0.5 A)   (Eq. 3.2.4-1)
+    fv = V / (0.5 A)   (Eq. 3.2.4-1), A = pi/4 (D^2 - (D - 2t)^2)
     Fv = 0.4 Fy        (Eq. 3.2.4-2)
 
     Parameters
     ----------
     section : TubularSection
         D, t, Fy and E real, finite and positive; kL real, finite and >= 0;
-        t < D/2.  Booleans, NaN, None, complex and text are refused.
+        t < D/2.  Python, NumPy (any integer or float width, 0-d arrays),
+        Fraction and Decimal values are accepted and used as floats.
+        Booleans, NaN, inf, None, complex, masked entries, timedelta,
+        datetime and text are refused.
     shear_force : float
-        Transverse shear force magnitude V (kips), real, finite and >= 0.
+        Transverse shear force magnitude V (kips), real, finite and >= 0,
+        same accepted types.
     """
-    V = _shear_inputs(section, "shear_force", shear_force)
-    Fy = float(section.yield_strength)
-    A = section.cross_sectional_area
+    V, D, t, Fy = _shear_inputs(section, "shear_force", shear_force)
+    d_i = D - 2.0 * t
+    A = (math.pi / 4.0) * (D ** 2 - d_i ** 2)
     fv = V / (0.5 * A)
     return _shear_result("beam_shear", fv, Fy, {
         "Fv": 0.4 * Fy, "A": A, "equation": "3.2.4-1, 3.2.4-2"})
@@ -490,7 +506,7 @@ def torsional_shear_uc(section: TubularSection, torsional_moment: float) -> Memb
     """
     Torsional shear unity check per API RP 2A-WSD Sec. 3.2.4.b.
 
-    fvt = Mt (D/2) / Ip   (Eq. 3.2.4-3), Ip = pi/32 (D^4 - d_i^4)
+    fvt = Mt (D/2) / Ip   (Eq. 3.2.4-3), Ip = pi/32 (D^4 - (D - 2t)^4)
     Fvt = 0.4 Fy          (Eq. 3.2.4-4)
 
     Parameters
@@ -498,12 +514,12 @@ def torsional_shear_uc(section: TubularSection, torsional_moment: float) -> Memb
     section : TubularSection
         Same domain as :func:`beam_shear_uc`.
     torsional_moment : float
-        Torsional moment magnitude Mt (kip-in), real, finite and >= 0.
+        Torsional moment magnitude Mt (kip-in), real, finite and >= 0,
+        same accepted types.
     """
-    Mt = _shear_inputs(section, "torsional_moment", torsional_moment)
-    Fy = float(section.yield_strength)
-    D = float(section.outer_diameter)
-    Ip = 2.0 * section.moment_of_inertia
+    Mt, D, t, Fy = _shear_inputs(section, "torsional_moment", torsional_moment)
+    d_i = D - 2.0 * t
+    Ip = (math.pi / 32.0) * (D ** 4 - d_i ** 4)
     fvt = Mt * (D / 2.0) / Ip
     return _shear_result("torsional_shear", fvt, Fy, {
         "Fvt": 0.4 * Fy, "Ip": Ip, "equation": "3.2.4-3, 3.2.4-4"})

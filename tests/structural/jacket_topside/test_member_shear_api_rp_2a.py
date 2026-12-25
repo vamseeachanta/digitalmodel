@@ -106,3 +106,43 @@ def test_refuses_bad_section(func, field, bad):
 def test_refuses_solid_or_inverted_wall(func):
     with pytest.raises(ValueError):
         func(_section(wall_thickness=12.0), 1.0)
+
+
+# Small-integer section fields of D = 216 in.  216^4 = 2,176,782,336 > 2^31 - 1
+# and 216^2 = 46,656 > 2^15 - 1.  An int32 scalar wraps D^4 under NumPy 2 and
+# under NumPy 1 on Windows (32-bit C long); a 0-d int16 array wraps D^2 and
+# D^4 on every platform and NumPy version.
+SMALL_INT_216 = [
+    pytest.param(lambda v: np.array([v, v], dtype=np.int32)[0], id="int32-scalar"),
+    pytest.param(lambda v: np.array(v, dtype=np.int16), id="int16-0d"),
+]
+
+
+@pytest.mark.parametrize("cast", SMALL_INT_216)
+def test_small_int_diameter_does_not_overflow_to_a_false_pass(cast):
+    # D = 216 in, t = 1 in, Fy = 36 ksi.  By hand, in floats:
+    #   Ip  = pi/32 (216^4 - 214^4) = pi/32 * 79,508,720 = 7,805,750.3 in^4
+    #   Mt = 1.2e6 kip-in: fvt = 1.2e6 * 108 / Ip = 16.6031 ksi, UC 1.15300
+    #   A   = pi/4 (216^2 - 214^2) = 215 pi = 675.442 in^2
+    #   V = 5000 kips: fv = 10000 / (215 pi) = 14.8051 ksi, UC 1.02813
+    sec = _section(outer_diameter=cast(216), wall_thickness=cast(1),
+                   yield_strength=cast(36))
+    r = torsional_shear_uc(sec, np.int32(1_200_000))
+    ip = math.pi / 32.0 * 79_508_720.0
+    assert r.details["Ip"] == pytest.approx(ip, rel=1e-12)
+    assert r.details["Ip"] == pytest.approx(7_805_750.3, abs=0.1)
+    assert r.unity_check == pytest.approx(1.2e6 * 108.0 / ip / 14.4, rel=1e-12)
+    assert r.unity_check == pytest.approx(1.15300, abs=1e-5)
+    assert not r.passes and r.status == "FAIL"
+    b = beam_shear_uc(sec, np.int32(5000))
+    assert b.details["A"] == pytest.approx(215.0 * math.pi, rel=1e-12)
+    assert b.unity_check == pytest.approx(1.02813, abs=1e-5)
+    assert not b.passes
+
+
+def test_decimal_section_fields():
+    sec = _section(outer_diameter=Decimal("24"), wall_thickness=Decimal("1"),
+                   yield_strength=Decimal("36"))
+    assert beam_shear_uc(sec, 200.0).unity_check == pytest.approx(0.384432, abs=1e-6)
+    assert torsional_shear_uc(sec, Decimal("3000")).unity_check == pytest.approx(
+        0.261124, abs=1e-6)
