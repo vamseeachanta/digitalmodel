@@ -3,5 +3,10 @@
     "change": "Initial module report for #7112: public API inventory of the hydraulics and pump-suction core, a synthetic worked example checked against hand calculations, fix F1 (ZeroDivisionError at an underflowing Hazen-Williams flow), NOT_EVALUATED limits.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "F1 completed after the second reading: the guard now tests the divisor (L/D) x V^2/(2g) as well as the velocity head, so a pipe shorter than its diameter no longer raises ZeroDivisionError and a subnormal divisor gives NaN, not a wrong factor. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "B"
   }
 ]

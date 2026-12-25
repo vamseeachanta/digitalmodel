@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     subtitle="Pipe head loss, friction factor, minor loss, NPSH available and margin, "
              "and pump total dynamic head",
     package=PACKAGE,
-    reviewed_revision="ded6ebdd889a55dd914a09c735257f9a5f2548ed",
+    reviewed_revision="ea896f31e8a813d096fd5de397d1f3014f7fa597",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -29,7 +29,12 @@ SPEC = kit.ReportSpec(
               "Initial module report for #7112: public API inventory of the hydraulics and "
               "pump-suction core, a synthetic worked example checked against hand "
               "calculations, fix F1 (ZeroDivisionError at an underflowing Hazen-Williams "
-              "flow), NOT_EVALUATED limits."}],
+              "flow), NOT_EVALUATED limits."},
+             {"revision": "B", "date": "2026-12-25", "change":
+              "F1 completed after the second reading: the guard now tests the divisor "
+              "(L/D) x V^2/(2g) as well as the velocity head, so a pipe shorter than its "
+              "diameter no longer raises ZeroDivisionError and a subnormal divisor gives "
+              "NaN, not a wrong factor. No reported value changes."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. All inputs are\n"
@@ -128,7 +133,7 @@ def sections(data):
         "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H5 at relative tolerance 1e-9, and checks the F1 probe. A negative control regenerates a consistent report with a wrong TDH and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The F1 regression is in <code>tests/process_piping/test_hazen_williams_tiny_flow_7112.py</code>.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        "<p>F1 (fixed). <code>pipe_head_loss</code> on a Hazen-Williams pipe divides the friction head by L/D × V²/(2g) to report an equivalent Darcy factor. At Q = 10⁻¹⁷⁰ m³/s the velocity head underflows to zero and the call raised <code>ZeroDivisionError</code>. The factor is now NaN in that case, as the docstring already states for zero flow; the head loss and slope are unchanged.</p>"
+        "<p>F1 (fixed). <code>pipe_head_loss</code> on a Hazen-Williams pipe divides the friction head by L/D × V²/(2g) to report an equivalent Darcy factor. At Q = 10⁻¹⁷⁰ m³/s the velocity head underflows to zero and the call raised <code>ZeroDivisionError</code>. The factor is now NaN in that case, as the docstring already states for zero flow; the head loss and slope are unchanged. Revision B: the guard first tested only the velocity head, but the divisor is L/D × V²/(2g). For a pipe shorter than its diameter (L = 0.05 m, D = 0.1 m, Q = 7 × 10⁻¹⁶⁴ m³/s) a subnormal velocity head times L/D rounded to zero and still raised <code>ZeroDivisionError</code>. For L/D = 1000 and Q = 10⁻¹⁶³ m³/s the subnormal divisor gave f 16.4 % below the closed form. The factor is now NaN unless both the velocity head and the divisor are normal floats.</p>"
         "<p>NOT_EVALUATED: the Colebrook-White and Swamee-Jain factors against a published Moody chart point (covered by the module tests, not repeated here); NPSHr and the required ratio against a pump maker's data or a Hydraulic Institute edition; the network solver against a published loop example; physical validation against measured head loss.</p>",
         "<p>The other modules (B31 wall thickness, flange rating, bolting, line sizing, reverse osmosis) should be reported in follow-up issues, each with a worked example against its cited clause.</p>",
         f"<ul><li>[H] {kit.source_link(PACKAGE + '/hydraulics.py')}: Darcy-Weisbach, Colebrook-White, Swamee-Jain, Hazen-Williams and Hardy Cross.</li>"
