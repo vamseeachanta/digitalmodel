@@ -35,6 +35,7 @@ INPUTS = (
     ("Tensioners", "data/riser_tensioners/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
+    ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
@@ -416,7 +417,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 6 | 2026-12-22 | Distinguish runtime curves, weld labels, SCF equations and DFF categories. |",
              "| 7 | 2026-12-25 | Count the SCR and drilling-riser stack-up catalogues (#7289, #7293); read record fields behind a local schema reference. |",
              "| 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |",
-             "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |", "",
+             "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |",
+             "| 10 | 2026-12-25 | Count the DNV-RP-F105 (2006) free-span safety factors (#7298). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
