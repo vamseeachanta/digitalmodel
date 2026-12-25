@@ -63,6 +63,7 @@ Table 1. Register revision history.
 | Flex joints, stress joints and keel joints | `data/riser_joints/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Tensioners | `data/riser_tensioners/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Steel catenary risers | `data/scr_configurations/data.json` | json | 3 | records | populated | citation_id per row resolved in sources.yml | none |
+| Steel catenary risers | `data/scr_design_bases/data.json` | json | 3 | published design bases | populated | citation_id per row resolved in sources.yml | none |
 | Stack-ups and rig interface | `data/drilling_riser_stackups/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_strings/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Pipelay installation | `data/pipelay_installation/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
