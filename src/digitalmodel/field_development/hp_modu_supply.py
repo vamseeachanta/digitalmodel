@@ -10,8 +10,10 @@ Three screening steps, with every fleet number supplied by the caller:
    work a lower-class well, so the supply for class P is the sum over classes >= P.
 3. ``demand_crossover``: the first year demand exceeds supply, the shortfall in
    rig-days per year and, given rig-days per well, the wells deferred per year.
+   Demand within a relative 1e-9 of supply counts as equal, not above it.
 
-``crossover_sensitivity`` sweeps utilization and intervention share; and
+``plot_crossover`` draws supply against demand for each class, with the
+crossover year and the shortfall marked. ``crossover_sensitivity`` sweeps utilization and intervention share; and
 ``load_scenario`` / ``run_scenario`` read the inputs from reviewable YAML, where
 every fleet number must carry a ``source`` (issue #892: flag unsourced numbers).
 
@@ -120,8 +122,10 @@ def demand_crossover(
     if supply.size != year.size or demand.size != year.size:
         raise ValueError("supply_rig_days and demand_rig_days need one value per year")
     per_well = None if rig_days_per_well is None else positive("rig_days_per_well", rig_days_per_well)
-    shortfall = np.maximum(demand - supply, 0.0)
-    over = np.flatnonzero(demand > supply)
+    # Demand on supply (math.isclose, rel_tol=1e-9) is not a shortfall.
+    above = (demand > supply) & ~np.isclose(demand, supply, rtol=1e-9, atol=0.0)
+    shortfall = np.where(above, demand - supply, 0.0)
+    over = np.flatnonzero(above)
     first = int(year[over[0]]) if over.size else None
     wells = None if per_well is None else shortfall / per_well
     return Crossover(first, shortfall, wells)
@@ -220,3 +224,54 @@ def run_scenario(scenario: Mapping[str, object]) -> dict[int, Crossover]:
                               scenario.get("rig_days_per_well"))
         for psi in sorted(classes)
     }
+
+
+def plot_crossover(
+    years: object, supply_rig_days: Mapping[object, object],
+    demand_rig_days: Mapping[object, object], output_path: str | Path | None = None,
+):
+    """Supply against demand per pressure class, one panel per class (lowest first).
+
+    Each panel draws supply and demand in rig-days per year, a vertical line at the
+    crossover year and the shortfall shaded. Titles read ``"<class> psi: no
+    crossover"`` or ``"<class> psi: demand exceeds supply from <year>"``. Saves a
+    figure to ``output_path`` when given and returns the matplotlib Figure (the
+    caller closes it).
+
+    Domain: ``years`` as ``demand_crossover``; ``supply_rig_days`` (for example
+    from ``supply_at_or_above``) and ``demand_rig_days`` non-empty mappings with
+    the same classes among ``PRESSURE_CLASSES_PSI``, each value a series of
+    finite rig-days >= 0, one per year.
+    """
+    if not isinstance(supply_rig_days, Mapping) or not isinstance(demand_rig_days, Mapping):
+        raise TypeError("supply_rig_days and demand_rig_days must be mappings by pressure class")
+    supply = {_pressure_class(k): v for k, v in supply_rig_days.items()}
+    demand = {_pressure_class(k): v for k, v in demand_rig_days.items()}
+    if not demand or set(supply) != set(demand):
+        raise ValueError("supply_rig_days and demand_rig_days need the same, non-empty classes")
+    crossings = {psi: demand_crossover(years, supply[psi], demand[psi]) for psi in sorted(demand)}
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    year = finite_values("years", years)
+    fig, axes = plt.subplots(1, len(crossings), figsize=(5 * len(crossings), 4), squeeze=False)
+    for ax, (psi, cross) in zip(axes[0], crossings.items()):
+        s, d = _series("supply", supply[psi]), _series("demand", demand[psi])
+        ax.plot(year, s, color="#1f3a5f", label="supply")
+        ax.plot(year, d, color="#b2182b", linestyle="--", label="demand")
+        if cross.year is None:
+            ax.set_title(f"{psi:,} psi: no crossover")
+        else:
+            ax.axvline(cross.year, color="#444444", linestyle=":", label="crossover")
+            ax.fill_between(year, s, d, where=cross.shortfall_rig_days > 0,
+                            color="#b2182b", alpha=0.2, label="shortfall")
+            ax.set_title(f"{psi:,} psi: demand exceeds supply from {cross.year}")
+        ax.set_xlabel("year")
+        ax.set_ylabel("intervention rig-days per year")
+        ax.legend()
+    fig.tight_layout()
+    if output_path is not None:
+        fig.savefig(output_path, dpi=150)
+    return fig
