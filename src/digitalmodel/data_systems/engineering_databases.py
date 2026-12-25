@@ -26,7 +26,7 @@ DATABASES = frozenset(
     {
         "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
-        "pile_axial_capacity",
+        "pile_axial_capacity", "mooring_chain",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -35,6 +35,14 @@ DATABASES = frozenset(
 # Basis: docs/plans/engineering-databases-plan-lite.md, Numerical validation basis;
 # PEP 485 (2015), "Proposed Implementation", https://peps.python.org/pep-0485/.
 CONSISTENCY_REL_TOL = 1e-6
+# Mooring chain coefficient forms (#7303): breaking and proof loads are
+# c d^2 (44 - 0.08 d); mass in air and axial stiffness are c d^2 (d in mm).
+MOORING_CHAIN_FORMULAS = {
+    "breaking_load": "c_d2_44_minus_0p08d",
+    "proof_load": "c_d2_44_minus_0p08d",
+    "mass_in_air": "c_d2",
+    "axial_stiffness": "c_d2",
+}
 
 
 class CatalogueValidationError(ValueError):
@@ -112,6 +120,12 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _soil_relationships(row)
     elif database == "pile_axial_capacity":
         pass  # Each value is a positive table entry; the schema enforces it.
+    elif database == "mooring_chain":
+        expected = MOORING_CHAIN_FORMULAS[row["property"]]
+        if row["formula"] != expected:
+            raise CatalogueValidationError(
+                f"{row['property']} rows use formula {expected}, not {row['formula']}"
+            )
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -357,3 +371,10 @@ def load_pile_axial_capacity(
 ) -> list[dict[str, Any]]:
     """Load pile axial capacity method parameters from a catalogue directory."""
     return load_database("pile_axial_capacity", directory, allow_synthetic=allow_synthetic)
+
+
+def load_mooring_chain(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load mooring chain property coefficients from a catalogue directory (#7303)."""
+    return load_database("mooring_chain", directory, allow_synthetic=allow_synthetic)
