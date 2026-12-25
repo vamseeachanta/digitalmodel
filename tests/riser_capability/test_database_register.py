@@ -876,3 +876,40 @@ def test_scr_touchdown_soil_is_registered_with_resolved_citations(builder):
     assert row["count"] == len(records) == 4
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7304: the floating host catalogue is a Vessels register row; every citation_ids entry resolves.
+def test_floating_host_catalogue_is_registered_with_resolved_citation_ids(builder):
+    path = "data/floating_hosts/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/floating_hosts/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" for r in records)
+    assert {c for r in records for c in r["citation_ids"]} <= set(citations)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Vessels"
+    # 3 FPSO, 1 FDPSO, 1 FSRU, 3 drillships and 1 semi-submersible (data/floating_hosts/README.md).
+    assert row["count"] == len(records) == 9
+    assert row["unit"] == "floating host records"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_ids per row resolved in sources.yml"
+
+
+# #7304: a citation_ids entry missing from sources.yml stops the count.
+def test_unresolved_citation_ids_entry_stops_the_count(builder, tmp_path):
+    folder = tmp_path / "data/example"
+    folder.mkdir(parents=True)
+    rows = [{"id": "a", "citation_ids": ["s1", "s2"]}, {"id": "b", "citation_ids": ["s1"]}]
+    (folder / "data.json").write_text(json.dumps({"records": rows}), encoding="utf-8")
+    (folder / "sources.yml").write_text("citations:\n  s1: {}\n  s2: {}\n", encoding="utf-8")
+    schema = {"properties": {"records": {"items": {"properties": {"id": {}, "citation_ids": {}}}}}}
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    assert builder.count_input(tmp_path, "data/example/data.json", "records") == (
+        2, "citation_ids per row resolved in sources.yml", "populated")
+    rows[1]["citation_ids"] = ["s1", "missing-citation"]
+    (folder / "data.json").write_text(json.dumps({"records": rows}), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-citation"):
+        builder.count_input(tmp_path, "data/example/data.json", "records")
+    rows[1]["citation_ids"] = []
+    (folder / "data.json").write_text(json.dumps({"records": rows}), encoding="utf-8")
+    with pytest.raises(ValueError, match="no citation_ids"):
+        builder.count_input(tmp_path, "data/example/data.json", "records")
