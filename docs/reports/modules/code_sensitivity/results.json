@@ -1,0 +1,143 @@
+{
+  "codes": [
+    {
+      "basis": "DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020",
+      "cause_not_separable": false,
+      "class_factor": 2.257250625,
+      "code": "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)",
+      "design_load_t": 60.0,
+      "main_cause": null,
+      "main_cause_kind": null,
+      "ratio_to_chosen": 1.0,
+      "value": 135.43503750000002,
+      "verdict": true,
+      "verdict_differs": false
+    },
+    {
+      "basis": "DNV Rules for Classification of Ships Pt.5 Ch.7 Sec.2 D104 Table D1, January 2010",
+      "cause_not_separable": false,
+      "class_factor": 2.68,
+      "code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
+      "design_load_t": 60.0,
+      "main_cause": "class factor on the design load",
+      "main_cause_kind": "load or safety factor",
+      "ratio_to_chosen": 1.1872850849249403,
+      "value": 160.8,
+      "verdict": false,
+      "verdict_differs": true
+    },
+    {
+      "basis": "ABS Rules for Steel Vessels Under 90 m, 2014, 5-11-1/9.3 (RL = 2BP)",
+      "cause_not_separable": false,
+      "class_factor": 2.0,
+      "code": "ABS Steel Vessels Under 90 m (2014)",
+      "design_load_t": 60.0,
+      "main_cause": "class factor on the design load",
+      "main_cause_kind": "load or safety factor",
+      "ratio_to_chosen": 0.8860336454663733,
+      "value": 120.0,
+      "verdict": true,
+      "verdict_differs": false
+    }
+  ],
+  "codes_with_another_verdict": [
+    "DNV Rules for Ships Pt.5 Ch.7 (2010)"
+  ],
+  "highest": {
+    "code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
+    "value": 160.8
+  },
+  "inputs": {
+    "bollard_pull_t": 60.0,
+    "chosen_code": "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)",
+    "dynamic_factor": 1.0,
+    "selected_mbl_t": 150.0,
+    "sweep_bollard_pull_t": [
+      20.0,
+      40.0,
+      60.0,
+      90.0,
+      120.0
+    ],
+    "wind_probe": {
+      "period_s": 600.0,
+      "speed_m_s": 30.0
+    }
+  },
+  "lowest": {
+    "code": "ABS Steel Vessels Under 90 m (2014)",
+    "value": 120.0
+  },
+  "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
+  "not_comparable": [
+    {
+      "code": "Lloyd's Register",
+      "reason": "towline_load refuses it: no rule, edition and clause on file"
+    }
+  ],
+  "refusals": {
+    "one_code": "on_bottom_stability: the module runs 0 code(s) (none), so there is no spread to show. Other codes of the study: DNV-RP-F109 (2010): the only code the module holds; BS 8010-3 (1993): no function: the study applied the static rule by hand",
+    "unknown_code": "towline_mbl: unknown code \"Lloyd's Register\"; choose one of ['DNVGL-RU-SHIP Pt.5 Ch.10 (2020)', 'DNV Rules for Ships Pt.5 Ch.7 (2010)', 'ABS Steel Vessels Under 90 m (2014)']",
+    "unknown_input": "towline_mbl: unknown inputs ['speed_kn']; the codes share ['bollard_pull_t', 'dynamic_factor', 'selected_mbl_t']"
+  },
+  "spread_ratio": 1.34,
+  "statement": "This compares codes on one case; it does not say which code to use.",
+  "sweep": [
+    {
+      "bollard_pull_t": 20.0,
+      "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
+      "required_mbl_t": {
+        "ABS Steel Vessels Under 90 m (2014)": 40.0,
+        "DNV Rules for Ships Pt.5 Ch.7 (2010)": 60.0,
+        "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)": 50.0
+      },
+      "spread_ratio": 1.5
+    },
+    {
+      "bollard_pull_t": 40.0,
+      "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
+      "required_mbl_t": {
+        "ABS Steel Vessels Under 90 m (2014)": 80.0,
+        "DNV Rules for Ships Pt.5 Ch.7 (2010)": 120.0,
+        "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)": 95.19335
+      },
+      "spread_ratio": 1.5
+    },
+    {
+      "bollard_pull_t": 60.0,
+      "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
+      "required_mbl_t": {
+        "ABS Steel Vessels Under 90 m (2014)": 120.0,
+        "DNV Rules for Ships Pt.5 Ch.7 (2010)": 160.8,
+        "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)": 135.43503750000002
+      },
+      "spread_ratio": 1.34
+    },
+    {
+      "bollard_pull_t": 90.0,
+      "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
+      "required_mbl_t": {
+        "ABS Steel Vessels Under 90 m (2014)": 180.0,
+        "DNV Rules for Ships Pt.5 Ch.7 (2010)": 198.00000000000003,
+        "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)": 186.603834375
+      },
+      "spread_ratio": 1.1
+    },
+    {
+      "bollard_pull_t": 120.0,
+      "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
+      "required_mbl_t": {
+        "ABS Steel Vessels Under 90 m (2014)": 240.0,
+        "DNV Rules for Ships Pt.5 Ch.7 (2010)": 264.0,
+        "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)": 240.0
+      },
+      "spread_ratio": 1.1
+    }
+  ],
+  "verdict_changes": true,
+  "wind_boolean_refusals": {
+    "period_s": "period_s must be a finite number, not True",
+    "rho": "rho must be a finite number, not True",
+    "speed_m_s": "speed_m_s must be a finite number, not True"
+  }
+}

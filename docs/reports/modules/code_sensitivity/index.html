@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code sensitivity module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Code sensitivity module report</h1>
+<p>Code choice as an input: one case run through every code a module holds, with the ratio to the chosen code, the step that causes each difference and whether the verdict changes; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a 60 t bollard pull and a 150 t towline, the three class rules held by <code>tug.towline</code> require 135.435 t (DNVGL-RU-SHIP 2020, the chosen code), 160.800 t (DNV 2010) and 120.000 t (ABS 2014). The spread is 1.3400 and DNV 2010 is the most onerous. The verdict changes: the line fails DNV 2010 (160.800 t required against 150 t) and passes the other two. The cause is the class factor alone, since the design load is the same 60 t in every rule. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [H, S, T].</p>
+<p>The code review found one defect, now fixed: the <code>wind_basis</code> entry had no input check, and the wind functions it calls check only positive and finite, so <code>True</code> was read as 1 m/s, 1 s or 1 kg/m3 and gave a force with no error. The five wind inputs now pass the shared finite-number check. Four further findings are recorded in section 8. The module compares codes on one case; it does not say which code to use.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the core of code_sensitivity: code review, the comparison rules of run_module, and a towline worked example by hand (three class rules at a 60 t bollard pull, a 150 t line, one verdict that changes) with a bollard-pull sweep. The wind_basis entry had no input check, and the wind functions check only positive and finite, so True was read as 1 m/s, 1 s or 1 kg/m3 and gave a force with no error; text and None raised TypeError. The five wind inputs now pass the shared finite-number check and a non-number raises ValueError.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/code_sensitivity</code> registers 27 comparisons in <code>registry.py</code>. Each one names existing digitalmodel functions and adds no code rule of its own [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and one complete adapter, <code>towline.py</code>, as the worked example. The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>berthing</code>, <code>bracelet_anode</code>, <code>corroded_pipe</code>, <code>fea_capacity</code>, <code>lift_point</code>, <code>morison</code>, <code>mooring_line_fatigue</code>, <code>padeye_fea</code>, <code>plate_buckling</code>, <code>splash_allowance</code>, <code>tank_acceleration</code>, <code>tubular_column</code>, <code>viv</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>The inputs are synthetic and chosen for clean hand arithmetic [H]; they are not a tug or a towline on file. The rule factors are those that <code>tug.towline</code> holds, with the rule, edition and clause it names [S]; no text of the rules is reproduced.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Bollard pull; dynamic factor; selected line minimum breaking load</td><td>60.0; 1.0; 150.0</td><td>t; -; t</td><td>[H]</td></tr>
+<tr><td>g (bollard pull in kN for the DNV 2020 factor)</td><td>9.80665</td><td>m/s2</td><td>[S] tug.constants</td></tr>
+<tr><td>DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3] (July 2020, amended October 2020) factor K</td><td>2.5 up to 200 kN; 2.625 - Tb/1600 up to 1000 kN; 2.0 above</td><td>-; Tb in kN</td><td>[S] tug.towline</td></tr>
+<tr><td>DNV Rules for Classification of Ships Pt.5 Ch.7 Sec.2 D104 (January 2010) factor</td><td>3.0 below 40 t; 3.64 - 0.8 BP/50 up to 90 t; 2.2 above</td><td>-; BP in t</td><td>[S] tug.towline</td></tr>
+<tr><td>ABS Steel Vessels Under 90 m (2014) 5-11-1/9.3 factor</td><td>2.0 (discretionary reduction above 51 tf not applied)</td><td>-</td><td>[S] tug.towline</td></tr>
+<tr><td>Sweep bollard pulls</td><td>20, 40, 60, 90, 120</td><td>t</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p><code>code_sensitivity</code> fills defaults and refuses unknown or missing inputs, then runs the module's input check. It calls every code with the same inputs. A code that cannot run the case (<code>NotAvailable</code>) or answers another question is listed with its reason and kept out of the lowest, highest and verdict comparison; it is never averaged [S]. For each code it reports the ratio of its value to the chosen code's value. It lists the steps whose values differ by more than 1e-9 relative, largest |ln ratio| first. The main cause is the first step that is not an intermediate result. A verdict differs only when both codes give one. The spread is highest / lowest when the lowest is positive. The most onerous code is the highest for a utilisation and the lowest for a capacity or a life [S]. Fewer than two codes, an unknown code, or a chosen code that cannot answer raises ValueError [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>__init__.code_sensitivity</code></td><td>Module name; inputs mapping; chosen code.</td><td>Per code: value, verdict, ratio to the chosen code, differing steps, main cause; lowest, highest, spread, most onerous code, verdict change. [S]</td></tr><tr><td><code>core.LOAD_FACTOR</code></td><td>-</td><td>Step kind: load or safety factor. [S]</td></tr><tr><td><code>core.RESISTANCE</code></td><td>-</td><td>Step kind: resistance formula. [S]</td></tr><tr><td><code>core.MATERIAL_FACTOR</code></td><td>-</td><td>Step kind: material factor. [S]</td></tr><tr><td><code>core.DEFAULT_VALUE</code></td><td>-</td><td>Step kind: default value. [S]</td></tr><tr><td><code>core.RESULT</code></td><td>-</td><td>Step kind: intermediate result (never a main cause). [S]</td></tr><tr><td><code>core.STEP_KINDS</code></td><td>-</td><td>The five step kinds. [S]</td></tr><tr><td><code>core.NotAvailable</code></td><td>Reason text.</td><td>Raised by a runner: the code cannot run this case. [S]</td></tr><tr><td><code>core.Step</code></td><td>Value; kind; unit.</td><td>One named intermediate value; an unknown kind raises. [S]</td></tr><tr><td><code>core.CodeRun</code></td><td>Value; verdict or None; steps; basis; notes.</td><td>What one code function returned. [S]</td></tr><tr><td><code>core.CodeEntry</code></td><td>Code label; function path; runner; safety format; not_comparable rule.</td><td>One code of a module. [S]</td></tr><tr><td><code>core.OtherCode</code></td><td>Code label; reason.</td><td>A code the module cannot run, listed with the reason. [S]</td></tr><tr><td><code>core.ModuleEntry</code></td><td>Module, title, quantity, unit, direction, inputs and units, codes, note, input check.</td><td>One registered comparison. [S]</td></tr><tr><td><code>core.REQUIRED</code></td><td>-</td><td>Marker of an input without a default. [S]</td></tr><tr><td><code>core.resolve_inputs</code></td><td>ModuleEntry; inputs mapping.</td><td>Inputs with defaults; unknown or missing names raise; the module check runs. [S]</td></tr><tr><td><code>core.run_module</code></td><td>ModuleEntry; inputs; chosen code.</td><td>The comparison; fewer than two codes, an unknown code or a chosen code that cannot answer raises. [S]</td></tr><tr><td><code>towline.DNV_2020</code></td><td>-</td><td>Label DNVGL-RU-SHIP Pt.5 Ch.10 (2020). [S]</td></tr><tr><td><code>towline.DNV_2010</code></td><td>-</td><td>Label DNV Rules for Ships Pt.5 Ch.7 (2010). [S]</td></tr><tr><td><code>towline.ABS</code></td><td>-</td><td>Label ABS Steel Vessels Under 90 m (2014). [S]</td></tr><tr><td><code>towline.INPUTS</code></td><td>-</td><td>Towline inputs: bollard_pull_t (required), dynamic_factor 1.0, selected_mbl_t None. [S]</td></tr><tr><td><code>towline.UNITS</code></td><td>-</td><td>Towline input units. [S]</td></tr><tr><td><code>towline.check_inputs</code></td><td>Towline inputs.</td><td>Refuses a non-positive pull, a dynamic factor below 1 and a non-positive line. [S]</td></tr><tr><td><code>towline.run</code></td><td>Code label.</td><td>Runner that calls tug.towline.towline_load for that rule. [S]</td></tr><tr><td><code>towline.TOWLINE_MBL</code></td><td>-</td><td>The towline_mbl ModuleEntry. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public top-level names of <code>__init__</code>, <code>core</code> and <code>towline</code>.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Design load: 60 t x dynamic factor 1.0 = 60 t for every rule. DNV 2020: Tb = 60 x 9.80665 = 588.399 kN, between 200 and 1000 kN, so K = 2.625 - 588.399 / 1600 = 2.257251. The required minimum breaking load is 60 x 2.257251 = 135.435 t, and 150 t is enough. DNV 2010: 60 t is between 40 and 90 t, so the factor is 3.64 - 0.8 x 60 / 50 = 2.680. It requires 160.800 t, and 150 t fails. ABS 2014: factor 2.0, 120.000 t required, pass [H].</p>
+<p>Comparison with DNV 2020 chosen: ratio 160.8 / 135.435 = 1.18729 for DNV 2010 and 120 / 135.435 = 0.88603 for ABS. Spread 160.8 / 120 = 1.34000, most onerous DNV 2010 (higher is more onerous). The only step that differs is the class factor; the design load is equal and is an intermediate result, so it cannot be the main cause. One code gives another verdict, so <code>verdict_changes</code> is true [H]. Lloyd's Register is listed as not comparable: "towline_load refuses it: no rule, edition and clause on file" [S].</p>
+<p>Refusals: a boolean wind speed now raises "speed_m_s must be a finite number, not True". The towline module refuses an unknown code ("towline_mbl: unknown code &quot;Lloyd&#x27;s Register&quot;; choose one of [&#x27;DNVGL-RU-SHIP Pt.5 Ch.10 (2020)&#x27;, &#x27;DNV Rules for Ships Pt....") and an unknown input ("towline_mbl: unknown inputs [&#x27;speed_kn&#x27;]; the codes share [&#x27;bollard_pull_t&#x27;, &#x27;dynamic_factor&#x27;, &#x27;selected_mbl_t..."). A module with fewer than two codes raises "on_bottom_stability: the module runs 0 code(s) (none), so there is no spread to show. Other codes of the study..." [S].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/code_sensitivity/</code> asserts every registered comparison against its source functions; <code>test_towline_codes.py</code> asserts the three factors, and <code>test_wind_basis.py</code> now refuses boolean, text and missing wind inputs. <code>tests/reporting/test_code_sensitivity_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on the factors <code>tug.towline</code> holds; the factors themselves are not re-checked here against the rule texts.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Code</th><th>Class factor [-]</th><th>Required MBL [t]</th><th>150 t line</th><th>Ratio to chosen</th><th>Main cause</th><th>Basis returned</th></tr></thead><tbody><tr><td>DNVGL-RU-SHIP Pt.5 Ch.10 (2020)</td><td>2.257251</td><td>135.435</td><td>pass</td><td>1.00000</td><td>-</td><td>DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020</td></tr><tr><td>DNV Rules for Ships Pt.5 Ch.7 (2010)</td><td>2.680000</td><td>160.800</td><td>fail</td><td>1.18729</td><td>class factor on the design load</td><td>DNV Rules for Classification of Ships Pt.5 Ch.7 Sec.2 D104 Table D1, January 2010</td></tr><tr><td>ABS Steel Vessels Under 90 m (2014)</td><td>2.000000</td><td>120.000</td><td>pass</td><td>0.88603</td><td>class factor on the design load</td><td>ABS Rules for Steel Vessels Under 90 m, 2014, 5-11-1/9.3 (RL = 2BP)</td></tr></tbody></table>
+<p class="caption">Table 4. Towline comparison at a 60 t bollard pull, DNVGL-RU-SHIP 2020 chosen.</p>
+<table><thead><tr><th>Bollard pull [t]</th><th>DNVGL-RU-SHIP Pt.5 Ch.10 (2020) [t]</th><th>DNV Rules for Ships Pt.5 Ch.7 (2010) [t]</th><th>ABS Steel Vessels Under 90 m (2014) [t]</th><th>Spread</th><th>Most onerous</th></tr></thead><tbody><tr><td>20</td><td>50.000</td><td>60.000</td><td>40.000</td><td>1.5000</td><td>DNV Rules for Ships Pt.5 Ch.7 (2010)</td></tr><tr><td>40</td><td>95.193</td><td>120.000</td><td>80.000</td><td>1.5000</td><td>DNV Rules for Ships Pt.5 Ch.7 (2010)</td></tr><tr><td>60</td><td>135.435</td><td>160.800</td><td>120.000</td><td>1.3400</td><td>DNV Rules for Ships Pt.5 Ch.7 (2010)</td></tr><tr><td>90</td><td>186.604</td><td>198.000</td><td>180.000</td><td>1.1000</td><td>DNV Rules for Ships Pt.5 Ch.7 (2010)</td></tr><tr><td>120</td><td>240.000</td><td>264.000</td><td>240.000</td><td>1.1000</td><td>DNV Rules for Ships Pt.5 Ch.7 (2010)</td></tr></tbody></table>
+<p class="caption">Table 5. Required minimum breaking load over bollard pull, dynamic factor 1.0. The DNV 2010 factor is continuous at 40 t (3.0) and 90 t (2.2).</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>wind_basis</code> had no <code>check_inputs</code>, and <code>wind.mooring</code> checks only positive and finite, so True was read as 1 for speed, period, density, area and coefficient. Text and None raised TypeError. The five inputs now pass <code>core._number</code> [S, T].</li>
+<li><b>F2, open.</b> <code>on_bottom_stability</code> and <code>tubular_joints</code> are registered with no codes, <code>propagating_buckle</code> and <code>required_wall_thickness</code> have no module input check, and the downstream functions are relied on to refuse bad numbers. Each of them is recommended to have a refusal test like the one for F1 [S].</li>
+<li><b>F3, open.</b> <code>cause_not_separable</code> compares values exactly, so a difference at round-off level is reported as a cause that the steps do not expose [S].</li>
+<li><b>F4, open.</b> <code>verdict_changes</code> is false when the chosen code gives no verdict, even when the other codes disagree with each other [S].</li>
+<li><b>F5, open.</b> Ties in the lowest or highest value go to the code listed first in the registry; the result does not say that a tie occurred. At 120 t DNV 2020 and ABS both require 240 t, and DNV 2020 is reported as the lowest (Table 5) [S].</li>
+<li>NOT_EVALUATED: which code applies to a project, the rule factors against the rule texts (held by <code>tug.towline</code>), the dynamic factor for a given speed or sea state, and the line's condition and splice efficiency.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 is recommended as one parametrised refusal test over every registered module, so that a module without a check is found by the suite. Follow-up reports are recommended for the pipe wall, fatigue and lifting comparisons, which hold most of the codes.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the core of code_sensitivity: code review, the comparison rules of run_module, and a towline worked example by hand (three class rules at a 60 t bollard pull, a 150 t line, one verdict that changes) with a bollard-pull sweep. The wind_basis entry had no input check, and the wind functions check only positive and finite, so True was read as 1 m/s, 1 s or 1 kg/m3 and gave a force with no error; text and None raised TypeError. The five wind inputs now pass the shared finite-number check and a non-number raises ValueError.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source, including the rule, edition and clause named in <code>src/digitalmodel/tug/towline.py</code>; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/code_sensitivity/__init__.py</code>; SHA-256: <code>71ca8781bc7720f3388ceb82c1dc48027f7a188b7df4c219f45d2ead010fb36f</code></li><li><code>src/digitalmodel/code_sensitivity/core.py</code>; SHA-256: <code>9fd952b03b0a5b0403467bba5a1c16809026b95c90984e548796b926025f4633</code></li><li><code>src/digitalmodel/code_sensitivity/towline.py</code>; SHA-256: <code>fbc5e2553ed4e6b42a5a24b572627c4f25a97cc8671492aebf15f11bf6d97491</code></li><li><code>src/digitalmodel/code_sensitivity/registry.py</code>; SHA-256: <code>622918537b58e4d52c55b8e41cdf7190b7aaf66f793c5be08c904e4a30dd3c97</code></li><li><code>src/digitalmodel/code_sensitivity/runners.py</code>; SHA-256: <code>18ce16c7144b3dec57523a6c6b2a30df28ecb2f9a3f4f0fe06d336cca183fa55</code></li><li><code>src/digitalmodel/tug/towline.py</code>; SHA-256: <code>536222b7330157764acfd55e037498daf2df21b0c72ec4f0f00104faa7785365</code></li><li><code>scripts/reports/build_code_sensitivity_module_report.py</code>; SHA-256: <code>5f90468522cbe0b0bb6c88b1513c0c88fe7e650f27fc425db68ef9bc6a68caae</code></li><li><code>tests/reporting/test_code_sensitivity_module_report.py</code>; SHA-256: <code>f771f31be2999f509efa50cf2be6f28ee72ea79af55b822149c38f91c172f652</code></li><li><code>tests/code_sensitivity/test_code_sensitivity.py</code>; SHA-256: <code>cddd60e27822f4e3360f831e56fd7339e547fbdc6e605b2299d2e583d4e78619</code></li><li><code>tests/code_sensitivity/test_towline_codes.py</code>; SHA-256: <code>bf780a5d6d79abbd1b5e2d1026484cf891ddf48c898e0905ba04913fe1f59698</code></li><li><code>tests/code_sensitivity/test_wind_basis.py</code>; SHA-256: <code>80c50ce3299f86a1263e5660d3848b24f9584b0716e783c51b7927e170fa3a92</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"codes": [{"basis": "DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020", "cause_not_separable": false, "class_factor": 2.257250625, "code": "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)", "design_load_t": 60.0, "main_cause": null, "main_cause_kind": null, "ratio_to_chosen": 1.0, "value": 135.43503750000002, "verdict": true, "verdict_differs": false}, {"basis": "DNV Rules for Classification of Ships Pt.5 Ch.7 Sec.2 D104 Table D1, January 2010", "cause_not_separable": false, "class_factor": 2.68, "code": "DNV Rules for Ships Pt.5 Ch.7 (2010)", "design_load_t": 60.0, "main_cause": "class factor on the design load", "main_cause_kind": "load or safety factor", "ratio_to_chosen": 1.1872850849249403, "value": 160.8, "verdict": false, "verdict_differs": true}, {"basis": "ABS Rules for Steel Vessels Under 90 m, 2014, 5-11-1/9.3 (RL = 2BP)", "cause_not_separable": false, "class_factor": 2.0, "code": "ABS Steel Vessels Under 90 m (2014)", "design_load_t": 60.0, "main_cause": "class factor on the design load", "main_cause_kind": "load or safety factor", "ratio_to_chosen": 0.8860336454663733, "value": 120.0, "verdict": true, "verdict_differs": false}], "codes_with_another_verdict": ["DNV Rules for Ships Pt.5 Ch.7 (2010)"], "highest": {"code": "DNV Rules for Ships Pt.5 Ch.7 (2010)", "value": 160.8}, "inputs": {"bollard_pull_t": 60.0, "chosen_code": "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)", "dynamic_factor": 1.0, "selected_mbl_t": 150.0, "sweep_bollard_pull_t": [20.0, 40.0, 60.0, 90.0, 120.0], "wind_probe": {"period_s": 600.0, "speed_m_s": 30.0}}, "lowest": {"code": "ABS Steel Vessels Under 90 m (2014)", "value": 120.0}, "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)", "not_comparable": [{"code": "Lloyd's Register", "reason": "towline_load refuses it: no rule, edition and clause on file"}], "refusals": {"one_code": "on_bottom_stability: the module runs 0 code(s) (none), so there is no spread to show. Other codes of the study: DNV-RP-F109 (2010): the only code the module holds; BS 8010-3 (1993): no function: the study applied the static rule by hand", "unknown_code": "towline_mbl: unknown code \"Lloyd's Register\"; choose one of ['DNVGL-RU-SHIP Pt.5 Ch.10 (2020)', 'DNV Rules for Ships Pt.5 Ch.7 (2010)', 'ABS Steel Vessels Under 90 m (2014)']", "unknown_input": "towline_mbl: unknown inputs ['speed_kn']; the codes share ['bollard_pull_t', 'dynamic_factor', 'selected_mbl_t']"}, "spread_ratio": 1.34, "statement": "This compares codes on one case; it does not say which code to use.", "sweep": [{"bollard_pull_t": 20.0, "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)", "required_mbl_t": {"ABS Steel Vessels Under 90 m (2014)": 40.0, "DNV Rules for Ships Pt.5 Ch.7 (2010)": 60.0, "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)": 50.0}, "spread_ratio": 1.5}, {"bollard_pull_t": 40.0, "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)", "required_mbl_t": {"ABS Steel Vessels Under 90 m (2014)": 80.0, "DNV Rules for Ships Pt.5 Ch.7 (2010)": 120.0, "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)": 95.19335}, "spread_ratio": 1.5}, {"bollard_pull_t": 60.0, "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)", "required_mbl_t": {"ABS Steel Vessels Under 90 m (2014)": 120.0, "DNV Rules for Ships Pt.5 Ch.7 (2010)": 160.8, "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)": 135.43503750000002}, "spread_ratio": 1.34}, {"bollard_pull_t": 90.0, "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)", "required_mbl_t": {"ABS Steel Vessels Under 90 m (2014)": 180.0, "DNV Rules for Ships Pt.5 Ch.7 (2010)": 198.00000000000003, "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)": 186.603834375}, "spread_ratio": 1.1}, {"bollard_pull_t": 120.0, "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)", "required_mbl_t": {"ABS Steel Vessels Under 90 m (2014)": 240.0, "DNV Rules for Ships Pt.5 Ch.7 (2010)": 264.0, "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)": 240.0}, "spread_ratio": 1.1}], "verdict_changes": true, "wind_boolean_refusals": {"period_s": "period_s must be a finite number, not True", "rho": "rho must be a finite number, not True", "speed_m_s": "speed_m_s must be a finite number, not True"}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the core of code_sensitivity: code review, the comparison rules of run_module, and a towline worked example by hand (three class rules at a 60 t bollard pull, a 150 t line, one verdict that changes) with a bollard-pull sweep. The wind_basis entry had no input check, and the wind functions check only positive and finite, so True was read as 1 m/s, 1 s or 1 kg/m3 and gave a force with no error; text and None raised TypeError. The five wind inputs now pass the shared finite-number check and a non-number raises ValueError.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

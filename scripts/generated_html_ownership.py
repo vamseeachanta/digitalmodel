@@ -135,6 +135,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_code_sensitivity_module_report.py": (
+        "renders the code_sensitivity analysis under docs/reports/modules/code_sensitivity, "
+        "not docs/api; tests/reporting/test_code_sensitivity_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_thermal_module_report.py": (
         "renders the thermal analysis under docs/reports/modules/thermal, "
         "not docs/api; tests/reporting/test_thermal_module_report.py verifies "

@@ -32,3 +32,13 @@ def test_area_and_coefficient_scale_every_code():
     six = code_sensitivity("wind_basis", {**inputs, "area_m2": 3, "cf": 2}, "OCIMF MEG4 (2018)")
     for a, b in zip(one["codes"], six["codes"], strict=True):
         assert b["value"] == pytest.approx(6*a["value"])
+
+
+# #7108: True passed the downstream positive-and-finite check and was read as 1,
+# so a boolean wind speed gave a force of 0.56 N with no error.
+@pytest.mark.parametrize("name", ["speed_m_s", "period_s", "rho", "area_m2", "cf"])
+@pytest.mark.parametrize("bad", [True, False, "30", None])
+def test_non_number_inputs_are_refused(name, bad):
+    inputs = {"speed_m_s": 30.0, "period_s": 600.0, name: bad}
+    with pytest.raises(ValueError, match=name):
+        code_sensitivity("wind_basis", inputs, "BS 6349-1 (2000)")

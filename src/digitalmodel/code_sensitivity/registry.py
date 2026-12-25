@@ -451,6 +451,17 @@ TUBULAR_JOINTS = ModuleEntry(
                  OtherCode("NORSOK N-004 (2004)", "no function")),
 )
 
+def _check_wind(inputs) -> None:
+    """Refuse a boolean, text or missing number before the wind functions read it (#7108).
+
+    ``digitalmodel.wind.mooring`` checks only positive and finite, which ``True`` passes as 1.
+    """
+    from .core import _number
+
+    for name in ("speed_m_s", "period_s", "rho", "area_m2", "cf"):
+        _number(name, inputs[name])
+
+
 WIND_BASIS = ModuleEntry(
     module="wind_basis", title="Wind averaging basis at 10 m",
     quantity="nominal wind force", unit="N", higher_is_more_onerous=True,
@@ -466,6 +477,7 @@ WIND_BASIS = ModuleEntry(
                  OtherCode("UFC (2016) Figure 3-5, 3 s speed step", "onshore speed step only, not a mooring design force"),
                  OtherCode("ISO/API component", "local component action, not steady global mooring load")),
     note="Common density and coefficient isolate wind basis choice. No capacity, margin or jurisdiction is established.",
+    check_inputs=_check_wind,
 )
 
 REGISTRY: dict[str, ModuleEntry] = {e.module: e for e in (

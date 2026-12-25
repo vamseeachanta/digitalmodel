@@ -1,0 +1,1 @@
+- `code_sensitivity`: module report for the entry point and comparison rules with a towline worked example and bollard-pull sweep; `wind_basis` refuses boolean, text and missing inputs instead of reading `True` as 1; the capability report inventory counts the new report (#7108).
