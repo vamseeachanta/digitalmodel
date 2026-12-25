@@ -5,7 +5,8 @@
 independent hand calculations and records fix F1. Revision B adds the
 pressure wall thickness and hydrostatic test target; revision C adds
 line sizing and fix F2; revision D adds the reverse-osmosis stage
-screen and fixes F3 and F4. All inputs are
+screen and fixes F3 and F4; revision E adds the four-code B31
+wall comparison and fixes F5 and F6. All inputs are
 synthetic; code values and physical validation are `NOT_EVALUATED`.
 
 ## Rebuild
