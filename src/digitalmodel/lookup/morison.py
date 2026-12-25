@@ -56,6 +56,7 @@ from typing import Mapping, Optional, Sequence
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.current_loads.codes import PROFILE_RULES
 from digitalmodel.lookup.invariants import Invariant, Monotone, NoNaN, RowRule, Violation
 from digitalmodel.lookup.table import LookupResult, Table, _num, lookup, sweep
@@ -717,7 +718,10 @@ def lookup_load(table: Table, outputs: Optional[Sequence[str]] = None, **point: 
     * height, period, depth and diameter > 0; Cd, Cm and Cl >= 0; ``z_over_d``
       in [-1, 0]; velocity and acceleration of the ``instant`` table take any sign;
     * any other key must be a fixed input of the table at its fixed value
-      (for example ``current_m_s`` of a ``member_u<c>`` table): a key the
+      (for example ``current_m_s`` of a ``member_u<c>`` table); a fixed input
+      whose fixed value is a number must itself be a finite real number, as
+      for a swept input (so ``numpy.timedelta64``, ``Decimal`` and complex
+      values are refused even when their raw count equals it); a key the
       table neither sweeps nor fixes, or a fixed input at another value, is
       refused by :func:`~digitalmodel.lookup.lookup`, since the table does not
       cover it.
@@ -731,8 +735,14 @@ def lookup_load(table: Table, outputs: Optional[Sequence[str]] = None, **point: 
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
         clean[a] = _checked(a, point[a])
     for k, v in point.items():
-        if k not in clean and isinstance(v, (bool, np.bool_)):
+        if k in clean:
+            continue
+        if isinstance(v, (bool, np.bool_)):
             raise ValueError(f"{k} must not be a boolean, got {v!r}")
+        fixed = table.fixed.get(k)
+        if isinstance(fixed, numbers.Real) and not isinstance(fixed, (bool, np.bool_)):
+            # lookup() compares float(v) == float(fixed), which reads a timedelta64 as its raw count.
+            validate.finite(k, _f(v, k))
     if outputs is not None:
         unknown = [o for o in outputs if o not in table.outputs]
         if unknown:

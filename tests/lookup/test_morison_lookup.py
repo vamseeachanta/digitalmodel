@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -276,6 +277,14 @@ def test_lookup_accepts_the_fixed_value(member_table):
     b = ml.lookup_load(member_table, ["rough_shear_kn"], height_m=np.int32(4), period_s=10, depth_m=75,
                        current_m_s=np.int32(0))
     assert a.values == b.values and a.trusted
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(0), np.timedelta64(0, "ns"), Decimal(0), np.datetime64(0, "s"),
+                                 np.complex128(0), np.ma.masked])
+def test_lookup_refuses_a_non_number_at_the_fixed_value(member_table, bad):
+    """A fixed current whose raw count equals the fixed 0 m/s is still not a number (r3 point 1)."""
+    with pytest.raises(ValueError):
+        ml.lookup_load(member_table, ["rough_shear_kn"], height_m=4, period_s=10, depth_m=75, current_m_s=bad)
 
 
 @pytest.mark.parametrize("bad", [None, "4", np.bool_(True), np.timedelta64(4), np.timedelta64(4, "ns")])

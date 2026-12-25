@@ -61,12 +61,12 @@ Current is a separate table, not an axis. Each cell solves its own stream-functi
 
   Every table reached its cell cap after one or two passes, so the breaking and theory boundaries are resolved only to the first midpoints.
 - **Accepted inputs.** `morison.lookup_load(table, outputs, **point)` and the cell functions take `int`, `float` and NumPy integer or floating scalars (`np.int32` included). With `ValueError` they refuse:
-  - booleans (`numpy.bool_` included), `None` and text;
+  - booleans (`numpy.bool_` included), `None`, text, `Decimal` and complex values;
   - other NumPy scalars, such as `numpy.timedelta64` (a NumPy integer subclass, so `float()` would give its raw count) and `numpy.datetime64`;
   - NaN and infinity;
   - H, T, d or D at or below 0, a negative Cd, Cm or Cl, and z/d outside [−1, 0] (seabed to still water level).
 
-  `elevation_cell` applies the same z/d check. A key the table does not sweep is refused unless it is a fixed input at its fixed value. So `current_m_s=1.5` on `member_u0` is refused, and `current_m_s=0` is accepted. An output name the table does not hold raises `KeyError`. A result with `trusted = False` lies outside the grid or across a flag edge, such as breaking, a change of theory or `order_warning`. For such a point, call the cell function directly.
+  `elevation_cell` applies the same z/d check. A key the table does not sweep is refused unless it is a fixed input at its fixed value. So `current_m_s=1.5` on `member_u0` is refused, and `current_m_s=0` is accepted. A numeric fixed input passes the same type and finiteness checks as a swept one, so `current_m_s=numpy.timedelta64(0)` on `member_u0` is refused, although its raw count is 0. An output name the table does not hold raises `KeyError`. A result with `trusted = False` lies outside the grid or across a flag edge, such as breaking, a change of theory or `order_warning`. For such a point, call the cell function directly.
 - **Interpolation error.** These come from 150 random points per table, compared with a direct call:
 
   | Table | Output | Median | 90th percentile | Max |
