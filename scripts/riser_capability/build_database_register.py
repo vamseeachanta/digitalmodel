@@ -44,6 +44,7 @@ INPUTS = (
     ("Vessels", "data/vessels/processed/crane_summary.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/particulars.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/rao_datasets.csv", "", "rows"),
+    ("Floating wind platforms", "data/floating_wind_platforms/data.json", "records", "records"),
     ("Metocean", "data/vessels/raw/support__metocean.json", "records", "metocean records"),
     *(("Vessels", f"data/vessels/raw/{name}.json", "records", "vessel records") for name in (
         "floating__particulars", "floating__rao", "install__crane_deck", "install__particulars",
@@ -397,7 +398,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 3 | 2026-12-12 | Aggregate pipe filenames, validate records and literal keys, correct metocean units and retain deferred catalogues. |",
              "| 4 | 2026-12-14 | Count the new coatings and joints catalogues to distinguish empty records from missing catalogues. |",
              "| 5 | 2026-12-20 | Count line-pipe walls without a schedule separately from named schedules. |",
-             "| 6 | 2026-12-22 | Distinguish runtime curves, weld labels, SCF equations and DFF categories. |", "",
+             "| 6 | 2026-12-22 | Distinguish runtime curves, weld labels, SCF equations and DFF categories. |",
+             "| 7 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

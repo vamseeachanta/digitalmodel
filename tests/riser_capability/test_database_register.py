@@ -489,3 +489,16 @@ def test_check_detects_runtime_catalogue_drift(builder, inputs, monkeypatch):
     assert (row["count"], row["status"], row["provenance"]) == (0, "empty", "none")
     assert builder.main(["--check"], inputs) == 1
     assert original == {path: (inputs / path).read_bytes() for path in OUTPUTS}
+
+
+# #7307: the floating wind platform catalogue is a register row with recounted, cited records.
+def test_floating_wind_platform_catalogue_is_registered_and_recounted(builder):
+    path = "data/floating_wind_platforms/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Floating wind platforms"
+    # VolturnUS-S, OC4 DeepCwind, OC3-Hywind, ITI barge and MIT/NREL TLP since #7448.
+    assert row["count"] == len(records) == 5
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
