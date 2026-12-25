@@ -42,10 +42,12 @@ from .wed_calibration import (
     load_wed_calibration,
 )
 from .recovery_comparison import (
+    FieldOOIP,
     FieldRecord,
     RecoveryRow,
     RecoveryComparison,
     compare_recovery,
+    field_ooip,
     recovery_table,
 )
 from .router import router
@@ -80,6 +82,8 @@ __all__ = [
     "RecoveryRow",
     "RecoveryComparison",
     "compare_recovery",
+    "field_ooip",
+    "FieldOOIP",
     "recovery_table",
     "router",
 ]
