@@ -546,6 +546,14 @@ docs/reports/*
 !/docs/reports/modules/weather_window/changes.json
 !/docs/reports/modules/weather_window/results.json
 !/docs/reports/modules/weather_window/manifest.json
+# cathodic_protection module report (#7101)
+!/docs/reports/modules/cathodic_protection/
+/docs/reports/modules/cathodic_protection/*
+!/docs/reports/modules/cathodic_protection/README.md
+!/docs/reports/modules/cathodic_protection/index.html
+!/docs/reports/modules/cathodic_protection/changes.json
+!/docs/reports/modules/cathodic_protection/results.json
+!/docs/reports/modules/cathodic_protection/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -967,6 +975,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_cathodic_protection_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
 !/scripts/reports/build_thermal_module_report.py
 !/scripts/reports/build_hipps_module_report.py

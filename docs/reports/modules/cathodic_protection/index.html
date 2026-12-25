@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cathodic protection formula kernel module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Cathodic protection formula kernel module report</h1>
+<p>Current demand, anode mass, coating breakdown, anode resistance and anode counts for sacrificial-anode design; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic coated surface of 2000 m² over 20 years, the kernel gives a mean current demand of 35.000 A, a final demand of 81.000 A and a net anode mass of 3406.667 kg, which needs 18 anodes of 200 kg net by mass [H, S]. A 2.000 m stand-off anode of equivalent radius 108.578 mm in water of 0.30 Ω·m has a resistance of 0.07878 Ω and delivers 3.1736 A at a 0.25 V driving voltage; the final demand then needs 26 anodes by current, with the initial geometry [H, S]. Every value agrees with the closed forms written out in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed (F1): an anode count could exceed the need by one when the demand was an exact multiple of the unit output or mass, because binary rounding pushed the quotient just above the integer. Four further findings are recorded in section 8 without a change in method. The kernel computes formulas only; table values (current densities, capacities, breakdown constants, driving voltages) come from the edition-keyed table modules and are outside this report.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the shared sacrificial-anode formula kernel: code review, hand-calculated worked example and two sweeps. Anode counts no longer add an anode when the demand is an exact multiple of the unit output or mass: binary rounding made 2.1 A at 0.7 A per anode a quotient of 3.0000000000000004, and the ceiling returned 4 anodes instead of 3.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/cathodic_protection</code> has about 70 modules: edition-keyed DNV-RP-B401 and DNV-RP-F103 table lookups, ISO 15589-2 and API RP 1632 routes, ship, tank-bottom, impressed-current, survey and reporting workflows [S]. All of the sacrificial-anode routes call one formula kernel, <code>_kernels.py</code> (#2211), for current demand, anode mass, the linear coating breakdown model, anode output, anode counts, the anode resistance forms and the pipeline-end bank terms [S]. This report covers that kernel: the names in its <code>__all__</code>, one worked example and two sweeps. The table modules and workflows are listed for follow-up reports on issue #7101.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not values read from a DNV, ISO or API table, a product data sheet or a design case. The module default alloy density is not used; the density is given explicitly.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Surface area A</td><td>2000</td><td>m²</td><td>[H]</td></tr>
+<tr><td>Mean and final current density</td><td>0.070; 0.090</td><td>A/m²</td><td>[H]</td></tr>
+<tr><td>Coating breakdown constants a, b</td><td>0.05; 0.02</td><td>-; 1/yr</td><td>[H]</td></tr>
+<tr><td>Design life t<sub>f</sub></td><td>20</td><td>yr</td><td>[H]</td></tr>
+<tr><td>Electrochemical capacity ε; utilisation u</td><td>2000; 0.90</td><td>Ah/kg; -</td><td>[H]</td></tr>
+<tr><td>Anode length; net mass; alloy density</td><td>2.000; 200; 2700</td><td>m; kg; kg/m³</td><td>[H]</td></tr>
+<tr><td>Water resistivity ρ</td><td>0.30</td><td>Ω·m</td><td>[H]</td></tr>
+<tr><td>Driving voltage ΔE</td><td>0.25</td><td>V</td><td>[H]</td></tr>
+<tr><td>Close stand-off distance</td><td>0.20</td><td>m</td><td>[H]</td></tr>
+<tr><td>Flush anode length, width, thickness</td><td>1.000; 0.200; 0.050</td><td>m</td><td>[H]</td></tr>
+<tr><td>Bracelet exposed area</td><td>0.50</td><td>m²</td><td>[H]</td></tr>
+<tr><td>Pipe D, wall t, steel resistivity, demand, length</td><td>0.500; 0.025; 2.0e-07; 0.0034; 100</td><td>m; m; Ω·m; A/m; m</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>The kernel docstring attributes its formulas to DNV-RP-B401 Sec. 7 and Table 10-7, and states that they are identical in ISO 15589-2 and DNV-RP-F103 [S]. Current demand I<sub>c</sub> = A i<sub>c</sub> f<sub>c</sub>. Net anode mass M = I<sub>cm</sub> t<sub>f</sub> 8760 / (u ε). Coating breakdown f<sub>c</sub>(t) = a + b t, mean a + b t<sub>f</sub> / 2 and final a + b t<sub>f</sub>, each capped at 1. Anode output I<sub>a</sub> = ΔE / R<sub>a</sub>. Resistance: long slender stand-off (L ≥ 4r) R = ρ / (2πL) (ln(4L/r) − 1); short slender stand-off (L &lt; 4r) R = ρ / (2πL) [ln((2L/r)(1 + √(1 + (r/2L)²))) + r/(2L) − √(1 + (r/2L)²)]; long flush R = ρ / (2S), S = (L + W) / 2; short flush and bracelet R = 0.315 ρ / √A; a factor of 1.3 for a stand-off of 0.15 to 0.30 m [S]. The clause, table and equation numbers are those written in the module; they are not checked against a publisher copy in this report (finding F5).</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>ANODE_DENSITY_ALZNI</code></td><td>-</td><td>2750 kg/m³ default alloy density; no source in the module (finding F2). [S]</td></tr><tr><td><code>COUNT_RELATIVE_TOLERANCE</code></td><td>-</td><td>1e-12; a quotient this close to an integer counts as that integer (finding F1). [S]</td></tr><tr><td><code>HOURS_PER_YEAR</code></td><td>-</td><td>8760 h per year. [S]</td></tr><tr><td><code>MAX_BREAKDOWN_FACTOR</code></td><td>-</td><td>1.0, the bare-steel cap on the coating breakdown factor. [S]</td></tr><tr><td><code>PROXIMITY_FACTOR_CLOSE</code></td><td>-</td><td>1.3 factor on resistance for a 0.15 to 0.30 m stand-off. [S]</td></tr><tr><td><code>PROXIMITY_FACTOR_FREE_DISTANCE_M</code></td><td>-</td><td>0.30 m; at or above it the factor is 1.0. [S]</td></tr><tr><td><code>PROXIMITY_FACTOR_MIN_DISTANCE_M</code></td><td>-</td><td>0.15 m; below it the stand-off formulas are refused. [S]</td></tr><tr><td><code>SHORT_FLUSH_COEFFICIENT</code></td><td>-</td><td>0.315 in R = 0.315 ρ / √A. [S]</td></tr><tr><td><code>anode_count</code></td><td>Total and unit net mass [kg]; round_to_even.</td><td>Anodes by mass, ceil(M / m). [S]</td></tr><tr><td><code>anode_current_output</code></td><td>Driving voltage [V]; resistance [Ω].</td><td>Anode output I = ΔE / R [A]. [S]</td></tr><tr><td><code>anode_mass</code></td><td>Mean current [A]; life [yr]; capacity [Ah/kg]; utilisation [-].</td><td>Net mass I t 8760 / (u ε) [kg]. [S]</td></tr><tr><td><code>anode_mass_from_current_years</code></td><td>Σ I t [A·yr]; capacity [Ah/kg]; utilisation [-].</td><td>Net mass for mixed design lives [kg]. [S]</td></tr><tr><td><code>anodes_for_current</code></td><td>Demand and unit output [A].</td><td>Anodes by current, ceil(I_c / I_a). [S]</td></tr><tr><td><code>coating_breakdown_final</code></td><td>a [-]; b [1/yr]; life [yr].</td><td>a + b t_f, capped at 1. [S]</td></tr><tr><td><code>coating_breakdown_linear</code></td><td>a [-]; b [1/yr]; time [yr].</td><td>a + b t, capped at 1. [S]</td></tr><tr><td><code>coating_breakdown_mean</code></td><td>a [-]; b [1/yr]; life [yr].</td><td>a + b t_f / 2, capped at 1 (finding F3). [S]</td></tr><tr><td><code>current_demand</code></td><td>Area [m²]; current density [A/m²]; breakdown factor [-].</td><td>Demand A i f [A]. [S]</td></tr><tr><td><code>equivalent_radius_from_mass</code></td><td>Net mass [kg]; length [m]; density [kg/m³].</td><td>Radius of a cylinder of equal mass √(m / (π L ρ)) [m]. [S]</td></tr><tr><td><code>equivalent_radius_from_periphery</code></td><td>Periphery [m].</td><td>Radius c / (2π) [m]. [S]</td></tr><tr><td><code>long_flush</code></td><td>ρ [Ω·m]; length, width, thickness [m].</td><td>R = ρ / (2S), S = (L + W) / 2 [Ω]. [S]</td></tr><tr><td><code>long_slender_standoff</code></td><td>ρ [Ω·m]; L, r [m], L ≥ 4r.</td><td>R = ρ / (2πL) (ln(4L/r) − 1) [Ω]. [S]</td></tr><tr><td><code>mass_consumed</code></td><td>Mean current [A]; elapsed time [yr]; capacity [Ah/kg].</td><td>Alloy dissolved I t 8760 / ε [kg], no utilisation. [S]</td></tr><tr><td><code>pipeline_steel_area</code></td><td>Outside diameter, wall [m].</td><td>Steel area π t (D − t) [m²]. [S]</td></tr><tr><td><code>longitudinal_resistance_per_m</code></td><td>Steel resistivity [Ω·m]; D, t [m].</td><td>Line resistance ρ / A [Ω/m]. [S]</td></tr><tr><td><code>parallel_resistance</code></td><td>Branch resistances [Ω].</td><td>1 / Σ(1/R) [Ω]. [S]</td></tr><tr><td><code>conservative_metallic_drop</code></td><td>R′ [Ω/m]; demand per length [A/m]; length [m].</td><td>Metallic drop R′ q L² [V]. [S]</td></tr><tr><td><code>positive_quadratic_root</code></td><td>a, b, c.</td><td>Positive root of a x² + b x + c = 0, else ValueError. [S]</td></tr><tr><td><code>resistance_proximity_factor</code></td><td>Anode-to-structure distance [m].</td><td>1.0 or 1.3; ValueError below 0.15 m. [S]</td></tr><tr><td><code>short_flush_or_bracelet</code></td><td>ρ [Ω·m]; exposed area [m²].</td><td>R = 0.315 ρ / √A [Ω]. [S]</td></tr><tr><td><code>short_slender_standoff</code></td><td>ρ [Ω·m]; L, r [m], L &lt; 4r.</td><td>Short stand-off resistance [Ω]. [S]</td></tr><tr><td><code>slender_standoff</code></td><td>ρ [Ω·m]; L, r [m].</td><td>Long or short stand-off form chosen by L / r (finding F4). [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of <code>_kernels.py</code> (<code>__all__</code>); the package re-exports the functions with a <code>kernel_</code> prefix.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Coating breakdown: f<sub>cm</sub> = 0.05 + 0.02 × 20 / 2 = 0.25; f<sub>cf</sub> = 0.05 + 0.02 × 20 = 0.45. Demand: I<sub>cm</sub> = 2000 × 0.070 × 0.25 = 35.000 A; I<sub>cf</sub> = 2000 × 0.090 × 0.45 = 81.000 A [H].</p>
+<p>Mass: M = 35 × 20 × 8760 / (0.90 × 2000) = 6 132 000 / 1800 = 3406.667 kg. By mass, 3406.667 / 200 = 17.03, so 18 anodes; 18 is already even. The alloy dissolved over the life at the mean current is 35 × 20 × 8760 / 2000 = 3066.000 kg, which is u × M [H].</p>
+<p>Resistance: r = √(200 / (π × 2.0 × 2700)) = √(0.0117893) = 0.108579 m; L / r = 18.42 ≥ 4, so the long form applies. R = 0.30 / (4π) × (ln(8 / 0.108579) − 1) = 0.0238732 × (4.29975 − 1) = 0.078775 Ω; at a 0.20 m stand-off 1.3 × R = 0.102408 Ω. Output I<sub>a</sub> = 0.25 / 0.078775 = 3.1736 A; by final current 81 / 3.1736 = 25.52, so 26 anodes. The final-current count here uses the initial anode geometry; end-of-life geometry is applied by the anode sizing routes, not by the kernel [H, S].</p>
+<p>Other forms: long flush S = (1.0 + 0.2) / 2 = 0.6 m and R = 0.30 / 1.2 = 0.25000 Ω; bracelet R = 0.315 × 0.30 / √0.5 = 0.13364 Ω. Pipe: A = π × 0.025 × (0.5 − 0.025) = 0.0373064 m², R′ = 2.0e-7 / 0.0373064 = 5.36101e-6 Ω/m and R′ q L² = 5.36101e-6 × 0.0034 × 100² = 1.82274e-4 V [H].</p>
+<p>Count check (F1): 2.1 A of demand at 0.7 A per anode needs 3 anodes. In binary floating point 2.1 / 0.7 = 3.0000000000000004; the kernel now returns 3 [H, S, T].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/cathodic_protection/test_kernels.py</code> holds hand-derived values for every kernel function and the F1 count cases, including a demand one part in a million above an exact multiple, which still adds an anode. <code>tests/reporting/test_cathodic_protection_module_report.py</code> recomputes every worked value and both sweeps from the closed forms written out with numbers, on the committed <a href="results.json">results.json</a> and on a fresh call of the public API; it rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is closed-form hand arithmetic only; no cited worked example, measured anode output or other program is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th></tr></thead><tbody>
+<tr><td>Mean and final breakdown factor</td><td>0.250; 0.450</td><td>-</td></tr>
+<tr><td>Mean and final current demand</td><td>35.000; 81.000</td><td>A</td></tr>
+<tr><td>Net anode mass; alloy dissolved</td><td>3406.667; 3066.000</td><td>kg</td></tr>
+<tr><td>Anodes by mass (plain; even)</td><td>18; 18</td><td>-</td></tr>
+<tr><td>Equivalent radius</td><td>108.578</td><td>mm</td></tr>
+<tr><td>Stand-off resistance (free; 0.20 m)</td><td>0.07878; 0.10241</td><td>Ω</td></tr>
+<tr><td>Anode output; anodes by final current</td><td>3.1736; 26</td><td>A; -</td></tr>
+<tr><td>Long flush; bracelet resistance</td><td>0.25000; 0.13364</td><td>Ω</td></tr>
+<tr><td>Pipe steel area; line resistance; metallic drop</td><td>0.0373064; 5.36101e-06; 1.82274e-04</td><td>m²; Ω/m; V</td></tr>
+</tbody></table>
+<p class="caption">Table 4. Worked-example results from the public kernel.</p>
+<table><thead><tr><th>ρ [Ω·m]</th><th>R [Ω]</th><th>I<sub>a</sub> [A]</th><th>Anodes for 81 A</th></tr></thead><tbody><tr><td>0.20</td><td>0.05252</td><td>4.7604</td><td>18</td></tr><tr><td>0.25</td><td>0.06565</td><td>3.8083</td><td>22</td></tr><tr><td>0.30</td><td>0.07878</td><td>3.1736</td><td>26</td></tr><tr><td>0.50</td><td>0.13129</td><td>1.9042</td><td>43</td></tr><tr><td>1.00</td><td>0.26258</td><td>0.9521</td><td>86</td></tr><tr><td>1.50</td><td>0.39388</td><td>0.6347</td><td>128</td></tr></tbody></table>
+<p class="caption">Table 5. Resistivity sweep, other inputs as the worked example. Resistance and count scale with ρ; the count by final current rises from 18 to 128 over the range.</p>
+<table><thead><tr><th>L / r</th><th>L [m]</th><th>Form</th><th>R [Ω]</th></tr></thead><tbody><tr><td>1</td><td>0.1000</td><td>short</td><td>0.39420</td></tr><tr><td>2</td><td>0.2000</td><td>short</td><td>0.31368</td></tr><tr><td>3</td><td>0.3000</td><td>short</td><td>0.26175</td></tr><tr><td>3.999</td><td>0.3999</td><td>short</td><td>0.22607</td></tr><tr><td>4</td><td>0.4000</td><td>long</td><td>0.21159</td></tr><tr><td>6</td><td>0.6000</td><td>long</td><td>0.17332</td></tr><tr><td>10</td><td>1.0000</td><td>long</td><td>0.12838</td></tr></tbody></table>
+<p class="caption">Table 6. Stand-off resistance against L / r at r = 0.100 m and ρ = 0.30 Ω·m, through <code>slender_standoff</code>.</p>
+<figure><svg viewBox="0 0 720 210" role="img" aria-label="Stand-off anode resistance against L over r"><line x1="256.7" y1="20" x2="256.7" y2="170" stroke="currentColor" stroke-dasharray="4 3"/><text x="262.7" y="30">L = 4r</text><polyline points="70.0,30.0 132.2,58.6 194.4,77.0 256.6,89.7" fill="none" stroke="var(--brand)" stroke-width="2"/><polyline points="256.7,94.9 381.1,108.4 630.0,124.4" fill="none" stroke="var(--brand)" stroke-width="2"/><circle cx="70.0" cy="30.0" r="4" fill="var(--brand)"/><circle cx="132.2" cy="58.6" r="4" fill="var(--brand)"/><circle cx="194.4" cy="77.0" r="4" fill="var(--brand)"/><circle cx="256.6" cy="89.7" r="4" fill="var(--brand)"/><circle cx="256.7" cy="94.9" r="4" fill="var(--brand)"/><circle cx="381.1" cy="108.4" r="4" fill="var(--brand)"/><circle cx="630.0" cy="124.4" r="4" fill="var(--brand)"/><line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/><text x="60" y="195">L/r = 1</text><text x="580" y="195">L/r = 10</text><text x="10" y="34.0">0.394 Ω</text></svg><figcaption>Figure 1. Stand-off anode resistance against L / r from the public kernel; the line breaks at L = 4r where the form changes (finding F4) [H, S].</figcaption></figure>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>anode_count</code> and <code>anodes_for_current</code> took <code>math.ceil</code> of a floating-point quotient. For an exact multiple the quotient can round just above the integer: 2.1 / 0.7 = 3.0000000000000004 gave 4 anodes, 4.2 / 0.6 gave 8 instead of 7. A quotient within a relative 1e-12 of an integer is now taken as that integer; a real excess, such as one part in a million, still adds an anode [S, T]. The 3936 package tests pass unchanged.</li>
+<li><b>F2, open.</b> <code>ANODE_DENSITY_ALZNI</code> = 2750 kg/m³ is the default of <code>equivalent_radius_from_mass</code>; the module calls it typical and states that B401 does not tabulate it. No source is cited [S]. Callers should supply the alloy density from the anode data sheet; the radius scales with ρ<sup>−1/2</sup>, so a 2 % density error moves r by about 1 %.</li>
+<li><b>F3, open.</b> <code>coating_breakdown_mean</code> caps a + b t<sub>f</sub> / 2 at 1 after averaging. When the linear model reaches 1 during the life, this is larger than the time average of the capped model: a = 0.10, b = 0.05, t<sub>f</sub> = 30 yr gives 0.850 against a time average of 0.730 (bare at 18 yr), 16.4 % more mean current and anode mass [H, S]. Whether the cited editions direct the mean formula or the capped average in this case is not established; no publisher copy was read.</li>
+<li><b>F4, open.</b> The long and short stand-off forms do not meet at L = 4r. At r = 0.100 m and ρ = 0.30 Ω·m, the long form gives 0.21159 Ω and the short form 0.22604 Ω, a step of 6.8 % (Table 6, L / r 3.999 and 4) [H, S]. The step belongs to the formula pair as written in the module, not to the code; an anode near the boundary should be reported with both values.</li>
+<li><b>F5, open.</b> The clause, table and equation numbers in the kernel (B401 Sec. 7.4 Eq. 1, Sec. 7.7 Eq. 2, Sec. 7.8, Table 10-7 notes 1 and 2; F103 Eqs. 12, 15 and 20) are not checked against publisher copies in this report. The B401 numbering differs between editions, and the kernel takes no edition argument [S].</li>
+<li>NOT_EVALUATED: table values (current densities, capacities, utilisation factors, breakdown constants, closed-circuit potentials), end-of-life anode geometry, anode distribution, attenuation along a pipeline beyond the kernel terms, impressed-current systems, interference and any code acceptance check. Those belong to the table modules and workflows.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 and F5 need a reading of the held DNV-RP-B401 and DNV-RP-F103 editions before any result changes: the mean breakdown factor when the coating reaches bare steel within the life, and the clause numbers by edition. F2 is recommended to become a required input or a cited value. Follow-up module reports should cover the edition-keyed table modules (<code>b401_tables</code>, <code>f103_tables</code>), the design routes (<code>dnv_rp_b401</code>, <code>dnv_rp_f103</code>, <code>iso_15589_2</code>, <code>api_rp_1632</code>, <code>anode_sizing</code>) and the ship, tank-bottom and impressed-current workflows.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the shared sacrificial-anode formula kernel: code review, hand-calculated worked example and two sweeps. Anode counts no longer add an anode when the demand is an exact multiple of the unit output or mass: binary rounding made 2.1 A at 0.7 A per anode a quotient of 3.0000000000000004, and the ceiling returned 4 anodes instead of 3.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in sections 5 and 8.</li>
+<li>[S] Module source; digests below. Formula attributions are the module's own (DNV-RP-B401, ISO 15589-2, DNV-RP-F103) and are not checked here.</li>
+<li>[T] The two test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/cathodic_protection/_kernels.py</code>; SHA-256: <code>758b796fe4baf92032d1694b883e88d8d159121fc7290502578dfa72de40b1ef</code></li><li><code>src/digitalmodel/cathodic_protection/__init__.py</code>; SHA-256: <code>1d2ffaced847119f6f56721cc477e20df643e479628faa7e3dc53d9941996e66</code></li><li><code>scripts/reports/build_cathodic_protection_module_report.py</code>; SHA-256: <code>34f662c7ef2ff625b51483a258ea2a453733b93c84a2823e936f9451dc1d7cdd</code></li><li><code>tests/reporting/test_cathodic_protection_module_report.py</code>; SHA-256: <code>d40de08ec69074f602f496b7dd9a443a2f3b91d6818bb2d944beaf4e13bf85d2</code></li><li><code>tests/cathodic_protection/test_kernels.py</code>; SHA-256: <code>ddf391d54205ce8ff1e1dba7a19e12be68c0ac3103b5e8bdac92118f7063c2ab</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"boundary_check": {"long_ohm": 0.21158719291005587, "short_form_ohm": 0.22604260056072306}, "breakdown_check": {"kernel_final": 1.0, "kernel_mean": 0.85, "time_average_capped": 0.73, "time_to_bare_years": 18.0}, "inputs": {"alloy_density_kg_m3": 2700.0, "anode_length_m": 2.0, "anode_net_mass_kg": 200.0, "area_m2": 2000.0, "bracelet_area_m2": 0.5, "breakdown_a": 0.05, "breakdown_b": 0.02, "breakdown_check": {"a": 0.1, "b": 0.05, "life_years": 30.0}, "capacity_Ah_kg": 2000.0, "close_distance_m": 0.2, "count_check": {"demand_A": 2.1, "output_A": 0.7}, "driving_voltage_V": 0.25, "final_density_A_m2": 0.09, "flush": {"length_m": 1.0, "thickness_m": 0.05, "width_m": 0.2}, "life_years": 20.0, "mean_density_A_m2": 0.07, "pipe": {"demand_A_m": 0.0034, "length_m": 100.0, "outer_diameter_m": 0.5, "steel_resistivity_ohm_m": 2e-07, "wall_m": 0.025}, "resistivity_ohm_m": 0.3, "sweep_length_over_radius": [1.0, 2.0, 3.0, 3.999, 4.0, 6.0, 10.0], "sweep_radius_m": 0.1, "sweep_resistivity_ohm_m": [0.2, 0.25, 0.3, 0.5, 1.0, 1.5], "utilisation": 0.9}, "resistivity_sweep": [{"count": 18, "output_A": 4.760385686738395, "resistance_ohm": 0.05251675314806034, "resistivity_ohm_m": 0.2}, {"count": 22, "output_A": 3.808308549390716, "resistance_ohm": 0.06564594143507543, "resistivity_ohm_m": 0.25}, {"count": 26, "output_A": 3.173590457825597, "resistance_ohm": 0.07877512972209051, "resistivity_ohm_m": 0.3}, {"count": 43, "output_A": 1.904154274695358, "resistance_ohm": 0.13129188287015087, "resistivity_ohm_m": 0.5}, {"count": 86, "output_A": 0.952077137347679, "resistance_ohm": 0.26258376574030173, "resistivity_ohm_m": 1.0}, {"count": 128, "output_A": 0.6347180915651194, "resistance_ohm": 0.39387564861045254, "resistivity_ohm_m": 1.5}], "shape_sweep": [{"form": "short", "length_m": 0.1, "length_over_radius": 1.0, "selected_ohm": 0.3941956727675347}, {"form": "short", "length_m": 0.2, "length_over_radius": 2.0, "selected_ohm": 0.31367914758664567}, {"form": "short", "length_m": 0.30000000000000004, "length_over_radius": 3.0, "selected_ohm": 0.26175461710202713}, {"form": "short", "length_m": 0.39990000000000003, "length_over_radius": 3.999, "selected_ohm": 0.22607277227753722}, {"form": "long", "length_m": 0.4, "length_over_radius": 4.0, "selected_ohm": 0.21158719291005587}, {"form": "long", "length_m": 0.6000000000000001, "length_over_radius": 6.0, "selected_ohm": 0.17332401671005596}, {"form": "long", "length_m": 1.0, "length_over_radius": 10.0, "selected_ohm": 0.12838453695014104}], "worked": {"anode_output_A": 3.173590457825597, "bracelet_ohm": 0.13364318164425748, "breakdown_final": 0.45, "breakdown_mean": 0.25, "consumed_mass_kg": 3066.0, "count_by_final_current": 26, "count_by_mass": 18, "count_by_mass_even": 18, "count_check_anodes": 3, "count_check_quotient": 3.0000000000000004, "demand_final_A": 81.0, "demand_mean_A": 35.0, "equivalent_radius_m": 0.10857833597842664, "long_flush_ohm": 0.25, "net_mass_kg": 3406.6666666666665, "pipe_line_resistance_ohm_m": 5.361008609411212e-06, "pipe_metallic_drop_V": 0.00018227429271998119, "pipe_steel_area_m2": 0.03730641276137879, "resistance_close_ohm": 0.10240766863871767, "resistance_free_ohm": 0.07877512972209051}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the shared sacrificial-anode formula kernel: code review, hand-calculated worked example and two sweeps. Anode counts no longer add an anode when the demand is an exact multiple of the unit output or mass: binary rounding made 2.1 A at 0.7 A per anode a quotient of 3.0000000000000004, and the ceiling returned 4 anodes instead of 3.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

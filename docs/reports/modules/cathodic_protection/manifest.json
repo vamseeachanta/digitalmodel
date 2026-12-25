@@ -1,0 +1,19 @@
+{
+  "artifacts": {
+    "README.md": "6f557000215058d4132e3fdecb154f50f445f3b3b3082ce0c60ddc422bd2eb5e",
+    "changes.json": "3a57fe361ac5827719c7040abc3e6c1363518c38722899681d6286136b71f06f",
+    "index.html": "c484f50b2f8e95e1c9337965f647a3db16b1f053a60c812b61a0cbaa4842e689",
+    "results.json": "f230f366ba8f6181ba3290a404c67598632795a4df51e26e664828936ee9ef36"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_cathodic_protection_module_report.py": "34f662c7ef2ff625b51483a258ea2a453733b93c84a2823e936f9451dc1d7cdd",
+    "src/digitalmodel/cathodic_protection/__init__.py": "1d2ffaced847119f6f56721cc477e20df643e479628faa7e3dc53d9941996e66",
+    "src/digitalmodel/cathodic_protection/_kernels.py": "758b796fe4baf92032d1694b883e88d8d159121fc7290502578dfa72de40b1ef",
+    "tests/cathodic_protection/test_kernels.py": "ddf391d54205ce8ff1e1dba7a19e12be68c0ac3103b5e8bdac92118f7063c2ab",
+    "tests/reporting/test_cathodic_protection_module_report.py": "d40de08ec69074f602f496b7dd9a443a2f3b91d6818bb2d944beaf4e13bf85d2"
+  }
+}
