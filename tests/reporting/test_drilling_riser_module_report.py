@@ -64,6 +64,28 @@ def assert_oracle(data):
     assert_heave_oracle(data)
     assert_section_oracle(data)
     assert_joint_oracle(data)
+    assert_tool_oracle(data)
+
+
+def assert_tool_oracle(data):
+    """Revision E: tool_passage by hand (450.0 mm tool, 480.0 mm bore)."""
+    t = data["tool"]
+    close(t["clearance_mm"], (480.0 - 450.0) / 2)
+    close(t["minimum_id_mm"], 450.0 + 2 * 12.7)
+    close(t["spacing_m"], 1.2 + 9.0 + 1.5)
+    close(t["spacing_zero_margin_m"], 1.2 + 9.0)
+    for p in t["sweep"]:
+        close(p["clearance_mm"], (480.0 - p["tool_od_mm"]) / 2)
+    assert t["sweep"][-1]["clearance_mm"] < 0  # F11, open
+    for key in ("f10_minimum_id", "f10_spacing"):
+        assert t[key].startswith("ValueError") and "float range" in t[key], key
+
+
+def test_wrong_tool_value_fails_oracle():
+    data = builder().calculate()
+    data["tool"]["minimum_id_mm"] += 0.1
+    with pytest.raises(AssertionError):
+        assert_tool_oracle(data)
 
 
 def assert_section_oracle(data):
