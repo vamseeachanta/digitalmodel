@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the thermal module report: data-centre air side, ISO 8861 and subsea vessel (#7116)."""
+"""Build the thermal module report: data-centre air side, ISO 8861, subsea vessel and resistance networks (#7116)."""
 
 import argparse
 import ast
@@ -14,7 +14,7 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/thermal"
 OUT = "docs/reports/modules/thermal"
-MODULES = ("datacenter", "iso8861", "natick")
+MODULES = ("datacenter", "iso8861", "natick", "lumped_network")
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -35,6 +35,16 @@ CHANGES = [{
         "positive cap area, and a vessel shorter than its two caps lost hull "
         "area through a negative cylinder length. These inputs are now refused."
     ),
+}, {
+    "revision": "C", "date": "2026-12-25",
+    "change": (
+        "Adds the lumped_network resistance-network functions: inventory, the "
+        "README duct and fin-array worked example checked by hand, and a "
+        "Dittus-Boelter against Gnielinski sweep. lumped_network read a boolean "
+        "as a number (plane_wall_resistance(True, 1, 1) gave 1.0 K/W) and "
+        "returned an infinite result from finite inputs (node_temperature of "
+        "1e308 C, 1e308 W and 10 K/W gave inf). Both are now refused."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + [
     "scripts/reports/build_thermal_module_report.py",
@@ -42,6 +52,7 @@ SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + 
     "tests/thermal/test_thermal_hand_calcs.py",
     "tests/thermal/test_natick_inputs_7116.py",
     "tests/thermal/test_natick_nonfinite_6299.py",
+    "tests/thermal/test_lumped_network_inputs_7116.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -71,6 +82,18 @@ INVENTORY = {
     "natick.spheroid_cap_area": ("Cap semi-axis a and radius b [m], 0 < a < b.", "Area of half an oblate spheroid [m2]; ValueError otherwise."),
     "natick.Vessel": ("Length, diameter, cap length, wall [m]; steel k [W/(m K)].", "Hull area [m2]; ValueError for impossible geometry."),
     "natick.h_external_axial": ("Current [m/s]; length [m]; seawater properties.", "Mean external h [W/(m2 K)], turbulent flat-plate analogy, uniform flux."),
+    "lumped_network.ConvectionResult": ("-", "Correlation name, mean Nu, h [W/(m2 K)] and the validity checks passed; ValueError for non-finite Nu or h."),
+    "lumped_network.series_resistance": ("Resistances [K/W].", "Sum [K/W]."),
+    "lumped_network.parallel_resistance": ("Resistances [K/W].", "1/sum(1/R) [K/W]; 0 if any path is 0."),
+    "lumped_network.plane_wall_resistance": ("Thickness [m]; k [W/(m K)]; area [m2].", "L/(k A) [K/W]."),
+    "lumped_network.cylinder_resistance": ("Inner, outer radius [m]; k [W/(m K)]; length [m].", "ln(r_o/r_i)/(2 pi k L) [K/W]."),
+    "lumped_network.fin_efficiency": ("Fin height, width, thickness [m]; k [W/(m K)]; h [W/(m2 K)].", "tanh(mH)/(mH) [-]; ValueError for transverse Biot >= 0.1."),
+    "lumped_network.fin_array_resistance": ("Fin count; exposed base area [m2]; fin dimensions [m]; k; h.", "1/[h (A_b + N eta P H)] [K/W]."),
+    "lumped_network.node_temperature": ("Ambient [C or K]; heat [W]; resistance [K/W].", "T_ambient + Q R; ValueError if not finite."),
+    "lumped_network.dittus_boelter": ("Re; Pr; k [W/(m K)]; Dh [m]; length [m]; heating or cooling.", "ConvectionResult; ValueError outside Re >= 1e4, 0.6 <= Pr <= 160, L/Dh >= 10."),
+    "lumped_network.gnielinski": ("Re; Pr; k [W/(m K)]; Dh [m]; length [m].", "ConvectionResult; ValueError outside 3000 <= Re <= 5e6, 0.5 <= Pr <= 2000, L/Dh >= 10."),
+    "lumped_network.flat_plate_laminar": ("Re_L; Pr; k [W/(m K)]; plate length [m].", "ConvectionResult, mean over the plate; 100 < Re_L <= 5e5, Pr >= 0.6."),
+    "lumped_network.flat_plate_turbulent": ("Re_L; Pr; k [W/(m K)]; plate length [m].", "ConvectionResult, mean with laminar leading edge; 5e5 <= Re_L <= 1e8, 0.6 <= Pr <= 60."),
     "natick.NatickNetwork": ("IT load [W]; sea [C]; server rise [K]; HX effectiveness; seawater rise [K]; internal h [W/(m2 K)]; current [m/s]; Vessel.", "Cold and hot aisle [C], heat split between rack HX and hull [W], discharge rise [K], hull flux [W/m2]."),
 }
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a design.
@@ -81,6 +104,11 @@ INPUTS = {
     "liquid_sweep": [0.0, 0.25, 0.5, 0.7, 0.8, 0.9],
     "sweep_rack_kw": 100.0,
     "natick": {"sweep_h_internal": [1.0, 3.0, 5.0, 10.0], "sweep_current_m_s": [0.1, 0.25, 0.5, 1.0]},
+    "network": {"duct_w": 0.005, "duct_h": 0.025, "reynolds": 20_000.0, "prandtl": 0.70,
+                "k_air": 0.026, "duct_length": 0.200, "fin_count": 10, "exposed_base_area": 0.011,
+                "fin_height": 0.025, "fin_width": 0.200, "fin_thickness": 0.001, "k_fin": 200.0,
+                "ambient_c": 25.0, "heat_w": 100.0, "junction_r": 0.20,
+                "sweep_reynolds": [10_000.0, 20_000.0, 50_000.0, 100_000.0]},
 }
 
 
@@ -124,6 +152,49 @@ def calculate():
             dc.RowDesign(1, i["sweep_rack_kw"], x, 15.0, 20.0, 1.1).as_dict() for x in i["liquid_sweep"]
         ],
         "natick": natick_calculation(nt, i["natick"]),
+        "network": network_calculation(i["network"]),
+    }
+
+
+def network_calculation(i):
+    """README duct and fin-array example, and the two duct correlations against Re."""
+    from digitalmodel.thermal import lumped_network as net
+
+    dh = 4 * (i["duct_w"] * i["duct_h"]) / (2 * (i["duct_w"] + i["duct_h"]))
+
+    def sink(h):
+        return net.fin_array_resistance(
+            i["fin_count"], i["exposed_base_area"], i["fin_height"], i["fin_width"],
+            i["fin_thickness"], i["k_fin"], h)
+
+    flow = net.dittus_boelter(i["reynolds"], i["prandtl"], i["k_air"], dh, i["duct_length"],
+                              fluid_mode="heating")
+    r_sink = sink(flow.h_w_m2k)
+    sweep = []
+    for re_ in i["sweep_reynolds"]:
+        db = net.dittus_boelter(re_, i["prandtl"], i["k_air"], dh, i["duct_length"], fluid_mode="heating")
+        gn = net.gnielinski(re_, i["prandtl"], i["k_air"], dh, i["duct_length"])
+        sweep.append({
+            "reynolds": re_, "nu_dittus_boelter": db.nusselt, "nu_gnielinski": gn.nusselt,
+            "base_c_dittus_boelter": net.node_temperature(i["ambient_c"], i["heat_w"], sink(db.h_w_m2k)),
+            "base_c_gnielinski": net.node_temperature(i["ambient_c"], i["heat_w"], sink(gn.h_w_m2k)),
+        })
+    try:
+        net.plane_wall_resistance(True, 1.0, 1.0)
+        f9 = "accepted"
+    except ValueError as exc:
+        f9 = f"ValueError: {exc}"
+    return {
+        "hydraulic_diameter_m": dh,
+        "nusselt": flow.nusselt, "h_w_m2k": flow.h_w_m2k, "validity": list(flow.validity),
+        "fin_efficiency": net.fin_efficiency(i["fin_height"], i["fin_width"], i["fin_thickness"],
+                                             i["k_fin"], flow.h_w_m2k),
+        "sink_r_k_w": r_sink,
+        "base_c": net.node_temperature(i["ambient_c"], i["heat_w"], r_sink),
+        "junction_c": net.node_temperature(i["ambient_c"], i["heat_w"],
+                                           net.series_resistance(i["junction_r"], r_sink)),
+        "correlation_sweep": sweep,
+        "f9_boolean_thickness": f9,
     }
 
 
@@ -180,6 +251,11 @@ def render(data):
     r, v = w["row"], w["ventilation"]
     nat = data["natick"]
     n = nat["worked"]
+    net, ni = data["network"], i["network"]
+    net_rows = "".join(
+        f"<tr><td>{q['reynolds']:,.0f}</td><td>{q['nu_dittus_boelter']:.2f}</td><td>{q['nu_gnielinski']:.2f}</td>"
+        f"<td>{q['nu_gnielinski'] / q['nu_dittus_boelter']:.4f}</td><td>{q['base_c_dittus_boelter']:.3f}</td>"
+        f"<td>{q['base_c_gnielinski']:.3f}</td></tr>" for q in net["correlation_sweep"])
     nv = n["inputs"]["vessel"]
 
     def natick_rows(key, label, rows):
@@ -208,22 +284,23 @@ def render(data):
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Thermal module report: data-centre air side, engine-room ventilation and subsea vessel</title><style>{brand}\n{layout}
+<title>Thermal module report: data-centre air side, engine-room ventilation, subsea vessel and resistance networks</title><style>{brand}\n{layout}
 pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
-<header><h1>Thermal module report: data-centre air side, engine-room ventilation and subsea vessel</h1>
-<p>Rack air flow, Rack Cooling Index, Return Temperature Index, ISO 8861 engine-room ventilation air and the steady heat balance of a subsea data-centre vessel; draft for technical review.</p></header>
+<header><h1>Thermal module report: data-centre air side, engine-room ventilation, subsea vessel and resistance networks</h1>
+<p>Rack air flow, Rack Cooling Index, Return Temperature Index, ISO 8861 engine-room ventilation air, the steady heat balance of a subsea data-centre vessel and steady resistance networks with duct and plate convection; draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic pod (10 racks of 40 kW, all heat to air, 15 K rack rise, 20 C supply, supply ratio 1.1) each rack needs {r['rack_kg_s']:.4f} kg/s ({r['rack_m3_s']:.4f} m&sup3;/s) of air. The mixed return is {r['return_c_hand']:.3f} C and the RTI is {r['rti_hand_pct']:.3f} %, which indicates bypass air [H]. Six synthetic inlets give RCI<sub>HI</sub> {w['rci_hi_pct']:.3f} % and RCI<sub>LO</sub> {w['rci_lo_pct']:.3f} %; both are below the 90 % that the module docstring calls poor [H, S]. For the module's generic engine room the ISO 8861 supply air is {v['q_total_m3s']:.3f} m&sup3;/s, governed by {esc(v['governing'])} [H]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
 <p>The code review found one defect, now fixed: <code>rci</code> counted a NaN inlet reading as inside the recommended range, so four NaN readings scored RCI<sub>HI</sub> = RCI<sub>LO</sub> = 100 %. A missing sensor therefore read as a compliant room. Non-finite inlets are now refused. Four further findings are recorded in section 8.</p>
 <p>Revision B adds <code>natick</code>. With the module's published vessel facts and its stated assumptions (240 kW, 10 C sea, 12 K server rise, rack heat exchanger effectiveness 0.80, internal h 3 W/(m&sup2; K), 0.5 m/s current), the cold aisle is {n['t_cold_aisle_c']:.3f} C and the hull carries {n['hull_share'] * 100:.3f} % of the heat; the rack heat exchangers carry the rest [H, S]. The values agree with hand arithmetic and an independent quadrature of the end-cap area to a relative tolerance of 1e-9 [T]. This is not a validation against the 12 C cold aisle reported at deployment: six of the inputs are assumptions, not published data. The code review found that <code>natick</code> accepted impossible inputs; an effectiveness of 1.5 gave a cold aisle of 5.98 C, below the 10 C sea. These inputs are now refused (F6).</p>
+<p>Revision C adds <code>lumped_network</code>. For the synthetic air duct and fin array of the module README (Re 20,000, Pr 0.70, 10 fins of k 200 W/(m K), 100 W), Dittus-Boelter gives h = {net['h_w_m2k']:.2f} W/(m&sup2; K), the fin array {net['sink_r_k_w']:.5f} K/W and a base {net['base_c'] - ni['ambient_c']:.3f} K above the 25 C bulk air [H, S]. The values agree with hand arithmetic to a relative tolerance of 1e-12 [T]. Gnielinski gives a Nusselt number {(1 - net['correlation_sweep'][1]['nu_gnielinski'] / net['correlation_sweep'][1]['nu_dittus_boelter']) * 100:.1f} % lower at the same Re, so the choice of correlation raises the base temperature by {net['correlation_sweep'][1]['base_c_gnielinski'] - net['correlation_sweep'][1]['base_c_dittus_boelter']:.3f} K (Table 9). The code review found that <code>lumped_network</code> read a boolean as a number and could return an infinite result from finite inputs; both are now refused (F9).</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds hand calculations behind the heat-transfer CFD cases: data-centre air side (<code>datacenter</code>), ISO 8861 engine-room ventilation (<code>iso8861</code>), a cold-plate resistance network, liquid cooling, a lumped resistance network and a subsea data-centre vessel [S]. This report covers the public names of <code>datacenter</code>, <code>iso8861</code> and <code>natick</code>, worked examples for each and sweeps of liquid-cooling share, internal convection and current. <code>cold_plate</code>, <code>liquid_cooling</code> and <code>lumped_network</code> are not covered by this revision and are listed as follow-up work on issue #7116.</p>
+<p>The package <code>{PACKAGE}</code> holds hand calculations behind the heat-transfer CFD cases: data-centre air side (<code>datacenter</code>), ISO 8861 engine-room ventilation (<code>iso8861</code>), a cold-plate resistance network, liquid cooling, a lumped resistance network and a subsea data-centre vessel [S]. This report covers the public names of <code>datacenter</code>, <code>iso8861</code>, <code>natick</code> and <code>lumped_network</code>, worked examples for each and sweeps of liquid-cooling share, internal convection, current and duct Reynolds number. <code>cold_plate</code> and <code>liquid_cooling</code> are not covered by this revision and are listed as follow-up work on issue #7116.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The code values are module constants with the source the module docstring names [S]. Their editions and clause numbers have not been checked against publisher copies and are stated as the module gives them.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -244,13 +321,19 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Internal h; current</td><td>{n['inputs']['h_internal']:.1f}; {n['inputs']['current_m_s']:.2f}</td><td>W/(m&sup2; K); m/s</td><td>[S] stated assumptions of the module</td></tr>
 <tr><td>Seawater rho; cp; mu; k; nitrogen cp</td><td>1027; 3990; 1.39e-3; 0.58; 1040</td><td>kg/m&sup3;; J/(kg K); Pa s; W/(m K); J/(kg K)</td><td>[S] module constants, about 10 C and 35 g/kg</td></tr>
 <tr><td>Local Nusselt number, uniform flux</td><td>0.0308 Re<sub>x</sub><sup>0.8</sup> Pr<sup>1/3</sup></td><td>-</td><td>[S] Incropera, Eq. 7.46, as the module docstring states; edition not named in the module</td></tr>
+<tr><td>Duct width; height; length</td><td>{ni['duct_w'] * 1e3:.0f}; {ni['duct_h'] * 1e3:.0f}; {ni['duct_length'] * 1e3:.0f}</td><td>mm</td><td>[H] module README example</td></tr>
+<tr><td>Duct Re; Pr; air k</td><td>{ni['reynolds']:,.0f}; {ni['prandtl']:.2f}; {ni['k_air']:.3f}</td><td>-; -; W/(m K)</td><td>[H] module README example</td></tr>
+<tr><td>Fins: count; height; width; thickness; k</td><td>{ni['fin_count']}; {ni['fin_height'] * 1e3:.0f}; {ni['fin_width'] * 1e3:.0f}; {ni['fin_thickness'] * 1e3:.3f}; {ni['k_fin']:.0f}</td><td>-; mm; mm; mm; W/(m K)</td><td>[H] module README example</td></tr>
+<tr><td>Exposed base area; heat; bulk air; junction-to-base resistance</td><td>{ni['exposed_base_area']:.3f}; {ni['heat_w']:.0f}; {ni['ambient_c']:.0f}; {ni['junction_r']:.2f}</td><td>m&sup2;; W; C; K/W</td><td>[H] module README example</td></tr>
+<tr><td>Dittus-Boelter, Gnielinski, flat-plate correlations and their ranges</td><td>-</td><td>-</td><td>[S] <i>Fundamentals of Heat and Mass Transfer</i>, 7th ed., ch. 3, 7 and 8; plate Eq. 7.38 and Table 7.7, as the module docstring states; not checked against the publisher here</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Rack air: m = P (1 - liquid share) / (c<sub>p</sub> &Delta;T). Supply air = racks &times; m &times; supply ratio; mixed return T<sub>s</sub> + racks &times; P<sub>air</sub> / (m<sub>supply</sub> c<sub>p</sub>); RTI = (T<sub>return</sub> - T<sub>supply</sub>) / &Delta;T<sub>equipment</sub> &times; 100 %. RCI<sub>HI</sub> = [1 - &Sigma;(T<sub>x</sub> - T<sub>max,rec</sub>) / (n (T<sub>max,all</sub> - T<sub>max,rec</sub>))] &times; 100 % over inlets above the recommended maximum; RCI<sub>LO</sub> likewise below the minimum. ISO 8861: q<sub>c</sub> = &Sigma; P m<sub>ad</sub> / &rho;; q<sub>h</sub> = max(&Sigma;&Phi; / (&rho; c &Delta;T) - [0.4 (q<sub>dp</sub> + q<sub>dg</sub>) + q<sub>b</sub>], 0); q = max(q<sub>c</sub> + q<sub>h</sub>, 1.5 q<sub>c</sub>); generator loss P<sub>el</sub> (1 - &eta;) / &eta; [S].</p>
 <p>Subsea vessel: hull area = cylinder 2&pi;R(L - 2a) + two half oblate spheroids, each &pi;b&sup2;(1 + (1 - e&sup2;)/e &middot; atanh e) with e = &radic;(1 - a&sup2;/b&sup2;). External h<sub>mean</sub> = 1.2 h(L), with Nu<sub>x</sub> = 0.0308 Re<sub>x</sub><sup>0.8</sup> Pr<sup>1/3</sup>. UA = 1 / [1/(h<sub>i</sub>A) + t/(kA) + 1/(h<sub>o</sub>A)]. Gas capacity C<sub>g</sub> = Q / &Delta;T<sub>server</sub>; seawater capacity C<sub>sw</sub> = Q / &Delta;T<sub>sw,design</sub>. The balance Q = &epsilon; C<sub>min</sub> (T<sub>hot</sub> - T<sub>sw</sub>) + UA ((T<sub>ca</sub> + T<sub>hot</sub>)/2 - T<sub>sw</sub>) with T<sub>hot</sub> = T<sub>ca</sub> + Q/C<sub>g</sub> is linear in T<sub>ca</sub> and is solved directly [S].</p>
+<p>Resistance network: R<sub>series</sub> = &Sigma;R<sub>i</sub>; R<sub>parallel</sub> = 1/&Sigma;(1/R<sub>i</sub>); plane wall L/(kA); cylinder ln(r<sub>o</sub>/r<sub>i</sub>)/(2&pi;kL). Fin &eta; = tanh(mH)/(mH) with m = &radic;(hP/(kA<sub>c</sub>)), P = 2(w + t), A<sub>c</sub> = wt; array R = 1/[h(A<sub>b</sub> + N&eta;PH)]; node T = T<sub>&infin;</sub> + QR. Dittus-Boelter Nu = 0.023 Re<sup>0.8</sup> Pr<sup>n</sup>, n = 0.4 heating; Gnielinski Nu = (f/8)(Re - 1000)Pr / [1 + 12.7 &radic;(f/8)(Pr<sup>2/3</sup> - 1)], f = (0.790 ln Re - 1.64)<sup>-2</sup>; h = Nu k/D<sub>h</sub> [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
-<p class="caption">Table 3. Module-level public names of <code>datacenter</code>, <code>iso8861</code> and <code>natick</code>.</p>
+<p class="caption">Table 3. Module-level public names of <code>datacenter</code>, <code>iso8861</code>, <code>natick</code> and <code>lumped_network</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Pod: m = 40,000 / (1006 &times; 15) = 40,000 / 15,090 = {r['rack_kg_s']:.4f} kg/s per rack, {r['rack_m3_s']:.4f} m&sup3;/s at 1.19 kg/m&sup3;. Supply 10 &times; 2.6508 &times; 1.1 = {r['supply_kg_s']:.4f} kg/s; return 20 + 15 / 1.1 = {r['return_c_hand']:.3f} C; RTI (15 / 1.1) / 15 = 1 / 1.1 = {r['rti_hand_pct']:.3f} % [H].</p>
 <p>RCI: inlets above 27 C exceed by 1 and 3 K, sum 4 K; RCI<sub>HI</sub> = (1 - 4 / (6 &times; 5)) &times; 100 = {w['rci_hi_pct']:.3f} %. The 16 C inlet is 2 K below 18 C; RCI<sub>LO</sub> = (1 - 2 / (6 &times; 3)) &times; 100 = {w['rci_lo_pct']:.3f} % [H].</p>
@@ -260,8 +343,9 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Source</th><th>Heat [kW]</th><th>Generator loss [kW]</th><th>Combustion air [kg/s]</th></tr></thead><tbody>{source_rows}</tbody></table>
 <p class="caption">Table 5. ISO 8861 heat sources of <code>typical_engine_room</code> from the public API.</p>
 <p>Subsea vessel: cylinder 2&pi; &times; 1.4 &times; 10.2 = 89.724 m&sup2;; each cap (a = 1.0, b = 1.4 m, e = 0.69985) {nat['cap_area_m2']:.4f} m&sup2;; hull {nv['area_m2']:.3f} m&sup2;. Re = 0.5 &times; 12.2 &times; 1027 / 1.39e-3 = 4.5070e6, Pr = 1.39e-3 &times; 3990 / 0.58 = 9.5622, h<sub>o</sub> = {n['h_external']:.2f} W/(m&sup2; K). Resistances per unit area: 1/3 = 0.33333, 0.025/45 = 0.00056 and 1/{n['h_external']:.1f} = 0.00127 m&sup2; K/W, so internal convection governs and UA = {n['ua_hull_w_k']:.2f} W/K. C<sub>g</sub> = 240,000 / 12 = 20,000 W/K is C<sub>min</sub> (C<sub>sw</sub> = 240,000 W/K). T<sub>ca</sub> = 10 + (240,000 - 16,000 &times; 12 - UA &times; 6) / (16,000 + UA) = {n['t_cold_aisle_c']:.3f} C; T<sub>hot</sub> = {n['t_hot_aisle_c']:.3f} C; hull heat {n['q_hull_w'] / 1e3:.3f} kW; seawater discharge rise {n['discharge_rise_k']:.4f} K [H]. The test also integrates the cap area as a surface of revolution by the midpoint rule, which does not use the closed form, and checks that hull and rack heat exchanger together carry 240 kW [T].</p>
+<p>Duct and fin array: D<sub>h</sub> = 4 &times; (0.005 &times; 0.025) / (2 &times; 0.030) = {net['hydraulic_diameter_m'] * 1e3:.4f} mm, L/D<sub>h</sub> = 24. Nu = 0.023 &times; 20,000<sup>0.8</sup> &times; 0.70<sup>0.4</sup> = {net['nusselt']:.2f}; h = Nu &times; 0.026 / D<sub>h</sub> = {net['h_w_m2k']:.2f} W/(m&sup2; K). Fin: P = 0.402 m, A<sub>c</sub> = 2.0e-4 m&sup2;, transverse Biot 171.69 &times; 2.0e-4 / (200 &times; 0.402) = 4.3e-4, mH = 1.0385, &eta; = {net['fin_efficiency']:.4f}. Effective area 0.011 + 10 &times; {net['fin_efficiency']:.4f} &times; 0.01005 = 0.08622 m&sup2;; R = 1 / ({net['h_w_m2k']:.2f} &times; 0.08622) = {net['sink_r_k_w']:.5f} K/W. Base 25 + 100 &times; R = {net['base_c']:.3f} C; with the 0.20 K/W junction-to-base resistance in series, junction {net['junction_c']:.3f} C [H]. The base is referred to bulk air; a comparison against inlet temperature also includes downstream warming of the air.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/thermal/test_thermal_hand_calcs.py</code> asserts the rack flow, RCI, RTI, classes and the ISO 8861 flows by hand, and the F1 refusal. <code>tests/reporting/test_thermal_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs and module constants; no measured room data or second implementation is compared.</p>
+<p><code>tests/thermal/test_thermal_hand_calcs.py</code> asserts the rack flow, RCI, RTI, classes and the ISO 8861 flows by hand, and the F1 refusal. <code>tests/thermal/test_lumped_network_inputs_7116.py</code> asserts the F9 refusals. <code>tests/reporting/test_thermal_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs and module constants; no measured room data or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Liquid share [-]</th><th>Air heat [kW]</th><th>Air flow [kg/s]</th><th>Air flow [m&sup3;/s]</th><th>Return [C]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Air side of one 100 kW rack against the share of heat taken by direct liquid cooling (15 K rise, 20 C supply, supply ratio 1.1).</p>
@@ -269,6 +353,9 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 7. Subsea vessel against internal hull-side convection coefficient; other inputs as the worked example.</p>
 <table>{nat_head}<tbody>{u_rows}</tbody></table>
 <p class="caption">Table 8. Subsea vessel against near-bed current; other inputs as the worked example.</p>
+<table><thead><tr><th>Re [-]</th><th>Nu, Dittus-Boelter</th><th>Nu, Gnielinski</th><th>Ratio G/DB</th><th>Base, Dittus-Boelter [C]</th><th>Base, Gnielinski [C]</th></tr></thead><tbody>{net_rows}</tbody></table>
+<p class="caption">Table 9. Duct Nusselt number and fin-array base temperature from the two smooth-duct correlations against Reynolds number; other inputs as the worked example.</p>
+<p>Gnielinski gives a Nusselt number 5.7 % (Re 10,000) to 10.4 % (Re 100,000) below Dittus-Boelter at Pr 0.70, which raises the base temperature by 0.20 to 0.55 K for this 100 W sink. Neither correlation is a measurement; the spread is a model-form uncertainty for the comparison with CFD, not an error of either function.</p>
 <p>The internal hull-side coefficient, an assumption, sets the hull heat path; the current hardly matters because the external film is the smallest resistance. At 10 W/(m&sup2; K) the hull carries {nat['h_internal_sweep'][-1]['hull_share'] * 100:.3f} % of the 240 kW, so the cold aisle depends mainly on the rack heat exchanger effectiveness and the server rise, both assumed.</p>
 <p>The air flow falls in proportion to the air share of the heat: at a liquid share of 0.8 a 100 kW rack needs the air of a 20 kW rack. The return temperature does not change with the share, because supply ratio and rack rise are fixed. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
@@ -281,10 +368,11 @@ nav a {{ margin-right: 1em; }}
 <li><b>F6, fixed.</b> <code>natick</code> accepted impossible inputs. An effectiveness of 1.5 gave a cold aisle of 5.98 C below a 10 C sea; a negative cap length gave a positive cap area of 10.049 m&sup2;; a 1.5 m vessel with 1.0 m caps lost hull area through a negative cylinder length; NaN inputs gave NaN temperatures and a zero internal h divided by zero. They now raise <code>{esc(nat['f6_effectiveness_1_5'])}</code> and similar messages [S, T].</li>
 <li><b>F7, open.</b> The seawater flow is sized from the design rise with all heat to the rack exchangers, then reused while part of the heat leaves through the hull; the computed discharge rise is therefore slightly below the design rise. The hull path uses the mean gas temperature and a single internal coefficient for the whole hull [S].</li>
 <li><b>F8, open.</b> <code>wake_mixed_rise</code> does not check its stream-tube area or heat; a zero area divides by zero [S].</li>
-<li>NOT_EVALUATED: <code>cold_plate</code>, <code>liquid_cooling</code> and <code>lumped_network</code>; transient warm-up and failure cases of the vessel; biofouling of the hull and heat exchangers; humidity and dew point; air distribution and recirculation in a room; engine-room heat from maker data; class-society ventilation rules.</li>
+<li><b>F9, fixed.</b> <code>lumped_network</code> read a boolean as a number: <code>plane_wall_resistance(True, 1, 1)</code> gave 1.0 K/W and <code>node_temperature(True, 1, 1)</code> gave 2.0. Finite inputs could also give an infinite result: <code>node_temperature(1e308, 1e308, 10)</code> returned inf and <code>flat_plate_turbulent</code> returned h = inf for k = 1e308 W/(m K) and L = 1e-308 m. Both now raise, for example <code>{esc(net['f9_boolean_thickness'])}</code> [S, T].</li>
+<li>NOT_EVALUATED: <code>cold_plate</code> and <code>liquid_cooling</code>; transient warm-up and failure cases of the vessel; biofouling of the hull and heat exchangers; humidity and dew point; air distribution and recirculation in a room; engine-room heat from maker data; class-society ventilation rules.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F2 is recommended as a flag in <code>VentilationResult</code> when a computed rise exceeds the design rise. F8 is a small input check. The three modules not covered here should each receive a report revision. A calibration of <code>natick</code> against published operating temperatures would need the assumed inputs to be replaced by measured or maker values first. A ventilation design should use maker heat-radiation data, not the generic percentages.</p>
+<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F2 is recommended as a flag in <code>VentilationResult</code> when a computed rise exceeds the design rise. F8 is a small input check. The two modules not covered here should each receive a report revision. A calibration of <code>natick</code> against published operating temperatures would need the assumed inputs to be replaced by measured or maker values first. A ventilation design should use maker heat-radiation data, not the generic percentages.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -299,16 +387,17 @@ nav a {{ margin-right: 1em; }}
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
 
 
-README = f"""# Thermal module report: data-centre air side, engine-room ventilation and subsea vessel
+README = f"""# Thermal module report: data-centre air side, engine-room ventilation, subsea vessel and resistance networks
 
-The [module report](index.html) reviews `datacenter`, `iso8861` and `natick`
+The [module report](index.html) reviews `datacenter`, `iso8861`, `natick` and `lumped_network`
 in `{PACKAGE}`, works a rack pod, the Rack Cooling Index, the ISO 8861
 ventilation of a generic engine room and the heat balance of a subsea
-data-centre vessel by hand, and sweeps the liquid-cooling share, the internal
-hull-side convection and the current. It records two fixed defects (`rci`
-counted NaN inlets as compliant; `natick` accepted impossible inputs) and six
-open findings. `cold_plate`, `liquid_cooling` and `lumped_network` are not
-covered yet.
+data-centre vessel and a duct and fin-array network by hand, and sweeps the
+liquid-cooling share, the internal hull-side convection, the current and the
+duct Reynolds number. It records three fixed defects (`rci` counted NaN inlets
+as compliant; `natick` accepted impossible inputs; `lumped_network` read
+booleans as numbers and could return infinite results) and six open findings.
+`cold_plate` and `liquid_cooling` are not covered yet.
 
 Rebuild from the repository root:
 

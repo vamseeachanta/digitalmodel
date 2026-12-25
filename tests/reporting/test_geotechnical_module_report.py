@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A and B (#7103)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to C (#7103)."""
 
 import hashlib
 import importlib.util
@@ -66,6 +66,34 @@ def assert_oracle(data):
         close(p["total_kn"], shaft(20.0, su, 100.0) + 9.0 * su * math.pi / 4.0)
     close(data["psi_sweep"][0]["alpha"], 1.0)
     assert_piles_oracle(data)
+    assert_resistance_oracle(data)
+
+
+def assert_resistance_oracle(data):
+    """Revision C: pile_resistance kernels on synthetic caller coefficients."""
+    pr = data["pile_resistance"]
+    lat = pr["sand_lateral"]
+    close(lat["shallow_kn_m"], (3.0 * 5.0 + 2.0 * 2.0) * 50.0)
+    close(lat["deep_kn_m"], 40.0 * 2.0 * 50.0)
+    close(lat["ultimate_kn_m"], 950.0)
+    close(pr["capped_friction_kpa"][0], 0.8 * math.tan(math.radians(30.0)) * 100.0)
+    close(pr["capped_friction_kpa"][1], 50.0)
+    close(pr["curve_friction_kpa"], 25.0 + 15.0 * 25.0 / 50.0)
+    rg = pr["rigid"]
+    close(rg["capacity_kn"], (5.0 * 4 + 10.0 * 2 + 0.0 + 10.0 * 2) / 3.0)
+    assert rg["reversal_flags"] == [0, 0, 0, 1]
+    close(rg["force_residual_kn"], 5.0 + 10.0 + 10.0 - 10.0 - 20.0)
+    close(rg["moment_residual_kn_m"], -5.0 + 10.0 + 30.0 - 50.0)
+    ax = pr["axial"]
+    inner, steel = math.pi * 0.95**2, math.pi * (1.0 - 0.95**2)
+    internal, full, annulus = 5000.0 * 0.95, 2000.0 * math.pi, 3000.0 * steel
+    close(ax["open_end_bearing_kn"], min(internal + annulus, full))
+    close(ax["closed_compression_kn"], 5000.0 + full - 500.0)
+    close(ax["uplift_kn"], 6500.0)
+    close(ax["suction_differential_kpa"], (5000.0 + internal + annulus - 500.0) / inner)
+    assert pr["f11_huge_integer"].startswith("ValueError: element_force_kn must be finite")
+    assert pr["f12_plain_tuples"].startswith("ValueError: nodes must be ResistanceNode")
+    assert pr["f13_overflow"].startswith("ValueError: shallow_kn_m overflowed")
 
 
 def assert_piles_oracle(data):
@@ -113,6 +141,13 @@ def test_wrong_value_fails_oracle():
 def test_wrong_sand_value_fails_oracle():
     data = builder().calculate()
     data["piles"]["mixed"]["end_bearing_kn"] = 7853.981633974483  # plugged, not unplugged
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_resistance_value_fails_oracle():
+    data = builder().calculate()
+    data["pile_resistance"]["axial"]["open_end_bearing_kn"] = 6283.185307179586  # full base, not capped
     with pytest.raises(AssertionError):
         assert_oracle(data)
 

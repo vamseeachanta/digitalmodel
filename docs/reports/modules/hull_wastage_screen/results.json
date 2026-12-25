@@ -1,5 +1,148 @@
 {
+  "buckling": {
+    "accept": {
+      "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
+      "capacity_retained_fraction": 0.5377777777777779,
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, stiffener wastage and transverse compression not evaluated",
+      "remaining_thickness_mm": 8.8,
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "ACCEPT",
+      "utilization": 0.6380844420386732
+    },
+    "combined": {
+      "cases": [
+        {
+          "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
+          "capacity_retained_fraction": 0.5377777777777779,
+          "code_qualified": false,
+          "element_id": "plate",
+          "gamma_m": 1.15,
+          "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, stiffener wastage and transverse compression not evaluated",
+          "remaining_thickness_mm": 8.8,
+          "sigma_x_mpa": 50.0,
+          "source": "[H] synthetic",
+          "status": "ACCEPT",
+          "utilization": 0.6380844420386732
+        },
+        {
+          "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
+          "capacity_retained_fraction": 0.5377777777777779,
+          "code_qualified": false,
+          "element_id": "plate",
+          "gamma_m": 1.15,
+          "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, stiffener wastage and transverse compression not evaluated",
+          "remaining_thickness_mm": 8.8,
+          "sigma_x_mpa": 90.0,
+          "source": "[H] synthetic",
+          "status": "RENEW",
+          "utilization": 1.1485519956696117
+        }
+      ],
+      "status": "RENEW"
+    },
+    "inelastic_nominal": {
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "reason": "Nominal or measured inelastic capacity lacks primary citations and independent benchmarks",
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "NOT_EVALUATED"
+    },
+    "limit_stress_mpa": 78.35953473532518,
+    "overall_with_accept": "NOT_EVALUATED",
+    "renew": {
+      "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
+      "capacity_retained_fraction": 0.5377777777777779,
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, stiffener wastage and transverse compression not evaluated",
+      "remaining_thickness_mm": 8.8,
+      "sigma_x_mpa": 90.0,
+      "source": "[H] synthetic",
+      "status": "RENEW",
+      "utilization": 1.1485519956696117
+    },
+    "shear": {
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "reason": "Shear capacity and interaction lack primary citations and independent benchmarks",
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "NOT_EVALUATED"
+    },
+    "transverse": {
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "reason": "Existing plate solver does not evaluate transverse compression",
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "NOT_EVALUATED"
+    }
+  },
+  "csv": {
+    "elements": [
+      {
+        "as_built_mm": 12.0,
+        "corrosion_mm": 3.0,
+        "id": "plate",
+        "measured_mm": 9.0,
+        "uncertainty_mm": 0.2,
+        "voluntary_mm": 1.0
+      }
+    ],
+    "imported_element": {
+      "allowable_margin_mm": 4.0,
+      "as_built_mm": 12.0,
+      "diminution_mm": 3.0,
+      "id": "plate",
+      "lower_bound_mm": 8.8,
+      "measured_mm": 9.0,
+      "monitor_boundary_mm": 8.5,
+      "renewal_margin_mm": 0.8,
+      "renewal_mm": 8.0,
+      "status": "ACCEPT",
+      "uncertainty_mm": 0.2
+    },
+    "provenance": {
+      "record_count": 1,
+      "schema": "hull-wastage-elements/v1",
+      "sha256": "1074a4138fcfa84e287309f8725da40343f1b9b565ca84c6135fcc70683a99af",
+      "units": "mm"
+    },
+    "refusals": {
+      "comma_decimal": "CSV row 2 field measured_mm: finite decimal number required; dot decimal separator only",
+      "duplicate_id": "CSV row 3 field id: nonempty unique identifier without surrounding whitespace required",
+      "inch_header": "CSV row 1 field header: exact csr column names required",
+      "whitespace_id": "CSV row 3 field id: nonempty unique identifier without surrounding whitespace required"
+    },
+    "text": "id,as_built_mm,measured_mm,uncertainty_mm,corrosion_mm,voluntary_mm\nplate,12.000,9.000,0.200,3.000,1.000\n"
+  },
   "inputs": {
+    "buckling": {
+      "gamma_m": 1.15,
+      "length_mm": 2400.0,
+      "low_yield_mpa": 235.0,
+      "material": {
+        "density": 7850.0,
+        "poissons_ratio": 0.3,
+        "ultimate_strength": 490.0,
+        "yield_strength": 355.0,
+        "youngs_modulus": 206000.0
+      },
+      "sigma_x_accept_mpa": 50.0,
+      "sigma_x_renew_mpa": 90.0,
+      "sigma_y_mpa": 10.0,
+      "tau_mpa": 5.0,
+      "width_mm": 800.0
+    },
     "csr": {
       "as_built_mm": 12.0,
       "corrosion_mm": 3.0,

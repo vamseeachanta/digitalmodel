@@ -14,14 +14,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/process_piping"
-MODULES = ("__init__", "_basis", "hydraulics", "npsh", "pressure")
+MODULES = ("__init__", "_basis", "hydraulics", "npsh", "pressure", "line_sizing")
 SPEC = kit.ReportSpec(
     slug="process_piping",
     title="Process piping module analysis",
     subtitle="Pipe head loss, friction factor, minor loss, NPSH available and margin, "
-             "pump total dynamic head, pressure wall thickness and hydrostatic test pressure",
+             "pump total dynamic head, pressure wall thickness, hydrostatic test pressure "
+             "and line sizing",
     package=PACKAGE,
-    reviewed_revision="f934289d65579b26bda9bb3db1333106d1558580",
+    reviewed_revision="e60e1213b132ab5a2980b0d76842214f8f15b75d",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -34,11 +35,19 @@ SPEC = kit.ReportSpec(
               "Adds pressure.py: the B31.3 304.1.2(a) eq. (3a) wall thickness with corrosion "
               "allowance and mill tolerance, the 304.1.2(b) refusal and the 345.4.2 eq. (24) "
               "hydrostatic test target with its elastic yield screen, two synthetic walls "
-              "checked against hand calculations (H6, H7). The review found no defect."}],
+              "checked against hand calculations (H6, H7). The review found no defect."},
+             {"revision": "C", "date": "2026-12-25", "change":
+              "Adds line_sizing.py: the ASHRAE water velocity bound, continuity and "
+              "Darcy-Weisbach head loss with Swamee-Jain friction, smallest-NPS selection, "
+              "the API RP 14E eq. (2.14) two-phase erosional velocity and the horizontal "
+              "isothermal gas outlet, checked against hand calculations (H8 to H12). Fix F2: "
+              "size_line refuses a bare string schedule, which iterated as single "
+              "characters and reported no candidate without a reason."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
-                  "pressure wall thickness and hydrostatic test target. All inputs are\n"
+                  "pressure wall thickness and hydrostatic test target; revision C adds\n"
+                  "line sizing and fix F2. All inputs are\n"
                   "synthetic; code values and physical validation are `NOT_EVALUATED`."),
 )
 INPUTS = {
@@ -68,6 +77,20 @@ INPUTS = {
                   "test_yield_pa": 241e6, "other_longitudinal_stress_pa": 0.0,
                   "component_test_limit_pa": 10e6},
     "hydrotest_walls_m": {"thick_wall": 5e-3, "thin_wall": 2e-3},
+    # Revision C, line_sizing.py. Fluid properties, roughness and C are synthetic.
+    "water_line": {"phase": "liquid", "flow_m3_s": 0.02, "density_kg_m3": 998.0,
+                   "viscosity_pa_s": 1.0e-3, "length_m": 100.0, "roughness_m": 4.5e-5,
+                   "fittings_k": 2.0, "elevation_change_m": 5.0},
+    "water_candidate_nps": [3.0, 3.5, 4.0, 6.0],
+    "two_phase_line": {"phase": "two_phase", "flow_m3_s": 0.05, "density_kg_m3": 100.0,
+                       "viscosity_pa_s": None, "length_m": 100.0, "roughness_m": 4.5e-5,
+                       "erosional_c_us": 100.0,
+                       "erosional_c_basis": "synthetic report input C = 100"},
+    "two_phase_limit_m_s": 20.0,
+    "gas_line": {"phase": "gas", "density_kg_m3": 50.0, "viscosity_pa_s": 1.2e-5,
+                 "length_m": 1000.0, "roughness_m": 4.5e-5, "inlet_pressure_pa_abs": 5e6},
+    "gas_flows_m3_s": {"gas_low_drop": 0.05, "gas_isothermal": 0.1},
+    "gas_limit_m_s": 60.0,
 }
 
 
@@ -92,6 +115,7 @@ def calculate(scratch):
     tiny = pipe_head_loss(hw, probe["flow_m3_s"])
     return kit.canonical({
         **calculate_pressure(),
+        **calculate_line_sizing(),
         "inputs": INPUTS,
         "laminar_friction_factor": friction_factor(**INPUTS["laminar_friction"]),
         "minor_loss_head_m": minor_loss_head(**INPUTS["minor_loss"]),
@@ -136,11 +160,57 @@ def calculate_pressure():
         "hydrotest": tests}}
 
 
+def calculate_line_sizing():
+    """Revision C: water line, NPS selection, two-phase screen, two gas branches, F2."""
+    from digitalmodel.process_piping.line_sizing import (
+        Flow, evaluate_line, service_velocity_limit, size_line,
+    )
+
+    limit = service_velocity_limit("general_water").value
+    water = Flow(**INPUTS["water_line"])
+    w = evaluate_line(water, nps=4.0, schedule="40", velocity_limit_m_s=limit)
+    chosen = size_line(water, velocity_limit_m_s=limit,
+                       candidate_nps=tuple(INPUTS["water_candidate_nps"]))
+    rejected = {name: evaluate_line(water, nps=nps, schedule="40",
+                                    velocity_limit_m_s=limit).velocity_m_s
+                for name, nps in (("nps3", 3.0), ("nps3_5", 3.5))}
+    tp = evaluate_line(Flow(**INPUTS["two_phase_line"]), nps=4.0, schedule="40",
+                       velocity_limit_m_s=INPUTS["two_phase_limit_m_s"])
+    gas = {}
+    for name, q in INPUTS["gas_flows_m3_s"].items():
+        g = evaluate_line(Flow(**INPUTS["gas_line"], flow_m3_s=q), nps=4.0, schedule="40",
+                          velocity_limit_m_s=INPUTS["gas_limit_m_s"])
+        gas[name] = {"method": g.method, "velocity_m_s": g.velocity_m_s,
+                     "pressure_drop_pa": g.pressure_drop_pa,
+                     "outlet_pressure_pa_abs": g.outlet_pressure_pa_abs,
+                     "friction_factor": g.friction_factor, "reynolds": g.reynolds}
+    try:
+        size_line(water, velocity_limit_m_s=limit, schedules="40")
+        refused = False
+    except ValueError as error:
+        refused = "schedules must be a tuple" in str(error)
+    return {"line_sizing": {
+        "general_water_limit_m_s": limit,
+        "water_nps4": {"inner_diameter_m": w.inner_diameter_m, "velocity_m_s": w.velocity_m_s,
+                       "reynolds": w.reynolds, "friction_factor": w.friction_factor,
+                       "pressure_drop_pa": w.pressure_drop_pa,
+                       "within_velocity_limit": w.within_velocity_limit},
+        "rejected_velocity_m_s": rejected,
+        "selected_nps": chosen.nps,
+        "two_phase_nps4": {"velocity_m_s": tp.velocity_m_s,
+                           "erosional_velocity_m_s": tp.erosional_velocity_m_s,
+                           "within_velocity_limit": tp.within_velocity_limit},
+        **gas,
+        "bare_string_schedule_refused": refused}}
+
+
 def sections(data):
     """The ten section bodies."""
     pf, npsh, tdh = data["fixed_f_pipe"], data["npsh"], data["tdh"]
     pr = data["pressure"]
     th, thick, thin = pr["thickness"], pr["hydrotest"]["thick_wall"], pr["hydrotest"]["thin_wall"]
+    ls = data["line_sizing"]
+    wl, tp, g1, g2 = ls["water_nps4"], ls["two_phase_nps4"], ls["gas_low_drop"], ls["gas_isothermal"]
     mm = 1e3
     mpa = 1e-6
     numbers = kit.number_rows([
@@ -163,17 +233,33 @@ def sections(data):
         ("Test target, 5.000 mm test wall", thick["target_pressure_pa"] * mpa, "MPa", "[P, H7]"),
         ("Yield screen limit, 2.000 mm test wall", thin["yield_pressure_limit_pa"] * mpa, "MPa", "[P, H7]"),
         ("Test target, 2.000 mm test wall", thin["target_pressure_pa"] * mpa, "MPa", "[P, H7]"),
+        ("General water velocity bound", ls["general_water_limit_m_s"], "m/s", "[L, H8]"),
+        ("Water velocity, NPS 4 Sch 40", wl["velocity_m_s"], "m/s", "[L, H8]"),
+        ("Water Reynolds number", wl["reynolds"], "-", "[L, H8]"),
+        ("Water Darcy f, Swamee-Jain", wl["friction_factor"], "-", "[L, H8]"),
+        ("Water pressure drop with 5 m rise", wl["pressure_drop_pa"] * 1e-3, "kPa", "[L, H8]"),
+        ("Water velocity, NPS 3 Sch 40", ls["rejected_velocity_m_s"]["nps3"], "m/s", "[L, H9]"),
+        ("Water velocity, NPS 3-1/2 Sch 40", ls["rejected_velocity_m_s"]["nps3_5"], "m/s", "[L, H9]"),
+        ("Selected NPS", ls["selected_nps"], "in", "[L, H9]"),
+        ("Two-phase velocity, NPS 4 Sch 40", tp["velocity_m_s"], "m/s", "[L, H10]"),
+        ("Erosional velocity, C = 100, 100 kg/m³", tp["erosional_velocity_m_s"], "m/s", "[L, H10]"),
+        ("Gas pressure drop, 0.05 m³/s", g1["pressure_drop_pa"] * 1e-3, "kPa", "[L, H11]"),
+        ("Gas outlet velocity, 0.05 m³/s", g1["velocity_m_s"], "m/s", "[L, H11]"),
+        ("Gas outlet pressure, 0.1 m³/s, isothermal", g2["outlet_pressure_pa_abs"] * mpa, "MPa abs", "[L, H12]"),
+        ("Gas outlet velocity, 0.1 m³/s", g2["velocity_m_s"], "m/s", "[L, H12]"),
     ])
     inventory = kit.inventory(PACKAGE, [
         ("_basis", "public citation register and scalar checks"),
         ("hydraulics", "Re, k/D → Darcy f; pipe L, D m, flow m³/s → head loss m; network → flows m³/s, heads m"),
         ("npsh", "pressures Pa abs, density kg/m³, heights m → NPSHa m and margin; pressures, elevations, losses → TDH m"),
         ("pressure", "P Pa, D m, S Pa, E, W, Y, c m, mill fraction → t, t + c and ordered wall m; P, S, St Pa, temperatures K, D m, test wall m, yield Pa → test target Pa"),
+        ("line_sizing", "actual Q m³/s, ρ kg/m³, μ Pa·s, L m, ε m, K, Δz m, p1 Pa abs, NPS, schedule, velocity bound m/s → velocity, Re, Darcy f, Δp Pa, outlet Pa abs; smallest feasible NPS"),
     ])
     return [
         f"<p>The hydraulics and pump-suction functions of <code>process_piping</code> reproduce independent hand values for every number in this report: the laminar Darcy factor 64/Re [H1], the minor loss K V²/(2g) [H2], a fixed-f pipe head loss of {pf['head_loss_m']:.3f} m at 0.01 m³/s [H3], an NPSHa of {npsh['npsha_m']:.3f} m against 1.1 × 3.000 m NPSHr [H4] and a total dynamic head of {tdh['tdh_m']:.3f} m [H5]. The code review found one defect, fixed here (F1, section 8): a Hazen-Williams pipe raised <code>ZeroDivisionError</code> at a flow whose velocity head underflows to zero.</p>"
-        f"<p>Revision B adds <code>pressure.py</code>. For a synthetic 0.1683 m pipe at 5 MPa with S = 138 MPa, E = W = 1 and Y = 0.4, the B31.3 304.1.2(a) eq. (3a) pressure thickness is {th['pressure_thickness_m'] * mm:.3f} mm; with a 1.500 mm corrosion allowance and a 12.5 % mill tolerance the minimum ordered wall is {th['minimum_nominal_thickness_m'] * mm:.3f} mm [H6]. The 345.4.2 eq. (24) test pressure is 1.5 × 5 × 138/115 = {thick['required_pressure_pa'] * mpa:.3f} MPa; a 5.000 mm test wall holds it inside the elastic yield screen, and a 2.000 mm wall reduces the target to {thin['target_pressure_pa'] * mpa:.3f} MPa [H7]. The review of <code>pressure.py</code> found no defect. B31 wall comparison, flange rating, bolting, line sizing and reverse osmosis are not exercised here.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package covers process piping screening: B31 wall thickness, flange class, bolt-up, line sizing, Darcy-Weisbach and Hazen-Williams hydraulics with a Hardy Cross network solver, pump suction and head, and reverse-osmosis pressure. Report scope is the hydraulics and pump-suction core below; the other modules are listed as follow-up work on the issue.</p>{inventory}",
+        f"<p>Revision B adds <code>pressure.py</code>. For a synthetic 0.1683 m pipe at 5 MPa with S = 138 MPa, E = W = 1 and Y = 0.4, the B31.3 304.1.2(a) eq. (3a) pressure thickness is {th['pressure_thickness_m'] * mm:.3f} mm; with a 1.500 mm corrosion allowance and a 12.5 % mill tolerance the minimum ordered wall is {th['minimum_nominal_thickness_m'] * mm:.3f} mm [H6]. The 345.4.2 eq. (24) test pressure is 1.5 × 5 × 138/115 = {thick['required_pressure_pa'] * mpa:.3f} MPa; a 5.000 mm test wall holds it inside the elastic yield screen, and a 2.000 mm wall reduces the target to {thin['target_pressure_pa'] * mpa:.3f} MPa [H7]. The review of <code>pressure.py</code> found no defect. </p>"
+        f"<p>Revision C adds <code>line_sizing.py</code>. A synthetic water line of 0.02 m³/s in NPS 4 Sch 40 runs at {wl['velocity_m_s']:.3f} m/s against the 3.048 m/s (10 ft/s) general-water bound, with a Swamee-Jain Darcy factor of {wl['friction_factor']:.5f} and a pressure drop of {wl['pressure_drop_pa'] * 1e-3:.3f} kPa over 100 m with a 5 m rise [H8]. NPS 3 and 3-1/2 exceed the bound, so <code>size_line</code> selects NPS 4 [H9]. The API RP 14E eq. (2.14) erosional velocity at C = 100 and 100 kg/m³ is {tp['erosional_velocity_m_s']:.3f} m/s [H10]. A 5 MPa gas line keeps the inlet-density drop at 0.05 m³/s [H11] and switches to the isothermal outlet at 0.1 m³/s, where the outlet pressure {g2['outlet_pressure_pa_abs'] * mpa:.3f} MPa abs satisfies the momentum equation [H12]. The review found one defect, fixed here (F2, section 8): <code>size_line(schedules=\"40\")</code> read the string as the schedules \"4\" and \"0\" and reported no candidate without a reason. B31 wall comparison, flange rating, bolting and reverse osmosis are not exercised here.</p>",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package covers process piping screening: B31 wall thickness, flange class, bolt-up, line sizing, Darcy-Weisbach and Hazen-Williams hydraulics with a Hardy Cross network solver, pump suction and head, and reverse-osmosis pressure. Report scope is the hydraulics and pump-suction core, pressure design and line sizing below; the other modules are listed as follow-up work on the issue.</p>{inventory}",
         "<p>All inputs are synthetic and chosen so every result is a short closed form.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Laminar friction", "Re = 1000, k/D = 0", "Synthetic"),
@@ -185,27 +271,37 @@ def sections(data):
             ("Pressure design", "P = 5 MPa gauge, D = 0.1683 m, S = 138 MPa, E = 1, W = 1, Y = 0.4, c = 1.500 mm, mechanical allowance 0.000 mm, mill tolerance 12.5 %", "Synthetic; not values read from B31.3 tables"),
             ("Special-consideration probe", "P = 55.2 MPa, other inputs as above (P/(SE) = 0.4)", "Synthetic"),
             ("Hydrostatic test", "P = 5 MPa, S = 115 MPa at 450 K, St = 138 MPa at 293.15 K, D = 0.1683 m, test walls 5.000 mm and 2.000 mm, test yield 241 MPa, no other longitudinal stress, component test limit 10 MPa", "Synthetic"),
+            ("Water line", "Q = 0.02 m³/s, ρ = 998 kg/m³, μ = 1.0 × 10⁻³ Pa·s, L = 100 m, ε = 0.045 mm, K = 2.0, Δz = +5 m, Sch 40, candidates NPS 3, 3-1/2, 4 and 6", "Synthetic; general-water bound from the module's ASHRAE locator"),
+            ("Two-phase line", "Q = 0.05 m³/s, ρ_m = 100 kg/m³, C = 100, NPS 4 Sch 40, velocity bound 20 m/s", "Synthetic; C is a caller choice"),
+            ("Gas line", "Q = 0.05 and 0.1 m³/s actual at inlet, p1 = 5 MPa abs, ρ1 = 50 kg/m³, μ = 1.2 × 10⁻⁵ Pa·s, L = 1000 m, ε = 0.045 mm, K = 0, horizontal, NPS 4 Sch 40, velocity bound 60 m/s", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[H] Darcy-Weisbach h_f = f (L/D) V²/(2g); laminar f = 64/Re below Re = 2300, else Colebrook-White or Swamee-Jain; minor loss h_m = K V²/(2g); g = 9.80665 m/s². [N] NPSHa = (p_surface − p_vapour)/(ρ g) + z_surface − h_loss, accepted when NPSHa ≥ ratio × NPSHr. TDH = (p_dest − p_src)/(ρ g) + (z_dest − z_src) + (v_dest² − v_src²)/(2g) + h_suction + h_discharge. [P] Wall: t = P D/[2(S E W + P Y)], t_m = t + c, ordered wall t_m/(1 − mill fraction); P/(S E) &gt; 0.385 is refused for 304.1.2(b) special consideration, and an ordered wall ≥ D/6 is refused as a project rule. Test: P_T = 1.5 P × max(1, S_T/S) when the design temperature exceeds the test temperature, else 1.5 P; the elastic screen limits the inner-surface Lamé hoop stress P (r_o² + r_i²)/(r_o² − r_i²) and the closed-end longitudinal stress P r_i²/(r_o² − r_i²) plus any other longitudinal stress to the test yield, and the target is the lower of P_T and that limit.</p>",
+        "<p>[H] Darcy-Weisbach h_f = f (L/D) V²/(2g); laminar f = 64/Re below Re = 2300, else Colebrook-White or Swamee-Jain; minor loss h_m = K V²/(2g); g = 9.80665 m/s². [N] NPSHa = (p_surface − p_vapour)/(ρ g) + z_surface − h_loss, accepted when NPSHa ≥ ratio × NPSHr. TDH = (p_dest − p_src)/(ρ g) + (z_dest − z_src) + (v_dest² − v_src²)/(2g) + h_suction + h_discharge. [P] Wall: t = P D/[2(S E W + P Y)], t_m = t + c, ordered wall t_m/(1 − mill fraction); P/(S E) &gt; 0.385 is refused for 304.1.2(b) special consideration, and an ordered wall ≥ D/6 is refused as a project rule. Test: P_T = 1.5 P × max(1, S_T/S) when the design temperature exceeds the test temperature, else 1.5 P; the elastic screen limits the inner-surface Lamé hoop stress P (r_o² + r_i²)/(r_o² − r_i²) and the closed-end longitudinal stress P r_i²/(r_o² − r_i²) plus any other longitudinal stress to the test yield, and the target is the lower of P_T and that limit. [L] V = 4Q/(π D²) with D the B36.10M catalog bore; Re = ρ V D/μ; Swamee-Jain f = 0.25/[log10(ε/(3.7 D) + 5.74/Re^0.9)]² for Re ≥ 2300; Δp = (f L/D + K) ρ V²/2 + ρ g Δz for liquid; general-water bound 10 ft/s × 0.3048; two-phase V_e = 0.3048 C/√(ρ_m/16.01846337396); gas uses the inlet-density Δp when Δp/p1 ≤ 0.10, else the root of p1² − p2² = G² (p1/ρ1)(R + 2 ln(p1/p2)), R = f L/D + K, G = ρ1 V1, and reports the outlet velocity V1 p1/p2.</p>",
         "<p>[H1] f = 64/1000 = 0.064.</p>"
         "<p>[H2] h_m = 0.5 × 2.0²/(2 × 9.80665) = 0.102 m.</p>"
         "<p>[H3] A = π × 0.1²/4 = 7.854 × 10⁻³ m²; V = 0.01/A = 1.273 m/s; V²/(2g) = 0.08265 m; h_f = 0.02 × 1000 × 0.08265 = 1.653 m; h_m = 2.0 × 0.08265 = 0.165 m; total 1.818 m. The Hardy Cross slope with f fixed is 2 h/Q = 363.7 s/m².</p>"
         "<p>[H4] ρ g = 998 × 9.80665 = 9787.0 Pa/m; NPSHa = (101 325 − 2339)/9787.0 + 2.0 − 0.5 = 11.614 m. Required 1.1 × 3.0 = 3.3 m, so the suction is accepted; margin 8.614 m.</p>"
         "<p>[H5] Pressure head 500 000/9806.65 = 50.986 m; static 20.000 m; losses 4.000 m; TDH = 74.986 m.</p>"
         "<p>[H6] t = 5 × 0.1683/[2(138 + 5 × 0.4)] m = 0.8415/280 m = 3.005 mm; t_m = 3.005 + 1.500 = 4.505 mm; ordered wall 4.505/0.875 = 5.149 mm, below D/6 = 28.050 mm. At P = 55.2 MPa, P/(SE) = 0.4 &gt; 0.385 and the call is refused.</p>"
-        "<p>[H7] Required P_T = 1.5 × 5 × 138/115 = 9.000 MPa. Test wall 5.000 mm: r_o = 84.150 mm, r_i = 79.150 mm, hoop limit 241 × (r_o² − r_i²)/(r_o² + r_i²) = 14.744 MPa, longitudinal limit 241 × (r_o² − r_i²)/r_i² = 31.410 MPa, so the target stays 9.000 MPa. Test wall 2.000 mm: r_i = 82.150 mm, hoop limit 5.796 MPa, so the target is reduced to 5.796 MPa. Both are within the 10 MPa component limit.</p>",
-        "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H7 at relative tolerance 1e-9, and checks the F1 probe and the 304.1.2(b) refusal. A negative control regenerates a consistent report with a wrong TDH and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The F1 regression is in <code>tests/process_piping/test_hazen_williams_tiny_flow_7112.py</code>.</p>",
+        "<p>[H7] Required P_T = 1.5 × 5 × 138/115 = 9.000 MPa. Test wall 5.000 mm: r_o = 84.150 mm, r_i = 79.150 mm, hoop limit 241 × (r_o² − r_i²)/(r_o² + r_i²) = 14.744 MPa, longitudinal limit 241 × (r_o² − r_i²)/r_i² = 31.410 MPa, so the target stays 9.000 MPa. Test wall 2.000 mm: r_i = 82.150 mm, hoop limit 5.796 MPa, so the target is reduced to 5.796 MPa. Both are within the 10 MPa component limit.</p>"
+        f"<p>[H8] D = (4.500 − 2 × 0.237) in × 0.0254 = 0.1022604 m; V = 0.02/(π D²/4) = {wl['velocity_m_s']:.3f} m/s ≤ 3.048 m/s; Re = 998 × V × D/0.001 = {wl['reynolds']:.0f}; ε/D = 4.40 × 10⁻⁴; f = {wl['friction_factor']:.5f}; Δp = (f × 100/D + 2.0) × 998 V²/2 + 998 × 9.80665 × 5 = {wl['pressure_drop_pa'] * 1e-3:.3f} kPa.</p>"
+        f"<p>[H9] NPS 3 Sch 40 bore (3.500 − 0.432) in = 0.0779272 m gives {ls['rejected_velocity_m_s']['nps3']:.3f} m/s; NPS 3-1/2 bore (4.000 − 0.452) in = 0.0901192 m gives {ls['rejected_velocity_m_s']['nps3_5']:.3f} m/s; both exceed 3.048 m/s, so NPS 4 is the smallest feasible size.</p>"
+        f"<p>[H10] V = 0.05/(π D²/4) = {tp['velocity_m_s']:.3f} m/s; ρ_m = 100/16.01846337396 = 6.2428 lb/ft³; V_e = 100/√6.2428 = 40.023 ft/s = {tp['erosional_velocity_m_s']:.3f} m/s; V is below both V_e and the 20 m/s bound.</p>"
+        f"<p>[H11] V1 = 0.05/(π D²/4) = 6.088 m/s; Re = 50 × V1 × D/1.2 × 10⁻⁵ = {g1['reynolds']:.0f}; f = {g1['friction_factor']:.5f}; Δp = f × 1000/D × 50 V1²/2 = {g1['pressure_drop_pa'] * 1e-3:.3f} kPa, Δp/p1 = {g1['pressure_drop_pa'] / 5e6:.4f} ≤ 0.10; outlet velocity V1 × 5/(5 − Δp/10⁶) = {g1['velocity_m_s']:.3f} m/s.</p>"
+        f"<p>[H12] V1 = 12.176 m/s; the inlet-density Δp would be {g2['friction_factor'] * 1000 / 0.1022604 * 50 * (0.1 / (math.pi * 0.1022604 ** 2 / 4)) ** 2 / 2 / 5e6:.4f} p1 &gt; 0.10, so the isothermal root is used. With R = f L/D = {g2['friction_factor'] * 1000 / 0.1022604:.3f}, p2 = {g2['outlet_pressure_pa_abs'] * mpa:.3f} MPa abs makes both sides of the momentum equation equal at relative tolerance 1e-9; outlet velocity V1 p1/p2 = {g2['velocity_m_s']:.3f} m/s.</p>",
+        "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H12 at relative tolerance 1e-9, and checks the F1 probe, the 304.1.2(b) refusal and the F2 refusal. A negative control regenerates a consistent report with a wrong TDH and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The F1 regression is in <code>tests/process_piping/test_hazen_williams_tiny_flow_7112.py</code>; the F2 regression is in <code>tests/process_piping/test_line_sizing_string_schedules_7112.py</code>.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (fixed). <code>pipe_head_loss</code> on a Hazen-Williams pipe divides the friction head by L/D × V²/(2g) to report an equivalent Darcy factor. At Q = 10⁻¹⁷⁰ m³/s the velocity head underflows to zero and the call raised <code>ZeroDivisionError</code>. The factor is now NaN in that case, as the docstring already states for zero flow; the head loss and slope are unchanged.</p>"
-        "<p>NOT_EVALUATED: the Colebrook-White and Swamee-Jain factors against a published Moody chart point (covered by the module tests, not repeated here); NPSHr and the required ratio against a pump maker's data or a Hydraulic Institute edition; the B31.3 clause numbers, the 0.385 boundary and the removal of the S_T/S cap of 6.5 in the 2024 edition against the publisher copy (the module records the cap removal as an assumption); allowable stresses, quality factors and Y for a real material; the network solver against a published loop example; physical validation against measured head loss.</p>",
-        "<p>The other modules (B31 wall comparison, flange rating, bolting, line sizing, reverse osmosis) should be reported in follow-up issues, each with a worked example against its cited clause.</p>",
+        "<p>F2 (fixed). <code>size_line</code> accepted <code>schedules=\"40\"</code> because a string is a sequence of one-character strings. The schedules \"4\" and \"0\" are not in the catalog, every NPS was skipped and the call raised \"no candidate meets supplied criteria; \" with no reason, which reads as a velocity or pressure-budget failure. A bare string is now refused with a message that names the tuple form; tuples are unchanged.</p>"
+        "<p>NOT_EVALUATED: the Colebrook-White and Swamee-Jain factors against a published Moody chart point (covered by the module tests, not repeated here); NPSHr and the required ratio against a pump maker's data or a Hydraulic Institute edition; the B31.3 clause numbers, the 0.385 boundary and the removal of the S_T/S cap of 6.5 in the 2024 edition against the publisher copy (the module records the cap removal as an assumption); allowable stresses, quality factors and Y for a real material; the ASHRAE 2017 Table 22 bounds and the API RP 14E eq. (2.14) constant against the publisher copies (the module records their locators); constant-viscosity, constant-Z gas flow against a compressible-flow reference; noise, solids and two-phase pressure drop, which the module does not model; the network solver against a published loop example; physical validation against measured head loss.</p>",
+        "<p>The other modules (B31 wall comparison, flange rating, bolting, reverse osmosis) should be reported in follow-up issues, each with a worked example against its cited clause.</p>",
         f"<ul><li>[H] {kit.source_link(PACKAGE + '/hydraulics.py')}: Darcy-Weisbach, Colebrook-White, Swamee-Jain, Hazen-Williams and Hardy Cross.</li>"
         f"<li>[N] {kit.source_link(PACKAGE + '/npsh.py')}: pump suction energy balance and total dynamic head.</li>"
         f"<li>[P] {kit.source_link(PACKAGE + '/pressure.py')}: ASME B31.3-2024 304.1.1, 304.1.2(a) eq. (3a), 304.1.2(b), 345.4.2 eq. (24) and 345.2.1(a), as the module cites them; public corroboration LANL VAR-2010-001 section 3.3 (B31.3-2008).</li>"
+        f"<li>[L] {kit.source_link(PACKAGE + '/line_sizing.py')}: continuity, Darcy-Weisbach, Swamee and Jain (1976) ASCE 102(5) 657-664, ASHRAE Fundamentals 2017 Ch. 22 Table 22 (water bounds), API RP 14E 1991 2.5(a) eq. (2.14), isothermal momentum per fluids 1.3.1, as the module cites them; B36.10M catalog dimensions from <code>materials.line_pipe</code>.</li>"
         f"<li>[C] {kit.source_link(PACKAGE + '/_basis.py')}: public citation register and scalar checks.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
-        "<li>[H1] to [H7]: hand calculations in section 5.</li></ul>",
+        "<li>[H1] to [H12]: hand calculations in section 5.</li></ul>",
     ]
 
 

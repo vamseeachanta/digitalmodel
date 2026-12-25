@@ -438,3 +438,39 @@ def test_ooip_lower_bound_needs_ooip_and_a_bool():
     for bad in (1, "yes", None, np.int32(1)):
         with pytest.raises(TypeError):
             compare_recovery([replace(JULIA, ooip_bbl=1e9, ooip_lower_bound=bad)])
+
+
+# --- Within-play analog: Thunder Horse, Miocene subsea (#893) ---
+
+# BSEE OGOR-A 1996-2025 (ogora<year>delimit), field code MC778: oil summed over
+# all rows, distinct API_WELL_NUMBER over all rows (the unit counted for Mars).
+# OOIP: BSEE 2024 Sands Atlas, 15 of 15 MC778 sands report OIP. Wet-tree subsea
+# wells to a semisubmersible, Upper Miocene turbidites (Oil & Gas Journal).
+THUNDER_HORSE = FieldRecord("Thunder Horse", SUB, "Miocene", 401_174_667, 39, UNIT,
+                            ooip_bbl=1_526_757_061)
+
+
+def test_thunder_horse_separates_miocene_architecture():
+    out = compare_recovery([MARS, THUNDER_HORSE])
+    per_well = {r.name: r.cum_per_well_bbl for r in out.rows}
+    # 401,174,667 / 39 = 10,286,529.9; Mars 8,065,477.8; ratio 0.784082
+    assert per_well["Thunder Horse"] == pytest.approx(10_286_529.9, abs=0.1)
+    assert out.architecture_effect_separable is True
+    assert out.within_play_dry_to_subsea_ratio == {"Miocene": pytest.approx(0.784082, abs=5e-7)}
+    # 401,174,667 / 1,526,757,061
+    assert out.rows[1].recovery_factor == pytest.approx(0.262763, abs=5e-7)
+    assert not any("confounded" in c for c in out.caveats)
+
+
+def test_play_with_one_architecture_stays_confounded():
+    out = compare_recovery([MARS, THUNDER_HORSE, JULIA, STONES])
+    assert out.within_play_dry_to_subsea_ratio == {"Miocene": pytest.approx(0.784082, abs=5e-7)}
+    confounded = [c for c in out.caveats if "confounded" in c]
+    assert len(confounded) == 1
+    assert "Lower Tertiary" in confounded[0] and "Miocene" not in confounded[0]
+
+
+def test_one_architecture_only_has_no_confounding_caveat():
+    out = compare_recovery([THUNDER_HORSE, JULIA, STONES])
+    assert out.architecture_effect_separable is False
+    assert not any("confounded" in c for c in out.caveats)

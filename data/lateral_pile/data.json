@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "database": "lateral_pile_py_methods",
+  "units": {"diameter": "m", "depth": "m", "resistance": "kN/m", "su": "kPa"},
+  "methods": [
+    {
+      "id": "matlock_1970_soft_clay",
+      "soil": "soft clay, submerged",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.py_curves.soft_clay_py",
+      "source_ids": ["api-rp-2a-wsd-2000", "openpile-notes", "matlock-1970"],
+      "locator": "API RP 2A-WSD (2000) 6.8.2 and 6.8.3; OpenPile matlock_1970 Ultimate resistance, Strain normalization, Transition zone",
+      "constants": {
+        "shallow_su_coefficient": 3,
+        "deep_su_coefficient": 9,
+        "y50_eps50_factor": 2.5,
+        "static_peak_y_over_y50": 8,
+        "transition_depth_coefficient": 6,
+        "cyclic_plateau_fraction": 0.72,
+        "cyclic_onset_y_over_y50": 3,
+        "cyclic_residual_y_over_y50": 15
+      },
+      "required_inputs": ["su_kpa", "effective_unit_weight_kn_m3", "eps50", "j"],
+      "gap": "J and eps50 have no defaults; the caller selects them from a site investigation"
+    },
+    {
+      "id": "api_sand",
+      "soil": "sand",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.lateral_soil_response.sand_resistance_n_per_m",
+      "source_ids": ["openpile-notes"],
+      "locator": "OpenPile api_sand Ultimate resistance, Factor A, p-y formulation",
+      "constants": {
+        "cyclic_factor_a": 0.9,
+        "static_factor_a_intercept": 3,
+        "static_factor_a_slope_per_z_over_d": 0.8,
+        "minimum_static_factor_a": 0.9
+      },
+      "required_inputs": ["effective_unit_weight_kn_m3", "c1", "c2", "c3", "subgrade_modulus_kn_m3"],
+      "gap": "C1, C2, C3 and subgrade modulus have no built-in figure fits; the caller supplies them per layer. Layered profiles use the integrated vertical effective stress (OpenPile 1.0.3 api_sand takes sigma'_v); layers must be contiguous from the mudline"
+    },
+    {
+      "id": "linear_winkler",
+      "soil": "linear elastic springs (benchmark only)",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.py_curves.solve_lateral_pile",
+      "source_ids": ["hetenyi-1946"],
+      "locator": "Hetényi (1946) section 9, equation 19a, printed page 24",
+      "constants": {},
+      "required_inputs": ["modulus_kn_m2"],
+      "gap": "verification case only; not a soil model"
+    },
+    {
+      "id": "reese_1975_stiff_clay",
+      "soil": "stiff clay below free water",
+      "status": "not_established",
+      "function": null,
+      "source_ids": ["reese-1975"],
+      "locator": "not read in this run",
+      "constants": {},
+      "required_inputs": [],
+      "gap": "not established: OTC 2312 coefficients (A, B, k) were not read from a public source in this run"
+    },
+    {
+      "id": "pisa_monopile",
+      "soil": "clay and sand, large-diameter monopiles",
+      "status": "not_established",
+      "function": null,
+      "source_ids": ["byrne-2020-pisa"],
+      "locator": "not read in this run",
+      "constants": {},
+      "required_inputs": [],
+      "gap": "not established: PISA four-component parameter calibrations were not read in this run; distributed moment, base shear and base moment springs are not in the solver"
+    }
+  ]
+}
