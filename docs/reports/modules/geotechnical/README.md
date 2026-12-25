@@ -17,7 +17,7 @@ message; `sand_state` evaluated Dr for a NaN Ic; `pile_drivability` read a
 boolean as 1 and raised OverflowError or TypeError for a huge integer or text)
 and eleven open findings.
 Revision G works `undrained_strength` and `sand_state`. Revision H works the
-drainage screen and `to_database_rows`. Revision I works `pile_drivability`
+drainage screen and `to_database_rows`. Revision `I` works `pile_drivability`
 (discretisation, free rod, impact momentum and energy ledger) and fixes F23
 (a boolean was read as 1) and F24 (OverflowError and TypeError instead of
 ValueError). The other geotechnical modules are not worked yet.
