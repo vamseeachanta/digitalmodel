@@ -1,0 +1,1 @@
+- Drilling riser module report revision N: `operability_fraction` refuses an empty scatter instead of reading 0.0 (F30); the operability atlas is rebuilt as 8311a131e044 with an identical grid (#7102).

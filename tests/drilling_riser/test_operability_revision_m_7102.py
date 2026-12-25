@@ -38,6 +38,9 @@ def test_f29_result_overflow_is_refused():
         op.watch_circle_radius_m(1e308, 1e308)
 
 
-def test_empty_scatter_still_reads_zero():
-    # F30 stays open: an empty scatter gives 0.0, as main pins it.
-    assert op.operability_fraction([], 3.0) == 0.0
+@pytest.mark.parametrize("scatter", [[], ()])
+def test_f30_empty_scatter_is_refused(scatter):
+    # F30 (revision N): no sea state is evidence for nothing, so the fraction is
+    # not established; 0.0 read as never operable.
+    with pytest.raises(ValueError, match="hs_scatter must hold at least one sea state"):
+        op.operability_fraction(scatter, 3.0)
