@@ -300,6 +300,55 @@ def verify_payload_inventory(payloads: dict, expected_sha256: dict,
             "engineering_qualification": "NOT_EVALUATED"}
 
 
+def _ids(mapping: Any, name: str) -> dict:
+    if type(mapping) is not dict or not mapping:
+        raise ValueError(f"{name} must be a nonempty object")
+    if any(type(key) is not str or not key.strip() for key in mapping):
+        raise ValueError(f"{name} IDs must be nonblank strings")
+    return mapping
+
+
+def verify_retained_package(retained: dict, source_sha256: dict,
+                            emitted: list | tuple) -> dict:
+    """Verify a replay package retains its pinned sources and resolves references.
+
+    Accepted domain: ``retained`` is a nonempty plain ``dict`` mapping nonblank
+    plain ``str`` IDs to plain ``bytes`` (the package contents, including the
+    derived case and any generated check receipt). ``source_sha256`` is a
+    nonempty plain ``dict`` of source ID to a lowercase SHA-256 hex pin,
+    supplied independently of the package. ``emitted`` is a ``list`` or
+    ``tuple`` of the plain ``str`` IDs the derived case refers to, extracted
+    by the caller; a repeated ID counts once. A pin whose bytes are absent
+    refuses as not retained, which is distinct from a digest mismatch: a pin
+    alone prevents substitution but keeps no evidence for reproduction.
+    Rerunning the case is not attempted, so reproducibility is NOT_EVALUATED.
+    """
+    retained = _ids(retained, "Retained package")
+    source_sha256 = _ids(source_sha256, "Source pins")
+    if type(emitted) not in (list, tuple):
+        raise ValueError("Emitted references must be a list or tuple")
+    if any(type(raw) is not bytes for raw in retained.values()):
+        raise ValueError("Retained payloads must be bytes")
+    # hashlib SHA-256 digest_size gives the width; hex uses two characters
+    # per byte. A representation length, not a design limit.
+    hex_width = hashlib.sha256().digest_size * 2
+    for identity, pin in source_sha256.items():
+        if type(pin) is not str or not re.fullmatch(f"[0-9a-f]{{{hex_width}}}", pin):
+            raise ValueError("Invalid source pin")
+        if identity not in retained:
+            raise ValueError(f"Pinned source not retained: {identity}")
+        if hashlib.sha256(retained[identity]).hexdigest() != pin:
+            raise ValueError(f"Retained source digest mismatch: {identity}")
+    for edge in emitted:
+        if type(edge) is not str or edge not in retained:
+            raise ValueError("Unresolved emitted reference")
+    return {"integrity": "VERIFIED", "retention": "VERIFIED",
+            "references": "VERIFIED", "source_count": len(source_sha256),
+            "reference_count": len(set(emitted)),
+            "reproducibility": "NOT_EVALUATED", "source_rights": "NOT_EVALUATED",
+            "engineering_qualification": "NOT_EVALUATED"}
+
+
 def _pid(value: Any, *, parent: bool = False) -> int:
     # PIDs are identifiers, not quantities: only plain int is admitted, so
     # bool, NumPy integers, floats, NaN, None, complex and text refuse.
