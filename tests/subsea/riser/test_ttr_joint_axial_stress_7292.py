@@ -59,11 +59,14 @@ def test_wall_tension_at_wellhead_is_the_free_body_of_the_joint():
     a = [_a_steel(BORE + 2.0 * (TJ + (WT - TJ) * s)) for s in (0.0, 0.5, 1.0)]
     joint_steel = RHO_S * G * LJ * (a[0] + 4 * a[1] + a[2]) / 6.0
     # axial resultant of external pressure on the taper: integral p_e dA_e
-    zs = np.linspace(0.0, LJ, 2001)
-    pe = RHO_W * G * (DEPTH - zs)
-    ae = math.pi / 4.0 * (BORE + 2.0 * (TJ + (WT - TJ) * zs / LJ)) ** 2
+    from scipy.integrate import quad
+
+    def dae_dz(z):  # d/dz of the outer area pi/4 OD(z)^2, OD linear in z
+        od = BORE + 2.0 * (TJ + (WT - TJ) * z / LJ)
+        return math.pi / 2.0 * od * 2.0 * (WT - TJ) / LJ
+
     # outer area shrinks upward, so pressure on the taper pushes the joint down
-    taper_push_down = -np.trapezoid(pe, ae)
+    taper_push_down = -quad(lambda z: RHO_W * G * (DEPTH - z) * dae_dz(z), 0.0, LJ)[0]
     pi0 = P_TOP + RHO_C * G * L
     pe0 = RHO_W * G * DEPTH
     # joint equilibrium: T_tw(0) = T_tw(top of joint) - steel weight - downward
@@ -71,7 +74,7 @@ def test_wall_tension_at_wellhead_is_the_free_body_of_the_joint():
     top = r.joint_true_wall_tension_n[-1]
     free_body = top - joint_steel - taper_push_down
     sparks = r.base_tension_n + pi0 * A_I - pe0 * math.pi / 4.0 * od0**2
-    assert free_body == pytest.approx(sparks, rel=1e-6)
+    assert free_body == pytest.approx(sparks, rel=1e-9)
     assert r.joint_true_wall_tension_n[0] == pytest.approx(sparks, rel=1e-9)
     assert r.joint_axial_stress_pa[0] == pytest.approx(sparks / _a_steel(od0), rel=1e-9)
 
