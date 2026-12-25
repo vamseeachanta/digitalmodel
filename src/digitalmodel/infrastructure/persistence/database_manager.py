@@ -10,10 +10,28 @@ from typing import Any, Dict, List, Optional, Union
 from urllib.parse import quote_plus
 
 from sqlalchemy import create_engine, exc
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import URL, Engine
 from sqlalchemy.pool import QueuePool
 
+from digitalmodel.common.validate import in_range
+
 logger = logging.getLogger(__name__)
+
+
+def _parse_port(value: Any) -> int:
+    """Return a TCP port: an integer, or a string of ASCII digits, in [1, 65535].
+
+    Strings come from the DB_PORT environment variable. Booleans, NaN, None,
+    non-integral floats and other text are refused.
+    """
+    if isinstance(value, str):
+        if not (value.isascii() and value.isdigit()):
+            raise ValueError(f"port must be a whole number, got {value!r}")
+        value = int(value)
+    number = in_range("port", value, 1, 65535)
+    if not number.is_integer():
+        raise ValueError(f"port must be a whole number, got {value!r}")
+    return int(number)
 
 
 class DatabaseManager:
@@ -176,17 +194,36 @@ class DatabaseManager:
             raise ValueError(f"Unsupported database type: {self.db_type}")
 
     def _build_postgresql_string(self, config: Dict[str, Any]) -> str:
-        """Build PostgreSQL connection string"""
+        """Build a PostgreSQL connection string.
+
+        ``user``, ``password``, ``host`` and ``database`` must be ``str``
+        (TypeError otherwise); ``port`` is checked by ``_parse_port``.
+        A ``connection_string`` entry is returned unchanged.
+        """
         if 'connection_string' in config:
             return config['connection_string']
 
-        user = config.get('user', 'postgres')
-        password = config.get('password', '')
-        host = config.get('host', 'localhost')
-        port = config.get('port', 5432)
-        database = config.get('database', 'postgres')
+        # SECURITY (#7137): build via URL.create so a ':', '@', '/' or '#' in
+        # the user or password is percent-encoded instead of corrupting the
+        # URL. render_as_string(hide_password=False) because str(URL) masks
+        # the password as '***'.
+        text = {}
+        for key, default in (('user', 'postgres'), ('password', ''),
+                             ('host', 'localhost'), ('database', 'postgres')):
+            value = config.get(key, default)
+            if not isinstance(value, str):
+                raise TypeError(f"PostgreSQL {key} must be a string, got {value!r}")
+            text[key] = value
 
-        return f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{database}"
+        url = URL.create(
+            drivername='postgresql+psycopg2',
+            username=text['user'],
+            password=text['password'],
+            host=text['host'],
+            port=_parse_port(config.get('port', 5432)),
+            database=text['database'],
+        )
+        return url.render_as_string(hide_password=False)
 
     def _build_mssql_string(self, config: Dict[str, Any]) -> str:
         """Build MSSQL connection string"""
@@ -544,6 +581,9 @@ class DatabaseManager:
             'schema': db_properties.get('schema'),
             'highAvailability': db_properties.get('highAvailability', True)
         }
+        # A key missing from db_properties takes the builder default instead
+        # of a None that the builders refuse.
+        config = {key: value for key, value in config.items() if value is not None}
 
         connection_string = db_properties.get('connection_string')
 
