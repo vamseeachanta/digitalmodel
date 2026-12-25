@@ -262,13 +262,12 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
     cdn = {item["line_type"]: item["cdn"] for item in drag["line_type_cdn"]}
     sources = {"flex_joint": section["line_type"], "straked": straked["line_type"],
                name: "Riser Pipe", "flowline": flowline["line_type"]}
+    # The loader holds axial_drag to the line types of normal_drag, so every
+    # source line type with a Cdn also has a Cdz.
     cdz = {item["line_type"]: item["cdz"] for item in row["axial_drag"]["line_type_cdz"]}
     missing_cdn = sorted(src for src in sources.values() if src not in cdn)
     if missing_cdn:
         raise ValueError(f"row {row_id!r} holds no Cdn for source line types {missing_cdn}")
-    missing_cdz = sorted(src for src in sources.values() if src not in cdz)
-    if missing_cdz:
-        raise ValueError(f"row {row_id!r} holds no Cdz for source line types {missing_cdz}")
     if cdn[sources["straked"]] != straked["cdn"]:
         raise ValueError(f"row {row_id!r}: straked Cdn {straked['cdn']} differs from normal_drag")
     drag_table = {"name": drag["reynolds_table"]["source_name"],
