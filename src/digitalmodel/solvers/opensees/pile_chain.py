@@ -32,10 +32,14 @@ BALANCE_RTOL = 1e-6
 
 
 def is_opensees_available() -> bool:
-    """Return True when openseespy is importable."""
+    """Return True when openseespy is importable.
+
+    openseespy raises RuntimeError, not ImportError, when its native library
+    cannot load (for example libblas.so.3 missing), so both count as absent.
+    """
     try:
         import openseespy.opensees  # noqa: F401
-    except ImportError:
+    except (ImportError, RuntimeError):
         return False
     return True
 
