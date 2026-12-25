@@ -505,5 +505,9 @@ def load_mooring_chain(
 def load_scr_configurations(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
-    """Load steel catenary riser configuration rows from a catalogue directory (#7289)."""
+    """Load steel catenary riser configuration rows from a catalogue directory (#7289).
+
+    A ``tapered_stress_joint`` row carries ``stress_joint``, its End A section
+    and OD profile; ``_check_stress_joint`` gives the checks applied.
+    """
     return load_database("scr_configurations", directory, allow_synthetic=allow_synthetic)
