@@ -6,8 +6,8 @@ z = 0, x along the stiffeners, flat-bar stiffener webs hanging to z = -web_h
 at y = bay_spacing, 2*bay_spacing, ... Node order is corners counter-clockwise
 then mid-sides 1-2, 2-3, 3-4, 4-1, taken as the CalculiX S8R and SHELL281
 (I..P) order; assumed, not re-checked against either manual here. The footprint load is a uniform downward pressure
-load_n / (loaded area) on the elements whose centroids lie inside the
-footprint, written as consistent nodal forces p * integral(N_i dA) (corner
+load_n / (loaded area) on the elements whose grid-cell centres (before the
+pedestal map) lie inside the footprint, written as consistent nodal forces p * integral(N_i dA) (corner
 -1/12, mid-side +1/3 of the element load on a parallelogram; 3 x 3 Gauss
 points on elements moved by the pedestal map), so the nodal total equals
 load_n and the resultant sits at the centroid of the loaded elements.
@@ -35,7 +35,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from dataclasses import dataclass, field
-from numbers import Integral, Real
+from numbers import Integral
 from pathlib import Path
 
 import numpy as np
@@ -48,12 +48,19 @@ _APDL_DOF = {1: "UX", 2: "UY", 3: "UZ", 4: "ROTX", 5: "ROTY", 6: "ROTZ"}
 
 
 def _real(name, value, positive=True):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a real number")
-    value = float(value)
-    if not math.isfinite(value) or (positive and value <= 0):
-        raise ValueError(f"{name} must be finite{' and positive' if positive else ''}")
-    return value
+    """Return ``value`` as a finite float, greater than zero when ``positive``.
+
+    Accepted: a Python or NumPy integer or float (or a 0-d numeric array).
+    Refused with ValueError: bool, np.bool_, np.timedelta64 (a NumPy integer
+    that would be read as a tick count), np.datetime64, complex, text, None,
+    NaN, infinity, an integer too large for a float, and zero or a negative
+    value when ``positive``.
+    """
+    check = validate.positive if positive else validate.finite
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a real number") from exc
 
 
 def _count(name, value):

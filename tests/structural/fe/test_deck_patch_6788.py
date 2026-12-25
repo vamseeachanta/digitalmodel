@@ -391,3 +391,37 @@ def test_y_support_sets_hold_girder_web_ends():
 def test_refuses_girder_planes_that_collapse_nodes(kw):
     with pytest.raises(ValueError, match="coincide"):
         build_mesh(_patch(girder_h=400.0, girder_t=12.0, **kw), per_bay=2)
+
+
+# Round 3 read: np.timedelta64 is a NumPy integer and passed numbers.Real, so
+# load_n and footprint read a ns or unit-less value as a tick count.
+_FP = (250, 750, 250, 750)
+
+
+@pytest.mark.parametrize("kw", [
+    dict(load_n=np.timedelta64(100000, "ns")),
+    dict(load_n=np.timedelta64(100000)),
+    dict(load_n=np.timedelta64(100000, "s")),
+    dict(load_n=np.timedelta64("NaT")),
+    dict(load_n=np.datetime64(100000, "ns")),
+    dict(load_n=np.array(np.timedelta64(100000, "ns"))),
+    dict(load_n=complex(1e5, 0)),
+    dict(load_n=np.ma.masked),
+    dict(load_n=10**400),
+    dict(footprint=np.array(_FP, dtype="m8[ns]")),
+    dict(footprint=tuple(np.timedelta64(v) for v in _FP)),
+    dict(footprint=(250.0, 750.0, 250.0, np.timedelta64(750, "ns"))),
+    dict(footprint=(250.0, 750.0, 250.0, math.nan)),
+    dict(footprint=(250.0, 750.0, 250.0, None)),
+    dict(footprint=(250.0, 750.0, np.bool_(False), 750.0)),
+])
+def test_refuses_time_and_odd_load_and_footprint(kw):
+    with pytest.raises(ValueError):
+        _patch(**kw)
+
+
+def test_load_and_footprint_accept_numpy_integers():
+    patch = _patch(load_n=np.int32(100000), footprint=np.array(_FP, dtype=np.int32))
+    assert patch.load_n == 100000.0 and patch.footprint == (250.0, 750.0, 250.0, 750.0)
+    fz = math.fsum(build_mesh(patch, per_bay=2).nodal_fz.values())
+    assert math.isclose(fz, -100000.0)
