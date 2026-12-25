@@ -72,7 +72,7 @@ with public dependencies in one command (Python 3.11 and uv required):
 uv run --no-project --python 3.11 --with 'wkhtmltopdf==0.2' --with . python examples/cathodic_protection/run_edition_study.py
 ```
 
-The `wkhtmltopdf==0.2` pin lets the assetutilities dependency resolve. PyPI yanked that release, and 0.1, for "Known security vulnerability"; see the [root README](../../../README.md#reproduce-the-cathodic-protection-edition-study) (#6156).
+The `wkhtmltopdf==0.2` pin lets the assetutilities dependency resolve: with uv 0.13.10 and an empty cache the command ran and passed its checks, and without the pin uv found no solution (25 Dec 2026). PyPI yanked that release, and 0.1, for "Known security vulnerability"; see the [root README](../../../README.md#reproduce-the-cathodic-protection-edition-study) (#6156).
 
 After installation in an activated environment, the runner can also be invoked
 with `python examples/cathodic_protection/run_edition_study.py`. It imports only
