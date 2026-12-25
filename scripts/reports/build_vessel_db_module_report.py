@@ -250,7 +250,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F3, fixed.</b> An infinite beam or length gave an infinite radius and inertia; NaN was dropped without notice. Both now raise ValueError. Zero and negative values still count as not available, as the existing tests pin [S, T].</li>
 <li><b>F4, open.</b> The coefficients 0.35 B, 0.25 L and 0.26 L and their quoted ranges cite "DNV-RP-H103 / Lloyd's guidance" with no edition, clause or table. The source is not established; a locator is needed before the defaults can be called sourced.</li>
 <li><b>F5, open.</b> When VCG is absent the body block carries z = 0.0 (keel datum) as a number. The gap is in <code>gaps</code> and the provenance, and <code>vessel_deck_builder</code> adds a note, but the block itself does not refuse [S].</li>
-<li><b>F6, open.</b> Radii are rounded to 3 decimals before I = m k². The relative error in I is at most 2 × 0.0005 / k, below 1e-4 for k ≥ 10 m [H].</li>
+<li><b>F6, open.</b> Radii are rounded to 3 decimals before I = m k². The relative error in I is at most 2 × 0.0005 / k, at most 1e-4 for k ≥ 10 m [H].</li>
 <li><b>F7, open.</b> The block assumes OrcaWave mass in te and inertia in te·m² about the centre of mass. These units against the current OrcaWave documentation are not established here; no licensed run was made.</li>
 <li>NOT_EVALUATED: products of inertia, radii for semisubmersible and spar forms, added mass, free-surface and liquid-cargo effects, loading conditions other than the record's displacement, and accuracy against measured radii.</li>
 </ul>
