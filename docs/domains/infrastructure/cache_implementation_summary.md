@@ -71,7 +71,7 @@ In-memory fallback backend:
 Main API:
 - Automatic Redis connection
 - Graceful fallback to memory
-- Pickle serialization
+- JSON serialization on Redis (no pickle)
 - Statistics tracking
 - Cache warming
 
@@ -192,13 +192,13 @@ Based on test execution:
 
 ## Design Decisions
 
-### 1. **Pickle Serialization (Not JSON)**
-**Decision:** Use pickle for performance
+### 1. **JSON Serialization (Not Pickle)**
+**Decision:** Store Redis values as strict JSON (PR #6929)
 **Rationale:**
-- Handles complex objects (numpy, nested dicts)
-- 3-5x faster than JSON
-- Binary format, smaller size
-- Internal use only (trusted data)
+- `pickle.loads` on bytes from a shared Redis server can run arbitrary code
+- Values that do not round-trip through JSON (NumPy types, tuples, NaN,
+  datetimes) are not cached on Redis; `set` deletes the key's earlier entry
+  so a later `get` is a miss, not a stale value
 
 ### 2. **Synchronous Cache Warming**
 **Decision:** Blocking warm() method

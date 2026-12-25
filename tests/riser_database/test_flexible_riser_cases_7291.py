@@ -1,0 +1,213 @@
+"""Flexible riser configuration catalogue, neutral cases and OrcaFlex bridge (#7291).
+
+Rows come from the converted public OrcaFlex examples A01 held in
+docs/domains/orcaflex/examples/modular/A01/, and the lazy-S row from
+docs/domains/orcaflex/examples/modular/A02/A02 Lazy S simple/includes/:
+07_lines.yml (line '10" riser N'), 05_line_types.yml ('10"'), 08_buoys.yml
+(6D buoy 'Arch'), 10_constraints.yml ('10" riser N clamp'), 03_environment.yml.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+import yaml
+
+from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
+from digitalmodel.riser_database.flexible_riser_cases import (
+    DATABASE_DIR,
+    expand_cases,
+    extract_row,
+    load_flexible_rows,
+    to_modular_spec,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+WAVES = [{"name": "source", "height_m": 6.0, "period_s": 7.0},
+         {"name": "h4", "height_m": 4.0, "period_s": 6.0},
+         {"name": "h8", "height_m": 8.0, "period_s": 9.0}]
+
+
+@pytest.fixture(scope="module")
+def rows():
+    # The untethered A01 rows; the A02 lazy-S row is tested below and the A01
+    # pliant-wave row in test_flexible_riser_pliant_wave_7291.py.
+    return [row for row in load_flexible_rows(DATABASE_DIR)
+            if row["citation"]["catalogue_number"] == "A01"
+            and row["configuration"] != "pliant_wave"]
+
+
+def test_three_cited_configurations(rows):
+    assert [row["configuration"] for row in rows] == ["catenary", "lazy_wave", "steep_wave"]
+    assert {row["citation"]["catalogue_number"] for row in rows} == {"A01"}
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_row_equals_its_example_extraction(rows, index):
+    row = rows[index]
+    expected = extract_row(ROOT / row["source_dir"], row["line_name"])
+    for key, value in expected.items():
+        got = row[key]
+        if key == "seabed":
+            got = {name: got[name] for name in value}
+        assert _same(got, value), key
+
+
+def _same(a, b):
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    if isinstance(a, float) or isinstance(b, float):
+        return a == pytest.approx(b, rel=1e-12)
+    return a == b
+
+
+def test_spot_values_and_criteria(rows):
+    flexible = rows[0]["line_types"]['10" flexible variable Cd']
+    # A01 Catenary riser, 05_line_types.yml: 0.1842262 te/m, EI 124.86942768 kN.m2,
+    # EA 711.2e3 kN, MBR 3.675 m, allowable tension 5000 kN, OD 0.3556 m.
+    assert flexible["mass_per_length_kg_m"] == pytest.approx(184.2262)
+    assert flexible["bending_stiffness_nm2"] == pytest.approx(124869.42768)
+    assert flexible["axial_stiffness_n"] == pytest.approx(711.2e6)
+    assert flexible["minimum_bend_radius_m"] == 3.675
+    assert flexible["allowable_tension_n"] == pytest.approx(5.0e6)
+    assert rows[0]["water_depth_m"] == 100.0
+    assert sum(s["length_m"] for s in rows[0]["sections"]) == 130.0
+    # Lazy wave: 50 m buoyed section between 80 m and 130 m from End A.
+    arcs = [s["length_m"] for s in rows[1]["sections"]]
+    assert rows[1]["sections"][2]["line_type"] == '10"+Floats'
+    assert sum(arcs[:2]) == 80.0 and arcs[2] == 50.0
+    # Steep wave: End B on the base, 4.5 m above the seabed, pointing up (180 deg).
+    assert rows[2]["end_b"]["position_m"][2] == 4.5
+    assert rows[2]["end_b"]["declination_deg"] == 180.0
+
+
+def test_worked_matrix_3_configurations_3_waves_3_offsets(rows):
+    cases = expand_cases(rows, waves=WAVES, vessel_offsets_m=[-5.0, 0.0, 5.0])
+    assert len(cases) == 27
+    assert len({c["case_id"] for c in cases}) == 27
+    mean = next(c for c in cases if c["case_id"] == "orcina-a01-lazy-wave_source_x0")
+    assert mean["environment"]["wave_source"].startswith("cited")
+    assert mean["geometry"]["end_a"]["host_position_m"] == [-35.0, 0.0, 0.0]
+    far = next(c for c in cases if c["case_id"] == "orcina-a01-lazy-wave_h8_x5")
+    assert far["geometry"]["end_a"]["host_position_m"][0] == -30.0
+    assert far["environment"]["wave_source"] == "parametric input, not site data"
+    assert far["criteria"]['10" flexible']["minimum_bend_radius_m"] == 3.675
+    assert mean["soil"]["soil_type"].startswith("not established")
+    # The source rows are not mutated by an offset.
+    assert rows[1]["end_a"]["host_position_m"] == [-35.0, 0.0, 0.0]
+
+
+def test_modular_specs_validate_and_build(rows, tmp_path):
+    from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
+    from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
+
+    for case in expand_cases(rows, waves=WAVES[:1], vessel_offsets_m=[0.0]):
+        spec = ProjectInputSpec.model_validate(to_modular_spec(case))
+        line = spec.riser.lines[0]
+        assert line.get_total_length() == pytest.approx(case["geometry"]["total_length_m"])
+        out = tmp_path / case["case_id"]
+        ModularModelGenerator.from_spec(spec).generate(out)
+        lines = yaml.safe_load((out / "includes" / "07_riser_lines.yml").read_text())
+        assert lines
+    floats = next(lt for lt in spec.riser.line_types if lt.description == '10"+Floats')
+    # Drag on the 0.3556 m drag diameter is kept: Cd x 0.3556 / OD.
+    assert floats.drag_coefficient == pytest.approx(2.0698312710911 * 0.3556 / 0.807385172021384)
+    assert floats.min_bend_radius == 3.675
+
+
+def test_bad_inputs_are_refused(rows):
+    with pytest.raises(ValueError):
+        expand_cases(rows, waves=WAVES, vessel_offsets_m=[])
+    with pytest.raises(ValueError):
+        expand_cases(rows, waves=[{"name": "x", "height_m": -1.0, "period_s": 5.0}],
+                     vessel_offsets_m=[0.0])
+    with pytest.raises(ValueError):
+        expand_cases(rows, waves=WAVES, vessel_offsets_m=[float("inf")])
+
+
+def _copy(tmp_path):
+    target = tmp_path / "flexible_riser_configurations"
+    shutil.copytree(DATABASE_DIR, target)
+    return target
+
+
+def test_undefined_section_line_type_is_refused(tmp_path):
+    target = _copy(tmp_path)
+    data = json.loads((target / "data.json").read_text())
+    data["records"][0]["sections"][0]["line_type"] = "missing"
+    (target / "data.json").write_text(json.dumps(data))
+    with pytest.raises(CatalogueValidationError):
+        load_flexible_rows(target)
+
+
+def test_unreferenced_citation_is_refused(tmp_path):
+    target = _copy(tmp_path)
+    data = json.loads((target / "data.json").read_text())
+    data["records"] = [row for row in data["records"]
+                       if row["citation_id"] != "orcina-a01-steep-wave-riser"]
+    (target / "data.json").write_text(json.dumps(data))
+    with pytest.raises(CatalogueValidationError):
+        load_flexible_rows(target)
+
+
+# A02 Lazy S simple: lazy-S row with its mid-water arch.
+LAZY_S_WAVES = [{"name": "source", "height_m": 7.0, "period_s": 12.0}]
+@pytest.fixture(scope="module")
+def lazy_s():
+    rows = [row for row in load_flexible_rows(DATABASE_DIR) if row["configuration"] == "lazy_s"]
+    assert len(rows) == 1
+    return rows[0]
+
+
+def test_lazy_s_row_equals_its_example_extraction(lazy_s):
+    expected = extract_row(ROOT / lazy_s["source_dir"], lazy_s["line_name"])
+    for key, value in expected.items():
+        got = lazy_s[key]
+        if key == "seabed":
+            got = {name: got[name] for name in value}
+        assert got == value, key
+
+
+def test_lazy_s_spot_values(lazy_s):
+    assert lazy_s["citation"]["catalogue_number"] == "A02"
+    assert lazy_s["water_depth_m"] == 100.0
+    # Sections 123 + 12 + 1 + 5 + 70 + 20 + 30 m.
+    assert sum(s["length_m"] for s in lazy_s["sections"]) == 261.0
+    assert lazy_s["end_b"]["position_m"] == [-203.5, 3.0, 0.1778]
+    assert lazy_s["contents"]["density_kg_m3"] == pytest.approx(429.0)
+    riser = lazy_s["line_types"]['10"']
+    assert riser["mass_per_length_kg_m"] == pytest.approx(184.2262)
+    # The example states no minimum bend radius or allowable tension.
+    assert riser["minimum_bend_radius_m"] is None
+    assert riser["allowable_tension_n"] is None
+    arch = lazy_s["mid_water_arch"]
+    assert arch["buoy"] == "Arch"
+    assert arch["buoy_mass_kg"] == pytest.approx(102300.0)
+    assert arch["buoy_volume_m3"] == 183.2
+    assert arch["buoy_initial_position_m"] == [-102.0, 0.0, -44.0]
+    assert arch["clamp"] == '10" riser N clamp'
+    assert arch["clamp_position_on_buoy_m"] == [0.0, -3.0, 0.19]
+    assert arch["clamp_arclengths_m"] == [135.0, 136.0]
+    assert lazy_s["source_environment"]["wave"] == {
+        "type": "dean_stream", "height_m": 7.0, "period_s": 12.0, "direction_deg": 315.0}
+
+
+def test_lazy_s_cases_carry_the_arch_and_name_the_missing_criteria(lazy_s):
+    cases = expand_cases([lazy_s], waves=LAZY_S_WAVES, vessel_offsets_m=[-5.0, 0.0, 5.0])
+    assert len(cases) == 3
+    case = cases[1]
+    assert case["geometry"]["mid_water_arch"]["clamp_arclengths_m"] == [135.0, 136.0]
+    criteria = case["criteria"]['10"']
+    assert criteria["minimum_bend_radius_m"].startswith("not established")
+    assert criteria["allowable_tension_n"].startswith("not established")
+
+
+def test_bridge_refuses_a_mid_water_arch_it_cannot_build(lazy_s):
+    case = expand_cases([lazy_s], waves=LAZY_S_WAVES, vessel_offsets_m=[0.0])[0]
+    with pytest.raises(ValueError, match="mid-water arch"):
+        to_modular_spec(case)

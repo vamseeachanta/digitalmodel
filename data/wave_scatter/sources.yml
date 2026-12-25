@@ -1,0 +1,27 @@
+# Row citation contract: schema.json#/$defs/citation defines every required field.
+# Counts are computed, not transcribed: `python -m digitalmodel.data_systems.wave_scatter`
+# rebuilds data.json from the hourly file held in the repository,
+# src/digitalmodel/wind_energy/data/ndbc_44008_2023_hourly.csv.gz (processing in
+# that folder's SOURCES.md: missing-value codes removed, wave values from the :10
+# record of each hour). tests/data_systems/test_wave_scatter_7313.py rebuilds the
+# row and checks it equals data.json.
+# Station position and depth: SOURCES.md of the same folder (40.50 N 69.25 W, 73 m).
+# Tp is NDBC DPD, dominant wave period: https://www.ndbc.noaa.gov/faq/measdes.shtml
+# Bin widths (0.5 m Hs, 1 s Tp) are a counting choice of this catalogue.
+# Not established (#7313): multi-year (long-term) scatter, wave direction
+# distributions, other buoys; NDBC was not reachable from the run that built this
+# slice.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  ndbc-44008-stdmet-2023:
+    title: "Station 44008 (Nantucket, 3 m discus buoy) historical standard meteorological data, 2023"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/44008h2023.txt.gz"
+    catalogue_number: "44008h2023"
+    revision: "Annual historical file, as fetched 17 Dec 2026"
+    date: "2026-12-17"
+    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s); hourly extract in src/digitalmodel/wind_energy/data/ndbc_44008_2023_hourly.csv.gz"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."

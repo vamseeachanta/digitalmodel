@@ -1,0 +1,22 @@
+[
+  {
+    "change": "Initial module report for the tension core of drilling_riser (stackup and assembly): code review, hand-calculated slip-ring and minimum top tension with one tensioner lost, rig capability check and a mud-weight sweep. check_rig_capability counted a negative failure count as extra surviving units (7 of 6 installed) and read PASS; it now refuses a negative, fractional or non-finite count and a negative or non-finite demand. tensioner_system_factor truncated 1.5 failed units to 1; it now refuses a count with a fraction.",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "Adds heave_response and motion_clearance: hand-calculated waterplane stiffness, heave period with risers, wave heave, stroke budget and stop margin, buoyancy stretch, riser travel at the tensioner on both neutral bases and a deck-clearance sweep over downward heave. deck_clearance_with_heave raised OverflowError, not ValueError, for an integer deck elevation or heave too large for a float; it now refuses it with ValueError like every other invalid input.",
+    "date": "2026-12-25",
+    "revision": "B"
+  },
+  {
+    "change": "Adds section: hand-calculated area, second and polar moments, shear modulus and the EA, EI and GJ stiffnesses of a tubular section, and the imperial input layer. Finite diameters or moduli whose powers or products exceed the float range raised OverflowError or returned an infinite stiffness; section now refuses them with ValueError.",
+    "date": "2026-12-25",
+    "revision": "C"
+  },
+  {
+    "change": "Adds riser_properties: joint section properties, totals and mass per metre, the equivalent buoyancy diameter, the static tension balance (with net uplift), the soil pressure normalization and the imperial joint layer, each worked by hand. Finite inputs whose products or quotients exceed the float range returned inf from four functions; they now refuse them with ValueError (F9).",
+    "date": "2026-12-25",
+    "revision": "D"
+  }
+]
