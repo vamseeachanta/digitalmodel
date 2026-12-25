@@ -1,0 +1,1 @@
+- bha_database: module report with worked example, builder and rebuild test (#7869).
