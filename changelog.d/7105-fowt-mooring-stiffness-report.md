@@ -1,1 +1,1 @@
-- Floating-wind module report: revision R covers the `fowt_static_checks` mooring stiffness about the equilibrium (#7105).
+- Floating-wind module report: revision R checks the full 6x6 `fowt_static_checks` mooring stiffness of the three-line spread against a closed-form linearisation; `mooring_stiffness` takes an integer `q0` as floats and refuses a boolean, misshapen or non-finite one (#7105).
