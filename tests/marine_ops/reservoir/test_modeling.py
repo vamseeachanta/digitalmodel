@@ -1555,7 +1555,8 @@ class TestBuildupRefusesNumpyTimes:
         lambda dt: np.datetime64("2026-12-24") + np.timedelta64(int(round(dt * 3600)), "s"),
         lambda dt: np.array(np.timedelta64(int(round(dt * 3600)), "s")),
         lambda dt: np.bool_(True),
-    ], ids=["td64_s", "td64_m", "td64_h", "dt64", "td64_0d", "bool_"])
+        lambda dt: True,
+    ], ids=["td64_s", "td64_m", "td64_h", "dt64", "td64_0d", "bool_", "bool"])
     def test_numpy_time_shut_in_raises(self, make_dt):
         with pytest.raises(TypeError, match="shut-in time"):
             self._buildup(make_dt).analyze_buildup_test()

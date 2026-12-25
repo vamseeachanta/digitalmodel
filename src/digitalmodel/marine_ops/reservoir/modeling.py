@@ -413,8 +413,9 @@ class WellTestAnalysis:
     
     @staticmethod
     def _refuse_numpy_non_real(name: str, value: object) -> None:
-        """Raise TypeError for a NumPy scalar or 0-d array that is not int or float."""
-        if isinstance(value, (np.generic, np.ndarray)) and np.asarray(value).dtype.kind not in "iuf":
+        """Raise TypeError for a bool, or a NumPy value that is not int or float."""
+        if isinstance(value, bool) or (isinstance(value, (np.generic, np.ndarray))
+                                       and np.asarray(value).dtype.kind not in "iuf"):
             raise TypeError(f"{name} must be a real number in hours or psi, "
                             f"got {value!r}; convert a timedelta64 with "
                             "/ np.timedelta64(1, 'h')")
