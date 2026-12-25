@@ -3,6 +3,7 @@
 from copy import deepcopy
 from datetime import date, timedelta
 import json
+import re
 from pathlib import Path
 import socket
 
@@ -247,3 +248,56 @@ def test_manifest_command_tracks_retained_source_date(tmp_path):
             for source in entry["sources"]} == {source_date}
     regenerate_fixture_database(ROOT, output, manifest, RETRIEVED_ON.isoformat())
     assert manifest.read_bytes() == original_manifest
+
+
+BY_FIELD = re.compile(r"\(modified [^)]*\bby\b")
+
+
+def _statements(value):
+    if isinstance(value, dict):
+        if isinstance(value.get("statement"), str):
+            yield value["statement"]
+        for item in value.values():
+            yield from _statements(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _statements(item)
+
+
+def test_native_header_user_field_is_redacted(tmp_path):
+    """Issue 7150 (C5): no promotion output may carry a native header 'by <name>' field."""
+    from digitalmodel.hydrodynamics.hull_library.rao_fixture_population import (
+        _read_source, regenerate_fixture_database,
+    )
+    wb = openpyxl.Workbook()
+    wb.active.title = "Summary"
+    wb["Summary"]["A2"] = "OrcaFlex 11.6c: run.owr (modified 7:45 PM on 9/24/2026 by J. Doe 11.6c)"
+    source = _read_source(wb, "orcawave")
+    assert not list(filter(BY_FIELD.search, _statements(source)))
+    assert source["description"]["statement"] == "OrcaFlex 11.6c: run.owr (modified 7:45 PM on 9/24/2026)"
+    assert source["description"]["redacted"] == ["by"]
+    assert source["solver"]["statement"] == "OrcaFlex"
+    assert source["version"]["statement"] == "11.6c"
+    assert source["model_or_run"]["statement"] == "run.owr"
+    assert source["date"]["statement"] == "9/24/2026"
+    output = tmp_path / "rao_database.parquet"
+    manifest = tmp_path / "rao_database.manifest.json"
+    db = regenerate_fixture_database(ROOT, output, manifest, RETRIEVED_ON.isoformat())
+    promoted = [json.loads(manifest.read_text(encoding="utf-8"))]
+    promoted += [entry.metadata for entry in db.query({})]
+    assert not list(filter(BY_FIELD.search, _statements(promoted)))
+    committed = json.loads((ROOT / "data/rao_database.manifest.json").read_text(encoding="utf-8"))
+    assert not list(filter(BY_FIELD.search, _statements(committed)))
+
+
+@pytest.mark.parametrize("value", [None, 7, "OrcaFlex header without modified clause"])
+def test_unusual_header_cells_are_kept_without_redaction(value):
+    from digitalmodel.hydrodynamics.hull_library.rao_fixture_population import (
+        MISSING, _read_source,
+    )
+    wb = openpyxl.Workbook()
+    wb.active.title = "Summary"
+    wb["Summary"]["A2"] = value
+    source = _read_source(wb, "orcawave")
+    assert source["solver"] == MISSING
+    assert "redacted" not in source["description"]

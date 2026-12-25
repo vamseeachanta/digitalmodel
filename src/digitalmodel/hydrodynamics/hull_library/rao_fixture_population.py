@@ -33,6 +33,11 @@ BOX_PAIR = {"test01_unit_box", "L00_test01"}
 EXPECTED_IDS = set(FIXTURE_STEMS) - {"L00_test01"}
 MISSING = "not stated in source"
 DOFS = ("surge", "sway", "heave", "roll", "pitch", "yaw")
+# Native OrcaWave/OrcaFlex header: "<solver> <version>: <file> (modified <time> on
+# <date> by <user> <version>)". The "by" field can name a person (issue 7150, C5).
+NATIVE_HEADER = re.compile(r"(\S+) ([^:]+): (.+) \(modified (.+?) by .+\)")
+REDACTION_REASON = ("Native header 'by' field dropped before public fixture promotion: "
+                    "it can carry a user name")
 METADATA_FIELDS = ("units", "conventions", "source", "loading_condition")
 # Retain the original declared storage basis for identity, not as source evidence.
 BASIS = {
@@ -112,9 +117,12 @@ def _read_source(wb, fmt):
                 result[key] = _statement(sheet, list(row[:2]), row[1].value)
         return result
     cell = sheet["A2"]
+    match = NATIVE_HEADER.fullmatch(cell.value) if isinstance(cell.value, str) else None
     result["description"] = _statement(sheet, [cell])
-    match = re.fullmatch(r"(\S+) ([^:]+): (.+) \(modified (.+) by .+\)", str(cell.value))
     if match:
+        result["description"].update(
+            statement=f"{match[1]} {match[2]}: {match[3]} (modified {match[4]})",
+            redacted=["by"], redaction_reason=REDACTION_REASON)
         for key, text in zip(("solver", "version", "model_or_run"), match.groups()[:3]):
             result[key] = _statement(sheet, [cell], text)
         date_text = re.search(r"\d{1,2}/\d{1,2}/\d{4}", match[4])
