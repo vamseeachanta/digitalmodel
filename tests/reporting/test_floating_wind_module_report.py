@@ -607,3 +607,48 @@ def test_report_records_revision_o():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F34, fixed (revision O).</b>", "Table 5j.", "[H22]", "<td>O</td>"):
         assert marker in text
+
+
+def assert_revision_p(data):
+    """H23: horizontal stiffness of the three-line spread from the closed-form partials.
+
+    The module differentiates by central differences (step 0.01 m), so stiffnesses
+    are compared within 1e-6 relative; they are stored rounded to 0.01 N/m.
+    """
+    sp = data["spread"]
+    r = 0.5
+    root = math.sqrt(1.0 + r * r)
+    w, length, ea, v = 1000.0, 800.0, 5.0e8, 5.0e5
+    dx_dh = math.asinh(r) / w - r / (w * root) + length / ea
+    dx_dv = -1.0 / w + 1.0 / (w * root)
+    dz_dh = (root - 1.0 - r * r / root) / w
+    dz_dv = r / (w * root) + v / (ea * w)
+    k_t = dz_dv / (dx_dh * dz_dv - dx_dv * dz_dh)
+    k_hand = 1.5 * (k_t + 1.0e6 / sp["span_m"])
+    assert sp["span_m"] == pytest.approx(300.0 + 1000.0 * math.asinh(0.5) + 1.6, abs=1e-9)
+    assert sp["k11_n_per_m"] == pytest.approx(k_hand, rel=1e-6)
+    assert sp["k22_n_per_m"] == pytest.approx(k_hand, rel=1e-6)
+    assert abs(sp["k12_n_per_m"]) <= 0.01
+    for key in ("f35_zero_step", "f35_boolean_angle"):
+        assert sp[key].startswith("ValueError:"), key
+
+
+def test_committed_revision_p_matches_hand_values():
+    assert_revision_p(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_p():
+    assert_revision_p(builder().calculate())
+
+
+def test_wrong_revision_p_value_fails_oracle():
+    data = builder().calculate()
+    data["spread"]["k11_n_per_m"] -= 1.5 * 1.0e6 / data["spread"]["span_m"]  # without the turning term
+    with pytest.raises(AssertionError):
+        assert_revision_p(data)
+
+
+def test_report_records_revision_p():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F35, fixed (revision P).</b>", "[H23]", "<td>P</td>"):
+        assert marker in text

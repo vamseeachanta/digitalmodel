@@ -1,0 +1,1 @@
+- floating_wind module report revision P: horizontal mooring stiffness of a three-line `fowt_static_checks` spread worked by hand (H23); `mooring_stiffness` now refuses a zero, negative, non-finite or boolean step or angle (F35) (part of #7105).
