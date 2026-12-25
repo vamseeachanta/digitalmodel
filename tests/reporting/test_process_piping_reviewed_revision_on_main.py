@@ -1,30 +1,104 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""The process_piping report's reviewed revision must survive a squash merge (#7204).
+"""The process_piping report's reviewed revision must be a commit of main (#7204).
 
 A branch commit is dropped when its PR is squash-merged, so a clone of main
-cannot find it and check_reviewed_revision fails. The revision must be an
-ancestor of HEAD. Kept out of the report test because that file is a bound
+cannot find it and check_reviewed_revision fails there. The revision must be an
+ancestor of main's tip, not of HEAD: on a pull request HEAD is the merge ref, and
+every branch commit of that PR is an ancestor of it, so a HEAD test passes the
+fault. Main's tip is ``refs/remotes/origin/main``, which the PR gate's history
+step fetches; without that ref (a plain clone of main) HEAD is used.
+
+Limit, by design: when a change binds source bytes that main does not hold yet,
+no main commit can hold them before the merge, so the test skips on that pull
+request and detects the fault only after the merge, in the nightly full run of
+main (fetch-depth 0). A change that binds bytes main already holds is checked
+before the merge.
+
+The test calls check_reviewed_revision, so fast_gate.needs_history fetches the
+history for its shard. Kept out of the report test because that file is a bound
 source: editing it would change the digest the revision must hold.
 """
+import hashlib
+import importlib.util
 import json
-import subprocess
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "docs/reports/modules/process_piping/manifest.json"
+SCRIPT = ROOT / "scripts/reports/build_process_piping_module_report.py"
+MAIN = "refs/remotes/origin/main"
 
 
-def _git(*args):
-    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, check=False)
+def builder():
+    spec = importlib.util.spec_from_file_location("process_piping_report_revision", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def test_reviewed_revision_is_an_ancestor_of_head():
-    revision = json.loads(MANIFEST.read_text(encoding="utf-8"))["reviewed_source_revision"]
-    if _git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+def main_ref(kit):
+    """Main's tip: origin/main when this checkout has it, else HEAD (a clone of main)."""
+    return MAIN if kit._git("rev-parse", "--verify", "--quiet", MAIN).returncode == 0 else "HEAD"
+
+
+def holds_bound_bytes(kit, ref, manifest):
+    """True when every source the manifest binds has the bound bytes at ``ref``."""
+    for path, digest in manifest["sources"].items():
+        shown = kit._git("show", f"{ref}:{path}")
+        if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != digest:
+            return False
+    return True
+
+
+def check_revision_on_main(kit, manifest, ref):
+    """Assert the manifest's revision is a full SHA and an ancestor of ``ref``.
+
+    Accepted input: ``manifest["reviewed_source_revision"]`` is a full lowercase
+    40-hex SHA string. A missing key, None, NaN, a number, "", "HEAD" or a short
+    SHA raises AssertionError, never TypeError or KeyError.
+    """
+    revision = manifest.get("reviewed_source_revision")
+    assert isinstance(revision, str) and kit.FULL_SHA.fullmatch(revision), \
+        f"reviewed revision must be a full lowercase 40-hex SHA, got {revision!r}"
+    result = kit._git("merge-base", "--is-ancestor", revision, ref)
+    assert result.returncode == 0, \
+        f"{revision} is not an ancestor of {ref}; name a commit of main that holds the bound bytes"
+
+
+def test_reviewed_revision_is_an_ancestor_of_main():
+    module = builder()
+    kit = module.kit
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
-    result = _git("merge-base", "--is-ancestor", revision, "HEAD")
-    assert result.returncode == 0, f"{revision} is not an ancestor of HEAD"
+    ref = main_ref(kit)
+    if not holds_bound_bytes(kit, ref, manifest):
+        pytest.skip(f"this change binds source bytes {ref} does not hold yet; "
+                    "ancestry is checked after the merge, in the nightly full run of main")
+    check_revision_on_main(kit, manifest, ref)
+    kit.check_reviewed_revision(module.SPEC, manifest)
+
+
+@pytest.mark.parametrize("value", [None, float("nan"), 0, True, "", "HEAD", "0a046a9",
+                                   "B50BAC21BAD8353805D587417A5EA1AC9F4DB44E", "b50bac21 "])
+def test_malformed_revision_is_refused(value):
+    kit = builder().kit
+    with pytest.raises(AssertionError, match="full lowercase 40-hex SHA"):
+        check_revision_on_main(kit, {"reviewed_source_revision": value}, "HEAD")
+
+
+def test_missing_revision_is_refused():
+    kit = builder().kit
+    with pytest.raises(AssertionError, match="full lowercase 40-hex SHA"):
+        check_revision_on_main(kit, {}, "HEAD")
+
+
+def test_branch_commit_is_refused():
+    """A commit that is not an ancestor of the ref fails: 40 zeros is no commit here."""
+    kit = builder().kit
+    with pytest.raises(AssertionError, match="not an ancestor"):
+        check_revision_on_main(kit, {"reviewed_source_revision": "0" * 40}, "HEAD")

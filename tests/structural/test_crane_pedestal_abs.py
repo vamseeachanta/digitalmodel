@@ -40,6 +40,10 @@ def test_table_1_coefficients():
     (355 * MPA, 470 * MPA, 355 * MPA),
     (460 * MPA, 540 * MPA, 432 * MPA),
     (420 * MPA, 600 * MPA, 420 * MPA),
+    # Exactly 355 MPa is not "exceeding 355": no cap even though 0.8 x 400 = 320 MPa.
+    (355 * MPA, 400 * MPA, 355 * MPA),
+    # Just above 355 MPa the cap applies: 0.8 x 400 = 320 MPa.
+    (np.nextafter(355 * MPA, np.inf), 400 * MPA, 320 * MPA),
 ])
 def test_design_yield(fy, fu, expected):
     assert CA.design_yield(fy, fu) == pytest.approx(expected, rel=1e-12)
@@ -71,6 +75,9 @@ def test_pedestal_factor_numpy_int():
 @pytest.mark.parametrize("bad", [
     float("nan"), float("inf"), None, True, np.bool_(False), "1.0", 1 + 0j,
     datetime.timedelta(1), datetime.datetime(2026, 1, 1), np.ma.masked,
+    np.float32("nan"), np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+    datetime.date(2026, 1, 1), np.array([]), np.array([1.0e8, 2.0e8]),
+    b"1.0", "",
 ])
 @pytest.mark.parametrize("slot", ["fy", "fu", "ll"])
 def test_refuses_bad_numbers(bad, slot):
@@ -102,3 +109,30 @@ def test_boom_uses_specified_yield_without_cap():
     assert CA.design_yield(460 * MPA, 540 * MPA, boom=True) == pytest.approx(460 * MPA)
     with pytest.raises(TypeError):
         CA.design_yield(460 * MPA, 540 * MPA, boom=np.bool_(True))
+
+
+@pytest.mark.parametrize("table, key", [
+    (CA.STRESS_COEFFICIENTS, "shear"), (CA.PF_MIN, "offshore"),
+])
+def test_rule_tables_are_read_only(table, key):
+    # A caller must not be able to change every later result by editing a table.
+    with pytest.raises(TypeError):
+        table[key] = 1.0
+    assert CA.allowable_stress("shear", 355 * MPA, 470 * MPA) == pytest.approx(142 * MPA)
+
+
+def test_spec_bolt_check_uses_3_75_not_pf():
+    # 2-2/5.13.3: hold-down bolt M and V come from the 2-2/5.1 loads with 3.75 times
+    # the vertical design load; PF (2-2/5.15) covers the pedestal and supporting
+    # structure (steps 1 and 3), not the step 2 bolts. Offshore LL 1000 kN gives
+    # PF 1.31, and 3.75 / 1.31 = 2.863, so the PF route understates the live-load
+    # share of the bolt load 2.86 times.
+    from pathlib import Path
+
+    spec = (Path(__file__).resolve().parents[2]
+            / "docs/domains/structural/w2-crane-pedestal-spec.md").read_text()
+    text = " ".join(spec.split())
+    assert "multiplies the live-load reactions before steps 1 to 3" not in text
+    assert "steps 1 and 3 only" in text
+    assert "3.75 times the vertical design load" in text
+    assert "tensile stress area" in text
