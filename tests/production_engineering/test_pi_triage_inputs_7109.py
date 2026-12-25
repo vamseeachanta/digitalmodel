@@ -53,3 +53,10 @@ def test_invalid_record_is_refused_before_diagnosis(changes, match, which):
         previous = point(1000.0, **changes)
     with pytest.raises(ValueError, match=match):
         pre_stimulation_triage(current, previous, ROCK, THRESHOLDS)
+
+
+def test_choke_unrecorded_on_both_tests_is_still_accepted():
+    # None means "not recorded" and stays a valid record; only NaN, inf and negatives are refused.
+    result = pre_stimulation_triage(point(800.0, choke_64ths=None), point(1000.0, choke_64ths=None),
+                                    ROCK, THRESHOLDS)
+    assert result.cause is TriageCause.SKIN_DAMAGE and result.step == 5
