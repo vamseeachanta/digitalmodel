@@ -1,0 +1,148 @@
+"""Static excursion stress for a buoyancy layout, built from the existing kernel.
+
+All riser, layout and section values are invented test inputs, not design data.
+Expected values are hand calculations from the returned static forces.
+"""
+
+import math
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from digitalmodel.parametric.atlas import Atlas, Axis
+from digitalmodel.riser_configuration_screen.static import lazy_wave_offsets
+from digitalmodel.riser_fatigue.buoyancy_screening import (
+    BuoyancyLayout,
+    ConstraintLimits,
+    rank_buoyancy_candidates,
+)
+from digitalmodel.riser_fatigue.excursion_response import (
+    RiserSection,
+    static_excursion_response,
+)
+
+RISER = {
+    "water_depth_m": 1500.0,
+    "submerged_weight_n_m": 1000.0,
+    "grounded_length_m": 500.0,
+    "hangoff_angle_deg": 10.0,
+}
+OFFSETS = {"near": -50.0, "far": 50.0, "cross": {"x_m": 0.0, "y_m": 50.0}}
+SECTION = RiserSection(0.25, 0.02, 2.07e11)
+# The kernel's own buoyed start and length for sag 0.1, hog 0.4, factor 2.
+BASE = lazy_wave_offsets(
+    {**RISER, "sag_fraction": 0.1, "hog_fraction": 0.4, "buoyancy_factor": 2.0}, [0.0]
+)[0]
+START, BUOYED = BASE["buoyed_start_m"], BASE["buoyed_length_m"]
+
+
+def layout(factor=2.0, count=10, spacing=0.0):
+    length = (BUOYED - spacing * (count - 1)) / count
+    uplift = factor * RISER["submerged_weight_n_m"] * BUOYED / count
+    return BuoyancyLayout(count, length, spacing, uplift, START)
+
+
+def response(item=None, **kwargs):
+    args = dict(riser=RISER, offsets=OFFSETS, section=SECTION, station_spacing_m=5.0,
+                touchdown_margin_m=50.0, source="synthetic test inputs")
+    args.update(kwargs)
+    return static_excursion_response(item or layout(), **args)
+
+
+def test_layout_maps_to_the_kernel_shape_and_hand_stress():
+    result = response()
+    rows = dict(zip(OFFSETS, lazy_wave_offsets(
+        {**RISER, "sag_fraction": 0.1, "hog_fraction": 0.4, "buoyancy_factor": 2.0},
+        list(OFFSETS.values()))))
+    area = math.pi / 4 * (0.25**2 - 0.21**2)
+    arc = np.asarray(result.arc_length_m)
+    for excursion in result.excursions:
+        row = rows[excursion.name]
+        horizontal = row["horizontal_tension_n"]
+        # Last station lies on the seabed: tension H, no curvature.
+        assert excursion.stress_MPa[-1] == pytest.approx(horizontal / area / 1e6, rel=1e-6)
+        # Last suspended station, within one 5 m step of touchdown: V ~ 0, k = w/H.
+        i = int(np.flatnonzero(arc <= row["suspended_length_m"])[-1])
+        assert row["suspended_length_m"] - arc[i] <= 5.0
+        # The next station is grounded: the catenary has no bending stiffness.
+        assert excursion.stress_MPa[i + 1] == pytest.approx(horizontal / area / 1e6)
+        expected = (horizontal / area + 2.07e11 * 1000.0 / horizontal * 0.125) / 1e6
+        assert excursion.stress_MPa[i] == pytest.approx(expected, rel=1e-3)
+        assert excursion.top_tension_N == pytest.approx(row["top_tension_n"], rel=1e-6)
+        assert excursion.hog_bend_radius_m == pytest.approx(row["hog_radius_m"], rel=1e-6)
+        assert excursion.interference_clearance_m is None
+    touchdowns = [rows[n]["suspended_length_m"] for n in OFFSETS]
+    lo, hi = result.touchdown_interval_m
+    assert lo == pytest.approx(min(touchdowns) - 50.0)
+    assert hi == pytest.approx(max(touchdowns) + 50.0)
+    assert arc[-1] == pytest.approx(BASE["suspended_length_m"] + 500.0)
+
+
+def test_responses_rank_and_buoyancy_moves_the_objective():
+    layouts = {"low": layout(1.6, spacing=10.0), "high": layout(2.4, spacing=10.0)}
+    atlas = Atlas(basename="slwr", atlas_id="synthetic", physics="static",
+                  response="unused", axes=[Axis("net_buoyancy_per_module_N",
+                  grid=[v.net_buoyancy_per_module_N for v in layouts.values()])],
+                  grid=pd.DataFrame([{"case_id": k, **v.to_dict(), "unused": 0.0}
+                                     for k, v in layouts.items()]))
+    limits = ConstraintLimits(1e8, 1.0, 0.0, 0.0, "synthetic limits")
+    ranked = rank_buoyancy_candidates(
+        atlas, {k: response(v) for k, v in layouts.items()}, limits)
+    objectives = {c.case_id: c.objective_MPa for c in ranked.candidates}
+    assert objectives["low"] != pytest.approx(objectives["high"], rel=1e-3)
+    # Interference is not computed, so the rows stay unranked, never silently passed.
+    assert all(c.constraint_status == "NOT_EVALUATED" for c in ranked.candidates)
+
+
+def test_numpy_integer_and_float_inputs_are_accepted():
+    result = response(riser={k: np.float32(v) if k != "water_depth_m" else np.int32(v)
+                             for k, v in RISER.items()}, station_spacing_m=np.int32(5))
+    assert len(result.excursions) == 3
+
+
+def test_station_spacing_on_an_exact_step_keeps_the_step():
+    total = BASE["suspended_length_m"] + 500.0
+    result = response(station_spacing_m=total / 700 * (1 - 1e-12))  # float noise, as from 0.1 steps
+    assert len(result.arc_length_m) == 701
+
+
+@pytest.mark.parametrize("factor", [0.5, 1.0, 1.0 + 1e-12, 0.1 * 10])
+def test_insufficient_or_neutral_buoyancy_is_refused(factor):
+    with pytest.raises(ValueError, match="uplift does not exceed"):
+        response(layout(factor))
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), float("nan"), None, "5",
+                                 1 + 0j, -1.0, 0.0, float("inf")])
+@pytest.mark.parametrize("field", ["station_spacing_m", "touchdown_margin_m",
+                                   "water_depth_m", "submerged_weight_n_m",
+                                   "grounded_length_m", "hangoff_angle_deg",
+                                   "outer_diameter_m", "near"])
+def test_malformed_inputs_are_refused(field, bad):
+    if field == "touchdown_margin_m" and bad == 0.0:
+        return  # zero margin is allowed
+    if field == "near" and bad in (-1.0, 0.0):
+        return  # offsets are signed
+    with pytest.raises(ValueError):
+        if field in RISER:
+            response(riser={**RISER, field: bad})
+        elif field == "outer_diameter_m":
+            RiserSection(bad, 0.02, 2.07e11)
+        elif field == "near":
+            response(offsets={**OFFSETS, "near": bad})
+        else:
+            response(**{field: bad})
+
+
+def test_missing_excursion_or_field_or_source_is_refused():
+    with pytest.raises(ValueError):
+        response(offsets={"near": -50.0, "far": 50.0})
+    with pytest.raises(ValueError):
+        response(riser={k: v for k, v in RISER.items() if k != "grounded_length_m"})
+    with pytest.raises(ValueError):
+        response(offsets={**OFFSETS, "cross": {"x_m": 0.0}})
+    with pytest.raises(ValueError):
+        response(source=" ")
+    with pytest.raises(ValueError):
+        RiserSection(0.25, 0.125, 2.07e11)  # wall at half the diameter: no bore
