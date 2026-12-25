@@ -83,10 +83,11 @@ def test_out_of_domain_angle_escalates():
     assert cf.decision_static_angle_deg == pytest.approx(2.5, rel=1e-12)
 
 
-def test_f20_negative_decision_angle_is_refused():
-    # Before the fix a -1 deg angle gave U = -0.25, a GO from an impossible input.
-    with pytest.raises(ValueError, match="decision_static_angle_deg"):
-        flexjoint_utilisation(-1.0, CRITERIA)
+@pytest.mark.parametrize("angle", [-1.0, 1.0])
+def test_f20_signed_decision_angle_enters_as_magnitude(angle):
+    # Before the fix -1 deg gave U = max(-1 / 2, -1 / 4) = -0.25, a GO.
+    # Now U = max(1 / 2, 1 / 4) = 0.5 for either sign, as the envelope's abs().
+    assert flexjoint_utilisation(angle, CRITERIA) == pytest.approx(0.5, rel=1e-12)
 
 
 @pytest.mark.parametrize("limit", [0.0, -4.0, math.nan, math.inf])

@@ -368,3 +368,51 @@ def test_report_records_revision_i_and_f17_f19():
                    "<b>F19, open (revision I).</b>", "Table 9.", "Table 10.",
                    "Revision I: damping", "<td>I</td>"):
         assert marker in text
+
+
+def assert_correction_oracle(data):
+    """Revision J, response_correction: fitted line, angles and utilisation by hand."""
+    rk = data["correction"]
+    close(rk["fit_up"]["upper"]["scale"], 1.2)
+    close(rk["fit_up"]["upper"]["bias"], 0.1)
+    close(rk["fit_up"]["lower"]["scale"], 0.8)
+    close(rk["fit_up"]["lower"]["bias"], 0.0)
+    up, down = rk["up"], rk["down"]
+    close(up["raw_deg"], 1.5)
+    close(up["corrected_deg"], 1.2 * 1.5 + 0.1)
+    close(up["decision_deg"], 1.9)
+    close(up["utilisation"], max(1.9 / 2.0, (1.9 + 0.5) / 4.0))
+    close(down["corrected_deg"], 0.8 * 1.5)
+    close(down["decision_deg"], 1.5)
+    close(down["utilisation"], max(1.5 / 2.0, (1.5 + 0.5) / 4.0))
+    for key, raw in (("seven_pairs", 1.5), ("out_of_domain", 2.5)):
+        assert rk[key]["status"] == "escalate"
+        close(rk[key]["corrected_deg"], raw)
+        close(rk[key]["decision_deg"], raw)
+    assert up["status"] == down["status"] == "active"
+    close(rk["f20_minus_one_deg"], 0.5)
+    assert rk["f21_zero_limit"].startswith("ValueError: fj_max_limit_deg")
+    assert rk["f21_nan_limit"].startswith("ValueError: fj_max_limit_deg")
+
+
+def test_committed_correction_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_correction_oracle(data)
+
+
+def test_api_replay_correction_matches_hand_values():
+    assert_correction_oracle(builder().calculate())
+
+
+def test_wrong_correction_value_fails_oracle():
+    data = builder().calculate()
+    data["correction"]["up"]["utilisation"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_correction_oracle(data)
+
+
+def test_report_records_revision_j_and_f20_f21():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F20, fixed (revision J).</b>", "<b>F21, fixed (revision J).</b>",
+                   "Table 11.", "Revision J: response correction", "<td>J</td>"):
+        assert marker in text

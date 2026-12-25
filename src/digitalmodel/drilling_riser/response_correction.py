@@ -135,8 +135,15 @@ def flexjoint_utilisation(
     Mirrors ``envelope.compute_operating_envelope``'s flex-joint check exactly: the
     corrected/decision angle is the NUMERATOR; the denominators are the cited-getter
     limits on ``criteria`` (never touched by the correction).
+
+    A signed decision angle [deg] enters as its magnitude, as the envelope's
+    ``max(abs(...))`` does; a negative angle gave a negative utilisation before
+    (F20, #7102). A given ``fj_max_limit_deg`` [deg] must be finite and positive
+    (F21, #7102).
     """
-    _v.finite("decision_static_angle_deg", decision_static_angle_deg)
+    decision_static_angle_deg = abs(_v.finite("decision_static_angle_deg", decision_static_angle_deg))
+    if fj_max_limit_deg is not None:
+        _v.positive("fj_max_limit_deg", fj_max_limit_deg)
     _v.non_negative("dyn_angle_deg", dyn_angle_deg)
     _v.positive("criteria.flexjoint_angle_mean_deg", criteria.flexjoint_angle_mean_deg)
     _v.positive("criteria.flexjoint_angle_max_deg", criteria.flexjoint_angle_max_deg)
