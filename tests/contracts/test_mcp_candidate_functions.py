@@ -79,6 +79,11 @@ def _fire_water_demand(result):
             result["pump_discharge_pressure_kpa"]]
 
 
+def _ballast_list_trim(result):
+    step = result["steps"][0]
+    return [step["list_deg"], step["trim_change_m"], step["draft_change_fwd_m"], step["gm_t_m"]]
+
+
 def _static_embedment(result):
     return [result.penetration_m, result.z_over_d]
 
@@ -101,6 +106,7 @@ REDUCE = {
     "stiff_over_soft_clay_screen": _stiff_over_soft_clay_screen,
     "line_pressure_drop": _line_pressure_drop,
     "fire_water_demand": _fire_water_demand,
+    "ballast_list_trim": _ballast_list_trim,
     "static_embedment": _static_embedment,
     "touchdown_embedment": _touchdown_embedment,
 }
