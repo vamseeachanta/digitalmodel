@@ -220,7 +220,8 @@ def pipe_head_loss(
     if pipe.hazen_williams_c is not None:
         hw = hazen_williams_head_loss(abs(q), d, length, pipe.hazen_williams_c)
         hf = math.copysign(hw.friction_head_m, q)
-        f = hf / (length / d * velocity_head)
+        # #7112 F1: a velocity head that underflows to zero gave ZeroDivisionError.
+        f = hf / (length / d * velocity_head) if velocity_head else math.nan
         slope = (HW_FLOW_EXPONENT * hf + 2.0 * hm) / q
         return PipeFlow(q, v, re, f, hf, hm, slope)
     if pipe.friction_factor is not None:
