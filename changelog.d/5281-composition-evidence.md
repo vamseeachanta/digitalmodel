@@ -1,0 +1,1 @@
+- Added ANSYS extractors that bind the shape summary to its governing settings snapshot and emit the full padeye mesh domain for verification composition (#5281).

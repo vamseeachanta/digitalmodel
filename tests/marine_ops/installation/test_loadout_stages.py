@@ -88,3 +88,62 @@ def test_bad_inputs_refused(kw):
     args.update(kw)
     with pytest.raises((TypeError, ValueError)):
         loadout_stages(**args)
+
+
+# Follow-up to #6935 (after-merge read).
+
+
+def test_front_flush_with_bow_on_odd_hull_feeds_girder():
+    # Hull 120.3 m, cargo 1000 t, 30.86 m, front at the bow end (120.3 m):
+    # all aboard on [89.44, 120.3], centre 104.87 m. lcg + L/2 rounds to
+    # 120.30000000000001, 1 ulp past the hull, which main refused.
+    # Ballast (tanks at 12.03 and 108.27 m, 24.06 m long, 4500 t each):
+    # total 9000 - 1000 = 8000 t; moment 4500 * 120.3 - 1000 * 104.87
+    # = 541350 - 104870 = 436480 t m; fore = (436480 - 12.03 * 8000) / 96.24
+    # = 340240 / 96.24 = 3535.3283... and aft = 4464.6716... t.
+    s = loadout_stages(1000.0, 30.86, [120.3])
+    assert s.cargo_lcg_m[0] + s.footprint_m[0] / 2 > 120.3  # the rounding case
+    b = loadout_ballast(s.cargo_mass_t, s.cargo_lcg_m, (12.03, 108.27), (4500.0, 4500.0),
+                        (6000.0, 6000.0))
+    assert b.ballast_t[0, 1] == pytest.approx(340240.0 / 96.24, rel=1e-12)
+    g = loadout_girder(120.3, 1000.0, (12.03, 108.27), (24.06, 24.06), b.ballast_t,
+                       s.cargo_mass_t, s.cargo_lcg_m, s.footprint_m)
+    assert g.strips[0][-1].x_end_m == 120.3
+
+
+def test_fully_aboard_share_is_exact():
+    # Front 10.1 m, cargo 0.3 m long: all aboard, so the barge carries the
+    # whole 1000 t and the quay exactly 0 (main gave -2.27e-12 t).
+    s = loadout_stages(1000.0, 0.3, [10.1])
+    assert s.footprint_m[0] == 0.3
+    assert s.cargo_mass_t[0] == 1000.0
+    assert s.quay_mass_t[0] == 0.0
+
+
+def test_fully_aboard_quay_never_negative_random():
+    rng = np.random.default_rng(6935)
+    length = rng.uniform(0.1, 50.0, 2000)
+    front = length + rng.uniform(0.0, 100.0, 2000)
+    for L, f in zip(length, front):
+        s = loadout_stages(1000.0, L, [f])
+        assert s.quay_mass_t[0] >= 0.0
+        assert s.cargo_mass_t[0] <= 1000.0
+
+
+def test_negative_quay_edge_refused():
+    # The quay edge is on the barge (x >= 0); edge -5 m would put cargo aft
+    # of the stern. Main accepted it (750 t over [-5, 10]).
+    with pytest.raises(ValueError, match="edge_m"):
+        loadout_stages(1000.0, 20.0, [10.0], edge_m=-5.0)
+
+
+def test_huge_mass_does_not_overflow():
+    # 1e308 t over half the cargo length: 5e307 t, not inf.
+    with np.errstate(over="raise"):
+        s = loadout_stages(1e308, 20.0, [10.0])
+    assert s.cargo_mass_t[0] == 5e307
+
+
+def test_numpy_integer_front_flush_with_bow():
+    s = loadout_stages(np.int64(1000), np.int32(20), np.array([100], dtype=np.int64))
+    assert s.footprint_m[0] == 20.0 and s.quay_mass_t[0] == 0.0

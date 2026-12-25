@@ -298,3 +298,73 @@ def test_prismatic_strip_strains_uniformly(tmp_path):
     history, strains = _run_strip(tmp_path, elements_along=20)
     assert history[-1][0] == pytest.approx(1.0)
     assert strains.max() == pytest.approx(strains.min(), rel=1e-3)
+
+
+# --- Refined 3D solid against the plane-stress strip ------------------------
+# write_bar_deck with several bricks across the width and through the
+# thickness. The 3D eighth model of a 10 x 4 mm bar is y in [0, 5], z in
+# [0, 2] (area 10 mm2); the strip is the quarter model of the same bar.
+
+def test_refined_bar_numbers_nodes_section_by_section(tmp_path):
+    text = _deck(tmp_path / "bar.inp", elements_along=1, elements_across=2,
+                 elements_through=3).read_text()
+    block = text.split("*NODE\n", 1)[1].split("*", 1)[0].strip().splitlines()
+    assert len(block) == 2 * 3 * 4
+    # Node i (ny+1)(nz+1) + j (nz+1) + k + 1: node 13 is (x = L, y = 0, z = 0).
+    assert [float(v) for v in block[12].split(",")[1:]] == [40.0, 0.0, 0.0]
+    assert [float(v) for v in block[5].split(",")[1:]] == pytest.approx([0.0, 5.0, 4.0 / 3])
+    elements = text.split("*ELEMENT", 1)[1].split("*", 1)[0].strip().splitlines()[1:]
+    assert len(elements) == 6
+    assert elements[0].replace(" ", "") == "1,1,13,17,5,2,14,18,6"
+
+
+def test_one_brick_bar_keeps_its_numbering(tmp_path):
+    one = _deck(tmp_path / "a.inp").read_text()
+    explicit = _deck(tmp_path / "b.inp", elements_across=1,
+                     elements_through=np.int32(1)).read_text()
+    assert one == explicit
+
+
+@pytest.mark.parametrize("name, bad", [
+    ("elements_across", 0), ("elements_across", 2.0), ("elements_across", True),
+    ("elements_through", np.bool_(True)), ("elements_through", None),
+    ("elements_through", float("nan")), ("elements_through", "2"),
+])
+def test_refined_bar_refuses_bad_counts(tmp_path, name, bad):
+    with pytest.raises((TypeError, ValueError), match=f"{name} must"):
+        _deck(tmp_path / "bar.inp", **{name: bad})
+
+
+@pytest.mark.skipif(shutil.which("ccx") is None, reason="ccx absent")
+def test_refined_solid_and_strip_agree_on_peak_stress(tmp_path):
+    """2D plane stress against 3D solid, same bar, same 2 % imperfection.
+
+    Strip 20 x 4 CPS4 (quarter, area 20 mm2); solid 20 x 4 x 4 C3D8
+    (eighth, area 10 mm2), both pulled to engineering strain 1.0. The
+    engineering peak stress F/A0 lies between the Considere value on the
+    smallest and the full section, 334.66 x 0.98 = 328.0 and 334.66 MPa,
+    in both models, and the two agree within 1 % (about 331.1 MPa each on
+    this run). Both strain most at x = 0, the neck site. On this bar the
+    20 x 1 x 1 and 20 x 4 x 2 solids stop converging at first yield, so
+    the section is meshed 4 x 4.
+    """
+    strip, strip_strains = _run_strip(tmp_path / "s", imperfection=0.02,
+                                      elements_along=20)
+    solid_dir = tmp_path / "b"
+    solid_dir.mkdir()
+    _deck(solid_dir / "bar.inp", width=5.0, thickness=2.0, elements_along=20,
+          elements_across=4, elements_through=4, end_displacement=40.0,
+          imperfection=0.02)
+    subprocess.run([shutil.which("ccx"), "-i", "bar"], cwd=solid_dir, check=True,
+                   capture_output=True, timeout=600)
+    solid = read_force_history(solid_dir / "bar.dat")
+    disp = CalculiXResultParser("bar", solid_dir).parse_frd_file()["displacements"]
+    _, solid_strains = element_strains(disp, length=40.0, elements_along=20,
+                                       nodes_per_section=5 * 5)
+    assert solid[-1][0] == pytest.approx(1.0), "solid step must complete"
+    strip_peak = max(f for _, f in strip) / 20.0
+    solid_peak = max(f for _, f in solid) / 10.0
+    for peak in (strip_peak, solid_peak):
+        assert 328.0 <= peak <= 334.66
+    assert solid_peak == pytest.approx(strip_peak, rel=0.01)
+    assert int(np.argmax(solid_strains)) == 0 and int(np.argmax(strip_strains)) == 0

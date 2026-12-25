@@ -495,12 +495,25 @@ class ANSYSRunner:
         ]
 
 
-def _license_failure(text: str, where: str) -> Optional[tuple[str, str]]:
+def license_failure_excerpt(text: str) -> Optional[str]:
+    """Return the first licence-denial excerpt in *text*, or None.
+
+    Shared licence-failure class for licensed-solver launchers (#7050).
+    *text* must be a ``str``; anything else raises ``TypeError``.
+    """
+    if not isinstance(text, str):
+        raise TypeError(f"text must be str, not {type(text).__name__}")
     for pattern in _LICENSE_PATTERNS:
         match = pattern.search(text)
         if match:
-            excerpt = " ".join(match.group(0).split())[:120]
-            return ("license", f"MAPDL {where} reported a licence failure: {excerpt!r}")
+            return " ".join(match.group(0).split())[:120]
+    return None
+
+
+def _license_failure(text: str, where: str) -> Optional[tuple[str, str]]:
+    excerpt = license_failure_excerpt(text)
+    if excerpt is not None:
+        return ("license", f"MAPDL {where} reported a licence failure: {excerpt!r}")
     return None
 
 

@@ -332,7 +332,7 @@ def test_report_parts_fill_the_fea_column_with_evidence():
     assert "below 0.4 %" not in doc and "net section beside the hole is 0.43 %" in doc
     assert "9 of 21 sampled points" in doc and "about 41 % of the length" in doc
     # review round 2, point 2: the 568 MPa point is where Su/2.4 starts to govern, not where U = 1
-    assert "only when" not in doc and "near Su = 542.97 MPa" in doc and "1370.1 kN" in doc
+    assert "only when" not in doc and "near Su = 543 MPa" in doc and "1370 kN" in doc
     assert "Limits of the FE model" in doc and "not established until" not in doc
     assert "Continual improvement" in doc and "FE input (solved)" in doc
 
@@ -362,16 +362,39 @@ def visible_text(doc):
     return re.sub(r"<[^>]+>", " ", doc)
 
 
-def test_committed_r4_quotes_the_results_in_the_number_style():
+def test_committed_page_quotes_the_results_in_the_number_style():
     data = results()
     doc = (ROOT / "docs/domains/lifting/code-spread-40t.html").read_text(encoding="utf-8")
     fine = next(r for r in data["plastic"]["runs"] if r["element_mm"] == 1.0 and r["yield_mpa"] == YIELD_MPA)
-    assert "Calculation report r4" in doc
+    assert "Calculation report r5" in doc
     assert f"limit load of {limit_load(fine)['limit_kn']:.0f} kN" in doc
     text = visible_text(doc)
     assert not re.findall(r"\d\.\d{6,}", text), "raw floats in the page"
     assert "2.294427190999916" not in doc and "1260.4665216477138" not in doc
     assert "1.021 FAIL" not in doc and "0.956 PASS" not in doc and "1.302 FAIL" not in doc
+
+
+# Owner review of r2 (23 Dec 2026): "The number of decimals are not following our ecosystem style".
+# fleet-ops reporting/WRITING.md section 8: at most 4 significant figures; inputs keep their own precision.
+OWN_PRECISION = {"50.000"}  # the plate thickness input, printed to three decimals by the template
+
+
+def over_four_significant_figures(text):
+    """Decimal numbers in reader text with more than 4 significant figures; whole numbers keep their digits."""
+    text = re.sub(r"\b[0-9a-f]{10,64}\b", " ", text)  # SHA-256 and blob ids are names, not values
+    found = re.findall(r"(?<![\w.])-?\d+\.\d+(?![\d.])", text)
+    return sorted({t for t in found if t not in OWN_PRECISION and len(t.lstrip("-").replace(".", "").lstrip("0")) > 4})
+
+
+def test_over_four_significant_figures_reads_decimals_only():
+    assert over_four_significant_figures("0.86366 and 1451.91 kN, 0.8637, 1452 kN, 0.000 %, 5.2.2, EN 10025-2, "
+                                         "t = 50.000 mm, 2064418, 0.0012345") == ["0.0012345", "0.86366", "1451.91"]
+
+
+def test_committed_page_numbers_have_at_most_four_significant_figures():
+    text = visible_text((ROOT / "docs/domains/lifting/code-spread-40t.html").read_text(encoding="utf-8"))
+    long = over_four_significant_figures(text)
+    assert not long, f"{len(long)} numbers over 4 significant figures: {long[:15]}"
 
 
 def test_template_doc_does_not_claim_a_code_pass_or_a_568_mpa_threshold():
@@ -425,7 +448,7 @@ def test_end_at_maximum_claim_is_scoped_to_the_two_1mm_runs():
     doc = visible_text(render_report(result, revision="r4", improvements=IMPROVEMENTS,
                                      **report_parts(results(), result, b"\x89PNG")))
     assert "the two 1 mm curves end at their largest load" in doc
-    assert ("the 2 mm zero-tangent check peaks at 1444.76 kN at 5.78 mm and ends 0.80 mm later "
+    assert ("the 2 mm zero-tangent check peaks at 1445 kN at 5.78 mm and ends 0.80 mm later "
             "0.04 % lower, within the flatness test") in doc
     assert "two 1 mm curves end at their largest load" in (ROOT / "src/digitalmodel/code_sensitivity/"
                                                             "padeye_fea.py").read_text(encoding="utf-8")

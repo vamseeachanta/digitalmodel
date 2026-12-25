@@ -3,5 +3,10 @@
     "change": "Initial module report. Bending stress now comes from the element end moments, and the spurious axial term is removed: a 2 m cantilever under a 1 kN tip force had reported 3,375 MPa against the hand value of 100 MPa. Load direction 'y' is now a transverse force and 'moment' a nodal moment ('y' had acted as a moment); inclined or reversed elements and ignored boundary-condition keys are refused.",
     "date": "2026-12-21",
     "revision": "A"
+  },
+  {
+    "change": "The Euler relative error is derived from the stored 10-significant-figure loads, so eigensolver round-off on another platform no longer changes the rebuilt bytes (#6946). Stored errors move in their 5th to 10th significant figure; the displayed percentages are unchanged.",
+    "date": "2026-12-24",
+    "revision": "B"
   }
 ]

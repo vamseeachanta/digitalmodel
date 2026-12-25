@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 215" width="450">
+<title>Landing string, 2000 m</title>
+<g fill="none" stroke="currentColor" stroke-width="2">
+<path d="M60 40h90 M75 40v125h60V40 M100 175V15h10v160 M105 15V5"/>
+<rect x="84" y="175" width="42" height="23"/>
+<path d="M115 24h58 M135 78h38 M110 125h63 M126 187h47" stroke-width="1"/>
+</g><g fill="currentColor" font-size="14" font-family="sans-serif">
+<text x="185" y="29">Hook and overpull</text><text x="185" y="83">Marine riser</text>
+<text x="185" y="130">2000 m landing string</text>
+<text x="185" y="192">Suspended payload in fluid</text></g></svg>
