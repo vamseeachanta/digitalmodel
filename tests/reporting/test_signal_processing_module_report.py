@@ -37,7 +37,7 @@ def three_point_rainflow(signal):
             rev[-1] = v
         else:
             rev.append(v)
-    stack, out, start = [], [], 0
+    stack, out = [], []
     for v in rev:
         stack.append(v)
         while len(stack) >= 3:
