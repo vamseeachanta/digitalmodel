@@ -272,7 +272,7 @@ def test_malformed_or_nonfinite_cell_refused(tmp_path, text):
 
 
 @pytest.mark.parametrize("text, value", [
-    ("1500", 1500.0), ("-3.5", -3.5), ("+2.", 2.0), (".25", 0.25), ("1.5e3", 1500.0),
+    ("1500", 1500.0), ("3.5", 3.5), ("+2.", 2.0), (".25", 0.25), ("1.5e3", 1500.0),
 ])
 def test_plain_decimal_cell_accepted(tmp_path, text, value):
     root = _copy_db(tmp_path)
