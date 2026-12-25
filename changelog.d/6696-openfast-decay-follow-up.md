@@ -1,0 +1,1 @@
+- Fixed `floating_wind.openfast_decay` after the read of #6696: the default equilibrium is fitted to the record's extremes (exact for linear damping) instead of the record mean, which biased damped-decay periods by up to 4.6 %; a touch of the level from below is no longer an up-crossing; `decay_period` and `compare_periods` no longer overflow near the float limit (#5780).

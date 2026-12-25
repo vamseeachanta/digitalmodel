@@ -1,0 +1,1 @@
+- `thermal`: module report for the data-centre air side and ISO 8861 engine-room ventilation with a worked example and liquid-cooling sweep; `rci` refuses non-finite inlet temperatures, which counted as inside the recommended range (#7116).

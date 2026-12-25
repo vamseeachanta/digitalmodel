@@ -10,12 +10,20 @@ standard value is embedded. Depths are measured depth in metres, as in
 
 Required interval: base = reference + min_below;
 top = min(reference - min_above, base - min_length).
-A proposed plug passes when all three hold (each uses >=):
+When that top would lie above MD 0 (reference < min_above, beyond
+round-off), no interval in the well meets the rule and ValueError is raised.
+A proposed plug passes when all three hold (each uses >=, inclusive within
+float round-off, see ``basis.short_of``):
 length = base - top >= min_length, reference - top >= min_above and
 base - reference >= min_below. ``flow_zone`` turns a zone and its rule into
 the ``FlowZone`` that ``screen_permanent_barriers`` checks, so length, cover,
-pressure and independence are screened there. Bonding, placement quality and
-the choice of reference depth are not assessed here.
+pressure and independence are screened there. The below-reference rule is
+checked only by ``check_plug_placement``: the permanent screen has no
+below-reference criterion. With min_below >= 0 a passing plug must reach the
+reference, so ``check_plug_placement`` judges the plug that covers the
+reference; a second, shallower plug counted by the screen for
+required_barriers >= 2 gives below_reference here. Bonding, placement quality
+and the choice of reference depth are not assessed here.
 """
 
 from __future__ import annotations
@@ -27,6 +35,7 @@ import numpy as np
 
 from digitalmodel.common.validate import finite, non_negative, positive
 
+from .basis import round_off, short_of
 from .permanent import BarrierCriteria, FlowZone
 
 __all__ = [
@@ -54,7 +63,10 @@ class PlugRule:
 
     def __post_init__(self) -> None:
         n = self.required_barriers
-        if isinstance(n, (bool, np.bool_)) or not isinstance(n, (int, np.integer)) or n <= 0:
+        # np.timedelta64 subclasses np.signedinteger, so test the dtype kind.
+        numpy_int = isinstance(n, np.integer) and n.dtype.kind in "iu"
+        python_int = isinstance(n, int) and not isinstance(n, bool)
+        if not (numpy_int or python_int) or n <= 0:
             raise ValueError("required_barriers must be a positive integer")
         positive("min_plug_length_md_m", self.min_plug_length_md_m)
         positive("min_above_reference_md_m", self.min_above_reference_md_m)
@@ -100,13 +112,22 @@ def _rule(zone: PlugZone, table: Mapping[str, PlugRule]) -> PlugRule:
 
 
 def required_plug_interval(zone: PlugZone, table: Mapping[str, PlugRule]) -> tuple[float, float]:
-    """Return the shortest (top, base) MD interval that meets the zone's rule."""
+    """Return the shortest (top, base) MD interval that meets the zone's rule.
+
+    Raises ValueError when that interval would start above MD 0.
+    """
     rule = _rule(zone, table)
     ref = float(zone.reference_md_m)
+    above = float(rule.min_above_reference_md_m)
+    length = float(rule.min_plug_length_md_m)
     base = ref + float(rule.min_below_reference_md_m)
-    top = min(ref - float(rule.min_above_reference_md_m),
-              base - float(rule.min_plug_length_md_m))
-    return top, base
+    top = min(ref - above, base - length)
+    if top < -round_off(ref, base, above, length):
+        raise ValueError(
+            f"rule for kind {zone.kind!r} cannot be met below MD 0: required top "
+            f"{top!r} m (reference {ref!r} m, min_above {above!r} m, "
+            f"min_length {length!r} m)")
+    return max(top, 0.0), base
 
 
 def check_plug_placement(
@@ -115,6 +136,8 @@ def check_plug_placement(
     """Check a proposed plug against the zone's rule.
 
     Accepted input: top_md_m finite and >= 0, base_md_m finite and > top_md_m.
+    Raises ValueError, as ``required_plug_interval`` does, when the rule cannot
+    be met below MD 0.
     """
     rule = _rule(zone, table)
     top = non_negative("top_md_m", top_md_m)
@@ -123,11 +146,11 @@ def check_plug_placement(
         raise ValueError("base_md_m must exceed top_md_m")
     ref = float(zone.reference_md_m)
     defects = []
-    if base - top < float(rule.min_plug_length_md_m):
+    if short_of(base - top, float(rule.min_plug_length_md_m), base, top):
         defects.append("plug_length")
-    if ref - top < float(rule.min_above_reference_md_m):
+    if short_of(ref - top, float(rule.min_above_reference_md_m), ref, top):
         defects.append("above_reference")
-    if base - ref < float(rule.min_below_reference_md_m):
+    if short_of(base - ref, float(rule.min_below_reference_md_m), base, ref):
         defects.append("below_reference")
     req_top, req_base = required_plug_interval(zone, table)
     return PlugPlacementResult(not defects, tuple(defects), req_top, req_base, rule)

@@ -113,6 +113,16 @@ _DEPTH_LIMITS: dict[HostType, tuple[float, float]] = {
     HostType.DRY_TREE_UNIT:  (900.0,   2600.0),   # dry-tree FPU band (Spar/Semi overlap)
 }
 
+# Optimal depth bands per host type (metres, based on GoM analogues)
+_OPTIMAL_DEPTH: dict[HostType, tuple[float, float]] = {
+    HostType.TLP:            (500.0,  1600.0),
+    HostType.SPAR:           (1500.0, 2500.0),
+    HostType.SEMI:           (1000.0, 2200.0),
+    HostType.FPSO:           (800.0,  2500.0),
+    HostType.SUBSEA_TIEBACK: (100.0,  2000.0),
+    HostType.DRY_TREE_UNIT:  (1100.0, 2400.0),
+}
+
 # Reservoir size thresholds (MMbbl)
 _TIEBACK_MAX_RESERVOIR = 50.0    # below this → tieback preferred
 _TIEBACK_MARGINAL_RESERVOIR = 150.0
@@ -150,16 +160,7 @@ def _depth_score(host: HostType, depth: float) -> float:
     if depth < lo or depth > hi:
         return 0.0
 
-    # Optimal depth band centres (based on GoM analogues)
-    _OPTIMAL: dict[HostType, tuple[float, float]] = {
-        HostType.TLP:            (500.0,  1600.0),
-        HostType.SPAR:           (1500.0, 2500.0),
-        HostType.SEMI:           (1000.0, 2200.0),
-        HostType.FPSO:           (800.0,  2500.0),
-        HostType.SUBSEA_TIEBACK: (100.0,  2000.0),
-        HostType.DRY_TREE_UNIT:  (1100.0, 2400.0),
-    }
-    opt_lo, opt_hi = _OPTIMAL[host]
+    opt_lo, opt_hi = _OPTIMAL_DEPTH[host]
     if opt_lo <= depth <= opt_hi:
         return 100.0
     # Linear ramp from edge to optimal
