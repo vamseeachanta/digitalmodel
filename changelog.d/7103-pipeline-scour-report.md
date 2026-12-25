@@ -1,0 +1,1 @@
+- Geotechnical module report revision J works `pipeline_scour` by hand: current-only, waves-only and combined-flow equilibrium scour (#7103).
