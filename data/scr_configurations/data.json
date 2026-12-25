@@ -25,7 +25,13 @@
   "wave_height_m": "m",
   "wave_period_s": "s",
   "current_reference_speed_m_per_s": "m/s",
-  "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)"
+  "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)",
+  "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s",
+  "axial_drag": "cdz dimensionless (axial drag coefficient of each line type on the line, order of first use)",
+  "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m",
+  "flex_joint_section": "length_m, target_segment_length_m, od_m, id_m and coating_thickness_m in m (first section at End A)",
+  "flowline_section": "length_m, od_m, id_m and coating_thickness_m in m; coating_density_kg_per_m3 in kg/m^3 (last run of sections at End B)",
+  "straked_section": "start_arc_length_m (from End A), length_m, od_m, id_m and coating_layers thickness_m in m; coating_layers density_kg_per_m3 in kg/m^3, inner layer first; cdn and cdz dimensionless (run of Straked sections after the End A section)"
  },
  "records": [
   {
@@ -126,6 +132,125 @@
      154782.9157337683,
      181180.69118778067
     ]
+   },
+   "flex_joint_section": {
+    "end": "A",
+    "line_type": "Flexjoint",
+    "length_m": 2.7432,
+    "target_segment_length_m": 0.54864,
+    "od_m": 0.231775,
+    "id_m": 0.180975,
+    "coating_thickness_m": 0.0
+   },
+   "normal_drag": {
+    "reynolds_number_calculation": "Flow direction",
+    "kinematic_viscosity_m2_per_s": 1.3935456e-06,
+    "line_type_cdn": [
+     {
+      "line_type": "Flexjoint",
+      "cdn": "Generic Drag"
+     },
+     {
+      "line_type": "Straked",
+      "cdn": 1.6
+     },
+     {
+      "line_type": "Riser Pipe",
+      "cdn": "Generic Drag"
+     },
+     {
+      "line_type": "Flowline",
+      "cdn": "Generic Drag"
+     }
+    ],
+    "reynolds_table": {
+     "source_name": "Generic Drag",
+     "reynolds_number": [
+      10000.0,
+      50000.0,
+      240000.0,
+      255000.0,
+      300000.0,
+      340000.0,
+      380000.0,
+      425000.0,
+      510000.0,
+      600000.0,
+      675000.0,
+      850000.0,
+      1300000.0,
+      1700000.0,
+      8500000.0,
+      25000000.0
+     ],
+     "cdn": [
+      1.2,
+      1.2,
+      1.2,
+      1.19,
+      1.16,
+      1.05,
+      0.8,
+      0.42,
+      0.4,
+      0.42,
+      0.48,
+      0.57,
+      0.68,
+      0.7,
+      0.7,
+      0.7
+     ]
+    }
+   },
+   "axial_drag": {
+    "line_type_cdz": [
+     {
+      "line_type": "Flexjoint",
+      "cdz": 0
+     },
+     {
+      "line_type": "Straked",
+      "cdz": 0.25
+     },
+     {
+      "line_type": "Riser Pipe",
+      "cdz": 0
+     },
+     {
+      "line_type": "Flowline",
+      "cdz": 0
+     }
+    ]
+   },
+   "straked_section": {
+    "line_type": "Straked",
+    "start_arc_length_m": 2.7432000000000003,
+    "length_m": 1219.5048000000002,
+    "od_m": 0.2317750000000001,
+    "id_m": 0.180975,
+    "coating_name": "Coating and Strake",
+    "coating_layers": [
+     {
+      "thickness_m": 0.006096000000000001,
+      "density_kg_per_m3": 922.663490340104
+     },
+     {
+      "thickness_m": 0.024384000000000003,
+      "density_kg_per_m3": 1281.4770699168112
+     }
+    ],
+    "cdn": 1.6,
+    "cdz": 0.25
+   },
+   "flowline_section": {
+    "end": "B",
+    "line_type": "Flowline",
+    "length_m": 426.72,
+    "od_m": 0.231775,
+    "id_m": 0.1905254,
+    "coating_thickness_m": 0.005999988,
+    "coating_density_kg_per_m3": 922.663490340104
    }
   },
   {
@@ -158,7 +283,134 @@
    "wave_height_m": 7.62,
    "wave_period_s": 14.0,
    "current_reference_speed_m_per_s": 0.4572,
-   "current_profile": "power law, exponent 3, zero at seabed"
+   "current_profile": "power law, exponent 3, zero at seabed",
+   "normal_drag": {
+    "reynolds_number_calculation": "Flow direction",
+    "kinematic_viscosity_m2_per_s": 1.3935456e-06,
+    "line_type_cdn": [
+     {
+      "line_type": "TSJ",
+      "cdn": "Generic Drag"
+     },
+     {
+      "line_type": "Straked",
+      "cdn": 1.6
+     },
+     {
+      "line_type": "Riser Pipe",
+      "cdn": "Generic Drag"
+     },
+     {
+      "line_type": "Flowline",
+      "cdn": "Generic Drag"
+     }
+    ],
+    "reynolds_table": {
+     "source_name": "Generic Drag",
+     "reynolds_number": [
+      10000.0,
+      50000.0,
+      240000.0,
+      255000.0,
+      300000.0,
+      340000.0,
+      380000.0,
+      425000.0,
+      510000.0,
+      600000.0,
+      675000.0,
+      850000.0,
+      1300000.0,
+      1700000.0,
+      8500000.0,
+      25000000.0
+     ],
+     "cdn": [
+      1.2,
+      1.2,
+      1.2,
+      1.19,
+      1.16,
+      1.05,
+      0.8,
+      0.42,
+      0.4,
+      0.42,
+      0.48,
+      0.57,
+      0.68,
+      0.7,
+      0.7,
+      0.7
+     ]
+    }
+   },
+   "axial_drag": {
+    "line_type_cdz": [
+     {
+      "line_type": "TSJ",
+      "cdz": 0
+     },
+     {
+      "line_type": "Straked",
+      "cdz": 0.25
+     },
+     {
+      "line_type": "Riser Pipe",
+      "cdz": 0
+     },
+     {
+      "line_type": "Flowline",
+      "cdz": 0
+     }
+    ]
+   },
+   "stress_joint": {
+    "end": "A",
+    "line_type": "TSJ",
+    "length_m": 9.144,
+    "target_segment_length_m": 0.54864,
+    "source_name": "TSJ Profile",
+    "arc_length_m": [
+     0.0,
+     9.144
+    ],
+    "od_m": [
+     0.347472,
+     0.231775
+    ],
+    "id_m": 0.180975,
+    "coating_thickness_m": 0.0
+   },
+   "straked_section": {
+    "line_type": "Straked",
+    "start_arc_length_m": 9.144,
+    "length_m": 1213.104,
+    "od_m": 0.2317750000000001,
+    "id_m": 0.180975,
+    "coating_name": "Coating and Strake",
+    "coating_layers": [
+     {
+      "thickness_m": 0.006096000000000001,
+      "density_kg_per_m3": 922.663490340104
+     },
+     {
+      "thickness_m": 0.024384000000000003,
+      "density_kg_per_m3": 1281.4770699168112
+     }
+    ],
+    "cdn": 1.6,
+    "cdz": 0.25
+   },
+   "flowline_section": {
+    "end": "B",
+    "line_type": "Flowline",
+    "length_m": 426.72,
+    "od_m": 0.231775,
+    "id_m": 0.1905254,
+    "coating_thickness_m": 0.005999988,
+    "coating_density_kg_per_m3": 922.663490340104
+   }
   },
   {
    "id": "a05-spar-flexjoint",
@@ -248,6 +500,125 @@
      162522.06152045671,
      190239.72574716972
     ]
+   },
+   "flex_joint_section": {
+    "end": "A",
+    "line_type": "Flexjoint",
+    "length_m": 2.7432,
+    "target_segment_length_m": 0.3048,
+    "od_m": 0.219075,
+    "id_m": 0.180975,
+    "coating_thickness_m": 0.0
+   },
+   "normal_drag": {
+    "reynolds_number_calculation": "Flow direction",
+    "kinematic_viscosity_m2_per_s": 1.3935456e-06,
+    "line_type_cdn": [
+     {
+      "line_type": "Flexjoint",
+      "cdn": "Generic Drag"
+     },
+     {
+      "line_type": "Straked",
+      "cdn": 1.6
+     },
+     {
+      "line_type": "Riser Pipe",
+      "cdn": "Generic Drag"
+     },
+     {
+      "line_type": "Flowline",
+      "cdn": "Generic Drag"
+     }
+    ],
+    "reynolds_table": {
+     "source_name": "Generic Drag",
+     "reynolds_number": [
+      10000.0,
+      50000.0,
+      240000.0,
+      255000.0,
+      300000.0,
+      340000.0,
+      380000.0,
+      425000.0,
+      510000.0,
+      600000.0,
+      675000.0,
+      850000.0,
+      1300000.0,
+      1700000.0,
+      8500000.0,
+      25000000.0
+     ],
+     "cdn": [
+      1.2,
+      1.2,
+      1.2,
+      1.19,
+      1.16,
+      1.05,
+      0.8,
+      0.42,
+      0.4,
+      0.42,
+      0.48,
+      0.57,
+      0.68,
+      0.7,
+      0.7,
+      0.7
+     ]
+    }
+   },
+   "axial_drag": {
+    "line_type_cdz": [
+     {
+      "line_type": "Flexjoint",
+      "cdz": 0
+     },
+     {
+      "line_type": "Straked",
+      "cdz": 0.25
+     },
+     {
+      "line_type": "Riser Pipe",
+      "cdz": 0
+     },
+     {
+      "line_type": "Flowline",
+      "cdz": 0
+     }
+    ]
+   },
+   "straked_section": {
+    "line_type": "Straked",
+    "start_arc_length_m": 2.7432000000000003,
+    "length_m": 1219.5048000000002,
+    "od_m": 0.21907500000000002,
+    "id_m": 0.180975,
+    "coating_name": "Coating and Strake",
+    "coating_layers": [
+     {
+      "thickness_m": 0.006096000000000001,
+      "density_kg_per_m3": 922.663490340104
+     },
+     {
+      "thickness_m": 0.024384000000000003,
+      "density_kg_per_m3": 1281.4770699168112
+     }
+    ],
+    "cdn": 1.6,
+    "cdz": 0.25
+   },
+   "flowline_section": {
+    "end": "B",
+    "line_type": "Flowline",
+    "length_m": 612.648,
+    "od_m": 0.219075,
+    "id_m": 0.187325,
+    "coating_thickness_m": 0.005999988,
+    "coating_density_kg_per_m3": 922.663490340104
    }
   }
  ]

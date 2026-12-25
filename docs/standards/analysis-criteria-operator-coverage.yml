@@ -7,7 +7,10 @@
 # Excluded on reading: geometric node-selection tolerances, input validation,
 # parser consistency checks and event counters; they compare no response to a limit.
 # ansys also excludes: limits written into generated APDL decks (mudmat.py,
-# weld_assessment.py), which no Python comparison evaluates; receipt replay that
+# weld_assessment.py, padeye.py, and the APDL unity-check lines of
+# pressure_vessel.py), which no Python comparison evaluates; cylinder_criteria.py,
+# whose _check takes its verdict from cylinder_criterion_operators.py (#6993) and so
+# is covered by that module's row; receipt replay that
 # only records a comparator string (analysis_replay.py); exact-decimal parser
 # reconciliation (cylinder_results*.py); and process-time matching
 # (cylinder_absence_collection.py).
@@ -81,11 +84,6 @@ rows:
     line: 76
     operator: "Criterion(operator=absolute_residual, comparator=<=).evaluate(residual, 0)"
     class: shared-operator
-  - module: src/digitalmodel/ansys/cylinder_criteria.py
-    line: 32
-    operator: "abs(residual) <= limit (local absolute residual)"
-    class: gap
-    follow_up: 6993
   - module: src/digitalmodel/ansys/cylinder_agreement.py
     line: 38
     operator: "abs(observed - value) <= tolerance (local absolute residual)"
@@ -173,3 +171,19 @@ rows:
     operator: "abs(volume - expected) / max(abs(expected), 1e-12) > .005 (local relative error)"
     class: gap
     follow_up: 7057
+  - module: src/digitalmodel/ansys/scordelis_lo_deck.py
+    line: 128
+    operator: "(value - REFERENCE_DEFLECTION) / REFERENCE_DEFLECTION (signed relative error)"
+    class: signed-by-design
+    reason: >-
+      Returns the signed error for reporting and defines PASS_BAND; no comparison in
+      the module. The deck test checks the signed error only, at the reference and at
+      1.02 times it (tests/ansys/test_scordelis_lo_deck.py:93-94).
+  - module: src/digitalmodel/ansys/nafems_le1_deck.py
+    line: 124
+    operator: "(sigma_yy - REFERENCE_STRESS) / REFERENCE_STRESS (signed relative error)"
+    class: signed-by-design
+    reason: >-
+      Returns the signed error for reporting and defines PASS_BAND; no comparison in
+      the module. The deck test checks the signed error only, at the reference and at
+      1.02 times it (tests/ansys/test_nafems_le1_deck.py:101-102).

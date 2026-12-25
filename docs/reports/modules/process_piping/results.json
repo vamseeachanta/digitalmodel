@@ -42,6 +42,8 @@
   },
   "bolting": {
     "bolt_count_6": "ValueError: supported bolt counts are 4, 8, 12, 16 and 32",
+    "f12_huge_bolt_count": "ValueError: bolt_count is too large for a float",
+    "f12_subnormal_gasket_area": "ValueError: assembly gasket stress overflowed a float; check the input magnitudes",
     "passes_8_bolts": [
       {
         "bolt_order": [
@@ -150,6 +152,10 @@
       "seating_design_load_n": 60318.57894892,
       "torque_per_bolt_nm": 96.0
     }
+  },
+  "f11_refusals": {
+    "npsha_huge_height": "ValueError: surface_height_m is too large for a float",
+    "tdh_huge_velocity": "ValueError: velocity_head_m overflowed a float (inf); check the inputs"
   },
   "f1_probe": {
     "equivalent_factor_is_nan": true,
@@ -344,6 +350,100 @@
       "k": 0.5,
       "velocity_m_s": 2.0
     },
+    "net1": {
+      "demands_gpm": {
+        "11": 150,
+        "12": 150,
+        "13": 100,
+        "21": 150,
+        "22": 200,
+        "23": 150,
+        "31": 100,
+        "32": 100
+      },
+      "hazen_williams_c": 100.0,
+      "pipes": [
+        [
+          "10",
+          "10",
+          "11",
+          10530,
+          18
+        ],
+        [
+          "11",
+          "11",
+          "12",
+          5280,
+          14
+        ],
+        [
+          "12",
+          "12",
+          "13",
+          5280,
+          10
+        ],
+        [
+          "21",
+          "21",
+          "22",
+          5280,
+          10
+        ],
+        [
+          "22",
+          "22",
+          "23",
+          5280,
+          12
+        ],
+        [
+          "31",
+          "31",
+          "32",
+          5280,
+          6
+        ],
+        [
+          "111",
+          "11",
+          "21",
+          5280,
+          10
+        ],
+        [
+          "112",
+          "12",
+          "22",
+          5280,
+          12
+        ],
+        [
+          "113",
+          "13",
+          "23",
+          5280,
+          8
+        ],
+        [
+          "121",
+          "21",
+          "31",
+          5280,
+          8
+        ],
+        [
+          "122",
+          "22",
+          "32",
+          5280,
+          6
+        ]
+      ],
+      "source_head_ft": 1000.0,
+      "source_node": "10"
+    },
     "npsh": {
       "density_kg_m3": 998.0,
       "npshr_m": 3.0,
@@ -454,6 +554,70 @@
     }
   },
   "minor_loss_head_m": 0.1019716212978,
+  "network": {
+    "f10_unknown_sink": "ValueError: sink '99' is not a network node",
+    "flows_m3_s": {
+      "10": 0.06939921604,
+      "11": 0.03937301199946,
+      "111": 0.02056267458054,
+      "112": 0.01965836079354,
+      "113": 0.003942102105928,
+      "12": 0.01025112174593,
+      "121": 0.008268145262984,
+      "122": 0.004349894017016,
+      "21": 0.002830999857553,
+      "22": 0.005521427354072,
+      "31": 0.001959125622984
+    },
+    "heads_m": {
+      "10": 304.8,
+      "11": 302.6111547188,
+      "12": 301.304631699,
+      "13": 300.7481385936,
+      "21": 300.5912327384,
+      "22": 300.5398870747,
+      "23": 300.4670846317,
+      "31": 299.4832283096,
+      "32": 299.170690422
+    },
+    "inflow_m3_s": 0.06939921604,
+    "iterations": 13,
+    "loops": 3,
+    "lowest_head_node": "32",
+    "max_flow_rel_diff": 0.0003776973901353,
+    "max_flow_rel_diff_pipe": "21",
+    "max_head_abs_diff_m": 0.002290421963323,
+    "max_head_abs_diff_node": "32",
+    "max_loop_residual_m": 3.828731914846e-10,
+    "reference": {
+      "flows_m3_s": {
+        "10": 0.069399223,
+        "11": 0.03937396,
+        "111": 0.02056173,
+        "112": 0.019659491,
+        "113": 0.003941916,
+        "12": 0.010250935,
+        "121": 0.008268271,
+        "122": 0.00434977,
+        "21": 0.002829931,
+        "22": 0.005521614,
+        "31": 0.00195925
+      },
+      "heads_m": {
+        "10": 304.8,
+        "11": 302.6108,
+        "12": 301.3038,
+        "13": 300.747,
+        "21": 300.59,
+        "22": 300.5386,
+        "23": 300.4658,
+        "31": 299.4812,
+        "32": 299.1684
+      },
+      "solver": "EPANET 2.2 through wntr 1.5.0, accuracy 1e-8",
+      "source": "EPANET Example Network 1 (Net1.inp, OpenWaterAnalytics/EPANET, branch dev, retrieved 2026-12-25), pump, tank and pipe 110 removed, node 10 a 1000 ft reservoir"
+    }
+  },
   "npsh": {
     "acceptable": true,
     "margin_m": 8.613990887558,

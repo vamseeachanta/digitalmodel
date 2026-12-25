@@ -38,8 +38,24 @@ def enumerated_roots(register):
         if package["status"] == "enumerated":
             roots.add(package["path"])
         elif package["status"] == "partly-enumerated":
-            roots.update(package["enumerated_paths"])
+            paths = package["enumerated_paths"]
+            assert isinstance(paths, list), package
+            roots.update(paths)
     return roots
+
+
+def unlisted_modules(register, markers, root=ROOT):
+    """Modules under the enumerated roots that contain a marker but have no row."""
+    listed = {row["module"] for row in register["rows"]}
+    missing = []
+    for sub in sorted(enumerated_roots(register)):
+        for path in sorted((root / sub).rglob("*.py")):
+            text = path.read_text(encoding="utf-8")
+            if any(marker in text for marker in markers):
+                rel = path.relative_to(root).as_posix()
+                if rel not in listed:
+                    missing.append(rel)
+    return missing
 
 
 def test_header_records_search_and_all_seven_packages(register):
@@ -97,9 +113,54 @@ def test_openfoam_warm_start_is_enumerated(register):
 
 def test_enumerated_packages_list_every_operator_caller(register):
     """A module that calls a shared or limit operator in an enumerated package has a row."""
-    listed = {row["module"] for row in register["rows"]}
-    for root in sorted(enumerated_roots(register)):
-        for path in sorted((ROOT / root).rglob("*.py")):
-            text = path.read_text(encoding="utf-8")
-            if SHARED_IMPORT in text or "within_limit(" in text:
-                assert path.relative_to(ROOT).as_posix() in listed, path
+    assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(")) == []
+
+
+REFERENCE_MARKERS = ("PASS_BAND", "def relative_error(")
+
+
+def test_enumerated_packages_list_every_reference_check_module(register):
+    """A module that defines a pass band or a relative error against a reference has a row."""
+    assert unlisted_modules(register, REFERENCE_MARKERS) == []
+
+
+@pytest.mark.parametrize("marker", ["PASS_BAND = (0.98, 1.02)\n", "def relative_error(a, b):\n    pass\n"])
+def test_reference_check_scan_covers_partly_enumerated_sub_package(tmp_path, marker):
+    """A marker in an unrowed module of a listed sub-package is reported (#7059 round 2)."""
+    sub = tmp_path / "pkg" / "sub"
+    sub.mkdir(parents=True)
+    (sub / "unrowed.py").write_text(marker, encoding="utf-8")
+    (tmp_path / "pkg" / "outside.py").write_text(marker, encoding="utf-8")
+    register = {
+        "packages": [
+            {"path": "pkg", "status": "partly-enumerated", "enumerated_paths": ["pkg/sub"]}
+        ],
+        "rows": [],
+    }
+    assert unlisted_modules(register, REFERENCE_MARKERS, root=tmp_path) == ["pkg/sub/unrowed.py"]
+
+
+def test_enumerated_paths_must_be_a_list():
+    register = {
+        "packages": [{"path": "pkg", "status": "partly-enumerated", "enumerated_paths": "pkg/sub"}],
+        "rows": [],
+    }
+    with pytest.raises(AssertionError):
+        enumerated_roots(register)
+
+
+def test_gap_rows_do_not_delegate_to_a_shared_operator(register):
+    """A gap row's module neither imports the shared module nor a listed shared-operator module."""
+    shared_modules = {
+        row["module"].removeprefix("src/").removesuffix(".py").replace("/", ".")
+        for row in register["rows"]
+        if row["class"] == "shared-operator"
+    }
+    for row in register["rows"]:
+        if row["class"] != "gap":
+            continue
+        text = (ROOT / row["module"]).read_text(encoding="utf-8")
+        assert SHARED_IMPORT not in text, row
+        for dotted in shared_modules:
+            package, _, name = dotted.rpartition(".")
+            assert dotted not in text and f"from {package} import {name}" not in text, (row, dotted)

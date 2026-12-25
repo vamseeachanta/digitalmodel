@@ -177,6 +177,10 @@ def watch_circle_limit(
     """The largest allowable vessel offset (governing UC <= 1) at THIS condition,
     as a watch-circle radius [m], plus the governing limit name.
 
+    When every offset of the sweep is allowable no limit is reached: the radius
+    is the sweep end (a lower bound on the watch circle) and the name is
+    ``None`` (#7102, F16).
+
     The current in ``condition`` drives both this limit (via the flex-joint angle
     the offset produces) AND the drift force in ``drift_off_screen`` — one design
     condition. The angle limits come fail-closed from the cited getters through
@@ -205,10 +209,13 @@ def watch_circle_limit(
         return 0.0, gov
     last = int(allowable_idx.max())
     r_watch_m = watch_circle_radius_m(float(offsets_pct[last]), water_depth_m)
-    # the limit that first bites just outside the allowable region (or the last
-    # governing limit if the whole sweep is allowable)
-    gov_idx = min(last + 1, len(offsets_pct) - 1)
-    governing = str(result.governing_limit[gov_idx, 0, 0])
+    if last == len(offsets_pct) - 1:
+        # The whole sweep is allowable: no limit is reached, so the radius is the
+        # sweep end, a lower bound on the watch circle, and no limit governs
+        # (review finding F16, #7102).
+        return r_watch_m, None
+    # the limit that first bites just outside the allowable region
+    governing = str(result.governing_limit[last + 1, 0, 0])
     return r_watch_m, governing
 
 
@@ -271,6 +278,8 @@ def drift_off_screen(
         "m_eff_used_kg": m_eff_low,
         "thrust_efficiency": eta,
         "governing_limit": governing,
+        # "sweep_end": no limit within the offset sweep; r_watch_m is a lower bound
+        "watch_circle_basis": "limit" if governing is not None else "sweep_end",
         "environmental_force_components_kn": components_kn,
         "standards": [
             {"id": "API-RP-16Q", "note": "flex-joint angle limit (cited getter)"},
