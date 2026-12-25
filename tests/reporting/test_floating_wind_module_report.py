@@ -131,6 +131,7 @@ def assert_revision_c(data):
     assert scr["f10_no_load_case"] == "ValueError: screen_concept needs at least one load case"
     assert_revision_d(data)
     assert_revision_e(data)
+    assert_revision_f(data)
 
 
 def hand_semi(n=3, d=12.5, r=40.0, t=20.0, hp=7.0, vp=10000.0, steel=4000.0,
@@ -223,6 +224,51 @@ def test_wrong_revision_e_value_fails_oracle():
 def test_report_records_revision_e():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>E</td>" in text and "[H12]" in text
+
+
+def hand_barge(length=60.0, beam=50.0, t=10.0, cb=0.95, cwp=1.0, steel=3000.0, ca3=0.8,
+               ca5=0.3, rna=1017.0, tower=1263.0, hub=150.0, base=15.0):
+    """H13: barge hydrostatics and periods from closed forms."""
+    rho, g = 1025.0, 9.80665
+    vol = length * beam * t * cb
+    disp = rho * vol / 1000.0
+    awp = cwp * length * beam
+    bm = cwp * length * beam**3 / 12 / vol
+    top = rna + tower
+    top_cg = t + (rna * hub + tower * 0.5 * (base + hub)) / top
+    ballast = disp - steel - top
+    z = ((steel, 0.50 * t), (ballast, 0.05 * t), (top, top_cg))
+    kg = sum(m * h for m, h in z) / disp
+    gm = t / 2 + bm - kg
+    i55 = sum(m * (h - kg) ** 2 for m, h in z) + disp * beam**2 / 12
+    return {"displacement_t": disp, "ballast_mass_t": ballast, "waterplane_area_m2": awp,
+            "KB_m": t / 2, "BM_m": bm, "KG_m": kg, "GM_m": gm,
+            "heave_natural_period_s": 2 * math.pi * math.sqrt((1 + ca3) * disp * 1000.0 / (rho * g * awp)),
+            "pitch_natural_period_s": 2 * math.pi * math.sqrt((1 + ca5) * i55 * 1000.0 / (rho * g * vol * gm)),
+            "pitch_radius_gyration_m": math.sqrt(i55 / disp)}
+
+
+def assert_revision_f(data):
+    """Revision F: the barge worked by hand (H13) and the F14 refusals of the rest."""
+    barge = data["barge"]
+    for key, value in hand_barge().items():
+        assert barge["properties"][key] == pytest.approx(value, rel=1e-12), key
+    assert barge["properties"]["feasible"] is True
+    for key in ("f14_barge_infinite_beam", "f14_barge_boolean_draft", "f14_spar_infinite_diameter",
+                "f14_spar_boolean_draft", "f14_topside_infinite_hub", "f14_topside_boolean_rna"):
+        assert barge[key].startswith("ValidationError"), key
+
+
+def test_wrong_revision_f_value_fails_oracle():
+    data = builder().calculate()
+    data["barge"]["properties"]["heave_natural_period_s"] /= math.sqrt(1.8)  # no heave added mass
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_records_revision_f():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>F</td>" in text and "[H13]" in text and "F16, open" in text
 
 
 def test_committed_results_match_hand_calculation():
