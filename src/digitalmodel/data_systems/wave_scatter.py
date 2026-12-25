@@ -1,4 +1,4 @@
-# ABOUTME: Hs-Tp wave scatter diagrams counted from free NDBC buoy records (#7313).
+# ABOUTME: Hs-Tp wave scatter diagrams counted from free buoy records, NDBC and WA DoT (#7313).
 # ABOUTME: Record length and gaps, cited catalogue loader, solver-neutral sea-state cases.
 """Wave scatter diagrams computed from free buoy records (#7313).
 
@@ -31,8 +31,17 @@ counted; it does not redistribute counts between bins.
 (``digitalmodel.parametrics.case_spec``) with its occurrence probability;
 ``expand_matrix`` varies caller-chosen axes over those cases.
 
-Not established here (#7313): a long-term scatter diagram (one year of one
-buoy is held; NDBC was not reachable from the run that built this slice),
+A multi-year row, ``dotwa-rottnest-island-02-2005-2010``, comes from the WA
+Department of Transport Rottnest Island 02 Waverider (48 m water depth,
+2005-2010, CC BY 4.0 via the AODN). Its hourly extract is held in
+``data/wave_scatter/series`` and was built by
+``scripts/data/dotwa_wave_hourly.py`` (good QC flag only, first sample of each
+UTC hour). Its period is the spectral peak period ``WPPE``; its Tp edges run
+to 23 s because the record holds swell periods above 18 s.
+``build_dotwa_rottnest_record`` rebuilds that row.
+
+Not established here (#7313): a long-term scatter from the NDBC archive
+(NDBC was not reachable from the cloud runs),
 wave direction distributions (the held hourly file keeps no ``MWD`` column),
 and the regional metocean schema of #7308-#7312.
 """
@@ -68,10 +77,15 @@ NDBC_44008_2023 = (
     Path(__file__).resolve().parents[1] / "wind_energy" / "data" / "ndbc_44008_2023_hourly.csv.gz"
 )
 
+DOTWA_ROTTNEST_02 = (
+    _ROOT / "data" / DATABASE / "series" / "dotwa_rottnest_island_02_2005_2010_hourly.csv.gz"
+)
+
 # Bin widths of the catalogue rows. They are a counting choice of this
 # catalogue, not values from a standard: 0.5 m in Hs and 1 s in Tp.
 HS_EDGES_M = tuple(0.5 * i for i in range(0, 25))  # 0.0 to 12.0 m
 TP_EDGES_S = tuple(float(i) for i in range(2, 19))  # 2 to 18 s
+TP_EDGES_SWELL_S = tuple(float(i) for i in range(2, 24))  # 2 to 23 s, for long-period swell
 _HOUR = timedelta(hours=1)
 
 
@@ -124,15 +138,22 @@ def _parse_time(text: str) -> datetime:
 
 
 def read_hourly(path: str | Path = NDBC_44008_2023) -> list[dict[str, Any]]:
-    """Read the hourly file: ``time_utc`` with ``hs_m``/``tp_s`` or ``None``."""
+    """Read the hourly file: ``time_utc`` with ``hs_m``/``tp_s`` or ``None``.
+
+    The NDBC file names the columns ``wvht_m`` and ``dpd_s``; the WA DoT
+    extract names them ``hs_m`` and ``tp_s``.
+    """
     opener = gzip.open if str(path).endswith(".gz") else open
     with opener(path, "rt", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fields = reader.fieldnames or []
+        hs_key, tp_key = ("wvht_m", "dpd_s") if "wvht_m" in fields else ("hs_m", "tp_s")
         rows = []
-        for row in csv.DictReader(handle):
+        for row in reader:
             rows.append({
                 "time_utc": _parse_time(row["time_utc"]),
-                "hs_m": float(row["wvht_m"]) if row["wvht_m"] else None,
-                "tp_s": float(row["dpd_s"]) if row["dpd_s"] else None,
+                "hs_m": float(row[hs_key]) if row[hs_key] else None,
+                "tp_s": float(row[tp_key]) if row[tp_key] else None,
             })
     return rows
 
@@ -195,6 +216,39 @@ def build_record(path: str | Path = NDBC_44008_2023) -> dict[str, Any]:
             "wave direction distribution: the held hourly file keeps no MWD column",
         ],
     }
+
+
+def build_dotwa_rottnest_record(path: str | Path = DOTWA_ROTTNEST_02) -> dict[str, Any]:
+    """Catalogue row of the WA DoT Rottnest Island 02 buoy, 2005-2010, from the held file.
+
+    Station position and depth are the global attributes of the source files
+    (``geospatial_lat_min``, ``geospatial_lon_min``, ``water_depth``).
+    """
+    rows = read_hourly(path)
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    return {
+        "id": "dotwa-rottnest-island-02-2005-2010",
+        "status": "cited",
+        "citation_id": "dotwa-rottnest-island-02-2005-2010",
+        "station": {"publisher_id": "ROTTNEST-ISLAND-02", "latitude_deg": -32.0942,
+                    "longitude_deg": 115.4078, "water_depth_m": 48.0},
+        "period_basis": "peak_spectral_period_wppe",
+        "record": record_summary(rows),
+        "hs_edges_m": list(HS_EDGES_M),
+        "tp_edges_s": list(TP_EDGES_SWELL_S),
+        "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
+                                tp_edges_s=TP_EDGES_SWELL_S),
+        "wave_direction": None,
+        "not_established": [
+            "long-term statistics beyond 2005-2010: later years of the buoy are not counted",
+            "wave direction distribution: the source files hold no direction variable",
+            "deep-water conditions: the buoy lies in 48 m water depth off the south-west"
+            " coast of Western Australia, outside the North West Shelf",
+        ],
+    }
+
+
+RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record)
 
 
 def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
@@ -360,16 +414,15 @@ def expand_matrix(
     return cases
 
 
-def write_catalogue(directory: str | Path = DEFAULT_CATALOGUE,
-                    path: str | Path = NDBC_44008_2023) -> Path:
-    """Rewrite ``data.json`` of the catalogue from the held hourly file."""
+def write_catalogue(directory: str | Path = DEFAULT_CATALOGUE) -> Path:
+    """Rewrite ``data.json`` of the catalogue from the held hourly files."""
     target = Path(directory) / "data.json"
     document = {
         "schema_version": 1,
         "database": DATABASE,
         "units": {"hs": "m", "tp": "s", "record": "h", "latitude": "deg", "longitude": "deg",
                   "water_depth": "m"},
-        "records": [build_record(path)],
+        "records": [builder() for builder in RECORD_BUILDERS],
     }
     target.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
     return target
