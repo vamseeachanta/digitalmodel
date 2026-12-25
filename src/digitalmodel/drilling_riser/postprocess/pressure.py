@@ -15,7 +15,9 @@ POISSON = 0.3
 
 
 def _check(od: float, t: float) -> None:
-    if od <= 0.0 or t <= 0.0 or 2.0 * t >= od:
+    """OD and wall: finite positive real scalars (NumPy accepted), wall under half the OD."""
+    od, t = _v.positive("od", od), _v.positive("t", t)
+    if 2.0 * t >= od:
         raise ValueError(f"invalid pipe geometry: OD {od}, wall {t}")
 
 

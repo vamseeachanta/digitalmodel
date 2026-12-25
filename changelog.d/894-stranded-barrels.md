@@ -1,0 +1,1 @@
+- `field_development.stranded_barrels`: aggregate the stranded-barrel recovery gap across fields as a low/high range in MMbbl and billion USD, with interventions-deferred volume reported apart, from caller-supplied YAML inputs (#894).

@@ -651,3 +651,48 @@ def test_lifting_criteria_accept_numpy_int32():
     result = lifting_check(_curve(), case, W, crit, downflooding_angle_deg=None)
     assert result.passed
     assert result.equilibrium_heel_deg == pytest.approx(1.9377, abs=5e-3)
+
+
+# -- #6492 follow-up (after-merge read): 46 CFR 173.020(d) heel limits --------------
+# 173.020(c)-(d) lets a vessel within the hull-proportion ranges show it will not
+# heel beyond main-deck immersion / bilge emergence (protected, partially
+# protected, Great Lakes summer) or half the freeboard / half the draft (exposed,
+# Great Lakes winter). Those are geometric heel limits, so the docstrings must
+# not say Subpart B has no equilibrium-heel limit.
+
+
+def test_lifting_criteria_docstring_names_173_020_d_heel_limits():
+    doc = LiftingCriteria.__doc__
+    assert "no equilibrium-heel limit" not in doc
+    assert "no numeric heel limit" in doc
+    assert "173.020(d)" in doc
+
+
+def test_module_docstring_names_173_020_d_heel_limits():
+    from digitalmodel.naval_architecture import vessel_stability_screening as mod
+
+    assert "states neither of these two" not in mod.__doc__
+    assert "173.020(d)" in mod.__doc__
+
+
+def test_lifting_example_names_40_deg_as_173_020_b_area_cap():
+    block = _lifting_example_block()
+    assert "states none of" not in block
+    assert "40 deg" in block and "area cap in 173.020(b)" in block
+    assert "3.05 m-deg (protected/partially protected)" in block
+
+
+@pytest.mark.parametrize(
+    "hook_load, outreach",
+    [(float("nan"), 15.0), (100.0, float("nan")), (float("inf"), 15.0)],
+)
+def test_crane_case_rejects_non_finite_hook_inputs(hook_load, outreach):
+    with pytest.raises(ValueError):
+        CraneHeelingCase.from_hook_load("main crane", hook_load, outreach)
+
+
+def test_crane_case_numpy_int64_moment_matches_float():
+    np = pytest.importorskip("numpy")
+    case = CraneHeelingCase(name="main crane", heeling_moment_t_m=np.int64(1500))
+    # 1500 / 8200 = 0.18292683 m at zero heel
+    assert case.heeling_arm_m(8200.0, 0.0) == pytest.approx(0.18292683, rel=1e-7)

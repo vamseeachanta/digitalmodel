@@ -31,7 +31,9 @@ def catenaryEquation(data):
         stacklevel=2
     )
 
-    if data.get("F") is not None:
+    # Force needs both F and w, as in the adapter; F alone is retained input
+    # and the angle route (or a loud ValueError) follows (#2756).
+    if data.get("F") is not None and data.get("w") is not None:
         # Share the corrected E1-E2 force route, with w already in N/m.
         from .catenary_equation import CatenaryCalculator
         CatenaryCalculator().calculate(data)

@@ -5,7 +5,8 @@ coefficients. It reports geometry, supplied finite table coverage and flow
 numbers; it does not establish hydrodynamic validity. Overall qualification
 remains NOT_EVALUATED pending a geometry/flow-specific engineering basis and
 an independent force benchmark. Horizontal use of the heave correction is
-unqualified. The heave basis also needs independent source readback.
+unqualified. ``beyond_table_sensitivity`` reports how far the legacy
+infinity-sentinel interpolation can move a coefficient. The heave basis also needs independent source readback.
 
 Sources opened for the dimensionless definitions:
 * NASA Glenn, 'Reynolds Number' (undated), Re = U D / nu:
@@ -22,6 +23,8 @@ No licensed table values or inferred applicability thresholds are supplied.
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common import validate
+
 
 REYNOLDS_SOURCE = (
     "NASA Glenn, Reynolds Number (undated), Re=UD/nu; "
@@ -34,10 +37,9 @@ KC_SOURCE = (
 )
 
 
-def _positive(name: str, value: float) -> None:
-    """Reject non-finite or nonpositive lengths, times and viscosity."""
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be finite and positive")
+def _positive(name: str, value: float) -> float:
+    """Return a finite positive real scalar; booleans and non-reals are refused."""
+    return validate.positive(name, value)
 
 
 @dataclass(frozen=True)
@@ -85,8 +87,7 @@ def flow_numbers(
     automatically. Missing viscosity or period yields None, not a true zero.
     A missing period does not establish steady flow.
     """
-    if not math.isfinite(speed_m_s) or speed_m_s < 0:
-        raise ValueError("speed_m_s must be finite and nonnegative")
+    validate.non_negative("speed_m_s", speed_m_s)
     _positive("characteristic_length_m", characteristic_length_m)
     missing = []
     for name, value in (
@@ -229,4 +230,60 @@ def qualify_rectangular_h103(
             "Square-rod geometry alone does not establish drag applicability",
             "Finite table coverage does not establish physical applicability",
         ],
+    }
+
+
+def beyond_table_sensitivity(
+    *,
+    ratio: float,
+    last_ratio: float,
+    last_value: float,
+    limit_value: float,
+    sentinel_ratio: float,
+    source: str,
+) -> dict:
+    """Bound a coefficient looked up above the last finite tabulated ratio.
+
+    The legacy solver (buoy_base._interpolate, scipy interp1d) replaces the
+    table's infinite-ratio row by a finite ``sentinel_ratio`` and interpolates
+    linearly from (last_ratio, last_value) to (sentinel_ratio, limit_value).
+    That value depends on the arbitrary sentinel. This function reports it
+    next to the interval [min, max] of last_value and limit_value, which
+    contains the coefficient only if it approaches the limit monotonically.
+    Monotonicity is an assumption the caller must establish from the source.
+
+    Accepted domain: every ratio and coefficient is a finite positive real
+    scalar (Python or NumPy; booleans, None, NaN, complex, text, dates and
+    masked values are refused); last_ratio < ratio; last_ratio <
+    sentinel_ratio; source is non-empty text naming the table. Above the
+    sentinel the legacy call raises, so legacy_linear_value is None.
+    """
+    r = _positive("ratio", ratio)
+    r_last = _positive("last_ratio", last_ratio)
+    c_last = _positive("last_value", last_value)
+    c_inf = _positive("limit_value", limit_value)
+    r_sentinel = _positive("sentinel_ratio", sentinel_ratio)
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("source must identify the table and edition")
+    if r <= r_last:
+        raise ValueError("ratio must exceed last_ratio; use the table itself")
+    if r_sentinel <= r_last:
+        raise ValueError("sentinel_ratio must exceed last_ratio")
+    within = r <= r_sentinel
+    legacy = None
+    deviation = None
+    if within:
+        # Linear interpolation between the last node and the sentinel node.
+        legacy = c_last + (c_inf - c_last) * (r - r_last) / (r_sentinel - r_last)
+        deviation = abs(c_inf - legacy)
+    low, high = min(c_last, c_inf), max(c_last, c_inf)
+    return {
+        "legacy_linear_value": legacy,
+        "legacy_deviation_from_limit": deviation,
+        "sentinel_coverage": "WITHIN_SENTINEL" if within else "ABOVE_SENTINEL",
+        "monotone_bounds": (low, high),
+        "bound_width": high - low,
+        "bound_basis": "ASSUMED_MONOTONE",
+        "status": "NOT_EVALUATED",
+        "source": source,
     }
