@@ -139,7 +139,7 @@ def test_record_spectrum_doubled_target_gives_factor_two():
 # Record B = [0.2, 0.2]: f = 5, MSE = 0. Record C = [1.0, 2.0]:
 # f = 1/sqrt(2) = 0.707107, MSE = (ln sqrt 2)² = 0.120113.
 
-from digitalmodel.seismic.scaling import select_suite  # noqa: E402
+from digitalmodel.seismic.scaling import _within, select_suite  # noqa: E402
 
 SUITE = [[0.5, 2.0], [0.2, 0.2], [1.0, 2.0]]
 
@@ -173,15 +173,21 @@ def test_factor_limits_exclude_out_of_range_records():
 
 
 def test_factor_on_a_limit_counts_as_inside():
-    # Built as callers build it: target = 4 * 0.3 gives f = 4.000000000000001
-    # and target = 0.3 / 4 gives f = 0.24999999999999994, a float step past
-    # the limits 4 and 0.25; both count as on the limit and are kept.
+    # Built as callers build it: target = 4 * 0.3 and target = 0.3 / 4 give
+    # factors on the limits 4 and 0.25, or a float step past them (the last
+    # bit of exp/log varies by platform); either way they are kept.
     suite = select_suite([[0.3, 0.3]], [4 * 0.3, 4 * 0.3], 1, factor_limits=(0.25, 4.0))
-    assert suite.scale_factors[0] > 4.0
+    assert suite.scale_factors[0] == pytest.approx(4.0, rel=1e-12)
     np.testing.assert_array_equal(suite.indices, [0])
     suite = select_suite([[4 * 0.3, 4 * 0.3]], [0.3, 0.3], 1, factor_limits=(0.25, 4.0))
-    assert suite.scale_factors[0] < 0.25
+    assert suite.scale_factors[0] == pytest.approx(0.25, rel=1e-12)
     np.testing.assert_array_equal(suite.indices, [0])
+
+
+def test_factor_one_float_step_past_a_limit_is_inside():
+    # Platform-independent: a factor exactly one float step outside a limit.
+    assert _within(np.nextafter(4.0, np.inf), 0.25, 4.0)
+    assert _within(np.nextafter(0.25, 0.0), 0.25, 4.0)
 
 
 def test_factor_just_past_a_limit_is_dropped():
