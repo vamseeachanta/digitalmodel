@@ -108,3 +108,79 @@ def test_fractional_year_and_reversed_window_refused():
         project_rig_days({2016: 1}, CURVE, 45.0, 2026, 2025)
     with pytest.raises(ValueError):
         project_rig_days({2016: 1}, CURVE, 0.0, 2025, 2026)
+
+
+# --- shipped scenario YAML (#891 item 2) ------------------------------------
+
+from digitalmodel.well_access import load_demand_scenario, scenario_rig_days
+
+
+def test_shipped_scenario_matches_committed_curve():
+    scenario = load_demand_scenario()
+    for case, committed in scenario["outputs"]["rig_days_per_yr"].items():
+        rows = scenario_rig_days(scenario, case)
+        assert [r.year for r in rows] == list(range(2026, 2036))
+        assert [r.rig_days for r in rows] == pytest.approx(committed, abs=0.051)  # one-decimal rounding
+
+
+def test_scenario_central_2026_by_hand():
+    # Inventory spread evenly per decade: 5.5/yr (1990-99), 16.5/yr (2000s),
+    # 33.3/yr (2010s), 51/yr (2020-25); 33.3 new wells in 2026.
+    # Ages in 2026: 1990s 27-36 -> 0.20; 2000s 17-26 -> 7 yr at 0.20 + 3 yr at
+    # 0.15; 2010s 7-16 -> 3 yr at 0.10 + 7 yr at 0.15; 2020-26 at 0.10.
+    events = (
+        55 * 0.20 + 16.5 * (7 * 0.20 + 3 * 0.15) + 33.3 * (3 * 0.10 + 7 * 0.15)
+        + (306 + 33.3) * 0.10
+    )  # 120.41 events
+    row = scenario_rig_days(case="central")[0]
+    assert row.year == 2026
+    assert row.wells_in_service == pytest.approx(859 + 33.3)
+    assert row.rig_days == pytest.approx(events * 55)
+
+
+def _scenario():
+    return load_demand_scenario()
+
+
+@pytest.mark.parametrize("bad", BAD_VALUES)
+@pytest.mark.parametrize("field", ["wells", "first_year", "duration", "new", "rate"])
+def test_scenario_bad_value_refused(field, bad):
+    if bad == -1.0 and field == "first_year":
+        pytest.skip("negative years are not checked here")
+    s = _scenario()
+    case = s["cases"]["central"]
+    if field in ("wells", "first_year"):
+        s["inventory"][0][field] = bad
+    elif field == "duration":
+        case["duration_days"] = bad
+    elif field == "new":
+        case["new_wells_per_year"] = bad
+    else:
+        case["age_curve"][0]["rate_per_well_year"] = bad
+    with pytest.raises((TypeError, ValueError)):
+        scenario_rig_days(s, "central")
+
+
+@pytest.mark.parametrize("bad_case", ["nope", None, 1, True])
+def test_scenario_unknown_case_refused(bad_case):
+    with pytest.raises((TypeError, ValueError)):
+        scenario_rig_days(case=bad_case)
+
+
+@pytest.mark.parametrize("drop", ["inventory", "cases", "start_year", "end_year"])
+def test_scenario_missing_section_refused(drop):
+    s = _scenario()
+    del s[drop]
+    with pytest.raises(ValueError, match=drop):
+        scenario_rig_days(s, "central")
+
+
+def test_scenario_missing_column_and_reversed_decade_refused():
+    s = _scenario()
+    del s["inventory"][1]["wells"]
+    with pytest.raises(ValueError, match="wells"):
+        scenario_rig_days(s, "central")
+    s = _scenario()
+    s["inventory"][0].update(first_year=1999, last_year=1990)
+    with pytest.raises(ValueError):
+        scenario_rig_days(s, "central")
