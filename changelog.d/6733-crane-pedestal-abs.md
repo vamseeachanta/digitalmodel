@@ -1,0 +1,1 @@
+- ABS allowable stress F = Fy Sc (2-2/5.3 Table 1, 2-2/5.5) and pedestal factor (2-2/5.15) for the W2 pedestal checks (`structural.crane_pedestal_abs`, #6733).

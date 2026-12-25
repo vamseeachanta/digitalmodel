@@ -80,8 +80,9 @@ exporter.to_aqwa_format("aqwa.dat")
 ```
 
 The OrcaFlex file is plain JSON, not a native OrcaFlex data file; convert it with your own script.
-The AQWA writer does not change axes. AQWA's +y is port and its yaw is counter-clockwise, so negate sway and yaw
-before use; see the mapping table in [CONVENTIONS.md](../../../../src/digitalmodel/hydrodynamics/passing_ship/CONVENTIONS.md).
+Both writers change axes. AQWA and OrcaFlex vessel axes are right-handed with +z up, so +y is port and yaw is
+positive bow-to-port: the files carry the calculator's sway and yaw negated and its surge unchanged. See the mapping
+table in [CONVENTIONS.md](../../../../src/digitalmodel/hydrodynamics/passing_ship/CONVENTIONS.md).
 
 ## Mooring response
 

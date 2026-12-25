@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 
 import yaml
 
+from digitalmodel.common.source_digest import source_text_sha256
 from digitalmodel.infrastructure.persistence.provenance import (
     DataProvenance, compute_hash,
 )
@@ -117,7 +118,7 @@ def _code_identity():
                             capture_output=True, text=True, env=env, check=True)
     return {"git_revision": result.stdout.strip(), "python": sys.version,
             "executable": sys.executable, "source_root": str(root),
-            "workflow_sha256": {name: compute_hash(Path(__file__).parent / name)
+            "workflow_sha256": {name: source_text_sha256(Path(__file__).parent / name)
                                 for name in ('orcaflex_reproduce.py', 'orcaflex_reproduce_results.py')}}
 
 

@@ -320,6 +320,51 @@ def test_closed_tetrahedron_topology(tmp_path, tetrahedron, separate_vertices):
     assert stats.num_edges == 6  # Six distinct edges of the fixture tetrahedron.
 
 
+# S085: a repeated position is a duplicate only in topological context.
+# STL repeats coordinates per facet by format; an indexed mesh that reaches one
+# position through two referenced indices has an unwelded seam.
+@pytest.mark.parametrize("format_type,separate_vertices,extra_record,expected", [
+    ("stl_ascii", True, False, False),
+    ("stl_binary", True, False, False),
+    ("obj", False, False, False),
+    ("obj", True, False, True),
+    ("obj", False, True, False),  # Unreferenced repeated record.
+])
+def test_duplicate_vertices_use_topology_context(
+    tmp_path, tetrahedron, format_type, separate_vertices, extra_record, expected
+):
+    vertices, faces = tetrahedron
+    if separate_vertices:
+        vertices = vertices[faces].reshape(-1, 3)
+        faces = np.arange(len(vertices)).reshape(-1, 3)
+    if extra_record:
+        vertices = np.vstack((vertices, vertices[0]))
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", format_type, vertices, faces
+    )
+    assert stats.has_duplicate_vertices is expected
+    assert stats.is_watertight  # Welded closure is unchanged by the encoding.
+
+
+# S083: an edge ratio with a zero-length edge is unbounded. The face must
+# report an infinite aspect ratio, never the maximum of the other faces.
+@pytest.mark.parametrize("bad_face", [[0, 0, 1], [1, 2, 2], [3, 3, 3]])
+@pytest.mark.parametrize("index_type", [int, np.int32])
+def test_zero_length_edge_aspect_ratio_unbounded(
+    tmp_path, tetrahedron, bad_face, index_type
+):
+    vertices, faces = tetrahedron
+    validator = GeometryValidator(str(tmp_path))
+    closed = validator._compute_mesh_statistics("synthetic", "obj", vertices, faces)
+    # Fixture faces: edges 1, 1, sqrt(2) and one equilateral face, sqrt(2) each.
+    assert closed.max_aspect_ratio == pytest.approx(np.sqrt(2.0))
+    faces = np.vstack((faces, bad_face)).astype(index_type)
+    stats = validator._compute_mesh_statistics("synthetic", "obj", vertices, faces)
+    assert stats.max_aspect_ratio == np.inf
+    assert stats.has_degenerate_faces
+    assert validator._assess_quality(stats) < validator._assess_quality(closed)
+
+
 @pytest.mark.parametrize("defect", ["hole", "duplicate", "nonmanifold"])
 def test_topology_defects_are_not_closed(tmp_path, tetrahedron, defect):
     vertices, faces = tetrahedron
