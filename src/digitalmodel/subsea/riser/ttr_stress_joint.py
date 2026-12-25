@@ -19,6 +19,12 @@ Technol. 106(1), 1984), with hydrostatic ``p_i = p_top + rho_c g (L - z)`` and
 ``p_e = rho_w g (L - z)``: the water surface is at the riser top, as in the
 submerged weight used over the whole length by the screen; axial stress ``T_tw / A_steel`` and the
 extreme-fibre axial stress ``T_tw / A_steel + |M| (OD / 2) / I`` follow.
+Hoop and radial stress at the bore and outer surface follow the Lame
+thick-wall solution under ``p_i`` and ``p_e`` (Timoshenko and Goodier, Theory
+of Elasticity, 3rd ed., 1970, thick-walled cylinder). The von Mises stress of
+the three principal stresses (axial with bending ``M r / I`` on the tension and
+compression sides, hoop, radial; no shear or torsion) is the largest of the
+four wall points of each section.
 
 API STD 2RD is the method basis, as in :mod:`.ttr_screening`. The stress-joint
 length and base wall are caller inputs; this module holds no stress-joint
@@ -55,6 +61,14 @@ TAPERED_JOINT_AXIAL_NOT_ESTABLISHED = (
     "the combined stress is axial plus bending at the extreme fibre, without hoop or radial stress; "
     "the water surface is taken at the riser top (no in-air length).",
 ) + TAPERED_JOINT_NOT_ESTABLISHED[2:]
+
+#: Gaps when hoop, radial and von Mises stress in the joint are reported.
+TAPERED_JOINT_PRESSURE_NOT_ESTABLISHED = (
+    TAPERED_JOINT_NOT_ESTABLISHED[0],
+    "Stress concentration at the joint ends, an allowable stress in the joint and the von Mises "
+    "utilisation against it are not established; the water surface is taken at the riser top "
+    "(no in-air length).",
+) + TAPERED_JOINT_NOT_ESTABLISHED[3:]
 
 _MIN_INTERVALS = 400
 _MAX_INTERVALS = 100_000
@@ -98,6 +112,16 @@ class TTRTaperedJointResult:
     joint_combined_axial_stress_pa: np.ndarray | None = None
     peak_joint_combined_axial_stress_pa: float | None = None
     peak_joint_combined_axial_stress_location_m: float | None = None
+    #: Lame hoop stress at the bore and at the outer surface [Pa]; None without pressures.
+    joint_hoop_stress_inner_pa: np.ndarray | None = None
+    joint_hoop_stress_outer_pa: np.ndarray | None = None
+    #: Radial stress at the bore (``-p_i``) and outer surface (``-p_e``) [Pa]; None without pressures.
+    joint_radial_stress_inner_pa: np.ndarray | None = None
+    joint_radial_stress_outer_pa: np.ndarray | None = None
+    #: Largest von Mises stress of the four wall points of each section [Pa]; None without pressures.
+    joint_von_mises_stress_pa: np.ndarray | None = None
+    peak_joint_von_mises_stress_pa: float | None = None
+    peak_joint_von_mises_stress_location_m: float | None = None
     not_established: tuple[str, ...] = TAPERED_JOINT_NOT_ESTABLISHED
 
     @property
@@ -211,7 +235,9 @@ def screen_ttr_tapered_stress_joint(
     With ``top_internal_pressure_pa`` (gauge, at the riser top; the water
     surface is taken at the riser top, consistent with the submerged weight
     over the whole length) a single casing gets the ``joint_true_wall_tension_n``,
-    ``joint_axial_stress_pa`` and ``joint_combined_axial_stress_pa`` arrays.
+    ``joint_axial_stress_pa`` and ``joint_combined_axial_stress_pa`` arrays,
+    the Lame hoop and radial stress at the bore and outer surface, and the
+    von Mises stress (``joint_von_mises_stress_pa``) with its peak.
     With inner strings the tension sharing between strings is not
     established, so the pressures are refused.
     """
@@ -308,7 +334,20 @@ def screen_ttr_tapered_stress_joint(
         s_a = t_tw / (math.pi / 4.0 * (joint_od**2 - bore**2))
         s_c = s_a + np.abs(joint_s)
         kc = int(np.argmax(s_c))
-        for arr in (t_tw, s_a, s_c):
+        ri, ro = bore / 2.0, joint_od / 2.0
+        span = ro**2 - ri**2
+        lame_a = (p_i * ri**2 - p_e * ro**2) / span
+        lame_b = (p_i - p_e) * ri**2 * ro**2 / span
+        hoop_in, hoop_out = lame_a + lame_b / ri**2, lame_a + lame_b / ro**2
+        rad_in, rad_out = lame_a - lame_b / ri**2, lame_a - lame_b / ro**2
+        m_over_i = np.abs(joint_m) / joint_i
+        vm = np.zeros_like(joint_z)
+        for r_wall, hoop, radial in ((ri, hoop_in, rad_in), (ro, hoop_out, rad_out)):
+            for sign in (1.0, -1.0):
+                ax = s_a + sign * m_over_i * r_wall
+                vm = np.maximum(vm, np.sqrt(0.5 * ((ax - hoop) ** 2 + (hoop - radial) ** 2 + (radial - ax) ** 2)))
+        kv = int(np.argmax(vm))
+        for arr in (t_tw, s_a, s_c, hoop_in, hoop_out, rad_in, rad_out, vm):
             arr.flags.writeable = False
         axial = dict(
             joint_true_wall_tension_n=t_tw,
@@ -316,7 +355,14 @@ def screen_ttr_tapered_stress_joint(
             joint_combined_axial_stress_pa=s_c,
             peak_joint_combined_axial_stress_pa=float(s_c[kc]),
             peak_joint_combined_axial_stress_location_m=float(joint_z[kc]),
-            not_established=TAPERED_JOINT_AXIAL_NOT_ESTABLISHED,
+            joint_hoop_stress_inner_pa=hoop_in,
+            joint_hoop_stress_outer_pa=hoop_out,
+            joint_radial_stress_inner_pa=rad_in,
+            joint_radial_stress_outer_pa=rad_out,
+            joint_von_mises_stress_pa=vm,
+            peak_joint_von_mises_stress_pa=float(vm[kv]),
+            peak_joint_von_mises_stress_location_m=float(joint_z[kv]),
+            not_established=TAPERED_JOINT_PRESSURE_NOT_ESTABLISHED,
         )
     for arr in (z, y, moment, joint_z, joint_od, joint_m, joint_s):
         arr.flags.writeable = False

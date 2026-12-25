@@ -42,6 +42,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 14 | 2026-12-25 | Count the lateral pile p-y method catalogue (#7317) under Soil; resolve each source id in sources.yml. |
 | 15 | 2026-12-25 | Count the solver-neutral case-spec examples (#7287) under Analysis inputs; resolve the source id of each cited value in sources.yml. |
 | 16 | 2026-12-25 | Count the regional metocean catalogue (#7309) under Metocean; resolve every region and nested citation_id in sources.yml. |
+| 17 | 2026-12-25 | Count the umbilical line types and configurations (#7296); resolve each citation_id in sources.yml. |
 
 Table 1. Register revision history.
 
@@ -81,6 +82,8 @@ Table 1. Register revision history.
 | Vessels | `data/vessels/processed/particulars.csv` | csv | 42 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/rao_datasets.csv` | csv | 26 | rows | populated | primary_url | none |
 | Floating wind platforms | `data/floating_wind_platforms/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
+| Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 6 | umbilical line types | populated | citation_id per row resolved in sources.yml | none |
+| Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 7 | umbilical configurations | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/vessels/raw/support__metocean.json` | json | 7 | metocean records | populated | citations on 7 of 7 entries | none |
 | Vessels | `data/vessels/raw/floating__particulars.json` | json | 12 | vessel records | populated | citations on 12 of 12 entries | none |
 | Vessels | `data/vessels/raw/floating__rao.json` | json | 11 | vessel records | populated | citations on 11 of 11 entries | none |
