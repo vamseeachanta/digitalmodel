@@ -48,11 +48,15 @@ def test_all_amplitude_bins_and_parseval(windowed):
     assert spectrum.frequency.to_numpy() == pytest.approx(
         np.arange(n_bins), rel=0, abs=1e-9
     )
-    assert spectrum.power.sum() / 256 == pytest.approx(8, rel=0, abs=1e-9)
+    # window_averaged_fft power is the one-sided PSD 2|X|²/(fs N) (#6160):
+    # peak 2·512²/(256·256)=8 and area sum(power)·df=8 with df=1 Hz.
+    area = spectrum.power.sum() * (1 if windowed else 1 / 256)
+    assert area == pytest.approx(8, rel=0, abs=1e-9)
     assert np.mean(signal**2) == pytest.approx(8, rel=0, abs=1e-9)
     peaks = analyzer.find_peaks(n_peaks=1)
     assert peaks.frequency.tolist() == [16]
-    assert peaks.power.iloc[0] == pytest.approx(2048, rel=0, abs=1e-9)
+    peak_power = 8 if windowed else 2048
+    assert peaks.power.iloc[0] == pytest.approx(peak_power, rel=0, abs=1e-9)
 
 
 @pytest.mark.parametrize("method", ["periodogram", "welch"])

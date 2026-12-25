@@ -248,16 +248,18 @@ class SpectralAnalyzer:
         Returns
         -------
         pd.DataFrame
-            Averaged spectrum DataFrame
+            Averaged spectrum DataFrame. ``power`` is the one-sided PSD
+            (signal units squared per Hz), as ``scipy.signal.welch`` with
+            ``scaling='density'`` and no detrend.
         """
         # Get sampling rate
         fs = sampling_rate or self.sampling_rate
         if fs is None:
             raise ValueError("Sampling rate must be provided")
-        
+
         # Convert to numpy array
         signal = np.asarray(signal)
-        
+
         # Calculate step size
         step = int(window_size * (1 - overlap))
         
@@ -305,19 +307,20 @@ class SpectralAnalyzer:
             'magnitude': np.sqrt(accumulated_spectrum[:n_bins])
         })
 
-        # Normalize (one-sided): DC is not doubled, as in _compute_fft, and
-        # the even-window Nyquist bin has no negative twin either, so both
-        # get 1/N instead of 2/N.
-        # Divide by the window's coherent gain sum(w)/N so a tone's
-        # amplitude does not depend on the window (Harris 1978, Table I:
-        # Hann 0.50, rectangular 1.00).
-        scale = np.full(n_bins, 2 / window_size)
-        scale[0] = 1 / window_size
+        # One-sided: DC is not doubled, as in _compute_fft, and the
+        # even-window Nyquist bin has no negative twin either.
+        doubling = np.full(n_bins, 2.0)
+        doubling[0] = 1.0
         if window_size % 2 == 0:
-            scale[-1] = 1 / window_size
+            doubling[-1] = 1.0
+        # magnitude: amplitude scale |X|/N per side, divided by the window's
+        # coherent gain sum(w)/N so a tone's amplitude does not depend on
+        # the window (Harris 1978, Table I: Hann 0.50, rectangular 1.00).
         coherent_gain = window.sum() / window_size
-        spectrum_df['power'] *= scale / coherent_gain**2
-        spectrum_df['magnitude'] *= scale / coherent_gain
+        spectrum_df['magnitude'] *= doubling / window_size / coherent_gain
+        # power: one-sided PSD 2|X_w|^2 / (fs * sum(w^2)) per Hz, as
+        # scipy.signal.welch(scaling='density') with no detrend (#6160).
+        spectrum_df['power'] *= doubling / (float(fs) * np.sum(window ** 2))
         
         logger.info(f"Computed window-averaged FFT with {num_windows} windows")
         
