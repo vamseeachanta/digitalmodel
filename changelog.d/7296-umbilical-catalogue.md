@@ -1,0 +1,1 @@
+- Umbilical catalogue `data/umbilicals`: five line types and three configurations from the public Orcina A03, A04 and C03 example models, a loader and a solver-neutral case generator with an 18-case worked matrix (part of #7296).

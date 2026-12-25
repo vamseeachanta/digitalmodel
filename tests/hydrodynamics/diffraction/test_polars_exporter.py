@@ -3,8 +3,10 @@
 """Tests for PolarsExporter (WRK-030)."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
@@ -89,7 +91,7 @@ class TestMatrixExport:
         if not POLARS_AVAILABLE:
             pytest.skip("polars not installed")
         df = exporter.added_mass_to_polars()
-        expected = {"frequency", "period", "dof_i", "dof_j", "value", "unit"}
+        expected = {"frequency", "period", "dof_i", "dof_j", "value", "unit", "source"}
         assert expected == set(df.columns)
 
     @pytest.mark.parametrize(
@@ -125,8 +127,81 @@ class TestMatrixExport:
         if not POLARS_AVAILABLE:
             pytest.skip("polars not installed")
         df = exporter.damping_to_polars()
-        expected = {"frequency", "period", "dof_i", "dof_j", "value", "unit"}
+        expected = {"frequency", "period", "dof_i", "dof_j", "value", "unit", "source"}
         assert expected == set(df.columns)
+
+
+class TestMatrixSourceMarker:
+    """Matrix rows keep each matrix's source marker (issue 2226).
+
+    A placeholder matrix is all zeros; without its marker, an exported zero
+    reads the same as a solver zero. Expected answers are the markers set on
+    the input matrices, copied by hand; no exporter output is reused.
+    """
+
+    @pytest.mark.parametrize("matrix_type", ["added_mass", "damping"])
+    def test_records_copy_each_matrix_marker(
+        self, mock_diffraction_results: DiffractionResults, matrix_type: str
+    ) -> None:
+        matrix_set = getattr(mock_diffraction_results, matrix_type)
+        markers = ["solver", "placeholder", "unknown"]
+        for idx, matrix in enumerate(matrix_set.matrices):
+            matrix.source = markers[idx % 3]
+        records = PolarsExporter(mock_diffraction_results)._build_matrix_records(
+            matrix_type
+        )
+        # 36 rows (6 x 6 DOF pairs) per matrix, in matrix order.
+        for idx in range(len(matrix_set.matrices)):
+            block = records[idx * 36 : (idx + 1) * 36]
+            assert {row["source"] for row in block} == {markers[idx % 3]}
+
+    def test_csv_keeps_placeholder_marker(
+        self, mock_diffraction_results: DiffractionResults, tmp_path: Path
+    ) -> None:
+        import csv
+
+        mock_diffraction_results.added_mass.matrices[0].source = "placeholder"
+        mock_diffraction_results.added_mass.matrices[1].source = "solver"
+        path = PolarsExporter(mock_diffraction_results).export_added_mass_csv(tmp_path)
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+        assert [row["source"] for row in rows[:36]] == ["placeholder"] * 36
+        assert [row["source"] for row in rows[36:72]] == ["solver"] * 36
+
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            None,
+            True,
+            np.bool_(False),
+            "",
+            "Solver",
+            " solver",
+            "cached",
+            1,
+            np.int32(0),
+            float("nan"),
+            1 + 0j,
+            datetime(2026, 1, 1),
+            timedelta(seconds=1),
+            np.ma.masked,
+        ],
+    )
+    def test_refuses_malformed_marker(
+        self, mock_diffraction_results: DiffractionResults, bad: object
+    ) -> None:
+        mock_diffraction_results.damping.matrices[2].source = bad
+        exporter = PolarsExporter(mock_diffraction_results)
+        with pytest.raises(ValueError, match="source"):
+            exporter._build_matrix_records("damping")
+
+    @pytest.mark.parametrize("bad", ["stiffness", "", None, True, np.str_("Damping")])
+    def test_refuses_unknown_matrix_type(
+        self, mock_diffraction_results: DiffractionResults, bad: object
+    ) -> None:
+        exporter = PolarsExporter(mock_diffraction_results)
+        with pytest.raises(ValueError, match="matrix_type"):
+            exporter._build_matrix_records(bad)
 
 
 class TestCsvExport:
