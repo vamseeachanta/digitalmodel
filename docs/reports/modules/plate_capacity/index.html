@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plate capacity module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Plate capacity module analysis</h1><p>Classical elastic plate buckling and Perry-Robertson first-yield strut strength</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The closed-form core of <code>structural/plate_capacity</code> reproduces independent hand values for a synthetic steel plate and strut: square-plate elastic buckling stress 170.820 MPa with k = 4 [H1]; a 2000 × 800 mm plate governed by m = 3 half-waves with k = 4.134444 and σ_cr = 176.562 MPa [H2]; and a pinned strut at L/r = 80 and η = 0.2 reaching first yield at 219.244 MPa, 0.617590 of f_y [H3]. No defect changes a reported value. Open finding F1: booleans pass the numeric checks, so <code>plate_buckling_coefficient(True)</code> returns 4.0. Open finding F2: the legacy calculators of the package are not covered. Clause conformance is NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7844: API inventory of the closed-form core (elastic_buckling, classical_elastic_buckling, perry_robertson), a synthetic steel plate and strut worked by hand, open findings F1 (booleans accepted as numbers) and F2 (legacy calculators outside the report).</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>9d733524603db4cfe71c27e7a4486d865b0d1d59</code>. The package holds three closed-form modules with their own tests, the small-deflection bending coefficients in <code>elastic_bending</code> (which take a mesh-machine <code>PlateCase</code>) and a set of legacy calculators (<code>plateBucklingCal_*</code>, <code>PlateBuckling_212</code>, <code>StiffnerBuckling_Cal</code>, <code>calculations</code>, <code>DataProvision</code>). This revision covers the three closed-form modules below. The rest are follow-ups (F2).</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/structural/plate_capacity/elastic_buckling.py">elastic_buckling</a></td><td><code>square_plate_elastic_buckling_stress(youngs_modulus, poisson_ratio, thickness, side_length) [line 15]</code></td><td>E (any stress unit), ν, t and b (one length unit) → σ_cr in the unit of E</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/plate_capacity/classical_elastic_buckling.py">classical_elastic_buckling</a></td><td><code>governing_half_waves(aspect_ratio) [line 49]<br>plate_buckling_coefficient(aspect_ratio, half_waves) [line 66]<br>rectangular_plate_elastic_buckling_stress(youngs_modulus, poisson_ratio, thickness, length, width) [line 93]</code></td><td>a/b, optional m → k; E, ν, t, a, b → minimum σ_cr in the unit of E</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/plate_capacity/perry_robertson.py">perry_robertson</a></td><td><code>perry_robertson_strength_ratio(reduced_slenderness, imperfection_parameter) [line 50]<br>perry_robertson_stress(youngs_modulus, yield_strength, slenderness_ratio, imperfection_parameter) [line 86]</code></td><td>λ̄, η → σ/f_y; E, f_y, L/r, η → first-yield mean stress in the unit of f_y</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic. Steel properties are typical values, not a grade specification.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Material</td><td>E 210 000 MPa, ν 0.3, f_y 355 MPa</td><td>Synthetic</td></tr><tr><td>Square plate</td><td>b 800 mm, t 12.000 mm</td><td>Synthetic</td></tr><tr><td>Rectangular plate</td><td>a 2000 mm (load direction), b 800 mm, t 12.000 mm</td><td>Synthetic</td></tr><tr><td>Pinned strut</td><td>L/r 80, η = e₀c/r² 0.2</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[E] Square plate simply supported on four edges under uniform uniaxial compression: σ_cr = k π² E/(12(1 − ν²)) (t/b)², k = 4. [C] Rectangular plate with r = a/b: k(r, m) = (m/r + r/m)² for m half-waves along the load and one across; the governing m is floor(r) or floor(r) + 1 (1 for r ≤ 1), the lower on a tie; σ_cr = σ_cr,square(b) × k/4. Adjacent modes exchange at r² = m(m + 1). [P] Perry-Robertson first yield of a bowed pinned strut: λ̄ = (L/r)/π × √(f_y/E); with s = 1 + η + λ̄², σ/f_y = 2/(s + √(s² − 4λ̄²)), the smaller root of λ̄²q² − s q + 1 = 0. All three are elastic, perfect-plate or first-yield models; none applies a resistance factor.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] π² × 210 000/(12 × 0.91) = 189 800.085 MPa; (12/800)² = 2.25 × 10⁻⁴; σ_cr = 4 × 189 800.085 × 2.25 × 10⁻⁴ = 170.820 MPa.</p><p>[H2] r = 2000/800 = 2.5, between √6 = 2.449 and √12 = 3.464, so m = 3. k(2) = (0.8 + 1.25)² = 4.2025; k(3) = (1.2 + 0.833333)² = 4.134444. σ_cr = 170.820 × 4.134444/4 = 176.562 MPa. At r = √6 both modes give k = 4.166667 and the lower, m = 2, is returned.</p><p>[H3] λ̄ = 80/π × √(355/210 000) = 1.046995; λ̄² = 1.096199; s = 2.296199; √(s² − 4λ̄²) = 0.942196; σ/f_y = 2/(2.296199 + 0.942196) = 0.617590; σ = 355 × 0.617590 = 219.244 MPa. Check: the fibre stress σ[1 + η/(1 − σ/σ_E)] with σ_E = f_y/λ̄² returns f_y.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run with H1 to H3 at relative tolerance 1e-12. A negative control regenerates a consistent report with a wrong strut stress and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover input refusal, mode transitions and limits.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Square plate σ_cr (k = 4)</td><td>170.820</td><td>MPa</td><td>[E, H1]</td></tr><tr><td>Aspect ratio a/b</td><td>2.500</td><td>dimensionless</td><td>[H2]</td></tr><tr><td>Governing half-waves m</td><td>3</td><td>—</td><td>[C, H2]</td></tr><tr><td>k at m = 2</td><td>4.202</td><td>dimensionless</td><td>[C, H2]</td></tr><tr><td>k at m = 3 (minimum)</td><td>4.134</td><td>dimensionless</td><td>[C, H2]</td></tr><tr><td>Rectangular plate σ_cr</td><td>176.562</td><td>MPa</td><td>[C, H2]</td></tr><tr><td>Half-waves at the m = 2/3 tie, a/b = √6</td><td>2</td><td>—</td><td>[C, H2]</td></tr><tr><td>Strut reduced slenderness λ̄</td><td>1.047</td><td>dimensionless</td><td>[P, H3]</td></tr><tr><td>Strut strength ratio σ/f_y</td><td>0.618</td><td>dimensionless</td><td>[P, H3]</td></tr><tr><td>Strut first-yield stress</td><td>219.244</td><td>MPa</td><td>[P, H3]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (open). The input checks use <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> pass as 1 and 0: <code>plate_buckling_coefficient(True)</code> returns 4.0 and <code>perry_robertson_stress</code> accepts boolean modulus, yield strength and slenderness. <code>half_waves</code> already refuses booleans. Refusing them in the scalar checks is the intended fix in the next revision.</p><p>F2 (open). The legacy calculators (<code>plateBucklingCal_G</code> to <code>_K</code>, <code>PlateBuckling_212</code>, <code>StiffnerBuckling_Cal</code>, <code>calculations</code>, <code>DataProvision</code>) and <code>elastic_bending</code> are not reviewed here. Their results are not established by this report.</p><p>NOT_EVALUATED: thin-plate applicability, plasticity, imperfections and residual stress of the plate routes; DNV-RP-C201 or other code conformance; the bow and its calibration in the strut (the caller supplies η); physical validation.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>The next revision should fix F1 with tests that fail on this revision, then extend the report to <code>elastic_bending</code> against its cited NASA TM-100928 and ADINA coefficients, and then to the legacy calculators one at a time (F2).</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[E] <a href="../../../../src/digitalmodel/structural/plate_capacity/elastic_buckling.py">src/digitalmodel/structural/plate_capacity/elastic_buckling.py</a>: square plate; MIT OpenCourseWare 2.080J (Fall 2013), Lecture 11, Eqs. 11.15–11.16 and Lecture 4, Eq. 4.60, as cited in the module.</li><li>[C] <a href="../../../../src/digitalmodel/structural/plate_capacity/classical_elastic_buckling.py">src/digitalmodel/structural/plate_capacity/classical_elastic_buckling.py</a>: rectangular plate; MIT 2.080J (Fall 2013), Lecture 11, Section 11.2, Eqs. 11.11–11.17, as cited in the module.</li><li>[P] <a href="../../../../src/digitalmodel/structural/plate_capacity/perry_robertson.py">src/digitalmodel/structural/plate_capacity/perry_robertson.py</a>: first-yield strut; <em>Aerospace Structures</em> (2022), section 11.4, Eqs. 11.77 and 11.83–11.85, as cited in the module (page not established).</li><li>[T] <a href="../../../../tests/structural/plate_capacity/test_elastic_buckling.py">tests/structural/plate_capacity/test_elastic_buckling.py</a>, <a href="../../../../tests/structural/plate_capacity/test_classical_elastic_buckling.py">tests/structural/plate_capacity/test_classical_elastic_buckling.py</a>, <a href="../../../../tests/structural/plate_capacity/test_perry_robertson.py">tests/structural/plate_capacity/test_perry_robertson.py</a>: module tests.</li><li>[Q] <a href="../../../../tests/reporting/test_plate_capacity_module_report.py">tests/reporting/test_plate_capacity_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H3]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/structural/plate_capacity/__init__.py">src/digitalmodel/structural/plate_capacity/__init__.py</a>; SHA-256: <code>bba8186dc2c1aa598b7d239375ac7e9f83825adceb6592ca173ee74c5379a7ba</code></li><li><a href="../../../../src/digitalmodel/structural/plate_capacity/elastic_buckling.py">src/digitalmodel/structural/plate_capacity/elastic_buckling.py</a>; SHA-256: <code>fd71bd266a228bef1045816ac82d8b67d613b4b7edfc693de93eb2fc1ec4df7e</code></li><li><a href="../../../../src/digitalmodel/structural/plate_capacity/classical_elastic_buckling.py">src/digitalmodel/structural/plate_capacity/classical_elastic_buckling.py</a>; SHA-256: <code>ea43935aa77e19ad16c972616ca57b939411e1b0b3b1319a13e7b4f70af68e86</code></li><li><a href="../../../../src/digitalmodel/structural/plate_capacity/perry_robertson.py">src/digitalmodel/structural/plate_capacity/perry_robertson.py</a>; SHA-256: <code>1ec4127a27ac16ddccd46cd3643000d058938022dafc4c3150ca878e4cb0f82d</code></li><li><a href="../../../../tests/structural/plate_capacity/test_elastic_buckling.py">tests/structural/plate_capacity/test_elastic_buckling.py</a>; SHA-256: <code>f5842aebd445bae773f96c09f84c3ead53a6618a568bd10395e5be42311a2339</code></li><li><a href="../../../../tests/structural/plate_capacity/test_classical_elastic_buckling.py">tests/structural/plate_capacity/test_classical_elastic_buckling.py</a>; SHA-256: <code>a9312dff7010c43b0f4a38126d68ef4d751f6502a3d05c70818bb654d3502754</code></li><li><a href="../../../../tests/structural/plate_capacity/test_perry_robertson.py">tests/structural/plate_capacity/test_perry_robertson.py</a>; SHA-256: <code>12015503f7e151d39a4ebca638bdbbabd1db8208585b6b9da9c71bc02b14956c</code></li><li><a href="../../../../tests/reporting/test_plate_capacity_module_report.py">tests/reporting/test_plate_capacity_module_report.py</a>; SHA-256: <code>b529242f30a16877a4980b4a13294cc8fce8b36411bc4b31127b1017cf4cbe15</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;aspect_ratio&quot;: 2.5,
+  &quot;f1_boolean_aspect_k&quot;: 4.0,
+  &quot;governing_half_waves&quot;: 3,
+  &quot;inputs&quot;: {
+    &quot;material&quot;: {
+      &quot;E_MPa&quot;: 210000.0,
+      &quot;fy_MPa&quot;: 355.0,
+      &quot;nu&quot;: 0.3
+    },
+    &quot;rectangular_plate_mm&quot;: {
+      &quot;a&quot;: 2000.0,
+      &quot;b&quot;: 800.0,
+      &quot;t&quot;: 12.0
+    },
+    &quot;square_plate_mm&quot;: {
+      &quot;b&quot;: 800.0,
+      &quot;t&quot;: 12.0
+    },
+    &quot;strut&quot;: {
+      &quot;L_over_r&quot;: 80.0,
+      &quot;eta&quot;: 0.2
+    }
+  },
+  &quot;k_m2&quot;: 4.2025,
+  &quot;k_m3&quot;: 4.134444444444,
+  &quot;k_min&quot;: 4.134444444444,
+  &quot;rect_sigma_cr_MPa&quot;: 176.5615287329,
+  &quot;square_sigma_cr_MPa&quot;: 170.8200761727,
+  &quot;strut_reduced_slenderness&quot;: 1.046995086256,
+  &quot;strut_strength_ratio&quot;: 0.6175899037033,
+  &quot;strut_stress_MPa&quot;: 219.2444158147,
+  &quot;transition_tie_half_waves&quot;: 2
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7844: API inventory of the closed-form core (elastic_buckling, classical_elastic_buckling, perry_robertson), a synthetic steel plate and strut worked by hand, open findings F1 (booleans accepted as numbers) and F2 (legacy calculators outside the report).&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "aspect_ratio": 2.5,
+  "f1_boolean_aspect_k": 4.0,
+  "governing_half_waves": 3,
+  "inputs": {
+    "material": {
+      "E_MPa": 210000.0,
+      "fy_MPa": 355.0,
+      "nu": 0.3
+    },
+    "rectangular_plate_mm": {
+      "a": 2000.0,
+      "b": 800.0,
+      "t": 12.0
+    },
+    "square_plate_mm": {
+      "b": 800.0,
+      "t": 12.0
+    },
+    "strut": {
+      "L_over_r": 80.0,
+      "eta": 0.2
+    }
+  },
+  "k_m2": 4.2025,
+  "k_m3": 4.134444444444,
+  "k_min": 4.134444444444,
+  "rect_sigma_cr_MPa": 176.5615287329,
+  "square_sigma_cr_MPa": 170.8200761727,
+  "strut_reduced_slenderness": 1.046995086256,
+  "strut_strength_ratio": 0.6175899037033,
+  "strut_stress_MPa": 219.2444158147,
+  "transition_tie_half_waves": 2
+}
+</script>
+</main></body></html>
