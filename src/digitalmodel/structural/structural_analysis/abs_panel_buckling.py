@@ -222,12 +222,18 @@ def longitudinal_buckling(
     )
 
 
-def flange_complies(stiffener: StiffenerGeometry, *, as_built_thickness: float) -> bool:
-    """ABS (2024) 3-2-A4/3.3.3, tee or angle flange geometry in mm."""
+def flange_ratio(stiffener: StiffenerGeometry, *, as_built_thickness: float) -> float:
+    """ABS (2024) 3-2-A4/3.3.3 b_f/t_f: half the flange width for a tee, all of it
+    for an angle, over the as-built flange thickness (mm)."""
     if stiffener.section_type not in ("tee", "angle"):
         raise ValueError("flange check requires a tee or angle")
     _positive(
         flange_width=stiffener.flange_width, as_built_thickness=as_built_thickness
     )
     width = stiffener.flange_width / (2 if stiffener.section_type == "tee" else 1)
-    return within_limit(width / as_built_thickness, 15)
+    return width / as_built_thickness
+
+
+def flange_complies(stiffener: StiffenerGeometry, *, as_built_thickness: float) -> bool:
+    """ABS (2024) 3-2-A4/3.3.3, tee or angle flange geometry in mm: b_f/t_f <= 15."""
+    return within_limit(flange_ratio(stiffener, as_built_thickness=as_built_thickness), 15)
