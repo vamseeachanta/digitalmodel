@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "b8309bb8afd4d5ba6bf53d8c11534e8fa5393051a47001a3f87ea5fce8d741ff",
     "changes.json": "dd9da0333cc78b5768218e271b47478e140bbd07bf1303fdf120b62108610987",
-    "index.html": "409fd2d4a8bd23261bcd06603c5eb703d87e1a8c814434157f90dd99d53d6127",
+    "index.html": "c267a865bd3b70c78e149634c3c67f3e02d35532caae6929197a93bf4aec8a12",
     "results.json": "14e9e0ea995359c924f48fb3976b37fdae036c524f68ce964832192fe5ca4476"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_field_development_module_report.py": "7fc6be1d9a184cbab4ab1c4af604be0696775605052c6fea63926e4298703d8b",
+    "scripts/reports/build_field_development_module_report.py": "60b83a67cf7183da15ecaefbea0149d0d965876f7a7cc9e50996d52952548350",
     "src/digitalmodel/field_development/production_profile.py": "aea56d61c9a7852af5f1f6f710f44aec4e9733073a169ba8a821a30cb2ba8db9",
     "src/digitalmodel/field_development/production_schedule.py": "f8dc5f4b602cb8cf4ccb4e06db63027731f5f4e3cf165308334f2a4bfb0cf392",
     "src/digitalmodel/field_development/water_production.py": "136ac53cfc90da37ef4c1753b5d392ccea0c9ae5d22cf5840bba2689bcc7b6e7",

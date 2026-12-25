@@ -101,11 +101,16 @@ def calculate():
     eur = estimated_ultimate_recovery([WellSchedule(0.0, **profile())])
     ramp = cumulative_production(r, **profile())
     plateau = cumulative_production(r + p, **profile()) - ramp
-    # Day of shut-in: the first day the rate reaches zero, bracketed by bisection on the API.
-    lo, hi = r + p, r + p + 100000.0
-    for _ in range(200):
-        mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if rate_at_time(mid, **profile()) > 0 else (lo, mid)
+
+    def shut_in_day(b=None):
+        """First day the rate is zero, bracketed by bisection on the public API."""
+        lo, hi = r + p, r + p + 100000.0
+        for _ in range(200):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if rate_at_time(mid, **profile(b)) > 0 else (lo, mid)
+        return hi
+
+    hi = shut_in_day()
     wells = [WellSchedule(0.0, **profile()), WellSchedule(i["second_well_start_day"], **profile())]
     cap = i["gas_cap"]
     periods = generate_production_profile(
@@ -123,12 +128,8 @@ def calculate():
     } for x in periods]
     b_sweep = []
     for b in i["sweep_b"]:
-        lo_b, hi_b = r + p, r + p + 100000.0
-        for _ in range(200):
-            mid = (lo_b + hi_b) / 2
-            lo_b, hi_b = (mid, hi_b) if rate_at_time(mid, **profile(b)) > 0 else (lo_b, mid)
         b_sweep.append({"b": b, "eur_bbl": estimated_ultimate_recovery([WellSchedule(0.0, **profile(b))]),
-                        "days_to_limit_after_plateau": hi_b - r - p})
+                        "days_to_limit_after_plateau": shut_in_day(b) - r - p})
     produced = cumulative_production(i["period_ends_days"][-1], **profile())
     reserves = classify_reserves([row["eur_bbl"] for row in b_sweep], produced_bbl=produced)
     return {
