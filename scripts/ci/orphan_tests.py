@@ -30,7 +30,7 @@ OPAQUE_STEPS = {
     "docs": "0af977b47e8a9060459b",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards
     # report, failures included (failed tests are not listed).
-    # #6730: the light-checkout list drops citations (reads docs/domains); no command changed.
+    # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
     "full-matrix-sweep": "dabf9b065c5c7643f637",
     # Runtime resolver added to explicit pytest and Ruff lists; OC4 selectors retained.
     "gmsh-meshing-tests": "caecda72b3e29afde591",
@@ -61,7 +61,7 @@ OPAQUE_STEPS = {
     "publish": "b40937cfdd7c3fa2f5fd",
     # Locked project environments. Pushes defer two timing checks to the full sweep.
     # c145: no push-to-main trigger; develop pushes and manual runs keep every command.
-    # #6730: the light-checkout list drops citations (reads docs/domains); no command changed.
+    # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
     "quality-gates-by-domain": "6773b9f7e2292db04b2f",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     # c131: pull requests mount the CI image; the checks below it are unchanged.
