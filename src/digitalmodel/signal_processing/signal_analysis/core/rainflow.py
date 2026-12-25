@@ -5,8 +5,6 @@ ASTM E1049-85 compliant rainflow cycle counting for fatigue analysis.
 This implementation does not depend on external rainflow packages.
 """
 
-import copy
-
 import numpy as np
 import pandas as pd
 from typing import Union, Optional
@@ -15,12 +13,6 @@ import logging
 from digitalmodel.structural.rainflow_cycles import count_cycles as count_astm_cycles
 
 logger = logging.getLogger(__name__)
-
-#: ASTM E1049-85 rainflow worked example (section 5.4.4): load points A..I.
-ASTM_E1049_EXAMPLE = (-2, 1, -3, 5, -1, 3, -4, 4, -2)
-#: Its published rainflow count: cycles per range, non-zero rows only. The same
-#: table is hand-derived in digitalmodel.fatigue.counting_contract (CONTRACT_EXACT).
-ASTM_E1049_EXAMPLE_COUNTS = {3.0: 0.5, 4.0: 1.5, 6.0: 0.5, 8.0: 1.0, 9.0: 0.5}
 
 
 class RainflowCounter:
@@ -181,66 +173,70 @@ class RainflowCounter:
         
         return stats
     
-    def validate_against_astm(self, signal: Optional[Union[list, np.ndarray]] = None) -> bool:
+    def validate_against_astm(self, signal: None = None) -> bool:
         """
-        Check this counter against the ASTM E1049-85 rainflow worked example
+        Check this counter against the ASTM E1049-85 worked signal.
 
-        The example load history is A..I = -2, 1, -3, 5, -1, 3, -4, 4, -2
-        (ASTM E1049-85, section 5.4.4). Its published rainflow count is
-        range 3: 0.5, range 4: 1.5, range 6: 0.5, range 8: 1.0, range 9: 0.5
-        cycles, and zero cycles at ranges 5, 7 and 10.
+        Counts ``[-2, 1, -3, 5, -1, 3, -4, 4, -2]`` with this counter's own
+        ``count_cycles`` (a subclass is checked) and compares every
+        ``(range, mean, count)`` row with the hand-derived table
+        ``CONTRACT_EXACT`` in :mod:`digitalmodel.fatigue.counting_contract`
+        (counts by range: 3 -> 0.5, 4 -> 1.5, 6 -> 0.5, 8 -> 1.0, 9 -> 0.5).
+        Rows with the same range and mean are summed first, so grouped and
+        ``half_cycle`` output are compared alike. ``self.cycles`` is left as
+        it was.
 
         Parameters
         ----------
-        signal : array-like, optional
-            The example history. Only the ASTM example has a published count,
-            so any other history is refused.
+        signal : None
+            Not used; the check always runs on the fixed worked signal. Any
+            other value raises ``TypeError``.
 
         Returns
         -------
         bool
-            True when the cycles counted per range equal the published count,
-            False otherwise, and False when a row has a nonfinite range or
-            count, a negative count, or the range or count column is missing.
-
-        Raises
-        ------
-        ValueError
-            If ``signal`` is not the ASTM E1049-85 example history.
+            True when every row matches, False otherwise (each difference
+            is logged as a warning). Also False when the count has no
+            ``range``, ``mean`` or ``count`` column, a nonfinite range, mean
+            or count, or a negative count.
         """
-        if signal is not None and not np.array_equal(
-            np.asarray(signal, dtype=float), np.asarray(ASTM_E1049_EXAMPLE, dtype=float)
-        ):
-            raise ValueError(
-                "validate_against_astm checks the ASTM E1049-85 example history "
-                f"{ASTM_E1049_EXAMPLE}; no published count exists for another signal"
+        if signal is not None:
+            raise TypeError(
+                "validate_against_astm takes no signal; it checks the fixed "
+                "ASTM E1049-85 worked signal"
             )
+        from digitalmodel.fatigue.counting_contract import (
+            CONTRACT_EXACT,
+            CycleCount,
+            check_exact_distribution,
+        )
 
-        # Count with this counter's own count_cycles (a subclass is checked,
-        # not the base class), on a shallow copy so self.cycles is unchanged.
-        cycles_df = copy.copy(self).count_cycles(ASTM_E1049_EXAMPLE, extract_info=False)
-        if not {"range", "count"} <= set(getattr(cycles_df, "columns", ())):
-            logger.warning("ASTM E1049-85 example: count has no range or count column")
+        stored = self.cycles
+        try:
+            df = self.count_cycles(CONTRACT_EXACT["signal"], extract_info=False)
+        finally:
+            self.cycles = stored
+        if not {"range", "mean", "count"} <= set(getattr(df, "columns", ())):
+            logger.warning("ASTM E1049-85 check: count has no range, mean or count column")
             return False
-        ranges = pd.to_numeric(cycles_df["range"], errors="coerce").to_numpy(dtype=float)
-        counts = pd.to_numeric(cycles_df["count"], errors="coerce").to_numpy(dtype=float)
-        # groupby drops a NaN key, so reject nonfinite rows before aggregating.
-        if not (np.isfinite(ranges).all() and np.isfinite(counts).all()):
-            logger.warning("ASTM E1049-85 example: nonfinite range or count in the count")
+        columns = {
+            name: pd.to_numeric(df[name], errors="coerce").to_numpy(dtype=float)
+            for name in ("range", "mean", "count")
+        }
+        # The table comparison passes a NaN count (abs(nan - w) > tol is
+        # False), so refuse nonfinite rows here.
+        if not all(np.isfinite(values).all() for values in columns.values()):
+            logger.warning("ASTM E1049-85 check: nonfinite range, mean or count")
             return False
         # A negative count is never valid, and summing would let it offset
-        # a spurious positive count at the same range.
-        if (counts < 0).any():
-            logger.warning("ASTM E1049-85 example: negative cycle count in the count")
+        # a spurious positive count at the same (range, mean).
+        if (columns["count"] < 0).any():
+            logger.warning("ASTM E1049-85 check: negative cycle count")
             return False
-        counted = pd.Series(counts).groupby(ranges).sum()
-        counted = {float(r): float(c) for r, c in counted.items() if c != 0}
-        passed = counted == ASTM_E1049_EXAMPLE_COUNTS
-        if passed:
-            logger.info("ASTM E1049-85 example count reproduced")
-        else:
-            logger.warning(
-                "ASTM E1049-85 example count not reproduced: counted %s, published %s",
-                counted, ASTM_E1049_EXAMPLE_COUNTS,
-            )
-        return passed
+        result = CycleCount(
+            ranges=columns["range"], counts=columns["count"], means=columns["mean"]
+        )
+        violations = check_exact_distribution(result, CONTRACT_EXACT["expected"])
+        for violation in violations:
+            logger.warning("ASTM E1049-85 check: %s", violation)
+        return not violations

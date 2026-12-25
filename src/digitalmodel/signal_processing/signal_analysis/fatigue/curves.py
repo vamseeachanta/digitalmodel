@@ -4,6 +4,8 @@ S-N curve implementations for fatigue analysis
 Provides various S-N curve models and material databases.
 """
 
+import numbers
+
 import numpy as np
 import pandas as pd
 from typing import Dict, Optional, Union, Tuple
@@ -247,8 +249,10 @@ class SNCurve:
         ----------
         stress_range : float or array-like
             Stress range(s) in MPa: Python or NumPy int/float, scalar or
-            array of any shape. NaN gives NaN life; zero, negative and -inf
-            give infinite life.
+            array of any shape, including an object-dtype array or pandas
+            Series whose elements are all such numbers (Python ints beyond
+            int64 too). NaN gives NaN life; zero, negative and -inf give
+            infinite life; +inf gives zero life.
 
         Returns
         -------
@@ -259,7 +263,9 @@ class SNCurve:
         ------
         TypeError
             For None, booleans, text, dates, times or any other non-real
-            dtype (as in the S-N library, #6489).
+            dtype (as in the S-N library, #6489 and #6626).
+        OverflowError
+            For a Python int beyond float range.
         """
         self._resolve_class_c_parameters()
         # Real numbers only, as in the S-N library (#6489): dates, times,
@@ -267,6 +273,20 @@ class SNCurve:
         # so that an integer stress can hold the infinite life below the
         # fatigue limit and take negative powers (#6282).
         raw = np.asarray(stress_range)
+        # An object array or Series of real numbers (mixed int/float, Python
+        # ints beyond int64) is converted first, as in the S-N library (#6626);
+        # bool and np.timedelta64 pass numbers.Real but are not MPa.
+        if raw.dtype.kind == "O" and all(
+            isinstance(x, numbers.Real)
+            and not isinstance(x, (bool, np.bool_, np.timedelta64))
+            for x in raw.flat
+        ):
+            try:
+                raw = raw.astype(float)
+            except OverflowError:
+                raise OverflowError(
+                    "stress_range is too large to convert to float"
+                ) from None
         if raw.dtype.kind not in "iuf":
             raise TypeError(
                 f"stress_range must be real numbers in MPa, got "

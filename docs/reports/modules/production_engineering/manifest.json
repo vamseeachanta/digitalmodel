@@ -1,0 +1,23 @@
+{
+  "artifacts": {
+    "README.md": "0c7ee420b6cce80d2a1d5256683802805c3f342575fa9433c3c289c6b58da948",
+    "changes.json": "d53f68d5113ba9f2a74afe94bc6338e247a8287f11aecde0906f47ccc81376dc",
+    "index.html": "353161fe686eec1644a54cc32328017fd9c3eb018fb5bb26b255c0cc3e11200a",
+    "results.json": "8c99f7c36c271778473d9f23ef07336000c346f19e552704f2a7e5d2295bfc9f"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_production_engineering_module_report.py": "81a7e54d6432cdb39f7b80c956700c40f68b8b6769b904b07f34d11f2bbef555",
+    "src/digitalmodel/production_engineering/__init__.py": "3ce2f840fd80900c6dae865eb1dd19f1a1f635afaea1b7c31740bb93fefeb942",
+    "src/digitalmodel/production_engineering/esp_pump_hydraulics.py": "284713edccc25230128d4e623b281d46645019eea98185cd4ee2129a4405d96b",
+    "src/digitalmodel/production_engineering/ipr_models.py": "af370114862b063297ac1b14f5c68bb8ff294daf5eb2abd524455d7df45ecf37",
+    "tests/production_engineering/test_esp_governing_check_7109.py": "67af5e45862d115103bc8456e2d735a3c083aa72d18adf1434ec35a9ccbeb2d7",
+    "tests/production_engineering/test_ipr_models.py": "b6e7c136365d309486e07f4eee7e4d2824f54e740df13ccd5777a8d2f81d8647",
+    "tests/production_engineering/test_ipr_validation.py": "bec1a668b2d8cd8a2b2ce30b52ff0b49332a3ff20be692aebc8aa603654024ed",
+    "tests/production_engineering/test_review_findings_7109.py": "bc673370cd0a54b3f9648cc4877cda2113b0b922b64624bf97ae851700402620",
+    "tests/reporting/test_production_engineering_module_report.py": "e7c79f9d28503efcbc0c26b99494b698308dfc797d970acbd69a4f58ed122c91"
+  }
+}

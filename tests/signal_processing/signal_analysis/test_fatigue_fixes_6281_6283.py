@@ -1,8 +1,10 @@
 """signal_analysis fatigue fixes (#6283, #6282, #6281).
 
-#6283: ``RainflowCounter.validate_against_astm`` compares the count of the
-ASTM E1049-85 section 5.4.4 worked example (-2, 1, -3, 5, -1, 3, -4, 4, -2)
-with its published count: range 3: 0.5, 4: 1.5, 6: 0.5, 8: 1.0, 9: 0.5 cycles.
+#6283: ``RainflowCounter.validate_against_astm`` counts the ASTM E1049-85
+section 5.4.4 worked example (-2, 1, -3, 5, -1, 3, -4, 4, -2) with the
+receiver's own counter and compares every (range, mean, count) row with
+``counting_contract.CONTRACT_EXACT`` (#7096); a missing column, a nonfinite
+value or a negative count returns False.
 
 #6282: ``SNCurve.get_allowable_cycles`` accepts integer stress ranges.
 
@@ -37,7 +39,6 @@ def _wj():
 @pytest.mark.parametrize("method", ["astm", "half_cycle"])
 def test_astm_example_count_is_reproduced(method):
     assert RainflowCounter(method=method).validate_against_astm() is True
-    assert RainflowCounter(method=method).validate_against_astm(ASTM_EXAMPLE) is True
 
 
 def test_validation_fails_for_a_wrong_count(monkeypatch):
@@ -86,6 +87,58 @@ class _NoCountColumn(RainflowCounter):
         return super().count_cycles(*args, **kwargs).drop(columns="count")
 
 
+class _NoRangeColumn(RainflowCounter):
+    def count_cycles(self, *args, **kwargs):
+        return super().count_cycles(*args, **kwargs).drop(columns="range")
+
+
+class _NoMeanColumn(RainflowCounter):
+    def count_cycles(self, *args, **kwargs):
+        return super().count_cycles(*args, **kwargs).drop(columns="mean")
+
+
+class _NotAFrame(RainflowCounter):
+    def count_cycles(self, *args, **kwargs):
+        return None
+
+
+class _NanMean(RainflowCounter):
+    def count_cycles(self, *args, **kwargs):
+        df = super().count_cycles(*args, **kwargs).copy()
+        df.loc[df.index[-1], "mean"] = np.nan
+        return df
+
+
+class _ShiftedMean(RainflowCounter):
+    """Right ranges and counts, every mean +1: the (range, mean) table differs."""
+
+    def count_cycles(self, *args, **kwargs):
+        df = super().count_cycles(*args, **kwargs).copy()
+        df["mean"] = df["mean"] + 1.0
+        return df
+
+
+class _LastCountNan(RainflowCounter):
+    def count_cycles(self, *args, **kwargs):
+        df = super().count_cycles(*args, **kwargs).copy()
+        df.loc[df.index[-1], "count"] = np.nan
+        return df
+
+
+class _BoolCounts(RainflowCounter):
+    def count_cycles(self, *args, **kwargs):
+        df = super().count_cycles(*args, **kwargs).copy()
+        df["count"] = True
+        return df
+
+
+class _TimedeltaRanges(RainflowCounter):
+    def count_cycles(self, *args, **kwargs):
+        df = super().count_cycles(*args, **kwargs).copy()
+        df["range"] = pd.to_timedelta(df["range"], unit="s")
+        return df
+
+
 class _Int32Counts(RainflowCounter):
     """A correct count held as int32 ranges and float32 counts still passes."""
 
@@ -95,16 +148,20 @@ class _Int32Counts(RainflowCounter):
 
 
 class _OffsettingCounts(RainflowCounter):
-    """Adds +0.5 and -0.5 cycles at range 7, which net to zero (r2 point 3)."""
+    """Adds +0.5 and -0.5 cycles at the published row (3, -0.5), which net to
+    zero, so the summed table still matches (r2 point 3)."""
 
     def count_cycles(self, *args, **kwargs):
         df = super().count_cycles(*args, **kwargs)
-        extra = pd.DataFrame({"range": [7.0, 7.0], "count": [0.5, -0.5]})
+        extra = pd.DataFrame({"range": [3.0, 3.0], "mean": [-0.5, -0.5],
+                              "count": [0.5, -0.5]})
         return pd.concat([df, extra], ignore_index=True)
 
 
 @pytest.mark.parametrize("cls", [_DropsLast, _NanCount, _InfRange, _NoCountColumn,
-                                 _OffsettingCounts])
+                                 _NoRangeColumn, _NoMeanColumn, _NotAFrame, _NanMean,
+                                 _ShiftedMean, _LastCountNan, _BoolCounts,
+                                 _TimedeltaRanges, _OffsettingCounts])
 def test_validation_runs_the_receivers_own_counter(cls):
     """A broken subclass fails validation (review round 1, point 3)."""
     assert cls().validate_against_astm() is False
@@ -122,9 +179,12 @@ def test_subclass_validation_leaves_counted_cycles_unchanged():
     assert counter.cycles is cycles
 
 
-def test_validation_refuses_a_history_without_a_published_count():
-    with pytest.raises(ValueError, match="ASTM E1049-85 example"):
-        RainflowCounter().validate_against_astm([0, 0])
+@pytest.mark.parametrize("signal", [[0, 0], ASTM_EXAMPLE, np.array(ASTM_EXAMPLE)])
+def test_validation_refuses_a_signal_argument(signal):
+    """The check runs on the fixed worked signal only (#7096): even the
+    example list itself is refused."""
+    with pytest.raises(TypeError, match="takes no signal"):
+        RainflowCounter().validate_against_astm(signal)
 
 
 def test_validation_leaves_counted_cycles_unchanged():
@@ -160,7 +220,9 @@ def test_integer_stress_on_standard_curves(stress):
 
 
 @pytest.mark.parametrize("stress", [np.datetime64("2026-12-24"), np.timedelta64(100, "s"),
-                                    True, np.True_, [True] * 2, "100", None])
+                                    True, np.True_, [True] * 2, "100", None,
+                                    np.array([np.timedelta64(100, "s")], dtype=object),
+                                    np.array([True], dtype=object), [None, 100.0]])
 def test_non_numeric_stress_is_refused(stress):
     """Dates, times, booleans, text and None raise TypeError on every curve
     rather than being read as MPa (r2 point 2; mirrors #6602)."""
@@ -190,6 +252,31 @@ def test_nan_stress_gives_nan_life_on_every_curve():
         # Other entries equal their own lives (inf below a fatigue limit).
         np.testing.assert_array_equal(grid[[0, 0, 1], [0, 1, 1]],
                                       curve.get_allowable_cycles([30.0, 100.0, 50.0]))
+
+
+@pytest.mark.parametrize("stress", [pd.Series([30.0, 100.0], dtype=object),
+                                    np.array([30.0, 100.0], dtype=object),
+                                    np.array([30, 100], dtype=object),
+                                    [30, 100.0, np.int32(50)]])
+def test_object_dtype_reals_match_float(stress):
+    """Object arrays of real numbers are converted, as in the S-N library (#6626)."""
+    s = np.asarray(stress, dtype=float)
+    for curve in _all_curves():
+        np.testing.assert_array_equal(curve.get_allowable_cycles(stress),
+                                      curve.get_allowable_cycles(s))
+
+
+def test_python_int_beyond_int64_is_converted():
+    big = 2**70
+    for curve in _all_curves():
+        np.testing.assert_array_equal(curve.get_allowable_cycles([big]),
+                                      curve.get_allowable_cycles([float(big)]))
+
+
+def test_object_nan_stress_gives_nan_life():
+    for curve in _all_curves():
+        n = curve.get_allowable_cycles(np.array([np.nan, 100.0], dtype=object))
+        assert np.isnan(n[0]) and np.isfinite(n[1])
 
 
 def test_nan_stress_gives_nan_life():
