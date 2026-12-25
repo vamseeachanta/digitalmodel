@@ -162,6 +162,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/flexible_pipe/`](../data/flexible_pipe/) | Catalogs flexible pipe properties with a schema and source records. | — | — |
 | [`data/floating_wind_platforms/`](../data/floating_wind_platforms/) | Catalogs public floating wind reference platforms with their units, schema and sources. | — | Keep each value equal to its sourced basis file; mark unpublished values as not established. |
 | [`data/fixed_wind_supports/`](../data/fixed_wind_supports/) | Catalogs public fixed offshore wind reference supports (monopiles) with their units, schema and sources. | — | Keep each value equal to its cited file and key locator; mark values the files do not give as not established. |
+| [`data/jacket_frames/`](../data/jacket_frames/) | Catalogs public jacket space frames (joints, members, circular cross-sections) with their units, schema and sources. | — | Keep each value equal to its cited model file and table; mark values the files do not give as not established. |
 | [`data/geotechnical/`](../data/geotechnical/) | Stores the geotechnical reference database. | — | — |
 | [`data/hull_library/`](../data/hull_library/) | Registers hull geometries and pairs panel meshes with profile definitions. | — | — |
 | [`data/hull_library/panels/`](../data/hull_library/panels/) | Supplies panel meshes for generic hulls and hydrodynamic test bodies. | — | — |
