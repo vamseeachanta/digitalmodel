@@ -378,3 +378,63 @@ def test_recovery_table_refuses_bad_rows(field, bad):
     row = replace(out.rows[0], **{field: bad})
     with pytest.raises((TypeError, ValueError)):
         recovery_table(replace(out, rows=(row,)))
+
+
+# --- OOIP from the BSEE 2024 Sands Atlas and recovery factors (#893) ---
+
+from digitalmodel.well_access import FieldOOIP, field_ooip  # noqa: E402
+
+# BSEE 2024 Atlas Update, table 2024sands, column OIP (bbl), one value per sand.
+JULIA_SANDS_OIP = [110_831_885, 191_568_429, 134_160_019, 55_320_121, 206_927_524]
+STONES_SANDS_OIP = [424_686_060, 309_191_925, 80_102_849, 42_124_969, 60_158_920]
+MARS_OIP_REPORTED = 6_076_386_058  # 41 of the 43 MC807 sands; 2 report no OIP
+
+
+def test_field_ooip_sums_atlas_sands():
+    julia = field_ooip("WR627", JULIA_SANDS_OIP)
+    assert julia == FieldOOIP("WR627", 698_807_978.0, 5, 0, False)
+    stones = field_ooip("WR508", np.array(STONES_SANDS_OIP, dtype=np.int64))
+    assert stones.ooip_bbl == 916_264_723.0
+    mars = field_ooip("MC807", [MARS_OIP_REPORTED], unreported_sands=np.int32(2))
+    assert (mars.reported_sands, mars.unreported_sands, mars.lower_bound) == (1, 2, True)
+
+
+@pytest.mark.parametrize("bad", [[], [float("nan")], [-1.0], [True], [1 + 2j], "12",
+                                 [None], [dt.timedelta(days=1)],
+                                 np.ma.masked_array([1.0, 2.0], mask=[0, 1]), [[1.0]], [0.0]])
+def test_field_ooip_refuses_bad_sands(bad):
+    with pytest.raises((TypeError, ValueError)):
+        field_ooip("WR627", bad)
+
+
+@pytest.mark.parametrize("field_code,unreported", [
+    ("", 0), (None, 0), ("WR627", -1), ("WR627", 1.5), ("WR627", True), ("WR627", None),
+    ("WR627", float("nan")), ("WR627", np.bool_(False)),
+])
+def test_field_ooip_refuses_bad_code_or_count(field_code, unreported):
+    with pytest.raises((TypeError, ValueError)):
+        field_ooip(field_code, JULIA_SANDS_OIP, unreported_sands=unreported)
+
+
+def test_mars_julia_stones_recovery_factors():
+    mars = field_ooip("MC807", [MARS_OIP_REPORTED], unreported_sands=2)
+    rows = compare_recovery([
+        replace(MARS, ooip_bbl=mars.ooip_bbl, ooip_lower_bound=mars.lower_bound),
+        replace(JULIA, ooip_bbl=field_ooip("WR627", JULIA_SANDS_OIP).ooip_bbl),
+        replace(STONES, ooip_bbl=field_ooip("WR508", STONES_SANDS_OIP).ooip_bbl),
+    ])
+    rf = {r.name: r.recovery_factor for r in rows.rows}
+    # 1,855,059,903 / 6,076,386,058; 75.2e6 / 698,807,978; 87.3e6 / 916,264,723
+    assert rf["Mars"] == pytest.approx(0.305290, abs=5e-7)
+    assert rf["Julia"] == pytest.approx(0.107612, abs=5e-7)
+    assert rf["Stones"] == pytest.approx(0.095278, abs=5e-7)
+    assert not any("not a recovery factor" in c for c in rows.caveats)
+    assert any("Mars" in c and "upper bound" in c for c in rows.caveats)
+
+
+def test_ooip_lower_bound_needs_ooip_and_a_bool():
+    with pytest.raises(ValueError):
+        compare_recovery([replace(JULIA, ooip_lower_bound=True)])
+    for bad in (1, "yes", None, np.int32(1)):
+        with pytest.raises(TypeError):
+            compare_recovery([replace(JULIA, ooip_bbl=1e9, ooip_lower_bound=bad)])
