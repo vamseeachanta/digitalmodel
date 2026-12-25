@@ -22,6 +22,7 @@
 {"category":"S-N, SCF, DFF","count":3,"format":"csv","issue":null,"path":"data/riser_database/material_sn_scf_dff.csv","provenance":"wiki_path, code_id","selector":"","status":"populated","unit":"rows"},
 {"category":"Vessel RAOs","count":4,"format":"parquet","issue":null,"path":"data/rao_database.parquet","provenance":"sources in rao_database.manifest.json entries","selector":"","status":"populated","unit":"rows"},
 {"category":"Metocean","count":7,"format":"csv","issue":null,"path":"data/vessels/processed/metocean_criteria.csv","provenance":"n_citations","selector":"","status":"populated","unit":"rows"},
+{"category":"Metocean","count":9,"format":"json","issue":null,"path":"data/environmental_load_cases/data.json","provenance":"citation_id per row resolved in sources.yml","selector":"rules","status":"populated","unit":"load-case rule rows"},
 {"category":"Standards crosswalk","count":5,"format":"csv","issue":null,"path":"data/riser_database/standards_crosswalk.csv","provenance":"wiki_path, code_id, registry_revision","selector":"","status":"populated","unit":"rows"},
 {"category":"Vessels (drillship basis)","count":50,"format":"json","issue":null,"path":"data/vessels/processed/drillship_basis.json","provenance":"source block (repository, file, revision, SHA-256)","selector":"dimensions_m","status":"populated","unit":"drillship dimension rows"},
 {"category":"Vessels","count":11,"format":"csv","issue":null,"path":"data/vessels/processed/crane_summary.csv","provenance":"n_citations","selector":"","status":"populated","unit":"rows"},
