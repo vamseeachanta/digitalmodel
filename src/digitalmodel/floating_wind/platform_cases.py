@@ -17,7 +17,12 @@ licensed solver.
 Limits: the default sea states are the two Allen et al. (2020) Table 12 rows
 (DLC 1.1 operating, DLC 6.1 parked extreme) of the VolturnUS-S site; applied
 to OC4 they are a parametric input, not that design's site data. Wind, waves
-and the given heading are collinear. Seabed soil is not established.
+and the given heading are collinear. Seabed soil is not established. OC4
+operating thrust comes from a table derived from the ROSCO NREL 5 MW Cp and Ct
+surfaces (``docs/domains/orcaflex/wind/nrel5mw-rotor/``); no independent
+comparator for it is established. A cross-code check against HAWCStab2 steady
+data (``hawc2_crosscheck.yml`` there) gives +0.7 % to +1.9 % at 7-11 m/s and
+-4.1 % at 25 m/s.
 """
 
 from __future__ import annotations
@@ -142,9 +147,11 @@ def _basis(row: dict[str, Any]) -> tuple[dict, dict]:
         return yaml.safe_load(path.read_text(encoding="utf-8")), {}
     if row["builder"] == "iea15":
         from digitalmodel.floating_wind.iea15_orcaflex_spec import load_sources
-    else:
-        from digitalmodel.floating_wind.oc4_orcaflex_spec import load_sources
-    return load_sources(ROOT / Path(row["basis_file"]).parent)
+        return load_sources(ROOT / Path(row["basis_file"]).parent)
+    from digitalmodel.floating_wind.oc4_orcaflex_spec import load_rotor_performance, load_sources
+    basis, data = load_sources(ROOT / Path(row["basis_file"]).parent)
+    # The OC4 hydrodynamic data carry no rotor table; the NREL 5 MW table is derived (#7307).
+    return basis, {**data, **load_rotor_performance()}
 
 
 def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]],
@@ -157,10 +164,15 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
     for row in rows:
         _, data = _basis(row)
         has_thrust_table = "rotor_performance" in data
+        derived_table = has_thrust_table and str(
+            data["rotor_performance"].get("source", "")).startswith("derived")
         for state in sea_states:
             for heading in headings:
                 if state["rotor"] == "parked":
                     thrust: Any = "parked: no rotor thrust"
+                elif has_thrust_table and derived_table:
+                    thrust = ("steady thrust interpolated from the derived rotor performance "
+                              "table (no independent comparator)")
                 elif has_thrust_table:
                     thrust = "steady thrust interpolated from the rotor performance table"
                 elif row["builder"] is None:

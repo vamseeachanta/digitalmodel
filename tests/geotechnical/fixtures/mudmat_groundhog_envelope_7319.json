@@ -1,0 +1,196 @@
+{
+  "source": "groundhog 0.15.0 verticalcapacity_undrained_api and slidingcapacity_undrained_api (API RP 2GEO 2011 forms; clause locators not established)",
+  "generator": "scripts/benchmark/groundhog_mudmat_envelope_7319.py",
+  "roughness_factor": 0.67,
+  "skirt_reaction_coefficient": 4.0,
+  "cases": [
+    {
+      "name": "surface-6x10",
+      "width_b_m": 6.0,
+      "length_l_m": 10.0,
+      "embedment_depth_m": 0.0,
+      "su_mudline_kpa": 5.0,
+      "su_gradient_kpa_per_m": 1.5,
+      "skirt": false,
+      "moment_knm": 0.0,
+      "points": [
+        {
+          "horizontal_kn": 0.0,
+          "digitalmodel_vertical_kn": 2133.186729259354,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 2133.1867292593543,
+          "groundhog_sliding_full_area_kn": 300.0
+        },
+        {
+          "horizontal_kn": 60.0,
+          "digitalmodel_vertical_kn": 2019.92218492883,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 2019.9221849288297,
+          "groundhog_sliding_full_area_kn": 300.0
+        },
+        {
+          "horizontal_kn": 120.0,
+          "digitalmodel_vertical_kn": 1891.3611513406547,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 1891.361151340655,
+          "groundhog_sliding_full_area_kn": 300.0
+        },
+        {
+          "horizontal_kn": 180.0,
+          "digitalmodel_vertical_kn": 1738.8640141615922,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 1738.8640141615922,
+          "groundhog_sliding_full_area_kn": 300.0
+        },
+        {
+          "horizontal_kn": 240.0,
+          "digitalmodel_vertical_kn": 1540.1258757041915,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 1540.1258757041912,
+          "groundhog_sliding_full_area_kn": 300.0
+        }
+      ]
+    },
+    {
+      "name": "skirted-6x10-d1",
+      "width_b_m": 6.0,
+      "length_l_m": 10.0,
+      "embedment_depth_m": 1.0,
+      "su_mudline_kpa": 5.0,
+      "su_gradient_kpa_per_m": 1.5,
+      "skirt": false,
+      "moment_knm": 0.0,
+      "points": [
+        {
+          "horizontal_kn": 0.0,
+          "digitalmodel_vertical_kn": 2738.031397224883,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 2738.031397224883,
+          "groundhog_sliding_full_area_kn": 390.0
+        },
+        {
+          "horizontal_kn": 78.0,
+          "digitalmodel_vertical_kn": 2595.933391931489,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 2595.933391931489,
+          "groundhog_sliding_full_area_kn": 390.0
+        },
+        {
+          "horizontal_kn": 156.0,
+          "digitalmodel_vertical_kn": 2434.644909826913,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 2434.644909826913,
+          "groundhog_sliding_full_area_kn": 390.0
+        },
+        {
+          "horizontal_kn": 234.0,
+          "digitalmodel_vertical_kn": 2243.3269723895583,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 2243.3269723895583,
+          "groundhog_sliding_full_area_kn": 390.0
+        },
+        {
+          "horizontal_kn": 312.0,
+          "digitalmodel_vertical_kn": 1993.9965820415491,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 1993.9965820415493,
+          "groundhog_sliding_full_area_kn": 390.0
+        }
+      ]
+    },
+    {
+      "name": "skirted-6x10-d1-side",
+      "width_b_m": 6.0,
+      "length_l_m": 10.0,
+      "embedment_depth_m": 1.0,
+      "su_mudline_kpa": 5.0,
+      "su_gradient_kpa_per_m": 1.5,
+      "skirt": true,
+      "moment_knm": 0.0,
+      "points": [
+        {
+          "horizontal_kn": 0.0,
+          "digitalmodel_vertical_kn": 2738.031397224883,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 2738.031397224883,
+          "groundhog_sliding_full_area_kn": 620.0
+        },
+        {
+          "horizontal_kn": 124.0,
+          "digitalmodel_vertical_kn": 2738.031397224883,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 2738.031397224883,
+          "groundhog_sliding_full_area_kn": 620.0
+        },
+        {
+          "horizontal_kn": 248.0,
+          "digitalmodel_vertical_kn": 2706.6036015472964,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 2706.6036015472964,
+          "groundhog_sliding_full_area_kn": 620.0
+        },
+        {
+          "horizontal_kn": 372.0,
+          "digitalmodel_vertical_kn": 2465.3803143328287,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 2465.3803143328287,
+          "groundhog_sliding_full_area_kn": 620.0
+        },
+        {
+          "horizontal_kn": 496.0,
+          "digitalmodel_vertical_kn": 2151.012005914771,
+          "effective_width_m": 6.0,
+          "groundhog_vertical_capacity_kn": 2151.0120059147716,
+          "groundhog_sliding_full_area_kn": 620.0
+        }
+      ]
+    },
+    {
+      "name": "skirted-4x8-d0.5-moment",
+      "width_b_m": 4.0,
+      "length_l_m": 8.0,
+      "embedment_depth_m": 0.5,
+      "su_mudline_kpa": 8.0,
+      "su_gradient_kpa_per_m": 2.0,
+      "skirt": false,
+      "moment_knm": 300.0,
+      "points": [
+        {
+          "horizontal_kn": 0.0,
+          "digitalmodel_vertical_kn": 1699.0831035178137,
+          "effective_width_m": 3.6468683616723934,
+          "groundhog_vertical_capacity_kn": 1699.083103517814,
+          "groundhog_sliding_full_area_kn": 288.0
+        },
+        {
+          "horizontal_kn": 46.85968301170506,
+          "digitalmodel_vertical_kn": 1609.981217701292,
+          "effective_width_m": 3.6273248449092645,
+          "groundhog_vertical_capacity_kn": 1609.981217701292,
+          "groundhog_sliding_full_area_kn": 288.0
+        },
+        {
+          "horizontal_kn": 93.71936602341012,
+          "digitalmodel_vertical_kn": 1508.891774488245,
+          "effective_width_m": 3.6023571669323364,
+          "groundhog_vertical_capacity_kn": 1508.8917744882447,
+          "groundhog_sliding_full_area_kn": 288.0
+        },
+        {
+          "horizontal_kn": 140.57904903511516,
+          "digitalmodel_vertical_kn": 1389.058871188412,
+          "effective_width_m": 3.568052864824463,
+          "groundhog_vertical_capacity_kn": 1389.058871188412,
+          "groundhog_sliding_full_area_kn": 288.0
+        },
+        {
+          "horizontal_kn": 187.43873204682023,
+          "digitalmodel_vertical_kn": 1233.0575227199035,
+          "effective_width_m": 3.513404696095193,
+          "groundhog_vertical_capacity_kn": 1233.0575227199035,
+          "groundhog_sliding_full_area_kn": 288.0
+        }
+      ]
+    }
+  ]
+}

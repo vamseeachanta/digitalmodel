@@ -24,7 +24,7 @@ loader refuses a table whose fingerprint drifted.
 
 **Licensing rule:** no DNV/API clause text, table content, or S-N parameter
 values in this public repo. Values come through `CitedValue` getters resolving
-against the **private** wiki (`.claude/rules/codes-standards-data-routing.md`
+against the **private** wiki (workspace-hub `.claude/rules/codes-standards-data-routing.md`
 kept outside this repository). The schema tests enforce exact column allowlists plus
 content-shape tripwires (clause-locator regex for `section`; length and
 numeric-token-density caps on free text) so values cannot ride free-text
@@ -314,7 +314,7 @@ The engine's own `envelope.CurrentProfile` gains **dormant** depth fields
 (depth/speed/direction/`current_type` incl. loop) — the sweep still uses surface
 current; depth-integrated drag is a deferred engine edit. CI runs fully offline
 against a synthetic NDBC-format fixture; the live provider path is opt-in
-(`RUN_LIVE_METOCEAN=1`) and guarded by `tests/metocean/netskip.skip_on_network_error`
+(`RUN_LIVE_METOCEAN=1`) and guarded by `skip_on_network_error` in `tests/metocean/netskip.py`
 (catches `requests.RequestException` — the retry-exhausted `RetryError`, not just
 `HTTPError` — and skips, never errors). Public-provider data only; the CMEMS
 client is a follow-up (#1365). No client-derived archive tables are read.
