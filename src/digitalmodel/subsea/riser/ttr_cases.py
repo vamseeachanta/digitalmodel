@@ -603,20 +603,9 @@ def stress_joint_step_difference(case: dict[str, Any], *,
         ValueError: A stress-joint input is missing, unknown or out of range,
             or the screen rejects the case.
     """
-    from digitalmodel.subsea.riser.ttr_stress_joint import screen_ttr_tapered_stress_joint
-
     c = _checked(case)
-    riser, crit = c["riser"], c["criteria"]
-    joint = _stress_joint(stress_joint, c["length_m"], riser["wall_thickness_m"])
-    screen = screen_ttr_tapered_stress_joint(
-        length_m=c["length_m"], outer_diameter_m=riser["outer_diameter_m"],
-        wall_thickness_m=riser["wall_thickness_m"], youngs_modulus_pa=riser["youngs_modulus_pa"],
-        top_offset_m=c["top_offset_m"], current_load_n_per_m=c["current_load_n_per_m"],
-        minimum_tension_factor=crit["minimum_tension_factor"],
-        stroke_capacity_m=crit["stroke_capacity_m"],
-        stress_joint_length_m=joint["length_m"],
-        stress_joint_base_wall_thickness_m=joint["base_wall_thickness_m"],
-        tension_factor=c["tension_factor"], **_densities(c))
+    joint = _stress_joint(stress_joint, c["length_m"], c["riser"]["wall_thickness_m"])
+    screen = _tapered_screen(c, joint)
     written = _written_weight_n(c, joint)
     exact = screen.total_submerged_weight_n
     tf = c["tension_factor"]
@@ -629,4 +618,141 @@ def stress_joint_step_difference(case: dict[str, Any], *,
         "written_top_tension_n": tf * written,
         "screen_top_tension_n": screen.top_tension_n,
         "top_tension_difference_n": screen.top_tension_n - tf * written,
+    }
+
+
+def _tapered_screen(c: dict[str, Any], joint: dict[str, Any]):
+    """:func:`screen_ttr_tapered_stress_joint` for a checked case and joint."""
+    from digitalmodel.subsea.riser.ttr_stress_joint import screen_ttr_tapered_stress_joint
+
+    riser, crit = c["riser"], c["criteria"]
+    return screen_ttr_tapered_stress_joint(
+        length_m=c["length_m"], outer_diameter_m=riser["outer_diameter_m"],
+        wall_thickness_m=riser["wall_thickness_m"], youngs_modulus_pa=riser["youngs_modulus_pa"],
+        top_offset_m=c["top_offset_m"], current_load_n_per_m=c["current_load_n_per_m"],
+        minimum_tension_factor=crit["minimum_tension_factor"],
+        stroke_capacity_m=crit["stroke_capacity_m"],
+        stress_joint_length_m=joint["length_m"],
+        stress_joint_base_wall_thickness_m=joint["base_wall_thickness_m"],
+        tension_factor=c["tension_factor"], **_densities(c))
+
+
+#: Grid intervals per stepped section at the finer of the two stepped solves.
+_STEP_NODES_PER_SECTION = 16
+_STEP_MAX_INTERVALS = 200_000
+
+
+def stress_joint_step_bending(case: dict[str, Any], *,
+                              stress_joint: dict[str, Any]) -> dict[str, Any]:
+    """Bending of the stepped stress joint of :func:`to_modular_spec` against the tapered screen.
+
+    The stepped joint (``section_count`` sections at the taper wall of each
+    section midpoint, each with its own ``EI`` and submerged weight) is solved
+    on the beam of
+    :func:`~digitalmodel.subsea.riser.ttr_stress_joint.screen_ttr_tapered_stress_joint`:
+    clamped at the wellhead, pinned at the host offset, top tension
+    ``TF sum(w_i L_i)`` as the bridge writes it. The bridge's wellhead end
+    stiffness is not used, so that only the stepping differs from the screen.
+    The stepped solve runs on two uniform grids, the finer with about
+    ``16`` intervals per section, and the wellhead moment and peak joint
+    bending stress are extrapolated to zero spacing at first order
+    (``2 f_fine - f_coarse``), since ``EI`` jumps at the section ends; the
+    grid nodes fall on the section ends when the line length is a whole
+    number of section lengths, otherwise ``grid_relative_change`` is larger. The
+    bending stress of each section is ``|M| (OD_i / 2) / I_i`` at the grid
+    nodes in it and at its two ends.
+
+    The wellhead section has the wall ``tb + (t - tb) / (2 n)``, below the
+    taper's base wall ``tb``, so the peak stress at the wellhead is overstated
+    at first order in ``1 / n``; the wellhead moment converges faster. This is
+    a representation check of the stepped joint on the same solver, not an
+    independent validation; the bridge's OrcaFlex statics are not run.
+
+    Args:
+        case: A case from :func:`ttr_case`.
+        stress_joint: The same mapping passed to :func:`to_modular_spec`.
+
+    Returns:
+        ``section_count``; ``stepped_base_moment_nm``, ``screen_base_moment_nm``
+        and ``base_moment_relative_difference``; ``stepped_peak_stress_pa``,
+        ``screen_peak_stress_pa``, ``peak_stress_relative_difference`` and the
+        two peak locations (m above the wellhead); ``base_section_stiffness_ratio``
+        (``EI`` of the wellhead section over the taper's ``EI`` at the wellhead);
+        ``grid_relative_change``, the larger relative change of the two stepped
+        values between the fine grid and the extrapolation.
+
+    Raises:
+        ValueError: A stress-joint input is missing, unknown or out of range,
+            or the screen rejects the case.
+    """
+    from digitalmodel.subsea.riser.ttr_stress_joint import _solve
+
+    c = _checked(case)
+    riser, length = c["riser"], c["length_m"]
+    od, wall = riser["outer_diameter_m"], riser["wall_thickness_m"]
+    joint = _stress_joint(stress_joint, length, wall)
+    screen = _tapered_screen(c, joint)
+    bore, dens, e_mod = od - 2.0 * wall, _densities(c), riser["youngs_modulus_pa"]
+    n, lj = joint["section_count"], joint["length_m"]
+    dz = lj / n
+    walls = np.array([t for _, t, _ in sorted(_joint_steps(joint, wall))])
+    ods = bore + 2.0 * walls
+    inertia = math.pi / 64.0 * (ods**4 - bore**4)
+    w_sec = np.array([submerged_weight_n_per_m(outer_diameter_m=o, wall_thickness_m=t, **dens)
+                      for o, t in zip(ods, walls)])
+    w_r = submerged_weight_n_per_m(outer_diameter_m=od, wall_thickness_m=wall, **dens)
+    edges = np.concatenate([[0.0], np.cumsum(w_sec * dz)])
+    written = _written_weight_n(c, joint)
+    t_base = c["tension_factor"] * written - written
+
+    def section(z):
+        return np.clip(np.floor(np.asarray(z, dtype=float) / dz).astype(int), 0, n - 1)
+
+    def ei_of(z):
+        z = np.asarray(z, dtype=float)
+        return e_mod * np.where(z < lj, inertia[section(z)], math.pi / 64.0 * (od**4 - bore**4))
+
+    def tension_of(z):
+        z = np.asarray(z, dtype=float)
+        zj = np.minimum(z, lj)
+        k = section(zj)
+        return t_base + edges[k] + w_sec[k] * (zj - k * dz) + w_r * np.maximum(z - lj, 0.0)
+
+    def solve(intervals):
+        z, _, moment, _ = _solve(length, c["top_offset_m"], c["current_load_n_per_m"],
+                                 intervals, ei_of, tension_of)
+        best, where = 0.0, 0.0
+        for k in range(n):
+            z0, z1 = k * dz, (k + 1) * dz
+            zz = np.concatenate([[z0], z[(z > z0) & (z < z1)], [z1]])
+            stress = np.abs(np.interp(zz, z, moment)) * (ods[k] / 2.0) / inertia[k]
+            j = int(np.argmax(stress))
+            if stress[j] > best:
+                best, where = float(stress[j]), float(zz[j])
+        return float(moment[0]), best, where
+
+    coarse_n = math.ceil(length / dz * _STEP_NODES_PER_SECTION / 2)
+    lam = math.sqrt(e_mod * float(inertia[-1]) / (c["tension_factor"] * written))
+    coarse_n = max(coarse_n, math.ceil(length / (lam / 40.0)))
+    per = length / dz
+    if abs(per - round(per)) < 1e-9:  # grid nodes on the section ends
+        coarse_n = math.ceil(coarse_n / round(per)) * round(per)
+    coarse_n = min(coarse_n, _STEP_MAX_INTERVALS // 2)
+    m_c, s_c, _ = solve(coarse_n)
+    m_f, s_f, at = solve(2 * coarse_n)
+    m_x, s_x = 2.0 * m_f - m_c, 2.0 * s_f - s_c
+    ei_taper_base = math.pi / 64.0 * ((bore + 2.0 * joint["base_wall_thickness_m"]) ** 4 - bore**4)
+    return {
+        "section_count": n,
+        "stepped_base_moment_nm": m_x,
+        "screen_base_moment_nm": screen.base_moment_nm,
+        "base_moment_relative_difference": (m_x - screen.base_moment_nm) / screen.base_moment_nm,
+        "stepped_peak_stress_pa": s_x,
+        "screen_peak_stress_pa": screen.peak_joint_bending_stress_pa,
+        "peak_stress_relative_difference":
+            (s_x - screen.peak_joint_bending_stress_pa) / screen.peak_joint_bending_stress_pa,
+        "stepped_peak_stress_location_m": at,
+        "screen_peak_stress_location_m": screen.peak_joint_bending_stress_location_m,
+        "base_section_stiffness_ratio": float(inertia[0]) / ei_taper_base,
+        "grid_relative_change": max(abs(m_x - m_f) / abs(m_x), abs(s_x - s_f) / s_x),
     }
