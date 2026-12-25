@@ -1,0 +1,159 @@
+{
+ "schema_version": 1,
+ "database": "subsea_lift_structures",
+ "units": {
+  "length": "m",
+  "mass": "kg",
+  "volume": "m3",
+  "area": "m2",
+  "moment_of_inertia": "kg.m2",
+  "density": "kg/m3",
+  "speed": "m/s",
+  "angle": "deg",
+  "period": "s"
+ },
+ "records": [
+  {
+   "id": "orcina-f01-lowered-cone",
+   "status": "cited",
+   "citation_id": "orcina-f01-lowered-cone",
+   "source_dir": "docs/domains/orcaflex/examples/modular/F01/F01 Lowered cone",
+   "buoy_name": "Lumped Cone",
+   "slam_buoy_name": "Slam Buoy",
+   "structure": "cone",
+   "description": "Cone lowered through the splash zone, 10 m high, 10 m base diameter (drag area 78.54 m2); slam area from the attached 'Slam Buoy'",
+   "water_depth_m": 100.0,
+   "mass_kg": 300000.0,
+   "displaced_volume_m3": 281.762,
+   "height_m": 10.0,
+   "centre_of_mass_m": [
+    0.0,
+    0.0,
+    2.5
+   ],
+   "centre_of_volume_m": [
+    0.0,
+    0.0,
+    2.567
+   ],
+   "moments_of_inertia_kg_m2": [
+    4125000.0,
+    4125000.0,
+    2250000.0
+   ],
+   "initial_attitude_deg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "drag_area_m2": [
+    52.5,
+    52.5,
+    78.54
+   ],
+   "drag_coefficient": [
+    0.85,
+    0.85,
+    1.12
+   ],
+   "added_mass_coefficient": [
+    0.6,
+    0.6,
+    1.183031542
+   ],
+   "slam_area_m2": 78.54,
+   "source_environment": {
+    "water_density_kg_m3": 1025.0,
+    "sea_state": {
+     "type": "dean_stream",
+     "height_m": 0.0,
+     "period_s": 10.0,
+     "direction_deg": 180.0
+    },
+    "current": {
+     "profile": "uniform",
+     "speed_m_s": 0.0,
+     "direction_deg": 180.0
+    }
+   },
+   "gaps": [
+    "structure geometry beyond the lumped inputs (member sizes, perforation ratio): not established",
+    "slam force coefficients for entry and exit: not established",
+    "rigging (sling lengths, hook position) and crane tip motion: not carried",
+    "the example's own sea state is calm (Dean stream wave height 0 m)"
+   ]
+  },
+  {
+   "id": "orcina-f01-trapped-water-pile",
+   "status": "cited",
+   "citation_id": "orcina-f01-trapped-water",
+   "source_dir": "docs/domains/orcaflex/examples/modular/F01/F01 Trapped water",
+   "buoy_name": "Lumped Buoy1",
+   "slam_buoy_name": null,
+   "structure": "pile",
+   "description": "Hollow pile (wire frame 10 m long, radii 1.25 m and 1.5 m), lowered horizontally (attitude 0, 90, 90 deg), local z along the pile axis",
+   "water_depth_m": 100.0,
+   "mass_kg": 169550.0,
+   "displaced_volume_m3": 21.598449,
+   "height_m": 3.0,
+   "centre_of_mass_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "centre_of_volume_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "moments_of_inertia_kg_m2": [
+    1574500.0,
+    1574500.0,
+    323200.0
+   ],
+   "initial_attitude_deg": [
+    0.0,
+    90.0,
+    90.0
+   ],
+   "drag_area_m2": [
+    30.0,
+    30.0,
+    2.159844949
+   ],
+   "drag_coefficient": [
+    0.74,
+    0.74,
+    0.64
+   ],
+   "added_mass_coefficient": [
+    0.82,
+    0.82,
+    0.08
+   ],
+   "slam_area_m2": null,
+   "source_environment": {
+    "water_density_kg_m3": 1025.0,
+    "sea_state": {
+     "type": "jonswap",
+     "hs_m": 1.0,
+     "tz_s": 8.0,
+     "gamma": 1.0,
+     "direction_deg": 90.0
+    },
+    "current": {
+     "profile": "uniform",
+     "speed_m_s": 1.0,
+     "direction_deg": 90.0
+    }
+   },
+   "gaps": [
+    "structure geometry beyond the lumped inputs (member sizes, perforation ratio): not established",
+    "slam force coefficients for entry and exit: not established",
+    "rigging (sling lengths, hook position) and crane tip motion: not carried",
+    "trapped-water mass inside the pile: modelled in the example by a separate buoy, not carried",
+    "slam area: not given in the source"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,229 @@
+{
+  "f1_probe": {
+    "equivalent_factor_is_nan": true,
+    "slope_finite": true
+  },
+  "fixed_f_pipe": {
+    "friction_head_m": 1.653101658851,
+    "head_loss_m": 1.818411824736,
+    "minor_head_m": 0.1653101658851,
+    "slope_s_m2": 363.6823649473,
+    "velocity_m_s": 1.273239544735
+  },
+  "inputs": {
+    "f1_probe": {
+      "diameter_m": 0.1,
+      "flow_m3_s": 1e-170,
+      "hazen_williams_c": 130.0,
+      "length_m": 100.0
+    },
+    "fixed_f_pipe": {
+      "diameter_m": 0.1,
+      "flow_m3_s": 0.01,
+      "friction_factor": 0.02,
+      "length_m": 100.0,
+      "minor_loss_k": 2.0
+    },
+    "gas_flows_m3_s": {
+      "gas_isothermal": 0.1,
+      "gas_low_drop": 0.05
+    },
+    "gas_limit_m_s": 60.0,
+    "gas_line": {
+      "density_kg_m3": 50.0,
+      "inlet_pressure_pa_abs": 5000000.0,
+      "length_m": 1000.0,
+      "phase": "gas",
+      "roughness_m": 4.5e-05,
+      "viscosity_pa_s": 1.2e-05
+    },
+    "hydrotest": {
+      "component_test_limit_pa": 10000000.0,
+      "design_allowable_pa": 115000000.0,
+      "design_pressure_pa": 5000000.0,
+      "design_temperature_k": 450.0,
+      "other_longitudinal_stress_pa": 0.0,
+      "outside_diameter_m": 0.1683,
+      "test_allowable_pa": 138000000.0,
+      "test_temperature_k": 293.15,
+      "test_yield_pa": 241000000.0
+    },
+    "hydrotest_walls_m": {
+      "thick_wall": 0.005,
+      "thin_wall": 0.002
+    },
+    "laminar_friction": {
+      "relative_roughness": 0.0,
+      "reynolds": 1000.0
+    },
+    "minor_loss": {
+      "k": 0.5,
+      "velocity_m_s": 2.0
+    },
+    "npsh": {
+      "density_kg_m3": 998.0,
+      "npshr_m": 3.0,
+      "required_ratio": 1.1,
+      "suction_loss_m": 0.5,
+      "surface_height_m": 2.0,
+      "surface_pressure_pa_abs": 101325.0,
+      "vapour_pressure_pa_abs": 2339.0
+    },
+    "pressure_design": {
+      "allowable_stress_pa": 138000000.0,
+      "corrosion_allowance_m": 0.0015,
+      "mechanical_allowance_m": 0.0,
+      "mill_tolerance_fraction": 0.125,
+      "outside_diameter_m": 0.1683,
+      "pressure_pa": 5000000.0,
+      "quality_factor": 1.0,
+      "weld_strength_factor": 1.0,
+      "y": 0.4
+    },
+    "ro_stage": {
+      "feed_channel_drop_bar": 1.0,
+      "feed_concentration_mol_m3": 600.0,
+      "feed_flow_m3_h": 100.0,
+      "feed_pressure_bar": 60.0,
+      "membrane_area_m2": 2000.0,
+      "permeate_flow_m3_h": 40.0,
+      "permeate_pressure_bar": 0.5,
+      "salt_passage": 0.005,
+      "temperature_c": 25.0,
+      "van_t_hoff_factor": 2.0
+    },
+    "special_pressure_pa": 55200000.0,
+    "tdh": {
+      "density_kg_m3": 1000.0,
+      "destination_elevation_m": 20.0,
+      "destination_pressure_pa": 500000.0,
+      "discharge_loss_m": 3.0,
+      "source_elevation_m": 0.0,
+      "source_pressure_pa": 0.0,
+      "suction_loss_m": 1.0
+    },
+    "two_phase_limit_m_s": 20.0,
+    "two_phase_line": {
+      "density_kg_m3": 100.0,
+      "erosional_c_basis": "synthetic report input C = 100",
+      "erosional_c_us": 100.0,
+      "flow_m3_s": 0.05,
+      "length_m": 100.0,
+      "phase": "two_phase",
+      "roughness_m": 4.5e-05,
+      "viscosity_pa_s": null
+    },
+    "water_candidate_nps": [
+      3.0,
+      3.5,
+      4.0,
+      6.0
+    ],
+    "water_line": {
+      "density_kg_m3": 998.0,
+      "elevation_change_m": 5.0,
+      "fittings_k": 2.0,
+      "flow_m3_s": 0.02,
+      "length_m": 100.0,
+      "phase": "liquid",
+      "roughness_m": 4.5e-05,
+      "viscosity_pa_s": 0.001
+    }
+  },
+  "laminar_friction_factor": 0.064,
+  "line_sizing": {
+    "bare_string_schedule_refused": true,
+    "gas_isothermal": {
+      "friction_factor": 0.01638495387177,
+      "method": "isothermal",
+      "outlet_pressure_pa_abs": 4364807.961902,
+      "pressure_drop_pa": 635192.0380976,
+      "reynolds": 5187897.533874,
+      "velocity_m_s": 13.94761682631
+    },
+    "gas_low_drop": {
+      "friction_factor": 0.01651540602541,
+      "method": "inlet_density",
+      "outlet_pressure_pa_abs": 4850358.492769,
+      "pressure_drop_pa": 149641.5072311,
+      "reynolds": 2593948.766937,
+      "velocity_m_s": 6.275687566577
+    },
+    "general_water_limit_m_s": 3.048,
+    "rejected_velocity_m_s": {
+      "nps3": 4.193358284342,
+      "nps3_5": 3.135490279532
+    },
+    "selected_nps": 4.0,
+    "two_phase_nps4": {
+      "erosional_velocity_m_s": 12.19903251725,
+      "velocity_m_s": 6.087866897302,
+      "within_velocity_limit": true
+    },
+    "water_nps4": {
+      "friction_factor": 0.01824873232944,
+      "inner_diameter_m": 0.1022604,
+      "pressure_drop_pa": 107658.3840269,
+      "reynolds": 248521.0434627,
+      "velocity_m_s": 2.435146758921,
+      "within_velocity_limit": true
+    }
+  },
+  "minor_loss_head_m": 0.1019716212978,
+  "npsh": {
+    "acceptable": true,
+    "margin_m": 8.613990887558,
+    "margin_ratio": 3.871330295853,
+    "npsha_m": 11.61399088756
+  },
+  "pressure": {
+    "hydrotest": {
+      "thick_wall": {
+        "component_limit_satisfied": true,
+        "reduced_for_yield": false,
+        "required_pressure_pa": 9000000.0,
+        "target_pressure_pa": 9000000.0,
+        "yield_pressure_limit_pa": 14744291.24352
+      },
+      "thin_wall": {
+        "component_limit_satisfied": true,
+        "reduced_for_yield": true,
+        "required_pressure_pa": 9000000.0,
+        "target_pressure_pa": 5795914.560142,
+        "yield_pressure_limit_pa": 5795914.560142
+      }
+    },
+    "special_consideration_refused": true,
+    "thickness": {
+      "minimum_finished_thickness_m": 0.004505357142857,
+      "minimum_nominal_thickness_m": 0.005148979591837,
+      "pressure_thickness_m": 0.003005357142857
+    }
+  },
+  "reverse_osmosis": {
+    "f3_huge_integer": "ValueError: feed_flow_m3_h is too large for a float",
+    "f4_flux_overflow": "ValueError: flux_lmh overflowed a float (inf)",
+    "f4_osmotic_overflow": "ValueError: osmotic pressure overflowed a float; check concentration, van 't Hoff factor and temperature",
+    "stage": {
+      "concentrate_concentration_mol_m3": 998.0,
+      "concentrate_flow_m3_h": 60.0,
+      "concentrate_osmotic_bar": 49.47998230995,
+      "concentration_factor": 1.663333333333,
+      "exit_driving_pressure_bar": 9.168755111822,
+      "feasible": true,
+      "feed_osmotic_bar": 29.74748435468,
+      "flux_lmh": 20.0,
+      "net_driving_pressure_bar": 19.53500408946,
+      "permeate_concentration_mol_m3": 3.0,
+      "permeate_osmotic_bar": 0.1487374217734,
+      "recovery": 0.4,
+      "specific_flux_lmh_bar": 1.023803215419
+    }
+  },
+  "tdh": {
+    "loss_head_m": 4.0,
+    "pressure_head_m": 50.9858106489,
+    "static_head_m": 20.0,
+    "tdh_m": 74.9858106489
+  }
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "change": "Initial module report for the floating_wind economics core: code review, a synthetic project worked by closed-form annuities, the packaged base case and a discount-rate sweep. The engine read a boolean as a count (design_life_years=True gave a one-year life and $1,989.78/MWh for the base case) and accepted infinite inputs (an infinite turbine rating gave a NaN LCOE). Both are now refused.",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "Adds the reliability and scaling drivers: a 50 % failure-rate reduction and a 10 MW to 20 MW re-costing of the synthetic project, both worked by closed-form annuities (H8, H9), and the packaged calibration points as regression values. Two defects are fixed. scale_economics did not validate the scaled project: turbine_count=True gave one turbine and $1,395.62/MWh for the base case, 33.5 turbines were accepted, an infinite rating gave a NaN LCOE and a zero rating raised ZeroDivisionError (F6). ReliabilityScenario read failure_rate_reduction=True as a 100 % reduction (F7).",
+    "date": "2026-12-25",
+    "revision": "B"
+  },
+  {
+    "change": "Adds the concept screen (floaters and screening): a synthetic spar with the IEA 15 MW topside, its hydrostatics, natural periods and the four screening checks worked by hand (H10). Three defects are fixed. LoadCase accepted an infinite peak period, which gave a dynamic amplification of 1.0 and passed the motion check, and read tp_s=True as 1 s (F8). ScreeningCriteria accepted a reversed or NaN modal band, which let natural periods inside the band pass, infinite limits, which made a check vacuous, and a mooring stiffness without an allowable offset, which skipped the offset check (F9). An empty load-case list raised a bare min() error (F10).",
+    "date": "2026-12-25",
+    "revision": "C"
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "change": "Initial module report for the data-centre air-side and ISO 8861 engine-room ventilation modules: code review, hand-calculated worked example and a liquid-cooling share sweep. rci counted a NaN inlet reading as inside the recommended range (four NaN readings scored RCI_HI = RCI_LO = 100 %); non-finite inlets are now refused.",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "Adds the natick subsea data-centre vessel network: inventory, hand-calculated worked example with an independent quadrature of the end-cap area, and internal-convection and current sweeps. natick accepted impossible inputs: a heat exchanger effectiveness of 1.5 gave a cold aisle of 5.98 C below a 10 C sea, a negative cap length gave a positive cap area, and a vessel shorter than its two caps lost hull area through a negative cylinder length. These inputs are now refused.",
+    "date": "2026-12-25",
+    "revision": "B"
+  },
+  {
+    "change": "Adds the lumped_network resistance-network functions: inventory, the README duct and fin-array worked example checked by hand, and a Dittus-Boelter against Gnielinski sweep. lumped_network read a boolean as a number (plane_wall_resistance(True, 1, 1) gave 1.0 K/W) and returned an infinite result from finite inputs (node_temperature of 1e308 C, 1e308 W and 10 K/W gave inf). Both are now refused.",
+    "date": "2026-12-25",
+    "revision": "C"
+  },
+  {
+    "change": "Adds the liquid_cooling loop functions: inventory, a rack loop, CDU exchanger, three-branch manifold and pump worked by hand, and sweeps of facility water temperature and branch loss coefficient. liquid_cooling returned non-finite results from finite inputs (pump_power(1e200, 1e200, 1000, 0.7) gave inf W; a rise of inf K gave zero coolant flow; a 1e-100 m branch raised ZeroDivisionError). These are now refused with ValueError.",
+    "date": "2026-12-25",
+    "revision": "D"
+  }
+]

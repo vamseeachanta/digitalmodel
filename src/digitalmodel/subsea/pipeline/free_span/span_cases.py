@@ -1,0 +1,268 @@
+# ABOUTME: Solver-neutral free-span case specs from parameter ranges (#7298).
+# ABOUTME: Expands pipe x span length x gap x current (x sea state); screens by DNV-RP-F105 (2006).
+"""Free-span screening case generator, DNV-RP-F105 (February 2006).
+
+``factors_from_catalogue`` reads the cited screening and safety factors of
+``data/free_span`` (Table 2-1 and Table 2-2). ``expand_cases`` turns pipe
+sections and parameter ranges into solver-neutral case specs (geometry,
+material, environment, soil, load case, criteria). ``evaluate_case`` screens
+one spec with the existing engine: natural frequencies by
+:class:`SpanNaturalFrequency` (Sec. 6.8) and the allowable span by
+:class:`SpanAllowableLength` (Sec. 2.3).
+
+Pipe sections, steel and content densities, span lengths, gaps, currents and
+the effective axial force are caller inputs. The catalogue holds factors only.
+
+Optional ``sea_states`` (Hs, Tp pairs, caller inputs) add a last axis. Each
+case then carries the significant wave-induced velocity Uw and its period Tu
+at the pipe centre (gap + OD/2) from the existing engine
+:func:`~.wave_velocity.compute_wave_velocity` (JONSWAP spectrum, linear wave
+theory), with the same elevation convention as ``FreespanVIVFatigue``.
+
+Not established in this slice (see #7298): dynamic soil stiffness at the span
+shoulders (the F105 soil tables were not read here), so every case is
+``incomplete`` and its boundary condition is a caller choice; sea states by
+region (``sea_states`` are caller inputs); safety classes low
+and high for gamma_on and gamma_k; coating and concrete weight; a solver writer.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+from pathlib import Path
+from typing import Any
+
+from digitalmodel.data_systems.engineering_databases import load_free_span
+
+from .models import BoundaryConditionF105, PipeSpanInput
+from .span_allowable_length import SpanAllowableLength
+from .span_natural_frequency import SpanNaturalFrequency
+from .wave_velocity import compute_wave_velocity
+
+DEFAULT_CATALOGUE = Path(__file__).resolve().parents[5] / "data" / "free_span"
+NOT_ESTABLISHED = "not established"
+STANDARD = "DNV-RP-F105 (2006)"
+GRAVITY_M_S2 = 9.80665  # standard gravity, CGPM 1901
+
+# Top-level keys of every case spec, in order.
+CASE_SCHEMA = (
+    "case_id", "status", "geometry", "material", "environment", "soil",
+    "load_case", "criteria", "method",
+)
+WAVE_METHOD = (
+    "significant velocity Uw = 2 sqrt(M0) of the JONSWAP spectrum through linear wave "
+    "theory at the pipe centre (free_span.wave_velocity.compute_wave_velocity)"
+)
+FACTORS = ("gamma_IL", "gamma_CF", "gamma_on_IL", "gamma_on_CF", "gamma_k", "gamma_s")
+_SOIL_GAP = (
+    f"{NOT_ESTABLISHED}: F105 dynamic soil stiffness at the span shoulders was not "
+    "read from the standard in this slice; the boundary condition is a caller choice"
+)
+
+
+def factors_from_catalogue(
+    safety_class: str = "normal", directory: str | Path = DEFAULT_CATALOGUE
+) -> dict[str, dict[str, Any]]:
+    """Return each factor's value and source for one safety class.
+
+    A row of class ``all`` applies to every class. Raises ValueError naming the
+    gap when the catalogue holds no value of a factor for the class.
+    """
+    rows = load_free_span(directory)
+    result: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if row["safety_class"] not in ("all", safety_class):
+            continue
+        citation = row["citation"]
+        source = f"{citation['catalogue_number']} ({citation['date'][:4]}) {citation['table']}"
+        if row["safety_class"] != "all":
+            source += f", safety class {row['safety_class']}"
+        result[row["factor"]] = {"value": row["value"], "source": source}
+    missing = [name for name in FACTORS if name not in result]
+    if missing:
+        raise ValueError(
+            f"{', '.join(missing)} for safety class {safety_class!r}: {NOT_ESTABLISHED} "
+            "in data/free_span (the catalogue holds safety class normal only)"
+        )
+    return result
+
+
+def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
+    values = list(values)
+    if not values:
+        raise ValueError(f"{name} must not be empty")
+    out = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value):
+            raise ValueError(f"{name} values must be finite numbers")
+        if value < 0 or (positive and value == 0):
+            raise ValueError(f"{name} values must be {'positive' if positive else 'non-negative'}")
+        out.append(float(value))
+    return out
+
+
+def _check_pipe(pipe: dict[str, Any]) -> None:
+    for key in ("name", "od_m", "wt_m"):
+        if key not in pipe:
+            raise ValueError(f"pipe needs {key!r}")
+    od, wt = _numbers("pipe od_m and wt_m", [pipe["od_m"], pipe["wt_m"]], positive=True)
+    if 2 * wt >= od:
+        raise ValueError(f"pipe {pipe['name']!r}: wall must be less than half the OD")
+
+
+def expand_cases(
+    *,
+    pipes: list[dict[str, Any]],
+    span_lengths_m: Any,
+    gaps_m: Any,
+    current_velocities_ms: Any,
+    water_depth_m: float | None = None,
+    effective_axial_force_n: float = 0.0,
+    boundary_condition: str = "pinned-pinned",
+    steel_density_kgm3: float = 7850.0,
+    content_density_kgm3: float = 900.0,
+    water_density_kgm3: float = 1025.0,
+    safety_class: str = "normal",
+    catalogue: str | Path = DEFAULT_CATALOGUE,
+    sea_states: list[dict[str, float]] | None = None,
+) -> list[dict[str, Any]]:
+    """Expand pipes and ranges into solver-neutral free-span case specs.
+
+    Returns one dict per combination, in the order pipe, span length, gap,
+    current (then sea state, when given); keys as in ``CASE_SCHEMA``.
+    Densities are caller inputs; the defaults are those of
+    :class:`PipeSpanInput`, not catalogue values.
+
+    ``sea_states`` is a list of ``{"hs_m": Hs, "tp_s": Tp}`` and needs
+    ``water_depth_m``. Each case then gets ``environment.sea_state``, the
+    wave-induced velocity ``wave_velocity_ms`` and its period
+    ``wave_period_tu_s`` at the pipe centre. Without it, cases carry zero wave
+    velocity, as before.
+    """
+    if not pipes:
+        raise ValueError("pipes must not be empty")
+    for pipe in pipes:
+        _check_pipe(pipe)
+    spans = _numbers("span_lengths_m", span_lengths_m, positive=True)
+    gaps = _numbers("gaps_m", gaps_m, positive=False)
+    currents = _numbers("current_velocities_ms", current_velocities_ms, positive=False)
+    _numbers("densities", [steel_density_kgm3, content_density_kgm3, water_density_kgm3],
+             positive=True)
+    if water_depth_m is not None:
+        _numbers("water_depth_m", [water_depth_m], positive=True)
+    if isinstance(effective_axial_force_n, bool) or not isinstance(
+            effective_axial_force_n, (int, float)) or not math.isfinite(effective_axial_force_n):
+        raise ValueError("effective_axial_force_n must be a finite number")
+    BoundaryConditionF105(boundary_condition)
+    factors = factors_from_catalogue(safety_class, catalogue)
+    states = _sea_states(sea_states, water_depth_m)
+
+    cases = []
+    for pipe, span, gap, current, state in itertools.product(pipes, spans, gaps, currents,
+                                                             states):
+        case_id = f"{pipe['name']}-l{span:g}-e{gap:g}-u{current:g}"
+        environment: dict[str, Any] = {
+            "water_depth_m": water_depth_m, "current_velocity_ms": current,
+            "wave_velocity_ms": 0.0, "water_density_kgm3": float(water_density_kgm3)}
+        if state is not None:
+            case_id += f"-hs{state['hs_m']:g}-tp{state['tp_s']:g}"
+            wave = compute_wave_velocity(Hs=state["hs_m"], Tp=state["tp_s"],
+                                         water_depth_m=water_depth_m,
+                                         pipe_elevation_m=gap, pipe_od_m=float(pipe["od_m"]))
+            environment.update(sea_state=dict(state), wave_velocity_ms=wave.Uw_ms,
+                               wave_period_tu_s=wave.Tu_s, wave_velocity_method=WAVE_METHOD)
+        cases.append({
+            "case_id": case_id,
+            "status": "incomplete",
+            "geometry": {
+                "pipe": pipe["name"], "od_m": float(pipe["od_m"]), "wt_m": float(pipe["wt_m"]),
+                "span_length_m": span, "seabed_gap_m": gap, "sag_m": 0.0,
+                "boundary_condition": boundary_condition,
+            },
+            "material": {"type": "steel line pipe", "e_modulus_pa": 207e9,
+                         "steel_density_kgm3": float(steel_density_kgm3)},
+            "environment": environment,
+            "soil": {"dynamic_stiffness": _SOIL_GAP},
+            "load_case": {"type": "free_span_viv_screening",
+                          "content_density_kgm3": float(content_density_kgm3),
+                          "effective_axial_force_n": float(effective_axial_force_n)},
+            "criteria": {"safety_class": safety_class,
+                         **{name: dict(factors[name]) for name in FACTORS}},
+            "method": f"{STANDARD} Sec. 2.3 screening, Sec. 6.8 natural frequency",
+        })
+    return cases
+
+
+def _sea_states(sea_states: Any, water_depth_m: float | None) -> list[Any]:
+    if sea_states is None:
+        return [None]
+    if not isinstance(sea_states, (list, tuple)) or not sea_states:
+        raise ValueError("sea_states must be a non-empty list of {'hs_m', 'tp_s'}")
+    if water_depth_m is None:
+        raise ValueError("sea_states need water_depth_m")
+    states = []
+    for index, state in enumerate(sea_states):
+        if not isinstance(state, dict):
+            raise ValueError(f"sea_states[{index}] must be a mapping with hs_m and tp_s")
+        for key in ("hs_m", "tp_s"):
+            if key not in state:
+                raise ValueError(f"sea_states[{index}] needs {key!r}")
+            _numbers(f"sea_states[{index}] {key}", [state[key]], positive=True)
+        states.append({"hs_m": float(state["hs_m"]), "tp_s": float(state["tp_s"])})
+    return states
+
+
+def _span_input(case: dict[str, Any]) -> PipeSpanInput:
+    g, m, env, load = case["geometry"], case["material"], case["environment"], case["load_case"]
+    crit = {name: case["criteria"][name]["value"] for name in FACTORS}
+    return PipeSpanInput(
+        od_m=g["od_m"], wt_m=g["wt_m"], span_length_m=g["span_length_m"],
+        e_modulus_pa=m["e_modulus_pa"], steel_density_kgm3=m["steel_density_kgm3"],
+        content_density_kgm3=load["content_density_kgm3"],
+        water_density_kgm3=env["water_density_kgm3"],
+        current_velocity_ms=env["current_velocity_ms"],
+        wave_velocity_ms=env["wave_velocity_ms"],
+        seabed_gap_m=g["seabed_gap_m"], bc=BoundaryConditionF105(g["boundary_condition"]),
+        sag_m=g["sag_m"], effective_axial_force_N=load["effective_axial_force_n"],
+        **crit,
+    )
+
+
+def submerged_weight_n_per_m(case: dict[str, Any]) -> float:
+    """Bare steel pipe plus contents minus displaced water [N/m]; no coating."""
+    g, m, env, load = case["geometry"], case["material"], case["environment"], case["load_case"]
+    od, wt = g["od_m"], g["wt_m"]
+    steel = math.pi / 4 * (od**2 - (od - 2 * wt) ** 2)
+    bore = math.pi / 4 * (od - 2 * wt) ** 2
+    outer = math.pi / 4 * od**2
+    return GRAVITY_M_S2 * (steel * m["steel_density_kgm3"] + bore * load["content_density_kgm3"]
+                           - outer * env["water_density_kgm3"])
+
+
+def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
+    """Screen one case: natural frequencies and allowable span length.
+
+    The status stays ``incomplete``: the shoulder soil stiffness is not
+    established, so the boundary condition is assumed, and Sec. 2.3.1 also
+    requires the ULS check of Sec. 2.5, which is not made here.
+    """
+    inp = _span_input(case)
+    freq = SpanNaturalFrequency(inp).compute()
+    weight = submerged_weight_n_per_m(case)
+    limits = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0)).limits()
+    return {
+        "case_id": case["case_id"],
+        "status": "incomplete",
+        "fn_IL_hz": freq.fn_IL_hz,
+        "fn_CF_hz": freq.fn_CF_hz,
+        "submerged_weight_n_per_m": weight,
+        "wave_velocity_ms": case["environment"]["wave_velocity_ms"],
+        "allowable_span_m": limits.allowable_m,
+        "governing_criterion": limits.criterion,
+        "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
+        "gaps": [case["soil"]["dynamic_stiffness"],
+                 f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"],
+        "method": case["method"],
+    }
