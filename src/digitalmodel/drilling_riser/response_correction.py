@@ -22,7 +22,7 @@ keeping the operability verdict standards-traceable and conservative:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Optional
 
 from digitalmodel.drilling_riser.envelope import EnvelopeCriteria
 from digitalmodel.drilling_riser.riser_response import RiserResponse

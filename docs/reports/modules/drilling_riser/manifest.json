@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "950f8f68c814fbcf19c14ad85b533d1fb8fd49a0d7ee793104cdd58289ca800b",
     "changes.json": "a8347f8259c267c8d15460cdad3ded62d3059b8891ffa567dbeeeb8b8b55bb9e",
-    "index.html": "8983b84ad6593ee670c5197bcddc3f3806681bff38aa4e99c843594eb0e34b8c",
+    "index.html": "9cc53648c35e074ce01666eaef798edd8bf700f6e12a18c5ccb46f3b3c86ba76",
     "results.json": "35fab7ef586cae3e7d4ab3155fbc1e38bc981f0b6a8fac1e05fab8f2fccb0d33"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -20,7 +20,7 @@
     "src/digitalmodel/drilling_riser/landing_string.py": "032a0a475299e62f09fa4edbea949a46715d958633e1cbed1e2376d3a959d6a4",
     "src/digitalmodel/drilling_riser/motion_clearance.py": "914e0924d5eb898b76b50533c39de531209674cc2a8ceaf84a8def7001b1025e",
     "src/digitalmodel/drilling_riser/oilfield_weight_buildup.py": "2c8fa0ce8024d4a72169ddbbb3c1eb97a2410dedfa288a516235a28dcc3c4a8e",
-    "src/digitalmodel/drilling_riser/response_correction.py": "9274cdbb52597df84a605e7b32ef3f86a199a7d32647bbf79783e46597c399ce",
+    "src/digitalmodel/drilling_riser/response_correction.py": "c9aba1faaf20c52fa7b43239ffb1f59f3fb9c1b09eb6c6f0af454478c80ca9c2",
     "src/digitalmodel/drilling_riser/riser_properties.py": "d4c7d8bd7f4ee3544466eddf87dcf1c45c042286f01503a11b6769b044a04a64",
     "src/digitalmodel/drilling_riser/section.py": "784ff212158306e766ce006327b0571568148b8fa993605e65942fbeb53f0c86",
     "src/digitalmodel/drilling_riser/stackup.py": "d093b6c06f09d2e0af2e22d2d91ef1b412399d00935bc71c9afffc6255a6ff23",
