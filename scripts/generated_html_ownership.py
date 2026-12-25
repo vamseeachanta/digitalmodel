@@ -93,6 +93,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_pipe_cross_section_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_riser_fatigue_module_report.py": (
+        "renders the riser fatigue touchdown-core analysis under "
+        "docs/reports/modules/riser_fatigue, not docs/api; "
+        "tests/reporting/test_riser_fatigue_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_cathodic_protection_module_report.py": (
         "renders the cathodic protection formula-kernel analysis under "
         "docs/reports/modules/cathodic_protection, not docs/api; "
