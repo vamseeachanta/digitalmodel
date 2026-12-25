@@ -28,7 +28,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Mapping, Protocol, Sequence
 
-from digitalmodel.wind.sources import Source, SourcedValue, as_number
+from digitalmodel.wind.sources import Source, SourcedValue, as_number, reject_non_numeric
 from digitalmodel.wind.table import ResultsTable
 
 #: The averaging periods named in issue #4974, in seconds (definitions, not code values).
@@ -49,6 +49,7 @@ def period_seconds(period: float | str) -> float:
             return STANDARD_PERIODS[period]
         except KeyError as exc:
             raise ValueError(f"unknown averaging period label {period!r}") from exc
+    reject_non_numeric(period, "averaging period")
     value = float(period)
     if not (value > 0.0 and math.isfinite(value)):
         raise ValueError("averaging period must be positive and finite")

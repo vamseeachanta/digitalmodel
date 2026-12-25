@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
+import numpy as np
 import yaml
 
 REGISTER_PATH = Path(__file__).with_name("data") / "wind_basis_register.yml"
@@ -86,9 +87,26 @@ class SourcedValue:
         return self.value
 
 
+def reject_non_numeric(raw: object, name: str) -> None:
+    """Refuse a boolean or text where a number is expected.
+
+    ``float()`` reads ``True`` as 1.0 and ``"35"`` as 35.0, which turns a
+    wrong argument into a plausible but wrong result (#7272).
+    """
+    scalar = raw[()] if isinstance(raw, np.ndarray) and raw.ndim == 0 else raw
+    if isinstance(scalar, (bool, np.bool_)):
+        raise ValueError(f"{name} must be a number, got the boolean {scalar!r}")
+    if isinstance(scalar, (str, bytes, np.str_, np.bytes_)):
+        raise ValueError(f"{name} must be a number, got the text {scalar!r}")
+
+
 def as_number(value: float | SourcedValue, name: str) -> float:
-    """Accept a plain input or a sourced value; return a finite float."""
+    """Accept a plain input or a sourced value; return a finite float.
+
+    Booleans and text are refused with ``ValueError`` (see :func:`reject_non_numeric`).
+    """
     raw = value.require() if isinstance(value, SourcedValue) else value
+    reject_non_numeric(raw, name)
     number = float(raw)
     if number != number or number in (float("inf"), float("-inf")):
         raise ValueError(f"{name} must be finite")
