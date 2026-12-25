@@ -29,9 +29,6 @@ CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "mb-undersaturated-oil-ooip":
-        "#5977: tank material balance uses Bo - 1 for Bo - Boi and unweighted cw + cf; "
-        "OOIP 290,653 STB against 11,201,282 STB",
     "buildup-horner-skin":
         "#5978: Horner skin uses p* in place of p1hr, unweighted ct and no producing-time "
         "term; s = 3.780 against 2.000",

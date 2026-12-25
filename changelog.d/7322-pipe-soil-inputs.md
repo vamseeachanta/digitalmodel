@@ -1,0 +1,1 @@
+- Pipe-soil interaction seabed inputs traced to the geotechnical database and a solver-neutral case matrix generator; embedment, friction and touchdown-stiffness methods registered as not established (#7322).
