@@ -176,3 +176,175 @@ def test_report_records_revision_b_plug_placement():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<td>B</td>", "Table 10.", "required_plug_interval", "cannot be met below MD 0"):
         assert marker in page
+
+
+def hand_permanent(zone, barriers, gas_migration, casing_pressure):
+    """Independent permanent-envelope screen from the module's stated equations.
+
+    Length = base - top; cover = max(0, min(base, zone top) - top), strictly
+    positive; formation integrity strictly above the pressure below, at base.
+    """
+    c = zone["criteria"]
+    qualified, rejected = [], []
+    for b in barriers:
+        defects = []
+        if b["base_md_m"] - b["top_md_m"] < c["min_plug_length_md_m"]:
+            defects.append("plug_length")
+        cover = max(0.0, min(b["base_md_m"], zone["top_md_m"]) - b["top_md_m"])
+        if cover <= 0.0 or cover < c["min_above_zone_md_m"]:
+            defects.append("above_zone")
+        if not b["formation_integrity_at_base_mpa"] > b["maximum_pressure_below_at_base_mpa"]:
+            defects.append("formation_strength")
+        if not b["rock_to_rock_verified"]:
+            defects.append("rock_to_rock")
+        if not b["placement_verified"]:
+            defects.append("placement")
+        (rejected.append([b["barrier_id"], defects]) if defects else qualified.append(b))
+    flags = set()
+    if len(qualified) < c["required_barriers"]:
+        flags.add("barrier_count")
+    for i, a in enumerate(qualified):
+        for b in qualified[i + 1:]:
+            if (a["independence_group"] == b["independence_group"]
+                    or max(a["top_md_m"], b["top_md_m"]) < min(a["base_md_m"], b["base_md_m"])):
+                flags.add("independence_not_established")
+    global_flags = [f for v, t, u in ((gas_migration, "gas_migration", "gas_migration_unknown"),
+                                      (casing_pressure, "sustained_casing_pressure", "casing_pressure_unknown"))
+                    for f in ([u] if v is None else [t] if v else [])]
+    return {"qualified": [b["barrier_id"] for b in qualified],
+            "margins_mpa": [b["formation_integrity_at_base_mpa"] - b["maximum_pressure_below_at_base_mpa"]
+                            for b in qualified],
+            "rejected": rejected, "flags": sorted(flags), "global_flags": global_flags,
+            "meets_screen": not flags and not global_flags}
+
+
+def assert_permanent_oracle(data):
+    # Revision C, synthetic envelopes (not a well or a standard value).
+    pm = data["permanent"]
+    zone, barriers = pm["inputs"]["zone"], {b["barrier_id"]: b for b in pm["inputs"]["barriers"]}
+    for case in pm["cases"]:
+        chosen = [dict(barriers[k], **case.get("override", {}).get(k, {})) for k in case["barrier_ids"]]
+        exp = hand_permanent(zone, chosen, case["gas_migration"], case["sustained_casing_pressure"])
+        for key, value in exp.items():
+            assert case[key] == value, (case["case"], key)
+    by_case = {c["case"]: c for c in pm["cases"]}
+    base = by_case["base"]
+    assert base["qualified"] == ["P1", "P2"] and base["margins_mpa"] == [5.0, 4.0]
+    assert base["rejected"] == [["P3", ["plug_length", "rock_to_rock"]],
+                                ["P4", ["above_zone", "formation_strength"]]]
+    assert base["meets_screen"] is True
+    assert by_case["shared_job"]["flags"] == ["independence_not_established"]
+    assert by_case["one_envelope"]["flags"] == ["barrier_count"]
+    assert by_case["gas_unknown"]["global_flags"] == ["gas_migration_unknown"]
+    assert [c["meets_screen"] for c in pm["cases"]] == [True, False, False, False]
+
+
+def test_committed_permanent_matches_hand_calculation():
+    assert_permanent_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_permanent_matches_hand_calculation():
+    assert_permanent_oracle(builder().calculate())
+
+
+def test_wrong_permanent_value_fails_oracle():
+    data = builder().calculate()
+    data["permanent"]["cases"][0]["margins_mpa"][1] += 0.5
+    with pytest.raises(AssertionError):
+        assert_permanent_oracle(data)
+
+
+def test_report_records_revision_c_permanent():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<td>C</td>", "Table 11.", "screen_permanent_barriers", "independence_not_established"):
+        assert marker in page
+
+
+def hand_states(states, required):
+    """Independent two_barrier evaluation (revision D), without the module.
+
+    An element name unverified anywhere in a state rejects every envelope that
+    names it; the independent set is the first element-disjoint combination of
+    ``required`` qualified envelopes in input order (itertools order).
+    """
+    from itertools import combinations
+
+    out = {}
+    for state in states:
+        envs = state["envelopes"]
+        bad = {name for e in envs for name, ok in e["elements"] if not ok}
+        qualified = [e for e in envs if not {n for n, _ in e["elements"]} & bad]
+        rejected = [[e["name"], [n for n, _ in e["elements"] if n in bad]]
+                    for e in envs if e not in qualified]
+        counts = {}
+        for e in qualified:
+            for n, _ in e["elements"]:
+                counts[n] = counts.get(n, 0) + 1
+        shared = sorted(n for n, k in counts.items() if k > 1)
+        independent = next((
+            [e["name"] for e in combo] for combo in combinations(qualified, required)
+            if sum(len(e["elements"]) for e in combo)
+            == len({n for e in combo for n, _ in e["elements"]})), [])
+        defects = []
+        if len(qualified) < required:
+            defects.append("envelope_count")
+        elif not independent:
+            defects.append("shared_element")
+        out[state["name"]] = {"qualified": [e["name"] for e in qualified], "rejected": rejected,
+                              "shared": shared, "independent": independent,
+                              "defects": defects, "passes": not defects}
+    return out
+
+
+def assert_two_barrier_oracle(data):
+    tb = data["two_barrier"]
+    states = tb["inputs"]["states"]
+    for required, run in zip(tb["inputs"]["sweep_required"], tb["sweep"], strict=True):
+        exp = hand_states(states, required)
+        assert run["required_envelopes"] == required
+        assert [s["state"] for s in run["states"]] == [s["name"] for s in states]
+        for got in run["states"]:
+            e = exp[got["state"]]
+            assert got["qualified_envelopes"] == e["qualified"]
+            assert got["rejected_envelopes"] == e["rejected"]
+            assert got["shared_elements"] == e["shared"]
+            assert got["independent_envelopes"] == e["independent"]
+            assert got["defects"] == e["defects"] and got["passes"] is e["passes"]
+        assert run["failed_states"] == [n for n, e in exp.items() if not e["passes"]]
+        assert run["passes"] is all(e["passes"] for e in exp.values())
+    # Worked example at two required envelopes, by hand (section 5).
+    base = {s["state"]: s for s in tb["sweep"][tb["inputs"]["sweep_required"].index(2)]["states"]}
+    assert [n for n, s in base.items() if s["passes"]] == ["production", "shut-in", "injection"]
+    assert base["shut-in"]["rejected_envelopes"] == [["primary", ["DHSV"]]]
+    assert base["injection"]["independent_envelopes"] == ["primary", "tertiary"]
+    assert base["injection"]["shared_elements"] == ["casing", "packer"]
+    assert base["workover"]["defects"] == ["shared_element"]
+    assert base["tripping"]["defects"] == ["envelope_count"]
+    assert base["suspended"]["rejected_envelopes"] == [["primary", ["casing"]],
+                                                       ["secondary", ["casing"]]]
+    assert tb["refusals"] == {
+        "duplicate_envelope": "ValueError: duplicate name in envelopes",
+        "required_zero": "ValueError: required_envelopes must be finite and positive, got 0",
+        "required_float": "TypeError: required_envelopes must be an integer",
+    }
+
+
+def test_committed_two_barrier_matches_hand_calculation():
+    assert_two_barrier_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_two_barrier_matches_hand_calculation():
+    assert_two_barrier_oracle(builder().calculate())
+
+
+def test_wrong_two_barrier_value_fails_oracle():
+    data = builder().calculate()
+    data["two_barrier"]["sweep"][1]["states"][0]["shared_elements"].append("tubing")
+    with pytest.raises(AssertionError):
+        assert_two_barrier_oracle(data)
+
+
+def test_report_records_revision_d_two_barrier():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<td>D</td>", "Table 13.", "Table 14.", "assess_well_states", "F5, open", "F6, open"):
+        assert marker in page

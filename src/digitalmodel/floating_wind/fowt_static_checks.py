@@ -232,8 +232,23 @@ def equilibrium(model: Model, thrust: float = 0.0, hub: np.ndarray | None = None
     """Solve static equilibrium in the listed degrees of freedom (others held at zero).
 
     The thrust is applied in ``steps`` equal increments, each solve starting
-    from the previous solution.
+    from the previous solution. ``thrust`` (N) and ``tilt_deg`` must be finite
+    numbers, ``steps`` a positive integer and ``free`` distinct degrees of
+    freedom 0 to 5; a boolean is refused (F36, issue 7105).
     """
+    for name, value in (("thrust", thrust), ("tilt_deg", tilt_deg)):
+        if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
+                or not math.isfinite(value)):
+            raise ValueError(f"{name} must be a finite number, got {value!r}")
+    if (isinstance(steps, (bool, np.bool_)) or not isinstance(steps, numbers.Integral)
+            or steps < 1):
+        raise ValueError(f"steps must be a positive integer, got {steps!r}")
+    free = tuple(free)
+    if (not free or len(set(free)) != len(free)
+            or any(isinstance(j, (bool, np.bool_)) or not isinstance(j, numbers.Integral)
+                   or not 0 <= j <= 5
+                   for j in free)):
+        raise ValueError(f"free must be distinct degrees of freedom 0 to 5, got {free!r}")
     hub = np.zeros(3) if hub is None else hub
     x = np.zeros(len(free))
     for fraction in np.linspace(0.0, 1.0, steps + 1)[1:] if thrust else [0.0]:

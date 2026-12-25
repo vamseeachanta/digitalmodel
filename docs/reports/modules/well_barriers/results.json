@@ -175,6 +175,103 @@
         12.5
       ]
     },
+    "permanent": {
+      "barriers": [
+        {
+          "barrier_id": "P1",
+          "base_md_m": 2990.0,
+          "formation_integrity_at_base_mpa": 40.0,
+          "independence_group": "job-1",
+          "maximum_pressure_below_at_base_mpa": 35.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 2940.0
+        },
+        {
+          "barrier_id": "P2",
+          "base_md_m": 2920.0,
+          "formation_integrity_at_base_mpa": 38.0,
+          "independence_group": "job-2",
+          "maximum_pressure_below_at_base_mpa": 34.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 2880.0
+        },
+        {
+          "barrier_id": "P3",
+          "base_md_m": 2820.0,
+          "formation_integrity_at_base_mpa": 36.0,
+          "independence_group": "job-3",
+          "maximum_pressure_below_at_base_mpa": 33.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": false,
+          "top_md_m": 2800.0
+        },
+        {
+          "barrier_id": "P4",
+          "base_md_m": 3050.0,
+          "formation_integrity_at_base_mpa": 30.0,
+          "independence_group": "job-4",
+          "maximum_pressure_below_at_base_mpa": 30.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 3005.0
+        }
+      ],
+      "cases": [
+        {
+          "barrier_ids": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ],
+          "case": "base",
+          "gas_migration": false,
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1",
+            "P2"
+          ],
+          "case": "shared_job",
+          "gas_migration": false,
+          "override": {
+            "P2": {
+              "independence_group": "job-1"
+            }
+          },
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1"
+          ],
+          "case": "one_envelope",
+          "gas_migration": false,
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1",
+            "P2"
+          ],
+          "case": "gas_unknown",
+          "gas_migration": null,
+          "sustained_casing_pressure": false
+        }
+      ],
+      "zone": {
+        "criteria": {
+          "min_above_zone_md_m": 15.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 2
+        },
+        "top_md_m": 3000.0,
+        "zone_id": "res-1"
+      }
+    },
     "plug_placement": {
       "proposed": [
         {
@@ -258,6 +355,442 @@
         30.0,
         35.0
       ]
+    },
+    "two_barrier": {
+      "base_required": 2,
+      "states": [
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "tubing",
+                  true
+                ],
+                [
+                  "DHSV",
+                  true
+                ],
+                [
+                  "production packer",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ],
+                [
+                  "tree master valve",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "production"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "tubing",
+                  true
+                ],
+                [
+                  "DHSV",
+                  false
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            },
+            {
+              "elements": [
+                [
+                  "production packer",
+                  true
+                ],
+                [
+                  "tree master valve",
+                  true
+                ]
+              ],
+              "name": "tertiary"
+            }
+          ],
+          "name": "shut-in"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "tubing",
+                  true
+                ],
+                [
+                  "packer",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "packer",
+                  true
+                ],
+                [
+                  "casing",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            },
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "tertiary"
+            }
+          ],
+          "name": "injection"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "BOP",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "workover"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "mud column",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "BOP",
+                  false
+                ],
+                [
+                  "casing",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "tripping"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "lower plug",
+                  true
+                ],
+                [
+                  "casing",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "upper plug",
+                  true
+                ],
+                [
+                  "casing",
+                  false
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "suspended"
+        }
+      ],
+      "sweep_required": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  "permanent": {
+    "cases": [
+      {
+        "barrier_ids": [
+          "P1",
+          "P2",
+          "P3",
+          "P4"
+        ],
+        "case": "base",
+        "flags": [],
+        "gas_migration": false,
+        "global_flags": [],
+        "margins_mpa": [
+          5.0,
+          4.0
+        ],
+        "meets_screen": true,
+        "qualified": [
+          "P1",
+          "P2"
+        ],
+        "rejected": [
+          [
+            "P3",
+            [
+              "plug_length",
+              "rock_to_rock"
+            ]
+          ],
+          [
+            "P4",
+            [
+              "above_zone",
+              "formation_strength"
+            ]
+          ]
+        ],
+        "sustained_casing_pressure": false
+      },
+      {
+        "barrier_ids": [
+          "P1",
+          "P2"
+        ],
+        "case": "shared_job",
+        "flags": [
+          "independence_not_established"
+        ],
+        "gas_migration": false,
+        "global_flags": [],
+        "margins_mpa": [
+          5.0,
+          4.0
+        ],
+        "meets_screen": false,
+        "override": {
+          "P2": {
+            "independence_group": "job-1"
+          }
+        },
+        "qualified": [
+          "P1",
+          "P2"
+        ],
+        "rejected": [],
+        "sustained_casing_pressure": false
+      },
+      {
+        "barrier_ids": [
+          "P1"
+        ],
+        "case": "one_envelope",
+        "flags": [
+          "barrier_count"
+        ],
+        "gas_migration": false,
+        "global_flags": [],
+        "margins_mpa": [
+          5.0
+        ],
+        "meets_screen": false,
+        "qualified": [
+          "P1"
+        ],
+        "rejected": [],
+        "sustained_casing_pressure": false
+      },
+      {
+        "barrier_ids": [
+          "P1",
+          "P2"
+        ],
+        "case": "gas_unknown",
+        "flags": [],
+        "gas_migration": null,
+        "global_flags": [
+          "gas_migration_unknown"
+        ],
+        "margins_mpa": [
+          5.0,
+          4.0
+        ],
+        "meets_screen": false,
+        "qualified": [
+          "P1",
+          "P2"
+        ],
+        "rejected": [],
+        "sustained_casing_pressure": false
+      }
+    ],
+    "inputs": {
+      "barriers": [
+        {
+          "barrier_id": "P1",
+          "base_md_m": 2990.0,
+          "formation_integrity_at_base_mpa": 40.0,
+          "independence_group": "job-1",
+          "maximum_pressure_below_at_base_mpa": 35.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 2940.0
+        },
+        {
+          "barrier_id": "P2",
+          "base_md_m": 2920.0,
+          "formation_integrity_at_base_mpa": 38.0,
+          "independence_group": "job-2",
+          "maximum_pressure_below_at_base_mpa": 34.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 2880.0
+        },
+        {
+          "barrier_id": "P3",
+          "base_md_m": 2820.0,
+          "formation_integrity_at_base_mpa": 36.0,
+          "independence_group": "job-3",
+          "maximum_pressure_below_at_base_mpa": 33.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": false,
+          "top_md_m": 2800.0
+        },
+        {
+          "barrier_id": "P4",
+          "base_md_m": 3050.0,
+          "formation_integrity_at_base_mpa": 30.0,
+          "independence_group": "job-4",
+          "maximum_pressure_below_at_base_mpa": 30.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 3005.0
+        }
+      ],
+      "cases": [
+        {
+          "barrier_ids": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ],
+          "case": "base",
+          "gas_migration": false,
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1",
+            "P2"
+          ],
+          "case": "shared_job",
+          "gas_migration": false,
+          "override": {
+            "P2": {
+              "independence_group": "job-1"
+            }
+          },
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1"
+          ],
+          "case": "one_envelope",
+          "gas_migration": false,
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1",
+            "P2"
+          ],
+          "case": "gas_unknown",
+          "gas_migration": null,
+          "sustained_casing_pressure": false
+        }
+      ],
+      "zone": {
+        "criteria": {
+          "min_above_zone_md_m": 15.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 2
+        },
+        "top_md_m": 3000.0,
+        "zone_id": "res-1"
+      }
     }
   },
   "plug_placement": {
@@ -478,5 +1011,616 @@
     "passes": true,
     "recorded_minutes": 35.0,
     "start_pressure": 5000.0
+  },
+  "two_barrier": {
+    "inputs": {
+      "base_required": 2,
+      "states": [
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "tubing",
+                  true
+                ],
+                [
+                  "DHSV",
+                  true
+                ],
+                [
+                  "production packer",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ],
+                [
+                  "tree master valve",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "production"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "tubing",
+                  true
+                ],
+                [
+                  "DHSV",
+                  false
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            },
+            {
+              "elements": [
+                [
+                  "production packer",
+                  true
+                ],
+                [
+                  "tree master valve",
+                  true
+                ]
+              ],
+              "name": "tertiary"
+            }
+          ],
+          "name": "shut-in"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "tubing",
+                  true
+                ],
+                [
+                  "packer",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "packer",
+                  true
+                ],
+                [
+                  "casing",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            },
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "tertiary"
+            }
+          ],
+          "name": "injection"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "BOP",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "workover"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "mud column",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "BOP",
+                  false
+                ],
+                [
+                  "casing",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "tripping"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "lower plug",
+                  true
+                ],
+                [
+                  "casing",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "upper plug",
+                  true
+                ],
+                [
+                  "casing",
+                  false
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "suspended"
+        }
+      ],
+      "sweep_required": [
+        1,
+        2,
+        3
+      ]
+    },
+    "refusals": {
+      "duplicate_envelope": "ValueError: duplicate name in envelopes",
+      "required_float": "TypeError: required_envelopes must be an integer",
+      "required_zero": "ValueError: required_envelopes must be finite and positive, got 0"
+    },
+    "sweep": [
+      {
+        "failed_states": [
+          "suspended"
+        ],
+        "passes": false,
+        "required_envelopes": 1,
+        "states": [
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "primary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [],
+            "state": "production"
+          },
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "secondary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "secondary",
+              "tertiary"
+            ],
+            "rejected_envelopes": [
+              [
+                "primary",
+                [
+                  "DHSV"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "shut-in"
+          },
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "primary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "primary",
+              "secondary",
+              "tertiary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [
+              "casing",
+              "packer"
+            ],
+            "state": "injection"
+          },
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "primary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [
+              "wellhead"
+            ],
+            "state": "workover"
+          },
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "primary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "primary"
+            ],
+            "rejected_envelopes": [
+              [
+                "secondary",
+                [
+                  "BOP"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "tripping"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [],
+            "rejected_envelopes": [
+              [
+                "primary",
+                [
+                  "casing"
+                ]
+              ],
+              [
+                "secondary",
+                [
+                  "casing"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "suspended"
+          }
+        ]
+      },
+      {
+        "failed_states": [
+          "workover",
+          "tripping",
+          "suspended"
+        ],
+        "passes": false,
+        "required_envelopes": 2,
+        "states": [
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [],
+            "state": "production"
+          },
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "secondary",
+              "tertiary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "secondary",
+              "tertiary"
+            ],
+            "rejected_envelopes": [
+              [
+                "primary",
+                [
+                  "DHSV"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "shut-in"
+          },
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "primary",
+              "tertiary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "primary",
+              "secondary",
+              "tertiary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [
+              "casing",
+              "packer"
+            ],
+            "state": "injection"
+          },
+          {
+            "defects": [
+              "shared_element"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [
+              "wellhead"
+            ],
+            "state": "workover"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "primary"
+            ],
+            "rejected_envelopes": [
+              [
+                "secondary",
+                [
+                  "BOP"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "tripping"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [],
+            "rejected_envelopes": [
+              [
+                "primary",
+                [
+                  "casing"
+                ]
+              ],
+              [
+                "secondary",
+                [
+                  "casing"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "suspended"
+          }
+        ]
+      },
+      {
+        "failed_states": [
+          "production",
+          "shut-in",
+          "injection",
+          "workover",
+          "tripping",
+          "suspended"
+        ],
+        "passes": false,
+        "required_envelopes": 3,
+        "states": [
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [],
+            "state": "production"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "secondary",
+              "tertiary"
+            ],
+            "rejected_envelopes": [
+              [
+                "primary",
+                [
+                  "DHSV"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "shut-in"
+          },
+          {
+            "defects": [
+              "shared_element"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "primary",
+              "secondary",
+              "tertiary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [
+              "casing",
+              "packer"
+            ],
+            "state": "injection"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [
+              "wellhead"
+            ],
+            "state": "workover"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "primary"
+            ],
+            "rejected_envelopes": [
+              [
+                "secondary",
+                [
+                  "BOP"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "tripping"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [],
+            "rejected_envelopes": [
+              [
+                "primary",
+                [
+                  "casing"
+                ]
+              ],
+              [
+                "secondary",
+                [
+                  "casing"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "suspended"
+          }
+        ]
+      }
+    ]
   }
 }

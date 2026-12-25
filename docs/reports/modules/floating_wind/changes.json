@@ -78,5 +78,10 @@
     "change": "Adds the mooring stiffness of a whole fowt_static_checks model: a synthetic three-line spread 120 deg apart, each line the revision O line with 300 m on the seabed, worked by hand from the closed-form catenary partials (H23). One defect is fixed. mooring_stiffness took a zero, negative or boolean finite-difference step or angle: a zero step gave a NaN stiffness and True was read as 1 m (F35). Each is now refused with ValueError, and a NaN or infinite step is refused with a message about the step.",
     "date": "2026-12-25",
     "revision": "P"
+  },
+  {
+    "change": "Adds the still-water equilibrium of a whole fowt_static_checks model: the revision P spread with its anchors set so that each line carries H 1,000 kN and V 500 kN at a heave of -2 m, and the hull mass from the heave balance by hand (H24). One defect is fixed. equilibrium took steps=0 and failed with UnboundLocalError, read a boolean steps, thrust or tilt as 1, accepted a repeated or out-of-range degree of freedom, and passed a NaN thrust to the line solver (F36). Each is now refused with ValueError naming the input.",
+    "date": "2026-12-25",
+    "revision": "Q"
   }
 ]
