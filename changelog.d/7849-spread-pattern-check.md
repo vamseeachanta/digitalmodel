@@ -1,1 +1,1 @@
-- Report a zero-offset pretension imbalance (`pattern_check`) and lines whose fairlead has passed its anchor (`lines_past_anchor`) in the spread-mooring screen, each with a warning; marine_engineering module report revision B (#7849 F1).
+- Report a zero-offset pretension imbalance (`pattern_check`) and lines whose fairlead has passed its anchor (`lines_past_anchor`) in the spread-mooring screen, each with a warning; a one-sided spread at 0° to 30° gives a resultant of 2 805 832.35 N (hand value 715 000 N × 3.924). Marine_engineering module report revision B (#7849 F1).
