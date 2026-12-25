@@ -51,7 +51,7 @@
       "docs/reports",
       "docs/subsea/cross_sections"
     ],
-    "discovery_sha256": "fa2676473bcf6e2c5c4680e0c77c24f32419722ee04818b6f8314eeaee42dff7",
+    "discovery_sha256": "3aa2ca3bd728fa0096d791190d08d5ba6def1acf542341bf44387b6300f396ed",
     "source_digests": {
       "config/cfd/calm_water_study.json": "e9bb4db5f8a96c11118ae71270dcc3d8479df82a70cf0bdccffa0ba809f2f5ec",
       "data/cfd/calm_water_study/manifest.json": "c359820b5abc9577bc8e98d1198119ceae3c93d129665897c9d31cea0130c474",
