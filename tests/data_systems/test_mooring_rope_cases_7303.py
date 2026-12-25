@@ -18,7 +18,6 @@ import pytest
 
 from digitalmodel.data_systems import mooring_rope_cases as rope
 from digitalmodel.parametrics.case_spec import validate_case_spec
-from digitalmodel.parametrics.case_spec_orcaflex import to_modular_spec
 
 LAYOUT = {"n_legs": 4, "first_azimuth_deg": 45.0, "anchor_radius_m": 900.0,
           "fairlead_radius_m": 40.0, "fairlead_z_m": -10.0}
