@@ -8,11 +8,12 @@ with LF line ends. It returns the written paths in case order. Every case is
 read and drawn before the first file is written, so a bad case writes nothing.
 The figures show declared inputs only; no configuration is solved.
 
-Accepted input: ``campaign`` and ``output`` are non-empty ``str`` or
-``os.PathLike`` paths (anything else raises ``TypeError``). The case table must
-be a mapping whose ``cases`` is a non-empty list of mappings, each with a
-unique ``id`` string of letters, digits, ``_`` or ``-`` (so an id cannot leave
-the output folder); otherwise ``ValueError``.
+Accepted input: ``campaign`` and ``output`` are ``str`` or ``os.PathLike``
+paths whose ``os.fspath`` is a non-empty ``str`` (anything else raises
+``TypeError``; ``Path("")`` equals ``Path(".")`` and so means the current
+folder). The case table must be a mapping whose ``cases`` is a non-empty list
+of mappings, each with a unique ``id`` string of letters, digits, ``_`` or
+``-`` (so an id cannot leave the output folder); otherwise ``ValueError``.
 
 Command line::
 
@@ -39,9 +40,12 @@ _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 def _path(name: str, value: object) -> Path:
     if isinstance(value, bytes) or not isinstance(value, (str, os.PathLike)):
         raise TypeError(f"{name} must be a str or os.PathLike path, got {type(value).__name__}")
-    if not str(value):
+    text = os.fspath(value)  # str(PathLike) is its repr, not its file-system path
+    if not isinstance(text, str):
+        raise TypeError(f"{name} must be a str path, got {type(text).__name__} from __fspath__")
+    if not text:
         raise TypeError(f"{name} must be a non-empty path")
-    return Path(value)
+    return Path(text)
 
 
 def case_ids(campaign: str | os.PathLike) -> list[str]:

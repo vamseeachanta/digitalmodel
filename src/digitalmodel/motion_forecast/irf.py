@@ -13,9 +13,11 @@ wave-excitation IRF is in general non-causal, so ``h`` is kept on
 window lies inside the predictable zone (fail-closed). A regular wave gives
 back ``a*|H|*cos(w*t + phi + arg H)``, the frequency-domain result.
 
-Scope: long-crested seas (one heading). The Cummins radiation-memory equation
-(added mass at infinite frequency and retardation kernel) is not part of this
-module.
+A short-crested (directionally spread) sea is handled by linear
+superposition: the components are grouped by heading, each group's asset
+elevation is convolved with the IRF built at that heading, and the results
+are summed. The Cummins radiation-memory equation (added mass at infinite
+frequency and retardation kernel) is not part of this module.
 """
 
 from __future__ import annotations
@@ -79,7 +81,8 @@ def reconstruct_motion_irf(
     """Reconstruct motion by convolving the asset elevation with the IRF.
 
     Accepted input: ``forecast`` with finite ``origin_time`` and component
-    fields, finite ``horizon`` > 0 and one common heading for all components;
+    fields (any number of distinct headings, each with its own IRF) and
+    finite ``horizon`` > 0;
     ``asset_location`` two finite numbers (m); ``dt`` > 0 (s); the IRF
     arguments as in :func:`motion_irf`. Output times run from
     ``origin_time + tau_max`` to ``origin_time + horizon - tau_max``; a
@@ -101,32 +104,31 @@ def reconstruct_motion_irf(
               for f in ("omega", "amplitude", "phase", "heading"))
         for c in forecast.components
     ]
-    headings = {c[3] for c in comps}
-    if len(headings) != 1:
-        raise ValueError("IRF path needs one heading (long-crested sea); got "
-                         f"{sorted(headings)}")
-    heading = headings.pop()
     n = int(np.floor(horizon / dt + 1e-9)) + 1
     m = int(round(tau_max / dt))
     if n < 2 * m + 1:
         raise ValueError(f"horizon {horizon} s is shorter than the IRF window "
                          f"2*tau_max = {2 * m * dt} s inside the predictable zone")
     t = t0 + dt * np.arange(n)
-    brad = np.deg2rad(heading)
-    proj = np.cos(brad) * (loc[0] - ref[0]) + np.sin(brad) * (loc[1] - ref[1])
-    eta = np.zeros(n)
-    for omega, amp, phase, _ in comps:
-        k = wavenumber(validate.non_negative("component omega", omega),
-                       forecast.water_depth)
-        eta += amp * np.cos(omega * t + phase - k * proj)
-    out = {}
-    for d in dofs:
-        _, h = motion_irf(rao, d, tau_max=m * dt, dtau=dt, heading=heading,
-                          omega_max=omega_max, n_omega=n_omega)
-        out[d] = np.convolve(eta, h, mode="valid") * dt
+    headings = sorted({c[3] for c in comps})
+    out = {d: np.zeros(n - 2 * m) for d in dofs}
+    for heading in headings:
+        brad = np.deg2rad(heading)
+        proj = np.cos(brad) * (loc[0] - ref[0]) + np.sin(brad) * (loc[1] - ref[1])
+        eta = np.zeros(n)
+        for omega, amp, phase, b in comps:
+            if b != heading:
+                continue
+            k = wavenumber(validate.non_negative("component omega", omega),
+                           forecast.water_depth)
+            eta += amp * np.cos(omega * t + phase - k * proj)
+        for d in dofs:
+            _, h = motion_irf(rao, d, tau_max=m * dt, dtau=dt, heading=heading,
+                              omega_max=omega_max, n_omega=n_omega)
+            out[d] += np.convolve(eta, h, mode="valid") * dt
     return MotionForecast(
         t=t[m:n - m], dof=out, origin_time=t0, horizon=horizon,
         metadata={"method": "irf", "tau_max": m * dt,
                   "asset_location": (float(loc[0]), float(loc[1])),
-                  "n_components": len(comps)},
+                  "n_components": len(comps), "headings": tuple(headings)},
     )

@@ -20,16 +20,33 @@ never vanishes and a damped layer does not overflow at high frequency.
 Checks: F(0)=1; alpha=1 without damping gives the delay exp(-i*k*h); a
 rigid base (alpha -> 0) gives 1/cos(k*h), as in elastic_layer.py.
 
+``layered_column_transfer`` extends this to n layers by the wave-amplitude
+recursion (u_m = A_m*exp(i*k_m*z_m) + B_m*exp(-i*k_m*z_m), z_m from the top
+of layer m, A_1 = B_1 at the free surface):
+
+    A_{m+1} = A_m*(1+a_m)/2*exp(i*k_m*h_m) + B_m*(1-a_m)/2*exp(-i*k_m*h_m)
+    B_{m+1} = A_m*(1-a_m)/2*exp(i*k_m*h_m) + B_m*(1+a_m)/2*exp(-i*k_m*h_m)
+
+with a_m = rho_m*v*_m/(rho_{m+1}*v*_{m+1}), and F = 2*A_1/(2*A_{n+1}). Each
+step is scaled by exp(-i*k_m*h_m), of modulus at most 1, and the scale
+factors are multiplied into the numerator, so a damped column does not
+overflow. One layer gives the formula above.
+
 This is the linear step of a SHAKE-type analysis only. Strain-compatible
-(equivalent-linear) iteration, several layers and record propagation are
-not done here (#1185).
+(equivalent-linear) iteration and record propagation are not done here
+(#1185).
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-from digitalmodel.common.validate import in_range, non_negative_values, positive
+from digitalmodel.common.validate import (
+    finite_values,
+    in_range,
+    non_negative_values,
+    positive,
+)
 
 
 def layer_on_rock_transfer(
@@ -81,6 +98,81 @@ def layer_on_rock_transfer(
         kh = (2.0 * np.pi * frequency) * (thickness / v_soil)
         delay = np.exp(-1j * kh)
         result = 2.0 * delay / ((1.0 + alpha) + (1.0 - alpha) * delay * delay)
+    if not np.isfinite(result).all():
+        raise ValueError("phase 2*pi*f*h/vs exceeds floating-point range")
+    return result
+
+
+def _profile(name: str, values: object, size: int) -> np.ndarray:
+    """Return a 1-D float array of ``size`` finite positive entries."""
+    array = finite_values(name, values)
+    if array.ndim != 1 or array.size != size:
+        raise ValueError(f"{name} must be 1-D with {size} entries, got shape {array.shape}")
+    for item in array:
+        positive(name, float(item))
+    return array
+
+
+def layered_column_transfer(
+    frequency_hz: object,
+    *,
+    thickness_m: object,
+    shear_wave_speed_m_s: object,
+    damping_ratio: object,
+    density_kg_m3: object,
+) -> np.ndarray:
+    """Return the complex surface/rock-outcrop transfer function of n layers.
+
+    Args:
+        frequency_hz: Finite nonnegative frequencies in Hz, any shape.
+        thickness_m: 1-D, n >= 1 finite positive layer thicknesses, top
+            first, in m.
+        shear_wave_speed_m_s: 1-D, n+1 finite positive shear-wave speeds,
+            in m/s; the last entry is the elastic rock half-space.
+        damping_ratio: 1-D, n+1 hysteretic damping ratios in [0, 1),
+            dimensionless; the last entry is the rock.
+        density_kg_m3: 1-D, n+1 finite positive mass densities, in kg/m3.
+
+    Returns:
+        Complex array of the frequency array's shape, as
+        ``layer_on_rock_transfer`` returns for one layer.
+
+    Raises:
+        ValueError: An input is not finite, not real, out of its domain or
+            of the wrong shape, or a phase overflows.
+        TypeError: A damping ratio is not a real number.
+    """
+    frequency = non_negative_values("frequency_hz", frequency_hz)
+    thickness = finite_values("thickness_m", thickness_m)
+    if thickness.ndim != 1 or thickness.size == 0:
+        raise ValueError(f"thickness_m must be 1-D with at least one layer, got shape {thickness.shape}")
+    layers = thickness.size
+    thickness = _profile("thickness_m", thickness, layers)
+    speed = _profile("shear_wave_speed_m_s", shear_wave_speed_m_s, layers + 1)
+    density = _profile("density_kg_m3", density_kg_m3, layers + 1)
+    damping = finite_values("damping_ratio", damping_ratio)
+    if damping.ndim != 1 or damping.size != layers + 1:
+        raise ValueError(f"damping_ratio must be 1-D with {layers + 1} entries, got shape {damping.shape}")
+    for item in damping:
+        in_range("damping_ratio", float(item), 0.0, 1.0, high_inclusive=False)
+
+    v_star = speed * np.sqrt(1.0 + 2.0j * damping)
+    impedance = density * v_star
+    up = np.ones(frequency.shape, dtype=complex)
+    down = np.ones(frequency.shape, dtype=complex)
+    scale = np.ones(frequency.shape, dtype=complex)
+    with np.errstate(over="ignore", invalid="ignore", under="ignore"):
+        omega = 2.0 * np.pi * frequency
+        for m in range(layers):
+            ratio = impedance[m] / impedance[m + 1]
+            delay = np.exp(-1j * omega * (thickness[m] / v_star[m]))
+            down_delayed = down * delay * delay
+            up, down = (
+                0.5 * (up * (1.0 + ratio) + down_delayed * (1.0 - ratio)),
+                0.5 * (up * (1.0 - ratio) + down_delayed * (1.0 + ratio)),
+            )
+            scale = scale * delay
+        result = scale / up
     if not np.isfinite(result).all():
         raise ValueError("phase 2*pi*f*h/vs exceeds floating-point range")
     return result

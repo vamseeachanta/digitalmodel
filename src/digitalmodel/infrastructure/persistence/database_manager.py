@@ -13,6 +13,8 @@ from sqlalchemy import create_engine, exc
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import QueuePool
 
+from digitalmodel.infrastructure.utils.odbc import odbc_connection_string
+
 logger = logging.getLogger(__name__)
 
 
@@ -201,16 +203,20 @@ class DatabaseManager:
         if user and password:
             # SQL Server authentication
             driver = config.get('driver', 'ODBC Driver 13 for SQL Server')
-            conn_str = f"Driver={{{driver}}};Server={server};Database={database};Uid={user};Pwd={password};"
-
+            attributes = [("Driver", driver), ("Server", server),
+                          ("Database", database), ("Uid", user),
+                          ("Pwd", password)]
             # Add MultiSubnetFailover for HA
             if config.get('highAvailability', True):
-                conn_str += "MultiSubnetFailover=Yes;"
+                attributes.append(("MultiSubnetFailover", "Yes"))
+            conn_str = odbc_connection_string(attributes)
 
             return f"mssql+pyodbc:///?odbc_connect={quote_plus(conn_str)}"
         else:
             # Windows authentication
-            conn_str = f"Driver={{SQL Server}};Server={server};Database={database};Trusted_Connection=yes;"
+            conn_str = odbc_connection_string([
+                ("Driver", "SQL Server"), ("Server", server),
+                ("Database", database), ("Trusted_Connection", "yes")])
             return f"mssql+pyodbc:///?odbc_connect={quote_plus(conn_str)}"
 
     def _build_mongodb_string(self, config: Dict[str, Any]) -> str:
