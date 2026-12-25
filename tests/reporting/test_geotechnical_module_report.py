@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report (#7103)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A and B (#7103)."""
 
 import hashlib
 import importlib.util
@@ -65,6 +65,34 @@ def assert_oracle(data):
         close(p["shaft_kn"], shaft(20.0, su, 100.0))
         close(p["total_kn"], shaft(20.0, su, 100.0) + 9.0 * su * math.pi / 4.0)
     close(data["psi_sweep"][0]["alpha"], 1.0)
+    assert_piles_oracle(data)
+
+
+def assert_piles_oracle(data):
+    """Revision B: clay over medium dense over dense sand, Table 1 values."""
+    pl = data["piles"]
+    clay = math.pi * 10.0 * alpha(30.0 / 40.0) * 30.0
+    medium = math.pi * 10.0 * min(0.37 * 120.0, 81.0)
+    dense = math.pi * 10.0 * min(0.46 * 280.0, 96.0)
+    shaft_kn = clay + medium + dense
+    plugged = min(40.0 * 280.0, 10000.0) * math.pi / 4.0
+    unplugged = plugged * (1.0 - 0.95**2) + shaft_kn * 0.95
+    for p, expected in zip(pl["per_layer"], (clay, medium, dense)):
+        close(p["shaft_kn"], expected)
+    close(pl["mixed"]["skin_friction_kn"], shaft_kn)
+    close(pl["mixed"]["end_bearing_kn"], unplugged)
+    assert pl["mixed"]["tip_condition"] == "unplugged"
+    assert round(pl["mixed"]["total_capacity_kn"], 3) == 10427.888
+    close(pl["mixed_closed"]["total_capacity_kn"], shaft_kn + plugged)
+    assert pl["f7_negative_diameter"].startswith("ValueError: pile_diameter_m")
+    assert pl["f7_negative_bearing"].startswith("ValueError: unit_bearing_kpa")
+    assert pl["f7_nan_shaft"].startswith("ValueError: shaft_friction_kn")
+    for p in data["sand_sweep"]:
+        sv = p["sigma_v_kpa"]
+        close(p["unit_friction_kpa"], min(0.46 * sv, 96.0))
+        close(p["unit_bearing_kpa"], min(40.0 * sv, 10000.0))
+        assert p["friction_limited"] == (0.46 * sv > 96.0)
+        assert p["bearing_limited"] == (40.0 * sv > 10000.0)
 
 
 def test_committed_results_match_hand_calculation():
@@ -78,6 +106,13 @@ def test_api_replay_matches_hand_calculation():
 def test_wrong_value_fails_oracle():
     data = builder().calculate()
     data["worked"]["single"]["total_capacity_kn"] = 2221.4414690791828  # shaft only, no tip
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_sand_value_fails_oracle():
+    data = builder().calculate()
+    data["piles"]["mixed"]["end_bearing_kn"] = 7853.981633974483  # plugged, not unplugged
     with pytest.raises(AssertionError):
         assert_oracle(data)
 

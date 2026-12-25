@@ -33,17 +33,22 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-# #6210 (#6347), #6211, #6213 and #6214 (#6337) are fixed on main; their cases now pass.
+# #6210 (#6347), #6211, #6213, #6214 (#6337) and #7273 (#7285) are fixed on main;
+# their cases now pass.
 KNOWN_GAPS: dict[str, str] = {
     "spectrum-statistics-calm-sea":
         "#6212: spectrum_statistics raises ZeroDivisionError on a zero-energy spectrum",
+    "profile-froya-dnv-boolean-speed":
+        "#7272: FroyaTypeModel.speed reads True as 1 m/s",
+    "profile-froya-iso-reference-height-from-steps":
+        "#7275: the ISO entry refuses 10 m built from 100 steps of 0.1 m",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 
 # Topics the benchmark must keep covering (case id prefix -> minimum count).
 TOPICS = {"spectrum-": 15, "extreme-": 12, "return-": 5, "contour-": 6, "weibull-": 6,
-          "persistence-": 4, "profile-": 4}
+          "persistence-": 4, "profile-": 4, "profile-froya-": 8}
 
 
 def _param(case):
@@ -223,6 +228,38 @@ def test_unknown_case_id_is_refused(ids, capsys):
 
 def test_known_case_id_runs():
     assert run.main(["--strict", "--id", "spectrum-pm-hs-recovered"]) == 0
+
+
+def test_froya_cases_read_the_package_register():
+    """The Froya cases score the register coefficients, not a copy kept in the case."""
+    from digitalmodel.wind.averaging import FroyaTypeModel
+    from digitalmodel.wind.sources import load_register
+
+    case = _case("profile-froya-dnv-3s-50m")
+    model = run._build(case["instance"])
+    assert isinstance(model, FroyaTypeModel)
+    assert model.c1 == load_register()["froya.dnv.coefficients"].value["c1"] == 0.148
+
+
+@pytest.mark.parametrize("case_id", [
+    "profile-froya-dnv-10min-10m", "profile-froya-dnv-3s-50m", "profile-froya-dnv-1h-100m",
+    "profile-froya-api2int-3s-50m", "profile-froya-dnv-convert-10min-to-1h",
+])
+def test_froya_cases_catch_a_lost_term(case_id):
+    """Dropping the profile term or the gust term must fail every case that uses it."""
+    import dataclasses
+    from unittest.mock import patch
+
+    case = _case(case_id)
+    built = run._build(case["instance"])
+    uses_profile = case["kwargs"].get("z", 10.0) != 10.0
+    broken = dataclasses.replace(built, c0=0.0) if uses_profile else dataclasses.replace(built, a=0.0)
+    with patch.object(run, "_build", side_effect=lambda v: broken if v is case["instance"]
+                      else _real_build(v)):
+        assert not run.run_case(case)["passes"]
+
+
+_real_build = run._build
 
 
 # ---------------------------------------------------------------------------
