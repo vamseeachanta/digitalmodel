@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "database": "regional_metocean",
+  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014. Three Western Australia regions (Rottnest Island 02, Exmouth and Cape Naturaliste 02) reference the WA Department of Transport buoy scatters of data/wave_scatter.",
+  "units": {
+    "hs_m": "m", "hmax_m": "m", "crest_elevation_m": "m", "tp_s": "s",
+    "tp_associated_mean_s": "s", "tp_associated_p5_s": "s", "tp_associated_p95_s": "s",
+    "wind_1h_10m_m_s": "m/s", "wind_gust_3s_10m_m_s": "m/s", "surface_current_m_s": "m/s"
+  },
+  "regions": [
+    {
+      "id": "gom_west",
+      "label": "US Gulf of Mexico, Western (97.5W to 95.0W, north of 26N)",
+      "transcribed_region": "US Gulf of Mexico - Western (97.5W to 95.0W)",
+      "bounds": {"west_lon_deg": -97.5, "east_lon_deg": -95.0, "north_of_lat_deg": 26.0},
+      "basis": "hurricane independent extreme values (interim criteria)",
+      "citation_id": "api_2int_met_2007",
+      "locator": "Table 4.5.1-1A",
+      "applicability": {"wave_min_water_depth_m": 1000, "current_min_water_depth_m": 150, "wind_min_water_depth_m": 0},
+      "return_periods_years": [10, 25, 50, 100, 200, 1000, 2000, 10000],
+      "extremes": {
+        "hs_m": [6.8, 9.8, 11.3, 13.1, 13.7, 16.4, 17.0, 19.0],
+        "hmax_m": [12.0, 17.3, 20.0, 23.1, 24.2, 28.9, 30.1, 33.6],
+        "crest_elevation_m": [8.0, 11.4, 13.1, 15.2, 16.0, 18.9, 19.6, 21.7],
+        "tp_s": [12.2, 13.8, 14.4, 15.1, 15.3, 16.7, 17.1, 18.0],
+        "wind_1h_10m_m_s": [22.5, 31.2, 36.0, 39.9, 43.0, 49.9, 51.9, 57.9],
+        "wind_gust_3s_10m_m_s": [30.2, 43.9, 52.0, 58.8, 64.4, 77.3, 81.2, 93.1],
+        "surface_current_m_s": [1.13, 1.56, 1.80, 2.00, 2.15, 2.49, 2.59, 2.89]
+      },
+      "scatter_diagrams": [],
+      "current_profiles": [],
+      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m (the source gives depth-decay figures only); surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
+    },
+    {
+      "id": "gom_west_central",
+      "label": "US Gulf of Mexico, West-Central (94.0W to 90.5W, north of 26N)",
+      "transcribed_region": "US Gulf of Mexico - West-Central (94.0W to 90.5W)",
+      "bounds": {"west_lon_deg": -94.0, "east_lon_deg": -90.5, "north_of_lat_deg": 26.0},
+      "basis": "hurricane independent extreme values (interim criteria)",
+      "citation_id": "api_2int_met_2007",
+      "locator": "Table 4.5.2-1A",
+      "applicability": {"wave_min_water_depth_m": 1000, "current_min_water_depth_m": 150, "wind_min_water_depth_m": 0},
+      "return_periods_years": [10, 25, 50, 100, 200, 1000, 2000, 10000],
+      "extremes": {
+        "hs_m": [8.1, 10.2, 11.5, 12.3, 13.5, 15.4, 16.0, 17.8],
+        "hmax_m": [14.3, 18.0, 20.3, 21.7, 23.8, 27.2, 28.2, 31.5],
+        "crest_elevation_m": [9.6, 12.0, 13.5, 14.5, 15.9, 18.0, 18.6, 20.7],
+        "tp_s": [12.6, 13.6, 14.2, 14.4, 14.8, 15.8, 16.1, 17.0],
+        "wind_1h_10m_m_s": [24.9, 30.4, 34.3, 38.1, 41.6, 47.6, 49.3, 55.2],
+        "wind_gust_3s_10m_m_s": [33.9, 42.6, 49.1, 55.6, 61.8, 72.9, 76.1, 87.7],
+        "surface_current_m_s": [1.25, 1.52, 1.72, 1.91, 2.08, 2.38, 2.46, 2.76]
+      },
+      "scatter_diagrams": [],
+      "current_profiles": [],
+      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m; surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
+    },
+    {
+      "id": "north_sea_buchan_deep",
+      "label": "Northern/Central North Sea, Hywind Buchan Deep site (approx. 57.45N, 1.31W)",
+      "transcribed_region": "Northern/Central North Sea",
+      "bounds": {"west_lon_deg": -1.31, "east_lon_deg": -1.31, "north_of_lat_deg": 57.45, "south_of_lat_deg": 57.45},
+      "basis": "omni-directional site extremes from the NORA10 hindcast 1958-2009 (waves and wind), as transcribed",
+      "citation_id": "hywind_buchan_deep_mdb_rev2",
+      "locator": "Table 3.8 (Hs, associated Tp); Table 2.11 (1-hour wind)",
+      "applicability": {"wave_min_water_depth_m": 100, "current_min_water_depth_m": 100, "wind_min_water_depth_m": 100, "max_water_depth_m": 140},
+      "return_periods_years": [1, 10, 50, 100],
+      "extremes": {
+        "hs_m": [7.8, 9.4, 10.9, 13.8],
+        "tp_associated_mean_s": [null, null, 14.6, 16.5],
+        "tp_associated_p5_s": [null, null, 12.8, 14.6],
+        "tp_associated_p95_s": [null, null, 16.5, 18.6],
+        "wind_1h_10m_m_s": [26.5, 29.5, 31.0, null]
+      },
+      "scatter_diagrams": [],
+      "current_profiles": [],
+      "not_established": "surface current: the transcribed 1-year value (139 cm/s) is a 0-degree sector value, and the omni-directional row of Table 4.9 was not transcribed; the verification note in data/vessels/raw/support__metocean.json reports it as 155/170/180/184 cm/s (1/10/50/100 years), not re-read here; associated Tp at the 1-year and 10-year Hs and the 100-year 1-hour wind (not transcribed); Hmax, crest elevation and gusts; directional and monthly tables (Tables 2.11, 3.9, 3.10, 4.9); Hs-Tp scatter diagram (figure only in the source); current profiles; other North Sea and Norwegian Sea sites; NORSOK N-003 values. The 10-to-100-year Hs step (9.4 to 13.8 m) is as in the source table and should not be read as a smooth extrapolation"
+    },
+    {
+      "id": "us_east_nantucket_44008",
+      "label": "US East Coast, south-east of Nantucket (NDBC 44008, 40.50 N 69.25 W, 73 m water depth)",
+      "transcribed_region": "not transcribed: statistics computed from the NDBC 44008 and ISD 992790 records held in the repository",
+      "bounds": {"west_lon_deg": -69.25, "east_lon_deg": -69.25, "north_of_lat_deg": 40.5, "south_of_lat_deg": 40.5},
+      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "citation_id": "isd_992790_44008",
+      "locator": "file isd_992790_44008_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in src/digitalmodel/wind_energy/data/SOURCES.md, section 'Multi-year wind record of buoy 44008'",
+      "applicability": {"wave_min_water_depth_m": 73.0, "current_min_water_depth_m": 0, "wind_min_water_depth_m": 0},
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [{"database": "wave_scatter", "record_id": "ndbc-44008-2023"}],
+      "current_profiles": [],
+      "not_established": "extremes by return period (no public extreme table read; the record is too short for the wave extremes), current profiles, multi-year wave scatter, other East Coast buoys and wind lease areas (NDBC, NREL and BOEM hosts refused by the cloud network on 25 Dec 2026), transfer of the 73 m station waves to other water depths",
+      "wind_resource": {
+        "citation_id": "isd_992790_44008",
+        "locator": "file isd_992790_44008_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in src/digitalmodel/wind_energy/data/SOURCES.md, section 'Multi-year wind record of buoy 44008'",
+        "series_file": "src/digitalmodel/wind_energy/data/isd_992790_44008_hourly.csv.gz",
+        "height_m": 3.8,
+        "height_status": "assumed: anemometer height of the 2023 station page; the NDBC metadata XML gives 5.0 m; the hull and height of 1984 to 2008 are not established",
+        "averaging": "not established: the ISD record does not state the averaging period of the buoy wind",
+        "speed_resolution_m_s": 1.0,
+        "years_used": [1984, 1985, 1986, 1987, 1988, 1989, 1990, 1991, 1992, 1994, 1995, 1998, 1999, 2000, 2002, 2003, 2004, 2008],
+        "record_hours": 136706,
+        "calm_hours": 2942,
+        "mean_m_s": 6.583,
+        "std_m_s": 3.651,
+        "max_m_s": 25.0,
+        "weibull_mle_non_calm": {"k": 1.9962, "scale_m_s": 7.607},
+        "weibull_moments_all": {"k": 1.8726, "scale_m_s": 7.415},
+        "direction_sector_count": 12,
+        "sector_frequencies": [0.0824, 0.0745, 0.0703, 0.0571, 0.0476, 0.0569, 0.094, 0.1139, 0.1095, 0.102, 0.1033, 0.0885],
+        "not_established": "hub-height or 10 m wind (no shear measured at the buoy), turbulence intensity (hourly values only), extremes by return period, joint wind-wave distribution, 2005 to 2007 and 2009 to 2017 (no ISD file)"
+      }
+    },
+    {
+      "id": "nw_australia_pilbara_pil200",
+      "label": "North West Australia, Pilbara shelf, IMOS mooring PIL200 (19.436S 115.915E, 200 m)",
+      "transcribed_region": "IMOS ANMN site PIL200 (Pilbara 200 m mooring), North West Shelf, Western Australia",
+      "bounds": {"west_lon_deg": 115.9153, "east_lon_deg": 115.9153, "north_of_lat_deg": -19.4355, "south_of_lat_deg": -19.4355},
+      "basis": "measured current speed statistics by depth bin from moored ADCPs (single site, not a regional extreme)",
+      "citation_id": "imos_anmn_pil200_velocity_hourly",
+      "locator": "file IMOS_ANMN-QLD_VZ_20120220_PIL200_FV02_velocity-hourly-timeseries_END-20140817_C-20220622.nc, variables UCUR, VCUR, DEPTH, TIME",
+      "applicability": {"wave_min_water_depth_m": 200, "current_min_water_depth_m": 200, "wind_min_water_depth_m": 200, "max_water_depth_m": 200},
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [],
+      "current_profiles": [
+        {
+          "id": "pil200-2012-2014-hourly",
+          "citation_id": "imos_anmn_pil200_velocity_hourly",
+          "locator": "file IMOS_ANMN-QLD_VZ_20120220_PIL200_FV02_velocity-hourly-timeseries_END-20140817_C-20220622.nc, variables UCUR, VCUR, DEPTH, TIME",
+          "source_file_sha256": "021e363e25d0ac9153adb238e3125ee2ba881d3711387cb557b280a53e021b30",
+          "latitude_deg": -19.4355,
+          "longitude_deg": 115.9153,
+          "site_water_depth_m": 200,
+          "record_start": "2012-02-20T01:00:00Z",
+          "record_end": "2014-08-17T00:00:00Z",
+          "record_hours": 21522,
+          "averaging": "hourly bin means of quality-controlled ADCP samples (IMOS FV02 product, flagged data rejected); speed = magnitude of the hourly mean east and north components",
+          "bin_size_m": 10,
+          "min_coverage": 0.9,
+          "bins": [
+            {"depth_m": 25.0, "samples": 21207, "mean_m_s": 0.233, "p50_m_s": 0.211, "p90_m_s": 0.395, "p99_m_s": 0.729, "max_m_s": 2.146},
+            {"depth_m": 35.0, "samples": 21470, "mean_m_s": 0.247, "p50_m_s": 0.229, "p90_m_s": 0.425, "p99_m_s": 0.63, "max_m_s": 1.949},
+            {"depth_m": 45.0, "samples": 21515, "mean_m_s": 0.242, "p50_m_s": 0.224, "p90_m_s": 0.417, "p99_m_s": 0.597, "max_m_s": 1.343},
+            {"depth_m": 55.0, "samples": 21526, "mean_m_s": 0.236, "p50_m_s": 0.22, "p90_m_s": 0.409, "p99_m_s": 0.583, "max_m_s": 0.891},
+            {"depth_m": 65.0, "samples": 21526, "mean_m_s": 0.231, "p50_m_s": 0.214, "p90_m_s": 0.399, "p99_m_s": 0.574, "max_m_s": 0.933},
+            {"depth_m": 75.0, "samples": 21526, "mean_m_s": 0.226, "p50_m_s": 0.21, "p90_m_s": 0.39, "p99_m_s": 0.562, "max_m_s": 0.889},
+            {"depth_m": 85.0, "samples": 21526, "mean_m_s": 0.22, "p50_m_s": 0.204, "p90_m_s": 0.381, "p99_m_s": 0.547, "max_m_s": 0.802},
+            {"depth_m": 95.0, "samples": 21526, "mean_m_s": 0.213, "p50_m_s": 0.198, "p90_m_s": 0.372, "p99_m_s": 0.531, "max_m_s": 0.825},
+            {"depth_m": 105.0, "samples": 21526, "mean_m_s": 0.204, "p50_m_s": 0.189, "p90_m_s": 0.358, "p99_m_s": 0.512, "max_m_s": 0.803},
+            {"depth_m": 115.0, "samples": 21526, "mean_m_s": 0.195, "p50_m_s": 0.181, "p90_m_s": 0.341, "p99_m_s": 0.493, "max_m_s": 0.742},
+            {"depth_m": 125.0, "samples": 21526, "mean_m_s": 0.184, "p50_m_s": 0.17, "p90_m_s": 0.322, "p99_m_s": 0.474, "max_m_s": 0.723},
+            {"depth_m": 135.0, "samples": 21526, "mean_m_s": 0.17, "p50_m_s": 0.156, "p90_m_s": 0.301, "p99_m_s": 0.443, "max_m_s": 0.698},
+            {"depth_m": 145.0, "samples": 21526, "mean_m_s": 0.156, "p50_m_s": 0.142, "p90_m_s": 0.281, "p99_m_s": 0.417, "max_m_s": 0.645},
+            {"depth_m": 155.0, "samples": 21526, "mean_m_s": 0.144, "p50_m_s": 0.129, "p90_m_s": 0.267, "p99_m_s": 0.396, "max_m_s": 0.65},
+            {"depth_m": 165.0, "samples": 21526, "mean_m_s": 0.137, "p50_m_s": 0.121, "p90_m_s": 0.261, "p99_m_s": 0.39, "max_m_s": 0.669},
+            {"depth_m": 175.0, "samples": 21526, "mean_m_s": 0.131, "p50_m_s": 0.112, "p90_m_s": 0.258, "p99_m_s": 0.396, "max_m_s": 0.656}
+          ],
+          "not_established": "bins shallower than 20 m and deeper than 180 m (fewer than 90 % of the fullest bin's samples, or below the ADCP head); return-period extremes and tropical-cyclone design currents (2.5 years of record only); current direction; internal-tide and soliton statistics. The upper-bin maxima (2.146 m/s at 25 m, 1.949 m/s at 35 m) come from 72 hourly samples above 1.0 m/s in the 20-50 m bins on 33 days of 2013; whether they are real events or residual instrument error is not established, so max_m_s should not be used as a design value without screening."
+        }
+      ],
+      "not_established": "wave and wind extremes, scatter diagrams, tropical-cyclone (Category 3-5) design criteria and current extremes for the North West Shelf; no public table was read (the cloud network reaches the IMOS data bucket only). South China Sea and South East Asia regions are not covered."
+    },
+    {
+      "id": "sw_australia_rottnest_island_02",
+      "label": "South West Australia, off Rottnest Island, WA DoT Waverider Rottnest Island 02 (32.094S 115.408E, 48 m water depth)",
+      "transcribed_region": "not transcribed: Hs-Tp counts computed from the WA Department of Transport delayed-mode wave parameter files, held as the hourly extract data/wave_scatter/series/dotwa_rottnest_island_02_2005_2010_hourly.csv",
+      "bounds": {
+        "west_lon_deg": 115.4078,
+        "east_lon_deg": 115.4078,
+        "north_of_lat_deg": -32.0942,
+        "south_of_lat_deg": -32.0942
+      },
+      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "citation_id": "dotwa_rottnest_island_02_2005_2010",
+      "locator": "data/wave_scatter row dotwa-rottnest-island-02-2005-2010: variables WSSH and WPPE, hourly extract data/wave_scatter/series/dotwa_rottnest_island_02_2005_2010_hourly.csv",
+      "applicability": {
+        "wave_min_water_depth_m": 48.0,
+        "current_min_water_depth_m": 0,
+        "wind_min_water_depth_m": 0
+      },
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [
+        {
+          "database": "wave_scatter",
+          "record_id": "dotwa-rottnest-island-02-2005-2010"
+        }
+      ],
+      "current_profiles": [],
+      "not_established": "extremes by return period (no public extreme table read; the scatter is an operational record), wave direction distribution (the source files hold no direction variable), wind statistics and current profiles (no record read for this site), years after 2010 (not counted), transfer of the 48 m station waves to other water depths"
+    },
+    {
+      "id": "nw_australia_exmouth",
+      "label": "North West Australia, off North West Cape, WA DoT Waverider Exmouth (21.699S 114.099E, 54 m water depth)",
+      "transcribed_region": "not transcribed: Hs-Tp counts computed from the WA Department of Transport delayed-mode wave parameter files, held as the hourly extract data/wave_scatter/series/dotwa_exmouth_2006_2009_hourly.csv",
+      "bounds": {
+        "west_lon_deg": 114.0986,
+        "east_lon_deg": 114.0986,
+        "north_of_lat_deg": -21.6994,
+        "south_of_lat_deg": -21.6994
+      },
+      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "citation_id": "dotwa_exmouth_2006_2009",
+      "locator": "data/wave_scatter row dotwa-exmouth-2006-2009: variables WSSH and WPPE, hourly extract data/wave_scatter/series/dotwa_exmouth_2006_2009_hourly.csv",
+      "applicability": {
+        "wave_min_water_depth_m": 54.0,
+        "current_min_water_depth_m": 0,
+        "wind_min_water_depth_m": 0
+      },
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [
+        {
+          "database": "wave_scatter",
+          "record_id": "dotwa-exmouth-2006-2009"
+        }
+      ],
+      "current_profiles": [],
+      "not_established": "extremes by return period, including tropical-cyclone extremes (a 2.9-year record, Oct 2006 to Aug 2009, does not establish return-period values), wave direction distribution (the source files hold no direction variable), wind statistics and current profiles (no record read for this site), the 2011 file of the buoy (not counted), transfer of the 54 m station waves to other water depths"
+    },
+    {
+      "id": "sw_australia_cape_naturaliste_02",
+      "label": "South West Australia, off Cape Naturaliste, WA DoT Directional Waverider Cape Naturaliste 02 (33.535S 114.765E, 50 m water depth)",
+      "transcribed_region": "not transcribed: Hs-Tp counts computed from the WA Department of Transport delayed-mode wave parameter files, held as the hourly extract data/wave_scatter/series/dotwa_cape_naturaliste_02_2011_2020_hourly.csv",
+      "bounds": {
+        "west_lon_deg": 114.7645,
+        "east_lon_deg": 114.7645,
+        "north_of_lat_deg": -33.5347,
+        "south_of_lat_deg": -33.5347
+      },
+      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "citation_id": "dotwa_cape_naturaliste_02_2011_2020",
+      "locator": "data/wave_scatter row dotwa-cape-naturaliste-02-2011-2020: variables WSSH and WPPE, hourly extract data/wave_scatter/series/dotwa_cape_naturaliste_02_2011_2020_hourly.csv",
+      "applicability": {
+        "wave_min_water_depth_m": 50.0,
+        "current_min_water_depth_m": 0,
+        "wind_min_water_depth_m": 0
+      },
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [
+        {
+          "database": "wave_scatter",
+          "record_id": "dotwa-cape-naturaliste-02-2011-2020"
+        }
+      ],
+      "current_profiles": [],
+      "not_established": "extremes by return period (no public extreme table read; the scatter is an operational record), wave direction distribution (the source files hold no direction variable), wind statistics and current profiles (no record read for this site), years before 2011 (the 2004-2010 files name another instrument, Datawell Waverider FL, and are not counted) and after 2020, transfer of the 50 m station waves to other water depths"
+    }
+  ],
+  "not_established": {
+    "gom_central": "Central Gulf of Mexico (89.5W to 86.5W): the earlier transcription names Table 4.5.3 of the same bulletin but holds no values; not re-read here (the cloud network refuses the host)",
+    "gom_east": "Eastern Gulf of Mexico (85.5W to 82.5W): the earlier transcription names Table 4.5.4 of the same bulletin but holds no values; not re-read here",
+    "ndbc_buoy_records": "NDBC buoy records and BOEM or NOAA reports: not read (the cloud network refuses www.ndbc.noaa.gov)",
+    "loop_current_profiles": "Loop Current and eddy current profiles with depth: no source read",
+    "us_east_lease_areas": "NREL wind resource and NOAA wave data for the BOEM wind lease areas (Massachusetts/Rhode Island, New York Bight, Mid-Atlantic, Carolina): data.nrel.gov, www.ndbc.noaa.gov, www.boem.gov and coastwatch.pfeg.noaa.gov were refused by the cloud network on 25 Dec 2026",
+    "asia_pacific_extremes": "North West Shelf cyclone extremes, South China Sea and South East Asia (monsoon, solitons): no public table read; IMOS moorings KIM, NWSBRW, NWSROW, NWSLYN and NWSBAR hold further velocity records not yet summarised"
+  }
+}
