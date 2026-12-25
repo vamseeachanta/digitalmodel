@@ -111,6 +111,7 @@ paths = [
     "tests/floating_wind/test_platform_cases_oc3_7307.py",
     "tests/floating_wind/test_platform_cases_barge_tlp_7307.py",
     "tests/floating_wind/test_nrel5mw_rotor_performance_7307.py",
+    "tests/floating_wind/test_nrel5mw_rotor_hawc2_crosscheck_7307.py",
     "tests/floating_wind/test_qualification.py",
     "tests/floating_wind/test_reliability.py",
     "tests/floating_wind/test_report.py",
