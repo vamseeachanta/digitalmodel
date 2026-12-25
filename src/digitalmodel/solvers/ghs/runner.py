@@ -117,7 +117,12 @@ def _verify_stage(stage,geometry):
 
 
 def run_synthetic_capture(packet,request,runtime_profile,output_policy,geometry_bytes,root,backend):
-    """Trusted injected test backend receives exact argv/limits; never a live adapter."""
+    """Trusted injected test backend receives exact argv/limits; never a live adapter.
+
+    A stage that fails verification before launch raises and the backend is never called.
+    After the backend is called, a failed stage check returns state 'capture_failed' with
+    'stage_verification_failed' appended to the capture's own failure reasons.
+    """
     validate_packet(packet,request,runtime_profile,output_policy,geometry_bytes)
     stage=stage_synthetic(root,geometry_bytes);_verify_stage(stage,geometry_bytes)
     argv=build_argv(runtime_profile)
@@ -125,7 +130,11 @@ def run_synthetic_capture(packet,request,runtime_profile,output_policy,geometry_
     except Exception:
         result=inspect_synthetic_events([{'kind':'launch_error'}])
     else:result=inspect_synthetic_events(events)
-    _verify_stage(stage,geometry_bytes)
+    try:_verify_stage(stage,geometry_bytes)
+    except (ValueError,OSError):
+        # The attempt is consumed: return its outcome as failed, never raise it away.
+        reasons=result['failure_reasons'] if result['state']=='capture_failed' else []
+        result.update(state='capture_failed',failure_reasons=[*reasons,'stage_verification_failed'])
     result.update(packet_sha256=packet['packet_sha256'],runtime_profile_sha256=packet['runtime_profile_sha256'],
                   output_policy_sha256=packet['output_policy_sha256'],argv_sha256=packet['argv_sha256'])
     return result
