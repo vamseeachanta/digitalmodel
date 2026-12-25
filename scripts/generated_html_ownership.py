@@ -75,6 +75,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_structural_fe_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_materials_module_report.py": (
+        "renders the materials grade-matrix and line-pipe analysis under "
+        "docs/reports/modules/materials, not docs/api; "
+        "tests/reporting/test_materials_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_production_engineering_module_report.py": (
         "renders the production engineering inflow performance analysis under "
         "docs/reports/modules/production_engineering, not docs/api; "
