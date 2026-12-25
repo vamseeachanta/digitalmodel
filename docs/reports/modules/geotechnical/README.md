@@ -37,6 +37,8 @@ by hand, fixes F35 and records F36 (the MSF constant). Revision S works
 (booleans, huge integers and unchecked inputs). Revision T works `anchors` (the
 NAVFAC drag power law and a synthetic suction caisson) by hand and fixes F38.
 Revision U works the `tabulated_py` adapter by hand and fixes F39 and F40.
+Revision V works `tabulated_py_curves` (force and depth interpolation, unit
+conversions and the odd spring table) by hand and fixes F41 and F42.
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
