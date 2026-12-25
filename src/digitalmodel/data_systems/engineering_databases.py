@@ -28,7 +28,7 @@ DATABASES = frozenset(
         "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness", "rigid_jumpers",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
-        "on_bottom_stability", "scr_design_bases", "scr_touchdown_soil",
+        "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -171,6 +171,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _check_axial_drag(row["axial_drag"], row)
     elif database == "scr_design_bases":
         _check_scr_design_basis(row)
+    elif database == "scr_field_installations":
+        _check_scr_field_installation(row)
     elif database == "scr_touchdown_soil":
         _check_scr_touchdown_soil(row)
     else:
@@ -447,6 +449,17 @@ def _check_scr_touchdown_soil(row: dict[str, Any]) -> None:
         raise CatalogueValidationError("unknown touchdown-soil row kind")
 
 
+def _check_scr_field_installation(row: dict[str, Any]) -> None:
+    """Checks for a named-field SCR installation row (#7289).
+
+    The water depth in metres equals the report's primary value in feet times
+    the exact foot (``FOOT_M``).
+    """
+    if not math.isclose(row["water_depth_m"], row["water_depth_ft"] * FOOT_M,
+                        rel_tol=CONSISTENCY_REL_TOL, abs_tol=0.0):
+        raise CatalogueValidationError("water_depth_m must equal water_depth_ft times the foot")
+
+
 def _validate(schema: dict[str, Any], document: Any) -> None:
     Draft202012Validator(schema, format_checker=FormatChecker()).validate(document)
 
@@ -693,6 +706,20 @@ def load_scr_touchdown_soil(
     evaluates the backbone bearing factor from them.
     """
     return load_database("scr_touchdown_soil", directory, allow_synthetic=allow_synthetic)
+
+
+def load_scr_field_installations(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load named-field SCR installations from a catalogue directory (#7289).
+
+    Each row holds the field, host type, protraction-area block, water depth
+    (feet as reported, with metres), riser type and the size, count, fluid,
+    top termination and first-installed year where the source states them,
+    else ``null`` with a ``gaps`` entry. The rows are not model inputs: the
+    source gives no wall thickness, hang-off angle or line length.
+    """
+    return load_database("scr_field_installations", directory, allow_synthetic=allow_synthetic)
 
 
 def load_scr_configurations(
