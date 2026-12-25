@@ -1,9 +1,9 @@
 # ABOUTME: Umbilical line types and configurations from data/umbilicals as solver-neutral case specs (#7296).
-# ABOUTME: Cited from public Orcina A03, A04 and C03 example models; matrices via parametrics.case_spec.
+# ABOUTME: Cited from public Orcina A02, A03, A04 and C03 example models; matrices via parametrics.case_spec.
 """Umbilical catalogue, loader and case generator (#7296).
 
 Rows come from ``data/umbilicals`` only: equivalent umbilical line types and
-the lines that use them in the public Orcina A03, A04 and C03 example models
+the lines that use them in the public Orcina A02, A03, A04 and C03 example models
 held in ``docs/domains/orcaflex/examples/modular/``, converted from the
 OrcaFlex SI unit system (m, te, kN) to m, kg and N. See the catalogue's
 ``sources.yml``. They are example model inputs, not manufacturer product data.
@@ -24,7 +24,9 @@ applies and is set to ``None``.
 Not covered (see #7296): cross-section build-up (tubes, hoses, electrical
 and fibre elements), allowable tension and stress, bend stiffener geometry,
 buoyancy module size and spacing (the buoyancy sections are smeared
-equivalent line types), and a solver writer.
+equivalent line types), and a solver writer. The A02 steep-S umbilical is
+two configurations (``steep_s_upper`` and ``steep_s_lower``) joined at the
+arch buoy; the buoy and its tethers are not held in this catalogue.
 """
 
 from __future__ import annotations
