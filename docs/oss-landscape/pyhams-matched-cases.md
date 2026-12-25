@@ -75,8 +75,9 @@ convergence (1024 panels halve the 256-panel spacing). In table order it gives
 the observed order is log2(2.20 / 0.71) = 1.63 for pyHAMS and
 log2(2.17 / 0.69) = 1.65 for Capytaine-direct, below the assumed 2, so the
 +0.21 % is an estimate, not a bound. The indirect formulation is 1.5 % to
-3.6 % high at 1024 panels and does not follow that rate. 64 panels: pyHAMS
--3.2 % to +6.1 %.
+3.6 % high at 1024 panels and does not follow that rate. At 64 panels
+pyHAMS gives -3.17 %, -3.68 %, -1.42 % and +6.13 % in table order, a range of
+-3.7 % to +6.1 % (`pyhams_matched_cases.py --meshes 16`).
 
 | omega, rad/s | ka | A33 pyHAMS, kg | Capytaine-direct | Capytaine indirect | B33 pyHAMS, N s/m | Capytaine-direct | Capytaine indirect | A11 pyHAMS, kg | Capytaine-direct | Capytaine indirect | Haskind B33 / B11, pyHAMS |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|

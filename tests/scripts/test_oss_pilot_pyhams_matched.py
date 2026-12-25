@@ -140,12 +140,19 @@ def test_pyhams_hemisphere_limits_and_haskind(cases):
     assert all(abs(v) < 0.015 for v in out["haskind_rel"]["B11_Ns_m"])
 
 
+# pyHAMS 1.3.1, 64 panels (16, 4), x86_64: A33_0, A33_inf, A11_0, A11_inf.
+LIMIT_KEYS_64 = ("A33_0", "A33_inf", "A11_0", "A11_inf")
+REPORT_64_PANELS = [-0.0317, -0.0368, -0.0142, 0.0613]
+
+
 def test_pyhams_hemisphere_converges_towards_the_series(cases):
     pytest.importorskip("pyhams")
     coarse = cases.hemisphere_case("pyhams", (16, 4), (1.4,))["limit_rel"]
     fine = cases.hemisphere_case("pyhams", HEMISPHERE_MESH, (1.4,))["limit_rel"]
     for key in LIMIT_TOLERANCE:
         assert abs(fine[key]) < abs(coarse[key]) / 2, key
+    # 64 panels, recorded in the report (review round 4)
+    assert [coarse[k] for k in LIMIT_KEYS_64] == pytest.approx(REPORT_64_PANELS, abs=5e-5)
 
 
 def test_pyhams_cylinder_surge_haskind(cases):
@@ -290,3 +297,19 @@ def test_gauss_legendre_matches_numpy(cases, n):
     assert x == pytest.approx(x_ref, abs=1e-13)
     assert w == pytest.approx(w_ref, abs=1e-13)
     assert w.sum() == pytest.approx(2.0, abs=1e-12)
+
+
+# --- review round 4 ----------------------------------------------------------
+
+
+def test_report_64_panel_range_matches_its_four_values():
+    """64 panels: -3.17, -3.68, -1.42 and +6.13 %; the range is -3.7 % to +6.1 %, not -3.2 %."""
+    flat = " ".join(REPORT.read_text(encoding="utf-8").split())
+    stated = "At 64 panels pyHAMS gives -3.17 %, -3.68 %, -1.42 % and +6.13 % in table order"
+    assert stated in flat
+    values = [100 * v for v in REPORT_64_PANELS]
+    assert (round(min(values), 1), round(max(values), 1)) == (-3.7, 6.1)
+    assert "a range of -3.7 % to +6.1 %" in flat
+    assert "-3.2 % to +6.1 %" not in flat
+    # 0.4816 rho V for heave at infinity: 0.4816 / 0.5 - 1 = -3.68 %
+    assert 100 * (0.4816 / 0.5 - 1) == pytest.approx(values[1], abs=0.01)
