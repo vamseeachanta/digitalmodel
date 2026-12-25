@@ -185,9 +185,13 @@ def critical_sediment_motion(
 
 
 def _real(name: str, value: float) -> None:
-    """Refuse a boolean or a non-number, which math.isfinite would read or reject (F27)."""
+    """Refuse a boolean, a non-number (F27) or an integer too large for a float (F28)."""
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a real number")
+    try:
+        float(value)
+    except OverflowError as exc:  # F28: an integer too large for a float
+        raise ValueError(f"{name} must be representable as a float") from exc
 
 
 def _positive(name: str, value: float) -> None:
@@ -394,13 +398,6 @@ def monopile_scour_depth_hec18(
     correction may apply (section 7.4, p. 7.10). This interface cannot
     resolve that case without bed grain size and raises ValueError.
     """
-    for name, value in (
-        ("pile_diameter_m", pile_diameter_m),
-        ("water_depth_m", water_depth_m),
-        ("current_velocity_ms", current_velocity_ms),
-    ):
-        if isinstance(value, bool) or not isinstance(value, Real):
-            raise TypeError(f"{name} must be a real number in the indicated SI unit")
     _positive("pile_diameter_m", pile_diameter_m)
     _positive("water_depth_m", water_depth_m)
     _velocity("current_velocity_ms", current_velocity_ms)

@@ -631,3 +631,49 @@ def test_report_records_revision_l_and_f27():
     for marker in ("<b>F27, fixed (revision L).</b>", "Table 4r.", "Table 4s.", "<td>L</td>",
                    "pipeline_scour_depth"):
         assert marker in page
+
+
+def assert_hec18_oracle(data):
+    # Revision M, synthetic inputs: FHWA-HIF-12-003 (2012) Eq. 7.3 with
+    # K1 = K2 = 1, ys/a = 2 K3 (y1/a)^0.35 Fr1^0.43, Fr1 = V1 / sqrt(9.81 y1),
+    # and the Eq. 7.2 cap of 2.4 for Fr1 <= 0.8 (K3 1.1 for clear water, Table 7.3).
+    h = data["hec18"]
+    for key in ("uncapped", "capped"):
+        case = h["inputs"][key]
+        fr = case["current_velocity_ms"] / math.sqrt(9.81 * case["water_depth_m"])
+        raw = 2.0 * 1.1 * (case["water_depth_m"] / case["pile_diameter_m"]) ** 0.35 * fr ** 0.43
+        cap = 2.4 if fr <= 0.8 else 3.0
+        r = h[key]
+        close(r["froude_number"], fr)
+        close(r["uncapped_scour_depth_m"], raw * case["pile_diameter_m"])
+        close(r["scour_to_diameter_ratio"], min(raw, cap))
+        close(r["scour_depth_m"], min(raw, cap) * case["pile_diameter_m"])
+    assert h["uncapped"]["scour_depth_m"] == pytest.approx(3.432437063, abs=1e-9)
+    assert h["capped"]["scour_to_diameter_ratio"] == 2.4
+    assert h["no_flow"]["scour_depth_m"] == 0.0
+    assert "7.4" in h["wide_pier"]
+    for key, message in h["refusals"].items():
+        assert message.startswith("ValueError:"), key
+
+
+def test_committed_hec18_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_hec18_oracle(data)
+
+
+def test_api_replay_hec18_matches_hand_values():
+    assert_hec18_oracle(builder().calculate())
+
+
+def test_wrong_hec18_value_fails_oracle():
+    data = builder().calculate()
+    data["hec18"]["uncapped"]["scour_depth_m"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_hec18_oracle(data)
+
+
+def test_report_records_revision_m_and_f28():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F28, fixed (revision M).</b>", "Table 4t.", "Table 4u.", "<td>M</td>",
+                   "monopile_scour_depth_hec18"):
+        assert marker in page
