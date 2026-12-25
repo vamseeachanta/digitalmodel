@@ -95,7 +95,7 @@ def test_missing_rangeability_is_refused_for_equal_percentage_only():
 
 @pytest.mark.parametrize("characteristic", [None, 1, b"linear"])
 def test_trim_characteristic_must_be_known_text(characteristic):
-    with pytest.raises((TypeError, ValueError)):
+    with pytest.raises(TypeError):
         pc.trim_cv(40.0, 0.5, characteristic, 16.0)
 
 
