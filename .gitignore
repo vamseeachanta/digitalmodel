@@ -538,6 +538,14 @@ docs/reports/*
 !/docs/reports/modules/thermal/changes.json
 !/docs/reports/modules/thermal/results.json
 !/docs/reports/modules/thermal/manifest.json
+# floating_wind module report (#7105)
+!/docs/reports/modules/floating_wind/
+/docs/reports/modules/floating_wind/*
+!/docs/reports/modules/floating_wind/README.md
+!/docs/reports/modules/floating_wind/index.html
+!/docs/reports/modules/floating_wind/changes.json
+!/docs/reports/modules/floating_wind/results.json
+!/docs/reports/modules/floating_wind/manifest.json
 # weather_window module report (#7123)
 !/docs/reports/modules/weather_window/
 /docs/reports/modules/weather_window/*
@@ -979,6 +987,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
 !/scripts/reports/build_thermal_module_report.py
+!/scripts/reports/build_floating_wind_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
