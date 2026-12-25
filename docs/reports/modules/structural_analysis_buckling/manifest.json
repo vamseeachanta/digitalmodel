@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "05113087a65acc33cbe77e836babdaf16481f32dbfade1b6729306cc6e23ebed",
-    "changes.json": "6bb441510f27cfb70601a8c504e9e89d3f0bb7a41855555b88005ce2a8b65b8d",
-    "index.html": "d16eb49bcdac0e6de564ebca528ba9cbde1afcabf0ab412f2a99c38f78d6be32",
+    "changes.json": "b29b5e26b580506b2c52bb71e5f7a2f5abc7bf16a896620e30fff1847d78d220",
+    "index.html": "1c54f6d23fb7e9a2ef355bfcfcc4eee19a370693e5e68304d85ca15763f18baf",
     "results.json": "b52156e6c67fa1f5588081dd54fd51367f672a82f2cf08ace7da75c51aee24ef"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_structural_analysis_buckling_module_report.py",
-  "generator_sha256": "35f18f72c8fa9cc044a6edd72ddd6264bdad5d6e6d5f621124dec9a9ca6083fa",
+  "generator_sha256": "eb1177099af37143e5f2662eef12c8140a08935c1faa6bb6a3d120ec80022119",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
@@ -15,10 +15,10 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "src/digitalmodel/structural/structural_analysis/README.md": "a36d549d82cce08fecbfbbbd0beb6ad9dd19a01b5ba690993372523142124ab0",
+    "src/digitalmodel/structural/structural_analysis/README.md": "b983f62ddf3cd30527202b9e8b9ed148a1bb2897fe3a945e814d7054c7dfdfcf",
     "src/digitalmodel/structural/structural_analysis/__init__.py": "ef3283fb44c2309252a92df3d7c935804d38eb1d0134b1bf16e9382b14b209c5",
     "src/digitalmodel/structural/structural_analysis/buckling.py": "b429109ed11db6e258c70cf896bff7ed5a81b01aa91d2b754a71a7ec81a957af",
-    "src/digitalmodel/structural/structural_analysis/capacity.py": "9a96106939a28f38ed2986a756fef64ae5cdeddc8d06a20c991d637d900b2f2d",
+    "src/digitalmodel/structural/structural_analysis/capacity.py": "8241d5eeedac30853c558cb33f2459b1500eaa8eac1178b70ec843038d53e0fb",
     "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
     "src/digitalmodel/structural/structural_analysis/models.py": "dfa3fa77d66a7e5bc6cbb0f560245cfc432a17b22458ce03413f79ebb4cae1c4",
     "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "cad9d53af1e983598fe4af8fde55819f1167a8b7829c11b100c8ce9d789b5fbb",

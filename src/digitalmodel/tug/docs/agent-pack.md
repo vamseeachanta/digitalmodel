@@ -96,6 +96,7 @@ Defaults cited below are implementation assumptions, not recommendations.
 | `TowOption` | One arrangement | Demand, line checks, surviving pull, time and distance margins and mechanical verdict | [src/digitalmodel/tug/jackup_wet_tow.py:L207-L226] |
 | `WetTowComparison` | Both arrangements | Options, drift, forecast, stability basis and decision | [src/digitalmodel/tug/jackup_wet_tow.py:L289-L297] |
 | `compare_wet_tow` | Tow, tug alternatives, forecast inputs and verified stability wind speeds in knots | Fewest tugs meeting the screen, neither, or not established for missing stability evidence | [src/digitalmodel/tug/jackup_wet_tow.py:L300-L357] |
+| `tug_push_alongside` | Keyword-only SI inputs: ship length, beam wind and current speeds, lateral areas, force and yaw coefficients, forward and aft tug positions, bollard pull and push fraction in (0, 1]; optional tugs per position and densities; non-finite, boolean and text inputs refused | Dict: lateral force and yaw moment, push in tf at each position, tugs needed, limiting wind speed for a given fleet, and the coefficient and push-fraction sources named as not established | [src/digitalmodel/tug/push_alongside.py:L58-L180] |
 
 The source-file census also includes the initializer described in section 1.
 `constants.py` defines the enum above and the following data: `BP_FACTOR_T_PER_KW`,
@@ -103,7 +104,7 @@ The source-file census also includes the initializer described in section 1.
 `TRANSVERSE_PULL_FRACTION`, `FUEL_CO2_FACTOR`, `FUEL_LHV_MJ_PER_KG`,
 `GRAVITY_M_S2`, `SEAWATER_DENSITY_T_M3`, `AIR_DENSITY_T_M3` and
 `REFLECTION_COEFFICIENTS`. These data require a case-specific input basis.
-[src/digitalmodel/tug/constants.py:L26-L91]
+[src/digitalmodel/tug/constants.py:L26-L94]
 
 `SFOC_MGO_G_PER_KWH` is a separate empirical default in `emissions.py`.
 [src/digitalmodel/tug/emissions.py:L23-L25]

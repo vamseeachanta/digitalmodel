@@ -110,23 +110,28 @@ class MemberCapacityChecker:
             N_cr_z: Critical buckling load z (N)
             gamma_m1: Material factor
 
-        Accepted inputs: N, M_y and M_z finite; area, W_pl_y, W_pl_z,
-        N_cr_y, N_cr_z and gamma_m1 finite and > 0. Python or NumPy real
-        scalars; a Decimal is also accepted.
+        Accepted inputs: N finite and >= 0 (compression or zero; N = 0 is
+        pure bending); M_y and M_z finite, either sign; area, W_pl_y,
+        W_pl_z, N_cr_y, N_cr_z and gamma_m1 finite and > 0. Python or NumPy
+        real scalars; a Decimal is also accepted. The design resistances
+        chi N_Rk / gamma_m1 and W_pl fy / gamma_m1 must come out finite
+        and > 0.
 
-        Tension is not evaluated: N <= 0 sets util_N = 0, so a tension
-        load of any size adds nothing and the result can pass. Use
-        check_tension_member for tension (follow-up #6926).
+        Tension (N < 0) is refused: the screen has no tension-plus-bending
+        check. Use check_tension_member, which takes tension as a positive
+        force.
 
         Returns:
             CapacityResult
 
         Raises:
-            TypeError: an input is not a real scalar (None, bool, array).
-            ValueError: an input is NaN, infinite or outside its range.
+            TypeError: an input is not a real scalar (None, bool, complex,
+                text, timedelta, masked).
+            ValueError: an input is NaN, infinite or out of range; N < 0
+                (tension: this screen has no tension-plus-bending check, use
+                check_tension_member); or a design resistance is zero or
+                infinite.
         """
-        # PR #6688 review: NaN, zero or negative inputs dropped a term and
-        # passed, or divided by zero. Refuse them by name.
         N = _v.finite("N", N)
         M_y = _v.finite("M_y", M_y)
         M_z = _v.finite("M_z", M_z)
@@ -136,7 +141,15 @@ class MemberCapacityChecker:
         N_cr_y = _v.positive("N_cr_y", N_cr_y)
         N_cr_z = _v.positive("N_cr_z", N_cr_z)
         gamma_m1 = _v.positive("gamma_m1", gamma_m1)
-        fy = self.material.yield_strength
+        # #6926: tension used to set util_N = 0 and could pass a member far
+        # above yield. The screen covers compression only, so refuse it.
+        if N < 0:
+            raise ValueError(
+                f"N must be >= 0 (compression positive), got {N!r}; tension is "
+                "not covered by this screen, use check_tension_member with the tension "
+                "as a positive force"
+            )
+        fy = _v.positive("material.yield_strength", self.material.yield_strength)
 
         # Capacities
         N_Rk = area * fy
@@ -144,22 +157,26 @@ class MemberCapacityChecker:
         M_z_Rk = W_pl_z * fy
 
         # Reduction factors
-        chi_y = min(N_cr_y / N_Rk, 1.0) if N_Rk > 0 else 1.0
-        chi_z = min(N_cr_z / N_Rk, 1.0) if N_Rk > 0 else 1.0
-        chi = min(chi_y, chi_z, 1.0)
+        chi = min(N_cr_y / N_Rk, N_cr_z / N_Rk, 1.0)
+
+        # #6926: a subnormal N_cr or gamma_m1 gave chi = 0 (ZeroDivisionError)
+        # or an infinite resistance (utilization 0, PASS).
+        N_Rd = _v.positive("design axial resistance chi*N_Rk/gamma_m1", chi * N_Rk / gamma_m1)
+        M_y_Rd = _v.positive("design bending resistance M_y_Rk/gamma_m1", M_y_Rk / gamma_m1)
+        M_z_Rd = _v.positive("design bending resistance M_z_Rk/gamma_m1", M_z_Rk / gamma_m1)
 
         # Interaction check (simplified)
-        util_N = N / (chi * N_Rk / gamma_m1) if N > 0 else 0
+        util_N = N / N_Rd
         # #3311 F2: a hogging (negative) moment subtracted from the
         # utilization; bending capacity is symmetric, so use the magnitude.
-        util_My = abs(M_y) / (M_y_Rk / gamma_m1) if M_y_Rk > 0 else 0
-        util_Mz = abs(M_z) / (M_z_Rk / gamma_m1) if M_z_Rk > 0 else 0
+        util_My = abs(M_y) / M_y_Rd
+        util_Mz = abs(M_z) / M_z_Rd
 
         # Combined utilization (simplified linear)
         util_combined = util_N + util_My + util_Mz
 
         return CapacityResult(
-            capacity=chi * N_Rk / gamma_m1,
+            capacity=N_Rd,
             demand=N,
             utilization=util_combined,
             governing_mode="combined",

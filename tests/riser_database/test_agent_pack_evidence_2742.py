@@ -19,9 +19,12 @@ import json
 import math
 import re
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+
+from digitalmodel.common import validate
 
 REPO = Path(__file__).resolve().parents[2]
 PACK = REPO / "src" / "digitalmodel" / "riser_database" / "docs" / "agent-pack.md"
@@ -212,16 +215,42 @@ _MARKED_CITE = re.compile(
 _LOADER = "src/digitalmodel/riser_database/loader.py"
 _LABEL = re.compile(r"^\| (S\d\d) `loader\.py:(\d+)(?:–\d+)?`(?: \(main ([0-9a-f]{7,40})\))? \|")
 
-#: Pack rows whose loader.py citations #6898 wrote or moved, and the code each
-#: row's cited lines must hold at the cited revision (all anchors, in any range).
-_ROW_ANCHORS = {
-    "No geometry applicability envelope": ["_DECIMAL_TEXT.fullmatch", "def _lookup"],
-    "| Manifest |": ["def _manifest_rows", "_manifest_rows(manifest"],
-    "| Configuration numeric cells |": ["_DECIMAL_TEXT.fullmatch", "validate.finite"],
-    "| S25 ": ["class _UniqueKeyLoader", "_UniqueKeyLoader(manifest_raw"],
-    "| S02 ": ['if value == "":', "return None"],
-    "| S03 ": ["_DECIMAL_TEXT.fullmatch", "validate.finite"],
-    "| S04 ": ["def _manifest_rows", "manifest rows {expected_rows}"],
+#: Pack rows whose loader.py citations #6898 wrote or moved. Each cited range
+#: has its own check (#6984 after-merge read, point 1): joining a row's ranges
+#: let a range pointing at unrelated code pass when another range held the
+#: anchors. Per range: ``(rule, def, anchors)``. ``rule`` is checked against the
+#: committed record, so it runs in CI: ``"head"`` means the top-level ``def``
+#: starts inside the range, ``"in"`` that the range lies inside that ``def``.
+#: The anchors are code the range must hold, read through git (full clones).
+_ROW_RANGES = {
+    "No geometry applicability envelope": {
+        (50, 71): ("head", "_opt_float", ["_DECIMAL_TEXT = re.compile", "_DECIMAL_TEXT.fullmatch"]),
+        (183, 214): ("head", "_load_table", ["def _load_table", "_opt_float("]),
+        (282, 289): ("in", "RiserDatabase", ["def _lookup", "unknown key"]),
+    },
+    "| Manifest |": {
+        (98, 111): ("head", "_manifest_rows", ["def _manifest_rows"]),
+        (331, 359): ("in", "RiserDatabase", ["_UniqueKeyLoader(manifest_raw", "_manifest_rows(manifest"]),
+    },
+    "| Configuration numeric cells |": {
+        (50, 71): ("head", "_opt_float", ["_DECIMAL_TEXT.fullmatch", "validate.finite"]),
+        (200, 209): ("in", "_load_table", ["record[column] = _opt_float("]),
+    },
+    "| S25 ": {
+        (73, 95): ("head", "_UniqueKeyLoader", ["class _UniqueKeyLoader", "def _unique_mapping"]),
+        (331, 342): ("in", "RiserDatabase", ["_UniqueKeyLoader(manifest_raw", "malformed manifest"]),
+    },
+    "| S02 ": {
+        (49, 57): ("head", "_opt_float", ["def _opt_float", 'if value == "":', "return None"]),
+        (57, 60): ("head", "_opt_float", ["def _opt_float", 'if value == "":', "return None"]),
+    },
+    "| S03 ": {
+        (50, 71): ("head", "_opt_float", ["_DECIMAL_TEXT.fullmatch", "validate.finite"]),
+    },
+    "| S04 ": {
+        (98, 111): ("head", "_manifest_rows", ["def _manifest_rows", "at least 1"]),
+        (298, 302): ("in", "_load_table", ["len(rows) != expected_rows", "manifest rows {expected_rows}"]),
+    },
 }
 #: Site label ``loader.py:N`` must name a line holding this code at its revision.
 _LABEL_ANCHORS = {
@@ -276,33 +305,189 @@ def test_pack_marker_rule_attaches_only_the_adjacent_revision():
     assert _LABEL.match("| S02 `loader.py:50–51` | x").groups() == ("S02", "50", None)
 
 
+def _whole(name: str, value: object) -> int:
+    """A whole number of at least 1, checked by ``validate.positive``."""
+    number = validate.positive(name, value)
+    if not number.is_integer():
+        raise ValueError(f"{name} must be a whole number, got {value!r}")
+    return int(number)
+
+
+def def_span_mismatch(
+    defs: Mapping, start: object, end: object, rule: str, name: str
+) -> str | None:
+    """Why ``[start, end]`` breaks ``rule`` for top-level ``def`` ``name``; ``None`` if it holds.
+
+    Accepted domain: ``start``, ``end`` and each bound of ``defs[name]`` are whole
+    numbers of at least 1 (Python or NumPy integers, or integral floats) with
+    ``start <= end``; ``rule`` is ``"head"`` or ``"in"``; ``defs`` maps names to
+    ``[first, last]``. Booleans, NaN, None, timedelta, datetime, complex, masked
+    and text values are refused by ``validate.positive`` with ``TypeError`` or
+    ``ValueError``. A name missing from ``defs`` is reported, not raised.
+    """
+    if rule not in ("head", "in"):
+        raise ValueError(f"rule must be 'head' or 'in', got {rule!r}")
+    if not isinstance(defs, Mapping):
+        raise TypeError(f"defs must be a mapping, got {type(defs).__name__}")
+    lo, hi = _whole("start", start), _whole("end", end)
+    if lo > hi:
+        raise ValueError(f"start {lo} is after end {hi}")
+    span = defs.get(name)
+    if span is None:
+        return f"no top-level def {name!r}"
+    if isinstance(span, (str, bytes)) or len(span) != 2:
+        raise TypeError(f"def span must be [first, last], got {span!r}")
+    first, last = _whole(f"{name} first", span[0]), _whole(f"{name} last", span[1])
+    if first > last:
+        raise ValueError(f"{name} span {first}-{last} is reversed")
+    if rule == "head" and not lo <= first <= hi:
+        return f"def {name} starts at L{first}, outside L{lo}-L{hi}"
+    if rule == "in" and not (first <= lo and hi <= last):
+        return f"L{lo}-L{hi} is not inside def {name} L{first}-L{last}"
+    return None
+
+
+def _6898_rows(text: str, pin: str) -> list[tuple[str, int, int, str, tuple]]:
+    """``(row, start, end, revision, check)`` per loader.py citation of the 6898 rows."""
+    lines = text.splitlines()
+    found = []
+    for marker, ranges in _ROW_RANGES.items():
+        rows = [ln for ln in lines if ln.startswith(marker)]
+        assert len(rows) == 1, f"{marker!r}: {len(rows)} pack rows"
+        cites = [c for c in cited_ranges(rows[0], pin) if c[0] == _LOADER]
+        assert sorted((a, b) for _p, a, b, _r in cites) == sorted(ranges), (
+            f"{marker!r}: cited loader.py ranges differ from _ROW_RANGES; give each its own check"
+        )
+        found += [(marker, a, b, rev, ranges[(a, b)]) for _p, a, b, rev in cites]
+    return found
+
+
+def record_mismatches(text: str, record: Mapping) -> list[str]:
+    """6898-row loader.py ranges whose ``def`` rule fails at their revision in ``record``."""
+    pin = pcr.pack_pin(text)
+    wrong = []
+    for marker, start, end, rev, (rule, name, _anchors) in _6898_rows(text, pin):
+        entry = record.get(rev, {}).get("files", {}).get(_LOADER)
+        if entry is None:
+            wrong.append(f"{marker} [L{start}-L{end}] at {rev[:9]}: not in the record; rebuild it")
+            continue
+        why = def_span_mismatch(entry["defs"], start, end, rule, name)
+        if why:
+            wrong.append(f"{marker} [L{start}-L{end}] at {rev[:9]}: {why}")
+    return wrong
+
+
+def test_6898_loader_citations_hold_their_def_at_the_cited_revision_from_the_record():
+    """Each range on its own, from the committed record, so it runs in shallow CI clones."""
+    assert record_mismatches(PACK.read_text(encoding="utf-8"), _record()) == []
+
+
+_S02_MARKED = "[src/digitalmodel/riser_database/loader.py:L57-L60] (main cbf060eea)"
+
+
+def test_6984_a_range_read_at_the_wrong_revision_fails_beside_a_correct_range():
+    """#6984 after-merge read, point 1: drop S02's L57-L60 marker; L49-L57 still holds the anchors."""
+    text = PACK.read_text(encoding="utf-8")
+    assert text.count(_S02_MARKED) == 1
+    mutant = text.replace(_S02_MARKED, "[src/digitalmodel/riser_database/loader.py:L57-L60]")
+    assert record_mismatches(mutant, _record()) == [
+        "| S02  [L57-L60] at 1dba289c5: def _opt_float starts at L49, outside L57-L60"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "rule", "expected"),
+    [
+        (57, 60, "head", None),
+        (49, 57, "head", None),  # last line
+        (58, 60, "head", "def f starts at L57, outside L58-L60"),
+        (50, 56, "head", "def f starts at L57, outside L50-L56"),
+        (57, 70, "in", None),
+        (56, 70, "in", "L56-L70 is not inside def f L57-L70"),
+        (57, 71, "in", "L57-L71 is not inside def f L57-L70"),
+    ],
+)
+def test_def_span_mismatch_bounds(start, end, rule, expected):
+    assert def_span_mismatch({"f": [57, 70]}, start, end, rule, "f") == expected
+
+
+def test_def_span_mismatch_reports_a_missing_def_and_takes_numpy_integers():
+    np = pytest.importorskip("numpy")
+    assert def_span_mismatch({}, 1, 2, "head", "f") == "no top-level def 'f'"
+    for kind in (np.int64, np.int32, np.uint16):
+        assert def_span_mismatch({"f": [kind(57), kind(70)]}, kind(57), kind(60), "head", "f") is None
+        assert def_span_mismatch({"f": [kind(57), kind(70)]}, kind(58), kind(60), "head", "f") == (
+            "def f starts at L57, outside L58-L60"
+        )
+    assert def_span_mismatch({"f": [57.0, 70.0]}, 57.0, 60.0, "in", "f") is None
+
+
+def _bad_values():
+    np = pytest.importorskip("numpy")
+    import datetime
+
+    return [
+        True, np.bool_(True), math.nan, math.inf, None, np.timedelta64(5), np.datetime64("2026-12-24"),
+        datetime.timedelta(days=1), datetime.date(2026, 12, 24), 1 + 0j, "57", "L57", np.ma.masked,
+        np.ma.array(57, mask=True), 0, -1, 57.5,
+    ]
+
+
+@pytest.mark.parametrize("slot", ["start", "end", "first", "last"])
+def test_def_span_mismatch_refuses_a_value_that_is_not_a_line_number(slot):
+    for bad in _bad_values():
+        args = {"start": 57, "end": 60, "first": 57, "last": 70, slot: bad}
+        with pytest.raises((TypeError, ValueError)):
+            def_span_mismatch(
+                {"f": [args["first"], args["last"]]}, args["start"], args["end"], "head", "f"
+            )
+
+
+def test_def_span_mismatch_refuses_malformed_spans_rules_and_records():
+    with pytest.raises(ValueError, match="after end"):
+        def_span_mismatch({"f": [1, 2]}, 3, 2, "head", "f")
+    with pytest.raises(ValueError, match="reversed"):
+        def_span_mismatch({"f": [9, 2]}, 1, 2, "head", "f")
+    for span in ([1], [1, 2, 3], "12", b"12"):
+        with pytest.raises(TypeError):
+            def_span_mismatch({"f": span}, 1, 2, "head", "f")
+    for rule in ("HEAD", "", None, True):
+        with pytest.raises(ValueError, match="rule"):
+            def_span_mismatch({"f": [1, 2]}, 1, 2, rule, "f")
+    for defs in (None, math.nan, [["f", [1, 2]]]):
+        with pytest.raises(TypeError, match="mapping"):
+            def_span_mismatch(defs, 1, 2, "head", "f")
+
+
+def test_record_mismatches_report_a_loader_file_missing_from_the_record():
+    text = PACK.read_text(encoding="utf-8")
+    wrong = record_mismatches(text, {})
+    assert len(wrong) == sum(len(r) for r in _ROW_RANGES.values())
+    assert all(w.endswith("not in the record; rebuild it") for w in wrong)
+
+
 def test_6898_loader_citations_hold_their_code_at_the_cited_revision():
     text = PACK.read_text(encoding="utf-8")
     pin = _PIN.search(text).group(1)
     lines = text.splitlines()
     wrong = []
-    for marker, anchors in _ROW_ANCHORS.items():
-        rows = [ln for ln in lines if ln.startswith(marker)]
-        assert len(rows) == 1, f"{marker!r}: {len(rows)} pack rows"
-        cites = [c for c in cited_ranges(rows[0], pin) if c[0] == _LOADER]
-        assert cites, f"{marker!r}: no loader.py citation"
-        cited_text = []
-        for path, start, end, rev in cites:
-            source = _git_lines(rev, path)
-            if source is None or not 1 <= start <= end <= len(source):
-                n = "absent" if source is None else f"{len(source)} lines"
-                wrong.append(f"{marker} [L{start}-L{end}] at {rev[:9]}: file {n}")
-                continue
-            cited_text.extend(source[start - 1 : end])
-        joined = "\n".join(cited_text)
-        wrong += [f"{marker} lacks {a!r}" for a in anchors if a not in joined]
+    for marker, start, end, rev, (_rule, _name, anchors) in _6898_rows(text, pin):
+        source = _git_lines(rev, _LOADER)
+        if source is None or not 1 <= start <= end <= len(source):
+            n = "absent" if source is None else f"{len(source)} lines"
+            wrong.append(f"{marker} [L{start}-L{end}] at {rev[:9]}: file {n}")
+            continue
+        cited = "\n".join(source[start - 1 : end])
+        wrong += [
+            f"{marker} [L{start}-L{end}] at {rev[:9]} lacks {a!r}" for a in anchors if a not in cited
+        ]
     for site, anchor in _LABEL_ANCHORS.items():
         label = [m for m in map(_LABEL.match, lines) if m and m.group(1) == site]
         assert len(label) == 1, f"{site}: {len(label)} labels"
         _site, number, rev = label[0].groups()
         source = _git_lines(rev or pin, _LOADER)
         n = int(number)
-        if source is None or n > len(source) or anchor not in source[n - 1]:
+        if source is None or not 1 <= n <= len(source) or anchor not in source[n - 1]:
             wrong.append(f"{site} label loader.py:{n} at {(rev or pin)[:9]} lacks {anchor!r}")
     assert wrong == []
 
@@ -340,4 +525,187 @@ def test_6837_recorder_citations_hold_their_code_at_the_cited_revision():
             f"{path}:L{start}-L{end} at {rev[:9]} lacks {a!r}"
             for a in _6837_ANCHORS[(path, start, end)] if a not in cited
         ]
+    assert wrong == []
+
+
+# --- #7205 after-merge read ---------------------------------------------------
+#
+# Point 1: ``git show <rev>:<dir>`` exits 0 and prints the tree listing, so a
+# citation cut short at a directory was recorded with the listing's line count
+# and passed RDB-11. Only a blob is a file. These run on a throwaway repository,
+# so they need no history and run in CI.
+
+
+def _git_repo(root: Path) -> str:
+    """A one-commit repository with a three-line ``pkg/a.py``; returns the sha."""
+    def git(*args):
+        return subprocess.run(
+            ["git", *args], cwd=root, capture_output=True, check=True, text=True
+        ).stdout.strip()
+
+    git("init", "-q")
+    (root / "pkg").mkdir()
+    (root / "pkg" / "a.py").write_text("def f():\n    return 1\n\n", encoding="utf-8")
+    (root / "pkg" / "b.txt").write_text("x\n", encoding="utf-8")
+    git("add", "pkg")
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "t")
+    return git("rev-parse", "HEAD")
+
+
+@pytest.fixture
+def tiny_repo(tmp_path):
+    return tmp_path, _git_repo(tmp_path)
+
+
+def test_7205_snapshot_counts_a_blob_and_refuses_a_tree(tiny_repo):
+    root, sha = tiny_repo
+    assert pcr.snapshot(sha, "pkg/a.py", root) == {"lines": 3, "defs": {"f": [1, 2]}}
+    assert pcr.snapshot(sha, "./pkg/a.py", root)["lines"] == 3
+    assert pcr.snapshot(sha[:9], "pkg/b.txt", root) == {"lines": 1, "defs": {}}
+    for tree in ("pkg", "pkg/", "./pkg", ".", "./"):
+        assert pcr.snapshot(sha, tree, root) == {"lines": None, "defs": {}}, tree
+    for gone in ("pkg/none.py", "../x.py", "pkg/a.py/"):
+        assert pcr.snapshot(sha, gone, root) == {"lines": None, "defs": {}}, gone
+    with pytest.raises(LookupError):
+        pcr.snapshot("0" * 40, "pkg/a.py", root)
+
+
+def test_7205_a_citation_to_a_directory_is_reported_as_absent(tiny_repo):
+    root, sha = tiny_repo
+    text = f"| Code revision | `{sha}` |\n[pkg:L1-L1] [pkg/:L1-L1] [pkg/a.py:L1-L3]\n"
+    record = pcr.build(text, root)
+    assert pcr.bad_citations(text, record) == [
+        f"[pkg/:L1-L1] at {sha[:9]}: file absent",
+        f"[pkg:L1-L1] at {sha[:9]}: file absent",
+    ]
+
+
+def _not_text():
+    np = pytest.importorskip("numpy")
+    import datetime
+
+    return [
+        None, True, False, np.bool_(True), math.nan, 1, np.int64(1), np.timedelta64(5),
+        np.datetime64("2026-12-24"), datetime.timedelta(days=1), datetime.date(2026, 12, 24),
+        1 + 0j, b"pkg/a.py", np.ma.masked, ["pkg/a.py"],
+    ]
+
+
+def test_7205_snapshot_refuses_a_revision_or_path_that_is_not_text(tiny_repo):
+    root, sha = tiny_repo
+    for bad in _not_text():
+        with pytest.raises(TypeError):
+            pcr.snapshot(bad, "pkg/a.py", root)
+        with pytest.raises(TypeError):
+            pcr.snapshot(sha, bad, root)
+
+
+@pytest.mark.parametrize(
+    "rev", ["", "HEAD", "main", "ABCDEF1", "abcdef", "a" * 41, "abc def1", f"{'a' * 7}\n"]
+)
+def test_7205_snapshot_refuses_a_malformed_revision(tiny_repo, rev):
+    root, _sha = tiny_repo
+    with pytest.raises(ValueError, match="revision"):
+        pcr.snapshot(rev, "pkg/a.py", root)
+
+
+@pytest.mark.parametrize("path", ["", "a b.py", "pkg/a.py\n", "pkg\\a.py", "pkg/a.py:L1", "~/x"])
+def test_7205_snapshot_refuses_a_malformed_path(tiny_repo, path):
+    root, sha = tiny_repo
+    with pytest.raises(ValueError, match="path"):
+        pcr.snapshot(sha, path, root)
+
+
+# Point 2: seven getters.py citations in S05 and S12-S17 were written at the
+# revision that added the code (31ec08556, 89cff93dd) with no marker, so at the
+# pin they pointed at other getters; the range check alone passed them. Each
+# range and each ``getters.py:N`` site label must hold its ``def`` at the
+# revision it is read at, from the record (runs in CI).
+
+_GETTERS = "src/digitalmodel/riser_database/getters.py"
+_GETTERS_LABEL = re.compile(
+    r"^\| (S\d\d) `getters\.py:(\d+)`(?: \(main ([0-9a-f]{7,40})\))? \|"
+)
+#: Row -> ``{(start, end): (rule, def)}`` for its getters.py ranges, and the
+#: ``def`` its site label must fall inside (``None``: a module constant, checked
+#: through git below).
+_GETTERS_ROWS = {
+    "S05": ({(124, 163): ("head", "get_riser_dff")}, None),
+    "S12": ({(165, 171): ("in", "get_riser_dff")}, "get_riser_dff"),
+    "S13": ({(197, 199): ("in", "get_riser_scf")}, "get_riser_scf"),
+    "S14": ({(222, 224): ("in", "get_tension_weight_factor")}, "get_tension_weight_factor"),
+    "S15": ({(248, 250): ("in", "get_buoyancy_tension_factor")}, "get_buoyancy_tension_factor"),
+    "S16": ({(272, 275): ("in", "get_von_mises_design_factor")}, "get_von_mises_design_factor"),
+    "S17": ({(307, 309): ("in", "get_flexjoint_angle_limit")}, "get_flexjoint_angle_limit"),
+}
+#: Code each row's label line and ranges must hold at their revision (full clones).
+_GETTERS_ANCHORS = {
+    "S05": "RISER_DFF_DEFAULT: Final[float] = 10.0",
+    "S12": "if override is not None:",
+    "S13": '_v.positive("scf override"',
+    "S14": '_v.positive("f_wt override"',
+    "S15": '_v.in_range("f_bt override"',
+    "S16": "value = _v.in_range(",
+    "S17": '_v.in_range("angle override"',
+}
+
+
+def _getters_rows(text: str, pin: str) -> list[tuple[str, int, int, str, str, str | None]]:
+    """``(row, start, end, revision, rule, def)`` per getters.py range and label."""
+    found = []
+    for row, (ranges, label_def) in _GETTERS_ROWS.items():
+        lines = [ln for ln in text.splitlines() if ln.startswith(f"| {row} ")]
+        assert len(lines) == 1, f"{row}: {len(lines)} pack rows"
+        cites = [c for c in cited_ranges(lines[0], pin) if c[0] == _GETTERS]
+        assert sorted((a, b) for _p, a, b, _r in cites) == sorted(ranges), (
+            f"{row}: cited getters.py ranges differ from _GETTERS_ROWS"
+        )
+        found += [(row, a, b, rev, *ranges[(a, b)]) for _p, a, b, rev in cites]
+        label = _GETTERS_LABEL.match(lines[0])
+        assert label, f"{row}: no `getters.py:N` site label"
+        n = int(label.group(2))
+        found.append((f"{row} label", n, n, label.group(3) or pin, "in", label_def))
+    return found
+
+
+def getters_mismatches(text: str, record: Mapping) -> list[str]:
+    """S05/S12-S17 getters.py ranges and labels whose ``def`` rule fails at their revision."""
+    wrong = []
+    for row, start, end, rev, rule, name in _getters_rows(text, pcr.pack_pin(text)):
+        entry = record.get(rev, {}).get("files", {}).get(_GETTERS)
+        if entry is None:
+            wrong.append(f"{row} [L{start}-L{end}] at {rev[:9]}: not in the record; rebuild it")
+        elif name is not None and (why := def_span_mismatch(entry["defs"], start, end, rule, name)):
+            wrong.append(f"{row} [L{start}-L{end}] at {rev[:9]}: {why}")
+    return wrong
+
+
+def test_7205_getters_rows_hold_their_def_at_their_revision_from_the_record():
+    assert getters_mismatches(PACK.read_text(encoding="utf-8"), _record()) == []
+
+
+def test_7205_an_unmarked_getters_range_fails_at_the_pin():
+    """Drop S13's marker: L197-L199 at the pin is the f_bt signature, not get_riser_scf."""
+    text = PACK.read_text(encoding="utf-8")
+    marked = f"[{_GETTERS}:L197-L199] (main 89cff93dd)"
+    assert text.count(marked) == 1
+    mutant = text.replace(marked, f"[{_GETTERS}:L197-L199]")
+    assert getters_mismatches(mutant, _record()) == [
+        "S13 [L197-L199] at 1dba289c5: L197-L199 is not inside def get_riser_scf L144-L169"
+    ]
+
+
+def test_7205_getters_rows_hold_their_code_at_their_revision():
+    text = PACK.read_text(encoding="utf-8")
+    pin = pcr.pack_pin(text)
+    wrong = []
+    for row, start, end, rev, _rule, _name in _getters_rows(text, pin):
+        anchor = _GETTERS_ANCHORS[row.split()[0]]
+        if row.startswith("S05") and not row.endswith("label"):
+            anchor = "def get_riser_dff("
+        source = _git_lines(rev, _GETTERS)
+        if source is None or not 1 <= start <= end <= len(source):
+            wrong.append(f"{row} [L{start}-L{end}] at {rev[:9]}: out of the file")
+        elif anchor not in "\n".join(source[start - 1 : end]):
+            wrong.append(f"{row} [L{start}-L{end}] at {rev[:9]} lacks {anchor!r}")
     assert wrong == []

@@ -94,7 +94,7 @@ Successfully implemented a complete structural analysis module from scratch foll
 4. **capacity.py** - Capacity Verification
    - `MemberCapacityChecker`:
      - Tension capacity (gross + net section)
-     - Combined axial compression + biaxial bending (tension not evaluated, #6926)
+     - Combined axial compression + biaxial bending (tension, N < 0, is refused, #6926)
      - Simplified linear interaction screen (not the EC3 6.3.3 factors)
      - Partial safety factors
 
@@ -263,7 +263,7 @@ NRd = min(Npl,Rd, Nu,Rd)
 ```
 
 Where:
-- ηN = N / (χ * A * fy / γM1) for N > 0; ηN = 0 for N ≤ 0, so tension is not evaluated (#6926)
+- ηN = N / (χ * A * fy / γM1) for N ≥ 0 (N = 0 is pure bending); N < 0 (tension) raises ValueError (#6926)
 - ηMy = My / (Wpl,y * fy / γM1)
 - ηMz = Mz / (Wpl,z * fy / γM1)
 

@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "#6564: the combined check result is labelled a simplified screen, not EN 1993-1-1 6.3.1.2 and 6.3.3, and it refuses NaN, infinite and non-positive section and buckling inputs; tension (N ≤ 0) is stated as not evaluated, follow-up #6926; no computed value changes.",
+    "change": "#6564: the combined check result is labelled a simplified screen, not EN 1993-1-1 6.3.1.2 and 6.3.3, and it refuses NaN, infinite and non-positive section and buckling inputs. Behaviour change since revision A (#6927, closes #6926): tension (N < 0) is refused with ValueError, where it used to drop the axial term and could pass; N = 0 is pure bending. No computed value changes for N ≥ 0.",
     "date": "2026-12-24",
     "revision": "B"
   }

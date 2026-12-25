@@ -108,37 +108,50 @@ def test_screen_accepts_numpy_scalars():
     assert r.utilization == pytest.approx(0.7981220657, rel=1e-9)
 
 
-def test_screen_keeps_tension_and_zero_axial_out_of_util_n():
-    # The screen covers compression only: N <= 0 leaves util_N = 0.
-    for n in (0.0, -5.0e5):
+def test_screen_zero_axial_is_pure_bending():
+    # N = 0 (and -0.0) leaves util_N = 0: 1e8/(5e5*355) = 0.563380.
+    for n in (0.0, -0.0, 0):
         r = _h5(N=n)
         assert r.details["util_N"] == 0
         assert r.utilization == pytest.approx(0.5633802817, rel=1e-9)
+        assert r.passes is True
 
 
-# PR #6688 review round 3: tension is not evaluated by the screen. Values are
-# pinned (no behaviour change here) and the docs must say so and name #6926.
+# PR #6688 review s2: main (#6927, closes #6926) refuses tension. The screen
+# must not return a value for N < 0, and the docs must say it is refused.
 REPO = __import__("pathlib").Path(__file__).resolve().parents[3]
 
 
-@pytest.mark.parametrize("n, m_y, util, passes", [
-    (-1.0e9, 0.0, 0.0, True),              # 1e9 / 2.13e6 = 469 x N_Rk, unchecked
-    (-2.0e6, -1.0e8, 0.5633802817, True),  # moment term only
-    (2.0e6, -1.0e8, 1.5023, False),        # 2e6/2.13e6 + 1e8/1.775e8 = 0.9390 + 0.5634
-])
-def test_tension_is_not_evaluated_values_pinned(n, m_y, util, passes):
-    r = _h5(N=n, M_y=m_y)
-    assert r.utilization == pytest.approx(util, abs=1e-4)
-    assert r.passes is passes
-
-
-def test_tension_not_evaluated_is_stated_with_follow_up():
+def _tension_values():
     np = pytest.importorskip("numpy")
-    r = _h5(N=np.int32(-2_000_000))
-    assert r.details["util_N"] == 0
-    doc = MemberCapacityChecker.check_combined_loading.__doc__
-    readme = (REPO / "src/digitalmodel/structural/structural_analysis/README.md").read_text()
-    report = (REPO / "docs/reports/modules/structural_analysis_buckling/index.html").read_text()
-    for text in (doc, readme, report):
-        assert "#6926" in text
-        assert "not evaluated" in text
+    return [-1.0e9, -2.0e6, -5.0e5, -5e-324, np.int32(-2_000_000),
+            np.float32(-1.0), __import__("decimal").Decimal("-1")]
+
+
+@pytest.mark.parametrize("idx", range(7))
+def test_tension_is_refused(idx):
+    n = _tension_values()[idx]
+    with pytest.raises(ValueError, match="check_tension_member"):
+        _h5(N=n)
+
+
+def test_compression_value_pinned():
+    # 2e6/2.13e6 + 1e8/1.775e8 = 0.938967 + 0.563380 = 1.502347, fail.
+    r = _h5(N=2.0e6)
+    assert r.utilization == pytest.approx(1.502347418, rel=1e-9)
+    assert r.passes is False
+
+
+def test_tension_refusal_is_stated_in_docs():
+    doc = " ".join(MemberCapacityChecker.check_combined_loading.__doc__.split())
+    readme = (REPO / "src/digitalmodel/structural/structural_analysis/README.md").read_text(encoding="utf-8")
+    impl = (REPO / "docs/domains/structural/STRUCTURAL_ANALYSIS_IMPLEMENTATION.md").read_text(encoding="utf-8")
+    report = (REPO / "docs/reports/modules/structural_analysis_buckling/index.html").read_text(encoding="utf-8")
+    assert "Tension (N < 0) is refused" in doc
+    assert "N = 0 is pure bending" in doc
+    assert "tension (N < 0) is refused" in readme
+    assert "N < 0 (tension) raises ValueError" in impl
+    assert "N &lt; 0 raises" in report or "N < 0 raises" in report
+    for text in (doc, readme, impl, report):
+        assert "drops the axial term" not in text
+        assert "utilization 0 and PASS" not in text

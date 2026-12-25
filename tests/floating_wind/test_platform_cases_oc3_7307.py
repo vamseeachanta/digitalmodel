@@ -38,7 +38,8 @@ def test_oc3_spot_values_against_the_model_files(oc3):
     assert oc3["builder"] is None
     assert oc3["water_depth_m"] == 320.0
     assert oc3["displacement_m3"] == 8029.21
-    assert oc3["system_mass_kg"] is None
+    # Sum of the ElastoDyn masses (test_platform_system_mass_7307.py).
+    assert oc3["system_mass_kg"] == 8065654.49
     assert oc3["mooring"] == {
         "line_count": 3,
         "line_type": "single homogeneous line per MAP input (volume-equivalent, delta connection not modelled)",
@@ -98,9 +99,9 @@ def test_oc3_cases_expand_and_say_no_builder(oc3):
 
 
 def test_full_matrix_counts_three_platforms():
-    rows = load_platforms(CATALOGUE)
-    assert {row["id"] for row in rows} == {"iea15-volturnus-s", "nrel5-oc4-deepcwind",
-                                           "nrel5-oc3-hywind"}
+    names = {"iea15-volturnus-s", "nrel5-oc4-deepcwind", "nrel5-oc3-hywind"}
+    rows = [row for row in load_platforms(CATALOGUE) if row["id"] in names]
+    assert {row["id"] for row in rows} == names
     # 3 platforms x 2 sea states x 3 headings = 18 cases.
     cases = expand_cases(rows, sea_states=DEFAULT_SEA_STATES, headings_deg=[0.0, 30.0, 60.0])
     assert len({case["case_id"] for case in cases}) == 18

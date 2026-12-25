@@ -33,7 +33,7 @@ Comprehensive structural analysis for offshore and marine structures including s
 
 ### Capacity Verification
 - **Tension capacity** - Gross section and net section checks
-- **Combined loading** - Axial compression + biaxial bending; tension is not evaluated (N ≤ 0 drops the axial term, #6926)
+- **Combined loading** - Axial compression + biaxial bending; tension (N < 0) is refused with `ValueError` (#6926), N = 0 is pure bending; use `check_tension_member` for tension, with the tension as a positive force
 - **Interaction** - simplified linear screen, not the EC3 6.3.3 interaction factors
 - **Safety factors** - Code-compliant partial factors
 
