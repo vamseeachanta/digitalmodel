@@ -1,6 +1,6 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Floater marine-systems screen: line hydraulics and ballast duty (#7720).
+"""Floater marine-systems screen: line hydraulics, ballast duty, list and trim (#7720).
 
 MCP-ready functions over plain JSON numbers, SI units (flow in m3/h at the
 interface, m3/s inside). They wrap the existing engines and add no new
