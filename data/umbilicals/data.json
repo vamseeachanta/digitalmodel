@@ -224,7 +224,25 @@
           "line_type_id": "a02-umbilical",
           "length_m": 12
         }
-      ]
+      ],
+      "arch_buoy": {
+        "buoy": "Arch",
+        "buoy_type": "lumped",
+        "connection": "free",
+        "mass_kg": 99000.0,
+        "volume_m3": 147.0,
+        "initial_position_m": [
+          124.215170976777,
+          14.6379894063767,
+          -54.7566205818138
+        ],
+        "line_end": "End B",
+        "position_on_buoy_m": [
+          0.0,
+          0.0,
+          0.127
+        ]
+      }
     },
     {
       "id": "a02-umb-lower",
@@ -249,7 +267,25 @@
           "line_type_id": "a02-umbilical",
           "length_m": 5
         }
-      ]
+      ],
+      "arch_buoy": {
+        "buoy": "Arch",
+        "buoy_type": "lumped",
+        "connection": "free",
+        "mass_kg": 99000.0,
+        "volume_m3": 147.0,
+        "initial_position_m": [
+          124.215170976777,
+          14.6379894063767,
+          -54.7566205818138
+        ],
+        "line_end": "End A",
+        "position_on_buoy_m": [
+          0.0,
+          0.0,
+          0.177999999999997
+        ]
+      }
     },
     {
       "id": "a02-pliant-s-umb-upper",
@@ -274,7 +310,25 @@
           "line_type_id": "a02-umbilical",
           "length_m": 12
         }
-      ]
+      ],
+      "arch_buoy": {
+        "buoy": "Arch",
+        "buoy_type": "lumped",
+        "connection": "free",
+        "mass_kg": 99000.0,
+        "volume_m3": 147.0,
+        "initial_position_m": [
+          124.215170976777,
+          14.6379894063767,
+          -54.7566205818138
+        ],
+        "line_end": "End B",
+        "position_on_buoy_m": [
+          0.0,
+          0.0,
+          0.127
+        ]
+      }
     },
     {
       "id": "a02-pliant-s-umb-lower",
@@ -308,6 +362,24 @@
         "arclength_from": "End B",
         "unstretched_length_m": 2.2,
         "axial_stiffness_n": 545000000.0
+      },
+      "arch_buoy": {
+        "buoy": "Arch",
+        "buoy_type": "lumped",
+        "connection": "free",
+        "mass_kg": 99000.0,
+        "volume_m3": 147.0,
+        "initial_position_m": [
+          124.215170976777,
+          14.6379894063767,
+          -54.7566205818138
+        ],
+        "line_end": "End A",
+        "position_on_buoy_m": [
+          0.0,
+          0.0,
+          0.127
+        ]
       }
     }
   ]

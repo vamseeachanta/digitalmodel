@@ -29,6 +29,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from digitalmodel.drilling_riser.riser_response import RiserResponse, solve_static_response
+from digitalmodel.drilling_riser.riser_response_base_spring import solve_static_response_base_spring
 from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.riser.ttr_tensioner import NOT_ESTABLISHED as _TENSIONER_GAPS
 from digitalmodel.subsea.riser.ttr_tensioner import tensioner_stiffness_n_per_m, tensioner_tension_n
@@ -44,6 +45,13 @@ NOT_ESTABLISHED = (
     "Keel-joint contact is not established.",
     "VIV and fatigue are not established.",
 )
+
+#: Gaps when the stress joint at the wellhead is a rotational spring (#7292).
+BASE_SPRING_NOT_ESTABLISHED = (
+    NOT_ESTABLISHED[0],
+    "The stress-joint taper is not modelled: the wellhead end is a rotational spring of "
+    "caller-supplied stiffness under one uniform EI; stress-joint section stresses are not reported.",
+) + NOT_ESTABLISHED[2:]
 
 
 @dataclass(frozen=True)
@@ -61,6 +69,10 @@ class TTRScreenResult:
     response: RiserResponse
     geometric_stroke_m: float
     stroke_capacity_m: float
+    #: Rotational stiffness of the wellhead end [N.m/rad]: 0 pinned, inf clamped (#7292).
+    base_rotational_stiffness_nm_per_rad: float = 0.0
+    #: Moment at the wellhead end, ``k_theta * angle_lower`` [N.m]; 0 when pinned.
+    base_moment_nm: float = 0.0
     not_established: tuple[str, ...] = NOT_ESTABLISHED
 
     @property
@@ -123,8 +135,15 @@ def screen_ttr(
     top_tension_n: float | None = None,
     tension_factor: float | None = None,
     n_nodes: int = 201,
+    base_rotational_stiffness_nm_per_rad: float | None = None,
 ) -> TTRScreenResult:
-    """Screen one TTR; give exactly one of ``top_tension_n`` or ``tension_factor``."""
+    """Screen one TTR; give exactly one of ``top_tension_n`` or ``tension_factor``.
+
+    ``base_rotational_stiffness_nm_per_rad`` (N.m/rad, caller input, no default
+    value held here) makes the wellhead end a rotational spring for a stress
+    joint: ``EI y''(0) = k_theta y'(0)``; ``math.inf`` clamps it. ``None`` keeps
+    the pinned end (#7292).
+    """
     if (top_tension_n is None) == (tension_factor is None):
         raise ValueError("give exactly one of top_tension_n or tension_factor")
     if length_m <= 0 or stroke_capacity_m <= 0:
@@ -143,10 +162,22 @@ def screen_ttr(
         raise ValueError(f"base effective tension {t_base:.1f} N is not positive")
     bore_d = outer_diameter_m - 2.0 * wall_thickness_m
     ei = youngs_modulus_pa * math.pi / 64.0 * (outer_diameter_m**4 - bore_d**4)
-    response = solve_static_response(
-        length_m=length_m, top_offset_m=top_offset_m, tension_n=t_top, ei_nm2=ei,
-        current_load_n_per_m=current_load_n_per_m, n_nodes=n_nodes,
-        bottom_tension_n=t_base)
+    k_theta = 0.0
+    base_moment = 0.0
+    gaps = NOT_ESTABLISHED
+    if base_rotational_stiffness_nm_per_rad is None:
+        response = solve_static_response(
+            length_m=length_m, top_offset_m=top_offset_m, tension_n=t_top, ei_nm2=ei,
+            current_load_n_per_m=current_load_n_per_m, n_nodes=n_nodes,
+            bottom_tension_n=t_base)
+    else:
+        k_theta = float(base_rotational_stiffness_nm_per_rad)
+        response, base_moment = solve_static_response_base_spring(
+            length_m=length_m, top_offset_m=top_offset_m, tension_n=t_top,
+            bottom_tension_n=t_base, ei_nm2=ei,
+            line_load_n_per_m=current_load_n_per_m,
+            base_rotational_stiffness_nm_per_rad=k_theta, n_nodes=n_nodes)
+        gaps = BASE_SPRING_NOT_ESTABLISHED
     x = float(top_offset_m)
     return TTRScreenResult(
         submerged_weight_n_per_m=w_s,
@@ -160,6 +191,9 @@ def screen_ttr(
         response=response,
         geometric_stroke_m=x * x / (math.hypot(length_m, x) + length_m),
         stroke_capacity_m=float(stroke_capacity_m),
+        base_rotational_stiffness_nm_per_rad=k_theta,
+        base_moment_nm=base_moment,
+        not_established=gaps,
     )
 
 

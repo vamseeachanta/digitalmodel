@@ -7,7 +7,7 @@ from pathlib import Path
 
 from assetutilities.common.data import SaveData
 
-from digitalmodel.ansys.runner import license_failure_excerpt
+from digitalmodel.ansys.runner import aqwa_license_failure_excerpt
 
 
 save_data = SaveData()
@@ -77,7 +77,8 @@ class AqwaUtilities:
 
         ``failure_kind`` is ``"license"`` when stdout, stderr or a .MES file
         written by this run holds a licence denial (the ANSYS runner's shared
-        class, #7050), checked ahead of the exit code; ``"solver_error"`` for
+        class, #7050, without AQWA ``I?`` information lines such as the
+        serial fall-back), checked ahead of the exit code; ``"solver_error"`` for
         any other non-zero exit or a MES status other than PASS; else None.
         ``license_failure`` holds the matched excerpt, or None.
         """
@@ -128,7 +129,7 @@ class AqwaUtilities:
         license_failure = None
         for where, text in (("stdout", result.stdout), ("stderr", result.stderr),
                             ("MES", "" if status == "STALE" else content)):
-            excerpt = license_failure_excerpt(text or "")
+            excerpt = aqwa_license_failure_excerpt(text or "")
             if excerpt is not None:
                 license_failure = f"AQWA {where} reported a licence failure: {excerpt!r}"
                 break
