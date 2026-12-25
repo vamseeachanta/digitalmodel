@@ -203,7 +203,10 @@ class Atlas:
         interval the query falls into, taken over the worst continuous axis.
         Tighter than the global max_rel_error in smooth regions, wider near a
         feature. Falls back to the global error if no local map is present (an
-        older atlas) or on any miss — so it is always at least as honest."""
+        older atlas) or on a miss (an axis, interval or derived input absent
+        from the point) — so it is always at least as honest. Any other error
+        while deriving an axis value is raised, never answered with the global
+        error (#2746 item 13)."""
         slice_map = (self.validation.get("local_error_map") or {})
         fallback = self._fallback_error()
         if not slice_map:
@@ -222,7 +225,7 @@ class Atlas:
             elif ax.derived is not None:
                 try:
                     val = ax.derived_value(point)
-                except Exception:
+                except KeyError:  # derived input absent, as predict() reports
                     return max([*errs, fallback])
             else:
                 return max([*errs, fallback])

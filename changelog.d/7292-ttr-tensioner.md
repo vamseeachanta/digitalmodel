@@ -1,0 +1,1 @@
+- `subsea.riser.ttr_tensioner` gives hydropneumatic TTR tensioner tension and stiffness against stroke from the polytropic gas law, with the tension band over a stroke range (part of #7292).

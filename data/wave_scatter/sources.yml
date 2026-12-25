@@ -1,0 +1,94 @@
+# Row citation contract: schema.json#/$defs/citation defines every required field.
+# Counts are computed, not transcribed: `python -m digitalmodel.data_systems.wave_scatter`
+# rebuilds data.json from the hourly file held in the repository,
+# src/digitalmodel/wind_energy/data/ndbc_44008_2023_hourly.csv.gz (processing in
+# that folder's SOURCES.md: missing-value codes removed, wave values from the :10
+# record of each hour). tests/data_systems/test_wave_scatter_7313.py rebuilds the
+# row and checks it equals data.json.
+# Station position and depth: SOURCES.md of the same folder (40.50 N 69.25 W, 73 m).
+# Tp is NDBC DPD, dominant wave period: https://www.ndbc.noaa.gov/faq/measdes.shtml
+# Bin widths (0.5 m Hs, 1 s Tp) are a counting choice of this catalogue.
+# Row dotwa-rottnest-island-02-2005-2010: counts from data/wave_scatter/series/
+# dotwa_rottnest_island_02_2005_2010_hourly.csv, built by scripts/data/dotwa_wave_hourly.py
+# from the six yearly DoT WA files (sha256 listed in the citation page field).
+# Row dotwa-exmouth-2006-2009: counts from data/wave_scatter/series/
+# dotwa_exmouth_2006_2009_hourly.csv, built by the same script from the four DoT WA
+# files dated 2006-10-03 to 2009-08-17 (--start 2006-10-03T16:00:00Z
+# --end 2009-08-17T03:00:00Z; sha256 listed in the citation page field).
+# Row dotwa-cape-naturaliste-02-2011-2020: counts from data/wave_scatter/series/
+# dotwa_cape_naturaliste_02_2011_2020_hourly.csv, built by the same script from the
+# eleven DoT WA files dated 2010-12-31 to 2020-12-31 (--start 2011-01-01T00:00:00Z
+# --end 2020-12-31T23:00:00Z; 32 zero-period samples skipped; sha256 listed in the
+# citation page field).
+# Not established (#7313): NDBC multi-year (long-term) scatter, wave direction
+# distributions, other buoys; NDBC was not reachable from the run that built this
+# slice.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  ndbc-44008-stdmet-2023:
+    title: "Station 44008 (Nantucket, 3 m discus buoy) historical standard meteorological data, 2023"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/44008h2023.txt.gz"
+    catalogue_number: "44008h2023"
+    revision: "Annual historical file, as fetched 17 Dec 2026"
+    date: "2026-12-17"
+    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s); hourly extract in src/digitalmodel/wind_energy/data/ndbc_44008_2023_hourly.csv.gz"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44008-stdmet-2019-2023:
+    title: "Station 44008 (Nantucket, 3 m discus buoy) historical standard meteorological data, 2019 to 2023"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44008h2019, 44008h2020, 44008h2021, 44008h2022, 44008h2023"
+    revision: "Annual historical files, as fetched 25 Dec 2026"
+    date: "2026-12-25"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); hourly extracts in data/wave_scatter/series/ndbc_44008_2019_2023_hourly.csv and ndbc_44008_2019_2023_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd)"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-42002-stdmet-2019-2023:
+    title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "42002h2019, 42002h2020, 42002h2021, 42002h2022, 42002h2023"
+    revision: "Annual historical files, as fetched 25 Dec 2026"
+    date: "2026-12-25"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); station position 25.950 N 93.780 W and water depth 3208 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=42002 as read 25 Dec 2026; hourly extracts in data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv and ndbc_42002_2019_2023_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: 666acf37401b532c55c35d3b5d732d38ab835ce4412f9916f23d042d35f174e0 2019; a359fbaa45f784c87205a15e0b6b8da5adfc207ba1dfe804951710c3405e5b17 2020; 6a4db9068828b3cb72a87aefc95558347c611196274e0992451f2f7e1a387fbd 2021; 45ef7f0395a362c09ed215466ba4e933f98bd03d00a028ffbe512887e3e31ff0 2022; 1b9906c76b1da6cb6abccf521db4e6e59d035cf341f86f2b3351507c9db54f0b 2023"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  dotwa-rottnest-island-02-2005-2010:
+    title: "Wave buoys measurements at Rottnest Island 02, delayed-mode wave parameters, yearly files 2005 to 2010"
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/WAVE-BUOYS/DELAYED/WAVE-PARAMETERS/ROTTNEST-ISLAND-02/"
+    catalogue_number: "DOT-WA_20041231_ROTTNEST-ISLAND-02_DM_WAVE-PARAMETERS_END-20051231.nc to DOT-WA_20091231_ROTTNEST-ISLAND-02_DM_WAVE-PARAMETERS_END-20101231.nc"
+    revision: "Delayed-mode (DM) files as fetched 25 Dec 2026"
+    date: "2026-12-25"
+    page: "variables WSSH (spectral significant wave height, m), WPPE (peak spectral period, s), WAVE_quality_control (flag 1 = good); global attributes geospatial_lat_min -32.094154, geospatial_lon_min 115.407789, water_depth 48.0; hourly extract in data/wave_scatter/series/dotwa_rottnest_island_02_2005_2010_hourly.csv; file sha256 (with the file start date): b22aa4a6e6610c5d06641cdd477864ae8566561164cd2a457ab8a5fd6997ae86 20041231; c5f4e8d2b26f226408a0494d03825034a2f90ff5a0d3eea81e4de1bf15ab309f 20051231; d8defacd4679a899c41f4703b00ec7ef75e54130d4c1b19e21eae1d41e5f3ce6 20061231; 36dc20341a67a02764ab91d7b22efafb13ebc1025d89e9b3db537da07df66e7b 20071231; 9a450cc595080d6402c727f55bd2acefc246457d9750f5123c0ce71e54e996d8 20081231; d820b86cc2a7f4abdff834825b628fdf2868286060ed752f80899cf26e57122e 20091231"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+  dotwa-exmouth-2006-2009:
+    title: "Wave buoys measurements at Exmouth, delayed-mode wave parameters, files 2006-10-03 to 2009-08-17"
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/WAVE-BUOYS/DELAYED/WAVE-PARAMETERS/EXMOUTH/"
+    catalogue_number: "DOT-WA_20061003_EXMOUTH_DM_WAVE-PARAMETERS_END-20061231.nc to DOT-WA_20081231_EXMOUTH_DM_WAVE-PARAMETERS_END-20090817.nc"
+    revision: "Delayed-mode (DM) files as fetched 25 Dec 2026"
+    date: "2026-12-25"
+    page: "variables WSSH (spectral significant wave height, m), WPPE (peak spectral period, s), WAVE_quality_control (flag 1 = good; every sample of the four files carries flag 1); global attributes site_name Exmouth, instrument Datawell Directional Waverider MK III, geospatial_lat_min -21.699431, geospatial_lon_min 114.098621, water_depth 54.0; hourly extract in data/wave_scatter/series/dotwa_exmouth_2006_2009_hourly.csv; file sha256 (with the file start date): 96aabb07fc225f655fbade4e5850abc3bb8d2f843936a4e0b9469e6351cc5dfa 20061003; 2af6aecdf55ce88bf7b681029ac6e4a6f0e1e5d37d2dbcab69255845cc95c2be 20061231; 4fdded7ce25beb58af243485c6db6fa2fb9296daa13af099ec1056090315c819 20080103; 87f71b29dc6b1b716ac19b7a8a608ee07ba308409f9e2dac99898578399013aa 20081231"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+  dotwa-cape-naturaliste-02-2011-2020:
+    title: "Wave buoys measurements at Cape Naturaliste 02, delayed-mode wave parameters, files 2010-12-31 to 2020-12-31"
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/WAVE-BUOYS/DELAYED/WAVE-PARAMETERS/CAPE-NATURALISTE-02/"
+    catalogue_number: "DOT-WA_20101231_CAPE-NATURALISTE-02_DM_WAVE-PARAMETERS_END-20111231.nc to DOT-WA_20201231_CAPE-NATURALISTE-02_DM_WAVE-PARAMETERS_END-20211231.nc"
+    revision: "Delayed-mode (DM) files as fetched 25 Dec 2026"
+    date: "2026-12-25"
+    page: "variables WSSH (spectral significant wave height, m), WPPE (peak spectral period, s), WAVE_quality_control (flag 1 = good; every sample of the eleven files carries flag 1); global attributes site_name Cape Naturaliste 02, instrument Datawell Directional Waverider MK III, geospatial_lat_min -33.534709, geospatial_lon_min 114.764455, water_depth 50.0; time_coverage_end 2017-12-22T18:54:00Z of the 20161231 file and time_coverage_start 2018-01-25T05:24:00Z of the 20180125 file; hourly extract in data/wave_scatter/series/dotwa_cape_naturaliste_02_2011_2020_hourly.csv; file sha256 (with the file start date): f6ebb94061275f11c709d42598121ac02c044a00d6cf32808e02c4fd4bdf9303 20101231; a65dc5433ade95534e137ec1e2c1cfbe0003db09da15e5b2239fdcf0bb2c593f 20111231; 2a52cffa07e29b1eaa51bff47dd0bce74b7418e779cc9a0a668dc09fad128638 20130101; d86eca68fc6025e428edd114a13ace8cfba34e33793eba5a33f1d813a482d869 20131231; 8f89ba489aaac59e0f84f3dc6520fa91b5166ce13797d66a3c796c76ee278c7d 20141231; 997185b6cf20a33c7f39567dce6236c306b8ea7bf0a0badb0da0b6c85933af76 20151231; 55debfd918b95fa9c2c298bd1f1e2b01ee5849cfa41788ec93db44e42da263d6 20161231; 86c01feacf1bad5697cc63269681f816d254bcaa71a090caf95a62935ed450ff 20180125; 463f15e50fea67b81225c75705a0d8efca9a4bdb1cef8b048b3856afa50132ce 20181231; 20d2c014b7a50c54b873008462becf85052efc7b9ed151436b3d88a61dca4faa 20191231; f796fcc1d841a9ded12658bb4e7da18f243d04d4a99474a2c7916eb3dc6c317e 20201231"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."

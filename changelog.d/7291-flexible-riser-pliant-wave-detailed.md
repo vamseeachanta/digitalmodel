@@ -1,0 +1,1 @@
+- Flexible riser catalogue holds the A01 detailed pliant-wave pair: the upper and lower lines on the 6D spar buoy clamp, with the clamp's mass, inertia and cylinder and the tether line from the seabed anchor (part of #7291).
