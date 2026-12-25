@@ -442,3 +442,33 @@ def test_cell_accepts_a_finite_specific_gravity_just_above_overflow(rw):
     assert math.isfinite(row["specific_gravity"])
     assert row["specific_gravity"] == pytest.approx(exact, rel=1e-12)
     assert row["sinks"] is True
+
+
+# The six inputs of review r6 point 1: a held term at another value, or a key
+# the table does not hold. ``cell`` used to accept them, and its F109 column
+# then ignored the extra terms.
+HELD_CASES = [
+    {"steel_density_kg_m3": 9000.0},
+    {"marine_growth_m": 0.1, "marine_growth_density_kg_m3": 1300.0},
+    {"corrosion_allowance_m": 0.003},
+    {"added_mass_kg_m": 50.0},
+    {"absorption_mass_fraction": 0.03},
+    {"field_joint_fraction": 0.05, "field_joint_m": 0.05, "field_joint_density_kg_m3": 1000.0},
+    {"water_density": 1050.0},
+    {"steel_density_kg_m3": np.int32(9000)},
+    {"steel_density_kg_m3": np.float64("nan")},
+    {"marine_growth_m": None},
+]
+
+
+@pytest.mark.parametrize("extra", HELD_CASES)
+def test_cell_and_lookup_refuse_a_held_input_off_its_value_or_an_unknown_key(small, extra):
+    with pytest.raises(ValueError):
+        swl.cell(**dict(POINT, **extra))
+    with pytest.raises(ValueError):
+        swl.lookup_weight(small, **dict(POINT, **extra))
+
+
+def test_cell_accepts_held_inputs_at_their_held_values():
+    held = dict(swl.FIXED, steel_density_kg_m3=np.int32(7850), marine_growth_m=np.array(0.0))
+    assert swl.cell(**dict(POINT, **held)) == swl.cell(**POINT)

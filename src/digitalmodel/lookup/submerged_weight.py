@@ -202,9 +202,16 @@ def cell(
     thicknesses and contents density; a buoyancy of at least
     ``sys.float_info.min``; a finite specific gravity (at OD 0.508 m, wall
     0.02 m, bare and empty,
-    water density of about 6.6e-306 kg/m3 or more). Anything else raises
-    ``ValueError``.
+    water density of about 6.6e-306 kg/m3 or more). Keyword arguments may
+    name only a key of :data:`FIXED`, and only at its held value (steel
+    density 7850, every other term zero), because the F109 column covers the
+    four layers only. Anything else raises ``ValueError``.
     """
+    # The table covers the four layers only, and the F109 column sees only
+    # those layers, so a held input may be given only at its held value.
+    unknown = sorted(set(fixed) - set(FIXED))
+    if unknown:
+        raise ValueError(f"cell does not take {unknown}; held inputs are {sorted(FIXED)}")
     kw = dict(FIXED)
     kw.update(fixed)
     # The raw values go to ``e305.Pipe``, whose own check refuses booleans,
@@ -221,6 +228,10 @@ def cell(
         water_density_kg_m3=_unwrap(water_density_kg_m3),
         **{k: _unwrap(v) for k, v in kw.items()},
     )
+    # Checked after ``Pipe`` so that its own type checks run first.
+    for k, held in FIXED.items():
+        if getattr(pipe, k) != held:
+            raise ValueError(f"{k} is held at {held} in this table; got {getattr(pipe, k)!r}")
     validate.in_range("steel_od_m", pipe.steel_od_m, MIN_STEEL_OD_M, sys.float_info.max)
     res = e305.weight_build_up(pipe, g=G)
     if res.buoyancy_n_m < sys.float_info.min:
