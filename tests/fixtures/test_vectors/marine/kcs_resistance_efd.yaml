@@ -228,8 +228,9 @@ reference_rows:
         source: T2015_case_2_1
         note: >-
           Normalization uses the static wetted area including the rudder.
-          This is an inherited transcription; the workbook has not been
-          independently reopened for the step 1 gate.
+          This is an inherited transcription from the instructions page; the
+          reopened vary_Fr_2-1.xls holds no wetted area, so its readback
+          does not cover this value.
       rho:
         value: 999.5
         units: kg/m^3
