@@ -101,6 +101,8 @@
     }
   ],
   "f1_boolean_life": "ValidationError: Value error, design_life_years must be an integer, not a boolean",
+  "f6_boolean_count": "ValidationError: Value error, turbine_count must be an integer, not a boolean",
+  "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
   "inputs": {
     "discount_sweep": [
       0.03,
@@ -109,6 +111,30 @@
       0.08,
       0.1
     ],
+    "reliability": {
+      "base_availability_loss": 0.033,
+      "failure_rate_reduction": 0.5,
+      "failure_related_opex_fraction": 0.93
+    },
+    "scale_target": {
+      "turbine_count": 10,
+      "turbine_rating_mw": 20.0
+    },
+    "scaling": {
+      "capex": {
+        "installation": {
+          "per_farm": 0.6
+        },
+        "substructure": {
+          "per_unit": 0.5
+        }
+      },
+      "opex": {
+        "per_unit": 0.4
+      },
+      "reference_farm_mw": 100.0,
+      "reference_turbine_mw": 10.0
+    },
     "synthetic": {
       "capacity_factor": 0.4,
       "capex": {
@@ -130,6 +156,46 @@
       "opex_per_kw_year": 100.0,
       "turbine_count": 10,
       "turbine_rating_mw": 10.0
+    }
+  },
+  "packaged_calibration": {
+    "reliability_100": 139.5387410391955,
+    "reliability_25": 172.60170673953087,
+    "reliability_50": 161.395821059024,
+    "scale_20mw_x25": 171.01443036783758,
+    "scale_20mw_x33": 161.92727186865835
+  },
+  "reliability": {
+    "capacity_factor": 0.4068252326783868,
+    "opex_per_kw_year": 53.49999999999999,
+    "result": {
+      "aep_mwh": 356378.9038262668,
+      "capex_per_mwh": 90.0643515417616,
+      "capex_usd": 400000000.0,
+      "decomex_discounted_usd": 7537789.657460008,
+      "decomex_per_mwh": 1.6972153438933322,
+      "energy_discounted_mwh": 4441268.861126764,
+      "lcoe_usd_per_mwh": 109.42766685535778,
+      "opex_discounted_usd": 78459899.69299373,
+      "opex_per_mwh": 17.66609996970285,
+      "totex_discounted_usd": 485997689.3504538
+    }
+  },
+  "scaling": {
+    "capex_per_kw": 3600.0,
+    "identity_lcoe": 126.9114853189748,
+    "opex_per_kw_year": 80.0,
+    "result": {
+      "aep_mwh": 700800.0,
+      "capex_per_mwh": 82.44101423701166,
+      "capex_usd": 720000000.0,
+      "decomex_discounted_usd": 15075579.314920016,
+      "decomex_per_mwh": 1.7261750679618326,
+      "energy_discounted_mwh": 8733517.00805202,
+      "lcoe_usd_per_mwh": 111.03453596177351,
+      "opex_discounted_usd": 234646428.98839247,
+      "opex_per_mwh": 26.867346656800013,
+      "totex_discounted_usd": 969722008.3033125
     }
   },
   "worked": {
