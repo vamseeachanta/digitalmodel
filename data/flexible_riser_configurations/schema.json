@@ -428,6 +428,113 @@
               }
             }
           }
+        },
+        "tether": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "link",
+            "link_type",
+            "anchor_position_m",
+            "line_arclength_m",
+            "unstretched_length_m",
+            "axial_stiffness_n",
+            "clamp"
+          ],
+          "properties": {
+            "link": {
+              "type": "string",
+              "minLength": 1
+            },
+            "link_type": {
+              "enum": [
+                "tether"
+              ]
+            },
+            "anchor_position_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "line_arclength_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "unstretched_length_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "axial_stiffness_n": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "clamp": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "clump_type",
+                "mass_kg",
+                "volume_m3",
+                "height_m",
+                "drag_area_m2",
+                "drag_coefficient",
+                "added_mass_coefficient",
+                "arclength_m"
+              ],
+              "properties": {
+                "clump_type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mass_kg": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "volume_m3": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "height_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "drag_area_m2": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "drag_coefficient": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "added_mass_coefficient": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "arclength_m": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
         }
       }
     },
