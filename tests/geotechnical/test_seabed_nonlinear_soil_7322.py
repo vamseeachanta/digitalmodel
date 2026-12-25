@@ -57,6 +57,18 @@ def test_initial_penetration_hand_value_and_half_point():
     assert p_half == pytest.approx(0.5 * pu_half, rel=1e-14)
 
 
+@pytest.mark.parametrize("z_over_d,published", [(0.001, 167.0), (0.005, 100.0), (0.02, 40.0)])
+def test_normalised_secant_stiffness_matches_paper(z_over_d, published):
+    # Randolph and Quiggin (2009) p. 5: Kmax = 200 gives 167, 100 and 40.
+    d = 0.35
+    z = z_over_d * d
+    soil = {**SOIL, "contact_diameter_m": d}
+    p = initial_penetration_resistance_kn_per_m(penetration_m=z, k_max=200.0, **soil)
+    pu = ultimate_penetration_resistance_kn_per_m(penetration_m=z, **soil)
+    assert (p / z) / (pu / d) == pytest.approx(published, abs=0.5)
+    assert (p / z) / (pu / d) == pytest.approx(200.0 / (1.0 + 200.0 * z_over_d), rel=1e-12)
+
+
 def test_curve_first_last_and_secant_stiffness():
     z = np.array([0.0, 0.0025, 0.1, 0.25], dtype=np.float32)
     out = initial_penetration_curve(penetrations_m=z, k_max=200.0, **SOIL)

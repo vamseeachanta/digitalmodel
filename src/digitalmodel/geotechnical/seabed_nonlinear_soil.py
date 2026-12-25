@@ -1,8 +1,10 @@
 """Initial-penetration backbone of the non-linear seabed soil model (#7322).
 
 The Randolph and Quiggin (2009) hysteretic model of catenary pipe-seabed
-contact, as given in the OrcaFlex help topic "Seabed nonlinear soil model
-theory" (Orcina, www.orcina.com/webhelp/OrcaFlex, retrieved 25 Dec 2026)::
+contact: "Non-linear hysteretic seabed model for catenary pipeline contact",
+OMAE2009-79259, Eqs (1), (3) and (4) on p. 4 (public copy at
+www.orcina.com/wp-content/uploads/OMAE2009-79259.pdf, retrieved 25 Dec 2026),
+restated in the OrcaFlex help topic "Seabed nonlinear soil model theory"::
 
     su(z) = su0 + rho z
     Nc    = a (z/D)^b                    for z/D >= 0.1
@@ -14,10 +16,13 @@ theory" (Orcina, www.orcina.com/webhelp/OrcaFlex, retrieved 25 Dec 2026)::
 ``D`` is the contact diameter. The static analysis uses only the initial
 penetration mode, which is what is implemented here. The uplift, suction
 decay and repenetration modes (the degradation under cyclic touchdown
-contact) and the soil extra buoyancy force are not implemented. The help
-topic gives no default for a, b or Kmax, so the caller gives them with
-their source. Agreement with the help topic is a transcription check, not
-an independent validation. Units: m, kPa, kN/m.
+contact) and the soil extra buoyancy force (Eq 15) are not implemented.
+The paper gives typical, not default, values (p. 5: (a, b) from (5, 0.2)
+to (6.5, 0.3), rounded (6, 0.25); Kmax 150 to 250 for soft clay, p. 4), so
+the caller gives a, b and Kmax with their source. The normalised secant
+stiffness (P/z)/(Pu/D) = Kmax/(1 + zeta) reproduces the paper's 167, 100
+and 40 at z/D = 0.001, 0.005 and 0.02 for Kmax = 200 (p. 5). Units: m,
+kPa, kN/m.
 """
 
 from __future__ import annotations
@@ -30,8 +35,8 @@ from digitalmodel.common import validate
 
 NOT_ESTABLISHED = "not established"
 REFERENCE = (
-    "Randolph and Quiggin (2009) non-linear seabed model, initial penetration mode, "
-    "as given in the OrcaFlex help topic 'Seabed nonlinear soil model theory'"
+    "Randolph and Quiggin (2009), OMAE2009-79259, Eqs (1), (3), (4): non-linear "
+    "seabed model, initial penetration mode"
 )
 _SHALLOW_Z_OVER_D = 0.1
 
@@ -115,7 +120,7 @@ def initial_penetration_curve(
     ``penetrations_m`` is an array of non-negative finite values
     (``validate.non_negative_values``: booleans, masked entries, complex,
     text and time values are refused). The secant stiffness at z = 0 is its
-    limit, 0, because P grows as z^1.5 near the mudline.
+    limit, 0, because P grows at least as fast as z^1.5 near the mudline.
     """
     z = _checked(validate.non_negative_values, "penetrations_m", penetrations_m)
     resistance = np.array([
