@@ -42,6 +42,11 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 14 | 2026-12-25 | Count the lateral pile p-y method catalogue (#7317) under Soil; resolve each source id in sources.yml. |
 | 15 | 2026-12-25 | Count the solver-neutral case-spec examples (#7287) under Analysis inputs; resolve the source id of each cited value in sources.yml. |
 | 16 | 2026-12-25 | Count the regional metocean catalogue (#7309) under Metocean; resolve every region and nested citation_id in sources.yml. |
+| 17 | 2026-12-25 | Count the umbilical line types and configurations (#7296); resolve each citation_id in sources.yml. |
+| 18 | 2026-12-25 | Count the subsea lift-structure catalogue (#7305); resolve each citation_id of a records row in sources.yml. Recount the regional metocean regions (8 after #7617). |
+| 19 | 2026-12-25 | Count the buoy-record wave scatter catalogue (#7313) under Metocean; resolve each citation_id of a records row in sources.yml. |
+| 20 | 2026-12-25 | Count the DNV-OS-E301 (2010) associated return-period and alignment rules (#7288) in the load-case row (12 rule rows); resolve each citation_id in sources.yml. |
+| 21 | 2026-12-25 | Count the SCR touchdown soil catalogue (#7289) under Soil; read record fields of a schema that holds one of several row kinds (oneOf). |
 
 Table 1. Register revision history.
 
@@ -60,27 +65,34 @@ Table 1. Register revision history.
 | Flex joints, stress joints and keel joints | `data/riser_joints/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Tensioners | `data/riser_tensioners/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Steel catenary risers | `data/scr_configurations/data.json` | json | 3 | records | populated | citation_id per row resolved in sources.yml | none |
+| Steel catenary risers | `data/scr_design_bases/data.json` | json | 3 | published design bases | populated | citation_id per row resolved in sources.yml | none |
 | Stack-ups and rig interface | `data/drilling_riser_stackups/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_strings/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
+| Landing strings and completion/workover strings | `data/landing_string_joints/data.json` | json | 2 | joint records | populated | citation_id per row resolved in sources.yml | none |
 | Pipelay installation | `data/pipelay_installation/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline free spans | `data/free_span/data.json` | json | 6 | safety factor records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
 | Soil | `data/spudcan_penetration/data.json` | json | 2 | records | populated | citation_id per row resolved in sources.yml | none |
-| Soil | `data/lateral_pile/data.json` | json | 19 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
+| Soil | `data/scr_touchdown_soil/data.json` | json | 4 | touchdown soil records | populated | citation_id per row resolved in sources.yml | none |
+| Soil | `data/lateral_pile/data.json` | json | 21 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
 | Analysis inputs | `data/case_spec_examples/data.json` | json | 2 | case-spec examples | populated | source_id per cited value resolved in sources.yml | none |
 | S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
 | Metocean | `data/vessels/processed/metocean_criteria.csv` | csv | 7 | rows | populated | n_citations | none |
-| Metocean | `data/environmental_load_cases/data.json` | json | 9 | load-case rule rows | populated | citation_id per row resolved in sources.yml | none |
-| Metocean | `data/regional_metocean/data.json` | json | 7 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
+| Metocean | `data/environmental_load_cases/data.json` | json | 12 | load-case rule rows | populated | citation_id per row resolved in sources.yml | none |
+| Metocean | `data/regional_metocean/data.json` | json | 8 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
+| Metocean | `data/wave_scatter/data.json` | json | 7 | buoy scatter diagrams | populated | citation_id per row resolved in sources.yml | none |
 | Standards crosswalk | `data/riser_database/standards_crosswalk.csv` | csv | 5 | rows | populated | wiki_path, code_id, registry_revision | none |
 | Vessels (drillship basis) | `data/vessels/processed/drillship_basis.json` | json | 50 | drillship dimension rows | populated | source block (repository, file, revision, SHA-256) | none |
 | Vessels | `data/vessels/processed/crane_summary.csv` | csv | 11 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/particulars.csv` | csv | 42 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/rao_datasets.csv` | csv | 26 | rows | populated | primary_url | none |
 | Floating wind platforms | `data/floating_wind_platforms/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
+| Subsea structures for lifting and installation | `data/subsea_lift_structures/data.json` | json | 3 | structure records | populated | citation_id per row resolved in sources.yml | none |
+| Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 6 | umbilical line types | populated | citation_id per row resolved in sources.yml | none |
+| Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 7 | umbilical configurations | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/vessels/raw/support__metocean.json` | json | 7 | metocean records | populated | citations on 7 of 7 entries | none |
 | Vessels | `data/vessels/raw/floating__particulars.json` | json | 12 | vessel records | populated | citations on 12 of 12 entries | none |
 | Vessels | `data/vessels/raw/floating__rao.json` | json | 11 | vessel records | populated | citations on 11 of 11 entries | none |
