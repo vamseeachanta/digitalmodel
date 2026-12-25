@@ -1,0 +1,1 @@
+- `reservoir`: module report with a worked example and porosity-cutoff sweep; `pay_zones` places zone edges at the sample midpoints, which were shifted for unevenly spaced depths (#7118).

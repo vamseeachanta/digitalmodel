@@ -1,0 +1,1 @@
+- `weather_window`: module report with a worked example and Hs-limit sweep; `assess_forecast_window` refuses boolean, text and empty wave-height samples instead of converting them with `float()` (#7123).

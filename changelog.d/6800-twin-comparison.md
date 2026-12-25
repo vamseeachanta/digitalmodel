@@ -1,0 +1,1 @@
+- Twin comparison report (`structural.twin_comparison`): licensed FE results against CalculiX, PyNite and closed-form columns for a named subpart, with the tolerances of #6800 fixed in a fingerprinted plan before the run; a miss is a finding, a missing value is "not compared".

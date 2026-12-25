@@ -1,0 +1,1 @@
+- `riser_fatigue.arc_profile.assess_arc_profile` runs the touchdown fatigue check at each station along an SCR or SLWR, sorts the stations by arc length and names the governing station of each location class (hang-off, sag bend, hog bend, touchdown zone) and the overall critical station by DFF usage factor (#810).

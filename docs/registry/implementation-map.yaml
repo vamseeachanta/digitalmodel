@@ -1109,7 +1109,7 @@ families:
     signals: *abfbf37eaef
     relation: independent
     module: &a595831fd2c orcaflex/pipelay_analysis.py
-    file_sha256: 84405fa5b0bf3f39b0355e66ed9012dec2452d710b249bf4345b4bc38d6ba707
+    file_sha256: 9bfbf6ebbab02728a1582ed44a9e1581817db372d761388dc7143efdc26a381a
     defects:
     - issue: 2050
       affected: not_applicable
@@ -3776,7 +3776,7 @@ families:
     signals: *ac227a1b9d3
     relation: independent
     module: *a595831fd2c
-    file_sha256: 84405fa5b0bf3f39b0355e66ed9012dec2452d710b249bf4345b4bc38d6ba707
+    file_sha256: 9bfbf6ebbab02728a1582ed44a9e1581817db372d761388dc7143efdc26a381a
     body_sha256: b9507e2f62261de69a949dca3828f42b5df554bec87c78e8e887cf01a10bea3d
   - path: *af346a9131f
     symbol: *ae2fcc2dd48
@@ -3840,7 +3840,7 @@ families:
     body_sha256: 1654565169ae3275ac50d253c5aba19c41bc6fe88e3a5482f14122c9847b6642
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
-    line: 63
+    line: 65
     kind: function
     what: Uses the J-lay sagbend calculation for top tension and strain utilisation.
     signals: *ac227a1b9d3
@@ -3848,7 +3848,7 @@ families:
     delegates_to:
     - {path: src/digitalmodel/orcaflex/pipelay_analysis.py, symbol: JLayConfig.calculate_sagbend}
     module: pipelay/workflow.py
-    file_sha256: 88821dc1554e6a81c936573fe47c8457bb025eb27e19087cca024cecb411af00
+    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
   - path: *aa9e31d180b
     symbol: _lazy_row
@@ -4304,13 +4304,13 @@ families:
     body_sha256: 829a3cf4ab8aeed6b606e249bb10b416409f825a4071fbbe5d0f4d8173032ed1
   - path: &aff9050a46a src/digitalmodel/structural/pipe_capacity/custom/DNV_OS_F101/RigidPipe.py
     symbol: *a4bf0cbdc7a
-    line: 495
+    line: 500
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: copy
     module: structural/pipe_capacity
-    file_sha256: 1e1a7b064cbe8f05ae597f8cba685f4664c35d333b28254dad7b72a5f6c1f060
+    file_sha256: d0311479a276e2c8b379fd419e873dcedeae9ce98fb25613686740b1133de23d
     body_sha256: 0d647fe8175d857bb3c9d6473856afccb9dbc88c7a494dc9de026236b96f12cd
   - path: &a6fd4a39df1 src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py
     symbol: *a2d5384007c
@@ -26492,7 +26492,7 @@ families:
     matching_files: 371
   reconciliation:
     matched_definitions: 470
-    unresolved_definitions: 454
+    unresolved_definitions: 453
   coverage: partial
   coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
 - id: linear-wave-kinematics
@@ -26530,8 +26530,8 @@ families:
     signals: &a8dca520d06 [*a397a0b8005, *a749cc84a27, *a1fbc2b2cbd]
     relation: independent
     module: *aab89ae426d
-    file_sha256: 0531157e772b482df02b8ce311041b41d9cdc25b825da15bd0f3e496a17417d8
-    body_sha256: f6b845488dd12937feef6b1162c75abe742dcc4abda23433359d40dbc105faa2
+    file_sha256: 235fe7002c05c8f69a85bab2192d0e287de10121ba6bff64a280229f02efff5e
+    body_sha256: 21b7bec49af89d2717c921b8b1c8067c9954d0933486ce846e9004da826e0d5d
   - path: &a584cd443bd src/digitalmodel/motion_forecast/reconstruct.py
     symbol: wavenumber
     line: 26
@@ -26560,8 +26560,8 @@ families:
     signals: *a8dca520d06
     relation: independent
     module: solvers/openfoam
-    file_sha256: 42f2d469431e14dbebcf01203192494d3f8496d8c1191483bfa86dafc483eca4
-    body_sha256: 9c5b0201073b3b1dbbb0529737e2bd899c40a56209dda0e562676e664012c3c3
+    file_sha256: c30ef4970e6e511bdcaf212b461593f8fbeb50584fe3a345e5791552347d4fdb
+    body_sha256: 20fe982ffdd476e59ed186a20f0d1bd8d2f00e59d0f477dc340dcba64fbb112b
   - path: &a75baaf5994 src/digitalmodel/solvers/openfoam/wave_models.py
     symbol: _solve_dispersion
     line: 240
@@ -27071,8 +27071,8 @@ families:
     what: Solves finite-depth linear dispersion for prescribed wave-tank period and depth.
     relation: independent
     module: solvers/openfoam/validation/wave_tank.py
-    file_sha256: 42f2d469431e14dbebcf01203192494d3f8496d8c1191483bfa86dafc483eca4
-    body_sha256: 9c5b0201073b3b1dbbb0529737e2bd899c40a56209dda0e562676e664012c3c3
+    file_sha256: c30ef4970e6e511bdcaf212b461593f8fbeb50584fe3a345e5791552347d4fdb
+    body_sha256: 20fe982ffdd476e59ed186a20f0d1bd8d2f00e59d0f477dc340dcba64fbb112b
     signals: []
   identical_groups: []
   search_audit:
@@ -27578,12 +27578,12 @@ families:
   implementations:
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: router
-    line: 168
+    line: 196
     kind: function
     what: Routes J-lay and reel-lay requests and adds the minimum stinger radius to both summaries.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 88821dc1554e6a81c936573fe47c8457bb025eb27e19087cca024cecb411af00
+    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
     body_sha256: c78dc22e0b128cf6e1aad4f40a0428d6eac4957356bb1bf7af9f031141a1988d
     signals: []
     delegates_to:
@@ -27595,12 +27595,12 @@ families:
       symbol: calculate_stinger_radius
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
-    line: 63
+    line: 65
     kind: function
     what: Compares the calculated sagbend strain with the supplied limit and optionally checks laying and welding.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 88821dc1554e6a81c936573fe47c8457bb025eb27e19087cca024cecb411af00
+    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
     signals: []
     delegates_to:
@@ -27610,13 +27610,13 @@ families:
       symbol: _operability
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_reel_lay
-    line: 98
+    line: 100
     kind: function
-    what: Requests the residual curvature screen and optional lay-only operability.
+    what: Requests the residual curvature screen, optional lay-only operability and, when an aligner radius is given, the reeling-cycle ECA inputs from reeling_stages (outside this family's source paths).
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 88821dc1554e6a81c936573fe47c8457bb025eb27e19087cca024cecb411af00
-    body_sha256: 7972cdab275e067c76cb828fdbe2a70f25743cc41a1b5db1f7b7510c9b500aa7
+    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
+    body_sha256: b795c1f5e3dd78f4d79bb17c6e79ebbc307e29b99beab2a11d78e302024b2b1c
     signals: []
     delegates_to:
     - path: src/digitalmodel/pipelay/workflow.py
@@ -27625,22 +27625,22 @@ families:
       symbol: _operability
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: _reel_result
-    line: 118
+    line: 146
     kind: function
     what: Computes reeling strain, residual curvature and midspan offset after straightening.
     relation: independent
     module: pipelay/workflow.py
-    file_sha256: 88821dc1554e6a81c936573fe47c8457bb025eb27e19087cca024cecb411af00
+    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
     body_sha256: 3aea4757f8e5a3d15a558b2695c5891227b54f7c175206c8115d61ee008afeb1
     signals: []
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: _operability
-    line: 50
+    line: 52
     kind: function
     what: Selects the applicable wave height limit and requests a lay rate table.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 88821dc1554e6a81c936573fe47c8457bb025eb27e19087cca024cecb411af00
+    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
     body_sha256: 867ffb5c5ba434eeceb6fd128d1e3efb6cee228864660141da701715d0d5c058
     signals: []
     delegates_to:
@@ -27653,7 +27653,7 @@ families:
     what: Calculates flexible-line equilibrium, derived top tension and sagbend strain.
     relation: independent
     module: orcaflex/pipelay_analysis.py
-    file_sha256: 84405fa5b0bf3f39b0355e66ed9012dec2452d710b249bf4345b4bc38d6ba707
+    file_sha256: 9bfbf6ebbab02728a1582ed44a9e1581817db372d761388dc7143efdc26a381a
     body_sha256: b9507e2f62261de69a949dca3828f42b5df554bec87c78e8e887cf01a10bea3d
     signals: []
   - path: src/digitalmodel/orcaflex/pipelay_analysis.py
@@ -27663,7 +27663,7 @@ families:
     what: Samples the lay rate at successive significant wave heights.
     relation: delegate
     module: orcaflex/pipelay_analysis.py
-    file_sha256: 84405fa5b0bf3f39b0355e66ed9012dec2452d710b249bf4345b4bc38d6ba707
+    file_sha256: 9bfbf6ebbab02728a1582ed44a9e1581817db372d761388dc7143efdc26a381a
     body_sha256: 4f78e49ed648e8ee674b430a5603accabe0647545ab5ac66de9110a13a2a3ee9
     signals: []
     delegates_to:
@@ -27676,7 +27676,7 @@ families:
     what: Applies the laying and optional welding limits and calculates rate degradation.
     relation: independent
     module: orcaflex/pipelay_analysis.py
-    file_sha256: 84405fa5b0bf3f39b0355e66ed9012dec2452d710b249bf4345b4bc38d6ba707
+    file_sha256: 9bfbf6ebbab02728a1582ed44a9e1581817db372d761388dc7143efdc26a381a
     body_sha256: 587e3e192459c42ed78261e500dbd198e8044725cdb6cb110d90ae68182439ae
     signals: []
   - path: src/digitalmodel/orcaflex/pipelay_analysis.py
@@ -27686,7 +27686,7 @@ families:
     what: Calculates minimum radius from pipe diameter and allowable overbend strain.
     relation: independent
     module: orcaflex/pipelay_analysis.py
-    file_sha256: 84405fa5b0bf3f39b0355e66ed9012dec2452d710b249bf4345b4bc38d6ba707
+    file_sha256: 9bfbf6ebbab02728a1582ed44a9e1581817db372d761388dc7143efdc26a381a
     body_sha256: 18bc8c714d9a5a316a1aff674f3efe50eb0ca83ac884dbd96524bf5dcb4188cb
     signals: []
   identical_groups: []
@@ -27700,6 +27700,143 @@ families:
   reconciliation:
     matched_definitions: 9
     unresolved_definitions: 0
+  coverage: partial
+  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
+- id: riser-database-tables-and-lookups
+  title: Riser database tables and cited factor lookups
+  search_signals:
+  - {search: algorithm, pattern: _load_table|_riser_input_row|_pipe_row|\bload\b}
+  - {search: vocabulary, pattern: get_(riser_dff|riser_scf|\w+_factor|flexjoint_angle_limit)\b}
+  - {search: constants_or_keys, pattern: get_amjig_envelope_criteria|criteria_by_mode}
+  inventory_scope:
+    revision: 8a8a29a81a278ed0cde176c72f0503827b778a7c
+    source_paths:
+    - scripts/riser_database/build_tables.py
+    - src/digitalmodel/riser_database/code_check_getters.py
+    - src/digitalmodel/riser_database/getters.py
+    - src/digitalmodel/riser_database/loader.py
+    method_note: docs/registry/implementation-map-families.md
+    basis: Issue 6725 covers bounded table loading, unit-aware catalogue extraction, cited factor lookup and wiki-side criteria lookup for the riser database.
+  limitations:
+  - Lookups validate citation metadata, not clause text or factor values against the licensed standards. The generator runs outside the package. Physical input domains and consuming-model checks are not established.
+  identical_groups: []
+  implementations:
+  - path: src/digitalmodel/riser_database/loader.py
+    symbol: _load_table
+    line: 263
+    kind: function
+    what: Checks the manifest SHA-256, exact column order, non-ragged rows, finite plain-decimal optional floats, unique keys and the manifest row count of one bounded CSV table.
+    relation: independent
+    module: riser_database/loader.py
+    file_sha256: 093a853c541a250b58650eb6569079ae74797d15e89771a76c099536b675e442
+    body_sha256: 63987787263cdb10358424ebeea6a5949740b63c3fe54feb52c6761025f8a917
+  - path: src/digitalmodel/riser_database/loader.py
+    symbol: RiserDatabase.load
+    line: 324
+    kind: function
+    what: Reads the bounded manifest, refuses repeated keys, requires its exact table set and a whole positive row count per table, and loads each table.
+    relation: delegate
+    module: riser_database/loader.py
+    file_sha256: 093a853c541a250b58650eb6569079ae74797d15e89771a76c099536b675e442
+    body_sha256: aeecc0d854b76b9e2ec71661254ec5a664c53731a81e2e99572a19e29240f57c
+    delegates_to:
+    - path: src/digitalmodel/riser_database/loader.py
+      symbol: _load_table
+  - path: scripts/riser_database/build_tables.py
+    symbol: _riser_input_row
+    line: 103
+    kind: function
+    what: Extracts a catalogue row from a unified riser example, converting metres to millimetres; a missing value stays empty.
+    relation: independent
+    module: scripts/riser_database/build_tables.py
+    file_sha256: 862ff0b33acbe7123a53a75d942b738baed3f7573991e892b50f5929b318a707
+    body_sha256: 364281c87ee7a982eaa8f29b446a1e960fe2fbef05cc450bf2afd494a5731af6
+  - path: scripts/riser_database/build_tables.py
+    symbol: _pipe_row
+    line: 126
+    kind: function
+    what: Extracts a catalogue row from a pipe configuration, converting inches to millimetres and a filename depth token from feet to metres.
+    relation: independent
+    module: scripts/riser_database/build_tables.py
+    file_sha256: 862ff0b33acbe7123a53a75d942b738baed3f7573991e892b50f5929b318a707
+    body_sha256: a8b165c0c10f1741c665c530aab47eeadbe27e2f7854cc35a84e33280546fa9a
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_riser_dff
+    line: 135
+    kind: function
+    what: Returns the cited design fatigue factor for a safety class, or a positive finite override.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    body_sha256: 30c62700be6eca1e62f588a87e4cc7baf9cddb562fb45f2d5ba11a242da97035
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_riser_scf
+    line: 182
+    kind: function
+    what: Returns the cited neutral stress concentration factor, or a positive override.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    body_sha256: 026caa1a80c81de8a976cefae510c622837b84f49c449c3b8450b0d27cd5bdfe
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_tension_weight_factor
+    line: 209
+    kind: function
+    what: Returns the cited submerged-weight tension factor, or an override.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    body_sha256: 9da31bf6076d8bff6b30c519f59b44e73c776c84c3e0ee3e5299cdf1bb074b98
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_buoyancy_tension_factor
+    line: 234
+    kind: function
+    what: Returns the cited buoyancy loss and tolerance tension factor, or an override.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    body_sha256: d50a1593d345365587b7fec6bb5b99a1aabd10740b18e6f28cfca0cf8ff9a167
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_von_mises_design_factor
+    line: 260
+    kind: function
+    what: Returns the cited equivalent-stress design factor, or an override.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    body_sha256: d231dc6b7ddc5331ac9da95e2c907903a94ed6cd411380bc0a22dbeb0b296a97
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_flexjoint_angle_limit
+    line: 285
+    kind: function
+    what: Returns the cited flex-joint operating angle limit for a selected condition.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    body_sha256: 90a9758f07c878e9271d183fc4798f110a1439169b0df50cd679a3d05c4041c2
+  - path: src/digitalmodel/riser_database/code_check_getters.py
+    symbol: get_dnv_safety_class_factor
+    line: 30
+    kind: function
+    what: Returns the cited legacy safety-class factor for a selected class, or a positive finite override.
+    relation: independent
+    module: riser_database/code_check_getters.py
+    file_sha256: cf7ae63d7119f71ddd3c667d306cc2bf2b68faed6ae67d8e2040cd46255ce3b1
+    body_sha256: 4f3684bc4d5af9a4f93ad8bc05f4866ec907c94d90f3fcaa140ef27229806cdf
+  - path: src/digitalmodel/riser_database/getters.py
+    symbol: get_amjig_envelope_criteria
+    line: 350
+    kind: function
+    what: Reads one operating mode's envelope criteria from the validated wiki page; no ceiling value is stored in the repository.
+    relation: independent
+    module: riser_database/getters.py
+    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    body_sha256: b160fd311b630c47502441bff3189cc33dd0681269d64883c4851930dd0271d3
+  search_audit:
+  - {search: algorithm, matching_files: 2}
+  - {search: vocabulary, matching_files: 2}
+  - {search: constants_or_keys, matching_files: 1}
+  reconciliation: {matched_definitions: 12, unresolved_definitions: 0}
   coverage: partial
   coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
 byte_identical_groups:
@@ -37584,14 +37721,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: displaced_weight_per_length
-  line: 306
+  line: 308
   families:
   - *a60c0aff48e
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: submerged_weight_per_length
-  line: 326
+  line: 328
   families:
   - *a60c0aff48e
   disposition: needs_review
@@ -44808,7 +44945,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: _validate_weld
-  line: 235
+  line: 236
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -57709,7 +57846,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: submerged_weight_per_length
-  line: 326
+  line: 328
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -58185,14 +58322,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/semisub_heave.py
   symbol: heave_force_per_amplitude
-  line: 277
+  line: 309
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/semisub_heave.py
   symbol: _cancellation.force
-  line: 303
+  line: 335
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -58318,11 +58455,10 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/getters.py
   symbol: get_buoyancy_tension_factor
-  line: 197
+  line: 234
   families:
   - dnv-rp-e305-on-bottom-stability
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+  reason: API RP 16Q tension-factor lookup for drilling-riser slip-ring tension; it is not an on-bottom stability calculation.
 - path: src/digitalmodel/riser_fatigue/buoyancy_screening.py
   symbol: BuoyancyLayout
   line: 64

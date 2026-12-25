@@ -506,6 +506,35 @@ def test_committed_synthetic_example_reports_both_methods():
     assert rows[(3000.0, 0.5)]["status"] == "no tolerance"
 
 
+# Issue #6386: the squared diameters must not overflow into an error of the
+# wrong type, an infinite passing volume or a wrapped negative volume.
+@pytest.mark.parametrize("overrides", [
+    {"hole_diameter_in": 1e160},
+    {"hole_diameter_in": 1e200},
+])
+def test_overflowing_annular_capacity_is_refused(overrides):
+    import numpy as np
+
+    with pytest.raises(ValueError, match="annular capacity"):
+        tolerance(**overrides)
+    with pytest.raises(ValueError, match="annular capacity"):
+        tolerance(**{k: np.float64(v) for k, v in overrides.items()})
+
+
+def test_numpy_integer_diameters_do_not_wrap_around():
+    import numpy as np
+
+    big = tolerance(hole_diameter_in=np.int64(4_000_000_000),
+                    pipe_diameter_in=np.int64(5))
+    # (4e9^2 - 25) / 1029.4 bbl/ft, computed in float, not wrapped int64.
+    assert big.annular_capacity_bbl_ft == pytest.approx(1.6e19 / 1029.4)
+    assert big.volume_bbl > 0.0
+    small = tolerance(hole_diameter_in=np.int32(9), pipe_diameter_in=np.int32(5))
+    assert small.annular_capacity_bbl_ft == pytest.approx((81 - 25) / 1029.4)
+    assert type(small.hole_diameter_in) is float
+    assert type(small.pipe_diameter_in) is float
+
+
 # Issue #6385: a boolean is not a number for any kick tolerance input.
 @pytest.mark.parametrize("overrides", [
     {"hole_diameter_in": True, "pipe_diameter_in": 0.5},
@@ -551,3 +580,68 @@ def test_numpy_scalar_kick_inputs_match_plain_floats():
     )
     assert numpy_inputs.volume_bbl == pytest.approx(plain.volume_bbl, rel=1e-12)
     assert numpy_inputs.status == plain.status
+
+
+# Issue #6387: the three limit comparisons use within_limit (1e-9 relative),
+# the rule of the Deckhand port. Probes sit 1e-10 relative inside each limit;
+# controls sit 1e-8 relative outside it and keep the plain result.
+
+
+def _probe_section(shoe_ft, bottom_ft, fracture_ppg, mud_ppg):
+    return replace(
+        selection().sections[0], shoe_ft=shoe_ft, bottom_ft=bottom_ft,
+        fracture_at_shoe_ppg=fracture_ppg, mud_weight_ppg=mud_ppg,
+    )
+
+
+def test_kick_intensity_within_rounding_of_zero_volume_limit_has_no_tolerance():
+    section = _probe_section(9600.0, 12000.0, 15.7, 15.2)
+    # KI_0 = 9,600 x 0.5 / 12,000 = 0.4 ppg; KI is 1e-10 relative below it.
+    result = tolerance(
+        section, design_kick_intensity_ppg=0.39999999996, minimum_volume_bbl=0.0
+    )
+    assert result.influx_height_ft == 0.0
+    assert result.volume_bbl == 0.0
+    assert result.status == "no tolerance"
+    assert not result.passes
+
+
+def test_kick_intensity_clearly_below_zero_volume_limit_keeps_a_volume():
+    section = _probe_section(9600.0, 12000.0, 15.7, 15.2)
+    result = tolerance(
+        section, design_kick_intensity_ppg=0.4 * (1 - 1e-8), minimum_volume_bbl=0.0
+    )
+    # H = 12,000 x 4e-9 / 13.2 = 3.64e-6 ft.
+    assert result.influx_height_ft == pytest.approx(3.636e-6, rel=1e-3)
+    assert result.status == "meets minimum volume"
+    assert result.passes
+
+
+def test_influx_within_rounding_of_the_shoe_is_refused():
+    # H = 9,000 x 1 / (15 - 6) = 1,000 ft; open section 1e-10 relative longer.
+    section = _probe_section(9000.0, 10000.0000001, 16.0, 15.0)
+    with pytest.raises(InfluxAboveShoeRefused):
+        tolerance(section, influx_density_ppg=6.0)
+
+
+def test_influx_clearly_below_the_shoe_reports_a_volume():
+    section = _probe_section(9000.0, 10000.00001, 16.0, 15.0)
+    result = tolerance(section, influx_density_ppg=6.0)
+    # 1,000 ft x (8.5^2 - 5^2) / 1029.4 = 45.90 bbl.
+    assert result.volume_bbl == pytest.approx(45.90, abs=0.005)
+    assert result.status == "meets minimum volume"
+
+
+def test_influx_density_within_rounding_of_mud_weight_is_refused():
+    section = _probe_section(9000.0, 12000.0, 15.5, 15.0)
+    with pytest.raises(ValueError, match="influx density must be below mud weight"):
+        tolerance(section, influx_density_ppg=14.99999999999,
+                  design_kick_intensity_ppg=1.0)
+
+
+def test_influx_density_clearly_below_mud_weight_is_checked():
+    section = _probe_section(9000.0, 12000.0, 15.5, 15.0)
+    # 4,500 - 12,000 x 1 < 0 ft*ppg: no tolerance, not a refusal.
+    result = tolerance(section, influx_density_ppg=np.float32(15.0 * (1 - 1e-6)),
+                       design_kick_intensity_ppg=np.int32(1))
+    assert result.status == "no tolerance"

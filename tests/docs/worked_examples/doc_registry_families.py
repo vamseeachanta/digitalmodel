@@ -37,6 +37,7 @@ def cases():
             "tolerance": 0,
         },
     ]
+    # Scour 7 and total 70 since 304a2992b (#5839) added post_scour_vertical_stress_kpa.
     stated = {
         "second-order-slow-drift-response": 5,
         "extreme-statistics": 14,
