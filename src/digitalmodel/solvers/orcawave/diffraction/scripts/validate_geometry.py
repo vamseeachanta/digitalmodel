@@ -309,9 +309,12 @@ class GeometryValidator:
                     np.linalg.norm(v2 - v1),
                     np.linalg.norm(v0 - v2)
                 ]
-                if min(edges) > 0:
-                    aspect = max(edges) / min(edges)
-                    max_aspect = max(max_aspect, aspect)
+                # Issue 2738, row S083: a zero-length edge makes the edge
+                # ratio unbounded, so the face reports infinity instead of
+                # being skipped behind the other faces' maximum.
+                aspect = (max(edges) / min(edges) if min(edges) > 0
+                          else float('inf'))
+                max_aspect = max(max_aspect, aspect)
         
         volume = abs(volume)
         
@@ -561,7 +564,10 @@ def main():
                 'volume': float(stats.volume),
                 'surface_area': float(stats.surface_area),
                 'is_watertight': bool(stats.is_watertight),
-                'max_aspect_ratio': float(stats.max_aspect_ratio),
+                # Unbounded ratio (S083) is written as null, not Infinity.
+                'max_aspect_ratio': (float(stats.max_aspect_ratio)
+                                     if np.isfinite(stats.max_aspect_ratio)
+                                     else None),
                 'quality_score': validator._assess_quality(stats)
             }
         
