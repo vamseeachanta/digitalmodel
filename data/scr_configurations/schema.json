@@ -43,7 +43,8 @@
         "current_reference_speed_m_per_s": "m/s",
         "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)",
         "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s",
-        "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m"
+        "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m",
+        "flex_joint_section": "length_m, target_segment_length_m, od_m, id_m and coating_thickness_m in m (first section at End A)"
       }
     },
     "records": {
@@ -315,6 +316,44 @@
                     }
                   }
                 }
+              }
+            }
+          },
+          "flex_joint_section": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "end",
+              "line_type",
+              "length_m",
+              "target_segment_length_m",
+              "od_m",
+              "id_m",
+              "coating_thickness_m"
+            ],
+            "properties": {
+              "end": {
+                "const": "A"
+              },
+              "line_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "target_segment_length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "od_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "id_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "coating_thickness_m": {
+                "type": "number",
+                "minimum": 0
               }
             }
           },
