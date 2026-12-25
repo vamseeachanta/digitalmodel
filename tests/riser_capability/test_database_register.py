@@ -722,3 +722,12 @@ def test_regional_metocean_unresolved_citation_id_stops_generation(builder, inpu
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="missing-citation"):
         builder.build_register(inputs)
+
+
+def test_regional_metocean_region_without_citation_id_stops_generation(builder, inputs):
+    path = inputs / "data/regional_metocean/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    del data["regions"][0]["citation_id"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="has no citation_id"):
+        builder.build_register(inputs)
