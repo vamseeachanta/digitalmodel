@@ -113,11 +113,14 @@ class FroyaTypeModel:
         Domain: ``u0`` finite and non-negative (m/s), ``z`` finite and positive
         (m), ``t`` a :data:`STANDARD_PERIODS` label or finite positive seconds.
         ``u0`` and ``z`` may be :class:`SourcedValue`. Booleans, complex, None,
-        dates, masked values and numeric text are refused.
+        dates, masked values and numeric text are refused with :class:`ValueError`.
         """
-        u0 = validate.non_negative("reference speed", _unwrap(u0))
-        z = validate.positive("height", _unwrap(z))
-        t_s = period_seconds(t if isinstance(t, str) else validate.positive("averaging period", t))
+        try:
+            u0 = validate.non_negative("reference speed", _unwrap(u0))
+            z = validate.positive("height", _unwrap(z))
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        t_s = period_seconds(t)
         if self.restricted_height is not None and z != self.restricted_height:
             raise ValueError("source conversion is confirmed only at its restricted height")
         c = self.c0 * (1.0 + self.c1 * u0) ** self.c2
