@@ -6,7 +6,8 @@
 # this repository (docs/domains/orcaflex/examples/modular/A05/), converted from
 # the models' ft, lb and kip units to SI (1 ft = 0.3048 m, 1 lb = 0.45359237 kg,
 # 1 kip = 4448.2216152605 N). tests/data_systems/test_scr_configurations_7289.py
-# re-reads each model file and checks every converted value.
+# and test_scr_flex_joint_7289.py (End A flex-joint tables, kip.ft to N.m)
+# re-read each model file and check every converted value.
 # Not established in this catalogue (#7289): published field SCR configurations
 # (OTC and other papers are paid; open-access papers were not reachable from the
 # run that built this slice), TLP and FPSO hosts, touchdown soil from site data,
