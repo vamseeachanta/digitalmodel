@@ -72,14 +72,22 @@
     },
     {
       "id": "reese_1975_stiff_clay",
-      "soil": "stiff clay below free water",
-      "status": "not_established",
-      "function": null,
-      "source_ids": ["reese-1975"],
-      "locator": "not read in this run",
-      "constants": {},
-      "required_inputs": [],
-      "gap": "not established: OTC 2312 coefficients (A, B, k) were not read from a public source in this run"
+      "soil": "stiff clay below free water, static loading",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.reese_stiff_clay_py.reese_1975_stiff_clay_static_py",
+      "source_ids": ["fhwa-sa-91-048", "reese-1975"],
+      "locator": "FHWA-SA-91-048 (1993) pp. 328-333, Response of Stiff Clay below the Water Surface: Eqs. 3.14-3.15 (p_c), 3.16 (initial line k x y), 3.17 (y50 = eps50 b), 3.18-3.22 (static curve); OTC 2312 equation numbers not established",
+      "constants": {
+        "wedge_strength_factor": 2.83,
+        "flow_strength_factor": 11,
+        "second_parabola_factor": 0.055,
+        "second_parabola_exponent": 1.25,
+        "line_offset": 0.411,
+        "line_slope": 0.0625,
+        "final_drop": 0.75
+      },
+      "required_inputs": ["su_kpa", "effective_unit_weight_kn_m3", "eps50", "a_s", "k_kn_m3"],
+      "gap": "static curve only; the cyclic curve (Eqs. 3.23-3.26) is not established: A_c is a figure value and the manual prints y_p = 4.1 A_c y50 while OTC 2312 was not read; A_s (Fig. 3.7) and k (Table 3.2) are caller inputs with no defaults; OTC 2312 not read in this run (cited through FHWA-SA-91-048); no comparison with the Manor load test is made"
     },
     {
       "id": "reese_1997_weak_rock",
