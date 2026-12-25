@@ -21,7 +21,15 @@ checked against their rules, with fix F19 (invalid records are refused instead
 of reported clean). Revision H adds the model-to-test rate check
 (`gigo_detector.py`) worked by hand, with fixes F22 (invalid records are
 refused), F23 (a test GOR of 0 is no longer read as 500 scf/bbl) and F24 (a
-non-finite model rate is refused instead of reported unflagged).
+non-finite model rate is refused instead of reported unflagged). Revision I
+adds the reconciliation workflow (`reconciliation_workflow.py`) checked against
+its stage rules, with fix F27 (the choke and gas-lift nonlinearity flags get a
+recommendation instead of the closing "proceed" line). Revision J adds the
+marginal well economics (`marginal_well_economics.py`) worked by hand and the
+engine route (`workflow.py`) against the revision C nodal point, with fixes F29
+(non-finite prices and discount rates are refused instead of giving NaN NPVs and
+a decision), F30 (invalid workover inputs are refused), F31 (the horizon must be
+an integer) and F33 (the rationale counts the positive months correctly).
 
 Rebuild from the repository root:
 
