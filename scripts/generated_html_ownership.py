@@ -81,6 +81,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_cathodic_protection_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_production_engineering_module_report.py": (
+        "renders the production engineering inflow performance analysis under "
+        "docs/reports/modules/production_engineering, not docs/api; "
+        "tests/reporting/test_production_engineering_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_pipe_cross_section_module_report.py": (
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "
