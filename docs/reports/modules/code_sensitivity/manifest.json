@@ -1,0 +1,25 @@
+{
+  "artifacts": {
+    "README.md": "54a8edf61608a0fa01c8c96ba87f34ae4e3c35c0a4eae458a516a3d3a3177662",
+    "changes.json": "9fe4e6057b8bc86f2b07cb0b9fe5c23816472a42ea09cf90776b5bc7a6e371ad",
+    "index.html": "5ce2507caa231192110d218e461ec95acac0aa037cf82fcf971a128f6527dc63",
+    "results.json": "db9497314acd9cf1dd5a3cecde7e10d3b75d09c55baa21d848a6101070bf3f87"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_code_sensitivity_module_report.py": "5f90468522cbe0b0bb6c88b1513c0c88fe7e650f27fc425db68ef9bc6a68caae",
+    "src/digitalmodel/code_sensitivity/__init__.py": "71ca8781bc7720f3388ceb82c1dc48027f7a188b7df4c219f45d2ead010fb36f",
+    "src/digitalmodel/code_sensitivity/core.py": "9fd952b03b0a5b0403467bba5a1c16809026b95c90984e548796b926025f4633",
+    "src/digitalmodel/code_sensitivity/registry.py": "622918537b58e4d52c55b8e41cdf7190b7aaf66f793c5be08c904e4a30dd3c97",
+    "src/digitalmodel/code_sensitivity/runners.py": "18ce16c7144b3dec57523a6c6b2a30df28ecb2f9a3f4f0fe06d336cca183fa55",
+    "src/digitalmodel/code_sensitivity/towline.py": "fbc5e2553ed4e6b42a5a24b572627c4f25a97cc8671492aebf15f11bf6d97491",
+    "src/digitalmodel/tug/towline.py": "536222b7330157764acfd55e037498daf2df21b0c72ec4f0f00104faa7785365",
+    "tests/code_sensitivity/test_code_sensitivity.py": "cddd60e27822f4e3360f831e56fd7339e547fbdc6e605b2299d2e583d4e78619",
+    "tests/code_sensitivity/test_towline_codes.py": "bf780a5d6d79abbd1b5e2d1026484cf891ddf48c898e0905ba04913fe1f59698",
+    "tests/code_sensitivity/test_wind_basis.py": "80c50ce3299f86a1263e5660d3848b24f9584b0716e783c51b7927e170fa3a92",
+    "tests/reporting/test_code_sensitivity_module_report.py": "f771f31be2999f509efa50cf2be6f28ee72ea79af55b822149c38f91c172f652"
+  }
+}

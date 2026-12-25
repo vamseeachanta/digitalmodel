@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the core of code_sensitivity: code review, the comparison rules of run_module, and a towline worked example by hand (three class rules at a 60 t bollard pull, a 150 t line, one verdict that changes) with a bollard-pull sweep. The wind_basis entry had no input check, and the wind functions check only positive and finite, so True was read as 1 m/s, 1 s or 1 kg/m3 and gave a force with no error; text and None raised TypeError. The five wind inputs now pass the shared finite-number check and a non-number raises ValueError.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
