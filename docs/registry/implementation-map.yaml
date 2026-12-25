@@ -4304,13 +4304,13 @@ families:
     body_sha256: 829a3cf4ab8aeed6b606e249bb10b416409f825a4071fbbe5d0f4d8173032ed1
   - path: &aff9050a46a src/digitalmodel/structural/pipe_capacity/custom/DNV_OS_F101/RigidPipe.py
     symbol: *a4bf0cbdc7a
-    line: 495
+    line: 500
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: copy
     module: structural/pipe_capacity
-    file_sha256: 1e1a7b064cbe8f05ae597f8cba685f4664c35d333b28254dad7b72a5f6c1f060
+    file_sha256: d0311479a276e2c8b379fd419e873dcedeae9ce98fb25613686740b1133de23d
     body_sha256: 0d647fe8175d857bb3c9d6473856afccb9dbc88c7a494dc9de026236b96f12cd
   - path: &a6fd4a39df1 src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py
     symbol: *a2d5384007c

@@ -233,7 +233,7 @@ def test_name_keyed_form_and_object_operations():
         "Environment:\n  WaveTrains:\n    Deleted: Wave1\n    New: Wave1\n"
         "    Wave1:\n      WaveType: Airy\n      WaveHeight: 2\n"
         "LineTypes:\n  New:\n    - A\n  A:\n    OD: 0.2\n  B:\n"
-        "Lines:\n  New: L\n  L:\n    LineType, Length:\n      - [A, 10]\n"
+        "Lines:\n  New: L\n  L:\n    LineType, Length:\n      - [A, 10]\n"  # identifier-gate: example
     )
     model = parse_model_text(text)
     ext = extract(model)

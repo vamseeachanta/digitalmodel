@@ -429,6 +429,8 @@ def test_inventory_of_other_native_paths(module, scope, operation):
     rows = audit_source(path.read_text(encoding="utf-8"), module)
     model, = [r for r in rows if r["scope"] == scope and r["kind"] == "model_candidate"]
     assert operation in model["scope_operations"]
-    expected = "EXPLICIT_LITERAL" if module.startswith("preprocess/") else "DEFAULT_CORES"
+    # #2130: run_to_sim forwards an optional count through dynamic keywords.
+    expected = {"preprocess/load_vessel.py": "EXPLICIT_LITERAL",
+                "run_to_sim.py": "NOT_EVALUATED"}.get(module, "DEFAULT_CORES")
     assert model["thread_declaration"] == expected
     assert model["budget_status"] == "NOT_EVALUATED"
