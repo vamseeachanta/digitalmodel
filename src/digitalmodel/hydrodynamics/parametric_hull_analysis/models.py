@@ -188,7 +188,14 @@ class PassingShipSweepEntry:
 
 @dataclass
 class BankEffectResult:
-    """Bank suction force result per PIANC 121."""
+    """Bank suction screening result (uncited screening formula).
+
+    ``lateral_force_per_length_N_per_m`` is the formula value
+    rho * V^2 * (Am / h) * f [N/m], an uncited screening assumption.
+    ``lateral_force_N`` and ``yaw_moment_Nm`` are NaN: no source gives the
+    length distribution or lever arm needed to turn q into a force in N or
+    a moment in N·m (#6681).
+    """
 
     lateral_force_N: float
     yaw_moment_Nm: float
@@ -196,6 +203,7 @@ class BankEffectResult:
     slope_type: BankSlopeType
     speed_ms: float
     water_depth_m: float
+    lateral_force_per_length_N_per_m: float = float("nan")
 
 
 # ---------------------------------------------------------------------------

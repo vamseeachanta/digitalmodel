@@ -8,5 +8,10 @@
     "change": "Rebuilt on #6391: wave_number stops on a relative Newton step; no computed value in this report changed.",
     "date": "2026-12-24",
     "revision": "B"
+  },
+  {
+    "change": "Rebuilt on #6681: the bank suction function reports force per unit length in N/m as an uncited screening assumption, with force in N and yaw moment NaN; no computed value in this report changed.",
+    "date": "2026-12-24",
+    "revision": "C"
   }
 ]
