@@ -4,10 +4,15 @@ One typed definition (mm, N, MPa) gives one 8-node shell mesh; both writers
 use the same node ids, coordinates, connectivity and element order. Plate in
 z = 0, x along the stiffeners, flat-bar stiffener webs hanging to z = -web_h
 at y = bay_spacing, 2*bay_spacing, ... Node order is corners counter-clockwise
-then mid-sides 1-2, 2-3, 3-4, 4-1, taken as the CalculiX S8R and SHELL281
-(I..P) order; assumed, not re-checked against either manual here. The footprint load is a uniform downward pressure written
+then mid-sides 1-2, 2-3, 3-4, 4-1: the CalculiX S8R and SHELL281 (I..P)
+order (confirmed by the second reader against the ccx 2.24 manual and the
+MAPDL 18.1 element reference). The footprint load is a uniform downward pressure written
 as consistent nodal forces of the serendipity element (corner -1/12, mid-side
-+1/3 of the element load), so the nodal total equals load_n exactly.
++1/3 of the element load), so the nodal total equals load_n exactly. The
+footprint edges are grid lines, so the loaded elements cover exactly the
+footprint, and each carries the pressure times its own area (#6809 follow-up).
+Inside the pedestal's radial-move zone the plate elements are moved after the
+load is set; their load uses the area before the move.
 
 Buckling (assumed solver semantics): CalculiX repeats the loads in a *BUCKLE
 step; APDL solves the static step with PSTRES,ON, then ANTYPE,BUCKLE.
@@ -42,17 +47,23 @@ _EDGES = ("x0", "x1", "y0", "y1")
 _APDL_DOF = {1: "UX", 2: "UY", 3: "UZ", 4: "ROTX", 5: "ROTY", 6: "ROTZ"}
 
 
+_NOT_NUMBERS = (bool, np.bool_, np.timedelta64, np.datetime64)   # timedelta64 is Integral in NumPy
+
+
 def _real(name, value, positive=True):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+    if isinstance(value, _NOT_NUMBERS) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a real number")
-    value = float(value)
+    try:
+        value = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be finite") from exc
     if not math.isfinite(value) or (positive and value <= 0):
         raise ValueError(f"{name} must be finite{' and positive' if positive else ''}")
     return value
 
 
 def _count(name, value):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral) or value < 1:
+    if isinstance(value, _NOT_NUMBERS) or not isinstance(value, Integral) or value < 1:
         raise ValueError(f"{name} must be a positive integer")
     return int(value)
 
@@ -86,17 +97,26 @@ class DeckPatch:
         object.__setattr__(self, "n_bays", _count("n_bays", self.n_bays))
         if self.buckling_modes is not None:
             object.__setattr__(self, "buckling_modes", _count("buckling_modes", self.buckling_modes))
-        fp = tuple(_real("footprint", v, positive=False) for v in self.footprint)
+        try:
+            fp = tuple(_real("footprint", v, positive=False) for v in self.footprint)
+        except TypeError as exc:      # None or a bare number
+            raise ValueError("footprint must be (x_min, x_max, y_min, y_max)") from exc
         width = self.n_bays * self.bay_spacing
         if len(fp) != 4 or not (0 <= fp[0] < fp[1] <= self.length and 0 <= fp[2] < fp[3] <= width):
             raise ValueError("footprint must be (x_min, x_max, y_min, y_max) inside the patch")
         object.__setattr__(self, "footprint", fp)
         if not isinstance(self.supports, dict) or not self.supports:
             raise ValueError("supports must name at least one constrained edge")
+        supports = {}
         for edge, dofs in self.supports.items():
-            if edge not in _EDGES or not dofs or any(
-                    isinstance(d, (bool, np.bool_)) or d not in _APDL_DOF for d in dofs):
-                raise ValueError(f"support {edge!r} needs DOFs from 1 to 6 on x0, x1, y0 or y1")
+            msg = f"support {edge!r} needs integer DOFs from 1 to 6 on x0, x1, y0 or y1"
+            try:
+                supports[edge] = tuple(_count("support DOF", d) for d in dofs)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(msg) from exc
+            if edge not in _EDGES or not supports[edge] or any(d not in _APDL_DOF for d in supports[edge]):
+                raise ValueError(msg)
+        object.__setattr__(self, "supports", supports)
         self._check_girders()
         self._check_pedestal()
 
@@ -183,8 +203,10 @@ def build_mesh(patch: DeckPatch, per_bay: int) -> Mesh:
     cx, cy, r, ped_h, _ = patch.pedestal or (0.0, 0.0, 0.0, 0.0, 0.0)
     a = r / 1.2
     ped_x, ped_y = ([cx - a, cx + a], [cy - a, cy + a]) if patch.pedestal else ([], [])
-    xh = half_steps(sorted([0.0, *patch.girder_x, *ped_x, patch.length]))
-    yh = half_steps(sorted([s * patch.bay_spacing for s in range(patch.n_bays + 1)] + ped_y))
+    x0, x1, y0, y1 = patch.footprint   # footprint edges are grid lines: loaded area exact
+    xh = half_steps(sorted({0.0, *patch.girder_x, *ped_x, x0, x1, patch.length}))
+    yh = half_steps(sorted({*(s * patch.bay_spacing for s in range(patch.n_bays + 1)),
+                            *ped_y, y0, y1}))
     zh = half_steps([0.0, patch.web_h] + ([patch.girder_h] if patch.girder_x and
                                            patch.girder_h > patch.web_h else []))
     nx, ny = (len(xh) - 1) // 2, (len(yh) - 1) // 2
@@ -204,7 +226,6 @@ def build_mesh(patch: DeckPatch, per_bay: int) -> Mesh:
     elements = [quad((2 * i, 2 * j, 0), (2 * i + 2, 2 * j, 0), (2 * i + 2, 2 * j + 2, 0),
                      (2 * i, 2 * j + 2, 0)) for j in range(ny) for i in range(nx)]
     n_plate = len(elements)
-    x0, x1, y0, y1 = patch.footprint
     loaded = [e for e, (i, j) in enumerate((i, j) for j in range(ny) for i in range(nx))
               if x0 < xh[2 * i + 1] < x1 and y0 < yh[2 * j + 1] < y1]
     if not loaded:
@@ -220,11 +241,15 @@ def build_mesh(patch: DeckPatch, per_bay: int) -> Mesh:
         elements += [quad((ig, 2 * j, 2 * k + 2), (ig, 2 * j + 2, 2 * k + 2),
                           (ig, 2 * j + 2, 2 * k), (ig, 2 * j, 2 * k))
                      for k in range((len(zh) - 1) // 2) for j in range(ny)]
-    twelfths = defaultdict(int)       # consistent load in units of element load / 12
+    cells = [(i, j) for j in range(ny) for i in range(nx)]
+    el_area = {e: (xh[2 * cells[e][0] + 2] - xh[2 * cells[e][0]])
+               * (yh[2 * cells[e][1] + 2] - yh[2 * cells[e][1]]) for e in loaded}
+    total = sum(el_area.values())        # = footprint area, as its edges are grid lines
+    twelfths = defaultdict(float)     # consistent load in units of (pressure * mm2) / 12
     for e in loaded:
         for pos, n in enumerate(elements[e]):
-            twelfths[n] += -1 if pos < 4 else 4
-    per = -patch.load_n / (12 * len(loaded))
+            twelfths[n] += (-1 if pos < 4 else 4) * el_area[e]
+    per = -patch.load_n / (12 * total)
     n_girder = len(elements) - n_webs
     nodal_f = {}
     if patch.pedestal:
