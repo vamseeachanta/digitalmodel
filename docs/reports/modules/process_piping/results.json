@@ -42,6 +42,8 @@
   },
   "bolting": {
     "bolt_count_6": "ValueError: supported bolt counts are 4, 8, 12, 16 and 32",
+    "f12_huge_bolt_count": "ValueError: bolt_count is too large for a float",
+    "f12_subnormal_gasket_area": "ValueError: assembly gasket stress overflowed a float; check the input magnitudes",
     "passes_8_bolts": [
       {
         "bolt_order": [
@@ -150,6 +152,10 @@
       "seating_design_load_n": 60318.57894892,
       "torque_per_bolt_nm": 96.0
     }
+  },
+  "f11_refusals": {
+    "npsha_huge_height": "ValueError: surface_height_m is too large for a float",
+    "tdh_huge_velocity": "ValueError: velocity_head_m overflowed a float (inf); check the inputs"
   },
   "f1_probe": {
     "equivalent_factor_is_nan": true,

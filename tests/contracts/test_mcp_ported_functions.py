@@ -280,6 +280,11 @@ def _hull_resistance_holtrop(fn):
     )["rows"][0]
 
 
+def _hs_persistence(fn):
+    # Issue #7835 golden case 1: Weibull k = 1.8, lam = 2.0 m, Hs limit 2.5 m.
+    return fn(1.8, 2.0, 2.5, x=[0.5, 1.0, 1.5])
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
