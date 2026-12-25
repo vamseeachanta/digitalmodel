@@ -1,0 +1,1 @@
+- Umbilical catalogue: the A02 mid-water `Arch` 6D lumped buoy (99 te, 147 m^3, free) on the four A02 umbilical rows, with the line end and its buoy-frame position; case specs carry the closed-form net buoyancy, 51,675 kg at 1025 kg/m^3 (#7296).

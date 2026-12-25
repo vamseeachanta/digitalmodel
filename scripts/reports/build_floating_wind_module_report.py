@@ -1,7 +1,9 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the floating_wind module report: LCOE/TOTEX economics core (#7105)."""
+"""Build the floating_wind module report: LCOE/TOTEX economics core, its
+reliability and scaling drivers, and the concept screen on a spar and a
+semi-submersible and a TLP (#7105)."""
 
 import argparse
 import ast
@@ -25,14 +27,100 @@ CHANGES = [{
         "$1,989.78/MWh for the base case) and accepted infinite inputs (an "
         "infinite turbine rating gave a NaN LCOE). Both are now refused."
     ),
+}, {
+    "revision": "B", "date": "2026-12-25",
+    "change": (
+        "Adds the reliability and scaling drivers: a 50 % failure-rate "
+        "reduction and a 10 MW to 20 MW re-costing of the synthetic project, "
+        "both worked by closed-form annuities (H8, H9), and the packaged "
+        "calibration points as regression values. Two defects are fixed. "
+        "scale_economics did not validate the scaled project: "
+        "turbine_count=True gave one turbine and $1,395.62/MWh for the base "
+        "case, 33.5 turbines were accepted, an infinite rating gave a NaN LCOE "
+        "and a zero rating raised ZeroDivisionError (F6). ReliabilityScenario "
+        "read failure_rate_reduction=True as a 100 % reduction (F7)."
+    ),
+}, {
+    "revision": "C", "date": "2026-12-25",
+    "change": (
+        "Adds the concept screen (floaters and screening): a synthetic spar "
+        "with the IEA 15 MW topside, its hydrostatics, natural periods and the "
+        "four screening checks worked by hand (H10). Three defects are fixed. "
+        "LoadCase accepted an infinite peak period, which gave a dynamic "
+        "amplification of 1.0 and passed the motion check, and read tp_s=True "
+        "as 1 s (F8). ScreeningCriteria accepted a reversed or NaN modal band, "
+        "which let natural periods inside the band pass, infinite limits, "
+        "which made a check vacuous, and a mooring stiffness without an "
+        "allowable offset, which skipped the offset check (F9). An empty "
+        "load-case list raised a bare min() error (F10)."
+    ),
+}, {
+    "revision": "D", "date": "2026-12-25",
+    "change": (
+        "Adds the semi-submersible floater: a synthetic three-column semi with "
+        "the IEA 15 MW topside, its waterplane, KB, BM, KG, GM, natural periods "
+        "and the four screening checks worked by hand (H11). Two defects are "
+        "fixed. SemiSubmersible accepted infinite dimensions, masses and "
+        "coefficients, which gave a NaN or infinite GM or period while feasible "
+        "stayed True, and read column_diameter=True as a 1 m column (F12). It "
+        "accepted columns that overlap on their ring, which counts the shared "
+        "waterplane and volume twice (F13)."
+    ),
+}, {
+    "revision": "E", "date": "2026-12-25",
+    "change": (
+        "Adds the tension-leg platform: a synthetic four-column TLP with the "
+        "IEA 15 MW topside, its waterplane, KB, BM, KG, GM and the tendon "
+        "heave and pitch periods worked by hand (H12). TLP had the F12 "
+        "defects: it accepted infinite dimensions, masses and tendon "
+        "stiffness, and read a boolean as 1; both are now refused (F14, TLP "
+        "part). The tendon periods use a fixed 1.3 mass factor and a pitch "
+        "radius of gyration of 0.45 x 2R that the source does not cite (F15)."
+    ),
+}, {
+    "revision": "F", "date": "2026-12-25",
+    "change": (
+        "Adds the barge floater: a synthetic 60 m x 50 m x 10 m barge with "
+        "the IEA 15 MW topside, its waterplane, KB, BM, KG, GM and natural "
+        "periods worked by hand (H13). Spar, Barge and TurbineTopside had the "
+        "F12 defects: they accepted infinite dimensions, masses and "
+        "coefficients, and read a boolean as 1; all three now refuse both "
+        "(F14, rest). The barge takes KB = T/2 and scales the box waterplane "
+        "inertia by the waterplane coefficient for every block coefficient, "
+        "which the source does not justify (F16)."
+    ),
+}, {
+    "revision": "G", "date": "2026-12-25",
+    "change": (
+        "Adds the cost-driver sweep: two lever changes on the synthetic "
+        "project (substructure CAPEX -25 %, capacity factor 0.45), each "
+        "worked by hand (H14). apply_change copied the project without "
+        "validation, so a capacity factor of 1.5 or a discount rate of 0 was "
+        "computed and an infinite scale gave an infinite LCOE (F17); a boolean "
+        "lever was read as 1 (F18); an integer field was rounded, so design "
+        "life 25 x 1.01 stayed 25 years without a note (F19). All three are "
+        "now refused."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/economics.py",
+    f"{PACKAGE}/reliability.py",
+    f"{PACKAGE}/scaling.py",
+    "src/digitalmodel/base_configs/modules/floating_wind_economics/economies_of_scale.yml",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/floating_wind_economics.yml",
     "scripts/reports/build_floating_wind_module_report.py",
     "tests/reporting/test_floating_wind_module_report.py",
     "tests/floating_wind/test_economics.py",
     "tests/floating_wind/test_economics_inputs_7105.py",
+    "tests/floating_wind/test_scaling_reliability_inputs_7105.py",
+    f"{PACKAGE}/floaters.py",
+    f"{PACKAGE}/screening.py",
+    "tests/floating_wind/test_screening_inputs_7105.py",
+    "tests/floating_wind/test_semi_inputs_7105.py",
+    "tests/floating_wind/test_tlp_inputs_7105.py",
+    "tests/floating_wind/test_barge_inputs_7105.py",
+    f"{PACKAGE}/sweep.py",
+    "tests/floating_wind/test_sweep_inputs_7105.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -59,6 +147,40 @@ INPUTS = {
         "opex_per_kw_year": 100.0, "decomex_per_kw": 200.0,
     },
     "discount_sweep": [0.03, 0.05, 0.06, 0.08, 0.10],
+    # Revision B. phi and lambda are the module defaults; the scaling bases are synthetic.
+    "reliability": {"failure_rate_reduction": 0.5, "failure_related_opex_fraction": 0.93,
+                    "base_availability_loss": 0.033},
+    "scaling": {"reference_turbine_mw": 10.0, "reference_farm_mw": 100.0,
+                "capex": {"substructure": {"per_unit": 0.5},
+                          "installation": {"per_farm": 0.6}},
+                "opex": {"per_unit": 0.4}},
+    "scale_target": {"turbine_rating_mw": 20.0, "turbine_count": 10},
+    # Revision C. Synthetic spar and sea states, chosen for hand arithmetic; the
+    # topside is the module's IEA 15 MW reference (IEA_15MW_RNA).
+    "spar": {"diameter": 15.0, "draft": 120.0, "steel_mass_t": 3000.0},
+    "load_cases": [{"name": "operational", "hs_m": 3.0, "tp_s": 10.0, "steady_load_kN": 1500.0},
+                   {"name": "severe", "hs_m": 8.0, "tp_s": 14.0, "steady_load_kN": 2000.0}],
+    "criteria": {"mooring_stiffness_kN_per_m": 100.0, "max_offset_m": 30.0},
+    # Revision D. Synthetic three-column semi-submersible, chosen for hand
+    # arithmetic; the module defaults apply to the steel VCG (0.45 T) and the
+    # added-mass ratios (heave 1.0, pitch 0.4). Same sea states and criteria.
+    "semi": {"n_columns": 3, "column_diameter": 12.5, "column_radius": 40.0, "draft": 20.0,
+             "pontoon_height": 7.0, "pontoon_volume": 10000.0, "steel_mass_t": 4000.0},
+    # Revision E. Synthetic four-column TLP, chosen for hand arithmetic; the
+    # module default applies to the steel VCG (0.45 T). Tendon EA and length
+    # are synthetic, not a design.
+    "tlp": {"n_columns": 4, "column_diameter": 10.0, "column_radius": 30.0, "draft": 25.0,
+            "pontoon_height": 6.0, "pontoon_volume": 8000.0, "steel_mass_t": 3000.0,
+            "n_tendons": 4, "tendon_EA_N": 5.0e9, "tendon_length_m": 175.0},
+    # Revision F. Synthetic barge, chosen for hand arithmetic; the module
+    # defaults apply to the block coefficient (0.95), the waterplane
+    # coefficient (1.0), the steel VCG (0.50 T) and the added-mass ratios
+    # (heave 0.8, pitch 0.3). Not a design.
+    "barge": {"length": 60.0, "beam": 50.0, "draft": 10.0, "steel_mass_t": 3000.0},
+    # Revision G. Two synthetic lever changes on the synthetic project; not a
+    # cost study.
+    "sweep": [{"name": "substructure -25 %", "changes": [{"path": "capex.substructure", "scale": 0.75}]},
+              {"name": "capacity factor 0.45", "changes": [{"path": "capacity_factor", "value": 0.45}]}],
 }
 
 
@@ -97,12 +219,205 @@ def calculate():
     except ValueError as exc:
         f1 = f"ValidationError: {exc.errors()[0]['msg']}"
     return {
+        **calculate_drivers(econ, base),
+        "screening": calculate_screening(),
+        "semi": calculate_semi(),
+        "tlp": calculate_tlp(),
+        "barge": calculate_barge(),
+        "sweep": calculate_sweep(),
         "inputs": i,
         "worked": {"capex_per_kw": econ.capex.total_per_kw, "result": ec.compute_lcoe(econ).model_dump(),
                    "opex_year_20_usd": ec.opex_year_usd(econ, 20)},
         "base_case": {"inputs": base.model_dump(), "result": ec.compute_lcoe(base).model_dump()},
         "discount_sweep": [sweep(d) for d in i["discount_sweep"]],
         "f1_boolean_life": f1,
+    }
+
+
+def calculate_drivers(econ, base):
+    """Revision B: reliability and scaling on the synthetic project; packaged calibration."""
+    from digitalmodel.floating_wind import economics as ec
+    from digitalmodel.floating_wind.reliability import (
+        ReliabilityScenario, apply_reliability, lcoe_with_reliability,
+    )
+    from digitalmodel.floating_wind.scaling import (
+        EconomiesOfScale, lcoe_at_scale, scale_economics,
+    )
+
+    i = INPUTS
+    rel = apply_reliability(econ, ReliabilityScenario(**i["reliability"]))
+    bases = EconomiesOfScale.from_mapping(i["scaling"])
+    scaled = scale_economics(econ, scaling=bases, **i["scale_target"])
+    identity = lcoe_at_scale(econ, scaling=bases, turbine_rating_mw=10.0, turbine_count=10)
+
+    def refused(call):
+        try:
+            call()
+        except ValueError as exc:
+            return f"ValidationError: {exc.errors()[0]['msg']}"
+        return "accepted"
+
+    return {
+        "reliability": {"opex_per_kw_year": rel.opex_per_kw_year,
+                        "capacity_factor": rel.capacity_factor,
+                        "result": ec.compute_lcoe(rel).model_dump()},
+        "scaling": {"capex_per_kw": scaled.capex.total_per_kw,
+                    "opex_per_kw_year": scaled.opex_per_kw_year,
+                    "result": ec.compute_lcoe(scaled).model_dump(),
+                    "identity_lcoe": identity.lcoe_usd_per_mwh},
+        "packaged_calibration": {
+            "scale_20mw_x33": lcoe_at_scale(base, turbine_rating_mw=20.0, turbine_count=33).lcoe_usd_per_mwh,
+            "scale_20mw_x25": lcoe_at_scale(base, turbine_rating_mw=20.0, turbine_count=25).lcoe_usd_per_mwh,
+            **{f"reliability_{round(r * 100)}": lcoe_with_reliability(
+                base, ReliabilityScenario(failure_rate_reduction=r)).lcoe_usd_per_mwh
+               for r in (0.25, 0.5, 1.0)}},
+        "f6_boolean_count": refused(lambda: scale_economics(
+            base, turbine_rating_mw=15.0, turbine_count=True)),
+        "f7_boolean_reduction": refused(lambda: ReliabilityScenario(failure_rate_reduction=True)),
+    }
+
+
+def calculate_screening():
+    """Revision C: the concept screen on a synthetic spar, and the refused inputs."""
+    from pydantic import ValidationError
+
+    from digitalmodel.floating_wind.floaters import IEA_15MW_RNA, build_floater
+    from digitalmodel.floating_wind.screening import LoadCase, ScreeningCriteria, screen_concept
+
+    i = INPUTS
+    props = build_floater("spar", **i["spar"]).properties(IEA_15MW_RNA)
+    cases = [LoadCase(**lc) for lc in i["load_cases"]]
+    result = screen_concept("spar", i["spar"], [], IEA_15MW_RNA, cases,
+                            ScreeningCriteria(**i["criteria"]))
+    v = result.variants[0]
+
+    def refused(call):
+        try:
+            call()
+        except ValidationError as exc:
+            return f"ValidationError: {exc.errors()[0]['msg']}"
+        except ValueError as exc:
+            return f"ValueError: {exc}"
+        return "accepted"
+
+    return {
+        "topside": IEA_15MW_RNA.model_dump(),
+        "topside_cg_above_swl_m": IEA_15MW_RNA.cg_above_waterline_m(),
+        "properties": props.model_dump(mode="json"),
+        "checks": [c.model_dump() for c in v.checks],
+        "passed": v.passed, "governing_check": v.governing_check,
+        "governing_margin": v.governing_margin,
+        "f8_infinite_tp": refused(lambda: LoadCase(name="x", hs_m=3.0, tp_s=float("inf"))),
+        "f9_reversed_band": refused(lambda: ScreeningCriteria(modal_band_s=(16.0, 5.0))),
+        "f9_half_mooring": refused(lambda: ScreeningCriteria(mooring_stiffness_kN_per_m=100.0)),
+        "f10_no_load_case": refused(lambda: screen_concept("spar", i["spar"], [], IEA_15MW_RNA, [])),
+    }
+
+
+def calculate_semi():
+    """Revision D: the concept screen on a synthetic semi-submersible, and F12, F13."""
+    from pydantic import ValidationError
+
+    from digitalmodel.floating_wind.floaters import IEA_15MW_RNA, build_floater
+    from digitalmodel.floating_wind.screening import LoadCase, ScreeningCriteria, screen_concept
+
+    i = INPUTS
+    props = build_floater("semi", **i["semi"]).properties(IEA_15MW_RNA)
+    cases = [LoadCase(**lc) for lc in i["load_cases"]]
+    v = screen_concept("semi", i["semi"], [], IEA_15MW_RNA, cases,
+                       ScreeningCriteria(**i["criteria"])).variants[0]
+
+    def refused(**change):
+        try:
+            build_floater("semi", **{**i["semi"], **change})
+        except ValidationError as exc:
+            return f"ValidationError: {exc.errors()[0]['msg']}"
+        return "accepted"
+
+    return {
+        "properties": props.model_dump(mode="json"),
+        "checks": [c.model_dump() for c in v.checks],
+        "passed": v.passed, "governing_check": v.governing_check,
+        "governing_margin": v.governing_margin,
+        "f12_infinite_diameter": refused(column_diameter=float("inf")),
+        "f12_boolean_diameter": refused(column_diameter=True),
+        "f13_overlapping_columns": refused(column_radius=7.0),
+    }
+
+
+def calculate_tlp():
+    """Revision E: the TLP hydrostatics and tendon periods, and the F14 refusals."""
+    from pydantic import ValidationError
+
+    from digitalmodel.floating_wind.floaters import IEA_15MW_RNA, TLP
+
+    i = INPUTS["tlp"]
+
+    def refused(**change):
+        try:
+            TLP(**{**i, **change})
+        except ValidationError as exc:
+            return f"ValidationError: {exc.errors()[0]['msg']}"
+        return "accepted"
+
+    return {
+        "properties": TLP(**i).properties(IEA_15MW_RNA).model_dump(mode="json"),
+        "f14_infinite_ea": refused(tendon_EA_N=float("inf")),
+        "f14_boolean_diameter": refused(column_diameter=True),
+    }
+
+
+def calculate_sweep():
+    """Revision G: two lever changes on the synthetic project, and the F17-F19 refusals."""
+    from digitalmodel.floating_wind import economics as ec
+    from digitalmodel.floating_wind.sweep import DriverScenario, LeverChange, apply_change, run_sweep
+
+    econ = ec.ProjectEconomics.from_mapping(INPUTS["synthetic"])
+
+    def refused(**change):
+        try:
+            apply_change(econ, LeverChange(**change))
+        except ValueError as exc:
+            errors = getattr(exc, "errors", None)
+            return f"ValidationError: {errors()[0]['msg']}" if errors else f"ValueError: {exc}"
+        return "accepted"
+
+    rows = run_sweep(econ, [DriverScenario(**s) for s in INPUTS["sweep"]])
+    return {
+        "rows": [r.model_dump() for r in rows],
+        "f17_capacity_factor": refused(path="capacity_factor", value=1.5),
+        "f17_zero_discount": refused(path="financial.discount_rate", value=0.0),
+        "f17_infinite_scale": refused(path="capex.substructure", scale=float("inf")),
+        "f18_boolean_value": refused(path="capex.substructure", value=True),
+        "f19_fractional_life": refused(path="financial.design_life_years", scale=1.01),
+    }
+
+
+def calculate_barge():
+    """Revision F: the barge hydrostatics and periods, and the F14 refusals."""
+    from pydantic import ValidationError
+
+    from digitalmodel.floating_wind.floaters import IEA_15MW_RNA, Barge, Spar, TurbineTopside
+
+    i = INPUTS["barge"]
+
+    def refused(cls, base, **change):
+        try:
+            cls(**{**base, **change})
+        except ValidationError as exc:
+            return f"ValidationError: {exc.errors()[0]['msg']}"
+        return "accepted"
+
+    spar = INPUTS["spar"]
+    topside = IEA_15MW_RNA.model_dump()
+    return {
+        "properties": Barge(**i).properties(IEA_15MW_RNA).model_dump(mode="json"),
+        "f14_barge_infinite_beam": refused(Barge, i, beam=float("inf")),
+        "f14_barge_boolean_draft": refused(Barge, i, draft=True),
+        "f14_spar_infinite_diameter": refused(Spar, spar, diameter=float("inf")),
+        "f14_spar_boolean_draft": refused(Spar, spar, draft=True),
+        "f14_topside_infinite_hub": refused(TurbineTopside, topside, hub_height_m=float("inf")),
+        "f14_topside_boolean_rna": refused(TurbineTopside, topside, rna_mass_t=True),
     }
 
 
@@ -146,6 +461,28 @@ def render(data):
         f"<tr><td>{esc(n)}</td><td>{x['capex_per_mwh']:.3f}</td><td>{x['opex_per_mwh']:.3f}</td>"
         f"<td>{x['decomex_per_mwh']:.3f}</td><td>{x['lcoe_usd_per_mwh']:.3f}</td></tr>"
         for n, x in (("Synthetic, 100 MW", r), ("Packaged base case, 495 MW", br)))
+    rl, sc, pk = data["reliability"], data["scaling"], data["packaged_calibration"]
+    scr = data["screening"]
+    sm = data["semi"]
+    smp = sm["properties"]
+    tl = data["tlp"]
+    tlp = tl["properties"]
+    bg = data["barge"]
+    bgp = bg["properties"]
+    sw = data["sweep"]
+    swr = {x["name"]: x for x in sw["rows"]}
+    sw_sub, sw_cf = swr["substructure -25 %"], swr["capacity factor 0.45"]
+    schk = {c["name"]: c for c in sm["checks"]}
+    semi_rows = "".join(
+        f"<tr><td>{esc(c['name'])}</td><td>{c['value']:.4f}</td><td>{c['limit']:.4f}</td>"
+        f"<td>{c['margin']:.4f}</td><td>{'pass' if c['passed'] else 'FAIL'}</td><td>{esc(c['basis'])}</td></tr>"
+        for c in sm["checks"])
+    sp = scr["properties"]
+    chk = {c["name"]: c for c in scr["checks"]}
+    check_rows = "".join(
+        f"<tr><td>{esc(c['name'])}</td><td>{c['value']:.4f}</td><td>{c['limit']:.4f}</td>"
+        f"<td>{c['margin']:.4f}</td><td>{'pass' if c['passed'] else 'FAIL'}</td><td>{esc(c['basis'])}</td></tr>"
+        for c in scr["checks"])
     sweep_rows = "".join(
         f"<tr><td>{d * 100:.0f}</td><td>{x['energy_discounted_mwh']:,.0f}</td><td>{x['totex_discounted_usd'] / 1e6:.3f}</td>"
         f"<td>{x['capex_per_mwh']:.3f}</td><td>{x['lcoe_usd_per_mwh']:.3f}</td></tr>"
@@ -164,10 +501,16 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s1">1. Summary</h2>
 <p>The synthetic 100 MW project (10 &times; 10 MW, capacity factor 0.40, CAPEX 4,000 $/kW, OPEX 100 $/kW/yr escalating at 2 %, DECOMEX 200 $/kW, 5 % discount rate, 20 years) has an LCOE of {r['lcoe_usd_per_mwh']:.3f} $/MWh [H, S]. CAPEX is {r['capex_per_mwh']:.3f} $/MWh of that, OPEX {r['opex_per_mwh']:.3f} and DECOMEX {r['decomex_per_mwh']:.3f}. The engine agrees with closed-form annuity sums to a relative tolerance of 1e-12 [T]. The packaged base case (15 MW &times; 33) gives {br['lcoe_usd_per_mwh']:.3f} $/MWh. The module states that this reproduces the $184/MWh of its public source; that figure is not checked against the source here [S].</p>
 <p>The code review found two defects, now fixed. A boolean was read as a count: <code>design_life_years=True</code> became a one-year life, which gave $1,989.78/MWh for the base case, and <code>turbine_count=True</code> became one turbine. Infinite inputs were accepted: an infinite turbine rating gave a NaN LCOE, which no ranking can order, and an infinite cost gave an infinite LCOE. Both are now refused with a ValidationError. Three further findings are recorded in section 8.</p>
+<p>Revision B adds the reliability and scaling drivers. A 50 % failure-rate reduction with the module's default coefficients (93 % of OPEX failure-driven, 3.3 % energy lost to failures) cuts OPEX to {rl['opex_per_kw_year']:.3f} $/kW/yr and raises the capacity factor to {rl['capacity_factor']:.5f}; the synthetic LCOE falls to {rl['result']['lcoe_usd_per_mwh']:.3f} $/MWh [H8]. Re-costing the synthetic project from 10 MW to 20 MW turbines (10 of them) with synthetic scaling bases gives CAPEX {sc['capex_per_kw']:.0f} $/kW, OPEX {sc['opex_per_kw_year']:.0f} $/kW/yr and an LCOE of {sc['result']['lcoe_usd_per_mwh']:.3f} $/MWh [H9]. Both agree with closed-form annuities to 1e-12 [T]. The review found two defects in the drivers, now fixed: <code>scale_economics</code> did not validate the scaled project, so <code>turbine_count=True</code> gave one turbine and $1,395.62/MWh for the base case (F6), and <code>ReliabilityScenario</code> read <code>failure_rate_reduction=True</code> as a 100 % reduction (F7).</p>
+<p>Revision C adds the concept screen. A synthetic spar (diameter 15 m, draft 120 m, 3,000 t of steel) carrying the module's IEA 15 MW reference topside displaces {sp['displacement_t']:,.1f} t, needs {sp['ballast_mass_t']:,.1f} t of ballast and has GM {sp['GM_m']:.3f} m. Its heave and pitch periods are {sp['heave_natural_period_s']:.3f} s and {sp['pitch_natural_period_s']:.3f} s [H10]. Against two synthetic sea states (Tp 10 s and 14 s) and a 100 kN/m mooring with a 30 m allowable offset, every check passes, and the check with the smallest margin is {esc(scr['governing_check'])} ({scr['governing_margin']:.3f}, in the check's own unit) [H10, T]. The review found three defects, now fixed: an infinite peak period passed the motion check (F8), a reversed or NaN modal band passed periods inside it and a half-given mooring skipped the offset check (F9), and an empty load-case list gave no reason (F10).</p>
+<p>Revision D adds the semi-submersible floater. A synthetic semi (three columns of 12.5 m diameter on a 40 m radius, draft 20 m, pontoons 7 m high with 10,000 m&sup3;, 4,000 t of steel) carrying the same topside displaces {smp['displacement_t']:,.1f} t, needs {smp['ballast_mass_t']:,.1f} t of ballast and has GM {smp['GM_m']:.3f} m. Its heave and pitch periods are {smp['heave_natural_period_s']:.3f} s and {smp['pitch_natural_period_s']:.3f} s [H11]. Against the same sea states and mooring the variant {'passes every check' if sm['passed'] else 'fails at least one check'}; the check with the smallest margin is {esc(sm['governing_check'])} ({sm['governing_margin']:.3f}, in the check's own unit) [H11, T]. The review found two defects, now fixed: infinite inputs gave a NaN or infinite GM or period while the concept stayed feasible, and a boolean was read as a 1 m column (F12); columns that overlap on their ring were accepted (F13).</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
+<p>Revision F adds the barge. A synthetic barge (60 m long, 50 m beam, draft 10 m, 3,000 t of steel, module defaults for the block and waterplane coefficients) carrying the same topside displaces {bgp['displacement_t']:,.1f} t, has GM {bgp['GM_m']:.3f} m and heave and pitch periods of {bgp['heave_natural_period_s']:.3f} s and {bgp['pitch_natural_period_s']:.3f} s [H13]. <code>Spar</code>, <code>Barge</code> and <code>TurbineTopside</code> had the F12 defects, now fixed (F14, rest). The barge KB and waterplane inertia hold only for a box (F16).</p>
+<p>Revision G adds the cost-driver sweep. On the synthetic project, a 25 % cut in substructure CAPEX moves LCOE by {sw_sub['delta_vs_base']:.3f} $/MWh ({sw_sub['pct_vs_base']:.3f} %), and a capacity factor of 0.45 in place of 0.40 moves it by {sw_cf['delta_vs_base']:.3f} $/MWh ({sw_cf['pct_vs_base']:.3f} %) [H14]. Before this revision a lever change was applied without the model's checks: a capacity factor of 1.5 or a discount rate of 0 was computed, and an infinite scale gave an infinite LCOE (F17). A boolean lever was read as 1 (F18), and an integer field was rounded without a note (F19). All three are now refused.</p>
+<p>Revision E adds the tension-leg platform. A synthetic TLP (four columns of 10 m diameter on a 30 m radius, draft 25 m, pontoons 6 m high with 8,000 m&sup3;, 3,000 t of steel, four tendons of EA 5.0 &times; 10<sup>9</sup> N over 175 m) carrying the same topside displaces {tlp['displacement_t']:,.1f} t and has a hydrostatic GM of {tlp['GM_m']:.3f} m; the tendons, not the waterplane, restrain pitch, so the module reports GM without judging it. Its tendon heave and pitch periods are {tlp['heave_natural_period_s']:.3f} s and {tlp['pitch_natural_period_s']:.3f} s [H12]. These periods rest on two module factors with no cited source (F15). <code>TLP</code> had the F12 defects, now fixed: an infinite tendon stiffness or a boolean dimension was accepted (F14, TLP part).</p>
+<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>, (revision B) the <code>reliability</code> and <code>scaling</code> drivers that adjust its inputs, and (revision C) the concept screen, <code>floaters</code> and <code>screening</code>, on one spar and (revision D) one semi-submersible, (revisions E and F) a TLP and a barge, and (revision G) the cost-driver <code>sweep</code>. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The synthetic inputs are chosen for clean hand arithmetic [H]. They are not a cost estimate, a site or a project. The base-case values are the packaged YAML file. The module attributes them to public Wood plc / A. Whooley (2021), NREL 2019 Cost of Wind Energy Review and ORE Catapult (2021) sources; they are not checked against those sources here [S].</p>
 <table><thead><tr><th>Number</th><th>Synthetic</th><th>Base case</th><th>Unit</th></tr></thead><tbody>
@@ -187,13 +530,32 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4. Public names of <code>{MODULE}</code> (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Capacity 100 MW = 100,000 kW. AEP = 100 &times; 8760 &times; 0.40 = {r['aep_mwh']:,.0f} MWh/yr. Annuity factor (1 - 1.05<sup>-20</sup>) / 0.05 = 12.46221, so discounted energy is {r['energy_discounted_mwh']:,.1f} MWh. CAPEX = 4,000 &times; 100,000 = {r['capex_usd'] / 1e6:.3f} M$. Escalating OPEX: 10.000 M$ &times; (1 - (1.02 / 1.05)<sup>20</sup>) / 0.03 = {r['opex_discounted_usd'] / 1e6:.3f} M$. In year 20 the OPEX is 10.000 &times; 1.02<sup>19</sup> = {w['opex_year_20_usd'] / 1e6:.4f} M$. DECOMEX: 20.000 M$ &times; 1.05<sup>-20</sup> = {r['decomex_discounted_usd'] / 1e6:.3f} M$. Discounted TOTEX {r['totex_discounted_usd'] / 1e6:.3f} M$; LCOE = {r['totex_discounted_usd'] / 1e6:.3f} M$ / {r['energy_discounted_mwh']:,.1f} MWh = {r['lcoe_usd_per_mwh']:.3f} $/MWh [H].</p>
+<p>[H8] Reliability, r = 0.5: OPEX = 100 &times; (1 - 0.93 &times; 0.5) = {rl['opex_per_kw_year']:.3f} $/kW/yr; CF = 0.40 &times; (1 + 0.033 &times; 0.5 / 0.967) = {rl['capacity_factor']:.5f}. The closed forms above with these two values give discounted energy {rl['result']['energy_discounted_mwh']:,.1f} MWh, discounted OPEX {rl['result']['opex_discounted_usd'] / 1e6:.3f} M$ and LCOE {rl['result']['lcoe_usd_per_mwh']:.3f} $/MWh.</p>
+<p>[H9] Scaling, synthetic bases: reference 10 MW turbine and 100 MW farm; substructure 50 % per turbine, installation 60 % per farm, OPEX 40 % per turbine, the rest per MW. Target 20 MW &times; 10 = 200 MW, so both ratios are 0.5. Substructure 1,000 &times; (0.5 + 0.5 &times; 0.5) = 750 $/kW; installation 500 &times; (0.4 + 0.6 &times; 0.5) = 350 $/kW; CAPEX 4,000 - 250 - 150 = {sc['capex_per_kw']:.0f} $/kW; OPEX 100 &times; (0.6 + 0.4 &times; 0.5) = {sc['opex_per_kw_year']:.0f} $/kW/yr. LCOE = {sc['result']['lcoe_usd_per_mwh']:.3f} $/MWh. At the reference scale the call returns {sc['identity_lcoe']:.3f} $/MWh, the unscaled value.</p>
+<p>[H10] Spar, &rho; = 1025 kg/m&sup3;, g = 9.80665 m/s&sup2; [S]. A<sub>wp</sub> = &pi;/4 &times; 15&sup2; = {sp['waterplane_area_m2']:.4f} m&sup2;; V = A<sub>wp</sub> &times; 120; &Delta; = &rho; V = {sp['displacement_t']:,.3f} t. KB = T/2 = 60 m; BM = D&sup2;/(16 T) = 225/1920 = {sp['BM_m']:.7f} m. Topside CG above the waterline = (1017 &times; 150 + 1263 &times; (15 + 150)/2) / 2280 = {scr['topside_cg_above_swl_m']:.4f} m. Ballast = &Delta; - 3000 - 2280 = {sp['ballast_mass_t']:,.3f} t at 0.05 T = 6 m above the keel; steel at 0.55 T = 66 m. KG = (3000 &times; 66 + ballast &times; 6 + 2280 &times; (120 + {scr['topside_cg_above_swl_m']:.4f})) / &Delta; = {sp['KG_m']:.4f} m, so GM = 60 + {sp['BM_m']:.4f} - {sp['KG_m']:.4f} = {sp['GM_m']:.4f} m. Heave, with &Delta; in kg and 1.9 = 1 + the default heave added-mass ratio 0.9: T<sub>3</sub> = 2&pi; &radic;(1.9 &Delta; / (&rho; g A<sub>wp</sub>)) = {sp['heave_natural_period_s']:.4f} s. Pitch: I<sub>55</sub> = &Sigma; m (z - KG)&sup2; + &Delta; (D/4)&sup2;, k<sub>yy</sub> = {sp['pitch_radius_gyration_m']:.4f} m; with 1.25 = 1 + the default pitch added-inertia ratio 0.25, T<sub>5</sub> = 2&pi; &radic;(1.25 I<sub>55</sub> / (&rho; g V GM)) = {sp['pitch_natural_period_s']:.4f} s. Motion: DAF = 1/&radic;((1 - r&sup2;)&sup2; + (2 &times; 0.05 r)&sup2;) with r = T<sub>n</sub>/T<sub>p</sub>; the largest of heave and pitch over both sea states is {chk['motion']['value']:.4f}, against the default limit 2.0. Modal: both periods lie above the default 5-16 s band; the nearest is {chk['modal']['value']:.4f} s, {chk['modal']['margin']:.4f} s clear. Mooring: 2000 kN / 100 kN/m = {chk['mooring']['value']:.1f} m against 30 m.</p>
+<table><thead><tr><th>Check</th><th>Value</th><th>Limit</th><th>Margin</th><th>Verdict</th><th>Basis</th></tr></thead><tbody>{check_rows}</tbody></table>
+<p class="caption">Table 5a. Screening checks of the synthetic spar from the public API (values in m, s or -, as the basis states).</p>
+<p>[H11] Semi-submersible, n = 3, D = 12.5 m, R = 40 m, T = 20 m, pontoon height 7 m and volume 10,000 m&sup3; [S]. Column area a = &pi;/4 &times; 12.5&sup2; = 122.7185 m&sup2;; A<sub>wp</sub> = 3a = {smp['waterplane_area_m2']:.4f} m&sup2;. Submerged columns V<sub>c</sub> = 3a &times; (20 - 7); V = V<sub>c</sub> + 10,000; &Delta; = &rho; V = {smp['displacement_t']:,.3f} t. KB = (10,000 &times; 3.5 + V<sub>c</sub> &times; (7 + 13/2)) / V = {smp['KB_m']:.4f} m. I<sub>wp</sub> = 3 &pi; D<sup>4</sup>/64 + a R&sup2; &times; 3/2 (columns evenly spread on the ring, mean of r&sup2;sin&sup2;&theta; = R&sup2;/2); BM = I<sub>wp</sub>/V = {smp['BM_m']:.4f} m. Ballast = &Delta; - 4000 - 2280 = {smp['ballast_mass_t']:,.3f} t at 0.05 T = 1 m; steel at 0.45 T = 9 m; topside at 20 + {scr['topside_cg_above_swl_m']:.4f} m. KG = {smp['KG_m']:.4f} m, so GM = {smp['KB_m']:.4f} + {smp['BM_m']:.4f} - {smp['KG_m']:.4f} = {smp['GM_m']:.4f} m. Heave, with 2.0 = 1 + the default heave added-mass ratio 1.0: T<sub>3</sub> = 2&pi; &radic;(2.0 &Delta; / (&rho; g A<sub>wp</sub>)) = {smp['heave_natural_period_s']:.4f} s. Pitch: I<sub>55</sub> = &Sigma; m (z - KG)&sup2; + &Delta; (R/&radic;2)&sup2;, k<sub>yy</sub> = {smp['pitch_radius_gyration_m']:.4f} m; with 1.4 = 1 + the default pitch added-inertia ratio 0.4, T<sub>5</sub> = 2&pi; &radic;(1.4 I<sub>55</sub> / (&rho; g V GM)) = {smp['pitch_natural_period_s']:.4f} s. Motion: the largest DAF over heave and pitch and both sea states is {schk['motion']['value']:.4f}, against the default limit 2.0. Mooring: 2000 kN / 100 kN/m = {schk['mooring']['value']:.1f} m against 30 m.</p>
+<table><thead><tr><th>Check</th><th>Value</th><th>Limit</th><th>Margin</th><th>Verdict</th><th>Basis</th></tr></thead><tbody>{semi_rows}</tbody></table>
+<p class="caption">Table 5b. Screening checks of the synthetic semi-submersible from the public API (values in m, s or -, as the basis states).</p>
+<p>[H12] TLP, n = 4, D = 10 m, R = 30 m, T = 25 m, pontoon height 6 m and volume 8,000 m&sup3; [S]. Column area a = &pi;/4 &times; 10&sup2; = 78.5398 m&sup2;; A<sub>wp</sub> = 4a = {tlp['waterplane_area_m2']:.4f} m&sup2;. V<sub>c</sub> = 4a &times; (25 - 6); V = V<sub>c</sub> + 8,000; &Delta; = &rho; V = {tlp['displacement_t']:,.3f} t. KB = (8,000 &times; 3 + V<sub>c</sub> &times; (6 + 19/2)) / V = {tlp['KB_m']:.4f} m. I<sub>wp</sub> = 4 &pi; D<sup>4</sup>/64 + a R&sup2; &times; 4/2; BM = I<sub>wp</sub>/V = {tlp['BM_m']:.4f} m. Ballast = &Delta; - 3000 - 2280 = {tlp['ballast_mass_t']:,.3f} t at 0.05 T; steel at 0.45 T; KG = {tlp['KG_m']:.4f} m, so GM = {tlp['GM_m']:.4f} m. The tendons set the vertical-plane periods: k = 4 EA / L = 4 &times; 5.0 &times; 10<sup>9</sup> / 175 N/m; with the module's mass 1.3 &times; (3000 + 2280) t, T<sub>3</sub> = 2&pi; &radic;(1.3 m / k) = {tlp['heave_natural_period_s']:.4f} s. Pitch: k<sub>5</sub> = k R&sup2; / 2; k<sub>yy</sub> = 0.45 &times; 2R = 27 m; T<sub>5</sub> = 2&pi; &radic;(1.3 m k<sub>yy</sub>&sup2; / k<sub>5</sub>) = {tlp['pitch_natural_period_s']:.4f} s. The reported radius of gyration, {tlp['pitch_radius_gyration_m']:.4f} m, is the hydrostatic one from the mass stack with k<sub>yy</sub> = 27 m as the horizontal term; the period does not use it.</p>
+<p>[H13] Barge, L = 60 m, B = 50 m, T = 10 m, module defaults C<sub>B</sub> = 0.95 and C<sub>WP</sub> = 1.0 [S]. V = L B T C<sub>B</sub> = 28,500 m&sup3;; &Delta; = &rho; V = {bgp['displacement_t']:,.3f} t. A<sub>wp</sub> = C<sub>WP</sub> L B = {bgp['waterplane_area_m2']:.4f} m&sup2;. KB = T/2 = {bgp['KB_m']:.4f} m. The module takes the transverse (beam) inertia I<sub>wp</sub> = C<sub>WP</sub> L B&sup3;/12 as the smaller one; BM = I<sub>wp</sub>/V = {bgp['BM_m']:.4f} m. Ballast = &Delta; - 3000 - 2280 = {bgp['ballast_mass_t']:,.3f} t at 0.05 T = 0.5 m; steel at 0.50 T = 5 m; topside at 10 + {scr['topside_cg_above_swl_m']:.4f} m. KG = {bgp['KG_m']:.4f} m, so GM = {bgp['GM_m']:.4f} m. Heave, with 1.8 = 1 + the default heave added-mass ratio 0.8: T<sub>3</sub> = 2&pi; &radic;(1.8 &Delta; / (&rho; g A<sub>wp</sub>)) = {bgp['heave_natural_period_s']:.4f} s. Pitch: I<sub>55</sub> = &Sigma; m (z - KG)&sup2; + &Delta; B&sup2;/12, k<sub>yy</sub> = {bgp['pitch_radius_gyration_m']:.4f} m; with 1.3 = 1 + the default pitch added-inertia ratio 0.3, T<sub>5</sub> = 2&pi; &radic;(1.3 I<sub>55</sub> / (&rho; g V GM)) = {bgp['pitch_natural_period_s']:.4f} s. The beam enters both the inertia and the horizontal radius of gyration, so this period is the roll-axis value under the module's name for pitch.</p>
+<p>[H14] Sweep on the synthetic project of [H]. CAPEX enters LCOE linearly, so a change &delta;C [$/kW] moves LCOE by &delta;C P / E<sub>disc</sub>, with P = 100,000 kW and E<sub>disc</sub> = AEP (1 - 1.05<sup>-20</sup>) / 0.05 = 350,400 &times; 12.46221 = {r['energy_discounted_mwh']:,.3f} MWh. Substructure 1,000 $/kW &times; 0.75: &delta;C = -250 $/kW, &delta;LCOE = -250 &times; 100,000 / {r['energy_discounted_mwh']:,.3f} = {sw_sub['delta_vs_base']:.4f} $/MWh. Every cost is independent of the capacity factor and energy is proportional to it, so a capacity factor of 0.45 gives LCOE = {r['lcoe_usd_per_mwh']:.4f} &times; 0.40 / 0.45 = {sw_cf['lcoe_usd_per_mwh']:.4f} $/MWh, &delta;LCOE = {sw_cf['delta_vs_base']:.4f} $/MWh.</p>
 <table><thead><tr><th>Case</th><th>CAPEX [$/MWh]</th><th>OPEX [$/MWh]</th><th>DECOMEX [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{split_rows}</tbody></table>
 <p class="caption">Table 5. Levelised cost split from the public API.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S].</p>
+<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals; <code>tests/floating_wind/test_sweep_inputs_7105.py</code> checks the sweep refusals and H14 on the packaged base case. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S].</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Discount rate [%]</th><th>Discounted energy [MWh]</th><th>Discounted TOTEX [M$]</th><th>CAPEX share [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Synthetic project against discount rate, other inputs unchanged.</p>
+<table><thead><tr><th>Packaged case</th><th>Source value quoted in the module docstring [$/MWh]</th><th>Engine [$/MWh]</th></tr></thead><tbody>
+<tr><td>20 MW &times; 33 (660 MW)</td><td>161</td><td>{pk['scale_20mw_x33']:.3f}</td></tr>
+<tr><td>20 MW &times; 25 (500 MW)</td><td>172</td><td>{pk['scale_20mw_x25']:.3f}</td></tr>
+<tr><td>Failure-rate reduction 25 %</td><td>173</td><td>{pk['reliability_25']:.3f}</td></tr>
+<tr><td>Failure-rate reduction 50 %</td><td>162</td><td>{pk['reliability_50']:.3f}</td></tr>
+<tr><td>Failure-rate reduction 100 %</td><td>139</td><td>{pk['reliability_100']:.3f}</td></tr>
+</tbody></table>
+<p class="caption">Table 7. Packaged calibration points: regression values of the module, not compared with its public source here [S].</p>
 <p>The discount rate acts mainly through CAPEX. CAPEX is spent at t = 0, while the energy is discounted over the life, so the CAPEX share of LCOE rises with the rate. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -202,14 +564,28 @@ nav a {{ margin-right: 1em; }}
 <li><b>F3, open.</b> CAPEX is overnight at t = 0. There is no construction-period spend profile or interest during construction, so the LCOE of a multi-year build is understated relative to a phased-spend model [S].</li>
 <li><b>F4, open.</b> AEP is constant over the life: there is no degradation, wake loss beyond the capacity factor, or ramp-up year [S].</li>
 <li><b>F5, open.</b> <code>water_depth_m</code>, <code>distance_to_shore_km</code> and <code>fabrication_region</code> are carried for provenance only and do not change any cost. A user who changes them sees the same LCOE [S].</li>
-<li>NOT_EVALUATED: taxes, subsidies and revenue; financing structure; currency year of the cost bases; and the sub-modules floaters, screening, tradespace, reliability, scaling, sweep, qualification, standardisation and the FOWT model builders.</li>
+<li><b>F6, fixed (revision B).</b> <code>scale_economics</code> updated the project with <code>model_copy</code>, which does not validate. <code>turbine_count=True</code> gave one turbine and $1,395.62/MWh for the base case, 33.5 turbines were accepted, an infinite rating gave a NaN LCOE and a zero rating raised ZeroDivisionError. The scaled project is now validated and these raise <code>{esc(data['f6_boolean_count'])}</code> or the matching range error [S, T].</li>
+<li><b>F7, fixed (revision B).</b> <code>ReliabilityScenario</code> read <code>failure_rate_reduction=True</code> as 1.0, a 100 % reduction. Booleans are now refused for all three coefficients: <code>{esc(data['f7_boolean_reduction'])}</code> [S, T].</li>
+<li><b>F8, fixed (revision C).</b> <code>LoadCase</code> accepted an infinite peak period. The DAF then has r = 0 and equals 1.0, so the motion check passed without a sea state; <code>tp_s=True</code> was read as 1 s. Non-finite values and booleans are now refused: <code>{esc(scr['f8_infinite_tp'])}</code> [S, T].</li>
+<li><b>F9, fixed (revision C).</b> <code>ScreeningCriteria</code> accepted a reversed band (16, 5) or a NaN band, and then no period could fall inside it: the spar of H10 passed a 40-5 s band although its periods lie in 5-40 s. Infinite limits made a check vacuous, and a mooring stiffness without an allowable offset skipped the offset check without a note. These are now refused: <code>{esc(scr['f9_reversed_band'])}</code>; <code>{esc(scr['f9_half_mooring'])}</code> [S, T].</li>
+<li><b>F10, fixed (revision C).</b> <code>screen_concept</code> with no load case raised a bare <code>min()</code> error; it now raises <code>{esc(scr['f10_no_load_case'])}</code> [S, T].</li>
+<li><b>F11, open.</b> The motion check is a one-degree-of-freedom proxy at the peak period only, with a caller-set damping ratio (default 0.05). It ignores the spectral width and the coupling of surge and pitch. A spar whose periods sit above the band shows a DAF well below 1, which is a screen value, not a response [S].</li>
+<li><b>F12, fixed (revision D).</b> <code>SemiSubmersible</code> accepted an infinite diameter, radius, draft, pontoon volume, steel mass or added-mass ratio. The properties then held a NaN or infinite GM or period while <code>feasible</code> stayed True, and <code>column_diameter=True</code> was read as a 1 m column, which gave GM -29.6 m for the H11 semi. Non-finite values and booleans are now refused: <code>{esc(sm['f12_infinite_diameter'])}</code>; <code>{esc(sm['f12_boolean_diameter'])}</code> [S, T].</li>
+<li><b>F13, fixed (revision D).</b> Columns closer than their diameter on the ring (spacing 2 R sin(&pi;/n)) were accepted; their waterplane and volume were counted twice. They are now refused: <code>{esc(sm['f13_overlapping_columns'])}</code> [S, T].</li>
+<li><b>F14, open.</b> The semi model has no centre column and no heave plates; a design with either (OC4-DeepCwind, VolturnUS-S) is not represented by these inputs. <code>TLP</code> was reviewed in revision E: it accepted an infinite tendon stiffness and read a boolean dimension as 1, and both are now refused: <code>{esc(tl['f14_infinite_ea'])}</code>; <code>{esc(tl['f14_boolean_diameter'])}</code> [S, T]. <code>Spar</code>, <code>Barge</code> and <code>TurbineTopside</code> were reviewed in revision F: each accepted infinite dimensions, masses or coefficients and read a boolean as 1, and both are now refused: <code>{esc(bg['f14_barge_infinite_beam'])}</code>; <code>{esc(bg['f14_spar_boolean_draft'])}</code>; <code>{esc(bg['f14_topside_infinite_hub'])}</code> [S, T]. The open part of F14 is the semi model's missing centre column and heave plates [S].</li>
+<li><b>F15, open.</b> <code>TLP.properties</code> uses a fixed 1.3 factor on the light-ship mass for heave added mass and pitch added inertia, and a pitch radius of gyration of 0.45 &times; 2R. The module cites no source for either, so the tendon periods are not established beyond the module's own assumptions. The tendon pitch stiffness k R&sup2; / 2 assumes tendons evenly spread on the column ring [S].</li>
+<li><b>F16, open.</b> <code>Barge.properties</code> takes KB = T/2 and I<sub>wp</sub> = C<sub>WP</sub> L B&sup3;/12 for every block and waterplane coefficient. Both hold for a box (C<sub>B</sub> = C<sub>WP</sub> = 1); for the default C<sub>B</sub> = 0.95 the module's KB and BM are not established beyond its own assumption, and the scaling of the second moment by C<sub>WP</sub> is not cited. The reported pitch period uses the beam, so it is the roll-axis value [S].</li>
+<li><b>F17, fixed (revision G).</b> <code>apply_change</code> copied the project with <code>model_copy</code>, which does not validate. A capacity factor of 1.5 gave $61.33/MWh for the base case, a discount rate of 0 gave $120.62/MWh, and an infinite or NaN scale gave an infinite or NaN LCOE. The changed project is now validated, and a non-finite lever or a text field is refused: <code>{esc(sw['f17_capacity_factor'])}</code>; <code>{esc(sw['f17_zero_discount'])}</code>; <code>{esc(sw['f17_infinite_scale'])}</code> [S, T].</li>
+<li><b>F18, fixed (revision G).</b> <code>LeverChange</code> read a boolean as 1: <code>value=True</code> set the substructure to $1/kW, which gave $143.33/MWh for the base case. Booleans are now refused: <code>{esc(sw['f18_boolean_value'])}</code> [S, T].</li>
+<li><b>F19, fixed (revision G).</b> An integer field took <code>round(current &times; scale)</code>, so design life 25 &times; 1.01 stayed 25 years and the row repeated the base LCOE without a note. A change that does not land on a whole number is now refused; 25 &times; 1.2 is still 30 years: <code>{esc(sw['f19_fractional_life'])}</code> [S, T].</li>
+<li>NOT_EVALUATED: taxes, subsidies and revenue; financing structure; currency year of the cost bases; the reliability and scaling calibration (Table 7) against the Wood plc / A. Whooley (2021) slides the module cites, which this run did not read; the barge KB and BM for a hull that is not a box (F16); and the sub-modules tradespace, qualification, standardisation and the FOWT model builders.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The reliability and scaling drivers, which adjust this engine's inputs, should be the next report revision, and their calibration to the public source should be checked against that source.</p>
+<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The calibration in Table 7 should be checked against the cited slides by a reader who holds them. A cited basis for the F15 factors and the F16 barge assumptions, then the tradespace module, should be the next report revisions.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
-<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5.</li>
+<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5; [H8] and [H9] are the revision B hand calculations, [H10] the revision C spar, [H11] the revision D semi-submersible, [H12] the revision E TLP, [H13] the revision F barge, [H14] the revision G sweep.</li>
 <li>[S] Module source, docstrings and the packaged base-case YAML; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
@@ -226,7 +602,18 @@ The [module report](index.html) reviews `{MODULE}` in `{PACKAGE}`. It works
 a synthetic 100 MW project by closed-form annuities, reports the packaged
 base case and sweeps the discount rate. It records two fixed defects (a
 boolean count was accepted; infinite inputs were accepted) and three open
-findings. The other floating_wind sub-modules are not covered yet.
+findings. Revision B adds the `reliability` and `scaling` drivers, worked by
+hand, and two more fixed defects (F6, F7). Revision C adds the concept
+screen (`floaters`, `screening`) on a synthetic spar, worked by hand, and
+three more fixed defects (F8 to F10). Revision D adds a synthetic
+semi-submersible, worked by hand, and two more fixed defects (F12, F13).
+Revision E adds a synthetic TLP, worked by hand, one more fixed defect
+(F14, TLP part) and one open finding on its period factors (F15).
+Revision F adds a synthetic barge, worked by hand, the rest of F14 (Spar,
+Barge and TurbineTopside) and one open finding on the barge KB and BM (F16).
+Revision G adds the cost-driver `sweep`, worked by hand, and three more
+fixed defects (F17 to F19).
+The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
 

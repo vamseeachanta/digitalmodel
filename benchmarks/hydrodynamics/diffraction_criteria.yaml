@@ -27,6 +27,13 @@
 #   agree         difference at or below agreement_band (about 1 % or less)
 #   pass          above the band, at or below the limit
 #   fail          above the limit, or a quantity that is not finite
+#   A difference on a limit or on the band within float rounding counts as
+#   on it, so a value typed exactly on the limit passes.
+#
+# Limits on the relative and peak_relative measures are fractions below one;
+# the scorer rejects any other. Write numbers as plain decimals: the scorer
+# rejects a number that YAML 1.1 and YAML 1.2 read differently (a time such
+# as 12:30:00, digit separators, a leading zero).
 #   not_compared  one of the two results does not report the quantity (a value
 #                 the other result reports shall still be finite, or it fails)
 #

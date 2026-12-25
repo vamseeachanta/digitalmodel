@@ -515,3 +515,81 @@ def test_release_and_run_manifest_failures_are_both_reported(
         "execution completed, lock release failed (OSError) "
         "(execution failed, run manifest failed (PermissionError))"
     )
+
+
+# Issue 2124: a failed prebuilt preparation keeps its snapshot as evidence.
+def _failed_snapshots(case: Path) -> list[Path]:
+    return sorted(case.parent.glob(f".{case.name}.failed-run-*"))
+
+
+def test_check_mesh_failure_keeps_snapshot_and_releases_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case, manifest = _make_attested_case(tmp_path)
+    _patch_execution(monkeypatch, check_mesh_ok=False)
+    result = _run(case, manifest)
+    assert result.status is OpenFOAMRunStatus.FAILED
+    kept = _failed_snapshots(case)
+    assert len(kept) == 1
+    assert (kept[0] / "constant" / "polyMesh" / "points").is_file()
+    assert (kept[0] / "system" / "controlDict").is_file()
+    assert result.metadata["failed_snapshot"] == str(kept[0])
+    assert not list(case.parent.glob(f".{case.name}.run-*"))
+    assert not list(case.parent.glob(f".{case.name}.digitalmodel-run.lock"))
+
+
+def test_unexpected_error_is_reraised_unchanged_with_snapshot_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from digitalmodel.solvers.openfoam import prebuilt_mesh
+
+    case, manifest = _make_attested_case(tmp_path)
+    _patch_execution(monkeypatch)
+    original = RuntimeError("synthetic checkMesh crash")
+
+    def boom(*args, **kwargs):
+        raise original
+
+    monkeypatch.setattr(prebuilt_mesh, "_run_check_mesh", boom)
+    with pytest.raises(RuntimeError) as caught:
+        prebuilt_mesh.prepare_prebuilt_execution(case, manifest)
+    assert caught.value is original
+    kept = _failed_snapshots(case)
+    assert len(kept) == 1
+    assert any(str(kept[0]) in note for note in caught.value.__notes__)
+    assert not list(case.parent.glob(f".{case.name}.digitalmodel-run.lock"))
+
+
+def test_snapshot_kept_under_run_name_when_rename_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from digitalmodel.solvers.openfoam import prebuilt_mesh
+
+    case, manifest = _make_attested_case(tmp_path)
+    _patch_execution(monkeypatch, check_mesh_ok=False)
+
+    def no_rename(*args, **kwargs):
+        raise OSError("synthetic rename failure")
+
+    monkeypatch.setattr(prebuilt_mesh.os, "rename", no_rename)
+    with pytest.raises(prebuilt_mesh.PrebuiltMeshError) as caught:
+        prebuilt_mesh.prepare_prebuilt_execution(case, manifest)
+    assert "checkmesh" in str(caught.value).lower()
+    kept = sorted(case.parent.glob(f".{case.name}.run-*"))
+    assert len(kept) == 1
+    assert caught.value.retained_snapshot == kept[0]
+    assert not list(case.parent.glob(f".{case.name}.digitalmodel-run.lock"))
+
+
+def test_failure_before_snapshot_retains_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case, manifest = _make_attested_case(tmp_path)
+    (case / "stray.txt").write_text("synthetic residue\n", encoding="utf-8")
+    _patch_execution(monkeypatch)
+    result = _run(case, manifest)
+    assert result.status is OpenFOAMRunStatus.FAILED
+    assert "failed_snapshot" not in result.metadata
+    assert _failed_snapshots(case) == []
+    assert not list(case.parent.glob(f".{case.name}.run-*"))
+    assert not list(case.parent.glob(f".{case.name}.digitalmodel-run.lock"))

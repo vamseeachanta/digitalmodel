@@ -12,13 +12,22 @@ example distinct ``API_WELL_NUMBER`` in BSEE OGOR-A, which counts sidetracks).
 The architecture effect is separable only within a play that holds both a
 dry-tree and a subsea field. When each architecture sits in a different play
 (Mars, Miocene, vs Julia and Stones, Lower Tertiary), the per-well difference
-mixes architecture with reservoir quality, and the result says so.
+mixes architecture with reservoir quality, and the result says so. A subsea
+Miocene analog (Thunder Horse, MC778) makes the Miocene ratio separable; a
+play that still holds one architecture only is named in a caveat.
 
 Accepted inputs: ``cumulative_oil_bbl`` finite and >= 0; ``well_count`` a whole
 number > 0; ``producing_years`` and ``ooip_bbl`` None or finite and > 0, with
 ``ooip_bbl`` >= ``cumulative_oil_bbl``; ``name``, ``play`` and
 ``well_count_unit`` non-empty text; ``access_class`` an ``AccessClass``;
-``ooip_lower_bound`` a bool, True only with an ``ooip_bbl``.
+``ooip_lower_bound`` a bool, True only with an ``ooip_bbl``;
+``production_scope`` None (not stated) or the text ``"field"`` or ``"lease"``
+(case and surrounding blanks ignored).
+
+All fields shall also sum oil and count wells over one scope: a BSEE field
+code (Mars, MC807) and a lease (Julia, G20351) cover different areas, so a
+field's recovery factor on its atlas OOIP needs the field's cumulative.
+``compare_recovery`` refuses a mix of scopes, an unstated one included.
 
 ``field_ooip`` sums the per-sand oil in place (column ``OIP``, bbl) of the BSEE
 Gulf of America Gas and Oil Sands Atlas for one field, and counts the sands
@@ -55,6 +64,19 @@ class FieldRecord:
     producing_years: Optional[float] = None
     ooip_bbl: Optional[float] = None
     ooip_lower_bound: bool = False
+    production_scope: Optional[str] = None
+
+
+_SCOPES = ("field", "lease")
+
+
+def _scope(name: str, value: object) -> Optional[str]:
+    if value is None:
+        return None
+    scope = _text(f"{name} production_scope", value).lower()
+    if scope not in _SCOPES:
+        raise ValueError(f"{name}: production_scope must be one of {_SCOPES}, got {value!r}")
+    return scope
 
 
 @dataclass(frozen=True)
@@ -106,6 +128,7 @@ class RecoveryComparison:
     architecture_effect_separable: bool
     within_play_dry_to_subsea_ratio: dict[str, float]
     caveats: tuple[str, ...]
+    production_scope: Optional[str] = None
 
 
 def _is_dry(access_class: AccessClass) -> bool:
@@ -149,8 +172,8 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
 
     Returns one row per field, the dry-to-subsea ratio of pooled cumulative
     per well within each play that holds both architectures, and caveats.
-    Raises ``ValueError`` for an empty input, repeated names or mixed
-    well-count units.
+    Raises ``ValueError`` for an empty input, repeated names, mixed
+    well-count units or mixed production scopes (field, lease, not stated).
     """
     if not fields:
         raise ValueError("fields must hold at least one FieldRecord")
@@ -158,6 +181,10 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
     if len(units) != 1:
         raise ValueError(f"all fields shall count wells in one unit, got {sorted(units)}")
     rows = tuple(_row(f) for f in fields)
+    scopes = {_scope(r.name, f.production_scope) for r, f in zip(rows, fields)}
+    if len(scopes) != 1:
+        raise ValueError("all fields shall sum oil and count wells over one scope, got "
+                         + ", ".join(sorted(str(s) for s in scopes)))
     if len({r.name for r in rows}) != len(rows):
         raise ValueError("field names must be unique")
 
@@ -178,6 +205,14 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
         caveats.append("architecture and play are confounded: no play holds both a "
                        "dry-tree and a subsea field, so the per-well difference mixes "
                        "architecture with reservoir quality")
+    elif both:
+        single = [p for p in sorted({r.play for r in rows})
+                  if len({_is_dry(r.access_class) for r in rows if r.play == p}) == 1]
+        if single:
+            caveats.append("architecture and play are confounded in " + ", ".join(single)
+                           + ": each holds one architecture only, so its per-well "
+                           "difference against another play mixes architecture with "
+                           "reservoir quality")
     if any(r.recovery_factor is None for r in rows):
         caveats.append("cumulative oil per well is not a recovery factor: OOIP not "
                        "supplied for every field")
@@ -189,7 +224,8 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
     if None in years.values() or len(set(years.values())) > 1:
         caveats.append("fields differ in producing age (or age not given): "
                        "cumulative per well is not comparable as ultimate recovery")
-    return RecoveryComparison(rows, units.pop(), bool(ratios), ratios, tuple(caveats))
+    return RecoveryComparison(rows, units.pop(), bool(ratios), ratios, tuple(caveats),
+                              scopes.pop())
 
 
 def _cell(label: str, value: object) -> str:
@@ -238,10 +274,12 @@ def recovery_table(comparison: RecoveryComparison) -> str:
             f"| {_mmbbl(f'{name} cumulative_oil_bbl', r.cumulative_oil_bbl)} | {int(wells)} "
             f"| {_mmbbl(f'{name} cum_per_well_bbl', r.cum_per_well_bbl)} | {per_year} | {rf} |"
         )
+    scope = comparison.production_scope
+    scope = "" if scope is None else f", per {_scope('comparison', scope)}"
     ratios = ", ".join(f"{_cell('play', play)}: {positive(f'{play} ratio', ratio):.2f}"
                        for play, ratio in comparison.within_play_dry_to_subsea_ratio.items())
     lines += ["", "Table: dry-tree vs subsea recovery comparison, cumulative oil per "
-              f"well counted as {unit}.", "",
+              f"well counted as {unit}{scope}.", "",
               "Within-play dry/subsea ratio of oil per well: "
               + (ratios or "none (no play holds both architectures)")]
     if comparison.caveats:
