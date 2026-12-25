@@ -62,18 +62,40 @@ def _increasing(values, name: str) -> None:
         raise ValueError(f"{name} must be nonnegative and strictly increasing")
 
 
+def _per_module(values, name, mean, mean_name, size, label, positive, what):
+    """One value per module (or gap) whose mean is the scalar field; () = uniform."""
+    if isinstance(values, tuple) and not values:
+        return ()
+    if np.ndim(values) != 1 or isinstance(values, (str, bytes)):
+        raise ValueError(f"{name} must be a sequence of {what}")
+    try:
+        numbers = validate.non_negative_values(name, values)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must hold valid {what}: {exc}") from exc
+    if positive and (numbers == 0).any():
+        raise ValueError(f"{name} must hold positive {what}")
+    if not len(numbers):  # a parquet round trip of () gives an empty array
+        return ()
+    if len(numbers) != size:
+        raise ValueError(f"{name} needs {label} {what}")
+    if not math.isclose(float(numbers.mean()), mean, rel_tol=1e-9, abs_tol=1e-12):
+        raise ValueError(f"{mean_name} must equal the mean of {name}")
+    return () if bool(np.all(numbers == mean)) else tuple(map(float, numbers))
+
+
 @dataclass(frozen=True)
 class BuoyancyLayout:
-    """Modules of one length and uplift; spacing is clear gap, uplift per module.
+    """Buoyancy modules along the riser; spacing is clear gap, uplift per module.
 
     Accepted input: module_count a positive whole number (Python or NumPy
     integer, or a whole float); module length and net uplift positive and
     finite; spacing and start nonnegative and finite. Booleans, None, text,
     complex and time values are refused. A uniform layout leaves
-    ``module_gaps_m`` empty. An irregular layout gives one nonnegative finite
-    clear gap per adjacent module pair, in order from the start; then
-    ``module_spacing_m`` shall equal their mean, so the run length is
-    unchanged. Empty or equal gaps are stored as the uniform layout.
+    ``module_gaps_m``, ``module_lengths_m`` and ``module_uplifts_N`` empty.
+    An irregular layout gives one nonnegative finite clear gap per adjacent
+    module pair, and/or one positive finite length [m] or net uplift [N] per
+    module, in order from the start; the matching scalar field shall then
+    equal their mean. Empty or all-equal values are stored as uniform.
     """
 
     module_count: int
@@ -82,6 +104,8 @@ class BuoyancyLayout:
     net_buoyancy_per_module_N: float
     buoyancy_start_m: float
     module_gaps_m: tuple[float, ...] = ()
+    module_lengths_m: tuple[float, ...] = ()
+    module_uplifts_N: tuple[float, ...] = ()
 
     def __post_init__(self):
         def number(name, value, check, message):
@@ -108,22 +132,17 @@ class BuoyancyLayout:
             buoyancy_start_m=number("buoyancy_start_m", self.buoyancy_start_m,
                                     validate.non_negative, places),
         )
-        gaps = self.module_gaps_m
-        if isinstance(gaps, tuple) and not gaps:
-            values["module_gaps_m"] = ()
-        else:
-            if np.ndim(gaps) != 1 or isinstance(gaps, (str, bytes)):
-                raise ValueError("module_gaps_m must be a sequence of gaps")
-            gaps = validate.non_negative_values("module_gaps_m", gaps)
-            if len(gaps) and len(gaps) != values["module_count"] - 1:
-                raise ValueError("module_gaps_m needs module_count - 1 gaps")
-            mean = float(gaps.mean()) if len(gaps) else values["module_spacing_m"]
-            if not math.isclose(mean, values["module_spacing_m"],
-                                rel_tol=1e-9, abs_tol=1e-12):
-                raise ValueError("module_spacing_m must equal the mean of module_gaps_m")
-            # Empty (a parquet round trip of ()) or equal gaps: uniform layout.
-            same = bool(np.all(gaps == values["module_spacing_m"]))
-            values["module_gaps_m"] = () if same else tuple(map(float, gaps))
+        n = values["module_count"]
+        for name, scalar, size, label, positive, what in (
+            ("module_gaps_m", "module_spacing_m", n - 1, "module_count - 1",
+             False, "gaps"),
+            ("module_lengths_m", "module_length_m", n, "module_count",
+             True, "per-module lengths"),
+            ("module_uplifts_N", "net_buoyancy_per_module_N", n, "module_count",
+             True, "per-module uplifts"),
+        ):
+            values[name] = _per_module(getattr(self, name), name, values[scalar],
+                                       scalar, size, label, positive, what)
         for name, value in values.items():
             object.__setattr__(self, name, value)
 
@@ -132,14 +151,26 @@ class BuoyancyLayout:
         """Arc position of each module's start [m], from the riser top."""
         gaps = self.module_gaps_m or (self.module_spacing_m,) * (self.module_count - 1)
         starts = [self.buoyancy_start_m]
-        for gap in gaps:
-            starts.append(starts[-1] + self.module_length_m + gap)
+        for length, gap in zip(self.lengths_m, gaps):
+            starts.append(starts[-1] + length + gap)
         return tuple(starts)
+
+    @property
+    def lengths_m(self) -> tuple[float, ...]:
+        """Length of each module [m], in order from the start."""
+        return self.module_lengths_m or (self.module_length_m,) * self.module_count
+
+    @property
+    def total_net_buoyancy_N(self) -> float:
+        """Sum of the net uplift of every module [N]."""
+        if self.module_uplifts_N:
+            return math.fsum(self.module_uplifts_N)
+        return self.module_count * self.net_buoyancy_per_module_N
 
     @property
     def end_m(self) -> float:
         """Arc position where the last module ends [m]."""
-        return self.module_starts_m[-1] + self.module_length_m
+        return self.module_starts_m[-1] + self.lengths_m[-1]
 
     def to_dict(self) -> dict:
         """Return the exact parameter fields stored in each atlas row."""
