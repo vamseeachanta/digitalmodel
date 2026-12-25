@@ -1,1 +1,1 @@
-- Umbilical catalogue: A02 steep-S umbilical pair on the mid-water arch (part of #7296).
+- Umbilical catalogue: the A02 steep-S umbilical (`Umb upper`, `Umb lower`) and its line type, with value checks against the example model (part of #7296).

@@ -95,6 +95,22 @@
       "normal_added_mass_coefficient": 0.89,
       "normal_drag_coefficient": 0.73,
       "axial_drag_coefficient": 0.41
+    },
+    {
+      "id": "a02-umbilical",
+      "status": "cited",
+      "citation_id": "orcina-a02",
+      "source_line_type": "Umb",
+      "role": "bare_umbilical",
+      "outer_diameter_m": 0.254,
+      "mass_per_length_kg_m": 116.1288,
+      "bending_stiffness_n_m2": 49161.192,
+      "axial_stiffness_n": 365760000.0,
+      "torsional_stiffness_n_m2": null,
+      "minimum_bend_radius_m": null,
+      "normal_added_mass_coefficient": 1,
+      "normal_drag_coefficient": null,
+      "axial_drag_coefficient": 0.008
     }
   ],
   "configurations": [
@@ -182,6 +198,56 @@
         {
           "line_type_id": "c03-umbilical",
           "length_m": 36.2
+        }
+      ]
+    },
+    {
+      "id": "a02-umb-upper",
+      "status": "cited",
+      "citation_id": "orcina-a02",
+      "source_line": "Umb upper",
+      "configuration": "steep_s_upper",
+      "water_depth_m": 100,
+      "seawater_density_kg_m3": 1025.0,
+      "end_a": "FPSO",
+      "end_b": "Arch",
+      "sections": [
+        {
+          "line_type_id": "a02-umbilical",
+          "length_m": 5
+        },
+        {
+          "line_type_id": "a02-umbilical",
+          "length_m": 120
+        },
+        {
+          "line_type_id": "a02-umbilical",
+          "length_m": 12
+        }
+      ]
+    },
+    {
+      "id": "a02-umb-lower",
+      "status": "cited",
+      "citation_id": "orcina-a02",
+      "source_line": "Umb lower",
+      "configuration": "steep_s_lower",
+      "water_depth_m": 100,
+      "seawater_density_kg_m3": 1025.0,
+      "end_a": "Arch",
+      "end_b": "Anchored",
+      "sections": [
+        {
+          "line_type_id": "a02-umbilical",
+          "length_m": 8
+        },
+        {
+          "line_type_id": "a02-umbilical",
+          "length_m": 32
+        },
+        {
+          "line_type_id": "a02-umbilical",
+          "length_m": 5
         }
       ]
     }
