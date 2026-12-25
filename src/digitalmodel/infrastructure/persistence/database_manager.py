@@ -13,9 +13,26 @@ from sqlalchemy import create_engine, exc
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import QueuePool
 
+from digitalmodel.common.validate import in_range
 from digitalmodel.infrastructure.utils.odbc import odbc_connection_string
 
 logger = logging.getLogger(__name__)
+
+
+def _parse_port(value: Any) -> int:
+    """Return a TCP port: an integer, or a string of ASCII digits, in [1, 65535].
+
+    Strings come from the DB_PORT environment variable. Booleans, NaN, None,
+    non-integral floats and other text are refused.
+    """
+    if isinstance(value, str):
+        if not (value.isascii() and value.isdigit()):
+            raise ValueError(f"port must be a whole number, got {value!r}")
+        value = int(value)
+    number = in_range("port", value, 1, 65535)
+    if not number.is_integer():
+        raise ValueError(f"port must be a whole number, got {value!r}")
+    return int(number)
 
 
 class DatabaseManager:
@@ -220,20 +237,34 @@ class DatabaseManager:
             return f"mssql+pyodbc:///?odbc_connect={quote_plus(conn_str)}"
 
     def _build_mongodb_string(self, config: Dict[str, Any]) -> str:
-        """Build MongoDB connection string"""
+        """Build a MongoDB connection string.
+
+        ``user``, ``password``, ``host`` and ``database`` must be ``str``
+        (TypeError otherwise); ``port`` is checked by ``_parse_port``.
+        Credentials are used only when both user and password are non-empty.
+        A ``connection_string`` entry is returned unchanged.
+        """
         if 'connection_string' in config:
             return config['connection_string']
 
-        user = config.get('user', '')
-        password = config.get('password', '')
-        host = config.get('host', 'localhost')
-        port = config.get('port', 27017)
-        database = config.get('database', 'admin')
+        text = {}
+        for key, default in (('user', ''), ('password', ''),
+                             ('host', 'localhost'), ('database', 'admin')):
+            value = config.get(key, default)
+            if not isinstance(value, str):
+                raise TypeError(f"MongoDB {key} must be a string, got {value!r}")
+            text[key] = value
+        port = _parse_port(config.get('port', 27017))
+        address = f"{text['host']}:{port}/{text['database']}"
 
-        if user and password:
-            return f"mongodb://{user}:{password}@{host}:{port}/{database}"
-        else:
-            return f"mongodb://{host}:{port}/{database}"
+        if text['user'] and text['password']:
+            # SECURITY (#7160): percent-encode the credentials with quote_plus,
+            # the form pymongo documents, so a ':', '@', '/' or '#' in the
+            # user or password cannot corrupt the URL.
+            user = quote_plus(text['user'])
+            password = quote_plus(text['password'])
+            return f"mongodb://{user}:{password}@{address}"
+        return f"mongodb://{address}"
 
     def _build_access_string(self, config: Dict[str, Any]) -> str:
         """Build MS Access connection string"""
@@ -550,6 +581,9 @@ class DatabaseManager:
             'schema': db_properties.get('schema'),
             'highAvailability': db_properties.get('highAvailability', True)
         }
+        # A key missing from db_properties takes the builder default instead
+        # of a None that the builders refuse.
+        config = {key: value for key, value in config.items() if value is not None}
 
         connection_string = db_properties.get('connection_string')
 
