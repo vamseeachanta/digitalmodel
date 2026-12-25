@@ -26,7 +26,11 @@
     "source_environment.wave.tz_s": "s",
     "source_environment.wave.direction_deg": "deg (OrcaFlex global)",
     "source_environment.current_reference_speed_m_s": "m/s",
-    "source_environment.current_direction_deg": "deg (OrcaFlex global)"
+    "source_environment.current_direction_deg": "deg (OrcaFlex global)",
+    "support_path.origin_position_m": "m (vessel axes, OrcaFlex SupportPathOriginPos)",
+    "support_path.origin_orientation_deg": "deg (OrcaFlex SupportPathOriginOrientation)",
+    "support_path.supports.arc_length_m": "m (from the support path origin)",
+    "support_path.supports.z_offset_m": "m (OrcaFlex SupportzOffset)"
   },
   "records": [
     {
@@ -56,6 +60,75 @@
         "straight_length_m": 20.0,
         "curved_length_m": 100.0,
         "radius_m": 150.0
+      },
+      "support_path": {
+        "origin_position_m": [
+          -30.0,
+          0.0,
+          9.0
+        ],
+        "origin_orientation_deg": [
+          180.0,
+          0.0,
+          0.0
+        ],
+        "supports": [
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 5.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 10.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 15.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 20.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 32.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 44.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 56.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 68.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 80.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 92.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 104.0,
+            "z_offset_m": 1.0
+          }
+        ]
       },
       "tensioner_set_tension_n": null,
       "seabed": {
