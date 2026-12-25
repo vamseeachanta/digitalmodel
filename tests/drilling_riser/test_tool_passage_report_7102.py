@@ -41,6 +41,6 @@ def test_overflow_is_refused_not_infinite(call):
 def test_results_are_python_floats_for_numpy_inputs():
     value = minimum_riser_id_required(np.float32(450.0), np.float32(12.5))
     assert type(value) is float and math.isfinite(value)
-    # float32 inputs are widened before the sum: 3e38 + 2 x 3e38 = 9e38 m, finite.
+    # float32 inputs are widened before the sum: 3e38 + 2 x 3e38 = 9e38 mm, finite.
     wide = minimum_riser_id_required(np.float32(3.0e38), np.float32(3.0e38))
     assert type(wide) is float and wide == pytest.approx(9.0e38, rel=1e-6)
