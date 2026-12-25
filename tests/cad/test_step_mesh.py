@@ -11,6 +11,14 @@ Hand values, STEP written in millimetres:
 - the same box with a radius 2 mm hole through z at (5, 10) mm: the hole wall
   is a reversed face; volume 6000 - pi * 2**2 * 30 = 5623.009 mm3, and the
   inscribed hole polygon leaves the faceted solid slightly above that.
+- the box moved to the corner (5, -10, 2) mm beside a free 50 x 50 mm face at
+  z = 100 mm: only the box is a solid, so 12 triangles, extent (0.005, -0.010,
+  0.002) to (0.015, 0.010, 0.032) m and volume 6.0e-6 m3. Off the origin every
+  face has x.n != 0, so a wrong-way face changes the volume. Before the fix the
+  free face added 2 triangles and stretched the extent to (0.050, 0.050, 0.100).
+- BRepMesh refuses deflections below Precision::Confusion = 1e-7 m and angles
+  below Precision::Angular = 1e-12 rad (Standard_NumericError); the box meshes
+  at both limits exactly, 12 triangles.
 """
 
 import json
@@ -60,6 +68,24 @@ def test_missing_kernel_names_cad_extra(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "OCP", None)
     with pytest.raises(ImportError, match=r"digitalmodel\[cad\]"):
         tessellate_step(tmp_path / "p.step", np.float32(1e-3), np.int32(1))
+
+
+@pytest.mark.parametrize("linear", [9.99e-8, np.float32(9.99e-8), 1e-8, 1e-12, 5e-324])
+def test_linear_deflection_below_kernel_limit_refused(tmp_path, linear, monkeypatch):
+    monkeypatch.setitem(sys.modules, "OCP", None)
+    path = tmp_path / "p.step"
+    path.write_text("x", encoding="ascii")
+    with pytest.raises(ValueError, match="linear_deflection_m"):
+        tessellate_step(path, linear)
+
+
+@pytest.mark.parametrize("angular", [9.99e-13, 1e-13, 5e-324])
+def test_angular_deflection_below_kernel_limit_refused(tmp_path, angular, monkeypatch):
+    monkeypatch.setitem(sys.modules, "OCP", None)
+    path = tmp_path / "p.step"
+    path.write_text("x", encoding="ascii")
+    with pytest.raises(ValueError, match="angular_deflection_rad"):
+        tessellate_step(path, 1e-3, angular)
 
 
 ocp = pytest.importorskip("OCP", reason="STEP kernel requires digitalmodel[cad]")
@@ -144,3 +170,57 @@ def test_shape_without_solid_refused(tmp_path):
     face = BRepBuilderAPI_MakeFace(gp_Pln(), 0.0, 1.0, 0.0, 1.0).Face()
     with pytest.raises(CadReadError, match="no solid"):
         tessellate_step(_write_step(face, tmp_path / "face.step"), 1e-3)
+
+
+def test_free_face_beside_solid_not_meshed(tmp_path):
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Ax3, gp_Dir, gp_Pln, gp_Pnt
+    from OCP.TopoDS import TopoDS_Compound
+
+    compound = TopoDS_Compound()
+    builder = BRep_Builder()
+    builder.MakeCompound(compound)
+    builder.Add(compound, BRepPrimAPI_MakeBox(gp_Pnt(5.0, -10.0, 2.0), 10.0, 20.0, 30.0).Shape())
+    plane = gp_Pln(gp_Ax3(gp_Pnt(0.0, 0.0, 100.0), gp_Dir(0, 0, 1)))
+    builder.Add(compound, BRepBuilderAPI_MakeFace(plane, 0.0, 50.0, 0.0, 50.0).Face())
+    geometry = tessellate_step(_write_step(compound, tmp_path / "box_face.step"), 1e-3)
+    assert len(geometry.entities) == 12 and len(geometry.points) == 24
+    points = np.array(geometry.points)
+    assert points.min(axis=0) == pytest.approx((0.005, -0.010, 0.002), abs=1e-12)
+    assert points.max(axis=0) == pytest.approx((0.015, 0.010, 0.032), abs=1e-12)
+    assert _volume(geometry) == pytest.approx(6.0e-6, rel=1e-9)
+    assert write_stl(geometry, tmp_path / "box_face.stl")["facets"] == 12
+
+
+@pytest.mark.parametrize("linear", [1e-7, np.float32(1e-7), np.int64(1), 1e300])
+def test_linear_deflection_at_kernel_limit_meshes(tmp_path, linear):
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+
+    path = _write_step(BRepPrimAPI_MakeBox(10.0, 20.0, 30.0).Shape(), tmp_path / "box.step")
+    geometry = tessellate_step(path, linear)
+    assert len(geometry.entities) == 12
+    assert _volume(geometry) == pytest.approx(6.0e-6, rel=1e-9)
+
+
+@pytest.mark.parametrize("angular", [1e-12, np.int64(1), np.float64(math.pi)])
+def test_angular_deflection_at_kernel_limit_meshes(tmp_path, angular):
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+
+    path = _write_step(BRepPrimAPI_MakeBox(10.0, 20.0, 30.0).Shape(), tmp_path / "box.step")
+    geometry = tessellate_step(path, 1e-3, angular)
+    assert len(geometry.entities) == 12
+    assert _volume(geometry) == pytest.approx(6.0e-6, rel=1e-9)
+
+
+def test_kernel_itself_refuses_below_the_limits():
+    """The limits are the kernel's: BRepMesh raises just below each one."""
+    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+
+    box = BRepPrimAPI_MakeBox(10.0, 20.0, 30.0).Shape()
+    BRepMesh_IncrementalMesh(box, 1e-7, False, 1e-12, True)
+    for linear, angular in ((9.99e-8, 0.5), (1e-3, 9.99e-13)):
+        with pytest.raises(Exception, match="invalid parameter"):
+            BRepMesh_IncrementalMesh(box, linear, False, angular, True)

@@ -284,8 +284,11 @@ the values against closed-form volumes and extents.
 `digitalmodel.cad.step_mesh.tessellate_step` meshes the faces of the same
 STEP solids with OpenCASCADE `BRepMesh` and returns the triangles as a
 `CadGeometry` in metres, which `write_stl` and `write_gltf` export. The caller
-sets the chord deflection in metres and the angular deflection in radians,
-(0, pi]; triangles on reversed faces are flipped so every normal points out of
+sets the chord deflection in metres, at least 1e-7, and the angular deflection
+in radians, [1e-12, pi]; smaller values are refused because the kernel
+rejects them (Precision::Confusion and Precision::Angular). Only faces that
+bound a solid are meshed, so a free face or open shell in the same file is left
+out. Triangles on reversed faces are flipped so every normal points out of
 the solid. Facets are chords of curved faces: a synthetic cylinder's faceted
 volume lies within 1% below the closed form, and a drilled box checks the hole
 wall's outward winding. Watertightness and fidelity are NOT_EVALUATED.
