@@ -1,0 +1,1 @@
+- `slay_layout_campaign`: an `os.PathLike` whose `os.fspath` is empty or bytes is now refused with `TypeError` instead of falling back to the current folder (follow-up to #6928).
