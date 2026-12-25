@@ -30,6 +30,7 @@ class ConnectionType(str, Enum):
     FIXED = "fixed"
     FREE = "free"
     BUOY = "buoy"
+    LINE = "line"
 
 
 class RiserLineType(BaseModel):
@@ -129,8 +130,9 @@ class EndConnection(BaseModel):
     End connection specification for a riser.
 
     Attributes:
-        type: Connection type (vessel, anchor, fixed, buoy).
-        name: Connected object name (vessel/buoy name). Required for vessel/buoy.
+        type: Connection type (vessel, anchor, fixed, free, buoy, line).
+        name: Connected object name (vessel, buoy or line name). Required for
+            vessel, buoy and line.
         position: Connection position [x, y, z] (m). For ``anchor`` the z is
             the height above the seabed (OrcaFlex ``Anchored``) and must be
             >= 0; for ``fixed`` it is global (#3988).
@@ -138,6 +140,11 @@ class EndConnection(BaseModel):
         declination: Declination angle (deg). Default 90 (vertical).
         gamma: Gamma rotation angle (deg). Default 0.
         bending_stiffness: End bending stiffness (kN.m/rad). Default 0 (pinned).
+        z_relative_to: For ``line`` only, and required there: the end of the
+            connected line, ``End A`` or ``End B``, that the position is
+            measured from (OrcaFlex ``ConnectionzRelativeTo``; for example the
+            bridle ends on the tethers of the public Orcina example "A02
+            Steep S", #7296). The position is then in that line's end axes.
     """
 
     type: ConnectionType = Field(..., description="Connection type")
@@ -149,6 +156,8 @@ class EndConnection(BaseModel):
     declination: float = Field(default=90, ge=0, le=180, description="Declination (deg)")
     gamma: float = Field(default=0, description="Gamma rotation (deg)")
     bending_stiffness: float = Field(default=0, ge=0, description="End stiffness (kN.m/rad)")
+    z_relative_to: str | None = Field(
+        default=None, description="Line end the position is measured from (line only)")
 
     @field_validator("position")
     @classmethod
@@ -159,9 +168,23 @@ class EndConnection(BaseModel):
 
     @model_validator(mode="after")
     def validate_name_for_type(self) -> "EndConnection":
-        """Validate name is provided for vessel/buoy connections."""
-        if self.type in (ConnectionType.VESSEL, ConnectionType.BUOY) and not self.name:
+        """Validate name is provided for vessel, buoy and line connections."""
+        if self.type in (ConnectionType.VESSEL, ConnectionType.BUOY,
+                         ConnectionType.LINE) and not self.name:
             raise ValueError(f"Connection type '{self.type.value}' requires 'name' field")
+        return self
+
+    @model_validator(mode="after")
+    def validate_z_relative_to(self) -> "EndConnection":
+        """A line end names the connected line's end; other ends name none."""
+        if self.type == ConnectionType.LINE:
+            if self.z_relative_to not in ("End A", "End B"):
+                raise ValueError(
+                    "a 'line' connection needs z_relative_to 'End A' or 'End B', "
+                    f"got {self.z_relative_to!r}")
+        elif self.z_relative_to is not None:
+            raise ValueError(
+                f"z_relative_to is only read for a 'line' connection, not '{self.type.value}'")
         return self
 
     @model_validator(mode="after")
@@ -678,6 +701,17 @@ class Riser(BaseModel):
                     f"Buoy '{buoy.name}' connection '{buoy.connection}' must be "
                     f"one of {sorted(builtins)} or the vessel '{self.vessel.name}'"
                 )
+        line_names = {line.name for line in self.lines}
+        for line in self.lines:
+            for end in (line.end_a, line.end_b):
+                if end.type != ConnectionType.LINE:
+                    continue
+                if end.name == line.name:
+                    raise ValueError(f"Line '{line.name}' connects an end to itself")
+                if end.name not in line_names:
+                    raise ValueError(
+                        f"Line '{line.name}' connects to '{end.name}', "
+                        f"which is not a riser line {sorted(line_names)}")
         if self.buoys:
             for line in self.lines:
                 for end in (line.end_a, line.end_b):
