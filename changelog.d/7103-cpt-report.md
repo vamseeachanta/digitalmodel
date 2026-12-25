@@ -1,1 +1,1 @@
-- Geotechnical module report revision E: the cpt module, with an API inventory and a hand check of qt, qn, Rf and Bq (part of #7103).
+- Geotechnical module report revision E: the cpt module, with an API inventory and a hand check of qt, qn, Rf and Bq (part of #7103). The new numbers in results.json are synthetic inputs and their API outputs; no existing value changes.
