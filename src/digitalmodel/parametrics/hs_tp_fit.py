@@ -31,7 +31,9 @@ not established by this fit.
 ``data/wave_scatter`` row by its id (``HELD_SERIES``). On the NDBC 44008 and
 42002 2019-2023 records the model Hs quantiles from 50 % to 99.9 % lie within
 5 % of the record's; the 1 % quantile does not (tested). The 2006-2009 Exmouth
-record is refused: its sigma(h) fit is not positive at Hs 0.45 m.
+record is refused: its sigma(h) fit is not positive at Hs 0.45 m. On the
+NDBC 44008 2015-2018 record the same 5 % holds from 50 % up; the fitted median
+Tp of its 3.0-3.5 m bin is 3.06 % under the record's (tested).
 """
 
 from __future__ import annotations
@@ -204,6 +206,7 @@ HELD_SERIES = {
     "dotwa-cape-naturaliste-02-2011-2020": "DOTWA_CAPE_NATURALISTE_02",
     "ndbc-44008-2019-2023": "NDBC_44008_2019_2023",
     "ndbc-42002-2019-2023": "NDBC_42002_2019_2023",
+    "ndbc-44008-2015-2018": "NDBC_44008_2015_2018",
 }
 
 
