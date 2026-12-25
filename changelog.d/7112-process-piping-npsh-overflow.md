@@ -1,0 +1,1 @@
+- `process_piping.npsh`: `npsh_available`, `check_suction` and `total_dynamic_head` refuse overflowing inputs and results with `ValueError` instead of `OverflowError` or an infinite head; module report revision J records the fix as F11 (#7112).
