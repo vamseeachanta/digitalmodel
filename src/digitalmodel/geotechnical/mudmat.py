@@ -34,6 +34,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
+from digitalmodel.common import validate as _validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -57,12 +58,21 @@ class BearingCapacityResult:
 
 
 def _validate_finite_inputs(**inputs: float | None) -> None:
-    """Reject Boolean and non-finite inputs before calculator arithmetic."""
+    """Reject non-real and non-finite inputs before calculator arithmetic.
+
+    ``common.validate.finite`` accepts a Python or NumPy real scalar (a 0-d
+    numeric array too) and refuses Python and NumPy booleans, NaN, infinities,
+    complex numbers, text, ``np.timedelta64`` and ``np.datetime64``. Every
+    refusal is raised here as ``ValueError`` naming the argument. ``None``
+    marks an optional argument left unset.
+    """
     for name, value in inputs.items():
-        if value is not None and (
-            isinstance(value, bool) or not math.isfinite(value)
-        ):
-            raise ValueError(f"{name} must be a finite number")
+        if value is None:
+            continue
+        try:
+            _validate.finite(name, value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{name} must be a finite number") from exc
 
 
 def bearing_capacity_factors(phi_deg: float) -> tuple[float, float, float]:
@@ -164,6 +174,7 @@ def mudmat_bearing_capacity(
     interface_friction_angle_deg: float | None = None,
     eccentricity_axis: Literal["B", "L"] = "B",
     horizontal_load_kn: float = 0.0,
+    moment_other_axis_knm: float = 0.0,
 ) -> BearingCapacityResult:
     """General bearing capacity + sliding for a rectangular mudmat.
 
@@ -176,6 +187,11 @@ def mudmat_bearing_capacity(
     Returned effective dimensions retain their original axis identities;
     bearing factors use the shorter/longer effective dimensions.
 
+    ``moment_other_axis_knm`` gives two-way eccentricity: its eccentricity
+    e2 = abs(M2)/V reduces the other plan dimension, so B' = B - 2 e_B and
+    L' = L - 2 e_L (Meyerhof 1953; the effective area of DNV-RP-C212). The
+    default 0 leaves the one-way result unchanged.
+
     ``horizontal_load_kn`` is the size of the horizontal load at base level. It
     lowers ``vertical_capacity_kn`` through the load-inclination factors, so that
     value is the vertical capacity available while this horizontal load acts. If
@@ -184,8 +200,9 @@ def mudmat_bearing_capacity(
     slides, and the bearing capacity is returned as zero with a note.
     """
     # #5364: refuse NaN and values with no physical meaning.
-    v = float(submerged_unit_weight_kn_m3)
-    if not (math.isfinite(v) and v >= 0):
+    try:
+        _validate.non_negative("submerged_unit_weight_kn_m3", submerged_unit_weight_kn_m3)
+    except (TypeError, ValueError):
         raise ValueError(f"submerged_unit_weight_kn_m3 must be finite and >= 0, got {submerged_unit_weight_kn_m3!r}")
     _validate_finite_inputs(
         width_b_m=width_b_m,
@@ -199,6 +216,7 @@ def mudmat_bearing_capacity(
         effective_cohesion_kpa=effective_cohesion_kpa,
         interface_friction_angle_deg=interface_friction_angle_deg,
         horizontal_load_kn=horizontal_load_kn,
+        moment_other_axis_knm=moment_other_axis_knm,
     )
     if width_b_m <= 0.0 or length_l_m <= 0.0:
         raise ValueError("foundation width and length must be positive")
@@ -254,19 +272,21 @@ def mudmat_bearing_capacity(
         raise ValueError("condition must be 'undrained' or 'drained'")
 
     # Effective dimensions (Meyerhof effective area) for moment eccentricity.
+    # Two-way eccentricity: the second moment reduces the other dimension.
     eccentricity = abs(moment_knm) / vertical_load_kn if moment_knm else 0.0
-    b_eff = width_b_m - (2.0 * eccentricity if eccentricity_axis == "B" else 0.0)
-    l_eff = length_l_m - (2.0 * eccentricity if eccentricity_axis == "L" else 0.0)
+    other = abs(moment_other_axis_knm) / vertical_load_kn if moment_other_axis_knm else 0.0
+    e_b, e_l = (eccentricity, other) if eccentricity_axis == "B" else (other, eccentricity)
+    b_eff = width_b_m - 2.0 * e_b
+    l_eff = length_l_m - 2.0 * e_l
     if b_eff <= 0.0 or l_eff <= 0.0:
+        axis = "B" if b_eff <= 0.0 else "L"
         raise ValueError(
-            f"load eccentricity falls outside the base ({eccentricity_axis} - 2e <= 0): "
+            f"load eccentricity falls outside the base ({axis} - 2e <= 0): "
             "foundation overturns"
         )
-    if eccentricity > 0.0:
-        dimension = "width" if eccentricity_axis == "B" else "length"
-        notes.append(
-            f"effective {dimension} reduced for eccentricity e={eccentricity:.3f} m"
-        )
+    for dimension, value in (("width", e_b), ("length", e_l)):
+        if value > 0.0:
+            notes.append(f"effective {dimension} reduced for eccentricity e={value:.3f} m")
     area_eff = b_eff * l_eff
     bearing_b, bearing_l = sorted((b_eff, l_eff))
 

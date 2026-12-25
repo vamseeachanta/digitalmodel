@@ -12,8 +12,11 @@ Symposium on Naval Hydrodynamics)::
     K(t)  = (2/pi) * integral_0^inf B(w) cos(w t) dw
     A_inf = A(w) + (1/w) * integral_0^inf K(t) sin(w t) dt
 
-Coupling between DOFs (matrix A_inf, K and C) and a state-space fit of the
-kernel are not part of this module.
+:func:`cummins_forecast` feeds it the wave excitation force of a phased
+forecast, transferred through an excitation-force RAO the same way
+:mod:`.reconstruct` transfers a motion RAO. Coupling between DOFs (matrix
+A_inf, K and C) and a state-space fit of the kernel are not part of this
+module.
 """
 
 from __future__ import annotations
@@ -21,6 +24,9 @@ from __future__ import annotations
 import numpy as np
 
 from digitalmodel.common import validate
+
+from .models import DOF_NAMES, MotionForecast, WaveForecast
+from .reconstruct import wavenumber
 
 
 def _trapezoid(y: np.ndarray, x: np.ndarray, axis: int = -1) -> np.ndarray:
@@ -118,3 +124,66 @@ def simulate_cummins(
         x[j] = xp + dt * dt / 4.0 * acc[j]
         v[j] = vp + dt / 2.0 * acc[j]
     return x
+
+
+def cummins_forecast(
+    forecast: WaveForecast, force_rao, dof: str, *, mass: object, a_inf: object,
+    stiffness: object, kernel: object, dt: object,
+    asset_location: object = (0.0, 0.0),
+) -> MotionForecast:
+    """One-DOF motion from the Cummins equation driven by a phased forecast.
+
+    The excitation force at the asset is::
+
+        F(t) = sum_i a_i |H_F(w_i, b_i)| cos(w_i t + phi_i - k_i d_i + arg H_F)
+
+    with ``d_i`` the reference-to-asset offset projected on heading ``b_i``
+    (deg, going-to) and ``k_i`` from :func:`.reconstruct.wavenumber`. It is
+    sampled at ``origin_time + n dt`` up to the horizon and passed to
+    :func:`simulate_cummins`. The body starts at rest at ``origin_time``, so
+    the first part of the record holds the start-up transient; metadata
+    flags this with ``starts_at_rest``.
+
+    Accepted input: ``forecast`` with at least one component whose
+    ``omega`` is finite and >= 0 and ``amplitude``, ``phase`` and
+    ``heading`` are finite, ``origin_time`` finite and ``horizon`` finite
+    and >= ``dt``; ``force_rao.H(dof, omega, heading)`` finite (force per
+    metre of wave amplitude); ``dof`` one of ``DOF_NAMES``;
+    ``asset_location`` two finite numbers (m); ``mass``, ``a_inf``,
+    ``stiffness``, ``kernel`` and ``dt`` as in :func:`simulate_cummins`.
+    """
+    if dof not in DOF_NAMES:
+        raise ValueError(f"unknown dof {dof!r}; expected one of {DOF_NAMES}")
+    dt = validate.positive("dt", dt)
+    loc = validate.finite_values("asset_location", asset_location)
+    if loc.shape != (2,):
+        raise ValueError(f"asset_location must be (x, y), got {asset_location!r}")
+    if not forecast.components:
+        raise ValueError("forecast has no wave components")
+    t0 = validate.finite("origin_time", forecast.origin_time)
+    horizon = validate.positive("horizon", forecast.horizon)
+    ref = validate.finite_values("phase_reference_location",
+                                 forecast.phase_reference_location)
+    n = int(np.floor(horizon / dt + 1e-9)) + 1
+    if n < 2:
+        raise ValueError(f"horizon {horizon} s is shorter than one dt = {dt} s")
+    t = t0 + dt * np.arange(n)
+    force = np.zeros(n)
+    for c in forecast.components:
+        omega = validate.non_negative("component omega", c.omega)
+        amp, phase, heading = (validate.finite(f"component {f}", getattr(c, f))
+                               for f in ("amplitude", "phase", "heading"))
+        h = complex(force_rao.H(dof, omega, heading))
+        if not np.isfinite(h):
+            raise ValueError(f"force RAO for {dof} must be finite at omega={omega}")
+        brad = np.deg2rad(heading)
+        proj = np.cos(brad) * (loc[0] - ref[0]) + np.sin(brad) * (loc[1] - ref[1])
+        k = wavenumber(omega, forecast.water_depth)
+        force += amp * abs(h) * np.cos(omega * t + phase - k * proj + np.angle(h))
+    x = simulate_cummins(mass, a_inf, stiffness, kernel, dt, force)
+    return MotionForecast(
+        t=t, dof={dof: x}, origin_time=t0, horizon=horizon,
+        metadata={"method": "cummins", "starts_at_rest": True, "force": force,
+                  "asset_location": (float(loc[0]), float(loc[1])),
+                  "n_components": len(forecast.components)},
+    )

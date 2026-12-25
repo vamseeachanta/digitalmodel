@@ -1,0 +1,30 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id; the row's
+# basis_file records the per-value locator of every number.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  allen-2020-volturnus-s:
+    title: "Definition of the UMaine VolturnUS-S Reference Platform Developed for the IEA Wind 15-Megawatt Offshore Reference Wind Turbine"
+    publisher: "National Renewable Energy Laboratory"
+    url: null
+    catalogue_number: "NREL/TP-5000-76773"
+    revision: "Technical report, Allen et al. (2020); day and month not established, the date field gives the year"
+    date: "2020-01-01"
+    page: "printed pages 3, 6 and 13"
+    table: "Table 1 (water depth, system mass), Table 2 (displacement), Table 6 (mooring)"
+    source_class: "public_agency_report"
+    reuse_terms: "Public NREL technical report; numerical values with table locators only, as transcribed in docs/domains/orcaflex/wind/fowt-volturnus/basis.yml"
+  robertson-2014-oc4-semi:
+    title: "Definition of the Semisubmersible Floating System for Phase II of OC4"
+    publisher: "National Renewable Energy Laboratory"
+    url: null
+    catalogue_number: "NREL/TP-5000-60601"
+    revision: "Technical report, Robertson et al. (2014); day and month not established, the date field gives the year"
+    date: "2014-01-01"
+    page: "printed pages 25 and 26"
+    table: "Table 4-6 (water depth, displacement), Table 5-1 (mooring)"
+    source_class: "public_agency_report"
+    reuse_terms: "Public NREL technical report; numerical values with table locators only, as transcribed in docs/domains/orcaflex/wind/fowt-oc4/basis.yml"

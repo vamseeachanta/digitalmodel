@@ -72,7 +72,19 @@ def production_phase2(preflight, verify_current, approval, *, stage='phase2'):
 
 
 def _checked_path(value, directory):
-    path = Path(os.path.abspath(value))
+    """Return the absolute path for one declared non-empty ``str``/``PathLike`` path.
+
+    Equivalent spellings (relative, ``.``/``..`` segments, trailing separator)
+    are accepted only when the lexical path is the physical entry: no component
+    is a redirect and a ``..`` segment never follows one.
+    """
+    try:
+        text = os.fspath(value)
+    except TypeError as exc:
+        raise ValueError('storage path text required') from exc
+    if not isinstance(text, str) or not text or '\0' in text:
+        raise ValueError('storage path text required')
+    path = Path(os.path.abspath(text))
     try:
         for part in [*reversed(path.parents), path]:
             info = part.lstat()
@@ -82,6 +94,8 @@ def _checked_path(value, directory):
         expected = stat.S_ISDIR if directory else stat.S_ISREG
         if not expected(info.st_mode):
             raise ValueError('unexpected storage entry type')
+        if not os.path.samefile(text, path):
+            raise ValueError('redirected storage path')
     except (OSError, TypeError) as exc:
         raise ValueError('storage path unavailable') from exc
     return path

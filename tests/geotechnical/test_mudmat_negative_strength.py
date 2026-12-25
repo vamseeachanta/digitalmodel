@@ -182,3 +182,42 @@ def test_workflow_ordinary_drained_case_still_passes(tmp_path):
     # = 162.754 kPa; V_ult = 16 * 162.754 = 2604.064 kN; allowable = 1302.032 kN.
     assert d["allowable_vertical_capacity_kn"] == pytest.approx(1302.032, abs=1e-3)
     assert d["screening_status"] == "pass"
+
+
+# Values that are not real numbers. ``np.timedelta64`` passes an isinstance test
+# on ``np.integer`` subclasses' parents and ``np.bool_`` is not a Python bool, so
+# both reached the arithmetic before the shared validator was used.
+_NOT_REAL = [
+    np.bool_(True),
+    np.bool_(False),
+    np.timedelta64(5, "s"),
+    np.datetime64("2026-12-24"),
+    1 + 0j,
+    np.complex128(1.0),
+    "10",
+    np.ma.masked,
+]
+_MUDMAT_NUMERIC = (
+    "width_b_m", "length_l_m", "embedment_depth_m", "submerged_unit_weight_kn_m3",
+    "vertical_load_kn", "moment_knm", "moment_other_axis_knm",
+    "undrained_shear_strength_kpa", "friction_angle_deg", "effective_cohesion_kpa",
+    "interface_friction_angle_deg", "horizontal_load_kn",
+)
+
+
+@pytest.mark.filterwarnings("ignore:Warning. converting a masked element")
+@pytest.mark.parametrize("value", _NOT_REAL, ids=repr)
+@pytest.mark.parametrize("argument", _MUDMAT_NUMERIC)
+@pytest.mark.parametrize("build", [_undrained, _drained], ids=["undrained", "drained"])
+def test_non_real_input_is_refused(build, argument, value):
+    with pytest.raises(ValueError, match=argument):
+        build(**{argument: value})
+
+
+@pytest.mark.filterwarnings("ignore:Warning. converting a masked element")
+@pytest.mark.parametrize("value", _NOT_REAL, ids=repr)
+def test_non_real_bearing_factor_angle_is_refused(value):
+    from digitalmodel.geotechnical.mudmat import bearing_capacity_factors
+
+    with pytest.raises(ValueError, match="phi_deg"):
+        bearing_capacity_factors(value)

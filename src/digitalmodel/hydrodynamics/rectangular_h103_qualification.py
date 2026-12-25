@@ -72,12 +72,51 @@ class FiniteLookupDomain:
         return "OUTSIDE_SUPPLIED_DOMAIN"
 
 
+@dataclass(frozen=True)
+class SuppliedFlowRange:
+    """Caller-sourced inclusive range for a Reynolds or KC number.
+
+    The source should identify the document, edition and clause or figure
+    that sets the range. This class does not verify it, so a range never
+    makes the result qualified. Accepted domain: lower is a finite
+    non-negative real scalar, upper a finite positive one, lower <= upper
+    (booleans, None, NaN, complex, text, dates and masked values refused by
+    digitalmodel.common.validate); source is non-empty text.
+    """
+
+    lower: float
+    upper: float
+    source: str
+
+    def __post_init__(self) -> None:
+        validate.non_negative("lower", self.lower)
+        _positive("upper", self.upper)
+        if self.lower > self.upper:
+            raise ValueError("lower must not exceed upper")
+        if not isinstance(self.source, str) or not self.source.strip():
+            raise ValueError("source must identify the flow range basis")
+
+    def coverage(self, value: float) -> str:
+        """Report inclusive coverage; a value on an edge (rel_tol=1e-9) is inside."""
+        number = validate.non_negative("value", value)
+        lower = validate.non_negative("lower", self.lower)
+        upper = _positive("upper", self.upper)
+        on_edge = math.isclose(number, lower, rel_tol=1e-9) or math.isclose(
+            number, upper, rel_tol=1e-9
+        )
+        if on_edge or lower <= number <= upper:
+            return "WITHIN_SUPPLIED_RANGE"
+        return "OUTSIDE_SUPPLIED_RANGE"
+
+
 def flow_numbers(
     *,
     speed_m_s: float,
     characteristic_length_m: float,
     kinematic_viscosity_m2_s: float | None = None,
     period_s: float | None = None,
+    reynolds_range: SuppliedFlowRange | None = None,
+    kc_range: SuppliedFlowRange | None = None,
 ) -> dict:
     """Return Re and KC without assuming a fluid property or acceptance limit.
 
@@ -86,7 +125,16 @@ def flow_numbers(
     by the selected reference geometry; sqrt(projected area) is not selected
     automatically. Missing viscosity or period yields None, not a true zero.
     A missing period does not establish steady flow.
+
+    ``reynolds_range`` and ``kc_range`` are optional caller-sourced ranges.
+    Each status is WITHIN_SUPPLIED_RANGE or OUTSIDE_SUPPLIED_RANGE, or
+    NOT_EVALUATED when the range or the number it bounds is missing. The
+    overall status stays NOT_EVALUATED: a supplied range is unverified here.
+    Each range must be a SuppliedFlowRange or None; anything else is refused.
     """
+    for name, limits in (("reynolds_range", reynolds_range), ("kc_range", kc_range)):
+        if limits is not None and not isinstance(limits, SuppliedFlowRange):
+            raise TypeError(f"{name} must be a SuppliedFlowRange or None")
     validate.non_negative("speed_m_s", speed_m_s)
     _positive("characteristic_length_m", characteristic_length_m)
     missing = []
@@ -112,11 +160,28 @@ def flow_numbers(
     ):
         if value is not None and not math.isfinite(value):
             raise ValueError(f"{name} exceeds finite arithmetic range")
+
+    def _range_status(number: float | None, limits: SuppliedFlowRange | None) -> str:
+        if number is None or limits is None:
+            return "NOT_EVALUATED"
+        return limits.coverage(number)
+
+    limitation = (
+        "No geometry-specific Reynolds or oscillatory-flow limits supplied"
+        if reynolds_range is None and kc_range is None
+        else "Caller-supplied flow ranges are unverified by this function"
+    )
     return {
         "reynolds_number": reynolds,
         "keulegan_carpenter_number": kc,
+        "reynolds_range_status": _range_status(reynolds, reynolds_range),
+        "kc_range_status": _range_status(kc, kc_range),
+        "range_sources": {
+            "reynolds": None if reynolds_range is None else reynolds_range.source,
+            "kc": None if kc_range is None else kc_range.source,
+        },
         "status": "NOT_EVALUATED",
-        "limitation": "No geometry-specific Reynolds or oscillatory-flow limits supplied",
+        "limitation": limitation,
         "missing_inputs": missing,
         "sources": [REYNOLDS_SOURCE, KC_SOURCE],
     }
@@ -142,6 +207,22 @@ def _axis_diagnostics(
     # aspect_ratio < 1 selects plate; equality selects prism. This is a legacy
     # branch boundary, not a source-backed engineering applicability limit.
     branch = "plate" if streamwise_ratio < 1 else "prism"
+    # Bound the sqrt(ab) reference: a <= sqrt(ab) <= b, so the streamwise
+    # ratio over any face width between the shortest and longest side lies
+    # in [c/b, c/a]. A ratio on unity (rel_tol=1e-9) counts as prism, as
+    # equality does in the legacy branch.
+    ratio_bounds = (c / b, c / a)
+    for value in ratio_bounds:
+        _positive("derived geometry", value)
+
+    def _is_prism(ratio: float) -> bool:
+        return ratio >= 1 or math.isclose(ratio, 1, rel_tol=1e-9)
+
+    sensitivity = (
+        "BRANCH_STABLE"
+        if _is_prism(ratio_bounds[0]) == _is_prism(ratio_bounds[1])
+        else "BRANCH_SENSITIVE"
+    )
     domain = plate if branch == "plate" else prism
     geometry = "PLATE_APPROXIMATION"
     if branch == "prism":
@@ -154,6 +235,8 @@ def _axis_diagnostics(
         "projected_aspect_ratio": projected_ratio,
         "streamwise_aspect_ratio": streamwise_ratio,
         "drag_branch": branch,
+        "streamwise_ratio_bounds": ratio_bounds,
+        "drag_branch_sensitivity": sensitivity,
         "drag_geometry": geometry,
         "drag_lookup_status": (
             "NOT_EVALUATED"
@@ -187,6 +270,17 @@ def qualify_rectangular_h103(
     projections, before perforation corrections. Supplied domains describe
     original finite table nodes, never the infinity replacement. Beyond them
     the API reports OUTSIDE_SUPPLIED_DOMAIN and performs no interpolation.
+
+    ``streamwise_ratio_bounds`` is (c/b, c/a): the streamwise ratio with the
+    longest and the shortest face side in place of the legacy sqrt(ab)
+    reference, which lies between them. ``drag_branch_sensitivity`` is
+    BRANCH_SENSITIVE when the two ends fall on different sides of the legacy
+    plate/prism boundary (a ratio on unity, rel_tol=1e-9, is prism). These
+    bound the reference-width choice only; they are not drag coefficients.
+
+    Accepted domain: each dimension is a finite positive real scalar (Python
+    or NumPy; booleans, None, NaN, complex, text, dates and masked values are
+    refused by digitalmodel.common.validate.positive).
 
     Example: qualify_rectangular_h103(length_m=8, width_m=2, height_m=1).
     These synthetic dimensions define geometry only; no engineering properties
