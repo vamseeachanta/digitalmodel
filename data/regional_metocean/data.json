@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "database": "regional_metocean",
+  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators.",
+  "units": {
+    "hs_m": "m", "hmax_m": "m", "crest_elevation_m": "m", "tp_s": "s",
+    "wind_1h_10m_m_s": "m/s", "wind_gust_3s_10m_m_s": "m/s", "surface_current_m_s": "m/s"
+  },
+  "regions": [
+    {
+      "id": "gom_west",
+      "label": "US Gulf of Mexico, Western (97.5W to 95.0W, north of 26N)",
+      "transcribed_region": "US Gulf of Mexico - Western (97.5W to 95.0W)",
+      "bounds": {"west_lon_deg": -97.5, "east_lon_deg": -95.0, "north_of_lat_deg": 26.0},
+      "basis": "hurricane independent extreme values (interim criteria)",
+      "citation_id": "api_2int_met_2007",
+      "locator": "Table 4.5.1-1A",
+      "applicability": {"wave_min_water_depth_m": 1000, "current_min_water_depth_m": 150, "wind_min_water_depth_m": 0},
+      "return_periods_years": [10, 25, 50, 100, 200, 1000, 2000, 10000],
+      "extremes": {
+        "hs_m": [6.8, 9.8, 11.3, 13.1, 13.7, 16.4, 17.0, 19.0],
+        "hmax_m": [12.0, 17.3, 20.0, 23.1, 24.2, 28.9, 30.1, 33.6],
+        "crest_elevation_m": [8.0, 11.4, 13.1, 15.2, 16.0, 18.9, 19.6, 21.7],
+        "tp_s": [12.2, 13.8, 14.4, 15.1, 15.3, 16.7, 17.1, 18.0],
+        "wind_1h_10m_m_s": [22.5, 31.2, 36.0, 39.9, 43.0, 49.9, 51.9, 57.9],
+        "wind_gust_3s_10m_m_s": [30.2, 43.9, 52.0, 58.8, 64.4, 77.3, 81.2, 93.1],
+        "surface_current_m_s": [1.13, 1.56, 1.80, 2.00, 2.15, 2.49, 2.59, 2.89]
+      },
+      "scatter_diagrams": [],
+      "current_profiles": [],
+      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m (the source gives depth-decay figures only); surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
+    },
+    {
+      "id": "gom_west_central",
+      "label": "US Gulf of Mexico, West-Central (94.0W to 90.5W, north of 26N)",
+      "transcribed_region": "US Gulf of Mexico - West-Central (94.0W to 90.5W)",
+      "bounds": {"west_lon_deg": -94.0, "east_lon_deg": -90.5, "north_of_lat_deg": 26.0},
+      "basis": "hurricane independent extreme values (interim criteria)",
+      "citation_id": "api_2int_met_2007",
+      "locator": "Table 4.5.2-1A",
+      "applicability": {"wave_min_water_depth_m": 1000, "current_min_water_depth_m": 150, "wind_min_water_depth_m": 0},
+      "return_periods_years": [10, 25, 50, 100, 200, 1000, 2000, 10000],
+      "extremes": {
+        "hs_m": [8.1, 10.2, 11.5, 12.3, 13.5, 15.4, 16.0, 17.8],
+        "hmax_m": [14.3, 18.0, 20.3, 21.7, 23.8, 27.2, 28.2, 31.5],
+        "crest_elevation_m": [9.6, 12.0, 13.5, 14.5, 15.9, 18.0, 18.6, 20.7],
+        "tp_s": [12.6, 13.6, 14.2, 14.4, 14.8, 15.8, 16.1, 17.0],
+        "wind_1h_10m_m_s": [24.9, 30.4, 34.3, 38.1, 41.6, 47.6, 49.3, 55.2],
+        "wind_gust_3s_10m_m_s": [33.9, 42.6, 49.1, 55.6, 61.8, 72.9, 76.1, 87.7],
+        "surface_current_m_s": [1.25, 1.52, 1.72, 1.91, 2.08, 2.38, 2.46, 2.76]
+      },
+      "scatter_diagrams": [],
+      "current_profiles": [],
+      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m; surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
+    }
+  ],
+  "not_established": {
+    "gom_central": "Central Gulf of Mexico (89.5W to 86.5W): the earlier transcription names Table 4.5.3 of the same bulletin but holds no values; not re-read here (the cloud network refuses the host)",
+    "gom_east": "Eastern Gulf of Mexico (85.5W to 82.5W): the earlier transcription names Table 4.5.4 of the same bulletin but holds no values; not re-read here",
+    "ndbc_buoy_records": "NDBC buoy records and BOEM or NOAA reports: not read (the cloud network refuses www.ndbc.noaa.gov)",
+    "loop_current_profiles": "Loop Current and eddy current profiles with depth: no source read"
+  }
+}

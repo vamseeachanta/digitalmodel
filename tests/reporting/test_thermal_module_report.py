@@ -59,6 +59,7 @@ def assert_oracle(data):
         close(p["rack_kg_s"], 100_000.0 * (1 - x) / (1006.0 * 15.0))
     assert_natick_oracle(data["natick"])
     assert_network_oracle(data["network"])
+    assert_liquid_oracle(data["liquid"])
 
 
 def cap_area_quadrature(a, b, n=20_000):
@@ -151,6 +152,49 @@ def assert_network_oracle(n):
     rises = [r["base_c_gnielinski"] - r["base_c_dittus_boelter"] for r in n["correlation_sweep"]]
     assert (round(min(rises), 2), round(max(rises), 2)) == (0.20, 0.55)
     assert n["f9_boolean_thickness"].startswith("ValueError")
+
+
+def liquid_hand_resistance(k):
+    """Darcy-Weisbach branch resistance by hand, h = r Q^2: (f L / D + K) 8 / (g pi^2 D^4)."""
+    return (0.03 * 2.0 / 0.02 + k) * 8.0 / (9.80665 * math.pi**2 * 0.02**4)
+
+
+def assert_liquid_oracle(q):
+    """Rack loop, CDU, three-branch manifold and pump by hand; textbook forms, not the module code."""
+    m = 40_000.0 / (4180.0 * 10.0)
+    close(q["coolant"]["mass_flow_kg_s"], m)
+    close(q["coolant"]["volume_flow_lpm"], m / 1000.0 * 60_000.0)
+    lmtd = (8.0 - 6.0) / math.log(8.0 / 6.0)
+    close(q["cdu"]["lmtd_k"], lmtd)
+    close(q["cdu"]["ua_w_k"], 40_000.0 / lmtd)
+    close(q["cdu"]["approach_k"], 6.0)
+    assert q["parallel_flow"].startswith("ValueError")
+    r = [liquid_hand_resistance(k) for k in (2.0, 4.0, 8.0)]
+    for got, want in zip(q["resistances_s2_m5"], r):
+        close(got, want)
+    c = [1 / math.sqrt(x) for x in r]
+    v = m / 1000.0
+    head = (v / sum(c)) ** 2
+    split = q["split"]
+    close(split["head_loss_m"], head)
+    for got, ci in zip(split["branch_flows_m3_s"], c):
+        close(got, v * ci / sum(c))
+    close(split["imbalance_ratio"], math.sqrt(r[2] / r[0]))
+    close(q["pump"]["hydraulic_power_w"], 1000.0 * 9.80665 * v * head)
+    close(q["pump"]["shaft_power_w"], 1000.0 * 9.80665 * v * head / 0.5)
+    for row in q["cdu_sweep"]:
+        d1, d2 = 40.0 - (row["cold_in_c"] + 8.0), 30.0 - row["cold_in_c"]
+        close(row["lmtd_k"], (d1 - d2) / math.log(d1 / d2) if d1 != d2 else d1)
+        close(row["ua_w_k"], 40_000.0 / row["lmtd_k"])
+    for row in q["k_sweep"]:
+        close(row["imbalance_ratio"], math.sqrt(liquid_hand_resistance(row["k3"]) / r[0]))
+    # the prose of sections 1 and 7 quotes these rounded values
+    assert round(q["split"]["imbalance_ratio"], 4) == 1.4832
+    sweep = q["cdu_sweep"]
+    assert round(sweep[-1]["ua_w_k"] / sweep[0]["ua_w_k"], 2) == 3.80
+    ks = q["k_sweep"]
+    assert (round(ks[0]["imbalance_ratio"], 3), round(ks[-1]["imbalance_ratio"], 3)) == (1.183, 2.646)
+    assert q["f10_pump_overflow"].startswith("ValueError")
 
 
 def test_committed_results_match_hand_calculation():

@@ -19,6 +19,10 @@ Limits:
   Reynolds-number drag table. Where the example computes drag on a diameter
   other than the line OD, the bridge scales Cd by drag diameter / OD so the
   drag force per unit length is unchanged.
+- The lazy-S row (A02 Lazy S simple) carries its mid-water arch as cited
+  data: 6D buoy mass, volume and position, the clamp and its arclengths. The
+  bridge refuses it, because it builds no 6D buoy, constraint, bridle or
+  tether; the arch's tethers and bridles are not catalogued.
 - The steep wave base is a drawing shape in the example; the bridge anchors
   End B at the base height. Bend stiffeners and the pliant wave tether are
   not carried.
@@ -108,7 +112,8 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
             "axial_stiffness_n": float(lt["EA"]) * 1000.0,
             "bending_stiffness_nm2": float(lt["EI"][0]) * 1000.0,
             "torsional_stiffness_nm2": float(lt["GJ"]) * 1000.0,
-            "minimum_bend_radius_m": float(lt["MinRadius"][0]),
+            "minimum_bend_radius_m": (None if lt["MinRadius"][0] is None
+                                      else float(lt["MinRadius"][0])),
             "allowable_tension_n": (None if lt.get("AllowableTension") is None
                                     else float(lt["AllowableTension"]) * 1000.0),
             "normal_drag_coefficient": _normal_cd(lt, tables),
@@ -116,7 +121,7 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
             "normal_added_mass_coefficient": float(lt["Ca"][0]),
         }
     wave = env["WaveTrains"][0]
-    return {
+    row = {
         "water_depth_m": float(env["WaterDepth"]),
         "line_types": line_types,
         "sections": [{"line_type": name, "length_m": float(length)}
@@ -145,6 +150,44 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
                      "period_s": float(wave["WavePeriod"]),
                      "direction_deg": float(wave["WaveDirection"])},
         },
+    }
+    arch = _mid_water_arch(source_dir, line)
+    if arch is not None:
+        row["mid_water_arch"] = arch
+    return row
+
+
+_MID_LINE = ("MidLineConnectionArclength, MidLineConnectionRelativeTo, MidLineConnection, "
+             "MidLineConnectionX, MidLineConnectionY, MidLineConnectionZ, "
+             "MidLineConnectionAzimuth, MidLineConnectionDeclination, MidLineConnectionGamma, "
+             "MidLineConnectionReleaseStage, MidLineConnectionzRelativeTo")
+
+
+def _mid_water_arch(source_dir: Path, line: dict[str, Any]) -> dict[str, Any] | None:
+    """The 6D buoy arch a line is clamped to by mid-line constraint connections.
+
+    Reads the clamp (a constraint in 10_constraints.yml whose in-frame object
+    is a 6D buoy in 08_buoys.yml) and the buoy's mass, volume and initial
+    position. Returns None for a line with no mid-line connection.
+    """
+    mids = line.get(_MID_LINE)
+    if not mids:
+        return None
+    clamps = {m[2] for m in mids}
+    if len(clamps) != 1 or any(m[1] != "End A" for m in mids):
+        raise ValueError("extract_row reads one clamp measured from End A only")
+    (clamp_name,) = clamps
+    constraints = next(iter(_include(source_dir, "10_constraints.yml").values()))
+    clamp = _named(constraints, clamp_name)
+    buoy = _named(_include(source_dir, "08_buoys.yml")["6DBuoys"], clamp["InFrameConnection"])
+    return {
+        "buoy": buoy["Name"],
+        "buoy_mass_kg": float(buoy["Mass"]) * 1000.0,
+        "buoy_volume_m3": float(buoy["Volume"]),
+        "buoy_initial_position_m": [float(v) for v in buoy["InitialPosition"]],
+        "clamp": clamp_name,
+        "clamp_position_on_buoy_m": [float(v) for v in clamp["InFrameInitialPosition"]],
+        "clamp_arclengths_m": [float(m[0]) for m in mids],
     }
 
 
@@ -247,7 +290,9 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
             for offset in offsets:
                 end_a = json.loads(json.dumps(row["end_a"]))
                 end_a["host_position_m"][0] += offset
-                criteria = {name: {"minimum_bend_radius_m": props["minimum_bend_radius_m"],
+                criteria = {name: {"minimum_bend_radius_m": props["minimum_bend_radius_m"]
+                                   if props["minimum_bend_radius_m"] is not None
+                                   else "not established: not given in the source",
                                    "allowable_tension_n": props["allowable_tension_n"]
                                    if props["allowable_tension_n"] is not None
                                    else "not established: not given in the source"}
@@ -258,7 +303,9 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                                  "host_type": row["host_type"], "end_a": end_a,
                                  "end_b": dict(row["end_b"]), "end_b_support": row["end_b_support"],
                                  "sections": [dict(s) for s in row["sections"]],
-                                 "total_length_m": sum(s["length_m"] for s in row["sections"])},
+                                 "total_length_m": sum(s["length_m"] for s in row["sections"]),
+                                 **({"mid_water_arch": json.loads(json.dumps(row["mid_water_arch"]))}
+                                    if "mid_water_arch" in row else {})},
                     "materials": {"line_types": {k: dict(v) for k, v in row["line_types"].items()},
                                   "contents": dict(row["contents"])},
                     "environment": {
@@ -288,6 +335,9 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     """Write a neutral case as a ``ProjectInputSpec`` dictionary (m, te, kN)."""
     geometry, materials, env, soil = (case["geometry"], case["materials"],
                                       case["environment"], case["soil"])
+    if "mid_water_arch" in geometry:
+        raise ValueError("the bridge does not build a mid-water arch (6D buoy, clamp "
+                         "constraint, bridles and tethers): not established")
     names = {name: f"lt{index}" for index, name in enumerate(materials["line_types"], 1)}
     line_types = []
     for name, props in materials["line_types"].items():
@@ -304,9 +354,10 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
             "poisson_ratio": 0.5,
             "drag_coefficient": props["normal_drag_coefficient"] * props["drag_diameter_m"] / od,
             "added_mass_coefficient": props["normal_added_mass_coefficient"],
-            "min_bend_radius": props["minimum_bend_radius_m"],
             "seabed_lateral_friction": soil["lateral_friction"],
         }
+        if props["minimum_bend_radius_m"] is not None:
+            entry["min_bend_radius"] = props["minimum_bend_radius_m"]
         if props["allowable_tension_n"] is not None:
             entry["allowable_tension"] = props["allowable_tension_n"] / 1000.0
         line_types.append(entry)

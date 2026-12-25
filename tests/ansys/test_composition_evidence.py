@@ -117,3 +117,50 @@ def test_malformed_mesh_refuses(change):
 def test_nonmapping_or_empty_mesh_refuses(bad):
     with pytest.raises(ValueError):
         pressure_mesh_domain(bad)
+
+
+def _artifact_module():
+    from digitalmodel.ansys import composition_evidence
+    return composition_evidence
+
+
+def test_file_extraction_binds_result_to_original_artifact_bytes():
+    import hashlib
+    result = _artifact_module().shape_settings_from_file(FIXTURE)
+    raw = FIXTURE.read_bytes()
+    assert result['artifact'] == {
+        'path': str(FIXTURE), 'bytes': len(raw),
+        'sha256': hashlib.sha256(raw.replace(b'\r\n', b'\n')).hexdigest()}
+    assert result['result'] == {'event': 4, 'settings_event': 3}
+    assert result['readiness'] == 'NOT_EVALUATED'
+
+
+def test_artifact_digest_follows_content_not_line_endings(tmp_path):
+    lf, crlf, edited = (tmp_path / name for name in ('lf.txt', 'crlf.txt', 'edit.txt'))
+    lf.write_bytes((ON + SUMMARY).encode())
+    crlf.write_bytes((ON + SUMMARY).replace('\n', '\r\n').encode())
+    edited.write_bytes((ON + ' ' + SUMMARY).encode())
+    digest = {p: _artifact_module().shape_settings_from_file(p)['artifact']['sha256']
+              for p in (lf, crlf, edited)}
+    assert digest[lf] == digest[crlf] != digest[edited]
+
+
+@pytest.mark.parametrize('bad', [None, True, np.bool_(True), 1, np.int32(1), 1.5,
+                                 float('nan'), b'log.txt', ['log.txt'], 1+2j, ''])
+def test_nonpath_artifact_refuses(bad):
+    with pytest.raises(ValueError):
+        _artifact_module().shape_settings_from_file(bad)
+
+
+@pytest.mark.parametrize('content', [b'\xff\xfe' + SUMMARY.encode(), b'', SUMMARY.encode()])
+def test_undecodable_empty_or_unbound_artifact_refuses(tmp_path, content):
+    path = tmp_path / 'log.txt'
+    path.write_bytes(content)
+    with pytest.raises(ValueError):
+        _artifact_module().shape_settings_from_file(path)
+
+
+def test_missing_or_directory_artifact_refuses(tmp_path):
+    for path in (tmp_path / 'absent.txt', tmp_path):
+        with pytest.raises(ValueError):
+            _artifact_module().shape_settings_from_file(path)
