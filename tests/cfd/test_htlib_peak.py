@@ -112,6 +112,13 @@ def test_numpy_integer_inputs():
     (list(reversed(CELLS)), CONVEX, (None, None)),  # positions not increasing
     (CELLS, CONVEX, (0.2, 1.0)),                  # wall inside the samples
     (CELLS, CONVEX, (0.0, 0.875)),
+    # A float cast reads NaT as -9.2e18 and complex(3, nan) as 3.0, so these got past the NaN check.
+    (np.array(["NaT", 1, 2, 3], dtype="timedelta64[s]"), [1, 3, 2, 1], (None, None)),
+    (np.array(["NaT", "2026-01-02", "2026-01-03"], dtype="datetime64[D]"), [1, 3, 2], (None, None)),
+    (CELLS, np.array([1, "NaT", 2, 1], dtype="timedelta64[s]"), (None, None)),
+    ([0, 1, 2], np.array([1, complex(3, np.nan), 1]), (None, None)),
+    ([0, 1, 2], [True, False, True], (None, None)),          # bool is not a number here
+    ([0, 1, 2], [1.0, None, 1.0], (None, None)),             # None in a list (object array)
 ])
 def test_bad_profiles_are_rejected(pos, val, walls):
     with pytest.raises(ValueError):

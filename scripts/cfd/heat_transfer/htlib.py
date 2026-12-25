@@ -221,10 +221,19 @@ def profile_peak(pos, val, sign: float = 1.0,
     largest sample is also kept when that fit is not finite, its vertex lies outside the bracket
     or its value is below the sample. Never clips the index inward: that fits three samples that
     need not contain the peak (#5958).
+
+    Accepts 1-D integer or float positions and values of equal, non-empty length, positions
+    strictly increasing. Raises ValueError for anything else: NaN or infinite samples, dates,
+    times, complex, bool and object (None) arrays.
     """
     import numpy as np  # here, so the drivers that never fit a peak import htlib without it
 
-    pos, s = np.asarray(pos, dtype=float), sign * np.asarray(val, dtype=float)
+    pos, val = np.asarray(pos), np.asarray(val)
+    # Real numbers only: a float cast turns a NaT date or time into a finite -9.2e18 and drops
+    # the imaginary part of a complex NaN, so both would pass the missing-value check below.
+    if pos.dtype.kind not in "iuf" or val.dtype.kind not in "iuf":
+        raise ValueError(f"positions ({pos.dtype}) and values ({val.dtype}) must be real numbers")
+    pos, s = pos.astype(float), sign * val.astype(float)
     if pos.ndim != 1 or pos.shape != s.shape or len(s) == 0:
         raise ValueError(f"positions {pos.shape} and values {s.shape} must be one equal, non-empty length")
     if not (np.isfinite(pos).all() and np.isfinite(s).all()):
