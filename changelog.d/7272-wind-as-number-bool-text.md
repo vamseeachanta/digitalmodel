@@ -1,0 +1,1 @@
+- `digitalmodel.wind.sources.as_number` refuses booleans and numeric text with `ValueError`, so `FroyaTypeModel.speed`, `reference_speed` and `convert` no longer read `True` as 1 or `"35"` as 35 (#7272).
