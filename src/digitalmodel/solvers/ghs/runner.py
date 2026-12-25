@@ -52,28 +52,48 @@ def _result(failures,hashes,sizes):
 
 
 def inspect_synthetic_events(events):
+    """Return the capture outcome for one consumed synthetic attempt; never raise on bad events.
+
+    Accepted events are dicts with exactly these keys: stream kinds ('stdout', 'stderr',
+    'report') with bytes 'data'; 'exit' with a built-in int 'returncode' in
+    [-2147483648, 2147483647]; or a bare 'timeout', 'launch_error', 'termination_failed'
+    or 'stream_error'. Any other event (None, bool, NumPy integer, NaN, complex, text,
+    datetime, timedelta, extra or missing keys, unknown kind) stops reading and returns
+    state 'capture_failed' with 'malformed_event', keeping the hashes captured before it.
+    """
     hashes={k:hashlib.sha256() for k in ('stdout','stderr','report')};sizes=dict.fromkeys(hashes,0)
     failures=[];terminal=False;total=0
     for count,event in enumerate(_safe_events(events)):
         if count>=MAX_EVENTS:failures.append('event_limit');break
         if terminal:failures.append('post_terminal_event');break
-        if type(event) is not dict or type(event.get('kind')) is not str:fail()
-        kind=event['kind']
-        if kind in hashes:
-            shape(event,{'kind','data'});data=event['data']
-            if type(data) is not bytes:fail()
-            if len(data)+sizes[kind]>STREAM_LIMIT or len(data)+total>TOTAL_LIMIT:
-                failures.append('overflow');break
-            sizes[kind]+=len(data);total+=len(data);hashes[kind].update(data)
-        elif kind=='exit':
-            shape(event,{'kind','returncode'});code=integer(event['returncode'],-2147483648,2147483647)
-            terminal=True
-            if code!=0:failures.append('nonzero_exit')
-        elif kind in {'timeout','launch_error','termination_failed','stream_error'}:
-            shape(event,{'kind'});terminal=True;failures.append(kind)
-        else:fail()
+        try:
+            step=_inspect_event(event,hashes,sizes,total)
+        except ValueError:
+            # The attempt is consumed: a malformed event fails the outcome, never raises it away.
+            failures.append('malformed_event');break
+        if step=='overflow':failures.append('overflow');break
+        total+=step[0];terminal=step[1]
+        if step[2]:failures.append(step[2])
     if not terminal and not failures:failures.append('missing_terminal_event')
     return _result(failures,hashes,sizes)
+
+
+def _inspect_event(event,hashes,sizes,total):
+    """Check one event; return 'overflow' or (bytes added, terminal, failure or None)."""
+    if type(event) is not dict or type(event.get('kind')) is not str:fail()
+    kind=event['kind']
+    if kind in hashes:
+        shape(event,{'kind','data'});data=event['data']
+        if type(data) is not bytes:fail()
+        if len(data)+sizes[kind]>STREAM_LIMIT or len(data)+total>TOTAL_LIMIT:return 'overflow'
+        sizes[kind]+=len(data);hashes[kind].update(data)
+        return len(data),False,None
+    if kind=='exit':
+        shape(event,{'kind','returncode'});code=integer(event['returncode'],-2147483648,2147483647)
+        return 0,True,'nonzero_exit' if code!=0 else None
+    if kind in {'timeout','launch_error','termination_failed','stream_error'}:
+        shape(event,{'kind'});return 0,True,kind
+    fail()
 
 
 def _safe_events(events):

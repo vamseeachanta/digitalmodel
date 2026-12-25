@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import math
 
-from .models import BoundaryConditionF105, PipeSpanInput
+from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
 from .span_natural_frequency import SpanNaturalFrequency, _validate_finite
 
 # Fixed-pinned C4 from Euler-Bernoulli beam theory (assumed; not in Table 6-1).
@@ -80,10 +80,10 @@ class SpanVIVAmplitude:
         _validate_finite("fn", fn, strictly_positive=True)
         wave_v = self._inp.wave_velocity_ms
         total_v = self._inp.current_velocity_ms + (0.0 if wave_v is None else wave_v)
-        return total_v / (fn * self._inp.od_m)
+        return total_v / (fn * hydrodynamic_diameter(self._inp))
 
     def _seabed_prox(self) -> float:
-        e_D = self._inp.seabed_gap_m / self._inp.od_m
+        e_D = self._inp.seabed_gap_m / hydrodynamic_diameter(self._inp)
         return 1.0 if e_D >= 0.8 else 0.2 * (4.0 + 1.25 * e_D)
 
     # ------------------------------------------------------------------
@@ -165,7 +165,10 @@ class SpanVIVAmplitude:
         """VIV stress range S [MPa] (DNV-RP-F105 Feb 2006, screening level).
 
         Unit-diameter stress amplitude, Sec 6.7 Eq 6.9 (CSF = 0):
-            A_unit = C4 × D (D − t) × E / L²
+            A_unit = C4 × D (D_s − t) × E / L²
+        with D the hydrodynamic (coated) diameter, so that the amplitude
+        (A/D) × D is the deflection, and D_s the steel outer diameter, so that
+        (D_s − t) / 2 is the fibre distance (#7298). For a bare pipe D = D_s.
         Stress range, Sec 4.3.3 / 4.4.3 (ψ = γ_s = 1):
             S = 2 × A_unit × A/D
 
@@ -178,12 +181,12 @@ class SpanVIVAmplitude:
             return 0.0
         inp = self._inp
         c4 = _C4_TABLE_6_1.get(inp.bc, _C4_TABLE_6_1[BoundaryConditionF105.PINNED_PINNED])
-        D = inp.od_m
+        D_s = inp.od_m
         t = inp.wt_m
-        id_m = D - 2.0 * t
-        I_sec = math.pi / 64.0 * (D**4 - id_m**4)
+        id_m = D_s - 2.0 * t
+        I_sec = math.pi / 64.0 * (D_s**4 - id_m**4)
         E = self._EI / I_sec
-        unit_stress_pa = c4 * D * (D - t) * E / inp.span_length_m**2
+        unit_stress_pa = c4 * hydrodynamic_diameter(inp) * (D_s - t) * E / inp.span_length_m**2
         return 2.0 * unit_stress_pa * A_over_D / 1.0e6  # Pa → MPa
 
 

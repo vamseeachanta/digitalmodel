@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from numbers import Real
 from pathlib import Path
 from typing import Mapping, Sequence
 
@@ -67,7 +68,20 @@ def _is_void(value, void) -> bool:
     )
 
 
+def _number(name: str, value) -> float:
+    """A non-void cell as a float; booleans, text and overflowing integers are refused."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise GEFCPTError(f"{name}: {value!r} is not a number")
+    try:
+        return float(value)
+    except OverflowError:
+        raise GEFCPTError(f"{name}: integer too large for a float") from None
+
+
 def _area_ratio(file_ratio: float | None, given: float | None) -> tuple[float, str]:
+    for label, value in (("file cone surface quotient", file_ratio), ("given area ratio", given)):
+        if isinstance(value, bool):
+            raise GEFCPTError(f"area ratio: the {label} {value!r} is not a number")
     if file_ratio is not None and given is not None and not math.isclose(file_ratio, given):
         raise GEFCPTError(
             f"area ratio {given} conflicts with the file's cone surface quotient {file_ratio}"
@@ -126,10 +140,10 @@ def cpt_from_gef_columns(
         if _is_void(d, voids.get(DEPTH)) or _is_void(q, voids.get(QC)) or _is_void(f, voids.get(FS)):
             dropped.append(i)
             continue
-        depth.append(d)
-        qc.append(q * factor[QC])
-        fs.append(f * factor[FS])
-        u2.append(None if _is_void(p, voids.get(U2)) else p * factor[U2])
+        depth.append(_number(DEPTH, d))
+        qc.append(_number(QC, q) * factor[QC])
+        fs.append(_number(FS, f) * factor[FS])
+        u2.append(None if _is_void(p, voids.get(U2)) else _number(U2, p) * factor[U2])
     if not depth:
         raise GEFCPTError("no row without a void depth, qc or fs")
     cpt = CPTData(depth, qc, fs, area_ratio=ratio, pressure_unit="Pa", u2=u2)

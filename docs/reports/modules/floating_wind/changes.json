@@ -3,5 +3,40 @@
     "change": "Initial module report for the floating_wind economics core: code review, a synthetic project worked by closed-form annuities, the packaged base case and a discount-rate sweep. The engine read a boolean as a count (design_life_years=True gave a one-year life and $1,989.78/MWh for the base case) and accepted infinite inputs (an infinite turbine rating gave a NaN LCOE). Both are now refused.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Adds the reliability and scaling drivers: a 50 % failure-rate reduction and a 10 MW to 20 MW re-costing of the synthetic project, both worked by closed-form annuities (H8, H9), and the packaged calibration points as regression values. Two defects are fixed. scale_economics did not validate the scaled project: turbine_count=True gave one turbine and $1,395.62/MWh for the base case, 33.5 turbines were accepted, an infinite rating gave a NaN LCOE and a zero rating raised ZeroDivisionError (F6). ReliabilityScenario read failure_rate_reduction=True as a 100 % reduction (F7).",
+    "date": "2026-12-25",
+    "revision": "B"
+  },
+  {
+    "change": "Adds the concept screen (floaters and screening): a synthetic spar with the IEA 15 MW topside, its hydrostatics, natural periods and the four screening checks worked by hand (H10). Three defects are fixed. LoadCase accepted an infinite peak period, which gave a dynamic amplification of 1.0 and passed the motion check, and read tp_s=True as 1 s (F8). ScreeningCriteria accepted a reversed or NaN modal band, which let natural periods inside the band pass, infinite limits, which made a check vacuous, and a mooring stiffness without an allowable offset, which skipped the offset check (F9). An empty load-case list raised a bare min() error (F10).",
+    "date": "2026-12-25",
+    "revision": "C"
+  },
+  {
+    "change": "Adds the semi-submersible floater: a synthetic three-column semi with the IEA 15 MW topside, its waterplane, KB, BM, KG, GM, natural periods and the four screening checks worked by hand (H11). Two defects are fixed. SemiSubmersible accepted infinite dimensions, masses and coefficients, which gave a NaN or infinite GM or period while feasible stayed True, and read column_diameter=True as a 1 m column (F12). It accepted columns that overlap on their ring, which counts the shared waterplane and volume twice (F13).",
+    "date": "2026-12-25",
+    "revision": "D"
+  },
+  {
+    "change": "Adds the tension-leg platform: a synthetic four-column TLP with the IEA 15 MW topside, its waterplane, KB, BM, KG, GM and the tendon heave and pitch periods worked by hand (H12). TLP had the F12 defects: it accepted infinite dimensions, masses and tendon stiffness, and read a boolean as 1; both are now refused (F14, TLP part). The tendon periods use a fixed 1.3 mass factor and a pitch radius of gyration of 0.45 x 2R that the source does not cite (F15).",
+    "date": "2026-12-25",
+    "revision": "E"
+  },
+  {
+    "change": "Adds the barge floater: a synthetic 60 m x 50 m x 10 m barge with the IEA 15 MW topside, its waterplane, KB, BM, KG, GM and natural periods worked by hand (H13). Spar, Barge and TurbineTopside had the F12 defects: they accepted infinite dimensions, masses and coefficients, and read a boolean as 1; all three now refuse both (F14, rest). The barge takes KB = T/2 and scales the box waterplane inertia by the waterplane coefficient for every block coefficient, which the source does not justify (F16).",
+    "date": "2026-12-25",
+    "revision": "F"
+  },
+  {
+    "change": "Adds the cost-driver sweep: two lever changes on the synthetic project (substructure CAPEX -25 %, capacity factor 0.45), each worked by hand (H14). apply_change copied the project without validation, so a capacity factor of 1.5 or a discount rate of 0 was computed and an infinite scale gave an infinite LCOE (F17); a boolean lever was read as 1 (F18); an integer field was rounded, so design life 25 x 1.01 stayed 25 years without a note (F19). All three are now refused.",
+    "date": "2026-12-25",
+    "revision": "G"
+  },
+  {
+    "change": "Adds the trade space: the Pareto front over steel mass and governing margin of a six-variant spar sweep, checked against an independent non-dominated filter, and the parameter correlations, checked against the Python statistics module (H15). pareto_front with an objective key that no record holds returned every variant as the front (F20), and correlation_map dropped an unknown column without a note (F21). Both are now refused.",
+    "date": "2026-12-25",
+    "revision": "H"
   }
 ]

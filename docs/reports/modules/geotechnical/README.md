@@ -1,12 +1,22 @@
-# Geotechnical module report: axial pile capacity in clay and sand
+# Geotechnical module report: pile capacity, resistance components and CPT readers
 
-The [module report](index.html) reviews `pile_capacity` and `piles` in
-`src/digitalmodel/geotechnical`. It works a single-layer and a three-layer clay pile and a clay
-over sand profile by hand, and sweeps Su/sigma_v' in clay and sigma_v' in dense
-sand. It records three fixed defects (a negative diameter and a negative layer
-thickness were accepted, and `tip_resistance` accepted a negative diameter or
-bearing and a NaN shaft friction) and seven open findings. The other
-geotechnical modules are not covered yet.
+The [module report](index.html) reviews `pile_capacity`, `piles` and
+`pile_resistance`, the CPT file readers `gef_cpt` and `ags4_cpt`, and the
+CPT corrections and stress normalisation of `cpt`, in
+`src/digitalmodel/geotechnical`. It works a single-layer and a three-layer clay pile, a clay over
+sand profile and the rigid-pile resistance components by hand, checks the
+readers' unit conversion on synthetic soundings, and sweeps Su/sigma_v' in
+clay and sigma_v' in dense sand. It records eleven fixed defects (a negative
+diameter and a negative layer thickness were accepted; `tip_resistance`
+accepted a negative diameter or bearing and a NaN shaft friction;
+`pile_resistance` raised OverflowError for a huge integer and AttributeError
+for plain tuples, and returned inf for overflowing inputs; the CPT readers
+accepted a boolean cell and a boolean area ratio, raised TypeError for a text
+cell and OverflowError for a huge integer; an infinite u2 gave a wrong
+message; `sand_state` evaluated Dr for a NaN Ic) and eleven open findings.
+Revision G works `undrained_strength` and `sand_state`. Revision H works the
+drainage screen and `to_database_rows`. The other geotechnical modules are not
+worked yet.
 
 Rebuild from the repository root:
 
@@ -14,7 +24,8 @@ Rebuild from the repository root:
 uv run python scripts/reports/build_geotechnical_module_report.py --output-dir docs/reports/modules/geotechnical
 ```
 
-The builder uses the standard library and the public package only. It writes
+The builder uses the standard library, pandas (for the AGS4 tables) and the
+public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_geotechnical_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.

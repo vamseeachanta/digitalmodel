@@ -1,0 +1,44 @@
+# Steel catenary riser configurations
+
+Cited steel catenary riser (SCR) input rows and their schema (#7289). Load them
+with `digitalmodel.data_systems.engineering_databases.load_scr_configurations`;
+expand them into solver-neutral case specs with
+`digitalmodel.data_systems.scr_cases`.
+
+| Row | Host | Top | Water depth (m) | OD (mm) | Wall (mm) | Hang-off from vertical (deg) | Line length (m) |
+|---|---|---|---|---|---|---|---|
+| `a05-semisub-flexjoint` | semisubmersible | flex joint | 1999.488 | 231.775 | 25.400 | 7 | 3233.928 |
+| `a05-semisub-tsj` | semisubmersible | tapered stress joint | 1999.488 | 231.775 | 25.400 | 7 | 3233.928 |
+| `a05-spar-flexjoint` | spar | flex joint | 1798.320 | 219.075 | 19.050 | 8 | 2990.088 |
+
+Table 1. Rows in `data.json`. Wall is (OD - riser pipe ID) / 2. The hang-off
+angle is in vessel axes; the host trim (2 deg semisubmersible, 6 deg spar) is
+not applied.
+
+All three rows come from the public Orcina A05 example models (`sources.yml`).
+They are example inputs, not field designs. The straked sections carry a
+two-layer coating and strakes that are not recorded here. The
+`a05-semisub-tsj` row carries `stress_joint`, the End A section of line type
+`TSJ`: 9.144 m long (30 ft) with 0.549 m target segments, bore 180.975 mm and
+no coating. Its OD follows the "TSJ Profile" table, arc length from the
+section start against OD: 347.472 mm at End A to the 231.775 mm riser pipe at
+9.144 m (wall 83.249 mm to 25.400 mm). The table holds only these two points;
+the interpolation between them is the solver's and is not recorded here. Each row carries `normal_drag`: the
+models' "Generic Drag" table of normal drag coefficient Cdn against Reynolds
+number (16 points, Re 1e4 to 2.5e7, Cdn 1.2 falling to 0.4 at Re 5.1e5 and
+rising to 0.7), the solver's Reynolds-number basis ("Flow direction"), the
+kinematic viscosity (15e-6 ft^2/s, 1.3935456e-6 m^2/s) and the Cdn of each line
+type on the line. The straked sections use a constant Cdn of 1.6 instead of
+the table. The two flex-joint rows carry
+the End A flex-joint table (`flex_joint_stiffness`: deflection angle in deg
+against restoring moment in N.m, from the models' "Flexjoint Stiffness"
+variable data, kip.ft converted at 1 kip.ft = 1355.8179483314 N.m): 30 points
+to 14.99 deg for the semisubmersible and 25 points to 15 deg for the spar. The
+stress-joint row's End A is fixed in bending (`Infinity`) and has no table.
+The loader refuses a `tapered_stress_joint` row without `stress_joint`, a
+`stress_joint` on any other row, and a profile that does not start at 0, end at
+the section length and the riser pipe OD, or keep its OD above the bore.
+
+Not established: published field SCR configurations, TLP and FPSO hosts, site
+touchdown soil, and cited ranges for parametric studies. Study axes passed to
+the generator are the caller's and are recorded in each case's `parameters`.

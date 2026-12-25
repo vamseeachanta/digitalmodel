@@ -6,6 +6,7 @@
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -23,13 +24,13 @@ def builder():
     return module
 
 
-def hand_lcoe(d, i=0.02, n=20):
-    """Synthetic 100 MW project by closed-form annuities (the engine sums year by year)."""
-    kw = 100_000.0
-    aep = 100.0 * 8760.0 * 0.4
+def hand_lcoe(d, i=0.02, n=20, cf=0.4, capex_kw=4000.0, opex_kw=100.0, mw=100.0):
+    """Synthetic project by closed-form annuities (the engine sums year by year)."""
+    kw = mw * 1000.0
+    aep = mw * 8760.0 * cf
     energy = aep * (1 - (1 + d) ** -n) / d
-    capex = 4000.0 * kw
-    opex = 100.0 * kw * (1 - ((1 + i) / (1 + d)) ** n) / (d - i)
+    capex = capex_kw * kw
+    opex = opex_kw * kw * (1 - ((1 + i) / (1 + d)) ** n) / (d - i)
     decom = 200.0 * kw * (1 + d) ** -n
     return {"aep_mwh": aep, "energy_discounted_mwh": energy, "capex_usd": capex,
             "opex_discounted_usd": opex, "decomex_discounted_usd": decom,
@@ -54,6 +55,250 @@ def assert_oracle(data):
     # regression value of the packaged base case, which the module ties to its public source
     assert data["base_case"]["result"]["lcoe_usd_per_mwh"] == pytest.approx(184.0, abs=0.01)
     assert data["f1_boolean_life"].startswith("ValidationError")
+    assert_revision_b(data)
+
+
+def assert_revision_b(data):
+    """Revision B: reliability (H8) and scaling (H9) drivers on the synthetic project."""
+    rel = data["reliability"]
+    # H8: r = 0.5, phi = 0.93, lambda = 0.033: OPEX x (1 - 0.93 x 0.5), CF x (1 + lambda r / (1 - lambda)).
+    opex = 100.0 * (1 - 0.93 * 0.5)
+    cf = 0.4 * (1 + 0.033 * 0.5 / (1 - 0.033))
+    assert rel["opex_per_kw_year"] == pytest.approx(53.5, rel=1e-12)
+    assert rel["capacity_factor"] == pytest.approx(cf, rel=1e-12)
+    assert_result(rel["result"], hand_lcoe(0.05, cf=cf, opex_kw=opex))
+    # H9: reference 10 MW, 100 MW farm; target 20 MW x 10 (unit and farm ratios 0.5).
+    # substructure 1000 x (0.5 + 0.5 x 0.5) = 750; installation 500 x (0.4 + 0.6 x 0.5) = 350;
+    # OPEX 100 x (0.6 + 0.4 x 0.5) = 80; CAPEX 4000 - 250 - 150 = 3600 $/kW.
+    sc = data["scaling"]
+    assert sc["capex_per_kw"] == pytest.approx(3600.0, rel=1e-12)
+    assert sc["opex_per_kw_year"] == pytest.approx(80.0, rel=1e-12)
+    assert_result(sc["result"], hand_lcoe(0.05, capex_kw=3600.0, opex_kw=80.0, mw=200.0))
+    assert sc["identity_lcoe"] == pytest.approx(hand_lcoe(0.05)["lcoe_usd_per_mwh"], rel=1e-12)
+    # Regression values of the packaged calibration; the module ties them to its public source.
+    deck = data["packaged_calibration"]
+    assert deck["scale_20mw_x33"] == pytest.approx(161.9, abs=0.05)
+    assert deck["scale_20mw_x25"] == pytest.approx(171.0, abs=0.05)
+    for key, value in (("reliability_25", 173.0), ("reliability_50", 162.0), ("reliability_100", 139.0)):
+        assert deck[key] == pytest.approx(value, rel=5e-3), key
+    assert data["f6_boolean_count"].startswith("ValidationError")
+    assert data["f7_boolean_reduction"].startswith("ValidationError")
+    assert_revision_c(data)
+
+
+def hand_spar(d=15.0, t=120.0, steel=3000.0, rna=1017.0, tower=1263.0, hub=150.0, base=15.0):
+    """H10: spar hydrostatics and natural periods from closed forms (rho 1025, g 9.80665)."""
+    rho, g = 1025.0, 9.80665
+    area = math.pi / 4 * d**2
+    vol = area * t
+    disp = rho * vol / 1000.0
+    top = rna + tower
+    top_cg = t + (rna * hub + tower * 0.5 * (base + hub)) / top
+    ballast = disp - steel - top
+    z = ((steel, 0.55 * t), (ballast, 0.05 * t), (top, top_cg))
+    kg = sum(m * h for m, h in z) / disp
+    gm = t / 2 + d**2 / (16 * t) - kg
+    i55 = sum(m * (h - kg) ** 2 for m, h in z) + disp * (d / 4) ** 2
+    heave = 2 * math.pi * math.sqrt(disp * 1000.0 * 1.9 / (rho * g * area))
+    pitch = 2 * math.pi * math.sqrt(1.25 * i55 * 1000.0 / (rho * g * vol * gm))
+    return {"displacement_t": disp, "ballast_mass_t": ballast, "KG_m": kg, "GM_m": gm,
+            "heave_natural_period_s": heave, "pitch_natural_period_s": pitch,
+            "pitch_radius_gyration_m": math.sqrt(i55 / disp)}
+
+
+def daf(tn, tp, zeta=0.05):
+    r = tn / tp
+    return 1 / math.sqrt((1 - r * r) ** 2 + (2 * zeta * r) ** 2)
+
+
+def assert_revision_c(data):
+    """Revision C: the concept screen on the synthetic spar (H10)."""
+    scr = data["screening"]
+    hand = hand_spar()
+    for key, value in hand.items():
+        assert scr["properties"][key] == pytest.approx(value, rel=1e-12), key
+    checks = {c["name"]: c for c in scr["checks"]}
+    assert checks["stability"]["value"] == pytest.approx(hand["GM_m"], rel=1e-12)
+    periods = (hand["heave_natural_period_s"], hand["pitch_natural_period_s"])
+    worst = max(daf(tn, tp) for tn in periods for tp in (10.0, 14.0))
+    assert checks["motion"]["value"] == pytest.approx(worst, rel=1e-12)
+    assert checks["modal"]["value"] == pytest.approx(min(periods), rel=1e-12)
+    assert checks["modal"]["margin"] == pytest.approx(min(periods) - 16.0, rel=1e-12)
+    assert checks["mooring"]["value"] == pytest.approx(20.0, rel=1e-12)
+    assert scr["passed"] is True
+    for key in ("f8_infinite_tp", "f9_reversed_band", "f9_half_mooring"):
+        assert scr[key].startswith("ValidationError"), key
+    assert scr["f10_no_load_case"] == "ValueError: screen_concept needs at least one load case"
+    assert_revision_d(data)
+    assert_revision_e(data)
+    assert_revision_f(data)
+    assert_revision_g(data)
+
+
+def hand_semi(n=3, d=12.5, r=40.0, t=20.0, hp=7.0, vp=10000.0, steel=4000.0,
+              rna=1017.0, tower=1263.0, hub=150.0, base=15.0):
+    """H11: semi-submersible hydrostatics and natural periods from closed forms."""
+    rho, g = 1025.0, 9.80665
+    a_col = math.pi / 4 * d**2
+    v_col = n * a_col * (t - hp)
+    vol = v_col + vp
+    disp = rho * vol / 1000.0
+    area = n * a_col
+    i_wp = n * math.pi / 64 * d**4 + a_col * r**2 * n / 2
+    kb = (vp * hp / 2 + v_col * (hp + (t - hp) / 2)) / vol
+    top = rna + tower
+    top_cg = t + (rna * hub + tower * 0.5 * (base + hub)) / top
+    ballast = disp - steel - top
+    z = ((steel, 0.45 * t), (ballast, 0.05 * t), (top, top_cg))
+    kg = sum(m * h for m, h in z) / disp
+    gm = kb + i_wp / vol - kg
+    i55 = sum(m * (h - kg) ** 2 for m, h in z) + disp * (r / math.sqrt(2)) ** 2
+    heave = 2 * math.pi * math.sqrt(disp * 1000.0 * 2.0 / (rho * g * area))
+    pitch = 2 * math.pi * math.sqrt(1.4 * i55 * 1000.0 / (rho * g * vol * gm))
+    return {"displacement_t": disp, "ballast_mass_t": ballast, "waterplane_area_m2": area,
+            "KB_m": kb, "BM_m": i_wp / vol, "KG_m": kg, "GM_m": gm,
+            "heave_natural_period_s": heave, "pitch_natural_period_s": pitch,
+            "pitch_radius_gyration_m": math.sqrt(i55 / disp)}
+
+
+def assert_revision_d(data):
+    """Revision D: the semi-submersible floater worked by hand (H11) and F12, F13."""
+    semi = data["semi"]
+    hand = hand_semi()
+    for key, value in hand.items():
+        assert semi["properties"][key] == pytest.approx(value, rel=1e-12), key
+    assert semi["properties"]["feasible"] is True
+    checks = {c["name"]: c for c in semi["checks"]}
+    assert checks["stability"]["value"] == pytest.approx(hand["GM_m"], rel=1e-12)
+    periods = (hand["heave_natural_period_s"], hand["pitch_natural_period_s"])
+    worst = max(daf(tn, tp) for tn in periods for tp in (10.0, 14.0))
+    assert checks["motion"]["value"] == pytest.approx(worst, rel=1e-12)
+    assert checks["mooring"]["value"] == pytest.approx(20.0, rel=1e-12)
+    for key in ("f12_infinite_diameter", "f12_boolean_diameter", "f13_overlapping_columns"):
+        assert semi[key].startswith("ValidationError"), key
+
+
+def hand_tlp(n=4, d=10.0, r=30.0, t=25.0, hp=6.0, vp=8000.0, steel=3000.0, nt=4,
+             ea=5.0e9, length=175.0, rna=1017.0, tower=1263.0, hub=150.0, base=15.0):
+    """H12: TLP hydrostatics and the module's tendon periods from closed forms."""
+    rho = 1025.0
+    a_col = math.pi / 4 * d**2
+    v_col = n * a_col * (t - hp)
+    vol = v_col + vp
+    disp = rho * vol / 1000.0
+    i_wp = n * math.pi / 64 * d**4 + a_col * r**2 * n / 2
+    kb = (vp * hp / 2 + v_col * (hp + (t - hp) / 2)) / vol
+    top = rna + tower
+    top_cg = t + (rna * hub + tower * 0.5 * (base + hub)) / top
+    ballast = disp - steel - top
+    z = ((steel, 0.45 * t), (ballast, 0.05 * t), (top, top_cg))
+    kg = sum(m * h for m, h in z) / disp
+    kyy = 0.45 * 2 * r
+    i55 = sum(m * (h - kg) ** 2 for m, h in z) + disp * kyy**2
+    k = nt * ea / length
+    light = (steel + top) * 1000.0 * 1.3
+    return {"displacement_t": disp, "ballast_mass_t": ballast, "waterplane_area_m2": n * a_col,
+            "KB_m": kb, "BM_m": i_wp / vol, "KG_m": kg, "GM_m": kb + i_wp / vol - kg,
+            "heave_natural_period_s": 2 * math.pi * math.sqrt(light / k),
+            "pitch_natural_period_s": 2 * math.pi * math.sqrt(light * kyy**2 / (k * r**2 / 2)),
+            "pitch_radius_gyration_m": math.sqrt(i55 / disp)}
+
+
+def assert_revision_e(data):
+    """Revision E: the TLP worked by hand (H12) and the F14 refusals of TLP."""
+    tlp = data["tlp"]
+    for key, value in hand_tlp().items():
+        assert tlp["properties"][key] == pytest.approx(value, rel=1e-12), key
+    assert tlp["properties"]["feasible"] is True
+    assert tlp["properties"]["tendon_stabilised"] is True
+    for key in ("f14_infinite_ea", "f14_boolean_diameter"):
+        assert tlp[key].startswith("ValidationError"), key
+
+
+def test_wrong_revision_e_value_fails_oracle():
+    data = builder().calculate()
+    data["tlp"]["properties"]["heave_natural_period_s"] /= math.sqrt(1.3)  # no heave added mass
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_records_revision_e():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>E</td>" in text and "[H12]" in text
+
+
+def hand_barge(length=60.0, beam=50.0, t=10.0, cb=0.95, cwp=1.0, steel=3000.0, ca3=0.8,
+               ca5=0.3, rna=1017.0, tower=1263.0, hub=150.0, base=15.0):
+    """H13: barge hydrostatics and periods from closed forms."""
+    rho, g = 1025.0, 9.80665
+    vol = length * beam * t * cb
+    disp = rho * vol / 1000.0
+    awp = cwp * length * beam
+    bm = cwp * length * beam**3 / 12 / vol
+    top = rna + tower
+    top_cg = t + (rna * hub + tower * 0.5 * (base + hub)) / top
+    ballast = disp - steel - top
+    z = ((steel, 0.50 * t), (ballast, 0.05 * t), (top, top_cg))
+    kg = sum(m * h for m, h in z) / disp
+    gm = t / 2 + bm - kg
+    i55 = sum(m * (h - kg) ** 2 for m, h in z) + disp * beam**2 / 12
+    return {"displacement_t": disp, "ballast_mass_t": ballast, "waterplane_area_m2": awp,
+            "KB_m": t / 2, "BM_m": bm, "KG_m": kg, "GM_m": gm,
+            "heave_natural_period_s": 2 * math.pi * math.sqrt((1 + ca3) * disp * 1000.0 / (rho * g * awp)),
+            "pitch_natural_period_s": 2 * math.pi * math.sqrt((1 + ca5) * i55 * 1000.0 / (rho * g * vol * gm)),
+            "pitch_radius_gyration_m": math.sqrt(i55 / disp)}
+
+
+def assert_revision_f(data):
+    """Revision F: the barge worked by hand (H13) and the F14 refusals of the rest."""
+    barge = data["barge"]
+    for key, value in hand_barge().items():
+        assert barge["properties"][key] == pytest.approx(value, rel=1e-12), key
+    assert barge["properties"]["feasible"] is True
+    for key in ("f14_barge_infinite_beam", "f14_barge_boolean_draft", "f14_spar_infinite_diameter",
+                "f14_spar_boolean_draft", "f14_topside_infinite_hub", "f14_topside_boolean_rna"):
+        assert barge[key].startswith("ValidationError"), key
+
+
+def test_wrong_revision_f_value_fails_oracle():
+    data = builder().calculate()
+    data["barge"]["properties"]["heave_natural_period_s"] /= math.sqrt(1.8)  # no heave added mass
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_records_revision_f():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>F</td>" in text and "[H13]" in text and "F16, open" in text
+
+
+def assert_revision_g(data):
+    """Revision G: two sweep rows worked by hand (H14) and the F17-F19 refusals."""
+    base = hand_lcoe(0.05)
+    rows = {r["name"]: r for r in data["sweep"]["rows"]}
+    sub = rows["substructure -25 %"]
+    # CAPEX is linear in LCOE: -250 $/kW over 100,000 kW, divided by discounted energy.
+    assert sub["delta_vs_base"] == pytest.approx(-250.0 * 100_000.0 / base["energy_discounted_mwh"], rel=1e-12)
+    assert sub["pct_vs_base"] == pytest.approx(100.0 * sub["delta_vs_base"] / base["lcoe_usd_per_mwh"], rel=1e-12)
+    cf = rows["capacity factor 0.45"]
+    # Energy is proportional to the capacity factor; no cost depends on it.
+    assert cf["lcoe_usd_per_mwh"] == pytest.approx(base["lcoe_usd_per_mwh"] * 0.40 / 0.45, rel=1e-12)
+    sw = data["sweep"]
+    for key in ("f17_capacity_factor", "f17_zero_discount", "f17_infinite_scale", "f18_boolean_value"):
+        assert sw[key].startswith("ValidationError"), key
+    assert sw["f19_fractional_life"].startswith("ValueError") and "whole number" in sw["f19_fractional_life"]
+
+
+def test_wrong_revision_g_value_fails_oracle():
+    data = builder().calculate()
+    data["sweep"]["rows"][0]["delta_vs_base"] *= 0.75  # the scale applied twice
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_records_revision_g():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>G</td>" in text and "[H14]" in text and "F19, fixed" in text
 
 
 def test_committed_results_match_hand_calculation():
@@ -69,6 +314,27 @@ def test_wrong_value_fails_oracle():
     data["worked"]["result"]["opex_discounted_usd"] *= 1.001
     with pytest.raises(AssertionError):
         assert_oracle(data)
+
+
+def test_wrong_revision_b_value_fails_oracle():
+    data = builder().calculate()
+    data["scaling"]["result"]["opex_discounted_usd"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_revision_b(data)
+
+
+def test_wrong_revision_c_value_fails_oracle():
+    data = builder().calculate()
+    data["screening"]["properties"]["pitch_natural_period_s"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_revision_c(data)
+
+
+def test_wrong_revision_d_value_fails_oracle():
+    data = builder().calculate()
+    data["semi"]["properties"]["GM_m"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_revision_d(data)
 
 
 def test_rebuild_is_byte_identical(tmp_path):
@@ -90,3 +356,52 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def assert_revision_h(data):
+    """Revision H, tradespace: front and correlations by independent methods."""
+    import statistics
+
+    td = data["tradespace"]
+    rec = td["records"]
+    assert [r["case_id"] for r in rec] == [f"case_000{k}" for k in range(6)]
+    assert [r["param_steel_mass_t"] for r in rec] == [2500.0, 2500.0, 3000.0, 3000.0, 3500.0, 3500.0]
+    assert [r["param_draft"] for r in rec] == [110.0, 130.0] * 3
+    for r in rec:
+        assert r["steel_mass_t"] == r["param_steel_mass_t"]
+    front = [a["case_id"] for a in rec if not any(
+        b["steel_mass_t"] <= a["steel_mass_t"] and b["governing_margin"] >= a["governing_margin"]
+        and (b["steel_mass_t"] < a["steel_mass_t"] or b["governing_margin"] > a["governing_margin"])
+        for b in rec if b is not a)]
+    assert td["front"] == front == ["case_0001", "case_0003", "case_0005"]
+    cols = ["param_steel_mass_t", "param_draft", "governing_margin", "GM_m"]
+    for a in cols:
+        for b in cols:
+            ref = statistics.correlation([r[a] for r in rec], [r[b] for r in rec])
+            assert td["correlation"][a][b] == pytest.approx(ref, abs=1e-12)
+    assert td["correlation"]["param_steel_mass_t"]["param_draft"] == pytest.approx(0.0, abs=1e-15)
+    assert set(td["governing_checks"]) == {"motion"}
+    assert td["f20_unknown_objective"].startswith("ValueError: unknown objective key(s) ['steel_mas']")
+    assert td["f21_unknown_column"].startswith("ValueError: unknown column key(s) ['nope']")
+
+
+def test_committed_revision_h_matches_independent_checks():
+    assert_revision_h(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_h():
+    assert_revision_h(builder().calculate())
+
+
+def test_wrong_revision_h_value_fails_oracle():
+    data = builder().calculate()
+    data["tradespace"]["front"].append("case_0000")
+    with pytest.raises(AssertionError):
+        assert_revision_h(data)
+
+
+def test_report_records_revision_h():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F20, fixed (revision H).</b>", "<b>F21, fixed (revision H).</b>",
+                   "Table 5d.", "[H15]", "<td>H</td>"):
+        assert marker in text
