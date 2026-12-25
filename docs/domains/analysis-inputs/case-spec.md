@@ -1,6 +1,6 @@
 # Solver-neutral case spec
 
-`digitalmodel.analysis_inputs.case_spec` defines one case spec for every solver and expands a base spec into a parametric matrix (#7287).
+`digitalmodel.parametrics.case_spec` defines one case spec for every solver and expands a base spec into a parametric matrix (#7287).
 
 ## Sections
 

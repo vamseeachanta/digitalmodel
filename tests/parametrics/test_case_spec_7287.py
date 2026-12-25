@@ -4,7 +4,7 @@ import copy
 import pytest
 import yaml
 
-from digitalmodel.analysis_inputs.case_spec import (
+from digitalmodel.parametrics.case_spec import (
     CASE_SPEC_SCHEMA,
     CaseSpecError,
     dump_yaml,
