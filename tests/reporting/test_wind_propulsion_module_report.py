@@ -107,3 +107,26 @@ def test_rendered_hand_figures_match_the_closed_forms():
     assert f"U = {10 * 30 ** (1 / 9):.6f} m/s" in steps
     assert f"AWA = atan2({t:.6f}, 6) = {math.degrees(math.atan2(t, 6.0)):.6f}°" in steps
     assert f"= {q:.3f} Pa" in steps
+
+
+def test_sources_match_the_reviewed_revision_except_the_f1_correction():
+    # Provenance: the manifest binds the corrected bytes. Every bound source is
+    # byte-identical at the reviewed revision except the two files of fix F1.
+    import hashlib
+    import subprocess
+
+    module = builder()
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    revision = manifest["reviewed_source_revision"]
+    assert revision == module.SPEC.reviewed_revision
+    if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{revision}^{{commit}}"],
+                      capture_output=True).returncode:
+        pytest.skip(f"{revision} is not in this checkout")
+    corrected = {"src/digitalmodel/wind_propulsion/aero.py",
+                 "tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py"}
+    changed = set()
+    for path in module.SPEC.sources:
+        shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], capture_output=True)
+        if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
+            changed.add(path)
+    assert changed == corrected
