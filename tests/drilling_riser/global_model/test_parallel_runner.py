@@ -367,10 +367,9 @@ def test_input_digest_covers_non_yaml_model_files(tmp_path):
     assert pr.input_digest(tmp_path / "master.yml", case) != d0
 
 
-def test_failed_case_leaves_no_orphan_sim_when_not_kept(monkeypatch, tmp_path):
+def _run_failing_extract(monkeypatch, tmp_path, *, attempt=1, keep_sim=False):
     class Model:
         def __init__(self, path, *, threadCount):
-            assert threadCount == 1
             self.state = "static"
             self.threadCount = 1
 
@@ -384,7 +383,7 @@ def test_failed_case_leaves_no_orphan_sim_when_not_kept(monkeypatch, tmp_path):
 
     class Adapter:
         def build(self, case, model_dir):
-            model_dir.mkdir(parents=True)
+            model_dir.mkdir(parents=True, exist_ok=True)
             (model_dir / "master.yml").write_text("a: 1\n", encoding="utf-8")
             return model_dir / "master.yml"
 
@@ -395,12 +394,43 @@ def test_failed_case_leaves_no_orphan_sim_when_not_kept(monkeypatch, tmp_path):
     monkeypatch.setattr(pr, "_adapter", lambda path: Adapter())
     case = {"case_id": "F1", "analysis": "statics"}
     prepared = Adapter().build(case, tmp_path / "prepared")
-    rec = pr.run_one(case, adapter="x:y", out_dir=str(tmp_path),
-                     admitted_input_sha256=control_fingerprint(prepared, case),
-                     qa_evidence_sha256="synthetic-approved-record")
+    return pr.run_one(case, adapter="x:y", out_dir=str(tmp_path), attempt=attempt, keep_sim=keep_sim,
+                      admitted_input_sha256=control_fingerprint(prepared, case),
+                      qa_evidence_sha256="synthetic-approved-record")
+
+
+@pytest.mark.parametrize("keep_sim", (False, True))
+def test_failed_case_keeps_inputs_and_partial_sim_outside_work(monkeypatch, tmp_path, keep_sim):
+    rec = _run_failing_extract(monkeypatch, tmp_path, keep_sim=keep_sim)
     assert rec["status"] == "extraction_failed" and rec["sim_kept"] is None
-    assert not (tmp_path / "work" / "F1" / "F1.sim").exists()
-    assert not (tmp_path / "work" / "F1" / "model").exists()
+    assert rec["message"] == "ValueError: extraction broke"
+    assert rec["failed_evidence"] == "failed/F1/attempt-1"
+    kept = tmp_path / rec["failed_evidence"]
+    assert (kept / "model" / "master.yml").read_text(encoding="utf-8") == "a: 1\n"
+    assert (kept / "F1.sim").read_bytes() == b"sim"
+    assert not (tmp_path / "work" / "F1").exists()  # no orphan in the work folder
+
+
+def test_rebuild_after_failure_keeps_each_attempt(monkeypatch, tmp_path):
+    first = _run_failing_extract(monkeypatch, tmp_path, attempt=1)
+    second = _run_failing_extract(monkeypatch, tmp_path, attempt=2)
+    again = _run_failing_extract(monkeypatch, tmp_path, attempt=2)
+    assert [first["failed_evidence"], second["failed_evidence"], again["failed_evidence"]] == [
+        "failed/F1/attempt-1", "failed/F1/attempt-2", "failed/F1/attempt-2.1"]
+    for rec in (first, second, again):
+        assert (tmp_path / rec["failed_evidence"] / "F1.sim").is_file()
+
+
+def test_failed_evidence_move_error_leaves_work_in_place(monkeypatch, tmp_path):
+    def refuse(src, dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(pr.shutil, "move", refuse)
+    rec = _run_failing_extract(monkeypatch, tmp_path)
+    assert rec["status"] == "extraction_failed" and rec["failed_evidence"] == "work/F1"
+    assert "disk full" in rec["failed_evidence_error"]
+    assert (tmp_path / "work" / "F1" / "F1.sim").is_file()
+    assert (tmp_path / "work" / "F1" / "model" / "master.yml").is_file()
 
 
 @pytest.mark.parametrize("filename", ("test_campaign.py", "test_w5_channels.py"))
