@@ -10,7 +10,11 @@ import numpy as np
 import pytest
 
 from digitalmodel.seismic.elastic_layer import elastic_layer_amplification
-from digitalmodel.seismic.site_response import layer_on_rock_transfer, layered_column_transfer
+from digitalmodel.seismic.site_response import (
+    layer_on_rock_transfer,
+    layered_column_transfer,
+    propagate_outcrop_record,
+)
 
 SOIL = dict(thickness_m=25.0, soil_shear_wave_speed_m_s=200.0, soil_density_kg_m3=2000.0)
 ROCK = dict(rock_shear_wave_speed_m_s=320.0, rock_density_kg_m3=2500.0)
@@ -214,3 +218,103 @@ def test_column_bad_frequencies_are_refused(frequencies):
 def test_column_phase_overflow_is_refused():
     with pytest.raises(ValueError):
         column([1e308], thickness_m=[1e10, 1.0], shear_wave_speed_m_s=[1e-10, 400.0, 800.0])
+
+
+# Record propagation. Soil equal to rock without damping makes
+# F = exp(-i*w*h/vs), a pure delay: h = 25 m and vs = 250 m/s give
+# h/vs = 0.1 s = 10 steps of 0.01 s.
+UNIFORM = dict(thickness_m=[25.0], shear_wave_speed_m_s=[250.0, 250.0],
+               damping_ratio=[0.0, 0.0], density_kg_m3=[2000.0, 2000.0])
+COLUMN = dict(thickness_m=[25.0], shear_wave_speed_m_s=[200.0, 320.0],
+              damping_ratio=[0.05, 0.0], density_kg_m3=[2000.0, 2500.0])
+
+
+def pulse(n=200):
+    t = np.arange(n) * 0.01
+    return np.exp(-(((t - 0.5) / 0.05) ** 2))
+
+
+def test_record_uniform_column_delays_the_record_by_travel_time():
+    record = pulse()
+    surface = propagate_outcrop_record(record, 0.01, **UNIFORM)
+    expected = np.concatenate([np.zeros(10), record[:-10]])
+    np.testing.assert_allclose(surface, expected, atol=1e-12)
+
+
+def test_record_delay_built_from_decimal_inputs_lands_on_a_whole_step():
+    """h = 25 * 0.1 m, so h/vs = 2.5/250 s = one 0.01 s step."""
+    record = pulse()
+    surface = propagate_outcrop_record(record, 0.01, **{**UNIFORM, "thickness_m": [25 * 0.1]})
+    assert surface[0] == pytest.approx(0.0, abs=1e-12)
+    np.testing.assert_allclose(surface[1:], record[:-1], atol=1e-12)
+
+
+def test_record_steady_harmonic_is_scaled_by_the_transfer_modulus():
+    """2 Hz is the layer resonance vs/(4h); the middle of a long record is steady."""
+    t = np.arange(4000) * 0.005
+    surface = propagate_outcrop_record(np.sin(2 * np.pi * 2.0 * t), 0.005, **COLUMN)
+    gain = abs(layered_column_transfer([2.0], **COLUMN)[0])
+    assert np.max(np.abs(surface[1500:2500])) == pytest.approx(gain, rel=2e-3)
+    assert gain == pytest.approx(1.7285, rel=1e-2)
+
+
+def test_record_output_has_input_length_and_first_and_last_samples():
+    record = np.zeros(7)
+    record[-1] = 1.0  # last sample only: nothing reaches the surface within the record
+    surface = propagate_outcrop_record(record, 0.01, **UNIFORM)
+    assert surface.shape == (7,)
+    np.testing.assert_allclose(surface, 0.0, atol=1e-12)
+
+
+def test_record_numpy_integer_record_and_step_are_accepted():
+    record = np.array([0, 0, 1, 0, 0] + [0] * 20, dtype=np.int32)
+    surface = propagate_outcrop_record(record, np.int64(1), **{**UNIFORM, "thickness_m": [500]})
+    np.testing.assert_allclose(surface[4], 1.0, atol=1e-12)
+
+
+BAD_RECORDS = [
+    None, "1.0", [], [1.0], [1.0, float("nan")], [1.0, float("inf")], [True, 1.0],
+    [1.0, 1j], [[1.0, 2.0], [3.0, 4.0]], np.ma.masked_array([1.0, 2.0], mask=[False, True]),
+    np.array([1, 2], dtype="timedelta64[s]"), np.array(["2020-01-01"] * 2, dtype="datetime64[D]"),
+    [1.0, None],
+]
+
+
+@pytest.mark.parametrize("record", BAD_RECORDS)
+def test_record_bad_records_are_refused(record):
+    with pytest.raises((ValueError, TypeError)):
+        propagate_outcrop_record(record, 0.01, **UNIFORM)
+
+
+@pytest.mark.parametrize("step", [0.0, -0.01, float("nan"), float("inf"), None, True,
+                                  np.bool_(True), "0.01", 1j, np.timedelta64(1, "s")])
+def test_record_bad_time_steps_are_refused(step):
+    with pytest.raises((ValueError, TypeError)):
+        propagate_outcrop_record(pulse(), step, **UNIFORM)
+
+
+def test_record_bad_column_is_refused():
+    with pytest.raises((ValueError, TypeError)):
+        propagate_outcrop_record(pulse(), 0.01, **{**UNIFORM, "damping_ratio": [1.0, 0.0]})
+
+
+def test_record_padded_length_limit_is_refused():
+    """h/vs = 1e6 s is 2e9 samples of padding at 0.01 s, above 2**26."""
+    with pytest.raises(ValueError, match="padding"):
+        propagate_outcrop_record(pulse(), 0.01, **{**UNIFORM, "thickness_m": [2.5e8]})
+
+
+def test_record_padding_on_the_limit_is_accepted_and_one_step_over_refused(monkeypatch):
+    """Limit lowered to 45: 2 samples + pad 43 is on it, pad 44 is over.
+
+    pad = 20*h/(vs*dt) with dt = 0.1*0.1 and h = 43*dt*vs/20 evaluates to
+    43.00000000000001, which must still count as on the limit.
+    """
+    from digitalmodel.seismic import site_response
+
+    monkeypatch.setattr(site_response, "_MAX_FFT_SIZE", 45)
+    step = 0.1 * 0.1
+    on = propagate_outcrop_record([1.0, 0.0], step, **{**UNIFORM, "thickness_m": [43 * step * 250 / 20]})
+    assert on.shape == (2,)
+    with pytest.raises(ValueError, match="padding"):
+        propagate_outcrop_record([1.0, 0.0], step, **{**UNIFORM, "thickness_m": [44 * step * 250 / 20]})

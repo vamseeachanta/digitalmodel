@@ -32,12 +32,15 @@ step is scaled by exp(-i*k_m*h_m), of modulus at most 1, and the scale
 factors are multiplied into the numerator, so a damped column does not
 overflow. One layer gives the formula above.
 
-This is the linear step of a SHAKE-type analysis only. Strain-compatible
-(equivalent-linear) iteration and record propagation are not done here
-(#1185).
+``propagate_outcrop_record`` applies the column transfer function to a
+rock-outcrop record in the frequency domain (FFT, multiply by F, inverse
+FFT). This is the linear step of a SHAKE-type analysis only.
+Strain-compatible (equivalent-linear) iteration is not done here (#1185).
 """
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 
@@ -113,6 +116,23 @@ def _profile(name: str, values: object, size: int) -> np.ndarray:
     return array
 
 
+def _column(thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3):
+    """Return the checked thickness, speed, damping and density arrays."""
+    thickness = finite_values("thickness_m", thickness_m)
+    if thickness.ndim != 1 or thickness.size == 0:
+        raise ValueError(f"thickness_m must be 1-D with at least one layer, got shape {thickness.shape}")
+    layers = thickness.size
+    thickness = _profile("thickness_m", thickness, layers)
+    speed = _profile("shear_wave_speed_m_s", shear_wave_speed_m_s, layers + 1)
+    density = _profile("density_kg_m3", density_kg_m3, layers + 1)
+    damping = finite_values("damping_ratio", damping_ratio)
+    if damping.ndim != 1 or damping.size != layers + 1:
+        raise ValueError(f"damping_ratio must be 1-D with {layers + 1} entries, got shape {damping.shape}")
+    for item in damping:
+        in_range("damping_ratio", float(item), 0.0, 1.0, high_inclusive=False)
+    return thickness, speed, damping, density
+
+
 def layered_column_transfer(
     frequency_hz: object,
     *,
@@ -143,19 +163,9 @@ def layered_column_transfer(
         TypeError: A damping ratio is not a real number.
     """
     frequency = non_negative_values("frequency_hz", frequency_hz)
-    thickness = finite_values("thickness_m", thickness_m)
-    if thickness.ndim != 1 or thickness.size == 0:
-        raise ValueError(f"thickness_m must be 1-D with at least one layer, got shape {thickness.shape}")
+    thickness, speed, damping, density = _column(
+        thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
     layers = thickness.size
-    thickness = _profile("thickness_m", thickness, layers)
-    speed = _profile("shear_wave_speed_m_s", shear_wave_speed_m_s, layers + 1)
-    density = _profile("density_kg_m3", density_kg_m3, layers + 1)
-    damping = finite_values("damping_ratio", damping_ratio)
-    if damping.ndim != 1 or damping.size != layers + 1:
-        raise ValueError(f"damping_ratio must be 1-D with {layers + 1} entries, got shape {damping.shape}")
-    for item in damping:
-        in_range("damping_ratio", float(item), 0.0, 1.0, high_inclusive=False)
-
     v_star = speed * np.sqrt(1.0 + 2.0j * damping)
     impedance = density * v_star
     up = np.ones(frequency.shape, dtype=complex)
@@ -176,3 +186,59 @@ def layered_column_transfer(
     if not np.isfinite(result).all():
         raise ValueError("phase 2*pi*f*h/vs exceeds floating-point range")
     return result
+
+
+_MAX_FFT_SIZE = 2**26
+
+
+def propagate_outcrop_record(
+    record: object,
+    time_step_s: float,
+    *,
+    thickness_m: object,
+    shear_wave_speed_m_s: object,
+    damping_ratio: object,
+    density_kg_m3: object,
+) -> np.ndarray:
+    """Return the surface motion of a layered column for a rock-outcrop record.
+
+    The record is zero-padded to the first power of two that holds the record
+    plus the longer of its own length and ten two-way travel times of the
+    column (20*sum(h/vs)), so motion delayed past the record end is cut off
+    rather than wrapped onto its start; a lightly damped column that rings
+    beyond that padding can still leave a small wrapped tail. The surface
+    record is the first ``len(record)`` samples. The Nyquist bin, when
+    present, keeps only its real part.
+
+    Args:
+        record: 1-D, at least two finite real samples (acceleration, velocity
+            or displacement, in any unit; the output has the same unit).
+        time_step_s: Finite positive sample interval, in s.
+        thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3:
+            The column, as ``layered_column_transfer`` takes it.
+
+    Returns:
+        Float array of the record's length: the linear surface motion.
+
+    Raises:
+        ValueError: An input is not finite, not real, out of its domain or
+            of the wrong shape, the padded length exceeds 2**26 samples, or a
+            phase overflows.
+        TypeError: The time step or a damping ratio is not a real number.
+    """
+    samples = finite_values("record", record)
+    if samples.ndim != 1 or samples.size < 2:
+        raise ValueError(f"record must be 1-D with at least 2 samples, got shape {samples.shape}")
+    step = positive("time_step_s", time_step_s)
+    thickness, speed, _, _ = _column(thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
+    pad = max(float(samples.size), 20.0 * float(np.sum(thickness / speed[:-1])) / step)
+    if math.isclose(pad, round(pad), rel_tol=1e-9):
+        pad = float(round(pad))  # a decimal-built travel time on a whole step
+    if samples.size + pad > _MAX_FFT_SIZE:
+        raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
+    size = 1 << (samples.size + math.ceil(pad) - 1).bit_length()
+    frequency = np.fft.rfftfreq(size, step)
+    transfer = layered_column_transfer(
+        frequency, thickness_m=thickness_m, shear_wave_speed_m_s=shear_wave_speed_m_s,
+        damping_ratio=damping_ratio, density_kg_m3=density_kg_m3)
+    return np.fft.irfft(np.fft.rfft(samples, size) * transfer, size)[: samples.size]
