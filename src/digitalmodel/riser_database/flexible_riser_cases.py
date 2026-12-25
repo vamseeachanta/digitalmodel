@@ -3,8 +3,9 @@
 The catalogue in ``data/flexible_riser_configurations/`` holds flexible riser
 configurations read from public examples, one citation per row. The first
 rows are the public OrcaFlex examples A01 (Orcina): free-hanging catenary,
-lazy wave and steep wave risers in 100 m of water, held as converted copies
-in ``docs/domains/orcaflex/examples/modular/A01/``. ``extract_row`` reads a
+lazy wave, steep wave and pliant wave risers in 100 m of water, and A02:
+lazy-S and steep-S risers on a mid-water arch, held as converted copies in
+``docs/domains/orcaflex/examples/modular/A01/`` and ``A02/``. ``extract_row`` reads a
 row back from those files (SI units, converted from te, kN and kN.m2 to kg,
 N and N.m2), and a test keeps each catalogue row equal to its extraction.
 
