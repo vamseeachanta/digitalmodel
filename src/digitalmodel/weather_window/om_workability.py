@@ -16,7 +16,18 @@ ignores window persistence); standby is the difference. Cost per vessel:
 * ``downtime_cost = calendar_hours x downtime_cost_per_hour`` (lost generation)
 
 ``p = 0`` gives infinite hours and cost with ``feasible = False``. Costs share
-one caller-chosen currency unit. DNV-ST-N001 alpha factors are not applied.
+one caller-chosen currency unit.
+
+Window persistence (#5947, second slice). The fraction ``p`` ignores how workable
+hours are grouped. :func:`access_windows` counts the spells of consecutive workable
+rows (every limit met in each row) and the hours inside spells at least
+``task_hours`` long, the usable windows for a task that cannot be split. Passing
+``time_step_hours`` to :func:`om_tradeoff` adds those columns to the table.
+
+Forecast uncertainty: ``alpha`` (0 < alpha <= 1, default 1) multiplies the Hs
+limit, so an hour is workable on Hs when ``Hs <= alpha x hs_max_m``. This is the
+form of the DNV-ST-N001 alpha factor for weather-restricted operations; the
+caller supplies the value, and no table of alpha values is embedded here.
 """
 
 from __future__ import annotations
@@ -56,10 +67,18 @@ class AccessLimits:
         object.__setattr__(self, "day_rate", _v.non_negative("day_rate", self.day_rate))
 
 
-def access_workability(metocean: pd.DataFrame, limits: AccessLimits) -> float:
-    """Fraction (0-1) of metocean rows workable for ``limits``."""
+def _alpha(alpha: float) -> float:
+    value = _v.positive("alpha", alpha)
+    if value > 1:
+        raise ValueError(f"alpha must be at most 1, got {value}")
+    return value
+
+
+def workable_hours(metocean: pd.DataFrame, limits: AccessLimits, *, alpha: float = 1.0) -> np.ndarray:
+    """Boolean per metocean row: every limit of ``limits`` met (Hs against alpha x limit)."""
     if len(metocean) == 0:
         raise ValueError("metocean series has no rows")
+    factor = _alpha(alpha)
     ok = np.ones(len(metocean), dtype=bool)
     for field, column in LIMIT_COLUMNS.items():
         limit = getattr(limits, field)
@@ -69,9 +88,55 @@ def access_workability(metocean: pd.DataFrame, limits: AccessLimits) -> float:
             raise ValueError(
                 f"{limits.vessel}: metocean is missing column {column!r} for {field}"
             )
+        if field == "hs_max_m":
+            limit = factor * limit
         values = pd.to_numeric(metocean[column], errors="coerce").to_numpy(dtype=float)
         ok &= (values >= 0) & within_limit_each(values, limit)
-    return float(ok.mean())
+    return ok
+
+
+def access_workability(metocean: pd.DataFrame, limits: AccessLimits, *, alpha: float = 1.0) -> float:
+    """Fraction (0-1) of metocean rows workable for ``limits``."""
+    return float(workable_hours(metocean, limits, alpha=alpha).mean())
+
+
+def access_windows(
+    metocean: pd.DataFrame,
+    limits: AccessLimits,
+    *,
+    time_step_hours: float,
+    task_hours: float,
+    alpha: float = 1.0,
+) -> dict:
+    """Spells of consecutive workable rows and the usable ones for a task of ``task_hours``.
+
+    Each row stands for ``time_step_hours``. A window is usable when its duration is at
+    least ``task_hours`` (equality passes). Returns the window durations in time order,
+    their count and longest, the usable count and the percentage of record hours inside
+    usable windows (``usable_window_pct``).
+    """
+    step = _v.positive("time_step_hours", time_step_hours)
+    task = _v.positive("task_hours", task_hours)
+    ok = workable_hours(metocean, limits, alpha=alpha)
+    windows, run = [], 0
+    for flag in ok:
+        if flag:
+            run += 1
+        elif run:
+            windows.append(run * step)
+            run = 0
+    if run:
+        windows.append(run * step)
+    usable = [w for w in windows if within_limit_each(np.array([task]), w)[0]]
+    record = len(ok) * step
+    return {
+        "vessel": limits.vessel,
+        "windows_hours": windows,
+        "window_count": len(windows),
+        "longest_window_hours": max(windows, default=0.0),
+        "usable_window_count": len(usable),
+        "usable_window_pct": 100.0 * sum(usable) / record,
+    }
 
 
 def om_tradeoff(
@@ -80,15 +145,21 @@ def om_tradeoff(
     *,
     task_hours: float,
     downtime_cost_per_hour: float = 0.0,
+    time_step_hours: Optional[float] = None,
+    alpha: float = 1.0,
 ) -> pd.DataFrame:
-    """Per-vessel workability, expected standby and cost, cheapest first."""
+    """Per-vessel workability, expected standby and cost, cheapest first.
+
+    With ``time_step_hours`` the table also gives the window columns of
+    :func:`access_windows` (usable windows for an unsplit task of ``task_hours``).
+    """
     task = _v.positive("task_hours", task_hours)
     downtime = _v.non_negative("downtime_cost_per_hour", downtime_cost_per_hour)
     if not vessels:
         raise ValueError("vessels must not be empty")
     rows = []
     for limits in vessels:
-        p = access_workability(metocean, limits)
+        p = access_workability(metocean, limits, alpha=alpha)
         calendar = task / p if p > 0 else math.inf
         # inf x 0 is NaN, so an infeasible vessel's costs are set to inf.
         vessel_cost = calendar / 24.0 * limits.day_rate if p > 0 else math.inf
@@ -105,5 +176,10 @@ def om_tradeoff(
                 "feasible": p > 0,
             }
         )
+        if time_step_hours is not None:
+            win = access_windows(metocean, limits, time_step_hours=time_step_hours,
+                                 task_hours=task, alpha=alpha)
+            rows[-1].update({k: win[k] for k in ("window_count", "longest_window_hours",
+                                                 "usable_window_count", "usable_window_pct")})
     out = pd.DataFrame(rows)
     return out.sort_values("total_cost", kind="mergesort").reset_index(drop=True)

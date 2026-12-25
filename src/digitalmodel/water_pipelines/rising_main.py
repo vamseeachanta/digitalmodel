@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 from typing import Sequence
 
 from digitalmodel.common.hydraulics import swamee_jain_friction_factor
+from digitalmodel.common.validate import real
 from digitalmodel.subsea.hipps.pressure_surge import joukowsky_rise, wave_speed
 
 GRAVITY = 9.80665  # m/s2, standard gravity (CGPM 1901)
@@ -85,30 +86,45 @@ class PipeMaterial:
 MATERIALS: dict[str, PipeMaterial] = {
     "steel": PipeMaterial("steel", 207e9, 0.30,
                           "assumed; 30e6 psi as used in AWWA M11"),
-    "ductile_iron": PipeMaterial("ductile_iron", 170e9, 0.28,
-                                 "assumed; typical value for EN 545 pipe"),
-    "pvc": PipeMaterial("pvc", 3.0e9, 0.38,
-                        "assumed; typical short-term PVC-U value"),
+    "ductile_iron": PipeMaterial("ductile_iron", 172e9, 0.28,
+                                 "assumed; 172 GPa per Bentley HAMMER help "
+                                 "Table 14-2 and Sydney Water D0002125 v1 "
+                                 "Table 1"),
+    "pvc": PipeMaterial("pvc", 3.0e9, 0.45,
+                        "assumed; typical short-term PVC-U modulus; nu 0.45 "
+                        "per Bentley HAMMER help Table 14-2 and Sydney "
+                        "Water D0002125 v1 Table 1"),
     "pe": PipeMaterial("pe", 1.0e9, 0.45,
                        "assumed; typical short-term PE100 value at 20 degC"),
 }
 
 
+def _real(value: object) -> float | None:
+    """Python or NumPy real scalar as float; None for bool, str, None and other types."""
+    try:
+        return real("value", value)
+    except (TypeError, ValueError):
+        return None
+
+
 def _positive(**values: float) -> None:
     for name, value in values.items():
-        if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        number = _real(value)
+        if number is None or not math.isfinite(number) or number <= 0:
             raise ValueError(f"{name} must be finite and > 0")
 
 
 def _finite(**values: float) -> None:
     for name, value in values.items():
-        if not isinstance(value, (int, float)) or not math.isfinite(value):
+        number = _real(value)
+        if number is None or not math.isfinite(number):
             raise ValueError(f"{name} must be finite")
 
 
 def _nonnegative(**values: float) -> None:
     for name, value in values.items():
-        if not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+        number = _real(value)
+        if number is None or not math.isfinite(number) or number < 0:
             raise ValueError(f"{name} must be finite and >= 0")
 
 

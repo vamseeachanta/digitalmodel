@@ -189,6 +189,34 @@ def test_errors():
         LinePipe(od_in=8.625, wt_in=5.0, grade=None)     # wt >= od/2
 
 
+# Issue #6001: NaN and infinite dimensions pass every `<=` check.
+@pytest.mark.parametrize(
+    "od, wt",
+    [
+        (math.nan, 0.5), (8.625, math.nan), (math.nan, math.nan),
+        (math.inf, 0.5), (8.625, math.inf), (-math.inf, 0.5),
+    ],
+)
+def test_non_finite_dimensions_refused(od, wt):
+    with pytest.raises(ValueError, match="finite"):
+        line_pipe("X52", od_in=od, wt_in=wt)
+
+
+def test_numpy_scalar_dimensions():
+    np = pytest.importorskip("numpy")
+    pipe = line_pipe("X52", od_in=np.int32(10), wt_in=np.float32(0.5))
+    assert pipe.id_in == pytest.approx(9.0)
+    with pytest.raises(ValueError, match="finite"):
+        line_pipe("X52", od_in=np.float64("nan"), wt_in=0.5)
+    with pytest.raises(ValueError, match="finite"):
+        line_pipe("X52", od_in=10.0, wt_in=np.float32("inf"))
+
+
+def test_nps_with_nan_wall_refused():
+    with pytest.raises(ValueError, match="finite"):
+        line_pipe("X52", nps=8.0, wt_in=math.nan)
+
+
 # --- Catalog coverage ---------------------------------------------------------
 def test_catalog_spans_full_range():
     sizes = list_nps()

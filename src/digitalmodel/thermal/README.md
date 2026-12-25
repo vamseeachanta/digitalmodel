@@ -33,3 +33,5 @@ The hand calculation gives a fin efficiency of 0.7485 and an effective convectio
 For an external isothermal plate, the two plate functions return length-average coefficients using film-temperature properties. The turbulent function includes a laminar leading edge with transition at a local Reynolds number of 500,000.
 
 The equations follow *Fundamentals of Heat and Mass Transfer*, 7th ed., chapters 3, 7 and 8. The mixed-plate correlation and its range are given in section 7.2.3, Eq. 7.38 and Table 7.7.
+
+Eleven closed-form vectors for these relations are in `tests/fixtures/test_vectors/thermal/closed_form_thermal.yaml`. Their outputs were evaluated with Python `math` outside digitalmodel, and `tests/thermal/test_closed_form_thermal_vectors_161.py` checks the engine against them at a relative tolerance of 1e-12 (issue 161).

@@ -207,7 +207,30 @@ def test_every_case_has_native_object_section_forms(tmp_path, case_id):
         sections = _resolve_case(folder)
         for section in ("Vessels", "Lines", "SupportTypes", "Winches"):
             assert sections[section]
-            _assert_native_form(sections[section], native[section], ordered=False)
+            _assert_section_form(section, sections[section], native[section])
+
+
+def _assert_section_form(section, actual, native):
+    """Compare one object section, keeping the native property order.
+
+    Lines, SupportTypes and Winches follow their native saves in order. The
+    Vessels reference is assembled from an older save with InitialHeading
+    appended, so its property order is not a native order and only its keys
+    and value forms are compared.
+    """
+    _assert_native_form(actual, native, ordered=section != "Vessels")
+
+
+def test_lines_section_rejects_reordered_properties(tmp_path):
+    """A Lines object whose properties leave the native order shall fail."""
+    native = _native_object_sections()
+    ModularModelGenerator.from_spec(_case_spec(CASES[0])).generate(tmp_path)
+    line = _resolve_case(tmp_path)["Lines"][0]
+    _assert_section_form("Lines", [line], native["Lines"])
+    first, second, *rest = list(line)
+    swapped = {second: line[second], first: line[first], **{k: line[k] for k in rest}}
+    with pytest.raises(AssertionError):
+        _assert_section_form("Lines", [swapped], native["Lines"])
 
 
 def _local_point(point, origin, orientation):

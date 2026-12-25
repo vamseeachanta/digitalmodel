@@ -86,7 +86,9 @@ def api_burst_pressure(
     Returns:
         Burst pressure p_b [MPa].
     """
-    if t <= 0 or D <= 2 * t:
+    _v.positive("D", D)  # issue #6188: NaN or inf D or t gave NaN or 0.0
+    _v.positive("t", t)
+    if D <= 2 * t:
         raise ValueError("wall thickness and inside diameter must be positive (D > 2t)")
     d_over_t = D / t
     if d_over_t <= 15.0:

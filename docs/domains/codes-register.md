@@ -71,6 +71,16 @@ This establishes publication metadata only, not implemented equations.
 
 Table: Publisher retrieval evidence; successful HTTP responses without the required entry do not verify a label.
 
+Multi-source check, 23 Dec 2026 (public sources; the labels above are
+unchanged): the 2RD Recommended Practice exists only as the 1st edition,
+June 1998, reaffirmed May 2006, so its 2013 label disagrees (#2166); the 2RD
+Standard 2nd edition, September 2013, reaffirmed September 2020, is
+confirmed, and a 3rd edition followed in October 2025; the F201 label is
+edition 2020-01, amended 2021-10, with no separate 2021 edition (#2166); the
+C203 2016 VIV reference stays assumed. The designations are written short
+here so that the riser citation audit inventory is unchanged. Sources per row:
+`docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml`.
+
 The separate strategies identify legacy WSD in
 `src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py:24`
 and STD LRFD in `src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py:24`.
@@ -122,8 +132,14 @@ that earlier correction is already delivered by
 |---|---|---|---|
 | API 5L / ISO 3183 | 2018 | `materials/grades.py`, `materials/line_pipe.py` | `test_grade_matrix`, `test_line_pipe` |
 | API 5CT | 2018 | `well/tubulars/casing.py` | `test_casing` |
-| API 5C3 / API TR 5C3 | 2018 | `well/tubulars/casing.py`, `asset_integrity/custom/PipeCapacity.py` | `test_casing` |
+| API 5C3 / API TR 5C3 | 2018 | `asset_integrity/custom/PipeCapacity.py` | `test_casing` |
+| API Bulletin 5C3 | 6th edition (1994) | `well/tubulars/casing.py`, `well/tubulars/api_5c3_collapse.py` | `test_casing`, `test_api_5c3_collapse` |
 | API 11B | 2018 | `well/tubulars/sucker_rod.py` | `test_sucker_rod` |
+
+The collapse and burst formula factors in `casing.py` and `api_5c3_collapse.py`
+are labelled with Bulletin 5C3, 6th edition (1 October 1994). That label stays
+until the factors (Formulas 21 to 27 and the 0.875 burst factor) are compared
+with the 7th edition (June 2018); see issue #6184.
 
 ## Materials (structural / marine)
 
@@ -140,3 +156,14 @@ that earlier correction is already delivered by
 | IACS UR S11A | 2021 | `naval_architecture/hull_girder_strength.py` | `test_hull_girder_strength` |
 | DNV-RU-SHIP | 2021 | `naval_architecture/scantlings.py`, `compliance.py` | `test_scantlings` |
 | IACS CSR | 2022 | `naval_architecture/scantlings.py` | `test_scantlings` |
+
+Multi-source check, 23 Dec 2026 (public sources; the rows above are
+unchanged): UR S11 2020 is Rev.10 (Dec 2020), whose wave-load formulas match the
+code, but the code cites Rev.7 (2010) clause numbers (#6180); the scantling
+formulas follow DNV Rules for Ships, January 2011, Pt.3 Ch.1, and the
+material factor and minimum thickness differ from that text, and the 2021
+DNV ship rules text could not be retrieved to check that label (#6181); UR
+S11A (June 2015) sets the ultimate-strength resistance factor to 1.05 x 1.15
+in hogging and 1.05 in sagging, not the code's 1.1 (#6254); the CSR 2022 and
+S11A 2021 edition labels stay assumed. Sources
+per row: `docs/standards/code-provision-source-check-naval-architecture-stability.yaml`.

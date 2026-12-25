@@ -26,9 +26,12 @@ Pure functions and dataclasses for:
    (Res. MSC.267(85)) and are config-overridable.
 6. **Lifting/crane-heel load case**: cosine heeling-arm curve from a hook
    load x transverse outreach (or a direct heeling moment), static
-   equilibrium heel angle, and 46 CFR 173.005-series style criteria
-   (max equilibrium heel, residual righting-energy ratio) — thresholds are
-   config-supplied and MUST be cited.
+   equilibrium heel angle, and cited criteria (max equilibrium heel,
+   residual righting-energy ratio) — thresholds are config-supplied and
+   MUST be cited. 46 CFR 173 Subpart B states no numeric heel limit and
+   no residual-area ratio (173.020(d) gives deck-immersion/bilge-emergence
+   or half-freeboard/half-draft heel limits for the 173.020(c) route);
+   cite the source of the job's values.
 7. **Max-KG screening**: iterate the fluid KG to the limiting value per
    criterion at a given displacement -> KG-limit table.
 
@@ -768,7 +771,8 @@ class CraneHeelingCase:
     Either a direct ``heeling_moment_t_m`` or ``hook_load_t`` x
     ``transverse_outreach_m`` (moment about centreline at zero heel).
     The heeling arm varies as ``HA(phi) = HM * cos(phi) / W`` — the
-    standard 46 CFR 173 Subpart B heeling-moment form.
+    form of 46 CFR 173.025(c), ``HA = HA0 cos(T)`` (stated in the
+    counterballasted-vessel section; used here only for the arm's form).
     """
 
     name: str
@@ -801,7 +805,12 @@ class CraneHeelingCase:
 
 @dataclass(frozen=True)
 class LiftingCriteria:
-    """46 CFR 173.005-series style lifting criteria — thresholds cited.
+    """Lifting criteria — thresholds config-supplied and cited.
+
+    46 CFR 173 Subpart B states no numeric heel limit and no
+    residual-area ratio (173.020(d) gives deck-immersion/bilge-emergence or
+    half-freeboard/half-draft heel limits for the 173.020(c) route); cite
+    the source of the job's values.
 
     ``max_equilibrium_heel_deg``: static heel under the lift must not
     exceed this angle, nor the deck-edge immersion or downflooding angle

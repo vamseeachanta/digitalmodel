@@ -100,6 +100,78 @@ class FabricationType(Enum):
     ERW = "erw"
 
 
+def wall_tolerance_os_f101_2005(wall_thickness, fabrication, *, assume_thick_row=False) -> float:
+    """Negative wall tolerance as a fraction of the nominal wall (#5704).
+
+    DNV-OS-F101 (January 2000, amended October 2005) Table 6-14, p. 63,
+    wall thickness rows as printed:
+
+    - t <= 15 mm: welded +-0.75 mm, seamless +-12.5 % t;
+    - 15 < t < 20 mm: welded +-1.0 mm, seamless +-12.5 % t;
+    - t <= 20 mm: welded +1.5 / -1.0 mm, seamless +-10 % t but max. 3 mm.
+
+    The third row is printed t <= 20 mm (all four official prints:
+    2000-01, 2002-04, 2003-10 and 2005-10). It overlaps the two rows above
+    and covers no wall above 20 mm, so
+    Table 6-14 prints no row for walls above 20 mm.
+    Its companion Table 6-15 (supplementary requirements,
+    enhanced dimensional requirements, p. 64 of the 2005-10 print) uses
+    the same three wall rows and prints the third as t >= 20 mm in all
+    four prints. That supports reading Table 6-14's third row as
+    t >= 20 mm, but Table 6-14 itself does not print it (register
+    PIPE-093/096/097). This helper therefore:
+
+    - for t < 20 mm uses the first two rows and does not take the
+      overlapping third row (which would give seamless 10 % t, welded
+      1.0 mm);
+    - at t = 20 mm uses the third row, the only printed row covering it;
+    - above 20 mm raises ``ValueError`` unless ``assume_thick_row=True``,
+      which applies the inferred t >= 20 mm reading of the third row.
+
+    ``wall_thickness`` is the specified nominal wall in metres (int, float
+    or NumPy real); ``fabrication`` a :class:`FabricationType` or its
+    value, every route but ``SEAMLESS`` being welded. The result is the
+    ``PipeGeometry.fabrication_tolerance`` input. That field's 0.125
+    default is the seamless t <= 15 mm and 15 < t < 20 mm rows.
+    """
+    if (
+        isinstance(wall_thickness, (bool, np.bool_))
+        or not isinstance(wall_thickness, (int, float, np.integer, np.floating))
+    ):
+        raise ValueError(
+            "Wall thickness must be a real number in metres (int, float or "
+            "NumPy real; Decimal and Fraction are not accepted), got "
+            f"{type(wall_thickness).__name__}"
+        )
+    if not isinstance(assume_thick_row, (bool, np.bool_)):
+        raise ValueError("assume_thick_row must be True or False")
+    t = float(wall_thickness)
+    if not math.isfinite(t) or t <= 0:
+        raise ValueError("Wall thickness must be finite and positive")
+    try:
+        route = FabricationType(fabrication)
+    except (ValueError, TypeError):
+        raise ValueError(f"Unknown fabrication route: {fabrication!r}") from None
+    t_mm = round(t * 1000.0, 9)
+    if t_mm > 20.0 and not assume_thick_row:
+        raise ValueError(
+            f"Wall {t * 1000.0:.12g} mm is above the rows of DNV-OS-F101 (2000/2005) "
+            "Table 6-14: its third row is printed t <= 20 mm, so Table 6-14 "
+            "prints no row for walls above 20 mm. Companion Table 6-15 prints "
+            "the same row as t >= 20 mm, which supports that reading of "
+            "Table 6-14, but Table 6-14 does not print it (register "
+            "PIPE-093/096/097). Pass assume_thick_row=True to apply that "
+            "reading."
+        )
+    if route is FabricationType.SEAMLESS:
+        if t_mm < 20.0:
+            return 0.125
+        return min(0.10 * t_mm, 3.0) / t_mm
+    if t_mm <= 15.0:
+        return 0.75 / t_mm
+    return 1.0 / t_mm
+
+
 # ---------------------------------------------------------------------------
 # Dataclasses
 # ---------------------------------------------------------------------------
@@ -111,7 +183,10 @@ class PipeGeometry:
     outer_diameter: float
     wall_thickness: float
     corrosion_allowance: float = 0.0
-    fabrication_tolerance: float = 0.125  # 12.5 % default per DNV
+    # 0.125: DNV-OS-F101 (2000/2005) Table 6-14, seamless,
+    # t <= 15 mm and 15 < t < 20 mm rows. Other routes and walls:
+    # wall_tolerance_os_f101_2005(); its docstring states the third-row conflict.
+    fabrication_tolerance: float = 0.125
 
     def __post_init__(self):
         for field_name, label in (
@@ -286,7 +361,8 @@ class DesignFactors:
         """Safety class resistance factor for the other limit states.
 
         DNV-OS-F101 (October 2013) Table 5-3, row "Other". It applies to
-        collapse (Eq. 5.10) and propagation buckling (Eq. 5.15).
+        collapse (Eq. 5.10), propagation buckling (Eq. 5.15) and combined
+        loading (Eq. 5.28).
         """
         return {
             SafetyClass.LOW: 1.04,
@@ -487,7 +563,8 @@ class WallThicknessAnalyzer:
         smys = self.material.smys
         alpha_fab = self.material.alpha_fab
 
-        gamma_sc = self.factors.gamma_sc
+        # Eq. 5.28: gamma_SC from the "other" row of Table 5-3 (#6112)
+        gamma_sc = self.factors.gamma_sc_other
         gamma_m = self.factors.gamma_m
 
         # Plastic moment capacity — Eq 5.24

@@ -1,0 +1,1 @@
+- `pipeline_integrity` now reports that its FFS step screens the corrosion depth as uniform wall loss and does not use `corrosion_length_mm`; `assess_dent` refuses a zero, negative or non-finite `smys_psi` and notes that the screens do not use it (#3279 A57, A31).

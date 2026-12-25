@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from digitalmodel.common.limits import within_limit
 from digitalmodel.tug.constants import GRAVITY_M_S2
 
+from ._validation import efficiency as check_efficiency
 from ._validation import nonnegative, positive
 
 _N_PER_TF = 1000 * GRAVITY_M_S2
@@ -31,8 +32,7 @@ class TowEquipment:
             towline_mbl_n=self.towline_mbl_n,
             bridle_leg_ulc_n=self.bridle_leg_ulc_n,
         )
-        if not 0 < self.efficiency <= 1:
-            raise ValueError("efficiency must be in (0, 1]")
+        check_efficiency(self.efficiency)
 
 
 @dataclass(frozen=True)

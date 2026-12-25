@@ -1,0 +1,1 @@
+- `scripts/ci/detect_touched_domains.py` finds the test readers of every record with one `git grep` and one `git cat-file --batch` read per revision, not one `git grep` per record. Routes are unchanged; reading them takes 1.4 s instead of 12.3 s per revision on this repository (#5509).

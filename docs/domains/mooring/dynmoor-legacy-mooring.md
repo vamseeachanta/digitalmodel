@@ -49,9 +49,10 @@ models.** The time-domain integrator is deliberately not yet ported (see
    - *parallel* (`PARSHIP`, Wang 1975 slender-body): double Simpson
      integration (fixed 50 panels/hull) over parabolic sectional-area
      distributions, finite-depth image sources `n = −10..10`. Legacy
-     quirks preserved bit-for-bit: `PI = 3.1415279` (source typo) and the
-     implicit-INTEGER passing length (truncated to whole feet; Simpson
-     step from integer division).
+     quirk preserved: `PI = 3.1415279` (source typo). The implicit-INTEGER
+     passing length is not kept (issue 5972): the passing hull uses 50
+     equal intervals over its exact length, so only lengths that are
+     multiples of 50 ft reproduce the legacy forces.
    - *perpendicular* (`PERSHIP`, v6.00 Nov 2006): regression force
      coefficients `C_X/C_Y/C_M(ΔR, T/d, S/L)` and piecewise
      quartic/quintic stagger shape functions fitted to U.S. Naval Academy
@@ -90,7 +91,7 @@ Two independent oracles (see
 
 Plus property tests: table monotonicity, pretension round-trip, symmetric-
 pattern equilibrium, broken-line zeroing, Wang surge/yaw antisymmetry and
-V² scaling, the integer-length quirk, fender breakpoint continuity and
+V² scaling, fractional passing-ship length, fender breakpoint continuity and
 side convention, WCOEF steps, separation-guard errors.
 
 ## Intentional deviations from the legacy code

@@ -6,11 +6,13 @@ closed-form DNV-OS-F101 containment resistance for D=500, t=20, fy=450.
 
 import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from digitalmodel.code_checks.plan_appraisal import run_appraisal
+from digitalmodel.code_checks import plan_appraisal_report
 from digitalmodel.code_checks.plan_appraisal_report import (
     appraisal_markdown,
     load_packet,
@@ -486,3 +488,21 @@ def test_signed_leading_dot_is_labelled_as_pyyaml(tmp_path):
         load_packet(path)
     assert "PyYAML (the string '-.5') and YAML 1.2 (-0.5)" in str(err.value)
     assert "YAML 1.1" not in str(err.value)
+
+
+def test_no_type_name_bool_check_6682():
+    # Issue #6682: under NumPy 2 type(np.True_).__name__ is "bool", not
+    # "bool_", so a type-name check lets np.True_ through as 1.0. Refuse
+    # NumPy booleans with isinstance(value, (bool, np.bool_)).
+    text = Path(plan_appraisal_report.__file__).read_text(encoding="utf-8")
+    assert '"bool_"' not in text
+
+
+def test_numpy_bool_flag_renders_like_python_bool_6682():
+    flag = plan_appraisal_report._flag
+    assert flag(np.True_, "pass", "FAIL") == "pass"
+    assert flag(np.False_, "pass", "FAIL") == "FAIL"
+    assert flag(True, "pass", "FAIL") == "pass"
+    # Not a bool: a dash, never a pass.
+    for value in (1, np.int32(1), 1.0, "yes", None, float("nan")):
+        assert flag(value, "pass", "FAIL") == "\u2014"
