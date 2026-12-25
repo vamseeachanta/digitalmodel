@@ -1,10 +1,12 @@
-# Geotechnical module report: alpha-method axial pile capacity in clay
+# Geotechnical module report: axial pile capacity in clay and sand
 
-The [module report](index.html) reviews `pile_capacity` in `src/digitalmodel/geotechnical`,
-works a single-layer and a three-layer clay pile by hand and sweeps the ratio
-Su/sigma_v'. It records two fixed defects (a negative diameter and a negative
-layer thickness were accepted) and four open findings. The other geotechnical
-modules are not covered yet.
+The [module report](index.html) reviews `pile_capacity` and `piles` in
+`src/digitalmodel/geotechnical`. It works a single-layer and a three-layer clay pile and a clay
+over sand profile by hand, and sweeps Su/sigma_v' in clay and sigma_v' in dense
+sand. It records three fixed defects (a negative diameter and a negative layer
+thickness were accepted, and `tip_resistance` accepted a negative diameter or
+bearing and a NaN shaft friction) and seven open findings. The other
+geotechnical modules are not covered yet.
 
 Rebuild from the repository root:
 
