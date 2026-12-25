@@ -67,7 +67,7 @@ Table 1. Register revision history.
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
 | Soil | `data/spudcan_penetration/data.json` | json | 2 | records | populated | citation_id per row resolved in sources.yml | none |
-| Soil | `data/lateral_pile/data.json` | json | 18 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
+| Soil | `data/lateral_pile/data.json` | json | 19 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
 | Analysis inputs | `data/case_spec_examples/data.json` | json | 2 | case-spec examples | populated | source_id per cited value resolved in sources.yml | none |
 | S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
