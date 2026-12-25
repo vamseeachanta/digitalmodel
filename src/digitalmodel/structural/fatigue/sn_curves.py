@@ -171,9 +171,15 @@ class PowerLawSNCurve(SNCurveBase):
         return (self.A / self.knee_cycles) ** (1.0 / self.m)
 
     def get_allowable_cycles(self, stress_range: StressCycles) -> StressCycles:
-        """Calculate allowable cycles using power law"""
+        """Calculate allowable cycles using power law.
+
+        ``stress_range`` is a finite, non-negative real range in MPa, scalar
+        or array; zero gives infinite life. NaN, infinities, negatives,
+        booleans, None, complex, masked, time and text values are refused
+        (``ValueError``) rather than read as infinite life or failure (#6564).
+        """
         self._validate_citations()
-        S = np.asarray(stress_range, dtype=float)
+        S = validate.non_negative_values("stress_range", stress_range)
 
         # Handle scalar input
         if S.ndim == 0:
@@ -323,8 +329,12 @@ class BilinearSNCurve(SNCurveBase):
             logger.warning(f"Bilinear curve {name} may not be continuous at transition")
 
     def get_allowable_cycles(self, stress_range: StressCycles) -> StressCycles:
-        """Calculate allowable cycles using bilinear curve"""
-        S = np.asarray(stress_range, dtype=float)
+        """Calculate allowable cycles using bilinear curve.
+
+        ``stress_range`` has the domain of ``PowerLawSNCurve.get_allowable_cycles``:
+        a finite, non-negative real range in MPa, else ``ValueError`` (#6564).
+        """
+        S = validate.non_negative_values("stress_range", stress_range)
         N = np.zeros_like(S)
 
         # High stress regime (low cycle)
