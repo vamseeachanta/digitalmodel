@@ -460,32 +460,32 @@ rows:
   C5_note: 'the shell manifest at a caller path holds solver, ranks, start time and exit code only; no native header copied'
 - module: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
   calls:
-  - 239
-  - 404
-  - 478
+  - 241
+  - 405
+  - 479
   C1: absent
-  C1_note: 'a batch script runs through a shell with the config path; no digest or approved packet binds the inputs, runtime or argv'
+  C1_note: 'a batch script runs with the config path as an argument, without a shell since #6978; no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 239
+    line: 241
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 244
+    line: 242
   C2: absent
-  finding: batch script (shell=True) and Python helper scripts run with no timeout; no containment found
+  finding: batch script and Python helper scripts run with no timeout; no containment found
   evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 239
+    line: 241
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 404
+    line: 405
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 478
+    line: 479
   C3: absent
   C3_note: 'the installation check looks for the executable at fixed paths only; the launched batch script runs orcawave.exe -check-license but offers "Continue anyway? (Y/N)" when it fails, so the check does not fail closed; a licence denial in stdout or stderr is classed as its own failure kind ahead of the exit code (#7050)'
   C3_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 349
+    line: 350
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 257
+    line: 258
   - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
     line: 55
   - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
