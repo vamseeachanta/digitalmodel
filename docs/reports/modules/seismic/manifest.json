@@ -1,0 +1,26 @@
+{
+  "artifacts": {
+    "README.md": "9a564e30eb15bdfd9f98154a945490357c5905a922462ca009fc2797e2547253",
+    "changes.json": "b2b634a488dbd629b8c5f1e7f35bf3c1e30eb25294a4dc5c7498a547cb452045",
+    "index.html": "4789ffae473c6eaeb8920038c71b28d21211372ca3f07d2816a68f983574c605",
+    "results.json": "29d3bf03185a805162c80fdad4fcd063c0db852fa63657b28339c0a0ed51abf9"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_seismic_module_report.py": "e45464b5b0d49a201557ea7e7da2d096d60e6aea0c98a3c1f779961bef9577d4",
+    "src/digitalmodel/common/validate.py": "625e6146ac3596a6aafcfcf4ab89cdcaacaac60ae7d3e28599f7903a3a6112c4",
+    "src/digitalmodel/seismic/__init__.py": "2ebeb390b04dc3fca2c1e7100f572830243dff489908e22318221123c07a1e22",
+    "src/digitalmodel/seismic/design_spectra.py": "230b1c923c92655aca3c1981bf7e83f80ce6f8102892f916f99ee6baf45b7d4b",
+    "src/digitalmodel/seismic/sdof.py": "8346c9c8605a9c9667eb247a3763737bbffcf9991e055f75e751d136cfb89ccb",
+    "src/digitalmodel/seismic/spectrum.py": "b504d5f79657894ecf5ca2ab8114bed9433974f3e557fd62b127160e27bea42c",
+    "tests/reporting/test_seismic_module_report.py": "5f6e3981aca54b881296c6fef2c3ba5c7d2464d98ff9bf05dec9e030930b5bd2",
+    "tests/seismic/test_design_spectra.py": "2ba28a8d235b20ac15f1e968d6b9a026467940edc67ba421da9b8f5fe1c13719",
+    "tests/seismic/test_ec8_spectrum.py": "3c722dceab2b7dd4ad2d80fc27ac27651872151ea9a67e852c2e64525bddb0f9",
+    "tests/seismic/test_review_findings_7124.py": "59ae8e4c0becd6ed213a9137cb49cbb2c59d7d12862f5359a04cca6c485ce36c",
+    "tests/seismic/test_sdof.py": "8dfa44b4cbc7cfdcbb6251c2904fa64890ec29fef8f2a7114362e151b6004d4a",
+    "tests/seismic/test_spectrum.py": "e2e18fd49f4b1a3ae81bb1261f1fcac60ef770d5322b47e8f1af99ce7be8d25a"
+  }
+}

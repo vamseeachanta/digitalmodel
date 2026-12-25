@@ -1,0 +1,1 @@
+- `seismic`: module report for the core response and spectra modules with a worked example; `intensity_measures` no longer returns D5-95 = 0.0 s or an infinite Arias intensity when squared samples underflow or overflow, and text or boolean inputs to `integrate_sdof`, `elastic_response_spectrum` and `intensity_measures` are refused (#7124).

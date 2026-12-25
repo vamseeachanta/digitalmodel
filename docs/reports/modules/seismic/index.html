@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seismic module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Seismic module report</h1>
+<p>Linear SDOF response, elastic response spectrum, ground-motion intensity measures and code design spectra (ASCE 7 two-period, EN 1998-1 elastic); draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a 1.0 m/s² step of ground acceleration on an undamped 1.0 s oscillator, <code>integrate_sdof</code> reproduces the closed-form solution of its own average-acceleration recurrence to 1e-12 m, and the spectral displacement is 0.050661 m against the continuous value 2 a / &omega;² = 0.050661 m; with 5 % damping the peak is 1.85448 times the static value against the continuous 1.85447 [H, T]. A constant 2.0 m/s² record of 10 s gives Arias intensity 6.4071 m/s, CAV 20.000 m/s and D5-95 9.000 s, each equal to the hand value. The ASCE 7 and EN 1998-1 spectra match the branch formulas at every corner period of section 5 [H].</p>
+<p>The code review found two defects, now fixed. <code>intensity_measures</code> returned D5-95 = 0.0 s for a non-zero record whose squared samples underflow and an infinite Arias intensity when they overflow; the Husid curve is now built from the record scaled by its peak, and an Arias intensity outside the float range is refused. Text and boolean inputs to <code>integrate_sdof</code>, <code>elastic_response_spectrum</code> and <code>intensity_measures</code> were cast to numbers (<code>True</code> read as a 1 s period or as critical damping) and are now refused. Four further findings are in section 8. The ASCE 7 and EN 1998-1 clause bases are as the module states them, not checked against the publisher copies.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the core of the seismic package (sdof, spectrum, design_spectra): code review, hand-calculated worked example and a ground-type sweep. intensity_measures returned D5-95 = 0.0 s for a non-zero record whose squared samples underflow, and an infinite Arias intensity with D5-95 = 0.0 s when they overflow; the Husid curve is now built from the record scaled by its peak and an Arias intensity outside the float range is refused. Text and boolean inputs to integrate_sdof, elastic_response_spectrum and intensity_measures were cast to numbers (True read as a 1 s period or critical damping) and are now refused.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/seismic</code> holds strong-motion utilities: an ASCII accelerogram reader, baseline correction, linear SDOF and MDOF response, an inelastic SDOF, elastic and code design spectra, intensity measures, and 1-D site response [S]. This report covers the core response and spectra modules <code>sdof.py</code>, <code>spectrum.py</code> and <code>design_spectra.py</code>. The package <code>__all__</code> exports only the reader; the inventory is bound to the public names these three modules define. The reader, <code>baseline</code>, <code>mdof</code>, <code>inelastic</code>, <code>elastic_layer</code>, <code>site_response</code> and the <code>response_spectrum</code> workflow are listed on issue #7124 as follow-up reports.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. Code coefficients are those the module holds, with the clause it names [S]; no value is added by this report.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Step record: dt; samples; ground acceleration</td><td>0.005; 401; 1.0</td><td>s; -; m/s²</td><td>[H]</td></tr>
+<tr><td>Oscillator period; damping</td><td>1.0; 0 and 0.05</td><td>s; -</td><td>[H]</td></tr>
+<tr><td>Intensity record: dt; samples; constant acceleration</td><td>0.01; 1001; 2.0</td><td>s; -; m/s²</td><td>[H]</td></tr>
+<tr><td>Standard gravity</td><td>9.80665</td><td>m/s²</td><td>[S] CGPM (1901) conventional value</td></tr>
+<tr><td>ASCE 7: SDS; SD1; TL</td><td>1.0; 0.6; 8.0</td><td>g; g; s</td><td>[H]; spectrum form ASCE/SEI 7-16 Sec. 11.4.6, Fig. 11.4-1, as the module states, to verify</td></tr>
+<tr><td>EN 1998-1: ag; ground type; spectrum type</td><td>0.3; C; 1</td><td>g; -; -</td><td>[H]</td></tr>
+<tr><td>EN 1998-1 Type 1, ground C: S; TB; TC; TD</td><td>1.15; 0.20; 0.6; 2.0</td><td>-; s; s; s</td><td>[S] EN 1998-1:2004 Table 3.2 recommended values, as the module states, to verify; a National Annex may set others</td></tr>
+<tr><td>EN 1998-1 damping correction floor</td><td>0.55</td><td>-</td><td>[S] EN 1998-1:2004 Eq. 3.6, as the module states, to verify</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>SDOF: u'' + 2&zeta;&omega;u' + &omega;²u = -a<sub>g</sub>, &omega; = 2&pi;/T, by the Newmark average-acceleration step (&gamma; = 1/2, &beta; = 1/4). Spectrum: SD = max|u|, PSV = &omega; SD, PSA = &omega;² SD, SA = max|u'' + a<sub>g</sub>|; dt above T/10 is refused. Arias intensity I<sub>a</sub> = &pi;/(2g) &int;a<sub>g</sub>² dt; CAV = &int;|a<sub>g</sub>| dt; D5-95 between 5 % and 95 % of the final Husid value; trapezoidal rule throughout. ASCE 7: T0 = 0.2 SD1/SDS, TS = SD1/SDS; Sa = SDS(0.4 + 0.6 T/T0), SDS, SD1/T, SD1 TL/T² by branch. EN 1998-1: &eta; = max(&radic;(10/(5 + &xi;)), 0.55); Se = ag S (1 + T/TB (2.5&eta; - 1)), 2.5 ag S &eta;, &times; TC/T, &times; TC TD/T² by branch, to 4 s [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>SDOFResult</code></td><td>-</td><td>Time [s], relative displacement [m], velocity [m/s], acceleration [m/s²] and absolute acceleration [m/s²]. [S]</td></tr><tr><td><code>integrate_sdof</code></td><td>Uniform time [s]; ground acceleration [m/s²]; period T [s]; damping ratio [-]; mass [kg]; initial u [m], v [m/s].</td><td>SDOFResult by the Newmark average-acceleration step. [S]</td></tr><tr><td><code>STANDARD_GRAVITY_M_S2</code></td><td>-</td><td>9.80665 m/s², the CGPM (1901) conventional value. [S]</td></tr><tr><td><code>HOUSNER_PERIODS_S</code></td><td>-</td><td>241 periods from 0.1 s to 2.5 s at 0.01 s. [S]</td></tr><tr><td><code>ResponseSpectrum</code></td><td>-</td><td>Period [s], damping [-], SD [m], PSV [m/s], PSA [m/s²], SA [m/s²]. [S]</td></tr><tr><td><code>elastic_response_spectrum</code></td><td>Time [s]; acceleration [m/s²]; periods [s]; damping ratio [-].</td><td>ResponseSpectrum; refuses dt above T/10. [S]</td></tr><tr><td><code>IntensityMeasures</code></td><td>-</td><td>PGA [m/s²], Arias intensity [m/s], CAV [m/s], D5-95 [s]. [S]</td></tr><tr><td><code>intensity_measures</code></td><td>Time [s]; acceleration [m/s²]; gravity [m/s²].</td><td>IntensityMeasures from the unfiltered record. [S]</td></tr><tr><td><code>housner_spectrum_intensity</code></td><td>Time [s]; acceleration [m/s²]; damping ratio [-].</td><td>Housner SI [m], PSV integrated over 0.1 s to 2.5 s. [S]</td></tr><tr><td><code>DesignSpectrum</code></td><td>-</td><td>Period [s], Sa [g], T0, TS, TL [s]. [S]</td></tr><tr><td><code>asce7_design_spectrum</code></td><td>Periods [s]; SDS [g]; SD1 [g]; TL [s].</td><td>ASCE 7 two-period design spectrum. [S]</td></tr><tr><td><code>Ec8Spectrum</code></td><td>-</td><td>Period [s], Se [g], S, TB, TC, TD [s], eta. [S]</td></tr><tr><td><code>ec8_elastic_spectrum</code></td><td>Periods [s], 0 to 4 s; ag [g]; ground type A to E; type 1 or 2; damping [%].</td><td>EN 1998-1 horizontal elastic spectrum. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of <code>sdof.py</code>, <code>spectrum.py</code> and <code>design_spectra.py</code>.</p>
+<h2 id="s5">5. Worked example</h2>
+<p><b>Step on an undamped oscillator.</b> &omega; = 2&pi; rad/s, &omega;h = 0.031416. The average-acceleration recurrence advances the free response by &theta; = 2 atan(&omega;h/2) = 0.03141334 rad per step with no amplitude change, so from rest u<sub>n</sub> = -(a/&omega;²)(1 - cos n&theta;), with a/&omega;² = 0.025330 m. The public API gives a minimum displacement of -0.050661 m and SD = 0.050661 m; PSA = 2.000000 m/s² and SA = 2.000000 m/s², both against the continuous 2a = 2.000000 m/s² [H]. The comparator is the closed form of the same discrete scheme (a representation check), and the continuous solution (a sampling check); neither is a cross-solver or physical validation.</p>
+<p><b>Step with 5 % damping.</b> Continuous peak 1 + exp(-&pi;&zeta;/&radic;(1 - &zeta;²)) = 1.854468 times a/&omega;²; the API gives PSA / a = 1.854482, a relative difference of 7.9e-06 at T/dt = 200 [H].</p>
+<p><b>Intensity measures.</b> Constant 2.0 m/s² over 10 s: I<sub>a</sub> = &pi;/(2 &times; 9.80665) &times; 4 &times; 10 = 6.407066 m/s; CAV = 2 &times; 10 = 20.000 m/s; the Husid curve is linear, so D5-95 = 0.9 &times; 10 = 9.000 s; PGA = 2.000 m/s² [H].</p>
+<p><b>ASCE 7.</b> T0 = 0.2 &times; 0.6 / 1.0 = 0.120 s, TS = 0.6 / 1.0 = 0.600 s. Sa(0) = 0.4; Sa(0.06) = 1.0 (0.4 + 0.6 &times; 0.5) = 0.7; plateau 1.0 to 0.6 s; Sa(1.0) = 0.6; Sa(8.0) = 0.075; Sa(10.0) = 0.6 &times; 8 / 100 = 0.048 g [H].</p>
+<table><thead><tr><th>T [s]</th><th>Sa [g]</th></tr></thead><tbody><tr><td>0.00</td><td>0.4000</td></tr><tr><td>0.06</td><td>0.7000</td></tr><tr><td>0.12</td><td>1.0000</td></tr><tr><td>0.30</td><td>1.0000</td></tr><tr><td>0.60</td><td>1.0000</td></tr><tr><td>1.00</td><td>0.6000</td></tr><tr><td>8.00</td><td>0.0750</td></tr><tr><td>10.00</td><td>0.0480</td></tr></tbody></table>
+<p class="caption">Table 4. ASCE 7 two-period spectrum from the public API, SDS = 1.0 g, SD1 = 0.6 g, TL = 8 s.</p>
+<p><b>EN 1998-1, Type 1, ground C, ag = 0.3 g, 5 %.</b> &eta; = 1; plateau 2.5 &times; 0.3 &times; 1.15 = 0.8625 g; Se(0) = 0.345 g; Se(0.1) = 0.345 (1 + 0.5 &times; 1.5) = 0.60375 g; Se(1.0) = 0.8625 &times; 0.6 = 0.5175 g; Se(3.0) = 0.8625 &times; 0.6 &times; 2 / 9 = 0.115 g. At 10 % damping &eta; = &radic;(10/15) = 0.816497 and the plateau is 0.704228 g [H].</p>
+<table><thead><tr><th>T [s]</th><th>Se [g]</th></tr></thead><tbody><tr><td>0.00</td><td>0.34500</td></tr><tr><td>0.10</td><td>0.60375</td></tr><tr><td>0.20</td><td>0.86250</td></tr><tr><td>0.60</td><td>0.86250</td></tr><tr><td>1.00</td><td>0.51750</td></tr><tr><td>2.00</td><td>0.25875</td></tr><tr><td>3.00</td><td>0.11500</td></tr><tr><td>4.00</td><td>0.06469</td></tr></tbody></table>
+<p class="caption">Table 5. EN 1998-1 elastic spectrum from the public API, Type 1, ground type C, ag = 0.3 g, 5 % damping.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/seismic/</code> holds 634 tests on main for the package; <code>test_sdof.py</code>, <code>test_spectrum.py</code>, <code>test_design_spectra.py</code> and <code>test_ec8_spectrum.py</code> cover the three core modules. <code>tests/seismic/test_review_findings_7124.py</code> pins the two fixes. <code>tests/reporting/test_seismic_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic and closed-form solutions; no recorded accelerogram, second implementation or published spectrum is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Type</th><th>Ground</th><th>S [-]</th><th>TB [s]</th><th>TC [s]</th><th>TD [s]</th><th>Se(0 s) [g]</th><th>Se(0.5 s) [g]</th><th>Se(1 s) [g]</th><th>Se(2 s) [g]</th></tr></thead><tbody><tr><td>1</td><td>A</td><td>1.00</td><td>0.15</td><td>0.40</td><td>2.0</td><td>0.3000</td><td>0.6000</td><td>0.3000</td><td>0.1500</td></tr><tr><td>1</td><td>B</td><td>1.20</td><td>0.15</td><td>0.50</td><td>2.0</td><td>0.3600</td><td>0.9000</td><td>0.4500</td><td>0.2250</td></tr><tr><td>1</td><td>C</td><td>1.15</td><td>0.20</td><td>0.60</td><td>2.0</td><td>0.3450</td><td>0.8625</td><td>0.5175</td><td>0.2587</td></tr><tr><td>1</td><td>D</td><td>1.35</td><td>0.20</td><td>0.80</td><td>2.0</td><td>0.4050</td><td>1.0125</td><td>0.8100</td><td>0.4050</td></tr><tr><td>1</td><td>E</td><td>1.40</td><td>0.15</td><td>0.50</td><td>2.0</td><td>0.4200</td><td>1.0500</td><td>0.5250</td><td>0.2625</td></tr><tr><td>2</td><td>A</td><td>1.00</td><td>0.05</td><td>0.25</td><td>1.2</td><td>0.3000</td><td>0.3750</td><td>0.1875</td><td>0.0562</td></tr><tr><td>2</td><td>B</td><td>1.35</td><td>0.05</td><td>0.25</td><td>1.2</td><td>0.4050</td><td>0.5063</td><td>0.2531</td><td>0.0759</td></tr><tr><td>2</td><td>C</td><td>1.50</td><td>0.10</td><td>0.25</td><td>1.2</td><td>0.4500</td><td>0.5625</td><td>0.2812</td><td>0.0844</td></tr><tr><td>2</td><td>D</td><td>1.80</td><td>0.10</td><td>0.30</td><td>1.2</td><td>0.5400</td><td>0.8100</td><td>0.4050</td><td>0.1215</td></tr><tr><td>2</td><td>E</td><td>1.60</td><td>0.05</td><td>0.25</td><td>1.2</td><td>0.4800</td><td>0.6000</td><td>0.3000</td><td>0.0900</td></tr></tbody></table>
+<p class="caption">Table 6. EN 1998-1 elastic spectrum by ground type, ag = 0.3 g, 5 % damping, recommended S, TB, TC and TD as the module holds them.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>intensity_measures</code> on a constant record of 1e-200 m/s² returned D5-95 = 0.0 s (hand value 9.0 s), and on 1e200 m/s² an infinite Arias intensity with D5-95 = 0.0 s. The Husid curve is now built from the record scaled by its peak; an Arias intensity outside the float range raises ValueError [S, T].</li>
+<li><b>F2, fixed.</b> <code>integrate_sdof(natural_period_s="1.0")</code>, <code>damping_ratio=True</code>, <code>elastic_response_spectrum(periods_s=["1.0"])</code> or <code>[True]</code>, and text or boolean samples to <code>intensity_measures</code> were cast to numbers; they now raise, as <code>housner_spectrum_intensity</code> and the design spectra already did [S, T].</li>
+<li><b>F3, open.</b> <code>elastic_response_spectrum</code> checks dt &le; T/10 on the first interval only; a non-uniform record is refused later by <code>integrate_sdof</code>, so the message names uniformity, not the step limit [S].</li>
+<li><b>F4, open.</b> <code>intensity_measures</code> accepts a non-uniform time vector, while the spectra require a uniform one; a record that passes one may fail the other [S].</li>
+<li><b>F5, open.</b> The ASCE 7-16 and EN 1998-1:2004 clause bases, the EN 1998-1 recommended S, TB, TC and TD, and the 0.55 damping floor are stated in the module as not checked against the standard text; they are screening values until checked against the publisher copies [S].</li>
+<li><b>F6, open.</b> CAV is computed without the 0.025 g threshold of the standardised CAV, as the module states; it is not the CAV of later EPRI screening criteria [S].</li>
+<li>NOT_EVALUATED: site-specific hazard, National Annex values, ASCE 7-22 multi-period spectra, vertical spectra, spectral matching, record processing and filtering, nonlinear response, and any code acceptance of a design.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F5 needs the publisher copies; until then the code spectra are screening values. F3 and F4 are recommended to become one shared record check for the package. The modules outside this report's core are recommended to follow as separate reports (listed on #7124).</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the core of the seismic package (sdof, spectrum, design_spectra): code review, hand-calculated worked example and a ground-type sweep. intensity_measures returned D5-95 = 0.0 s for a non-zero record whose squared samples underflow, and an infinite Arias intensity with D5-95 = 0.0 s when they overflow; the Husid curve is now built from the record scaled by its peak and an Arias intensity outside the float range is refused. Text and boolean inputs to integrate_sdof, elastic_response_spectrum and intensity_measures were cast to numbers (True read as a 1 s period or critical damping) and are now refused.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source, its docstrings and their cited references (Chopra, Dynamics of Structures, 4th ed., 2012, Ch. 6; Arias 1970; EPRI NP-5930, 1988; Trifunac and Brady 1975; Housner 1952; ASCE/SEI 7-16 Sec. 11.4.6; EN 1998-1:2004 cl. 3.2.2.2); digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/seismic/__init__.py</code>; SHA-256: <code>2ebeb390b04dc3fca2c1e7100f572830243dff489908e22318221123c07a1e22</code></li><li><code>src/digitalmodel/seismic/sdof.py</code>; SHA-256: <code>8346c9c8605a9c9667eb247a3763737bbffcf9991e055f75e751d136cfb89ccb</code></li><li><code>src/digitalmodel/seismic/spectrum.py</code>; SHA-256: <code>b504d5f79657894ecf5ca2ab8114bed9433974f3e557fd62b127160e27bea42c</code></li><li><code>src/digitalmodel/seismic/design_spectra.py</code>; SHA-256: <code>230b1c923c92655aca3c1981bf7e83f80ce6f8102892f916f99ee6baf45b7d4b</code></li><li><code>src/digitalmodel/common/validate.py</code>; SHA-256: <code>625e6146ac3596a6aafcfcf4ab89cdcaacaac60ae7d3e28599f7903a3a6112c4</code></li><li><code>scripts/reports/build_seismic_module_report.py</code>; SHA-256: <code>e45464b5b0d49a201557ea7e7da2d096d60e6aea0c98a3c1f779961bef9577d4</code></li><li><code>tests/reporting/test_seismic_module_report.py</code>; SHA-256: <code>5f6e3981aca54b881296c6fef2c3ba5c7d2464d98ff9bf05dec9e030930b5bd2</code></li><li><code>tests/seismic/test_review_findings_7124.py</code>; SHA-256: <code>59ae8e4c0becd6ed213a9137cb49cbb2c59d7d12862f5359a04cca6c485ce36c</code></li><li><code>tests/seismic/test_sdof.py</code>; SHA-256: <code>8dfa44b4cbc7cfdcbb6251c2904fa64890ec29fef8f2a7114362e151b6004d4a</code></li><li><code>tests/seismic/test_spectrum.py</code>; SHA-256: <code>e2e18fd49f4b1a3ae81bb1261f1fcac60ef770d5322b47e8f1af99ce7be8d25a</code></li><li><code>tests/seismic/test_design_spectra.py</code>; SHA-256: <code>2ba28a8d235b20ac15f1e968d6b9a026467940edc67ba421da9b8f5fe1c13719</code></li><li><code>tests/seismic/test_ec8_spectrum.py</code>; SHA-256: <code>3c722dceab2b7dd4ad2d80fc27ac27651872151ea9a67e852c2e64525bddb0f9</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"ground_sweep": [{"ground_type": "A", "se_g": [0.3, 0.6000000000000001, 0.30000000000000004, 0.15000000000000002], "soil_factor": 1.0, "spectrum_type": 1, "tb_s": 0.15, "tc_s": 0.4, "td_s": 2.0}, {"ground_type": "B", "se_g": [0.36, 0.8999999999999999, 0.44999999999999996, 0.22499999999999998], "soil_factor": 1.2, "spectrum_type": 1, "tb_s": 0.15, "tc_s": 0.5, "td_s": 2.0}, {"ground_type": "C", "se_g": [0.345, 0.8624999999999999, 0.5175, 0.25875], "soil_factor": 1.15, "spectrum_type": 1, "tb_s": 0.2, "tc_s": 0.6, "td_s": 2.0}, {"ground_type": "D", "se_g": [0.405, 1.0125000000000002, 0.8100000000000002, 0.4050000000000001], "soil_factor": 1.35, "spectrum_type": 1, "tb_s": 0.2, "tc_s": 0.8, "td_s": 2.0}, {"ground_type": "E", "se_g": [0.42, 1.0499999999999998, 0.5249999999999999, 0.26249999999999996], "soil_factor": 1.4, "spectrum_type": 1, "tb_s": 0.15, "tc_s": 0.5, "td_s": 2.0}, {"ground_type": "A", "se_g": [0.3, 0.375, 0.1875, 0.056249999999999994], "soil_factor": 1.0, "spectrum_type": 2, "tb_s": 0.05, "tc_s": 0.25, "td_s": 1.2}, {"ground_type": "B", "se_g": [0.405, 0.5062500000000001, 0.25312500000000004, 0.0759375], "soil_factor": 1.35, "spectrum_type": 2, "tb_s": 0.05, "tc_s": 0.25, "td_s": 1.2}, {"ground_type": "C", "se_g": [0.44999999999999996, 0.5625, 0.28125, 0.08437499999999999], "soil_factor": 1.5, "spectrum_type": 2, "tb_s": 0.1, "tc_s": 0.25, "td_s": 1.2}, {"ground_type": "D", "se_g": [0.54, 0.81, 0.405, 0.1215], "soil_factor": 1.8, "spectrum_type": 2, "tb_s": 0.1, "tc_s": 0.3, "td_s": 1.2}, {"ground_type": "E", "se_g": [0.48, 0.6000000000000001, 0.30000000000000004, 0.09000000000000001], "soil_factor": 1.6, "spectrum_type": 2, "tb_s": 0.05, "tc_s": 0.25, "td_s": 1.2}], "inputs": {"asce7": {"long_period_tl_s": 8.0, "periods_s": [0.0, 0.06, 0.12, 0.3, 0.6, 1.0, 8.0, 10.0], "sd1_g": 0.6, "sds_g": 1.0}, "ec8": {"ag_g": 0.3, "ground_type": "C", "periods_s": [0.0, 0.1, 0.2, 0.6, 1.0, 2.0, 3.0, 4.0], "spectrum_type": 1}, "ec8_damped_percent": 10.0, "record": {"dt_s": 0.01, "ground_acceleration_m_s2": 2.0, "samples": 1001}, "step": {"damping_ratio": 0.05, "dt_s": 0.005, "ground_acceleration_m_s2": 1.0, "natural_period_s": 1.0, "samples": 401}, "sweep_periods_s": [0.0, 0.5, 1.0, 2.0]}, "worked": {"arias_intensity_m_s": 6.407065926875729, "asce7_sa_g": [0.4, 0.7, 1.0, 1.0, 1.0, 0.6, 0.075, 0.048], "asce7_t0_s": 0.12, "asce7_ts_s": 0.6, "cav_m_s": 20.0, "d5_95_s": 9.0, "ec8_10pct_eta": 0.816496580927726, "ec8_10pct_sa_g": 0.7042283010501637, "ec8_eta": 1.0, "ec8_sa_g": [0.345, 0.60375, 0.8624999999999999, 0.8624999999999999, 0.5175, 0.25875, 0.11499999999999999, 0.0646875], "pga_m_s2": 2.0, "step_damped_psa_m_s2": 1.8544824627402008, "step_damped_sd_m": 0.04697458954219868, "step_undamped_final_displacement_m": -1.3525034468102516e-08, "step_undamped_min_displacement_m": -0.05066059097585417, "step_undamped_psa_m_s2": 1.9999999666283124, "step_undamped_sa_m_s2": 1.9999999666283126, "step_undamped_sd_m": 0.05066059097585417}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the core of the seismic package (sdof, spectrum, design_spectra): code review, hand-calculated worked example and a ground-type sweep. intensity_measures returned D5-95 = 0.0 s for a non-zero record whose squared samples underflow, and an infinite Arias intensity with D5-95 = 0.0 s when they overflow; the Husid curve is now built from the record scaled by its peak and an Arias intensity outside the float range is refused. Text and boolean inputs to integrate_sdof, elastic_response_spectrum and intensity_measures were cast to numbers (True read as a 1 s period or critical damping) and are now refused.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

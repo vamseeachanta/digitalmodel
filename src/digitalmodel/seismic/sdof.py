@@ -163,7 +163,13 @@ def integrate_sdof(
 
 
 def _finite_scalar(name: str, value: float) -> np.float64:
-    """Reject nonfinite or nonscalar physical parameters with a named error."""
+    """Reject nonfinite or nonscalar physical parameters with a named error.
+
+    Text and booleans are refused with ValueError, as other invalid values: ``np.float64("1.0")`` and
+    ``np.float64(True)`` would otherwise read as 1.0 (#7124).
+    """
+    if isinstance(value, (str, bytes, bool, np.bool_)):
+        raise ValueError(f"{name} must be a finite scalar, got {value!r}")
     if np.ndim(value) != 0:
         raise ValueError(f"{name} must be a finite scalar")
     try:
