@@ -7,6 +7,8 @@ JONSWAP, Pierson-Moskowitz, Bretschneider, and ISSC spectra.
 import math
 import numpy as np
 from typing import Tuple, Optional, Dict
+from digitalmodel.common.validate import non_negative_values
+
 from .models import WaveParameters, WaveSpectrumType
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -552,6 +554,31 @@ class WaveSpectra:
         m0 = self.spectral_moment(frequencies, spectrum, n=0)
         return 4.0 * np.sqrt(m0)
 
+    @staticmethod
+    def _period_band(frequencies, spectrum) -> Tuple[np.ndarray, np.ndarray]:
+        """Return both arrays as float, refusing input that has no periods (#6212).
+
+        Each entry shall be real, finite and nonnegative (``non_negative_values``
+        refuses booleans, masked entries, complex, time and text values); the
+        arrays shall be 1-D, of the same length and at least two points long.
+        """
+        frequencies = non_negative_values("frequencies", frequencies)
+        spectrum = non_negative_values("spectrum", spectrum)
+        if frequencies.ndim != 1 or frequencies.shape != spectrum.shape or frequencies.size < 2:
+            raise ValueError(
+                "frequencies and spectrum must be 1-D arrays of the same length, at least 2 "
+                f"points; got shapes {frequencies.shape} and {spectrum.shape}"
+            )
+        return frequencies, spectrum
+
+    @staticmethod
+    def _require_periods(m0: float, m2: float) -> None:
+        """Refuse a spectrum whose Tz = 2 pi sqrt(m0/m2) is undefined (#6212)."""
+        if not m0 > 0.0:
+            raise ValueError("wave periods are undefined for a zero-energy spectrum (m0 = 0)")
+        if not m2 > 0.0:
+            raise ValueError("wave periods are undefined for energy at omega = 0 only (m2 = 0)")
+
     def zero_crossing_period_from_spectrum(
         self,
         frequencies: np.ndarray,
@@ -566,11 +593,19 @@ class WaveSpectra:
             frequencies: Frequency array (rad/s)
             spectrum: Spectral density array (m²·s)
 
+        Accepts and refuses the input that ``spectrum_statistics`` does.
+
         Returns:
             Zero-crossing period (s)
+
+        Raises:
+            ValueError: As ``spectrum_statistics``; a zero-energy spectrum
+                (m0 = 0) has no zero crossings (#6212).
         """
+        frequencies, spectrum = self._period_band(frequencies, spectrum)
         m0 = self.spectral_moment(frequencies, spectrum, n=0)
         m2 = self.spectral_moment(frequencies, spectrum, n=2)
+        self._require_periods(m0, m2)
 
         return 2 * np.pi * np.sqrt(m0 / m2)
 
@@ -643,12 +678,25 @@ class WaveSpectra:
             frequencies: Frequency array (rad/s)
             spectrum: Spectral density array (m²·s)
 
+        Accepted input: two 1-D arrays of the same length, at least two
+        points, every entry real, finite and nonnegative (booleans, masked
+        entries, complex, time and text values are refused). The spectrum must
+        hold energy away from omega = 0.
+
         Returns:
             Dictionary with spectrum statistics
+
+        Raises:
+            ValueError: For input outside that domain, and for a spectrum with
+                no periods: zero energy (m0 = 0, a calm sea such as
+                ``jonswap(hs=0)`` returns; #6212) or energy at omega = 0 only
+                (m2 = 0).
         """
+        frequencies, spectrum = self._period_band(frequencies, spectrum)
         m0 = self.spectral_moment(frequencies, spectrum, n=0)
         m1 = self.spectral_moment(frequencies, spectrum, n=1)
         m2 = self.spectral_moment(frequencies, spectrum, n=2)
+        self._require_periods(m0, m2)
         m4 = self.spectral_moment(frequencies, spectrum, n=4)
         try:
             m_minus1 = self.spectral_moment(frequencies, spectrum, n=-1)
@@ -661,7 +709,8 @@ class WaveSpectra:
         tp = 2 * np.pi / omega_p
 
         # Spectral width parameter
-        epsilon = np.sqrt(1 - m2**2 / (m0 * m4))
+        # (m2/m0)*(m2/m4) rather than m2**2/(m0*m4): the product m0*m4 underflows for tiny seas.
+        epsilon = np.sqrt(1 - (m2 / m0) * (m2 / m4))
 
         return {
             'm0': m0,
