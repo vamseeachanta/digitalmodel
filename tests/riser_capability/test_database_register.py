@@ -103,6 +103,8 @@ def test_catalogue_population_and_missing_provenance(builder, inputs):
     data = json.loads(target.read_text())
     data["records"] = [{"status": "synthetic", "citation_id": "fixture"}]
     target.write_text(json.dumps(data))
+    # Record citation ids must resolve in sources.yml (#7291), so the fixture declares its citation.
+    (inputs / "data/line_pipe/sources.yml").write_text("citations:\n  fixture: {}\n", encoding="utf-8")
     assert next(r for r in builder.build_register(inputs)["rows"] if r["path"] == path)["status"] == "seeded"
     data["records"].append({"status": "cited", "citation_id": "fixture"})
     target.write_text(json.dumps(data))
