@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "7d8385201685831877695f7240add42c4b7d644b9ce3efef287f7fe89544080f",
     "changes.json": "156365340e99a0963364a7d87831b176777331e493e39f883d2c325cc3beaaf3",
-    "index.html": "33185f1d532a55fe38b0e5a78f936a05f00d12dfce2283ed29f8c2e7aad6b0b2",
+    "index.html": "bc6e85d17460c63529e08a88fa32f80b67704bf4737aa67a1abc1620493a11b2",
     "results.json": "d45b4836ae1b48fea1a23660566b3c3cb6f3a69dea678f2c3f5f81cfec485dbe"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_safety_case_module_report.py": "c1ee4d71a0dc17b9000ef55c4d28ea5a84563093649c41d15534263a1cb85e66",
+    "scripts/reports/build_safety_case_module_report.py": "dc3f52da7f6455fbf6fd16c6ce8d0a17ee087d7b45cd307f7d0938ccc9ab694b",
     "src/digitalmodel/asset_integrity/safety_case/__init__.py": "bde58dbf18075e76b1358e89dc8bfba042a6ce12c53af3f75af8c61ab8b7dca9",
     "src/digitalmodel/asset_integrity/safety_case/alarp_demonstration.py": "3cc972b777c803227bde41f2a44a5ced33753ee69cb35f48fe97ea2e52a2231b",
     "src/digitalmodel/asset_integrity/safety_case/bowtie.py": "377216fc145789d24f9bafc17c36619773acae30392573c14ae0619e9134a4a0",
