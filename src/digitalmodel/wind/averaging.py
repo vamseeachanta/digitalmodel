@@ -28,6 +28,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Mapping, Protocol, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.wind.sources import Source, SourcedValue, as_number
 from digitalmodel.wind.table import ResultsTable
 
@@ -43,16 +44,21 @@ STANDARD_PERIODS: Mapping[str, float] = {
 
 
 def period_seconds(period: float | str) -> float:
-    """Accept seconds or one of the :data:`STANDARD_PERIODS` labels."""
+    """Accept seconds or one of the :data:`STANDARD_PERIODS` labels.
+
+    Seconds must be a finite, positive Python or NumPy real scalar; booleans,
+    ``None``, complex, date and time values and masked entries raise
+    :class:`ValueError`. Text must be one of the labels.
+    """
     if isinstance(period, str):
         try:
             return STANDARD_PERIODS[period]
         except KeyError as exc:
             raise ValueError(f"unknown averaging period label {period!r}") from exc
-    value = float(period)
-    if not (value > 0.0 and math.isfinite(value)):
-        raise ValueError("averaging period must be positive and finite")
-    return value
+    try:
+        return validate.positive("averaging period", period)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 class ConversionModel(Protocol):
@@ -235,7 +241,7 @@ class GustCurveModel:
         return ys[-1]
 
     def convert(self, speed: float, t_from: float | str, t_to: float | str, z: float = 10.0) -> float:
-        return speed * self.ratio(t_to) / self.ratio(t_from)
+        return as_number(speed, "speed") * self.ratio(t_to) / self.ratio(t_from)
 
 
 def compare_conversions(
