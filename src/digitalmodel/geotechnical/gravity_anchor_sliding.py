@@ -56,7 +56,7 @@ def _finite(name: str, value) -> float:
     """
     _check_real(name, value)
     if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
-        raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
+        raise ValueError(f"{name} must be a number, not a boolean, got {bool(value)}")
     try:
         out = float(value)
     except OverflowError:

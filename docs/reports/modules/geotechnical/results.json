@@ -612,7 +612,7 @@
       "load NaN": "ValueError: load must be finite, got nan",
       "mass NaN": "ValueError: mass must be finite, got nan",
       "phi_deg True": "ValueError: phi_deg must be a number, not a boolean, got True",
-      "submerged_weight_on_base numpy True": "ValueError: submerged_weight_on_base must be a number, not a boolean, got np.True_",
+      "submerged_weight_on_base numpy True": "ValueError: submerged_weight_on_base must be a number, not a boolean, got True",
       "tension NaN": "ValueError: tension must be finite, got nan",
       "undrained_shear_strength 10**400": "ValueError: undrained_shear_strength must be finite, got an integer too large for a float",
       "undrained_shear_strength True": "ValueError: undrained_shear_strength must be a number, not a boolean, got True"

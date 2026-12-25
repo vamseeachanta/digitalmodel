@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "82ddc729748453134173770e73ee019ac8f94c5b17a9f9a64dc9f3f00ad3f0ac",
     "changes.json": "19f303fa2e272953eb628b3e7e661d2e72b2056b019b89d4fc9e48d91a728f37",
-    "index.html": "eb39e8a0c4cd36eeb436af6f24e2355af04eefb664dc2d2fd2cc789a8c110942",
-    "results.json": "46277e380b409f5e48d6f5f0c9e32db54ac9c596ca73fa292b74de54da2da424"
+    "index.html": "2ae127e6b5b9d7f11613d1f4abcb189fbcc9c46bccb75ac79f1e345d303c3ea0",
+    "results.json": "6af89af179fff7fc3946169f0ea65d2a58ff69e1664bae33678977ea9f6a4f8a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
@@ -15,7 +15,7 @@
     "src/digitalmodel/geotechnical/ags4_cpt.py": "2fbd2e4a81685d4f6ccb93e4642ce1b7180517e9fdbe9814ca0502142b39af43",
     "src/digitalmodel/geotechnical/cpt.py": "c6c093dab3fc173645e18fc15a9c7b8a7485b0a68b6e0a46006c0fb5db5eb45c",
     "src/digitalmodel/geotechnical/gef_cpt.py": "588bb26e7c471adadee1a62d193e8ed1a61874346de63f14b5dcac8d815feb9c",
-    "src/digitalmodel/geotechnical/gravity_anchor_sliding.py": "4bebf6d9ae581eea085381318c5ccfd82e252b09a03ba8ce1da44c9f8cc731f8",
+    "src/digitalmodel/geotechnical/gravity_anchor_sliding.py": "391e18f4b2de3661a6dc89cb36f8487f3fc36df4d2f2d8ce588133f88bf9b60b",
     "src/digitalmodel/geotechnical/liquefaction.py": "d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2",
     "src/digitalmodel/geotechnical/monopile_scour_lateral.py": "4893b239d72d053c5c715eadabce1508fead868ddb24dded4713261cfda9a820",
     "src/digitalmodel/geotechnical/pile_capacity.py": "29ca6b49cb19fb10a88da2439cd815aca15241f3218380592aa6680e25fb3bad",
