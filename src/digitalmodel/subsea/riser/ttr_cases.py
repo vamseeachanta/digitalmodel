@@ -27,6 +27,9 @@ layout and seabed stiffness are caller inputs. An optional tapered stress
 joint at the wellhead (as in :mod:`.ttr_stress_joint`) is written as stepped
 line sections with a caller-supplied end bending stiffness at the anchor; the
 keel-joint model is not carried (see ``MODULAR_BRIDGE_GAPS``).
+``stress_joint_step_difference`` compares the stepped joint weight and the
+tensioner target with the exact taper of
+:func:`~digitalmodel.subsea.riser.ttr_stress_joint.screen_ttr_tapered_stress_joint`.
 """
 from __future__ import annotations
 
@@ -219,7 +222,8 @@ MODULAR_BRIDGE_GAPS = (
     "uniform section, pinned at the seabed anchor",
     "a tapered stress joint is written as stepped sections at the taper wall of each section "
     "midpoint, so its weight and stiffness differ from the linear taper of the screen by the "
-    "step approximation; the wellhead end stiffness is a caller input, not a clamp",
+    "step approximation (stress_joint_step_difference reports the weight and top-tension "
+    "difference, c2 Lj^3 / (12 n^2)); the wellhead end stiffness is a caller input, not a clamp",
     "a distributed current load has no OrcaFlex equivalent here; only zero current is written",
 )
 
@@ -275,6 +279,33 @@ def _stress_joint(joint: dict[str, Any], length: float, wall: float) -> dict[str
             "wellhead_bending_stiffness_kn_m_per_rad": k}
 
 
+def _joint_steps(joint: dict[str, Any], wall: float) -> list[tuple[int, float, float]]:
+    """Stepped joint sections ``(k, wall, length)`` from the joint top (k = n) to the wellhead (k = 1)."""
+    n, lj, tb = joint["section_count"], joint["length_m"], joint["base_wall_thickness_m"]
+    return [(k, tb + (wall - tb) * (k - 0.5) / n, lj / n) for k in range(n, 0, -1)]
+
+
+def _densities(case: dict[str, Any]) -> dict[str, Any]:
+    riser = case["structure"]["riser"]
+    return dict(inner_strings=[tuple(x) for x in riser["inner_strings"]],
+                steel_density_kg_m3=riser["steel_density_kg_m3"],
+                contents_density_kg_m3=riser["contents_density_kg_m3"],
+                seawater_density_kg_m3=case["environment"]["seawater_density_kg_m3"])
+
+
+def _written_weight_n(case: dict[str, Any], joint: dict[str, Any] | None) -> float:
+    """Submerged weight [N] of the sections ``to_modular_spec`` writes: ``sum(w_i L_i)``."""
+    riser, length = case["structure"]["riser"], case["structure"]["length_m"]
+    od, wall = riser["outer_diameter_m"], riser["wall_thickness_m"]
+    bore, dens = od - 2.0 * wall, _densities(case)
+    uniform = length if joint is None else length - joint["length_m"]
+    weight = submerged_weight_n_per_m(outer_diameter_m=od, wall_thickness_m=wall, **dens) * uniform
+    for _, t, step in ([] if joint is None else _joint_steps(joint, wall)):
+        weight += submerged_weight_n_per_m(
+            outer_diameter_m=bore + 2.0 * t, wall_thickness_m=t, **dens) * step
+    return weight
+
+
 def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
                     stress_joint: dict[str, Any] | None = None) -> dict[str, Any]:
     """Write one TTR case spec as a modular-generator ``ProjectInputSpec`` dict.
@@ -323,30 +354,21 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
     od, wall = riser["outer_diameter_m"], riser["wall_thickness_m"]
     bore = od - 2.0 * wall
     length, top_z, offset = s["length_m"], s["top_elevation_m"], lc["top_offset_m"]
-    dens = dict(inner_strings=[tuple(x) for x in riser["inner_strings"]],
-                steel_density_kg_m3=riser["steel_density_kg_m3"],
-                contents_density_kg_m3=riser["contents_density_kg_m3"],
-                seawater_density_kg_m3=env["seawater_density_kg_m3"])
     casing_type = _line_type("ttr_casing", od, bore, riser, b)
     line_types = [casing_type]
     joint = None if stress_joint is None else _stress_joint(stress_joint, length, wall)
     uniform = length if joint is None else length - joint["length_m"]
     sections = [{"line_type": "ttr_casing", "length": uniform,
                  "segment_length": min(b["segment_length_m"], uniform)}]
-    weight_n = submerged_weight_n_per_m(outer_diameter_m=od, wall_thickness_m=wall, **dens) * uniform
+    weight_n = _written_weight_n(case, joint)
     end_b = {"type": "anchor", "position": [0.0, 0.0, 0.0], "declination": 180}
     if joint is not None:
-        n, lj, tb = joint["section_count"], joint["length_m"], joint["base_wall_thickness_m"]
-        step = lj / n
-        for k in range(n, 0, -1):
-            t = tb + (wall - tb) * (k - 0.5) / n
+        for k, t, step in _joint_steps(joint, wall):
             name = f"ttr_stress_joint_{k}"
             lt = _line_type(name, bore + 2.0 * t, bore, riser, b)
             line_types.append(lt)
             sections.append({"line_type": name, "length": step,
                              "segment_length": min(b["segment_length_m"], step)})
-            weight_n += submerged_weight_n_per_m(
-                outer_diameter_m=bore + 2.0 * t, wall_thickness_m=t, **dens) * step
         end_b["bending_stiffness"] = joint["wellhead_bending_stiffness_kn_m_per_rad"]
     return {
         "metadata": {"name": case["case_id"],
@@ -387,4 +409,62 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
                 "start_angle": 45,
             }],
         },
+    }
+
+
+def stress_joint_step_difference(case: dict[str, Any], *,
+                                 stress_joint: dict[str, Any]) -> dict[str, Any]:
+    """Stepped stress joint of :func:`to_modular_spec` against the tapered screen.
+
+    The bridge writes the linear taper as ``section_count`` sections at the
+    taper wall of each midpoint, so its line weight is the midpoint rule
+    ``sum(w_i L_i)``. :func:`~digitalmodel.subsea.riser.ttr_stress_joint.screen_ttr_tapered_stress_joint`
+    integrates the joint weight exactly. Because ``w_s`` is quadratic in ``z``
+    along the joint, the weight difference (screen minus written) is
+    ``c2 Lj^3 / (12 n^2)``, with ``c2`` the second-order coefficient of
+    ``w_s(z)``; it falls by four for each doubling of ``n``. The top-tension
+    difference is the case tension factor times the weight difference.
+
+    Args:
+        case: A case from :func:`ttr_case` (zero or non-zero current; only
+            weights and the tension factor are compared).
+        stress_joint: The same mapping passed to :func:`to_modular_spec`.
+
+    Returns:
+        ``section_count``, ``written_weight_n``, ``screen_weight_n``,
+        ``weight_difference_n``, ``relative_difference`` (of the weight),
+        ``written_top_tension_n``, ``screen_top_tension_n`` and
+        ``top_tension_difference_n`` (N).
+
+    Raises:
+        ValueError: A stress-joint input is missing, unknown or out of range,
+            or the screen rejects the case.
+    """
+    from digitalmodel.subsea.riser.ttr_stress_joint import screen_ttr_tapered_stress_joint
+
+    validate_case_spec(case)
+    s, env, lc = case["structure"], case["environment"], case["load_case"]
+    riser, crit = s["riser"], case["analysis"]["criteria"]
+    joint = _stress_joint(stress_joint, s["length_m"], riser["wall_thickness_m"])
+    screen = screen_ttr_tapered_stress_joint(
+        length_m=s["length_m"], outer_diameter_m=riser["outer_diameter_m"],
+        wall_thickness_m=riser["wall_thickness_m"], youngs_modulus_pa=riser["youngs_modulus_pa"],
+        top_offset_m=lc["top_offset_m"], current_load_n_per_m=env["current_load_n_per_m"],
+        minimum_tension_factor=crit["minimum_tension_factor"],
+        stroke_capacity_m=crit["stroke_capacity_m"],
+        stress_joint_length_m=joint["length_m"],
+        stress_joint_base_wall_thickness_m=joint["base_wall_thickness_m"],
+        tension_factor=lc["tension_factor"], **_densities(case))
+    written = _written_weight_n(case, joint)
+    exact = screen.total_submerged_weight_n
+    tf = lc["tension_factor"]
+    return {
+        "section_count": joint["section_count"],
+        "written_weight_n": written,
+        "screen_weight_n": exact,
+        "weight_difference_n": exact - written,
+        "relative_difference": (exact - written) / exact,
+        "written_top_tension_n": tf * written,
+        "screen_top_tension_n": screen.top_tension_n,
+        "top_tension_difference_n": screen.top_tension_n - tf * written,
     }

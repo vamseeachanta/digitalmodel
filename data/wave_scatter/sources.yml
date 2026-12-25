@@ -37,6 +37,17 @@ citations:
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44008-stdmet-2019-2023:
+    title: "Station 44008 (Nantucket, 3 m discus buoy) historical standard meteorological data, 2019 to 2023"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44008h2019, 44008h2020, 44008h2021, 44008h2022, 44008h2023"
+    revision: "Annual historical files, as fetched 25 Dec 2026"
+    date: "2026-12-25"
+    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s); hourly extract in data/wave_scatter/series/ndbc_44008_2019_2023_hourly.csv built by scripts/data/ndbc_stdmet_wave_hourly.py"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
   dotwa-rottnest-island-02-2005-2010:
     title: "Wave buoys measurements at Rottnest Island 02, delayed-mode wave parameters, yearly files 2005 to 2010"
     publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
