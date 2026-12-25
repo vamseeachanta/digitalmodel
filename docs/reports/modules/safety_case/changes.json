@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, ALARP region classification, gross-disproportion check and the MAH register worked by hand with two sweeps. risk_from_likelihood_consequence now raises ValueError when the product overflows; it had returned inf, which classify_risk then accepted as an ordinary intolerable risk.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

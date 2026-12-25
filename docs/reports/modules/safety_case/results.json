@@ -1,0 +1,154 @@
+{
+  "collision_missing_inputs": [
+    "collision_probability_per_transit",
+    "fatalities_per_collision"
+  ],
+  "cost_sweep": [
+    {
+      "benefit": 1000000.0,
+      "cost": 1000000.0,
+      "gdf": 3.0,
+      "grossly_disproportionate": false,
+      "measure_required": true,
+      "ratio": 1.0
+    },
+    {
+      "benefit": 1000000.0,
+      "cost": 2000000.0,
+      "gdf": 3.0,
+      "grossly_disproportionate": false,
+      "measure_required": true,
+      "ratio": 2.0
+    },
+    {
+      "benefit": 1000000.0,
+      "cost": 2999000.0,
+      "gdf": 3.0,
+      "grossly_disproportionate": false,
+      "measure_required": true,
+      "ratio": 2.999
+    },
+    {
+      "benefit": 1000000.0,
+      "cost": 3000000.0,
+      "gdf": 3.0,
+      "grossly_disproportionate": true,
+      "measure_required": false,
+      "ratio": 3.0
+    },
+    {
+      "benefit": 1000000.0,
+      "cost": 4000000.0,
+      "gdf": 3.0,
+      "grossly_disproportionate": true,
+      "measure_required": false,
+      "ratio": 4.0
+    }
+  ],
+  "csv_round_trip_equal": true,
+  "inputs": {
+    "benefit": 1000000.0,
+    "catenary": {
+      "line_length": 500.0,
+      "pretension": 300.0,
+      "submerged_weight_per_m": 1000.0,
+      "water_depth": 100.0
+    },
+    "collision_probability_per_transit": 0.0002,
+    "event_frequency_per_year": 0.001,
+    "fatalities_per_collision": 0.5,
+    "fatality_probability_given_event": 0.2,
+    "gdf": 3.0,
+    "line_break_fatalities": 0.5,
+    "line_break_frequency_per_year": 0.02,
+    "sweep_cost": [
+      1000000.0,
+      2000000.0,
+      2999000.0,
+      3000000.0,
+      4000000.0
+    ],
+    "sweep_irpa_per_year": [
+      1e-07,
+      1e-06,
+      5e-06,
+      0.0001,
+      0.001,
+      0.01
+    ],
+    "transits_per_year": 1000.0
+  },
+  "irpa_per_year": 0.0002,
+  "irpa_sweep": [
+    {
+      "region": "broadly_acceptable",
+      "requires_alarp_demonstration": false,
+      "risk": 1e-07
+    },
+    {
+      "region": "broadly_acceptable",
+      "requires_alarp_demonstration": false,
+      "risk": 1e-06
+    },
+    {
+      "region": "tolerable_alarp",
+      "requires_alarp_demonstration": true,
+      "risk": 5e-06
+    },
+    {
+      "region": "tolerable_alarp",
+      "requires_alarp_demonstration": true,
+      "risk": 0.0001
+    },
+    {
+      "region": "intolerable",
+      "requires_alarp_demonstration": false,
+      "risk": 0.001
+    },
+    {
+      "region": "intolerable",
+      "requires_alarp_demonstration": false,
+      "risk": 0.01
+    }
+  ],
+  "mooring_tension_kn": {
+    "horizontal": 200.0,
+    "top": 300.0
+  },
+  "register": [
+    {
+      "expected_fatalities_per_year": 0.01,
+      "fatalities_per_event": 0.5,
+      "frequency_per_year": 0.02,
+      "hazard_id": "line-break",
+      "status": "EVALUATED"
+    },
+    {
+      "expected_fatalities_per_year": 0.1,
+      "fatalities_per_event": 0.5,
+      "frequency_per_year": 0.2,
+      "hazard_id": "passing-collision",
+      "status": "EVALUATED"
+    },
+    {
+      "expected_fatalities_per_year": null,
+      "fatalities_per_event": null,
+      "frequency_per_year": null,
+      "hazard_id": "incomplete-collision",
+      "status": "NOT_EVALUATED"
+    }
+  ],
+  "worked_gdf": {
+    "benefit": 1000000.0,
+    "cost": 2000000.0,
+    "gdf": 3.0,
+    "grossly_disproportionate": false,
+    "measure_required": true,
+    "ratio": 2.0
+  },
+  "worked_region": {
+    "region": "tolerable_alarp",
+    "requires_alarp_demonstration": true,
+    "risk": 0.0002
+  }
+}

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safety-case module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Safety-case module report</h1>
+<p>ALARP region classification, the gross-disproportion check and the major-accident-hazard register; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic event frequency of 1.0e-3 per year and a conditional fatality probability of 0.2, the public API gives an individual risk of 2.0e-04 per year. Against the module default lines of 1e-3 and 1e-6 per year that risk is in the region <code>tolerable_alarp</code>, so an ALARP demonstration is required [H, S]. A measure costing 2.0e6 against a monetised benefit of 1.0e6 with GDF 3 has a ratio of 2.000; 2.0e6 &lt; 3 × 1.0e6, so the measure is required [H, S]. The register entries give 0.01 and 0.1 expected fatalities per year for the line-break and collision scenarios; the third entry has no collision probability and stays NOT_EVALUATED [H, S]. Every value agrees with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed: <code>risk_from_likelihood_consequence(1e200, 1e200)</code> returned inf, which <code>classify_risk</code> rejects only when passed directly. It now raises ValueError (F1). Four findings are recorded in section 8 without a change in method. The module sets no acceptance criterion of its own; the default lines are the module's stated R2P2 worker values, and their R2P2 paragraph locators are not established in this report (section 8, F2).</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: code review, ALARP region classification, gross-disproportion check and the MAH register worked by hand with two sweeps. risk_from_likelihood_consequence now raises ValueError when the product overflows; it had returned inf, which classify_risk then accepted as an ordinary intolerable risk.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/asset_integrity/safety_case</code> supports a safety case for a floating asset: a validated hazard inventory with CSV exchange, the three-region ALARP classification of an individual risk per annum, a gross-disproportion cost-benefit test, and two scenario helpers (mooring line break and passing-traffic collision) that form register entries from supplied frequencies and consequences [S]. This report covers <code>alarp_demonstration</code>, <code>mah_register</code>, <code>qra_mooring_failure</code> and <code>qra_vessel_collision</code>. The bow-tie and LOPA sub-module <code>bowtie.py</code> (618 lines, nine public names) is left to a follow-up report.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not facility data, a failure-rate source or a value of preventing a fatality. The monetised benefit is a synthetic currency amount.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Event frequency f</td><td>1.0e-03</td><td>1/yr</td><td>[H]</td></tr>
+<tr><td>Fatality probability given the event, one individual</td><td>0.2</td><td>-</td><td>[H]</td></tr>
+<tr><td>Upper intolerable line</td><td>1e-3</td><td>1/yr</td><td>[S] module default, stated as the R2P2 worker value; locator not established (F2)</td></tr>
+<tr><td>Lower broadly acceptable line</td><td>1e-6</td><td>1/yr</td><td>[S] module default, stated as the R2P2 value; locator not established (F2)</td></tr>
+<tr><td>Monetised benefit of the measure</td><td>1.0e+06</td><td>currency</td><td>[H]</td></tr>
+<tr><td>Gross-disproportion factor</td><td>3</td><td>-</td><td>[S] module default; no cited source (F3)</td></tr>
+<tr><td>Catenary: depth, length, submerged weight, pretension</td><td>100; 500; 1000; 300</td><td>m; m; N/m; kN</td><td>[H], as the shipped example</td></tr>
+<tr><td>Line-break frequency and fatalities per break</td><td>0.02; 0.5</td><td>1/yr; -</td><td>[H]</td></tr>
+<tr><td>Transits, collision probability per transit, fatalities per collision</td><td>1000; 0.0002; 0.5</td><td>1/yr; -; -</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Individual risk per annum IRPA = f × P(fatality | event) [S]. The region is Intolerable for IRPA ≥ upper line, Broadly Acceptable for IRPA ≤ lower line, and Tolerable/ALARP between them; a value equal to a line takes the outer region [S]. Gross disproportion: the measure is required if and only if cost &lt; GDF × benefit; the ratio cost / benefit is reported [S]. A register entry's expected fatalities per year is f × N, the PLL contribution of one scenario (the module cites IMO MSC-MEPC.2/Circ.12/Rev.2, appendix 5, section 3.2.3) [S]. The collision frequency is transits per year × collision probability per transit [S]. The register returns no total, because alternative scenarios can overlap [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>ALARPRegion</code></td><td>-</td><td>Enum of the three regions. [S]</td></tr><tr><td><code>ALARPThresholds</code></td><td>Upper intolerable and lower broadly acceptable lines [1/yr]; defaults 1e-3 and 1e-6.</td><td>Validated threshold pair; positive, finite, lower below upper. [S]</td></tr><tr><td><code>ALARPResult</code></td><td>-</td><td>Risk, region, thresholds, demonstration flag and rationale. [S]</td></tr><tr><td><code>GrossDisproportionResult</code></td><td>-</td><td>Cost, benefit, GDF, ratio, disposition and rationale. [S]</td></tr><tr><td><code>classify_risk</code></td><td>Individual risk per annum [1/yr]; thresholds.</td><td>ALARPResult; equal to a line takes the outer region. [S]</td></tr><tr><td><code>gross_disproportion_check</code></td><td>Cost and benefit [currency]; GDF [-], default 3.</td><td>GrossDisproportionResult; measure required iff cost &lt; GDF × benefit. [S]</td></tr><tr><td><code>risk_from_likelihood_consequence</code></td><td>Frequency [1/yr]; consequence [-].</td><td>Product [1/yr]; refuses overflow (F1). [S]</td></tr><tr><td><code>EvaluationStatus</code></td><td>-</td><td>EVALUATED or NOT_EVALUATED. [S]</td></tr><tr><td><code>MAHRegister</code></td><td>Hazards; or a UTF-8 CSV path or stream.</td><td>Immutable inventory with unique ids and an exact-schema CSV round trip; no total. [S]</td></tr><tr><td><code>MAHValidationError</code></td><td>-</td><td>CSV error naming line and field. [S]</td></tr><tr><td><code>MajorAccidentHazard</code></td><td>Frequency [1/yr] and fatalities per event [-], each optional; bases; barriers; roles.</td><td>Expected fatalities per year (PLL contribution) and status. [S]</td></tr><tr><td><code>MooringFailureResult</code></td><td>-</td><td>Hazard plus top and horizontal tension [kN] as context. [S]</td></tr><tr><td><code>assess_mooring_failure</code></td><td>CatenaryResult; supplied frequency and consequence with bases.</td><td>MooringFailureResult; tensions set no rate. [S]</td></tr><tr><td><code>PassingShipForceEvidence</code></td><td>Surge, sway [N]; yaw [N·m].</td><td>Interaction-load context only. [S]</td></tr><tr><td><code>VesselCollisionInputs</code></td><td>Transits [1/yr]; collision probability per transit [-]; fatalities per collision [-]; bases.</td><td>Validated input record. [S]</td></tr><tr><td><code>VesselCollisionResult</code></td><td>-</td><td>Hazard, inputs, optional forces and impact screen, missing-input list. [S]</td></tr><tr><td><code>assess_vessel_collision</code></td><td>VesselCollisionInputs; ids; optional context.</td><td>VesselCollisionResult; frequency = transits × probability. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names covered (package <code>__all__</code> without the nine bow-tie names).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>IRPA = 1.0e-3 × 0.2 = 2.0e-4 per year. 1e-6 &lt; 2.0e-4 &lt; 1e-3, so the region is Tolerable/ALARP and a demonstration is required [H].</p>
+<p>Gross disproportion: GDF × benefit = 3 × 1.0e6 = 3.0e6. A cost of 2.0e6 is below 3.0e6, so the measure is required; ratio 2.0e6 / 1.0e6 = 2.000. At a cost of 3.0e6 the cost equals GDF × benefit and the measure is grossly disproportionate (the test is strict) [H].</p>
+<p>Register: catenary top tension T = H + w h, so H = 300 − 1000 × 100 / 1000 = 200 kN; the API returns T = 300.000 kN and H = 200.000 kN, kept as context only [H, S]. Line break: 0.02 × 0.5 = 0.01 fatalities per year. Collision: 1000 × 0.0002 = 0.2 collisions per year, × 0.5 = 0.1 fatalities per year. Without a collision probability and a consequence, the third entry has no value and lists the missing fields collision_probability_per_transit, fatalities_per_collision [H, S].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_safety_case_module_report.py</code> asserts every value above against the hand arithmetic written out with numbers, checks each sweep row against the boundary rules, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/asset_integrity/test_alarp_demonstration.py</code> holds the F1 overflow test. The comparator is hand calculation; no independent reference calculation or published worked example exists for this arithmetic in the repository.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>IRPA [1/yr]</th><th>Region</th><th>ALARP demonstration</th></tr></thead><tbody><tr><td>1.0e-07</td><td>broadly_acceptable</td><td>no</td></tr><tr><td>1.0e-06</td><td>broadly_acceptable</td><td>no</td></tr><tr><td>5.0e-06</td><td>tolerable_alarp</td><td>yes</td></tr><tr><td>1.0e-04</td><td>tolerable_alarp</td><td>yes</td></tr><tr><td>1.0e-03</td><td>intolerable</td><td>no</td></tr><tr><td>1.0e-02</td><td>intolerable</td><td>no</td></tr></tbody></table>
+<p class="caption">Table 4. IRPA sweep with the default lines; 1e-6 and 1e-3 sit on the lines and take the outer regions.</p>
+<table><thead><tr><th>Cost [currency]</th><th>Cost / benefit [-]</th><th>Grossly disproportionate</th><th>Measure required</th></tr></thead><tbody><tr><td>1.0000e+06</td><td>1.000</td><td>no</td><td>yes</td></tr><tr><td>2.0000e+06</td><td>2.000</td><td>no</td><td>yes</td></tr><tr><td>2.9990e+06</td><td>2.999</td><td>no</td><td>yes</td></tr><tr><td>3.0000e+06</td><td>3.000</td><td>yes</td><td>no</td></tr><tr><td>4.0000e+06</td><td>4.000</td><td>yes</td><td>no</td></tr></tbody></table>
+<p class="caption">Table 5. Cost sweep at benefit 1.0e6 and GDF 3; the change of disposition is at cost = 3.0e6.</p>
+<table><thead><tr><th>Hazard</th><th>Frequency [1/yr]</th><th>Fatalities per event [-]</th><th>Expected fatalities [1/yr]</th><th>Status</th></tr></thead><tbody><tr><td><code>line-break</code></td><td>2.000e-02</td><td>5.000e-01</td><td>1.000e-02</td><td>EVALUATED</td></tr><tr><td><code>passing-collision</code></td><td>2.000e-01</td><td>5.000e-01</td><td>1.000e-01</td><td>EVALUATED</td></tr><tr><td><code>incomplete-collision</code></td><td>unknown</td><td>unknown</td><td>unknown</td><td>NOT_EVALUATED</td></tr></tbody></table>
+<p class="caption">Table 6. Register entries; the CSV round trip returns an equal register: yes.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>risk_from_likelihood_consequence</code> checked that each input is finite but not the product: 1e200 × 1e200 returned inf. It now raises ValueError [S, T].</li>
+<li><b>F2, open.</b> The default lines 1e-3 and 1e-6 per year are attributed in the docstring to HSE R2P2 (2001) without a paragraph locator. The R2P2 PDF was not reachable from hse.gov.uk on 2026-12-25 (HTTP 404 at three addresses), so the locators are not established here. Callers should pass project criteria through <code>ALARPThresholds</code>.</li>
+<li><b>F3, open.</b> The default GDF of 3 and the docstring range "~1 to ~10" carry no cited source [S]. A GDF is a project choice; the default is recommended to be removed or cited.</li>
+<li><b>F4, open.</b> With cost = 0 and benefit = 0 the result is grossly disproportionate (0 ≥ 0) while the ratio reads 0.0, below any GDF [S]. The two fields disagree; the intended disposition of a measure with no benefit needs a decision.</li>
+<li><b>F5, open.</b> <code>ALARPThresholds</code> accepts an upper line above 1 per year, which is not a probability per annum [S].</li>
+<li>NOT_EVALUATED: the bow-tie and LOPA sub-module, failure-rate data, consequence modelling, societal risk (F-N curves), NORSOK Z-013 and ISO 17776 clause checks, and any regulatory acceptance.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>A follow-up report should cover <code>bowtie.py</code> (LOPA and required SIL). F2 needs the R2P2 text to add locators; F3 to F5 need decisions on intended behaviour before results change.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: code review, ALARP region classification, gross-disproportion check and the MAH register worked by hand with two sweeps. risk_from_likelihood_consequence now raises ValueError when the product overflows; it had returned inf, which classify_risk then accepted as an ordinary intolerable risk.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source; digests below. Its docstrings cite UK SI 2015/398 regulation 16 and IMO MSC-MEPC.2/Circ.12/Rev.2 (2018).</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/asset_integrity/safety_case/__init__.py</code>; SHA-256: <code>bde58dbf18075e76b1358e89dc8bfba042a6ce12c53af3f75af8c61ab8b7dca9</code></li><li><code>src/digitalmodel/asset_integrity/safety_case/alarp_demonstration.py</code>; SHA-256: <code>3cc972b777c803227bde41f2a44a5ced33753ee69cb35f48fe97ea2e52a2231b</code></li><li><code>src/digitalmodel/asset_integrity/safety_case/mah_register.py</code>; SHA-256: <code>2d04d6970eddd037c238e99f478dfd8729287f737f2d3e8d6da3909fd7829326</code></li><li><code>src/digitalmodel/asset_integrity/safety_case/qra_mooring_failure.py</code>; SHA-256: <code>5ccc0910d9bb02b27fb9163eed962d72eddfac2f493598dee2223b304aaded7c</code></li><li><code>src/digitalmodel/asset_integrity/safety_case/qra_vessel_collision.py</code>; SHA-256: <code>cfe2c4595152996541e8a4f42085b75b9fef0105a163e5ce06d878d3a6780341</code></li><li><code>src/digitalmodel/asset_integrity/safety_case/bowtie.py</code>; SHA-256: <code>377216fc145789d24f9bafc17c36619773acae30392573c14ae0619e9134a4a0</code></li><li><code>scripts/reports/build_safety_case_module_report.py</code>; SHA-256: <code>fe009117d2c758e63be8c9c340d1388df78b422d619a7ef4b494ca68c74e826f</code></li><li><code>tests/reporting/test_safety_case_module_report.py</code>; SHA-256: <code>4c7e26cc4ae34bef9b74a983b976375f89d473eeafa45998ac670f86247a3e83</code></li><li><code>tests/asset_integrity/test_alarp_demonstration.py</code>; SHA-256: <code>fa5c462be17acc501249415ad781215d5019ab4d3a859d9a92a5a28d8ed88c8e</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"collision_missing_inputs": ["collision_probability_per_transit", "fatalities_per_collision"], "cost_sweep": [{"benefit": 1000000.0, "cost": 1000000.0, "gdf": 3.0, "grossly_disproportionate": false, "measure_required": true, "ratio": 1.0}, {"benefit": 1000000.0, "cost": 2000000.0, "gdf": 3.0, "grossly_disproportionate": false, "measure_required": true, "ratio": 2.0}, {"benefit": 1000000.0, "cost": 2999000.0, "gdf": 3.0, "grossly_disproportionate": false, "measure_required": true, "ratio": 2.999}, {"benefit": 1000000.0, "cost": 3000000.0, "gdf": 3.0, "grossly_disproportionate": true, "measure_required": false, "ratio": 3.0}, {"benefit": 1000000.0, "cost": 4000000.0, "gdf": 3.0, "grossly_disproportionate": true, "measure_required": false, "ratio": 4.0}], "csv_round_trip_equal": true, "inputs": {"benefit": 1000000.0, "catenary": {"line_length": 500.0, "pretension": 300.0, "submerged_weight_per_m": 1000.0, "water_depth": 100.0}, "collision_probability_per_transit": 0.0002, "event_frequency_per_year": 0.001, "fatalities_per_collision": 0.5, "fatality_probability_given_event": 0.2, "gdf": 3.0, "line_break_fatalities": 0.5, "line_break_frequency_per_year": 0.02, "sweep_cost": [1000000.0, 2000000.0, 2999000.0, 3000000.0, 4000000.0], "sweep_irpa_per_year": [1e-07, 1e-06, 5e-06, 0.0001, 0.001, 0.01], "transits_per_year": 1000.0}, "irpa_per_year": 0.0002, "irpa_sweep": [{"region": "broadly_acceptable", "requires_alarp_demonstration": false, "risk": 1e-07}, {"region": "broadly_acceptable", "requires_alarp_demonstration": false, "risk": 1e-06}, {"region": "tolerable_alarp", "requires_alarp_demonstration": true, "risk": 5e-06}, {"region": "tolerable_alarp", "requires_alarp_demonstration": true, "risk": 0.0001}, {"region": "intolerable", "requires_alarp_demonstration": false, "risk": 0.001}, {"region": "intolerable", "requires_alarp_demonstration": false, "risk": 0.01}], "mooring_tension_kn": {"horizontal": 200.0, "top": 300.0}, "register": [{"expected_fatalities_per_year": 0.01, "fatalities_per_event": 0.5, "frequency_per_year": 0.02, "hazard_id": "line-break", "status": "EVALUATED"}, {"expected_fatalities_per_year": 0.1, "fatalities_per_event": 0.5, "frequency_per_year": 0.2, "hazard_id": "passing-collision", "status": "EVALUATED"}, {"expected_fatalities_per_year": null, "fatalities_per_event": null, "frequency_per_year": null, "hazard_id": "incomplete-collision", "status": "NOT_EVALUATED"}], "worked_gdf": {"benefit": 1000000.0, "cost": 2000000.0, "gdf": 3.0, "grossly_disproportionate": false, "measure_required": true, "ratio": 2.0}, "worked_region": {"region": "tolerable_alarp", "requires_alarp_demonstration": true, "risk": 0.0002}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: code review, ALARP region classification, gross-disproportion check and the MAH register worked by hand with two sweeps. risk_from_likelihood_consequence now raises ValueError when the product overflows; it had returned inf, which classify_risk then accepted as an ordinary intolerable risk.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
