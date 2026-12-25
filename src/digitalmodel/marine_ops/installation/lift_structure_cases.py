@@ -39,6 +39,12 @@ Limits:
   exit are 0 in the cone example and are not established.
 - Sea states other than a row's own and lowering depths are parametric
   inputs, not site data.
+- A user-specified wave-component train (F07) is carried by type, component
+  count and direction only; its components stay in the source file, so a
+  case built on the ``source`` sea state cannot be rerun from the case alone.
+- The F07 child buoys for trapped water and for the axial added mass once
+  the cap reaches the surface are not read; the suction anchor row is the
+  dry stack only.
 """
 
 from __future__ import annotations
