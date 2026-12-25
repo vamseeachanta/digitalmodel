@@ -118,3 +118,75 @@ def test_in_plane_normal_within_tolerance_passes():
     assert out["normals_consistent"] is True
     assert "-1e-6" in validate_scaled_mesh.__doc__
     assert "waterline_z" in validate_scaled_mesh.__doc__
+
+
+# --- Follow-up to #6847: draft is signed depth below the waterline ---------
+
+
+def test_waterline_below_keel_is_negative_draft_and_fails():
+    """Keel at z = 0, waterline given as -5 (sign slip): hull 5 m above water."""
+    v = validate_scaled_mesh(_box(0.0, 8.0), DIMS, waterline_z=-5.0)
+    # draft = waterline_z - z_min = -5 - 0 = -5
+    assert v["actual_dims"]["draft_m"] == pytest.approx(-5.0)
+    assert v["bounding_box_ok"] is False
+
+
+def test_hull_above_default_datum_is_negative_draft_and_fails():
+    """Hull wholly above z = 0 (z in [5, 13]): draft = 0 - 5 = -5, fails."""
+    v = validate_scaled_mesh(_box(5.0, 13.0), DIMS)
+    assert v["actual_dims"]["draft_m"] == pytest.approx(-5.0)
+    assert v["bounding_box_ok"] is False
+
+
+@pytest.mark.parametrize(
+    "wl, expected",
+    [
+        (np.int64(-5), -5.0),
+        (np.int32(-5), -5.0),
+        (np.int8(-5), -5.0),
+        (np.uint8(5), 5.0),
+        (np.float32(-5.0), -5.0),
+        (np.array(-5), -5.0),
+    ],
+)
+def test_numpy_integer_waterline_signed(wl, expected):
+    v = validate_scaled_mesh(_box(0.0, 8.0), DIMS, waterline_z=wl)
+    assert v["actual_dims"]["draft_m"] == pytest.approx(expected)
+    assert v["bounding_box_ok"] is (expected > 0)
+
+
+def test_waterline_at_keel_is_zero_draft_and_fails():
+    v = validate_scaled_mesh(_box(-5.0, 3.0), DIMS, waterline_z=-5.0)
+    assert v["actual_dims"]["draft_m"] == 0.0
+    assert v["bounding_box_ok"] is False
+
+
+def test_nan_keel_vertex_is_not_a_pass():
+    mesh = _box(0.0, 8.0)
+    mesh.vertices[0, 2] = np.nan
+    v = validate_scaled_mesh(mesh, DIMS, waterline_z=5.0)
+    assert np.isnan(v["actual_dims"]["draft_m"])
+    assert v["bounding_box_ok"] is False
+
+
+def test_all_z_missing_is_not_a_pass():
+    """A fully missing z column (all NaN) gives NaN draft and no pass."""
+    mesh = _box(0.0, 8.0)
+    mesh.vertices[:, 2] = np.nan
+    v = validate_scaled_mesh(mesh, DIMS, waterline_z=5.0)
+    assert np.isnan(v["actual_dims"]["draft_m"])
+    assert v["bounding_box_ok"] is False
+
+
+def test_huge_int_target_field_refused_as_documented():
+    target = SimpleNamespace(length_m=100.0, beam_m=20.0, draft_m=10**400)
+    with pytest.raises(ValueError, match="target_dims.draft_m must fit in a float"):
+        validate_scaled_mesh(_box(-5.0, 3.0), target)
+    doc = validate_scaled_mesh.__doc__
+    assert "too large for a float" in doc
+
+
+def test_docstring_states_signed_draft():
+    doc = validate_scaled_mesh.__doc__
+    assert "waterline_z - z_min" in doc
+    assert "abs(z_min" not in doc
