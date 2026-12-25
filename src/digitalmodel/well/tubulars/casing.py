@@ -179,15 +179,29 @@ def collapse_pressure(od_in: float, wt_in: float,
     _check_pipe(od_in, wt_in, min_yield_psi)
     positive("wall thickness", wt_in)
     dt = od_in / wt_in
-    yp = min_yield_psi
+    # A Python float: a NumPy int32 yield (the default int on Windows with
+    # NumPy 1.x) would wrap in yp ** 2 and yp ** 3 (PR #6075 review, round 5).
+    yp = float(min_yield_psi)
     a, b, c, f, g = _collapse_constants(yp)
 
-    # Regime boundaries on D/t.
+    # Regime boundaries on D/t.  Real grades (40 ksi and up) give ordered
+    # limits; a derated Ypa (tension or internal pressure) can go far lower.
     bc = b + c / yp
-    dt_yp = (((a - 2.0) ** 2 + 8.0 * bc) ** 0.5 + (a - 2.0)) / (2.0 * bc)
-    dt_pt = yp * (a - f) / (c + yp * (b - g))
+    dt_yp = ((((a - 2.0) ** 2 + 8.0 * bc) ** 0.5 + (a - 2.0)) / (2.0 * bc)
+             if bc > 0.0 else math.nan)
+    pt_den = c + yp * (b - g)
+    dt_pt = yp * (a - f) / pt_den if pt_den > 0.0 else math.nan
     ba = b / a
     dt_te = (2.0 + ba) / (3.0 * ba)
+    if not 0.0 < dt_yp < dt_pt < dt_te:
+        # Below a yield of about 17,302 psi the four regimes overlap: the
+        # yield/plastic limit has no root (B + C/Yp <= 0 below about 7,651 psi)
+        # or the limits are out of order.  No regime choice is justified
+        # there, so refuse at every D/t (PR #6075 review, round 4).
+        raise ValueError(
+            f"API 5C3 collapse regime limits are undefined at yield "
+            f"{yp:.1f} psi (below about 17,302 psi); outside the supported "
+            f"range")
 
     if dt <= dt_yp:
         p = 2.0 * yp * ((dt - 1.0) / dt ** 2)

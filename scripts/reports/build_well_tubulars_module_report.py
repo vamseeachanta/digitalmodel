@@ -23,6 +23,9 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-23",
     "change": "Finding F2 is closed (#6275): IsotropicVmeEnvelope.compute now returns the burst root from axial compression to tension and the collapse root back on the same grid, so Table 5 has a burst and a collapse point at every axial force; for example point 4 changes from (-81,028.7 lbf, +16,874.0 psi) to (+729,258.7 lbf, +17,954.8 psi), and every point is now checked against hand values of the closed ellipse. The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B. Section 2 and the source list now name revision 141aa9f as the historical baseline of revisions A and B; the revision C calculation source is identified by the SHA-256 digests in section 10, because 141aa9f does not contain the revision C code. Table 5 labels zero axial force (points 2 and 7) none instead of tension. No casing rating, load profile, design factor or pass result of this example changed.",
+}, {
+    "revision": "D", "date": "2026-12-24",
+    "change": "check_collapse gained internal-pressure derating (#6015), and collapse_pressure now raises ValueError below a yield of about 17,302 psi, where the regime limits have no root or are out of order; this applies only to a derated Ypa, not to a catalogued grade. The example's collapse check is full evacuation without weight, so no calculated number or pass result of this example changed.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
@@ -65,7 +68,7 @@ INVENTORY = {
         "check_burst": "Rounded burst rating over the maximum net internal pressure on a depth grid. Evaluated.",
         "reduced_yield_under_tension": "Axial-stress-reduced yield [psi]. NOT_EVALUATED.",
         "collapse_pressure_under_tension": "Collapse at the reduced yield [psi]. NOT_EVALUATED.",
-        "check_collapse": "Rounded collapse rating over the maximum net external pressure; optional tension derating. Evaluated (uniaxial only).",
+        "check_collapse": "Rounded collapse rating over the maximum net external pressure when there is no weight and no internal-pressure derating (edition bulletin_1994, or zero internal pressure); otherwise a full-precision rating derated per depth (edition tr5c3_2015 with internal pressure, or weight). Evaluated (uniaxial only).",
         "buoyancy_factor": "1 - mud density / 65.4 [-]. Evaluated.",
         "axial_load_profile": "Buoyed hanging weight plus adders [lbf] against depth. Evaluated.",
         "ballooning_tension_delta_lbf": "2 nu dP_i A_i [lbf]. NOT_EVALUATED.",
@@ -355,7 +358,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <p>One finding remains open. F1: the triaxial check always uses the tubing-leak case, although the docstring says it uses the governing burst case; called on the governing frac case, the same function returns DF {df_text(ft['min_design_factor'])} instead of {df_text(tri['min_design_factor'])}. Finding F2 is closed in revision C: <code>IsotropicVmeEnvelope.compute</code> now returns a burst and a collapse point at every axial force (Table 5). Both are described in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package rates API casing and tubing products, builds triaxial envelopes, checks production casing and tubing against well load cases and checks sucker rods on a modified Goodman diagram. Historical baseline revision (revisions A and B): <code>{REVIEWED_REVISION}</code>; the revision C calculation source is the package source given by the SHA-256 digests in section 10, which that baseline does not produce [S]. This report evaluates the casing ratings in <code>casing.py</code> and the production-casing checks in <code>casing_design.py</code>, and probes the isotropic VME envelope (Table 5). Every other public symbol is inventoried in section 4 and marked NOT_EVALUATED.</p>
+<p>The package rates API casing and tubing products, builds triaxial envelopes, checks production casing and tubing against well load cases and checks sucker rods on a modified Goodman diagram. Historical baseline revision (revisions A and B): <code>{REVIEWED_REVISION}</code>; the revision D calculation source is the package source given by the SHA-256 digests in section 10, which that baseline does not produce [S]. This report evaluates the casing ratings in <code>casing.py</code> and the production-casing checks in <code>casing_design.py</code>, and probes the isotropic VME envelope (Table 5). Every other public symbol is inventoried in section 4 and marked NOT_EVALUATED.</p>
 <p>Related evidence is linked, not repeated: the <a href="../../../../src/digitalmodel/well/tubulars/docs/agent-pack.md">module knowledge pack</a> holds input contracts, source citations and test inventory; the <a href="../../../../src/digitalmodel/well/tubulars/docs/worked-tubular-stress-invariants.md">tubular stress invariants worked note</a> covers the envelope stress identities; the <a href="../pipe_capacity/README.md">pipe-capacity worked example</a> covers pipeline section properties and does not overlap [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every well input as a synthetic arithmetic value for this calculation only; no project well, operator practice or product selection is implied. The product (grade, OD, nominal weight) is chosen because the module and its tests already use it as their worked example; its wall and yield come from the module's own catalog [S].</p>
@@ -464,7 +467,7 @@ def build(scratch, output_dir):
     manifest = {
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
         "reviewed_source_revision_role": "historical baseline",
-        "calculation_source": "The files and digests under sources identify the source: the baseline plus later main changes, including revision C (#6275).",
+        "calculation_source": "The files and digests under sources identify the source: the baseline plus later main changes, including revision C (#6275) and revision D (#6015).",
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},

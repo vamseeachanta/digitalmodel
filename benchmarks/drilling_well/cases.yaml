@@ -775,14 +775,16 @@ cases:
     external: {new: "digitalmodel.well.tubulars.casing_design:PressureProfile", args: [[0.0, 10000.0], [0.0, 10020.0]]}
     td_ft: 10000.0
     internal: {new: "digitalmodel.well.tubulars.casing_design:PressureProfile", args: [[0.0, 10000.0], [0.0, 3000.0]]}
+    edition: bulletin_1994
   outputs: {df: min_design_factor}
   expected: {df: 0.953}
   tolerance: {abs: 0.002}
-  units: {casing_product: "-", external: psi, td_ft: ft, internal: psi, df: "-"}
+  units: {casing_product: "-", external: psi, td_ft: ft, internal: psi, edition: "-", df: "-"}
   source:
     type: published_table
     ref: "[AADE19] Example 1: SFc2 = Pc / [Po - (1 - 2t/D) Pi] = 0.953 (Formula 9 of the 1994 Bulletin, which the module cites)"
   hand_calculation: >-
+    Run with edition bulletin_1994 (the module default is tr5c3_2015).
     Po = 10020 psi, Pi = 3000 psi at 10000 ft, no axial load. Formula 9 load =
     10020 - 0.883429 x 3000 = 7369.71 psi. With the module's rounded rating
     7030 psi: DF = 7030 / 7369.71 = 0.9539; with the published 7020 psi: 0.9525.
@@ -800,8 +802,8 @@ cases:
     td_ft: 10000.0
     internal: {new: "digitalmodel.well.tubulars.casing_design:PressureProfile", args: [[0.0, 10000.0], [0.0, 3000.0]]}
   outputs: {df: min_design_factor}
-  expected: {df: 0.9886039886}
-  tolerance: {rel: 0.002}
+  expected: {df: 0.987968888}
+  tolerance: {rel: 1.0e-6}
   units: {casing_product: "-", external: psi, td_ft: ft, internal: psi, df: "-"}
   source:
     type: hand_calculation
@@ -809,13 +811,14 @@ cases:
   hand_calculation: >-
     Load Po - Pi = 7020 psi. Equivalent yield with (Sa + Pi)/Yp = (0 + 3000)/80000
     = 0.0375: Ypa = (sqrt(1 - 0.75 x 0.0375^2) - 0.01875) x 80000 = 78457.80 psi.
-    Collapse at Ypa (factors re-evaluated, D/t = 17.157, plastic) = 6935.54 psi,
-    rounded 6940 psi. DF = 6940 / 7020 = 0.98860. Either edition gives a DF
+    Collapse at Ypa (factors re-evaluated, D/t = 17.157, plastic) = 6935.541594 psi,
+    kept at full precision (a derated rating is not rounded).
+    DF = 6935.541594 / 7020 = 0.987969. Either edition gives a DF
     below 1 for this load; Po - Pi against the unreduced rating gives 1.001.
     Source scope: this is the zero-axial-load variant, supported by [AADE19]
     Eqs. 4 and 11 and US 11,982,158 B2 Eq. 9. [AADE19] Example 2 itself uses
     an axial stress of -3000 psi, so Pi + Sa = 0, there is no reduction and
-    the paper's DF is 1.00; the 0.98860 is not the paper's Example 2 value.
+    the paper's DF is 1.00; the 0.987969 is not the paper's Example 2 value.
 
 - id: design-collapse-cementing-aade-ex3
   function: digitalmodel.well.tubulars.casing_design:check_collapse
