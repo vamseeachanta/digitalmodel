@@ -62,6 +62,19 @@ def _spudcan_punch_through(result):
             result["preload_equilibrium_depth_m"], result["punch_through_flag"]]
 
 
+def _line_pressure_drop(result):
+    return [result["velocity_m_s"], result["friction_factor"], result["head_loss_m"],
+            result["pressure_drop_kpa"]]
+
+
+def _static_embedment(result):
+    return [result.penetration_m, result.z_over_d]
+
+
+def _touchdown_embedment(result):
+    return [result.penetration_m, result.lay_factor, result.static_penetration_m]
+
+
 # Conversion of the table's plain inputs to the call's types, keyed by name.
 PREPARE = {
     "dirlik_damage": _dirlik_inputs,
@@ -73,6 +86,9 @@ REDUCE = {
     "dirlik_damage": _dirlik_damage,
     "touchdown_state": _touchdown_state,
     "spudcan_punch_through": _spudcan_punch_through,
+    "line_pressure_drop": _line_pressure_drop,
+    "static_embedment": _static_embedment,
+    "touchdown_embedment": _touchdown_embedment,
 }
 
 

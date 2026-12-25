@@ -35,18 +35,15 @@ viscosity applicability, flashing behaviour or cavitation damage.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
+from digitalmodel.common.validate import in_range, non_negative, positive
 
-def _nonnegative(*values: float) -> None:
-    if any(not math.isfinite(value) or value < 0 for value in values):
-        raise ValueError("values must be finite and nonnegative")
-
-
-def _positive(*values: float) -> None:
-    _nonnegative(*values)
-    if any(value == 0 for value in values):
-        raise ValueError("values must be positive")
+# Every numeric input of this module is a real scalar (Python or NumPy integer
+# or float). Booleans, None, complex, text, dates and masked values raise
+# TypeError through digitalmodel.common.validate; NaN and infinities raise
+# ValueError. Each function's docstring states its numeric bounds.
 
 
 def liquid_critical_drop(
@@ -67,43 +64,56 @@ def liquid_critical_drop(
     FLP/Fp instead of FL and remain outside this helper. Invalid inputs or a
     differential that underflows to zero raise ValueError.
     """
-    _positive(upstream_psi, recovery_factor, critical_pressure_ratio)
-    _nonnegative(vapor_pressure_psi)
-    if vapor_pressure_psi >= upstream_psi:
-        raise ValueError("vapor pressure must be below upstream pressure")
+    upstream_psi = positive("upstream_psi", upstream_psi)
+    vapor_pressure_psi = non_negative("vapor_pressure_psi", vapor_pressure_psi)
     # Unity is the normalized ratio boundary for this helper's input domain,
     # not a qualified valve limit (Fisher 2013, Table 3-1, pp. 3-4–3-5).
-    if recovery_factor > 1 or critical_pressure_ratio > 1:
-        raise ValueError("recovery and critical pressure factors must be <= 1")
+    recovery_factor = in_range("recovery_factor", recovery_factor, 0, 1, low_inclusive=False)
+    critical_pressure_ratio = in_range(
+        "critical_pressure_ratio", critical_pressure_ratio, 0, 1, low_inclusive=False)
+    if vapor_pressure_psi >= upstream_psi:
+        raise ValueError("vapor pressure must be below upstream pressure")
     # Square and pressure correction: Fisher (2013), ch. 3 p. 3-5,
     # “Determining Allowable Sizing Pressure Drop”, no-attached-fittings case.
     corrected_pressure = upstream_psi - critical_pressure_ratio * vapor_pressure_psi
     # Evaluate FL * (FL * pressure) to retain representable final values when
     # FL squared alone underflows; algebraically identical to the cited square.
     critical_drop = recovery_factor * (recovery_factor * corrected_pressure)
-    _positive(critical_drop)
-    return critical_drop
+    return positive("critical_drop", critical_drop)
 
 
 def trim_cv(full_open_cv: float, opening: float, characteristic: str,
             rangeability: float | None = None) -> float:
-    """Return ideal inherent Cv at fractional travel, with tight shutoff."""
-    _positive(full_open_cv)
-    _nonnegative(opening)
-    if opening > 1 or characteristic not in ("linear", "equal-percentage"):
+    """Return ideal inherent Cv at fractional travel, with tight shutoff.
+
+    Domain: full_open_cv > 0, 0 <= opening <= 1, characteristic "linear" or
+    "equal-percentage"; equal-percentage needs a finite rangeability > 1.
+    A supplied rangeability is checked for linear trim too, though unused.
+    """
+    full_open_cv = positive("full_open_cv", full_open_cv)
+    opening = in_range("opening", opening, 0, 1)
+    if not isinstance(characteristic, str):
+        raise TypeError("characteristic must be text")
+    if characteristic not in ("linear", "equal-percentage"):
         raise ValueError("opening or characteristic is invalid")
+    if rangeability is not None:
+        rangeability = positive("rangeability", rangeability)
     if characteristic == "linear":
         return full_open_cv * opening
-    if rangeability is None or not math.isfinite(rangeability) or rangeability <= 1:
+    if rangeability is None or rangeability <= 1:
         raise ValueError("equal-percentage trim requires rangeability > 1")
     coefficient: float = full_open_cv * rangeability**(opening - 1) if opening else 0.0
     return coefficient
 
 
 def valve_pressure_drop(flow_gpm: float, cv: float, specific_gravity: float) -> float:
-    """Return the liquid loss in psi from effective Cv and US gpm."""
-    _nonnegative(flow_gpm, cv)
-    _positive(specific_gravity)
+    """Return the liquid loss in psi from effective Cv and US gpm.
+
+    Domain: flow_gpm >= 0, cv >= 0 (zero is a closed valve), specific_gravity > 0.
+    """
+    flow_gpm = non_negative("flow_gpm", flow_gpm)
+    cv = non_negative("cv", cv)
+    specific_gravity = positive("specific_gravity", specific_gravity)
     if cv == 0:
         if flow_gpm:
             raise ValueError("a closed valve cannot pass nonzero flow")
@@ -113,9 +123,14 @@ def valve_pressure_drop(flow_gpm: float, cv: float, specific_gravity: float) -> 
 
 def series_pressure_drop(flow_gpm: float, valve_cvs: tuple[float, ...],
                          specific_gravity: float) -> float:
-    """Sum gate or ball valve losses in a series path at the same liquid rate."""
-    _nonnegative(flow_gpm)
-    _positive(specific_gravity)
+    """Sum gate or ball valve losses in a series path at the same liquid rate.
+
+    Domain: as ``valve_pressure_drop``; valve_cvs is a sequence of Cv values.
+    """
+    flow_gpm = non_negative("flow_gpm", flow_gpm)
+    specific_gravity = positive("specific_gravity", specific_gravity)
+    if isinstance(valve_cvs, (str, bytes)) or not isinstance(valve_cvs, Sequence):
+        raise TypeError("valve_cvs must be a sequence of Cv values")
     return sum(valve_pressure_drop(flow_gpm, cv, specific_gravity) for cv in valve_cvs)
 
 
@@ -135,8 +150,11 @@ def liquid_choke_flow(upstream_psi: float, downstream_psi: float, cv: float,
     Pressures are absolute and must be nonnegative; the downstream pressure
     cannot exceed the upstream pressure. Reverse flow is outside this model.
     """
-    _nonnegative(upstream_psi, downstream_psi, cv)
-    _positive(specific_gravity, critical_drop_psi)
+    upstream_psi = non_negative("upstream_psi", upstream_psi)
+    downstream_psi = non_negative("downstream_psi", downstream_psi)
+    cv = non_negative("cv", cv)
+    specific_gravity = positive("specific_gravity", specific_gravity)
+    critical_drop_psi = positive("critical_drop_psi", critical_drop_psi)
     drop = upstream_psi - downstream_psi
     if drop < 0:
         raise ValueError("reverse pressure gradient is outside this model")

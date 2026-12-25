@@ -8,7 +8,10 @@ sources:
     locator: >-
       matlock_1970 sections Ultimate resistance, Strain normalization,
       Transition zone, p-y formulation; api_sand sections Ultimate resistance,
-      Factor A, p-y formulation
+      Factor A, p-y formulation; package openpile 1.0.3 (PyPI wheel),
+      openpile/utils/py_curves.py api_sand: input sig is the vertical
+      effective stress, Pmax = min(C3 sig D, C1 sig X + C2 sig D) (read
+      2026-12-25 for layered profiles)
     url: https://openpile.readthedocs.io/en/latest/API.html
     retrieved: "2026-11-18"
     licence: public documentation; equations cited as fact
@@ -49,15 +52,75 @@ sources:
     retrieved: not retrieved in this run (DOI recorded only)
     licence: copyright; cited as fact
     evidence: none in this repository
+  reese-1997:
+    publisher: American Society of Civil Engineers
+    title: Reese, L.C., Analysis of Laterally Loaded Piles in Weak Rock
+    edition: Journal of Geotechnical and Geoenvironmental Engineering 123(11), 1997
+    locator: paper not read in this run; equations cited through openpile-weakrock
+    url: https://doi.org/10.1061/(ASCE)1090-0241(1997)123:11(1010)
+    retrieved: not retrieved in this run (DOI recorded only)
+    licence: copyright; cited as fact
+    evidence: tests/geotechnical/test_weak_rock_py_7317.py
+  openpile-weakrock:
+    publisher: OpenPile project (open source, GPL-3.0 code; documentation public)
+    title: OpenPile API documentation, openpile.utils.py_curves.reese_weakrock
+    edition: package openpile 1.0.3 (PyPI wheel)
+    locator: >-
+      openpile/utils/py_curves.py reese_weakrock, docstring sections Ultimate
+      resistance of rock, Initial portion of p-y curve, Remaining non-linear
+      response; reference values from one run of the function with
+      output_length=20 (25 Dec 2026)
+    url: https://openpile.readthedocs.io/en/latest/API.html
+    retrieved: "2026-12-25"
+    licence: public documentation; equations cited as fact, no code copied
+    evidence: tests/geotechnical/test_weak_rock_py_7317.py
+  bhattacharya-2006:
+    publisher: Offshore Technology Conference
+    title: Bhattacharya, S., Carrington, T.M. and Aldridge, T.R., Design of FPSO Piles against Storm Loading, OTC 17861
+    edition: "2006"
+    locator: paper not read in this run; equations cited through openpile-modified-matlock
+    url: not recorded in this run
+    retrieved: not retrieved in this run
+    licence: copyright; cited as fact
+    evidence: tests/geotechnical/test_stiff_clay_py_7317.py
+  openpile-modified-matlock:
+    publisher: OpenPile project (open source, GPL-3.0 code; documentation public)
+    title: OpenPile API documentation, openpile.utils.py_curves.modified_Matlock
+    edition: package openpile 1.0.3 (PyPI wheel)
+    locator: >-
+      openpile/utils/py_curves.py modified_Matlock, docstring section
+      Differences with standard Matlock (1970) formula and the cyclic branch;
+      reference [BaCA06] in openpile/soilmodels.py; reference values from one
+      run of the function with output_length=8 (25 Dec 2026)
+    url: https://openpile.readthedocs.io/en/latest/API.html
+    retrieved: "2026-12-25"
+    licence: public documentation; equations cited as fact, no code copied
+    evidence: tests/geotechnical/test_stiff_clay_py_7317.py
+  openpile-api-clay:
+    publisher: OpenPile project (open source, GPL-3.0 code; documentation public)
+    title: OpenPile API documentation, openpile.utils.py_curves.api_clay
+    edition: package openpile 1.0.3 (PyPI wheel)
+    locator: >-
+      openpile/utils/py_curves.py api_clay, docstring Notes: static and cyclic
+      piece-wise points (p/Pmax against y/y50), transition depth X_R; cites
+      API RP 2GEO (2014) and DNV-RP-C212; reference values from one run of
+      the function with ymax = 20 y50 and output_length=8 (25 Dec 2026)
+    url: https://openpile.readthedocs.io/en/latest/API.html
+    retrieved: "2026-12-25"
+    licence: public documentation; point values cited as fact, no code copied
+    evidence: tests/geotechnical/test_api_clay_table_py_7317.py
   byrne-2020-pisa:
     publisher: ICE Publishing (Géotechnique)
     title: PISA design model papers for monopiles in clay and sand (Byrne et al.; Burd et al.)
     edition: Géotechnique 70(11), 2020
-    locator: not read in this run
+    locator: >-
+      papers not read in this run (doi.org and the publisher are refused from
+      the cloud network); the calibrations of all four springs are cited
+      through openpile-pisa
     url: not recorded in this run
     retrieved: not retrieved
     licence: not checked in this run
-    evidence: none in this repository
+    evidence: tests/geotechnical/test_pisa_py_7317.py
   matlock-reese-1960:
     publisher: American Society of Civil Engineers
     title: Matlock, H. and Reese, L.C., Generalized Solutions for Laterally Loaded Piles, Journal of the Soil Mechanics and Foundations Division 86(SM5)
@@ -67,3 +130,22 @@ sources:
     retrieved: not retrieved in this run
     licence: copyright; cited as fact
     evidence: tests/geotechnical/test_lateral_pile_sand_7317.py (coefficient recomputed by collocation, 2.4292)
+  openpile-pisa:
+    publisher: OpenPile project (open source, GPL-3.0 code)
+    title: OpenPile 1.0.3, openpile.utils py_curves, mt_curves, Hb_curves, Mb_curves and openpile.core.misc
+    edition: package openpile 1.0.3 (PyPI wheel)
+    locator: >-
+      openpile/utils/py_curves.py, mt_curves.py, Hb_curves.py and Mb_curves.py,
+      functions cowden_clay (Cowden clay parameters, cites Byrne et al. 2020)
+      and dunkirk_sand (Generalised Dunkirk Sand Model parameters, cites Burd
+      et al. 2020) and bothkennar_clay (Bothkennar clay parameters, cites
+      Burd et al. 2020); openpile/core/misc.py conic (quadratic coefficients of the
+      normalised conic)
+    url: https://pypi.org/project/openpile/1.0.3/
+    retrieved: "2026-12-25"
+    licence: GPL-3.0 code; numbers and equations cited as fact, no code copied
+    evidence: >-
+      tests/geotechnical/test_pisa_py_7317.py,
+      tests/geotechnical/test_pisa_moment_base_7317.py and
+      tests/geotechnical/test_pisa_bothkennar_7317.py (reference values from
+      OpenPile 1.0.3 runs)

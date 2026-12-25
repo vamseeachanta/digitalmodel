@@ -8,6 +8,15 @@ maturity: beta
 # digitalmodel
 
 ## Objective
+
+Solver-neutral offshore methods, analysis-input databases and lookup tables, each with golden cases and the spread between codes, ready to become a Deckhand tool.
+
+- Serves: More useful MCP tools; Every tool proven right
+- Measure: Closed slices that ended in a live tool; functions with pinned cases.
+- Ecosystem objective: watch real-world work, help with the Deckhand MCP, reach people, do the work, offer paid support, and improve every cycle.
+- Seamless rule: each repository states what it hands to the next layer and one measure. Work that moves neither this repository's measure nor an ecosystem objective's measure waits.
+
+## Mission
 The [mission](.claude/product/mission.md) comes first. Deliver finished engineering work that engineers use, trust and pay for.
 digitalmodel supplies offshore, subsea and marine calculations in Python for project reports and articles. The public MCP tools on aceengineer.com use them for senior-engineer opinion and deliverables.
 Calculate and write in one pass. Show how the result changes with the project, the code, the regulator and the engineering inputs.

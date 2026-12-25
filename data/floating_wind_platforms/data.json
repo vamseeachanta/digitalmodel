@@ -58,6 +58,75 @@
         "pretension_n": null
       },
       "gaps": "System mass (the basis aggregates components), chain nominal diameter, minimum breaking load and pretension are not given in the cited tables; not established."
+    },
+    {
+      "id": "nrel5-oc3-hywind",
+      "status": "cited",
+      "citation_id": "openfast-rtest-oc3-hywind",
+      "platform_type": "spar",
+      "turbine": "NREL 5 MW reference turbine",
+      "basis_file": "docs/domains/orcaflex/wind/fowt-oc3-hywind/basis.yml",
+      "builder": null,
+      "water_depth_m": 320.0,
+      "system_mass_kg": 8065654.49,
+      "displacement_m3": 8029.21,
+      "mooring": {
+        "line_count": 3,
+        "line_type": "single homogeneous line per MAP input (volume-equivalent, delta connection not modelled)",
+        "nominal_diameter_m": null,
+        "mass_per_length_kg_m": 77.7066,
+        "axial_stiffness_n": 384243000.0,
+        "minimum_breaking_load_n": null,
+        "unstretched_length_m": 902.2,
+        "pretension_n": null
+      },
+      "gaps": "Chain nominal diameter, minimum breaking load and pretension are not given in the cited model files; values from the definition report (Jonkman 2010, NREL/TP-500-47535) and an OrcaFlex builder are not established. The system mass 8,065,654.49 kg is the sum of the ElastoDyn masses (platform 7,466,330 kg, tower 249,718.00 kg, hub, nacelle and three blades) in the basis file; mooring line mass is excluded."
+    },
+    {
+      "id": "nrel5-iti-barge",
+      "status": "cited",
+      "citation_id": "openfast-rtest-iti-barge",
+      "platform_type": "barge",
+      "turbine": "NREL 5 MW reference turbine",
+      "basis_file": "docs/domains/orcaflex/wind/fowt-iti-barge/basis.yml",
+      "builder": null,
+      "water_depth_m": 150.0,
+      "system_mass_kg": 6149066.72,
+      "displacement_m3": 6000.0,
+      "mooring": {
+        "line_count": 8,
+        "line_type": "single homogeneous line per MAP input (volume-equivalent), eight lines",
+        "nominal_diameter_m": null,
+        "mass_per_length_kg_m": 130.403,
+        "axial_stiffness_n": 589000000.0,
+        "minimum_breaking_load_n": null,
+        "unstretched_length_m": 473.312,
+        "pretension_n": null
+      },
+      "gaps": "Nominal line diameter, minimum breaking load and pretension are not given in the cited model files; values from the definition report and an OrcaFlex builder are not established. The system mass 6,149,066.72 kg is the sum of the ElastoDyn masses (platform 5,452,000 kg, tower 347,460.23 kg, hub, nacelle and three blades) in the basis file; mooring line mass is excluded."
+    },
+    {
+      "id": "nrel5-mit-nrel-tlp",
+      "status": "cited",
+      "citation_id": "openfast-rtest-mit-nrel-tlp",
+      "platform_type": "tlp",
+      "turbine": "NREL 5 MW reference turbine",
+      "basis_file": "docs/domains/orcaflex/wind/fowt-mit-nrel-tlp/basis.yml",
+      "builder": null,
+      "water_depth_m": 200.0,
+      "system_mass_kg": 9297476.72,
+      "displacement_m3": 12179.6,
+      "mooring": {
+        "line_count": 8,
+        "line_type": "single homogeneous tendon per MAP input (volume-equivalent), eight tendons",
+        "nominal_diameter_m": null,
+        "mass_per_length_kg_m": 116.027,
+        "axial_stiffness_n": 1500000000.0,
+        "minimum_breaking_load_n": null,
+        "unstretched_length_m": 151.73,
+        "pretension_n": null
+      },
+      "gaps": "Nominal line diameter, minimum breaking load and pretension are not given in the cited model files; values from the definition report and an OrcaFlex builder are not established. The system mass 9,297,476.72 kg is the sum of the ElastoDyn masses (platform 8,600,410 kg, tower 347,460.23 kg, hub, nacelle and three blades) in the basis file; mooring line mass is excluded."
     }
   ]
 }

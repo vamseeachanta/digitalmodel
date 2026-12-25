@@ -8,5 +8,55 @@
     "change": "Adds heave_response and motion_clearance: hand-calculated waterplane stiffness, heave period with risers, wave heave, stroke budget and stop margin, buoyancy stretch, riser travel at the tensioner on both neutral bases and a deck-clearance sweep over downward heave. deck_clearance_with_heave raised OverflowError, not ValueError, for an integer deck elevation or heave too large for a float; it now refuses it with ValueError like every other invalid input.",
     "date": "2026-12-25",
     "revision": "B"
+  },
+  {
+    "change": "Adds section: hand-calculated area, second and polar moments, shear modulus and the EA, EI and GJ stiffnesses of a tubular section, and the imperial input layer. Finite diameters or moduli whose powers or products exceed the float range raised OverflowError or returned an infinite stiffness; section now refuses them with ValueError.",
+    "date": "2026-12-25",
+    "revision": "C"
+  },
+  {
+    "change": "Adds riser_properties: joint section properties, totals and mass per metre, the equivalent buoyancy diameter, the static tension balance (with net uplift), the soil pressure normalization and the imperial joint layer, each worked by hand. Finite inputs whose products or quotients exceed the float range returned inf from four functions; they now refuse them with ValueError (F9).",
+    "date": "2026-12-25",
+    "revision": "D"
+  },
+  {
+    "change": "Adds tool_passage: radial clearance, minimum riser ID and connector spacing, each worked by hand, and a clearance sweep over tool OD. minimum_riser_id_required and spacing_requirement_m returned inf when finite inputs summed past the float range; they now refuse it with ValueError, and all three functions return Python floats (F10). An oversize tool still returns a negative clearance with no refusal (F11, open).",
+    "date": "2026-12-25",
+    "revision": "E"
+  },
+  {
+    "change": "Adds landing_string and oilfield_weight_buildup: the effective and wall tension ledger, hook load and axial-force stretch of a landing string in hydrostatic fluid, the Lame bore stress, and the oilfield tally of steel weight, mud, closed-end buoyancy, buoyancy modules, top tension and pressure heads, each worked by hand. The oilfield conversion, tension and pressure helpers returned NaN, inf or a negative density for non-finite or negative inputs; they now refuse them with ValueError (F14). F13 (#7553) is recorded as fixed.",
+    "date": "2026-12-25",
+    "revision": "F"
+  },
+  {
+    "change": "Adds drift_off: the environmental force, constant-acceleration time to the watch circle, lead-time margin and point of disconnect of the generic drillship, worked by hand. Fix F15: a negative lead-time margin was reported with status drift_off, because the status tested the time to limit less the EDS duration and ignored t_now_s; the status now follows the reported margin. F16 (a sweep that never reaches a limit reports its end as the watch circle) stays open.",
+    "date": "2026-12-25",
+    "revision": "G"
+  },
+  {
+    "change": "Fix F16: when every offset of the 0 to 20 % sweep was allowable, watch_circle_limit returned the sweep end as the watch circle and named the check that governs there, although no limit was reached. It now returns no governing limit, and drift_off_screen records watch_circle_basis as sweep_end (a lower bound on the watch circle) instead of limit. The generic drillship case reaches a limit inside the sweep, so its numbers are unchanged.",
+    "date": "2026-12-25",
+    "revision": "H"
+  },
+  {
+    "change": "Adds damping: Rayleigh coefficients for a 1 % target at 0.05 Hz and 0.5 Hz and the modal damping they give, worked by hand; the target is returned at both frequencies and the minimum lies at their geometric mean. Fix F17: structural_damping_ratio raised KeyError for a material or joint type the table does not hold; it now raises ValueError naming the choices. Fix F18: the docstrings gave alpha and beta as dimensionless; they are now [1/s] and [s]. F19 (the tabulated damping ratios cite documents that are not public and are not re-read here) stays open.",
+    "date": "2026-12-25",
+    "revision": "I"
+  },
+  {
+    "change": "Adds response_correction: a residual fit on eight synthetic pairs that lie on a line returns that line, and the corrected, decision and utilisation values of an upward and a downward correction, a seven-pair fit and an out-of-domain angle are worked by hand; the decision angle is never below the physics angle. Fix F20: flexjoint_utilisation took a signed decision angle as given, so -1 deg gave a utilisation of -0.25; it now uses the magnitude, as the envelope's max(abs(...)) does. Fix F21: a fj_max_limit_deg override of 0 raised ZeroDivisionError and a negative, NaN or infinite one was dropped from the max() without a note; it now raises ValueError.",
+    "date": "2026-12-25",
+    "revision": "J"
+  },
+  {
+    "change": "Adds conductor_response: the Hetenyi beam-on-elastic-foundation moment of a synthetic conductor (H 100 kN, h_stack 5 m, k 0.4 MN/m2, EI 1 GN.m2, beta 0.1 1/m) is worked by hand; the analytic peak is 703.227 kN.m at 4.636 m and the 201-node grid maximum reads 0.027 % below it. Fix F22: an extreme k / EI ratio or H * h_stack product gave NaN or inf moments or ZeroDivisionError; it now raises ValueError. Fix F23: the docstring said omitting the stand-off moment understates the peak about 10 times; the factor depends on beta h_stack and is 2.18 here.",
+    "date": "2026-12-25",
+    "revision": "K"
+  },
+  {
+    "change": "Adds conductor_capacity: a synthetic jetted 0.9144 m conductor, 60 m into clay with Su 2 kPa at the mudline rising 1.5 kPa/m, is worked by hand: effective overburden, depth-averaged Su (47 kPa), alpha-method skin friction, the SPE 77357 jetted capacity at 1 and 10 days from a 1,000 kN weight on bit, and the Matlock shallow and deep pressures. F24 (a huge integer input or an out-of-range result raised OverflowError or gave inf) and the boolean half of F25 (a section length of True was read as 1 m) were fixed by #7712. Fix F25, second half: a -inf section length now raises ValueError. Fix F26: a negative width or diameter gave negative shaft or torsional resistance; it now raises ValueError. F27 (below 0.01 day the set-up term is negative, so the capacity falls below the weight on bit) stays open.",
+    "date": "2026-12-25",
+    "revision": "L"
   }
 ]
