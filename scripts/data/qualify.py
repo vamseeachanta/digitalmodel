@@ -12,12 +12,18 @@ candidate receives exactly one disposition:
 - REVIEW_REQUIRED: no consumer was found; a person decides. This does not
   authorize removal by itself.
 
-A consumer is any non-candidate file whose bytes contain the candidate's file name.
-Extensionless or parameterized model arguments, compressed GIS datasources and
-generated-output data flow are not resolved here (later slices of #2554).
+A consumer is any non-candidate file whose bytes contain the candidate's file name
+(evidence consumer:<file>), or its name without the last extension as a whole token,
+the way a solver is given a model argument such as ``run vessel`` for vessel.owd
+(evidence argument:<file>). A whole token is not preceded or followed by a letter,
+digit, "_" or "-", and is not followed by "." and a letter or digit (another file).
+Matching is case-sensitive. Parameterized model names, directory consumers,
+compressed GIS datasources and generated-output data flow are not resolved here
+(later slices of #2554).
 """
 import argparse
 import os
+import re
 from pathlib import Path, PurePosixPath
 import stat
 import sys
@@ -39,6 +45,15 @@ def candidate_path(value):
     if path.is_absolute() or ".." in path.parts or str(path) != value:
         raise ValueError(f"candidate path must be relative and normalized: {value!r}")
     return value
+
+
+def argument_pattern(rel):
+    """Return a bytes pattern for the extensionless name of rel, or None without a suffix."""
+    path = PurePosixPath(rel)
+    if not path.suffix:
+        return None
+    stem = re.escape(path.stem.encode())
+    return re.compile(rb"(?<![A-Za-z0-9_-])" + stem + rb"(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9])")
 
 
 def classify(root, rel):
@@ -69,7 +84,8 @@ def qualify(root, candidates):
     root = Path(root)
     rels = [candidate_path(value) for value in candidates]
     wanted = {rel: PurePosixPath(rel).name.encode() for rel in rels}
-    consumers, unreadable = {}, []
+    arguments = {rel: argument_pattern(rel) for rel in rels}
+    consumers, callers, unreadable = {}, {}, []
     for other in repository_files(root):
         if other in wanted:
             continue
@@ -81,6 +97,9 @@ def qualify(root, candidates):
         for rel, name in wanted.items():
             if rel not in consumers and name in content:
                 consumers[rel] = other
+            pattern = arguments[rel]
+            if rel not in callers and pattern is not None and pattern.search(content):
+                callers[rel] = other
     rows = []
     for rel in rels:
         if not (root / rel).is_file():
@@ -91,6 +110,8 @@ def qualify(root, candidates):
                 row = (kind, "RETAIN_REQUIRED", f"kind:{kind}")
             elif rel in consumers:
                 row = (kind, "RETAIN_REQUIRED", f"consumer:{consumers[rel]}")
+            elif rel in callers:
+                row = (kind, "RETAIN_REQUIRED", f"argument:{callers[rel]}")
             elif unreadable:
                 row = (kind, "RETAIN_UNRESOLVED", f"unreadable:{unreadable[0]}")
             else:
