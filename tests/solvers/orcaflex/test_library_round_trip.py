@@ -98,13 +98,17 @@ def test_rows_carry_no_model_values(runner, tmp_path):
         runner.round_trip(tmp_path, write(tmp_path, "jumper/v.yml", text)))
 
 
-@pytest.mark.parametrize("model", [
-    "mooring/buoy/C05 Single Point Mooring/C05 Single Point Mooring.yml",
-    "mooring/buoy/modular/C05 Single Point Mooring/C05 Single Point Mooring/master.yml",
+@pytest.mark.parametrize("model, failure, pairs", [
+    ("mooring/buoy/mooring_with_buoys/10line-T25-3000sec.yml", None, []),
+    ("mooring/buoy/modular/C06 CALM Buoy/C06 CALM Buoy/master.yml", None, []),
+    ("mooring/buoy/C05 Single Point Mooring/C05 Single Point Mooring.yml", "reference-order",
+     [["Lines", "3DBuoys"]]),
+    ("mooring/buoy/modular/C05 Single Point Mooring/C05 Single Point Mooring/master.yml",
+     "reference-order", [["Lines", "3DBuoys"]]),
 ])
-def test_published_corpus_models_pass(runner, model):
+def test_published_corpus_models(runner, model, failure, pairs):
     row = runner.round_trip(ROOT, f"{LIB}/{model}")
-    assert (row["outcome"], row["diffs"]) == ("pass", [])
+    assert (row["failure_class"], row["reference_order"], row["diffs"]) == (failure, pairs, [])
 
 
 @pytest.mark.parametrize("bad", [True, np.bool_(False), None, math.nan, np.int32(1), 1 + 2j,
@@ -185,3 +189,43 @@ def test_main_refuses_empty_root_and_prints_repeated_path_once(runner, tmp_path,
     assert runner.enumerate_files(tmp_path) == [(path, "single-candidate")]
     assert runner.main(["--root", str(tmp_path), "--only", path, "--only", path]) == 0
     assert len(capsys.readouterr().out.splitlines()) == 1
+
+
+def test_line_connected_to_a_buoy_defined_later_fails(runner, tmp_path):
+    # The converter numbers Lines (07) before buoys (08); Orcina requires buoys
+    # before the lines that connect to them.
+    text = ("General:\n  StageDuration: [10]\n6DBuoys:\n  - Name: B1\n    Mass: 1\n"
+            "Lines:\n  - Name: L1\n    Connection: [B1, Fixed]\n")
+    row = runner.round_trip(tmp_path, write(tmp_path, "jumper/b.yml", text))
+    assert (row["outcome"], row["failure_class"], row["reference_order"], row["diffs"]) == (
+        "fail", "reference-order", [["Lines", "6DBuoys"]], [])
+
+
+@pytest.mark.parametrize("after, failure, pairs", [
+    ({"6DBuoys": [{"Name": "B1"}], "Lines": [{"Name": "L1", "Connection": ["B1"]}]}, None, []),
+    ({"Lines": [{"Name": "L1", "Connection": ["B1"]}], "6DBuoys": [{"Name": "B1"}]},
+     "reference-order", [["Lines", "6DBuoys"]]),
+    ({"Groups": {"Structure": {"W1": "Model"}}, "Winches": [{"Name": "W1"}]},
+     "reference-order", [["Groups", "Winches"]]),
+    ({"Winches": [{"Name": "W1"}], "Groups": {"Structure": {"W1": "Model"}}}, None, []),
+])
+def test_compare_checks_reference_order(runner, after, failure, pairs):
+    before = dict(sorted(after.items(), key=lambda kv: kv[0] not in ("6DBuoys", "Winches")))
+    row = runner._compare(before, after)
+    assert (row["failure_class"], row["reference_order"]) == (failure, pairs)
+
+
+def test_forward_reference_already_in_source_is_kept(runner):
+    model = {"Lines": [{"Name": "L1", "Connection": ["B1"]}], "6DBuoys": [{"Name": "B1"}]}
+    row = runner._compare(model, dict(model))
+    assert (row["outcome"], row["reference_order"]) == ("pass", [])
+
+
+@pytest.mark.parametrize("value", [math.nan, None, True, np.int32(3), 1 + 2j,
+                                   datetime(2026, 1, 1), np.timedelta64(1, "s")])
+def test_non_text_names_are_not_references(runner, value):
+    # Only text names an object; numbers, NaN, None and the rest never match.
+    after = {"Lines": [{"Name": "L1", "Connection": [value]}], "6DBuoys": [{"Name": value}]}
+    before = {"6DBuoys": after["6DBuoys"], "Lines": after["Lines"]}
+    assert runner._forward_references(after) == set()
+    assert runner._compare(before, after)["reference_order"] == []

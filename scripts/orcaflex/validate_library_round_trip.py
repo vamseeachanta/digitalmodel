@@ -6,7 +6,8 @@ s1 is compared with s2, so a loss in the first merge is not detected. The
 existing converters and ``is_semantically_equivalent`` do the work; YAML level
 only. A dependency key (BaseFile, IncludeFile, RestartingFrom) that changes
 top-level position fails as dependency-moved, because OrcaFlex loads a file in
-order. Rows carry no model values. Runs print JSON lines and exit 0 whatever
+order. A top-level section that names an object defined only in a later
+section, where the source did not, fails as reference-order. Rows carry no model values. Runs print JSON lines and exit 0 whatever
 the outcomes; a root with no library file, or an unknown --only path, exits 2.
 
 Usage: PYTHONPATH=src python scripts/orcaflex/validate_library_round_trip.py
@@ -95,14 +96,54 @@ def _split_and_merge(single: Path, work: Path, tag: str) -> tuple[object, int]:
     return orcaflex_load(merged)[0], warnings
 
 
+def _names(node: object) -> set[str]:
+    """Every text key and text value anywhere under ``node``."""
+    if isinstance(node, dict):
+        return {k for k in node if isinstance(k, str)} | {
+            n for v in node.values() for n in _names(v)}
+    if isinstance(node, list):
+        return {n for v in node for n in _names(v)}
+    return {node} if isinstance(node, str) else set()
+
+
+def _defined(node: object) -> set[str]:
+    """Object names defined under ``node``: each text ``Name`` value."""
+    if isinstance(node, dict):
+        own = {node["Name"]} if isinstance(node.get("Name"), str) else set()
+        return own | {n for v in node.values() for n in _defined(v)}
+    if isinstance(node, list):
+        return {n for v in node for n in _defined(v)}
+    return set()
+
+
+def _forward_references(document: dict) -> set[tuple[str, str, str]]:
+    """(section, later section, name) where a top-level section names an object
+    that is defined only in a later top-level section.
+
+    Orcina: "the referenced object appears before any references to it".
+    """
+    keys = [key for key in document if isinstance(key, str)]
+    defined = [_defined(document[key]) for key in keys]
+    found = set()
+    for i, key in enumerate(keys):
+        earlier = set().union(*defined[: i + 1])
+        for name in _names(document[key]) - earlier:
+            later = next((keys[j] for j in range(i + 1, len(keys)) if name in defined[j]), None)
+            if later:
+                found.add((key, later, name))
+    return found
+
+
 def _compare(before: dict, after: object) -> dict:
     """Semantic comparison plus the top-level load order the comparison ignores.
 
     OrcaFlex reads a text file line by line and ``BaseFile`` clears the model
     before loading, so a dependency key (``_DEPENDENCY_KEYS``) at a different
     top-level index in ``after`` than in ``before`` fails as dependency-moved.
-    Any other change of top-level order is reported in ``section_order_changed``
-    and does not fail the row.
+    A reference to an object defined only in a later top-level section, absent
+    from ``before``, fails as reference-order (``reference_order`` lists each
+    as [section, later section]). Any other change of top-level order is
+    reported in ``section_order_changed`` and does not fail the row.
     """
     if not isinstance(after, dict):
         return {"outcome": "fail", "failure_class": "not-a-mapping"}
@@ -113,12 +154,15 @@ def _compare(before: dict, after: object) -> dict:
     order, order_after = list(before), list(after)
     moved = [key for key in _DEPENDENCY_KEYS
              if key in before and (key not in after or order.index(key) != order_after.index(key))]
-    failure = "blocking-diff" if not matched else "dependency-moved" if moved else None
+    forward = sorted({(a, b) for a, b, _ in _forward_references(after) - _forward_references(before)})
+    failure = ("blocking-diff" if not matched else "dependency-moved" if moved
+               else "reference-order" if forward else None)
     return {
         "outcome": "fail" if failure else "pass",
         "failure_class": failure,
         "diffs": [[d.section, d.key, d.category.value] for d in diffs],
         "dependency_moved": moved,
+        "reference_order": [list(pair) for pair in forward],
         "section_order_changed": order != order_after,
     }
 
