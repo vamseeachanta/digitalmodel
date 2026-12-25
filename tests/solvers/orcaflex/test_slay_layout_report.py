@@ -83,5 +83,6 @@ def test_report_states_declared_inputs_only_and_keeps_counts_and_anchors():
     for anchor in ("acceptance-assessment", "native-results", "driver-retention", "analytical-method"):
         assert f'id="{anchor}"' in report
     rows = re.findall(r"<tr><td>(\d+)</td><td>(\d{4}-\d{2}-\d{2})</td>", report)
-    assert [int(r) for r, _ in rows] == [0, 1, 2, 3, 4]
+    assert [int(r) for r, _ in rows] == [0, 1, 2, 3, 4, 5]
     assert rows[4][1] == "2026-12-24"
+    assert rows[5][1] == "2026-12-24"
