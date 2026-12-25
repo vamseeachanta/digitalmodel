@@ -126,3 +126,49 @@ def test_malformed_text_refused(tmp_path, text):
 def test_directory_refused(tmp_path):
     with pytest.raises(CadReadError, match="not found"):
         check_step(tmp_path)
+
+
+def _compound(*shapes):
+    from OCP.BRep import BRep_Builder
+    from OCP.TopoDS import TopoDS_Compound
+
+    compound = TopoDS_Compound()
+    builder = BRep_Builder()
+    builder.MakeCompound(compound)
+    for shape in shapes:
+        builder.Add(compound, shape)
+    return compound
+
+
+def test_free_face_beside_solid_does_not_enter_volume(tmp_path):
+    # #6795 follow-up: box 10 x 20 x 30 mm = 6000 mm3 = 6.0e-6 m3; a free
+    # 50 x 50 mm face at z = 100 mm belongs to no solid and adds no volume.
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
+
+    face = BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(0, 0, 100), gp_Dir(0, 0, 1)), 0, 50, 0, 50).Face()
+    path = _write_step(_compound(_box(10.0, 20.0, 30.0), face), tmp_path / "box_face.step")
+    result = check_step(path)
+    assert result.valid is True
+    assert result.solid_count == 1
+    assert result.volume_m3 == pytest.approx(6.0e-6, rel=1e-9)
+    assert result.free_face_count == 1
+
+
+def test_free_closed_shell_beside_solid_does_not_enter_volume(tmp_path):
+    # A closed 1 mm cube shell that is not a solid: 6 free faces, +0 mm3.
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopAbs import TopAbs_SHELL
+
+    shell = TopExp_Explorer(_box(1.0, 1.0, 1.0, (50.0, 0.0, 0.0)), TopAbs_SHELL).Current()
+    path = _write_step(_compound(_box(10.0, 20.0, 30.0), shell), tmp_path / "box_shell.step")
+    result = check_step(path)
+    assert result.solid_count == 1
+    assert result.volume_m3 == pytest.approx(6.0e-6, rel=1e-9)
+    assert result.free_face_count == 6
+
+
+def test_single_box_has_no_free_face(tmp_path):
+    result = check_step(_write_step(_box(10.0, 20.0, 30.0), tmp_path / "box.step"))
+    assert result.free_face_count == 0
+    assert result.volume_m3 == pytest.approx(6.0e-6, rel=1e-9)

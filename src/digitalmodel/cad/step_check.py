@@ -3,7 +3,7 @@
 """Check a STEP file's B-rep validity, solid count, bounding box and volume.
 
 The OpenCASCADE kernel comes from the optional ``cad`` extra (cadquery-ocp,
-imported as ``OCP``), the same kernel build123d wraps. The STEP reader scales
+imported as ``OCP``). The STEP reader scales
 coordinates to metres from the file's own length unit, so no caller unit is
 accepted. A valid B-rep proves topology only: geometric fidelity to a source
 design is not established by this check.
@@ -20,13 +20,19 @@ from .models import CadReadError, Point3D
 
 @dataclass(frozen=True)
 class StepCheck:
-    """Kernel check of one STEP file; lengths in m and volume in m3."""
+    """Kernel check of one STEP file; lengths in m and volume in m3.
+
+    ``free_face_count`` counts faces that belong to no solid (surface bodies,
+    construction faces, open or closed shells). They are excluded from
+    ``volume_m3`` but included in the bounding box.
+    """
 
     valid: bool
     solid_count: int
     bbox_min_m: Point3D
     bbox_max_m: Point3D
     volume_m3: float
+    free_face_count: int = 0
 
 
 def _source(path: object) -> Path:
@@ -79,10 +85,13 @@ def check_step(path: str | os.PathLike[str]) -> StepCheck:
     non-finite kernel result raises ``CadReadError``. A missing kernel raises
     ``ImportError`` naming ``digitalmodel[cad]``.
 
-    The bounding box is the exact geometric extent (no triangulation, no
-    shape tolerance gap). Volume is the kernel's volume integral over the
-    whole shape; it is only meaningful for closed solids, so ``valid`` is
-    reported alongside it and a file without any solid is refused.
+    The bounding box is the optimal geometric extent of the whole shape,
+    free faces included (no triangulation; some curved surfaces such as a
+    torus are padded outward by up to about 0.1 um). Volume is the sum of the
+    kernel's volume integral over each solid; faces outside any solid are
+    not integrated, because their term is arbitrary and depends on position,
+    and are counted in ``free_face_count`` instead. Coincident solids are each
+    counted, so overlaps add. A file without any solid is refused.
     """
     shape = read_solid_shape(_source(path))
     try:
@@ -91,15 +100,24 @@ def check_step(path: str | os.PathLike[str]) -> StepCheck:
         from OCP.BRepCheck import BRepCheck_Analyzer
         from OCP.BRepGProp import BRepGProp
         from OCP.GProp import GProp_GProps
-        from OCP.TopAbs import TopAbs_SOLID
+        from OCP.TopAbs import TopAbs_FACE, TopAbs_SOLID
         from OCP.TopExp import TopExp_Explorer
     except ImportError:
         raise ImportError("STEP checks require digitalmodel[cad]") from None
 
     solids = 0
+    volume_sum = 0.0
     explorer = TopExp_Explorer(shape, TopAbs_SOLID)
     while explorer.More():
         solids += 1
+        props = GProp_GProps()
+        BRepGProp.VolumeProperties_s(explorer.Current(), props)
+        volume_sum += props.Mass()
+        explorer.Next()
+    free_faces = 0
+    explorer = TopExp_Explorer(shape, TopAbs_FACE, TopAbs_SOLID)
+    while explorer.More():
+        free_faces += 1
         explorer.Next()
 
     box = Bnd_Box()
@@ -107,12 +125,10 @@ def check_step(path: str | os.PathLike[str]) -> StepCheck:
     if box.IsVoid():
         raise CadReadError("STEP solid has no bounding box")
     corner_min, corner_max = box.CornerMin(), box.CornerMax()
-    props = GProp_GProps()
-    BRepGProp.VolumeProperties_s(shape, props)
     try:
         low = tuple(validate.finite("bounding box", corner_min.Coord(i)) for i in (1, 2, 3))
         high = tuple(validate.finite("bounding box", corner_max.Coord(i)) for i in (1, 2, 3))
-        volume = validate.finite("volume", props.Mass())
+        volume = validate.finite("volume", volume_sum)
     except ValueError:
         raise CadReadError("STEP kernel result is not finite") from None
     return StepCheck(
@@ -121,4 +137,5 @@ def check_step(path: str | os.PathLike[str]) -> StepCheck:
         bbox_min_m=low,
         bbox_max_m=high,
         volume_m3=volume,
+        free_face_count=free_faces,
     )

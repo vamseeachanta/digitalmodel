@@ -1,0 +1,1 @@
+- Fixed `check_step` volume for STEP files holding a solid plus faces or shells outside any solid: the volume now sums over solids only (box plus a free 50 x 50 mm face read 6.67e-5 m3 instead of 6.0e-6 m3), and the new `free_face_count` field reports those faces (#6795 follow-up).
