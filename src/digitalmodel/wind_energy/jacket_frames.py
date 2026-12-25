@@ -18,8 +18,17 @@ cross-section at joint 1 of each member; no marine growth, flooding or
 concentrated masses). ``expand_frame_cases`` turns rows x sea states x
 headings into solver-neutral case specs; the sea states are caller inputs.
 
-Not covered: hydrodynamic coefficients and marine growth (HydroDyn file),
-the transition piece and tower, soil and pile-soil springs (``not
+``parse_hydrodyn_members`` reads the HydroDyn file of the same model: the
+simple (model 1) cylindrical-member coefficients, the axial coefficient sets
+(Cd, Ca, Cp), each member's coefficient model, the flooded-member groups and
+the marine-growth depth table. Depth-based and member-based coefficient
+tables (MCoefMod 2 and 3) are refused, not read. A row's optional
+``hydrodynamics`` block holds these values with its own citation; the loader
+checks that every hydrodynamic member joins the same two joints as a frame
+member (HydroDyn may write them in the other order) and that every filled
+member exists. The cases carry the block unchanged.
+
+Not covered: the transition piece and tower, soil and pile-soil springs (``not
 established`` in every case) and a solver writer.
 """
 
@@ -96,6 +105,93 @@ def parse_subdyn_frame(text: str) -> dict[str, Any]:
     }
 
 
+_SIMPLE = ("cd", "cd_mg", "ca", "ca_mg", "cp", "cp_mg", "ax_cd", "ax_cd_mg", "ax_ca",
+           "ax_ca_mg", "ax_cp", "ax_cp_mg", "cb", "cb_mg")
+_SIMPLE_HEADER = ("SimplCd", "SimplCdMG", "SimplCa", "SimplCaMG", "SimplCp", "SimplCpMG",
+                  "SimplAxCd", "SimplAxCdMG", "SimplAxCa", "SimplAxCaMG", "SimplAxCp",
+                  "SimplAxCpMG", "SimplCb", "SimplCbMG")
+
+
+def _count_line(lines: list[str], keyword: str) -> int:
+    for index, line in enumerate(lines):
+        parts = line.split()
+        if len(parts) >= 2 and parts[1] == keyword:
+            return index
+    raise ValueError(f"{keyword}: table not found")
+
+
+def parse_hydrodyn_members(text: str) -> dict[str, Any]:
+    """Return HydroDyn member coefficients, flooding and marine growth of a Morison model.
+
+    Raises:
+        ValueError: a table is missing, a count disagrees with its rows, or a
+            member uses a coefficient model other than the simple table (1).
+    """
+    lines = text.splitlines()
+    joints = _table(lines, "NJoints", 4, 2)
+    sections = _table(lines, "NPropSetsCyl", 3, 2)
+    axial = _table(lines, "NAxCoef", 4, 2)
+    for index, line in enumerate(lines):
+        if "SIMPLE CYLINDRICAL-MEMBER HYDRODYNAMIC COEFFICIENTS" in line:
+            header, values = lines[index + 1].split(), lines[index + 3].split()
+            break
+    else:
+        raise ValueError("SIMPLE CYLINDRICAL-MEMBER HYDRODYNAMIC COEFFICIENTS: table not found")
+    if tuple(header) != _SIMPLE_HEADER or len(values) != len(_SIMPLE):
+        raise ValueError("simple cylindrical coefficients: unexpected columns")
+    start = _count_line(lines, "NMembers")
+    member_header = lines[start + 1].split()
+    column = {name: member_header.index(name) for name in
+              ("MemberID", "MJointID1", "MJointID2", "MCoefMod")}
+    members = []
+    for row in _table(lines, "NMembers", max(column.values()) + 1, 2):
+        if row[column["MCoefMod"]] != "1":
+            raise ValueError(f"member {row[0]}: MCoefMod {row[column['MCoefMod']]} "
+                             "(depth- or member-based coefficients) is not read")
+        members.append({"id": int(row[column["MemberID"]]),
+                        "joint_1": int(row[column["MJointID1"]]),
+                        "joint_2": int(row[column["MJointID2"]]),
+                        "coefficient_model": "simple"})
+    start = _count_line(lines, "NFillGroups")
+    filled = []
+    for i in range(int(lines[start].split()[0])):
+        row = lines[start + 3 + i].split()
+        count = int(row[0])
+        if len(row) != count + 3:
+            raise ValueError(f"fill group {i + 1}: FillNumM {count} disagrees with its list")
+        filled.append({"members": [int(v) for v in row[1:count + 1]],
+                       "free_surface_z_m": float(row[count + 1]),
+                       "fill_density_kg_m3": float(row[count + 2])})
+    growth = _table_float(lines, "NMGDepths", 3)
+    return {
+        "joints": [{"id": int(r[0]), "x_m": float(r[1]), "y_m": float(r[2]),
+                    "z_m": float(r[3])} for r in joints],
+        "cross_sections": [{"id": int(r[0]), "outer_diameter_m": float(r[1]),
+                            "wall_thickness_m": float(r[2])} for r in sections],
+        "simple_coefficients": dict(zip(_SIMPLE, (float(v) for v in values))),
+        "axial_coefficients": [{"id": int(r[0]), "cd": float(r[1]), "ca": float(r[2]),
+                                "cp": float(r[3])} for r in axial],
+        "members": members,
+        "filled_members": filled,
+        "marine_growth": [{"z_m": r[0], "thickness_m": r[1], "density_kg_m3": r[2]}
+                          for r in growth],
+    }
+
+
+def _table_float(lines: list[str], keyword: str, columns: int) -> list[list[float]]:
+    start = _count_line(lines, keyword)
+    count = int(lines[start].split()[0])
+    rows = [lines[start + 3 + i].split()[:columns] for i in range(count)
+            if start + 3 + i < len(lines)]
+    try:
+        values = [[float(v) for v in row] for row in rows]
+    except ValueError:
+        values = []
+    if len(values) != count or any(len(row) != columns for row in values):
+        raise ValueError(f"{keyword}: table has fewer rows than its count {count}")
+    return values
+
+
 def load_frames(directory: str | Path = DEFAULT_DIRECTORY, *,
                 allow_synthetic: bool = False) -> list[dict[str, Any]]:
     """Return validated rows, each with its resolved ``citation`` and ``water_depth_citation``.
@@ -146,8 +242,17 @@ def load_frames(directory: str | Path = DEFAULT_DIRECTORY, *,
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
         _check_topology(row)
-        result.append({**row, "citation": citation,
-                       "water_depth_citation": citations[row["water_depth_citation_id"]]})
+        entry = {**row, "citation": citation,
+                 "water_depth_citation": citations[row["water_depth_citation_id"]]}
+        if "hydrodynamics" in row:
+            hydro = row["hydrodynamics"]
+            if hydro["citation_id"] not in citations:
+                raise CatalogueValidationError("unresolved row citation")
+            used.add(hydro["citation_id"])
+            _citation_address(citations[hydro["citation_id"]]["url"])
+            _check_hydrodynamics(row)
+            entry["hydrodynamics"] = {**hydro, "citation": citations[hydro["citation_id"]]}
+        result.append(entry)
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     return result
@@ -181,6 +286,20 @@ def _check_topology(row: dict[str, Any]) -> None:
     for key in ("reaction_joints", "interface_joints"):
         if not set(row[key]) <= joints:
             raise CatalogueValidationError(f"{row_id}: {key} names a missing joint")
+
+
+def _check_hydrodynamics(row: dict[str, Any]) -> None:
+    row_id, hydro = row["id"], row["hydrodynamics"]
+    frame = {m["id"]: {m["joint_1"], m["joint_2"]} for m in row["members"]}
+    ids = _ids(hydro["members"], "hydrodynamic member", row_id)
+    for member in hydro["members"]:
+        if frame.get(member["id"]) != {member["joint_1"], member["joint_2"]}:
+            raise CatalogueValidationError(
+                f"{row_id}: hydrodynamic member {member['id']} does not join the same "
+                "joints as the frame member")
+    for group in hydro["filled_members"]:
+        if not set(group["members"]) <= ids:
+            raise CatalogueValidationError(f"{row_id}: filled member not in the model")
 
 
 def frame_summary(frame: dict[str, Any]) -> dict[str, Any]:
@@ -244,6 +363,9 @@ def expand_frame_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str,
                     "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
                                 "water_depth_citation_id": row["water_depth_citation_id"],
                                 "locator": row["locator"]},
+                    "hydrodynamics": ({k: v for k, v in row["hydrodynamics"].items()
+                                       if k != "citation"}
+                                      if "hydrodynamics" in row else "not established"),
                     "gaps": row["gaps"],
                 })
     return cases
