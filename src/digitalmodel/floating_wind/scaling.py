@@ -160,7 +160,7 @@ def scale_economics(
     energy/CAPEX totals follow. Identity when the target equals the reference.
     """
     sc = scaling if scaling is not None else default_scaling()
-    # #7105 F3: model_copy does not validate, so a count of True was read as
+    # #7105 F6: model_copy does not validate, so a count of True was read as
     # one turbine ($1,395.62/MWh for the base case), 33.5 turbines passed, an
     # infinite rating gave a NaN LCOE and a zero rating divided by zero.
     if isinstance(turbine_rating_mw, bool):

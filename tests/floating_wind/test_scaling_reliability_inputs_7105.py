@@ -1,11 +1,11 @@
-"""Scale and reliability inputs that bypassed validation (#7105 F3, F4).
+"""Scale and reliability inputs that bypassed validation (#7105 F6, F7).
 
-F3: scale_economics updated the project with model_copy, which does not
+F6: scale_economics updated the project with model_copy, which does not
 validate. A turbine_count of True was read as one turbine and gave
 $1,395.62/MWh for the base case; 33.5 turbines were accepted; an infinite
 rating gave a NaN LCOE; a zero rating raised ZeroDivisionError.
 
-F4: ReliabilityScenario read failure_rate_reduction=True as 1.0, a 100 %
+F7: ReliabilityScenario read failure_rate_reduction=True as 1.0, a 100 %
 failure-rate reduction.
 """
 

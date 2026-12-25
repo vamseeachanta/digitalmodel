@@ -80,7 +80,7 @@ class ReliabilityScenario(BaseModel):
     )
     @classmethod
     def _refuse_bool(cls, value: Any, info: Any) -> Any:
-        """#7105 F4: True was read as 1.0, a 100 % failure-rate reduction."""
+        """#7105 F7: True was read as 1.0, a 100 % failure-rate reduction."""
         if isinstance(value, bool):
             raise ValueError(f"{info.field_name} must be a number, not a boolean")
         return value
