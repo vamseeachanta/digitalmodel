@@ -47,8 +47,15 @@ diameter, EI, dry mass per length and added mass per length. Each flagged
 interface names the C.2 metrics whose screen flag is true; with no screening
 limit, no interface is flagged. The figure itself is not drawn
 (<code>render_status</code> is <code>NOT_EVALUATED</code>).</p>
+<p>Optional <code>lumped_bodies</code> (<code>LumpedBodySnapshot</code> from
+<code>model_appendix_lumped</code>) add C.3 <code>lumped_bodies</code> rows,
+top to bottom. Displaced mass = ρV; per body direction x, y, z, added mass =
+Ca·ρV when Ca is given, or the supplied added mass (not both); total inertial
+mass = mass + added mass; drag factor = ρ·Cd·A/2. CoG and CoB are retained as
+supplied. A body must lie on the line, ends included; a missing direction
+value stays <code>NOT_EVALUATED</code>.</p>
 <p>Later work will implement the solved-model adapter, shared reconciliation
-with the stack-up drawing, lumped bodies, special components, node positions
+with the stack-up drawing, special components, node positions
 and rendering of the step-profile figure. No licensed solver will
 be imported or queried by the snapshot builder.</p>
 <h2>Inputs and output</h2>
@@ -113,7 +120,7 @@ buoyancy modules, auxiliary lines and trapped water are not automatically
 added. The supplied mass, diameters and coefficients must already represent
 their intended inclusion. A field source is recorded, not independently
 qualified by this builder.</p>
-<p>Axial, non-circular, partially submerged and lumped-body loading,
+<p>Axial, non-circular and partially submerged line loading,
 flex-joint curves, tensioners, stroke limits, composite sections, VIV
 suppression, node positions, design-basis reconciliation and graphical
 profiles are not evaluated. These remain later parts of
