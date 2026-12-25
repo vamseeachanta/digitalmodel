@@ -247,3 +247,68 @@ def test_wrong_selector_value_fails_oracle():
 def test_report_records_revision_d_and_f14():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<b>F14, fixed (revision D).</b>" in page and "<code>method_selector</code>" in page
+
+
+# Revision E: expected triage outcome per case, from the step order of the
+# pre_stimulation_triage docstring (1 Pwf, 2 depletion, 3 mobility, 4 comparability, 5 skin).
+PI_EXPECTED = {
+    "skin damage": ("skin_damage", 5),
+    "no rock and fluid data": ("insufficient_data", 5),
+    "water cut 0.10 to 0.30": ("mobility_change", 3),
+    "choke 32 to 40": ("not_comparable", 4),
+    "PI held, Pr 3000 to 2800": ("depletion", 2),
+    "PI held, rate held": ("no_decline", 2),
+    "calculated Pwf, error 100 psi": ("pwf_uncertainty", 1),
+    "zero rate": ("insufficient_data", 1),
+}
+
+
+def assert_pi_oracle(pi):
+    """Revision E: PI band and Darcy/skin chain from the closed forms; triage order; F15."""
+    band = pi["band"]
+    close(band["pi_stb_d_psi"], 300.0 / 300.0)
+    close(band["pi_low_stb_d_psi"], 300.0 / 400.0)
+    close(band["pi_high_stb_d_psi"], 300.0 / 200.0)
+    close(band["low_change_fraction"], -0.25)
+    close(band["high_change_fraction"], 0.5)
+    c = pi["chain"]
+    x = math.log(1000.0 / 0.25) - 0.75
+    j_ideal = 100.0 * 50.0 / (141.2 * 1.0 * 1.2 * x)
+    skin = x * (j_ideal / 0.8 - 1.0)
+    dp = 141.2 * 800.0 * 1.0 * 1.2 * skin / (100.0 * 50.0)
+    close(c["geometry_term"], x)
+    close(c["pi_ideal_stb_d_psi"], j_ideal)
+    close(c["skin"], skin)
+    close(c["dp_skin_psi"], dp)
+    close(c["flow_efficiency"], (1000.0 - dp) / 1000.0)
+    close(c["pi_ratio_if_skin_removed"], (x + skin) / x)
+    # Rounded values quoted in the report summary.
+    assert (round(j_ideal, 3), round(skin, 2), round(dp, 1)) == (3.912, 29.34, 795.5)
+    assert {r["case"]: (r["cause"], r["step"]) for r in pi["triage"]} == PI_EXPECTED
+    skin_row = pi["triage"][0]
+    close(skin_row["skin"], skin)
+    assert pi["refusals"] == {
+        "choke NaN (F15)": "choke_64ths must be finite, got nan",
+        "water cut 1.5 (F15)": "water_cut_fraction must be between 0 and 1, got 1.5",
+        "GOR -100 scf/STB (F15)": "gor_scf_stb must not be negative, got -100.0",
+    }
+
+
+def test_committed_pi_diagnostics_match_hand_values(results):
+    assert_pi_oracle(results["pi"])
+
+
+def test_api_replay_pi_diagnostics_match_hand_values():
+    assert_pi_oracle(builder().calculate()["pi"])
+
+
+def test_wrong_pi_value_fails_oracle():
+    data = builder().calculate()["pi"]
+    data["chain"]["skin"] += 0.01
+    with pytest.raises(AssertionError):
+        assert_pi_oracle(data)
+
+
+def test_report_records_revision_e_and_f15():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F15, fixed (revision E).</b>" in page and "<code>pi_diagnostics</code>" in page

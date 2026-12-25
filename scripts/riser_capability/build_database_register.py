@@ -45,6 +45,7 @@ INPUTS = (
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
     ("Metocean", "data/vessels/processed/metocean_criteria.csv", "", "rows"),
+    ("Metocean", "data/environmental_load_cases/data.json", "rules", "load-case rule rows"),
     ("Standards crosswalk", "data/riser_database/standards_crosswalk.csv", "", "rows"),
     ("Vessels (drillship basis)", "data/vessels/processed/drillship_basis.json", "dimensions_m", "drillship dimension rows"),
     ("Vessels", "data/vessels/processed/crane_summary.csv", "", "rows"),
@@ -66,6 +67,8 @@ INPUTS = (
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "FREE_CORROSION", "S-N classes (free corrosion)"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES", "S-N curves"),
 )
+# Rule lists counted by the "rules" selector of data/environmental_load_cases (#7288).
+LOAD_CASE_RULES = ("return_period_rules", "combination_rules", "direction_count_rules")
 # Category, directory, count unit, member suffixes excluded by name. One direct member is one file.
 LIBRARIES = (
     ("Line pipe and tubulars", "config/pipe/", "pipe configuration files", (".bat",)),
@@ -172,6 +175,15 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
             provenance = "citation_id per row resolved in sources.yml"
+    elif selector == "rules":
+        data = read_json(root, relative)
+        records = [row for key in LOAD_CASE_RULES for row in array(data[key], key)]
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        for row in records:
+            if row["citation_id"] not in sources["citations"]:
+                raise ValueError(f"{relative}: {row['id']} citation_id {row['citation_id']!r} is not in sources.yml")
+        provenance = "citation_id per row resolved in sources.yml"
     elif selector == "dimensions_m":
         data = read_json(root, relative)
         count = len(array(data[selector], selector))
@@ -422,7 +434,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |",
              "| 10 | 2026-12-25 | Count the landing-string catalogue (#7294). |",
              "| 11 | 2026-12-25 | Count the pipelay installation catalogue (#7300). |",
-             "| 12 | 2026-12-25 | Count the DNV-RP-F105 (2006) free-span safety factors (#7298). |", "",
+             "| 12 | 2026-12-25 | Count the DNV-RP-F105 (2006) free-span safety factors (#7298). |",
+             "| 13 | 2026-12-25 | Count the environmental load-case rules (#7288) under Metocean; resolve each citation_id in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
