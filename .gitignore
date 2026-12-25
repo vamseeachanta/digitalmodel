@@ -514,6 +514,22 @@ docs/reports/*
 !/docs/reports/modules/hull_wastage_screen/changes.json
 !/docs/reports/modules/hull_wastage_screen/results.json
 !/docs/reports/modules/hull_wastage_screen/manifest.json
+# thermal module report (#7116)
+!/docs/reports/modules/thermal/
+/docs/reports/modules/thermal/*
+!/docs/reports/modules/thermal/README.md
+!/docs/reports/modules/thermal/index.html
+!/docs/reports/modules/thermal/changes.json
+!/docs/reports/modules/thermal/results.json
+!/docs/reports/modules/thermal/manifest.json
+# weather_window module report (#7123)
+!/docs/reports/modules/weather_window/
+/docs/reports/modules/weather_window/*
+!/docs/reports/modules/weather_window/README.md
+!/docs/reports/modules/weather_window/index.html
+!/docs/reports/modules/weather_window/changes.json
+!/docs/reports/modules/weather_window/results.json
+!/docs/reports/modules/weather_window/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -935,8 +951,10 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_thermal_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
+!/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
