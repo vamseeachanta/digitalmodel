@@ -23,17 +23,24 @@ solution over all triples; it weights each triple by its swing, so the small
 tail cycles, where output rounding is largest, count least. Crossings after
 the last extreme taken (swing under 1 % of the range) are not used, since a
 level error of that size would move them.
+
+``run_decay`` chains the steps for one DOF: ``write_decay_case`` writes the
+free-decay case beside an r-test ``.fst``, ``run_openfast`` runs it and
+``decay_period`` reads the period from the DOF's ``Ptfm*`` channel.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from pathlib import Path
+from typing import Optional, Tuple, Union
 
 import numpy as np
 
 from digitalmodel.common.validate import finite, finite_values, non_negative, positive
+from digitalmodel.floating_wind.openfast_decay_deck import DECAY_DOFS, write_decay_case
+from digitalmodel.floating_wind.openfast_runner import DEFAULT_TIMEOUT_S, run_openfast
 
 # An extreme is accepted once the record has moved this fraction of its range
 # back from it, so output rounding and noise do not make extra extremes.
@@ -61,8 +68,10 @@ class PeriodComparison:
 
 
 def _numeric_array(name: str, values: object) -> np.ndarray:
-    # finite_values accepts booleans, numeric text and masked arrays (mask
-    # dropped), so these are refused before it checks finiteness.
+    # finite_values refuses booleans, text dtypes and masked entries, but it
+    # accepts object arrays (text cells included) and masked arrays with no
+    # masked entry. This pre-filter is stricter, and raises TypeError for
+    # None, any masked array and any dtype other than integer or float.
     if values is None or isinstance(values, np.ma.MaskedArray):
         raise TypeError(f"{name} must be a plain numeric array, got {type(values).__name__}")
     array = np.asarray(values)
@@ -225,3 +234,35 @@ def compare_periods(
         value = positive(f"measured period {dof}", measured[dof])
         rows.append(PeriodComparison(dof, value, ref, 100.0 * ((value - ref) / ref)))
     return rows
+
+
+def run_decay(
+    fst_path: Union[str, Path],
+    dof: str,
+    offset: object,
+    *,
+    tmax_s: object,
+    skip_s: object = 0.0,
+    executable: Optional[Union[str, Path]] = None,
+    timeout_s: object = DEFAULT_TIMEOUT_S,
+) -> DecayPeriod:
+    """Write, run and measure one OpenFAST free decay; return its period.
+
+    Domain: ``dof`` one of ``DECAY_DOFS``; ``offset`` finite and non-zero (m
+    or deg); ``tmax_s`` finite and positive; ``skip_s`` finite, non-negative
+    and less than ``tmax_s``. Booleans, None, NaN, complex and text are
+    refused before OpenFAST starts. ``executable`` and ``timeout_s`` go to
+    ``run_openfast``. The case files are written beside ``fst_path``.
+
+    Raises:
+        TypeError, ValueError: an input outside the domain above.
+        OpenFastNotFoundError, OpenFastError: see ``run_openfast``.
+        KeyError: the output has no ``Ptfm*`` channel for ``dof``.
+    """
+    tmax = positive("tmax_s", tmax_s)
+    skip = non_negative("skip_s", skip_s)
+    if skip >= tmax:
+        raise ValueError(f"skip_s={skip:g} must be less than tmax_s={tmax:g}")
+    case = write_decay_case(fst_path, dof, offset, tmax_s=tmax)
+    output = run_openfast(case, executable=executable, timeout_s=timeout_s).output()
+    return decay_period(output["Time"], output[DECAY_DOFS[dof]], skip_s=skip)
