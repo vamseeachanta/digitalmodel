@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "database": "environmental_load_cases",
+  "units": {"return_period_years": "year", "direction_count": "count"},
+  "return_period_rules": [
+    {"id": "permanent-mooring-uls", "status": "cited", "citation_id": "iso19901-7-dis-2004-6.4.2.2.1",
+     "application": "permanent mooring, ULS environmental design event (exceptions in 6.4.2.2.2 to 6.4.2.2.4 not encoded)",
+     "comparator": "equal", "return_period_years": 100},
+    {"id": "mobile-mooring-away", "status": "cited", "citation_id": "iso19901-7-dis-2004-6.4.2.3.1",
+     "application": "mobile mooring beyond the mooring footprint of other installations, ULS",
+     "comparator": "at_least", "return_period_years": 5},
+    {"id": "mobile-mooring-cyclone-floor", "status": "cited", "citation_id": "iso19901-7-dis-2004-6.4.2.3.1",
+     "application": "mobile mooring, reduced tropical-cyclone-season return period after evacuation and risk analysis: lower bound",
+     "comparator": "at_least", "return_period_years": 1},
+    {"id": "mobile-mooring-near-installations", "status": "cited", "citation_id": "iso19901-7-dis-2004-6.4.2.3.2",
+     "application": "mobile mooring within the mooring footprint of other installations, ULS",
+     "comparator": "at_least", "return_period_years": 10},
+    {"id": "als-neglect-above", "status": "cited", "citation_id": "iso19901-7-dis-2004-6.4.5",
+     "application": "ALS accidental events that may be neglected",
+     "comparator": "above", "return_period_years": 10000}
+  ],
+  "combination_rules": [
+    {"id": "iso19901-7-a6422-wave", "status": "cited", "citation_id": "iso19901-7-dis-2004-a.6.4.2.2",
+     "governing": "wave", "associated": ["wind", "current"]},
+    {"id": "iso19901-7-a6422-wind", "status": "cited", "citation_id": "iso19901-7-dis-2004-a.6.4.2.2",
+     "governing": "wind", "associated": ["wave", "current"]},
+    {"id": "iso19901-7-a6422-current", "status": "cited", "citation_id": "iso19901-7-dis-2004-a.6.4.2.2",
+     "governing": "current", "associated": ["wave", "wind"]}
+  ],
+  "direction_count_rules": [
+    {"id": "fls-direction-count", "status": "cited", "citation_id": "iso19901-7-dis-2004-9.3.3.1",
+     "application": "FLS long-term environment, typical number of directions",
+     "minimum": 8, "maximum": 12}
+  ],
+  "not_established": [
+    "Associated (non-governing) return periods or conditional values: A.6.4.2.2 names associated conditions without a numeric return period; the caller supplies them.",
+    "Relative wind, wave and current direction offsets: clause 7.4.6 requires the most unfavourable site-consistent combination without a numeric offset; the caller supplies offsets.",
+    "Values of the published ISO 19901-7 editions, API RP 2SK and DNV-OS-E301 have not been checked in this dataset."
+  ]
+}
