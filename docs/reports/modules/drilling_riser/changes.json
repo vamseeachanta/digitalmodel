@@ -23,5 +23,10 @@
     "change": "Adds tool_passage: radial clearance, minimum riser ID and connector spacing, each worked by hand, and a clearance sweep over tool OD. minimum_riser_id_required and spacing_requirement_m returned inf when finite inputs summed past the float range; they now refuse it with ValueError, and all three functions return Python floats (F10). An oversize tool still returns a negative clearance with no refusal (F11, open).",
     "date": "2026-12-25",
     "revision": "E"
+  },
+  {
+    "change": "Adds landing_string and oilfield_weight_buildup: the effective and wall tension ledger, hook load and axial-force stretch of a landing string in hydrostatic fluid, the Lame bore stress, and the oilfield tally of steel weight, mud, closed-end buoyancy, buoyancy modules, top tension and pressure heads, each worked by hand. The oilfield conversion, tension and pressure helpers returned NaN, inf or a negative density for non-finite or negative inputs; they now refuse them with ValueError (F14). F13 (#7553) is recorded as fixed.",
+    "date": "2026-12-25",
+    "revision": "F"
   }
 ]
