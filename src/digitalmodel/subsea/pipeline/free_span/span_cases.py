@@ -23,7 +23,14 @@ Not established in this slice (see #7298): dynamic soil stiffness at the span
 shoulders (the F105 soil tables were not read here), so every case is
 ``incomplete`` and its boundary condition is a caller choice; sea states by
 region beyond the one cited scatter; safety classes low and high for gamma_on
-and gamma_k; coating and concrete weight; a solver writer.
+and gamma_k; a solver writer.
+
+Coating and concrete layers (``pipe["coatings"]``, caller inputs: name,
+thickness, density, from the steel outwards) enter the submerged weight
+only. Natural frequency, added mass and the onset screens still use the
+steel OD and the bare-pipe mass; the coated hydrodynamic diameter, the
+coating mass in the effective mass and concrete stiffening (F105 Sec. 6.2)
+are not established in this slice and are named in every evaluated case.
 
 :func:`region_sea_states` reads them by region of ``data/regional_metocean``,
 following the region's scatter references. Regions without a scatter raise
@@ -113,6 +120,9 @@ def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
     return out
 
 
+_COATING_KEYS = {"name", "thickness_m", "density_kgm3"}
+
+
 def _check_pipe(pipe: dict[str, Any]) -> None:
     for key in ("name", "od_m", "wt_m"):
         if key not in pipe:
@@ -120,6 +130,22 @@ def _check_pipe(pipe: dict[str, Any]) -> None:
     od, wt = _numbers("pipe od_m and wt_m", [pipe["od_m"], pipe["wt_m"]], positive=True)
     if 2 * wt >= od:
         raise ValueError(f"pipe {pipe['name']!r}: wall must be less than half the OD")
+    _coatings(pipe)
+
+
+def _coatings(pipe: dict[str, Any]) -> list[dict[str, Any]]:
+    """Validated coating layers of a pipe, from the steel outwards."""
+    layers = []
+    for layer in pipe.get("coatings", []) or []:
+        if not isinstance(layer, dict) or set(layer) != _COATING_KEYS:
+            raise ValueError(f"pipe {pipe['name']!r}: a coating needs exactly "
+                             f"{sorted(_COATING_KEYS)}")
+        thickness, density = _numbers("coating thickness_m and density_kgm3",
+                                      [layer["thickness_m"], layer["density_kgm3"]],
+                                      positive=True)
+        layers.append({"name": str(layer["name"]), "thickness_m": thickness,
+                       "density_kgm3": density})
+    return layers
 
 
 def expand_cases(
@@ -152,6 +178,11 @@ def expand_cases(
     velocity, as before. A sea state may also carry ``probability``,
     ``hours``, ``basis`` and ``scatter_case`` (see :func:`scatter_sea_states`);
     other keys are refused.
+
+    A pipe may carry ``coatings``: a list of ``{"name", "thickness_m",
+    "density_kgm3"}`` from the steel outwards (caller inputs). Each case then
+    records them with ``geometry.outer_diameter_m``; they enter the submerged
+    weight only (see the module note).
     """
     if not pipes:
         raise ValueError("pipes must not be empty")
@@ -185,11 +216,14 @@ def expand_cases(
                                          pipe_elevation_m=gap, pipe_od_m=float(pipe["od_m"]))
             environment.update(sea_state=dict(state), wave_velocity_ms=wave.Uw_ms,
                                wave_period_tu_s=wave.Tu_s, wave_velocity_method=WAVE_METHOD)
+        coatings = _coatings(pipe)
+        outer_diameter = float(pipe["od_m"]) + 2 * sum(c["thickness_m"] for c in coatings)
         cases.append({
             "case_id": case_id,
             "status": "incomplete",
             "geometry": {
                 "pipe": pipe["name"], "od_m": float(pipe["od_m"]), "wt_m": float(pipe["wt_m"]),
+                "coatings": coatings, "outer_diameter_m": outer_diameter,
                 "span_length_m": span, "seabed_gap_m": gap, "sag_m": 0.0,
                 "boundary_condition": boundary_condition,
             },
@@ -339,14 +373,29 @@ def _span_input(case: dict[str, Any]) -> PipeSpanInput:
 
 
 def submerged_weight_n_per_m(case: dict[str, Any]) -> float:
-    """Bare steel pipe plus contents minus displaced water [N/m]; no coating."""
+    """Steel, contents and coating layers minus displaced water [N/m].
+
+    Each layer is a ring on the diameter below it; the water displaced is that
+    of the outer (coated) diameter. A case without ``coatings`` is the bare pipe.
+    """
     g, m, env, load = case["geometry"], case["material"], case["environment"], case["load_case"]
     od, wt = g["od_m"], g["wt_m"]
     steel = math.pi / 4 * (od**2 - (od - 2 * wt) ** 2)
     bore = math.pi / 4 * (od - 2 * wt) ** 2
-    outer = math.pi / 4 * od**2
-    return GRAVITY_M_S2 * (steel * m["steel_density_kgm3"] + bore * load["content_density_kgm3"]
-                           - outer * env["water_density_kgm3"])
+    mass = steel * m["steel_density_kgm3"] + bore * load["content_density_kgm3"]
+    diameter = od
+    for layer in g.get("coatings", []):
+        outside = diameter + 2 * layer["thickness_m"]
+        mass += math.pi / 4 * (outside**2 - diameter**2) * layer["density_kgm3"]
+        diameter = outside
+    return GRAVITY_M_S2 * (mass - math.pi / 4 * diameter**2 * env["water_density_kgm3"])
+
+
+_COATING_GAP = (
+    f"{NOT_ESTABLISHED}: coating mass in the effective mass, the coated hydrodynamic "
+    f"diameter and concrete stiffening ({STANDARD} Sec. 6.2); frequencies and onset "
+    "screens use the bare steel pipe, the submerged weight includes the coating"
+)
 
 
 def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
@@ -371,6 +420,7 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "governing_criterion": limits.criterion,
         "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
         "gaps": [case["soil"]["dynamic_stiffness"],
-                 f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"],
+                 f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
+        + ([_COATING_GAP] if case["geometry"].get("coatings") else []),
         "method": case["method"],
     }
