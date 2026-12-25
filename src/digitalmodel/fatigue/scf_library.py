@@ -258,11 +258,27 @@ def _check_efthymiou_ty_inputs(geom: TubularJointGeometry) -> None:
     _v.non_negative("L", geom.L)  # 0 selects 2.5*D
     for name, (lo, hi) in _EFTHYMIOU_VALIDITY.items():
         value = getattr(geom, name)
-        if not lo <= value <= hi:
+        if not _within_box(value, lo, hi):
+            shown = f"{value:.4g}"
+            if shown in (f"{lo:g}", f"{hi:g}"):  # just outside: show it all
+                shown = repr(float(value))
             raise ValueError(
-                f"{name}={value:.4g} is outside the Efthymiou validity range "
+                f"{name}={shown} is outside the Efthymiou validity range "
                 f"{lo:g} <= {name} <= {hi:g} (DNV-RP-C203 App. B)"
             )
+
+
+def _within_box(value: float, lo: float, hi: float) -> bool:
+    """``lo <= value <= hi``, with a bound itself accepted to 1e-12 relative.
+
+    The ratios are taken in floats, so a joint exactly on a decimal bound
+    (t 12.7 on T 63.5 is tau 0.2) can come out one ulp outside it
+    (0.19999999999999998). The box is inclusive, so such a value is on the
+    bound, not outside it (#6834 after-merge read). NaN is never inside.
+    """
+    if lo <= value <= hi:
+        return True
+    return any(math.isclose(value, b, rel_tol=1e-12, abs_tol=0.0) for b in (lo, hi))
 
 
 def efthymiou_ty_axial(

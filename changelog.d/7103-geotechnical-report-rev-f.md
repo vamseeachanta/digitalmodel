@@ -1,0 +1,2 @@
+- geotechnical module report revision F: `normalise_cpt` worked by hand (Qtn, Fr, Ic and the stress exponent, 1990 and 2009 methods) (#7103).
+- The regenerated `docs/reports/modules/geotechnical/` results, changes and manifest add the revision F values (5 m row: Qtn 23.750 and 21.206, Ic 2.602 and 2.641) and new source digests (#7103).

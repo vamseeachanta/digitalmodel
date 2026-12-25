@@ -3,8 +3,9 @@
 
 Read-only. Uses the GraphQL `userContentEdits` API, which retains a full
 snapshot of the issue body at every edit. For each affected issue we take the
-most recent revision *before* the migration script stamped a `## WRK-NNN`
-template over it, and save that original body to a local file.
+most recent non-blank revision *before* the migration script stamped a
+`## WRK-NNN` template over it (blank or null revisions are skipped), and save
+that original body to a local file.
 
 Nothing here writes to GitHub. Restoring the live bodies is a separate,
 human-gated action (see the generated `RESTORE_COMMANDS.sh`).
@@ -16,7 +17,7 @@ Usage:
         --out docs/issue-body-recovery
 
 A transferred issue is recovered from its new repo, for example
-``--repo vamseeachanta/assethold --issues 81`` for the old digitalmodel#18.
+``--repo vamseeachanta/example-target --issues 2`` for the old digitalmodel#1.
 """
 from __future__ import annotations
 

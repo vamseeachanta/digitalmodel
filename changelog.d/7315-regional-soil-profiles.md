@@ -1,0 +1,1 @@
+- Regional soil profiles (#7315): `data/regional_soil_profiles` groups geotechnical database rows by region and soil type (Gulf of Mexico generic clay, Norwegian Sea Luva factors, NGTS Onsøy clay and Øysand sand), names the regions without rows (North Sea seabed, West Africa), and `expand_soil_cases` builds solver-neutral soil cases with lower and upper bounds.
