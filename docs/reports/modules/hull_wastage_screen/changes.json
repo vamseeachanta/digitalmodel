@@ -28,5 +28,10 @@
     "change": "Adds workflow.py: the router run on the revision A CSR plate writes hull-wastage.json, equal to the assess() result, and hull-wastage.html with eleven sections; an element ID with markup is written escaped; a second issue into the same folder and elements given together with elements_csv are refused, and the first issue's files are left unchanged. The review found no status-changing defect; finding F8 records that the HTML revision row carries the run date and is always revision 0, so the analysis bytes differ from day to day.",
     "date": "2026-12-25",
     "revision": "F"
+  },
+  {
+    "change": "Fixes finding F8: the router takes the HTML revision row from an optional issue mapping (revision, ISO date, note) in the configuration. Two runs of the revision A CSR plate with the same issue give identical HTML bytes, and an issue with a non-ISO date or an unknown key is refused before any file is written. Without the mapping the row is still revision 0 dated with the run date. No status changes.",
+    "date": "2026-12-25",
+    "revision": "G"
   }
 ]
