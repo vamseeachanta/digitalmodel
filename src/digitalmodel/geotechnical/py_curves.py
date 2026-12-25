@@ -186,6 +186,8 @@ def soft_clay_py(
     d = _number(diameter_m, "diameter_m", positive=True)
     if not isinstance(cyclic, bool):
         raise ValueError("cyclic must be a boolean")
+    if degradation is not None and not isinstance(degradation, CyclicDegradation):
+        raise ValueError("degradation must be a CyclicDegradation or None")
     stress = _number(soil.effective_unit_weight_kn_m3 * z if effective_stress_kpa is None
                      else effective_stress_kpa, "effective_stress_kpa")
     if z == 0 and stress != 0:
