@@ -237,14 +237,16 @@ def equilibrium(model: Model, thrust: float = 0.0, hub: np.ndarray | None = None
     freedom 0 to 5; a boolean is refused (F36, issue 7105).
     """
     for name, value in (("thrust", thrust), ("tilt_deg", tilt_deg)):
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
+        if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
                 or not math.isfinite(value)):
             raise ValueError(f"{name} must be a finite number, got {value!r}")
-    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+    if (isinstance(steps, (bool, np.bool_)) or not isinstance(steps, numbers.Integral)
+            or steps < 1):
         raise ValueError(f"steps must be a positive integer, got {steps!r}")
     free = tuple(free)
     if (not free or len(set(free)) != len(free)
-            or any(isinstance(j, bool) or not isinstance(j, int) or not 0 <= j <= 5
+            or any(isinstance(j, (bool, np.bool_)) or not isinstance(j, numbers.Integral)
+                   or not 0 <= j <= 5
                    for j in free)):
         raise ValueError(f"free must be distinct degrees of freedom 0 to 5, got {free!r}")
     hub = np.zeros(3) if hub is None else hub

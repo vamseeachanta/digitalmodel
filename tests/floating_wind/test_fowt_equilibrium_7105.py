@@ -85,3 +85,10 @@ def test_h24_equilibrium_matches_hand_heave():
 def test_f36_bad_input_refused(kwargs):
     with pytest.raises(ValueError):
         equilibrium(spread_model(), **kwargs)
+
+
+def test_f36_numpy_scalars_accepted():
+    # Values read from arrays are numpy scalars, not int or float subclasses.
+    result = equilibrium(spread_model(), thrust=np.float32(0.0), steps=np.int64(4),
+                         free=(np.int64(0), np.int64(2), np.int64(4)))
+    assert result["position"][2] == pytest.approx(Z_STAR, abs=1e-8)
