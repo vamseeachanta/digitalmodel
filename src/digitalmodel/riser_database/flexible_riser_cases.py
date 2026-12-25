@@ -38,6 +38,11 @@ Limits:
   ('10" upper West', '10" lower West') on the same arch; its two lines meet
   the buoy 0.051 m apart in the example. The arch's tethers and bridles and
   the umbilical pair on it are not catalogued; the bridge refuses both rows.
+- The pliant-S rows (A02 Pliant S, East and West pairs) have the same two-line
+  layout on the 6D buoy 'Arch'; each lower line also carries its seabed
+  tether (``lower_line.tether``, from 11_links.yml, no clamp). The arch's
+  tethers and bridles and the umbilical pair are not catalogued; the bridge
+  refuses both rows.
 - The steep wave base is a drawing shape in the example; the bridge anchors
   End B at the base height. Bend stiffeners are not carried.
 - Waves other than a row's own and vessel offsets are parametric inputs, not
@@ -215,10 +220,48 @@ def extract_row(source_dir: str | Path, line_name: str, *,
             "contents": {"density_kg_m3": float(lower["ContentsDensity"]) * 1000.0,
                          "pressure_pa": float(lower["ContentsPressure"]) * 1000.0},
         }
+        lower_tether = _lower_line_tether(source_dir, lower)
+        if lower_tether is not None:
+            row["lower_line"]["tether"] = lower_tether
     tether = _seabed_tether(source_dir, line)
     if tether is not None:
         row["tether"] = tether
     return row
+
+
+def _lower_line_tether(source_dir: Path, lower: dict[str, Any]) -> dict[str, Any] | None:
+    """The tether link from a seabed anchor to the lower line of an arch pair.
+
+    The pliant-S lower line (A02 Pliant S) is held down near its anchor by one
+    tether in 11_links.yml, measured along the line from End A or End B as the
+    example gives it (``arclength_from``); the example puts no clamp on the
+    line at the tether. Returns None if no link names the line.
+    """
+    path = source_dir / "includes" / "11_links.yml"
+    if not path.exists():
+        return None
+    links = [link for link in _include(source_dir, "11_links.yml")["Links"]
+             if any(c[0] == lower["Name"] for c in link[_LINK_CONNECTION])]
+    if not links:
+        return None
+    if len(links) != 1:
+        raise ValueError("extract_row reads one tether per lower line only")
+    (link,) = links
+    ends = {c[0]: c for c in link[_LINK_CONNECTION]}
+    if set(ends) != {"Anchored", lower["Name"]} or link["LinkType"] != "Tether":
+        raise ValueError("extract_row reads a tether from Anchored to the lower line only")
+    anchor, on_line = ends["Anchored"], ends[lower["Name"]]
+    if len(on_line) < 5 or on_line[4] not in ("End A", "End B") or on_line[1:3] != [0, 0]:
+        raise ValueError("extract_row reads a tether on the line axis from End A or End B only")
+    return {
+        "link": link["Name"],
+        "link_type": "tether",
+        "anchor_position_m": [float(v) for v in anchor[1:4]],
+        "line_arclength_m": float(on_line[3]),
+        "arclength_from": on_line[4],
+        "unstretched_length_m": float(link["UnstretchedLength"]),
+        "axial_stiffness_n": float(link["Stiffness"]) * 1000.0,
+    }
 
 
 _LINK_CONNECTION = "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo"
