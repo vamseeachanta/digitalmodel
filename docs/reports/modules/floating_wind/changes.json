@@ -13,5 +13,10 @@
     "change": "Adds the concept screen (floaters and screening): a synthetic spar with the IEA 15 MW topside, its hydrostatics, natural periods and the four screening checks worked by hand (H10). Three defects are fixed. LoadCase accepted an infinite peak period, which gave a dynamic amplification of 1.0 and passed the motion check, and read tp_s=True as 1 s (F8). ScreeningCriteria accepted a reversed or NaN modal band, which let natural periods inside the band pass, infinite limits, which made a check vacuous, and a mooring stiffness without an allowable offset, which skipped the offset check (F9). An empty load-case list raised a bare min() error (F10).",
     "date": "2026-12-25",
     "revision": "C"
+  },
+  {
+    "change": "Adds the semi-submersible floater: a synthetic three-column semi with the IEA 15 MW topside, its waterplane, KB, BM, KG, GM, natural periods and the four screening checks worked by hand (H11). Two defects are fixed. SemiSubmersible accepted infinite dimensions, masses and coefficients, which gave a NaN or infinite GM or period while feasible stayed True, and read column_diameter=True as a 1 m column (F12). It accepted columns that overlap on their ring, which counts the shared waterplane and volume twice (F13).",
+    "date": "2026-12-25",
+    "revision": "D"
   }
 ]

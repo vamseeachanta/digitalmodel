@@ -153,6 +153,15 @@
       "reference_farm_mw": 100.0,
       "reference_turbine_mw": 10.0
     },
+    "semi": {
+      "column_diameter": 12.5,
+      "column_radius": 40.0,
+      "draft": 20.0,
+      "n_columns": 3,
+      "pontoon_height": 7.0,
+      "pontoon_volume": 10000.0,
+      "steel_mass_t": 4000.0
+    },
     "spar": {
       "diameter": 15.0,
       "draft": 120.0,
@@ -290,6 +299,68 @@
       "tower_mass_t": 1263.0
     },
     "topside_cg_above_swl_m": 112.60855263157895
+  },
+  "semi": {
+    "checks": [
+      {
+        "basis": "intact GM vs caller-set minimum (default 1.0 m, 0030/ND 10.2.4; DNV-OS-C301 states none)",
+        "limit": 1.0,
+        "margin": 2.9886687937734386,
+        "name": "stability",
+        "passed": true,
+        "value": 3.9886687937734386
+      },
+      {
+        "basis": "natural periods vs wave band 5-16s",
+        "limit": 16.0,
+        "margin": 1.9822732560366383,
+        "name": "modal",
+        "passed": true,
+        "value": 17.98227325603664
+      },
+      {
+        "basis": "max(heave,pitch) DAF at Tp=14s",
+        "limit": 2.0,
+        "margin": 0.49029224678888794,
+        "name": "motion",
+        "passed": true,
+        "value": 1.509707753211112
+      },
+      {
+        "basis": "steady offset magnitude = |load| / mooring stiffness vs allowable",
+        "limit": 30.0,
+        "margin": 10.0,
+        "name": "mooring",
+        "passed": true,
+        "value": 20.0
+      }
+    ],
+    "f12_boolean_diameter": "ValidationError: Value error, must be a number, not a boolean",
+    "f12_infinite_diameter": "ValidationError: Input should be a finite number",
+    "f13_overlapping_columns": "ValidationError: Value error, columns overlap: adjacent spacing 2 R sin(pi/n) must exceed column_diameter",
+    "governing_check": "motion",
+    "governing_margin": 0.49029224678888794,
+    "passed": true,
+    "properties": {
+      "BM_m": 20.162259862501337,
+      "GM_m": 3.9886687937734386,
+      "KB_m": 6.736854839479229,
+      "KG_m": 22.910445908207127,
+      "archetype": "semi",
+      "ballast_mass_t": 8875.670559658281,
+      "displacement_t": 15155.670559658281,
+      "draft_m": 20.0,
+      "feasible": true,
+      "heave_natural_period_s": 17.98227325603664,
+      "notes": [],
+      "pitch_natural_period_s": 64.48090121743597,
+      "pitch_radius_gyration_m": 54.24522788844167,
+      "steel_mass_t": 4000.0,
+      "tendon_stabilised": false,
+      "topside_mass_t": 2280.0,
+      "total_mass_t": 15155.670559658281,
+      "waterplane_area_m2": 368.1553890925539
+    }
   },
   "worked": {
     "capex_per_kw": 4000.0,
