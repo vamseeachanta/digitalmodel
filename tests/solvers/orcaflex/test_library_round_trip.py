@@ -287,3 +287,24 @@ def test_int_dict_key_is_a_reference(runner):
     after = {"Groups": {"Structure": {7: "Model"}}, "Winches": [{"Name": 7}]}
     before = {"Winches": after["Winches"], "Groups": after["Groups"]}
     assert runner._compare(before, after)["reference_order"] == [["Groups", "Winches"]]
+
+
+@pytest.mark.parametrize("first, second", [("On", "Yes"), ("007", "7"), ("1.50", "1.5")])
+def test_earlier_colliding_definition_does_not_hide_a_later_definer(runner, tmp_path,
+                                                                   first, second):
+    # YAML reads both names as one value; the LineType before the line must not
+    # mask the buoy that the converter writes after it.
+    text = (f"General:\n  StageDuration: [10]\nLineTypes:\n  - Name: {first}\n    OD: 0.1\n"
+            f"6DBuoys:\n  - Name: {second}\n    Mass: 1\n"
+            f"Lines:\n  - Name: L1\n    LineType: {first}\n    Connection: [{second}, Fixed]\n")
+    row = runner.round_trip(tmp_path, write(tmp_path, "jumper/x.yml", text))
+    assert (row["outcome"], row["failure_class"], row["reference_order"], row["diffs"]) == (
+        "fail", "reference-order", [["Lines", "6DBuoys"]], [])
+
+
+def test_compare_earlier_colliding_definition_does_not_hide_a_later_definer(runner):
+    after = {"LineTypes": [{"Name": 7}], "Lines": [{"Name": "L1", "Connection": [7]}],
+             "6DBuoys": [{"Name": 7}]}
+    before = {"LineTypes": after["LineTypes"], "6DBuoys": after["6DBuoys"],
+              "Lines": after["Lines"]}
+    assert runner._compare(before, after)["reference_order"] == [["Lines", "6DBuoys"]]

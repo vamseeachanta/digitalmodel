@@ -6,7 +6,7 @@ s1 is compared with s2, so a loss in the first merge is not detected. The
 existing converters and ``is_semantically_equivalent`` do the work; YAML level
 only. A dependency key (BaseFile, IncludeFile, RestartingFrom) that changes
 top-level position fails as dependency-moved, because OrcaFlex loads a file in
-order. A top-level section that names an object defined only in a later
+order. A top-level section that names an object defined in a later
 section, where the source did not, fails as reference-order; a name may be
 text, a bool, an integer, a float or a date, as YAML reads an unquoted name,
 and is compared as text. Rows carry no
@@ -149,7 +149,11 @@ def _defined(node: object) -> set[str]:
 
 def _forward_references(document: dict) -> set[tuple[str, str, str]]:
     """(section, later section, name) where a top-level section names an object
-    that is defined only in a later top-level section.
+    that is defined in a later top-level section.
+
+    Only the section's own definitions are skipped, so an earlier object whose
+    name reads as the same value (YAML ``On``/``Yes``, ``007``/``7``) does not
+    hide a later definer.
 
     Orcina: "the referenced object appears before any references to it".
     """
@@ -157,8 +161,7 @@ def _forward_references(document: dict) -> set[tuple[str, str, str]]:
     defined = [_defined(document[key]) for key in keys]
     found = set()
     for i, key in enumerate(keys):
-        earlier = set().union(*defined[: i + 1])
-        for name in _names(document[key]) - earlier:
+        for name in _names(document[key]) - defined[i]:
             later = next((keys[j] for j in range(i + 1, len(keys)) if name in defined[j]), None)
             if later:
                 found.add((key, later, name))
@@ -171,7 +174,7 @@ def _compare(before: dict, after: object) -> dict:
     OrcaFlex reads a text file line by line and ``BaseFile`` clears the model
     before loading, so a dependency key (``_DEPENDENCY_KEYS``) at a different
     top-level index in ``after`` than in ``before`` fails as dependency-moved.
-    A reference to an object defined only in a later top-level section, absent
+    A reference to an object defined in a later top-level section, absent
     from ``before``, fails as reference-order (``reference_order`` lists each
     as [section, later section]). Any other change of top-level order is
     reported in ``section_order_changed`` and does not fail the row.
