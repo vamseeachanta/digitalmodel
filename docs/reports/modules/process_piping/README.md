@@ -8,7 +8,8 @@ line sizing and fix F2; revision D adds the reverse-osmosis stage
 screen and fixes F3 and F4; revision E adds the four-code B31
 wall comparison and fixes F5 and F6; revision F adds flange
 rating and bolting and fixes F7 to F9; revision G checks the
-network solver against EPANET on the Net1 loops. All inputs are
+network solver against EPANET on the Net1 loops; revision H
+completes the F1 guard. All inputs are
 synthetic; code values and physical validation are `NOT_EVALUATED`.
 
 ## Rebuild

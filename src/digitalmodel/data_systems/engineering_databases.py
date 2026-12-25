@@ -167,6 +167,7 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         if has_flex_section:
             _check_flex_joint_section(row["flex_joint_section"], row)
         _check_flowline_section(row["flowline_section"], row)
+        _check_straked_section(row["straked_section"], row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -232,6 +233,29 @@ def _check_flowline_section(section: dict[str, Any], row: dict[str, Any]) -> Non
     top = row.get("flex_joint_section") or row.get("stress_joint") or {"length_m": 0.0}
     if section["length_m"] + top["length_m"] >= row["line_length_m"]:
         raise CatalogueValidationError("flowline section: End A section and flowline must leave riser pipe")
+
+
+def _check_straked_section(section: dict[str, Any], row: dict[str, Any]) -> None:
+    """Straked run after End A: riser pipe OD and bore, starts at the End A section, room for the rest."""
+    layers = section["coating_layers"]
+    values = [section[k] for k in ("start_arc_length_m", "length_m", "od_m", "id_m", "cdn", "cdz")]
+    values += [layer[k] for layer in layers for k in ("thickness_m", "density_kg_per_m3")]
+    if not layers:
+        raise CatalogueValidationError("straked section: at least one coating layer is required")
+    if not all(math.isfinite(v) for v in values):
+        raise CatalogueValidationError("straked section: values must be finite")
+    if not math.isclose(section["od_m"], row["od_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("straked section: OD must equal the riser pipe OD")
+    if not math.isclose(section["id_m"], row["riser_pipe_id_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("straked section: ID must equal riser_pipe_id_m")
+    top = row.get("flex_joint_section") or row.get("stress_joint") or {"length_m": 0.0}
+    if not math.isclose(section["start_arc_length_m"], top["length_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("straked section: must start at the end of the End A section")
+    if top["length_m"] + section["length_m"] + row["flowline_section"]["length_m"] >= row["line_length_m"]:
+        raise CatalogueValidationError("straked section: End A, straked and flowline must leave riser pipe")
+    cdn = {item["line_type"]: item["cdn"] for item in row.get("normal_drag", {}).get("line_type_cdn", [])}
+    if section["line_type"] in cdn and cdn[section["line_type"]] != section["cdn"]:
+        raise CatalogueValidationError("straked section: Cdn differs from normal_drag for its line type")
 
 
 def _check_normal_drag(drag: dict[str, Any]) -> None:
@@ -551,6 +575,8 @@ def load_scr_configurations(
     ``flex_joint`` row carries ``flex_joint_section``, its first section at
     End A; ``_check_flex_joint_section`` gives the checks applied. Every row
     carries ``flowline_section``, its last run of sections at End B;
-    ``_check_flowline_section`` gives the checks applied.
+    ``_check_flowline_section`` gives the checks applied. Every row also
+    carries ``straked_section``, the run of straked sections after End A with
+    its coating layers; ``_check_straked_section`` gives the checks applied.
     """
     return load_database("scr_configurations", directory, allow_synthetic=allow_synthetic)
