@@ -15,6 +15,34 @@ exceeded, rotor speed within the controller limits, region 2 at the controller
 tip-speed ratio and fine pitch, pitch rising above rated, peak thrust at rated,
 and a power coefficient below the Betz limit.
 
+## Cross-code check (HAWCStab2)
+
+`hawc2_crosscheck.yml` is written by
+`scripts/fowt/crosscheck_nrel5mw_rotor_hawc2.py` and tested by
+`tests/floating_wind/test_nrel5mw_rotor_hawc2_crosscheck_7307.py`. It compares
+this table's thrust with the HAWCStab2 steady operational data of the DTU HAWC2
+NREL 5 MW model, published in OpenFAST/openfast_toolbox at
+`29901f25b30d5445b74ebce8b0701a173fc65861` (Apache License 2.0),
+`data/NREL5MW/hawc2/data/operational_data.opt` (SHA-256 `ffb07169...3659a55`,
+pinned in full in the script), 22 rows from 4 to 25 m/s.
+
+**Comparator class: cross-code.** Both tables are blade-element-momentum steady
+results from different codes and blade models. The check is a representation
+check, not a measurement or an independent validation; no acceptance limit for
+the difference is established.
+
+| Wind speed range | Derived minus HAWCStab2 thrust | Note |
+|---|---|---|
+| 4 to 6 m/s | -14.7 % to -0.2 % | schedules differ: HAWCStab2 holds 6.9 rpm minimum rotor speed; ROSCO `VS_MinOMSpd` gives 3.41 rpm |
+| 7 to 11 m/s | +0.7 % to +1.9 % | region 2 |
+| 12 to 14 m/s | +2.9 % to +0.3 % | derived rated wind speed 11.45 m/s; HAWCStab2 pitches from 12 m/s |
+| 15 to 25 m/s | -0.1 % to -4.1 % | derived pitch 0.2 to 1.2 degree above HAWCStab2 |
+
+Thrust differences of the derived NREL 5 MW table against HAWCStab2, by wind speed range.
+
+The derived file's own `comparator` block stays `none`: the derivation reads no
+steady-state table. The cross-check is a separate file.
+
 ## Sources
 
 Retrieved 2026-12-25 from `https://raw.githubusercontent.com/<repository>/<revision>/<path>`,
