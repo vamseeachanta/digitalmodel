@@ -717,6 +717,62 @@
     "rise_m": 118.28398875,
     "span_m": 782.81182506
   },
+  "spread_stiffness": {
+    "f37_boolean_q0": "ValueError: q0 must be six finite real numbers, got array([False, False, False, False, False, False])",
+    "f37_nan_q0": "ValueError: q0 must be six finite real numbers, got array([nan,  0.,  0.,  0.,  0.,  0.])",
+    "f37_short_q0": "ValueError: q0 must be six finite real numbers, got array([0., 0., 0., 0., 0.])",
+    "int_q0_k33_n_per_m": 22202.7,
+    "k_matrix": [
+      [
+        141692.0,
+        0.0,
+        0.0,
+        0.0,
+        -1796149.4,
+        0.0
+      ],
+      [
+        0.0,
+        141692.0,
+        0.0,
+        1796149.4,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        22202.7,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        1796149.8,
+        0.0,
+        60613930.5,
+        0.0,
+        0.0
+      ],
+      [
+        -1796149.8,
+        0.0,
+        0.0,
+        0.0,
+        60613930.5,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        30383234.0
+      ]
+    ]
+  },
   "standardization": {
     "capex_both": {
       "array_cable": 200.0,
