@@ -246,6 +246,17 @@ def _weld_preheat(fn):
     return fn(composition, 30.0, 1.5, 5.0)
 
 
+def _hull_resistance_holtrop(fn):
+    # Holtrop and Mennen (1982) p. 170 numerical example at 25 kn; the 25 kn row is compared.
+    return fn(
+        length_waterline_m=205.0, beam_m=32.0, draft_m=10.0, draft_forward_m=10.0,
+        displacement_volume_m3=37500.0, midship_coefficient=0.98, waterplane_coefficient=0.75,
+        lcb_percent_lwl_forward=-0.75, stern_shape_cstern=10, bulb_transverse_area_m2=20.0,
+        bulb_centre_height_m=4.0, transom_area_m2=16.0, appendage_areas_m2=[50.0],
+        appendage_form_factors=[1.5], speeds_knots=[25.0],
+    )["rows"][0]
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())

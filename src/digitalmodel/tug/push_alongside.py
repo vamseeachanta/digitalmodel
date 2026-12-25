@@ -100,12 +100,23 @@ def tug_push_alongside(
 
     span = x_f - x_a
     # Wind per V^2 and the current part, so the limiting wind speed is exact.
-    qw = 0.5 * rho_a * aw  # N per (m/s)^2 per unit coefficient
-    fw_unit, mw_unit = qw * cyw, qw * length * cnw
-    fc = 0.5 * rho_w * vc**2 * ac * cyc
-    mc = 0.5 * rho_w * vc**2 * ac * length * cnc
-    fw, mw = fw_unit * vw**2, mw_unit * vw**2
-    force, moment = fw + fc, mw + mc
+    # As in required_bollard_pull (#6400): an input that overflows a float
+    # raises ValueError, never OverflowError or an infinite push.
+    try:
+        qw = 0.5 * rho_a * aw  # N per (m/s)^2 per unit coefficient
+        fw_unit, mw_unit = qw * cyw, qw * length * cnw
+        fc = 0.5 * rho_w * vc**2 * ac * cyc
+        mc = 0.5 * rho_w * vc**2 * ac * length * cnc
+        fw, mw = fw_unit * vw**2, mw_unit * vw**2
+        force, moment = fw + fc, mw + mc
+        finite = all(math.isfinite(v) for v in (
+            fw_unit, mw_unit, fc, mc, fw, mw, force, moment,
+            (moment - force * x_a) / (x_f - x_a)))
+    except OverflowError:
+        finite = False
+    if not finite:
+        raise ValueError(
+            "push required is not finite: the inputs overflow a float")
 
     def share(f: float, m: float) -> tuple[float, float]:
         f_fwd = (m - f * x_a) / span
