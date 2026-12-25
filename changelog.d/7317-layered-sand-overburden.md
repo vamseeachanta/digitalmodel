@@ -1,0 +1,1 @@
+- Lateral pile case generator: `api_sand` accepts layered sand profiles, with the ultimate resistance formed from the integrated vertical effective stress as in OpenPile 1.0.3 `api_sand`; non-contiguous layers are refused (#7317).
