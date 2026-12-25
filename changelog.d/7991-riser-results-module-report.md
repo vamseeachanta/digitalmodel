@@ -1,1 +1,1 @@
-- Add the `riser_results` module report with a hand-worked strength and fatigue exchange example; the schema guards now raise `ValueError` for integers too large for a float, and the exporter refuses boolean case-row values (#7991).
+- Add the `riser_results` module report with a hand-worked strength and fatigue exchange example, counted in the capability-report inventory; the schema guards now raise `ValueError` for integers too large for a float, and the exporter refuses boolean case-row values (#7991).
