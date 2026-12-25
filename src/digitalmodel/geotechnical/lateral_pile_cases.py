@@ -10,6 +10,8 @@ beam-on-springs solver (``py_curves.solve_lateral_pile``) and returns plain
 values suitable for a later MCP tool.
 
 Supported soil methods: ``matlock_1970_soft_clay`` (layered soft clay),
+``api_rp2a_soft_clay_table`` (the API RP 2A-WSD point table of the same
+curve, static and cyclic; layered, with no defaults),
 ``api_sand`` (sand; C1, C2, C3, k and the effective unit weight are caller
 inputs per layer, with no figure fits built in; layered profiles use the
 integrated vertical effective stress), ``pisa_cowden_clay_py``,
@@ -37,6 +39,7 @@ from typing import Any, Mapping, Sequence
 import yaml
 from jsonschema import Draft202012Validator
 
+from digitalmodel.geotechnical.api_clay_table_py import api_soft_clay_table_py
 from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
 from digitalmodel.geotechnical.pisa_py import (
     DEFAULT_NORMALIZED_DISPLACEMENTS,
@@ -191,6 +194,9 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
                                     displacements_m=grid,
                                     cyclic=bool(spec["load_case"].get("cyclic", False)))
         return family.curves
+    if method == "api_rp2a_soft_clay_table":
+        return _api_clay_table_curves(soil["layers"], depths, float(geometry["diameter_m"]),
+                                      bool(spec["load_case"].get("cyclic", False)))
     if method == "api_sand":
         return _sand_curves(soil["layers"], depths, float(geometry["diameter_m"]),
                             numerics, bool(spec["load_case"].get("cyclic", False)))
@@ -477,8 +483,40 @@ def _stiff_clay_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float,
     return tuple(curves)
 
 
+# The SoftClay fields, in order; the same inputs as the Matlock and stiff-clay methods.
+_API_CLAY_TABLE_INPUTS = _STIFF_CLAY_INPUTS
+
+
+def _api_clay_table_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                           diameter_m: float, cyclic: bool) -> tuple[Curve, ...]:
+    """API RP 2A-WSD point-table soft-clay springs with integrated sigma'_v.
+
+    su, gamma', eps50 and J have no defaults; each layer supplies them.
+    """
+    method = "api_rp2a_soft_clay_table"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _API_CLAY_TABLE_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        soil = SoftClay(*(float(layer[name]) for name in _API_CLAY_TABLE_INPUTS))
+        curves.append(api_soft_clay_table_py(
+            soil, depth_m=depth, diameter_m=diameter_m, cyclic=cyclic,
+            effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
+    return tuple(curves)
+
+
 def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
-    """Solve one case spec; return head response, peak moment and equilibrium."""
+    """Solve one case spec; return head response, peak moment and equilibrium.
+
+    For every method the result carries the head rotation (second-order
+    one-sided difference, rad) and the displacement and bending-moment
+    profiles at the solver nodes (``depths_m``, ``displacement_profile_m``,
+    ``moment_profile_kn_m``; the moment is zero at the free head and toe).
+    """
     numerics = DEFAULT_NUMERICS | dict(spec.get("numerics", {}))
     geometry, load = spec["geometry"], spec["load_case"]
     length = float(geometry["embedded_length_m"])
@@ -516,16 +554,23 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     moments = [0.0] + [ei * (y[i - 1] - 2 * y[i] + y[i + 1]) / h**2
                        for i in range(1, nodes - 1)] + [0.0]
     peak = max(range(nodes), key=lambda i: abs(moments[i]))
+    # Second-order one-sided difference at the head (positive y in the load
+    # direction, z downward): rotation dy/dz in rad.
+    head_rotation = (-3.0 * y[0] + 4.0 * y[1] - y[2]) / (2.0 * h)
     output: dict[str, Any] = {
         "case_id": spec.get("case_id", "lp-base"),
         "method": spec["soil"]["method"],
         "head_displacement_m": y[0],
+        "head_rotation_rad": head_rotation,
         "max_moment_kn_m": abs(moments[peak]),
         "max_moment_depth_m": depths[peak],
         "iterations": result.iterations,
         "residual_kn": result.residual_kn,
         "force_balance_kn": result.force_balance_kn,
         "moment_balance_kn_m": result.moment_balance_kn_m,
+        "depths_m": list(depths),
+        "displacement_profile_m": list(y),
+        "moment_profile_kn_m": moments,
         "numerics": numerics,
     }
     if pisa:

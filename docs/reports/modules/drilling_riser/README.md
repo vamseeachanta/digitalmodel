@@ -2,7 +2,7 @@
 
 The [module report](index.html) reviews `stackup`, `assembly`,
 `heave_response`, `motion_clearance`, `section`, `riser_properties`, `tool_passage`,
-`landing_string`, `oilfield_weight_buildup` and `drift_off` in `src/digitalmodel/drilling_riser`. It works the minimum
+`landing_string`, `oilfield_weight_buildup`, `drift_off`, `damping`, `response_correction`, `conductor_response`, `conductor_capacity` and `operability` in `src/digitalmodel/drilling_riser`. It works the minimum
 slip-ring tension, the minimum top tension with one tensioner lost and the rig
 capacity check by hand and sweeps the mud weight (revision A). It works the
 heave period with risers, the stroke budget, riser travel at the tensioner and
@@ -12,13 +12,21 @@ properties, buoyancy diameter and tension balance of `riser_properties`
 (revision D), and the clearance, minimum bore and connector spacing of
 `tool_passage` (revision E), and the landing-string tension ledger, bore stress
 and oilfield weight tally of `landing_string` and `oilfield_weight_buildup`
-(revision F), and the drift-off screen of `drift_off` (revision G), with the F16 fix of revision H. It records ten fixed defects (a negative failure count read
+(revision F), and the drift-off screen of `drift_off` (revision G), with the F16 fix of revision H, and the Rayleigh damping of `damping` (revision I), and the flex-joint response correction of `response_correction` (revision J), and the wellhead conductor moment of `conductor_response` (revision K), and the
+jetted conductor capacity of `conductor_capacity` (revision L), and the Hs limit,
+operability fraction and watch circle of `operability` (revision M). It records twenty-two fixed defects (a negative failure count read
 PASS; a fractional failure count was truncated; a huge integer heave raised
 OverflowError; a float overflow in the section properties raised OverflowError
 or gave inf; a float overflow in the joint properties gave inf; a float overflow in the
 tool-passage sums gave inf; the oilfield tally returned NaN, inf or negative
 values without input checks, F13 and F14; a negative drift-off lead-time margin read
-drift_off, F15; a sweep end reported as a limit, F16) and six open findings. The other drilling_riser modules are not covered yet.
+drift_off, F15; a sweep end reported as a limit, F16; an unknown damping key raised KeyError, F17;
+Rayleigh coefficient units, F18; a negative decision angle gave a negative utilisation, F20;
+an unchecked maximum-limit override, F21; conductor moments that overflowed to NaN or inf, F22;
+an overstated stand-off moment factor in a docstring, F23; a huge integer raised
+OverflowError, F24; a boolean or -inf section length, F25; negative widths and
+diameters, F26; unchecked scatter entries, F28; an Hs limit or watch circle
+that overflowed to inf, F29; an empty scatter read 0.0, F30, revision N) and nine open findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 

@@ -16,9 +16,31 @@ angle is in vessel axes; the host trim (2 deg semisubmersible, 6 deg spar) is
 not applied.
 
 All three rows come from the public Orcina A05 example models (`sources.yml`).
-They are example inputs, not field designs. The straked sections carry a
-two-layer coating and strakes that are not recorded here; the stress joint
-profile stays in the source models. Each row carries `normal_drag`: the
+They are example inputs, not field designs. Every row carries
+`straked_section`, the run of `Straked` sections that follows the End A
+section (`07_lines.yml` and `05_line_types.yml`), lengths summed: 1219.505 m
+(4001 ft) on the semisubmersible flex-joint line and the spar line, 1213.104 m
+(3980 ft) on the stress-joint line. It starts at the end of the End A section
+(`start_arc_length_m`), has the riser pipe OD and bore, the source Cdn 1.6 and
+Cdz 0.25, and the two layers of the source coating "Coating and Strake"
+(`02_var_data.yml`, `Coatingsorlinings`), inner layer first: 6.096 mm
+(0.02 ft) at 922.663 kg/m3 (57.6 lb/ft3), then 24.384 mm (0.08 ft) at
+1281.477 kg/m3 (80 lb/ft3). The source gives the strakes only through this
+coating and the Cdn; strake geometry (height, pitch, starts) is not held. The loader refuses a row without it, an OD or bore other than the
+riser pipe's, a start other than the End A section length, a run that leaves
+no riser pipe between it and the flowline, an empty layer list, and a Cdn
+other than the one `normal_drag` gives the line type. Every row carries
+`axial_drag`, the source Cdz of each line type on the line in the order of
+`normal_drag` (`05_line_types.yml`): 0 for `Flexjoint`, `TSJ`, `Riser Pipe`
+and `Flowline`, 0.25 for `Straked`. The loader refuses a negative or
+non-finite Cdz, line types other than those of `normal_drag` or in another
+order, and a straked Cdz other than the straked section's. The
+`a05-semisub-tsj` row carries `stress_joint`, the End A section of line type
+`TSJ`: 9.144 m long (30 ft) with 0.549 m target segments, bore 180.975 mm and
+no coating. Its OD follows the "TSJ Profile" table, arc length from the
+section start against OD: 347.472 mm at End A to the 231.775 mm riser pipe at
+9.144 m (wall 83.249 mm to 25.400 mm). The table holds only these two points;
+the interpolation between them is the solver's and is not recorded here. Each row carries `normal_drag`: the
 models' "Generic Drag" table of normal drag coefficient Cdn against Reynolds
 number (16 points, Re 1e4 to 2.5e7, Cdn 1.2 falling to 0.4 at Re 5.1e5 and
 rising to 0.7), the solver's Reynolds-number basis ("Flow direction"), the
@@ -30,6 +52,27 @@ against restoring moment in N.m, from the models' "Flexjoint Stiffness"
 variable data, kip.ft converted at 1 kip.ft = 1355.8179483314 N.m): 30 points
 to 14.99 deg for the semisubmersible and 25 points to 15 deg for the spar. The
 stress-joint row's End A is fixed in bending (`Infinity`) and has no table.
+The loader refuses a `tapered_stress_joint` row without `stress_joint`, a
+`stress_joint` on any other row, and a profile that does not start at 0, end at
+the section length and the riser pipe OD, or keep its OD above the bore.
+The two flex-joint rows also carry `flex_joint_section`, the first section
+of the line at End A (line type `Flexjoint` in `07_lines.yml` and
+`05_line_types.yml`): 2.743 m long (9 ft), target segments 0.549 m (1.8 ft,
+semisubmersible) and 0.305 m (1 ft, spar), the riser pipe OD and the
+180.975 mm riser pipe bore, and no coating. The loader refuses a `flex_joint`
+row without `flex_joint_section`, the field on any other row, a bore at or
+above the OD, an OD other than the riser pipe OD, and a section as long as the
+line.
+Every row also carries `flowline_section`, the last run of `Flowline`
+sections at End B (`07_lines.yml` and `05_line_types.yml`), lengths summed:
+426.720 m (600 ft + 800 ft, semisubmersible lines) and 612.648 m (410 ft +
+1600 ft, spar), the riser pipe OD, the `flowline_id_m` bore, and the riser
+pipe's coating (0.006 m, 57.6 lb/ft3 = 922.663 kg/m3). The loader refuses a
+row without it, an OD other than the riser pipe OD, a bore other than
+`flowline_id_m`, and a flowline that leaves no riser pipe after the End A
+section. The source's target segment lengths along the flowline run (80 ft
+on both semisubmersible lines; 40 ft then 80 ft on the spar line) are not held;
+the modular writer uses the caller's segment length.
 
 Not established: published field SCR configurations, TLP and FPSO hosts, site
 touchdown soil, and cited ranges for parametric studies. Study axes passed to

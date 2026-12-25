@@ -146,3 +146,45 @@ def test_decimal_section_fields():
     assert beam_shear_uc(sec, 200.0).unity_check == pytest.approx(0.384432, abs=1e-6)
     assert torsional_shear_uc(sec, Decimal("3000")).unity_check == pytest.approx(
         0.261124, abs=1e-6)
+
+
+def test_thin_wall_has_no_cancellation():
+    # D = 1e10 in, t = 1e-7 in: in floats D - 2t rounds to D, so the
+    # difference forms D^2 - d^2 and D^4 - d^4 give 0.  The factored forms
+    # give, exactly to float precision:
+    #   A  = pi t (D - t)                    = pi * 1e-7 * 1e10 = 1000 pi
+    #   Ip = (pi/8) t (D - t) (D^2 + d^2)    = (pi/8) * 1e3 * 2e20 = 2.5e22 pi
+    # V = 1000 kips: fv = 2000 / (1000 pi) = 0.63662 ksi, UC 0.0442097
+    # Mt = 1e12 kip-in: fvt = 1e12 * 5e9 / (2.5e22 pi) = 0.063662 ksi, UC 0.00442097
+    sec = _section(outer_diameter=1e10, wall_thickness=1e-7)
+    b = beam_shear_uc(sec, 1000.0)
+    assert b.details["A"] == pytest.approx(1000.0 * math.pi, rel=1e-12)
+    assert b.unity_check == pytest.approx(2.0 / math.pi / 14.4, rel=1e-12)
+    assert b.unity_check == pytest.approx(0.0442097, abs=1e-7)
+    r = torsional_shear_uc(sec, 1e12)
+    assert r.details["Ip"] == pytest.approx(2.5e22 * math.pi, rel=1e-12)
+    assert r.unity_check == pytest.approx(0.0442097 / 10.0, abs=1e-8)
+
+
+def test_large_diameter_torsion_does_not_form_d4():
+    # D = 1e80 in, t = 1 in: D^4 = 1e320 overflows a float.  Factored:
+    #   Ip = (pi/8) * 1 * 1e80 * 2e160 = 2.5e239 pi
+    #   Mt = 1e200 kip-in: fvt = 1e200 * 5e79 / (2.5e239 pi) = 2e40 / pi ksi
+    sec = _section(outer_diameter=1e80)
+    r = torsional_shear_uc(sec, 1e200)
+    assert r.details["Ip"] == pytest.approx(2.5e239 * math.pi, rel=1e-12)
+    assert r.applied_stress == pytest.approx(2e40 / math.pi, rel=1e-12)
+    assert not r.passes
+
+
+@pytest.mark.parametrize("func", [beam_shear_uc, torsional_shear_uc])
+@pytest.mark.parametrize("fields", [
+    pytest.param(dict(outer_diameter=1e300, wall_thickness=1e290), id="A-Ip-overflow"),
+    pytest.param(dict(outer_diameter=1e-170, wall_thickness=1e-171), id="A-Ip-underflow"),
+    pytest.param(dict(yield_strength=5e-324), id="allowable-underflow"),
+])
+def test_float_overflow_or_underflow_is_refused(func, fields):
+    # An A or Ip of inf would give a zero stress and a false PASS; 0 or a
+    # zero allowable would divide by zero.  Both are refused.
+    with pytest.raises(ValueError):
+        func(_section(**fields), 1.0)

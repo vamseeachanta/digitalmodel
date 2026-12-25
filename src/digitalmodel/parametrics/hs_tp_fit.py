@@ -26,6 +26,19 @@ Method (stated so the fit can be repeated):
 The fit describes the record it was given. It is not a design value: extreme
 values, directionality and the record's representativeness for a site are
 not established by this fit.
+
+:func:`fit_wave_scatter_row` fits the held hourly series behind a
+``data/wave_scatter`` row by its id (``HELD_SERIES``). On the NDBC 44008 and
+42002 2019-2023 records the model Hs quantiles from 50 % to 99.9 % lie within
+5 % of the record's; the 1 % quantile does not (tested). The 2006-2009 Exmouth
+record is refused: its sigma(h) fit is not positive at Hs 0.45 m. On the
+NDBC 44008 2015-2018 record the same 5 % holds from 50 % up; the fitted median
+Tp of its 3.0-3.5 m bin is 3.06 % under the record's (tested).
+
+``months`` fits one season. On the three NDBC rows the winter (12, 1, 2) and
+summer (6, 7, 8) fits hold their season's Hs quantiles from 50 % to 99 %
+within 5 %. The 44008 2019-2023 winter median is 2.00 m, the summer median
+1.02 m, so a pooled fit does not describe either season (tested).
 """
 
 from __future__ import annotations
@@ -168,22 +181,101 @@ def fit_hs_tp_joint_model(
     }}
 
 
+def _months(months: Sequence[int] | None) -> list[int] | None:
+    if months is None:
+        return None
+    if isinstance(months, (str, bytes)):
+        raise CaseSpecError("months must be a sequence of calendar months 1 to 12")
+    try:
+        values = list(months)
+    except TypeError:
+        raise CaseSpecError("months must be a sequence of calendar months 1 to 12") from None
+    if (not values or any(isinstance(m, bool) or not isinstance(m, int) or not 1 <= m <= 12
+                          for m in values) or len(set(values)) != len(values)):
+        raise CaseSpecError("months must be distinct integers 1 to 12, at least one")
+    return sorted(values)
+
+
 def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
                      bin_width_m: float = 0.5, min_bin_count: int = 50,
-                     hs_method: str = "mm") -> dict[str, Any]:
+                     hs_method: str = "mm",
+                     months: Sequence[int] | None = None) -> dict[str, Any]:
     """Fit the joint model to an hourly record read by ``wave_scatter.read_hourly``.
 
     Hours missing Hs or Tp are skipped; ``diagnostics.source`` names the file.
+    ``months`` (calendar months 1 to 12 of ``time_utc``, UTC) restricts the fit
+    to a season, for example ``(12, 1, 2)``; ``diagnostics.months`` names them
+    and ``diagnostics.n_pairs_all_months`` counts the pairs of every month.
     """
     from digitalmodel.data_systems import wave_scatter
 
+    season = _months(months)
     rows = wave_scatter.read_hourly(path)
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    every = [r for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    pairs = [(r["hs_m"], r["tp_s"]) for r in every
+             if season is None or r["time_utc"].month in season]
     if not pairs:
-        raise CaseSpecError(f"{path}: no hour holds both Hs and Tp")
+        raise CaseSpecError(f"{path}: no hour holds both Hs and Tp"
+                            + ("" if season is None else f" in months {season}"))
     hs, tp = zip(*pairs)
     fit = fit_hs_tp_joint_model(hs, tp, hs_path=hs_path, tp_path=tp_path,
                                 bin_width_m=bin_width_m, min_bin_count=min_bin_count,
                                 hs_method=hs_method)
-    fit["diagnostics"].update(source=Path(path).as_posix(), hours_in_file=len(rows))
+    diag = fit["diagnostics"]
+    diag.update(source=Path(path).as_posix(), hours_in_file=len(rows),
+                n_pairs_all_months=len(every), months=season or list(range(1, 13)))
+    if season is not None:
+        names = ", ".join(str(m) for m in season)
+        diag["not_established"] = [
+            "wave direction: the fit pools all directions"
+            if item.startswith("wave direction and season") else item
+            for item in diag["not_established"]
+        ] + [f"season: months {names} only; the fit does not describe the other months, "
+             "and year-to-year variation within the season is pooled"]
+    return fit
+
+
+# Hourly series held behind the ``data/wave_scatter`` rows, by row id. Each is
+# read by ``wave_scatter.read_hourly``; a row without a held series is absent.
+HELD_SERIES = {
+    "ndbc-44008-2023": "NDBC_44008_2023",
+    "dotwa-rottnest-island-02-2005-2010": "DOTWA_ROTTNEST_02",
+    "dotwa-exmouth-2006-2009": "DOTWA_EXMOUTH",
+    "dotwa-cape-naturaliste-02-2011-2020": "DOTWA_CAPE_NATURALISTE_02",
+    "ndbc-44008-2019-2023": "NDBC_44008_2019_2023",
+    "ndbc-42002-2019-2023": "NDBC_42002_2019_2023",
+    "ndbc-44008-2015-2018": "NDBC_44008_2015_2018",
+}
+
+
+def fit_wave_scatter_row(row_id: str, *, hs_path: str, tp_path: str,
+                         bin_width_m: float = 0.5, min_bin_count: int = 50,
+                         hs_method: str = "mm",
+                         months: Sequence[int] | None = None) -> dict[str, Any]:
+    """Fit the joint model to the held hourly series of a ``data/wave_scatter`` row.
+
+    ``diagnostics`` also names the row, its ``citation_id`` and its
+    ``period_basis`` (NDBC rows use DPD, the dominant period; DoT WA rows use
+    the spectral peak period), because the fitted Tp is of that kind. The pair
+    count of every month must equal the row's ``record.valid_hours``;
+    ``months`` selects a season as in :func:`fit_hs_tp_record`.
+
+    Raises:
+        CaseSpecError: unknown row, a series that disagrees with its row, or a
+            fit refused by :func:`fit_hs_tp_joint_model`.
+    """
+    from digitalmodel.data_systems import wave_scatter
+
+    if row_id not in HELD_SERIES:
+        raise CaseSpecError(f"{row_id!r}: no held hourly series; known rows: {sorted(HELD_SERIES)}")
+    row = wave_scatter.scatter_row(row_id)
+    fit = fit_hs_tp_record(getattr(wave_scatter, HELD_SERIES[row_id]), hs_path=hs_path,
+                           tp_path=tp_path, bin_width_m=bin_width_m,
+                           min_bin_count=min_bin_count, hs_method=hs_method,
+                           months=months)
+    diag = fit["diagnostics"]
+    if diag["n_pairs_all_months"] != row["record"]["valid_hours"]:
+        raise CaseSpecError(f"{row_id}: {diag['n_pairs_all_months']} pairs in the series, "
+                            f"{row['record']['valid_hours']} valid hours in the row")
+    diag.update(row_id=row_id, citation_id=row["citation_id"], period_basis=row["period_basis"])
     return fit

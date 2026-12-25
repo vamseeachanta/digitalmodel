@@ -8,6 +8,7 @@ import ast
 import hashlib
 import html
 import json
+import math
 from pathlib import Path
 import re
 from types import SimpleNamespace
@@ -16,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/drilling_riser"
 OUT = "docs/reports/modules/drilling_riser"
 MODULES = ("stackup", "assembly", "heave_response", "motion_clearance", "section", "riser_properties",
-           "tool_passage", "landing_string", "oilfield_weight_buildup", "drift_off")
+           "tool_passage", "landing_string", "oilfield_weight_buildup", "drift_off", "damping",
+           "response_correction", "conductor_response", "conductor_capacity", "operability")
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -103,6 +105,82 @@ CHANGES = [{
         "sweep_end (a lower bound on the watch circle) instead of limit. The generic "
         "drillship case reaches a limit inside the sweep, so its numbers are unchanged."
     ),
+}, {
+    "revision": "I", "date": "2026-12-25",
+    "change": (
+        "Adds damping: Rayleigh coefficients for a 1 % target at 0.05 Hz and 0.5 Hz "
+        "and the modal damping they give, worked by hand; the target is returned at "
+        "both frequencies and the minimum lies at their geometric mean. Fix F17: "
+        "structural_damping_ratio raised KeyError for a material or joint type the "
+        "table does not hold; it now raises ValueError naming the choices. Fix F18: "
+        "the docstrings gave alpha and beta as dimensionless; they are now [1/s] and "
+        "[s]. F19 (the tabulated damping ratios cite documents that are not public "
+        "and are not re-read here) stays open."
+    ),
+}, {
+    "revision": "J", "date": "2026-12-25",
+    "change": (
+        "Adds response_correction: a residual fit on eight synthetic pairs that lie on "
+        "a line returns that line, and the corrected, decision and utilisation values "
+        "of an upward and a downward correction, a seven-pair fit and an out-of-domain "
+        "angle are worked by hand; the decision angle is never below the physics angle. "
+        "Fix F20: flexjoint_utilisation took a signed decision angle as given, so -1 deg "
+        "gave a utilisation of -0.25; it now uses the magnitude, as the envelope's "
+        "max(abs(...)) does. Fix F21: a fj_max_limit_deg override of 0 raised "
+        "ZeroDivisionError and a negative, NaN or infinite one was dropped from the "
+        "max() without a note; it now raises ValueError."
+    ),
+}, {
+    "revision": "K", "date": "2026-12-25",
+    "change": (
+        "Adds conductor_response: the Hetenyi beam-on-elastic-foundation moment of a "
+        "synthetic conductor (H 100 kN, h_stack 5 m, k 0.4 MN/m2, EI 1 GN.m2, beta "
+        "0.1 1/m) is worked by hand; the analytic peak is 703.227 kN.m at 4.636 m and "
+        "the 201-node grid maximum reads 0.027 % below it. Fix F22: an extreme k / EI "
+        "ratio or H * h_stack product gave NaN or inf moments or ZeroDivisionError; it "
+        "now raises ValueError. Fix F23: the docstring said omitting the stand-off "
+        "moment understates the peak about 10 times; the factor depends on beta "
+        "h_stack and is 2.18 here."
+    ),
+}, {
+    "revision": "L", "date": "2026-12-25",
+    "change": (
+        "Adds conductor_capacity: a synthetic jetted 0.9144 m conductor, 60 m into clay "
+        "with Su 2 kPa at the mudline rising 1.5 kPa/m, is worked by hand: effective "
+        "overburden, depth-averaged Su (47 kPa), alpha-method skin friction, the SPE "
+        "77357 jetted capacity at 1 and 10 days from a 1,000 kN weight on bit, and the "
+        "Matlock shallow and deep pressures. F24 (a huge integer input or an "
+        "out-of-range result raised OverflowError or gave inf) and the boolean half "
+        "of F25 (a section length of True was read as 1 m) were fixed by #7712. Fix "
+        "F25, second half: a -inf section length now raises ValueError. Fix F26: a "
+        "negative width or diameter gave negative shaft or torsional resistance; it "
+        "now raises ValueError. F27 (below 0.01 day the set-up term is negative, so "
+        "the capacity falls below the weight on bit) stays open."
+    ),
+}, {
+    "revision": "M", "date": "2026-12-25",
+    "change": (
+        "Adds operability: a synthetic 0.8 m/m RAO with a 2.0 m allowable motion gives "
+        "an Hs limit of 2.5 m, three of five synthetic sea states (1.0 to 4.0 m) are at "
+        "or below it, and 5 % of 1,500 m water depth gives a 75 m watch circle, each "
+        "worked by hand. Fix F28: the scatter entries of operability_fraction were not "
+        "checked, so a NaN Hs counted as a non-operable sea state and a negative or "
+        "boolean Hs as an operable one; each now raises ValueError. Fix F29: finite "
+        "inputs whose Hs limit or watch circle left the float range returned inf; they "
+        "now raise ValueError. F30 (an empty scatter reads 0.0) and F31 (the amplitude "
+        "basis of the allowable motion is not stated) stay open. The operability atlas "
+        "is rebuilt as 52cce70ba717 with an identical grid, and the generic campaign "
+        "basis takes the new operability.py digest."
+    ),
+}, {
+    "revision": "N", "date": "2026-12-25",
+    "change": (
+        "Fix F30: operability_fraction gave 0.0 for an empty scatter, which read as "
+        "never operable although no sea state was evaluated; an empty list, tuple or "
+        "array now raises ValueError, and the two tests that pinned 0.0 now assert "
+        "the refusal. The operability atlas is rebuilt for the new operability.py "
+        "digest with an identical grid. F31 stays open."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + [
     "scripts/reports/build_drilling_riser_module_report.py",
@@ -116,12 +194,56 @@ SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + 
     "tests/drilling_riser/test_landing_oilfield_report_7102.py",
     "tests/drilling_riser/test_drift_off_margin_7102.py",
     "tests/drilling_riser/test_drift_off_sweep_end_7102.py",
+    "tests/drilling_riser/test_damping_report_7102.py",
+    "tests/drilling_riser/test_response_correction_report_7102.py",
+    "tests/drilling_riser/test_conductor_response_report_7102.py",
+    "tests/drilling_riser/test_conductor_capacity_report_7102.py",
+    "tests/drilling_riser/test_conductor_capacity_revision_l_7102.py",
+    "tests/drilling_riser/test_operability_revision_m_7102.py",
+    "src/digitalmodel/residual/model.py",
     f"{PACKAGE}/drift_off_config.yml",
     "src/digitalmodel/subsea/mooring_analysis/designer.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
 INVENTORY = {
+    "operability.significant_wave_height_limit": ("RAO [m/m] > 0; allowable motion [m] >= 0.", "m: allowable / RAO; ValueError when the result is not finite (F29); amplitude basis not stated (F31)."),
+    "operability.operability_fraction": ("Hs entries [m], finite and >= 0 (F28); Hs limit [m] >= 0.", "Count of entries at or below the limit (1e-9 relative) over the count; equal weights; ValueError for an empty scatter (F30)."),
+    "operability.watch_circle_radius_m": ("Offset [% of depth] >= 0; water depth [m] >= 0.", "m: offset / 100 x depth; ValueError when the result is not finite (F29)."),
+    "conductor_capacity.GRAVITY": ("-", "Default gravity 9.81 m/s2; every weight function takes gravity as an argument."),
+    "conductor_capacity.ShaftResistance": ("-", "Increments and running sums of a shaft resistance, first entry zero."),
+    "conductor_capacity.tubular_mass_per_length": ("Do [m] > 0; 0 <= Di < Do; rho [kg/m3] >= 0.", "kg/m: pi/4 (Do^2 - Di^2) rho."),
+    "conductor_capacity.fluid_column_mass_per_length": ("D [m] >= 0; rho [kg/m3] >= 0.", "kg/m: pi/4 D^2 rho."),
+    "conductor_capacity.apparent_mass_per_length": ("Do, Di [m]; rho_steel, rho_i, rho_e [kg/m3] >= 0.", "kg/m: m_steel + pi/4 Di^2 rho_i - pi/4 Do^2 rho_e (Archimedes)."),
+    "conductor_capacity.string_weight": ("(mass [kg/m], length [m] >= 0) segments; g [m/s2] > 0.", "N: g sum(m L); ValueError for a huge integer (F24)."),
+    "conductor_capacity.submerged_string_weight_to_depth": ("z below mudline [m]; stick-up [m]; (apparent mass, length >= 0 or +inf) sections; top mass [kg].", "N: apparent mass of the hanging length times g; ValueError for a boolean or -inf section length (F25)."),
+    "conductor_capacity.weight_on_bit": ("String weight; R [-] >= 0.", "R times the weight, same unit (SPE 77357 R about 0.8)."),
+    "conductor_capacity.effective_overburden_profile": ("Non-decreasing depths [m]; submerged unit weights [kN/m3]; surface stress.", "kPa: trapezoidal integral of the unit weight."),
+    "conductor_capacity.depth_averaged_profile": ("Non-decreasing depths [m]; values.", "Running trapezoidal average from the first depth."),
+    "conductor_capacity.skin_friction_profile": ("Su [kPa] >= 0; sigma'_v [kPa] > 0, same length.", "kPa: alpha Su by the API RP 2GEO alpha method, reused from geotechnical.piles."),
+    "conductor_capacity.unit_end_bearing_clay": ("Su [kPa] >= 0; Nc [-] (9).", "kPa: Nc Su, reused from geotechnical.piles."),
+    "conductor_capacity.cumulative_shaft_resistance": ("Depths [m]; unit resistance; widths >= 0 (F26).", "ShaftResistance: dQ = (r_i-1 + r_i)/2 w_i dz."),
+    "conductor_capacity.factored_resistance": ("Resistance; FS > 0.", "Resistance / FS."),
+    "conductor_capacity.cement_bonded_length": ("Conductor penetration [m]; top of cement [m].", "max(L - z_TOC, 0) [m]."),
+    "conductor_capacity.cement_bond_capacity": ("D [m] > 0; bond stress [Pa] >= 0; length [m] >= 0.", "N: pi D f L."),
+    "conductor_capacity.jetted_conductor_capacity": ("Q0 [kN]; Su_avg [kPa] >= 0; D [m] > 0; z [m] >= 0; t [day] > 0, capped at 10 by default; k 0.055.", "kN: Q0 + k Su_avg (2 + log10 t) pi D z (SPE 77357); below 0.01 day the set-up term is negative (F27)."),
+    "conductor_capacity.matlock_shallow_pressure": ("Su, sigma'_v [kPa] >= 0; z [m] >= 0; D [m] > 0; J 0.5.", "kPa: 3 Su + sigma'_v + J Su z / D (Matlock 1970)."),
+    "conductor_capacity.matlock_deep_pressure": ("Su [kPa] >= 0.", "kPa: 9 Su (Matlock 1970)."),
+    "conductor_capacity.matlock_ultimate_pressure": ("As matlock_shallow_pressure.", "kPa: the lesser of the shallow and deep pressures."),
+    "conductor_capacity.shaft_torsional_resistance": ("Axial increments; diameters >= 0 (F26).", "ShaftResistance: dT = dQ D / 2."),
+    "conductor_capacity.tube_torsional_yield_torque": ("Do [m] > 0; 0 <= Di < Do; tau >= 0.", "tau J / (Do / 2), J = pi (Do^4 - Di^4) / 32."),
+    "conductor_response.ConductorResponse": ("-", "Depth grid x [m] below mudline, M(x) [N.m], beta [1/m], M0 = H h_stack [N.m]; max_moment_nm is the largest |M| on the grid."),
+    "conductor_response.solve_conductor_moment": ("H [N] >= 0; h_stack [m] >= 0; k [N/m2] > 0; EI [N.m2] > 0; grid depth in 1/beta; n_nodes >= 2.", "ConductorResponse: M = M0 e^-bx (cos bx + sin bx) + (H/b) e^-bx sin bx; ValueError when beta, the grid depth, M0 or H/b is not finite (F22)."),
+    "damping.DAMPING_RATIOS": ("-", "Tabulated structural damping ratios [-] by material (steel, titanium) and joint type (bare, buoyant, bolted_connector); cited documents not public (F19)."),
+    "damping.structural_damping_ratio": ("Material; joint type, keys of DAMPING_RATIOS.", "Damping ratio [-], fraction of critical; ValueError naming the choices for an unknown key (F17)."),
+    "damping.rayleigh_damping_coefficients": ("omega_1, omega_2 [rad/s] > 0; zeta [-] >= 0.", "(alpha [1/s], beta [s]): alpha = 2 zeta w1 w2 / (w1 + w2), beta = 2 zeta / (w1 + w2) (F18 units)."),
+    "response_correction.VON_MISES_COVERAGE": ("-", "Text marking the von Mises channel as uncorrected (physics only)."),
+    "response_correction.FlexjointModels": ("upper, lower: fitted ResidualModel per flex joint.", "Frozen pair of residual models."),
+    "response_correction.CorrectedFlexjoint": ("-", "Raw, corrected and decision static angles [deg], escalated flag, status and provenance."),
+    "response_correction.fit_flexjoint_models": ("Measured and predicted angle sequences [deg] per joint; magnitudes used.", "FlexjointModels; a joint with fewer than 8 finite pairs or an out-of-bounds fit escalates (identity)."),
+    "response_correction.correct_flexjoint_response": ("RiserResponse; FlexjointModels.", "CorrectedFlexjoint: decision = max(corrected, raw) over the joint magnitudes [deg]."),
+    "response_correction.flexjoint_utilisation": ("Decision angle [deg], finite, magnitude used (F20); criteria; dyn_angle_deg >= 0; fj_max_limit_deg > 0 if given (F21).", "max(theta / mean limit, (theta + dyn) / max limit) [-]."),
+    "damping.modal_damping_equivalent": ("alpha [1/s] >= 0; beta [s] >= 0; frequency [Hz] > 0.", "zeta_n = alpha / (2 w_n) + beta w_n / 2 [-], w_n = 2 pi f."),
     "drift_off.CONFIG_PATH": ("-", "Path of drift_off_config.yml, the generic banded drillship config."),
     "drift_off.SCREENING_DISCLAIMER": ("-", "Text attached to every result: quasi-static lower bound on time to limit, not a dynamic result."),
     "drift_off.STATION_HELD": ("-", "Status 'station_held': net force <= 0 N."),
@@ -315,6 +437,21 @@ def embedded_json(value):
     ).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
+def _round_floats(value, places=12):
+    """Round NumPy-derived floats so the committed results rebuild on every runner.
+
+    A least-squares fit or a NumPy sin/cos differs in its last bits between NumPy
+    builds and CPUs (a fitted bias of 4.95e-16 against 0 on another runner).
+    """
+    if isinstance(value, float):
+        return round(value, places) + 0.0
+    if isinstance(value, dict):
+        return {k: _round_floats(v, places) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_round_floats(v, places) for v in value]
+    return value
+
+
 def _refusal(call):
     try:
         call()
@@ -371,6 +508,163 @@ def calculate_drift():
             "vessel": config["vessel"], "rows": rows}
 
 
+DAMP = {"f1_hz": 0.05, "f2_hz": 0.5, "zeta": 0.01,
+        "check_hz": [0.02, 0.05, 0.158113883008419, 0.5, 1.0]}
+
+
+def calculate_damping():
+    """Call damping on synthetic target frequencies (revision I)."""
+    from digitalmodel.drilling_riser import damping
+
+    d = DAMP
+    w1, w2 = 2.0 * math.pi * d["f1_hz"], 2.0 * math.pi * d["f2_hz"]
+    alpha, beta = damping.rayleigh_damping_coefficients(w1, w2, d["zeta"])
+    rows = [{"freq_hz": f, "zeta": damping.modal_damping_equivalent(alpha, beta, f)} for f in d["check_hz"]]
+    table = {m: {j: damping.structural_damping_ratio(m, j) for j in joints}
+             for m, joints in damping.DAMPING_RATIOS.items()}
+    return {"inputs": d, "omega_1": w1, "omega_2": w2, "alpha": alpha, "beta": beta, "rows": rows,
+            "table": table,
+            "f17_unknown_material": _refusal(lambda: damping.structural_damping_ratio("aluminium", "bare")),
+            "f17_unknown_joint": _refusal(lambda: damping.structural_damping_ratio("steel", "welded"))}
+
+
+RESP = {"pred_deg": [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25],
+        "up": {"upper": [1.2, 0.1], "lower": [0.8, 0.0]},
+        "down": {"upper": [0.8, 0.0], "lower": [0.8, 0.0]},
+        "angle_upper_deg": 1.5, "angle_lower_deg": -1.0, "out_of_domain_upper_deg": 2.5,
+        "mean_limit_deg": 2.0, "max_limit_deg": 4.0, "von_mises_factor": 0.67, "dyn_angle_deg": 0.5}
+
+
+def calculate_response_correction():
+    """Call response_correction on synthetic pairs that lie on a line (revision J)."""
+    from digitalmodel.drilling_riser import response_correction as rc
+    from digitalmodel.drilling_riser.envelope import EnvelopeCriteria
+    from digitalmodel.drilling_riser.riser_response import RiserResponse
+
+    d = RESP
+    crit = EnvelopeCriteria(d["mean_limit_deg"], d["max_limit_deg"], d["von_mises_factor"])
+
+    def models(case, n=len(d["pred_deg"])):
+        p = d["pred_deg"][:n]
+        (su, bu), (sl, bl) = d[case]["upper"], d[case]["lower"]
+        return rc.fit_flexjoint_models(
+            measured_upper_deg=[su * x + bu for x in p], predicted_upper_deg=p,
+            measured_lower_deg=[sl * x + bl for x in p], predicted_lower_deg=p)
+
+    def response(upper):
+        return RiserResponse(z_m=[0.0, 1.0], deflection_m=[0.0, 0.0], bending_moment_nm=[0.0, 0.0],
+                             angle_lower_rad=math.radians(d["angle_lower_deg"]),
+                             angle_upper_rad=math.radians(upper))
+
+    def case(m, upper=d["angle_upper_deg"]):
+        cf = rc.correct_flexjoint_response(response(upper), m)
+        return {"raw_deg": cf.raw_static_angle_deg, "corrected_deg": cf.corrected_static_angle_deg,
+                "decision_deg": cf.decision_static_angle_deg, "status": cf.status,
+                "utilisation": rc.flexjoint_utilisation(cf.decision_static_angle_deg, crit,
+                                                        dyn_angle_deg=d["dyn_angle_deg"])}
+
+    up = models("up")
+    fit = {j: {"scale": getattr(up, j).scale, "bias": getattr(up, j).bias, "status": getattr(up, j).status}
+           for j in ("upper", "lower")}
+    return _round_floats({"inputs": d, "fit_up": fit, "up": case(up), "down": case(models("down")),
+            "seven_pairs": case(models("up", n=7)), "out_of_domain": case(up, d["out_of_domain_upper_deg"]),
+            "f20_minus_one_deg": rc.flexjoint_utilisation(-1.0, crit),
+            "f21_zero_limit": _refusal(lambda: rc.flexjoint_utilisation(1.0, crit, fj_max_limit_deg=0.0)),
+            "f21_nan_limit": _refusal(lambda: rc.flexjoint_utilisation(1.0, crit, fj_max_limit_deg=math.nan))})
+
+
+COND = {"shear_n": 100.0e3, "stand_off_m": 5.0, "soil_modulus_n_per_m2": 4.0e5, "ei_nm2": 1.0e9,
+        "profile_x_m": [0.0, 5.0, 10.0, 20.0, 40.0]}
+
+
+def calculate_conductor():
+    """Call conductor_response on a synthetic conductor (revision K)."""
+    from digitalmodel.drilling_riser import conductor_response as cr
+
+    d = COND
+    kw = {k: d[k] for k in ("shear_n", "stand_off_m", "soil_modulus_n_per_m2", "ei_nm2")}
+    r = cr.solve_conductor_moment(**kw)
+    beta = r.beta_per_m
+    bx = math.atan(1.0 / (1.0 + 2.0 * beta * d["stand_off_m"]))
+    m0, h = r.stand_off_moment_nm, d["shear_n"]
+    peak = math.exp(-bx) * (m0 * (math.cos(bx) + math.sin(bx)) + h / beta * math.sin(bx))
+    soil_only = math.exp(-math.pi / 4.0) * math.sin(math.pi / 4.0) * h / beta
+    # The grid maximum comes from NumPy sin/cos, whose last bits differ between
+    # NumPy builds and CPUs; round it so the committed results rebuild everywhere.
+    grid_max = round(r.max_moment_nm, 3)
+    profile = []
+    for x in d["profile_x_m"]:
+        e, c, s = math.exp(-beta * x), math.cos(beta * x), math.sin(beta * x)
+        profile.append({"x_m": x, "moment_nm": m0 * e * (c + s) + h / beta * e * s})
+    return {"inputs": d, "beta_per_m": beta, "stand_off_moment_nm": m0,
+            "peak_x_m": bx / beta, "peak_moment_nm": peak, "grid_max_moment_nm": grid_max,
+            "grid_shortfall_pct": round(100.0 * (peak - grid_max) / peak, 9),
+            "soil_only_peak_nm": soil_only, "peak_ratio": peak / soil_only, "profile": profile,
+            "f22_large_beta": _refusal(lambda: cr.solve_conductor_moment(**dict(
+                kw, soil_modulus_n_per_m2=1.0e300, ei_nm2=1.0e-10))),
+            "f22_zero_beta": _refusal(lambda: cr.solve_conductor_moment(**dict(
+                kw, soil_modulus_n_per_m2=1.0e-300, ei_nm2=1.0e300))),
+            "f22_moment_overflow": _refusal(lambda: cr.solve_conductor_moment(**dict(
+                kw, shear_n=1.0e200, stand_off_m=1.0e200)))}
+
+
+CAP = {"depths_m": [0.0, 20.0, 40.0, 60.0], "su_mudline_kpa": 2.0, "su_gradient_kpa_m": 1.5,
+       "submerged_unit_weight_kn_m3": 6.0, "diameter_m": 0.9144, "string_weight_n": 1.25e6,
+       "utilisation_ratio": 0.8, "times_day": [0.01, 1.0, 10.0],
+       "matlock_points": [{"z_m": 2.0, "su_kpa": 5.0, "sv_kpa": 12.0}, {"z_m": 10.0, "su_kpa": 17.0, "sv_kpa": 60.0}]}
+
+
+def calculate_conductor_capacity():
+    """Call conductor_capacity on a synthetic jetted conductor (revision L)."""
+    from digitalmodel.drilling_riser import conductor_capacity as cc
+
+    d = CAP
+    z = d["depths_m"]
+    su = [d["su_mudline_kpa"] + d["su_gradient_kpa_m"] * x for x in z]
+    sv = cc.effective_overburden_profile(z, [d["submerged_unit_weight_kn_m3"]] * len(z))
+    su_avg = cc.depth_averaged_profile(z, su)
+    friction = cc.skin_friction_profile(su[1:], sv[1:])
+    q0 = cc.weight_on_bit(d["string_weight_n"], d["utilisation_ratio"]) / 1000.0
+    jetted = [{"t_day": t, "q_kn": cc.jetted_conductor_capacity(q0, su_avg[-1], d["diameter_m"], z[-1], t)}
+              for t in d["times_day"]]
+    matlock = [{**pt, "shallow_kpa": cc.matlock_shallow_pressure(pt["su_kpa"], pt["sv_kpa"], pt["z_m"], d["diameter_m"]),
+                "deep_kpa": cc.matlock_deep_pressure(pt["su_kpa"]),
+                "ultimate_kpa": cc.matlock_ultimate_pressure(pt["su_kpa"], pt["sv_kpa"], pt["z_m"], d["diameter_m"])}
+               for pt in d["matlock_points"]]
+    return {"inputs": d, "su_kpa": su, "sv_kpa": sv, "su_avg_kpa": su_avg,
+            "friction_kpa": [0.0] + friction, "q0_kn": q0, "jetted": jetted, "matlock": matlock,
+            "f27_below_0_01_day_kn": cc.jetted_conductor_capacity(q0, su_avg[-1], d["diameter_m"], z[-1], 0.001),
+            "f24_huge_integer": _refusal(lambda: cc.tubular_mass_per_length(10**400, 0.0, 7850.0)),
+            "f25_boolean_length": _refusal(lambda: cc.submerged_string_weight_to_depth(
+                30.0, 5.0, [(100.0, True), (50.0, math.inf)])),
+            "f25_minus_inf_length": _refusal(lambda: cc.submerged_string_weight_to_depth(
+                30.0, 5.0, [(100.0, -math.inf), (50.0, math.inf)])),
+            "f26_negative_width": _refusal(lambda: cc.cumulative_shaft_resistance([0.0, 10.0], [5.0, 5.0], [-2.0, -2.0])),
+            "f26_negative_diameter": _refusal(lambda: cc.shaft_torsional_resistance([0.0, 100.0], [-1.0, -1.0]))}
+
+
+OPER = {"rao_m_per_m": 0.8, "allowable_motion_m": 2.0, "hs_scatter_m": [1.0, 2.0, 2.5, 3.0, 4.0],
+        "offset_pct": 5.0, "water_depth_m": 1500.0}
+
+
+def calculate_operability():
+    """Call operability on a synthetic RAO, scatter and water depth (revision M)."""
+    from digitalmodel.drilling_riser import operability as op
+
+    d = OPER
+    hs_limit = op.significant_wave_height_limit(d["rao_m_per_m"], d["allowable_motion_m"])
+    return {"inputs": d, "hs_limit_m": hs_limit,
+            "rows": [{"hs_m": hs, "operable": hs <= hs_limit} for hs in d["hs_scatter_m"]],
+            "fraction": op.operability_fraction(d["hs_scatter_m"], hs_limit),
+            "watch_circle_m": op.watch_circle_radius_m(d["offset_pct"], d["water_depth_m"]),
+            "f28_nan_entry": _refusal(lambda: op.operability_fraction([1.0, math.nan, 3.0], 2.5)),
+            "f28_negative_entry": _refusal(lambda: op.operability_fraction([1.0, -2.0, 3.0], 2.5)),
+            "f28_boolean_entry": _refusal(lambda: op.operability_fraction([1.0, True], 2.5)),
+            "f29_hs_limit_overflow": _refusal(lambda: op.significant_wave_height_limit(1e-320, 1e10)),
+            "f29_watch_circle_overflow": _refusal(lambda: op.watch_circle_radius_m(1e308, 1e308)),
+            "f30_empty_scatter": _refusal(lambda: op.operability_fraction([], 3.0))}
+
+
 def calculate():
     """Call the public API on the synthetic inputs."""
     from digitalmodel.drilling_riser import assembly, stackup
@@ -396,7 +690,10 @@ def calculate():
     return {"inputs": i, "worked": worked, "mud_sweep": sweep,
             "heave": heave, "clearance_sweep": clearance_sweep,
             "section": calculate_section(i), "joint": calculate_joint(i),
-            "tool": calculate_tool(i), "landing": calculate_landing(i), "drift": calculate_drift()}
+            "tool": calculate_tool(i), "landing": calculate_landing(i), "drift": calculate_drift(),
+            "damping": calculate_damping(), "correction": calculate_response_correction(),
+            "conductor": calculate_conductor(), "capacity": calculate_conductor_capacity(),
+            "operability": calculate_operability()}
 
 
 def calculate_landing(i):
@@ -610,6 +907,30 @@ def render(data):
     dr = data["drift"]
     d0 = dr["rows"][0]
     dc = d0["components_kn"]
+    dm = data["damping"]
+    rk = data["correction"]
+    cd = data["conductor"]
+    cc = data["capacity"]
+    om = data["operability"]
+    oper_rows = "".join(f"<tr><td>{r['hs_m']:.3f}</td><td>{'yes' if r['operable'] else 'no'}</td></tr>"
+                        for r in om["rows"])
+    cap_rows = "".join(
+        f"<tr><td>{z:.3f}</td><td>{su:.3f}</td><td>{sv:.3f}</td><td>{sa:.3f}</td><td>{f:.3f}</td></tr>"
+        for z, su, sv, sa, f in zip(cc["inputs"]["depths_m"], cc["su_kpa"], cc["sv_kpa"],
+                                    cc["su_avg_kpa"], cc["friction_kpa"]))
+    jet_rows = "".join(f"<tr><td>{j['t_day']:.3f}</td><td>{j['q_kn']:.3f}</td></tr>" for j in cc["jetted"])
+    cond_rows = "".join(
+        f"<tr><td>{p['x_m']:.3f}</td><td>{p['moment_nm'] / 1e3:.3f}</td></tr>" for p in cd["profile"])
+    corr_rows = "".join(
+        f"<tr><td>{esc(label)}</td><td>{rk[k]['raw_deg']:.3f}</td><td>{rk[k]['corrected_deg']:.3f}</td>"
+        f"<td>{rk[k]['decision_deg']:.3f}</td><td>{esc(rk[k]['status'])}</td><td>{rk[k]['utilisation']:.3f}</td></tr>"
+        for k, label in (("up", "Upward fit, 1.2 x + 0.1"), ("down", "Downward fit, 0.8 x"),
+                         ("seven_pairs", "Seven pairs only"), ("out_of_domain", "Upper angle 2.5 deg")))
+    damp_rows = "".join(
+        f"<tr><td>{r['freq_hz']:.3f}</td><td>{r['zeta']:.6f}</td></tr>" for r in dm["rows"])
+    ratio_rows = "".join(
+        f"<tr><td>{esc(m)}</td><td>{esc(j)}</td><td>{v:.3f}</td></tr>"
+        for m, joints in dm["table"].items() for j, v in joints.items())
     drift_rows = "".join(
         f"<tr><td>{r['t_now_s']:.0f}</td><td>{r['time_to_limit_s']:.3f}</td><td>{r['lead_time_margin_s']:.3f}</td>"
         f"<td>{r['point_of_disconnect_m']:.3f}</td><td>{esc(r['status'])}</td></tr>" for r in dr["rows"])
@@ -636,7 +957,7 @@ pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
 <header><h1>Drilling riser module report: tension chain, heave and riser travel</h1>
-<p>Minimum slip-ring tension, minimum top tension with tensioners lost, rig tensioner capacity check and the flat-factor screen (revision A); hull heave, stroke budget, riser travel at the tensioner and deck clearance (revision B); tubular section properties (revision C); joint properties (revision D); tool passage (revision E); landing string and oilfield weight tally (revision F); drift-off screen (revision G); draft for technical review.</p></header>
+<p>Minimum slip-ring tension, minimum top tension with tensioners lost, rig tensioner capacity check and the flat-factor screen (revision A); hull heave, stroke budget, riser travel at the tensioner and deck clearance (revision B); tubular section properties (revision C); joint properties (revision D); tool passage (revision E); landing string and oilfield weight tally (revision F); drift-off screen (revision G); structural damping (revision I); flex-joint response correction (revision J); wellhead conductor moment (revision K); draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
@@ -648,10 +969,15 @@ nav a {{ margin-right: 1em; }}
 <p>Revision E adds <code>tool_passage</code>. A synthetic 450.0 mm tool in a 480.0 mm bore has {td['clearance_mm']:.3f} mm radial clearance; at a required 12.7 mm radial the minimum bore is {td['minimum_id_mm']:.3f} mm; a 1.2 m connector and a 9.0 m tool need {td['spacing_m']:.3f} m with the 1.5 m default margin [H]. One defect is fixed (F10): two functions returned <code>inf</code> on float overflow and now raise <code>ValueError</code>. An oversize tool still returns a negative clearance (F11, open), and the default margin has no source (F12, open).</p>
 <p>Revision F adds <code>landing_string</code> and <code>oilfield_weight_buildup</code>. A synthetic 0.200 m by 0.020 m string 1,000 m long in water, carrying a 100 kN effective payload, has a hook load of {lb['hook_load_n'] / 1e3:.3f} kN and an axial-force stretch of {lb['axial_stretch_m'] * 1e3:.3f} mm; a 10 MPa surface pressure raises the top wall tension by p<sub>s</sub> A<sub>i</sub> to {lp['wall_tension_top_n'] / 1e3:,.3f} kN and leaves the hook load unchanged [H]. A synthetic 21 in by 19.5 in riser 1,000 ft long, full of 12 ppg mud, closed-end and with 400 ft of 40 in, 30 lb/ft&sup3; modules, weighs {lw['wet_weight_lb']:,.0f} lb wet and needs {lw['top_tension_lb']:,.0f} lb at a factor of 1.25 [H]. One defect is fixed (F14): seven conversion, tension and pressure helpers returned NaN, <code>inf</code> or a negative density with no error and now raise <code>ValueError</code>.</p>
 <p>Revision G adds <code>drift_off</code>. For the generic drillship config (230 m by 40 m, 12 m draft, 4,000 m&sup2; windage, effective mass 150,000 t at the low end of its band) in a collinear 3.0 m Hs, 0.3 m/s current and 15 m/s wind, the environmental force is {d0['f_env_n'] / 1e3:.3f} kN [H, S]. With the 1,500 m riser the watch circle is {d0['r_watch_m']:.3f} m ({esc(d0['governing_limit'])} governs), and from a 5 m offset at rest the vessel reaches it in {d0['time_to_limit_s']:.3f} s; with a 60 s EDS the lead-time margin is {d0['lead_time_margin_s']:.3f} s [H, S]. The review found and fixed one defect. F15: the status tested the time to limit less the EDS duration but not the elapsed time <code>t_now_s</code>, which the margin subtracts, so 100 s after the start the screen reported a margin of {dr['rows'][2]['lead_time_margin_s']:.3f} s with status drift_off. It now reports escalate [S, T]. F16 stayed open in revision G; revision H fixes it (section 8).</p>
+<p>Revision I adds <code>damping</code>. Rayleigh coefficients for a 1 % target at 0.05 Hz and 0.5 Hz are &alpha; = {dm['alpha']:.9f} 1/s and &beta; = {dm['beta']:.9f} s; the modal damping they give is 1 % at both frequencies and falls to {dm['rows'][2]['zeta']:.6f} at their geometric mean, 0.158 Hz [H]. The review fixed two defects. F17: an unknown material or joint type raised <code>KeyError</code>, which a caller catching <code>ValueError</code> misses; it now raises <code>ValueError</code> naming the choices. F18: the docstrings gave &alpha; and &beta; as dimensionless; they are [1/s] and [s]. F19 stays open: the tabulated damping ratios cite two documents that are not public, and their values are not re-read here (section 8).</p>
+<p>Revision J adds <code>response_correction</code>. Eight synthetic pairs on the line 1.2 x + 0.1 give a fitted scale of {rk['fit_up']['upper']['scale']:.3f} and bias of {rk['fit_up']['upper']['bias']:.3f}; a 1.5 deg physics angle is corrected to {rk['up']['corrected_deg']:.3f} deg, and with 0.5 deg of dynamic angle against the 2 deg mean and 4 deg maximum limits the flex-joint utilisation is {rk['up']['utilisation']:.3f} [H]. A downward fit corrects the angle to {rk['down']['corrected_deg']:.3f} deg, but the decision angle stays at the {rk['down']['decision_deg']:.3f} deg physics value [H]. The review fixed two defects. F20: a signed decision angle of -1 deg gave a utilisation of -0.25; the magnitude is now used, as the envelope does, and gives {rk['f20_minus_one_deg']:.3f}. F21: a maximum-limit override of 0 raised <code>ZeroDivisionError</code>, and a negative, NaN or infinite one was dropped from the max() without a note; each now raises <code>ValueError</code> (section 8).</p>
+<p>Revision K adds <code>conductor_response</code>. A synthetic conductor with 100 kN of flex-joint shear over a 5 m stack, a 0.4 MN/m&sup2; Winkler modulus and an EI of 1 GN&middot;m&sup2; has &beta; = {cd['beta_per_m']:.3f} 1/m and a stand-off moment of {cd['stand_off_moment_nm'] / 1e3:.3f} kN&middot;m at the mudline; the moment peaks at {cd['peak_moment_nm'] / 1e3:.3f} kN&middot;m, {cd['peak_x_m']:.3f} m below it [H]. The 201-node grid maximum reads {cd['grid_shortfall_pct']:.3f} % below the analytic peak. The review fixed two defects. F22: an extreme k / EI ratio or H h<sub>stack</sub> product gave NaN or infinite moments or a <code>ZeroDivisionError</code>; each now raises <code>ValueError</code>. F23: the docstring said that omitting the stand-off moment understates the peak about 10 times; the factor depends on &beta; h<sub>stack</sub> and is {cd['peak_ratio']:.3f} here (section 8).</p>
+<p>Revision L adds <code>conductor_capacity</code>. A synthetic jetted 0.9144 m conductor 60 m into clay with S<sub>u</sub> 2 kPa at the mudline rising 1.5 kPa/m has a depth-averaged S<sub>u</sub> of {cc['su_avg_kpa'][-1]:.3f} kPa; from a {cc['q0_kn']:.3f} kN weight on bit the SPE 77357 capacity is {cc['jetted'][1]['q_kn']:.3f} kN after 1 day and {cc['jetted'][2]['q_kn']:.3f} kN after 10 days [H]. The review found three defects; #7712 fixed F24 and the boolean half of F25, and this revision fixes the rest. F24: a huge integer input raised <code>OverflowError</code>. F25: a section length of <code>True</code> was read as 1 m and -inf was accepted. F26: a negative width or diameter gave a negative shaft or torsional resistance. Each now raises <code>ValueError</code>. F27 is open: below 0.01 day the set-up term is negative (section 8).</p>
+<p>Revision M adds <code>operability</code>. A synthetic 0.8 m/m RAO with a 2.0 m allowable motion gives an H<sub>s</sub> limit of {om['hs_limit_m']:.3f} m; {om['fraction'] * 5:.0f} of the 5 synthetic sea states are at or below it, an operability fraction of {om['fraction']:.3f}; 5 % of 1,500 m water depth gives a watch circle of {om['watch_circle_m']:.3f} m [H]. The review fixed two defects. F28: the scatter entries were not checked, so a NaN H<sub>s</sub> counted as a non-operable sea state and a negative or boolean H<sub>s</sub> as an operable one. F29: finite inputs whose H<sub>s</sub> limit or watch circle left the float range returned inf. Each now raises <code>ValueError</code>. F31 is open, and revision N fixes F30 (section 8). The operability atlas fingerprints <code>operability.py</code>, so it is rebuilt as 52cce70ba717 with a byte-identical grid.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds about 70 modules: stack-up and tension, section properties, operability, tool passage, damping, heave and riser travel, conductor capacity, drift-off, campaign preparation and monitoring replay [S]. This report covers its tension core, the public names of <code>stackup</code> and <code>assembly</code>, with one worked example and a mud-weight sweep (revision A), the heave, stroke and clearance modules <code>heave_response</code> and <code>motion_clearance</code> (revision B), the tubular section properties of <code>section</code> (revision C), and the joint properties, buoyancy diameter, tension balance and soil normalization of <code>riser_properties</code> (revision D), and the clearance, minimum bore and connector spacing of <code>tool_passage</code> (revision E), and the landing-string tension ledger and bore stress of <code>landing_string</code> and the oilfield weight tally of <code>oilfield_weight_buildup</code> (revision F), and the drift-off screen of <code>drift_off</code> (revision G). The other modules are not covered by this revision and are listed as follow-up work on issue #7102.</p>
+<p>The package <code>{PACKAGE}</code> holds about 70 modules: stack-up and tension, section properties, operability, tool passage, damping, heave and riser travel, conductor capacity, drift-off, campaign preparation and monitoring replay [S]. This report covers its tension core, the public names of <code>stackup</code> and <code>assembly</code>, with one worked example and a mud-weight sweep (revision A), the heave, stroke and clearance modules <code>heave_response</code> and <code>motion_clearance</code> (revision B), the tubular section properties of <code>section</code> (revision C), and the joint properties, buoyancy diameter, tension balance and soil normalization of <code>riser_properties</code> (revision D), and the clearance, minimum bore and connector spacing of <code>tool_passage</code> (revision E), and the landing-string tension ledger and bore stress of <code>landing_string</code> and the oilfield weight tally of <code>oilfield_weight_buildup</code> (revision F), and the drift-off screen of <code>drift_off</code> (revision G), and the Rayleigh damping and damping table of <code>damping</code> (revision I), and the residual fit, decision angle and flex-joint utilisation of <code>response_correction</code> (revision J), and the wellhead conductor moment of <code>conductor_response</code> (revision K), and the jetted conductor capacity, Matlock pressures and torsion of <code>conductor_capacity</code> (revision L), and the H<sub>s</sub> limit, operability fraction and watch circle of <code>operability</code> (revision M). The other modules are not covered by this revision and are listed as follow-up work on issue #7102.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The factors f<sub>wt</sub> and f<sub>bt</sub> are module defaults with the source the module docstring names [S]; their clause text has not been checked against a held edition of API RP 16Q, as the module itself states.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -693,6 +1019,13 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Drift-off vessel: length; beam; draft; windage; m<sub>eff</sub> low; t<sub>EDS</sub>; thrust efficiency</td><td>230; 40; 12; 4,000; 1.5e8; 60; 0</td><td>m; m; m; m&sup2;; kg; s; -</td><td>[S] <code>drift_off_config.yml</code>, generic banded nominals, not a vessel</td></tr>
 <tr><td>Force model: &rho; water; &rho; air; g; C<sub>d</sub> current and wind; R</td><td>1,025; 1.225; 9.81; 1.0 and 1.0; 1.0</td><td>kg/m&sup3;; kg/m&sup3;; m/s&sup2;; -; -</td><td>[S] fixed in <code>mooring_analysis.designer</code>; R from the config default</td></tr>
 <tr><td>Drift-off start: offset; velocity; elapsed time</td><td>5.0; 0.0; 0, 50 and 100</td><td>m; m/s; s</td><td>[H]</td></tr>
+<tr><td>Damping (revision I): target frequencies f<sub>1</sub>, f<sub>2</sub>; target ratio &zeta;</td><td>0.05, 0.5; 0.01</td><td>Hz; -</td><td>[H]</td></tr>
+<tr><td>Response correction (revision J): predicted angles; upward fit; downward fit</td><td>0.50 to 2.25 in 0.25 steps; 1.2 x + 0.1 (upper), 0.8 x (lower); 0.8 x (both)</td><td>deg</td><td>[H] synthetic pairs on a line</td></tr>
+<tr><td>Physics angles upper, lower; out-of-domain upper; dynamic angle</td><td>1.5, -1.0; 2.5; 0.5</td><td>deg</td><td>[H]</td></tr>
+<tr><td>Conductor (revision K): flex-joint shear H; stack stand-off h<sub>stack</sub>; Winkler modulus k; conductor EI</td><td>100,000; 5.0; 400,000; 1.0 &times; 10<sup>9</sup></td><td>N; m; N/m&sup2;; N&middot;m&sup2;</td><td>[H] synthetic, chosen for &beta; = 0.1 1/m; not a soil or conductor of record</td></tr>
+<tr><td>Conductor grid: depth; nodes</td><td>8 / &beta;; 201</td><td>m; -</td><td>[S] module defaults</td></tr>
+<tr><td>Flex-joint mean and maximum limits; von Mises factor</td><td>2.0 and 4.0; 0.67</td><td>deg; -</td><td>[H] caller criteria, the literals of <code>test_response_correction.py</code>; not re-read from a standard here</td></tr>
+<tr><td>Fit gates: minimum pairs; scale bounds; bias bound; angle clip</td><td>8; 0.5 to 2.0; 1.0; 0 to 30</td><td>-; -; deg; deg</td><td>[S] module constants of <code>residual.model</code> and <code>response_correction</code>, uncited engineering bounds</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
@@ -704,8 +1037,11 @@ nav a {{ margin-right: 1em; }}
 <p>Landing string (revision F): A<sub>o</sub> = &pi; D&sup2;/4, A<sub>i</sub> = &pi; (D - 2t)&sup2;/4; p<sub>o</sub> = &rho;<sub>o</sub> g z, p<sub>i</sub> = p<sub>s</sub> + &rho;<sub>i</sub> g z; T<sub>e</sub> = T<sub>w</sub> - p<sub>i</sub> A<sub>i</sub> + p<sub>o</sub> A<sub>o</sub>; w<sub>e</sub> = g (&rho;<sub>s</sub> A<sub>s</sub> + &rho;<sub>i</sub> A<sub>i</sub> - &rho;<sub>o</sub> A<sub>o</sub>); T<sub>e,top</sub> = T<sub>e,bottom</sub> + w<sub>e</sub> L from the effective payload plus overpull; hook load = T<sub>w</sub>(0) - p<sub>s</sub> A<sub>i</sub>; stretch = mean T<sub>w</sub> L / (E A<sub>s</sub>). The module cites OpenStax University Physics Volume 1 (2016), sections 12.3, 14.1 and 14.4 [S]. Bore stress: Lam&eacute; hoop stress at the bore, radial stress -p<sub>i</sub>, von Mises from the principal differences, utilisation against yield times the caller ratio [S].</p>
 <p>Oilfield tally (revision F): w = A / 144 &times; 490 lb/ft; fluid weight = volume / 5.614583 &times; 42 &times; ppg; a closed-end pipe displaces its full outside volume; module upthrust = V (&rho;<sub>b</sub> - &rho;<sub>sw</sub>); top tension = factor &times; wet weight; G = ppg &times; 1728 / 231 / 144; p<sub>s</sub> = p<sub>res</sub> - G TVD. The module cites Bourgoyne et al., Applied Drilling Engineering (1986), Ch. 4, NIST Handbook 44 for 231 in&sup3; per gallon and the USNA EN400 sheet for the water densities [S].</p>
 <p>Drift-off (revision G): F<sub>drift</sub> = &rho; g H<sub>s</sub>&sup2; B R&sup2; / 16; F<sub>current</sub> = 0.5 &rho; C<sub>d</sub> L T V&sup2;; F<sub>wind</sub> = 0.5 &rho;<sub>air</sub> C<sub>d</sub> A V&sup2;; the three are summed as vectors by heading. F<sub>net</sub> = F<sub>env</sub> - &eta; T<sub>surviving</sub>; a = F<sub>net</sub> / m<sub>eff,low</sub>; r - x<sub>0</sub> = v<sub>0</sub> t + a t&sup2; / 2 gives the time to limit; margin = t - t<sub>EDS</sub> - t<sub>now</sub>; the point of disconnect is the offset at t - t<sub>EDS</sub>. The watch circle is the largest offset on the 0 to 20 % sweep at which every envelope check is allowable, converted to metres [S]. Status: station_held when F<sub>net</sub> &le; 0, escalate when x<sub>0</sub> &ge; r or the margin is &le; 0 s (F15), otherwise drift_off [S].</p>
+<p>Damping (revision I): C = &alpha; M + &beta; K; &alpha; = 2 &zeta; &omega;<sub>1</sub> &omega;<sub>2</sub> / (&omega;<sub>1</sub> + &omega;<sub>2</sub>) [1/s], &beta; = 2 &zeta; / (&omega;<sub>1</sub> + &omega;<sub>2</sub>) [s]; the modal ratio is &zeta;<sub>n</sub> = &alpha; / (2 &omega;<sub>n</sub>) + &beta; &omega;<sub>n</sub> / 2 with &omega;<sub>n</sub> = 2 &pi; f, the standard Rayleigh relations [S]. <code>structural_damping_ratio</code> reads a fixed table of ratios by material and joint type (Table 10) [S].</p>
+<p>Response correction (revision J): per joint, a least-squares line m = s p + b is fitted to (measured, predicted) angle magnitudes; fewer than 8 finite pairs, s outside 0.5 to 2.0 or |b| above 1.0 deg escalate to the identity model, and a query outside the fitted range of p escalates [S]. The corrected angle is clip(s p + b, 0, 30) deg; the tracking value is the larger joint value, and the decision angle is max(corrected, raw) so the correction only tightens [S]. Utilisation U = max(&theta; / &theta;<sub>mean</sub>, (&theta; + &theta;<sub>dyn</sub>) / &theta;<sub>max</sub>), with the limits from the caller's criteria [S]. The von Mises channel is not corrected [S].</p>
+<p>Conductor moment (revision K): the conductor below the mudline is a semi-infinite beam on a Winkler foundation, EI y&#8243;&#8243; + k y = 0 with &beta; = (k / (4 EI))<sup>1/4</sup>, loaded at its top by the shear H and the stand-off moment M<sub>0</sub> = H h<sub>stack</sub>; M(x) = M<sub>0</sub> e<sup>-&beta;x</sup>(cos &beta;x + sin &beta;x) + (H / &beta;) e<sup>-&beta;x</sup> sin &beta;x, after Het&eacute;nyi, Beams on Elastic Foundation (1946), as the module cites it [S]. dM/dx = H at the mudline, and the peak lies where tan &beta;x = 1 / (1 + 2 &beta; h<sub>stack</sub>) [H]. The model is static, with one Winkler modulus and no conductor axial load [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
-<p class="caption">Table 3. Module-level public names of <code>stackup</code>, <code>assembly</code>, <code>heave_response</code>, <code>motion_clearance</code>, <code>section</code>, <code>riser_properties</code>, <code>tool_passage</code>, <code>landing_string</code>, <code>oilfield_weight_buildup</code> and <code>drift_off</code>.</p>
+<p class="caption">Table 3. Module-level public names of <code>stackup</code>, <code>assembly</code>, <code>heave_response</code>, <code>motion_clearance</code>, <code>section</code>, <code>riser_properties</code>, <code>tool_passage</code>, <code>landing_string</code>, <code>oilfield_weight_buildup</code>, <code>drift_off</code>, <code>damping</code>, <code>response_correction</code>, <code>conductor_response</code>, <code>conductor_capacity</code> and <code>operability</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Slip ring: 2,000 &times; 1.05 = 2,100.0 kN; 1,500 &times; 0.96 = 1,440.0 kN; mud term 0.18 &times; (15.0 &times; 1,500 - 10.05 &times; 1,500) = 0.18 &times; 7,425 = 1,336.5 kN; T<sub>SRmin</sub> = 2,100.0 - 1,440.0 + 1,336.5 = {w['t_srmin_kn']:.1f} kN [H].</p>
 <p>Top tension: 6 / (0.90 &times; 5) = {w['system_factor']:.6f}; T<sub>min</sub> = 1,996.5 &times; 1.333333 &times; 1.00 = {w['t_min_kn']:.1f} kN. Capacity 5 &times; 150 &times; 4.44822 = {w['capacity_kn']:.3f} kN; utilization 2,662.0 / 3,336.165 = {w['utilization']:.6f}, {esc(w['verdict'])} against 1.0 [H].</p>
@@ -734,9 +1070,33 @@ nav a {{ margin-right: 1em; }}
 <p>Force: wave drift 1,025 &times; 9.81 &times; 3.0&sup2; &times; 40 &times; 1.0&sup2; / 16 = {dc['wave_drift_kn']:.3f} kN; current 0.5 &times; 1,025 &times; 1.0 &times; 230 &times; 12 &times; 0.3&sup2; = {dc['current_kn']:.3f} kN; wind 0.5 &times; 1.225 &times; 1.0 &times; 4,000 &times; 15&sup2; = {dc['wind_kn']:.3f} kN; collinear, so F<sub>env</sub> = {d0['f_env_n'] / 1e3:.3f} kN. Acceleration: {d0['f_env_n']:,.3f} / 1.5e8 = {d0['f_env_n'] / 1.5e8:.9f} m/s&sup2; with no thrust credit. Watch circle from the API: {d0['r_watch_m']:.3f} m, {100 * d0['r_watch_m'] / 1500:.2f} % of 1,500 m. Time: 2 &times; ({d0['r_watch_m']:.3f} - 5.000) / a = {2 * (d0['r_watch_m'] - 5.0) * 1.5e8 / d0['f_env_n']:.3f} s&sup2;, t = {d0['time_to_limit_s']:.3f} s. Margin {d0['time_to_limit_s']:.3f} - 60 - 0 = {d0['lead_time_margin_s']:.3f} s; disconnect offset 5 + a &times; {d0['time_to_limit_s'] - 60:.3f}&sup2; / 2 = {d0['point_of_disconnect_m']:.3f} m [H].</p>
 <table><thead><tr><th>Elapsed time t<sub>now</sub> [s]</th><th>Time to limit [s]</th><th>Lead-time margin [s]</th><th>Point of disconnect [m]</th><th>Status</th></tr></thead><tbody>{drift_rows}</tbody></table>
 <p class="caption">Table 8. Drift-off screen of the generic drillship against elapsed time; before fix F15 the 100 s row read drift_off with a negative margin.</p>
+<h3>Revision I: damping</h3>
+<p>&omega;<sub>1</sub> = 2&pi; &times; 0.05 = {dm['omega_1']:.9f} rad/s; &omega;<sub>2</sub> = 2&pi; &times; 0.5 = {dm['omega_2']:.9f} rad/s. &alpha; = 2 &times; 0.01 &times; {dm['omega_1']:.6f} &times; {dm['omega_2']:.6f} / {dm['omega_1'] + dm['omega_2']:.6f} = {dm['alpha']:.9f} 1/s; &beta; = 0.02 / {dm['omega_1'] + dm['omega_2']:.6f} = {dm['beta']:.9f} s. At the geometric mean the ratio is 2 &zeta; sqrt(&omega;<sub>1</sub> &omega;<sub>2</sub>) / (&omega;<sub>1</sub> + &omega;<sub>2</sub>) = 0.02 &times; sqrt(10) / 11 = {dm['rows'][2]['zeta']:.6f} [H].</p>
+<table><thead><tr><th>Frequency [Hz]</th><th>Modal damping ratio [-]</th></tr></thead><tbody>{damp_rows}</tbody></table>
+<p class="caption">Table 9. Modal damping of the Rayleigh model fitted to 1 % at 0.05 Hz and 0.5 Hz.</p>
+<table><thead><tr><th>Material</th><th>Joint type</th><th>Damping ratio [-]</th></tr></thead><tbody>{ratio_rows}</tbody></table>
+<p class="caption">Table 10. Tabulated structural damping ratios of <code>DAMPING_RATIOS</code>, as the module holds them; source status F19.</p>
+<h3>Revision J: response correction</h3>
+<p>The upper pairs lie on m = 1.2 p + 0.1 exactly, so the fit returns s = {rk['fit_up']['upper']['scale']:.3f} and b = {rk['fit_up']['upper']['bias']:.3f}; the lower pairs give s = {rk['fit_up']['lower']['scale']:.3f}, b = {rk['fit_up']['lower']['bias']:.3f} [H]. Upward case: upper 1.2 &times; 1.5 + 0.1 = 1.9 deg; lower 0.8 &times; |-1.0| = 0.8 deg; raw max(1.5, 1.0) = {rk['up']['raw_deg']:.3f} deg; corrected max(1.9, 0.8) = {rk['up']['corrected_deg']:.3f} deg; decision max(1.9, 1.5) = {rk['up']['decision_deg']:.3f} deg; U = max(1.9 / 2.0, 2.4 / 4.0) = max(0.950, 0.600) = {rk['up']['utilisation']:.3f} [H]. Downward case: corrected max(0.8 &times; 1.5, 0.8 &times; 1.0) = {rk['down']['corrected_deg']:.3f} deg; decision max(1.2, 1.5) = {rk['down']['decision_deg']:.3f} deg; U = max(1.5 / 2.0, 2.0 / 4.0) = {rk['down']['utilisation']:.3f} [H]. With seven pairs both joints escalate and every angle stays at the physics value; a 2.5 deg upper angle lies above the fitted 0.50 to 2.25 deg range and escalates the same way [H].</p>
+<table><thead><tr><th>Case</th><th>Raw [deg]</th><th>Corrected [deg]</th><th>Decision [deg]</th><th>Status</th><th>Utilisation [-]</th></tr></thead><tbody>{corr_rows}</tbody></table>
+<p class="caption">Table 11. Flex-joint correction of the synthetic 1.5 deg upper and -1.0 deg lower physics angles, with 0.5 deg dynamic angle against 2 deg mean and 4 deg maximum limits.</p>
+<h3>Revision K: conductor moment</h3>
+<p>&beta; = (400,000 / (4 &times; 10<sup>9</sup>))<sup>1/4</sup> = (10<sup>-4</sup>)<sup>1/4</sup> = {cd['beta_per_m']:.3f} 1/m; M<sub>0</sub> = 100,000 &times; 5.0 = {cd['stand_off_moment_nm'] / 1e3:.3f} kN&middot;m [H]. Peak: tan &beta;x = 1 / (1 + 2 &times; 0.1 &times; 5.0) = 0.5, &beta;x = 0.463648, x = {cd['peak_x_m']:.3f} m; cos &beta;x = 0.894427, sin &beta;x = 0.447214, e<sup>-0.463648</sup> = 0.628985; M = 0.628985 &times; (500,000 &times; 1.341641 + 1,000,000 &times; 0.447214) = 0.628985 &times; 1,118,034 = {cd['peak_moment_nm'] / 1e3:.3f} kN&middot;m [H]. The grid maximum is {cd['grid_max_moment_nm'] / 1e3:.3f} kN&middot;m at the node nearest the peak. Without M<sub>0</sub> the peak is e<sup>-&pi;/4</sup> sin(&pi;/4) H / &beta; = {cd['soil_only_peak_nm'] / 1e3:.3f} kN&middot;m, so the stand-off moment raises it {cd['peak_ratio']:.3f} times [H].</p>
+<table><thead><tr><th>Depth below mudline [m]</th><th>M(x) [kN&middot;m]</th></tr></thead><tbody>{cond_rows}</tbody></table>
+<p class="caption">Table 12. Conductor bending moment of the synthetic case against depth, from the closed form.</p>
+<h3>Revision L: conductor capacity</h3>
+<p>&sigma;'<sub>v</sub> = 6 z kPa, so 120, 240 and 360 kPa at 20, 40 and 60 m. S<sub>u</sub> is linear, so its running average is the mid-depth value 2 + 0.75 z: {cc['su_avg_kpa'][-1]:.3f} kPa over 60 m. Every &psi; = S<sub>u</sub> / &sigma;'<sub>v</sub> is at most 1, so &alpha; = 0.5 &psi;<sup>-0.5</sup>; at 60 m &psi; = 92 / 360 and f = 0.5 &times; (92 / 360)<sup>-0.5</sup> &times; 92 = {cc['friction_kpa'][-1]:.3f} kPa [H]. Q<sub>0</sub> = 0.8 &times; 1,250 kN = {cc['q0_kn']:.3f} kN. Q(1 day) = 1,000 + 0.055 &times; 47 &times; 2 &times; &pi; &times; 0.9144 &times; 60 = {cc['jetted'][1]['q_kn']:.3f} kN; at 10 days the factor 2 + log<sub>10</sub> t is 3, so the set-up term is 1.5 times larger: {cc['jetted'][2]['q_kn']:.3f} kN [H]. Matlock at 2 m: 3 &times; 5 + 12 + 0.5 &times; 5 &times; 2 / 0.9144 = {cc['matlock'][0]['shallow_kpa']:.3f} kPa against 9 S<sub>u</sub> = {cc['matlock'][0]['deep_kpa']:.3f} kPa, so the wedge governs; at 10 m the wedge gives {cc['matlock'][1]['shallow_kpa']:.3f} kPa and the flow-around {cc['matlock'][1]['ultimate_kpa']:.3f} kPa governs [H].</p>
+<table><thead><tr><th>Depth [m]</th><th>S<sub>u</sub> [kPa]</th><th>&sigma;'<sub>v</sub> [kPa]</th><th>Average S<sub>u</sub> [kPa]</th><th>f [kPa]</th></tr></thead><tbody>{cap_rows}</tbody></table>
+<p class="caption">Table 13. Soil profile, depth-averaged strength and alpha-method skin friction of the synthetic jetted conductor; the mudline friction is zero because &sigma;'<sub>v</sub> is zero there.</p>
+<table><thead><tr><th>Time after jetting [day]</th><th>Q(t) [kN]</th></tr></thead><tbody>{jet_rows}</tbody></table>
+<p class="caption">Table 14. SPE 77357 jetted conductor axial capacity of the synthetic case.</p>
+<h3>Revision M: operability</h3>
+<p>H<sub>s,limit</sub> = 2.0 / 0.8 = {om['hs_limit_m']:.3f} m. Of the sea states 1.0, 2.0, 2.5, 3.0 and 4.0 m, the first three are at or below 2.5 m (2.5 m itself counts), so the fraction is 3 / 5 = {om['fraction']:.3f}. Watch circle: 5 / 100 &times; 1,500 = {om['watch_circle_m']:.3f} m [H].</p>
+<table><thead><tr><th>H<sub>s</sub> [m]</th><th>At or below the H<sub>s</sub> limit</th></tr></thead><tbody>{oper_rows}</tbody></table>
+<p class="caption">Table 15. Synthetic sea states against the 2.5 m H<sub>s</sub> limit; each entry counts once.</p>
 <p>Deck clearance with the hull 10 m down: 25.0 - 10.0 - 1.5 - 12.0 = {cs[5]['clearance_m']:.3f} m, equal to the 1.5 m minimum, so the margin is {cs[5]['margin_m']:.3f} m and the minimum is met [H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/drilling_riser/test_tension_chain_counts_7102.py</code> asserts the capacity and utilization by hand and the F1 and F2 refusals; the existing <code>tests/drilling_riser/test_assembly.py</code> and <code>test_input_checks_and_small_values.py</code> assert the 16Q composition. <code>tests/reporting/test_drilling_riser_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs and module constants; no rig data, riser analysis or second implementation is compared. Revision B: <code>tests/drilling_riser/test_heave_clearance_7102.py</code> asserts the heave chain, riser travel and deck clearance by hand and the F7 refusal; the existing <code>test_heave_response.py</code> and <code>test_motion_clearance.py</code> cover the input contracts. Revision C: <code>tests/drilling_riser/test_section_report_7102.py</code> asserts the section values by hand, the imperial layer and the F8 refusals; the existing <code>test_section_properties.py</code> covers the diameter checks. Revision D: <code>tests/drilling_riser/test_riser_properties_report_7102.py</code> asserts the joint, buoyancy, tension, soil and imperial values by hand and the F9 refusals; the existing <code>test_riser_properties.py</code> covers the input contracts. <code>tests/drilling_riser/test_tool_passage_report_7102.py</code> asserts the revision E hand values, the negative clearance of F11 and the F10 refusals. Revision F: <code>tests/drilling_riser/test_landing_oilfield_report_7102.py</code> asserts the landing-string ledger, bore stress and oilfield tally by hand and the F14 refusals; <code>test_oilfield_weight_buildup_report_7102.py</code> asserts the F13 refusals; the existing <code>test_landing_string.py</code> and <code>test_oilfield_weight_buildup.py</code> cover the input contracts. Revision G: <code>tests/drilling_riser/test_drift_off_margin_7102.py</code> asserts the constant-acceleration time, margin and disconnect offset by hand and the F15 status; it failed on the unfixed code (2 failed, 2 passed). The report test repeats the force components, acceleration and time from the formulas; the existing <code>test_drift_off.py</code> and <code>test_drift_off_constructed_benchmark.py</code> cover the input contracts and a constructed kinematics benchmark.</p>
+<p><code>tests/drilling_riser/test_tension_chain_counts_7102.py</code> asserts the capacity and utilization by hand and the F1 and F2 refusals; the existing <code>tests/drilling_riser/test_assembly.py</code> and <code>test_input_checks_and_small_values.py</code> assert the 16Q composition. <code>tests/reporting/test_drilling_riser_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs and module constants; no rig data, riser analysis or second implementation is compared. Revision B: <code>tests/drilling_riser/test_heave_clearance_7102.py</code> asserts the heave chain, riser travel and deck clearance by hand and the F7 refusal; the existing <code>test_heave_response.py</code> and <code>test_motion_clearance.py</code> cover the input contracts. Revision C: <code>tests/drilling_riser/test_section_report_7102.py</code> asserts the section values by hand, the imperial layer and the F8 refusals; the existing <code>test_section_properties.py</code> covers the diameter checks. Revision D: <code>tests/drilling_riser/test_riser_properties_report_7102.py</code> asserts the joint, buoyancy, tension, soil and imperial values by hand and the F9 refusals; the existing <code>test_riser_properties.py</code> covers the input contracts. <code>tests/drilling_riser/test_tool_passage_report_7102.py</code> asserts the revision E hand values, the negative clearance of F11 and the F10 refusals. Revision F: <code>tests/drilling_riser/test_landing_oilfield_report_7102.py</code> asserts the landing-string ledger, bore stress and oilfield tally by hand and the F14 refusals; <code>test_oilfield_weight_buildup_report_7102.py</code> asserts the F13 refusals; the existing <code>test_landing_string.py</code> and <code>test_oilfield_weight_buildup.py</code> cover the input contracts. Revision G: <code>tests/drilling_riser/test_drift_off_margin_7102.py</code> asserts the constant-acceleration time, margin and disconnect offset by hand and the F15 status; it failed on the unfixed code (2 failed, 2 passed). The report test repeats the force components, acceleration and time from the formulas; the existing <code>test_drift_off.py</code> and <code>test_drift_off_constructed_benchmark.py</code> cover the input contracts and a constructed kinematics benchmark. Revision I: <code>tests/drilling_riser/test_damping_report_7102.py</code> asserts the Rayleigh coefficients and the modal ratio at both targets and the geometric mean by hand, the F17 refusals and the F18 units; it failed on the unfixed code (4 failed, 2 passed). The existing <code>test_damping_doc_verified.py</code> covers the table lookups. Revision J: <code>tests/drilling_riser/test_response_correction_report_7102.py</code> asserts the fitted line, the corrected and decision angles and the utilisation of each case in Table 11 by hand and the F20 and F21 fixes; it failed on the unfixed code (5 failed, 7 passed). The existing <code>test_response_correction.py</code> and <code>test_operability_monitor.py</code> cover the conservative-only rule, the escalation gates and the twin loop. Revision K: <code>tests/drilling_riser/test_conductor_response_report_7102.py</code> asserts &beta;, M<sub>0</sub>, the mudline moment and the analytic peak by hand, that the grid maximum does not exceed the analytic peak, and the F22 refusals; it failed on the unfixed code (3 failed, 1 passed). The existing <code>test_conductor_response.py</code> covers the input contracts. Revision L: <code>tests/drilling_riser/test_conductor_capacity_revision_l_7102.py</code> asserts the overburden, averaged strength, skin friction, jetted capacity and Matlock values by hand and the F24 to F26 refusals; it failed on the code before #7712 and this revision (4 failed, 1 passed). <code>test_conductor_capacity_report_7102.py</code> (#7712) asserts the F24 and F25 refusals and further hand values; the existing <code>test_conductor_capacity.py</code> covers the building blocks. Revision M: <code>tests/drilling_riser/test_operability_revision_m_7102.py</code> asserts the H<sub>s</sub> limit, fraction and watch circle by hand and the F28 and F29 refusals; it failed on the unfixed code (5 failed, 2 passed). The existing <code>test_input_sweep_5364_operability.py</code>, <code>test_input_checks_and_small_values.py</code> and <code>test_operability_doc_verified.py</code> cover the scalar input contracts.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Mud weight density [kN/m&sup3;]</th><th>T<sub>SRmin</sub> [kN]</th><th>T<sub>min</sub>, one unit lost [kN]</th><th>Utilization [-]</th><th>Verdict</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 4. Tension chain of the synthetic string against mud weight (six 150-kip units, one lost, R<sub>f</sub> 0.90).</p>
@@ -768,15 +1128,34 @@ nav a {{ margin-right: 1em; }}
 <li><b>F14, fixed.</b> <code>ppg_from_lb_ft3</code>, <code>gradient_from_lb_ft3</code>, <code>gradient_from_ppg</code>, <code>top_tension</code>, <code>buoyancy_compensation</code>, <code>shut_in_surface_pressure</code> and <code>hydrostatic_head_pressure</code> had no input checks: <code>gradient_from_ppg(nan)</code> returned NaN, <code>top_tension(w, -1.25)</code> a negative tension, <code>hydrostatic_head_pressure(-100, G)</code> a negative head and <code>steel_weight_per_foot(1e308)</code> inf. Now: <code>{esc(lw['f14_gradient'])}</code>; <code>{esc(lw['f14_top_tension'])}</code>; <code>{esc(lw['f14_head'])}</code>; <code>{esc(lw['f14_overflow'])}</code> [S, T].</li>
 <li><b>F15, fixed (revision G).</b> <code>drift_off_screen</code> decided escalate on t - t<sub>EDS</sub> &le; 0 but reported the margin t - t<sub>EDS</sub> - t<sub>now</sub>. With t<sub>now</sub> = 100 s the generic case reported {dr['rows'][2]['lead_time_margin_s']:.3f} s of margin and status drift_off, although the result docstring defines escalate as a non-positive EDS window. The status now follows the margin [S, T].</li>
 <li><b>F16, fixed (revision H).</b> <code>watch_circle_limit</code> scans offsets of 0 to 20 % of water depth. When every offset was allowable it returned the 20 % offset as the watch circle and named the check that governs there, although no limit was reached. It now returns no governing limit, and <code>drift_off_screen</code> records <code>watch_circle_basis</code> as <code>sweep_end</code>, a lower bound on the watch circle, instead of <code>limit</code>. <code>tests/drilling_riser/test_drift_off_sweep_end_7102.py</code> failed on the unfixed code (3 failed, 1 passed). The radius is still resolved to the 0.25 % grid below the boundary, which understates the watch circle by less than one grid step [S, T].</li>
+<li><b>F17, fixed (revision I).</b> <code>structural_damping_ratio</code> indexed the table directly, so an unknown material or joint type raised <code>KeyError</code>. Now: <code>{esc(dm['f17_unknown_material'])}</code>; <code>{esc(dm['f17_unknown_joint'])}</code> [S, T].</li>
+<li><b>F18, fixed (revision I).</b> The docstrings of <code>rayleigh_damping_coefficients</code> and <code>modal_damping_equivalent</code> gave &alpha; and &beta; as dimensionless. With M in kg and K in N/m, &alpha; is in 1/s and &beta; in s; the docstrings now say so. No number changes [S, T].</li>
+<li><b>F19, open (revision I).</b> <code>DAMPING_RATIOS</code> and its docstring cite a DeepStar test report and a design note by document number. Neither is a public document, and the six ratios in Table 10 are not re-read here. Their status is not established; a design should use measured or cited damping for the riser [S].</li>
+<li><b>F20, fixed (revision J).</b> <code>flexjoint_utilisation</code> checked only that the decision angle was finite, so <code>flexjoint_utilisation(-1.0, criteria)</code> returned max(-1 / 2, -1 / 4) = -0.25, a utilisation below zero that reads as GO. The envelope takes max(abs(...)) of the joint angles; the function now uses the magnitude too and returns {rk['f20_minus_one_deg']:.3f}. The 20 Dec input sweep had pinned -0.125 for -1 deg with 0.5 deg dynamic angle as a signed input; that pin is now 0.500 [S, T].</li>
+<li><b>F21, fixed (revision J).</b> The <code>fj_max_limit_deg</code> override was not checked: 0 raised <code>ZeroDivisionError</code>, and -4, NaN or infinity left the second term negative, NaN or zero, so max() kept the first term with no note. Now: <code>{esc(rk['f21_zero_limit'])}</code>; <code>{esc(rk['f21_nan_limit'])}</code> [S, T].</li>
+<li><b>F22, fixed (revision K).</b> <code>solve_conductor_moment</code> checked each input but not the derived values: k = 10<sup>300</sup> N/m&sup2; with EI = 10<sup>-10</sup> N&middot;m&sup2; made &beta; infinite and every moment NaN; k = 10<sup>-300</sup> with EI = 10<sup>300</sup> made &beta; zero and raised <code>ZeroDivisionError</code>; H = h<sub>stack</sub> = 10<sup>200</sup> made M<sub>0</sub> infinite. Now: <code>{esc(cd['f22_large_beta'])}</code>; <code>{esc(cd['f22_zero_beta'])}</code>; <code>{esc(cd['f22_moment_overflow'])}</code> [S, T].</li>
+<li><b>F23, fixed (revision K).</b> The module docstring said that omitting the stand-off moment understates the moment about 10 times. The factor is the analytic peak over 0.322 H / &beta; and grows with &beta; h<sub>stack</sub>; it is {cd['peak_ratio']:.3f} for &beta; h<sub>stack</sub> = 0.5. The docstring now says so; no number changes [S, T].</li>
+<li><b>F24, fixed (revision L, by #7712).</b> The shared input check called <code>float()</code> directly, so an integer too large for a float raised <code>OverflowError</code>, and finite inputs whose result left the float range gave inf. Now: <code>{esc(cc['f24_huge_integer'])}</code> [S, T].</li>
+<li><b>F25, fixed (revision L).</b> <code>submerged_string_weight_to_depth</code> accepted any int or float section length that was infinite or non-negative, so <code>True</code> counted as a 1 m section (fixed by #7712) and -inf was accepted (fixed here). Now: <code>{esc(cc['f25_boolean_length'])}</code>; <code>{esc(cc['f25_minus_inf_length'])}</code> [S, T].</li>
+<li><b>F26, fixed (revision L).</b> <code>cumulative_shaft_resistance</code> and <code>shaft_torsional_resistance</code> did not check the sign of the widths and diameters, so -2 m widths gave -100 and -1 m diameters gave -50. Now: <code>{esc(cc['f26_negative_width'])}</code>; <code>{esc(cc['f26_negative_diameter'])}</code> [S, T].</li>
+<li><b>F27, open (revision L).</b> <code>jetted_conductor_capacity</code> accepts any t &gt; 0. Below 0.01 day the factor 2 + log<sub>10</sub> t is negative, so the capacity falls below the weight on bit: {cc['f27_below_0_01_day_kn']:.3f} kN at 0.001 day for the synthetic case. The lower time bound of the SPE 77357 correlation is not established here; the paper has not been re-read [S].</li>
+<li><b>F28, fixed (revision M).</b> <code>operability_fraction</code> checked the H<sub>s</sub> limit but not the scatter entries: [1, NaN, 3] gave 0.333 (NaN counted as non-operable), [1, -2, 3] gave 0.667 and [1, True] gave 1.0. Now: <code>{esc(om['f28_nan_entry'])}</code>; <code>{esc(om['f28_negative_entry'])}</code>; <code>{esc(om['f28_boolean_entry'])}</code> [S, T].</li>
+<li><b>F29, fixed (revision M).</b> <code>significant_wave_height_limit</code> (RAO 10<sup>-320</sup>, allowable 10<sup>10</sup> m) and <code>watch_circle_radius_m</code> (10<sup>308</sup> %, 10<sup>308</sup> m) returned inf. Now: <code>{esc(om['f29_hs_limit_overflow'])}</code>; <code>{esc(om['f29_watch_circle_overflow'])}</code> [S, T].</li>
+<li><b>F30, fixed (revision N).</b> An empty scatter gave an operability fraction of 0.000, which read as never operable although no sea state was evaluated. It now raises <code>{esc(om['f30_empty_scatter'])}</code>; the two tests that pinned 0.0 assert the refusal [S, T].</li>
+<li><b>F31, open (revision M).</b> H<sub>s,limit</sub> = allowable / RAO compares RAO &times; H<sub>s</sub> with the allowable, so the allowable is a significant motion height (double amplitude) when the RAO is amplitude per amplitude; the docstring calls it an amplitude. The cited 2H-TNE-0050-03 Sec. 5.2 is not public, so the intended basis is not established [S].</li>
+<li>Operability limits as the module states: one RAO value at the critical period, not a spectral response; every scatter entry counts once, with no occurrence probability; the watch circle is a percentage of water depth supplied by the caller [S].</li>
+<li>Conductor capacity limits as the module states: clay only; set-up coefficient 0.055 derived for Gulf of Mexico clays; the correlation is stated to about 10 days; the cement bond stress and the Matlock J are caller inputs. No conductor capacity is compared with a field record or a second method [S].</li>
+<li>Conductor limits as the module states: static; one Winkler modulus, not a layered p-y curve; no conductor axial load, so no beam-column term; the flex joint passes no moment. <code>max_moment_nm</code> is the largest grid value, not the analytic peak, and reads {cd['grid_shortfall_pct']:.3f} % low for the synthetic case [S, H].</li>
+<li>Response-correction limits as the module states: the fit corrects the static flex-joint angle magnitude only; the scale, bias and pair-count gates and the 30 deg clip are uncited engineering bounds; the corrected value is an empirical estimate, not a cited value; the von Mises channel is uncorrected [S].</li>
 <li>Drift-off limits as the module states: quasi-static, constant acceleration from a scalar force, no hull damping, riser restoring force or thruster ramp-down, a lower bound on the time to limit; the vessel particulars, mass band and EDS duration are generic config values, not a vessel; the force coefficients are fixed in the reused model and not cited there [S].</li>
 <li>Landing-string and tally limits as the modules state: static, hydrostatic, vertical string; the stretch is the axial-force part only, without pressure-driven Poisson strain; slip crush, dynamic heave loads and BOP shear are not established; the tally is a screening sum on one seawater basis of 64.0 lb/ft&sup3;, and the tension factor is a caller input, not a code value [S].</li>
 <li>Joint limits as the module states: dry and submerged masses on one load basis; the buoyancy diameter is an equivalent from apparent weights, not a geometric buoyancy module; no hydrostatic pressure correction, continuity or dynamic equilibrium; no p-y relation is evaluated, only the normalization of a supplied point [S].</li>
 <li>Section limits as the module states: a plain hollow circle; no corrosion allowance, coating, buoyancy, auxiliary lines or joint ends are included [S].</li>
 <li>Heave limits as the module states: linear uncoupled heave, constant waterplane, identical parallel riser springs, scalar RAOs; stroke budgets and riser travel are arithmetic envelopes that assume coincident peaks, not a time history [S].</li>
-<li>NOT_EVALUATED: dynamic tension, stroke and recoil; heave phase, damping and coupled hull-riser dynamics; wave run-up and wave-structure interaction at the deck; riser angles and stresses; the fleet-angle factor of a real wireline rig; every module outside <code>stackup</code>, <code>assembly</code>, <code>heave_response</code>, <code>motion_clearance</code>, <code>section</code>, <code>riser_properties</code>, <code>tool_passage</code>, <code>landing_string</code> and <code>oilfield_weight_buildup</code>.</li>
+<li>NOT_EVALUATED: dynamic tension, stroke and recoil; heave phase, damping and coupled hull-riser dynamics; wave run-up and wave-structure interaction at the deck; riser angles and stresses; the fleet-angle factor of a real wireline rig; every module outside <code>stackup</code>, <code>assembly</code>, <code>heave_response</code>, <code>motion_clearance</code>, <code>section</code>, <code>riser_properties</code>, <code>tool_passage</code>, <code>landing_string</code>, <code>oilfield_weight_buildup</code>, <code>drift_off</code>, <code>damping</code>, <code>response_correction</code>, <code>conductor_response</code>, <code>conductor_capacity</code> and <code>operability</code>; the response correction against measured flex-joint data; the conductor moment against a p-y or finite-element model.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F11 should be settled by an explicit pass or fail against a caller criterion, or by a documented sign convention; F12 needs a public source for the margin or its removal as a default. F5 should be settled by renaming the flat screen or documenting it beside the 16Q chain in the public API. The other modules of the package should each receive a report revision. A stroke or clearance design should use vessel RAOs, a metocean basis and tensioner data for the rig. A tension design should use rig tensioner data and a held edition of API RP 16Q, not these synthetic values.</p>
+<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F11 should be settled by an explicit pass or fail against a caller criterion, or by a documented sign convention; F12 needs a public source for the margin or its removal as a default. F19 needs a public source for each tabulated damping ratio, or the table should become a caller input. F27 should be settled by re-reading the time range of SPE 77357 and refusing times below it, or by a documented lower bound. F31 needs a public statement of the allowable-motion basis (single or double amplitude) or a caller input naming it. F5 should be settled by renaming the flat screen or documenting it beside the 16Q chain in the public API. The other modules of the package should each receive a report revision. A stroke or clearance design should use vessel RAOs, a metocean basis and tensioner data for the rig. A tension design should use rig tensioner data and a held edition of API RP 16Q, not these synthetic values.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -795,7 +1174,7 @@ README = f"""# Drilling riser module report: tension chain, heave and riser trav
 
 The [module report](index.html) reviews `stackup`, `assembly`,
 `heave_response`, `motion_clearance`, `section`, `riser_properties`, `tool_passage`,
-`landing_string`, `oilfield_weight_buildup` and `drift_off` in `{PACKAGE}`. It works the minimum
+`landing_string`, `oilfield_weight_buildup`, `drift_off`, `damping`, `response_correction`, `conductor_response`, `conductor_capacity` and `operability` in `{PACKAGE}`. It works the minimum
 slip-ring tension, the minimum top tension with one tensioner lost and the rig
 capacity check by hand and sweeps the mud weight (revision A). It works the
 heave period with risers, the stroke budget, riser travel at the tensioner and
@@ -805,13 +1184,21 @@ properties, buoyancy diameter and tension balance of `riser_properties`
 (revision D), and the clearance, minimum bore and connector spacing of
 `tool_passage` (revision E), and the landing-string tension ledger, bore stress
 and oilfield weight tally of `landing_string` and `oilfield_weight_buildup`
-(revision F), and the drift-off screen of `drift_off` (revision G), with the F16 fix of revision H. It records ten fixed defects (a negative failure count read
+(revision F), and the drift-off screen of `drift_off` (revision G), with the F16 fix of revision H, and the Rayleigh damping of `damping` (revision I), and the flex-joint response correction of `response_correction` (revision J), and the wellhead conductor moment of `conductor_response` (revision K), and the
+jetted conductor capacity of `conductor_capacity` (revision L), and the Hs limit,
+operability fraction and watch circle of `operability` (revision M). It records twenty-two fixed defects (a negative failure count read
 PASS; a fractional failure count was truncated; a huge integer heave raised
 OverflowError; a float overflow in the section properties raised OverflowError
 or gave inf; a float overflow in the joint properties gave inf; a float overflow in the
 tool-passage sums gave inf; the oilfield tally returned NaN, inf or negative
 values without input checks, F13 and F14; a negative drift-off lead-time margin read
-drift_off, F15; a sweep end reported as a limit, F16) and six open findings. The other drilling_riser modules are not covered yet.
+drift_off, F15; a sweep end reported as a limit, F16; an unknown damping key raised KeyError, F17;
+Rayleigh coefficient units, F18; a negative decision angle gave a negative utilisation, F20;
+an unchecked maximum-limit override, F21; conductor moments that overflowed to NaN or inf, F22;
+an overstated stand-off moment factor in a docstring, F23; a huge integer raised
+OverflowError, F24; a boolean or -inf section length, F25; negative widths and
+diameters, F26; unchecked scatter entries, F28; an Hs limit or watch circle
+that overflowed to inf, F29; an empty scatter read 0.0, F30, revision N) and nine open findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 

@@ -24,6 +24,26 @@
       "gap": "J and eps50 have no defaults; the caller selects them from a site investigation"
     },
     {
+      "id": "api_rp2a_soft_clay_table",
+      "soil": "soft clay, submerged",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.api_clay_table_py.api_soft_clay_table_py",
+      "source_ids": ["api-rp-2a-wsd-2000", "openpile-api-clay", "matlock-1970"],
+      "locator": "API RP 2A-WSD (2000) 6.8.3 static and cyclic p-y point tables; OpenPile 1.0.3 openpile/utils/py_curves.py api_clay Notes, static and cyclic piece-wise points",
+      "constants": {
+        "static_p_over_pu_at_0_1_yc": 0.23,
+        "static_p_over_pu_at_0_3_yc": 0.33,
+        "static_p_over_pu_at_1_yc": 0.5,
+        "static_p_over_pu_at_3_yc": 0.72,
+        "static_peak_y_over_yc": 8,
+        "cyclic_plateau_fraction": 0.72,
+        "cyclic_onset_y_over_yc": 3,
+        "cyclic_residual_y_over_yc": 15
+      },
+      "required_inputs": ["su_kpa", "effective_unit_weight_kn_m3", "eps50", "j"],
+      "gap": "J and eps50 have no defaults; pu, yc and X_R as matlock_1970_soft_clay; below X_R the cyclic residual is 0.72 pu z/X_R from 15 yc; the table values are two-figure roundings (OpenPile 1.0.3 api_clay evaluates 0.5 (y/yc)^0.33 instead, within 0.007 pu at the points); no comparison with a published load test is made"
+    },
+    {
       "id": "api_sand",
       "soil": "sand",
       "status": "implemented",
