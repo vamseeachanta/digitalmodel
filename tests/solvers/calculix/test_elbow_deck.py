@@ -193,6 +193,17 @@ def test_reader_refuses_a_nan_force(tmp_path):
         moment_rotation(path, MESH)
 
 
+def test_reader_refuses_a_force_table_with_a_missing_column(tmp_path):
+    text = _dat(0.03, tangential)
+    head, ring = text.split("set ENDRING")
+    ring = "\n".join(row.rsplit(" ", 1)[0] if row[:1].isdigit() else row
+                      for row in ring.splitlines())  # drop the fz column
+    path = tmp_path / "e.dat"
+    path.write_text(head + "set ENDRING" + ring + "\n")
+    with pytest.raises(ValueError):
+        moment_rotation(path, MESH)
+
+
 def test_reader_on_a_recorded_calculix_run():
     # CalculiX 2.21 output of the BASE deck (elastic, theta = 0.02 in four
     # increments). Bounds as in the ccx test below: 5.432e8 and 2.933e9.
