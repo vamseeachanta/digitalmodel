@@ -29,9 +29,9 @@
     "w_over_t": 0.08340543209877
   },
   "f1_boolean_aspect_refused": true,
-  "galerkin_alpha": 0.00126531909,
-  "galerkin_beta": 0.0229050955,
-  "galerkin_edge": -0.051335534,
+  "galerkin_alpha": 0.001265319087579,
+  "galerkin_beta": 0.0229050911486,
+  "galerkin_edge": -0.05133385726387,
   "galerkin_terms": 12,
   "governing_half_waves": 3,
   "inputs": {

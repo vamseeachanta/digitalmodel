@@ -7,6 +7,7 @@ Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed solver is used.
 """
 import dataclasses
+from fractions import Fraction
 import math
 from pathlib import Path
 import sys
@@ -48,7 +49,7 @@ SPEC = kit.ReportSpec(
               "which holds the revision B fix. No earlier reported value changes."},
              {"revision": "D", "date": "2026-12-25", "change":
               "The clamped coefficients are checked against an independent Ritz-Galerkin "
-              "solution (G, 12 x 12 even Legendre terms). The edge coefficient -0.0513 lies "
+              "solution (G, 12 x 12 even polynomial terms, exact rational arithmetic). The edge coefficient -0.0513 lies "
               "within half a unit of its last digit. Open finding F3: the centre moment "
               "coefficient 0.0231 is 0.85 % above the Galerkin 0.022905 and alpha 0.00126 is "
               "0.42 % below 0.0012653. No code or reported value changes."}],
@@ -90,42 +91,62 @@ def navier_square(terms=NAVIER_TERMS, nu=0.3):
 GALERKIN_TERMS = 12  # even Legendre terms per direction
 
 
-def galerkin_clamped_square(terms=GALERKIN_TERMS, nu=0.3):
+def galerkin_clamped_square(terms=GALERKIN_TERMS, nu=Fraction(3, 10)):
     """Comparator G: centre w, centre M and edge-midpoint M coefficients, clamped square.
 
     Ritz-Galerkin on [-1, 1]^2 (a = 2) with the clamped, doubly symmetric basis
-    (1 - x^2)^2 P_2i(x) (1 - y^2)^2 P_2j(y), exact polynomial integrals and
-    D = q = 1. On a clamped boundary the Gaussian-curvature energy term
-    integrates to zero, so the stiffness is the integral of the Laplacian
-    products. Independent of the package.
+    (1 - x^2)^2 x^2i (1 - y^2)^2 y^2j and D = q = 1. On a clamped boundary the
+    Gaussian-curvature energy term integrates to zero, so the stiffness is the
+    integral of the Laplacian products. Integrals and the solve are exact
+    rational arithmetic, so the result does not depend on the platform; the
+    x-y symmetry c_ij = c_ji reduces the unknowns. Independent of the package.
     """
-    import numpy as np
-    from numpy.polynomial import Legendre, Polynomial
-
-    bubble = Polynomial([1, 0, -2, 0, 1])
-    basis = [bubble * Legendre.basis(2 * i).convert(kind=Polynomial) for i in range(terms)]
-    second = [g.deriv(2) for g in basis]
-
     def integral(a, b):
-        prim = (a * b).integ()
-        return prim(1) - prim(-1)
+        return sum(Fraction(2 * ca * cb, pa + pb + 1)
+                   for pa, ca in a.items() for pb, cb in b.items() if (pa + pb) % 2 == 0)
 
-    p0 = np.array([[integral(a, b) for b in basis] for a in basis])
-    p2 = np.array([[integral(a, b) for b in basis] for a in second])
-    p22 = np.array([[integral(a, b) for b in second] for a in second])
-    stiffness = np.kron(p22, p0) + np.kron(p2, p2.T) + np.kron(p2.T, p2) + np.kron(p0, p22)
-    load = np.array([integral(g, Polynomial([1])) for g in basis])
-    c = np.linalg.solve(stiffness, np.kron(load, load))
-    v0 = np.array([g(0) for g in basis])
-    v2 = np.array([g(0) for g in second])
-    edge = np.array([g(1) for g in second])
-    w = float(c @ np.kron(v0, v0))
-    mx = -float(c @ np.kron(v2, v0) + nu * (c @ np.kron(v0, v2)))
-    edge_mx = -float(c @ np.kron(edge, v0))  # w_yy = 0 along the clamped edge
-    # The stiffness is ill-conditioned (about 1e9 at 12 terms), so the last digits
-    # depend on the BLAS. Round to digits that are stable across platforms and
-    # still far inside the 10-against-12-term convergence band.
-    return round(w / 16, 11), round(mx / 4, 10), round(edge_mx / 4, 9)
+    def value(poly, t):
+        return sum(c * Fraction(t) ** p for p, c in poly.items())
+
+    basis = [{2 * i: 1, 2 * i + 2: -2, 2 * i + 4: 1} for i in range(terms)]
+    second = [{p - 2: c * p * (p - 1) for p, c in g.items() if p >= 2} for g in basis]
+    p0 = [[integral(a, b) for b in basis] for a in basis]
+    p2 = [[integral(a, b) for b in basis] for a in second]
+    p22 = [[integral(a, b) for b in second] for a in second]
+    load = [integral(g, {0: 1}) for g in basis]
+
+    def k(i, j, m, n):
+        return p22[i][m] * p0[j][n] + p2[i][m] * p2[n][j] + p2[m][i] * p2[j][n] + p0[i][m] * p22[j][n]
+
+    pairs = [(i, j) for i in range(terms) for j in range(i, terms)]
+
+    def columns(m, n):
+        return [(m, n)] if m == n else [(m, n), (n, m)]
+
+    rows = []
+    for i, j in pairs:
+        row = [sum(k(i, j, a, b) for a, b in columns(m, n)) for m, n in pairs]
+        rows.append(row + [load[i] * load[j]])
+    size = len(pairs)
+    for c in range(size):
+        pivot = rows[c][c]
+        for r in range(c + 1, size):
+            factor = rows[r][c] / pivot
+            if factor:
+                rows[r] = [x - factor * y for x, y in zip(rows[r], rows[c])]
+    coef = [Fraction(0)] * size
+    for r in range(size - 1, -1, -1):
+        coef[r] = (rows[r][size] - sum(rows[r][q] * coef[q] for q in range(r + 1, size))) / rows[r][r]
+    v0 = [value(g, 0) for g in basis]
+    v2 = [value(g, 0) for g in second]
+    edge = [value(g, 1) for g in second]
+
+    def evaluate(fx, fy):
+        return sum(c * sum(fx[a] * fy[b] for a, b in columns(m, n)) for c, (m, n) in zip(coef, pairs))
+
+    w, wxx, wyy = evaluate(v0, v0), evaluate(v2, v0), evaluate(v0, v2)
+    return float(w / 16), float(-(wxx + nu * wyy) / 4), float(-evaluate(edge, v0) / 4)
+
 
 
 def calculate(scratch):
@@ -157,7 +178,7 @@ def calculate(scratch):
             support=support, pressure={"value": bp["q_MPa"], "unit": "MPa"})
 
     alpha, beta = navier_square(nu=m["nu"])
-    g_alpha, g_beta, g_edge = galerkin_clamped_square(nu=m["nu"])
+    g_alpha, g_beta, g_edge = galerkin_clamped_square(nu=Fraction(str(m["nu"])))
     r = rp["a"] / rp["b"]
     lam = st["L_over_r"] / math.pi * math.sqrt(m["fy_MPa"] / m["E_MPa"])
     return kit.canonical({
@@ -265,14 +286,14 @@ def sections(data):
             ("Bending square plate", "a = b 800 mm, t 12.000 mm, q 0.02 MPa, simply supported and clamped", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
         "<p>[E] Square plate simply supported on four edges under uniform uniaxial compression: σ_cr = k π² E/(12(1 − ν²)) (t/b)², k = 4. [C] Rectangular plate with r = a/b: k(r, m) = (m/r + r/m)² for m half-waves along the load and one across; the governing m is floor(r) or floor(r) + 1 (1 for r ≤ 1), the lower on a tie; σ_cr = σ_cr,square(b) × k/4. Adjacent modes exchange at r² = m(m + 1). [P] Perry-Robertson first yield of a bowed pinned strut: λ̄ = (L/r)/π × √(f_y/E); with s = 1 + η + λ̄², σ/f_y = 2/(s + √(s² − 4λ̄²)), the smaller root of λ̄²q² − s q + 1 = 0. All three are elastic, perfect-plate or first-yield models; none applies a resistance factor.</p>"
-        "<p>[W] Small-deflection Kirchhoff bending of an isotropic square plate a × a under uniform pressure q: D = E t³/(12(1 − ν²)); centre w = α q a⁴/D and Mx = My = β q a² (equal by symmetry); surface stress σ = 6M/t² on the +z face, opposite on the −z face. The module holds rounded coefficients for ν = 0.3 only: simply supported α 0.00406, β 0.0479 (cited to NASA TM-100928, Tables I–II); clamped α 0.00126, β 0.0231 and edge-midpoint Mx = −0.0513 q a² (cited to the ADINA Verification Manual, problem A.25). It refuses a non-square plate, ν other than 0.3 and a support that does not match the helper. [N] The simply supported centre coefficients from the Navier double series over odd m and n: α = 16/π⁶ Σ (−1)^((m+n)/2−1)/(mn(m² + n²)²) and β = 16/π⁴ Σ (−1)^((m+n)/2−1)(m² + ν n²)/(mn(m² + n²)²), summed to m, n < {data['navier_terms']} in the builder, independent of the package. [G] The clamped coefficients from a Ritz-Galerkin solution on the square [−1, 1]² with the clamped, doubly symmetric basis (1 − x²)² P₂ᵢ(x) (1 − y²)² P₂ⱼ(y), i, j &lt; {data['galerkin_terms']} (Legendre polynomials P), exact polynomial integrals and D = q = 1. On a clamped edge the Gaussian-curvature energy term integrates to zero, so the stiffness is ∫∫ ∇²φₖ ∇²φₗ dx dy and the load ∫∫ φₖ dx dy. Then α = w(0, 0)/16, β = −(w_xx + ν w_yy)(0, 0)/4 and the edge coefficient −w_xx(1, 0)/4 (w_yy = 0 along a clamped edge), for a = 2. Evaluated in the builder and, separately, in the report test; independent of the package.</p>",
+        "<p>[W] Small-deflection Kirchhoff bending of an isotropic square plate a × a under uniform pressure q: D = E t³/(12(1 − ν²)); centre w = α q a⁴/D and Mx = My = β q a² (equal by symmetry); surface stress σ = 6M/t² on the +z face, opposite on the −z face. The module holds rounded coefficients for ν = 0.3 only: simply supported α 0.00406, β 0.0479 (cited to NASA TM-100928, Tables I–II); clamped α 0.00126, β 0.0231 and edge-midpoint Mx = −0.0513 q a² (cited to the ADINA Verification Manual, problem A.25). It refuses a non-square plate, ν other than 0.3 and a support that does not match the helper. [N] The simply supported centre coefficients from the Navier double series over odd m and n: α = 16/π⁶ Σ (−1)^((m+n)/2−1)/(mn(m² + n²)²) and β = 16/π⁴ Σ (−1)^((m+n)/2−1)(m² + ν n²)/(mn(m² + n²)²), summed to m, n < {data['navier_terms']} in the builder, independent of the package. [G] The clamped coefficients from a Ritz-Galerkin solution on the square [−1, 1]² with the clamped, doubly symmetric basis (1 − x²)² x²ⁱ (1 − y²)² y²ʲ, i, j &lt; {data['galerkin_terms']}, and D = q = 1. Integrals and the solve are exact rational arithmetic, so the result does not depend on the platform; the symmetry c_ij = c_ji reduces the unknowns. On a clamped edge the Gaussian-curvature energy term integrates to zero, so the stiffness is ∫∫ ∇²φₖ ∇²φₗ dx dy and the load ∫∫ φₖ dx dy. Then α = w(0, 0)/16, β = −(w_xx + ν w_yy)(0, 0)/4 and the edge coefficient −w_xx(1, 0)/4 (w_yy = 0 along a clamped edge), for a = 2. Evaluated in the builder and, separately, in the report test; independent of the package.</p>",
         f"<p>[H1] π² × 210 000/(12 × 0.91) = 189 800.085 MPa; (12/800)² = 2.25 × 10⁻⁴; σ_cr = 4 × 189 800.085 × 2.25 × 10⁻⁴ = {data['square_sigma_cr_MPa']:.3f} MPa.</p>"
         f"<p>[H2] r = 2000/800 = 2.5, between √6 = 2.449 and √12 = 3.464, so m = 3. k(2) = (0.8 + 1.25)² = 4.2025; k(3) = (1.2 + 0.833333)² = {data['k_m3']:.6f}. σ_cr = {data['square_sigma_cr_MPa']:.3f} × {data['k_m3']:.6f}/4 = {data['rect_sigma_cr_MPa']:.3f} MPa. At r = √6 both modes give k = 4.166667 and the lower, m = 2, is returned.</p>"
         f"<p>[H3] λ̄ = 80/π × √(355/210 000) = {lam:.6f}; λ̄² = {lam**2:.6f}; s = {s:.6f}; √(s² − 4λ̄²) = {root:.6f}; σ/f_y = 2/({s:.6f} + {root:.6f}) = {data['strut_strength_ratio']:.6f}; σ = 355 × {data['strut_strength_ratio']:.6f} = {data['strut_stress_MPa']:.3f} MPa. Check: the fibre stress σ[1 + η/(1 − σ/σ_E)] with σ_E = f_y/λ̄² returns f_y.</p>"
         f"<p>[H4] D = 210 000 × 12³/(12 × 0.91) = 362 880 000/10.92 = {ss['rigidity_n_mm']:,.3f} N·mm".replace(",", " ") + f". q a⁴ = 0.02 × 800⁴ = 8.192 × 10⁹ N·mm; w = 0.00406 × 8.192 × 10⁹/D = {ss['w_mm']:.6f} mm (w/t = {ss['w_over_t']:.6f}, a/t = {ss['a_over_t']:.3f}). q a² = 12 800 N; Mx = My = 0.0479 × 12 800 = {ss['mx_n_mm_per_mm']:.3f} N·mm/mm; σ = 6 × {ss['mx_n_mm_per_mm']:.3f}/144 = {ss['sigma_x_mpa']:.6f} MPa. The simply supported helper returns no edge moment.</p>"
         f"<p>[H5] Clamped, same D: w = 0.00126 × 8.192 × 10⁹/D = {cl['w_mm']:.6f} mm; Mx = My = 0.0231 × 12 800 = {cl['mx_n_mm_per_mm']:.3f} N·mm/mm, σ = 6 × {cl['mx_n_mm_per_mm']:.3f}/144 = {cl['sigma_x_mpa']:.3f} MPa; edge Mx = −0.0513 × 12 800 = {cl['edge_mx_n_mm_per_mm']:.3f} N·mm/mm, σ = 6 × ({cl['edge_mx_n_mm_per_mm']:.3f})/144 = {cl['edge_sigma_x_mpa']:.3f} MPa (hogging: tension on the −z face).</p>"
         f"<p>[N] The series gives α = {data['navier_alpha']:.9f} and β = {data['navier_beta']:.9f}. |α − 0.00406| = {abs(data['navier_alpha'] - 0.00406):.2e} &lt; 5 × 10⁻⁶ and |β − 0.0479| = {abs(data['navier_beta'] - 0.0479):.2e} &lt; 5 × 10⁻⁵, so the module's rounding of the simply supported coefficients is consistent with the series to its stated digits. The deflection series converges fast; the moment series converges slowly. Summed to 200 and to 400 odd terms per direction, β changes by 1.1 × 10⁻⁹ (2.4 × 10⁻⁸ of β), far inside the 5 × 10⁻⁵ rounding band.</p>"
-        f"<p>[G] With {data['galerkin_terms']} × {data['galerkin_terms']} terms: α = {data['galerkin_alpha']:.9f}, β = {data['galerkin_beta']:.9f} and the edge coefficient {data['galerkin_edge']:.8f}. The report test also solves with 10 × 10 terms: α changes by less than 1 × 10⁻¹⁰, β by less than 1 × 10⁻⁷ and the edge coefficient by less than 2 × 10⁻⁶ (the edge moment converges slowest). |edge + 0.0513| = {abs(data['galerkin_edge'] + 0.0513):.2e} &lt; 5 × 10⁻⁵, so the module's edge coefficient is consistent with G to its stated digits. |α − 0.00126| = {abs(data['galerkin_alpha'] - 0.00126):.2e} and |β − 0.0231| = {abs(data['galerkin_beta'] - 0.0231):.2e} exceed half a unit of the last digit (5 × 10⁻⁶ and 5 × 10⁻⁵); G rounds to α 0.00127 and β 0.0229 (F3).</p>",
+        f"<p>[G] With {data['galerkin_terms']} × {data['galerkin_terms']} terms: α = {data['galerkin_alpha']:.9f}, β = {data['galerkin_beta']:.9f} and the edge coefficient {data['galerkin_edge']:.9f}. The report test also solves with 10 × 10 terms: α changes by less than 1 × 10⁻¹¹, β by less than 1 × 10⁻⁸ and the edge coefficient by less than 2 × 10⁻⁶ (the edge moment converges slowest). |edge + 0.0513| = {abs(data['galerkin_edge'] + 0.0513):.2e} &lt; 5 × 10⁻⁵, so the module's edge coefficient is consistent with G to its stated digits. |α − 0.00126| = {abs(data['galerkin_alpha'] - 0.00126):.2e} and |β − 0.0231| = {abs(data['galerkin_beta'] - 0.0231):.2e} exceed half a unit of the last digit (5 × 10⁻⁶ and 5 × 10⁻⁵); G rounds to α 0.00127 and β 0.0229 (F3).</p>",
         "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5 at relative tolerance 1e-12, recomputes the Navier series [N] and the Galerkin solution [G] with its own code, and checks the three refusals of <code>elastic_bending</code>. A negative control regenerates a consistent report with a wrong strut stress and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover input refusal, mode transitions and limits; the mesh-machine test [M] checks <code>elastic_bending</code> on its own 1000 mm plate.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),

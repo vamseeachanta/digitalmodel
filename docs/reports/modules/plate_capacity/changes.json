@@ -15,7 +15,7 @@
     "revision": "C"
   },
   {
-    "change": "The clamped coefficients are checked against an independent Ritz-Galerkin solution (G, 12 x 12 even Legendre terms). The edge coefficient -0.0513 lies within half a unit of its last digit. Open finding F3: the centre moment coefficient 0.0231 is 0.85 % above the Galerkin 0.022905 and alpha 0.00126 is 0.42 % below 0.0012653. No code or reported value changes.",
+    "change": "The clamped coefficients are checked against an independent Ritz-Galerkin solution (G, 12 x 12 even polynomial terms, exact rational arithmetic). The edge coefficient -0.0513 lies within half a unit of its last digit. Open finding F3: the centre moment coefficient 0.0231 is 0.85 % above the Galerkin 0.022905 and alpha 0.00126 is 0.42 % below 0.0012653. No code or reported value changes.",
     "date": "2026-12-25",
     "revision": "D"
   }
