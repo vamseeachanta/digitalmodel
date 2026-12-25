@@ -255,6 +255,75 @@ def test_missing_rc_column_is_rejected():
         screening.compare(rows)
 
 
+@pytest.mark.parametrize("bad", [None, ""])
+@pytest.mark.parametrize("key", ["peak_index", "temperature_rise_K"])
+def test_none_or_empty_value_is_a_named_value_error(key, bad):
+    rows = _rc_rows()[:1]
+    rows[0][key] = bad
+    with pytest.raises(ValueError, match=key):
+        screening.compare(rows)
+
+
+def _dT_at_force(name, force_N):
+    """Temperature rise at which S_eff equals ``force_N`` (S_eff is linear in dT)."""
+    _, mu_l, mu_a, _ = CASES[name]
+    s = [screening.hobbs_screening(RCPipe(), replace(LOADS, temperature_rise_K=t),
+                                   mu_l, mu_a)["s_eff_N"] for t in (0.0, 100.0)]
+    return 100.0 * (force_N - s[0]) / (s[1] - s[0])
+
+
+def _straight_index(s_eff_N):
+    pipe = RCPipe()
+    a_o = math.pi / 4.0 * pipe.od_m**2
+    n_wall = -s_eff_N + 15e6 * pipe.internal_area_m2 - 1e6 * a_o
+    return -n_wall / pipe.ea_N / (pipe.smys_pa / pipe.e_modulus_pa)
+
+
+@pytest.mark.parametrize("name, mode", [
+    ("low_friction_dT90", "3"), ("low_friction_dT90", "infinite"),
+    ("high_friction_dT90", "3"), ("high_friction_dT90", "infinite"),
+])
+@pytest.mark.parametrize("factor", [0.0, 0.999, 1.0, 1.001])
+def test_row_below_a_mode_critical_force_is_screened(name, mode, factor):
+    """Round 4, point 1: no IndexError below a mode's critical force.
+
+    Below it the mode is straight (index from S_eff alone, finite, so
+    ``below_rc`` is a real comparison); at or above it the mode has a buckle.
+    """
+    p_crit = _case(name)[f"hobbs_{mode}_p0_crit_N"]
+    d_t = 0.0 if factor == 0.0 else _dT_at_force(name, factor * p_crit)
+    rows = [r for r in _rc_rows() if r["case"] == name][:1]
+    rows[0]["temperature_rise_K"] = repr(d_t)
+    (row,) = screening.compare(rows)
+    _, mu_l, mu_a, _ = CASES[name]
+    h = screening.hobbs_screening(
+        RCPipe(), replace(LOADS, temperature_rise_K=d_t), mu_l, mu_a)
+    index = row[f"hobbs_{mode}_index"]
+    assert math.isfinite(index)
+    assert row[f"hobbs_{mode}_below_rc"] == (index < row["rc_peak_index"])
+    if factor < 1.0:
+        assert not h[f"hobbs_{mode}_buckled"]
+        assert h[f"hobbs_{mode}_length_m"] == 0.0
+        assert index == pytest.approx(_straight_index(h["s_eff_N"]), rel=1e-12)
+    elif factor > 1.0:
+        assert h[f"hobbs_{mode}_buckled"] and h[f"hobbs_{mode}_length_m"] > 0.0
+        assert index > _straight_index(h["s_eff_N"])
+
+
+def test_straight_pipe_index_hand_value():
+    """dT 12 K, low friction: S_eff 765.156 kN (second reader, round 4)."""
+    rows = [r for r in _rc_rows() if r["case"] == "low_friction_dT90"][:1]
+    rows[0]["temperature_rise_K"] = "12"
+    (row,) = screening.compare(rows)
+    assert row["s_eff_N"] / 1e3 == pytest.approx(765.156, abs=1e-3)
+    assert row["hobbs_infinite_utilisation"] == pytest.approx(0.859, abs=1e-3)
+    # straight pipe: N_wall = -765156.234 + 15e6 A_i - 1e6 A_o = +179772.113 N
+    # (tension), strain -6.24403e-5, index -6.24403e-5 / (450e6 / 207e9)
+    assert row["hobbs_infinite_index"] == pytest.approx(-0.0287225, abs=1e-7)
+    assert row["hobbs_infinite_below_rc"]
+    assert row["hobbs_3_utilisation"] == pytest.approx(1.196, abs=1e-3)
+
+
 def test_numpy_scalar_inputs_match_text_inputs():
     text = _rc_rows()[:1]
     typed = [{**text[0],

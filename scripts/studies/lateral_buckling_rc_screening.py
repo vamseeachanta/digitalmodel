@@ -12,6 +12,10 @@ screening digitalmodel already computes for the same pipe, seabed and loads:
   :func:`equilibria_at_temperature`), converted to the RC module's compressive
   wall strain ``M r_o / EI - N_wall / EA`` with
   ``N_wall = -P + p_i A_i - p_e A_o`` and the same index ``strain / (f_y / E)``.
+  Below a mode's critical force (utilisation < 1) Hobbs predicts no buckle; the
+  mode then takes the straight-pipe state ``P = S_eff``, ``M = 0`` (axial strain
+  only), so its index stays finite and ``hobbs_<mode>_below_rc`` is a real
+  comparison: True when the RC section buckles past the straight-pipe strain.
 
 It writes ``screening_benchmark.csv`` beside the RC table and prints the
 per-case Hobbs table of ``screening-benchmark.md``.  A Hobbs index below the RC solver index marks the screening as
@@ -84,12 +88,18 @@ def hobbs_screening(pipe: RCPipe, loads: OperatingLoads, mu_l: float,
         tag = mode.value
         out[f"hobbs_{tag}_p0_crit_N"] = screens[mode].critical_state.far_field_force_N
         out[f"hobbs_{tag}_utilisation"] = screens[mode].utilisation
-        state = equilibria_at_temperature(hp, soil, d_t_equiv, mode)[-1]
-        n_wall = -state.buckle_force_N + p_i * pipe.internal_area_m2 - p_e * a_o
-        strain = (state.max_moment_Nm * (pipe.od_m / 2.0) / pipe.ei_Nm2
-                  - n_wall / pipe.ea_N)
-        out[f"hobbs_{tag}_length_m"] = state.buckle_length_m
-        out[f"hobbs_{tag}_amplitude_m"] = state.amplitude_m
+        states = equilibria_at_temperature(hp, soil, d_t_equiv, mode)
+        if states:  # long (post-snap) branch, or the turning point itself
+            state = states[-1]
+            force, moment = state.buckle_force_N, state.max_moment_Nm
+            length, amplitude = state.buckle_length_m, state.amplitude_m
+        else:  # below this mode's critical force: the pipe stays straight
+            force, moment, length, amplitude = s_eff, 0.0, 0.0, 0.0
+        n_wall = -force + p_i * pipe.internal_area_m2 - p_e * a_o
+        strain = moment * (pipe.od_m / 2.0) / pipe.ei_Nm2 - n_wall / pipe.ea_N
+        out[f"hobbs_{tag}_buckled"] = bool(states)
+        out[f"hobbs_{tag}_length_m"] = length
+        out[f"hobbs_{tag}_amplitude_m"] = amplitude
         out[f"hobbs_{tag}_strain"] = strain
         out[f"hobbs_{tag}_index"] = strain / eps_y
     return out
@@ -100,18 +110,30 @@ RC_COLUMNS = ("case", "lateral_friction", "axial_friction", "temperature_rise_K"
 
 
 def _finite(r: dict, key: str) -> float:
-    value = float(r[key])
+    value = _number(r, key)
     if not math.isfinite(value):
         raise ValueError(f"RC row {r['case']!r}: {key} is not finite ({r[key]!r})")
     return value
+
+
+def _number(r: dict, key: str) -> float:
+    try:
+        return float(r[key])
+    except (TypeError, ValueError):  # None from a short CSV row, '' or text
+        raise ValueError(
+            f"RC row {r['case']!r}: {key} is not a number ({r[key]!r})") from None
 
 
 def compare(rc_rows: list[dict], pipe: RCPipe | None = None,
             loads: OperatingLoads = TABLE_LOADS) -> list[dict]:
     """One output row per RC table row: RC index beside every Hobbs index.
 
-    A missing RC column or a non-finite input of a converged row raises
-    ``ValueError``: a NaN index would otherwise make every ``below_rc`` flag
+    Accepted input: rows with every ``RC_COLUMNS`` key; numbers as text or
+    real scalars (float, int, NumPy types); ``converged`` as ``True``/``False``.
+    Any S_eff >= 0 is valid; a mode below its critical force uses the
+    straight-pipe index (see the module docstring).  A missing RC column, a
+    value that is not a number, or a non-finite input of a converged row
+    raises ``ValueError``: a NaN index would otherwise make every ``below_rc`` flag
     silently False.
     """
     pipe = pipe or RCPipe()
@@ -130,7 +152,7 @@ def compare(rc_rows: list[dict], pipe: RCPipe | None = None,
         h = cache[key]
         converged = str(r["converged"]) == "True"
         # A non-converged row may carry NaN; it is never counted as a bound.
-        rc_index = _finite(r, "peak_index") if converged else float(r["peak_index"])
+        rc_index = _finite(r, "peak_index") if converged else _number(r, "peak_index")
         row = {
             "case": r["case"],
             "rc_length_m": _finite(r, "rc_length_m"),
@@ -174,6 +196,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=DEFAULT_DIR)
     args = ap.parse_args(argv)
     rows = compare(read_rc_table(args.out / "rc_length_table.csv"))
+    if not rows:
+        raise SystemExit("rc_length_table.csv has no data rows")
     with (args.out / "screening_benchmark.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()

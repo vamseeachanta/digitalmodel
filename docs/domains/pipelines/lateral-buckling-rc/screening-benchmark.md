@@ -48,6 +48,22 @@ evaluates, for each case's pipe, seabed and loads:
    `N_wall = -P + p_i A_i - p_e A_o`. The index uses the same divisor,
    `f_y / E = 0.00217`.
 
+Below a mode's critical force (utilisation below 1), Hobbs predicts no
+buckle for that mode. The script then uses the straight-pipe state,
+`P = S_eff` and `M = 0`, so the mode's index is the axial strain alone and its
+`below_rc` flag is still a real comparison. For example, at low friction and
+dT 12 K, S_eff is 765.156 kN: mode 3 is above its critical force (utilisation
+1.196) and the periodic mode is below it (utilisation 0.859). The periodic
+mode is then straight, with N_wall = +179.772 kN (tension) and index -0.0287,
+which is below any RC index. All four table cases are above every critical
+force, so no committed row uses this branch.
+
+Accepted input: RC rows with every column of the RC table, numbers given as
+text or real scalars (float, int, NumPy types), `converged` written `True` or
+`False`, and any temperature rise from 0 K upward. A missing column, a value
+that is not a number (empty or `None`) or a non-finite value on a converged
+row raises `ValueError` naming the column.
+
 A Hobbs index below the RC solver index marks the screening as
 non-conservative for that row, with the criterion `Hobbs index >= RC solver
 index` (both are strain / (f_y / E)).
