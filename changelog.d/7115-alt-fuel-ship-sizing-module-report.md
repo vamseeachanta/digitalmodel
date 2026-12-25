@@ -1,0 +1,1 @@
+- `alt_fuel_ship_sizing`: module report for `tonnage` and `sail_forces` with a worked example and true-wind-angle sweep; `tonnage` refuses NaN, infinite, fractional and bool passenger counts, and `apparent_wind` and `sail_forces_apparent` refuse non-finite inputs (#7115).

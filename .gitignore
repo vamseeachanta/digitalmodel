@@ -522,6 +522,14 @@ docs/reports/*
 !/docs/reports/modules/thermal/changes.json
 !/docs/reports/modules/thermal/results.json
 !/docs/reports/modules/thermal/manifest.json
+# alt_fuel_ship_sizing module report (#7115)
+!/docs/reports/modules/alt_fuel_ship_sizing/
+/docs/reports/modules/alt_fuel_ship_sizing/*
+!/docs/reports/modules/alt_fuel_ship_sizing/README.md
+!/docs/reports/modules/alt_fuel_ship_sizing/index.html
+!/docs/reports/modules/alt_fuel_ship_sizing/changes.json
+!/docs/reports/modules/alt_fuel_ship_sizing/results.json
+!/docs/reports/modules/alt_fuel_ship_sizing/manifest.json
 # weather_window module report (#7123)
 !/docs/reports/modules/weather_window/
 /docs/reports/modules/weather_window/*
@@ -954,6 +962,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_reservoir_module_report.py
 !/scripts/reports/build_thermal_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_alt_fuel_ship_sizing_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
