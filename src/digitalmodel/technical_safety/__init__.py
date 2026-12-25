@@ -31,6 +31,7 @@ from .impact_absorption import (
     fender_response,
     residual_axial_after_impact,
 )
+from .impact_energy_balance import EnergyBalanceResult, impact_energy_balance
 from .move_off import MoveOffInputs, MoveOffResult, screen_move_off
 
 __all__ = [
@@ -55,6 +56,8 @@ __all__ = [
     "fender_response",
     "residual_axial_after_impact",
     "LoadFactorSummary",
+    "EnergyBalanceResult",
+    "impact_energy_balance",
     "summarise_load_factor_curve",
     "BlowdownNeedInputs",
     "BlowdownNeedResult",

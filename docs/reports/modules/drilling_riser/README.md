@@ -1,11 +1,14 @@
-# Drilling riser module report: API RP 16Q tension chain
+# Drilling riser module report: tension chain, heave and riser travel
 
-The [module report](index.html) reviews `stackup` and `assembly` in
-`src/digitalmodel/drilling_riser`, works the minimum slip-ring tension, the minimum top tension
-with one tensioner lost and the rig capacity check by hand, and sweeps the mud
-weight. It records two fixed defects (a negative failure count read PASS; a
-fractional failure count was truncated) and four open findings. The other
-drilling_riser modules are not covered yet.
+The [module report](index.html) reviews `stackup`, `assembly`,
+`heave_response` and `motion_clearance` in `src/digitalmodel/drilling_riser`. It works the minimum
+slip-ring tension, the minimum top tension with one tensioner lost and the rig
+capacity check by hand and sweeps the mud weight (revision A). It works the
+heave period with risers, the stroke budget, riser travel at the tensioner and
+the deck clearance against downward heave by hand (revision B). It records
+three fixed defects (a negative failure count read PASS; a fractional failure
+count was truncated; a huge integer heave raised OverflowError) and four open
+findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 

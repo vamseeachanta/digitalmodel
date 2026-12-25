@@ -4,7 +4,8 @@
 """Hand checks and delivery integrity of the process_piping module report (#7112).
 
 Expected values are the closed forms H1 to H7 of the report, section 5,
-never builder output. Revision B adds H6 and H7 (pressure.py).
+never builder output. Revision B adds H6 and H7 (pressure.py); revision C
+adds H8 to H12 (line_sizing.py).
 """
 import copy
 import importlib.util
@@ -92,16 +93,94 @@ def assert_pressure_values(data):
     assert p["hydrotest"]["thin_wall"]["target_pressure_pa"] == pytest.approx(5.796e6, abs=5e2)
 
 
+def swamee_jain(reynolds, relative_roughness):
+    """Darcy f, Swamee and Jain (1976), written out here, not imported."""
+    return 0.25 / math.log10(relative_roughness / 3.7 + 5.74 / reynolds**0.9) ** 2
+
+
+def bore(od_in, wall_in):
+    """Catalog inside diameter, m, from the B36.10M OD and wall in inches."""
+    return (od_in - 2 * wall_in) * 0.0254
+
+
+def assert_line_sizing_values(data):
+    """Revision C, line_sizing.py: H8 to H12."""
+    ls = data["line_sizing"]
+    limit = 10 * 0.3048
+    assert ls["general_water_limit_m_s"] == pytest.approx(limit, **EXACT)
+    # H8: water, Q 0.02 m3/s, NPS 4 Sch 40 (OD 4.500 in, wall 0.237 in).
+    d = bore(4.500, 0.237)
+    v = 0.02 / (math.pi * d * d / 4)
+    re = 998.0 * v * d / 1.0e-3
+    f = swamee_jain(re, 4.5e-5 / d)
+    dp = (f * 100.0 / d + 2.0) * 998.0 * v * v / 2 + 998.0 * G * 5.0
+    w = ls["water_nps4"]
+    assert w["inner_diameter_m"] == pytest.approx(d, **EXACT)
+    assert w["velocity_m_s"] == pytest.approx(v, **EXACT)
+    assert w["velocity_m_s"] == pytest.approx(2.435, abs=5e-4)
+    assert w["reynolds"] == pytest.approx(re, **EXACT)
+    assert w["friction_factor"] == pytest.approx(f, **EXACT)
+    assert w["pressure_drop_pa"] == pytest.approx(dp, **EXACT)
+    assert w["within_velocity_limit"] is True
+    # H9: NPS 3 (bore 3.068 in) and 3.5 (3.548 in) exceed 3.048 m/s; NPS 4 is selected.
+    for name, od, wall in (("nps3", 3.500, 0.216), ("nps3_5", 4.000, 0.226)):
+        db = bore(od, wall)
+        assert ls["rejected_velocity_m_s"][name] == pytest.approx(
+            0.02 / (math.pi * db * db / 4), **EXACT), name
+        assert ls["rejected_velocity_m_s"][name] > limit, name
+    assert ls["selected_nps"] == 4.0
+    # H10: two-phase, Ve = 0.3048 C / sqrt(rho / 16.01846337396), C 100, rho 100 kg/m3.
+    ve = 0.3048 * 100.0 / math.sqrt(100.0 / 16.01846337396)
+    tp = ls["two_phase_nps4"]
+    assert tp["erosional_velocity_m_s"] == pytest.approx(ve, **EXACT)
+    assert tp["erosional_velocity_m_s"] == pytest.approx(12.199, abs=5e-4)
+    assert tp["velocity_m_s"] == pytest.approx(0.05 / (math.pi * d * d / 4), **EXACT)
+    assert tp["within_velocity_limit"] is True
+    # H11: gas, Q 0.05 m3/s at 5 MPa abs, 50 kg/m3, 1.2e-5 Pa s, L 1000 m; dp/p1 <= 0.10.
+    v1 = 0.05 / (math.pi * d * d / 4)
+    f1 = swamee_jain(50.0 * v1 * d / 1.2e-5, 4.5e-5 / d)
+    dp1 = f1 * 1000.0 / d * 50.0 * v1 * v1 / 2
+    g1 = ls["gas_low_drop"]
+    assert g1["method"] == "inlet_density"
+    assert dp1 / 5e6 <= 0.10
+    assert g1["pressure_drop_pa"] == pytest.approx(dp1, **EXACT)
+    assert g1["outlet_pressure_pa_abs"] == pytest.approx(5e6 - dp1, **EXACT)
+    assert g1["velocity_m_s"] == pytest.approx(v1 * 5e6 / (5e6 - dp1), **EXACT)
+    # H12: Q 0.1 m3/s; inlet-density dp/p1 > 0.10, so the outlet satisfies
+    # p1^2 - p2^2 = G^2 (p1/rho1) (R + 2 ln(p1/p2)), R = f L / D.
+    v2 = 0.1 / (math.pi * d * d / 4)
+    f2 = swamee_jain(50.0 * v2 * d / 1.2e-5, 4.5e-5 / d)
+    r = f2 * 1000.0 / d
+    assert r * 50.0 * v2 * v2 / 2 / 5e6 > 0.10
+    g2 = ls["gas_isothermal"]
+    assert g2["method"] == "isothermal"
+    p2 = g2["outlet_pressure_pa_abs"]
+    lhs = 5e6**2 - p2**2
+    rhs = (50.0 * v2) ** 2 * (5e6 / 50.0) * (r + 2 * math.log(5e6 / p2))
+    assert lhs == pytest.approx(rhs, rel=1e-9)
+    assert g2["velocity_m_s"] == pytest.approx(v2 * 5e6 / p2, **EXACT)
+    assert ls["bare_string_schedule_refused"] is True
+
+
 def test_public_functions_match_hand_values(tmp_path):
     data = builder().calculate(tmp_path / "calc")
     assert_hand_values(data)
     assert_pressure_values(data)
+    assert_line_sizing_values(data)
 
 
 def test_delivered_results_match_hand_values():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     assert_hand_values(data)
     assert_pressure_values(data)
+    assert_line_sizing_values(data)
+
+
+def test_wrong_line_sizing_value_fails_hand_checks(tmp_path):
+    data = copy.deepcopy(builder().calculate(tmp_path / "calc"))
+    data["line_sizing"]["water_nps4"]["pressure_drop_pa"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_line_sizing_values(data)
 
 
 def test_wrong_pressure_value_fails_hand_checks(tmp_path):

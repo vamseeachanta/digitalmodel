@@ -58,6 +58,7 @@ def assert_oracle(data):
         x = p["liquid_fraction"]
         close(p["rack_kg_s"], 100_000.0 * (1 - x) / (1006.0 * 15.0))
     assert_natick_oracle(data["natick"])
+    assert_network_oracle(data["network"])
 
 
 def cap_area_quadrature(a, b, n=20_000):
@@ -108,6 +109,48 @@ def assert_natick_oracle(n):
     for u, row in zip(n["inputs"]["sweep_current_m_s"], n["current_sweep"], strict=True):
         assert row["t_cold_aisle_c"] == pytest.approx(natick_hand(current=u)["t_ca"], rel=rel)
     assert n["f6_effectiveness_1_5"].startswith("ValueError")
+
+
+def network_hand(re_, correlation):
+    """README duct and fin array by hand; textbook forms, not the module code."""
+    dh = 4 * (0.005 * 0.025) / (2 * (0.005 + 0.025))
+    if correlation == "db":
+        nu = 0.023 * re_**0.8 * 0.70**0.4
+    else:
+        f = (0.790 * math.log(re_) - 1.64) ** -2
+        nu = (f / 8) * (re_ - 1000) * 0.70 / (1 + 12.7 * math.sqrt(f / 8) * (0.70 ** (2 / 3) - 1))
+    h = nu * 0.026 / dh
+    perimeter, area_c = 2 * (0.200 + 0.001), 0.200 * 0.001
+    m_h = 0.025 * math.sqrt(h * perimeter / (200.0 * area_c))
+    eta = math.tanh(m_h) / m_h
+    r = 1 / (h * (0.011 + 10 * eta * perimeter * 0.025))
+    return {"nu": nu, "h": h, "eta": eta, "r": r, "base": 25.0 + 100.0 * r}
+
+
+def assert_network_oracle(n):
+    hand = network_hand(20_000.0, "db")
+    close(n["nusselt"], hand["nu"])
+    close(n["h_w_m2k"], hand["h"])
+    close(n["fin_efficiency"], hand["eta"])
+    close(n["sink_r_k_w"], hand["r"])
+    close(n["base_c"], hand["base"])
+    close(n["junction_c"], 25.0 + 100.0 * (0.20 + hand["r"]))
+    # the README pins these rounded values
+    assert (round(n["nusselt"], 2), round(n["h_w_m2k"], 2), round(n["sink_r_k_w"], 5)) == (
+        55.03, 171.69, 0.06755)
+    ratios = []
+    for row in n["correlation_sweep"]:
+        db, gn = network_hand(row["reynolds"], "db"), network_hand(row["reynolds"], "gn")
+        close(row["nu_dittus_boelter"], db["nu"])
+        close(row["nu_gnielinski"], gn["nu"])
+        close(row["base_c_dittus_boelter"], db["base"])
+        close(row["base_c_gnielinski"], gn["base"])
+        ratios.append(1 - gn["nu"] / db["nu"])
+    # the prose of section 7 quotes 5.7 % and 10.4 %, 0.20 K and 0.55 K
+    assert (round(ratios[0] * 100, 1), round(ratios[-1] * 100, 1)) == (5.7, 10.4)
+    rises = [r["base_c_gnielinski"] - r["base_c_dittus_boelter"] for r in n["correlation_sweep"]]
+    assert (round(min(rises), 2), round(max(rises), 2)) == (0.20, 0.55)
+    assert n["f9_boolean_thickness"].startswith("ValueError")
 
 
 def test_committed_results_match_hand_calculation():

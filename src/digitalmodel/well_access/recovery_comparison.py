@@ -12,7 +12,9 @@ example distinct ``API_WELL_NUMBER`` in BSEE OGOR-A, which counts sidetracks).
 The architecture effect is separable only within a play that holds both a
 dry-tree and a subsea field. When each architecture sits in a different play
 (Mars, Miocene, vs Julia and Stones, Lower Tertiary), the per-well difference
-mixes architecture with reservoir quality, and the result says so.
+mixes architecture with reservoir quality, and the result says so. A subsea
+Miocene analog (Thunder Horse, MC778) makes the Miocene ratio separable; a
+play that still holds one architecture only is named in a caveat.
 
 Accepted inputs: ``cumulative_oil_bbl`` finite and >= 0; ``well_count`` a whole
 number > 0; ``producing_years`` and ``ooip_bbl`` None or finite and > 0, with
@@ -178,6 +180,14 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
         caveats.append("architecture and play are confounded: no play holds both a "
                        "dry-tree and a subsea field, so the per-well difference mixes "
                        "architecture with reservoir quality")
+    elif both:
+        single = [p for p in sorted({r.play for r in rows})
+                  if len({_is_dry(r.access_class) for r in rows if r.play == p}) == 1]
+        if single:
+            caveats.append("architecture and play are confounded in " + ", ".join(single)
+                           + ": each holds one architecture only, so its per-well "
+                           "difference against another play mixes architecture with "
+                           "reservoir quality")
     if any(r.recovery_factor is None for r in rows):
         caveats.append("cumulative oil per well is not a recovery factor: OOIP not "
                        "supplied for every field")
