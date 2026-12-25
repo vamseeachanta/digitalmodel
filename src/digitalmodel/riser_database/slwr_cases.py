@@ -21,7 +21,11 @@ Limits:
 - Drag uses the subcritical plateau of the example's Reynolds-number drag
   tables (bare 1.2, buoyed 1.4429, Re up to 2.4e5) and the straked Cd of 1.6.
   The Reynolds dependence above that range is dropped.
-- The flex-joint rotation stiffness table is not carried; End A is pinned.
+- The flex-joint rotation stiffness table (restoring moment against
+  deflection angle, the example's End A connection) is carried in the row and
+  the neutral spec (``geometry.end_a_bending_stiffness``). The modular
+  generator schema takes one linear end stiffness only, so the bridge still
+  writes End A pinned.
 - Touchdown soil is linear elastic stiffness only; soil type is not
   established. Waves other than the example's own are parametric inputs,
   not site data.
@@ -162,6 +166,26 @@ def source_value(source_dir: str | Path, field: str) -> float:
     return float(value) * factor
 
 
+def source_flex_joint_stiffness(source_dir: str | Path) -> tuple[list[float], list[float]]:
+    """Return the example's End A bending stiffness table (deg, N.m).
+
+    The line's ``ConnectionxBendingStiffness`` at End A names a variable-data
+    table of restoring moment (kip.ft) against deflection angle (deg); the
+    y-bending value ``~`` means the same as x.
+    """
+    source_dir = Path(source_dir)
+    lines = _read_include(source_dir, _LINE[0])[_LINE[1]]
+    line = next(item for item in lines if item["Name"] == _LINE[2][1])
+    end_a = line["ConnectionxBendingStiffness, ConnectionyBendingStiffness"][0]
+    if not isinstance(end_a[0], str) or end_a[1] is not None:
+        raise ValueError("End A bending stiffness is not an isotropic variable-data table")
+    tables = _read_include(source_dir, "02_var_data.yml")["VariableData"]["Bendingconnectionstiffness"]
+    table = next(item for item in tables if item["Name"] == end_a[0])
+    pairs = table["IndependentValue, DependentValue"]
+    return ([float(angle) for angle, _ in pairs],
+            [float(moment) * KIP * FT for _, moment in pairs])
+
+
 def source_sections(source_dir: str | Path) -> list[dict[str, Any]]:
     """Merge consecutive example sections of one line type (lengths in m)."""
     lines = _read_include(Path(source_dir), "07_lines.yml")["Lines"]
@@ -225,6 +249,13 @@ def load_slwr_rows(directory: str | Path = DATABASE_DIR, *,
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
         if row["pipe"]["inner_diameter_m"] >= row["pipe"]["outer_diameter_m"]:
             raise CatalogueValidationError("pipe inner diameter must be below outer diameter")
+        table = row["flex_joint_stiffness"]
+        angles, moments = table["angle_deg"], table["moment_n_m"]
+        if (len(angles) != len(moments) or angles[0] != 0 or moments[0] != 0
+                or any(b <= a for a, b in zip(angles, angles[1:]))):
+            raise CatalogueValidationError(
+                "flex-joint stiffness table needs equal lengths, zero moment at zero angle "
+                "and increasing angles")
         result.append({**row, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
@@ -353,6 +384,9 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                             "touchdown_anchor_m": anchor,
                             "sections": sections,
                             "total_length_m": sum(s["length_m"] for s in sections),
+                            "end_a_bending_stiffness": {
+                                "angle_deg": list(row["flex_joint_stiffness"]["angle_deg"]),
+                                "moment_n_m": list(row["flex_joint_stiffness"]["moment_n_m"])},
                             "depth_scaling": ("none: cited layout" if scale == 1.0 else
                                               f"sections after the flex joint and anchor offset x {scale:.6g}; "
                                               "static configuration not established"),
@@ -377,9 +411,14 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                         "load_case": {"type": "regular_wave", "wave": wave["name"],
                                       "contents": condition["name"]},
                         "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
-                                    "source_dir": row["source_dir"], "gaps": list(row["gaps"])},
+                                    "source_dir": row["source_dir"],
+                                    "gaps": [*row["gaps"], _BRIDGE_GAP]},
                     })
     return cases
+
+
+_BRIDGE_GAP = ("the modular-generator bridge pins End A: its schema takes one linear "
+               "end stiffness, not the moment-angle table")
 
 
 def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:

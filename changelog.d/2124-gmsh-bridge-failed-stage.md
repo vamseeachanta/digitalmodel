@@ -1,0 +1,1 @@
+- The Gmsh-to-OpenFOAM bridge keeps a failed conversion's stage folder as `.<case>.gmsh-failed-<suffix>` instead of deleting it, and re-raises the original error (#2124).

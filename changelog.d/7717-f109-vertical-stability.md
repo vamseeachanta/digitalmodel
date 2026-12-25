@@ -1,0 +1,1 @@
+- Buried pipe cover screen adds the DNV-RP-F109 (October 2010) vertical stability checks: flotation in water by Sec. 3.2 Eq. (3.1) with gamma_W = 1.1, the Sec. 3.3 sinking screen and the Sec. 3.3 minimum ratio in liquefied backfill (part of #7717).

@@ -3840,7 +3840,7 @@ families:
     body_sha256: 1654565169ae3275ac50d253c5aba19c41bc6fe88e3a5482f14122c9847b6642
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
-    line: 65
+    line: 67
     kind: function
     what: Uses the J-lay sagbend calculation for top tension and strain utilisation.
     signals: *ac227a1b9d3
@@ -3848,7 +3848,7 @@ families:
     delegates_to:
     - {path: src/digitalmodel/orcaflex/pipelay_analysis.py, symbol: JLayConfig.calculate_sagbend}
     module: pipelay/workflow.py
-    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
+    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
   - path: *aa9e31d180b
     symbol: _lazy_row
@@ -27482,57 +27482,57 @@ families:
     what: Converts explicit noncohesive thresholds into shear and friction-velocity thresholds; does not predict scour.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
-    body_sha256: 23615bab66828529b10f25e57b748aaebd525392b2a8071f91601b51dcb10470
+    file_sha256: 1b4d0c878dcf1766e86ca25abf398262890edf1df40335c3704b42535c4c54c8
+    body_sha256: 8b0c16e6d48a65e1bdffb1dcd58a980f4b188393b237bc443dab24a3327439fa
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: pipeline_scour_depth
-    line: 257
+    line: 269
     kind: function
     what: Evaluates the existing pipeline equilibrium-scour screen with burial adjustment.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
-    body_sha256: 9428fbcc7de4c1df9c59ebf9065ddd06ae2cf79c091c7d4b4786338765c80aa2
+    file_sha256: 1b4d0c878dcf1766e86ca25abf398262890edf1df40335c3704b42535c4c54c8
+    body_sha256: 1bf213b9c30794e1ca0443beff3634d57cff48e772a393106075d2e35e731127
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: monopile_scour_depth
-    line: 321
+    line: 334
     kind: function
     what: Evaluates the existing monopile equilibrium-scour screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
+    file_sha256: 1b4d0c878dcf1766e86ca25abf398262890edf1df40335c3704b42535c4c54c8
     body_sha256: f6664d99cbb93559738abcfafd0a61f26ee7991b0aaf38882c460a32586621ae
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: monopile_scour_depth_hec18
-    line: 358
+    line: 371
     kind: function
     what: Screens maximum local scour at a single circular pier using HEC-18; marine use is limited to steady-current screening.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
-    body_sha256: a0d679251ff184ae8331326472b4ee3fcc7a5659123236957374cd58124b4ff5
+    file_sha256: 1b4d0c878dcf1766e86ca25abf398262890edf1df40335c3704b42535c4c54c8
+    body_sha256: df0296cca7b04b21e71749f8545e46039bac18c6ad345bfe7898915dea7dc351
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: rock_armour_thickness
-    line: 444
+    line: 450
     kind: function
     what: Evaluates the existing simplified rock-armour thickness screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
+    file_sha256: 1b4d0c878dcf1766e86ca25abf398262890edf1df40335c3704b42535c4c54c8
     body_sha256: e4845f9e5d77acce8d253d4d1ec3ea4a73e6a556d87492c9310668a597e9e4c4
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: post_scour_vertical_stress_kpa
-    line: 514
+    line: 520
     kind: function
     what: Vertical effective stress at the pile face below general scour or a conical local scour hole (Boussinesq surcharge); does not predict scour depth.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
+    file_sha256: 1b4d0c878dcf1766e86ca25abf398262890edf1df40335c3704b42535c4c54c8
     body_sha256: 46a7f13c2bef28886e5fef3b4644bbfcad7ac3f43ee74a9de92973bfd318310b
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
@@ -27578,13 +27578,13 @@ families:
   implementations:
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: router
-    line: 196
+    line: 198
     kind: function
     what: Routes J-lay and reel-lay requests and adds the minimum stinger radius to both summaries.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
-    body_sha256: c78dc22e0b128cf6e1aad4f40a0428d6eac4957356bb1bf7af9f031141a1988d
+    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
+    body_sha256: 6e181e57f03ebb3ea963918cddd6c72c8ebebd877e56fb08fa3dd17ad59ae60f
     signals: []
     delegates_to:
     - path: src/digitalmodel/pipelay/workflow.py
@@ -27595,12 +27595,12 @@ families:
       symbol: calculate_stinger_radius
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
-    line: 65
+    line: 67
     kind: function
     what: Compares the calculated sagbend strain with the supplied limit and optionally checks laying and welding.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
+    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
     signals: []
     delegates_to:
@@ -27610,12 +27610,12 @@ families:
       symbol: _operability
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_reel_lay
-    line: 100
+    line: 102
     kind: function
     what: Requests the residual curvature screen, optional lay-only operability and, when an aligner radius is given, the reeling-cycle ECA inputs from reeling_stages (outside this family's source paths).
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
+    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
     body_sha256: b795c1f5e3dd78f4d79bb17c6e79ebbc307e29b99beab2a11d78e302024b2b1c
     signals: []
     delegates_to:
@@ -27625,22 +27625,22 @@ families:
       symbol: _operability
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: _reel_result
-    line: 146
+    line: 148
     kind: function
     what: Computes reeling strain, residual curvature and midspan offset after straightening.
     relation: independent
     module: pipelay/workflow.py
-    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
+    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
     body_sha256: 3aea4757f8e5a3d15a558b2695c5891227b54f7c175206c8115d61ee008afeb1
     signals: []
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: _operability
-    line: 52
+    line: 54
     kind: function
     what: Selects the applicable wave height limit and requests a lay rate table.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 784cd275e0a243ce2516acaa99b3e80cceb19a0ec093b2374465e98c625328c3
+    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
     body_sha256: 867ffb5c5ba434eeceb6fd128d1e3efb6cee228864660141da701715d0d5c058
     signals: []
     delegates_to:
@@ -27762,57 +27762,57 @@ families:
     body_sha256: a8b165c0c10f1741c665c530aab47eeadbe27e2f7854cc35a84e33280546fa9a
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_riser_dff
-    line: 135
+    line: 187
     kind: function
     what: Returns the cited design fatigue factor for a safety class, or a positive finite override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
     body_sha256: 30c62700be6eca1e62f588a87e4cc7baf9cddb562fb45f2d5ba11a242da97035
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_riser_scf
-    line: 182
+    line: 234
     kind: function
     what: Returns the cited neutral stress concentration factor, or a positive override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
     body_sha256: 026caa1a80c81de8a976cefae510c622837b84f49c449c3b8450b0d27cd5bdfe
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_tension_weight_factor
-    line: 209
+    line: 261
     kind: function
     what: Returns the cited submerged-weight tension factor, or an override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
     body_sha256: 9da31bf6076d8bff6b30c519f59b44e73c776c84c3e0ee3e5299cdf1bb074b98
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_buoyancy_tension_factor
-    line: 234
+    line: 286
     kind: function
     what: Returns the cited buoyancy loss and tolerance tension factor, or an override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
     body_sha256: d50a1593d345365587b7fec6bb5b99a1aabd10740b18e6f28cfca0cf8ff9a167
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_von_mises_design_factor
-    line: 260
+    line: 312
     kind: function
     what: Returns the cited equivalent-stress design factor, or an override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
     body_sha256: d231dc6b7ddc5331ac9da95e2c907903a94ed6cd411380bc0a22dbeb0b296a97
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_flexjoint_angle_limit
-    line: 285
+    line: 337
     kind: function
     what: Returns the cited flex-joint operating angle limit for a selected condition.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
+    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
     body_sha256: 90a9758f07c878e9271d183fc4798f110a1439169b0df50cd679a3d05c4041c2
   - path: src/digitalmodel/riser_database/code_check_getters.py
     symbol: get_dnv_safety_class_factor
@@ -27825,13 +27825,13 @@ families:
     body_sha256: 4f3684bc4d5af9a4f93ad8bc05f4866ec907c94d90f3fcaa140ef27229806cdf
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_amjig_envelope_criteria
-    line: 350
+    line: 424
     kind: function
     what: Reads one operating mode's envelope criteria from the validated wiki page; no ceiling value is stored in the repository.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 755a5f4c65d873be8200cfe5de28668283f3e724d8f798f07fcc6f52ea568f01
-    body_sha256: b160fd311b630c47502441bff3189cc33dd0681269d64883c4851930dd0271d3
+    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
+    body_sha256: dd8228395d30cb865f64ee25cb01e8c43c08c380690d557bcbccbb26b6bfcfba
   search_audit:
   - {search: algorithm, matching_files: 2}
   - {search: vocabulary, matching_files: 2}
@@ -49404,7 +49404,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/scour.py
   symbol: critical_current_velocity
-  line: 200
+  line: 211
   families:
   - *a39dabc73ba
   disposition: needs_review

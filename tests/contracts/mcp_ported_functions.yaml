@@ -216,3 +216,50 @@ functions:
     output: hazard_min
     expected: 30
     source: hand, 0.5 + 0.02 x 15 + 0.2 = 1 m/s east, 1800 m / (60 s/min x 1 m/s) = 30 min (#4702)
+
+  - path: digitalmodel.subsea.riser.ttr_screening.screen_ttr
+    tool: ttr_static_screen
+    tool_file: mcp-server/tools/ttr-static-screen.js
+    parameters: [length_m, outer_diameter_m, wall_thickness_m, inner_strings, steel_density_kg_m3, youngs_modulus_pa, contents_density_kg_m3, seawater_density_kg_m3, top_offset_m, current_load_n_per_m, minimum_tension_factor, stroke_capacity_m, top_tension_n, tension_factor, n_nodes, base_rotational_stiffness_nm_per_rad]
+    output: base_tension_n
+    expected: 685742.3103529518
+    source: hand, Archimedes on annular steel, oil contents and displaced water gives w = 1142.904 N/m for the 0.27305 m x 0.020244 m casing with 0.1143 m x 0.00688 m tubing; base tension = (TF - 1) w L = 0.4 x 1142.904 x 1500 = 685742.310 N (tests/subsea/riser/test_ttr_screening.py CASE and test_tension_factor_and_effective_tension_chain; aceengineer-website#536)
+
+  - path: digitalmodel.drilling_riser.riser_response.solve_static_response
+    tool: ttr_static_screen
+    tool_file: mcp-server/tools/ttr-static-screen.js
+    parameters: [length_m, top_offset_m, tension_n, ei_nm2, current_load_n_per_m, n_nodes, bottom_tension_n, small_angle_limit_deg, constant_tension]
+    output: angle_lower_rad
+    expected: 0.059
+    source: hand, constant-tension closed form of the module docstring, L = 1000 m, X = 10 m, T = 1e6 N, EI = 1e8 N.m2, w = 100 N/m; k = sqrt(T/EI) = 0.1 /m, C = EI w / T^2 = 0.01 m, exp(-kL) below 1e-43, so y'(0) = X/L + w L/(2T) - k C = 0.01 + 0.05 - 0.001 = 0.059 rad (aceengineer-website#536)
+
+  - path: digitalmodel.drilling_riser.riser_response_base_spring.solve_static_response_base_spring
+    tool: ttr_static_screen
+    tool_file: mcp-server/tools/ttr-static-screen.js
+    parameters: [length_m, top_offset_m, tension_n, bottom_tension_n, ei_nm2, line_load_n_per_m, base_rotational_stiffness_nm_per_rad, n_nodes, small_angle_limit_deg]
+    output: return
+    expected: 573230.9180243472
+    source: engine output on main abcb2566, lower-end moment M(0) for L = 1000 m, X = 10 m, Tt = 1.2e6 N, Tb = 0.8e6 N, EI = 1e8 N.m2, w = 100 N/m, k_theta = 1e8 N.m/rad. A closed form for a spring base under varying tension is not established; the reference call also checks M(0) = k_theta y'(0) = 1e8 x 0.00573231 rad and that k_theta = 0 gives the pinned angle of solve_static_response, 0.0688549 rad (aceengineer-website#536)
+
+  - path: digitalmodel.structural.stress.hole_stress_concentration.hole_stress_concentration
+    tool: hole_stress_concentration
+    tool_file: mcp-server/tools/hole-stress-concentration.js
+    parameters: [shape, semi_axis_a_mm, semi_axis_b_mm, load_angle_deg, remote_stress_mpa, plate_width_mm]
+    output: peak_stress_mpa
+    expected: 500.0
+    source: hand, ellipse a = 20 mm, b = 10 mm, load normal to the a-axis, Kt = 1 + 2 a / b = 5, 5 x 100 MPa = 500 MPa (Inglis 1913; aceengineer-website#550 golden case)
+
+  - path: digitalmodel.materials.weld_preheat.weld_preheat
+    tool: weld_preheat
+    tool_file: mcp-server/tools/weld-preheat.js
+    parameters: [composition, plate_thickness_mm, heat_input_kj_per_mm, diffusible_hydrogen_ml_per_100g, method]
+    output: min_preheat_c
+    expected: 78.56905755701177
+    source: hand, CET = 0.15 + 1.42/10 + 0.15/20 + 0.10/40 = 0.302; Tp = 697 CET + 160 tanh(30/35) + 62 x 5^0.35 + (53 CET - 32) x 1.5 - 328 = 78.569 degC (EN 1011-2 method B, CET; aceengineer-website#546 golden case, tests/materials/test_weld_preheat.py::test_preheat_hand_value)
+  - path: digitalmodel.naval_architecture.holtrop_mennen.hull_resistance_holtrop
+    tool: hull_resistance_holtrop
+    tool_file: mcp-server/tools/hull-resistance-holtrop.js
+    parameters: [length_waterline_m, beam_m, draft_m, draft_forward_m, displacement_volume_m3, midship_coefficient, waterplane_coefficient, lcb_percent_lwl_forward, stern_shape_cstern, bulb_transverse_area_m2, bulb_centre_height_m, transom_area_m2, appendage_areas_m2, appendage_form_factors, speeds_knots]
+    output: rt_n
+    expected: 1792190.5516663478
+    source: website parity, H82 p. 170 numerical example at 25 kn (printed RT 1793.26 kN; this value is -0.06 %), aceengineer-website#573 tests/parity/mcp-parity/hull_resistance_holtrop.json first case, by_speed[2].rt_n; tests/naval_architecture/test_hull_resistance_holtrop_7715.py::test_published_example_at_25_knots

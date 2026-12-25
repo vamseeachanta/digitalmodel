@@ -4,7 +4,13 @@
 `src/digitalmodel/process_piping`, works one synthetic example against
 independent hand calculations and records fix F1. Revision B adds the
 pressure wall thickness and hydrostatic test target; revision C adds
-line sizing and fix F2. All inputs are
+line sizing and fix F2; revision D adds the reverse-osmosis stage
+screen and fixes F3 and F4; revision E adds the four-code B31
+wall comparison and fixes F5 and F6; revision F adds flange
+rating and bolting and fixes F7 to F9; revision G checks the
+network solver against EPANET on the Net1 loops; revision H
+completes the F1 guard; the next revision fixes F10 in the
+network system curve. All inputs are
 synthetic; code values and physical validation are `NOT_EVALUATED`.
 
 ## Rebuild
