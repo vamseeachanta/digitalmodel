@@ -21,7 +21,8 @@ utilisations and e/B. No load or material factor is applied: the utilisations
 are against ultimate capacity, not a design check to any code.
 
 Not covered here (see #7319): published closed-form V-H-M envelopes (for
-example the ISO 19901-4 / DNV-RP-C212 forms), two-way eccentricity, torsion,
+example the ISO 19901-4 / DNV-RP-C212 forms), two-way eccentricity in the
+envelope (the calculator takes it, ``moment_other_axis_knm``), torsion,
 soil strength from the geotechnical database, and benchmark comparisons.
 """
 
