@@ -25,7 +25,7 @@ The promotion rule proposed in #5806 cannot be met. It allows promotion after 30
 | #5682 | chain mass per metre, FPSO mooring atlas rebuilt | 206 | 1 | 5662 / 58.4 / 1 | 218 / 21.1 / 0 | 1 | 0 |
 | **Total** | | | **16** | **10,678 / 132.7 / 14** | **846 / 158.1 / 11** | **5** | **2** |
 
-Table 1. Tests run, wall time in seconds and regressions caught for each selector. One pytest process per selector, 4 xdist workers on 4 CPUs, Python 3.12, `-m "not slow"`, 60 s per-test timeout. The times leave out CI runner setup and the testmon database build.
+Table 1. Tests run, wall time in seconds and regressions caught for each selector. One pytest process per selector, 4 xdist workers on 4 CPUs, Python 3.12, `-m "not slow"`, 60 s per-test timeout. The times leave out CI runner setup and the testmon database build. "Scope files" is `scope_files` in the JSON and still counts the gate files that do not exist at B; the testmon and reference runs used the files that do exist: 48, 418, 587, 625 and 195 (55−7, 422−4, 590−3, 626−1 and 206−11).
 
 Tests missed by testmon:
 
@@ -52,7 +52,7 @@ The script is `scripts/oss_pilots/testmon_vs_fast_gate.py`, unchanged from #5807
 4. The pull request's changes outside `tests/` are applied. The tests stay at B, so a test that pins an old number fails. Those failures are the regressions both selectors have to catch.
 5. The script runs the whole scope without testmon as the reference, then the gate's files, then the scope under `pytest --testmon-forceselect`.
 
-A regression is a test that passes at B and fails on the changed tree. The raw results are in `docs/ci/testmon-cross-check-results.json`. Some gate files do not exist at B: 7 of 55 for #5729, 4 of 87 for #5722, 3 of 51 for #5751, 1 of 34 for #5677 and 11 of 206 for #5682. The selection was run in the 23 Dec checkout with that day's `tests/OWNERS.toml`, and the gate columns count only the files that exist at B. Each pull request's own new test file is among the missing ones (each adds exactly one), and the rest are test files that reached main after B and that the 23 Dec OWNERS map selects. The gate columns exclude them. The pull requests were chosen to mix numerical changes in Python, CSV data, atlases and orchestration code.
+A regression is a test that passes at B and fails on the changed tree. The raw results are in `docs/ci/testmon-cross-check-results.json`. Some gate files do not exist at B: 7 of 55 for #5729, 4 of 87 for #5722, 3 of 51 for #5751, 1 of 34 for #5677 and 11 of 206 for #5682. The selection was run in the 23 Dec checkout with that day's `tests/OWNERS.toml`, and the gate columns count only the files that exist at B. Each pull request's own new test file is among the missing ones (each adds exactly one), and the rest are test files that reached main after B and that the 23 Dec OWNERS map selects. The pull requests were chosen to mix numerical changes in Python, CSV data, atlases and orchestration code.
 
 Environment notes:
 
