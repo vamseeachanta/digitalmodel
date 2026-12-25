@@ -65,8 +65,15 @@ wall, OD over wall, host types) from the published case-study design bases in
 and one FPSO case). Those rows hold no line length, coating, material or
 soil, so they are not expanded into case specs.
 
+``touchdown_bearing_factor`` gives the touchdown backbone bearing factor
+``Np = F/(c_h D) = a (h/D)^b`` (Eq. 4), capped for trench width by Eqs. 5 to 8,
+from ``data/scr_touchdown_soil`` (a 2006 MMS project 510 report). Table 1 of
+that report prints ``h/D < 0.5`` over both coefficient columns, so only the
+first column, ``0 < h/D < 0.5``, is applied; deeper trenches are not
+established.
+
 Not covered (see #7289): as-built field configurations, TLP hosts,
-site soil, ranges wider than those design bases, and in the modular writer the source's
+site soil at a named field, ranges wider than those design bases, and in the modular writer the source's
 segment lengths along the straked, riser pipe and flowline runs,
 current, vessel motions and the tapered stress-joint row (the source table
 holds two points of the profile, and the shape between them is not
@@ -433,4 +440,61 @@ def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "od_over_wall": span([float(r["od_m"]) / float(r["wall_thickness_m"]) for r in rows]),
         "host_types": tuple(sorted({r["host_type"] for r in rows})),
         "row_count": len(rows),
+    }
+
+
+_ROUGHNESS = ("smooth", "rough")
+
+
+def touchdown_bearing_factor(rows, roughness: str, h_over_d: float,
+                             w_over_d: float) -> dict[str, Any]:
+    """Backbone bearing factor of an SCR in a touchdown trench (#7289).
+
+    ``rows`` are the result of
+    :func:`digitalmodel.data_systems.engineering_databases.load_scr_touchdown_soil`.
+    For the ``theoretical_backbone`` row of ``roughness`` (``smooth`` or
+    ``rough``): ``np_eq4 = a (h/D)^b`` (Eq. 4, Table 1 first column) and
+    ``np_max = intercept - slope (w/D - 1)`` below the w/D limit, the plateau
+    from it (Eqs. 5 to 8). ``np`` is the lesser, and ``cap_governs`` says
+    whether the cap governs. The resistance per unit length is
+    ``np c_h D``, with ``c_h`` the undrained shear strength at the trench base.
+
+    Raises:
+        ValueError: ``h_over_d`` is not in (0, 0.5) (0.5 and over: not
+            established, the second column of Table 1 prints the same range),
+            ``w_over_d`` is below 1 or not finite, or ``roughness`` is neither
+            ``smooth`` nor ``rough``.
+    """
+    if roughness not in _ROUGHNESS:
+        raise ValueError("roughness must be 'smooth' or 'rough'")
+    h = float(h_over_d)
+    w = float(w_over_d)
+    if not math.isfinite(h) or h <= 0.0:
+        raise ValueError("h_over_d must be a finite value above 0")
+    if h >= 0.5:
+        raise ValueError(
+            "h_over_d of 0.5 and over is not established: Table 1 prints "
+            "h/D < 0.5 over both coefficient columns"
+        )
+    if not math.isfinite(w) or w < 1.0:
+        raise ValueError("w_over_d must be a finite value of at least 1 (Eqs. 5 to 8)")
+    matches = [r for r in rows
+               if r.get("kind") == "theoretical_backbone" and r.get("roughness") == roughness]
+    if len(matches) != 1:
+        raise ValueError(f"rows must hold one theoretical_backbone row for {roughness}")
+    row = matches[0]
+    fit = row["backbone"]
+    cap = row["np_max_cap"]
+    np_eq4 = fit["a"] * h ** fit["b"]
+    if w < cap["w_over_d_limit"]:
+        np_max = cap["intercept"] - cap["slope"] * (w - cap["w_over_d_ref"])
+    else:
+        np_max = cap["plateau"]
+    return {
+        "np": min(np_eq4, np_max),
+        "np_eq4": np_eq4,
+        "np_max": np_max,
+        "cap_governs": np_max < np_eq4,
+        "roughness": roughness,
+        "source_row": row["id"],
     }

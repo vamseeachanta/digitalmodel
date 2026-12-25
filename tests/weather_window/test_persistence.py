@@ -1,0 +1,126 @@
+"""Hs Weibull fit from a binned histogram and Kuwashima-Hogben persistence (issue 7835).
+
+Golden cases: the issue's table, computed from the legacy workbook's own
+formulas with synthetic inputs. Relative tolerance 1e-6.
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from digitalmodel.weather_window import persistence as ps
+
+EDGES = [0.5 * i for i in range(21)]  # 0, 0.5, ... 10 m (workbook bins)
+
+HIST = [
+    [0.07916, 0.17046, 0.19927, 0.18323, 0.14347, 0.09882, 0.0609, 0.03395,
+     0.01723, 0.00801, 0.00342, 0.00135, 0.00049, 0.00017, 0.00005, 0.00002],
+    [0.23582, 0.29685, 0.22012, 0.13091, 0.06685, 0.03024, 0.01233, 0.00459,
+     0.00157, 0.0005, 0.00015, 0.00004, 0.00001],
+    [0.01922, 0.06611, 0.11025, 0.14065, 0.15184, 0.14405, 0.1222, 0.09356,
+     0.06497, 0.04104, 0.02362, 0.01239, 0.00593, 0.00259, 0.00103, 0.00037,
+     0.00012, 0.00004, 0.00001],
+]
+
+# P, k_fit, lambda_fit, mean, h(P), tau_l(P) days
+FIT = [
+    (0.8, 1.78221724, 1.99936774, 1.778895, 2.61130348, 4.94678395),
+    (0.5, 1.48794055, 1.20273347, 1.08684174, 0.94014098, 1.94112876),
+    (0.9, 2.18438903, 2.9999272, 2.65676407, 4.39471638, 9.42601974),
+]
+
+# k, lam, h_t, C, A, beta, h_bar, P, tau days, alpha_g, alpha_l, C_g, C_l, cdf(0.5, 1, 1.5)
+KH = [
+    (1.8, 2.0, 2.5, 0.80960888, 38.8982813, 0.564711, 1.77857346, 0.77559454,
+     4.46491738, 0.55072025, 0.41940778, 1.33897424, 1.57005743,
+     (0.6908663, 0.79196677, 0.84449843)),
+    (1.5, 1.2, 1.5, 0.85772457, 37.79149912, 0.57414566, 1.08329435, 0.75279628,
+     3.95680489, 0.4561844, 0.35161274, 1.49228962, 1.75479863,
+     (0.74722333, 0.82705794, 0.86783266)),
+    (2.2, 3.0, 4.0, 0.7655075, 40.00306973, 0.55570556, 2.65687428, 0.84787681,
+     6.53544658, 0.69184616, 0.49872179, 1.18638288, 1.41630194,
+     (0.63298934, 0.75739046, 0.82337206)),
+]
+
+REL = 1e-6
+
+
+def _edges(n):
+    return EDGES[: n + 1]
+
+
+@pytest.mark.parametrize(("hist", "row"), list(zip(HIST, FIT)))
+def test_weibull_fit_golden(hist, row):
+    p, k_fit, lam_fit, mean, h_p, tau_p = row
+    k, lam, m, cov_ok = ps.weibull_from_binned_histogram(_edges(len(hist)), hist)
+    assert k == pytest.approx(k_fit, rel=REL)
+    assert lam == pytest.approx(lam_fit, rel=REL)
+    assert m == pytest.approx(mean, rel=REL)
+    assert cov_ok is True
+    assert ps.weibull_hs_quantile(k, lam, p) == pytest.approx(h_p, rel=REL)
+    assert ps.kh_mean_calm_duration_from_p(k, p) == pytest.approx(tau_p, rel=REL)
+
+
+@pytest.mark.parametrize("row", KH)
+def test_kh_golden(row):
+    k, lam, h_t, c, a, beta, h_bar, p, tau, ag, al, cg, cl, cdf = row
+    cc, aa, bb = ps.kh_coefficients(k)
+    assert (cc, aa, bb) == pytest.approx((c, a, beta), rel=REL)
+    assert ps.weibull_cdf(h_t, k, lam) == pytest.approx(p, rel=REL)
+    assert ps.kh_mean_calm_duration(k, lam, h_t) == pytest.approx(tau, rel=REL)
+    assert ps.kh_mean_calm_duration(k, lam, h_t, unit="hours") == pytest.approx(24 * tau, rel=REL)
+    d = ps.kh_duration_shapes(k, lam, h_t)
+    assert d.h_bar == pytest.approx(h_bar, rel=REL)
+    assert (d.alpha_g, d.alpha_l, d.C_g, d.C_l) == pytest.approx((ag, al, cg, cl), rel=REL)
+    got = ps.kh_calm_duration_cdf(k, lam, h_t, [0.5, 1.0, 1.5])
+    assert got == pytest.approx(list(cdf), rel=REL)
+
+
+def test_hs_persistence_screen_case1():
+    r = ps.hs_persistence(1.8, 2.0, 2.5, x=[0.5, 1.0, 1.5])
+    assert r["tau_calm_mean_days"] == pytest.approx(4.46491738, rel=REL)
+    assert r["P_below"] == pytest.approx(0.77559454, rel=REL)
+    assert r["calm_duration_cdf"] == pytest.approx([0.6908663, 0.79196677, 0.84449843], rel=REL)
+    assert r["tau_storm_mean_days"] == pytest.approx(4.46491738 * (1 - 0.77559454) / 0.77559454, rel=REL)
+
+
+def test_storm_identity():
+    tau_l = ps.kh_mean_calm_duration(1.8, 2.0, 2.5)
+    p = ps.weibull_cdf(2.5, 1.8, 2.0)
+    assert ps.kh_mean_storm_duration(1.8, 2.0, 2.5) == pytest.approx(tau_l * (1 - p) / p, rel=1e-12)
+
+
+def test_cdf_mean_one_normalisation():
+    # C_l = Gamma(1 + 1/alpha_l)^alpha_l gives the normalised distribution a mean of 1.
+    d = ps.kh_duration_shapes(1.8, 2.0, 2.5)
+    assert d.C_l == pytest.approx(math.gamma(1 + 1 / d.alpha_l) ** d.alpha_l, rel=1e-12)
+
+
+@pytest.mark.parametrize("p", [0.0, 1.0, -0.1, 1.2])
+def test_rejects_singular_p(p):
+    with pytest.raises(ValueError, match="P"):
+        ps.kh_mean_calm_duration_from_p(1.8, p)
+
+
+def test_rejects_threshold_with_p_zero():
+    with pytest.raises(ValueError, match="P"):
+        ps.kh_mean_calm_duration(1.8, 2.0, 0.0)
+
+
+def test_rejects_empty_histogram():
+    with pytest.raises(ValueError, match="sum"):
+        ps.weibull_from_binned_histogram([0, 0.5, 1.0], [0.0, 0.0])
+
+
+def test_rejects_non_contiguous_bins():
+    with pytest.raises(ValueError, match="contiguous|increasing"):
+        ps.weibull_from_binned_histogram([0, 1.0, 0.5], [0.5, 0.5])
+    with pytest.raises(ValueError, match="edges"):
+        ps.weibull_from_binned_histogram([0, 0.5], [0.5, 0.5])
+
+
+def test_rejects_negative_probability():
+    with pytest.raises(ValueError, match="probabilit"):
+        ps.weibull_from_binned_histogram([0, 0.5, 1.0], [0.5, -0.1])
