@@ -1,0 +1,1 @@
+- Riser case-spec bridge: lumped 6D buoys, links (tether stiffness in kN, spring/damper in kN/m) and top tensioners, with unit-suffixed keys (slice of #7287).

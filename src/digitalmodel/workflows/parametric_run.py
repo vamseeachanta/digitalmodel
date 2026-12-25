@@ -24,6 +24,7 @@ def router(cfg: dict) -> dict:
     base_cfg = _read_yaml(base_input)
     variants = settings.get("variants") or {}
     cases = _load_cases(variants, cfg_dir)
+    _check_case_keys(cases, variants.get("mapping") or {})
 
     render = settings.get("render") or {}
     output_dir = _resolve_output_path(
@@ -61,6 +62,41 @@ def router(cfg: dict) -> dict:
         settings["outputs"]["summary"] = _display_path(summary_path)
     cfg["parametric_run"] = settings
     return cfg
+
+
+# Columns the runner writes into each manifest row, and the config key that
+# carries the stage-level target workflow. A case may not supply them (#2141).
+_RESERVED_ROW_KEYS = frozenset({"index", "input_file", "status", "error"})
+_RESERVED_CONFIG_KEY = "basename"
+
+
+def _check_case_keys(cases: list[dict[str, Any]], mapping: dict[str, str]) -> None:
+    """Refuse an empty matrix and case keys that would shadow runner pins.
+
+    Accepted: a nonempty list of mappings whose keys are nonempty strings,
+    none of them a manifest column the runner writes (index, input_file,
+    status, error), and none written (directly or through ``mapping``) to
+    ``basename`` or below it, which holds ``target_basename``. Checked before
+    any output directory or case file is created.
+    """
+    if not cases:
+        raise ValueError("parametric_run requires at least one case")
+    for case in cases:
+        if not isinstance(case, dict):
+            raise ValueError("parametric_run cases must be mappings")
+        for name in case:
+            if not isinstance(name, str) or not name:
+                raise ValueError(f"parametric_run case key must be a nonempty string: {name!r}")
+            if name in _RESERVED_ROW_KEYS:
+                raise ValueError(f"parametric_run case key {name!r} is reserved for the manifest")
+            target = mapping.get(name, name)
+            if not isinstance(target, str) or not target:
+                raise ValueError(f"parametric_run mapping for {name!r} must be a nonempty string")
+            if target == _RESERVED_CONFIG_KEY or target.startswith(_RESERVED_CONFIG_KEY + "."):
+                raise ValueError(
+                    f"parametric_run case key {name!r} targets reserved key "
+                    f"{_RESERVED_CONFIG_KEY!r}, which holds target_basename"
+                )
 
 
 def _validate_run_settings(run: dict) -> None:

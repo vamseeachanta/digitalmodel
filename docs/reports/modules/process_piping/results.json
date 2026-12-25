@@ -1,0 +1,670 @@
+{
+  "b31_wall": {
+    "f5_huge_integer": "ValueError: smys_pa is too large for a float",
+    "f6_wrong_block": "ValueError: b31_4 must be a LiquidPipeline or None, not tuple",
+    "governing_code": "ASME B31.1",
+    "governing_nominal_thickness_m": 0.01507249466951,
+    "results": [
+      {
+        "code": "ASME B31.1",
+        "mill_tolerance_applied": true,
+        "minimum_thickness_m": 0.01318843283582,
+        "nominal_thickness_m": 0.01507249466951,
+        "pressure_design_thickness_m": 0.01018843283582,
+        "stress_basis_pa": 130000000.0
+      },
+      {
+        "code": "ASME B31.3",
+        "mill_tolerance_applied": true,
+        "minimum_thickness_m": 0.01318843283582,
+        "nominal_thickness_m": 0.01507249466951,
+        "pressure_design_thickness_m": 0.01018843283582,
+        "stress_basis_pa": 130000000.0
+      },
+      {
+        "code": "ASME B31.4",
+        "mill_tolerance_applied": false,
+        "minimum_thickness_m": 0.008296593730602,
+        "nominal_thickness_m": 0.008296593730602,
+        "pressure_design_thickness_m": 0.005296593730602,
+        "stress_basis_pa": 257760000.0
+      },
+      {
+        "code": "ASME B31.8",
+        "mill_tolerance_applied": false,
+        "minimum_thickness_m": 0.009355912476723,
+        "nominal_thickness_m": 0.009355912476723,
+        "pressure_design_thickness_m": 0.006355912476723,
+        "stress_basis_pa": 214800000.0
+      }
+    ],
+    "thinnest_nominal_thickness_m": 0.008296593730602
+  },
+  "bolting": {
+    "bolt_count_6": "ValueError: supported bolt counts are 4, 8, 12, 16 and 32",
+    "passes_8_bolts": [
+      {
+        "bolt_order": [
+          1,
+          5,
+          3,
+          7,
+          2,
+          6,
+          4,
+          8
+        ],
+        "repeat_until_stable": false,
+        "target_fraction": 0
+      },
+      {
+        "bolt_order": [
+          1,
+          5,
+          3,
+          7,
+          2,
+          6,
+          4,
+          8
+        ],
+        "repeat_until_stable": false,
+        "target_fraction": 0.3
+      },
+      {
+        "bolt_order": [
+          1,
+          5,
+          3,
+          7,
+          2,
+          6,
+          4,
+          8
+        ],
+        "repeat_until_stable": false,
+        "target_fraction": 0.6
+      },
+      {
+        "bolt_order": [
+          1,
+          5,
+          3,
+          7,
+          2,
+          6,
+          4,
+          8
+        ],
+        "repeat_until_stable": false,
+        "target_fraction": 1
+      },
+      {
+        "bolt_order": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "repeat_until_stable": true,
+        "target_fraction": 1
+      }
+    ],
+    "retained_0_1": {
+      "assembly_gasket_stress_pa": 60000000.0,
+      "assembly_load_n": 240000.0,
+      "checks": {
+        "appendix2_operating": false,
+        "appendix2_seating": true,
+        "bolt_maximum": true,
+        "bolt_minimum": true,
+        "flange_load": true,
+        "gasket_maximum": true,
+        "operating_gasket": false,
+        "seating_gasket": true
+      },
+      "operating_design_load_n": 58810.6144752,
+      "residual_gasket_stress_pa": 2073009.183013,
+      "seating_design_load_n": 60318.57894892,
+      "torque_per_bolt_nm": 96.0
+    },
+    "retained_0_8": {
+      "assembly_gasket_stress_pa": 60000000.0,
+      "assembly_load_n": 240000.0,
+      "checks": {
+        "appendix2_operating": true,
+        "appendix2_seating": true,
+        "bolt_maximum": true,
+        "bolt_minimum": true,
+        "flange_load": true,
+        "gasket_maximum": true,
+        "operating_gasket": true,
+        "seating_gasket": true
+      },
+      "operating_design_load_n": 58810.6144752,
+      "residual_gasket_stress_pa": 44073009.18301,
+      "seating_design_load_n": 60318.57894892,
+      "torque_per_bolt_nm": 96.0
+    }
+  },
+  "f1_probe": {
+    "equivalent_factor_is_nan": true,
+    "slope_finite": true
+  },
+  "fixed_f_pipe": {
+    "friction_head_m": 1.653101658851,
+    "head_loss_m": 1.818411824736,
+    "minor_head_m": 0.1653101658851,
+    "slope_s_m2": 363.6823649473,
+    "velocity_m_s": 1.273239544735
+  },
+  "flange": {
+    "rated_150_250f_psig": 240.0,
+    "refusals": {
+      "above_top": "ValueError: 450 F is above the highest tabulated temperature 400 F for group S1 Class 150 (synthetic report table (not ASME B16.5 values))",
+      "below_minus_20": "ValueError: -30 F is below -20 F, the lowest row of synthetic report table (not ASME B16.5 values) ('-20 to 100 F'); this table gives no rating there",
+      "f7_fractional_class": "ValueError: pressure class 150.5 must be a positive integer such as 150",
+      "f8_huge_integer": "ValueError: temperature_f is too large for a float",
+      "f9_row_not_mapping": "ValueError: Class 150 row must be a mapping with temperatures_f and pressures_psig",
+      "missing_class": "ValueError: Class 600 is not in the table for group S1 (classes [150, 300]); interpolation between classes is not permitted"
+    },
+    "selection": {
+      "checks": [
+        {
+          "passes": false,
+          "pressure_class": 150,
+          "rated_pressure_psig": 240.0,
+          "utilisation": 1.041666666667
+        },
+        {
+          "passes": true,
+          "pressure_class": 300,
+          "rated_pressure_psig": 620.0,
+          "utilisation": 0.4032258064516
+        }
+      ],
+      "lowest_passing_class": 300
+    },
+    "shell_150": {
+      "rating_100f_psig": 300.0,
+      "shell_test_pa": 3102640.781926,
+      "shell_test_psig": 450.0,
+      "unrounded_psig": 450.0
+    },
+    "shell_300": {
+      "rating_100f_psig": 710.0,
+      "shell_test_pa": 7411864.090156,
+      "shell_test_psig": 1075.0,
+      "unrounded_psig": 1065.0
+    }
+  },
+  "inputs": {
+    "b31_1": {
+      "allowable_stress_pa": 130000000.0,
+      "joint_efficiency": 1.0,
+      "weld_strength_factor": 1.0,
+      "y": 0.4
+    },
+    "b31_3": {
+      "allowable_stress_pa": 130000000.0,
+      "quality_factor": 1.0,
+      "weld_strength_factor": 1.0,
+      "y": 0.4
+    },
+    "b31_4": {
+      "design_factor": 0.72,
+      "joint_factor": 1.0
+    },
+    "b31_8": {
+      "design_factor": 0.6,
+      "joint_factor": 1.0,
+      "temperature_derating_factor": 1.0
+    },
+    "b31_wall": {
+      "corrosion_allowance_m": 0.003,
+      "mill_tolerance_fraction": 0.125,
+      "outside_diameter_m": 0.27305,
+      "pressure_pa": 10000000.0,
+      "smts_pa": 455000000.0,
+      "smys_pa": 358000000.0
+    },
+    "bolt_up": {
+      "bolt_area_m2": 0.0001,
+      "bolt_count": 8,
+      "bolt_diameter_m": 0.016,
+      "effective_gasket_width_m": 0.008,
+      "facing": "rf_spiral_wound",
+      "flange_load_limit_n": 300000.0,
+      "gasket_contact_area_m2": 0.004,
+      "gasket_inside_diameter_m": 0.1,
+      "gasket_m": 3.0,
+      "gasket_max_pa": 100000000.0,
+      "gasket_operating_min_pa": 20000000.0,
+      "gasket_reaction_diameter_m": 0.12,
+      "gasket_seating_min_pa": 40000000.0,
+      "gasket_y_pa": 20000000.0,
+      "maximum_bolt_stress_pa": 400000000.0,
+      "minimum_bolt_stress_pa": 200000000.0,
+      "nut_factor": 0.2,
+      "pressure_pa": 2000000.0,
+      "retained_load_fraction": 0.8,
+      "target_bolt_stress_pa": 300000000.0
+    },
+    "bolt_up_low_retained_fraction": 0.1,
+    "f1_probe": {
+      "diameter_m": 0.1,
+      "flow_m3_s": 1e-170,
+      "hazen_williams_c": 130.0,
+      "length_m": 100.0
+    },
+    "fixed_f_pipe": {
+      "diameter_m": 0.1,
+      "flow_m3_s": 0.01,
+      "friction_factor": 0.02,
+      "length_m": 100.0,
+      "minor_loss_k": 2.0
+    },
+    "flange_design": {
+      "design_pressure_psig": 250.0,
+      "design_temperature_f": 250.0
+    },
+    "flange_table": {
+      "classes": {
+        "150": {
+          "pressures_psig": [
+            300.0,
+            260.0,
+            220.0,
+            180.0
+          ],
+          "temperatures_f": [
+            100.0,
+            200.0,
+            300.0,
+            400.0
+          ]
+        },
+        "300": {
+          "pressures_psig": [
+            710.0,
+            640.0,
+            600.0,
+            560.0
+          ],
+          "temperatures_f": [
+            100.0,
+            200.0,
+            300.0,
+            400.0
+          ]
+        }
+      },
+      "edition": "synthetic report table (not ASME B16.5 values)",
+      "group": "S1",
+      "lowest_row": "-20 to 100 F",
+      "source": "synthetic table, process_piping report revision F"
+    },
+    "gas_flows_m3_s": {
+      "gas_isothermal": 0.1,
+      "gas_low_drop": 0.05
+    },
+    "gas_limit_m_s": 60.0,
+    "gas_line": {
+      "density_kg_m3": 50.0,
+      "inlet_pressure_pa_abs": 5000000.0,
+      "length_m": 1000.0,
+      "phase": "gas",
+      "roughness_m": 4.5e-05,
+      "viscosity_pa_s": 1.2e-05
+    },
+    "hydrotest": {
+      "component_test_limit_pa": 10000000.0,
+      "design_allowable_pa": 115000000.0,
+      "design_pressure_pa": 5000000.0,
+      "design_temperature_k": 450.0,
+      "other_longitudinal_stress_pa": 0.0,
+      "outside_diameter_m": 0.1683,
+      "test_allowable_pa": 138000000.0,
+      "test_temperature_k": 293.15,
+      "test_yield_pa": 241000000.0
+    },
+    "hydrotest_walls_m": {
+      "thick_wall": 0.005,
+      "thin_wall": 0.002
+    },
+    "laminar_friction": {
+      "relative_roughness": 0.0,
+      "reynolds": 1000.0
+    },
+    "minor_loss": {
+      "k": 0.5,
+      "velocity_m_s": 2.0
+    },
+    "net1": {
+      "demands_gpm": {
+        "11": 150,
+        "12": 150,
+        "13": 100,
+        "21": 150,
+        "22": 200,
+        "23": 150,
+        "31": 100,
+        "32": 100
+      },
+      "hazen_williams_c": 100.0,
+      "pipes": [
+        [
+          "10",
+          "10",
+          "11",
+          10530,
+          18
+        ],
+        [
+          "11",
+          "11",
+          "12",
+          5280,
+          14
+        ],
+        [
+          "12",
+          "12",
+          "13",
+          5280,
+          10
+        ],
+        [
+          "21",
+          "21",
+          "22",
+          5280,
+          10
+        ],
+        [
+          "22",
+          "22",
+          "23",
+          5280,
+          12
+        ],
+        [
+          "31",
+          "31",
+          "32",
+          5280,
+          6
+        ],
+        [
+          "111",
+          "11",
+          "21",
+          5280,
+          10
+        ],
+        [
+          "112",
+          "12",
+          "22",
+          5280,
+          12
+        ],
+        [
+          "113",
+          "13",
+          "23",
+          5280,
+          8
+        ],
+        [
+          "121",
+          "21",
+          "31",
+          5280,
+          8
+        ],
+        [
+          "122",
+          "22",
+          "32",
+          5280,
+          6
+        ]
+      ],
+      "source_head_ft": 1000.0,
+      "source_node": "10"
+    },
+    "npsh": {
+      "density_kg_m3": 998.0,
+      "npshr_m": 3.0,
+      "required_ratio": 1.1,
+      "suction_loss_m": 0.5,
+      "surface_height_m": 2.0,
+      "surface_pressure_pa_abs": 101325.0,
+      "vapour_pressure_pa_abs": 2339.0
+    },
+    "pressure_design": {
+      "allowable_stress_pa": 138000000.0,
+      "corrosion_allowance_m": 0.0015,
+      "mechanical_allowance_m": 0.0,
+      "mill_tolerance_fraction": 0.125,
+      "outside_diameter_m": 0.1683,
+      "pressure_pa": 5000000.0,
+      "quality_factor": 1.0,
+      "weld_strength_factor": 1.0,
+      "y": 0.4
+    },
+    "ro_stage": {
+      "feed_channel_drop_bar": 1.0,
+      "feed_concentration_mol_m3": 600.0,
+      "feed_flow_m3_h": 100.0,
+      "feed_pressure_bar": 60.0,
+      "membrane_area_m2": 2000.0,
+      "permeate_flow_m3_h": 40.0,
+      "permeate_pressure_bar": 0.5,
+      "salt_passage": 0.005,
+      "temperature_c": 25.0,
+      "van_t_hoff_factor": 2.0
+    },
+    "special_pressure_pa": 55200000.0,
+    "tdh": {
+      "density_kg_m3": 1000.0,
+      "destination_elevation_m": 20.0,
+      "destination_pressure_pa": 500000.0,
+      "discharge_loss_m": 3.0,
+      "source_elevation_m": 0.0,
+      "source_pressure_pa": 0.0,
+      "suction_loss_m": 1.0
+    },
+    "two_phase_limit_m_s": 20.0,
+    "two_phase_line": {
+      "density_kg_m3": 100.0,
+      "erosional_c_basis": "synthetic report input C = 100",
+      "erosional_c_us": 100.0,
+      "flow_m3_s": 0.05,
+      "length_m": 100.0,
+      "phase": "two_phase",
+      "roughness_m": 4.5e-05,
+      "viscosity_pa_s": null
+    },
+    "water_candidate_nps": [
+      3.0,
+      3.5,
+      4.0,
+      6.0
+    ],
+    "water_line": {
+      "density_kg_m3": 998.0,
+      "elevation_change_m": 5.0,
+      "fittings_k": 2.0,
+      "flow_m3_s": 0.02,
+      "length_m": 100.0,
+      "phase": "liquid",
+      "roughness_m": 4.5e-05,
+      "viscosity_pa_s": 0.001
+    }
+  },
+  "laminar_friction_factor": 0.064,
+  "line_sizing": {
+    "bare_string_schedule_refused": true,
+    "gas_isothermal": {
+      "friction_factor": 0.01638495387177,
+      "method": "isothermal",
+      "outlet_pressure_pa_abs": 4364807.961902,
+      "pressure_drop_pa": 635192.0380976,
+      "reynolds": 5187897.533874,
+      "velocity_m_s": 13.94761682631
+    },
+    "gas_low_drop": {
+      "friction_factor": 0.01651540602541,
+      "method": "inlet_density",
+      "outlet_pressure_pa_abs": 4850358.492769,
+      "pressure_drop_pa": 149641.5072311,
+      "reynolds": 2593948.766937,
+      "velocity_m_s": 6.275687566577
+    },
+    "general_water_limit_m_s": 3.048,
+    "rejected_velocity_m_s": {
+      "nps3": 4.193358284342,
+      "nps3_5": 3.135490279532
+    },
+    "selected_nps": 4.0,
+    "two_phase_nps4": {
+      "erosional_velocity_m_s": 12.19903251725,
+      "velocity_m_s": 6.087866897302,
+      "within_velocity_limit": true
+    },
+    "water_nps4": {
+      "friction_factor": 0.01824873232944,
+      "inner_diameter_m": 0.1022604,
+      "pressure_drop_pa": 107658.3840269,
+      "reynolds": 248521.0434627,
+      "velocity_m_s": 2.435146758921,
+      "within_velocity_limit": true
+    }
+  },
+  "minor_loss_head_m": 0.1019716212978,
+  "network": {
+    "flows_m3_s": {
+      "10": 0.06939921604,
+      "11": 0.03937301199946,
+      "111": 0.02056267458054,
+      "112": 0.01965836079354,
+      "113": 0.003942102105928,
+      "12": 0.01025112174593,
+      "121": 0.008268145262984,
+      "122": 0.004349894017016,
+      "21": 0.002830999857553,
+      "22": 0.005521427354072,
+      "31": 0.001959125622984
+    },
+    "heads_m": {
+      "10": 304.8,
+      "11": 302.6111547188,
+      "12": 301.304631699,
+      "13": 300.7481385936,
+      "21": 300.5912327384,
+      "22": 300.5398870747,
+      "23": 300.4670846317,
+      "31": 299.4832283096,
+      "32": 299.170690422
+    },
+    "inflow_m3_s": 0.06939921604,
+    "iterations": 13,
+    "loops": 3,
+    "lowest_head_node": "32",
+    "max_flow_rel_diff": 0.0003776973901353,
+    "max_flow_rel_diff_pipe": "21",
+    "max_head_abs_diff_m": 0.002290421963323,
+    "max_head_abs_diff_node": "32",
+    "max_loop_residual_m": 3.828731914846e-10,
+    "reference": {
+      "flows_m3_s": {
+        "10": 0.069399223,
+        "11": 0.03937396,
+        "111": 0.02056173,
+        "112": 0.019659491,
+        "113": 0.003941916,
+        "12": 0.010250935,
+        "121": 0.008268271,
+        "122": 0.00434977,
+        "21": 0.002829931,
+        "22": 0.005521614,
+        "31": 0.00195925
+      },
+      "heads_m": {
+        "10": 304.8,
+        "11": 302.6108,
+        "12": 301.3038,
+        "13": 300.747,
+        "21": 300.59,
+        "22": 300.5386,
+        "23": 300.4658,
+        "31": 299.4812,
+        "32": 299.1684
+      },
+      "solver": "EPANET 2.2 through wntr 1.5.0, accuracy 1e-8",
+      "source": "EPANET Example Network 1 (Net1.inp, OpenWaterAnalytics/EPANET, branch dev, retrieved 2026-12-25), pump, tank and pipe 110 removed, node 10 a 1000 ft reservoir"
+    }
+  },
+  "npsh": {
+    "acceptable": true,
+    "margin_m": 8.613990887558,
+    "margin_ratio": 3.871330295853,
+    "npsha_m": 11.61399088756
+  },
+  "pressure": {
+    "hydrotest": {
+      "thick_wall": {
+        "component_limit_satisfied": true,
+        "reduced_for_yield": false,
+        "required_pressure_pa": 9000000.0,
+        "target_pressure_pa": 9000000.0,
+        "yield_pressure_limit_pa": 14744291.24352
+      },
+      "thin_wall": {
+        "component_limit_satisfied": true,
+        "reduced_for_yield": true,
+        "required_pressure_pa": 9000000.0,
+        "target_pressure_pa": 5795914.560142,
+        "yield_pressure_limit_pa": 5795914.560142
+      }
+    },
+    "special_consideration_refused": true,
+    "thickness": {
+      "minimum_finished_thickness_m": 0.004505357142857,
+      "minimum_nominal_thickness_m": 0.005148979591837,
+      "pressure_thickness_m": 0.003005357142857
+    }
+  },
+  "reverse_osmosis": {
+    "f3_huge_integer": "ValueError: feed_flow_m3_h is too large for a float",
+    "f4_flux_overflow": "ValueError: flux_lmh overflowed a float (inf)",
+    "f4_osmotic_overflow": "ValueError: osmotic pressure overflowed a float; check concentration, van 't Hoff factor and temperature",
+    "stage": {
+      "concentrate_concentration_mol_m3": 998.0,
+      "concentrate_flow_m3_h": 60.0,
+      "concentrate_osmotic_bar": 49.47998230995,
+      "concentration_factor": 1.663333333333,
+      "exit_driving_pressure_bar": 9.168755111822,
+      "feasible": true,
+      "feed_osmotic_bar": 29.74748435468,
+      "flux_lmh": 20.0,
+      "net_driving_pressure_bar": 19.53500408946,
+      "permeate_concentration_mol_m3": 3.0,
+      "permeate_osmotic_bar": 0.1487374217734,
+      "recovery": 0.4,
+      "specific_flux_lmh_bar": 1.023803215419
+    }
+  },
+  "tdh": {
+    "loss_head_m": 4.0,
+    "pressure_head_m": 50.9858106489,
+    "static_head_m": 20.0,
+    "tdh_m": 74.9858106489
+  }
+}
