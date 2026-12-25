@@ -316,3 +316,43 @@ def test_ill_conditioned_stable_models_are_refused_as_such(model):
     pytest.importorskip("Pynite")
     with pytest.raises(ValueError, match="ill-conditioned"):
         solve_frame(**_cantilever(**model))
+
+
+def _three_pin_skew_beam(offset=0.0, decimals=None):
+    """A-Q1-D-Q2-B, 8000 mm along (1, 0.7, 0.3), pinned at A, D and B, FY at Q1, Q2.
+
+    Only the middle pin's offset from the A-B line (along u x Z) holds the twist.
+    """
+    u = np.array([1.0, 0.7, 0.3]) / math.sqrt(1.58)
+    n = np.cross(u, [0.0, 0.0, 1.0])
+    n /= np.linalg.norm(n)
+    pts = {k: u * s for k, s in zip(("A", "Q1", "D", "Q2", "B"), (0, 2000, 4000, 6000, 8000))}
+    pts["D"] = pts["D"] + offset * n
+    if decimals is not None:
+        pts = {k: np.round(v, decimals) for k, v in pts.items()}
+    return dict(
+        nodes={k: tuple(float(c) for c in v) for k, v in pts.items()},
+        members={"m1": ("A", "Q1"), "m2": ("Q1", "D"), "m3": ("D", "Q2"), "m4": ("Q2", "B")},
+        supports={"A": PIN, "D": PIN, "B": PIN},
+        nodal_loads=[("Q1", "FY", -P), ("Q2", "FY", -P)],
+    )
+
+
+@pytest.mark.parametrize("model", [
+    # Smallest singular value 2.0e-8: PyNite's Q1.DY is -0.02436 against an exact
+    # rational solve of its own stiffness of -0.02893 (16 % off), and it balances.
+    _three_pin_skew_beam(offset=1e-4),
+    # The straight line exported at 4 decimals (9.8e-9): -0.327 against -0.217.
+    _three_pin_skew_beam(decimals=4),
+], ids=["middle-pin-1e-4mm-off-line", "pin-line-rounded-4-decimals"])
+def test_near_mechanisms_are_refused(model):
+    """Supports that barely hold a rigid motion give wrong numbers, so they are refused."""
+    with pytest.raises(ValueError, match="mechanism"):
+        solve_frame(**_cantilever(**model))
+
+
+def test_three_pin_skew_beam_with_a_clear_offset_is_accepted():
+    """0.1 mm offset (smallest singular value 2.0e-5): Q1.DY = -0.0261342 mm, exact to 1.2e-7."""
+    pytest.importorskip("Pynite")
+    out = solve_frame(**_cantilever(**_three_pin_skew_beam(offset=0.1)))
+    assert out["displacements"]["Q1"]["DY"] == pytest.approx(-0.02613415101, rel=1e-5)

@@ -81,7 +81,14 @@ def _check(nodes, members, supports, nodal_loads, props):
 
 
 # Absolute singular-value tolerance of the dimensionless 6-column restraint matrix.
-RESTRAINT_TOL = 1e-9
+# A smallest singular value below it means the supports barely stop some rigid
+# motion (for example a middle pin set off a straight line of pins by less than
+# about 1e-5 of the part radius), and the solve is then too ill-conditioned for
+# double precision while still passing the balance check. At 1e-9 a three-pin
+# skew beam 8000 mm long with the middle pin 1e-4 mm off line (smallest singular
+# value 2.0e-8) was accepted and its deflection came back 16 % wrong; at 1e-5 the
+# 0.1 mm offset (2.0e-5) is still accepted, with error 1.2e-7.
+RESTRAINT_TOL = 1e-5
 
 
 def _check_restraint(xyz, bars, fixity) -> None:
@@ -97,7 +104,10 @@ def _check_restraint(xyz, bars, fixity) -> None:
     the part must give a matrix of rank 6, otherwise some rigid motion is free
     whatever the load: the solve would return NaN, numbers out of balance, or
     (load orthogonal to the free motion) finite, balanced numbers with an
-    arbitrary amount of that motion added.
+    arbitrary amount of that motion added. Supports that stop a rigid motion
+    only by a small lever (smallest singular value at or below RESTRAINT_TOL)
+    are refused too. A node on a member's span with no member of its own is a
+    free part here and is refused, although PyNite would join it to the span.
     """
     parent = {key: key for key in xyz}
 
@@ -198,9 +208,12 @@ def solve_frame(nodes, members, supports, nodal_loads, *, E, G, A, Iy, Iz, J) ->
     along Z, FX uses Iy and FY uses Iz.
 
     The supports must stop every rigid-body motion of each connected part,
-    whatever the load. A mechanism (for example a pinned skew strut, even under
-    a load along it, or two pins on a portal) is refused with ValueError before
-    the solve (``_check_restraint``). After it, the result must be finite and
+    whatever the load, by a margin: a mechanism (for example a pinned skew
+    strut, even under a load along it, or two pins on a portal) or a near
+    mechanism (three pins on a line whose middle pin is off it by less than
+    about 1e-5 of the part radius) is refused with ValueError before the solve
+    (``_check_restraint``, ``RESTRAINT_TOL``). Give each node a member or a
+    support: a node lying on a member's span alone is refused. After it, the result must be finite and
     loads plus reactions must balance to ``BALANCE_RTOL`` of the load scale
     (``_check_equilibrium``); a stable but very ill-conditioned model is refused
     there with ValueError.
