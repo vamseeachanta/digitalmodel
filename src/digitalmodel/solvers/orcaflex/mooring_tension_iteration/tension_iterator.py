@@ -361,6 +361,8 @@ class MooringTensionIterator:
             
             # Apply to model
             self.line_manager.adjust_line_lengths(new_length_dict)
+        else:
+            self._solve_final_lengths()
         
         # Final convergence check
         converged, max_error = self.tension_analyzer.check_convergence(
@@ -420,6 +422,8 @@ class MooringTensionIterator:
             
             # Apply to model
             self.line_manager.adjust_line_lengths(new_lengths)
+        else:
+            self._solve_final_lengths()
         
         # Final convergence check
         converged, max_error = self.tension_analyzer.check_convergence(
@@ -437,6 +441,18 @@ class MooringTensionIterator:
             convergence_history=convergence_history
         )
     
+    def _solve_final_lengths(self) -> None:
+        """
+        Solve statics at the lengths left by the last update.
+
+        A loop that reaches max_iterations without converging changes the
+        lengths after its last solve; without this solve the result would pair
+        the new lengths with the tensions, error and converged flag of the
+        previous ones (#7038 after-merge read).
+        """
+        self.tension_analyzer.extract_mooring_tensions()
+        self.tension_analyzer.record_snapshot(self.iteration_count)
+
     def _compute_jacobian(self, line_names: List[str]) -> np.ndarray:
         """
         Compute Jacobian matrix using finite differences.

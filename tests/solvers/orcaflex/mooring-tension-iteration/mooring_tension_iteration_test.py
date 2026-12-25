@@ -7,6 +7,7 @@ tests of the iteration and the engine route, not OrcaFlex results.
 """
 
 import copy
+import datetime
 import math
 import os
 import shutil
@@ -111,12 +112,15 @@ def test_router_refuses_bad_line_scalars(field, bad) -> None:
 _SETTINGS = [
     ("target", None), ("tolerance", "convergence"), ("min_tolerance", "convergence"),
     ("damping_factor", "convergence"), ("max_iterations", "convergence"),
-    ("perturbation_factor", "jacobian"),
+    ("perturbation_factor", "jacobian"), ("min_perturbation", "jacobian"),
 ]
 
 
 @pytest.mark.parametrize("key,block", _SETTINGS)
-@pytest.mark.parametrize("bad", [math.nan, -1.0, True, None, "abc", 1 + 2j])
+@pytest.mark.parametrize("bad", [
+    math.nan, -1.0, True, np.bool_(True), None, "abc", 1 + 2j, np.ma.masked,
+    np.timedelta64(1), datetime.timedelta(days=1), datetime.datetime(2026, 1, 1),
+])
 def test_router_refuses_bad_settings(key, block, bad) -> None:
     cfg = _cfg()
     section = cfg["mooring_tension_iteration"]
@@ -163,3 +167,36 @@ def test_router_refuses_target_line_missing_from_model() -> None:
     group["target_pretension"]["tensions"]["Line9"] = 500.0
     with pytest.raises(ValueError, match="Line9"):
         router(cfg)
+
+
+# A run stopped at max_iterations must report the tension at the lengths it
+# reports (damping 1.0). Line1 starts at 100 + 148 = 248 m: T = 1e5 * 2 / 248 = 806.45 kN,
+# 19.35 % under the 1000 kN target. One step then moves the length:
+#   ea_based: L = 248 * (1 - 193.55 / 1e5) = 247.5200 m,
+#     T = 1e5 * (250 - 247.52) / 247.52 = 1001.94 kN, 0.19 % off (converged);
+#   newton_raphson: h = 2.48 m reads the slack T(250.48) = 0, so
+#     J = -806.45 / 2.48 = -325.18 kN/m, dL = -193.55 / 325.18 = -0.5952 m,
+#     L = 247.4048 m, T = 1048.97 kN, 4.90 % off (not converged).
+@pytest.mark.parametrize("max_iterations", [1, np.int64(1), np.int32(1)])
+@pytest.mark.parametrize("method,length,tension,error,converged", [
+    ("ea_based", 247.5200, 1001.94, 0.19, True),
+    ("newton_raphson", 247.4048, 1048.97, 4.90, False),
+])
+def test_router_reports_tension_at_final_length_when_stopped(
+        method, length, tension, error, converged, max_iterations) -> None:
+    cfg = _cfg()
+    section = cfg["mooring_tension_iteration"]
+    section["method"] = method
+    section["convergence"] = {"max_iterations": max_iterations, "damping_factor": 1.0}
+    result = router(cfg)["mooring_tension_iteration"]["result"]
+    line = result["lines"][0]
+    ea, stretched = SPEC["Line1"]
+    final_length = line["final_length_m"]
+    assert final_length == pytest.approx(length, abs=5e-4)
+    assert line["final_tension_kN"] == pytest.approx(
+        ea * (stretched - final_length) / final_length, rel=1e-9)
+    assert line["final_tension_kN"] == pytest.approx(tension, abs=0.01)
+    assert result["max_error_percent"] == pytest.approx(error, abs=0.005)
+    assert line["converged"] is converged
+    assert result["converged"] is converged
+    assert result["iterations"] == 1

@@ -1,0 +1,1 @@
+- Fixed the mooring tension iteration result for runs that stop at `max_iterations`: the Newton-Raphson and EA-based loops now solve statics at the final lengths, so the reported tension, error and converged flag match the reported length (follow-up to #7038).
