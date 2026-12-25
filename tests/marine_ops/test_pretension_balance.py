@@ -699,3 +699,51 @@ def test_heading_reduction_keeps_integer_and_float_inputs():
     assert mask.tolist() == [True, False, True, False]
     assert a[:2, 0].tolist() == [0.0, 1.0] and a[:2, 2].tolist() == [-1.0, 0.0]
     assert a[:, 1].tolist() == a[:, 3].tolist()
+
+
+# After-merge fix-forward: a turret. Every fairlead is at (50, 0), so every
+# line of action passes through that point and the yaw row is exactly
+# 50 times the sway row: the true rank is 2 and the dropped direction is
+# round-off. Headings 30, 150 and 270 deg, load (0, -30, -1500):
+# surge (T1 - T2) cos 30 = 0 gives T1 = T2; sway T1 / 2 + T2 / 2 - T3 = 30
+# gives T3 = T1 - 30; yaw 50 x 30 - 1500 = 0 holds for any split.
+# Minimising 2 (T1 - 100)^2 + (T1 - 130)^2 gives 6 T1 = 660, so
+# T = [110, 110, 80] kN. A bound that only knows lines through the origin
+# gives 3 > 2 kept and withholds the certificate (BVLS gave [40, 40, 10]).
+TURRET = {"x": [50, 50, 50], "y": [0, 0, 0], "heading_deg": [30, 150, 270]}
+TURRET_LOAD = (0, -30, -1500)
+
+
+@pytest.mark.parametrize("int_type", [None, np.int32, np.int64])
+def test_turret_common_point_is_certified(int_type):
+    lines = dict(TURRET)
+    if int_type is not None:
+        lines = {k: np.asarray(v, dtype=int_type) for k, v in TURRET.items()}
+    out = balance_pretension(lines, 100, 10, 500, TURRET_LOAD)
+    assert out["rank"] == 2
+    assert out["determinate"] is True and out["optimal"] is True
+    assert out["feasible"] is True
+    assert out["tension"] == pytest.approx([110.0, 110.0, 80.0], abs=1e-6)
+
+
+@pytest.mark.parametrize(
+    "lines, rank",
+    [
+        (TURRET, 2),
+        # Concurrent at the fairlead (50, 0) of line 1: line 2 at (40, 10)
+        # heading 135 has offset (-10, 10) along its own direction.
+        ({"x": [50, 40, 50], "y": [0, 10, 0], "heading_deg": [30, 135, 270]}, 2),
+        # A fourth line at (0, 10) heading 30 misses (50, 0) and the origin.
+        ({"x": [50, 50, 50, 0], "y": [0, 0, 0, 10], "heading_deg": [30, 150, 270, 30]}, 3),
+    ],
+)
+def test_rank_upper_bound_common_point(lines, rank):
+    _, _, exact = _bound(lines)
+    assert exact.upper(np.ones(len(lines["x"]), dtype=bool)) == rank
+
+
+def test_turret_nan_and_missing_column_still_rejected():
+    with pytest.raises(ValueError, match="x"):
+        balance_pretension(dict(TURRET, x=[50, math.nan, 50]), 100, 10, 500)
+    with pytest.raises(ValueError, match="heading_deg"):
+        balance_pretension({"x": TURRET["x"], "y": TURRET["y"]}, 100, 10, 500)

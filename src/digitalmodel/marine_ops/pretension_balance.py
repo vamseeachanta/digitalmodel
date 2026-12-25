@@ -172,8 +172,11 @@ class _RankBound:
     - two lines that are parallel and whose fairlead offset lies along the
       line (proved exactly: see ``_cross_zero``) share one line of action,
       so their true columns are equal up to sign;
-    - the yaw row is zero when every line of action provably passes
-      through the origin.
+    - the yaw row adds no direction when every line of action provably
+      passes through one point ``P`` (the origin or a fairlead): then
+      ``x s - y c = P_x s - P_y c`` on every line, so the yaw row is
+      ``P_x`` times the sway row minus ``P_y`` times the surge row (a turret
+      with all fairleads at one point; the origin gives a zero yaw row).
 
     The bound is the smallest of: the exact rank (all columns exact), the
     number of lines of action, the force bound plus the yaw bound, and 3.
@@ -212,7 +215,14 @@ class _RankBound:
             ):
                 reps.append(j)
         classes = len({self._cls[j] for j in idx})
-        yaw = any(not _cross_zero(self._x[r], self._y[r], self._cls[r]) for r in reps)
+        points = [(Fraction(0), Fraction(0))] + [(self._x[r], self._y[r]) for r in reps]
+        yaw = not any(
+            all(
+                _cross_zero(self._x[r] - px, self._y[r] - py, self._cls[r])
+                for r in reps
+            )
+            for px, py in points
+        )
         return min(3, len(reps), min(2, classes) + int(yaw))
 
     def lost(self, mask: np.ndarray, kept: int) -> bool:
