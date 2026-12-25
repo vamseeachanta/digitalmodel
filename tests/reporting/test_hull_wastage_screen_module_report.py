@@ -5,7 +5,8 @@
 
 Revision A covers screen.py; revision B adds pitting.py; revision C adds the
 unstiffened plate path of buckling.py; revision D adds the tm_csv.py reader;
-revision E adds the worked global check of screen.global_screen.
+revision E adds the worked global check of screen.global_screen; revision F
+adds workflow.py.
 """
 
 import hashlib
@@ -309,3 +310,53 @@ def test_wrong_global_value_fails_oracle():
     data["global"]["renew"]["measured"]["inertia_m4"] *= 1.001
     with pytest.raises(AssertionError):
         assert_global_oracle(data)
+
+
+WORKFLOW_SECTIONS = [
+    "Summary", "Representative thickness measurements", "Hull girder", "Buckling",
+    "Pitting intensity", "Method and basis", "CSR input deviations", "Way forward",
+    "Limitations", "Sources and selected basis", "Revision history",
+]
+
+
+def assert_workflow_oracle(data):
+    """Revision F: workflow.router on the revision A CSR plate, written to a fresh folder."""
+    w = data["workflow"]
+    assert w["files"] == ["hull-wastage.html", "hull-wastage.json"]
+    # The JSON record is the assess() result itself, unchanged by the router.
+    assert w["saved_equals_assess"] is True
+    # Lower bound 9.000 - 0.200 = 8.800 mm >= 8.500 mm: ACCEPT; global, buckling
+    # and pitting are not supplied, so the overall status is NOT_EVALUATED.
+    assert w["element_status"] == "ACCEPT"
+    close(w["lower_bound_mm"], 8.8)
+    assert w["status"] == "NOT_EVALUATED"
+    assert w["html_sections"] == WORKFLOW_SECTIONS
+    assert w["html_has_verdict"] is True
+    # An element ID with markup is written escaped, never as a tag.
+    assert w["escaped_id"] == {"escaped": True, "raw": False}
+    # F8: the HTML revision row carries the run date, so its bytes vary by day.
+    assert w["revision_row_dated"] is True and w["revision_rows"] == 1
+    assert w["reissue_refusal"] == "Use a fresh output directory to retain previous analysis revisions"
+    assert w["both_inputs_refusal"] == "Supply either elements or elements_csv, never both"
+    assert w["reissue_left_files_unchanged"] is True
+
+
+def test_committed_workflow_matches_hand_oracle():
+    assert_workflow_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_workflow_matches_hand_oracle():
+    assert_workflow_oracle(builder().calculate())
+
+
+def test_wrong_workflow_value_fails_oracle():
+    data = builder().calculate()
+    data["workflow"]["html_sections"] = data["workflow"]["html_sections"][1:]
+    with pytest.raises(AssertionError):
+        assert_workflow_oracle(data)
+
+
+def test_report_records_revision_f_and_finding_f8():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Revision F" in page and "<b>F8, open (revision F).</b>" in page
+    assert "<code>workflow.py</code>" in page
