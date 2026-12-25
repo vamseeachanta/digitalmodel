@@ -1,0 +1,1 @@
+- Carry the A05 flex-joint moment-angle table (End A, 25 points, kip.ft converted to N.m) in the SLWR catalogue row and the neutral case spec (`geometry.end_a_bending_stiffness`); the modular-generator bridge still writes End A pinned and the case names that gap (part of #7290).

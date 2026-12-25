@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to C (#7103)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to D (#7103)."""
 
 import hashlib
 import importlib.util
@@ -67,6 +67,37 @@ def assert_oracle(data):
     close(data["psi_sweep"][0]["alpha"], 1.0)
     assert_piles_oracle(data)
     assert_resistance_oracle(data)
+    assert_readers_oracle(data)
+
+
+def assert_readers_oracle(data):
+    """Revision D: gef_cpt and ags4_cpt unit conversion, voids and area ratio."""
+    rd = data["cpt_readers"]
+    gef = rd["gef"]
+    assert gef["depth_m"] == [1.0, 2.0]
+    for got, expected in zip(gef["qc_pa"], (1.5e6, 3.0e6)):
+        close(got, expected)
+    for got, expected in zip(gef["fs_pa"], (2.0e4, 4.5e4)):
+        close(got, expected)
+    close(gef["u2_pa"][0], 1.0e5)
+    assert gef["u2_pa"][1] is None
+    assert gef["dropped_void_rows"] == [2]
+    assert gef["area_ratio_source"] == "caller"
+    close(gef["area_ratio"], 0.8)
+    ags = rd["ags4"]
+    assert ags["depth_m"] == [1.0, 2.0]
+    for got, expected in zip(ags["qc_pa"], (2.5e6, 3.0e6)):
+        close(got, expected)
+    for got, expected in zip(ags["fs_pa"], (3.0e4, 4.0e4)):
+        close(got, expected)
+    for got, expected in zip(ags["u2_pa"], (5.0e4, 6.5e4)):
+        close(got, expected)
+    close(ags["area_ratio"], 0.80)
+    assert rd["f16_boolean_cell"].startswith("GEFCPTError: coneResistance: True is not a number")
+    assert rd["f16_text_cell"].startswith("GEFCPTError: coneResistance: '1.5' is not a number")
+    assert rd["f17_boolean_ratio"].startswith("GEFCPTError: area ratio")
+    assert rd["f18_gef_huge_integer"].startswith("GEFCPTError: coneResistance:")
+    assert rd["f18_ags4_huge_integer"].startswith("AGS4CPTError: SCPT_RES:")
 
 
 def assert_resistance_oracle(data):
@@ -148,6 +179,13 @@ def test_wrong_sand_value_fails_oracle():
 def test_wrong_resistance_value_fails_oracle():
     data = builder().calculate()
     data["pile_resistance"]["axial"]["open_end_bearing_kn"] = 6283.185307179586  # full base, not capped
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_reader_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_readers"]["ags4"]["qc_pa"][0] = 2.5e3  # MN/m2 read as kN/m2
     with pytest.raises(AssertionError):
         assert_oracle(data)
 
