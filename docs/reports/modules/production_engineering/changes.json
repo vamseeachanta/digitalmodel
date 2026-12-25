@@ -43,5 +43,10 @@
     "change": "Adds reconciliation_workflow: three synthetic tests run through the five stages, with the confidence rule and the recommendations checked by hand. Fix F27: the choke_near_critical and gas_lift_instability flags had no recommendation, so a test flagged only for the choke ratio received the closing line that test quality is acceptable and model and test are consistent; each flag now has its own line, and the closing line names the three checks without the word acceptable. F28 (nonlinearity flags do not change the confidence) stays open.",
     "date": "2026-12-25",
     "revision": "I"
+  },
+  {
+    "change": "Adds marginal_well_economics and workflow. Three synthetic wells give keep, shut in and plug now, each NPV checked against the closed-form annuity, and the month-1 price breakeven against its closed form; the workflow nodal route reproduces the revision C operating point. Fixes F29 (a NaN price, differential or discount rate gave NaN NPVs and still a decision), F30 (a NaN or infinite workover cost and a NaN uplift were accepted) and F31 (the horizon took True as one month) and F33 (the rationale counted the first negative month as a month of positive cash). F32 (the workflow fills uncited fluid and tubing defaults without recording them) stays open.",
+    "date": "2026-12-25",
+    "revision": "J"
   }
 ]

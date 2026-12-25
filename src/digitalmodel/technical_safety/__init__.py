@@ -14,6 +14,7 @@ from .blowdown_screen import (
     screen_blowdown_need,
     screen_time_to_rupture,
 )
+from .collapse_result_reader import CollapseResultSummary, read_collapse_result
 from .collapse_summary import LoadFactorSummary, summarise_load_factor_curve
 from .criteria import CitedValue, EditionCriteria, get_criteria
 from .fire_heat_load import (
@@ -66,6 +67,8 @@ __all__ = [
     "PileFOSRow",
     "PileFOSSummary",
     "summarise_pile_fos",
+    "CollapseResultSummary",
+    "read_collapse_result",
     "BlowdownNeedInputs",
     "BlowdownNeedResult",
     "screen_blowdown_need",
