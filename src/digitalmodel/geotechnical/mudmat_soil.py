@@ -17,8 +17,10 @@ with its source: the module holds no seawater value. A profile without a
 value the calculator needs is refused with the gap named.
 
 The mudmat calculator uses a constant su, so a profile given as su at the
-mudline with a gradient (the Gulf of Mexico profile) is not evaluable until
-su increasing with depth is implemented.
+mudline with a gradient (the Gulf of Mexico profile) is not evaluable in the
+V-H-M matrix. The vertical capacity for su increasing with depth is in
+:mod:`digitalmodel.geotechnical.mudmat_linear_su`; it is not yet wired into
+``mudmat_vhm``.
 """
 
 from __future__ import annotations

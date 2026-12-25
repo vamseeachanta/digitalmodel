@@ -30,8 +30,11 @@ both tension and compression of open-ended unplugged pipe piles. Not established
 the matching API RP 2GEO (2011) clause locator, any reduction of unit friction in
 tension, and the submerged pile and plug weight, which are not added.
 
+Clay profiles resolved from the geotechnical database rows come from
+:func:`digitalmodel.geotechnical.pile_axial_soil.pile_axial_soil_profile`.
+
 Not covered here (see #7316): CPT-based methods (ICP-05, UWA-05, Fugro-05,
-NGI-05), profiles read from the geotechnical database and benchmark piles.
+NGI-05), sand and layered profiles from the database, and benchmark piles.
 """
 
 from __future__ import annotations
