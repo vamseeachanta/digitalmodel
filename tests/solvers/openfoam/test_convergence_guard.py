@@ -96,8 +96,9 @@ def test_nparc_with_pygcs_agrees_and_governs_with_order_capped_gci():
     assert result["governing_gci_fine_pct"] == pytest.approx(0.24740, abs=5e-5)
 
 
-# Zero fine-grid value (#5967): the relative GCI |(f1 - f2)/f1| / (r21^p - 1)
-# of Celik et al. (2008) is undefined for f1 = 0, so no target can be met.
+# Zero fine-grid value (#5967): the relative error ea = |(f1 - f2)/f1| divides by
+# f1 and is undefined for f1 = 0, so GCI_fine = 1.25 ea / (r21^p - 1) of Celik et al.
+# (2008), Eqs. 5 and 7, is too, and no target can be met.
 ZERO_FINE = Triplet("zero fine", (1.0, 2.0, 4.0), (0.0, 0.01, 0.04))  # p = log2(3) = 1.585
 
 
@@ -133,3 +134,69 @@ def test_zero_fine_value_keeps_an_earlier_fail():
 def test_nan_fine_value_is_never_a_pass():
     t = Triplet("nan", (1.0, 2.0, 4.0), (float("nan"), 0.01, 0.04))
     assert guard(t, target_gci_pct=1.0, use_pygcs=False)["verdict"] != "PASS"
+
+
+# After-merge read of #6084. NASA NPARC: p = log2(0.00676 / 0.00196) = 1.786169592,
+# ea = 0.00196 / 0.97050. Without Fs: 100 ea / (2^p - 1) = 0.0824661 %; with
+# Fs 1.25 (Celik et al. 2008, Eq. 7): 0.103083 %, NASA's published value.
+def test_celik_fine_gci_carries_the_1_25_safety_factor():
+    import math
+
+    p = math.log2(0.00676 / 0.00196)
+    ea = 0.00196 / 0.97050
+    assert p == pytest.approx(1.786169592, abs=1e-9)
+    assert 100 * ea / (2**p - 1) == pytest.approx(0.0824661, abs=5e-8)
+    assert repository_gci(NPARC)["gci_fine_pct"] == pytest.approx(125 * ea / (2**p - 1), rel=1e-12)
+    assert repository_gci(NPARC)["gci_fine_pct"] == pytest.approx(0.103083, abs=5e-7)
+
+
+def test_comments_state_the_celik_gci_with_its_safety_factor():
+    import re
+    from pathlib import Path
+
+    import digitalmodel.solvers.openfoam.convergence_guard as cg
+
+    # The comments once gave the GCI without Fs 1.25, 20 % below the Celik GCI.
+    unscaled = re.compile(r"\|\(f1 - f2\)/f1\|\s*/\s*\(r21\^p - 1\)")
+    for path in (Path(cg.__file__), Path(__file__)):
+        assert not unscaled.search(path.read_text(encoding="utf-8")), path.name
+    assert "1.25 ea / (r21^p - 1)" in Path(cg.__file__).read_text(encoding="utf-8")
+
+
+def test_finite_gci_then_nonfinite_governing_gci_is_not_established(monkeypatch):
+    # The case the zero fixtures do not reach: the repository GCI is finite, the
+    # order-capped pyGCS GCI is not. The second finite check must stop a PASS.
+    import digitalmodel.solvers.openfoam.convergence_guard as cg
+
+    def fake_pygcs(t, *, oberkampf=False):
+        out = dict(repository_gci(t))
+        if oberkampf:
+            out["gci_fine_pct"] = float("nan")
+        return out
+
+    monkeypatch.setattr(cg, "pygcs_gci", fake_pygcs)
+    result = guard(NPARC, target_gci_pct=1.0, use_pygcs=True)
+    assert result["verdict"] == "NOT_ESTABLISHED"
+    assert any("governing fine-grid GCI is not finite" in f for f in result["findings"])
+
+
+@pytest.mark.parametrize("f, h", [
+    ((float("nan"),) * 3, (1.0, 2.0, 4.0)),  # a fully missing column of values
+    ((0.97050, float("nan"), 0.96178), (1.0, 2.0, 4.0)),  # missing medium value
+    ((0.97050, 0.96854, 0.96178), (1.0, float("nan"), 4.0)),  # missing grid size
+])
+def test_missing_values_are_not_established(f, h):
+    assert guard(Triplet("missing", h, f), target_gci_pct=1.0, use_pygcs=False)["verdict"] == \
+        "NOT_ESTABLISHED"
+
+
+def test_numpy_int64_inputs_take_the_order_capped_path():
+    # f = 100, 101, 104 on h = 1, 2, 4: p = log2(3 / 1) = 1.584962501 > formal 1, so the
+    # cap applies: 100 * 1.25 * |101 - 100| / 100 / (2^1 - 1) = 1.25 % > 1 %.
+    np = pytest.importorskip("numpy")
+    t = Triplet("int64", tuple(np.int64(v) for v in (1, 2, 4)),
+                tuple(np.int64(v) for v in (100, 101, 104)), formal_order=np.int64(1))
+    result = guard(t, target_gci_pct=1.0, use_pygcs=False)
+    assert result["ours"]["p"] == pytest.approx(1.584962501, abs=1e-9)
+    assert result["governing_gci_fine_pct"] == pytest.approx(1.25)
+    assert result["verdict"] == "FAIL"

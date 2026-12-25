@@ -1846,3 +1846,13 @@ ship-design-seasam,1,inputs.files.locations.element.settings.n_traces,changed,ch
 ship-design-seasam,1,fatigue_data.csv,changed,refused (UnboundLocalError),"open: csv: false stops the run with UnboundLocalError, not a message naming the input (#6532)"
 ship-design-seasam,1,default.config.overwrite.output,changed,changed the result,used
 ship-design-seasam,1,default.config.cfg_sensitivities,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
+weld-fatigue-quickcheck,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
+weld-fatigue-quickcheck,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
+weld-fatigue-quickcheck,1,weld_fatigue.zz_misspelled_key,added,refused (ValueError),refused with a message
+weld-fatigue-quickcheck,1,default.config.overwrite.output,changed,changed the result,used
+weld-fatigue-quickcheck,1,weld_fatigue.thickness_mm,changed,changed the result,used
+weld-fatigue-quickcheck,1,weld_fatigue.design_life_years,changed,changed the result,used
+weld-fatigue-quickcheck,1,weld_fatigue.block_years,changed,changed the result,used
+weld-fatigue-quickcheck,1,weld_fatigue.allowable_damage,changed,changed the result,used
+weld-fatigue-quickcheck,1,weld_fatigue.histogram.0.stress_range,changed,changed the result,used
+weld-fatigue-quickcheck,1,weld_fatigue.histogram.1.stress_range,changed,changed the result,used

@@ -22,6 +22,14 @@ Accepted domain: OOIP finite and > 0 (MMbbl); each recovery a fraction in
 (MMbbl); prices finite and >= 0 (USD/bbl) with low <= high. Booleans, None,
 NaN, text, complex, time and masked values are refused for every input.
 
+``reconcile_with_resource`` sets the stranded range beside a basin resource
+range (for example a technically recoverable resource, TRR) and gives the share:
+smallest share = stranded low / resource high, largest = stranded high /
+resource low. The stranded volume is oil (MMbbl) while a resource is often
+quoted in oil equivalent (MMboe); the share treats 1 bbl as 1 boe, so it is a
+screening check, not a like-for-like ratio. Resource bounds must be finite and
+> 0 (MMboe) with low <= high.
+
 Inputs are the caller's; this module holds no field data.
 """
 
@@ -127,3 +135,34 @@ def load_field_recoveries(path: str | Path) -> list[FieldRecovery]:
             raise ValueError(f"{path}: fields[{i}] lacks {', '.join(missing)}")
         out.append(FieldRecovery(**row))
     return out
+
+
+@dataclass(frozen=True)
+class ResourceCheck:
+    """Stranded range as a share of a basin resource range (fractions)."""
+
+    share_low: float
+    share_high: float
+    exceeds_resource: bool
+
+
+def reconcile_with_resource(
+    result, resource_low_mmboe, resource_high_mmboe
+) -> ResourceCheck:
+    """Compare a StrandedBarrels range with a resource range in MMboe.
+
+    ``exceeds_resource`` is True when the high stranded volume is above the
+    low resource bound, a sign that the field inputs or the resource basis
+    need review before the aggregate is quoted.
+    """
+    if not isinstance(result, StrandedBarrels):
+        raise TypeError(f"result must be StrandedBarrels, got {type(result).__name__}")
+    r_low = positive("resource_low_mmboe", resource_low_mmboe)
+    r_high = positive("resource_high_mmboe", resource_high_mmboe)
+    if r_low > r_high:
+        raise ValueError(f"resource_low_mmboe {r_low} exceeds resource_high_mmboe {r_high}")
+    return ResourceCheck(
+        share_low=result.stranded_low_mmbbl / r_high,
+        share_high=result.stranded_high_mmbbl / r_low,
+        exceeds_resource=result.stranded_high_mmbbl > r_low,
+    )

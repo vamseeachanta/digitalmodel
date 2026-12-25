@@ -80,11 +80,37 @@ def test_horizon_shorter_than_irf_window_fails_closed():
         reconstruct_motion_irf(fc, RAO, dt=0.1, tau_max=30.0)
 
 
-def test_mixed_headings_refused():
-    fc = WaveForecast([WaveComponent(0.7, 1.0, 0.0, 0.0), WaveComponent(0.8, 1.0, 0.0, 45.0)],
+def _spread_rao():
+    """Heave from the oscillator, scaled by a heading-dependent factor."""
+    return AnalyticRAO({"heave": lambda w, b: _osc(w, b) * (1.0 + 0.5 * math.cos(math.radians(b)))})
+
+
+def test_spread_sea_matches_frequency_domain_path():
+    # Short-crested sea: 3 headings x 12 frequencies, one IRF per heading.
+    rng = np.random.default_rng(7)
+    comps = [
+        WaveComponent(w, 0.2, p, heading=b)
+        for b in (-30.0, 0.0, 45.0)
+        for w, p in zip(np.linspace(0.35, 1.1, 12), rng.uniform(0, 2 * np.pi, 12))
+    ]
+    fc = WaveForecast(comps, horizon=300.0, water_depth=60.0)
+    rao = _spread_rao()
+    mf = reconstruct_motion_irf(fc, rao, asset_location=(80.0, -50.0), dt=0.2, tau_max=60.0)
+    ref = reconstruct_motion(fc, rao, asset_location=(80.0, -50.0), t_grid=mf.t)
+    err = mf.dof["heave"] - ref.dof["heave"]
+    assert np.std(err) < 0.02 * np.std(ref.dof["heave"])
+    assert mf.metadata["headings"] == (-30.0, 0.0, 45.0)
+
+
+def test_two_heading_regular_waves_superpose():
+    # Two unit waves at 0 and 90 deg; asset at the reference point.
+    fc = WaveForecast([WaveComponent(0.7, 1.0, 0.0, 0.0), WaveComponent(0.7, 1.0, 0.0, 90.0)],
                       horizon=200.0)
-    with pytest.raises(ValueError, match="heading"):
-        reconstruct_motion_irf(fc, RAO, dt=0.2, tau_max=30.0)
+    rao = _spread_rao()
+    mf = reconstruct_motion_irf(fc, rao, dt=0.1, tau_max=50.0)
+    h0, h90 = _osc(0.7, 0) * 1.5, _osc(0.7, 0) * 1.0
+    exact = np.abs(h0) * np.cos(0.7 * mf.t + np.angle(h0)) + np.abs(h90) * np.cos(0.7 * mf.t + np.angle(h90))
+    assert np.max(np.abs(mf.dof["heave"] - exact)) < 0.01 * 2.5 * abs(_osc(0.7, 0))
 
 
 BAD = [float("nan"), float("inf"), -1.0, 0.0, True, np.bool_(True), None, "1.0",

@@ -72,6 +72,11 @@ def read_dwg(
     and command arguments are never included in an exception message. A
     successful converter exit is not evidence of geometric fidelity.
     """
+    return replace(read_dxf(convert_dwg(path, converter), units), format="dwg")
+
+
+def convert_dwg(path: Path, converter: DwgConverter) -> Path:
+    """Run the converter once into a fresh scratch subdirectory; return the DXF."""
     if not converter.work_dir.is_dir():
         raise CadReadError("Converter scratch directory does not exist")
     try:
@@ -103,4 +108,4 @@ def read_dwg(
         raise CadReadError("Converter failed; inspect retained diagnostics")
     if output.is_symlink() or not output.is_file():
         raise CadReadError("Converter did not create a regular DXF output")
-    return replace(read_dxf(output, units), format="dwg")
+    return output

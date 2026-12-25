@@ -11,6 +11,10 @@ Three screening steps, with every fleet number supplied by the caller:
 3. ``demand_crossover``: the first year demand exceeds supply, the shortfall in
    rig-days per year and, given rig-days per well, the wells deferred per year.
 
+``crossover_sensitivity`` sweeps utilization and intervention share; and
+``load_scenario`` / ``run_scenario`` read the inputs from reviewable YAML, where
+every fleet number must carry a ``source`` (issue #892: flag unsourced numbers).
+
 This module bundles no fleet counts, utilization or intervention share: those come
 from sourced fleet data (issue #899) and the demand model (issue #891).
 """
@@ -19,6 +23,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -120,3 +125,98 @@ def demand_crossover(
     first = int(year[over[0]]) if over.size else None
     wells = None if per_well is None else shortfall / per_well
     return Crossover(first, shortfall, wells)
+
+
+def _grid(name: str, values: object) -> list[float]:
+    if not isinstance(values, (list, tuple, np.ndarray)):
+        raise TypeError(f"{name} must be a list of fractions in [0, 1]")
+    array = finite_values(name, values)
+    if array.ndim != 1 or array.size == 0:
+        raise ValueError(f"{name} must be a non-empty 1-D list")
+    return [in_range(name, float(v), 0.0, 1.0) for v in array]
+
+
+def crossover_sensitivity(
+    years: object, rig_count: object, demand_rig_days: object, *,
+    utilizations: object, intervention_shares: object,
+    mob_demob_days_per_rig: object = 0.0, days_per_year: object = 365.0,
+) -> dict[tuple[float, float], int | None]:
+    """Crossover year for each (utilization, intervention share) pair.
+
+    Domain: as ``intervention_rig_days`` and ``demand_crossover``, with
+    ``utilizations`` and ``intervention_shares`` non-empty lists of values in [0, 1].
+    """
+    uses = _grid("utilizations", utilizations)
+    shares = _grid("intervention_shares", intervention_shares)
+    return {
+        (use, share): demand_crossover(years, intervention_rig_days(
+            rig_count, utilization=use, intervention_share=share,
+            mob_demob_days_per_rig=mob_demob_days_per_rig, days_per_year=days_per_year,
+        ), demand_rig_days).year
+        for use in uses for share in shares
+    }
+
+
+_SCENARIO_KEYS = {"years", "utilization", "intervention_share", "mob_demob_days_per_rig",
+                  "days_per_year", "rig_days_per_well", "fleet_rigs", "demand_rig_days"}
+
+
+def _sourced(name: str, entry: object) -> object:
+    if not isinstance(entry, Mapping) or set(entry) != {"value", "source"}:
+        raise ValueError(f"{name} must be {{value: ..., source: ...}}")
+    if not isinstance(entry["source"], str) or not entry["source"].strip():
+        raise ValueError(f"{name} needs a non-empty source")
+    return entry["value"]
+
+
+def load_scenario(path: str | Path) -> dict:
+    """Read a scenario YAML file; ``run_scenario`` checks its contents."""
+    import yaml
+
+    with open(path, encoding="utf-8") as fh:
+        scenario = yaml.safe_load(fh)
+    if not isinstance(scenario, dict):
+        raise ValueError(f"{path} must hold a mapping")
+    return scenario
+
+
+def run_scenario(scenario: Mapping[str, object]) -> dict[int, Crossover]:
+    """Crossover for each pressure class in ``fleet_rigs`` from a scenario mapping.
+
+    Keys: ``years``, ``fleet_rigs`` (class psi to sourced rigs per year),
+    ``demand_rig_days`` (class psi to rig-days per year, one entry per fleet
+    class), sourced ``utilization`` and ``intervention_share``, and optional
+    sourced ``mob_demob_days_per_rig``, plain ``days_per_year`` (default 365) and
+    ``rig_days_per_well``. Unknown or missing keys are refused.
+    """
+    if not isinstance(scenario, Mapping):
+        raise TypeError("scenario must be a mapping")
+    unknown = set(scenario) - _SCENARIO_KEYS
+    missing = {"years", "utilization", "intervention_share", "fleet_rigs",
+               "demand_rig_days"} - set(scenario)
+    if unknown or missing:
+        raise ValueError(f"scenario keys: unknown {sorted(unknown)}, missing {sorted(missing)}")
+    fleet, demand = scenario["fleet_rigs"], scenario["demand_rig_days"]
+    if not isinstance(fleet, Mapping) or not isinstance(demand, Mapping):
+        raise ValueError("fleet_rigs and demand_rig_days must be mappings by pressure class")
+    kw = dict(
+        utilization=_sourced("utilization", scenario["utilization"]),
+        intervention_share=_sourced("intervention_share", scenario["intervention_share"]),
+        days_per_year=scenario.get("days_per_year", 365.0),
+    )
+    if "mob_demob_days_per_rig" in scenario:
+        kw["mob_demob_days_per_rig"] = _sourced(
+            "mob_demob_days_per_rig", scenario["mob_demob_days_per_rig"])
+    supply = supply_at_or_above({
+        key: intervention_rig_days(_sourced(f"fleet_rigs {key}", entry), **kw)
+        for key, entry in fleet.items()
+    })
+    demand_by_class = {_pressure_class(key): values for key, values in demand.items()}
+    classes = {_pressure_class(key) for key in fleet}
+    if set(demand_by_class) != classes:
+        raise ValueError("demand_rig_days needs exactly the pressure classes in fleet_rigs")
+    return {
+        psi: demand_crossover(scenario["years"], supply[psi], demand_by_class[psi],
+                              scenario.get("rig_days_per_well"))
+        for psi in sorted(classes)
+    }

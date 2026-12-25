@@ -103,3 +103,68 @@ def test_crossover_refuses_bad_series(bad):
 def test_crossover_refuses_bad_well_duration(bad):
     with pytest.raises((TypeError, ValueError)):
         demand_crossover([2030, 2031], [1.0, 1.0], [1.0, 1.0], rig_days_per_well=bad)
+
+
+def test_sensitivity_hand_worked():
+    # 1 rig x 100 d: u=1, s=1 -> 100/yr, demand 80 then 120 -> crossover 2031;
+    # u=0.5, s=1 -> 50/yr, demand 80 > 50 -> 2030; u=1, s=0.25 -> 25 -> 2030.
+    from digitalmodel.field_development.hp_modu_supply import crossover_sensitivity
+    grid = crossover_sensitivity(np.array([2030, 2031], dtype=np.int32), [1, 1], [80, 120],
+                                 utilizations=[1.0, np.float32(0.5)],
+                                 intervention_shares=[1.0, 0.25], days_per_year=100)
+    assert grid == {(1.0, 1.0): 2031, (1.0, 0.25): 2030, (0.5, 1.0): 2030, (0.5, 0.25): 2030}
+    assert crossover_sensitivity([2030, 2031], [2, 2], [10, 10], utilizations=[1.0],
+                                 intervention_shares=[1.0], days_per_year=100) == {(1.0, 1.0): None}
+
+
+@pytest.mark.parametrize("bad", [[], [1.1], [-0.1], [math.nan], [True], ["0.5"], [None], 0.5])
+def test_sensitivity_refuses_bad_grid(bad):
+    from digitalmodel.field_development.hp_modu_supply import crossover_sensitivity
+    with pytest.raises((TypeError, ValueError)):
+        crossover_sensitivity([2030, 2031], [1, 1], [1, 1], utilizations=bad,
+                              intervention_shares=[0.5])
+    with pytest.raises((TypeError, ValueError)):
+        crossover_sensitivity([2030, 2031], [1, 1], [1, 1], utilizations=[0.5],
+                              intervention_shares=bad)
+
+
+SCENARIO = """
+years: [2034, 2035]
+utilization: {value: 0.5, source: synthetic test value}
+intervention_share: {value: 1.0, source: synthetic test value}
+days_per_year: 100
+rig_days_per_well: 25
+fleet_rigs: {20000: {value: [1, 1], source: synthetic}, 10000: {value: [1, 0], source: synthetic}}
+demand_rig_days: {20000: [40, 60], 10000: [90, 90]}
+"""
+
+
+def test_scenario_from_yaml_hand_worked(tmp_path):
+    # Rig-days: 20K 50/yr each year; 10K 50 then 0 -> supply 10K 100, 50.
+    # 20K: demand 40, 60 vs 50 -> 2035, shortfall 0, 10. 10K: 90 vs 100, 50 -> 2035, 0, 40.
+    from digitalmodel.field_development.hp_modu_supply import load_scenario, run_scenario
+    path = tmp_path / "scenario.yml"
+    path.write_text(SCENARIO)
+    result = run_scenario(load_scenario(path))
+    assert sorted(result) == [10_000, 20_000]
+    assert result[20_000].year == 2035
+    assert result[20_000].shortfall_rig_days.tolist() == [0.0, 10.0]
+    assert result[10_000].shortfall_rig_days.tolist() == [0.0, 40.0]
+    assert result[10_000].wells_deferred.tolist() == [0.0, 1.6]
+
+
+@pytest.mark.parametrize("edit", [
+    ("{value: 0.5, source: synthetic test value}", "0.5"),          # unsourced number
+    ("{value: 0.5, source: synthetic test value}", "{value: 0.5, source: ''}"),
+    ("{value: 0.5, source: synthetic test value}", "{value: .nan, source: x}"),
+    ("{value: 0.5, source: synthetic test value}", "{value: true, source: x}"),
+    ("20000: [40, 60], ", ""),                                       # class with no demand
+    ("demand_rig_days", "demand"),                                   # missing key
+    ("days_per_year: 100", "days_per_year: 100\nextra: 1"),          # unknown key
+])
+def test_scenario_refuses_bad_yaml(tmp_path, edit):
+    from digitalmodel.field_development.hp_modu_supply import load_scenario, run_scenario
+    path = tmp_path / "scenario.yml"
+    path.write_text(SCENARIO.replace(*edit, 1))
+    with pytest.raises((TypeError, ValueError)):
+        run_scenario(load_scenario(path))
