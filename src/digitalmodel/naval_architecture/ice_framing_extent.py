@@ -63,11 +63,13 @@ def fsicr_framing_extent(
     ``uiwl_m`` and ``liwl_m`` finite and positive real scalars with
     LIWL <= UIWL (equal within rel_tol 1e-9 counts as equal);
     ``service_speed_kn`` None or finite and non-negative, 18 kn within
-    rel_tol 1e-9 counting as 18 kn. Pass the speed only for frames inside
-    the upper bow ice belt (stem to at least 0.2 L abaft the forward
-    perpendicular). Booleans, NaN, infinity, complex, dates, timedeltas,
+    rel_tol 1e-9 counting as 18 kn. The speed may be passed for every
+    region; the upper bow ice belt extension applies only to the bow and
+    midbody regions (section 4.3.1: stem to at least 0.2 L abaft the forward
+    perpendicular), so a stern frame is set by Table 4-6 alone. Booleans, NaN, infinity, complex, dates, timedeltas,
     masked values and numeric text are refused. For IA Super bow the
-    lower limit is None and ``down_to_tank_top`` is True.
+    lower limit is None and ``down_to_tank_top`` is True; otherwise
+    ``lower_limit_m`` is negative when the framing reaches below the baseline.
     """
     belt = fsicr_ice_belt_extent(
         ice_class, region, uiwl_m, liwl_m, service_speed_kn=service_speed_kn

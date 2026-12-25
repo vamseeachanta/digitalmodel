@@ -36,6 +36,9 @@ _EXTENT = {
 }
 UPPER_BOW_BELT_SPEED_KN = 18.0
 UPPER_BOW_BELT_HEIGHT_M = 2.0
+# 4.3.1: the upper bow belt runs from the stem to at least 0.2 L abaft the FP,
+# which can reach into the midbody region but never into the stern region.
+UPPER_BOW_BELT_REGIONS = ("bow", "midbody")
 
 
 @dataclass(frozen=True)
@@ -66,8 +69,11 @@ def fsicr_ice_belt_extent(
     finite and positive real scalars with LIWL <= UIWL (equal within
     rel_tol 1e-9 counts as equal). ``service_speed_kn`` (open-water service
     speed, kn) is None or finite and non-negative; 18 kn within rel_tol 1e-9
-    counts as 18 kn. Booleans, NaN, infinity, complex, dates, timedeltas,
-    masked values and numeric text are refused. ``lower_limit_m`` is
+    counts as 18 kn. The speed is a ship property, so it may be passed for
+    every region; it is still checked, but the upper bow ice belt is reported
+    only for the bow and midbody regions (stem to at least 0.2 L abaft the
+    forward perpendicular), never for the stern. Booleans, NaN, infinity,
+    complex, dates, timedeltas, masked values and numeric text are refused. ``lower_limit_m`` is
     negative when the belt reaches below the baseline.
     """
     cls = _ice_class(ice_class)
@@ -81,7 +87,11 @@ def fsicr_ice_belt_extent(
     if service_speed_kn is not None:
         v = non_negative("service_speed_kn", service_speed_kn)
         on_limit = math.isclose(v, UPPER_BOW_BELT_SPEED_KN, rel_tol=1e-9)
-        upper_bow = cls in ("IA Super", "IA") and (on_limit or v > UPPER_BOW_BELT_SPEED_KN)
+        upper_bow = (
+            cls in ("IA Super", "IA")
+            and reg in UPPER_BOW_BELT_REGIONS
+            and (on_limit or v > UPPER_BOW_BELT_SPEED_KN)
+        )
 
     above, below = _EXTENT[cls][reg]
     upper = uiwl + above

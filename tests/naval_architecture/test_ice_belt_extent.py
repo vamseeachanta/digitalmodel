@@ -125,3 +125,27 @@ def test_bad_speed_refused(bad):
 def test_zero_speed_and_none_accepted():
     assert fsicr_ice_belt_extent("IA", "bow", 7.5, 5.0, service_speed_kn=0.0).upper_bow_ice_belt_top_m is None
     assert fsicr_ice_belt_extent("IA", "bow", 7.5, 5.0, service_speed_kn=None).upper_bow_ice_belt_top_m is None
+
+
+# 4.3.1: upper bow ice belt from the stem to at least 0.2 L abaft the FP. It can
+# reach the midbody region, never the stern region.
+@pytest.mark.parametrize("ice_class", ["IA Super", "IA"])
+@pytest.mark.parametrize("speed", [18.0, 20, np.int64(18), 1e308])
+def test_upper_bow_belt_never_reported_for_stern(ice_class, speed):
+    r = fsicr_ice_belt_extent(ice_class, "stern", 7.5, 5.0, service_speed_kn=speed)
+    assert r.upper_bow_ice_belt_top_m is None
+
+
+@pytest.mark.parametrize("ice_class, top", [("IA Super", 10.1), ("IA", 10.0)])
+def test_upper_bow_belt_reported_for_midbody(ice_class, top):
+    # 7.5 + 0.60 + 2.0 = 10.1 m and 7.5 + 0.50 + 2.0 = 10.0 m.
+    r = fsicr_ice_belt_extent(ice_class, "midbody", 7.5, 5.0, service_speed_kn=20)
+    assert r.upper_bow_ice_belt_top_m == pytest.approx(top, rel=1e-12)
+
+
+@pytest.mark.parametrize("bad", [math.nan, -1.0, True, np.bool_(True), 1 + 2j, "20",
+                                 timedelta(1), np.timedelta64(18, "s"), np.ma.masked])
+def test_bad_speed_refused_for_stern(bad):
+    # The speed is still checked where it does not set the belt.
+    with pytest.raises((TypeError, ValueError)):
+        fsicr_ice_belt_extent("IA", "stern", 7.5, 5.0, service_speed_kn=bad)
