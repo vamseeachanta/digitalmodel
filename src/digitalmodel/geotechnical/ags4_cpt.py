@@ -14,8 +14,9 @@ imported only inside :func:`read_ags4_cpt` and is not vendored.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from math import isfinite
-from numbers import Real
+from numbers import Integral, Real
 from typing import Any, Mapping
 
 from .cpt import CPTData
@@ -32,13 +33,85 @@ class AGS4CPTError(ValueError):
     """An AGS4 table cannot be read as one CPT sounding without guessing."""
 
 
+TEST_KEY = "SCPG_TESN"
+#: SCPG_CAR is a dimensionless fraction; the dictionary gives a blank unit.
+RATIO_UNITS = ("",)
+
+
+_MISSING = object()
+
+
+def _unwrap(value: Any) -> Any:
+    """A zero-dimensional NumPy value as its own scalar, without ``.item()``.
+
+    A masked entry (``np.ma``) is missing, so its hidden value is never read.
+    ``value[()]`` keeps the NumPy scalar type, so float32(0.1) stays text
+    "0.1"; ``.item()`` would widen it to 0.10000000149011612.
+    """
+    if getattr(value, "ndim", None) != 0 or not hasattr(value, "dtype"):
+        return value
+    if bool(getattr(value, "mask", False)):
+        return _MISSING
+    return value[()]
+
+
 def _key(value: Any) -> str:
-    """Identifier text; NumPy integers and plain ints give the same key."""
+    """Identifier text; NumPy integers and plain ints give the same key.
+
+    None, pandas NA, a masked entry and any numeric NaN (float, NumPy
+    float16/32/64; a blank cell as pandas writes it), a Decimal NaN (quiet or
+    signalling) and a zero-dimensional NumPy array holding NaN give the blank
+    key. They are caught before text conversion, so they never match the
+    literal identifiers "nan" or "NaN".
+    """
+    value = _unwrap(value)
+    if _null(value):
+        return ""
+    if isinstance(value, Decimal):
+        return "" if value.is_nan() else str(value).strip()
+    if isinstance(value, Real) and not isinstance(value, bool) and value != value:
+        return ""
     return str(value).strip()
 
 
+def _selector(test_id: Any) -> str:
+    """Key of the ``test_id`` argument; refuses what is not one identifier.
+
+    Accepted: text, integers (Python or NumPy), real numbers, Decimal, None-like
+    nulls and zero-dimensional NumPy arrays of these; a masked entry is a null.
+    Arrays with one or more dimensions, lists, tuples, sets, mappings, bytes,
+    booleans and NumPy dates and durations are refused, since their text or
+    integer form could match an identifier by accident.
+    """
+    value = _unwrap(test_id)
+    if _temporal(value) or isinstance(value, bool) or not (
+        _null(value) or isinstance(value, (str, Integral, Real, Decimal))
+    ):
+        raise AGS4CPTError(f"test_id {test_id!r} is not one text or number identifier")
+    return _key(value)
+
+
+def _temporal(value: Any) -> bool:
+    """A NumPy date or duration (dtype kind M or m), NaT included.
+
+    ``np.timedelta64`` is registered as a NumPy integer, so it passes the
+    ``Integral`` and ``Real`` checks; its count of time units is not a pressure.
+    """
+    return getattr(getattr(value, "dtype", None), "kind", "") in ("m", "M")
+
+
+def _null(value: Any) -> bool:
+    """None, pandas NA or a masked entry."""
+    return value is None or value is _MISSING or type(value).__name__ == "NAType"
+
+
 def _cell(heading: str, value: Any) -> float | None:
-    """Number in a cell, or None when blank or NaN."""
+    """Number in a cell, or None when blank, NaN, None or pandas NA.
+
+    NumPy dates and durations are refused before numeric conversion.
+    """
+    if _temporal(value):
+        raise AGS4CPTError(f"{heading}: {value!r} is not a number (date or duration)")
     if isinstance(value, str):
         text = value.strip()
         if not text:
@@ -49,7 +122,7 @@ def _cell(heading: str, value: Any) -> float | None:
             raise AGS4CPTError(f"{heading}: {value!r} is not a number") from error
     elif isinstance(value, Real) and not isinstance(value, bool):
         number = float(value)
-    elif value is None:
+    elif _null(value):
         return None
     else:
         raise AGS4CPTError(f"{heading}: {value!r} is not a number")
@@ -60,14 +133,36 @@ def _cell(heading: str, value: Any) -> float | None:
     return number
 
 
+def _records(frame, group: str) -> list[dict]:
+    """Rows as dicts holding each original cell; repeated headings are refused.
+
+    A dict keeps only the last of two equal keys, so a repeated heading would
+    silently drop one column; pandas allows repeated column labels.
+
+    ``DataFrame.to_dict("records")`` turns a NumPy float32 0.1 into the Python
+    float 0.10000000149011612, so a key cell would not match its own selector.
+    Each column's own array (``Series.array``) is indexed per cell, which keeps
+    NumPy scalar types (float32, int32), object cells, and nullable Int64 values
+    with pandas NA as they are. ``to_numpy()`` would turn Int64 2 into 2.0.
+    """
+    names = list(frame.columns)
+    repeated = sorted({str(n) for n in names if names.count(n) > 1})
+    if repeated:
+        raise AGS4CPTError(f"{group} repeats heading {', '.join(repeated)}; each heading must be unique")
+    columns = [frame.iloc[:, j].array for j in range(len(names))]
+    return [dict(zip(names, (c[i] for c in columns))) for i in range(len(frame))]
+
+
 def _group(tables: Mapping[str, Any], name: str) -> tuple[dict, list[dict]]:
     """UNIT row and DATA rows of one group, as python-ags4 lays them out."""
     if name not in tables:
         raise AGS4CPTError(f"group {name} is not in the AGS4 tables")
-    records = tables[name].to_dict("records")
-    units = [r for r in records if r.get("HEADING") == "UNIT"]
+    records = _records(tables[name], name)
+    units = [{h: _key(v) for h, v in r.items()} for r in records if r.get("HEADING") == "UNIT"]
     if not units:
         raise AGS4CPTError(f"group {name} has no UNIT row")
+    if any(u != units[0] for u in units[1:]):
+        raise AGS4CPTError(f"group {name} has conflicting UNIT rows")
     return units[0], [r for r in records if r.get("HEADING") == "DATA"]
 
 
@@ -87,29 +182,29 @@ def cpt_from_ags4_tables(
     if not isinstance(loca_id, str) or not loca_id.strip():
         raise AGS4CPTError("loca_id must be a nonblank string")
     unit, rows = _group(tables, "SCPT")
-    for heading in REQUIRED:
+    for heading in (TEST_KEY, *REQUIRED):
         if heading not in unit:
             raise AGS4CPTError(f"SCPT has no {heading} column")
     rows = [r for r in rows if _key(r.get("LOCA_ID")) == loca_id.strip()]
     if not rows:
         raise AGS4CPTError(f"LOCA_ID {loca_id} has no SCPT rows")
-    tests = sorted({_key(r.get("SCPG_TESN", "")) for r in rows})
+    tests = sorted({_key(r.get(TEST_KEY)) for r in rows})
     if test_id is None:
         if len(tests) > 1:
             raise AGS4CPTError(f"{loca_id} holds tests {tests}; give test_id")
         test = tests[0]
     else:
-        test = _key(test_id)
-        rows = [r for r in rows if _key(r.get("SCPG_TESN", "")) == test]
+        test = _selector(test_id)
+        rows = [r for r in rows if _key(r.get(TEST_KEY)) == test]
         if not rows:
             raise AGS4CPTError(f"{loca_id} has no SCPT rows for test {test}")
 
-    if _key(unit["SCPT_DPTH"]) != "m":
+    if unit["SCPT_DPTH"] != "m":
         raise AGS4CPTError(f"SCPT_DPTH unit {unit['SCPT_DPTH']!r} is not m")
     pressures = [h for h in ("SCPT_RES", "SCPT_FRES", PORE) if h in unit]
     factor = {}
     for heading in pressures:
-        label = _key(unit[heading])
+        label = unit[heading]
         if label not in PRESSURE_TO_PA:
             raise AGS4CPTError(f"{heading} unit {label!r} is not one of {sorted(PRESSURE_TO_PA)}")
         factor[heading] = PRESSURE_TO_PA[label]
@@ -135,12 +230,26 @@ def cpt_from_ags4_tables(
 
 
 def _area_ratio(tables, loca_id: str, test: str, given: float | None) -> float:
+    """SCPG_CAR of the one SCPG parent, checked against ``given``.
+
+    SCPG is SCPT's parent group (AGS 4.1.1 Rule 10c), so the SCPG group and
+    exactly one parent record (LOCA_ID, SCPG_TESN) are required, whether or
+    not ``given`` is supplied. A blank SCPG_CAR in that record, or no SCPG_CAR
+    column, leaves ``given`` as the fallback.
+    """
     stated = None
-    if "SCPG" in tables:
-        _, rows = _group(tables, "SCPG")
-        for row in rows:
-            if _key(row.get("LOCA_ID")) == loca_id and _key(row.get("SCPG_TESN", "")) == test:
-                stated = _cell("SCPG_CAR", row.get("SCPG_CAR"))
+    unit, rows = _group(tables, "SCPG")
+    if TEST_KEY not in unit:
+        raise AGS4CPTError(f"SCPG has no {TEST_KEY} column")
+    parents = [r for r in rows if _key(r.get("LOCA_ID")) == loca_id and _key(r.get(TEST_KEY)) == test]
+    if not parents:
+        raise AGS4CPTError(f"{loca_id} test {test!r} has no SCPG parent record")
+    if len(parents) > 1:
+        raise AGS4CPTError(f"{loca_id} test {test!r} has {len(parents)} SCPG records; the key must be unique")
+    if "SCPG_CAR" in unit:
+        if unit["SCPG_CAR"] not in RATIO_UNITS:
+            raise AGS4CPTError(f"SCPG_CAR unit {unit['SCPG_CAR']!r} is not blank (dimensionless fraction)")
+        stated = _cell("SCPG_CAR", parents[0].get("SCPG_CAR"))
     if given is not None:
         given = _cell("area_ratio", given)
     if stated is None and given is None:
@@ -159,5 +268,12 @@ def read_ags4_cpt(path, **kwargs) -> CPTData:
             "read_ags4_cpt needs the optional python-ags4 package (LGPL-3.0): "
             "pip install python-ags4"
         ) from error
-    tables, _ = AGS4.AGS4_to_dataframe(str(path), only_groups=["SCPG", "SCPT"])
+    # The default renames a repeated heading (SCPG_CAR -> SCPG_CAR_1), which
+    # would hide the repeat from the heading check and keep the first value.
+    try:
+        tables, _ = AGS4.AGS4_to_dataframe(
+            str(path), only_groups=["SCPG", "SCPT"], rename_duplicate_headers=False
+        )
+    except AGS4.AGS4Error as error:
+        raise AGS4CPTError(f"{path}: {error}") from error
     return cpt_from_ags4_tables(tables, **kwargs)

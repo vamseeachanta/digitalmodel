@@ -15,6 +15,7 @@ from digitalmodel.drilling_riser.global_model.hand_checks import (
     ring_weight_n,
     submerged_length_m,
     submerged_weight_n,
+    reference_periods,
     tension_references,
     tensioned_beam_periods,
     tensioner_lateral_stiffness_n_m,
@@ -274,3 +275,31 @@ def test_uniform_neutral_riser_assembly_and_string_reference(spec):
     assert len(segments) == 12
     assert [s.mass_per_m_kg for s in segments] == [4.0] * 2 + [600.0] * 10
     assert wkb_reference_periods(spec, n_modes=3) == pytest.approx([1.0, 0.5, 1 / 3])
+
+
+def test_failed_tensioners_reduce_top_tension_and_lateral_stiffness(spec):
+    """#6517 item 2: a failed tensioner is removed, as in build.py and campaign.tensioner_vertical_target_n.
+
+    Vertical lines (attach radius = sheave radius), h = 10 m, 4 lines, total 100000 N: each line
+    carries 25000 N and adds 25000 / 10 = 2500 N/m. One failed line leaves 3 lines: 75000 N
+    vertical and 7500 N/m.
+    """
+    t = spec.tensioners
+    t.count, t.failed_count = 4, 1
+    t.ring_attach_radius_m = t.sheave_radius_m
+    t.sheave_z_m = spec.tension_ring.z_static_m + 10.0
+    t.total_vertical_tension_n = 100000.0
+    assert tensioner_lateral_stiffness_n_m(spec) == pytest.approx(7500.0)
+    assert tension_references(spec)["riser_top_n"] == pytest.approx(75000.0 - ring_weight_n(spec))
+
+
+def test_failed_tensioner_periods_match_the_equivalent_intact_set(spec):
+    """Vertical lines: 4 lines with 1 failed (total 4 MN) equal 3 intact lines carrying 3 MN in tension
+    and lateral stiffness, so the G3 reference periods agree."""
+    t = spec.tensioners
+    t.ring_attach_radius_m = t.sheave_radius_m
+    t.count, t.failed_count, t.total_vertical_tension_n = 4, 1, 4.0e6
+    failed = reference_periods(spec, n_modes=3, max_element_m=5.0)
+    t.count, t.failed_count, t.total_vertical_tension_n = 3, 0, 3.0e6
+    intact = reference_periods(spec, n_modes=3, max_element_m=5.0)
+    assert failed == pytest.approx(intact, rel=1e-12)

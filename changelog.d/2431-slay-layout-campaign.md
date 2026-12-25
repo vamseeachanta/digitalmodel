@@ -1,0 +1,1 @@
+- Added `slay_layout_campaign.write_campaign_schematics` and its command line, which write one declared-layout SVG per S-lay campaign case in case-table order; the figures show declared inputs only (#2431).

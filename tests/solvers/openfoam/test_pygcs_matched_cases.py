@@ -20,17 +20,14 @@ it), and the test checks it. An exception raised outside ``pyGCS/GCI.py``
 (for example a bad adapter keyword) propagates and fails the test; it is never
 counted as a refusal.
 
-Strict xfails record defects in other repository copies of the procedure;
-they are evidence that a defect exists, not that it is repaired. Each is
-limited to ``raises=AssertionError`` with the code under test loaded in a
-fixture, so an import or setup error fails instead of counting as an xfail.
+The repository copies of the procedure (OpenFOAM guard, referent, study.py,
+sloshing ``_richardson``, MYSTRAN) are tested without pyGCS in
+``test_gci_repository_copies.py``, so CI runs them even where this module skips.
 """
 
 from __future__ import annotations
 
-import importlib.util
 import math
-import runpy
 import sys
 import traceback
 import warnings
@@ -97,6 +94,8 @@ CASES = {
 # name: (digitalmodel outcome, pyGCS 1.1.1 outcome); see outcome_ours and outcome_theirs.
 _SAME = "refused: two meshes gave identical values"
 _ORDER = "refused: observed order is not positive/finite"
+# A NaN value makes the ratio e21/e32 NaN; observed_order refuses it with this message.
+_FINITE = "refused: need finite ratios and refinement ratios > 1"
 _ITER = " in __find_apparent_order_iteratively"
 EXPECTED_OUTCOME = {
     **{k: ("value", "value") for k in (
@@ -108,7 +107,7 @@ EXPECTED_OUTCOME = {
     "equal_fine_pair": (_SAME, "ZeroDivisionError" + _ITER),
     "divergent_monotone": (_ORDER, "value"),
     "equal_differences": (_ORDER, "value"),
-    "nan_value": (_ORDER, "TypeError" + _ITER),
+    "nan_value": (_FINITE, "TypeError" + _ITER),
     "zero_fine_value": ("value, non-finite gci", "ZeroDivisionError in __calculate_relative_normalised_error"),
 }
 
@@ -222,7 +221,7 @@ def test_unusual_inputs():
             (math.log(3.5) / math.log(2), 970.8, 125 * 0.8 / 970))
     # A fully missing (all-NaN) value column, and a NaN size.
     nan3 = [NAN] * 3
-    assert (outcome_ours(h, nan3), outcome_theirs(h, nan3)) == (_ORDER, "TypeError" + _ITER)
+    assert (outcome_ours(h, nan3), outcome_theirs(h, nan3)) == (_FINITE, "TypeError" + _ITER)
     h_nan = (1.0, NAN, 4.0)
     assert (outcome_ours(h_nan, f), outcome_theirs(h_nan, f)) == (
         "refused: sizes must increase fine -> coarse",
@@ -358,120 +357,3 @@ def test_divergence_and_degenerate_inputs():
     # Growing oscillation: both return p = 1 (Celik Eq. 3 as printed); digitalmodel flags it oscillatory.
     out = ours(*CASES["divergent_oscillatory"][:2])
     assert out["oscillatory"] and out["p"] == pytest.approx(1.0)
-
-
-def test_divergent_oscillatory_guard_refuses(guard_mod):
-    # Case 13: grid_convergence returns diagnostics; the OpenFOAM guard rejects them.
-    t = guard_mod.Triplet("divergent oscillatory", *CASES["divergent_oscillatory"][:2], formal_order=2.0)
-    assert guard_mod.guard(t, 1.0, use_pygcs=False)["verdict"] == "NOT_ESTABLISHED"
-
-
-def test_mystran_two_level_extrapolation_matches_given_order():
-    from digitalmodel.solvers.mystran.convergence import richardson_extrapolation
-
-    for name in ("nparc", "monotone_constant_ratio"):
-        h, f, _, _ = CASES[name]
-        out = ours(h, f)
-        assert richardson_extrapolation(f[1], f[0], h[1] / h[0], out["p"]) == pytest.approx(out["f_ext"])
-
-
-@pytest.fixture(scope="module")
-def guard_mod():
-    from digitalmodel.solvers.openfoam import convergence_guard
-
-    return convergence_guard
-
-
-@pytest.fixture(scope="module")
-def study():
-    spec = importlib.util.spec_from_file_location("p15_study", ROOT / "docs/domains/cfd/runs/common/study.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.uncertainty
-
-
-@pytest.fixture(scope="module")
-def slosh():
-    return runpy.run_path(str(ROOT / "scripts/cfd/run_sloshing_convergence.py"), run_name="p15")["_richardson"]
-
-
-@pytest.fixture(scope="module")
-def referent():
-    from digitalmodel.solvers.openfoam.validation.referent_free_resistance import GridLevel, grid_uncertainty
-
-    def run(h, f):
-        return grid_uncertainty([GridLevel(n, round(x**-3 * 1e9), v) for n, x, v in zip("fmc", h, f)])
-
-    return run
-
-
-def test_zero_fine_value_guard_verdict_at_this_head(guard_mod):
-    # The defect itself: a NaN relative GCI and the verdict PASS (#5967, open).
-    t = guard_mod.Triplet("zero fine value", *CASES["zero_fine_value"][:2], formal_order=2.0)
-    assert guard_mod.guard(t, 1.0, use_pygcs=False)["verdict"] == "PASS"
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="#5967: NaN fine-grid GCI gives verdict PASS")
-def test_zero_fine_value_is_not_a_pass(guard_mod):
-    t = guard_mod.Triplet("zero fine value", *CASES["zero_fine_value"][:2], formal_order=2.0)
-    assert guard_mod.guard(t, 1.0, use_pygcs=False)["verdict"] != "PASS"
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="#5968: mean refinement ratio in referent grid_uncertainty")
-def test_referent_unequal_ratios(referent):
-    h, f, _, _ = CASES["monotone_varying_ratio"]
-    assert referent(h, f)["observed_order"] == pytest.approx(1.7, abs=1e-6)
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="#5968: mean refinement ratio in common/study.py")
-def test_study_unequal_ratios(study):
-    h, f, _, _ = CASES["celik_t1_col1"]
-    assert study(h[::-1], f[::-1], p_theory=99)["order"] == pytest.approx(1.534, abs=5e-4)
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="#5968: mean refinement ratio in run_sloshing_convergence")
-def test_sloshing_unequal_ratios(slosh):
-    # Its own three finest grids: 80, 120, 160 cells per breadth (r21 1.333, r32 1.5).
-    cpb = [80, 120, 160]
-    f = [1 + 0.2 * (1 / c * 80) ** 1.7 for c in cpb]
-    assert slosh(cpb, f)["observed_order_p"] == pytest.approx(1.7, abs=1e-3)
-
-
-def test_mean_ratio_values_in_report(referent, study, slosh):
-    h, f, _, _ = CASES["monotone_varying_ratio"]
-    assert referent(h, f)["observed_order"] == pytest.approx(2.7444, abs=5e-5)
-    # Order cap lifted (p_theory=99): GCI 125 * 0.198460372/[1.2 * (3**(2.744386820/2) - 1)] = 5.880572 %.
-    assert study(h[::-1], f[::-1], p_theory=99)["U_fine_pct"] == pytest.approx(5.880572, abs=5e-7)
-    # Default cap p_theory=2: p 2.744387 is capped at 2, GCI 125 * 0.198460372/[1.2 * (3 - 1)] = 10.336478 %.
-    capped = study(h[::-1], f[::-1])
-    assert capped["order_used"] == 2.0
-    assert capped["U_fine_pct"] == pytest.approx(10.336478, abs=5e-7)
-    assert slosh([1 / x for x in h], list(f))["observed_order_p"] == pytest.approx(2.694)
-    h, f, _, _ = CASES["celik_t1_col1"]
-    # p 0.521 is below the cap, so the default and p_theory=99 give the same GCI.
-    assert study(h[::-1], f[::-1])["U_fine_pct"] == pytest.approx(9.484899, abs=5e-7)
-    assert study(h[::-1], f[::-1], p_theory=99)["U_fine_pct"] == pytest.approx(9.484899, abs=5e-7)
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="#5969: no positive-order check in sloshing _richardson")
-def test_sloshing_richardson_refuses_divergence(slosh):
-    h, f, _, _ = CASES["divergent_monotone"]
-    assert slosh([1 / x for x in h], list(f)) is None
-
-
-def test_sloshing_divergence_values_in_report(slosh):
-    h, f, _, _ = CASES["divergent_monotone"]
-    assert slosh([1 / x for x in h], list(f)) == {
-        "observed_order_p": -1.0, "extrapolated_freq_hz": 1.2, "gci_fine_pct": -25.0}
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="#5970: zero uncertainty when the two coarse values are equal")
-def test_study_no_zero_uncertainty_when_fine_grid_moves(study):
-    h, f, _, _ = CASES["equal_coarse_pair"]
-    assert study(h[::-1], f[::-1])["U_fine_pct"] != 0.0
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="#5971: NaN value classified monotonic")
-def test_referent_refuses_nan(referent):
-    h, f, _, _ = CASES["nan_value"]
-    assert referent(h, f)["estimable"] is False

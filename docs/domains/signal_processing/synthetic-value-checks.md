@@ -148,9 +148,12 @@ library is used by the new tests or example.
 
 ## Findings and way forward
 
-The legacy window average divides by `number_of_windows + 1`. With two
-identical windows the expected peak raw power is 262144.0, but the result is
-174762.7, which is 33.3 % low. The strict tests retain the hand answer.
+The legacy window average divided by `number_of_windows + 1`. With two
+identical windows the expected peak raw power is 262144.0; the old result was
+174762.7, which is 33.3 % low. Issue #6004 changed the divisor to the window
+count in both classes and in the `infrastructure.utils` copy, so the result
+is now 262144.0 and the strict tests assert the hand answer without an
+expected-failure marker.
 The variant also emits pandas chained-assignment warnings when setting peak
 flags. The test explicitly requires those existing warnings under pandas 2.2;
 behaviour under pandas 3 is not established.

@@ -199,6 +199,11 @@ def b31g_original(
         smys_psi: specified minimum yield strength (psi).
         maop_psi: maximum allowable operating pressure for an accept/reject flag.
         safety_factor: applied to failure pressure for the safe pressure.
+
+    Accepts finite real numbers (NumPy scalars too) with 0 < t < D,
+    0 <= d <= t, L >= 0 (L > 0 when d > 0) and smys_psi > 0; NaN, None,
+    booleans and text raise ValueError.
+    A through-wall defect (d = t) returns a failure pressure of 0.
     """
     _validate(D, t, d, L)
     _validate_flaw_length(d, L)
@@ -215,6 +220,8 @@ def b31g_original(
         ar = (2.0 / 3.0) * (d / t)
         pf = _failure_pressure(flow, t, D, ar, M)
         M_report, regime = M, "parabolic"
+    if d >= t:  # #6406: a through-wall defect leaks; it has no burst capacity
+        pf = 0.0
     return _finalise(
         "B31G", pf, intact, flow, M_report, ar,
         maop_psi=maop_psi, safety_factor=safety_factor,
@@ -227,7 +234,11 @@ def modified_b31g(
     D: float, t: float, d: float, L: float, smys_psi: float,
     *, maop_psi: Optional[float] = None, safety_factor: float = _DEFAULT_SAFETY_FACTOR,
 ) -> CorrodedPipeResult:
-    """Modified B31G (0.85 dL) remaining-strength failure pressure."""
+    """Modified B31G (0.85 dL) remaining-strength failure pressure.
+
+    Same arguments and input domain as :func:`b31g_original`; a through-wall
+    defect (d = t) returns a failure pressure of 0.
+    """
     _validate(D, t, d, L)
     _validate_flaw_length(d, L)
     _validate_strength(smys_psi)
@@ -236,7 +247,8 @@ def modified_b31g(
     z = L * L / (D * t)
     M = folias_modified(z)
     ar = 0.85 * (d / t)
-    pf = _failure_pressure(flow, t, D, ar, M)
+    # #6406: at d >= t the 0.85 area keeps a ligament that is not there.
+    pf = 0.0 if d >= t else _failure_pressure(flow, t, D, ar, M)
     return _finalise(
         "Modified_B31G", pf, intact, flow, M, ar,
         maop_psi=maop_psi, safety_factor=safety_factor,

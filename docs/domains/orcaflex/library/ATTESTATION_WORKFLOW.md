@@ -3,8 +3,8 @@
 `python scripts/attestation_manifest.py` prepares offline input manifests and
 reconciles stored results for [the library attestation issue](https://github.com/vamseeachanta/digitalmodel/issues/2428).
 It never runs a native solver. A generation PASS means that the existing
-modular generator accepted the specification and its generated bundle was read
-back; it does not establish loadability, static convergence or equivalence.
+modular generator, or the alternate-schema adapter named in the record, accepted
+the specification and its generated bundle was read back; it does not establish loadability, static convergence or equivalence.
 
 ## Inventory and generation
 
@@ -52,9 +52,17 @@ The existing `ModularModelGenerator.generate` method is used without diagnostic
 validation overrides. Per-case generator errors, including collection collisions,
 and schema, validation and file errors are retained
 as `FAIL`, with the exception type and message (root locations are replaced with
-role markers). Remaining independent cases continue. Alternate schemas detected
-by the discriminators in `scripts/audit_all_specs.py::_is_different_schema` are
-retained as `NOT_EVALUATED`, pending explicit adapters. Changed source digests
+role markers). Remaining independent cases continue. Alternate schemas are labelled
+with the discriminators of `scripts/audit_all_specs.py::_is_different_schema`.
+A `jumper_installation` specification generates through the existing converter
+`digitalmodel.marine_ops.installation.jumper_input.generate_input`, and its
+generation record names the adapter (`"adapter": "jumper_installation"`). That
+converter assumes the M-profile orientation and hub clearance pending
+general-arrangement verification (`jumper_to_modular_spec.py`), so such a master
+is not established as a geometric representation of the specification. Both
+jumper bundles take the converter's default line name `jumper-a`. A
+`passing_ship` specification has no OrcaFlex generation backend and is retained
+as `NOT_EVALUATED`, with the label in the error text. Changed source digests
 stop the batch. Dependency/import failures also stop the batch rather than being
 misrepresented as individual model failures. Failed output is diagnostic only;
 only cases with generation PASS may be supplied to a later native batch.
@@ -150,7 +158,7 @@ establish those claims. No numerical benchmark tolerance is reproduced here.
 
 The next execution checkpoint is a separately reviewed native batch with a pinned
 installed solver/API version, exact failure/object reporting and retained native
-output. Explicit alternate-schema adapters, reviewed baseline comparisons,
+output. A passing-ship adapter, reviewed baseline comparisons,
 claim-gated registry edits and individual failure issue filing remain later
 work. Input model redistribution requires the origin-class checks in
 [the parent epic](https://github.com/vamseeachanta/digitalmodel/issues/2421).

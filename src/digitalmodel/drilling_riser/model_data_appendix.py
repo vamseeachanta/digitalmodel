@@ -18,6 +18,11 @@ import hashlib
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
+
+from digitalmodel.common import validate
+from digitalmodel.drilling_riser.model_appendix_lumped import (
+    LumpedBodySnapshot, lumped_body_table)
 
 
 MORISON_SOURCE = (
@@ -39,6 +44,10 @@ DERIVED_UNITS = {
     "added_mass_kg_m": "kg/m", "total_inertial_mass_kg_m": "kg/m",
     "normal_drag_factor_kg_m2": "kg/m^2", "ca_d2_m2": "m^2",
 }
+# Figure C-1 series: hydrodynamic D, EI, mass/m (dry, as in C.2), added mass/m.
+PROFILE_FIELDS = (
+    "hydrodynamic_diameter_m", "ei_n_m2", "dry_mass_kg_m", "added_mass_kg_m",
+)
 TRANSITION_FIELDS = (
     "stress_od_m", "stress_id_m", "section_modulus_m3", "ei_n_m2", "ea_n",
     "hydrodynamic_diameter_m", "dry_mass_kg_m", "added_mass_kg_m", "ca_d2_m2",
@@ -181,6 +190,90 @@ def _transition(upper: dict, lower: dict, limits: Mapping[str, float]) -> dict:
             "elevation_m": upper["bottom_elevation_m"], "metrics": metrics}
 
 
+def _segment_row(section: dict) -> dict:
+    """C.5 arithmetic: segment_length_m is the as-analysed segment length.
+
+    count = length_m / segment_length_m, taken exactly on the decimal text of
+    each value; a non-integer quotient is NOT_EVALUATED, never rounded. Nodes
+    per component = count + 1 (end nodes shared with neighbours).
+    """
+    length = section["properties"]["length_m"]
+    segment = section["properties"]["segment_length_m"]
+    missing = [name for name, value in (("length_m", length),
+                                        ("segment_length_m", segment))
+               if value is None or value == 0]
+    count, reason = None, None
+    if not missing:
+        quotient = (Fraction(str(validate.positive("length_m", length)))
+                    / Fraction(str(validate.positive("segment_length_m", segment))))
+        if quotient.denominator == 1:
+            count = int(quotient)
+        else:
+            reason = "length_m is not a whole number of segments"
+    else:
+        reason = "missing or zero " + ", ".join(missing)
+    return {"component_id": section["component_id"],
+            "length_m": length, "segment_length_m": segment,
+            "segment_count": count,
+            "node_count": None if count is None else count + 1,
+            "status": "CALCULATED" if count is not None else "NOT_EVALUATED",
+            "reason": reason}
+
+
+def _discretisation_table(sections, digest):
+    rows = [_segment_row(section) for section in sections]
+    interfaces = []
+    for upper, lower in zip(rows, rows[1:]):
+        a, b = upper["segment_length_m"], lower["segment_length_m"]
+        ratio = b / a if a and b else None
+        interfaces.append({
+            "upper_component_id": upper["component_id"],
+            "lower_component_id": lower["component_id"],
+            "segment_length_ratio_lower_over_upper": ratio,
+            "status": "CALCULATED" if ratio is not None else "NOT_EVALUATED"})
+    counts = [row["segment_count"] for row in rows]
+    total = None if None in counts else sum(counts) + 1
+    return {"caption": f"Discretisation; model SHA-256 {digest}",
+            "units": {"length_m": "m", "segment_length_m": "m",
+                      "segment_count": "1", "node_count": "1", "ratio": "1"},
+            "rows": rows, "interfaces": interfaces,
+            "line_node_count": total,
+            "line_node_status": "NOT_EVALUATED" if total is None else "CALCULATED"}
+
+
+def _step_profile(merged, transitions, digest):
+    """Figure C-1 data: one constant step per component, top to bottom.
+
+    Elevations are the snapshot elevations (the stack-up drawing axis). A
+    flagged interface lists each C.2 metric whose screen flag is True.
+    Rendering is not performed; the data are for the report builder.
+    """
+    units = {**PROPERTY_UNITS, **DERIVED_UNITS}
+    series = {}
+    for name in PROFILE_FIELDS:
+        steps = [{"component_id": row["component_id"],
+                  "top_elevation_m": row["top_elevation_m"],
+                  "bottom_elevation_m": row["bottom_elevation_m"],
+                  "value": row[name],
+                  "status": "NOT_EVALUATED" if row[name] is None else "SUPPLIED"
+                  if name in PROPERTY_UNITS else "CALCULATED"}
+                 for row in merged]
+        series[name] = {"units": units[name], "steps": steps}
+    flagged = []
+    for item in transitions:
+        names = [name for name, metric in item["metrics"].items()
+                 if metric["flag"] is True]
+        if names:
+            flagged.append({"elevation_m": item["elevation_m"],
+                            "upper_component_id": item["upper_component_id"],
+                            "lower_component_id": item["lower_component_id"],
+                            "metrics": names})
+    return {"caption": f"Step profiles against elevation; model SHA-256 {digest}",
+            "elevation_axis": "snapshot elevation_m, top to bottom",
+            "series": series, "flagged_interfaces": flagged,
+            "render_status": "NOT_EVALUATED"}
+
+
 def _validate_inputs(model_bytes, density, density_source, limits):
     if not isinstance(model_bytes, bytes) or not model_bytes:
         raise ValueError("non-empty model bytes are required")
@@ -303,8 +396,9 @@ def build_appendix(
     water_density_source: str,
     screening_limits: Mapping[str, float] | None = None,
     design_basis: Mapping[str, Mapping[str, Mapping[str, float | str | None]]] | None = None,
+    lumped_bodies: Sequence[LumpedBodySnapshot] | None = None,
 ) -> dict:
-    """Return C.1-C.3 and optional C.6 tables for strict JSON serialization.
+    """Return C.1-C.3, C.5, optional C.6 and Figure C-1 data as strict JSON.
 
     Screening limits apply to max(lower/upper, upper/lower), flagging strict
     exceedance only. Both properties must be positive for a ratio. No limit
@@ -319,6 +413,9 @@ def build_appendix(
     absolute difference is its magnitude, including when the basis is zero.
     Passing None omits C.6; an empty mapping reports missing basis evidence.
     This comparison does not establish extraction authenticity or acceptability.
+
+    Optional lumped_bodies adds C.3 "lumped_bodies" rows (see
+    model_appendix_lumped.LumpedBodySnapshot); None omits them.
     """
     limits = dict(screening_limits or {})
     _validate_inputs(model_bytes, water_density_kg_m3, water_density_source, limits)
@@ -329,22 +426,29 @@ def build_appendix(
               for section, loads in zip(sections, loading)]
     transitions = [_transition(a, b, limits) for a, b in zip(merged, merged[1:])]
     tables = _tables(sections, transitions, loading, digest)
+    tables["C.5"] = _discretisation_table(sections, digest)
+    if lumped_bodies is not None:
+        tables["C.3"]["lumped_bodies"] = lumped_body_table(
+            lumped_bodies, digest, water_density_kg_m3,
+            sections[0]["top_elevation_m"], sections[-1]["bottom_elevation_m"])
     if design_basis is not None:
         tables["C.6"] = _reconciliation_table(sections, design_basis, digest)
+    figures = {"C-1": _step_profile(merged, transitions, digest)}
     return {
         "model_sha256": digest, "model_extraction_status": "NOT_EVALUATED",
         "screening_is_code_criterion": False,
         "water_density_kg_m3": water_density_kg_m3,
         "water_density_source": water_density_source,
         "equation_sources": [MORISON_SOURCE],
-        "tables": tables,
+        "tables": tables, "figures": figures,
         "not_evaluated": [
             "Solved-model extraction and snapshot authenticity",
             "Axial loading, non-circular or partially submerged components",
-            "Lumped bodies (C.3) and special components (C.4)",
-            "Node-level discretisation (C.5)",
+            *(["Lumped bodies (C.3)"] if lumped_bodies is None else []),
+            "Special components (C.4)",
+            "Node positions and target-segment rules (C.5 uses supplied lengths)",
             *(["Shared model-to-basis reconciliation (C.6)"]
               if design_basis is None else []),
-            "Elevation step-profile figure",
+            "Step-profile figure rendering (Figure C-1 data are returned)",
         ],
     }

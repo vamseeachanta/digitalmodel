@@ -1,0 +1,1 @@
+- The OrcaFlex examples README counts 645 YAML files in `modular/`, which includes `typed/umbilical_dynamic/spec.yml` from #5765; the nightly inventory test passes again (#6947).

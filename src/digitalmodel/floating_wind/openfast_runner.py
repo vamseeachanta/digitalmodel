@@ -33,6 +33,11 @@ PathLike = Union[str, Path]
 
 OPENFAST_ENV_VAR = "OPENFAST_EXE"
 DEFAULT_TIMEOUT_S = 3600.0
+# Largest timeout subprocess can wait for. Linux poll() takes at most INT_MAX ms
+# (2_147_483_647 ms = 2_147_483.647 s); Windows Thread.join stops at
+# threading.TIMEOUT_MAX = 4_294_967 s. A larger value makes subprocess.run raise
+# OverflowError after it has started OpenFAST, and kill it.
+MAX_TIMEOUT_S = 2_147_483
 _LOG_TAIL_CHARS = 2000
 
 
@@ -101,24 +106,35 @@ def find_openfast(executable: Optional[PathLike] = None) -> Optional[Path]:
     """Return the OpenFAST executable, or None when none is installed.
 
     An explicit ``executable`` or ``OPENFAST_EXE`` that does not exist raises
-    OpenFastNotFoundError, so a mistyped path is never replaced by PATH.
+    OpenFastNotFoundError, so a mistyped path is never replaced by PATH. The
+    returned path is absolute: ``run_openfast`` runs in the case folder, and
+    POSIX subprocess would resolve a relative path against that folder instead.
     """
     requested = executable if executable is not None else os.environ.get(OPENFAST_ENV_VAR)
     if requested:
         path = Path(requested)
         if not path.is_file():
             raise OpenFastNotFoundError(f"OpenFAST executable {path} does not exist")
-        return path
+        return path.resolve()
     found = shutil.which("openfast")
-    return Path(found) if found else None
+    return Path(found).resolve() if found else None
 
 
 def _check_timeout(timeout_s) -> float:
-    if isinstance(timeout_s, bool) or not isinstance(timeout_s, numbers.Real):
+    # numpy registers timedelta64 as an integer type; its unit is not checked here.
+    if (
+        isinstance(timeout_s, (bool, np.bool_, np.timedelta64))
+        or not isinstance(timeout_s, numbers.Real)
+    ):
         raise ValueError(f"timeout_s must be a real number of seconds, got {timeout_s!r}")
-    value = float(timeout_s)
-    if not math.isfinite(value) or value <= 0.0:
-        raise ValueError(f"timeout_s must be finite and positive, got {timeout_s!r}")
+    try:
+        value = float(timeout_s)
+    except (OverflowError, TypeError):
+        raise ValueError(f"timeout_s must be a real number of seconds, got {timeout_s!r}") from None
+    if not math.isfinite(value) or value <= 0.0 or value > MAX_TIMEOUT_S:
+        raise ValueError(
+            f"timeout_s must be finite, positive and at most {MAX_TIMEOUT_S} s, got {timeout_s!r}"
+        )
     return value
 
 
@@ -137,8 +153,10 @@ def run_openfast(
     Raises:
         OpenFastNotFoundError: no executable is installed or the given one is missing.
         FileNotFoundError: ``fst_path`` does not exist.
-        ValueError: ``timeout_s`` is not a finite positive number.
-        OpenFastError: non-zero exit, timeout or no ``.out`` file written.
+        ValueError: ``timeout_s`` is not a finite positive number of seconds
+            at most ``MAX_TIMEOUT_S``.
+        OpenFastError: the executable could not start, non-zero exit, timeout
+            or no ``.out`` file written.
     """
     exe = find_openfast(executable)
     if exe is None:
@@ -158,6 +176,8 @@ def run_openfast(
         )
     except subprocess.TimeoutExpired as error:
         raise OpenFastError(f"OpenFAST timed out after {timeout:g} s on {fst}") from error
+    except OSError as error:
+        raise OpenFastError(f"OpenFAST could not start {exe}: {error}") from error
     if done.returncode != 0:
         raise OpenFastError(
             f"OpenFAST exit {done.returncode} on {fst}:\n{_tail(done.stdout + done.stderr)}"

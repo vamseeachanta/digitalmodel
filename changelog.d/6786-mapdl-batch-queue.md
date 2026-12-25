@@ -1,0 +1,1 @@
+- Add a batch MAPDL queue (`digitalmodel.ansys.mapdl_queue`) that launches APDL decks only while running jobs stay below the free licence seats read from `lmstat`, fails timeouts and unproven completions closed, and writes one JSON receipt per job with the deck SHA-256.
