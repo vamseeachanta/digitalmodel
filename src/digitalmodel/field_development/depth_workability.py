@@ -33,7 +33,7 @@ from typing import Optional
 
 import numpy as np
 
-from digitalmodel.common.validate import non_negative_values
+from digitalmodel.common.validate import non_negative_values, positive
 from digitalmodel.field_development.concept_selection import (
     _DEPTH_LIMITS,
     _OPTIMAL_DEPTH,
@@ -215,8 +215,84 @@ def depth_workability_table(
     return "\n".join(lines)
 
 
+def _optimal_gaps(hosts: list[HostType], top: float) -> list[tuple[float, float]]:
+    """Depth intervals in [0, top] that lie in no listed host's optimal band."""
+    gaps: list[tuple[float, float]] = []
+    reach = 0.0
+    for lo, hi in sorted(_OPTIMAL_DEPTH[h] for h in hosts):
+        if lo > reach and not math.isclose(lo, reach, rel_tol=1e-9):
+            gaps.append((reach, min(lo, top)))
+        reach = max(reach, hi)
+        if reach >= top:
+            break
+    if reach < top and not math.isclose(reach, top, rel_tol=1e-9):
+        gaps.append((reach, top))
+    return [(lo, hi) for lo, hi in gaps if hi > lo]
+
+
+def depth_workability_figure(
+    hosts: Optional[Iterable[object]] = None,
+    max_depth_m: object = None,
+    output_path: object = None,
+):
+    """Draw the host x depth bands as the article figure.
+
+    One horizontal row per host (``hosts`` order, first at the top): a light
+    bar spans the hard band and a dark bar the optimal band, both from
+    :mod:`~digitalmodel.field_development.concept_selection`. Grey shading
+    marks the depths in ``[0, max_depth_m]`` where no listed host has an
+    optimal band (the gap :func:`uncovered_depths` reports); two bands that
+    meet within rel 1e-9 leave no gap. A top axis gives the depth in feet.
+    The bars carry gids ``"<host>:hard"`` and ``"<host>:optimal"``, the
+    shading ``"gap"``. Saves the figure to ``output_path`` when given and
+    returns the matplotlib Figure (the caller closes it).
+
+    Parameters
+    ----------
+    hosts
+        As for :func:`depth_workability_map`; ``None`` means every host type.
+    max_depth_m : real scalar, optional
+        Right end of the depth axis in metres, finite and > 0
+        (``digitalmodel.common.validate.positive``). ``None`` (default) means
+        1.1 times the deepest hard-band edge of the listed hosts.
+    output_path : str or path-like, optional
+    """
+    host_list = _hosts(hosts)
+    if max_depth_m is None:
+        top = 1.1 * max(_DEPTH_LIMITS[h][1] for h in host_list)
+    else:
+        top = positive("max_depth_m", max_depth_m)
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(8, 0.6 * len(host_list) + 1.5))
+    for lo, hi in _optimal_gaps(host_list, top):
+        ax.axvspan(lo, hi, color="#d9d9d9", gid="gap", zorder=0)
+    for y, host in enumerate(host_list):
+        for (lo, hi), kind, colour, height in (
+            (_DEPTH_LIMITS[host], "hard", "#9ecae1", 0.6),
+            (_OPTIMAL_DEPTH[host], "optimal", "#1f3a5f", 0.3),
+        ):
+            (bar,) = ax.barh(y, hi - lo, left=lo, height=height, color=colour, zorder=2)
+            bar.set_gid(f"{host.value}:{kind}")
+    ax.set_yticks(range(len(host_list)), [h.value for h in host_list])
+    ax.invert_yaxis()
+    ax.set_xlim(0.0, top)
+    ax.set_xlabel("water depth (m)")
+    top_ax = ax.secondary_xaxis("top", functions=(lambda m: m * _FT_PER_M, lambda f: f / _FT_PER_M))
+    top_ax.set_xlabel("water depth (ft)")
+    ax.set_title("Host depth bands: dark optimal, light hard limit, grey no host optimal")
+    fig.tight_layout()
+    if output_path is not None:
+        fig.savefig(output_path, dpi=150)
+    return fig
+
+
 __all__ = [
     "DepthWorkability",
+    "depth_workability_figure",
     "depth_workability_map",
     "depth_workability_table",
     "uncovered_depths",
