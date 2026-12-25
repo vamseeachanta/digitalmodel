@@ -1,0 +1,137 @@
+"""Subsea lift structure catalogue, hand checks and neutral cases (#7305).
+
+Rows come from the converted public OrcaFlex examples F01 held in
+docs/domains/orcaflex/examples/modular/F01/.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import shutil
+from pathlib import Path
+
+import pytest
+
+from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
+from digitalmodel.marine_ops.installation.lift_structure_cases import (
+    DATABASE_DIR,
+    STANDARD_GRAVITY,
+    added_mass_kg,
+    drag_force_n,
+    expand_cases,
+    extract_row,
+    load_lift_structures,
+    submerged_weight_n,
+)
+
+ROOT = Path(__file__).resolve().parents[3]
+RHO = 1025.0
+
+
+@pytest.fixture(scope="module")
+def rows():
+    return load_lift_structures(DATABASE_DIR)
+
+
+def _same(a, b):
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    if isinstance(a, float) or isinstance(b, float):
+        return a == pytest.approx(b, rel=1e-12)
+    return a == b
+
+
+def test_two_cited_structures(rows):
+    assert [row["id"] for row in rows] == ["orcina-f01-lowered-cone",
+                                           "orcina-f01-trapped-water-pile"]
+    assert {row["citation"]["catalogue_number"] for row in rows} == {"F01"}
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_row_equals_its_example_extraction(rows, index):
+    row = rows[index]
+    expected = extract_row(ROOT / row["source_dir"], row["buoy_name"], row.get("slam_buoy_name"))
+    for key, value in expected.items():
+        assert _same(row[key], value), key
+
+
+def test_spot_values_from_f01(rows):
+    # F01 Lowered cone includes/08_buoys.yml 'Lumped Cone' and 'Slam Buoy' (te, m3, m2).
+    cone = rows[0]
+    assert cone["mass_kg"] == pytest.approx(300e3)
+    assert cone["displaced_volume_m3"] == 281.762
+    assert cone["height_m"] == 10.0
+    assert cone["drag_area_m2"] == [52.5, 52.5, 78.54]
+    assert cone["drag_coefficient"] == [0.85, 0.85, 1.12]
+    assert cone["added_mass_coefficient"] == [0.6, 0.6, 1.183031542]
+    assert cone["slam_area_m2"] == 78.54
+    assert cone["water_depth_m"] == 100.0
+    # F01 Trapped water 'Lumped Buoy1': hollow pile, local z along the pile axis.
+    pile = rows[1]
+    assert pile["mass_kg"] == pytest.approx(169.55e3)
+    assert pile["displaced_volume_m3"] == 21.598449
+    assert pile["initial_attitude_deg"] == [0.0, 90.0, 90.0]
+    assert pile["slam_area_m2"] is None
+    assert pile["source_environment"]["sea_state"]["hs_m"] == 1.0
+
+
+def test_submerged_weight_hand_check(rows):
+    # (M - rho V) g
+    expected = (300e3 - RHO * 281.762) * 9.80665
+    assert submerged_weight_n(rows[0]) == pytest.approx(expected, rel=1e-12)
+    assert expected == pytest.approx(109775.15, abs=0.01)
+    assert submerged_weight_n(rows[1]) == pytest.approx(
+        (169.55e3 - RHO * 21.598449) * 9.80665, rel=1e-12)
+    assert STANDARD_GRAVITY == 9.80665
+
+
+def test_added_mass_and_drag_hand_checks(rows):
+    # Added mass Ca rho V per local axis; drag 0.5 rho Cd A v^2.
+    assert added_mass_kg(rows[0]) == pytest.approx(
+        [0.6 * RHO * 281.762, 0.6 * RHO * 281.762, 1.183031542 * RHO * 281.762], rel=1e-12)
+    assert added_mass_kg(rows[0])[2] == pytest.approx(341667.0, abs=1.0)
+    assert drag_force_n(rows[0], [0.0, 0.0, 1.0]) == pytest.approx(
+        [0.0, 0.0, 0.5 * RHO * 1.12 * 78.54], rel=1e-12)
+    assert drag_force_n(rows[0], [0.0, 0.0, -2.0])[2] == pytest.approx(
+        -0.5 * RHO * 1.12 * 78.54 * 4.0, rel=1e-12)
+
+
+def test_worked_matrix_has_18_cases(rows):
+    sea_states = [{"name": "source"},
+                  {"name": "hs1p5", "type": "jonswap", "hs_m": 1.5, "tp_s": 8.0},
+                  {"name": "hs2p5", "type": "jonswap", "hs_m": 2.5, "tp_s": 10.0}]
+    cases = expand_cases(rows, sea_states=sea_states, lowering_depths_m=[0.0, 10.0, 50.0])
+    assert len(cases) == 2 * 3 * 3
+    assert len({case["case_id"] for case in cases}) == 18
+    first = cases[0]
+    assert first["environment"]["sea_state_source"] == "cited: row source environment"
+    assert first["load_case"]["depth_source"] == "parametric input"
+    assert first["hand_checks"]["submerged_weight_n"] == pytest.approx(109775.15, abs=0.01)
+    assert cases[3]["environment"]["sea_state"]["hs_m"] == 1.5
+    assert cases[3]["environment"]["sea_state_source"] == "parametric input, not site data"
+    assert first["environment"]["water_depth_m"] == 100.0
+    json.dumps(cases)
+
+
+def test_lowering_depth_beyond_water_depth_refused(rows):
+    with pytest.raises(ValueError):
+        expand_cases(rows, sea_states=[{"name": "source"}], lowering_depths_m=[150.0])
+
+
+@pytest.mark.parametrize("bad", [[], [math.nan], [5.0, 5.0], [-1.0]])
+def test_bad_depths_refused(rows, bad):
+    with pytest.raises(ValueError):
+        expand_cases(rows, sea_states=[{"name": "source"}], lowering_depths_m=bad)
+
+
+def test_unresolved_citation_fails_closed(tmp_path):
+    target = tmp_path / "subsea_lift_structures"
+    shutil.copytree(DATABASE_DIR, target)
+    data = json.loads((target / "data.json").read_text(encoding="utf-8"))
+    data["records"][0]["citation_id"] = "missing"
+    (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError):
+        load_lift_structures(target)
