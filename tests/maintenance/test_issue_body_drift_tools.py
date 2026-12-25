@@ -1,5 +1,6 @@
 """Tests for the #690 audit and recovery helpers (no network)."""
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -21,6 +22,14 @@ WRK_BODY = (
     "## WRK-000: Example work item\n\n"
     "**Status:** done | **Priority:** medium\n"
 )
+
+
+def test_wrk_fixture_uses_a_made_up_work_item():
+    # Test data must not copy a real work item from a private repo
+    # (harness rule 5). WRK-000 and WRK-9NN are the made-up numbers used here.
+    header = WRK_BODY.splitlines()[0]
+    assert re.fullmatch(r"## WRK-(000|9\d\d): Example [a-z ]+", header), header
+    assert recover.WRK_SIGNATURE.match(WRK_BODY)
 
 
 def _issue(number, body, repo="vamseeachanta/digitalmodel",
