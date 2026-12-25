@@ -252,7 +252,7 @@ def spread_against_ufc(rom_beam: dict, ufc_beam: dict) -> dict:
     Ratios are ROM over UFC of the drag-form products C_y A (force) and
     C_n A L (moment) at the same speed and density; the densities each source
     prescribes are compared separately. A yaw ratio is ``None`` when the UFC
-    moment is zero.
+    yaw coefficient is zero to within 1e-12.
     """
     def product(side: dict, key: str, length: float = 1.0) -> float:
         return float(side[key]) * float(side["lateral_area_m2"]) * length
@@ -264,7 +264,10 @@ def spread_against_ufc(rom_beam: dict, ufc_beam: dict) -> dict:
             product(r, "lateral_coefficient") / product(u, "lateral_coefficient"))
         m_u = product(u, "yaw_moment_coefficient", ufc_beam["ship_length_m"])
         m_r = product(r, "yaw_moment_coefficient", rom_beam["ship_length_m"])
-        out[f"{load}_yaw_moment_ratio"] = None if m_u == 0.0 else m_r / m_u
+        # A UFC yaw coefficient within 1e-12 of zero (for example Eq. 4-8 at its
+        # zero-moment angle, evaluated in floating point) is taken as zero.
+        zero = abs(float(u["yaw_moment_coefficient"])) <= 1e-12
+        out[f"{load}_yaw_moment_ratio"] = None if zero else m_r / m_u
     # UFC Table 4-1 densities, kg/m3, are module constants of ufc_beam_coefficients.
     from digitalmodel.tug.ufc_beam_coefficients import (
         AIR_DENSITY_TABLE_4_1_KG_M3,

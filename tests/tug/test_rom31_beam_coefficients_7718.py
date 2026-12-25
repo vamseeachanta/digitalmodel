@@ -127,6 +127,9 @@ def test_rom_versus_ufc_spread_same_ship():
     assert spread["current_lateral_force_ratio"] == pytest.approx(
         rom_beam["current"]["lateral_coefficient"] / ufc_beam["current"]["lateral_coefficient"])
     assert 1.15 < spread["current_lateral_force_ratio"] < 1.30
+    # UFC "others, midships superstructure" (Table 4-5, zero moment at 90 deg):
+    # no beam wind yaw, so no ratio.
+    assert spread["wind_yaw_moment_ratio"] is None
     assert spread["density_ratio"]["air"] == pytest.approx(1.225 / 1.221)
     assert spread["density_ratio"]["water"] == pytest.approx(1030.0 / 1026.0)
 
