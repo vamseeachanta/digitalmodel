@@ -58,7 +58,7 @@ def test_all_sections_by_hand(tmp_path):
     q = math.pi * 20.0 * (0.5 * 0.5 ** -0.5) * 50.0 + 9.0 * 50.0 * math.pi / 4.0
     assert r.piles.governing_id == "A2"
     assert r.piles.governing_fos == pytest.approx(q / 1500.0, rel=1e-12)
-    assert r.not_evaluated == ()
+    assert r.not_evaluated == ("pile_axial_tension_kn",)
 
 
 def test_mapping_input_and_absent_sections_are_named():
@@ -66,7 +66,8 @@ def test_mapping_input_and_absent_sections_are_named():
     r = read_collapse_result(doc)
     assert r.members.governing_id == "M1"
     assert r.load_factor is None and r.joints is None and r.piles is None
-    assert r.not_evaluated == ("load_factor_curve", "joint_uc", "pile_axial_compression_kn")
+    assert r.not_evaluated == ("load_factor_curve", "joint_uc", "pile_axial_compression_kn",
+                               "pile_axial_tension_kn")
 
 
 def test_pile_loads_without_capacities_are_not_evaluated():
