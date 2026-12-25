@@ -161,9 +161,10 @@ def test_no_unofficial_hosts(audit):
 def test_water_material_values_match_code(rows):
     from digitalmodel.water_pipelines.rising_main import HW_SI_CONSTANT, MATERIALS, WATER_20C
 
-    assert MATERIALS["pvc"].poisson_ratio == 0.38
+    # Issue #6182 moved PVC nu 0.38 -> 0.45 and ductile iron E 170 -> 172 GPa.
+    assert MATERIALS["pvc"].poisson_ratio == 0.45
     assert MATERIALS["pvc"].elastic_modulus == 3.0e9
-    assert MATERIALS["ductile_iron"].elastic_modulus == 170e9
+    assert MATERIALS["ductile_iron"].elastic_modulus == 172e9
     assert MATERIALS["ductile_iron"].poisson_ratio == 0.28
     assert MATERIALS["steel"].elastic_modulus == 207e9
     assert MATERIALS["steel"].poisson_ratio == 0.30
@@ -173,6 +174,20 @@ def test_water_material_values_match_code(rows):
     assert HW_SI_CONSTANT == 10.67
     assert rows["water.material.pvc_poisson"]["issue"] == "#6182"
     assert rows["water.material.ductile_iron_modulus"]["issue"] == "#6182"
+    for rid in ("water.material.pvc_poisson", "water.material.ductile_iron_modulus"):
+        assert "#6182" in rows[rid]["resolved"]
+
+
+def test_scope_credits_sources_only_for_values_they_give():
+    # Bentley Table 14-2 gives PVC 3.3 GPa and Sydney Water 2.40-3.50 GPa, so
+    # neither source may be credited with the 3.0 GPa PVC modulus; they back
+    # the ductile-iron modulus and the PVC Poisson's ratio only.
+    text = (REPO / "docs" / "domains" / "pipelines" / "water" / "scope.md").read_text(encoding="utf-8")
+    line = next(ln for ln in text.splitlines() if ln.startswith("Material moduli in `MATERIALS`"))
+    typical, _, credited = line.partition("Table 14-2")[0].partition("in design. ")
+    assert "PVC-U 3.0 GPa" in typical and "**assumed**" in typical
+    assert "3.0 GPa" not in credited
+    assert "ductile-iron modulus and the PVC Poisson's ratio (0.45)" in credited
 
 
 def test_wave_speed_checks_match_the_module(rows):
