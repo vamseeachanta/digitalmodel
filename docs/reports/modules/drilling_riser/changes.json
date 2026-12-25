@@ -63,5 +63,10 @@
     "change": "Adds operability: a synthetic 0.8 m/m RAO with a 2.0 m allowable motion gives an Hs limit of 2.5 m, three of five synthetic sea states (1.0 to 4.0 m) are at or below it, and 5 % of 1,500 m water depth gives a 75 m watch circle, each worked by hand. Fix F28: the scatter entries of operability_fraction were not checked, so a NaN Hs counted as a non-operable sea state and a negative or boolean Hs as an operable one; each now raises ValueError. Fix F29: finite inputs whose Hs limit or watch circle left the float range returned inf; they now raise ValueError. F30 (an empty scatter reads 0.0) and F31 (the amplitude basis of the allowable motion is not stated) stay open. The operability atlas is rebuilt as 52cce70ba717 with an identical grid, and the generic campaign basis takes the new operability.py digest.",
     "date": "2026-12-25",
     "revision": "M"
+  },
+  {
+    "change": "Fix F30: operability_fraction gave 0.0 for an empty scatter, which read as never operable although no sea state was evaluated; an empty list, tuple or array now raises ValueError, and the two tests that pinned 0.0 now assert the refusal. The operability atlas is rebuilt for the new operability.py digest with an identical grid. F31 stays open.",
+    "date": "2026-12-25",
+    "revision": "N"
   }
 ]
