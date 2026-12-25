@@ -563,6 +563,18 @@ def test_landing_string_catalogue_is_registered_and_recounted(builder):
     assert row["count"] == len(records) == 1
 
 
+# #7300: the pipelay installation catalogue is a register row with recounted, cited records.
+def test_pipelay_installation_catalogue_is_registered_and_recounted(builder):
+    path = "data/pipelay_installation/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/pipelay_installation/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Pipelay installation"
+    # Orcina S-lay examples E01 (simple and explicit stinger), E02, E03 and E04 (#7542).
+    assert row["count"] == len(records) == 5
+
+
 # #7301: the rigid jumper and spool family templates are a register row with recounted, cited records.
 def test_rigid_jumper_families_are_registered_and_recounted(builder):
     path = "data/rigid_jumpers/data.json"
