@@ -1,7 +1,7 @@
 """Scalar, interval and explicit-unit contracts at numeric API boundaries."""
 
 import math
-from decimal import Decimal
+from decimal import Decimal, Inexact, localcontext
 from fractions import Fraction
 
 import numpy as np
@@ -11,7 +11,8 @@ import pytest
 from hypothesis import example, given, strategies as st
 
 from digitalmodel.common.validate import (
-    finite, finite_values, in_range, non_negative, non_negative_values, positive, quantity, real,
+    exact, finite, finite_values, in_range, non_negative, non_negative_values, positive, quantity,
+    real,
 )
 from digitalmodel.units import Q_
 
@@ -669,3 +670,113 @@ def test_array_validators_check_a_float_series_without_a_per_cell_loop(check):
 def test_array_validators_still_refuse_bad_series(check, values):
     with pytest.raises(ValueError, match="x must be"):
         check("x", values)
+
+
+@pytest.mark.parametrize(("value", "expected"), (
+    (2**53 + 3, Fraction(2**53 + 3)),
+    (np.int64(2**53 + 3), Fraction(2**53 + 3)),
+    (np.uint64(2**64 - 1), Fraction(2**64 - 1)),
+    (np.array(np.int32(-7)), Fraction(-7)),
+    (Decimal("1.0000000000000001"), Fraction(10**16 + 1, 10**16)),
+    (0.1, Fraction(3602879701896397, 2**55)),
+    (np.float32(0.5), Fraction(1, 2)),
+    (np.longdouble(1) + np.longdouble(2) ** -60, Fraction(2**60 + 1, 2**60)
+     if np.finfo(np.longdouble).nmant >= 60 else Fraction(1)),
+))
+def test_exact_keeps_value_before_float_rounding(value, expected):
+    assert exact("x", value) == expected
+
+
+@given(st.one_of(finite_floats, st.integers(-(2**63), 2**63 - 1)))
+def test_exact_rounds_back_to_real(value):
+    assert float(exact("x", value)) == real("x", value)
+
+
+@pytest.mark.parametrize("bad", (float("nan"), np.float64("inf"), np.longdouble("nan"),
+                                 Decimal("NaN"), Decimal("-Infinity")))
+def test_exact_rejects_nonfinite(bad):
+    with pytest.raises(ValueError):
+        exact("x", bad)
+
+
+@pytest.mark.parametrize("bad", (True, np.bool_(False), "1", None, np.array([1.0])))
+def test_exact_rejects_nonscalars(bad):
+    with pytest.raises(TypeError):
+        exact("x", bad)
+
+
+# Second reader r2, CHANGES 2 and r3, CHANGES 1: a Decimal is expanded only to
+# 20000 decimal places; past that it is refused at once, not approximated.
+@pytest.mark.parametrize("text", ("1e-20001", "-1e-10000000", "7" * 30_000 + "e-999999",
+                                  "1e-999999999999999999", "0." + "9" * 25_000),
+                         ids=["1e-20001", "-1e-10000000", "30000-sevens-e-999999",
+                              "1e-999999999999999999", "25000-nines"])
+def test_exact_refuses_decimals_past_20000_places(text):
+    with pytest.raises(ValueError, match="at most 20000 decimal places"):
+        exact("x", Decimal(text))
+
+
+def test_exact_refuses_huge_positive_decimal_exponents():
+    with pytest.raises(ValueError, match="must fit in a float"):
+        exact("x", Decimal("1e999999999999999999"))
+    assert exact("x", Decimal("-0e-999999999999999999")) == 0
+
+
+@pytest.mark.parametrize(("text", "expected"), (
+    ("5e-324", Fraction(5, 10**324)),
+    ("3e-20000", Fraction(3, 10**20_000)),
+    ("1e20000", Fraction(10**20_000)),
+    # Trailing zeros are not decimal places of the value.
+    ("0." + "9" * 20_000 + "0" * 5_000, Fraction(10**20_000 - 1, 10**20_000)),
+    ("1." + "0" * 20_001, Fraction(1)),
+    ("-100e-20002", Fraction(-1, 10**20_000)),
+), ids=["5e-324", "3e-20000", "1e20000", "20000-nines-5000-zeros", "one-20001-zeros",
+        "-100e-20002"])
+def test_exact_is_exact_inside_the_decimal_places_limit(text, expected):
+    assert exact("x", Decimal(text)) == expected
+
+
+def test_exact_is_exact_for_the_least_quad_subnormal():
+    # 2**-16494 has 16494 decimal places, inside the 20000-place limit.
+    with localcontext() as ctx:
+        ctx.prec = 20_000
+        ctx.traps[Inexact] = True
+        tiny = Decimal(1) / Decimal(2) ** 16494
+    assert exact("x", tiny) == Fraction(1, 2**16494)
+
+
+# Second reader r4, CHANGES 2: trailing zeros were dropped only when counting
+# places, and Fraction() still converted the whole coefficient (quadratic: about
+# 27 s for 10**6 zeros). The conversion now gets the stripped coefficient, at
+# most 40001 digits. The test counts the digits handed to Fraction, not time.
+@pytest.mark.parametrize(("text", "expected"), (
+    ("12." + "0" * 10**6, Fraction(12)),
+    ("-1." + "0" * 10**6, Fraction(-1)),
+    ("1" + "0" * 20_000, Fraction(10**20_000)),
+    ("0." + "0" * 19_999 + "1" + "0" * 10**6, Fraction(1, 10**20_000)),
+), ids=["12-then-1e6-zeros", "minus-1-then-1e6-zeros", "1e20000-written-out",
+        "1e-20000-then-1e6-zeros"])
+def test_exact_converts_only_the_stripped_coefficient(monkeypatch, text, expected):
+    import digitalmodel.common.validate as validate
+
+    seen = []
+
+    def counting_fraction(*args):
+        for arg in args:
+            if isinstance(arg, Decimal):
+                seen.append(len(arg.as_tuple().digits))
+                assert seen[-1] <= 40_001, f"Fraction got a {seen[-1]}-digit Decimal"
+        return Fraction(*args)
+
+    monkeypatch.setattr(validate, "Fraction", counting_fraction)
+    assert exact("x", Decimal(text)) == expected
+    assert seen and max(seen) <= 40_001
+
+
+@pytest.mark.parametrize("text", ("1" + "0" * 20_001, "1" + "0" * 10**6, "12345e19999"),
+                         ids=["1e20001-written-out", "1e1000000-written-out",
+                              "12345e19999"])
+def test_exact_refuses_decimals_above_the_10_to_20000_place(text):
+    # The leading digit decides: 12345e19999 = 1.2345e20003, beyond every float.
+    with pytest.raises(ValueError, match="must fit in a float"):
+        exact("x", Decimal(text))

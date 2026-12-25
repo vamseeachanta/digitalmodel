@@ -42,6 +42,75 @@ def real(name: str, value: object) -> float:
         raise ValueError(f"{name} must fit in a float, got {_describe(value)}") from exc
 
 
+# A Decimal is expanded only down to the 10**-20000 place: 10**|exponent| has no
+# size bound (Decimal("1e-999999999999999999") would need a 3.3e18-bit integer).
+# The limit is below the least subnormal of every NumPy float, IEEE quad
+# 2**-16494 ≈ 6.5e-4966 (16494 decimal places), so it refuses no float value.
+_DECIMAL_PLACES_LIMIT = 20_000
+
+
+def _decimal_fraction(name: str, value: object, scalar: Decimal) -> Fraction:
+    """Return the exact value of a finite Decimal with at most 20000 decimal places."""
+    if not scalar.is_finite():
+        raise ValueError(f"{name} must be finite, got {_describe(value)}")
+    if scalar.is_zero():
+        return Fraction(0)
+    sign, digits, exponent = scalar.as_tuple()
+    # Trailing zeros of the coefficient are not decimal places of the value:
+    # Decimal("1." + "0" * 20001) is exactly 1. The scan is linear in the digits.
+    trailing = len(digits) - len(bytes(digits).rstrip(b"\0"))
+    places = -(exponent + trailing)
+    if places > _DECIMAL_PLACES_LIMIT:
+        raise ValueError(
+            f"{name} must have at most {_DECIMAL_PLACES_LIMIT} decimal places, "
+            f"got a Decimal with {places}")
+    # adjusted() is the power of ten of the leading digit; above +20000 the value
+    # is at least 10**20001, larger than every NumPy float (quad max ≈ 1.2e4932).
+    if scalar.adjusted() > _DECIMAL_PLACES_LIMIT:
+        raise ValueError(f"{name} must fit in a float, got {_describe(value)}")
+    # Convert the coefficient without its trailing zeros: the conversion is
+    # quadratic in the digit count, and what is left has at most
+    # 20000 + 1 + 20000 = 40001 digits (leading power <= 20000, places <= 20000).
+    stripped = Decimal((sign, digits[:len(digits) - trailing], exponent + trailing))
+    return Fraction(stripped)
+
+
+def exact(name: str, value: object) -> Fraction:
+    """Return the exact rational value of a finite real scalar, before any rounding.
+
+    ``real`` rounds to binary64: 2**53 + 3 becomes 2**53 + 4 and
+    Decimal("1.0000000000000001") becomes 1.0. Compare limits and subtract
+    nearly equal operands on this value, then round the result once.
+
+    Accepted domain: int, float, Fraction, Decimal, NumPy integer and float
+    scalars and their 0-d arrays; for these the result is exact. Refused: NaN
+    and infinities (ValueError); a nonzero Decimal with more than 20000
+    decimal places once trailing zeros are dropped, or with a leading digit
+    above the 10**20000 place (ValueError: its exact value would need an
+    unbounded integer, and no float needs it); booleans, NumPy booleans,
+    None, strings, complex, datetime and timedelta values and arrays that
+    are not 0-d (TypeError). Outside the domain, another ``numbers.Real``
+    type is taken at its float value, which is not exact.
+    """
+    scalar = _real_scalar(name, value)
+    if isinstance(scalar, np.integer):
+        return Fraction(int(scalar))
+    if isinstance(scalar, np.floating):
+        if not np.isfinite(scalar):
+            raise ValueError(f"{name} must be finite, got {_describe(value)}")
+        return Fraction(*scalar.as_integer_ratio())
+    if isinstance(scalar, Decimal):
+        return _decimal_fraction(name, value, scalar)
+    try:
+        return Fraction(scalar)
+    except (OverflowError, ValueError) as exc:  # NaN or an infinity
+        raise ValueError(f"{name} must be finite, got {_describe(value)}") from exc
+    except TypeError:
+        # A Real that is not int, float, Decimal or Rational: use its float value.
+        number = finite(name, scalar)
+        return Fraction(number)
+
+
 def finite(name: str, value: object) -> float:
     """Return a finite real scalar."""
     number = real(name, value)
