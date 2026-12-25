@@ -24,9 +24,10 @@ from jsonschema.exceptions import SchemaError, ValidationError
 
 DATABASES = frozenset(
     {
-        "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness",
+        "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness", "rigid_jumpers",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
-        "pile_axial_capacity", "mooring_chain", "scr_configurations",
+        "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
+        "on_bottom_stability",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -114,6 +115,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError("wall must be less than half the OD at both ends")
         if row["rotational_stiffness_nm_per_deg"] is not None:
             _require_joint_stiffness_conditions(citation)
+    elif database == "rigid_jumpers":
+        _jumper_template(row)
     elif database == "riser_tensioners":
         pass  # Scalar constraints are enforced by the schema; no cross-field equation.
     elif database == "soil_stiffness":
@@ -126,6 +129,11 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError(
                 f"{row['property']} rows use formula {expected}, not {row['formula']}"
             )
+    elif database == "free_span":
+        pass  # Each value is a table entry of at least 1.0; the schema enforces it.
+    elif database == "on_bottom_stability":
+        if citation["table"] != f"Table {row['table']}":
+            raise CatalogueValidationError("row table and citation table disagree")
     elif database == "scr_configurations":
         for bore in ("riser_pipe_id_m", "flowline_id_m"):
             if row[bore] >= row["od_m"]:
@@ -199,6 +207,14 @@ def _soil_relationships(row: dict[str, Any]) -> None:
         abs_tol=0.0,
     ):
         raise CatalogueValidationError("soil stiffness must match the first segment")
+
+
+def _jumper_template(row: dict[str, Any]) -> None:
+    used = {name for vertex in row["vertices"] for axis in vertex for name in axis}
+    if used != set(row["parameters"]):
+        raise CatalogueValidationError("vertex template and parameter list disagree")
+    if any(axis for axis in row["vertices"][0]):
+        raise CatalogueValidationError("the first vertex is the first hub, at the origin")
 
 
 def _validate(schema: dict[str, Any], document: Any) -> None:
@@ -328,6 +344,13 @@ def load_line_pipe(
     return load_database("line_pipe", directory, allow_synthetic=allow_synthetic)
 
 
+def load_rigid_jumpers(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the validated rigid jumper and spool family catalogue (#7301)."""
+    return load_database("rigid_jumpers", directory, allow_synthetic=allow_synthetic)
+
+
 def load_flexible_pipe(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
@@ -347,6 +370,20 @@ def load_soil_stiffness(
 ) -> list[dict[str, Any]]:
     """Load pipe-soil stiffness curves using their explicit directory."""
     return load_database("soil_stiffness", directory, allow_synthetic=allow_synthetic)
+
+
+def load_free_span(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the validated free-span screening factor catalogue (#7298)."""
+    return load_database("free_span", directory, allow_synthetic=allow_synthetic)
+
+
+def load_on_bottom_stability(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the validated on-bottom stability safety factor catalogue (#7297)."""
+    return load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
 
 
 def load_riser_buoyancy(
