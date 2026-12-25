@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_structural_analysis_module_report.py"
 REPORT = ROOT / "docs/reports/modules/structural_analysis"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "70257fe065e6d5f195aa1cd539c4cb7b059badd0"  # holds the revision D package bytes
+REVISION = "33f93a20d763aeefb164a5060439bfbd4355a815"  # holds the revision E package bytes
 ORIGINAL_REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"  # cited by revisions A to C
 
 # Synthetic inputs [H], repeated here rather than read from the builder.
@@ -279,7 +279,8 @@ def test_report_links_and_required_sections():
         assert all(html_value in page for html_value in (change["revision"], change["date"]))
         assert change["change"].replace("'", "&#x27;") in page
     changes = json.loads((REPORT / "changes.json").read_text())
-    assert changes[-1]["revision"] == "D" and "#6112" in changes[-1]["change"]
+    assert changes[-2]["revision"] == "D" and "#6112" in changes[-2]["change"]
+    assert changes[-1]["revision"] == "E" and "ValueError" in changes[-1]["change"]
     assert "historical baseline" in page
     assert "Public package source at reviewed revision" not in page
 
@@ -332,12 +333,16 @@ def test_reviewed_revision_holds_the_package_source_bytes():
     manifest = json.loads((REPORT / "manifest.json").read_text())
     package = {name: digest for name, digest in manifest["sources"].items() if name.startswith("src/")}
     assert "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py" in package
+    revision = manifest["reviewed_source_revision"]
+    try:
+        subprocess.run(["git", "cat-file", "-e", f"{revision}^{{commit}}"], cwd=ROOT,
+                       capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("Reviewed revision not in this checkout's history")
     for name, digest in package.items():
-        try:
-            data = subprocess.run(["git", "show", f'{manifest["reviewed_source_revision"]}:{name}'],
-                                  cwd=ROOT, capture_output=True, check=True).stdout
-        except (OSError, subprocess.CalledProcessError):
-            pytest.skip("Reviewed revision not in this checkout's history")
+        # The commit exists, so a missing path is a failure, not a skip.
+        data = subprocess.run(["git", "show", f"{revision}:{name}"],
+                              cwd=ROOT, capture_output=True, check=True).stdout
         assert hashlib.sha256(data).hexdigest() == digest, name
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert page.count(REVISION) >= 2 and ORIGINAL_REVISION in page

@@ -1,28 +1,28 @@
 {
   "artifacts": {
     "README.md": "ba35a4dc8697bb574455949ac1bf93bc2c1b14d739bccd08bc086086cac24b5c",
-    "changes.json": "4fef0b96543ef237903c5e48b9f699fc7defbc62166c8fac9d8cbc1b89da4671",
-    "index.html": "378bc53759ee6b67e03ff228789e8f77ecaf6892fb9ba4e3f6bd936391db2d57",
+    "changes.json": "0a5403807b13d936804e15b672ebded4dbe6f5daf1bf050ec942a3044c511cc2",
+    "index.html": "664d3b2b60754f17fc2ee1c88283da8b272889d4fb2586f898a7f36e9c40760e",
     "results.json": "34a44ede971ff50d42ca1b4d813b1ba71ca1715a9a77174de2a569bc1bb4bcfe"
   },
-  "calculation_source": "The files and digests under sources, held at reviewed_source_revision: the baseline plus revision D (#6112, #5984).",
+  "calculation_source": "The files and digests under sources, held at reviewed_source_revision: the baseline plus revisions D (#6112, #5984) and E (non-finite pressures refused).",
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "original_source_revision": "d962227bab3fd67b1eace7e877f2fe7d62674132",
   "original_source_revision_role": "historical baseline",
-  "reviewed_source_revision": "70257fe065e6d5f195aa1cd539c4cb7b059badd0",
-  "revision_scope": "Package sources under src/ hold the listed digests at reviewed_source_revision (report revision D); builder, tests and styles are bound by digest only. Revisions A to C cited original_source_revision.",
+  "reviewed_source_revision": "33f93a20d763aeefb164a5060439bfbd4355a815",
+  "revision_scope": "Package sources under src/ hold the listed digests at reviewed_source_revision (report revision E); builder, tests and styles are bound by digest only. Revisions A to C cited original_source_revision.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_structural_analysis_module_report.py": "ad83cb065fa3795857a776186510479951bc6c74c8db7de5729e116bdbf7b7a9",
+    "scripts/reports/build_structural_analysis_module_report.py": "cb7010bdc678bd7af2959df1bb8ae6e74b4bee9ccd4f3f57c57647ae9c7ac0c8",
     "src/digitalmodel/structural/analysis/__init__.py": "a95f5b2b56e782ad680b5a3bd51b4194e3f4619190aa51d426e69a0ad6dccb61",
     "src/digitalmodel/structural/analysis/wall_thickness.py": "138b40b26108b765ecd29876b73430909b88e16e48a2967a1934fa8a423d95d5",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/__init__.py": "45b027cb06e894b8c9d3d16f7811b206b7d6a93e44536e1f73b9b2d88e36e52e",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "c39bf35afd87f325b1c4205cbca12d288a78e04087a792777e64ee1093bef8bd",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/base.py": "caa94f4bb5b869a8db7aaa20b7044b5f51492488c228ab6cd1624be0094becf1",
-    "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py": "bf61782a14e6a9ec321b2f84df901bb688dd1c09e3d5107c6b1d10737a27fcd1",
-    "tests/reporting/test_structural_analysis_module_report.py": "6c549329a16198b651a085dd54a995778b933acaa141551ef18c7c07ea9f82cc",
+    "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py": "935f0881f8ef7a7e997e16223aecba3794fd9323f7af0dd3f98f605f51990864",
+    "tests/reporting/test_structural_analysis_module_report.py": "40e680178c87cad2fd9c14b1613741e5b2bbc44d539c27fdd92e25ada86b7d48",
     "tests/structural/analysis/test_wall_thickness_material_domain.py": "29fd00de1f0d1b9ed176a438b2f22657dda7662be037a0ca5ede0a3dd169fc46"
   }
 }

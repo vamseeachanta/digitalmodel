@@ -279,10 +279,13 @@ def _blob_digest(revision, path):
     import subprocess
 
     try:
-        data = subprocess.run(["git", "show", f"{revision}:{path}"], cwd=ROOT,
-                              capture_output=True, check=True).stdout
+        subprocess.run(["git", "cat-file", "-e", f"{revision}^{{commit}}"], cwd=ROOT,
+                       capture_output=True, check=True)
     except (OSError, subprocess.CalledProcessError):
         pytest.skip(f"Revision {revision[:8]} not in this checkout's history")
+    # The commit exists, so a missing path is a failure, not a skip.
+    data = subprocess.run(["git", "show", f"{revision}:{path}"], cwd=ROOT,
+                          capture_output=True, check=True).stdout
     return hashlib.sha256(data).hexdigest()
 
 

@@ -14,14 +14,15 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/analysis"
-# Revision D: the commit whose package sources (under PACKAGE) hold the digests in
-# the manifest, including #6112 and the #5984 combined term (PR #6113). The builder, tests
-# and styles are bound by digest only, since the builder cannot name its own commit.
-REVIEWED_REVISION = "70257fe065e6d5f195aa1cd539c4cb7b059badd0"
+# Revision E: the commit whose package sources (under PACKAGE) hold the digests in
+# the manifest, including #6112, the #5984 combined term and its refusal of non-finite
+# pressures (PR #6113). The builder, tests and styles are bound by digest only, since the
+# builder cannot name its own commit.
+REVIEWED_REVISION = "33f93a20d763aeefb164a5060439bfbd4355a815"
 # Revisions A to C cited this historical baseline; it does not hold the current bytes.
 ORIGINAL_REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"
 REVISION_SCOPE = ("Package sources under src/ hold the listed digests at reviewed_source_revision "
-                  "(report revision D); builder, tests and styles are bound by digest only. "
+                  "(report revision E); builder, tests and styles are bound by digest only. "
                   "Revisions A to C cited original_source_revision.")
 CHANGES = [{
     "revision": "A", "date": "2026-12-18",
@@ -35,6 +36,9 @@ CHANGES = [{
 }, {
     "revision": "D", "date": "2026-12-23",
     "change": "#6112 and #5984: the DNV-ST-F101 combined check factors its moment and tension terms by 1.15 x gamma_SC for the other limit states (1.04 / 1.14 / 1.26), not the pressure-containment row, and checks external overpressure as 1.311 p_e/p_c with no internal pressure credited (p_min = 0); the larger pressure term governs. The worked combined utilisation moves from 0.6077700081 to 0.6078881137; the internal term still governs it, propagation still governs the pipe, and no verdict changes.",
+}, {
+    "revision": "E", "date": "2026-12-24",
+    "change": "The DNV-ST-F101 combined check refuses a NaN or infinite internal or external pressure with ValueError; before, a NaN internal pressure set after construction gave a finite utilisation. No value or verdict changes.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -412,7 +416,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Independent hand arithmetic in section 5 from the stated synthetic inputs; repeated in the dedicated test without importing implementation constants.</li>
-<li>[S] Public package source: revision <code>{REVIEWED_REVISION}</code> holds the package files with the exact hashes that follow, which identify the calculation source (revision D, #6112 and #5984); the builder, tests and styles are bound by digest only. Revisions A to C cited the historical baseline revision <code>{ORIGINAL_REVISION}</code>. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
+<li>[S] Public package source: revision <code>{REVIEWED_REVISION}</code> holds the package files with the exact hashes that follow, which identify the calculation source (revisions D and E, #6112 and #5984); the builder, tests and styles are bound by digest only. Revisions A to C cited the historical baseline revision <code>{ORIGINAL_REVISION}</code>. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
 <li>[W] Linked repository evidence: pipe-capacity worked example, wall-thickness load-interaction example, module knowledge pack and the F101 combined-form review.</li>
 <li>[T] <code>tests/reporting/test_structural_analysis_module_report.py</code> (independent oracle, negative controls, replay, rebuild, manifest and links) and <code>tests/structural/analysis/test_wall_thickness_material_domain.py</code> (input-domain fix). Test outcomes belong to the delivery record; running the builder does not assert a passing test run.</li></ul>
 <p>No external source is cited: every number is computed by the builder from the public API, derived by hand above, or marked as implemented or NOT_EVALUATED.</p>
@@ -467,7 +471,7 @@ def build(scratch, output_dir):
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
         "original_source_revision": ORIGINAL_REVISION, "revision_scope": REVISION_SCOPE,
         "original_source_revision_role": "historical baseline",
-        "calculation_source": "The files and digests under sources, held at reviewed_source_revision: the baseline plus revision D (#6112, #5984).",
+        "calculation_source": "The files and digests under sources, held at reviewed_source_revision: the baseline plus revisions D (#6112, #5984) and E (non-finite pressures refused).",
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},
