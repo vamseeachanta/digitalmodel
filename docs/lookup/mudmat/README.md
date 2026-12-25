@@ -225,16 +225,17 @@ The Deckhand MCP tool `mudmat_bearing_capacity` (server commit c6f946f9, a JavaS
 `mudmat_bearing_capacity`) was called at 14 table nodes, in all seven tables. The calls cover the
 smallest and largest footprint and strength, phi' 1 and 45, a base that slides, moment across B and
 along L, D > B' (two cells), and c' > 0 with H. At the ten cells with D < B' and no drained c' > 0,
-capacity, sliding resistance, q_ult, the effective dimensions and all eleven factors agree to
-4.6e-16, relative. One call through the chat connector gave the same numbers as the captured
+capacity, sliding resistance, q_ult and the effective dimensions agree to 4.6e-16, relative; all
+eleven factors agree at seven of them, and at the other three dc is not compared (see below). One call through the chat connector gave the same numbers as the captured
 endpoint response. The tool still holds k at 1 above D/B' = 1, and the module has used
 k = arctan(D/B') there since #6073, so the two D > B' cells differ: clay B 1, L/B 3, D 2, su 50 gives
 1,187.717 kN from the tool and 1,222.975 kN from the table (2.97 % above the tool), and sand B 10, L/B 5, D 20,
 phi' 45 gives 23,580,391 kN and 23,877,931 kN (1.26 %). The test and `summary.json` leave them out
 (`deckhand.skipped`, with the reason) until the tool is ported again. The tool was also captured
 before #6300, so it gives a drained dc = dq - (1 - dq)/(Nc tan phi') where the module gives
-1 + 0.4 k. With c' = 0 the dc term is zero, so the four drained c' = 0 cells are compared without
-dc. The two cells with c' > 0 are skipped: phi' 20, c' 20, B 5 gives 20,872.992 kN from the tool
+1 + 0.4 k. With c' = 0 the dc term is zero, so the three drained c' = 0 cells with D < B' are compared
+without dc: dc is not compared at those three cells. (A fourth drained c' = 0 cell, sand B 10,
+L/B 5, D 20, is one of the two D > B' cells skipped above.) The two cells with c' > 0 are skipped: phi' 20, c' 20, B 5 gives 20,872.992 kN from the tool
 and 20,917.069 kN from the table (0.21 %), and phi' 1, c' 5, B 1 gives 64.493 kN and 64.664 kN
 (0.27 %).
 

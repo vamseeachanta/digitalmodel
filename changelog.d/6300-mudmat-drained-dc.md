@@ -15,5 +15,7 @@
   breaks instead of 1,599, of which 756 (was 816) are at phi' = 0 in
   cphi_loads, largest drop 15.1 % (was 15.4 %); hand cell H5 is 20,917.07 kN
   (was 20,872.99). The recorded Deckhand cells predate #6300, so the two with
-  drained c' > 0 are skipped and the four drained c' = 0 cells are compared
-  without dc: 10 of 14 cells are compared.
+  drained c' > 0 are skipped, and the three drained c' = 0 cells with D < B'
+  are compared without dc (dc is not compared there; the fourth, sand B 10,
+  D 20, is already skipped for D > B'): 10 of 14 cells are compared, 7 of
+  them with all eleven factors.
