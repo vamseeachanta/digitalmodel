@@ -40,6 +40,15 @@ pliant-S umbilical (``pliant_s_upper`` and ``pliant_s_lower``) uses the same
 line type; its lower line carries the seabed tether link ``Umb tether``
 (``tether``: anchor position, arclength from End B, unstretched length and
 axial stiffness), which ``base_case_spec`` writes to ``structure.tether``.
+
+Each A02 row also holds its two ``end_connections`` as the example gives
+them: connected object, ``position_frame`` (vessel or buoy axes; ``seabed``
+is global x, y and height above the seabed), azimuth, declination, gamma and
+the end bending stiffness in N.m/rad, held as the string ``infinite`` where
+the model gives ``Infinity``. The upper rows hold the ``host`` vessel's
+initial position and orientation. ``base_case_spec`` writes both to
+``structure``. A solver writer for the A02 assembly is not yet held; how a
+writer gives an infinite end stiffness is not established.
 """
 
 from __future__ import annotations
@@ -141,9 +150,36 @@ def load_umbilicals(
                 raise CatalogueValidationError("arch buoy repeats a tether name")
             if any(b["tether"] not in tethers for b in arch["bridles"]):
                 raise CatalogueValidationError("arch bridle names a tether the arch does not hold")
+    for config in result["configurations"].values():
+        _check_end_connections(config)
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     return result
+
+
+def _check_end_connections(config: dict[str, Any]) -> None:
+    """End connections name the row's ends; the arch end and the host agree with the row."""
+    ends = config.get("end_connections")
+    if ends is None:
+        if "host" in config:
+            raise CatalogueValidationError("host given without end connections")
+        return
+    if [e["end"] for e in ends] != ["End A", "End B"] \
+            or [e["object"] for e in ends] != [config["end_a"], config["end_b"]]:
+        raise CatalogueValidationError("end connection objects are not the row's End A and End B")
+    arch = config.get("arch_buoy")
+    for end in ends:
+        if arch is not None and end["object"] == arch["buoy"]:
+            if end["end"] != arch["line_end"] or end["position_m"] != arch["position_on_buoy_m"] \
+                    or end["position_frame"] != "buoy":
+                raise CatalogueValidationError(
+                    "arch end connection differs from the arch_buoy line end and position")
+    vessel_ends = [e["object"] for e in ends if e["position_frame"] == "vessel"]
+    host = config.get("host")
+    if host is not None and host["vessel"] not in vessel_ends:
+        raise CatalogueValidationError("host vessel is not a vessel end of the line")
+    if host is None and vessel_ends:
+        raise CatalogueValidationError("a vessel end needs the host row")
 
 
 def line_type(row: dict[str, Any], seawater_density_kg_m3: float) -> dict[str, Any]:
@@ -207,6 +243,9 @@ def base_case_spec(config_id: str, directory: str | Path = DEFAULT_CATALOGUE) ->
             "sections": [dict(s) for s in config["sections"]],
             "total_length_m": sum(s["length_m"] for s in config["sections"]),
             **({"tether": dict(config["tether"])} if "tether" in config else {}),
+            **({"host": dict(config["host"])} if "host" in config else {}),
+            **({"end_connections": [dict(e) for e in config["end_connections"]]}
+               if "end_connections" in config else {}),
             **({"arch_buoy": _arch_buoy(config["arch_buoy"], rho)}
                if "arch_buoy" in config else {}),
         },
