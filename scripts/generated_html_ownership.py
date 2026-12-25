@@ -118,6 +118,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_thermal_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_weather_window_module_report.py": (
+        "renders the weather_window analysis under docs/reports/modules/weather_window, "
+        "not docs/api; tests/reporting/test_weather_window_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/module_report_kit.py": (
         "shared renderer of the deterministic module reports under "
         "docs/reports/modules, not docs/api; each report test verifies byte "
