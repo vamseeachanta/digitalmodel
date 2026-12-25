@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAO tabulation module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>RAO tabulation module analysis</h1><p>Bilinear RAO lookup by period or frequency and heading, and the low-frequency screen</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The <code>hydrodynamics/rao_tabulation</code> lookup reproduces independent hand values on a synthetic two-by-two RAO table: heave 2.500000 m/m at phase 45.000000° mid-cell [H1] and 1.733333 m/m at 14.036243° at ω = 0.6 rad/s, 30° [H2]; the router reports the larger, at 8.377580 s [H3]. The low-frequency screen marks only frequencies strictly below its bound and keeps earlier labels [H5]. Fix F1 refuses booleans as periods, frequencies, headings and table axes; before it, <code>heading_deg: True</code> was read as 1°. Findings F2 to F4 are open; F2 is a refused heading the interpolator could answer (350° on a 0 to 315° table, 2.555556 m/m by wrapping) [H4]. Diffraction results and physical validation are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #8003: API inventory, a synthetic two-by-two RAO table interpolated by hand (amplitude bilinear, phase through its unit phasor), the router peak, the low-frequency screen, fix F1 (booleans refused as periods, frequencies, headings and axis values) and open findings F2 to F4.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>99c38bcff69f26bfd14245033500eebc3655d697</code> with the correction of this report. The package tabulates six-degree-of-freedom RAOs from a supplied table at query periods or frequencies and headings, through <code>CoefficientsInterpolator</code> [I], and screens raw diffraction rows against a dataset-specific lower frequency bound. It runs no solver.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py">workflow</a></td><td><code>router(cfg) [line 25]</code></td><td>cfg mapping: RAO table by periods_s (s) or frequencies_rad_s (rad/s), headings_deg (deg), amplitudes and phases_deg [freq × heading × 6]; query points → CSV of six amplitudes and phases (deg) and a peak-heave summary</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/rao_tabulation/reliability.py">reliability</a></td><td><code>ScreeningPolicy [line 23]<br>annotate_rows(rows, policy, frequency_column) [line 53]<br>main(argv) [line 108]</code></td><td>rows with frequency_rad_s (rad/s) and an explicit lower bound with its basis → copies with frequency_screening_status and kept reliability labels; CSV command line</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Frequency axis</td><td>0.5 and 1.0 rad/s</td><td>Synthetic</td></tr><tr><td>Heading axis</td><td>0° and 90°</td><td>Synthetic</td></tr><tr><td>Heave amplitude</td><td>1, 2 (ω = 0.5 at 0°, 90°); 3, 4 (ω = 1.0 at 0°, 90°) m/m</td><td>Synthetic</td></tr><tr><td>Heave phase</td><td>0° at ω = 0.5; 90° at ω = 1.0</td><td>Synthetic</td></tr><tr><td>Other degrees of freedom</td><td>amplitude 0 (phase carries no weight)</td><td>Synthetic</td></tr><tr><td>Q1</td><td>ω = 0.75 rad/s, 45°</td><td>Synthetic, mid-cell</td></tr><tr><td>Q2</td><td>T = 2π/0.6 = 10.471976 s, 30°</td><td>Synthetic, given as a period</td></tr><tr><td>Wrap table (F2)</td><td>headings 0 to 315° at 45°; heave 1 + k at heading 45k°</td><td>Synthetic</td></tr><tr><td>Screen</td><td>bound 0.3 rad/s; rows at 0.2, 0.3 and 0.5 rad/s, the last already labelled irregular_frequency</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[W] A period T converts to ω = 2π/T. Amplitudes are interpolated linearly in frequency and heading on the sorted grid (scipy <code>RegularGridInterpolator</code>); a query outside either axis range is refused. [I] Phases are interpolated through their amplitude-weighted unit phasor (cos φ, sin φ) and returned as atan2 in the source convention, here [0°, 360°). Headings are wrapped modulo 360° inside the interpolator. [R] A row with ω strictly below the bound is <code>low_freq_artifact</code>; equality is inside <code>screening_range</code>; without a policy every row is <code>NOT_EVALUATED</code>. The comparison follows issue 1548, Recommendation section.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] Q1 lies at the cell centre: heave = (1 + 2 + 3 + 4)/4 = 2.5 m/m. The phasor is cos = (1 + 1 + 0 + 0)/4 = 0.5, sin = (0 + 0 + 1 + 1)/4 = 0.5, so φ = atan2(0.5, 0.5) = 45°. T = 2π/0.75 = 8.377580 s.</p><p>[H2] Q2: ω = 0.6 rad/s, so t_ω = (0.6 − 0.5)/0.5 = 0.2 and t_β = 30/90 = 1/3. Heave = 0.8·(2/3)·1 + 0.8·(1/3)·2 + 0.2·(2/3)·3 + 0.2·(1/3)·4 = 0.533333 + 0.533333 + 0.4 + 0.266667 = 1.733333 m/m. The phasor is cos = 0.8, sin = 0.2, so φ = atan2(0.2, 0.8) = 14.036243°.</p><p>[H3] The router picks the largest heave of the queries: 2.5 m/m at T = 8.377580 s and 45°.</p><p>[H4] On the wrap table, 350° lies between 315° (heave 8) and 360° = 0° (heave 1): 8 + (1 − 8)·35/45 = 2.555556 m/m.</p><p>[H5] Bound 0.3 rad/s: 0.2 &lt; 0.3 is <code>low_freq_artifact</code>; 0.3 and 0.5 are <code>screening_range</code>; the row at 0.5 keeps <code>irregular_frequency</code>.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5 to a relative 1e-12 (1e-9 for the phases, which pass through atan2). A negative control regenerates a consistent report with a wrong Q1 heave and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Fix F1 has its own tests [T], which fail on the reviewed revision; the package tests [P] still pass.</p><table><thead><tr><th>Case</th><th>Message</th></tr></thead><tbody><tr><td>Boolean heading</td><td><code>rao_tabulation query_points[0].heading_deg must be a number, not a boolean</code></td></tr><tr><td>Boolean frequency</td><td><code>rao_tabulation query_points[0].frequency_rad_s must be a number, not a boolean</code></td></tr><tr><td>Boolean heading axis</td><td><code>rao_tabulation headings_deg must be numbers, not booleans</code></td></tr><tr><td>Period and frequency disagree</td><td><code>rao_tabulation query_points[0] period_s and frequency_rad_s disagree</code></td></tr><tr><td>Frequency above the table</td><td><code>rao_tabulation query frequency is outside the RAO database range</code></td></tr><tr><td>Heading 350 on a 0 to 315 deg table</td><td><code>rao_tabulation query heading is outside the RAO database range</code></td></tr></tbody></table><p class="caption">Table 6.1. Inputs the workflow refuses, with the message raised.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Q1 heave amplitude, ω = 0.75 rad/s, 45°</td><td>2.500000</td><td>m/m</td><td>[W, H1]</td></tr><tr><td>Q1 heave phase</td><td>45.000000</td><td>deg</td><td>[I, H1]</td></tr><tr><td>Q1 period</td><td>8.377580</td><td>s</td><td>[W, H1]</td></tr><tr><td>Q2 heave amplitude, T = 2π/0.6 s, 30°</td><td>1.733333</td><td>m/m</td><td>[W, H2]</td></tr><tr><td>Q2 heave phase</td><td>14.036243</td><td>deg</td><td>[I, H2]</td></tr><tr><td>Router peak heave amplitude</td><td>2.500000</td><td>m/m</td><td>[W, H3]</td></tr><tr><td>Router peak heave period</td><td>8.377580</td><td>s</td><td>[W, H3]</td></tr><tr><td>Interpolator heave at 350° on a 0 to 315° table</td><td>2.555556</td><td>m/m</td><td>[I, H4]</td></tr><tr><td>Screen status at ω = 0.2 rad/s</td><td>low_freq_artifact</td><td>—</td><td>[R, H5]</td></tr><tr><td>Screen status at ω = 0.3 rad/s</td><td>screening_range</td><td>—</td><td>[R, H5]</td></tr><tr><td>Screen status at ω = 0.5 rad/s</td><td>screening_range</td><td>—</td><td>[R, H5]</td></tr><tr><td>Screen status without a policy</td><td>NOT_EVALUATED</td><td>—</td><td>[R, H5]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (corrected). <code>float()</code> accepted booleans, so a query <code>heading_deg: True</code> returned the RAO at 1° and <code>frequency_rad_s: True</code> at 1 rad/s, and a heading axis <code>[False, True]</code> became 0° and 1°, all without an error. A NaN period or frequency was refused only later, by the interpolator, with a message that did not name the query. Query values and axis values now refuse booleans, and query values refuse non-finite numbers, with a <code>ValueError</code> that names the field. Tests [T] fail on the reviewed revision.</p><p>F2 (open). <code>_check_query_bounds</code> refuses any heading outside the tabulated minimum and maximum, although the interpolator wraps headings modulo 360° when the closing gap is no wider than the table spacing. On a 0 to 315° table a query at 350° is refused, while the interpolator gives 2.555556 m/m [H4]; a query at −10° is refused likewise. Whether the workflow should accept wrapped headings is a scope decision; it is not changed here.</p><p>F3 (open). The router writes <code>&lt;stem&gt;_rao.csv</code> in write mode and replaces an existing file without notice, whereas the reliability command line refuses to replace its output. A rerun replaces earlier results silently.</p><p>F4 (open). The summary key <code>rao_csv</code> is the absolute path of the CSV when the output lies outside the repository, so a configuration result can carry a local path. The report therefore leaves it out of results.json.</p><p>NOT_EVALUATED: the RAO values of any real vessel, the diffraction solver that would produce them, the physical validity of rows above the screening bound, the choice of a screening bound for a given dataset, nearest-neighbour interpolation and physical validation.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 should be settled together with the operability consumers: if wrapped headings are accepted, the bounds check should defer to the interpolator's own wrap rule. F3 should follow the reliability command line and refuse to replace an existing CSV unless asked. A published diffraction RAO table for a benchmark hull would be the next validation case.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[W] <a href="../../../../src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py">src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py</a>: router, period conversion, bounds check, CSV.</li><li>[R] <a href="../../../../src/digitalmodel/hydrodynamics/rao_tabulation/reliability.py">src/digitalmodel/hydrodynamics/rao_tabulation/reliability.py</a>: low-frequency screen; issue 1548 (2026), Recommendation section, https://github.com/vamseeachanta/digitalmodel/issues/1548.</li><li>[I] <a href="../../../../src/digitalmodel/hydrodynamics/interpolator.py">src/digitalmodel/hydrodynamics/interpolator.py</a>: bilinear amplitude, phasor phase, heading wrap.</li><li>[P] <a href="../../../../tests/hydrodynamics/test_rao_tabulation_workflow.py">tests/hydrodynamics/test_rao_tabulation_workflow.py</a> and <a href="../../../../tests/hydrodynamics/rao_tabulation/test_reliability.py">tests/hydrodynamics/rao_tabulation/test_reliability.py</a>: package tests.</li><li>[T] <a href="../../../../tests/hydrodynamics/rao_tabulation/test_query_validation_8003.py">tests/hydrodynamics/rao_tabulation/test_query_validation_8003.py</a>: tests of fix F1.</li><li>[Q] <a href="../../../../tests/reporting/test_rao_tabulation_module_report.py">tests/reporting/test_rao_tabulation_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H5]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/hydrodynamics/rao_tabulation/__init__.py">src/digitalmodel/hydrodynamics/rao_tabulation/__init__.py</a>; SHA-256: <code>84173a261ca763c837aa1b469fbffc2841abf2c502ef3c87832c620835317823</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/rao_tabulation/reliability.py">src/digitalmodel/hydrodynamics/rao_tabulation/reliability.py</a>; SHA-256: <code>30c2c859a7a1e4cd62ae005eabffb44f15d86e8df8989b1cbdd2da1f12c9a5a2</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py">src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py</a>; SHA-256: <code>eb98daab5b5ee001332ff91f1d48483127c07e9be70f8e7a98ee9e8b6e592f50</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/interpolator.py">src/digitalmodel/hydrodynamics/interpolator.py</a>; SHA-256: <code>0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa</code></li><li><a href="../../../../tests/hydrodynamics/test_rao_tabulation_workflow.py">tests/hydrodynamics/test_rao_tabulation_workflow.py</a>; SHA-256: <code>769cad4f224703b47c6ec34b27c1234741e54bdfb60027950e6cd4e0ea9a6b60</code></li><li><a href="../../../../tests/hydrodynamics/rao_tabulation/test_reliability.py">tests/hydrodynamics/rao_tabulation/test_reliability.py</a>; SHA-256: <code>9fed7fef271d8f546e53161ec58a2382be9b1ce489b2508b04b6d3923d568fb0</code></li><li><a href="../../../../tests/hydrodynamics/rao_tabulation/test_query_validation_8003.py">tests/hydrodynamics/rao_tabulation/test_query_validation_8003.py</a>; SHA-256: <code>3761a09081beb8210d1a5521ef1d24b4163e2ac62788603167f522311d1a5f44</code></li><li><a href="../../../../tests/reporting/test_rao_tabulation_module_report.py">tests/reporting/test_rao_tabulation_module_report.py</a>; SHA-256: <code>e4b20331e6e51fb15d7d01f8d18b9b08221658406aea109e812aa22c2e517910</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;inputs&quot;: {
+    &quot;database&quot;: {
+      &quot;amplitudes&quot;: [
+        [
+          [
+            0,
+            0,
+            1.0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            2.0,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            0,
+            3.0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            4.0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      &quot;frequencies_rad_s&quot;: [
+        0.5,
+        1.0
+      ],
+      &quot;headings_deg&quot;: [
+        0.0,
+        90.0
+      ],
+      &quot;phases_deg&quot;: [
+        [
+          [
+            0,
+            0,
+            0.0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0.0,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            0,
+            90.0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            90.0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      &quot;vessel_name&quot;: &quot;Synthetic&quot;
+    },
+    &quot;queries&quot;: [
+      {
+        &quot;frequency_rad_s&quot;: 0.75,
+        &quot;heading_deg&quot;: 45.0
+      },
+      {
+        &quot;heading_deg&quot;: 30.0,
+        &quot;period_s&quot;: 10.47197551197
+      }
+    ],
+    &quot;screen&quot;: {
+      &quot;basis&quot;: &quot;synthetic dataset policy (report #8003)&quot;,
+      &quot;frequencies_rad_s&quot;: [
+        0.2,
+        0.3,
+        0.5
+      ],
+      &quot;minimum_frequency_rad_s&quot;: 0.3
+    },
+    &quot;wrap_headings_deg&quot;: [
+      0.0,
+      45.0,
+      90.0,
+      135.0,
+      180.0,
+      225.0,
+      270.0,
+      315.0
+    ],
+    &quot;wrap_query_deg&quot;: 350.0
+  },
+  &quot;refusals&quot;: {
+    &quot;boolean frequency&quot;: &quot;rao_tabulation query_points[0].frequency_rad_s must be a number, not a boolean&quot;,
+    &quot;boolean heading&quot;: &quot;rao_tabulation query_points[0].heading_deg must be a number, not a boolean&quot;,
+    &quot;boolean heading axis&quot;: &quot;rao_tabulation headings_deg must be numbers, not booleans&quot;,
+    &quot;frequency above the table&quot;: &quot;rao_tabulation query frequency is outside the RAO database range&quot;,
+    &quot;heading 350 on a 0 to 315 deg table&quot;: &quot;rao_tabulation query heading is outside the RAO database range&quot;,
+    &quot;period and frequency disagree&quot;: &quot;rao_tabulation query_points[0] period_s and frequency_rad_s disagree&quot;
+  },
+  &quot;screen&quot;: [
+    {
+      &quot;frequency_rad_s&quot;: 0.2,
+      &quot;reliability&quot;: &quot;low_freq_artifact&quot;,
+      &quot;status&quot;: &quot;low_freq_artifact&quot;
+    },
+    {
+      &quot;frequency_rad_s&quot;: 0.3,
+      &quot;reliability&quot;: &quot;&quot;,
+      &quot;status&quot;: &quot;screening_range&quot;
+    },
+    {
+      &quot;frequency_rad_s&quot;: 0.5,
+      &quot;reliability&quot;: &quot;irregular_frequency&quot;,
+      &quot;status&quot;: &quot;screening_range&quot;
+    }
+  ],
+  &quot;screen_without_policy&quot;: &quot;NOT_EVALUATED&quot;,
+  &quot;summary&quot;: {
+    &quot;frequency_convention&quot;: &quot;omega_rad_s = 2*pi/period_s&quot;,
+    &quot;interpolation_method&quot;: &quot;linear&quot;,
+    &quot;n_query_points&quot;: 2,
+    &quot;peak_heave_amplitude&quot;: 2.5,
+    &quot;peak_heave_heading_deg&quot;: 45.0,
+    &quot;peak_heave_period_s&quot;: 8.377580409573
+  },
+  &quot;table&quot;: [
+    {
+      &quot;heading_deg&quot;: 45.0,
+      &quot;heave&quot;: 2.5,
+      &quot;heave_phase_deg&quot;: 45.0,
+      &quot;period_s&quot;: 8.377580409573
+    },
+    {
+      &quot;heading_deg&quot;: 30.0,
+      &quot;heave&quot;: 1.733333333333,
+      &quot;heave_phase_deg&quot;: 14.03624346793,
+      &quot;period_s&quot;: 10.47197551197
+    }
+  ],
+  &quot;wrap_heave_350&quot;: 2.555555555556
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #8003: API inventory, a synthetic two-by-two RAO table interpolated by hand (amplitude bilinear, phase through its unit phasor), the router peak, the low-frequency screen, fix F1 (booleans refused as periods, frequencies, headings and axis values) and open findings F2 to F4.&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "inputs": {
+    "database": {
+      "amplitudes": [
+        [
+          [
+            0,
+            0,
+            1.0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            2.0,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            0,
+            3.0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            4.0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "frequencies_rad_s": [
+        0.5,
+        1.0
+      ],
+      "headings_deg": [
+        0.0,
+        90.0
+      ],
+      "phases_deg": [
+        [
+          [
+            0,
+            0,
+            0.0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0.0,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            0,
+            90.0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            90.0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "vessel_name": "Synthetic"
+    },
+    "queries": [
+      {
+        "frequency_rad_s": 0.75,
+        "heading_deg": 45.0
+      },
+      {
+        "heading_deg": 30.0,
+        "period_s": 10.47197551197
+      }
+    ],
+    "screen": {
+      "basis": "synthetic dataset policy (report #8003)",
+      "frequencies_rad_s": [
+        0.2,
+        0.3,
+        0.5
+      ],
+      "minimum_frequency_rad_s": 0.3
+    },
+    "wrap_headings_deg": [
+      0.0,
+      45.0,
+      90.0,
+      135.0,
+      180.0,
+      225.0,
+      270.0,
+      315.0
+    ],
+    "wrap_query_deg": 350.0
+  },
+  "refusals": {
+    "boolean frequency": "rao_tabulation query_points[0].frequency_rad_s must be a number, not a boolean",
+    "boolean heading": "rao_tabulation query_points[0].heading_deg must be a number, not a boolean",
+    "boolean heading axis": "rao_tabulation headings_deg must be numbers, not booleans",
+    "frequency above the table": "rao_tabulation query frequency is outside the RAO database range",
+    "heading 350 on a 0 to 315 deg table": "rao_tabulation query heading is outside the RAO database range",
+    "period and frequency disagree": "rao_tabulation query_points[0] period_s and frequency_rad_s disagree"
+  },
+  "screen": [
+    {
+      "frequency_rad_s": 0.2,
+      "reliability": "low_freq_artifact",
+      "status": "low_freq_artifact"
+    },
+    {
+      "frequency_rad_s": 0.3,
+      "reliability": "",
+      "status": "screening_range"
+    },
+    {
+      "frequency_rad_s": 0.5,
+      "reliability": "irregular_frequency",
+      "status": "screening_range"
+    }
+  ],
+  "screen_without_policy": "NOT_EVALUATED",
+  "summary": {
+    "frequency_convention": "omega_rad_s = 2*pi/period_s",
+    "interpolation_method": "linear",
+    "n_query_points": 2,
+    "peak_heave_amplitude": 2.5,
+    "peak_heave_heading_deg": 45.0,
+    "peak_heave_period_s": 8.377580409573
+  },
+  "table": [
+    {
+      "heading_deg": 45.0,
+      "heave": 2.5,
+      "heave_phase_deg": 45.0,
+      "period_s": 8.377580409573
+    },
+    {
+      "heading_deg": 30.0,
+      "heave": 1.733333333333,
+      "heave_phase_deg": 14.03624346793,
+      "period_s": 10.47197551197
+    }
+  ],
+  "wrap_heave_350": 2.555555555556
+}
+</script>
+</main></body></html>
