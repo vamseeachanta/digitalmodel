@@ -4,6 +4,7 @@ Layer h=25 m and vs=200 m/s, so h/vs=1/8 s and k*h=pi*f/4 when undamped.
 Soil impedance 2000*200=4e5; rock 2500*320=8e5, so alpha=0.5.
 """
 
+import datetime
 import math
 
 import numpy as np
@@ -257,6 +258,10 @@ def test_record_steady_harmonic_is_scaled_by_the_transfer_modulus():
     surface = propagate_outcrop_record(np.sin(2 * np.pi * 2.0 * t), 0.005, **COLUMN)
     gain = abs(layered_column_transfer([2.0], **COLUMN)[0])
     assert np.max(np.abs(surface[1500:2500])) == pytest.approx(gain, rel=2e-3)
+    # 1.7285 = 1/(alpha + pi*xi/2) = 1/(0.5 + 0.0785398) is the small-damping
+    # peak estimate, not the exact value: the closed form
+    # 1/(cos k*h + i*alpha*sin k*h) with v* = 200*sqrt(1 + 0.1i) gives
+    # 1.722381, 0.35 % lower. The binding check is the line above.
     assert gain == pytest.approx(1.7285, rel=1e-2)
 
 
@@ -320,6 +325,164 @@ def test_record_padding_on_the_limit_is_accepted_and_one_step_over_refused(monke
     assert on.shape == (2,)
     with pytest.raises(ValueError, match="padding"):
         propagate_outcrop_record([1.0, 0.0], step, **{**UNIFORM, "thickness_m": [44 * step * 250 / 20]})
+
+
+def test_record_length_term_of_the_padding_is_pinned(monkeypatch):
+    """h = 2.5 m: travel padding 20*0.01/0.01 = 20 samples, record term 200.
+
+    pad = max(200, 20) = 200, so 200 + 200 = 400 is on a limit of 400 and
+    over a limit of 399; without the record term 200 + 20 = 220 passes both.
+    """
+    from digitalmodel.seismic import site_response
+
+    short = {**UNIFORM, "thickness_m": [2.5]}
+    monkeypatch.setattr(site_response, "_MAX_FFT_SIZE", 400)
+    assert propagate_outcrop_record(pulse(), 0.01, **short).shape == (200,)
+    monkeypatch.setattr(site_response, "_MAX_FFT_SIZE", 399)
+    with pytest.raises(ValueError, match="padding"):
+        propagate_outcrop_record(pulse(), 0.01, **short)
+
+
+def test_record_travel_time_uses_the_layer_speeds_not_the_rock(monkeypatch):
+    """Two layers, the lower one slower: h = [2.5, 25] m on vs = [250, 125] m/s.
+
+    Travel time 2.5/250 + 25/125 = 0.01 + 0.2 = 0.21 s; pad 20*0.21/0.01 =
+    420, so 2 + 420 = 422 is on a limit of 422 and over 421. The rock-shifted
+    speeds give 2.5/125 + 25/250 = 0.12 s, pad 240, which passes both.
+    """
+    from digitalmodel.seismic import site_response
+
+    slow = dict(thickness_m=[2.5, 25.0], shear_wave_speed_m_s=[250.0, 125.0, 250.0],
+                damping_ratio=[0.0] * 3, density_kg_m3=[2000.0] * 3)
+    monkeypatch.setattr(site_response, "_MAX_FFT_SIZE", 422)
+    assert propagate_outcrop_record([1.0, 0.0], 0.01, **slow).shape == (2,)
+    monkeypatch.setattr(site_response, "_MAX_FFT_SIZE", 421)
+    with pytest.raises(ValueError, match="padding"):
+        propagate_outcrop_record([1.0, 0.0], 0.01, **slow)
+
+
+# Overflowing padding: 20*h/(vs*dt) is inf for a subnormal step or for
+# h/vs = 1e308/1e-10; that is over the limit, a ValueError, not OverflowError.
+INF_PAD = [(5e-324, {}), (1e-310, {}),
+           (0.01, {"thickness_m": [1e308], "shear_wave_speed_m_s": [1e-10, 1e-10]})]
+
+
+@pytest.mark.parametrize("step, override", INF_PAD)
+def test_record_infinite_padding_is_refused_as_over_the_limit(step, override):
+    with pytest.raises(ValueError, match="padding"):
+        propagate_outcrop_record([1.0, 0.0], step, **{**UNIFORM, **override})
+
+
+@pytest.mark.parametrize("step, override", INF_PAD)
+def test_strain_infinite_padding_is_refused_as_over_the_limit(step, override):
+    with pytest.raises(ValueError, match="padding"):
+        layer_strain_stress([1.0, 0.0], step, **{**UNIFORM, **override})
+
+
+# Large finite records. The column is linear, so 1e307 samples have a finite
+# surface motion: a pure 10-step delay of a constant 1e307 is 0 for the first
+# 10 samples and 1e307 after.
+def test_record_of_large_magnitude_gives_the_finite_linear_output():
+    surface = propagate_outcrop_record([1e307] * 200, 0.01, **UNIFORM)
+    assert np.isfinite(surface).all()
+    np.testing.assert_allclose(surface[:10], 0.0, atol=1e307 * 1e-12)
+    np.testing.assert_allclose(surface[10:], 1e307, rtol=1e-12)
+    # 4 samples, 10-step delay: everything leaves the window.
+    short = propagate_outcrop_record([1e308] * 4, 0.01, **UNIFORM)
+    np.testing.assert_allclose(short, 0.0, atol=1e308 * 1e-12)
+
+
+def test_record_scaled_by_a_power_of_two_scales_bit_for_bit():
+    record = pulse()
+    big = np.ldexp(record, 1023)  # max 2**1023 = 8.99e307
+    np.testing.assert_array_equal(propagate_outcrop_record(big, 0.01, **COLUMN),
+                                  np.ldexp(propagate_outcrop_record(record, 0.01, **COLUMN), 1023))
+
+
+def test_record_surface_motion_beyond_the_float_range_is_refused():
+    """2 Hz resonance, gain 1.722: amplitude 1.7e308 gives 2.9e308, over 1.797e308."""
+    t = np.arange(4000) * 0.005
+    with pytest.raises(ValueError, match="surface motion exceeds floating-point range"):
+        propagate_outcrop_record(1.7e308 * np.sin(2 * np.pi * 2.0 * t), 0.005, **COLUMN)
+
+
+# Strain of a large record: alternating +-2**1022 m/s2 at dt = 1 s on the
+# uniform column (h = 500 m, 2 steps) with density 1e-6 kg/m3, so that the
+# stress rho*c**2*gamma stays inside the float range.
+LIGHT = {**UNIFORM, "thickness_m": [500.0], "density_kg_m3": [1e-6, 1e-6]}
+ALTERNATING = np.array([0.0, 0.0] + [1.0, -1.0] * 15 + [0.0] * 32)
+
+
+def test_strain_record_of_large_magnitude_scales_bit_for_bit():
+    strain, stress = layer_strain_stress(ALTERNATING, 1.0, **LIGHT)
+    big_strain, big_stress = layer_strain_stress(np.ldexp(ALTERNATING, 1022), 1.0, **LIGHT)
+    assert np.max(np.abs(strain)) > 0.0
+    np.testing.assert_array_equal(big_strain, np.ldexp(strain, 1022))
+    np.testing.assert_array_equal(big_stress, np.ldexp(stress, 1022))
+
+
+def test_strain_beyond_the_float_range_names_the_magnitude_not_the_phase():
+    """1e307 m/s2 for 2 s at density 2000: stress about 2.5e5*1e307, over the range."""
+    with pytest.raises(ValueError, match="strain or stress exceeds floating-point range"):
+        layer_strain_stress([1e307] * 200, 0.01, **UNIFORM)
+
+
+# Unusual inputs, every argument of the record functions: booleans, NumPy
+# booleans, NaN, None, time values, complex values, malformed text, a masked
+# entry and a fully missing (all-NaN) column are refused.
+UNUSUAL = [True, np.bool_(True), float("nan"), None, datetime.timedelta(seconds=1),
+           np.timedelta64(1, "s"), datetime.datetime(2020, 1, 1), np.datetime64("2020-01-01"),
+           datetime.date(2020, 1, 1), datetime.time(1), 1 + 0j, "25 m"]
+
+
+def _with_unusual(name, value):
+    args = [pulse(), 0.01]
+    kwargs = dict(UNIFORM)
+    if name == "record":
+        args[0] = [value] + list(pulse()[1:])
+    elif name == "time_step_s":
+        args[1] = value
+    else:
+        kwargs[name] = [value] + UNIFORM[name][1:]
+    return args, kwargs
+
+
+ARGUMENTS = ["record", "time_step_s", *UNIFORM]
+
+
+@pytest.mark.parametrize("function", [propagate_outcrop_record, layer_strain_stress])
+@pytest.mark.parametrize("name", ARGUMENTS)
+@pytest.mark.parametrize("value", UNUSUAL, ids=repr)
+def test_record_functions_refuse_unusual_values(function, name, value):
+    args, kwargs = _with_unusual(name, value)
+    with pytest.raises((ValueError, TypeError)):
+        function(*args, **kwargs)
+
+
+@pytest.mark.parametrize("function", [propagate_outcrop_record, layer_strain_stress])
+@pytest.mark.parametrize("name", ["record", *UNIFORM])
+def test_record_functions_refuse_a_masked_entry_and_a_missing_column(function, name):
+    pandas = pytest.importorskip("pandas")
+    size = 200 if name == "record" else len(UNIFORM[name])
+    base = pulse() if name == "record" else UNIFORM[name]
+    for value in (np.ma.masked_array(base, mask=[True] + [False] * (size - 1)),
+                  pandas.Series([np.nan] * size)):
+        args, kwargs = [pulse(), 0.01], dict(UNIFORM)
+        if name == "record":
+            args[0] = value
+        else:
+            kwargs[name] = value
+        with pytest.raises(ValueError):
+            function(*args, **kwargs)
+
+
+def test_record_functions_accept_numpy_integer_columns():
+    column = dict(thickness_m=np.array([500], dtype=np.int16), shear_wave_speed_m_s=np.array([250, 250], dtype=np.uint16),
+                  damping_ratio=np.array([0, 0], dtype=np.int8), density_kg_m3=np.array([2000, 2000], dtype=np.int64))
+    record = np.array([0, 0, 1, 0, 0] + [0] * 20, dtype=np.int64)
+    np.testing.assert_allclose(propagate_outcrop_record(record, np.uint8(1), **column)[4], 1.0, atol=1e-12)
+    strain, _ = layer_strain_stress(record, np.int16(1), **column)
+    assert np.isfinite(strain).all()
 
 
 # Mid-depth strain and stress. Uniform rock (vs = c = 250 m/s, no damping):
@@ -488,6 +651,15 @@ BAD_EQL = [
 def test_equivalent_linear_bad_inputs_are_refused(override):
     with pytest.raises((ValueError, TypeError)):
         equivalent_linear_column(pulse(), 0.01, **{**UNIFORM, **FLAT, **override})
+
+
+def test_equivalent_linear_record_of_large_magnitude_is_not_refused():
+    """The strain of +-2**1022 m/s2 is far past the curve: G/Gmax holds 0.25."""
+    out = equivalent_linear_column(np.ldexp(ALTERNATING, 1022), 1.0, **{**LIGHT, "shear_wave_speed_m_s": [500.0, 250.0]},
+                                   **FLAT)
+    assert out["converged"] is True
+    assert np.isfinite(out["strain"]).all() and np.isfinite(out["stress_pa"]).all()
+    assert out["shear_wave_speed_m_s"].tolist() == [250.0, 250.0]
 
 
 @pytest.mark.parametrize("record", BAD_RECORDS)
