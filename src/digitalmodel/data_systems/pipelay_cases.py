@@ -8,7 +8,8 @@ converted from the OrcaFlex SI unit system (m, te, kN) to m, kg and N. See the
 catalogue's ``sources.yml``.
 
 ``load_pipelay_installation`` validates the files and joins each row to its
-citation. ``base_case_spec`` writes one row as a solver-neutral case spec with
+citation. Each row's ``support_types`` holds the source support geometry (U, V
+or flat); the loader checks that a support path names only those types. ``base_case_spec`` writes one row as a solver-neutral case spec with
 the eight sections of ``digitalmodel.parametrics.case_spec.CASE_SPEC_SCHEMA``.
 ``line_type`` gives the pipe with closed-form steel section properties:
 
