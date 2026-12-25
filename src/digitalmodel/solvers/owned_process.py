@@ -1,7 +1,9 @@
 """Run a native solver as an owned POSIX process group (slice 4 of #2096).
 
-``subprocess.run(..., timeout=)`` kills only the direct child on expiry, and then
-waits for its output pipe, which a surviving grandchild can hold open. ``run_owned``
+``subprocess.run(..., timeout=)`` kills only the direct child on expiry, so a
+grandchild survives and keeps running. On POSIX ``run`` then only waits for the
+child (CPython 3.7.5 and later, bpo-37424); only on Windows does its follow-up
+``communicate()`` wait on a pipe that the grandchild holds open. ``run_owned``
 starts the child in a new session and, on timeout or any other interruption,
 sends SIGKILL to the whole process group before the leader is reaped, so the group
 id cannot have been reused. A descendant that leaves the group (``setsid``) is not
@@ -45,15 +47,16 @@ def run_owned(argv, timeout, *, cwd=None, env=None) -> subprocess.CompletedProce
 
     ``argv``: non-empty sequence of ``str`` or path-like items, no NUL characters.
     ``timeout``: seconds, a finite real scalar greater than zero (``positive``).
-    ``env``: a mapping or None. Returns the CompletedProcess for any exit code;
+    ``env``: a mapping or None. Inputs are refused (TypeError or ValueError) on
+    every platform; valid inputs off POSIX raise NotImplementedError. Returns the CompletedProcess for any exit code;
     raises ``subprocess.TimeoutExpired`` (with the captured output) on timeout.
     """
-    if os.name != "posix":
-        raise NotImplementedError("run_owned needs POSIX process groups")
     args = _argv(argv)
     seconds = positive("timeout", timeout)
     if env is not None and not isinstance(env, Mapping):
         raise TypeError(f"env must be a mapping or None, got {env!r}")
+    if os.name != "posix":  # inputs are checked first, on every platform
+        raise NotImplementedError("run_owned needs POSIX process groups")
     proc = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, start_new_session=True)

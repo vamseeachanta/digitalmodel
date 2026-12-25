@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from digitalmodel.solvers import owned_process
 from digitalmodel.solvers.owned_process import run_owned
 
 posix = pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
@@ -41,8 +42,10 @@ def test_timeout_kills_child_and_grandchild():
     start = time.monotonic()
     with pytest.raises(subprocess.TimeoutExpired) as caught:
         run_owned([sys.executable, "-c", PARENT], 0.1 + 0.1 + 0.1 + 0.7)
-    assert time.monotonic() - start < 10, "the grandchild held the pipe open"
-    grandchild = int(caught.value.output.split()[0])
+    assert time.monotonic() - start < 10, "run_owned waited on the pipe the grandchild holds"
+    printed = caught.value.output.split()
+    assert printed, "the child printed no grandchild pid within the timeout"
+    grandchild = int(printed[0])
     assert _gone(grandchild), "grandchild survived the timeout"
 
 
@@ -63,16 +66,35 @@ def test_non_zero_exit_is_returned_not_raised():
 
 @pytest.mark.parametrize("timeout", [0, -1, float("nan"), float("inf"), None, True, np.bool_(True),
                                      1 + 0j, "5", datetime.timedelta(seconds=5)])
-def test_bad_timeout_refused(timeout):
+@pytest.mark.parametrize("os_name", ["posix", "nt"])
+def test_bad_timeout_refused(timeout, os_name, monkeypatch):
+    monkeypatch.setattr(owned_process.os, "name", os_name)
     with pytest.raises((TypeError, ValueError)):
         run_owned([sys.executable, "-c", "pass"], timeout)
 
 
 @pytest.mark.parametrize("argv", ["ccx -i vessel", [], ["ccx", 1], ["ccx", True], ["ccx", None],
                                   [""], ["ccx", "a\0b"], [b"ccx"], ("ccx", float("nan"))])
-def test_bad_argv_refused(argv):
+@pytest.mark.parametrize("os_name", ["posix", "nt"])
+def test_bad_argv_refused(argv, os_name, monkeypatch):
+    monkeypatch.setattr(owned_process.os, "name", os_name)
     with pytest.raises((TypeError, ValueError)):
         run_owned(argv, 5)
+
+
+@pytest.mark.parametrize("env", [["OWNED=yes"], "OWNED=yes"])
+@pytest.mark.parametrize("os_name", ["posix", "nt"])
+def test_bad_env_refused(env, os_name, monkeypatch):
+    monkeypatch.setattr(owned_process.os, "name", os_name)
+    with pytest.raises(TypeError):
+        run_owned([sys.executable, "-c", "pass"], 5, env=env)
+
+
+def test_valid_inputs_off_posix_are_refused_before_launch(monkeypatch):
+    monkeypatch.setattr(owned_process.os, "name", "nt")
+    monkeypatch.setattr(owned_process.subprocess, "Popen", lambda *a, **k: pytest.fail("launched"))
+    with pytest.raises(NotImplementedError):
+        run_owned([sys.executable, "-c", "pass"], 5)
 
 
 @posix
