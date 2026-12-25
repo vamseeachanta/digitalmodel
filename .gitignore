@@ -514,6 +514,15 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+
+# weather_window module report (#7123)
+!/docs/reports/modules/weather_window/
+/docs/reports/modules/weather_window/*
+!/docs/reports/modules/weather_window/README.md
+!/docs/reports/modules/weather_window/index.html
+!/docs/reports/modules/weather_window/changes.json
+!/docs/reports/modules/weather_window/results.json
+!/docs/reports/modules/weather_window/manifest.json
 # Flexible-pipe module report: builder, README and runtime-qualified goldens (#3343).
 !/docs/reports/modules/flexible_pipes/
 /docs/reports/modules/flexible_pipes/*
@@ -927,6 +936,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py

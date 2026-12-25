@@ -1,0 +1,22 @@
+{
+  "artifacts": {
+    "README.md": "edc8d0378f284714865d2e29f51a3975f8bd6d99b3688c2b1c63545c63916a31",
+    "changes.json": "a6f51dedf32352bc53a508dca5eaeca5746a282896aef857533af30ce4dae85d",
+    "index.html": "bc074aee68e62d1cede72ef14533f459546980bbc3f0d6f96e6a2b8d3009dacc",
+    "results.json": "0caa12dbadd2f61a43ae5f3d9ed0821e209d38299e8c363a80a2327e1a3563db"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_weather_window_module_report.py": "309c046aa750f2158f17a2f8a8d92d476fdce61ef82b379a2e8b2cb2e76afb09",
+    "src/digitalmodel/weather_window/__init__.py": "6df9ebdb62e78f4e029d3e26eef311a00935441c5656bfe4740fe62f53693a5e",
+    "src/digitalmodel/weather_window/docs/agent-pack.md": "ff645f70ff98d219788453eb09a33eba2890c68e68101165f609936ecf83d7c6",
+    "src/digitalmodel/weather_window/forecast.py": "327a8adbfc3df9ef015e0ce3f8c9bfd6df34d1cf71bbd0ce8b96b17de6994b25",
+    "src/digitalmodel/weather_window/om_workability.py": "3fa80612736d4c10fc25acf13a003d18327c57f1ca76d0a02e6dff6cd79307ef",
+    "src/digitalmodel/weather_window/workflow.py": "58bf3281229cb09ed8b7101e0e6371aa6aab16f0a242c19edbe00ff11cda6876",
+    "tests/reporting/test_weather_window_module_report.py": "d2e3d06ead488b3b9f19720ea02e4e7c7f617b4521d5ed8b05d4d847228e014e",
+    "tests/weather_window/test_boolean_inputs.py": "c1081451560ecb32d4232d0dc9f390d9e91563015a4f7254043ae457e441ac19"
+  }
+}

@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, hand-calculated persistence and O&M access worked examples, and sweeps of Hs limit and required duration. A boolean required_workability_pct (True read as a 1 % target) and a text or list target now raise TypeError; True had been accepted and could pass the screen.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

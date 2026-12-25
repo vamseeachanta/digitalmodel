@@ -54,3 +54,16 @@ def test_numpy_scalars_match_floats():
     got = assess_weather_window(HS, np.int32(1), np.float32(6.0), np.int64(3))
     assert got["workability_pct"] == pytest.approx(expected["workability_pct"])
     assert got["calm_hours_pct"] == pytest.approx(expected["calm_hours_pct"])
+
+
+@pytest.mark.parametrize("bad", [True, False, np.bool_(True), "50", [50.0]])
+def test_workability_target_refuses_booleans_and_non_reals(bad):
+    # True was read as a 1 % target and passed the screen (#7123, F1).
+    with pytest.raises(TypeError, match="required_workability_pct"):
+        assess_weather_window(HS, **ARGS, required_workability_pct=bad)
+
+
+@pytest.mark.parametrize("value", [0, 50, np.float64(50.0), 100.0])
+def test_workability_target_accepts_real_percentages(value):
+    result = assess_weather_window(HS, **ARGS, required_workability_pct=value)
+    assert result["required_workability_pct"] == value

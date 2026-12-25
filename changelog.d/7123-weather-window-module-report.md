@@ -1,0 +1,1 @@
+- weather_window (#7123): module report with hand-counted worked example, builder and rebuild test; `assess_weather_window` now refuses a boolean or non-real `required_workability_pct` (True had been read as a 1 % target).
