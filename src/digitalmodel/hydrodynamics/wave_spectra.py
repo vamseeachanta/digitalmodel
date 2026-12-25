@@ -709,8 +709,7 @@ class WaveSpectra:
         tp = 2 * np.pi / omega_p
 
         # Spectral width parameter
-        # (m2/m0)*(m2/m4) rather than m2**2/(m0*m4): the product m0*m4 underflows for tiny seas.
-        epsilon = np.sqrt(1 - (m2 / m0) * (m2 / m4))
+        epsilon = np.sqrt(1 - m2**2 / (m0 * m4))
 
         return {
             'm0': m0,

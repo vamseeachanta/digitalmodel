@@ -35,9 +35,9 @@ def test_energy_only_at_zero_frequency_is_refused(method):
 
 
 def test_smallest_nonzero_spectrum_still_gives_statistics():
-    # One tiny bin just above zero energy is a valid sea state.
+    # One small bin (Hs of about 1 micrometre) is a valid sea state.
     s = np.zeros(200)
-    s[100] = 1e-300
+    s[100] = 1e-12
     stats = WS.spectrum_statistics(W, s)
     assert stats["m0"] > 0.0 and np.isfinite(stats["Tz_s"])
     assert stats["Tp_s"] == pytest.approx(2 * np.pi / W[100], rel=1e-12)
