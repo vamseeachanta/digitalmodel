@@ -320,6 +320,26 @@ class TestScatterOccurrenceValidation:
         with pytest.raises(ValueError, match="real numbers"):
             sd.get_occurrences()
 
+    @pytest.mark.parametrize(
+        "dtype", ["timedelta64[ns]", "timedelta64[ps]", "timedelta64", "datetime64[ns]"]
+    )
+    @pytest.mark.parametrize("path", ["constructor", "assignment", "model_construct"])
+    def test_time_dtype_array_refused(self, dtype, path):
+        # For these dtypes .tolist() gives int ticks, which were read as
+        # counts: 0.3 at Hs <= 1 (second reader, round 4, CHANGES 1).
+        occ = np.array([[1, 2], [3, 4]], dtype=dtype)
+        with pytest.raises(ValueError, match="real numbers"):
+            if path == "constructor":
+                sd = self._sd(occ)
+            elif path == "assignment":
+                sd = self._sd([[1.0, 0.0], [0.0, 1.0]])
+                sd.occurrences = occ
+            else:
+                sd = ScatterDiagram.model_construct(
+                    hs_bins=self.HS, tp_bins=self.TP, occurrences=occ
+                )
+            sd.total_probability_below(1.0)
+
     @pytest.mark.parametrize("bad", [b"1", np.timedelta64(1)])
     def test_cells_main_accepted_now_refused(self, bad):
         # Main read a bytes cell b"1" and a generic np.timedelta64(1) as 1

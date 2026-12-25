@@ -53,19 +53,37 @@ def _require_real_cells(rows) -> None:
                 )
 
 
+def _as_rows(value):
+    """Return ``value`` as nested lists if it is a NumPy array, else unchanged.
+
+    A ``datetime64`` or ``timedelta64`` array is refused first: for ``ns``,
+    ``ps`` and unitless dtypes ``.tolist()`` gives plain ``int`` ticks, which
+    the cell check would then read as counts (#6411).
+    """
+    if isinstance(value, np.ndarray):
+        if value.dtype.kind in "mM":
+            raise ValueError(
+                "occurrences cells must be real numbers (int or float), "
+                f"not {value.dtype}"
+            )
+        return value.tolist()
+    return value
+
+
 def _checked_occurrences(occurrences, n_hs: int, n_tp: int) -> np.ndarray:
     """Return ``occurrences`` as a float array after checking it (#6411).
 
     Accepted domain: a rectangular ``[n_hs x n_tp]`` nested sequence (list,
     tuple, range, NumPy array, or rows such as a pandas Series) of finite,
     non-negative real numbers: ``int``, ``float`` or NumPy integer/floating
-    scalars. Booleans, strings, None, NumPy time scalars, NaN, inf, an int
+    scalars. Booleans, strings, None, NumPy time scalars and
+    ``datetime64``/``timedelta64`` arrays, NaN, inf, an int
     beyond the float range, negative counts, ragged rows, rows that are sets,
     dicts, bytes-like or 0-d arrays, and a shape that differs from the bins
     are refused with ``ValueError``; a missing row or column is not read as
     zero.
     """
-    rows = occurrences.tolist() if isinstance(occurrences, np.ndarray) else occurrences
+    rows = _as_rows(occurrences)
     shape_err = ValueError(
         f"occurrences shape must be (len(hs_bins), len(tp_bins)) = "
         f"({n_hs}, {n_tp}), with every row of length {n_tp}"
@@ -108,7 +126,7 @@ class ScatterDiagram(BaseModel):
         """
         if value is None:
             return value
-        rows = value.tolist() if isinstance(value, np.ndarray) else value
+        rows = _as_rows(value)
         _require_real_cells(rows)
         return rows
 
