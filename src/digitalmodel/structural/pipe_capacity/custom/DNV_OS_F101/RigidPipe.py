@@ -60,13 +60,18 @@ def _gamma_epsilon(value):
     """Caller gamma_eps as float, None when not given; refuses non-numbers.
 
     Only a real numeric scalar is accepted (Python int/float, NumPy integer
-    and floating types). Booleans (Python and NumPy), strings, bytes and
-    complex numbers are refused: each would otherwise convert to a factor.
+    and floating types). Booleans (Python and NumPy), strings, bytes,
+    complex numbers and NumPy durations are refused: each would otherwise
+    convert to a factor. ``np.timedelta64`` subclasses ``np.signedinteger``,
+    so it passes ``numbers.Real``; its float is a count in its own time unit
+    (1 ns gives 1.0, the same 1000 ps gives 1000.0).
     """
     if value is None:
         return None
     gamma = None
-    if isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_)):
+    if isinstance(value, numbers.Real) and not isinstance(
+        value, (bool, np.bool_, np.timedelta64)
+    ):
         gamma = float(value)
     if gamma is None or not math.isfinite(gamma) or gamma <= 0:
         raise ValueError(f"gammaEpsilon must be a finite number > 0; got {value!r}")

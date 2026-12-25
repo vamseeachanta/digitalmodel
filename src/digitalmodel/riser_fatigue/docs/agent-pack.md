@@ -22,7 +22,7 @@ The durable workflow evaluates supplied wave and VIV responses for each segment,
 
 The routing registry records beta maturity; this is a registry classification rather than evidence of physical qualification. [docs/registry/module-routing.yaml:L490-L495]
 
-On main the package also holds `validation.py` (evidence and finiteness guards) and `buoyancy_screening.py` (its module docstring: ranks atlas nodes from supplied excursion responses); this pack covers neither beyond the guards cited as main. The package does not extract dynamic stress histories: its documentation defers the OrcaFlex, Shear7 and VIVANA front ends to #810. [src/digitalmodel/riser_fatigue/workflow.py:L19-L23]
+On main the package also holds `validation.py` (evidence and finiteness guards) and `buoyancy_screening.py` (its module docstring: ranks atlas nodes from supplied excursion responses) and `excursion_response.py` (builds one such response from a buoyancy layout with the static excursion kernel, SCREEN tier only); this pack covers none of them beyond the guards cited as main. The package does not extract dynamic stress histories: its documentation defers the OrcaFlex, Shear7 and VIVANA front ends to #810. [src/digitalmodel/riser_fatigue/workflow.py:L19-L23]
 
 UNVERIFIED: qualified geometry, water-depth, loading and solver-version applicability limits have not been established; qualification remains under #810 and #812.
 
