@@ -41,7 +41,8 @@
         "wave_height_m": "m",
         "wave_period_s": "s",
         "current_reference_speed_m_per_s": "m/s",
-        "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)"
+        "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)",
+        "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s"
       }
     },
     "records": {
@@ -231,6 +232,87 @@
                 "items": {
                   "type": "number",
                   "minimum": 0
+                }
+              }
+            }
+          },
+          "normal_drag": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reynolds_number_calculation",
+              "kinematic_viscosity_m2_per_s",
+              "line_type_cdn",
+              "reynolds_table"
+            ],
+            "properties": {
+              "reynolds_number_calculation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kinematic_viscosity_m2_per_s": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "line_type_cdn": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "line_type",
+                    "cdn"
+                  ],
+                  "properties": {
+                    "line_type": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "cdn": {
+                      "oneOf": [
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "reynolds_table": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source_name",
+                  "reynolds_number",
+                  "cdn"
+                ],
+                "properties": {
+                  "source_name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reynolds_number": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "cdn": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
                 }
               }
             }

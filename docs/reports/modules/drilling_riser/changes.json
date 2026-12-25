@@ -33,5 +33,10 @@
     "change": "Adds drift_off: the environmental force, constant-acceleration time to the watch circle, lead-time margin and point of disconnect of the generic drillship, worked by hand. Fix F15: a negative lead-time margin was reported with status drift_off, because the status tested the time to limit less the EDS duration and ignored t_now_s; the status now follows the reported margin. F16 (a sweep that never reaches a limit reports its end as the watch circle) stays open.",
     "date": "2026-12-25",
     "revision": "G"
+  },
+  {
+    "change": "Fix F16: when every offset of the 0 to 20 % sweep was allowable, watch_circle_limit returned the sweep end as the watch circle and named the check that governs there, although no limit was reached. It now returns no governing limit, and drift_off_screen records watch_circle_basis as sweep_end (a lower bound on the watch circle) instead of limit. The generic drillship case reaches a limit inside the sweep, so its numbers are unchanged.",
+    "date": "2026-12-25",
+    "revision": "H"
   }
 ]
