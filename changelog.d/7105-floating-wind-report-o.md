@@ -1,0 +1,1 @@
+- Floating-wind module report: revision O covers `iea15_mass_basis` (#7105).
