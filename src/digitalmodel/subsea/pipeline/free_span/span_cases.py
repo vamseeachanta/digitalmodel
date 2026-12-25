@@ -23,7 +23,11 @@ Not established in this slice (see #7298): dynamic soil stiffness at the span
 shoulders (the F105 soil tables were not read here), so every case is
 ``incomplete`` and its boundary condition is a caller choice; sea states by
 region beyond the one cited scatter; safety classes low and high for gamma_on
-and gamma_k; a solver writer.
+and gamma_k.
+
+:func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
+spec (a line between two anchors); static equilibrium is not run, see
+``MODULAR_BRIDGE_GAPS``.
 
 Coating and concrete layers (``pipe["coatings"]``, caller inputs: name,
 thickness, density, from the steel outwards) enter the submerged weight,
@@ -49,13 +53,15 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from digitalmodel.data_systems import wave_scatter
 from digitalmodel.data_systems.engineering_databases import load_free_span
 
 from .models import BoundaryConditionF105, PipeSpanInput
 from .span_allowable_length import SpanAllowableLength
 from .span_natural_frequency import SpanNaturalFrequency
-from .wave_velocity import compute_wave_velocity
+from .wave_velocity import compute_wave_velocity, jonswap_gamma
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[5] / "data" / "free_span"
 NOT_ESTABLISHED = "not established"
@@ -434,4 +440,244 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
                  f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
         + ([_COATING_GAP] if case["geometry"].get("coatings") else []),
         "method": case["method"],
+    }
+
+
+# Bridge inputs of ``to_modular_spec``: none is defaulted.
+BRIDGE_KEYS = ("torsional_stiffness_kn_m2", "poisson_ratio", "drag_coefficient",
+               "added_mass_coefficient", "segment_length_m",
+               "seabed_normal_stiffness_kn_m_m2", "seabed_shear_stiffness_kn_m_m2",
+               "seabed_lateral_friction", "seabed_axial_friction")
+
+MODULAR_BRIDGE_GAPS = (
+    "static equilibrium is not run (no OrcaFlex licence); the unstretched length sets "
+    "the axial-strain force EA strain = S, before sag under self-weight adds tension",
+    f"{NOT_ESTABLISHED}: the solver's effective tension adds the external-pressure and "
+    "Poisson terms on the outer coated area (Te = Tw + Po Ao with no bore), which the "
+    "length does not offset; the model's effective axial force differs from S by them",
+    f"{NOT_ESTABLISHED}: shoulder soil stiffness; the span ends are pinned anchors "
+    "(pinned-pinned only) and the shoulders are not modelled",
+    "contents are folded into the line mass (no bore, no internal pressure); the "
+    "submerged weight equals the case's",
+    "bending stiffness is the steel pipe's (concrete stiffening is not established)",
+    "Datum is a placeholder vessel that the riser schema requires; no line connects to it",
+)
+
+
+def _bridge(bridge: Any) -> dict[str, float]:
+    if not isinstance(bridge, dict):
+        raise ValueError("bridge must be a mapping")
+    missing = [k for k in BRIDGE_KEYS if k not in bridge]
+    extra = sorted(set(bridge) - set(BRIDGE_KEYS))
+    if missing or extra:
+        raise ValueError(f"bridge: missing {missing}, unknown {extra}; no value is defaulted")
+    for key in BRIDGE_KEYS:
+        value = bridge[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{key} must be a finite non-negative number")
+    if bridge["segment_length_m"] <= 0:
+        raise ValueError("segment_length_m must be positive")
+    return {k: float(bridge[k]) for k in BRIDGE_KEYS}
+
+
+def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str, Any]:
+    """Write one free-span case as a modular-generator spec dict.
+
+    The span is a line along global x between two anchors ``L`` apart, each at
+    the centreline height ``e + D/2`` above a flat seabed (``e`` the gap, ``D``
+    the outer coated diameter). Line ends are pinned (end bending stiffness
+    0), so only ``pinned-pinned`` cases are written. The line type carries
+    the steel ``EI`` and ``EA``, the outer coated diameter and the mass of
+    steel, contents and coatings with no bore, so its submerged weight is
+    :func:`submerged_weight_n_per_m`. The unstretched length is
+    ``L0 = L / (1 + S / EA)``, so that the axial-strain force ``EA strain``
+    equals the case effective axial force ``S`` (tension positive) before
+    sag and pressure terms (see ``MODULAR_BRIDGE_GAPS``); a compression at or past the Euler load
+    ``pi^2 EI / L^2`` is refused. Current is uniform, cross-flow (towards
+    +y, 90 deg). A case with a sea state gets a JONSWAP train from the same
+    direction, with the gamma that set its wave velocity
+    (:func:`~.wave_velocity.jonswap_gamma`). See ``MODULAR_BRIDGE_GAPS``.
+
+    Args:
+        case: A case from :func:`expand_cases` with ``water_depth_m``.
+        bridge: Every key of ``BRIDGE_KEYS`` (torsional stiffness kN.m2,
+            Poisson ratio, drag and added-mass coefficients, segment length m,
+            seabed stiffness kN/m/m2, friction coefficients).
+    """
+    b = _bridge(bridge)
+    g, m, env, load = case["geometry"], case["material"], case["environment"], case["load_case"]
+    if g["boundary_condition"] != BoundaryConditionF105.PINNED_PINNED.value:
+        raise ValueError(f"{case['case_id']}: {g['boundary_condition']} ends are "
+                         f"{NOT_ESTABLISHED} in the writer (pinned anchors only)")
+    depth = env["water_depth_m"]
+    if depth is None:
+        raise ValueError(f"{case['case_id']}: water_depth_m is required for the spec")
+    od, wt, span = g["od_m"], g["wt_m"], g["span_length_m"]
+    d_out = g.get("outer_diameter_m", od)
+    d_in = od - 2 * wt
+    e = m["e_modulus_pa"]
+    ea = e * math.pi / 4 * (od**2 - d_in**2)
+    ei = e * math.pi / 64 * (od**4 - d_in**4)
+    force = load["effective_axial_force_n"]
+    euler = math.pi**2 * ei / span**2
+    if force <= -euler:
+        raise ValueError(f"{case['case_id']}: compression {-force:.6g} N is at or past the "
+                         f"pinned-pinned Euler load {euler:.6g} N")
+    rho_w = env["water_density_kgm3"]
+    mass = submerged_weight_n_per_m(case) / GRAVITY_M_S2 + rho_w * math.pi / 4 * d_out**2
+    length = span / (1.0 + force / ea)
+    height = g["seabed_gap_m"] + d_out / 2
+    line_type = f"pipe_{g['pipe']}"
+    environment: dict[str, Any] = {
+        "water": {"depth": depth, "density": rho_w / 1000.0},
+        "seabed": {"stiffness": {"normal": b["seabed_normal_stiffness_kn_m_m2"],
+                                 "shear": b["seabed_shear_stiffness_kn_m_m2"]}},
+        "current": {"speed": env["current_velocity_ms"], "direction": 90.0},
+        "wind": {"speed": 0, "direction": 0},
+    }
+    state = env.get("sea_state")
+    if state is not None:
+        gamma = jonswap_gamma(state["hs_m"], state["tp_s"])
+        environment["waves"] = {"type": "jonswap", "height": state["hs_m"],
+                                "tp": state["tp_s"], "direction": 90.0}
+        # Through the raw wave-train layer, so that gamma = 1.0 is kept.
+        environment["raw_properties"] = {"WaveTrains": [{
+            "Name": "Wave 1", "WaveJONSWAPParameters": "Partially specified",
+            "WaveTp": state["tp_s"], "WaveGamma": gamma}]}
+
+    def end(x: float, azimuth: float) -> dict[str, Any]:
+        return {"type": "anchor", "position": [x, 0.0, height], "declination": 90.0,
+                "azimuth": azimuth, "bending_stiffness": 0}
+
+    return {
+        "metadata": {"name": case["case_id"],
+                     "description": f"Free span, {STANDARD} screening case",
+                     "structure": "riser", "operation": "in-place",
+                     "project": "Pipeline free-span cases (#7298)", "version": "1.0"},
+        "environment": environment,
+        "riser": {
+            "vessel": {"name": "Datum", "type_name": "Vessel Type1",
+                       "position": [0.0, 0.0, 0.0], "orientation": [0, 0, 0]},
+            "line_types": [{
+                "name": line_type,
+                "description": f"{g['pipe']}: steel EI and EA, outer coated diameter",
+                "outer_diameter": d_out, "inner_diameter": 0,
+                "mass_per_length": mass / 1000.0,
+                "bending_stiffness": ei / 1000.0,
+                "axial_stiffness": ea / 1000.0,
+                "torsional_stiffness": b["torsional_stiffness_kn_m2"],
+                "poisson_ratio": b["poisson_ratio"],
+                "drag_coefficient": b["drag_coefficient"],
+                "added_mass_coefficient": b["added_mass_coefficient"],
+                "seabed_lateral_friction": b["seabed_lateral_friction"],
+                "seabed_axial_friction": b["seabed_axial_friction"],
+            }],
+            "lines": [{
+                "name": "Span",
+                "configuration": "catenary",
+                "end_a": end(0.0, 0.0),
+                "end_b": end(float(span), 180.0),
+                "sections": [{"line_type": line_type, "length": length,
+                              "segment_length": min(b["segment_length_m"], length)}],
+                "contents": {"density": 0.0},
+                "statics_method": "Catenary",
+                "statics_step2": "Full statics",
+            }],
+        },
+    }
+
+
+STATICS_GAPS = (
+    "small-slope extensible beam-column: the axial strain force is uniform along the span "
+    "and the stretch is half the integral of the squared slope; geometric stiffening "
+    "beyond that is not included",
+    f"{NOT_ESTABLISHED}: the external-pressure and Poisson terms of the solver's effective "
+    "tension; the force here is the axial-strain force EA strain",
+    "drag is 0.5 rho Cd D U^2 on the outer coated diameter with the full cross-flow "
+    "current, uniform over the span; the drag reduction of the sagged line's slope is "
+    "not included",
+    "seabed contact is flagged, not solved: a span with touches_seabed true is not a "
+    "free span in this solution",
+)
+
+_SERIES_TERMS = 100_000  # odd sine terms; moment truncation error ~1e-10 relative
+
+
+def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
+    """Closed-form static equilibrium of a span spec from :func:`to_modular_spec`.
+
+    The span is solved without a solver as a pinned-pinned extensible beam-column
+    under a uniform load: the submerged weight (vertical, from the line type mass
+    and outer diameter) and the cross-flow current drag (lateral). Both share one
+    mode shape, so the sag lies along their resultant. The deflection is the sine
+    series ``v = sum b_n sin(n pi x / L)`` over odd ``n`` with
+    ``b_n = 4 q / (n pi) / (EI a^4 + T a^2)``, ``a = n pi / L``, the solution
+    of ``EI v'''' - T v'' = q`` with ``v = v'' = 0`` at both ends. The axial force ``T`` solves
+    ``T = EA (L / L0 - 1) + EA s / L0`` with the sag stretch
+    ``s = 1/2 int v'^2 dx``. See ``STATICS_GAPS``.
+
+    Returns the loads (N/m), axial force (N), midspan sag (m, resultant,
+    vertical downward and lateral), midspan moment (N.m), seabed clearance
+    (m, gap less the vertical sag) and the ``touches_seabed`` flag.
+    """
+    from scipy.optimize import brentq
+
+    riser = spec["riser"]
+    line, lt = riser["lines"][0], riser["line_types"][0]
+    pos_a, pos_b = line["end_a"]["position"], line["end_b"]["position"]
+    span = math.dist(pos_a, pos_b)
+    length = sum(s["length"] for s in line["sections"])
+    ei, ea = lt["bending_stiffness"] * 1e3, lt["axial_stiffness"] * 1e3
+    d_out = lt["outer_diameter"]
+    rho_w = spec["environment"]["water"]["density"] * 1e3
+    weight = GRAVITY_M_S2 * (lt["mass_per_length"] * 1e3 - rho_w * math.pi / 4 * d_out**2)
+    u = spec["environment"]["current"]["speed"]
+    drag = 0.5 * rho_w * lt["drag_coefficient"] * d_out * u**2
+    load = math.hypot(weight, drag)
+    gap = pos_a[2] - d_out / 2
+
+    n = np.arange(1, 2 * _SERIES_TERMS, 2, dtype=float)
+    a = n * math.pi / span
+    q_n = 4.0 * load / (n * math.pi)
+    sign = np.where((n % 4) == 1, 1.0, -1.0)  # sin(n pi / 2) for odd n
+    euler = math.pi**2 * ei / span**2
+    base = ea * (span / length - 1.0)
+
+    def coefficients(force: float) -> np.ndarray:
+        return q_n / (ei * a**4 + force * a**2)
+
+    def residual(force: float) -> float:
+        b = coefficients(force)
+        stretch = 0.25 * span * float(np.sum(b**2 * a**2))
+        return force - base - ea * stretch / length
+
+    if load == 0.0:
+        force = base
+    else:
+        lower = -euler * (1.0 - 1e-12)
+        upper = max(base, 0.0) + max(euler, 1.0)
+        while residual(upper) <= 0.0:
+            upper *= 2.0
+        force = brentq(residual, lower, upper, xtol=1e-12, rtol=1e-14, maxiter=500)
+    b = coefficients(force)
+    sag = float(np.sum(b * sign))
+    moment = ei * float(np.sum(b * a**2 * sign))
+    vertical = sag * weight / load if load else 0.0
+    lateral = sag * drag / load if load else 0.0
+    return {
+        "span_length_m": span,
+        "weight_n_per_m": weight,
+        "drag_n_per_m": drag,
+        "axial_force_n": float(force),
+        "euler_load_n": euler,
+        "midspan_sag_m": sag,
+        "sag_vertical_m": vertical,
+        "sag_lateral_m": lateral,
+        "midspan_moment_n_m": moment,
+        "seabed_clearance_m": gap - vertical,
+        "touches_seabed": bool(vertical > gap),
+        "method": "extensible pinned-pinned beam-column, EI v'''' - T v'' = q, "
+                  "odd sine series",
+        "gaps": list(STATICS_GAPS),
     }

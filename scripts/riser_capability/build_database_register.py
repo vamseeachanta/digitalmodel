@@ -49,6 +49,7 @@ INPUTS = (
     ("Metocean", "data/vessels/processed/metocean_criteria.csv", "", "rows"),
     ("Metocean", "data/environmental_load_cases/data.json", "rules", "load-case rule rows"),
     ("Metocean", "data/regional_metocean/data.json", "regions", "regions"),
+    ("Metocean", "data/wave_scatter/data.json", "records", "buoy scatter diagrams"),
     ("Standards crosswalk", "data/riser_database/standards_crosswalk.csv", "", "rows"),
     ("Vessels (drillship basis)", "data/vessels/processed/drillship_basis.json", "dimensions_m", "drillship dimension rows"),
     ("Vessels", "data/vessels/processed/crane_summary.csv", "", "rows"),
@@ -503,7 +504,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 15 | 2026-12-25 | Count the solver-neutral case-spec examples (#7287) under Analysis inputs; resolve the source id of each cited value in sources.yml. |",
              "| 16 | 2026-12-25 | Count the regional metocean catalogue (#7309) under Metocean; resolve every region and nested citation_id in sources.yml. |",
              "| 17 | 2026-12-25 | Count the umbilical line types and configurations (#7296); resolve each citation_id in sources.yml. |",
-             "| 18 | 2026-12-25 | Count the subsea lift-structure catalogue (#7305); resolve each citation_id of a records row in sources.yml. Recount the regional metocean regions (8 after #7617). |", "",
+             "| 18 | 2026-12-25 | Count the subsea lift-structure catalogue (#7305); resolve each citation_id of a records row in sources.yml. Recount the regional metocean regions (8 after #7617). |",
+             "| 19 | 2026-12-25 | Count the buoy-record wave scatter catalogue (#7313) under Metocean; resolve each citation_id of a records row in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

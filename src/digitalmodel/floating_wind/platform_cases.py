@@ -20,7 +20,9 @@ to OC4 they are a parametric input, not that design's site data. Wind, waves
 and the given heading are collinear. Seabed soil is not established. OC4
 operating thrust comes from a table derived from the ROSCO NREL 5 MW Cp and Ct
 surfaces (``docs/domains/orcaflex/wind/nrel5mw-rotor/``); no independent
-comparator for it is established.
+comparator for it is established. A cross-code check against HAWCStab2 steady
+data (``hawc2_crosscheck.yml`` there) gives +0.7 % to +1.9 % at 7-11 m/s and
+-4.1 % at 25 m/s.
 """
 
 from __future__ import annotations
