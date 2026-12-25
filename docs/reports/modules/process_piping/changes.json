@@ -18,5 +18,10 @@
     "change": "Adds reverse_osmosis.py: recovery, the concentrate salt balance, ideal van 't Hoff osmotic pressures, the mid-stage and exit driving pressures and the flux of one synthetic stage, checked against hand calculations (H13). Fix F3: an integer too large for a float raised OverflowError, not ValueError. Fix F4: finite inputs that overflow returned inf osmotic pressures with driving pressures of exactly 0.0, or an inf flux with feasible=True; both are now refused.",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "Adds b31_wall_thickness.py: one synthetic pipe compared under B31.1, B31.3, B31.4 and B31.8, checked against hand calculations (H14), with the tie rule for the governing code. Fix F5: an integer too large for a float raised OverflowError in every scalar check of _basis, so in every module of the package; it is now ValueError. Fix F6: a code block of the wrong type, such as a tuple for b31_4, raised AttributeError; it is now refused with ValueError naming the block.",
+    "date": "2026-12-25",
+    "revision": "E"
   }
 ]
