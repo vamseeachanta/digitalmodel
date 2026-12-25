@@ -1,0 +1,1 @@
+- Write the SLWR End A flex-joint moment-angle table as OrcaFlex variable data: `EndConnection.bending_stiffness_table` (deg, kN.m) is emitted under `VariableData: Bendingconnectionstiffness` and named in `ConnectionxBendingStiffness`, in the layout of the Orcina A05 "Lazy wave with FPSO" example; the SLWR bridge no longer pins End A (part of #7290).

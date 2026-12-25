@@ -23,9 +23,11 @@ Limits:
   The Reynolds dependence above that range is dropped.
 - The flex-joint rotation stiffness table (restoring moment against
   deflection angle, the example's End A connection) is carried in the row and
-  the neutral spec (``geometry.end_a_bending_stiffness``). The modular
-  generator schema takes one linear end stiffness only, so the bridge still
-  writes End A pinned.
+  the neutral spec (``geometry.end_a_bending_stiffness``). The bridge writes
+  it as the End A ``bending_stiffness_table`` (kN.m), which the modular
+  generator emits as OrcaFlex variable data named at End A, as in the example.
+  The example's End B ``Infinity`` x-bending entry is not carried: End B is
+  written pinned.
 - Touchdown soil is linear elastic stiffness only; soil type is not
   established. Waves other than the example's own are parametric inputs,
   not site data.
@@ -412,19 +414,19 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                                       "contents": condition["name"]},
                         "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
                                     "source_dir": row["source_dir"],
-                                    "gaps": [*row["gaps"], _BRIDGE_GAP]},
+                                    "gaps": list(row["gaps"])},
                     })
     return cases
 
 
-_BRIDGE_GAP = ("the modular-generator bridge pins End A: its schema takes one linear "
-               "end stiffness, not the moment-angle table")
+FLEX_JOINT_TABLE_NAME = "Flexjoint Stiffness"  # A05 02_var_data.yml table name
 
 
 def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     """Write a neutral case as a ``ProjectInputSpec`` dictionary (m, te, kN)."""
     geometry, materials, env = case["geometry"], case["materials"], case["environment"]
     hang_off, soil = geometry["hang_off"], case["soil"]
+    end_a_table = geometry["end_a_bending_stiffness"]
     line_types = []
     for name, props in materials["line_types"].items():
         line_types.append({
@@ -471,7 +473,11 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
                 "configuration": "lazy_wave",
                 "end_a": {"type": "vessel", "name": "Host",
                           "position": list(hang_off["position_on_host_m"]),
-                          "declination": hang_off["declination_deg"], "azimuth": 0},
+                          "declination": hang_off["declination_deg"], "azimuth": 0,
+                          "bending_stiffness_table": {
+                              "name": FLEX_JOINT_TABLE_NAME,
+                              "angle_deg": list(end_a_table["angle_deg"]),
+                              "moment": [m / 1000.0 for m in end_a_table["moment_n_m"]]}},
                 "end_b": {"type": "anchor", "position": list(geometry["touchdown_anchor_m"]),
                           "declination": 90, "azimuth": 0},
                 "sections": sections,

@@ -52,6 +52,7 @@ def authored_values(request):
             "declination": 112.5,
             "gamma": -12.5,
             "bending_stiffness": 42.5,
+            "bending_stiffness_table": None,
         },
         "end_b": {
             "type": "fixed",
@@ -61,6 +62,7 @@ def authored_values(request):
             "declination": 67.5,
             "gamma": 22.5,
             "bending_stiffness": 85.0,
+            "bending_stiffness_table": None,
         },
         "sections": [
             {"line_type": "synthetic-upper", "length": 12.5, "segment_length": 0.5},

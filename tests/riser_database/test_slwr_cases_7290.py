@@ -211,10 +211,10 @@ def test_neutral_spec_carries_the_end_a_stiffness_table(rows):
     end_a = case["geometry"]["end_a_bending_stiffness"]
     assert end_a["angle_deg"] == rows[0]["flex_joint_stiffness"]["angle_deg"]
     assert end_a["moment_n_m"] == rows[0]["flex_joint_stiffness"]["moment_n_m"]
-    # The modular-generator bridge still writes End A pinned and says so.
+    # The bridge writes the table at End A (test_slwr_flexjoint_bridge_7290.py).
     spec = to_modular_spec(case)
-    assert spec["riser"]["lines"][0]["end_a"].get("bending_stiffness", 0) == 0
-    assert any("bridge pins End A" in gap for gap in case["sources"]["gaps"])
+    table = spec["riser"]["lines"][0]["end_a"]["bending_stiffness_table"]
+    assert table["angle_deg"] == end_a["angle_deg"]
 
 
 @pytest.mark.parametrize("change", [

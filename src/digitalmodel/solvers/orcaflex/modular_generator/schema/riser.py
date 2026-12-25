@@ -124,6 +124,46 @@ class RiserSection(BaseModel):
     segment_length: float = Field(..., gt=0, le=50, description="Target segment length (m)")
 
 
+class EndStiffnessTable(BaseModel):
+    """Non-linear end bending stiffness: restoring moment against deflection angle.
+
+    Written as an OrcaFlex ``VariableData: Bendingconnectionstiffness`` table
+    of ``IndependentValue, DependentValue`` pairs, named in the line's
+    ``ConnectionxBendingStiffness`` (layout of the Orcina A05 "Lazy wave with
+    FPSO" example, ``02_var_data.yml`` "Flexjoint Stiffness" and
+    ``07_lines.yml``). The y-bending stiffness is written ``~``, the same as x.
+
+    Attributes:
+        name: Variable-data table name.
+        angle_deg: Deflection angles (deg), strictly increasing from 0.
+        moment: Restoring moments (kN.m), 0 at 0 deg, none negative.
+    """
+
+    name: str = Field(..., min_length=1, description="Variable-data table name")
+    angle_deg: list[float] = Field(..., min_length=2, description="Deflection angle (deg)")
+    moment: list[float] = Field(..., min_length=2, description="Restoring moment (kN.m)")
+
+    @model_validator(mode="after")
+    def validate_table(self) -> "EndStiffnessTable":
+        if len(self.angle_deg) != len(self.moment):
+            raise ValueError(
+                f"end stiffness table '{self.name}': {len(self.angle_deg)} angles "
+                f"but {len(self.moment)} moments"
+            )
+        values = [*self.angle_deg, *self.moment]
+        if not all(math.isfinite(v) for v in values):
+            raise ValueError(f"end stiffness table '{self.name}': values must be finite")
+        if self.angle_deg[0] != 0 or self.moment[0] != 0:
+            raise ValueError(
+                f"end stiffness table '{self.name}' must start at 0 deg with 0 moment"
+            )
+        if any(b <= a for a, b in zip(self.angle_deg, self.angle_deg[1:])):
+            raise ValueError(f"end stiffness table '{self.name}': angles must increase")
+        if any(m < 0 for m in self.moment):
+            raise ValueError(f"end stiffness table '{self.name}': moments must be >= 0")
+        return self
+
+
 class EndConnection(BaseModel):
     """
     End connection specification for a riser.
@@ -138,6 +178,8 @@ class EndConnection(BaseModel):
         declination: Declination angle (deg). Default 90 (vertical).
         gamma: Gamma rotation angle (deg). Default 0.
         bending_stiffness: End bending stiffness (kN.m/rad). Default 0 (pinned).
+        bending_stiffness_table: Non-linear moment-angle table written as
+            OrcaFlex variable data in place of ``bending_stiffness`` (#7290).
     """
 
     type: ConnectionType = Field(..., description="Connection type")
@@ -149,6 +191,17 @@ class EndConnection(BaseModel):
     declination: float = Field(default=90, ge=0, le=180, description="Declination (deg)")
     gamma: float = Field(default=0, description="Gamma rotation (deg)")
     bending_stiffness: float = Field(default=0, ge=0, description="End stiffness (kN.m/rad)")
+    bending_stiffness_table: EndStiffnessTable | None = Field(
+        default=None, description="Moment-angle table (deg, kN.m) in place of bending_stiffness"
+    )
+
+    @model_validator(mode="after")
+    def validate_one_stiffness(self) -> "EndConnection":
+        if self.bending_stiffness_table is not None and self.bending_stiffness != 0:
+            raise ValueError(
+                "give bending_stiffness or bending_stiffness_table, not both"
+            )
+        return self
 
     @field_validator("position")
     @classmethod
