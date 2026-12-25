@@ -1,0 +1,192 @@
+{
+  "assemblies": {
+    "SYNTHETIC-BUILDING": {
+      "air_weight_N": 26333.471962342162,
+      "available_wob_N": 11277.158603720574,
+      "bha_id": "SYNTHETIC-BUILDING",
+      "buoyed_weight_N": 22313.0945635113,
+      "max_od_m": 0.30479999999999996,
+      "r7_state": "WITHIN_ASSUMED_LIMIT",
+      "total_length_m": 22.555199999999996,
+      "warnings": []
+    },
+    "SYNTHETIC-MOTOR": {
+      "air_weight_N": 30603.764712992244,
+      "available_wob_N": 14352.747313826187,
+      "bha_id": "SYNTHETIC-MOTOR",
+      "buoyed_weight_N": 25931.434222459076,
+      "max_od_m": 0.30479999999999996,
+      "r7_state": "WITHIN_ASSUMED_LIMIT",
+      "total_length_m": 26.212799999999994,
+      "warnings": []
+    },
+    "SYNTHETIC-PENDULUM": {
+      "air_weight_N": 32383.053359096444,
+      "available_wob_N": 7945.270834439494,
+      "bha_id": "SYNTHETIC-PENDULUM",
+      "buoyed_weight_N": 27439.07574702065,
+      "max_od_m": 0.30479999999999996,
+      "r7_state": "WITHIN_ASSUMED_LIMIT",
+      "total_length_m": 27.736799999999995,
+      "warnings": []
+    }
+  },
+  "mud_weight_sweep": [
+    {
+      "air_weight_N": 32383.053359096444,
+      "available_wob_N": 8145.692080713646,
+      "bha_id": "SYNTHETIC-PENDULUM",
+      "buoyed_weight_N": 28131.232612711265,
+      "max_od_m": 0.30479999999999996,
+      "mud_weight_ppg": 8.6,
+      "r7_state": "WITHIN_ASSUMED_LIMIT",
+      "total_length_m": 27.736799999999995,
+      "warnings": []
+    },
+    {
+      "air_weight_N": 32383.053359096444,
+      "available_wob_N": 7945.270834439494,
+      "bha_id": "SYNTHETIC-PENDULUM",
+      "buoyed_weight_N": 27439.07574702065,
+      "max_od_m": 0.30479999999999996,
+      "mud_weight_ppg": 10.0,
+      "r7_state": "WITHIN_ASSUMED_LIMIT",
+      "total_length_m": 27.736799999999995,
+      "warnings": []
+    },
+    {
+      "air_weight_N": 32383.053359096444,
+      "available_wob_N": 7658.954768333568,
+      "bha_id": "SYNTHETIC-PENDULUM",
+      "buoyed_weight_N": 26450.280224605493,
+      "max_od_m": 0.30479999999999996,
+      "mud_weight_ppg": 12.0,
+      "r7_state": "WITHIN_ASSUMED_LIMIT",
+      "total_length_m": 27.736799999999995,
+      "warnings": []
+    },
+    {
+      "air_weight_N": 32383.053359096444,
+      "available_wob_N": 7372.6387022276385,
+      "bha_id": "SYNTHETIC-PENDULUM",
+      "buoyed_weight_N": 25461.484702190333,
+      "max_od_m": 0.30479999999999996,
+      "mud_weight_ppg": 14.0,
+      "r7_state": "WITHIN_ASSUMED_LIMIT",
+      "total_length_m": 27.736799999999995,
+      "warnings": []
+    },
+    {
+      "air_weight_N": 32383.053359096444,
+      "available_wob_N": 7086.322636121712,
+      "bha_id": "SYNTHETIC-PENDULUM",
+      "buoyed_weight_N": 24472.689179775178,
+      "max_od_m": 0.30479999999999996,
+      "mud_weight_ppg": 16.0,
+      "r7_state": "WITHIN_ASSUMED_LIMIT",
+      "total_length_m": 27.736799999999995,
+      "warnings": []
+    }
+  ],
+  "sections": {
+    "SYNTHETIC-BUILDING": [
+      {
+        "component_id": "SYN-BIT",
+        "distance_from_bit_m": 0.0,
+        "length_m": 0.30479999999999996,
+        "osdc_type": "Bit"
+      },
+      {
+        "component_id": "SYN-NB",
+        "distance_from_bit_m": 0.30479999999999996,
+        "length_m": 0.9143999999999999,
+        "osdc_type": "Stabilizer"
+      },
+      {
+        "component_id": "SYN-MWD",
+        "distance_from_bit_m": 1.2191999999999998,
+        "length_m": 3.0479999999999996,
+        "osdc_type": "Mwd"
+      },
+      {
+        "component_id": "SYN-DC",
+        "distance_from_bit_m": 4.267199999999999,
+        "length_m": 9.143999999999998,
+        "osdc_type": "DrillCollar"
+      },
+      {
+        "component_id": "SYN-HWDP",
+        "distance_from_bit_m": 13.411199999999997,
+        "length_m": 9.143999999999998,
+        "osdc_type": "HeavyWeightDrillPipe"
+      }
+    ],
+    "SYNTHETIC-MOTOR": [
+      {
+        "component_id": "SYN-MOTOR-BIT",
+        "distance_from_bit_m": 0.0,
+        "length_m": 0.30479999999999996,
+        "osdc_type": "Bit"
+      },
+      {
+        "component_id": "SYN-MOTOR",
+        "distance_from_bit_m": 0.30479999999999996,
+        "length_m": 4.571999999999999,
+        "osdc_type": "Other"
+      },
+      {
+        "component_id": "SYN-MWD",
+        "distance_from_bit_m": 4.876799999999999,
+        "length_m": 3.0479999999999996,
+        "osdc_type": "Mwd"
+      },
+      {
+        "component_id": "SYN-DC",
+        "distance_from_bit_m": 7.924799999999999,
+        "length_m": 9.143999999999998,
+        "osdc_type": "DrillCollar"
+      },
+      {
+        "component_id": "SYN-HWDP",
+        "distance_from_bit_m": 17.068799999999996,
+        "length_m": 9.143999999999998,
+        "osdc_type": "HeavyWeightDrillPipe"
+      }
+    ],
+    "SYNTHETIC-PENDULUM": [
+      {
+        "component_id": "SYN-BIT",
+        "distance_from_bit_m": 0.0,
+        "length_m": 0.30479999999999996,
+        "osdc_type": "Bit"
+      },
+      {
+        "component_id": "SYN-PILOT-DC",
+        "distance_from_bit_m": 0.30479999999999996,
+        "length_m": 9.143999999999998,
+        "osdc_type": "DrillCollar"
+      },
+      {
+        "component_id": "SYN-HWDP",
+        "distance_from_bit_m": 9.448799999999999,
+        "length_m": 9.143999999999998,
+        "osdc_type": "HeavyWeightDrillPipe"
+      },
+      {
+        "component_id": "SYN-DP",
+        "distance_from_bit_m": 18.592799999999997,
+        "length_m": 9.143999999999998,
+        "osdc_type": "DrillPipe"
+      }
+    ]
+  },
+  "table14_audit": {
+    "counts": {
+      "pending": 1,
+      "recorded": 0,
+      "total": 138,
+      "unspecified": 137
+    },
+    "status": "NOT_EVALUATED"
+  }
+}
