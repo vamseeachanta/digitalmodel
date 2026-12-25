@@ -70,19 +70,20 @@ def test_rp0360_metadata_distinguishes_static_shallow_water(relative):
 
 def test_archived_fowt_corrections_preserve_evidence():
     """Every historical RP-0360 basis has a correction without rewriting evidence."""
-    from digitalmodel.parametric import historical_provenance as history
-
-    index = history.load_index(ROOT)
-    rows = [
-        row for row in index["atlases"]
-        if row["workflow_id"] == "fowt-mooring"
-        and any(s["id"] == "DNV-RP-0360" for s in row["basis"]["standards"])
+    # Each atlas's provenance record sits beside its manifest (P185).
+    records = [json.loads(path.read_bytes())
+               for path in sorted((ROOT / "atlases").glob("*/*/provenance.json"))]
+    records = [
+        record for record in records
+        if record["entry"]["workflow_id"] == "fowt-mooring"
+        and any(s["id"] == "DNV-RP-0360" for s in record["entry"]["basis"]["standards"])
     ]
-    assert len(rows) == 6
-    for row in rows:
+    assert len(records) == 6
+    for record in records:
+        row = record["entry"]
         # Adding a field to a published row would mark it for regeneration.
         assert "citation_correction" not in row
-        link = index["citation_corrections"][row["manifest"]]
+        link = record["citation_correction"]
         manifest = Path(row["manifest"])
         assert link == manifest.with_name("citation-correction.json").as_posix()
         correction = json.loads((ROOT / link).read_bytes())
