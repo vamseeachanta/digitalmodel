@@ -24,7 +24,7 @@ from jsonschema.exceptions import SchemaError, ValidationError
 
 DATABASES = frozenset(
     {
-        "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness",
+        "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness", "rigid_jumpers",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations",
     }
@@ -114,6 +114,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError("wall must be less than half the OD at both ends")
         if row["rotational_stiffness_nm_per_deg"] is not None:
             _require_joint_stiffness_conditions(citation)
+    elif database == "rigid_jumpers":
+        _jumper_template(row)
     elif database == "riser_tensioners":
         pass  # Scalar constraints are enforced by the schema; no cross-field equation.
     elif database == "soil_stiffness":
@@ -199,6 +201,14 @@ def _soil_relationships(row: dict[str, Any]) -> None:
         abs_tol=0.0,
     ):
         raise CatalogueValidationError("soil stiffness must match the first segment")
+
+
+def _jumper_template(row: dict[str, Any]) -> None:
+    used = {name for vertex in row["vertices"] for axis in vertex for name in axis}
+    if used != set(row["parameters"]):
+        raise CatalogueValidationError("vertex template and parameter list disagree")
+    if any(axis for axis in row["vertices"][0]):
+        raise CatalogueValidationError("the first vertex is the first hub, at the origin")
 
 
 def _validate(schema: dict[str, Any], document: Any) -> None:
@@ -326,6 +336,13 @@ def load_line_pipe(
 ) -> list[dict[str, Any]]:
     """Load the line-pipe catalogue using its explicit directory."""
     return load_database("line_pipe", directory, allow_synthetic=allow_synthetic)
+
+
+def load_rigid_jumpers(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the validated rigid jumper and spool family catalogue (#7301)."""
+    return load_database("rigid_jumpers", directory, allow_synthetic=allow_synthetic)
 
 
 def load_flexible_pipe(
