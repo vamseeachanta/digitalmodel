@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>code_checks module report: storage-tank one-foot shell sizing</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>code_checks module report: storage-tank one-foot shell sizing</h1>
+<p>API 650 one-foot method shell courses through the public <code>storage_tanks</code> API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic tank of diameter 30 m, design liquid level 18.0 m, specific gravity 0.9 and corrosion allowance 1.500 mm in A516M 485 plate (Sd = 173 MPa, St = 195 MPa as recorded in <code>defaults.py</code>), the bottom course needs 15.036 mm for the design condition and 13.343 mm for the hydrostatic test [H, S]. The design condition governs, and the 16.000 mm stock plate is selected at a utilisation of 0.940. Courses 6 to 8 are set by the 5.6.1.1 nominal floor of 6.000 mm. The shell mass is 138.5 t [H, S]. Every thickness agrees with the closed form in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The public result status is <code>NOT_EVALUATED</code>. The edition defaults carry source text but no wiki <code>Citation</code>, so code qualification is not established; section 8, F1. The review found no correctness defect in <code>one_foot.py</code> or <code>defaults.py</code>, and no code is changed. The values in <code>defaults.py</code> were not re-checked against the publisher copy in this run: the host was not reachable from the build session (F2). The other code_checks sub-modules are listed in section 9 as follow-up work.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the code_checks core sub-package, storage_tanks: public API review, one-foot shell sizing of a synthetic 30 m tank worked by hand, specific-gravity and diameter sweeps. No correctness defect was found in the reviewed functions, so no code is changed; five open findings are recorded.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p><code>src/digitalmodel/code_checks</code> holds pipeline wall checks (<code>dnv_os_f101</code>, <code>pipe_bending_capacity</code>), a stored-energy check, a plan-appraisal runner, a workflow wrapper and the <code>storage_tanks</code> sub-package [S]. The package is too large for one report, so this report covers its code-check core with a closed-form method: <code>storage_tanks</code> one-foot shell sizing, being every name in that sub-package's <code>__all__</code>. <code>storage_tanks/ifrt.py</code> and <code>storage_tanks/report.py</code> are not exported and are not covered.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>The tank is synthetic and chosen for clean hand arithmetic [H]. It is not a project tank. Method coefficients, floors and allowables come from the module's edition defaults, whose recorded source is API 650 eleventh edition (June 2007) with addenda 1 to 3 and the October 2011 errata, in a copy incorporated by reference [S, A].</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Diameter D</td><td>30.0</td><td>m</td><td>[H]</td></tr>
+<tr><td>Courses</td><td>8 × 2.4</td><td>m</td><td>[H]</td></tr>
+<tr><td>Design liquid level H (also used for the hydrotest)</td><td>18.0</td><td>m</td><td>[H]</td></tr>
+<tr><td>Specific gravity G</td><td>0.9</td><td>-</td><td>[H]</td></tr>
+<tr><td>Corrosion allowance CA</td><td>1.500</td><td>mm</td><td>[H]</td></tr>
+<tr><td>Plate density</td><td>7850</td><td>kg/m³</td><td>[H]</td></tr>
+<tr><td>Stock plates</td><td>6.000 to 40.000 in 2.000 steps</td><td>mm</td><td>[H]</td></tr>
+<tr><td>Coefficient; head offset</td><td>4.9; 0.3</td><td>MPa·mm/m²; m</td><td>[S, A] 5.6.3.2, p. 5-15</td></tr>
+<tr><td>Method diameter limit</td><td>61</td><td>m</td><td>[S, A] 5.6.3.1, p. 5-15</td></tr>
+<tr><td>Nominal floor, 15 m ≤ D &lt; 36 m</td><td>6.000</td><td>mm</td><td>[S, A] 5.6.1.1, p. 5-12</td></tr>
+<tr><td>Sd; St for A516M 485</td><td>173; 195</td><td>MPa</td><td>[S, A] Table 5-2a (SI), p. 5-13</td></tr>
+<tr><td>Plate cap for A516M 485</td><td>40.000</td><td>mm</td><td>[S, A] 4.2.2(e), p. 4-2</td></tr>
+<tr><td>Design temperature</td><td>40</td><td>°C</td><td>[H]; the defaults refuse above 93 °C, 1.1.1</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources. [S, A] values are as recorded in <code>defaults.py</code>; not re-checked in this run (F2).</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Courses are sized from the bottom up. For a course whose bottom lies a height h above the tank bottom, the head is H − h. The design thickness is td = 4.9 D (H − h − 0.3) G / Sd + CA and the hydrostatic test thickness is tt = 4.9 D (H − h − 0.3) / St, in mm with D and heads in m and stresses in MPa; a negative bracket is taken as zero [S]. The required nominal thickness is the largest of td, tt and the nominal floor. The selected plate is the smallest stock plate not below it, with equality judged to a relative 1e-9. The shell mass is π D Σ(course height × selected plate) × density, a thin-shell estimate at the specified diameter [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>CourseResult</code></td><td>-</td><td>Per-course heads [m], design and hydrotest thickness [mm], required and selected nominal plate [mm], utilisation [-] and governing case. [S]</td></tr><tr><td><code>MaterialAllowables</code></td><td>Name; design and test allowable stress [MPa]; source text; optional Citation.</td><td>Material record; the base class makes no plate-thickness check. [S]</td></tr><tr><td><code>OneFootBasis</code></td><td>Coefficient [MPa·mm/m²]; head offset [m]; diameter limit [m]; nominal floor [mm]; source; optional Citations.</td><td>Method record; the base class applies one floor to every course. [S]</td></tr><tr><td><code>ShellResult</code></td><td>-</td><td>Inputs, course rows, shell mass [kg], status, NOT_EVALUATED gaps and citations. [S]</td></tr><tr><td><code>TankDesign</code></td><td>Diameter [m]; course heights [m]; design and test levels [m]; specific gravity [-]; corrosion allowance [mm]; plate density [kg/m³]; stock plates [mm]; material; basis.</td><td>Validated input record. [S]</td></tr><tr><td><code>api650_11th_basis</code></td><td>Diameter [m].</td><td>Basis with 4.9, 0.3 m, the 61 m limit and the 5.6.1.1 floor band for that diameter, as recorded in defaults.py. [S]</td></tr><tr><td><code>api650_11th_material</code></td><td>SI grade (A36M, A283M C, A516M 485); maximum design temperature [°C].</td><td>Allowables Sd and St [MPa] and the 4.2.2 plate cap [mm], as recorded in defaults.py. [S]</td></tr><tr><td><code>design_shell</code></td><td>TankDesign; optional wiki root for Citation checks.</td><td>ShellResult, sized bottom-up. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of <code>code_checks.storage_tanks</code> (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Bottom course, h = 0: H − 0.3 = 17.7 m. 4.9 × 30 = 147. td = 147 × 17.7 × 0.9 / 173 + 1.5 = 2341.71 / 173 + 1.5 = 13.536 + 1.5 = 15.036 mm. tt = 147 × 17.7 / 195 = 2601.9 / 195 = 13.343 mm. td governs; the next stock plate is 16.000 mm, and the utilisation is 15.036 / 16 = 0.940 [H].</p>
+<p>Course 6, h = 12.0 m: H − h − 0.3 = 5.7 m. td = 147 × 5.7 × 0.9 / 173 + 1.5 = 5.859 mm, below the 6.000 mm floor, so the floor governs [H].</p>
+<p>Mass: the selected plates sum to 78 mm over eight 2.4 m courses. π × 30 × 2.4 × 0.078 × 7850 = 138499 kg [H].</p>
+<p>The hydrotest governs only when td &lt; tt. With these inputs that happens below G = 0.787, from (tt − CA) × Sd / (4.9 D (H − 0.3)) [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_code_checks_module_report.py</code> writes the two equations out independently and checks every course of the worked example, both sweeps and the committed <a href="results.json">results.json</a>. A perturbed value must fail the oracle; the report must rebuild byte for byte; the manifest digests must match. <code>tests/code_checks/test_one_foot.py</code> and <code>tests/code_checks/test_api650_defaults.py</code> cover input refusals, the floor bands and the plate caps [T]. The comparator is a closed-form hand calculation of the same equations; no published worked tank and no measured result is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Course</th><th>Bottom [m]</th><th>Head [m]</th><th>td [mm]</th><th>tt [mm]</th><th>Required [mm]</th><th>Selected [mm]</th><th>Utilisation [-]</th><th>Governing</th></tr></thead><tbody><tr><td>1</td><td>0.0</td><td>18.0</td><td>15.036</td><td>13.343</td><td>15.036</td><td>16.000</td><td>0.940</td><td>design</td></tr><tr><td>2</td><td>2.4</td><td>15.6</td><td>13.201</td><td>11.534</td><td>13.201</td><td>14.000</td><td>0.943</td><td>design</td></tr><tr><td>3</td><td>4.8</td><td>13.2</td><td>11.365</td><td>9.725</td><td>11.365</td><td>12.000</td><td>0.947</td><td>design</td></tr><tr><td>4</td><td>7.2</td><td>10.8</td><td>9.530</td><td>7.915</td><td>9.530</td><td>10.000</td><td>0.953</td><td>design</td></tr><tr><td>5</td><td>9.6</td><td>8.4</td><td>7.694</td><td>6.106</td><td>7.694</td><td>8.000</td><td>0.962</td><td>design</td></tr><tr><td>6</td><td>12.0</td><td>6.0</td><td>5.859</td><td>4.297</td><td>6.000</td><td>6.000</td><td>1.000</td><td>minimum nominal</td></tr><tr><td>7</td><td>14.4</td><td>3.6</td><td>4.024</td><td>2.488</td><td>6.000</td><td>6.000</td><td>1.000</td><td>minimum nominal</td></tr><tr><td>8</td><td>16.8</td><td>1.2</td><td>2.188</td><td>0.678</td><td>6.000</td><td>6.000</td><td>1.000</td><td>minimum nominal</td></tr></tbody></table>
+<p class="caption">Table 4. Worked-example courses from the public API.</p>
+<table><thead><tr><th>G [-]</th><th>td [mm]</th><th>tt [mm]</th><th>Selected [mm]</th><th>Governing</th></tr></thead><tbody><tr><td>0.6</td><td>10.524</td><td>13.343</td><td>14.000</td><td>hydrostatic test</td></tr><tr><td>0.7</td><td>12.028</td><td>13.343</td><td>14.000</td><td>hydrostatic test</td></tr><tr><td>0.8</td><td>13.532</td><td>13.343</td><td>14.000</td><td>design</td></tr><tr><td>0.9</td><td>15.036</td><td>13.343</td><td>16.000</td><td>design</td></tr><tr><td>1.0</td><td>16.540</td><td>13.343</td><td>18.000</td><td>design</td></tr><tr><td>1.1</td><td>18.044</td><td>13.343</td><td>20.000</td><td>design</td></tr><tr><td>1.2</td><td>19.548</td><td>13.343</td><td>20.000</td><td>design</td></tr></tbody></table>
+<p class="caption">Table 5. Bottom course against specific gravity; other inputs as the worked example.</p>
+<figure><svg viewBox="0 0 720 220" role="img" aria-label="Bottom-course thickness against specific gravity"><polyline points="70.0,153.0 163.3,136.8 256.7,120.7 350.0,104.6 443.3,88.5 536.7,72.4 630.0,56.3" fill="none" stroke="var(--brand)" stroke-width="2"/><line x1="70.0" y1="122.8" x2="630.0" y2="122.8" stroke="currentColor" stroke-dasharray="4 3"/><text x="560" y="40">design td</text><text x="560" y="116.8">hydrotest tt</text><line x1="70" y1="180" x2="630" y2="180" stroke="currentColor"/><text x="60" y="200">G = 0.6</text><text x="590" y="200">G = 1.2</text><text x="250" y="215">8 mm at the axis; 22 mm at the top</text></svg><figcaption>Figure 1. Bottom-course td (solid) and tt (dashed) against G from the public API [S]. The lines cross at G = 0.787.</figcaption></figure>
+<table><thead><tr><th>D [m]</th><th>Floor [mm]</th><th>td [mm]</th><th>tt [mm]</th><th>Selected [mm]</th><th>Shell mass [t]</th></tr></thead><tbody><tr><td>10</td><td>5.000</td><td>6.012</td><td>4.448</td><td>8.000</td><td>29.6</td></tr><tr><td>20</td><td>6.000</td><td>10.524</td><td>8.895</td><td>12.000</td><td>75.8</td></tr><tr><td>30</td><td>6.000</td><td>15.036</td><td>13.343</td><td>16.000</td><td>138.5</td></tr><tr><td>40</td><td>8.000</td><td>19.548</td><td>17.791</td><td>20.000</td><td>241.5</td></tr><tr><td>50</td><td>8.000</td><td>24.060</td><td>22.238</td><td>26.000</td><td>355.1</td></tr><tr><td>60</td><td>8.000</td><td>28.572</td><td>26.686</td><td>30.000</td><td>490.1</td></tr></tbody></table>
+<p class="caption">Table 6. Bottom course and shell mass against diameter, with the floor band of each diameter; other inputs as the worked example.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, open.</b> With the edition defaults the status is always <code>NOT_EVALUATED</code>, because the defaults carry source text but no wiki <code>Citation</code>. The gaps reported for the worked example are:<ul><li><code>NOT_EVALUATED: qualified method edition and coefficients source is missing</code></li><li><code>NOT_EVALUATED: qualified material allowables source is missing</code></li><li><code>NOT_EVALUATED: qualified API 650 5.6.3.1 diameter limit source is missing</code></li><li><code>NOT_EVALUATED: qualified API 650 5.6.1.1 nominal floor source is missing</code></li></ul> This is the module's fail-closed design; a qualified result needs Citation records for the method, the material, the diameter limit and the floor [S].</li>
+<li><b>F2, open.</b> The coefficients, floors, allowables and plate caps in <code>defaults.py</code> are not re-checked against the incorporated copy in this run; the host returned HTTP 403 through the build session's proxy. Their correctness rests on the module record [S].</li>
+<li><b>F3, open.</b> <code>test_level_m</code> enters no thickness: both equations use the design level H, as the module docstring states. A tank hydrotested to a different level is not represented [S].</li>
+<li><b>F4, open.</b> The shell mass uses the specified diameter and excludes roof, bottom, wind girders and appurtenances [S].</li>
+<li><b>F5, open.</b> The base <code>OneFootBasis</code> applies one floor to every course and the base <code>MaterialAllowables</code> applies no plate cap; only the edition defaults add the bottom-course floor and the cap. A caller-built basis must supply both [S].</li>
+<li>NOT_EVALUATED: the variable-design-point method (5.6.4) for D above 61 m, wind and seismic loads, roof and bottom design, nozzle reinforcement, low-temperature toughness, Appendix M service above 93 °C, and tank approval.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F1 should be closed by adding Citation records for the API 650 eleventh edition once the values are checked (F2) against the incorporated copy. Follow-up reports are recommended for the other code_checks sub-modules: <code>storage_tanks/ifrt.py</code> and <code>storage_tanks/report.py</code>, <code>dnv_os_f101.py</code>, <code>pipe_bending_capacity.py</code>, <code>stored_energy.py</code>, <code>plan_appraisal.py</code> with <code>plan_appraisal_report.py</code>, and <code>workflow.py</code>.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the code_checks core sub-package, storage_tanks: public API review, one-foot shell sizing of a synthetic 30 m tank worked by hand, specific-gravity and diameter sweeps. No correctness defect was found in the reviewed functions, so no code is changed; five open findings are recorded.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[A] API 650 eleventh edition (June 2007), addenda 1 to 3, errata October 2011, as incorporated by reference: <code>https://law.resource.org/pub/us/cfr/ibr/002/api.650.2007.pdf</code>; clause and table numbers only, as recorded in <code>defaults.py</code>.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/code_checks/storage_tanks/__init__.py</code>; SHA-256: <code>62160415fe78b89deda47a14480c4f314b0c51cbf6c531cab45d61a5e6aa3729</code></li><li><code>src/digitalmodel/code_checks/storage_tanks/one_foot.py</code>; SHA-256: <code>7d8ba4b1f8e03de9c3daba9aedc84833def396a522824425cf95662017a901d1</code></li><li><code>src/digitalmodel/code_checks/storage_tanks/defaults.py</code>; SHA-256: <code>4ded7af0bc134a436027355a595268f37a1678051f04fdc7f6483b614de1d71e</code></li><li><code>scripts/reports/build_code_checks_module_report.py</code>; SHA-256: <code>499512dee70d03fa714577e8d3ce8a4bf5d411193d1785d140e543f9bcb4e145</code></li><li><code>tests/reporting/test_code_checks_module_report.py</code>; SHA-256: <code>17afd4de2079855b2b39bee9dc6133b0d652193a1487195d7b4a75ff8ea08da5</code></li><li><code>tests/code_checks/test_one_foot.py</code>; SHA-256: <code>f2cdb5deeb8e15a578e5fb7a8eb6938afccb94f499175c071815286da2e60465</code></li><li><code>tests/code_checks/test_api650_defaults.py</code>; SHA-256: <code>de080ec0ef7ae781fc389da18070231eec52d54cc958e47360235c54314a781a</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"diameter_sweep": [{"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 6.011965317919075, "diameter_m": 10.0, "floor_mm": 5, "governing_case": "design", "required_mm": 6.011965317919075, "selected_mm": 8.0, "shell_mass_kg": 29593.80279681585, "test_mm": 4.447692307692307, "top_m": 2.4, "utilisation": 0.7514956647398844}, {"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 10.52393063583815, "diameter_m": 20.0, "floor_mm": 6, "governing_case": "design", "required_mm": 10.52393063583815, "selected_mm": 12.0, "shell_mass_kg": 75760.13515984856, "test_mm": 8.895384615384614, "top_m": 2.4, "utilisation": 0.8769942196531791}, {"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 15.035895953757226, "diameter_m": 30.0, "floor_mm": 6, "governing_case": "design", "required_mm": 15.035895953757226, "selected_mm": 16.0, "shell_mass_kg": 138498.99708909818, "test_mm": 13.343076923076923, "top_m": 2.4, "utilisation": 0.9397434971098266}, {"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 19.5478612716763, "diameter_m": 40.0, "floor_mm": 8, "governing_case": "design", "required_mm": 19.5478612716763, "selected_mm": 20.0, "shell_mass_kg": 241485.43082201734, "test_mm": 17.79076923076923, "top_m": 2.4, "utilisation": 0.9773930635838151}, {"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 24.059826589595374, "diameter_m": 50.0, "floor_mm": 8, "governing_case": "design", "required_mm": 24.059826589595374, "selected_mm": 26.0, "shell_mass_kg": 355125.6335617902, "test_mm": 22.23846153846154, "top_m": 2.4, "utilisation": 0.9253779457536683}, {"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 28.571791907514452, "diameter_m": 60.0, "floor_mm": 8, "governing_case": "design", "required_mm": 28.571791907514452, "selected_mm": 30.0, "shell_mass_kg": 490073.37431527046, "test_mm": 26.686153846153847, "top_m": 2.4, "utilisation": 0.952393063583815}], "gravity_sweep": [{"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 10.52393063583815, "governing_case": "hydrostatic test", "required_mm": 13.343076923076923, "selected_mm": 14.0, "specific_gravity": 0.6, "test_mm": 13.343076923076923, "top_m": 2.4, "utilisation": 0.953076923076923}, {"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 12.027919075144508, "governing_case": "hydrostatic test", "required_mm": 13.343076923076923, "selected_mm": 14.0, "specific_gravity": 0.7, "test_mm": 13.343076923076923, "top_m": 2.4, "utilisation": 0.953076923076923}, {"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 13.531907514450866, "governing_case": "design", "required_mm": 13.531907514450866, "selected_mm": 14.0, "specific_gravity": 0.8, "test_mm": 13.343076923076923, "top_m": 2.4, "utilisation": 0.9665648224607761}, {"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 15.035895953757226, "governing_case": "design", "required_mm": 15.035895953757226, "selected_mm": 16.0, "specific_gravity": 0.9, "test_mm": 13.343076923076923, "top_m": 2.4, "utilisation": 0.9397434971098266}, {"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 16.539884393063584, "governing_case": "design", "required_mm": 16.539884393063584, "selected_mm": 18.0, "specific_gravity": 1.0, "test_mm": 13.343076923076923, "top_m": 2.4, "utilisation": 0.9188824662813102}, {"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 18.043872832369942, "governing_case": "design", "required_mm": 18.043872832369942, "selected_mm": 20.0, "specific_gravity": 1.1, "test_mm": 13.343076923076923, "top_m": 2.4, "utilisation": 0.9021936416184971}, {"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 19.5478612716763, "governing_case": "design", "required_mm": 19.5478612716763, "selected_mm": 20.0, "specific_gravity": 1.2, "test_mm": 13.343076923076923, "top_m": 2.4, "utilisation": 0.9773930635838151}], "inputs": {"corrosion_allowance_mm": 1.5, "course_height_m": 2.4, "design_level_m": 18.0, "design_mpa": 173, "design_temperature_c": 40.0, "diameter_m": 30.0, "grade": "A516M 485", "n_courses": 8, "plate_density_kg_m3": 7850.0, "plates_mm": [6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 34.0, 36.0, 38.0, 40.0], "specific_gravity": 0.9, "sweep_diameter_m": [10.0, 20.0, 30.0, 40.0, 50.0, 60.0], "sweep_specific_gravity": [0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2], "test_mpa": 195}, "worked": {"courses": [{"bottom_m": 0.0, "course": 1, "design_head_m": 18.0, "design_mm": 15.035895953757226, "governing_case": "design", "required_mm": 15.035895953757226, "selected_mm": 16.0, "test_mm": 13.343076923076923, "top_m": 2.4, "utilisation": 0.9397434971098266}, {"bottom_m": 2.4, "course": 2, "design_head_m": 15.6, "design_mm": 13.200520231213874, "governing_case": "design", "required_mm": 13.200520231213874, "selected_mm": 14.0, "test_mm": 11.533846153846154, "top_m": 4.8, "utilisation": 0.9428943022295624}, {"bottom_m": 4.8, "course": 3, "design_head_m": 13.2, "design_mm": 11.36514450867052, "governing_case": "design", "required_mm": 11.36514450867052, "selected_mm": 12.0, "test_mm": 9.724615384615383, "top_m": 7.199999999999999, "utilisation": 0.9470953757225433}, {"bottom_m": 7.199999999999999, "course": 4, "design_head_m": 10.8, "design_mm": 9.529768786127168, "governing_case": "design", "required_mm": 9.529768786127168, "selected_mm": 10.0, "test_mm": 7.915384615384616, "top_m": 9.6, "utilisation": 0.9529768786127167}, {"bottom_m": 9.6, "course": 5, "design_head_m": 8.4, "design_mm": 7.694393063583815, "governing_case": "design", "required_mm": 7.694393063583815, "selected_mm": 8.0, "test_mm": 6.1061538461538465, "top_m": 12.0, "utilisation": 0.9617991329479769}, {"bottom_m": 12.0, "course": 6, "design_head_m": 6.0, "design_mm": 5.859017341040462, "governing_case": "minimum nominal", "required_mm": 6, "selected_mm": 6.0, "test_mm": 4.296923076923076, "top_m": 14.4, "utilisation": 1.0}, {"bottom_m": 14.4, "course": 7, "design_head_m": 3.5999999999999996, "design_mm": 4.023641618497109, "governing_case": "minimum nominal", "required_mm": 6, "selected_mm": 6.0, "test_mm": 2.4876923076923076, "top_m": 16.8, "utilisation": 1.0}, {"bottom_m": 16.8, "course": 8, "design_head_m": 1.1999999999999993, "design_mm": 2.188265895953757, "governing_case": "minimum nominal", "required_mm": 6, "selected_mm": 6.0, "test_mm": 0.6784615384615379, "top_m": 19.2, "utilisation": 1.0}], "floor_mm": 6, "not_evaluated": ["NOT_EVALUATED: qualified method edition and coefficients source is missing", "NOT_EVALUATED: qualified material allowables source is missing", "NOT_EVALUATED: qualified API 650 5.6.3.1 diameter limit source is missing", "NOT_EVALUATED: qualified API 650 5.6.1.1 nominal floor source is missing"], "shell_mass_kg": 138498.99708909818, "status": "NOT_EVALUATED"}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the code_checks core sub-package, storage_tanks: public API review, one-foot shell sizing of a synthetic 30 m tank worked by hand, specific-gravity and diameter sweeps. No correctness defect was found in the reviewed functions, so no code is changed; five open findings are recorded.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

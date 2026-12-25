@@ -522,6 +522,14 @@ docs/reports/*
 !/docs/reports/modules/thermal/changes.json
 !/docs/reports/modules/thermal/results.json
 !/docs/reports/modules/thermal/manifest.json
+# code_checks module report (#7110)
+!/docs/reports/modules/code_checks/
+/docs/reports/modules/code_checks/*
+!/docs/reports/modules/code_checks/README.md
+!/docs/reports/modules/code_checks/index.html
+!/docs/reports/modules/code_checks/changes.json
+!/docs/reports/modules/code_checks/results.json
+!/docs/reports/modules/code_checks/manifest.json
 # weather_window module report (#7123)
 !/docs/reports/modules/weather_window/
 /docs/reports/modules/weather_window/*
@@ -953,6 +961,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
 !/scripts/reports/build_thermal_module_report.py
+!/scripts/reports/build_code_checks_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py

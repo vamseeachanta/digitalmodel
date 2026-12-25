@@ -1,0 +1,1 @@
+- Added the code_checks module report for `storage_tanks` one-foot shell sizing, with a hand-checked 30 m tank, its builder and a rebuild test (#7110).
