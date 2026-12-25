@@ -468,7 +468,7 @@ The search engine landscape details are:
     - genuine link building is critical
     - Good content leads to recommendations
     - format is:
-        - "<a href="abc_links.php">LINKS</a>"
+        - `<a href="abc_links.php">LINKS</a>`
         - docs\ref\off_page_seo_links_functional_side.PNG
         - typically, Anchor text is displayed. 
 - Types of links. i.e. all links are not equal
