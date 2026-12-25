@@ -837,7 +837,7 @@ def render(data):
     cs_ = data["cpt_strength"]
     dh = data["cpt_drainage"]
     dv = data["drivability"]
-    dvp, dvf, dvi, dvin = dv["pile"], dv["free_rod"], dv["impact"], dv["inputs"]
+    dvp, dvf, dvi = dv["pile"], dv["free_rod"], dv["impact"]
     drive_rows = "".join(
         f"<tr><td>{esc(k)}</td><td>{esc(v)}</td></tr>" for k, v in (
             ("Node masses [kg]", ", ".join(f"{x:.3f}" for x in dvp["masses_kg"])),
