@@ -52,9 +52,57 @@ it is already 0.23 in the first bin. At ka = 0.2 the phase drift passes pi
 near 240–270 s, so the error stops growing near 2. That value is the error of
 a forecast that is fully out of phase.
 
+## Irregular sea: HOS reference
+
+The second reference is a higher-order spectral (HOS) run, the method that
+HOS-Ocean uses. The solver is in
+`tests/motion_forecast/test_reference_compare_hos.py` and serves as a
+reference only. It uses the form of Dommermuth & Yue (1987) at order M = 3,
+for deep water and a long-crested periodic domain. The nonlinear terms ramp in
+as `1 - exp(-(t/Ta)^4)` with Ta = 20 s (Dommermuth 2000).
+
+The sea is JONSWAP with Tp = 10 s and gamma = 3.3. Its 95 components lie
+between 0.6 and 2.5 times the peak frequency, with seed 1357. The domain is 16
+peak wavelengths long (2498 m) on 512 points, and the time step is 0.1 s. The
+linear forecast holds the same components, amplitudes and phases as the HOS
+start. The nrmse is the root of the squared error averaged over 16 points
+spread evenly along the domain.
+
+Checks on the solver:
+
+- For a regular wave with ka = 0.1, the HOS frequency rises by (ka)^2 / 2,
+  which is the third-order Stokes value, within 2 %.
+- For Hs = 0.01 m, the HOS surface equals the linear forecast (nrmse below 1e-3).
+- For Hs = 4 m, halving the time step leaves every value unchanged at three
+  decimals. Doubling the grid to 1024 points changes the values by at most 0.022.
+
+| Lead bin (s) | nrmse, Hs = 2 m | nrmse, Hs = 4 m | nrmse, Hs = 6 m |
+|---|---|---|---|
+| 0–30 | 0.049 | 0.120 | 0.184 |
+| 30–60 | 0.071 | 0.226 | 0.410 |
+| 60–90 | 0.117 | 0.398 | 0.719 |
+| 90–120 | 0.147 | 0.524 | 0.946 |
+| 120–150 | 0.188 | 0.636 | 1.072 |
+| 150–180 | 0.218 | 0.735 | 1.261 |
+| 180–210 | 0.252 | 0.842 | 1.355 |
+| 210–240 | 0.294 | 0.921 | 1.406 |
+| 240–270 | 0.326 | 0.996 | 1.466 |
+| 270–300 | 0.359 | 1.095 | 1.485 |
+
+Table: Normalized RMS error of the linear forecast against the order-3 HOS
+reference of a long-crested JONSWAP sea (Tp = 10 s). Only the 0–30 and
+30–60 s bins lie inside the 60 s horizon. Source:
+`tests/motion_forecast/test_reference_compare_hos.py`.
+
+For Hs = 4 m the error passes 0.2 within the 30–60 s bin. For Hs = 2 m it
+passes 0.2 in the 150–180 s bin. The error at a single point can be much larger
+than the average. In the Hs = 2 m sea, a focused group with a 2.5 m crest
+passes one of the 16 points near t = 20–25 s. The error at that point over
+0–30 s is 0.187, against 0.049 for the average.
+
 ## Not established
 
-This result covers only a regular wave. The error against an irregular,
-short-crested HOS-Ocean run of the same sea is not established, because no
-such reference record is in the repository. The harness accepts that record
-once one exists.
+The error against a short-crested sea is not established, because the HOS
+reference here is long-crested. A HOS-Ocean record of a short-crested sea, or
+a solver with two horizontal dimensions, is the missing evidence. The harness
+accepts that record once one exists. Wave breaking is not modelled.
