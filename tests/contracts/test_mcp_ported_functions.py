@@ -228,8 +228,10 @@ def _screen_ttr(fn):
     # 1500 m riser, 10.75 in x 0.797 in casing with 4.5 in tubing, oil contents, TF 1.4
     # (tests/subsea/riser/test_ttr_screening.py CASE). Base tension = (TF - 1) w L.
     return fn(
-        1500.0, 0.27305, 0.020244, ((0.1143, 0.00688),), 7850.0, 207.0e9, 800.0, 1025.0,
-        0.0, 0.0, 1.3, 7.5, tension_factor=1.4,
+        length_m=1500.0, outer_diameter_m=0.27305, wall_thickness_m=0.020244,
+        inner_strings=((0.1143, 0.00688),), steel_density_kg_m3=7850.0, youngs_modulus_pa=207.0e9,
+        contents_density_kg_m3=800.0, seawater_density_kg_m3=1025.0, top_offset_m=0.0,
+        current_load_n_per_m=0.0, minimum_tension_factor=1.3, stroke_capacity_m=7.5, tension_factor=1.4,
     )
 
 
