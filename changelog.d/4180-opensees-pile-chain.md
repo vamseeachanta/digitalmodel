@@ -1,4 +1,7 @@
 - solvers.opensees.solve_lateral_pile (#4180): free-head pile on linear
-  Winkler springs in OpenSeesPy 3.7.1.2 (optional extra `opensees`); matches
-  the Hetenyi closed form within 0.1 % and the Matlock-Reese long-pile
-  coefficients within 1 %.
+  Winkler springs in OpenSeesPy 3.7.1.2 (optional extra `opensees`). At 400
+  elements it matches the semi-infinite beam closed form (attributed to
+  Hetenyi 1946; citation assumed, not confirmed) within 0.1 % and the
+  Matlock-Reese (1960) long-pile head coefficients (table values assumed,
+  paper not read) within 1 %. Models with EI / (k_mean h^4) above 1e11 are
+  refused before the solve (for uniform k, beta L < 1.26e-3 n_elements).

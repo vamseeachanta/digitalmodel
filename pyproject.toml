@@ -299,6 +299,9 @@ opensees = [
     # OpenSeesPy: solvers/opensees pile chain (#4180). UC Regents licence: free
     # for noncommercial use by education, research and non-profit entities and
     # internal use by others; commercial products need UC permission.
+    # OpenSeesPy's own LICENSE.md (in the wheel): free for research, education
+    # and internal use; commercial redistribution, such as an application or
+    # cloud-based service that uses import openseespy, requires a licence.
     # openseespy pulls its platform package unpinned; pin the Linux one the
     # solver gate runs (3.8.0.0 would come in otherwise).
     # Its Windows wheel needs Python 3.12+.

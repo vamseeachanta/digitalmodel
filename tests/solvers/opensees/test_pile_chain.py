@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 
 from digitalmodel.solvers.opensees import is_opensees_available, solve_lateral_pile
-from digitalmodel.solvers.opensees.pile_chain import MAX_ELEMENTS
+from digitalmodel.solvers.opensees.pile_chain import KAPPA_MAX, MAX_ELEMENTS, _balanced, _check
 
-needs_opensees = pytest.mark.skipif(not is_opensees_available(), reason="openseespy not installed")
+needs_opensees = pytest.mark.skipif(not is_opensees_available(), reason="openseespy cannot be imported or loaded")
 
 # Uniform k: Hetenyi (1946) semi-infinite beam on an elastic foundation, beta = (k / 4EI)^(1/4).
 # beta L = 12 makes the finite pile long (end effect about e^-12). Citation unconfirmed
@@ -107,9 +107,48 @@ def test_numpy_integer_inputs_and_edges():
     assert not np.any(zero["deflection"]) and not np.any(zero["moment"])
 
 
+@pytest.mark.parametrize("beta_l, n", [(0.05, MAX_ELEMENTS), (2.0, MAX_ELEMENTS), (0.25, 200)])
+def test_ill_conditioned_model_is_refused_before_the_solve(beta_l, n):
+    # Uniform k: kappa = 1 / (4 (beta h)^4) > 1e11 when beta L < 1.2574e-3 n
+    # (2.515 at 2000 elements, 0.2515 at 200). Refused without openseespy.
+    with pytest.raises(ValueError, match="ill-conditioned"):
+        solve_lateral_pile(beta_l / BETA, EI, K, n_elements=n, head_shear=H)
+
+
+@pytest.mark.parametrize("beta_l, n", [(2.6, MAX_ELEMENTS), (0.26, 200), (0.05, 10)])
+def test_conditioning_limit_accepts_ordinary_piles(beta_l, n):
+    kappa = _check(beta_l / BETA, EI, K, n, H, 0.0)[-1]
+    assert kappa == pytest.approx(1.0 / (4.0 * (beta_l / n) ** 4), rel=1e-9)
+    assert kappa <= KAPPA_MAX
+
+
+def test_zero_length_elements_are_refused():
+    # 5e-324 / n underflows to 0; OpenSees would end the process on 0-length elements.
+    with pytest.raises(ValueError, match="ill-conditioned"):
+        solve_lateral_pile(5e-324, EI, K, head_shear=H)
+
+
+def test_balance_tolerance_follows_conditioning():
+    # Second reader's repro: linear k, L = 10 T, n = 2000, head moment; kappa =
+    # EI / ((n_h L / 2) h^4) = 3.2e8 and OpenSees balance error 1.0e-6, beyond the
+    # old fixed 1e-6 tolerance. Tolerance now max(1e-6, 100 eps kappa) = 7.1e-6.
+    n_h, n = 1.0e3, MAX_ELEMENTS
+    T = (EI / n_h) ** 0.2
+    kappa = _check(10.0 * T, EI, n_h * np.linspace(0.0, 10.0 * T, n + 1), n, 0.0, -M)[-1]
+    assert kappa == pytest.approx(3.2e8, rel=1e-9)
+    spring, deflection = np.array([1.0, 1.0]), np.array([1.0, -1.0 + 4.0e-6])  # error 2e-6 of 2
+    assert _balanced(spring, deflection, 0.0, kappa)
+    assert not _balanced(spring, np.array([1.0, -1.0 + 4.0e-3]), 0.0, kappa)
+    assert not _balanced(spring, deflection, 0.0, 1.0)  # well conditioned: 1e-6 still holds
+
+
 @needs_opensees
-def test_ill_conditioned_solve_is_refused():
-    # beta L = 0.05 in 2000 elements: the stiffness spans about 1e17, so the
-    # spring reactions no longer balance the head shear.
-    with pytest.raises(RuntimeError, match="balance"):
-        solve_lateral_pile(0.05 / BETA, EI, K, n_elements=MAX_ELEMENTS, head_shear=H)
+def test_long_linear_pile_head_moment_at_max_elements():
+    # Was refused by the fixed 1e-6 balance tolerance. Continuous ODE
+    # (y'''' = -Z y, Z = z / T): By 1.61940, B_theta -1.74677.
+    n_h, n = 1.0e3, MAX_ELEMENTS
+    T = (EI / n_h) ** 0.2
+    k = n_h * np.linspace(0.0, 10.0 * T, n + 1)
+    out = solve_lateral_pile(10.0 * T, EI, k, n_elements=n, head_moment=-M)
+    assert out["deflection"][0] * EI / (M * T**2) == pytest.approx(1.61940, rel=1e-4)
+    assert out["rotation"][0] * EI / (M * T) == pytest.approx(-1.74677, rel=1e-4)
