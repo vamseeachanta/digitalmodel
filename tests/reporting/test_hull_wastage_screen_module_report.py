@@ -4,7 +4,8 @@
 """Hand-calculation oracle and delivery-integrity checks for the report (#7120).
 
 Revision A covers screen.py; revision B adds pitting.py; revision C adds the
-unstiffened plate path of buckling.py; revision D adds the tm_csv.py reader.
+unstiffened plate path of buckling.py; revision D adds the tm_csv.py reader;
+revision E adds the worked global check of screen.global_screen.
 """
 
 import hashlib
@@ -243,3 +244,68 @@ def test_report_lists_f6_as_fixed_with_the_csv_refusals():
     assert "<b>F6, fixed (revision D).</b>" in page
     assert "Table 7. CSV refusals, each naming its row and field." in page
     assert "CSV row 3 field id: nonempty unique identifier without surrounding whitespace" in page
+
+
+def section_by_hand(t):
+    """Revision E section, plate thickness t [m] on every member (CSR Ch13 Sec2 [2.2.2]).
+
+    Bottom strake 2.0 m wide at z = 0, deck strake 1.0 m wide at z = 2.0 m and a
+    1.0 m vertical web centred at z = 1.0 m; depth D = 2.0 m.
+    """
+    area = 2 * t + t + t
+    na = (2 * t * 0.0 + t * 2.0 + t * 1.0) / area
+    inertia = (2 * t * na**2 + t * (2.0 - na) ** 2 + t * (1.0 - na) ** 2
+               + 2.0 * t**3 / 12 + 1.0 * t**3 / 12 + t * 1.0**3 / 12)
+    return {"area_m2": area, "neutral_axis_m": na, "inertia_m4": inertia,
+            "sm_deck_m3": inertia / (2.0 - na), "sm_keel_m3": inertia / na}
+
+
+def assert_global_oracle(data):
+    g = data["global"]
+    # Gross offered 12 - 1 = 11 mm on every member; NA = (0.011 x 2 + 0.011 x 1) / 0.044 = 0.75 m.
+    gross = section_by_hand(0.011)
+    close(gross["area_m2"], 0.044)
+    close(gross["neutral_axis_m"], 0.75)
+    for case, lower_mm in (("renew", 8.8), ("accept", 10.3)):
+        r = g[case]
+        assert set(r["gross"]) == set(gross)
+        for key, value in gross.items():
+            close(r["gross"][key], value)
+        measured = section_by_hand(lower_mm / 1000)
+        for key, value in measured.items():
+            close(r["measured"][key], value)
+        for key in ("sm_deck_m3", "sm_keel_m3"):
+            close(r["modulus_ratios"][key], measured[key] / gross[key])
+        # Neutral-axis zone: the 1.0 m web at its lower bound, against 11 - 0.5 x 3 = 9.5 mm.
+        close(r["na_area_m2"], lower_mm / 1000)
+        close(r["na_required_m2"], 0.0095)
+    renew, accept = g["renew"], g["accept"]
+    # 8.8 mm: both moduli at 0.800 of gross, below 0.9; web area 0.0088 < 0.0095 m2.
+    assert renew["status"] == "RENEW"
+    assert renew["failed_checks"] == ["deck_modulus", "bottom_modulus", "neutral_axis_area"]
+    assert round(renew["modulus_ratios"]["sm_deck_m3"], 3) == 0.800
+    assert g["renew_local_status"] == "ACCEPT"
+    # 10.3 mm: ratio 0.936 >= 0.9 and web area 0.0103 >= 0.0095 m2.
+    assert accept["status"] == "ACCEPT" and accept["failed_checks"] == []
+    assert round(accept["modulus_ratios"]["sm_keel_m3"], 3) == 0.936
+    assert accept["age_applicability"]["status"] == "AGE_THRESHOLD_MET"
+    assert accept["age_applicability"]["applicable"] is True
+    assert g["percentage_family"]["status"] == "NOT_EVALUATED"
+    assert g["incomplete_section"]["status"] == "NOT_EVALUATED"
+    # F7: one web from keel to deck (top at D >= 0.9D) cannot sit in the neutral-axis zone.
+    assert g["full_depth_web_refusal"] == "deck zone must match geometry above or crossing the 0.9D line"
+
+
+def test_committed_global_matches_hand_calculation():
+    assert_global_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_global_matches_hand_calculation():
+    assert_global_oracle(builder().calculate())
+
+
+def test_wrong_global_value_fails_oracle():
+    data = builder().calculate()
+    data["global"]["renew"]["measured"]["inertia_m4"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_global_oracle(data)
