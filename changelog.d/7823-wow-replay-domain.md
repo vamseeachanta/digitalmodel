@@ -1,0 +1,1 @@
+- WoWEstimate.replay_wow_hours refuses a step count that is not a finite positive integer, a non-finite, boolean or text duration, and bytes-like Hs records; an Hs within 1e-9 relative of the limit counts as on it (#7823).

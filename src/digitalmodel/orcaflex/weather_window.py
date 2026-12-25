@@ -19,7 +19,8 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit, within_limit_each
 
 
 # ---------------------------------------------------------------------------
@@ -379,6 +380,16 @@ class WoWEstimate(BaseModel):
     operability_pct: float = Field(70.0, gt=0.0, le=100.0, description="Operability (%)")
     contingency_factor: float = Field(1.5, ge=1.0, description="Contingency factor on WoW")
 
+    @field_validator("operation_duration_hours", "operability_pct", "contingency_factor", mode="before")
+    @classmethod
+    def _real_finite(cls, value: object, info) -> float:
+        """Refuse booleans, text, None, complex and non-finite values (#7823)."""
+        check = validate.positive if info.field_name == "operation_duration_hours" else validate.finite
+        try:
+            return check(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
     def estimate_wow_hours(self) -> Dict[str, float]:
         """Screen using the operability fraction, ignoring storm clustering.
 
@@ -405,17 +416,44 @@ class WoWEstimate(BaseModel):
         Starts after the last feasible start are right-censored and excluded.
         Raise ValueError if no complete window exists. The conditional mean
         ignores operability_pct. Only the design wait includes contingency.
-        """
-        if not math.isfinite(time_step_hours) or time_step_hours <= 0:
-            raise ValueError("time_step_hours must be finite and positive")
-        hs = np.asarray(hs_timeseries, dtype=float)
-        if hs.ndim != 1 or np.isinf(hs).any() or (hs < 0).any():
-            raise ValueError("expected a series of nonnegative Hs values or NaN")
-        if not math.isfinite(hs_limit) or hs_limit <= 0:
-            raise ValueError("hs_limit must be finite and positive")
 
-        steps = math.ceil(self.operation_duration_hours / time_step_hours)
-        bad = np.r_[0, np.cumsum(~(hs <= hs_limit))]
+        Domain: hs_limit and time_step_hours are finite positive real scalars
+        (TypeError for booleans, text, None or complex). hs_timeseries is a
+        1-D series of nonnegative real numbers or NaN; bytes-like or text
+        records, booleans, complex, time values, None and masked entries are
+        refused with ValueError. An Hs within 1e-9 relative of hs_limit counts
+        as on it. The step count is the duration over the time step, rounded
+        up unless within 1e-9 relative of a whole number; a count that is not
+        a finite positive integer is refused with ValueError.
+        """
+        time_step_hours = validate.positive("time_step_hours", time_step_hours)
+        hs_limit = validate.positive("hs_limit", hs_limit)
+        msg = "expected a series of nonnegative Hs values or NaN"
+        if isinstance(hs_timeseries, (bytes, bytearray, memoryview, str)):
+            raise ValueError(f"{msg}, got {type(hs_timeseries).__name__}")
+        # The float cast would read a None cell as NaN, a missing sample.
+        if any(item is None for item in np.asarray(hs_timeseries, dtype=object).flat):
+            raise ValueError(f"{msg}, got None")
+        try:
+            hs = validate.non_negative_values("Hs", hs_timeseries)
+        except ValueError as exc:
+            # Only the last check, finiteness or sign, raises without a cause;
+            # the type checks have passed, so the float cast hides nothing.
+            if exc.__cause__ is not None:
+                raise ValueError(msg) from exc
+            hs = np.asarray(hs_timeseries, dtype=float)
+        if hs.ndim != 1 or np.isinf(hs).any() or (hs < 0).any():
+            raise ValueError(msg)
+
+        ratio = self.operation_duration_hours / time_step_hours
+        if not (math.isfinite(ratio) and ratio > 0):
+            raise ValueError(f"step count must be a finite positive integer, got {ratio!r}")
+        steps = math.floor(ratio)
+        if not within_limit(ratio, steps):
+            steps += 1
+        if steps > hs.size:
+            raise ValueError("no complete weather window for the operation")
+        bad = np.r_[0, np.cumsum(~within_limit_each(hs, hs_limit))]
         starts = np.flatnonzero(bad[steps:] == bad[:-steps])
         if not starts.size:
             raise ValueError("no complete weather window for the operation")
