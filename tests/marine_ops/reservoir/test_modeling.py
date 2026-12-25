@@ -2005,3 +2005,45 @@ class TestBuildupRefusesNumpyTimes:
         w = self._buildup(float)
         w.test_data[0] = (np.datetime64("2026-12-24"), w.test_data[0][1])
         assert w.analyze_buildup_test()["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+
+
+class TestBuildupRateAndTpTypes:
+    """Round 6, point 1: rate and tp are type-checked like the records."""
+
+    @pytest.mark.parametrize("bad", [
+        True, np.bool_(True), np.timedelta64(86400000000000, "ns"),
+        np.datetime64("2026-12-24"), "100", np.complex128(100), np.ma.masked,
+        timedelta(hours=24), datetime(2026, 12, 24),
+    ], ids=["bool", "bool_", "td64_ns", "dt64", "str", "complex", "masked",
+            "timedelta", "datetime"])
+    @pytest.mark.parametrize("arg", ["flow_rate_stb_d", "producing_time_hours"])
+    def test_non_real_rate_or_tp_raises(self, arg, bad):
+        wta = _ideal_horner_buildup(100.0, 24.0)
+        kwargs = {"flow_rate_stb_d": 100.0, "producing_time_hours": 24.0, arg: bad}
+        with pytest.raises(TypeError, match=arg):
+            wta.analyze_buildup_test(**kwargs)
+
+    @pytest.mark.parametrize("bad", [True, np.timedelta64(24, "h")], ids=["bool", "td64"])
+    def test_non_real_tp_on_constructor_raises(self, bad):
+        ref = _ideal_horner_buildup(100.0, 24.0)
+        wta = WellTestAnalysis(ref.reservoir, ref.well, flow_rate_stb_d=100.0,
+                               producing_time_hours=bad)
+        wta.test_data = list(ref.test_data)
+        with pytest.raises(TypeError, match="producing_time_hours"):
+            wta.analyze_buildup_test()
+
+    @pytest.mark.parametrize("arg", ["flow_rate_stb_d", "producing_time_hours"])
+    def test_none_still_reports_missing_input(self, arg):
+        wta = _ideal_horner_buildup(100.0, 24.0)
+        kwargs = {"flow_rate_stb_d": 100.0, "producing_time_hours": 24.0}
+        del kwargs[arg]
+        with pytest.raises(ValueError, match=f"{arg} is required"):
+            wta.analyze_buildup_test(**kwargs)
+
+    @pytest.mark.parametrize("bad", [None, np.ma.masked, np.complex128(3990), "3990"],
+                             ids=["none", "masked", "complex", "str"])
+    def test_non_real_record_raises(self, bad):
+        w = TestBuildupRefusesNumpyTimes._buildup(float)
+        w.test_data[5] = (w.test_data[5][0], bad)
+        with pytest.raises(TypeError, match="pressure"):
+            w.analyze_buildup_test()

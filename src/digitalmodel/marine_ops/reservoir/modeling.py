@@ -20,6 +20,8 @@ from abc import ABC, abstractmethod
 import warnings
 from datetime import datetime, timedelta
 
+from digitalmodel.common.validate import positive, real
+
 from ..arps import arps_cumulative, arps_rate
 from .properties import ReservoirProperties, RockProperties, FluidProperties, PVTProperties
 
@@ -489,15 +491,17 @@ class WellTestAnalysis:
             'producing_time_hours',
             self.producing_time_hours if producing_time_hours is None else producing_time_hours)
         
-        # Convert to numpy arrays. A float cast turns a NumPy time
-        # (timedelta64/datetime64) into a bare count of its units, so such
-        # values are refused first; the pwf time is not used and not checked.
-        for i, (t, p) in enumerate(self.test_data):
-            if i > 0:
-                self._refuse_numpy_non_real('shut-in time', t)
-            self._refuse_numpy_non_real('pressure', p)
-        times = np.array([t for t, p in self.test_data[1:]], dtype=float)
-        pressures = np.array([p for t, p in self.test_data], dtype=float)
+        # Accepted domain: rate, tp, every shut-in time (h) and every
+        # pressure (psi) is a real scalar (Python or NumPy int or float,
+        # Decimal, Fraction, 0-d numeric array). A bool, str, None, masked,
+        # complex, date or time value (a timedelta64 would cast to a bare
+        # unit count) raises TypeError. Finiteness and sign of the records
+        # are checked below; the pwf time is not used and not checked.
+        records = [(t if i == 0 else real('shut-in time (h)', t),
+                    real('pressure (psi)', p))
+                   for i, (t, p) in enumerate(self.test_data)]
+        times = np.array([t for t, p in records[1:]], dtype=float)
+        pressures = np.array([p for t, p in records], dtype=float)
         
         # Record 0 is pwf, the flowing pressure just before shut-in. Its
         # timestamp is a placeholder, so it is not a shut-in observation and
@@ -600,23 +604,16 @@ class WellTestAnalysis:
         }
     
     @staticmethod
-    def _refuse_numpy_non_real(name: str, value: object) -> None:
-        """Raise TypeError for a bool, or a NumPy value that is not int or float."""
-        if isinstance(value, bool) or (isinstance(value, (np.generic, np.ndarray))
-                                       and np.asarray(value).dtype.kind not in "iuf"):
-            raise TypeError(f"{name} must be a real number in hours or psi, "
-                            f"got {value!r}; convert a timedelta64 with "
-                            "/ np.timedelta64(1, 'h')")
-    
-    @staticmethod
     def _positive_input(name: str, value: Optional[float]) -> float:
-        """Return value as a finite positive float or raise ValueError."""
+        """Return value as a finite positive float.
+
+        None raises ValueError (input missing); a non-real value raises
+        TypeError and a non-finite or non-positive one ValueError
+        (digitalmodel.common.validate.positive).
+        """
         if value is None:
             raise ValueError(f"{name} is required for Horner buildup analysis")
-        value = float(value)
-        if not np.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive, got {value}")
-        return value
+        return positive(name, value)
     
     def _calculate_r_squared(self, x: np.ndarray, y: np.ndarray, coeffs: np.ndarray) -> float:
         """Calculate R-squared for linear fit."""
