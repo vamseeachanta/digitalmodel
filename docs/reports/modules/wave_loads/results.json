@@ -1,32 +1,32 @@
 {
   "by_step": {
     "coefficient_rule": {
-      "moment": 0.979282410561,
-      "shear": 0.953839095648
+      "moment": 0.97928241,
+      "shear": 0.9538391
     },
     "current": {
-      "moment": 1.59428795104,
-      "shear": 1.78820956428
+      "moment": 1.594288,
+      "shear": 1.7882096
     },
     "current_profile": {
-      "moment": 1.02115588845,
-      "shear": 1.04839485461
+      "moment": 1.0211559,
+      "shear": 1.0483949
     },
     "doppler": {
-      "moment": 0.974606038736,
-      "shear": 0.999629388492
+      "moment": 0.97460604,
+      "shear": 0.99962939
     },
     "kinematics_factor": {
-      "moment": 1.27635495048,
-      "shear": 1.25896063951
+      "moment": 1.276355,
+      "shear": 1.2589606
     },
     "roughness": {
-      "moment": 1.58426284352,
-      "shear": 1.57469790914
+      "moment": 1.5842628,
+      "shear": 1.5746979
     },
     "theory": {
-      "moment": 1.32372984948,
-      "shear": 1.26519462821
+      "moment": 1.3237298,
+      "shear": 1.2651946
     }
   },
   "inputs": {
@@ -54,18 +54,16 @@
       "cm": 1.6,
       "code": "DNV-RP-C205",
       "combined": {
-        "base_shear_N": 427907.434959,
-        "base_shear_phase_rad": 0.182406286027,
-        "overturning_moment_Nm": 34393875.3039,
-        "overturning_moment_phase_rad": 0.146622484821,
-        "period_s": 13.1983482295,
+        "base_shear_N": 427907.43,
+        "overturning_moment_Nm": 34393875.0,
+        "period_s": 13.198348,
         "theory": "stream_function"
       },
       "current_profile": "power_1_7",
-      "inline_current_m_s": 0.96071212472,
-      "kc": 57.1348160027,
+      "inline_current_m_s": 0.96071212,
+      "kc": 57.134816,
       "kinematics_factor": 1.0,
-      "period_used_s": 13.1983482295,
+      "period_used_s": 13.198348,
       "sensitivity": "",
       "statuses": [
         "confirmed",
@@ -73,10 +71,8 @@
       ],
       "surface": "smooth",
       "wave_only": {
-        "base_shear_N": 257988.858868,
-        "base_shear_phase_rad": 0.226552812674,
-        "overturning_moment_Nm": 22422114.1638,
-        "overturning_moment_phase_rad": 0.17833526556,
+        "base_shear_N": 257988.86,
+        "overturning_moment_Nm": 22422114.0,
         "period_s": 12.6,
         "theory": "stream_function"
       }
@@ -87,18 +83,16 @@
       "cm": 1.2,
       "code": "DNV-RP-C205",
       "combined": {
-        "base_shear_N": 672727.529998,
-        "base_shear_phase_rad": 0.0846894294667,
-        "overturning_moment_Nm": 54458314.1364,
-        "overturning_moment_phase_rad": 0.0682498636274,
-        "period_s": 13.1983482295,
+        "base_shear_N": 672727.53,
+        "overturning_moment_Nm": 54458314.0,
+        "period_s": 13.198348,
         "theory": "stream_function"
       },
       "current_profile": "power_1_7",
-      "inline_current_m_s": 0.96071212472,
-      "kc": 57.1348160027,
+      "inline_current_m_s": 0.96071212,
+      "kc": 57.134816,
       "kinematics_factor": 1.0,
-      "period_used_s": 13.1983482295,
+      "period_used_s": 13.198348,
       "sensitivity": "",
       "statuses": [
         "confirmed",
@@ -106,10 +100,8 @@
       ],
       "surface": "rough",
       "wave_only": {
-        "base_shear_N": 394407.957037,
-        "base_shear_phase_rad": 0.104396441225,
-        "overturning_moment_Nm": 34881043.9915,
-        "overturning_moment_phase_rad": 0.0827876895053,
+        "base_shear_N": 394407.96,
+        "overturning_moment_Nm": 34881044.0,
         "period_s": 12.6,
         "theory": "stream_function"
       }
@@ -120,18 +112,16 @@
       "cm": 1.6,
       "code": "API RP 2A-WSD / ISO 19901-1 + 19902",
       "combined": {
-        "base_shear_N": 447885.322581,
-        "base_shear_phase_rad": 0.179373589604,
-        "overturning_moment_Nm": 35101768.8655,
-        "overturning_moment_phase_rad": 0.145469158957,
-        "period_s": 13.2218834699,
+        "base_shear_N": 447885.32,
+        "overturning_moment_Nm": 35101769.0,
+        "period_s": 13.221883,
         "theory": "stream_function"
       },
       "current_profile": "slab",
       "inline_current_m_s": 1.0,
-      "kc": 57.1348160027,
+      "kc": 57.134816,
       "kinematics_factor": 1.0,
-      "period_used_s": 13.2218834699,
+      "period_used_s": 13.221883,
       "sensitivity": "",
       "statuses": [
         "confirmed",
@@ -139,10 +129,8 @@
       ],
       "surface": "smooth",
       "wave_only": {
-        "base_shear_N": 257988.858868,
-        "base_shear_phase_rad": 0.226552812674,
-        "overturning_moment_Nm": 22422114.1638,
-        "overturning_moment_phase_rad": 0.17833526556,
+        "base_shear_N": 257988.86,
+        "overturning_moment_Nm": 22422114.0,
         "period_s": 12.6,
         "theory": "stream_function"
       }
@@ -153,18 +141,16 @@
       "cm": 1.2,
       "code": "API RP 2A-WSD / ISO 19901-1 + 19902",
       "combined": {
-        "base_shear_N": 705284.081003,
-        "base_shear_phase_rad": 0.0833079261519,
-        "overturning_moment_Nm": 55610428.1554,
-        "overturning_moment_phase_rad": 0.0677172030539,
-        "period_s": 13.2218834699,
+        "base_shear_N": 705284.08,
+        "overturning_moment_Nm": 55610428.0,
+        "period_s": 13.221883,
         "theory": "stream_function"
       },
       "current_profile": "slab",
       "inline_current_m_s": 1.0,
-      "kc": 57.1348160027,
+      "kc": 57.134816,
       "kinematics_factor": 1.0,
-      "period_used_s": 13.2218834699,
+      "period_used_s": 13.221883,
       "sensitivity": "",
       "statuses": [
         "confirmed",
@@ -172,10 +158,8 @@
       ],
       "surface": "rough",
       "wave_only": {
-        "base_shear_N": 394407.957037,
-        "base_shear_phase_rad": 0.104396443872,
-        "overturning_moment_Nm": 34881043.9915,
-        "overturning_moment_phase_rad": 0.0827876895053,
+        "base_shear_N": 394407.96,
+        "overturning_moment_Nm": 34881044.0,
         "period_s": 12.6,
         "theory": "stream_function"
       }
@@ -186,18 +170,16 @@
       "cm": 1.6,
       "code": "API RP 2A-WSD / ISO 19901-1 + 19902",
       "combined": {
-        "base_shear_N": 357544.902741,
-        "base_shear_phase_rad": 0.201353679295,
-        "overturning_moment_Nm": 27617930.2269,
-        "overturning_moment_phase_rad": 0.163710249352,
-        "period_s": 13.2218834699,
+        "base_shear_N": 357544.9,
+        "overturning_moment_Nm": 27617930.0,
+        "period_s": 13.221883,
         "theory": "stream_function"
       },
       "current_profile": "slab",
       "inline_current_m_s": 1.0,
-      "kc": 48.5645936023,
+      "kc": 48.564594,
       "kinematics_factor": 0.85,
-      "period_used_s": 13.2218834699,
+      "period_used_s": 13.221883,
       "sensitivity": "",
       "statuses": [
         "confirmed",
@@ -205,10 +187,8 @@
       ],
       "surface": "smooth",
       "wave_only": {
-        "base_shear_N": 191255.505703,
-        "base_shear_phase_rad": 0.267482677473,
-        "overturning_moment_Nm": 16490436.2609,
-        "overturning_moment_phase_rad": 0.209796566769,
+        "base_shear_N": 191255.51,
+        "overturning_moment_Nm": 16490436.0,
         "period_s": 12.6,
         "theory": "stream_function"
       }
@@ -219,18 +199,16 @@
       "cm": 1.2,
       "code": "API RP 2A-WSD / ISO 19901-1 + 19902",
       "combined": {
-        "base_shear_N": 560211.383002,
-        "base_shear_phase_rad": 0.0935997646432,
-        "overturning_moment_Nm": 43569720.2681,
-        "overturning_moment_phase_rad": 0.0762992349227,
-        "period_s": 13.2218834699,
+        "base_shear_N": 560211.38,
+        "overturning_moment_Nm": 43569720.0,
+        "period_s": 13.221883,
         "theory": "stream_function"
       },
       "current_profile": "slab",
       "inline_current_m_s": 1.0,
-      "kc": 48.5645936023,
+      "kc": 48.564594,
       "kinematics_factor": 0.85,
-      "period_used_s": 13.2218834699,
+      "period_used_s": 13.221883,
       "sensitivity": "",
       "statuses": [
         "confirmed",
@@ -238,10 +216,8 @@
       ],
       "surface": "rough",
       "wave_only": {
-        "base_shear_N": 286670.598444,
-        "base_shear_phase_rad": 0.122918804976,
-        "overturning_moment_Nm": 25304277.042,
-        "overturning_moment_phase_rad": 0.0973999927655,
+        "base_shear_N": 286670.6,
+        "overturning_moment_Nm": 25304277.0,
         "period_s": 12.6,
         "theory": "stream_function"
       }
@@ -252,18 +228,16 @@
       "cm": 1.2,
       "code": "API RP 2A-WSD / ISO 19901-1 + 19902",
       "combined": {
-        "base_shear_N": 557451.055576,
-        "base_shear_phase_rad": 0.122336907635,
-        "overturning_moment_Nm": 42010405.807,
-        "overturning_moment_phase_rad": 0.102875329049,
-        "period_s": 13.2218834699,
+        "base_shear_N": 557451.06,
+        "overturning_moment_Nm": 42010406.0,
+        "period_s": 13.221883,
         "theory": "airy"
       },
       "current_profile": "slab",
       "inline_current_m_s": 1.0,
-      "kc": 47.6839977448,
+      "kc": 47.683998,
       "kinematics_factor": 1.0,
-      "period_used_s": 13.2218834699,
+      "period_used_s": 13.221883,
       "sensitivity": "theory: Airy + Wheeler",
       "statuses": [
         "confirmed",
@@ -271,10 +245,8 @@
       ],
       "surface": "rough",
       "wave_only": {
-        "base_shear_N": 272754.222942,
-        "base_shear_phase_rad": 0.173037221588,
-        "overturning_moment_Nm": 23322366.2055,
-        "overturning_moment_phase_rad": 0.139830176947,
+        "base_shear_N": 272754.22,
+        "overturning_moment_Nm": 23322366.0,
         "period_s": 12.6,
         "theory": "airy"
       }
@@ -285,16 +257,14 @@
       "cm": 1.2,
       "code": "API RP 2A-WSD / ISO 19901-1 + 19902",
       "combined": {
-        "base_shear_N": 705545.564308,
-        "base_shear_phase_rad": 0.0780456998098,
-        "overturning_moment_Nm": 57059392.1494,
-        "overturning_moment_phase_rad": 0.0634682062735,
+        "base_shear_N": 705545.56,
+        "overturning_moment_Nm": 57059392.0,
         "period_s": 12.6,
         "theory": "stream_function"
       },
       "current_profile": "slab",
       "inline_current_m_s": 0.0,
-      "kc": 57.1348160027,
+      "kc": 57.134816,
       "kinematics_factor": 1.0,
       "period_used_s": 12.6,
       "sensitivity": "no Doppler shift",
@@ -304,10 +274,8 @@
       ],
       "surface": "rough",
       "wave_only": {
-        "base_shear_N": 394407.957037,
-        "base_shear_phase_rad": 0.104396443872,
-        "overturning_moment_Nm": 34881043.9915,
-        "overturning_moment_phase_rad": 0.0827876895053,
+        "base_shear_N": 394407.96,
+        "overturning_moment_Nm": 34881044.0,
         "period_s": 12.6,
         "theory": "stream_function"
       }
@@ -318,18 +286,16 @@
       "cm": 1.2,
       "code": "API RP 2A-WSD / ISO 19901-1 + 19902",
       "combined": {
-        "base_shear_N": 672727.529998,
-        "base_shear_phase_rad": 0.0846894381132,
-        "overturning_moment_Nm": 54458314.1364,
-        "overturning_moment_phase_rad": 0.0682498636274,
-        "period_s": 13.1983482295,
+        "base_shear_N": 672727.53,
+        "overturning_moment_Nm": 54458314.0,
+        "period_s": 13.198348,
         "theory": "stream_function"
       },
       "current_profile": "power_1_7",
-      "inline_current_m_s": 0.96071212472,
-      "kc": 57.1348160027,
+      "inline_current_m_s": 0.96071212,
+      "kc": 57.134816,
       "kinematics_factor": 1.0,
-      "period_used_s": 13.1983482295,
+      "period_used_s": 13.198348,
       "sensitivity": "current: 1/7 power law",
       "statuses": [
         "confirmed",
@@ -337,28 +303,26 @@
       ],
       "surface": "rough",
       "wave_only": {
-        "base_shear_N": 394407.957037,
-        "base_shear_phase_rad": 0.104396443872,
-        "overturning_moment_Nm": 34881043.9915,
-        "overturning_moment_phase_rad": 0.0827876895053,
+        "base_shear_N": 394407.96,
+        "overturning_moment_Nm": 34881044.0,
         "period_s": 12.6,
         "theory": "stream_function"
       }
     }
   ],
   "summary": {
-    "combined_moment_max": 55610428.1554,
-    "combined_moment_min": 27617930.2269,
-    "combined_moment_ratio": 2.01356248273,
-    "combined_shear_max": 705284.081003,
-    "combined_shear_min": 357544.902741,
-    "combined_shear_ratio": 1.97257484472,
-    "wave_moment_max": 34881043.9915,
-    "wave_moment_min": 16490436.2609,
-    "wave_moment_ratio": 2.11522869618,
-    "wave_shear_max": 394407.957037,
-    "wave_shear_min": 191255.505703,
-    "wave_shear_ratio": 2.06220446092
+    "combined_moment_max": 55610428.0,
+    "combined_moment_min": 27617930.0,
+    "combined_moment_ratio": 2.0135625,
+    "combined_shear_max": 705284.08,
+    "combined_shear_min": 357544.9,
+    "combined_shear_ratio": 1.9725748,
+    "wave_moment_max": 34881044.0,
+    "wave_moment_min": 16490436.0,
+    "wave_moment_ratio": 2.1152287,
+    "wave_shear_max": 394407.96,
+    "wave_shear_min": 191255.51,
+    "wave_shear_ratio": 2.0622045
   },
   "worked": {
     "api_rough": {
@@ -366,38 +330,32 @@
       "cm": 1.2
     },
     "dnv_smooth": {
-      "cd": 0.487841622157,
-      "cm": 1.84441490192,
-      "psi": 0.750525572549
+      "cd": 0.4878416222,
+      "cm": 1.844414902,
+      "psi": 0.7505255725
     },
     "drag_only": {
-      "base_shear_N": 1415.8522251,
-      "base_shear_phase_rad": 1.28372949508e-10,
-      "overturning_moment_Nm": 30621.1616273,
-      "overturning_moment_phase_rad": 1.28372949508e-10,
+      "base_shear_N": 1415.852225,
+      "overturning_moment_Nm": 30621.16163,
       "period_s": 8.0,
       "theory": "airy"
     },
     "inertia_only": {
-      "base_shear_N": 13997.7815417,
-      "base_shear_phase_rad": 1.57079632679,
-      "overturning_moment_Nm": 258694.585155,
-      "overturning_moment_phase_rad": 1.57079632679,
+      "base_shear_N": 13997.78154,
+      "overturning_moment_Nm": 258694.5852,
       "period_s": 8.0,
       "theory": "airy"
     },
-    "k_per_m": 0.0654324106163,
-    "kc": 6.53602495626,
+    "k_per_m": 0.06543241062,
+    "kc": 6.536024956,
     "load_dnv_smooth": {
-      "base_shear_N": 13997.7815417,
-      "base_shear_phase_rad": 1.57079632681,
-      "overturning_moment_Nm": 258694.585155,
-      "overturning_moment_phase_rad": 1.57079632679,
+      "base_shear_N": 13997.78154,
+      "overturning_moment_Nm": 258694.5852,
       "period_s": 8.0,
       "theory": "airy"
     },
     "theory_reference_case": "stream_function",
-    "u_max_m_s": 0.817003119532,
-    "wavelength_m": 96.0255819402
+    "u_max_m_s": 0.8170031195,
+    "wavelength_m": 96.02558194
   }
 }

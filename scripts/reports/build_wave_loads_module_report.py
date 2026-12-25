@@ -72,14 +72,20 @@ INVENTORY = {
 AIRY = {"height": 2.0, "period": 8.0, "depth": 30.0, "diameter": 1.0, "stretching": "none"}
 
 
-def sig(value):
-    """Round floats to 12 significant digits so the files do not depend on the last bits of libm."""
+def sig(value, digits=10):
+    """Round floats to ``digits`` significant digits.
+
+    The iterative stream-function and phase solutions differ in the 12th digit
+    between machines, so the committed files keep 10 digits for the closed-form
+    example and 8 for the spread; the hand checks use a relative tolerance of 1e-9
+    and 1e-7 respectively.
+    """
     if isinstance(value, float):
-        return float(f"{value:.12g}")
+        return float(f"{value:.{digits}g}")
     if isinstance(value, dict):
-        return {k: sig(v) for k, v in value.items()}
+        return {k: sig(v, digits) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
-        return [sig(v) for v in value]
+        return [sig(v, digits) for v in value]
     return value
 
 
@@ -97,7 +103,6 @@ def embedded_json(value):
 
 def load_dict(w):
     return {"base_shear_N": w.base_shear, "overturning_moment_Nm": w.overturning_moment,
-            "base_shear_phase_rad": w.base_shear_phase, "overturning_moment_phase_rad": w.overturning_moment_phase,
             "period_s": w.period, "theory": w.theory}
 
 
@@ -112,7 +117,14 @@ def calculate():
     dnv = wl.dnv_coefficients(kc, 0.0)
     api = wl.api_coefficients("rough")
     rows = wl.reference_spread()
-    return sig({
+    spread = sig([{
+            "code": r.basis.code, "surface": r.basis.surface, "sensitivity": r.basis.sensitivity,
+            "kinematics_factor": r.basis.kinematics_factor, "current_profile": r.basis.current_profile,
+            "chart_region": r.choice.region, "period_used_s": r.period_used, "inline_current_m_s": r.inline_current,
+            "kc": r.kc, "cd": r.coeff.cd, "cm": r.coeff.cm, "statuses": r.basis.statuses(r.coeff),
+            "wave_only": load_dict(r.wave_only), "combined": load_dict(r.combined),
+        } for r in rows], 8)
+    return {**sig({
         "inputs": {"airy": AIRY, "reference_case": wl.REFERENCE_CASE},
         "worked": {
             "k_per_m": wave.k, "wavelength_m": wave.wavelength, "u_max_m_s": u_m, "kc": kc,
@@ -124,16 +136,7 @@ def calculate():
             "inertia_only": load_dict(wl.morison_member_load(wave, a["diameter"], 0.0, dnv.cm)),
             "theory_reference_case": wl.select_theory(18.6, 12.6, 100.0).region,
         },
-        "spread": [{
-            "code": r.basis.code, "surface": r.basis.surface, "sensitivity": r.basis.sensitivity,
-            "kinematics_factor": r.basis.kinematics_factor, "current_profile": r.basis.current_profile,
-            "chart_region": r.choice.region, "period_used_s": r.period_used, "inline_current_m_s": r.inline_current,
-            "kc": r.kc, "cd": r.coeff.cd, "cm": r.coeff.cm, "statuses": r.basis.statuses(r.coeff),
-            "wave_only": load_dict(r.wave_only), "combined": load_dict(r.combined),
-        } for r in rows],
-        "summary": wl.spread_summary(rows),
-        "by_step": wl.spread_by_step(rows),
-    })
+    }), "spread": spread, **sig({"summary": wl.spread_summary(rows), "by_step": wl.spread_by_step(rows)}, 8)}
 
 
 def inventory_rows():
@@ -221,7 +224,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4. Reference-case spread from <code>reference_spread()</code>; psi at KC &ge; 12 is the caller input 1.0 on the DNV rows.</p>
 <table><thead><tr><th>Step</th><th>Shear ratio</th><th>Moment ratio</th></tr></thead><tbody>{steps}</tbody></table>
 <p class="caption">Table 5. Ratio caused by each step with the others held fixed, wave plus current (<code>spread_by_step</code>).</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps the API outputs to 12 significant digits.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps the API outputs to 10 significant digits for the worked example and 8 for the spread.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>dnv_coefficients(15, 0.0, -2.0)</code> returned Cd -1.3; a zero psi gave Cd 0. A psi that is not finite and above zero now raises ValueError, as <code>reference_bases</code> already did [S, T].</li>

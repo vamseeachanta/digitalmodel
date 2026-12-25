@@ -83,7 +83,7 @@ def assert_oracle(data):
     s = data["summary"]
     code_rows = [r for r in data["spread"] if not r["sensitivity"]]
     shears = [r["combined"]["base_shear_N"] for r in code_rows]
-    close(s["combined_shear_ratio"], max(shears) / min(shears))
+    close(s["combined_shear_ratio"], max(shears) / min(shears), rel=1e-7)
     assert len(data["spread"]) == 9 and len(code_rows) == 6
 
 
