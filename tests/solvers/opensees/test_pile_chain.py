@@ -1,12 +1,21 @@
 """OpenSees pile chain (#4180): input checks run without openseespy; solves skip without it."""
 
 import math
+from decimal import Decimal, localcontext
 
 import numpy as np
 import pytest
+from scipy.linalg import solve_banded
 
 from digitalmodel.solvers.opensees import is_opensees_available, solve_lateral_pile
-from digitalmodel.solvers.opensees.pile_chain import KAPPA_MAX, MAX_ELEMENTS, _balanced, _check
+from digitalmodel.solvers.opensees.pile_chain import (
+    KAPPA_MAX,
+    MAX_ELEMENTS,
+    _check,
+    _forces,
+    _refine,
+    _stiffness_bands,
+)
 
 needs_opensees = pytest.mark.skipif(not is_opensees_available(), reason="openseespy cannot be imported or loaded")
 
@@ -36,7 +45,9 @@ def test_head_loads_refuse_bad_values(name, bad):
         solve_lateral_pile(L, EI, K, **{name: bad})
 
 
-@pytest.mark.parametrize("bad", [True, np.bool_(True), 4.0, "4", None, 1, 0, MAX_ELEMENTS + 1])
+@pytest.mark.parametrize("bad", [True, np.bool_(True), 4.0, np.float64(4.0), "4", None, 1, 0, MAX_ELEMENTS + 1,
+                                 float("nan"), 4 + 0j, np.timedelta64(4, "s"), np.datetime64("2026-01-01"),
+                                 np.ma.masked])
 def test_n_elements_refuses_bad_values(bad):
     with pytest.raises((TypeError, ValueError)):
         solve_lateral_pile(L, EI, K, n_elements=bad)
@@ -46,6 +57,10 @@ def test_n_elements_refuses_bad_values(bad):
     [K] * 4,  # wrong length for n_elements = 4
     [K, K, -1.0, K, K],
     [K, K, float("nan"), K, K],
+    [float("nan")] * 5,  # a fully missing column
+    [K, K, None, K, K],
+    [K, K, 1 + 0j, K, K],
+    [K, K, np.timedelta64(1, "s"), K, K],
     [K, K, True, K, K],
     np.ma.masked_array([K] * 5, mask=[0, 0, 1, 0, 0]),
     [0.0, 0.0, K, 0.0, 0.0],  # one sprung node: free to rotate
@@ -128,23 +143,169 @@ def test_zero_length_elements_are_refused():
         solve_lateral_pile(5e-324, EI, K, head_shear=H)
 
 
-def test_balance_tolerance_follows_conditioning():
-    # Second reader's repro: linear k, L = 10 T, n = 2000, head moment; kappa =
-    # EI / ((n_h L / 2) h^4) = 3.2e8 and OpenSees balance error 1.0e-6, beyond the
-    # old fixed 1e-6 tolerance. Tolerance now max(1e-6, 100 eps kappa) = 7.1e-6.
-    n_h, n = 1.0e3, MAX_ELEMENTS
-    T = (EI / n_h) ** 0.2
-    kappa = _check(10.0 * T, EI, n_h * np.linspace(0.0, 10.0 * T, n + 1), n, 0.0, -M)[-1]
-    assert kappa == pytest.approx(3.2e8, rel=1e-9)
-    spring, deflection = np.array([1.0, 1.0]), np.array([1.0, -1.0 + 4.0e-6])  # error 2e-6 of 2
-    assert _balanced(spring, deflection, 0.0, kappa)
-    assert not _balanced(spring, np.array([1.0, -1.0 + 4.0e-3]), 0.0, kappa)
-    assert not _balanced(spring, deflection, 0.0, 1.0)  # well conditioned: 1e-6 still holds
+def test_ill_conditioning_message_gives_the_largest_accepted_mesh():
+    # Uniform k: kappa <= 1e11 when n <= beta L (4e11)^(1/4) = 2 x 795.06 = 1590.1
+    # at beta L = 2.0; kappa at 1590 is 1 / (4 (2 / 1590)^4) = 9.986e10.
+    with pytest.raises(ValueError, match=r"use n_elements <= 1590$"):
+        solve_lateral_pile(2.0 / BETA, EI, K, n_elements=MAX_ELEMENTS, head_shear=H)
+    assert _check(2.0 / BETA, EI, K, 1590, H, 0.0)[-1] <= KAPPA_MAX
+
+
+def test_integer_spring_arrays_are_accepted():
+    ref = _check(L, EI, np.full(5, K), 4, H, 0.0)
+    typed = _check(L, EI, np.full(5, K, dtype=np.int32), np.int32(4), np.int32(H), np.int32(0))
+    np.testing.assert_array_equal(typed[3], ref[3])
+
+
+def _model(length, k, n, shear=0.0, moment=0.0):
+    """Node depths, node springs and load vector of the discrete chain."""
+    z = np.linspace(0.0, length, n + 1)
+    tributary = np.full(n + 1, length / n)
+    tributary[[0, -1]] *= 0.5
+    load = np.zeros(2 * (n + 1))
+    load[0], load[1] = shear, moment
+    return z, np.asarray(k, dtype=float) * tributary, load
+
+
+def _exact(z, ei, spring, load):
+    """Solve the same discrete model (float z, springs, EI) in 60-digit Decimal.
+
+    Euler-Bernoulli beam stiffness, DOFs v0, theta0, v1, ...; banded Gaussian
+    elimination without pivoting (the matrix is symmetric positive definite).
+    """
+    size = len(load)
+    with localcontext() as ctx:
+        ctx.prec = 60
+        rows = [dict() for _ in range(size)]
+        e_i = Decimal(ei)
+        for e in range(len(z) - 1):
+            h = Decimal(z[e + 1]) - Decimal(z[e])
+            a, b, c, d = 12 * e_i / h**3, 6 * e_i / h**2, 4 * e_i / h, 2 * e_i / h
+            ke = [[a, b, -a, b], [b, c, -b, d], [-a, -b, a, -b], [b, d, -b, c]]
+            for r in range(4):
+                for col in range(4):
+                    i, j = 2 * e + r, 2 * e + col
+                    rows[i][j] = rows[i].get(j, Decimal(0)) + ke[r][col]
+        for i, s in enumerate(spring):
+            rows[2 * i][2 * i] += Decimal(s)
+        rhs = [Decimal(x) for x in load]
+        for p in range(size):
+            for i in range(p + 1, min(p + 4, size)):
+                if p in rows[i]:
+                    f = rows[i][p] / rows[p][p]
+                    for j, value in rows[p].items():
+                        if j >= p:
+                            rows[i][j] = rows[i].get(j, Decimal(0)) - f * value
+                    rhs[i] -= f * rhs[p]
+        x = [Decimal(0)] * size
+        for p in range(size - 1, -1, -1):
+            x[p] = (rhs[p] - sum(rows[p][j] * x[j] for j in rows[p] if j > p)) / rows[p][p]
+    return np.array([float(t) for t in x])
+
+
+def _free_length(free_fraction, n):
+    """Uniform k on the bottom part only, beta L = 6, as in the second reader's repro."""
+    length = 6.0 / BETA
+    return length, np.where(np.linspace(0.0, 1.0, n + 1) >= free_fraction, K, 0.0)
+
+
+@pytest.mark.parametrize("start", ["float banded solve", "5.75 % high"])
+def test_refinement_corrects_the_free_length_false_pass(start):
+    # Second reader's repro: soil on the bottom 5 %, n = 2000, head shear 100;
+    # kappa 6.1e10, condition number 4.5e15. OpenSees gave y0 = 64.1042 and
+    # |M|max = 1515.57 (5.75 % high) and passed the old balance check; the exact
+    # discrete solution is y0 = 60.6169649, |M|max = 1433.47.
+    length, k = _free_length(0.95, MAX_ELEMENTS)
+    z, spring, load = _model(length, k, MAX_ELEMENTS, shear=H)
+    exact = _exact(z, EI, spring, load)
+    assert exact[0] == pytest.approx(60.6169649, rel=1e-8)
+    if start == "float banded solve":
+        u0 = solve_banded((3, 3), _stiffness_bands(z, EI, spring), load)
+        assert abs(u0[0] / exact[0] - 1.0) > 1e-2  # round-off alone moves it by 1.9 %
+    else:
+        u0 = exact * (64.1042 / 60.6169649)
+    deflection, rotation, moment = _refine(z, EI, spring, H, 0.0, u0[0::2], u0[1::2])
+    np.testing.assert_allclose(deflection, exact[0::2], rtol=0, atol=1e-12 * np.max(np.abs(exact[0::2])))
+    np.testing.assert_allclose(rotation, exact[1::2], rtol=0, atol=1e-12 * np.max(np.abs(exact[1::2])))
+    exact_moment = np.append(*(lambda m: (m[0], -m[1][-1]))(_forces(z, EI, spring, exact)[:2]))
+    assert np.max(np.abs(moment)) == pytest.approx(1433.47, rel=4e-6)  # 6 s.f.
+    np.testing.assert_allclose(moment, exact_moment, rtol=0, atol=1e-6 * 1433.47)
+
+
+@pytest.mark.parametrize("length, k, n", [
+    (*_free_length(0.93, MAX_ELEMENTS), MAX_ELEMENTS),  # was +2.17 % and accepted
+    (12.0 / BETA, np.where(np.linspace(0.0, 1.0, 1001) >= 0.5, K, 0.0), 1000),  # was refused
+    # 1.5 m x 40 mm steel pile, EI 1.11e10, 40 m free + 5 m in clay k = 5e6: was +0.64 %.
+    (45.0, np.where(np.linspace(0.0, 45.0, MAX_ELEMENTS + 1) >= 40.0, 5.0e6, 0.0), MAX_ELEMENTS),
+])
+def test_refined_free_length_piles_match_the_exact_discrete_model(length, k, n):
+    ei = 1.11e10 if length == 45.0 else EI
+    shear = 1.0e6 if length == 45.0 else H
+    z, spring, load = _model(length, k, n, shear=shear)
+    exact = _exact(z, ei, spring, load)
+    u0 = solve_banded((3, 3), _stiffness_bands(z, ei, spring), load)
+    deflection, rotation, _ = _refine(z, ei, spring, shear, 0.0, u0[0::2], u0[1::2])
+    assert deflection[0] == pytest.approx(exact[0], rel=1e-11)
+    assert rotation[0] == pytest.approx(exact[1], rel=1e-11)
+
+
+def test_refinement_refuses_what_it_cannot_refine():
+    # Soil on the bottom 0.5 % at n = 2000: the float solve is 95 % off and the
+    # corrections do not converge, so the result is refused.
+    length, k = _free_length(0.995, MAX_ELEMENTS)
+    z, spring, load = _model(length, k, MAX_ELEMENTS, shear=H)
+    u0 = solve_banded((3, 3), _stiffness_bands(z, EI, spring), load)
+    with pytest.raises(RuntimeError, match="refined"):
+        _refine(z, EI, spring, H, 0.0, u0[0::2], u0[1::2])
+    # A first correction above 10 % means OpenSees did not solve this model.
+    z, spring, load = _model(L, np.full(201, K), 200, shear=H)
+    exact = _exact(z, EI, spring, load)
+    with pytest.raises(RuntimeError, match="refined"):
+        _refine(z, EI, spring, H, 0.0, 1.2 * exact[0::2], 1.2 * exact[1::2])
+    assert _refine(z, EI, spring, H, 0.0, 1.05 * exact[0::2], 1.05 * exact[1::2])[0][0] == pytest.approx(exact[0])
+
+
+def test_refinement_accepts_an_exact_start():
+    # Corrections of an exact start are round-off noise (here 2.1e-16 to 1.1e-16,
+    # each at least 0.8 times the one before), so they never halve.
+    length, k = _free_length(0.95, MAX_ELEMENTS)
+    z, spring, load = _model(length, k, MAX_ELEMENTS, shear=H)
+    exact = _exact(z, EI, spring, load)
+    deflection, rotation, _ = _refine(z, EI, spring, H, 0.0, exact[0::2], exact[1::2])
+    np.testing.assert_allclose(deflection, exact[0::2], rtol=0, atol=1e-14 * np.max(np.abs(exact[0::2])))
+
+
+def test_refinement_refuses_slow_convergence(monkeypatch):
+    # A correction solve that removes only 10 % of the error (rate 0.9) from a
+    # start 1e-11 off: the second correction is 9e-13 <= 1e-12, but the error
+    # left is about 9 times that, so the corrections must also halve.
+    import scipy.linalg
+
+    z, spring, load = _model(L, np.full(201, K), 200, shear=H)
+    exact = _exact(z, EI, spring, load)
+    full = scipy.linalg.solve_banded
+    monkeypatch.setattr(scipy.linalg, "solve_banded", lambda *a, **kw: 0.1 * full(*a, **kw))
+    with pytest.raises(RuntimeError, match="refined"):
+        _refine(z, EI, spring, H, 0.0, (1 + 1e-11) * exact[0::2], (1 + 1e-11) * exact[1::2])
+
+
+def test_refinement_of_a_zero_load_stays_zero():
+    z, spring, _ = _model(L, np.full(201, K), 200)
+    deflection, rotation, moment = _refine(z, EI, spring, 0.0, 0.0, np.zeros(201), np.zeros(201))
+    assert not np.any(deflection) and not np.any(rotation) and not np.any(moment)
+
+
+@needs_opensees
+def test_free_length_repro_through_opensees():
+    length, k = _free_length(0.95, MAX_ELEMENTS)
+    out = solve_lateral_pile(length, EI, k, n_elements=MAX_ELEMENTS, head_shear=H)
+    assert out["deflection"][0] == pytest.approx(60.6169649, rel=1e-8)
+    assert np.max(np.abs(out["moment"])) == pytest.approx(1433.47, rel=4e-6)  # 6 s.f.
 
 
 @needs_opensees
 def test_long_linear_pile_head_moment_at_max_elements():
-    # Was refused by the fixed 1e-6 balance tolerance. Continuous ODE
+    # Was refused by the fixed 1e-6 balance tolerance of the first head. Continuous ODE
     # (y'''' = -Z y, Z = z / T): By 1.61940, B_theta -1.74677.
     n_h, n = 1.0e3, MAX_ELEMENTS
     T = (EI / n_h) ** 0.2
