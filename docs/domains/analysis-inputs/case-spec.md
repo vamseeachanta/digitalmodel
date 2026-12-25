@@ -60,6 +60,12 @@ The load case fills `environment.wave` (`hs_m`, `tp_s`, `heading_deg`), `environ
 The base gives the rest: water depth, seabed, the wave `theory` (required) and its parameters such as `gamma`, and the current `profile`. The one current speed of a load case is taken as the surface speed of that profile.
 A base value the load case would set, or a second wave height or period (`height_m`, `period_s`, `tz_s`), is refused rather than overwritten. The test takes an 18-case matrix (3 governing types x 3 headings x 2 alignments) through the OrcaFlex bridge.
 
+## Example dataset
+
+`parametrics.case_spec_examples.load_case_spec_examples()` reads `data/case_spec_examples/` (`data.json`, `schema.json`, `sources.yml`), and `example_case(id)` returns a copy of one case for the expanders.
+Each numeric value of a case is either cited in `value_sources` (dotted path, source id and locator) or listed in `example_inputs` as an illustrative choice. The loader refuses a value with neither or with both, a path that holds no number, an unknown source, and a case that its solver's writer refuses.
+The first example, `moordyn_chain76_single_line`, is the 76 mm chain line of the MoorDyn writer test. Its line properties come from the MoorPy 1.3.0 `lineProps.chain` coefficients, and its geometry, seabed and solver settings are example inputs. The test writes a 6-case matrix (3 fairlead positions x 2 segment counts) through `to_moordyn_input`.
+
 ## Not yet covered
 
-Structures other than riser and mooring, writers for solvers other than OrcaFlex and MoorDyn, MoorDyn wave and current kinematics and vessel bodies, the curated example dataset, and parametric joint distributions such as a fitted Hs-Tp model (#7287). The joint table and the correlation matrix come from the caller; this module supplies no metocean values.
+Structures other than riser and mooring, writers for solvers other than OrcaFlex and MoorDyn, MoorDyn wave and current kinematics and vessel bodies, riser and OrcaFlex examples in the example dataset, and parametric joint distributions such as a fitted Hs-Tp model (#7287). The joint table and the correlation matrix come from the caller; this module supplies no metocean values.
