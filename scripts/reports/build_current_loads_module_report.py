@@ -84,6 +84,10 @@ def embedded_json(value):
     ).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
+def _sig12(value):
+    return float(f"{float(value):.12g}")
+
+
 def load_row(load):
     return {"force_N": load.force, "moment_seabed_Nm": load.moment_seabed,
             "centre_depth_m": load.centre_depth, "lever_above_seabed_m": load.lever_above_seabed}
@@ -124,8 +128,12 @@ def calculate():
         "spread": spread,
         "summary": spread_summary(rows),
         "by_step": spread_by_step(rows),
-        "sum": {"I0": i0, "I1": i1, "load": load_row(sum_load),
-                "speed_surface_m_s": total.speed(0.0), "speed_50_m_s": total.speed(50.0)},
+        # Gauss-Legendre sums differ in the last bits between NumPy builds; 12 significant
+        # figures keep the rebuild byte-identical and stay far below finding F7 (about 3e-8).
+        "sum": {k: (_sig12(v) if isinstance(v, float) else {n: _sig12(x) for n, x in v.items()})
+                for k, v in {"I0": float(i0), "I1": float(i1), "load": load_row(sum_load),
+                             "speed_surface_m_s": total.speed(0.0),
+                             "speed_50_m_s": total.speed(50.0)}.items()},
         "speed_sweep": [load_row(member_load(slab(v, d), dia, 0.65)) for v in i["sweep_speed_m_s"]],
         "depth_sweep": [load_row(member_load(PROFILE_RULES["power_1_7"](vs, h), dia, 0.65))
                         for h in i["sweep_depth_m"]],
