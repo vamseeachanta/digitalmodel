@@ -1,0 +1,129 @@
+"""Hand-calculation oracle and delivery-integrity checks for the report (#7864)."""
+
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts/reports/build_well_barriers_module_report.py"
+REPORT = ROOT / "docs/reports/modules/well_barriers"
+ARTIFACTS = ("index.html", "results.json", "changes.json", "README.md", "manifest.json")
+
+
+def builder():
+    spec = importlib.util.spec_from_file_location("well_barriers_report", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def hand_pressure(times, pressures, test, hold, allowed):
+    """Independent hold evaluation: linear end value, minimum over the hold."""
+    end_time = times[0] + hold
+    if times[-1] < end_time:
+        end, window = pressures[-1], list(pressures)
+    else:
+        for (t0, p0), (t1, p1) in zip(zip(times, pressures), zip(times[1:], pressures[1:])):
+            if t0 <= end_time <= t1:
+                end = p0 + (p1 - p0) * (end_time - t0) / (t1 - t0)
+                break
+        window = [p for t, p in zip(times, pressures) if t <= end_time] + [end]
+    decline = pressures[0] - end
+    defects = []
+    if min(window) < test:
+        defects.append("below_test_pressure")
+    if decline > allowed:
+        defects.append("decline")
+    if times[-1] < end_time:
+        defects.append("short_record")
+    return {"end_pressure": end, "decline": decline, "minimum_pressure": min(window),
+            "defects": defects, "passes": not defects}
+
+
+def hand_bond(depths, index, min_index, min_length):
+    """Independent run search: a segment is bonded when both ends are bonded."""
+    runs, top = [], None
+    for z0, z1, b0, b1 in zip(depths, depths[1:], index, index[1:]):
+        if b0 >= min_index and b1 >= min_index:
+            top = z0 if top is None else top
+            base = z1
+        elif top is not None:
+            runs.append((top, base))
+            top = None
+    if top is not None:
+        runs.append((top, base))
+    longest = max(runs, key=lambda r: r[1] - r[0], default=None)
+    length = 0.0 if longest is None else longest[1] - longest[0]
+    return {"longest_bonded_length": length,
+            "bonded_top": None if longest is None else longest[0],
+            "total_bonded_length": sum(b - t for t, b in runs),
+            "passes": longest is not None and length >= min_length}
+
+
+def assert_oracle(data):
+    i = data["inputs"]
+    pt, cb = i["pressure_test"], i["cement_bond"]
+    # Worked example by hand: the hold ends on the 30 min reading, 4964 psi.
+    w = data["pressure_worked"]
+    assert (w["start_pressure"], w["end_pressure"], w["decline"]) == (5000.0, 4964.0, 36.0)
+    assert w["minimum_pressure"] == 4964.0 and w["passes"] and w["defects"] == []
+    b = data["bond_worked"]
+    assert (b["longest_bonded_length"], b["bonded_top"], b["bonded_base"]) == (12.0, 2010.0, 2022.0)
+    assert (b["total_bonded_length"], b["logged_length"]) == (18.0, 30.0) and b["passes"]
+    for hold, row in zip(pt["sweep_hold_minutes"], data["pressure_hold_sweep"], strict=True):
+        exp = hand_pressure(pt["times_min"], pt["pressures_psi"], pt["test_pressure"],
+                            hold, pt["allowed_decline"])
+        for key in ("end_pressure", "decline", "minimum_pressure"):
+            assert row[key] == pytest.approx(exp[key], rel=1e-12)
+        assert row["defects"] == exp["defects"] and row["passes"] is exp["passes"]
+    for allowed, row in zip(pt["sweep_allowed_decline"], data["pressure_decline_sweep"], strict=True):
+        exp = hand_pressure(pt["times_min"], pt["pressures_psi"], pt["test_pressure"],
+                            pt["hold_minutes"], allowed)
+        assert row["defects"] == exp["defects"] and row["passes"] is exp["passes"]
+    for k, row in zip(cb["sweep_min_bond_index"], data["bond_index_sweep"], strict=True):
+        exp = hand_bond(cb["depths_m"], cb["bond_index"], k, cb["min_bonded_length_m"])
+        for key, value in exp.items():
+            assert row[key] == pytest.approx(value, rel=1e-12) if isinstance(value, float) else row[key] == value
+    for length, row in zip(cb["sweep_min_bonded_length_m"], data["bond_length_sweep"], strict=True):
+        exp = hand_bond(cb["depths_m"], cb["bond_index"], cb["min_bond_index"], length)
+        assert row["passes"] is exp["passes"]
+
+
+def test_committed_results_match_hand_calculation():
+    assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_matches_hand_calculation():
+    assert_oracle(builder().calculate())
+
+
+def test_wrong_value_fails_oracle():
+    data = builder().calculate()
+    data["pressure_hold_sweep"][1]["end_pressure"] += 0.01
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_rebuild_is_byte_identical(tmp_path):
+    builder().build(tmp_path)
+    for name in ARTIFACTS:
+        assert (tmp_path / name).read_bytes() == (REPORT / name).read_bytes(), name
+
+
+def test_manifest_binds_artifacts_and_sources():
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    for name, digest in manifest["artifacts"].items():
+        assert hashlib.sha256((REPORT / name).read_bytes()).hexdigest() == digest, name
+    for path, digest in manifest["sources"].items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
+
+
+def test_report_has_ten_sections_revision_table_and_index_pointer():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for k in range(1, 11):
+        assert f'id="s{k}"' in text
+    assert "Revision history" in text and "changes-panel" in text
+    assert "reports/modules/well_barriers/index.html" in (ROOT / "docs/README.md").read_text(encoding="utf-8")

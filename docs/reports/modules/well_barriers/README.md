@@ -1,0 +1,19 @@
+# Well barriers module report
+
+The [module report](index.html) reviews the pressure-test and cement-bond
+acceptance checks of `src/digitalmodel/well/barriers`, works one synthetic
+pressure record and one synthetic bond log by hand, and sweeps hold duration,
+allowed decline, bond-index threshold and minimum bonded length. It records
+no defect needing a code change and four open findings. The other four
+sub-modules are left to follow-up reports.
+
+Rebuild from the repository root:
+
+```sh
+uv run python scripts/reports/build_well_barriers_module_report.py --output-dir docs/reports/modules/well_barriers
+```
+
+The builder uses the standard library and the public package only. It writes
+`index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
+`tests/reporting/test_well_barriers_module_report.py` checks the hand
+calculation against `results.json`, a byte-identical rebuild and the manifest.
