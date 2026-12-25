@@ -152,6 +152,13 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             _check_end_stiffness_table(row["flex_joint_stiffness"])
         if "normal_drag" in row:
             _check_normal_drag(row["normal_drag"])
+        has_joint = "stress_joint" in row
+        if (row["top_termination"] == "tapered_stress_joint") != has_joint:
+            raise CatalogueValidationError(
+                "a tapered-stress-joint row, and only such a row, carries stress_joint"
+            )
+        if has_joint:
+            _check_stress_joint(row["stress_joint"], row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -169,6 +176,23 @@ def _check_end_stiffness_table(table: dict[str, Any]) -> None:
         raise CatalogueValidationError("flex-joint stiffness: angles must increase")
     if any(m < 0 for m in moments):
         raise CatalogueValidationError("flex-joint stiffness: moments must be >= 0")
+
+
+def _check_stress_joint(joint: dict[str, Any], row: dict[str, Any]) -> None:
+    """OD profile over the section: arc length 0 to the section length, OD > bore, meets the pipe."""
+    arcs, ods = joint["arc_length_m"], joint["od_m"]
+    if len(arcs) != len(ods):
+        raise CatalogueValidationError("stress joint: arc length and OD counts differ")
+    if not all(math.isfinite(v) for v in (*arcs, *ods, joint["length_m"], joint["id_m"])):
+        raise CatalogueValidationError("stress joint: values must be finite")
+    if arcs[0] != 0 or any(b <= a for a, b in zip(arcs, arcs[1:])):
+        raise CatalogueValidationError("stress joint: arc lengths must start at 0 and increase")
+    if not math.isclose(arcs[-1], joint["length_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("stress joint: profile must end at the section length")
+    if min(ods) <= joint["id_m"]:
+        raise CatalogueValidationError("stress joint: OD must exceed the bore along the profile")
+    if not math.isclose(ods[-1], row["od_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("stress joint: profile must end at the riser pipe OD")
 
 
 def _check_normal_drag(drag: dict[str, Any]) -> None:
@@ -481,5 +505,9 @@ def load_mooring_chain(
 def load_scr_configurations(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
-    """Load steel catenary riser configuration rows from a catalogue directory (#7289)."""
+    """Load steel catenary riser configuration rows from a catalogue directory (#7289).
+
+    A ``tapered_stress_joint`` row carries ``stress_joint``, its End A section
+    and OD profile; ``_check_stress_joint`` gives the checks applied.
+    """
     return load_database("scr_configurations", directory, allow_synthetic=allow_synthetic)

@@ -42,7 +42,8 @@
         "wave_period_s": "s",
         "current_reference_speed_m_per_s": "m/s",
         "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)",
-        "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s"
+        "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s",
+        "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m"
       }
     },
     "records": {
@@ -314,6 +315,62 @@
                     }
                   }
                 }
+              }
+            }
+          },
+          "stress_joint": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "end",
+              "line_type",
+              "length_m",
+              "target_segment_length_m",
+              "source_name",
+              "arc_length_m",
+              "od_m",
+              "id_m",
+              "coating_thickness_m"
+            ],
+            "properties": {
+              "end": {
+                "const": "A"
+              },
+              "line_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "target_segment_length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "source_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "arc_length_m": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "od_m": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "$ref": "#/$defs/positive"
+                }
+              },
+              "id_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "coating_thickness_m": {
+                "type": "number",
+                "minimum": 0
               }
             }
           }

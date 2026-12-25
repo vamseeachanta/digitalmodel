@@ -47,7 +47,8 @@
         "support_path.origin_position_m": "m (vessel axes, OrcaFlex SupportPathOriginPos)",
         "support_path.origin_orientation_deg": "deg (OrcaFlex SupportPathOriginOrientation)",
         "support_path.supports.arc_length_m": "m (from the support path origin)",
-        "support_path.supports.z_offset_m": "m (OrcaFlex SupportzOffset)"
+        "support_path.supports.z_offset_m": "m (OrcaFlex SupportzOffset)",
+        "support_types": "diameter_m and lengths in m; angle_deg in deg (OrcaFlex support type data); contact stiffness not recorded"
       }
     },
     "records": {
@@ -72,7 +73,8 @@
           "stinger",
           "tensioner_set_tension_n",
           "seabed",
-          "source_environment"
+          "source_environment",
+          "support_types"
         ],
         "properties": {
           "id": {
@@ -412,6 +414,106 @@
               "current_direction_deg": {
                 "type": "number"
               }
+            }
+          },
+          "support_types": {
+            "type": "array",
+            "minItems": 1,
+            "description": "support types defined in the source model's SupportTypes (01_general.yml), in source order; contact stiffness is not recorded",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "geometry",
+                    "diameter_m",
+                    "horizontal_length_m",
+                    "vertical_length_m"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "geometry": {
+                      "const": "U shaped"
+                    },
+                    "diameter_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "horizontal_length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "vertical_length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "geometry",
+                    "diameter_m",
+                    "length_m",
+                    "angle_deg"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "geometry": {
+                      "const": "V shaped"
+                    },
+                    "diameter_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "angle_deg": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "geometry",
+                    "diameter_m",
+                    "length_m"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "geometry": {
+                      "const": "Flat"
+                    },
+                    "diameter_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                }
+              ]
             }
           }
         }
