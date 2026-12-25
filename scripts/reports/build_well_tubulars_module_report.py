@@ -23,10 +23,14 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-23",
     "change": "Finding F2 is closed (#6275): IsotropicVmeEnvelope.compute now returns the burst root from axial compression to tension and the collapse root back on the same grid, so Table 5 has a burst and a collapse point at every axial force; for example point 4 changes from (-81,028.7 lbf, +16,874.0 psi) to (+729,258.7 lbf, +17,954.8 psi), and every point is now checked against hand values of the closed ellipse. The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B. Section 2 and the source list now name revision 141aa9f as the historical baseline of revisions A and B; the revision C calculation source is identified by the SHA-256 digests in section 10, because 141aa9f does not contain the revision C code. Table 5 labels zero axial force (points 2 and 7) none instead of tension. No casing rating, load profile, design factor or pass result of this example changed.",
+}, {
+    "revision": "D", "date": "2026-12-25",
+    "change": "The public function inventory now lists burst_collapse_limits.py (#7859, NOT_EVALUATED), which was added to the package after revision C, and casing_design.gas_column_gradient_psi_ft (#7909, NOT_EVALUATED), the real-gas column gradient that may replace the 0.1 psi/ft default. Section 10 digests now include burst_collapse_limits.py. No casing rating, load profile, design factor or pass result of this example changed.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
     "tubing_design.py", "sucker_rod.py", "api_5c3_collapse.py",
+    "burst_collapse_limits.py",
 )] + [
     "scripts/reports/build_well_tubulars_module_report.py",
     "tests/reporting/test_well_tubulars_module_report.py",
@@ -56,6 +60,7 @@ INVENTORY = {
         "PressureProfile": "Piecewise-linear pressure [psi] against depth [ft]; numpy interpolation. Evaluated.",
         "fluid_column_profile": "Surface pressure plus 0.052 x density x depth [psi]. Evaluated.",
         "shut_in_tubing_pressure": "Reservoir pressure minus gas gradient x depth [psi]. Evaluated.",
+        "gas_column_gradient_psi_ft": "Average real-gas column gradient (p_bh - WHP) / TVD [psi/ft] from well.gas_column. NOT_EVALUATED.",
         "tubing_leak_internal_profile": "Shut-in tubing pressure on the packer-fluid column [psi]. Evaluated.",
         "injection_internal_profile": "Surface pressure on the injected-fluid column, no friction [psi]. Evaluated.",
         "burst_external_profile": "Mud to TOC, mix water to outer shoe, pore gradient to TD [psi]. Evaluated.",
@@ -123,6 +128,12 @@ INVENTORY = {
         "equivalent_external_pressure": "Equivalent external pressure with internal pressure. NOT_EVALUATED.",
         "burst_pressure": "Internal yield pressure with wall tolerance. NOT_EVALUATED.",
         "fluid_column_pressure": "Pressure at the foot of a fluid column. NOT_EVALUATED.",
+    },
+    "burst_collapse_limits.py": {
+        "axial_wall_stress": "Axial wall stress Fa / pipe-body area [psi]. NOT_EVALUATED.",
+        "burst_limits": "Burst pressures by eleven closed-form limits [psi], with basis labels. NOT_EVALUATED.",
+        "timoshenko_collapse": "Timoshenko ring collapse with initial ovality [psi]. NOT_EVALUATED.",
+        "tamano_collapse": "Tamano collapse with ovality, eccentricity and residual stress [psi]. NOT_EVALUATED.",
     },
 }
 

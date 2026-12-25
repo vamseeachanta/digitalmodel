@@ -373,6 +373,14 @@
       ],
       "discount_fraction": 0.1
     },
+    "still_water": {
+      "g": 9.80665,
+      "k33_n_per_m": 3000000.0,
+      "k_rot_n_m_per_rad": 1000000000.0,
+      "rho": 1025.0,
+      "target_heave_m": -2.0,
+      "volume_m3": 10000.0
+    },
     "sweep": [
       {
         "changes": [
@@ -414,6 +422,15 @@
       "opex_per_kw_year": 100.0,
       "turbine_count": 10,
       "turbine_rating_mw": 10.0
+    },
+    "thrust": {
+      "hub_m": [
+        0.0,
+        0.0,
+        100.0
+      ],
+      "small_thrust_n": 1000.0,
+      "thrust_n": 200000.0
     },
     "tlp": {
       "column_diameter": 10.0,
@@ -709,6 +726,62 @@
     "rise_m": 118.28398875,
     "span_m": 782.81182506
   },
+  "spread_stiffness": {
+    "f37_boolean_q0": "ValueError: q0 must be six finite real numbers, got array([False, False, False, False, False, False])",
+    "f37_nan_q0": "ValueError: q0 must be six finite real numbers, got array([nan,  0.,  0.,  0.,  0.,  0.])",
+    "f37_short_q0": "ValueError: q0 must be six finite real numbers, got array([0., 0., 0., 0., 0.])",
+    "int_q0_k33_n_per_m": 22202.7,
+    "k_matrix": [
+      [
+        141692.0,
+        0.0,
+        0.0,
+        0.0,
+        -1796149.4,
+        0.0
+      ],
+      [
+        0.0,
+        141692.0,
+        0.0,
+        1796149.4,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        22202.7,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        1796149.8,
+        0.0,
+        60613930.5,
+        0.0,
+        0.0
+      ],
+      [
+        -1796149.8,
+        0.0,
+        0.0,
+        0.0,
+        60613930.5,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        30383234.0
+      ]
+    ]
+  },
   "standardization": {
     "capex_both": {
       "array_cable": 200.0,
@@ -747,6 +820,24 @@
       "reference_units": 100.0
     }
   },
+  "still_water": {
+    "f36_repeated_free": "ValueError: free must be distinct degrees of freedom 0 to 5, got (0, 0, 2)",
+    "f36_zero_steps": "ValueError: steps must be a positive integer, got 0",
+    "heave_m": -2.0,
+    "line_h_n": [
+      1000000.0,
+      1000000.0,
+      1000000.0
+    ],
+    "line_v_n": [
+      500000.0,
+      500000.0,
+      500000.0
+    ],
+    "mass_kg": 10708872.29584,
+    "pitch_deg": 0.0,
+    "surge_m": 0.0
+  },
   "sweep": {
     "f17_capacity_factor": "ValidationError: Input should be less than or equal to 1",
     "f17_infinite_scale": "ValidationError: Value error, must be finite",
@@ -767,6 +858,18 @@
         "pct_vs_base": -11.111111111111118
       }
     ]
+  },
+  "thrust": {
+    "f38_boolean_hub": "ValueError: hub must be three finite real numbers (m, hull axes), got [0.0, 0.0, True]",
+    "f38_nan_hub": "ValueError: hub must be three finite real numbers (m, hull axes), got [nan, 0.0, 100.0]",
+    "line_h_n": [
+      874313.405,
+      1071310.364,
+      1071310.364
+    ],
+    "mooring_fx_n": -200000.0,
+    "small_surge_m": 0.007058927,
+    "surge_m": 1.464946585
   },
   "tlp": {
     "f14_boolean_diameter": "ValidationError: Value error, must be a number, not a boolean",

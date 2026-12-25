@@ -29,7 +29,13 @@ worked by hand, and three more fixed defects (F31 to F33). Revision O adds
 the elastic catenary of `fowt_static_checks`, checked against an integration
 of the line equations, and one more fixed defect (F34). Revision P adds
 the horizontal mooring stiffness of a three-line spread, worked by hand,
-and one more fixed defect (F35).
+and one more fixed defect (F35). Revision Q adds
+the still-water equilibrium of the moored spread, worked by hand, and one
+more fixed defect (F36). Revision R adds the full 6x6 mooring stiffness of
+the spread, checked against a closed-form linearisation, and one more fixed
+defect (F37). Revision S adds the surge equilibrium of the spread under a
+steady thrust, checked against an independent bisection solve, and one more
+fixed defect (F38).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
