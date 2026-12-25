@@ -53,8 +53,8 @@ def assert_hand_values(data):
     assert data["strut_stress_MPa"] == pytest.approx(FY * q, rel=1e-12)
     sigma = FY * q
     assert sigma * (1 + 0.2 / (1 - sigma / (FY / lam**2))) == pytest.approx(FY, rel=1e-12)
-    # F1 (open): a boolean aspect ratio is taken as 1.
-    assert data["f1_boolean_aspect_k"] == 4.0
+    # F1 (fixed in revision B): a boolean aspect ratio is refused.
+    assert data["f1_boolean_aspect_refused"] is True
 
 
 def test_public_functions_match_hand_values(tmp_path):
