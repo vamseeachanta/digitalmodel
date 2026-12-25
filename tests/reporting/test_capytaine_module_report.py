@@ -71,8 +71,8 @@ def assert_hand_values(data):
     t_n = (b + math.sqrt(b * b + 4 * c * (m + a))) / (2 * c)
     assert data["natural_period_s"] == pytest.approx(t_n, rel=1e-5)
     assert t_n == pytest.approx(6.353668, rel=1e-6)
-    # Finding F4: float rounding of 0.8 * 6 and 1.2 * 6 drops the 6 s edges.
-    assert data["drag_band_flags"] == {"6": [False, False, True], "10": [True, True, True]}
+    # Finding F4, fixed by #6845: |T - Tn| <= (0.2 + 16 eps) Tn keeps every exact edge.
+    assert data["drag_band_flags"] == {"6": [True, True, True], "10": [True, True, True]}
     # H5: package defaults.
     assert data["period_range"] == {"n": 30, "omega_first_rad_s": pytest.approx(2 * math.pi / 5, **EXACT),
                                     "rho_kg_m3": 1025.0, "g_m_s2": 9.81}
@@ -134,6 +134,8 @@ def test_reviewed_revision_holds_the_bound_sources():
 def test_findings_name_their_issues():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     findings = page.split('<h2 id="s8">', 1)[1].split('<h2 id="s9">', 1)[0]
-    for label, issue in (("F1", "#6741"), ("F2", "#6741"), ("F3", "#6741"), ("F4", "#6742")):
+    for label, issue in (("F1", "#6741"), ("F2", "#6741"), ("F3", "#6741")):
         assert f"{label} (open, {issue})" in findings
+    assert "F4 (fixed, #6742, closed by #6845)" in findings
+    assert "F4 (open" not in page
     assert "NOT_EVALUATED" in findings

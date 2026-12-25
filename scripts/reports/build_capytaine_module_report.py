@@ -22,7 +22,7 @@ SPEC = kit.ReportSpec(
     title="Capytaine module analysis",
     subtitle="Open-source BEM wrapper: API inventory, coupled RAO solve, natural period, screening helpers",
     package=PACKAGE,
-    reviewed_revision="db144cf752740b6076842e5275c9a779878d710f",
+    reviewed_revision="d884cd630934c83eab73106afa5ea02df13fb920",
     builder="scripts/reports/build_capytaine_module_report.py",
     report_test="tests/reporting/test_capytaine_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -35,7 +35,11 @@ SPEC = kit.ReportSpec(
              {"revision": "B", "date": "2026-12-24", "change":
               "Rebuilt against main after #6702 changed screening.py (reviewed revision "
               "db144cf7); OpenStax eq. 10.20 and 15.10 confirmed; c = K/4π² unit and the "
-              "coupled-case load wording corrected. No computed value changed."}],
+              "coupled-case load wording corrected. No computed value changed."},
+             {"revision": "C", "date": "2026-12-25", "change":
+              "Rebuilt against main after #6845 fixed F4 in drag_band_flags (#6742 closed; "
+              "reviewed revision d884cd63). The 6 s band edges 4.8 s and 7.2 s are now "
+              "flagged; no other computed value changed."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/capytaine`, checks the manual RAO solve,\n"
                   "rigid-body mass transfer, natural-period iteration and screening helpers\n"
@@ -184,8 +188,8 @@ def sections(data):
         f"The coupled surge-pitch solve gives {data['coupled_surge_amplitude_m_m']:.4f} m/m against "
         f"{data['diagonal_only_surge_amplitude_m_m']:.4f} m/m when the coupling is dropped [H3]. The natural-period "
         f"iteration gives {data['natural_period_s']:.4f} s [H4]. Documentation faults F1 to F3 (manifest RAO "
-        "sign, solver options, damping units) are filed as #6741. Defect F4 is filed as #6742: the ±20 % drag band leaves out its "
-        "own edges for a 6 s natural period. Native Capytaine coefficients, hydrostatics, mean drift, "
+        "sign, solver options, damping units) are filed as #6741. Defect F4 (#6742), the ±20 % drag band leaving out its "
+        "own edges for a 6 s natural period, is fixed on main by #6845; all six band edges are now flagged. Native Capytaine coefficients, hydrostatics, mean drift, "
         "NetCDF export and physical validation are NOT_EVALUATED: Capytaine is not installed in the build "
         "environment and no solver output is used.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package wraps the "
@@ -210,7 +214,8 @@ def sections(data):
         "is refused instead of returning a least-squares value. [S] <code>rigid_body_mass_matrix</code> forms "
         "Tᵀ diag(mI, I_G) T with T = [[I, −[r]×], [0, I]]. The result is [[mI, −m[r]×], [m[r]×, I_G − m[r]×[r]×]]. "
         "<code>natural_period</code> iterates T = 2π √((M + A(T))/K) on the linearly interpolated added-mass curve "
-        "to a relative step of 1e-6. <code>drag_band_flags</code> flags 0.8 T_n ≤ T ≤ 1.2 T_n. The ±20 % "
+        "to a relative step of 1e-6. <code>drag_band_flags</code> flags |T − T_n| ≤ (0.2 + 16ε) T_n, ε = 2.220446e-16, "
+        "so both edges are inside the band (#6845). The ±20 % "
         "band is stated in the code as a screening assumption, not a standard value. [M] <code>WaveConditions</code> "
         "converts ω = 2π/T; <code>from_period_range</code> spaces periods uniformly. [D] <code>default_kochin_theta</code> "
         "spans −0.1 to 2π + 0.1 rad.</p>",
@@ -238,7 +243,7 @@ def sections(data):
                     [(k, ", ".join(f"{p:g}" for p in BAND["periods_s"][i]),
                       ", ".join("yes" if f else "no" for f in v))
                      for i, (k, v) in enumerate(data["drag_band_flags"].items())],
-                    "Table 7.2. drag_band_flags at the exact ±20 % edges (finding F4)."),
+                    "Table 7.2. drag_band_flags at the exact ±20 % edges (finding F4, fixed by #6845)."),
         "<p>F1 (open, #6741). <code>manifest.yaml</code> states <code>compute_rao</code> as "
         "RAO = F_exc / (−ω²(M+A) + jωB + K). <code>rao.py</code> uses −jωB, the exp(−jωt) convention of "
         "Capytaine's excitation force. The manifest feeds CI and the website, so readers there see the other "
@@ -247,9 +252,11 @@ def sections(data):
         "\"direct\". <code>CapytaineSolver</code> refuses every value except Delhommeau and indirect.</p>"
         "<p>F3 (open, #6741). The <code>compute_rao_manual</code> docstring gives N·s/m for all of "
         "<code>damping_extra</code>. Rotational terms are N·m·s/rad.</p>"
-        "<p>F4 (open, #6742). The <code>drag_band_flags</code> docstring says \"within twenty percent\". "
-        "0.8 × 6 = 4.800000000000001 and 1.2 × 6 = 7.199999999999999 in binary floating point, so 4.8 s and 7.2 s "
-        "are not flagged for T_n = 6 s, while 8 s and 12 s are flagged for T_n = 10 s (Table 7.2).</p>"
+        "<p>F4 (fixed, #6742, closed by #6845). The <code>drag_band_flags</code> docstring says \"within twenty percent\". "
+        "History: the code at revision db144cf7 tested 0.8 T_n ≤ T ≤ 1.2 T_n. 0.8 × 6 = 4.800000000000001 and "
+        "1.2 × 6 = 7.199999999999999 in binary floating point, so 4.8 s and 7.2 s were not flagged for T_n = 6 s. "
+        "#6845 tests |T − T_n| ≤ (0.2 + 16ε) T_n: for T_n = 6 s, |4.8 − 6| = |7.2 − 6| = 1.2000000000000002 ≤ "
+        "1.2000000000000215, so both edges are flagged, as are 8 s and 12 s for T_n = 10 s (Table 7.2).</p>"
         "<p>F5 (observation). Clause references in the package (DNV-RP-C205 §7.1, §7.1.2, §7.2.1, §7.2.5, "
         "Eq 7.2.1, §2.3.1 for ρ = 1025 kg/m³ and §3.3) and its 2021 edition are assumed. They are not confirmed "
         "against the DNV publication, which this review could not reach. No result in this report depends on them.</p>"
@@ -257,8 +264,8 @@ def sections(data):
         "<code>compute_rao</code> (it delegates to Capytaine); lid irregular-frequency removal; mean drift; NetCDF "
         "round trip; the cylinder and OC4 benchmarks; and physical validation. Capytaine is not installed in "
         "the build environment, so these were not run.</p>",
-        "<p>F1 to F3 should be corrected in the documentation; the code needs no change for them. F4 should "
-        "compare the edges with a tolerance and add a 6 s test. The next evidence step is a Capytaine run of the "
+        "<p>F1 to F3 should be corrected in the documentation; the code needs no change for them. F4 needs no "
+        "further change: #6845 compares the edges with a tolerance and tests the 6 s edges. The next evidence step is a Capytaine run of the "
         "cylinder case against the held reference (<code>cylinder_benchmark</code>), and the DNV clause "
         "references should be checked against the current edition.</p>",
         "<ul>"

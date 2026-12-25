@@ -8,5 +8,10 @@
     "change": "Rebuilt against main after #6702 changed screening.py (reviewed revision db144cf7); OpenStax eq. 10.20 and 15.10 confirmed; c = K/4π² unit and the coupled-case load wording corrected. No computed value changed.",
     "date": "2026-12-24",
     "revision": "B"
+  },
+  {
+    "change": "Rebuilt against main after #6845 fixed F4 in drag_band_flags (#6742 closed; reviewed revision d884cd63). The 6 s band edges 4.8 s and 7.2 s are now flagged; no other computed value changed.",
+    "date": "2026-12-25",
+    "revision": "C"
   }
 ]
