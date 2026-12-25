@@ -1,0 +1,1 @@
+- Drilling riser module report revision M: `operability` (Hs limit, operability fraction, watch circle) with input refusals (#7102).
