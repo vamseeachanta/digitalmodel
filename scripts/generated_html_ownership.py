@@ -111,6 +111,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_pipe_cross_section_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_control_systems_module_report.py": (
+        "renders the subsea control-systems analysis under "
+        "docs/reports/modules/control_systems, not docs/api; "
+        "tests/reporting/test_control_systems_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_on_bottom_stability_module_report.py": (
         "renders the on-bottom stability absolute-check analysis under "
         "docs/reports/modules/on_bottom_stability, not docs/api; "

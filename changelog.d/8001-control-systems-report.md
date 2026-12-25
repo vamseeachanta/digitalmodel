@@ -1,1 +1,1 @@
-- Module report for `subsea/control_systems` (in progress, #8001).
+- Module report for `subsea/control_systems` with a worked FMEA, signal-budget and availability example; `reachable_tree_ids` now refuses a bare string fault set (#8001).
