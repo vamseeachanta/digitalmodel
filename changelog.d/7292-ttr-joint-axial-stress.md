@@ -1,0 +1,1 @@
+- TTR tapered stress joint: axial stress from true wall tension and combined axial-plus-bending stress along the joint (#7292).
