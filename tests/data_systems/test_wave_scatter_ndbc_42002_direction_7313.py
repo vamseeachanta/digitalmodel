@@ -94,3 +94,9 @@ def test_held_row_equals_the_rebuilt_row(row):
     held = {k: v for k, v in row.items() if k != "citation"}
     assert build_ndbc_42002_multiyear_record() == held
     assert not any("wave direction distribution" in item for item in row["not_established"])
+
+
+def test_sector_totals_are_pinned(row):
+    # Hours per sector from N clockwise, counted from the held extracts at build time.
+    totals = [sum(line[k] for line in row["wave_direction"]["counts"]) for k in range(12)]
+    assert totals == [2496, 2911, 4898, 7958, 10650, 9322, 2171, 426, 174, 106, 375, 1302]
