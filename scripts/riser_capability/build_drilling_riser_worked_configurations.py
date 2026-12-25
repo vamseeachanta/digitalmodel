@@ -337,7 +337,7 @@ def render_report(data):
     return text + """## What is not established
 
 - Dynamic response, riser recoil, hang-off and VIV are not established by this static tier; wave and vessel motion histories, a qualified dynamic model, disconnect sequences and current profiles with modal response are absent. The solver tier is the generic drilling riser campaign under `docs/domains/orcaflex/library/campaigns/generic-drilling-riser/`; that campaign concerns a separate 1020 m template and is not evidence for this case.
-- API RP 16Q flex-joint limit values are not established from a held edition; the repository crosswalk revision field for API RP 16Q reads `public-metadata-required-before-citation-use`.
+- The flex-joint limits are the API RP 16Q (1993) §3.3.2, Table 3.1 drilling values, and the repository crosswalk revision for API RP 16Q is `1993`. Their use for this generic configuration is not established; no equipment or operating basis for the case is held, so both limits are labelled assumed.
 - Stress, stack and conductor loads, buoyancy modules and variable sections are not established in this slice.
 
 ## Reproduce appendix
