@@ -15,8 +15,9 @@ Equations (values and locators only):
   1.0 m and concrete thickness at most 150 mm.
 
 Where CSF enters F105: the approximate natural frequency and critical buckling
-load of Sec. 6.7.2 and the unit stress amplitude of Sec. 6.7.4. This module only
-computes CSF; it does not apply it. Sec. 6.2.3 states that the positive effect
+load of Sec. 6.7.2 and the unit stress amplitude of Sec. 6.7.4 and 6.7.5. This
+module only computes CSF. ``PipeSpanInput.concrete_stiffness_factor`` applies it
+as an opt-in (default 0). Sec. 6.2.3 states that the positive effect
 of the coating on stiffness is normally disregarded, and Sec. 6.2.5 requires the
 field-joint bending stresses to be accounted for when it is used.
 
