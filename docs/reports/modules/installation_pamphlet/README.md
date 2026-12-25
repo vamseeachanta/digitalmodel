@@ -5,8 +5,8 @@ The [module report](index.html) reviews the splash-zone core of
 slack-sling Hs limit for lowering a structure through the wave zone and its
 combination with the vessel heavy-lift envelope. It works one synthetic
 structure by hand, sweeps period and submerged weight, records three fixed
-defects (impossible inputs accepted, duplicate period keys, zero-area limit)
-and four open findings. The package's other public functions are listed for
+defects (impossible inputs accepted, duplicate period keys, zero-area limit),
+a docstring fix and three open findings. The package's other public functions are listed for
 follow-up reports.
 
 Rebuild from the repository root:

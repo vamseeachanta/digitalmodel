@@ -4,10 +4,11 @@ Every function here is a composable "workflow" step. They are deterministic:
 no ``datetime.now``, no randomness, no network. The only file IO permitted is
 through the explicit ``load_*`` helpers, which take an explicit path argument.
 
-Physics / numbers are NOT invented here — they are produced by validated
+Crane suitability, motion envelopes and operability come from other
 digitalmodel engines (``vessel_suitability``, ``operation_envelope``,
-``weather_window``, parametric RAO database). This module only orchestrates and
-shapes those engine outputs into the pamphlet data structure.
+``weather_window``, parametric RAO database); this module shapes their outputs
+into the pamphlet data structure. The one calculation made here is the
+closed-form splash-zone slack-sling limit in :func:`compute_splashzone_envelope`.
 """
 
 from __future__ import annotations

@@ -25,7 +25,8 @@ CHANGES = [{
         "and a non-positive snap factor; it had returned NaN, 0 or a plausible "
         "but meaningless Hs. Two periods that print as the same 0.1 s key are "
         "refused; the second had overwritten the first. With no bottom area the "
-        "inertia-only limit is now solved; it had returned Hs = 0."
+        "inertia-only limit is now solved; it had returned Hs = 0. The module "
+        "docstring now names the local splash-zone calculation."
     ),
 }]
 SOURCES = [
@@ -242,7 +243,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic structure (submerged weight {mp['submerged_weight_kn']:.0f} kN, bottom area {s['projected_areas']['bottom_m2']:.0f} m², displaced volume {mp['displaced_volume_m3']:.0f} m³, Cs = {hc['slamming_coefficient_Cs']:.1f}, Cd = {hc['drag_coefficient_Cd']:.1f}, Ca = {hc['added_mass_coefficient_Ca']:.1f}) lowered at {k['lowering_speed_ms']:.1f} m/s with the module snap factor {k['snap_daf']:.2f}, <code>compute_splashzone_envelope</code> gives a limiting Hs of {hs_w:.2f} m at Tp = {i['worked_tp_s']:.0f} s, governed by slamming [H, S]. The hand solution of the same quadratic in section 5 agrees to the module's 0.01 m display rounding, and at that Hs the three force terms sum to the allowed upward force W<sub>sub</sub> / DAF within the rounding [H, T].</p>
-<p>The code review found three defects, now fixed. Non-finite, negative or boolean structure values, a zero or negative period, a negative lowering speed and a non-positive snap factor returned NaN, Hs = 0, a ZeroDivisionError or a plausible but meaningless Hs; each is now refused. Two periods that print as the same 0.1 s key silently overwrote one another; they are now refused. With no bottom area (slam and drag absent) the inertia-only limit is linear in Hs but the code returned Hs = 0; it is now solved. Four further findings are recorded in section 8 without a change in method. This report covers the splash-zone core of the package only; the other public functions are listed as follow-up in Table 3.</p>
+<p>The code review found three calculation defects and one wrong docstring, all now fixed. Non-finite, negative or boolean structure values, a zero or negative period, a negative lowering speed and a non-positive snap factor returned NaN, Hs = 0, a ZeroDivisionError or a plausible but meaningless Hs; each is now refused. Two periods that print as the same 0.1 s key silently overwrote one another; they are now refused. With no bottom area (slam and drag absent) the inertia-only limit is linear in Hs but the code returned Hs = 0; it is now solved. Three further findings are recorded in section 8 without a change in method. This report covers the splash-zone core of the package only; the other public functions are listed as follow-up in Table 3.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -291,7 +292,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F4, open.</b> Hs is rounded to the nearest 0.01 m, so a displayed limit can exceed the solved limit by up to 0.005 m. A floor would change every pinned golden value; left for a decision.</li>
 <li><b>F5, open.</b> The three force amplitudes are added as if in phase, and the wave amplitude is taken as Hs / 2 with the surface kinematics of the peak period. Whether this matches the simplified method of DNV-RP-H103 is NOT_EVALUATED; the standard's text was not available to this review, so no clause is quoted.</li>
 <li><b>F6, open.</b> The snap factor 1.30 is labelled "DNV-RP-H103 splash-zone DAF" in a code comment without a clause, and the 0.5 m/s lowering speed is a module screening value without a source [S]. Callers should state project values.</li>
-<li><b>F7, open.</b> The module docstring says it only shapes engine outputs, but the splash-zone force balance is computed locally (also noted in the knowledge pack) [S, K].</li>
+<li><b>F7, fixed.</b> The module docstring said it only shapes engine outputs, but the splash-zone force balance is computed locally (also noted in the knowledge pack) [S, K]. The docstring now names that calculation.</li>
 <li>NOT_EVALUATED: dynamic lowering (OrcaFlex or other time-domain analysis), crane-tip motion, resonance in the lowering line, varying water entry depth, partial submergence, wave-zone added-mass growth, current, and any code acceptance check.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -318,8 +319,8 @@ The [module report](index.html) reviews the splash-zone core of
 slack-sling Hs limit for lowering a structure through the wave zone and its
 combination with the vessel heavy-lift envelope. It works one synthetic
 structure by hand, sweeps period and submerged weight, records three fixed
-defects (impossible inputs accepted, duplicate period keys, zero-area limit)
-and four open findings. The package's other public functions are listed for
+defects (impossible inputs accepted, duplicate period keys, zero-area limit),
+a docstring fix and three open findings. The package's other public functions are listed for
 follow-up reports.
 
 Rebuild from the repository root:
