@@ -73,8 +73,8 @@ def assert_hand_values(data):
     # H3: per-line identities T - H = w h, T = hypot(H, w * suspended length).
     for row in intact["lines"]:
         assert row["T"] - row["H"] == pytest.approx(W * RISE, rel=1e-6)
-        assert row["T"] == pytest.approx(math.hypot(row["H"], W * (LENGTH - row["grounded"])), rel=1e-9)
-    assert data["force_polygon_residual_N"] < 1e-6 * LOAD
+        assert row["T"] == pytest.approx(math.hypot(row["H"], W * (LENGTH - row["grounded"])), rel=1e-8)
+    assert data["force_polygon_residual_N"] <= 1e-3
     # H4: L3 lost; L1 goes slack and the two side lines hold the load.
     assert data["worst_line_to_lose"] == "L3"
     assert data["l3_removed_offset_x_m"] == pytest.approx(d3, rel=1e-5)

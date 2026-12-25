@@ -41,6 +41,13 @@ SPEC = kit.ReportSpec(
 DEPTH, LENGTH, W, R, PRE, LOAD = 200.0, 1000.0, 1500.0, 30.0, 1.0e6, 4.0e5
 
 
+def stable(value, digits=9):
+    """Round iterative-solver output so a rebuild is byte-identical across platforms."""
+    if isinstance(value, bool) or not isinstance(value, float):
+        return value
+    return float(f"{value:.{digits}g}")
+
+
 def spread(azimuths=(0.0, 90.0, 180.0, 270.0)):
     """Four 1000 m chain lines, near-inextensible, 4.0e5 N along +x."""
     import math
@@ -77,8 +84,7 @@ def calculate(scratch):
         residual[1] += h * (ay - fy) / span
     lost = next(c for c in base["line_removed"] if c["removed_line"] == "L3")
     one_sided = screen(spread((0.0, 10.0, 20.0, 30.0)))
-    return kit.canonical({
-        "inputs": spread(),
+    out = {
         "zero_load_horizontal_tension_N": [r["horizontal_tension_N"] for r in screen(zero)["intact"]["lines"]],
         "anchor_radius_m": math.hypot(*base["anchors"]["L1"]),
         "intact": {
@@ -99,7 +105,19 @@ def calculate(scratch):
         "f1_one_sided_offset_m": one_sided["intact"]["offset_m"],
         "f1_one_sided_anchor_radius_m": max(math.hypot(*a) for a in one_sided["anchors"].values()),
         "f1_one_sided_min_safety_factor": one_sided["intact"]["min_safety_factor"],
-    })
+    }
+
+    def walk(value):
+        if isinstance(value, dict):
+            return {k: walk(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [walk(v) for v in value]
+        return stable(value)
+
+    out = walk(out)
+    # The polygon closes to solver round-off (about 1e-9 N); keep it to 0.001 N.
+    out["force_polygon_residual_N"] = round(out["force_polygon_residual_N"], 3) + 0.0
+    return kit.canonical({"inputs": spread(), **out})
 
 
 def sections(data):
@@ -113,7 +131,7 @@ def sections(data):
         ("Intact fairlead tension, line L3", i["L3_fairlead_tension_N"], "N", "[S, H2]"),
         ("Intact smallest safety factor (MBL/T)", i["min_safety_factor"], "dimensionless", "[S, H2]"),
         ("Intact stiffness along the load", i["stiffness_along_load_N_per_m"], "N/m", "[S]"),
-        ("Force polygon residual", data["force_polygon_residual_N"], "N", "[H3]"),
+        ("Force polygon residual, to 0.001 N", data["force_polygon_residual_N"], "N", "[H3]"),
         ("Offset with L3 lost", data["l3_removed_offset_x_m"], "m", "[S, H4]"),
         ("Smallest safety factor with L3 lost", data["worst_case_min_safety_factor"], "dimensionless", "[S, H4]"),
         ("F1: one-sided spread offset / anchor radius", f"{data['f1_one_sided_offset_m']:.3f} / {data['f1_one_sided_anchor_radius_m']:.3f}", "m", "[F1]"),
@@ -122,7 +140,7 @@ def sections(data):
         (SCREEN, "water depth (m), lines (fairlead m, segments m, N/m, N), pretension (N), load (N, deg) → offsets (m), tensions (N), safety factors, stiffness (N/m)"),
     ])
     return [
-        f"<p>The spread-mooring screen of <code>marine_ops/marine_engineering</code> reproduces an independent closed-form catenary for a synthetic four-line chain spread in 200 m of water. A pretension of 1 000 000 N gives H0 = 715 000 N and anchors at {data['anchor_radius_m']:.3f} m [H1]. A 400 000 N load along +x moves the platform {i['offset_x_m']:.3f} m, and the line anchored on the far side carries {i['L3_fairlead_tension_N']:.0f} N [H2]. The line forces close on the load to {data['force_polygon_residual_N']:.1e} N, and every line meets T − H = w h [H3]. Losing that line (L3, found as the worst of the four by the screen) gives a quasi-static offset of {data['l3_removed_offset_x_m']:.3f} m with the opposite line slack and a smallest safety factor of {data['worst_case_min_safety_factor']:.3f} on MBL [H4]. No defect changes a reported value for a balanced spread. Open finding F1: a one-sided spread returns an offset of {data['f1_one_sided_offset_m']:.3f} m, beyond its own {data['f1_one_sided_anchor_radius_m']:.3f} m anchor radius, as a valid result. Open finding F2: the other sub-packages are not covered. Code conformance and transient overshoot are NOT_EVALUATED.</p>",
+        f"<p>The spread-mooring screen of <code>marine_ops/marine_engineering</code> reproduces an independent closed-form catenary for a synthetic four-line chain spread in 200 m of water. A pretension of 1 000 000 N gives H0 = 715 000 N and anchors at {data['anchor_radius_m']:.3f} m [H1]. A 400 000 N load along +x moves the platform {i['offset_x_m']:.3f} m, and the line anchored on the far side carries {i['L3_fairlead_tension_N']:.0f} N [H2]. The line forces close on the load to within 0.001 N, and every line meets T − H = w h [H3]. Losing that line (L3, found as the worst of the four by the screen) gives a quasi-static offset of {data['l3_removed_offset_x_m']:.3f} m with the opposite line slack and a smallest safety factor of {data['worst_case_min_safety_factor']:.3f} on MBL [H4]. No defect changes a reported value for a balanced spread. Open finding F1: a one-sided spread returns an offset of {data['f1_one_sided_offset_m']:.3f} m, beyond its own {data['f1_one_sided_anchor_radius_m']:.3f} m anchor radius, as a valid result. Open finding F2: the other sub-packages are not covered. Code conformance and transient overshoot are NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds the spread-mooring screen (the engine of the Deckhand mooring line-loss tool), a CALM buoy fatigue module, OCIMF environmental loading, hydrodynamic coefficient parsing and plotting, an FPSO mooring workflow, a component database and visualisation helpers. This revision covers the spread-mooring screen; its line law, the elastic multi-segment catenary, lives in <code>marine_analysis/catenary</code> and is bound as a source. The other sub-packages are follow-ups (F2).</p>{inventory}",
         "<p>All inputs are synthetic. The chain is near-inextensible (EA 1e15 N) so that the closed-form catenary is an exact comparator.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -138,7 +156,7 @@ def sections(data):
         "<p>[H3] The force polygon Σ H_i e_i + F is rebuilt from the reported anchors, offset and horizontal tensions; for each line T − H = w h and T = √(H² + (w (L − grounded length))²).</p>"
         f"<p>[H4] With L3 removed, L1 slackens once its span falls to L − h = 810 m (H = 0), and the side lines alone hold the load: F + H(X0 − d) = 2 H(√(X0² + d²)) d/√(X0² + d²), root d = {data['l3_removed_offset_x_m']:.3f} m.</p>",
         "<p>The report test [K] solves H1, H2 and H4 independently of the package with the closed-form catenary and Brent's method, and compares them at relative tolerance 1e-5 (offsets) to 1e-8 (tension); the H3 identities at 1e-6 and 1e-9. A negative control regenerates a consistent report with a wrong intact offset and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] add a Gauss-quadrature elastic check of mixed chain-polyester-chain spreads, refusals by input name and clearance to hull points.</p>",
-        "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
+        "<p>Every cell is formatted from the canonical results; solver outputs are rounded to 9 significant digits, so a rebuild is byte-identical across platforms, in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         f"<p>F1 (open). The screen does not check that the pretensioned pattern balances at zero offset or that the solved offset stays inside the anchor pattern. Four lines at azimuths 0°, 10°, 20° and 30° with the same load return an intact offset of {data['f1_one_sided_offset_m']:.3f} m, past the {data['f1_one_sided_anchor_radius_m']:.3f} m anchor radius, with a smallest safety factor of {data['f1_one_sided_min_safety_factor']:.3f}, and no warning. A refusal or warning when the zero-load residual exceeds a tolerance, or when the platform passes an anchor, is the intended fix.</p>"
         "<p>F2 (open). <code>calm_buoy_fatigue</code>, <code>environmental_loading</code> (OCIMF), <code>hydrodynamic_coefficients</code>, the FPSO mooring workflow, <code>component_database</code> and <code>visualization</code> are not reviewed; their results are not established by this report.</p>"
