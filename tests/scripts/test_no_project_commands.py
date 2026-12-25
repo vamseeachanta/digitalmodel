@@ -19,9 +19,32 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "wkhtmltopdf"
-# uv run options used in these commands that take a separate value.
-VALUE_OPTIONS = {"--python", "-p", "--with", "--with-editable", "--with-requirements",
-                 "--index", "--default-index", "--extra-index-url", "--directory", "--project"}
+# Every option of ``uv run`` (uv 0.13.10, ``uv run --help``). An option outside both sets
+# is refused, so a new or misspelt option cannot hide the ``--with`` values after it.
+VALUE_OPTIONS = {
+    "--allow-insecure-host", "--cache-dir", "--color", "--config-file", "--config-setting",
+    "--config-settings-package", "--default-index", "--directory", "--env-file",
+    "--exclude-newer", "--exclude-newer-package", "--extra", "--extra-index-url",
+    "--find-links", "--fork-strategy", "--group", "--index", "--index-strategy", "--index-url",
+    "--keyring-provider", "--link-mode", "--no-binary-package", "--no-build-isolation-package",
+    "--no-build-package", "--no-editable-package", "--no-extra", "--no-group",
+    "--no-sources-package", "--only-group", "--package", "--prerelease", "--prerelease-package",
+    "--project", "--python", "--python-platform", "--refresh-package", "--reinstall-package",
+    "--resolution", "--upgrade-group", "--upgrade-package", "--with", "--with-editable",
+    "--with-requirements", "-C", "-P", "-f", "-i", "-p", "-w"}
+FLAG_OPTIONS = {
+    "--active", "--all-extras", "--all-groups", "--all-packages", "--compile-bytecode",
+    "--exact", "--frozen", "--gui-script", "--help", "--isolated", "--locked",
+    "--managed-python", "--module", "--no-binary", "--no-build", "--no-build-isolation",
+    "--no-cache", "--no-config", "--no-default-groups", "--no-dev", "--no-editable",
+    "--no-env-file", "--no-index", "--no-managed-python", "--no-progress", "--no-project",
+    "--no-python-downloads", "--no-require-build-hashes", "--no-sources", "--no-sync",
+    "--offline", "--only-dev", "--quiet", "--refresh", "--reinstall", "--require-build-hashes",
+    "--script", "--system-certs", "--upgrade", "--verbose", "-U", "-h", "-m", "-n", "-q",
+    "-s", "-v"}
+# Short aliases that matter here, read as their long names.
+ALIASES = {"-w": "--with", "-p": "--python", "-i": "--index-url", "-f": "--find-links"}
+UV_RUN = re.compile(r"(?<![\w-])uv\s+run(?![\w-])")
 
 
 def _locked_wkhtmltopdf() -> str:
@@ -39,35 +62,47 @@ def _agents_test_command() -> str:
 
 
 def _docstring_commands(path: Path) -> list[str]:
-    """Each ``uv run --no-project`` command in a file, with backslash continuations joined."""
+    """Each line holding ``uv run`` and ``--no-project``, in any order, continuations joined.
+
+    Whether ``--no-project`` is a ``uv run`` option is decided later from the shell tokens.
+    """
     joined = re.sub(r"\\\n\s*", " ", path.read_text(encoding="utf-8"))
-    return [" ".join(line.split()) for line in joined.splitlines() if "uv run --no-project" in line]
+    return [" ".join(line.split()) for line in joined.splitlines()
+            if UV_RUN.search(line) and "--no-project" in line]
 
 
 def _uv_run_options(command: str) -> list[tuple[str, str | None]] | None:
     """The ``uv run`` options before the executable, as (option, value) pairs.
 
-    Shell comments are dropped. Returns None when the tokens hold no ``uv run``.
+    Accepted input: a ``str`` (TypeError otherwise). Shell comments are dropped and short
+    aliases read as long names. Returns None when the tokens hold no ``uv run``. Raises
+    ValueError on an option ``uv run`` does not have, or on unbalanced quotes.
     """
+    if not isinstance(command, str):
+        raise TypeError(f"command must be str, not {type(command).__name__}")
     tokens = shlex.split(command, comments=True)
     start = next((i + 2 for i in range(len(tokens) - 1)
-                  if tokens[i].lstrip("@") == "uv" and tokens[i + 1] == "run"), None)
+                  if tokens[i].lstrip("@`") == "uv" and tokens[i + 1] == "run"), None)
     if start is None:
         return None
     options: list[tuple[str, str | None]] = []
     i = start
     while i < len(tokens) and tokens[i].startswith("-"):
         option = tokens[i]
-        if option.startswith("--") and "=" in option:
-            name, value = option.split("=", 1)
-            options.append((name, value))
+        if option == "--":
+            break
+        name, has_value, value = option.partition("=")
+        if name in VALUE_OPTIONS and has_value and name.startswith("--"):
             i += 1
         elif option in VALUE_OPTIONS:
-            options.append((option, tokens[i + 1] if i + 1 < len(tokens) else None))
+            name, value = option, tokens[i + 1] if i + 1 < len(tokens) else None
             i += 2
-        else:
-            options.append((option, None))
+        elif option in FLAG_OPTIONS or re.fullmatch(r"-[qv]+", option):
+            name, value = option, None
             i += 1
+        else:
+            raise ValueError(f"unknown uv run option {option!r} in: {command}")
+        options.append((ALIASES.get(name, name), value))
     return options
 
 
@@ -104,17 +139,79 @@ def _commands() -> list[tuple[str, str]]:
     for path in paths:
         rel = path.relative_to(ROOT).as_posix()
         found += [(f"{rel}#{i}", command) for i, command in enumerate(_docstring_commands(path))]
-    return [(name, command) for name, command in found if _installs_assetutilities(command)]
+    return [(name, command) for name, command in found if _selected(command)]
+
+
+def _selected(command: str) -> bool:
+    """A command the parser cannot read is kept, so its pin test fails instead of hiding it."""
+    try:
+        return _installs_assetutilities(command)
+    except ValueError:
+        return True
 
 
 COMMANDS = _commands()
+# Commands that install digitalmodel or assetutilities, per file. A command lost to a
+# parser gap, or a new one, changes a count and fails the test below.
+EXPECTED_COUNTS = {
+    "AGENTS.md test_command": 1,
+    "README.md": 3,
+    "Makefile": 2,
+    "src/digitalmodel/cathodic_protection/README.md": 1,
+    "scripts/oss_pilots/fatpack_matched_cases.py": 1,
+    "scripts/oss_pilots/fatpack_pilot.py": 1,
+    "scripts/oss_pilots/flife_pilot.py": 1,
+}
 
 
 def test_every_known_command_is_collected():
-    files = {name.split("#")[0] for name, _ in COMMANDS}
-    assert {"AGENTS.md test_command", "README.md", "Makefile",
-            "src/digitalmodel/cathodic_protection/README.md",
-            "scripts/oss_pilots/fatpack_pilot.py", "scripts/oss_pilots/flife_pilot.py"} <= files
+    counts: dict[str, int] = {}
+    for name, _ in COMMANDS:
+        counts[name.split("#")[0]] = counts.get(name.split("#")[0], 0) + 1
+    assert counts == EXPECTED_COUNTS
+
+
+# Review round 3: lines that put --no-project after another option, or put an option the
+# old parser did not know before --with. Each must be collected and selected.
+REORDERED = [
+    "uv run --python 3.12 --no-project --with . python examples/cathodic_protection/"
+    "run_edition_study.py",
+    "uv run --no-project --exclude-newer 2026-12-01 --python 3.12 --with . python "
+    "examples/cathodic_protection/run_edition_study.py",
+    "uv run --no-project --index-url https://x --with . python x.py",
+    "uv run --no-project --env-file .env.test --with . python x.py",
+    "uv run --no-project --extra test --with . python x.py",
+    "uv run --no-project -w . python x.py",
+    "uv run -p 3.12 --no-project -w 'assetutilities @ git+x' python x.py",
+]
+
+
+@pytest.mark.parametrize("command", REORDERED)
+def test_reordered_unpinned_command_is_collected_and_fails(tmp_path, command):
+    readme = tmp_path / "README.md"
+    readme.write_text(f"Run:\n\n```bash\n{command}\n```\n", encoding="utf-8")
+    assert _docstring_commands(readme) == [command]
+    assert _installs_assetutilities(command) is True
+    assert _pins_locked_wkhtmltopdf(command, "0.2") is False
+    pinned = command.replace("--no-project", "--no-project --with wkhtmltopdf==0.2", 1)
+    assert _pins_locked_wkhtmltopdf(pinned, "0.2") is True
+
+
+@pytest.mark.parametrize("command", [
+    "uv run --no-project --made-up-option x --with . python x.py",
+    "uv run --no-project -Z --with . python x.py",
+    "uv run --no-project --with 'unbalanced python x.py",
+])
+def test_unreadable_command_is_refused_not_skipped(command):
+    with pytest.raises(ValueError):
+        _installs_assetutilities(command)
+    assert _selected(command) is True
+
+
+@pytest.mark.parametrize("value", [None, 1, 0.5, float("nan"), True, b"uv run", ["uv", "run"]])
+def test_non_text_command_is_refused(value):
+    with pytest.raises(TypeError):
+        _uv_run_options(value)
 
 
 @pytest.mark.parametrize("command,expected", [
