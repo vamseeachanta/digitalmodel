@@ -24,7 +24,7 @@ deliberately disjoint from any documented project calculation.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Iterable, Mapping, Optional
 
 import numpy as np
