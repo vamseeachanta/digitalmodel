@@ -36,6 +36,7 @@ INPUTS = (
     ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
+    ("Pipelay installation", "data/pipelay_installation/data.json", "records", "records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
@@ -433,7 +434,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |",
              "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |",
              "| 10 | 2026-12-25 | Count the landing-string catalogue (#7294). |",
-             "| 11 | 2026-12-25 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |", "",
+             "| 11 | 2026-12-25 | Count the pipelay installation catalogue (#7300). |",
+             "| 12 | 2026-12-25 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

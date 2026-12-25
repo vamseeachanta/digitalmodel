@@ -36,7 +36,8 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |
 | 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |
 | 10 | 2026-12-25 | Count the landing-string catalogue (#7294). |
-| 11 | 2026-12-25 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |
+| 11 | 2026-12-25 | Count the pipelay installation catalogue (#7300). |
+| 12 | 2026-12-25 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |
 
 Table 1. Register revision history.
 
@@ -57,6 +58,7 @@ Table 1. Register revision history.
 | Steel catenary risers | `data/scr_configurations/data.json` | json | 3 | records | populated | citation_id per row resolved in sources.yml | none |
 | Stack-ups and rig interface | `data/drilling_riser_stackups/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_strings/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
+| Pipelay installation | `data/pipelay_installation/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
 | Soil | `data/spudcan_penetration/data.json` | json | 2 | records | populated | citation_id per row resolved in sources.yml | none |
