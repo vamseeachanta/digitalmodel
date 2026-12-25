@@ -276,6 +276,9 @@ def test_native_header_user_field_is_redacted(tmp_path):
     assert not list(filter(BY_FIELD.search, _statements(source)))
     assert source["description"]["statement"] == "OrcaFlex 11.6c: run.owr (modified 7:45 PM on 9/24/2026)"
     assert source["description"]["redacted"] == ["by"]
+    # The user-name premise is unconfirmed, so the public reason must say "assumed".
+    reason = source["description"]["redaction_reason"]
+    assert "assumed" in reason and "as a precaution" in reason
     assert source["solver"]["statement"] == "OrcaFlex"
     assert source["version"]["statement"] == "11.6c"
     assert source["model_or_run"]["statement"] == "run.owr"
@@ -288,6 +291,9 @@ def test_native_header_user_field_is_redacted(tmp_path):
     assert not list(filter(BY_FIELD.search, _statements(promoted)))
     committed = json.loads((ROOT / "data/rao_database.manifest.json").read_text(encoding="utf-8"))
     assert not list(filter(BY_FIELD.search, _statements(committed)))
+    committed_text = json.dumps(committed)
+    assert "it can carry a user name" not in committed_text
+    assert committed_text.count(json.dumps(reason)) == 4
 
 
 @pytest.mark.parametrize("value", [None, 7, "OrcaFlex header without modified clause"])

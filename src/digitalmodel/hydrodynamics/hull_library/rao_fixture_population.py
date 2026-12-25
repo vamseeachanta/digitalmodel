@@ -34,10 +34,14 @@ EXPECTED_IDS = set(FIXTURE_STEMS) - {"L00_test01"}
 MISSING = "not stated in source"
 DOFS = ("surge", "sway", "heave", "roll", "pitch", "yaw")
 # Native OrcaWave/OrcaFlex header: "<solver> <version>: <file> (modified <time> on
-# <date> by <user> <version>)". The "by" field can name a person (issue 7150, C5).
+# <date> by <program> <version>)". Issue 7150 (C5) gives the "by" field as a user
+# name; that is assumed, not confirmed. Orcina 11.6 help and every header in this
+# repository show only the saving program and version. It is dropped as a precaution.
 NATIVE_HEADER = re.compile(r"(\S+) ([^:]+): (.+) \(modified (.+?) by .+\)")
-REDACTION_REASON = ("Native header 'by' field dropped before public fixture promotion: "
-                    "it can carry a user name")
+REDACTION_REASON = ("Native header 'by' field dropped before public fixture promotion "
+                    "as a precaution: assumed it could carry a user name (Orcina 11.6 "
+                    "help and the repository's headers show only the saving program "
+                    "and version)")
 METADATA_FIELDS = ("units", "conventions", "source", "loading_condition")
 # Retain the original declared storage basis for identity, not as source evidence.
 BASIS = {

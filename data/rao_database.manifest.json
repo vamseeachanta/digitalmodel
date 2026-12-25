@@ -13,8 +13,8 @@
   "reuse": "Existing in-repository fixtures; repository LICENSE applies; no new upstream rights claimed",
   "regenerate": "PYTHONPATH=src uv run --no-sources python scripts/populate_rao_database.py --retrieved-on 2026-10-11",
   "comparison_criterion": "Named box pair only: per-source half decimal export unit (10**(order - observed significant digits + 1)/2) plus binary spacing; circular phase residual includes full-turn spacing. Generic deduplication requires exact arrays and matching basis.",
-  "database_sha256": "f40a35c6bd8047ff0921d1bc2fa23d38f3580357bca48033b340516b4a1b4956",
-  "database_bytes": 82957,
+  "database_sha256": "aa9351328f51dda998c592d470fcfb2e1f2e2354c8fe4088587d1692b4e2097a",
+  "database_bytes": 83053,
   "entries": [
     {
       "variation_id": "test01_unit_box",
@@ -441,7 +441,7 @@
               "redacted": [
                 "by"
               ],
-              "redaction_reason": "Native header 'by' field dropped before public fixture promotion: it can carry a user name"
+              "redaction_reason": "Native header 'by' field dropped before public fixture promotion as a precaution: assumed it could carry a user name (Orcina 11.6 help and the repository's headers show only the saving program and version)"
             },
             "solver": {
               "statement": "OrcaFlex",
@@ -1070,7 +1070,7 @@
             "redacted": [
               "by"
             ],
-            "redaction_reason": "Native header 'by' field dropped before public fixture promotion: it can carry a user name"
+            "redaction_reason": "Native header 'by' field dropped before public fixture promotion as a precaution: assumed it could carry a user name (Orcina 11.6 help and the repository's headers show only the saving program and version)"
           },
           "solver": {
             "statement": "OrcaFlex",
@@ -4118,7 +4118,7 @@
               "redacted": [
                 "by"
               ],
-              "redaction_reason": "Native header 'by' field dropped before public fixture promotion: it can carry a user name"
+              "redaction_reason": "Native header 'by' field dropped before public fixture promotion as a precaution: assumed it could carry a user name (Orcina 11.6 help and the repository's headers show only the saving program and version)"
             },
             "solver": {
               "statement": "OrcaFlex",
@@ -4528,7 +4528,7 @@
             "redacted": [
               "by"
             ],
-            "redaction_reason": "Native header 'by' field dropped before public fixture promotion: it can carry a user name"
+            "redaction_reason": "Native header 'by' field dropped before public fixture promotion as a precaution: assumed it could carry a user name (Orcina 11.6 help and the repository's headers show only the saving program and version)"
           },
           "solver": {
             "statement": "OrcaFlex",
