@@ -1,0 +1,169 @@
+{
+  "astm_signal": [
+    -2.0,
+    1.0,
+    -3.0,
+    5.0,
+    -1.0,
+    3.0,
+    -4.0,
+    4.0,
+    -2.0
+  ],
+  "fft": {
+    "linear_detrend_dc": 2.7929047963226594e-16,
+    "linear_detrend_sine_amplitude": 1.950410587205049,
+    "n_bins": 33,
+    "nyquist_hz": 32.0,
+    "rows": [
+      {
+        "amplitude": 1.4999999999999998,
+        "bin": 0,
+        "frequency_hz": 0.0,
+        "psd": 2.2499999999999996
+      },
+      {
+        "amplitude": 2.0,
+        "bin": 5,
+        "frequency_hz": 5.0,
+        "psd": 2.0
+      },
+      {
+        "amplitude": 0.5,
+        "bin": 12,
+        "frequency_hz": 12.0,
+        "psd": 0.125
+      }
+    ],
+    "spectrum_mean_square": 4.375
+  },
+  "inputs": {
+    "cosine_amplitude": 0.5,
+    "cosine_hz": 12.0,
+    "dc": 1.5,
+    "fs_hz": 64.0,
+    "leakage_offsets_bins": [
+      0.0,
+      0.125,
+      0.25,
+      0.375,
+      0.5
+    ],
+    "n_samples": 64,
+    "sine_amplitude": 2.0,
+    "sine_hz": 5.0
+  },
+  "leakage_sweep": [
+    {
+      "offset_bins": 0.0,
+      "peak_amplitude": 2.0,
+      "peak_bin": 5,
+      "spectrum_mean_square": 4.375,
+      "time_mean_square": 4.375,
+      "tone_hz": 5.0
+    },
+    {
+      "offset_bins": 0.125,
+      "peak_amplitude": 1.9249265494248455,
+      "peak_bin": 5,
+      "spectrum_mean_square": 4.335737463412751,
+      "time_mean_square": 4.335737463412752,
+      "tone_hz": 5.125
+    },
+    {
+      "offset_bins": 0.25,
+      "peak_amplitude": 1.778536755821457,
+      "peak_bin": 5,
+      "spectrum_mean_square": 4.443295576985076,
+      "time_mean_square": 4.443295576985076,
+      "tone_hz": 5.25
+    },
+    {
+      "offset_bins": 0.375,
+      "peak_amplitude": 1.5846424690840017,
+      "peak_bin": 5,
+      "spectrum_mean_square": 4.6102999625886785,
+      "time_mean_square": 4.610299962588678,
+      "tone_hz": 5.375
+    },
+    {
+      "offset_bins": 0.5,
+      "peak_amplitude": 1.3281478356930487,
+      "peak_bin": 5,
+      "spectrum_mean_square": 4.679949637746618,
+      "time_mean_square": 4.679949637746617,
+      "tone_hz": 5.5
+    }
+  ],
+  "rainflow": {
+    "count_by_range": {
+      "3": 0.5,
+      "4": 1.5,
+      "6": 0.5,
+      "8": 1.0,
+      "9": 0.5
+    },
+    "rows": [
+      {
+        "count": 0.5,
+        "i_end": 1,
+        "i_start": 0,
+        "mean": -0.5,
+        "range": 3.0
+      },
+      {
+        "count": 0.5,
+        "i_end": 2,
+        "i_start": 1,
+        "mean": -1.0,
+        "range": 4.0
+      },
+      {
+        "count": 1.0,
+        "i_end": 5,
+        "i_start": 4,
+        "mean": 1.0,
+        "range": 4.0
+      },
+      {
+        "count": 0.5,
+        "i_end": 3,
+        "i_start": 2,
+        "mean": 1.0,
+        "range": 8.0
+      },
+      {
+        "count": 0.5,
+        "i_end": 6,
+        "i_start": 3,
+        "mean": 0.5,
+        "range": 9.0
+      },
+      {
+        "count": 0.5,
+        "i_end": 7,
+        "i_start": 6,
+        "mean": 0.0,
+        "range": 8.0
+      },
+      {
+        "count": 0.5,
+        "i_end": 8,
+        "i_start": 7,
+        "mean": 1.0,
+        "range": 6.0
+      }
+    ],
+    "self_check": true,
+    "total_count": 4.0
+  },
+  "statistics": {
+    "crest_factor": 1.9123657749350298,
+    "max": 4.0,
+    "mean": 1.4999999999999996,
+    "min": -0.9523092196000367,
+    "rms": 2.091650066335189,
+    "std": 1.4577379737113254,
+    "zero_crossings": 5.0
+  }
+}

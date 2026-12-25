@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal-processing core module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Signal-processing core module report</h1>
+<p>Rainflow counting, one-sided FFT spectrum and record statistics of the <code>signal_analysis</code> core; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>On the ASTM E1049-85 worked signal the rainflow counter gives counts by range 3: 0.5, 4: 1.5, 6: 0.5, 8: 1.0 and 9: 0.5, a total of 4 cycles, equal to the hand count of section 5 [A, S]. On a 64-sample, 64 Hz record of a 1.5 offset, a 2.0 sine at 5 Hz and a 0.5 cosine at 12 Hz, the FFT path returns amplitudes 1.500000, 2.000000 and 0.500000 at 0, 5 and 12 Hz, and its PSD integrates to a mean square of 4.375000, equal to the closed form 4.375 to a relative tolerance of 1e-12 [H, S]. The record statistics give mean 1.500000 and RMS 2.091650 against the closed forms 1.5 and √4.375 = 2.091650 [H].</p>
+<p>The code review found two defects, now fixed. An explicit sampling rate of 0 was read as "not given" and replaced by the constructor rate, so 64 Hz data came out on a 100 Hz axis; it now raises ValueError in <code>compute_spectrum</code> and <code>window_averaged_fft</code>. An unknown <code>detrend</code> string, such as a misspelt <code>'lin'</code>, silently meant no detrend; it now raises ValueError. Three further findings are recorded in section 8 without a change in method. Fatigue damage, filters, the OrcaFlex reader and plotting are outside this report.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the signal_analysis core: code review, ASTM E1049-85 rainflow worked example, a three-tone FFT worked by hand and an off-bin leakage sweep. An explicit sampling rate of 0 is now refused; it had been read as &#x27;not given&#x27; and replaced by the constructor rate, which put the spectrum on a wrong frequency axis. An unknown detrend string is now refused; it had meant no detrend.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/signal_processing</code> holds the <code>signal_analysis</code> toolkit (core algorithms, fatigue, filters, an OrcaFlex reader, a CLI and adapters) and a separate <code>time_series</code> package. It is too large for one report, so this report covers the core sub-package <code>src/digitalmodel/signal_processing/signal_analysis/core</code>: the three public classes in its <code>__all__</code> [S]. Rainflow counting itself is delegated to <code>structural/rainflow_cycles.count_cycles</code>; the class groups and formats its cycles [S]. Follow-up reports for the <code>fatigue</code>, <code>filters</code> and <code>orcaflex</code> sub-packages and for <code>time_series</code> are listed on the issue.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>The rainflow input is the ASTM E1049-85 worked signal [A]. The spectral input is synthetic and chosen so that every tone sits on an FFT bin, which makes the amplitudes exact [H]. It is not a measured record.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Rainflow signal</td><td>-2, 1, -3, 5, -1, 3, -4, 4, -2</td><td>any</td><td>[A] §5.4.4 example, held as <code>CONTRACT_EXACT</code></td></tr>
+<tr><td>Sampling rate f<sub>s</sub></td><td>64</td><td>Hz</td><td>[H]</td></tr>
+<tr><td>Record length N</td><td>64</td><td>samples</td><td>[H]; 1.000 s, bin width 1 Hz</td></tr>
+<tr><td>Offset</td><td>1.5</td><td>unit</td><td>[H]</td></tr>
+<tr><td>Sine amplitude and frequency</td><td>2; 5</td><td>unit; Hz</td><td>[H]</td></tr>
+<tr><td>Cosine amplitude and frequency</td><td>0.5; 12</td><td>unit; Hz</td><td>[H]</td></tr>
+<tr><td>Leakage sweep offsets</td><td>0, 0.125, 0.25, 0.375, 0.5</td><td>bins</td><td>[H]; added to the 5 Hz sine</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Rainflow: the three-point rule of ASTM E1049-85 §5.4.4 with the residual retained; each range Y is counted as a half cycle when it holds the starting point and as a full cycle otherwise, and every range left in the residual is a half cycle [A, S]. Range is peak minus valley; mean is their average.</p>
+<p>FFT: for a record x<sub>k</sub>, k = 0 … N − 1, X<sub>m</sub> = Σ x<sub>k</sub> e<sup>−2πimk/N</sup>. The one-sided amplitude is 2|X<sub>m</sub>|/N for paired bins and |X<sub>m</sub>|/N at DC and at the even-length Nyquist bin, so a tone A sin(2πf t) on bin m returns A. The one-sided PSD is 2|X<sub>m</sub>|²/(N f<sub>s</sub>), not doubled at DC and Nyquist, so Σ PSD × f<sub>s</sub>/N equals the mean square of the record (Parseval) [S, H]. Welch and periodogram call <code>scipy.signal</code> [S].</p>
+<p>A tone between bins leaks into its neighbours. For a rectangular window the peak amplitude falls to about 2/π = 0.6366 of the tone amplitude at a half-bin offset, for large N; the PSD still integrates to the mean square [H].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>RainflowCounter</code></td><td>Signal [any unit]; method name; bin count.</td><td>Cycle table (range and mean in signal units, count 0.5 or 1.0 per row, reversal indices), histogram, statistics and the ASTM E1049-85 self-check. [S]</td></tr><tr><td><code>SpectralAnalyzer</code></td><td>Signal [unit]; sampling rate [Hz]; method fft, welch or periodogram; detrend.</td><td>One-sided spectrum: frequency [Hz]; fft amplitude [unit] or Welch and periodogram √PSD [unit/√Hz]; PSD [unit²/Hz]; phase [rad]; peaks, band filter, inverse. [S]</td></tr><tr><td><code>TimeSeriesProcessor</code></td><td>Signal [unit]; window and method options.</td><td>Detrend, smoothing, resampling, outlier removal, statistics (mean, RMS, zero up-crossings and others), zero crossings, envelope and segments. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of the core sub-package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Rainflow by hand on −2, 1, −3, 5, −1, 3, −4, 4, −2 (every sample is a reversal). Read −2, 1, −3: X = 4 ≥ Y = 3 and Y holds the start, so 3 is a half cycle and −2 is dropped. Read 5: X = 8 ≥ Y = 4, Y holds the start, so 4 is a half cycle and 1 is dropped. Read −1: X = 6 &lt; Y = 8. Read 3: X = 4 &lt; Y = 6. Read −4: X = 7 ≥ Y = 4 (−1 to 3), Y is interior, so 4 is a full cycle and −1, 3 are dropped. Now −3, 5, −4: X = 9 ≥ Y = 8, Y holds the start, so 8 is a half cycle and −3 is dropped. Read 4, −2: X = 8 &lt; 9, then X = 6 &lt; 8. The residual 5, −4, 4, −2 gives half cycles of 9, 8 and 6. Counts by range: 3: 0.5, 4: 1.5, 6: 0.5, 8: 1.0, 9: 0.5 [A, H].</p>
+<p>FFT by hand. With N = 64 and f<sub>s</sub> = 64 Hz the bin width is 1 Hz. The offset gives X<sub>0</sub> = 64 × 1.5 = 96, amplitude 96/64 = 1.5. The sine on bin 5 gives |X<sub>5</sub>| = 2.0 × 64/2 = 64, amplitude 2 × 64/64 = 2.0. The cosine on bin 12 gives |X<sub>12</sub>| = 0.5 × 32 = 16, amplitude 0.5. Mean square 1.5² + 2.0²/2 + 0.5²/2 = 2.25 + 2.0 + 0.125 = 4.375; RMS √4.375 = 2.091650; standard deviation √(4.375 − 2.25) = √2.125 = 1.457738 [H].</p>
+<table><thead><tr><th>Reversal indices</th><th>Range</th><th>Mean</th><th>Count</th></tr></thead><tbody><tr><td>0 to 1</td><td>3</td><td>-0.5</td><td>0.5</td></tr><tr><td>1 to 2</td><td>4</td><td>-1</td><td>0.5</td></tr><tr><td>4 to 5</td><td>4</td><td>1</td><td>1</td></tr><tr><td>2 to 3</td><td>8</td><td>1</td><td>0.5</td></tr><tr><td>3 to 6</td><td>9</td><td>0.5</td><td>0.5</td></tr><tr><td>6 to 7</td><td>8</td><td>0</td><td>0.5</td></tr><tr><td>7 to 8</td><td>6</td><td>1</td><td>0.5</td></tr></tbody></table>
+<p class="caption">Table 4. Rainflow rows from the public API on the ASTM E1049-85 signal.</p>
+<table><thead><tr><th>Range</th><th>Count</th></tr></thead><tbody><tr><td>3</td><td>0.5</td></tr><tr><td>4</td><td>1.5</td></tr><tr><td>6</td><td>0.5</td></tr><tr><td>8</td><td>1</td></tr><tr><td>9</td><td>0.5</td></tr></tbody></table>
+<p class="caption">Table 5. Rainflow counts by range from the public API; the hand count above gives the same values.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_signal_processing_module_report.py</code> checks the rainflow rows against the hand count written out as literals and against an independent three-point counter in the test file, which does not call the module. It checks the FFT amplitudes and PSD against a direct DFT sum in pure Python and against the closed forms of section 5, checks Parseval on every sweep row, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py</code> checks the two fixed refusals [T]. The comparator classes are hand calculation, a published worked example and an independent implementation; no measured record or cross-solver comparison is made.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Bin</th><th>Frequency [Hz]</th><th>Amplitude [unit]</th><th>PSD [unit²/Hz]</th></tr></thead><tbody><tr><td>0</td><td>0.000</td><td>1.500000</td><td>2.250000</td></tr><tr><td>5</td><td>5.000</td><td>2.000000</td><td>2.000000</td></tr><tr><td>12</td><td>12.000</td><td>0.500000</td><td>0.125000</td></tr></tbody></table>
+<p class="caption">Table 6. FFT path, <code>detrend='none'</code>: the three tones of the worked record. The spectrum has 33 one-sided bins to the Nyquist frequency 32 Hz.</p>
+<table><thead><tr><th>Statistic</th><th>API value</th><th>Closed form</th></tr></thead><tbody>
+<tr><td>Mean</td><td>1.500000</td><td>1.5</td></tr>
+<tr><td>RMS</td><td>2.091650</td><td>√4.375 = 2.091650</td></tr>
+<tr><td>Standard deviation (population)</td><td>1.457738</td><td>√2.125 = 1.457738</td></tr>
+<tr><td>Zero up-crossings</td><td>5</td><td>counted sample by sample in the test</td></tr>
+</tbody></table>
+<p class="caption">Table 7. Record statistics of the worked record from <code>TimeSeriesProcessor.calculate_statistics</code>.</p>
+<table><thead><tr><th>Offset [bins]</th><th>Tone [Hz]</th><th>Peak bin</th><th>Peak amplitude</th><th>Ratio to 2.0</th><th>Σ PSD f<sub>s</sub>/N</th><th>Mean square in time</th></tr></thead><tbody><tr><td>0.000</td><td>5.000</td><td>5</td><td>2.0000</td><td>1.0000</td><td>4.375000</td><td>4.375000</td></tr><tr><td>0.125</td><td>5.125</td><td>5</td><td>1.9249</td><td>0.9625</td><td>4.335737</td><td>4.335737</td></tr><tr><td>0.250</td><td>5.250</td><td>5</td><td>1.7785</td><td>0.8893</td><td>4.443296</td><td>4.443296</td></tr><tr><td>0.375</td><td>5.375</td><td>5</td><td>1.5846</td><td>0.7923</td><td>4.610300</td><td>4.610300</td></tr><tr><td>0.500</td><td>5.500</td><td>5</td><td>1.3281</td><td>0.6641</td><td>4.679950</td><td>4.679950</td></tr></tbody></table>
+<p class="caption">Table 8. Off-bin leakage sweep of the 5 Hz sine, rectangular window, <code>detrend='none'</code>; other tones as the worked record.</p>
+<figure><svg viewBox="0 0 720 210" role="img" aria-label="Peak amplitude ratio against bin offset"><line x1="70" y1="131.7" x2="630" y2="131.7" stroke="currentColor" stroke-dasharray="4 3"/><text x="640" y="135.7">2/π</text><line x1="70" y1="30" x2="630" y2="30" stroke="currentColor" stroke-dasharray="4 3"/><text x="640" y="34">1.0</text><polyline points="70.0,30.0 210.0,40.5 350.0,61.0 490.0,88.2 630.0,124.1" fill="none" stroke="var(--brand)" stroke-width="2"/><circle cx="70.0" cy="30.0" r="4" fill="var(--brand)"/><circle cx="210.0" cy="40.5" r="4" fill="var(--brand)"/><circle cx="350.0" cy="61.0" r="4" fill="var(--brand)"/><circle cx="490.0" cy="88.2" r="4" fill="var(--brand)"/><circle cx="630.0" cy="124.1" r="4" fill="var(--brand)"/><line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/><text x="50" y="195">0 bin</text><text x="600" y="195">0.5 bin</text><text x="250" y="205">tone offset from bin 5</text></svg><figcaption>Figure 1. Peak FFT amplitude over the tone amplitude against the tone's offset from bin 5, from the public API; dashed lines at 1.0 and at the large-N half-bin value 2/π [H, S].</figcaption></figure>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>compute_spectrum</code> and <code>window_averaged_fft</code> took the rate as <code>sampling_rate or self.sampling_rate</code>, so an explicit 0 was replaced by the constructor rate without a message; 64 Hz data analysed with a constructor rate of 100 Hz came out with a 50 Hz Nyquist frequency. Only a missing rate (None) now falls back, and a zero, negative, non-finite or timedelta rate raises ValueError on every method [S, T].</li>
+<li><b>F2, fixed.</b> The FFT path accepted any <code>detrend</code> string and treated every value other than <code>'mean'</code> and <code>'linear'</code> as no detrend. Values other than <code>'none'</code>, <code>'mean'</code> and <code>'linear'</code> now raise ValueError [S, T].</li>
+<li><b>F3, open.</b> <code>RainflowCounter</code> accepts any method string. The docstring lists <code>'simplified'</code> and <code>'full_cycle'</code>, which give the same rows as <code>'astm'</code>; only <code>'half_cycle'</code> differs. The CLI offers an undocumented <code>'rainflow'</code> choice. A refusal would change the CLI, so it is left for a decision [S].</li>
+<li><b>F4, open.</b> The FFT default is <code>detrend='linear'</code>. On the worked record, a whole number of periods, the linear fit removes part of the sine: the 5 Hz amplitude becomes 1.950411 instead of 2.0 and the DC value 0.000000 instead of 1.5 [S, H]. Callers that need tone amplitudes should pass <code>detrend='none'</code> or <code>'mean'</code>.</li>
+<li><b>F5, open.</b> The <code>magnitude</code> column is a tone amplitude [unit] on the FFT path but √PSD [unit/√Hz] on the Welch and periodogram paths [S]. The column name does not show the unit; readers of <code>magnitude</code> should check the method.</li>
+<li>NOT_EVALUATED: window_averaged_fft scaling, peak finding, spectral filtering and the inverse transform; TimeSeriesProcessor methods other than <code>calculate_statistics</code>; the fatigue, filters, OrcaFlex and visualisation sub-packages; any measured record.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 needs a decision on the method names before the CLI changes. F5 is recommended to be resolved by a unit-bearing column name in a later, coordinated change, since adapters read <code>magnitude</code>. Module reports for the <code>fatigue</code>, <code>filters</code> and <code>orcaflex</code> sub-packages and for <code>time_series</code> should follow this one.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the signal_analysis core: code review, ASTM E1049-85 rainflow worked example, a three-tone FFT worked by hand and an off-bin leakage sweep. An explicit sampling rate of 0 is now refused; it had been read as &#x27;not given&#x27; and replaced by the constructor rate, which put the spectrum on a wrong frequency axis. An unknown detrend string is now refused; it had meant no detrend.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[A] ASTM E1049-85 (reapproved), Standard Practices for Cycle Counting in Fatigue Analysis, §5.4.4 rainflow counting example; signal and counts as held in <code>src/digitalmodel/fatigue/counting_contract.py</code> (<code>CONTRACT_EXACT</code>). Values only; no text of the standard is reproduced.</li>
+<li>[H] Synthetic inputs and the derivations in sections 4 and 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/signal_processing/signal_analysis/core/__init__.py</code>; SHA-256: <code>6412e2726d59b599063613a4cf824fb8b7134d4027cc88e3a2abc2da4dda9048</code></li><li><code>src/digitalmodel/signal_processing/signal_analysis/core/rainflow.py</code>; SHA-256: <code>cc5fa74cd30d1debccb939fe3568fb05b12439254dbb22e04fc34b8b5a292957</code></li><li><code>src/digitalmodel/signal_processing/signal_analysis/core/spectral.py</code>; SHA-256: <code>11bb18a9143ca1b68d2c225fcc4a7cfed822885bbdccb02b5688c70a7724cb84</code></li><li><code>src/digitalmodel/signal_processing/signal_analysis/core/timeseries.py</code>; SHA-256: <code>543b4eb1a0aab73c45f5c434c6b35cf4c8a15109ef01146bddf1e0876258dad8</code></li><li><code>src/digitalmodel/structural/rainflow_cycles.py</code>; SHA-256: <code>35188d6ca040cc8e5141a37e9736afeb7c69f9196182fc31e86cb45f63c32cd3</code></li><li><code>src/digitalmodel/fatigue/counting_contract.py</code>; SHA-256: <code>3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc</code></li><li><code>scripts/reports/build_signal_processing_module_report.py</code>; SHA-256: <code>1b0fa8b9d3ce379be2989fc2e530bcc2e7c9ccd076d8f817d8ed71031c6be125</code></li><li><code>tests/reporting/test_signal_processing_module_report.py</code>; SHA-256: <code>5be40690ccc91dcf67427323e3e3f55547a02c5b76dd5c82788fd002065e7b34</code></li><li><code>tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py</code>; SHA-256: <code>626001e4a3ae32851fe1728cd38b19199cc4b619dd3be581f4add805c18a1877</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"astm_signal": [-2.0, 1.0, -3.0, 5.0, -1.0, 3.0, -4.0, 4.0, -2.0], "fft": {"linear_detrend_dc": 2.7929047963226594e-16, "linear_detrend_sine_amplitude": 1.950410587205049, "n_bins": 33, "nyquist_hz": 32.0, "rows": [{"amplitude": 1.4999999999999998, "bin": 0, "frequency_hz": 0.0, "psd": 2.2499999999999996}, {"amplitude": 2.0, "bin": 5, "frequency_hz": 5.0, "psd": 2.0}, {"amplitude": 0.5, "bin": 12, "frequency_hz": 12.0, "psd": 0.125}], "spectrum_mean_square": 4.375}, "inputs": {"cosine_amplitude": 0.5, "cosine_hz": 12.0, "dc": 1.5, "fs_hz": 64.0, "leakage_offsets_bins": [0.0, 0.125, 0.25, 0.375, 0.5], "n_samples": 64, "sine_amplitude": 2.0, "sine_hz": 5.0}, "leakage_sweep": [{"offset_bins": 0.0, "peak_amplitude": 2.0, "peak_bin": 5, "spectrum_mean_square": 4.375, "time_mean_square": 4.375, "tone_hz": 5.0}, {"offset_bins": 0.125, "peak_amplitude": 1.9249265494248455, "peak_bin": 5, "spectrum_mean_square": 4.335737463412751, "time_mean_square": 4.335737463412752, "tone_hz": 5.125}, {"offset_bins": 0.25, "peak_amplitude": 1.778536755821457, "peak_bin": 5, "spectrum_mean_square": 4.443295576985076, "time_mean_square": 4.443295576985076, "tone_hz": 5.25}, {"offset_bins": 0.375, "peak_amplitude": 1.5846424690840017, "peak_bin": 5, "spectrum_mean_square": 4.6102999625886785, "time_mean_square": 4.610299962588678, "tone_hz": 5.375}, {"offset_bins": 0.5, "peak_amplitude": 1.3281478356930487, "peak_bin": 5, "spectrum_mean_square": 4.679949637746618, "time_mean_square": 4.679949637746617, "tone_hz": 5.5}], "rainflow": {"count_by_range": {"3": 0.5, "4": 1.5, "6": 0.5, "8": 1.0, "9": 0.5}, "rows": [{"count": 0.5, "i_end": 1, "i_start": 0, "mean": -0.5, "range": 3.0}, {"count": 0.5, "i_end": 2, "i_start": 1, "mean": -1.0, "range": 4.0}, {"count": 1.0, "i_end": 5, "i_start": 4, "mean": 1.0, "range": 4.0}, {"count": 0.5, "i_end": 3, "i_start": 2, "mean": 1.0, "range": 8.0}, {"count": 0.5, "i_end": 6, "i_start": 3, "mean": 0.5, "range": 9.0}, {"count": 0.5, "i_end": 7, "i_start": 6, "mean": 0.0, "range": 8.0}, {"count": 0.5, "i_end": 8, "i_start": 7, "mean": 1.0, "range": 6.0}], "self_check": true, "total_count": 4.0}, "statistics": {"crest_factor": 1.9123657749350298, "max": 4.0, "mean": 1.4999999999999996, "min": -0.9523092196000367, "rms": 2.091650066335189, "std": 1.4577379737113254, "zero_crossings": 5.0}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the signal_analysis core: code review, ASTM E1049-85 rainflow worked example, a three-tone FFT worked by hand and an off-bin leakage sweep. An explicit sampling rate of 0 is now refused; it had been read as 'not given' and replaced by the constructor rate, which put the spectrum on a wrong frequency axis. An unknown detrend string is now refused; it had meant no detrend.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
