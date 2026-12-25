@@ -81,12 +81,14 @@ sources:
       openpile/utils/py_curves.py, mt_curves.py, Hb_curves.py and Mb_curves.py,
       functions cowden_clay (Cowden clay parameters, cites Byrne et al. 2020)
       and dunkirk_sand (Generalised Dunkirk Sand Model parameters, cites Burd
-      et al. 2020); openpile/core/misc.py conic (quadratic coefficients of the
+      et al. 2020) and bothkennar_clay (Bothkennar clay parameters, cites
+      Burd et al. 2020); openpile/core/misc.py conic (quadratic coefficients of the
       normalised conic)
     url: https://pypi.org/project/openpile/1.0.3/
     retrieved: "2026-12-25"
     licence: GPL-3.0 code; numbers and equations cited as fact, no code copied
     evidence: >-
-      tests/geotechnical/test_pisa_py_7317.py and
-      tests/geotechnical/test_pisa_moment_base_7317.py (reference values from
+      tests/geotechnical/test_pisa_py_7317.py,
+      tests/geotechnical/test_pisa_moment_base_7317.py and
+      tests/geotechnical/test_pisa_bothkennar_7317.py (reference values from
       OpenPile 1.0.3 runs)

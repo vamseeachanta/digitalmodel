@@ -42,7 +42,7 @@ def _check(spring, unit_x, unit_y, xs, ys):
 
 def test_bothkennar_clay_py_matches_openpile_103():
     curve = pisa_bothkennar_clay_py(depth_m=4.0, normalized_displacements=FRACTIONS, **CLAY)
-    assert curve.displacements == pytest.approx((0.0, 0.278080004, 2.78080005), rel=1e-5)
+    assert curve.displacements_m == pytest.approx((0.0, 0.278080004, 2.78080005), rel=1e-5)
     assert curve.resistances == pytest.approx((0.0, 3920.53108, 4126.5583), rel=1e-5)
 
 

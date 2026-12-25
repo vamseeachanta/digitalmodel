@@ -173,6 +173,83 @@
       "gap": "calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
     },
     {
+      "id": "pisa_bothkennar_clay_py",
+      "soil": "soft normally consolidated clay (Bothkennar calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_bothkennar_clay_py",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, distributed lateral load; k, n linear in z/D; p_u = p_u1 + p_u2 exp(p_u_decay z/D); normalisation v G0/(su D), p/(su D); constants as in OpenPile 1.0.3 openpile/utils/py_curves.py bothkennar_clay",
+      "constants": {
+        "v_pu": 173.8,
+        "k_p1": 12.05,
+        "k_p2": -1.547,
+        "n_p1": 0.7204,
+        "n_p2": -0.002679,
+        "p_u1": 7.743,
+        "p_u2": -3.945,
+        "p_u_decay": -0.8456
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "depth_m"],
+      "gap": "calibration valid only for soils like the Bothkennar clay, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_bothkennar_clay_mt",
+      "soil": "soft normally consolidated clay (Bothkennar calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_bothkennar_clay_mt",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, distributed moment m-theta; k, n, m_u linear in z/D; psi_u = m_u/k; normalisation theta G0/su, m/(su D^2); constants as in OpenPile 1.0.3 openpile/utils/mt_curves.py bothkennar_clay",
+      "constants": {
+        "k_m1": 1.698,
+        "k_m2": -0.1576,
+        "n_m1": 0.0,
+        "n_m2": 0.0,
+        "m_u1": 0.4862,
+        "m_u2": -0.05674
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "depth_m"],
+      "gap": "calibration valid only for soils like the Bothkennar clay, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_bothkennar_clay_hb",
+      "soil": "soft normally consolidated clay (Bothkennar calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_bothkennar_clay_hb",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, base shear H_b-v; each parameter linear in L/D; normalisation v G0/(su D), H_b/(su D^2); su and G0 at the pile base; constants as in OpenPile 1.0.3 openpile/utils/Hb_curves.py bothkennar_clay",
+      "constants": {
+        "v_hu1": 291.5,
+        "v_hu2": 0.0,
+        "k_h1": 3.008,
+        "k_h2": -0.2701,
+        "n_h1": 0.3113,
+        "n_h2": 0.04263,
+        "h_u1": 0.5279,
+        "h_u2": 0.06864
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "embedded_length_m"],
+      "gap": "calibration valid only for soils like the Bothkennar clay, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
+      "id": "pisa_bothkennar_clay_mb",
+      "soil": "soft normally consolidated clay (Bothkennar calibration), large-diameter monopiles",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.pisa_py.pisa_bothkennar_clay_mb",
+      "source_ids": ["byrne-2020-pisa", "openpile-pisa"],
+      "locator": "PISA conic, base moment M_b-theta; k, n, m_u linear in L/D, psi_u constant; normalisation theta G0/su, M_b/(su D^3); su and G0 at the pile base; constants as in OpenPile 1.0.3 openpile/utils/Mb_curves.py bothkennar_clay",
+      "constants": {
+        "psi_u": 187.0,
+        "k_m1": 0.3409,
+        "k_m2": -0.01995,
+        "n_m1": 0.699,
+        "n_m2": -0.1155,
+        "m_u1": 0.8756,
+        "m_u2": -0.09195
+      },
+      "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "embedded_length_m"],
+      "gap": "calibration valid only for soils like the Bothkennar clay, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+    },
+    {
       "id": "pisa_dunkirk_sand_mt",
       "soil": "marine sand (General Dunkirk Sand Model), large-diameter monopiles",
       "status": "implemented",
