@@ -13,6 +13,7 @@ import pytest
 
 from digitalmodel.hydrodynamics.rectangular_h103_qualification import (
     FiniteLookupDomain,
+    SuppliedFlowRange,
     beyond_table_sensitivity,
     flow_numbers,
     qualify_rectangular_h103,
@@ -452,3 +453,106 @@ def test_every_dimension_refuses_non_real_scalars(field, invalid):
     inputs[field] = invalid
     with pytest.raises((TypeError, ValueError), match=field):
         qualify_rectangular_h103(**inputs)
+
+
+def test_supplied_flow_ranges_hand_calculation():
+    """Synthetic U=2, D=0.5, nu=0.000002, T=3 gives Re=500000, KC=12.
+
+    Re range [100000, 400000] excludes 500000; KC range [10, 20] holds 12.
+    Both ranges are synthetic arithmetic limits, not published thresholds.
+    """
+    result = flow_numbers(
+        speed_m_s=2,
+        characteristic_length_m=0.5,
+        kinematic_viscosity_m2_s=0.000002,
+        period_s=3,
+        reynolds_range=SuppliedFlowRange(100000, 400000, SYNTHETIC),
+        kc_range=SuppliedFlowRange(10, 20, SYNTHETIC),
+    )
+    assert result["reynolds_range_status"] == "OUTSIDE_SUPPLIED_RANGE"
+    assert result["kc_range_status"] == "WITHIN_SUPPLIED_RANGE"
+    assert result["range_sources"] == {"reynolds": SYNTHETIC, "kc": SYNTHETIC}
+    assert result["status"] == "NOT_EVALUATED"
+    assert "unverified" in result["limitation"]
+
+
+def test_flow_ranges_absent_or_number_missing_stay_not_evaluated():
+    """No range, or a range without the number it bounds, is not evaluated."""
+    plain = flow_numbers(speed_m_s=1, characteristic_length_m=1)
+    assert plain["reynolds_range_status"] == "NOT_EVALUATED"
+    assert plain["kc_range_status"] == "NOT_EVALUATED"
+    assert plain["range_sources"] == {"reynolds": None, "kc": None}
+    assert plain["limitation"] == (
+        "No geometry-specific Reynolds or oscillatory-flow limits supplied"
+    )
+    ranged = flow_numbers(
+        speed_m_s=1,
+        characteristic_length_m=1,
+        reynolds_range=SuppliedFlowRange(0, 1, SYNTHETIC),
+        kc_range=SuppliedFlowRange(0, 1, SYNTHETIC),
+    )
+    assert ranged["reynolds_range_status"] == "NOT_EVALUATED"
+    assert ranged["kc_range_status"] == "NOT_EVALUATED"
+
+
+def test_flow_range_edges_built_from_decimal_inputs_count_as_inside():
+    """KC = 0.1*3/0.1 is 2.9999999999999996 in floats; on edge 3 it is inside.
+
+    The lower edge 0 admits KC=0 at zero speed; just past an edge is outside.
+    """
+    kc = flow_numbers(speed_m_s=0.1, characteristic_length_m=0.1, period_s=3)
+    assert kc["keulegan_carpenter_number"] != 3
+    for edges in ((3, 5), (1, 3)):
+        r = flow_numbers(
+            speed_m_s=0.1,
+            characteristic_length_m=0.1,
+            period_s=3,
+            kc_range=SuppliedFlowRange(*edges, SYNTHETIC),
+        )
+        assert r["kc_range_status"] == "WITHIN_SUPPLIED_RANGE"
+    still = flow_numbers(
+        speed_m_s=0,
+        characteristic_length_m=1,
+        period_s=1,
+        kc_range=SuppliedFlowRange(0, 1, SYNTHETIC),
+    )
+    assert still["kc_range_status"] == "WITHIN_SUPPLIED_RANGE"
+    rng = SuppliedFlowRange(np.int32(1), np.int32(3), SYNTHETIC)
+    assert rng.coverage(3.000001) == "OUTSIDE_SUPPLIED_RANGE"
+    assert rng.coverage(0.999999) == "OUTSIDE_SUPPLIED_RANGE"
+
+
+@pytest.mark.parametrize(
+    "lower,upper,source,error",
+    [
+        (-1, 2, SYNTHETIC, ValueError),
+        (0, 0, SYNTHETIC, ValueError),
+        (3, 2, SYNTHETIC, ValueError),
+        (math.nan, 2, SYNTHETIC, ValueError),
+        (0, math.inf, SYNTHETIC, ValueError),
+        (True, 2, SYNTHETIC, TypeError),
+        (np.bool_(False), 2, SYNTHETIC, TypeError),
+        (None, 2, SYNTHETIC, TypeError),
+        (1j, 2, SYNTHETIC, TypeError),
+        ("1", 2, SYNTHETIC, TypeError),
+        (datetime.timedelta(1), 2, SYNTHETIC, TypeError),
+        (np.ma.masked, 2, SYNTHETIC, TypeError),
+        (0, 2, " ", ValueError),
+        (0, 2, None, ValueError),
+    ],
+)
+def test_supplied_flow_range_refuses_invalid_bounds(lower, upper, source, error):
+    with pytest.raises(error):
+        SuppliedFlowRange(lower, upper, source)
+
+
+@pytest.mark.parametrize("invalid", [-1, math.nan, True, None, "1", 1j])
+def test_supplied_flow_range_coverage_refuses_invalid_values(invalid):
+    with pytest.raises((TypeError, ValueError), match="value"):
+        SuppliedFlowRange(0, 1, SYNTHETIC).coverage(invalid)
+
+
+@pytest.mark.parametrize("bad", [(0, 1), FiniteLookupDomain(1, 2, "x"), "range"])
+def test_flow_numbers_refuses_non_range_limits(bad):
+    with pytest.raises(TypeError, match="kc_range"):
+        flow_numbers(speed_m_s=1, characteristic_length_m=1, kc_range=bad)
