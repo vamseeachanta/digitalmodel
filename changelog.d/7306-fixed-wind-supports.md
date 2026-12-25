@@ -1,0 +1,1 @@
+- Fixed offshore wind reference supports catalogue (IEA 15 MW monopile, NREL 5 MW OC3 monopile) with loader, tube section properties and a solver-neutral case generator, part of #7306.

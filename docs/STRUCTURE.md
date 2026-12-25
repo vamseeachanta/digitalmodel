@@ -161,6 +161,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/fender_design/`](../data/fender_design/) | Indexes fender catalog sizes, design methods, governing bodies and illustrative response curves. | — | — |
 | [`data/flexible_pipe/`](../data/flexible_pipe/) | Catalogs flexible pipe properties with a schema and source records. | — | — |
 | [`data/floating_wind_platforms/`](../data/floating_wind_platforms/) | Catalogs public floating wind reference platforms with their units, schema and sources. | — | Keep each value equal to its sourced basis file; mark unpublished values as not established. |
+| [`data/fixed_wind_supports/`](../data/fixed_wind_supports/) | Catalogs public fixed offshore wind reference supports (monopiles) with their units, schema and sources. | — | Keep each value equal to its cited file and key locator; mark values the files do not give as not established. |
 | [`data/geotechnical/`](../data/geotechnical/) | Stores the geotechnical reference database. | — | — |
 | [`data/hull_library/`](../data/hull_library/) | Registers hull geometries and pairs panel meshes with profile definitions. | — | — |
 | [`data/hull_library/panels/`](../data/hull_library/panels/) | Supplies panel meshes for generic hulls and hydrodynamic test bodies. | — | — |
@@ -171,6 +172,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/riser_buoyancy/`](../data/riser_buoyancy/) | Catalogs riser buoyancy records with their schema and sources. | — | — |
 | [`data/riser_capability/`](../data/riser_capability/) | Defines riser types used for capability screening. | — | — |
 | [`data/riser_coatings/`](../data/riser_coatings/) | Catalogs riser coatings, insulation and VIV suppression with their schema and sources. | — | — |
+| [`data/steel_lazy_wave_risers/`](../data/steel_lazy_wave_risers/) | Catalogs steel lazy-wave riser configurations from public examples with their units, schema and sources. | — | Keep each value equal to its cited example file; mark unpublished values as not established. |
 | [`data/riser_database/`](../data/riser_database/) | Catalogs riser configurations, stackups, interfaces and fatigue design inputs. | — | — |
 | [`data/riser_database/structure_properties/`](../data/riser_database/structure_properties/) | Stores structural property records for riser components with their schema and sources. | — | — |
 | [`data/riser_fleet_study/`](../data/riser_fleet_study/) | Holds the inputs, case results and summaries of the fleet-wide riser screening study. | — | — |
