@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the production_engineering module report (#7109)."""
+"""Build the production_engineering module report: inflow and ESP sizing (#7109)."""
 
 import argparse
 import ast
@@ -14,6 +14,7 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/production_engineering"
 MODULE = f"{PACKAGE}/ipr_models.py"
+ESP = f"{PACKAGE}/esp_pump_hydraulics.py"
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -24,9 +25,19 @@ CHANGES = [{
         "CompositeIpr now refuses a reservoir pressure below bubble point; it "
         "had given 455.6 bopd at zero drawdown for Pr 2000, Pb 2500, PI 1."
     ),
+}, {
+    "revision": "B", "date": "2026-12-25",
+    "change": (
+        "Adds esp_pump_hydraulics: TDH, stage count and brake power worked by hand. "
+        "Fix F8: a design rate below the pump's minimum failed the screen, but the "
+        "governing check named a passing check (pump_stages at 0.736 for 50 m3/d "
+        "against an 80 m3/d minimum). The rate utilization is now the larger of "
+        "rate / maximum and minimum / rate, and a failing check governs."
+    ),
 }]
 SOURCES = [
-    f"{PACKAGE}/__init__.py", MODULE,
+    f"{PACKAGE}/__init__.py", MODULE, ESP,
+    "tests/production_engineering/test_esp_governing_check_7109.py",
     "scripts/reports/build_production_engineering_module_report.py",
     "tests/reporting/test_production_engineering_module_report.py",
     "tests/production_engineering/test_review_findings_7109.py",
@@ -53,6 +64,14 @@ INPUTS = {
     "pwf_eval_psi": 1000.0, "vogel_eval_psi": 600.0, "inverse_rate_bopd": 1500.0,
     "vogel_inverse_rate_bopd": 1000.0,
     "sweep_pwf_psi": [0.0, 500.0, 1000.0, 1500.0, 2000.0, 2500.0, 3000.0],
+    # Revision B, ESP sizing. Pump curve values are synthetic, not a catalogue pump.
+    "esp": {"flow_rate_m3_per_day": 100.0, "dynamic_fluid_level_m": 1000.0,
+            "pump_setting_depth_m": 1200.0, "wellhead_pressure_kpa": 1000.0,
+            "specific_gravity": 1.0, "tubing_inner_diameter_m": 0.062,
+            "head_per_stage_m": 6.0, "bhp_per_stage_hp": 0.25, "max_stages": 250,
+            "motor_rating_hp": 80.0, "min_rate_m3_per_day": 80.0,
+            "max_rate_m3_per_day": 250.0, "hazen_williams_c": 120.0},
+    "esp_below_minimum_m3_per_day": 50.0,
 }
 
 def json_text(value):
@@ -96,7 +115,24 @@ def calculate():
     sweep = [{"pwf_psi": x, "linear_bopd": linear.flow_rate(x),
               "composite_bopd": comp.flow_rate(x), "fetkovich_bopd": fet.flow_rate(x)}
              for x in i["sweep_pwf_psi"]]
-    return {"inputs": i, "worked": worked, "sweep": sweep}
+    return {"inputs": i, "worked": worked, "sweep": sweep, "esp": calculate_esp()}
+
+
+def calculate_esp():
+    """Revision B: ESP sizing at the design rate and below the pump minimum."""
+    from digitalmodel.production_engineering.esp_pump_hydraulics import size_esp
+
+    e = INPUTS["esp"]
+    r = size_esp(**e)
+    low = size_esp(**{**e, "flow_rate_m3_per_day": INPUTS["esp_below_minimum_m3_per_day"]})
+    keep = ("friction_head_m", "discharge_head_m", "total_dynamic_head_m", "stages_required",
+            "brake_power_hp", "screening_status", "governing_check")
+    rate = next(c for c in low.checks if c["name"] == "rate_within_range")
+    return {"design": {**{k: getattr(r, k) for k in keep},
+                       "utilizations": {c["name"]: c["utilization"] for c in r.checks}},
+            "below_minimum": {"screening_status": low.screening_status,
+                              "governing_check": low.governing_check,
+                              "rate_utilization": rate["utilization"]}}
 
 
 def inventory_rows():
@@ -123,6 +159,8 @@ def render(data):
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
     esc = html.escape
     w = data["worked"]
+    ed, el = data["esp"]["design"], data["esp"]["below_minimum"]
+    eu = ed["utilizations"]
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
         for r in CHANGES)
@@ -155,16 +193,17 @@ pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </style></head><body class="hs-doc"><main class="wrap">
 <header><h1>Production engineering module report: inflow performance</h1>
-<p>Linear, Vogel, Fetkovich and composite inflow performance relationships; draft for technical review.</p></header>
+<p>Linear, Vogel, Fetkovich and composite inflow performance relationships, and ESP sizing by total dynamic head; draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a synthetic undersaturated oil well (Pr 3000 psi, Pb 2000 psi, PI 1.0 bopd/psi), the composite model gives {w['composite_q_at_pb_bopd']:.1f} bopd at the bubble point, {w['composite_q_bopd']:.3f} bopd at Pwf 1000 psi and an absolute open flow of {w['composite_aof_bopd']:.3f} bopd [H, S]. The linear model gives {w['linear_q_bopd']:.1f} bopd at 1000 psi. For a saturated well (Pr = Pb = 2000 psi) calibrated on 800 bopd at 1200 psi, Vogel gives qmax = {w['vogel_qmax_bopd']:.3f} bopd. Fetkovich with C = 1e-3 bopd/psi^1.6 and n = 0.8 gives {w['fetkovich_q_bopd']:.3f} bopd at 1000 psi. Each forward value equals the hand arithmetic in section 5 to a relative tolerance of 1e-12; the closed-form inverses match to 1e-9 and the composite inverse to its solver tolerance of 0.1 psi [T]. The comparator is hand arithmetic on the models' own equations. It is a representation check, not a field or cross-simulator validation.</p>
-<p>The code review found two defects, now fixed. <code>flowing_pressure</code> turned a non-finite rate into a pressure: a NaN rate gave Pwf = Pr (shut in) for Vogel and 0 psi for Fetkovich; +∞ gave 0 psi and −∞ gave Pr for the composite model. With Pr below Pb, <code>CompositeIpr</code> produced 455.6 bopd at zero drawdown (Pr 2000, Pb 2500, PI 1). Both now raise ValueError. Five findings stay open (section 8).</p>
+<p>The code review found two defects, now fixed. <code>flowing_pressure</code> turned a non-finite rate into a pressure: a NaN rate gave Pwf = Pr (shut in) for Vogel and 0 psi for Fetkovich; +∞ gave 0 psi and −∞ gave Pr for the composite model. With Pr below Pb, <code>CompositeIpr</code> produced 455.6 bopd at zero drawdown (Pr 2000, Pb 2500, PI 1). Both now raise ValueError. Five inflow findings stay open (section 8).</p>
+<p>Revision B adds <code>esp_pump_hydraulics</code>. For a synthetic well producing 100 m³/d from a 1000 m dynamic fluid level, with the pump at 1200 m in 0.062 m tubing (Hazen-Williams C 120) and 1000 kPa at the wellhead, the TDH is {ed['total_dynamic_head_m']:.3f} m: {ed['friction_head_m']:.3f} m of friction and {ed['discharge_head_m']:.3f} m of discharge head. A pump of 6.0 m and 0.25 hp per stage needs {ed['stages_required']} stages and {ed['brake_power_hp']:.2f} hp, inside the 250-stage housing and the 80 hp motor rating. The screen is {esc(ed['screening_status'])}, governed by the rate check at {eu['rate_within_range']:.3f} [H, S]. The review found and fixed one defect (F8): at 50 m³/d, below the pump's 80 m³/d minimum, the screen failed but named the passing stage check as governing. The rate check now governs, at a utilization of {el['rate_utilization']:.3f} [S, T]. F9 records what the ESP screen leaves out.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> scores production tests, models inflow and outflow and finds the nodal operating point [S]. This report covers its inflow core, <code>ipr_models.py</code>, which the nodal solver and the reconciliation workflow call. Out of scope, for follow-up reports: <code>vlp_correlations</code> and <code>nodal_solver</code>; <code>test_quality_scorer</code>, <code>nonlinearity_flags</code>, <code>gigo_detector</code> and <code>reconciliation_workflow</code>; <code>pi_diagnostics</code>, <code>method_selector</code>, <code>esp_pump_hydraulics</code>, <code>marginal_well_economics</code> and <code>workflow</code>.</p>
+<p>The package <code>{PACKAGE}</code> scores production tests, models inflow and outflow and finds the nodal operating point [S]. This report covers its inflow core, <code>ipr_models.py</code>, which the nodal solver and the reconciliation workflow call. Revision B adds <code>esp_pump_hydraulics.py</code>. Out of scope, for follow-up reports: <code>vlp_correlations</code> and <code>nodal_solver</code>; <code>test_quality_scorer</code>, <code>nonlinearity_flags</code>, <code>gigo_detector</code> and <code>reconciliation_workflow</code>; <code>pi_diagnostics</code>, <code>method_selector</code>, <code>marginal_well_economics</code> and <code>workflow</code>.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a field, well or test record. Pressures share one datum; the module does not distinguish gauge from absolute [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -173,6 +212,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <tr><td>Saturated case: stabilized test</td><td>800 at 1200</td><td>bopd at psi</td><td>[H]</td></tr>
 <tr><td>Fetkovich C; n</td><td>1.0e-3; 0.8</td><td>bopd/psi^1.6; -</td><td>[H]</td></tr>
 <tr><td>Vogel coefficients</td><td>0.2; 0.8</td><td>-</td><td>[V] Vogel (1968), Eq. (1), p. 88, as cited by the module [S]</td></tr>
+<tr><td>ESP: rate; dynamic fluid level; pump setting depth; wellhead pressure; SG</td><td>100; 1000; 1200; 1000; 1.0</td><td>m³/d; m; m; kPa gauge; -</td><td>[H]</td></tr>
+<tr><td>ESP: tubing inner diameter; Hazen-Williams C</td><td>0.062; 120</td><td>m; -</td><td>[H]; C 120 is also the module default</td></tr>
+<tr><td>ESP pump: head per stage; brake power per stage; housing stages; rate range</td><td>6.0; 0.25; 250; 80 to 250</td><td>m; hp; -; m³/d</td><td>[H] synthetic, not a catalogue pump curve</td></tr>
+<tr><td>ESP motor rating</td><td>80</td><td>hp</td><td>[H]</td></tr>
+<tr><td>Hazen-Williams SI constant; g</td><td>10.67; 9.81</td><td>-; m/s²</td><td>[S] as the module states</td></tr>
 <tr><td>Composite join, qmax − q_b = PI Pb / 1.8</td><td>1.8</td><td>-</td><td>[H] from dq/dPwf of the Vogel form at Pwf = Pb, set equal to PI; [R] record assumed</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
@@ -184,8 +228,9 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Linear at 1000 psi: 1.0 × (3000 − 1000) = 2000.0 bopd. Composite: q<sub>b</sub> = 1.0 × (3000 − 2000) = 1000.0 bopd; qmax = 1000 + 2000 / 1.8 = 2111.111 bopd. At 1000 psi, s = 0.5, Vogel factor 1 − 0.1 − 0.2 = 0.7, q = 1000 + 1111.111 × 0.7 = 1777.778 bopd. Inverse at 1500 bopd: factor = 500 / 1111.111 = 0.45, so 0.8 s² + 0.2 s − 0.55 = 0, s = (−0.2 + √1.80) / 1.6 = 0.713525, Pwf = 1427.051 psi; the API returns {w['composite_pwf_at_rate_psi']:.3f} psi, within its 0.1 psi tolerance [H, S].</p>
 <p>Vogel from the test: r<sub>t</sub> = 1200 / 2000 = 0.6, factor (0.4)(1.48) = 0.592, qmax = 800 / 0.592 = 1351.351 bopd. At 600 psi, r = 0.3, factor 1 − 0.06 − 0.072 = 0.868, q = 1172.973 bopd. Inverse at 1000 bopd: 0.8 r² + 0.2 r − 0.26 = 0, r = (−0.2 + √0.872) / 1.6 = 0.458631, Pwf = 917.262 psi [H].</p>
 <p>Fetkovich at 1000 psi: Pr² − Pwf² = 9.0e6 − 1.0e6 = 8.0e6 psi², q = 1e-3 × (8.0e6)^0.8 = 333.021 bopd; the inverse returns {w['fetkovich_pwf_round_trip_psi']:.6f} psi [H, S].</p>
+<p><b>ESP (revision B).</b> Q = 100 / 86 400 = 1.157 × 10⁻³ m³/s. Friction h<sub>f</sub> = 10.67 × 1200 × Q<sup>1.852</sup> / (120<sup>1.852</sup> × 0.062<sup>4.87</sup>) = {ed['friction_head_m']:.3f} m. Discharge head 1000 × 10³ / (1.0 × 1000 × 9.81) = {ed['discharge_head_m']:.3f} m. TDH = 1000 + {ed['friction_head_m']:.3f} + {ed['discharge_head_m']:.3f} = {ed['total_dynamic_head_m']:.3f} m. Stages = ceil({ed['total_dynamic_head_m']:.3f} / 6.0) = {ed['stages_required']}; brake power {ed['stages_required']} × 0.25 × 1.0 = {ed['brake_power_hp']:.2f} hp. Utilizations: stages {ed['stages_required']} / 250 = {eu['pump_stages']:.3f}; motor {ed['brake_power_hp']:.2f} / 80 = {eu['motor_power']:.3f}; rate max(100 / 250, 80 / 100) = {eu['rate_within_range']:.3f}, so the rate check governs a passing screen. At 50 m³/d the rate utilization is 80 / 50 = {el['rate_utilization']:.3f}, the screen fails and the rate check governs [H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_production_engineering_module_report.py</code> repeats the arithmetic of section 5 on the committed <a href="results.json">results.json</a>, checks every sweep row against the closed forms, rebuilds the report byte for byte and checks the manifest digests. <code>tests/production_engineering/test_review_findings_7109.py</code> holds the tests for F1 and F2; they failed on the unfixed code (13 failed, 5 passed). The existing <code>test_ipr_validation.py</code> checks the Vogel calibration against the stabilized-test example cited in the module docstring [T]. No field-data or cross-simulator comparison is made here.</p>
+<p><code>tests/reporting/test_production_engineering_module_report.py</code> repeats the arithmetic of section 5 on the committed <a href="results.json">results.json</a>, checks every sweep row against the closed forms, rebuilds the report byte for byte and checks the manifest digests. <code>tests/production_engineering/test_review_findings_7109.py</code> holds the tests for F1 and F2; they failed on the unfixed code (13 failed, 5 passed). <code>tests/production_engineering/test_esp_governing_check_7109.py</code> holds the tests for F8; they failed on the unfixed code (4 failed). The report test also repeats the ESP arithmetic of section 5. The existing <code>test_ipr_validation.py</code> checks the Vogel calibration against the stabilized-test example cited in the module docstring [T]. No field-data or cross-simulator comparison is made here.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Pwf [psi]</th><th>Linear [bopd]</th><th>Composite [bopd]</th><th>Fetkovich [bopd]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 4. IPR sweep for the undersaturated case (Pr 3000 psi, Pb 2000 psi, PI 1.0 bopd/psi; Fetkovich C 1e-3, n 0.8).</p>
@@ -200,10 +245,12 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F5, open.</b> <code>ReservoirConditions</code>, <code>LinearIpr</code> and <code>VogelIpr(qmax)</code> accept zero, negative or non-finite pressures, PI and qmax on construction. <code>VogelIpr.from_test_point</code> is the only path that checks its inputs.</li>
 <li><b>F6, open.</b> The composite attribution (Brown 1984, Neely 1976) is not checked, as the module says [S]. The repository source check records the join qmax = q<sub>b</sub> + J Pb / 1.8 as assumed, with one public lecture source after a ratio correction [R]; section 4 derives it from continuity of slope.</li>
 <li><b>F7, open.</b> The composite inverse uses a 0.1 psi tolerance; the round trip at 1500 bopd differs from the closed form by 0.025 psi.</li>
+<li><b>F8, fixed.</b> <code>size_esp</code> took the governing check as the highest utilization, and the rate check's utilization was rate / maximum only. A rate below the pump minimum failed the screen with a low utilization. At 50 m³/d against an 80 to 250 m³/d range, the result was a fail governed by <code>pump_stages</code> (0.736), a passing check. The rate utilization is now max(rate / maximum, minimum / rate), and a failing check governs [S, T].</li>
+<li><b>F9, open.</b> The ESP screen takes the stage head and brake power at the design rate as single inputs. It does not apply viscosity or gas corrections, motor slip, cable losses, a wear allowance or a pump-intake pressure check. Net lift is the dynamic fluid level the caller supplies; casing pressure and the fluid gradient above the pump are not modelled. <code>_G</code> = 9.81 m/s² differs from standard gravity 9.80665 m/s² by 0.03 % [S].</li>
 <li>NOT_EVALUATED: skin, non-Darcy flow, gas wells, water cut effects on inflow, transient inflow, future IPR prediction and any field validation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F5 need a decision on refusing rates above the open flow and invalid reservoir records; the nodal solver tests should move with that change. F6 should be closed by a source record checked against the cited texts. Follow-up reports are recommended for the outflow and nodal solver, the test-quality chain and the diagnostics and economics modules listed in section 2.</p>
+<p>F3 and F5 need a decision on refusing rates above the open flow and invalid reservoir records; the nodal solver tests should move with that change. F6 should be closed by a source record checked against the cited texts. Follow-up reports are recommended for the outflow and nodal solver, the test-quality chain and the diagnostics and economics modules listed in section 2. The ESP stage curve should be checked against a published pump curve when one is available under a public licence.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -226,7 +273,9 @@ The [module report](index.html) reviews the inflow performance models in
 `src/digitalmodel/production_engineering/ipr_models.py`, works linear, Vogel,
 Fetkovich and composite cases by hand and sweeps the IPR curve. It records two
 fixed defects (non-finite rates turned into pressures; composite flow at zero
-drawdown below bubble point) and five open findings.
+drawdown below bubble point) and five open findings. Revision B adds ESP sizing
+(`esp_pump_hydraulics.py`) worked by hand and fix F8 (a rate below the pump
+minimum now governs the failed screen).
 
 Rebuild from the repository root:
 

@@ -298,3 +298,84 @@ def verify_payload_inventory(payloads: dict, expected_sha256: dict,
             "inventory_completeness": "NOT_EVALUATED",
             "source_rights": "NOT_EVALUATED", "retention": "NOT_EVALUATED",
             "engineering_qualification": "NOT_EVALUATED"}
+
+
+def _pid(value: Any, *, parent: bool = False) -> int:
+    # PIDs are identifiers, not quantities: only plain int is admitted, so
+    # bool, NumPy integers, floats, NaN, None, complex and text refuse.
+    if type(value) is not int or value < (0 if parent else 1):
+        raise ValueError("Invalid PID")
+    return value
+
+
+def _pid_set(values: Any, parents: dict, name: str) -> frozenset:
+    if type(values) not in (set, frozenset):
+        raise ValueError(f"{name} PIDs must be a set")
+    for pid in values:
+        if _pid(pid) not in parents:
+            raise ValueError(f"{name} PID not observed")
+    return frozenset(values)
+
+
+def descendant_closure(parents: dict, *, seeds: set | frozenset,
+                       bound: set | frozenset = frozenset()) -> frozenset:
+    """Return the seeds, bound PIDs and every descendant of either.
+
+    Accepted domain: ``parents`` is a nonempty plain ``dict`` mapping each
+    observed PID (plain ``int`` >= 1) to its parent PID (plain ``int`` >= 0;
+    0 or an unobserved PID places the parent outside the population).
+    ``seeds`` is a nonempty and ``bound`` a possibly empty ``set`` or
+    ``frozenset`` of observed PIDs. Bound owner/controller PIDs are closure
+    roots, not additions after closure, so their ordinary children are kept.
+    Parent cycles refuse. One snapshot does not show continuous observation.
+    """
+    if type(parents) is not dict or not parents:
+        raise ValueError("A nonempty parent map is required")
+    children: dict[int, list[int]] = {}
+    for pid, parent in parents.items():
+        children.setdefault(_pid(parent, parent=True), []).append(_pid(pid))
+    seeds = _pid_set(seeds, parents, "Seed")
+    if not seeds:
+        raise ValueError("Seed PIDs must be a nonempty set")
+    roots = seeds | _pid_set(bound, parents, "Bound")
+    acyclic: set[int] = set()
+    for start in parents:
+        chain, cursor = set(), start
+        while cursor in parents and cursor not in acyclic:
+            if cursor in chain:
+                raise ValueError("Parent PID cycle")
+            chain.add(cursor)
+            cursor = parents[cursor]
+        acyclic |= chain
+    closure, stack = set(roots), list(roots)
+    while stack:
+        for child in children.get(stack.pop(), ()):
+            if child not in closure:
+                closure.add(child)
+                stack.append(child)
+    return frozenset(closure)
+
+
+def check_stable_closure(samples: list, *, seeds: set | frozenset,
+                         bound: set | frozenset = frozenset()) -> dict:
+    """Refuse unless every sampled closure has the same PIDs and parents.
+
+    Accepted domain: ``samples`` is a plain ``list`` of two or more parent
+    maps (for example initial enumeration, detail collection and final
+    stability), each valid for descendant_closure with the same ``seeds`` and
+    ``bound``. A descendant seen in only one sample, or a closure PID whose
+    parent differs between samples (PID reuse), refuses. Processes outside
+    the closure may change. Agreement between samples does not establish
+    observation between them, so the receipt marks it NOT_EVALUATED.
+    """
+    if type(samples) is not list or len(samples) < 2:
+        raise ValueError("At least two samples are required in a list")
+    first = descendant_closure(samples[0], seeds=seeds, bound=bound)
+    for sample in samples[1:]:
+        closure = descendant_closure(sample, seeds=seeds, bound=bound)
+        if closure != first or any(sample[pid] != samples[0][pid]
+                                   for pid in closure):
+            raise ValueError("Process population changed between samples")
+    return {"closure": "STABLE", "process_count": len(first),
+            "sample_count": len(samples),
+            "continuous_observation": "NOT_EVALUATED"}
