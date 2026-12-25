@@ -12,6 +12,7 @@ import pytest
 
 from tests.drilling_riser.test_model_data_appendix import (
     DIGEST, MODEL_BYTES, component)
+from digitalmodel.drilling_riser.model_appendix_refinement import refinement_screen
 from digitalmodel.drilling_riser.model_data_appendix import build_appendix
 
 
@@ -129,3 +130,53 @@ def test_rules_omitted_leave_c5_unchanged():
     result = refine(component(), rules=None)
     assert "refinement" not in result["tables"]["C.5"]
     assert any("Target-segment" in item for item in result["not_evaluated"])
+
+
+# Follow-up to #7062: max(b/a, a/b) overflows to inf at 1e300 vs 1e-300.
+
+LIMIT_ONLY = {"max_adjacent_segment_ratio": 2.0, "source": "synthetic rule"}
+
+
+def rows(*segments):
+    return [{"component_id": f"c{i}", "segment_length_m": s}
+            for i, s in enumerate(segments)]
+
+
+@pytest.mark.parametrize("segments", [(1e-300, 1e300), (1e300, 1e-300)])
+def test_step_factor_out_of_float_range_is_refused(segments):
+    with pytest.raises(ValueError, match="step factor"):
+        refinement_screen(rows(*segments), LIMIT_ONLY, DIGEST)
+
+
+def test_step_factor_direct_call_hand_checked():
+    # 0.25 / 0.5 = 0.5 and 0.5 / 0.25 = 2; factor 2.0 on the limit, not flagged.
+    table = refinement_screen(rows(0.5, 0.25), LIMIT_ONLY, DIGEST)
+    assert table["interfaces"][0]["step_factor"] == 2.0
+    assert table["interfaces"][0]["flag"] is False
+    # Missing or zero segment lengths stay NOT_EVALUATED.
+    for gap in (None, 0.0):
+        step = refinement_screen(rows(0.5, gap), LIMIT_ONLY, DIGEST)["interfaces"][0]
+        assert step["step_factor"] is None and step["status"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), float("nan"), float("inf"), -0.5, "0.5", 1 + 0j,
+    np.timedelta64(1, "s"), datetime.timedelta(seconds=1),
+    datetime.datetime(2026, 1, 1), np.ma.masked])
+def test_direct_call_refuses_bad_segment_lengths(bad):
+    with pytest.raises((TypeError, ValueError)):
+        refinement_screen(rows(0.5, bad), LIMIT_ONLY, DIGEST)
+
+
+def test_direct_call_absent_segment_column_is_not_evaluated():
+    table = refinement_screen([{"component_id": "c0"}, {"component_id": "c1"}],
+                              LIMIT_ONLY, DIGEST)
+    assert table["interfaces"][0]["status"] == "NOT_EVALUATED"
+    assert [r["segment_length_m"] for r in table["rows"]] == [None, None]
+
+
+def test_direct_call_accepts_numpy_integer_lengths():
+    # 2 / 1 = 2; factor max(2, 0.5) = 2.0, on the limit.
+    step = refinement_screen(rows(np.int64(1), np.int64(2)), LIMIT_ONLY,
+                             DIGEST)["interfaces"][0]
+    assert step["step_factor"] == 2.0 and step["flag"] is False

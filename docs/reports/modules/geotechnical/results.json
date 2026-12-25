@@ -1,5 +1,346 @@
 {
+  "cpt_correct": {
+    "f20_infinite_u2": "ValueError: u2 must be finite",
+    "rows": [
+      {
+        "area_ratio": 0.8,
+        "bq": 0.15789473684210525,
+        "depth_m": 5.0,
+        "effective_stress_pa": 40000.0,
+        "equilibrium_pore_pressure_pa": 50000.0,
+        "fs_pa": 20000.0,
+        "qc_pa": 1000000.0,
+        "qn_pa": 950000.0,
+        "qt_pa": 1040000.0,
+        "reason": "",
+        "rf_percent": 1.9230769230769231,
+        "status": "EVALUATED",
+        "total_stress_pa": 90000.0,
+        "u2_pa": 200000.0
+      },
+      {
+        "area_ratio": 0.8,
+        "bq": 0.10638297872340426,
+        "depth_m": 10.0,
+        "effective_stress_pa": 80000.0,
+        "equilibrium_pore_pressure_pa": 100000.0,
+        "fs_pa": 30000.0,
+        "qc_pa": 2000000.0,
+        "qn_pa": 1880000.0,
+        "qt_pa": 2060000.0,
+        "reason": "",
+        "rf_percent": 1.4563106796116505,
+        "status": "EVALUATED",
+        "total_stress_pa": 180000.0,
+        "u2_pa": 300000.0
+      },
+      {
+        "area_ratio": 0.8,
+        "bq": null,
+        "depth_m": 15.0,
+        "effective_stress_pa": 120000.0,
+        "equilibrium_pore_pressure_pa": 150000.0,
+        "fs_pa": 40000.0,
+        "qc_pa": 3000000.0,
+        "qn_pa": null,
+        "qt_pa": null,
+        "reason": "u2 is missing; corrected resistance and Bq unavailable",
+        "rf_percent": null,
+        "status": "NOT_EVALUATED",
+        "total_stress_pa": 270000.0,
+        "u2_pa": null
+      }
+    ]
+  },
+  "cpt_normalise": {
+    "1990": [
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 5.0,
+        "fr_percent": 2.105263157894738,
+        "ic": 2.601545600688196,
+        "iterations": 1,
+        "method": "1990",
+        "qtn": 23.749999999999986,
+        "reason": "",
+        "status": "EVALUATED",
+        "stress_exponent": 1.0,
+        "zone": "4: silt mixtures (clayey silt to silty clay)"
+      },
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 10.0,
+        "fr_percent": 1.5957446808510654,
+        "ic": 2.535811698856094,
+        "iterations": 1,
+        "method": "1990",
+        "qtn": 23.499999999999975,
+        "reason": "",
+        "status": "EVALUATED",
+        "stress_exponent": 1.0,
+        "zone": "5: sand mixtures (silty sand to sandy silt)"
+      },
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 15.0,
+        "fr_percent": null,
+        "ic": null,
+        "iterations": 0,
+        "method": "1990",
+        "qtn": null,
+        "reason": "corrected resistance unavailable; u2 is missing; corrected resistance and Bq unavailable",
+        "status": "NOT_EVALUATED",
+        "stress_exponent": null,
+        "zone": null
+      }
+    ],
+    "2009": [
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 5.0,
+        "fr_percent": 2.105263157894738,
+        "ic": 2.641321050736195,
+        "iterations": 12,
+        "method": "2009",
+        "qtn": 21.205849447458732,
+        "reason": "",
+        "status": "EVALUATED",
+        "stress_exponent": 0.876343320316949,
+        "zone": "4: silt mixtures (clayey silt to silty clay)"
+      },
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 10.0,
+        "fr_percent": 1.5957446808510654,
+        "ic": 2.547019717165941,
+        "iterations": 8,
+        "method": "2009",
+        "qtn": 22.77931345940747,
+        "reason": "",
+        "status": "EVALUATED",
+        "stress_exponent": 0.8604145122365939,
+        "zone": "5: sand mixtures (silty sand to sandy silt)"
+      },
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 15.0,
+        "fr_percent": null,
+        "ic": null,
+        "iterations": 0,
+        "method": "2009",
+        "qtn": null,
+        "reason": "corrected resistance unavailable; u2 is missing; corrected resistance and Bq unavailable",
+        "status": "NOT_EVALUATED",
+        "stress_exponent": null,
+        "zone": null
+      }
+    ],
+    "budget_one": {
+      "atmospheric_pressure_pa": 100000.0,
+      "depth_m": 5.0,
+      "fr_percent": null,
+      "ic": null,
+      "iterations": 1,
+      "method": "2009",
+      "qtn": null,
+      "reason": "stress exponent iteration did not converge",
+      "status": "NOT_EVALUATED",
+      "stress_exponent": null,
+      "zone": null
+    }
+  },
+  "cpt_readers": {
+    "ags4": {
+      "area_ratio": 0.8,
+      "depth_m": [
+        1.0,
+        2.0
+      ],
+      "fs_pa": [
+        30000.0,
+        40000.0
+      ],
+      "qc_pa": [
+        2500000.0,
+        3000000.0
+      ],
+      "u2_pa": [
+        50000.0,
+        65000.0
+      ]
+    },
+    "f16_boolean_cell": "GEFCPTError: coneResistance: True is not a number",
+    "f16_text_cell": "GEFCPTError: coneResistance: '1.5' is not a number",
+    "f17_boolean_ratio": "GEFCPTError: area ratio: the given area ratio True is not a number",
+    "f18_ags4_huge_integer": "AGS4CPTError: SCPT_RES: integer too large for a float",
+    "f18_gef_huge_integer": "GEFCPTError: coneResistance: integer too large for a float",
+    "gef": {
+      "area_ratio": 0.8,
+      "area_ratio_source": "caller",
+      "depth_m": [
+        1.0,
+        2.0
+      ],
+      "dropped_void_rows": [
+        2
+      ],
+      "fs_pa": [
+        20000.0,
+        45000.0
+      ],
+      "qc_pa": [
+        1500000.0,
+        3000000.0
+      ],
+      "u2_pa": [
+        100000.0,
+        null
+      ]
+    }
+  },
+  "cpt_strength": {
+    "clean_point": {
+      "friction_angle": {
+        "method": "phi=17.6+11 log10(Qtn); Guide to Cone Penetration Testing, seventh edition (2022), p. 53; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+        "reason": "",
+        "status": "EVALUATED",
+        "unit": "degrees",
+        "value": 39.6
+      },
+      "ic": 1.5,
+      "qtn": 100.0,
+      "relative_density": {
+        "method": "Dr=sqrt(Qtn/350); Guide to Cone Penetration Testing, seventh edition (2022), p. 49; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+        "reason": "",
+        "status": "EVALUATED",
+        "unit": "-",
+        "value": 0.5345224838248488
+      }
+    },
+    "f22_nan_ic": "ValueError: Ic must be finite",
+    "nkt": 15.0,
+    "not_clean_reason": "sand applicability not confirmed: clean",
+    "sand_rows": [
+      {
+        "depth_m": 5.0,
+        "friction_angle": {
+          "method": "phi=17.6+11 log10(Qtn); Guide to Cone Penetration Testing, seventh edition (2022), p. 53; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+          "reason": "",
+          "status": "EVALUATED",
+          "unit": "degrees",
+          "value": 32.191012411530025
+        },
+        "ic": 2.641321050736195,
+        "qtn": 21.205849447458732,
+        "relative_density": {
+          "method": "Dr=sqrt(Qtn/350); Guide to Cone Penetration Testing, seventh edition (2022), p. 49; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+          "reason": "Ic is outside the simple clean-sand range (Ic<1.6)",
+          "status": "NOT_EVALUATED",
+          "unit": "-",
+          "value": null
+        }
+      },
+      {
+        "depth_m": 10.0,
+        "friction_angle": {
+          "method": "phi=17.6+11 log10(Qtn); Guide to Cone Penetration Testing, seventh edition (2022), p. 53; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+          "reason": "",
+          "status": "EVALUATED",
+          "unit": "degrees",
+          "value": 32.53294693920533
+        },
+        "ic": 2.547019717165941,
+        "qtn": 22.77931345940747,
+        "relative_density": {
+          "method": "Dr=sqrt(Qtn/350); Guide to Cone Penetration Testing, seventh edition (2022), p. 49; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+          "reason": "Ic is outside the simple clean-sand range (Ic<1.6)",
+          "status": "NOT_EVALUATED",
+          "unit": "-",
+          "value": null
+        }
+      },
+      {
+        "depth_m": 15.0,
+        "friction_angle": {
+          "method": "phi=17.6+11 log10(Qtn); Guide to Cone Penetration Testing, seventh edition (2022), p. 53; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+          "reason": "normalised interpretation unavailable",
+          "status": "NOT_EVALUATED",
+          "unit": "degrees",
+          "value": null
+        },
+        "ic": null,
+        "qtn": null,
+        "relative_density": {
+          "method": "Dr=sqrt(Qtn/350); Guide to Cone Penetration Testing, seventh edition (2022), p. 49; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+          "reason": "normalised interpretation unavailable",
+          "status": "NOT_EVALUATED",
+          "unit": "-",
+          "value": null
+        }
+      }
+    ],
+    "undrained": [
+      {
+        "depth_m": 5.0,
+        "method": "Su=qn/Nkt; Nkt=15; undrained=True; Guide to Cone Penetration Testing, seventh edition (2022), p. 41",
+        "reason": "Typical Nkt is 10 to 18 (informational only); no drainage correction applied",
+        "status": "EVALUATED",
+        "unit": "Pa",
+        "value": 63333.333333333336
+      },
+      {
+        "depth_m": 10.0,
+        "method": "Su=qn/Nkt; Nkt=15; undrained=True; Guide to Cone Penetration Testing, seventh edition (2022), p. 41",
+        "reason": "Typical Nkt is 10 to 18 (informational only); no drainage correction applied",
+        "status": "EVALUATED",
+        "unit": "Pa",
+        "value": 125333.33333333333
+      },
+      {
+        "depth_m": 15.0,
+        "method": "Su=qn/Nkt; Nkt=15; undrained=True; Guide to Cone Penetration Testing, seventh edition (2022), p. 41",
+        "reason": "positive qn is unavailable",
+        "status": "NOT_EVALUATED",
+        "unit": "Pa",
+        "value": null
+      }
+    ],
+    "undrained_not_confirmed": {
+      "method": "Su=qn/Nkt; Nkt=15; undrained=False; Guide to Cone Penetration Testing, seventh edition (2022), p. 41",
+      "reason": "undrained basis not confirmed",
+      "status": "NOT_EVALUATED",
+      "unit": "Pa",
+      "value": null
+    }
+  },
   "inputs": {
+    "ags4_scpg_car": "0.80",
+    "ags4_scpt_rows": [
+      [
+        "CPT01",
+        "1",
+        "1.00",
+        "2.50",
+        "30",
+        "50"
+      ],
+      [
+        "CPT01",
+        "1",
+        "2.00",
+        "3.00",
+        "40",
+        "65"
+      ]
+    ],
+    "ags4_scpt_unit": [
+      "",
+      "",
+      "m",
+      "MN/m2",
+      "kN/m2",
+      "kN/m2"
+    ],
     "axial": {
       "annulus_bearing_kpa": 3000.0,
       "full_base_bearing_kpa": 2000.0,
@@ -16,6 +357,45 @@
         200.0
       ]
     },
+    "cpt_clean_sand_point": {
+      "ic": 1.5,
+      "qtn": 100.0
+    },
+    "cpt_nkt": 15.0,
+    "cpt_pore_pressure_pa": [
+      50000.0,
+      100000.0,
+      150000.0
+    ],
+    "cpt_sounding": {
+      "area_ratio": 0.8,
+      "depth_m": [
+        5.0,
+        10.0,
+        15.0
+      ],
+      "fs": [
+        20.0,
+        30.0,
+        40.0
+      ],
+      "pressure_unit": "kPa",
+      "qc": [
+        1000.0,
+        2000.0,
+        3000.0
+      ],
+      "u2": [
+        200.0,
+        300.0,
+        null
+      ]
+    },
+    "cpt_total_stress_pa": [
+      90000.0,
+      180000.0,
+      270000.0
+    ],
     "curve_kpa": [
       [
         0.0,
@@ -31,6 +411,39 @@
       ]
     ],
     "curve_strength_kpa": 75.0,
+    "gef_area_ratio": 0.8,
+    "gef_columns": {
+      "coneResistance": [
+        1.5,
+        3.0,
+        -999.0
+      ],
+      "localFriction": [
+        0.02,
+        0.045,
+        0.05
+      ],
+      "penetrationLength": [
+        1.0,
+        2.0,
+        3.0
+      ],
+      "porePressureU2": [
+        0.1,
+        -999.0,
+        0.2
+      ]
+    },
+    "gef_units": {
+      "coneResistance": "MPa",
+      "localFriction": "MPa",
+      "penetrationLength": "m",
+      "porePressureU2": "MPa"
+    },
+    "gef_voids": {
+      "coneResistance": -999.0,
+      "porePressureU2": -999.0
+    },
     "layers": [
       [
         10.0,

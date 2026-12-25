@@ -1,0 +1,1 @@
+- Count the floating wind platform catalogue (`data/floating_wind_platforms/`, #7307) as a row of the riser input-database register.

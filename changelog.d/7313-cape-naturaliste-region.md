@@ -1,0 +1,1 @@
+- `data/regional_metocean` holds the region `sw_australia_cape_naturaliste_02`, which references the WA DoT Cape Naturaliste 02 scatter of `data/wave_scatter` (CC BY 4.0, via the AODN); `operational_cases` covers its 81,384 valid hours (#7313).
