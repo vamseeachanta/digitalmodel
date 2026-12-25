@@ -168,6 +168,7 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             _check_flex_joint_section(row["flex_joint_section"], row)
         _check_flowline_section(row["flowline_section"], row)
         _check_straked_section(row["straked_section"], row)
+        _check_axial_drag(row["axial_drag"], row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -256,6 +257,20 @@ def _check_straked_section(section: dict[str, Any], row: dict[str, Any]) -> None
     cdn = {item["line_type"]: item["cdn"] for item in row.get("normal_drag", {}).get("line_type_cdn", [])}
     if section["line_type"] in cdn and cdn[section["line_type"]] != section["cdn"]:
         raise CatalogueValidationError("straked section: Cdn differs from normal_drag for its line type")
+
+
+def _check_axial_drag(drag: dict[str, Any], row: dict[str, Any]) -> None:
+    """Cdz per line type: finite, the line types of normal_drag in order, straked Cdz as its section."""
+    cdz = drag["line_type_cdz"]
+    if not all(math.isfinite(item["cdz"]) for item in cdz):
+        raise CatalogueValidationError("axial drag: Cdz must be finite")
+    names = [item["line_type"] for item in cdz]
+    normal = [item["line_type"] for item in row.get("normal_drag", {}).get("line_type_cdn", [])]
+    if normal and names != normal:
+        raise CatalogueValidationError("axial drag: line types differ from normal_drag (names and order)")
+    straked = row["straked_section"]
+    if dict(zip(names, (item["cdz"] for item in cdz))).get(straked["line_type"], straked["cdz"]) != straked["cdz"]:
+        raise CatalogueValidationError("axial drag: Cdz differs from the straked section for its line type")
 
 
 def _check_normal_drag(drag: dict[str, Any]) -> None:
@@ -578,5 +593,7 @@ def load_scr_configurations(
     ``_check_flowline_section`` gives the checks applied. Every row also
     carries ``straked_section``, the run of straked sections after End A with
     its coating layers; ``_check_straked_section`` gives the checks applied.
+    Every row carries ``axial_drag``, the source Cdz of each line type on the
+    line; ``_check_axial_drag`` gives the checks applied.
     """
     return load_database("scr_configurations", directory, allow_synthetic=allow_synthetic)

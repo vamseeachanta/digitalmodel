@@ -285,16 +285,17 @@ functions:
     issue: 7720
     tool: ballast_list_trim
     standard: no design code; small-weight method (sinkage w / TPM, trim w (x - LCF) / MCT 1 m, tan(list) = TCG / GM with free-surface correction rho i / displacement), as naval_architecture.stability (EN400 3.4, 4.8.5)
-    parameters: [hydrostatics, tanks, fill_fractions]
+    parameters: [hydrostatics, tanks, fill_fractions, hydrostatic_table]
     units:
       hydrostatics: "{displacement_t t, kg_m m, tcg_m m (+ starboard), km_t_m m, lcf_m m from the aft perpendicular, mct_t_m_per_m t m/m, tonnes_per_m_immersion t/m, lbp_m m}, tank set empty"
-      tanks: list of {name, capacity_m3 m3, density_t_m3 t/m3, x_m m, y_m m, z_m m, free_surface_inertia_m4 m4 (optional)}
+      tanks: list of {name, capacity_m3 m3, density_t_m3 t/m3, x_m m, y_m m, z_m m, free_surface_inertia_m4 m4 (optional), free_surface_inertia_long_m4 m4 (optional)}
       fill_fractions: list of fractions in [0, 1]
+      hydrostatic_table: optional list of {displacement_t t (strictly increasing), draft_m m, km_t_m m, lcf_m m, mct_t_m_per_m t m/m}
       output: list_deg deg (+ starboard); trim_change_m m (+ by the stern); draft_change_fwd_m m; gm_t_m m
     limits:
       refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); a missing hydrostatic key or tank field; an empty tank list; a fill fraction outside [0, 1]; lcf_m outside [0, lbp_m]
       server_only: none proposed
-    known_limits: estimate; KM_T, LCF, MCT and TPM held at the reference draft; tank centroids fixed; no longitudinal free-surface effect; list not established when GM <= 0
+    known_limits: estimate; KM_T, LCF, MCT and TPM held at the reference draft unless hydrostatic_table is given (then linear interpolation at the final displacement, MCT on the table's KG basis, ValueError outside the table); tank centroids fixed; longitudinal free surface reduces MCT only for tanks given free_surface_inertia_long_m4; list not established when GM <= 0; trim not established when the reduced MCT is not positive
     inputs:
       hydrostatics: {displacement_t: 10250.0, kg_m: 6.0, tcg_m: 0.0, km_t_m: 9.166666666666668, lcf_m: 50.0, mct_t_m_per_m: 16724.583333333332, tonnes_per_m_immersion: 2050.0, lbp_m: 100.0}
       tanks: [{name: fwd stbd, capacity_m3: 200.0, density_t_m3: 1.025, x_m: 80.0, y_m: 5.0, z_m: 2.0}]

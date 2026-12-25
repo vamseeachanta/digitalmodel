@@ -172,6 +172,15 @@ CHANGES = [{
         "is rebuilt as 52cce70ba717 with an identical grid, and the generic campaign "
         "basis takes the new operability.py digest."
     ),
+}, {
+    "revision": "N", "date": "2026-12-25",
+    "change": (
+        "Fix F30: operability_fraction gave 0.0 for an empty scatter, which read as "
+        "never operable although no sea state was evaluated; an empty list, tuple or "
+        "array now raises ValueError, and the two tests that pinned 0.0 now assert "
+        "the refusal. The operability atlas is rebuilt for the new operability.py "
+        "digest with an identical grid. F31 stays open."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + [
     "scripts/reports/build_drilling_riser_module_report.py",
@@ -199,7 +208,7 @@ SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + 
 ]
 INVENTORY = {
     "operability.significant_wave_height_limit": ("RAO [m/m] > 0; allowable motion [m] >= 0.", "m: allowable / RAO; ValueError when the result is not finite (F29); amplitude basis not stated (F31)."),
-    "operability.operability_fraction": ("Hs entries [m], finite and >= 0 (F28); Hs limit [m] >= 0.", "Count of entries at or below the limit (1e-9 relative) over the count; equal weights; 0.0 for an empty scatter (F30)."),
+    "operability.operability_fraction": ("Hs entries [m], finite and >= 0 (F28); Hs limit [m] >= 0.", "Count of entries at or below the limit (1e-9 relative) over the count; equal weights; ValueError for an empty scatter (F30)."),
     "operability.watch_circle_radius_m": ("Offset [% of depth] >= 0; water depth [m] >= 0.", "m: offset / 100 x depth; ValueError when the result is not finite (F29)."),
     "conductor_capacity.GRAVITY": ("-", "Default gravity 9.81 m/s2; every weight function takes gravity as an argument."),
     "conductor_capacity.ShaftResistance": ("-", "Increments and running sums of a shaft resistance, first entry zero."),
@@ -653,7 +662,7 @@ def calculate_operability():
             "f28_boolean_entry": _refusal(lambda: op.operability_fraction([1.0, True], 2.5)),
             "f29_hs_limit_overflow": _refusal(lambda: op.significant_wave_height_limit(1e-320, 1e10)),
             "f29_watch_circle_overflow": _refusal(lambda: op.watch_circle_radius_m(1e308, 1e308)),
-            "f30_empty_scatter": op.operability_fraction([], 3.0)}
+            "f30_empty_scatter": _refusal(lambda: op.operability_fraction([], 3.0))}
 
 
 def calculate():
@@ -964,7 +973,7 @@ nav a {{ margin-right: 1em; }}
 <p>Revision J adds <code>response_correction</code>. Eight synthetic pairs on the line 1.2 x + 0.1 give a fitted scale of {rk['fit_up']['upper']['scale']:.3f} and bias of {rk['fit_up']['upper']['bias']:.3f}; a 1.5 deg physics angle is corrected to {rk['up']['corrected_deg']:.3f} deg, and with 0.5 deg of dynamic angle against the 2 deg mean and 4 deg maximum limits the flex-joint utilisation is {rk['up']['utilisation']:.3f} [H]. A downward fit corrects the angle to {rk['down']['corrected_deg']:.3f} deg, but the decision angle stays at the {rk['down']['decision_deg']:.3f} deg physics value [H]. The review fixed two defects. F20: a signed decision angle of -1 deg gave a utilisation of -0.25; the magnitude is now used, as the envelope does, and gives {rk['f20_minus_one_deg']:.3f}. F21: a maximum-limit override of 0 raised <code>ZeroDivisionError</code>, and a negative, NaN or infinite one was dropped from the max() without a note; each now raises <code>ValueError</code> (section 8).</p>
 <p>Revision K adds <code>conductor_response</code>. A synthetic conductor with 100 kN of flex-joint shear over a 5 m stack, a 0.4 MN/m&sup2; Winkler modulus and an EI of 1 GN&middot;m&sup2; has &beta; = {cd['beta_per_m']:.3f} 1/m and a stand-off moment of {cd['stand_off_moment_nm'] / 1e3:.3f} kN&middot;m at the mudline; the moment peaks at {cd['peak_moment_nm'] / 1e3:.3f} kN&middot;m, {cd['peak_x_m']:.3f} m below it [H]. The 201-node grid maximum reads {cd['grid_shortfall_pct']:.3f} % below the analytic peak. The review fixed two defects. F22: an extreme k / EI ratio or H h<sub>stack</sub> product gave NaN or infinite moments or a <code>ZeroDivisionError</code>; each now raises <code>ValueError</code>. F23: the docstring said that omitting the stand-off moment understates the peak about 10 times; the factor depends on &beta; h<sub>stack</sub> and is {cd['peak_ratio']:.3f} here (section 8).</p>
 <p>Revision L adds <code>conductor_capacity</code>. A synthetic jetted 0.9144 m conductor 60 m into clay with S<sub>u</sub> 2 kPa at the mudline rising 1.5 kPa/m has a depth-averaged S<sub>u</sub> of {cc['su_avg_kpa'][-1]:.3f} kPa; from a {cc['q0_kn']:.3f} kN weight on bit the SPE 77357 capacity is {cc['jetted'][1]['q_kn']:.3f} kN after 1 day and {cc['jetted'][2]['q_kn']:.3f} kN after 10 days [H]. The review found three defects; #7712 fixed F24 and the boolean half of F25, and this revision fixes the rest. F24: a huge integer input raised <code>OverflowError</code>. F25: a section length of <code>True</code> was read as 1 m and -inf was accepted. F26: a negative width or diameter gave a negative shaft or torsional resistance. Each now raises <code>ValueError</code>. F27 is open: below 0.01 day the set-up term is negative (section 8).</p>
-<p>Revision M adds <code>operability</code>. A synthetic 0.8 m/m RAO with a 2.0 m allowable motion gives an H<sub>s</sub> limit of {om['hs_limit_m']:.3f} m; {om['fraction'] * 5:.0f} of the 5 synthetic sea states are at or below it, an operability fraction of {om['fraction']:.3f}; 5 % of 1,500 m water depth gives a watch circle of {om['watch_circle_m']:.3f} m [H]. The review fixed two defects. F28: the scatter entries were not checked, so a NaN H<sub>s</sub> counted as a non-operable sea state and a negative or boolean H<sub>s</sub> as an operable one. F29: finite inputs whose H<sub>s</sub> limit or watch circle left the float range returned inf. Each now raises <code>ValueError</code>. F30 and F31 are open (section 8). The operability atlas fingerprints <code>operability.py</code>, so it is rebuilt as 52cce70ba717 with a byte-identical grid.</p>
+<p>Revision M adds <code>operability</code>. A synthetic 0.8 m/m RAO with a 2.0 m allowable motion gives an H<sub>s</sub> limit of {om['hs_limit_m']:.3f} m; {om['fraction'] * 5:.0f} of the 5 synthetic sea states are at or below it, an operability fraction of {om['fraction']:.3f}; 5 % of 1,500 m water depth gives a watch circle of {om['watch_circle_m']:.3f} m [H]. The review fixed two defects. F28: the scatter entries were not checked, so a NaN H<sub>s</sub> counted as a non-operable sea state and a negative or boolean H<sub>s</sub> as an operable one. F29: finite inputs whose H<sub>s</sub> limit or watch circle left the float range returned inf. Each now raises <code>ValueError</code>. F31 is open, and revision N fixes F30 (section 8). The operability atlas fingerprints <code>operability.py</code>, so it is rebuilt as 52cce70ba717 with a byte-identical grid.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -1132,7 +1141,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F27, open (revision L).</b> <code>jetted_conductor_capacity</code> accepts any t &gt; 0. Below 0.01 day the factor 2 + log<sub>10</sub> t is negative, so the capacity falls below the weight on bit: {cc['f27_below_0_01_day_kn']:.3f} kN at 0.001 day for the synthetic case. The lower time bound of the SPE 77357 correlation is not established here; the paper has not been re-read [S].</li>
 <li><b>F28, fixed (revision M).</b> <code>operability_fraction</code> checked the H<sub>s</sub> limit but not the scatter entries: [1, NaN, 3] gave 0.333 (NaN counted as non-operable), [1, -2, 3] gave 0.667 and [1, True] gave 1.0. Now: <code>{esc(om['f28_nan_entry'])}</code>; <code>{esc(om['f28_negative_entry'])}</code>; <code>{esc(om['f28_boolean_entry'])}</code> [S, T].</li>
 <li><b>F29, fixed (revision M).</b> <code>significant_wave_height_limit</code> (RAO 10<sup>-320</sup>, allowable 10<sup>10</sup> m) and <code>watch_circle_radius_m</code> (10<sup>308</sup> %, 10<sup>308</sup> m) returned inf. Now: <code>{esc(om['f29_hs_limit_overflow'])}</code>; <code>{esc(om['f29_watch_circle_overflow'])}</code> [S, T].</li>
-<li><b>F30, open (revision M).</b> An empty scatter gives an operability fraction of {om['f30_empty_scatter']:.3f}, which reads as never operable rather than not established; main pins this value in <code>test_input_checks_and_small_values.py</code>, so the change is left to a follow-up [S].</li>
+<li><b>F30, fixed (revision N).</b> An empty scatter gave an operability fraction of 0.000, which read as never operable although no sea state was evaluated. It now raises <code>{esc(om['f30_empty_scatter'])}</code>; the two tests that pinned 0.0 assert the refusal [S, T].</li>
 <li><b>F31, open (revision M).</b> H<sub>s,limit</sub> = allowable / RAO compares RAO &times; H<sub>s</sub> with the allowable, so the allowable is a significant motion height (double amplitude) when the RAO is amplitude per amplitude; the docstring calls it an amplitude. The cited 2H-TNE-0050-03 Sec. 5.2 is not public, so the intended basis is not established [S].</li>
 <li>Operability limits as the module states: one RAO value at the critical period, not a spectral response; every scatter entry counts once, with no occurrence probability; the watch circle is a percentage of water depth supplied by the caller [S].</li>
 <li>Conductor capacity limits as the module states: clay only; set-up coefficient 0.055 derived for Gulf of Mexico clays; the correlation is stated to about 10 days; the cement bond stress and the Matlock J are caller inputs. No conductor capacity is compared with a field record or a second method [S].</li>
@@ -1146,7 +1155,7 @@ nav a {{ margin-right: 1em; }}
 <li>NOT_EVALUATED: dynamic tension, stroke and recoil; heave phase, damping and coupled hull-riser dynamics; wave run-up and wave-structure interaction at the deck; riser angles and stresses; the fleet-angle factor of a real wireline rig; every module outside <code>stackup</code>, <code>assembly</code>, <code>heave_response</code>, <code>motion_clearance</code>, <code>section</code>, <code>riser_properties</code>, <code>tool_passage</code>, <code>landing_string</code>, <code>oilfield_weight_buildup</code>, <code>drift_off</code>, <code>damping</code>, <code>response_correction</code>, <code>conductor_response</code>, <code>conductor_capacity</code> and <code>operability</code>; the response correction against measured flex-joint data; the conductor moment against a p-y or finite-element model.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F11 should be settled by an explicit pass or fail against a caller criterion, or by a documented sign convention; F12 needs a public source for the margin or its removal as a default. F19 needs a public source for each tabulated damping ratio, or the table should become a caller input. F27 should be settled by re-reading the time range of SPE 77357 and refusing times below it, or by a documented lower bound. F30 should be settled by refusing an empty scatter or returning a not-established marker, with the pinned test changed in the same pull request. F31 needs a public statement of the allowable-motion basis (single or double amplitude) or a caller input naming it. F5 should be settled by renaming the flat screen or documenting it beside the 16Q chain in the public API. The other modules of the package should each receive a report revision. A stroke or clearance design should use vessel RAOs, a metocean basis and tensioner data for the rig. A tension design should use rig tensioner data and a held edition of API RP 16Q, not these synthetic values.</p>
+<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F11 should be settled by an explicit pass or fail against a caller criterion, or by a documented sign convention; F12 needs a public source for the margin or its removal as a default. F19 needs a public source for each tabulated damping ratio, or the table should become a caller input. F27 should be settled by re-reading the time range of SPE 77357 and refusing times below it, or by a documented lower bound. F31 needs a public statement of the allowable-motion basis (single or double amplitude) or a caller input naming it. F5 should be settled by renaming the flat screen or documenting it beside the 16Q chain in the public API. The other modules of the package should each receive a report revision. A stroke or clearance design should use vessel RAOs, a metocean basis and tensioner data for the rig. A tension design should use rig tensioner data and a held edition of API RP 16Q, not these synthetic values.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -1177,7 +1186,7 @@ properties, buoyancy diameter and tension balance of `riser_properties`
 and oilfield weight tally of `landing_string` and `oilfield_weight_buildup`
 (revision F), and the drift-off screen of `drift_off` (revision G), with the F16 fix of revision H, and the Rayleigh damping of `damping` (revision I), and the flex-joint response correction of `response_correction` (revision J), and the wellhead conductor moment of `conductor_response` (revision K), and the
 jetted conductor capacity of `conductor_capacity` (revision L), and the Hs limit,
-operability fraction and watch circle of `operability` (revision M). It records twenty-one fixed defects (a negative failure count read
+operability fraction and watch circle of `operability` (revision M). It records twenty-two fixed defects (a negative failure count read
 PASS; a fractional failure count was truncated; a huge integer heave raised
 OverflowError; a float overflow in the section properties raised OverflowError
 or gave inf; a float overflow in the joint properties gave inf; a float overflow in the
@@ -1189,7 +1198,7 @@ an unchecked maximum-limit override, F21; conductor moments that overflowed to N
 an overstated stand-off moment factor in a docstring, F23; a huge integer raised
 OverflowError, F24; a boolean or -inf section length, F25; negative widths and
 diameters, F26; unchecked scatter entries, F28; an Hs limit or watch circle
-that overflowed to inf, F29) and ten open findings. The other drilling_riser modules are not covered yet.
+that overflowed to inf, F29; an empty scatter read 0.0, F30, revision N) and nine open findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 

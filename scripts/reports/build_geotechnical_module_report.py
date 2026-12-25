@@ -163,6 +163,16 @@ CHANGES = [{
         "integer too large for a float, and the HEC-18 screen raised TypeError for a "
         "boolean or text input; all are now ValueError."
     ),
+}, {
+    "revision": "N", "date": "2026-12-25",
+    "change": (
+        "Adds the legacy scour.monopile_scour_depth (steady-current motion status from "
+        "FHWA-RD-03-052 ch. 5 eq. 3; the nonzero depth stays NOT_EVALUATED) and "
+        "scour.rock_armour_thickness (stability number against a supplied limit and the "
+        "nominal layer thickness) worked by hand on a synthetic 5 m pile in 30 m and a "
+        "0.3 m rock grading. Fix F29: a missing-input reason of the scour.py screens ran "
+        "into the next sentence without a full stop."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
     f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py", f"{PACKAGE}/cpt.py",
@@ -179,6 +189,7 @@ SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/
     "tests/geotechnical/test_sediment_motion.py",
     "tests/geotechnical/test_scour_hec18_inputs_7103.py",
     "tests/geotechnical/test_scour_hec18.py",
+    "tests/geotechnical/test_scour_legacy_inputs_7103.py",
     "scripts/reports/build_geotechnical_module_report.py",
     "tests/reporting/test_geotechnical_module_report.py",
     "tests/geotechnical/test_pile_capacity_inputs_7103.py",
@@ -360,6 +371,15 @@ INPUTS = {
         "capped": {"pile_diameter_m": 1.0, "current_velocity_ms": 5.0, "water_depth_m": 10.0,
                    "bed_condition": "clear_water"},
     },
+    # Revision N: synthetic legacy monopile and rock armour screens; not a site or a published case.
+    "legacy_scour": {
+        "monopile": {"pile_diameter_m": 5.0, "water_depth_m": 30.0, "sediment_d50_mm": 0.2,
+                     "critical_shields_parameter": 0.047, "current_above_ms": 1.0,
+                     "current_below_ms": 0.5},
+        "rock": {"current_velocity_ms": 1.5, "rock_density_kg_m3": 2650.0,
+                 "water_density_kg_m3": 1025.0, "rock_d50_m": 0.3, "gravity_ms2": 9.81,
+                 "limit_pass": 1.0, "limit_fail": 0.5, "layer_count": 2},
+    },
     # Revision K: the Shen et al. (2023) D = 3 m case, general scour 1.5 D and a
     # local hole 6 m wide (Table 4, Fig. 5b); phi 30 with k0 = 0 is a hand case.
     "monopile_scour": {
@@ -487,6 +507,7 @@ def calculate():
         "monopile_scour": monopile_scour(i),
         "scour_screen": scour_screen(i),
         "hec18": hec18(i),
+        "legacy_scour": legacy_scour(i),
         "pile_resistance": resistance,
         "piles": {
             "mixed": vars(mixed), "mixed_closed": vars(mixed_closed), "per_layer": mixed_layers,
@@ -752,6 +773,44 @@ def hec18(i):
                 sediment_d50_mm=10**400, water_depth_m=10.0, critical_shields_parameter=0.047)),
             "medium dunes without K3": _refusal(lambda: scour.monopile_scour_depth_hec18(
                 **{**base, "bed_condition": "medium_dunes"})),
+        },
+    }
+
+
+def legacy_scour(i):
+    """Revision N: legacy monopile_scour_depth and rock_armour_thickness by hand; F29."""
+    from digitalmodel.geotechnical import scour
+
+    d = i["legacy_scour"]
+    m, a = d["monopile"], d["rock"]
+    pile = {k: m[k] for k in ("pile_diameter_m", "water_depth_m", "sediment_d50_mm",
+                               "critical_shields_parameter")}
+    rock = {k: a[k] for k in ("rock_density_kg_m3", "water_density_kg_m3", "rock_d50_m")}
+
+    def armour(**kw):
+        return vars(scour.rock_armour_thickness(a["current_velocity_ms"], **rock, **kw))
+
+    full = {"gravity_ms2": a["gravity_ms2"], "layer_count": a["layer_count"]}
+    return {
+        "inputs": d,
+        "monopile": {
+            "above": vars(scour.monopile_scour_depth(current_velocity_ms=m["current_above_ms"], **pile)),
+            "below": vars(scour.monopile_scour_depth(current_velocity_ms=m["current_below_ms"], **pile)),
+            "no_flow": vars(scour.monopile_scour_depth(m["pile_diameter_m"], 0.0, m["water_depth_m"])),
+        },
+        "rock": {
+            "pass": armour(stability_limit=a["limit_pass"], **full),
+            "fail": armour(stability_limit=a["limit_fail"], **full),
+            "missing": armour(),
+        },
+        "refusals": {
+            "layer count 2.5": _refusal(lambda: armour(layer_count=2.5)),
+            "layer count True": _refusal(lambda: armour(layer_count=True)),
+            "rock density at the water density": _refusal(lambda: scour.rock_armour_thickness(
+                a["current_velocity_ms"], 1025.0, 1025.0, a["rock_d50_m"])),
+            "stability limit NaN": _refusal(lambda: armour(stability_limit=float("nan"), **full)),
+            "pile diameter -5 m": _refusal(lambda: scour.monopile_scour_depth(
+                -5.0, 1.0, m["water_depth_m"])),
         },
     }
 
@@ -1022,6 +1081,22 @@ def render(data):
     hec_refusal_rows = "".join(
         f"<tr><td>{esc(k)}</td><td><code>{esc(m)}</code></td></tr>" for k, m in (
             *hc["refusals"].items(), ("y1 1.5 m on a 2 m pier (section 7.4)", hc["wide_pier"])))
+    ls_ = data["legacy_scour"]
+    lm, lr = ls_["monopile"], ls_["rock"]
+    legacy_rows = "".join(
+        f"<tr><td>{k}</td><td>{esc(v)}</td></tr>" for k, v in (
+            ("U<sub>crit</sub>, h 30 m, d<sub>50</sub> 0.2 mm, &theta;<sub>cr</sub> 0.047 [m/s]",
+             f"{lm['above']['critical_velocity_ms']:.6f}"),
+            ("Motion status at 1.0 m/s", lm["above"]["sediment_motion_status"]),
+            ("Motion status at 0.5 m/s", lm["below"]["sediment_motion_status"]),
+            ("Scour depth with flow [m]", f"none ({lm['above']['status']})"),
+            ("Scour depth without flow [m]", f"{lm['no_flow']['scour_depth_m']:.3f} ({lm['no_flow']['status']})"),
+            ("N<sub>s</sub>, U 1.5 m/s, d<sub>50</sub> 0.3 m [-]", f"{lr['pass']['stability_number']:.6f}"),
+            ("Status against a supplied limit of 1.0", lr["pass"]["stability_status"]),
+            ("Status against a supplied limit of 0.5", lr["fail"]["stability_status"]),
+            ("Nominal thickness, 2 layers [m]", f"{lr['pass']['thickness_m']:.3f}")))
+    legacy_refusal_rows = "".join(
+        f"<tr><td>{esc(k)}</td><td><code>{esc(v)}</code></td></tr>" for k, v in ls_["refusals"].items())
     dx = dh["export"]
     drain_rows = "".join(
         f"<tr><td>{r['depth_m']:g}</td><td>{r['consolidation_coefficient_m2_s']:g}</td>"
@@ -1241,8 +1316,15 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4t. <code>monopile_scour_depth_hec18</code> on the synthetic piers.</p>
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{hec_refusal_rows}</tbody></table>
 <p class="caption">Table 4u. HEC-18 screen and shared-check refusals (F28).</p>
+<h3>Legacy monopile scour and rock armour screens (revision N)</h3>
+<p><code>scour.monopile_scour_depth</code> reports only the steady approach-current motion status. Its threshold is FHWA-RD-03-052 (2005), chapter 5, eq. 3 (SI): U<sub>crit</sub> = 31.08 &radic;&theta;<sub>cr</sub> h<sup>1/6</sup> d<sub>50</sub><sup>1/3</sup> [S]. For a synthetic 5 m pile in 30 m with d<sub>50</sub> 0.2 mm and a caller-supplied &theta;<sub>cr</sub> of 0.047, U<sub>crit</sub> = 31.08 &times; &radic;0.047 &times; 30<sup>1/6</sup> &times; 0.0002<sup>1/3</sup> = {lm['above']['critical_velocity_ms']:.6f} m/s, so 1.0 m/s is at or above the threshold and 0.5 m/s below it [H]. The nonzero scour depth is NOT_EVALUATED in both cases, because the module holds no qualified monopile depth model; being below the threshold does not exclude clear-water local scour. Without flow the depth is 0 m. The pile diameter is checked but does not enter the threshold.</p>
+<p><code>scour.rock_armour_thickness</code> forms the stability number N<sub>s</sub> = U / &radic;(g d<sub>50</sub> (&rho;<sub>r</sub>/&rho;<sub>w</sub> - 1)) and compares it with a limit the caller supplies; no limit or calibration is held. For U 1.5 m/s, d<sub>50</sub> 0.3 m, &rho;<sub>r</sub> 2650 kg/m<sup>3</sup>, &rho;<sub>w</sub> 1025 kg/m<sup>3</sup> and g 9.81 m/s<sup>2</sup>, N<sub>s</sub> = 1.5 / &radic;(9.81 &times; 0.3 &times; 1.585366) = {lr['pass']['stability_number']:.6f} [H]. It is within a supplied limit of 1.0 (PASS) and above one of 0.5 (FAIL). The nominal thickness is the layer count times d<sub>50</sub>, 2 &times; 0.3 = {lr['pass']['thickness_m']:.3f} m, not a minimum design thickness. The overall status stays NOT_EVALUATED: filter, grading, placement, waves and edge scour are outside the calculation. Without g, a limit and a layer count the function names the three missing inputs.</p>
+<table><thead><tr><th>Quantity</th><th>Value</th></tr></thead><tbody>{legacy_rows}</tbody></table>
+<p class="caption">Table 4v. <code>monopile_scour_depth</code> and <code>rock_armour_thickness</code> on the synthetic inputs.</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{legacy_refusal_rows}</tbody></table>
+<p class="caption">Table 4w. Legacy scour screen refusals.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/geotechnical/test_cpt_correct_7103.py</code> asserts the revision E corrections by hand, the missing-u<sub>2</sub> row and the F20 message. <code>tests/geotechnical/test_cpt_normalise_7103.py</code> asserts the revision F normalisation by hand for both methods, the 2009 exponent against an independent bisection, and the unavailable row and iteration budget. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. Revision G: <code>tests/geotechnical/test_sand_state_ic_7103.py</code> asserts the clean-sand point by hand, the I<sub>c</sub> = 1.6 bound and the F22 refusal; it failed on the unfixed code (3 failed, 3 passed). The report test repeats S<sub>u</sub>, D<sub>r</sub> and &phi;' from the equations. Revision H: the report test repeats V and the regime of each drainage case from the bands, the row count of the export, q<sub>t</sub> and S<sub>u</sub> at 5 m, and checks the round trip; written before the builder change, it failed on the revision G builder (6 failed, 14 passed). Revision I: <code>tests/geotechnical/test_pile_drivability_inputs_7103.py</code> holds the F23 and F24 tests; they failed on the unfixed code (18 failed, 1 passed). The report test repeats the masses, stiffnesses, bounds, the free-rod translation and the impact momentum from the closed forms; written before the builder change, it failed on the revision H builder (6 failed, 18 passed). The existing <code>tests/geotechnical/test_pile_drivability.py</code> holds the module's own verification cases [T]. Revision J: the report test repeats the published example, current alone, waves alone and the four branch-edge factors from an independent transcription of equations 4 and 13 to 16, and checks the printed F, S<sub>e</sub>/D and S<sub>e</sub>; written before the builder change, it failed on the revision I builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_pipeline_scour.py</code> holds the module's own cases [T]. Revision K: <code>tests/geotechnical/test_monopile_scour_lateral_inputs_7103.py</code> holds the F26 tests and the &phi;' 30&deg; hand coefficients; they failed on the unfixed code (5 failed, 1 passed). The report test repeats the coefficients, the equivalent depths and the far-field limit; written before the builder change, it failed on the revision J builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_monopile_scour_lateral.py</code> holds the comparison with Shen et al. [T]. Revision L: <code>tests/geotechnical/test_scour_inputs_7103.py</code> holds the F27 tests and the hand values; they failed on the unfixed code (31 failed, 3 passed). The report test repeats &tau;<sub>cr</sub>, u<sub>*cr</sub>, U<sub>crit</sub>, KC and the current ratio from the equations; written before the builder change, it failed on the revision K builder (6 failed, 30 passed). The existing <code>tests/geotechnical/test_sediment_motion.py</code> holds the module's own cases [T]. Revision M: <code>tests/geotechnical/test_scour_hec18_inputs_7103.py</code> holds the F28 tests and the two hand piers; they failed on the unfixed code (10 failed, 2 passed). The report test repeats Fr<sub>1</sub>, the uncapped and capped ratios and the depths from Eqs. 7.2 and 7.3; written before the builder change, it failed on the revision L builder (6 failed, 34 passed). The existing <code>tests/geotechnical/test_scour_hec18.py</code> holds HEC-18 Example 1 and the Eq. 7.2 transition [T]. The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
+<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/geotechnical/test_cpt_correct_7103.py</code> asserts the revision E corrections by hand, the missing-u<sub>2</sub> row and the F20 message. <code>tests/geotechnical/test_cpt_normalise_7103.py</code> asserts the revision F normalisation by hand for both methods, the 2009 exponent against an independent bisection, and the unavailable row and iteration budget. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. Revision G: <code>tests/geotechnical/test_sand_state_ic_7103.py</code> asserts the clean-sand point by hand, the I<sub>c</sub> = 1.6 bound and the F22 refusal; it failed on the unfixed code (3 failed, 3 passed). The report test repeats S<sub>u</sub>, D<sub>r</sub> and &phi;' from the equations. Revision H: the report test repeats V and the regime of each drainage case from the bands, the row count of the export, q<sub>t</sub> and S<sub>u</sub> at 5 m, and checks the round trip; written before the builder change, it failed on the revision G builder (6 failed, 14 passed). Revision I: <code>tests/geotechnical/test_pile_drivability_inputs_7103.py</code> holds the F23 and F24 tests; they failed on the unfixed code (18 failed, 1 passed). The report test repeats the masses, stiffnesses, bounds, the free-rod translation and the impact momentum from the closed forms; written before the builder change, it failed on the revision H builder (6 failed, 18 passed). The existing <code>tests/geotechnical/test_pile_drivability.py</code> holds the module's own verification cases [T]. Revision J: the report test repeats the published example, current alone, waves alone and the four branch-edge factors from an independent transcription of equations 4 and 13 to 16, and checks the printed F, S<sub>e</sub>/D and S<sub>e</sub>; written before the builder change, it failed on the revision I builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_pipeline_scour.py</code> holds the module's own cases [T]. Revision K: <code>tests/geotechnical/test_monopile_scour_lateral_inputs_7103.py</code> holds the F26 tests and the &phi;' 30&deg; hand coefficients; they failed on the unfixed code (5 failed, 1 passed). The report test repeats the coefficients, the equivalent depths and the far-field limit; written before the builder change, it failed on the revision J builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_monopile_scour_lateral.py</code> holds the comparison with Shen et al. [T]. Revision L: <code>tests/geotechnical/test_scour_inputs_7103.py</code> holds the F27 tests and the hand values; they failed on the unfixed code (31 failed, 3 passed). The report test repeats &tau;<sub>cr</sub>, u<sub>*cr</sub>, U<sub>crit</sub>, KC and the current ratio from the equations; written before the builder change, it failed on the revision K builder (6 failed, 30 passed). The existing <code>tests/geotechnical/test_sediment_motion.py</code> holds the module's own cases [T]. Revision M: <code>tests/geotechnical/test_scour_hec18_inputs_7103.py</code> holds the F28 tests and the two hand piers; they failed on the unfixed code (10 failed, 2 passed). The report test repeats Fr<sub>1</sub>, the uncapped and capped ratios and the depths from Eqs. 7.2 and 7.3; written before the builder change, it failed on the revision L builder (6 failed, 34 passed). The existing <code>tests/geotechnical/test_scour_hec18.py</code> holds HEC-18 Example 1 and the Eq. 7.2 transition [T]. Revision N: <code>tests/geotechnical/test_scour_legacy_inputs_7103.py</code> holds the F29 test and the hand values of both legacy screens; it failed on the unfixed code (1 failed, 8 passed). The report test repeats U<sub>crit</sub>, N<sub>s</sub>, the thickness and the statuses from the equations; written before the builder change, it failed on the revision M builder (6 failed, 38 passed) [T]. The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>&psi; = S<sub>u</sub>/&sigma;'<sub>v</sub> [-]</th><th>&alpha; [-]</th><th>f [kPa]</th><th>Shaft [kN]</th><th>Q [kN]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 5. Single-layer capacity of the 1.0 m, 20 m pile against &psi; at &sigma;'<sub>v</sub> 100 kPa.</p>
@@ -1279,15 +1361,16 @@ nav a {{ margin-right: 1em; }}
 <li><b>F25, open (revision J).</b> The source fit of F has three branches, and <code>wave_factor</code> follows it: at KC 28.5, F steps from {scb['m_0.4_lower']:.6f} to {scb['m_0.4_upper']:.6f} (+{(scb['m_0.4_upper'] / scb['m_0.4_lower'] - 1) * 100:.2f} %) across m = 0.4 and from {scb['m_0.7']:.6f} to 1 (+{(1 / scb['m_0.7'] - 1) * 100:.2f} %) across m = 0.7 (Table 4n). The steps are within the source scatter of 0.2 D F, but a result near either edge depends on the side; whether the source intends a smoothed transition is not established [S].</li>
 <li><b>F27, fixed (revision L).</b> The shared checks of <code>scour.py</code> (<code>_positive</code>, <code>_velocity</code>, the burial-ratio and grain-motion checks) used <code>math.isfinite</code> and a sign test, which accept a boolean: <code>pipeline_scour_depth(True, ...)</code> screened a 1 m pipe and <code>critical_sediment_motion</code> took True as a 1 m grain; a text value raised TypeError. Both are now refused with ValueError in every <code>scour.py</code> function that uses the shared checks (Table 4s) [S, T].</li>
 <li><b>F28, fixed (revision M).</b> The shared <code>_real</code> check of <code>scour.py</code> accepted an integer too large for a float, so <code>math.isfinite</code> then raised OverflowError (10**400 as a pier diameter, a depth, a speed or a grain size). <code>monopile_scour_depth_hec18</code> also kept its own type check, which raised TypeError for a boolean or text input. All are now refused with ValueError (Table 4u) [S, T].</li>
+<li><b>F29, fixed (revision N).</b> When motion inputs were missing, the reason of <code>monopile_scour_depth</code> and <code>pipeline_scour_depth</code> ran the list of missing inputs into the next sentence without a full stop (&quot;Missing motion inputs: sediment_d50_mm, critical_shields_parameter No qualified monopile depth model.&quot;; the revision L pipeline result held the same text). The list now ends with a full stop [S, T].</li>
 <li><b>F26, fixed (revision K).</b> <code>reese_sand_coefficients</code> checked its inputs with <code>math.isfinite</code> only, which accepts a boolean: True was read as a friction angle of 1&deg; (C<sub>1</sub> 0.016) or a k<sub>0</sub> of 1, and a text value raised TypeError. Both are now refused with ValueError (Table 4q) [S, T].</li>
 <li><b>Monopile scour limits.</b> The p-y solve (<code>solve_head_load</code>, <code>response_at_head_displacements</code>, <code>head_stiffness_vs_scour</code>) is inventoried, not worked: the comparison with the published response of Shen et al. (Figs. 6, 7 and 14) is held by <code>tests/geotechnical/test_monopile_scour_lateral.py</code> and is not repeated here. Stress history after scour, gapping, cyclic loading, base shear and the subgrade modulus, which the source does not give, are not established [S].</li>
 <li><b>Scour limits.</b> Laboratory fits, not a design code: a pipe resting on sand, flow normal to the pipe, live-bed conditions assumed (the module does not check sediment mobility; <code>scour.pipeline_scour_depth</code> does), no burial, clay, scour along the pipe or time scale [S].</li>
 <li><b>Drivability limits.</b> One blow on a lumped rod. Peak driving stress, blow count and set are not compared here with a published wave-equation or dynamic-monitoring result; resistance to driving is a caller input, not derived from static capacity [S].</li>
 <li><b>F21, open.</b> <code>read_gef_cpt</code> and <code>read_ags4_cpt</code> need the optional pygef and python-ags4 packages and are not run here; the reader functions they call are [S].</li>
-<li>NOT_EVALUATED: pivot selection and short-rigid-pile applicability (<code>pile_resistance</code> requires the caller to establish both), tension capacity, set-up and cyclic degradation, factors of safety, lateral response loose sand and silt (Table 1 gives no values; CPT-based methods are not covered) CPT interpretation beyond <code>correct_cpt</code>, <code>normalise_cpt</code>, <code>undrained_strength</code> and <code>sand_state</code> (the drainage screen and <code>to_database_rows</code> are inventoried, not worked), inclination correction of the GEF depth, and every module outside <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code>, <code>cpt</code>, <code>pile_drivability</code>, <code>pipeline_scour</code> and <code>monopile_scour_lateral</code> (with <code>post_scour_vertical_stress_kpa</code> of <code>scour</code>).</li>
+<li>NOT_EVALUATED: pivot selection and short-rigid-pile applicability (<code>pile_resistance</code> requires the caller to establish both), tension capacity, set-up and cyclic degradation, factors of safety, lateral response loose sand and silt (Table 1 gives no values; CPT-based methods are not covered) CPT interpretation beyond <code>correct_cpt</code>, <code>normalise_cpt</code>, <code>undrained_strength</code> and <code>sand_state</code> (the drainage screen and <code>to_database_rows</code> are inventoried, not worked), inclination correction of the GEF depth, and every module outside <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code>, <code>cpt</code>, <code>pile_drivability</code>, <code>pipeline_scour</code> and <code>monopile_scour_lateral</code> and <code>scour</code>.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with item 3 of the issue list (<code>py_curves</code> and the lateral modules); item 4, <code>pile_drivability</code>, is covered by revision I, and <code>pipeline_scour</code> of item 8 by revision J, <code>monopile_scour_lateral</code> by revision K and the <code>scour.py</code> sediment-motion and pipeline screens by revision L and the HEC-18 pier screen by revision M (the legacy monopile screen and rock armour of <code>scour</code> remain). A scour depth with m near 0.4 or 0.7 should be reported from both sides of the edge (F25). A drivability result should be compared with a published wave-equation case before it is used for hammer selection. A soil classification near an I<sub>c</sub> zone boundary should be reported with both methods, as revision F shows. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
+<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with item 3 of the issue list (<code>py_curves</code> and the lateral modules); item 4, <code>pile_drivability</code>, is covered by revision I, and <code>pipeline_scour</code> of item 8 by revision J, <code>monopile_scour_lateral</code> by revision K and the <code>scour.py</code> sediment-motion and pipeline screens by revision L, the HEC-18 pier screen by revision M and the legacy monopile screen and rock armour by revision N, so every public function of <code>scour</code> is worked. A rock armour check should use a stability limit with its published velocity basis; none is held. A scour depth with m near 0.4 or 0.7 should be reported from both sides of the edge (F25). A drivability result should be compared with a published wave-equation case before it is used for hammer selection. A soil classification near an I<sub>c</sub> zone boundary should be reported with both methods, as revision F shows. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -1331,6 +1414,8 @@ coefficients, the equivalent depths and the post-scour stress of
 `monopile_scour_lateral` (far-field limit at 200 m) and fixes F26. Revision L
 works the `scour.py` sediment-motion and pipeline screens by hand and fixes F27.
 Revision M works the HEC-18 pier scour screen by hand and fixes F28.
+Revision N works the legacy monopile scour and rock armour screens by hand and
+fixes F29.
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
