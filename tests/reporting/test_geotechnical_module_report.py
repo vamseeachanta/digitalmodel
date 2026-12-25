@@ -1106,3 +1106,70 @@ def test_report_records_revision_u_and_f39_f40():
     for marker in ("<b>F39, fixed (revision U).</b>", "<b>F40, fixed (revision U).</b>", "Table 4aj.",
                    "Table 4ak.", "<td>U</td>", "tabulated_py_curve"):
         assert marker in page
+
+
+def assert_tabulated_py_curves_oracle(data):
+    # Revision V. tabulated_py_curves: F = F0 + (y - y0)(F1 - F0)/(y1 - y0) on a
+    # force table; p = F / (D L); p(z) linear in depth; F(+-y) = +-p D L (1 + s).
+    tc = data["tabulated_py_curves"]
+    s = tc["inputs"]
+
+    def lerp(x, xs, vs):
+        k = max(j for j in range(len(xs) - 1) if xs[j] <= x)
+        return vs[k] + (vs[k + 1] - vs[k]) * (x - xs[k]) / (xs[k + 1] - xs[k])
+
+    f = s["force_curve"]
+    for row in tc["force_evaluations"]:
+        hand = lerp(row["displacement_m"], f["displacement_m"], f["force_n"])
+        assert row["force_n"] == pytest.approx(hand, rel=1e-12)
+    forces = {row["displacement_m"]: row["force_n"] for row in tc["force_evaluations"]}
+    assert forces[0.03] == pytest.approx(4000.0, rel=1e-12)
+    assert forces[0.125] == pytest.approx(5500.0, rel=1e-12)
+    area = s["diameter_m"] * s["tributary_length_m"]
+    assert tc["pressure_from_force_pa"] == pytest.approx(forces[0.03] / area, rel=1e-12)
+    assert tc["pressure_from_force_pa"] == pytest.approx(2000.0, rel=1e-12)
+    assert tc["force_from_line_resistance_n"] == pytest.approx(
+        s["line_resistance_n_per_m"] * s["integration_length_m"], rel=1e-12)
+    q = s["quantum_n"]
+    assert tc["rounded_force_n"] == pytest.approx(math.ceil(s["force_to_round_n"] / q) * q, rel=1e-12)
+    a, b = s["pressure_curves"]
+    z = s["depth_m"]
+    w = (z - a["depth_m"]) / (b["depth_m"] - a["depth_m"])
+    mid = [pa + w * (pb - pa) for pa, pb in zip(a["pressure_pa"], b["pressure_pa"])]
+    assert tc["depth_pressure_pa"] == pytest.approx(mid, rel=1e-12)
+    assert tc["depth_pressure_pa"] == pytest.approx([0.0, 3400.0, 2800.0], rel=1e-12)
+    factor = area * (1 + s["sensitivity_ratio"])
+    positive = [(y, p * factor) for y, p in zip(a["displacement_m"][1:], mid[1:])]
+    hand = [(-y, -fv) for y, fv in reversed(positive)] + [(0.0, 0.0)] + positive
+    got = [(p["displacement_m"], p["force_n"]) for p in tc["springs"]]
+    assert len(got) == len(hand)
+    for (gy, gf), (hy, hf) in zip(got, hand):
+        assert gy == pytest.approx(hy, rel=1e-12)
+        assert gf == pytest.approx(hf, rel=1e-12)
+    assert got[-2][1] == pytest.approx(8500.0, rel=1e-12)
+    assert got[-1][1] == pytest.approx(7000.0, rel=1e-12)
+    for key, text in tc["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_tabulated_py_curves_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_tabulated_py_curves_oracle(data)
+
+
+def test_api_replay_tabulated_py_curves_match_hand_values():
+    assert_tabulated_py_curves_oracle(builder().calculate())
+
+
+def test_wrong_tabulated_py_curves_value_fails_oracle():
+    data = builder().calculate()
+    data["tabulated_py_curves"]["springs"][-1]["force_n"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_tabulated_py_curves_oracle(data)
+
+
+def test_report_records_revision_v_and_f41_f42():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F41, fixed (revision V).</b>", "<b>F42, fixed (revision V).</b>", "Table 4am.",
+                   "Table 4an.", "Table 4ao.", "<td>V</td>", "symmetric_spring_points"):
+        assert marker in page
