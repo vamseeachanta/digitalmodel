@@ -26,6 +26,7 @@ DATABASES = frozenset(
     {
         "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
+        "pile_axial_capacity",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -109,6 +110,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         pass  # Scalar constraints are enforced by the schema; no cross-field equation.
     elif database == "soil_stiffness":
         _soil_relationships(row)
+    elif database == "pile_axial_capacity":
+        pass  # Each value is a positive table entry; the schema enforces it.
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -347,3 +350,10 @@ def load_riser_tensioners(
 ) -> list[dict[str, Any]]:
     """Load tensioners using their explicit catalogue directory."""
     return load_database("riser_tensioners", directory, allow_synthetic=allow_synthetic)
+
+
+def load_pile_axial_capacity(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load pile axial capacity method parameters from a catalogue directory."""
+    return load_database("pile_axial_capacity", directory, allow_synthetic=allow_synthetic)

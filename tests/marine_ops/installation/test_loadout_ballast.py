@@ -93,3 +93,82 @@ def test_bad_tank_positions_refused(tanks):
 def test_bad_tank_contents_refused(initial, capacity):
     with pytest.raises((TypeError, ValueError)):
         loadout_ballast([500.0], [50.0], TANKS_X, initial, capacity)
+
+
+# Exact walls on non-round values (after-merge read of #6858). Solving the two
+# equations directly cancelled large terms, so a tank exactly full or empty
+# came out a few ulps outside its range and was refused.
+
+def test_full_tanks_with_no_cargo_are_feasible():
+    # W = 0: nothing moves, ballast is the initial contents, which equal capacity.
+    r = loadout_ballast([0.0], [50.0], (15.0, 85.0), (10.1, 21.9), (10.1, 21.9))
+    assert r.ballast_t.tolist() == [[10.1, 21.9]]
+    assert r.transfer_t.tolist() == [[0.0, 0.0]]
+    assert r.feasible.tolist() == [True]
+
+
+@pytest.mark.parametrize("dtype", [np.int32, np.int64])
+def test_full_tanks_with_no_cargo_numpy_integers(dtype):
+    r = loadout_ballast(np.array([0], dtype=dtype), np.array([7], dtype=dtype),
+                        np.array([3, 44], dtype=dtype), np.array([2587, 4267], dtype=dtype),
+                        np.array([2587, 4267], dtype=dtype))
+    assert r.ballast_t.tolist() == [[2587.0, 4267.0]] and r.all_feasible
+
+
+def test_empty_aft_tank_at_the_start_is_not_negative():
+    r = loadout_ballast([0.0], [-23.7], (-23.7, 104.4), (0.0, 2599.7), (3837.5, 2600.7))
+    assert r.ballast_t.tolist() == [[0.0, 2599.7]]
+    assert (r.ballast_t >= 0.0).all() and r.all_feasible
+
+
+def test_cargo_that_exactly_empties_the_fore_tank():
+    # B_f = 3455.1 - 29.7 (5014.9 + 10.7)/43.2 = 3455.1 - 149260.32/43.2 = 0;
+    # B_a = 2562.1 + 3455.1 - 29.7 = 5987.5 <= 6017.2.
+    r = loadout_ballast([29.7], [5014.9], (-10.7, 32.5), (2562.1, 3455.1), (6017.2, 6017.2))
+    np.testing.assert_allclose(r.ballast_t, [[5987.5, 0.0]], rtol=1e-12, atol=1e-9)
+    assert (r.ballast_t >= 0.0).all() and r.all_feasible
+
+
+def test_cargo_that_exactly_fills_the_fore_tank():
+    # B_f = 4807.3 + 1615 (15.4 - 2.08)/133.2 = 4807.3 + 161.5 = 4968.8 = capacity;
+    # B_a = 3392.1 + 4807.3 - 1615 - 4968.8 = 1615.6 <= 3393.1.
+    r = loadout_ballast([1615.0], [2.08], (15.4, 148.6), (3392.1, 4807.3), (3393.1, 4968.8))
+    np.testing.assert_allclose(r.ballast_t, [[1615.6, 4968.8]], rtol=1e-12)
+    assert r.ballast_t[0, 1] <= 4968.8 and r.all_feasible
+
+
+def test_exact_wall_with_tanks_given_fore_first():
+    # Mirror of the full-fore case: the same group is now listed second.
+    r = loadout_ballast([1615.0], [2.08], (148.6, 15.4), (4807.3, 3392.1), (4968.8, 3393.1))
+    np.testing.assert_allclose(r.ballast_t, [[4968.8, 1615.6]], rtol=1e-12)
+    assert r.all_feasible
+
+
+@pytest.mark.parametrize("over_t", [0.1, 1e-3, 1e-6])
+def test_small_real_overfill_still_refused(over_t):
+    r = loadout_ballast([1615.0], [2.08], (15.4, 148.6), (3392.1, 4807.3),
+                        (3393.1, 4968.8 - over_t))
+    assert r.ballast_t[0, 1] > 4968.8 - over_t and not r.all_feasible
+
+
+@pytest.mark.parametrize("extra_t", [0.1, 1e-6])
+def test_small_real_shortfall_still_refused(extra_t):
+    # 29.7 t empties the fore tank exactly; a heavier cargo needs negative ballast.
+    r = loadout_ballast([29.7 + extra_t], [5014.9], (-10.7, 32.5), (2562.1, 3455.1),
+                        (6017.2, 6017.2))
+    assert r.ballast_t[0, 1] < 0.0 and not r.all_feasible
+
+
+def test_overflowing_stage_refused_not_passed():
+    # W far beyond any barge with the cargo far outside the tanks: the ballast
+    # and its rounding bound overflow; the stage must be refused, not passed.
+    r = loadout_ballast([1e308], [1e5], TANKS_X, INITIAL, CAPACITY)
+    assert not r.feasible[0]
+
+
+@pytest.mark.parametrize("column", [[np.nan, np.nan, np.nan], [None, None, None]])
+def test_fully_missing_column_refused(column):
+    with pytest.raises(ValueError):
+        loadout_ballast(column, [50.0, 60.0, 70.0], TANKS_X, INITIAL, CAPACITY)
+    with pytest.raises(ValueError):
+        loadout_ballast([100.0, 200.0, 300.0], column, TANKS_X, INITIAL, CAPACITY)
