@@ -22,8 +22,13 @@ Limits:
   and slack ratio are therefore layout screens, not static results.
 - The tower can is a 6D buoy in the example. The OrcaFlex modular generator
   riser bridge has no buoy end yet (#7287), so no modular spec is written.
-- Normal drag is the first (subcritical) value of the example's Reynolds
-  number drag table; the Reynolds dependence is dropped.
+- The example varies normal drag with Reynolds number. Each line type
+  carries the full table as ``normal_drag_vs_reynolds`` ([Re, Cd] pairs);
+  ``normal_drag_coefficient`` is only the table's first (subcritical) value,
+  and a row gap says so. No drag value at a given flow is computed here.
+- Submerged weights use g = 9.80665 m/s2 (standard gravity). That OrcaFlex's
+  SI g is this value is assumed: the OrcaFlex help says the SI system fixes g
+  but does not print the value (``GRAVITY_BASIS``).
 - Minimum bend radius, allowable tension, design pressure and temperature,
   and the flexible pipe layer structure are not given in the example and are
   recorded as not established.
@@ -42,6 +47,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -55,8 +61,12 @@ ROOT = Path(__file__).resolve().parents[3]
 DATABASE_DIR = ROOT / "data" / DATABASE
 
 # Standard acceleration of gravity, m/s2 (3rd CGPM, 1901; ISO 80000-3).
-# The A03 general data set no gravity key, so the OrcaFlex default applies.
+# A03 uses the SI units system and sets no g of its own. The OrcaFlex help
+# (General data) says that selecting SI fixes g, but it does not print the
+# value, so OrcaFlex's SI g is assumed here to be standard gravity.
 STANDARD_GRAVITY = 9.80665
+GRAVITY_BASIS = ("assumed: OrcaFlex SI g taken as standard gravity 9.80665 m/s2; "
+                 "the OrcaFlex help says SI fixes g but does not print the value")
 
 _CONNECTION = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
                "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, "
@@ -70,7 +80,29 @@ def _include(source_dir: Path, name: str) -> Any:
 
 
 def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
-    return next(item for item in items if item["Name"] == name)
+    if not isinstance(name, str):
+        raise TypeError(f"object name must be text, got {name!r}")
+    for item in items:
+        if item["Name"] == name:
+            return item
+    raise KeyError(f"no object named {name!r}")
+
+
+def _drag_table(pairs: Any) -> list[list[float]]:
+    """An OrcaFlex Reynolds-number drag table as [Re, Cd] pairs.
+
+    Re must be finite, positive and strictly increasing; Cd finite and
+    non-negative. PyYAML reads an exponent without a decimal point (``10e3``)
+    as text, so text from the example file is read with ``float`` first.
+    """
+    def number(value: Any) -> Any:
+        return float(value) if isinstance(value, str) else value
+
+    table = [[validate.positive("Reynolds number", number(re_)),
+              validate.non_negative("drag", number(cd))] for re_, cd in pairs]
+    if len(table) < 2 or any(a[0] >= b[0] for a, b in zip(table, table[1:])):
+        raise ValueError("a drag table needs at least two strictly increasing Reynolds numbers")
+    return table
 
 
 def _end_fixity(stiffness: Any) -> str:
@@ -89,6 +121,8 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
     End A must be on a vessel and End B on a 6D buoy, as in A03.
     """
     source_dir = Path(source_dir)
+    if not isinstance(line_name, str) or not line_name:
+        raise TypeError("line_name must be non-empty text")
     general = _include(source_dir, "01_general.yml")["General"]
     if general.get("UnitsSystem") != "SI":
         raise ValueError("extract_row reads SI examples only")
@@ -98,8 +132,12 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
     line = _named(_include(source_dir, "07_lines.yml")["Lines"], line_name)
     types = _include(source_dir, "05_line_types.yml")["LineTypes"]
     var = _include(source_dir, "02_var_data.yml").get("VariableData", {})
-    tables = {item["Name"]: item["IndependentValue, DependentValue"]
+    tables = {item["Name"]: _drag_table(item["IndependentValue, DependentValue"])
               for item in var.get("Dragcoefficient", [])}
+    if line.get("ContentsMethod") != "Uniform":
+        raise ValueError("extract_row reads uniform contents only")
+    if any(wave.get("WaveType") != "Dean stream" for wave in env["WaveTrains"]):
+        raise ValueError("extract_row reads Dean stream wave trains only")
     vessel_a, buoy_b = line[_CONNECTION]
     vessel = _named(_include(source_dir, "06_vessels.yml")["Vessels"], vessel_a[0])
     buoy = _named(_include(source_dir, "08_buoys.yml")["6DBuoys"], buoy_b[0])
@@ -128,8 +166,10 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
                                       else float(lt["MinRadius"][0])),
             "allowable_tension_n": (None if lt.get("AllowableTension") is None
                                     else float(lt["AllowableTension"]) * 1000.0),
-            "normal_drag_coefficient": (float(tables[cd][0][1]) if isinstance(cd, str)
+            "normal_drag_coefficient": (tables[cd][0][1] if isinstance(cd, str)
                                         else float(cd)),
+            "normal_drag_vs_reynolds": (json.loads(json.dumps(tables[cd]))
+                                        if isinstance(cd, str) else None),
             "normal_added_mass_coefficient": float(lt["Ca"][0]),
             "seabed_lateral_friction": float(lt["SeabedLateralFrictionCoefficient"]),
         }
@@ -228,6 +268,16 @@ def load_jumper_rows(directory: str | Path = DATABASE_DIR, *,
         for props in row["line_types"].values():
             if props["inner_diameter_m"] >= props["outer_diameter_m"]:
                 raise CatalogueValidationError("line type inner diameter must be below outer")
+            table = props["normal_drag_vs_reynolds"]
+            if table is not None:
+                try:
+                    _drag_table(table)
+                except (TypeError, ValueError):
+                    raise CatalogueValidationError(
+                        "drag table Reynolds numbers must increase strictly") from None
+                if table[0][1] != props["normal_drag_coefficient"]:
+                    raise CatalogueValidationError(
+                        "normal drag coefficient must be the drag table's first value")
         result.append({**row, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
@@ -239,18 +289,45 @@ def submerged_weight_n_m(row: dict[str, Any], line_type: str | None = None,
     """Weight in water per unit length with contents, N/m.
 
     ``w = (m - rho_w * pi * OD^2 / 4 + rho_c * pi * ID^2 / 4) * g``, with the
-    row's water density and, unless given, its contents density.
+    row's water density and, unless given, its contents density, and g as in
+    ``GRAVITY_BASIS``.
+
+    Accepted domain: ``line_type`` is None (the first section's type) or the
+    name of one of the row's line types. ``contents_density_kg_m3`` is None or
+    a real, finite scalar >= 0 (kg/m3). The row's OD, ID, mass per length and
+    water density must be real, finite and > 0, with ID < OD, and its contents
+    density real, finite and >= 0. Booleans, NaN, infinities, None (other
+    than for the two optional arguments), text, complex, time values and
+    masked values are refused (``digitalmodel.common.validate``).
     """
-    name = line_type if line_type is not None else row["sections"][0]["line_type"]
+    if line_type is None:
+        name = row["sections"][0]["line_type"]
+    elif isinstance(line_type, str):
+        name = line_type
+    else:
+        raise TypeError(f"line_type must be text or None, got {line_type!r}")
     props = row["line_types"][name]
-    rho_w = row["source_environment"]["water_density_kg_m3"]
-    rho_c = (row["contents"]["density_kg_m3"] if contents_density_kg_m3 is None
-             else float(contents_density_kg_m3))
-    if not math.isfinite(rho_c) or rho_c < 0:
-        raise ValueError("contents density must be finite and non-negative")
-    area_o = math.pi / 4 * props["outer_diameter_m"] ** 2
-    area_i = math.pi / 4 * props["inner_diameter_m"] ** 2
-    return (props["mass_per_length_kg_m"] - rho_w * area_o + rho_c * area_i) * STANDARD_GRAVITY
+    outer = validate.positive("outer_diameter_m", props["outer_diameter_m"])
+    inner = validate.positive("inner_diameter_m", props["inner_diameter_m"])
+    if inner >= outer:
+        raise ValueError("inner diameter must be below outer diameter")
+    mass = validate.positive("mass_per_length_kg_m", props["mass_per_length_kg_m"])
+    rho_w = validate.positive("water_density_kg_m3",
+                              row["source_environment"]["water_density_kg_m3"])
+    rho_c = validate.non_negative(
+        "contents_density_kg_m3",
+        row["contents"]["density_kg_m3"] if contents_density_kg_m3 is None
+        else contents_density_kg_m3)
+    area_o = math.pi / 4 * outer ** 2
+    area_i = math.pi / 4 * inner ** 2
+    return (mass - rho_w * area_o + rho_c * area_i) * STANDARD_GRAVITY
+
+
+def _point(name: str, values: Any) -> list[float]:
+    point = validate.finite_values(name, values)
+    if point.shape != (3,):
+        raise ValueError(f"{name} must hold three coordinates")
+    return [float(v) for v in point]
 
 
 def end_positions_m(row: dict[str, Any]) -> tuple[list[float], list[float]]:
@@ -259,32 +336,37 @@ def end_positions_m(row: dict[str, Any]) -> tuple[list[float], list[float]]:
     End A is the host connection rotated by the host heading about z; End B
     is the buoy connection added to the buoy's initial position (the buoy
     starts level).
+
+    Accepted domain: the host heading is real and finite in [0, 360] deg;
+    the host position, the position on the host, the buoy initial position
+    and the position on the buoy each hold exactly three real, finite
+    coordinates (m). Booleans, NaN, None, text, complex, time values and
+    masked entries are refused (``digitalmodel.common.validate``).
     """
     end_a, end_b = row["end_a"], row["end_b"]
-    heading = math.radians(end_a["host_heading_deg"])
-    x, y, z = end_a["position_on_host_m"]
-    hx, hy, hz = end_a["host_position_m"]
+    heading = math.radians(validate.in_range("host_heading_deg", end_a["host_heading_deg"],
+                                             0.0, 360.0))
+    x, y, z = _point("position_on_host_m", end_a["position_on_host_m"])
+    hx, hy, hz = _point("host_position_m", end_a["host_position_m"])
     a = [hx + x * math.cos(heading) - y * math.sin(heading),
          hy + x * math.sin(heading) + y * math.cos(heading), hz + z]
-    b = [p + q for p, q in zip(end_b["buoy_initial_position_m"], end_b["position_on_buoy_m"])]
+    b = [p + q for p, q in zip(_point("buoy_initial_position_m", end_b["buoy_initial_position_m"]),
+                               _point("position_on_buoy_m", end_b["position_on_buoy_m"]))]
     return a, b
 
 
-def _finite_list(values: Iterable[float], name: str, *, positive: bool) -> list[float]:
-    values = list(values)
-    if not values:
-        raise ValueError(f"{name} must not be empty")
-    for value in values:
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or (positive and value <= 0)):
-            raise ValueError(f"{name} must be finite" + (" and positive" if positive else ""))
-    if len(set(values)) != len(values):
-        raise ValueError(f"{name} must be unique")
-    return [float(value) for value in values]
-
-
 def _tag(value: float) -> str:
-    return f"{value:g}".replace(".", "p").replace("-", "m")
+    """An exact id tag: the shortest repr that reads back as ``value``.
+
+    Two different floats never share a tag (``repr`` round-trips), so
+    12.5 and 12.50001 give ``12p5`` and ``12p50001``. A trailing ``.0`` is
+    dropped (20.0 gives ``20``), ``.`` becomes ``p``, ``-`` becomes ``m`` and
+    an exponent's ``+`` is dropped (1e+22 gives ``1e22``).
+    """
+    text = repr(float(value))
+    if text.endswith(".0"):
+        text = text[:-2]
+    return text.replace(".", "p").replace("-", "m").replace("+", "")
 
 
 def _trains(sea_state: dict[str, Any], row: dict[str, Any]) -> tuple[list[dict], str]:
@@ -293,18 +375,16 @@ def _trains(sea_state: dict[str, Any], row: dict[str, Any]) -> tuple[list[dict],
             raise ValueError("the source sea state takes the row's own wave trains")
         return ([dict(t) for t in row["source_environment"]["wave_trains"]],
                 "cited: row source environment")
-    trains = sea_state.get("trains") or []
-    if not trains:
+    trains = sea_state.get("trains")
+    if not isinstance(trains, (list, tuple)) or not trains:
         raise ValueError("a parametric sea state needs at least one wave train")
     result = []
     for index, train in enumerate(trains):
-        _finite_list([train["height_m"]], "wave height_m", positive=True)
-        _finite_list([train["period_s"]], "wave period_s", positive=True)
-        _finite_list([train["direction_deg"]], "wave direction_deg", positive=False)
         result.append({"name": f"train{index + 1}", "type": "dean_stream",
-                       "height_m": float(train["height_m"]),
-                       "period_s": float(train["period_s"]),
-                       "direction_deg": float(train["direction_deg"])})
+                       "height_m": validate.positive("wave height_m", train["height_m"]),
+                       "period_s": validate.positive("wave period_s", train["period_s"]),
+                       "direction_deg": validate.finite("wave direction_deg",
+                                                        train["direction_deg"])})
     return result, "parametric input, not site data"
 
 
@@ -317,24 +397,46 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
     ``period_s``, ``direction_deg``, Dean stream). A vessel offset moves the
     host along global x; the tower can stays at its initial position. The
     row's cited current is carried in every case.
+
+    Accepted domain: ``vessel_offsets_m`` is a non-empty one-dimensional
+    sequence or array of real, finite, unique offsets (m; -0.0 is read as
+    0.0, so 0.0 and -0.0 repeat); NumPy integer and float values are accepted.
+    ``sea_states`` is a non-empty list of mappings with unique non-empty text
+    names; a parametric train has a real, finite height and period > 0 and a
+    real, finite direction (deg). Each row's section lengths are real,
+    finite and > 0, and its end positions are as in ``end_positions_m``.
+    Booleans, NumPy booleans, NaN, None, text, complex, time values
+    (np.timedelta64, datetime) and masked entries are refused
+    (``digitalmodel.common.validate``). Case ids are unique: a repeat is
+    refused.
     """
-    offsets = _finite_list(vessel_offsets_m, "vessel_offsets_m", positive=False)
+    if not hasattr(vessel_offsets_m, "__len__"):
+        vessel_offsets_m = list(vessel_offsets_m)
+    offsets = validate.finite_values("vessel_offsets_m", vessel_offsets_m)
+    if offsets.ndim != 1 or offsets.size == 0:
+        raise ValueError("vessel_offsets_m must be a non-empty one-dimensional sequence")
+    offsets = [float(v) + 0.0 for v in offsets]
+    if len(set(offsets)) != len(offsets):
+        raise ValueError("vessel_offsets_m must be unique")
     if not sea_states:
         raise ValueError("sea_states must not be empty")
     names = [sea_state["name"] for sea_state in sea_states]
+    if any(not isinstance(name, str) or not name for name in names):
+        raise TypeError("sea state names must be non-empty text")
     if len(set(names)) != len(names):
         raise ValueError("sea state names must be unique")
     cases = []
     for row in rows:
         env = row["source_environment"]
-        length = sum(s["length_m"] for s in row["sections"])
+        length = sum(validate.positive("section length_m", s["length_m"])
+                     for s in row["sections"])
         for sea_state in sea_states:
             trains, wave_source = _trains(sea_state, row)
             for offset in offsets:
                 end_a = json.loads(json.dumps(row["end_a"]))
                 end_a["host_position_m"][0] += offset
                 shifted = {**row, "end_a": end_a}
-                chord = math.dist(*end_positions_m(shifted))
+                chord = validate.positive("chord_length_m", math.dist(*end_positions_m(shifted)))
                 criteria = {name: {
                     "minimum_bend_radius_m": props["minimum_bend_radius_m"]
                     if props["minimum_bend_radius_m"] is not None
@@ -354,7 +456,7 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                                  "chord_length_m": chord,
                                  "slack_ratio": length / chord,
                                  "layout_basis": "initial positions, not static equilibrium"},
-                    "materials": {"line_types": {k: dict(v) for k, v in row["line_types"].items()},
+                    "materials": {"line_types": json.loads(json.dumps(row["line_types"])),
                                   "contents": dict(row["contents"])},
                     "environment": {
                         "water_depth_m": row["water_depth_m"],
@@ -370,9 +472,14 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                                   "offset_source": ("cited: row layout" if offset == 0.0
                                                     else "parametric input")},
                     "criteria": criteria,
-                    "hand_checks": {"submerged_weight_n_m": submerged_weight_n_m(row)},
+                    "hand_checks": {"submerged_weight_n_m": submerged_weight_n_m(row),
+                                    "gravity_m_s2": STANDARD_GRAVITY,
+                                    "gravity_basis": GRAVITY_BASIS},
                     "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
                                 "source_dir": row["source_dir"], "line_name": row["line_name"],
                                 "gaps": list(row["gaps"])},
                 })
+    ids = [case["case_id"] for case in cases]
+    if len(set(ids)) != len(ids):
+        raise ValueError("case ids repeat; give rows and sea states distinct names")
     return cases
