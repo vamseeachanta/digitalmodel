@@ -14,9 +14,10 @@ Symposium on Naval Hydrodynamics)::
 
 :func:`cummins_forecast` feeds it the wave excitation force of a phased
 forecast, transferred through an excitation-force RAO the same way
-:mod:`.reconstruct` transfers a motion RAO. Coupling between DOFs (matrix
-A_inf, K and C) and a state-space fit of the kernel are not part of this
-module.
+:mod:`.reconstruct` transfers a motion RAO. :func:`retardation_kernel_matrix`
+and :func:`simulate_cummins_coupled` solve the same equation with coupled
+DOFs (matrix M, A_inf, C and K). A state-space fit of the kernel is not
+part of this module.
 """
 
 from __future__ import annotations
@@ -121,6 +122,87 @@ def simulate_cummins(
         vp = v[i] + dt / 2.0 * acc[i]
         acc[j] = (f[j] - c * xp - 0.5 * dt * k0 * vp - hist) / (
             m + c * dt * dt / 4.0 + k0 * dt * dt / 4.0)
+        x[j] = xp + dt * dt / 4.0 * acc[j]
+        v[j] = vp + dt / 2.0 * acc[j]
+    return x
+
+
+def retardation_kernel_matrix(omega: object, damping: object, t: object) -> np.ndarray:
+    """Retardation kernel matrix ``K(t)`` from the damping matrix ``B(omega)``.
+
+    Accepted input: ``omega`` as in :func:`retardation_kernel`; ``damping``
+    finite, shape ``(len(omega), n, n)`` (off-diagonal terms may be
+    negative); ``t`` (s) a 1-D array of finite non-negative times. Returns
+    ``K`` with shape ``(len(t), n, n)``.
+    """
+    w = _grid("omega", omega)
+    b = validate.finite_values("damping", damping)
+    if b.ndim != 3 or b.shape[0] != w.size or b.shape[1] != b.shape[2]:
+        raise ValueError(f"damping must have shape (len(omega), n, n), got {b.shape}")
+    times = _vector("t", t, non_negative=True)
+    weights = np.moveaxis(b, 0, -1)[None] * np.cos(np.outer(times, w))[:, None, None, :]
+    return 2.0 / np.pi * _trapezoid(weights, w)
+
+
+def _square(name: str, values: object, n: int) -> np.ndarray:
+    array = validate.finite_values(name, values)
+    if array.shape != (n, n):
+        raise ValueError(f"{name} must be a square ({n}, {n}) matrix, got {array.shape}")
+    return array
+
+
+def simulate_cummins_coupled(
+    mass: object, a_inf: object, stiffness: object, kernel: object, dt: object, force: object,
+) -> np.ndarray:
+    """Displacements of coupled DOFs from the Cummins equation, starting at rest.
+
+    Solves ``(M + A_inf) x'' + int_0^t K(t - s) x'(s) ds + C x = F`` with
+    the same Newmark average-acceleration scheme as :func:`simulate_cummins`;
+    with diagonal matrices it gives the one-DOF result for each DOF.
+
+    Accepted input: ``mass`` an ``(n, n)`` finite, symmetric, positive
+    definite matrix; ``a_inf`` and ``stiffness`` ``(n, n)`` finite matrices
+    (not required symmetric); ``kernel`` finite, shape ``(nk, n, n)`` with
+    ``nk >= 1``, sampled at ``0, dt, 2 dt, ...`` and zero after its last
+    sample; ``dt`` (s) finite and > 0; ``force`` finite, shape ``(nt, n)``
+    with ``nt >= 2``. ``M + A_inf`` and the Newmark matrix must be
+    non-singular. Returns ``x`` with shape ``(nt, n)``.
+    """
+    m = validate.finite_values("mass", mass)
+    if m.ndim != 2 or m.shape[0] != m.shape[1]:
+        raise ValueError(f"mass must be a square matrix, got shape {m.shape}")
+    n = m.shape[0]
+    if not np.allclose(m, m.T, rtol=1e-9, atol=0.0):
+        raise ValueError("mass must be symmetric")
+    if np.any(np.linalg.eigvalsh(m) <= 0.0):
+        raise ValueError("mass must be positive definite")
+    m_tot = m + _square("a_inf", a_inf, n)
+    c = _square("stiffness", stiffness, n)
+    k = validate.finite_values("kernel", kernel)
+    if k.ndim != 3 or k.shape[0] < 1 or k.shape[1:] != (n, n):
+        raise ValueError(f"kernel must have shape (nk >= 1, {n}, {n}), got {k.shape}")
+    dt = validate.positive("dt", dt)
+    f = validate.finite_values("force", force)
+    if f.ndim != 2 or f.shape[0] < 2 or f.shape[1] != n:
+        raise ValueError(f"force must have shape (nt >= 2, {n}), got {f.shape}")
+    nt = f.shape[0]
+    k0 = k[0]
+    try:
+        acc0 = np.linalg.solve(m_tot, f[0])
+        eff_inv = np.linalg.inv(m_tot + (c + k0) * dt * dt / 4.0)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError("M + A_inf or the Newmark matrix is singular") from exc
+    x, v, acc = np.zeros((nt, n)), np.zeros((nt, n)), np.zeros((nt, n))
+    acc[0] = acc0
+    lag = np.zeros((nt, n, n))
+    lag[: min(nt, k.shape[0])] = k[: min(nt, k.shape[0])]
+    for i in range(nt - 1):
+        j = i + 1
+        # Memory from v_0 .. v_i; v_j's share 0.5*dt*K0*v_j is implicit.
+        hist = dt * (np.einsum("mab,mb->a", lag[j - 1:0:-1], v[1:j]) + 0.5 * lag[j] @ v[0])
+        xp = x[i] + dt * v[i] + dt * dt / 4.0 * acc[i]
+        vp = v[i] + dt / 2.0 * acc[i]
+        acc[j] = eff_inv @ (f[j] - c @ xp - 0.5 * dt * k0 @ vp - hist)
         x[j] = xp + dt * dt / 4.0 * acc[j]
         v[j] = vp + dt / 2.0 * acc[j]
     return x

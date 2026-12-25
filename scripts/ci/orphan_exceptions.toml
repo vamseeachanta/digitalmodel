@@ -110,6 +110,7 @@ paths = [
     "tests/floating_wind/test_scaling.py",
     "tests/floating_wind/test_scaling_reliability_inputs_7105.py",
     "tests/floating_wind/test_screening.py",
+    "tests/floating_wind/test_screening_inputs_7105.py",
     "tests/floating_wind/test_solver_chain.py",
     "tests/floating_wind/test_solver_tier.py",
     "tests/floating_wind/test_standardization.py",
