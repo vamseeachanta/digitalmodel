@@ -6,7 +6,7 @@ Member capacity checks for combined loading including:
 - Combined axial and bending as a simplified screen (not the EC3 6.3.3 check)
 """
 
-from typing import Dict, Optional
+from typing import Optional
 
 from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit

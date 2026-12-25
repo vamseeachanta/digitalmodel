@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "05113087a65acc33cbe77e836babdaf16481f32dbfade1b6729306cc6e23ebed",
     "changes.json": "b29b5e26b580506b2c52bb71e5f7a2f5abc7bf16a896620e30fff1847d78d220",
-    "index.html": "5afa4900e8b897e2a193c99997cf84189e168441cc3879019835f33b115edb29",
+    "index.html": "31575fd2f3326e517d6bf3dad8e1dabf0cea210a0d0c9c0e1aac316f8c62ff3e",
     "results.json": "b52156e6c67fa1f5588081dd54fd51367f672a82f2cf08ace7da75c51aee24ef"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -18,7 +18,7 @@
     "src/digitalmodel/structural/structural_analysis/README.md": "d0899a0fa45e6f8285a001d19bda97c47c9240df40445eaa999d224840dde1f5",
     "src/digitalmodel/structural/structural_analysis/__init__.py": "ef3283fb44c2309252a92df3d7c935804d38eb1d0134b1bf16e9382b14b209c5",
     "src/digitalmodel/structural/structural_analysis/buckling.py": "b429109ed11db6e258c70cf896bff7ed5a81b01aa91d2b754a71a7ec81a957af",
-    "src/digitalmodel/structural/structural_analysis/capacity.py": "7b3d79152558b574e65326316dc946977b5e04b3d2ca8001dc40a56242f5f27c",
+    "src/digitalmodel/structural/structural_analysis/capacity.py": "e0cfa5ebf9a2ab7426dba8f9502db19510110c0fdf440b1be824d84cf8ec7ce2",
     "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
     "src/digitalmodel/structural/structural_analysis/models.py": "dfa3fa77d66a7e5bc6cbb0f560245cfc432a17b22458ce03413f79ebb4cae1c4",
     "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "cad9d53af1e983598fe4af8fde55819f1167a8b7829c11b100c8ce9d789b5fbb",
