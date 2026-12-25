@@ -13,8 +13,8 @@ displacements. ``write_strip_deck`` writes the same quarter bar as a 2D
 plane-stress strip of CPS4 elements with several elements across the half
 width, so the neck can narrow within the section; the refined solid and
 the strip give the 3D and the 2D plane-stress answer for the same bar.
-A gauge-section coupon
-meshed in gmsh_meshing is not modelled.
+The gauge-section coupon outline is meshed by
+``gmsh_meshing.tensile_coupon``; no deck is written for it yet.
 
 Accepted inputs: length, width, thickness, Young's modulus and end
 displacement finite and positive; Poisson's ratio and imperfection in
