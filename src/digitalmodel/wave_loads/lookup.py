@@ -87,16 +87,23 @@ def dean_scales(height: float, period: float, depth: float, rho: float = RHO_SEA
     name. ``height``, ``period``, ``depth`` and ``rho`` are finite real scalars
     > 0 (NumPy integers accepted); bool, None, text, complex, NaN, infinity,
     masked values, datetime and timedelta raise ``TypeError`` or ``ValueError``
-    (``digitalmodel.common.validate.positive``).
+    (``digitalmodel.common.validate.positive``). Finite inputs whose constants
+    underflow to 0 or overflow to infinity (e.g. 5e-324 or 1e308) raise
+    ``ValueError``.
     """
     h = validate.positive("height", height)
     t = validate.positive("period", period)
     d = validate.positive("depth", depth)
     r = validate.positive("rho", rho)
-    drag = r * (h / t) ** 2 * d / 2.0 / 1e3
-    inertia = r * math.pi * (h / t**2) * d / 4.0 / 1e3
-    return {"drag_shear_kN": drag, "drag_otm_kNm": drag * d,
-            "inertia_shear_kN": inertia, "inertia_otm_kNm": inertia * d}
+    try:
+        drag = r * (h / t) ** 2 * d / 2.0 / 1e3
+        inertia = r * math.pi * (h / t**2) * d / 4.0 / 1e3
+        scales = {"drag_shear_kN": drag, "drag_otm_kNm": drag * d,
+                  "inertia_shear_kN": inertia, "inertia_otm_kNm": inertia * d}
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError(f"dean_scales out of float range for H={h!r}, T={t!r}, h={d!r}, rho={r!r}") from exc
+    # Inputs such as 5e-324 or 1e308 are finite but give 0 or inf here.
+    return {k: validate.positive(k, v) for k, v in scales.items()}
 
 
 def grid() -> list[tuple[float, float, float]]:

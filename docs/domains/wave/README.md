@@ -206,7 +206,8 @@ dimensionless form (`F_D' = F_D / (rho (H/T)² h / 2)`,
 | Case 7-B (h/L0 0.2, H/L0 0.06247), `L/L0` | 0.931 | 0.931 | 0.0 % |
 | Case 7-B, `F_D'` / `M_D'` at the crest | 8.601 / 6.988 | 8.598 / 6.986 | -0.03 % / -0.03 % |
 | Case 7-B, `F_I'` / `M_I'`, total acceleration Du/Dt, θ = 10° to 140° | e.g. 13.607 / 7.879 at 75° | 13.607 / 7.880 | within 0.1 % |
-| Case 7-B, table inertia maxima (local du/dt) over Dean's tabulated peaks | 13.607 / 8.352 | 14.258 / 8.830 | +4.8 % / +5.7 % |
+| Case 7-B, Du/Dt continuous peaks (`F_I'` at 67.25°, `M_I'` at 56.25°) over Dean's largest tabulated values (75°, 50°) | 13.607 / 8.352 | 13.737 / 8.428 | +1.0 % / +0.9 % |
+| Case 7-B, table inertia maxima (local du/dt) over Du/Dt continuous peaks | 13.737 / 8.428 (module, Du/Dt) | 14.258 / 8.830 | +3.8 % / +4.8 % |
 | Example 1 (H 31.78 ft, T 20 s, h 41 ft, breaking) | 242.39 (`F_D'`) | no convergence | not tabulated |
 
 Table: wave lookup table and generator against Dean (1974), dimensionless.
@@ -215,7 +216,11 @@ Table: wave lookup table and generator against Dean (1974), dimensionless.
 - The inertia columns use the local acceleration du/dt at a fixed point.
   Dean uses the total acceleration Du/Dt. With Du/Dt the module reproduces
   Dean's inertia force and moment. The table therefore holds du/dt inertia,
-  4.8 % (force) and 5.7 % (moment) above Dean's tabulated peaks for Case 7-B.
+  3.8 % (force) and 4.8 % (moment) above Dean's Du/Dt peaks for Case 7-B,
+  continuous peak against continuous peak (14.258 / 13.737, 8.830 / 8.428).
+  Against Dean's largest tabulated value the table is 4.8 % and 5.7 % higher;
+  Dean's phases sample 50° and 75° and miss the Du/Dt peaks near 67° (force)
+  and 56° (moment), which add about one percentage point.
   This module does not establish which acceleration a code requires; the
   project code basis governs.
 - Case 7-B: Dean's tables do not print `H/L0`. The value 0.06247 is the height
@@ -223,9 +228,11 @@ Table: wave lookup table and generator against Dean (1974), dimensionless.
   matches θ = 140° in every row (`eta/H` -0.345 and all forces), so it is read as 140°.
 - Example 1 is a breaking wave (`H/h` = 0.775). The order-18 solver does not
   converge there; the generator writes "no convergence" and no load. Orders
-  22 to 30 do converge, but their `F_D'` (386 to 426) and `F_I'` (451 to 742)
-  change with the order and do not approach Dean's 242.39 and 113.47, so that
-  wave is outside the table.
+  19 to 30 do not converge either: most raise, and the few that return a value
+  (which orders depends on the NumPy build and platform) carry the module's
+  `StreamFunctionOrderWarning` "not converged". Those values (`F_D'` about
+  386 to 426, `F_I'` 451 to 742) change with the order and do not approach
+  Dean's 242.39 and 113.47, so that wave is outside the table.
 
 See [combined environmental loads](../environmental-loads/combined-loads.md) for unit flow profiles and the seven wind-wave-current combinations.
 

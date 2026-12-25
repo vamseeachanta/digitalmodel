@@ -4,7 +4,9 @@ Source: R. G. Dean, "Evaluation and Development of Water Wave Theories for
 Engineering Application", U.S. Army Coastal Engineering Research Center,
 Special Report No. 1, November 1974 (public domain; Vol. I and Vol. II on
 archive.org, ids ``evaluationdevelo01dean`` and ``evaluationdevelo02dean``).
-Dean uses g = 32.2 ft/s^2; the module uses 9.80665 m/s^2 (0.08 % apart).
+Dean's examples use L0 = 5.12 T^2 ft (Vol. I, p. 58 and 90), i.e. g = 32.17 ft/s^2
+= 9.8054 m/s^2; the module uses 9.80665 m/s^2 (0.013 % apart). The checks are
+dimensionless and the cases are set by h/L0, so g cancels.
 
 Dimensionless values (Dean Vol. I, Tables D and E; ``lookup.dean_scales``):
     F_D' = F_D / (rho Cd D (H/T)^2 h / 2)      M_D' = M_D / (rho Cd D (H/T)^2 h^2 / 2)
@@ -12,7 +14,8 @@ Dimensionless values (Dean Vol. I, Tables D and E; ``lookup.dean_scales``):
 
 Example 7-a (Vol. I, p. 90-93): H = 44 ft, T = 10 s, h = 160 ft
 (h/L0 = 0.313, H/L0 = 0.0859). "Fp from the actual [stream-function]
-solution was found to be 5.04"; Dean's interpolation from his tables gave 5.22.
+solution was found to be 5.04"; Dean's interpolation from his tables gave 5.21
+(0.744 x 4.90 + 0.256 x 6.10 = 5.207, "about 3.4 percent" above 5.04).
 
 Case 7-B (Vol. II, p. 341-352): h/L0 = 0.2, H = 0.5 H_b. The tables do not
 print H/L0; H/L0 = 0.06247 is the height whose stream-function crest gives
@@ -57,14 +60,17 @@ def _dimensionless(row: dict[str, str], h: float, t: float, d: float) -> dict[st
     return {k: float(row[k]) / v for k, v in scales.items()}
 
 
-def _inertia_total_acceleration(wave: StreamFunctionWave, theta: float) -> tuple[float, float]:
-    """Dean's inertia force and moment (Du/Dt), dimensionless, at phase ``theta``."""
+def _inertia_total_acceleration(wave: StreamFunctionWave, theta: float, key: str = "Dudt") -> tuple[float, float]:
+    """Dean's inertia force and moment (Du/Dt), dimensionless, at phase ``theta``.
+
+    ``key="dudt"`` gives the same integral with the local acceleration du/dt.
+    """
     x, w = np.polynomial.legendre.leggauss(64)
     d = wave.depth
     top = wave.top(theta)
     half = 0.5 * (top + d)
     z = half * x + 0.5 * (top - d)
-    f = RHO * math.pi / 4.0 * wave.kinematics_full(theta, z)["Dudt"]
+    f = RHO * math.pi / 4.0 * wave.kinematics_full(theta, z)[key]
     scales = lookup.dean_scales(wave.height, wave.period, d)
     return (half * np.sum(w * f) / 1e3 / scales["inertia_shear_kN"],
             half * np.sum(w * f * (z + d)) / 1e3 / scales["inertia_otm_kNm"])
@@ -142,3 +148,68 @@ def test_example_1_breaking_wave_is_not_tabulated():
     assert row["chart_region"] == "stream_function"
     assert row["method"] == "no convergence"
     assert row["drag_shear_kN"] == ""
+
+
+@pytest.mark.parametrize("extreme", [5e-324, 1e308])
+@pytest.mark.parametrize("arg", range(4))
+def test_dean_scales_refuses_inputs_whose_scales_underflow_or_overflow(extreme, arg):
+    # Finite positive inputs whose constants come out 0 or inf (or raise
+    # ZeroDivisionError / OverflowError) are refused with ValueError.
+    args = [2.0, 10.0, 50.0, RHO]
+    args[arg] = extreme
+    with pytest.raises(ValueError):
+        lookup.dean_scales(*args)
+
+
+def test_dean_scales_accepts_other_numpy_scalars():
+    s = lookup.dean_scales(2.0, 10.0, 50.0)
+    assert lookup.dean_scales(np.uint8(2), np.float32(10), np.int16(50), np.float64(RHO)) == s
+
+
+def _peak(wave: StreamFunctionWave, key: str, lo: float, hi: float) -> tuple[float, float, float, float]:
+    """Continuous force and moment peaks (0.25 deg grid on [lo, hi] deg) and their phases."""
+    th = np.arange(lo, hi + 1e-9, 0.25)
+    vals = np.array([_inertia_total_acceleration(wave, math.radians(t), key) for t in th])
+    i, j = int(vals[:, 0].argmax()), int(vals[:, 1].argmax())
+    return vals[i, 0], th[i], vals[j, 1], th[j]
+
+
+def _acceleration_effect() -> tuple[float, float]:
+    """Peak-to-peak du/dt over Du/Dt inertia for Case 7-B (force, moment)."""
+    wave = StreamFunctionWave(**CASE_7B)
+    f_tot, f_deg, m_tot, m_deg = _peak(wave, "Dudt", 45.0, 85.0)
+    # Dean's sampled phases (50 and 75 deg) miss the continuous Du/Dt peaks.
+    assert (f_tot, f_deg) == (pytest.approx(13.737, abs=1e-3), 67.25)
+    assert (m_tot, m_deg) == (pytest.approx(8.428, abs=1e-3), 56.25)
+    assert f_tot / 13.607 == pytest.approx(1.0096, abs=1e-4)
+    assert m_tot / 8.352 == pytest.approx(1.0091, abs=1e-4)
+    # The table's du/dt columns are the continuous du/dt peaks (0.25 deg grid within 1e-4).
+    nd = _dimensionless(lookup.build_row(*CASE_7B.values()), *CASE_7B.values())
+    f_loc, _, m_loc, _ = _peak(wave, "dudt", 45.0, 85.0)
+    assert nd["inertia_shear_kN"] == pytest.approx(f_loc, rel=1e-4)
+    assert nd["inertia_otm_kNm"] == pytest.approx(m_loc, rel=1e-4)
+    return nd["inertia_shear_kN"] / f_tot, nd["inertia_otm_kNm"] / m_tot
+
+
+def test_case_7b_acceleration_effect_peak_to_peak():
+    """du/dt over Du/Dt, continuous peak against continuous peak: +3.8 % force, +4.8 % moment.
+
+    14.258 / 13.737 = 1.0379 and 8.830 / 8.428 = 1.0477. Against Dean's sampled
+    maxima (13.607, 8.352) the ratios are 1.048 and 1.057, about one point higher.
+    """
+    force, moment = _acceleration_effect()
+    assert force == pytest.approx(1.038, abs=5e-4)
+    assert moment == pytest.approx(1.048, abs=5e-4)
+
+
+def test_published_acceleration_effect_is_peak_to_peak():
+    """The changelog and README give the acceleration effect as the peak-to-peak ratio."""
+    force, moment = _acceleration_effect()
+    f, m = f"{(force - 1) * 100:.1f}", f"{(moment - 1) * 100:.1f}"
+    root = CSV_PATH.parents[3]
+    changelog = (root / "changelog.d" / "5003-wave-worked-job.md").read_text(encoding="utf-8")
+    readme = " ".join((CSV_PATH.parent / "README.md").read_text(encoding="utf-8").split())
+    changelog = " ".join(changelog.split())
+    assert f"Du/Dt (Case 7-B peaks +{f} % force, +{m} % moment" in changelog
+    assert f"{f} % (force) and {m} % (moment) above Dean's Du/Dt" in readme
+    assert f"| +{f} % / +{m} % |" in readme
