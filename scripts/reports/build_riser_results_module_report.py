@@ -34,7 +34,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in MODULES] + [
     "docs/domains/risers/results-exchange/basis-v1.md",
     "scripts/reports/build_riser_results_module_report.py",
     "tests/reporting/test_riser_results_module_report.py",
-    "tests/riser_results/test_review_fixes.py",
+    "tests/riser_results/test_exchange.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -262,7 +262,7 @@ nav a {{ margin-right: 1em; }}
 <p>Rainflow, touchdown fibre 0°: reversals 0, 40, 10, 50, 0 MPa. The inner pair 40 to 10 closes one full cycle of range 30 MPa; the residue 0, 50, 0 gives two half cycles of 50 MPa. The API gives {esc(rain)}; the fibre at 180° is the negative signal and gives the same ranges [H, S]. Histogram: 30 MPa × 1 and 50 MPa × 1 per 3600 s.</p>
 <p>Damage, touchdown: a = 2 × 10⁶ × 80³ = 1.024 × 10¹². Per record: (1.2 × 30)³ + (1.2 × 50)³ = 46 656 + 216 000 = 262 656, divided by a = 2.565 × 10⁻⁷. Annual multiplier 8760 × 3600 / 3600 × 0.015 = 131.4. D = 262 656 × 131.4 / 1.024 × 10¹² = 3.370410 × 10⁻⁵ per year; 1 / D = 29 670 years. Hang-off: (1.2 × 15)³ + (1.2 × 25)³ = 5832 + 27 000 = 32 832, D = 32 832 × 131.4 / 1.024 × 10¹² = 4.213013 × 10⁻⁶ per year. Annual cycles at each hot spot: 2 × 131.4 = 262.8 [H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_riser_results_module_report.py</code> asserts the section 5 closed forms against the committed <a href="results.json">results.json</a> and a fresh API replay, checks that a 0.1 % change in damage fails the oracle, that every tampered document in Table 6 is refused, rebuilds the report byte for byte and checks the manifest digests. <code>tests/riser_results/test_review_fixes.py</code> pins F1 and F2. The existing 130 tests under <code>tests/riser_results/</code> cover the exporter and native adapter with synthetic bindings [T]. The comparator class is closed-form hand calculation of the exporter's own arithmetic; no native solver run, measured response or cross-solver comparison exists for this module.</p>
+<p><code>tests/reporting/test_riser_results_module_report.py</code> asserts the section 5 closed forms against the committed <a href="results.json">results.json</a> and a fresh API replay, checks that a 0.1 % change in damage fails the oracle, that every tampered document in Table 6 is refused, rebuilds the report byte for byte and checks the manifest digests. <code>tests/riser_results/test_exchange.py</code> pins F1 and F2; it and <code>tests/riser_results/test_native.py</code> also cover the exporter and native adapter with synthetic bindings [T]. The comparator class is closed-form hand calculation of the exporter's own arithmetic; no native solver run, measured response or cross-solver comparison exists for this module.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Arc [m]</th><th>T<sub>e</sub> max [kN]</th><th>M max [kN.m]</th><th>σ<sub>eq</sub> dynamic [MPa]</th><th>u extreme [-]</th><th>σ<sub>eq</sub> static [MPa]</th><th>u functional [-]</th></tr></thead><tbody>{station_rows}</tbody></table>
 <p class="caption">Table 4. Strength documents by station; allowable 360.0 MPa (extreme) and 300.0 MPa (functional).</p>
