@@ -313,7 +313,11 @@ def test_current_parallel_implementations_are_in_inventory():
         (constructor,) = [
             r for r in rows if r["path"] == name and r["kind"] == "model_candidate"
         ]
-        assert constructor["thread_declaration"] == "DEFAULT_CORES"
+        # #2130: the first module forwards an optional count through keywords.
+        expected = {"orcaflex_optimized_parallel.py": "NOT_EVALUATED"}.get(
+            name, "DEFAULT_CORES"
+        )
+        assert constructor["thread_declaration"] == expected
         assert constructor["scope_operations"] == ["conversion", "simulation"]
         assert any(r["path"] == name and r["kind"] == "pool_candidate" for r in rows)
 

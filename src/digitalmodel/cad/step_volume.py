@@ -41,8 +41,8 @@ def mesh_step_tetra(
     zero-based C3D4 connectivity, shape (m, 4), every element of positive volume.
 
     Accepted input is that of ``tessellate_step`` (``path`` names an existing
-    STEP file; ``linear_deflection_m`` real, finite, > 0;
-    ``angular_deflection_rad`` real, finite, in (0, pi]); both limits are
+    STEP file; ``linear_deflection_m`` real, finite, >= 1e-7;
+    ``angular_deflection_rad`` real, finite, in [1e-12, pi]); both limits are
     checked before any kernel is imported. The gmsh Python API (the ``cfd``
     extra) is imported only here. Nodes come from the surface facets, so the
     tetrahedra fill the faceted solid: their volume sum must equal the
