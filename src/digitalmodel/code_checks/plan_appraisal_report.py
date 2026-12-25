@@ -171,7 +171,9 @@ def appraisal_markdown(result: dict[str, Any], *, title: str | None = None) -> s
     _require(gov, ("case", "check", "utilization"), "governing")
 
     missing = [r for r in rows if not _available(r["utilization"])]
-    if result["code_pass"] is None:
+    # code_pass None beside a decided passes: the basis is not a code check
+    # (F101 screen). Both None: the code pass waits on the missing checks.
+    if result["code_pass"] is None and result["passes"] is not None:
         code_pass = f"not assessed ({result['basis']})"
     else:
         code_pass = _verdict(result["code_pass"], rows, missing)

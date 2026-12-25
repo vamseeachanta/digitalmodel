@@ -11,14 +11,17 @@ The backbone is the PISA four-parameter conic in normalised form (Byrne et al.
 Calibrations, normalisations and depth functions are recorded as numbers only,
 cited through OpenPile 1.0.3 (``openpile/utils/py_curves.py``, ``mt_curves.py``,
 ``Hb_curves.py`` and ``Mb_curves.py``, functions ``cowden_clay`` and
-``dunkirk_sand``; ``openpile/core/misc.py`` ``conic``).
+``dunkirk_sand``, and ``bothkennar_clay`` for the Bothkennar clay
+calibration of the same clay formulation; ``openpile/core/misc.py``
+``conic``).
 The papers themselves were not read in this run. This module is written from
 the equations; no OpenPile code is copied.
 
 Scope: the four PISA components as springs at one station: distributed lateral
 load (p-y), distributed moment (m-theta), base shear (H_b-v) and base moment
-(M_b-theta). The beam solver does not yet carry the moment and base terms, so a
-PISA monopile analysis is not established by these springs alone.
+(M_b-theta). ``py_curves.solve_lateral_pile`` carries all four; the
+calibrations are read through OpenPile, and published field-test benchmarks
+are not compared here.
 
 Units: m, rad, kPa, kN/m, kN*m/m, kN, kN*m.
 """
@@ -26,6 +29,7 @@ Units: m, rad, kPa, kN/m, kN*m/m, kN, kN*m.
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -41,6 +45,20 @@ COWDEN_CLAY: dict[str, float] = {
     "p_u1": 10.7,
     "p_u2": -7.101,
     "p_u_decay": -0.3085,
+}
+
+# Bothkennar clay (soft, normally consolidated), Burd et al. (2020) as cited
+# by OpenPile 1.0.3 bothkennar_clay. Same form as Cowden: k, n linear in z/D;
+# p_u = p_u1 + p_u2 exp(p_u_decay z/D).
+BOTHKENNAR_CLAY: dict[str, float] = {
+    "v_pu": 173.8,
+    "k_p1": 12.05,
+    "k_p2": -1.547,
+    "n_p1": 0.7204,
+    "n_p2": -0.002679,
+    "p_u1": 7.743,
+    "p_u2": -3.945,
+    "p_u_decay": -0.8456,
 }
 
 # General Dunkirk Sand Model, Burd et al. (2020), as in OpenPile 1.0.3
@@ -73,6 +91,20 @@ COWDEN_CLAY_HB: dict[str, float] = {
 COWDEN_CLAY_MB: dict[str, float] = {
     "psi_u": 173.1, "k_m1": 0.2146, "k_m2": -0.002132, "n_m1": 1.079,
     "n_m2": -0.1087, "m_u1": 0.8192, "m_u2": -0.08588,
+}
+# Bothkennar clay moment and base calibrations, as in OpenPile 1.0.3
+# mt_curves, Hb_curves and Mb_curves (bothkennar_clay); same forms as Cowden.
+BOTHKENNAR_CLAY_MT: dict[str, float] = {
+    "k_m1": 1.698, "k_m2": -0.1576, "n_m1": 0.0, "n_m2": 0.0,
+    "m_u1": 0.4862, "m_u2": -0.05674,
+}
+BOTHKENNAR_CLAY_HB: dict[str, float] = {
+    "v_hu1": 291.5, "v_hu2": 0.0, "k_h1": 3.008, "k_h2": -0.2701,
+    "n_h1": 0.3113, "n_h2": 0.04263, "h_u1": 0.5279, "h_u2": 0.06864,
+}
+BOTHKENNAR_CLAY_MB: dict[str, float] = {
+    "psi_u": 187.0, "k_m1": 0.3409, "k_m2": -0.01995, "n_m1": 0.6990,
+    "n_m2": -0.1155, "m_u1": 0.8756, "m_u2": -0.09195,
 }
 # General Dunkirk Sand Model, as in OpenPile 1.0.3 (dunkirk_sand). A pair
 # "<name>_0", "<name>_dr" means "<name>_0 + <name>_dr * Dr", Dr a fraction.
@@ -146,6 +178,23 @@ def _curve(v_u: float, n: float, k: float, p_u: float, displacement_scale: float
                  tuple(y * resistance_scale for y in ys), "kN/m", True)
 
 
+def _clay_py(c: dict[str, float], name: str, depth_m: float, su_kpa: float, g0_kpa: float,
+             diameter_m: float, fractions: Sequence[float]) -> Curve:
+    z = depth_m
+    if isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or z < 0:
+        raise ValueError("depth_m must be a finite number >= 0")
+    su = _positive(su_kpa, "su_kpa")
+    g0 = _positive(g0_kpa, "g0_kpa")
+    d = _positive(diameter_m, "diameter_m")
+    zd = z / d
+    k = c["k_p1"] + c["k_p2"] * zd
+    n = c["n_p1"] + c["n_p2"] * zd
+    p_u = c["p_u1"] + c["p_u2"] * math.exp(c["p_u_decay"] * zd)
+    if p_u <= 0 or k <= p_u / c["v_pu"]:
+        raise ValueError(f"not established: {name} calibration gives k={k:.4g}, p_u={p_u:.4g} at z/D={zd:.4g}")
+    return _curve(c["v_pu"], n, k, p_u, su * d / g0, su * d, fractions)
+
+
 def pisa_cowden_clay_py(*, depth_m: float, su_kpa: float, g0_kpa: float, diameter_m: float,
                         normalized_displacements: Sequence[float] = DEFAULT_NORMALIZED_DISPLACEMENTS,
                         ) -> Curve:
@@ -154,20 +203,20 @@ def pisa_cowden_clay_py(*, depth_m: float, su_kpa: float, g0_kpa: float, diamete
     Normalisation: v_bar = v G0 / (su D), p_bar = p / (su D). Points are taken
     at the given fractions of the ultimate normalised displacement v_pu.
     """
-    z = depth_m
-    if isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or z < 0:
-        raise ValueError("depth_m must be a finite number >= 0")
-    su = _positive(su_kpa, "su_kpa")
-    g0 = _positive(g0_kpa, "g0_kpa")
-    d = _positive(diameter_m, "diameter_m")
-    c = COWDEN_CLAY
-    zd = z / d
-    k = c["k_p1"] + c["k_p2"] * zd
-    n = c["n_p1"] + c["n_p2"] * zd
-    p_u = c["p_u1"] + c["p_u2"] * math.exp(c["p_u_decay"] * zd)
-    if p_u <= 0 or k <= p_u / c["v_pu"]:
-        raise ValueError(f"not established: Cowden calibration gives k={k:.4g}, p_u={p_u:.4g} at z/D={zd:.4g}")
-    return _curve(c["v_pu"], n, k, p_u, su * d / g0, su * d, normalized_displacements)
+    return _clay_py(COWDEN_CLAY, "Cowden", depth_m, su_kpa, g0_kpa, diameter_m,
+                    normalized_displacements)
+
+
+def pisa_bothkennar_clay_py(*, depth_m: float, su_kpa: float, g0_kpa: float, diameter_m: float,
+                            normalized_displacements: Sequence[float] = DEFAULT_NORMALIZED_DISPLACEMENTS,
+                            ) -> Curve:
+    """Bothkennar-calibrated PISA clay p-y spring at one depth (soft clay).
+
+    Same normalisation as :func:`pisa_cowden_clay_py`; the constants are
+    ``BOTHKENNAR_CLAY``.
+    """
+    return _clay_py(BOTHKENNAR_CLAY, "Bothkennar", depth_m, su_kpa, g0_kpa, diameter_m,
+                    normalized_displacements)
 
 
 def pisa_dunkirk_sand_py(*, depth_m: float, sigma_v_kpa: float, relative_density: float,
@@ -211,6 +260,19 @@ class PisaSpring:
     deformation_unit: str
     resistance_unit: str
 
+    def resistance_at(self, deformation: float) -> float:
+        """Interpolate the backbone with odd reflection and a constant tail."""
+        if isinstance(deformation, bool) or not isinstance(deformation, (int, float)) \
+                or not math.isfinite(deformation):
+            raise ValueError("deformation must be a finite number")
+        x, xs, ys = abs(deformation), self.deformations, self.resistances
+        i = bisect_right(xs, x)
+        if i == len(xs):
+            value = ys[-1]
+        else:
+            value = ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1])
+        return math.copysign(value, deformation)
+
 
 _COMPONENTS = {
     "distributed_moment": ("rad", "kN*m/m"),
@@ -250,6 +312,38 @@ def _fraction(dr: float) -> float:
     return float(dr)
 
 
+def _clay_mt(c: dict[str, float], name: str, depth_m: float, su_kpa: float, g0_kpa: float,
+             diameter_m: float, fractions: Sequence[float]) -> PisaSpring:
+    z = _depth(depth_m)
+    su, g0, d = _positive(su_kpa, "su_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
+    zd = z / d
+    k = c["k_m1"] + c["k_m2"] * zd
+    n = c["n_m1"] + c["n_m2"] * zd
+    m_u = c["m_u1"] + c["m_u2"] * zd
+    if k <= 0 or m_u <= 0:
+        raise ValueError(f"not established: {name} m-theta gives k={k:.4g}, m_u={m_u:.4g} at z/D={zd:.4g}")
+    return _spring("distributed_moment", m_u / k, n, k, m_u, su / g0, su * d * d,
+                   fractions, f"z/D={zd:.4g}")
+
+
+def _clay_hb(c: dict[str, float], su_kpa: float, g0_kpa: float, diameter_m: float,
+             embedded_length_m: float, fractions: Sequence[float]) -> PisaSpring:
+    su, g0, d = _positive(su_kpa, "su_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
+    ld = _positive(embedded_length_m, "embedded_length_m") / d
+    return _spring("base_shear", c["v_hu1"] + c["v_hu2"] * ld, c["n_h1"] + c["n_h2"] * ld,
+                   c["k_h1"] + c["k_h2"] * ld, c["h_u1"] + c["h_u2"] * ld,
+                   su * d / g0, su * d * d, fractions, f"L/D={ld:.4g}")
+
+
+def _clay_mb(c: dict[str, float], su_kpa: float, g0_kpa: float, diameter_m: float,
+             embedded_length_m: float, fractions: Sequence[float]) -> PisaSpring:
+    su, g0, d = _positive(su_kpa, "su_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
+    ld = _positive(embedded_length_m, "embedded_length_m") / d
+    return _spring("base_moment", c["psi_u"], c["n_m1"] + c["n_m2"] * ld,
+                   c["k_m1"] + c["k_m2"] * ld, c["m_u1"] + c["m_u2"] * ld,
+                   su / g0, su * d ** 3, fractions, f"L/D={ld:.4g}")
+
+
 def pisa_cowden_clay_mt(*, depth_m: float, su_kpa: float, g0_kpa: float, diameter_m: float,
                         normalized_displacements: Sequence[float] = DEFAULT_NORMALIZED_DISPLACEMENTS,
                         ) -> PisaSpring:
@@ -258,16 +352,8 @@ def pisa_cowden_clay_mt(*, depth_m: float, su_kpa: float, g0_kpa: float, diamete
     Normalisation: psi = theta G0 / su, m_bar = m / (su D**2). The calibrated
     curvature is zero, so the backbone is linear to m_u at psi_u = m_u / k.
     """
-    z = _depth(depth_m)
-    su, g0, d = _positive(su_kpa, "su_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
-    c, zd = COWDEN_CLAY_MT, z / d
-    k = c["k_m1"] + c["k_m2"] * zd
-    n = c["n_m1"] + c["n_m2"] * zd
-    m_u = c["m_u1"] + c["m_u2"] * zd
-    if k <= 0 or m_u <= 0:
-        raise ValueError(f"not established: Cowden m-theta gives k={k:.4g}, m_u={m_u:.4g} at z/D={zd:.4g}")
-    return _spring("distributed_moment", m_u / k, n, k, m_u, su / g0, su * d * d,
-                   normalized_displacements, f"z/D={zd:.4g}")
+    return _clay_mt(COWDEN_CLAY_MT, "Cowden", depth_m, su_kpa, g0_kpa, diameter_m,
+                    normalized_displacements)
 
 
 def pisa_cowden_clay_hb(*, su_kpa: float, g0_kpa: float, diameter_m: float, embedded_length_m: float,
@@ -277,12 +363,8 @@ def pisa_cowden_clay_hb(*, su_kpa: float, g0_kpa: float, diameter_m: float, embe
 
     Normalisation: v_bar = v G0 / (su D), H_bar = H_b / (su D**2).
     """
-    su, g0, d = _positive(su_kpa, "su_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
-    ld = _positive(embedded_length_m, "embedded_length_m") / d
-    c = COWDEN_CLAY_HB
-    return _spring("base_shear", c["v_hu1"] + c["v_hu2"] * ld, c["n_h1"] + c["n_h2"] * ld,
-                   c["k_h1"] + c["k_h2"] * ld, c["h_u1"] + c["h_u2"] * ld,
-                   su * d / g0, su * d * d, normalized_displacements, f"L/D={ld:.4g}")
+    return _clay_hb(COWDEN_CLAY_HB, su_kpa, g0_kpa, diameter_m, embedded_length_m,
+                    normalized_displacements)
 
 
 def pisa_cowden_clay_mb(*, su_kpa: float, g0_kpa: float, diameter_m: float, embedded_length_m: float,
@@ -292,12 +374,32 @@ def pisa_cowden_clay_mb(*, su_kpa: float, g0_kpa: float, diameter_m: float, embe
 
     Normalisation: psi = theta G0 / su, M_bar = M_b / (su D**3).
     """
-    su, g0, d = _positive(su_kpa, "su_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
-    ld = _positive(embedded_length_m, "embedded_length_m") / d
-    c = COWDEN_CLAY_MB
-    return _spring("base_moment", c["psi_u"], c["n_m1"] + c["n_m2"] * ld,
-                   c["k_m1"] + c["k_m2"] * ld, c["m_u1"] + c["m_u2"] * ld,
-                   su / g0, su * d ** 3, normalized_displacements, f"L/D={ld:.4g}")
+    return _clay_mb(COWDEN_CLAY_MB, su_kpa, g0_kpa, diameter_m, embedded_length_m,
+                    normalized_displacements)
+
+
+def pisa_bothkennar_clay_mt(*, depth_m: float, su_kpa: float, g0_kpa: float, diameter_m: float,
+                            normalized_displacements: Sequence[float] = DEFAULT_NORMALIZED_DISPLACEMENTS,
+                            ) -> PisaSpring:
+    """Bothkennar PISA distributed moment spring; normalisation as Cowden."""
+    return _clay_mt(BOTHKENNAR_CLAY_MT, "Bothkennar", depth_m, su_kpa, g0_kpa, diameter_m,
+                    normalized_displacements)
+
+
+def pisa_bothkennar_clay_hb(*, su_kpa: float, g0_kpa: float, diameter_m: float, embedded_length_m: float,
+                            normalized_displacements: Sequence[float] = DEFAULT_NORMALIZED_DISPLACEMENTS,
+                            ) -> PisaSpring:
+    """Bothkennar PISA base shear spring; su and G0 at the pile base."""
+    return _clay_hb(BOTHKENNAR_CLAY_HB, su_kpa, g0_kpa, diameter_m, embedded_length_m,
+                    normalized_displacements)
+
+
+def pisa_bothkennar_clay_mb(*, su_kpa: float, g0_kpa: float, diameter_m: float, embedded_length_m: float,
+                            normalized_displacements: Sequence[float] = DEFAULT_NORMALIZED_DISPLACEMENTS,
+                            ) -> PisaSpring:
+    """Bothkennar PISA base moment spring; su and G0 at the pile base."""
+    return _clay_mb(BOTHKENNAR_CLAY_MB, su_kpa, g0_kpa, diameter_m, embedded_length_m,
+                    normalized_displacements)
 
 
 def pisa_dunkirk_sand_mt(*, depth_m: float, sigma_v_kpa: float, relative_density: float,

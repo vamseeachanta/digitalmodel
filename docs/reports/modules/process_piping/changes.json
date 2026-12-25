@@ -13,5 +13,30 @@
     "change": "Adds line_sizing.py: the ASHRAE water velocity bound, continuity and Darcy-Weisbach head loss with Swamee-Jain friction, smallest-NPS selection, the API RP 14E eq. (2.14) two-phase erosional velocity and the horizontal isothermal gas outlet, checked against hand calculations (H8 to H12). Fix F2: size_line refuses a bare string schedule, which iterated as single characters and reported no candidate without a reason.",
     "date": "2026-12-25",
     "revision": "C"
+  },
+  {
+    "change": "Adds reverse_osmosis.py: recovery, the concentrate salt balance, ideal van 't Hoff osmotic pressures, the mid-stage and exit driving pressures and the flux of one synthetic stage, checked against hand calculations (H13). Fix F3: an integer too large for a float raised OverflowError, not ValueError. Fix F4: finite inputs that overflow returned inf osmotic pressures with driving pressures of exactly 0.0, or an inf flux with feasible=True; both are now refused.",
+    "date": "2026-12-25",
+    "revision": "D"
+  },
+  {
+    "change": "Adds b31_wall_thickness.py: one synthetic pipe compared under B31.1, B31.3, B31.4 and B31.8, checked against hand calculations (H14), with the tie rule for the governing code. Fix F5: an integer too large for a float raised OverflowError in every scalar check of _basis, so in every module of the package; it is now ValueError. Fix F6: a code block of the wrong type, such as a tuple for b31_4, raised AttributeError; it is now refused with ValueError naming the block.",
+    "date": "2026-12-25",
+    "revision": "E"
+  },
+  {
+    "change": "Adds flange_rating.py and bolting.py: a synthetic two-class rating table worked by hand through interpolation, class selection and the shell test with its 25 psi round-up (H15), and one bolted joint through bolt load, torque, the PCC-1 Appendix O gasket stresses and the BPVC VIII-1 Appendix 2 Wm1 and Wm2 screens, with the 8-bolt tightening passes (H16). Fix F7: a rating-table class key of 150.5, True or -150 was truncated or kept, so a typing error relabelled a rating; it is now refused. Fix F8: a temperature or table value of 10**400 raised OverflowError; it is now ValueError. Fix F9: a class row that is not a mapping raised AttributeError; it is now ValueError. The review of bolting.py found no defect.",
+    "date": "2026-12-25",
+    "revision": "F"
+  },
+  {
+    "change": "Adds the Hardy Cross network solver solve_network on the published EPANET Example Network 1 pipe loops (eleven Hazen-Williams pipes, three loops), with the pump, tank and tank pipe replaced by a fixed-head node; flows and heads are compared with an EPANET 2.2 solution of the same network (H17). The review found no defect in solve_network.",
+    "date": "2026-12-25",
+    "revision": "G"
+  },
+  {
+    "change": "F1 completed after the second reading: the guard on the Hazen-Williams equivalent Darcy factor now tests the divisor (L/D) x V^2/(2g) as well as the velocity head, and needs it finite. A pipe shorter than its diameter no longer raises ZeroDivisionError, a subnormal divisor gives NaN instead of a wrong factor, and an overflowing divisor gives NaN instead of 0.0. Flows of NumPy timedelta64 or NaT, and integers too large for a float, now raise ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "H"
   }
 ]

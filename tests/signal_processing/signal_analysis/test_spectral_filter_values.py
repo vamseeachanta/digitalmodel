@@ -27,8 +27,11 @@ from digitalmodel.signal_processing.signal_analysis.filters.frequency import (
 def test_all_amplitude_bins_and_parseval(windowed):
     """N=256, fs=256, A=4, f=16: |X[16]|=512, other positive bins zero.
 
-    With a rectangular window, 2|X|/N=4 and df=1 Hz. This API's
-    FFT power uses 2|X|²/N, hence peak=2048 and sum(power)/N=8.
+    With a rectangular window, 2|X|/N=4 and df=1 Hz. compute_spectrum
+    power is the one-sided PSD 2|X|²/(N fs) (#6000): peak=8 and
+    sum(power) df=8, over 129 bins 0..128 Hz (Nyquist kept once).
+    window_averaged_fft still uses 2|X|²/N, over 129 bins too, hence
+    peak=2048 and sum(power)/N=8.
     Two identical windows must preserve every bin. The 1e-9 absolute
     tolerance is the requested roundoff allowance, with no relative slack.
     """
@@ -40,8 +43,7 @@ def test_all_amplitude_bins_and_parseval(windowed):
         )
     else:
         spectrum = analyzer.compute_spectrum(signal, detrend="none")
-    # compute_spectrum (issue 6002) and window_averaged_fft (issue 6092) keep
-    # the 128 Hz Nyquist bin: 129 rows.
+    # Both keep the 128 Hz Nyquist bin (#6000, issue 6092): 129 rows.
     n_bins = 129
     expected = np.zeros(n_bins)
     expected[16] = 4
@@ -49,11 +51,13 @@ def test_all_amplitude_bins_and_parseval(windowed):
     assert spectrum.frequency.to_numpy() == pytest.approx(
         np.arange(n_bins), rel=0, abs=1e-9
     )
-    assert spectrum.power.sum() / 256 == pytest.approx(8, rel=0, abs=1e-9)
+    peak_power = 2048 if windowed else 8
+    power_scale = 256 if windowed else 1
+    assert spectrum.power.sum() / power_scale == pytest.approx(8, rel=0, abs=1e-9)
     assert np.mean(signal**2) == pytest.approx(8, rel=0, abs=1e-9)
     peaks = analyzer.find_peaks(n_peaks=1)
     assert peaks.frequency.tolist() == [16]
-    assert peaks.power.iloc[0] == pytest.approx(2048, rel=0, abs=1e-9)
+    assert peaks.power.iloc[0] == pytest.approx(peak_power, rel=0, abs=1e-9)
 
 
 @pytest.mark.parametrize("method", ["periodogram", "welch"])

@@ -5,10 +5,9 @@
 A synthetic single tone checks Fourier amplitude, frequency resolution and
 spectral energy against hand calculations. Additional tests check digital
 filter gain, command output contracts, compatibility adapters and error
-recovery. The one-sided FFT spectrum holds `floor(N/2) + 1` rows; for an
-even length the last row is the Nyquist bin, labelled exactly `fs/2` and
-scaled by `1/N`, as DC is. Inverse FFT reconstruction retains the input
-length in spectrum attributes. Strict expected
+recovery. Inverse FFT reconstruction retains the input length in spectrum
+attributes; the even-length Nyquist coefficient is the last spectrum row, at
+exactly fs/2 (#6000). Strict expected
 failures retain the correct averaging and command-output expectations where
 the current code does not satisfy them. These checks establish numerical
 behaviour for the chosen inputs; they do not qualify field measurements or
@@ -20,20 +19,16 @@ fatigue designs.
 |---|---|---|
 | 0 | 2026-10-22 | Added synthetic hand calculations and executable checks to expose numerical and interface gaps. |
 | 1 | 2026-10-26 | Documented the inverse FFT plan and attribute-retention limit alongside its analytic checks. |
-| 2 | 2026-12-23 | Issue 6002: the Nyquist bin became a visible row, scaled by `1/N` and not doubled (DC was already `1/N` on main, #6115); filtering now sets `psd` to 0 in rejected rows; `find_peaks` can report bin `N/2 - 1`; a NaN, infinite or negative FFT sample rate raises `ValueError` and a boolean, complex, text, date or timedelta rate `TypeError`; FFT PSD is power divided by the sample rate; older frames with the coefficient in attributes have the row restored before filtering or inversion, and, when the frame has an `fft_complex` column, the magnitude and power of its row at frequency 0 (found by label, so row order does not matter) recomputed from `abs(X[0])` scaled by `1/N`; an older odd-length FFT PSD frame keeps `psd` as stored. |
+| 2 | 2026-12-23 | The even-length Nyquist coefficient moved from attributes to the last row at exactly fs/2, with amplitude \|X\|/N (#6000). Spectra with the older attribute still filter and invert. |
 
 ## Plan-lite: inverse FFT reconstruction
 
-**Objective (historical, revision 1):** Recover the original odd or even
-sample count and coefficients without changing displayed spectral bins or
-normalization. Revision 2 changed both: the Nyquist bin is displayed and
-scaled by `1/N`, as DC already was.
+**Objective:** Recover the original odd or even sample count and coefficients
+without changing displayed spectral bins or normalization.
 
-**Bounded steps:** The transform will retain the original sample count in
-DataFrame attributes. Revision 1 also kept the even-length Nyquist
-coefficient in attributes; since revision 2 it is the last spectrum row, and
-filtering and inversion first restore that row in an older frame with
-`N/2` rows and the coefficient attributes. The inverse
+**Bounded steps (revision 1; superseded for Nyquist by revision 2):** The transform will retain the original sample count and
+omitted even-length Nyquist coefficient in DataFrame attributes. Filtering
+will apply the same frequency cutoff mask to that coefficient. The inverse
 transform will use the retained sample count and preserve the existing
 convention for spectra without attributes.
 

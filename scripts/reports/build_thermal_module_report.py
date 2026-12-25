@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the thermal module report: data-centre air side, ISO 8861, subsea vessel, resistance networks and liquid cooling (#7116)."""
+"""Build the thermal module report: data-centre air side, ISO 8861, subsea vessel, resistance networks, liquid cooling and cold plates (#7116)."""
 
 import argparse
 import ast
@@ -14,7 +14,7 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/thermal"
 OUT = "docs/reports/modules/thermal"
-MODULES = ("datacenter", "iso8861", "natick", "lumped_network", "liquid_cooling")
+MODULES = ("datacenter", "iso8861", "natick", "lumped_network", "liquid_cooling", "cold_plate")
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -56,6 +56,19 @@ CHANGES = [{
         "zero coolant flow; a 1e-100 m branch raised ZeroDivisionError). These "
         "are now refused with ValueError."
     ),
+}, {
+    "revision": "E", "date": "2026-12-25",
+    "change": (
+        "Adds the cold_plate network: inventory, the module's default 700 W "
+        "bare-die cold plate worked by hand through the Shah and London channel "
+        "fits, the Hausen entrance term, the fin efficiency and the Lee et al. "
+        "spreading resistance, and a coolant flow sweep. cold_plate accepted "
+        "impossible inputs: a source larger than the plate gave a complex "
+        "spreading resistance (-0.0185j K/W), a negative aspect ratio gave "
+        "fRe = 1164.667, a negative power gave a junction of -30.022 C, and zero "
+        "channels or a zero film coefficient raised ZeroDivisionError. These "
+        "are now refused with ValueError."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + [
     "scripts/reports/build_thermal_module_report.py",
@@ -65,6 +78,7 @@ SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + 
     "tests/thermal/test_natick_nonfinite_6299.py",
     "tests/thermal/test_lumped_network_inputs_7116.py",
     "tests/thermal/test_liquid_cooling_inputs_7116.py",
+    "tests/thermal/test_cold_plate_inputs_7116.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -118,6 +132,12 @@ INVENTORY = {
     "liquid_cooling.branch_resistance": ("Length, diameter [m]; Darcy f; sum of K.", "r = (f L / D + K) 8 / (g pi^2 D^4) [s2/m5]; ValueError if not finite."),
     "liquid_cooling.parallel_branch_split": ("Total flow [m3/s]; branch resistances [s2/m5].", "BranchSplit, Q_i proportional to r_i^-1/2."),
     "liquid_cooling.pump_power": ("Flow [m3/s]; head [m]; density [kg/m3]; efficiency.", "PumpPower, rho g Q H and rho g Q H / eta."),
+    "cold_plate.MM": ("-", "1e-3 m per mm."),
+    "cold_plate.fre_rect": ("Channel aspect ratio w/h (folded to <= 1).", "Fanning fRe, Shah and London fit; ValueError for a non-positive, non-finite or non-number ratio."),
+    "cold_plate.k_inf_rect": ("Channel aspect ratio w/h.", "Incremental pressure drop number K(inf), Shah and London fit."),
+    "cold_plate.nu_h1_rect": ("Channel aspect ratio w/h.", "Fully developed Nu, H1 boundary condition, four walls heated, Shah and London fit."),
+    "cold_plate.spreading_resistance": ("Source radius a, plate radius b, thickness t [m]; k [W/(m K)]; h [W/(m2 K)].", "(R_spread_avg, R_spread_max) [K/W], Lee et al. (1995); ValueError for a > b or a non-positive input."),
+    "cold_plate.ColdPlate": ("Power [W]; flow [L/min]; inlet [C]; die, TIM, base, fin and channel dimensions [m]; channels; plate length [m]; k of Si, TIM, Cu [W/(m K)]; water rho, cp, mu, k.", "Flow (Dh, v, Re, Pr, fRe, Gz, dp), heat (Nu, h, fin efficiency, footprint h), resistances [K/W] and case, junction and outlet temperatures [C]."),
     "natick.NatickNetwork": ("IT load [W]; sea [C]; server rise [K]; HX effectiveness; seawater rise [K]; internal h [W/(m2 K)]; current [m/s]; Vessel.", "Cold and hot aisle [C], heat split between rack HX and hull [W], discharge rise [K], hull flux [W/m2]."),
 }
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a design.
@@ -139,6 +159,7 @@ INPUTS = {
                "branch_k": [2.0, 4.0, 8.0], "pump_efficiency": 0.5,
                "sweep_facility_in_c": [20.0, 22.0, 24.0, 26.0, 28.0],
                "sweep_k3": [4.0, 8.0, 16.0, 32.0]},
+    "cold_plate": {"sweep_flow_lpm": [0.5, 1.0, 1.5, 2.0, 3.0], "f13_flow_lpm": 10.0},
 }
 
 
@@ -184,6 +205,33 @@ def calculate():
         "natick": natick_calculation(nt, i["natick"]),
         "network": network_calculation(i["network"]),
         "liquid": liquid_calculation(i["liquid"]),
+        "cold_plate": cold_plate_calculation(i["cold_plate"]),
+    }
+
+
+def cold_plate_calculation(i):
+    """Module default cold plate, a flow sweep and the F12 and F13 records."""
+    from digitalmodel.thermal import cold_plate as cp
+
+    def refusal(fn):
+        try:
+            return f"accepted: {fn()!r}"
+        except ValueError as exc:
+            return f"ValueError: {exc}"
+
+    sweep = []
+    for q in i["sweep_flow_lpm"]:
+        n = cp.ColdPlate(flow_lpm=q).network()
+        sweep.append({"flow_lpm": q, "re": n["flow"]["re"], "h_w_m2k": n["heat"]["h_w_m2k"],
+                      "r_ja_k_w": n["summary"]["r_ja_k_w"], "t_junction_max_c": n["summary"]["t_junction_max_c"],
+                      "t_out_c": n["summary"]["t_out_c"], "dp_pa": n["summary"]["dp_pa"]})
+    high = cp.ColdPlate(flow_lpm=i["f13_flow_lpm"]).network()["flow"]
+    return {
+        "worked": cp.ColdPlate().network(),
+        "flow_sweep": sweep,
+        "f12_source_larger_than_plate": refusal(lambda: cp.spreading_resistance(0.03, 0.02, 0.002, 390.0, 1e4)),
+        "f12_negative_power": refusal(lambda: cp.ColdPlate(power_w=-700.0).network()),
+        "f13_high_flow_re": high["re"],
     }
 
 
@@ -337,6 +385,13 @@ def render(data):
     n = nat["worked"]
     net, ni = data["network"], i["network"]
     lq, li = data["liquid"], i["liquid"]
+    cpd = data["cold_plate"]
+    cw = cpd["worked"]
+    cf, ch, cr, cs = cw["flow"], cw["heat"], cw["resistance_k_w"], cw["summary"]
+    cp_rows = "".join(
+        f"<tr><td>{q['flow_lpm']:.1f}</td><td>{q['re']:.1f}</td><td>{q['h_w_m2k']:,.0f}</td>"
+        f"<td>{q['r_ja_k_w']:.5f}</td><td>{q['t_junction_max_c']:.3f}</td><td>{q['t_out_c']:.3f}</td>"
+        f"<td>{q['dp_pa']:,.1f}</td></tr>" for q in cpd["flow_sweep"])
     cdu_rows = "".join(
         f"<tr><td>{q['cold_in_c']:.0f}</td><td>{q['approach_k']:.1f}</td><td>{q['lmtd_k']:.3f}</td>"
         f"<td>{q['ua_w_k']:,.0f}</td></tr>" for q in lq["cdu_sweep"])
@@ -375,11 +430,11 @@ def render(data):
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Thermal module report: data-centre air side, engine-room ventilation, subsea vessel, resistance networks and liquid cooling</title><style>{brand}\n{layout}
+<title>Thermal module report: data-centre air side, engine-room ventilation, subsea vessel, resistance networks, liquid cooling and cold plates</title><style>{brand}\n{layout}
 pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
-<header><h1>Thermal module report: data-centre air side, engine-room ventilation, subsea vessel, resistance networks and liquid cooling</h1>
+<header><h1>Thermal module report: data-centre air side, engine-room ventilation, subsea vessel, resistance networks, liquid cooling and cold plates</h1>
 <p>Rack air flow, Rack Cooling Index, Return Temperature Index, ISO 8861 engine-room ventilation air, the steady heat balance of a subsea data-centre vessel steady resistance networks with duct and plate convection, and liquid-cooling loops; draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
@@ -389,10 +444,11 @@ nav a {{ margin-right: 1em; }}
 <p>Revision B adds <code>natick</code>. With the module's published vessel facts and its stated assumptions (240 kW, 10 C sea, 12 K server rise, rack heat exchanger effectiveness 0.80, internal h 3 W/(m&sup2; K), 0.5 m/s current), the cold aisle is {n['t_cold_aisle_c']:.3f} C and the hull carries {n['hull_share'] * 100:.3f} % of the heat; the rack heat exchangers carry the rest [H, S]. The values agree with hand arithmetic and an independent quadrature of the end-cap area to a relative tolerance of 1e-9 [T]. This is not a validation against the 12 C cold aisle reported at deployment: six of the inputs are assumptions, not published data. The code review found that <code>natick</code> accepted impossible inputs; an effectiveness of 1.5 gave a cold aisle of 5.98 C, below the 10 C sea. These inputs are now refused (F6).</p>
 <p>Revision C adds <code>lumped_network</code>. For the synthetic air duct and fin array of the module README (Re 20,000, Pr 0.70, 10 fins of k 200 W/(m K), 100 W), Dittus-Boelter gives h = {net['h_w_m2k']:.2f} W/(m&sup2; K), the fin array {net['sink_r_k_w']:.5f} K/W and a base {net['base_c'] - ni['ambient_c']:.3f} K above the 25 C bulk air [H, S]. The values agree with hand arithmetic to a relative tolerance of 1e-12 [T]. Gnielinski gives a Nusselt number {(1 - net['correlation_sweep'][1]['nu_gnielinski'] / net['correlation_sweep'][1]['nu_dittus_boelter']) * 100:.1f} % lower at the same Re, so the choice of correlation raises the base temperature by {net['correlation_sweep'][1]['base_c_gnielinski'] - net['correlation_sweep'][1]['base_c_dittus_boelter']:.3f} K (Table 9). The code review found that <code>lumped_network</code> read a boolean as a number and could return an infinite result from finite inputs; both are now refused (F9).</p>
 <p>Revision D adds <code>liquid_cooling</code>. A synthetic 40 kW rack loop with a 10 K rise (30 to 40 C, c<sub>p</sub> 4180 J/(kg K), 1000 kg/m&sup3;) needs {lq['coolant']['mass_flow_kg_s']:.4f} kg/s ({lq['coolant']['volume_flow_lpm']:.2f} L/min). A counterflow CDU with facility water from 24 to 32 C has an LMTD of {lq['cdu']['lmtd_k']:.3f} K and needs UA = {lq['cdu']['ua_w_k']:,.1f} W/K at a {lq['cdu']['approach_k']:.1f} K approach; the same temperatures in parallel flow are refused. Three branches with loss coefficients 2, 4 and 8 share {lq['split']['head_loss_m']:.4f} m of head, and the largest branch carries {lq['split']['imbalance_ratio']:.4f} times the flow of the smallest [H]. The values agree with hand arithmetic to a relative tolerance of 1e-12 [T]. The code review found that <code>liquid_cooling</code> returned non-finite results from finite inputs; these are now refused (F10).</p>
+<p>Revision E adds <code>cold_plate</code>. For the module's default bare die (700 W, 26 &times; 31 mm, 40 copper channels of 0.6 &times; 3.0 mm under a 50 mm plate, water at 1.5 L/min and 30 C) the channel flow is laminar at Re {cf['re']:.1f}, the mean channel h is {ch['h_w_m2k']:,.1f} W/(m&sup2; K), and the junction is {cs['t_junction_avg_c']:.3f} C on average and {cs['t_junction_max_c']:.3f} C at the die centre, with a {cs['dp_pa']:.1f} Pa pressure drop [H, S]. The TIM (0.10 mm at 5 W/(m K)) is the largest single resistance, {cr['tim'] / cr['junction_to_inlet'] * 100:.1f} % of R<sub>ja</sub>. The values agree with hand arithmetic from the published forms to a relative tolerance of 1e-12 [T]. The code review found that <code>cold_plate</code> accepted impossible inputs; a source larger than the plate gave a complex spreading resistance. These are now refused (F12).</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds hand calculations behind the heat-transfer CFD cases: data-centre air side (<code>datacenter</code>), ISO 8861 engine-room ventilation (<code>iso8861</code>), a cold-plate resistance network, liquid cooling, a lumped resistance network and a subsea data-centre vessel [S]. This report covers the public names of <code>datacenter</code>, <code>iso8861</code>, <code>natick</code>, <code>lumped_network</code> and <code>liquid_cooling</code>, worked examples for each and sweeps of liquid-cooling share, internal convection, current, duct Reynolds number, facility water temperature and branch loss coefficient. <code>cold_plate</code> is not covered by this revision and is listed as follow-up work on issue #7116.</p>
+<p>The package <code>{PACKAGE}</code> holds hand calculations behind the heat-transfer CFD cases: data-centre air side (<code>datacenter</code>), ISO 8861 engine-room ventilation (<code>iso8861</code>), a cold-plate resistance network, liquid cooling, a lumped resistance network and a subsea data-centre vessel [S]. This report covers the public names of all six modules, <code>datacenter</code>, <code>iso8861</code>, <code>natick</code>, <code>lumped_network</code>, <code>liquid_cooling</code> and <code>cold_plate</code>, worked examples for each and sweeps of liquid-cooling share, internal convection, current, duct Reynolds number, facility water temperature, branch loss coefficient and cold-plate coolant flow.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The code values are module constants with the source the module docstring names [S]. Their editions and clause numbers have not been checked against publisher copies and are stated as the module gives them.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -422,6 +478,13 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Facility water: inlet; rise</td><td>{li['facility_in_c']:.0f}; {li['facility_rise_k']:.0f}</td><td>C; K</td><td>[H]</td></tr>
 <tr><td>Branch length; diameter; Darcy f; K of the three branches; pump efficiency</td><td>{li['branch_length_m']:.1f}; {li['branch_diameter_m'] * 1e3:.0f}; {li['friction_factor']:.2f}; {', '.join(f'{k:.0f}' for k in li['branch_k'])}; {li['pump_efficiency']:.1f}</td><td>m; mm; -; -; -</td><td>[H]</td></tr>
 <tr><td>Standard gravity</td><td>9.80665</td><td>m/s&sup2;</td><td>[S] module constant</td></tr>
+<tr><td>Cold plate: power; flow; inlet</td><td>{cw['inputs']['power_w']:.0f}; {cw['inputs']['flow_lpm']:.1f}; {cw['inputs']['t_in_c']:.0f}</td><td>W; L/min; C</td><td>[S] <code>ColdPlate</code> defaults, not a product</td></tr>
+<tr><td>Die length; width; thickness; TIM; base</td><td>{'; '.join(f'{x:.3f}' for x in cw['inputs']['die_mm'])}; {cw['inputs']['tim_mm']:.3f}; {cw['inputs']['base_mm']:.3f}</td><td>mm</td><td>[S] <code>ColdPlate</code> defaults</td></tr>
+<tr><td>Fin height; channel width; fin thickness; channels; plate length; plate width</td><td>{cw['inputs']['fin_h_mm']:.3f}; {cw['inputs']['channel_w_mm']:.3f}; {cw['inputs']['fin_t_mm']:.3f}; {cw['inputs']['n_channels']}; {cw['inputs']['plate_mm'][0]:.0f}; {cw['inputs']['plate_mm'][1]:.0f}</td><td>mm; mm; mm; -; mm; mm</td><td>[S] <code>ColdPlate</code> defaults; plate width = channels &times; pitch</td></tr>
+<tr><td>k of silicon; TIM; copper</td><td>{cw['inputs']['k_si']:.0f}; {cw['inputs']['k_tim']:.0f}; {cw['inputs']['k_cu']:.0f}</td><td>W/(m K)</td><td>[S] <code>ColdPlate</code> defaults</td></tr>
+<tr><td>Water rho; cp; mu; k</td><td>{cw['inputs']['water']['rho']:.0f}; {cw['inputs']['water']['cp']:.0f}; {cw['inputs']['water']['mu']:.1e}; {cw['inputs']['water']['k']:.2f}</td><td>kg/m&sup3;; J/(kg K); Pa s; W/(m K)</td><td>[S] <code>ColdPlate</code> defaults; the module does not state their temperature</td></tr>
+<tr><td>Rectangular-duct fRe, K(&infin;) and Nu<sub>H1</sub> fits</td><td>-</td><td>-</td><td>[S] Shah and London, <i>Laminar Flow Forced Convection in Ducts</i> (1978), as the module docstring states; not checked against the publisher here</td></tr>
+<tr><td>Thermal entrance; spreading resistance</td><td>-</td><td>-</td><td>[S] Hausen mean-Nusselt form; Lee, Song, Au and Moran, ASME/JSME Thermal Engineering Conference (1995), as the module docstring states; not checked against the publisher here</td></tr>
 <tr><td>LMTD and UA = Q/LMTD</td><td>-</td><td>-</td><td>[S] <i>Fundamentals of Heat and Mass Transfer</i>, 7th ed., ch. 11, as the module docstring states; not checked against the publisher here</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
@@ -430,8 +493,9 @@ nav a {{ margin-right: 1em; }}
 <p>Subsea vessel: hull area = cylinder 2&pi;R(L - 2a) + two half oblate spheroids, each &pi;b&sup2;(1 + (1 - e&sup2;)/e &middot; atanh e) with e = &radic;(1 - a&sup2;/b&sup2;). External h<sub>mean</sub> = 1.2 h(L), with Nu<sub>x</sub> = 0.0308 Re<sub>x</sub><sup>0.8</sup> Pr<sup>1/3</sup>. UA = 1 / [1/(h<sub>i</sub>A) + t/(kA) + 1/(h<sub>o</sub>A)]. Gas capacity C<sub>g</sub> = Q / &Delta;T<sub>server</sub>; seawater capacity C<sub>sw</sub> = Q / &Delta;T<sub>sw,design</sub>. The balance Q = &epsilon; C<sub>min</sub> (T<sub>hot</sub> - T<sub>sw</sub>) + UA ((T<sub>ca</sub> + T<sub>hot</sub>)/2 - T<sub>sw</sub>) with T<sub>hot</sub> = T<sub>ca</sub> + Q/C<sub>g</sub> is linear in T<sub>ca</sub> and is solved directly [S].</p>
 <p>Resistance network: R<sub>series</sub> = &Sigma;R<sub>i</sub>; R<sub>parallel</sub> = 1/&Sigma;(1/R<sub>i</sub>); plane wall L/(kA); cylinder ln(r<sub>o</sub>/r<sub>i</sub>)/(2&pi;kL). Fin &eta; = tanh(mH)/(mH) with m = &radic;(hP/(kA<sub>c</sub>)), P = 2(w + t), A<sub>c</sub> = wt; array R = 1/[h(A<sub>b</sub> + N&eta;PH)]; node T = T<sub>&infin;</sub> + QR. Dittus-Boelter Nu = 0.023 Re<sup>0.8</sup> Pr<sup>n</sup>, n = 0.4 heating; Gnielinski Nu = (f/8)(Re - 1000)Pr / [1 + 12.7 &radic;(f/8)(Pr<sup>2/3</sup> - 1)], f = (0.790 ln Re - 1.64)<sup>-2</sup>; h = Nu k/D<sub>h</sub> [S].</p>
 <p>Liquid cooling: m = Q / (c<sub>p</sub> &Delta;T); LMTD = (&Delta;T<sub>1</sub> - &Delta;T<sub>2</sub>) / ln(&Delta;T<sub>1</sub>/&Delta;T<sub>2</sub>), with the end differences of counterflow or parallel flow, and UA = Q / LMTD; approach = T<sub>hot,out</sub> - T<sub>cold,in</sub>. Branch r = (fL/D + &Sigma;K) 8 / (g&pi;&sup2;D<sup>4</sup>), so h = rQ&sup2;; parallel branches share h, Q<sub>i</sub> = Q r<sub>i</sub><sup>-1/2</sup> / &Sigma;r<sub>j</sub><sup>-1/2</sup> and h = (Q / &Sigma;r<sub>j</sub><sup>-1/2</sup>)&sup2;. Pump hydraulic power &rho;gQH, shaft power &rho;gQH/&eta; [S].</p>
+<p>Cold plate: &alpha; = w/h folded to &le; 1; fRe = 24(1 - 1.3553&alpha; + 1.9467&alpha;&sup2; - 1.7012&alpha;&sup3; + 0.9564&alpha;<sup>4</sup> - 0.2537&alpha;<sup>5</sup>); K(&infin;) = 0.6796 + 1.2197&alpha; + 3.3089&alpha;&sup2; - 9.5921&alpha;&sup3; + 8.9089&alpha;<sup>4</sup> - 2.9959&alpha;<sup>5</sup>; Nu<sub>H1</sub> = 8.235(1 - 2.0421&alpha; + 3.0853&alpha;&sup2; - 2.4765&alpha;&sup3; + 1.0578&alpha;<sup>4</sup> - 0.1861&alpha;<sup>5</sup>). &Delta;p = (4 fRe/Re &middot; L/D<sub>h</sub> + K(&infin;)) &rho;v&sup2;/2. Gz = D<sub>h</sub> Re Pr / L; Nu<sub>m</sub> = Nu<sub>H1</sub> + 0.0668 Gz / (1 + 0.04 Gz<sup>2/3</sup>). Fin &eta; = tanh(mH)/(mH), m = &radic;(2h/(k t<sub>fin</sub>)); footprint h<sub>eff</sub> = h (2H&eta; + w) / pitch. Spreading (Lee et al.): &epsilon; = a/b, &tau; = t/b, Bi = h<sub>eff</sub> b / k, &lambda; = &pi; + 1/(&radic;&pi; &epsilon;), &Phi; = (tanh &lambda;&tau; + &lambda;/Bi) / (1 + (&lambda;/Bi) tanh &lambda;&tau;), &psi;<sub>avg</sub> = &frac12;(1 - &epsilon;)<sup>3/2</sup>&Phi;, &psi;<sub>max</sub> = (1 - &epsilon;)&Phi;/&radic;&pi;, R = &psi;/(&radic;&pi; k a). R<sub>ja</sub> = R<sub>die</sub> + R<sub>TIM</sub> + R<sub>base,1D</sub> + R<sub>spread</sub> + 1/(h<sub>eff</sub>A<sub>plate</sub>) + 1/(2 m c<sub>p</sub>) [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
-<p class="caption">Table 3. Module-level public names of <code>datacenter</code>, <code>iso8861</code>, <code>natick</code>, <code>lumped_network</code> and <code>liquid_cooling</code>.</p>
+<p class="caption">Table 3. Module-level public names of <code>datacenter</code>, <code>iso8861</code>, <code>natick</code>, <code>lumped_network</code>, <code>liquid_cooling</code> and <code>cold_plate</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Pod: m = 40,000 / (1006 &times; 15) = 40,000 / 15,090 = {r['rack_kg_s']:.4f} kg/s per rack, {r['rack_m3_s']:.4f} m&sup3;/s at 1.19 kg/m&sup3;. Supply 10 &times; 2.6508 &times; 1.1 = {r['supply_kg_s']:.4f} kg/s; return 20 + 15 / 1.1 = {r['return_c_hand']:.3f} C; RTI (15 / 1.1) / 15 = 1 / 1.1 = {r['rti_hand_pct']:.3f} % [H].</p>
 <p>RCI: inlets above 27 C exceed by 1 and 3 K, sum 4 K; RCI<sub>HI</sub> = (1 - 4 / (6 &times; 5)) &times; 100 = {w['rci_hi_pct']:.3f} %. The 16 C inlet is 2 K below 18 C; RCI<sub>LO</sub> = (1 - 2 / (6 &times; 3)) &times; 100 = {w['rci_lo_pct']:.3f} % [H].</p>
@@ -444,8 +508,9 @@ nav a {{ margin-right: 1em; }}
 <p>Duct and fin array: D<sub>h</sub> = 4 &times; (0.005 &times; 0.025) / (2 &times; 0.030) = {net['hydraulic_diameter_m'] * 1e3:.4f} mm, L/D<sub>h</sub> = 24. Nu = 0.023 &times; 20,000<sup>0.8</sup> &times; 0.70<sup>0.4</sup> = {net['nusselt']:.2f}; h = Nu &times; 0.026 / D<sub>h</sub> = {net['h_w_m2k']:.2f} W/(m&sup2; K). Fin: P = 0.402 m, A<sub>c</sub> = 2.0e-4 m&sup2;, transverse Biot 171.69 &times; 2.0e-4 / (200 &times; 0.402) = 4.3e-4, mH = 1.0385, &eta; = {net['fin_efficiency']:.4f}. Effective area 0.011 + 10 &times; {net['fin_efficiency']:.4f} &times; 0.01005 = 0.08622 m&sup2;; R = 1 / ({net['h_w_m2k']:.2f} &times; 0.08622) = {net['sink_r_k_w']:.5f} K/W. Base 25 + 100 &times; R = {net['base_c']:.3f} C; with the 0.20 K/W junction-to-base resistance in series, junction {net['junction_c']:.3f} C [H]. The base is referred to bulk air; a comparison against inlet temperature also includes downstream warming of the air.</p>
 <p>Liquid loop: m = 40,000 / (4180 &times; 10) = {lq['coolant']['mass_flow_kg_s']:.6f} kg/s, {lq['coolant']['volume_flow_m3_s'] * 1e3:.6f} L/s = {lq['coolant']['volume_flow_lpm']:.3f} L/min. CDU counterflow, hot 40 to 30 C, cold 24 to 32 C: end differences 40 - 32 = 8 K and 30 - 24 = 6 K; LMTD = 2 / ln(8/6) = 2 / 0.287682 = {lq['cdu']['lmtd_k']:.4f} K; UA = 40,000 / {lq['cdu']['lmtd_k']:.4f} = {lq['cdu']['ua_w_k']:.2f} W/K; approach 30 - 24 = {lq['cdu']['approach_k']:.1f} K. In parallel flow the outlet end difference is 30 - 32 = -2 K, which is refused [H].</p>
 <p>Manifold: fL/D = 0.03 &times; 2 / 0.02 = 3; g&pi;&sup2;D<sup>4</sup> = 9.80665 &times; 9.869604 &times; 1.6e-7 = 1.548572e-5; r = (3 + K) &times; 8 / 1.548572e-5 = {', '.join(f'{x:,.0f}' for x in lq['resistances_s2_m5'])} s&sup2;/m<sup>5</sup> for K = 2, 4, 8. &Sigma;r<sup>-1/2</sup> = {sum(x ** -0.5 for x in lq['resistances_s2_m5']):.6e}; h = ({lq['coolant']['volume_flow_m3_s']:.6e} / {sum(x ** -0.5 for x in lq['resistances_s2_m5']):.6e})&sup2; = {lq['split']['head_loss_m']:.4f} m; flows {', '.join(f'{x * 6e4:.3f}' for x in lq['split']['branch_flows_m3_s'])} L/min; max/min = &radic;(11/5) = {lq['split']['imbalance_ratio']:.4f}. Pump at that head: 1000 &times; 9.80665 &times; {lq['coolant']['volume_flow_m3_s']:.6e} &times; {lq['split']['head_loss_m']:.4f} = {lq['pump']['hydraulic_power_w']:.3f} W hydraulic, {lq['pump']['shaft_power_w']:.3f} W shaft at &eta; 0.5. The head covers the branches only; headers, the cold plates and the CDU are not modelled [H].</p>
+<p>Cold plate: &alpha; = 0.6/3.0 = 0.2; D<sub>h</sub> = 4 &times; 1.8 / 7.2 = {cf['dh_mm']:.3f} mm; v = 2.5e-5 / (40 &times; 1.8e-6) = {cf['v_m_s']:.6f} m/s; Re = 995 &times; v &times; 0.001 / 7.5e-4 = {cf['re']:.3f}; Pr = {cf['pr']:.4f}. fRe = {cf['fRe']:.4f}; &Delta;p = {cf['dp_fully_developed_pa']:.2f} Pa fully developed plus the K(&infin;) entry term, {cf['dp_with_entry_pa']:.2f} Pa. Nu<sub>H1</sub> = {ch['nu_fd_h1']:.4f}; Gz = {cf['graetz']:.3f}; Nu<sub>m</sub> = {ch['nu_mean_hausen']:.4f}; h = {ch['h_w_m2k']:,.2f} W/(m&sup2; K). Fin &eta; = {ch['fin_eff']:.4f}; h<sub>eff</sub> = h (6.0 &eta; + 0.6) / 1.0 = {ch['h_eff_footprint_w_m2k']:,.1f} W/(m&sup2; K) over the plate. Resistances [K/W]: die {cr['die']:.6f}, TIM {cr['tim']:.6f}, base 1-D {cr['base_1d']:.6f}, spreading {cr['spreading_avg']:.6f} (centre {cr['spreading_max']:.6f}), convection {cr['convection']:.6f}, half caloric {cr['caloric_half']:.6f}; R<sub>ja</sub> = {cr['junction_to_inlet']:.6f}. Junction 30 + 700 &times; R<sub>ja</sub> = {cs['t_junction_avg_c']:.3f} C; at the die centre {cs['t_junction_max_c']:.3f} C; outlet {cs['t_out_c']:.3f} C [H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/thermal/test_thermal_hand_calcs.py</code> asserts the rack flow, RCI, RTI, classes and the ISO 8861 flows by hand, and the F1 refusal. <code>tests/thermal/test_lumped_network_inputs_7116.py</code> asserts the F9 refusals and <code>tests/thermal/test_liquid_cooling_inputs_7116.py</code> the F10 refusals. <code>tests/reporting/test_thermal_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs and module constants; no measured room data or second implementation is compared.</p>
+<p><code>tests/thermal/test_thermal_hand_calcs.py</code> asserts the rack flow, RCI, RTI, classes and the ISO 8861 flows by hand, and the F1 refusal. <code>tests/thermal/test_lumped_network_inputs_7116.py</code> asserts the F9 refusals and <code>tests/thermal/test_liquid_cooling_inputs_7116.py</code> the F10 refusals and <code>tests/thermal/test_cold_plate_inputs_7116.py</code> the F12 refusals. <code>tests/reporting/test_thermal_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs and module constants; no measured room data or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Liquid share [-]</th><th>Air heat [kW]</th><th>Air flow [kg/s]</th><th>Air flow [m&sup3;/s]</th><th>Return [C]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Air side of one 100 kW rack against the share of heat taken by direct liquid cooling (15 K rise, 20 C supply, supply ratio 1.1).</p>
@@ -459,6 +524,9 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 10. CDU counterflow exchanger for the 40 kW loop (hot 40 to 30 C) against facility water inlet temperature, with an 8 K facility rise.</p>
 <table><thead><tr><th>K of branch 3 [-]</th><th>Shared head [m]</th><th>Max/min flow [-]</th><th>Max deviation from mean [%]</th></tr></thead><tbody>{k_rows}</tbody></table>
 <p class="caption">Table 11. Three-branch manifold for the 40 kW loop against the loss coefficient of the third branch (branches 1 and 2 at K = 2 and 4).</p>
+<table><thead><tr><th>Flow [L/min]</th><th>Re [-]</th><th>h [W/(m&sup2; K)]</th><th>R<sub>ja</sub> [K/W]</th><th>Junction, centre [C]</th><th>Outlet [C]</th><th>&Delta;p [Pa]</th></tr></thead><tbody>{cp_rows}</tbody></table>
+<p class="caption">Table 12. Default 700 W cold plate against coolant flow; other inputs as the worked example.</p>
+<p>From {cpd['flow_sweep'][0]['flow_lpm']:.1f} to {cpd['flow_sweep'][-1]['flow_lpm']:.1f} L/min the centre junction falls from {cpd['flow_sweep'][0]['t_junction_max_c']:.3f} to {cpd['flow_sweep'][-1]['t_junction_max_c']:.3f} C while the pressure drop rises from {cpd['flow_sweep'][0]['dp_pa']:,.1f} to {cpd['flow_sweep'][-1]['dp_pa']:,.1f} Pa. The die, TIM and 1-D base resistances do not depend on the flow, so a sixfold flow lowers R<sub>ja</sub> by only {(1 - cpd['flow_sweep'][-1]['r_ja_k_w'] / cpd['flow_sweep'][0]['r_ja_k_w']) * 100:.1f} % (Table 12). The whole range stays laminar (Re below {cpd['flow_sweep'][-1]['re']:.0f}).</p>
 <p>Gnielinski gives a Nusselt number 5.7 % (Re 10,000) to 10.4 % (Re 100,000) below Dittus-Boelter at Pr 0.70, which raises the base temperature by 0.20 to 0.55 K for this 100 W sink. Neither correlation is a measurement; the spread is a model-form uncertainty for the comparison with CFD, not an error of either function.</p>
 <p>Warmer facility water narrows the approach, and the required UA rises faster than the approach falls: from 20 to 28 C the approach falls from 10 to 2 K and the UA rises by a factor of {lq['cdu_sweep'][-1]['ua_w_k'] / lq['cdu_sweep'][0]['ua_w_k']:.2f} (Table 10). A third branch at K = 32 instead of 4 raises the max/min flow ratio from {lq['k_sweep'][0]['imbalance_ratio']:.3f} to {lq['k_sweep'][-1]['imbalance_ratio']:.3f} (Table 11). The split uses a constant friction factor and leaves header losses out, so it is the branch-resistance part of the imbalance only.</p>
 <p>The internal hull-side coefficient, an assumption, sets the hull heat path; the current hardly matters because the external film is the smallest resistance. At 10 W/(m&sup2; K) the hull carries {nat['h_internal_sweep'][-1]['hull_share'] * 100:.3f} % of the 240 kW, so the cold aisle depends mainly on the rack heat exchanger effectiveness and the server rise, both assumed.</p>
@@ -476,10 +544,12 @@ nav a {{ margin-right: 1em; }}
 <li><b>F9, fixed.</b> <code>lumped_network</code> read a boolean as a number: <code>plane_wall_resistance(True, 1, 1)</code> gave 1.0 K/W and <code>node_temperature(True, 1, 1)</code> gave 2.0. Finite inputs could also give an infinite result: <code>node_temperature(1e308, 1e308, 10)</code> returned inf and <code>flat_plate_turbulent</code> returned h = inf for k = 1e308 W/(m K) and L = 1e-308 m. Both now raise, for example <code>{esc(net['f9_boolean_thickness'])}</code> [S, T].</li>
 <li><b>F10, fixed.</b> <code>liquid_cooling</code> returned non-finite results from finite inputs: <code>coolant_flow(1e308, 20, 30, 1e-3, 1000)</code> gave an infinite mass flow, a supply of -1e308 C and a return of 1e308 C gave an infinite rise and zero flow, <code>cdu_exchanger</code> gave UA = inf for terminal differences near 1e-300 K, <code>pump_power(1e200, 1e200, 1000, 0.7)</code> gave inf W, and <code>branch_resistance</code> gave inf for D = 1e-80 m and raised ZeroDivisionError for D = 1e-100 m. They now raise, for example <code>{esc(lq['f10_pump_overflow'])}</code> [S, T].</li>
 <li><b>F11, open.</b> <code>coolant_flow</code> and <code>pump_power</code> take fluid properties and efficiency from the caller with no range check against the coolant; a glycol mix needs the caller to supply its own c<sub>p</sub> and density at the loop temperature [S].</li>
-<li>NOT_EVALUATED: <code>cold_plate</code>; header losses and a flow-dependent friction factor in <code>liquid_cooling</code>; crossflow and multipass exchanger correction factors; transient warm-up and failure cases of the vessel; biofouling of the hull and heat exchangers; humidity and dew point; air distribution and recirculation in a room; engine-room heat from maker data; class-society ventilation rules.</li>
+<li><b>F12, fixed.</b> <code>cold_plate</code> accepted impossible inputs: <code>spreading_resistance(0.03, 0.02, 0.002, 390, 1e4)</code> (source larger than the plate) returned a complex average resistance, -0.0185j K/W; <code>fre_rect(-0.5)</code> gave 1164.667; <code>ColdPlate(power_w=-700)</code> gave a junction of -30.022 C; zero channels or a zero film coefficient raised ZeroDivisionError, a negative flow raised TypeError, and a die longer than the plate was accepted. They now raise <code>{esc(cpd['f12_source_larger_than_plate'])}</code> and the like [S, T].</li>
+<li><b>F13, open.</b> <code>ColdPlate</code> uses the laminar fits at any flow and does not flag turbulent channel flow: at {i['cold_plate']['f13_flow_lpm']:.0f} L/min the channel Re is {cpd['f13_high_flow_re']:.0f}, above the usual laminar limit of about 2300. The Hausen increment is the circular-tube, constant-wall-temperature form added to the rectangular-duct H1 number, a model-form approximation, and the water properties have no stated temperature [S].</li>
+<li>NOT_EVALUATED: header losses and a flow-dependent friction factor in <code>liquid_cooling</code>; crossflow and multipass exchanger correction factors; transient warm-up and failure cases of the vessel; biofouling of the hull and heat exchangers; humidity and dew point; air distribution and recirculation in a room; engine-room heat from maker data; class-society ventilation rules.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F2 is recommended as a flag in <code>VentilationResult</code> when a computed rise exceeds the design rise. F8 is a small input check. F11 is recommended as a documented coolant-property table with a source. <code>cold_plate</code>, the module not covered here, should receive a report revision. A calibration of <code>natick</code> against published operating temperatures would need the assumed inputs to be replaced by measured or maker values first. A ventilation design should use maker heat-radiation data, not the generic percentages.</p>
+<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F2 is recommended as a flag in <code>VentilationResult</code> when a computed rise exceeds the design rise. F8 is a small input check. F11 is recommended as a documented coolant-property table with a source. F13 is recommended as a Reynolds-number flag in <code>ColdPlate.network</code> and a citation check of the Hausen form against Shah and London. A calibration of <code>natick</code> against published operating temperatures would need the assumed inputs to be replaced by measured or maker values first. A ventilation design should use maker heat-radiation data, not the generic percentages.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -494,19 +564,21 @@ nav a {{ margin-right: 1em; }}
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
 
 
-README = f"""# Thermal module report: data-centre air side, engine-room ventilation, subsea vessel, resistance networks and liquid cooling
+README = f"""# Thermal module report: data-centre air side, engine-room ventilation, subsea vessel, resistance networks, liquid cooling and cold plates
 
-The [module report](index.html) reviews `datacenter`, `iso8861`, `natick`, `lumped_network` and `liquid_cooling`
-in `{PACKAGE}`, works a rack pod, the Rack Cooling Index, the ISO 8861
-ventilation of a generic engine room and the heat balance of a subsea
-data-centre vessel, a duct and fin-array network and a liquid-cooling loop by
-hand, and sweeps the liquid-cooling share, the internal hull-side convection,
-the current, the duct Reynolds number, the facility water temperature and a
-branch loss coefficient. It records four fixed defects (`rci` counted NaN
-inlets as compliant; `natick` accepted impossible inputs; `lumped_network` read
-booleans as numbers and could return infinite results; `liquid_cooling` could
-return non-finite results) and seven open findings. `cold_plate` is not
-covered yet.
+The [module report](index.html) reviews all six modules in `{PACKAGE}`:
+`datacenter`, `iso8861`, `natick`, `lumped_network`, `liquid_cooling` and
+`cold_plate`. It works a rack pod, the Rack Cooling Index, the ISO 8861
+ventilation of a generic engine room, the heat balance of a subsea
+data-centre vessel, a duct and fin-array network, a liquid-cooling loop and a
+700 W bare-die cold plate by hand, and sweeps the liquid-cooling share, the
+internal hull-side convection, the current, the duct Reynolds number, the
+facility water temperature, a branch loss coefficient and the cold-plate
+coolant flow. It records five fixed defects (`rci` counted NaN inlets as
+compliant; `natick` accepted impossible inputs; `lumped_network` read booleans
+as numbers and could return infinite results; `liquid_cooling` could return
+non-finite results; `cold_plate` gave a complex spreading resistance and
+accepted negative inputs) and eight open findings.
 
 Rebuild from the repository root:
 

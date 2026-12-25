@@ -38,7 +38,8 @@ def test_oc3_spot_values_against_the_model_files(oc3):
     assert oc3["builder"] is None
     assert oc3["water_depth_m"] == 320.0
     assert oc3["displacement_m3"] == 8029.21
-    assert oc3["system_mass_kg"] is None
+    # Sum of the ElastoDyn masses (test_platform_system_mass_7307.py).
+    assert oc3["system_mass_kg"] == 8065654.49
     assert oc3["mooring"] == {
         "line_count": 3,
         "line_type": "single homogeneous line per MAP input (volume-equivalent, delta connection not modelled)",
