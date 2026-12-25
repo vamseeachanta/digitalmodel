@@ -1,5 +1,6 @@
 """Tests for the #690 audit and recovery helpers (no network)."""
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -18,9 +19,17 @@ audit = _load("audit_issue_body_drift")
 recover = _load("recover_issue_bodies")
 
 WRK_BODY = (
-    "## WRK-023: Property GIS development timeline\n\n"
+    "## WRK-999: Example migrated work item\n\n"
     "**Status:** done | **Priority:** medium\n"
 )
+
+
+def test_wrk_fixture_uses_a_made_up_work_item():
+    # Test data must not copy a real work item from a private repo
+    # (harness rule 5). WRK-9NN is the made-up range used here.
+    header = WRK_BODY.splitlines()[0]
+    assert re.fullmatch(r"## WRK-9\d\d: Example [a-z ]+", header), header
+    assert recover.WRK_SIGNATURE.match(WRK_BODY)
 
 
 def _issue(number, body, repo="vamseeachanta/digitalmodel",

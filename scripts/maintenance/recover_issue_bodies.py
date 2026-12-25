@@ -3,8 +3,9 @@
 
 Read-only. Uses the GraphQL `userContentEdits` API, which retains a full
 snapshot of the issue body at every edit. For each affected issue we take the
-most recent revision *before* the migration script stamped a `## WRK-NNN`
-template over it, and save that original body to a local file.
+most recent non-blank revision *before* the migration script stamped a
+`## WRK-NNN` template over it (blank or null revisions are skipped), and save
+that original body to a local file.
 
 Nothing here writes to GitHub. Restoring the live bodies is a separate,
 human-gated action (see the generated `RESTORE_COMMANDS.sh`).
