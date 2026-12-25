@@ -37,6 +37,7 @@ INPUTS = (
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Pipelay installation", "data/pipelay_installation/data.json", "records", "records"),
+    ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
@@ -433,7 +434,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |",
              "| 10 | 2026-12-25 | Count the landing-string catalogue (#7294). |",
              "| 11 | 2026-12-25 | Count the pipelay installation catalogue (#7300). |",
-             "| 12 | 2026-12-25 | Count the environmental load-case rules (#7288) under Metocean; resolve each citation_id in sources.yml. |", "",
+             "| 12 | 2026-12-25 | Count the DNV-RP-F105 (2006) free-span safety factors (#7298). |",
+             "| 13 | 2026-12-25 | Count the environmental load-case rules (#7288) under Metocean; resolve each citation_id in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
