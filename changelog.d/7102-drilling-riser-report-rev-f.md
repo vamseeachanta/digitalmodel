@@ -1,0 +1,1 @@
+- drilling_riser module report revision F: `landing_string` and `oilfield_weight_buildup` worked by hand; the oilfield conversion, tension and pressure helpers refuse non-finite and negative inputs and non-finite results (F14) (#7102).
