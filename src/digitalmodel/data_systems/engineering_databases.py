@@ -26,7 +26,7 @@ DATABASES = frozenset(
     {
         "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
-        "pile_axial_capacity", "mooring_chain",
+        "pile_axial_capacity", "mooring_chain", "scr_configurations",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -126,6 +126,17 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError(
                 f"{row['property']} rows use formula {expected}, not {row['formula']}"
             )
+    elif database == "scr_configurations":
+        for bore in ("riser_pipe_id_m", "flowline_id_m"):
+            if row[bore] >= row["od_m"]:
+                raise CatalogueValidationError("ID must be less than OD")
+        if not math.isclose(
+            row["hang_off_angle_from_vertical_deg"],
+            180.0 - row["hang_off_declination_deg"],
+            rel_tol=0.0,
+            abs_tol=1e-9,
+        ):
+            raise CatalogueValidationError("hang-off angle must equal 180 minus declination")
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -378,3 +389,10 @@ def load_mooring_chain(
 ) -> list[dict[str, Any]]:
     """Load mooring chain property coefficients from a catalogue directory (#7303)."""
     return load_database("mooring_chain", directory, allow_synthetic=allow_synthetic)
+
+
+def load_scr_configurations(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load steel catenary riser configuration rows from a catalogue directory (#7289)."""
+    return load_database("scr_configurations", directory, allow_synthetic=allow_synthetic)
