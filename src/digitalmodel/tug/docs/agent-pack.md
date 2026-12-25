@@ -25,6 +25,7 @@ criteria and operating envelopes is NOT_EVALUATED.
 | Jackup wet tow (#4702) | 2026-12-20 | Compare transit, recovery after one line parts and continuous forecast cover. |
 | UFC beam coefficients (#7718) | 2026-12-25 | Beam wind and current coefficients from UFC 4-159-03 (2020) as inputs for `tug_push_alongside`. |
 | ROM 3.1 beam coefficients (#7718) | 2026-12-25 | Beam wind and current coefficients from ROM 3.1-99 Tables 4.1 to 4.3, with the spread against UFC 4-159-03. |
+| ROM 3.1 bollard pull (#7718) | 2026-12-25 | Bollard pull from brake power by ROM 3.1-99 5.4.4 K_PF, with the spread against the toolkit factors. |
 
 ## 1. Purpose and scope
 
@@ -112,6 +113,7 @@ Defaults cited below are implementation assumptions, not recommendations.
 | `beam_current_force_t` | Keyword-only current speed in m/s, Lpp, beam and draft in m, C_CT in [1.0, 6.0], friction coefficient C_r (default 0.004), specific weight of water in t/m3 (default 1.03) | Dict: ROM 3.1-99 Table 4.2 pressure and Table 4.3 friction transverse forces at 90 deg and their total, in t | [src/digitalmodel/tug/rom31_beam_coefficients.py:L189-L203] |
 | `beam_coefficients` | ROM 3.1-99 variant. Keyword-only windage area in m2, overall length in m, superstructure (`centred`, `forward`, `aft`), loading (`ballast`, `full_load`), C_CT, Lpp, beam and draft in m; optional C_VF, C_r and centre of gravity forward of midships in m | Dict: beam wind and current areas, lateral and yaw coefficients for `tug_push_alongside` (K_ev and K_ec at 90 deg), the spread over C_VF 1.0 to 1.3 and C_VT 1.25, the K_ev loading rows and C_r 0.001 to 0.004, the 5.7.3 a) holding factor 1.25, ROM densities, references and gaps | [src/digitalmodel/tug/rom31_beam_coefficients.py:L206-L300] |
 | `spread_against_ufc` | ROM 3.1-99 and UFC 4-159-03 `beam_coefficients` outputs for one ship | Dict: ROM over UFC ratios of the drag-form force (C_y A) and yaw (C_n A L) products for wind and current, a yaw ratio of None where the UFC yaw coefficient is zero to within 1e-12, the density ratios and the speed-averaging notes | [src/digitalmodel/tug/rom31_beam_coefficients.py:L303-L339] |
+| `bollard_pull_from_brake_power` | Keyword-only brake power in kW and a ROM propeller row (`fixed_pitch`, `fixed_pitch_nozzle`, `controllable_pitch`, `controllable_pitch_nozzle`, `schottel`, `voith_schneider`) | Dict: ROM 3.1-99 5.4.4 (p. 159) T_PF = K_PF W_R/1000 range in t for the 500-2000 or 2000-4000 CV band, K_PF in t/kW, the toolkit `BP_FACTOR_T_PER_KW` pull and its ratio to the ROM mid value where a type matches; outside 500 to 4000 CV `not established` | [src/digitalmodel/tug/rom31_bollard_pull.py:L81-L151] |
 
 The source-file census also includes the initializer described in section 1.
 `constants.py` defines the enum above and the following data: `BP_FACTOR_T_PER_KW`,
