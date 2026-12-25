@@ -316,8 +316,8 @@ client (<code>requests</code>, <code>httpx</code>, <code>aiohttp</code>, <code>s
 <code>http.client</code> or <code>urllib.request</code>); mocked calls are not
 distinguished. <strong>offline</strong>: neither. The root and OrcaFlex conftest files are
 offline by the same trace. Subdirectory tests, imports loaded by name at run time and
-third-party packages are not traced. Test file counts: 109 files; 63 offline,
-46 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
+third-party packages are not traced. Test file counts: 110 files; 63 offline,
+47 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
 <table>
   <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
   <tr><th>Test file</th><th>Dependency status</th></tr>
@@ -327,6 +327,7 @@ third-party packages are not traced. Test file counts: 109 files; 63 offline,
   <tr data-test-file="test_calculated_positions_failure.py" data-test-status="offline"><td><code>test_calculated_positions_failure.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_calm_workflow.py" data-test-status="offline"><td><code>test_calm_workflow.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_case_spec_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_7287.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_case_spec_bridge_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_bridge_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_converters_lose_nothing_4962.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_converters_lose_nothing_4962.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
   <tr data-test-file="test_corpus_inventory.py" data-test-status="offline"><td><code>test_corpus_inventory.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_cumulative_histogram_bins_4349.py" data-test-status="interface-dependent"><td><code>test_cumulative_histogram_bins_4349.py</code></td><td>interface-dependent</td></tr>
