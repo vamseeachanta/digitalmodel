@@ -530,6 +530,14 @@ docs/reports/*
 !/docs/reports/modules/reservoir/changes.json
 !/docs/reports/modules/reservoir/results.json
 !/docs/reports/modules/reservoir/manifest.json
+# field_development module report (#7104)
+!/docs/reports/modules/field_development/
+/docs/reports/modules/field_development/*
+!/docs/reports/modules/field_development/README.md
+!/docs/reports/modules/field_development/index.html
+!/docs/reports/modules/field_development/changes.json
+!/docs/reports/modules/field_development/results.json
+!/docs/reports/modules/field_development/manifest.json
 # thermal module report (#7116)
 !/docs/reports/modules/thermal/
 /docs/reports/modules/thermal/*
@@ -971,6 +979,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
 !/scripts/reports/build_thermal_module_report.py
+!/scripts/reports/build_field_development_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py

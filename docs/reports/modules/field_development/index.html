@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: production-profile core</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: production-profile core</h1>
+<p>Ramp, plateau and Arps decline well profiles, field interval volumes, watercut water, gas and reserves categories through the public API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic well with a 90 d linear ramp to 20000 bbl/d, a 365 d plateau and hyperbolic decline (D = 0.0012 1/d, b = 0.5) to an economic limit of 1500 bbl/d, the EUR is 32.405 MMbbl: 0.900 in the ramp, 7.300 on the plateau and 24.205 in the tail [H, S]. The well reaches the limit 4419.1 d after the plateau ends. Across b = 0 to 1 the EUR ranges from 23.617 to 51.371 MMbbl, so the Arps exponent changes the recovery by a factor 2.18 for the same initial decline [H, S]. Every value agrees with the Arps rate-form closed solution in section 5 to a relative 1e-11 [T].</p>
+<p>The review found no correctness defect in <code>production_profile.py</code>, <code>production_schedule.py</code> or <code>water_production.py</code>, and no code is changed. The reserves categories are a screening quantile split, not a reserves booking (F3). The other field_development modules are listed in section 9 as follow-up work.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the field_development production-profile core (production_profile, production_schedule, water_production): public API review, one synthetic well and a two-well field worked by hand with Arps decline, watercut water, gas and reserves categories, and an Arps exponent sweep. No correctness defect was found in the reviewed functions, so no code is changed; five open findings are recorded.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p><code>src/digitalmodel/field_development</code> has 43 Python files: layout schematics, concept selection and screening, CAPEX and OPEX estimators, an economics facade over worldenergydata, benchmarks, onshore and offshore layout models, rig and supply screens, and the production profile [S]. The package is too large for one report. This report covers the production-profile core that the economics and schedule modules consume: every top-level public name in <code>production_profile.py</code>, <code>production_schedule.py</code> and <code>water_production.py</code>, and the shared Arps kernel <code>marine_ops/arps.py</code> they call.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They describe no field, and the module supplies no default decline, GOR or watercut: every value is a caller input [S].</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Ramp duration R</td><td>90</td><td>d</td><td>[H]</td></tr>
+<tr><td>Plateau duration P</td><td>365</td><td>d</td><td>[H]</td></tr>
+<tr><td>Plateau rate qi</td><td>20000</td><td>bbl/d</td><td>[H]</td></tr>
+<tr><td>Nominal initial decline D</td><td>0.0012</td><td>1/d</td><td>[H]</td></tr>
+<tr><td>Arps exponent b</td><td>0.5 (sweep 0 to 1)</td><td>-</td><td>[H]; valid range 0 to 1 [S]</td></tr>
+<tr><td>Economic limit</td><td>1500</td><td>bbl/d</td><td>[H]</td></tr>
+<tr><td>Second well start</td><td>180</td><td>d</td><td>[H]</td></tr>
+<tr><td>Watercut knots (cumulative oil, f)</td><td>(0, 0.05); (80.000 MMbbl, 0.85)</td><td>bbl, -</td><td>[H]</td></tr>
+<tr><td>Associated GOR; solution GOR</td><td>800; 500</td><td>scf/bbl</td><td>[H]</td></tr>
+<tr><td>Gas cap start; rate; D; b</td><td>365; 5000000; 0.0005; 0.0</td><td>d; scf/d; 1/d; -</td><td>[H]</td></tr>
+<tr><td>Period ends</td><td>365 to 1825 in 365 steps</td><td>d</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>A well rate rises linearly from zero to qi over R, holds qi for P and then follows the Arps decline, which the module writes as q = qi exp(−x) with x = ln(1 + b D t) / b, and x = D t at b = 0 [S, R1]. Cumulative volume is the analytic integral of each segment: the ramp triangle qi R / 2, the plateau rectangle qi P and the tail integral cut where the rate reaches the economic limit [S, R2]. A field total is the sum of wells, each offset by its start day [S]. Water volume integrates f / (1 − f) against cumulative oil, with f piecewise linear in cumulative oil between the caller's knots; associated and solution gas are oil volume times the caller's GOR; gas-cap production is a separate Arps decline [S]. Reserves categories are the 0.1, 0.5 and 0.9 linear quantiles of the remaining volume over equally likely EUR samples, which the module records as the PRMS exceedance P90, P50 and P10 [S, R3].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>rate_at_time</code></td><td>Time [d]; ramp and plateau durations [d]; plateau rate [bbl/d]; nominal initial decline D [1/d]; Arps b [-]; economic limit [bbl/d].</td><td>Instantaneous rate [bbl/d]; zero before start and after the economic limit. [S]</td></tr><tr><td><code>cumulative_production</code></td><td>As rate_at_time.</td><td>Analytic cumulative oil from t = 0 [bbl]. [S]</td></tr><tr><td><code>GasCap</code></td><td>Start day [d]; initial rate [scf/d]; D [1/d]; b [-].</td><td>Free-gas withdrawal record; cumulative_scf(day) [scf]. [S]</td></tr><tr><td><code>ProductionPeriod</code></td><td>-</td><td>Interval oil, water, associated, solution and gas-cap volumes [bbl, scf] with rates and watercut. [S]</td></tr><tr><td><code>generate_production_profile</code></td><td>WellSchedule iterable; period ends [d]; optional watercut knots (cumulative oil [bbl], fraction [-]); associated and solution GOR [scf/bbl]; optional GasCap.</td><td>Tuple of ProductionPeriod. [S]</td></tr><tr><td><code>generate_type_curve</code></td><td>Analog rate histories on a common age grid; target peak [bbl/d].</td><td>Mean peak-normalised shape scaled to the target peak [bbl/d]. [S]</td></tr><tr><td><code>Reserves</code></td><td>-</td><td>Remaining 1P, 2P, 3P [bbl]. [S]</td></tr><tr><td><code>classify_reserves</code></td><td>Equally likely EUR samples [bbl]; produced volume [bbl].</td><td>Reserves from the 0.1, 0.5 and 0.9 quantiles of the remaining volume. [S]</td></tr><tr><td><code>WellSchedule</code></td><td>Start day [d] plus the rate_at_time profile parameters.</td><td>Immutable well record. [S]</td></tr><tr><td><code>field_rate_at_time</code></td><td>Field time [d]; WellSchedule iterable.</td><td>Summed rate [bbl/d]. [S]</td></tr><tr><td><code>field_cumulative_production</code></td><td>Field time [d]; WellSchedule iterable.</td><td>Summed cumulative oil [bbl]. [S]</td></tr><tr><td><code>estimated_ultimate_recovery</code></td><td>WellSchedule iterable; optional field end day [d].</td><td>EUR [bbl] to end day, economic limit or asymptote; refuses an unbounded total. [S]</td></tr><tr><td><code>optimize_plateau</code></td><td>Candidate WellSchedule profiles; minimum recovery [bbl]; optional end day [d].</td><td>Candidate with the highest plateau rate meeting the minimum recovery. [S]</td></tr><tr><td><code>WaterProductionRates</code></td><td>-</td><td>Cumulative oil [bbl], oil, water and liquid rates [bbl/d], watercut [-]. [S]</td></tr><tr><td><code>water_rates_at_time</code></td><td>Field time [d]; WellSchedule iterable; watercut knots.</td><td>WaterProductionRates at that time. [S]</td></tr><tr><td><code>water_volume</code></td><td>Start and end cumulative oil [bbl]; watercut knots.</td><td>Water volume [bbl], integral of f/(1 - f) dN. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Top-level public names of the three core modules.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>The check uses Arps' rate form, which is written independently of the module's log form [R1]: q(t) = qi / (1 + b D t)^(1/b), and the volume to rate q is Np = qi^b / ((1 − b) D) × (qi^(1−b) − q^(1−b)).</p>
+<p>Ramp: 20000 × 90 / 2 = 900 000 bbl. Plateau: 20000 × 365 = 7 300 000 bbl [H].</p>
+<p>Tail, b = 0.5: qi^0.5 = 141.421 and q^0.5 = 38.730 at 1500 bbl/d. Np = 141.421 / (0.5 × 0.0012) × (141.421 − 38.730) = 235 702.3 × 102.692 = 24,204,624 bbl. EUR = 32.405 MMbbl [H].</p>
+<p>Time to the limit: t = ((qi / q)^b − 1) / (b D) = ((20000 / 1500)^0.5 − 1) / 0.0006 = (3.651 − 1) / 0.0006 = 4419.1 d after the plateau [H]. Rate at day 1000, 545 d into decline: 20000 / (1 + 0.0006 × 545)^2 = 20000 / 1.761 = 11357.64 bbl/d [H].</p>
+<p>Water, with f = f0 + s N: the integral of f / (1 − f) dN is [−ln(1 − f) − f] / s between the two cumulative volumes. Gas cap: Gp = q / D × (1 − exp(−D (t − t0))) for b = 0 [H].</p>
+<p>Reserves: the five b-sweep EURs are used as five equally likely realisations, which is a synthetic illustration only. Remaining volume is EUR minus the 23.238 MMbbl produced by day 1825. With five sorted samples, the 0.1, 0.5 and 0.9 linear quantiles sit at positions 0.4, 2 and 3.6. 1P = 1.827, 2P = 9.166 and 3P = 23.576 MMbbl [H, S].</p>
+<p>Type curve: analogs (1, 2, 4, 3) and (10, 5, 2) share three periods. Their shapes are (0.25, 0.5, 1) and (1, 0.5, 0.2), the mean is (0.625, 0.5, 0.6) and the result scaled to a 100 bbl/d peak is (100, 80, 96) [H, S].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_module_report.py</code> writes the Arps rate form, the segment areas, the watercut integral and the quantile positions out independently. It checks the worked well, every field period, the b sweep, the reserves and the type curve against the API replay and against the committed <a href="results.json">results.json</a>. A perturbed value must fail the oracle, the report must rebuild byte for byte and the manifest digests must match. <code>tests/field_development/test_production_profile.py</code> and <code>tests/field_development/test_production_schedule.py</code> cover input refusals and segment edges [T]. The comparator is a closed-form hand calculation of the same model. No field history or reservoir simulation is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Days</th><th>Oil [MMbbl]</th><th>Cumulative oil [MMbbl]</th><th>Water [MMbbl]</th><th>Watercut [-]</th><th>Associated gas [Bscf]</th><th>Gas cap [Bscf]</th></tr></thead><tbody><tr><td>0 to 365</td><td>9.200</td><td>9.200</td><td>0.986</td><td>0.097</td><td>7.360</td><td>0.000</td></tr><tr><td>365 to 730</td><td>13.719</td><td>22.919</td><td>3.704</td><td>0.213</td><td>10.975</td><td>1.668</td></tr><tr><td>730 to 1095</td><td>9.940</td><td>32.859</td><td>4.898</td><td>0.330</td><td>7.952</td><td>1.390</td></tr><tr><td>1095 to 1460</td><td>7.117</td><td>39.976</td><td>5.047</td><td>0.415</td><td>5.694</td><td>1.158</td></tr><tr><td>1460 to 1825</td><td>5.348</td><td>45.324</td><td>4.877</td><td>0.477</td><td>4.279</td><td>0.965</td></tr></tbody></table>
+<p class="caption">Table 4. Two-well field, annual intervals, from the public API.</p>
+<table><thead><tr><th>b [-]</th><th>EUR [MMbbl]</th><th>Decline days to limit [d]</th><th>Decline years to limit [y]</th></tr></thead><tbody><tr><td>0.00</td><td>23.617</td><td>2158.6</td><td>5.91</td></tr><tr><td>0.25</td><td>27.237</td><td>3036.3</td><td>8.31</td></tr><tr><td>0.50</td><td>32.405</td><td>4419.1</td><td>12.10</td></tr><tr><td>0.75</td><td>39.979</td><td>6641.7</td><td>18.18</td></tr><tr><td>1.00</td><td>51.371</td><td>10277.8</td><td>28.14</td></tr></tbody></table>
+<p class="caption">Table 5. Single well against the Arps exponent; other inputs as the worked example.</p>
+<figure><svg viewBox="0 0 720 220" role="img" aria-label="Single-well EUR against the Arps exponent b"><polyline points="70.0,180.0 210.0,160.4 350.0,132.5 490.0,91.6 630.0,30.0" fill="none" stroke="var(--brand)" stroke-width="2"/><line x1="70" y1="180" x2="630" y2="180" stroke="currentColor"/><text x="60" y="200">b = 0</text><text x="600" y="200">b = 1</text><text x="80" y="170">23.617 MMbbl</text><text x="520" y="24">51.371 MMbbl</text></svg><figcaption>Figure 1. Single-well EUR against b from the public API [S].</figcaption></figure>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs. Decline days are bracketed by bisection on <code>rate_at_time</code>.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, open.</b> Rates are scalar per well with no facility cap, interference or pressure support; a field total is a plain sum [S]. Plateau length and decline are caller inputs, not derived from reservoir properties.</li>
+<li><b>F2, open.</b> The watercut curve is neither clamped nor extrapolated. A cumulative oil outside the knots is refused, so the caller must extend the last knot past the forecast horizon [S].</li>
+<li><b>F3, open.</b> <code>classify_reserves</code> returns quantiles of caller samples. Commercial eligibility, the dependence between field scenarios and the PRMS clause it cites (§2.2.1.2) were not checked against the PRMS text in this run. The result is a screening split, not a reserves booking [S].</li>
+<li><b>F4, open.</b> Without an end day, <code>optimize_plateau</code> refuses the whole search when any one candidate has an unbounded EUR (zero decline, or a harmonic tail with no economic limit), instead of ranking the bounded candidates. The refusal is fail-closed; the caller must supply an end day or an economic limit [S].</li>
+<li><b>F5, open.</b> <code>generate_type_curve</code> gives each analog equal weight and uses only the periods that every analog has. A short analog truncates the curve [S].</li>
+<li>NOT_EVALUATED: rate-transient or material-balance forecasting, gas-well deliverability, injection, facility constraints, and reserves booking.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F4 should be settled by a decision on whether an unbounded candidate is refused or skipped, recorded in the docstring with a test. Follow-up reports are recommended for the other field_development groups: <code>economics.py</code> with <code>_money_year.py</code>; <code>capex_estimator.py</code>, <code>opex_estimator.py</code> and <code>cost_estimation.py</code>; <code>concept_selection.py</code>, <code>concept_screening.py</code> and <code>screening.py</code>; <code>layout_model.py</code>, <code>onshore_layout.py</code> and <code>visualization.py</code>; <code>benchmarks.py</code> and <code>timeline.py</code>; <code>rig_capability.py</code>, <code>hp_modu_supply.py</code> and <code>depth_workability.py</code>; <code>subsea_architecture.py</code> and <code>subsea_bridge.py</code>; and the remaining helpers.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the field_development production-profile core (production_profile, production_schedule, water_production): public API review, one synthetic well and a two-well field worked by hand with Arps decline, watercut water, gas and reserves categories, and an Arps exponent sweep. No correctness defect was found in the reviewed functions, so no code is changed; five open findings are recorded.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[R1] J. J. Arps, Analysis of Decline Curves, Trans. AIME 160 (1945), <code>https://doi.org/10.2118/945228-G</code>; rate and cumulative forms as cited in <code>marine_ops/arps.py</code>.</li>
+<li>[R2] OpenStax Calculus Volume 1, sections 5.2 and 6.8, as cited in <code>production_profile.py</code>.</li>
+<li>[R3] SPE/WPC/AAPG/SPEE/SEG/SPWLA/EAGE Petroleum Resources Management System, §2.2.1.2 as cited in <code>production_profile.py</code>; not re-checked (F3).</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/production_profile.py</code>; SHA-256: <code>aea56d61c9a7852af5f1f6f710f44aec4e9733073a169ba8a821a30cb2ba8db9</code></li><li><code>src/digitalmodel/field_development/production_schedule.py</code>; SHA-256: <code>f8dc5f4b602cb8cf4ccb4e06db63027731f5f4e3cf165308334f2a4bfb0cf392</code></li><li><code>src/digitalmodel/field_development/water_production.py</code>; SHA-256: <code>136ac53cfc90da37ef4c1753b5d392ccea0c9ae5d22cf5840bba2689bcc7b6e7</code></li><li><code>src/digitalmodel/marine_ops/arps.py</code>; SHA-256: <code>a0b74182a0e150e79327de195d8d2b27f90026d304823b1092f4252dd62dec85</code></li><li><code>scripts/reports/build_field_development_module_report.py</code>; SHA-256: <code>7fc6be1d9a184cbab4ab1c4af604be0696775605052c6fea63926e4298703d8b</code></li><li><code>tests/reporting/test_field_development_module_report.py</code>; SHA-256: <code>fd7cd33e25996636b592b2d90dfde76f3abcceb354be2c6c0c1abfee240af47c</code></li><li><code>tests/field_development/test_production_profile.py</code>; SHA-256: <code>310963645cb550ef58469bdd1093bf5ffb62516fb564149acbb39c31cbad8429</code></li><li><code>tests/field_development/test_production_schedule.py</code>; SHA-256: <code>8c5c2a8bc20ddb174e96636ed52d4a50a3cd02a72dbe25ac14e189d2fb2ec5d6</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"b_sweep": [{"b": 0.0, "days_to_limit_after_plateau": 2158.555971204856, "eur_bbl": 23616666.66666667}, {"b": 0.25, "days_to_limit_after_plateau": 3036.2852813624463, "eur_bbl": 27237412.914874334}, {"b": 0.5, "days_to_limit_after_plateau": 4419.13952783518, "eur_bbl": 32404624.04158057}, {"b": 0.75, "days_to_limit_after_plateau": 6641.741773274858, "eur_bbl": 39978828.68692982}, {"b": 1.0, "days_to_limit_after_plateau": 10277.777777777785, "eur_bbl": 51371119.42409711}], "field_periods": [{"associated_gas_scf": 7360000000.0, "cumulative_oil_bbl": 9200000.0, "end_day": 365.0, "gas_cap_scf": 0.0, "oil_bbl": 9200000.0, "oil_rate_bbl_per_day": 25205.479452054795, "solution_gas_scf": 4600000000.0, "start_day": 0.0, "water_bbl": 985788.5106624243, "watercut_fraction": 0.09678077545302523}, {"associated_gas_scf": 10974856200.843752, "cumulative_oil_bbl": 22918570.25105469, "end_day": 730.0, "gas_cap_scf": 1668153560.7166953, "oil_bbl": 13718570.25105469, "oil_rate_bbl_per_day": 37585.1239754923, "solution_gas_scf": 6859285125.527345, "start_day": 365.0, "water_bbl": 3703685.5295307953, "watercut_fraction": 0.21258358137859523}, {"associated_gas_scf": 7952012808.161995, "cumulative_oil_bbl": 32858586.261257183, "end_day": 1095.0, "gas_cap_scf": 1389879930.5035167, "oil_bbl": 9940016.010202494, "oil_rate_bbl_per_day": 27232.920575897242, "solution_gas_scf": 4970008005.101247, "start_day": 730.0, "water_bbl": 4898363.401506578, "watercut_fraction": 0.3301144461666241}, {"associated_gas_scf": 5693753945.029012, "cumulative_oil_bbl": 39975778.69254345, "end_day": 1460.0, "gas_cap_scf": 1158026614.9997044, "oil_bbl": 7117192.431286264, "oil_rate_bbl_per_day": 19499.157345989766, "solution_gas_scf": 3558596215.643132, "start_day": 1095.0, "water_bbl": 5046725.4559410885, "watercut_fraction": 0.4148930881258555}, {"associated_gas_scf": 4278630587.8563285, "cumulative_oil_bbl": 45324066.92736386, "end_day": 1825.0, "gas_cap_scf": 964849992.8780603, "oil_bbl": 5348288.234820411, "oil_rate_bbl_per_day": 14652.844478960029, "solution_gas_scf": 2674144117.4102054, "start_day": 1460.0, "water_bbl": 4877002.154325111, "watercut_fraction": 0.47695488037212197}], "inputs": {"analog_rates": [[1.0, 2.0, 4.0, 3.0], [10.0, 5.0, 2.0]], "associated_gor": 800.0, "gas_cap": {"b": 0.0, "decline_per_day": 0.0005, "rate": 5000000.0, "start_day": 365.0}, "period_ends_days": [365.0, 730.0, 1095.0, 1460.0, 1825.0], "second_well_start_day": 180.0, "solution_gor": 500.0, "sweep_b": [0.0, 0.25, 0.5, 0.75, 1.0], "type_curve_peak": 100.0, "watercut_knots": [[0.0, 0.05], [80000000.0, 0.85]], "well": {"b": 0.5, "decline_per_day": 0.0012, "limit": 1500.0, "plateau_days": 365.0, "plateau_rate": 20000.0, "ramp_days": 90.0}}, "reserves": {"one_p_bbl": 1826545.8465205366, "produced_bbl": 23238419.3194292, "three_p_bbl": 23575783.809800997, "two_p_bbl": 9166204.722151369}, "type_curve": {"rates": [100.0, 80.0, 96.0]}, "worked": {"days_to_limit_after_plateau": 4419.13952783518, "eur_bbl": 32404624.04158057, "plateau_bbl": 7300000.0, "ramp_bbl": 900000.0, "rate_after_limit": 0.0, "rate_day_1000": 11357.64133590849, "tail_bbl": 24204624.04158057}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the field_development production-profile core (production_profile, production_schedule, water_production): public API review, one synthetic well and a two-well field worked by hand with Arps decline, watercut water, gas and reserves categories, and an Arps exponent sweep. No correctness defect was found in the reviewed functions, so no code is changed; five open findings are recorded.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

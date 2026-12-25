@@ -1,0 +1,22 @@
+{
+  "artifacts": {
+    "README.md": "b8309bb8afd4d5ba6bf53d8c11534e8fa5393051a47001a3f87ea5fce8d741ff",
+    "changes.json": "dd9da0333cc78b5768218e271b47478e140bbd07bf1303fdf120b62108610987",
+    "index.html": "409fd2d4a8bd23261bcd06603c5eb703d87e1a8c814434157f90dd99d53d6127",
+    "results.json": "14e9e0ea995359c924f48fb3976b37fdae036c524f68ce964832192fe5ca4476"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_field_development_module_report.py": "7fc6be1d9a184cbab4ab1c4af604be0696775605052c6fea63926e4298703d8b",
+    "src/digitalmodel/field_development/production_profile.py": "aea56d61c9a7852af5f1f6f710f44aec4e9733073a169ba8a821a30cb2ba8db9",
+    "src/digitalmodel/field_development/production_schedule.py": "f8dc5f4b602cb8cf4ccb4e06db63027731f5f4e3cf165308334f2a4bfb0cf392",
+    "src/digitalmodel/field_development/water_production.py": "136ac53cfc90da37ef4c1753b5d392ccea0c9ae5d22cf5840bba2689bcc7b6e7",
+    "src/digitalmodel/marine_ops/arps.py": "a0b74182a0e150e79327de195d8d2b27f90026d304823b1092f4252dd62dec85",
+    "tests/field_development/test_production_profile.py": "310963645cb550ef58469bdd1093bf5ffb62516fb564149acbb39c31cbad8429",
+    "tests/field_development/test_production_schedule.py": "8c5c2a8bc20ddb174e96636ed52d4a50a3cd02a72dbe25ac14e189d2fb2ec5d6",
+    "tests/reporting/test_field_development_module_report.py": "fd7cd33e25996636b592b2d90dfde76f3abcceb354be2c6c0c1abfee240af47c"
+  }
+}
