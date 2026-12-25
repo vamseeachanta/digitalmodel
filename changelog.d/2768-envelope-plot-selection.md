@@ -1,0 +1,1 @@
+- `plot_envelopes()` rejects an empty selection and envelopes from more than one vessel before importing the plotter, instead of drawing an empty or mistitled figure.

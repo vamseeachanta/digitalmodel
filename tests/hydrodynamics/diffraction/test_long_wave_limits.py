@@ -7,6 +7,8 @@ The comparators are textbook results; each test states the expected value from
 first principles, not from the implementation.
 """
 import math
+import re
+import sys
 
 import pytest
 
@@ -43,6 +45,84 @@ class TestWavenumber:
     def test_rejects_invalid(self, omega, h):
         with pytest.raises(ValueError):
             wavenumber(omega, h, G)
+
+    # Issue #6392: omega^2 / g or omega^2 h / g outside the normal float range gave
+    # NaN (overflow) or ZeroDivisionError (underflow) instead of a clear refusal.
+    @pytest.mark.parametrize("omega,h,g,name", [
+        (1e160, 10.0, G, "omega^2 / g"),        # omega^2 overflows
+        (1e160, math.inf, G, "omega^2 / g"),    # deep water returned inf
+        (1e-200, 10.0, G, "omega^2 / g"),       # omega^2 underflows to 0
+        (1e-160, 10.0, G, "omega^2 / g"),       # subnormal: 3 significant digits
+        (1.0, 10.0, 1e-310, "omega^2 / g"),     # tiny gravity overflows the quotient
+        (100.0, 1e306, G, "omega^2 h / g"),     # product overflows
+        (1e-150, 1e-10, G, "omega^2 h / g"),    # product underflows
+        # #6627 after-merge read: every term normal, but k = x / h overflowed to inf.
+        (math.sqrt(sys.float_info.max), sys.float_info.min, 1.0, "k ="),
+        (math.sqrt(sys.float_info.max), 1e-307, 1.0, "k ="),
+        (1e154, 1e-309, 1.0, "k ="),            # true ln k = 710.36 > ln(max)
+    ])
+    def test_refuses_out_of_range_dispersion_terms(self, omega, h, g, name):
+        with pytest.raises(ValueError, match=re.escape(name)):
+            wavenumber(omega, h, g)
+
+    def test_expected_rao_refuses_infinite_wavenumber(self):
+        # Was inf, which judge would read as a wavelength of 0.
+        with pytest.raises(ValueError, match=re.escape("k =")):
+            expected_rao("pitch", 1e154, 0.0, 1e-309, 1.0)
+
+    # #6627 after-merge read: omega^2 subnormal with g < 1 left omega^2 / g normal but
+    # carrying the subnormal's rounding (2.5e-162^2 / 1e-300 gave 4.94e-24, 21 % low).
+    @pytest.mark.parametrize("omega,h,g,expected", [
+        (2.5e-162, math.inf, 1e-300, 6.25e-24),                   # 6.25e-324 / 1e-300
+        (1.2345678e-160, math.inf, 1e-20, 1.52415765279684e-300),  # 1.2345678^2 = 1.52415765...
+        # kh ~ 1e-145, so k = sqrt(k_deep / h) = 1.2345678e-160 / sqrt(1e-20 * 1e10)
+        (1.2345678e-160, 1e10, 1e-20, 1.2345678e-155),
+        # omega^2 = 1e320 overflows, but omega^2 / g = 1e20 is a normal float
+        (1e160, math.inf, 1e300, 1e20),
+    ])
+    def test_omega_squared_outside_range_but_quotient_normal(self, omega, h, g, expected):
+        # abs=0: the default abs=1e-12 would pass any value this small.
+        assert wavenumber(omega, h, g) == pytest.approx(expected, rel=1e-13, abs=0.0)
+
+    def test_scaled_quotient_with_numpy_types(self):
+        np = pytest.importorskip("numpy")
+        # deep water at kh = 1e21: k = omega^2 / g = 1e20
+        k = wavenumber(np.float64(1e160), np.int64(10), np.float64(1e300))
+        assert k == pytest.approx(1e20, rel=1e-13)
+        with pytest.raises(ValueError, match="gravity"):
+            wavenumber(np.float64(1e160), np.int64(10), np.float64(np.nan))
+
+    @pytest.mark.parametrize("bad", [True, False, None, "1.0", math.inf, -math.inf])
+    def test_refuses_non_numeric_omega(self, bad):
+        with pytest.raises(ValueError, match="frequency"):
+            wavenumber(bad, 10.0, G)
+
+    @pytest.mark.parametrize("bad", [True, None, "10", math.nan, -1.0])
+    def test_refuses_non_numeric_depth(self, bad):
+        with pytest.raises(ValueError, match="depth"):
+            wavenumber(1.0, bad, G)
+
+    @pytest.mark.parametrize("bad", [True, None, "9.8", math.nan, math.inf, 0.0])
+    def test_refuses_non_numeric_gravity(self, bad):
+        with pytest.raises(ValueError, match="gravity"):
+            wavenumber(1.0, 10.0, bad)
+
+    def test_numpy_scalars_accepted(self):
+        np = pytest.importorskip("numpy")
+        k = wavenumber(np.float64(0.5), np.int32(100), np.float32(G))
+        assert k == pytest.approx(wavenumber(0.5, 100.0, float(np.float32(G))), rel=1e-15)
+        with pytest.raises(ValueError, match="frequency"):
+            wavenumber(np.bool_(True), 10.0, G)
+
+    @pytest.mark.parametrize("omega,h", [
+        (2 * math.pi / 90_000.0, 0.01),   # longest period, shallowest depth of the lookup table
+        (2 * math.pi / 0.1, 12_000.0),    # shortest period, deepest
+        (2 * math.pi / 90_000.0, 12_000.0),
+        (2 * math.pi / 0.1, 0.01),
+    ])
+    def test_lookup_table_corners_still_solve(self, omega, h):
+        k = wavenumber(omega, h, G)
+        assert abs(omega ** 2 - G * k * math.tanh(k * h)) <= 1e-9 * omega ** 2
 
 
 class TestDynamicAmplification:

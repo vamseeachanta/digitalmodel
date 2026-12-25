@@ -531,86 +531,19 @@ class LoadScalingValidator:
         print("4. Combine loads")
         print("5. Save output files")
         
-        print("\n" + "─" * 50)
-        print("PROCESSING CHAIN TEST:")
-        
-        # Simulate processing one condition
-        print("\nTest Condition:")
-        print("  Fatigue Condition ID: 1")
-        print("  Wind Speed: 15 m/s")
-        print("  Wave Height: 0.75 m")
-        print("  Configuration: fsts_l015")
-        print("  Strut: 1")
-        
-        # Step through the process
-        print("\n" + "─" * 50)
-        print("PROCESSING STEPS:")
-        
-        # Step 1
-        print("\n1. LOAD REFERENCE DATA:")
-        print("   Wind reference: fsts_l015_mwl_wind01_Strut1.csv")
-        print("   Wave reference: fsts_l015_mwl_wave01_Strut1.csv")
-        print("   ✓ Files loaded successfully")
-        
-        # Step 2
-        wind_scale = (15 / 10) ** 2
-        wave_scale = 0.75 / 0.5
-        print("\n2. CALCULATE SCALING:")
-        print(f"   Wind scale: (15/10)² = {wind_scale:.3f}")
-        print(f"   Wave scale: 0.75/0.5 = {wave_scale:.3f}")
-        print("   ✓ Scaling factors calculated")
-        
-        # Step 3
-        print("\n3. APPLY SCALING:")
-        print(f"   Wind: Reference × {wind_scale:.3f}")
-        print(f"   Wave: Reference × {wave_scale:.3f}")
-        print("   ✓ Scaling applied to time series")
-        
-        # Step 4
-        print("\n4. COMBINE LOADS:")
-        print("   Combined = Wind_scaled + Wave_scaled")
-        print("   ✓ Loads combined by superposition")
-        
-        # Step 5
-        print("\n5. SAVE OUTPUT:")
-        print("   Output file: output/fsts_l015/FC001_Strut1_combined.csv")
-        print("   Format: CSV with time and effective_tension columns")
-        print("   ✓ Output file saved")
-        
-        # Summary statistics
-        print("\n" + "─" * 50)
-        print("OUTPUT STATISTICS (simulated):")
-        print("  Max combined tension: 2145.3 kN")
-        print("  Mean combined tension: 1523.7 kN")
-        print("  Std deviation: 187.4 kN")
-        print("  Duration: 200.0 seconds")
-        print("  Time step: 0.1 seconds")
-        print("  Data points: 2000")
-        
-        # Final verification
-        print("\n" + "─" * 50)
-        print("CHAIN VERIFICATION:")
-        print("✓ Input files readable")
-        print("✓ Scaling formulas applied correctly")
-        print("✓ Load combination performed")
-        print("✓ Output format correct")
-        print("✓ Statistics within expected ranges")
-        
-        print_success("Complete processing chain is valid!")
-        
-        if not wait_for_confirmation("Is the complete processing chain correct?"):
-            print_error("Processing chain validation rejected by user")
-            self.all_steps_passed = False
-            return False
-        
-        print_success("Step 6 completed and confirmed")
+        # Nothing below runs: no files are read, scaled or written. The step is
+        # recorded as NOT RUN so the report cannot say every step passed (#6509).
+        print_warning("Step 6 is NOT RUN: no chain runner is wired into this tool.")
+        print("Run the chain with: python -m digitalmodel.structural.fatigue_apps.load_scaling "
+              "<config.yml>, then check its output files.")
+        self.all_steps_passed = False
         self.validation_log.append({
             'step': 6,
             'name': 'Processing Chain',
-            'status': 'PASSED'
+            'status': 'NOT RUN'
         })
         return True
-    
+
     def generate_validation_report(self):
         """Generate final validation report"""
         print_header("VALIDATION REPORT")
@@ -640,7 +573,7 @@ class LoadScalingValidator:
             print("  Wave Scaling: F = F_ref × (Hs/0.5)")
             print("  Combination:  F_total = F_wind + F_wave")
         else:
-            print_error("\n✗ SOME VALIDATION STEPS FAILED")
+            print_error("\n✗ SOME VALIDATION STEPS FAILED OR WERE NOT RUN")
             print("Please review the failed steps and correct the implementation")
         
         # Save report to file
@@ -680,7 +613,7 @@ def main():
     print("  • Load combination (superposition)")
     print("  • Sample data processing")
     print("  • Scaling factors calculation")
-    print("  • Complete processing chain")
+    print("  • Complete processing chain (not run: reported as NOT RUN)")
     
     print(f"\n{Colors.WARNING}Note: You will be asked to confirm each step before proceeding.{Colors.ENDC}")
     

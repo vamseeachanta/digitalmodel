@@ -1,0 +1,26 @@
+{
+  "artifacts": {
+    "README.md": "eccec6ea44e2ca85a3181c484a50b360c707ba77d4169b3ed16ba74d41d4bd79",
+    "changes.json": "6926e93296f0749eafaa7faa1d97f7c9b2e5142873be23fef44895bb8f6dc1a2",
+    "index.html": "165508f4c07d95c1a89b6db38242e9e1a9e234ddb105d4f296db3a734abdc643",
+    "results.json": "bd628af0126b070f899ccf41ff8c8b45d027249d6fe9f01ca2656d12fd628bc4"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_weather_window_module_report.py": "0b5ba7a0ba6341da9b2ae45d65ece061d2590a793366cf16dd8638434bc42d01",
+    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/orcaflex/weather_window.py": "4126eea5ef1ddd30ae5327b46bd5bb3768e53670ee33ecef7652f7647985e221",
+    "src/digitalmodel/weather_window/__init__.py": "6df9ebdb62e78f4e029d3e26eef311a00935441c5656bfe4740fe62f53693a5e",
+    "src/digitalmodel/weather_window/docs/agent-pack.md": "ff645f70ff98d219788453eb09a33eba2890c68e68101165f609936ecf83d7c6",
+    "src/digitalmodel/weather_window/forecast.py": "c3c7d8638ac4b481628f4209ef62d7424d200adb4b0b228c0dc85d7419c0dada",
+    "src/digitalmodel/weather_window/om_workability.py": "3fa80612736d4c10fc25acf13a003d18327c57f1ca76d0a02e6dff6cd79307ef",
+    "src/digitalmodel/weather_window/workflow.py": "e548ab95f95fe84526246b931e476df98b9bd14a6e59c0bdb1cab5b465d14bab",
+    "tests/reporting/test_weather_window_module_report.py": "2b89dd934f70ddc8a3fcc7b3979faa58f2fba91bc7b81ae8a344b6e8ee5beb20",
+    "tests/weather_window/test_forecast_window.py": "20e8ef15f9091d6350158294af3eec948a49cf6091c762ed1b3a3398f95bc568",
+    "tests/weather_window/test_om_workability.py": "2a13688ebc9f03ab1162378623ad0ff7cf386ee64c9965a00f0b104c016599f0",
+    "tests/weather_window/test_workability.py": "f480742252d6ea70692d3c40dac68d1384d6f1b41a2a77c323d9969a4f649f2b"
+  }
+}

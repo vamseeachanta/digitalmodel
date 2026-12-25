@@ -141,7 +141,9 @@ def _lifting_criteria(**overrides) -> LiftingCriteria:
         max_equilibrium_heel_deg=5.0,
         residual_area_ratio_min=1.4,
         residual_range_limit_deg=40.0,
-        citation=Citation("46 CFR Part 173 Subpart B", "2024", "173.005-series"),
+        citation=Citation(
+            "Project lifting criteria (example)", "job-specific", "owner specification"
+        ),
     )
     kwargs.update(overrides)
     return LiftingCriteria(**kwargs)
@@ -502,7 +504,7 @@ def test_lifting_check_passes_criteria():
         0.1829268 * math.sin(math.radians(result.equilibrium_heel_deg)), rel=1e-6
     )
     assert result.residual_area_ratio > 100.0  # barge GZ dwarfs the lift
-    assert "46 CFR Part 173" in by_key["lifting_residual_area_ratio"].citation
+    assert "Project lifting criteria" in by_key["lifting_residual_area_ratio"].citation
 
 
 def test_lifting_equilibrium_heel_exceeding_limit_fails():
@@ -593,3 +595,104 @@ def test_max_kg_criterion_failing_at_zero_kg_reports_none():
     governing = governing_kg_limit(limits)
     assert governing.key == "imo_gz_30"
     assert governing.kg_limit_m is None
+
+
+# -- #6177: lifting-criteria citation -----------------------------------------------
+# 46 CFR Part 173 Subpart B (173.005-173.025) states no 5 deg equilibrium-heel
+# limit and no 1.4 residual-area ratio; only the cosine heeling arm
+# HA = HA0 cos(T) matches it, at 173.025(c).
+
+
+def _lifting_example_block():
+    from digitalmodel.vessel_stability_screening import workflow
+
+    doc = workflow.__doc__
+    start = doc.index("      lifting:")
+    end = doc.index("      max_kg:", start)
+    return doc[start:end]
+
+
+def test_lifting_example_does_not_cite_part_173_for_its_thresholds():
+    block = _lifting_example_block()
+    assert "max_equilibrium_heel_deg: 5.0" in block
+    assert "residual_area_ratio_min: 1.4" in block
+    assert "Part 173" not in block
+
+
+def test_crane_heeling_arm_docstring_names_173_025_c():
+    assert "173.025(c)" in CraneHeelingCase.__doc__
+
+
+def test_lifting_fixture_citation_is_not_part_173():
+    assert "173" not in str(_lifting_criteria().citation)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"max_equilibrium_heel_deg": float("nan")},
+        {"max_equilibrium_heel_deg": 5.0, "residual_area_ratio_min": float("nan")},
+        {"max_equilibrium_heel_deg": 5.0, "residual_range_limit_deg": float("nan")},
+    ],
+)
+def test_lifting_criteria_reject_nan(kwargs):
+    with pytest.raises(ValueError):
+        LiftingCriteria(citation=_lifting_criteria().citation, **kwargs)
+
+
+def test_lifting_criteria_accept_numpy_int32():
+    np = pytest.importorskip("numpy")
+    crit = LiftingCriteria(
+        max_equilibrium_heel_deg=np.int32(5),
+        citation=_lifting_criteria().citation,
+        residual_range_limit_deg=np.int32(40),
+    )
+    case = CraneHeelingCase.from_hook_load("main crane", np.int32(100), np.int32(15))
+    result = lifting_check(_curve(), case, W, crit, downflooding_angle_deg=None)
+    assert result.passed
+    assert result.equilibrium_heel_deg == pytest.approx(1.9377, abs=5e-3)
+
+
+# -- #6492 follow-up (after-merge read): 46 CFR 173.020(d) heel limits --------------
+# 173.020(c)-(d) lets a vessel within the hull-proportion ranges show it will not
+# heel beyond main-deck immersion / bilge emergence (protected, partially
+# protected, Great Lakes summer) or half the freeboard / half the draft (exposed,
+# Great Lakes winter). Those are geometric heel limits, so the docstrings must
+# not say Subpart B has no equilibrium-heel limit.
+
+
+def test_lifting_criteria_docstring_names_173_020_d_heel_limits():
+    doc = LiftingCriteria.__doc__
+    assert "no equilibrium-heel limit" not in doc
+    assert "no numeric heel limit" in doc
+    assert "173.020(d)" in doc
+
+
+def test_module_docstring_names_173_020_d_heel_limits():
+    from digitalmodel.naval_architecture import vessel_stability_screening as mod
+
+    assert "states neither of these two" not in mod.__doc__
+    assert "173.020(d)" in mod.__doc__
+
+
+def test_lifting_example_names_40_deg_as_173_020_b_area_cap():
+    block = _lifting_example_block()
+    assert "states none of" not in block
+    assert "40 deg" in block and "area cap in 173.020(b)" in block
+    assert "3.05 m-deg (protected/partially protected)" in block
+
+
+@pytest.mark.parametrize(
+    "hook_load, outreach",
+    [(float("nan"), 15.0), (100.0, float("nan")), (float("inf"), 15.0)],
+)
+def test_crane_case_rejects_non_finite_hook_inputs(hook_load, outreach):
+    with pytest.raises(ValueError):
+        CraneHeelingCase.from_hook_load("main crane", hook_load, outreach)
+
+
+def test_crane_case_numpy_int64_moment_matches_float():
+    np = pytest.importorskip("numpy")
+    case = CraneHeelingCase(name="main crane", heeling_moment_t_m=np.int64(1500))
+    # 1500 / 8200 = 0.18292683 m at zero heel
+    assert case.heeling_arm_m(8200.0, 0.0) == pytest.approx(0.18292683, rel=1e-7)

@@ -1,0 +1,37 @@
+atlas_id: f6cd4d89a6e2
+basename: mudmat_bearing_capacity
+physics: utilization_threshold
+response: governing_utilisation
+axes:
+- name: vertical_load_kN
+  scale: linear
+  grid:
+  - 1500.0
+  - 2000.0
+  - 2500.0
+  - 3000.0
+  - 3500.0
+- name: undrained_shear_strength_kpa
+  scale: linear
+  grid:
+  - 12.0
+  - 16.0
+  - 20.0
+  - 24.0
+  - 28.0
+validation:
+  metric: max_rel_error
+  max_rel_error: 0.023534573364368566
+  threshold: 0.1
+  passes: true
+provenance:
+  basename: mudmat_bearing_capacity
+  code_version: d0ffe413c
+  standards:
+  - id: DNV-RP-C212
+    edition: 2021-09
+  response_kwargs: {}
+  workflow_id: mudmat-bearing-capacity
+  content_fingerprint: f6cd4d89a6e2baa297a0ea3e08c6c033cc494b44a10484b6cd93be3e3f03c4c1
+  input_template_sha256: 896f57a1fa4a817ba25a4863791cc8afe7ed46a67734a24adbeb3066391ed24d
+  content_fingerprint_scheme: ast-v2

@@ -217,16 +217,16 @@ def absolute_peak_loads(
 def low_kc_horizontal_coefficient(KC_extreme: float, KC_anchor: float, C_H_anchor: float) -> float:
     """Clause 3.6.4: inverse-KC adjustment below a supplied Table 3-9 anchor.
 
-    The first-column KC coordinate and coefficient are explicit user inputs.
-    Only 0 < KC <= anchor is supported. No zero-wave limit or other
-    extrapolation is established; the result is not a separate inertia term.
-    """
+    KC coordinate and coefficient are explicit inputs; 0 < KC <= anchor. No
+    zero-wave limit is established: C_H overflow is refused, and the inputs
+    are taken as floats so int32 cannot wrap (issue 6253)."""
     _finite("KC_extreme", KC_extreme, positive=True)
     _finite("KC_anchor", KC_anchor, positive=True)
     _finite("C_H_anchor", C_H_anchor, minimum=0)
     if KC_extreme > KC_anchor:
         raise ValueError("KC_extreme must not exceed KC_anchor")
-    return C_H_anchor * KC_anchor / KC_extreme
+    _finite("C_H (overflow)", C_H := float(C_H_anchor) * float(KC_anchor) / float(KC_extreme))
+    return C_H
 
 
 def submerged_weight_per_meter(

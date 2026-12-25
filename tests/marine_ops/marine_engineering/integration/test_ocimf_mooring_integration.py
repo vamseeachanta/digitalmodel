@@ -33,9 +33,9 @@ class TestOCIMFMooringIntegration:
     """Integration tests for OCIMF environmental forces and mooring analysis."""
 
     @pytest.fixture
-    def output_dir(self):
+    def output_dir(self, tmp_path):
         """Create output directory for test charts."""
-        output_path = Path(__file__).parent / "charts" / "ocimf_mooring"
+        output_path = tmp_path / "charts" / "ocimf_mooring"
         output_path.mkdir(parents=True, exist_ok=True)
         return output_path
 

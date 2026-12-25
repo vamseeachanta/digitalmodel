@@ -3,6 +3,7 @@ from copy import deepcopy
 from html import escape
 import hashlib
 from pathlib import Path
+import re
 import runpy
 
 import pytest
@@ -11,7 +12,7 @@ from digitalmodel.code_sensitivity import REGISTRY, code_sensitivity
 from digitalmodel.code_sensitivity.fea_capacity import (
     CODE_NOT_HELD, FEA, PADEYE_ROWS, CapacityRow, capacity_rows, fea_preparation,
 )
-from digitalmodel.code_sensitivity.report import render_report
+from digitalmodel.code_sensitivity.report import fmt_number, render_report
 from digitalmodel.code_sensitivity.workflow import router
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -107,7 +108,8 @@ def test_every_module_renders_the_template_in_order(module):
     for row in result["codes"]:
         assert row["code"].replace("&", "&amp;") in capacity
         if row["value"] is not None:
-            assert f'{row["value"]:.5g}' in capacity
+            assert f'<td>{fmt_number(row["value"])}</td>' in capacity  # four significant figures, no exponent
+    assert not re.search(r"<td>-?\d(\.\d+)?e[+-]\d+</td>", doc)  # no exponent form in any table cell
     assert "Appendix — full working" in appendix
     assert doc.count("page-break-before: always") == 1  # one CSS rule covers both breaks
     assert ".capacity, .appendix { break-before: page; page-break-before: always; }" in doc
@@ -124,8 +126,8 @@ def test_module_without_registered_fea_says_so():
 def test_padeye_r2_answer_and_fea_placeholder():
     doc = render_report(padeye(), revision="r2")
     front, capacity, _ = sections(doc)
-    assert ("Governing utilisation of the padeye checks: DNVGL-ST-N001 (2016-06) gives 0.86366, PASS. "
-            "Other comparable codes: DNV 2.7-3 (2011-05) 1.4358, FAIL. Comparable codes change the verdict. "
+    assert ("Governing utilisation of the padeye checks: DNVGL-ST-N001 (2016-06) gives 0.8637, PASS. "
+            "Other comparable codes: DNV 2.7-3 (2011-05) 1.436, FAIL. Comparable codes change the verdict. "
             "FEA capacity: not established (6 methods listed on page 2, none solved)") in front
     assert '<td class="pass">PASS</td>' in capacity and '<td class="fail">FAIL</td>' in capacity
     for row in PADEYE_ROWS:
@@ -196,7 +198,7 @@ def test_registered_rows_hold_no_values():
     assert {r.kind for r in PADEYE_ROWS} == {FEA, CODE_NOT_HELD}
 
 
-def test_committed_padeye_r3_matches_the_example_script(tmp_path, monkeypatch):
+def test_committed_padeye_page_matches_the_example_script(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "docs/domains/lifting").mkdir(parents=True)
     runpy.run_path(str(ROOT / "examples/code_sensitivity/padeye_spread.py"), run_name="__main__")
@@ -210,5 +212,5 @@ def test_workflow_writes_the_template_report(tmp_path):
         "outputs": {"directory": "out", "report_html": "padeye.html", "report_revision": "r2"}}}
     payload = router(cfg)["code_sensitivity"]
     doc = Path(payload["report_html"]).read_text(encoding="utf-8")
-    assert "Calculation report r2" in doc and "DNV 2.7-3 (2011-05) gives 1.4358, FAIL" in doc
+    assert "Calculation report r2" in doc and "DNV 2.7-3 (2011-05) gives 1.436, FAIL" in doc
     assert Path(payload["summary_json"]).is_file()

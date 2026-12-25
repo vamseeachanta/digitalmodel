@@ -7,11 +7,17 @@
     "implementation": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
     "symbol": "DnvStF101Strategy._check_combined_loading",
     "reviewed_revision": "3a5ea5e79f1197335d032c6d6b17cb8751d9911f",
-    "sha256": "eb3a2a3a54ef3a7cd4a9c74bd4f2fe41c55643a712869b631b8cd877b179f84b",
+    "reviewed_revision_role": "historical baseline",
+    "sha256": "9e0407a79ce5e57bca05e22c240c0e3f693ad7d33448489050b9652dbe3eca96",
+    "calculation_source": {
+      "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
+      "sha256": "9e0407a79ce5e57bca05e22c240c0e3f693ad7d33448489050b9652dbe3eca96",
+      "changes_since_baseline": "#6112: moment and tension terms use gamma_sc_other; #6356: propagation validity flags only; the review's comparison points are unaffected"
+    },
     "expression": "sqrt(m**2 + n**2 + q**2)",
     "terms": {
-      "m": "gamma_sc * gamma_m * abs(bending_moment) / M_p",
-      "n": "gamma_sc * gamma_m * abs(effective_tension) / S_p",
+      "m": "gamma_sc_other * gamma_m * abs(bending_moment) / M_p (#6112)",
+      "n": "gamma_sc_other * gamma_m * abs(effective_tension) / S_p (#6112)",
       "q": "(internal_pressure - external_pressure) / p_c"
     },
     "wall_basis": "t2: nominal wall minus corrosion allowance",
