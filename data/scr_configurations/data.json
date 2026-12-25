@@ -26,7 +26,8 @@
   "wave_period_s": "s",
   "current_reference_speed_m_per_s": "m/s",
   "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)",
-  "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s"
+  "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s",
+  "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m"
  },
  "records": [
   {
@@ -281,6 +282,23 @@
       0.7
      ]
     }
+   },
+   "stress_joint": {
+    "end": "A",
+    "line_type": "TSJ",
+    "length_m": 9.144,
+    "target_segment_length_m": 0.54864,
+    "source_name": "TSJ Profile",
+    "arc_length_m": [
+     0.0,
+     9.144
+    ],
+    "od_m": [
+     0.347472,
+     0.231775
+    ],
+    "id_m": 0.180975,
+    "coating_thickness_m": 0.0
    }
   },
   {
