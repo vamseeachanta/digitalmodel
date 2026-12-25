@@ -221,10 +221,11 @@ def test_forward_reference_already_in_source_is_kept(runner):
     assert (row["outcome"], row["reference_order"]) == ("pass", [])
 
 
-@pytest.mark.parametrize("value", [math.nan, None, True, np.bool_(True), 1.0, 1 + 2j,
-                                   np.timedelta64(1, "s"), timedelta(seconds=1)])
+@pytest.mark.parametrize("value", [math.nan, np.float32("nan"), None, 1 + 2j,
+                                   np.timedelta64(1, "s"), timedelta(seconds=1),
+                                   np.datetime64("2026-01-01")])
 def test_non_name_values_are_not_references(runner, value):
-    # NaN, None, booleans, floats, complex and durations name no object.
+    # NaN, None, complex, durations and np.datetime64 name no object.
     after = {"Lines": [{"Name": "L1", "Connection": [value]}], "6DBuoys": [{"Name": value}]}
     before = {"6DBuoys": after["6DBuoys"], "Lines": after["Lines"]}
     assert runner._forward_references(after) == set()
@@ -234,10 +235,12 @@ def test_non_name_values_are_not_references(runner, value):
 @pytest.mark.parametrize("name, reference", [
     (7, 7), (np.int32(3), np.int32(3)), (np.int64(3), 3), ("7", 7), (7, "7"),
     (date(2026, 1, 1), date(2026, 1, 1)), (datetime(2026, 1, 1, 12), datetime(2026, 1, 1, 12)),
+    (True, True), (np.bool_(True), True), (1.0, 1.0), (np.float64(1.5), 1.5),
+    (np.float32(1.5), 1.5), (math.inf, math.inf),
 ])
 def test_number_and_date_names_are_references(runner, name, reference):
-    # YAML 1.1 reads an unquoted Name: 7 or 2026-01-01 as int or date; OrcaFlex
-    # names are text, so both sides match as text.
+    # YAML 1.1 reads an unquoted Name: 7, 1.5, On or 2026-01-01 as int, float,
+    # bool or date; OrcaFlex names are text, so both sides match as text.
     after = {"Lines": [{"Name": "L1", "Connection": [reference]}], "6DBuoys": [{"Name": name}]}
     before = {"6DBuoys": after["6DBuoys"], "Lines": after["Lines"]}
     row = runner._compare(before, after)
@@ -245,7 +248,8 @@ def test_number_and_date_names_are_references(runner, name, reference):
         "reference-order", [["Lines", "6DBuoys"]])
 
 
-@pytest.mark.parametrize("name", ["B1", "'7'", "7", "2026-01-01", "12:30:00"])
+@pytest.mark.parametrize("name", ["B1", "'7'", "7", "2026-01-01", "12:30:00", "1.5", "7.0",
+                                  "1:30.5", "Yes", "On"])
 def test_line_moved_before_a_buoy_of_any_name_fails(runner, tmp_path, name):
     # The converter puts Lines (07) before 6DBuoys (08) whatever the buoy name.
     text = (f"General:\n  StageDuration: [10]\n6DBuoys:\n  - Name: {name}\n    Mass: 1\n"
@@ -269,3 +273,17 @@ def test_dependency_moved_takes_precedence_over_reference_order(runner):
     row = runner._compare(before, after)
     assert (row["failure_class"], row["dependency_moved"], row["reference_order"]) == (
         "dependency-moved", ["BaseFile"], [["Lines", "6DBuoys"]])
+
+
+@pytest.mark.parametrize("name, reference", [(7, 7.0), (7.0, 7), (1, True), (True, 1.0)])
+def test_int_float_and_bool_names_stay_apart(runner, name, reference):
+    # As text, 7, 7.0 and True are three names, so they do not match.
+    after = {"Lines": [{"Name": "L1", "Connection": [reference]}], "6DBuoys": [{"Name": name}]}
+    before = {"6DBuoys": after["6DBuoys"], "Lines": after["Lines"]}
+    assert runner._compare(before, after)["reference_order"] == []
+
+
+def test_int_dict_key_is_a_reference(runner):
+    after = {"Groups": {"Structure": {7: "Model"}}, "Winches": [{"Name": 7}]}
+    before = {"Winches": after["Winches"], "Groups": after["Groups"]}
+    assert runner._compare(before, after)["reference_order"] == [["Groups", "Winches"]]

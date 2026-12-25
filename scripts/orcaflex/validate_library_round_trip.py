@@ -8,7 +8,8 @@ only. A dependency key (BaseFile, IncludeFile, RestartingFrom) that changes
 top-level position fails as dependency-moved, because OrcaFlex loads a file in
 order. A top-level section that names an object defined only in a later
 section, where the source did not, fails as reference-order; a name may be
-text, an integer or a date, as YAML reads an unquoted name. Rows carry no
+text, a bool, an integer, a float or a date, as YAML reads an unquoted name,
+and is compared as text. Rows carry no
 model values. Runs print JSON lines and exit 0 whatever the outcomes; a root with no library file, or an unknown --only path, exits 2.
 
 Usage: PYTHONPATH=src python scripts/orcaflex/validate_library_round_trip.py
@@ -20,6 +21,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 import tempfile
@@ -102,18 +104,25 @@ def _split_and_merge(single: Path, work: Path, tag: str) -> tuple[object, int]:
 def _name(value: object) -> str | None:
     """``value`` as an object name, or None if it cannot name an object.
 
-    Accepts text, a non-bool integer (Python or NumPy, not np.timedelta64) and
-    a date or datetime, each as its text form: YAML 1.1 reads an unquoted
-    ``Name: 7`` as int 7, ``2026-01-01`` as a date and ``12:30:00`` as int
-    45000, and a reference written the same way loads the same way. Refuses
-    (returns None for) bool, NumPy bool, float and NaN, None, complex,
-    timedelta and every container: a float or bool would collide with an int
-    in a set (``1.0 == 1 == True``).
+    YAML 1.1 reads an unquoted name by its look: ``Name: 7`` as int 7,
+    ``1.5`` as float 1.5, ``On`` or ``Yes`` as True, ``2026-01-01`` as a date
+    and ``12:30:00`` as int 45000; a reference written the same way loads the
+    same way. So each is read as text: a bool or NumPy bool as
+    ``str(bool(value))`` (checked before int, as bool is an int), a non-bool
+    integer (Python or NumPy, not np.timedelta64) as ``str(int(value))``, a
+    non-NaN float or NumPy float as ``repr(float(value))``, and a date or
+    datetime as ISO text. Int 7 and float 7.0 stay apart (``"7"``, ``"7.0"``).
+    None (``node.get("Name")`` of a dict with no Name), NaN, complex,
+    durations, np.datetime64 and every container name nothing (None).
     """
     if isinstance(value, str):
         return value
-    if isinstance(value, (int, np.integer)) and not isinstance(value, (bool, np.timedelta64)):
+    if isinstance(value, (bool, np.bool_)):
+        return str(bool(value))
+    if isinstance(value, (int, np.integer)) and not isinstance(value, np.timedelta64):
         return str(int(value))
+    if isinstance(value, (float, np.floating)):
+        return None if math.isnan(value) else repr(float(value))
     return value.isoformat(sep=" ") if isinstance(value, datetime) else (
         value.isoformat() if isinstance(value, date) else None)
 
