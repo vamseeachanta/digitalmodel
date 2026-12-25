@@ -1,1 +1,2 @@
 - The input-database register counts the flexible riser configuration catalogue `data/flexible_riser_configurations/` (10 configuration records, register revision 16), and a `records` row whose `citation_id` is not in `sources.yml` now stops generation (#7291).
+- The line-pipe population test fixture declares the citation its records use, as the register now requires (#7291).
