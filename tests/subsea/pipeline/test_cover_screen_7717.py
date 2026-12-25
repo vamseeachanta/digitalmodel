@@ -201,3 +201,44 @@ def test_flush_cover_reports_no_berm():
 def test_invalid_berm_inputs_are_refused(overrides):
     with pytest.raises(ValueError):
         screen(**overrides)
+
+
+# Required download in the same form as upheaval_buckling.py's
+# pipeline.required_download: {value, unit}, unit N/m or lbf/in. The comparator
+# is the exact conversion 1 lbf/in = 4.4482216152605 N / 0.0254 m.
+LBF_PER_IN = 4.4482216152605 / 0.0254
+
+
+def test_required_download_with_unit_matches_n_per_m_value():
+    result = screen(required_download={"value": 40.0, "unit": "lbf/in"})
+    d = result["download"]
+    assert d["required_n_per_m"] == pytest.approx(40.0 * LBF_PER_IN, rel=1e-12)
+    assert d["required_input"] == {"value": 40.0, "unit": "lbf/in"}
+    same = screen(required_download_n_per_m=40.0 * LBF_PER_IN)["download"]
+    assert d["margin_n_per_m"] == pytest.approx(same["margin_n_per_m"], rel=1e-12)
+    assert d["status"] == same["status"]
+
+
+def test_required_download_is_read_as_upheaval_buckling_reads_it():
+    from digitalmodel.subsea.pipeline.upheaval_buckling import UpheavalBuckling
+
+    for demand in ({"value": 8000.0, "unit": "N/m"}, {"value": 40.0, "unit": "lbf/in"}):
+        upheaval = UpheavalBuckling().get_required_download({"required_download": demand})
+        cover = screen(required_download=demand)["download"]["required_n_per_m"]
+        assert cover == upheaval
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"required_download": {"value": 40.0, "unit": "kN/m"}},
+        {"required_download": {"value": 0.0, "unit": "N/m"}},
+        {"required_download": {"value": 40.0}},
+        {"required_download": 8000.0},
+        {"required_download": {"value": 8000.0, "unit": "N/m"},
+         "required_download_n_per_m": 8000.0},
+    ],
+)
+def test_invalid_required_download_is_refused(overrides):
+    with pytest.raises(ValueError, match="required_download"):
+        screen(**overrides)
