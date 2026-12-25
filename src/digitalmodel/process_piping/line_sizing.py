@@ -12,7 +12,7 @@ import math
 from digitalmodel.citations.schema import Citation, CitedValue
 from digitalmodel.infrastructure.utils.pipe_friction import swamee_jain_friction_factor
 from digitalmodel.materials.line_pipe import list_nps, od_for_nps, wt_for_schedule
-from ._basis import citations, positive, nonnegative
+from ._basis import as_python, citations, positive, nonnegative
 from .pressure import PressureDesign, ThicknessResult, pressure_thickness
 
 
@@ -186,7 +186,8 @@ def evaluate_line(
         raise ValueError("schedule must be a nonempty catalog label")
     wall = wt_for_schedule(nps, schedule) * 0.0254
     diameter = od_for_nps(nps) * 0.0254 - 2 * wall
-    velocity = 4 * flow.flow_m3_s / (math.pi * diameter**2)
+    # Python number: 4 * Q in a NumPy int64 flow wraps (2**62 + 1 gives 4).
+    velocity = 4 * as_python(flow.flow_m3_s) / (math.pi * diameter**2)
     notes = []
     if flow.phase == "two_phase":
         erosional = (
@@ -247,7 +248,8 @@ def evaluate_line(
     if flow.phase == "liquid":
         dp += flow.density_kg_m3 * 9.80665 * flow.elevation_change_m
     else:
-        p1 = flow.inlet_pressure_pa_abs
+        # Python number: p1 * p1 in a NumPy uint32/int32 inlet pressure wraps.
+        p1 = as_python(flow.inlet_pressure_pa_abs)
         method = "inlet_density"
         if dp / p1 > 0.10:
             p2 = _isothermal_outlet(p1, flow.density_kg_m3, velocity, resistance)
