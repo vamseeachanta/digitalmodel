@@ -48,8 +48,8 @@
     "f22_large_beta": "ValueError: beta = (k / (4 EI))^(1/4) = inf 1/m gives no finite grid depth; check soil_modulus_n_per_m2 and ei_nm2",
     "f22_moment_overflow": "ValueError: stand-off moment H * h_stack = inf N.m or H / beta is not finite",
     "f22_zero_beta": "ValueError: beta = (k / (4 EI))^(1/4) = 0.0 1/m gives no finite grid depth; check soil_modulus_n_per_m2 and ei_nm2",
-    "grid_max_moment_nm": 703040.790176599,
-    "grid_shortfall_pct": 0.026449751459446665,
+    "grid_max_moment_nm": 703040.79,
+    "grid_shortfall_pct": 0.026449777,
     "inputs": {
       "ei_nm2": 1000000000.0,
       "profile_x_m": [

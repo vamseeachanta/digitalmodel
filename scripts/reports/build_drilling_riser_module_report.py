@@ -507,13 +507,16 @@ def calculate_conductor():
     m0, h = r.stand_off_moment_nm, d["shear_n"]
     peak = math.exp(-bx) * (m0 * (math.cos(bx) + math.sin(bx)) + h / beta * math.sin(bx))
     soil_only = math.exp(-math.pi / 4.0) * math.sin(math.pi / 4.0) * h / beta
+    # The grid maximum comes from NumPy sin/cos, whose last bits differ between
+    # NumPy builds and CPUs; round it so the committed results rebuild everywhere.
+    grid_max = round(r.max_moment_nm, 3)
     profile = []
     for x in d["profile_x_m"]:
         e, c, s = math.exp(-beta * x), math.cos(beta * x), math.sin(beta * x)
         profile.append({"x_m": x, "moment_nm": m0 * e * (c + s) + h / beta * e * s})
     return {"inputs": d, "beta_per_m": beta, "stand_off_moment_nm": m0,
-            "peak_x_m": bx / beta, "peak_moment_nm": peak, "grid_max_moment_nm": r.max_moment_nm,
-            "grid_shortfall_pct": 100.0 * (peak - r.max_moment_nm) / peak,
+            "peak_x_m": bx / beta, "peak_moment_nm": peak, "grid_max_moment_nm": grid_max,
+            "grid_shortfall_pct": round(100.0 * (peak - grid_max) / peak, 9),
             "soil_only_peak_nm": soil_only, "peak_ratio": peak / soil_only, "profile": profile,
             "f22_large_beta": _refusal(lambda: cr.solve_conductor_moment(**dict(
                 kw, soil_modulus_n_per_m2=1.0e300, ei_nm2=1.0e-10))),
