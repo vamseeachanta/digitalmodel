@@ -3,7 +3,8 @@
 [index.html](index.html) inventories the spread-mooring screen of
 `src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line
 tensions, intact and one line lost), works a synthetic four-line chain spread
-against an independent closed-form catenary and records open findings F1 and F2.
+against an independent closed-form catenary, records F1 (fixed in revision B)
+and open finding F2.
 The other sub-packages are outside this revision. Code conformance and dynamic
 response are `NOT_EVALUATED`.
 

@@ -83,5 +83,10 @@
     "change": "Adds the still-water equilibrium of a whole fowt_static_checks model: the revision P spread with its anchors set so that each line carries H 1,000 kN and V 500 kN at a heave of -2 m, and the hull mass from the heave balance by hand (H24). One defect is fixed. equilibrium took steps=0 and failed with UnboundLocalError, read a boolean steps, thrust or tilt as 1, accepted a repeated or out-of-range degree of freedom, and passed a NaN thrust to the line solver (F36). Each is now refused with ValueError naming the input.",
     "date": "2026-12-25",
     "revision": "Q"
+  },
+  {
+    "change": "Adds the full 6x6 mooring stiffness of the revision P spread, every entry checked against a closed-form linearisation of the lines, with heave and yaw also in closed form (H25). One defect is fixed. mooring_stiffness took the finite-difference step in place on q0, so an integer q0 truncated every step to zero and returned an all-zero stiffness; a boolean q0 was read as numbers, a wrong shape raised IndexError or TypeError and a NaN position failed inside the line solver (F37). An integer q0 is now taken as floats and the others are refused with ValueError naming q0.",
+    "date": "2026-12-25",
+    "revision": "R"
   }
 ]

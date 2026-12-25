@@ -151,6 +151,10 @@
       "torque_per_bolt_nm": 96.0
     }
   },
+  "f11_refusals": {
+    "npsha_huge_height": "ValueError: surface_height_m is too large for a float",
+    "tdh_huge_velocity": "ValueError: velocity_head_m overflowed a float (inf); check the inputs"
+  },
   "f1_probe": {
     "equivalent_factor_is_nan": true,
     "slope_finite": true

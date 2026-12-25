@@ -1,8 +1,19 @@
 {
   "anchor_radius_m": 976.512943,
+  "balanced_warnings": [],
+  "balanced_zero_load_residual_N": 0.0,
   "f1_one_sided_anchor_radius_m": 976.512943,
+  "f1_one_sided_balanced": false,
+  "f1_one_sided_intact_lines_past_anchor": [
+    "L1",
+    "L2",
+    "L3",
+    "L4"
+  ],
   "f1_one_sided_min_safety_factor": 13.5929722,
   "f1_one_sided_offset_m": 1776.90921,
+  "f1_one_sided_warning_count": 6,
+  "f1_one_sided_zero_load_residual_N": 2805832.35,
   "force_polygon_residual_N": 0.0,
   "inputs": {
     "lines": [

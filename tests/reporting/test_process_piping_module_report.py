@@ -51,6 +51,10 @@ def assert_hand_values(data):
     assert data["npsh"]["npsha_m"] == pytest.approx(11.614, abs=5e-4)
     assert data["npsh"]["margin_m"] == pytest.approx(npsha - 3.0, **EXACT)
     assert data["npsh"]["acceptable"] is True
+    # F11: overflowing pump-suction and TDH inputs are refused with ValueError.
+    f11 = data["f11_refusals"]
+    assert f11["npsha_huge_height"].startswith("ValueError: surface_height_m")
+    assert f11["tdh_huge_velocity"].startswith("ValueError: velocity_head_m overflowed")
     # H5: 500000 / (1000 g) + 20 + 4.
     tdh = data["tdh"]
     assert tdh["pressure_head_m"] == pytest.approx(500000.0 / (1000.0 * G), **EXACT)

@@ -10,6 +10,9 @@ regions are the Western and West-Central Gulf of Mexico hurricane independent
 extremes of API Bulletin 2INT-MET (2007), Tables 4.5.1-1A and 4.5.2-1A. The
 North Sea region is the Hywind Buchan Deep site (Metocean Design Basis
 RE2014-002 Rev 2, Tables 3.8 and 2.11), valid for its 100-140 m water depth.
+Its values are a transcription not yet confirmed against the source table
+headers, so the region has ``basis_status`` ``assumed: ...`` and every value
+:func:`extreme_values` returns for it carries that status.
 A ``null`` entry in a series is a value the source does not give for that
 return period; it is returned as ``not established`` with the reason.
 
@@ -106,6 +109,33 @@ def _finite_float(text: str) -> float:
         raise RegionalMetoceanError(f"data.json: number must be finite, got {text}") from None
 
 
+def _non_finite_path(node: Any, path: tuple = ()) -> str | None:
+    """Dotted path of the first non-finite number in a parsed JSON tree."""
+    if isinstance(node, float) and not math.isfinite(node):
+        return ".".join(str(p) for p in path) or "document"
+    items = node.items() if isinstance(node, dict) else enumerate(node) if isinstance(
+        node, list) else ()
+    for key, child in items:
+        found = _non_finite_path(child, path + (key,))
+        if found is not None:
+            return found
+    return None
+
+
+def _load_data_json(text: str) -> Any:
+    """Parse data.json, refusing NaN, Infinity and overflow with the field's path."""
+    try:
+        return json.loads(text, parse_constant=_refuse_constant, parse_float=_finite_float)
+    except RegionalMetoceanError as exc:
+        try:
+            where = _non_finite_path(json.loads(text))
+        except ValueError:
+            where = None
+        if where is None:
+            raise
+        raise RegionalMetoceanError(f"{exc} at {where}") from None
+
+
 def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean:
     """Validate the dataset, its series lengths and its citations.
 
@@ -113,8 +143,10 @@ def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean
     holding ``schema.json``, ``data.json`` and ``sources.yml``. Every number in
     ``data.json`` must be finite: the JSON literals ``NaN``, ``Infinity`` and
     ``-Infinity`` and a number that overflows a float (``1e400``) are refused
-    (checked with :func:`digitalmodel.common.validate.finite`). ``sources.yml``
-    must be a mapping with a ``sources`` mapping.
+    (checked with :func:`digitalmodel.common.validate.finite`). Every listed
+    series value and ``max_water_depth_m`` is a finite positive real
+    (``validate.positive``). ``sources.yml`` must be a mapping with a
+    ``sources`` mapping.
     """
     if isinstance(directory, bytes) or not isinstance(directory, (str, Path)) and not hasattr(
             directory, "__fspath__"):
@@ -122,8 +154,7 @@ def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean
     directory = Path(directory)
     try:
         schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"))
-        data = json.loads((directory / "data.json").read_text(encoding="utf-8"),
-                          parse_constant=_refuse_constant, parse_float=_finite_float)
+        data = _load_data_json((directory / "data.json").read_text(encoding="utf-8"))
         sources = yaml.safe_load((directory / "sources.yml").read_text(encoding="utf-8"))
         Draft202012Validator(schema).validate(data)
     except RegionalMetoceanError:
@@ -152,8 +183,13 @@ def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean
                 raise RegionalMetoceanError(f"{rid}: {key} has no unit")
             if all(value is None for value in series):
                 raise RegionalMetoceanError(f"{rid}: {key} has no listed value")
+            for value in series:
+                if value is not None:
+                    _data_positive(rid, key, value)
         applicability = region["applicability"]
         maximum = applicability.get("max_water_depth_m")
+        if maximum is not None:
+            _data_positive(rid, "max_water_depth_m", maximum)
         if maximum is not None and any(
                 applicability[f"{c}_min_water_depth_m"] > maximum for c in COMPONENTS):
             raise RegionalMetoceanError(
@@ -177,6 +213,13 @@ def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean
             _check_current_profile(rid, profile)
         regions[rid] = region
     return RegionalMetocean(dict(data["units"]), regions, known, dict(data["not_established"]))
+
+
+def _data_positive(rid: str, key: str, value: Any) -> None:
+    try:
+        validate.positive(key, value)
+    except (TypeError, ValueError) as exc:
+        raise RegionalMetoceanError(f"{rid}: {exc}") from None
 
 
 def _check_citation(known: Mapping[str, Any], rid: str, citation_id: str, locator: str) -> None:
@@ -468,11 +511,23 @@ def extreme_values(
     checked with :func:`digitalmodel.common.validate.positive`) that the
     region lists. Booleans, NaN, None, text, complex, time and masked values
     are refused. The returned ``return_period_years`` is a Python ``int``.
+
+    Each entry carries ``basis_status``: the region's status when it has one
+    (for example ``assumed: ...`` when the source table was not re-read),
+    otherwise ``cited``.
     """
     if not isinstance(catalogue, RegionalMetocean):
         raise RegionalMetoceanError("catalogue must come from load_regional_metocean")
     if not isinstance(region_id, str):
-        raise RegionalMetoceanError(f"region_id must be a string, got {region_id!r}")
+        raise RegionalMetoceanError(f"region_id must be text, got {region_id!r}")
+    try:
+        number = validate.positive("return_period_years", return_period_years)
+    except (TypeError, ValueError) as exc:
+        raise RegionalMetoceanError(str(exc)) from None
+    if not number.is_integer():
+        raise RegionalMetoceanError(
+            f"return_period_years must be a whole number of years, got {return_period_years!r}")
+    return_period_years = int(number)
     region = _region(catalogue, region_id)
     periods = region["return_periods_years"]
     if not periods:
@@ -490,7 +545,8 @@ def extreme_values(
     for key, series in region["extremes"].items():
         entry = {"value": series[index], "unit": catalogue.units[key],
                  "citation": citation, "locator": region["locator"],
-                 "return_period_years": return_period_years}
+                 "return_period_years": return_period_years,
+                 "basis_status": region.get("basis_status", "cited")}
         if series[index] is None:
             entry["value"] = NOT_ESTABLISHED
             entry["reason"] = (f"{region['locator']} gives no {return_period_years}-year "

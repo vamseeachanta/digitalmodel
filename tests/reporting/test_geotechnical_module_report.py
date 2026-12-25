@@ -949,3 +949,57 @@ def test_report_records_revision_r_f35_and_f36():
     for marker in ("<b>F35, fixed (revision R).</b>", "<b>F36, open (revision R).</b>",
                    "Table 4ad.", "Table 4ae.", "<td>R</td>", "assess_liquefaction"):
         assert marker in page
+
+
+def assert_gravity_anchor_oracle(data):
+    # Revision S, synthetic deadweight anchor (not a site or a published case):
+    # W' = (m - rho_w V) g; line T at theta: H = T cos theta, V = T sin theta;
+    # drained H_f = (W' - V) tan phi', K_p = tan^2(45 + phi'/2), K_rd = K_p - 1/K_p,
+    # H_s = 1/2 K_rd gamma' D^2 B; undrained H_u = s_u A', Q_u = s_u N_c K_c A'.
+    ga = data["gravity_anchor"]
+    s = ga["inputs"]
+    w = (s["mass_t"] - s["water_density_t_m3"] * s["volume_m3"]) * s["gravity_m_s2"]
+    th = math.radians(s["line_angle_deg"])
+    h, v = s["line_tension_kn"] * math.cos(th), s["line_tension_kn"] * math.sin(th)
+    phi = math.radians(s["phi_deg"])
+    kp = math.tan(math.pi / 4 + phi / 2) ** 2
+    krd = kp - 1 / kp
+    hf = (w - v) * math.tan(phi)
+    hs = 0.5 * krd * s["gamma_eff_kn_m3"] * s["front_depth_m"] ** 2 * s["width_m"]
+    hu = s["su_kpa"] * s["effective_area_m2"]
+    qu = s["su_kpa"] * s["bearing_factor"] * s["correction_factor"] * s["effective_area_m2"]
+    for key, expected in (("submerged_weight_kn", w), ("horizontal_kn", h), ("uplift_kn", v),
+                          ("passive_coefficient", kp), ("reaction_factor", krd),
+                          ("base_friction_kn", hf), ("front_resistance_kn", hs),
+                          ("drained_factor_of_safety", (hf + hs) / h),
+                          ("undrained_sliding_kn", hu), ("undrained_factor_of_safety", hu / h),
+                          ("undrained_bearing_kn", qu)):
+        assert ga[key] == pytest.approx(expected, rel=1e-12), key
+    assert ga["submerged_weight_kn"] == pytest.approx(1458.739, abs=5e-4)
+    assert ga["drained_factor_of_safety"] == pytest.approx(1.730, abs=5e-4)
+    assert ga["undrained_factor_of_safety"] == pytest.approx(0.508, abs=5e-4)
+    for key, text in ga["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_gravity_anchor_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_gravity_anchor_oracle(data)
+
+
+def test_api_replay_gravity_anchor_matches_hand_values():
+    assert_gravity_anchor_oracle(builder().calculate())
+
+
+def test_wrong_gravity_anchor_value_fails_oracle():
+    data = builder().calculate()
+    data["gravity_anchor"]["base_friction_kn"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_gravity_anchor_oracle(data)
+
+
+def test_report_records_revision_s_and_f37():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F37, fixed (revision S).</b>", "Table 4af.", "Table 4ag.", "<td>S</td>",
+                   "gravity_anchor_sliding"):
+        assert marker in page
