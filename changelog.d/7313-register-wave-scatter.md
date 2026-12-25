@@ -1,0 +1,1 @@
+- The input-database register counts the buoy-record wave scatter catalogue `data/wave_scatter/` under Metocean (4 buoy scatter diagrams, register revision 19), and each `citation_id` of a records row resolves in `sources.yml` (#7313).
