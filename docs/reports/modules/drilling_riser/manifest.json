@@ -1,0 +1,20 @@
+{
+  "artifacts": {
+    "README.md": "3d2d84af7bd6b7484b01f2d67aec45af5cb451c3acf2e14982e6165f4b78285c",
+    "changes.json": "0a3a3a6e89aa26b28048206447035672f1742a869de37062d0ecefe38d4661e8",
+    "index.html": "0289478732044c4c587045e96dc428576802913b03fa8dd12d35d08434ace855",
+    "results.json": "b7455558f8e47b63651f193075b09f59b3ec8e91a05d1f4e14b13e0c36b58734"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_drilling_riser_module_report.py": "ad71f72a082c3bb46147eb079fb46ff8fc5c735eaf7e37ae88ca50170b0ba376",
+    "src/digitalmodel/drilling_riser/__init__.py": "b477e24c214543804427d326851ea449bfa37f9147bca3352d08cbf3742509f0",
+    "src/digitalmodel/drilling_riser/assembly.py": "5c28c51a41c6acdf93203c679262a7d28ac152a33c2f0437c002209cf8e07d35",
+    "src/digitalmodel/drilling_riser/stackup.py": "d093b6c06f09d2e0af2e22d2d91ef1b412399d00935bc71c9afffc6255a6ff23",
+    "tests/drilling_riser/test_tension_chain_counts_7102.py": "d03bd4c7ff227b82be371a41c4130dea531a79b61ea840341a5e6f09bcf7b87e",
+    "tests/reporting/test_drilling_riser_module_report.py": "5f4dac68f8e2fa474554f098b7d37665f363a35aef959bdb82479b6c78558b57"
+  }
+}

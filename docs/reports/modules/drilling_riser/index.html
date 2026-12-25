@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drilling riser module report: API RP 16Q tension chain</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Drilling riser module report: API RP 16Q tension chain</h1>
+<p>Minimum slip-ring tension, minimum top tension with tensioners lost, rig tensioner capacity check and the flat-factor screen; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic string (W<sub>s</sub> 2,000 kN, B<sub>n</sub> 1,500 kN, 15.0 kN/m&sup3; mud over 1,500 m) the minimum slip-ring tension is 1996.5 kN and the minimum top tension with one of six tensioners lost at R<sub>f</sub> 0.90 is 2662.0 kN [H]. Five surviving 150-kip units give 3336.2 kN, a utilization of 0.798 against the limit of 1.000; the verdict is PASS [H, S]. The flat 1.25 screen on the net submerged weight gives 625.0 kN, 23.5 % of the 16Q value, because it carries no mud column and no tensioner loss; it is not a minimum tension [H]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found two defects, now fixed. <code>check_rig_capability</code> with <code>n_fail=-1</code> counted 7 surviving units of 6 installed (4,670.631 kN) and read PASS; a negative demand also read PASS. <code>tensioner_system_factor</code> truncated a count of 1.5 failed units to 1. Both functions now refuse such inputs. Four further findings are recorded in section 8.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the tension core of drilling_riser (stackup and assembly): code review, hand-calculated slip-ring and minimum top tension with one tensioner lost, rig capability check and a mud-weight sweep. check_rig_capability counted a negative failure count as extra surviving units (7 of 6 installed) and read PASS; it now refuses a negative, fractional or non-finite count and a negative or non-finite demand. tensioner_system_factor truncated 1.5 failed units to 1; it now refuses a count with a fraction.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/drilling_riser</code> holds about 70 modules: stack-up and tension, section properties, operability, tool passage, damping, heave and riser travel, conductor capacity, drift-off, campaign preparation and monitoring replay [S]. This report covers its tension core, the public names of <code>stackup</code> and <code>assembly</code>, with one worked example and a mud-weight sweep. The other modules are not covered by this revision and are listed as follow-up work on issue #7102.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The factors f<sub>wt</sub> and f<sub>bt</sub> are module defaults with the source the module docstring names [S]; their clause text has not been checked against a held edition of API RP 16Q, as the module itself states.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Submerged steel weight W<sub>s</sub>; buoyancy uplift B<sub>n</sub></td><td>2000; 1500</td><td>kN</td><td>[H]</td></tr>
+<tr><td>Internal area A<sub>i</sub></td><td>0.180</td><td>m&sup2;</td><td>[H]</td></tr>
+<tr><td>Mud weight density; column</td><td>15.00; 1500</td><td>kN/m&sup3;; m</td><td>[H]</td></tr>
+<tr><td>Seawater weight density; column</td><td>10.05; 1500</td><td>kN/m&sup3;; m</td><td>[H]</td></tr>
+<tr><td>f<sub>wt</sub>; f<sub>bt</sub></td><td>1.05; 0.96</td><td>-</td><td>[S] ABS Guidance Notes on Drilling Riser Analysis (2017), Sec. 3, Subsec. 3, item iii), Eq. (3.2); API RP 16Q 2nd ed. (2017), as the module docstring states</td></tr>
+<tr><td>Tensioner factor N / (R<sub>f</sub> (N - n))</td><td>-</td><td>-</td><td>[S] same ABS Guidance Notes, Eq. (3.1), as the module docstring states</td></tr>
+<tr><td>Tensioners N; lost n; efficiency R<sub>f</sub>; fleet-angle factor</td><td>6; 1; 0.90; 1.00</td><td>-</td><td>[H] caller inputs; the module holds no default for R<sub>f</sub></td></tr>
+<tr><td>Unit capacity, per-unit basis</td><td>150</td><td>kips</td><td>[H]; 1 kip = 4.44822 kN [S]</td></tr>
+<tr><td>Flat screen factor</td><td>1.25</td><td>-</td><td>[S] project default, uncited, as the module states</td></tr>
+<tr><td>Barlow: OD; pressure; SMYS; SF</td><td>533.4; 10.0; 552; 1.5</td><td>mm; MPa; MPa; -</td><td>[H]; SF is the module default [S]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>T<sub>SRmin</sub> = W<sub>s</sub> f<sub>wt</sub> - B<sub>n</sub> f<sub>bt</sub> + A<sub>i</sub> (d<sub>m</sub> H<sub>m</sub> - d<sub>w</sub> H<sub>w</sub>). T<sub>min</sub> = T<sub>SRmin</sub> N / (R<sub>f</sub> (N - n)) &times; fleet-angle factor. Capacity on a per-unit basis = (N - n) &times; unit rating; on a system basis = rating &times; (N - n) / N; an unstated basis gives INSUFFICIENT_DATA. Utilization = T<sub>min</sub> / capacity, PASS when at most 1.0 to 1e-9 relative. Flat screen T = W &times; 1.25. Effective tension T<sub>top</sub> - W &times; depth share. Barlow t = P OD SF / (2 SMYS) [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>stackup.SAFETY_FACTOR_TENSION</code></td><td>-</td><td>1.25, a project default; the module states it is not an API RP 16Q factor. [S]</td></tr><tr><td><code>stackup.F_WT_DEFAULT</code></td><td>-</td><td>1.05 submerged weight tolerance factor. [S]</td></tr><tr><td><code>stackup.F_BT_DEFAULT</code></td><td>-</td><td>0.96 buoyancy loss and tolerance factor. [S]</td></tr><tr><td><code>stackup.SAFETY_FACTOR_BARLOW</code></td><td>-</td><td>1.5 wall thickness safety factor (default). [S]</td></tr><tr><td><code>stackup.top_tension_required</code></td><td>Submerged weight [kN]; factor [-].</td><td>Weight x factor [kN]; a flat screen. [S]</td></tr><tr><td><code>stackup.wall_thickness_required</code></td><td>OD [mm]; pressure [MPa]; SMYS [MPa]; SF [-].</td><td>Barlow wall P OD SF / (2 SMYS) [mm]. [S]</td></tr><tr><td><code>stackup.effective_tension</code></td><td>Top tension [kN]; submerged weight [kN]; depth share [-].</td><td>T_top - W depth share [kN]. [S]</td></tr><tr><td><code>stackup.minimum_slip_ring_tension</code></td><td>Ws, Bn [kN]; Ai [m2]; mud and seawater weight density [kN/m3] and column [m]; f_wt, f_bt.</td><td>T_SRmin [kN]. [S]</td></tr><tr><td><code>assembly.StackupItem</code></td><td>Normalized component record; integer count &gt;= 1.</td><td>One component type of a stack-up. [S]</td></tr><tr><td><code>assembly.RiserStackupModel</code></td><td>StackupItem tuple; RSU and rig handles.</td><td>Net, dry and gross weight, uplift and length; fails closed on missing data. [S]</td></tr><tr><td><code>assembly.tensioner_system_factor</code></td><td>Units N; failed n (whole numbers); efficiency Rf in (0, 1].</td><td>N / (Rf (N - n)) [-]. [S]</td></tr><tr><td><code>assembly.minimum_top_tension_16q</code></td><td>T_SRmin [kN]; N; n; Rf; fleet-angle factor &gt;= 1.</td><td>Minimum top tension [kN]. [S]</td></tr><tr><td><code>assembly.RigCapabilityCheck</code></td><td>-</td><td>Demand, capacity [kN], utilization, unit count, verdict, reason. [S]</td></tr><tr><td><code>assembly.check_rig_capability</code></td><td>Demand [kN]; rig interface row; n_fail (whole number &gt;= 0).</td><td>PASS, EXCEEDS or INSUFFICIENT_DATA. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Module-level public names of <code>stackup</code> and <code>assembly</code>.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Slip ring: 2,000 &times; 1.05 = 2,100.0 kN; 1,500 &times; 0.96 = 1,440.0 kN; mud term 0.18 &times; (15.0 &times; 1,500 - 10.05 &times; 1,500) = 0.18 &times; 7,425 = 1,336.5 kN; T<sub>SRmin</sub> = 2,100.0 - 1,440.0 + 1,336.5 = 1996.5 kN [H].</p>
+<p>Top tension: 6 / (0.90 &times; 5) = 1.333333; T<sub>min</sub> = 1,996.5 &times; 1.333333 &times; 1.00 = 2662.0 kN. Capacity 5 &times; 150 &times; 4.44822 = 3336.165 kN; utilization 2,662.0 / 3,336.165 = 0.797922, PASS against 1.0 [H].</p>
+<p>Flat screen: net weight 2,000 - 1,500 = 500.0 kN; 500 &times; 1.25 = 625.0 kN. Effective tension at mid-length: 2,662.0 - 500 &times; 0.5 = 2412.0 kN. Barlow wall: 10.0 &times; 533.4 &times; 1.5 / (2 &times; 552) = 8,001 / 1,104 = 7.247 mm [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/drilling_riser/test_tension_chain_counts_7102.py</code> asserts the capacity and utilization by hand and the F1 and F2 refusals; the existing <code>tests/drilling_riser/test_assembly.py</code> and <code>test_input_checks_and_small_values.py</code> assert the 16Q composition. <code>tests/reporting/test_drilling_riser_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs and module constants; no rig data, riser analysis or second implementation is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Mud weight density [kN/m&sup3;]</th><th>T<sub>SRmin</sub> [kN]</th><th>T<sub>min</sub>, one unit lost [kN]</th><th>Utilization [-]</th><th>Verdict</th></tr></thead><tbody><tr><td>10.05</td><td>660.0</td><td>880.0</td><td>0.264</td><td>PASS</td></tr><tr><td>12.00</td><td>1186.5</td><td>1582.0</td><td>0.474</td><td>PASS</td></tr><tr><td>14.00</td><td>1726.5</td><td>2302.0</td><td>0.690</td><td>PASS</td></tr><tr><td>16.00</td><td>2266.5</td><td>3022.0</td><td>0.906</td><td>PASS</td></tr><tr><td>18.00</td><td>2806.5</td><td>3742.0</td><td>1.122</td><td>EXCEEDS</td></tr><tr><td>20.00</td><td>3346.5</td><td>4462.0</td><td>1.337</td><td>EXCEEDS</td></tr></tbody></table>
+<p class="caption">Table 4. Tension chain of the synthetic string against mud weight (six 150-kip units, one lost, R<sub>f</sub> 0.90).</p>
+<p>Each 1 kN/m&sup3; of mud adds 0.18 &times; 1,500 = 270 kN to the slip-ring tension and 360 kN to the top tension. With seawater in the riser the top tension is 880.0 kN; from 18 kN/m&sup3; (3742.0 kN, utilization 1.122) the five surviving units are exceeded. The mud term governs the demand of this string. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>check_rig_capability(2662.0, rig, n_fail=-1)</code> returned capacity 4,670.631 kN from 7 surviving units of 6 and PASS; a demand of -5.0 kN read PASS and a NaN demand read EXCEEDS with no reason. Now: <code>ValueError: n_fail must be &gt;= 0, got -1</code>; <code>ValueError: min_top_tension_kn must be finite and nonnegative, got -5.0</code> [S, T].</li>
+<li><b>F2, fixed.</b> <code>tensioner_system_factor(8, 1.5, 0.9)</code> truncated 1.5 to 1 and returned 1.270. Now: <code>ValueError: n_fail must be a whole number, got 1.5</code>. Whole-number floats such as 8.0 are still accepted [S, T].</li>
+<li><b>F3, open.</b> <code>effective_tension</code> accepts a depth share above 1: <code>effective_tension(1000, 800, 1.5)</code> returns -200.0 kN, a point below the mudline [S].</li>
+<li><b>F4, open.</b> <code>RiserStackupModel.from_records</code> applies <code>int()</code> to a record's count, so a count of 1.5 becomes one joint before <code>StackupItem</code> checks it [S].</li>
+<li><b>F5, open.</b> <code>top_tension_required</code> is a flat screen on submerged weight with an uncited 1.25 factor. In this example it gives 625.0 kN against 2662.0 kN from the 16Q chain; its name reads as a requirement [S, H].</li>
+<li><b>F6, open.</b> The API RP 16Q clause text and the ABS equation numbers are stated as the module docstrings give them; they are not checked against publisher copies here [S].</li>
+<li>NOT_EVALUATED: dynamic tension, stroke and recoil; riser angles and stresses; the fleet-angle factor of a real wireline rig; every module outside <code>stackup</code> and <code>assembly</code>.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F5 should be settled by renaming the flat screen or documenting it beside the 16Q chain in the public API. The other modules of the package should each receive a report revision. A tension design should use rig tensioner data and a held edition of API RP 16Q, not these synthetic values.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the tension core of drilling_riser (stackup and assembly): code review, hand-calculated slip-ring and minimum top tension with one tensioner lost, rig capability check and a mud-weight sweep. check_rig_capability counted a negative failure count as extra surviving units (7 of 6 installed) and read PASS; it now refuses a negative, fractional or non-finite count and a negative or non-finite demand. tensioner_system_factor truncated 1.5 failed units to 1; it now refuses a count with a fraction.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source and docstrings; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/drilling_riser/__init__.py</code>; SHA-256: <code>b477e24c214543804427d326851ea449bfa37f9147bca3352d08cbf3742509f0</code></li><li><code>src/digitalmodel/drilling_riser/stackup.py</code>; SHA-256: <code>d093b6c06f09d2e0af2e22d2d91ef1b412399d00935bc71c9afffc6255a6ff23</code></li><li><code>src/digitalmodel/drilling_riser/assembly.py</code>; SHA-256: <code>5c28c51a41c6acdf93203c679262a7d28ac152a33c2f0437c002209cf8e07d35</code></li><li><code>scripts/reports/build_drilling_riser_module_report.py</code>; SHA-256: <code>ad71f72a082c3bb46147eb079fb46ff8fc5c735eaf7e37ae88ca50170b0ba376</code></li><li><code>tests/reporting/test_drilling_riser_module_report.py</code>; SHA-256: <code>5f4dac68f8e2fa474554f098b7d37665f363a35aef959bdb82479b6c78558b57</code></li><li><code>tests/drilling_riser/test_tension_chain_counts_7102.py</code>; SHA-256: <code>d03bd4c7ff227b82be371a41c4130dea531a79b61ea840341a5e6f09bcf7b87e</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"inputs": {"barlow": {"design_pressure_mpa": 10.0, "od_mm": 533.4, "smys_mpa": 552.0}, "depth_share": 0.5, "mud_sweep_kn_m3": [10.05, 12.0, 14.0, 16.0, 18.0, 20.0], "rig": {"n_tension_wires": null, "n_tensioners": 6, "rig_ref": "synthetic", "tensioner_capacity_basis": "per_unit", "tensioner_capacity_kips": 150.0, "tensioner_type": "direct-acting"}, "slip_ring": {"buoyancy_uplift_kn": 1500.0, "internal_area_m2": 0.18, "mud_column_m": 1500.0, "mud_density_kn_m3": 15.0, "seawater_column_m": 1500.0, "seawater_density_kn_m3": 10.05, "submerged_weight_kn": 2000.0}, "tensioners": {"efficiency": 0.9, "fleet_angle_factor": 1.0, "n_fail": 1, "n_units": 6}}, "mud_sweep": [{"capacity_kn": 3336.165, "mud_density_kn_m3": 10.05, "system_factor": 1.3333333333333333, "t_min_kn": 880.0, "t_srmin_kn": 660.0, "utilization": 0.2637759223539603, "verdict": "PASS"}, {"capacity_kn": 3336.165, "mud_density_kn_m3": 12.0, "system_factor": 1.3333333333333333, "t_min_kn": 1581.9999999999993, "t_srmin_kn": 1186.4999999999995, "utilization": 0.47419716950450574, "verdict": "PASS"}, {"capacity_kn": 3336.165, "mud_density_kn_m3": 14.0, "system_factor": 1.3333333333333333, "t_min_kn": 2301.999999999999, "t_srmin_kn": 1726.4999999999995, "utilization": 0.690013833248655, "verdict": "PASS"}, {"capacity_kn": 3336.165, "mud_density_kn_m3": 16.0, "system_factor": 1.3333333333333333, "t_min_kn": 3021.999999999999, "t_srmin_kn": 2266.4999999999995, "utilization": 0.9058304969928044, "verdict": "PASS"}, {"capacity_kn": 3336.165, "mud_density_kn_m3": 18.0, "system_factor": 1.3333333333333333, "t_min_kn": 3741.999999999999, "t_srmin_kn": 2806.4999999999995, "utilization": 1.1216471607369538, "verdict": "EXCEEDS"}, {"capacity_kn": 3336.165, "mud_density_kn_m3": 20.0, "system_factor": 1.3333333333333333, "t_min_kn": 4461.999999999999, "t_srmin_kn": 3346.4999999999995, "utilization": 1.337463824481103, "verdict": "EXCEEDS"}], "worked": {"barlow_wall_mm": 7.247282608695652, "capacity_kn": 3336.165, "effective_tension_kn": 2411.999999999999, "f1_negative_demand": "ValueError: min_top_tension_kn must be finite and nonnegative, got -5.0", "f1_negative_n_fail": "ValueError: n_fail must be \u003e= 0, got -1", "f2_fractional_n_fail": "ValueError: n_fail must be a whole number, got 1.5", "f3_depth_share_1_5_kn": -200.0, "flat_screen_kn": 625.0, "net_submerged_kn": 500.0, "system_factor": 1.3333333333333333, "t_min_kn": 2661.999999999999, "t_srmin_kn": 1996.4999999999995, "utilization": 0.7979221651207297, "verdict": "PASS"}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the tension core of drilling_riser (stackup and assembly): code review, hand-calculated slip-ring and minimum top tension with one tensioner lost, rig capability check and a mud-weight sweep. check_rig_capability counted a negative failure count as extra surviving units (7 of 6 installed) and read PASS; it now refuses a negative, fractional or non-finite count and a negative or non-finite demand. tensioner_system_factor truncated 1.5 failed units to 1; it now refuses a count with a fraction.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
