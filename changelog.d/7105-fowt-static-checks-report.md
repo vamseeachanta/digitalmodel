@@ -1,0 +1,1 @@
+- floating_wind module report revision O: `fowt_static_checks` elastic catenary checked by hand (part of #7105).
