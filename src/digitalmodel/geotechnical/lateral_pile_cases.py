@@ -9,8 +9,10 @@ solver-neutral mapping with ``geometry``, ``soil``, ``load_case`` and
 beam-on-springs solver (``py_curves.solve_lateral_pile``) and returns plain
 values suitable for a later MCP tool.
 
-Supported soil methods: ``matlock_1970_soft_clay`` (layered soft clay) and
-``linear_winkler`` (verification springs). Catalogue rows with status
+Supported soil methods: ``matlock_1970_soft_clay`` (layered soft clay),
+``api_sand`` (sand; C1, C2, C3, k and the effective unit weight are caller
+inputs per layer, with no figure fits built in; layered profiles use the
+integrated vertical effective stress) and ``linear_winkler`` (verification springs). Catalogue rows with status
 ``not_established`` are refused with their recorded gap. Numerical controls are
 recorded in every spec; they are solver settings, not engineering limits.
 Free-head, free-toe loading only; group effects, scour and design acceptance
@@ -29,6 +31,7 @@ from typing import Any, Mapping, Sequence
 import yaml
 from jsonschema import Draft202012Validator
 
+from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
 from digitalmodel.geotechnical.py_curves import (
     ClayLayer,
     Curve,
@@ -160,7 +163,70 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
                                     displacements_m=grid,
                                     cyclic=bool(spec["load_case"].get("cyclic", False)))
         return family.curves
+    if method == "api_sand":
+        return _sand_curves(soil["layers"], depths, float(geometry["diameter_m"]),
+                            numerics, bool(spec["load_case"].get("cyclic", False)))
     raise ValueError(f"{method}: no spring builder in this generator yet")
+
+
+_SAND_INPUTS = ("effective_unit_weight_kn_m3", "c1", "c2", "c3", "subgrade_modulus_kn_m3")
+
+
+def _sand_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                 diameter_m: float, numerics: Mapping[str, Any],
+                 cyclic: bool) -> tuple[Curve, ...]:
+    """API sand springs (OpenPile api_sand notes) sampled on the solver grid.
+
+    The ultimate resistance uses the vertical effective stress sigma'_v, as in
+    OpenPile 1.0.3 ``py_curves.api_sand`` (Pmax = min(C3 s D, C1 s X + C2 s D)).
+    sigma'_v is integrated layer by layer (sum of gamma' dz); for one layer it
+    equals gamma' z. Layers must be contiguous from the mudline.
+    """
+    if not layers:
+        raise ValueError("api_sand needs at least one layer")
+    for layer in layers:
+        missing = [name for name in _SAND_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"api_sand layer is missing {', '.join(missing)}; no defaults")
+    for layer in layers:
+        weight = float(layer["effective_unit_weight_kn_m3"])
+        if not math.isfinite(weight) or weight <= 0:
+            raise ValueError("api_sand effective_unit_weight_kn_m3 must be positive and finite")
+    ordered = sorted(layers, key=lambda layer: float(layer["top_m"]))
+    if float(ordered[0]["top_m"]) != 0.0:
+        raise ValueError("api_sand layers must be contiguous from the mudline (top_m = 0)")
+    for upper, lower in zip(ordered, ordered[1:]):
+        if float(lower["top_m"]) != float(upper["bottom_m"]):
+            raise ValueError("api_sand layers must be contiguous: top_m of each layer "
+                             "equals bottom_m of the layer above (no gaps or overlaps)")
+
+    def stress_kpa(depth: float) -> float:
+        total = 0.0
+        for item in ordered:
+            top, bottom = float(item["top_m"]), float(item["bottom_m"])
+            if depth > top:
+                total += float(item["effective_unit_weight_kn_m3"]) * (min(depth, bottom) - top)
+        return total
+
+    grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
+                          for i in range(int(numerics["grid_points"])))
+    curves = []
+    for depth in depths:
+        layer = next((item for item in ordered
+                      if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
+        if layer is None:
+            raise ValueError(f"api_sand layers do not cover depth {depth:g} m")
+        # SandPoint forms gamma' z; an equivalent unit weight sigma'_v / z
+        # reproduces sigma'_v exactly (at the mudline both are zero).
+        gamma = (stress_kpa(depth) / depth if depth > 0
+                 else float(layer["effective_unit_weight_kn_m3"]))
+        point = SandPoint(depth, diameter_m, gamma * 1e3,
+                          float(layer["c1"]), float(layer["c2"]), float(layer["c3"]),
+                          float(layer["subgrade_modulus_kn_m3"]) * 1e3)
+        resistances = tuple(sand_resistance_n_per_m(point, y, cyclic=cyclic) / 1e3
+                            for y in grid)
+        curves.append(Curve(grid, resistances, "kN/m", True))
+    return tuple(curves)
 
 
 def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
