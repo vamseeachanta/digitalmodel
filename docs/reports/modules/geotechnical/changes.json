@@ -88,5 +88,15 @@
     "change": "Adds liquefaction (Seed-Idriss simplified, as held in the module after Youd et al. 2001) worked by hand on a synthetic three-layer profile at a_max 0.25 g and Mw 7.0: rd, CSR, CRR7.5, MSF and the factor of safety per layer. Fix F35: the public checks read a boolean as a number, returned NaN or 0.0 for a NaN or infinite magnitude, sigma_v' or (N1)60cs, raised OverflowError for an integer too large for a float and TypeError or KeyError for text or a malformed layer list, and gave fail for a NaN required factor; each is now ValueError. F36 (open): the MSF constant 174 differs from 10^2.24 = 173.780 by 0.13 %.",
     "date": "2026-12-25",
     "revision": "R"
+  },
+  {
+    "change": "Adds gravity_anchor_sliding worked by hand on a synthetic 200 t deadweight anchor with a 500 kN line at 10 deg: submerged weight, line components, drained base friction and front-face resistance at phi' 30 deg, undrained sliding and bearing at su 10 kPa. Fix F37: every public check read a boolean (Python or NumPy) as a number and raised OverflowError for an integer too large for a float, and submerged_weight, line_load_components and factor_of_safety checked nothing (a NaN mass or tension gave NaN, a NaN or negative load gave a NaN or negative factor of safety); each is now ValueError.",
+    "date": "2026-12-25",
+    "revision": "S"
+  },
+  {
+    "change": "Adds anchors worked by hand: the NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power law for a 10 kip stevpris_mk3 in soft and stiff clay, and the two uplift mechanisms of a synthetic 5 m by 10 m suction caisson at su 10 kPa (wall pull-out governs). Fix F38: drag_anchor_capacity read a boolean (Python or NumPy) as a 1 kN anchor, suction_anchor_capacity accepted a NumPy bool and check_anchor_fos any boolean; each raised OverflowError for an integer too large for a float, suction_anchor_capacity raised OverflowError for a 1e200 m diameter, check_anchor_fos returned an infinite ratio for finite inputs, and a soil or anchor type that is not text raised TypeError; each is now ValueError.",
+    "date": "2026-12-25",
+    "revision": "T"
   }
 ]

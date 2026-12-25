@@ -949,3 +949,108 @@ def test_report_records_revision_r_f35_and_f36():
     for marker in ("<b>F35, fixed (revision R).</b>", "<b>F36, open (revision R).</b>",
                    "Table 4ad.", "Table 4ae.", "<td>R</td>", "assess_liquefaction"):
         assert marker in page
+
+
+def assert_gravity_anchor_oracle(data):
+    # Revision S, synthetic deadweight anchor (not a site or a published case):
+    # W' = (m - rho_w V) g; line T at theta: H = T cos theta, V = T sin theta;
+    # drained H_f = (W' - V) tan phi', K_p = tan^2(45 + phi'/2), K_rd = K_p - 1/K_p,
+    # H_s = 1/2 K_rd gamma' D^2 B; undrained H_u = s_u A', Q_u = s_u N_c K_c A'.
+    ga = data["gravity_anchor"]
+    s = ga["inputs"]
+    w = (s["mass_t"] - s["water_density_t_m3"] * s["volume_m3"]) * s["gravity_m_s2"]
+    th = math.radians(s["line_angle_deg"])
+    h, v = s["line_tension_kn"] * math.cos(th), s["line_tension_kn"] * math.sin(th)
+    phi = math.radians(s["phi_deg"])
+    kp = math.tan(math.pi / 4 + phi / 2) ** 2
+    krd = kp - 1 / kp
+    hf = (w - v) * math.tan(phi)
+    hs = 0.5 * krd * s["gamma_eff_kn_m3"] * s["front_depth_m"] ** 2 * s["width_m"]
+    hu = s["su_kpa"] * s["effective_area_m2"]
+    qu = s["su_kpa"] * s["bearing_factor"] * s["correction_factor"] * s["effective_area_m2"]
+    for key, expected in (("submerged_weight_kn", w), ("horizontal_kn", h), ("uplift_kn", v),
+                          ("passive_coefficient", kp), ("reaction_factor", krd),
+                          ("base_friction_kn", hf), ("front_resistance_kn", hs),
+                          ("drained_factor_of_safety", (hf + hs) / h),
+                          ("undrained_sliding_kn", hu), ("undrained_factor_of_safety", hu / h),
+                          ("undrained_bearing_kn", qu)):
+        assert ga[key] == pytest.approx(expected, rel=1e-12), key
+    assert ga["submerged_weight_kn"] == pytest.approx(1458.739, abs=5e-4)
+    assert ga["drained_factor_of_safety"] == pytest.approx(1.730, abs=5e-4)
+    assert ga["undrained_factor_of_safety"] == pytest.approx(0.508, abs=5e-4)
+    for key, text in ga["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_gravity_anchor_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_gravity_anchor_oracle(data)
+
+
+def test_api_replay_gravity_anchor_matches_hand_values():
+    assert_gravity_anchor_oracle(builder().calculate())
+
+
+def test_wrong_gravity_anchor_value_fails_oracle():
+    data = builder().calculate()
+    data["gravity_anchor"]["base_friction_kn"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_gravity_anchor_oracle(data)
+
+
+def test_report_records_revision_s_and_f37():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F37, fixed (revision S).</b>", "Table 4af.", "Table 4ag.", "<td>S</td>",
+                   "gravity_anchor_sliding"):
+        assert marker in page
+
+
+def assert_anchors_oracle(data):
+    # Revision T. Drag anchor, NAVFAC SP-2209-OCN Eq. 7-2 and Table 7.5-1:
+    # H = m W^b in kips. Suction caisson (synthetic): plug uplift
+    # alpha su pi D L + Nc su pi/4 D^2; wall pull-out
+    # alpha su pi (D + Di) L + Nc su pi/4 (D^2 - Di^2), Di = D - 2t; lower governs.
+    an = data["anchors"]
+    s = an["inputs"]
+    kip = 4.4482216152605
+    w = s["drag_weight_kips"]
+    for soil, (m, b) in (("soft_clay", (22.7, 0.92)), ("stiff_clay", (24.1, 0.94))):
+        assert an["drag"][soil]["holding_capacity_kn"] == pytest.approx(m * w**b * kip, rel=1e-12), soil
+    d, l, su = s["diameter_m"], s["length_m"], s["su_kpa"]
+    al, nc, t = s["alpha"], s["nc"], s["wall_thickness_m"]
+    di = d - 2 * t
+    plug = al * su * math.pi * d * l + nc * su * math.pi / 4 * d**2
+    wall = al * su * math.pi * (d + di) * l + nc * su * math.pi / 4 * (d**2 - di**2)
+    sc = an["suction"]
+    assert sc["plug_uplift_capacity_kn"] == pytest.approx(plug, rel=1e-12)
+    assert sc["wall_pullout_capacity_kn"] == pytest.approx(wall, rel=1e-12)
+    assert sc["total_capacity_kn"] == pytest.approx(min(plug, wall), rel=1e-12)
+    assert sc["governing_mechanism"] == ("plug_uplift" if plug <= wall else "wall_pullout")
+    assert an["fos"]["actual_fos"] == pytest.approx(min(plug, wall) / s["demand_kn"], rel=1e-12)
+    assert an["drag"]["soft_clay"]["holding_capacity_kn"] == pytest.approx(839.870, abs=5e-4)
+    assert sc["total_capacity_kn"] == pytest.approx(2081.795, abs=5e-4)
+    for key, text in an["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_anchors_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_anchors_oracle(data)
+
+
+def test_api_replay_anchors_match_hand_values():
+    assert_anchors_oracle(builder().calculate())
+
+
+def test_wrong_anchor_value_fails_oracle():
+    data = builder().calculate()
+    data["anchors"]["suction"]["wall_pullout_capacity_kn"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_anchors_oracle(data)
+
+
+def test_report_records_revision_t_and_f38():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F38, fixed (revision T).</b>", "Table 4ah.", "Table 4ai.", "<td>T</td>",
+                   "suction_anchor_capacity"):
+        assert marker in page
