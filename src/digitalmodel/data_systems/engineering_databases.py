@@ -27,6 +27,7 @@ DATABASES = frozenset(
         "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
+        "on_bottom_stability",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -128,6 +129,9 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             )
     elif database == "free_span":
         pass  # Each value is a table entry of at least 1.0; the schema enforces it.
+    elif database == "on_bottom_stability":
+        if citation["table"] != f"Table {row['table']}":
+            raise CatalogueValidationError("row table and citation table disagree")
     elif database == "scr_configurations":
         for bore in ("riser_pipe_id_m", "flowline_id_m"):
             if row[bore] >= row["od_m"]:
@@ -356,6 +360,13 @@ def load_free_span(
 ) -> list[dict[str, Any]]:
     """Load the validated free-span screening factor catalogue (#7298)."""
     return load_database("free_span", directory, allow_synthetic=allow_synthetic)
+
+
+def load_on_bottom_stability(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the validated on-bottom stability safety factor catalogue (#7297)."""
+    return load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
 
 
 def load_riser_buoyancy(
