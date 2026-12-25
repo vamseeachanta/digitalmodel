@@ -127,32 +127,32 @@ rows:
   C5_note: 'copies only committed examples/ansys/cylinder-benchmark evidence, checked by digest, into examples/ansys/cylinder-runtime; no new native output promoted'
 - module: src/digitalmodel/ansys/mapdl_queue.py
   calls:
-  - 60
+  - 70
   C1: absent
   C1_note: 'partial: the deck SHA-256 is taken at launch and rechecked after the run (a change fails the job) and the release is recorded; the executable and argv are not bound to an approved packet'
   C1_evidence:
   - file: src/digitalmodel/ansys/mapdl_queue.py
-    line: 150
+    line: 213
   - file: src/digitalmodel/ansys/mapdl_queue.py
-    line: 179
+    line: 239
   C2: not-applicable
   reason: licence feature query (lmutil lmstat); not a solver launch (relevant to C3, not assessed here)
   C3: present
   C3_note: 'a seat check runs before each launch; unreadable or ambiguous lmstat counts as zero seats; jobs that never get a seat stay queued after max_idle_checks; the runner classifies licence-denial text as a licence failure, never a result'
   C3_evidence:
   - file: src/digitalmodel/ansys/mapdl_queue.py
-    line: 128
-  - file: src/digitalmodel/ansys/mapdl_queue.py
-    line: 143
-  - file: src/digitalmodel/ansys/mapdl_queue.py
     line: 156
+  - file: src/digitalmodel/ansys/mapdl_queue.py
+    line: 172
+  - file: src/digitalmodel/ansys/mapdl_queue.py
+    line: 185
   - file: src/digitalmodel/ansys/runner.py
     line: 56
   - file: src/digitalmodel/ansys/runner.py
     line: 516
   C4: present
   C4_note: 'one exact lmstat summary line or None; the comment marks the layout as assumed, not vendor-confirmed'
-  C4_evidence: [{file: src/digitalmodel/ansys/mapdl_queue.py, line: 50}]
+  C4_evidence: [{file: src/digitalmodel/ansys/mapdl_queue.py, line: 60}]
   C5: not-applicable
   C5_note: 'receipt.json in the job directory holds deck digest, version, timing and status only; no native header copied'
 - module: src/digitalmodel/solvers/benchmark/env.py
@@ -452,30 +452,30 @@ rows:
   C5_note: 'the shell manifest at a caller path holds solver, ranks, start time and exit code only; no native header copied'
 - module: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
   calls:
-  - 234
-  - 379
-  - 453
+  - 239
+  - 404
+  - 478
   C1: absent
   C1_note: 'a batch script runs through a shell with the config path; no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 234
-  - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
     line: 239
+  - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
+    line: 244
   C2: absent
   finding: batch script (shell=True) and Python helper scripts run with no timeout; no containment found
   evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 234
+    line: 239
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 379
+    line: 404
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 453
+    line: 478
   C3: absent
   C3_note: 'the installation check looks for the executable at fixed paths only; no licence check, classification or recovery found'
   C3_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 324
+    line: 349
   C4: not-applicable
   C4_note: 'parses no solver output; conversion runs in helper scripts outside the scan'
   C5: not-applicable
@@ -583,26 +583,26 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
   calls:
-  - 1048
+  - 1129
   C1: absent
   C1_note: 'argv is built from the executable, input file and extra arguments; no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1045
+    line: 1126
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1053
+    line: 1134
   C3: absent
   C3_note: 'no licence check, classification or recovery found around the launch'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1048
+    line: 1129
   C4: absent
   C4_note: 'OrcFxAPI attribute conventions are stated as unverified; only empty arrays are refused; no check of the stated shapes found in the read path'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 755}]
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 836}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py
