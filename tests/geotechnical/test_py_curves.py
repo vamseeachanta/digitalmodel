@@ -306,3 +306,27 @@ def test_guide_states_api_minimum_and_option():
     assert "API RP 2A-WSD 6.8.2" in guide
     assert "api_xr_minimum=False" in guide
     assert "29.748 against 19.296 kN/m" in guide
+
+
+def test_option_refuses_underflowed_transition_depth():
+    """su=1e-300, gamma'=1e10, D=2: gamma'D/su overflows, XR = 6D/inf = 0.
+
+    The option must refuse it with ValueError, not divide z/XR by zero.
+    The default keeps XR = 2.5D = 5 m and returns a curve.
+    """
+    soil_ = SoftClay(1e-300, 1e10, 0.02, 0.5)
+    kwargs = dict(depth_m=2, diameter_m=2, displacements_m=(0, 1.5), cyclic=True)
+    assert soft_clay_py(soil_, **kwargs).transition_depth_m == 5.0
+    with pytest.raises(ValueError, match="transition depth"):
+        soft_clay_py(soil_, api_xr_minimum=False, **kwargs)
+
+
+def test_source_check_register_states_default_minimum():
+    """The register entry geotech.py_curves.matlock matches the default code."""
+    from pathlib import Path
+    register = (Path(__file__).resolve().parents[2] / "docs" / "standards"
+                / "code-provision-source-check-geotechnical-drilling.yaml").read_text(
+                    encoding="utf-8")
+    assert "already removes it" not in register
+    assert "keeps it by default in py_curves.py" in register
+    assert _low_xr().transition_depth_m == 5.0

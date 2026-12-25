@@ -28,6 +28,7 @@ from dataclasses import dataclass
 import math
 from typing import Any, Mapping, Sequence
 
+from digitalmodel.common.validate import positive
 from digitalmodel.geotechnical.database_schema import Quantity
 
 
@@ -186,7 +187,8 @@ def soft_clay_py(
     ``api_xr_minimum=False`` the minimum is dropped, as in FHWA/RD-85/106
     (1986) Eq. 3.22 and DNV-OS-J101 (2011) App. F B201; the cyclic tail can
     then exceed the API-basis value (#5993). zr affects only cyclic samples
-    with y > 3yc.
+    with y > 3yc. The code applies exactly 2.5D. A zr that is not finite and
+    positive (gamma'D/su overflowing to inf) raises ValueError.
 
     For layered soils pass integrated effective stress; the transition-depth
     approximation uses average gamma'=sigma'/z. It is not a layered failure
@@ -220,6 +222,7 @@ def soft_clay_py(
     zr = 6 * d / (gamma * d / su + soil.j)
     if api_xr_minimum:
         zr = max(zr, 2.5 * d)
+    zr = positive("transition depth", zr)
     values = []
     for displacement in displacements_m:
         r = _number(displacement, "displacement_m") / yc
