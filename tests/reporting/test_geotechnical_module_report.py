@@ -791,3 +791,67 @@ def test_report_records_revision_o_and_f30():
     for marker in ("<b>F30, fixed (revision O).</b>", "Table 4x.", "Table 4y.", "<td>O</td>",
                    "soft_clay_py"):
         assert marker in page
+
+
+def assert_axial_curves_oracle(data):
+    # Revision P, synthetic inputs: clay_tz and clay_qz scale (z/D, t/tult) by D and
+    # tult; clay_tz_kraft z = t D/(2 G) ln[(R - Rf t/tult)/(1 - Rf t/tult)];
+    # degradation scales resistance by N^-b1 and displacement by N^-b1 / N^-b2.
+    o = data["axial_curves"]
+    s = o["inputs"]
+    t, q, k = s["clay_tz"], s["clay_qz"], s["clay_tz_kraft"]
+    d = t["diameter_m"]
+    z_tz = [x * d for x, _ in t["normalized_points"]] + [t["residual_displacement_ratio"] * d]
+    p_tz = [y * t["ultimate_kpa"] for _, y in t["normalized_points"]]
+    p_tz.append(t["residual_ratio"] * t["ultimate_kpa"])
+    for a, b in zip(o["clay_tz"]["displacements_m"], z_tz):
+        close(a, b)
+    for a, b in zip(o["clay_tz"]["resistances_kpa"], p_tz):
+        close(a, b)
+    n, b1, b2 = s["cycles"], s["strength_exponent"], s["stiffness_exponent"]
+    for a, b in zip(o["clay_tz_degraded"]["displacements_m"], z_tz):
+        close(a, b * n ** -b1 / n ** -b2)
+    for a, b in zip(o["clay_tz_degraded"]["resistances_kpa"], p_tz):
+        close(a, b * n ** -b1)
+    for a, (x, y) in zip(o["clay_qz"]["displacements_m"], q["normalized_points"]):
+        close(a, x * q["diameter_m"])
+    for a, (x, y) in zip(o["clay_qz"]["resistances_kpa"], q["normalized_points"]):
+        close(a, y * q["ultimate_kpa"])
+    assert o["clay_qz"]["resistance_at_negative_kpa"] == 0.0
+    tk = [r * k["ultimate_kpa"] for r in k["load_ratios"]]
+    zk = [ti * k["diameter_m"] / (2 * k["shear_modulus_kpa"])
+          * math.log((k["influence_radius_ratio"] - k["curve_factor"] * r)
+                     / (1 - k["curve_factor"] * r)) for r, ti in zip(k["load_ratios"], tk)]
+    zk.append(zk[-1] + k["residual_slip_m"])
+    tk.append(k["residual_ratio"] * k["ultimate_kpa"])
+    for a, b in zip(o["clay_tz_kraft"]["displacements_m"], zk):
+        close(a, b)
+    for a, b in zip(o["clay_tz_kraft"]["resistances_kpa"], tk):
+        close(a, b)
+    assert round(o["clay_tz_kraft"]["displacements_m"][-2], 6) == 0.018043
+    for key, message in o["refusals"].items():
+        assert message.startswith("ValueError:"), key
+
+
+def test_committed_axial_curves_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_axial_curves_oracle(data)
+
+
+def test_api_replay_axial_curves_match_hand_values():
+    assert_axial_curves_oracle(builder().calculate())
+
+
+def test_wrong_axial_curve_value_fails_oracle():
+    data = builder().calculate()
+    data["axial_curves"]["clay_tz_kraft"]["displacements_m"][1] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_axial_curves_oracle(data)
+
+
+def test_report_records_revision_p_and_f31_to_f33():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F31, fixed (revision P).</b>", "<b>F32, fixed (revision P).</b>",
+                   "<b>F33, fixed (revision P).</b>", "Table 4z.", "Table 4aa.", "<td>P</td>",
+                   "clay_tz_kraft"):
+        assert marker in page
