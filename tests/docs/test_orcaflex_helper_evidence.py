@@ -275,6 +275,29 @@ def test_helper_import_classifier_cases(source, expected):
     assert _interface_import(source) == expected
 
 
+def _inventory_summary(page):
+    """The page's [none, gate, direct] inventory counts, or None without the sentence."""
+    summary = re.search(r"(\d+) without an interface import, (\d+) through the gate, "
+                        r"(\d+) direct", re.sub(r"\s+", " ", page))
+    return list(map(int, summary.groups())) if summary else None
+
+
+@pytest.mark.parametrize(
+    ("page", "expected"),
+    [
+        ("<p>55 without an interface import, 18 through the gate, 7 direct.</p>", [55, 18, 7]),
+        ("<p>55 without an\ninterface import, 18 through\nthe gate, 7 direct.</p>", [55, 18, 7]),
+        ("<p>0 without an interface import, 0 through the gate, 0 direct.</p>", [0, 0, 0]),
+        ("<p>Reach counts: 9 sibling, 14 outside, 32 closed.</p>", None),
+        ("<p>55 without an interface import, 18 through the gate.</p>", None),
+        ("", None),
+    ],
+)
+def test_helper_inventory_summary_cases(page, expected):
+    """Line-wrapped sentences parse; a missing or partial sentence gives None."""
+    assert _inventory_summary(page) == expected
+
+
 def test_helper_import_inventory_matches_source():
     """Every directly contained helper is listed once with its import class."""
     page = (MODULE / "docs/helper-evidence.html").read_text(encoding="utf-8")
@@ -285,7 +308,10 @@ def test_helper_import_inventory_matches_source():
         for path in sorted(MODULE.glob("*.py"))
     }
     assert dict(rows) == actual
-    network = {"requests", "urllib", "http", "socket", "httpx", "aiohttp"}
+    counts = [list(actual.values()).count(c) for c in ("none", "gate", "direct")]
+    assert sum(counts) == len(actual)
+    assert _inventory_summary(page) == counts
+    network ={"requests", "urllib", "http", "socket", "httpx", "aiohttp"}
     for path in MODULE.glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):

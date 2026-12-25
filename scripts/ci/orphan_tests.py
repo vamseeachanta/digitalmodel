@@ -30,7 +30,8 @@ OPAQUE_STEPS = {
     "docs": "0af977b47e8a9060459b",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards
     # report, failures included (failed tests are not listed).
-    "full-matrix-sweep": "d97789c9c6cd7e3bdfea",
+    # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
+    "full-matrix-sweep": "dabf9b065c5c7643f637",
     # Runtime resolver added to explicit pytest and Ruff lists; OC4 selectors retained.
     "gmsh-meshing-tests": "caecda72b3e29afde591",
     # Calls docs.yml for validation before the strict build and deployment.
@@ -46,8 +47,9 @@ OPAQUE_STEPS = {
     # c131: the runners mount the CI image (scripts/ci/ci_image.sh, git and mounts only)
     # and fall back to the same checkout; the budget read starts first in the background.
     # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
-    # promisor clone (git only, no test command).
-    "pr-fast": "719e48f82c5b56708c01",
+    # promisor clone (git only, no test command). #5509: a background step syncs the
+    # test environment and imports digitalmodel and pytest only; it runs no test.
+    "pr-fast": "0447a212d0ade0d95f75",
     # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
     # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
     # P130 (#6867): the issue step runs scripts/ci/main_red_issue.py, which calls gh only.
@@ -59,7 +61,8 @@ OPAQUE_STEPS = {
     "publish": "b40937cfdd7c3fa2f5fd",
     # Locked project environments. Pushes defer two timing checks to the full sweep.
     # c145: no push-to-main trigger; develop pushes and manual runs keep every command.
-    "quality-gates-by-domain": "e26ea9a1905d27b125db",
+    # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
+    "quality-gates-by-domain": "6773b9f7e2292db04b2f",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     # c131: pull requests mount the CI image; the checks below it are unchanged.
     # c145: quality_gates_cli and its uploads removed; pr_legal_scans.py runs the two
