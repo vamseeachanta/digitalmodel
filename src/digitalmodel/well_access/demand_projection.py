@@ -30,7 +30,7 @@ from typing import Any, Mapping, Sequence
 
 import yaml
 
-from digitalmodel.common.validate import finite, non_negative, positive
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 
 from .models import AgeBandRate
 
@@ -192,3 +192,51 @@ def scenario_rig_days(
         _need(s, "end_year", "scenario"),
         _need(spec, "new_wells_per_year", f"case {case!r}"),
     )
+
+
+def demand_by_pressure_class(
+    rows: Sequence[YearDemand], class_shares: Mapping[object, object]
+) -> dict[str, Any]:
+    """Split a rig-days curve by HP-MODU pressure class for the #892 crossover.
+
+    Returns ``{"years": [...], "demand_rig_days": {psi: [...]}}``, the keys
+    ``digitalmodel.field_development.hp_modu_supply.run_scenario`` reads. Each
+    class gets ``rig_days * share`` every year.
+
+    The well inventory carries no HPHT or pressure tag (HPHT is not in OGOR),
+    so the shares are a caller's [assumption], not data.
+
+    Domain: ``rows`` a list or tuple of at least two :class:`YearDemand`, years
+    strictly increasing, ``rig_days`` finite >= 0. ``class_shares`` a non-empty
+    mapping of class (psi, one of ``PRESSURE_CLASSES_PSI``)
+    to a share in [0, 1]; shares sum to 1 (within 1e-9). Booleans, NaN, None,
+    complex, time values, masked values and text are refused.
+    """
+    from digitalmodel.field_development.hp_modu_supply import PRESSURE_CLASSES_PSI
+
+    if not isinstance(rows, (list, tuple)) or len(rows) < 2:
+        raise ValueError("rows must be a list of at least two YearDemand")
+    years, rig_days = [], []
+    for i, row in enumerate(rows):
+        if not isinstance(row, YearDemand):
+            raise TypeError(f"rows[{i}] must be a YearDemand, got {type(row).__name__}")
+        years.append(_year(f"rows[{i}].year", row.year))
+        rig_days.append(non_negative(f"rows[{i}].rig_days", row.rig_days))
+    if any(b <= a for a, b in zip(years, years[1:])):
+        raise ValueError("rows must have strictly increasing years")
+    if not isinstance(class_shares, Mapping) or not class_shares:
+        raise ValueError("class_shares must be a non-empty mapping of class psi to share")
+    shares: dict[int, float] = {}
+    for key, share in class_shares.items():
+        psi = finite("pressure class", key)
+        if psi not in PRESSURE_CLASSES_PSI:
+            raise ValueError(f"pressure class must be one of {PRESSURE_CLASSES_PSI} psi, got {key!r}")
+        shares[int(psi)] = in_range(f"share for {int(psi)} psi", share, 0.0, 1.0)
+    if abs(sum(shares.values()) - 1.0) > 1e-9:
+        raise ValueError(f"class shares must sum to 1, got {sum(shares.values())!r}")
+    return {
+        "years": years,
+        "demand_rig_days": {
+            psi: [days * share for days in rig_days] for psi, share in sorted(shares.items())
+        },
+    }
