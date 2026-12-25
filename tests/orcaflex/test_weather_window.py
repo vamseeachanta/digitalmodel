@@ -185,7 +185,7 @@ class TestWoW:
         )
 
     def test_replay_clustered_storm(self):
-        """metocean-stats WeatherWindow 1.3, waiting_time to next feasible start."""
+        """Waits to the next feasible start, censored tail charged its lower bound."""
         wow = WoWEstimate(operation_duration_hours=6, contingency_factor=1, operability_pct=50)
         # Feasible starts 0, 1, 9, 10. Starts 2..8 wait 7..1 steps = 28.
         # Start 11 is censored; its one remaining sample is calm, so its
