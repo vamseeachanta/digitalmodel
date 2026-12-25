@@ -9,7 +9,9 @@
     "bending_stiffness": "N.m2",
     "tension": "kN",
     "damping": "kN.s/m",
-    "angle": "deg"
+    "angle": "deg",
+    "mass": "kg",
+    "moment_of_inertia": "kg.m2"
   },
   "records": [
     {
@@ -67,6 +69,37 @@
         "lmrp_bop": "not established: the example carries the flex joint and connections as buoys of 0.001 te; LMRP and BOP masses are not given",
         "flex_joint_stiffness": "not established: the example riser ends have infinite connection bending stiffness",
         "riser_joint_rating": "not established: no coupling tension rating or joint length is given"
+      }
+    }
+  ],
+  "bop_stacks": [
+    {
+      "id": "orcina-b06-running-bop",
+      "status": "cited",
+      "citation_id": "orcina-b06-running-bop",
+      "source_dir": "docs/domains/orcaflex/examples/modular/B06/B06 Running BOP",
+      "operation": "BOP run on a 12 in riser and lowered on four guide wires; free 6D buoy",
+      "water_depth_m": 234.0,
+      "seawater_density_kg_m3": 1025.0,
+      "mass_kg": 180000.0,
+      "moments_of_inertia_kg_m2": [1545000.0, 1545000.0, 90000.0],
+      "centre_of_mass_above_stack_base_m": 4.5,
+      "cylinders": [
+        {"outer_diameter_m": 1.0, "inner_diameter_m": 0.0, "length_m": 1.0},
+        {"outer_diameter_m": 1.0, "inner_diameter_m": 0.0, "length_m": 1.0},
+        {"outer_diameter_m": 1.0, "inner_diameter_m": 0.0, "length_m": 1.0},
+        {"outer_diameter_m": 2.0, "inner_diameter_m": 0.0, "length_m": 1.0},
+        {"outer_diameter_m": 2.5, "inner_diameter_m": 0.0, "length_m": 1.0},
+        {"outer_diameter_m": 1.0, "inner_diameter_m": 0.0, "length_m": 1.0},
+        {"outer_diameter_m": 2.0, "inner_diameter_m": 0.0, "length_m": 1.0},
+        {"outer_diameter_m": 2.5, "inner_diameter_m": 0.0, "length_m": 1.0},
+        {"outer_diameter_m": 2.0, "inner_diameter_m": 0.0, "length_m": 1.0},
+        {"outer_diameter_m": 3.0, "inner_diameter_m": 0.0, "length_m": 1.0}
+      ],
+      "gaps": {
+        "lmrp_split": "not established: the example models the BOP as one buoy and gives no LMRP mass",
+        "rig_and_rating": "not established: the example names no rig, BOP pressure rating or bore",
+        "pairing_with_b01": "not established: the B06 BOP is not the stack of the B01 riser; the B01 row keeps its lmrp_bop gap"
       }
     }
   ]
