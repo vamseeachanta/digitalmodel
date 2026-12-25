@@ -18,7 +18,6 @@ puertos.es). Values and locators only:
   coefficient 1.25 on the loads.
 """
 
-import math
 
 import pytest
 
