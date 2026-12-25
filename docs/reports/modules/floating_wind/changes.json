@@ -58,5 +58,10 @@
     "change": "Adds an optional centre column to SemiSubmersible: the revision D semi with a 10 m centre column, worked by hand (H19). Before this revision a centre_column_diameter was dropped without a note and the semi was screened without it; it now enters the waterplane, the volume and the own-section inertia, and a centre column that overlaps the ring columns is refused (F14, semi centre column). Heave plates stay open.",
     "date": "2026-12-25",
     "revision": "L"
+  },
+  {
+    "change": "Adds the qualification gate: three synthetic concepts scored on the packaged criteria and ranked, worked by hand (H20). Four defects are fixed. trl_to_maturity read True as TRL 1, returned NaN for a NaN TRL and took a fractional TRL (F27). A criterion weight of inf gave a NaN score with a not_qualified verdict, and a boolean weight was read as 1 (F28). A boolean maturity score or threshold was read as 1.0 (F29). A score key that no criterion reads was ignored, so a misspelt key scored 0 without a note (F30). Each is now refused.",
+    "date": "2026-12-25",
+    "revision": "M"
   }
 ]
