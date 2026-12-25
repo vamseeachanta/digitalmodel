@@ -148,7 +148,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                          f"height {t['connection_height_on_host_m']} m")
     radius = b["tensioner_radius_m"]
     link = math.hypot(radius, dz)
-    table = [list(map(float, row)) for row in t["stroke_tension_m_kn"]]
+    table = [list(map(float, row)) for row in t["link_length_tension_m_kn"]]
     initial_link_tension(table, link)  # refuses a length outside the cited table
     links = []
     for i in range(t["count"]):
