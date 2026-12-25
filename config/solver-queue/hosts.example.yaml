@@ -15,10 +15,10 @@ hosts:
   orcina-host:
     task: process
     every_minutes: 5
-    workspace: 'D:\workspace'
+    workspace: 'D:\workspace'  # identifier-gate: example
     capability: orcina
   ansys-host:
     task: process
     every_minutes: 5
-    workspace: 'D:\workspace'
+    workspace: 'D:\workspace'  # identifier-gate: example
     capability: ansys

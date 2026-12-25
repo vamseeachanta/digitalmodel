@@ -184,16 +184,16 @@ class VogelIpr:
 
 class FetkovichIpr:
     """
-    Fetkovich (1973) empirical IPR for oil and gas wells.
-    q = C * (Pr^2 - Pwf^2)^n
+    Fetkovich (1973) IPR: q = C * (Pr^2 - Pwf^2)^n, the gas-well
+    back-pressure form that the paper's oil-well tests followed.
+    C and n are fitted to the test; the constructor does not check n.
 
-    n is the flow exponent:
-    - n = 1.0: Darcy (laminar) flow
-    - n = 0.5: fully turbulent flow
-    - 0.5 < n < 1.0: transitional flow
+    Theoretical reading of n: 1.0 Darcy (laminar), 0.5 fully turbulent,
+    transitional between. That is not an observed validity range: some
+    40 oil-well tests gave n from 0.568 to 1.000 (deposited abstract).
 
     Reference: Fetkovich, M.J. (1973). The Isochronal Testing of Oil Wells.
-    SPE 4529.
+    Fall Meeting of the SPE of AIME, SPE 4529, doi:10.2118/4529-MS.
     """
 
     def __init__(
