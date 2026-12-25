@@ -1,0 +1,88 @@
+{
+  "inputs": {
+    "fetkovich": {
+      "c_bopd_psi2n": 0.001,
+      "n": 0.8
+    },
+    "inverse_rate_bopd": 1500.0,
+    "pwf_eval_psi": 1000.0,
+    "saturated": {
+      "pb_psi": 2000.0,
+      "pr_psi": 2000.0,
+      "test_pwf_psi": 1200.0,
+      "test_rate_bopd": 800.0
+    },
+    "sweep_pwf_psi": [
+      0.0,
+      500.0,
+      1000.0,
+      1500.0,
+      2000.0,
+      2500.0,
+      3000.0
+    ],
+    "undersaturated": {
+      "pb_psi": 2000.0,
+      "pi_bopd_psi": 1.0,
+      "pr_psi": 3000.0
+    },
+    "vogel_eval_psi": 600.0,
+    "vogel_inverse_rate_bopd": 1000.0
+  },
+  "sweep": [
+    {
+      "composite_bopd": 2111.1111111111113,
+      "fetkovich_bopd": 365.92662284008065,
+      "linear_bopd": 3000.0,
+      "pwf_psi": 0.0
+    },
+    {
+      "composite_bopd": 2000.0,
+      "fetkovich_bopd": 357.77207716476966,
+      "linear_bopd": 2500.0,
+      "pwf_psi": 500.0
+    },
+    {
+      "composite_bopd": 1777.7777777777778,
+      "fetkovich_bopd": 333.0212829607495,
+      "linear_bopd": 2000.0,
+      "pwf_psi": 1000.0
+    },
+    {
+      "composite_bopd": 1444.4444444444446,
+      "fetkovich_bopd": 290.69865224001774,
+      "linear_bopd": 1500.0,
+      "pwf_psi": 1500.0
+    },
+    {
+      "composite_bopd": 1000.0,
+      "fetkovich_bopd": 228.65252596366332,
+      "linear_bopd": 1000.0,
+      "pwf_psi": 2000.0
+    },
+    {
+      "composite_bopd": 500.0,
+      "fetkovich_bopd": 141.73142546419086,
+      "linear_bopd": 500.0,
+      "pwf_psi": 2500.0
+    },
+    {
+      "composite_bopd": 0.0,
+      "fetkovich_bopd": 0.0,
+      "linear_bopd": 0.0,
+      "pwf_psi": 3000.0
+    }
+  ],
+  "worked": {
+    "composite_aof_bopd": 2111.1111111111113,
+    "composite_pwf_at_rate_psi": 1427.075576398025,
+    "composite_q_at_pb_bopd": 1000.0,
+    "composite_q_bopd": 1777.7777777777778,
+    "fetkovich_pwf_round_trip_psi": 999.9999999999967,
+    "fetkovich_q_bopd": 333.0212829607495,
+    "linear_q_bopd": 2000.0,
+    "vogel_pwf_at_rate_psi": 917.2617529928752,
+    "vogel_q_bopd": 1172.9729729729731,
+    "vogel_qmax_bopd": 1351.3513513513515
+  }
+}
