@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foam system sizing module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Foam system sizing module report</h1><p>Foam solution demand, concentrate quantity, proportioner duty and tree-network hydraulics</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The <code>foam_system.sizing</code> functions reproduce hand calculations for a synthetic two-area deck. The drill floor governs at 2600.000 L/min, and the hose streams bring the design solution flow to 3400.000 L/min [H1]. The 3 % concentrate with a 100 % reserve totals 3300.000 L [H2]. The proportioner runs at 85.000 % of its rated flow [H3]. The Hazen-Williams network needs 99.612 m at the helideck, which leaves 20.388 m of the pump's synthetic 120 m rated head [H4]. Three fixes refuse non-finite and impossible inputs (F1 to F3). Findings F4 to F6 are open. No rate in this report comes from a standard, and the standard values are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7993: public API inventory of foam_system, a synthetic two-area deck worked by hand through demand, concentrate, proportioner and Hazen-Williams network, a Darcy-Weisbach run, fixes F1 to F3 (non-finite and impossible inputs refused) and open findings F4 to F6.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>436ead9e1a320679b572fdb4e3e6df645ab8b946</code>. The package screens foam and fire-water systems. This report works the <code>sizing</code> core: demand, concentrate, the proportioner check and the tree-network hydraulics. The cited criteria library, the fire-water pump redundancy screen and the routed workflow are inventoried here but not worked; they are follow-up scope for #7993.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/foam_system/sizing.py">sizing</a></td><td><code>Citation [line 55]<br>Citation.label() [line 72]<br>FoamCriterion [line 81]<br>ProtectedArea [line 104]<br>ProtectedArea.solution_flow_lpm() [line 115]<br>ProtectedArea.solution_volume_l() [line 119]<br>HoseStream [line 124]<br>HoseStream.total_flow_lpm() [line 144]<br>FoamDemandResult [line 149]<br>foam_demand(areas, hose_streams, demand_policy) [line 158]<br>ConcentrateResult [line 200]<br>concentrate_quantity(demand, concentration_percent, reserve_percent, hose_streams) [line 211]<br>Proportioner [line 259]<br>ProportionerCheck [line 281]<br>proportioner_check(proportioner, design_solution_flow_lpm, injection_rate_lpm, concentration_percent) [line 292]<br>pipe_velocity_m_s(flow_lpm, diameter_mm) [line 362]<br>hazen_williams_headloss_m(flow_lpm, length_m, diameter_mm, c_factor) [line 372]<br>darcy_weisbach_headloss_m(flow_lpm, length_m, diameter_mm, roughness_mm, kinematic_viscosity_m2_s) [line 399]<br>PipeRun [line 438]<br>Terminal [line 461]<br>Pump [line 482]<br>RunResult [line 498]<br>TerminalResult [line 507]<br>HydraulicsResult [line 518]<br>solve_tree_network(pump, runs, terminals, method, hazen_williams_c, roughness_mm, kinematic_viscosity_m2_s, density_kg_m3) [line 533]</code></td><td>m², L/min/m², min, L/min, mm, m, bar → L/min, L, %, m of head</td></tr><tr><td><a href="../../../../src/digitalmodel/foam_system/criteria_library.py">criteria_library</a></td><td><code>LibraryEntry [line 53]<br>load_criteria_library(path) [line 62]<br>get_criterion(key, path) [line 93]<br>list_criteria(path) [line 109]</code></td><td>library key → cited FoamCriterion from the shipped YAML</td></tr><tr><td><a href="../../../../src/digitalmodel/foam_system/pump_redundancy.py">pump_redundancy</a></td><td><code>PumpRedundancyCriteria [line 99]<br>PumpRedundancyCriteria.require() [line 130]<br>get_pump_criteria(key, path) [line 189]<br>FireWaterDemand [line 217]<br>FireWaterDemand.from_units() [line 230]<br>FireWaterPumpSystem [line 246]<br>FireWaterPumpSystem.from_units() [line 276]<br>independent(a, b) [line 299]<br>PumpSystemCheck [line 312]<br>PumpSystemCheck.qualifies() [line 320]<br>PumpSystemCheck.flow_margin_lpm() [line 324]<br>PumpRedundancyResult [line 329]<br>PumpRedundancyResult.required_flow_lpm() [line 340]<br>PumpRedundancyResult.independent_count() [line 345]<br>PumpRedundancyResult.meets_requirement() [line 349]<br>PumpRedundancyResult.shortfall() [line 356]<br>screen_pump_redundancy(demand, systems, criteria, allow_test_criteria) [line 363]</code></td><td>fire-water demand and pump set → redundancy screen (not worked here)</td></tr><tr><td><a href="../../../../src/digitalmodel/foam_system/workflow.py">workflow</a></td><td><code>router(cfg) [line 102]</code></td><td>routed YAML config → CSV outputs (not worked here)</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic round numbers. They are the same deck as the module test <code>tests/fire_safety/test_foam_system_sizing.py</code>, but here the citation is marked SYNTHETIC instead of naming a standard.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Helideck</td><td>300 m², 6.5 L/min/m², 10 min</td><td>Synthetic</td></tr><tr><td>Drill floor</td><td>400 m², 6.5 L/min/m², 15 min</td><td>Synthetic</td></tr><tr><td>Hose streams</td><td>2 × 400 L/min for 20 min</td><td>Synthetic</td></tr><tr><td>Concentrate</td><td>3 %, reserve 100 %</td><td>Synthetic</td></tr><tr><td>Proportioner</td><td>500 to 4000 L/min solution, 150 L/min concentrate, rated 3 %</td><td>Synthetic</td></tr><tr><td>Pump</td><td>3600 L/min, 120 m, elevation 0 m</td><td>Synthetic</td></tr><tr><td>Runs</td><td>PUMP–J1 100 m 200 mm; J1–HELIDECK 50 m 150 mm; J1–HOSE 60 m 100 mm; C = 120</td><td>Synthetic</td></tr><tr><td>Terminals</td><td>HELIDECK 1950 L/min, 7 bar, +25 m; HOSE 1450 L/min, 5 bar, +10 m</td><td>Synthetic</td></tr><tr><td>Darcy-Weisbach run</td><td>3400 L/min, 100 m, 200 mm, roughness 0.045 mm, ν = 10⁻⁶ m²/s</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[Z] The area flow is the area times the application rate, and the solution volume is that flow times the discharge time. Under the max policy, the largest area flow governs and the hose flow is added on top. The concentrate is the largest area volume plus the hose flow × count × duration, times the concentration; the reserve is a percentage of that base. The injection rate is the design flow times the concentration. Utilisation is the design flow divided by the proportioner's maximum. The Hazen-Williams loss is h = 10.67 L Q^1.852 / (C^1.852 d^4.87), with Q in m³/s and d in m. The Darcy-Weisbach loss uses the Swamee-Jain friction factor 0.25 / log₁₀(ε/(3.7 d) + 5.74/Re^0.9)². The pressure head is p / (ρ g) with g = 9.80665 m/s².</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] Helideck: 300 × 6.5 = 1950 L/min. Drill floor: 400 × 6.5 = 2600 L/min, which governs. Hose: 2 × 400 = 800 L/min. Design flow: 2600 + 800 = 3400 L/min. Under the sum policy: 1950 + 2600 + 800 = 5350 L/min.</p><p>[H2] The largest area volume is 2600 × 15 = 39 000 L, which gives 39 000 × 0.03 = 1170 L of concentrate. Hose: 800 × 20 × 0.03 = 480 L. The base is 1650 L, the reserve is 1650 L and the total is 3300 L. Injection: 3400 × 0.03 = 102 L/min.</p><p>[H3] 3400 lies in [500, 4000] L/min and 102 ≤ 150 L/min. Utilisation: 3400/4000 = 85 %.</p><p>[H4] The run flows are the downstream terminal sums: 3400, 1950 and 1450 L/min. The Hazen-Williams losses are 1.874, 1.358 and 6.783 m. 7 bar = 7 × 10⁵ / (1000 × 9.80665) = 71.380 m, and 5 bar = 50.986 m. HELIDECK: 1.874 + 1.358 + 25 + 71.380 = 99.612 m, which governs. HOSE: 1.874 + 6.783 + 10 + 50.986 = 69.642 m. Margins: 120 − 99.612 = 20.388 m of head and 3600 − 3400 = 200 L/min of flow.</p><p>[H5] v = (3400/60 000) / (π 0.2²/4) = 1.804 m/s and Re = 1.804 × 0.2 / 10⁻⁶ = 3.61 × 10⁵. The Swamee-Jain f with ε/d = 2.25 × 10⁻⁴ gives h = f (100/0.2) v²/(2g). The report test recomputes f from the closed form.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H5. The test evaluates the Hazen-Williams and Swamee-Jain forms itself at relative 1e-12. A negative control regenerates a consistent report with a wrong total concentrate and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The regression tests of F1 to F3 are in <code>tests/fire_safety/test_foam_sizing_input_checks.py</code>.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Governing area flow (drill floor)</td><td>2600.000</td><td>L/min</td><td>[Z, H1]</td></tr><tr><td>Design solution flow</td><td>3400.000</td><td>L/min</td><td>[Z, H1]</td></tr><tr><td>Design flow, sum policy</td><td>5350.000</td><td>L/min</td><td>[Z, H1]</td></tr><tr><td>Area concentrate</td><td>1170.000</td><td>L</td><td>[Z, H2]</td></tr><tr><td>Hose concentrate</td><td>480.000</td><td>L</td><td>[Z, H2]</td></tr><tr><td>Total concentrate with 100 % reserve</td><td>3300.000</td><td>L</td><td>[Z, H2]</td></tr><tr><td>Injection rate</td><td>102.000</td><td>L/min</td><td>[Z, H2]</td></tr><tr><td>Proportioner utilisation</td><td>85.000</td><td>%</td><td>[Z, H3]</td></tr><tr><td>Head loss PUMP → J1</td><td>1.874</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Head loss J1 → HELIDECK</td><td>1.358</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Head loss J1 → HOSE</td><td>6.782</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Required pump head (HELIDECK)</td><td>99.612</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Required pump head (HOSE)</td><td>69.642</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Pump head margin</td><td>20.388</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Darcy-Weisbach loss, 100 m of 200 mm at 3400 L/min</td><td>1.344</td><td>m</td><td>[Z, H5]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (fixed). <code>FoamCriterion</code>, <code>ProtectedArea</code> and <code>HoseStream</code> checked only the sign. NaN fails every comparison, so a NaN rate, time, area or flow was accepted and the demand came out as NaN. Infinite values were accepted too. A hose stream also accepted a negative duration, which gave a negative hose concentrate, and a bool or fractional count. All of these now raise <code>ValueError</code>.</p><p>F2 (fixed). <code>concentrate_quantity</code> accepted a NaN or infinite <code>reserve_percent</code>, so the total concentrate came out as NaN or infinite. It now refuses both.</p><p>F3 (fixed). <code>hazen_williams_headloss_m</code>, <code>PipeRun</code>, <code>Terminal</code> and <code>Pump</code> accepted NaN and infinite inputs; <code>darcy_weisbach_headloss_m</code> already refused them. They now raise <code>ValueError</code>.</p><p>F4 (open). <code>concentrate_quantity</code> takes the hose streams as a separate argument, although <code>foam_demand</code> already counted their flow. When the list is left out, the total is 2340.000 L instead of 3300.000 L, with no warning. The routed workflow passes the list.</p><p>F5 (open). Under the max policy, the demand uses the area with the largest flow, but the concentrate uses the area with the largest volume. When these are different areas, the design flow and the stored concentrate describe different fire scenarios. The behaviour is documented in the docstring, but nothing reports it.</p><p>F6 (open). <code>darcy_weisbach_headloss_m</code> applies the turbulent Swamee-Jain factor from Re = 2300 upwards, so it covers the transition range without a flag.</p><p>NOT_EVALUATED: application rates, discharge times and reserve policies from NFPA 11, the SOLAS II-2 / FSS Code and class rules; the values in the shipped criteria library (several are flagged VERIFY AGAINST SOURCE); the pump redundancy screen and the workflow; foam-solution properties other than water-like flow.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>A follow-up report should work <code>pump_redundancy</code> and <code>criteria_library</code>. F4 to F6 should each get an issue with a failing test. The library's flagged rates need to be checked against the purchased editions before they are used in a deliverable.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[Z] <a href="../../../../src/digitalmodel/foam_system/sizing.py">src/digitalmodel/foam_system/sizing.py</a>: demand, concentrate, proportioner, Hazen-Williams, Darcy-Weisbach and the tree network.</li><li>[L] <a href="../../../../src/digitalmodel/foam_system/criteria_library.py">src/digitalmodel/foam_system/criteria_library.py</a>: cited criteria library loader (inventory only).</li><li>[P] <a href="../../../../src/digitalmodel/foam_system/pump_redundancy.py">src/digitalmodel/foam_system/pump_redundancy.py</a>: fire-water pump redundancy (inventory only).</li><li>[W] <a href="../../../../src/digitalmodel/foam_system/workflow.py">src/digitalmodel/foam_system/workflow.py</a>: routed workflow (inventory only).</li><li>Swamee, P. K. and Jain, A. K. (1976), Explicit equations for pipe-flow problems, J. Hydraulics Div. ASCE 102(5): the friction-factor form named in <code>sizing.py</code>.</li><li>[Q] <a href="../../../../tests/reporting/test_foam_system_module_report.py">tests/reporting/test_foam_system_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H5]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/foam_system/__init__.py">src/digitalmodel/foam_system/__init__.py</a>; SHA-256: <code>4c9b7aa5f0acbf6d7ebdc4a5449efccf6b0b5fbe9898a36c093dfce0a9f2ccbf</code></li><li><a href="../../../../src/digitalmodel/foam_system/sizing.py">src/digitalmodel/foam_system/sizing.py</a>; SHA-256: <code>3daf4b8398b3bdf6979b3903257f21389239f48c2761f2e93d39c340c3a225cf</code></li><li><a href="../../../../src/digitalmodel/foam_system/criteria_library.py">src/digitalmodel/foam_system/criteria_library.py</a>; SHA-256: <code>222f4d4c27352cce73fd48496f56100165898a0a33a87469ee863d7866a0f02d</code></li><li><a href="../../../../src/digitalmodel/foam_system/pump_redundancy.py">src/digitalmodel/foam_system/pump_redundancy.py</a>; SHA-256: <code>b8551d1ce3383f417b62a8cf4a32a4c3f6180052b46b94d24dc0f46d41ee58e2</code></li><li><a href="../../../../src/digitalmodel/foam_system/workflow.py">src/digitalmodel/foam_system/workflow.py</a>; SHA-256: <code>a0e26fabf479a2995354431a8a7d6d2c987602c0f72eefc67cfa2c5afe7b76eb</code></li><li><a href="../../../../tests/reporting/test_foam_system_module_report.py">tests/reporting/test_foam_system_module_report.py</a>; SHA-256: <code>49c795d134e8ffb5b77062b8cb7615ec7ee4ca7421d97413905a3d407daa9383</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;concentrate&quot;: {
+    &quot;area_l&quot;: 1170.0,
+    &quot;base_l&quot;: 1650.0,
+    &quot;hose_l&quot;: 480.0,
+    &quot;injection_lpm&quot;: 102.0,
+    &quot;reserve_l&quot;: 1650.0,
+    &quot;total_l&quot;: 3300.0,
+    &quot;total_without_hose_list_F4_l&quot;: 2340.0
+  },
+  &quot;darcy_weisbach_headloss_m&quot;: 1.343871583202,
+  &quot;demand&quot;: {
+    &quot;design_solution_flow_lpm&quot;: 3400.0,
+    &quot;governing_area&quot;: &quot;drill floor&quot;,
+    &quot;governing_area_flow_lpm&quot;: 2600.0,
+    &quot;hose_flow_lpm&quot;: 800.0,
+    &quot;sum_policy_design_flow_lpm&quot;: 5350.0
+  },
+  &quot;inputs&quot;: {
+    &quot;areas&quot;: [
+      [
+        &quot;helideck&quot;,
+        300.0,
+        &quot;helideck&quot;
+      ],
+      [
+        &quot;drill floor&quot;,
+        400.0,
+        &quot;drill_floor&quot;
+      ]
+    ],
+    &quot;concentration_percent&quot;: 3.0,
+    &quot;criteria&quot;: {
+      &quot;drill_floor&quot;: [
+        6.5,
+        15.0
+      ],
+      &quot;helideck&quot;: [
+        6.5,
+        10.0
+      ]
+    },
+    &quot;darcy_run&quot;: {
+      &quot;diameter_mm&quot;: 200.0,
+      &quot;flow_lpm&quot;: 3400.0,
+      &quot;kinematic_viscosity_m2_s&quot;: 1e-06,
+      &quot;length_m&quot;: 100.0,
+      &quot;roughness_mm&quot;: 0.045
+    },
+    &quot;hazen_williams_c&quot;: 120.0,
+    &quot;hose&quot;: {
+      &quot;count&quot;: 2,
+      &quot;duration_min&quot;: 20.0,
+      &quot;flow_lpm&quot;: 400.0
+    },
+    &quot;proportioner&quot;: {
+      &quot;max&quot;: 4000.0,
+      &quot;max_concentrate&quot;: 150.0,
+      &quot;min&quot;: 500.0,
+      &quot;rated_percent&quot;: 3.0
+    },
+    &quot;pump&quot;: {
+      &quot;node&quot;: &quot;PUMP&quot;,
+      &quot;rated_flow_lpm&quot;: 3600.0,
+      &quot;rated_head_m&quot;: 120.0
+    },
+    &quot;reserve_percent&quot;: 100.0,
+    &quot;runs&quot;: [
+      [
+        &quot;PUMP&quot;,
+        &quot;J1&quot;,
+        100.0,
+        200.0
+      ],
+      [
+        &quot;J1&quot;,
+        &quot;HELIDECK&quot;,
+        50.0,
+        150.0
+      ],
+      [
+        &quot;J1&quot;,
+        &quot;HOSE&quot;,
+        60.0,
+        100.0
+      ]
+    ],
+    &quot;terminals&quot;: [
+      [
+        &quot;HELIDECK&quot;,
+        1950.0,
+        7.0,
+        25.0
+      ],
+      [
+        &quot;HOSE&quot;,
+        1450.0,
+        5.0,
+        10.0
+      ]
+    ]
+  },
+  &quot;network&quot;: {
+    &quot;flow_margin_lpm&quot;: 200.0,
+    &quot;flow_ok&quot;: true,
+    &quot;governing_terminal&quot;: &quot;HELIDECK&quot;,
+    &quot;head_margin_m&quot;: 20.38819749325,
+    &quot;head_margin_percent&quot;: 16.99016457771,
+    &quot;head_ok&quot;: true,
+    &quot;runs&quot;: {
+      &quot;HELIDECK&quot;: {
+        &quot;flow_lpm&quot;: 1950.0,
+        &quot;headloss_m&quot;: 1.35810800487,
+        &quot;velocity_m_s&quot;: 1.83912378684
+      },
+      &quot;HOSE&quot;: {
+        &quot;flow_lpm&quot;: 1450.0,
+        &quot;headloss_m&quot;: 6.782494129824,
+        &quot;velocity_m_s&quot;: 3.076995566443
+      },
+      &quot;J1&quot;: {
+        &quot;flow_lpm&quot;: 3400.0,
+        &quot;headloss_m&quot;: 1.873559593424,
+        &quot;velocity_m_s&quot;: 1.803756021708
+      }
+    },
+    &quot;terminals&quot;: {
+      &quot;HELIDECK&quot;: {
+        &quot;friction_m&quot;: 3.231667598294,
+        &quot;pressure_head_m&quot;: 71.38013490845,
+        &quot;required_pump_head_m&quot;: 99.61180250675
+      },
+      &quot;HOSE&quot;: {
+        &quot;friction_m&quot;: 8.656053723248,
+        &quot;pressure_head_m&quot;: 50.9858106489,
+        &quot;required_pump_head_m&quot;: 69.64186437214
+      }
+    }
+  },
+  &quot;proportioner&quot;: {
+    &quot;ok&quot;: true,
+    &quot;utilization_percent&quot;: 85.0
+  }
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7993: public API inventory of foam_system, a synthetic two-area deck worked by hand through demand, concentrate, proportioner and Hazen-Williams network, a Darcy-Weisbach run, fixes F1 to F3 (non-finite and impossible inputs refused) and open findings F4 to F6.&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "concentrate": {
+    "area_l": 1170.0,
+    "base_l": 1650.0,
+    "hose_l": 480.0,
+    "injection_lpm": 102.0,
+    "reserve_l": 1650.0,
+    "total_l": 3300.0,
+    "total_without_hose_list_F4_l": 2340.0
+  },
+  "darcy_weisbach_headloss_m": 1.343871583202,
+  "demand": {
+    "design_solution_flow_lpm": 3400.0,
+    "governing_area": "drill floor",
+    "governing_area_flow_lpm": 2600.0,
+    "hose_flow_lpm": 800.0,
+    "sum_policy_design_flow_lpm": 5350.0
+  },
+  "inputs": {
+    "areas": [
+      [
+        "helideck",
+        300.0,
+        "helideck"
+      ],
+      [
+        "drill floor",
+        400.0,
+        "drill_floor"
+      ]
+    ],
+    "concentration_percent": 3.0,
+    "criteria": {
+      "drill_floor": [
+        6.5,
+        15.0
+      ],
+      "helideck": [
+        6.5,
+        10.0
+      ]
+    },
+    "darcy_run": {
+      "diameter_mm": 200.0,
+      "flow_lpm": 3400.0,
+      "kinematic_viscosity_m2_s": 1e-06,
+      "length_m": 100.0,
+      "roughness_mm": 0.045
+    },
+    "hazen_williams_c": 120.0,
+    "hose": {
+      "count": 2,
+      "duration_min": 20.0,
+      "flow_lpm": 400.0
+    },
+    "proportioner": {
+      "max": 4000.0,
+      "max_concentrate": 150.0,
+      "min": 500.0,
+      "rated_percent": 3.0
+    },
+    "pump": {
+      "node": "PUMP",
+      "rated_flow_lpm": 3600.0,
+      "rated_head_m": 120.0
+    },
+    "reserve_percent": 100.0,
+    "runs": [
+      [
+        "PUMP",
+        "J1",
+        100.0,
+        200.0
+      ],
+      [
+        "J1",
+        "HELIDECK",
+        50.0,
+        150.0
+      ],
+      [
+        "J1",
+        "HOSE",
+        60.0,
+        100.0
+      ]
+    ],
+    "terminals": [
+      [
+        "HELIDECK",
+        1950.0,
+        7.0,
+        25.0
+      ],
+      [
+        "HOSE",
+        1450.0,
+        5.0,
+        10.0
+      ]
+    ]
+  },
+  "network": {
+    "flow_margin_lpm": 200.0,
+    "flow_ok": true,
+    "governing_terminal": "HELIDECK",
+    "head_margin_m": 20.38819749325,
+    "head_margin_percent": 16.99016457771,
+    "head_ok": true,
+    "runs": {
+      "HELIDECK": {
+        "flow_lpm": 1950.0,
+        "headloss_m": 1.35810800487,
+        "velocity_m_s": 1.83912378684
+      },
+      "HOSE": {
+        "flow_lpm": 1450.0,
+        "headloss_m": 6.782494129824,
+        "velocity_m_s": 3.076995566443
+      },
+      "J1": {
+        "flow_lpm": 3400.0,
+        "headloss_m": 1.873559593424,
+        "velocity_m_s": 1.803756021708
+      }
+    },
+    "terminals": {
+      "HELIDECK": {
+        "friction_m": 3.231667598294,
+        "pressure_head_m": 71.38013490845,
+        "required_pump_head_m": 99.61180250675
+      },
+      "HOSE": {
+        "friction_m": 8.656053723248,
+        "pressure_head_m": 50.9858106489,
+        "required_pump_head_m": 69.64186437214
+      }
+    }
+  },
+  "proportioner": {
+    "ok": true,
+    "utilization_percent": 85.0
+  }
+}
+</script>
+</main></body></html>
