@@ -1,1 +1,1 @@
-- Module report for `well/intervention` (in progress, #7995).
+- Module report for `well/intervention` with a worked shortfall, uplift and economics example; `screen_economics` now refuses a boolean or text net price (#7995).

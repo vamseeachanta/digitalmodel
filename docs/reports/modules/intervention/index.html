@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Well intervention module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Well intervention module report</h1>
+<p>Decline shortfall screen, gap uplift, undiscounted intervention economics, method options and reference envelopes; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>A synthetic well on a supplied harmonic decline (qi 1000 bbl/day, Di 0.002 1/day) produces 400 bbl/day against a fitted 500 bbl/day, a shortfall of 0.200. The last three points all fall more than the caller's 0.15 criterion below the fit, so <code>candidate_screen</code> returns persistent_shortfall [H, S]. Recovering 50 % to 100 % of the 100 bbl/day gap gives an uplift of 50.000 to 100.000 bbl/day. At a synthetic net price of 50 USD/bbl and a 4 to 14 day outage, the 365-day net cash lies between 97,500.000 and 1,425,000.000 USD, and payback from job start falls between 80.000 and 326.000 days. Every endpoint scenario pays out within the horizon [H, S]. Each value agrees with the hand arithmetic of section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed. <code>screen_economics</code> read the net price with a bare <code>float()</code>, so <code>True</code> became 1 USD/bbl and the text <code>"50"</code> became 50 USD/bbl without error (F1). A boolean or non-real value now raises ValueError. Four findings stay open (section 8). The economics are undiscounted, constant-uplift screening identities. No reservoir diagnosis, treatment efficacy, field cost or well-barrier acceptance is established.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: public API inventory, a synthetic harmonic decline with a persistent 20 % shortfall worked by hand through candidate screen, gap uplift and constant-uplift economics, and the coiled-tubing reference envelope as cited in the module. screen_economics now refuses a boolean or text net price (F1: True was read as 1 USD/bbl and &#x27;50&#x27; as 50 USD/bbl).</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/well/intervention</code> has three parts [S]. <code>screening.py</code> evaluates a supplied Arps fit, flags a persistent shortfall, converts a recovered gap into uplift and bounds the economics. <code>methods.py</code> maps a well problem to bounded intervention options, citing the 2003 rigless-intervention article and RPSEA 08121-1502 Tables 5 to 6, and returns cited reference envelopes. <code>conveyance.py</code> adapts the existing pump-down package for deviated wireline access. This report covers every public name. It works the screening chain and one reference envelope by hand. The conveyance adapter is covered by the pump-down package and is NOT_EVALUATED here.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a field, a well, a price forecast or a vendor quote. The fit starts on 2026-01-01; history days count from that date, and the screen is run on day 510 with a maximum age of 30 days and a maximum gap of 120 days [H].</p>
+<table><thead><tr><th>Day</th><th>Measured [bbl/day]</th><th>Fit [bbl/day]</th><th>Shortfall [-]</th><th>Source</th></tr></thead><tbody><tr><td>300</td><td>500.000</td><td>625.000</td><td>0.2000</td><td>[H]</td></tr><tr><td>400</td><td>440.000</td><td>555.556</td><td>0.2080</td><td>[H]</td></tr><tr><td>500</td><td>400.000</td><td>500.000</td><td>0.2000</td><td>[H]</td></tr></tbody></table>
+<p class="caption">Table 2. Rate history against the supplied fit.</p>
+<table><thead><tr><th>Economics input</th><th>Value</th><th>Source</th></tr></thead><tbody><tr><td>Baseline (no-job) rate</td><td>400.0 bbl/day</td><td>[H]</td></tr><tr><td>Direct job cost</td><td>300,000 to 500,000 USD</td><td>[H]</td></tr><tr><td>Outage duration</td><td>4 to 14 day</td><td>[H]; equal to the coiled-tubing envelope of Table 6</td></tr><tr><td>Net price</td><td>50.00 USD/bbl</td><td>[H]; not a market price</td></tr><tr><td>Horizon</td><td>365 day</td><td>[H]</td></tr><tr><td>Recovery fraction of the gap</td><td>0.50 to 1.00</td><td>[H]</td></tr></tbody></table>
+<p class="caption">Table 3. Economics inputs.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>The decline is Arps: q = qi exp(−Di t) for b = 0 and q = qi (1 + b Di t)<sup>−1/b</sup> otherwise, from the public derivation in Texas A&amp;M PETE 613, Lecture 8 (2023), Appendix B, as cited in the module [S]. The shortfall is 1 − q<sub>measured</sub> / q<sub>fit</sub>. A candidate needs the last N points to be positive and strictly below q<sub>fit</sub> (1 − threshold); N and the threshold are caller criteria, not published damage thresholds [S]. Uplift is u = max(q<sub>fit</sub> − q<sub>measured</sub>, 0) × recovery fraction. The economics use deferred = q0 d, incremental oil = u max(H − d, 0) − q0 min(d, H), net cash = p × oil − C and payback after restart = (C + p q0 d) / (p u). Simple payback follows the DOE definition (investment / net benefit rate, 31 March 2010, item 1), as cited in the module [S]. The bounds come from the eight endpoint combinations of cost, duration and uplift.</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>Band</code></td><td>Low and high bounds, nonnegative, units named by the receiving field.</td><td>Validated closed interval. [S]</td></tr><tr><td><code>CandidateResult</code></td><td>-</td><td>Candidate flag, reason, predicted and measured rate [bbl/day], shortfall fraction, sources. [S]</td></tr><tr><td><code>ConveyanceResult</code></td><td>-</td><td>Status, line speed [m/s], resistance [N], limitations. [S]</td></tr><tr><td><code>DeclineFit</code></td><td>qi [bbl/day], nominal Di [1/day], b in [0, 1], start date, basis.</td><td>Supplied Arps fit; rate_on(date) gives q [bbl/day]. [S]</td></tr><tr><td><code>EconomicsResult</code></td><td>-</td><td>Deferred oil [bbl], incremental oil [bbl], net cash [USD], payback bands [day], pay-out flag. [S]</td></tr><tr><td><code>Method</code></td><td>-</td><td>Enum of five downhole methods and three subsea access classes. [S]</td></tr><tr><td><code>MethodOption</code></td><td>-</td><td>Method, purpose, diagnostic flag, access classes, sources, optional conveyance. [S]</td></tr><tr><td><code>PaybackBand</code></td><td>-</td><td>Best and worst payback [day]; None where no finite payback. [S]</td></tr><tr><td><code>Problem</code></td><td>-</td><td>Enum of eight well problems. [S]</td></tr><tr><td><code>RatePoint</code></td><td>Date, rate [bbl/day], source.</td><td>One sourced rate observation. [S]</td></tr><tr><td><code>ReferenceEstimate</code></td><td>-</td><td>Duration [day], day rate [USD/day] and unit-hire sensitivity [USD] Bands, sources, readiness. [S]</td></tr><tr><td><code>candidate_screen</code></td><td>Fit, history; shortfall fraction, consecutive points, as-of date, maximum age and gap [day].</td><td>CandidateResult against caller criteria. [S]</td></tr><tr><td><code>method_options</code></td><td>Problem; subsea and wireline-retrievable-valve flags; optional wireline inputs.</td><td>Tuple of MethodOption. [S]</td></tr><tr><td><code>reference_estimate</code></td><td>Method; optional duration Band [day] with a basis.</td><td>ReferenceEstimate; subsea methods refused. [S]</td></tr><tr><td><code>screen_economics</code></td><td>Baseline [bbl/day]; uplift [bbl/day], cost [USD], duration [day] Bands; net price [USD/bbl]; horizon [day]; basis.</td><td>EconomicsResult over the eight endpoint scenarios, undiscounted. [S]</td></tr><tr><td><code>uplift_from_shortfall</code></td><td>CandidateResult; recovery fraction Band in [0, 1].</td><td>Uplift Band [bbl/day]. [S]</td></tr><tr><td><code>wireline_conveyance</code></td><td>Casing, tool and drift sizes [m], clearance, rate, density, weights, length, inclination, mu, eccentricity, K.</td><td>ConveyanceResult from the pump-down core. [S]</td></tr></tbody></table>
+<p class="caption">Table 4. Public names of the package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Fit, harmonic (b = 1): q(300) = 1000 / (1 + 0.002 × 300) = 625.000; q(400) = 1000 / 1.8 = 555.556; q(500) = 1000 / 2.0 = 500.000 bbl/day. Criterion limits q (1 − 0.15): 531.250, 472.222, 425.000 bbl/day. The measured 500, 440 and 400 are each below their limit, the gaps of 100 days are within 120, and the last point is 10 days old (within 30), so the result is a persistent shortfall. Latest shortfall 1 − 400 / 500 = 0.200 [H].</p>
+<p>Uplift: gap 500 − 400 = 100 bbl/day; × 0.5 to 1.0 = 50 to 100 bbl/day [H].</p>
+<p>Economics, H = 365 day, q0 = 400 bbl/day, p = 50 USD/bbl. Deferred oil 400 × 4 = 1,600 to 400 × 14 = 5,600 bbl. Incremental oil: least is u = 50, d = 14: 50 × 351 − 5,600 = 11,950 bbl; most is u = 100, d = 4: 100 × 361 − 1,600 = 34,500 bbl. Net cash: least 50 × 11,950 − 500,000 = 97,500 USD; most 50 × 34,500 − 300,000 = 1,425,000 USD. Payback after restart: shortest (300,000 + 50 × 400 × 4) / (50 × 100) = 76 day; longest (500,000 + 50 × 400 × 14) / (50 × 50) = 312 day. From job start: 80 to 326 day, below the 365-day horizon, so every case pays out [H].</p>
+<p>Reference envelope for coiled tubing, as cited in the module: duration 4 to 14 day (RPSEA Task 2 (2010) Table 6, sand wash 4 d; IATMI22-187 Table 1, 14 d) and unit day rate 12,000 to 25,000 USD/day (Beyond Petroleum Equipment, 23 July 2026, Table 1, US onshore) [S]. The unit-hire sensitivity is 4 × 12,000 = 48,000 to 14 × 25,000 = 350,000 USD. It is a sensitivity envelope of differently scoped sources, not a job cost [S].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_intervention_module_report.py</code> checks the committed <a href="results.json">results.json</a> and a fresh API call against the numbers of section 5. It shows that a 0.1 % error fails that check, rebuilds the report byte for byte and checks the manifest digests. <code>tests/well/intervention/test_review_7995.py</code> holds the F1 counterexamples [T]. The comparator class is closed-form hand calculation. The module has no measured-production or independent economic-tool comparison.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Quantity</th><th>Low</th><th>High</th></tr></thead><tbody><tr><td>Uplift [bbl/day]</td><td>50.000</td><td>100.000</td></tr><tr><td>Deferred oil [bbl]</td><td>1,600.000</td><td>5,600.000</td></tr><tr><td>Incremental oil over horizon [bbl]</td><td>11,950.000</td><td>34,500.000</td></tr><tr><td>Net cash over horizon [USD]</td><td>97,500.000</td><td>1,425,000.000</td></tr><tr><td>Payback after restart [day]</td><td>76.000</td><td>312.000</td></tr><tr><td>Payback from job start [day]</td><td>80.000</td><td>326.000</td></tr></tbody></table>
+<p class="caption">Table 5. Uplift and economics bounds from the public API. Pays out in all cases: yes.</p>
+<table><thead><tr><th>Method</th><th>Purpose</th><th>Subsea access classes</th></tr></thead><tbody><tr><td>slickline</td><td>limited-volume bailing after access confirmation</td><td>riserless_light_well_intervention_vessel, riser_based_intervention, subsea_rig</td></tr><tr><td>e_line</td><td>powered cleaning after tool qualification</td><td>riserless_light_well_intervention_vessel, riser_based_intervention, subsea_rig</td></tr><tr><td>coiled_tubing</td><td>circulate and wash fill</td><td>riser_based_intervention, subsea_rig</td></tr></tbody></table>
+<p class="caption">Table 6. <code>method_options(Problem.SAND, subsea=True)</code>. These are screening associations; the module does not rank them by efficacy.</p>
+<p>Coiled-tubing reference: duration 4 to 14 day, day rate 12,000 to 25,000 USD/day, sensitivity 48,000 to 350,000 USD, readiness public_reference_only. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>screen_economics</code> converted the net price with <code>float()</code>, which accepts <code>True</code> (1.0), <code>False</code> (0.0) and numeric text. A boolean or non-real value now raises ValueError. NumPy reals are still accepted [S, T].</li>
+<li><b>F2, open.</b> <code>deferred_oil_bbl</code> is q0 × d even when the outage exceeds the horizon, while the incremental oil uses min(d, H). The two outputs then use different windows [S].</li>
+<li><b>F3, open.</b> <code>uplift_from_shortfall</code> accepts any candidate result, including a stale or insufficient history. The caller must check <code>candidate</code> first [S].</li>
+<li><b>F4, open.</b> The reference day rates are US-onshore unit rates. The module refuses subsea methods rather than transfer them offshore. No offshore spread cost is available [S].</li>
+<li><b>F5, open.</b> The economics are undiscounted, with constant uplift. They model no decline of the uplift, no success probability and no gas revenue [S].</li>
+<li>NOT_EVALUATED: wireline conveyance (pump-down package), damage diagnosis, treatment efficacy, well control and barrier acceptance, offshore vessel or rig cost, and discounting.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F5 is recommended next: a declining-uplift case (the same Arps form applied to the uplift) would remove the largest optimism in the economics. F2 needs a decision on whether deferred oil should be clipped to the horizon. A Deckhand tool should expose the screening chain with the candidate reason shown beside the economics.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: public API inventory, a synthetic harmonic decline with a persistent 20 % shortfall worked by hand through candidate screen, gap uplift and constant-uplift economics, and the coiled-tubing reference envelope as cited in the module. screen_economics now refuses a boolean or text net price (F1: True was read as 1 USD/bbl and &#x27;50&#x27; as 50 USD/bbl).</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source and the references it cites: Texas A&amp;M PETE 613 Lecture 8 (2023) Appendix B; DOE Simple Photovoltaic Economic Calculations (2010) item 1; 'Well intervention using rigless techniques' (2003); RPSEA 08121-1502 Task 2 (2010) Tables 5 to 6; IATMI22-187 Table 1; Beyond Petroleum Equipment (2026) Table 1. Links are in the module source. This report has not re-read them.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/well/intervention/__init__.py</code>; SHA-256: <code>8c61a442dacf412902a90612b235c14563437c0b2a618d61e6b4cd88d89cf9af</code></li><li><code>src/digitalmodel/well/intervention/screening.py</code>; SHA-256: <code>16fa8f773cfb3361ce81691b3b3a4b7634b2ec01b5e43c4942c05a6e92faa084</code></li><li><code>src/digitalmodel/well/intervention/methods.py</code>; SHA-256: <code>bf9a21cc040d34af1ea1c5743aae2f911325ec7471fbd9b7d3765295563d7211</code></li><li><code>src/digitalmodel/well/intervention/conveyance.py</code>; SHA-256: <code>2a7f841b46a67c16f6deb786380ffc2bcfe371f04e3fd206c10ef8c326724c14</code></li><li><code>scripts/reports/build_intervention_module_report.py</code>; SHA-256: <code>b56522849617aedba4b63cce4476bc14059e952f3c3a9eb3dfa6f7dcaddc1db1</code></li><li><code>tests/reporting/test_intervention_module_report.py</code>; SHA-256: <code>caa6c49f1571197fc48ebee624ddeedf881cf5501f7ddf44673ca5d41c4d58d7</code></li><li><code>tests/well/intervention/test_review_7995.py</code>; SHA-256: <code>4d2accfa15fad84a7ce9245af39853924f8ef7e4336d8a6c9a3eda8ff179da31</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"candidate": {"candidate": true, "measured_bopd": 400.0, "predicted_bopd": 500.0, "reason": "persistent_shortfall", "shortfall_fraction": 0.19999999999999996}, "coiled_tubing_reference": {"day_rate_usd": [12000.0, 25000.0], "duration_days": [4.0, 14.0], "readiness": "public_reference_only", "sources": ["https://edx.netl.doe.gov/dataset/coiled-tubing-drilling-and-intervention-systems-using-cost-effective-vessel/resource/7268bc40-e7ec-4743-9b39-012b107490f0/download", "https://journal.iatmi.or.id/index.php/ojs/article/download/309/316", "https://www.sdbeyondpetro.com/workover-rigs-explained-types-uses-buyer-s-guide-2026"], "unit_hire_sensitivity_usd": [48000.0, 350000.0]}, "economics": {"deferred_oil_bbl": [1600.0, 5600.0], "incremental_oil_bbl": [11950.0, 34500.0], "net_cash_usd": [97500.0, 1425000.0], "payback_after_restart_days": [76.0, 312.0], "payback_from_start_days": [80.0, 326.0], "pays_out_in_all_cases": true}, "fit_rates_bopd": [625.0, 555.5555555555555, 500.0], "inputs": {"economics": {"baseline_bopd": 400.0, "cost_usd": [300000.0, 500000.0], "duration_days": [4.0, 14.0], "horizon_days": 365.0, "net_price_usd_per_bbl": 50.0}, "fit": {"b": 1.0, "di_per_day": 0.002, "qi_bopd": 1000.0}, "history": [[300, 500.0], [400, 440.0], [500, 400.0]], "recovery_fraction": [0.5, 1.0], "screen": {"as_of_day": 510, "consecutive_points": 3, "max_age_days": 30.0, "max_gap_days": 120.0, "shortfall_fraction": 0.15}, "start_date": "2026-01-01"}, "sand_options_subsea": [{"access": ["riserless_light_well_intervention_vessel", "riser_based_intervention", "subsea_rig"], "method": "slickline", "purpose": "limited-volume bailing after access confirmation"}, {"access": ["riserless_light_well_intervention_vessel", "riser_based_intervention", "subsea_rig"], "method": "e_line", "purpose": "powered cleaning after tool qualification"}, {"access": ["riser_based_intervention", "subsea_rig"], "method": "coiled_tubing", "purpose": "circulate and wash fill"}], "uplift_bopd": [50.0, 100.0]}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: public API inventory, a synthetic harmonic decline with a persistent 20 % shortfall worked by hand through candidate screen, gap uplift and constant-uplift economics, and the coiled-tubing reference envelope as cited in the module. screen_economics now refuses a boolean or text net price (F1: True was read as 1 USD/bbl and '50' as 50 USD/bbl).", "date": "2026-12-25", "revision": "A"}]</script></body></html>
