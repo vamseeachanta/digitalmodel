@@ -216,3 +216,27 @@ functions:
     output: hazard_min
     expected: 30
     source: hand, 0.5 + 0.02 x 15 + 0.2 = 1 m/s east, 1800 m / (60 s/min x 1 m/s) = 30 min (#4702)
+
+  - path: digitalmodel.subsea.riser.ttr_screening.screen_ttr
+    tool: ttr_static_screen
+    tool_file: mcp-server/tools/ttr-static-screen.js
+    parameters: [length_m, outer_diameter_m, wall_thickness_m, inner_strings, steel_density_kg_m3, youngs_modulus_pa, contents_density_kg_m3, seawater_density_kg_m3, top_offset_m, current_load_n_per_m, minimum_tension_factor, stroke_capacity_m, top_tension_n, tension_factor, n_nodes, base_rotational_stiffness_nm_per_rad]
+    output: base_tension_n
+    expected: 685742.3103529518
+    source: hand, Archimedes on annular steel, oil contents and displaced water gives w = 1142.904 N/m for the 0.27305 m x 0.020244 m casing with 0.1143 m x 0.00688 m tubing; base tension = (TF - 1) w L = 0.4 x 1142.904 x 1500 = 685742.310 N (tests/subsea/riser/test_ttr_screening.py CASE and test_tension_factor_and_effective_tension_chain; aceengineer-website#536)
+
+  - path: digitalmodel.structural.stress.hole_stress_concentration.hole_stress_concentration
+    tool: hole_stress_concentration
+    tool_file: mcp-server/tools/hole-stress-concentration.js
+    parameters: [shape, semi_axis_a_mm, semi_axis_b_mm, load_angle_deg, remote_stress_mpa, plate_width_mm]
+    output: peak_stress_mpa
+    expected: 500.0
+    source: hand, ellipse a = 20 mm, b = 10 mm, load normal to the a-axis, Kt = 1 + 2 a / b = 5, 5 x 100 MPa = 500 MPa (Inglis 1913; aceengineer-website#550 golden case)
+
+  - path: digitalmodel.materials.weld_preheat.weld_preheat
+    tool: weld_preheat
+    tool_file: mcp-server/tools/weld-preheat.js
+    parameters: [composition, plate_thickness_mm, heat_input_kj_per_mm, diffusible_hydrogen_ml_per_100g, method]
+    output: min_preheat_c
+    expected: 78.56905755701177
+    source: hand, CET = 0.15 + 1.42/10 + 0.15/20 + 0.10/40 = 0.302; Tp = 697 CET + 160 tanh(30/35) + 62 x 5^0.35 + (53 CET - 32) x 1.5 - 328 = 78.569 degC (EN 1011-2 method B, CET; aceengineer-website#546 golden case, tests/materials/test_weld_preheat.py::test_preheat_hand_value)

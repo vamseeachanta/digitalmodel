@@ -45,9 +45,32 @@ Waverider off North West Cape (54 m water depth, 2006-10-03 to 2009-08-17,
 four delayed-mode files, same extract rules and Tp edges);
 ``build_dotwa_exmouth_record`` rebuilds it.
 
-Not established here (#7313): a long-term scatter from the NDBC archive
-(NDBC was not reachable from the cloud runs),
-wave direction distributions (the held hourly file keeps no ``MWD`` column),
+A ten-year DoT row, ``dotwa-cape-naturaliste-02-2011-2020``, comes from the
+Cape Naturaliste 02 Directional Waverider MK III off south-west Western
+Australia (50 m water depth, UTC calendar years 2011 to 2020, eleven
+delayed-mode files). Its hourly extract is held in ``data/wave_scatter/series``. The extract
+skips samples with a zero peak period (32 in the ten years: WPPE 0.0 carries
+flag 1 in the source files). Its Tp edges run from 1 to 30 s because the record
+holds two hours at WPPE 1.96 s and two at 25.0 and 28.57 s; the table records
+them as counted. ``build_dotwa_cape_naturaliste_record`` rebuilds it.
+
+A five-year NDBC row, ``ndbc-44008-2019-2023``, comes from the historical
+stdmet files of buoy 44008, 2019 to 2023. Its hourly extract is held in
+``data/wave_scatter/series`` and was built by
+``scripts/data/ndbc_stdmet_wave_hourly.py`` (the record with WVHT and DPD
+nearest each top of hour within 30 minutes; this rule reproduces the held 2023
+extract hour by hour). ``build_ndbc_44008_multiyear_record`` rebuilds it.
+
+A Gulf of Mexico row, ``ndbc-42002-2019-2023``, comes from the historical
+stdmet files of buoy 42002 (West Gulf, 3,208 m water depth), 2019 to 2023,
+built by the same script and rule. 42,789 of the 43,824 hours hold both Hs and
+Tp; the largest hourly Hs is 10.76 m on 2020-10-09T05 UTC.
+``build_ndbc_42002_multiyear_record`` rebuilds it.
+
+Not established here (#7313): NDBC 44008 years before 2019, NDBC 42002 years
+outside 2019-2023, Gulf of Mexico hurricane extremes,
+wave direction distributions other than 44008 2019-2023 (its Hs-by-sector
+MWD table is counted from ``ndbc_44008_2019_2023_hourly_mwd.csv``),
 tropical cyclone extremes off North West Cape (the 2.9-year Exmouth record
 does not establish return-period values),
 and the regional metocean schema of #7308-#7312.
@@ -88,13 +111,23 @@ DOTWA_ROTTNEST_02 = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_rottnest_island_02_2005_2010_hourly.csv"
 )
 DOTWA_EXMOUTH = _ROOT / "data" / DATABASE / "series" / "dotwa_exmouth_2006_2009_hourly.csv"
+DOTWA_CAPE_NATURALISTE_02 = (
+    _ROOT / "data" / DATABASE / "series" / "dotwa_cape_naturaliste_02_2011_2020_hourly.csv"
+)
+NDBC_44008_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2019_2023_hourly.csv"
+NDBC_44008_2019_2023_MWD = (
+    _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2019_2023_hourly_mwd.csv"
+)
+NDBC_42002_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_42002_2019_2023_hourly.csv"
 
 # Bin widths of the catalogue rows. They are a counting choice of this
 # catalogue, not values from a standard: 0.5 m in Hs and 1 s in Tp.
 HS_EDGES_M = tuple(0.5 * i for i in range(0, 25))  # 0.0 to 12.0 m
 TP_EDGES_S = tuple(float(i) for i in range(2, 19))  # 2 to 18 s
 TP_EDGES_SWELL_S = tuple(float(i) for i in range(2, 24))  # 2 to 23 s, for long-period swell
+TP_EDGES_WIDE_S = tuple(float(i) for i in range(1, 31))  # 1 to 30 s, Cape Naturaliste 02
 _HOUR = timedelta(hours=1)
+DIRECTION_SECTOR_WIDTH_DEG = 30.0  # twelve sectors, sector 0 centred on true north
 
 
 def _strictly_increasing(edges: Sequence[float], label: str) -> list[float]:
@@ -139,6 +172,80 @@ def count_scatter(
     for hs, tp in zip(hs_values, tp_values):
         counts[_bin(float(hs), hs_edges, "Hs")][_bin(float(tp), tp_edges, "Tp")] += 1
     return counts
+
+
+def count_direction_table(
+    hs_m: Iterable[float],
+    direction_deg: Iterable[float],
+    hs_edges_m: Sequence[float] = HS_EDGES_M,
+    sector_width_deg: float = DIRECTION_SECTOR_WIDTH_DEG,
+) -> list[list[int]]:
+    """Count paired ``(Hs, direction)`` values into ``counts[hs_bin][sector]``.
+
+    Sector ``k`` is centred on ``k * sector_width_deg`` and holds directions
+    from half a width below its centre (inclusive) to half a width above it
+    (exclusive); sector 0 therefore holds 345 to 360 and 0 to 15 degrees for
+    30-degree sectors. Directions run from 0 to 360 degrees inclusive.
+
+    Raises:
+        ValueError: unequal lengths, bad edges or width, or a value outside the range.
+    """
+    hs_edges = _strictly_increasing(hs_edges_m, "Hs edges")
+    width = float(sector_width_deg)
+    sectors = round(360.0 / width) if math.isfinite(width) and width > 0 else 0
+    if sectors < 1 or not math.isclose(sectors * width, 360.0):
+        raise ValueError("sector width must divide 360 degrees")
+    hs_values, directions = list(hs_m), list(direction_deg)
+    if len(hs_values) != len(directions):
+        raise ValueError("Hs and direction must be paired")
+    counts = [[0] * sectors for _ in range(len(hs_edges) - 1)]
+    for hs, deg in zip(hs_values, directions):
+        deg = float(deg)
+        if not math.isfinite(deg) or deg < 0.0 or deg > 360.0:
+            raise ValueError(f"direction {deg} lies outside 0 to 360 degrees")
+        sector = int(((deg + width / 2.0) % 360.0) // width)
+        counts[_bin(float(hs), hs_edges, "Hs")][sector] += 1
+    return counts
+
+
+def read_hourly_direction(path: str | Path) -> list[dict[str, Any]]:
+    """Read an hourly direction file: ``time_utc`` with ``mwd_deg`` or ``None``."""
+    with open(path, encoding="utf-8", newline="") as handle:
+        return [{"time_utc": _parse_time(row["time_utc"]),
+                 "mwd_deg": float(row["mwd_deg"]) if row["mwd_deg"] else None}
+                for row in csv.DictReader(handle)]
+
+
+def direction_distribution(rows: Sequence[dict[str, Any]],
+                           direction_rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """Hs-by-direction-sector table of the hours that hold Hs, Tp and MWD.
+
+    The direction file must list the same hours as the Hs/Tp file, and an hour
+    may hold MWD only when it holds Hs and Tp (both come from one record).
+    """
+    if [r["time_utc"] for r in rows] != [r["time_utc"] for r in direction_rows]:
+        raise ValueError("direction file hours differ from the Hs/Tp file")
+    hs, deg, missing = [], [], 0
+    for row, direction in zip(rows, direction_rows):
+        if row["hs_m"] is None or row["tp_s"] is None:
+            if direction["mwd_deg"] is not None:
+                raise ValueError("an hour holds MWD without Hs and Tp")
+            continue
+        if direction["mwd_deg"] is None:
+            missing += 1
+            continue
+        hs.append(row["hs_m"])
+        deg.append(direction["mwd_deg"])
+    sectors = round(360.0 / DIRECTION_SECTOR_WIDTH_DEG)
+    return {
+        "basis": "mean_wave_direction_mwd_from_true_north",
+        "sector_width_deg": DIRECTION_SECTOR_WIDTH_DEG,
+        "sector_centres_deg": [DIRECTION_SECTOR_WIDTH_DEG * k for k in range(sectors)],
+        "hs_edges_m": list(HS_EDGES_M),
+        "valid_hours": len(hs),
+        "missing_direction_hours": missing,
+        "counts": count_direction_table(hs, deg),
+    }
 
 
 def _parse_time(text: str) -> datetime:
@@ -227,7 +334,8 @@ def build_record(path: str | Path = NDBC_44008_2023) -> dict[str, Any]:
 
 
 def _dotwa_record(path: str | Path, row_id: str, station: dict[str, Any],
-                  not_established: list[str]) -> dict[str, Any]:
+                  not_established: list[str],
+                  tp_edges_s: Sequence[float] = TP_EDGES_SWELL_S) -> dict[str, Any]:
     """Catalogue row of a WA DoT buoy from its held hourly extract (WPPE period basis)."""
     rows = read_hourly(path)
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
@@ -239,9 +347,9 @@ def _dotwa_record(path: str | Path, row_id: str, station: dict[str, Any],
         "period_basis": "peak_spectral_period_wppe",
         "record": record_summary(rows),
         "hs_edges_m": list(HS_EDGES_M),
-        "tp_edges_s": list(TP_EDGES_SWELL_S),
+        "tp_edges_s": list(tp_edges_s),
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
-                                tp_edges_s=TP_EDGES_SWELL_S),
+                                tp_edges_s=tp_edges_s),
         "wave_direction": None,
         "not_established": not_established,
     }
@@ -289,7 +397,112 @@ def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH) -> dict[str, An
     )
 
 
-RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmouth_record)
+def build_dotwa_cape_naturaliste_record(
+    path: str | Path = DOTWA_CAPE_NATURALISTE_02,
+) -> dict[str, Any]:
+    """Catalogue row of the WA DoT Cape Naturaliste 02 buoy, 2011-2020, from the held file.
+
+    Station position and depth are the global attributes of the source files
+    (``geospatial_lat_min`` -33.534709, ``geospatial_lon_min`` 114.764455,
+    ``water_depth`` 50.0).
+    """
+    return _dotwa_record(
+        path, "dotwa-cape-naturaliste-02-2011-2020",
+        {"publisher_id": "CAPE-NATURALISTE-02", "latitude_deg": -33.5347,
+         "longitude_deg": 114.7645, "water_depth_m": 50.0},
+        [
+            "years before 2011 and after 2020 are not counted: the 2004-2010 files name"
+            " another instrument (Datawell Waverider FL), and 2021 lies outside the"
+            " ten-year window",
+            "wave direction distribution: the source files hold no direction variable",
+            "zero-period samples: 32 samples with WPPE 0.0 (flag 1 in the source) are"
+            " skipped by the extract; whether they mark calm seas or a processing"
+            " fault is not stated in the source files",
+            "deep-water conditions: the buoy lies in 50 m water depth off Cape"
+            " Naturaliste, south-west Western Australia",
+        ],
+        tp_edges_s=TP_EDGES_WIDE_S,
+    )
+
+
+def build_ndbc_44008_multiyear_record(
+    path: str | Path = NDBC_44008_2019_2023,
+    direction_path: str | Path = NDBC_44008_2019_2023_MWD,
+) -> dict[str, Any]:
+    """Catalogue row of NDBC station 44008, 2019-2023, from the held hourly extract.
+
+    The extract was built by ``scripts/data/ndbc_stdmet_wave_hourly.py`` from
+    the yearly historical stdmet files 44008h2019 to 44008h2023 (the used
+    record nearest each top of hour within 30 minutes). DPD reaches 19.05 s in
+    this record, so the Tp edges run to 23 s. The direction table counts the
+    MWD of the same chosen records (``--mwd`` extract of the same script).
+    """
+    rows = read_hourly(path)
+    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    return {
+        "id": "ndbc-44008-2019-2023",
+        "status": "cited",
+        "citation_id": "ndbc-44008-stdmet-2019-2023",
+        "station": {"publisher_id": "44008", "latitude_deg": 40.5, "longitude_deg": -69.25,
+                    "water_depth_m": 73.0},
+        "period_basis": "dominant_wave_period_dpd",
+        "record": record_summary(rows),
+        "hs_edges_m": list(HS_EDGES_M),
+        "tp_edges_s": list(TP_EDGES_SWELL_S),
+        "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
+                                tp_edges_s=TP_EDGES_SWELL_S),
+        "wave_direction": direction,
+        "not_established": [
+            "long-term statistics beyond 2019-2023: earlier years of the buoy are not"
+            " counted (no 2014 file; 2015-2018 files hold 5,800 to 8,400 hourly records)",
+            "2019 is a partial year: 5,564 of 8,760 hours hold both Hs and Tp",
+            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
+            " only; no spectral directional data are counted",
+        ],
+    }
+
+
+def build_ndbc_42002_multiyear_record(path: str | Path = NDBC_42002_2019_2023) -> dict[str, Any]:
+    """Catalogue row of NDBC station 42002 (West Gulf), 2019-2023, from the held hourly extract.
+
+    The extract was built by ``scripts/data/ndbc_stdmet_wave_hourly.py`` from
+    the yearly historical stdmet files 42002h2019 to 42002h2023 (the used
+    record nearest each top of hour within 30 minutes). Hs reaches 10.76 m and
+    DPD 16.0 s, inside the 12 m and 18 s outer edges of the one-year row.
+    Position and water depth are those of the NDBC station page as read on
+    25 Dec 2026.
+    """
+    rows = read_hourly(path)
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    return {
+        "id": "ndbc-42002-2019-2023",
+        "status": "cited",
+        "citation_id": "ndbc-42002-stdmet-2019-2023",
+        "station": {"publisher_id": "42002", "latitude_deg": 25.95, "longitude_deg": -93.78,
+                    "water_depth_m": 3208.0},
+        "period_basis": "dominant_wave_period_dpd",
+        "record": record_summary(rows),
+        "hs_edges_m": list(HS_EDGES_M),
+        "tp_edges_s": list(TP_EDGES_S),
+        "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs]),
+        "wave_direction": None,
+        "not_established": [
+            "long-term statistics beyond 2019-2023: other years of the buoy are not counted",
+            "hurricane extremes and return-period values: five years of hourly records"
+            " do not establish them; the largest hourly Hs, 10.76 m on 2020-10-09"
+            " (Hurricane Delta), is a measured value, not a design extreme",
+            "deployment positions during 2019-2023: the stdmet files hold no position;"
+            " the station-page position of 25 Dec 2026 is used",
+            "wave direction distribution: the stdmet files hold MWD, but the held"
+            " extract keeps Hs and Tp only and no direction table is counted",
+        ],
+    }
+
+
+RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmouth_record,
+                   build_dotwa_cape_naturaliste_record, build_ndbc_44008_multiyear_record,
+                   build_ndbc_42002_multiyear_record)
 
 
 def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
@@ -364,6 +577,17 @@ def _check_row(row: dict[str, Any]) -> None:
         record["longest_gap_hours"] > record["missing_hours"]
     ):
         raise CatalogueValidationError("gap summary disagrees with missing hours")
+    direction = row["wave_direction"]
+    if direction is not None:
+        table = direction["counts"]
+        if len(table) != len(direction["hs_edges_m"]) - 1 or any(
+            len(line) != len(direction["sector_centres_deg"]) for line in table
+        ):
+            raise CatalogueValidationError("direction table shape does not match its bins")
+        if sum(map(sum, table)) != direction["valid_hours"]:
+            raise CatalogueValidationError("direction table total differs from its valid hours")
+        if direction["valid_hours"] + direction["missing_direction_hours"] != record["valid_hours"]:
+            raise CatalogueValidationError("direction hours do not sum to the valid Hs/Tp hours")
 
 
 def scatter_row(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:

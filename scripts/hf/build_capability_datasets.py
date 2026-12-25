@@ -26,10 +26,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
 _API = _REPO / "docs" / "api"
+if str(_REPO / "src") not in sys.path:  # run as a file as well as with -m
+    sys.path.insert(0, str(_REPO / "src"))
+
+from digitalmodel.common.validate import (  # noqa: E402
+    finite, finite_values, non_negative, non_negative_values, positive,
+)
 
 
 def _load(rel: str) -> dict:
@@ -215,6 +222,84 @@ def field_economics_rows(doc: dict | None = None) -> list[dict]:
     return rows
 
 
+#: Unit of `rating` and `max_load` per casing check (scripts/capabilities/
+#: build_casing_design_explorer.py): pressures in psi, tension in lbf; the triaxial
+#: rating is the minimum yield strength and its load the von Mises stress, both psi.
+_CASING_LOAD_UNIT = {"burst": "psi", "collapse": "psi", "triaxial": "psi",
+                     "tension": "lbf"}
+
+
+def _text(name: str, value: object) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise TypeError(f"{name} must be non-empty text, got {value!r}")
+    return value
+
+
+def _flag(name: str, value: object) -> bool:
+    if type(value) is not bool:  # refuses 1, np.bool_ and None, not only non-bools
+        raise TypeError(f"{name} must be a Python bool, got {value!r}")
+    return value
+
+
+def casing_design_check_rows(doc: dict | None = None) -> list[dict]:
+    """products[] -> checks{mode} unpivoted to one row per (product, check mode).
+
+    Domain: label, grade, regime, mode and load case non-empty text; mode one of
+    _CASING_LOAD_UNIT; pass flags Python bools; od, weight, wall, id, D/t, ratings and
+    required design factor positive; loads, depth and minimum design factor
+    non-negative; maximum frac surface pressure finite. Values are copied, not solved.
+    """
+    doc = _load("well/casing-design-explorer.json") if doc is None else doc
+    out: list[dict] = []
+    for p in doc["products"]:
+        r = p["ratings"]
+        base = {
+            "product": _text("label", p["label"]), "grade": _text("grade", p["grade"]),
+            **{k: positive(k, p[k]) for k in
+               ("od_in", "weight_ppf", "wall_in", "id_in", "d_over_t")},
+            "burst_rating_psi": positive("burst_psi", r["burst_psi"]),
+            "collapse_rating_psi": positive("collapse_psi", r["collapse_psi"]),
+            "body_yield_lbf": positive("body_yield_lbf", r["body_yield_lbf"]),
+            "collapse_regime": _text("collapse_regime", r["collapse_regime"]),
+            "passes_all": _flag("passes_all", p["passes_all"]),
+            "max_frac_surface_pressure_psi": finite(
+                "max_frac_surface_pressure_psi", p["max_frac_surface_pressure_psi"]),
+        }
+        for c in p["checks"].values():
+            mode = _text("mode", c["mode"])
+            if mode not in _CASING_LOAD_UNIT:
+                raise ValueError(f"unknown casing check mode {mode!r}")
+            out.append({
+                **base, "mode": mode, "load_case": _text("load_case", c["load_case"]),
+                "load_unit": _CASING_LOAD_UNIT[mode],
+                "rating": positive("rating", c["rating"]),
+                **{k: non_negative(k, c[k]) for k in
+                   ("max_load", "min_design_factor", "governing_depth_ft")},
+                "required_design_factor": positive(
+                    "required_design_factor", c["required_design_factor"]),
+                "passes": _flag("passes", c["passes"]),
+            })
+    return out
+
+
+def casing_design_profile_rows(doc: dict | None = None) -> list[dict]:
+    """profiles{column: [values]} -> one row per depth point.
+
+    Domain: depth_ft non-negative; every other column finite (net pressures may be
+    negative) and as long as depth_ft. Units are those in each column name.
+    """
+    doc = _load("well/casing-design-explorer.json") if doc is None else doc
+    profiles = doc["profiles"]
+    columns = {"depth_ft": non_negative_values("depth_ft", profiles["depth_ft"])}
+    for name, values in profiles.items():
+        if name != "depth_ft":
+            columns[name] = finite_values(name, values)
+            if columns[name].shape != columns["depth_ft"].shape:
+                raise ValueError(f"{name} length differs from depth_ft")
+    return [{name: float(col[i]) for name, col in columns.items()}
+            for i in range(len(columns["depth_ft"]))]
+
+
 #: dataset id -> {table name: builder}. Grouped per the epic's decision 1 — one dataset
 #: per coherent projection, several capabilities to a dataset.
 DATASETS = {
@@ -232,7 +317,11 @@ DATASETS = {
         "ship_resistance": ship_resistance_rows,
         "viv": viv_rows,
     },
-    "digitalmodel-well": {"pore_pressure": pore_pressure_rows},
+    "digitalmodel-well": {
+        "pore_pressure": pore_pressure_rows,
+        "casing_design_checks": casing_design_check_rows,
+        "casing_design_profiles": casing_design_profile_rows,
+    },
     "digitalmodel-field-development": {"field_economics": field_economics_rows},
 }
 

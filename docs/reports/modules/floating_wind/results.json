@@ -1,4 +1,32 @@
 {
+  "barge": {
+    "f14_barge_boolean_draft": "ValidationError: Value error, must be a number, not a boolean",
+    "f14_barge_infinite_beam": "ValidationError: Input should be a finite number",
+    "f14_spar_boolean_draft": "ValidationError: Value error, must be a number, not a boolean",
+    "f14_spar_infinite_diameter": "ValidationError: Input should be a finite number",
+    "f14_topside_boolean_rna": "ValidationError: Value error, must be a number, not a boolean",
+    "f14_topside_infinite_hub": "ValidationError: Input should be a finite number",
+    "properties": {
+      "BM_m": 21.92982456140351,
+      "GM_m": 16.437270004278993,
+      "KB_m": 5.0,
+      "KG_m": 10.49255455712452,
+      "archetype": "barge",
+      "ballast_mass_t": 23932.5,
+      "displacement_t": 29212.5,
+      "draft_m": 10.0,
+      "feasible": true,
+      "heave_natural_period_s": 8.296933051708256,
+      "notes": [],
+      "pitch_natural_period_s": 20.142509108512325,
+      "pitch_radius_gyration_m": 35.69745103197589,
+      "steel_mass_t": 3000.0,
+      "tendon_stabilised": false,
+      "topside_mass_t": 2280.0,
+      "total_mass_t": 29212.5,
+      "waterplane_area_m2": 3000.0
+    }
+  },
   "base_case": {
     "inputs": {
       "capacity_factor": 0.5,
@@ -100,10 +128,90 @@
       "totex_discounted_usd": 500363296.06157637
     }
   ],
+  "economics_report": {
+    "capex_rows": [
+      [
+        "Turbine",
+        "1,500",
+        "0.150"
+      ],
+      [
+        "Substructure",
+        "1,000",
+        "0.100"
+      ],
+      [
+        "Mooring",
+        "300",
+        "0.030"
+      ],
+      [
+        "Array cable",
+        "200",
+        "0.020"
+      ],
+      [
+        "Export cable",
+        "300",
+        "0.030"
+      ],
+      [
+        "Installation",
+        "500",
+        "0.050"
+      ],
+      [
+        "Development",
+        "200",
+        "0.020"
+      ],
+      [
+        "Total overnight CAPEX",
+        "4,000",
+        "0.400"
+      ]
+    ],
+    "f24_other_result": "ValueError: result does not match compute_lcoe(econ) for project 'synthetic_100MW': fields ['aep_mwh', 'capex_per_mwh', 'capex_usd', 'decomex_discounted_usd', 'decomex_per_mwh', 'energy_discounted_mwh', 'lcoe_usd_per_mwh', 'opex_discounted_usd', 'opex_per_mwh', 'totex_discounted_usd'] differ",
+    "headline": "$126.9/MWh",
+    "sections": [
+      "inputs",
+      "capex",
+      "totex",
+      "provenance"
+    ],
+    "totex_rows": [
+      [
+        "CAPEX (overnight)",
+        "0.400",
+        "91.6"
+      ],
+      [
+        "OPEX (discounted)",
+        "0.147",
+        "33.6"
+      ],
+      [
+        "DECOMEX (discounted)",
+        "0.008",
+        "1.7"
+      ],
+      [
+        "TOTEX / LCOE",
+        "0.554",
+        "126.9"
+      ]
+    ]
+  },
   "f1_boolean_life": "ValidationError: Value error, design_life_years must be an integer, not a boolean",
   "f6_boolean_count": "ValidationError: Value error, turbine_count must be an integer, not a boolean",
   "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
   "inputs": {
+    "barge": {
+      "beam": 50.0,
+      "draft": 10.0,
+      "length": 60.0,
+      "steel_mass_t": 3000.0
+    },
     "criteria": {
       "max_offset_m": 30.0,
       "mooring_stiffness_kN_per_m": 100.0
@@ -167,6 +275,26 @@
       "draft": 120.0,
       "steel_mass_t": 3000.0
     },
+    "sweep": [
+      {
+        "changes": [
+          {
+            "path": "capex.substructure",
+            "scale": 0.75
+          }
+        ],
+        "name": "substructure -25 %"
+      },
+      {
+        "changes": [
+          {
+            "path": "capacity_factor",
+            "value": 0.45
+          }
+        ],
+        "name": "capacity factor 0.45"
+      }
+    ],
     "synthetic": {
       "capacity_factor": 0.4,
       "capex": {
@@ -200,6 +328,33 @@
       "steel_mass_t": 3000.0,
       "tendon_EA_N": 5000000000.0,
       "tendon_length_m": 175.0
+    },
+    "tradespace": {
+      "columns": [
+        "param_steel_mass_t",
+        "param_draft",
+        "governing_margin",
+        "GM_m"
+      ],
+      "draft": [
+        110.0,
+        130.0
+      ],
+      "objectives": [
+        [
+          "steel_mass_t",
+          "min"
+        ],
+        [
+          "governing_margin",
+          "max"
+        ]
+      ],
+      "steel_mass_t": [
+        2500.0,
+        3000.0,
+        3500.0
+      ]
     }
   },
   "packaged_calibration": {
@@ -374,6 +529,27 @@
       "waterplane_area_m2": 368.1553890925539
     }
   },
+  "sweep": {
+    "f17_capacity_factor": "ValidationError: Input should be less than or equal to 1",
+    "f17_infinite_scale": "ValidationError: Value error, must be finite",
+    "f17_zero_discount": "ValidationError: Input should be greater than 0",
+    "f18_boolean_value": "ValidationError: Value error, must be a number, not a boolean",
+    "f19_fractional_life": "ValueError: 'financial.design_life_years' must be a whole number; the change gives 20.2",
+    "rows": [
+      {
+        "delta_vs_base": -5.725070433125808,
+        "lcoe_usd_per_mwh": 121.18641488584899,
+        "name": "substructure -25 %",
+        "pct_vs_base": -4.51107353974829
+      },
+      {
+        "delta_vs_base": -14.101276146552763,
+        "lcoe_usd_per_mwh": 112.81020917242203,
+        "name": "capacity factor 0.45",
+        "pct_vs_base": -11.111111111111118
+      }
+    ]
+  },
   "tlp": {
     "f14_boolean_diameter": "ValidationError: Value error, must be a number, not a boolean",
     "f14_infinite_ea": "ValidationError: Input should be a finite number",
@@ -399,6 +575,165 @@
       "total_mass_t": 14318.251692866123,
       "waterplane_area_m2": 314.1592653589793
     }
+  },
+  "tradespace": {
+    "correlation": {
+      "GM_m": {
+        "GM_m": 1.0000000000000002,
+        "governing_margin": 0.7234765205760723,
+        "param_draft": 0.979513103910781,
+        "param_steel_mass_t": -0.20138043417141538
+      },
+      "governing_margin": {
+        "GM_m": 0.7234765205760723,
+        "governing_margin": 1.0,
+        "param_draft": 0.8214999302152329,
+        "param_steel_mass_t": 0.40318428285058044
+      },
+      "param_draft": {
+        "GM_m": 0.979513103910781,
+        "governing_margin": 0.8214999302152329,
+        "param_draft": 1.0,
+        "param_steel_mass_t": 0.0
+      },
+      "param_steel_mass_t": {
+        "GM_m": -0.20138043417141538,
+        "governing_margin": 0.40318428285058044,
+        "param_draft": 0.0,
+        "param_steel_mass_t": 1.0
+      }
+    },
+    "f20_unknown_objective": "ValueError: unknown objective key(s) ['steel_mas']; metric keys are ['GM_m', 'archetype', 'ballast_mass_t', 'case_id', 'displacement_t', 'feasible', 'governing_margin', 'heave_period_s', 'param_diameter', 'param_draft', 'param_steel_mass_t', 'passed', 'pitch_period_s', 'steel_mass_t']",
+    "f21_unknown_column": "ValueError: unknown column key(s) ['nope']; metric keys are ['GM_m', 'archetype', 'ballast_mass_t', 'case_id', 'displacement_t', 'feasible', 'governing_margin', 'heave_period_s', 'param_diameter', 'param_draft', 'param_steel_mass_t', 'passed', 'pitch_period_s', 'steel_mass_t']",
+    "front": [
+      "case_0001",
+      "case_0003",
+      "case_0005"
+    ],
+    "governing_checks": [
+      "motion",
+      "motion",
+      "motion",
+      "motion",
+      "motion",
+      "motion"
+    ],
+    "records": [
+      {
+        "GM_m": 17.88273871282282,
+        "case_id": "case_0000",
+        "governing_margin": 1.8652171181289223,
+        "param_draft": 110.0,
+        "param_steel_mass_t": 2500.0,
+        "steel_mass_t": 2500.0
+      },
+      {
+        "GM_m": 28.84552852281402,
+        "case_id": "case_0001",
+        "governing_margin": 1.8698576941387255,
+        "param_draft": 130.0,
+        "param_steel_mass_t": 2500.0,
+        "steel_mass_t": 2500.0
+      },
+      {
+        "GM_m": 16.50253324427522,
+        "case_id": "case_0002",
+        "governing_margin": 1.8652171181289223,
+        "param_draft": 110.0,
+        "param_steel_mass_t": 3000.0,
+        "steel_mass_t": 3000.0
+      },
+      {
+        "GM_m": 27.46532305426642,
+        "case_id": "case_0003",
+        "governing_margin": 1.8770036083375676,
+        "param_draft": 130.0,
+        "param_steel_mass_t": 3000.0,
+        "steel_mass_t": 3000.0
+      },
+      {
+        "GM_m": 15.122327775727612,
+        "case_id": "case_0004",
+        "governing_margin": 1.8652171181289223,
+        "param_draft": 110.0,
+        "param_steel_mass_t": 3500.0,
+        "steel_mass_t": 3500.0
+      },
+      {
+        "GM_m": 26.08511758571882,
+        "case_id": "case_0005",
+        "governing_margin": 1.8839454844705257,
+        "param_draft": 130.0,
+        "param_steel_mass_t": 3500.0,
+        "steel_mass_t": 3500.0
+      }
+    ]
+  },
+  "tradespace_economics": {
+    "base_lcoe_usd_per_mwh": 126.9114853189748,
+    "f22_inf_reference": "ValueError: reference_steel_mass_t must be finite and > 0, got inf",
+    "f22_nan_reference": "ValueError: reference_steel_mass_t must be finite and > 0, got nan",
+    "f23_unknown_objective": "ValueError: unknown objective key(s) ['steel_mas']; metric keys are ['GM_m', 'archetype', 'ballast_mass_t', 'case_id', 'displacement_t', 'feasible', 'governing_margin', 'heave_period_s', 'lcoe_usd_per_mwh', 'param_diameter', 'param_draft', 'param_steel_mass_t', 'passed', 'pitch_period_s', 'steel_mass_t']",
+    "front": [
+      "case_0001",
+      "case_0003",
+      "case_0005"
+    ],
+    "objectives": [
+      [
+        "lcoe_usd_per_mwh",
+        "min"
+      ],
+      [
+        "governing_margin",
+        "max"
+      ]
+    ],
+    "records": [
+      {
+        "case_id": "case_0000",
+        "governing_margin": 1.8652171181289223,
+        "lcoe_usd_per_mwh": 123.09477169689093,
+        "param_draft": 110.0,
+        "steel_mass_t": 2500.0
+      },
+      {
+        "case_id": "case_0001",
+        "governing_margin": 1.8698576941387255,
+        "lcoe_usd_per_mwh": 123.09477169689093,
+        "param_draft": 130.0,
+        "steel_mass_t": 2500.0
+      },
+      {
+        "case_id": "case_0002",
+        "governing_margin": 1.8652171181289223,
+        "lcoe_usd_per_mwh": 126.9114853189748,
+        "param_draft": 110.0,
+        "steel_mass_t": 3000.0
+      },
+      {
+        "case_id": "case_0003",
+        "governing_margin": 1.8770036083375676,
+        "lcoe_usd_per_mwh": 126.9114853189748,
+        "param_draft": 130.0,
+        "steel_mass_t": 3000.0
+      },
+      {
+        "case_id": "case_0004",
+        "governing_margin": 1.8652171181289223,
+        "lcoe_usd_per_mwh": 130.72819894105868,
+        "param_draft": 110.0,
+        "steel_mass_t": 3500.0
+      },
+      {
+        "case_id": "case_0005",
+        "governing_margin": 1.8839454844705257,
+        "lcoe_usd_per_mwh": 130.72819894105868,
+        "param_draft": 130.0,
+        "steel_mass_t": 3500.0
+      }
+    ],
+    "reference_steel_mass_t": 3000.0
   },
   "worked": {
     "capex_per_kw": 4000.0,

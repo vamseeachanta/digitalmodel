@@ -28,6 +28,7 @@
         "pipe.coating_thickness_m": "m",
         "contents_density_kg_m3": "kg/m^3",
         "line_length_m": "m (sum of the example's Pipe line sections, tensioner slider sections included)",
+        "line_sections": "m; target segment length in m, or a segment count where the source gives one (tensioner slider)",
         "vessel_end.x_m": "m (vessel axes, OrcaFlex End A)",
         "vessel_end.z_m": "m (vessel axes, OrcaFlex End A)",
         "vessel_end.declination_deg": "deg (OrcaFlex End A declination; 90 = horizontal)",
@@ -42,7 +43,12 @@
         "source_environment.wave.tz_s": "s",
         "source_environment.wave.direction_deg": "deg (OrcaFlex global)",
         "source_environment.current_reference_speed_m_s": "m/s",
-        "source_environment.current_direction_deg": "deg (OrcaFlex global)"
+        "source_environment.current_direction_deg": "deg (OrcaFlex global)",
+        "support_path.origin_position_m": "m (vessel axes, OrcaFlex SupportPathOriginPos)",
+        "support_path.origin_orientation_deg": "deg (OrcaFlex SupportPathOriginOrientation)",
+        "support_path.supports.arc_length_m": "m (from the support path origin)",
+        "support_path.supports.z_offset_m": "m (OrcaFlex SupportzOffset)",
+        "support_types": "diameter_m and lengths in m; angle_deg in deg (OrcaFlex support type data); contact stiffness not recorded"
       }
     },
     "records": {
@@ -62,11 +68,13 @@
           "pipe",
           "contents_density_kg_m3",
           "line_length_m",
+          "line_sections",
           "vessel_end",
           "stinger",
           "tensioner_set_tension_n",
           "seabed",
-          "source_environment"
+          "source_environment",
+          "support_types"
         ],
         "properties": {
           "id": {
@@ -165,6 +173,44 @@
             "type": "number",
             "exclusiveMinimum": 0
           },
+          "line_sections": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "line_type",
+                "length_m",
+                "target_segment_length_m",
+                "number_of_segments"
+              ],
+              "properties": {
+                "line_type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "length_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "target_segment_length_m": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "exclusiveMinimum": 0
+                },
+                "number_of_segments": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                }
+              }
+            }
+          },
           "vessel_end": {
             "type": "object",
             "additionalProperties": false,
@@ -228,6 +274,60 @@
                     "type": "null"
                   }
                 ]
+              }
+            }
+          },
+          "support_path": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "simple-geometry vessel support path of the source model (SupportGeometrySpecification Simple); sections are the stinger block's straight and curved lengths",
+            "required": [
+              "origin_position_m",
+              "origin_orientation_deg",
+              "supports"
+            ],
+            "properties": {
+              "origin_position_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "origin_orientation_deg": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "supports": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "support_type",
+                    "arc_length_m",
+                    "z_offset_m"
+                  ],
+                  "properties": {
+                    "support_type": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "arc_length_m": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "z_offset_m": {
+                      "type": "number"
+                    }
+                  }
+                }
               }
             }
           },
@@ -314,6 +414,106 @@
               "current_direction_deg": {
                 "type": "number"
               }
+            }
+          },
+          "support_types": {
+            "type": "array",
+            "minItems": 1,
+            "description": "support types defined in the source model's SupportTypes (01_general.yml), in source order; contact stiffness is not recorded",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "geometry",
+                    "diameter_m",
+                    "horizontal_length_m",
+                    "vertical_length_m"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "geometry": {
+                      "const": "U shaped"
+                    },
+                    "diameter_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "horizontal_length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "vertical_length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "geometry",
+                    "diameter_m",
+                    "length_m",
+                    "angle_deg"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "geometry": {
+                      "const": "V shaped"
+                    },
+                    "diameter_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "angle_deg": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "geometry",
+                    "diameter_m",
+                    "length_m"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "geometry": {
+                      "const": "Flat"
+                    },
+                    "diameter_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                }
+              ]
             }
           }
         }
