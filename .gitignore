@@ -514,6 +514,14 @@ docs/reports/*
 !/docs/reports/modules/seismic/changes.json
 !/docs/reports/modules/seismic/results.json
 !/docs/reports/modules/seismic/manifest.json
+# reservoir module report (#7118)
+!/docs/reports/modules/reservoir/
+/docs/reports/modules/reservoir/*
+!/docs/reports/modules/reservoir/README.md
+!/docs/reports/modules/reservoir/index.html
+!/docs/reports/modules/reservoir/changes.json
+!/docs/reports/modules/reservoir/results.json
+!/docs/reports/modules/reservoir/manifest.json
 # thermal module report (#7116)
 !/docs/reports/modules/thermal/
 /docs/reports/modules/thermal/*
@@ -951,6 +959,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_reservoir_module_report.py
 !/scripts/reports/build_thermal_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_seismic_module_report.py
