@@ -94,7 +94,7 @@ def assert_heave_oracle(data):
         close(p["clearance_m"], c)
         close(p["margin_m"], c - 1.5)
         assert p["meets"] == (c >= 1.5)
-    assert h["f7_huge_int_heave"].startswith("ValueError")
+    assert h["f7_huge_int_heave"] == "ValueError: upward_heave_m must be a finite number"
 
 
 def test_committed_results_match_hand_calculation():
