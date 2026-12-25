@@ -295,7 +295,20 @@
           "line_type_id": "a02-umbilical",
           "length_m": 95
         }
-      ]
+      ],
+      "tether": {
+        "link": "Umb tether",
+        "link_type": "tether",
+        "anchor_position_m": [
+          141.3592373,
+          18.75400319,
+          4.0
+        ],
+        "line_arclength_m": 55.4166666666668,
+        "arclength_from": "End B",
+        "unstretched_length_m": 2.2,
+        "axial_stiffness_n": 545000000.0
+      }
     }
   ]
 }

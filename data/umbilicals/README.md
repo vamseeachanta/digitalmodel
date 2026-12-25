@@ -39,7 +39,9 @@ flexible riser catalogue (`data/flexible_riser_configurations`) holds the arch
 buoy for the riser pairs of the same example. The two `a02-pliant-s` rows
 are the umbilical of the A02 Pliant S example, which uses the same `Umb` line
 type (`a02-umbilical`, field-by-field equal). Its lower line is held down near
-the anchor by the link `Umb tether`, which is not held here.
+the anchor by the link `Umb tether` (2.2 m, 545e6 N, on the line 55.4166666666668 m
+from End B, anchored at (141.3592373, 18.75400319, 4) m), held as the row's
+`tether`. The tethers of the arch buoy itself are not held here.
 
 All rows come from the public Orcina A02, A03, A04 and C03 example models
 (`sources.yml`). They are equivalent line properties used in example models,

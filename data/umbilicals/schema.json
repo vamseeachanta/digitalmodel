@@ -222,6 +222,58 @@
                 }
               }
             }
+          },
+          "tether": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Seabed tether link on the line (OrcaFlex link), as the example gives it; arclength measured from arclength_from.",
+            "required": [
+              "link",
+              "link_type",
+              "anchor_position_m",
+              "line_arclength_m",
+              "arclength_from",
+              "unstretched_length_m",
+              "axial_stiffness_n"
+            ],
+            "properties": {
+              "link": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "link_type": {
+                "enum": [
+                  "tether"
+                ]
+              },
+              "anchor_position_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "line_arclength_m": {
+                "type": "number",
+                "minimum": 0
+              },
+              "arclength_from": {
+                "enum": [
+                  "End A",
+                  "End B"
+                ]
+              },
+              "unstretched_length_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "axial_stiffness_n": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
           }
         }
       }
