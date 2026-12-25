@@ -53,7 +53,7 @@ def test_failed_diagnostic_lists_every_failure_but_pdf_is_bounded(tmp_path):
 def test_mixed_verdicts_include_only_failed_rows(tmp_path):
     paths = evidence(tmp_path, 313)
     data = json.loads(paths[2].read_bytes())
-    for row in data['metrics'][121:]: row['passed'] = True
+    for row in data['metrics'][121:]: row.update(actual=10, absolute_difference=0, passed=True)
     paths[2].write_text(json.dumps(data))
     result = render_diagnostic(*paths, tmp_path / 'diagnostic')
     text = result['html'].read_text(encoding='utf-8')
@@ -66,7 +66,10 @@ def test_pdf_ranking_selects_exact_largest_normalized_twelve(tmp_path):
     paths = evidence(tmp_path, 15)
     data = json.loads(paths[2].read_bytes())
     for i, row in enumerate(data['metrics']):
-        row.update(absolute_difference=100-i, tolerance=(100-i)/(i+2))
+        # A smaller reference gives a smaller pinned tolerance, so a larger normalized exceedance.
+        reference = 1000 * (15 - i)
+        row.update(reference=reference, actual=reference + 2, absolute_difference=2,
+                   tolerance=1e-6 + 1e-5 * reference)
     paths[2].write_text(json.dumps(data))
     result = render_diagnostic(*paths, tmp_path / 'diagnostic')
     text = '\n'.join(p.extract_text() for p in PdfReader(result['pdf']).pages)
@@ -115,3 +118,63 @@ def test_output_inside_pilot_is_rejected(tmp_path):
     paths = evidence(tmp_path)
     with pytest.raises(ValueError): render_diagnostic(*paths, paths[0].parent / 'diagnostic')
     assert not (paths[0].parent / 'diagnostic').exists()
+
+
+def _set_settings(paths, settings):
+    for which in (0, 2):
+        data = json.loads(paths[which].read_bytes())
+        target = data['manifest'] if which == 0 else data
+        target['comparison' if which == 0 else 'settings'] = settings
+        paths[which].write_text(json.dumps(data))
+
+
+@pytest.mark.parametrize('defect', ['passed_over_tolerance', 'failed_within_tolerance', 'difference', 'tolerance'])
+def test_row_verdict_must_match_its_saved_numbers_and_pinned_rule(tmp_path, defect):
+    paths = evidence(tmp_path)
+    data = json.loads(paths[2].read_bytes())
+    row = data['metrics'][0]
+    changes = {'passed_over_tolerance': dict(passed=True),
+               'failed_within_tolerance': dict(actual=10, absolute_difference=0),
+               'difference': dict(absolute_difference=3), 'tolerance': dict(tolerance=.5)}
+    row.update(changes[defect])
+    paths[2].write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='row 0'):
+        render_diagnostic(*paths, tmp_path / 'diagnostic')
+    assert not (tmp_path / 'diagnostic').exists()
+
+
+@pytest.mark.parametrize('bad', [True, None, '0.1', float('nan'), -1e-6, [1e-6]])
+@pytest.mark.parametrize('key', ['absolute_tolerance', 'relative_tolerance'])
+def test_pinned_tolerance_settings_must_be_finite_nonnegative_numbers(tmp_path, key, bad):
+    paths = evidence(tmp_path)
+    settings = {'absolute_tolerance': 1e-6, 'relative_tolerance': 1e-5}
+    settings[key] = bad
+    _set_settings(paths, settings)
+    with pytest.raises((TypeError, ValueError)):
+        render_diagnostic(*paths, tmp_path / 'diagnostic')
+    assert not (tmp_path / 'diagnostic').exists()
+
+
+def test_missing_pinned_settings_are_refused(tmp_path):
+    paths = evidence(tmp_path)
+    _set_settings(paths, None)
+    with pytest.raises(ValueError, match='Pinned tolerance settings'):
+        render_diagnostic(*paths, tmp_path / 'diagnostic')
+    assert not (tmp_path / 'diagnostic').exists()
+
+
+def test_difference_on_the_tolerance_edge_counts_as_passed(tmp_path):
+    # 0.1 + 0.2 - 0.2 is 0.10000000000000003 in binary; on the 0.1 edge it is within tolerance.
+    paths = evidence(tmp_path, 2)
+    _set_settings(paths, {'absolute_tolerance': 0.1, 'relative_tolerance': 0})
+    data = json.loads(paths[2].read_bytes())
+    edge = dict(actual=0.1 + 0.2, reference=0.2, absolute_difference=abs(0.1 + 0.2 - 0.2), tolerance=0.1)
+    data['metrics'][0].update(edge, passed=False)
+    data['metrics'][1].update(tolerance=0.1)
+    paths[2].write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='row 0'):
+        render_diagnostic(*paths, tmp_path / 'diagnostic')
+    data['metrics'][0]['passed'] = True
+    paths[2].write_text(json.dumps(data))
+    html = render_diagnostic(*paths, tmp_path / 'diagnostic')['html'].read_text(encoding='utf-8')
+    assert '1 of 2' in html
