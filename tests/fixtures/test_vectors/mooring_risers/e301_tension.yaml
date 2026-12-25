@@ -1,0 +1,36 @@
+source_type: standard
+source_description: Tension fatigue at a synthetic nominal stress range in seawater, with corrosion protection for ropes.
+category: mooring_risers
+extracted_date: "2026-12-25"
+
+case: &case
+  use_as_test: true
+  provenance_type: closed_form_evaluation
+  tolerance_kind: relative
+  tolerance: 1.0e-12
+  tolerance_basis: Double precision rounding of the closed form at the stated inputs.
+  source: DNV-OS-E301, Position Mooring
+  source_version: October 2008, amended October 2009
+  source_table: Ch. 2 Sec. 2 F201, Table F1
+  description: Cycles from the component stress range curve
+  formula: N = aD S^(-m) with S in MPa
+  input_units: {component: '-', stress_range: MPa}
+  output_units: {cycles: cycles}
+
+worked_examples:
+  - <<: *case
+    id: e301_stud_chain
+    inputs: {component: stud_chain, stress_range: 80}
+    outputs: {cycles: 234375.0}
+  - <<: *case
+    id: e301_studless_chain
+    inputs: {component: studless_chain, stress_range: 80}
+    outputs: {cycles: 117187.5}
+  - <<: *case
+    id: e301_stranded_rope
+    inputs: {component: stranded_rope, stress_range: 80}
+    outputs: {cycles: 8300781.25}
+  - <<: *case
+    id: e301_spiral_rope
+    inputs: {component: spiral_rope, stress_range: 80}
+    outputs: {cycles: 124628389.7563741}

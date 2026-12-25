@@ -1,0 +1,132 @@
+{
+  "anchor_radius_m": 976.512943,
+  "f1_one_sided_anchor_radius_m": 976.512943,
+  "f1_one_sided_min_safety_factor": 13.5929722,
+  "f1_one_sided_offset_m": 1776.90921,
+  "force_polygon_residual_N": 0.0,
+  "inputs": {
+    "lines": [
+      {
+        "fairlead": [
+          30.0,
+          0.0,
+          -10.0
+        ],
+        "name": "L1",
+        "pretension": 1000000.0,
+        "segments": [
+          {
+            "ea": 1000000000000000.0,
+            "length": 1000.0,
+            "mbl": 8000000.0,
+            "name": "chain",
+            "weight_per_length": 1500.0
+          }
+        ]
+      },
+      {
+        "fairlead": [
+          1.836970198721e-15,
+          30.0,
+          -10.0
+        ],
+        "name": "L2",
+        "pretension": 1000000.0,
+        "segments": [
+          {
+            "ea": 1000000000000000.0,
+            "length": 1000.0,
+            "mbl": 8000000.0,
+            "name": "chain",
+            "weight_per_length": 1500.0
+          }
+        ]
+      },
+      {
+        "fairlead": [
+          -30.0,
+          3.673940397442e-15,
+          -10.0
+        ],
+        "name": "L3",
+        "pretension": 1000000.0,
+        "segments": [
+          {
+            "ea": 1000000000000000.0,
+            "length": 1000.0,
+            "mbl": 8000000.0,
+            "name": "chain",
+            "weight_per_length": 1500.0
+          }
+        ]
+      },
+      {
+        "fairlead": [
+          -5.510910596163e-15,
+          -30.0,
+          -10.0
+        ],
+        "name": "L4",
+        "pretension": 1000000.0,
+        "segments": [
+          {
+            "ea": 1000000000000000.0,
+            "length": 1000.0,
+            "mbl": 8000000.0,
+            "name": "chain",
+            "weight_per_length": 1500.0
+          }
+        ]
+      }
+    ],
+    "load": {
+      "heading_deg": 0.0,
+      "magnitude": 400000.0
+    },
+    "water_depth": 200.0
+  },
+  "intact": {
+    "L3_fairlead_tension_N": 1229913.89,
+    "governing_line": "L3",
+    "lines": [
+      {
+        "H": 554529.383,
+        "T": 839529.382,
+        "grounded": 579.784845,
+        "line": "L1"
+      },
+      {
+        "H": 715637.621,
+        "T": 1000637.62,
+        "grounded": 533.743779,
+        "line": "L2"
+      },
+      {
+        "H": 944913.886,
+        "T": 1229913.89,
+        "grounded": 475.139843,
+        "line": "L3"
+      },
+      {
+        "H": 715637.621,
+        "T": 1000637.62,
+        "grounded": 533.743779,
+        "line": "L4"
+      }
+    ],
+    "min_safety_factor": 6.50452043,
+    "offset_x_m": 6.35894272,
+    "offset_y_m": 7.59852016e-15,
+    "stiffness_along_load_N_per_m": 66432.6155
+  },
+  "l3_removed_L1_slack": true,
+  "l3_removed_offset_x_m": 152.520301,
+  "worst_case_min_safety_factor": 5.18748251,
+  "worst_line_to_lose": "L3",
+  "zero_load_horizontal_tension_N": [
+    715000.0,
+    715000.0,
+    715000.0,
+    715000.0
+  ]
+}

@@ -11109,6 +11109,128 @@ hydrodynamics:
         - 90.0
     source: OpenFAST/r-test; glue-codes/openfast/5MW_Baseline/HydroData/Spar.3; rows at headings 0 to
       180 deg in 30 deg steps, modes 1 to 6; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  member_joints:
+    columns:
+    - JointID
+    - Jointxi m
+    - Jointyi m
+    - Jointzi m
+    - JointAxID
+    - JointOvrlp
+    unit: m (joint coordinates, z up from SWL)
+    value:
+    - - 1
+      - 0.0
+      - 0.0
+      - -120.0
+      - 1
+      - 0
+    - - 2
+      - 0.0
+      - 0.0
+      - -12.0
+      - 1
+      - 0
+    - - 3
+      - 0.0
+      - 0.0
+      - -4.0
+      - 1
+      - 0
+    - - 4
+      - 0.0
+      - 0.0
+      - 10.0
+      - 1
+      - 0
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_HydroDyn.dat;
+      MEMBER JOINTS, lines 71-74; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  member_property_sets:
+    columns:
+    - PropSetID
+    - PropD m
+    - PropThck m
+    unit: m (outer diameter and wall thickness)
+    value:
+    - - 1
+      - 9.4
+      - 0.0001
+    - - 2
+      - 6.5
+      - 0.0001
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_HydroDyn.dat;
+      CYLINDRICAL MEMBER CROSS-SECTION PROPERTIES, lines 79-80; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  member_simple_coefficients:
+    value:
+      SimplCd: 0.6
+      SimplCdMG: 0.0
+      SimplCa: 0.0
+      SimplCaMG: 0.0
+      SimplCp: 1.0
+      SimplCpMG: 1.0
+      SimplAxCd: 0.0
+      SimplAxCdMG: 0.0
+      SimplAxCa: 1.0
+      SimplAxCaMG: 1.0
+      SimplAxCp: 1.0
+      SimplAxCpMG: 1.0
+      SimplCb: 1.0
+      SimplCbMG: 1.0
+    unit: '- (Morison drag, added-mass and pressure coefficients)'
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_HydroDyn.dat;
+      SIMPLE CYLINDRICAL-MEMBER HYDRODYNAMIC COEFFICIENTS (model 1), line 88; used by every member (MCoefMod
+      1); commit dd5feaaaa500ba7283140107806300d551cff0a7
+  members:
+    columns:
+    - MemberID
+    - MJointID1
+    - MJointID2
+    - MPropSetID1
+    - MPropSetID2
+    - MSecGeom
+    - MSpinOrient deg
+    - MDivSize m
+    - MCoefMod
+    - MHstLMod
+    - PropPot
+    unit: '- (IDs and switches); MSpinOrient deg; MDivSize m'
+    value:
+    - - 1
+      - 1
+      - 2
+      - 1
+      - 1
+      - 1
+      - 0
+      - 0.5
+      - 1
+      - 1
+      - true
+    - - 2
+      - 2
+      - 3
+      - 1
+      - 2
+      - 1
+      - 0
+      - 0.5
+      - 1
+      - 1
+      - true
+    - - 3
+      - 3
+      - 4
+      - 2
+      - 2
+      - 1
+      - 0
+      - 0.5
+      - 1
+      - 1
+      - true
+    source: 'OpenFAST/r-test; glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_HydroDyn.dat;
+      MEMBERS, lines 113-115; PropPot TRUE: potential-flow (WAMIT) loads plus strip-theory drag; commit
+      dd5feaaaa500ba7283140107806300d551cff0a7'
   additional_linear_stiffness:
     value:
     - - 0.0

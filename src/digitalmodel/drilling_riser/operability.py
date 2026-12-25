@@ -39,6 +39,9 @@ def significant_wave_height_limit(
     return _finite_result("significant wave height limit", allowable / rao)
 
 
+_EMPTY_SCATTER = "hs_scatter must hold at least one sea state: an empty scatter is not established (F30)"
+
+
 def operability_fraction(
     hs_scatter: list[float],
     hs_limit: float,
@@ -58,21 +61,22 @@ def operability_fraction(
     -------
     float
         Operability fraction [0-1]. Every entry counts once; occurrence
-        probabilities are not applied. An empty scatter gives 0.0.
+        probabilities are not applied.
 
     Raises
     ------
     ValueError
-        For a NaN, infinite, negative or boolean entry (F28).
+        For a NaN, infinite, negative or boolean entry (F28), and for an
+        empty scatter, whose fraction is not established (F30).
     """
     limit = _v.non_negative("hs_limit", hs_limit)
     if isinstance(hs_scatter, (list, tuple)) and len(hs_scatter) == 0:
-        return 0.0
+        raise ValueError(_EMPTY_SCATTER)
     if isinstance(hs_scatter, (list, tuple)) and any(isinstance(hs, bool) for hs in hs_scatter):
         raise ValueError("hs_scatter must not hold a boolean")
     values = _v.non_negative_values("hs_scatter", hs_scatter).ravel()
     if values.size == 0:
-        return 0.0
+        raise ValueError(_EMPTY_SCATTER)
     count_operable = sum(1 for hs in values if within_limit(float(hs), limit))
     return count_operable / values.size
 
