@@ -578,6 +578,14 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# vessel_db module report (#7862)
+!/docs/reports/modules/vessel_db/
+/docs/reports/modules/vessel_db/*
+!/docs/reports/modules/vessel_db/README.md
+!/docs/reports/modules/vessel_db/index.html
+!/docs/reports/modules/vessel_db/changes.json
+!/docs/reports/modules/vessel_db/results.json
+!/docs/reports/modules/vessel_db/manifest.json
 # cathodic_protection module report (#7101)
 !/docs/reports/modules/cathodic_protection/
 /docs/reports/modules/cathodic_protection/*
@@ -999,6 +1007,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_vessel_db_module_report.py
 !/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py

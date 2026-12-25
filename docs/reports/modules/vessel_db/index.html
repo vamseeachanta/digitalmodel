@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vessel database module report: mass properties</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Vessel database module report: mass properties</h1>
+<p>Radii of gyration and rigid-body inertia for a diffraction setup from a vessel record; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic monohull record of displacement 20000 te, beam 32.0 m and LBP 160.0 m with no cited radii, the public API estimates kxx = 11.200 m, kyy = 40.000 m and kzz = 41.600 m, and gives Ixx = 2508800.0 te·m², Iyy = 32000000.0 te·m² and Izz = 34611200.0 te·m² about the centre of mass [H, S]. The values agree with the closed forms in section 5 to a relative tolerance of 1e-12. Cited radii replace the estimates and are tagged <code>cited</code> [S].</p>
+<p>The review found three defects, now fixed: a record with no LBP used LOA but recorded <code>length_bp</code> in the provenance (F1); the OrcaWave body block raised KeyError when a radius was missing (F2); an infinite beam or length produced an infinite radius and NaN was dropped silently (F3). Four findings stay open in section 8. The source of the three default coefficients is not established: the module names DNV-RP-H103 and Lloyd's guidance without an edition or clause (F4). This report covers <code>gyradii.py</code> and <code>mass_properties.py</code> only; the rest of the package is listed as follow-up in section 9.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the diffraction mass-properties path (gyradii.py, mass_properties.py): code review, hand-calculated worked example and a beam sweep. With no LBP the pitch and yaw radii came from LOA but the provenance said length_bp; it now says loa. The OrcaWave body block raised KeyError for a record with a radius gap; it now raises ValueError naming the gap. An infinite beam or length gave an infinite radius and NaN was dropped silently; both now raise ValueError.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/marine_ops/vessel_db</code> loads curated vessel data and feeds two consumers: installation go/no-go and diffraction setup [S]. A diffraction run needs mass, centre of mass and the inertia tensor of each body. Radii of gyration are rarely published, so <code>estimate_gyradii</code> gives documented ship-form estimates and <code>from_record</code> combines them with the record's displacement and centre of gravity [S]. <code>hydrodynamics/diffraction/vessel_deck_builder.py</code> reads these results [S]. Scope: the four public names of the two core files, one worked example, a cited-radii case, the LOA fallback, a semisubmersible caveat, a radius-gap refusal and a beam sweep.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a real vessel.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Displacement (mass)</td><td>20000</td><td>te</td><td>[H]</td></tr>
+<tr><td>Beam B</td><td>32.0</td><td>m</td><td>[H]</td></tr>
+<tr><td>Length between perpendiculars L</td><td>160.0</td><td>m</td><td>[H]</td></tr>
+<tr><td>Length overall (fallback case only)</td><td>170.0</td><td>m</td><td>[H]</td></tr>
+<tr><td>VCG; LCG</td><td>10.0; -2.0</td><td>m</td><td>[H]; LCG from amidships, forward positive</td></tr>
+<tr><td>Cited radii kxx, kyy, kzz (cited case)</td><td>12.0, 42.0, 43.0</td><td>m</td><td>[H]</td></tr>
+<tr><td>kxx / B; kyy / L; kzz / L</td><td>0.35; 0.25; 0.26</td><td>-</td><td>[S] module constants; source not established (F4)</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Ship-form estimates: kxx = 0.35 B, kyy = 0.25 L and kzz = 0.26 L, each rounded to 3 decimals [S]. L is the LBP, or the LOA when the record has no LBP; the provenance names which one (F1). For semisubmersible and spar types the same relations are applied with a caveat, because column spacing or draft governs those radii [S]. A cited radius in the record replaces the estimate. The mass moment of inertia about the centre of mass is I = m k² per axis, with m the displacement in tonnes [S]. The tensor is diagonal: principal axes are assumed, since products of inertia need a weight breakdown [S]. Centre of mass: cited LCG, TCG and VCG; otherwise amidships, the centreline and the keel datum, each tagged <code>default</code>, with <code>vcg</code> listed as a gap [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>GyradiiEstimate</code></td><td>-</td><td>Radius [m], basis string and optional caveat; as_field() returns the basis. [S]</td></tr><tr><td><code>estimate_gyradii</code></td><td>Beam [m], length between perpendiculars [m], vessel type.</td><td>kxx = 0.35 B, kyy = 0.25 L, kzz = 0.26 L [m], each rounded to 3 decimals, with a caveat for semisubmersible and spar forms. [S]</td></tr><tr><td><code>MassProperties</code></td><td>Mass [te], centre of mass [m], radii [m], inertia [te·m²], provenance, gaps.</td><td>Record; orcawave_body_block() gives a diagonal inertia block about the centre of mass. [S]</td></tr><tr><td><code>from_record</code></td><td>A vessel_db particulars Record.</td><td>MassProperties with I = m k² per axis [te·m²], or None without a positive displacement. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names covered by this report (all in the package <code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>kxx = 0.35 × 32 = 11.200 m; kyy = 0.25 × 160 = 40.000 m; kzz = 0.26 × 160 = 41.600 m. Ixx = 20000 × 11.2² = 20000 × 125.44 = 2 508 800 te·m². Iyy = 20000 × 40² = 32 000 000 te·m². Izz = 20000 × 41.6² = 20000 × 1730.56 = 34 611 200 te·m². Centre of mass (−2.0, 0.0, 10.0) m from the cited LCG and VCG; TCG defaults to the centreline [H].</p>
+<p>Cited case: Ixx = 20000 × 12² = 2 880 000, Iyy = 20000 × 42² = 35 280 000 and Izz = 20000 × 43² = 36 980 000 te·m² [H]. LOA fallback: kyy = 0.25 × 170 = 42.500 m and kzz = 0.26 × 170 = 44.200 m, recorded as <code>estimated:kyy=0.25*loa</code> [H, S].</p>
+<table><thead><tr><th>Axis</th><th>k [m]</th><th>I [te·m²]</th><th>Provenance</th></tr></thead><tbody><tr><td>Roll</td><td>11.200</td><td>2508800.0</td><td><code>estimated:kxx=0.35*beam</code></td></tr><tr><td>Pitch</td><td>40.000</td><td>32000000.0</td><td><code>estimated:kyy=0.25*length_bp</code></td></tr><tr><td>Yaw</td><td>41.600</td><td>34611200.0</td><td><code>estimated:kzz=0.26*length_bp</code></td></tr></tbody></table>
+<p class="caption">Table 4. Worked example from the public API, estimated radii.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_vessel_db_module_report.py</code> repeats the hand arithmetic on the committed <a href="results.json">results.json</a> and on a fresh API call, shows that a 0.1 % error in one inertia fails the oracle, rebuilds the report byte for byte and checks the manifest digests. <code>tests/marine_ops/vessel_db/test_vessel_db_review.py</code> pins fixes F1 to F3; <code>test_gyradii.py</code> and <code>test_mass_properties.py</code> pin the existing behaviour [T]. The comparator is closed-form hand arithmetic of the same relations. No measured radius of gyration or inclining-test result is compared, so the accuracy of the 0.35 / 0.25 / 0.26 estimates for any real hull is not established.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Axis</th><th>k [m]</th><th>I [te·m²]</th><th>Provenance</th></tr></thead><tbody><tr><td>Roll</td><td>12.000</td><td>2880000.0</td><td><code>cited</code></td></tr><tr><td>Pitch</td><td>42.000</td><td>35280000.0</td><td><code>cited</code></td></tr><tr><td>Yaw</td><td>43.000</td><td>36980000.0</td><td><code>cited</code></td></tr></tbody></table>
+<p class="caption">Table 5. Cited-radii case: each axis tagged <code>cited</code>.</p>
+<table><thead><tr><th>Axis</th><th>k [m]</th><th>I [te·m²]</th><th>Provenance</th></tr></thead><tbody><tr><td>Roll</td><td>11.200</td><td>2508800.0</td><td><code>estimated:kxx=0.35*beam</code></td></tr><tr><td>Pitch</td><td>42.500</td><td>36125000.0</td><td><code>estimated:kyy=0.25*loa</code></td></tr><tr><td>Yaw</td><td>44.200</td><td>39072800.0</td><td><code>estimated:kzz=0.26*loa</code></td></tr></tbody></table>
+<p class="caption">Table 6. LOA fallback case (no LBP in the record).</p>
+<table><thead><tr><th>Beam [m]</th><th>kxx [m]</th><th>Ixx [te·m²]</th><th>Ixx / Ixx(32 m) [-]</th></tr></thead><tbody><tr><td>20.0</td><td>7.000</td><td>980000.0</td><td>0.3906</td></tr><tr><td>30.0</td><td>10.500</td><td>2205000.0</td><td>0.8789</td></tr><tr><td>40.0</td><td>14.000</td><td>3920000.0</td><td>1.5625</td></tr><tr><td>50.0</td><td>17.500</td><td>6125000.0</td><td>2.4414</td></tr><tr><td>60.0</td><td>21.000</td><td>8820000.0</td><td>3.5156</td></tr></tbody></table>
+<p class="caption">Table 7. Beam sweep at 20000 te and L = 160.0 m; Ixx scales with B².</p>
+<figure><svg viewBox="0 0 720 210" role="img" aria-label="Roll inertia against beam"><polyline points="70.0,154.4 84.0,152.8 98.0,151.2 112.0,149.4 126.0,147.6 140.0,145.7 154.0,143.7 168.0,141.7 182.0,139.5 196.0,137.3 210.0,135.0 224.0,132.6 238.0,130.2 252.0,127.7 266.0,125.0 280.0,122.4 294.0,119.6 308.0,116.8 322.0,113.8 336.0,110.9 350.0,107.8 364.0,104.6 378.0,101.4 392.0,98.1 406.0,94.7 420.0,91.3 434.0,87.7 448.0,84.1 462.0,80.4 476.0,76.6 490.0,72.8 504.0,68.9 518.0,64.8 532.0,60.8 546.0,56.6 560.0,52.4 574.0,48.0 588.0,43.7 602.0,39.2 616.0,34.6 630.0,30.0" fill="none" stroke="currentColor" stroke-dasharray="4 3"/><circle cx="70.0" cy="154.4" r="4" fill="var(--brand)"/><circle cx="210.0" cy="135.0" r="4" fill="var(--brand)"/><circle cx="350.0" cy="107.8" r="4" fill="var(--brand)"/><circle cx="490.0" cy="72.8" r="4" fill="var(--brand)"/><circle cx="630.0" cy="30.0" r="4" fill="var(--brand)"/><line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/><line x1="70" y1="30" x2="70" y2="170" stroke="currentColor"/><text x="60" y="195">B = 20 m</text><text x="580" y="195">B = 60 m</text><text x="75" y="25">Ixx = 8.82 × 10⁶ te·m²</text></svg><figcaption>Figure 1. Roll inertia Ixx against beam from the public API (points) and m (0.35 B)² (dashed) [H, S].</figcaption></figure>
+<p>OrcaWave body block of the worked example: BodyMass 20000.0, BodyCentreOfMass [-2.0, 0.0, 10.0], diagonal 2508800.0, 32000000.0, 34611200.0 [S]. A record with no beam has the gaps kxx, vcg; its block is refused: <code>inertia tensor incomplete for &#x27;SYNTHETIC monohull&#x27;: missing Ixx (radius of gyration gap: kxx)</code> [S, T]. Semisubmersible caveat: <q>ship-form gyradii relation applied to non-ship form &#x27;semisubmersible&#x27;; column-stabilised/deep-draft gyradii are governed by column spacing/draft -- treat as a rough placeholder</q> [S].</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> With no LBP, <code>from_record</code> took L from the LOA but the basis read <code>estimated:kyy=0.25*length_bp</code>. LOA exceeds LBP, so the radius is larger than the relation states; the basis now reads <code>estimated:kyy=0.25*loa</code> [S, T].</li>
+<li><b>F2, fixed.</b> <code>orcawave_body_block()</code> raised KeyError for a record with a radius gap (for example no beam). It now raises ValueError and names the missing radius [S, T].</li>
+<li><b>F3, fixed.</b> An infinite beam or length gave an infinite radius and inertia; NaN was dropped without notice. Both now raise ValueError. Zero and negative values still count as not available, as the existing tests pin [S, T].</li>
+<li><b>F4, open.</b> The coefficients 0.35 B, 0.25 L and 0.26 L and their quoted ranges cite "DNV-RP-H103 / Lloyd's guidance" with no edition, clause or table. The source is not established; a locator is needed before the defaults can be called sourced.</li>
+<li><b>F5, open.</b> When VCG is absent the body block carries z = 0.0 (keel datum) as a number. The gap is in <code>gaps</code> and the provenance, and <code>vessel_deck_builder</code> adds a note, but the block itself does not refuse [S].</li>
+<li><b>F6, open.</b> Radii are rounded to 3 decimals before I = m k². The relative error in I is at most 2 × 0.0005 / k, below 1e-4 for k ≥ 10 m [H].</li>
+<li><b>F7, open.</b> The block assumes OrcaWave mass in te and inertia in te·m² about the centre of mass. These units against the current OrcaWave documentation are not established here; no licensed run was made.</li>
+<li>NOT_EVALUATED: products of inertia, radii for semisubmersible and spar forms, added mass, free-surface and liquid-cargo effects, loading conditions other than the record's displacement, and accuracy against measured radii.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F4 needs a clause or table locator for each coefficient, or a replacement source; until then the defaults should be treated as unsourced screening values. F5 should be decided with the diffraction owners: refuse the block without VCG, or keep the note. Follow-up reports are recommended for the rest of the package: loader (Record, datasets, iter_records, load_dataset, load_crane_curves, installation_vessels, normalize_vessel_name, parse_value, validate_provenance, ProvenanceViolation, vessels_dir); confidence (ConfidenceTier, RecordConfidence, CapabilityScore, field_confidence, record_confidence, capability_score); audit (AuditReport, Conflict, audit_cross_source_conflicts, build_audit_report, run_audit); wed_adapter (construction_crane_vessels, construction_vessels, drilling_rigs, fleet_summary, resolve_wed_curated_dir); hulls_adapter (library_summary, parse_heading_block_rao, read_rao_workbook, real_rao_datasets, resolve_rao_library_dir); promote.py.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the diffraction mass-properties path (gyradii.py, mass_properties.py): code review, hand-calculated worked example and a beam sweep. With no LBP the pitch and yaw radii came from LOA but the provenance said length_bp; it now says loa. The OrcaWave body block raised KeyError for a record with a radius gap; it now raises ValueError naming the gap. An infinite beam or length gave an infinite radius and NaN was dropped silently; both now raise ValueError.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/marine_ops/vessel_db/__init__.py</code>; SHA-256: <code>aa6e36bb448861763ba3f165f6de68faebdba1a5d66a30c0197c5341d8688bcb</code></li><li><code>src/digitalmodel/marine_ops/vessel_db/gyradii.py</code>; SHA-256: <code>08c75393fdfc032fce4b1f54334ad1d3252e17cf175ddbea8f438ae1ffcbf77f</code></li><li><code>src/digitalmodel/marine_ops/vessel_db/mass_properties.py</code>; SHA-256: <code>e342842345b9c5c61e82025025c5dcf9afcfbe93d6f8463e381f27d4aa36e4b4</code></li><li><code>src/digitalmodel/marine_ops/vessel_db/loader.py</code>; SHA-256: <code>876ed256142e795aa7ac87209874959fecc4b9361aa246da0d0793dbfd7a1194</code></li><li><code>scripts/reports/build_vessel_db_module_report.py</code>; SHA-256: <code>8b7b6e6162eec05c0208df9034be7835d0030303fb901279d04b0a27072d22f2</code></li><li><code>tests/reporting/test_vessel_db_module_report.py</code>; SHA-256: <code>0e3dd24737bea844dac41e04f5c91068652c3206e133505bc2a91807c65696c6</code></li><li><code>tests/marine_ops/vessel_db/test_vessel_db_review.py</code>; SHA-256: <code>95197944c8447dec00a02e69a79f304ca0b0ffa34cf2c3fe7388276f60631af9</code></li><li><code>tests/marine_ops/vessel_db/test_gyradii.py</code>; SHA-256: <code>a32329caa65f2ef238f1cb759b2601a9a49d9e2b2f6c6af6cc4ec83a7d26b372</code></li><li><code>tests/marine_ops/vessel_db/test_mass_properties.py</code>; SHA-256: <code>a45efca064efab920cefbcf7991f0b5e698ad1347b880c32b4b85614e2a0ee31</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"beam_sweep": [{"cog_m": [-2.0, 0.0, 10.0], "gaps": [], "gyradii_m": {"kxx": 7.0, "kyy": 40.0, "kzz": 41.6}, "inertia_te_m2": {"Ixx": 980000.0, "Iyy": 32000000.0, "Izz": 34611200.0}, "mass_te": 20000.0, "provenance": {"Ixx": "estimated:kxx=0.35*beam", "Iyy": "estimated:kyy=0.25*length_bp", "Izz": "estimated:kzz=0.26*length_bp", "cog_x": "cited", "cog_y": "default:centreline(0)", "cog_z": "cited", "mass_te": "cited"}}, {"cog_m": [-2.0, 0.0, 10.0], "gaps": [], "gyradii_m": {"kxx": 10.5, "kyy": 40.0, "kzz": 41.6}, "inertia_te_m2": {"Ixx": 2205000.0, "Iyy": 32000000.0, "Izz": 34611200.0}, "mass_te": 20000.0, "provenance": {"Ixx": "estimated:kxx=0.35*beam", "Iyy": "estimated:kyy=0.25*length_bp", "Izz": "estimated:kzz=0.26*length_bp", "cog_x": "cited", "cog_y": "default:centreline(0)", "cog_z": "cited", "mass_te": "cited"}}, {"cog_m": [-2.0, 0.0, 10.0], "gaps": [], "gyradii_m": {"kxx": 14.0, "kyy": 40.0, "kzz": 41.6}, "inertia_te_m2": {"Ixx": 3920000.0, "Iyy": 32000000.0, "Izz": 34611200.0}, "mass_te": 20000.0, "provenance": {"Ixx": "estimated:kxx=0.35*beam", "Iyy": "estimated:kyy=0.25*length_bp", "Izz": "estimated:kzz=0.26*length_bp", "cog_x": "cited", "cog_y": "default:centreline(0)", "cog_z": "cited", "mass_te": "cited"}}, {"cog_m": [-2.0, 0.0, 10.0], "gaps": [], "gyradii_m": {"kxx": 17.5, "kyy": 40.0, "kzz": 41.6}, "inertia_te_m2": {"Ixx": 6125000.0, "Iyy": 32000000.0, "Izz": 34611200.0}, "mass_te": 20000.0, "provenance": {"Ixx": "estimated:kxx=0.35*beam", "Iyy": "estimated:kyy=0.25*length_bp", "Izz": "estimated:kzz=0.26*length_bp", "cog_x": "cited", "cog_y": "default:centreline(0)", "cog_z": "cited", "mass_te": "cited"}}, {"cog_m": [-2.0, 0.0, 10.0], "gaps": [], "gyradii_m": {"kxx": 21.0, "kyy": 40.0, "kzz": 41.6}, "inertia_te_m2": {"Ixx": 8820000.0, "Iyy": 32000000.0, "Izz": 34611200.0}, "mass_te": 20000.0, "provenance": {"Ixx": "estimated:kxx=0.35*beam", "Iyy": "estimated:kyy=0.25*length_bp", "Izz": "estimated:kzz=0.26*length_bp", "cog_x": "cited", "cog_y": "default:centreline(0)", "cog_z": "cited", "mass_te": "cited"}}], "cited": {"cog_m": [-2.0, 0.0, 10.0], "gaps": [], "gyradii_m": {"kxx": 12.0, "kyy": 42.0, "kzz": 43.0}, "inertia_te_m2": {"Ixx": 2880000.0, "Iyy": 35280000.0, "Izz": 36980000.0}, "mass_te": 20000.0, "provenance": {"Ixx": "cited", "Iyy": "cited", "Izz": "cited", "cog_x": "cited", "cog_y": "default:centreline(0)", "cog_z": "cited", "mass_te": "cited"}}, "inputs": {"beam_m": 32.0, "cited": {"kxx_roll_m": 12.0, "kyy_pitch_m": 42.0, "kzz_yaw_m": 43.0}, "displacement_t": 20000.0, "lbp_m": 160.0, "lcg_m": -2.0, "loa_m": 170.0, "name": "SYNTHETIC monohull", "sweep_beam_m": [20.0, 30.0, 40.0, 50.0, 60.0], "vcg_m": 10.0, "vessel_type": "barge"}, "loa_fallback": {"cog_m": [0.0, 0.0, 10.0], "gaps": [], "gyradii_m": {"kxx": 11.2, "kyy": 42.5, "kzz": 44.2}, "inertia_te_m2": {"Ixx": 2508800.0, "Iyy": 36125000.0, "Izz": 39072800.0}, "mass_te": 20000.0, "provenance": {"Ixx": "estimated:kxx=0.35*beam", "Iyy": "estimated:kyy=0.25*loa", "Izz": "estimated:kzz=0.26*loa", "cog_x": "default:amidships(0)", "cog_y": "default:centreline(0)", "cog_z": "cited", "mass_te": "cited"}}, "no_beam_body_block_refusal": "inertia tensor incomplete for 'SYNTHETIC monohull': missing Ixx (radius of gyration gap: kxx)", "no_beam_gaps": ["kxx", "vcg"], "semisubmersible_caveat": "ship-form gyradii relation applied to non-ship form 'semisubmersible'; column-stabilised/deep-draft gyradii are governed by column spacing/draft -- treat as a rough placeholder", "worked": {"cog_m": [-2.0, 0.0, 10.0], "gaps": [], "gyradii_m": {"kxx": 11.2, "kyy": 40.0, "kzz": 41.6}, "inertia_te_m2": {"Ixx": 2508800.0, "Iyy": 32000000.0, "Izz": 34611200.0}, "mass_te": 20000.0, "provenance": {"Ixx": "estimated:kxx=0.35*beam", "Iyy": "estimated:kyy=0.25*length_bp", "Izz": "estimated:kzz=0.26*length_bp", "cog_x": "cited", "cog_y": "default:centreline(0)", "cog_z": "cited", "mass_te": "cited"}}, "worked_body_block": {"BodyCentreOfMass": [-2.0, 0.0, 10.0], "BodyInertiaSpecifiedBy": "Matrix (for a general body)", "BodyInertiaTensorOriginType": "Centre of mass", "BodyInertiaTensorRx": [2508800.0, 0.0, 0.0], "BodyInertiaTensorRy": [0.0, 32000000.0, 0.0], "BodyInertiaTensorRz": [0.0, 0.0, 34611200.0], "BodyMass": 20000.0, "BodyName": "SYNTHETIC monohull"}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the diffraction mass-properties path (gyradii.py, mass_properties.py): code review, hand-calculated worked example and a beam sweep. With no LBP the pitch and yaw radii came from LOA but the provenance said length_bp; it now says loa. The OrcaWave body block raised KeyError for a record with a radius gap; it now raises ValueError naming the gap. An infinite beam or length gave an infinite radius and NaN was dropped silently; both now raise ValueError.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
