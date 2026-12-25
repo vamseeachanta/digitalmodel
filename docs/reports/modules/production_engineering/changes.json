@@ -28,5 +28,10 @@
     "change": "Adds test_quality_scorer: three synthetic tests scored by hand (100 Green, 65 Amber, 25 Red) against the five criteria. Fix F16: a static wellhead pressure of 0 psi raised ZeroDivisionError. Fix F17: invalid records were scored as measurements; an infinite duration took the duration credit and a static pressure of -100 psi with 50 psi flowing scored 100 Green. Durations and rates must now be finite and nonnegative, pressures finite and the static pressure positive, or the scorer raises ValueError.",
     "date": "2026-12-25",
     "revision": "F"
+  },
+  {
+    "change": "Adds nonlinearity_flags: three synthetic tests checked against the five flag rules (none; all five; high water cut alone at the 0.80 bound). Fix F19: the detector did not check the record, so a NaN duration or water rate and a negative flowing wellhead pressure were reported as clean, and a text well type raised KeyError. It now applies validate_test_record and refuses a flowing wellhead pressure at or below 0 psi. F20 (the choke flag is raised for a subcritical pressure ratio) and F21 (uncited thresholds) stay open.",
+    "date": "2026-12-25",
+    "revision": "G"
   }
 ]
