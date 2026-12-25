@@ -13,7 +13,15 @@ Revision D adds the method selector (`method_selector.py`) checked against its
 decision rule, with fix F14 (a non-text VLP regime is refused as unknown).
 Revision E adds the PI diagnostics (`pi_diagnostics.py`) worked by hand, with
 fix F15 (the triage refuses a NaN choke, a water cut outside 0 to 1 and a
-negative GOR).
+negative GOR). Revision F adds the test quality scorer
+(`test_quality_scorer.py`) worked by hand, with fixes F16 (a 0 psi static
+pressure raised ZeroDivisionError) and F17 (invalid records are refused instead
+of scored). Revision G adds the nonlinearity flags (`nonlinearity_flags.py`)
+checked against their rules, with fix F19 (invalid records are refused instead
+of reported clean). Revision H adds the model-to-test rate check
+(`gigo_detector.py`) worked by hand, with fixes F22 (invalid records are
+refused), F23 (a test GOR of 0 is no longer read as 500 scf/bbl) and F24 (a
+non-finite model rate is refused instead of reported unflagged).
 
 Rebuild from the repository root:
 

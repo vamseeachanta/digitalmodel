@@ -52,6 +52,175 @@
       }
     ]
   },
+  "cpt_drainage": {
+    "basis_mismatch": {
+      "normalised_velocity": 714.0000000000001,
+      "reason": "consolidation basis differs from the supplied bands",
+      "regime": "NOT_EVALUATED",
+      "status": "NOT_EVALUATED"
+    },
+    "cases": [
+      {
+        "consolidation_coefficient_m2_s": 1e-06,
+        "depth_m": 5.0,
+        "normalised_velocity": 714.0000000000001,
+        "reason": "",
+        "regime": "UNDRAINED",
+        "status": "EVALUATED",
+        "u2_present": true
+      },
+      {
+        "consolidation_coefficient_m2_s": 0.0001,
+        "depth_m": 5.0,
+        "normalised_velocity": 7.140000000000001,
+        "reason": "",
+        "regime": "PARTIALLY_DRAINED",
+        "status": "EVALUATED",
+        "u2_present": true
+      },
+      {
+        "consolidation_coefficient_m2_s": 0.01,
+        "depth_m": 10.0,
+        "normalised_velocity": 0.0714,
+        "reason": "",
+        "regime": "DRAINED",
+        "status": "EVALUATED",
+        "u2_present": true
+      },
+      {
+        "consolidation_coefficient_m2_s": 1e-06,
+        "depth_m": 15.0,
+        "normalised_velocity": null,
+        "reason": "u2 is missing; CPTU drainage check NOT_EVALUATED",
+        "regime": "NOT_EVALUATED",
+        "status": "NOT_EVALUATED",
+        "u2_present": false
+      }
+    ],
+    "correction": {
+      "corrected_resistance_pa": null,
+      "measured_resistance_pa": 950000.0,
+      "reason": "published backbone fit and its calibration are unavailable",
+      "status": "NOT_EVALUATED"
+    },
+    "export": {
+      "distinct_row_ids": 90,
+      "not_evaluated_rows": 20,
+      "qt_row0": "1040000.0",
+      "regime_rows": [
+        "UNDRAINED",
+        "DRAINED",
+        "NOT_EVALUATED"
+      ],
+      "round_trip_equal": true,
+      "row_count": 90,
+      "su_row0": "63333.333333333336",
+      "u2_row2": "NOT_EVALUATED"
+    },
+    "without_bands": {
+      "normalised_velocity": 714.0000000000001,
+      "reason": "published drainage bands are required inputs",
+      "regime": "NOT_EVALUATED",
+      "status": "NOT_EVALUATED"
+    }
+  },
+  "cpt_normalise": {
+    "1990": [
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 5.0,
+        "fr_percent": 2.105263157894738,
+        "ic": 2.601545600688196,
+        "iterations": 1,
+        "method": "1990",
+        "qtn": 23.749999999999986,
+        "reason": "",
+        "status": "EVALUATED",
+        "stress_exponent": 1.0,
+        "zone": "4: silt mixtures (clayey silt to silty clay)"
+      },
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 10.0,
+        "fr_percent": 1.5957446808510654,
+        "ic": 2.535811698856094,
+        "iterations": 1,
+        "method": "1990",
+        "qtn": 23.499999999999975,
+        "reason": "",
+        "status": "EVALUATED",
+        "stress_exponent": 1.0,
+        "zone": "5: sand mixtures (silty sand to sandy silt)"
+      },
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 15.0,
+        "fr_percent": null,
+        "ic": null,
+        "iterations": 0,
+        "method": "1990",
+        "qtn": null,
+        "reason": "corrected resistance unavailable; u2 is missing; corrected resistance and Bq unavailable",
+        "status": "NOT_EVALUATED",
+        "stress_exponent": null,
+        "zone": null
+      }
+    ],
+    "2009": [
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 5.0,
+        "fr_percent": 2.105263157894738,
+        "ic": 2.641321050736195,
+        "iterations": 12,
+        "method": "2009",
+        "qtn": 21.205849447458732,
+        "reason": "",
+        "status": "EVALUATED",
+        "stress_exponent": 0.876343320316949,
+        "zone": "4: silt mixtures (clayey silt to silty clay)"
+      },
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 10.0,
+        "fr_percent": 1.5957446808510654,
+        "ic": 2.547019717165941,
+        "iterations": 8,
+        "method": "2009",
+        "qtn": 22.77931345940747,
+        "reason": "",
+        "status": "EVALUATED",
+        "stress_exponent": 0.8604145122365939,
+        "zone": "5: sand mixtures (silty sand to sandy silt)"
+      },
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 15.0,
+        "fr_percent": null,
+        "ic": null,
+        "iterations": 0,
+        "method": "2009",
+        "qtn": null,
+        "reason": "corrected resistance unavailable; u2 is missing; corrected resistance and Bq unavailable",
+        "status": "NOT_EVALUATED",
+        "stress_exponent": null,
+        "zone": null
+      }
+    ],
+    "budget_one": {
+      "atmospheric_pressure_pa": 100000.0,
+      "depth_m": 5.0,
+      "fr_percent": null,
+      "ic": null,
+      "iterations": 1,
+      "method": "2009",
+      "qtn": null,
+      "reason": "stress exponent iteration did not converge",
+      "status": "NOT_EVALUATED",
+      "stress_exponent": null,
+      "zone": null
+    }
+  },
   "cpt_readers": {
     "ags4": {
       "area_ratio": 0.8,
@@ -101,6 +270,121 @@
       ]
     }
   },
+  "cpt_strength": {
+    "clean_point": {
+      "friction_angle": {
+        "method": "phi=17.6+11 log10(Qtn); Guide to Cone Penetration Testing, seventh edition (2022), p. 53; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+        "reason": "",
+        "status": "EVALUATED",
+        "unit": "degrees",
+        "value": 39.6
+      },
+      "ic": 1.5,
+      "qtn": 100.0,
+      "relative_density": {
+        "method": "Dr=sqrt(Qtn/350); Guide to Cone Penetration Testing, seventh edition (2022), p. 49; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+        "reason": "",
+        "status": "EVALUATED",
+        "unit": "-",
+        "value": 0.5345224838248488
+      }
+    },
+    "f22_nan_ic": "ValueError: Ic must be finite",
+    "nkt": 15.0,
+    "not_clean_reason": "sand applicability not confirmed: clean",
+    "sand_rows": [
+      {
+        "depth_m": 5.0,
+        "friction_angle": {
+          "method": "phi=17.6+11 log10(Qtn); Guide to Cone Penetration Testing, seventh edition (2022), p. 53; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+          "reason": "",
+          "status": "EVALUATED",
+          "unit": "degrees",
+          "value": 32.191012411530025
+        },
+        "ic": 2.641321050736195,
+        "qtn": 21.205849447458732,
+        "relative_density": {
+          "method": "Dr=sqrt(Qtn/350); Guide to Cone Penetration Testing, seventh edition (2022), p. 49; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+          "reason": "Ic is outside the simple clean-sand range (Ic<1.6)",
+          "status": "NOT_EVALUATED",
+          "unit": "-",
+          "value": null
+        }
+      },
+      {
+        "depth_m": 10.0,
+        "friction_angle": {
+          "method": "phi=17.6+11 log10(Qtn); Guide to Cone Penetration Testing, seventh edition (2022), p. 53; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+          "reason": "",
+          "status": "EVALUATED",
+          "unit": "degrees",
+          "value": 32.53294693920533
+        },
+        "ic": 2.547019717165941,
+        "qtn": 22.77931345940747,
+        "relative_density": {
+          "method": "Dr=sqrt(Qtn/350); Guide to Cone Penetration Testing, seventh edition (2022), p. 49; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+          "reason": "Ic is outside the simple clean-sand range (Ic<1.6)",
+          "status": "NOT_EVALUATED",
+          "unit": "-",
+          "value": null
+        }
+      },
+      {
+        "depth_m": 15.0,
+        "friction_angle": {
+          "method": "phi=17.6+11 log10(Qtn); Guide to Cone Penetration Testing, seventh edition (2022), p. 53; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+          "reason": "normalised interpretation unavailable",
+          "status": "NOT_EVALUATED",
+          "unit": "degrees",
+          "value": null
+        },
+        "ic": null,
+        "qtn": null,
+        "relative_density": {
+          "method": "Dr=sqrt(Qtn/350); Guide to Cone Penetration Testing, seventh edition (2022), p. 49; clean=True, quartz=True, uncemented=True, unaged=True, rounded=True, drained=True, medium_compressibility=True",
+          "reason": "normalised interpretation unavailable",
+          "status": "NOT_EVALUATED",
+          "unit": "-",
+          "value": null
+        }
+      }
+    ],
+    "undrained": [
+      {
+        "depth_m": 5.0,
+        "method": "Su=qn/Nkt; Nkt=15; undrained=True; Guide to Cone Penetration Testing, seventh edition (2022), p. 41",
+        "reason": "Typical Nkt is 10 to 18 (informational only); no drainage correction applied",
+        "status": "EVALUATED",
+        "unit": "Pa",
+        "value": 63333.333333333336
+      },
+      {
+        "depth_m": 10.0,
+        "method": "Su=qn/Nkt; Nkt=15; undrained=True; Guide to Cone Penetration Testing, seventh edition (2022), p. 41",
+        "reason": "Typical Nkt is 10 to 18 (informational only); no drainage correction applied",
+        "status": "EVALUATED",
+        "unit": "Pa",
+        "value": 125333.33333333333
+      },
+      {
+        "depth_m": 15.0,
+        "method": "Su=qn/Nkt; Nkt=15; undrained=True; Guide to Cone Penetration Testing, seventh edition (2022), p. 41",
+        "reason": "positive qn is unavailable",
+        "status": "NOT_EVALUATED",
+        "unit": "Pa",
+        "value": null
+      }
+    ],
+    "undrained_not_confirmed": {
+      "method": "Su=qn/Nkt; Nkt=15; undrained=False; Guide to Cone Penetration Testing, seventh edition (2022), p. 41",
+      "reason": "undrained basis not confirmed",
+      "status": "NOT_EVALUATED",
+      "unit": "Pa",
+      "value": null
+    }
+  },
   "inputs": {
     "ags4_scpg_car": "0.80",
     "ags4_scpt_rows": [
@@ -145,6 +429,41 @@
         200.0
       ]
     },
+    "cpt_clean_sand_point": {
+      "ic": 1.5,
+      "qtn": 100.0
+    },
+    "cpt_drainage": {
+      "bands": {
+        "citation": "synthetic report bands",
+        "consolidation_basis": "vertical",
+        "drained_max": 0.3,
+        "locator": "not a published calibration",
+        "undrained_min": 30.0
+      },
+      "basis": "vertical",
+      "cases": [
+        [
+          0,
+          1e-06
+        ],
+        [
+          0,
+          0.0001
+        ],
+        [
+          1,
+          0.01
+        ],
+        [
+          2,
+          1e-06
+        ]
+      ],
+      "diameter_m": 0.0357,
+      "rate_m_s": 0.02
+    },
+    "cpt_nkt": 15.0,
     "cpt_pore_pressure_pa": [
       50000.0,
       100000.0,

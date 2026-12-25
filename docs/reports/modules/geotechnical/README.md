@@ -2,19 +2,21 @@
 
 The [module report](index.html) reviews `pile_capacity`, `piles` and
 `pile_resistance`, the CPT file readers `gef_cpt` and `ags4_cpt`, and the
-CPT corrections of `cpt`, in
+CPT corrections and stress normalisation of `cpt`, in
 `src/digitalmodel/geotechnical`. It works a single-layer and a three-layer clay pile, a clay over
 sand profile and the rigid-pile resistance components by hand, checks the
 readers' unit conversion on synthetic soundings, and sweeps Su/sigma_v' in
-clay and sigma_v' in dense sand. It records ten fixed defects (a negative
+clay and sigma_v' in dense sand. It records eleven fixed defects (a negative
 diameter and a negative layer thickness were accepted; `tip_resistance`
 accepted a negative diameter or bearing and a NaN shaft friction;
 `pile_resistance` raised OverflowError for a huge integer and AttributeError
 for plain tuples, and returned inf for overflowing inputs; the CPT readers
 accepted a boolean cell and a boolean area ratio, raised TypeError for a text
 cell and OverflowError for a huge integer; an infinite u2 gave a wrong
-message) and eleven open findings. The other geotechnical modules, and the
-`cpt` functions beyond `correct_cpt`, are not worked yet.
+message; `sand_state` evaluated Dr for a NaN Ic) and eleven open findings.
+Revision G works `undrained_strength` and `sand_state`. Revision H works the
+drainage screen and `to_database_rows`. The other geotechnical modules are not
+worked yet.
 
 Rebuild from the repository root:
 

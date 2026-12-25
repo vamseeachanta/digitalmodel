@@ -25,6 +25,8 @@ Spar-buoy rows carry lumped equivalents derived from the cylinder stack:
 
 Hand checks (closed form, no solver):
 - ``submerged_weight_n``: (M - rho V) g, fully submerged.
+- ``submerged_weight_at_immersion_n``: (M - rho V(h)) g for a spar-stack row
+  immersed h along a vertical axis from the end the caller names (#7305).
 - ``added_mass_kg``: Ca rho V on each local axis, as for an OrcaFlex lumped
   buoy with diagonal added-mass coefficients.
 - ``drag_force_n``: 0.5 rho Cd A v|v| on each local axis.
@@ -35,8 +37,9 @@ solver-neutral case specs. Nothing is run in a licensed solver.
 Limits:
 - Coefficients are on the structure's local axes; the trapped-water pile
   starts with attitude (0, 90, 90) deg, so its local z is horizontal.
-- The submerged weight assumes full submergence; splash-zone partial
-  submergence and the trapped-water mass are not computed here.
+- ``submerged_weight_n`` assumes full submergence. Partial submergence is
+  computed for spar-stack rows only (vertical axis, flat surface); lumped rows
+  have no geometry for it, and the trapped-water mass is not computed here.
 - The slam area is the example's own; slam force coefficients for entry and
   exit are 0 in the cone example and are not established.
 - Sea states other than a row's own and lowering depths are parametric
@@ -309,6 +312,53 @@ def _rho(row: dict[str, Any]) -> float:
 def submerged_weight_n(row: dict[str, Any]) -> float:
     """Weight in water when fully submerged, (M - rho V) g, N."""
     return (row["mass_kg"] - _rho(row) * row["displaced_volume_m3"]) * STANDARD_GRAVITY
+
+
+#: Ends of a spar stack that can enter the water first (#7305).
+IMMERSED_FROM = ("stack_base", "stack_top")
+
+
+def submerged_volume_m3(row: dict[str, Any], immersion_m: float, *,
+                        immersed_from: str) -> float:
+    """Displaced volume of a spar-stack row immersed ``immersion_m`` along its axis, m3.
+
+    For splash-zone hand checks (#7305). The stack axis is taken vertical and
+    the water surface flat; ``immersed_from`` names the end that is lowest,
+    ``"stack_base"`` (the first cylinder of the source stack) or
+    ``"stack_top"`` (the last). It has no default: the lowering orientation is
+    a caller input. Each cylinder contributes pi/4 (OD^2 - ID^2) times its
+    immersed length, the same wall-and-cap volume as the fully submerged row.
+    Lumped rows (no cylinder stack) are refused.
+    """
+    cylinders = row.get("cylinders")
+    if not cylinders:
+        raise ValueError(f"{row.get('id')}: partial immersion needs a cylinder stack (spar row)")
+    if immersed_from not in IMMERSED_FROM:
+        raise ValueError(f"immersed_from must be one of {IMMERSED_FROM}, got {immersed_from!r}")
+    h = float(immersion_m)
+    if not math.isfinite(h) or h < 0.0:
+        raise ValueError(f"immersion_m must be finite and >= 0, got {immersion_m!r}")
+    order = cylinders if immersed_from == "stack_base" else list(reversed(cylinders))
+    volume = 0.0
+    start = 0.0
+    for cyl in order:
+        length = cyl["length_m"]
+        wet = min(max(h - start, 0.0), length)
+        volume += math.pi / 4.0 * (cyl["outer_diameter_m"] ** 2 - cyl["inner_diameter_m"] ** 2) * wet
+        start += length
+    return volume
+
+
+def submerged_weight_at_immersion_n(row: dict[str, Any], immersion_m: float, *,
+                                    immersed_from: str) -> float:
+    """Weight in water of a spar-stack row at a partial immersion, (M - rho V(h)) g, N.
+
+    Static only: no slam, no water exit, no trapped-water or child-buoy force
+    (#7305). Equals the dry weight at 0 and :func:`submerged_weight_n` once the
+    whole stack is immersed.
+    """
+    volume = submerged_volume_m3(row, immersion_m, immersed_from=immersed_from)
+    return (row["mass_kg"] - _rho(row) * volume) * STANDARD_GRAVITY
 
 
 def added_mass_kg(row: dict[str, Any]) -> list[float] | None:
