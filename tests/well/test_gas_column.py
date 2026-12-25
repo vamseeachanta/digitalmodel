@@ -112,3 +112,14 @@ def test_ode_variant_zero_depth_and_invalid_inputs():
         shut_in_wellhead_pressure_ode(10000.0, 250.0, 60.0, -1.0, comp)
     with pytest.raises(ValueError):
         shut_in_wellhead_pressure_ode(10000.0, 250.0, 60.0, 1000.0, comp, rtol=0.0)
+
+
+@pytest.mark.parametrize("comp, p_bh, tvd, t_bh, t_s, exp", CASES)
+def test_z_factor_uses_the_shared_gas_pvt_hall_yarborough(comp, p_bh, tvd, t_bh, t_s, exp):
+    import digitalmodel.well.gas_column as gas_column
+    from digitalmodel.production_engineering.gas_pvt import z_hall_yarborough
+
+    assert not hasattr(gas_column, "_z_hall_yarborough")
+    pc = pseudo_criticals(_comp(comp))
+    shared, _ = z_hall_yarborough(t_bh + 459.67, p_bh, pc.tpc_r, pc.ppc_psia)
+    assert z_factor(p_bh, t_bh, pc) == shared
