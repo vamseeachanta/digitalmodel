@@ -4,7 +4,7 @@
 """Hand-calculation oracle and delivery-integrity checks for the report (#7120).
 
 Revision A covers screen.py; revision B adds pitting.py; revision C adds the
-unstiffened plate path of buckling.py.
+unstiffened plate path of buckling.py; revision D adds the tm_csv.py reader.
 """
 
 import hashlib
@@ -203,3 +203,43 @@ def test_report_does_not_claim_pitting_refuses_above_nominal():
     """Revision A said pitting returned NOT_EVALUATED above nominal; it returns ACCEPT."""
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "the buckling and pitting checks return NOT_EVALUATED" not in text
+
+
+def assert_csv_oracle(data):
+    c = data["csv"]
+    raw = c["text"].encode("utf-8")
+    # One row, one element: the CSR plate of revision A, millimetres unconverted.
+    assert c["elements"] == [{"id": "plate", "as_built_mm": 12.0, "measured_mm": 9.0,
+                              "uncertainty_mm": 0.2, "corrosion_mm": 3.0, "voluntary_mm": 1.0}]
+    assert c["provenance"] == {"schema": "hull-wastage-elements/v1", "units": "mm",
+                               "sha256": hashlib.sha256(raw).hexdigest(), "record_count": 1}
+    # The imported element screens as the inline one: lower bound 8.8 mm, ACCEPT.
+    assert c["imported_element"] == data["worked"]["csr_element"]
+    assert c["imported_element"]["status"] == "ACCEPT"
+    refused = c["refusals"]
+    assert refused["whitespace_id"].startswith("CSV row 3 field id")
+    assert refused["comma_decimal"].startswith("CSV row 2 field measured_mm")
+    assert refused["inch_header"].startswith("CSV row 1 field header")
+    assert refused["duplicate_id"].startswith("CSV row 3 field id")
+
+
+def test_committed_csv_matches_hand_oracle():
+    assert_csv_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_csv_matches_hand_oracle():
+    assert_csv_oracle(builder().calculate())
+
+
+def test_wrong_csv_value_fails_oracle():
+    data = builder().calculate()
+    data["csv"]["elements"][0]["measured_mm"] = 9.1
+    with pytest.raises(AssertionError):
+        assert_csv_oracle(data)
+
+
+def test_report_lists_f6_as_fixed_with_the_csv_refusals():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F6, fixed (revision D).</b>" in page
+    assert "Table 7. CSV refusals, each naming its row and field." in page
+    assert "CSV row 3 field id: nonempty unique identifier without surrounding whitespace" in page
