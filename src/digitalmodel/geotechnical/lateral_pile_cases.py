@@ -62,6 +62,7 @@ from digitalmodel.geotechnical.py_curves import (
     solve_lateral_pile,
 )
 
+from digitalmodel.geotechnical.stiff_clay_py import modified_matlock_stiff_clay_py
 from digitalmodel.geotechnical.weak_rock_py import reese_1997_weak_rock_py
 
 CASE_SCHEMA = "lateral-pile-case/1"
@@ -195,6 +196,13 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
                             numerics, bool(spec["load_case"].get("cyclic", False)))
     if method == "reese_1997_weak_rock":
         return _weak_rock_curves(soil["layers"], depths, float(geometry["diameter_m"]))
+    if method == "bhattacharya_2006_stiff_clay_cyclic":
+        if not bool(spec["load_case"].get("cyclic", False)):
+            raise ValueError(f"{method} is a cyclic curve; for static loading use "
+                             "matlock_1970_soft_clay (the method keeps the Matlock static curve)")
+        grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
+                              for i in range(int(numerics["grid_points"])))
+        return _stiff_clay_curves(soil["layers"], depths, float(geometry["diameter_m"]), grid)
     if method in _PISA_INPUTS:
         return _pisa_curves(method, soil["layers"], depths, geometry,
                             tuple(float(f) for f in numerics["pisa_normalized_displacements"]))
@@ -441,6 +449,31 @@ def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, 
         curves.append(reese_1997_weak_rock_py(
             depth_below_rock_m=depth, diameter_m=diameter_m,
             **{name: float(layer[name]) for name in _WEAK_ROCK_INPUTS}))
+    return tuple(curves)
+
+
+_STIFF_CLAY_INPUTS = ("su_kpa", "effective_unit_weight_kn_m3", "eps50", "j")
+
+
+def _stiff_clay_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                       diameter_m: float, grid: tuple[float, ...]) -> tuple[Curve, ...]:
+    """Modified Matlock cyclic stiff-clay springs with integrated sigma'_v.
+
+    su, gamma', eps50 and J have no defaults; each layer supplies them.
+    """
+    method = "bhattacharya_2006_stiff_clay_cyclic"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _STIFF_CLAY_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        soil = SoftClay(*(float(layer[name]) for name in _STIFF_CLAY_INPUTS))
+        curves.append(modified_matlock_stiff_clay_py(
+            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
+            effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
     return tuple(curves)
 
 
