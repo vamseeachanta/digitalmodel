@@ -1,0 +1,34 @@
+{
+  "aspect_ratio": 2.5,
+  "f1_boolean_aspect_k": 4.0,
+  "governing_half_waves": 3,
+  "inputs": {
+    "material": {
+      "E_MPa": 210000.0,
+      "fy_MPa": 355.0,
+      "nu": 0.3
+    },
+    "rectangular_plate_mm": {
+      "a": 2000.0,
+      "b": 800.0,
+      "t": 12.0
+    },
+    "square_plate_mm": {
+      "b": 800.0,
+      "t": 12.0
+    },
+    "strut": {
+      "L_over_r": 80.0,
+      "eta": 0.2
+    }
+  },
+  "k_m2": 4.2025,
+  "k_m3": 4.134444444444,
+  "k_min": 4.134444444444,
+  "rect_sigma_cr_MPa": 176.5615287329,
+  "square_sigma_cr_MPa": 170.8200761727,
+  "strut_reduced_slenderness": 1.046995086256,
+  "strut_strength_ratio": 0.6175899037033,
+  "strut_stress_MPa": 219.2444158147,
+  "transition_tie_half_waves": 2
+}
