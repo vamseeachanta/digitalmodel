@@ -1,1 +1,1 @@
-- Umbilical catalogue: arch tethers, bridles and the arch buoy of the public A02 Steep S example, read from the held model files (part of #7296).
+- Umbilical catalogue: arch buoy hydrodynamics, two seabed tethers, four bridles and their chain line type for the four A02 rows, each value re-read from the held A02 Steep S and Pliant S model files (part of #7296).
