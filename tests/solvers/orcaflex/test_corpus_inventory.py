@@ -426,3 +426,39 @@ def test_failed_traversal_leaves_previous_artifacts_unchanged(tmp_path, monkeypa
         with pytest.raises(PermissionError):
             main([str(root), "--output", str(out)])
     assert {path.name: path.read_bytes() for path in out.iterdir()} == before
+
+
+@pytest.mark.parametrize(
+    "keys",
+    [
+        ("1", "0x1"),  # both resolve to int 1 under the YAML 1.1 safe resolver
+        ("1", "1.0"),  # int 1 and float 1.0 are one Python mapping key
+        ("true", "yes"),  # both resolve to bool True
+        ("0x8", "010"),  # YAML 1.1 hex and octal; both resolve to int 8
+        (".nan", ".NaN"),  # PyYAML returns one shared NaN; safe_load keeps one
+        ("'1'", "1"),  # raw text matches; still refused as before
+    ],
+)
+def test_equal_resolved_keys_are_duplicates(tmp_path, keys):
+    """Issue 2090: a loader keeps one of two keys with equal resolved values."""
+    first, second = keys
+    row = inspect_text(tmp_path, f"Lines: [{{Name: a}}]\n{first}: x\n{second}: y\n")
+    assert row["status"] == "NOT_EVALUATED"
+    assert "duplicate_key" in row["issues"]
+    assert row["object_counts"] is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "0o10: x\n8: y\n",  # 0o10 is a string under YAML 1.1; 8 is an int
+        "2026-12-24: x\n2026-12-25: y\n",
+        "~: x\n'': y\n",  # None and the empty string
+        "2026-02-30: x\n2026-02-31: y\n",  # unbuildable dates: raw text only
+    ],
+)
+def test_distinct_resolved_keys_are_not_duplicates(tmp_path, text):
+    """Keys a safe loader keeps apart stay apart."""
+    row = inspect_text(tmp_path, "Lines: [{Name: a}]\n" + text)
+    assert "duplicate_key" not in row["issues"]
+    assert row["object_counts"] == {"Lines": 1}

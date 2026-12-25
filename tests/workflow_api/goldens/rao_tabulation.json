@@ -1,0 +1,17 @@
+{
+  "basename": "rao_tabulation_rao.csv",
+  "rows": [
+    {"period_s": 8.0, "heading_deg": 45.0,
+     "surge": 0.04375, "sway": 0.02125, "heave": 0.575, "roll": 0.013375, "pitch": 0.0156875, "yaw": 0.005375,
+     "surge_phase_deg": 1.7500238008640956, "sway_phase_deg": 5.750023800864096, "heave_phase_deg": 12.12537210423879,
+     "roll_phase_deg": 1.7500238008640956, "pitch_phase_deg": 3.7500238008640943, "yaw_phase_deg": 2.750023800864095},
+    {"period_s": 14.0, "heading_deg": 90.0,
+     "surge": 0.07, "sway": 0.04, "heave": 0.9, "roll": 0.026, "pitch": 0.022, "yaw": 0.009,
+     "surge_phase_deg": 5.0, "sway_phase_deg": 9.0, "heave_phase_deg": 20.0,
+     "roll_phase_deg": 5.0, "pitch_phase_deg": 7.0, "yaw_phase_deg": 6.0},
+    {"period_s": 18.0, "heading_deg": 0.0,
+     "surge": 0.11, "sway": 0.04, "heave": 1.02, "roll": 0.022, "pitch": 0.032, "yaw": 0.01,
+     "surge_phase_deg": 6.0, "sway_phase_deg": 10.0, "heave_phase_deg": 22.0,
+     "roll_phase_deg": 6.0, "pitch_phase_deg": 8.0, "yaw_phase_deg": 7.0}
+  ]
+}

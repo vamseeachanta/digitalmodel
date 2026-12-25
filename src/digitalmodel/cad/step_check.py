@@ -38,27 +38,10 @@ def _source(path: object) -> Path:
     return source
 
 
-def check_step(path: str | os.PathLike[str]) -> StepCheck:
-    """Read ``path`` with OpenCASCADE and report validity, extent and volume.
-
-    Accepted input: a ``str`` or ``os.PathLike`` naming an existing file. Any
-    other type (bool, None, numbers, bytes) raises ``TypeError``. A missing
-    file, unreadable or malformed STEP text, a file with no solid, or a
-    non-finite kernel result raises ``CadReadError``. A missing kernel raises
-    ``ImportError`` naming ``digitalmodel[cad]``.
-
-    The bounding box is the exact geometric extent (no triangulation, no
-    shape tolerance gap). Volume is the kernel's volume integral over the
-    whole shape; it is only meaningful for closed solids, so ``valid`` is
-    reported alongside it and a file without any solid is refused.
-    """
-    source = _source(path)
+def read_solid_shape(source: Path):
+    """Read ``source`` into one OpenCASCADE shape in metres holding a solid."""
     try:
-        from OCP.Bnd import Bnd_Box
-        from OCP.BRepBndLib import BRepBndLib
-        from OCP.BRepCheck import BRepCheck_Analyzer
-        from OCP.BRepGProp import BRepGProp
-        from OCP.GProp import GProp_GProps
+        import OCP  # noqa: F401  # the package itself, even with submodules cached
         from OCP.IFSelect import IFSelect_RetDone
         from OCP.Interface import Interface_Static
         from OCP.STEPControl import STEPControl_Controller, STEPControl_Reader
@@ -82,14 +65,42 @@ def check_step(path: str | os.PathLike[str]) -> StepCheck:
         Interface_Static.SetCVal_s("xstep.cascade.unit", previous)
     if shape.IsNull():
         raise CadReadError("STEP file has no transferable shape")
+    if not TopExp_Explorer(shape, TopAbs_SOLID).More():
+        raise CadReadError("STEP file contains no solid")
+    return shape
+
+
+def check_step(path: str | os.PathLike[str]) -> StepCheck:
+    """Read ``path`` with OpenCASCADE and report validity, extent and volume.
+
+    Accepted input: a ``str`` or ``os.PathLike`` naming an existing file. Any
+    other type (bool, None, numbers, bytes) raises ``TypeError``. A missing
+    file, unreadable or malformed STEP text, a file with no solid, or a
+    non-finite kernel result raises ``CadReadError``. A missing kernel raises
+    ``ImportError`` naming ``digitalmodel[cad]``.
+
+    The bounding box is the exact geometric extent (no triangulation, no
+    shape tolerance gap). Volume is the kernel's volume integral over the
+    whole shape; it is only meaningful for closed solids, so ``valid`` is
+    reported alongside it and a file without any solid is refused.
+    """
+    shape = read_solid_shape(_source(path))
+    try:
+        from OCP.Bnd import Bnd_Box
+        from OCP.BRepBndLib import BRepBndLib
+        from OCP.BRepCheck import BRepCheck_Analyzer
+        from OCP.BRepGProp import BRepGProp
+        from OCP.GProp import GProp_GProps
+        from OCP.TopAbs import TopAbs_SOLID
+        from OCP.TopExp import TopExp_Explorer
+    except ImportError:
+        raise ImportError("STEP checks require digitalmodel[cad]") from None
 
     solids = 0
     explorer = TopExp_Explorer(shape, TopAbs_SOLID)
     while explorer.More():
         solids += 1
         explorer.Next()
-    if solids == 0:
-        raise CadReadError("STEP file contains no solid")
 
     box = Bnd_Box()
     BRepBndLib.AddOptimal_s(shape, box, False, False)

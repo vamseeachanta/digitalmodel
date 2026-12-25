@@ -33,7 +33,9 @@ def _length_beam(r):
 
 
 def _disp_lwl(r):
-    return cmp.check_displacement_lwl_ratio(r, 100.0)["pass"]
+    # r is the ratio in long tons and feet (#6241); L 100 m = 328.084 ft.
+    displacement_t = r * 1.0160469088 * (0.01 * 100.0 / 0.3048) ** 3
+    return cmp.check_displacement_lwl_ratio(displacement_t, 100.0)["pass"]
 
 
 # Damage stability screening: GM and heel limits.
@@ -121,7 +123,7 @@ PROBES = [
     Probe(NA + "compliance", lambda d: cmp.check_draft_depth_ratio(d, 10.0)["pass"], 5.0, 9.5,
           "draft_depth"),
     Probe(NA + "compliance",
-          lambda z: cmp.check_section_modulus(100.0, 20.0, 8.0, 0.7, z)["pass"], 1e5, 1.0,
+          lambda z: cmp.check_section_modulus(100.0, 20.0, 8.0, 0.7, z)["pass"], 3e6, 1.0,
           "section_modulus"),
     Probe(NA + "compliance", _disp_lwl, 300.0, 1000.0, "disp_lwl_max"),
     Probe(NA + "compliance", _disp_lwl, 300.0, 5.0, "disp_lwl_min"),
