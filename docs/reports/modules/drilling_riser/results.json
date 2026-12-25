@@ -879,7 +879,7 @@
     "f28_negative_entry": "ValueError: hs_scatter must be finite and non-negative, got -2.0",
     "f29_hs_limit_overflow": "ValueError: significant wave height limit is not finite for these inputs, got inf",
     "f29_watch_circle_overflow": "ValueError: watch circle radius is not finite for these inputs, got inf",
-    "f30_empty_scatter": 0.0,
+    "f30_empty_scatter": "ValueError: hs_scatter must hold at least one sea state: an empty scatter is not established (F30)",
     "fraction": 0.6,
     "hs_limit_m": 2.5,
     "inputs": {

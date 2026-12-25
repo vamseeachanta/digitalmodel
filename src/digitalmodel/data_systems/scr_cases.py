@@ -35,6 +35,9 @@ segment length, the riser pipe taking the rest of the cited line length,
 the row's seabed and regular wave,
 the row's Reynolds-number normal drag table (``normal_drag``: the table, each
 line type's source Cdn, the kinematic viscosity and the Reynolds-number basis),
+each line type's source axial drag coefficient (``axial_drag``: Cdz 0 for the
+flex-joint, riser pipe and flowline types of the A05 rows, so the generator
+default of 0.008 never applies),
 and the row's flex-joint moment-angle table at End A
 (``structure.end_stiffness_tables``, moment N.m to kN.m; End A names it by
 ``bending_stiffness_table``, as the source line's End A names its
@@ -58,9 +61,7 @@ and Cdz are the source values (1.6 and 0.25).
 
 Not covered (see #7289): published field configurations, TLP and FPSO hosts,
 site soil, cited parametric ranges, and in the modular writer the source's
-segment lengths along the straked, riser pipe and flowline runs, the source
-axial drag coefficients of the other line types (not held in the catalogue;
-the generator default applies),
+segment lengths along the straked, riser pipe and flowline runs,
 current, vessel motions and the tapered stress-joint row (the source table
 holds two points of the profile, and the shape between them is not
 established).
@@ -83,8 +84,7 @@ LAYOUT_KEYS = ("vessel_name", "vessel_type_name", "vessel_position_m", "end_a_po
                "wave_heading_deg", "time_step_s")
 
 MODULAR_CASE_NOT_ESTABLISHED = (
-    "current is not carried; axial drag coefficients other than the straked "
-    "section's are the generator default, not the source values",
+    "current is not carried",
     "the source's segment lengths are not carried; the caller's segment length "
     "applies to every section after the End A section",
     "vessel motions and the source's vessel trim are not carried",
@@ -262,6 +262,9 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
     cdn = {item["line_type"]: item["cdn"] for item in drag["line_type_cdn"]}
     sources = {"flex_joint": section["line_type"], "straked": straked["line_type"],
                name: "Riser Pipe", "flowline": flowline["line_type"]}
+    # The loader holds axial_drag to the line types of normal_drag, so every
+    # source line type with a Cdn also has a Cdz.
+    cdz = {item["line_type"]: item["cdz"] for item in row["axial_drag"]["line_type_cdz"]}
     missing_cdn = sorted(src for src in sources.values() if src not in cdn)
     if missing_cdn:
         raise ValueError(f"row {row_id!r} holds no Cdn for source line types {missing_cdn}")
@@ -330,6 +333,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
             "drag_coefficient": cdn[sources["flex_joint"]],
+            "axial_drag_coefficient": float(cdz[sources["flex_joint"]]),
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }, {
@@ -346,7 +350,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
             "drag_coefficient": cdn[sources["straked"]],
-            "axial_drag_coefficient": straked["cdz"],
+            "axial_drag_coefficient": float(cdz[sources["straked"]]),
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }, {
@@ -360,6 +364,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
             "drag_coefficient": cdn[sources[name]],
+            "axial_drag_coefficient": float(cdz[sources[name]]),
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }, {
@@ -375,6 +380,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
             "drag_coefficient": cdn[sources["flowline"]],
+            "axial_drag_coefficient": float(cdz[sources["flowline"]]),
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }],
