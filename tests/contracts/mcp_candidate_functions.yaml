@@ -281,3 +281,24 @@ functions:
     output: [demand_m3_h, path_a_flow_m3_h, head_loss_m, pump_discharge_pressure_kpa]
     expected: [240.0, 155.0131674331376, 0.13209946367054376, 852.1050832855399]
     source: "hand: demand = 400 m2 x 10 L/min/m2 = 240 m3/h; split and loss pinned from the module, with equal head loss on both paths checked through line_pressure_drop in tests/process_piping/test_floater_fire_water_7720.py; p = 700 + rho g (h + 15) / 1000; inputs assumed, not a published case"
+  - path: digitalmodel.process_piping.floater_screen.ballast_list_trim
+    issue: 7720
+    tool: ballast_list_trim
+    standard: no design code; small-weight method (sinkage w / TPM, trim w (x - LCF) / MCT 1 m, tan(list) = TCG / GM with free-surface correction rho i / displacement), as naval_architecture.stability (EN400 3.4, 4.8.5)
+    parameters: [hydrostatics, tanks, fill_fractions]
+    units:
+      hydrostatics: "{displacement_t t, kg_m m, tcg_m m (+ starboard), km_t_m m, lcf_m m from the aft perpendicular, mct_t_m_per_m t m/m, tonnes_per_m_immersion t/m, lbp_m m}, tank set empty"
+      tanks: list of {name, capacity_m3 m3, density_t_m3 t/m3, x_m m, y_m m, z_m m, free_surface_inertia_m4 m4 (optional)}
+      fill_fractions: list of fractions in [0, 1]
+      output: list_deg deg (+ starboard); trim_change_m m (+ by the stern); draft_change_fwd_m m; gm_t_m m
+    limits:
+      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); a missing hydrostatic key or tank field; an empty tank list; a fill fraction outside [0, 1]; lcf_m outside [0, lbp_m]
+      server_only: none proposed
+    known_limits: estimate; KM_T, LCF, MCT and TPM held at the reference draft; tank centroids fixed; no longitudinal free-surface effect; list not established when GM <= 0
+    inputs:
+      hydrostatics: {displacement_t: 10250.0, kg_m: 6.0, tcg_m: 0.0, km_t_m: 9.166666666666668, lcf_m: 50.0, mct_t_m_per_m: 16724.583333333332, tonnes_per_m_immersion: 2050.0, lbp_m: 100.0}
+      tanks: [{name: fwd stbd, capacity_m3: 200.0, density_t_m3: 1.025, x_m: 80.0, y_m: 5.0, z_m: 2.0}]
+      fill_fractions: [1.0]
+    output: [list_deg, trim_change_m, draft_change_fwd_m, gm_t_m]
+    expected: [1.730463961529385, -0.36772216547497444, 0.2838610827374872, 3.245098039215687]
+    source: "hand, box barge 100 x 20 x 5 m at rho 1.025 t/m3 (KM = T/2 + B^2/(12T), MCT = D (T/2 + L^2/(12T) - KG) / L); w = 205 t at 30 m forward of LCF and 5 m to starboard; trim = -w 30 / MCT; tan(list) = (w 5 / D1) / (KM - KG1); a wall-sided box with KM at the new draft gives 1.773 deg (-2.4 % spread) in tests/process_piping/test_floater_list_trim_7720.py; inputs assumed, not a published case"
