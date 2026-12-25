@@ -294,7 +294,7 @@ def test_recorded_revision_holds_the_recorded_digest():
     path = form["implementation"]
     original = form["original_review"]
     assert original["revision"] != form["reviewed_revision"]
-    assert form["bindings"][-1] == {"review_revision": 9, "revision": form["reviewed_revision"],
+    assert form["bindings"][-1] == {"review_revision": 10, "revision": form["reviewed_revision"],
                                     "sha256": form["sha256"]}
     assert form["bindings"][0]["revision"] == original["revision"]
     document = DOCUMENT.read_text(encoding="utf-8")

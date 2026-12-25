@@ -25,6 +25,7 @@ with the code strategy. No strategy calculation changes accompany this record.
 | 7 | 2026-12-23 | Bind the record to the strategy after #6356 added D/t2 range and collapse-pressure flags to `_check_propagation_buckling`. The source of `_check_combined_loading` is byte-identical; the interaction form and the finding do not change. |
 | 8 | 2026-12-23 | Bind the record to the strategy after #6112: the moment and tension terms use the safety class factor for the other limit states. Revision `3a5ea5e7` is now labelled a historical baseline, and the digest identifies the calculation source after #6112 and #6356. The interaction form and the finding do not change. |
 | 9 | 2026-12-23 | Bind the record to the strategy after #5984, merged with #6112 and #6356: the pressure term is the larger of the unfactored internal overpressure and the factored external pressure with no internal pressure credited. The root-sum-square form and the finding do not change. Revisions 4 to 6 updated the digest but kept the original revision `3a5ea5e7`, which does not hold those bytes; the record now names the commit that holds the current digest and lists every earlier binding. |
+| 10 | 2026-12-24 | Bind the record to the strategy after `_check_combined_loading` began to refuse a NaN or infinite pressure with ValueError and its comment was corrected to cite Sec. 5 D607. The computed values, the root-sum-square form and the finding do not change. |
 
 Table 1. Review issues.
 
@@ -37,9 +38,9 @@ implementation is `DnvStF101Strategy._check_combined_loading` in
 The original review on 2026-10-26 inspected revision
 `3a5ea5e79f1197335d032c6d6b17cb8751d9911f` (file digest `1ecb39c1…`). That revision is a
 historical baseline: #6112 later changed the safety class factor on the moment and
-tension terms, and #5984 the pressure term. The current record (revision 9) binds
-revision `70257fe065e6d5f195aa1cd539c4cb7b059badd0`, whose file digest `bf61782a…` holds the #5984 combined
-term after #6112 and #6356. The JSON lists every binding as a commit and the digest
+tension terms, and #5984 the pressure term. The current record (revision 10) binds
+revision `33f93a20d763aeefb164a5060439bfbd4355a815`, whose file digest `935f0881…` holds the #5984 combined
+term after #6112 and #6356, with non-finite pressures refused. The JSON lists every binding as a commit and the digest
 of the file at that commit, so a changed strategy needs a new review.
 
 The secondary source is *Yield and Plastic Flow*, **2001**,
