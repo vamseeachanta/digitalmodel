@@ -506,6 +506,14 @@ docs/reports/*
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
 
+# hull_wastage_screen module report (#7120)
+!/docs/reports/modules/hull_wastage_screen/
+/docs/reports/modules/hull_wastage_screen/*
+!/docs/reports/modules/hull_wastage_screen/README.md
+!/docs/reports/modules/hull_wastage_screen/index.html
+!/docs/reports/modules/hull_wastage_screen/changes.json
+!/docs/reports/modules/hull_wastage_screen/results.json
+!/docs/reports/modules/hull_wastage_screen/manifest.json
 # reservoir module report (#7118)
 !/docs/reports/modules/reservoir/
 /docs/reports/modules/reservoir/*
@@ -963,6 +971,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_thermal_module_report.py
 !/scripts/reports/build_code_checks_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
