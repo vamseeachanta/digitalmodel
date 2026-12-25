@@ -122,7 +122,8 @@ def test_drained_total_hand_calculation_with_cohesion():
 
 @pytest.mark.parametrize("phi_deg", [0.01, 1.0, 5.0, 10.0, 20.0, 30.0, 35.0])
 def test_cohesion_depth_factor_is_hansen_not_handbook_form(phi_deg):
-    """The module uses Brinch Hansen's dc = 1 + 0.4 k for every phi (#6300).
+    """The module uses Brinch Hansen's dc = 1 + 0.4 k for every phi (#6300)
+    (source assumed: not checked against the bulletin).
 
     Handbook Equation 4-22 writes 1 + 2*(1 - sin phi)**2 * k * Nq/Nc, the form the
     module used before; it tends to 1 + 0.389 k as phi -> 0, not to the phi = 0

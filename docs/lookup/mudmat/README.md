@@ -125,7 +125,8 @@ phi' from 1 deg, so it cannot reach phi' = 0.
 ![capacity against phi near 0, and utilisation against eccentricity](mudmat_breaks_and_loads.png)
 
 Figure 1: Left, drained capacity for c' 5 kPa near phi' = 0: the diamonds (phi' = 0) lie above the
-curves for phi' > 0, by much when H > 0 and slightly at H = 0 (sc 1.1 against 1.0972; dc is
+curves just above phi' = 0, by much when H > 0 and slightly at H = 0 (at H = 0 only up to
+about phi' = 0.04 deg; the curve is above the diamond from there) (sc 1.1 against 1.0972; dc is
 1.04 on both sides). Right, undrained utilisation against eccentricity: it rises with e and with H. The
 H/V = 0.25 line ends where the base slides (e above 1.875 m); the other two leave the plot at
 utilisation 2. The H/V = 0 line steps up at e = 2.25 m, where B' = 5 - 2e = 0.5 m = D, so
@@ -250,7 +251,7 @@ and 20,917.069 kN from the table (0.21 %), and phi' 1, c' 5, B 1 gives 64.493 kN
 | sq = 1 + (B/L) tan phi | module | Lyamin et al., Table 1 and Qureshi et al., Eq. 22, both give this as **Vesic's** (1973) form; both give Brinch Hansen's (1970) as 1 + (B/L) sin phi (Eq. 36) | confirmed as Vesic's form; the module labels its factors Brinch Hansen |
 | dq = 1 + 2 tan phi (1 - sin phi)^2 k, k = D/B (D/B <= 1), arctan(D/B) above; dgamma = 1 | module (arctan(D/B) above D/B = 1 since #6073; before, k was held at 1) | Lyamin et al., Table 2; Qureshi et al., Eqs. 26-31 | confirmed |
 | sc = 1 + (B/L) Nq/Nc | module | Qureshi et al., Eqs. 19 and 37 | **assumed** (one source) |
-| Drained dc = 1 + 0.4 k for phi' > 0 (#6300) | module | Brinch Hansen (1970), DGI Bulletin 28, not read here; Lyamin et al., Table 2 attributes 1 + 0.4 D/B to Brinch Hansen (reported by the second reader; not opened in this round) | **assumed** |
+| Drained dc = 1 + 0.4 k for phi' > 0 (#6300) | module | Brinch Hansen (1970), DGI Bulletin 28, not read here. Lyamin et al., Table 2 gives only dq and dgamma, no dc | **assumed** |
 | Undrained sc = 1 + 0.2 B/L, dc = 1 + 0.4 k | module (as a product; the Brinch Hansen form is additive, #5989) | Qureshi et al., Eqs. 18, 27 (additive s'c, d'c); Molina and Kellezi, Eq. 2 (additive form, no values) | **assumed** (values from one source) |
 | iq = (1 - 0.5 H/(V + A c cot phi))^5, igamma = (1 - 0.7 H/(...))^5, ic = iq - (1 - iq)/(Nq - 1) | module | Qureshi et al., Eqs. 39-41. Van Baars, "100 year Prandtl's wedge" (University of Luxembourg report), Eq. 12.3, attributes a different inclination form to Brinch Hansen (1970) | **assumed** (one source; another differs) |
 | Undrained ic = 0.5 + 0.5 sqrt(1 - H/(A' su)) | module (as a product) | not found in a public source fetched here | **assumed** |
