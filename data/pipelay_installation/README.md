@@ -36,6 +36,13 @@ it states no contents density; the other rows hold uniform contents of
 0 kg/m^3. The E02 piggyback cable,
 the stinger buoys, hinges and frame members stay in the source models.
 
+The E01 simple-geometry row also holds the vessel support path of the source
+(`support_path`: origin, orientation and 11 supports with arclength and z offset).
+`pipelay_cases.slay_stinger` writes it as the modular generator's `Stinger`
+block; `pipelay_cases.slay_tensioner` writes a row's set tension as its
+`Tensioner` block without a capacity. The other rows have no simple vessel
+support path, so their stinger blocks are not established.
+
 Not established: tensioner capacity, ramp angle, stinger radius of the
 explicit-geometry E01, frame-built E03 and articulated E04 stingers, pipe steel grade and SMYS, J-lay and reel-lay rows,
 and published field lay-vessel data. Study axes passed to the generator are the
