@@ -97,7 +97,8 @@ def punch_through_risk_zone(*, q_max_kn: float, q_min_kn: float,
 
 _TABLE_2_KEYS = ("diameter_m", "q_max_mn", "q_min_mn", "preload_mn", "fs_published",
                  "rp_published")
-#: Table 2 of the paper: D (m), Qmax, Qmin, VLo (MN), published Fs, Rp.
+#: Table 2 of the paper: D (m), Qmax, Qmin, VLo (MN), published Fs, Rp. Whether
+#: punch-through occurred is shown only by Figure 7 markers, so it is not transcribed.
 HOSSAIN_2025_TABLE_2: dict[str, dict[str, Any]] = {
     f"case_history_{i}": {"citation_id": "hossain-2025-punch-through-fs-rp",
                           "locator": f"Table 2, case history {i}",
