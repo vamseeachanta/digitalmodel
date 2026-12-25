@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion forecast module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Motion forecast module report</h1>
+<p>Core of the short-horizon motion forecast: a phased wave forecast propagated to the asset, transferred through an RAO, turned into a governing quantity at a point on the vessel and screened by a rolling go/no-go; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For one synthetic 0.5 m, 10 s wave component phased 50 m up-wave of the vessel, the hand calculation gives a crane-tip vertical velocity amplitude of 0.3926 m/s at the 55 m outreach of the bundled <code>crane_lift</code> criterion, and the public API a sampled peak of 0.3912 m/s. The decision now is GO at 0.0812 m/s (hand 0.0570 m/s; the difference is the one-sided derivative at the first sample, F8); the caution level of 0.35 m/s is reached 1.6 s ahead (hand 1.52 s on a continuous record), and the 0.50 m/s limit is not reached within the 60 s horizon [H, S]. By hand the limit is first reached at a wave amplitude of 0.637 m; the sweep in section 7 crosses it between 0.60 and 0.65 m. The two thresholds are indicative values in package data, not sourced limits (F2), so the verdicts show the mechanics only.</p>
+<p>The code review found one defect, now fixed: <code>GridRAO.H</code> held the edge value outside the RAO grid. A component at 180 deg on a 0-90 deg grid took the 90 deg beam-sea transfer, and a 20 s component on a 5-10 s grid took the 10 s transfer, with no warning. It now raises ValueError; a heading one turn away (360 deg) wraps onto the grid. Seven further findings are recorded in section 8. The module screens a forecast; it sets no operational limit and approves no lift.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the core of motion_forecast: code review, hand-calculated worked example (one wave component through a two-period, two-heading RAO file to the crane-tip vertical velocity and the rolling go/no-go) and a wave-amplitude sweep. GridRAO.H held the edge value outside the RAO grid, so a 180 deg component on a 0-90 deg grid took the 90 deg transfer and a 20 s component took the 10 s one; it now raises ValueError, and a heading one turn away (360 deg) wraps onto the grid.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/motion_forecast</code> has 20 modules. This report covers the core seven, from forecast to decision: <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The wave-forecast synthesis (<code>wave_source</code>, <code>wave_forecast</code>), the measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>, <code>skill</code>, <code>feedback</code>), <code>irf</code>, <code>top_tension</code>, <code>reference_compare</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>tests/motion_forecast/fixtures/orcaflex_rao_min.yml</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Wave amplitude; period; phase at reference; heading (going-to, from +x)</td><td>0.50; 10.0; 0.0; 0.0</td><td>m; s; rad; deg</td><td>[H]</td></tr>
+<tr><td>Phase reference point; asset location</td><td>(0, 0); (50, 0)</td><td>m</td><td>[H]</td></tr>
+<tr><td>Water depth</td><td>deep (None); 20 for the dispersion check</td><td>m</td><td>[H]</td></tr>
+<tr><td>Horizon; time step</td><td>60; 0.2</td><td>s</td><td>[H]</td></tr>
+<tr><td>RAO heave at 10 s, 0 deg</td><td>0.80 at 30 deg</td><td>m/m</td><td>[F] fixture</td></tr>
+<tr><td>RAO pitch at 10 s, 0 deg</td><td>1.50 at 90 deg</td><td>deg/m</td><td>[F] fixture</td></tr>
+<tr><td>Crane-tip point (rx, ry, rz)</td><td>(55, 0, 0)</td><td>m</td><td>[S] package data</td></tr>
+<tr><td>Caution; limit (vertical velocity magnitude)</td><td>0.35; 0.50</td><td>m/s</td><td>[S] package data, indicative; basis text "DNV-ST-N001 / DNV-RP-N103 - snatch / slack-sling avoidance at the crane tip" names no clause or edition</td></tr>
+<tr><td>g</td><td>9.80665</td><td>m/s2</td><td>[S] standard gravity</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Each component is propagated from the reference point to the asset with the linear dispersion relation omega2 = g k tanh(k h) (deep water k = omega2 / g) and transferred through the RAO: x(t) = sum a |H| cos(omega t + phi - k (d . dx) + arg H), with d the unit propagation vector [S]. Rotations are in degrees. A point on the vessel moves vertically by z = heave - rx pitch + ry roll (small angles, radians); rz is not used [S]. The governing velocity is |dz/dt| from <code>numpy.gradient</code>. The rolling decision classifies the first sample (GO at or below caution, CAUTION up to the limit, NO-GO above it, equality to 1e-9 relative) and gives the time to the first sample beyond each level; a non-finite value anywhere gives NO-GO now [S]. Times outside the predictable zone raise; RAO queries outside the grid now raise too.</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>conventions.RAOSource</code></td><td>-</td><td>Solver of an RAO file: orcaflex, aqwa or canonical. [S]</td></tr><tr><td><code>conventions.normalize_phase_deg</code></td><td>RAO phase [deg]; RAOSource.</td><td>Phase [deg] in the canonical lead convention (AQWA negated). [S]</td></tr><tr><td><code>conventions.heading_going_to_deg</code></td><td>Heading [deg]; coming_from flag.</td><td>Going-to heading [deg] in [0, 360). [S]</td></tr><tr><td><code>models.GRAVITY</code></td><td>-</td><td>9.80665 m/s2. [S]</td></tr><tr><td><code>models.DOF_NAMES</code></td><td>-</td><td>surge, sway, heave, roll, pitch, yaw. [S]</td></tr><tr><td><code>models.ROTATION_DOFS</code></td><td>-</td><td>roll, pitch, yaw (degrees). [S]</td></tr><tr><td><code>models.WaveComponent</code></td><td>omega [rad/s]; amplitude [m]; phase [rad]; heading [deg, going-to].</td><td>One phased cosine component. [S]</td></tr><tr><td><code>models.WaveForecast</code></td><td>Components; horizon [s]; origin time [s]; phase reference (x, y) [m]; depth [m] or None.</td><td>Phase-resolved forecast at a reference point. [S]</td></tr><tr><td><code>models.MotionForecast</code></td><td>Time grid [s]; DOF series (m, deg); horizon bounds.</td><td>Reconstructed motion; significant (2 x std) and max_abs helpers. [S]</td></tr><tr><td><code>rao_adapter.GridRAO</code></td><td>DisplacementRAO or RAO file; RAOSource.</td><td>Complex H(dof, omega, heading) by bilinear complex interpolation; outside the grid raises. [S]</td></tr><tr><td><code>rao_adapter.AnalyticRAO</code></td><td>Callable per DOF.</td><td>Complex H(dof, omega, heading); a missing DOF gives 0. [S]</td></tr><tr><td><code>reconstruct.wavenumber</code></td><td>omega [rad/s]; depth [m] or None.</td><td>k [1/m] from omega2 = g k tanh(k h), deep water omega2 / g. [S]</td></tr><tr><td><code>reconstruct.reconstruct_motion</code></td><td>WaveForecast; RAO; asset (x, y) [m]; dt [s] or time grid.</td><td>MotionForecast inside the predictable zone; outside it raises. [S]</td></tr><tr><td><code>reconstruct.vertical_motion_at</code></td><td>MotionForecast; point (rx, ry, rz) [m].</td><td>Vertical displacement [m] = heave - rx pitch + ry roll (rad). [S]</td></tr><tr><td><code>reconstruct.time_derivative</code></td><td>Time [s]; series.</td><td>numpy.gradient derivative. [S]</td></tr><tr><td><code>derived.GoverningSeries</code></td><td>-</td><td>Name, time, magnitude series and unit. [S]</td></tr><tr><td><code>derived.vertical_velocity_magnitude</code></td><td>MotionForecast; point [m].</td><td>|dz/dt| [m/s] at the point. [S]</td></tr><tr><td><code>derived.vertical_excursion_magnitude</code></td><td>MotionForecast; point [m].</td><td>|z| [m] at the point. [S]</td></tr><tr><td><code>derived.heave_velocity_magnitude</code></td><td>MotionForecast.</td><td>|d heave/dt| [m/s] at the motion origin. [S]</td></tr><tr><td><code>derived.inclination_deg</code></td><td>MotionForecast.</td><td>hypot(roll, pitch) [deg]. [S]</td></tr><tr><td><code>derived.available_governing</code></td><td>-</td><td>Names of the six governing quantities. [S]</td></tr><tr><td><code>derived.compute_governing</code></td><td>MotionForecast; governing name; point [m].</td><td>GoverningSeries; an unknown name raises. [S]</td></tr><tr><td><code>criteria.Criterion</code></td><td>Key, label, governing, caution, limit, unit, alpha, basis, point.</td><td>One go/no-go criterion; warning_factor = caution / limit. [S]</td></tr><tr><td><code>criteria.load_criteria</code></td><td>YAML path or None (bundled defaults).</td><td>Criteria by key; 0 &lt; caution &lt;= limit enforced. [S]</td></tr><tr><td><code>decision.RollingDecision</code></td><td>-</td><td>State now, current value, lead times to caution and limit [s], per-sample states. [S]</td></tr><tr><td><code>decision.rolling_decision</code></td><td>MotionForecast; Criterion; optional point [m].</td><td>RollingDecision; a non-finite value anywhere gives NO-GO now. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public top-level names of the seven core modules.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Dispersion: omega = 2 pi / 10 = 0.628319 rad/s; deep water k = 0.394784 / 9.80665 = 0.0402568 1/m (API 0.0402568). At 20 m depth the API gives k = 0.0518373 1/m; kh = 1.03675, tanh(kh) = 0.77659 and g k tanh(kh) = 0.394779, which returns omega2 to 5 digits [H].</p>
+<p>Propagation: the asset is 50 m down-wave, so the spatial phase is -k x 50 = -2.012839 rad. Heave = 0.5 x 0.80 cos(omega t - 2.012839 + 0.523599) = 0.4 cos(omega t - 1.489240) m, so heave at t = 0 is 0.4 x cos(-1.489240) = 0.03258 m (API 0.03259). Pitch = 0.5 x 1.5 cos(omega t - 2.012839 + 1.570796) = 0.75 cos(omega t - 0.442043) deg, 0.6779 deg at t = 0 (API 0.6779) [H].</p>
+<p>Crane tip at rx = 55 m: the complex amplitude is 0.5 x (0.80 e^(i 30 deg) - 55 x 1.5 x pi / 180 x e^(i 90 deg)) = 0.5 x (0.692820 - 1.039897 i), modulus 0.624777 m. The vertical velocity amplitude is omega x 0.624777 = 0.392559 m/s, above the 0.35 m/s caution and below the 0.50 m/s limit. With phase psi = atan2(-1.039897, 0.692820) - 2.012839 = -2.995929 rad, v(t) = -0.392559 sin(omega t + psi); at t = 0 |v| = 0.05698 m/s, GO. |v| first exceeds 0.35 m/s when |sin| exceeds 0.891586, at omega t + psi = -pi + 1.100835 rad, t = 1.520 s. The API samples every 0.2 s and differentiates by central differences, which scale a sinusoid by sin(omega dt) / (omega dt) = 0.997370; its first sample beyond caution is at 1.6 s and its peak is 0.3912 m/s. At t = 0 <code>numpy.gradient</code> takes a one-sided difference, and the API gives 0.0812 m/s against the hand 0.05698 m/s (F8) [H, S]. The limit is reached when a x 0.785118 exceeds 0.50 m/s, at a = 0.637 m [H].</p>
+<p>Refusal: <code>GridRAO.H</code> at 180 deg on the 0-90 deg grid now raises "wave heading 180.0 deg is outside the RAO grid [0, 90] deg, also after a shift of 360 deg (no extrapolation)"; at a 20 s period it raises "wave frequency 0.3141592653589793 rad/s is outside the RAO grid [0.628319, 1.25664] rad/s (no extrapolation)" [S].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Wave amplitude [m]</th><th>Sampled peak velocity [m/s]</th><th>State now</th><th>Lead time to caution [s]</th><th>Lead time to NO-GO [s]</th></tr></thead><tbody><tr><td>0.25</td><td>0.1956</td><td>GO</td><td>never</td><td>never</td></tr><tr><td>0.40</td><td>0.3129</td><td>GO</td><td>never</td><td>never</td></tr><tr><td>0.50</td><td>0.3912</td><td>GO</td><td>1.6</td><td>never</td></tr><tr><td>0.60</td><td>0.4694</td><td>GO</td><td>1.2</td><td>never</td></tr><tr><td>0.65</td><td>0.5085</td><td>GO</td><td>1.0</td><td>2.0</td></tr><tr><td>0.80</td><td>0.6259</td><td>GO</td><td>0.8</td><td>1.4</td></tr></tbody></table>
+<p class="caption">Table 4. Wave-amplitude sweep at the 55 m crane tip, caution 0.35 m/s, limit 0.50 m/s, 60 s horizon. The hand amplitude of the velocity is 0.785118 x a m/s.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>GridRAO.H</code> held the edge value outside the RAO grid (agent pack item S17): frequency by <code>np.interp</code> end values, heading by clipping. A 180 deg component on a 0-90 deg grid read the 90 deg transfer. It now raises ValueError and tries a shift of one turn first [S, T].</li>
+<li><b>F2, open.</b> The <code>criteria_defaults.yml</code> thresholds are called indicative in the file itself; the basis strings name DNV-ST-N001, DNV-RP-N103, DNV-ST-0358 and CAP 437 with no edition or clause. The thresholds are not established as code values; the source tables are not held in this repository [S].</li>
+<li><b>F3, open.</b> <code>Criterion.alpha</code> is loaded (0.85 for the crane lift) but <code>rolling_decision</code> never applies it, so the forecast is compared with the full limit. Whether alpha should reduce the limit, as <code>subsea.rov.seastate_limits</code> does with alpha x limit, is a method decision [S].</li>
+<li><b>F4, open.</b> <code>load_criteria</code> converts with <code>float()</code>, so a YAML <code>true</code> reads as 1.0, and a non-finite <code>poi_offset</code> or <code>alpha</code> is accepted [S].</li>
+<li><b>F5, open.</b> <code>time_derivative</code> on a one-sample grid raises a numpy error, although <code>reconstruct_motion</code> accepts a single time; the velocity quantities then fail with an unhelpful message [S].</li>
+<li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; a wrong sign moves every AQWA-based forecast phase [S].</li>
+<li><b>F7, open.</b> A half-symmetric RAO (0-180 deg) is not mirrored for 180-360 deg headings; those queries now raise instead of reading a wrong value [S].</li>
+<li><b>F8, open.</b> The decision now uses the first sample of <code>numpy.gradient</code>, which is a one-sided first-order difference. In the worked example it gives 0.0812 m/s against the hand 0.05698 m/s at t = 0; interior samples agree to the central-difference factor 0.997370. A second-order end formula or the analytic derivative of each component would remove the error [H, S].</li>
+<li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. F8 is recommended as a second-order end difference, since the state now depends on it. F7 is recommended as a mirror option on <code>GridRAO</code> for symmetric hulls, tested on a port-starboard pair. Follow-up reports are recommended for the wave-forecast synthesis, the measured-motion loop and the top-tension transfer.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the core of motion_forecast: code review, hand-calculated worked example (one wave component through a two-period, two-heading RAO file to the crane-tip vertical velocity and the rolling go/no-go) and a wave-amplitude sweep. GridRAO.H held the edge value outside the RAO grid, so a 180 deg component on a 0-90 deg grid took the 90 deg transfer and a 20 s component took the 10 s one; it now raises ValueError, and a heading one turn away (360 deg) wraps onto the grid.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[F] RAO test file <code>tests/motion_forecast/fixtures/orcaflex_rao_min.yml</code>.</li>
+<li>[S] Module source; digests below.</li>
+<li>[W] <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">Motion forecast knowledge pack</a>.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/motion_forecast/__init__.py</code>; SHA-256: <code>77776bb75f63f32514237c335635e99b0eaf3d9af1affc2e0e753ff8387918e6</code></li><li><code>src/digitalmodel/motion_forecast/conventions.py</code>; SHA-256: <code>d9244089bbc175d12cfe416b26bf5239044eb27e63949c2880a0f85c3d9a3bba</code></li><li><code>src/digitalmodel/motion_forecast/models.py</code>; SHA-256: <code>b78cd45b2944b0eef2528afb559a73fb6227af6a4f58e6209be3224f20b3d8e6</code></li><li><code>src/digitalmodel/motion_forecast/rao_adapter.py</code>; SHA-256: <code>de33b0bbd25340f4d880f5f2a2361f3edc4ea99661fe0b65ee07fe671b33995e</code></li><li><code>src/digitalmodel/motion_forecast/reconstruct.py</code>; SHA-256: <code>d7bb8cd12285812875b84c5b3a4051f3643f36e7e536293d56deb1b3bcfa0cde</code></li><li><code>src/digitalmodel/motion_forecast/derived.py</code>; SHA-256: <code>13782153b56623a2f0b022b3902fce4d2ffdc4cf76dffd501fecf31d81250be8</code></li><li><code>src/digitalmodel/motion_forecast/criteria.py</code>; SHA-256: <code>3b3ccd2e25035d1c8573d48293c9030c50c5af2fd0027ec84f7b7d9d6b717f7a</code></li><li><code>src/digitalmodel/motion_forecast/decision.py</code>; SHA-256: <code>2dedca1cddbe6998d9967ae26b65a424b22fa2529f73a0c4e45956ff6df9d440</code></li><li><code>src/digitalmodel/motion_forecast/criteria_defaults.yml</code>; SHA-256: <code>0a38ddc3b4822c2b7a198761e414e3740dbdb7f49d70dd490e4ad50b9174f564</code></li><li><code>src/digitalmodel/motion_forecast/docs/agent-pack.md</code>; SHA-256: <code>2eed3e5f4b2bfe0f0bda0532cd15ff5596ee54cbebaac6d1d527355f81cc5df0</code></li><li><code>src/digitalmodel/decision_spine.py</code>; SHA-256: <code>956e9e38d9cf72c5cb718fc71f85ef47be28c3b4c2aaf181e17bc8b6236709b2</code></li><li><code>src/digitalmodel/common/limits.py</code>; SHA-256: <code>e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db</code></li><li><code>tests/motion_forecast/fixtures/orcaflex_rao_min.yml</code>; SHA-256: <code>391d293f57984b4435d897a771a64fa19ba5377367a411a6a3f069350dd81c59</code></li><li><code>scripts/reports/build_motion_forecast_module_report.py</code>; SHA-256: <code>baf16c72a5b1ddcc045341f063446b6d3414aa847cd4adece6582ec544499ca2</code></li><li><code>tests/reporting/test_motion_forecast_module_report.py</code>; SHA-256: <code>6c3f6f5cb0eb388edd286db8531245830068b2b8b174920113db4b53f83bf3d7</code></li><li><code>tests/motion_forecast/test_rao_file.py</code>; SHA-256: <code>72be0b4606c809335032b1218dff77fa100f03fe4210c3d9ee10539f93a135d3</code></li><li><code>tests/motion_forecast/test_reconstruct.py</code>; SHA-256: <code>79674a03cec303a51c80d50d1986521d6b9fe149efeb1589c404cfe085d85aee</code></li><li><code>tests/motion_forecast/test_decision.py</code>; SHA-256: <code>30fe069a1a115b022ab698430c95118a1706414a6a9d43b6219f51859e176f27</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"amplitude_sweep": [{"amplitude_m": 0.25, "lead_time_to_caution_s": null, "lead_time_to_no_go_s": null, "peak_velocity_ms": 0.1955837523109274, "state_now": "GO"}, {"amplitude_m": 0.4, "lead_time_to_caution_s": null, "lead_time_to_no_go_s": null, "peak_velocity_ms": 0.31293400369748386, "state_now": "GO"}, {"amplitude_m": 0.5, "lead_time_to_caution_s": 1.6, "lead_time_to_no_go_s": null, "peak_velocity_ms": 0.3911675046218548, "state_now": "GO"}, {"amplitude_m": 0.6, "lead_time_to_caution_s": 1.2000000000000002, "lead_time_to_no_go_s": null, "peak_velocity_ms": 0.4694010055462258, "state_now": "GO"}, {"amplitude_m": 0.65, "lead_time_to_caution_s": 1.0, "lead_time_to_no_go_s": 2.0, "peak_velocity_ms": 0.5085177560084111, "state_now": "GO"}, {"amplitude_m": 0.8, "lead_time_to_caution_s": 0.8, "lead_time_to_no_go_s": 1.4000000000000001, "peak_velocity_ms": 0.6258680073949677, "state_now": "GO"}], "crane_tip_velocity_at_t0_ms": 0.08120179248742088, "crane_tip_velocity_peak_ms": 0.3911675046218548, "criterion": {"alpha": 0.85, "basis": "DNV-ST-N001 / DNV-RP-N103 - snatch / slack-sling avoidance at the crane tip", "caution": 0.35, "governing": "crane_tip_vertical_velocity", "key": "crane_lift", "limit": 0.5, "poi_offset_m": [55.0, 0.0, 0.0], "unit": "m/s"}, "decision": {"current_value_ms": 0.08120179248742088, "lead_time_to_caution_s": 1.6, "lead_time_to_no_go_s": null, "n_samples": 301, "state_now": "GO"}, "heave_at_t0_m": 0.03258623913185885, "heave_significant_m": 0.5647574181288091, "inputs": {"amplitude_m": 0.5, "asset_location_m": [50.0, 0.0], "criterion": "crane_lift", "dt_s": 0.2, "finite_depth_m": 20.0, "heading_deg": 0.0, "horizon_s": 60.0, "period_s": 10.0, "phase_rad": 0.0, "phase_reference_m": [0.0, 0.0], "refused_heading_deg": 180.0, "refused_period_s": 20.0, "sweep_amplitude_m": [0.25, 0.4, 0.5, 0.6, 0.65, 0.8]}, "omega_rad_s": 0.6283185307179586, "pitch_at_t0_deg": 0.6779097508549571, "rao_heave": {"amplitude": 0.8, "phase_deg": 29.999999999999996}, "rao_pitch": {"amplitude_deg_per_m": 1.5, "phase_deg": 90.0}, "rao_refusals": {"heading": "wave heading 180.0 deg is outside the RAO grid [0, 90] deg, also after a shift of 360 deg (no extrapolation)", "period": "wave frequency 0.3141592653589793 rad/s is outside the RAO grid [0.628319, 1.25664] rad/s (no extrapolation)"}, "wavenumber_deep_per_m": 0.040256782493876535, "wavenumber_finite_depth_per_m": 0.0518372526334133}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the core of motion_forecast: code review, hand-calculated worked example (one wave component through a two-period, two-heading RAO file to the crane-tip vertical velocity and the rolling go/no-go) and a wave-amplitude sweep. GridRAO.H held the edge value outside the RAO grid, so a 180 deg component on a 0-90 deg grid took the 90 deg transfer and a 20 s component took the 10 s one; it now raises ValueError, and a heading one turn away (360 deg) wraps onto the grid.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

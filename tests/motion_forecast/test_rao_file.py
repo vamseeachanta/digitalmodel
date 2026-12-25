@@ -54,3 +54,42 @@ def test_file_rao_flows_through_reconstruct():
     # single component through a 0.80 m/m heave RAO -> heave amplitude ~ 0.80
     # (sampled peak of a cosine slightly underestimates the true amplitude)
     assert mf.max_abs("heave") == pytest.approx(0.80, rel=5e-3)
+
+
+# #7107: GridRAO.H held the edge value outside the grid. A forecast component
+# at a period or heading the RAO does not cover took the nearest node's transfer
+# silently; a heading of 180 deg on a 0-90 deg grid read the 90 deg beam-sea RAO.
+W20 = 2.0 * np.pi / 20.0  # rad/s, below the lowest grid frequency (10 s period)
+W3 = 2.0 * np.pi / 3.0    # rad/s, above the highest grid frequency (5 s period)
+
+
+@pytest.mark.parametrize("omega", [W20, W3, float("nan")])
+def test_frequency_outside_grid_is_refused(omega):
+    g = GridRAO.from_file(FIXTURE, RAOSource.ORCAFLEX)
+    with pytest.raises(ValueError, match="frequency"):
+        g.H("heave", omega, 0.0)
+
+
+@pytest.mark.parametrize("heading", [180.0, -45.0, 135.0, float("nan")])
+def test_heading_outside_grid_is_refused(heading):
+    g = GridRAO.from_file(FIXTURE, RAOSource.ORCAFLEX)
+    with pytest.raises(ValueError, match="heading"):
+        g.H("heave", W10, heading)
+
+
+def test_heading_one_turn_away_wraps_onto_the_grid():
+    g = GridRAO.from_file(FIXTURE, RAOSource.ORCAFLEX)
+    assert g.H("heave", W10, 360.0) == g.H("heave", W10, 0.0)
+    assert g.H("heave", W10, 450.0) == g.H("heave", W10, 90.0)
+    assert g.H("heave", W10, -270.0) == g.H("heave", W10, 90.0)
+
+
+def test_grid_nodes_and_interior_still_resolve():
+    g = GridRAO.from_file(FIXTURE, RAOSource.ORCAFLEX)
+    W5 = 2.0 * np.pi / 5.0
+    assert abs(g.H("heave", W5, 90.0)) == pytest.approx(0.45, abs=1e-9)
+    assert abs(g.H("heave", W10, 90.0)) == pytest.approx(0.85, abs=1e-9)
+    mid = 0.5 * (W10 + W5)
+    assert abs(g.H("heave", mid, 0.0)) == pytest.approx(
+        abs(0.5 * (0.80 * np.exp(1j * np.radians(30.0)) + 0.40 * np.exp(1j * np.radians(60.0)))),
+        abs=1e-12)

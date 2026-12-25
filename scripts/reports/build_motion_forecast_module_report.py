@@ -1,0 +1,321 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Build the motion_forecast module report, core sub-package (#7107)."""
+
+import argparse
+import ast
+import hashlib
+import html
+import json
+import math
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGE = "src/digitalmodel/motion_forecast"
+OUT = "docs/reports/modules/motion_forecast"
+FIXTURE = "tests/motion_forecast/fixtures/orcaflex_rao_min.yml"
+MODULES = ("conventions.py", "models.py", "rao_adapter.py", "reconstruct.py",
+           "derived.py", "criteria.py", "decision.py")
+CHANGES = [{
+    "revision": "A", "date": "2026-12-25",
+    "change": (
+        "Initial module report for the core of motion_forecast: code review, "
+        "hand-calculated worked example (one wave component through a two-period, "
+        "two-heading RAO file to the crane-tip vertical velocity and the rolling "
+        "go/no-go) and a wave-amplitude sweep. GridRAO.H held the edge value "
+        "outside the RAO grid, so a 180 deg component on a 0-90 deg grid took the "
+        "90 deg transfer and a 20 s component took the 10 s one; it now raises "
+        "ValueError, and a heading one turn away (360 deg) wraps onto the grid."
+    ),
+}]
+SOURCES = [f"{PACKAGE}/{name}" for name in (
+    "__init__.py", *MODULES, "criteria_defaults.yml", "docs/agent-pack.md")] + [
+    "src/digitalmodel/decision_spine.py",
+    "src/digitalmodel/common/limits.py",
+    FIXTURE,
+    "scripts/reports/build_motion_forecast_module_report.py",
+    "tests/reporting/test_motion_forecast_module_report.py",
+    "tests/motion_forecast/test_rao_file.py",
+    "tests/motion_forecast/test_reconstruct.py",
+    "tests/motion_forecast/test_decision.py",
+    "docs/api/_assets/brand.css",
+    "docs/api/cfd/turbulent-flat-plate-verification.html",
+]
+INVENTORY = {
+    "RAOSource": ("-", "Solver of an RAO file: orcaflex, aqwa or canonical."),
+    "normalize_phase_deg": ("RAO phase [deg]; RAOSource.", "Phase [deg] in the canonical lead convention (AQWA negated)."),
+    "heading_going_to_deg": ("Heading [deg]; coming_from flag.", "Going-to heading [deg] in [0, 360)."),
+    "GRAVITY": ("-", "9.80665 m/s2."),
+    "DOF_NAMES": ("-", "surge, sway, heave, roll, pitch, yaw."),
+    "ROTATION_DOFS": ("-", "roll, pitch, yaw (degrees)."),
+    "WaveComponent": ("omega [rad/s]; amplitude [m]; phase [rad]; heading [deg, going-to].", "One phased cosine component."),
+    "WaveForecast": ("Components; horizon [s]; origin time [s]; phase reference (x, y) [m]; depth [m] or None.", "Phase-resolved forecast at a reference point."),
+    "MotionForecast": ("Time grid [s]; DOF series (m, deg); horizon bounds.", "Reconstructed motion; significant (2 x std) and max_abs helpers."),
+    "GridRAO": ("DisplacementRAO or RAO file; RAOSource.", "Complex H(dof, omega, heading) by bilinear complex interpolation; outside the grid raises."),
+    "AnalyticRAO": ("Callable per DOF.", "Complex H(dof, omega, heading); a missing DOF gives 0."),
+    "wavenumber": ("omega [rad/s]; depth [m] or None.", "k [1/m] from omega2 = g k tanh(k h), deep water omega2 / g."),
+    "reconstruct_motion": ("WaveForecast; RAO; asset (x, y) [m]; dt [s] or time grid.", "MotionForecast inside the predictable zone; outside it raises."),
+    "vertical_motion_at": ("MotionForecast; point (rx, ry, rz) [m].", "Vertical displacement [m] = heave - rx pitch + ry roll (rad)."),
+    "time_derivative": ("Time [s]; series.", "numpy.gradient derivative."),
+    "GoverningSeries": ("-", "Name, time, magnitude series and unit."),
+    "vertical_velocity_magnitude": ("MotionForecast; point [m].", "|dz/dt| [m/s] at the point."),
+    "vertical_excursion_magnitude": ("MotionForecast; point [m].", "|z| [m] at the point."),
+    "heave_velocity_magnitude": ("MotionForecast.", "|d heave/dt| [m/s] at the motion origin."),
+    "inclination_deg": ("MotionForecast.", "hypot(roll, pitch) [deg]."),
+    "available_governing": ("-", "Names of the six governing quantities."),
+    "compute_governing": ("MotionForecast; governing name; point [m].", "GoverningSeries; an unknown name raises."),
+    "Criterion": ("Key, label, governing, caution, limit, unit, alpha, basis, point.", "One go/no-go criterion; warning_factor = caution / limit."),
+    "load_criteria": ("YAML path or None (bundled defaults).", "Criteria by key; 0 < caution <= limit enforced."),
+    "RollingDecision": ("-", "State now, current value, lead times to caution and limit [s], per-sample states."),
+    "rolling_decision": ("MotionForecast; Criterion; optional point [m].", "RollingDecision; a non-finite value anywhere gives NO-GO now."),
+}
+# [H] synthetic inputs, chosen for clean hand arithmetic; not a vessel, site or operation.
+INPUTS = {
+    "amplitude_m": 0.5, "period_s": 10.0, "phase_rad": 0.0, "heading_deg": 0.0,
+    "phase_reference_m": [0.0, 0.0], "asset_location_m": [50.0, 0.0],
+    "horizon_s": 60.0, "dt_s": 0.2, "finite_depth_m": 20.0,
+    "criterion": "crane_lift", "refused_heading_deg": 180.0, "refused_period_s": 20.0,
+    "sweep_amplitude_m": [0.25, 0.4, 0.5, 0.6, 0.65, 0.8],
+}
+
+
+def json_text(value):
+    """Stable UTF-8 JSON with finite numbers and LF termination."""
+    return json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def embedded_json(value):
+    """Prevent JSON strings from ending their HTML script element."""
+    return json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False).replace(
+        "&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+
+
+def calculate():
+    """Call the public API on the synthetic inputs."""
+    from digitalmodel.motion_forecast import (
+        GridRAO, WaveComponent, WaveForecast, compute_governing, load_criteria,
+        reconstruct_motion, rolling_decision, wavenumber)
+    from digitalmodel.motion_forecast.conventions import RAOSource
+
+    i = INPUTS
+    omega = 2.0 * math.pi / i["period_s"]
+    rao = GridRAO.from_file(str(ROOT / FIXTURE), RAOSource.ORCAFLEX)
+    crit = load_criteria()[i["criterion"]]
+
+    def run(amplitude):
+        fc = WaveForecast([WaveComponent(omega, amplitude, i["phase_rad"], i["heading_deg"])],
+                          horizon=i["horizon_s"], phase_reference_location=tuple(i["phase_reference_m"]))
+        motion = reconstruct_motion(fc, rao, asset_location=tuple(i["asset_location_m"]), dt=i["dt_s"])
+        return motion, rolling_decision(motion, crit)
+
+    motion, dec = run(i["amplitude_m"])
+    vel = compute_governing(motion, crit.governing, crit.poi_offset)
+    refusals = {}
+    for key, args in (("heading", (omega, i["refused_heading_deg"])),
+                      ("period", (2.0 * math.pi / i["refused_period_s"], i["heading_deg"]))):
+        try:
+            rao.H("heave", *args)
+            refusals[key] = "accepted"
+        except ValueError as exc:
+            refusals[key] = str(exc)
+    heave_h, pitch_h = rao.H("heave", omega, 0.0), rao.H("pitch", omega, 0.0)
+    sweep = []
+    for a in i["sweep_amplitude_m"]:
+        m, d = run(a)
+        sweep.append({"amplitude_m": a, "state_now": d.display,
+                      "peak_velocity_ms": float(max(d.values)),
+                      "lead_time_to_caution_s": d.lead_time_to_caution,
+                      "lead_time_to_no_go_s": d.lead_time_to_no_go})
+    return {
+        "inputs": i,
+        "omega_rad_s": omega,
+        "wavenumber_deep_per_m": wavenumber(omega),
+        "wavenumber_finite_depth_per_m": wavenumber(omega, i["finite_depth_m"]),
+        "rao_heave": {"amplitude": abs(heave_h), "phase_deg": math.degrees(math.atan2(heave_h.imag, heave_h.real))},
+        "rao_pitch": {"amplitude_deg_per_m": abs(pitch_h), "phase_deg": math.degrees(math.atan2(pitch_h.imag, pitch_h.real))},
+        "rao_refusals": refusals,
+        "heave_at_t0_m": float(motion.dof["heave"][0]),
+        "pitch_at_t0_deg": float(motion.dof["pitch"][0]),
+        "heave_significant_m": motion.significant("heave"),
+        "criterion": {"key": crit.key, "governing": crit.governing, "caution": crit.caution,
+                      "limit": crit.limit, "unit": crit.unit, "alpha": crit.alpha,
+                      "basis": crit.basis, "poi_offset_m": list(crit.poi_offset)},
+        "crane_tip_velocity_at_t0_ms": float(vel.values[0]),
+        "crane_tip_velocity_peak_ms": float(max(vel.values)),
+        "decision": {"state_now": dec.display, "current_value_ms": dec.current_value,
+                     "lead_time_to_caution_s": dec.lead_time_to_caution,
+                     "lead_time_to_no_go_s": dec.lead_time_to_no_go,
+                     "n_samples": int(len(dec.t))},
+        "amplitude_sweep": sweep,
+    }
+
+
+def inventory_rows():
+    """Bind the inventory to the public top-level names of the seven core modules."""
+    names = []
+    for module in MODULES:
+        tree = ast.parse((ROOT / PACKAGE / module).read_text(encoding="utf-8"))
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                found = [node.name]
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                found = [t.id for t in targets if isinstance(t, ast.Name)]
+            else:
+                found = []
+            names += [(module, n) for n in found if not n.startswith("_") and n != "Offset"]
+    if {n for _, n in names} != set(INVENTORY):
+        raise ValueError(f"Public API inventory has drifted from the modules: {sorted({n for _, n in names} ^ set(INVENTORY))}")
+    return "".join(
+        f"<tr><td><code>{html.escape(m[:-3])}.{html.escape(n)}</code></td><td>{html.escape(INVENTORY[n][0])}</td>"
+        f"<td>{html.escape(INVENTORY[n][1])} [S]</td></tr>" for m, n in names)
+
+
+def fmt(value, spec):
+    return "never" if value is None else format(value, spec)
+
+
+def render(data):
+    """Render a self-contained report in the existing house typography."""
+    exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text(encoding="utf-8")
+    layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
+    brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
+    esc = html.escape
+    i, c, d = data["inputs"], data["criterion"], data["decision"]
+    history = "".join(
+        f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
+        for r in CHANGES)
+    provenance = "".join(
+        f"<li><code>{esc(p)}</code>; SHA-256: <code>{hashlib.sha256((ROOT / p).read_bytes()).hexdigest()}</code></li>"
+        for p in SOURCES)
+    sweep_rows = "".join(
+        f"<tr><td>{p['amplitude_m']:.2f}</td><td>{p['peak_velocity_ms']:.4f}</td><td>{esc(p['state_now'])}</td>"
+        f"<td>{fmt(p['lead_time_to_caution_s'], '.1f')}</td><td>{fmt(p['lead_time_to_no_go_s'], '.1f')}</td></tr>"
+        for p in data["amplitude_sweep"])
+    page = f'''<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion forecast module report</title><style>{brand}\n{layout}
+pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
+nav a {{ margin-right: 1em; }}
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Motion forecast module report</h1>
+<p>Core of the short-horizon motion forecast: a phased wave forecast propagated to the asset, transferred through an RAO, turned into a governing quantity at a point on the vessel and screened by a rolling go/no-go; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For one synthetic 0.5 m, 10 s wave component phased 50 m up-wave of the vessel, the hand calculation gives a crane-tip vertical velocity amplitude of 0.3926 m/s at the 55 m outreach of the bundled <code>crane_lift</code> criterion, and the public API a sampled peak of {data['crane_tip_velocity_peak_ms']:.4f} m/s. The decision now is {esc(d['state_now'])} at {d['current_value_ms']:.4f} m/s (hand 0.0570 m/s; the difference is the one-sided derivative at the first sample, F8); the caution level of {c['caution']:.2f} m/s is reached {fmt(d['lead_time_to_caution_s'], '.1f')} s ahead (hand 1.52 s on a continuous record), and the {c['limit']:.2f} m/s limit is not reached within the 60 s horizon [H, S]. By hand the limit is first reached at a wave amplitude of 0.637 m; the sweep in section 7 crosses it between 0.60 and 0.65 m. The two thresholds are indicative values in package data, not sourced limits (F2), so the verdicts show the mechanics only.</p>
+<p>The code review found one defect, now fixed: <code>GridRAO.H</code> held the edge value outside the RAO grid. A component at 180 deg on a 0-90 deg grid took the 90 deg beam-sea transfer, and a 20 s component on a 5-10 s grid took the 10 s transfer, with no warning. It now raises ValueError; a heading one turn away (360 deg) wraps onto the grid. Seven further findings are recorded in section 8. The module screens a forecast; it sets no operational limit and approves no lift.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>{PACKAGE}</code> has 20 modules. This report covers the core seven, from forecast to decision: <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The wave-forecast synthesis (<code>wave_source</code>, <code>wave_forecast</code>), the measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>, <code>skill</code>, <code>feedback</code>), <code>irf</code>, <code>top_tension</code>, <code>reference_compare</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Wave amplitude; period; phase at reference; heading (going-to, from +x)</td><td>{i['amplitude_m']:.2f}; {i['period_s']:.1f}; {i['phase_rad']:.1f}; {i['heading_deg']:.1f}</td><td>m; s; rad; deg</td><td>[H]</td></tr>
+<tr><td>Phase reference point; asset location</td><td>(0, 0); (50, 0)</td><td>m</td><td>[H]</td></tr>
+<tr><td>Water depth</td><td>deep (None); 20 for the dispersion check</td><td>m</td><td>[H]</td></tr>
+<tr><td>Horizon; time step</td><td>{i['horizon_s']:.0f}; {i['dt_s']:.1f}</td><td>s</td><td>[H]</td></tr>
+<tr><td>RAO heave at 10 s, 0 deg</td><td>{data['rao_heave']['amplitude']:.2f} at {data['rao_heave']['phase_deg']:.0f} deg</td><td>m/m</td><td>[F] fixture</td></tr>
+<tr><td>RAO pitch at 10 s, 0 deg</td><td>{data['rao_pitch']['amplitude_deg_per_m']:.2f} at {data['rao_pitch']['phase_deg']:.0f} deg</td><td>deg/m</td><td>[F] fixture</td></tr>
+<tr><td>Crane-tip point (rx, ry, rz)</td><td>({c['poi_offset_m'][0]:g}, {c['poi_offset_m'][1]:g}, {c['poi_offset_m'][2]:g})</td><td>m</td><td>[S] package data</td></tr>
+<tr><td>Caution; limit (vertical velocity magnitude)</td><td>{c['caution']:.2f}; {c['limit']:.2f}</td><td>m/s</td><td>[S] package data, indicative; basis text "{esc(c['basis'])}" names no clause or edition</td></tr>
+<tr><td>g</td><td>9.80665</td><td>m/s2</td><td>[S] standard gravity</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Each component is propagated from the reference point to the asset with the linear dispersion relation omega2 = g k tanh(k h) (deep water k = omega2 / g) and transferred through the RAO: x(t) = sum a |H| cos(omega t + phi - k (d . dx) + arg H), with d the unit propagation vector [S]. Rotations are in degrees. A point on the vessel moves vertically by z = heave - rx pitch + ry roll (small angles, radians); rz is not used [S]. The governing velocity is |dz/dt| from <code>numpy.gradient</code>. The rolling decision classifies the first sample (GO at or below caution, CAUTION up to the limit, NO-GO above it, equality to 1e-9 relative) and gives the time to the first sample beyond each level; a non-finite value anywhere gives NO-GO now [S]. Times outside the predictable zone raise; RAO queries outside the grid now raise too.</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
+<p class="caption">Table 3. Public top-level names of the seven core modules.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Dispersion: omega = 2 pi / 10 = 0.628319 rad/s; deep water k = 0.394784 / 9.80665 = 0.0402568 1/m (API {data['wavenumber_deep_per_m']:.7f}). At 20 m depth the API gives k = {data['wavenumber_finite_depth_per_m']:.7f} 1/m; kh = 1.03675, tanh(kh) = 0.77659 and g k tanh(kh) = 0.394779, which returns omega2 to 5 digits [H].</p>
+<p>Propagation: the asset is 50 m down-wave, so the spatial phase is -k x 50 = -2.012839 rad. Heave = 0.5 x 0.80 cos(omega t - 2.012839 + 0.523599) = 0.4 cos(omega t - 1.489240) m, so heave at t = 0 is 0.4 x cos(-1.489240) = 0.03258 m (API {data['heave_at_t0_m']:.5f}). Pitch = 0.5 x 1.5 cos(omega t - 2.012839 + 1.570796) = 0.75 cos(omega t - 0.442043) deg, 0.6779 deg at t = 0 (API {data['pitch_at_t0_deg']:.4f}) [H].</p>
+<p>Crane tip at rx = 55 m: the complex amplitude is 0.5 x (0.80 e^(i 30 deg) - 55 x 1.5 x pi / 180 x e^(i 90 deg)) = 0.5 x (0.692820 - 1.039897 i), modulus 0.624777 m. The vertical velocity amplitude is omega x 0.624777 = 0.392559 m/s, above the 0.35 m/s caution and below the 0.50 m/s limit. With phase psi = atan2(-1.039897, 0.692820) - 2.012839 = -2.995929 rad, v(t) = -0.392559 sin(omega t + psi); at t = 0 |v| = 0.05698 m/s, GO. |v| first exceeds 0.35 m/s when |sin| exceeds 0.891586, at omega t + psi = -pi + 1.100835 rad, t = 1.520 s. The API samples every 0.2 s and differentiates by central differences, which scale a sinusoid by sin(omega dt) / (omega dt) = 0.997370; its first sample beyond caution is at {fmt(d['lead_time_to_caution_s'], '.1f')} s and its peak is {data['crane_tip_velocity_peak_ms']:.4f} m/s. At t = 0 <code>numpy.gradient</code> takes a one-sided difference, and the API gives {data['crane_tip_velocity_at_t0_ms']:.4f} m/s against the hand 0.05698 m/s (F8) [H, S]. The limit is reached when a x 0.785118 exceeds 0.50 m/s, at a = 0.637 m [H].</p>
+<p>Refusal: <code>GridRAO.H</code> at 180 deg on the 0-90 deg grid now raises "{esc(data['rao_refusals']['heading'])}"; at a 20 s period it raises "{esc(data['rao_refusals']['period'])}" [S].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Wave amplitude [m]</th><th>Sampled peak velocity [m/s]</th><th>State now</th><th>Lead time to caution [s]</th><th>Lead time to NO-GO [s]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
+<p class="caption">Table 4. Wave-amplitude sweep at the 55 m crane tip, caution 0.35 m/s, limit 0.50 m/s, 60 s horizon. The hand amplitude of the velocity is 0.785118 x a m/s.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>GridRAO.H</code> held the edge value outside the RAO grid (agent pack item S17): frequency by <code>np.interp</code> end values, heading by clipping. A 180 deg component on a 0-90 deg grid read the 90 deg transfer. It now raises ValueError and tries a shift of one turn first [S, T].</li>
+<li><b>F2, open.</b> The <code>criteria_defaults.yml</code> thresholds are called indicative in the file itself; the basis strings name DNV-ST-N001, DNV-RP-N103, DNV-ST-0358 and CAP 437 with no edition or clause. The thresholds are not established as code values; the source tables are not held in this repository [S].</li>
+<li><b>F3, open.</b> <code>Criterion.alpha</code> is loaded (0.85 for the crane lift) but <code>rolling_decision</code> never applies it, so the forecast is compared with the full limit. Whether alpha should reduce the limit, as <code>subsea.rov.seastate_limits</code> does with alpha x limit, is a method decision [S].</li>
+<li><b>F4, open.</b> <code>load_criteria</code> converts with <code>float()</code>, so a YAML <code>true</code> reads as 1.0, and a non-finite <code>poi_offset</code> or <code>alpha</code> is accepted [S].</li>
+<li><b>F5, open.</b> <code>time_derivative</code> on a one-sample grid raises a numpy error, although <code>reconstruct_motion</code> accepts a single time; the velocity quantities then fail with an unhelpful message [S].</li>
+<li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; a wrong sign moves every AQWA-based forecast phase [S].</li>
+<li><b>F7, open.</b> A half-symmetric RAO (0-180 deg) is not mirrored for 180-360 deg headings; those queries now raise instead of reading a wrong value [S].</li>
+<li><b>F8, open.</b> The decision now uses the first sample of <code>numpy.gradient</code>, which is a one-sided first-order difference. In the worked example it gives {data['crane_tip_velocity_at_t0_ms']:.4f} m/s against the hand 0.05698 m/s at t = 0; interior samples agree to the central-difference factor 0.997370. A second-order end formula or the analytic derivative of each component would remove the error [H, S].</li>
+<li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. F8 is recommended as a second-order end difference, since the state now depends on it. F7 is recommended as a mirror option on <code>GridRAO</code> for symmetric hulls, tested on a port-starboard pair. Follow-up reports are recommended for the wave-forecast synthesis, the measured-motion loop and the top-tension transfer.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[F] RAO test file <code>{FIXTURE}</code>.</li>
+<li>[S] Module source; digests below.</li>
+<li>[W] <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">Motion forecast knowledge pack</a>.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+</main><script id="calculation" type="application/json">{embedded_json(data)}</script>
+<script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
+    return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
+
+
+README = f"""# Motion forecast module report
+
+The [module report](index.html) reviews the core of `{PACKAGE}`
+(conventions, models, RAO adapter, reconstruction, governing quantities,
+criteria and the rolling decision). It works one synthetic wave component by
+hand through a two-period RAO test file to the crane-tip vertical velocity and
+the go/no-go lead times, and sweeps the wave amplitude. It records one fixed
+defect (RAO queries outside the grid held the edge value) and seven open findings.
+
+Rebuild from the repository root:
+
+```sh
+uv run python scripts/reports/build_motion_forecast_module_report.py --output-dir {OUT}
+```
+
+The builder uses the standard library and the public package only. It writes
+`index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
+`tests/reporting/test_motion_forecast_module_report.py` checks the hand
+calculation against `results.json`, a byte-identical rebuild and the manifest.
+"""
+
+
+def build(output_dir):
+    """Write deterministic artifacts and bind their bytes in a manifest."""
+    data = calculate()
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    outputs = {"index.html": render(data), "results.json": json_text(data),
+               "changes.json": json_text(CHANGES), "README.md": README}
+    for name, text in outputs.items():
+        (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
+    manifest = {
+        "schema_version": 1,
+        "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+        "sources": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES},
+        "artifacts": {n: hashlib.sha256((output_dir / n).read_bytes()).hexdigest() for n in outputs},
+    }
+    (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    build(parser.parse_args().output_dir)
+
+
+if __name__ == "__main__":
+    main()

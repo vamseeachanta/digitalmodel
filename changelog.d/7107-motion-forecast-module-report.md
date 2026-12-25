@@ -1,0 +1,1 @@
+- `motion_forecast`: module report for the core sub-package with a worked example and wave-amplitude sweep; `GridRAO.H` refuses a frequency or heading outside the RAO grid instead of holding the edge value (#7107).
