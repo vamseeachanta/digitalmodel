@@ -8,7 +8,10 @@ sources:
     locator: >-
       matlock_1970 sections Ultimate resistance, Strain normalization,
       Transition zone, p-y formulation; api_sand sections Ultimate resistance,
-      Factor A, p-y formulation
+      Factor A, p-y formulation; package openpile 1.0.3 (PyPI wheel),
+      openpile/utils/py_curves.py api_sand: input sig is the vertical
+      effective stress, Pmax = min(C3 sig D, C1 sig X + C2 sig D) (read
+      2026-12-25 for layered profiles)
     url: https://openpile.readthedocs.io/en/latest/API.html
     retrieved: "2026-11-18"
     licence: public documentation; equations cited as fact

@@ -37,7 +37,7 @@
         "minimum_static_factor_a": 0.9
       },
       "required_inputs": ["effective_unit_weight_kn_m3", "c1", "c2", "c3", "subgrade_modulus_kn_m3"],
-      "gap": "C1, C2, C3 and subgrade modulus have no built-in figure fits; the caller supplies them per layer. Layered effective unit weight is not established (the law uses gamma' z)"
+      "gap": "C1, C2, C3 and subgrade modulus have no built-in figure fits; the caller supplies them per layer. Layered profiles use the integrated vertical effective stress (OpenPile 1.0.3 api_sand takes sigma'_v); layers must be contiguous from the mudline"
     },
     {
       "id": "linear_winkler",
