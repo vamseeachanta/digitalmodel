@@ -96,8 +96,14 @@ def embedded_json(value):
 
 
 def finite(value):
-    """JSON has no infinity; an infinite life is written as None."""
-    return None if isinstance(value, float) and not math.isfinite(value) else value
+    """JSON has no infinity: an infinite life is written as None.
+
+    Floats keep 10 significant digits, so the committed files do not depend on
+    the last bits of a machine's maths library; the hand checks use 1e-9.
+    """
+    if isinstance(value, float):
+        return float(f"{value:.10g}") if math.isfinite(value) else None
+    return value
 
 
 def screen(speed, in_line=None):
@@ -159,9 +165,9 @@ def calculate():
         "sn_curve_F1_seawater_cp": {"m1": f1.m1, "log_a1": f1.log_a1_cp, "m2": f1.m2,
                                     "log_a2_table": f1.log_a2, "knee_cycles": 1e6},
         "cross_flow": cross_flow,
-        "in_line": {**in_line, "model": model.echo()},
+        "in_line": {**in_line, "model": {k: finite(v) for k, v in model.echo().items()}},
         "long_riser_unit_modal_stress_MPa": {
-            str(n): long_riser.unit_modal_stress_mpa(n, beam, lr["hydrodynamic_diameter_m"])
+            str(n): finite(long_riser.unit_modal_stress_mpa(n, beam, lr["hydrodynamic_diameter_m"]))
             for n in lr["modes"]},
         "speed_sweep": sweep,
     }
@@ -271,7 +277,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>U [m/s]</th><th>Status</th><th>Lock-in modes</th><th>Damage [1/yr]</th><th>Life [yr]</th><th>Life / (life x DFF)</th><th>Escalation rule</th></tr></thead><tbody>{sweep}</tbody></table>
 <p class="caption">Table 6. Current-speed sweep of the cross-flow case (no in-line block). A dash is no value: an escalated screen gives no damage or life.</p>
 <p>The screen is not monotonic in current speed, by design. At 0.05 to 0.10 m/s and at 0.20 m/s an unassessed in-line lock-in escalates (T6). At 0.15 m/s mode 1 sits inside the 3 to 16 lock-in band but outside the 4 to 8 range of the amplitude curve, so A/D is zero and the response is indeterminate (T7). At 0.25 and 0.30 m/s A/D exceeds the 0.8 confidence limit (T2). At 0.22 and 0.35 m/s the cross-flow life is below 60 yr, and a fail stands over the unassessed in-line response [S].</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs (an infinite life is written as null).</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps the API outputs to 10 significant digits (an infinite life is written as null).</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>InLineResponse.maximum_amplitude(5, 1)</code> returned 0.0191, the amplitude at V<sub>Rd</sub> = 1.1 (the lower bound taken as the upper), while the peak over V<sub>R</sub> 1 to 5 is A<sub>Y,1</sub>/D = 0.1568. Reversed and non-finite bounds now raise ValueError [S, T].</li>
