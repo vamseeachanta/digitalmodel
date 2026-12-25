@@ -458,6 +458,54 @@
       "pile length True (F23)": "ValueError: length must be a finite real number, got True"
     }
   },
+  "hec18": {
+    "capped": {
+      "froude_number": 0.5048187773461522,
+      "k3": 1.1,
+      "scour_depth_m": 2.4,
+      "scour_to_diameter_ratio": 2.4,
+      "status": "SCREENING",
+      "uncapped_scour_depth_m": 3.670886409752296
+    },
+    "inputs": {
+      "capped": {
+        "bed_condition": "clear_water",
+        "current_velocity_ms": 5.0,
+        "pile_diameter_m": 1.0,
+        "water_depth_m": 10.0
+      },
+      "uncapped": {
+        "bed_condition": "clear_water",
+        "current_velocity_ms": 1.5,
+        "pile_diameter_m": 2.0,
+        "water_depth_m": 10.0
+      }
+    },
+    "no_flow": {
+      "froude_number": 0.0,
+      "k3": 1.1,
+      "scour_depth_m": 0.0,
+      "scour_to_diameter_ratio": 0.0,
+      "status": "NO_FLOW",
+      "uncapped_scour_depth_m": 0.0
+    },
+    "refusals": {
+      "grain size 10**400 (F28)": "ValueError: sediment_d50_mm must be representable as a float",
+      "medium dunes without K3": "ValueError: medium_dune_k3 must be in [1.1, 1.2] for medium_dunes",
+      "pile diameter 10**400 (F28)": "ValueError: pile_diameter_m must be representable as a float",
+      "pile diameter True (F28)": "ValueError: pile_diameter_m must be a real number",
+      "water depth '10' (F28)": "ValueError: water_depth_m must be a real number"
+    },
+    "uncapped": {
+      "froude_number": 0.15144563320384566,
+      "k3": 1.1,
+      "scour_depth_m": 3.4324370632518693,
+      "scour_to_diameter_ratio": 1.7162185316259346,
+      "status": "SCREENING",
+      "uncapped_scour_depth_m": 3.4324370632518693
+    },
+    "wide_pier": "ValueError: Shallow subcritical flow requires a section 7.4 wide-pier check"
+  },
   "inputs": {
     "ags4_scpg_car": "0.80",
     "ags4_scpt_rows": [
@@ -639,6 +687,20 @@
     "gef_voids": {
       "coneResistance": -999.0,
       "porePressureU2": -999.0
+    },
+    "hec18": {
+      "capped": {
+        "bed_condition": "clear_water",
+        "current_velocity_ms": 5.0,
+        "pile_diameter_m": 1.0,
+        "water_depth_m": 10.0
+      },
+      "uncapped": {
+        "bed_condition": "clear_water",
+        "current_velocity_ms": 1.5,
+        "pile_diameter_m": 2.0,
+        "water_depth_m": 10.0
+      }
     },
     "layers": [
       [

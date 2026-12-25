@@ -26,6 +26,8 @@ CASE = {
     "tug_aft_position_m": -60.0,
     "tug_bollard_pull_tf": 50.0,
     "push_fraction_of_bollard_pull": 0.8,
+    # The hand values below use 1.225; the default is the toolkit's 1.222.
+    "air_density_kg_per_m3": 1.225,
 }
 # Hand values (air 1.225 kg/m^3, water 1025 kg/m^3):
 WIND_F = 0.5 * 1.225 * 20.0**2 * 3000.0 * 0.9  # 661 500 N
