@@ -99,6 +99,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_pipe_cross_section_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_on_bottom_stability_module_report.py": (
+        "renders the on-bottom stability absolute-check analysis under "
+        "docs/reports/modules/on_bottom_stability, not docs/api; "
+        "tests/reporting/test_on_bottom_stability_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_cathodic_protection_module_report.py": (
         "renders the cathodic protection formula-kernel analysis under "
         "docs/reports/modules/cathodic_protection, not docs/api; "
