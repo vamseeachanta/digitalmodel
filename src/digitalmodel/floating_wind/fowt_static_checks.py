@@ -408,7 +408,16 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     for every mode, which reproduces time-domain models whose radiation
     memory does not recover the low-frequency added mass. In both cases the
     spec radiation is first checked against the data (``check_spec_radiation``).
+
+    Each named mode is the eigenvector whose mass-weighted share
+    v_j (M v)_j is largest in that mode's degree of freedom, so a mode is
+    never reported under another mode's name. ``iterations`` is a positive
+    integer; a mode that does not settle within it, or whose stiffness
+    eigenvalue is not positive, is refused with ValueError.
     """
+    if (isinstance(iterations, bool) or not isinstance(iterations, numbers.Integral)
+            or iterations < 1):
+        raise ValueError(f"iterations must be a positive integer, got {iterations!r}")
     check_spec_radiation(model, data)
     if infinite_frequency_added_mass:
         a_inf = model.rho * np.array(
@@ -425,17 +434,29 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     sub = np.ix_(dofs, dofs)
     periods = {}
     guesses = {"surge": 140.0, "heave": 20.0, "pitch": 28.0}
-    for name, guess in guesses.items():
+    for index, (name, guess) in enumerate(guesses.items()):
         period = guess
         for _ in range(iterations):
             omega = 2 * math.pi / period
-            values, vectors = eig(stiffness[sub], (mass + added(omega))[sub])
-            candidates = 2 * math.pi / np.sqrt(np.real(values))
-            new = float(candidates[np.argmin(abs(candidates - period))])
+            m_sub = (mass + added(omega))[sub]
+            values, vectors = eig(stiffness[sub], m_sub)
+            vectors = np.real(vectors)
+            share = vectors * (m_sub @ vectors)
+            share = np.abs(share) / np.sum(np.abs(share), axis=0)
+            pick = int(np.argmax(share[index]))
+            value = values[pick]
+            if not (np.isfinite(value) and abs(value.imag) <= 1e-9 * abs(value.real)
+                    and value.real > 0.0):
+                raise ValueError(f"{name} stiffness eigenvalue is not positive: {value}")
+            new = 2 * math.pi / math.sqrt(value.real)
             if abs(new - period) < 1e-9:
                 break
             period = new
-        periods[name] = period
+        else:
+            raise ValueError(f"{name} period did not settle in {iterations} iterations")
+        periods[name] = new
+    if not stiffness[5, 5] > 0.0:
+        raise ValueError(f"yaw stiffness is not positive: {stiffness[5, 5]}")
     period = 90.0
     for _ in range(iterations):
         omega = 2 * math.pi / period
@@ -443,7 +464,9 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
         if abs(new - period) < 1e-9:
             break
         period = new
-    periods["yaw"] = period
+    else:
+        raise ValueError(f"yaw period did not settle in {iterations} iterations")
+    periods["yaw"] = new
     return {"periods": periods, "mooring_stiffness": stiffness - _hydro6(model)}
 
 
