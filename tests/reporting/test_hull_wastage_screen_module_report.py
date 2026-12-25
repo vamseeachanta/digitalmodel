@@ -3,12 +3,14 @@
 
 """Hand-calculation oracle and delivery-integrity checks for the report (#7120).
 
-Revision A covers screen.py; revision B adds pitting.py.
+Revision A covers screen.py; revision B adds pitting.py; revision C adds the
+unstiffened plate path of buckling.py.
 """
 
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -92,6 +94,56 @@ def assert_pitting_oracle(data):
     # local and pitting screens accept it (report finding F1).
     assert p["over_nominal"] == {"local": "ACCEPT", "buckling": "NOT_EVALUATED",
                                  "pitting": "ACCEPT"}
+
+
+# Revision C hand constants: E 206000 MPa, nu 0.3, b 800 mm, a 2400 mm (a/b 3, k 4).
+PLATE_D = math.pi ** 2 * 206000.0 / (12.0 * (1.0 - 0.3 ** 2))  # 186184.845 MPa
+SIGMA_E_NOMINAL = 4.0 * PLATE_D * (12.0 / 800.0) ** 2  # 167.566 MPa at 12.000 mm
+SIGMA_E_CURRENT = 4.0 * PLATE_D * (8.8 / 800.0) ** 2  # 90.113 MPa at 8.800 mm
+
+
+def assert_buckling_oracle(data):
+    """Revision C: plate_screen and buckling_screen worked by hand.
+
+    CSR plate as revision A (as-built 12.000 mm, lower bound 8.800 mm),
+    simply supported, uniform longitudinal compression, gamma_m 1.15.
+    """
+    b = data["buckling"]
+    # Nominal elastic stress 167.566 MPa: at most 0.5 x 355 = 177.5 MPa, so the
+    # elastic branch applies; above 0.5 x 235 = 117.5 MPa, so fy 235 is refused.
+    assert 0.5 * 235.0 < SIGMA_E_NOMINAL <= 0.5 * 355.0
+    accept, renew = b["accept"], b["renew"]
+    assert accept["status"] == "ACCEPT" and renew["status"] == "RENEW"
+    close(accept["utilization"], 50.0 * 1.15 / SIGMA_E_CURRENT)  # 0.638
+    close(renew["utilization"], 90.0 * 1.15 / SIGMA_E_CURRENT)  # 1.149
+    for case in (accept, renew):
+        close(case["remaining_thickness_mm"], 8.8)
+        close(case["capacity_retained_fraction"], (8.8 / 12.0) ** 2)  # 0.538
+    close(b["limit_stress_mpa"], SIGMA_E_CURRENT / 1.15)  # 78.359 MPa at u = 1
+    # fy 235 MPa: 167.566 > 117.5 MPa, so the inelastic branch is refused.
+    assert b["inelastic_nominal"]["status"] == "NOT_EVALUATED"
+    assert b["transverse"]["status"] == "NOT_EVALUATED"
+    assert b["shear"]["status"] == "NOT_EVALUATED"
+    assert b["combined"]["status"] == "RENEW"
+    assert [c["status"] for c in b["combined"]["cases"]] == ["ACCEPT", "RENEW"]
+    assert all(c["code_qualified"] is False for c in b["combined"]["cases"])
+    assert b["overall_with_accept"] == "NOT_EVALUATED"  # global and pitting still missing
+
+
+def test_committed_buckling_matches_hand_calculation():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_buckling_oracle(data)
+
+
+def test_api_replay_buckling_matches_hand_calculation():
+    assert_buckling_oracle(builder().calculate())
+
+
+def test_wrong_buckling_value_fails_oracle():
+    data = builder().calculate()
+    data["buckling"]["accept"]["utilization"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_buckling_oracle(data)
 
 
 def test_committed_results_match_hand_calculation():
