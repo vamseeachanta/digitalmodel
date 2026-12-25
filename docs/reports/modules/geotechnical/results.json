@@ -677,6 +677,23 @@
         "type": "sand"
       }
     ],
+    "pipeline_scour": {
+      "branch_kc": 28.5,
+      "current_only": {
+        "current_velocity_ms": 0.5
+      },
+      "diameter_m": 0.3,
+      "published_example": {
+        "current_velocity_ms": 0.43,
+        "wave_period_s": 10.0,
+        "wave_velocity_ms": 0.86
+      },
+      "waves_only": {
+        "current_velocity_ms": 0.0,
+        "wave_period_s": 10.0,
+        "wave_velocity_ms": 0.75
+      }
+    },
     "psi_sweep": [
       0.25,
       0.5,
@@ -885,6 +902,60 @@
         "unit_friction_kpa": 96.0
       }
     ]
+  },
+  "pipeline_scour": {
+    "branch_edges": {
+      "m_0.4_lower": 0.8202895990560973,
+      "m_0.4_upper": 0.8354102916892466,
+      "m_0.7": 0.947933685147032,
+      "m_0.7_above": 1.0
+    },
+    "current_only": {
+      "current_ratio": 1.0,
+      "in_checked_range": true,
+      "keulegan_carpenter": 0.0,
+      "scour_depth_m": 0.18,
+      "standard_deviation_m": 0.06,
+      "wave_factor": 1.0
+    },
+    "inputs": {
+      "branch_kc": 28.5,
+      "current_only": {
+        "current_velocity_ms": 0.5
+      },
+      "diameter_m": 0.3,
+      "published_example": {
+        "current_velocity_ms": 0.43,
+        "wave_period_s": 10.0,
+        "wave_velocity_ms": 0.86
+      },
+      "waves_only": {
+        "current_velocity_ms": 0.0,
+        "wave_period_s": 10.0,
+        "wave_velocity_ms": 0.75
+      }
+    },
+    "published_example": {
+      "current_ratio": 0.3333333333333333,
+      "in_checked_range": true,
+      "keulegan_carpenter": 28.666666666666668,
+      "scour_depth_m": 0.14337329210253158,
+      "standard_deviation_m": 0.04779109736751053,
+      "wave_factor": 0.7965182894585088
+    },
+    "refusals": {
+      "current ratio 1.1": "ValueError: current_ratio must not exceed 1",
+      "diameter True": "ValueError: pipe_diameter_m must be a number",
+      "waves without a period": "ValueError: wave_period_s is required when there are waves"
+    },
+    "waves_only": {
+      "current_ratio": 0.0,
+      "in_checked_range": true,
+      "keulegan_carpenter": 25.0,
+      "scour_depth_m": 0.1503882655842057,
+      "standard_deviation_m": 0.050129421861401895,
+      "wave_factor": 0.8354903643566983
+    }
   },
   "psi_sweep": [
     {

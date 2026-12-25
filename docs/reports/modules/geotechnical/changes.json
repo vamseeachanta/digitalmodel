@@ -43,5 +43,10 @@
     "change": "Adds pile_drivability (Smith one-dimensional hammer-pile-soil model): API inventory, a hand check of the uniform-rod discretisation (half end masses, EA/dx springs), the time-step and settling bounds, a free rod in rigid translation and the momentum and energy ledger of a ram striking a free pile. Fix F23: a boolean was read as 1 (uniform_pile(True, ...) built a 1 m pile, Hammer(True, ...) a 1 kg ram, True an initial velocity of 1 m/s). Fix F24: an integer too large for a float raised OverflowError and a text value TypeError. All are now refused with ValueError. Peak driving stress and blow count are not compared with a published wave-equation result.",
     "date": "2026-12-25",
     "revision": "I"
+  },
+  {
+    "change": "Adds pipeline_scour (equilibrium scour below a pipe on sand, Larsen, Fuhrman and Sumer 2016): API inventory, the published worked example of pages 29 to 31 (D 0.3 m, Uc 0.43 m/s, Um 0.86 m/s, T 10 s; printed F 0.80 and Se 0.14 m), current alone (Se = 0.6 D) and waves alone (the fit reduces to S/D = 0.1003 KC^0.5). Open finding F25: the wave factor F jumps at the branch edges m = 0.4 and m = 0.7 of the source fit. The checks found no code defect.",
+    "date": "2026-12-25",
+    "revision": "J"
   }
 ]
