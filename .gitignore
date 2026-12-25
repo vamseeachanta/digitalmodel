@@ -594,6 +594,14 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# signal_processing core module report (#7847)
+!/docs/reports/modules/signal_processing/
+/docs/reports/modules/signal_processing/*
+!/docs/reports/modules/signal_processing/README.md
+!/docs/reports/modules/signal_processing/index.html
+!/docs/reports/modules/signal_processing/changes.json
+!/docs/reports/modules/signal_processing/results.json
+!/docs/reports/modules/signal_processing/manifest.json
 # cathodic_protection module report (#7101)
 !/docs/reports/modules/cathodic_protection/
 /docs/reports/modules/cathodic_protection/*
@@ -1032,6 +1040,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_signal_processing_module_report.py
 !/scripts/reports/build_viv_analysis_module_report.py
 !/scripts/reports/build_well_barriers_module_report.py
 !/scripts/reports/build_materials_module_report.py
