@@ -42,6 +42,17 @@ Headings pass unchanged as the generator's `direction`. `analysis` takes `time_s
 The bridge refuses any other key, so a value in another unit (`mass_per_length_kg_m`) is not dropped or passed through unconverted. It also refuses `analysis.duration_s`: the generator's `Simulation` has no total-duration field, and pydantic would drop it without a message.
 The tests rebuild the catenary riser template (`docs/domains/orcaflex/library/templates/riser_catenary/spec.yml`) and the four-leg mooring example (`docs/domains/orcaflex/examples/modular/typed/load_offset_spread/spec.yml`) from neutral cases. Both give the same validated spec as the checked-in files. The buoyancy tests rebuild the clump types and module attachments of the lazy-wave template (`docs/domains/orcaflex/library/templates/riser_lazy_wave/spec.yml`) and the buoyancy zone of the typed zone example (`docs/domains/orcaflex/examples/modular/typed/riser_lazy_wave_zone/spec.yml`). That template's `simulation.duration: 42` is one such dropped key.
 
+## MoorDyn writer
+
+`parametrics.case_spec_moordyn.to_moordyn_input(case)` writes one case as a MoorDyn v2 input file, and `static_fairlead_loads(case)` solves its statics with the optional MoorDyn 2.7.2 package (`mooring-dynamics` extra). It needs `analysis.solver: moordyn` and covers `structure.type: mooring`.
+Each line runs from a fixed `anchor` to a coupled `fairlead` (`position_m`, global, z up from still water). Its segments run from the anchor; consecutive segments are joined by a massless free point.
+Each segment gives `length_m`, `number_of_segments`, `hydrodynamic_diameter_m`, `mass_per_length_kg_m` (in air), `axial_stiffness_kn`, the four Morison coefficients, one of `axial_damping_ratio` and `axial_damping_n_s`, and `property_basis`. `bending_stiffness_n_m2` is optional.
+`environment` takes `water_depth_m` and `water_density_kg_m3` (both required); `soil` takes `seabed_friction_coefficient` (required) and `seabed_stiffness_pa_m`, `seabed_damping_pa_s_m`; `analysis` takes `time_step_s` (required) and the initial-condition settings `ic_time_step_s`, `ic_max_time_s`, `ic_threshold`, `ic_drag_scale`.
+
+The writer refuses any other key. It also refuses waves, current and wind: MoorDyn reads wave kinematics from separate inputs that the writer does not produce yet, so such a case would otherwise run in still water without a message. Pretension is refused too, because MoorDyn has no winch and the geometry sets the tension.
+A join is started on a level run from the anchor and then a straight rise to the fairlead. A join started on the straight chord left MoorDyn's initial-condition solve in a false state: the horizontal fairlead tension was 191.7 kN instead of 402.1 kN, with 7 m/s^2 remaining. `static_fairlead_loads` raises if the net force on a join, or the change of horizontal tension along a line on a frictionless bed, exceeds 0.1 % of the line tension.
+For the 76 mm MoorPy 1.3.0 chain (800 m, 760 m span, 150 m depth, 80 segments), the test gives the repository catenary H and T within 0.05 % and the recorded single-line adapter result (H 402.0558 kN, T 549.6846 kN) within 0.02 %. The same line split into 300 m and 500 m sections gives the same H and T within 0.1 %.
+
 ## Environmental load cases
 
 `data_systems.environmental_load_cases.to_case_specs(load_cases, base)` puts each case of the #7288 load-case matrix into a copy of a neutral base spec (#7288).
@@ -51,4 +62,4 @@ A base value the load case would set, or a second wave height or period (`height
 
 ## Not yet covered
 
-Structures other than riser and mooring, writers for other solvers, the curated example dataset, and parametric joint distributions such as a fitted Hs-Tp model (#7287). The joint table and the correlation matrix come from the caller; this module supplies no metocean values.
+Structures other than riser and mooring, writers for solvers other than OrcaFlex and MoorDyn, MoorDyn wave and current kinematics and vessel bodies, the curated example dataset, and parametric joint distributions such as a fitted Hs-Tp model (#7287). The joint table and the correlation matrix come from the caller; this module supplies no metocean values.
