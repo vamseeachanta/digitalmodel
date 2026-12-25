@@ -156,7 +156,9 @@ class ReconciliationWorkflow:
             elif conf == "Amber":
                 conf = "Red"
 
-        # Downgrade if multiple nonlinearity flags (handled in recommendations)
+        # Nonlinearity flags do not change the confidence; they add
+        # recommendations only. Whether they should downgrade it is open
+        # (F28, #7109).
         return conf
 
     def _build_recommendations(
@@ -224,6 +226,21 @@ class ReconciliationWorkflow:
                 "Instantaneous test rates may not represent average deliverability."
             )
 
+        if NonlinearityFlag.GAS_LIFT_INSTABILITY in nl_flags:
+            recs.append(
+                "Gas-lift injection rate varied by more than 15% of its mean during the test. "
+                "Rates reflect a changing lift condition, not one operating point."
+            )
+
+        # F27 (#7109): this flag had no recommendation, so a test flagged only
+        # here received the closing "proceed" line.
+        if NonlinearityFlag.CHOKE_NEAR_CRITICAL in nl_flags:
+            recs.append(
+                "Separator-to-wellhead pressure ratio is above 0.528 (choke "
+                "criticality screen of nonlinearity_flags). The choke flow regime is "
+                "not established; confirm it before using the test rates for calibration."
+            )
+
         if NonlinearityFlag.HIGH_WATERCUT in nl_flags:
             recs.append(
                 "Watercut > 80%: VLP correlations lose accuracy at high water fractions. "
@@ -239,7 +256,7 @@ class ReconciliationWorkflow:
 
         if not recs:
             recs.append(
-                "Test data quality is acceptable. Model and test are consistent. "
+                "No QC, nonlinearity or model-to-test divergence flag was raised. "
                 "Proceed with nodal analysis calibration."
             )
 
