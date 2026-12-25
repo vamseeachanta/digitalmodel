@@ -12,12 +12,31 @@ example distinct ``API_WELL_NUMBER`` in BSEE OGOR-A, which counts sidetracks).
 The architecture effect is separable only within a play that holds both a
 dry-tree and a subsea field. When each architecture sits in a different play
 (Mars, Miocene, vs Julia and Stones, Lower Tertiary), the per-well difference
-mixes architecture with reservoir quality, and the result says so.
+mixes architecture with reservoir quality, and the result says so. A subsea
+Miocene analog (Thunder Horse, MC778) makes the Miocene ratio separable; a
+play that still holds one architecture only is named in a caveat.
 
 Accepted inputs: ``cumulative_oil_bbl`` finite and >= 0; ``well_count`` a whole
 number > 0; ``producing_years`` and ``ooip_bbl`` None or finite and > 0, with
 ``ooip_bbl`` >= ``cumulative_oil_bbl``; ``name``, ``play`` and
-``well_count_unit`` non-empty text; ``access_class`` an ``AccessClass``.
+``well_count_unit`` non-empty text; ``access_class`` an ``AccessClass``;
+``ooip_lower_bound`` a bool, True only with an ``ooip_bbl``;
+``production_scope`` None (not stated) or the text ``"field"`` or ``"lease"``
+(case and surrounding blanks ignored).
+
+All fields shall also sum oil and count wells over one scope: a BSEE field
+code (Mars, MC807) and a lease (Julia, G20351) cover different areas, so a
+field's recovery factor on its atlas OOIP needs the field's cumulative.
+``compare_recovery`` refuses a mix of scopes, an unstated one included.
+
+``field_ooip`` sums the per-sand oil in place (column ``OIP``, bbl) of the BSEE
+Gulf of America Gas and Oil Sands Atlas for one field, and counts the sands
+that report none. Such an OOIP is a lower bound, so the recovery factor built
+on it is an upper bound, and ``compare_recovery`` says so.
+
+``recovery_table`` renders a ``RecoveryComparison`` as a Markdown side-by-side
+table (oil in MMbbl, recovery factor in percent) with the within-play ratio and
+the caveats, for the article and the memo.
 """
 
 from __future__ import annotations
@@ -25,7 +44,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
-from digitalmodel.common.validate import non_negative, positive
+import numpy as np
+
+from digitalmodel.common.validate import in_range, non_negative, non_negative_values, positive
 
 from .models import AccessClass
 
@@ -42,6 +63,50 @@ class FieldRecord:
     well_count_unit: str
     producing_years: Optional[float] = None
     ooip_bbl: Optional[float] = None
+    ooip_lower_bound: bool = False
+    production_scope: Optional[str] = None
+
+
+_SCOPES = ("field", "lease")
+
+
+def _scope(name: str, value: object) -> Optional[str]:
+    if value is None:
+        return None
+    scope = _text(f"{name} production_scope", value).lower()
+    if scope not in _SCOPES:
+        raise ValueError(f"{name}: production_scope must be one of {_SCOPES}, got {value!r}")
+    return scope
+
+
+@dataclass(frozen=True)
+class FieldOOIP:
+    """Oil in place of one field, summed over its atlas sands."""
+
+    field_code: str
+    ooip_bbl: float
+    reported_sands: int
+    unreported_sands: int
+    lower_bound: bool
+
+
+def field_ooip(field_code: str, sand_oip_bbl: object, unreported_sands: object = 0) -> FieldOOIP:
+    """Sum the atlas oil in place (bbl) of the sands of one field.
+
+    ``sand_oip_bbl`` holds the ``OIP`` value of each sand that reports one: a
+    non-empty 1-D sequence or array, finite and >= 0, with a sum > 0.
+    ``unreported_sands`` counts the field's sands with a blank ``OIP``: a whole
+    number >= 0. When it is above zero the sum is a lower bound.
+    """
+    code = _text("field_code", field_code)
+    values = non_negative_values(f"{code} sand_oip_bbl", sand_oip_bbl)
+    if values.ndim != 1 or values.size == 0:
+        raise ValueError(f"{code} sand_oip_bbl must be a non-empty 1-D list of sands")
+    total = positive(f"{code} oil in place", values.sum())
+    missing = non_negative(f"{code} unreported_sands", unreported_sands)
+    if not missing.is_integer():
+        raise ValueError(f"{code} unreported_sands must be a whole number, got {unreported_sands!r}")
+    return FieldOOIP(code, total, int(values.size), int(missing), missing > 0)
 
 
 @dataclass(frozen=True)
@@ -63,6 +128,7 @@ class RecoveryComparison:
     architecture_effect_separable: bool
     within_play_dry_to_subsea_ratio: dict[str, float]
     caveats: tuple[str, ...]
+    production_scope: Optional[str] = None
 
 
 def _is_dry(access_class: AccessClass) -> bool:
@@ -93,6 +159,10 @@ def _row(f: FieldRecord) -> RecoveryRow:
         if cum > ooip:
             raise ValueError(f"{name}: cumulative oil {cum} exceeds OOIP {ooip}")
         rf = cum / ooip
+    if not isinstance(f.ooip_lower_bound, (bool, np.bool_)):
+        raise TypeError(f"{name}: ooip_lower_bound must be a bool, got {f.ooip_lower_bound!r}")
+    if f.ooip_lower_bound and rf is None:
+        raise ValueError(f"{name}: ooip_lower_bound needs an ooip_bbl")
     return RecoveryRow(name, f.access_class, _text("play", f.play), cum, int(wells),
                        per_well, per_year, rf)
 
@@ -102,8 +172,8 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
 
     Returns one row per field, the dry-to-subsea ratio of pooled cumulative
     per well within each play that holds both architectures, and caveats.
-    Raises ``ValueError`` for an empty input, repeated names or mixed
-    well-count units.
+    Raises ``ValueError`` for an empty input, repeated names, mixed
+    well-count units or mixed production scopes (field, lease, not stated).
     """
     if not fields:
         raise ValueError("fields must hold at least one FieldRecord")
@@ -111,6 +181,10 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
     if len(units) != 1:
         raise ValueError(f"all fields shall count wells in one unit, got {sorted(units)}")
     rows = tuple(_row(f) for f in fields)
+    scopes = {_scope(r.name, f.production_scope) for r, f in zip(rows, fields)}
+    if len(scopes) != 1:
+        raise ValueError("all fields shall sum oil and count wells over one scope, got "
+                         + ", ".join(sorted(str(s) for s in scopes)))
     if len({r.name for r in rows}) != len(rows):
         raise ValueError("field names must be unique")
 
@@ -131,11 +205,83 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
         caveats.append("architecture and play are confounded: no play holds both a "
                        "dry-tree and a subsea field, so the per-well difference mixes "
                        "architecture with reservoir quality")
+    elif both:
+        single = [p for p in sorted({r.play for r in rows})
+                  if len({_is_dry(r.access_class) for r in rows if r.play == p}) == 1]
+        if single:
+            caveats.append("architecture and play are confounded in " + ", ".join(single)
+                           + ": each holds one architecture only, so its per-well "
+                           "difference against another play mixes architecture with "
+                           "reservoir quality")
     if any(r.recovery_factor is None for r in rows):
         caveats.append("cumulative oil per well is not a recovery factor: OOIP not "
                        "supplied for every field")
+    bounded = [f.name.strip() for f in fields if f.ooip_lower_bound]
+    if bounded:
+        caveats.append("OOIP omits sands that report no oil in place for "
+                       + ", ".join(bounded) + ": the recovery factor is an upper bound")
     years = {r.name: f.producing_years for r, f in zip(rows, fields)}
     if None in years.values() or len(set(years.values())) > 1:
         caveats.append("fields differ in producing age (or age not given): "
                        "cumulative per well is not comparable as ultimate recovery")
-    return RecoveryComparison(rows, units.pop(), bool(ratios), ratios, tuple(caveats))
+    return RecoveryComparison(rows, units.pop(), bool(ratios), ratios, tuple(caveats),
+                              scopes.pop())
+
+
+def _cell(label: str, value: object) -> str:
+    text = _text(label, value)
+    if "|" in text or "\n" in text or "\r" in text:
+        raise ValueError(f"{label} must not hold '|' or a line break, got {value!r}")
+    return text
+
+
+def _mmbbl(label: str, value: object) -> str:
+    return f"{non_negative(label, value) / 1e6:,.2f}"
+
+
+def recovery_table(comparison: RecoveryComparison) -> str:
+    """Render ``comparison`` as a Markdown side-by-side table with its caveats.
+
+    Oil volumes are in MMbbl (two decimals), the recovery factor in percent
+    (one decimal); a value not supplied prints ``n/a``. The caption follows the
+    table. Raises ``TypeError`` when ``comparison`` is not a
+    ``RecoveryComparison`` and ``TypeError``/``ValueError`` for a row value
+    outside the domain ``compare_recovery`` produces.
+    """
+    if not isinstance(comparison, RecoveryComparison):
+        raise TypeError(f"comparison must be a RecoveryComparison, got {comparison!r}")
+    unit = _cell("well_count_unit", comparison.well_count_unit)
+    lines = [
+        f"| Field | Architecture | Play | Cumulative oil (MMbbl) | Wells ({unit}) "
+        "| Oil per well (MMbbl) | Oil per well-year (MMbbl/yr) | Recovery factor |",
+        "|---|---|---|---:|---:|---:|---:|---:|",
+    ]
+    for r in comparison.rows:
+        if not isinstance(r, RecoveryRow):
+            raise TypeError(f"rows must hold RecoveryRow, got {r!r}")
+        name = _cell("name", r.name)
+        if not isinstance(r.access_class, AccessClass):
+            raise TypeError(f"{name}: access_class must be an AccessClass, got {r.access_class!r}")
+        wells = positive(f"{name} well_count", r.well_count)
+        if not wells.is_integer():
+            raise ValueError(f"{name} well_count must be a whole number, got {r.well_count!r}")
+        per_year = ("n/a" if r.cum_per_well_year_bbl is None
+                    else _mmbbl(f"{name} cum_per_well_year_bbl", r.cum_per_well_year_bbl))
+        rf = ("n/a" if r.recovery_factor is None
+              else f"{100 * in_range(f'{name} recovery_factor', r.recovery_factor, 0, 1):.1f}%")
+        lines.append(
+            f"| {name} | {r.access_class.value} | {_cell('play', r.play)} "
+            f"| {_mmbbl(f'{name} cumulative_oil_bbl', r.cumulative_oil_bbl)} | {int(wells)} "
+            f"| {_mmbbl(f'{name} cum_per_well_bbl', r.cum_per_well_bbl)} | {per_year} | {rf} |"
+        )
+    scope = comparison.production_scope
+    scope = "" if scope is None else f", per {_scope('comparison', scope)}"
+    ratios = ", ".join(f"{_cell('play', play)}: {positive(f'{play} ratio', ratio):.2f}"
+                       for play, ratio in comparison.within_play_dry_to_subsea_ratio.items())
+    lines += ["", "Table: dry-tree vs subsea recovery comparison, cumulative oil per "
+              f"well counted as {unit}{scope}.", "",
+              "Within-play dry/subsea ratio of oil per well: "
+              + (ratios or "none (no play holds both architectures)")]
+    if comparison.caveats:
+        lines += ["", "Caveats:"] + [f"- {_cell('caveat', c)}" for c in comparison.caveats]
+    return "\n".join(lines) + "\n"

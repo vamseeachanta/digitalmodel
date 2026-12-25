@@ -284,8 +284,11 @@ the values against closed-form volumes and extents.
 `digitalmodel.cad.step_mesh.tessellate_step` meshes the faces of the same
 STEP solids with OpenCASCADE `BRepMesh` and returns the triangles as a
 `CadGeometry` in metres, which `write_stl` and `write_gltf` export. The caller
-sets the chord deflection in metres and the angular deflection in radians,
-(0, pi]; triangles on reversed faces are flipped so every normal points out of
+sets the chord deflection in metres, at least 1e-7, and the angular deflection
+in radians, [1e-12, pi]; smaller values are refused because the kernel
+rejects them (Precision::Confusion and Precision::Angular). Only faces that
+bound a solid are meshed, so a free face or open shell in the same file is left
+out. Triangles on reversed faces are flipped so every normal points out of
 the solid. Facets are chords of curved faces: a synthetic cylinder's faceted
 volume lies within 1% below the closed form, and a drilled box checks the hole
 wall's outward winding. Watertightness and fidelity are NOT_EVALUATED.
@@ -293,8 +296,12 @@ wall's outward winding. Watertightness and fidelity are NOT_EVALUATED.
 `digitalmodel.cad.step_volume.mesh_step_tetra` passes those outward
 triangles to gmsh (the `cfd` extra, GPL, free for commercial use) as one
 discrete surface, merges coincident nodes and fills the enclosed volume with
-linear tetrahedra, without the gmsh OpenCASCADE kernel. The tetrahedra must
-all have positive volume and sum to the facet volume within 1e-9 (relative).
+linear tetrahedra, without the gmsh OpenCASCADE kernel. Zero-area triangles
+that the tessellation leaves at a pole or apex (sphere, cone, domed head) are
+dropped first. The tetrahedra must all have positive volume and sum to the
+facet volume within 1e-9 (relative). All solids share one surface loop, so a
+closed internal cavity or a nested solid fails that check and is refused, and
+separate solids touching on an edge share its merged nodes.
 `write_c3d4_inp` writes the nodes and `*ELEMENT, TYPE=C3D4` cards only;
 material, section, boundary and step cards belong to the analysis deck. A
 synthetic box fills to 10 x 20 x 30 mm3 = 6.0e-6 m3, and, where `ccx` is
@@ -312,8 +319,28 @@ tessellation chord deflection and is required when a STEP input is given;
 `report.json` is schema version 2. A synthetic 8 DXF + 1 box + 1 malformed
 STEP batch passes 9 of 10 (90.0%).
 
-The remaining issue scope is open: real DWG conversion through LibreDWG and
-a one-minute complete rebuild.
+`.dwg` inputs join the same batch through a `DwgConverter` (`dwg_converter=`
+in the API, or `--dwg-command` with `--dwg-timeout` seconds on the command
+line). The command line is split by `shlex` but never run by a shell, and
+needs both `{input}` and `{output}`. On Linux and macOS shell quoting rules
+apply, so a backslash escapes the next character. On Windows backslashes are
+kept and one pair of surrounding double or single quotes is removed from each
+argument, so `C:\tools\dwg2dxf.exe {input} {output}` works unquoted and a path
+with spaces is quoted. The timeout is in seconds, > 0 and at most
+`threading.TIMEOUT_MAX`, the longest wait the platform accepts. A relative
+`--output` is taken from the current directory. A DWG row
+(`"format": "dwg"`) has the checks input, dwg_to_dxf, geometry_and_units,
+json, svg and artifacts; it counts only when all six pass. The converter reads
+the retained `source.dwg` snapshot and writes its `converted.dxf` and
+`converter.log` in a fresh `cad-converter-*` subfolder of that input's numbered
+directory; `outputs` lists that DXF path with the JSON and SVG. A nonzero
+exit, a timeout or a missing DXF fails dwg_to_dxf. The report's toolchain
+records the converter's executable name only. Tests use a synthetic
+copy-a-DXF converter, so they establish the call path, not DWG fidelity.
+
+The remaining issue scope is open: a run with a real DWG decoder such as
+LibreDWG (its `dwg2dxf` options are not confirmed here) and a one-minute
+complete rebuild.
 
 The SVG API basis is the ezdxf drawing add-on documentation,
 [SVGBackend usage](https://ezdxf.readthedocs.io/en/stable/addons/drawing.html#svgbackend).

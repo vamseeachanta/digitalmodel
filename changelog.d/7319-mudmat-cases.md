@@ -1,0 +1,1 @@
+- Added the mudmat V-H-M failure envelope (largest V with V <= V_ult(V, H, M)) and a solver-neutral case matrix with unfactored bearing and sliding utilisations, built on mudmat_bearing_capacity (#7319).
