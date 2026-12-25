@@ -17,7 +17,7 @@ from digitalmodel.code_checks.plan_appraisal import run_appraisal
 # Pb = (2 t / (D - t)) * min(fy, fu/1.15) * 2/sqrt(3); D=500, t=20, fy=450
 PB = (2.0 * 20.0 / 480.0) * 450.0 * (2.0 / math.sqrt(3.0))
 # Pel = 2 E (t/D)^3 / (1 - nu^2) = 2*207000*0.04^3/0.91 = 29.11648352
-# Pp = fy * 2t/D = 450 * 0.04 = 36; f0 = 0.005, D/t = 25.
+# Pp = fy * 2t/D = 450 * 0.08 = 36; f0 = 0.005, D/t = 25.
 # Smallest root on [0, Pel] of (x - Pel)(x^2 - Pp^2) - x Pel Pp f0 D/t.
 PC = 24.50173434
 
@@ -268,3 +268,176 @@ def test_output_states_basis_and_unverified_clauses():
     assert basis["assumptions"]["alpha_fab"] == 1.0
     assert all("not verified" in r["reference"] for r in result["checks"])
     json.dumps(result)
+
+
+# --- second reader, after-merge read (follow-up to #5946) -------------------
+# DNV-OS-F101 (Oct 2013) Table 5-2 (p.68): gamma_m = 1.15 (SLS/ULS/ALS).
+# Table 5-3 (p.69) gamma_SC low/medium/high: containment 1.046/1.138/1.308,
+# other 1.04/1.14/1.26. Products: containment 1.2029/1.3087/1.5042,
+# collapse 1.196/1.311/1.449.
+
+
+def _deep(**factors):
+    return _packet(internal_pressure=0.0, external_pressure=22.0,
+                   resistance_factors=factors)  # fmt: skip
+
+
+@pytest.mark.parametrize("pc, col", [
+    (1, 1), (1.0, 1.0), (1.1, 1.1), (np.int64(1), np.int32(1)),
+    (1.3087, 1.3087),  # containment value copied onto collapse
+    (1.2029, 1.311),  # low containment with medium collapse: two classes
+    (1.6, 1.6),  # above every class, still not a tabulated pair
+])  # fmt: skip
+def test_point1_non_tabulated_factor_is_a_screen_not_a_code_pass(pc, col):
+    # 22/24.50173434 = 0.8978956 with factor 1: passes, but no code pass.
+    result = run_appraisal(_deep(pressure_containment=pc, collapse=col))
+    assert result["code_pass"] is None
+    assert result["basis"] == "unfactored screen"
+    assert all(r["safety_class"] is None for r in result["checks"])
+
+
+def test_point1_factor_one_utilisation_is_still_reported():
+    result = run_appraisal(_deep(pressure_containment=1, collapse=1))
+    assert _row(result, "collapse")["utilization"] == pytest.approx(0.8978956, abs=1e-7)
+    assert result["passes"] is True and result["code_pass"] is None
+
+
+def test_point1_lowest_tabulated_pair_fails_the_same_pipe():
+    # 1.196 * 22 = 26.312; 26.312 / 24.50173434 = 1.0738832.
+    result = run_appraisal(_deep(pressure_containment=1.2029, collapse=1.196))
+    row = _row(result, "collapse")
+    assert row["utilization"] == pytest.approx(1.0738832, abs=1e-7)
+    assert row["safety_class"] == "low"
+    assert result["basis"] == "factored code check"
+    assert result["code_pass"] is False
+
+
+@pytest.mark.parametrize("cls, pc, col", [
+    ("low", 1.15 * 1.046, 1.15 * 1.04),
+    ("medium", np.float32(1.3087), np.float32(1.311)),
+    ("high", 1.5042, 1.449),
+])  # fmt: skip
+def test_point1_tabulated_pairs_are_code_checks(cls, pc, col):
+    result = run_appraisal(_packet(resistance_factors={
+        "pressure_containment": pc, "collapse": col}))  # fmt: skip
+    assert {r["safety_class"] for r in result["checks"]} == {cls}
+    assert result["code_pass"] is True
+    # The tabulated value is used, so 1.15*1.046 and np.float32 match exactly.
+    tab = {"low": (1.2029, 1.196), "medium": (1.3087, 1.311),
+           "high": (1.5042, 1.449)}[cls]  # fmt: skip
+    assert _row(result, "pressure_containment")["resistance_factor"] == tab[0]
+    assert _row(result, "collapse")["resistance_factor"] == tab[1]
+
+
+@pytest.mark.parametrize("value, used", [
+    (0.001, 0.005), (0.0, 0.005), (0.004999, 0.005), (np.float32(0.001), 0.005),
+    (0.005, 0.005), (0.0051, 0.0051), (np.int64(0), 0.005),
+])  # fmt: skip
+def test_point2_reported_ovality_is_the_one_the_solver_used(value, used):
+    packet = _packet(internal_pressure=0.0, external_pressure=20.0)
+    packet["pipe"]["ovality"] = value
+    result = run_appraisal(packet)
+    assumptions = result["calculation_basis"]["assumptions"]
+    assert assumptions["ovality"] == used
+    assert assumptions["ovality_input"] == pytest.approx(float(value))
+    if used == 0.005:
+        assert _row(result, "collapse")["capacity"] == pytest.approx(PC, abs=1e-8)
+
+
+def test_point2_negative_ovality_rejected():
+    packet = _packet()
+    packet["pipe"]["ovality"] = -0.001
+    with pytest.raises(ValueError, match="ovality"):
+        run_appraisal(packet)
+
+
+def test_point3_overflow_does_not_make_a_zero_submission_agree():
+    # 2 * (1e308 - 5) / 43.30127019 = 4.6188e306, finite.
+    result = run_appraisal(_packet(
+        internal_pressure=1e308, resistance_factors={"pressure_containment": 2},
+        submitted={"pressure_containment": 0}))  # fmt: skip
+    row = _row(result, "pressure_containment")
+    assert math.isfinite(row["utilization"])
+    assert row["utilization"] == pytest.approx(2.0 * (1e308 / PB), rel=1e-12)
+    assert row["utilization"] == pytest.approx(4.6188e306, rel=1e-4)
+    assert row["discrepancy"] is True
+    assert result["submission_agrees"] is False
+    json.dumps(result, allow_nan=False)
+
+
+def test_point3_submission_of_1e300_is_a_discrepancy():
+    result = run_appraisal(_packet(
+        internal_pressure=1e308, resistance_factors={"pressure_containment": 2},
+        submitted={"pressure_containment": 1e300}))  # fmt: skip
+    assert result["submission_agrees"] is False
+
+
+def test_point3_unrepresentable_utilisation_refused():
+    # Pb = (40/480) x min(1e-10, 1e-10/1.15) x 2/sqrt(3) = 8.367e-12 MPa; 1e308/Pb
+    # overflows even without the factor: refuse, never report inf.
+    packet = _packet(internal_pressure=1e308, external_pressure=0.0,
+                     resistance_factors={"pressure_containment": 1.5042,
+                                         "collapse": 1.449},
+                     submitted={"pressure_containment": 0})  # fmt: skip
+    packet["pipe"].update(SMYS=1e-10, Fu=1e-10)
+    with pytest.raises(ValueError, match="utili"):
+        run_appraisal(packet)
+
+
+def test_point3_huge_integer_raises_value_error():
+    with pytest.raises(ValueError, match="internal_pressure"):
+        run_appraisal(_packet(internal_pressure=10**400))
+
+
+_TIME_VALUES = [
+    np.timedelta64(30, "ns"),
+    np.timedelta64(30),
+    np.timedelta64(30, "s"),
+    np.timedelta64("NaT"),
+    np.datetime64("NaT"),
+    np.datetime64(30, "ns"),
+    np.datetime64("2026-12-24"),
+]
+
+
+@pytest.mark.parametrize("value", _TIME_VALUES, ids=repr)
+@pytest.mark.parametrize("field", ["internal_pressure", "external_pressure"])
+def test_point4_time_value_refused_as_pressure(field, value):
+    with pytest.raises(ValueError, match=field):
+        run_appraisal(_packet(**{field: value}))
+
+
+@pytest.mark.parametrize("value", _TIME_VALUES, ids=repr)
+def test_point4_time_value_refused_as_wall_factor_or_submission(value):
+    packet = _packet()
+    packet["pipe"]["t"] = value
+    with pytest.raises(ValueError, match="pipe.t"):
+        run_appraisal(packet)
+    with pytest.raises(ValueError, match="resistance_factors.collapse"):
+        run_appraisal(_packet(resistance_factors={"collapse": value}))
+    with pytest.raises(ValueError, match="submitted.collapse"):
+        run_appraisal(_packet(submitted={"collapse": value}))
+
+
+def test_point4_datetime_column_difference_refused():
+    # What a datetime64[ns] column difference gives a caller.
+    start = np.array(["2026-12-24T00:00:00"], dtype="datetime64[ns]")
+    diff = (start + np.timedelta64(30, "ns") - start)[0]
+    assert diff.dtype == np.dtype("m8[ns]")
+    with pytest.raises(ValueError, match="time"):
+        run_appraisal(_packet(internal_pressure=diff))
+
+
+def test_numpy_integer_and_float_types_still_accepted():
+    packet = _packet(internal_pressure=np.uint16(30), external_pressure=np.int8(5))
+    packet["pipe"]["t"] = np.float32(20.0)
+    row = _row(run_appraisal(packet), "pressure_containment")
+    assert row["utilization"] == pytest.approx(25.0 / PB)
+
+
+def test_docstring_names_local_incidental_pressure():
+    import digitalmodel.code_checks.plan_appraisal as pa
+
+    assert "p_li" in pa.__doc__
+    result = run_appraisal(_packet())
+    assert "p_li" in result["calculation_basis"]["assumptions"]["internal_pressure"]
