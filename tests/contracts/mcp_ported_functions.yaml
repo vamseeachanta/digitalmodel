@@ -240,3 +240,10 @@ functions:
     output: min_preheat_c
     expected: 78.56905755701177
     source: hand, CET = 0.15 + 1.42/10 + 0.15/20 + 0.10/40 = 0.302; Tp = 697 CET + 160 tanh(30/35) + 62 x 5^0.35 + (53 CET - 32) x 1.5 - 328 = 78.569 degC (EN 1011-2 method B, CET; aceengineer-website#546 golden case, tests/materials/test_weld_preheat.py::test_preheat_hand_value)
+  - path: digitalmodel.naval_architecture.holtrop_mennen.hull_resistance_holtrop
+    tool: hull_resistance_holtrop
+    tool_file: mcp-server/tools/hull-resistance-holtrop.js
+    parameters: [length_waterline_m, beam_m, draft_m, draft_forward_m, displacement_volume_m3, midship_coefficient, waterplane_coefficient, lcb_percent_lwl_forward, stern_shape_cstern, bulb_transverse_area_m2, bulb_centre_height_m, transom_area_m2, appendage_areas_m2, appendage_form_factors, speeds_knots]
+    output: rt_n
+    expected: 1792190.5516663478
+    source: website parity, H82 p. 170 numerical example at 25 kn (printed RT 1793.26 kN; this value is -0.06 %), aceengineer-website#573 golden case; tests/naval_architecture/test_hull_resistance_holtrop_7715.py::test_published_example_at_25_knots
