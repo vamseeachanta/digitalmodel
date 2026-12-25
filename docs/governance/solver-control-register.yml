@@ -127,7 +127,7 @@ rows:
   C5_note: 'copies only committed examples/ansys/cylinder-benchmark evidence, checked by digest, into examples/ansys/cylinder-runtime; no new native output promoted'
 - module: src/digitalmodel/ansys/mapdl_queue.py
   calls:
-  - 70
+  - 75
   C1: absent
   C1_note: 'partial: the deck SHA-256 is taken at launch and rechecked after the run (a change fails the job) and the release is recorded; the executable and argv are not bound to an approved packet'
   C1_evidence:
@@ -169,8 +169,8 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/benchmark/solvers.py
   calls:
-  - 285
-  - 325
+  - 303
+  - 349
   C1: absent
   C1_note: 'partial: run_mapdl records the deck SHA-256 after the run; the executable, argv and release are not bound to an approved packet before launch'
   C1_evidence:
@@ -326,7 +326,7 @@ rows:
   C5_note: 'build_case writes the case and its manifest under the caller destination; docs/ is named only as the cited geometry source; no native header copied'
 - module: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py
   calls:
-  - 267
+  - 294
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
@@ -342,8 +342,8 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/runner.py
   calls:
-  - 673
-  - 754
+  - 675
+  - 756
   C1: not-assessed
   C2: absent
   finding: 'partial: the detached path starts the solver in its own session and kills the process group
