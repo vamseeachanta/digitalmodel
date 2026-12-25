@@ -138,6 +138,7 @@ paths = [
     "tests/floating_wind/test_tradespace_economics.py",
     "tests/floating_wind/test_tradespace_economics_report_7105.py",
     "tests/floating_wind/test_economics_report_7105.py",
+    "tests/floating_wind/test_economics_workflow_report_7105.py",
     "tests/floating_wind/test_worked_example.py",
     "tests/floating_wind/test_workflow.py",
     "tests/governance/test_identifier_gate_retirement.py",
