@@ -4,9 +4,11 @@
   with CYw, CMw, CYc and CMc negated; CXw and CXc keep their sign. The rule is
   relative to the table's own heading and +y convention and assumes a hull
   symmetric about its centreline. A table with any sample between 180 and
-  360 deg is read directly; a 360 row that differs from the 0 row with no other
-  port sample raises `ValueError`, as do port samples at some displacements
-  only. Callers that negated CY/CM themselves for such headings must remove
+  360 deg is read directly; when it has 0 rows and no 360 row, its 0 rows
+  also serve as 360 rows, so headings past the last port heading interpolate
+  toward 0 deg. A 360 row that differs from the 0 row with no other port
+  sample raises `ValueError`, as do port samples at some displacements
+  only (checked per displacement, whatever the `vessel_type` field holds). Callers that negated CY/CM themselves for such headings must remove
   that correction. Full 0-360 tables were previously folded to 360 - h, so
   their port rows were ignored; they now take effect, and workarounds for the
   old fold must be removed. `OCIMFCoefficients.heading` is now

@@ -36,15 +36,8 @@ CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "parship-passer-699ft": "#5972: floored Simpson spacing (13 ft, not 13.98) and stations; surge -6.658 %",
-    "parship-passer-725ft": "#5972: floored Simpson spacing (14 ft, not 14.5) and stations; surge -3.322 %",
     "ocimf-current-stern-1ms-default-areas": "#5973: longitudinal current force on B T, not L_BP T",
     "ocimf-current-45deg-1p5ms-default-areas": "#5973: longitudinal current force on B T, not L_BP T",
-    "ocimf-wind-315deg-port-quarter": "#5974: port heading keeps the starboard sign of C_Y",
-    "ocimf-wind-270deg-port-beam": "#5974: port heading keeps the starboard sign of C_Y",
-    "ocimf-wind-minus45-port-quarter": "#5974: port heading keeps the starboard sign of C_Y",
-    "wind-nan-direction-refused": "#5975: NaN direction returns NaN forces",
-    "wind-nan-yaw-refused": "#5975: NaN yaw returns NaN forces",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation", "api_expectation"}

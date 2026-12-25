@@ -349,18 +349,25 @@ class OCIMFDatabase:
 
     def _setup_interpolators(self):
         """Set up 2D interpolators for each coefficient."""
+        self.has_port_data = self._detect_port_data()
+        table = self.data
+        heading = table['heading'].astype(float)
+        if self.has_port_data and (heading == 0).any() and not (heading == 360).any():
+            # A full-circle table read directly needs 360 = 0 to interpolate
+            # between its last port heading and 360 deg; append the 0 rows as 360.
+            table = pd.concat([table, table[heading == 0].assign(heading=360.0)],
+                              ignore_index=True)
+
         # Get unique headings and displacements
-        self.headings = np.sort(self.data['heading'].unique())
-        self.displacements = np.sort(self.data['displacement'].unique())
+        self.headings = np.sort(table['heading'].unique())
+        self.displacements = np.sort(table['displacement'].unique())
 
         # Create interpolators for each coefficient
         self.interpolators = {}
         coefficients = ['CXw', 'CYw', 'CMw', 'CXc', 'CYc', 'CMc']
 
         for coef in coefficients:
-            self.interpolators[coef] = _CoefficientInterpolator(self.data, coef)
-
-        self.has_port_data = self._detect_port_data()
+            self.interpolators[coef] = _CoefficientInterpolator(table, coef)
 
     def _detect_port_data(self) -> bool:
         """Return True when the table holds its own port-side samples.
@@ -370,7 +377,9 @@ class OCIMFDatabase:
         0-degree row; it carries no port information, so port headings are
         still mirrored from the starboard half. A 360 row that differs from
         the 0 row is ambiguous and rejected. Port samples must cover every
-        displacement or none; mixed coverage is rejected.
+        displacement or none; mixed coverage is rejected. A table read
+        directly without a 360 row gets its 0 rows appended as 360 rows in
+        _setup_interpolators.
         """
         headings = self.data['heading'].astype(float)
         keys = ['displacement'] + (['vessel_type'] if 'vessel_type' in self.data else [])
@@ -378,7 +387,9 @@ class OCIMFDatabase:
         if is_port.any():
             # Port coverage must be uniform: interpolation across displacements
             # cannot mix mirrored and directly read samples.
-            covered = is_port.groupby([self.data[k] for k in keys]).any()
+            # Group by displacement only: the interpolators ignore vessel_type,
+            # and a blank vessel_type would drop rows from the grouping.
+            covered = is_port.groupby(self.data['displacement'].to_numpy(float)).any()
             if not covered.all():
                 lacking = [str(k) for k in covered[~covered].index.tolist()]
                 raise ValueError(
@@ -431,6 +442,8 @@ class OCIMFDatabase:
             ``table_heading`` the angle used for interpolation, after
             clamping to the table's heading range. A table with port samples
             for some displacements but not others raises ``ValueError``.
+            A table read directly that has 0 rows but no 360 row uses its 0
+            rows as 360 rows, so headings near 360 interpolate toward 0.
         """
         requested = float(heading) % 360
         heading_norm = requested

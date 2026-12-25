@@ -276,3 +276,62 @@ def test_head_and_stern_values_are_pinned(db, heading, cx):
     c = db.get_coefficients(heading, DISP)
     assert (c.CXw, c.CXc) == pytest.approx(cx)
     assert (c.CYw, c.CMw, c.CYc, c.CMc) == pytest.approx((0.0, 0.0, 0.0, 0.0))
+
+
+# --- Second-reader round 3 -------------------------------------------------
+
+@pytest.mark.parametrize("blank", ["all", "100000"])
+def test_blank_vessel_type_does_not_bypass_mixed_coverage(db, blank):
+    # Point 2: a blank vessel_type was dropped by groupby, so the guard passed
+    # and 315 deg at 100,000 t read CYw 0 instead of -0.25.
+    data = _closed_with_port_sample(db.data)
+    mask = slice(None) if blank == "all" else (data.displacement == DISP)
+    data.loc[mask, "vessel_type"] = np.nan
+    text = data.to_csv(index=False)
+    assert ",100000.0,0.0," in text  # the field is really empty in the CSV
+    with pytest.raises(ValueError, match="mixed port coverage"):
+        OCIMFDatabase(io.StringIO(text))
+
+
+def test_blank_vessel_type_with_full_port_coverage_reads_directly(db):
+    data = db.data
+    port = data[data.heading == 45].assign(
+        heading=315.0, CYw=-0.25, CMw=-0.05, CYc=-0.3, CMc=-0.1)
+    full = _db_from(pd.concat([data, port]).assign(vessel_type=np.nan))
+    assert full.has_port_data
+    assert full.get_coefficients(315, DISP).CYw == pytest.approx(-0.25)
+
+
+def _mirror_0_to_345(db):
+    data = db.data
+    port = data[(data.heading > 0) & (data.heading < 180)].copy()
+    port["heading"] = 360.0 - port["heading"]
+    for col in ("CYw", "CMw", "CYc", "CMc"):
+        port[col] = -port[col]
+    return _db_from(pd.concat([data, port]))
+
+
+@pytest.mark.parametrize("heading", [352.5, np.int32(-8), np.float32(352.5)])
+def test_full_table_without_360_row_closes_through_0(db, heading):
+    # Point 3: a 0-345 table clamped 345-360 to 345 deg. With 360 = 0:
+    # CXw = (0.833333 + 1) / 2 = 0.916667, CYw = (-0.083333 + 0) / 2 = -0.041667.
+    full = _mirror_0_to_345(db)
+    assert full.has_port_data
+    assert 360.0 not in full.data.heading.to_numpy()  # caller's data unchanged
+    import warnings as _w
+    with _w.catch_warnings():
+        _w.simplefilter("error")  # no "outside database range" warning
+        c = full.get_coefficients(heading, DISP)
+    h = float(heading) % 360
+    frac = (h - 345.0) / 15.0
+    assert c.CXw == pytest.approx(0.833333333 + frac * (1 - 0.833333333))
+    assert c.CYw == pytest.approx(-0.083333333 * (1 - frac))
+    assert c.table_heading == pytest.approx(h)
+
+
+def test_full_table_without_360_row_wind_sway(db):
+    # 30 m/s, 5,000 m2: q A = 0.5 x 1.225 x 30^2 x 5,000 = 2,756,250 N;
+    # Fy = 2,756,250 x -0.041667 = -114,843.75 N (head before fix: -229,687.5 N).
+    full = _mirror_0_to_345(db)
+    c = full.get_coefficients(352.5, DISP)
+    assert 2756250.0 * c.CYw == pytest.approx(-114843.75)

@@ -38,6 +38,9 @@ Input gaps and limits:
 
 `get_coefficients` wraps any heading to [0, 360). The result's `heading` is
 that wrapped request; `table_heading` is the angle the table was interpolated at.
+Accepted input: any real heading convertible by `float()` (Python, NumPy
+integer or float scalars, one-element arrays); a NaN or infinite heading gives
+NaN coefficients; `None` raises `TypeError`.
 
 Sign rule. For a hull and superstructure symmetric about the centreline,
 reflection in the centreline plane maps heading `h` to `360 - h`, keeps `Fx`,
@@ -56,12 +59,22 @@ When it applies:
   180 is read at `360 - h` with `CYw`, `CMw`, `CYc` and `CMc` negated.
 - A table with any sample strictly between 180 and 360 degrees holds its own
   port data and is read directly, without mirroring.
+- Such a table needs no 360 row: if it has 0 rows and no 360 row, its 0 rows
+  are also used as 360 rows, so a heading between its last port heading and
+  360 interpolates toward the 0 row. Example: a mirror table tabulated 0–345
+  in 15-degree steps, wind 30 m/s, 5,000 m²: at 352.5 degrees
+  `CXw = (0.833333 + 1) / 2 = 0.916667` and
+  `CYw = (-0.083333 + 0) / 2 = -0.041667`, so
+  `Fy = 551.25 × 5,000 × -0.041667 = -114,843.75 N`. Without the closure the
+  heading was clamped to 345 degrees (`Fy = -229,687.5 N`). A table with no
+  0 row is not closed, and headings outside its range are clamped.
 - A 360 row that differs from the 0 row, with no other port sample, is
   ambiguous and is rejected with `ValueError`.
 - Port samples must cover every displacement or none. A table with port
   samples at some displacements only is rejected with `ValueError`, because
   interpolation across displacements cannot mix mirrored and directly read
-  samples.
+  samples. Coverage is checked per displacement; `vessel_type` is not used,
+  so blank `vessel_type` fields do not change the check.
 - `table_heading` is the angle actually used: a heading outside the table's
   range is clamped to it (with a warning), and `table_heading` records the
   clamped angle while `heading` keeps the request.
