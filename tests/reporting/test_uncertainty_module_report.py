@@ -24,7 +24,7 @@ def builder():
     return module
 
 
-def close(actual, expected, rel=1e-12):
+def close(actual, expected, rel=1e-11):
     assert actual == pytest.approx(expected, rel=rel, abs=1e-12)
 
 

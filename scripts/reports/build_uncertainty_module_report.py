@@ -84,6 +84,18 @@ def embedded_json(value):
     ).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
+def tidy(value):
+    """Round floats to 12 significant digits so that BLAS last-digit differences
+    between platforms (least squares, Latin Hypercube mapping) leave the bytes unchanged."""
+    if isinstance(value, float):
+        return float(f"{value:.12g}")
+    if isinstance(value, dict):
+        return {k: tidy(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [tidy(v) for v in value]
+    return value
+
+
 def records(frame):
     return [{k: float(v) for k, v in row.items()} for row in frame.to_dict(orient="records")]
 
@@ -100,7 +112,7 @@ def calculate():
     torn = tornado(runs, ["a", "b"], "y")
     spear = spearman_ranks(runs, ["a", "b"], "y")
     result = run_study(UncertaintyStudy.model_validate(i["study"]))
-    return {
+    return tidy({
         "inputs": i,
         "fixed": {
             "y": [float(v) for v in runs["y"]],
@@ -119,7 +131,7 @@ def calculate():
                          for r in result.spearman.to_dict(orient="records")],
             "screening_fraction": result.screening_fraction,
         },
-    }
+    })
 
 
 def inventory_rows():
@@ -174,7 +186,7 @@ nav a {{ margin-right: 1em; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For the fixed five-row design and y = 2 a + 0.5 b, the public API gives P10 {p['p10']:.3f}, P50 {p['p50']:.3f} and P90 {p['p90']:.3f}. The standardized regression coefficients are {f['tornado'][0]['coefficient']:.4f} for a and {f['tornado'][1]['coefficient']:.4f} for b, and the Spearman ranks are 1.0000 and -0.8000 [H, S]. For the 50-sample Latin Hypercube Arps study, the cumulative volume at 365 days has P10 {sp['p10']:.0f}, P50 {sp['p50']:.0f} and P90 {sp['p90']:.0f} (rate units x days). A share of {s['screening_fraction']:.3f} of samples keeps a rate of at least 600 [S]. Every study row agrees with the Arps hyperbolic closed form, and the hand values in section 5 agree to a relative tolerance of 1e-12 [T].</p>
+<p>For the fixed five-row design and y = 2 a + 0.5 b, the public API gives P10 {p['p10']:.3f}, P50 {p['p50']:.3f} and P90 {p['p90']:.3f}. The standardized regression coefficients are {f['tornado'][0]['coefficient']:.4f} for a and {f['tornado'][1]['coefficient']:.4f} for b, and the Spearman ranks are 1.0000 and -0.8000 [H, S]. For the 50-sample Latin Hypercube Arps study, the cumulative volume at 365 days has P10 {sp['p10']:.0f}, P50 {sp['p50']:.0f} and P90 {sp['p90']:.0f} (rate units x days). A share of {s['screening_fraction']:.3f} of samples keeps a rate of at least 600 [S]. Every study row agrees with the Arps hyperbolic closed form, and the hand values in section 5 agree to a relative tolerance of 1e-11; results are stored to 12 significant digits so that a rebuild on another platform is byte-identical [T].</p>
 <p>The code review found one defect, now fixed: <code>run_matrix</code> took a Python bool output as a number, so a pass/fail flag summarised as 1.0 or 0.0, while <code>numpy.bool_</code> was refused. Three further findings are recorded in section 8. The module propagates the priors the caller gives; it does not choose or justify a prior, and a percentile from it is a sample statistic, not a design value.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
