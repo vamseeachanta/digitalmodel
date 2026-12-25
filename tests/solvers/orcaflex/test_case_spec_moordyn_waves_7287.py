@@ -141,8 +141,10 @@ def test_moordyn_kinematics_match_airy_theory():
 
 
 @pytest.mark.parametrize("wave, message", [
-    ({"theory": "jonswap", "height_m": 4.0, "period_s": 10.0, "heading_deg": 0.0}, "theory"),
-    ({"theory": "jonswap", "hs_m": 4.0, "tp_s": 10.0, "heading_deg": 0.0}, "hs_m"),
+    ({"theory": "stokes5", "height_m": 4.0, "period_s": 10.0, "heading_deg": 0.0}, "theory"),
+    # A JONSWAP sea needs its own keys (test_case_spec_moordyn_jonswap_7287.py).
+    ({"theory": "jonswap", "height_m": 4.0, "period_s": 10.0, "heading_deg": 0.0}, "height_m"),
+    ({"theory": "jonswap", "hs_m": 4.0, "tp_s": 10.0, "heading_deg": 0.0}, "gamma"),
     ({"height_m": 4.0, "period_s": 10.0, "heading_deg": 0.0}, "theory"),
     ({"theory": "airy", "period_s": 10.0, "heading_deg": 0.0}, "height_m"),
     ({"theory": "airy", "height_m": 4.0, "heading_deg": 0.0}, "period_s"),

@@ -141,3 +141,104 @@ def test_invalid_inputs_are_refused(overrides):
 def test_signature_is_keyword_only_for_the_tool():
     params = inspect.signature(cs.buried_pipe_cover_screen).parameters
     assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in params.values())
+
+
+# Berm above the seabed. A symmetric trapezoid of crest width c and side slope
+# s (H:V), height Hb, centred over the pipe. The horizontal slice between
+# heights h1 and h2 above the seabed has area c (h2 - h1) + s [2 Hb (h2 - h1)
+# - (h2^2 - h1^2)]; for the whole berm it is (c + c + 2 s Hb) / 2 x Hb.
+BERM = {"berm_crest_width_m": 2.0, "berm_side_slope_h_per_v": 2.0}
+BERM_LAYERS = [LAYERS[0], dict(LAYERS[1], thickness_m=1.5)]  # rock 1.0 to 2.5 m
+
+
+def test_berm_quantities_and_overburden_match_closed_form():
+    result = screen(layers=BERM_LAYERS, **BERM)
+    q = result["quantities_per_km_m3"]
+    berm_area = (2.0 + (2.0 + 2 * 2.0 * 0.5)) / 2 * 0.5
+    assert berm_area == pytest.approx(1.5, abs=1e-12)
+    # In the trench the rock fills 1.0 m to 2.0 m: 1.0 x 1.0 + 1.5 x (4 - 1).
+    assert q["rock cover"] == pytest.approx(1000 * (5.5 + berm_area), rel=1e-12)
+    assert q["open trench"] == pytest.approx(0.0, abs=1e-9)
+    assert result["berm"]["height_m"] == pytest.approx(0.5, abs=1e-12)
+    assert result["berm"]["area_per_km_m3"] == pytest.approx(1000 * berm_area, rel=1e-12)
+    assert result["cover_over_crown_m"] == pytest.approx(1.8, abs=1e-12)
+    flush = screen()["overburden_block_n_per_m"]
+    assert result["overburden_block_n_per_m"] == pytest.approx(
+        flush + 11000.0 * 0.5 * 0.5, rel=1e-12
+    )
+
+
+def test_berm_split_between_two_layers_above_seabed():
+    layers = LAYERS + [
+        {"name": "armour", "material": "rock", "thickness_m": 0.3,
+         "submerged_unit_weight_n_per_m3": 12000.0},
+        {"name": "top", "material": "rock", "thickness_m": 0.2,
+         "submerged_unit_weight_n_per_m3": 11500.0},
+    ]
+    q = screen(layers=layers, **BERM)["quantities_per_km_m3"]
+    lower = 2.0 * 0.3 + 2.0 * (2 * 0.5 * 0.3 - 0.3**2)
+    upper = 2.0 * 0.2 + 2.0 * (2 * 0.5 * 0.2 - (0.5**2 - 0.3**2))
+    assert q["armour"] == pytest.approx(1000 * lower, rel=1e-12)
+    assert q["top"] == pytest.approx(1000 * upper, rel=1e-12)
+    assert q["armour"] + q["top"] == pytest.approx(1000 * 1.5, rel=1e-12)
+
+
+def test_flush_cover_reports_no_berm():
+    assert screen()["berm"] == {"status": "none", "height_m": 0.0}
+    assert screen(**BERM)["berm"]["height_m"] == 0.0
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"layers": BERM_LAYERS, "berm_crest_width_m": 0.4,
+         "berm_side_slope_h_per_v": 2.0},  # crest narrower than the pipe
+        {"layers": BERM_LAYERS, "berm_crest_width_m": 2.0},  # slope missing
+        {"layers": BERM_LAYERS, "berm_crest_width_m": 2.0,
+         "berm_side_slope_h_per_v": -1.0},
+    ],
+)
+def test_invalid_berm_inputs_are_refused(overrides):
+    with pytest.raises(ValueError):
+        screen(**overrides)
+
+
+# Required download in the same form as upheaval_buckling.py's
+# pipeline.required_download: {value, unit}, unit N/m or lbf/in. The comparator
+# is the exact conversion 1 lbf/in = 4.4482216152605 N / 0.0254 m.
+LBF_PER_IN = 4.4482216152605 / 0.0254
+
+
+def test_required_download_with_unit_matches_n_per_m_value():
+    result = screen(required_download={"value": 40.0, "unit": "lbf/in"})
+    d = result["download"]
+    assert d["required_n_per_m"] == pytest.approx(40.0 * LBF_PER_IN, rel=1e-12)
+    assert d["required_input"] == {"value": 40.0, "unit": "lbf/in"}
+    same = screen(required_download_n_per_m=40.0 * LBF_PER_IN)["download"]
+    assert d["margin_n_per_m"] == pytest.approx(same["margin_n_per_m"], rel=1e-12)
+    assert d["status"] == same["status"]
+
+
+def test_required_download_is_read_as_upheaval_buckling_reads_it():
+    from digitalmodel.subsea.pipeline.upheaval_buckling import UpheavalBuckling
+
+    for demand in ({"value": 8000.0, "unit": "N/m"}, {"value": 40.0, "unit": "lbf/in"}):
+        upheaval = UpheavalBuckling().get_required_download({"required_download": demand})
+        cover = screen(required_download=demand)["download"]["required_n_per_m"]
+        assert cover == upheaval
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"required_download": {"value": 40.0, "unit": "kN/m"}},
+        {"required_download": {"value": 0.0, "unit": "N/m"}},
+        {"required_download": {"value": 40.0}},
+        {"required_download": 8000.0},
+        {"required_download": {"value": 8000.0, "unit": "N/m"},
+         "required_download_n_per_m": 8000.0},
+    ],
+)
+def test_invalid_required_download_is_refused(overrides):
+    with pytest.raises(ValueError, match="required_download"):
+        screen(**overrides)

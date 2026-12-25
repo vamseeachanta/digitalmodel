@@ -67,10 +67,18 @@ built by the same script and rule. 42,789 of the 43,824 hours hold both Hs and
 Tp; the largest hourly Hs is 10.76 m on 2020-10-09T05 UTC.
 ``build_ndbc_42002_multiyear_record`` rebuilds it.
 
-Not established here (#7313): NDBC 44008 years before 2019, NDBC 42002 years
+An earlier 44008 row, ``ndbc-44008-2015-2018``, comes from the historical
+stdmet files 44008h2015 to 44008h2018, built by the same script and rule. The
+station has no 2014 file, so 2015 starts the run of files that joins the
+2019-2023 row (the extract ends one hour before it begins). 27,250 of the
+35,064 hours hold both Hs and Tp; the largest hourly Hs is 9.04 m on
+2016-01-24T05 UTC. ``build_ndbc_44008_2015_2018_record`` rebuilds it.
+
+Not established here (#7313): NDBC 44008 years before 2014, NDBC 42002 years
 outside 2019-2023, Gulf of Mexico hurricane extremes,
-wave direction distributions other than 44008 2019-2023 (its Hs-by-sector
-MWD table is counted from ``ndbc_44008_2019_2023_hourly_mwd.csv``),
+wave direction distributions other than 44008 2015-2018 and 2019-2023 and
+42002 2019-2023 (their Hs-by-sector MWD tables are counted from the
+``*_hourly_mwd.csv`` extracts in ``data/wave_scatter/series``),
 tropical cyclone extremes off North West Cape (the 2.9-year Exmouth record
 does not establish return-period values),
 and the regional metocean schema of #7308-#7312.
@@ -118,7 +126,14 @@ NDBC_44008_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2019_2
 NDBC_44008_2019_2023_MWD = (
     _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2019_2023_hourly_mwd.csv"
 )
+NDBC_44008_2015_2018 = _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2015_2018_hourly.csv"
+NDBC_44008_2015_2018_MWD = (
+    _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2015_2018_hourly_mwd.csv"
+)
 NDBC_42002_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_42002_2019_2023_hourly.csv"
+NDBC_42002_2019_2023_MWD = (
+    _ROOT / "data" / DATABASE / "series" / "ndbc_42002_2019_2023_hourly_mwd.csv"
+)
 
 # Bin widths of the catalogue rows. They are a counting choice of this
 # catalogue, not values from a standard: 0.5 m in Hs and 1 s in Tp.
@@ -454,8 +469,8 @@ def build_ndbc_44008_multiyear_record(
                                 tp_edges_s=TP_EDGES_SWELL_S),
         "wave_direction": direction,
         "not_established": [
-            "long-term statistics beyond 2019-2023: earlier years of the buoy are not"
-            " counted (no 2014 file; 2015-2018 files hold 5,800 to 8,400 hourly records)",
+            "long-term statistics beyond 2019-2023: 2015-2018 are counted in their own"
+            " row, ndbc-44008-2015-2018 (no 2014 file); years before 2014 are not counted",
             "2019 is a partial year: 5,564 of 8,760 hours hold both Hs and Tp",
             "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
             " only; no spectral directional data are counted",
@@ -463,7 +478,53 @@ def build_ndbc_44008_multiyear_record(
     }
 
 
-def build_ndbc_42002_multiyear_record(path: str | Path = NDBC_42002_2019_2023) -> dict[str, Any]:
+def build_ndbc_44008_2015_2018_record(
+    path: str | Path = NDBC_44008_2015_2018,
+    direction_path: str | Path = NDBC_44008_2015_2018_MWD,
+) -> dict[str, Any]:
+    """Catalogue row of NDBC station 44008, 2015-2018, from the held hourly extract.
+
+    The extract was built by ``scripts/data/ndbc_stdmet_wave_hourly.py`` from
+    the yearly historical stdmet files 44008h2015 to 44008h2018 with the rule
+    of the 2019-2023 row. The station has no 2014 file. DPD reaches 19.05 s, so
+    the Tp edges run to 23 s as in the 2019-2023 row. The direction table counts
+    the MWD of the same chosen records (``--mwd`` extract of the same script).
+    """
+    rows = read_hourly(path)
+    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    return {
+        "id": "ndbc-44008-2015-2018",
+        "status": "cited",
+        "citation_id": "ndbc-44008-stdmet-2015-2018",
+        "station": {"publisher_id": "44008", "latitude_deg": 40.5, "longitude_deg": -69.25,
+                    "water_depth_m": 73.0},
+        "period_basis": "dominant_wave_period_dpd",
+        "record": record_summary(rows),
+        "hs_edges_m": list(HS_EDGES_M),
+        "tp_edges_s": list(TP_EDGES_SWELL_S),
+        "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
+                                tp_edges_s=TP_EDGES_SWELL_S),
+        "wave_direction": direction,
+        "not_established": [
+            "long-term statistics before 2015: no 2014 file is published and the"
+            " years before 2014 are not counted",
+            "partial years: 2016, 2017 and 2018 hold 6,755, 6,279 and 5,807 of 8,784,"
+            " 8,760 and 8,760 hours with both Hs and Tp; 2015 holds 8,409 of 8,760",
+            "deployment positions and hull type during 2015-2018: the stdmet files hold"
+            " neither; the station-page position used by the 2019-2023 row is kept",
+            "storm extremes and return-period values: the largest hourly Hs, 9.04 m on"
+            " 2016-01-24, is a measured value, not a design extreme",
+            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
+            " only; no spectral directional data are counted",
+        ],
+    }
+
+
+def build_ndbc_42002_multiyear_record(
+    path: str | Path = NDBC_42002_2019_2023,
+    direction_path: str | Path = NDBC_42002_2019_2023_MWD,
+) -> dict[str, Any]:
     """Catalogue row of NDBC station 42002 (West Gulf), 2019-2023, from the held hourly extract.
 
     The extract was built by ``scripts/data/ndbc_stdmet_wave_hourly.py`` from
@@ -471,9 +532,11 @@ def build_ndbc_42002_multiyear_record(path: str | Path = NDBC_42002_2019_2023) -
     record nearest each top of hour within 30 minutes). Hs reaches 10.76 m and
     DPD 16.0 s, inside the 12 m and 18 s outer edges of the one-year row.
     Position and water depth are those of the NDBC station page as read on
-    25 Dec 2026.
+    25 Dec 2026. The direction table counts the MWD of the same chosen records
+    (``--mwd`` extract of the same script).
     """
     rows = read_hourly(path)
+    direction = direction_distribution(rows, read_hourly_direction(direction_path))
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
     return {
         "id": "ndbc-42002-2019-2023",
@@ -486,7 +549,7 @@ def build_ndbc_42002_multiyear_record(path: str | Path = NDBC_42002_2019_2023) -
         "hs_edges_m": list(HS_EDGES_M),
         "tp_edges_s": list(TP_EDGES_S),
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs]),
-        "wave_direction": None,
+        "wave_direction": direction,
         "not_established": [
             "long-term statistics beyond 2019-2023: other years of the buoy are not counted",
             "hurricane extremes and return-period values: five years of hourly records"
@@ -494,15 +557,15 @@ def build_ndbc_42002_multiyear_record(path: str | Path = NDBC_42002_2019_2023) -
             " (Hurricane Delta), is a measured value, not a design extreme",
             "deployment positions during 2019-2023: the stdmet files hold no position;"
             " the station-page position of 25 Dec 2026 is used",
-            "wave direction distribution: the stdmet files hold MWD, but the held"
-            " extract keeps Hs and Tp only and no direction table is counted",
+            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
+            " only; no spectral directional data are counted",
         ],
     }
 
 
 RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmouth_record,
                    build_dotwa_cape_naturaliste_record, build_ndbc_44008_multiyear_record,
-                   build_ndbc_42002_multiyear_record)
+                   build_ndbc_42002_multiyear_record, build_ndbc_44008_2015_2018_record)
 
 
 def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:

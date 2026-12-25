@@ -578,3 +578,102 @@ def test_report_records_revision_k_and_f26():
     for marker in ("<b>F26, fixed (revision K).</b>", "Table 4p.", "Table 4q.", "<td>K</td>",
                    "monopile_scour_lateral"):
         assert marker in page
+
+
+def assert_scour_screen_oracle(data):
+    # Revision L, synthetic inputs: tau_cr = theta (rho_s - rho_w) g d50 and
+    # u*_cr = sqrt(tau_cr / rho_w) (USACE HEC-RAS v6.4.1, 2023, eq. 132 and
+    # section 2.13.1); Ucrit = 31.08 sqrt(theta) h^(1/6) d50^(1/3) (FHWA-RD-03-052,
+    # 2005, ch. 5, eq. 3, SI); KC = Uw T / D; m = Uc / (Uc + Uw).
+    ss = data["scour_screen"]
+    mo, pi = ss["inputs"]["motion"], ss["inputs"]["pipeline"]
+    tau = (mo["critical_shields_parameter"] * (mo["sediment_density_kg_m3"] - mo["water_density_kg_m3"])
+           * mo["gravity_ms2"] * mo["sediment_d50_m"])
+    close(tau, 0.14984775)
+    close(ss["motion"]["critical_shear_stress_pa"], tau)
+    close(ss["motion"]["critical_shear_velocity_ms"], math.sqrt(tau / mo["water_density_kg_m3"]))
+    ucr = (31.08 * math.sqrt(pi["critical_shields_parameter"]) * pi["water_depth_m"] ** (1.0 / 6.0)
+           * (pi["sediment_d50_mm"] / 1000.0) ** (1.0 / 3.0))
+    p = ss["pipeline"]
+    close(p["critical_velocity_ms"], ucr)
+    close(p["keulegan_carpenter"], pi["wave_orbital_velocity_ms"] * pi["wave_period_s"] / pi["pipe_od_m"])
+    close(p["current_wave_ratio"], pi["current_velocity_ms"]
+          / (pi["current_velocity_ms"] + pi["wave_orbital_velocity_ms"]))
+    assert p["sediment_motion_status"] == (
+        "AT_OR_ABOVE_THRESHOLD" if pi["current_velocity_ms"] >= ucr else "BELOW_THRESHOLD")
+    assert p["scour_depth_m"] is None and p["status"] == "NOT_EVALUATED"
+    no_flow = ss["no_flow"]
+    assert no_flow["scour_depth_m"] == 0.0 and no_flow["status"] == "NO_FLOW"
+    rf = ss["refusals"]
+    for key in ("pipe diameter True (F27)", "burial ratio True (F27)", "grain size True (F27)",
+                "grain size '0.2' (F27)"):
+        assert rf[key].startswith("ValueError:"), key
+
+
+def test_committed_scour_screen_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_scour_screen_oracle(data)
+
+
+def test_api_replay_scour_screen_matches_hand_values():
+    assert_scour_screen_oracle(builder().calculate())
+
+
+def test_wrong_scour_screen_value_fails_oracle():
+    data = builder().calculate()
+    data["scour_screen"]["pipeline"]["critical_velocity_ms"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_scour_screen_oracle(data)
+
+
+def test_report_records_revision_l_and_f27():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F27, fixed (revision L).</b>", "Table 4r.", "Table 4s.", "<td>L</td>",
+                   "pipeline_scour_depth"):
+        assert marker in page
+
+
+def assert_hec18_oracle(data):
+    # Revision M, synthetic inputs: FHWA-HIF-12-003 (2012) Eq. 7.3 with
+    # K1 = K2 = 1, ys/a = 2 K3 (y1/a)^0.35 Fr1^0.43, Fr1 = V1 / sqrt(9.81 y1),
+    # and the Eq. 7.2 cap of 2.4 for Fr1 <= 0.8 (K3 1.1 for clear water, Table 7.3).
+    h = data["hec18"]
+    for key in ("uncapped", "capped"):
+        case = h["inputs"][key]
+        fr = case["current_velocity_ms"] / math.sqrt(9.81 * case["water_depth_m"])
+        raw = 2.0 * 1.1 * (case["water_depth_m"] / case["pile_diameter_m"]) ** 0.35 * fr ** 0.43
+        cap = 2.4 if fr <= 0.8 else 3.0
+        r = h[key]
+        close(r["froude_number"], fr)
+        close(r["uncapped_scour_depth_m"], raw * case["pile_diameter_m"])
+        close(r["scour_to_diameter_ratio"], min(raw, cap))
+        close(r["scour_depth_m"], min(raw, cap) * case["pile_diameter_m"])
+    assert h["uncapped"]["scour_depth_m"] == pytest.approx(3.432437063, abs=1e-9)
+    assert h["capped"]["scour_to_diameter_ratio"] == 2.4
+    assert h["no_flow"]["scour_depth_m"] == 0.0
+    assert "7.4" in h["wide_pier"]
+    for key, message in h["refusals"].items():
+        assert message.startswith("ValueError:"), key
+
+
+def test_committed_hec18_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_hec18_oracle(data)
+
+
+def test_api_replay_hec18_matches_hand_values():
+    assert_hec18_oracle(builder().calculate())
+
+
+def test_wrong_hec18_value_fails_oracle():
+    data = builder().calculate()
+    data["hec18"]["uncapped"]["scour_depth_m"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_hec18_oracle(data)
+
+
+def test_report_records_revision_m_and_f28():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F28, fixed (revision M).</b>", "Table 4t.", "Table 4u.", "<td>M</td>",
+                   "monopile_scour_depth_hec18"):
+        assert marker in page

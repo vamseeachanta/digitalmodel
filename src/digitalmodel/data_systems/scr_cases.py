@@ -25,12 +25,16 @@ set to ``None`` and the solver's static solution must supply it.
 ``digitalmodel.parametrics.case_spec_orcaflex.to_modular_spec`` takes (OrcaFlex
 units: m, te, kN, kPa): the row's End A flex-joint section
 (``flex_joint_section``: length, target segment length, OD and bore; bare
-steel, as the source ``Flexjoint`` line type has no coating), one section
+steel, as the source ``Flexjoint`` line type has no coating), the row's
+``straked_section`` (the source line's run of ``Straked`` sections after
+End A, its length summed) at the caller's segment length, one section
 of the riser pipe, steel section plus coating mass, the row's End B
 ``flowline_section`` (the source line's last run of ``Flowline`` sections,
 its length summed, with the flowline bore and its own coating) at the caller's
 segment length, the riser pipe taking the rest of the cited line length,
 the row's seabed and regular wave,
+the row's Reynolds-number normal drag table (``normal_drag``: the table, each
+line type's source Cdn, the kinematic viscosity and the Reynolds-number basis),
 and the row's flex-joint moment-angle table at End A
 (``structure.end_stiffness_tables``, moment N.m to kN.m; End A names it by
 ``bending_stiffness_table``, as the source line's End A names its
@@ -40,13 +44,23 @@ length, added-mass coefficient, wave heading, time step) is caller input,
 because the catalogue holds none of it. With the layout of example
 ``orcaflex_scr_a05_semisub_bare_pipe`` of ``data/case_spec_examples`` the
 writer gives that example's riser pipe line type, End B and environment; the
-example has no flex-joint or flowline section.
+example has no flex-joint, straked or flowline section.
+
+The straked line type carries the steel section and both layers of the
+source coating (``coating_layers``, inner layer first; the source gives the
+strakes only through this coating and the Cdn, and strake geometry is not
+held): mass per length is the steel plus
+``sum rho_i pi/4 (D_i^2 - D_(i-1)^2)`` with ``D_0 = OD`` and
+``D_i = D_(i-1) + 2 t_i``; the outer diameter is the coated diameter ``D_n``,
+which the General line type uses for drag and buoyancy; ``EA`` and ``EI``
+are the steel section, with the steel OD and bore as stress diameters; Cdn
+and Cdz are the source values (1.6 and 0.25).
 
 Not covered (see #7289): published field configurations, TLP and FPSO hosts,
-site soil, cited parametric ranges, and in the modular writer the source
-line's straked sections, the source's segment lengths along the riser pipe and
-flowline runs, the Reynolds-number drag table
-(``normal_drag``),
+site soil, cited parametric ranges, and in the modular writer the source's
+segment lengths along the straked, riser pipe and flowline runs, the source
+axial drag coefficients of the other line types (not held in the catalogue;
+the generator default applies),
 current, vessel motions and the tapered stress-joint row (the source table
 holds two points of the profile, and the shape between them is not
 established).
@@ -69,9 +83,10 @@ LAYOUT_KEYS = ("vessel_name", "vessel_type_name", "vessel_position_m", "end_a_po
                "wave_heading_deg", "time_step_s")
 
 MODULAR_CASE_NOT_ESTABLISHED = (
-    "the source line's straked sections are not carried; "
-    "the riser pipe line type stands in for them between the flex joint and End B",
-    "the Reynolds-number normal drag table, strakes and current are not carried",
+    "current is not carried; axial drag coefficients other than the straked "
+    "section's are the generator default, not the source values",
+    "the source's segment lengths are not carried; the caller's segment length "
+    "applies to every section after the End A section",
     "vessel motions and the source's vessel trim are not carried",
     "static equilibrium and dynamics are not run (no OrcaFlex licence)",
 )
@@ -224,6 +239,14 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
     fl_od, fl_bore = flowline["od_m"], flowline["id_m"]
     fl_area = math.pi / 4.0 * (fl_od**2 - fl_bore**2)
     fl_coating = math.pi / 4.0 * ((fl_od + 2.0 * flowline["coating_thickness_m"])**2 - fl_od**2)
+    straked = row["straked_section"]
+    st_od, st_bore = straked["od_m"], straked["id_m"]
+    st_area = math.pi / 4.0 * (st_od**2 - st_bore**2)
+    st_coated, st_coating = st_od, 0.0
+    for layer in straked["coating_layers"]:
+        outer = st_coated + 2.0 * layer["thickness_m"]
+        st_coating += layer["density_kg_per_m3"] * math.pi / 4.0 * (outer**2 - st_coated**2)
+        st_coated = outer
     section = row["flex_joint_section"]
     if section["coating_thickness_m"] != 0:
         raise ValueError(f"row {row_id!r} has a coated flex-joint section: its coating density is not held")
@@ -235,16 +258,29 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
         raise ValueError(f"row {row_id!r} holds its flex-joint table at End {flex['end']}, not End A")
     table = {"name": flex["source_name"], "angle_deg": list(flex["angle_deg"]),
              "moment_kn_m": [m / 1000.0 for m in flex["moment_n_m"]]}
+    drag = row["normal_drag"]
+    cdn = {item["line_type"]: item["cdn"] for item in drag["line_type_cdn"]}
+    sources = {"flex_joint": section["line_type"], "straked": straked["line_type"],
+               name: "Riser Pipe", "flowline": flowline["line_type"]}
+    missing_cdn = sorted(src for src in sources.values() if src not in cdn)
+    if missing_cdn:
+        raise ValueError(f"row {row_id!r} holds no Cdn for source line types {missing_cdn}")
+    if cdn[sources["straked"]] != straked["cdn"]:
+        raise ValueError(f"row {row_id!r}: straked Cdn {straked['cdn']} differs from normal_drag")
+    drag_table = {"name": drag["reynolds_table"]["source_name"],
+                  "reynolds_number": list(drag["reynolds_table"]["reynolds_number"]),
+                  "drag_coefficient": list(drag["reynolds_table"]["cdn"])}
     return {
         "case_id": f"orcaflex-scr-{row['id']}-bare-pipe",
         "basis": {
             "status": "synthetic",
             "statement": (f"bare-pipe simplification of data/scr_configurations row {row['id']} "
-                          f"({_source(row)}): the row's End A flex-joint section and flex-joint table, then "
+                          f"({_source(row)}): the row's End A flex-joint section and flex-joint table, "
+                          "the straked section with its coating and strake layers, then "
                           "one section of the riser pipe and the End B flowline section over the rest "
                           "of the cited line length, "
-                          "without strakes, the drag table, "
-                          "current or vessel motions; "
+                          "with the row's Reynolds-number drag table, "
+                          "without current or vessel motions; "
                           "the layout is caller input, not a design"),
         },
         "structure": {
@@ -254,6 +290,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
                        "orientation_deg": [0, 0, 0], "primary_motion": "None",
                        "superimposed_motion": "None", "included_in_statics": "None"},
             "end_stiffness_tables": [table],
+            "drag_tables": [drag_table],
             "lines": [{
                 "name": "SCR",
                 "configuration": "catenary",
@@ -268,8 +305,11 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
                 "sections": [
                     {"line_type": "flex_joint", "length_m": section["length_m"],
                      "segment_length_m": section["target_segment_length_m"]},
+                    {"line_type": "straked", "length_m": straked["length_m"],
+                     "segment_length_m": segment},
                     {"line_type": name,
-                     "length_m": row["line_length_m"] - section["length_m"] - flowline["length_m"],
+                     "length_m": (row["line_length_m"] - section["length_m"] - straked["length_m"]
+                                  - flowline["length_m"]),
                      "segment_length_m": segment},
                     {"line_type": "flowline", "length_m": flowline["length_m"],
                      "segment_length_m": segment},
@@ -289,6 +329,24 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "axial_stiffness_kn": e * flex_area / 1000.0,
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
+            "drag_coefficient": cdn[sources["flex_joint"]],
+            "seabed_lateral_friction": row["seabed_lateral_friction"],
+            "seabed_axial_friction": row["seabed_axial_friction"],
+        }, {
+            "name": "straked",
+            "description": (f"{row['id']} straked section ({straked['line_type']}), steel section "
+                            f"plus the {straked['coating_name']} layers; OD over the layers"),
+            "outer_diameter_m": st_coated,
+            "inner_diameter_m": st_bore,
+            "stress_od_m": st_od,
+            "stress_id_m": st_bore,
+            "mass_per_length_te_m": (row["steel_density_kg_per_m3"] * st_area + st_coating) / 1000.0,
+            "bending_stiffness_kn_m2": e * math.pi / 64.0 * (st_od**4 - st_bore**4) / 1000.0,
+            "axial_stiffness_kn": e * st_area / 1000.0,
+            "poisson_ratio": row["poisson_ratio"],
+            "added_mass_coefficient": layout["added_mass_coefficient"],
+            "drag_coefficient": cdn[sources["straked"]],
+            "axial_drag_coefficient": straked["cdz"],
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }, {
@@ -301,6 +359,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "axial_stiffness_kn": lt["axial_stiffness_n"] / 1000.0,
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
+            "drag_coefficient": cdn[sources[name]],
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }, {
@@ -315,12 +374,15 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "axial_stiffness_kn": e * fl_area / 1000.0,
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
+            "drag_coefficient": cdn[sources["flowline"]],
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }],
         "environment": {
             "water_depth_m": row["water_depth_m"],
             "water_density_te_m3": row["seawater_density_kg_per_m3"] / 1000.0,
+            "kinematic_viscosity_m2_s": drag["kinematic_viscosity_m2_per_s"],
+            "reynolds_number_calculation": drag["reynolds_number_calculation"],
             "seabed": {"normal_stiffness_kn_m_m2": row["seabed_normal_stiffness_pa_per_m"] / 1000.0,
                        "shear_stiffness_kn_m_m2": row["seabed_shear_stiffness_pa_per_m"] / 1000.0},
             "wave": {"theory": row["wave_type"], "height_m": row["wave_height_m"],

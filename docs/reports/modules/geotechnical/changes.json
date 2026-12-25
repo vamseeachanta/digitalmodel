@@ -53,5 +53,15 @@
     "change": "Adds monopile_scour_lateral (API sand p-y chain with scour, benchmark Shen et al. 2023) and the post-scour stress of scour.post_scour_vertical_stress_kpa: API inventory, the Reese, Cox and Koop (1974) coefficients at phi 30 with k0 = 0 by hand (C1 = 3 sqrt(3) tan 15, C2 = 8/3, C3 = 80/3) and at the Shen inputs, the general-scour equivalent depths of the Shen D = 3 m pile, and the local-scour Boussinesq stress against its far-field point-deficit limit at 200 m. Fix F26: reese_sand_coefficients read a boolean as a number (True as 1 degree or k0 1) and raised TypeError for text; both are now ValueError. The p-y solve against the published response is not compared here.",
     "date": "2026-12-25",
     "revision": "K"
+  },
+  {
+    "change": "Adds the scour.py screens critical_sediment_motion (critical Shields stress and shear velocity, USACE HEC-RAS v6.4.1 eq. 132), critical_current_velocity (FHWA-RD-03-052 ch. 5 eq. 3) and pipeline_scour_depth (KC, current ratio and the steady-current motion status; the depth stays NOT_EVALUATED) on a synthetic 0.5 m pipe in 50 m, all by hand. Fix F27: the shared scour.py checks read a boolean as a number (True as a 1 m pipe or a 1 m grain) and raised TypeError for text; both are now ValueError.",
+    "date": "2026-12-25",
+    "revision": "L"
+  },
+  {
+    "change": "Adds scour.monopile_scour_depth_hec18 (FHWA-HIF-12-003, 2012, Eqs. 7.2 and 7.3 with K1 = K2 = 1 and Table 7.3 K3) worked by hand on two synthetic piers, one below and one at the Eq. 7.2 cap, with the no-flow and section 7.4 wide-pier branches. Fix F28: the shared scour.py checks raised OverflowError for an integer too large for a float, and the HEC-18 screen raised TypeError for a boolean or text input; all are now ValueError.",
+    "date": "2026-12-25",
+    "revision": "M"
   }
 ]

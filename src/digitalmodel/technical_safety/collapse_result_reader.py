@@ -36,16 +36,36 @@ section, and a pile section without capacities, is listed in
 refused so that a misspelt section is not silently dropped. JSON ``NaN`` and
 ``Infinity`` constants are refused. Value checks are those of each summary.
 
-Not covered here: tension capacity from ``pile_capacity``, pile lateral loads (no lateral capacity routine is wired
-to the pile summary), parsers for specific commercial programs, and a CSV
-form of the document.
+CSV form: ``collapse_document_from_csv`` turns one long-form CSV with the
+header ``section,id,value`` into the same document, and a ``.csv`` path given
+to ``read_collapse_result`` is read that way. One row per value::
+
+    section,id,value
+    schema,,digitalmodel.collapse_result/1   # optional; must match if given
+    reference_base_shear_n,,1.0e7            # scalar rows take no id
+    design_base_shear_n,,8.0e6
+    uc_limit,,1.0
+    load_factor_curve,<step>,<load factor>   # file order, steps increasing
+    member_uc,<id>,<UC>
+    joint_uc,<id>,<UC>
+    pile_axial_compression_kn,<pile id>,<load [kN]>
+    pile_axial_tension_kn,<pile id>,<load [kN]>
+
+A repeated id, an unknown section, an empty or non-finite value and a base
+shear without curve rows are refused.
+
+Not covered here: tension capacity from ``pile_capacity``, pile lateral loads
+(no lateral capacity routine is wired to the pile summary) and parsers for
+specific commercial programs.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+import csv
 from dataclasses import dataclass, field
 import json
+import math
 from os import PathLike
 from pathlib import Path
 
@@ -90,9 +110,98 @@ def _refuse_constant(name: str) -> float:
     raise ValueError(f"JSON constant {name} is not a finite number")
 
 
+CSV_HEADER = ("section", "id", "value")
+CSV_SCALARS = ("reference_base_shear_n", "design_base_shear_n", "uc_limit")
+CSV_ID_SECTIONS = ("member_uc", "joint_uc", "pile_axial_compression_kn", "pile_axial_tension_kn")
+
+
+def _csv_number(text: str, where: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        value = math.nan
+    if not math.isfinite(value):
+        raise ValueError(f"{where}: value must be a finite number, got {text!r}")
+    return value
+
+
+def collapse_document_from_csv(source: str | PathLike[str]) -> dict[str, object]:
+    """Convert a long-form ``section,id,value`` CSV to a collapse-result document.
+
+    The returned mapping has the layout of schema ``digitalmodel.collapse_result/1``
+    and is checked further by ``read_collapse_result``.
+    """
+    with Path(source).open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.reader(handle))
+    if not rows or tuple(c.strip() for c in rows[0]) != CSV_HEADER:
+        raise ValueError(f"the CSV header must be {','.join(CSV_HEADER)}")
+    doc: dict[str, object] = {}
+    curve_steps: list[float] = []
+    curve_factors: list[float] = []
+    scalars: dict[str, float] = {}
+    sections: dict[str, dict[str, float]] = {}
+    count = 0
+    for line, row in enumerate(rows[1:], start=2):
+        if not any(c.strip() for c in row):
+            continue
+        if len(row) != 3:
+            raise ValueError(f"line {line}: expected 3 fields, got {len(row)}")
+        section, key, text = (c.strip() for c in row)
+        where = f"line {line} ({section})"
+        count += 1
+        if section == "schema":
+            if key:
+                raise ValueError(f"{where}: the schema row takes no id")
+            if text != SCHEMA:
+                raise ValueError(f"{where}: schema must be {SCHEMA!r}, got {text!r}")
+            if "schema" in doc:
+                raise ValueError(f"{where}: schema row repeated")
+            doc["schema"] = text
+        elif section in CSV_SCALARS:
+            if key:
+                raise ValueError(f"{where}: {section} takes no id")
+            if section in scalars:
+                raise ValueError(f"{where}: {section} repeated")
+            scalars[section] = _csv_number(text, where)
+        elif section == "load_factor_curve":
+            step = _csv_number(key, f"{where} step") if key else math.nan
+            if not math.isfinite(step):
+                raise ValueError(f"{where}: the id must be a finite step number")
+            if step in curve_steps:
+                raise ValueError(f"{where}: step {key} repeated")
+            curve_steps.append(step)
+            curve_factors.append(_csv_number(text, where))
+        elif section in CSV_ID_SECTIONS:
+            if not key:
+                raise ValueError(f"{where}: a {section} row needs an id")
+            entries = sections.setdefault(section, {})
+            if key in entries:
+                raise ValueError(f"{where}: id {key!r} repeated")
+            entries[key] = _csv_number(text, where)
+        else:
+            raise ValueError(f"{where}: unknown section {section!r}")
+    if count == 0:
+        raise ValueError("the CSV has no rows after the header")
+    doc.setdefault("schema", SCHEMA)
+    shears = {k: scalars[k] for k in CSV_SCALARS[:2] if k in scalars}
+    if curve_steps:
+        doc["load_factor_curve"] = {"steps": curve_steps, "load_factors": curve_factors,
+                                    **shears}
+    elif shears:
+        raise ValueError("base shear rows need load_factor_curve rows")
+    for section in CSV_ID_SECTIONS:
+        if section in sections:
+            doc[section] = sections[section]
+    if "uc_limit" in scalars:
+        doc["uc_limit"] = scalars["uc_limit"]
+    return doc
+
+
 def _load(source: Mapping[str, object] | str | PathLike[str]) -> Mapping[str, object]:
     if isinstance(source, Mapping):
         return source
+    if Path(source).suffix.lower() == ".csv":
+        return collapse_document_from_csv(source)
     text = Path(source).read_text(encoding="utf-8")
     doc = json.loads(text, parse_constant=_refuse_constant)
     if not isinstance(doc, Mapping):
@@ -125,7 +234,8 @@ def read_collapse_result(
 ) -> CollapseResultSummary:
     """Summarise every section of a solver-neutral collapse-result document.
 
-    source: a JSON file path, or the already-parsed mapping.
+    source: a JSON file path, a ``.csv`` path in the long form of
+        ``collapse_document_from_csv``, or the already-parsed mapping.
     pile_capacities: pile id to ``PileCapacityResult`` or capacity [kN];
         needed for the pile FOS, together with ``required_fos`` and
         ``required_fos_source`` (no default FOS is applied).
