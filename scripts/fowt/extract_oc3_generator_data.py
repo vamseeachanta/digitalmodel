@@ -8,7 +8,8 @@ OC3 builder can share the spec builder. ``basis.yml`` of the OC3 folder is not
 written here; it holds the mass and mooring values.
 
 Source: OpenFAST/r-test at the pinned revision (Apache-2.0): WAMIT
-``Spar.hst``, ``Spar.1`` and ``Spar.3`` (wave excitation, heading 0) and the HydroDyn input of case
+``Spar.hst``, ``Spar.1`` and ``Spar.3`` (wave excitation: heading 0, and
+headings 0 to 180 deg in 30 deg steps for all six modes) and the HydroDyn input of case
 5MW_OC3Spar_DLL_WTurb_WavesIrr (PtfmVol0, WAMITULEN, AddCLin, AddBLin,
 AddBQuad). The definition report (Jonkman 2010, NREL/TP-500-47535) was not
 read; no value here is taken from it.
@@ -115,6 +116,24 @@ def read_wamit3(path: Path, heading: float = 0.0) -> list[list[float]]:
     return [[t, *m[1], *m[3], *m[5]] for t, m in sorted(by_period.items())]
 
 
+#: Headings written to the per-heading table, deg (Spar.3 holds -180 to 180 in 10 deg steps).
+HEADINGS = (0.0, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0)
+
+
+def read_wamit3_all_modes(path: Path, heading: float) -> list[list[float]]:
+    """Rows [period, |X1|, phase1, ..., |X6|, phase6] at one wave heading."""
+    by_period: dict[float, dict[int, tuple[float, float]]] = {}
+    for line in text(path):
+        p = line.split()
+        if len(p) < 7 or float(p[1]) != heading:
+            continue
+        by_period.setdefault(float(p[0]), {})[int(p[2])] = (float(p[3]), float(p[4]))
+    if not by_period:
+        raise KeyError(f"heading {heading} not in {path.name}")
+    return [[t, *(v for mode in range(1, 7) for v in m[mode])]
+            for t, m in sorted(by_period.items())]
+
+
 def build(raw: Path) -> dict:
     names = {k: raw / Path(v).name for k, v in FILES.items()}
     digests = {k: hashlib.sha256(p.read_bytes()).hexdigest() for k, p in names.items()}
@@ -158,6 +177,16 @@ def build(raw: Path) -> dict:
                         "phase in degrees as written by WAMIT",
                 "value": read_wamit3(names["wamit3"]),
                 "source": src("wamit3", "heading 0 rows, modes 1, 3 and 5"),
+            },
+            "wave_excitation_by_heading_nondimensional": {
+                "columns": ["period s"] + [c for m in range(1, 7)
+                                           for c in (f"|X{m}|", f"phase{m} deg")],
+                "unit": "X/(rho g A L^m), m = 2 forces, 3 moments; A wave amplitude; L=1 m; "
+                        "phase in degrees as written by WAMIT",
+                "value": [{"heading_deg": h, "value": read_wamit3_all_modes(names["wamit3"], h)}
+                          for h in HEADINGS],
+                "source": src("wamit3", "rows at headings 0 to 180 deg in 30 deg steps, "
+                                        "modes 1 to 6"),
             },
             "additional_linear_stiffness": item(
                 add_c, "N/m translation; N m/rad rotation",

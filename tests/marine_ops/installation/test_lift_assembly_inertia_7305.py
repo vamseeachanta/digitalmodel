@@ -72,7 +72,7 @@ def test_processor_turn_about_x_swaps_its_y_and_z_inertia():
         np.diag([129432.0, 24000.0, 129432.0]), abs=1e-6)
 
 
-def test_compound_child_attitude_leaves_inertia_not_established(tmp_path):
+def test_compound_child_attitude_gives_inertia_with_the_same_trace_shift(tmp_path):
     copy = tmp_path / "m"
     shutil.copytree(MANIFOLD, copy)
     path = copy / "includes" / "08_buoys.yml"
@@ -80,5 +80,10 @@ def test_compound_child_attitude_leaves_inertia_not_established(tmp_path):
     next(b for b in data["6DBuoys"] if b["Name"] == "Processor")["InitialAttitude"] = [90, 30, 0]
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     totals = assembly_totals(copy, "Main Buoy")
-    assert totals["inertia_kg_m2"] is None
-    assert any("assembly inertia" in item for item in totals["not_established"])
+    assert totals["inertia_kg_m2"] is not None
+    assert not any("assembly inertia" in item for item in totals["not_established"])
+    # A turn keeps each part's own trace (R I R^T), so the assembly trace
+    # changes only through the parallel-axis terms of the moved centre.
+    processor = next(c for c in totals["components"] if c["name"] == "Processor")
+    assert np.trace(np.array(processor["inertia_about_own_centre_kg_m2"])) == pytest.approx(
+        (129.432 + 129.432 + 24.0) * 1000.0, rel=1e-12)

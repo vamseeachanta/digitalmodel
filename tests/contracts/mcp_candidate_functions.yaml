@@ -129,6 +129,39 @@ functions:
     output: [peak_load_kn, interface_load_kn, preload_equilibrium_depth_m, punch_through_flag]
     expected: [46460.502562083355, 41651.82432727273, 0.4505504427557218, false]
     source: Hossain et al. (2019) Site 3 inputs and preload (data/spudcan_penetration, row hossain-2019-site-3); independent 60-digit evaluation in tests/geotechnical/test_spudcan.py gives 46460.50289356 kN, 41651.82432727 kN and 0.45055044 m (agreement within the 1e-8 root tolerance, 3e-8 relative); Hossain 2019 section 4.1(c) reports a Hu prediction of 46.6 MN
+  - path: digitalmodel.geotechnical.spudcan_clay_crust.stiff_over_soft_clay_screen
+    issue: 7713
+    tool: spudcan_clay_crust_punch_through
+    standard: no design code; cylindrical punching of the open weak-layer paper (2015) equation 6 with 4 alpha = 3, https://jack-up.citystgeorges.ac.uk/wp-content/uploads/2025/09/Jackup-2015-19.pdf; ISO 19905-1:2016 and SNAME T&RB 5-5A methods not established
+    parameters: [diameter_m, crust_thickness_m, su_crust_kpa, su_soft_kpa, soft_bottom_m, crust_weight_kn_m3, soft_weight_kn_m3, preload_kn, crust_cone_factor, depths_m]
+    units:
+      diameter_m: m
+      crust_thickness_m: m
+      su_crust_kpa: kPa, measured crust undrained strength
+      su_soft_kpa: kPa, soft clay undrained strength
+      soft_bottom_m: m, bottom of the investigated soft clay
+      crust_weight_kn_m3: kN/m3
+      soft_weight_kn_m3: kN/m3
+      preload_kn: kN
+      crust_cone_factor: dimensionless multiplier on crust strength, default off
+      depths_m: m, bearing-plane depths below mudline
+      output: peak_load_kn kN; interface_load_kn kN; preload_to_peak_ratio; punch_through_flag bool
+    limits:
+      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); crust not stronger than the soft clay; soft_bottom_m above the crust base; depths_m below soft_bottom_m
+      server_only: none proposed
+    known_limits: static, vertical, full-area screen; constant strength per layer; no safety factor; a False flag is not an installation acceptance criterion
+    inputs:
+      diameter_m: 12.0
+      crust_thickness_m: 3.0
+      su_crust_kpa: 80.0
+      su_soft_kpa: 15.0
+      soft_bottom_m: 24.0
+      crust_weight_kn_m3: 7.0
+      soft_weight_kn_m3: 6.0
+      preload_kn: 30000.0
+    output: [peak_load_kn, interface_load_kn, preload_to_peak_ratio, punch_through_flag]
+    expected: [17049.42333103181, 12638.627245391737, 1.759590305051358, true]
+    source: hand, governing 6.05 factor; peak (6.05 x 15 + 3 x 80 x 3 / 12) kPa x pi / 4 x 12^2 m2; interface (6.05 x 15 + 7 x 3) kPa x the same area; inputs assumed, not a published case
   - path: digitalmodel.process_piping.floater_screen.line_pressure_drop
     issue: 7720
     tool: line_pressure_drop
@@ -220,3 +253,31 @@ functions:
     output: [penetration_m, lay_factor, static_penetration_m]
     expected: [0.12239491216271647, 1.4164778596365537, 0.05673272689978148]
     source: generic illustrative inputs (no site); groundhog 0.15.0 lay_touchdown_factor and embedment_undrained_method2 with scipy brentq (xtol 1e-15) give 0.12239491216278317 m and k_lay 1.416477859636958 (agreement 6e-13 relative), a second implementation of the same equations, not an independent validation
+  - path: digitalmodel.process_piping.floater_screen.fire_water_demand
+    issue: 7720
+    tool: fire_water_demand
+    standard: no design code held; deluge and hydrant rates are caller inputs with a cited basis (standard, edition, clause); ring-main split by equal Darcy-Weisbach head loss; pump redundancy through foam_system.pump_redundancy with caller-supplied criteria
+    parameters: [deluge_zones, rate_basis, hydrant_count, hydrant_flow_m3_h, hydrant_basis, ring_main, remote_pressure_required_kpa, pump_systems, redundancy]
+    units:
+      deluge_zones: list of {name, area_m2 m2, application_rate_lpm_m2 L/min/m2}
+      rate_basis: "{standard, edition, clause} of the application rates"
+      hydrant_count: count
+      hydrant_flow_m3_h: m3/h per hydrant
+      hydrant_basis: "{standard, edition, clause} of the hydrant flow"
+      ring_main: "{inner_diameter_m m, roughness_m m, density_kg_m3 kg/m3, kinematic_viscosity_m2_s m2/s, path_a_length_m m, path_b_length_m m, minor_loss_k_a, minor_loss_k_b, elevation_change_m m}"
+      remote_pressure_required_kpa: kPa gauge at the remote node, user basis
+      pump_systems: list of {name, flow_m3_h m3/h, head_m m, common_mode}
+      redundancy: "{required_independent_systems, capacity_fraction, standard, edition, clause}"
+      output: demand_m3_h m3/h; path_a_flow_m3_h m3/h; head_loss_m m; pump_discharge_pressure_kpa kPa
+    limits:
+      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); zero or negative area, rate or path length; a rate or hydrant flow without a basis naming standard, edition and clause; a pump check without the ring main and remote pressure
+      server_only: none proposed
+    known_limits: one design fire area; ring main with one supply node and one remote offtake, both paths open; no rate table held; hose streams beyond the hydrant allowance not established
+    inputs:
+      deluge_zones: [{name: deck, area_m2: 400.0, application_rate_lpm_m2: 10.0}]
+      rate_basis: {standard: user basis, edition: project, clause: rate table}
+      ring_main: {inner_diameter_m: 0.3, roughness_m: 4.5e-05, density_kg_m3: 1025.0, kinematic_viscosity_m2_s: 1.19e-06, path_a_length_m: 120.0, path_b_length_m: 360.0, elevation_change_m: 15.0}
+      remote_pressure_required_kpa: 700.0
+    output: [demand_m3_h, path_a_flow_m3_h, head_loss_m, pump_discharge_pressure_kpa]
+    expected: [240.0, 155.0131674331376, 0.13209946367054376, 852.1050832855399]
+    source: "hand: demand = 400 m2 x 10 L/min/m2 = 240 m3/h; split and loss pinned from the module, with equal head loss on both paths checked through line_pressure_drop in tests/process_piping/test_floater_fire_water_7720.py; p = 700 + rho g (h + 15) / 1000; inputs assumed, not a published case"
