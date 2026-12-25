@@ -11,7 +11,7 @@ the tension is H, so that part adds L_B (1 + H / EA) to x and nothing to z.
 The closed forms are those of Jonkman (2007), NREL/TP-500-41958, Sec. 4.2.
 
 F34: booleans were read as numbers (True as 1 N or 1 m) and inputs whose
-spans overflow gave infinite spans; both are now refused.
+spans overflow raised OverflowError or returned NaN spans; both are now refused.
 """
 
 import math
@@ -91,8 +91,8 @@ def test_f34_boolean_refused(args):
 @pytest.mark.parametrize(
     "args",
     [
-        (H, 1.0e200, L, W, EA),  # V^2 overflows: z was inf
-        (1.0e-300, 1.0e300, L, W, EA),  # V / H overflows: x and z were inf
+        (H, 1.0e200, L, W, EA),  # (V / H)^2 overflowed: OverflowError
+        (1.0e-300, 1.0e300, L, W, EA),  # V / H is inf: x and z were NaN
     ],
 )
 def test_f34_overflow_refused(args):

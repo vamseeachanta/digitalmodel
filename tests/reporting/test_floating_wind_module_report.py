@@ -565,3 +565,42 @@ def test_report_records_revision_n():
     for marker in ("<b>F31, fixed (revision N).</b>", "<b>F33, fixed (revision N).</b>",
                    "Table 5i.", "[H21]", "<td>N</td>"):
         assert marker in text
+
+
+def assert_revision_o(data):
+    """H22: grounded endpoint by hand, touchdown continuity, solve_catenary round trip."""
+    ca = data["catenary"]
+    grounded, touchdown, suspended = ca["rows"]
+    assert grounded["grounded_m"] == pytest.approx(300.0, rel=1e-12)
+    assert grounded["x_m"] == pytest.approx(300.0 + 1000.0 * math.asinh(0.5) + 1.6, rel=1e-12)
+    assert grounded["z_m"] == pytest.approx(1000.0 * (math.sqrt(1.25) - 1.0) + 0.25, rel=1e-12)
+    # V = w L: no line on the seabed; x = (H/w) asinh(0.8) + H L / EA, z = (H/w)(sqrt(1.64) - 1) + w L^2 / (2 EA).
+    assert touchdown["grounded_m"] == 0.0
+    assert touchdown["x_m"] == pytest.approx(1000.0 * math.asinh(0.8) + 1.6, rel=1e-12)
+    assert touchdown["z_m"] == pytest.approx(1000.0 * (math.sqrt(1.64) - 1.0) + 0.64, rel=1e-12)
+    assert suspended["x_m"] < touchdown["x_m"] and suspended["z_m"] > touchdown["z_m"]
+    assert ca["round_trip"]["h_n"] == pytest.approx(1.0e6, rel=1e-8)
+    assert ca["round_trip"]["v_n"] == pytest.approx(1.2e6, rel=1e-8)
+    for key in ("f34_boolean_tension", "f34_boolean_span", "f34_overflow"):
+        assert ca[key].startswith("ValueError:"), key
+
+
+def test_committed_revision_o_matches_hand_values():
+    assert_revision_o(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_o():
+    assert_revision_o(builder().calculate())
+
+
+def test_wrong_revision_o_value_fails_oracle():
+    data = builder().calculate()
+    data["catenary"]["rows"][0]["x_m"] -= 300.0 * 1.6e6 / 5.0e8  # seabed part without its stretch
+    with pytest.raises(AssertionError):
+        assert_revision_o(data)
+
+
+def test_report_records_revision_o():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F34, fixed (revision O).</b>", "Table 5j.", "[H22]", "<td>O</td>"):
+        assert marker in text
