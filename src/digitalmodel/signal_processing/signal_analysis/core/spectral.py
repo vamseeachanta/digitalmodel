@@ -38,6 +38,22 @@ class SpectralAnalyzer:
         self.method = method
         self.last_spectrum = None
         
+    def _resolve_rate(self, sampling_rate):
+        """Rate for one call: the argument, else the constructor rate.
+
+        Only a missing rate (None) falls back to the constructor rate. An
+        explicit 0 used to be read as "not given" by ``sampling_rate or
+        self.sampling_rate`` and silently replaced (#7847).
+        """
+        fs = self.sampling_rate if sampling_rate is None else sampling_rate
+        if fs is None:
+            raise ValueError("Sampling rate must be provided")
+        if isinstance(fs, np.timedelta64) or not 0 < float(fs) < np.inf:
+            raise ValueError(
+                f"Sampling rate must be positive and finite, got {fs!r}"
+            )
+        return fs
+
     def compute_spectrum(self, signal: Union[list, np.ndarray],
                         sampling_rate: Optional[float] = None,
                         **kwargs) -> pd.DataFrame:
@@ -58,10 +74,7 @@ class SpectralAnalyzer:
         pd.DataFrame
             DataFrame with columns: frequency, magnitude, power, phase
         """
-        # Get sampling rate
-        fs = sampling_rate or self.sampling_rate
-        if fs is None:
-            raise ValueError("Sampling rate must be provided")
+        fs = self._resolve_rate(sampling_rate)
         
         # Convert to numpy array
         signal = np.asarray(signal)
@@ -98,45 +111,70 @@ class SpectralAnalyzer:
         pd.DataFrame
             Spectrum DataFrame
         """
-        # Detrend signal
+        # A NaN, infinite, zero or negative rate (or a timedelta64, which
+        # float() would read as its raw count) has no meaningful frequency
+        # axis; NaN would give NaN frequencies with finite magnitudes.
+        if isinstance(fs, np.timedelta64) or not 0 < float(fs) < np.inf:
+            raise ValueError(
+                f"Sampling rate must be positive and finite, got {fs!r}"
+            )
+
+        # Detrend signal; any other string used to mean "none" silently.
+        if detrend not in ('none', 'mean', 'linear'):
+            raise ValueError(
+                f"detrend must be 'none', 'mean' or 'linear', got {detrend!r}"
+            )
         if detrend == 'mean':
             signal = signal - np.mean(signal)
         elif detrend == 'linear':
             signal = scipy.signal.detrend(signal)
-        
+
         # Compute FFT
         n = len(signal)
         fft = scipy.fftpack.fft(signal)
-        freq = scipy.fftpack.fftfreq(n, d=1/fs)
         
         # Calculate magnitude and power
         magnitude = np.abs(fft)
         power = magnitude ** 2
         phase = np.angle(fft)
         
-        # Create DataFrame (positive frequencies only)
-        positive_freq_idx = freq >= 0
-        
+        # One-sided bins k = 0 .. N//2. fftfreq labels the even-length
+        # Nyquist bin k = N/2 as -fs/2; it is kept once, relabelled +fs/2,
+        # as scipy.signal.periodogram does (#6000).
+        n_one_sided = n // 2 + 1
+        frequency = np.fft.rfftfreq(n, d=1 / float(fs))
+        if n % 2 == 0:
+            # rfftfreq rounds k * (1 / (N d)); for N = 22 at 100 Hz it gives
+            # 50.00000000000001, so inclusive cutoffs at fs/2 would miss the
+            # row. The Nyquist frequency is fs/2 exactly.
+            frequency[-1] = float(fs) / 2
+
         spectrum_df = pd.DataFrame({
-            'frequency': freq[positive_freq_idx],
-            'magnitude': magnitude[positive_freq_idx],
-            'power': power[positive_freq_idx],
-            'phase': phase[positive_freq_idx],
-            'fft_complex': fft[positive_freq_idx]
+            'frequency': frequency,
+            'magnitude': magnitude[:n_one_sided],
+            'power': power[:n_one_sided],
+            'phase': phase[:n_one_sided],
+            'fft_complex': fft[:n_one_sided]
         })
 
-        # Preserve reconstruction data without changing the displayed bins.
+        # Transform length lets inverse_transform tell odd from even N.
         spectrum_df.attrs['fft_length'] = n
+
+        # One-sided PSD (units^2/Hz), as scipy.signal.periodogram
+        # scaling='density': 2|X_k|^2/(N fs), with the unpaired DC bin and
+        # even-length Nyquist bin not doubled, so that sum(power) * fs/N
+        # equals the mean square of the processed signal (Parseval, #6000).
+        # float() keeps NumPy integer fs from overflowing N * fs.
+        spectrum_df['power'] *= 2.0 / (n * float(fs))
+        spectrum_df.loc[0, 'power'] /= 2
         if n % 2 == 0:
-            # fftfreq labels the even-length Nyquist bin negative, excluding it.
-            spectrum_df.attrs['nyquist_coefficient'] = fft[n // 2]
-            spectrum_df.attrs['nyquist_frequency'] = fs / 2
-        
-        # Normalize (one-sided): bins with a negative twin get 2/N; the DC
-        # bin has none and gets 1/N, so it equals the record mean.
+            spectrum_df.loc[n // 2, 'power'] /= 2
+        # Amplitude: paired bins 2|X|/N; the unpaired DC bin and even-length
+        # Nyquist bin |X|/N, so DC equals the record mean (#5994).
         scale = np.full(len(spectrum_df), 2 / n)
         scale[0] = 1 / n
-        spectrum_df['power'] *= scale
+        if n % 2 == 0:
+            scale[n // 2] = 1 / n
         spectrum_df['magnitude'] *= scale
         
         logger.info(f"Computed FFT spectrum with {len(spectrum_df)} frequency bins")
@@ -250,10 +288,7 @@ class SpectralAnalyzer:
         pd.DataFrame
             Averaged spectrum DataFrame
         """
-        # Get sampling rate
-        fs = sampling_rate or self.sampling_rate
-        if fs is None:
-            raise ValueError("Sampling rate must be provided")
+        fs = self._resolve_rate(sampling_rate)
         
         # Convert to numpy array
         signal = np.asarray(signal)
@@ -428,7 +463,8 @@ class SpectralAnalyzer:
         filtered_spectrum = spectrum.copy()
         freq = filtered_spectrum['frequency'].values
 
-        # Apply the same cutoff rules to the undisplayed Nyquist coefficient.
+        # Spectra from older versions held the even-length Nyquist
+        # coefficient in attrs instead of a row; filter it by the same rule.
         has_nyquist = 'nyquist_coefficient' in filtered_spectrum.attrs
         if has_nyquist:
             freq = np.append(freq, filtered_spectrum.attrs['nyquist_frequency'])
@@ -464,6 +500,9 @@ class SpectralAnalyzer:
         
         # Apply filter
         filtered_spectrum.loc[~mask, ['power', 'magnitude']] = 0
+        if 'psd' in filtered_spectrum.columns:
+            # compute_psd copies power into psd; clear it under the same mask.
+            filtered_spectrum.loc[~mask, 'psd'] = 0
         
         if 'fft_complex' in filtered_spectrum.columns:
             filtered_spectrum.loc[~mask, 'fft_complex'] = 0
@@ -521,9 +560,13 @@ class SpectralAnalyzer:
         ----------
         spectrum : pd.DataFrame
             Spectrum DataFrame with 'fft_complex' column. DataFrame attributes
-            from compute_spectrum preserve the original transform length and
-            omitted Nyquist coefficient. Without these attributes, the final
-            supplied bin is assumed to be Nyquist, as in the legacy convention.
+            from compute_spectrum preserve the original transform length;
+            the even-length Nyquist coefficient is the last row. Without
+            these attributes, the final supplied bin is assumed to be
+            Nyquist, as in the legacy convention. Rows are read in order
+            as bins 0, 1, 2, ... from 0 Hz; with ``fft_length`` set,
+            trailing rows may be removed (missing bins are zero-filled),
+            but removing leading rows such as the DC row shifts the bins.
             
         Returns
         -------
@@ -538,7 +581,14 @@ class SpectralAnalyzer:
 
         n = spectrum.attrs.get('fft_length')
         if n is not None:
-            if n % 2 == 0:
+            if (
+                n % 2 == 0
+                and len(fft_complex) == n // 2
+                and 'nyquist_coefficient' in spectrum.attrs
+            ):
+                # Older spectra held the Nyquist coefficient in attrs.
+                # A newer frame with rows removed has no such attribute;
+                # irfft(n=n) below zero-fills its missing bins.
                 fft_complex = np.append(
                     fft_complex, spectrum.attrs['nyquist_coefficient']
                 )

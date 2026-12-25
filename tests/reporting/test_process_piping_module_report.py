@@ -5,7 +5,9 @@
 
 Expected values are the closed forms H1 to H7 of the report, section 5,
 never builder output. Revision B adds H6 and H7 (pressure.py); revision C
-adds H8 to H12 (line_sizing.py); revision D adds H13 (reverse_osmosis.py).
+adds H8 to H12 (line_sizing.py); revision D adds H13 (reverse_osmosis.py);
+revision E adds H14 (b31_wall_thickness.py); revision F adds H15
+(flange_rating.py) and H16 (bolting.py).
 """
 import copy
 import importlib.util
@@ -49,6 +51,10 @@ def assert_hand_values(data):
     assert data["npsh"]["npsha_m"] == pytest.approx(11.614, abs=5e-4)
     assert data["npsh"]["margin_m"] == pytest.approx(npsha - 3.0, **EXACT)
     assert data["npsh"]["acceptable"] is True
+    # F11: overflowing pump-suction and TDH inputs are refused with ValueError.
+    f11 = data["f11_refusals"]
+    assert f11["npsha_huge_height"].startswith("ValueError: surface_height_m")
+    assert f11["tdh_huge_velocity"].startswith("ValueError: velocity_head_m overflowed")
     # H5: 500000 / (1000 g) + 20 + 4.
     tdh = data["tdh"]
     assert tdh["pressure_head_m"] == pytest.approx(500000.0 / (1000.0 * G), **EXACT)
@@ -219,6 +225,67 @@ def assert_b31_values(data):
     assert bw["f6_wrong_block"].startswith("ValueError: b31_4 must be a LiquidPipeline")
 
 
+PSI_PA = 6894.757293168
+
+
+def assert_flange_bolting_values(data):
+    """Revision F: H15 flange rating on a synthetic table and H16 bolt-up."""
+    fl = data["flange"]
+    # H15: Class 150 at 250 F, halfway between 260 psig (200 F) and 220 psig (300 F).
+    assert fl["rated_150_250f_psig"] == pytest.approx(260.0 + (220.0 - 260.0) * 0.5, **EXACT)
+    sel = fl["selection"]
+    assert [c["pressure_class"] for c in sel["checks"]] == [150, 300]
+    assert sel["checks"][0]["rated_pressure_psig"] == pytest.approx(240.0, **EXACT)
+    assert sel["checks"][0]["utilisation"] == pytest.approx(250.0 / 240.0, **EXACT)
+    assert sel["checks"][0]["passes"] is False
+    assert sel["checks"][1]["rated_pressure_psig"] == pytest.approx(640.0 - 20.0, **EXACT)
+    assert sel["checks"][1]["utilisation"] == pytest.approx(250.0 / 620.0, **EXACT)
+    assert sel["checks"][1]["passes"] is True
+    assert sel["lowest_passing_class"] == 300
+    # Shell test 1.5 x 100 F rating, up to the next 25 psi: 450 kept, 1065 -> 1075.
+    s150, s300 = fl["shell_150"], fl["shell_300"]
+    assert s150["unrounded_psig"] == pytest.approx(450.0, **EXACT)
+    assert s150["shell_test_psig"] == 450.0
+    assert s300["unrounded_psig"] == pytest.approx(1.5 * 710.0, **EXACT)
+    assert s300["shell_test_psig"] == 1075.0
+    assert s300["shell_test_pa"] == pytest.approx(1075.0 * PSI_PA, **EXACT)
+    r = fl["refusals"]
+    assert r["above_top"].startswith("ValueError: 450 F is above the highest tabulated temperature 400 F")
+    assert r["below_minus_20"].startswith("ValueError: -30 F is below -20 F")
+    assert r["missing_class"].startswith("ValueError: Class 600 is not in the table")
+    assert r["f7_fractional_class"] == "ValueError: pressure class 150.5 must be a positive integer such as 150"
+    assert r["f8_huge_integer"] == "ValueError: temperature_f is too large for a float"
+    assert r["f9_row_not_mapping"].startswith("ValueError: Class 150 row must be a mapping")
+    # H16: F = n Ab Sb = 8 x 1e-4 x 300e6; torque K (F/n) d; Appendix O and 2 screens.
+    bo = data["bolting"]
+    ok, low = bo["retained_0_8"], bo["retained_0_1"]
+    load = 8 * 1e-4 * 300e6
+    end = 2e6 * math.pi * 0.1 ** 2 / 4
+    wm2 = math.pi * 0.008 * 0.12 * 20e6
+    wm1 = math.pi * 0.12 ** 2 * 2e6 / 4 + 2 * math.pi * 0.008 * 0.12 * 3.0 * 2e6
+    for case, phi in ((ok, 0.8), (low, 0.1)):
+        assert case["assembly_load_n"] == pytest.approx(load, **EXACT)
+        assert case["torque_per_bolt_nm"] == pytest.approx(0.2 * load / 8 * 0.016, **EXACT)
+        assert case["assembly_gasket_stress_pa"] == pytest.approx(load / 4e-3, **EXACT)
+        assert case["residual_gasket_stress_pa"] == pytest.approx((phi * load - end) / 4e-3, **EXACT)
+        assert case["seating_design_load_n"] == pytest.approx(wm2, **EXACT)
+        assert case["operating_design_load_n"] == pytest.approx(wm1, **EXACT)
+    assert all(ok["checks"].values())
+    assert {k for k, v in low["checks"].items() if not v} == {"operating_gasket", "appendix2_operating"}
+    passes = bo["passes_8_bolts"]
+    assert [p["target_fraction"] for p in passes] == [0, 0.3, 0.6, 1, 1]
+    assert passes[0]["bolt_order"] == [1, 5, 3, 7, 2, 6, 4, 8]
+    assert passes[-1]["bolt_order"] == list(range(1, 9)) and passes[-1]["repeat_until_stable"] is True
+    assert bo["bolt_count_6"].startswith("ValueError: supported bolt counts are 4, 8, 12, 16 and 32")
+
+
+def test_wrong_flange_value_fails_hand_checks(tmp_path):
+    data = copy.deepcopy(builder().calculate(tmp_path / "calc"))
+    data["flange"]["selection"]["checks"][1]["rated_pressure_psig"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_flange_bolting_values(data)
+
+
 def test_public_functions_match_hand_values(tmp_path):
     data = builder().calculate(tmp_path / "calc")
     assert_hand_values(data)
@@ -226,6 +293,7 @@ def test_public_functions_match_hand_values(tmp_path):
     assert_line_sizing_values(data)
     assert_ro_values(data)
     assert_b31_values(data)
+    assert_flange_bolting_values(data)
 
 
 def test_delivered_results_match_hand_values():
@@ -235,6 +303,7 @@ def test_delivered_results_match_hand_values():
     assert_line_sizing_values(data)
     assert_ro_values(data)
     assert_b31_values(data)
+    assert_flange_bolting_values(data)
 
 
 def test_wrong_b31_value_fails_hand_checks(tmp_path):

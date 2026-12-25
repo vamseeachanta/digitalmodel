@@ -66,3 +66,27 @@ def test_invalid_lengths_are_refused(bad):
         build(component(segment_length_m=bad))
     with pytest.raises((ValueError, TypeError)):
         build(component(length_m=bad))
+
+
+# Follow-up to #7062: float division of two valid segment lengths can overflow
+# to inf (1e300 / 1e-300) or underflow to 0.0 (1e-300 / 1e300). Neither is the
+# ratio of two positive lengths, so C.5 refuses both, as C.2 does.
+TINY = dict(length_m=1e-300, segment_length_m=1e-300)
+HUGE = dict(length_m=1e300, segment_length_m=1e300)
+
+
+@pytest.mark.parametrize("upper, lower", [(TINY, HUGE), (HUGE, TINY)],
+                         ids=["overflow-inf", "underflow-zero"])
+def test_interface_ratio_out_of_float_range_is_refused(upper, lower):
+    with pytest.raises(ValueError, match="segment length ratio"):
+        c5(component(**upper), component("lower", 5, 0, **lower))
+
+
+def test_extreme_but_representable_ratio_is_calculated():
+    # 1e150 / 1e-150 = 1e300, below float max (about 1.8e308): kept, JSON-valid.
+    table = c5(component(length_m=1e-150, segment_length_m=1e-150),
+               component("lower", 5, 0, length_m=1e150, segment_length_m=1e150))
+    interface = table["interfaces"][0]
+    assert interface["segment_length_ratio_lower_over_upper"] == pytest.approx(1e300)
+    assert interface["status"] == "CALCULATED"
+    json.dumps(table, allow_nan=False)

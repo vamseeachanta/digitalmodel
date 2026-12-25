@@ -147,7 +147,12 @@ class MaterialBalance:
         ])
         
         df = df.sort_values('date').reset_index(drop=True)
-        df['days'] = (df['date'] - df['date'].iloc[0]).dt.days
+        # A missing rate (None) becomes NaN, so its cumulative is NaN, not an error.
+        for column in ('oil_rate', 'gas_rate', 'water_rate'):
+            df[column] = pd.to_numeric(df[column], errors='coerce').astype(float)
+        # Elapsed days with the fraction kept (seconds / 86,400): .dt.days
+        # would truncate a 36-hour history to 1 day.
+        df['days'] = (df['date'] - df['date'].iloc[0]).dt.total_seconds() / 86400.0
         
         # Calculate cumulative production using trapezoidal rule
         cum_oil = _trapezoid(df['oil_rate'], df['days'])
@@ -160,49 +165,105 @@ class MaterialBalance:
             'water': cum_water
         }
     
-    def tank_material_balance(self, current_pressure: float) -> Dict[str, float]:
+    def tank_material_balance(self, current_pressure: float,
+                              initial_oil_fvf: Optional[float] = None,
+                              water_fvf: Optional[float] = None) -> Dict[str, float]:
         """Perform tank-type material balance.
-        
+
+        The OOIP estimate is the Havlena-Odeh form for an undersaturated oil
+        reservoir (above the bubble point, no gas cap or aquifer):
+        N = F / (Eo + Efw), with F = Np Bo + Wp Bw, Eo = Bo - Boi and
+        Efw = Boi (cw Swi + cf) / (1 - Swi) dp (Havlena and Odeh, JPT 15(8)
+        896, 1963, doi:10.2118/559-PA). Swi is ``reservoir.water_saturation``.
+
+        Above the bubble point the produced gas is the gas dissolved in the
+        produced oil (Rp = Rs), so its term (Rp - Rs) Bg is zero and Bo already
+        carries it. Produced gas above Np Rs at any time (both cumulated to
+        that time with straight-line rates between records; checked at each
+        record and at the peak of Gp - Np Rs inside each interval) means free
+        gas, which this balance does not cover: no estimate is made. Produced gas below Np Rs is taken
+        as incomplete gas reporting (for example unmetered or flared gas): the
+        estimate does not use Gp, so it rests on the assumed undersaturated
+        phase behaviour, not on the gas data.
+
+        The balance needs every pressure at or above the bubble point and no
+        free gas in the tank. Below the bubble point Rs falls and the
+        denominator would need the (Rsi - Rs) Bg term, which needs Rsi. So no
+        estimate is made when the initial pressure, the current pressure or a
+        pressure recorded with ``add_pressure_data`` on a calendar day from
+        the first to the last production day (inclusive, any time of day) is
+        below ``pvt.bubble_point`` or ``fluids.bubble_point_pressure`` (either
+        one, when given; a missing recorded pressure counts as below), or when
+        ``reservoir.gas_saturation`` is above 1e-9 (the margin absorbs
+        round-off when Sg is derived as 1 - Sw - So). Only one well is
+        supported: the cumulatives are a single trapezoid over all records,
+        so production from more than one well ID gives no estimate.
+        Elapsed time keeps fractions of a day (seconds / 86,400).
+        Produced water needs Bw. Without a supported withdrawal the method
+        warns and ``ooip_estimate`` is None.
+
         Args:
             current_pressure: Current reservoir pressure (psi)
-        
+            initial_oil_fvf: Oil FVF at initial pressure, Boi (rb/STB). Without
+                it no OOIP estimate is made (``ooip_estimate`` is None).
+            water_fvf: Water FVF, Bw (rb/STB). Needed only when water was
+                produced.
+
         Returns:
             Dictionary with OOIP, drive mechanism analysis
         """
         initial_pressure = self.reservoir.pvt.initial_pressure
         if initial_pressure is None:
             raise ValueError("Initial pressure required for material balance")
-        
+        initial_oil_fvf = self._positive_fvf("initial_oil_fvf", initial_oil_fvf)
+        water_fvf = self._positive_fvf("water_fvf", water_fvf)
+        swi = float(self.reservoir.water_saturation)
+        if not (0.0 <= swi < 1.0):
+            raise ValueError(
+                f"Initial water saturation must be in [0, 1), got {swi}")
+        cw = float(self.reservoir.fluids.water_compressibility)
+        cf = self.reservoir.rock.compressibility
+        # None means not given: use 3e-6 1/psi. An explicit zero is kept.
+        cf = 3e-6 if cf is None else float(cf)
+        for name, value in (("water compressibility", cw), ("rock compressibility", cf)):
+            if not np.isfinite(value) or value < 0.0:
+                raise ValueError(f"{name} must be finite and >= 0, got {value}")
+
         # Calculate pressure depletion
         pressure_drop = initial_pressure - current_pressure
-        
+
         # Get cumulative production
         cum_prod = self.calculate_cumulative_production()
         cumulative_oil = self._cumulative_value(cum_prod['oil'])
         cumulative_gas = self._cumulative_value(cum_prod['gas'])
         cumulative_water = self._cumulative_value(cum_prod['water'])
-        
+
         # Calculate expansion terms
         oil_expansion = self.reservoir.fluids.oil_formation_volume_factor
         gas_expansion = self.reservoir.pvt.calculate_gas_expansion_factor()
-        water_expansion = 1 + self.reservoir.fluids.water_compressibility * pressure_drop
-        rock_expansion = 1 + (self.reservoir.rock.compressibility or 3e-6) * pressure_drop
-        
-        # Material balance equation: Np*Bo + Np*Rs*Bg = N*Bo*[(Bo-Boi)/Boi + Co*ΔP] + m*N*Boi*[(Bg/Bgi-1)]
-        # Simplified for oil reservoir
-        if cumulative_oil > 0:
-            # Estimate OOIP from material balance
-            withdrawal = cumulative_oil * oil_expansion + cumulative_gas * self.reservoir.fluids.gas_formation_volume_factor
-            expansion_factor = (oil_expansion - 1.0) + pressure_drop * (self.reservoir.fluids.water_compressibility + 
-                                                                        (self.reservoir.rock.compressibility or 3e-6))
-            
-            if expansion_factor > 0:
-                ooip_estimate = withdrawal / expansion_factor
+        water_expansion = 1 + cw * pressure_drop
+        rock_expansion = 1 + cf * pressure_drop
+
+        ooip_estimate = None
+        if cumulative_oil > 0 or not np.isfinite(cumulative_oil):
+            reason = self._unsupported_withdrawal(
+                cumulative_oil, cumulative_gas, cumulative_water,
+                initial_oil_fvf, water_fvf, current_pressure)
+            if reason is not None:
+                warnings.warn(
+                    f"tank_material_balance gives no OOIP estimate "
+                    f"(ooip_estimate is None): {reason}", UserWarning, stacklevel=2)
             else:
-                ooip_estimate = None
-        else:
-            ooip_estimate = None
-        
+                # F = Np Bo + Wp Bw; the solution-gas term (Rp - Rs) Bg is zero.
+                withdrawal = cumulative_oil * oil_expansion
+                if cumulative_water > 0:
+                    withdrawal += cumulative_water * water_fvf
+                eo = oil_expansion - initial_oil_fvf
+                efw = initial_oil_fvf * (cw * swi + cf) / (1.0 - swi) * pressure_drop
+                expansion_factor = eo + efw
+                if expansion_factor > 0:
+                    ooip_estimate = withdrawal / expansion_factor
+
         return {
             'pressure_drop': pressure_drop,
             'oil_expansion_factor': oil_expansion,
@@ -214,6 +275,133 @@ class MaterialBalance:
             'cumulative_gas': cumulative_gas,
             'cumulative_water': cumulative_water
         }
+
+    @staticmethod
+    def _positive_fvf(name: str, value: Optional[float]) -> Optional[float]:
+        """Return a formation volume factor as float; None stays None."""
+        if value is None:
+            return None
+        value = float(value)
+        if not np.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+        return value
+
+    def _free_gas_in_tank(self, current_pressure: float) -> Optional[str]:
+        """Say why the tank may hold free gas; None when it is undersaturated."""
+        pressures = [("initial", float(self.reservoir.pvt.initial_pressure)),
+                     ("current", float(current_pressure))]
+        if self.production_history:
+            # Calendar days, so a survey later on the last production day (or
+            # earlier on the first) is still inside the production period.
+            start = self.production_history[0].date.date()
+            end = self.production_history[-1].date.date()
+            # A missing recorded pressure (None, pd.NA) becomes NaN: it fails
+            # the bubble-point check below and is ignored when pb is not given.
+            pressures += [(f"recorded on {date:%Y-%m-%d}",
+                           np.nan if pd.isna(value) else value)
+                          for date, value in self.pressure_history
+                          if not pd.isna(date) and start <= date.date() <= end]
+        for label, bubble_point in (
+                ("pvt.bubble_point", self.reservoir.pvt.bubble_point),
+                ("fluids.bubble_point_pressure",
+                 self.reservoir.fluids.bubble_point_pressure)):
+            if bubble_point is None:
+                continue
+            bubble_point = float(bubble_point)
+            if not np.isfinite(bubble_point):
+                return f"{label} is {bubble_point}; saturation cannot be checked"
+            for which, pressure in pressures:
+                pressure = float(pressure)
+                # Written as "not >=" so a NaN pressure also fails the check.
+                if not pressure >= bubble_point:
+                    return (f"{which} pressure {pressure:g} psi is below {label} = "
+                            f"{bubble_point:g} psi; Rs falls below Rsi and the "
+                            f"undersaturated balance does not apply (needs Rsi)")
+        gas_saturation = self.reservoir.gas_saturation
+        if gas_saturation is not None:
+            gas_saturation = float(gas_saturation)
+            # 1e-9 absorbs round-off when gas is derived as 1 - Sw - So.
+            if not (gas_saturation <= 1e-9):
+                return (f"gas_saturation is {gas_saturation:g}; free gas in the "
+                        f"tank is outside the undersaturated oil balance")
+        return None
+
+    def _unsupported_withdrawal(self, oil: float, gas: float, water: float,
+                                initial_oil_fvf: Optional[float],
+                                water_fvf: Optional[float],
+                                current_pressure: float = np.inf) -> Optional[str]:
+        """Say why the undersaturated oil balance cannot use this history.
+
+        Gas is in Mscf, oil and water in STB. Returns None when supported.
+        """
+        for label, value in (("oil", oil), ("gas", gas), ("water", water)):
+            if not np.isfinite(value) or value < 0.0:
+                return (f"cumulative {label} is {value} (missing, NaN or "
+                        f"negative rates)")
+        if initial_oil_fvf is None:
+            return "needs initial_oil_fvf (Boi)"
+        well_ids = {record.well_id for record in self.production_history}
+        if len(well_ids) > 1:
+            # The cumulative is one trapezoid over all records, not a sum of
+            # per-well integrals, so it is not the tank total.
+            return (f"production from {len(well_ids)} wells; the tank balance "
+                    f"needs per-well cumulatives summed, which this method does "
+                    f"not compute")
+        reason = self._free_gas_in_tank(current_pressure)
+        if reason is not None:
+            return reason
+        if gas > 0.0:
+            rs = float(self.reservoir.fluids.solution_gor)
+            if not np.isfinite(rs) or rs < 0.0:
+                return f"gas was produced but solution_gor is {rs}"
+            # Check Gp <= Np Rs at every record and at the peak inside each
+            # interval: a later low gas rate can hide an earlier excess.
+            points = self._running_cumulatives(rs)
+            for when, cum_oil, cum_gas in points:
+                if cum_gas * 1000.0 > cum_oil * rs * (1.0 + 1e-9):
+                    return (f"produced gas {cum_gas * 1000.0:.6g} scf by "
+                            f"{when:%Y-%m-%d %H:%M} exceeds the solution gas "
+                            f"Np Rs = {cum_oil * rs:.6g} scf; free gas is outside "
+                            f"the undersaturated balance")
+        if water > 0.0 and water_fvf is None:
+            return "water was produced; needs water_fvf (Bw)"
+        return None
+
+    def _running_cumulatives(self, rs: float
+                             ) -> List[Tuple[datetime, float, float]]:
+        """Return (time, cumulative oil STB, cumulative gas Mscf) to check.
+
+        Same trapezoids and elapsed days as ``calculate_cumulative_production``:
+        each record, plus the point inside an interval where the running
+        excess Gp - Np Rs peaks. With straight-line rates the excess rate
+        h = gas x 1,000 - Rs x oil (scf/d) is linear, so when h0 > 0 > h1 the
+        excess peaks at tau = h0 dt / (h0 - h1) after the interval start.
+        """
+        records = sorted(self.production_history, key=lambda r: r.date)
+        dates = [r.date for r in records]
+        days = np.array([(d - dates[0]).total_seconds() / 86400.0 for d in dates])
+        oil = pd.to_numeric(pd.Series([r.oil_rate for r in records]),
+                            errors='coerce').to_numpy(dtype=float)
+        gas = pd.to_numeric(pd.Series([r.gas_rate for r in records]),
+                            errors='coerce').to_numpy(dtype=float)
+
+        points = [(dates[0], 0.0, 0.0)]
+        cum_oil = cum_gas = 0.0
+        for i in range(len(records) - 1):
+            dt = days[i + 1] - days[i]
+            o0, o1, g0, g1 = oil[i], oil[i + 1], gas[i], gas[i + 1]
+            h0 = g0 * 1000.0 - rs * o0
+            h1 = g1 * 1000.0 - rs * o1
+            if dt > 0.0 and h0 > 0.0 > h1:
+                tau = h0 * dt / (h0 - h1)
+                points.append((
+                    dates[i] + timedelta(days=float(tau)),
+                    cum_oil + o0 * tau + (o1 - o0) * tau ** 2 / (2.0 * dt),
+                    cum_gas + g0 * tau + (g1 - g0) * tau ** 2 / (2.0 * dt)))
+            cum_oil += dt * (o0 + o1) / 2.0
+            cum_gas += dt * (g0 + g1) / 2.0
+            points.append((dates[i + 1], cum_oil, cum_gas))
+        return points
 
     @staticmethod
     def _cumulative_value(value: Union[float, np.ndarray]) -> float:

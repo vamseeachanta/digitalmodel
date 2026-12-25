@@ -1,0 +1,1 @@
+- Free-span screens: coating mass in the effective mass and the coated hydrodynamic diameter in the added mass, gap ratio and onset reduced velocity (#7298).
