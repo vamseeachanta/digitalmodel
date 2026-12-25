@@ -123,3 +123,9 @@ def test_opex_year_refuses_non_whole_years(year):
 def test_opex_year_one_is_the_year_one_basis(year):
     # 140 $/kW/yr x 495,000 kW = 69,300,000 $.
     assert opex_year_usd(base_case(), year) == pytest.approx(69_300_000.0, rel=1e-15)
+
+
+@pytest.mark.parametrize("year", [3, np.int32(3), np.int64(3), 3.0, Decimal("3")], ids=repr)
+def test_opex_year_accepts_every_integral_real(year):
+    # 140 $/kW/yr x 495,000 kW x 1.03**2 = 69,300,000 x 1.0609 = 73,520,370 $.
+    assert opex_year_usd(base_case(), year) == pytest.approx(73_520_370.0, rel=1e-14)

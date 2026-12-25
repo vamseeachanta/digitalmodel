@@ -27,6 +27,7 @@
   "current_reference_speed_m_per_s": "m/s",
   "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)",
   "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s",
+  "axial_drag": "cdz dimensionless (axial drag coefficient of each line type on the line, order of first use)",
   "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m",
   "flex_joint_section": "length_m, target_segment_length_m, od_m, id_m and coating_thickness_m in m (first section at End A)",
   "flowline_section": "length_m, od_m, id_m and coating_thickness_m in m; coating_density_kg_per_m3 in kg/m^3 (last run of sections at End B)",
@@ -202,6 +203,26 @@
      ]
     }
    },
+   "axial_drag": {
+    "line_type_cdz": [
+     {
+      "line_type": "Flexjoint",
+      "cdz": 0
+     },
+     {
+      "line_type": "Straked",
+      "cdz": 0.25
+     },
+     {
+      "line_type": "Riser Pipe",
+      "cdz": 0
+     },
+     {
+      "line_type": "Flowline",
+      "cdz": 0
+     }
+    ]
+   },
    "straked_section": {
     "line_type": "Straked",
     "start_arc_length_m": 2.7432000000000003,
@@ -323,6 +344,26 @@
       0.7
      ]
     }
+   },
+   "axial_drag": {
+    "line_type_cdz": [
+     {
+      "line_type": "TSJ",
+      "cdz": 0
+     },
+     {
+      "line_type": "Straked",
+      "cdz": 0.25
+     },
+     {
+      "line_type": "Riser Pipe",
+      "cdz": 0
+     },
+     {
+      "line_type": "Flowline",
+      "cdz": 0
+     }
+    ]
    },
    "stress_joint": {
     "end": "A",
@@ -529,6 +570,26 @@
       0.7
      ]
     }
+   },
+   "axial_drag": {
+    "line_type_cdz": [
+     {
+      "line_type": "Flexjoint",
+      "cdz": 0
+     },
+     {
+      "line_type": "Straked",
+      "cdz": 0.25
+     },
+     {
+      "line_type": "Riser Pipe",
+      "cdz": 0
+     },
+     {
+      "line_type": "Flowline",
+      "cdz": 0
+     }
+    ]
    },
    "straked_section": {
     "line_type": "Straked",

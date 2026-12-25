@@ -306,7 +306,7 @@ def opex_year_usd(econ: ProjectEconomics, year: int) -> float:
     if number < 1 or number != int(number):
         raise ValueError(f"operating year is 1-based (a whole number >= 1), got {year!r}")
     base = econ.opex_per_kw_year * econ.farm_capacity_kw
-    return base * (1.0 + econ.financial.inflation_rate) ** (year - 1)
+    return base * (1.0 + econ.financial.inflation_rate) ** (int(number) - 1)
 
 
 def decomex_total_usd(econ: ProjectEconomics) -> float:

@@ -5,7 +5,7 @@
   "screen_csv_sha256": "f7c4bda36ca88ea73435c14328e888751baf0bed07df0601d4ab0bb8a2539c42",
   "calculation_fingerprints": {
     "generic_campaign.py": "5e22f159af183a21078d02793e7c4db45442ce88be99db4808cf908ded3f6f69",
-    "operability.py": "b939f591e417aff2aca67ce0e0c570de63acab8473941d5eca332a34ea9d128e",
+    "operability.py": "fa101837a471cd46de036ebe722879028902f80e0debf56676be0f6cd24195ec",
     "riser_response.py": "c890d99dbd3649aacc4eaa0bc197ebc1800b548c935acd7dbfc1667da7d0bb2d",
     "section.py": "784ff212158306e766ce006327b0571568148b8fa993605e65942fbeb53f0c86",
     "stackup.py": "d093b6c06f09d2e0af2e22d2d91ef1b412399d00935bc71c9afffc6255a6ff23",

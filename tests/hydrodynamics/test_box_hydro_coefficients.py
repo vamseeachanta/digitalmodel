@@ -7,8 +7,10 @@ decimals; the absolute tolerance is 1e-6. Case 3 is out of table T1 for y drag
 """
 from __future__ import annotations
 
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.infrastructure.base_solvers.hydrodynamics.box_hydro_coefficients import (
@@ -121,3 +123,109 @@ def test_invalid_inputs_are_refused(field, value):
     kw[field] = value
     with pytest.raises(ValueError):
         box_hydro_coefficients(**kw)
+
+
+# DNV-RP-H103 (April 2011), free edition from DNV, read 25 Dec 2026. Values only,
+# transcribed as numbers with their table locators; infinity is the workbook's 1000.
+H103_B2_SQUARE_ROD_PARALLEL = ((1.0, 1.15), (1.5, 0.97), (2.0, 0.87), (2.5, 0.90),
+                               (3.0, 0.93), (4.0, 0.95), (5.0, 0.95))
+H103_B2_RECT_PLATE_NORMAL = ((1.0, 1.16), (5.0, 1.20), (10.0, 1.50), (1000.0, 1.90))
+H103_A2_RECT_PLATE = ((1.0, 0.579), (1.25, 0.642), (1.5, 0.690), (1.59, 0.704),
+                      (2.0, 0.757), (2.5, 0.801), (3.0, 0.830), (3.17, 0.840),
+                      (4.0, 0.872), (5.0, 0.897), (6.25, 0.917), (8.0, 0.934),
+                      (10.0, 0.947), (1000.0, 1.0))
+
+
+def test_workbook_tables_match_dnv_rp_h103_2011_points():
+    from digitalmodel.infrastructure.base_solvers.hydrodynamics import box_hydro_coefficients as m
+
+    assert m.T2_PLATE_CDS == H103_B2_RECT_PLATE_NORMAL
+    assert m.T3_PLATE_CA == H103_A2_RECT_PLATE
+    # T1 is Table B-2 up to L/D = 5; its last point is the workbook's own extension.
+    assert m.T1_PRISM_CDS[:-1] == H103_B2_SQUARE_ROD_PARALLEL
+    src = m.TABLE_SOURCES
+    assert src["T1"]["locator"] == "DNV-RP-H103 (April 2011) Table B-2, square rod parallel to flow"
+    assert src["T1"]["workbook_extension"] == [[1000.0, 1.0]]
+    assert src["T2"]["workbook_extension"] == []
+    assert src["T3"]["locator"].startswith("DNV-RP-H103 (April 2011) Table A-2")
+
+
+def test_references_carry_checked_h103_locators():
+    result = box_hydro_coefficients(**_kwargs(1))
+    text = " ".join(result["references"])
+    assert "TO CONFIRM" not in text
+    for locator in ("4.6.2.2", "4.6.2.4", "4.6.3.3", "4.6.4.1", "Table A-2", "Table B-2"):
+        assert locator in text, locator
+    # The 3D correction is stated for heave in 4.6.3.3; the workbook also applies it
+    # in x and y, and that extension is said, not hidden.
+    assert any("x and y" in a and "4.6.3.3" in a for a in result["assumptions"])
+    assert "not established" in text  # rotational polynomials: no published source
+
+
+# Input domain and edges. Every input is checked with digitalmodel.common.validate:
+# a non-real type (bool, NumPy bool, None, str, complex, datetime, timedelta, masked)
+# raises TypeError; NaN, an infinity or a value out of its domain raises ValueError.
+NON_REAL = [True, np.bool_(False), None, "6", 6 + 0j, datetime.datetime(2026, 1, 1),
+            datetime.timedelta(days=1), np.ma.masked]
+FIELDS = ("weight_air_te", "weight_water_te", "length_m", "width_m", "height_m",
+          "perforation_pct", "xg_m", "yg_m", "zg_m", "rotation_branch_ratio")
+
+
+@pytest.mark.parametrize("field", FIELDS)
+@pytest.mark.parametrize("value", NON_REAL, ids=repr)
+def test_non_real_inputs_raise_type_error(field, value):
+    kw = dict(_kwargs(1), **{field: value})
+    with pytest.raises(TypeError, match=field):
+        box_hydro_coefficients(**kw)
+
+
+@pytest.mark.parametrize("field", FIELDS)
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
+def test_non_finite_inputs_raise_value_error(field, value):
+    kw = dict(_kwargs(1), **{field: value})
+    with pytest.raises(ValueError, match=field):
+        box_hydro_coefficients(**kw)
+
+
+def test_numpy_integer_and_zero_dim_inputs_match_floats():
+    kw = _kwargs(4)
+    as_numpy = dict(kw, weight_air_te=np.int32(4), length_m=np.int64(2), width_m=np.int32(2),
+                    height_m=np.array(1.8), perforation_pct=np.int32(0), xg_m=np.int32(0),
+                    yg_m=np.float32(0.0), rotation_branch_ratio=np.float64(1.6))
+    assert _flat(box_hydro_coefficients(**as_numpy)) == _flat(box_hydro_coefficients(**kw))
+
+
+def test_t1_lower_edge_built_from_decimals_counts_as_on_the_table():
+    # L / sqrt(W H) = 0.6 / sqrt(0.9 * 0.4) = 1 exactly; in floats it is 0.9999999999999998.
+    drag = box_drag(length_m=0.6, width_m=0.9, height_m=0.4, perforation_pct=0.0)
+    assert drag["CDS"]["x"] == pytest.approx(1.15, abs=1e-12)
+
+
+def test_table_upper_edge_counts_as_on_the_table():
+    # A ratio one ulp past the first or last table point is on that point.
+    from digitalmodel.infrastructure.base_solvers.hydrodynamics import box_hydro_coefficients as m
+    assert m._lookup(m.T2_PLATE_CDS, "T2", math.nextafter(1000.0, math.inf)) == 1.90
+    assert m._lookup(m.T3_PLATE_CA, "T3", math.nextafter(1.0, 0.0)) == 0.579
+    with pytest.raises(ValueError, match="T3"):
+        m._lookup(m.T3_PLATE_CA, "T3", 0.999)
+
+
+def test_perforation_on_34_and_50_counts_as_on_the_edge():
+    kw = _kwargs(3)
+    on_34 = box_added_mass(**dict(kw, perforation_pct=34.0))["A"]["z"]
+    below_34 = box_added_mass(**dict(kw, perforation_pct=math.nextafter(34.0, 0.0)))["A"]["z"]
+    assert below_34 == pytest.approx(on_34, rel=1e-12)
+    on_50 = box_added_mass(**dict(kw, perforation_pct=50.0))["A"]["z"]
+    above_50 = box_added_mass(**dict(kw, perforation_pct=math.nextafter(50.0, 100.0)))["A"]["z"]
+    assert above_50 == pytest.approx(on_50, rel=1e-12)
+    with pytest.raises(ValueError, match="perforation_pct"):
+        box_added_mass(**dict(kw, perforation_pct=50.001))
+
+
+def test_rotation_threshold_on_the_edge_takes_the_lower_branch():
+    # Case 1, x: r = 0.266...; a threshold one ulp above r counts as equal to it.
+    kw = _kwargs(1)
+    r = math.sqrt(4.0 * 0.5 / math.pi) / 3.0
+    at = box_added_mass(**kw, rotation_branch_ratio=r)["CArot"]["x"]
+    just_above = box_added_mass(**kw, rotation_branch_ratio=math.nextafter(r, 1.0))["CArot"]["x"]
+    assert just_above == at

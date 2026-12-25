@@ -26524,14 +26524,14 @@ families:
     body_sha256: 2fbad9c69d52b41ef6729f9423bf194101ae8a7887957676a1a43800341d4a9d
   - path: &a39fed92015 src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py
     symbol: wave_number
-    line: 32
+    line: 34
     kind: function
     what: *ad7ee0c6640
     signals: &a8dca520d06 [*a397a0b8005, *a749cc84a27, *a1fbc2b2cbd]
     relation: independent
     module: *aab89ae426d
-    file_sha256: 235fe7002c05c8f69a85bab2192d0e287de10121ba6bff64a280229f02efff5e
-    body_sha256: 21b7bec49af89d2717c921b8b1c8067c9954d0933486ce846e9004da826e0d5d
+    file_sha256: a0c7214a915c1eabdb5210c8e46e9c193a35549df9f1620d94c33d20c56ebc40
+    body_sha256: d88e043eee1047f4146726c95e7fc74954d18d096cb13cb3e69b2aa1396e597f
   - path: &a584cd443bd src/digitalmodel/motion_forecast/reconstruct.py
     symbol: wavenumber
     line: 26
@@ -26560,8 +26560,8 @@ families:
     signals: *a8dca520d06
     relation: independent
     module: solvers/openfoam
-    file_sha256: c30ef4970e6e511bdcaf212b461593f8fbeb50584fe3a345e5791552347d4fdb
-    body_sha256: 20fe982ffdd476e59ed186a20f0d1bd8d2f00e59d0f477dc340dcba64fbb112b
+    file_sha256: 83a819ae9ac587f1a8f9ae4c16651f95b244570f278d5362f176b3c263313f9d
+    body_sha256: 852e7aff4ba427bae0d44947e82226b73eaeb7d581b7e52e521f755dcd7ac45c
   - path: &a75baaf5994 src/digitalmodel/solvers/openfoam/wave_models.py
     symbol: _solve_dispersion
     line: 240
@@ -27071,8 +27071,8 @@ families:
     what: Solves finite-depth linear dispersion for prescribed wave-tank period and depth.
     relation: independent
     module: solvers/openfoam/validation/wave_tank.py
-    file_sha256: c30ef4970e6e511bdcaf212b461593f8fbeb50584fe3a345e5791552347d4fdb
-    body_sha256: 20fe982ffdd476e59ed186a20f0d1bd8d2f00e59d0f477dc340dcba64fbb112b
+    file_sha256: 83a819ae9ac587f1a8f9ae4c16651f95b244570f278d5362f176b3c263313f9d
+    body_sha256: 852e7aff4ba427bae0d44947e82226b73eaeb7d581b7e52e521f755dcd7ac45c
     signals: []
   identical_groups: []
   search_audit:
@@ -27295,23 +27295,23 @@ families:
     signals: []
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: drag_anchor_capacity
-    line: 170
+    line: 201
     kind: function
     what: Applies the US Navy handbook power law by anchor model and soil.
     relation: independent
     module: geotechnical/anchors.py
-    file_sha256: 65e32ed177c9e9adbdcb63f1c34661035a9621652f50221bac3fb4aa59a809e8
-    body_sha256: e6675b95d898c8783bb49d40da4850171f7cfc79e28d483cc8fa5959bae8b1f6
+    file_sha256: a21623ac93878ccd99af5a18de8582351be36140ae0a3ed00517359f420c8e97
+    body_sha256: 6adcc6feea5cc84a2b0e384f27d19ad9d2e165e0bc2b62c13283e1c6c30ea57a
     signals: []
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: suction_anchor_capacity
-    line: 260
+    line: 300
     kind: function
     what: Returns the weaker of two caisson uplift mechanisms.
     relation: independent
     module: geotechnical/anchors.py
-    file_sha256: 65e32ed177c9e9adbdcb63f1c34661035a9621652f50221bac3fb4aa59a809e8
-    body_sha256: e3a88df37e46efed9751b8ae2c10d7adef41c809381560f979a2bc8713d9c13e
+    file_sha256: a21623ac93878ccd99af5a18de8582351be36140ae0a3ed00517359f420c8e97
+    body_sha256: 5f19c941db9aa7c73de895904be4558dc1fbdd6d7825a85965e7a15d055737dc
     signals: []
   - path: src/digitalmodel/geotechnical/mudmat.py
     symbol: bearing_capacity_factors
@@ -27335,53 +27335,53 @@ families:
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: stress_reduction_factor
-    line: 60
+    line: 81
     kind: function
     what: Evaluates the existing depth-dependent stress-reduction approximation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
-    body_sha256: 8a25e892e61e1e77eca0b6baaab349a9572500a090606fbe04d1198b3ec5c433
+    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    body_sha256: 8d57325e379ecbb7bec60e3c033a52563ffe842e48948f5a020e2c663cfba457
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: magnitude_scaling_factor
-    line: 77
+    line: 94
     kind: function
     what: Evaluates the existing earthquake magnitude adjustment.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
-    body_sha256: eb76f827d4d3bb716e526f1b59ec2b330e4afd159057918b673a5caca3154926
+    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    body_sha256: db61b8af69733c32d26979c3bc9a309dac9b6584c4c5aa71e20afc98546d68eb
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_stress_ratio
-    line: 84
+    line: 100
     kind: function
     what: Calculates earthquake-induced cyclic stress ratio.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
-    body_sha256: 63b6840008fc193b31f08a4293c5feb6f4ea328b4aee1b90ad46300fb0bb73ef
+    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    body_sha256: 9e0ab8ee091dc3bd5a0d13313482c9237417d3a656a38ce1d7775a634d0b1e7f
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_resistance_ratio_75
-    line: 103
+    line: 112
     kind: function
     what: Evaluates the stored penetration-resistance correlation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
-    body_sha256: 0a72cd807e6d2fc7cd22b745e1ab6aa1f5ada18463247746a33a3cb52379239e
+    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    body_sha256: 9056f93621a077c2bc2478d8fe9c4aabd03d67c15f90f4a4d63e78183f9dad1e
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: assess_liquefaction
-    line: 117
+    line: 125
     kind: function
     what: Screens soil layers using cyclic resistance and demand.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
-    body_sha256: 2e6f41b0672f6e994083b4d3af42291b8467b62d29a1cd738de6f40380dc58ed
+    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    body_sha256: aa523a794b6174093cf10a759933c763a840a6dbc010199a34fbd25455558c4d
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: AnchorCapacityWorkflow.router
@@ -27482,57 +27482,57 @@ families:
     what: Converts explicit noncohesive thresholds into shear and friction-velocity thresholds; does not predict scour.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: d383f85dba62e2f950669d8725933c6746dc6be6690e5fef0094edccd50be69a
+    file_sha256: 1b4d0c878dcf1766e86ca25abf398262890edf1df40335c3704b42535c4c54c8
     body_sha256: 8b0c16e6d48a65e1bdffb1dcd58a980f4b188393b237bc443dab24a3327439fa
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: pipeline_scour_depth
-    line: 268
+    line: 269
     kind: function
     what: Evaluates the existing pipeline equilibrium-scour screen with burial adjustment.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: d383f85dba62e2f950669d8725933c6746dc6be6690e5fef0094edccd50be69a
+    file_sha256: 1b4d0c878dcf1766e86ca25abf398262890edf1df40335c3704b42535c4c54c8
     body_sha256: 1bf213b9c30794e1ca0443beff3634d57cff48e772a393106075d2e35e731127
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: monopile_scour_depth
-    line: 333
+    line: 334
     kind: function
     what: Evaluates the existing monopile equilibrium-scour screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: d383f85dba62e2f950669d8725933c6746dc6be6690e5fef0094edccd50be69a
+    file_sha256: 1b4d0c878dcf1766e86ca25abf398262890edf1df40335c3704b42535c4c54c8
     body_sha256: f6664d99cbb93559738abcfafd0a61f26ee7991b0aaf38882c460a32586621ae
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: monopile_scour_depth_hec18
-    line: 370
+    line: 371
     kind: function
     what: Screens maximum local scour at a single circular pier using HEC-18; marine use is limited to steady-current screening.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: d383f85dba62e2f950669d8725933c6746dc6be6690e5fef0094edccd50be69a
+    file_sha256: 1b4d0c878dcf1766e86ca25abf398262890edf1df40335c3704b42535c4c54c8
     body_sha256: df0296cca7b04b21e71749f8545e46039bac18c6ad345bfe7898915dea7dc351
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: rock_armour_thickness
-    line: 449
+    line: 450
     kind: function
     what: Evaluates the existing simplified rock-armour thickness screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: d383f85dba62e2f950669d8725933c6746dc6be6690e5fef0094edccd50be69a
+    file_sha256: 1b4d0c878dcf1766e86ca25abf398262890edf1df40335c3704b42535c4c54c8
     body_sha256: e4845f9e5d77acce8d253d4d1ec3ea4a73e6a556d87492c9310668a597e9e4c4
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: post_scour_vertical_stress_kpa
-    line: 519
+    line: 520
     kind: function
     what: Vertical effective stress at the pile face below general scour or a conical local scour hole (Boussinesq surcharge); does not predict scour depth.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: d383f85dba62e2f950669d8725933c6746dc6be6690e5fef0094edccd50be69a
+    file_sha256: 1b4d0c878dcf1766e86ca25abf398262890edf1df40335c3704b42535c4c54c8
     body_sha256: 46a7f13c2bef28886e5fef3b4644bbfcad7ac3f43ee74a9de92973bfd318310b
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
@@ -37514,19 +37514,19 @@ rejected_candidates:
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/anchors.py
   symbol: DragAnchorResult
-  line: 84
+  line: 112
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/anchors.py
   symbol: SuctionAnchorResult
-  line: 104
+  line: 132
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/anchors.py
   symbol: check_anchor_fos
-  line: 133
+  line: 161
   families:
   - geotechnics
   reason: Compares a supplied capacity-to-demand ratio with a supplied criterion; no soil or anchor capacity is calculated.
@@ -37556,7 +37556,7 @@ rejected_candidates:
   reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: LiquefactionResult
-  line: 47
+  line: 68
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
@@ -49383,14 +49383,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: cyclic_stress_ratio
-  line: 84
+  line: 100
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: cyclic_resistance_ratio_75
-  line: 103
+  line: 112
   families:
   - *a39dabc73ba
   disposition: needs_review

@@ -10,6 +10,13 @@ open weak-layer paper (2015), equation 6, with 4*alpha = 3
     q_net(z) = N su_b                                      for z >= H
     q_gross = q_net + effective overburden at z
 
+A soft-clay strength gradient k (kPa/m) is optional, su_b(z) = su_b + k (z - H).
+With k > 0 the soft-clay net pressure at a bearing plane is the in-repo
+half-space reference of Hu et al. (2015), equation 5, q = 6.34 su_b(z) + 0.56 k D
+(``spudcan.clay_resistance_kpa``), and the crust punching branch rests on that
+pressure at the interface. The 6.05 factor has no published gradient term in
+this screen, so with k > 0 it is reported as not established.
+
 Two general-shear factors N give the method spread: 6.34, the circular
 reference inherited by ``spudcan.LayeredProfile`` (Hu et al. 2015, eq. 5), and
 6.05, the weak-layer paper's own surface factor. The 6.34 branch equals the
@@ -35,7 +42,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from digitalmodel.geotechnical.spudcan import finite
+from digitalmodel.geotechnical.spudcan import clay_resistance_kpa, finite
 
 TOOL_NAME = "spudcan_clay_crust_punch_through"
 FACTORS = {"punching_6.34": 6.34, "punching_6.05": 6.05}
@@ -50,6 +57,8 @@ NOT_ESTABLISHED = {
     "sname_5_5a_brown_meyerhof": "SNAME T&RB 5-5A Rev 3 (2008) punching form; bearing "
                                  "and shape factors not checked against public sources.",
 }
+GRADIENT_GAP = ("6.05 uniform-clay factor with a soft-clay strength gradient; no published "
+                "gradient term for this factor is checked in this screen.")
 MITIGATION_NOTE = (
     "Published mitigations for punch-through in a stiff crust over soft clay include "
     "preloading one leg at a time and perforation drilling just outside the spudcan "
@@ -58,7 +67,7 @@ MITIGATION_NOTE = (
 LIMITS = (
     "Static, vertical, full circular-area screen; bearing-plane depths, flat base.",
     "Excludes dynamics, soil backflow, remoulding, cyclic loading, scour and leg interaction.",
-    "Constant strength in each layer; no strength gradient in the soft clay.",
+    "Constant crust strength; soft-clay strength constant or linear in depth (Hu 2015 eq. 5 reference).",
     "No safety factor is applied; a False flag is not an installation acceptance.",
 )
 
@@ -78,12 +87,14 @@ class StiffOverSoftClay:
     crust_weight_kn_m3: float
     soft_weight_kn_m3: float
     crust_cone_factor: float | None = None
+    soft_gradient_kpa_m: float = 0.0
 
     def validate(self) -> None:
         for name in ("crust_thickness_m", "su_crust_kpa", "su_soft_kpa", "soft_bottom_m"):
             finite(name, getattr(self, name), strict=True)
         finite("crust_weight_kn_m3", self.crust_weight_kn_m3)
         finite("soft_weight_kn_m3", self.soft_weight_kn_m3)
+        finite("soft_gradient_kpa_m", self.soft_gradient_kpa_m)
         if self.crust_cone_factor is not None:
             finite("crust_cone_factor", self.crust_cone_factor, strict=True)
         if self.soft_bottom_m <= self.crust_thickness_m:
@@ -104,7 +115,14 @@ class StiffOverSoftClay:
 def net_pressure_kpa(profile: StiffOverSoftClay, diameter_m: float, depth_m: float,
                      factor: float) -> tuple[float, str]:
     """Net bearing pressure and mechanism at a bearing-plane depth."""
-    lower = factor * profile.su_soft_kpa
+    k = profile.soft_gradient_kpa_m
+    if k > 0.0:
+        if factor != FACTORS["punching_6.34"]:
+            raise ValueError("a soft-clay gradient is defined for the 6.34 factor only")
+        below = max(0.0, depth_m - profile.crust_thickness_m)
+        lower = clay_resistance_kpa(profile.su_soft_kpa + k * below, k, diameter_m)
+    else:
+        lower = factor * profile.su_soft_kpa
     if depth_m >= profile.crust_thickness_m:
         return lower, "soft_clay_general_shear"
     general = factor * profile.su_crust_used_kpa
@@ -135,6 +153,10 @@ def clay_crust_screen(profile: StiffOverSoftClay, diameter_m: float, preload_kn:
     grid = _grid(profile, depths_m)
     methods: dict[str, Any] = {}
     for name, factor in FACTORS.items():
+        if profile.soft_gradient_kpa_m > 0.0 and name != "punching_6.34":
+            methods[name] = {"status": "not established", "general_shear_factor": factor,
+                             "gap": GRADIENT_GAP}
+            continue
         curve = []
         for depth in grid:
             net, branch = net_pressure_kpa(profile, diameter_m, depth, factor)
@@ -173,6 +195,7 @@ def clay_crust_screen(profile: StiffOverSoftClay, diameter_m: float, preload_kn:
         "assumptions": {"crust_cone_factor": factor,
                         "su_crust_measured_kpa": profile.su_crust_kpa,
                         "su_crust_used_kpa": profile.su_crust_used_kpa,
+                        "soft_gradient_kpa_m": profile.soft_gradient_kpa_m,
                         "depth_datum": "bearing plane, flat base"},
         "warnings": warnings,
     }
@@ -182,13 +205,14 @@ def stiff_over_soft_clay_screen(
     *, diameter_m: float, crust_thickness_m: float, su_crust_kpa: float,
     su_soft_kpa: float, soft_bottom_m: float, crust_weight_kn_m3: float,
     soft_weight_kn_m3: float, preload_kn: float, crust_cone_factor: float | None = None,
-    depths_m: list[float] | None = None,
+    depths_m: list[float] | None = None, soft_gradient_kpa_m: float = 0.0,
 ) -> dict[str, Any]:
     """MCP-ready screen over plain JSON numbers (SI units); see module docstring."""
     values = {"diameter_m": diameter_m, "crust_thickness_m": crust_thickness_m,
               "su_crust_kpa": su_crust_kpa, "su_soft_kpa": su_soft_kpa,
               "soft_bottom_m": soft_bottom_m, "crust_weight_kn_m3": crust_weight_kn_m3,
-              "soft_weight_kn_m3": soft_weight_kn_m3, "preload_kn": preload_kn}
+              "soft_weight_kn_m3": soft_weight_kn_m3, "preload_kn": preload_kn,
+              "soft_gradient_kpa_m": soft_gradient_kpa_m}
     if crust_cone_factor is not None:
         values["crust_cone_factor"] = crust_cone_factor
     for name, value in values.items():
@@ -199,7 +223,8 @@ def stiff_over_soft_clay_screen(
         su_soft_kpa=float(su_soft_kpa), soft_bottom_m=float(soft_bottom_m),
         crust_weight_kn_m3=float(crust_weight_kn_m3),
         soft_weight_kn_m3=float(soft_weight_kn_m3),
-        crust_cone_factor=None if crust_cone_factor is None else float(crust_cone_factor))
+        crust_cone_factor=None if crust_cone_factor is None else float(crust_cone_factor),
+        soft_gradient_kpa_m=float(soft_gradient_kpa_m))
     screen = clay_crust_screen(profile, float(diameter_m), float(preload_kn), depths_m)
     result = {
         "tool": TOOL_NAME, **screen,
