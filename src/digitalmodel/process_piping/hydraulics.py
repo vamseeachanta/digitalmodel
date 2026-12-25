@@ -501,8 +501,28 @@ class NetworkSystemCurve:
     def __post_init__(self) -> None:
         object.__setattr__(self, "pipes", tuple(self.pipes))
         object.__setattr__(self, "static_head_m", _real("static_head_m", self.static_head_m))
+        # Refuse here what solve_network would refuse later (F10, #7112): a
+        # curve that cannot be evaluated is not built.
+        if not self.pipes:
+            raise ValueError("pipes must hold at least one pipe")
+        nodes = set()
+        for p in self.pipes:
+            if not isinstance(p, Pipe):
+                raise ValueError(f"pipes must be Pipe instances, got {p!r}")
+            nodes.update((p.start, p.end))
+        for role, node in (("source", self.source), ("sink", self.sink)):
+            try:
+                known = node in nodes
+            except TypeError:
+                known = False
+            if not known:
+                raise ValueError(f"{role} {node!r} is not a network node")
         if self.source == self.sink:
             raise ValueError("source and sink must differ")
+        if not isinstance(self.fluid, Fluid):
+            raise ValueError(f"fluid must be a Fluid, got {self.fluid!r}")
+        if self.method not in ("colebrook", "swamee_jain"):
+            raise ValueError(f"method must be 'colebrook' or 'swamee_jain', got {self.method!r}")
 
     def solve(self, flow_m3_s: float) -> NetworkResult:
         q = _nonnegative("flow_m3_s", flow_m3_s)

@@ -11,7 +11,8 @@ Source: OpenFAST/r-test at the pinned revision (Apache-2.0): WAMIT
 ``Spar.hst``, ``Spar.1`` and ``Spar.3`` (wave excitation: heading 0, and
 headings 0 to 180 deg in 30 deg steps for all six modes) and the HydroDyn input of case
 5MW_OC3Spar_DLL_WTurb_WavesIrr (PtfmVol0, WAMITULEN, AddCLin, AddBLin,
-AddBQuad). The definition report (Jonkman 2010, NREL/TP-500-47535) was not
+AddBQuad, and the strip-theory members: member joints, cylindrical property
+sets, simple cylindrical-member coefficients (model 1) and members). The definition report (Jonkman 2010, NREL/TP-500-47535) was not
 read; no value here is taken from it.
 
 ``raw_dir`` holds the r-test files under their base names. Their SHA-256
@@ -72,6 +73,46 @@ def matrix(path: Path, label: str) -> tuple[list[list[float]], int]:
                  if len(line.split()) > 6 and line.split()[6] == label)
     rows = [[float(x) for x in lines[start + r].split()[:6]] for r in range(6)]
     return rows, start + 1
+
+
+def _cell(token: str):
+    if token.upper() in ("TRUE", "FALSE"):
+        return token.upper() == "TRUE"
+    number = float(token)
+    return int(number) if "." not in token and "e" not in token.lower() else number
+
+
+def _columns(names: list[str], units: list[str]) -> list[str]:
+    return [n if u.strip("()") in ("-", "switch", "flag") else f"{n} {u.strip('()')}"
+            for n, u in zip(names, units)]
+
+
+def section_table(path: Path, marker: str, count_label: str) -> tuple[list[str], list[list], int]:
+    """HydroDyn table after the ``marker`` section line: count line, names, units, rows.
+
+    Returns the column names (with units), the rows and the 1-based line of the
+    first row.
+    """
+    lines = text(path)
+    start = next(k for k, line in enumerate(lines) if marker in line and line.startswith("-"))
+    count_line = lines[start + 1].split()
+    if len(count_line) < 2 or count_line[1] != count_label:
+        raise KeyError(f"{count_label} not after {marker}")
+    n = int(count_line[0])
+    units = lines[start + 3].split()
+    names = lines[start + 2].split()[:len(units)]
+    rows = [[_cell(t) for t in lines[start + 4 + r].split()[:len(units)]] for r in range(n)]
+    return _columns(names, units), rows, start + 5
+
+
+def simple_coefficients(path: Path, marker: str) -> tuple[dict, int]:
+    """One-row HydroDyn simple-coefficient table: names, units, values."""
+    lines = text(path)
+    start = next(k for k, line in enumerate(lines) if marker in line and line.startswith("-"))
+    names, values = lines[start + 1].split(), lines[start + 3].split()
+    if len(names) != len(values):
+        raise ValueError(f"{marker}: {len(names)} names, {len(values)} values")
+    return {n: float(v) for n, v in zip(names, values)}, start + 4
 
 
 def read_hst(path: Path) -> list[list[float]]:
@@ -145,6 +186,12 @@ def build(raw: Path) -> dict:
     add_b, add_b_line = matrix(hd, "AddBLin")
     add_q, add_q_line = matrix(hd, "AddBQuad")
     zero, infinite, rows = read_wamit1(names["wamit1"])
+    joints, joint_rows, joint_line = section_table(hd, "MEMBER JOINTS", "NJoints")
+    props, prop_rows, prop_line = section_table(
+        hd, "CYLINDRICAL MEMBER CROSS-SECTION PROPERTIES", "NPropSetsCyl")
+    simple, simple_line = simple_coefficients(
+        hd, "SIMPLE CYLINDRICAL-MEMBER HYDRODYNAMIC COEFFICIENTS (model 1)")
+    members, member_rows, member_line = section_table(hd, "MEMBERS ---", "NMembers")
     return {
         "description": "Hydrodynamic values for the OC3-Hywind spar (NREL 5 MW).",
         "reference_commit": COMMIT,
@@ -187,6 +234,30 @@ def build(raw: Path) -> dict:
                           for h in HEADINGS],
                 "source": src("wamit3", "rows at headings 0 to 180 deg in 30 deg steps, "
                                         "modes 1 to 6"),
+            },
+            "member_joints": {
+                "columns": joints, "unit": "m (joint coordinates, z up from SWL)",
+                "value": joint_rows,
+                "source": src("hydrodyn", f"MEMBER JOINTS, lines {joint_line}-"
+                                          f"{joint_line + len(joint_rows) - 1}"),
+            },
+            "member_property_sets": {
+                "columns": props, "unit": "m (outer diameter and wall thickness)",
+                "value": prop_rows,
+                "source": src("hydrodyn", f"CYLINDRICAL MEMBER CROSS-SECTION PROPERTIES, lines "
+                                          f"{prop_line}-{prop_line + len(prop_rows) - 1}"),
+            },
+            "member_simple_coefficients": item(
+                simple, "- (Morison drag, added-mass and pressure coefficients)",
+                src("hydrodyn", f"SIMPLE CYLINDRICAL-MEMBER HYDRODYNAMIC COEFFICIENTS (model 1), "
+                                f"line {simple_line}; used by every member (MCoefMod 1)")),
+            "members": {
+                "columns": members,
+                "unit": "- (IDs and switches); MSpinOrient deg; MDivSize m",
+                "value": member_rows,
+                "source": src("hydrodyn", f"MEMBERS, lines {member_line}-"
+                                          f"{member_line + len(member_rows) - 1}; PropPot TRUE: "
+                                          "potential-flow (WAMIT) loads plus strip-theory drag"),
             },
             "additional_linear_stiffness": item(
                 add_c, "N/m translation; N m/rad rotation",

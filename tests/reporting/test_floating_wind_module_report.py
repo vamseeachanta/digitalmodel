@@ -523,3 +523,87 @@ def test_report_records_revision_k():
     for marker in ("<b>F25, fixed (revision K).</b>", "<b>F26, fixed (revision K).</b>",
                    "Table 5g.", "[H18]", "<td>K</td>"):
         assert marker in text
+
+
+def assert_revision_n(data):
+    """H21: learning factor 0.9^2 at 400 units, 10 % discount, LCOE drop by closed form."""
+    sd = data["standardization"]
+    assert sd["factor"] == pytest.approx(0.81, rel=1e-12)
+    both = sd["capex_both"]
+    assert both["substructure"] == pytest.approx(1000.0 * 0.81 * 0.90, rel=1e-12)
+    assert both["installation"] == pytest.approx(500.0 * 0.81 * 0.90, rel=1e-12)
+    assert both["development"] == pytest.approx(200.0 * 0.90, rel=1e-12)
+    assert sd["capex_both_total_per_kw"] == pytest.approx(3573.5, rel=1e-12)
+    assert sd["capex_learning"]["substructure"] == pytest.approx(810.0, rel=1e-12)
+    base = hand_lcoe(0.05)
+    assert sd["lcoe_both"] == pytest.approx(hand_lcoe(0.05, capex_kw=3573.5)["lcoe_usd_per_mwh"], rel=1e-9)
+    drop = 426.5 * 100_000.0 / base["energy_discounted_mwh"]
+    assert base["lcoe_usd_per_mwh"] - sd["lcoe_both"] == pytest.approx(drop, rel=1e-9)
+    for key in ("f31_nan_units", "f31_infinite_units", "f31_boolean_units"):
+        assert sd[key].startswith("ValueError: cumulative_units"), key
+    for key in ("f32_boolean_rate", "f32_infinite_reference", "f33_repeated_component"):
+        assert sd[key].startswith("ValidationError:"), key
+
+
+def test_committed_revision_n_matches_hand_values():
+    assert_revision_n(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_n():
+    assert_revision_n(builder().calculate())
+
+
+def test_wrong_revision_n_value_fails_oracle():
+    data = builder().calculate()
+    data["standardization"]["capex_both"]["substructure"] = 1000.0 * 0.81 * 0.81  # discount taken twice (F33)
+    with pytest.raises(AssertionError):
+        assert_revision_n(data)
+
+
+def test_report_records_revision_n():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F31, fixed (revision N).</b>", "<b>F33, fixed (revision N).</b>",
+                   "Table 5i.", "[H21]", "<td>N</td>"):
+        assert marker in text
+
+
+def assert_revision_o(data):
+    """H22: grounded endpoint by hand, touchdown continuity, solve_catenary round trip.
+
+    Spans and rises are stored rounded to 1e-9 m, so they are compared within 1e-9 m.
+    """
+    ca = data["catenary"]
+    grounded, touchdown, suspended = ca["rows"]
+    assert grounded["grounded_m"] == pytest.approx(300.0, rel=1e-12)
+    assert grounded["x_m"] == pytest.approx(300.0 + 1000.0 * math.asinh(0.5) + 1.6, abs=1e-9)
+    assert grounded["z_m"] == pytest.approx(1000.0 * (math.sqrt(1.25) - 1.0) + 0.25, abs=1e-9)
+    # V = w L: no line on the seabed; x = (H/w) asinh(0.8) + H L / EA, z = (H/w)(sqrt(1.64) - 1) + w L^2 / (2 EA).
+    assert touchdown["grounded_m"] == 0.0
+    assert touchdown["x_m"] == pytest.approx(1000.0 * math.asinh(0.8) + 1.6, abs=1e-9)
+    assert touchdown["z_m"] == pytest.approx(1000.0 * (math.sqrt(1.64) - 1.0) + 0.64, abs=1e-9)
+    assert suspended["x_m"] < touchdown["x_m"] and suspended["z_m"] > touchdown["z_m"]
+    assert ca["round_trip"]["h_n"] == pytest.approx(1.0e6, rel=1e-8)
+    assert ca["round_trip"]["v_n"] == pytest.approx(1.2e6, rel=1e-8)
+    for key in ("f34_boolean_tension", "f34_boolean_span", "f34_overflow"):
+        assert ca[key].startswith("ValueError:"), key
+
+
+def test_committed_revision_o_matches_hand_values():
+    assert_revision_o(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_o():
+    assert_revision_o(builder().calculate())
+
+
+def test_wrong_revision_o_value_fails_oracle():
+    data = builder().calculate()
+    data["catenary"]["rows"][0]["x_m"] -= 300.0 * 1.6e6 / 5.0e8  # seabed part without its stretch
+    with pytest.raises(AssertionError):
+        assert_revision_o(data)
+
+
+def test_report_records_revision_o():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F34, fixed (revision O).</b>", "Table 5j.", "[H22]", "<td>O</td>"):
+        assert marker in text

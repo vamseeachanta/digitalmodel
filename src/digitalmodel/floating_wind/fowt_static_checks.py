@@ -22,6 +22,7 @@ both buoyancy and weight moment-arm terms.
 from __future__ import annotations
 
 import math
+import numbers
 from dataclasses import dataclass
 
 import numpy as np
@@ -41,27 +42,47 @@ def catenary_endpoint(h: float, v: float, length: float, w: float, ea: float) ->
     ``w`` is the submerged weight per unit length (N/m). If ``v < w L`` part
     of the line rests on the seabed (zero friction); that branch places the
     seabed at the anchor elevation.
+
+    A boolean is refused rather than read as 1, and inputs whose spans
+    overflow a float raise ``ValueError`` rather than return an infinite span.
     """
+    for name, value in (("h", h), ("v", v), ("length", length), ("w", w), ("ea", ea)):
+        _check_number(name, value)
     for name, value in (("h", h), ("length", length), ("w", w), ("ea", ea)):
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and > 0, got {value}")
     if not math.isfinite(v) or v < 0:
         raise ValueError(f"v must be finite and >= 0, got {v}")
-    if v < w * length:
-        grounded = length - v / w
-        x = grounded + (h / w) * math.asinh(v / h) + h * length / ea
-        z = (h / w) * (math.sqrt(1.0 + (v / h) ** 2) - 1.0) + v ** 2 / (2.0 * ea * w)
-    else:
-        va = v - w * length
-        x = (h / w) * (math.asinh(v / h) - math.asinh(va / h)) + h * length / ea
-        z = ((h / w) * (math.sqrt(1.0 + (v / h) ** 2) - math.sqrt(1.0 + (va / h) ** 2))
-             + (v * length - 0.5 * w * length ** 2) / ea)
+    try:
+        if v < w * length:
+            grounded = length - v / w
+            x = grounded + (h / w) * math.asinh(v / h) + h * length / ea
+            z = (h / w) * (math.sqrt(1.0 + (v / h) ** 2) - 1.0) + v ** 2 / (2.0 * ea * w)
+        else:
+            va = v - w * length
+            x = (h / w) * (math.asinh(v / h) - math.asinh(va / h)) + h * length / ea
+            z = ((h / w) * (math.sqrt(1.0 + (v / h) ** 2) - math.sqrt(1.0 + (va / h) ** 2))
+                 + (v * length - 0.5 * w * length ** 2) / ea)
+    except OverflowError:
+        x = z = math.inf
+    if not (math.isfinite(x) and math.isfinite(z)):
+        raise ValueError(
+            f"catenary span is not finite for h={h}, v={v}, length={length}, w={w}, ea={ea}"
+        )
     return x, z
+
+
+def _check_number(name: str, value) -> None:
+    """Refuse a boolean or a non-number, which ``math.isfinite`` reads as 1 or fails on."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise ValueError(f"{name} must be a number, got {value!r}")
 
 
 def solve_catenary(span: float, rise: float, length: float, w: float, ea: float,
                    guess: tuple[float, float] | None = None) -> tuple[float, float]:
     """Return fairlead (H, V) in N for a horizontal span and vertical rise (m)."""
+    for name, value in (("span", span), ("rise", rise), ("length", length), ("w", w), ("ea", ea)):
+        _check_number(name, value)
     if guess is None:
         guess = (max(w * span * 0.5, 1.0e3), w * min(length, rise * 2.0))
 

@@ -688,8 +688,11 @@ def test_7205_an_unmarked_getters_range_fails_at_the_pin():
     """Drop S13's marker: L197-L199 at the pin is the f_bt signature, not get_riser_scf."""
     text = PACK.read_text(encoding="utf-8")
     marked = f"[{_GETTERS}:L197-L199] (main 89cff93dd)"
-    assert text.count(marked) == 1
-    mutant = text.replace(marked, f"[{_GETTERS}:L197-L199]")
+    lines = text.splitlines()
+    i = next(i for i, ln in enumerate(lines) if ln.startswith("| S13 "))
+    assert lines[i].count(marked) == 1
+    lines[i] = lines[i].replace(marked, f"[{_GETTERS}:L197-L199]")
+    mutant = "\n".join(lines)
     assert getters_mismatches(mutant, _record()) == [
         "S13 [L197-L199] at 1dba289c5: L197-L199 is not inside def get_riser_scf L144-L169"
     ]
@@ -709,3 +712,194 @@ def test_7205_getters_rows_hold_their_code_at_their_revision():
         elif anchor not in "\n".join(source[start - 1 : end]):
             wrong.append(f"{row} [L{start}-L{end}] at {rev[:9]} lacks {anchor!r}")
     assert wrong == []
+
+
+# --- Getter override rows S13-S17 (#6860 after-merge read) ---
+#
+# #6860 rewrote S13-S17 with main's getters.py line numbers and test names but
+# no ``(main <sha>)`` marker, so at the pin 1dba289c5 they pointed at getter
+# signatures, docstrings and blank lines, and at tests that did not exist yet.
+
+_GETTER_LABEL = re.compile(
+    r"^\| (S\d\d) `getters\.py:(\d+)`(?: \(main ([0-9a-f]{7,40})\))? \|"
+)
+_MARKED_NODE = re.compile(
+    r"`(tests/riser_database/[A-Za-z0-9_]+\.py)::(test_[A-Za-z0-9_]+)`"
+    r"(?:\s*\(main ([0-9a-f]{7,40})\))?"
+)
+_DECLARED_SHA = re.compile(r"`main ([0-9a-f]{7,40})`")
+
+
+def _declared(text: str) -> set[str]:
+    """Revisions named in the pack's ``Accuracy update`` lines."""
+    return {
+        sha
+        for ln in text.splitlines()
+        if ln.startswith("Accuracy update")
+        for sha in _DECLARED_SHA.findall(ln)
+    }
+
+#: Each row's cited getters.py lines, and its site label line, must hold the
+#: override check it describes at the cited revision.
+_GETTER_ROWS = {
+    "S13": 'value = _v.positive("scf override", override)',
+    "S14": 'value = _v.positive("f_wt override", override)',
+    "S15": 'value = _v.in_range("f_bt override", override, 0.0, 1.0',
+    "S16": '"design factor override", override, 0.0, 1.0, low_inclusive=False',
+    "S17": 'value = _v.in_range("angle override", override, 0.0, 90.0',
+}
+#: The site label names the first line of the call.
+_GETTER_LABEL_ANCHORS = {**_GETTER_ROWS, "S16": "value = _v.in_range("}
+
+
+def _getter_row(lines: list[str], site: str) -> str:
+    rows = [ln for ln in lines if ln.startswith(f"| {site} ")]
+    assert len(rows) == 1, f"{site}: {len(rows)} pack rows"
+    return rows[0]
+
+
+def test_getter_override_rows_mark_every_citation_label_and_node():
+    """Static half: needs no git history, so it also runs in a shallow clone."""
+    text = PACK.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    declared = _declared(text)
+    unmarked = []
+    for site in _GETTER_ROWS:
+        row = _getter_row(lines, site)
+        label = _GETTER_LABEL.match(row)
+        assert label, f"{site}: no getters.py site label"
+        cites = [c for c in _MARKED_CITE.findall(row) if c[0] == _GETTERS]
+        nodes = _MARKED_NODE.findall(row)
+        assert cites and nodes, f"{site}: no getters.py citation or test node"
+        revs = [label.group(3)] + [c[3] for c in cites] + [n[2] for n in nodes]
+        unmarked += [f"{site} item {i}" for i, rev in enumerate(revs) if not rev]
+        unmarked += [f"{site} {rev} undeclared" for rev in revs if rev and rev not in declared]
+    assert unmarked == []
+
+
+def test_every_revision_marker_in_the_pack_is_declared():
+    text = PACK.read_text(encoding="utf-8")
+    used = set(re.findall(r"\(main ([0-9a-f]{7,40})\)", text))
+    assert used <= _declared(text)
+
+
+def test_getter_override_rows_hold_their_code_at_the_cited_revision():
+    text = PACK.read_text(encoding="utf-8")
+    pin = _PIN.search(text).group(1)
+    lines = text.splitlines()
+    wrong = []
+    for site, anchor in _GETTER_ROWS.items():
+        row = _getter_row(lines, site)
+        for path, start, end, rev in cited_ranges(row, pin):
+            if path != _GETTERS:
+                continue
+            source = _git_lines(rev, path)
+            if source is None or not 1 <= start <= end <= len(source):
+                wrong.append(f"{site} [L{start}-L{end}] at {rev[:9]}: out of file")
+            elif anchor not in "\n".join(source[start - 1 : end]):
+                wrong.append(f"{site} [L{start}-L{end}] at {rev[:9]} lacks {anchor!r}")
+        _site, number, rev = _GETTER_LABEL.match(row).groups()
+        source = _git_lines(rev or pin, _GETTERS)
+        n = int(number)
+        want = _GETTER_LABEL_ANCHORS[site]
+        if source is None or not 1 <= n <= len(source) or want not in source[n - 1]:
+            wrong.append(f"{site} label getters.py:{n} at {(rev or pin)[:9]} lacks {want!r}")
+        for path, name, node_rev in _MARKED_NODE.findall(row):
+            source = _git_lines(node_rev or pin, path)
+            if source is None or f"def {name}(" not in "\n".join(source):
+                wrong.append(f"{site} node {name} absent at {(node_rev or pin)[:9]}")
+    for path, start, end, rev in _inputs_cites(lines, pin):
+        source = _git_lines(rev, path)
+        anchor = _INPUTS_ANCHORS[(start, end)]
+        if source is None or not 1 <= start <= end <= len(source):
+            wrong.append(f"Inputs [L{start}-L{end}] at {rev[:9]}: out of file")
+        elif anchor not in "\n".join(source[start - 1 : end]):
+            wrong.append(f"Inputs [L{start}-L{end}] at {rev[:9]} lacks {anchor!r}")
+    assert wrong == []
+
+
+# --- #7202 round 2: the Inputs row, and a record check that runs in shallow CI ---
+
+#: Marked getters.py ranges of the Inputs ``Getter `override``` row, and the
+#: override check each must hold at its marked revision.
+_INPUTS_ROW = "| Getter `override`"
+_INPUTS_ANCHORS = {(197, 199): _GETTER_ROWS["S13"], (307, 309): _GETTER_ROWS["S17"]}
+#: The top-level def each S13-S17 label and range, and each marked Inputs range, sits in.
+_GETTER_DEFS = {
+    "S13": "get_riser_scf",
+    "S14": "get_tension_weight_factor",
+    "S15": "get_buoyancy_tension_factor",
+    "S16": "get_von_mises_design_factor",
+    "S17": "get_flexjoint_angle_limit",
+}
+_INPUTS_DEFS = {(197, 199): "get_riser_scf", (307, 309): "get_flexjoint_angle_limit"}
+
+
+def _inputs_cites(lines: list[str], pin: str) -> list[tuple[str, int, int, str]]:
+    """The Inputs row's getters.py citations that carry a revision marker.
+
+    A dropped marker leaves the range at the pin, so the set no longer matches.
+    """
+    rows = [ln for ln in lines if ln.startswith(_INPUTS_ROW)]
+    assert len(rows) == 1, f"{_INPUTS_ROW!r}: {len(rows)} pack rows"
+    cites = [c for c in cited_ranges(rows[0], pin) if c[0] == _GETTERS and c[3] != pin]
+    assert sorted((a, b) for _p, a, b, _r in cites) == sorted(_INPUTS_ANCHORS), (
+        f"{_INPUTS_ROW!r}: marked getters.py ranges differ from _INPUTS_ANCHORS"
+    )
+    return cites
+
+
+def getter_record_mismatches(text: str, record: Mapping) -> list[str]:
+    """S13-S17 labels and ranges, and marked Inputs ranges, outside their getter's def.
+
+    Reads the def spans from the committed record, so it needs no git history.
+    """
+    pin = pcr.pack_pin(text)
+    lines = text.splitlines()
+    checks = []
+    for site, name in _GETTER_DEFS.items():
+        row = _getter_row(lines, site)
+        label = _GETTER_LABEL.match(row)
+        assert label, f"{site}: no getters.py site label"
+        n = int(label.group(2))
+        checks.append((f"{site} label", n, n, label.group(3) or pin, name))
+        checks += [(site, a, b, r, name) for p, a, b, r in cited_ranges(row, pin) if p == _GETTERS]
+    checks += [("Inputs", a, b, r, _INPUTS_DEFS[(a, b)]) for _p, a, b, r in _inputs_cites(lines, pin)]
+    wrong = []
+    for where, start, end, rev, name in checks:
+        entry = record.get(rev, {}).get("files", {}).get(_GETTERS)
+        if entry is None:
+            wrong.append(f"{where} [L{start}-L{end}] at {rev[:9]}: not in the record; rebuild it")
+            continue
+        why = def_span_mismatch(entry["defs"], start, end, "in", name)
+        if why:
+            wrong.append(f"{where} [L{start}-L{end}] at {rev[:9]}: {why}")
+    return wrong
+
+
+def test_getter_rows_sit_inside_their_getter_at_the_cited_revision_from_the_record():
+    """Runs in shallow CI clones, where the git anchor test above skips."""
+    assert getter_record_mismatches(PACK.read_text(encoding="utf-8"), _record()) == []
+
+
+def test_getter_record_check_reports_a_label_moved_out_of_its_getter():
+    text = PACK.read_text(encoding="utf-8")
+    old = "| S14 `getters.py:223` (main 89cff93dd) |"
+    assert text.count(old) == 1
+    mutant = text.replace(old, "| S14 `getters.py:233` (main 89cff93dd) |")
+    assert getter_record_mismatches(mutant, _record()) == [
+        "S14 label [L233-L233] at 89cff93dd: "
+        "L233-L233 is not inside def get_tension_weight_factor L209-L231"
+    ]
+
+
+def test_getter_record_check_reports_a_dropped_inputs_marker():
+    text = PACK.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    i = next(i for i, ln in enumerate(lines) if ln.startswith(_INPUTS_ROW))
+    old = "[src/digitalmodel/riser_database/getters.py:L307-L309] (main 89cff93dd)"
+    assert lines[i].count(old) == 1
+    lines[i] = lines[i].replace(old, "[src/digitalmodel/riser_database/getters.py:L307-L309]")
+    mutant = "\n".join(lines)
+    with pytest.raises(AssertionError, match="marked getters.py ranges differ"):
+        getter_record_mismatches(mutant, _record())

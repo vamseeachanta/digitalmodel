@@ -66,6 +66,37 @@
       "totex_discounted_usd": 5099636109.188928
     }
   },
+  "catenary": {
+    "f34_boolean_span": "ValueError: span must be a number, got True",
+    "f34_boolean_tension": "ValueError: h must be a number, got True",
+    "f34_overflow": "ValueError: catenary span is not finite for h=1000000.0, v=1e+200, length=800.0, w=1000.0, ea=500000000.0",
+    "round_trip": {
+      "h_n": 1000000.0,
+      "rise_m": 486.296973754,
+      "span_m": 627.537814409,
+      "v_n": 1200000.0
+    },
+    "rows": [
+      {
+        "grounded_m": 300.0,
+        "v_n": 500000.0,
+        "x_m": 782.81182506,
+        "z_m": 118.28398875
+      },
+      {
+        "grounded_m": 0.0,
+        "v_n": 800000.0,
+        "x_m": 734.268256045,
+        "z_m": 281.264847487
+      },
+      {
+        "grounded_m": 0.0,
+        "v_n": 1200000.0,
+        "x_m": 627.537814409,
+        "z_m": 486.296973754
+      }
+    ]
+  },
   "discount_sweep": [
     {
       "aep_mwh": 350400.0,
@@ -228,6 +259,17 @@
       "length": 60.0,
       "steel_mass_t": 3000.0
     },
+    "catenary": {
+      "ea_n": 500000000.0,
+      "h_n": 1000000.0,
+      "length_m": 800.0,
+      "v_n": [
+        500000.0,
+        800000.0,
+        1200000.0
+      ],
+      "w_n_per_m": 1000.0
+    },
     "criteria": {
       "max_offset_m": 30.0,
       "mooring_stiffness_kN_per_m": 100.0
@@ -253,6 +295,26 @@
         "tp_s": 14.0
       }
     ],
+    "qualification": {
+      "mature_semi": [
+        7,
+        0.8,
+        0.7,
+        0.6
+      ],
+      "novel_tlp": [
+        2,
+        0.4,
+        0.5,
+        0.4
+      ],
+      "pilot_spar": [
+        5,
+        0.6,
+        0.8,
+        0.5
+      ]
+    },
     "reliability": {
       "base_availability_loss": 0.033,
       "failure_rate_reduction": 0.5,
@@ -291,6 +353,15 @@
       "diameter": 15.0,
       "draft": 120.0,
       "steel_mass_t": 3000.0
+    },
+    "standardization": {
+      "cumulative_units": 400.0,
+      "discount_components": [
+        "substructure",
+        "installation",
+        "development"
+      ],
+      "discount_fraction": 0.1
     },
     "sweep": [
       {
@@ -380,6 +451,56 @@
     "reliability_50": 161.395821059024,
     "scale_20mw_x25": 171.01443036783758,
     "scale_20mw_x33": 161.92727186865835
+  },
+  "qualification": {
+    "criteria": {
+      "conditional_threshold": 0.5,
+      "criteria": [
+        {
+          "description": "DNV-RP-A203 TRL — maturity of the floater/mooring/cable technology",
+          "key": "technology_readiness",
+          "weight": 0.35
+        },
+        {
+          "description": "Demonstrated operating experience at or near full scale",
+          "key": "track_record",
+          "weight": 0.25
+        },
+        {
+          "description": "Availability of fabrication yards, vessels and components at scale",
+          "key": "supply_chain_readiness",
+          "weight": 0.2
+        },
+        {
+          "description": "Confidence in the cost basis (informs the LCOE engine,",
+          "key": "cost_confidence",
+          "weight": 0.2
+        }
+      ],
+      "qualified_threshold": 0.7
+    },
+    "f27_boolean_trl": "ValueError: TRL must be a number, not a boolean: True",
+    "f27_fractional_trl": "ValueError: TRL must be an integer level, got 3.5",
+    "f28_infinite_weight": "ValidationError: Value error, weight must be finite, got inf",
+    "f29_boolean_score": "ValidationError: Value error, score for 'track_record' must be a number, not a boolean: True",
+    "f30_unknown_key": "ValueError: score keys that no criterion reads: ['technology_readines']; criteria are ['cost_confidence', 'supply_chain_readiness', 'technology_readiness', 'track_record']",
+    "ranked": [
+      {
+        "name": "mature_semi",
+        "score": 0.8099999999999999,
+        "verdict": "qualified"
+      },
+      {
+        "name": "pilot_spar",
+        "score": 0.66,
+        "verdict": "conditional"
+      },
+      {
+        "name": "novel_tlp",
+        "score": 0.38,
+        "verdict": "not_qualified"
+      }
+    ]
   },
   "reliability": {
     "capacity_factor": 0.4068252326783868,
@@ -567,6 +688,44 @@
       "topside_mass_t": 2280.0,
       "total_mass_t": 16202.213612385382,
       "waterplane_area_m2": 446.69520543229874
+    }
+  },
+  "standardization": {
+    "capex_both": {
+      "array_cable": 200.0,
+      "development": 180.0,
+      "export_cable": 300.0,
+      "installation": 364.5,
+      "mooring": 300.0,
+      "substructure": 729.0,
+      "turbine": 1500.0
+    },
+    "capex_both_total_per_kw": 3573.5,
+    "capex_learning": {
+      "array_cable": 200.0,
+      "development": 200.0,
+      "export_cable": 300.0,
+      "installation": 405.0,
+      "mooring": 300.0,
+      "substructure": 810.0,
+      "turbine": 1500.0
+    },
+    "f31_boolean_units": "ValueError: cumulative_units must be a number, not a boolean: True",
+    "f31_infinite_units": "ValueError: cumulative_units must be finite, got inf",
+    "f31_nan_units": "ValueError: cumulative_units must be finite, got nan",
+    "f32_boolean_rate": "ValidationError: Value error, learning_rate must be a number, not a boolean: True",
+    "f32_infinite_reference": "ValidationError: Input should be a finite number",
+    "f33_repeated_component": "ValidationError: Value error, CAPEX component(s) named more than once: ['substructure']",
+    "factor": 0.81,
+    "lcoe_both": 117.14451516006217,
+    "lcoe_learning": 120.38490502521138,
+    "learning_curve": {
+      "components": [
+        "substructure",
+        "installation"
+      ],
+      "learning_rate": 0.9,
+      "reference_units": 100.0
     }
   },
   "sweep": {
