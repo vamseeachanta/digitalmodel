@@ -152,7 +152,7 @@ Strut1_bottom,1.20,Bottom connection of Strut 1
 Strut2_top,1.10,Top connection of Strut 2
 ```
 
-The column names must be exactly `location` and `scf` (lower case). `TensionStressConverter` ignores a file with other headers, such as `Location,SCF`, and then applies SCF 1.0 everywhere without an error. A location missing from the file also gets SCF 1.0 without a message. Both are tracked in #6750.
+The column names must be exactly `location` and `scf` (lower case). `TensionStressConverter` ignores a file with other headers, such as `Location,SCF`, and then applies SCF 1.0 everywhere without an error. The command-line run then logs the warning `<file> matches no SCF location; SCF 1.0 is used` for every cycle file, because it takes its locations from the SCF file. A cycle file that matches no SCF location also gets SCF 1.0: `process_batch` (when given `locations`) and the command-line run, batch or `--single-file`, log the same warning. A direct call `convert_tension_to_stress(tension, location)` with a location missing from the SCF file gives the unscaled stress and no message. Both are tracked in #6750.
 
 #### 3. Rainflow Results
 From Module 2 output:

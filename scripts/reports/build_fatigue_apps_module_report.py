@@ -172,7 +172,7 @@ def sections(data):
         "<p>F2 should be closed by making the table an explicit input of the batch processors. A measured or analysed tension record should replace the synthetic references before any site use; the scaling laws then need a validation case with a stated tolerance.</p>",
         f"<ul><li>[L] {kit.source_link(PACKAGE + '/load_scaling.py')}: reference selection and scaling.</li>"
         f"<li>[C] {kit.source_link(PACKAGE + '/tension_stress_conversion.py')}: tension-stress conversion.</li>"
-        f"<li>[R] {kit.source_link(PACKAGE + '/rainflow_counter.py')}: rainflow counting; ASTM E1049-85 (reapproved 2017), rainflow counting; the clause number 5.4.4 is assumed (the standard text was not available to confirm it).</li>"
+        f"<li>[R] {kit.source_link(PACKAGE + '/rainflow_counter.py')}: rainflow counting; ASTM E1049-85 (reapproved 2017), the edition used here; ASTM now lists it as historical and E1049-85(2023) as active. The clause number 5.4.4 is assumed (the standard text was not available to confirm it).</li>"
         f"<li>[D] {kit.source_link(PACKAGE + '/fatigue_damage_calculator.py')}: S-N curve and Miner damage.</li>"
         f"<li>[P] {kit.source_link(PACKAGE + '/integrated_processor.py')} and {kit.source_link(PACKAGE + '/reference_seastate_processor.py')}: converters of finding F2.</li>"
         f"<li>[T] {kit.source_link('tests/structural/fatigue_apps/test_load_scaling.py')}: synthetic reference fixture.</li>"
