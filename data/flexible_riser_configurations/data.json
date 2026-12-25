@@ -445,6 +445,165 @@
         "the example's other lines on the same arch (10\" riser S, 8\" riser, umbilical): not catalogued",
         "design pressure, temperature and the flexible pipe structure (layers): not established"
       ]
+    },
+    {
+      "id": "orcina-a01-pliant-wave",
+      "status": "cited",
+      "citation_id": "orcina-a01-pliant-wave-riser",
+      "source_dir": "docs/domains/orcaflex/examples/modular/A01/A01 Pliant wave riser",
+      "line_name": "10\" Pliant Simple",
+      "configuration": "pliant_wave",
+      "host_type": "FPSO",
+      "end_b_support": "seabed touchdown, tethered to a seabed anchor ahead of the touchdown",
+      "water_depth_m": 100.0,
+      "line_types": {
+        "10\"Product": {
+          "outer_diameter_m": 0.3926,
+          "inner_diameter_m": 0.254,
+          "mass_per_length_kg_m": 221.35,
+          "axial_stiffness_n": 650000000.0,
+          "bending_stiffness_nm2": 361850.0,
+          "torsional_stiffness_nm2": 0.0,
+          "minimum_bend_radius_m": 3.85,
+          "allowable_tension_n": null,
+          "normal_drag_coefficient": 1.2,
+          "drag_diameter_m": 0.3926,
+          "normal_added_mass_coefficient": 1.0
+        },
+        "10\"P+SmallBuoys": {
+          "outer_diameter_m": 0.8782653785730142,
+          "inner_diameter_m": 0.254,
+          "mass_per_length_kg_m": 425.25390999154286,
+          "axial_stiffness_n": 650000000.0,
+          "bending_stiffness_nm2": 361850.0,
+          "torsional_stiffness_nm2": 0.0,
+          "minimum_bend_radius_m": 3.85,
+          "allowable_tension_n": null,
+          "normal_drag_coefficient": 2.091142129393785,
+          "drag_diameter_m": 0.3926,
+          "normal_added_mass_coefficient": 1.0
+        },
+        "10\"P+BigBuoys": {
+          "outer_diameter_m": 1.133219572368921,
+          "inner_diameter_m": 0.254,
+          "mass_per_length_kg_m": 586.3662556206353,
+          "axial_stiffness_n": 650000000.0,
+          "bending_stiffness_nm2": 361850.0,
+          "torsional_stiffness_nm2": 0.0,
+          "minimum_bend_radius_m": 3.85,
+          "allowable_tension_n": null,
+          "normal_drag_coefficient": 2.646129393785023,
+          "drag_diameter_m": 0.3926,
+          "normal_added_mass_coefficient": 0.9999999999999998
+        }
+      },
+      "sections": [
+        {
+          "line_type": "10\"Product",
+          "length_m": 97.5
+        },
+        {
+          "line_type": "10\"P+SmallBuoys",
+          "length_m": 65.0
+        },
+        {
+          "line_type": "10\"P+BigBuoys",
+          "length_m": 10.0
+        },
+        {
+          "line_type": "10\"Product",
+          "length_m": 3.5
+        },
+        {
+          "line_type": "10\"Product",
+          "length_m": 3.5
+        },
+        {
+          "line_type": "10\"Product",
+          "length_m": 53.0
+        }
+      ],
+      "end_a": {
+        "host_position_m": [
+          0.0,
+          -48.0,
+          0.0
+        ],
+        "host_heading_deg": 90.0,
+        "position_on_host_m": [
+          33.0,
+          2.000000000000002,
+          -7.5
+        ],
+        "azimuth_deg": 0.0,
+        "declination_deg": 180.0
+      },
+      "end_b": {
+        "position_m": [
+          -169.0,
+          0.0,
+          0.1963
+        ],
+        "azimuth_deg": 180.0,
+        "declination_deg": 90.0
+      },
+      "contents": {
+        "density_kg_m3": 1025.0,
+        "pressure_pa": 0.0
+      },
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5,
+        "soil_type": "not established: the example gives linear elastic stiffness only"
+      },
+      "source_environment": {
+        "water_density_kg_m3": 1025.0,
+        "wave": {
+          "type": "dean_stream",
+          "height_m": 6.0,
+          "period_s": 7.0,
+          "direction_deg": 270.0
+        }
+      },
+      "gaps": [
+        "allowable tension: not given in the example (AllowableTension blank)",
+        "torsional stiffness: 0 in the example (IncludeTorsion No)",
+        "buoyancy module dimensions and spacing for the buoyed sections: not established (smeared line types only)",
+        "the example's detailed tether variant (lines '10\" Pliant Detailed Up' and 'Dn' on the 6D buoy 'Clamp', link 'Tether Pliant Detailed'): not catalogued",
+        "design pressure, temperature and the flexible pipe structure (layers): not established"
+      ],
+      "tether": {
+        "link": "Tether Pliant Simple",
+        "link_type": "tether",
+        "anchor_position_m": [
+          -116.0,
+          0.0,
+          1.0
+        ],
+        "line_arclength_m": 176.00000000000006,
+        "unstretched_length_m": 9.9,
+        "axial_stiffness_n": 367000000.00000006,
+        "clamp": {
+          "clump_type": "Clamp Type",
+          "mass_kg": 470.203849,
+          "volume_m3": 0.059898579,
+          "height_m": 0.48,
+          "drag_area_m2": [
+            0.0,
+            0.0
+          ],
+          "drag_coefficient": [
+            0.0,
+            0.0
+          ],
+          "added_mass_coefficient": [
+            0.0,
+            0.0
+          ],
+          "arclength_m": 176.0
+        }
+      }
     }
   ]
 }
