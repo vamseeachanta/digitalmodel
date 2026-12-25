@@ -26,11 +26,11 @@ region beyond the one cited scatter; safety classes low and high for gamma_on
 and gamma_k; a solver writer.
 
 Coating and concrete layers (``pipe["coatings"]``, caller inputs: name,
-thickness, density, from the steel outwards) enter the submerged weight
-only. Natural frequency, added mass and the onset screens still use the
-steel OD and the bare-pipe mass; the coated hydrodynamic diameter, the
-coating mass in the effective mass and concrete stiffening (F105 Sec. 6.2)
-are not established in this slice and are named in every evaluated case.
+thickness, density, from the steel outwards) enter the submerged weight,
+the effective mass (their mass) and, through the outer coated diameter, the
+added mass, the gap ratio e/D and the onset reduced velocities. Bending
+stiffness is the steel pipe's: concrete stiffening (F105 Sec. 6.2) is not
+established in this slice and is named in every evaluated coated case.
 
 :func:`region_sea_states` reads them by region of ``data/regional_metocean``,
 following the region's scatter references. Regions without a scatter raise
@@ -209,15 +209,16 @@ def expand_cases(
         environment: dict[str, Any] = {
             "water_depth_m": water_depth_m, "current_velocity_ms": current,
             "wave_velocity_ms": 0.0, "water_density_kgm3": float(water_density_kgm3)}
-        if state is not None:
-            case_id += f"-hs{state['hs_m']:g}-tp{state['tp_s']:g}"
-            wave = compute_wave_velocity(Hs=state["hs_m"], Tp=state["tp_s"],
-                                         water_depth_m=water_depth_m,
-                                         pipe_elevation_m=gap, pipe_od_m=float(pipe["od_m"]))
-            environment.update(sea_state=dict(state), wave_velocity_ms=wave.Uw_ms,
-                               wave_period_tu_s=wave.Tu_s, wave_velocity_method=WAVE_METHOD)
         coatings = _coatings(pipe)
         outer_diameter = float(pipe["od_m"]) + 2 * sum(c["thickness_m"] for c in coatings)
+        if state is not None:
+            case_id += f"-hs{state['hs_m']:g}-tp{state['tp_s']:g}"
+            # Kinematics at the centre of the coated pipe (gap + outer diameter / 2).
+            wave = compute_wave_velocity(Hs=state["hs_m"], Tp=state["tp_s"],
+                                         water_depth_m=water_depth_m,
+                                         pipe_elevation_m=gap, pipe_od_m=outer_diameter)
+            environment.update(sea_state=dict(state), wave_velocity_ms=wave.Uw_ms,
+                               wave_period_tu_s=wave.Tu_s, wave_velocity_method=WAVE_METHOD)
         cases.append({
             "case_id": case_id,
             "status": "incomplete",
@@ -368,8 +369,21 @@ def _span_input(case: dict[str, Any]) -> PipeSpanInput:
         wave_velocity_ms=env["wave_velocity_ms"],
         seabed_gap_m=g["seabed_gap_m"], bc=BoundaryConditionF105(g["boundary_condition"]),
         sag_m=g["sag_m"], effective_axial_force_N=load["effective_axial_force_n"],
+        coating_mass_kgm=coating_mass_kg_per_m(case),
+        hydrodynamic_od_m=g.get("outer_diameter_m", g["od_m"]),
         **crit,
     )
+
+
+def coating_mass_kg_per_m(case: dict[str, Any]) -> float:
+    """Mass of the coating layers per metre [kg/m], each a ring on the diameter below it."""
+    g = case["geometry"]
+    diameter, mass = g["od_m"], 0.0
+    for layer in g.get("coatings", []):
+        outside = diameter + 2 * layer["thickness_m"]
+        mass += math.pi / 4 * (outside**2 - diameter**2) * layer["density_kgm3"]
+        diameter = outside
+    return mass
 
 
 def submerged_weight_n_per_m(case: dict[str, Any]) -> float:
@@ -382,19 +396,16 @@ def submerged_weight_n_per_m(case: dict[str, Any]) -> float:
     od, wt = g["od_m"], g["wt_m"]
     steel = math.pi / 4 * (od**2 - (od - 2 * wt) ** 2)
     bore = math.pi / 4 * (od - 2 * wt) ** 2
-    mass = steel * m["steel_density_kgm3"] + bore * load["content_density_kgm3"]
-    diameter = od
-    for layer in g.get("coatings", []):
-        outside = diameter + 2 * layer["thickness_m"]
-        mass += math.pi / 4 * (outside**2 - diameter**2) * layer["density_kgm3"]
-        diameter = outside
+    mass = (steel * m["steel_density_kgm3"] + bore * load["content_density_kgm3"]
+            + coating_mass_kg_per_m(case))
+    diameter = od + 2 * sum(layer["thickness_m"] for layer in g.get("coatings", []))
     return GRAVITY_M_S2 * (mass - math.pi / 4 * diameter**2 * env["water_density_kgm3"])
 
 
 _COATING_GAP = (
-    f"{NOT_ESTABLISHED}: coating mass in the effective mass, the coated hydrodynamic "
-    f"diameter and concrete stiffening ({STANDARD} Sec. 6.2); frequencies and onset "
-    "screens use the bare steel pipe, the submerged weight includes the coating"
+    f"{NOT_ESTABLISHED}: concrete stiffening of the coating ({STANDARD} Sec. 6.2, CSF); "
+    "bending stiffness is the steel pipe's, while the coating mass and the coated "
+    "diameter enter the effective mass, added mass and onset screens"
 )
 
 
