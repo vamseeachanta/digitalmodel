@@ -4,28 +4,68 @@
 # A forward-looking SCENARIO, not a measured trend. BSEE WAR counts for recent
 # years are a reporting-lag undercount and must not be read as falling demand.
 # Scope: GoM federal OCS only, deepwater planning-area proxy (MC GC GB WR AC AT
-# KC DC EW VK). Water-depth tiers and HPHT are not resolved (HPHT is not in OGOR;
-# too few wells are depth-tagged).
+# KC DC EW VK). HPHT is not resolved (it is not in OGOR). Water depth is tagged for
+# every inventory well; meta gives the counts, the cases do not yet split by depth.
 
 meta:
   basis: scenario
   scope: GoM federal OCS, deepwater planning areas MC GC GB WR AC AT KC DC EW VK
-  inventory_as_of: '2026-06-20'
+  inventory_as_of: '2026-12-24'
   inventory_source: >-
-    BSEE OGOR-A production records, 2025 active wells, counted by first-production
-    decade; figures posted on digitalmodel#891 (comment of 2026-06-20).
+    BSEE OGOR-A 2025 delimited file
+    (https://www.data.bsee.gov/Production/Files/ogora2025delimit.zip, served
+    2026-12-15, sha256 ad63ed38d8acac68839f54e76b293851c621027f76cf5cc6ff96abd44da08330),
+    built by python -m digitalmodel.well_access.bsee_inventory. A well is active
+    when any 2025 month has days, oil or gas above zero; its first-production year
+    is the earliest FIRST_PROD_DATE over its completions.
   inventory_note: >-
-    The decade counts sum to 859; the same comment gives ~808 active deepwater
-    wells. The difference is not explained there; the decade counts are used.
+    870 active deepwater-area wells. The decade counts posted on digitalmodel#891
+    on 2026-06-20 (859, from an earlier, less complete 2025 file) are replaced.
+  wells_by_min_water_depth_ft:
+    note: >-
+      Same wells with BSEE borehole WATER_DEPTH (BoreholeRawData.zip, retrieved
+      2026-12-19), all 870 tagged; not yet split into cases.
+    counts: {0: 870, 1500: 704, 5000: 296, 7000: 101}
   assumptions_source: wed_intervention_snapshot.yml (worldenergydata#638 snapshot)
 
-# Wells by first-production decade, spread evenly over first_year..last_year.
-# 'pre-2000' is placed at 1990-1999 [assumed]; the 2020s cover 2020-2025.
+# Active wells by first-production year (first_year == last_year).
 inventory:
-- {first_year: 1990, last_year: 1999, wells: 55}
-- {first_year: 2000, last_year: 2009, wells: 165}
-- {first_year: 2010, last_year: 2019, wells: 333}
-- {first_year: 2020, last_year: 2025, wells: 306}
+- {first_year: 1990, last_year: 1990, wells: 2}
+- {first_year: 1991, last_year: 1991, wells: 4}
+- {first_year: 1992, last_year: 1992, wells: 4}
+- {first_year: 1993, last_year: 1993, wells: 2}
+- {first_year: 1994, last_year: 1994, wells: 1}
+- {first_year: 1995, last_year: 1995, wells: 6}
+- {first_year: 1996, last_year: 1996, wells: 2}
+- {first_year: 1997, last_year: 1997, wells: 5}
+- {first_year: 1998, last_year: 1998, wells: 5}
+- {first_year: 1999, last_year: 1999, wells: 6}
+- {first_year: 2000, last_year: 2000, wells: 12}
+- {first_year: 2001, last_year: 2001, wells: 10}
+- {first_year: 2002, last_year: 2002, wells: 13}
+- {first_year: 2003, last_year: 2003, wells: 14}
+- {first_year: 2004, last_year: 2004, wells: 18}
+- {first_year: 2005, last_year: 2005, wells: 7}
+- {first_year: 2006, last_year: 2006, wells: 15}
+- {first_year: 2007, last_year: 2007, wells: 18}
+- {first_year: 2008, last_year: 2008, wells: 21}
+- {first_year: 2009, last_year: 2009, wells: 28}
+- {first_year: 2010, last_year: 2010, wells: 17}
+- {first_year: 2011, last_year: 2011, wells: 15}
+- {first_year: 2012, last_year: 2012, wells: 23}
+- {first_year: 2013, last_year: 2013, wells: 21}
+- {first_year: 2014, last_year: 2014, wells: 33}
+- {first_year: 2015, last_year: 2015, wells: 38}
+- {first_year: 2016, last_year: 2016, wells: 52}
+- {first_year: 2017, last_year: 2017, wells: 39}
+- {first_year: 2018, last_year: 2018, wells: 52}
+- {first_year: 2019, last_year: 2019, wells: 57}
+- {first_year: 2020, last_year: 2020, wells: 45}
+- {first_year: 2021, last_year: 2021, wells: 50}
+- {first_year: 2022, last_year: 2022, wells: 53}
+- {first_year: 2023, last_year: 2023, wells: 61}
+- {first_year: 2024, last_year: 2024, wells: 58}
+- {first_year: 2025, last_year: 2025, wells: 63}
 
 start_year: 2026
 end_year: 2035
@@ -35,8 +75,8 @@ end_year: 2035
 # onto well age (ageing brownfield) [assumed]; low and high are flat. No band
 # ends before age 50, so no well retires inside the window [assumed].
 # Duration: snapshot heavy-intervention days, 5,000-10,000 ft band (37/55/74).
-# New wells/yr: low none; central the 2010s mean (333/10); high the 2020-2025
-# mean (306/6).
+# New wells/yr: low none; central the 2010-2019 mean (347/10); high the
+# 2020-2025 mean (330/6).
 cases:
   low:
     age_curve:
@@ -49,17 +89,17 @@ cases:
     - {age_min_yr: 10, age_max_yr: 20, rate_per_well_year: 0.15}
     - {age_min_yr: 20, age_max_yr: 50, rate_per_well_year: 0.20}
     duration_days: 55
-    new_wells_per_year: 33.3
+    new_wells_per_year: 34.7
   high:
     age_curve:
     - {age_min_yr: 0, age_max_yr: 50, rate_per_well_year: 0.20}
     duration_days: 74
-    new_wells_per_year: 51
+    new_wells_per_year: 55
 
 # Committed output (rig-days per year, 2026..2035), rebuilt by scenario_rig_days;
 # a test checks these against a fresh run.
 outputs:
   rig_days_per_yr:
-    low: [3178.3, 3178.3, 3178.3, 3178.3, 3178.3, 3178.3, 3178.3, 3178.3, 3178.3, 3178.3]
-    central: [6622.6, 6942.7, 7262.8, 7582.9, 7997.8, 8412.8, 8827.8, 9242.8, 9657.7, 10072.7]
-    high: [13468.0, 14222.8, 14977.6, 15732.4, 16487.2, 17242.0, 17996.8, 18751.6, 19506.4, 20261.2]
+    low: [3219.0, 3219.0, 3219.0, 3219.0, 3219.0, 3219.0, 3219.0, 3219.0, 3219.0, 3219.0]
+    central: [6400.4, 6748.0, 7139.6, 7564.1, 7925.5, 8295.1, 8695.0, 9111.3, 9552.4, 10021.0]
+    high: [13690.0, 14504.0, 15318.0, 16132.0, 16946.0, 17760.0, 18574.0, 19388.0, 20202.0, 21016.0]
