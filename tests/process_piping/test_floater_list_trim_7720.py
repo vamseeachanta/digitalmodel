@@ -125,3 +125,45 @@ def test_ballast_time_reports_list_and_trim_when_given():
     assert [s["time_h"] for s in lt["steps"]] == pytest.approx([1.0, 2.0])
     unset = ballast_time(volume_m3=200.0, pump_flow_m3_h=100.0)
     assert unset["list_and_trim"]["status"] == "not established"
+
+
+def test_longitudinal_free_surface_increases_trim_of_part_filled_tank():
+    # Rectangular tank 10 m long, 10 m wide: i_L = b l^3 / 12 about its own
+    # transverse axis. MCT 1 m = D GM_L / L, so the virtual rise rho i_L / D of G
+    # longitudinally lowers the moment to change trim to (D GM_L - rho i_L) / L.
+    i_long = 10.0 * 10.0**3 / 12
+    tank = dict(TANK, free_surface_inertia_long_m4=i_long)
+    r = ballast_list_trim(hydrostatics=HYDRO, tanks=[tank], fill_fractions=[0.5, 1.0])
+    half, full = r["steps"]
+    w = 100.0 * RHO
+    mct_fluid = (DISP * GM_L - RHO * i_long) / L
+    assert half["mct_effective_t_m_per_m"] == pytest.approx(mct_fluid, rel=1e-12)
+    assert half["trim_change_m"] == pytest.approx(-w * 30.0 / mct_fluid, rel=1e-12)
+    assert half["free_surface_correction_long_m"] == pytest.approx(
+        RHO * i_long / (DISP + w), rel=1e-12)
+    # A full tank has no free surface: MCT and trim are those of a solid weight.
+    assert full["mct_effective_t_m_per_m"] == pytest.approx(MCT, rel=1e-12)
+    assert full["trim_change_m"] == pytest.approx(-2 * w * 30.0 / MCT, rel=1e-12)
+    assert full["free_surface_correction_long_m"] == 0.0
+    assert not any("longitudinal free-surface" in a for a in r["assumptions"])
+    json.dumps(r, allow_nan=False)
+
+
+def test_longitudinal_free_surface_omitted_is_stated():
+    r = ballast_list_trim(hydrostatics=HYDRO, tanks=[TANK], fill_fractions=[0.5])
+    assert r["steps"][0]["mct_effective_t_m_per_m"] == pytest.approx(MCT, rel=1e-12)
+    assert any("longitudinal free-surface inertia not given" in w for w in r["warnings"])
+
+
+def test_longitudinal_free_surface_exceeding_mct_makes_trim_not_established():
+    tank = dict(TANK, free_surface_inertia_long_m4=2 * DISP * GM_L / RHO)
+    r = ballast_list_trim(hydrostatics=HYDRO, tanks=[tank], fill_fractions=[0.5])
+    step = r["steps"][0]
+    assert step["trim_change_m"] is None
+    assert step["trim_status"] == "not established"
+    assert step["draft_change_fwd_m"] is None
+    json.dumps(r, allow_nan=False)
+    with pytest.raises(ValueError, match="free_surface_inertia_long_m4"):
+        ballast_list_trim(hydrostatics=HYDRO,
+                          tanks=[dict(TANK, free_surface_inertia_long_m4=-1.0)],
+                          fill_fractions=[0.5])
