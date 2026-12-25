@@ -1,0 +1,22 @@
+# Sources of the cited values in data.json (value_sources). Values listed in
+# example_inputs are illustrative choices and have no source.
+schema_version: 1
+sources:
+  M01:
+    publisher: National Renewable Energy Laboratory (NREL)
+    title: MoorPy 1.3.0, moorpy/library/MoorProps_default.yaml (old default line-property coefficients)
+    edition_or_date: "1.3.0 (PyPI wheel moorpy-1.3.0-py3-none-any.whl)"
+    url: https://pypi.org/project/MoorPy/1.3.0/
+    locators: {chain: "lineProps.chain (R4 grade studless chain), lines 58-70"}
+    sha256: "4f0b8d9b10eb1a7def04709350e8bc4a7afa6f4461f40cb0d2b4a4e700732cac"
+    retrieved: "2026-12-25"
+    licence: BSD-3-Clause
+  M02:
+    publisher: National Renewable Energy Laboratory (NREL)
+    title: MoorPy 1.3.0, moorpy/helpers.py, getLineProps
+    edition_or_date: "1.3.0 (PyPI wheel moorpy-1.3.0-py3-none-any.whl)"
+    url: https://pypi.org/project/MoorPy/1.3.0/
+    locators: {rho: "getLineProps signature, default rho=1025.0 kg/m3, line 625"}
+    sha256: "8ac9c719d05e88a1e709cb9c2e110721f4414ff2c847bd39325a34c399f48199"
+    retrieved: "2026-12-25"
+    licence: BSD-3-Clause
