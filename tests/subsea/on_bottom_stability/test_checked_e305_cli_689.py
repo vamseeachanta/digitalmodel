@@ -28,7 +28,7 @@ def test_checked_prints_result_ledger_and_checks(capsys):
     assert cli.main(["checked", "--config", str(EXAMPLE)]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out == json.loads(json.dumps(checked_e305_from_yaml(EXAMPLE)))
-    assert len(out["sanity_checks"]) == 22
+    assert len(out["sanity_checks"]) == 86  # 2 x (7 + 2 x 18), #7326 read
     assert all(c["passed"] for c in out["sanity_checks"])
     # Hand value: (7.2 + 0.5 x 4.8) / 0.5 x 3 = 57.6 N/m, x 1.25 = 72.0 N/m.
     assert out["segments"][0]["cases"][0]["required_weight_n_m"] == pytest.approx(72.0, rel=1e-12)
