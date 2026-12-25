@@ -32,7 +32,7 @@ class Coefficients:
 
 
 def keulegan_carpenter(u_max: float, period: float, diameter: float) -> float:
-    """KC = u_m T / D; finite real inputs only, a bool is refused (#6378, #7121)."""
+    """KC = u_m T / D; finite real inputs only, a bool is refused (#6378, #7111)."""
     u_max = _real(u_max, "u_max")
     period, diameter = _positive(period, "period"), _positive(diameter, "diameter")
     if u_max < 0:
@@ -69,7 +69,7 @@ def dnv_wake_amplification(kc: float, cds: float, psi_high_kc: float | None = No
             raise MissingCodeValue(
                 "dnv.cd.wake_amplification_high_kc: psi for KC >= 12 is read from a figure in "
                 "DNV-RP-C205 Sec. 6.7.2; pass psi_high_kc")
-        # A zero, negative or non-finite psi gave a zero or negative Cd (#7121).
+        # A zero, negative or non-finite psi gave a zero or negative Cd (#7111).
         try:
             psi = _positive(psi_high_kc, "psi_high_kc")
         except ValueError as exc:

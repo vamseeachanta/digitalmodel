@@ -1,0 +1,27 @@
+{
+  "artifacts": {
+    "README.md": "14d7d3c072b78c864b9749a5cd15f640230dd6d0163c2df0e55d1c112a852266",
+    "changes.json": "debbab984634d47e973c1f166580cb10266fed7d3824388ac5bc01596b0f423b",
+    "index.html": "51a0c259f74626acdbbcc3b07e2d27fa268c3a73d500a5a15d63e9c324266148",
+    "results.json": "41822688b921fc5d4b509fb2ef635f0b1860a98facd0e201559e5d473bb7feb7"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "docs/domains/wave/README.md": "0eb3ab9b4afec3ded0acbd07680e463f1a334d78966fd6c1db70dc7c027c802c",
+    "scripts/reports/build_wave_loads_module_report.py": "d13da3f6d4c1186ad3de0de4147efc4b9b23e776a89c486e126cfbdf00b2f45b",
+    "src/digitalmodel/current_loads/codes.py": "41b514ec794201f83c520e49508051d5c17fcfcaff4594043d02c39467debd5d",
+    "src/digitalmodel/wave_loads/__init__.py": "5ac3e7b11a56c904088bb4dbff88424e32f879790c9138c923a36dda7bbbe489",
+    "src/digitalmodel/wave_loads/codes.py": "eedcd66595517849f12aedfc542abf6f61964674ba1894b7d32ac72d25a6edbc",
+    "src/digitalmodel/wave_loads/coefficients.py": "02d35c3d7c06e32f1089bc44e54d24f3f3c339dbc196394df897eee152a44418",
+    "src/digitalmodel/wave_loads/data/wave_basis_register.yml": "16dfe5bbffd8cf774ffe878876da7b4a9ae8d691e588f84aa756cb7d270356fc",
+    "src/digitalmodel/wave_loads/loads.py": "f36d91d2ea854046053c615b1d56e0137bb70a9b9b37067c6d0f08bfb42fe674",
+    "src/digitalmodel/wave_loads/lookup.py": "65ab8d9483c94a825f201c2197573e56d19e0a3d2169332e78b6098889161263",
+    "src/digitalmodel/wave_loads/sources.py": "c2c34fa7f3203746d614c2cc9a20e0b68b290134cb0e5cf6b1edb7c9258f19c5",
+    "src/digitalmodel/wave_loads/theory.py": "ce414b911d81059b0818742ccfb14bc52e67a338b3976c0b9a027d3349e5b6dc",
+    "tests/reporting/test_wave_loads_module_report.py": "e9b0866fbb39c6408b468266ed5671760933381871afe5cd28b564bdf503923a",
+    "tests/wave_loads/test_wave_loads_review_7111.py": "0aa60293ee468d1655eff4cc0202304bf78c009f5fdd794fdf8fa3f1542af630"
+  }
+}

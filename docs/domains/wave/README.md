@@ -1,6 +1,7 @@
 # Wave and wave-plus-current loads on unit members (#5003, wave phase)
 
 Code: `src/digitalmodel/wave_loads/`. Tests: `tests/wave_loads/`.
+[Module report](../../reports/modules/wave_loads/index.html): public API, worked example, reference-case spread and code-review findings.
 Method follows the wind-on-1 m² study (#4974) and the current phase
 (`docs/domains/current/README.md`): one unit reference case, each code's basis,
 the spread across codes, the step that causes it, and a lookup table.

@@ -522,6 +522,14 @@ docs/reports/*
 !/docs/reports/modules/thermal/changes.json
 !/docs/reports/modules/thermal/results.json
 !/docs/reports/modules/thermal/manifest.json
+# wave_loads module report (#7111)
+!/docs/reports/modules/wave_loads/
+/docs/reports/modules/wave_loads/*
+!/docs/reports/modules/wave_loads/README.md
+!/docs/reports/modules/wave_loads/index.html
+!/docs/reports/modules/wave_loads/changes.json
+!/docs/reports/modules/wave_loads/results.json
+!/docs/reports/modules/wave_loads/manifest.json
 # weather_window module report (#7123)
 !/docs/reports/modules/weather_window/
 /docs/reports/modules/weather_window/*
@@ -954,6 +962,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_reservoir_module_report.py
 !/scripts/reports/build_thermal_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_wave_loads_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
