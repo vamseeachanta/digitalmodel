@@ -1,0 +1,23 @@
+{
+  "artifacts": {
+    "README.md": "5c97396a1ce315a67dba28cbc9a22d471533aad4af5437ee00766642b1bbb816",
+    "changes.json": "72817d9825f23245066dea376846617c6fa3c2ac043da97f2890c7304122be91",
+    "index.html": "0dc82db8d247abf70a72531fab4ff6a37bf280c463c2f605cef0e3e5c268af62",
+    "results.json": "2657497c6db582ce40bbee148d9b8e1a6a8eb81d526239366b622ca3ac4ccb61"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "docs/domains/materials/line-pipe-validation-2026-06-28.md": "38efa94641ff7304ad6f3a1c90092409274452d54c0abae858f821deaacdf8f2",
+    "scripts/reports/build_materials_module_report.py": "031fb3270995948f53a5a839bda283841c266599bd036b45bcac967746059362",
+    "src/digitalmodel/materials/__init__.py": "87e640e05e2b80999334eb4f8b39abe2241eff87dae620c80d41c571c814f6fa",
+    "src/digitalmodel/materials/grades.py": "4be7b32cf536e519d9dd716a124b5ef5f222f5c32d90bd20604793602206df90",
+    "src/digitalmodel/materials/line_pipe.py": "2bb5eb073e5faa67a80a872a2218dafc65b640e86c8e5dbc4427d88d4cf15b16",
+    "tests/materials/test_grade_matrix.py": "affa06b3a9a31b78744bc8907541a9c514f23f04d05139b5de3f662e50fc8ddb",
+    "tests/materials/test_line_pipe.py": "bccaaa8b762b3330879340cb70d3f6bedbb21a70495b7328972c50b14983c81b",
+    "tests/materials/test_review_findings_7119.py": "65dc86b376958fceae692ff698c183e3160427d00f5330566baa799486695a75",
+    "tests/reporting/test_materials_module_report.py": "0b18329c9f2c953e06ffd7d12c0a169e3108ea4b2abeb8e81d9a0a340214a899"
+  }
+}
