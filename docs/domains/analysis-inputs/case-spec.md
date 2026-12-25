@@ -1,0 +1,54 @@
+# Solver-neutral case spec
+
+`digitalmodel.parametrics.case_spec` defines one case spec for every solver and expands a base spec into a parametric matrix (#7287).
+
+## Sections
+
+| Key | Type | Content |
+| --- | --- | --- |
+| `case_id` | string | Letters, digits, `.`, `_`, `-`; expanded cases append a 10-character hash of their parameters |
+| `basis` | object | `status` (`cited`, `synthetic` or `project`) and `statement` of where the values come from |
+| `structure` | object | Structure type and its geometry |
+| `line_types` | list of objects | Pipe, chain, wire or cable properties |
+| `environment` | object | Water depth, waves, current and wind |
+| `soil` | object | Soil type and strength profile |
+| `load_case` | object | Name and type of the load case |
+| `analysis` | object | Solver and analysis settings |
+| `parameters` | object | Set by the expanders: the values varied in this case |
+
+Table 1. Case spec sections; the schema is `CASE_SPEC_SCHEMA`. It fixes the sections, not their contents.
+
+## Expanders
+
+- `full_factorial(base, axes)` gives every combination of the values at dotted paths, for example `environment.wave.hs_m` or `line_types.0.outer_diameter_m`. The last axis varies fastest. A path must already exist in the base spec. `case_id`, `basis` and `parameters` cannot be varied.
+- `latin_hypercube(base, ranges, n_samples=..., seed=...)` puts one sample in each of `n_samples` equal strata of every uniform range (McKay, Beckman and Conover (1979), Technometrics 21(2), 239-245). The same seed gives the same cases.
+- `correlated_latin_hypercube(base, ranges, correlation=..., n_samples=..., seed=...)` gives the same strata and reorders each column so the ranges carry a target rank correlation (Iman and Conover (1982), Communications in Statistics - Simulation and Computation 11(3), 311-334, van der Waerden scores). The matrix has one row per range in range order. It must be symmetric and positive definite, with a unit diagonal. The cases record it in `parameters.correlation`.
+- `joint_table_cases(base, table)` gives one case per cell of a discrete joint table, for example an Hs-Tp scatter diagram, with `parameters.probability`. The table is `{"paths": [...], "cells": [{"values": [...], "weight": w}]}`. Weights are counts or probabilities and are divided by their sum. A zero-weight cell gives no case, and a repeated cell is refused.
+- `joint_table_sample(base, table, n_samples=..., seed=...)` draws seeded cases from the same table. A cell can repeat, so the `case_id` includes the sample index.
+- `dump_yaml(cases, path)` writes the cases as one YAML list.
+
+The expanders supply no engineering values. Every number comes from the base spec and the ranges.
+The pile axial generator (`geotechnical.pile_axial_cases`, #7316) and the mudmat generator (`geotechnical.mudmat_vhm`, #7319) use the same section names.
+
+## OrcaFlex bridge
+
+`parametrics.case_spec_orcaflex.to_modular_spec(case)` turns one case into a validated `solvers/orcaflex/modular_generator` `ProjectInputSpec`; `to_modular_dict(case)` gives the data before validation.
+It needs `analysis.solver: orcaflex` and covers `structure.type` `riser` (vessel, `line_types`, lines, each line's `buoyancy_zone` and `clump_attachments`, and `structure.clump_types`) and `mooring` (lines with segments; the host vessel goes to `generic`).
+
+A neutral key is the generator field name plus its unit: `outer_diameter_m`, `mass_per_length_te_m`, `bending_stiffness_kn_m2` (line type), `bending_stiffness_kn_m_rad` (end connection), `pressure_kpa`, `pretension_kn`, `lay_azimuth_deg`.
+Environment keys are `water_depth_m` (required), `water_density_te_m3`, `seabed` (`slope_deg`, `normal_stiffness_kn_m_m2`, `shear_stiffness_kn_m_m2`), `wave` (`theory`, `height_m` for a regular wave or `hs_m` for a spectral one, `period_s`, `tp_s` or `tz_s`, `heading_deg`, `gamma`, `stream_order`), `current` (`surface_speed_m_s`, `heading_deg`, `profile`) and `wind` (`speed_m_s`, `heading_deg`).
+Headings pass unchanged as the generator's `direction`. `analysis` takes `time_step_s` and `stages_s`.
+
+The bridge refuses any other key, so a value in another unit (`mass_per_length_kg_m`) is not dropped or passed through unconverted. It also refuses `analysis.duration_s`: the generator's `Simulation` has no total-duration field, and pydantic would drop it without a message.
+The tests rebuild the catenary riser template (`docs/domains/orcaflex/library/templates/riser_catenary/spec.yml`) and the four-leg mooring example (`docs/domains/orcaflex/examples/modular/typed/load_offset_spread/spec.yml`) from neutral cases. Both give the same validated spec as the checked-in files. The buoyancy tests rebuild the clump types and module attachments of the lazy-wave template (`docs/domains/orcaflex/library/templates/riser_lazy_wave/spec.yml`) and the buoyancy zone of the typed zone example (`docs/domains/orcaflex/examples/modular/typed/riser_lazy_wave_zone/spec.yml`). That template's `simulation.duration: 42` is one such dropped key.
+
+## Environmental load cases
+
+`data_systems.environmental_load_cases.to_case_specs(load_cases, base)` puts each case of the #7288 load-case matrix into a copy of a neutral base spec (#7288).
+The load case fills `environment.wave` (`hs_m`, `tp_s`, `heading_deg`), `environment.wind` (`speed_m_s`, `heading_deg`) and `environment.current` (`surface_speed_m_s`, `heading_deg`), and adds its keys and provenance to `load_case`.
+The base gives the rest: water depth, seabed, the wave `theory` (required) and its parameters such as `gamma`, and the current `profile`. The one current speed of a load case is taken as the surface speed of that profile.
+A base value the load case would set, or a second wave height or period (`height_m`, `period_s`, `tz_s`), is refused rather than overwritten. The test takes an 18-case matrix (3 governing types x 3 headings x 2 alignments) through the OrcaFlex bridge.
+
+## Not yet covered
+
+Structures other than riser and mooring, writers for other solvers, the curated example dataset, and parametric joint distributions such as a fitted Hs-Tp model (#7287). The joint table and the correlation matrix come from the caller; this module supplies no metocean values.

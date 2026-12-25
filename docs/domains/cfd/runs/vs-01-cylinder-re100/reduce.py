@@ -104,7 +104,12 @@ def coefficients(case):
 
 
 def up_crossings(t, y):
+    """Upward zero crossings; zeros followed by a negative sample are a touch, not a crossing."""
     i = np.nonzero((y[:-1] < 0) & (y[1:] >= 0))[0]
+    nz = np.flatnonzero(y)
+    k = np.searchsorted(nz, i + 1)                         # first nonzero sample at or after i + 1
+    after = y[nz[np.minimum(k, nz.size - 1)]]
+    i = i[~((y[i + 1] == 0) & (k < nz.size) & (after < 0))]
     return t[i] - y[i] * (t[i + 1] - t[i]) / (y[i + 1] - y[i])
 
 

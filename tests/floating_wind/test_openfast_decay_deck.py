@@ -12,6 +12,7 @@ import math
 import numpy as np
 import pytest
 
+from digitalmodel.floating_wind import openfast_decay_deck
 from digitalmodel.floating_wind.openfast_decay_deck import (
     DECAY_DOFS,
     read_value,
@@ -26,10 +27,13 @@ OC4 semi, trimmed for tests
             1   CompInflow      - Compute inflow wind velocities (switch)
             2   CompAero        - Compute aerodynamic loads (switch)
             1   CompServo       - Compute control and electrical-drive dynamics (switch)
+            4   OutFileFmt      - Format for tabular output file (switch): 1 text .out, 4 binary .outb
 {seast_line}"OC4_ElastoDyn.dat"    EDFile          - Name of file containing ElastoDyn input parameters (quoted string)
 "OC4_HydroDyn.dat"    HydroFile       - Name of file containing hydrodynamic input parameters (quoted string)
 {seast_file}"""
 ED = """\
+True          GenDOF      - Generator DOF (flag)
+True          YawDOF      - Yaw DOF (flag)
          12.1   RotSpeed        - Initial or fixed rotor speed (rpm)
             1   PtfmSurge       - Initial or fixed horizontal surge translational displacement of platform (meters)
             0   PtfmSway        - Initial or fixed horizontal sway translational displacement of platform (meters)
@@ -89,10 +93,22 @@ def test_seastate_carries_wavemod_and_potfile_kept(case, tmp_path):
     ss = (tmp_path / read_value(text, "SeaStFile")).read_text()
     assert read_value(ss, "WaveMod") == "0"
     hd = (tmp_path / read_value(text, "HydroFile")).read_text()
-    assert read_value(hd, "WaveMod") == "2"  # pre-3.5 key, unused by HydroDyn here
+    assert read_value(hd, "WaveMod") == "2"  # pre-4.0 key, unused by HydroDyn here
     assert read_value(hd, "PotFile") == "../5MW_Baseline/HydroData/marin_semi"
     ed = (tmp_path / read_value(text, "EDFile")).read_text()
     assert read_value(ed, "PtfmHeave") == "-3.0" and read_value(ed, "PtfmSurge") == "0"
+
+
+@pytest.mark.parametrize("dof", sorted(DECAY_DOFS))
+def test_decay_case_locks_rotor_and_nacelle_and_writes_text_output(case, tmp_path, dof):
+    # The r-test OC4 decks set GenDOF and YawDOF True and OutFileFmt 4 (binary
+    # .outb). With ServoDyn off there is no generator torque and no yaw spring,
+    # and run_openfast reads only the text .out.
+    text = write_decay_case(case(seastate=True), dof, 2.0, tmax_s=60).read_text()
+    assert read_value(text, "OutFileFmt") == "1"
+    ed = (tmp_path / read_value(text, "EDFile")).read_text()
+    assert (read_value(ed, "GenDOF"), read_value(ed, "YawDOF")) == ("False", "False")
+    assert read_value((tmp_path / "OC4_ElastoDyn.dat").read_text(), "YawDOF") == "True"
 
 
 @pytest.mark.parametrize("dof", ["Pitch", "rotor", "", None, 3, True])
@@ -150,3 +166,41 @@ def test_set_value_needs_exactly_one_line():
         set_value("1 TMax\n2 TMax\n", "TMax", "3")
     with pytest.raises(ValueError, match="found 0"):
         read_value("TMax 1\n", "TMax")
+
+
+@pytest.mark.parametrize("root", ["", ".", "./", "..", np.str_(""), "wamit_dir", "wamit_dir/"])
+def test_folder_as_wamit_root_refused(case, tmp_path, monkeypatch, root):
+    # "" and "." resolve to the working directory, which would be written as
+    # PotFile; an existing directory is a folder, not a WAMIT root.
+    fst = case()
+    (tmp_path / "wamit_dir").mkdir()
+    monkeypatch.chdir(tmp_path)
+    before = sorted(p.name for p in tmp_path.iterdir())
+    with pytest.raises(ValueError, match="wamit_root"):
+        write_decay_case(fst, "pitch", 1.0, tmax_s=60, wamit_root=root)
+    with pytest.raises(ValueError, match="wamit_root"):
+        write_decay_case(fst, "pitch", 1.0, tmax_s=60, wamit_root=tmp_path / root)
+    assert sorted(p.name for p in tmp_path.iterdir()) == before  # nothing written
+
+
+@pytest.mark.parametrize("root", [math.nan, 5, np.int64(5), b"oc4"])
+def test_non_path_wamit_root_refused(case, root):
+    with pytest.raises(TypeError):
+        write_decay_case(case(), "pitch", 1.0, tmax_s=60, wamit_root=root)
+
+
+def test_relative_wamit_root_written_absolute(case, tmp_path, monkeypatch):
+    fst = case()
+    monkeypatch.chdir(tmp_path)
+    out = write_decay_case(fst, "pitch", 1.0, tmax_s=60, wamit_root="wamit/oc4")
+    hd = (tmp_path / read_value(out.read_text(), "HydroFile")).read_text()
+    assert read_value(hd, "PotFile") == (tmp_path / "wamit" / "oc4").resolve().as_posix()
+
+
+def test_docstring_gives_seastate_version():
+    # SeaState first shipped in OpenFAST v4.0.0 (release notes; FAST_Subs.f90
+    # has no CompSeaSt at v3.5.3).
+    doc = openfast_decay_deck.__doc__
+    assert "(OpenFAST 4.0 and later) SeaState" in doc
+    assert "(OpenFAST before 4.0)" in doc
+    assert "3.5" not in doc
