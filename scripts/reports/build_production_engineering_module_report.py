@@ -173,7 +173,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <tr><td>Saturated case: stabilized test</td><td>800 at 1200</td><td>bopd at psi</td><td>[H]</td></tr>
 <tr><td>Fetkovich C; n</td><td>1.0e-3; 0.8</td><td>bopd/psi^1.6; -</td><td>[H]</td></tr>
 <tr><td>Vogel coefficients</td><td>0.2; 0.8</td><td>-</td><td>[V] Vogel (1968), Eq. (1), p. 88, as cited by the module [S]</td></tr>
-<tr><td>Composite join, qmax − q_b = PI Pb / 1.8</td><td>1.8</td><td>-</td><td>[H] from dq/dPwf of the Vogel form at Pwf = Pb, set equal to PI</td></tr>
+<tr><td>Composite join, qmax − q_b = PI Pb / 1.8</td><td>1.8</td><td>-</td><td>[H] from dq/dPwf of the Vogel form at Pwf = Pb, set equal to PI; [R] record assumed</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
@@ -198,7 +198,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F3, open.</b> <code>LinearIpr.flowing_pressure</code> returns a negative pressure for a rate above PI × Pr (3500 bopd gives −500 psi), while Vogel and composite return 0 psi for a rate above qmax. Neither states that the rate is not deliverable. The nodal solver brackets on these values, so a change needs a decision on the solver's behaviour.</li>
 <li><b>F4, open.</b> Fetkovich does not check C or n. A negative C gives a negative rate; n outside 0.5 to 1.0 is accepted, and the module docstring states the reported test range 0.568 to 1.000 is not a validity range [S].</li>
 <li><b>F5, open.</b> <code>ReservoirConditions</code>, <code>LinearIpr</code> and <code>VogelIpr(qmax)</code> accept zero, negative or non-finite pressures, PI and qmax on construction. <code>VogelIpr.from_test_point</code> is the only path that checks its inputs.</li>
-<li><b>F6, open.</b> The composite attribution (Brown 1984, Neely 1976) is not checked, as the module says [S]. The join relation is derived here from continuity of slope, not taken from a source.</li>
+<li><b>F6, open.</b> The composite attribution (Brown 1984, Neely 1976) is not checked, as the module says [S]. The repository source check records the join qmax = q<sub>b</sub> + J Pb / 1.8 as assumed, with one public lecture source after a ratio correction [R]; section 4 derives it from continuity of slope.</li>
 <li><b>F7, open.</b> The composite inverse uses a 0.1 psi tolerance; the round trip at 1500 bopd differs from the closed form by 0.025 psi.</li>
 <li>NOT_EVALUATED: skin, non-Darcy flow, gas wells, water cut effects on inflow, transient inflow, future IPR prediction and any field validation.</li>
 </ul>
@@ -209,6 +209,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <ul>
 <li>[H] Synthetic inputs and the derivations in sections 4 and 5.</li>
 <li>[V] Vogel, J.V. (1968), Inflow performance relationships for solution-gas drive wells, JPT 20(1), 83-92, <a href="https://doi.org/10.2118/1476-PA">doi:10.2118/1476-PA</a>, Eq. (1), p. 88, as cited in the module docstring; the paper was not re-opened for this report.</li>
+<li>[R] <a href="../../../standards/code-provision-source-check-process-thermal-corrosion-economics.yaml">Code provision source check</a>, records <code>prod.ipr.vogel_coefficients</code> (confirmed) and <code>prod.ipr.composite_join</code> (assumed).</li>
 <li>[S] Module source; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
