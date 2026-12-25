@@ -4,7 +4,9 @@
 `src/digitalmodel/structural/plate_capacity` (square and rectangular elastic plate
 buckling and the Perry-Robertson first-yield strut), works a synthetic steel plate
 and strut against hand calculations, records finding F1 as fixed in revision B
-and open finding F2. The
+and open finding F2. Revision C adds the small-deflection square-plate bending
+coefficients of `elastic_bending` (H4, H5) and checks the simply supported ones
+against a Navier double series. The
 legacy calculators of the package are outside this revision. Clause conformance
 is `NOT_EVALUATED`.
 

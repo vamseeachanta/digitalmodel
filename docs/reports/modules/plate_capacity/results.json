@@ -1,8 +1,41 @@
 {
   "aspect_ratio": 2.5,
+  "bending_clamped": {
+    "a_over_t": 66.66666666667,
+    "edge_mx_n_mm_per_mm": -656.64,
+    "edge_sigma_x_mpa": -27.36,
+    "mx_n_mm_per_mm": 295.68,
+    "my_n_mm_per_mm": 295.68,
+    "rigidity_n_mm": 33230769.23077,
+    "sigma_x_mpa": 12.32,
+    "sigma_y_mpa": 12.32,
+    "source": "ADINA Verification Manual A.25, rounded as in PR #5585",
+    "support": "clamped",
+    "w_mm": 0.3106133333333,
+    "w_over_t": 0.02588444444444
+  },
+  "bending_simply_supported": {
+    "a_over_t": 66.66666666667,
+    "edge_mx_n_mm_per_mm": null,
+    "edge_sigma_x_mpa": null,
+    "mx_n_mm_per_mm": 613.12,
+    "my_n_mm_per_mm": 613.12,
+    "rigidity_n_mm": 33230769.23077,
+    "sigma_x_mpa": 25.54666666667,
+    "sigma_y_mpa": 25.54666666667,
+    "source": "NASA TM-100928 (1988), Tables I–II, rounded as in PR #5585",
+    "support": "simply_supported",
+    "w_mm": 1.000865185185,
+    "w_over_t": 0.08340543209877
+  },
   "f1_boolean_aspect_refused": true,
   "governing_half_waves": 3,
   "inputs": {
+    "bending_square_plate": {
+      "a_mm": 800.0,
+      "q_MPa": 0.02,
+      "t_mm": 12.0
+    },
     "material": {
       "E_MPa": 210000.0,
       "fy_MPa": 355.0,
@@ -25,7 +58,15 @@
   "k_m2": 4.2025,
   "k_m3": 4.134444444444,
   "k_min": 4.134444444444,
+  "navier_alpha": 0.004062352660675,
+  "navier_beta": 0.04788637946924,
+  "navier_terms": 801,
   "rect_sigma_cr_MPa": 176.5615287329,
+  "refusals": {
+    "non_square": true,
+    "nu_0_25": true,
+    "support_mismatch": true
+  },
   "square_sigma_cr_MPa": 170.8200761727,
   "strut_reduced_slenderness": 1.046995086256,
   "strut_strength_ratio": 0.6175899037033,

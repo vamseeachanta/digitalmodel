@@ -373,6 +373,14 @@
       ],
       "discount_fraction": 0.1
     },
+    "still_water": {
+      "g": 9.80665,
+      "k33_n_per_m": 3000000.0,
+      "k_rot_n_m_per_rad": 1000000000.0,
+      "rho": 1025.0,
+      "target_heave_m": -2.0,
+      "volume_m3": 10000.0
+    },
     "sweep": [
       {
         "changes": [
@@ -746,6 +754,24 @@
       "learning_rate": 0.9,
       "reference_units": 100.0
     }
+  },
+  "still_water": {
+    "f36_repeated_free": "ValueError: free must be distinct degrees of freedom 0 to 5, got (0, 0, 2)",
+    "f36_zero_steps": "ValueError: steps must be a positive integer, got 0",
+    "heave_m": -2.0,
+    "line_h_n": [
+      1000000.0,
+      1000000.0,
+      1000000.0
+    ],
+    "line_v_n": [
+      500000.0,
+      500000.0,
+      500000.0
+    ],
+    "mass_kg": 10708872.29584,
+    "pitch_deg": 0.0,
+    "surge_m": 0.0
   },
   "sweep": {
     "f17_capacity_factor": "ValidationError: Input should be less than or equal to 1",

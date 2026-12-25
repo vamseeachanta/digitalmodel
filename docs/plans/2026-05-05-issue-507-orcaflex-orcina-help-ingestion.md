@@ -12,7 +12,7 @@ Missing pages: Environment overview, Sea properties, Waves page, Current page, W
 
 ## Plan
 
-1. **Decide ingestion path.** Default to **Playwright headless** on `ace-linux-1` (faster, reproducible in CI, no Windows dependency). Add a fallback note for the Windows CHM path in case JS rendering blocks specific pages. Capture decision in `scripts/ingest_orcina_help.py` module docstring.
+1. **Decide ingestion path.** Default to **Playwright headless** on the Linux development workstation (faster, reproducible in CI, no Windows dependency). Add a fallback note for the Windows CHM path in case JS rendering blocks specific pages. Capture decision in `scripts/ingest_orcina_help.py` module docstring.
 
 2. **Add `playwright_scrape` subcommand to `scripts/ingest_orcina_help.py`.** Implement `def scrape_webhelp(base_url, out_dir, page_list)` that:
    - launches headless Chromium via `playwright.sync_api`
@@ -37,5 +37,5 @@ Missing pages: Environment overview, Sea properties, Waves page, Current page, W
 
 ## Open questions
 
-1. Is Playwright + Chromium acceptable on `ace-linux-1` (~300 MB browser binary) or should this run only on a build runner? If runner-only, mark the subcommand `# requires headed CI runner` in docstring.
+1. Is Playwright + Chromium acceptable on the Linux development workstation (~300 MB browser binary) or should this run only on a build runner? If runner-only, mark the subcommand `# requires headed CI runner` in docstring.
 2. Confirm Orcina ToS permits programmatic scraping of WebHelp; if not, fall back to the Windows CHM decompile path and run on `ace-win-1`.
