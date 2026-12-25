@@ -1,0 +1,176 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+"""Mooring chain properties and solver-neutral line case specs (#7303).
+
+Properties come from the cited catalogue ``data/mooring_chain`` only:
+
+- breaking load, R4: DNVGL-OS-E302 (July 2018) Table 1, p. 30;
+  ORQ: API Spec 2F (6th ed., 1997) p. 6;
+- proof load, R3 to R5 by construction: DNV-OS-E302 (Oct 2008) Ch.2 Sec.2
+  Table C1, p. 22;
+- mass in air and axial stiffness by construction: Orcina OrcaFlex help "Chain".
+
+A property with no catalogue row is returned as ``None`` with
+``not established`` and the gap named; no uncited coefficient is substituted.
+Breaking loads for R3, R3S, R4S, R5 and R6 are not established here.
+
+``expand_cases`` builds solver-neutral case specs (geometry, materials,
+environment, soil, load case). ``to_modular_segment`` writes one case as a
+``MooringSegment`` mapping of the OrcaFlex modular generator, with the
+breaking load and stiffness given explicitly; it refuses a case whose breaking
+load is not established, because the router would otherwise use its own
+uncited coefficient. Mass is not passed: the segment schema refuses
+``mass_per_length`` for chain, and the router applies 0.0219 d^2 kg/m (the stud
+link value) to every chain, 10 % above the studless catalogue value (#4363).
+
+Not covered here (see #7303): wire rope, polyester and other fibre ropes,
+connectors, cited diameter ranges, spread, turret and CALM layouts.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+from pathlib import Path
+from typing import Any
+
+from digitalmodel.data_systems.engineering_databases import load_mooring_chain
+
+DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "mooring_chain"
+
+CASE_SCHEMA = ("case_id", "geometry", "materials", "environment", "soil", "load_case", "method")
+CONSTRUCTIONS = ("studless", "studlink")
+_PROPERTIES = {
+    "breaking_load": "breaking_load_kn",
+    "proof_load": "proof_load_kn",
+    "mass_in_air": "mass_in_air_kg_per_m",
+    "axial_stiffness": "axial_stiffness_kn",
+}
+
+
+def _diameter(value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("chain diameter must be a number in mm")
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError("chain diameter must be finite and positive")
+    return float(value)
+
+
+def _positive_list(name: str, values: Any) -> list[float]:
+    values = list(values)
+    if not values:
+        raise ValueError(f"{name} must not be empty")
+    result = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} values must be finite positive numbers")
+        result.append(float(value))
+    return result
+
+
+def _source(citation: dict[str, Any]) -> str:
+    parts = [citation["catalogue_number"] or citation["title"], citation["revision"].split(" (")[0]]
+    locator = ", ".join(x for x in (citation["page"], citation["table"]) if x)
+    return f"{parts[0]} ({parts[1]}) {locator}"
+
+
+def _match(row: dict[str, Any], grade: str, construction: str) -> bool:
+    return (row["grade"] in (None, grade)) and row["construction"] in ("any", construction)
+
+
+def chain_properties(
+    grade: str, diameter_mm: float, construction: str,
+    directory: str | Path = DEFAULT_CATALOGUE,
+) -> dict[str, Any]:
+    """Return the catalogue properties of one chain size.
+
+    Args:
+        grade: Chain grade label, for example ``"R4"`` or ``"ORQ"``.
+        diameter_mm: Nominal diameter d (mm).
+        construction: ``"studless"`` or ``"studlink"``.
+
+    Returns:
+        ``breaking_load_kn``, ``proof_load_kn``, ``mass_in_air_kg_per_m`` and
+        ``axial_stiffness_kn`` (``None`` where not established) and ``sources``,
+        one locator or ``not established`` note per property.
+    """
+    d = _diameter(diameter_mm)
+    if construction not in CONSTRUCTIONS:
+        raise ValueError(f"construction must be one of {CONSTRUCTIONS}, got {construction!r}")
+    rows = load_mooring_chain(directory)
+    grades = {row["grade"] for row in rows if row["grade"] is not None}
+    if grade not in grades:
+        raise ValueError(f"no catalogue row for chain grade {grade!r}; known: {sorted(grades)}")
+    result: dict[str, Any] = {"grade": grade, "nominal_diameter_mm": d, "construction": construction}
+    sources: dict[str, str] = {}
+    for prop, key in _PROPERTIES.items():
+        found = [row for row in rows if row["property"] == prop and _match(row, grade, construction)]
+        if len(found) > 1:
+            raise ValueError(f"catalogue holds {len(found)} rows for {prop} {grade} {construction}")
+        if not found:
+            result[key] = None
+            sources[key] = (f"not established: data/mooring_chain has no cited {prop} "
+                            f"coefficient for {grade} {construction} chain")
+            continue
+        (row,) = found
+        c = row["coefficient"]
+        result[key] = c * d**2 * (44 - 0.08 * d) if row["formula"] == "c_d2_44_minus_0p08d" else c * d**2
+        sources[key] = _source(row["citation"])
+    result["sources"] = sources
+    return result
+
+
+def expand_cases(
+    *,
+    water_depths_m: Any,
+    diameters_mm: Any,
+    grades: Any,
+    constructions: Any,
+    line_length_m: Any,
+    directory: str | Path = DEFAULT_CATALOGUE,
+) -> list[dict[str, Any]]:
+    """Expand ranges into solver-neutral single-segment chain line case specs.
+
+    Returns:
+        One dict per combination, in the order water depth, grade,
+        construction, diameter, line length; keys as in ``CASE_SCHEMA``.
+        ``soil`` is ``None``: seabed interaction is not part of this slice.
+    """
+    depths = _positive_list("water_depths_m", water_depths_m)
+    diameters = _positive_list("diameters_mm", diameters_mm)
+    lengths = _positive_list("line_length_m", line_length_m)
+    grades = list(grades)
+    constructions = list(constructions)
+    if not grades or not constructions:
+        raise ValueError("grades and constructions must not be empty")
+    cases = []
+    for depth, grade, construction, diameter, length in itertools.product(
+            depths, grades, constructions, diameters, lengths):
+        props = chain_properties(grade, diameter, construction, directory)
+        cases.append({
+            "case_id": f"wd{depth:g}-{grade.lower()}-{construction}-d{diameter:g}-l{length:g}",
+            "geometry": {"nominal_diameter_mm": diameter, "line_length_m": length},
+            "materials": {"component": "chain", **props},
+            "environment": {"water_depth_m": depth},
+            "soil": None,
+            "load_case": {"type": "line_properties", "note": "no environmental load applied"},
+            "method": "data/mooring_chain coefficients (#7303)",
+        })
+    return cases
+
+
+def to_modular_segment(case: dict[str, Any], segment_length_m: float = 5.0) -> dict[str, Any]:
+    """Write one case as a modular-generator ``MooringSegment`` mapping."""
+    materials = case["materials"]
+    if materials["breaking_load_kn"] is None:
+        raise ValueError(materials["sources"]["breaking_load_kn"])
+    return {
+        "type": "chain",
+        "diameter": case["geometry"]["nominal_diameter_mm"] / 1000.0,
+        "length": case["geometry"]["line_length_m"],
+        "grade": materials["grade"],
+        "breaking_load": materials["breaking_load_kn"],
+        "axial_stiffness": materials["axial_stiffness_kn"],
+        "segment_length": segment_length_m,
+    }

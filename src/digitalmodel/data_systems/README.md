@@ -19,6 +19,7 @@ Production files are empty. Tests use invented fixtures.
 | Riser flex, stress and keel joints | `data/riser_joints` | `load_riser_joints(directory)` |
 | Riser tensioners | `data/riser_tensioners` | `load_riser_tensioners(directory)` |
 | Pile axial capacity (API RP 2GEO Table 1 sand) | `data/pile_axial_capacity` | `load_pile_axial_capacity(directory)` |
+| Mooring chain coefficients (breaking, proof, mass, EA) | `data/mooring_chain` | `load_mooring_chain(directory)`; `mooring_chain_cases.chain_properties`, `expand_cases` |
 
 Table 1. Catalogue entry points; directories are repository-relative.
 
