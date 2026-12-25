@@ -236,3 +236,10 @@ def test_wrong_csv_value_fails_oracle():
     data["csv"]["elements"][0]["measured_mm"] = 9.1
     with pytest.raises(AssertionError):
         assert_csv_oracle(data)
+
+
+def test_report_lists_f6_as_fixed_with_the_csv_refusals():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F6, fixed (revision D).</b>" in page
+    assert "Table 7. CSV refusals, each naming its row and field." in page
+    assert "CSV row 3 field id: nonempty unique identifier without surrounding whitespace" in page

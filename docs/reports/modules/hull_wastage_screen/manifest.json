@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "336d47c4df2f6b9bb834c146937d7273f2f204a2ac5b4bc06d83fb78a8d0ab19",
     "changes.json": "afdd5e4e364c1684bcbc64bee470a417801599d81fea416d6558d93a60fbcc41",
-    "index.html": "b2a208eaffb9acdcb21b557f20e50c21bdd9d9a0909bd11d2f62dced70439162",
+    "index.html": "1ee6c7a3b976911b8d2c712b54614ba40439caf3ef66afe7e90496ea51aaa66f",
     "results.json": "d6db952bfc00b893eb734b981fd45e1bdad2ebf45c5e065bf69e7901793ba4e1"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -22,6 +22,6 @@
     "src/digitalmodel/structural/structural_analysis/plate_metal_loss_ffs.py": "20d3286c773ed735b955359295122f2ff18dfbf5cb1a58bcdaa435c322065062",
     "tests/asset_integrity/hull_wastage_screen/test_screen.py": "34be1988210c01f62af3f2a34dc711d9cbc4275c2cad181cd2337d612770b9cc",
     "tests/asset_integrity/hull_wastage_screen/test_tm_csv.py": "1b231f854eb0118b19c01cfe2ea06a47ec7de4f3e70835c012d243bfdbecb767",
-    "tests/reporting/test_hull_wastage_screen_module_report.py": "4fe785db93ecfb987f06986e5a7f782f8d18f685825269b018596dfceadf47a5"
+    "tests/reporting/test_hull_wastage_screen_module_report.py": "5f6e04b14588d1a07074dd180f9b9322103c7ed654e47fbd2c97a80763531f9a"
   }
 }
