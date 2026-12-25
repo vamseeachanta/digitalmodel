@@ -114,7 +114,7 @@ functions:
       output: peak_load_kn kN; interface_load_kn kN; preload_equilibrium_depth_m m; punch_through_flag bool
     limits:
       refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); H/D outside [0.16, 1.0]; relative density above 1; area more than 2 percent from the equivalent circle; critical-state friction outside [20, 40] degrees; cone angle not in (7, 90) degrees; depths_m without investigated_depth_m or below it; investigated_depth_m above the interface; missing or unknown keywords (TypeError)
-      server_only: at most 200 depths (proposed)
+      server_only: none proposed
     known_limits: static force equilibrium only; mobilisation and post-peak branches are illustrative straight lines; no safety factor; a False flag is not an installation acceptance criterion
     inputs:
       diameter_m: 12.1
