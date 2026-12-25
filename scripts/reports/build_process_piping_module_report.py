@@ -25,7 +25,7 @@ SPEC = kit.ReportSpec(
              "flange class selection and shell test, a bolt-up screen, and a looped "
              "Hazen-Williams network checked against EPANET",
     package=PACKAGE,
-    reviewed_revision="6452089d47c6413b898165baf2ba8f2a3f90fdda",
+    reviewed_revision="c0011916a30b5ae01e6ef6fbdaedbea4c3dbaf28",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -97,6 +97,11 @@ SPEC = kit.ReportSpec(
               "OverflowError for an integer too large for a float (an elevation, height or "
               "pressure of 10**400), a velocity of 1e200 or an infinite NPSHa, and returned "
               "inf heads for a subnormal density. Each is now refused with ValueError. No "
+              "reported value changes."},
+             {"revision": "K", "date": "2026-12-25", "change":
+              "Rebinds the reviewed source revision to main commit c0011916 (the merge of "
+              "#7950), which holds the bound bytes. Revision J named branch commit 6452089, "
+              "which the squash merge dropped, so the ancestry test failed on main. No "
               "reported value changes."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
