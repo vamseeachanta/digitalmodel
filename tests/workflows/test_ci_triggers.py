@@ -30,7 +30,6 @@ GATES = ("quality-gates.yml",)
 # Every push has its own diff. Each must finish even when another arrives.
 PUSH_ISOLATED = (
     "quality-gates-by-domain.yml",
-    "parametric-atlas-drift.yml",
     "docs.yml",
     "gmsh-meshing-tests.yml",
 )
@@ -663,6 +662,27 @@ def test_pushes_on_the_same_ref_have_independent_runs(filename: str) -> None:
     second = concurrency_result(filename, "push", 102)
     assert first == (f"{load_workflow(filename)['name']}-run-101", False)
     assert second == (f"{load_workflow(filename)['name']}-run-102", False)
+
+
+@pytest.mark.parametrize("event", ("push", "workflow_dispatch", "schedule"))
+def test_atlas_drift_keeps_one_pending_run_per_branch(event: str) -> None:
+    """Runs on one branch share a group without cancelling; the check reads the whole tree.
+
+    GitHub keeps one running and one pending run per group and drops older pending
+    ones, so a burst of merges no longer queues a run per merge.
+    """
+    first = concurrency_result("parametric-atlas-drift.yml", event, 101)
+    second = concurrency_result("parametric-atlas-drift.yml", event, 102)
+    assert first == ("Parametric atlas drift-refs/heads/main", False)
+    assert second == first
+
+
+def test_atlas_drift_pull_requests_cancel_superseded_runs() -> None:
+    first = concurrency_result("parametric-atlas-drift.yml", "pull_request", 101, number=1)
+    update = concurrency_result("parametric-atlas-drift.yml", "pull_request", 102, number=1)
+    other = concurrency_result("parametric-atlas-drift.yml", "pull_request", 103, number=2)
+    assert first == update == ("Parametric atlas drift-pr-1", True)
+    assert other == ("Parametric atlas drift-pr-2", True)
 
 
 def test_only_main_pushes_queue_for_domain_setup() -> None:
@@ -1318,7 +1338,7 @@ def test_shard_scope_summaries_name_the_nightly_sweep() -> None:
     assert set(triggers) == {"schedule", "workflow_dispatch"}
 
 
-@pytest.mark.parametrize("filename", PUSH_ISOLATED)
+@pytest.mark.parametrize("filename", (*PUSH_ISOLATED, "parametric-atlas-drift.yml"))
 def test_every_job_has_a_timeout(filename: str) -> None:
     """A stuck job must free its runner."""
     for job_id, job in load_workflow(filename)["jobs"].items():
