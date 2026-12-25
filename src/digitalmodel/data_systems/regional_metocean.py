@@ -1,5 +1,6 @@
-# ABOUTME: Regional metocean criteria in one schema for all regions; Gulf of Mexico (#7308), North Sea (#7309).
-# ABOUTME: Loads cited extremes by return period and expands them into solver-neutral environment cases.
+# ABOUTME: Regional metocean criteria in one schema for all regions; Gulf of Mexico (#7308), North Sea (#7309),
+# ABOUTME: US East Coast (#7312), North West Australia (#7311), WA buoy scatters (#7313). Loads extremes, scatter references, wind statistics
+# ABOUTME: and measured current profiles; expands solver-neutral cases.
 """Regional metocean criteria.
 
 ``data/regional_metocean`` holds one schema shared by all regions: extremes by
@@ -21,13 +22,42 @@ depth range (waves below 1000 m, currents below 150 m in these tables) is
 associated (non-governing) values for a combined load case are not given by
 these tables and are left to :mod:`digitalmodel.data_systems.environmental_load_cases`
 with caller inputs.
+
+US East Coast (#7312): the region ``us_east_nantucket_44008`` holds no
+extremes. It references the NDBC 44008 (2023) Hs-Tp scatter of
+``data/wave_scatter`` and carries long-term wind statistics computed by
+:func:`compute_wind_resource` from the 18-year ISD 992790 buoy record held in
+``src/digitalmodel/wind_energy/data``. :func:`operational_cases` gives one
+solver-neutral sea-state case per scatter bin with the marginal wind
+statistics attached. ``python -m digitalmodel.data_systems.regional_metocean
+--check`` recomputes the wind statistics and fails when ``data.json`` differs.
+
+Western Australia buoy scatters (#7313): the regions
+``sw_australia_rottnest_island_02``, ``nw_australia_exmouth`` and
+``sw_australia_cape_naturaliste_02`` hold no extremes, wind or current. Each
+references one WA Department of Transport Hs-Tp scatter of
+``data/wave_scatter`` (Rottnest Island 02, 2005-2010, 48 m; Exmouth,
+2006-2009, 54 m; Cape Naturaliste 02, 2011-2020, 50 m), so :func:`operational_cases` gives one sea-state
+case per scatter bin with the wind ``not established``.
+
+North West Australia (#7311): the region ``nw_australia_pilbara_pil200`` holds
+no extremes. It carries a measured current profile: speed statistics by 10 m
+depth bin, computed by :func:`summarise_current_profile` from the IMOS ANMN
+PIL200 hourly velocity product (2012-2014, CC BY 4.0) with
+``scripts/data/imos_current_profile.py``. :func:`current_profile_cases` gives
+one solver-neutral case per statistic and caller direction; the profile is
+not a return-period extreme.
 """
 
 from __future__ import annotations
 
+import argparse
+import csv
+import gzip
 import itertools
 import json
 import math
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -36,7 +66,9 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-DATA_DIR = Path(__file__).resolve().parents[3] / "data" / "regional_metocean"
+_ROOT = Path(__file__).resolve().parents[3]
+DATA_DIR = _ROOT / "data" / "regional_metocean"
+ISD_44008 = _ROOT / "src" / "digitalmodel" / "wind_energy" / "data" / "isd_992790_44008_hourly.csv.gz"
 NOT_ESTABLISHED = "not established"
 METHOD = "regional metocean extremes: listed values, no interpolation"
 COMPONENTS = {
@@ -45,6 +77,7 @@ COMPONENTS = {
     "wind": ("wind_1h_10m_m_s", "wind_gust_3s_10m_m_s"),
     "current": ("surface_current_m_s",),
 }
+CURRENT_STATISTICS = ("mean_m_s", "p50_m_s", "p90_m_s", "p99_m_s", "max_m_s")
 
 
 class RegionalMetoceanError(ValueError):
@@ -95,15 +128,258 @@ def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean
                 applicability[f"{c}_min_water_depth_m"] > maximum for c in COMPONENTS):
             raise RegionalMetoceanError(
                 f"{rid}: max_water_depth_m {maximum:g} is below a minimum water depth")
-        source = known.get(region["citation_id"])
-        if source is None:
+        if bool(periods) != bool(region["extremes"]):
             raise RegionalMetoceanError(
-                f"{rid}: citation {region['citation_id']} not in sources.yml")
-        if source.get("locators", {}).get(rid) != region["locator"]:
+                f"{rid}: return periods and extremes must both be listed or both be empty")
+        if not (region["extremes"] or region["scatter_diagrams"] or region.get("wind_resource")
+                or region["current_profiles"]):
             raise RegionalMetoceanError(
-                f"{rid}: sources.yml locator does not match the region ({region['locator']})")
+                f"{rid}: region holds no extremes, scatter, wind statistics or current profile")
+        _check_citation(known, rid, region["citation_id"], region["locator"])
+        for ref in region["scatter_diagrams"]:
+            _check_scatter_reference(rid, ref)
+        wind = region.get("wind_resource")
+        if wind is not None:
+            _check_citation(known, rid, wind["citation_id"], wind["locator"])
+            _check_wind_resource(rid, wind)
+        for profile in region["current_profiles"]:
+            _check_citation(known, rid, profile["citation_id"], profile["locator"])
+            _check_current_profile(rid, profile)
         regions[rid] = region
     return RegionalMetocean(dict(data["units"]), regions, known, dict(data["not_established"]))
+
+
+def _check_citation(known: Mapping[str, Any], rid: str, citation_id: str, locator: str) -> None:
+    source = known.get(citation_id)
+    if source is None:
+        raise RegionalMetoceanError(f"{rid}: citation {citation_id} not in sources.yml")
+    if source.get("locators", {}).get(rid) != locator:
+        raise RegionalMetoceanError(
+            f"{rid}: sources.yml locator does not match the region ({locator})")
+
+
+def _check_scatter_reference(rid: str, ref: Mapping[str, Any]) -> None:
+    from digitalmodel.data_systems import wave_scatter
+
+    try:
+        wave_scatter.scatter_row(ref["record_id"])
+    except ValueError:
+        raise RegionalMetoceanError(
+            f"{rid}: scatter reference {ref['record_id']!r} not in data/wave_scatter") from None
+
+
+def _check_wind_resource(rid: str, wind: Mapping[str, Any]) -> None:
+    frequencies = wind["sector_frequencies"]
+    if len(frequencies) != wind["direction_sector_count"]:
+        raise RegionalMetoceanError(
+            f"{rid}: {len(frequencies)} sector frequencies for "
+            f"{wind['direction_sector_count']} sectors")
+    if abs(sum(frequencies) - 1.0) > 1e-3:
+        raise RegionalMetoceanError(f"{rid}: sector frequencies sum to {sum(frequencies):.4f}, not 1")
+    if wind["calm_hours"] >= wind["record_hours"]:
+        raise RegionalMetoceanError(f"{rid}: calm hours must be fewer than record hours")
+
+
+def _check_current_profile(rid: str, profile: Mapping[str, Any]) -> None:
+    depths = [b["depth_m"] for b in profile["bins"]]
+    if depths != sorted(depths) or len(set(depths)) != len(depths):
+        raise RegionalMetoceanError(
+            f"{rid}: current profile bins must be unique and increasing in depth")
+    if depths[-1] >= profile["site_water_depth_m"]:
+        raise RegionalMetoceanError(f"{rid}: current profile bin below the site water depth")
+    for b in profile["bins"]:
+        order = [b[key] for key in CURRENT_STATISTICS[1:]]
+        if order != sorted(order) or b["mean_m_s"] > b["max_m_s"]:
+            raise RegionalMetoceanError(
+                f"{rid}: current speed statistics must increase from p50 to max "
+                f"at {b['depth_m']:g} m")
+
+
+def summarise_current_profile(
+    time_days: Any,
+    depth_m: Any,
+    u_m_s: Any,
+    v_m_s: Any,
+    *,
+    bin_edges_m: Iterable[float],
+    min_coverage: float = 0.9,
+) -> tuple[list[dict[str, Any]], int]:
+    """Current speed statistics by depth bin from hourly velocity samples.
+
+    Speed is the magnitude of each hourly mean east and north component.
+    Percentiles use linear interpolation between order statistics (the
+    ``numpy.percentile`` default). A bin is kept only when it holds at least
+    ``min_coverage`` times the sample count of the fullest bin, so sparse
+    near-surface bins (side-lobe rejection) carry no statistic.
+
+    Args:
+        time_days: Sample times (days); used only to count distinct hours.
+        depth_m: Sample depth below the surface (m).
+        u_m_s: East velocity (m/s); NaN or masked means no data.
+        v_m_s: North velocity (m/s); NaN or masked means no data.
+        bin_edges_m: Increasing depth bin edges (m); bins are [lower, upper).
+        min_coverage: Fraction of the fullest bin's sample count, in (0, 1].
+
+    Returns:
+        ``(bins, record_hours)``: one dict per kept bin with ``depth_m``
+        (centre), ``samples`` and the :data:`CURRENT_STATISTICS` rounded to
+        0.001 m/s, and the number of distinct hours holding a valid sample.
+    """
+    import numpy as np
+
+    edges = [float(e) for e in bin_edges_m]
+    if len(edges) < 2 or edges != sorted(edges) or len(set(edges)) != len(edges):
+        raise RegionalMetoceanError("bin_edges_m must be at least two increasing values")
+    if not 0 < min_coverage <= 1:
+        raise RegionalMetoceanError("min_coverage must be in (0, 1]")
+    arrays = [np.ma.filled(np.ma.asarray(a, dtype=float), np.nan).ravel()
+              for a in (time_days, depth_m, u_m_s, v_m_s)]
+    if len({a.size for a in arrays}) != 1:
+        raise RegionalMetoceanError("time, depth, u and v must have the same length")
+    time, depth, u, v = arrays
+    speed = np.hypot(u, v)
+    valid = np.isfinite(speed) & np.isfinite(depth) & np.isfinite(time)
+    record_hours = int(np.unique(np.round(time[valid] * 24.0)).size)
+    groups = []
+    for lower, upper in zip(edges[:-1], edges[1:]):
+        groups.append(((lower + upper) / 2.0, speed[valid & (depth >= lower) & (depth < upper)]))
+    fullest = max(x.size for _, x in groups)
+    if fullest == 0:
+        raise RegionalMetoceanError("no valid velocity sample inside the bin edges")
+    bins = []
+    for centre, x in groups:
+        if x.size < min_coverage * fullest:
+            continue
+        p50, p90, p99 = np.percentile(x, [50, 90, 99])
+        bins.append({"depth_m": round(centre, 3), "samples": int(x.size),
+                     "mean_m_s": round(float(x.mean()), 3), "p50_m_s": round(float(p50), 3),
+                     "p90_m_s": round(float(p90), 3), "p99_m_s": round(float(p99), 3),
+                     "max_m_s": round(float(x.max()), 3)})
+    return bins, record_hours
+
+
+def current_profile_cases(
+    region_id: str,
+    *,
+    statistics: Iterable[str],
+    directions_deg: Iterable[float],
+    catalogue: RegionalMetocean | None = None,
+) -> list[dict[str, Any]]:
+    """One solver-neutral current case per profile x statistic x direction.
+
+    The speeds are the stored measured statistics by depth bin, not
+    return-period extremes. Direction is a caller input in degrees (the
+    direction the current flows towards, 0 to 360): the profile holds speed
+    only.
+    """
+    catalogue = catalogue if catalogue is not None else load_regional_metocean()
+    region = _region(catalogue, region_id)
+    profiles = region["current_profiles"]
+    if not profiles:
+        raise RegionalMetoceanError(
+            f"{region_id}: no current profile ({NOT_ESTABLISHED}: {region['not_established']})")
+    stats = list(statistics)
+    if not stats or any(s not in CURRENT_STATISTICS for s in stats):
+        raise RegionalMetoceanError(f"statistic must be one of {', '.join(CURRENT_STATISTICS)}")
+    directions = []
+    for d in directions_deg:
+        if (isinstance(d, bool) or not isinstance(d, (int, float)) or not math.isfinite(d)
+                or not 0 <= d < 360):
+            raise RegionalMetoceanError("direction must be a number in [0, 360) degrees")
+        directions.append(float(d))
+    if not directions:
+        raise RegionalMetoceanError("directions_deg must not be empty")
+    cases = []
+    for profile, stat, direction in itertools.product(profiles, stats, directions):
+        source = catalogue.sources[profile["citation_id"]]
+        cases.append({
+            "case_id": f"{region_id}-{profile['id']}-{stat.removesuffix('_m_s')}-dir{direction:g}",
+            "environment": {
+                "water_depth_m": profile["site_water_depth_m"],
+                "water_depth_source": f"{profile['citation_id']}: site nominal depth",
+                "current": {
+                    "statistic": stat,
+                    "profile": [{"depth_m": b["depth_m"], "speed_m_s": b[stat]}
+                                for b in profile["bins"]],
+                    "unit": "m/s",
+                    "direction_deg": direction,
+                    "direction_source": "caller input",
+                    "citation": (f"{source['publisher']}: {source['title']} "
+                                 f"({source['edition_or_date']})"),
+                    "licence": source["licence"],
+                    "locator": profile["locator"],
+                    "record": f"{profile['record_start']} to {profile['record_end']}",
+                },
+            },
+            "load_case": {"region": region_id, "profile": profile["id"],
+                          "statistic": stat, "combination": "current only"},
+            "method": "measured current profile: stored statistic by depth bin, no extrapolation",
+            "not_covered": ("depths outside the listed bins, return-period extremes and "
+                            "directions: " + profile["not_established"]),
+        })
+    return cases
+
+
+def expand_current_profile_matrix(
+    region_ids: Iterable[str],
+    *,
+    statistics: Iterable[str] = CURRENT_STATISTICS,
+    directions_deg: Iterable[float],
+    catalogue: RegionalMetocean | None = None,
+) -> list[dict[str, Any]]:
+    """:func:`current_profile_cases` over several regions."""
+    catalogue = catalogue if catalogue is not None else load_regional_metocean()
+    ids, stats, directions = list(region_ids), list(statistics), list(directions_deg)
+    if not ids:
+        raise RegionalMetoceanError("region_ids must not be empty")
+    return [case for rid in ids for case in current_profile_cases(
+        rid, statistics=stats, directions_deg=directions, catalogue=catalogue)]
+
+
+def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> dict[str, Any]:
+    """Long-term statistics of an hourly wind series (``time_utc, wspd_ms, wdir_deg`` columns).
+
+    Every hour with a speed counts, calms (0 m/s) included, for the mean,
+    standard deviation and the method-of-moments Weibull. The maximum
+    likelihood Weibull is fitted to the non-calm hours only (it cannot take a
+    zero speed); the calm share is reported beside it. Direction sectors are
+    centred on north and count the hours that carry a direction.
+    """
+    from digitalmodel.wind_energy.resource import (
+        fit_weibull_mle,
+        fit_weibull_moments,
+        sector_frequencies,
+    )
+
+    speeds, directions, years = [], [], set()
+    with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            if row["wspd_ms"] == "":
+                continue
+            speeds.append(float(row["wspd_ms"]))
+            years.add(int(row["time_utc"][:4]))
+            if row["wdir_deg"] != "":
+                directions.append(float(row["wdir_deg"]))
+    if len(speeds) < 2:
+        raise RegionalMetoceanError("the wind series has fewer than two speeds")
+    mle = fit_weibull_mle(speeds)
+    moments = fit_weibull_moments(speeds)
+    mean = sum(speeds) / len(speeds)
+    std = math.sqrt(sum((u - mean) ** 2 for u in speeds) / len(speeds))
+    return {
+        "years_used": sorted(years),
+        "record_hours": len(speeds),
+        "calm_hours": sum(1 for u in speeds if u == 0.0),
+        "mean_m_s": round(mean, 3),
+        "std_m_s": round(std, 3),
+        "max_m_s": round(max(speeds), 3),
+        "weibull_mle_non_calm": {"k": round(float(mle.k), 4), "scale_m_s": round(float(mle.A), 3)},
+        "weibull_moments_all": {"k": round(float(moments.k), 4),
+                                "scale_m_s": round(float(moments.A), 3)},
+        "direction_sector_count": n_sectors,
+        "sector_frequencies": [round(float(f), 4)
+                               for f in sector_frequencies(directions, n_sectors)],
+    }
 
 
 def _region(catalogue: RegionalMetocean, region_id: str) -> Mapping[str, Any]:
@@ -120,6 +396,9 @@ def extreme_values(
     """Listed extremes of one region and return period, each with its citation."""
     region = _region(catalogue, region_id)
     periods = region["return_periods_years"]
+    if not periods:
+        raise RegionalMetoceanError(
+            f"{region_id}: no extremes listed ({NOT_ESTABLISHED}: {region['not_established']})")
     if return_period_years not in periods:
         raise RegionalMetoceanError(
             f"{region_id}: return period {return_period_years} years is not listed "
@@ -217,3 +496,111 @@ def expand_metocean_cases(
                             + region["not_established"]),
         })
     return cases
+
+
+def operational_cases(
+    region_id: str,
+    *,
+    min_probability: float = 0.0,
+    catalogue: RegionalMetocean | None = None,
+) -> list[dict[str, Any]]:
+    """One solver-neutral sea-state case per scatter bin of the region's scatter references.
+
+    The cases come from :func:`digitalmodel.data_systems.wave_scatter.sea_state_cases`
+    (bin centres, occurrence probability, station water depth). The region's
+    long-term wind statistics are attached under ``environment.wind`` as a
+    marginal distribution: the wind associated with each sea state is
+    ``not established`` because the scatter and the wind record are not joint.
+    """
+    from digitalmodel.data_systems import wave_scatter
+
+    catalogue = catalogue if catalogue is not None else load_regional_metocean()
+    region = _region(catalogue, region_id)
+    if not region["scatter_diagrams"]:
+        raise RegionalMetoceanError(
+            f"{region_id}: no scatter diagram listed ({NOT_ESTABLISHED}: {region['not_established']})")
+    wind = region.get("wind_resource")
+    cases = []
+    for ref in region["scatter_diagrams"]:
+        for case in wave_scatter.sea_state_cases(ref["record_id"], min_probability=min_probability):
+            case["case_id"] = f"{region_id}-{case['case_id']}"
+            case["load_case"]["region"] = region_id
+            if wind is None:
+                case["environment"]["wind"] = {"value": NOT_ESTABLISHED,
+                                               "reason": "the region holds no wind statistics"}
+            else:
+                source = catalogue.sources[wind["citation_id"]]
+                case["environment"]["wind"] = {
+                    "long_term_weibull_mle_non_calm": dict(wind["weibull_mle_non_calm"]),
+                    "calm_fraction": wind["calm_hours"] / wind["record_hours"],
+                    "mean_m_s": wind["mean_m_s"],
+                    "height_m": wind["height_m"],
+                    "height_status": wind["height_status"],
+                    "averaging": wind["averaging"],
+                    "citation": f"{source['title']} ({source['edition_or_date']})",
+                    "associated_with_sea_state": (
+                        f"{NOT_ESTABLISHED}: marginal wind statistics; the scatter "
+                        "and the wind record are not a joint distribution"),
+                }
+            cases.append(case)
+    return cases
+
+
+def expand_operational_matrix(
+    region_id: str,
+    axes: Mapping[str, list[Any]],
+    *,
+    min_probability: float = 0.0,
+    catalogue: RegionalMetocean | None = None,
+) -> list[dict[str, Any]]:
+    """Full-factorial matrix of the region's operational cases over the caller's axes.
+
+    Axis values are study inputs, not catalogue values: each case keeps them in
+    ``parameters`` and its basis status is ``synthetic``. A varied water depth
+    means the station's depth no longer applies to the case.
+    """
+    from digitalmodel.parametrics.case_spec import full_factorial
+
+    cases = []
+    for base in operational_cases(region_id, min_probability=min_probability,
+                                  catalogue=catalogue):
+        base["basis"] = {"status": "synthetic", "statement": (
+            f"parametric variation of cited sea state {base['case_id']}; the values in "
+            f"parameters are study axes chosen by the caller. {base['basis']['statement']}")}
+        cases.extend(full_factorial(base, dict(axes)))
+    return cases
+
+
+def check_wind_resources(
+    catalogue: RegionalMetocean | None = None, series: Mapping[str, Path] | None = None
+) -> list[str]:
+    """Regions whose stored wind statistics differ from a recomputation."""
+    catalogue = catalogue if catalogue is not None else load_regional_metocean()
+    series = series if series is not None else {}
+    drifted = []
+    for rid, region in catalogue.regions.items():
+        wind = region.get("wind_resource")
+        if wind is None:
+            continue
+        path = series.get(rid, _ROOT / wind["series_file"])
+        computed = compute_wind_resource(path, wind["direction_sector_count"])
+        if any(wind[key] != value for key, value in computed.items()):
+            drifted.append(rid)
+    return drifted
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true",
+                        help="recompute stored wind statistics; exit 1 on drift (the default)")
+    parser.parse_args(argv)
+    drifted = check_wind_resources()
+    if drifted:
+        print("wind statistics differ from the series: " + ", ".join(drifted))
+        return 1
+    print("regional metocean: dataset valid; wind statistics match their series")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

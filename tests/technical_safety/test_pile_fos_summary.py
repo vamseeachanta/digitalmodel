@@ -1,0 +1,132 @@
+"""Hand checks for the damaged-state pile FOS summary (#3840 item 4).
+
+FOS = axial compression capacity / axial compression load, per pile. The
+capacity comes from geotechnical.pile_capacity; the required FOS is a caller
+value with its source, never a module default.
+"""
+
+import math
+
+import pytest
+
+from digitalmodel.geotechnical.pile_capacity import alpha_method_capacity
+from digitalmodel.technical_safety.pile_fos_summary import (
+    summarise_pile_fos,
+    summarise_pile_tension_fos,
+)
+
+SOURCE = "synthetic required FOS for the test, not a code value"
+
+
+def _capacity():
+    # D 1.0 m, L 20 m, Su 50 kPa, sigma_v' 100 kPa, closed tip, Nc 9:
+    # psi = 0.5, alpha = 0.5 x 0.5^-0.5 = 0.70711; f = 35.355 kPa;
+    # shaft = pi x 1.0 x 20 x 35.355 = 2221.44 kN; tip = 9 x 50 x pi / 4 = 353.43 kN; total 2574.87 kN.
+    return alpha_method_capacity(1.0, 20.0, 50.0, 100.0, tip_condition="closed")
+
+
+def _hand_capacity_kn():
+    alpha = 0.5 * 0.5 ** -0.5
+    return math.pi * 20.0 * alpha * 50.0 + 9.0 * 50.0 * math.pi / 4.0
+
+
+def test_capacity_hand_value():
+    assert _capacity().total_capacity_kn == pytest.approx(_hand_capacity_kn(), rel=1e-12)
+    assert round(_hand_capacity_kn(), 1) == 2574.9
+
+
+def test_governing_pile_and_piles_below_required():
+    cap = _capacity()
+    s = summarise_pile_fos({"A1": 1000.0, "A2": 1500.0, "B1": 1287.4},
+                           {"A1": cap, "A2": cap, "B1": cap},
+                           required_fos=2.0, required_fos_source=SOURCE)
+    q = _hand_capacity_kn()
+    assert [r.pile_id for r in s.rows] == ["A1", "A2", "B1"]
+    assert s.rows[0].fos == pytest.approx(q / 1000.0, rel=1e-12)
+    assert s.governing_id == "A2"
+    assert s.governing_fos == pytest.approx(q / 1500.0, rel=1e-12)  # 1.717
+    # B1 at 2574.87 / 1287.4 = 2.0001 is just above the required 2.0 and passes.
+    assert s.below_required_ids == ("A2",)
+    assert s.status == "below_required"
+    assert s.margin == pytest.approx(q / 1500.0 - 2.0, rel=1e-12)
+    assert s.required_fos_source == SOURCE
+    assert "A2" in s.note and "1.717" in s.note
+
+
+def test_fos_equal_to_required_passes_and_plain_capacity_in_kn():
+    s = summarise_pile_fos([("P1", 500.0), ("P2", 250.0)], {"P1": 1000.0, "P2": 1000.0},
+                           required_fos=2.0, required_fos_source=SOURCE)
+    assert s.governing_id == "P1" and s.governing_fos == 2.0
+    assert s.status == "meets_required" and s.below_required_ids == ()
+    assert s.margin == 0.0
+
+
+def test_ties_are_reported_in_input_order():
+    s = summarise_pile_fos({"P1": 500.0, "P2": 500.0}, {"P1": 1000.0, "P2": 1000.0},
+                           required_fos=1.5, required_fos_source=SOURCE)
+    assert s.governing_ids == ("P1", "P2") and "tied with P2" in s.note
+
+
+NAN, INF = float("nan"), float("inf")
+
+
+@pytest.mark.parametrize("loads, caps, kw", [
+    ({}, {}, {}),                                                 # nothing to summarise
+    ({"P1": -100.0}, {"P1": 1000.0}, {}),                         # tension: not established
+    ({"P1": 0.0}, {"P1": 1000.0}, {}),                            # unloaded pile
+    ({"P1": NAN}, {"P1": 1000.0}, {}),
+    ({"P1": True}, {"P1": 1000.0}, {}),
+    ({"P1": 100.0}, {"P1": INF}, {}),
+    ({"P1": 100.0}, {"P1": 0.0}, {}),
+    ({"P1": 100.0}, {}, {}),                                      # capacity missing
+    ({"P1": 100.0}, {"P1": 1000.0, "P9": 1000.0}, {}),            # capacity for no load
+    ({"P1": 100.0}, {"P1": "1000"}, {}),
+    ({"P1": 100.0}, {"P1": 1000.0}, {"required_fos": 0.0}),
+    ({"P1": 100.0}, {"P1": 1000.0}, {"required_fos": NAN}),
+    ({"P1": 100.0}, {"P1": 1000.0}, {"required_fos_source": " "}),
+    ([("P1", 100.0), ("P1", 200.0)], {"P1": 1000.0}, {}),         # repeated id
+])
+def test_bad_inputs_are_refused(loads, caps, kw):
+    args = {"required_fos": 2.0, "required_fos_source": SOURCE, **kw}
+    with pytest.raises(ValueError):
+        summarise_pile_fos(loads, caps, **args)
+
+
+def test_required_fos_has_no_default():
+    with pytest.raises(TypeError):
+        summarise_pile_fos({"P1": 100.0}, {"P1": 1000.0})
+
+
+# Tension piles (#3840 item 4): FOS = caller tension capacity / tension load [kN].
+
+
+def test_tension_fos_by_hand_and_governing_pile():
+    s = summarise_pile_tension_fos({"B1": 400.0, "B2": 900.0}, {"B1": 1200.0, "B2": 1350.0},
+                                   required_fos=2.0, required_fos_source=SOURCE)
+    # 1200 / 400 = 3.0 and 1350 / 900 = 1.5 < 2.0.
+    assert [r.fos for r in s.rows] == [pytest.approx(3.0), pytest.approx(1.5)]
+    assert s.governing_id == "B2" and s.below_required_ids == ("B2",)
+    assert s.status == "below_required" and s.margin == pytest.approx(-0.5)
+    assert s.loading == "tension"
+    assert "in tension" in s.note
+    assert s.rows[0].capacity_basis == "caller tension capacity [kN]"
+
+
+def test_compression_summary_keeps_its_loading_label():
+    s = summarise_pile_fos({"A1": 100.0}, {"A1": 300.0}, required_fos=2.0,
+                           required_fos_source=SOURCE)
+    assert s.loading == "compression"
+
+
+def test_pile_capacity_result_is_refused_for_tension():
+    cap = alpha_method_capacity(1.0, 20.0, 50.0, 100.0, tip_condition="closed")
+    with pytest.raises(ValueError, match="not established"):
+        summarise_pile_tension_fos({"B1": 400.0}, {"B1": cap}, required_fos=2.0,
+                                   required_fos_source=SOURCE)
+
+
+@pytest.mark.parametrize("load", [-400.0, 0.0, float("nan"), True])
+def test_tension_load_must_be_a_positive_magnitude(load):
+    with pytest.raises(ValueError):
+        summarise_pile_tension_fos({"B1": load}, {"B1": 1200.0}, required_fos=2.0,
+                                   required_fos_source=SOURCE)
