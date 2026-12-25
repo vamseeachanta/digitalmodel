@@ -1,0 +1,1 @@
+- `fit_wave_scatter_row(..., lower_tail="lognormal")` gives the Hs marginal a lognormal lower tail below the Hs where it crosses the 3-parameter Weibull; on the three NDBC multi-year rows the 1 % Hs quantile is then within 7 % of the record's (Weibull alone: 25 % to 47 % over), with the upper quantiles unchanged (#7287).

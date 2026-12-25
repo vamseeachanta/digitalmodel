@@ -17,6 +17,18 @@ Method (stated so the fit can be repeated):
    smallest sample, so the diagnostics compare model and record quantiles of
    Hs and give the fraction of the record below the fitted location (hours the
    model cannot produce).
+1b. ``lower_tail="lognormal"``: the Weibull misfits the lower tail (the 1 %
+   quantile by 25 % to 47 % on the NDBC rows). Below the join Hs the marginal
+   is then a lognormal, ``ln Hs = ln_mu + ln_sigma z``, fitted by least squares
+   on probability paper to the lower half of the sorted record (plotting
+   position ``(i - 0.5)/n``, z its standard normal quantile). The join
+   ``join_m`` is the lowest Hs above the Weibull location where the lognormal
+   and Weibull distribution functions are equal, so the distribution function
+   is continuous there and the density is not. Above the join the Weibull is
+   unchanged. The form follows the lognormal body and Weibull tail of Haver
+   (1985, Applied Ocean Research 7(2), 85-92), without his density
+   continuity. On the three NDBC 5-year and 4-year rows the 1 % quantile is
+   then within 7 % of the record's and the 10 % quantile within 5 % (tested).
 2. Tp given Hs: the pairs are grouped in Hs bins of ``bin_width_m`` from zero.
    Each bin with at least ``min_bin_count`` pairs gives the mean Hs, and the
    mean and standard deviation of ln Tp. ``mu(h)`` and ``sigma(h)`` are
@@ -62,6 +74,8 @@ from scipy import optimize, stats
 from digitalmodel.parametrics.case_spec import CaseSpecError, hs_tp_conditional_quantile
 
 HS_METHODS = {"mm": "method of moments", "mle": "maximum likelihood"}
+LOWER_TAILS = ("weibull", "lognormal")
+BODY_PROBABILITY = 0.5  # the lognormal body is fitted to the lower half of the record
 QUANTILES = (0.01, 0.1, 0.5, 0.9, 0.99, 0.999)
 METHOD = (
     "Hs: 3-parameter Weibull, {hs} (scipy.stats.weibull_min.fit); "
@@ -99,6 +113,7 @@ def _pairs(hs: Sequence[float], tp: Sequence[float]) -> tuple[np.ndarray, np.nda
 def fit_hs_tp_joint_model(
     hs: Sequence[float], tp: Sequence[float], *, hs_path: str, tp_path: str,
     bin_width_m: float = 0.5, min_bin_count: int = 50, hs_method: str = "mm",
+    lower_tail: str = "weibull",
 ) -> dict[str, Any]:
     """Fit the joint model to paired Hs [m] and Tp [s] samples.
 
@@ -107,7 +122,13 @@ def fit_hs_tp_joint_model(
     ``diagnostics`` holds the pair count, the method, the bins used (mean Hs,
     count, mean and standard deviation of ln Tp) and the Hs range of the fit.
     Fewer than three bins with ``min_bin_count`` pairs are refused.
+
+    ``lower_tail="lognormal"`` gives the ``lognormal_weibull_3p`` Hs marginal
+    (see the module docstring, step 1b); the Weibull and the conditional Tp
+    fit are unchanged.
     """
+    if lower_tail not in LOWER_TAILS:
+        raise CaseSpecError(f"lower_tail must be one of {list(LOWER_TAILS)}")
     h, t = _pairs(hs, tp)
     if hs_method not in HS_METHODS:
         raise CaseSpecError(f"hs_method must be one of {sorted(HS_METHODS)}")
@@ -162,10 +183,20 @@ def fit_hs_tp_joint_model(
         "tp_given_hs": {"distribution": "lognormal", "mu": [float(v) for v in a],
                         "sigma": [float(v) for v in b]},
     }
+    join_probability = None
+    if lower_tail == "lognormal":
+        model["hs"] = _lognormal_body(h, model["hs"])
+        join_probability = float(stats.norm.cdf(
+            (math.log(model["hs"]["join_m"]) - model["hs"]["ln_mu"]) / model["hs"]["ln_sigma"]))
     hs_range = [float(h.min()), float(h.max())]
     for value in hs_range:
         if _sigma(value, *b) <= 0:
             raise CaseSpecError(f"fitted sigma is not positive at Hs {value:g} m")
+    # The lognormal reaches below the record minimum; sigma(h) is monotone, so
+    # positive at 0 and at the record maximum means positive between them.
+    if lower_tail == "lognormal" and _sigma(0.0, *b) <= 0:
+        raise CaseSpecError("fitted sigma is not positive at Hs 0 m, which the lognormal "
+                            "lower tail reaches")
     hs_tp_conditional_quantile(model, 0.5, 0.5)  # the sampler accepts the model
     quantiles = [{"probability": u, "record_m": float(np.quantile(h, u)),
                   "model_m": hs_tp_conditional_quantile(model, u, 0.5)[0]} for u in QUANTILES]
@@ -175,6 +206,7 @@ def fit_hs_tp_joint_model(
     return {"model": model, "diagnostics": {
         "n_pairs": int(h.size), "method": METHOD.format(hs=HS_METHODS[hs_method]),
         "hs_method": hs_method, "weibull_location_fixed_at_zero": location_fixed,
+        "lower_tail": lower_tail, "join_probability": join_probability,
         "fraction_below_location": float(np.mean(h < location)),
         "hs_quantiles": quantiles,
         # a2 on its lower bound: mu(h) is then close to a log law, c0 + c1 ln h.
@@ -186,8 +218,45 @@ def fit_hs_tp_joint_model(
             "extreme values: the body fit is not an extreme-value analysis",
             "wave direction and season: the fit pools all directions and months",
             "Tp beyond the binned Hs range: mu and sigma are extrapolated there",
-        ],
+        ] + ([
+            "lower tail: lognormal below the join, fitted to the lower half of the record; "
+            "the density is not continuous at the join"
+        ] if lower_tail == "lognormal" else []),
     }}
+
+
+def _lognormal_body(h: np.ndarray, weibull: dict[str, Any]) -> dict[str, Any]:
+    """The ``lognormal_weibull_3p`` Hs marginal from a sample and its Weibull fit."""
+    x = np.sort(h)
+    p = (np.arange(1, x.size + 1) - 0.5) / x.size
+    lower = p <= BODY_PROBABILITY
+    if int(lower.sum()) < 2 or np.ptp(x[lower]) == 0:
+        raise CaseSpecError("the lower half of the record does not define a lognormal body")
+    ln_sigma, ln_mu = np.polyfit(stats.norm.ppf(p[lower]), np.log(x[lower]), 1)
+    if not (math.isfinite(ln_sigma) and ln_sigma > 0 and math.isfinite(ln_mu)):
+        raise CaseSpecError("the lognormal body fit of Hs did not give a positive ln_sigma")
+    shape, location, scale = weibull["shape"], weibull["location"], weibull["scale"]
+
+    def gap(value: float) -> float:
+        return (stats.norm.cdf((math.log(value) - ln_mu) / ln_sigma)
+                + math.expm1(-((value - location) / scale) ** shape))
+
+    # The lowest crossing above the Weibull location, searched up to the record
+    # median on a grid of record quantiles and refined by brentq.
+    grid = np.unique(np.quantile(x, np.linspace(0.001, BODY_PROBABILITY, 500)))
+    grid = grid[grid > location]
+    values = [gap(float(v)) for v in grid]
+    for left, right, f_left, f_right in zip(grid[:-1], grid[1:], values[:-1], values[1:]):
+        if f_left == 0.0 or f_left * f_right < 0:
+            join = left if f_left == 0.0 else optimize.brentq(gap, float(left), float(right),
+                                                               xtol=1e-12, rtol=1e-14)
+            break
+    else:
+        raise CaseSpecError("the lognormal body and the Weibull do not cross between the "
+                            "Weibull location and the record median")
+    return {"distribution": "lognormal_weibull_3p", "scale": scale, "shape": shape,
+            "location": location, "ln_mu": float(ln_mu), "ln_sigma": float(ln_sigma),
+            "join_m": float(join)}
 
 
 def _months(months: Sequence[int] | None) -> list[int] | None:
@@ -238,7 +307,8 @@ def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
                      hs_method: str = "mm",
                      months: Sequence[int] | None = None,
                      direction_path: str | Path | None = None,
-                     sectors: Sequence[float] | None = None) -> dict[str, Any]:
+                     sectors: Sequence[float] | None = None,
+                     lower_tail: str = "weibull") -> dict[str, Any]:
     """Fit the joint model to an hourly record read by ``wave_scatter.read_hourly``.
 
     Hours missing Hs or Tp are skipped; ``diagnostics.source`` names the file.
@@ -279,7 +349,7 @@ def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
     hs, tp = zip(*pairs)
     fit = fit_hs_tp_joint_model(hs, tp, hs_path=hs_path, tp_path=tp_path,
                                 bin_width_m=bin_width_m, min_bin_count=min_bin_count,
-                                hs_method=hs_method)
+                                hs_method=hs_method, lower_tail=lower_tail)
     diag = fit["diagnostics"]
     diag.update(source=Path(path).as_posix(), hours_in_file=len(rows),
                 n_pairs_all_months=len(every), months=season or list(range(1, 13)))
@@ -334,7 +404,8 @@ def fit_wave_scatter_row(row_id: str, *, hs_path: str, tp_path: str,
                          bin_width_m: float = 0.5, min_bin_count: int = 50,
                          hs_method: str = "mm",
                          months: Sequence[int] | None = None,
-                         sectors: Sequence[float] | None = None) -> dict[str, Any]:
+                         sectors: Sequence[float] | None = None,
+                         lower_tail: str = "weibull") -> dict[str, Any]:
     """Fit the joint model to the held hourly series of a ``data/wave_scatter`` row.
 
     ``diagnostics`` also names the row, its ``citation_id`` and its
@@ -362,7 +433,8 @@ def fit_wave_scatter_row(row_id: str, *, hs_path: str, tp_path: str,
     fit = fit_hs_tp_record(getattr(wave_scatter, HELD_SERIES[row_id]), hs_path=hs_path,
                            tp_path=tp_path, bin_width_m=bin_width_m,
                            min_bin_count=min_bin_count, hs_method=hs_method,
-                           months=months, direction_path=direction_path, sectors=sectors)
+                           months=months, direction_path=direction_path, sectors=sectors,
+                           lower_tail=lower_tail)
     diag = fit["diagnostics"]
     if diag["n_pairs_all_months"] != row["record"]["valid_hours"]:
         raise CaseSpecError(f"{row_id}: {diag['n_pairs_all_months']} pairs in the series, "
