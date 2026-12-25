@@ -35,6 +35,9 @@ Hand checks (closed form, no solver):
 - ``assembly_lumped_hydrodynamics``: fully submerged added mass, Cd x drag
   area and slam area sums over the lumped parts of such an assembly, spar
   parts excluded.
+- ``assembly_drag_force_n``: 0.5 rho |v| (Cd A tensor) v for such an
+  assembly, the lumped-buoy drag of the OrcaFlex theory page summed in the
+  parent axes.
 
 ``expand_cases`` turns rows x sea states x lowering depths into
 solver-neutral case specs. Nothing is run in a licensed solver.
@@ -368,24 +371,40 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str) -> d
     The parts are the parent buoy and its lumped child buoys (one level, as
     in :func:`assembly_totals`). Spar children are excluded and named in
     ``excluded_spar_parts``: the added-mass reference volume of a spar-buoy
-    cylinder is not held in the repository. Every lumped part must have
-    attitude (0, 0, 0), so its local axes are the parent axes; a turned part
-    raises ``ValueError``.
+    cylinder is not held in the repository.
 
-    On each parent axis, fully submerged (proportion wet 1):
+    Fully submerged (proportion wet 1):
 
-    - ``added_mass_kg``: sum of Ca x hydrodynamic mass, the hydrodynamic mass
-      ``~`` meaning volume x water density and a value in te otherwise
+    - ``added_mass_tensor_kg`` (3 x 3, parent axes): each part's diagonal
+      values Ca x hydrodynamic mass are given along its own buoy axes
       (``docs/domains/orcaflex/reference/6d-buoys-lumped-properties.md``,
-      "Fluid inertia properties"); diagonal values method only;
-    - ``drag_cd_area_m2``: sum of Cd x drag area, so 0.5 rho (Cd A) v|v| is
-      the drag of the parts for one uniform relative velocity along the axis,
-      without shielding or interaction between parts.
+      "Fluid inertia specified by diagonal values"), the hydrodynamic mass
+      ``~`` meaning volume x water density and a value in te otherwise. A
+      part turned by its ``InitialAttitude`` adds R A R^T, with R from
+      :func:`_axis_rotation`; diagonal values method only. ``added_mass_kg``
+      is the diagonal of that tensor; for parts at attitude (0, 0, 0) it is
+      the plain axis-wise sum;
+    - ``drag_cd_area_tensor_m2`` (3 x 3, parent axes): each part's
+      diag(Cd x drag area) along its own buoy axes, turned as R D R^T. The
+      lumped-buoy drag on each local axis is ``1/2 p rho Cd_i A_i v_i |v|``
+      with ``|v|`` the magnitude of the whole relative velocity (Orcina,
+      "6D buoy theory: Lumped buoy added mass, damping and drag", section
+      "Drag", https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Lumpedbuoyaddedmass,dampinganddrag.htm,
+      retrieved 25 Dec 2026). ``|v|`` does not change with the axes, so the
+      drag of a turned part is that tensor times ``1/2 rho |v| v``; see
+      :func:`assembly_drag_force_n`. No shielding or interaction between
+      parts;
+    - ``drag_cd_area_m2``: the diagonal of that tensor, so 0.5 rho (Cd A) v^2
+      is the drag of the parts for one uniform relative velocity v along a
+      parent axis.
 
     ``slam_area_m2`` is the sum of the constant-coefficient slam areas, and
     ``slam_entry_cs_area_m2`` and ``slam_exit_cs_area_m2`` the sums of
     coefficient x area. They are totals over all parts, not a peak slam
-    force: the parts reach the surface at different heights.
+    force: the parts reach the surface at different heights. The slam
+    direction of a turned part is not held, so a turned part with a non-zero
+    slam area leaves the three slam sums ``None``. ``turned_lumped_parts``
+    names the lumped parts with a non-zero attitude.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
@@ -401,28 +420,44 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str) -> d
         raise ValueError("nested child buoys are not read")
     parts = [_named(buoys, parent_name), *children]
     rho = float(env["Density"]) * 1000.0
-    added = [0.0, 0.0, 0.0]
-    cd_area = [0.0, 0.0, 0.0]
+    added = [[0.0] * 3 for _ in range(3)]
+    cd_area = [[0.0] * 3 for _ in range(3)]
     slam_area = slam_entry = slam_exit = 0.0
-    lumped, spars = 0, []
+    lumped, spars, turned, turned_slam = 0, [], [], []
     for b in parts:
         if b["BuoyType"] == "Spar buoy":
             spars.append(b["Name"])
             continue
         if b["BuoyType"] != "Lumped buoy":
             raise ValueError(f"buoy type {b['BuoyType']!r} is not supported")
-        if any(float(a) != 0.0 for a in b["InitialAttitude"]):
-            raise ValueError(f"lumped part {b['Name']!r} has a non-zero attitude: "
-                             "its axes are not the parent axes")
         if b.get("LumpedBuoyAddedMassMethod", "Diagonal values") != "Diagonal values":
             raise ValueError(f"lumped part {b['Name']!r}: only the diagonal values method is read")
+        attitude = _floats(b.get("InitialAttitude", [0.0, 0.0, 0.0]))
+        is_turned = any(a != 0.0 for a in attitude)
         displaced = float(b["Volume"]) * rho
+        local = [[0.0] * 3 for _ in range(3)]
+        local_drag = [[0.0] * 3 for _ in range(3)]
         for axis in range(3):
             reference = b["HydrodynamicMass"][axis]
             mass = displaced if reference is None else float(reference) * 1000.0
-            added[axis] += float(b["AddedMassCoefficient"][axis]) * mass
-            cd_area[axis] += float(b["DragForceCoefficient"][axis]) * float(b["DragArea"][axis])
+            local[axis][axis] = float(b["AddedMassCoefficient"][axis]) * mass
+            local_drag[axis][axis] = (float(b["DragForceCoefficient"][axis])
+                                      * float(b["DragArea"][axis]))
+        if is_turned:
+            rotation = _axis_rotation(attitude)
+            part_added = _turned_tensor(rotation, local)
+            part_drag = _turned_tensor(rotation, local_drag)
+        else:
+            part_added, part_drag = local, local_drag
+        for i in range(3):
+            for j in range(3):
+                added[i][j] += part_added[i][j]
+                cd_area[i][j] += part_drag[i][j]
         area = float(b["LumpedBuoySlamArea"])
+        if is_turned:
+            turned.append(b["Name"])
+            if area != 0.0:
+                turned_slam.append(b["Name"])
         entry, exit_ = b["LumpedBuoySlamForceDataEntry"], b["LumpedBuoySlamForceDataExit"]
         if not all(isinstance(v, (int, float)) for v in (entry, exit_)):
             raise ValueError(f"lumped part {b['Name']!r}: variable slam data are not read")
@@ -438,18 +473,50 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str) -> d
         not_established.insert(0, "added mass and drag of the spar parts "
                                   f"({', '.join(spars)}): spar-buoy added-mass reference "
                                   "volume not held")
+    if turned_slam:
+        not_established.append(f"slam of the turned lumped parts ({', '.join(turned_slam)}): "
+                               "slam direction of a turned lumped buoy not held")
+    no_slam = bool(turned_slam)
     return {
         "parent": parent_name,
         "lumped_part_count": lumped,
         "excluded_spar_parts": spars,
+        "turned_lumped_parts": turned,
         "water_density_kg_m3": rho,
-        "added_mass_kg": added,
-        "drag_cd_area_m2": cd_area,
-        "slam_area_m2": slam_area,
-        "slam_entry_cs_area_m2": slam_entry,
-        "slam_exit_cs_area_m2": slam_exit,
+        "added_mass_tensor_kg": added,
+        "added_mass_kg": [added[axis][axis] for axis in range(3)],
+        "drag_cd_area_tensor_m2": cd_area,
+        "drag_cd_area_m2": [cd_area[axis][axis] for axis in range(3)],
+        "slam_area_m2": None if no_slam else slam_area,
+        "slam_entry_cs_area_m2": None if no_slam else slam_entry,
+        "slam_exit_cs_area_m2": None if no_slam else slam_exit,
         "not_established": not_established,
     }
+
+
+def assembly_drag_force_n(hydro: dict[str, Any], velocity_m_s: Iterable[float]) -> list[float]:
+    """Drag of an assembly's lumped parts for one uniform relative velocity, N (#7305).
+
+    ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
+    ``velocity_m_s`` the fluid velocity relative to the structure in the
+    parent axes, m/s; the force is along the flow, fully submerged:
+
+        F = 1/2 rho |v| T v
+
+    with ``T`` its ``drag_cd_area_tensor_m2``. On each local buoy axis this is
+    the theory-page drag ``1/2 rho Cd_i A_i v_i |v|`` (whole speed, not the
+    component), so for oblique flow it is not ``1/2 rho Cd A v_i |v_i|``.
+    """
+    velocity = list(velocity_m_s)
+    if len(velocity) != 3 or not all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+            for v in velocity):
+        raise ValueError("velocity_m_s must be three finite values")
+    speed = math.sqrt(sum(v * v for v in velocity))
+    tensor = hydro["drag_cd_area_tensor_m2"]
+    rho = float(hydro["water_density_kg_m3"])
+    return [0.5 * rho * speed * sum(tensor[i][k] * velocity[k] for k in range(3))
+            for i in range(3)]
 
 
 _IDENTITY = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]

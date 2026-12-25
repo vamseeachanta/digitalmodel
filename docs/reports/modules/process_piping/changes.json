@@ -33,5 +33,10 @@
     "change": "Adds the Hardy Cross network solver solve_network on the published EPANET Example Network 1 pipe loops (eleven Hazen-Williams pipes, three loops), with the pump, tank and tank pipe replaced by a fixed-head node; flows and heads are compared with an EPANET 2.2 solution of the same network (H17). The review found no defect in solve_network.",
     "date": "2026-12-25",
     "revision": "G"
+  },
+  {
+    "change": "F1 completed after the second reading: the guard on the Hazen-Williams equivalent Darcy factor now tests the divisor (L/D) x V^2/(2g) as well as the velocity head, and needs it finite. A pipe shorter than its diameter no longer raises ZeroDivisionError, a subnormal divisor gives NaN instead of a wrong factor, and an overflowing divisor gives NaN instead of 0.0. Flows of NumPy timedelta64 or NaT, and integers too large for a float, now raise ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "H"
   }
 ]
