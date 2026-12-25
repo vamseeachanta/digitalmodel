@@ -41,6 +41,73 @@ def composite_hand(pwf, pr=3000.0, pb=2000.0, pi=1.0):
     return q_b + pi * pb / 1.8 * (1.0 - 0.2 * s - 0.8 * s * s)
 
 
+def traverse_hand(q, watercut, gor, depth=5000.0, d_in=2.441, eps_in=0.0006,
+                  api=35.0, gg=0.65, t_f=150.0, whp=200.0):
+    """Revision C: the documented single-pass traverse, written out independently."""
+    rho_l = 141.5 / (131.5 + api) * 62.4 * (1 - watercut) + 62.4 * watercut
+    p_avg = whp + rho_l * depth / 144.0 / 2.0
+    t_r = t_f + 459.67
+    q_l = q * 5.615 / 86400.0  # ft3/s
+    q_g = q * (1 - watercut) * gor * (14.7 / p_avg) * (t_r / 519.67) * 0.85 / 86400.0
+    lam = q_l / (q_l + q_g) if q_l + q_g > 0 else 1.0
+    h_l = lam ** 0.85 if lam > 0 else 1.0
+    rho_g = p_avg * gg * 28.97 / (0.85 * 10.73 * t_r)
+    rho_m = rho_l * h_l + rho_g * (1 - h_l)
+    d = d_in / 12.0
+    v = (q_l + q_g) / (math.pi * d * d / 4.0)
+    friction = 0.0
+    if v > 0:
+        re = rho_m * v * d / (2.0 * 6.72e-4)
+        if re < 2100:
+            f = 64.0 / re
+        else:
+            a = (-2.457 * math.log((7.0 / re) ** 0.9 + 0.27 * eps_in / d_in)) ** 16
+            b = (37530.0 / re) ** 16
+            f = 8.0 * ((8.0 / re) ** 12 + (a + b) ** -1.5) ** (1.0 / 12.0)
+        friction = f * rho_m * v * v * depth / (2.0 * 32.174 * d * 144.0)
+    return whp + rho_m * depth / 144.0 + friction
+
+
+def vogel_pwf_hand(q, pr=3000.0, qmax=2000.0):
+    x = max(0.0, 1.0 - q / qmax)
+    return pr * (-0.2 + math.sqrt(0.04 + 3.2 * x)) / 1.6
+
+
+def test_vlp_and_nodal_match_hand_traverse(results):
+    """Revision C: vlp_correlations and nodal_solver worked by hand (#7109)."""
+    v = results["vlp"]
+    # Water column only: 200 + 62.4 x 5000 / 144 = 2366.667 psia plus friction.
+    close(v["water_static_psi"], 200.0 + 62.4 * 5000.0 / 144.0)
+    close(v["water_pwf_psi"], traverse_hand(1000.0, 1.0, 0.0))
+    assert 2366.667 < v["water_pwf_psi"] < 2400.0
+    close(v["gas_pwf_psi"], traverse_hand(1000.0, 0.0, 500.0))
+    assert v["gas_pwf_psi"] < traverse_hand(1000.0, 0.0, 0.0)  # gas lightens the column
+    assert v["aliases_equal"] is True
+    for row in v["curve"]:
+        close(row["pwf_psi"], traverse_hand(max(1.0, row["q_bopd"]), 1.0, 0.0))
+    # Nodal point: Vogel Pr = Pb = 3000 psi, qmax 2000 bopd, water traverse.
+    lo, hi = 0.1, 2000.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if vogel_pwf_hand(mid) > traverse_hand(mid, 1.0, 0.0):
+            lo = mid
+        else:
+            hi = mid
+    n = v["nodal"]
+    assert n["q_bopd"] == pytest.approx(lo, abs=0.1)
+    close(n["pwf_psi"], traverse_hand(n["q_bopd"], 1.0, 0.0))
+    assert (n["confidence"], n["q_uncertainty_fraction"]) == ("Amber", 0.15)
+    close(n["q_low_bopd"], n["q_bopd"] * 0.85)
+    assert v["nodal_green"]["confidence"] == "Green"
+
+
+def test_wrong_vlp_value_fails_oracle(results):
+    bad = json.loads(json.dumps(results))
+    bad["vlp"]["water_pwf_psi"] *= 1.0001
+    with pytest.raises(AssertionError):
+        test_vlp_and_nodal_match_hand_traverse(bad)
+
+
 def test_worked_example_matches_hand_arithmetic(results):
     w = results["worked"]
     assert w["linear_q_bopd"] == 2000.0
