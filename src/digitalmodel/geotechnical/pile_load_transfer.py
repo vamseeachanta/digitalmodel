@@ -21,8 +21,8 @@ tmax is the unit shaft friction and Qp the end bearing of the static capacity
 
 Not covered here (see #7316): curves from CPT-based methods, cyclic
 degradation, tension (the standard's t-z applies to tension and compression;
-tension capacity itself is not computed by this package yet) and a pile
-settlement solver that integrates the springs along the pile.
+tension capacity itself is not computed by this package yet). The springs are
+integrated along the pile by :mod:`digitalmodel.geotechnical.pile_load_displacement`.
 """
 
 from __future__ import annotations

@@ -13,6 +13,7 @@ from digitalmodel.seismic.elastic_layer import elastic_layer_amplification
 from digitalmodel.seismic.site_response import (
     layer_on_rock_transfer,
     layered_column_transfer,
+    layer_strain_stress,
     propagate_outcrop_record,
 )
 
@@ -318,3 +319,85 @@ def test_record_padding_on_the_limit_is_accepted_and_one_step_over_refused(monke
     assert on.shape == (2,)
     with pytest.raises(ValueError, match="padding"):
         propagate_outcrop_record([1.0, 0.0], step, **{**UNIFORM, "thickness_m": [44 * step * 250 / 20]})
+
+
+# Mid-depth strain and stress. Uniform rock (vs = c = 250 m/s, no damping):
+# u(z, t) = [u_o(t - (h - z)/c) + u_o(t - (h + z)/c)] / 2, so the shear strain
+# is gamma = [v_o(t - (h - z)/c) - v_o(t - (h + z)/c)] / (2c), v_o the outcrop
+# velocity, and the stress is rho*c**2*gamma.
+SIGMA = 0.05
+
+
+def gaussian_velocity(t):
+    return np.exp(-(((t - 1.0) / SIGMA) ** 2))
+
+
+def gaussian_acceleration(t):
+    return -2.0 * (t - 1.0) / SIGMA**2 * gaussian_velocity(t)
+
+
+def uniform_strain(t, z, h=25.0, c=250.0):
+    return (gaussian_velocity(t - (h - z) / c) - gaussian_velocity(t - (h + z) / c)) / (2 * c)
+
+
+def test_strain_uniform_half_space_matches_the_travelling_wave():
+    """Mid-depth z = 12.5 m: velocity shifted by 0.05 s and 0.15 s."""
+    t = np.arange(300) * 0.01
+    strain, stress = layer_strain_stress(gaussian_acceleration(t), 0.01, **UNIFORM)
+    assert strain.shape == stress.shape == (1, 300)
+    expected = uniform_strain(t, 12.5)
+    np.testing.assert_allclose(strain[0], expected, atol=1e-9)  # first to last sample
+    # t = 1.05 s: v_o(1.00) = 1 and v_o(0.90) = exp(-4), so (1 - exp(-4))/500.
+    assert strain[0, 105] == pytest.approx((1 - math.exp(-4)) / 500, rel=1e-9)
+    np.testing.assert_allclose(stress[0], 2000.0 * 250.0**2 * expected, atol=1e-9 * 1.25e8)
+
+
+def test_strain_uniform_column_split_into_two_layers_gives_each_mid_depth():
+    """Layers of 10 and 15 m: mid-depths 5 m and 17.5 m of the same 25 m column."""
+    t = np.arange(300) * 0.01
+    split = dict(thickness_m=[10.0, 15.0], shear_wave_speed_m_s=[250.0] * 3,
+                 damping_ratio=[0.0] * 3, density_kg_m3=[2000.0] * 3)
+    strain, _ = layer_strain_stress(gaussian_acceleration(t), 0.01, **split)
+    np.testing.assert_allclose(strain[0], uniform_strain(t, 5.0), atol=1e-9)
+    np.testing.assert_allclose(strain[1], uniform_strain(t, 17.5), atol=1e-9)
+
+
+def test_strain_damped_layer_steady_harmonic_matches_the_closed_form():
+    """One layer: u(z)/u_o = cos(k*z)*F, so |gamma(h/2)| = |k*sin(k*h/2)*F|*a/w**2."""
+    f, a = 2.0, 1.0
+    t = np.arange(4000) * 0.005
+    strain, stress = layer_strain_stress(a * np.sin(2 * np.pi * f * t), 0.005, **COLUMN)
+    w = 2 * np.pi * f
+    v_star = 200.0 * np.sqrt(1 + 2j * 0.05)
+    k = w / v_star
+    gain = abs(k * np.sin(k * 12.5) * layered_column_transfer([f], **COLUMN)[0]) * a / w**2
+    assert np.max(np.abs(strain[0, 1500:2500])) == pytest.approx(gain, rel=2e-3)
+    g_star = abs(2000.0 * v_star**2)
+    assert np.max(np.abs(stress[0, 1500:2500])) == pytest.approx(g_star * gain, rel=2e-3)
+
+
+def test_strain_numpy_integer_record_and_step_are_accepted():
+    record = np.zeros(64, dtype=np.int32)
+    record[10], record[11] = 1, -1
+    strain, _ = layer_strain_stress(record, np.int64(1), **{**UNIFORM, "thickness_m": [np.int32(500)]})
+    assert strain.shape == (1, 64) and np.isfinite(strain).all()
+
+
+@pytest.mark.parametrize("record", BAD_RECORDS)
+def test_strain_bad_records_are_refused(record):
+    with pytest.raises((ValueError, TypeError)):
+        layer_strain_stress(record, 0.01, **UNIFORM)
+
+
+@pytest.mark.parametrize("step", [0.0, -0.01, float("nan"), None, True, "0.01", 1j])
+def test_strain_bad_time_steps_are_refused(step):
+    with pytest.raises((ValueError, TypeError)):
+        layer_strain_stress(pulse(), step, **UNIFORM)
+
+
+@pytest.mark.parametrize("override", [{"damping_ratio": [1.0, 0.0]}, {"thickness_m": [float("nan")]},
+                                      {"density_kg_m3": [2000.0]}, {"thickness_m": [2.5e8]}])
+def test_strain_bad_column_is_refused(override):
+    with pytest.raises((ValueError, TypeError)):
+        layer_strain_stress(pulse(), 0.01, **{**UNIFORM, **override})
+
