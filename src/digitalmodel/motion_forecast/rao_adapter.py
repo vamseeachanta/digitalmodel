@@ -30,7 +30,8 @@ def _interp_complex(
 ) -> complex:
     """Bilinear interpolation of a complex (n_freq, n_head) grid.
 
-    Flat extrapolation outside range (np.interp semantics). Single-heading grids
+    Flat extrapolation outside range (np.interp semantics); ``GridRAO.H``
+    refuses such queries before calling this (#7107). Single-heading grids
     interpolate over frequency only.
     """
     def _interp_freq(col: np.ndarray) -> complex:
@@ -97,7 +98,38 @@ class GridRAO:
         return cls.from_unified(unified, source)
 
     def H(self, dof: str, omega: float, heading: float = 0.0) -> complex:
-        return _interp_complex(self.freqs, self.headings, self._H[dof], omega, heading)
+        """Complex transfer at ``omega`` (rad/s) and ``heading`` (deg, going-to).
+
+        Fail-closed (#7107): a frequency outside the grid's frequency range, or a
+        heading outside its heading range after a shift of one turn (+/-360 deg),
+        raises ``ValueError``. The edge value is not held: a 180 deg component on
+        a 0-90 deg grid would otherwise take the 90 deg transfer. Equality with an
+        end node is judged to 1e-9 relative to the node value.
+        """
+        w = float(omega)
+        if not _on_axis(w, self.freqs):
+            raise ValueError(
+                f"wave frequency {omega!r} rad/s is outside the RAO grid "
+                f"[{self.freqs[0]:.6g}, {self.freqs[-1]:.6g}] rad/s (no extrapolation)")
+        h = float(heading)
+        for cand in (h, h - 360.0, h + 360.0):
+            if _on_axis(cand, self.headings):
+                break
+        else:
+            raise ValueError(
+                f"wave heading {heading!r} deg is outside the RAO grid "
+                f"[{self.headings[0]:.6g}, {self.headings[-1]:.6g}] deg, also after a "
+                f"shift of 360 deg (no extrapolation)")
+        return _interp_complex(self.freqs, self.headings, self._H[dof], w, cand)
+
+
+def _on_axis(value: float, axis: np.ndarray) -> bool:
+    """True when ``value`` lies within the ascending ``axis``, ends included."""
+    if not np.isfinite(value):
+        return False
+    lo, hi = float(axis[0]), float(axis[-1])
+    tol = 1e-9 * max(abs(lo), abs(hi), 1.0)
+    return lo - tol <= value <= hi + tol
 
 
 class AnalyticRAO:

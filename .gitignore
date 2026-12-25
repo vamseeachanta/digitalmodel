@@ -538,6 +538,14 @@ docs/reports/*
 !/docs/reports/modules/thermal/changes.json
 !/docs/reports/modules/thermal/results.json
 !/docs/reports/modules/thermal/manifest.json
+# motion_forecast module report (#7107)
+!/docs/reports/modules/motion_forecast/
+/docs/reports/modules/motion_forecast/*
+!/docs/reports/modules/motion_forecast/README.md
+!/docs/reports/modules/motion_forecast/index.html
+!/docs/reports/modules/motion_forecast/changes.json
+!/docs/reports/modules/motion_forecast/results.json
+!/docs/reports/modules/motion_forecast/manifest.json
 # weather_window module report (#7123)
 !/docs/reports/modules/weather_window/
 /docs/reports/modules/weather_window/*
@@ -974,6 +982,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
+!/scripts/reports/build_motion_forecast_module_report.py
 !/scripts/reports/build_process_piping_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py

@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the core of motion_forecast: code review, hand-calculated worked example (one wave component through a two-period, two-heading RAO file to the crane-tip vertical velocity and the rolling go/no-go) and a wave-amplitude sweep. GridRAO.H held the edge value outside the RAO grid, so a 180 deg component on a 0-90 deg grid took the 90 deg transfer and a 20 s component took the 10 s one; it now raises ValueError, and a heading one turn away (360 deg) wraps onto the grid.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

@@ -1,0 +1,115 @@
+{
+  "amplitude_sweep": [
+    {
+      "amplitude_m": 0.25,
+      "lead_time_to_caution_s": null,
+      "lead_time_to_no_go_s": null,
+      "peak_velocity_ms": 0.1955837523109274,
+      "state_now": "GO"
+    },
+    {
+      "amplitude_m": 0.4,
+      "lead_time_to_caution_s": null,
+      "lead_time_to_no_go_s": null,
+      "peak_velocity_ms": 0.31293400369748386,
+      "state_now": "GO"
+    },
+    {
+      "amplitude_m": 0.5,
+      "lead_time_to_caution_s": 1.6,
+      "lead_time_to_no_go_s": null,
+      "peak_velocity_ms": 0.3911675046218548,
+      "state_now": "GO"
+    },
+    {
+      "amplitude_m": 0.6,
+      "lead_time_to_caution_s": 1.2000000000000002,
+      "lead_time_to_no_go_s": null,
+      "peak_velocity_ms": 0.4694010055462258,
+      "state_now": "GO"
+    },
+    {
+      "amplitude_m": 0.65,
+      "lead_time_to_caution_s": 1.0,
+      "lead_time_to_no_go_s": 2.0,
+      "peak_velocity_ms": 0.5085177560084111,
+      "state_now": "GO"
+    },
+    {
+      "amplitude_m": 0.8,
+      "lead_time_to_caution_s": 0.8,
+      "lead_time_to_no_go_s": 1.4000000000000001,
+      "peak_velocity_ms": 0.6258680073949677,
+      "state_now": "GO"
+    }
+  ],
+  "crane_tip_velocity_at_t0_ms": 0.08120179248742088,
+  "crane_tip_velocity_peak_ms": 0.3911675046218548,
+  "criterion": {
+    "alpha": 0.85,
+    "basis": "DNV-ST-N001 / DNV-RP-N103 - snatch / slack-sling avoidance at the crane tip",
+    "caution": 0.35,
+    "governing": "crane_tip_vertical_velocity",
+    "key": "crane_lift",
+    "limit": 0.5,
+    "poi_offset_m": [
+      55.0,
+      0.0,
+      0.0
+    ],
+    "unit": "m/s"
+  },
+  "decision": {
+    "current_value_ms": 0.08120179248742088,
+    "lead_time_to_caution_s": 1.6,
+    "lead_time_to_no_go_s": null,
+    "n_samples": 301,
+    "state_now": "GO"
+  },
+  "heave_at_t0_m": 0.03258623913185885,
+  "heave_significant_m": 0.5647574181288091,
+  "inputs": {
+    "amplitude_m": 0.5,
+    "asset_location_m": [
+      50.0,
+      0.0
+    ],
+    "criterion": "crane_lift",
+    "dt_s": 0.2,
+    "finite_depth_m": 20.0,
+    "heading_deg": 0.0,
+    "horizon_s": 60.0,
+    "period_s": 10.0,
+    "phase_rad": 0.0,
+    "phase_reference_m": [
+      0.0,
+      0.0
+    ],
+    "refused_heading_deg": 180.0,
+    "refused_period_s": 20.0,
+    "sweep_amplitude_m": [
+      0.25,
+      0.4,
+      0.5,
+      0.6,
+      0.65,
+      0.8
+    ]
+  },
+  "omega_rad_s": 0.6283185307179586,
+  "pitch_at_t0_deg": 0.6779097508549571,
+  "rao_heave": {
+    "amplitude": 0.8,
+    "phase_deg": 29.999999999999996
+  },
+  "rao_pitch": {
+    "amplitude_deg_per_m": 1.5,
+    "phase_deg": 90.0
+  },
+  "rao_refusals": {
+    "heading": "wave heading 180.0 deg is outside the RAO grid [0, 90] deg, also after a shift of 360 deg (no extrapolation)",
+    "period": "wave frequency 0.3141592653589793 rad/s is outside the RAO grid [0.628319, 1.25664] rad/s (no extrapolation)"
+  },
+  "wavenumber_deep_per_m": 0.040256782493876535,
+  "wavenumber_finite_depth_per_m": 0.0518372526334133
+}
