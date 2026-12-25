@@ -319,6 +319,7 @@ def test_wrong_drift_value_fails_oracle():
 
 def test_report_records_revision_g_and_f15_f16():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
-    for marker in ("<b>F15, fixed (revision G).</b>", "<b>F16, open (revision G).</b>",
-                   "Table 8.", "Revision G: drift-off"):
+    for marker in ("<b>F15, fixed (revision G).</b>", "<b>F16, fixed (revision H).</b>",
+                   "Table 8.", "Revision G: drift-off", "<td>H</td>"):
         assert marker in text
+    assert "<b>F16, open" not in text
