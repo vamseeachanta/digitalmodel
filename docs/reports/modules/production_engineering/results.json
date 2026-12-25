@@ -255,6 +255,74 @@
       }
     ]
   },
+  "quality": {
+    "base": {
+      "gas_rate_mscfd": 500.0,
+      "oil_rate_bopd": 1000.0,
+      "test_date": "2026-12-25",
+      "water_rate_bwpd": 100.0,
+      "well_id": "SYNTHETIC-1"
+    },
+    "cases": [
+      {
+        "case": "gas lift, every criterion met",
+        "confidence": "Green",
+        "fields": {
+          "duration_hours": 10.0,
+          "flowing_wellhead_pressure_psi": 800.0,
+          "gas_lift_rate_end_mscfd": 1050.0,
+          "gas_lift_rate_start_mscfd": 1000.0,
+          "rate_end_bopd": 1040.0,
+          "rate_start_bopd": 1000.0,
+          "separator_pressure_psi": 500.0,
+          "static_wellhead_pressure_psi": 1000.0,
+          "well_type": "gas_lift"
+        },
+        "flags": [],
+        "score": 100.0
+      },
+      {
+        "case": "flowing, low drawdown, no rate endpoints",
+        "confidence": "Amber",
+        "fields": {
+          "duration_hours": 4.0,
+          "flowing_wellhead_pressure_psi": 980.0,
+          "separator_pressure_psi": 500.0,
+          "static_wellhead_pressure_psi": 1000.0,
+          "well_type": "flowing"
+        },
+        "flags": [
+          "pressure_drawdown_low"
+        ],
+        "score": 65.0
+      },
+      {
+        "case": "ESP, short and unstable, no static pressure",
+        "confidence": "Red",
+        "fields": {
+          "duration_hours": 5.0,
+          "flowing_wellhead_pressure_psi": 800.0,
+          "rate_end_bopd": 1080.0,
+          "rate_start_bopd": 1000.0,
+          "separator_pressure_psi": 700.0,
+          "well_type": "esp"
+        },
+        "flags": [
+          "test_duration_short",
+          "rate_unstable",
+          "no_static_pressure",
+          "separator_back_pressure_high"
+        ],
+        "score": 25.0
+      }
+    ],
+    "refusals": {
+      "duration given as True (F17)": "duration_hours must be a number, got True",
+      "duration infinite (F17)": "duration_hours must be finite, got inf",
+      "static WHP -100 psi, FWHP 50 psi (F17)": "static_wellhead_pressure_psi must be positive, got -100.0",
+      "static WHP 0 psi (F16)": "static_wellhead_pressure_psi must be positive, got 0.0"
+    }
+  },
   "selector": {
     "ipr": [
       {
