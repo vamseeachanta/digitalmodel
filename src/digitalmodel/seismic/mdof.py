@@ -57,6 +57,9 @@ def integrate_mdof(
     semi-definite n x n matrices; ``influence`` (default ones) is a finite
     length-n vector. Booleans, NaN, inf, None, complex, masked, time and
     text values are refused through ``digitalmodel.common.validate``.
+    Inputs whose arithmetic overflows the float64 range are refused with
+    ValueError, also under ``-W error``. The returned ``time_s`` is a copy,
+    not shared with the caller's array.
 
     Raises:
         ValueError: any input outside that domain, or an unsupported method.
@@ -69,7 +72,8 @@ def integrate_mdof(
         raise ValueError("time_s and ground_acceleration_m_s2 must be 1-D, same length")
     if time.size < 2:
         raise ValueError("time_s must contain at least two samples")
-    steps = np.diff(time)
+    with np.errstate(over="ignore"):
+        steps = np.diff(time)  # An overflow to inf is refused just below.
     if not np.all(np.isfinite(steps)) or np.any(steps <= 0.0):
         raise ValueError("time_s must be strictly increasing with finite steps")
     if not np.allclose(steps, steps[0], rtol=1e-8, atol=0.0):
@@ -95,9 +99,9 @@ def integrate_mdof(
     u = np.zeros((time.size, n))
     v = np.zeros((time.size, n))
     a = np.zeros((time.size, n))
-    load = mass @ r
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
+            load = mass @ r
             a[0] = -r * ground[0]
             effective = mass + gamma * h * damping + beta * h * h * stiffness
             for i in range(1, time.size):
@@ -110,7 +114,7 @@ def integrate_mdof(
             absolute = a + np.outer(ground, r)
     except (FloatingPointError, OverflowError) as exc:
         raise ValueError("inputs exceed the floating-point range") from exc
-    return MDOFResult(time, u, v, a, absolute)
+    return MDOFResult(time.copy(), u, v, a, absolute)
 
 
 def _symmetric(name: str, value, n: int | None) -> np.ndarray:
@@ -121,7 +125,9 @@ def _symmetric(name: str, value, n: int | None) -> np.ndarray:
     if n is not None and matrix.shape != (n, n):
         raise ValueError(f"{name} must be {n} x {n} like mass_kg")
     scale = np.max(np.abs(matrix))
-    if not np.allclose(matrix, matrix.T, rtol=0.0, atol=1e-12 * scale):
+    with np.errstate(over="ignore"):  # An inf difference fails the test.
+        symmetric = np.allclose(matrix, matrix.T, rtol=0.0, atol=1e-12 * scale)
+    if not symmetric:
         raise ValueError(f"{name} must be symmetric")
     if np.min(np.linalg.eigvalsh(matrix)) < -1e-12 * scale:
         raise ValueError(f"{name} must be positive semi-definite")
