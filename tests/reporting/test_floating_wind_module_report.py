@@ -792,3 +792,35 @@ def test_report_records_revision_s():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F38, fixed (revision S).</b>", "[H26]", "<td>S</td>"):
         assert marker in text
+
+
+def assert_revision_t(data):
+    """H27: surge, heave and pitch of the spread under 200 kN, from the hand Newton solve."""
+    ft = data["free_thrust"]
+    assert ft["surge_m"] == pytest.approx(1.739772, abs=1e-6)
+    assert ft["heave_m"] == pytest.approx(-0.006778, abs=1e-6)
+    assert ft["pitch_rad"] == pytest.approx(0.021725, abs=1e-6)
+    assert ft["mooring_fx_n"] == pytest.approx(-2.0e5 * math.cos(ft["pitch_rad"]), rel=1e-6)
+    # Freeing heave and pitch moves the hull further than the H26 held case.
+    assert ft["surge_m"] > data["thrust"]["surge_m"]
+
+
+def test_committed_revision_t_matches_hand_values():
+    assert_revision_t(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_t():
+    assert_revision_t(builder().calculate())
+
+
+def test_wrong_revision_t_value_fails_oracle():
+    data = builder().calculate()
+    data["free_thrust"]["surge_m"] = data["thrust"]["surge_m"]  # the held-pitch offset
+    with pytest.raises(AssertionError):
+        assert_revision_t(data)
+
+
+def test_report_records_revision_t():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("[H27]", "<td>T</td>", "Revision T adds"):
+        assert marker in text
