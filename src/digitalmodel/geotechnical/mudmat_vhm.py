@@ -20,9 +20,19 @@ embedment, soil profile and load case with the unfactored bearing and sliding
 utilisations and e/B. No load or material factor is applied: the utilisations
 are against ultimate capacity, not a design check to any code.
 
+Two-way eccentricity: ``moment_other_axis_knm`` (in ``vh_envelope`` and as
+an optional load-case key) is the moment about the other axis. It reduces L
+to L - 2 e_L while ``moment_knm`` reduces B to B - 2 e_B (Meyerhof effective
+area, as in ``mudmat_bearing_capacity``). A load case without the key has
+no moment about the other axis.
+
+Soil from the geotechnical database: :func:`digitalmodel.geotechnical.
+mudmat_soil.mudmat_soil` gives a soil dict for these functions with the
+provenance of each value.
+
 Not covered here (see #7319): published closed-form V-H-M envelopes (for
-example the ISO 19901-4 / DNV-RP-C212 forms), two-way eccentricity, torsion,
-soil strength from the geotechnical database, and benchmark comparisons.
+example the ISO 19901-4 / DNV-RP-C212 forms), torsion, su increasing with
+depth, and benchmark comparisons.
 """
 
 from __future__ import annotations
@@ -38,12 +48,13 @@ METHOD = "DNV-RP-C212 / Brinch Hansen (1970), via mudmat_bearing_capacity"
 
 
 def _capacity(base: dict[str, Any], soil: dict[str, Any], vertical: float, horizontal: float,
-              moment: float):
+              moment: float, moment_other: float = 0.0):
     return mudmat_bearing_capacity(
         width_b_m=base["width_b_m"], length_l_m=base["length_l_m"],
         embedment_depth_m=base["embedment_depth_m"], condition=soil["condition"],
         submerged_unit_weight_kn_m3=soil["submerged_unit_weight_kn_m3"],
         vertical_load_kn=vertical, moment_knm=moment, horizontal_load_kn=horizontal,
+        moment_other_axis_knm=moment_other,
         undrained_shear_strength_kpa=soil.get("undrained_shear_strength_kpa"),
         friction_angle_deg=soil.get("friction_angle_deg"),
         effective_cohesion_kpa=soil.get("effective_cohesion_kpa", 0.0),
@@ -51,9 +62,10 @@ def _capacity(base: dict[str, Any], soil: dict[str, Any], vertical: float, horiz
     )
 
 
-def _feasible(base, soil, vertical: float, horizontal: float, moment: float) -> bool:
+def _feasible(base, soil, vertical: float, horizontal: float, moment: float,
+              moment_other: float = 0.0) -> bool:
     try:
-        result = _capacity(base, soil, vertical, horizontal, moment)
+        result = _capacity(base, soil, vertical, horizontal, moment, moment_other)
     except ValueError:
         return False  # eccentricity outside the base: overturning
     return horizontal <= result.sliding_capacity_kn and vertical <= result.vertical_capacity_kn
@@ -75,23 +87,24 @@ def _vertical_upper_bound(base, soil) -> float:
     return 1.5 * _capacity(base, soil, 1.0, 0.0, 0.0).vertical_capacity_kn
 
 
-def _v_max(base, soil, horizontal: float, moment: float, v_upper: float, grid: int) -> float | None:
+def _v_max(base, soil, horizontal: float, moment: float, v_upper: float, grid: int,
+           moment_other: float = 0.0) -> float | None:
     step = v_upper / grid
     last = None
     for index in range(1, grid + 1):
-        if _feasible(base, soil, index * step, horizontal, moment):
+        if _feasible(base, soil, index * step, horizontal, moment, moment_other):
             last = index
     if last is None:
         return None
     if last == grid:
         raise ValueError("envelope exceeds the vertical upper bound; widen it")
-    return _bisect(lambda v: _feasible(base, soil, v, horizontal, moment),
+    return _bisect(lambda v: _feasible(base, soil, v, horizontal, moment, moment_other),
                    last * step, (last + 1) * step)
 
 
 def vh_envelope(
     base: dict[str, Any], soil: dict[str, Any], *, moment_knm: float = 0.0,
-    n_points: int = 11, grid: int = 400,
+    n_points: int = 11, grid: int = 400, moment_other_axis_knm: float = 0.0,
 ) -> list[dict[str, float]]:
     """Upper branch V_max(H) of the failure envelope at one moment.
 
@@ -101,6 +114,8 @@ def vh_envelope(
             and undrained_shear_strength_kpa or friction_angle_deg (optional
             effective_cohesion_kpa, interface_friction_angle_deg).
         moment_knm: Moment at base level (kNm), eccentricity on B.
+        moment_other_axis_knm: Moment about the other axis (kNm), eccentricity
+            on L (two-way eccentricity). Default 0.
         n_points: Points from H = 0 to the largest H carried.
 
     Returns:
@@ -110,19 +125,25 @@ def vh_envelope(
         raise ValueError("n_points must be an integer >= 2")
     if not math.isfinite(moment_knm):
         raise ValueError("moment_knm must be finite")
+    if not math.isfinite(moment_other_axis_knm):
+        raise ValueError("moment_other_axis_knm must be finite")
+    other = moment_other_axis_knm
+
+    def v_max(horizontal: float) -> float | None:
+        return _v_max(base, soil, horizontal, moment_knm, v_upper, grid, other)
+
     v_upper = _vertical_upper_bound(base, soil)
-    if _v_max(base, soil, 0.0, moment_knm, v_upper, grid) is None:
+    if v_max(0.0) is None:
         raise ValueError("no vertical load is carried at this moment: the base overturns")
     h_upper = _capacity(base, soil, v_upper, 0.0, 0.0).sliding_capacity_kn
-    if _v_max(base, soil, h_upper, moment_knm, v_upper, grid) is not None:
+    if v_max(h_upper) is not None:
         h_max = h_upper
     else:
-        h_max = _bisect(lambda h: _v_max(base, soil, h, moment_knm, v_upper, grid) is not None,
-                        0.0, h_upper, iterations=40)
+        h_max = _bisect(lambda h: v_max(h) is not None, 0.0, h_upper, iterations=40)
     points = []
     for index in range(n_points):
         horizontal = h_max * index / (n_points - 1)
-        vertical = _v_max(base, soil, horizontal, moment_knm, v_upper, grid)
+        vertical = v_max(horizontal)
         points.append({"horizontal_kn": horizontal, "vertical_kn": vertical or 0.0})
     return points
 
@@ -157,6 +178,8 @@ def expand_cases(
         _positive("horizontal_kn", [load["horizontal_kn"]], allow_zero=True)
         if not math.isfinite(load["moment_knm"]):
             raise ValueError("moment_knm must be finite")
+        if not math.isfinite(load.get("moment_other_axis_knm", 0.0)):
+            raise ValueError("moment_other_axis_knm must be finite")
     cases = []
     for width, length, depth, soil, load in itertools.product(
             widths, lengths, embedments, soil_profiles, load_cases):
@@ -173,18 +196,22 @@ def expand_cases(
 
 
 def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
-    """Unfactored bearing and sliding utilisations and e/B of one case."""
+    """Unfactored bearing and sliding utilisations, e/B and e_L/L of one case."""
     base, soil, load = case["geometry"], case["soil"], case["load_case"]
     vertical, horizontal, moment = load["vertical_kn"], load["horizontal_kn"], load["moment_knm"]
-    ratio = abs(moment) / vertical / base["width_b_m"]
-    out = {"case_id": case["case_id"], "eccentricity_ratio": ratio, "method": case["method"]}
+    other = load.get("moment_other_axis_knm", 0.0)
+    out = {"case_id": case["case_id"],
+           "eccentricity_ratio": abs(moment) / vertical / base["width_b_m"],
+           "eccentricity_ratio_l": abs(other) / vertical / base["length_l_m"],
+           "method": case["method"]}
     try:
-        result = _capacity(base, soil, vertical, horizontal, moment)
+        result = _capacity(base, soil, vertical, horizontal, moment, other)
     except ValueError as exc:
         if "overturn" not in str(exc):
             raise
+        axis = "L" if "(L - 2e" in str(exc) else "B"
         return {**out, "bearing_utilisation": math.inf, "sliding_utilisation": math.nan,
-                "status": "fail", "governing": "overturning: B - 2e <= 0"}
+                "status": "fail", "governing": f"overturning: {axis} - 2e <= 0"}
     bearing = vertical / result.vertical_capacity_kn if result.vertical_capacity_kn > 0 else math.inf
     sliding = horizontal / result.sliding_capacity_kn if result.sliding_capacity_kn > 0 else math.inf
     governing = "bearing" if bearing >= sliding else "sliding"
