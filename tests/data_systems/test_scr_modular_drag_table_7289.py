@@ -30,7 +30,8 @@ MODELS = {
     "a05-spar-flexjoint": "A05 Catenary with spar",
 }
 # Modular line type -> source line type it stands for.
-SOURCE_LINE_TYPE = {"flex_joint": "Flexjoint", "riser_pipe": "Riser Pipe", "flowline": "Flowline"}
+SOURCE_LINE_TYPE = {"flex_joint": "Flexjoint", "straked": "Straked", "riser_pipe": "Riser Pipe",
+                    "flowline": "Flowline"}
 
 
 def _inc(row_id):
@@ -82,7 +83,7 @@ def test_drag_table_is_no_longer_listed_as_not_carried():
     out = modular_case("a05-semisub-flexjoint", layout=_layout_from_example())
     gaps = " ".join(out["not_established"])
     assert "drag table" not in gaps
-    assert "strakes" in gaps and "current" in gaps
+    assert "straked sections are not carried" not in gaps and "current" in gaps
 
 
 def test_generated_model_writes_table_cd_and_viscosity(tmp_path):
@@ -97,7 +98,7 @@ def test_generated_model_writes_table_cd_and_viscosity(tmp_path):
     assert [t["Name"] for t in var["Bendingconnectionstiffness"]] == ["Flexjoint Stiffness"]
     types = yaml.safe_load((inc / "05_riser_line_types.yml").read_text(encoding="utf-8"))["LineTypes"]
     assert {lt["Name"]: lt["Cd"][0] for lt in types} == {
-        "flex_joint": name, "riser_pipe": name, "flowline": name}
+        "flex_joint": name, "straked": 1.6, "riser_pipe": name, "flowline": name}
     env = yaml.safe_load((inc / "03_environment.yml").read_text(encoding="utf-8"))["Environment"]
     assert env["KinematicViscosity"] == pytest.approx(1.3935456e-6, rel=1e-12)
     assert env["ReynoldsNumberCalculation"] == "Flow direction"

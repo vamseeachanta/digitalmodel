@@ -16,7 +16,8 @@ Cross-flow amplitude (F105 Sec 4.4.4, Fig 4-5):
 
 Stress (F105 Feb 2006 Sec 6.7 Eq 6.9, Table 6-1; Sec 4.3.3 / 4.4.3):
     A_unit = C4 (1 + CSF) D (D − t) E / L²      unit-diameter stress amplitude
-    S      = 2 × A_unit × (A/D)                 stress range (ψ = γ_s = 1, CSF = 0)
+    S      = 2 × A_unit × (A/D)                 stress range (ψ = γ_s = 1)
+CSF is the opt-in PipeSpanInput.concrete_stiffness_factor (default 0, F105 Sec. 6.2.3).
     Valid for screening; FEA mode shapes give accurate values.
 """
 from __future__ import annotations
@@ -164,8 +165,9 @@ class SpanVIVAmplitude:
     ) -> float:
         """VIV stress range S [MPa] (DNV-RP-F105 Feb 2006, screening level).
 
-        Unit-diameter stress amplitude, Sec 6.7 Eq 6.9 (CSF = 0):
-            A_unit = C4 × D (D_s − t) × E / L²
+        Unit-diameter stress amplitude, Sec. 6.7.5:
+            A_unit = C4 × (1 + CSF) × D (D_s − t) × E / L²
+        with CSF = inp.concrete_stiffness_factor (opt-in, default 0).
         with D the hydrodynamic (coated) diameter, so that the amplitude
         (A/D) × D is the deflection, and D_s the steel outer diameter, so that
         (D_s − t) / 2 is the fibre distance (#7298). For a bare pipe D = D_s.
@@ -186,7 +188,8 @@ class SpanVIVAmplitude:
         id_m = D_s - 2.0 * t
         I_sec = math.pi / 64.0 * (D_s**4 - id_m**4)
         E = self._EI / I_sec
-        unit_stress_pa = c4 * hydrodynamic_diameter(inp) * (D_s - t) * E / inp.span_length_m**2
+        unit_stress_pa = (c4 * (1.0 + inp.concrete_stiffness_factor)
+                          * hydrodynamic_diameter(inp) * (D_s - t) * E / inp.span_length_m**2)
         return 2.0 * unit_stress_pa * A_over_D / 1.0e6  # Pa → MPa
 
 
