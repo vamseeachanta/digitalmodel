@@ -14,3 +14,18 @@ sources:
       gom_west_central: Table 4.5.2-1A
     retrieved: "2026-06-18"
     licence: posted publicly as a document incorporated by reference in US federal regulations (law.resource.org cfr/ibr); values only, with table locators, never text
+  isd_992790_44008:
+    publisher: NOAA National Centers for Environmental Information (NCEI)
+    title: Integrated Surface Database (ISD), station 992790-99999 "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (WMO number of NDBC buoy 44008), hourly wind
+    edition_or_date: yearly files 1984 to 2008, read 19 Dec 2026
+    url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz
+    locators:
+      us_east_nantucket_44008: "file isd_992790_44008_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in src/digitalmodel/wind_energy/data/SOURCES.md, section 'Multi-year wind record of buoy 44008'"
+    retrieved: "2026-12-19"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      The statistics are computed from the hourly extract held in the repository
+      (src/digitalmodel/wind_energy/data/isd_992790_44008_hourly.csv.gz, built by
+      scripts/data/wind_isd_44008_hourly.py; 18 calendar years with at least 70 % of
+      hours). The wave scatter of the region is the data/wave_scatter row
+      ndbc-44008-2023 with its own citation.
