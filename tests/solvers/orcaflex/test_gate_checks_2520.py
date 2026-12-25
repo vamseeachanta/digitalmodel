@@ -1,8 +1,9 @@
 """Issue 2520: G2 statics checks and G5 report traceability keep their own records.
 
 A G2 or G5 gate marked PASS must list its own checks, each with a criterion,
-a disposition and a PASS status. Every malformed record below is signed and
-approved, so only the gate check can refuse it. These are logical admission
+a disposition and a PASS status. Each malformed record below is signed and
+approved where it serialises; a NaN or NumPy value leaves it unapproved, and the
+gate check (B3) still refuses it first, before signature checks. These are logical admission
 contract tests (agent-pack.md section 5, AQG r0); no engineering value or
 native qualification is claimed.
 """
@@ -43,7 +44,7 @@ def test_well_formed_check_register_is_admitted(tmp_path, gate):
 
 @pytest.mark.parametrize("gate", ("G2", "G5"))
 @pytest.mark.parametrize("checks", (
-    "missing", [], None, "criterion", GOOD, [[GOOD]], ["PASS"], [None],
+    "missing", [], None, "criterion", GOOD, (GOOD,), [[GOOD]], ["PASS"], [None],
 ))
 def test_pass_gate_without_a_check_register_is_refused(tmp_path, gate, checks):
     record = {"status": "PASS"}
