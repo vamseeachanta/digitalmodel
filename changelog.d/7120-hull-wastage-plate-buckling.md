@@ -1,0 +1,1 @@
+- Hull wastage screen module report revision C: the unstiffened plate buckling path of `buckling.py` worked by hand at the measured lower bound (utilization 0.638 ACCEPT at 50 MPa, 1.149 RENEW at 90 MPa) with the inelastic, transverse and shear refusals (#7120).
