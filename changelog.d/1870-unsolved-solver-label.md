@@ -1,0 +1,1 @@
+- Dynacard `AnalysisResults.solver_method` now reads `not_run` until a solver runs, instead of naming the comparison-only `gibbs` solver (#1870).
