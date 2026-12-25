@@ -12,6 +12,14 @@ is solved in mixed form (``M = EI y''`` and ``M'' - (T y')' = w``) by central
 finite differences on a uniform grid (ghost nodes for the clamp, ``M = 0`` at
 the top), at spacings h and h/2; the base moment is Richardson-extrapolated. Bending stress at a section is ``M (OD / 2) / I``.
 
+With the gauge internal pressure at the riser top given, a single casing (no inner strings) also gets the true wall tension
+along the joint from the effective tension by the Sparks relation
+``T_tw = T_eff + p_i A_i - p_e A_e`` (C. P. Sparks, ASME J. Energy Resour.
+Technol. 106(1), 1984), with hydrostatic ``p_i = p_top + rho_c g (L - z)`` and
+``p_e = rho_w g (L - z)``: the water surface is at the riser top, as in the
+submerged weight used over the whole length by the screen; axial stress ``T_tw / A_steel`` and the
+extreme-fibre axial stress ``T_tw / A_steel + |M| (OD / 2) / I`` follow.
+
 API STD 2RD is the method basis, as in :mod:`.ttr_screening`. The stress-joint
 length and base wall are caller inputs; this module holds no stress-joint
 geometry or allowable stress. SI units.
@@ -27,7 +35,7 @@ from scipy.sparse.linalg import spsolve
 
 from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.riser.ttr_screening import NOT_ESTABLISHED as _SCREEN_GAPS
-from digitalmodel.subsea.riser.ttr_screening import submerged_weight_n_per_m
+from digitalmodel.subsea.riser.ttr_screening import STANDARD_GRAVITY, submerged_weight_n_per_m
 
 #: Gaps of the tapered stress-joint screen: the pinned-base line of the
 #: uniform screen is replaced by the limits of the joint model.
@@ -39,6 +47,14 @@ TAPERED_JOINT_NOT_ESTABLISHED = (
     "A linear wall taper at constant bore with the riser's Young's modulus is assumed; "
     "other joint profiles and titanium joints are not modelled.",
 ) + _SCREEN_GAPS[3:]
+
+#: Gaps when the true wall tension and axial stress in the joint are reported.
+TAPERED_JOINT_AXIAL_NOT_ESTABLISHED = (
+    TAPERED_JOINT_NOT_ESTABLISHED[0],
+    "Stress concentration at the joint ends and an allowable stress in the joint are not established; "
+    "the combined stress is axial plus bending at the extreme fibre, without hoop or radial stress; "
+    "the water surface is taken at the riser top (no in-air length).",
+) + TAPERED_JOINT_NOT_ESTABLISHED[2:]
 
 _MIN_INTERVALS = 400
 _MAX_INTERVALS = 100_000
@@ -74,6 +90,14 @@ class TTRTaperedJointResult:
     peak_riser_bending_stress_location_m: float
     geometric_stroke_m: float
     stroke_capacity_m: float
+    #: True wall tension at the ``joint_z_m`` sections [N]; None without pressures.
+    joint_true_wall_tension_n: np.ndarray | None = None
+    #: ``T_tw / A_steel`` at the joint sections [Pa]; None without pressures.
+    joint_axial_stress_pa: np.ndarray | None = None
+    #: Extreme-fibre axial stress ``T_tw / A_steel + |sigma_b|`` [Pa]; None without pressures.
+    joint_combined_axial_stress_pa: np.ndarray | None = None
+    peak_joint_combined_axial_stress_pa: float | None = None
+    peak_joint_combined_axial_stress_location_m: float | None = None
     not_established: tuple[str, ...] = TAPERED_JOINT_NOT_ESTABLISHED
 
     @property
@@ -173,6 +197,7 @@ def screen_ttr_tapered_stress_joint(
     top_tension_n: float | None = None,
     tension_factor: float | None = None,
     n_joint_points: int = 61,
+    top_internal_pressure_pa: float | None = None,
 ) -> TTRTaperedJointResult:
     """Screen one TTR with a tapered stress joint clamped at the wellhead.
 
@@ -182,6 +207,13 @@ def screen_ttr_tapered_stress_joint(
     enters the total weight, the tension factor and ``T(z)``. ``joint_*`` arrays
     sample the joint at ``n_joint_points`` equally spaced sections from the
     wellhead to the joint top.
+
+    With ``top_internal_pressure_pa`` (gauge, at the riser top; the water
+    surface is taken at the riser top, consistent with the submerged weight
+    over the whole length) a single casing gets the ``joint_true_wall_tension_n``,
+    ``joint_axial_stress_pa`` and ``joint_combined_axial_stress_pa`` arrays.
+    With inner strings the tension sharing between strings is not
+    established, so the pressures are refused.
     """
     if (top_tension_n is None) == (tension_factor is None):
         raise ValueError("give exactly one of top_tension_n or tension_factor")
@@ -196,6 +228,14 @@ def screen_ttr_tapered_stress_joint(
         raise ValueError(f"stress-joint base wall {tj} m is below the riser wall {wall_thickness_m} m")
     if n_joint_points < 2:
         raise ValueError("n_joint_points must be >= 2")
+    pressures = top_internal_pressure_pa is not None
+    if pressures:
+        p_top = top_internal_pressure_pa
+        if isinstance(p_top, bool) or not isinstance(p_top, (int, float)) or not math.isfinite(p_top) or p_top < 0:
+            raise ValueError(f"top_internal_pressure_pa must be a non-negative finite gauge pressure, got {p_top!r}")
+        if len(inner_strings) > 0:
+            raise ValueError("true wall tension with inner strings needs the tension sharing between strings, "
+                             "which is not established; give no pressures or no inner strings")
     bore = outer_diameter_m - 2.0 * wall_thickness_m
     dens = dict(inner_strings=inner_strings, steel_density_kg_m3=steel_density_kg_m3,
                 contents_density_kg_m3=contents_density_kg_m3,
@@ -258,6 +298,26 @@ def screen_ttr_tapered_stress_joint(
     above = z > lj
     riser_s = moment[above] * (outer_diameter_m / 2.0) / (math.pi / 64.0 * (outer_diameter_m**4 - bore**4))
     kr = int(np.argmax(np.abs(riser_s)))
+    axial = {}
+    if pressures:
+        g = STANDARD_GRAVITY
+        a_i = math.pi / 4.0 * bore**2
+        p_i = float(p_top) + contents_density_kg_m3 * g * (L - joint_z)
+        p_e = seawater_density_kg_m3 * g * (L - joint_z)
+        t_tw = tension_of(joint_z) + p_i * a_i - p_e * math.pi / 4.0 * joint_od**2
+        s_a = t_tw / (math.pi / 4.0 * (joint_od**2 - bore**2))
+        s_c = s_a + np.abs(joint_s)
+        kc = int(np.argmax(s_c))
+        for arr in (t_tw, s_a, s_c):
+            arr.flags.writeable = False
+        axial = dict(
+            joint_true_wall_tension_n=t_tw,
+            joint_axial_stress_pa=s_a,
+            joint_combined_axial_stress_pa=s_c,
+            peak_joint_combined_axial_stress_pa=float(s_c[kc]),
+            peak_joint_combined_axial_stress_location_m=float(joint_z[kc]),
+            not_established=TAPERED_JOINT_AXIAL_NOT_ESTABLISHED,
+        )
     for arr in (z, y, moment, joint_z, joint_od, joint_m, joint_s):
         arr.flags.writeable = False
     return TTRTaperedJointResult(
@@ -285,4 +345,5 @@ def screen_ttr_tapered_stress_joint(
         peak_riser_bending_stress_location_m=float(z[above][kr]),
         geometric_stroke_m=X * X / (math.hypot(L, X) + L),
         stroke_capacity_m=float(stroke_capacity_m),
+        **axial,
     )
