@@ -17,7 +17,7 @@ screening, writes strict JSON, and merges the output into the supplied configura
 `run_jlay` delegates geometry to `JLayConfig.calculate_sagbend`;
 `run_reel_lay` reports core strain, residual curvature and out-of-straightness.
 The package also contains `validation.py`, which validates inputs and records defaults.
-`moment_curvature.py` gives the elastic-perfectly-plastic tube moment at a curvature and the springback residual curvature; it is not yet wired into `run_reel_lay` ([reeling-cycle-scope.md](reeling-cycle-scope.md), #5870).
+`moment_curvature.py` gives the elastic-perfectly-plastic tube moment at a curvature and the springback residual curvature; `run_reel_lay` uses it only through the optional `reeling_cycle` block (`TubeSection`, and `epp_moment` via `reeling_stages.bilinear_moment`); the fixed-efficiency screen does not use it ([reeling-cycle-scope.md](reeling-cycle-scope.md), #5870).
 `reeling_stages.py` traces the section through reel on, reel off, aligner and straightener with bilinear kinematic hardening and reports per-stage strains ([reeling-stages.md](reeling-stages.md), #5870). When `config.cycle_aligner_radius_m` is given, `run_reel_lay` adds a `reeling_cycle` block from `reeling_cycle_eca_inputs` (yield stress `pipe.smys`, straight reel-off span, aligner in the reel sense): peak outer-fibre strain and its stage, accumulated plastic strain, residual curvature and out-of-straightness over `residual_out_of_straightness_span_m`. The fixed-efficiency outputs and `screening_status` do not change.
 No native model, dynamics, cyclic-plasticity or ovalisation solution is produced.
 Source: [workflow.py](../workflow.py), [validation.py](../validation.py).
@@ -35,22 +35,22 @@ blocks raise ValueError. Missing design-basis fields raise before output.
 | `config.water_depth_m` | m | finite positive; required | none | `validation.validate_settings` |
 | `config.tower_angle_deg` | degree | finite, greater than zero, at most 15; required | none | `JLayConfig` |
 | `config.top_tension_kN` | kN | required; exceeds w*h; relative closure error at most 0.001 | none | `JLayConfig.calculate_sagbend` |
-| `config.allowable_sagbend_strain` | fraction | finite, strictly between zero and 0.01 | code default at the cited line; no standard allowable asserted | `validation.JLAY_DEFAULTS` [src/digitalmodel/pipelay/validation.py:L10] |
+| `config.allowable_sagbend_strain` | fraction | finite, strictly between zero and 0.01 | code default at the cited symbol; no standard allowable asserted | `validation.JLAY_DEFAULTS` |
 | `config.reel_core_radius_m` | m | finite positive; required | none | `validation.validate_settings` |
-| `config.allowable_reeling_strain` | fraction | finite, strictly between zero and 0.05 | code default at the cited line; no standard allowable asserted | `validation.REEL_DEFAULTS` |
+| `config.allowable_reeling_strain` | fraction | finite, strictly between zero and 0.05 | code default at the cited symbol; no standard allowable asserted | `validation.REEL_DEFAULTS` |
 | `config.straightener_efficiency` | fraction | finite, zero to one inclusive | 0.95 | `validation.REEL_DEFAULTS` |
 | `config.cycle_aligner_radius_m` | m | optional; real, finite, positive; required once any `cycle_*` key is given; reel-lay only | none (no `reeling_cycle` block) | `validation.validate_cycle` |
 | `config.cycle_hardening_ratio` | fraction | real, finite, zero inclusive to one exclusive | 0.0 (elastic-perfectly-plastic), recorded when applied | `validation.validate_cycle` |
 | `config.cycle_straightener_curvature_1_per_m` | 1/m | real, finite; signed, reel bend positive | zero-residual setting | `validation.validate_cycle` |
 | `config.residual_out_of_straightness_span_m` | m | finite positive | 12.0 | `validation.REEL_DEFAULTS` |
-| `config.allowable_overbend_strain` | fraction | finite, strictly between zero and one | code default at the cited line; no standard allowable asserted | `validation.COMMON_DEFAULTS` [src/digitalmodel/pipelay/validation.py:L9]; `calculate_stinger_radius` |
+| `config.allowable_overbend_strain` | fraction | finite, strictly between zero and one | code default at the cited symbol; no standard allowable asserted | `validation.COMMON_DEFAULTS`; `calculate_stinger_radius` |
 | `pipe.outer_diameter`, `pipe.wall_thickness` | m | required; finite, 0<t<D/2 | none | `PipelayPipeProperties.validate_annulus` |
 | `pipe.steel_density`, `pipe.seawater_density` | kg/m³ | required; finite positive | none | `validation.PIPE_REQUIRED`; `PipelayPipeProperties` |
 | `pipe.coating_thickness`, `pipe.coating_density` | m, kg/m³ | required; finite non-negative | none | `validation.PIPE_REQUIRED`; `PipelayPipeProperties` |
-| `pipe.youngs_modulus` | Pa | finite positive | code default at the cited line; no standard allowable asserted | `PipelayPipeProperties` |
-| `pipe.smys` | Pa | finite positive | code default at the cited line; no standard allowable asserted | `PipelayPipeProperties` [src/digitalmodel/orcaflex/pipelay_analysis.py:L54] |
-| `pipe.poissons_ratio` | fraction | finite positive; unused by this screening formula | code default at the cited line; no standard allowable asserted | `PipelayPipeProperties` |
-| `operability` | m, km/day, km/day/m | optional; finite field constraints; unknown keys rejected | code default at the cited line; no standard allowable asserted | `LayOperability` |
+| `pipe.youngs_modulus` | Pa | finite positive | code default at the cited symbol; no standard allowable asserted | `PipelayPipeProperties.youngs_modulus` |
+| `pipe.smys` | Pa | finite positive | code default at the cited symbol; no standard allowable asserted | `PipelayPipeProperties.smys` |
+| `pipe.poissons_ratio` | fraction | finite positive; unused by this screening formula | code default at the cited symbol; no standard allowable asserted | `PipelayPipeProperties.poissons_ratio` |
+| `operability` | m, km/day, km/day/m | optional; finite field constraints; unknown keys rejected | code default at the cited symbol; no standard allowable asserted | `LayOperability` |
 | `outputs.directory`, `outputs.summary_json` | path | explicit output paths or recorded defaults | `results/pipelay`, `pipelay_summary.json` | `validation.OUTPUT_DEFAULTS`; `workflow._write_summary` |
 
 Table 2. Validated workflow inputs. Defaults are implementation assumptions, never qualified design allowables. Direct analytical model defaults do not replace workflow completeness checks.

@@ -74,5 +74,53 @@ def test_pack_tracking_and_attributed_defaults():
     assert 'issue pending' not in text
     for key in ('config.allowable_sagbend_strain', 'config.allowable_overbend_strain', 'pipe.smys'):
         row = next(line for line in text.splitlines() if line.startswith('|') and f'`{key}`' in line)
-        assert 'code default at the cited line; no standard allowable asserted' in row
+        assert 'code default at the cited symbol; no standard allowable asserted' in row
         assert not any(char.isdigit() for char in row.split('|')[4])
+
+
+HISTORICAL = '### Historical implementation-map inventory'
+
+
+def _current_pack():
+    """Pack text above the historical inventory (pinned to an old revision)."""
+    return PACK.read_text(encoding='utf-8').split(HISTORICAL)[0]
+
+
+def test_current_pack_cites_symbols_not_line_numbers():
+    # #6891 added two import lines to validation.py and left L9/L10 anchors stale;
+    # a symbol citation cannot drift when lines move.
+    import re
+    stale = re.findall(r'\[[^\]\s]+\.py:L\d+[^\]]*\]', _current_pack())
+    assert stale == [], f'line anchors in current pack text: {stale}'
+
+
+@pytest.mark.parametrize('key, symbol', [
+    ('config.allowable_sagbend_strain', 'validation.JLAY_DEFAULTS'),
+    ('config.allowable_overbend_strain', 'validation.COMMON_DEFAULTS'),
+    ('config.allowable_reeling_strain', 'validation.REEL_DEFAULTS'),
+    ('pipe.smys', 'PipelayPipeProperties.smys'),
+    ('pipe.youngs_modulus', 'PipelayPipeProperties.youngs_modulus'),
+    ('pipe.poissons_ratio', 'PipelayPipeProperties.poissons_ratio'),
+])
+def test_attributed_default_cites_the_symbol_that_holds_it(key, symbol):
+    from digitalmodel.orcaflex.pipelay_analysis import PipelayPipeProperties
+    from digitalmodel.pipelay import validation
+    row = next(line for line in _current_pack().splitlines()
+               if line.startswith('|') and f'`{key}`' in line)
+    assert f'`{symbol}`' in row.split('|')[5]
+    owner, attr = symbol.split('.')
+    field = key.split('.')[1]
+    if owner == 'validation':
+        assert field in getattr(validation, attr)
+    else:
+        assert attr == field
+        assert PipelayPipeProperties.model_fields[field].default is not None
+
+
+def test_pack_states_moment_curvature_is_wired_through_cycle_block():
+    from digitalmodel.pipelay import moment_curvature, workflow
+    assert workflow.TubeSection is moment_curvature.TubeSection
+    text = _current_pack()
+    assert 'not yet wired into `run_reel_lay`' not in text
+    line = next(l for l in text.splitlines() if l.startswith('`moment_curvature.py`'))
+    assert '`reeling_cycle`' in line and '`run_reel_lay`' in line
