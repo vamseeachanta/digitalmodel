@@ -34,7 +34,7 @@ it does not qualify native analyses or the full helper package.</p>
   <tr><td>6</td><td>2026-12-24</td><td>Every top-level OrcaFlex test file receives a dependency status from its static import chain, so test entries outside this slice are classified (issue #2522).</td></tr>
   <tr><td>7</td><td>2026-12-24</td><td>The 42 implementation-map rows of the agent pack whose line ranges did not match their symbol at the code pin are corrected, and a test checks every row against the spans recorded from Git at the pin; two test files added after revision 6 are classified (issue #2522).</td></tr>
   <tr><td>8</td><td>2026-12-24</td><td>The inventory counts sentence is corrected from 53 to 55 helpers without an interface import, after two helpers were added, and the inventory test now checks the sentence; one test file added after revision 7 is classified (issue #2522).</td></tr>
-  <tr><td>9</td><td>2026-12-25</td><td>Six test files listed as offline are reclassified as interface-dependent, because the trace read only import statements: two load <code>OrcFxAPI</code> through <code>pytest.importorskip</code>, two load interface-dependent modules by name or with <code>-m</code>, and two load a file by path whose chain reaches the gate or <code>OrcFxAPI</code>. Literal by-name and by-path loads are now traced, and a file with an unresolvable load is marked untraced rather than offline; two test files added after revision 8 are classified (issue #2522).</td></tr>
+  <tr><td>9</td><td>2026-12-25</td><td>Six test files listed as offline are reclassified as interface-dependent, because the trace read only import statements: two load <code>OrcFxAPI</code> through <code>pytest.importorskip</code>, two load interface-dependent modules by name or with <code>-m</code>, and two load a file by path whose chain reaches the gate or <code>OrcFxAPI</code>. Literal by-name and by-path loads are now traced, and a file with an unresolvable load is marked untraced rather than offline; three test files added after revision 8 are classified (issue #2522).</td></tr>
 </table>
 
 <h2>Source basis and reading boundary</h2>
@@ -329,8 +329,8 @@ loads a module by a name or path that is not a resolvable literal, or a file tha
 read, so the file is not claimed offline. <strong>offline</strong>: none of these. The root
 and OrcaFlex conftest files are offline by the same trace. Subdirectory tests, third-party
 packages and computed names inside <code>digitalmodel</code> modules (for example lazy
-<code>__getattr__</code> registries) are not traced. Test file counts: 119 files; 57 offline, 0 untraced,
-62 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
+<code>__getattr__</code> registries) are not traced. Test file counts: 120 files; 57 offline, 0 untraced,
+63 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
 <table>
   <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
   <tr><th>Test file</th><th>Dependency status</th></tr>
@@ -343,6 +343,7 @@ packages and computed names inside <code>digitalmodel</code> modules (for exampl
   <tr data-test-file="test_case_spec_buoyancy_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_buoyancy_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_examples_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_examples_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_examples_riser_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_examples_riser_7287.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_case_spec_hs_tp_fit_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_hs_tp_fit_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_joint_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_joint_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_links_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_links_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_moordyn_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_moordyn_7287.py</code></td><td>interface-dependent</td></tr>
