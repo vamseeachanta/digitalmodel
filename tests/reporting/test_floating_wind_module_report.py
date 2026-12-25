@@ -132,6 +132,7 @@ def assert_revision_c(data):
     assert_revision_d(data)
     assert_revision_e(data)
     assert_revision_f(data)
+    assert_revision_g(data)
 
 
 def hand_semi(n=3, d=12.5, r=40.0, t=20.0, hp=7.0, vp=10000.0, steel=4000.0,
@@ -269,6 +270,35 @@ def test_wrong_revision_f_value_fails_oracle():
 def test_report_records_revision_f():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>F</td>" in text and "[H13]" in text and "F16, open" in text
+
+
+def assert_revision_g(data):
+    """Revision G: two sweep rows worked by hand (H14) and the F17-F19 refusals."""
+    base = hand_lcoe(0.05)
+    rows = {r["name"]: r for r in data["sweep"]["rows"]}
+    sub = rows["substructure -25 %"]
+    # CAPEX is linear in LCOE: -250 $/kW over 100,000 kW, divided by discounted energy.
+    assert sub["delta_vs_base"] == pytest.approx(-250.0 * 100_000.0 / base["energy_discounted_mwh"], rel=1e-12)
+    assert sub["pct_vs_base"] == pytest.approx(100.0 * sub["delta_vs_base"] / base["lcoe_usd_per_mwh"], rel=1e-12)
+    cf = rows["capacity factor 0.45"]
+    # Energy is proportional to the capacity factor; no cost depends on it.
+    assert cf["lcoe_usd_per_mwh"] == pytest.approx(base["lcoe_usd_per_mwh"] * 0.40 / 0.45, rel=1e-12)
+    sw = data["sweep"]
+    for key in ("f17_capacity_factor", "f17_zero_discount", "f17_infinite_scale", "f18_boolean_value"):
+        assert sw[key].startswith("ValidationError"), key
+    assert sw["f19_fractional_life"].startswith("ValueError") and "whole number" in sw["f19_fractional_life"]
+
+
+def test_wrong_revision_g_value_fails_oracle():
+    data = builder().calculate()
+    data["sweep"]["rows"][0]["delta_vs_base"] *= 0.75  # the scale applied twice
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_records_revision_g():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>G</td>" in text and "[H14]" in text and "F19, fixed" in text
 
 
 def test_committed_results_match_hand_calculation():
