@@ -506,6 +506,14 @@ docs/reports/*
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
 
+# thermal module report (#7116)
+!/docs/reports/modules/thermal/
+/docs/reports/modules/thermal/*
+!/docs/reports/modules/thermal/README.md
+!/docs/reports/modules/thermal/index.html
+!/docs/reports/modules/thermal/changes.json
+!/docs/reports/modules/thermal/results.json
+!/docs/reports/modules/thermal/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -927,6 +935,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_thermal_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
