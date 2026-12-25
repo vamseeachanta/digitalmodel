@@ -505,3 +505,57 @@ def test_report_records_revision_h_and_f22_f26():
                    "<b>F24, fixed (revision H).</b>", "<b>F25, open (revision H).</b>",
                    "<b>F26, open (revision H).</b>", "Table 3f.", "Table 4i.", "Table 4j."):
         assert marker in page
+
+
+def assert_reconciliation_oracle(rc, gg):
+    """Revision I: the confidence step and the recommendation lines by hand."""
+    lower = {"Green": "Amber", "Amber": "Red", "Red": "Red"}
+    no_flag = ("No QC, nonlinearity or model-to-test divergence flag was raised. "
+               "Proceed with nodal analysis calibration.")
+    names = [c["case"] for c in rc["cases"]]
+    assert names == ["no flag", "choke ratio 0.600 only (F27)", "divergence flagged"]
+    for case in rc["cases"]:
+        f = case["fields"]
+        # Scorer credits of revision F: 12 h, no endpoints, drawdown 0.8, separator < 0.8 WHP.
+        assert f["duration_hours"] >= 4.0 and f["separator_pressure_psi"] < 0.8 * f["flowing_wellhead_pressure_psi"]
+        assert case["qc_score"] == 25 + 15 + 20 + 15 + 10 == 85 and case["qc_confidence"] == "Green"
+        ratio = f["separator_pressure_psi"] / f["flowing_wellhead_pressure_psi"]
+        close(case["separator_ratio"], ratio)
+        assert case["nonlinearity_flags"] == (["choke_near_critical"] if ratio > 0.528 else [])
+        flagged = case["divergence"] >= 0.20
+        assert case["gigo_flagged"] is flagged
+        assert case["confidence"] == (lower[case["qc_confidence"]] if flagged else case["qc_confidence"])
+        if not flagged and not case["nonlinearity_flags"]:
+            assert case["recommendations"] == [no_flag]
+        else:
+            assert len(case["recommendations"]) == 1
+            assert "Proceed" not in case["recommendations"][0]
+    # The divergence comes from the revision H comparisons of the same records.
+    close(rc["cases"][0]["divergence"], gg["cases"][0]["divergence"])
+    close(rc["cases"][1]["divergence"], gg["cases"][0]["divergence"])
+    close(rc["cases"][2]["divergence"], gg["cases"][1]["divergence"])
+    assert "0.528" in rc["cases"][1]["recommendations"][0]
+    assert rc["cases"][2]["recommendations"][0].startswith("Model/test divergence 43%")
+
+
+def test_committed_reconciliation_matches_hand_rules(results):
+    assert_reconciliation_oracle(results["reconciliation"], results["gigo"])
+
+
+def test_api_replay_reconciliation_matches_hand_rules():
+    data = builder().calculate()
+    assert_reconciliation_oracle(data["reconciliation"], data["gigo"])
+
+
+def test_wrong_reconciliation_value_fails_oracle():
+    data = builder().calculate()
+    data["reconciliation"]["cases"][2]["confidence"] = "Green"
+    with pytest.raises(AssertionError):
+        assert_reconciliation_oracle(data["reconciliation"], data["gigo"])
+
+
+def test_report_records_revision_i_and_f27_f28():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F27, fixed (revision I).</b>", "<b>F28, open (revision I).</b>",
+                   "Table 3g.", "Table 4k.", "<td>I</td>"):
+        assert marker in page

@@ -6,17 +6,21 @@ CPT corrections and stress normalisation of `cpt`, in
 `src/digitalmodel/geotechnical`. It works a single-layer and a three-layer clay pile, a clay over
 sand profile and the rigid-pile resistance components by hand, checks the
 readers' unit conversion on synthetic soundings, and sweeps Su/sigma_v' in
-clay and sigma_v' in dense sand. It records eleven fixed defects (a negative
+clay and sigma_v' in dense sand. It records thirteen fixed defects (a negative
 diameter and a negative layer thickness were accepted; `tip_resistance`
 accepted a negative diameter or bearing and a NaN shaft friction;
 `pile_resistance` raised OverflowError for a huge integer and AttributeError
 for plain tuples, and returned inf for overflowing inputs; the CPT readers
 accepted a boolean cell and a boolean area ratio, raised TypeError for a text
 cell and OverflowError for a huge integer; an infinite u2 gave a wrong
-message; `sand_state` evaluated Dr for a NaN Ic) and eleven open findings.
+message; `sand_state` evaluated Dr for a NaN Ic; `pile_drivability` read a
+boolean as 1 and raised OverflowError or TypeError for a huge integer or text)
+and eleven open findings.
 Revision G works `undrained_strength` and `sand_state`. Revision H works the
-drainage screen and `to_database_rows`. The other geotechnical modules are not
-worked yet.
+drainage screen and `to_database_rows`. Revision `I` works `pile_drivability`
+(discretisation, free rod, impact momentum and energy ledger) and fixes F23
+(a boolean was read as 1) and F24 (OverflowError and TypeError instead of
+ValueError). The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
 
