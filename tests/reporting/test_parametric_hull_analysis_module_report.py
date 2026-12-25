@@ -99,10 +99,11 @@ def test_rendered_depth_bands_follow_the_published_strict_bounds():
 
 
 def test_open_findings_link_their_issues():
-    # Rev C: F5 corrected with its own tests; F2 and F6 are tracked by issues.
+    # Rev C: F5 corrected here, F6 corrected on main by #6775; F2 open in #6743.
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     findings = page.split('<h2 id="s8">', 1)[1].split('<h2 id="s9">', 1)[0]
     assert "F5 (corrected)" in findings
+    assert "F6 (corrected, #6775)" in findings and "F6 (open)" not in findings
     assert "issues/6743" in findings and "issues/6744" in findings
     # F6 was corrected on main by #6775; the report must not call it open.
     assert "F6 (corrected, #6775)" in findings and "F6 (open)" not in findings
