@@ -12,6 +12,7 @@ applicability and a fresh run require independent evidence.
 | Revision | Date | Change and reason |
 |---|---|---|
 | A | 2026-10-22 | Document strict readback and an adapter audit to prevent warning and unknown-state loss. |
+| B | 2026-12-24 | Matrix rows of the diffraction table exporter keep their source marker. |
 
 ## Inputs and method
 
@@ -110,7 +111,7 @@ need source-specific work before they can carry the same evidence.
 |---|---|---|
 | `data_systems/solver_reference_export.py` | Retains arbitrary source fields and states; strict readers now reject ambiguous text and inconsistent annotations. | Use for evidence-preserving offline interchange; keep qualification separate. |
 | `hydrodynamics/diffraction/wamit_reference_loader.py`, `_build_results` and `_build_matrix_list` | Missing response components are filled with zero arrays; missing matrices already carry `source: placeholder`. Response components have no equivalent source-state annotation and receive empty unit text. | Preserve component availability and declared source units upstream; never infer computation from filled zeros. |
-| `hydrodynamics/diffraction/polars_exporter.py`, record builders | Response rows retain unit text; matrix rows omit the existing matrix `source` marker. Records have no warning or computation-state fields. | Carry existing matrix provenance and add source-backed condition evidence before using these tables as references. |
+| `hydrodynamics/diffraction/polars_exporter.py`, record builders | Response rows retain unit text. Matrix rows carry each matrix's `source` marker (`solver`, `placeholder` or `unknown`); any other marker or matrix type raises `ValueError`. Records have no warning or computation-state fields. | Add source-backed condition evidence before using these tables as references. |
 | `hydrodynamics/diffraction/orcaflex_exporter.py`, `export_raos_csv` | Numeric response tables are formatted for solver interchange, without per-condition warning/state fields. | Retain an evidence-bearing representation alongside solver-input tables; do not qualify numeric tables alone. |
 | `hydrodynamics/diffraction/benchmark_runner.py`, YAML assembly | Comparison status and refusal reasons are exported; matrix numeric arrays do not retain their individual source markers in that assembly. | Keep comparison conclusions distinct from underlying reference qualification and preserve source markers in a later schema-compatible change. |
 

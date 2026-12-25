@@ -398,7 +398,7 @@ def test_transfer_rejects_missing_excursions_and_nonpositive_span(responses):
 
 def test_duplicate_layouts_rejected(atlas, responses, limits):
     for key, value in responses["a"].layout.to_dict().items():
-        if key != "module_gaps_m":  # both rows already hold () here
+        if not isinstance(value, tuple):  # both rows already hold () here
             atlas.grid.loc[1, key] = value
     with pytest.raises(ValueError, match="unique"):
         rank_buoyancy_candidates(atlas, responses, limits)
@@ -694,10 +694,16 @@ def test_irregular_and_uniform_nodes_rank_side_by_side(limits):
 
 def test_atlas_without_gap_column_reads_as_uniform(atlas, responses, limits):
     """Atlases written before irregular gaps existed hold no gap column."""
-    atlas.grid = atlas.grid.drop(columns="module_gaps_m", errors="ignore")
+    atlas.grid = atlas.grid.drop(
+        columns=["module_gaps_m", "module_lengths_m", "module_uplifts_N"],
+        errors="ignore",
+    )
     result = rank_buoyancy_candidates(atlas, responses, limits)
     assert [r.case_id for r in result.candidates] == ["b", "a"]
-    assert all(r.layout.module_gaps_m == () for r in result.candidates)
+    assert all(
+        r.layout.module_gaps_m == r.layout.module_lengths_m
+        == r.layout.module_uplifts_N == () for r in result.candidates
+    )
 
 
 def test_parquet_round_trip_keeps_irregular_and_uniform_nodes(tmp_path):
@@ -717,3 +723,110 @@ def test_parquet_round_trip_keeps_irregular_and_uniform_nodes(tmp_path):
         for r in grid.to_dict("records")
     }
     assert loaded == layouts
+
+
+# Per-module length and net uplift (#1947). Synthetic hand-worked inputs only.
+
+
+def test_per_module_lengths_place_each_module_by_hand():
+    """Start 10 m, lengths 1, 2, 3 m, uniform 1.5 m gaps: modules at 10, 12.5, 16 m.
+
+    10 + 1 + 1.5 = 12.5; 12.5 + 2 + 1.5 = 16; 16 + 3 = 19 m end. The mean
+    length is (1 + 2 + 3) / 3 = 2 m, so the uniform length field holds 2 m.
+    """
+    layout = BuoyancyLayout(3, 2.0, 1.5, 100.0, 10.0, module_lengths_m=(1.0, 2.0, 3.0))
+    assert layout.module_starts_m == (10.0, 12.5, 16.0)
+    assert layout.end_m == 19.0
+    assert layout.to_dict()["module_lengths_m"] == (1.0, 2.0, 3.0)
+    assert BuoyancyLayout(3, 2.0, 1.5, 100.0, 10.0).module_starts_m == (10.0, 13.5, 17.0)
+
+
+def test_per_module_lengths_and_gaps_combine_by_hand():
+    """Lengths 1, 3 m and gap 2 m from 0 m: modules at 0 and 1 + 2 = 3 m, end 6 m."""
+    layout = BuoyancyLayout(2, 2.0, 2.0, 50.0, 0.0, module_gaps_m=(2.0,),
+                            module_lengths_m=(1.0, 3.0))
+    assert layout.module_starts_m == (0.0, 3.0)
+    assert layout.end_m == 6.0
+
+
+def test_per_module_uplift_total_by_hand():
+    """Uplifts 50, 100, 150 N: mean 100 N per module, total 300 N."""
+    layout = BuoyancyLayout(3, 2.0, 1.5, 100.0, 10.0,
+                            module_uplifts_N=(50.0, 100.0, 150.0))
+    assert layout.module_uplifts_N == (50.0, 100.0, 150.0)
+    assert layout.total_net_buoyancy_N == 300.0
+    assert BuoyancyLayout(3, 2.0, 1.5, 100.0, 10.0).total_net_buoyancy_N == 300.0
+    # Positions do not depend on uplift.
+    assert layout.module_starts_m == (10.0, 13.5, 17.0)
+
+
+def test_equal_per_module_values_are_the_uniform_layout():
+    uniform = BuoyancyLayout(3, 2.0, 1.5, 100.0, 10.0)
+    assert BuoyancyLayout(3, 2.0, 1.5, 100.0, 10.0, module_lengths_m=(2.0,) * 3,
+                          module_uplifts_N=np.array([100, 100, 100], dtype=np.int32)
+                          ) == uniform
+    assert uniform.to_dict()["module_lengths_m"] == ()
+    assert uniform.to_dict()["module_uplifts_N"] == ()
+
+
+@pytest.mark.parametrize("field, scalar", [
+    ("module_lengths_m", 2.0), ("module_uplifts_N", 100.0),
+])
+@pytest.mark.parametrize("values, message", [
+    ("two", "module_count"),
+    ("four", "module_count"),
+    ("bad mean", "mean"),
+    ((0.0, 2.0, 4.0), "positive"),
+    ((float("nan"), 2.0, 4.0), "per-module"),
+    ((float("inf"), 2.0, 4.0), "per-module"),
+    ((True, 2.0, 3.0), "per-module"),
+    ((np.bool_(True), 2.0, 3.0), "per-module"),
+    ((1 + 0j, 2.0, 3.0), "per-module"),
+    (np.ma.masked_array([1.0, 2.0, 3.0], mask=[True, False, False]), "per-module"),
+    (np.array([1, 2, 3], dtype="timedelta64[s]"), "per-module"),
+    ("1,2,3", "per-module"),
+    (2.0, "per-module"),
+    (None, "per-module"),
+])
+def test_bad_per_module_values_are_refused(field, scalar, values, message):
+    named = {
+        "two": (scalar, scalar), "four": (scalar,) * 4,
+        "bad mean": (scalar, scalar, 2 * scalar),
+    }
+    if isinstance(values, str) and values in named:
+        values = named[values]
+    with pytest.raises(ValueError, match=message):
+        BuoyancyLayout(3, 2.0, 1.5, 100.0, 10.0, **{field: values})
+
+
+def test_per_module_nodes_rank_and_round_trip(tmp_path, limits):
+    """Same means, different per-module lengths and uplifts: distinct ranked nodes.
+
+    Uniform stress differences (4, 2, 6) give TDZ max 6 MPa; the per-module
+    node is half that, 3 MPa, so it ranks first and its tuples survive parquet.
+    """
+    uniform = BuoyancyLayout(3, 2.0, 1.5, 100.0, 10.0)
+    varied = BuoyancyLayout(3, 2.0, 1.5, 100.0, 10.0, module_lengths_m=(1.0, 2.0, 3.0),
+                            module_uplifts_N=(50.0, 100.0, 150.0))
+    Atlas(
+        basename="slwr-screen", atlas_id="per-module", physics="linear",
+        response="unused", axes=[Axis("module_count", grid=[3])],
+        grid=pd.DataFrame([{"case_id": n, **v.to_dict(), "unused": 0.0}
+                           for n, v in (("u", uniform), ("v", varied))]),
+    ).save(tmp_path)
+    atlas = Atlas.load(tmp_path, "slwr-screen")
+    responses = {}
+    for name, layout, scale in (("u", uniform, 1.0), ("v", varied, 0.5)):
+        stress = ((10.0,) * 3, tuple(10.0 + scale * d for d in (4.0, 2.0, 6.0)),
+                  tuple(10.0 + scale * d for d in (2.0, 1.0, 3.0)))
+        responses[name] = CandidateResponse(
+            layout, (0.0, 50.0, 100.0), (50.0, 100.0),
+            tuple(ExcursionResponse(n, s, 100.0, 20.0, 25.0, 40.0, 3.0)
+                  for n, s in zip(("near", "far", "cross"), stress)),
+            "synthetic aligned stress profiles",
+        )
+    result = rank_buoyancy_candidates(atlas, responses, limits)
+    assert [(r.case_id, r.rank, r.objective_MPa) for r in result.candidates] == [
+        ("v", 1, 3.0), ("u", 2, 6.0),
+    ]
+    assert result.candidates[0].layout == varied
