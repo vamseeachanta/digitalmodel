@@ -18,7 +18,9 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime
 import traceback
 import gc
+import math
 
+from digitalmodel.common import validate
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 
 # #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
@@ -37,6 +39,23 @@ if OrcFxAPI is None:
 logger = logging.getLogger(__name__)
 
 
+def _solver_threads(value: Any) -> Optional[int]:
+    """Return None or a whole positive native thread count (#2130).
+
+    Accepts a Python or NumPy real scalar that is positive, finite and whole
+    within ``rel_tol=1e-9`` (so ``0.1 * 3 * 10`` counts as 3). Booleans, NaN,
+    infinities, masked values, text, complex values, datetimes and timedeltas
+    are refused through ``validate.positive``.
+    """
+    if value is None:
+        return None
+    number = validate.positive("solver_threads", value)
+    whole = round(number)
+    if whole < 1 or not math.isclose(number, whole, rel_tol=1e-9, abs_tol=0.0):
+        raise ValueError(f"solver_threads must be a whole number, got {value!r}")
+    return int(whole)
+
+
 # Standalone function for multiprocessing (must be at module level)
 def process_single_file_worker(file_info: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -47,6 +66,10 @@ def process_single_file_worker(file_info: Dict[str, Any]) -> Dict[str, Any]:
             config['mock_mode'] must be a boolean and defaults to False.
             True bypasses native execution and writes marked regression artifacts
             according to save_sim/save_dat. These are never native results.
+            file_info['solver_threads'] (optional, #2130) is passed to
+            ``Model(threadCount=...)`` and checked against the readback before
+            LoadData. None or absent keeps the OrcFxAPI default, which Orcina
+            documents as the number of processing cores.
 
     Returns:
         Dictionary with processing results
@@ -63,10 +86,14 @@ def process_single_file_worker(file_info: Dict[str, Any]) -> Dict[str, Any]:
         'error': None,
         'output_files': [],
         'is_mock': False,
-        'file_size_mb': 0
+        'file_size_mb': 0,
+        'solver_threads_requested': None,
     }
 
     try:
+        requested = _solver_threads(file_info.get('solver_threads'))
+        result['solver_threads_requested'] = requested
+
         # Record file size for metrics
         file_size = os.path.getsize(file_path) / 1e6 if os.path.exists(file_path) else 0  # MB
         result['file_size_mb'] = file_size
@@ -106,7 +133,15 @@ def process_single_file_worker(file_info: Dict[str, Any]) -> Dict[str, Any]:
             )
         else:
             # Create model
-            model = OrcFxAPI.Model()
+            model = OrcFxAPI.Model(
+                **({} if requested is None else {'threadCount': requested})
+            )
+            observed = int(model.threadCount)
+            if requested is not None and observed != requested:
+                raise RuntimeError(
+                    f"OrcaFlex thread count {observed} != {requested}"
+                )
+            result['solver_threads'] = observed
 
             # Load the file
             logger.info(f"Loading: {file_path} ({file_size:.1f}MB)")
@@ -226,14 +261,21 @@ class OrcaFlexOptimizedParallelAnalysis:
     Includes dynamic resource allocation and performance monitoring.
     """
 
-    def __init__(self, num_threads: int = None, use_processes: bool = True):
+    def __init__(self, num_threads: int = None, use_processes: bool = True,
+                 solver_threads: Optional[int] = None):
         """
         Initialize optimized parallel analysis handler.
 
         Args:
             num_threads: Number of parallel threads/processes (None for auto-detection)
             use_processes: If True, use ProcessPoolExecutor; if False, use ThreadPoolExecutor
+            solver_threads: Native threads per model, passed to
+                ``Model(threadCount=...)`` and checked against the readback
+                before LoadData (#2130). None keeps the OrcFxAPI default,
+                which Orcina documents as the number of processing cores;
+                the pool size does not bound it.
         """
+        self.solver_threads = _solver_threads(solver_threads)
         self.use_processes = use_processes
         self.results = []
         self.failed_files = []
@@ -287,7 +329,10 @@ class OrcaFlexOptimizedParallelAnalysis:
         results = []
 
         # Prepare file info for processing
-        file_infos = [{'file_path': f, 'config': config} for f in file_list]
+        file_infos = [
+            {'file_path': f, 'config': config, 'solver_threads': self.solver_threads}
+            for f in file_list
+        ]
 
         # Create executor
         ExecutorClass = ProcessPoolExecutor if self.use_processes else ThreadPoolExecutor
@@ -420,7 +465,8 @@ class OrcaFlexOptimizedParallelAnalysis:
 
 def run_optimized_parallel_analysis(file_list: List[str],
                                    num_threads: int = None,
-                                   config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                                   config: Optional[Dict[str, Any]] = None,
+                                   solver_threads: Optional[int] = None) -> Dict[str, Any]:
     """
     Convenience function to run optimized parallel OrcaFlex analysis.
 
@@ -428,11 +474,15 @@ def run_optimized_parallel_analysis(file_list: List[str],
         file_list: List of file paths to process
         num_threads: Number of parallel threads (None for auto-detection)
         config: Configuration dictionary
+        solver_threads: Native threads per model; None keeps the OrcFxAPI
+            default (number of processing cores)
 
     Returns:
         Processing summary with performance metrics
     """
-    analyzer = OrcaFlexOptimizedParallelAnalysis(num_threads=num_threads)
+    analyzer = OrcaFlexOptimizedParallelAnalysis(
+        num_threads=num_threads, solver_threads=solver_threads
+    )
     return analyzer.process_files_parallel(file_list, config)
 
 

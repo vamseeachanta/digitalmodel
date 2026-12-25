@@ -1,0 +1,370 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Hand-calculation oracle and delivery-integrity checks for the report (#7102)."""
+
+import hashlib
+import importlib.util
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts/reports/build_drilling_riser_module_report.py"
+REPORT = ROOT / "docs/reports/modules/drilling_riser"
+ARTIFACTS = ("index.html", "results.json", "changes.json", "README.md", "manifest.json")
+KIPS_TO_KN = 4.44822
+
+
+def builder():
+    spec = importlib.util.spec_from_file_location("drilling_riser_report", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def close(actual, expected):
+    assert actual == pytest.approx(expected, rel=1e-12, abs=1e-12)
+
+
+def chain(mud):
+    t_sr = 2000.0 * 1.05 - 1500.0 * 0.96 + 0.18 * (mud * 1500.0 - 10.05 * 1500.0)
+    t_min = t_sr * 6.0 / (0.9 * 5.0)
+    capacity = 5 * 150.0 * KIPS_TO_KN
+    return t_sr, t_min, capacity, t_min / capacity
+
+
+def assert_oracle(data):
+    w = data["worked"]
+    t_sr, t_min, capacity, util = chain(15.0)
+    close(w["t_srmin_kn"], t_sr)
+    close(w["t_srmin_kn"], 1996.5)
+    close(w["system_factor"], 6.0 / 4.5)
+    close(w["t_min_kn"], t_min)
+    close(w["t_min_kn"], 2662.0)
+    close(w["capacity_kn"], capacity)
+    close(w["utilization"], util)
+    assert w["verdict"] == "PASS"
+    close(w["flat_screen_kn"], 500.0 * 1.25)
+    close(w["effective_tension_kn"], 2662.0 - 500.0 * 0.5)
+    close(w["barlow_wall_mm"], 10.0 * 533.4 * 1.5 / (2 * 552.0))
+    assert round(w["barlow_wall_mm"], 3) == 7.247
+    assert w["f1_negative_n_fail"].startswith("ValueError") and "n_fail" in w["f1_negative_n_fail"]
+    assert w["f1_negative_demand"].startswith("ValueError")
+    assert w["f2_fractional_n_fail"].startswith("ValueError")
+    close(w["f3_depth_share_1_5_kn"], -200.0)
+    for p in data["mud_sweep"]:
+        t_sr, t_min, capacity, util = chain(p["mud_density_kn_m3"])
+        close(p["t_srmin_kn"], t_sr)
+        close(p["t_min_kn"], t_min)
+        close(p["utilization"], util)
+        assert p["verdict"] == ("PASS" if util <= 1.0 else "EXCEEDS")
+    assert_heave_oracle(data)
+    assert_section_oracle(data)
+    assert_joint_oracle(data)
+    assert_tool_oracle(data)
+    assert_landing_oracle(data)
+
+
+def assert_landing_oracle(data):
+    """Revision F: landing_string and oilfield_weight_buildup by hand."""
+    f = data["landing"]
+    a_o, a_i = math.pi * 0.2**2 / 4, math.pi * 0.16**2 / 4
+    a_s = a_o - a_i
+    w_e = 10.0 * a_s * (7850.0 - 1000.0)
+    te_top = 1.0e5 + w_e * 1000.0
+    tw_bot = 1.0e5 - 1000.0 * 10.0 * 1000.0 * a_s
+    base = f["base"]
+    close(base["effective_tension_top_n"], te_top)
+    close(base["wall_tension_bottom_n"], tw_bot)
+    close(base["hook_load_n"], te_top)
+    close(base["axial_stretch_m"], (te_top + tw_bot) / 2 * 1000.0 / (2.0e11 * a_s))
+    close(f["overpull"]["hook_load_n"], te_top + 50000.0)
+    close(f["pressure"]["wall_tension_top_n"], te_top + 10.0e6 * a_i)
+    close(f["pressure"]["hook_load_n"], te_top)
+    hoop = 10.0e6 * (0.08**2 + 0.1**2) / (0.1**2 - 0.08**2)
+    close(f["bore"]["hoop_pa"], hoop)
+    vm = math.sqrt(((50e6 - hoop) ** 2 + (hoop + 10e6) ** 2 + (-60e6) ** 2) / 2)
+    close(f["bore"]["von_mises_pa"], vm)
+    close(f["bore"]["utilisation"], vm / (400.0e6 * 0.8))
+    o = f["oilfield"]
+    area = math.pi / 4 * (21.0**2 - 19.5**2)
+    close(o["area_in2"], area)
+    close(o["steel_lb_per_ft"], area / 144.0 * 490.0)
+    close(o["steel_weight_lb"], area / 144.0 * 490.0 * 1000.0)
+    bbl = 42 * 231 / 1728
+    bore_ft3 = math.pi / 4 * (19.5 / 12) ** 2 * 1000.0
+    close(o["mud_weight_lb"], bore_ft3 / bbl * 42 * 12.0)
+    close(o["displaced_lb"], -math.pi / 4 * (21.0 / 12) ** 2 * 1000.0 / bbl * 42 * (64 * 231 / 1728))
+    close(o["module_upthrust_lb"], math.pi / 4 * ((40 / 12) ** 2 - (21 / 12) ** 2) * 400.0 * (30.0 - 64.0))
+    wet = o["steel_weight_lb"] + o["mud_weight_lb"] + o["displaced_lb"] + o["module_upthrust_lb"]
+    close(o["wet_weight_lb"], wet)
+    assert round(wet) == 108618  # net weight, not net uplift
+    close(o["top_tension_lb"], wet * 1.25)
+    close(o["mud_gradient_psi_ft"], 12.0 * 1728 / 231 / 144)
+    close(o["seawater_head_psi"], 5000.0 * 64.0 / 144.0)
+    close(o["shut_in_psi"], 4000.0)
+    for key in ("f14_gradient", "f14_top_tension", "f14_head", "f14_overflow"):
+        assert o[key].startswith("ValueError"), key
+
+
+def test_wrong_landing_value_fails_oracle():
+    data = builder().calculate()
+    data["landing"]["pressure"]["hook_load_n"] = data["landing"]["pressure"]["wall_tension_top_n"]
+    with pytest.raises(AssertionError):
+        assert_landing_oracle(data)
+
+
+def assert_tool_oracle(data):
+    """Revision E: tool_passage by hand (450.0 mm tool, 480.0 mm bore)."""
+    t = data["tool"]
+    close(t["clearance_mm"], (480.0 - 450.0) / 2)
+    close(t["minimum_id_mm"], 450.0 + 2 * 12.7)
+    close(t["spacing_m"], 1.2 + 9.0 + 1.5)
+    close(t["spacing_zero_margin_m"], 1.2 + 9.0)
+    for p in t["sweep"]:
+        close(p["clearance_mm"], (480.0 - p["tool_od_mm"]) / 2)
+    assert t["sweep"][-1]["clearance_mm"] < 0  # F11, open
+    for key in ("f10_minimum_id", "f10_spacing"):
+        assert t[key].startswith("ValueError") and "float range" in t[key], key
+
+
+def test_wrong_tool_value_fails_oracle():
+    data = builder().calculate()
+    data["tool"]["minimum_id_mm"] += 0.1
+    with pytest.raises(AssertionError):
+        assert_tool_oracle(data)
+
+
+def assert_section_oracle(data):
+    """Revision C: section by hand (OD 0.5 m, ID 0.45 m, E 207 GPa, nu 0.3)."""
+    m = data["section"]["metric"]
+    area = math.pi / 4 * (0.5**2 - 0.45**2)
+    inertia = math.pi / 64 * (0.5**4 - 0.45**4)
+    g = 207.0e9 / (2 * 1.3)
+    close(m["area"], area)
+    close(m["moment_of_inertia"], inertia)
+    close(m["polar_moment"], 2 * inertia)
+    close(m["shear_modulus"], g)
+    close(m["axial_stiffness"], 207.0e9 * area)
+    close(m["bending_stiffness"], 207.0e9 * inertia)
+    close(m["torsional_stiffness"], g * 2 * inertia)
+    od, bore = 21.0 * 0.0254, 19.25 * 0.0254
+    close(data["section"]["imperial"]["area"], math.pi / 4 * (od**2 - bore**2))
+    for key in ("f8_overflow_od", "f8_infinite_ei"):
+        assert data["section"][key].startswith("ValueError") and "float" in data["section"][key]
+
+
+def assert_joint_oracle(data):
+    """Revision D: riser_properties by hand (10 joints of 25 m of the revision C tube)."""
+    j = data["joint"]
+    p = j["properties"]
+    close(p["inner_diameter_m"], 0.45)
+    close(p["area_m2"], math.pi / 4 * 0.0475)
+    close(p["total_length_m"], 250.0)
+    close(p["total_dry_mass_kg"], 50000.0)
+    close(p["total_submerged_mass_kg"], 40000.0)
+    close(p["dry_mass_kg_per_m"], 200.0)
+    close(p["submerged_mass_kg_per_m"], 160.0)
+    # Db = sqrt(4 x 40 / (pi x 1025) + 0.45^2) = 0.502183 m.
+    close(j["buoyancy_diameter_m"], math.sqrt(160.0 / (math.pi * 1025.0) + 0.2025))
+    close(j["tension"]["inservice_weight_n"], 392266.0)
+    close(j["tension"]["bottom_tension_n"], 1607734.0)
+    close(j["uplift_tension"]["bottom_tension_n"], 1196133.0)
+    close(j["soil_pressure_pa"], 1.0e5)
+    close(j["ratio_mass_kg"], 4000.0)
+    close(j["linear_mass_kg"], 5000.0)
+    close(j["imperial"]["joint_length_m"], 22.86)
+    close(j["imperial"]["dry_mass_per_joint_kg"], 4535.9237)
+    for key in ("f9_mass_per_metre", "f9_buoyancy_diameter", "f9_soil_pressure", "f9_linear_mass"):
+        assert j[key].startswith("ValueError") and "float range" in j[key], key
+
+
+def test_wrong_joint_value_fails_oracle():
+    data = builder().calculate()
+    data["joint"]["tension"]["bottom_tension_n"] += 1.0
+    with pytest.raises(AssertionError):
+        assert_joint_oracle(data)
+
+
+def assert_heave_oracle(data):
+    """Revision B: heave_response and motion_clearance by hand."""
+    h = data["heave"]
+    k_w = 4 * 10.0 * 8.0 * 10050.0
+    close(h["waterplane"]["total_stiffness_n_m"], k_w)
+    close(k_w, 3_216_000.0)
+    close(h["period"]["period_s"], 20.0 / math.sqrt(1.0 + 4 * 100_000.0 / k_w))
+    close(h["wave"]["amplitude_m"], 10.0 * 1.86 * 0.5 / 2)
+    close(h["budget"]["upstroke_m"], 1.0 + 4.65)
+    close(h["budget"]["downstroke_m"], 4.65 + 0.7 + 0.3 + 0.5 + 1.0)
+    close(h["budget"]["net_upstroke_m"], 5.65 - 2.5)
+    close(h["stop_margin_m"], 5.0 - 3.15)
+    close(h["stretch"]["buoyancy_force_n"], k_w * 0.5)
+    close(h["stretch"]["quasi_static_stretch_m"], k_w * 0.5 / 400_000.0)
+    close(h["stretch"]["dynamic_load_per_riser_n"], 1.3 * k_w * 0.5 / 4)
+    set_down = 1500.0 - math.sqrt(1500.0**2 - 45.0**2)
+    stretch = (3.0e6 * 1500.0 - 1000.0 * 1500.0**2 / 2) / 5.0e9
+    for basis, extra in (("tensioned", 0.0), ("untensioned", stretch)):
+        t = h["travel"][basis]
+        assert t["set_down_total_m"] == pytest.approx(set_down, rel=1e-9)
+        close(t["stretch_m"], stretch)
+        close(t["up_travel_m"], 3.5 + extra)
+        assert t["down_travel_m"] == pytest.approx(set_down + 3.5, rel=1e-9)
+        close(t["up_margin_m"], 8.0 - 3.5 - extra)
+        assert t["verdict"].startswith("PASS")
+    for p in data["clearance_sweep"]:
+        c = 25.0 + p["upward_heave_m"] - 1.5 - 12.0
+        close(p["clearance_m"], c)
+        close(p["margin_m"], c - 1.5)
+        assert p["meets"] == (c >= 1.5)
+    assert h["f7_huge_int_heave"] == "ValueError: upward_heave_m must be a finite number"
+
+
+def test_committed_results_match_hand_calculation():
+    assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_matches_hand_calculation():
+    assert_oracle(builder().calculate())
+
+
+def test_wrong_value_fails_oracle():
+    data = builder().calculate()
+    data["worked"]["t_min_kn"] = 1996.5  # the slip-ring value without the tensioner factor
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_heave_value_fails_oracle():
+    data = builder().calculate()
+    data["heave"]["period"]["period_s"] = 20.0  # the period without the risers
+    with pytest.raises(AssertionError):
+        assert_heave_oracle(data)
+
+
+def test_wrong_section_value_fails_oracle():
+    data = builder().calculate()
+    data["section"]["metric"]["polar_moment"] = data["section"]["metric"]["moment_of_inertia"]
+    with pytest.raises(AssertionError):
+        assert_section_oracle(data)
+
+
+def test_rebuild_is_byte_identical(tmp_path):
+    builder().build(tmp_path)
+    for name in ARTIFACTS:
+        assert (tmp_path / name).read_bytes() == (REPORT / name).read_bytes(), name
+
+
+def test_manifest_binds_artifacts_and_sources():
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    for name, digest in manifest["artifacts"].items():
+        assert hashlib.sha256((REPORT / name).read_bytes()).hexdigest() == digest, name
+    for path, digest in manifest["sources"].items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
+
+
+def test_report_has_ten_sections_and_revision_table():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for k in range(1, 11):
+        assert f'id="s{k}"' in text
+    assert "Revision history" in text and "changes-panel" in text
+
+
+def assert_drift_oracle(data):
+    """Revision G, drift_off: force, kinematics and the F15 status by hand."""
+    dr = data["drift"]
+    rows = dr["rows"]
+    wave = 1025.0 * 9.81 * 3.0**2 * 40.0 * 1.0**2 / 16.0 / 1000.0
+    current = 0.5 * 1025.0 * 1.0 * 230.0 * 12.0 * 0.3**2 / 1000.0
+    wind = 0.5 * 1.225 * 1.0 * 4000.0 * 15.0**2 / 1000.0
+    c = rows[0]["components_kn"]
+    close(c["wave_drift_kn"], wave)
+    close(c["current_kn"], current)
+    close(c["wind_kn"], wind)
+    assert (wave, current, wind) == pytest.approx((226.243125, 127.305, 551.25), abs=1e-9)
+    force = (wave + current + wind) * 1000.0  # collinear headings
+    assert rows[0]["f_env_n"] == pytest.approx(force, rel=1e-12)
+    a = force / 1.5e8
+    r = rows[0]["r_watch_m"]
+    assert r == pytest.approx(0.03 * 1500.0, abs=1e-9)  # 3.00 % on the 0.25 % grid
+    t = math.sqrt(2.0 * (r - 5.0) / a)
+    for row, t_now in zip(rows, (0.0, 50.0, 100.0)):
+        assert row["t_now_s"] == t_now
+        assert row["time_to_limit_s"] == pytest.approx(t, rel=1e-12)
+        assert row["lead_time_margin_s"] == pytest.approx(t - 60.0 - t_now, rel=1e-12)
+    close(rows[0]["point_of_disconnect_m"], 5.0 + 0.5 * a * (t - 60.0) ** 2)
+    assert [row["status"] for row in rows] == ["drift_off", "drift_off", "escalate"]
+    # F15: 115.163 - 60 - 100 < 0 s must escalate, at the 5 m start offset.
+    assert rows[2]["lead_time_margin_s"] < 0.0
+    assert rows[2]["point_of_disconnect_m"] == 5.0
+
+
+def test_committed_drift_off_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_drift_oracle(data)
+
+
+def test_api_replay_drift_off_matches_hand_values():
+    assert_drift_oracle(builder().calculate())
+
+
+def test_wrong_drift_value_fails_oracle():
+    data = builder().calculate()
+    data["drift"]["rows"][2]["status"] = "drift_off"
+    with pytest.raises(AssertionError):
+        assert_drift_oracle(data)
+
+
+def test_report_records_revision_g_and_f15_f16():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F15, fixed (revision G).</b>", "<b>F16, fixed (revision H).</b>",
+                   "Table 8.", "Revision G: drift-off", "<td>H</td>"):
+        assert marker in text
+    assert "<b>F16, open" not in text
+
+
+def assert_damping_oracle(data):
+    """Revision I, damping: Rayleigh coefficients and modal ratios by hand."""
+    dm = data["damping"]
+    w1, w2 = 2.0 * math.pi * 0.05, 2.0 * math.pi * 0.5
+    alpha = 2.0 * 0.01 * w1 * w2 / (w1 + w2)
+    beta = 2.0 * 0.01 / (w1 + w2)
+    close(dm["alpha"], alpha)
+    close(dm["beta"], beta)
+    assert (alpha, beta) == pytest.approx((0.00571198664, 0.00578745), rel=1e-6)
+    for row in dm["rows"]:
+        w = 2.0 * math.pi * row["freq_hz"]
+        close(row["zeta"], alpha / (2.0 * w) + beta * w / 2.0)
+    by_f = {row["freq_hz"]: row["zeta"] for row in dm["rows"]}
+    assert by_f[0.05] == pytest.approx(0.01, rel=1e-12)
+    assert by_f[0.5] == pytest.approx(0.01, rel=1e-12)
+    assert by_f[0.158113883008419] == pytest.approx(0.02 * math.sqrt(10.0) / 11.0, rel=1e-12)
+    assert dm["table"]["steel"]["bare"] == 0.003
+    assert dm["f17_unknown_material"].startswith("ValueError: material must be one of")
+    assert dm["f17_unknown_joint"].startswith("ValueError: joint_type must be one of")
+
+
+def test_committed_damping_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_damping_oracle(data)
+
+
+def test_api_replay_damping_matches_hand_values():
+    assert_damping_oracle(builder().calculate())
+
+
+def test_wrong_damping_value_fails_oracle():
+    data = builder().calculate()
+    data["damping"]["beta"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_damping_oracle(data)
+
+
+def test_report_records_revision_i_and_f17_f19():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F17, fixed (revision I).</b>", "<b>F18, fixed (revision I).</b>",
+                   "<b>F19, open (revision I).</b>", "Table 9.", "Table 10.",
+                   "Revision I: damping", "<td>I</td>"):
+        assert marker in text

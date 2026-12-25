@@ -1,0 +1,1 @@
+- Drilling riser stack-ups: `bop_stacks` holds the BOP of the public OrcaFlex example B06 "Running BOP" (180 te, moments of inertia, centre of mass, 10-cylinder stack), read back from the example, with `bop_apparent_mass` as a displaced-volume hand check (149.811 te apparent mass in sea water) (part of #7293).

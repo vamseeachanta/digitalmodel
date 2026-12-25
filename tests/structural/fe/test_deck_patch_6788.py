@@ -308,14 +308,15 @@ def _load_centroid(mesh):
 
 @pytest.mark.parametrize("kw, centre", [
     # Uniform pressure puts the resultant at the area centroid of the loaded
-    # elements. Pedestal (250, 250, r 120), 125 mm target size: x lines 0, 150,
-    # 250, 350 (cx - a, cx, cx + a; a = 100), then 6 x 108.33 mm to 1000. The
+    # elements. Pedestal (250, 250, r 120), 125 mm target size: x lines 0, 75,
+    # 150, 250, 350 (cx - a, cx, cx + a; a = 100), then 6 x 108.33 mm to 1000. The
     # centroid rule loads x 250..783.33 (centroid 1550 / 3) and y 250..750
     # (rows 250-350, 350-425, 425-500, 500-625, 625-750; centroid 500). Lines
     # x = cx and y = cy stay straight under the radial map and the other
     # boundaries lie outside its fade zone (cx +- 150), so these are exact.
     (dict(pedestal=(250.0, 250.0, 120.0, 300.0, 15.0)), (1550.0 / 3.0, 500.0)),
-    # cx = 500: x 208.33..791.67 (4 x 104.17 to 416.67, 2 x 83.33, 4 x 104.17).
+    # cx = 500: a = 120 / 1.2 = 100 mm, so x lines are 10 x 100 mm; the centroid
+    # rule loads x 300..700, centroid 500.
     (dict(pedestal=(500.0, 250.0, 120.0, 300.0, 15.0)), (500.0, 500.0)),
     (dict(pedestal=(250.0, 250.0, 120.0, 300.0, 15.0), footprint=(0.0, 1000.0, 0.0, 1000.0)),
      (500.0, 500.0)),
@@ -350,3 +351,43 @@ def test_footprint_load_matches_element_areas():
     (n,) = [i for i in mesh.nodal_fz if mesh.nodes[i, 1] == 750.0
             and mesh.nodes[i, 0] == pytest.approx(2350.0 / 3.0, abs=1e-9)]
     assert mesh.nodal_fz[n] == pytest.approx(1.0e5 * 0.05078125 / 12.0, rel=1e-12)
+
+
+# After-merge read of #6869, note 3: a girder within np.isclose's 0.01 mm of
+# x = length put its own nodes into the x1 support set.
+@pytest.mark.parametrize("gx", [999.98, 999.995, 999.9975, np.float64(999.995)])
+def test_support_sets_hold_only_edge_plane_nodes(gx):
+    # per_bay 2 (250 mm): the x1 plane holds 9 plate nodes (y half-steps
+    # 0..1000 by 125) and 2 stiffener web nodes below y = 500 (z -100, -200),
+    # 11 in all, as without a girder. A girder at 999.98 has its mid-side
+    # line at 999.99 mm, which np.isclose(x, 1000) also took.
+    mesh = build_mesh(_patch(girder_x=(gx,), girder_h=400.0, girder_t=12.0), per_bay=2)
+    x1 = mesh.edge_nodes["x1"]
+    assert len(x1) == 11 and all(mesh.nodes[n, 0] == 1000.0 for n in x1)
+
+
+def test_y_support_sets_hold_girder_web_ends():
+    # Documented choice (note 2): y0/y1 hold every node on the plane. Girder at
+    # 500, depth 400, per_bay 2: y = 1000 has 9 plate nodes (x half-steps by
+    # 125) and girder web nodes at z -200, -400 (corners) and -100, -300
+    # (mid-sides on the edge), 13 in all; y1 = n_bays * bay_spacing for
+    # NumPy integer input too.
+    mesh = build_mesh(_patch(n_bays=np.int64(2), girder_x=(np.int32(500),),
+                             girder_h=np.int64(400), girder_t=12.0, supports={"y1": (3,)}),
+                      per_bay=2)
+    y1 = mesh.edge_nodes["y1"]
+    assert len(y1) == 13 and all(mesh.nodes[n, 1] == 1000.0 for n in y1)
+    assert sorted({mesh.nodes[n, 2] for n in y1 if mesh.nodes[n, 0] == 500.0}) == [
+        -400.0, -300.0, -200.0, -100.0, 0.0]
+
+
+@pytest.mark.parametrize("kw", [
+    # One ulp from an edge or another girder: the mid-side x rounds onto a
+    # corner, so two nodes would share one coordinate.
+    dict(girder_x=(np.nextafter(1000.0, 0.0),)),
+    dict(girder_x=(np.nextafter(0.0, 1.0),)),
+    dict(girder_x=(500.0, np.nextafter(500.0, 1000.0))),
+])
+def test_refuses_girder_planes_that_collapse_nodes(kw):
+    with pytest.raises(ValueError, match="coincide"):
+        build_mesh(_patch(girder_h=400.0, girder_t=12.0, **kw), per_bay=2)

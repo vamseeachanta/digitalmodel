@@ -1,0 +1,41 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Values are numbers read from the public Orcina A05 example models as held in
+# this repository (docs/domains/orcaflex/examples/modular/A05/), converted from
+# the models' ft, lb and kip units to SI (1 ft = 0.3048 m, 1 lb = 0.45359237 kg,
+# 1 kip = 4448.2216152605 N). tests/data_systems/test_scr_configurations_7289.py
+# test_scr_flex_joint_7289.py (End A flex-joint tables, kip.ft to N.m),
+# test_scr_normal_drag_7289.py (Reynolds-number Cdn table, viscosity ft^2/s to m^2/s) and
+# test_scr_stress_joint_7289.py (TSJ section and OD profile, ft to m)
+# re-read each model file and check every converted value.
+# Not established in this catalogue (#7289): published field SCR configurations
+# (OTC and other papers are paid; open-access papers were not reachable from the
+# run that built this slice), TLP and FPSO hosts, touchdown soil from site data,
+# and cited parametric ranges.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  orcina-a05-semisub:
+    title: "OrcaFlex example A05, Steel catenary riser systems: A05 Catenary with semisub"
+    publisher: "Orcina Ltd"
+    url: "https://www.orcina.com/resources/examples/?key=a"
+    catalogue_number: "A05"
+    revision: "Model file written by OrcaFlex 11.5e; converted to modular YAML on 2026-01-18"
+    date: "2026-01-18"
+    page: "docs/domains/orcaflex/examples/modular/A05/A05 Catenary with semisub/includes/03_environment.yml (KinematicViscosity, ReynoldsNumberCalculation), 02_var_data.yml (Bendingconnectionstiffness: Flexjoint Stiffness; Dragcoefficient: Generic Drag), 01_general.yml (LengthUnits ft), 02_var_data.yml (Linetypediameter: TSJ Profile), 05_line_types.yml (Riser Pipe, Flowline, TSJ; Cdn of every line type on the line), 07_lines.yml (Riser with Flexjoint, Riser with TSJ; first section TSJ)"
+    table: null
+    source_class: "manufacturer_catalogue"
+    reuse_terms: "Orcina publishes no licence for the example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence). Only numerical input values are recorded here, with the file and object they come from; no model file, script or description is reproduced."
+  orcina-a05-spar:
+    title: "OrcaFlex example A05, Steel catenary riser systems: A05 Catenary with spar"
+    publisher: "Orcina Ltd"
+    url: "https://www.orcina.com/resources/examples/?key=a"
+    catalogue_number: "A05"
+    revision: "Model file written by OrcaFlex 11.5e; converted to modular YAML on 2026-01-18"
+    date: "2026-01-18"
+    page: "docs/domains/orcaflex/examples/modular/A05/A05 Catenary with spar/includes/03_environment.yml (KinematicViscosity, ReynoldsNumberCalculation), 02_var_data.yml (Bendingconnectionstiffness: Flexjoint Stiffness; Dragcoefficient: Generic Drag), 05_line_types.yml (Riser Pipe, Flowline; Cdn of every line type on the line), 07_lines.yml (Riser)"
+    table: null
+    source_class: "manufacturer_catalogue"
+    reuse_terms: "Orcina publishes no licence for the example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence). Only numerical input values are recorded here, with the file and object they come from; no model file, script or description is reproduced."

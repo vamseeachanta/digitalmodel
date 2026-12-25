@@ -7,6 +7,8 @@ from pathlib import Path
 
 from assetutilities.common.data import SaveData
 
+from digitalmodel.ansys.runner import aqwa_license_failure_excerpt
+
 
 save_data = SaveData()
 
@@ -71,7 +73,15 @@ class AqwaUtilities:
         return aqwa_exe
 
     def run_aqwa_analysis_as_subprocess(self, cfg, input_file, process="subprocess"):
-        """Return captured exit/MES evidence; execution requires explicit opt-in."""
+        """Return captured exit/MES evidence; execution requires explicit opt-in.
+
+        ``failure_kind`` is ``"license"`` when stdout, stderr or a .MES file
+        written by this run holds a licence denial (the ANSYS runner's shared
+        class, #7050, without AQWA ``I?`` information lines such as the
+        serial fall-back), checked ahead of the exit code; ``"solver_error"`` for
+        any other non-zero exit or a MES status other than PASS; else None.
+        ``license_failure`` holds the matched excerpt, or None.
+        """
         if cfg.get("execution", {}).get("allow_solver") is not True:
             raise ValueError("Native execution is disabled; provide qualified external evidence")
         if process == "launch-only":
@@ -94,6 +104,7 @@ class AqwaUtilities:
         )
         errors, warnings = [], []
         status = "MISSING"
+        content = ""
         if mes_path.exists():
             content = mes_path.read_text(encoding="utf-8", errors="strict")
             errors = [line for line in content.splitlines() if re.search(r"\b(ERROR|FATAL)\b", line, re.I)]
@@ -115,10 +126,24 @@ class AqwaUtilities:
                 if match:
                     body_ids.add(int(match[1]))
             input_sha256["lis"] = hashlib.sha256(lis_path.read_bytes()).hexdigest()
+        license_failure = None
+        for where, text in (("stdout", result.stdout), ("stderr", result.stderr),
+                            ("MES", "" if status == "STALE" else content)):
+            excerpt = aqwa_license_failure_excerpt(text or "")
+            if excerpt is not None:
+                license_failure = f"AQWA {where} reported a licence failure: {excerpt!r}"
+                break
+        if license_failure is not None:
+            failure_kind = "license"
+        elif result.returncode != 0 or status != "PASS":
+            failure_kind = "solver_error"
+        else:
+            failure_kind = None
         body_count = len(body_ids) if body_ids and body_ids == set(range(1, max(body_ids)+1)) else None
         return {"body_count": body_count,
                 "expected_body_count": cfg.get("execution", {}).get("expected_body_count"),
                 "input_sha256": input_sha256,
                 "returncode": result.returncode, "stdout": result.stdout,
                 "stderr": result.stderr, "mes_status": status,
-                "errors": errors, "warnings": warnings}
+                "errors": errors, "warnings": warnings,
+                "failure_kind": failure_kind, "license_failure": license_failure}

@@ -17,6 +17,8 @@ step; APDL solves the static step with PSTRES,ON, then ANTYPE,BUCKLE.
 Girders (#6808): webs in the planes x = girder_x, hanging to z = -girder_h
 (girder_h >= web_h), cut the plate and the stiffener webs at element edges, so
 plate, stiffener and girder webs share the nodes on every intersection line.
+Each edge support set holds every node on its plane: x0/x1 include the
+stiffener web ends and y0/y1 the girder web ends, down to the web depth.
 Pedestal (#6808): a cylindrical shell (cx, cy, radius, height, wall_t) on
 z >= 0. Grid lines at cx +- a and cy +- a (a = radius / 1.2) bound a square
 whose plate nodes are moved radially onto the circle; the move fades to zero
@@ -169,11 +171,11 @@ def _load_weights(xy):
     is exact for N_i * det J of a quadratic serendipity element.
     """
     c, m = xy[:4], xy[4:]
-    area2 = np.cross(c[1] - c[0], c[3] - c[0])
+    area = np.cross(c[1] - c[0], c[3] - c[0])      # parallelogram area, mm^2
     tol = 1e-12 * np.max(np.abs(c - c[0]))
     if (np.all(np.abs(c[0] + c[2] - c[1] - c[3]) <= tol)
             and np.all(np.abs(m - (c + np.roll(c, -1, 0)) / 2) <= tol)):
-        return area2 * np.array([-1 / 12] * 4 + [1 / 3] * 4)
+        return area * np.array([-1 / 12] * 4 + [1 / 3] * 4)
     out = np.zeros(8)
     for u, v, wt in _GAUSS:
         n = np.array([(1 + u * a) * (1 + v * b) * (u * a + v * b - 1) / 4 for a, b in _CORNERS]
@@ -216,6 +218,8 @@ def build_mesh(patch: DeckPatch, per_bay: int) -> Mesh:
         for a, b in zip(breaks[:-1], breaks[1:]):
             n = max(1, math.ceil((b - a) / size - 1e-9))
             out += [a + (b - a) * h / (2 * n) for h in range(1, 2 * n)] + [b]  # b exact
+        if not all(p < q for p, q in zip(out[:-1], out[1:])):
+            raise ValueError("web planes too close: mesh nodes would coincide")
         return out
 
     cx, cy, r, ped_h, _ = patch.pedestal or (0.0, 0.0, 0.0, 0.0, 0.0)
@@ -306,8 +310,10 @@ def build_mesh(patch: DeckPatch, per_bay: int) -> Mesh:
         for n, w in zip(elements[e], 12.0 * _load_weights(nodes[list(elements[e]), :2])):
             twelve[n] += w
     per = -patch.load_n / math.fsum(twelve.values())   # uniform pressure, N per 12 mm^2
-    edge = {"x0": nodes[:, 0] == 0.0, "x1": np.isclose(nodes[:, 0], patch.length),
-            "y0": nodes[:, 1] == 0.0, "y1": np.isclose(nodes[:, 1], patch.n_bays * patch.bay_spacing)}
+    # Exact planes: half_steps ends every span on its break, and the pedestal
+    # map leaves edge nodes in place, so a node near an edge stays off the set.
+    edge = {"x0": nodes[:, 0] == 0.0, "x1": nodes[:, 0] == patch.length,
+            "y0": nodes[:, 1] == 0.0, "y1": nodes[:, 1] == yh[-1]}
     return Mesh(nodes, elements, n_plate,
                 {k: np.flatnonzero(v).tolist() for k, v in edge.items()},
                 {n: c * per for n, c in sorted(twelve.items()) if c},
