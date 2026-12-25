@@ -1,0 +1,1 @@
+- `casing_design` takes a static gas-column result in place of the constant 0.1 psi/ft gas gradient (part of #7827).
