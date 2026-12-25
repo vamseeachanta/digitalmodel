@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 
+from digitalmodel.common.source_digest import source_text_sha256
 from digitalmodel.workflows.installation_numerical_compare import _read_pinned
 from digitalmodel.workflows.installation_numerical_compare_plan import (
     _documents, _preparation_row, _anchor_row, _bind_run, _selected, compare_planned_pair,
@@ -154,7 +155,7 @@ def collect_stage(config_path,config_sha256,pool_result,pool_sha256,output):
     summary=dict(schema_version=1,status='BLOCKED' if any(r['status']=='BLOCKED' for r in rows) else 'REVIEW_REQUIRED',
         requires_review=True,dependent_stage_release=False,engineering_acceptance='NOT EVALUATED',cases=rows,
         created_utc=datetime.now(timezone.utc).isoformat(),config_sha256=config_sha256,pool_sha256=pool_sha256,
-        generator_sha256=sha256(Path(__file__).read_bytes()).hexdigest(),
+        generator_sha256=source_text_sha256(__file__),
         sources=[dict(path=str(p),sha256=h) for p,h in consumed.items()])
     for path,digest in consumed.items():_read_pinned(path,digest,{})
     html=_html(summary);(output/'summary.html').write_text(html,encoding='utf-8')

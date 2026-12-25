@@ -31,7 +31,12 @@ the load: it sets the vertical capacity q_ult * A_s, the adhesion or cohesion
 term of the sliding resistance and the area in the inclination factors.
 q_ult keeps B' and L', so the bearing pressure is not changed. ABS
 Requirements for Data Centers for Marine and Offshore Applications (October
-2026), 2/22, takes 20 % (``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION``).
+2026), 2/22, takes 20 % of the bottom bearing area of a broad mat type support
+(``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION``). ABS does not say how 2/22
+combines with the effective-area method; applying the share to A' rather than
+to the gross area B * L is this module's interpretation. 2/22 also asks for the
+foundation effect in the structural analysis of the barge, which this screen
+does not do.
 
 References: DNV-RP-C212 (Offshore soil mechanics and geotechnical engineering);
 Brinch Hansen J. (1970) "A revised and extended formula for bearing capacity".
@@ -49,8 +54,8 @@ from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 # ABS Requirements for Data Centers for Marine and Offshore Applications
-# (October 2026), 2/22: bottom-founded barge, share of the bottom bearing area
-# taken as unsupported (scour).
+# (October 2026), 2/22: bottom-founded barge with a broad mat type support,
+# share of the bottom bearing area taken as unsupported (scour).
 ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION = 0.20
 
 
@@ -168,6 +173,7 @@ def mudmat_bearing_capacity(
     interface_friction_angle_deg: float | None = None,
     eccentricity_axis: Literal["B", "L"] = "B",
     horizontal_load_kn: float = 0.0,
+    moment_other_axis_knm: float = 0.0,
     unsupported_area_fraction: float = 0.0,
 ) -> BearingCapacityResult:
     """General bearing capacity + sliding for a rectangular mudmat.
@@ -181,6 +187,11 @@ def mudmat_bearing_capacity(
     Returned effective dimensions retain their original axis identities;
     bearing factors use the shorter/longer effective dimensions.
 
+    ``moment_other_axis_knm`` gives two-way eccentricity: its eccentricity
+    e2 = abs(M2)/V reduces the other plan dimension, so B' = B - 2 e_B and
+    L' = L - 2 e_L (Meyerhof 1953; the effective area of DNV-RP-C212). The
+    default 0 leaves the one-way result unchanged.
+
     ``horizontal_load_kn`` is the size of the horizontal load at base level. It
     lowers ``vertical_capacity_kn`` through the load-inclination factors, so that
     value is the vertical capacity available while this horizontal load acts. If
@@ -190,9 +201,11 @@ def mudmat_bearing_capacity(
 
     ``unsupported_area_fraction`` is a real number in [0, 1): the share of the
     effective area taken as unsupported. It defaults to 0. Pass
-    ``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION`` (0.20) for ABS data-centre
-    barges, 2/22. ``effective_area_m2`` stays A'; ``supported_area_m2`` is
-    (1 - fraction) * A'.
+    ``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION`` (0.20) for an ABS
+    data-centre barge on a broad mat type support, 2/22. ``effective_area_m2``
+    stays A'; ``supported_area_m2`` is (1 - fraction) * A'. Taking the share of
+    A' rather than of B * L is an interpretation: ABS does not say how 2/22
+    combines with the effective area.
     """
     unsupported_area_fraction = validate.in_range(
         "unsupported_area_fraction", unsupported_area_fraction, 0.0, 1.0,
@@ -214,6 +227,7 @@ def mudmat_bearing_capacity(
         effective_cohesion_kpa=effective_cohesion_kpa,
         interface_friction_angle_deg=interface_friction_angle_deg,
         horizontal_load_kn=horizontal_load_kn,
+        moment_other_axis_knm=moment_other_axis_knm,
     )
     if width_b_m <= 0.0 or length_l_m <= 0.0:
         raise ValueError("foundation width and length must be positive")
@@ -254,19 +268,21 @@ def mudmat_bearing_capacity(
         raise ValueError("condition must be 'undrained' or 'drained'")
 
     # Effective dimensions (Meyerhof effective area) for moment eccentricity.
+    # Two-way eccentricity: the second moment reduces the other dimension.
     eccentricity = abs(moment_knm) / vertical_load_kn if moment_knm else 0.0
-    b_eff = width_b_m - (2.0 * eccentricity if eccentricity_axis == "B" else 0.0)
-    l_eff = length_l_m - (2.0 * eccentricity if eccentricity_axis == "L" else 0.0)
+    other = abs(moment_other_axis_knm) / vertical_load_kn if moment_other_axis_knm else 0.0
+    e_b, e_l = (eccentricity, other) if eccentricity_axis == "B" else (other, eccentricity)
+    b_eff = width_b_m - 2.0 * e_b
+    l_eff = length_l_m - 2.0 * e_l
     if b_eff <= 0.0 or l_eff <= 0.0:
+        axis = "B" if b_eff <= 0.0 else "L"
         raise ValueError(
-            f"load eccentricity falls outside the base ({eccentricity_axis} - 2e <= 0): "
+            f"load eccentricity falls outside the base ({axis} - 2e <= 0): "
             "foundation overturns"
         )
-    if eccentricity > 0.0:
-        dimension = "width" if eccentricity_axis == "B" else "length"
-        notes.append(
-            f"effective {dimension} reduced for eccentricity e={eccentricity:.3f} m"
-        )
+    for dimension, value in (("width", e_b), ("length", e_l)):
+        if value > 0.0:
+            notes.append(f"effective {dimension} reduced for eccentricity e={value:.3f} m")
     area_eff = b_eff * l_eff
     area_supported = area_eff * (1.0 - unsupported_area_fraction)
     if unsupported_area_fraction > 0.0:

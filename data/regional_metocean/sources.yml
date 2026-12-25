@@ -1,0 +1,16 @@
+# Sources of the regional metocean values in data.json. The values were
+# transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json and
+# are carried unchanged; they were not re-read from the PDF in this change
+# (the cloud network refuses law.resource.org). Values only, with locators.
+schema_version: 1
+sources:
+  api_2int_met_2007:
+    publisher: American Petroleum Institute (API)
+    title: API Bulletin 2INT-MET, Interim Guidance on Hurricane Conditions in the Gulf of Mexico
+    edition_or_date: May 2007
+    url: https://law.resource.org/pub/us/cfr/ibr/002/api.2int-met.2007.pdf
+    locators:
+      gom_west: Table 4.5.1-1A
+      gom_west_central: Table 4.5.2-1A
+    retrieved: "2026-06-18"
+    licence: posted publicly as a document incorporated by reference in US federal regulations (law.resource.org cfr/ibr); values only, with table locators, never text

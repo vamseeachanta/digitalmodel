@@ -1,0 +1,28 @@
+# Weld-fatigue S-N quick-check through the engine (issue #818).
+#
+#   uv run python -m digitalmodel examples/workflows/weld-fatigue-quickcheck/input.yml
+#
+# Writes results/weld_fatigue/weld_fatigue_summary.json, weld_fatigue_result.csv
+# and weld_fatigue_result.html next to this file.
+#
+# Standard: DNV-RP-C203 (S-N class parameters Table 2-1 in air, Table 2-2 in
+# seawater with cathodic protection; thickness effect Sec. 2.4, t_ref 25 mm).
+# The governing edition is open on #1588. Inputs are invented for the example.
+basename: weld_fatigue
+
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true
+
+weld_fatigue:
+  weld_class: F                 # DNV-RP-C203 detail category
+  environment: seawater_cp      # air, seawater_cp or free_corrosion
+  thickness_mm: 40.0            # above t_ref 25 mm, so the thickness effect applies
+  design_life_years: 25.0
+  block_years: 1.0              # calendar period of the histogram below
+  allowable_damage: 1.0         # Palmgren-Miner limit
+  histogram:                    # nominal stress range (MPa) and cycles per block
+    - {stress_range: 28.0, cycles: 1.0e5}
+    - {stress_range: 16.0, cycles: 1.0e6}

@@ -90,6 +90,25 @@ def test_fraction_applies_after_eccentricity():
     assert r.supported_area_m2 == pytest.approx(7.2)
 
 
+def test_fraction_applies_after_two_way_eccentricity():
+    # Main's moment_other_axis_knm (#7365) and the fraction work together.
+    # e_B = 300 / 800 = 0.375 m, B' = 3 - 0.75 = 2.25 m;
+    # e_L = 200 / 800 = 0.25 m, L' = 4 - 0.5 = 3.5 m;
+    # A' = 2.25 * 3.5 = 7.875 m2, A_s = 0.8 * 7.875 = 6.3 m2.
+    # sc = 1 + 0.2 * 2.25 / 3.5 = 1.128571; q_ult = 25 * 5.141593 * 1.128571
+    # = 145.0664 kPa; Q = 145.0664 * 6.3 = 913.918 kN; sliding = 25 * 6.3 = 157.5 kN.
+    r = calculate(
+        moment_knm=300.0, moment_other_axis_knm=200.0, unsupported_area_fraction=0.20
+    )
+    assert r.effective_width_m == pytest.approx(2.25)
+    assert r.effective_length_m == pytest.approx(3.5)
+    assert r.effective_area_m2 == pytest.approx(7.875)
+    assert r.supported_area_m2 == pytest.approx(6.3)
+    assert r.q_ult_kpa == pytest.approx(145.0664, abs=1e-4)
+    assert r.vertical_capacity_kn == pytest.approx(913.918, abs=1e-3)
+    assert r.sliding_capacity_kn == pytest.approx(157.5)
+
+
 @pytest.mark.parametrize("value", [0, np.int32(0), np.float64(0.2), np.int64(0)])
 def test_numpy_and_integer_fractions_are_accepted(value):
     r = calculate(unsupported_area_fraction=value)

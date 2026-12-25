@@ -1,0 +1,1 @@
+- CalculiX tensile bar (#3874): `write_bar_deck` takes `elements_across` and `elements_through` to refine the section; the refined 3D solid and the plane-stress strip agree on the engineering peak stress within 1 %.

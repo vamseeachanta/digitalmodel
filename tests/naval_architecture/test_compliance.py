@@ -110,10 +110,12 @@ class TestComplianceChecks:
             beam_m=stable_vessel["beam_m"],
             draft_m=stable_vessel["draft_m"],
             cb=0.65,
-            actual_z_cm3=500000.0,
+            # Required C1 L^2 B (Cb + 0.7) = 8.9129 * 150^2 * 20 * 1.35
+            # = 5.415e6 cm^3 (#6241).
+            actual_z_cm3=6.0e6,
         )
         assert result["pass"] is True
-        assert result["code"] == "ABS-SVR"
+        assert result["code"] == "IACS-UR-S7"
 
 
 class TestComplianceReport:

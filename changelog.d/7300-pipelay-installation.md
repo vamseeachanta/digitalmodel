@@ -1,0 +1,1 @@
+- Added the cited pipelay installation input catalogue (three S-lay rows from the public Orcina E01, E02 and E03 example models, converted to SI), its loader and a solver-neutral case generator with a worked 18-case matrix (part of #7300).
