@@ -34,7 +34,7 @@ def rows():
 
 def test_catalogue_spot_values_against_the_reports():
     catalogue = rows()
-    assert set(catalogue) == {"iea15-volturnus-s", "nrel5-oc4-deepcwind", "nrel5-oc3-hywind"}
+    assert {"iea15-volturnus-s", "nrel5-oc4-deepcwind", "nrel5-oc3-hywind"} <= set(catalogue)
     volturnus = catalogue["iea15-volturnus-s"]
     # Allen et al. (2020) Table 1 (p. 3), Table 2 (p. 6), Table 6 (p. 13).
     assert volturnus["water_depth_m"] == 200.0

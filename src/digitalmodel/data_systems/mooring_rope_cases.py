@@ -25,8 +25,19 @@ and their difference (wire 32 mm: router 17.4 % below the catalogue). Nylon is
 not bridged: the router needs drag and added-mass coefficients and a fibre
 density that the seed does not hold, so they are not established.
 
+Multi-segment legs: ``chain_segment`` takes a chain row from the cited
+catalogue ``data/mooring_chain`` (``mooring_chain_cases.chain_properties``) and
+``composite_spread_case`` writes legs of several segments, ordered from the
+anchor (End A) to the fairlead (End B), as the modular-generator router builds
+them. A chain bridges only with a cited breaking load (R4 today) and a grade the
+modular generator knows (ORQ is refused). The chain mass is the router's
+0.0219 d^2 kg/m for every grade, and ``mass_note`` reports the difference from
+the catalogue (studless 0.0199 d^2: router 10.05 % above). A leg shorter than
+the straight anchor-to-fairlead distance is refused; no catenary or
+pretension check is made here.
+
 Not covered here (see #7303): connectors, cited diameter ranges, turret and
-CALM layouts, multi-segment chain-rope-chain legs.
+CALM layouts.
 """
 
 from __future__ import annotations
@@ -38,9 +49,14 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.data.mooring_component_schema import find_provenance, load_tables
+from digitalmodel.data_systems.mooring_chain_cases import (
+    DEFAULT_CATALOGUE as CHAIN_CATALOGUE,
+)
+from digitalmodel.data_systems.mooring_chain_cases import chain_properties
 from digitalmodel.parametrics.case_spec import validate_case_spec
 from digitalmodel.parametrics.case_spec_orcaflex import to_modular_spec
 from digitalmodel.solvers.orcaflex.modular_generator.routers.mooring_router import (
+    CHAIN_DATABASE,
     POLYESTER_DEFAULTS,
     WIRE_ROPE_DEFAULTS,
 )
@@ -134,18 +150,62 @@ def rope_segment(material: str, diameter_mm: float, *, length_m: float,
     }
 
 
-def spread_case(segment: dict[str, Any], *, water_depth_m: float, n_legs: int,
-                first_azimuth_deg: float, anchor_radius_m: float, fairlead_radius_m: float,
-                fairlead_z_m: float, vessel_name: str = "Host",
-                case_id: str | None = None) -> dict[str, Any]:
-    """Write an n-leg symmetric spread mooring as a solver-neutral case spec.
+def chain_segment(grade: str, diameter_mm: float, construction: str, *, length_m: float,
+                  segment_length_m: float = 5.0,
+                  directory: str | Path = CHAIN_CATALOGUE) -> dict[str, Any]:
+    """One neutral chain segment from ``data/mooring_chain``, with the router mass comparison.
 
-    Leg i lies at azimuth ``first_azimuth_deg + 360 i / n_legs`` from the host
-    origin; the anchor is at that azimuth and radius on the seabed (z = -depth)
-    and the fairlead at the fairlead radius and level in host axes. The leg
-    azimuth is recorded in ``components``; no OrcaFlex ``LayAzimuth`` is set,
-    because its End A convention is not established from a readable source here.
+    Refuses a grade the modular generator does not hold (``ORQ``) and a chain
+    whose breaking load is not established in the catalogue (R3, R3S, R4S, R5),
+    because the router would otherwise use its own uncited coefficient.
     """
+    if grade not in CHAIN_DATABASE:
+        raise ValueError(f"chain grade {grade!r} has no modular-generator grade "
+                         f"(known: {sorted(CHAIN_DATABASE)}); ORQ chain is not bridged")
+    props = chain_properties(grade, diameter_mm, construction, directory)
+    for key in ("breaking_load_kn", "axial_stiffness_kn", "mass_in_air_kg_per_m"):
+        if props[key] is None:
+            raise ValueError(props["sources"][key])
+    d = props["nominal_diameter_mm"]
+    router = CHAIN_DATABASE[grade]["mass_coeff"] * d**2 * 1000.0
+    catalogue = props["mass_in_air_kg_per_m"]
+    sources = props.pop("sources")
+    props["source"] = "; ".join(f"{k}: {v}" for k, v in sources.items())
+    props["family"] = f"{grade} {construction} chain"
+    return {
+        "material": "chain",
+        "segment_type": "chain",
+        "properties": props,
+        "length_m": _positive("length_m", length_m),
+        "segment_length_m": _positive("segment_length_m", segment_length_m),
+        "mass_note": {"catalogue_kg_per_m": catalogue, "router_kg_per_m": router,
+                      "router_minus_catalogue_pct": 100.0 * (router / catalogue - 1.0),
+                      "status": "OrcaFlex model uses the router mass, not the catalogue mass"},
+    }
+
+
+def _neutral_segment(segment: dict[str, Any]) -> dict[str, Any]:
+    props = segment["properties"]
+    out: dict[str, Any] = {"diameter_m": props["nominal_diameter_mm"] / 1000.0,
+                           "length_m": segment["length_m"],
+                           "breaking_load_kn": props["breaking_load_kn"],
+                           "axial_stiffness_kn": props["axial_stiffness_kn"],
+                           "segment_length_m": segment["segment_length_m"]}
+    if segment["segment_type"] is not None:
+        out = {"type": segment["segment_type"], **out}
+    if segment["segment_type"] == "chain":
+        out["grade"] = props["grade"]
+    return out
+
+
+def _segment_label(segment: dict[str, Any]) -> str:
+    return f"{segment['material']}-{segment['properties']['nominal_diameter_mm']:g}mm"
+
+
+def _spread(segments: list[dict[str, Any]], *, water_depth_m: float, n_legs: int,
+            first_azimuth_deg: float, anchor_radius_m: float, fairlead_radius_m: float,
+            fairlead_z_m: float, vessel_name: str, case_id: str, check_length: bool,
+            component) -> dict[str, Any]:
     depth = _positive("water_depth_m", water_depth_m)
     if isinstance(n_legs, bool) or not isinstance(n_legs, int) or n_legs < 1:
         raise ValueError("n_legs must be a positive integer")
@@ -153,14 +213,15 @@ def spread_case(segment: dict[str, Any], *, water_depth_m: float, n_legs: int,
     r_f = _positive("fairlead_radius_m", fairlead_radius_m)
     z_f = _finite("fairlead_z_m", fairlead_z_m)
     az0 = _finite("first_azimuth_deg", first_azimuth_deg)
-    props = segment["properties"]
-    neutral_segment = {"diameter_m": props["nominal_diameter_mm"] / 1000.0,
-                       "length_m": segment["length_m"],
-                       "breaking_load_kn": props["breaking_load_kn"],
-                       "axial_stiffness_kn": props["axial_stiffness_kn"],
-                       "segment_length_m": segment["segment_length_m"]}
-    if segment["segment_type"] is not None:
-        neutral_segment = {"type": segment["segment_type"], **neutral_segment}
+    if not segments:
+        raise ValueError("a leg needs at least one segment")
+    if check_length:
+        leg = sum(seg["length_m"] for seg in segments)
+        reach = math.hypot(r_a - r_f, z_f + depth)
+        if leg <= reach:
+            raise ValueError(f"leg length {leg:g} m is shorter than the anchor-to-fairlead "
+                             f"distance {reach:.1f} m")
+    neutral = [_neutral_segment(seg) for seg in segments]
     lines, azimuths = [], []
     for i in range(n_legs):
         az = az0 + 360.0 * i / n_legs
@@ -168,20 +229,18 @@ def spread_case(segment: dict[str, Any], *, water_depth_m: float, n_legs: int,
         c, s = math.cos(math.radians(az)), math.sin(math.radians(az))
         lines.append({
             "name": f"Leg{i + 1}",
-            "segments": [copy.deepcopy(neutral_segment)],
+            "segments": copy.deepcopy(neutral),
             "anchor": {"type": "anchor", "position_m": [r_a * c, r_a * s, -depth]},
             "fairlead": {"type": "fairlead", "position_m": [r_f * c, r_f * s, z_f],
                          "vessel": vessel_name},
         })
-    material = f"{segment['material']}-{props['nominal_diameter_mm']:g}mm"
+    sources = "; ".join(dict.fromkeys(seg["properties"]["source"] for seg in segments))
     spec = {
-        "case_id": case_id or f"spread{n_legs}-{material}-wd{depth:g}",
+        "case_id": case_id,
         "basis": {"status": "synthetic",
-                  "statement": (f"generic {n_legs}-leg spread layout, not a design; rope "
-                                f"properties from {props['source']}")},
-        "components": [{"line": line["name"], "leg_azimuth_deg": az,
-                        "material": segment["material"], "family": props["family"],
-                        "mass_note": segment["mass_note"]}
+                  "statement": (f"generic {n_legs}-leg spread layout, not a design; line "
+                                f"properties from {sources}")},
+        "components": [{"line": line["name"], "leg_azimuth_deg": az, **component}
                        for line, az in zip(lines, azimuths)],
         "structure": {"type": "mooring",
                       "vessel": {"name": vessel_name, "type_name": f"{vessel_name} Type",
@@ -195,6 +254,81 @@ def spread_case(segment: dict[str, Any], *, water_depth_m: float, n_legs: int,
     }
     validate_case_spec(spec)
     return spec
+
+
+def spread_case(segment: dict[str, Any], *, water_depth_m: float, n_legs: int,
+                first_azimuth_deg: float, anchor_radius_m: float, fairlead_radius_m: float,
+                fairlead_z_m: float, vessel_name: str = "Host",
+                case_id: str | None = None) -> dict[str, Any]:
+    """Write an n-leg symmetric spread mooring as a solver-neutral case spec.
+
+    Leg i lies at azimuth ``first_azimuth_deg + 360 i / n_legs`` from the host
+    origin; the anchor is at that azimuth and radius on the seabed (z = -depth)
+    and the fairlead at the fairlead radius and level in host axes. The leg
+    azimuth is recorded in ``components``; no OrcaFlex ``LayAzimuth`` is set,
+    because its End A convention is not established from a readable source here.
+    """
+    depth = _positive("water_depth_m", water_depth_m)
+    return _spread([segment], water_depth_m=depth, n_legs=n_legs,
+                   first_azimuth_deg=first_azimuth_deg, anchor_radius_m=anchor_radius_m,
+                   fairlead_radius_m=fairlead_radius_m, fairlead_z_m=fairlead_z_m,
+                   vessel_name=vessel_name,
+                   case_id=case_id or f"spread{n_legs}-{_segment_label(segment)}-wd{depth:g}",
+                   check_length=False,
+                   component={"material": segment["material"],
+                              "family": segment["properties"]["family"],
+                              "mass_note": segment["mass_note"]})
+
+
+def composite_spread_case(segments: list[dict[str, Any]], *, water_depth_m: float,
+                          n_legs: int, first_azimuth_deg: float, anchor_radius_m: float,
+                          fairlead_radius_m: float, fairlead_z_m: float,
+                          vessel_name: str = "Host", leg_name: str | None = None,
+                          case_id: str | None = None) -> dict[str, Any]:
+    """Write an n-leg spread mooring whose legs have several segments.
+
+    ``segments`` (from ``chain_segment`` and ``rope_segment``) are ordered from
+    the anchor (End A) to the fairlead (End B); every leg gets the same build.
+    Layout arguments are as in ``spread_case``. A leg not longer than the
+    straight anchor-to-fairlead distance is refused.
+    """
+    segments = list(segments)
+    depth = _positive("water_depth_m", water_depth_m)
+    name = leg_name or "_".join(_segment_label(seg) for seg in segments)
+    return _spread(segments, water_depth_m=depth, n_legs=n_legs,
+                   first_azimuth_deg=first_azimuth_deg, anchor_radius_m=anchor_radius_m,
+                   fairlead_radius_m=fairlead_radius_m, fairlead_z_m=fairlead_z_m,
+                   vessel_name=vessel_name, case_id=case_id or f"spread{n_legs}-{name}-wd{depth:g}",
+                   check_length=True,
+                   component={"materials": [seg["material"] for seg in segments],
+                              "families": [seg["properties"]["family"] for seg in segments],
+                              "leg_length_m": sum(seg["length_m"] for seg in segments),
+                              "mass_notes": [seg["mass_note"] for seg in segments]})
+
+
+def _with_wave(case: dict[str, Any], wave: dict[str, Any] | None) -> dict[str, Any]:
+    if wave is not None:
+        case["environment"]["wave"] = dict(wave)
+        case["case_id"] += f"-hs{wave['hs_m']:g}-tp{wave['tp_s']:g}"
+        case["load_case"]["type"] = "dynamic"
+        validate_case_spec(case)
+    return case
+
+
+def expand_composite_matrix(*, legs: dict[str, list[dict[str, Any]]],
+                            water_depths_m: list[float],
+                            sea_states: list[dict[str, Any]] | None = None,
+                            **layout: Any) -> list[dict[str, Any]]:
+    """Every combination of water depth, named leg build and sea state, in that order."""
+    if not legs or not water_depths_m:
+        raise ValueError("legs and water_depths_m must not be empty")
+    waves = list(sea_states) if sea_states else [None]
+    cases = [_with_wave(composite_spread_case(legs[name], water_depth_m=depth,
+                                              leg_name=name, **layout), wave)
+             for depth, name, wave in itertools.product(water_depths_m, legs, waves)]
+    if len({c["case_id"] for c in cases}) != len(cases):
+        raise ValueError("repeated inputs give duplicate cases")
+    return cases
 
 
 def expand_matrix(*, components: list[tuple[str, float]], line_length_m: float,
@@ -213,13 +347,7 @@ def expand_matrix(*, components: list[tuple[str, float]], line_length_m: float,
     for depth, (material, diameter), wave in itertools.product(water_depths_m, components, waves):
         segment = rope_segment(material, diameter, length_m=line_length_m,
                                segment_length_m=segment_length_m, directory=directory)
-        case = spread_case(segment, water_depth_m=depth, **layout)
-        if wave is not None:
-            case["environment"]["wave"] = dict(wave)
-            case["case_id"] += f"-hs{wave['hs_m']:g}-tp{wave['tp_s']:g}"
-            case["load_case"]["type"] = "dynamic"
-            validate_case_spec(case)
-        cases.append(case)
+        cases.append(_with_wave(spread_case(segment, water_depth_m=depth, **layout), wave))
     if len({c["case_id"] for c in cases}) != len(cases):
         raise ValueError("repeated inputs give duplicate cases")
     return cases
