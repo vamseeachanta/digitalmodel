@@ -1,0 +1,25 @@
+{
+  "artifacts": {
+    "README.md": "a23a41b69e65f8724581bdc7bacb8878df329293e2deea81d555f61402bbca05",
+    "changes.json": "07d9d15dcfb42ca44762338ed424cc9ff71e10620e596743c9b352079326e586",
+    "index.html": "3af24ab2174a756a2c0ed9b83317a150728bb39ac1ee0f7ce15ff3dcfd3068b1",
+    "results.json": "4a8ca8c65752c04ec3c040e236fa33d8410098285831f09c455b634a95076d75"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "docs/domains/risers/results-exchange/README.md": "ec2a469e39a744b817818459ac18c4a629fc2944d702b8a78fbc8e371e73cbdf",
+    "docs/domains/risers/results-exchange/basis-v1.md": "ea631910e280cf16719a6475f73659a1ec28375aeb8460f37aca27f0ba8ab968",
+    "scripts/reports/build_riser_results_module_report.py": "9afb754c6031be2c0404af919b00a7057ce25744fafabe8a27ba1dd597b3d042",
+    "src/digitalmodel/riser_results/__init__.py": "81a38d940b34f1a75089fa0edb84677705ce9e4c6e48043618316204fe114344",
+    "src/digitalmodel/riser_results/__main__.py": "2fab5a3b8eaff6015c647e20d7551da5cad671ae2cff8f5c23680ada8b368467",
+    "src/digitalmodel/riser_results/exporter.py": "3702c6d772ddb2ebc70896e71a3946cc9c7e070f9f64daf486832a2152beaf35",
+    "src/digitalmodel/riser_results/native.py": "2b006721f2f3af997e9f49e51277864316ae2137bfe39fcb9996420def6fb958",
+    "src/digitalmodel/riser_results/schema.py": "b0b1baa58ae3ba69a5cdae802fafd87c15b58d1666b2537e953f5dbee1e3ed69",
+    "src/digitalmodel/structural/rainflow_cycles.py": "35188d6ca040cc8e5141a37e9736afeb7c69f9196182fc31e86cb45f63c32cd3",
+    "tests/reporting/test_riser_results_module_report.py": "424866e1ab64656b7a93c645c06999a8581ab5d0e624c66da941d5ae035bc8c2",
+    "tests/riser_results/test_review_fixes.py": "2188883cc4abc83d39b01414b3768e84de4c3c7e3f474fa1b48f6e3b113f64bb"
+  }
+}
