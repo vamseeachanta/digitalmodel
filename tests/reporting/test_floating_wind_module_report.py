@@ -356,3 +356,52 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def assert_revision_h(data):
+    """Revision H, tradespace: front and correlations by independent methods."""
+    import statistics
+
+    td = data["tradespace"]
+    rec = td["records"]
+    assert [r["case_id"] for r in rec] == [f"case_000{k}" for k in range(6)]
+    assert [r["param_steel_mass_t"] for r in rec] == [2500.0, 2500.0, 3000.0, 3000.0, 3500.0, 3500.0]
+    assert [r["param_draft"] for r in rec] == [110.0, 130.0] * 3
+    for r in rec:
+        assert r["steel_mass_t"] == r["param_steel_mass_t"]
+    front = [a["case_id"] for a in rec if not any(
+        b["steel_mass_t"] <= a["steel_mass_t"] and b["governing_margin"] >= a["governing_margin"]
+        and (b["steel_mass_t"] < a["steel_mass_t"] or b["governing_margin"] > a["governing_margin"])
+        for b in rec if b is not a)]
+    assert td["front"] == front == ["case_0001", "case_0003", "case_0005"]
+    cols = ["param_steel_mass_t", "param_draft", "governing_margin", "GM_m"]
+    for a in cols:
+        for b in cols:
+            ref = statistics.correlation([r[a] for r in rec], [r[b] for r in rec])
+            assert td["correlation"][a][b] == pytest.approx(ref, abs=1e-12)
+    assert td["correlation"]["param_steel_mass_t"]["param_draft"] == pytest.approx(0.0, abs=1e-15)
+    assert set(td["governing_checks"]) == {"motion"}
+    assert td["f20_unknown_objective"].startswith("ValueError: unknown objective key(s) ['steel_mas']")
+    assert td["f21_unknown_column"].startswith("ValueError: unknown column key(s) ['nope']")
+
+
+def test_committed_revision_h_matches_independent_checks():
+    assert_revision_h(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_h():
+    assert_revision_h(builder().calculate())
+
+
+def test_wrong_revision_h_value_fails_oracle():
+    data = builder().calculate()
+    data["tradespace"]["front"].append("case_0000")
+    with pytest.raises(AssertionError):
+        assert_revision_h(data)
+
+
+def test_report_records_revision_h():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F20, fixed (revision H).</b>", "<b>F21, fixed (revision H).</b>",
+                   "Table 5d.", "[H15]", "<td>H</td>"):
+        assert marker in text
