@@ -34,8 +34,11 @@ INPUTS = (
     ("Flex joints, stress joints and keel joints", "data/riser_joints/data.json", "records", "records"),
     ("Tensioners", "data/riser_tensioners/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
+    ("Steel catenary risers", "data/scr_design_bases/data.json", "records", "published design bases"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
+    ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
+     "joint records"),
     ("Pipelay installation", "data/pipelay_installation/data.json", "records", "records"),
     ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
@@ -49,12 +52,15 @@ INPUTS = (
     ("Metocean", "data/vessels/processed/metocean_criteria.csv", "", "rows"),
     ("Metocean", "data/environmental_load_cases/data.json", "rules", "load-case rule rows"),
     ("Metocean", "data/regional_metocean/data.json", "regions", "regions"),
+    ("Metocean", "data/wave_scatter/data.json", "records", "buoy scatter diagrams"),
     ("Standards crosswalk", "data/riser_database/standards_crosswalk.csv", "", "rows"),
     ("Vessels (drillship basis)", "data/vessels/processed/drillship_basis.json", "dimensions_m", "drillship dimension rows"),
     ("Vessels", "data/vessels/processed/crane_summary.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/particulars.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/rao_datasets.csv", "", "rows"),
     ("Floating wind platforms", "data/floating_wind_platforms/data.json", "records", "records"),
+    ("Subsea structures for lifting and installation", "data/subsea_lift_structures/data.json", "records",
+     "structure records"),
     ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "line_types", "umbilical line types"),
     ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "configurations", "umbilical configurations"),
     ("Metocean", "data/vessels/raw/support__metocean.json", "records", "metocean records"),
@@ -73,7 +79,8 @@ INPUTS = (
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES", "S-N curves"),
 )
 # Rule lists counted by the "rules" selector of data/environmental_load_cases (#7288).
-LOAD_CASE_RULES = ("return_period_rules", "combination_rules", "direction_count_rules")
+LOAD_CASE_RULES = ("return_period_rules", "combination_rules", "direction_count_rules",
+                   "associated_return_period_rules", "alignment_rules")
 # Category, directory, count unit, member suffixes excluded by name. One direct member is one file.
 LIBRARIES = (
     ("Line pipe and tubulars", "config/pipe/", "pipe configuration files", (".bat",)),
@@ -189,6 +196,12 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
         fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
+            citations = sources["citations"]
+            keys = set(citations) if isinstance(citations, dict) else {c.get("id") for c in citations if isinstance(c, dict)}
+            for index, row in enumerate(records):
+                if isinstance(row, dict) and row.get("citation_id") is not None and row["citation_id"] not in keys:
+                    raise ValueError(f"{relative}: {row.get('id', f'record {index}')} citation_id "
+                                     f"{row['citation_id']!r} is not in sources.yml")
             provenance = "citation_id per row resolved in sources.yml"
     elif selector == "rules":
         data = read_json(root, relative)
@@ -494,7 +507,10 @@ def render(register: dict) -> dict[str, bytes]:
              "| 14 | 2026-12-25 | Count the lateral pile p-y method catalogue (#7317) under Soil; resolve each source id in sources.yml. |",
              "| 15 | 2026-12-25 | Count the solver-neutral case-spec examples (#7287) under Analysis inputs; resolve the source id of each cited value in sources.yml. |",
              "| 16 | 2026-12-25 | Count the regional metocean catalogue (#7309) under Metocean; resolve every region and nested citation_id in sources.yml. |",
-             "| 17 | 2026-12-25 | Count the umbilical line types and configurations (#7296); resolve each citation_id in sources.yml. |", "",
+             "| 17 | 2026-12-25 | Count the umbilical line types and configurations (#7296); resolve each citation_id in sources.yml. |",
+             "| 18 | 2026-12-25 | Count the subsea lift-structure catalogue (#7305); resolve each citation_id of a records row in sources.yml. Recount the regional metocean regions (8 after #7617). |",
+             "| 19 | 2026-12-25 | Count the buoy-record wave scatter catalogue (#7313) under Metocean; resolve each citation_id of a records row in sources.yml. |",
+             "| 20 | 2026-12-25 | Count the DNV-OS-E301 (2010) associated return-period and alignment rules (#7288) in the load-case row (12 rule rows); resolve each citation_id in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
