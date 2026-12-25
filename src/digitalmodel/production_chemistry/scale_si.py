@@ -77,7 +77,7 @@ from typing import Iterable, Mapping, Optional, Sequence, Tuple
 
 import pandas as pd
 
-from digitalmodel.common.validate import finite, positive
+from digitalmodel.common.validate import finite, in_range, positive, real
 
 __all__ = [
     "BrineComposition",
@@ -180,10 +180,20 @@ class BrineComposition:
             finite("ph", self.ph)
         if self.co2_mole_fraction_gas is not None:
             _exact_bounds("co2_mole_fraction_gas", self.co2_mole_fraction_gas, 0, 1)
-        if _given(self.density_g_ml) and (
-            self.density_g_ml <= self.tds_mg_l / 1.0e6
-        ):
-            raise ValueError("density_g_ml must exceed TDS in kg/L (water mass > 0)")
+        # Density: None or NaN means "estimate from TDS".  A given value must
+        # be a finite real (bool, inf, text, complex, timedelta refused) and
+        # leave a water mass in (0, 1.05] kg/L: a litre of solution cannot
+        # hold more water than about 1.0 kg, so 1198.4 (kg/m3 typed as g/mL)
+        # is refused instead of scoring a saturated brine as far from scale.
+        if self.density_g_ml is not None:
+            density = real("density_g_ml", self.density_g_ml)
+            if not math.isnan(density):
+                finite("density_g_ml", density)
+                in_range(
+                    "density_g_ml water mass (kg/L)",
+                    density - float(self.tds_mg_l) / 1.0e6,
+                    0, _MAX_WATER_KG_PER_L, low_inclusive=False,
+                )
 
     @property
     def solution_density_g_ml(self) -> float:
@@ -257,6 +267,9 @@ class BrineComposition:
 
 _LB_FT3_TO_G_ML = 0.45359237 / 0.3048**3 / 1000.0
 _DENSITY_MAX_ITER = 200
+#: Upper bound on water mass per litre of solution (kg/L); pure water is
+#: at most 0.99997 kg/L (4 degC), so 1.05 only catches unit mistakes.
+_MAX_WATER_KG_PER_L = 1.05
 
 
 def _given(x: Optional[float]) -> bool:

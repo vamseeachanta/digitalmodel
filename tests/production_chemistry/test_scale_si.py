@@ -15,6 +15,7 @@ Each test is labeled with its anchoring:
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.production_chemistry.scale_si import (
@@ -392,6 +393,34 @@ def test_density_too_low_for_tds_rejected():
         BrineComposition(**SAT_NACL, density_g_ml=0.3)
     with pytest.raises(ValueError, match="density"):
         BrineComposition(na=1.0, density_g_ml=-1.0)
+
+
+@pytest.mark.parametrize("density", [1198.4, 1.0 + 124_686e-6 + 192_279e-6 + 0.0501])
+def test_density_with_too_much_water_rejected(density):
+    """Review round 5, point 2: 1198.4 (kg/m3 typed as g/mL) leaves
+    1198.4 - 0.316965 = 1198.08 kg water per litre and scored halite SI
+    -6.26 on a saturated brine.  Water above 1.05 kg/L is refused; the
+    second case is 0.316965 + 1.0501 g/mL, just over the bound."""
+    with pytest.raises(ValueError, match="water mass"):
+        BrineComposition(**SAT_NACL, density_g_ml=density)
+
+
+@pytest.mark.parametrize(
+    "density",
+    [True, False, np.bool_(True), float("inf"), -float("inf"), "1.1984",
+     1.1984 + 0j, np.timedelta64(1, "s"), np.array([1.1984])],
+    ids=repr,
+)
+def test_density_non_real_or_infinite_refused_when_built(density):
+    """Review round 5, point 2: True read as 1.0 g/mL (water 0.683035 kg/L,
+    SI +0.22) and inf was only refused on use.  Both now fail at build."""
+    with pytest.raises((TypeError, ValueError)):
+        BrineComposition(**SAT_NACL, density_g_ml=density)
+
+
+def test_density_at_water_bound_accepted():
+    """Pure water at 1.05 g/mL (water mass exactly 1.05 kg/L) is kept."""
+    assert BrineComposition(density_g_ml=1.05).water_kg_per_l() == 1.05
 
 
 def test_estimated_density_nonphysical_water_mass_rejected():
