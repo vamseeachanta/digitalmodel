@@ -258,13 +258,22 @@ def test_port_sample_at_one_displacement_rejected_with_numpy_ints(db):
         _db_from(_closed_with_port_sample(data))
 
 
+def _full_port_rows(data):
+    # Mirrored port rows 195-345 deg, with 315 deg set to CYw -0.3 so a direct
+    # read (-0.3) differs from mirroring (-0.25).
+    port = data[(data.heading > 0) & (data.heading < 180)].copy()
+    port["heading"] = 360.0 - port["heading"]
+    for col in ("CYw", "CMw", "CYc", "CMc"):
+        port[col] = -port[col]
+    port.loc[port.heading == 315.0, "CYw"] = -0.3
+    return port
+
+
 def test_port_samples_at_every_displacement_are_read_directly(db):
     data = db.data
-    port = data[data.heading == 45].assign(
-        heading=315.0, CYw=-0.25, CMw=-0.05, CYc=-0.3, CMc=-0.1)
-    full = _db_from(pd.concat([data, port]))
+    full = _db_from(pd.concat([data, _full_port_rows(data)]))
     assert full.has_port_data
-    assert full.get_coefficients(315, DISP).CYw == pytest.approx(-0.25)
+    assert full.get_coefficients(315, DISP).CYw == pytest.approx(-0.3)
     assert full.get_coefficients(315, DISP).table_heading == pytest.approx(315.0)
 
 
@@ -295,11 +304,9 @@ def test_blank_vessel_type_does_not_bypass_mixed_coverage(db, blank):
 
 def test_blank_vessel_type_with_full_port_coverage_reads_directly(db):
     data = db.data
-    port = data[data.heading == 45].assign(
-        heading=315.0, CYw=-0.25, CMw=-0.05, CYc=-0.3, CMc=-0.1)
-    full = _db_from(pd.concat([data, port]).assign(vessel_type=np.nan))
+    full = _db_from(pd.concat([data, _full_port_rows(data)]).assign(vessel_type=np.nan))
     assert full.has_port_data
-    assert full.get_coefficients(315, DISP).CYw == pytest.approx(-0.25)
+    assert full.get_coefficients(315, DISP).CYw == pytest.approx(-0.3)
 
 
 def _mirror_0_to_345(db):
@@ -335,3 +342,87 @@ def test_full_table_without_360_row_wind_sway(db):
     full = _mirror_0_to_345(db)
     c = full.get_coefficients(352.5, DISP)
     assert 2756250.0 * c.CYw == pytest.approx(-114843.75)
+
+
+# --- Second-reader round 4 (fix round 4) -----------------------------------
+
+def test_table_to_195_is_rejected_as_partial_port_coverage():
+    # Point 1: a 0-195 table read 270 deg across 195-360 deg (0 rows as 360):
+    # CY(195) = 0.5 x (180 - 195)/90 = -0.083333, weight 90/165 towards 195,
+    # CYw = -0.045455 instead of -0.5 (Fy 9 % of the right size, no warning).
+    with pytest.raises(ValueError, match="partial port coverage"):
+        _table(range(0, 196, 15))
+
+
+def test_one_row_at_181_is_rejected_as_partial_port_coverage(db):
+    data = db.data
+    extra = data[data.heading == 180].assign(heading=181.0)
+    with pytest.raises(ValueError, match="partial port coverage"):
+        _db_from(pd.concat([data, extra]))
+
+
+def test_lone_port_row_at_every_displacement_is_rejected(db):
+    # The round-2 and round-3 direct-read tests used one 315 row: port set
+    # {180, 315, 360} has a 135 deg gap against 15 deg starboard steps.
+    data = db.data
+    port = data[data.heading == 45].assign(
+        heading=315.0, CYw=-0.25, CMw=-0.05, CYc=-0.3, CMc=-0.1)
+    with pytest.raises(ValueError, match="partial port coverage"):
+        _db_from(pd.concat([data, port]))
+
+
+def test_lone_port_row_at_one_displacement_is_rejected(db):
+    # r3 sparse-displacement case: full port rows at 200,000 t and one 315 row
+    # (CYw -0.3) at 100,000 t. Before the fix 270 deg at 100,000 t read
+    # between 180 (0) and 315 (-0.3): -0.3 x 90/135 = -0.2, against -0.5.
+    data = db.data
+    port = _full_port_rows(data)
+    port = port[(port.displacement == 2 * DISP) | (port.heading == 315.0)]
+    with pytest.raises(ValueError, match="partial port coverage"):
+        _db_from(pd.concat([data, port]))
+
+
+def test_mixed_coverage_message_is_checked_first(db):
+    data = db.data
+    port = data[(data.displacement == 2 * DISP) & (data.heading == 45)].assign(heading=315.0)
+    with pytest.raises(ValueError, match="mixed port coverage"):
+        _db_from(pd.concat([data, port]))
+
+
+def test_full_port_coverage_with_int32_columns_reads_directly(db):
+    data = pd.concat([db.data, _full_port_rows(db.data)])
+    full = OCIMFDatabase.__new__(OCIMFDatabase)
+    full.csv_path = None
+    full.data = data.astype({"displacement": np.int32, "heading": np.int32})
+    full._validate_data()
+    full._setup_interpolators()
+    assert full.has_port_data
+    assert full.get_coefficients(np.int32(315), np.int32(DISP)).CYw == pytest.approx(-0.3)
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, True, "abc", None])
+def test_non_finite_or_non_numeric_heading_in_table_is_refused(db, bad):
+    data = db.data.copy().astype({"heading": object})
+    data.iloc[3, data.columns.get_loc("heading")] = bad
+    obj = OCIMFDatabase.__new__(OCIMFDatabase)
+    obj.csv_path = None
+    obj.data = data
+    with pytest.raises(ValueError, match="heading column must be finite"):
+        obj._detect_port_data()
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.timedelta64(5, "s"), 1 + 2j])
+def test_non_finite_or_non_real_displacement_in_table_is_refused(db, bad):
+    data = db.data.copy().astype({"displacement": object})
+    data.iloc[3, data.columns.get_loc("displacement")] = bad
+    obj = OCIMFDatabase.__new__(OCIMFDatabase)
+    obj.csv_path = None
+    obj.data = data
+    with pytest.raises(ValueError, match="displacement column must be finite"):
+        obj._detect_port_data()
+
+
+def test_fully_missing_heading_column_raises_naming_it(db):
+    text = db.data.drop(columns="heading").to_csv(index=False)
+    with pytest.raises(ValueError, match="heading"):
+        OCIMFDatabase(io.StringIO(text))

@@ -52,6 +52,7 @@ import matplotlib.patches as mpatches
 from mpl_toolkits.mplot3d import Axes3D
 import seaborn as sns
 import warnings
+from digitalmodel.common import validate
 
 # Optional plotly for interactive 3D charts
 try:
@@ -377,11 +378,23 @@ class OCIMFDatabase:
         0-degree row; it carries no port information, so port headings are
         still mirrored from the starboard half. A 360 row that differs from
         the 0 row is ambiguous and rejected. Port samples must cover every
-        displacement or none; mixed coverage is rejected. A table read
-        directly without a 360 row gets its 0 rows appended as 360 rows in
-        _setup_interpolators.
+        displacement or none; mixed coverage is rejected. At each displacement
+        the port samples must also span the arc: the largest gap among 180,
+        the port headings and 360 may not exceed the largest step among the
+        0-180 headings, or the table is rejected as partial port coverage
+        (a 0-195 table would otherwise read 270 deg across 195-360 deg). A
+        table read directly without a 360 row gets its 0 rows appended as
+        360 rows in _setup_interpolators.
+
+        Input domain: the heading and displacement columns must be finite
+        real numbers (checked with digitalmodel.common.validate.finite_values;
+        NaN, booleans, time values, complex values and text are refused).
         """
-        headings = self.data['heading'].astype(float)
+        headings = pd.Series(
+            validate.finite_values('heading column', self.data['heading'].to_numpy()),
+            index=self.data.index)
+        displacements = validate.finite_values(
+            'displacement column', self.data['displacement'].to_numpy())
         keys = ['displacement'] + (['vessel_type'] if 'vessel_type' in self.data else [])
         is_port = (headings > 180) & (headings < 360)
         if is_port.any():
@@ -389,7 +402,7 @@ class OCIMFDatabase:
             # cannot mix mirrored and directly read samples.
             # Group by displacement only: the interpolators ignore vessel_type,
             # and a blank vessel_type would drop rows from the grouping.
-            covered = is_port.groupby(self.data['displacement'].to_numpy(float)).any()
+            covered = is_port.groupby(displacements).any()
             if not covered.all():
                 lacking = [str(k) for k in covered[~covered].index.tolist()]
                 raise ValueError(
@@ -397,6 +410,19 @@ class OCIMFDatabase:
                     f"but missing for {', '.join(lacking)}: mixed port coverage "
                     "cannot be interpolated. Supply port headings for every "
                     "displacement, or for none.")
+            for disp, part in headings.groupby(displacements):
+                h = np.unique(part.to_numpy())
+                stbd = h[h <= 180]
+                port = np.concatenate(([180.0], h[(h > 180) & (h < 360)], [360.0]))
+                stbd_step = np.diff(stbd).max() if stbd.size > 1 else 0.0
+                port_gap = np.diff(port).max()
+                if port_gap > stbd_step + 1e-9:
+                    raise ValueError(
+                        f"Port headings (180-360 deg) at displacement {disp} leave a "
+                        f"{port_gap:g} deg gap, wider than the largest 0-180 deg step "
+                        f"({stbd_step:g} deg): partial port coverage would interpolate "
+                        "across the untabulated arc. Supply port headings over the "
+                        "whole 180-360 deg arc, or none.")
             return True
         if not (headings == 360).any():
             return False
@@ -441,7 +467,9 @@ class OCIMFDatabase:
             The result's ``heading`` is the wrapped request and
             ``table_heading`` the angle used for interpolation, after
             clamping to the table's heading range. A table with port samples
-            for some displacements but not others raises ``ValueError``.
+            for some displacements but not others, or with port samples that
+            leave part of the 180-360 arc untabulated, raises ``ValueError``
+            when the database is loaded.
             A table read directly that has 0 rows but no 360 row uses its 0
             rows as 360 rows, so headings near 360 interpolate toward 0.
         """

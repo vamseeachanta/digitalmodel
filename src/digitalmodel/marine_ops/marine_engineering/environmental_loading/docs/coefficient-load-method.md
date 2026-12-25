@@ -58,7 +58,14 @@ When it applies:
   360 row identical to the 0 row as a closure) is mirrored: a heading `h` above
   180 is read at `360 - h` with `CYw`, `CMw`, `CYc` and `CMc` negated.
 - A table with any sample strictly between 180 and 360 degrees holds its own
-  port data and is read directly, without mirroring.
+  port data and is read directly, without mirroring. Its port samples must
+  span the port arc at every displacement: the largest gap among 180, the
+  port headings and 360 may not exceed the largest step among the 0–180
+  headings, or the table is rejected with `ValueError` ("partial port
+  coverage"). Example: a 0–195 table in 15-degree steps would read 270
+  degrees between 195 and the 360 closure: `CYw = -0.083333 × 90/165 =
+  -0.045455` instead of `-0.5`, about 9 % of the right size, with no warning.
+  The heading and displacement columns must be finite numbers.
 - Such a table needs no 360 row: if it has 0-degree rows and no 360-degree row, its
   0-degree rows are also used as 360-degree rows, so a heading between its last port heading and
   360 interpolates toward the 0 row. Example: a mirror table tabulated 0–345
