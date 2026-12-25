@@ -1,0 +1,1 @@
+- The floating_wind module report revision D works a synthetic three-column semi-submersible with the IEA 15 MW topside by hand (GM 3.989 m, heave 17.982 s, pitch 64.481 s), and `floaters.SemiSubmersible` now refuses infinite and boolean inputs, which gave a NaN or infinite GM or period while `feasible` stayed True, and columns that overlap on their ring (#7105).

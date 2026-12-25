@@ -7,8 +7,9 @@ boolean count was accepted; infinite inputs were accepted) and three open
 findings. Revision B adds the `reliability` and `scaling` drivers, worked by
 hand, and two more fixed defects (F6, F7). Revision C adds the concept
 screen (`floaters`, `screening`) on a synthetic spar, worked by hand, and
-three more fixed defects (F8 to F10). The other floating_wind sub-modules
-are not covered yet.
+three more fixed defects (F8 to F10). Revision D adds a synthetic
+semi-submersible, worked by hand, and two more fixed defects (F12, F13).
+The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
 
