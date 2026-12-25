@@ -1,0 +1,1 @@
+- `process_piping`: module report revision C adds `line_sizing` (velocity screen, Darcy-Weisbach head loss and smallest-NPS selection) with a synthetic water line checked by hand (#7112).
