@@ -54,11 +54,11 @@ Defaults cited below are implementation assumptions, not recommendations.
 |---|---|---|---|
 | `BollardPullResult` | Required fields; no checks | `propulsion` string, `installed_power_kw`, `bp_ahead_t`, `bp_astern_t`, `transverse_pull_t` | [src/digitalmodel/tug/bollard_pull.py:L37-L45] |
 | `EscortForceResult` | Required fields; no checks | `speed_kn`, `steering_force_t`, `braking_force_t`, `exceeds_bollard_pull` boolean | [src/digitalmodel/tug/bollard_pull.py:L48-L55] |
-| `bollard_pull` | Positive `installed_power_kw` by comparison; `propulsion` case-normalized through `Propulsion`; optional `factor_t_per_kw` override is unchecked | `BollardPullResult`; ahead from power times factor; astern and transverse pull still use package factors even with an override | [src/digitalmodel/tug/bollard_pull.py:L58-L95] |
-| `escort_force` | Nonnegative `speed_kn`, positive `lateral_area_m2` by comparisons; `bp_ahead_t`, lift and drag coefficients unchecked; coefficient defaults exist | `EscortForceResult`; dynamic-pressure forces in tonnes-force; comparison flag uses steering force only | [src/digitalmodel/tug/bollard_pull.py:L98-L154] |
-| `WindPart` | Frontal `area_m2`, `shape_coefficient` and `height_coefficient` | One wind load contribution, validated when used | [src/digitalmodel/tug/bollard_pull.py:L157-L163] |
-| `RequiredBollardPull` | Required fields, no checks | `wind_t`, `current_t`, `wave_drift_t`, `tow_force_t`, `required_bp_t` | [src/digitalmodel/tug/bollard_pull.py:L166-L174] |
-| `required_bollard_pull` | Finite nonnegative wind parts, speeds, bow area, drag coefficient and significant wave height. Positive beam and gravity, reflection in [0, 1] and efficiency in (0, 1]. Booleans, text and `None` refused (#6399) | `RequiredBollardPull` for aligned loads at zero tow speed | [src/digitalmodel/tug/bollard_pull.py:L177-L255] |
+| `bollard_pull` | Finite positive `installed_power_kw`; `propulsion` case-normalized through `Propulsion`; optional `factor_t_per_kw` override finite and positive; booleans and text refused (#7113) | `BollardPullResult`; ahead from power times factor; astern and transverse pull still use package factors even with an override | [src/digitalmodel/tug/bollard_pull.py:L58-L99] |
+| `escort_force` | Finite nonnegative `speed_kn` and `bp_ahead_t`, finite positive `lateral_area_m2`, booleans refused (#7113); finite lift and finite nonnegative drag coefficients; coefficient defaults exist | `EscortForceResult`; dynamic-pressure forces in tonnes-force; comparison flag uses steering force only | [src/digitalmodel/tug/bollard_pull.py:L102-L165] |
+| `WindPart` | Frontal `area_m2`, `shape_coefficient` and `height_coefficient` | One wind load contribution, validated when used | [src/digitalmodel/tug/bollard_pull.py:L168-L174] |
+| `RequiredBollardPull` | Required fields, no checks | `wind_t`, `current_t`, `wave_drift_t`, `tow_force_t`, `required_bp_t` | [src/digitalmodel/tug/bollard_pull.py:L177-L185] |
+| `required_bollard_pull` | Finite nonnegative wind parts, speeds, bow area, drag coefficient and significant wave height. Positive beam and gravity, reflection in [0, 1] and efficiency in (0, 1]. Booleans, text and `None` refused (#6399) | `RequiredBollardPull` for aligned loads at zero tow speed | [src/digitalmodel/tug/bollard_pull.py:L188-L266] |
 | `Propulsion` | Enum string values `conventional`, `conventional_nozzle`, `asd`, `tractor_vsp`, `rotor` | Members `CONVENTIONAL`, `CONVENTIONAL_NOZZLE`, `ASD`, `TRACTOR_VSP`, `ROTOR`; unknown value raises `ValueError` | [src/digitalmodel/tug/constants.py:L16-L23] |
 | `OperatingPhase` | Required `name`, `power_fraction`, `duration_h`; constructor unchecked | Phase record; fraction is dimensionless, duration in hours | [src/digitalmodel/tug/emissions.py:L29-L34] |
 | `HybridSizingResult` | Required fields; constructor unchecked | `total_energy_kwh`, `peak_power_kw`, `baseline_engine_kw`, `battery_power_kw`, `battery_energy_kwh`, dimensionless `peak_energy_fraction` | [src/digitalmodel/tug/emissions.py:L38-L46] |
@@ -114,11 +114,11 @@ The implementation routes are:
 
 - Power and propulsion factors produce bollard pull; a caller override changes
   only the ahead factor. Escort forces use dynamic pressure and supplied hull
-  area/coefficients. [src/digitalmodel/tug/bollard_pull.py:L56-L152]
+  area/coefficients. [src/digitalmodel/tug/bollard_pull.py:L56-L163]
 - To estimate continuous pull demand, sum wind by part, bow drag and wave
   drift, then divide by tug efficiency. The six reflection coefficients come
   from [Det Norske Veritas, DNV-RP-H103 (April 2011), ?7.2.6.4, Table 7-1](https://home.hvl.no/ansatte/gste/ftp/MarinLab_files/Litteratur/DNV/rp-h103_2011-04.pdf#page=108).
-  [src/digitalmodel/tug/bollard_pull.py:L177-L255]
+  [src/digitalmodel/tug/bollard_pull.py:L188-L266]
 - Pass `tow_force_t` to `bridle_forces` for the equilibrium split. Each leg
   carries half the forward pull. The transverse forces cancel, and the
   vertical components depend on junction elevation.
@@ -224,7 +224,7 @@ these negative tests. This is inventory consistency, not equation verification.
   [src/digitalmodel/tug/towline.py:L109-L126]
 - Supplying a bollard-pull factor does not override astern/transverse fractions.
   A comparison flag does not establish an operating limit or class compliance.
-  [src/digitalmodel/tug/bollard_pull.py:L78-L93]
+  [src/digitalmodel/tug/bollard_pull.py:L80-L97]
 - Fender search requires an ordered finite contact-band basis and positive
   finite resolution from the caller. Zero resolution divides by zero; negative
   resolution does not define a meaningful search. Tied optima retain the first
