@@ -1,0 +1,27 @@
+{
+  "artifacts": {
+    "README.md": "70fe0db22fc5c8d51d397fd8a082f545db7a57824da7777451be646ed012a803",
+    "changes.json": "be18d4317db06fff0eb1e8ccec23f13faab3e2827b92e3a5e76e7f75496892b0",
+    "index.html": "0dd77ba5f3b5a4bb42509b8b15e98f032f4929f128b30ff6e374dfe1be2af81f",
+    "results.json": "b3cc01365d1361798e142a6528b0dbd0876e75313790732580e2f3b5a8008f6b"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_well_access_module_report.py",
+  "generator_sha256": "19a1ae58368e57d8f942e8a035bc2cac32213b1be2c54ed9db90ccbec3522589",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "reviewed_source_revision": "e0161057e85cc044c559e530e0b22702a069544b",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/well_access/__init__.py": "c1d6a5f54a8a3308e07b0c9e73f92fe1e232845cac3e9c2a1f9e75725400ae28",
+    "src/digitalmodel/well_access/intervention_rates.py": "a30f65a924b2e33b83e8e0a62bc47bc31c8f69b30d8b8dc606941588c3665bd0",
+    "src/digitalmodel/well_access/lifecycle_summary.py": "c2e73360f215fd2f3e371f75223380196475e4215832f9de55b6196c8bdb4625",
+    "src/digitalmodel/well_access/models.py": "5d06470ce20310d1b197f56f052eb232e5012e81cd84f93ea9c677fc099564af",
+    "src/digitalmodel/well_access/resource_queue.py": "d238c765303afc593f3787a495afcafb7db7e9173ec55fdc74f332e122ab621a",
+    "src/digitalmodel/well_access/uptime_rollup.py": "50294d6c1231cc399ef8c13908395c36c87f917bdb09542fbc108f1f08e36114",
+    "tests/reporting/test_well_access_module_report.py": "ca55cb50bdccffcda5e66979445dd34887dc64389e86f73b1437261fd7262213",
+    "tests/well_access/test_well_access.py": "19de720d29b32246583eadaa52082659dfe22b566e8e34d76364b584a11244ea"
+  }
+}
