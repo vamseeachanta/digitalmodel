@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the production_engineering module report: inflow, ESP sizing, outflow, nodal point and method selection (#7109)."""
+"""Build the production_engineering module report: inflow, ESP sizing, outflow, nodal point, method selection and PI diagnostics (#7109)."""
 
 import argparse
 import ast
@@ -18,6 +18,7 @@ ESP = f"{PACKAGE}/esp_pump_hydraulics.py"
 VLP = f"{PACKAGE}/vlp_correlations.py"
 NODAL = f"{PACKAGE}/nodal_solver.py"
 SELECTOR = f"{PACKAGE}/method_selector.py"
+PI_DIAG = f"{PACKAGE}/pi_diagnostics.py"
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -57,9 +58,20 @@ CHANGES = [{
         "raised TypeError (unhashable) instead of the documented ValueError for an "
         "unknown regime; a non-text regime is now refused as unknown."
     ),
+}, {
+    "revision": "E", "date": "2026-12-25",
+    "change": (
+        "Adds pi_diagnostics: the PI and its Pwf-error band, the Darcy radial PI, skin, "
+        "skin pressure drop, flow efficiency and PI ratio worked by hand, and eight triage "
+        "cases that stop at each cause. Fix F15: a NaN choke compared as equal, so the "
+        "triage diagnosed skin damage (S = 29.34) from an unrecorded choke; a water cut "
+        "outside 0 to 1 and a negative GOR were also accepted. Each is now refused."
+    ),
 }]
 SOURCES = [
-    f"{PACKAGE}/__init__.py", MODULE, ESP, VLP, NODAL, SELECTOR,
+    f"{PACKAGE}/__init__.py", MODULE, ESP, VLP, NODAL, SELECTOR, PI_DIAG,
+    "tests/production_engineering/test_pi_triage_inputs_7109.py",
+    "tests/production_engineering/test_pi_diagnostics.py",
     "tests/production_engineering/test_method_selector_regime_7109.py",
     "tests/production_engineering/test_vlp_zero_rate_7109.py",
     "tests/production_engineering/test_nodal_no_flow_7109.py",
@@ -120,6 +132,56 @@ SELECTOR_CASES = [
     ["below Pb, no solution-gas drive", 3000.0, 2000.0, 1000.0, False, False, "oil", False],
     ["gas phase", 3000.0, 2000.0, 2500.0, False, True, "gas", False],
     ["significant skin", 3000.0, 2000.0, 2500.0, False, True, "oil", True],
+]
+PI_INVENTORY = {
+    "PwfSource": ("measured or calculated.", "Enum of the Pwf origin."),
+    "TriageCause": ("None.", "Enum of the triage outcomes."),
+    "PiTestResult": ("Rate [STB/d], drawdown [psi], PI and its band [STB/d/psi], Pwf source and error [psi].",
+                     "Record; low and high change fractions, NaN at zero PI."),
+    "pi_from_test": ("q [STB/d]; Pr, Pwf [psi]; Pwf source; Pwf error [psi], required when calculated.",
+                     "PiTestResult with J = q / (Pr - Pwf) and the band for Pwf -/+ error; unbounded when error >= drawdown."),
+    "ReservoirRockFluid": ("k [md], h [ft], mu [cp], Bo [rb/STB], re and rw [ft].", "Record; kh, mu Bo and ln(re/rw) - 0.75."),
+    "darcy_radial_pi": ("ReservoirRockFluid; skin S.", "Pseudo-steady-state PI [STB/d/psi]; ValueError when ln(re/rw) - 0.75 + S <= 0."),
+    "skin_from_pi": ("Tested and zero-skin PI [STB/d/psi]; re, rw [ft].", "S = (ln(re/rw) - 0.75)(J_ideal / J_test - 1)."),
+    "skin_pressure_drop_psi": ("q [STB/d]; ReservoirRockFluid; S.", "dP_skin = 141.2 q mu Bo S / (k h) [psi]."),
+    "flow_efficiency": ("Pr, Pwf, dP_skin [psi].", "FE = (Pr - Pwf - dP_skin) / (Pr - Pwf)."),
+    "pi_ratio": ("re, rw [ft]; S1, S2.", "J2 / J1 = (ln(re/rw) - 0.75 + S1) / (ln(re/rw) - 0.75 + S2)."),
+    "WellTestPoint": ("q [STB/d]; Pr, Pwf [psi]; Pwf source and error; water cut; GOR [scf/STB]; stabilised; flow regime; choke [/64 in]; lift setting.",
+                      "Record of one test."),
+    "TriageThresholds": ("PI, rate, water-cut and GOR change fractions; choke [/64 in]; Pr drop and Pwf change [psi]; all required.",
+                         "Record; each value finite and nonnegative."),
+    "TriageFinding": ("Step, name, cause found, detail.", "Record of one triage step."),
+    "TriageResult": ("Cause, step, reason, findings, both PI results; skin values at step 5.", "Record."),
+    "pre_stimulation_triage": ("Current and previous WellTestPoint; ReservoirRockFluid or None; TriageThresholds.",
+                               "TriageResult at the first step that finds a cause; ValueError for an invalid test record (F15)."),
+}
+# Revision E: synthetic rock, fluid and tests; not a field case.
+PI_INPUTS = {
+    "band_test": {"q_stb_d": 300.0, "pr_psi": 2000.0, "pwf_psi": 1700.0, "pwf_error_psi": 100.0},
+    "rock_fluid": {"permeability_md": 100.0, "net_pay_ft": 50.0, "oil_viscosity_cp": 1.0,
+                   "oil_fvf_rb_stb": 1.2, "drainage_radius_ft": 1000.0, "wellbore_radius_ft": 0.25},
+    "thresholds": {"pi_change_fraction": 0.05, "rate_drop_fraction": 0.05, "water_cut_change": 0.05,
+                   "gor_change_fraction": 0.10, "choke_change_64ths": 2.0,
+                   "reservoir_pressure_drop_psi": 50.0, "pwf_change_psi": 50.0},
+    "base_test": {"q_oil_stb_d": 1000.0, "pr_psi": 3000.0, "pwf_psi": 2000.0, "pwf_source": "measured",
+                  "pwf_error_psi": None, "water_cut_fraction": 0.1, "gor_scf_stb": 500.0,
+                  "stabilised": True, "flow_regime": "radial", "choke_64ths": 32.0, "lift_setting": "none"},
+}
+# [case, changes to the current test, changes to the previous test, rock and fluid given]
+PI_TRIAGE_CASES = [
+    ["skin damage", {"q_oil_stb_d": 800.0}, {}, True],
+    ["no rock and fluid data", {"q_oil_stb_d": 800.0}, {}, False],
+    ["water cut 0.10 to 0.30", {"q_oil_stb_d": 800.0, "water_cut_fraction": 0.3}, {}, True],
+    ["choke 32 to 40", {"q_oil_stb_d": 800.0, "choke_64ths": 40.0}, {}, True],
+    ["PI held, Pr 3000 to 2800", {"q_oil_stb_d": 800.0, "pr_psi": 2800.0, "pwf_psi": 2000.0}, {"q_oil_stb_d": 1000.0, "pwf_psi": 2000.0}, True],
+    ["PI held, rate held", {}, {}, True],
+    ["calculated Pwf, error 100 psi", {"q_oil_stb_d": 900.0, "pwf_source": "calculated", "pwf_error_psi": 100.0}, {}, True],
+    ["zero rate", {"q_oil_stb_d": 0.0}, {}, True],
+]
+PI_REFUSALS = [
+    ["choke NaN (F15)", {"choke_64ths": "nan"}],
+    ["water cut 1.5 (F15)", {"water_cut_fraction": 1.5}],
+    ["GOR -100 scf/STB (F15)", {"gor_scf_stb": -100.0}],
 ]
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a field case.
 INPUTS = {
@@ -187,7 +249,48 @@ def calculate():
               "composite_bopd": comp.flow_rate(x), "fetkovich_bopd": fet.flow_rate(x)}
              for x in i["sweep_pwf_psi"]]
     return {"inputs": i, "worked": worked, "sweep": sweep, "esp": calculate_esp(),
-            "vlp": calculate_vlp(), "selector": calculate_selector()}
+            "vlp": calculate_vlp(), "selector": calculate_selector(), "pi": calculate_pi()}
+
+
+def calculate_pi():
+    """Revision E: PI band, Darcy PI and skin chain, triage cases and F15 refusals."""
+    import math
+    from digitalmodel.production_engineering import pi_diagnostics as pd
+
+    b = PI_INPUTS["band_test"]
+    band = pd.pi_from_test(b["q_stb_d"], b["pr_psi"], b["pwf_psi"], "calculated", b["pwf_error_psi"])
+    rock = pd.ReservoirRockFluid(**PI_INPUTS["rock_fluid"])
+    thresholds = pd.TriageThresholds(**PI_INPUTS["thresholds"])
+    base = PI_INPUTS["base_test"]
+    pi_ideal = pd.darcy_radial_pi(rock)
+    q_test, drawdown = 800.0, base["pr_psi"] - base["pwf_psi"]
+    skin = pd.skin_from_pi(q_test / drawdown, pi_ideal, rock.drainage_radius_ft, rock.wellbore_radius_ft)
+    dp_skin = pd.skin_pressure_drop_psi(q_test, rock, skin)
+    chain = {"geometry_term": rock.geometry_term(), "pi_ideal_stb_d_psi": pi_ideal,
+             "pi_test_stb_d_psi": q_test / drawdown, "skin": skin, "dp_skin_psi": dp_skin,
+             "flow_efficiency": pd.flow_efficiency(base["pr_psi"], base["pwf_psi"], dp_skin),
+             "pi_ratio_if_skin_removed": pd.pi_ratio(rock.drainage_radius_ft, rock.wellbore_radius_ft, skin, 0.0)}
+    triage = []
+    for case, current, previous, with_rock in PI_TRIAGE_CASES:
+        r = pd.pre_stimulation_triage(pd.WellTestPoint(**{**base, **current}),
+                                      pd.WellTestPoint(**{**base, **previous}),
+                                      rock if with_rock else None, thresholds)
+        triage.append({"case": case, "current": current, "previous": previous, "rock_fluid": with_rock,
+                       "cause": r.cause.value, "step": r.step, "reason": r.reason, "skin": r.skin})
+    refusals = {}
+    for case, changes in PI_REFUSALS:
+        changes = {k: (math.nan if v == "nan" else v) for k, v in changes.items()}
+        try:
+            pd.pre_stimulation_triage(pd.WellTestPoint(**{**base, **changes}), pd.WellTestPoint(**base),
+                                      rock, thresholds)
+        except ValueError as error:
+            refusals[case] = str(error)
+        else:
+            raise RuntimeError("an invalid triage record was not refused")
+    return {"inputs": PI_INPUTS, "band": {"pi_stb_d_psi": band.pi_stb_d_psi, "pi_low_stb_d_psi": band.pi_low_stb_d_psi,
+            "pi_high_stb_d_psi": band.pi_high_stb_d_psi, "low_change_fraction": band.low_change_fraction,
+            "high_change_fraction": band.high_change_fraction, "band_bounded": band.band_bounded},
+            "chain": chain, "triage": triage, "refusals": refusals}
 
 
 def calculate_selector():
@@ -333,6 +436,13 @@ def render(data):
     vn, vg = v["nodal"], v["nodal_green"]
     sel = data["selector"]
     sv = sel["vlp"]
+    pi = data["pi"]
+    pb_, pc = pi["band"], pi["chain"]
+    pi_triage_rows = "".join(
+        f"<tr><td>{esc(r['case'])}</td><td>{esc(r['cause'])}</td><td>{r['step']}</td>"
+        f"<td>{esc(r['reason'])}</td></tr>" for r in pi["triage"])
+    pi_refusal_rows = "".join(
+        f"<tr><td>{esc(k)}</td><td><code>{esc(m)}</code></td></tr>" for k, m in pi["refusals"].items())
     selector_rows = "".join(
         f"<tr><td>{esc(r['case'])}</td><td>{r['pr_psi']:.0f}</td><td>{r['pb_psi']:.0f}</td>"
         f"<td>{r['pwf_psi']:.0f}</td><td>{'yes' if r['multirate'] else 'no'}</td>"
@@ -390,10 +500,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Revision B adds <code>esp_pump_hydraulics</code>. For a synthetic well producing 100 m³/d from a 1000 m dynamic fluid level, with the pump at 1200 m in 0.062 m tubing (Hazen-Williams C 120) and 1000 kPa at the wellhead, the TDH is {ed['total_dynamic_head_m']:.3f} m: {ed['friction_head_m']:.3f} m of friction and {ed['discharge_head_m']:.3f} m of discharge head. A pump of 6.0 m and 0.25 hp per stage needs {ed['stages_required']} stages and {ed['brake_power_hp']:.2f} hp, inside the 250-stage housing and the 80 hp motor rating. The screen is {esc(ed['screening_status'])}, governed by the rate check at {eu['rate_within_range']:.3f} [H, S]. The review found and fixed one defect (F8): at 50 m³/d, below the pump's 80 m³/d minimum, the screen failed but named the passing stage check as governing. The rate check now governs, at a utilization of {el['rate_utilization']:.3f} [S, T]. F9 records what the ESP screen leaves out.</p>
 <p>Revision C adds <code>vlp_correlations</code> and <code>nodal_solver</code>. The outflow model is a simplified single-pass homogeneous traverse, not a published correlation; the Hagedorn-Brown and Beggs-Brill names are deprecated aliases that return the same value. For 1000 bbl/d of water up 5000 ft of 2.441 in tubing at 200 psia wellhead pressure, Pwf is {v['water_pwf_psi']:.3f} psia: a 2366.667 psia static column and 17.739 psi of friction. For 35 °API oil without water and with 500 scf/bbl, Pwf is {v['gas_pwf_psi']:.3f} psia, because the gas lightens the column [H, S]. Against a Vogel well with Pr = Pb = 3000 psi and qmax 2000 bopd, the nodal point is {vn['q_bopd']:.1f} bopd at {vn['pwf_psi']:.3f} psia; an independent bisection on the hand traverse gives the same rate within the solver's 0.1 bopd tolerance [H, T]. The review found and fixed two defects. F10: a zero rate raised ZeroDivisionError; it now returns the static column. F11: a well that cannot flow raised "range() arg 3 must not be zero" or a root-finder sign error; it now raises a ValueError that names the missing intersection. F12 and F13 stay open (section 8).</p>
 <p>Revision D adds <code>method_selector</code>. Nine synthetic IPR cases give the method the docstrings state: linear while the interval stays at or above Pb (Pwf = Pb included), composite when it crosses Pb from an undersaturated reservoir, Vogel when Pr is at or below Pb, and Fetkovich when a multirate test is declared. Below Pb without a confirmed solution-gas drive, for a gas phase and with significant skin, no method is returned and the reason is kept. Only oil screening gets a VLP method, the simplified traverse; every selection stays NOT_EVALUATED for qualification. Fix F14: a list regime raised TypeError instead of the documented ValueError [H, S].</p>
+<p>Revision E adds <code>pi_diagnostics</code>. A test of 300 STB/d at 300 psi drawdown gives J = {pb_['pi_stb_d_psi']:.3f} STB/d/psi; a ±100 psi Pwf error gives a band of {pb_['pi_low_stb_d_psi']:.3f} to {pb_['pi_high_stb_d_psi']:.3f} STB/d/psi ({pb_['low_change_fraction']:+.0%} / {pb_['high_change_fraction']:+.0%}). For k = 100 md, h = 50 ft, μ = 1.0 cp, B<sub>o</sub> = 1.2, r<sub>e</sub> = 1000 ft and r<sub>w</sub> = 0.25 ft, the zero-skin Darcy PI is {pc['pi_ideal_stb_d_psi']:.3f} STB/d/psi. A tested PI of 0.800 gives S = {pc['skin']:.2f}, a skin pressure drop of {pc['dp_skin_psi']:.1f} psi of the 1000 psi drawdown, FE = {pc['flow_efficiency']:.3f} and a PI ratio of {pc['pi_ratio_if_skin_removed']:.3f} if the skin were removed [H, S]. Eight triage cases each stop at the step the docstring orders. Fix F15: a NaN choke compared as equal, so the triage went on to diagnose skin damage (S = 29.34) from an unrecorded choke; a water cut outside 0 to 1 and a negative GOR were also accepted. Each is now refused [S, T].</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> scores production tests, models inflow and outflow and finds the nodal operating point [S]. This report covers its inflow core, <code>ipr_models.py</code>, which the nodal solver and the reconciliation workflow call. Revision B adds <code>esp_pump_hydraulics.py</code>. Revision C adds <code>vlp_correlations</code> and <code>nodal_solver</code>. Revision D adds <code>method_selector</code>. Out of scope, for follow-up reports: <code>test_quality_scorer</code>, <code>nonlinearity_flags</code>, <code>gigo_detector</code> and <code>reconciliation_workflow</code>; <code>pi_diagnostics</code>, <code>marginal_well_economics</code> and <code>workflow</code>.</p>
+<p>The package <code>{PACKAGE}</code> scores production tests, models inflow and outflow and finds the nodal operating point [S]. This report covers its inflow core, <code>ipr_models.py</code>, which the nodal solver and the reconciliation workflow call. Revision B adds <code>esp_pump_hydraulics.py</code>. Revision C adds <code>vlp_correlations</code> and <code>nodal_solver</code>. Revision D adds <code>method_selector</code>. Revision E adds <code>pi_diagnostics</code>. Out of scope, for follow-up reports: <code>test_quality_scorer</code>, <code>nonlinearity_flags</code>, <code>gigo_detector</code> and <code>reconciliation_workflow</code>; <code>marginal_well_economics</code> and <code>workflow</code>.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a field, well or test record. Pressures share one datum; the module does not distinguish gauge from absolute [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -425,6 +536,9 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p><b>Method selection (revision D).</b> <code>select_ipr_model</code> first checks the inputs: each pressure is a finite nonnegative number (not a boolean), each flag a boolean, Pr and Pb positive and Pwf at most Pr. It then applies, in order: a phase other than oil or significant skin is unsupported; a declared multirate test gives Fetkovich; Pwf at or above Pb gives linear; below Pb without solution-gas drive is unsupported; otherwise composite when Pr &gt; Pb, else Vogel. <code>select_vlp_correlation</code> returns the simplified traverse only for the screening regime with an oil phase; the other known regimes are unsupported, and a regime that is not one of the four names is refused. The <code>assess_*</code> functions return the same decision as a record with the rationale, sources and open checks; an unsupported case gives method None with the selector's reason. The selector fits no parameter and states no applicability range [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{module_rows(SELECTOR, SELECTOR_INVENTORY)}</tbody></table>
 <p class="caption">Table 3b. Public names of <code>method_selector.py</code>.</p>
+<p><b>PI diagnostics (revision E).</b> Oil, field units. J = q / (P<sub>r</sub> − P<sub>wf</sub>); the band uses P<sub>wf</sub> ∓ error. J = k h / [141.2 μ B<sub>o</sub> (ln(r<sub>e</sub>/r<sub>w</sub>) − 0.75 + S)] for pseudo-steady state in a circular drainage area; S = (ln(r<sub>e</sub>/r<sub>w</sub>) − 0.75)(J<sub>ideal</sub> / J<sub>test</sub> − 1); ΔP<sub>skin</sub> = 141.2 q μ B<sub>o</sub> S / (k h); FE = (P<sub>r</sub> − P<sub>wf</sub> − ΔP<sub>skin</sub>) / (P<sub>r</sub> − P<sub>wf</sub>); J<sub>2</sub>/J<sub>1</sub> = (X + S<sub>1</sub>) / (X + S<sub>2</sub>) with X = ln(r<sub>e</sub>/r<sub>w</sub>) − 0.75 [P, S]. The triage orders five steps: Pwf uncertainty, depletion, mobility, comparability and skin, and stops at the first that finds a cause. Every screening tolerance is a caller input; the module supplies none [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{module_rows(PI_DIAG, PI_INVENTORY)}</tbody></table>
+<p class="caption">Table 3c. Public names of <code>pi_diagnostics.py</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Linear at 1000 psi: 1.0 × (3000 − 1000) = 2000.0 bopd. Composite: q<sub>b</sub> = 1.0 × (3000 − 2000) = 1000.0 bopd; qmax = 1000 + 2000 / 1.8 = 2111.111 bopd. At 1000 psi, s = 0.5, Vogel factor 1 − 0.1 − 0.2 = 0.7, q = 1000 + 1111.111 × 0.7 = 1777.778 bopd. Inverse at 1500 bopd: factor = 500 / 1111.111 = 0.45, so 0.8 s² + 0.2 s − 0.55 = 0, s = (−0.2 + √1.80) / 1.6 = 0.713525, Pwf = 1427.051 psi; the API returns {w['composite_pwf_at_rate_psi']:.3f} psi, within its 0.1 psi tolerance [H, S].</p>
 <p>Vogel from the test: r<sub>t</sub> = 1200 / 2000 = 0.6, factor (0.4)(1.48) = 0.592, qmax = 800 / 0.592 = 1351.351 bopd. At 600 psi, r = 0.3, factor 1 − 0.06 − 0.072 = 0.868, q = 1172.973 bopd. Inverse at 1000 bopd: 0.8 r² + 0.2 r − 0.26 = 0, r = (−0.2 + √0.872) / 1.6 = 0.458631, Pwf = 917.262 psi [H].</p>
@@ -441,8 +555,14 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>VLP: oil screening gives {esc(str(sv['screening_oil']))}; vertical oil, gas screening and gas condensate give {esc(str(sv['vertical_oil']))}, {esc(str(sv['screening_gas']))} and {esc(str(sv['gas_condensate']))} [S].</p>
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{selector_refusals}</tbody></table>
 <p class="caption">Table 4b. Selector refusals (ValueError).</p>
+<p><b>PI diagnostics (revision E).</b> Band: 300 / 300 = 1.000; 300 / 400 = 0.750 and 300 / 200 = 1.500 STB/d/psi. Darcy PI: X = ln(1000 / 0.25) − 0.75 = ln 4000 − 0.75 = 8.294050 − 0.75 = {pc['geometry_term']:.6f}; J<sub>ideal</sub> = 5000 / (141.2 × 1.2 × {pc['geometry_term']:.6f}) = 5000 / {141.2 * 1.2 * pc['geometry_term']:.3f} = {pc['pi_ideal_stb_d_psi']:.4f} STB/d/psi. Tested 800 STB/d at 1000 psi drawdown, J = 0.800: S = {pc['geometry_term']:.6f} × ({pc['pi_ideal_stb_d_psi']:.4f} / 0.8 − 1) = {pc['skin']:.3f}. ΔP<sub>skin</sub> = 141.2 × 800 × 1.2 × {pc['skin']:.3f} / 5000 = {pc['dp_skin_psi']:.1f} psi; FE = (1000 − {pc['dp_skin_psi']:.1f}) / 1000 = {pc['flow_efficiency']:.3f}; J<sub>2</sub>/J<sub>1</sub> = ({pc['geometry_term']:.4f} + {pc['skin']:.3f}) / {pc['geometry_term']:.4f} = {pc['pi_ratio_if_skin_removed']:.3f} [H].</p>
+<p>Triage: the previous test is 1000 STB/d at P<sub>r</sub> 3000 psi and P<sub>wf</sub> 2000 psi (J = 1.0), water cut 0.10, GOR 500 scf/STB, choke 32/64 in, stabilised; each case changes the current test as named. Tolerances: PI, rate and water cut 0.05; GOR 0.10; choke 2/64 in; P<sub>r</sub> drop and P<sub>wf</sub> change 50 psi. These are synthetic study values, not screening criteria [H].</p>
+<table><thead><tr><th>Case</th><th>Cause</th><th>Step</th><th>Reason from the API</th></tr></thead><tbody>{pi_triage_rows}</tbody></table>
+<p class="caption">Table 4c. Triage outcome of <code>pre_stimulation_triage</code> for each case.</p>
+<table><thead><tr><th>Invalid current test</th><th>Refusal from the public API</th></tr></thead><tbody>{pi_refusal_rows}</tbody></table>
+<p class="caption">Table 4d. Triage refusals (ValueError, F15).</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_production_engineering_module_report.py</code> repeats the arithmetic of section 5 on the committed <a href="results.json">results.json</a>, checks every sweep row against the closed forms, rebuilds the report byte for byte and checks the manifest digests. <code>tests/production_engineering/test_review_findings_7109.py</code> holds the tests for F1 and F2; they failed on the unfixed code (13 failed, 5 passed). <code>tests/production_engineering/test_esp_governing_check_7109.py</code> holds the tests for F8; they failed on the unfixed code (4 failed). <code>test_vlp_zero_rate_7109.py</code> (F10, 3 failed with ZeroDivisionError) and <code>test_nodal_no_flow_7109.py</code> (F11, 2 failed) failed on the unfixed code; the report test repeats the revision C traverse and finds the nodal point by its own bisection. The report test also repeats the ESP arithmetic of section 5. The existing <code>test_ipr_validation.py</code> checks the Vogel calibration against the stabilized-test example cited in the module docstring [T]. No field-data or cross-simulator comparison is made here.</p>
+<p><code>tests/reporting/test_production_engineering_module_report.py</code> repeats the arithmetic of section 5 on the committed <a href="results.json">results.json</a>, checks every sweep row against the closed forms, rebuilds the report byte for byte and checks the manifest digests. <code>tests/production_engineering/test_review_findings_7109.py</code> holds the tests for F1 and F2; they failed on the unfixed code (13 failed, 5 passed). <code>tests/production_engineering/test_esp_governing_check_7109.py</code> holds the tests for F8; they failed on the unfixed code (4 failed). <code>test_vlp_zero_rate_7109.py</code> (F10, 3 failed with ZeroDivisionError) and <code>test_nodal_no_flow_7109.py</code> (F11, 2 failed) failed on the unfixed code; <code>test_pi_triage_inputs_7109.py</code> (F15, 12 failed, 1 passed) failed on the unfixed code, and the report test repeats the revision E chain from the closed forms and checks each triage cause against the step order; the report test repeats the revision C traverse and finds the nodal point by its own bisection. The report test also repeats the ESP arithmetic of section 5. The existing <code>test_ipr_validation.py</code> checks the Vogel calibration against the stabilized-test example cited in the module docstring [T]. No field-data or cross-simulator comparison is made here.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Pwf [psi]</th><th>Linear [bopd]</th><th>Composite [bopd]</th><th>Fetkovich [bopd]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 5. IPR sweep for the undersaturated case (Pr 3000 psi, Pb 2000 psi, PI 1.0 bopd/psi; Fetkovich C 1e-3, n 0.8).</p>
@@ -465,15 +585,18 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F13, open.</b> The traverse constants (z 0.85, 2 cP, holdup exponent 0.85, fresh-water density for oil SG) and the ±5/15/30 % rate bands are fixed and uncited. The bands are a stated screening convention, not a statistical interval. Single-pass mean-pressure evaluation underestimates gas expansion for a long or gassy column; a segmented traverse and a published correlation are not implemented [S].</li>
 <li><b>F14, fixed (revision D).</b> <code>select_vlp_correlation</code> tested the regime with <code>in</code> on a set, so a list raised "unhashable type: 'list'" (TypeError) where the docstring promises ValueError for an unknown regime, and <code>assess_vlp_selection</code> passed it through. A regime that is not text is now refused as unknown: <code>{esc(sel['vlp_refusals']['list'])}</code> [S, T].</li>
 <li><b>Selection limits.</b> The selector reads declared flags; it does not test whether a multirate test is valid, whether the drive is solution gas or whether skin is significant. Fetkovich is returned for any declared multirate test, and its coefficients stay with the caller. No numerical applicability envelope, calibration or original-paper example is evaluated, so a selection is not a qualification [S].</li>
+<li><b>F15, fixed (revision E).</b> <code>pre_stimulation_triage</code> did not check the test records. A NaN choke compared as equal, because <code>abs(nan - x) &gt; tol</code> is False, so step 4 passed and step 5 reported skin damage, S = 29.34, from an unrecorded choke. A water cut of 1.5 and a GOR of −100 scf/STB also passed the mobility step. A water cut outside 0 to 1, a negative GOR and a non-finite or negative choke now raise ValueError before any diagnosis [S, T].</li>
+<li><b>PI diagnostics limits.</b> Single-phase oil above the bubble point, a vertical well in a circular drainage area, no non-Darcy skin, as the module states. The Petroleum Production Systems example reproduced in <code>test_pi_diagnostics.py</code> is steady state; the pseudo-steady-state and skin cases here are checked by hand arithmetic only. Only the Pwf error is propagated; reservoir pressure and the rock and fluid inputs are held fixed [P, S].</li>
 <li>NOT_EVALUATED: skin, non-Darcy flow, gas wells, water cut effects on inflow, transient inflow, future IPR prediction and any field validation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F5 need a decision on refusing rates above the open flow and invalid reservoir records; the nodal solver tests should move with that change. F6 should be closed by a source record checked against the cited texts. F12 is recommended as a small change with its own test. Follow-up reports are recommended for the test-quality chain and the diagnostics and economics modules listed in section 2. The ESP stage curve should be checked against a published pump curve when one is available under a public licence.</p>
+<p>F3 and F5 need a decision on refusing rates above the open flow and invalid reservoir records; the nodal solver tests should move with that change. F6 should be closed by a source record checked against the cited texts. F12 is recommended as a small change with its own test. Follow-up reports are recommended for the test-quality chain and the economics modules listed in section 2. The ESP stage curve should be checked against a published pump curve when one is available under a public licence.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the derivations in sections 4 and 5.</li>
 <li>[V] Vogel, J.V. (1968), Inflow performance relationships for solution-gas drive wells, JPT 20(1), 83-92, <a href="https://doi.org/10.2118/1476-PA">doi:10.2118/1476-PA</a>, Eq. (1), p. 88, as cited in the module docstring; the paper was not re-opened for this report.</li>
+<li>[P] Petroleum Production Systems, second edition (2013), section 1.3.1, equations (1-6) and (1-8), and section 1.4, Example 1-1, equation (1-10), as cited in the <code>pi_diagnostics</code> module docstring; the book was not re-opened for this report.</li>
 <li>[R] <a href="../../../standards/code-provision-source-check-process-thermal-corrosion-economics.yaml">Code provision source check</a>, records <code>prod.ipr.vogel_coefficients</code> (confirmed) and <code>prod.ipr.composite_join</code> (assumed).</li>
 <li>[S] Module source; digests below.</li>
 <li>[T] The test files named in section 6.</li>
@@ -498,6 +621,9 @@ minimum now governs the failed screen). Revision C adds the outflow traverse
 worked by hand, with fixes F10 (zero rate) and F11 (no intersection).
 Revision D adds the method selector (`method_selector.py`) checked against its
 decision rule, with fix F14 (a non-text VLP regime is refused as unknown).
+Revision E adds the PI diagnostics (`pi_diagnostics.py`) worked by hand, with
+fix F15 (the triage refuses a NaN choke, a water cut outside 0 to 1 and a
+negative GOR).
 
 Rebuild from the repository root:
 
