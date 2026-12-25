@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the core thickness screen of hull_wastage_screen (screen.py local screen and decision): code review, CSR BC&OT and UR Z7 thickness screens worked by hand and a measured-thickness sweep. The review found no defect that changes a status; four open findings are recorded.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
