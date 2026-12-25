@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uncertainty module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Uncertainty module report</h1>
+<p>Monte Carlo and Latin Hypercube sampling, evaluator dispatch and output summaries; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the fixed five-row design and y = 2 a + 0.5 b, the public API gives P10 4.900, P50 8.000 and P90 10.000. The standardized regression coefficients are 1.2286 for a and 0.3071 for b, and the Spearman ranks are 1.0000 and -0.8000 [H, S]. For the 50-sample Latin Hypercube Arps study, the cumulative volume at 365 days has P10 247816, P50 301196 and P90 353440 (rate units x days). A share of 0.800 of samples keeps a rate of at least 600 [S]. Every study row agrees with the Arps hyperbolic closed form, and the hand values in section 5 agree to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed: <code>run_matrix</code> took a Python bool output as a number, so a pass/fail flag summarised as 1.0 or 0.0, while <code>numpy.bool_</code> was refused. Three further findings are recorded in section 8. The module propagates the priors the caller gives; it does not choose or justify a prior, and a percentile from it is a sample statistic, not a design value.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: code review, hand-calculated worked example (fixed design through run_matrix with percentiles, standardized regression coefficients and Spearman ranks) and a Latin Hypercube Arps decline study checked row by row against the closed form. run_matrix accepted a Python bool output as a number (True summarised as 1.0) while numpy.bool_ was refused; a boolean output now raises ValueError.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/uncertainty</code> samples priors by Latin Hypercube or independent random design, runs a built-in or dotted-path evaluator on each sample, and summarises one output by percentiles, standardized regression coefficients (tornado) and Spearman rank correlation [S]. The <a href="../../../../src/digitalmodel/uncertainty/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W]. This report covers the public names in the package <code>__all__</code>, one fixed-design worked example and one sampled study.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic [H]. They are not a well, a field or a production forecast.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Fixed design a; b</td><td>1, 2, 3, 4, 5; 5, 3, 4, 1, 2</td><td>-</td><td>[H]</td></tr>
+<tr><td>Fixed model</td><td>y = 2 a + 0.5 b</td><td>-</td><td>[H]</td></tr>
+<tr><td>Prior qi</td><td>uniform 800 to 1200</td><td>rate units</td><td>[H]</td></tr>
+<tr><td>Prior decline</td><td>triangular 0.0005, mode 0.001, 0.002</td><td>1/day</td><td>[H]</td></tr>
+<tr><td>Constants b; days</td><td>0.5; 365</td><td>-; day</td><td>[H]</td></tr>
+<tr><td>Design</td><td>Latin Hypercube, 50 samples, seed 7</td><td>-</td><td>[H]</td></tr>
+<tr><td>Screening rule</td><td>rate &ge; 600</td><td>rate units</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Percentiles use numpy linear interpolation between order statistics: the p-th percentile of n sorted values is at index p (n - 1) / 100. Tornado: inputs and output are z-scored with the population standard deviation and the coefficients solve the least-squares fit of the standardized output on the standardized inputs. For an exactly linear y = &Sigma; c<sub>k</sub> x<sub>k</sub> this gives c<sub>k</sub> &sigma;<sub>k</sub> / &sigma;<sub>y</sub>. Spearman: Pearson correlation of ranks; without ties, 1 - 6 &Sigma; d<sup>2</sup> / (n (n<sup>2</sup> - 1)). Latin Hypercube: one sample in each of n equal-probability strata per input, mapped through the prior quantile function. Arps hyperbolic (Arps 1945): q = q<sub>i</sub> / (1 + b D t)<sup>1/b</sup> and N = q<sub>i</sub> / ((1 - b) D) (1 - (q / q<sub>i</sub>)<sup>1-b</sup>) [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>Evaluator</code></td><td>-</td><td>Protocol: run(sample) returns a mapping of scalar outputs. [S]</td></tr><tr><td><code>Prior</code></td><td>Name; uniform, normal, lognormal or triangular with its parameters.</td><td>Validated prior; frozen() gives the scipy distribution and ppf() maps unit quantiles. [S]</td></tr><tr><td><code>StudyResult</code></td><td>-</td><td>Run matrix, percentiles, tornado, Spearman table and screening fraction. [S]</td></tr><tr><td><code>UncertaintyStudy</code></td><td>Priors, design, evaluator and outputs.</td><td>Validated study front door. [S]</td></tr><tr><td><code>fan</code></td><td>Run matrix; step columns; three percentiles.</td><td>Percentile row per step column. [S]</td></tr><tr><td><code>load_study</code></td><td>YAML path.</td><td>UncertaintyStudy. [S]</td></tr><tr><td><code>percentile_summary</code></td><td>Run matrix; output column; percentiles.</td><td>Percentiles of the output, numpy linear interpolation. [S]</td></tr><tr><td><code>resolve_evaluator</code></td><td>UncertaintyStudy.</td><td>Built-in or dotted-path evaluator callable. [S]</td></tr><tr><td><code>run_matrix</code></td><td>Evaluator; sample matrix.</td><td>Inputs plus finite scalar outputs per row; failures name the row. [S]</td></tr><tr><td><code>run_study</code></td><td>UncertaintyStudy.</td><td>StudyResult. [S]</td></tr><tr><td><code>sample_lhs</code></td><td>Priors; sample count; seed.</td><td>Latin Hypercube sample matrix mapped through the priors. [S]</td></tr><tr><td><code>sample_random</code></td><td>Priors; sample count; seed.</td><td>Independent random sample matrix. [S]</td></tr><tr><td><code>spearman_ranks</code></td><td>Run matrix; inputs; output.</td><td>Spearman rank correlation and p-value per input. [S]</td></tr><tr><td><code>tornado</code></td><td>Run matrix; inputs; output.</td><td>Standardized regression coefficients ranked by magnitude. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>y = 4.5, 5.5, 8.0, 8.5, 11.0. Sorted, P10 is at index 0.4: 4.5 + 0.4 x 1.0 = 4.900; P50 is 8.000; P90 is at index 3.6: 8.5 + 0.6 x 2.5 = 10.000. Both a and b are permutations of 1 to 5, so &sigma;<sub>a</sub> = &sigma;<sub>b</sub> = &radic;2. Their covariance is (-4 + 0 + 0 - 2 - 2) / 5 = -1.6, and var y = 4 x 2 + 0.25 x 2 + 2 x 2 x 0.5 x (-1.6) = 5.3. The coefficients are 2 &radic;2 / &radic;5.3 = 1.2287 for a and 0.5 &radic;2 / &radic;5.3 = 0.3072 for b. y ranks as a does, so the Spearman rank for a is 1. For b the rank differences are 4, 1, 1, -3 and -3, &Sigma; d<sup>2</sup> = 36, giving 1 - 216 / 120 = -0.8 [H].</p>
+<p>Arps check for one sample, q<sub>i</sub> = 1000, D = 0.001/day, b = 0.5, t = 365 days: q = 1000 / 1.1825<sup>2</sup> = 715.151; with b = 0.5, (q / q<sub>i</sub>)<sup>0.5</sup> = 1 / 1.1825 = 0.845666, so N = 1000 / 0.0005 x (1 - 0.845666) = 308,668 rate units x days [H]. The report test applies the closed form to all 50 study rows.</p>
+<table><thead><tr><th>a</th><th>b</th><th>y</th></tr></thead><tbody><tr><td>1</td><td>5</td><td>4.500</td></tr><tr><td>2</td><td>3</td><td>5.500</td></tr><tr><td>3</td><td>4</td><td>8.000</td></tr><tr><td>4</td><td>1</td><td>8.500</td></tr><tr><td>5</td><td>2</td><td>11.000</td></tr></tbody></table>
+<p class="caption">Table 4. Fixed design through <code>run_matrix</code>.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/uncertainty/</code> covers prior validation, both designs, evaluator dispatch and failures, YAML round trips and the study summaries. <code>test_evaluator.py</code> now also refuses boolean outputs. <code>tests/reporting/test_uncertainty_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, checks every study row against the Arps closed form and the one-sample-per-stratum property of the qi design, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator classes are hand arithmetic and an independent closed form; no second sampling library is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Input</th><th>Standardized coefficient</th><th>Rank</th><th>Spearman</th></tr></thead><tbody><tr><td>a</td><td>1.2286</td><td>1</td><td>1.0000</td></tr><tr><td>b</td><td>0.3071</td><td>2</td><td>-0.8000</td></tr></tbody></table>
+<p class="caption">Table 5. Fixed-design sensitivities of y.</p>
+<table><thead><tr><th>Input</th><th>Standardized coefficient</th><th>Rank</th><th>Spearman</th></tr></thead><tbody><tr><td>qi</td><td>0.8540</td><td>1</td><td>0.9430</td></tr><tr><td>decline</td><td>-0.3399</td><td>2</td><td>-0.5032</td></tr></tbody></table>
+<p class="caption">Table 6. Sensitivities of the Arps cumulative volume at 365 days, 50-sample Latin Hypercube.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs and all 50 study rows.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>run_matrix</code> accepted a Python bool output because bool is a Real subclass; True summarised as 1.0. <code>numpy.bool_</code> was already refused. Boolean outputs now raise ValueError [S, T].</li>
+<li><b>F2, open.</b> <code>tornado</code> with perfectly correlated inputs returns the least-squares minimum-norm split without a warning: for a = 1, 2, 3, 4, b = 2 a and y = 1, 2, 3, 4.5 each input receives 0.4972 [S].</li>
+<li><b>F3, open.</b> <code>percentile_summary</code> called directly on a column with a missing value returns NaN for every percentile; <code>run_study</code> refuses missing outputs before summarising [S].</li>
+<li><b>F4, open.</b> The Spearman p-values from <code>spearman_ranks</code> assume independent samples; a Latin Hypercube design is stratified, so the p-values are indicative only [S].</li>
+<li>NOT_EVALUATED: prior selection and justification, correlated priors, convergence of percentiles with sample count, variance-based (Sobol) sensitivity, and the use of any percentile as a design value.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 is recommended to warn when the standardized input matrix is rank deficient. A convergence table (percentiles against sample count) should accompany any study that reports a P10 or P90. Priors for a project study need a cited basis; the module records them but does not check them.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: code review, hand-calculated worked example (fixed design through run_matrix with percentiles, standardized regression coefficients and Spearman ranks) and a Latin Hypercube Arps decline study checked row by row against the closed form. run_matrix accepted a Python bool output as a number (True summarised as 1.0) while numpy.bool_ was refused; a boolean output now raises ValueError.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source, including <code>src/digitalmodel/marine_ops/arps.py</code>; digests below.</li>
+<li>[W] <a href="../../../../src/digitalmodel/uncertainty/docs/agent-pack.md">Uncertainty knowledge pack</a>.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/uncertainty/__init__.py</code>; SHA-256: <code>37cac21e4ae4dd2e9be46f695579cd2be1696fe503df8a35bcbc38fbdcb6b97e</code></li><li><code>src/digitalmodel/uncertainty/analytics.py</code>; SHA-256: <code>dea8f6b86356fc1fac97a6c6c10aaa97d2e80f28abe063b7a62e528e9d393877</code></li><li><code>src/digitalmodel/uncertainty/config.py</code>; SHA-256: <code>4f940eabaf70dea165bea2285dea0967bbff41636c71dfca24a4d401018440c3</code></li><li><code>src/digitalmodel/uncertainty/distributions.py</code>; SHA-256: <code>2fa03d4ba4deca450e0aa59634bef5b0975b6c5b8714eb36f4730a8c06734bcc</code></li><li><code>src/digitalmodel/uncertainty/doe.py</code>; SHA-256: <code>29e95300cf1a7c6383c364b72b32461ccd8e32ecd00ebaf3585470d5bd00a135</code></li><li><code>src/digitalmodel/uncertainty/evaluator.py</code>; SHA-256: <code>462941c2409b16613e29ecfa5b361f015b585c97bbf9699e2f8aaab6c09471dc</code></li><li><code>src/digitalmodel/uncertainty/plots.py</code>; SHA-256: <code>42bcc8c59ee0baa51db8c9cff2eda0217706c4aa13f1eb7470f731cc3231ec0b</code></li><li><code>src/digitalmodel/uncertainty/study.py</code>; SHA-256: <code>7ebfbe47acf64c221945a94fa7c9d28c274af61f085d668fe3743b3e4fd20b63</code></li><li><code>src/digitalmodel/uncertainty/docs/agent-pack.md</code>; SHA-256: <code>0e8d7116ae5750dd1915e5983021c8a6f7834b4e93ca948b0abf19856c887532</code></li><li><code>src/digitalmodel/marine_ops/arps.py</code>; SHA-256: <code>a0b74182a0e150e79327de195d8d2b27f90026d304823b1092f4252dd62dec85</code></li><li><code>scripts/reports/build_uncertainty_module_report.py</code>; SHA-256: <code>0fa2cb17ce6923e1e09c99753548ae5a7685fd3f3a144a9c0f2731df3fb632e7</code></li><li><code>tests/reporting/test_uncertainty_module_report.py</code>; SHA-256: <code>7e4e8ec182f2403e98413fe877cb17a01aae5c78e3264e33699c7bb3fd2dd9f0</code></li><li><code>tests/uncertainty/test_evaluator.py</code>; SHA-256: <code>ceac22dbf20c8989d1e2f3a537028f8dce84d960f281b2826fbbded3c3b37d10</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"fixed": {"percentiles": {"p10": 4.9, "p50": 8.0, "p90": 10.0}, "spearman": [{"coefficient": 0.9999999999999999, "input": "a"}, {"coefficient": -0.7999999999999999, "input": "b"}], "tornado": [{"abs_rank": 1, "coefficient": 1.228590233667903, "input": "a"}, {"abs_rank": 2, "coefficient": 0.30714755841697566, "input": "b"}], "y": [4.5, 5.5, 8.0, 8.5, 11.0]}, "inputs": {"fixed_design": {"a": [1.0, 2.0, 3.0, 4.0, 5.0], "b": [5.0, 3.0, 4.0, 1.0, 2.0]}, "fixed_model": "y = 2 a + 0.5 b", "study": {"doe": {"method": "lhs", "n_samples": 50, "seed": 7}, "evaluator": {"builtin": "arps_decline", "constants": {"b": 0.5, "days": 365.0}}, "outputs": {"primary": "cumulative", "screening": {"metric": "rate", "operator": "\u003e=", "threshold": 600.0}}, "priors": [{"dist": "uniform", "high": 1200.0, "low": 800.0, "name": "qi"}, {"dist": "triangular", "high": 0.002, "low": 0.0005, "mode": 0.001, "name": "decline"}]}}, "study": {"percentiles": {"p10": 247815.75600836962, "p50": 301195.5989636791, "p90": 353440.4332267734}, "runs": [{"cumulative": 226319.5220679523, "decline": 0.0016167032298217384, "qi": 802.9992362671627, "rate": 478.78790793602144}, {"cumulative": 341193.61386083486, "decline": 0.0010962543412553964, "qi": 1121.7945144780385, "rate": 778.9377411257485}, {"cumulative": 336139.72173063754, "decline": 0.001455751340505199, "qi": 1165.5986697207102, "rate": 727.6204564549486}, {"cumulative": 261503.50123592743, "decline": 0.0009446139603344215, "qi": 839.9578775634754, "rate": 611.0992905144776}, {"cumulative": 276510.096681048, "decline": 0.0010130663403321825, "qi": 897.6234445699836, "rate": 639.3550090607872}, {"cumulative": 353285.7100824085, "decline": 0.0011643249624626669, "qi": 1173.5757405854456, "rate": 798.2800759647648}, {"cumulative": 333579.1655751116, "decline": 0.0013193001475125183, "qi": 1133.961043298767, "rate": 736.5699082118973}, {"cumulative": 376333.0108349192, "decline": 0.0008764273365722561, "qi": 1195.9636139283364, "rate": 888.875496658471}, {"cumulative": 222801.01562226977, "decline": 0.0018457928095826507, "qi": 816.0359977325248, "rate": 456.6035527390676}, {"cumulative": 336499.6343853284, "decline": 0.001100184016350867, "qi": 1107.0225661644706, "rate": 767.7626673110544}, {"cumulative": 323383.9725473293, "decline": 0.0008429239266836485, "qi": 1022.2775304141153, "rate": 767.8606981711872}, {"cumulative": 247917.54847222936, "decline": 0.001451075360146002, "qi": 859.0996831658158, "rate": 537.0135570264466}, {"cumulative": 315581.20349583926, "decline": 0.0013632530607783485, "qi": 1079.714557769811, "rate": 692.3529869945663}, {"cumulative": 269076.3321631944, "decline": 0.001331034355743297, "qi": 916.2703517973977, "rate": 593.1187250662405}, {"cumulative": 282802.9171370977, "decline": 0.0013872818515842824, "qi": 970.9661899640719, "rate": 618.2696574792475}, {"cumulative": 322650.3766972452, "decline": 0.0007937469594218637, "qi": 1012.0250125168519, "rate": 772.1245792682238}, {"cumulative": 314940.43157958053, "decline": 0.0008195527622165396, "qi": 991.9056477956599, "rate": 750.5864924280877}, {"cumulative": 270967.9619062394, "decline": 0.000738727667311929, "qi": 842.4637430329453, "rate": 654.1825289429094}, {"cumulative": 270380.4710615631, "decline": 0.0010672020437085196, "qi": 885.0437095151824, "rate": 620.0121384785194}, {"cumulative": 336991.3355487092, "decline": 0.0010332353789924648, "qi": 1097.359618161586, "rate": 776.7884619496498}, {"cumulative": 279861.9737047902, "decline": 0.000908405457468785, "qi": 893.8592055634897, "rate": 657.7077195059029}, {"cumulative": 334615.45286205126, "decline": 0.0011904232541685895, "qi": 1115.9216735210525, "rate": 753.1345043562847}, {"cumulative": 292154.2598846821, "decline": 0.0015502743854072178, "qi": 1026.8822626644599, "rate": 623.9044237333229}, {"cumulative": 314854.3097022872, "decline": 0.0012745799047163813, "qi": 1063.2680351594956, "rate": 699.8271671055231}, {"cumulative": 354832.9415260576, "decline": 0.0006301149851078145, "qi": 1083.9378221095972, "rate": 871.8821041017353}, {"cumulative": 330203.36123619054, "decline": 0.0009960113294995305, "qi": 1069.1098875278867, "rate": 765.5171144164216}, {"cumulative": 265971.15933108947, "decline": 0.0017959682523886985, "qi": 967.525986861236, "rate": 548.8083685567938}, {"cumulative": 275360.2743481025, "decline": 0.0012420382649024335, "qi": 925.4157092299344, "rate": 615.0068810455235}, {"cumulative": 308611.5175498816, "decline": 0.0012180899123642734, "qi": 1033.4692951694474, "rate": 691.7369159160436}, {"cumulative": 348439.017928847, "decline": 0.0010420335335773396, "qi": 1136.1700169247101, "rate": 802.092598649484}, {"cumulative": 340860.5562562647, "decline": 0.0006882287206782616, "qi": 1051.1595499693613, "rate": 829.6580426609662}, {"cumulative": 300952.33780825365, "decline": 0.0008643325125657529, "qi": 954.5883980494978, "rate": 712.1862128709786}, {"cumulative": 229487.27838777844, "decline": 0.0017407956040980674, "qi": 828.4774922624945, "rate": 477.145451110498}, {"cumulative": 294092.206237182, "decline": 0.0009728101506852659, "qi": 948.7800136151682, "rate": 684.2515254792193}, {"cumulative": 293034.5095952692, "decline": 0.0011836360363657174, "qi": 976.2573755916094, "rate": 660.2181820076668}, {"cumulative": 268108.9588563377, "decline": 0.0009852769299872124, "qi": 866.6258786991098, "rate": 622.5944857583164}, {"cumulative": 262779.62783139024, "decline": 0.0014085049094454344, "qi": 905.0073837908039, "rate": 572.7242009373535}, {"cumulative": 252622.63040810608, "decline": 0.0012891186951211639, "qi": 854.9470734735336, "rate": 560.2986122391088}, {"cumulative": 276059.4593699521, "decline": 0.0012469279558728276, "qi": 928.4404146308402, "rate": 616.120274872447}, {"cumulative": 329352.0180270586, "decline": 0.0015370056170828552, "qi": 1155.4422468171258, "rate": 704.671465767078}, {"cumulative": 246899.623833632, "decline": 0.00111804922442217, "qi": 814.4602920402533, "rate": 561.8044978966718}, {"cumulative": 298846.76930615935, "decline": 0.0015046046276422564, "qi": 1043.5813880986618, "rate": 642.369743012711}, {"cumulative": 377514.3808375291, "decline": 0.0007556881389929201, "qi": 1176.9275448464282, "rate": 908.9323149531069}, {"cumulative": 357759.5003166596, "decline": 0.000935150183796412, "qi": 1147.4424458042095, "rate": 837.2703473158887}, {"cumulative": 308545.64164541167, "decline": 0.001603534772797846, "qi": 1092.7123577427428, "rate": 653.9540726595826}, {"cumulative": 296333.7396534988, "decline": 0.0008896879750240709, "qi": 943.6955417064701, "rate": 698.4648756679808}, {"cumulative": 392046.2752056118, "decline": 0.0005823739765447436, "qi": 1188.2581582654873, "rate": 970.9081136557722}, {"cumulative": 301438.86011910456, "decline": 0.0011382925394336847, "qi": 997.4226935217582, "rate": 683.8069391828027}, {"cumulative": 245706.1626809219, "decline": 0.0016819346636664787, "qi": 879.7984250335859, "rate": 515.0663641174721}, {"cumulative": 307199.59881318343, "decline": 0.0010814757689281407, "qi": 1007.7571976449271, "rate": 702.9098849560656}], "screening_fraction": 0.8, "spearman": [{"coefficient": 0.9430492196878751, "input": "qi"}, {"coefficient": -0.5031932773109243, "input": "decline"}], "tornado": [{"abs_rank": 1, "coefficient": 0.8539530233475786, "input": "qi"}, {"abs_rank": 2, "coefficient": -0.33994580211144254, "input": "decline"}]}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: code review, hand-calculated worked example (fixed design through run_matrix with percentiles, standardized regression coefficients and Spearman ranks) and a Latin Hypercube Arps decline study checked row by row against the closed form. run_matrix accepted a Python bool output as a number (True summarised as 1.0) while numpy.bool_ was refused; a boolean output now raises ValueError.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

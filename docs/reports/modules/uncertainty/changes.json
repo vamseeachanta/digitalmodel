@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, hand-calculated worked example (fixed design through run_matrix with percentiles, standardized regression coefficients and Spearman ranks) and a Latin Hypercube Arps decline study checked row by row against the closed form. run_matrix accepted a Python bool output as a number (True summarised as 1.0) while numpy.bool_ was refused; a boolean output now raises ValueError.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
