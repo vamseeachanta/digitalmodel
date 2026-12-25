@@ -11,6 +11,7 @@ import ast
 import importlib.util
 import inspect
 import logging
+import math
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -35,13 +36,23 @@ def analysis_class():
         for node in tree.body
         if isinstance(node, ast.ClassDef) and node.name == CLASS_NAME
     )
+    # #2130: the constructor checks solver_threads with this module function.
+    threads = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "_solver_threads"
+    )
     future = ast.ImportFrom(
         module="__future__", names=[ast.alias(name="annotations")], level=0
     )
     isolated = ast.fix_missing_locations(
-        ast.Module(body=[future, selected], type_ignores=[])
+        ast.Module(body=[future, threads, selected], type_ignores=[])
     )
+    from digitalmodel.common import validate
+
     namespace = {
+        "math": math,
+        "validate": validate,
         "Path": Path,
         "os": SimpleNamespace(name="posix"),
         "logger": logging.getLogger(__name__),

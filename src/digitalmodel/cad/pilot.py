@@ -7,8 +7,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shlex
 import sys
+import threading
 import time
 from dataclasses import asdict, replace
 from importlib.metadata import PackageNotFoundError, version
@@ -21,12 +23,31 @@ from .converter import DwgConverter, convert_dwg
 from .dxf import read_dxf
 from .models import CadGeometry, LengthUnit
 from .reader import read_cad
+from .units import resolve_units
 
 _CHECKS = ("input", "geometry_and_units", "json", "svg", "artifacts")
 _DWG_CHECKS = ("input", "dwg_to_dxf", *_CHECKS[1:])
 _STEP_CHECKS = ("input", "step_check", "stl", "gltf", "artifacts")
 _STEP_SUFFIXES = (".step", ".stp")
 _SVG = "{http://www.w3.org/2000/svg}"
+_WINDOWS = os.name == "nt"
+
+
+def _split_command(text: str) -> list[str]:
+    """Split ``--dwg-command`` text into arguments; no shell runs them.
+
+    POSIX: ``shlex`` shell rules, so a backslash escapes the next character.
+    Windows: backslashes are kept (``shlex`` non-POSIX mode) and one matching
+    pair of surrounding double or single quotes is removed from each argument,
+    so ``C:\\tools\\dwg2dxf.exe`` and ``"C:\\Program Files\\x.exe"`` both work.
+    Unbalanced quotes raise ``ValueError`` on both.
+    """
+    if not _WINDOWS:
+        return shlex.split(text)
+    return [
+        part[1:-1] if len(part) >= 2 and part[0] == part[-1] and part[0] in "\"'" else part
+        for part in shlex.split(text, posix=False)
+    ]
 
 
 def _write_svg(geometry: CadGeometry, destination: Path) -> None:
@@ -151,7 +172,9 @@ def _convert(
             return row
         if kind == "dwg":
             # The converter reads the digest-identified snapshot and keeps its
-            # DXF and log in this input's directory, not the caller's work_dir.
+            # DXF and log in a fresh cad-converter-* subfolder of this input's
+            # directory, not the caller's work_dir. mkdtemp returns an absolute
+            # folder (Python 3.12), so ``output`` must be absolute here too.
             converted = convert_dwg(snapshot, replace(converter, work_dir=directory))
             row["checks"]["dwg_to_dxf"] = "pass"
             row["outputs"]["dxf"] = converted.relative_to(output).as_posix()
@@ -215,18 +238,30 @@ def run_dxf_pilot(
     A ``.dwg`` input is converted by ``dwg_converter`` (a ``DwgConverter``,
     required when any DWG input is given) and the DXF it writes then gets the
     DXF checks; ``dwg_to_dxf`` fails on a nonzero exit, a timeout or no output.
-    Its ``timeout_seconds`` must be real, finite and > 0 (``validate.positive``;
-    booleans are refused). Each conversion runs in, and keeps its DXF and log
-    in, that input's numbered directory; the converter's ``work_dir`` is unused.
+    Its ``timeout_seconds`` must be real, finite, > 0 and <= ``threading.TIMEOUT_MAX``
+    (``validate.in_range``; booleans are refused). Each conversion runs in, and
+    keeps its DXF and log in, a fresh ``cad-converter-*`` subfolder of that input's
+    numbered directory, and ``outputs.dxf`` records that path; the converter's
+    ``work_dir`` is unused. A relative ``output`` is resolved against the current
+    directory once, before any input is read.
     A converted DXF shows the tool ran, not that its geometry is faithful.
 
-    Only inputs passing all five checks count toward the issue's 90% target.
+    ``paths`` is a sequence (not one ``str``, bytes or path) of ``str`` or
+    ``os.PathLike`` entries; ``output`` is one ``str`` or path; ``units`` is None
+    or one of m, mm, cm, in, ft. Other values raise before the destination exists.
+
+    Only inputs passing all of their checks (five for DXF and STEP, six for DWG)
+    count toward the issue's 90% target.
     Partial files from failures are retained but are absent from ``outputs``.
     The report uses indices and digests rather than source names or locations.
     An existing destination is refused; no input or earlier output is replaced.
     """
     started = time.perf_counter()
+    if isinstance(paths, (str, bytes, os.PathLike)):
+        raise TypeError("paths must be a sequence of DXF, DWG or STEP paths")
     sources = [Path(path) for path in paths]
+    if units is not None:
+        resolve_units(None, units)
     if not sources:
         raise ValueError("Supply at least one DXF or STEP input")
     deflection = None
@@ -237,10 +272,13 @@ def run_dxf_pilot(
     if dwg_converter is not None:
         if not isinstance(dwg_converter, DwgConverter):
             raise TypeError("dwg_converter must be a DwgConverter")
-        validate.positive("dwg_converter.timeout_seconds", dwg_converter.timeout_seconds)
+        validate.in_range(
+            "dwg_converter.timeout_seconds", dwg_converter.timeout_seconds,
+            0, threading.TIMEOUT_MAX, low_inclusive=False,
+        )
     elif any(path.suffix.casefold() == ".dwg" for path in sources):
         raise ValueError("dwg_converter is required for DWG inputs")
-    destination = Path(output)
+    destination = Path(output).absolute()
     destination.mkdir(parents=True, exist_ok=False)
     rows = [
         _convert(path, index, destination, units, deflection, dwg_converter)
@@ -285,15 +323,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--units", choices=("m", "mm", "cm", "in", "ft"))
     parser.add_argument("--step-deflection", type=float, help="STEP chord deflection, m")
     parser.add_argument("--dwg-command", help="DWG to DXF argument vector with "
-                        "{input} and {output}; split like a shell line, never run by one")
-    parser.add_argument("--dwg-timeout", type=float, help="DWG converter timeout, s")
+                        "{input} and {output}; split by shlex (POSIX rules, or keeping "
+                        "backslashes on Windows), never run by a shell")
+    parser.add_argument("--dwg-timeout", type=float, help="DWG converter timeout, s "
+                        "(> 0, at most threading.TIMEOUT_MAX)")
     args = parser.parse_args(argv)
     try:
         converter = None
         if args.dwg_command is not None:
             if args.dwg_timeout is None:
                 raise ValueError("--dwg-timeout is required with --dwg-command")
-            converter = DwgConverter(command=tuple(shlex.split(args.dwg_command)),
+            converter = DwgConverter(command=tuple(_split_command(args.dwg_command)),
                                      timeout_seconds=args.dwg_timeout,
                                      work_dir=args.output)
         report = run_dxf_pilot(args.inputs, args.output, units=args.units,
