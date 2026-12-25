@@ -416,3 +416,49 @@ def test_report_records_revision_j_and_f20_f21():
     for marker in ("<b>F20, fixed (revision J).</b>", "<b>F21, fixed (revision J).</b>",
                    "Table 11.", "Revision J: response correction", "<td>J</td>"):
         assert marker in text
+
+
+def assert_conductor_oracle(data):
+    """Revision K, conductor_response: beta, M0, analytic peak and profile by hand."""
+    cd = data["conductor"]
+    close(cd["beta_per_m"], (4.0e5 / (4.0 * 1.0e9)) ** 0.25)
+    close(cd["beta_per_m"], 0.1)
+    close(cd["stand_off_moment_nm"], 100.0e3 * 5.0)
+    bx = math.atan(0.5)
+    close(cd["peak_x_m"], bx / 0.1)
+    close(cd["peak_moment_nm"], math.exp(-bx) * (500.0e3 * (math.cos(bx) + math.sin(bx))
+                                                 + 1.0e6 * math.sin(bx)))
+    assert cd["grid_max_moment_nm"] <= cd["peak_moment_nm"]
+    assert 0.0 <= cd["grid_shortfall_pct"] < 0.05
+    close(cd["soil_only_peak_nm"], math.exp(-math.pi / 4.0) * math.sin(math.pi / 4.0) * 1.0e6)
+    close(cd["peak_ratio"], cd["peak_moment_nm"] / cd["soil_only_peak_nm"])
+    close(cd["profile"][0]["moment_nm"], 500.0e3)
+    x = 10.0
+    close(cd["profile"][2]["moment_nm"], math.exp(-1.0) * (500.0e3 * (math.cos(1.0) + math.sin(1.0))
+                                                           + 1.0e6 * math.sin(1.0)))
+    for key in ("f22_large_beta", "f22_zero_beta", "f22_moment_overflow"):
+        assert cd[key].startswith("ValueError:"), cd[key]
+    assert x == cd["profile"][2]["x_m"]
+
+
+def test_committed_conductor_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_conductor_oracle(data)
+
+
+def test_api_replay_conductor_matches_hand_values():
+    assert_conductor_oracle(builder().calculate())
+
+
+def test_wrong_conductor_value_fails_oracle():
+    data = builder().calculate()
+    data["conductor"]["peak_moment_nm"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_conductor_oracle(data)
+
+
+def test_report_records_revision_k_and_f22_f23():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F22, fixed (revision K).</b>", "<b>F23, fixed (revision K).</b>",
+                   "Table 12.", "Revision K: conductor moment", "<td>K</td>"):
+        assert marker in text
