@@ -43,25 +43,73 @@
       "upward_heave_m": -12.0
     }
   ],
+  "conductor": {
+    "beta_per_m": 0.1,
+    "f22_large_beta": "ValueError: beta = (k / (4 EI))^(1/4) = inf 1/m gives no finite grid depth; check soil_modulus_n_per_m2 and ei_nm2",
+    "f22_moment_overflow": "ValueError: stand-off moment H * h_stack = inf N.m or H / beta is not finite",
+    "f22_zero_beta": "ValueError: beta = (k / (4 EI))^(1/4) = 0.0 1/m gives no finite grid depth; check soil_modulus_n_per_m2 and ei_nm2",
+    "grid_max_moment_nm": 703040.79,
+    "grid_shortfall_pct": 0.026449777,
+    "inputs": {
+      "ei_nm2": 1000000000.0,
+      "profile_x_m": [
+        0.0,
+        5.0,
+        10.0,
+        20.0,
+        40.0
+      ],
+      "shear_n": 100000.0,
+      "soil_modulus_n_per_m2": 400000.0,
+      "stand_off_m": 5.0
+    },
+    "peak_moment_nm": 703226.7919152569,
+    "peak_ratio": 2.1812452304078818,
+    "peak_x_m": 4.636476090008061,
+    "profile": [
+      {
+        "moment_nm": 500000.0,
+        "x_m": 0.0
+      },
+      {
+        "moment_nm": 702319.7974268732,
+        "x_m": 5.0
+      },
+      {
+        "moment_nm": 563722.8686528748,
+        "x_m": 10.0
+      },
+      {
+        "moment_nm": 156430.36221260118,
+        "x_m": 20.0
+      },
+      {
+        "moment_nm": -26777.932082060728,
+        "x_m": 40.0
+      }
+    ],
+    "soil_only_peak_nm": 322396.9419448344,
+    "stand_off_moment_nm": 500000.0
+  },
   "correction": {
     "down": {
-      "corrected_deg": 1.2000000000000008,
-      "decision_deg": 1.5000000000000002,
-      "raw_deg": 1.5000000000000002,
+      "corrected_deg": 1.2,
+      "decision_deg": 1.5,
+      "raw_deg": 1.5,
       "status": "active",
-      "utilisation": 0.7500000000000001
+      "utilisation": 0.75
     },
     "f20_minus_one_deg": 0.5,
     "f21_nan_limit": "ValueError: fj_max_limit_deg must be finite, got nan",
     "f21_zero_limit": "ValueError: fj_max_limit_deg must be finite and positive, got 0.0",
     "fit_up": {
       "lower": {
-        "bias": 4.950088270260303e-16,
-        "scale": 0.8000000000000002,
+        "bias": 0.0,
+        "scale": 0.8,
         "status": "active"
       },
       "upper": {
-        "bias": 0.10000000000000034,
+        "bias": 0.1,
         "scale": 1.2,
         "status": "active"
       }
@@ -113,18 +161,18 @@
       "utilisation": 1.25
     },
     "seven_pairs": {
-      "corrected_deg": 1.5000000000000002,
-      "decision_deg": 1.5000000000000002,
-      "raw_deg": 1.5000000000000002,
+      "corrected_deg": 1.5,
+      "decision_deg": 1.5,
+      "raw_deg": 1.5,
       "status": "escalate",
-      "utilisation": 0.7500000000000001
+      "utilisation": 0.75
     },
     "up": {
-      "corrected_deg": 1.9000000000000006,
-      "decision_deg": 1.9000000000000006,
-      "raw_deg": 1.5000000000000002,
+      "corrected_deg": 1.9,
+      "decision_deg": 1.9,
+      "raw_deg": 1.5,
       "status": "active",
-      "utilisation": 0.9500000000000003
+      "utilisation": 0.95
     }
   },
   "damping": {
