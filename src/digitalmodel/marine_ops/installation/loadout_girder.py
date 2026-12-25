@@ -69,10 +69,14 @@ class LoadoutGirder:
 
 
 def _blocks_on_hull(name: str, centre: np.ndarray, length: np.ndarray, hull: float):
+    # A block flush with a hull end can land a few ulp outside it once
+    # centre +/- length/2 is rounded (e.g. a cargo front at the bow of a
+    # 120.3 m hull); accept that rounding and clip, refuse a real overhang.
     start, end = centre - length / 2, centre + length / 2
-    if (start < 0).any() or (end > hull).any():
+    tol = 8 * np.finfo(float).eps * hull
+    if (start < -tol).any() or (end > hull + tol).any():
         raise ValueError(f"{name} must lie on the hull, within [0, {hull}] m")
-    return start, end
+    return np.clip(start, 0.0, hull), np.clip(end, 0.0, hull)
 
 
 def loadout_girder(

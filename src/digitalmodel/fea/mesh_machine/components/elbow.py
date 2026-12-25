@@ -58,6 +58,31 @@ def _stations(big_r: float, length: float, nb: int, nt: int) -> list:
     return stations
 
 
+def elbow_inputs(
+    bend_radius, pipe_radius, tangent_length, circumferential, along_bend,
+    along_tangent,
+) -> tuple[float, float, float, int, int, int]:
+    """Check the elbow geometry and division counts as :func:`elbow_mesh` does.
+
+    Returns (bend_radius, pipe_radius, tangent_length, circumferential,
+    along_bend, along_tangent) as floats and ints. Shared with callers that
+    need the same mesh without building it (#6936 follow-up).
+    """
+    big_r = positive("bend_radius", bend_radius)
+    r = positive("pipe_radius", pipe_radius)
+    if r >= big_r:
+        raise ValueError("pipe_radius must be below bend_radius")
+    length = non_negative("tangent_length", tangent_length)
+    nc = _count("circumferential", circumferential, 4)
+    nb = _count("along_bend", along_bend, 2)
+    nt = _count("along_tangent", along_tangent, 0)
+    if nc % 2 or nb % 2:
+        raise ValueError("circumferential and along_bend must be even")
+    if (length == 0) != (nt == 0):
+        raise ValueError("along_tangent must be zero exactly when tangent_length is")
+    return big_r, r, length, nc, nb, nt
+
+
 def elbow_mesh(
     bend_radius: float,
     pipe_radius: float,
@@ -74,19 +99,9 @@ def elbow_mesh(
     90 degree arc (even, so a ring sits at 45 degrees); ``along_tangent``
     element rows on each tangent, zero exactly when ``tangent_length`` is zero.
     """
-    big_r = positive("bend_radius", bend_radius)
-    r = positive("pipe_radius", pipe_radius)
-    if r >= big_r:
-        raise ValueError("pipe_radius must be below bend_radius")
-    length = non_negative("tangent_length", tangent_length)
-    nc = _count("circumferential", circumferential, 4)
-    nb = _count("along_bend", along_bend, 2)
-    nt = _count("along_tangent", along_tangent, 0)
-    if nc % 2 or nb % 2:
-        raise ValueError("circumferential and along_bend must be even")
-    if (length == 0) != (nt == 0):
-        raise ValueError("along_tangent must be zero exactly when tangent_length is")
-
+    big_r, r, length, nc, nb, nt = elbow_inputs(
+        bend_radius, pipe_radius, tangent_length,
+        circumferential, along_bend, along_tangent)
     stations = _stations(big_r, length, nb, nt)
     around = 2 * nc
     ids: dict[tuple[int, int], int] = {}

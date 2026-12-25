@@ -80,11 +80,18 @@ class MRUBuffer:
         ]
 
     def significant_heave(self) -> float:
-        """Compute significant heave from buffer (4 * std)."""
+        """Significant single-amplitude heave from the buffer, 2 * std [m].
+
+        Uses the same basis as the planning path
+        (``crane_tip_significant_motion``, 2*sqrt(m0)) and as
+        ``InstallationCriteria.max_crane_tip_heave_m`` (single amplitude).
+        The significant double amplitude would be 4 * std. The buffer
+        returned 4 * std until #6249, twice the value the limit is set for.
+        """
         if len(self.readings) < MIN_READINGS_FOR_STATISTICS:
             return 0.0
         heaves = np.array([r.heave_m for r in self.readings])
-        return 4.0 * np.std(heaves)
+        return 2.0 * float(np.std(heaves))
 
     def max_roll(self) -> float:
         """Maximum roll in buffer [deg]."""
@@ -156,7 +163,7 @@ class InstallationStateMachine:
         if not within_limit(sig_heave, self.criteria.max_crane_tip_heave_m):
             self.exceedances.append(CriteriaExceedance(
                 timestamp=now,
-                criterion="significant_heave",
+                criterion="significant_heave_single_amplitude",
                 measured_value=sig_heave,
                 allowable_value=self.criteria.max_crane_tip_heave_m,
                 phase=self.current_phase,

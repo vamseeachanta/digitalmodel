@@ -1,0 +1,1 @@
+- AQWA module report revision B: the value checks now cover every value in results.json and refuse each wrong value; finding F1 separates its two failure paths; the 1 m wave amplitude is credited to the builder; the builder reads its style sources as UTF-8 (#3314).
