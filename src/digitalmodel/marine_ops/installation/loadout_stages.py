@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from digitalmodel.common.validate import finite, finite_values, non_negative, positive
+from digitalmodel.common.validate import finite_values, non_negative, positive
 
 __all__ = ["STAGES_ASSUMPTION", "LoadoutStages", "loadout_stages"]
 
@@ -56,20 +56,23 @@ def loadout_stages(
     Accepted inputs: ``cargo_mass_t`` a finite scalar >= 0; ``cargo_length_m``
     a finite scalar > 0; ``front_m`` a 1-D array of n >= 1 finite positions
     of the cargo's forward end, each past the quay edge (> ``edge_m``);
-    ``edge_m`` a finite scalar, the quay edge on the barge.
+    ``edge_m`` a finite scalar >= 0, the quay edge on the barge.
     """
     mass = non_negative("cargo_mass_t", cargo_mass_t)
     length = positive("cargo_length_m", cargo_length_m)
-    edge = finite("edge_m", edge_m)
+    edge = non_negative("edge_m", edge_m)
     front = finite_values("front_m", front_m)
     if front.ndim != 1 or front.size == 0:
         raise ValueError(f"front_m must be a 1-D array of length >= 1, got shape {front.shape}")
     if (front <= edge).any():
         raise ValueError(f"each front_m must be past the quay edge at {edge} m")
 
-    aft = np.maximum(front - length, edge)
-    footprint = front - aft
-    on_barge = mass * footprint / length
+    # Fully aboard: the footprint is exactly L (front - (front - L) is not,
+    # after rounding), so the quay keeps exactly 0 t, never a tiny negative.
+    aboard = front - length >= edge
+    aft = np.where(aboard, front - length, edge)
+    footprint = np.where(aboard, length, front - edge)
+    on_barge = mass * (footprint / length)
     return LoadoutStages(
         cargo_mass_t=on_barge,
         cargo_lcg_m=(aft + front) / 2,
