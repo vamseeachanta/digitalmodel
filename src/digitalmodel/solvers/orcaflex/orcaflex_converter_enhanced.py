@@ -25,6 +25,7 @@ Features:
 import argparse
 import json
 import logging
+import math
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -34,6 +35,8 @@ from typing import Dict, List, Optional, Tuple, Any
 
 import yaml
 from tqdm import tqdm
+
+from digitalmodel.common import validate as _validate
 
 # Configure logging
 logging.basicConfig(
@@ -68,7 +71,8 @@ class OrcaFlexConverterEnhanced:
                  validate: bool = True,
                  max_retries: int = 2,
                  parallel: bool = False,
-                 max_workers: int = 4):
+                 max_workers: int = 4,
+                 solver_threads: Optional[int] = None):
         """
         Initialize the enhanced converter.
 
@@ -83,7 +87,25 @@ class OrcaFlexConverterEnhanced:
             max_retries: Retries after the first attempt (0 = one attempt)
             parallel: Enable parallel processing
             max_workers: Maximum parallel workers
+            solver_threads: Native threads per model, passed to
+                ``Model(threadCount=...)`` and checked against the readback
+                before the file is loaded (#2130). A whole positive real
+                scalar; booleans, NaN, infinities, masked values, text,
+                complex values, datetimes and timedeltas are refused. None
+                keeps the OrcFxAPI default, which Orcina documents as the
+                number of processing cores; ``max_workers`` does not bound it.
         """
+        if solver_threads is not None:
+            number = _validate.positive("solver_threads", solver_threads)
+            whole = round(number)
+            # 0.1 * 3 * 10 counts as 3: a whole value within rel_tol=1e-9.
+            if whole < 1 or not math.isclose(number, whole, rel_tol=1e-9,
+                                             abs_tol=0.0):
+                raise ValueError(
+                    f"solver_threads must be a whole number, got {solver_threads!r}"
+                )
+            solver_threads = int(whole)
+        self.solver_threads = solver_threads
         self.input_dir = Path(input_dir) if input_dir else None
         self.output_dir = Path(output_dir) if output_dir else self.input_dir
         self.output_format = output_format.lower()
@@ -294,7 +316,16 @@ class OrcaFlexConverterEnhanced:
 
         try:
             # Load model based on input file type
-            model = self.ofx.Model()
+            requested = self.solver_threads
+            model = self.ofx.Model(
+                **({} if requested is None else {'threadCount': requested})
+            )
+            if requested is not None:
+                observed = int(model.threadCount)
+                if observed != requested:
+                    raise RuntimeError(
+                        f"OrcaFlex thread count {observed} != {requested}"
+                    )
 
             input_ext = input_file.suffix.lower()
             if input_ext == '.sim':
@@ -717,6 +748,9 @@ Examples:
                         help='Retries after the first attempt (0 = one attempt)')
     parser.add_argument('--parallel', action='store_true', help='Enable parallel processing')
     parser.add_argument('--workers', type=int, default=4, help='Number of parallel workers')
+    parser.add_argument('--solver-threads', type=int, default=None,
+                        help='Native OrcaFlex threads per model '
+                             '(default: OrcFxAPI default, all processing cores)')
     parser.add_argument('--verbose', '-v', action='store_true', help='Verbose output')
 
     args = parser.parse_args()
@@ -732,7 +766,8 @@ Examples:
             output_format=args.output_format,
             use_mock=args.mock,
             validate=not args.no_validate,
-            max_retries=args.max_retries
+            max_retries=args.max_retries,
+            solver_threads=args.solver_threads
         )
 
         success, output, error = converter.convert_file(Path(args.input_file))
@@ -754,7 +789,8 @@ Examples:
             validate=not args.no_validate,
             max_retries=args.max_retries,
             parallel=args.parallel,
-            max_workers=args.workers
+            max_workers=args.workers,
+            solver_threads=args.solver_threads
         )
 
         results = converter.convert_batch(pattern=args.pattern)

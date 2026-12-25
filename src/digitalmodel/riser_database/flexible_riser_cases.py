@@ -23,9 +23,14 @@ Limits:
   data: 6D buoy mass, volume and position, the clamp and its arclengths. The
   bridge refuses it, because it builds no 6D buoy, constraint, bridle or
   tether; the arch's tethers and bridles are not catalogued.
+- The pliant-wave row (A01 Pliant wave riser, line '10" Pliant Simple')
+  carries its seabed tether as cited data: the link from the anchor to the
+  line, its unstretched length and stiffness, and the clamp clump attachment
+  at the tether arclength. The bridge writes them as a riser link, a clump
+  type and one clump attachment. The example's detailed tether variant
+  (two lines on a 6D buoy clamp) is not catalogued.
 - The steep wave base is a drawing shape in the example; the bridge anchors
-  End B at the base height. Bend stiffeners and the pliant wave tether are
-  not carried.
+  End B at the base height. Bend stiffeners are not carried.
 - Waves other than a row's own and vessel offsets are parametric inputs, not
   site data. Touchdown soil is linear elastic stiffness only; soil type is
   not established.
@@ -154,7 +159,66 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
     arch = _mid_water_arch(source_dir, line)
     if arch is not None:
         row["mid_water_arch"] = arch
+    tether = _seabed_tether(source_dir, line)
+    if tether is not None:
+        row["tether"] = tether
     return row
+
+
+_LINK_CONNECTION = "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo"
+_ATTACHMENTS = "AttachmentType, Attachmentx, Attachmenty, Attachmentz, AttachmentzRelativeTo"
+
+
+def _seabed_tether(source_dir: Path, line: dict[str, Any]) -> dict[str, Any] | None:
+    """The tether link from a seabed anchor to the line, with its clamp.
+
+    Reads the one link in 11_links.yml whose connections are "Anchored" and
+    this line (z measured from End A), and the clump attachment on the line
+    at the tether arclength, with its clump type from 01_general.yml. The
+    anchor coordinates are kept as the example gives them (its
+    ConnectionzRelativeTo is blank). Returns None if no link names the line.
+    """
+    path = source_dir / "includes" / "11_links.yml"
+    if not path.exists():
+        return None
+    links = [link for link in _include(source_dir, "11_links.yml")["Links"]
+             if any(c[0] == line["Name"] for c in link[_LINK_CONNECTION])]
+    if not links:
+        return None
+    if len(links) != 1:
+        raise ValueError("extract_row reads one tether per line only")
+    (link,) = links
+    ends = {c[0]: c for c in link[_LINK_CONNECTION]}
+    if set(ends) != {"Anchored", line["Name"]} or link["LinkType"] != "Tether":
+        raise ValueError("extract_row reads a tether from Anchored to the line only")
+    anchor, on_line = ends["Anchored"], ends[line["Name"]]
+    if len(on_line) < 5 or on_line[4] != "End A" or on_line[1:3] != [0, 0]:
+        raise ValueError("extract_row reads a tether on the line axis from End A only")
+    arclength = float(on_line[3])
+    clamps = [a for a in line.get(_ATTACHMENTS, [])
+              if a[4] == "End A" and math.isclose(float(a[3]), arclength, abs_tol=1e-6)]
+    if len(clamps) != 1:
+        raise ValueError("extract_row needs one clump attachment at the tether arclength")
+    (clamp,) = clamps
+    clump = _named(_include(source_dir, "01_general.yml")["ClumpTypes"], clamp[0])
+    return {
+        "link": link["Name"],
+        "link_type": "tether",
+        "anchor_position_m": [float(v) for v in anchor[1:4]],
+        "line_arclength_m": arclength,
+        "unstretched_length_m": float(link["UnstretchedLength"]),
+        "axial_stiffness_n": float(link["Stiffness"]) * 1000.0,
+        "clamp": {
+            "clump_type": clump["Name"],
+            "mass_kg": float(clump["Mass"]) * 1000.0,
+            "volume_m3": float(clump["Volume"]),
+            "height_m": float(clump["Height"]),
+            "drag_area_m2": [float(clump["DragArea"][0]), float(clump["DragArea"][2])],
+            "drag_coefficient": [float(clump["Cd"][0]), float(clump["Cd"][2])],
+            "added_mass_coefficient": [float(clump["Ca"][0]), float(clump["Ca"][2])],
+            "arclength_m": float(clamp[3]),
+        },
+    }
 
 
 _MID_LINE = ("MidLineConnectionArclength, MidLineConnectionRelativeTo, MidLineConnection, "
@@ -305,7 +369,9 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                                  "sections": [dict(s) for s in row["sections"]],
                                  "total_length_m": sum(s["length_m"] for s in row["sections"]),
                                  **({"mid_water_arch": json.loads(json.dumps(row["mid_water_arch"]))}
-                                    if "mid_water_arch" in row else {})},
+                                    if "mid_water_arch" in row else {}),
+                                 **({"tether": json.loads(json.dumps(row["tether"]))}
+                                    if "tether" in row else {})},
                     "materials": {"line_types": {k: dict(v) for k, v in row["line_types"].items()},
                                   "contents": dict(row["contents"])},
                     "environment": {
@@ -362,6 +428,39 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
             entry["allowable_tension"] = props["allowable_tension_n"] / 1000.0
         line_types.append(entry)
     end_a, end_b = geometry["end_a"], geometry["end_b"]
+    line_name = "Flexible riser"
+    tether_parts: dict[str, Any] = {}
+    line_extra: dict[str, Any] = {}
+    if "tether" in geometry:
+        tether = geometry["tether"]
+        clamp = tether["clamp"]
+        tether_parts = {
+            "clump_types": [{
+                "name": clamp["clump_type"],
+                "mass": clamp["mass_kg"] / 1000.0,
+                "volume": clamp["volume_m3"],
+                "height": clamp["height_m"],
+                "drag_area": list(clamp["drag_area_m2"]),
+                "drag_coefficient": list(clamp["drag_coefficient"]),
+                "added_mass_coefficient": list(clamp["added_mass_coefficient"]),
+            }],
+            "links": [{
+                "name": tether["link"],
+                "link_type": "tether",
+                "connections": [
+                    {"object_name": "Anchored", "x": tether["anchor_position_m"][0],
+                     "y": tether["anchor_position_m"][1], "z": tether["anchor_position_m"][2]},
+                    {"object_name": line_name, "x": 0.0, "y": 0.0,
+                     "z": tether["line_arclength_m"], "z_relative_to": "End A"},
+                ],
+                "unstretched_length": tether["unstretched_length_m"],
+                "stiffness": tether["axial_stiffness_n"] / 1000.0,
+            }],
+        }
+        line_extra = {"clump_attachments": {"clump_type": clamp["clump_type"],
+                                            "start_arc_length": clamp["arclength_m"],
+                                            "end_arc_length": clamp["arclength_m"],
+                                            "spacing": 1.0}}
     return {
         "metadata": {"name": case["case_id"], "description": f"Flexible {geometry['configuration']} riser",
                      "structure": "riser", "operation": "production",
@@ -382,8 +481,9 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
                        "position": list(end_a["host_position_m"]),
                        "orientation": [0, 0, end_a["host_heading_deg"]]},
             "line_types": line_types,
+            **tether_parts,
             "lines": [{
-                "name": "Flexible riser",
+                "name": line_name,
                 "configuration": geometry["configuration"],
                 "end_a": {"type": "vessel", "name": "Host",
                           "position": list(end_a["position_on_host_m"]),
@@ -399,6 +499,7 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
                              "pressure": materials["contents"]["pressure_pa"] / 1000.0},
                 "statics_method": "Catenary",
                 "statics_step2": "Full statics",
+                **line_extra,
             }],
         },
         "simulation": {"time_step": 0.1, "stages": [7, 35]},
