@@ -1,29 +1,35 @@
 {
   "artifacts": {
-    "README.md": "23a25e8c0af86886e4e52dcaf999414b905c8bc4aaa30ffe2fc543af47e7e7a8",
-    "changes.json": "a16d7df49b74e17d797bd63e9d1a7542a28a9bac643d9a01b3a89e5015e23c5d",
-    "index.html": "efa26fa209f185b14baa5d482c1a717d0784be91bc968f031cf000f3cd37f7ce",
-    "results.json": "5227e141ef3b95a17a10f9f2fcca9c6d69a50bbbf665cd54625d403099b8a77c"
+    "README.md": "20de057d80f349b3988c9b367cdd84954a927c33ac3d32dd89ff4424ad8a0f74",
+    "changes.json": "c80fb11d69c1e359c67a66729c9f40dee20934376f06564472ea3ce457263a90",
+    "index.html": "0753063a66651bf38f2cb48949ff873ec85e6444f1f0d3ed6098a6f6f984691d",
+    "results.json": "05cdbdc628efdf4e2c488c466cd2b58f8a1d54dd4bca2e554131d921f9c8077f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_production_engineering_module_report.py": "8d56b3f647be5fdab53c959ea290ce478d92d13aa14adefb7583bcd430e56f9b",
+    "scripts/reports/build_production_engineering_module_report.py": "ee337c62555652ec998651e4017347de13c62e9372cf942d7ab89fc1de69bdb8",
     "src/digitalmodel/production_engineering/__init__.py": "3ce2f840fd80900c6dae865eb1dd19f1a1f635afaea1b7c31740bb93fefeb942",
     "src/digitalmodel/production_engineering/esp_pump_hydraulics.py": "284713edccc25230128d4e623b281d46645019eea98185cd4ee2129a4405d96b",
     "src/digitalmodel/production_engineering/ipr_models.py": "af370114862b063297ac1b14f5c68bb8ff294daf5eb2abd524455d7df45ecf37",
     "src/digitalmodel/production_engineering/method_selector.py": "6008e080fdb8306890a892e78c54e966e8411d97ba1aace31f605b7d99fb3e18",
     "src/digitalmodel/production_engineering/nodal_solver.py": "e86e84157fb584a6ebc2490de0361d7e0e7bd67d417186077902d6e61028d96f",
+    "src/digitalmodel/production_engineering/pi_diagnostics.py": "1d5b15d11cd2cef04d238e1b85174f0fcd395104c2734036c44515fd74dab7f1",
+    "src/digitalmodel/production_engineering/test_quality_scorer.py": "b34755c8afa1b0b9e8112ea8bb4a9d8967f9572c801c440f45c712e764546df2",
     "src/digitalmodel/production_engineering/vlp_correlations.py": "e6383a0bf108666cdf0f8d59d7383df47f9b601746631290a856f7493a669141",
     "tests/production_engineering/test_esp_governing_check_7109.py": "67af5e45862d115103bc8456e2d735a3c083aa72d18adf1434ec35a9ccbeb2d7",
     "tests/production_engineering/test_ipr_models.py": "b6e7c136365d309486e07f4eee7e4d2824f54e740df13ccd5777a8d2f81d8647",
     "tests/production_engineering/test_ipr_validation.py": "bec1a668b2d8cd8a2b2ce30b52ff0b49332a3ff20be692aebc8aa603654024ed",
     "tests/production_engineering/test_method_selector_regime_7109.py": "a6e04016dafbe8fa0912f17d033829f6edd88ca89d36c78457fce0f0ffd5464a",
     "tests/production_engineering/test_nodal_no_flow_7109.py": "d3141b534c0ca76e62e34295a9561fe4b487c15b907c63c901d9f948489151f6",
+    "tests/production_engineering/test_pi_diagnostics.py": "1e5c1fda4c7e71986d69cf9eb3b4eec41cf8a8fd53307a6d449773845b53b08f",
+    "tests/production_engineering/test_pi_triage_inputs_7109.py": "d1a70a1a78751c80bddc9398232f54e041dc9e8565cbcad5e7d777f4e350f3ac",
+    "tests/production_engineering/test_quality_scorer.py": "f9fb85819c93968138550238b389eeb2fa933ff65fa5c18d909db336bd855a07",
+    "tests/production_engineering/test_quality_scorer_inputs_7109.py": "9143c720256fe7c2b061b0c7844b10daf5bf0ac3fa5452eb616816ec3b1bfad9",
     "tests/production_engineering/test_review_findings_7109.py": "bc673370cd0a54b3f9648cc4877cda2113b0b922b64624bf97ae851700402620",
     "tests/production_engineering/test_vlp_zero_rate_7109.py": "dd4120bc8e1b7dac2a86c438a524c5b09654c9c5e20112f3d9b72a69b781d396",
-    "tests/reporting/test_production_engineering_module_report.py": "aee5eb18a31124ecf284eaaed35be632be82702b831373e4c8d1303d2fbc8078"
+    "tests/reporting/test_production_engineering_module_report.py": "6dc3870ea0b9f717de8acb2e1c2cf56791745ad11d5b660535154bd8bb3e9594"
   }
 }

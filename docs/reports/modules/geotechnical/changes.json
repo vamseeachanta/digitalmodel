@@ -18,5 +18,15 @@
     "change": "Adds the CPT file readers gef_cpt and ags4_cpt: API inventory and a hand check of the unit conversion, void handling and area-ratio source of each on a synthetic two-row sounding. cpt_from_gef_columns read a boolean cell as 1 (True gave 1 MPa of cone resistance) and raised TypeError for a text cell (F16); it read area_ratio=True as 1.0 (F17); both readers raised OverflowError for an integer too large for a float (F18). All are now refused with the reader's own error.",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "Adds the cpt module: API inventory of its 21 public names and a hand check of correct_cpt (qt, qn, Rf and Bq) on a synthetic three-row sounding in kPa, with a row without u2 that stays NOT_EVALUATED. F20 is recorded as fixed by #7519: an infinite u2 now reads 'u2 must be finite', not 'must be finite and >= None'. normalise_cpt, the drainage screen, undrained_strength, sand_state and to_database_rows are inventoried but not worked by hand.",
+    "date": "2026-12-25",
+    "revision": "E"
+  },
+  {
+    "change": "Adds a hand check of normalise_cpt on the revision E rows: Qtn, Fr and Ic by R09 eqs. 5-7 with the 1990 fixed exponent n = 1 and the 2009 iterated exponent, whose fixed point is confirmed by bisection in the test. The 5 m row lies just above the Ic = 2.60 zone boundary by both methods (2.602 with n = 1, 2.641 with n = 0.876). No defect was found in normalise_cpt by these checks; the drainage screen, undrained_strength, sand_state and to_database_rows are still inventoried only.",
+    "date": "2026-12-25",
+    "revision": "F"
   }
 ]

@@ -105,3 +105,51 @@ def test_suction_anchor_cases(anchor):
     assert case["hydrodynamics"]["added_mass_coefficient"].startswith("not established")
     assert len(case["hydrodynamics"]["cylinders"]) == 31
     assert case["hydrodynamics"]["slam_area_m2"].startswith("not established")
+
+
+def test_child_buoys_from_f07(anchor):
+    # F07 includes/08_buoys.yml: two lumped buoys connected to 'Suction anchor' at
+    # (0, 0, 29.975) m, 0.05 m high, mass 0, volume 0, diagonal added mass.
+    # 'Extra mass from trapped water': hydrodynamic mass (0, 0, 578.9) te, Ca (0, 0, 1),
+    # fluid acceleration force coefficient (0, 0, 0).
+    # 'Axial added mass when top cap hits sea surface': hydrodynamic mass
+    # (0, 0, 72.41) te, Ca (0, 0, 1), fluid acceleration force coefficient (0, 0, 9.28).
+    children = {c["name"]: c for c in anchor["child_buoys"]}
+    assert list(children) == ["Extra mass from trapped water",
+                              "Axial added mass when top cap hits sea surface"]
+    trapped = children["Extra mass from trapped water"]
+    cap = children["Axial added mass when top cap hits sea surface"]
+    for child in (trapped, cap):
+        assert child["position_on_parent_m"] == [0.0, 0.0, 29.975]
+        assert child["height_m"] == 0.05
+        assert child["mass_kg"] == 0.0
+        assert child["volume_m3"] == 0.0
+        assert child["added_mass_coefficient"] == [0.0, 0.0, 1.0]
+        assert child["drag_area_m2"] == [0.0, 0.0, 0.0]
+        assert child["slam_area_m2"] == 0.0
+    assert trapped["hydrodynamic_mass_kg"] == pytest.approx([0.0, 0.0, 578_900.0])
+    assert trapped["fluid_acceleration_force_coefficient"] == [0.0, 0.0, 0.0]
+    assert cap["hydrodynamic_mass_kg"] == pytest.approx([0.0, 0.0, 72_410.0])
+    assert cap["fluid_acceleration_force_coefficient"] == [0.0, 0.0, 9.28]
+    # The vessel-mounted buoys (crane arm, deck cans) are not children of the anchor.
+    assert not any(name.startswith(("Crane", "Deck")) for name in children)
+
+
+def test_rows_without_children_carry_none():
+    for row in load_lift_structures(DATABASE_DIR):
+        if row["id"] != "orcina-f07-suction-anchor":
+            assert "child_buoys" not in row, row["id"]
+
+
+def test_cases_carry_the_child_buoys(anchor):
+    case = expand_cases([anchor], sea_states=[{"name": "source"}], lowering_depths_m=[0.0])[0]
+    names = [c["name"] for c in case["hydrodynamics"]["child_buoys"]]
+    assert names == ["Extra mass from trapped water",
+                     "Axial added mass when top cap hits sea surface"]
+
+
+def test_child_buoys_sit_at_the_top_cap(anchor):
+    # Both children are at z = 29.975 m, within the 30 m stack and its 0.05 m top cap.
+    for child in anchor["child_buoys"]:
+        z = child["position_on_parent_m"][2]
+        assert anchor["height_m"] - 0.05 <= z <= anchor["height_m"]

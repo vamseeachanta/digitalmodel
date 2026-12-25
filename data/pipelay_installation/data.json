@@ -26,7 +26,11 @@
     "source_environment.wave.tz_s": "s",
     "source_environment.wave.direction_deg": "deg (OrcaFlex global)",
     "source_environment.current_reference_speed_m_s": "m/s",
-    "source_environment.current_direction_deg": "deg (OrcaFlex global)"
+    "source_environment.current_direction_deg": "deg (OrcaFlex global)",
+    "support_path.origin_position_m": "m (vessel axes, OrcaFlex SupportPathOriginPos)",
+    "support_path.origin_orientation_deg": "deg (OrcaFlex SupportPathOriginOrientation)",
+    "support_path.supports.arc_length_m": "m (from the support path origin)",
+    "support_path.supports.z_offset_m": "m (OrcaFlex SupportzOffset)"
   },
   "records": [
     {
@@ -56,6 +60,75 @@
         "straight_length_m": 20.0,
         "curved_length_m": 100.0,
         "radius_m": 150.0
+      },
+      "support_path": {
+        "origin_position_m": [
+          -30.0,
+          0.0,
+          9.0
+        ],
+        "origin_orientation_deg": [
+          180.0,
+          0.0,
+          0.0
+        ],
+        "supports": [
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 5.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 10.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 15.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 20.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 32.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 44.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 56.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 68.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 80.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 92.0,
+            "z_offset_m": 1.0
+          },
+          {
+            "support_type": "U Support Single Section",
+            "arc_length_m": 104.0,
+            "z_offset_m": 1.0
+          }
+        ]
       },
       "tensioner_set_tension_n": null,
       "seabed": {
@@ -208,6 +281,52 @@
         },
         "current_reference_speed_m_s": 0.5,
         "current_direction_deg": 180.0
+      }
+    },
+    {
+      "id": "e01-explicit-stinger",
+      "status": "cited",
+      "citation_id": "orcina-e01-explicit",
+      "lay_method": "s_lay",
+      "stinger_type": "explicit_geometry_rigid",
+      "water_depth_m": 100.0,
+      "seawater_density_kg_m3": 1025.0,
+      "pipe": {
+        "outer_diameter_m": 0.25,
+        "inner_diameter_m": 0.22,
+        "steel_density_kg_m3": 7850.0,
+        "youngs_modulus_pa": 212000000000.0,
+        "poisson_ratio": 0.293,
+        "coating_thickness_m": 0.0
+      },
+      "contents_density_kg_m3": 0.0,
+      "line_length_m": 595.0,
+      "vessel_end": {
+        "x_m": -30.0,
+        "z_m": 10.325,
+        "declination_deg": 90.0
+      },
+      "stinger": {
+        "straight_length_m": null,
+        "curved_length_m": null,
+        "radius_m": null
+      },
+      "explicit_support_count": 13,
+      "tensioner_set_tension_n": null,
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5
+      },
+      "source_environment": {
+        "wave": {
+          "type": "JONSWAP",
+          "hs_m": 1.0,
+          "tz_s": 4.0,
+          "direction_deg": 135.0
+        },
+        "current_reference_speed_m_s": 0.5,
+        "current_direction_deg": 160.0
       }
     }
   ]

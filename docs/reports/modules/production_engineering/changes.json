@@ -18,5 +18,15 @@
     "change": "Adds method_selector: nine IPR selection cases and four VLP requests checked against the decision rule written from the docstrings, with five input refusals. Every selection stays NOT_EVALUATED for qualification. Fix F14: a list regime raised TypeError (unhashable) instead of the documented ValueError for an unknown regime; a non-text regime is now refused as unknown.",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "Adds pi_diagnostics: the PI and its Pwf-error band, the Darcy radial PI, skin, skin pressure drop, flow efficiency and PI ratio worked by hand, and eight triage cases that stop at each cause. Fix F15: a NaN choke compared as equal, so the triage diagnosed skin damage (S = 29.34) from an unrecorded choke; a water cut outside 0 to 1 and a negative GOR were also accepted. Each is now refused.",
+    "date": "2026-12-25",
+    "revision": "E"
+  },
+  {
+    "change": "Adds test_quality_scorer: three synthetic tests scored by hand (100 Green, 65 Amber, 25 Red) against the five criteria. Fix F16: a static wellhead pressure of 0 psi raised ZeroDivisionError. Fix F17: invalid records were scored as measurements; an infinite duration took the duration credit and a static pressure of -100 psi with 50 psi flowing scored 100 Green. Durations and rates must now be finite and nonnegative, pressures finite and the static pressure positive, or the scorer raises ValueError.",
+    "date": "2026-12-25",
+    "revision": "F"
   }
 ]

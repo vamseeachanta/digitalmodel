@@ -1,4 +1,32 @@
 {
+  "barge": {
+    "f14_barge_boolean_draft": "ValidationError: Value error, must be a number, not a boolean",
+    "f14_barge_infinite_beam": "ValidationError: Input should be a finite number",
+    "f14_spar_boolean_draft": "ValidationError: Value error, must be a number, not a boolean",
+    "f14_spar_infinite_diameter": "ValidationError: Input should be a finite number",
+    "f14_topside_boolean_rna": "ValidationError: Value error, must be a number, not a boolean",
+    "f14_topside_infinite_hub": "ValidationError: Input should be a finite number",
+    "properties": {
+      "BM_m": 21.92982456140351,
+      "GM_m": 16.437270004278993,
+      "KB_m": 5.0,
+      "KG_m": 10.49255455712452,
+      "archetype": "barge",
+      "ballast_mass_t": 23932.5,
+      "displacement_t": 29212.5,
+      "draft_m": 10.0,
+      "feasible": true,
+      "heave_natural_period_s": 8.296933051708256,
+      "notes": [],
+      "pitch_natural_period_s": 20.142509108512325,
+      "pitch_radius_gyration_m": 35.69745103197589,
+      "steel_mass_t": 3000.0,
+      "tendon_stabilised": false,
+      "topside_mass_t": 2280.0,
+      "total_mass_t": 29212.5,
+      "waterplane_area_m2": 3000.0
+    }
+  },
   "base_case": {
     "inputs": {
       "capacity_factor": 0.5,
@@ -104,6 +132,12 @@
   "f6_boolean_count": "ValidationError: Value error, turbine_count must be an integer, not a boolean",
   "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
   "inputs": {
+    "barge": {
+      "beam": 50.0,
+      "draft": 10.0,
+      "length": 60.0,
+      "steel_mass_t": 3000.0
+    },
     "criteria": {
       "max_offset_m": 30.0,
       "mooring_stiffness_kN_per_m": 100.0
@@ -188,6 +222,18 @@
       "opex_per_kw_year": 100.0,
       "turbine_count": 10,
       "turbine_rating_mw": 10.0
+    },
+    "tlp": {
+      "column_diameter": 10.0,
+      "column_radius": 30.0,
+      "draft": 25.0,
+      "n_columns": 4,
+      "n_tendons": 4,
+      "pontoon_height": 6.0,
+      "pontoon_volume": 8000.0,
+      "steel_mass_t": 3000.0,
+      "tendon_EA_N": 5000000000.0,
+      "tendon_length_m": 175.0
     }
   },
   "packaged_calibration": {
@@ -360,6 +406,32 @@
       "topside_mass_t": 2280.0,
       "total_mass_t": 15155.670559658281,
       "waterplane_area_m2": 368.1553890925539
+    }
+  },
+  "tlp": {
+    "f14_boolean_diameter": "ValidationError: Value error, must be a number, not a boolean",
+    "f14_infinite_ea": "ValidationError: Input should be a finite number",
+    "properties": {
+      "BM_m": 10.260927597308223,
+      "GM_m": -6.45636572251216,
+      "KB_m": 8.341304776680992,
+      "KG_m": 25.058598096501377,
+      "archetype": "tlp",
+      "ballast_mass_t": 9038.251692866123,
+      "displacement_t": 14318.251692866123,
+      "draft_m": 25.0,
+      "feasible": true,
+      "heave_natural_period_s": 1.5398291338059906,
+      "notes": [
+        "tendon-stabilised: heave/pitch periods set by tendon axial stiffness, kept below the wave band by design"
+      ],
+      "pitch_natural_period_s": 1.9598825202890826,
+      "pitch_radius_gyration_m": 56.070550846128924,
+      "steel_mass_t": 3000.0,
+      "tendon_stabilised": true,
+      "topside_mass_t": 2280.0,
+      "total_mass_t": 14318.251692866123,
+      "waterplane_area_m2": 314.1592653589793
     }
   },
   "worked": {

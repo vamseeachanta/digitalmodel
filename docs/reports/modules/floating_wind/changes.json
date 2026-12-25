@@ -18,5 +18,15 @@
     "change": "Adds the semi-submersible floater: a synthetic three-column semi with the IEA 15 MW topside, its waterplane, KB, BM, KG, GM, natural periods and the four screening checks worked by hand (H11). Two defects are fixed. SemiSubmersible accepted infinite dimensions, masses and coefficients, which gave a NaN or infinite GM or period while feasible stayed True, and read column_diameter=True as a 1 m column (F12). It accepted columns that overlap on their ring, which counts the shared waterplane and volume twice (F13).",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "Adds the tension-leg platform: a synthetic four-column TLP with the IEA 15 MW topside, its waterplane, KB, BM, KG, GM and the tendon heave and pitch periods worked by hand (H12). TLP had the F12 defects: it accepted infinite dimensions, masses and tendon stiffness, and read a boolean as 1; both are now refused (F14, TLP part). The tendon periods use a fixed 1.3 mass factor and a pitch radius of gyration of 0.45 x 2R that the source does not cite (F15).",
+    "date": "2026-12-25",
+    "revision": "E"
+  },
+  {
+    "change": "Adds the barge floater: a synthetic 60 m x 50 m x 10 m barge with the IEA 15 MW topside, its waterplane, KB, BM, KG, GM and natural periods worked by hand (H13). Spar, Barge and TurbineTopside had the F12 defects: they accepted infinite dimensions, masses and coefficients, and read a boolean as 1; all three now refuse both (F14, rest). The barge takes KB = T/2 and scales the box waterplane inertia by the waterplane coefficient for every block coefficient, which the source does not justify (F16).",
+    "date": "2026-12-25",
+    "revision": "F"
   }
 ]

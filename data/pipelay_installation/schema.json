@@ -42,7 +42,11 @@
         "source_environment.wave.tz_s": "s",
         "source_environment.wave.direction_deg": "deg (OrcaFlex global)",
         "source_environment.current_reference_speed_m_s": "m/s",
-        "source_environment.current_direction_deg": "deg (OrcaFlex global)"
+        "source_environment.current_direction_deg": "deg (OrcaFlex global)",
+        "support_path.origin_position_m": "m (vessel axes, OrcaFlex SupportPathOriginPos)",
+        "support_path.origin_orientation_deg": "deg (OrcaFlex SupportPathOriginOrientation)",
+        "support_path.supports.arc_length_m": "m (from the support path origin)",
+        "support_path.supports.z_offset_m": "m (OrcaFlex SupportzOffset)"
       }
     },
     "records": {
@@ -93,6 +97,7 @@
           "stinger_type": {
             "enum": [
               "simple_geometry_rigid",
+              "explicit_geometry_rigid",
               "rigid_hinged",
               "detailed_hinged_frame",
               "articulated",
@@ -229,6 +234,65 @@
                 ]
               }
             }
+          },
+          "support_path": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "simple-geometry vessel support path of the source model (SupportGeometrySpecification Simple); sections are the stinger block's straight and curved lengths",
+            "required": [
+              "origin_position_m",
+              "origin_orientation_deg",
+              "supports"
+            ],
+            "properties": {
+              "origin_position_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "origin_orientation_deg": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "supports": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "support_type",
+                    "arc_length_m",
+                    "z_offset_m"
+                  ],
+                  "properties": {
+                    "support_type": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "arc_length_m": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "z_offset_m": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "explicit_support_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "number of explicit supports on the vessel (SupportGeometrySpecification Explicit); no bend radius is stated for them"
           },
           "tensioner_set_tension_n": {
             "anyOf": [

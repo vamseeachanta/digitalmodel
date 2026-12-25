@@ -130,6 +130,8 @@ def assert_revision_c(data):
         assert scr[key].startswith("ValidationError"), key
     assert scr["f10_no_load_case"] == "ValueError: screen_concept needs at least one load case"
     assert_revision_d(data)
+    assert_revision_e(data)
+    assert_revision_f(data)
 
 
 def hand_semi(n=3, d=12.5, r=40.0, t=20.0, hp=7.0, vp=10000.0, steel=4000.0,
@@ -173,6 +175,100 @@ def assert_revision_d(data):
     assert checks["mooring"]["value"] == pytest.approx(20.0, rel=1e-12)
     for key in ("f12_infinite_diameter", "f12_boolean_diameter", "f13_overlapping_columns"):
         assert semi[key].startswith("ValidationError"), key
+
+
+def hand_tlp(n=4, d=10.0, r=30.0, t=25.0, hp=6.0, vp=8000.0, steel=3000.0, nt=4,
+             ea=5.0e9, length=175.0, rna=1017.0, tower=1263.0, hub=150.0, base=15.0):
+    """H12: TLP hydrostatics and the module's tendon periods from closed forms."""
+    rho = 1025.0
+    a_col = math.pi / 4 * d**2
+    v_col = n * a_col * (t - hp)
+    vol = v_col + vp
+    disp = rho * vol / 1000.0
+    i_wp = n * math.pi / 64 * d**4 + a_col * r**2 * n / 2
+    kb = (vp * hp / 2 + v_col * (hp + (t - hp) / 2)) / vol
+    top = rna + tower
+    top_cg = t + (rna * hub + tower * 0.5 * (base + hub)) / top
+    ballast = disp - steel - top
+    z = ((steel, 0.45 * t), (ballast, 0.05 * t), (top, top_cg))
+    kg = sum(m * h for m, h in z) / disp
+    kyy = 0.45 * 2 * r
+    i55 = sum(m * (h - kg) ** 2 for m, h in z) + disp * kyy**2
+    k = nt * ea / length
+    light = (steel + top) * 1000.0 * 1.3
+    return {"displacement_t": disp, "ballast_mass_t": ballast, "waterplane_area_m2": n * a_col,
+            "KB_m": kb, "BM_m": i_wp / vol, "KG_m": kg, "GM_m": kb + i_wp / vol - kg,
+            "heave_natural_period_s": 2 * math.pi * math.sqrt(light / k),
+            "pitch_natural_period_s": 2 * math.pi * math.sqrt(light * kyy**2 / (k * r**2 / 2)),
+            "pitch_radius_gyration_m": math.sqrt(i55 / disp)}
+
+
+def assert_revision_e(data):
+    """Revision E: the TLP worked by hand (H12) and the F14 refusals of TLP."""
+    tlp = data["tlp"]
+    for key, value in hand_tlp().items():
+        assert tlp["properties"][key] == pytest.approx(value, rel=1e-12), key
+    assert tlp["properties"]["feasible"] is True
+    assert tlp["properties"]["tendon_stabilised"] is True
+    for key in ("f14_infinite_ea", "f14_boolean_diameter"):
+        assert tlp[key].startswith("ValidationError"), key
+
+
+def test_wrong_revision_e_value_fails_oracle():
+    data = builder().calculate()
+    data["tlp"]["properties"]["heave_natural_period_s"] /= math.sqrt(1.3)  # no heave added mass
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_records_revision_e():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>E</td>" in text and "[H12]" in text
+
+
+def hand_barge(length=60.0, beam=50.0, t=10.0, cb=0.95, cwp=1.0, steel=3000.0, ca3=0.8,
+               ca5=0.3, rna=1017.0, tower=1263.0, hub=150.0, base=15.0):
+    """H13: barge hydrostatics and periods from closed forms."""
+    rho, g = 1025.0, 9.80665
+    vol = length * beam * t * cb
+    disp = rho * vol / 1000.0
+    awp = cwp * length * beam
+    bm = cwp * length * beam**3 / 12 / vol
+    top = rna + tower
+    top_cg = t + (rna * hub + tower * 0.5 * (base + hub)) / top
+    ballast = disp - steel - top
+    z = ((steel, 0.50 * t), (ballast, 0.05 * t), (top, top_cg))
+    kg = sum(m * h for m, h in z) / disp
+    gm = t / 2 + bm - kg
+    i55 = sum(m * (h - kg) ** 2 for m, h in z) + disp * beam**2 / 12
+    return {"displacement_t": disp, "ballast_mass_t": ballast, "waterplane_area_m2": awp,
+            "KB_m": t / 2, "BM_m": bm, "KG_m": kg, "GM_m": gm,
+            "heave_natural_period_s": 2 * math.pi * math.sqrt((1 + ca3) * disp * 1000.0 / (rho * g * awp)),
+            "pitch_natural_period_s": 2 * math.pi * math.sqrt((1 + ca5) * i55 * 1000.0 / (rho * g * vol * gm)),
+            "pitch_radius_gyration_m": math.sqrt(i55 / disp)}
+
+
+def assert_revision_f(data):
+    """Revision F: the barge worked by hand (H13) and the F14 refusals of the rest."""
+    barge = data["barge"]
+    for key, value in hand_barge().items():
+        assert barge["properties"][key] == pytest.approx(value, rel=1e-12), key
+    assert barge["properties"]["feasible"] is True
+    for key in ("f14_barge_infinite_beam", "f14_barge_boolean_draft", "f14_spar_infinite_diameter",
+                "f14_spar_boolean_draft", "f14_topside_infinite_hub", "f14_topside_boolean_rna"):
+        assert barge[key].startswith("ValidationError"), key
+
+
+def test_wrong_revision_f_value_fails_oracle():
+    data = builder().calculate()
+    data["barge"]["properties"]["heave_natural_period_s"] /= math.sqrt(1.8)  # no heave added mass
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_records_revision_f():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>F</td>" in text and "[H13]" in text and "F16, open" in text
 
 
 def test_committed_results_match_hand_calculation():

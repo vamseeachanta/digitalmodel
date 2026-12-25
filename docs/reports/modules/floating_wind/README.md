@@ -9,6 +9,10 @@ hand, and two more fixed defects (F6, F7). Revision C adds the concept
 screen (`floaters`, `screening`) on a synthetic spar, worked by hand, and
 three more fixed defects (F8 to F10). Revision D adds a synthetic
 semi-submersible, worked by hand, and two more fixed defects (F12, F13).
+Revision E adds a synthetic TLP, worked by hand, one more fixed defect
+(F14, TLP part) and one open finding on its period factors (F15).
+Revision F adds a synthetic barge, worked by hand, the rest of F14 (Spar,
+Barge and TurbineTopside) and one open finding on the barge KB and BM (F16).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

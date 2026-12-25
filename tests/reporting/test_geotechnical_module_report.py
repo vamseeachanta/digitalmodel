@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to D (#7103)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to E (#7103)."""
 
 import hashlib
 import importlib.util
@@ -68,6 +68,50 @@ def assert_oracle(data):
     assert_piles_oracle(data)
     assert_resistance_oracle(data)
     assert_readers_oracle(data)
+    assert_cpt_oracle(data)
+
+
+def assert_cpt_oracle(data):
+    """Revision E: correct_cpt on a synthetic three-row sounding (kPa input)."""
+    rows = data["cpt_correct"]["rows"]
+    hand = [(1.04e6, 9.5e5, 100 * 20 / 1040, 150 / 950), (2.06e6, 1.88e6, 100 * 30 / 2060, 200 / 1880)]
+    for row, (qt, qn, rf, bq) in zip(rows, hand):
+        close(row["qt_pa"], qt)
+        close(row["qn_pa"], qn)
+        close(row["rf_percent"], rf)
+        close(row["bq"], bq)
+        assert row["status"] == "EVALUATED"
+    assert [rows[2][k] for k in ("qt_pa", "qn_pa", "rf_percent", "bq")] == [None] * 4
+    assert rows[2]["status"] == "NOT_EVALUATED"
+    assert data["cpt_correct"]["f20_infinite_u2"] == "ValueError: u2 must be finite"
+    assert_normalise_oracle(data)
+
+
+def assert_normalise_oracle(data):
+    """Revision F: normalise_cpt on the revision E rows, R09 eqs. 5-7 by hand."""
+    nc = data["cpt_normalise"]
+    pa = 1.0e5
+    hand = [(950e3, 20e3, 40e3), (1880e3, 30e3, 80e3)]
+    for row, (qn, fs, sv) in zip(nc["1990"], hand):
+        q, fr = qn / sv, 100 * fs / qn
+        close(row["qtn"], q)
+        close(row["fr_percent"], fr)
+        close(row["ic"], math.hypot(3.47 - math.log10(q), math.log10(fr) + 1.22))
+        assert row["stress_exponent"] == 1.0
+    assert nc["1990"][0]["zone"].startswith("4:") and nc["1990"][1]["zone"].startswith("5:")
+    for row, (qn, fs, sv) in zip(nc["2009"], hand):
+        n = row["stress_exponent"]
+        q = (qn / pa) * (pa / sv) ** n
+        ic = math.hypot(3.47 - math.log10(q), math.log10(100 * fs / qn) + 1.22)
+        assert row["qtn"] == pytest.approx(q, rel=1e-12)
+        assert row["ic"] == pytest.approx(ic, rel=1e-12)
+        # The returned n is the R09 eq. 7 fixed point of its own Ic.
+        assert n == pytest.approx(0.381 * ic + 0.05 * sv / pa - 0.15, abs=1e-9)
+        assert row["status"] == "EVALUATED"
+    assert round(nc["2009"][0]["stress_exponent"], 3) == 0.876
+    for method in ("1990", "2009"):
+        assert nc[method][2]["status"] == "NOT_EVALUATED" and nc[method][2]["qtn"] is None
+    assert nc["budget_one"]["status"] == "NOT_EVALUATED"
 
 
 def assert_readers_oracle(data):
@@ -188,6 +232,25 @@ def test_wrong_reader_value_fails_oracle():
     data["cpt_readers"]["ags4"]["qc_pa"][0] = 2.5e3  # MN/m2 read as kN/m2
     with pytest.raises(AssertionError):
         assert_oracle(data)
+
+
+def test_wrong_cpt_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_correct"]["rows"][0]["qt_pa"] = 1.0e6  # qc only, no u2 (1 - a) term
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_normalise_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_normalise"]["2009"][0]["qtn"] = data["cpt_normalise"]["1990"][0]["qtn"]  # n = 1
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_records_revision_e():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>E</td>" in text and "<b>F20, fixed.</b>" in text
 
 
 def test_rebuild_is_byte_identical(tmp_path):

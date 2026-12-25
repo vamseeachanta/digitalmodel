@@ -11,6 +11,12 @@ minimum now governs the failed screen). Revision C adds the outflow traverse
 worked by hand, with fixes F10 (zero rate) and F11 (no intersection).
 Revision D adds the method selector (`method_selector.py`) checked against its
 decision rule, with fix F14 (a non-text VLP regime is refused as unknown).
+Revision E adds the PI diagnostics (`pi_diagnostics.py`) worked by hand, with
+fix F15 (the triage refuses a NaN choke, a water cut outside 0 to 1 and a
+negative GOR). Revision F adds the test quality scorer
+(`test_quality_scorer.py`) worked by hand, with fixes F16 (a 0 psi static
+pressure raised ZeroDivisionError) and F17 (invalid records are refused instead
+of scored).
 
 Rebuild from the repository root:
 

@@ -25,6 +25,10 @@ shoulders (the F105 soil tables were not read here), so every case is
 region beyond the one cited scatter; safety classes low and high for gamma_on
 and gamma_k; coating and concrete weight; a solver writer.
 
+:func:`region_sea_states` reads them by region of ``data/regional_metocean``,
+following the region's scatter references. Regions without a scatter raise
+``not established``.
+
 :func:`scatter_sea_states` reads the sea states from a cited row of
 ``data/wave_scatter`` (first row: NDBC station 44008, 2023), each with its
 bin occurrence (hours, probability) and basis, which ``expand_cases`` keeps
@@ -282,6 +286,40 @@ def scatter_sea_states(row_id: str, *, min_probability: float = 0.0,
     if not states:
         raise ValueError(f"{row_id}: no scatter bin reaches min_probability {min_probability:g}")
     return {"water_depth_m": float(depth), "sea_states": states}
+
+
+def region_sea_states(region_id: str, *, min_probability: float = 0.0) -> dict[str, Any]:
+    """Sea states for ``expand_cases`` from a region of ``data/regional_metocean``.
+
+    Follows the region's ``scatter_diagrams`` references to ``data/wave_scatter``
+    and returns the sea states of :func:`scatter_sea_states` for each of them, in
+    the listed order. Raises ValueError for an unknown region, for a region that
+    lists no scatter (``not established``) and for references whose station water
+    depths differ (one depth per case set).
+
+    Returns ``{"region", "water_depth_m", "scatter_records", "sea_states"}``.
+    """
+    from digitalmodel.data_systems import regional_metocean
+
+    catalogue = regional_metocean.load_regional_metocean()
+    if region_id not in catalogue.regions:
+        raise ValueError(f"unknown region {region_id!r} in data/regional_metocean")
+    region = catalogue.regions[region_id]
+    refs = [ref["record_id"] for ref in region["scatter_diagrams"]]
+    if not refs:
+        raise ValueError(f"{region_id}: sea states {NOT_ESTABLISHED}; the region lists no "
+                         "scatter diagram in data/regional_metocean")
+    depths: set[float] = set()
+    states: list[dict[str, Any]] = []
+    for record_id in refs:
+        out = scatter_sea_states(record_id, min_probability=min_probability)
+        depths.add(out["water_depth_m"])
+        states.extend(out["sea_states"])
+    if len(depths) > 1:
+        raise ValueError(f"{region_id}: scatter stations lie in different water depths "
+                         f"{sorted(depths)} m; pass one record to scatter_sea_states")
+    return {"region": region_id, "water_depth_m": depths.pop(),
+            "scatter_records": refs, "sea_states": states}
 
 
 def _span_input(case: dict[str, Any]) -> PipeSpanInput:

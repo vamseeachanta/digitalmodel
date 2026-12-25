@@ -93,7 +93,11 @@ class TurbineTopside(BaseModel):
 
     Floating-wind pitch behaviour is dominated by the high, heavy turbine, so a
     concept screen must carry it explicitly rather than fold it into the hull.
+
+    Inputs must be finite numbers, not booleans.
     """
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     rna_mass_t: float = Field(
         ..., gt=0.0, description="Rotor-nacelle-assembly mass (t)"
@@ -109,6 +113,13 @@ class TurbineTopside(BaseModel):
         ge=0.0,
         description="Tower base (floater interface) above still-water line (m)",
     )
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _no_bool(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("must be a number, not a boolean")
+        return value
 
     @property
     def total_mass_t(self) -> float:
@@ -417,7 +428,11 @@ class Spar(BaseModel):
     A spar's stability is set by a low centre of gravity (deep ballast) rather
     than its small waterplane. The metacentric radius ``BM = D^2 / (16 T)`` is
     small, so a positive ``GM`` requires ``KG`` well below ``KB``.
+
+    Inputs must be finite numbers, not booleans.
     """
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     diameter: float = Field(..., gt=0.0, description="Cylinder diameter (m)")
     draft: float = Field(..., gt=0.0, description="Draft, keel to waterline (m)")
@@ -427,6 +442,13 @@ class Spar(BaseModel):
     )
     ca_heave: float = Field(0.9, ge=0.0, description="Heave added-mass ratio a33/m")
     ca_pitch: float = Field(0.25, ge=0.0, description="Pitch added-inertia ratio")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _no_bool(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("must be a number, not a boolean")
+        return value
 
     def properties(self, topside: TurbineTopside) -> FloaterProperties:
         a_wp = math.pi / 4.0 * self.diameter**2
@@ -468,7 +490,11 @@ class TLP(BaseModel):
     or negative -- the tendons carry pitch), and the heave/pitch periods are
     derived from the tendon stiffness, placing them well below the wave band by
     design.
+
+    Inputs must be finite numbers, not booleans.
     """
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     n_columns: int = Field(4, ge=3, le=6)
     column_diameter: float = Field(..., gt=0.0, description="Column diameter (m)")
@@ -489,6 +515,13 @@ class TLP(BaseModel):
     tendon_length_m: float = Field(
         ..., gt=0.0, description="Tendon free length (water depth - draft) (m)"
     )
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _no_bool(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("must be a number, not a boolean")
+        return value
 
     @model_validator(mode="after")
     def _check_geometry(self) -> "TLP":
@@ -562,7 +595,11 @@ class Barge(BaseModel):
     A large waterplane gives a large ``BM`` (stiff in roll/pitch) but a lively
     heave. Block and waterplane coefficients capture the departure from a pure
     box.
+
+    Inputs must be finite numbers, not booleans.
     """
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     length: float = Field(..., gt=0.0, description="Overall length (m)")
     beam: float = Field(..., gt=0.0, description="Overall beam (m)")
@@ -575,6 +612,13 @@ class Barge(BaseModel):
     steel_vcg_frac: float = Field(0.50, gt=0.0, le=1.0)
     ca_heave: float = Field(0.8, ge=0.0)
     ca_pitch: float = Field(0.3, ge=0.0)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _no_bool(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("must be a number, not a boolean")
+        return value
 
     def properties(self, topside: TurbineTopside) -> FloaterProperties:
         v = self.length * self.beam * self.draft * self.block_coeff
