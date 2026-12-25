@@ -67,3 +67,8 @@ def test_cold_plate_refuses_invalid_inputs(kwargs):
 def test_default_cold_plate_still_builds():
     s = cp.ColdPlate().network()["summary"]
     assert all(math.isfinite(v) for v in s.values())
+
+
+def test_huge_integer_is_value_error():
+    with pytest.raises(ValueError, match="too large for a float"):
+        cp.ColdPlate(power_w=10**400).network()
