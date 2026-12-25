@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pydantic import BaseModel, Field, field_validator
 
+from digitalmodel.ansys.runner import license_failure_excerpt
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
     hz_to_rad_per_s,
     radians_to_degrees,
@@ -234,6 +235,9 @@ class RunResult:
     return_code: int | None = None
     duration_seconds: float | None = None
     error_message: str | None = None
+    # #7050: "license" for a licence denial, "solver_error" for any other
+    # solver failure; None unless the solver was launched and failed.
+    failure_kind: str | None = None
     spec_name: str | None = None
     water_depth: float | None = None  # m, inf for deep water; None if unknown
     # --- #611 output contract ---
@@ -535,11 +539,19 @@ class OrcaWaveRunner:
         self._result.return_code = return_code
         self._result.duration_seconds = elapsed
 
-        if return_code == 0:
+        # #7050: a licence denial is its own failure kind and outranks the
+        # exit code, so a denial reported with exit code 0 still fails closed.
+        licence_error = self._detect_licence_failure(stdout, stderr)
+        if licence_error is None and return_code == 0:
             self._result.status = RunStatus.COMPLETED
         else:
             self._result.status = RunStatus.FAILED
-            self._result.error_message = stderr or f"Exit code {return_code}"
+            self._result.error_message = (
+                licence_error or stderr or f"Exit code {return_code}"
+            )
+            self._result.failure_kind = (
+                "license" if licence_error else "solver_error"
+            )
             self._mark_validation_skipped(
                 "Solver failed; no diffraction results to validate"
             )
@@ -620,7 +632,11 @@ class OrcaWaveRunner:
             self._result.status = RunStatus.FAILED
             self._result.return_code = -1
             self._result.duration_seconds = elapsed
-            self._result.error_message = str(e)
+            licence_error = self._detect_licence_failure("", str(e))
+            self._result.error_message = licence_error or str(e)
+            self._result.failure_kind = (
+                "license" if licence_error else "solver_error"
+            )
             self._result.stderr = str(e)
             self._mark_validation_skipped(
                 "OrcFxAPI calculation failed; no diffraction results to validate"
@@ -1046,6 +1062,21 @@ class OrcaWaveRunner:
 
         except OSError as e:
             return -1, "", f"OS error: {e}"
+
+    @staticmethod
+    def _detect_licence_failure(stdout: str, stderr: str) -> str | None:
+        """Return a licence-failure message from OrcaWave output, or None.
+
+        Uses the ANSYS runner's licence-failure class (#7050). Each stream
+        must be ``str`` or ``None`` (read as empty); anything else raises
+        ``TypeError``. A false positive only fails a run closed; it never
+        passes one.
+        """
+        for where, text in (("stdout", stdout), ("stderr", stderr)):
+            excerpt = license_failure_excerpt("" if text is None else text)
+            if excerpt is not None:
+                return f"OrcaWave {where} reported a licence failure: {excerpt!r}"
+        return None
 
     def _capture_log(self, output_dir: Path) -> Path | None:
         """Find and return the path to the OrcaWave log file, if present."""

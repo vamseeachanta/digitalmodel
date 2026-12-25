@@ -1,7 +1,7 @@
 # Report gallery
 
 This page lists the curated reports and interactive explorers in this site. Each
-entry opens a self-contained HTML page. The list is a whitelist: a page under
+entry opens a self-contained HTML page or a site page. The list is a whitelist: a page under
 `docs/api` is published in the gallery only when it is listed here, and
 `tests/docs/test_report_gallery.py` fails when a page is neither listed here nor
 excluded with a stated reason.
@@ -67,6 +67,7 @@ or verification record. It is not a design approval.
 
 ## Structures, moorings and installation
 
+- [Fatigue engine: S-N curves, rainflow and spectral fatigue](structural/fatigue-engine.md)
 - [Ship plate buckling curves](buckling/ship-plate-buckling.html)
 - [Ship stiffened-panel buckling curves](buckling/ship-panel-buckling.html)
 - [Drag-anchor holding-capacity explorer](structural/anchor-holding-explorer.html)
@@ -86,8 +87,6 @@ or verification record. It is not a design approval.
 
 ## Not in this gallery
 
-- The structural fatigue engine (S-N curves, rainflow and spectral fatigue) has no
-  published page yet.
 - Pages that record project status or evidence for review, rather than an
   analysis, are excluded; the test file lists each one with its reason.
 
