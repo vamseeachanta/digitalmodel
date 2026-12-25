@@ -40,6 +40,10 @@ def test_failed_diagnostic_lists_every_failure_but_pdf_is_bounded(tmp_path):
     assert 1 <= len(reader.pages) <= 4
     text = '\n'.join(page.extract_text() for page in reader.pages)
     assert 'NOT EVALUATED' in text and '121 of 121' in text
+    # The PDF states the same method as the HTML: rows are checked, not rewritten.
+    flat = ' '.join(text.split())
+    assert 'no comparison recomputed' not in flat
+    assert 'Each saved row was checked against the pinned rule before rendering' in flat
     assert 'retained_if_created_for_diagnosis' in html
     assert 'href="../pilot/comparison.json"' in html
     assert [p.read_bytes() for p in paths] == before

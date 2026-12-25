@@ -164,7 +164,7 @@ def _pdf(lineage, case, comparison, sources, path):
         flow.extend([_paragraph(source['name'], styles['Heading3']), _paragraph('Source: ' + source['link'], small), _paragraph('SHA-256: ' + source['sha256'], small)])
     flow.extend([_paragraph('The full comparison is retained as comparison.json at the recorded source location. The companion HTML includes every failed row.', body),
                  _paragraph('Saved failure: ' + str(lineage.get('error', 'Not recorded')), body),
-                 _paragraph('Engineering acceptance: NOT EVALUATED. Cause and remedy are not established. No tolerance was widened, no comparison recomputed, and no solver executed by this renderer. Any created simulation remains retained for diagnosis according to the saved lineage.', body),
+                 _paragraph('Engineering acceptance: NOT EVALUATED. Cause and remedy are not established. No tolerance was widened. Each saved row was checked against the pinned rule before rendering; no values, tolerances or verdicts were rewritten, and no solver was executed by this renderer. Any created simulation remains retained for diagnosis according to the saved lineage.', body),
                  _paragraph('Render validity requires a COMPLETED render-receipt.json and no .incomplete marker in the output directory.', body)])
     SimpleDocTemplate(str(path), pagesize=A4, leftMargin=40, rightMargin=40, topMargin=36, bottomMargin=36).build(flow)
 
