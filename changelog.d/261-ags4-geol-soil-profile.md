@@ -1,0 +1,1 @@
+- Geotechnical: `ags4_geol` reads the AGS4 GEOL group (top, base, legend) into shared `SoilProfile` layers; blank or unknown units are refused (#261, slice 2).

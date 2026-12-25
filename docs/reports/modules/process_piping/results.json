@@ -1,0 +1,68 @@
+{
+  "f1_probe": {
+    "equivalent_factor_is_nan": true,
+    "slope_finite": true
+  },
+  "fixed_f_pipe": {
+    "friction_head_m": 1.653101658851,
+    "head_loss_m": 1.818411824736,
+    "minor_head_m": 0.1653101658851,
+    "slope_s_m2": 363.6823649473,
+    "velocity_m_s": 1.273239544735
+  },
+  "inputs": {
+    "f1_probe": {
+      "diameter_m": 0.1,
+      "flow_m3_s": 1e-170,
+      "hazen_williams_c": 130.0,
+      "length_m": 100.0
+    },
+    "fixed_f_pipe": {
+      "diameter_m": 0.1,
+      "flow_m3_s": 0.01,
+      "friction_factor": 0.02,
+      "length_m": 100.0,
+      "minor_loss_k": 2.0
+    },
+    "laminar_friction": {
+      "relative_roughness": 0.0,
+      "reynolds": 1000.0
+    },
+    "minor_loss": {
+      "k": 0.5,
+      "velocity_m_s": 2.0
+    },
+    "npsh": {
+      "density_kg_m3": 998.0,
+      "npshr_m": 3.0,
+      "required_ratio": 1.1,
+      "suction_loss_m": 0.5,
+      "surface_height_m": 2.0,
+      "surface_pressure_pa_abs": 101325.0,
+      "vapour_pressure_pa_abs": 2339.0
+    },
+    "tdh": {
+      "density_kg_m3": 1000.0,
+      "destination_elevation_m": 20.0,
+      "destination_pressure_pa": 500000.0,
+      "discharge_loss_m": 3.0,
+      "source_elevation_m": 0.0,
+      "source_pressure_pa": 0.0,
+      "suction_loss_m": 1.0
+    }
+  },
+  "laminar_friction_factor": 0.064,
+  "minor_loss_head_m": 0.1019716212978,
+  "npsh": {
+    "acceptable": true,
+    "margin_m": 8.613990887558,
+    "margin_ratio": 3.871330295853,
+    "npsha_m": 11.61399088756
+  },
+  "tdh": {
+    "loss_head_m": 4.0,
+    "pressure_head_m": 50.9858106489,
+    "static_head_m": 20.0,
+    "tdh_m": 74.9858106489
+  }
+}

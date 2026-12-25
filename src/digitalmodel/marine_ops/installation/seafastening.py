@@ -21,7 +21,9 @@ Quasi-static rigid-body statics; one cargo on n >= 3 deck supports, SI units.
   the spring energy (Newton steps with an exact line search).
 * Lashings (``lashing_loads``): the same solver with tension-only axial
   springs; each tension is resolved into its plan and vertical components.
-  Stoppers and lashings acting together are not modelled yet (#6734).
+* Stoppers and lashings together (``restraint_loads``): the same solver on
+  both sets at once; each takes its stiffness times its own shortening, so
+  both stiffness sets are required inputs.
 * Capacity (``capacity_check``): utilisation ``u_i = D_i / C_i`` of each
   demand against a capacity stated by value, with the criterion (code,
   clause, edition) given by the caller; no capacity or criterion is assumed.
@@ -49,11 +51,14 @@ __all__ = [
     "LASHING_ASSUMPTION",
     "LOAD_SHARING_ASSUMPTION",
     "LashingLoads",
+    "RESTRAINT_ASSUMPTION",
+    "RestraintLoads",
     "STOPPER_ASSUMPTION",
     "StopperLoads",
     "SupportForces",
     "capacity_check",
     "lashing_loads",
+    "restraint_loads",
     "stopper_loads",
     "support_forces",
 ]
@@ -169,25 +174,46 @@ def stopper_loads(
     (``_one_way_share``). Raises ValueError when the stoppers cannot hold the
     load.
     """
+    fx, fy, cog = _plan_load(horizontal_x_n, horizontal_y_n, cog_xy_m)
+    g = _stopper_rows(stoppers_m)
+    k = _stiffness(stiffness_n_m, len(g))
+    return StopperLoads(loads_n=_one_way_share(g, k, fx, fy, cog, "stoppers"))
+
+
+def _plan_load(horizontal_x_n: object, horizontal_y_n: object, cog_xy_m: object):
     fx = finite("horizontal_x_n", horizontal_x_n)
     fy = finite("horizontal_y_n", horizontal_y_n)
     cog = finite_values("cog_xy_m", cog_xy_m)
     if cog.shape != (2,):
         raise ValueError(f"cog_xy_m must hold 2 values, got shape {cog.shape}")
+    return fx, fy, cog
+
+
+def _stopper_rows(stoppers_m: object) -> np.ndarray:
     stops = finite_values("stoppers_m", stoppers_m)
     if stops.ndim != 2 or stops.shape[1] != 4 or stops.shape[0] < 1:
         raise ValueError(f"stoppers_m must be an (n, 4) array with n >= 1, got shape {stops.shape}")
     length = np.hypot(stops[:, 2], stops[:, 3])
     if (length == 0.0).any():
         raise ValueError("each stopper direction (n_x, n_y) must be non-zero")
-    k = _stiffness(stiffness_n_m, len(stops))
     nx, ny = stops[:, 2] / length, stops[:, 3] / length
-    g = np.column_stack([nx, ny, stops[:, 0] * ny - stops[:, 1] * nx])
-    return StopperLoads(loads_n=_one_way_share(g, k, fx, fy, cog, "stoppers"))
+    return np.column_stack([nx, ny, stops[:, 0] * ny - stops[:, 1] * nx])
 
 
-def _stiffness(stiffness_n_m: object, count: int) -> np.ndarray:
-    if stiffness_n_m is None:
+def _lashing_rows(lashings_m: object) -> tuple[np.ndarray, np.ndarray]:
+    lash = finite_values("lashings_m", lashings_m)
+    if lash.ndim != 2 or lash.shape[1] != 6 or lash.shape[0] < 1:
+        raise ValueError(f"lashings_m must be an (n, 6) array with n >= 1, got shape {lash.shape}")
+    span = lash[:, 3:] - lash[:, :3]
+    length = np.linalg.norm(span, axis=1)
+    if (length == 0.0).any():
+        raise ValueError("each lashing must join two different points")
+    e = span / length[:, None]
+    return np.column_stack([e[:, 0], e[:, 1], lash[:, 0] * e[:, 1] - lash[:, 1] * e[:, 0]]), e
+
+
+def _stiffness(stiffness_n_m: object, count: int, required: bool = False) -> np.ndarray:
+    if stiffness_n_m is None and not required:
         return np.ones(count)
     k = non_negative_values("stiffness_n_m", stiffness_n_m)
     if k.shape != (count,) or (k <= 0.0).any():
@@ -317,24 +343,67 @@ def lashing_loads(
     ``T_i e_i`` on the cargo; ``-T_i e_z`` presses it down (negative pulls up).
     Raises ValueError when the lashings cannot hold the load.
     """
-    fx = finite("horizontal_x_n", horizontal_x_n)
-    fy = finite("horizontal_y_n", horizontal_y_n)
-    cog = finite_values("cog_xy_m", cog_xy_m)
-    if cog.shape != (2,):
-        raise ValueError(f"cog_xy_m must hold 2 values, got shape {cog.shape}")
-    lash = finite_values("lashings_m", lashings_m)
-    if lash.ndim != 2 or lash.shape[1] != 6 or lash.shape[0] < 1:
-        raise ValueError(f"lashings_m must be an (n, 6) array with n >= 1, got shape {lash.shape}")
-    span = lash[:, 3:] - lash[:, :3]
-    length = np.linalg.norm(span, axis=1)
-    if (length == 0.0).any():
-        raise ValueError("each lashing must join two different points")
-    k = _stiffness(stiffness_n_m, len(lash))
-    e = span / length[:, None]
-    g = np.column_stack([e[:, 0], e[:, 1], lash[:, 0] * e[:, 1] - lash[:, 1] * e[:, 0]])
+    fx, fy, cog = _plan_load(horizontal_x_n, horizontal_y_n, cog_xy_m)
+    g, e = _lashing_rows(lashings_m)
+    k = _stiffness(stiffness_n_m, len(g))
     tension = _one_way_share(g, k, fx, fy, cog, "lashings")
     forces = tension[:, None] * e
     return LashingLoads(tensions_n=tension, forces_on_cargo_n=forces, vertical_down_n=-forces[:, 2])
+
+
+RESTRAINT_ASSUMPTION = (
+    "Rigid cargo moving in plan only on linear stopper springs (compression only) and "
+    "straight linear lashings (tension only) at the stated stiffnesses; horizontal loads "
+    "act at the CoG. Friction carries nothing; the vertical lashing components press "
+    "the cargo on its supports."
+)
+
+
+@dataclass(frozen=True)
+class RestraintLoads:
+    """Stopper loads and lashing tensions (N) when both hold the cargo, in input order."""
+
+    stopper_loads_n: np.ndarray
+    lashing_tensions_n: np.ndarray
+    lashing_forces_on_cargo_n: np.ndarray
+    lashing_vertical_down_n: np.ndarray
+    assumption: str = RESTRAINT_ASSUMPTION
+
+    @property
+    def total_lashing_vertical_down_n(self) -> float:
+        return float(self.lashing_vertical_down_n.sum())
+
+
+def restraint_loads(
+    horizontal_x_n: float,
+    horizontal_y_n: float,
+    cog_xy_m: object,
+    stoppers_m: object,
+    lashings_m: object,
+    stopper_stiffness_n_m: object,
+    lashing_stiffness_n_m: object,
+) -> RestraintLoads:
+    """Share the horizontal cargo loads between stoppers and lashings together.
+
+    Accepted inputs: as ``stopper_loads`` and ``lashing_loads`` (each set
+    n >= 1), except that both stiffness sets are required: one finite value
+    > 0 (N/m) per stopper and per lashing, because their ratio sets the share.
+
+    The stopper rows and lashing rows ``g_i`` go into one ``_one_way_share``
+    solve: one plan move ``d`` gives ``f_i = k_i max(-g_i . d, 0)`` for every
+    element. Raises ValueError when the two sets together cannot hold the load.
+    """
+    fx, fy, cog = _plan_load(horizontal_x_n, horizontal_y_n, cog_xy_m)
+    g_s = _stopper_rows(stoppers_m)
+    g_l, e = _lashing_rows(lashings_m)
+    k_s = _stiffness(stopper_stiffness_n_m, len(g_s), required=True)
+    k_l = _stiffness(lashing_stiffness_n_m, len(g_l), required=True)
+    f = _one_way_share(np.vstack([g_s, g_l]), np.concatenate([k_s, k_l]), fx, fy, cog,
+                       "stoppers and lashings")
+    stop, tension = f[:len(g_s)], f[len(g_s):]
+    forces = tension[:, None] * e
+    return RestraintLoads(stopper_loads_n=stop, lashing_tensions_n=tension,
+                          lashing_forces_on_cargo_n=forces, lashing_vertical_down_n=-forces[:, 2])
 
 
 @dataclass(frozen=True)
