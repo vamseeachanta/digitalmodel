@@ -12529,6 +12529,157 @@
       }
     },
     {
+      "manifest": "atlases/pile_capacity/94e64ced0bdc/manifest.yaml",
+      "workflow_id": "pile-capacity",
+      "recorded_code_version": "b9c4e99e",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "94e64ced0bdc6921e81738eded6b34daaca1c45aab50977ee709b71caf4ba52f",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "capacity_kN",
+          "axes": [
+            {
+              "name": "diameter_m",
+              "scale": "linear",
+              "grid": [
+                0.5,
+                1.0,
+                1.5,
+                2.0,
+                2.5
+              ]
+            },
+            {
+              "name": "embedded_length_m",
+              "scale": "linear",
+              "grid": [
+                10,
+                20,
+                30,
+                40,
+                50
+              ]
+            },
+            {
+              "name": "Su_kpa",
+              "scale": "linear",
+              "grid": [
+                30,
+                60,
+                90,
+                120,
+                150
+              ]
+            },
+            {
+              "name": "sigma_v_kpa",
+              "scale": "linear",
+              "grid": [
+                50,
+                150,
+                250,
+                350,
+                450
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {
+          "tip_condition": "open_lower_bound"
+        },
+        "standards": [
+          {
+            "id": "API-RP-2GEO",
+            "edition": "2011"
+          }
+        ],
+        "input": "examples/workflows/pile-capacity/input.yml",
+        "response_sources": [
+          "src/digitalmodel/geotechnical/pile_capacity.py",
+          "src/digitalmodel/geotechnical/piles.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/pile-capacity.yaml": "dcd8ffe7e856aeb427a934e61a59077bb9cd35869e0814d60c8a579ce4cdf8a6",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "examples/workflows/pile-capacity/input.yml": "e6dc14456ebb811ff946b47de1e10ed586f3725b252a1bcdbc707c7fa2590166",
+        "src/digitalmodel/geotechnical/pile_capacity.py": "29ca6b49cb19fb10a88da2439cd815aca15241f3218380592aa6680e25fb3bad",
+        "src/digitalmodel/geotechnical/piles.py": "79bedcdf044cde31b6f4ff2baccb5778b463ebea92ab747e6025c53028ff25b3"
+      },
+      "artifacts": {
+        "atlases/pile_capacity/94e64ced0bdc/manifest.yaml": "458d286ec4d83a9c8d9166110f58c7fb7c87113fee29ace38e45a13eb4ddf30e",
+        "atlases/pile_capacity/94e64ced0bdc/grid.parquet": "59240554e88791a6a7089208964666717a894c63c5477a60b404683eb40a4039",
+        "atlases/pile_capacity/94e64ced0bdc/surrogate.json": "27ea74b378f5f2fba514babff9ef2739e897813006241ca2c08edc8e35fad507",
+        "atlases/pile_capacity/94e64ced0bdc/validation.json": "3456beac8a25eba5fbe20a575e2d7acd93903243f0f1ffc6627cca282018c321"
+      }
+    },
+    {
+      "manifest": "atlases/esp_pump_hydraulics/b5f8c4c2dacf/manifest.yaml",
+      "workflow_id": "esp-pump-hydraulics",
+      "recorded_code_version": "d427fc2c",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "b5f8c4c2dacff5a4ae7b7026031691cb96c4ffeb738d632a81427c1fc0b39bd0",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "governing_utilisation",
+          "axes": [
+            {
+              "name": "flow_rate_m3_per_day",
+              "scale": "linear",
+              "grid": [
+                700,
+                1000,
+                1300,
+                1600,
+                1900
+              ]
+            },
+            {
+              "name": "dynamic_fluid_level_m",
+              "scale": "linear",
+              "grid": [
+                1200,
+                1500,
+                1800,
+                2100,
+                2400
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [],
+        "input": "examples/workflows/esp-pump-hydraulics/input.yml",
+        "response_sources": [
+          "src/digitalmodel/production_engineering/esp_pump_hydraulics.py",
+          "src/digitalmodel/common/limits.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/esp-pump-hydraulics.yaml": "1426e556ab87b90b424bc405886458af4c637983e764361dbcc8b9b2b50eb753",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "examples/workflows/esp-pump-hydraulics/input.yml": "0bf1d31d8382b38abfd35dd6cd1e37c974e3db04ff71fcb04227ec1e280e086d",
+        "src/digitalmodel/production_engineering/esp_pump_hydraulics.py": "284713edccc25230128d4e623b281d46645019eea98185cd4ee2129a4405d96b",
+        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+      },
+      "artifacts": {
+        "atlases/esp_pump_hydraulics/b5f8c4c2dacf/manifest.yaml": "ab930f9c2e4055e02b8f9843fb7e1fe17b7c0c37cbc8d7ecaa953446d952618a",
+        "atlases/esp_pump_hydraulics/b5f8c4c2dacf/grid.parquet": "d46678b8823a5266d613b8aad109f8dd026186b0e80132b0408c5439f04c119e",
+        "atlases/esp_pump_hydraulics/b5f8c4c2dacf/surrogate.json": "2d2e7bd1cccfcb782d653aaa8e8b1bfc4e138dcd71b384a4228f82f689238b62",
+        "atlases/esp_pump_hydraulics/b5f8c4c2dacf/validation.json": "1f4367f9f0a0e39ffecc3425a089a4d194a7d489f7af148a78a8ae686d92fcfa"
+      }
+    },
+    {
       "manifest": "atlases/fpso_mooring_full/26dee2639932/manifest.yaml",
       "workflow_id": "fpso-mooring-full",
       "recorded_code_version": "05f10b854",
