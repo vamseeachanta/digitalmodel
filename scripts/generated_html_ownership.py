@@ -135,6 +135,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_geotechnical_module_report.py": (
+        "renders the geotechnical analysis under docs/reports/modules/geotechnical, "
+        "not docs/api; tests/reporting/test_geotechnical_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_thermal_module_report.py": (
         "renders the thermal analysis under docs/reports/modules/thermal, "
         "not docs/api; tests/reporting/test_thermal_module_report.py verifies "

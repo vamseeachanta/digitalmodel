@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geotechnical module report: alpha-method axial pile capacity in clay</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Geotechnical module report: alpha-method axial pile capacity in clay</h1>
+<p>Shaft friction by the alpha method, tip bearing and their sum for one or several clay layers; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic 1.0 m closed-ended pile, 20 m in uniform clay with S<sub>u</sub> 50 kPa and &sigma;'<sub>v</sub> 100 kPa, the axial compression capacity is 2574.871 kN: shaft 2221.441 kN at &alpha; 0.70711, tip 353.429 kN [H]. The same pile through three synthetic layers (30 m) has 4351.357 kN [H]. These are unfactored capacities; no factor of safety or resistance factor is applied, and no design is accepted here. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found two defects, now fixed. <code>alpha_method_capacity</code> did not check the diameter: D = -1 m returned a capacity of -1,868.012 kN and NaN returned NaN. <code>alpha_method_capacity_multilayer</code> did not check layer thickness: a -10 m layer subtracted its friction from the shaft, and a NaN layer made the whole result NaN. Both are now refused. Four further findings are recorded in section 8.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the alpha-method axial pile capacity API (pile_capacity): code review, hand-calculated single-layer and three-layer capacities and an Su/sigma_v&#x27; sweep. alpha_method_capacity accepted a negative or NaN diameter (D = -1 m gave -1868.012 kN) and alpha_method_capacity_multilayer accepted a negative, zero or NaN layer thickness (a -10 m layer subtracted its friction); both are now refused.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/geotechnical</code> holds about 40 modules: CPT interpretation, soil profiles, axial and lateral pile capacity, p-y curves, pile drivability, scour, slope stability, spudcan penetration, mudmats, gravity bases, anchors and liquefaction [S]. This report covers <code>pile_capacity</code>, the alpha-method axial capacity API over the kernels in <code>piles.py</code>, with one worked example, a three-layer case and an S<sub>u</sub>/&sigma;'<sub>v</sub> sweep. The other modules are not covered by this revision and are listed as follow-up work on issue #7103.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The method and the default N<sub>c</sub> carry the sources the module docstrings name [S]; the API RP 2GEO clause numbers have not been checked against a held edition here.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Pile diameter; embedded length</td><td>1.0; 20</td><td>m</td><td>[H]</td></tr>
+<tr><td>S<sub>u</sub>; &sigma;'<sub>v</sub> (single layer)</td><td>50; 100</td><td>kPa</td><td>[H]</td></tr>
+<tr><td>Layers (thickness, S<sub>u</sub>, &sigma;'<sub>v</sub>)</td><td>(10, 30, 60); (15, 60, 150); (5, 100, 80)</td><td>m, kPa, kPa</td><td>[H]</td></tr>
+<tr><td>Wall thickness at the tip (open-ended case)</td><td>0.025</td><td>m</td><td>[H]</td></tr>
+<tr><td>&alpha; = 0.5 &psi;<sup>-0.5</sup> (&psi; &le; 1), 0.5 &psi;<sup>-0.25</sup> (&psi; &gt; 1), &alpha; &le; 1.0</td><td>-</td><td>-</td><td>[S] API RP 2GEO Sec. 8.1.3, as the module docstring states</td></tr>
+<tr><td>End bearing factor N<sub>c</sub></td><td>9.0</td><td>-</td><td>[S] API RP 2A-WSD 21st ed. (2000) with Supplement 3 (2007), Eq. 6.4.2-3, recorded in <code>citations/edition_evidence.yaml</code>, as the module docstring states</td></tr>
+<tr><td>Open-ended tip: lesser of plugged and unplugged</td><td>-</td><td>-</td><td>[S] API RP 2GEO Sec. 8.1.2, as <code>piles.tip_resistance</code> states</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>&psi; = S<sub>u</sub> / &sigma;'<sub>v</sub>; &alpha; as in Table 2; f = &alpha; S<sub>u</sub>; shaft Q<sub>f</sub> = &pi; D &Sigma; f<sub>i</sub> t<sub>i</sub>; tip Q<sub>p</sub> = N<sub>c</sub> S<sub>u,tip</sub> &pi; D&sup2; / 4 for a closed or plugged tip. An open-ended pile with a stated wall takes the lesser of Q<sub>p</sub> and the unplugged value Q<sub>p</sub> (1 - r&sup2;) + Q<sub>f</sub> r, r = 1 - 2 t<sub>w</sub> / D. Q = Q<sub>f</sub> + Q<sub>p</sub> [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>pile_capacity.PileCapacityResult</code></td><td>-</td><td>Total, shaft and tip capacity [kN], alpha and unit friction [kPa] of the tip layer, standard and tip basis. [S]</td></tr><tr><td><code>pile_capacity.alpha_method_capacity</code></td><td>D [m]; L [m]; Su [kPa]; sigma_v&#x27; [kPa]; Nc; wall [m] or tip condition.</td><td>PileCapacityResult for one uniform clay layer. [S]</td></tr><tr><td><code>pile_capacity.alpha_method_capacity_multilayer</code></td><td>D [m]; layers (thickness [m], Su [kPa], sigma_v&#x27; [kPa]) top to bottom; Nc; wall [m] or tip condition.</td><td>PileCapacityResult; shaft summed over layers, tip from the last layer. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Module-level public names of <code>pile_capacity</code>.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Single layer: &psi; = 50 / 100 = 0.5; &alpha; = 0.5 &times; 0.5<sup>-0.5</sup> = 0.5 &times; 1.414214 = 0.70711; f = 0.707107 &times; 50 = 35.355 kPa. Shaft &pi; &times; 1.0 &times; 20 &times; 35.355 = 2221.441 kN; tip 9 &times; 50 &times; &pi; / 4 = 353.429 kN; Q = 2574.871 kN [H].</p>
+<p>Open-ended with a 0.025 m wall: r = 0.95; unplugged 353.429 &times; (1 - 0.9025) + 2,221.441 &times; 0.95 = 2,144.829 kN, which exceeds the plugged 353.429 kN, so the tip is plugged and Q = 2574.871 kN [H].</p>
+<table><thead><tr><th>Layer</th><th>Thickness [m]</th><th>S<sub>u</sub> [kPa]</th><th>&sigma;'<sub>v</sub> [kPa]</th><th>&psi; [-]</th><th>&alpha; [-]</th><th>f [kPa]</th><th>Shaft [kN]</th></tr></thead><tbody><tr><td>1</td><td>10.0</td><td>30</td><td>60</td><td>0.500</td><td>0.70711</td><td>21.213</td><td>666.432</td></tr><tr><td>2</td><td>15.0</td><td>60</td><td>150</td><td>0.400</td><td>0.79057</td><td>47.434</td><td>2235.282</td></tr><tr><td>3</td><td>5.0</td><td>100</td><td>80</td><td>1.250</td><td>0.47287</td><td>47.287</td><td>742.784</td></tr></tbody></table>
+<p class="caption">Table 4. Shaft friction by layer from the public API (D = 1.0 m).</p>
+<p>Three layers: shaft 3644.499 kN, the sum of Table 4; tip 9 &times; 100 &times; &pi; / 4 = 706.858 kN from the last layer; Q = 4351.357 kN [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>&psi; = S<sub>u</sub>/&sigma;'<sub>v</sub> [-]</th><th>&alpha; [-]</th><th>f [kPa]</th><th>Shaft [kN]</th><th>Q [kN]</th></tr></thead><tbody><tr><td>0.25</td><td>1.00000</td><td>25.000</td><td>1570.8</td><td>1747.5</td></tr><tr><td>0.50</td><td>0.70711</td><td>35.355</td><td>2221.4</td><td>2574.9</td></tr><tr><td>1.00</td><td>0.50000</td><td>50.000</td><td>3141.6</td><td>3848.5</td></tr><tr><td>2.00</td><td>0.42045</td><td>84.090</td><td>5283.5</td><td>6697.2</td></tr><tr><td>4.00</td><td>0.35355</td><td>141.421</td><td>8885.8</td><td>11713.2</td></tr></tbody></table>
+<p class="caption">Table 5. Single-layer capacity of the 1.0 m, 20 m pile against &psi; at &sigma;'<sub>v</sub> 100 kPa.</p>
+<p>At &psi; 0.25 the relation gives &alpha; = 1.0, the cap. The two branches meet at &psi; = 1 with &alpha; = 0.5, so the unit friction is continuous. Above &psi; = 1 the unit friction still rises with S<sub>u</sub>, but more slowly: a fourfold rise in S<sub>u</sub> from 100 to 400 kPa raises f by a factor of 2.83. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>alpha_method_capacity(-1.0, 20, 50, 100, tip_condition="closed")</code> returned -1,868.012 kN. Now: <code>ValueError: D must be finite and &gt; 0, got -1.0</code> [S, T].</li>
+<li><b>F2, fixed.</b> <code>alpha_method_capacity_multilayer</code> with layers (20, 50, 100) and (-10, 80, 200) returned 800.010 kN. Now: <code>ValueError: layer 2 thickness must be finite and &gt; 0 m, got -10.0</code> [S, T].</li>
+<li><b>F3, open.</b> A layer tuple of the wrong length raises Python's unpacking error (<code>too many values to unpack</code>) without naming the layer [S].</li>
+<li><b>F4, open.</b> The single-layer form applies one &psi; to the whole length; for clay whose S<sub>u</sub> and &sigma;'<sub>v</sub> rise with depth it is a uniform-soil idealization, and the caller should use the multilayer form [S].</li>
+<li><b>F5, open.</b> The result reports &alpha; and f of the tip layer only; the per-layer values are not returned [S].</li>
+<li><b>F6, open.</b> The API RP 2GEO clause numbers are stated as the module docstrings give them; they are not checked against a publisher copy here [S].</li>
+<li>NOT_EVALUATED: sand layers (<code>piles.axial_capacity</code>), tension capacity, set-up and cyclic degradation, factors of safety, lateral response and every module outside <code>pile_capacity</code>.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 and F5 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with <code>piles</code> (sand and mixed profiles) and <code>cpt</code>. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the alpha-method axial pile capacity API (pile_capacity): code review, hand-calculated single-layer and three-layer capacities and an Su/sigma_v&#x27; sweep. alpha_method_capacity accepted a negative or NaN diameter (D = -1 m gave -1868.012 kN) and alpha_method_capacity_multilayer accepted a negative, zero or NaN layer thickness (a -10 m layer subtracted its friction); both are now refused.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source and docstrings; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/geotechnical/__init__.py</code>; SHA-256: <code>a41546819be6cbb9c65724b219c41aa9fefc03fb02e404b9d3e43b8711dac97a</code></li><li><code>src/digitalmodel/geotechnical/pile_capacity.py</code>; SHA-256: <code>29ca6b49cb19fb10a88da2439cd815aca15241f3218380592aa6680e25fb3bad</code></li><li><code>src/digitalmodel/geotechnical/piles.py</code>; SHA-256: <code>79bedcdf044cde31b6f4ff2baccb5778b463ebea92ab747e6025c53028ff25b3</code></li><li><code>scripts/reports/build_geotechnical_module_report.py</code>; SHA-256: <code>a1664ed42e1e7203015cd3db56867ae02b1101ebd5ca8238b5b8e57acdf01e7e</code></li><li><code>tests/reporting/test_geotechnical_module_report.py</code>; SHA-256: <code>2811e0350ae29df767cf7b68e4ece9f747977b4c8f36b7351648dea658156902</code></li><li><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code>; SHA-256: <code>88282a60277a1e23740e7496a449bd28811a9398d0a8ef33d1762da4ec447e2f</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"inputs": {"layers": [[10.0, 30.0, 60.0], [15.0, 60.0, 150.0], [5.0, 100.0, 80.0]], "psi_sweep": [0.25, 0.5, 1.0, 2.0, 4.0], "single": {"D": 1.0, "L": 20.0, "Su": 50.0, "sigma_v": 100.0}, "sweep_sigma_v": 100.0, "wall_m": 0.025}, "psi_sweep": [{"alpha": 1.0, "psi": 0.25, "shaft_kn": 1570.7963267948967, "total_kn": 1747.5109135593225, "unit_friction_kpa": 25.0}, {"alpha": 0.7071067811865476, "psi": 0.5, "shaft_kn": 2221.4414690791828, "total_kn": 2574.8706426080344, "unit_friction_kpa": 35.35533905932738}, {"alpha": 0.5, "psi": 1.0, "shaft_kn": 3141.5926535897934, "total_kn": 3848.4510006474966, "unit_friction_kpa": 50.0}, {"alpha": 0.42044820762685725, "psi": 2.0, "shaft_kn": 5283.508001182123, "total_kn": 6697.224695297529, "unit_friction_kpa": 84.08964152537145}, {"alpha": 0.3535533905932738, "psi": 4.0, "shaft_kn": 8885.765876316731, "total_kn": 11713.199264547544, "unit_friction_kpa": 141.4213562373095}], "worked": {"f1_negative_diameter": "ValueError: D must be finite and \u003e 0, got -1.0", "f2_negative_layer": "ValueError: layer 2 thickness must be finite and \u003e 0 m, got -10.0", "multilayer": {"alpha": 0.4728708045015879, "end_bearing_kn": 706.8583470577034, "skin_friction_kn": 3644.498523287519, "standard": "API RP 2GEO", "tip_condition": "closed (stated by the caller)", "total_capacity_kn": 4351.356870345223, "unit_skin_friction_kpa": 47.28708045015879}, "per_layer": [{"alpha": 0.7071067811865476, "shaft_kn": 666.432440723755, "sigma_v_kpa": 60.0, "su_kpa": 30.0, "thickness_m": 10.0, "unit_friction_kpa": 21.213203435596427}, {"alpha": 0.7905694150420948, "shaft_kn": 2235.2823598041223, "sigma_v_kpa": 150.0, "su_kpa": 60.0, "thickness_m": 15.0, "unit_friction_kpa": 47.43416490252569}, {"alpha": 0.4728708045015879, "shaft_kn": 742.7837227596419, "sigma_v_kpa": 80.0, "su_kpa": 100.0, "thickness_m": 5.0, "unit_friction_kpa": 47.28708045015879}], "single": {"alpha": 0.7071067811865476, "end_bearing_kn": 353.4291735288517, "skin_friction_kn": 2221.4414690791828, "standard": "API RP 2GEO", "tip_condition": "closed (stated by the caller)", "total_capacity_kn": 2574.8706426080344, "unit_skin_friction_kpa": 35.35533905932738}, "walled": {"alpha": 0.7071067811865476, "end_bearing_kn": 353.4291735288517, "skin_friction_kn": 2221.4414690791828, "standard": "API RP 2GEO", "tip_condition": "plugged", "total_capacity_kn": 2574.8706426080344, "unit_skin_friction_kpa": 35.35533905932738}}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the alpha-method axial pile capacity API (pile_capacity): code review, hand-calculated single-layer and three-layer capacities and an Su/sigma_v' sweep. alpha_method_capacity accepted a negative or NaN diameter (D = -1 m gave -1868.012 kN) and alpha_method_capacity_multilayer accepted a negative, zero or NaN layer thickness (a -10 m layer subtracted its friction); both are now refused.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

@@ -71,6 +71,10 @@ def alpha_method_capacity(
         PileCapacityResult with total capacity and breakdown.
     """
     # #5364: refuse NaN and values with no physical meaning.
+    # #7103: D = -1 m gave a capacity of -1868 kN.
+    v = float(D)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"D must be finite and > 0, got {D!r}")
     v = float(L)
     if not (math.isfinite(v) and v > 0):
         raise ValueError(f"L must be finite and > 0, got {L!r}")
@@ -133,7 +137,8 @@ def alpha_method_capacity_multilayer(
         plus alpha and unit_skin_friction from the last (tip) layer.
 
     Raises:
-        ValueError: If layers is empty, or the tip is not stated.
+        ValueError: If layers is empty, a layer thickness is not finite and
+            positive, or the tip is not stated.
     """
     # #5364: refuse NaN and values with no physical meaning.
     v = float(D)
@@ -149,7 +154,11 @@ def alpha_method_capacity_multilayer(
 
     total_skin_friction_kn = 0.0
 
-    for thickness, su, sigma_v in layers:
+    for index, (thickness, su, sigma_v) in enumerate(layers, start=1):
+        # #7103: a negative layer subtracted its friction; NaN gave NaN.
+        v = float(thickness)
+        if not (math.isfinite(v) and v > 0):
+            raise ValueError(f"layer {index} thickness must be finite and > 0 m, got {thickness!r}")
         sf = skin_friction_clay(
             undrained_shear_strength_kpa=su,
             effective_overburden_kpa=sigma_v,

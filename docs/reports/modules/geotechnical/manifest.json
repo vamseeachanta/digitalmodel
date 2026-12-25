@@ -1,0 +1,20 @@
+{
+  "artifacts": {
+    "README.md": "ce404fbb3df44d5942bb12f476d579e70237d699d32e244f8181f4b1d8fd4a9e",
+    "changes.json": "2f24ed2bcfa51fe719308e1925ca2d307c089c3d3690bda7db097b3b9554c6aa",
+    "index.html": "a4755919066a7ef02e8e470cb3f2d42788bb2cc8285ad0cb4d2552769124f7fd",
+    "results.json": "85b541606a57067cf0172ef1707aebe306f2cdc8be0ce24cba84920c200a17c3"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_geotechnical_module_report.py": "a1664ed42e1e7203015cd3db56867ae02b1101ebd5ca8238b5b8e57acdf01e7e",
+    "src/digitalmodel/geotechnical/__init__.py": "a41546819be6cbb9c65724b219c41aa9fefc03fb02e404b9d3e43b8711dac97a",
+    "src/digitalmodel/geotechnical/pile_capacity.py": "29ca6b49cb19fb10a88da2439cd815aca15241f3218380592aa6680e25fb3bad",
+    "src/digitalmodel/geotechnical/piles.py": "79bedcdf044cde31b6f4ff2baccb5778b463ebea92ab747e6025c53028ff25b3",
+    "tests/geotechnical/test_pile_capacity_inputs_7103.py": "88282a60277a1e23740e7496a449bd28811a9398d0a8ef33d1762da4ec447e2f",
+    "tests/reporting/test_geotechnical_module_report.py": "2811e0350ae29df767cf7b68e4ece9f747977b4c8f36b7351648dea658156902"
+  }
+}

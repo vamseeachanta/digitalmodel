@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the alpha-method axial pile capacity API (pile_capacity): code review, hand-calculated single-layer and three-layer capacities and an Su/sigma_v' sweep. alpha_method_capacity accepted a negative or NaN diameter (D = -1 m gave -1868.012 kN) and alpha_method_capacity_multilayer accepted a negative, zero or NaN layer thickness (a -10 m layer subtracted its friction); both are now refused.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

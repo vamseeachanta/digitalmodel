@@ -1,0 +1,130 @@
+{
+  "inputs": {
+    "layers": [
+      [
+        10.0,
+        30.0,
+        60.0
+      ],
+      [
+        15.0,
+        60.0,
+        150.0
+      ],
+      [
+        5.0,
+        100.0,
+        80.0
+      ]
+    ],
+    "psi_sweep": [
+      0.25,
+      0.5,
+      1.0,
+      2.0,
+      4.0
+    ],
+    "single": {
+      "D": 1.0,
+      "L": 20.0,
+      "Su": 50.0,
+      "sigma_v": 100.0
+    },
+    "sweep_sigma_v": 100.0,
+    "wall_m": 0.025
+  },
+  "psi_sweep": [
+    {
+      "alpha": 1.0,
+      "psi": 0.25,
+      "shaft_kn": 1570.7963267948967,
+      "total_kn": 1747.5109135593225,
+      "unit_friction_kpa": 25.0
+    },
+    {
+      "alpha": 0.7071067811865476,
+      "psi": 0.5,
+      "shaft_kn": 2221.4414690791828,
+      "total_kn": 2574.8706426080344,
+      "unit_friction_kpa": 35.35533905932738
+    },
+    {
+      "alpha": 0.5,
+      "psi": 1.0,
+      "shaft_kn": 3141.5926535897934,
+      "total_kn": 3848.4510006474966,
+      "unit_friction_kpa": 50.0
+    },
+    {
+      "alpha": 0.42044820762685725,
+      "psi": 2.0,
+      "shaft_kn": 5283.508001182123,
+      "total_kn": 6697.224695297529,
+      "unit_friction_kpa": 84.08964152537145
+    },
+    {
+      "alpha": 0.3535533905932738,
+      "psi": 4.0,
+      "shaft_kn": 8885.765876316731,
+      "total_kn": 11713.199264547544,
+      "unit_friction_kpa": 141.4213562373095
+    }
+  ],
+  "worked": {
+    "f1_negative_diameter": "ValueError: D must be finite and > 0, got -1.0",
+    "f2_negative_layer": "ValueError: layer 2 thickness must be finite and > 0 m, got -10.0",
+    "multilayer": {
+      "alpha": 0.4728708045015879,
+      "end_bearing_kn": 706.8583470577034,
+      "skin_friction_kn": 3644.498523287519,
+      "standard": "API RP 2GEO",
+      "tip_condition": "closed (stated by the caller)",
+      "total_capacity_kn": 4351.356870345223,
+      "unit_skin_friction_kpa": 47.28708045015879
+    },
+    "per_layer": [
+      {
+        "alpha": 0.7071067811865476,
+        "shaft_kn": 666.432440723755,
+        "sigma_v_kpa": 60.0,
+        "su_kpa": 30.0,
+        "thickness_m": 10.0,
+        "unit_friction_kpa": 21.213203435596427
+      },
+      {
+        "alpha": 0.7905694150420948,
+        "shaft_kn": 2235.2823598041223,
+        "sigma_v_kpa": 150.0,
+        "su_kpa": 60.0,
+        "thickness_m": 15.0,
+        "unit_friction_kpa": 47.43416490252569
+      },
+      {
+        "alpha": 0.4728708045015879,
+        "shaft_kn": 742.7837227596419,
+        "sigma_v_kpa": 80.0,
+        "su_kpa": 100.0,
+        "thickness_m": 5.0,
+        "unit_friction_kpa": 47.28708045015879
+      }
+    ],
+    "single": {
+      "alpha": 0.7071067811865476,
+      "end_bearing_kn": 353.4291735288517,
+      "skin_friction_kn": 2221.4414690791828,
+      "standard": "API RP 2GEO",
+      "tip_condition": "closed (stated by the caller)",
+      "total_capacity_kn": 2574.8706426080344,
+      "unit_skin_friction_kpa": 35.35533905932738
+    },
+    "walled": {
+      "alpha": 0.7071067811865476,
+      "end_bearing_kn": 353.4291735288517,
+      "skin_friction_kn": 2221.4414690791828,
+      "standard": "API RP 2GEO",
+      "tip_condition": "plugged",
+      "total_capacity_kn": 2574.8706426080344,
+      "unit_skin_friction_kpa": 35.35533905932738
+    }
+  }
+}
