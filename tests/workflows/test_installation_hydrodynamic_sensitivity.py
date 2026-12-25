@@ -150,3 +150,63 @@ def test_native_named_override_preserves_connections(tmp_path):
     resolved.SaveData(str(tmp_path / 'roundtrip.yml'))
     after = yaml.load((tmp_path / 'roundtrip.yml').read_text(encoding='utf-8-sig'), Loader=OrcaFlexLoader)
     assert after == source
+
+
+def test_late_drift_leaves_incomplete_marker_and_no_final_json(prepared, tmp_path, monkeypatch):
+    """Issue 2141: a failed run must not leave a final-looking sensitivity.json."""
+    import digitalmodel.workflows.installation_hydrodynamic_sensitivity as workflow
+    receipt, sha, wiki = prepared
+    original = workflow._case_files
+
+    def mutate(*args):
+        cases = original(*args)
+        receipt.write_bytes(receipt.read_bytes() + b'\n')
+        return cases
+
+    monkeypatch.setattr(workflow, '_case_files', mutate)
+    output = tmp_path / 'late-receipt-drift'
+    with pytest.raises(ValueError, match='preservation'):
+        prepare_sensitivity(receipt, sha, output, wiki_root=wiki)
+    assert (output / '.incomplete').is_file()
+    assert not (output / 'sensitivity.json').exists()
+    assert not (output / 'report.html').exists()
+
+
+def test_report_write_failure_leaves_incomplete_marker(prepared, tmp_path, monkeypatch):
+    import digitalmodel.workflows.installation_hydrodynamic_sensitivity as workflow
+    receipt, sha, wiki = prepared
+
+    def broken(result):
+        raise OSError('disk full')
+
+    monkeypatch.setattr(workflow, '_report', broken)
+    output = tmp_path / 'report-failure'
+    with pytest.raises(OSError):
+        prepare_sensitivity(receipt, sha, output, wiki_root=wiki)
+    assert (output / '.incomplete').is_file()
+    assert not (output / 'sensitivity.json').exists()
+
+
+def test_success_removes_marker_and_temporaries(prepared, tmp_path):
+    receipt, sha, wiki = prepared
+    output = tmp_path / 'complete'
+    prepare_sensitivity(receipt, sha, output, wiki_root=wiki)
+    names = {p.name for p in output.iterdir()}
+    assert names == {'changes', 'master.yml', 'sensitivity.json', 'report.html'}
+
+
+@pytest.mark.parametrize('bad', [None, True, 1, 1.5, float('nan'), b'0' * 64, '', '0' * 63,
+                                 'g' * 64, ' ' + '0' * 64])
+def test_malformed_receipt_digest_refused(prepared, tmp_path, bad):
+    receipt, _, wiki = prepared
+    output = tmp_path / 'malformed'
+    with pytest.raises(ValueError, match='lowercase hexadecimal'):
+        prepare_sensitivity(receipt, bad, output, wiki_root=wiki)
+    assert not output.exists()
+
+
+def test_uppercase_receipt_digest_refused(prepared, tmp_path):
+    receipt, sha, wiki = prepared
+    with pytest.raises(ValueError, match='lowercase hexadecimal'):
+        prepare_sensitivity(receipt, sha.upper(), tmp_path / 'upper', wiki_root=wiki)
+    assert not (tmp_path / 'upper').exists()
