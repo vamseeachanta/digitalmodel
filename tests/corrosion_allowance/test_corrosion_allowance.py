@@ -34,6 +34,7 @@ import csv
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.corrosion_allowance import (
@@ -72,6 +73,28 @@ def test_allowance_from_rate_hand():
     assert allowance_from_rate(0.4, 10.0, 15.0) == 0.0
     with pytest.raises(ValueError):
         allowance_from_rate(-0.1, 25.0)
+
+
+@pytest.mark.parametrize("arg", ["rate_mm_per_yr", "design_life_yr", "coating_credit_yr"])
+@pytest.mark.parametrize("flag", [True, False, np.bool_(True)])
+def test_allowance_from_rate_refuses_bool(arg, flag):
+    # Issue #5998: True passed as a 1 mm/yr rate gave a 25 mm allowance.
+    kwargs = {"rate_mm_per_yr": 0.3, "design_life_yr": 25.0, "coating_credit_yr": 0.0}
+    kwargs[arg] = flag
+    with pytest.raises(ValueError, match=arg):
+        allowance_from_rate(**kwargs)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, "0.3", None])
+def test_allowance_from_rate_refuses_non_finite_and_non_numbers(bad):
+    with pytest.raises(ValueError, match="rate_mm_per_yr"):
+        allowance_from_rate(bad, 25.0)
+
+
+def test_allowance_from_rate_numpy_scalars():
+    assert allowance_from_rate(np.int32(1), np.int64(25)) == pytest.approx(25.0)
+    assert allowance_from_rate(np.float32(0.25), 20, np.int32(4)) == pytest.approx(4.0)
+    assert isinstance(allowance_from_rate(np.int32(1), np.int32(25)), float)
 
 
 def _row(rows, zone, service, key, coating=""):
@@ -217,3 +240,27 @@ def test_committed_csv_matches_generator():
         return row
     assert pick("25", "thin")["allowance_mm"] == "8.000"
     assert pick("15", "thick")["allowance_mm"] == "" and pick("15", "thick")["governs"] == "not held"
+
+
+@pytest.mark.parametrize(
+    "wall, allowance",
+    [
+        (float("nan"), 3.0),
+        (9.41132, float("nan")),
+        (float("inf"), 3.0),
+        (9.41132, float("inf")),
+        (float("nan"), float("nan")),
+    ],
+)
+def test_b314_nominal_wall_refuses_non_finite(wall, allowance):
+    # issue #5997: NaN passed the <= / < guards and returned NaN
+    with pytest.raises(ValueError):
+        b314_nominal_wall(wall, allowance)
+
+
+def test_b314_nominal_wall_numpy_types():
+    np = pytest.importorskip("numpy")
+    assert b314_nominal_wall(np.float32(9.5), np.int32(3)) == pytest.approx(12.5)
+    assert b314_nominal_wall(np.int64(10), 0) == pytest.approx(10.0)
+    with pytest.raises(ValueError):
+        b314_nominal_wall(np.float64("nan"), np.int32(3))

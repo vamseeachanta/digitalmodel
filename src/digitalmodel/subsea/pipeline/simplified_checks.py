@@ -9,10 +9,28 @@ against it (assetutilities #192). A utilization from this module is a screening 
 engineering acceptance is not evaluated, and a value below 1.0 does not show
 compliance with any code.
 
-  - Pressure containment (burst): topic of Section 5 D300, simplified
-  - Local buckling combined loading: topic of Section 5 D500, simplified
+  - Pressure containment (burst): topic of Section 5 D200, simplified. The
+    standard's resistance is D202, Eq. 5.8, and its criterion D201, Eq. 5.6.
+  - Local buckling combined loading: topic of Section 5 D600, simplified. The
+    standard's load-controlled criterion for internal overpressure is D605,
+    Eq. 5.19; external overpressure is D607.
   - Von Mises equivalent stress: plane-stress definition
-  - Buckle arrest: topic of Section 5 D800; see the unit warning there
+  - Buckle arrest: topic of Section 5 D502 (buckle arrestor); see the unit
+    warning there
+
+Earlier revisions named D300 (local buckling, general), D500 (propagation
+buckling) and D800 (fatigue) for these routines; those clauses cover other
+checks. Clause titles and equation numbers above were read from the October
+2013 edition. Implementations checked against that edition:
+
+  - burst resistance: :func:`digitalmodel.subsea.pipeline.pipeline_pressure.dnv_burst_resistance`
+    and :func:`digitalmodel.code_checks.dnv_os_f101.pressure_containment_resistance`
+  - containment criterion: :func:`digitalmodel.subsea.pipeline.pipeline_pressure.dnv_pressure_containment_check`
+  - combined loading: :func:`digitalmodel.code_checks.dnv_os_f101.local_buckling_lcc`
+    with alpha_c (Eq. 5.22) and alpha_p applied to the capacities
+
+``tests/subsea/pipeline/test_simplified_checks_vs_f101.py`` works one case of
+each by hand and shows how far the simplified numbers sit from the standard.
 
 All stress values are in Pa, pressure in Pa, dimensions in metres. Diameters,
 wall thicknesses, strengths and factors must be positive and finite; other
@@ -107,6 +125,13 @@ def burst_pressure_capacity(
     expression with f_cb = min(f_y * alpha_U, f_u * alpha_U / 1.15); not the
     DNV-OS-F101 (2013) burst equation, and the factors have not been checked
     against it (assetutilities #192).
+
+    DNV-OS-F101 (October 2013) Sec. 5 D202, Eq. 5.8 uses
+    p_b = 2 t / (D - t) * f_cb * 2 / sqrt(3) and carries no alpha_fab.
+    For the same inputs this function returns that value times
+    alpha_fab * (D - t) / D * sqrt(3) / 2 (0.707 for the defaults at
+    D/t = 25). Use ``pipeline_pressure.dnv_burst_resistance`` for the
+    standard's resistance.
     """
     return float(_burst_capacity(D, t, f_y, f_u, alpha_U, alpha_fab))
 
@@ -149,6 +174,12 @@ def pressure_containment_check(
     a screening number, not the DNV-OS-F101 (2013) pressure containment
     check; the default factors have not been checked against that standard
     (assetutilities #192).
+
+    The standard's criterion is Sec. 5 D201, Eq. 5.6, first term:
+    p_li - p_e <= p_b(t1) / (gamma_m * gamma_SC,PC), with p_b from Eq. 5.8.
+    This screen gives no credit for external pressure and uses the
+    simplified capacity. Use ``pipeline_pressure.dnv_pressure_containment_check``
+    for the standard's criterion.
     """
     _checks.require_non_negative("P_li", P_li)
     _require_positive(gamma_m=gamma_m, gamma_SCPC=gamma_SCPC)
@@ -201,6 +232,17 @@ def local_buckling_combined_loading(
     Reference: derived here, the thin-wall resistances above (m² * m * Pa =
     N·m, Pa, m * m * Pa = N) in a simplified interaction; not the
     DNV-OS-F101 (2013) combined loading equation (assetutilities #192).
+
+    The standard's load-controlled criterion for internal overpressure is
+    Sec. 5 D605, Eq. 5.19. It squares the sum of the moment term and the
+    squared axial term, adds the squared pressure term, uses the plastic
+    capacities S_p = f_y pi (D - t) t and M_p = f_y (D - t)^2 t, the flow
+    stress parameter alpha_c (Eq. 5.22) and the pressure factor alpha_p,
+    and applies only where 15 <= D/t2 <= 45, p_i > p_e and
+    |S_Sd| / S_p < 0.4. The worked case in
+    ``tests/subsea/pipeline/test_simplified_checks_vs_f101.py`` gives 1.003
+    here and 0.437 from Eq. 5.19. Use ``code_checks.dnv_os_f101.local_buckling_lcc``
+    for the standard's criterion.
     """
     _checks.require_finite("M", M)
     _checks.require_finite("S", S)
@@ -278,6 +320,8 @@ def buckle_arrest_capacity(
         The value of the expression above [N].
 
     Reference: not established for this force model or its coefficient.
+    DNV-OS-F101 (October 2013) Sec. 5 D502 sets the buckle arrestor check as
+    a pressure criterion; this force expression is not that check.
     """
     _require_positive(D=D, t=t, f_y=f_y, gamma_m=gamma_m)
     return 10.7 * f_y * t**2 * (t / D) ** 0.4 / gamma_m

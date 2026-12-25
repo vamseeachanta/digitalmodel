@@ -20,6 +20,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.validate import real
+
 
 @dataclass(frozen=True)
 class FlawFootprint:
@@ -31,9 +33,13 @@ class FlawFootprint:
 
     def __post_init__(self) -> None:
         for name in ('length_m', 'width_m', 'orientation_rad'):
-            value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            try:
+                value = real(name, getattr(self, name))
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f'{name} must be a finite number') from exc
+            if not math.isfinite(value):
                 raise ValueError(f'{name} must be a finite number')
+            object.__setattr__(self, name, value)
         if self.length_m <= 0 or self.width_m <= 0:
             raise ValueError('length and width must be positive')
         if not 0 <= self.orientation_rad <= math.pi / 2:

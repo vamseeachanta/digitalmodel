@@ -156,8 +156,8 @@ def _angle_based_method(data: Dict[str, Any]) -> Dict[str, Any]:
     # Validate inputs
     if not 0 <= q <= 90:
         raise ValueError(f"Angle q must be between 0 and 90 degrees, got {q}")
-    if d <= 0:
-        raise ValueError("Vertical distance d must be positive")
+    if not (math.isfinite(d) and d > 0):
+        raise ValueError(f"Vertical distance d must be positive and finite, got {d}")
 
     # Convert angle (legacy uses 90 - q)
     angle_rad = math.radians(90 - q)
@@ -235,10 +235,10 @@ def catenaryForces(data: Dict[str, Any]) -> Dict[str, Any]:
     q = data["q"]
 
     # Validate inputs
-    if weight_per_length <= 0:
-        raise ValueError("weightPerUnitLength must be positive")
-    if S <= 0:
-        raise ValueError("Arc length S must be positive")
+    if not (math.isfinite(weight_per_length) and weight_per_length > 0):
+        raise ValueError(f"weightPerUnitLength must be positive and finite, got {weight_per_length}")
+    if not (math.isfinite(S) and S > 0):
+        raise ValueError(f"Arc length S must be positive and finite, got {S}")
     if not 0 <= q <= 90:
         raise ValueError(f"Angle q must be between 0 and 90 degrees, got {q}")
 

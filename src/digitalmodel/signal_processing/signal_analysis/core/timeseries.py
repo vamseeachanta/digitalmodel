@@ -307,11 +307,22 @@ class TimeSeriesProcessor:
             
             # Signal properties
             'length': len(signal),
-            'zero_crossings': np.sum(np.diff(np.sign(signal)) != 0) // 2
+            'zero_crossings': self._count_zero_upcrossings(signal)
         }
         
         return stats
     
+    @staticmethod
+    def _count_zero_upcrossings(signal: np.ndarray) -> int:
+        """Count zero up-crossings (negative to positive sign changes).
+
+        Zero and NaN samples are skipped, so -1, 0, 1 is one up-crossing and
+        1, 0, 1 is none.
+        """
+        sign = np.sign(np.asarray(signal, dtype=float))
+        sign = sign[np.isfinite(sign) & (sign != 0)]
+        return int(np.count_nonzero(np.diff(sign) > 0))
+
     def find_zero_crossings(self, signal: Union[list, np.ndarray],
                            direction: str = 'both') -> np.ndarray:
         """
@@ -327,23 +338,39 @@ class TimeSeriesProcessor:
         Returns
         -------
         np.ndarray
-            Indices of zero crossings
+            Indices of zero crossings. Index i means the crossing lies
+            between samples i and i+1, both observed. Samples exactly on
+            zero are skipped, so -1, 0, 1 is one crossing (index 1) and
+            1, 0, 1 is none. NaN and infinite samples split the signal:
+            a sign change across such a gap is not reported, because no
+            pair of observed samples brackets it.
         """
-        signal = np.asarray(signal)
-        
-        # Calculate sign changes
-        sign = np.sign(signal)
-        sign_change = np.diff(sign)
-        
+        values = np.asarray(signal, dtype=float)
+        sign = np.sign(values)
+        finite = np.isfinite(values)
+
+        # Keep only samples with a definite sign; a run of zero samples
+        # between two signs is one crossing, not two.
+        kept = np.flatnonzero(finite & (sign != 0))
+        sign_change = np.diff(sign[kept])
+        # Gap number of each sample; two kept samples belong to the same
+        # observed segment only if no NaN/inf lies between them.
+        gap = np.cumsum(~finite)
+        sign_change[gap[kept[1:]] != gap[kept[:-1]]] = 0
+        # Report the sample just before the first one with the new sign;
+        # within a segment it is either the old sign or a zero, so the
+        # root lies in [index, index + 1].
+        index = kept[1:] - 1
+
         if direction == 'both':
             # Any zero crossing
-            crossings = np.where(sign_change != 0)[0]
+            crossings = index[np.where(sign_change != 0)[0]]
         elif direction == 'positive':
             # Negative to positive
-            crossings = np.where(sign_change > 0)[0]
+            crossings = index[np.where(sign_change > 0)[0]]
         elif direction == 'negative':
             # Positive to negative
-            crossings = np.where(sign_change < 0)[0]
+            crossings = index[np.where(sign_change < 0)[0]]
         else:
             raise ValueError(f"Unknown direction: {direction}")
         

@@ -26,9 +26,12 @@ Pure functions and dataclasses for:
    (Res. MSC.267(85)) and are config-overridable.
 6. **Lifting/crane-heel load case**: cosine heeling-arm curve from a hook
    load x transverse outreach (or a direct heeling moment), static
-   equilibrium heel angle, and 46 CFR 173.005-series style criteria
-   (max equilibrium heel, residual righting-energy ratio) — thresholds are
-   config-supplied and MUST be cited.
+   equilibrium heel angle, and cited criteria (max equilibrium heel,
+   residual righting-energy ratio) — thresholds are config-supplied and
+   MUST be cited. 46 CFR 173 Subpart B states no numeric heel limit and
+   no residual-area ratio (173.020(d) gives deck-immersion/bilge-emergence
+   or half-freeboard/half-draft heel limits for the 173.020(c) route);
+   cite the source of the job's values.
 7. **Max-KG screening**: iterate the fluid KG to the limiting value per
    criterion at a given displacement -> KG-limit table.
 
@@ -219,10 +222,29 @@ class HydrostaticTable:
 def rectangular_fsm_t_m(
     length_m: float, breadth_m: float, density_t_m3: float
 ) -> float:
-    """Free-surface moment of a slack rectangular tank: ``rho * l * b^3 / 12``."""
-    if length_m <= 0.0 or breadth_m <= 0.0 or density_t_m3 <= 0.0:
-        raise ValueError("rectangular tank FSM needs positive l, b and density")
-    return density_t_m3 * length_m * breadth_m**3 / 12.0
+    """Free-surface moment of a slack rectangular tank: ``rho * l * b^3 / 12``.
+
+    Each input must be finite and > 0; NaN and infinity are refused (a NaN
+    passes every ``<= 0`` comparison). A moment that overflows is refused too.
+    """
+    values = {
+        "length_m": length_m,
+        "breadth_m": breadth_m,
+        "density_t_m3": density_t_m3,
+    }
+    for name, value in values.items():
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(
+                f"rectangular tank FSM needs finite, positive l, b and density; "
+                f"{name}={value!r}"
+            )
+    try:
+        moment = float(density_t_m3) * float(length_m) * float(breadth_m) ** 3 / 12.0
+    except OverflowError:
+        moment = math.inf
+    if not math.isfinite(moment):
+        raise ValueError("rectangular tank FSM is not finite for these dimensions")
+    return moment
 
 
 #: What a weight item holds, as far as its free surface is concerned.
@@ -749,7 +771,8 @@ class CraneHeelingCase:
     Either a direct ``heeling_moment_t_m`` or ``hook_load_t`` x
     ``transverse_outreach_m`` (moment about centreline at zero heel).
     The heeling arm varies as ``HA(phi) = HM * cos(phi) / W`` — the
-    standard 46 CFR 173 Subpart B heeling-moment form.
+    form of 46 CFR 173.025(c), ``HA = HA0 cos(T)`` (stated in the
+    counterballasted-vessel section; used here only for the arm's form).
     """
 
     name: str
@@ -782,7 +805,12 @@ class CraneHeelingCase:
 
 @dataclass(frozen=True)
 class LiftingCriteria:
-    """46 CFR 173.005-series style lifting criteria — thresholds cited.
+    """Lifting criteria — thresholds config-supplied and cited.
+
+    46 CFR 173 Subpart B states no numeric heel limit and no
+    residual-area ratio (173.020(d) gives deck-immersion/bilge-emergence or
+    half-freeboard/half-draft heel limits for the 173.020(c) route); cite
+    the source of the job's values.
 
     ``max_equilibrium_heel_deg``: static heel under the lift must not
     exceed this angle, nor the deck-edge immersion or downflooding angle

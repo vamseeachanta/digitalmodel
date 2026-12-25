@@ -364,3 +364,86 @@ def test_entries_still_to_verify_count():
     """
     statuses = [v.clause_status for v in load_register().values()]
     assert statuses.count("to verify") == 10
+
+
+def test_iso19901_profile_locator_is_clause_9_currents():
+    """Issue #6068: ISO 19901-1:2015 has Currents in Clause 9; Clause 8 is Waves.
+
+    Read from the public contents preview of STN EN ISO 19901-1:2016 (the
+    second edition, which supersedes the 2005 edition). The locator changes,
+    the entry stays 'to verify'.
+    """
+    entry = load_register()["iso19901.profile.rule"]
+    assert isinstance(entry.clause, str)
+    assert entry.clause.startswith("ISO 19901-1:2015 (2nd ed.) Clause 9 Currents")
+    assert "9.3 current profile" in entry.clause
+    assert "9.4 current profile stretching" in entry.clause
+    assert "Clause 8 Currents" not in entry.clause
+    assert "Clause 8 is Waves" in entry.clause
+    assert entry.clause_status == "to verify"
+
+
+def test_api2sk_profile_locator_is_3_5_current():
+    """Issue #6068: API RP 2SK 3rd ed. has current criteria in 3.5 Current.
+
+    Read from API's May 2008 Addendum contents: Section 3 is Environmental
+    Criteria (3.5 Current); Section 4 is Environmental Forces and Vessel Motions.
+    """
+    entry = load_register()["api2sk.profile.rule"]
+    assert isinstance(entry.clause, str)
+    assert entry.clause.startswith("Sec. 3.5 Current, under Sec. 3 Environmental Criteria")
+    assert "Sec. 4 environmental criteria" not in entry.clause
+    assert "Sec. 4 is Environmental Forces and Vessel Motions" in entry.clause
+    assert entry.clause_status == "to verify"
+
+
+@pytest.mark.parametrize("speed", [float("nan"), float("inf"), -float("inf"), -0.1])
+def test_drag_per_metre_refuses_non_finite_or_negative_speed(speed):
+    """Issue #6366: a NaN or infinite speed raises, as reynolds_number does."""
+    with pytest.raises(ValueError, match="speed must be finite and >= 0"):
+        drag_per_metre(speed, 1.0, 1.0)
+
+
+@pytest.mark.parametrize("speed", [float("nan"), float("inf")])
+def test_drag_per_metre_refuses_numpy_non_finite_speed(speed):
+    import numpy as np
+
+    for typed in (np.float64(speed), np.float32(speed)):
+        with pytest.raises(ValueError, match="speed must be finite and >= 0"):
+            drag_per_metre(typed, 1.0, 1.0)
+
+
+@pytest.mark.parametrize(
+    "speed, diameter, cd, rho",
+    [(1e200, 1e200, 1.0, 1025.0), (1e155, 1.0, 1.0, 1025.0), (1.0, 1e200, 1e200, 1025.0)],
+)
+def test_drag_per_metre_refuses_overflowed_result(speed, diameter, cd, rho):
+    """Issue #6366: finite inputs whose product overflows to inf raise."""
+    with pytest.raises(ValueError, match="not finite"):
+        drag_per_metre(speed, diameter, cd, rho)
+
+
+def test_drag_per_metre_float32_speed_computes_in_float64():
+    """A float32 speed of 1e20 squares past the float32 range (3.4e38); the
+    result is 0.5 * 1025 * 1 * 1 * 1e40 = 5.125e42 N/m, finite in float64."""
+    import numpy as np
+
+    result = drag_per_metre(np.float32(1e20), 1.0, 1.0)
+    assert type(result) is float
+    assert result == pytest.approx(0.5 * 1025.0 * float(np.float32(1e20)) ** 2, rel=1e-12)
+
+
+def test_drag_per_metre_accepts_numpy_integer_and_zero_speed():
+    """D = 0.5 m, Cd = 1.05, V = 2 m/s: 0.5 * 1025 * 1.05 * 0.5 * 4 = 1076.25 N/m."""
+    import numpy as np
+
+    assert drag_per_metre(np.int32(2), 0.5, 1.05) == pytest.approx(1076.25, rel=1e-12)
+    assert drag_per_metre(np.int64(2), np.int32(1), 1.05) == pytest.approx(2152.5, rel=1e-12)
+    assert drag_per_metre(0.0, 1.0, 1.0) == 0.0
+    assert drag_per_metre(np.int32(0), 1.0, 1.0) == 0.0
+
+
+@pytest.mark.parametrize("speed", [None, "1.0", "fast"])
+def test_drag_per_metre_refuses_non_numeric_speed(speed):
+    with pytest.raises(TypeError):
+        drag_per_metre(speed, 1.0, 1.0)

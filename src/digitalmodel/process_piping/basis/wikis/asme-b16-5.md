@@ -16,3 +16,5 @@ The "Min. to 100 F" lowest row of later editions is applied as read from
 public reports; confirm against the cited edition.
 Pressure-temperature ratings are user-supplied input for the edition in use.
 Edition: https://www.asme.org/codes-standards/find-codes-standards/b16-5-pipe-flanges-flanged-fittings-nps-1-2-nps-24-metric-inch-standard
+Multi-source check, 23 Dec 2026 (docs/standards/code-provision-source-check-process-thermal-corrosion-economics.yaml, row pp.b16_5.min_to_100_row):
+assumed. The 2020 front matter on asme.org lists the Summary of Changes but does not include it.

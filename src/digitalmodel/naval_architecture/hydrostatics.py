@@ -14,7 +14,12 @@ from typing import Optional
 
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
-from digitalmodel.naval_architecture._checks import finite, non_negative, positive
+from digitalmodel.naval_architecture._checks import (
+    finite,
+    non_negative,
+    positive,
+    water_kind,
+)
 
 # One-shot guard so standalone mode warns once, not per call (mirrors the
 # DNV-OS-E301 mooring pilot's degradation behavior).
@@ -31,7 +36,7 @@ def buoyant_force(volume_ft3: float, water: str = "saltwater") -> float:
     Fb = gamma * V
     """
     non_negative(volume_ft3=volume_ft3)
-    gamma = GAMMA_SW if water == "saltwater" else GAMMA_FW
+    gamma = GAMMA_SW if water_kind(water) == "saltwater" else GAMMA_FW
     return gamma * volume_ft3
 
 
@@ -82,7 +87,7 @@ def submerged_volume(
     V = W(lb) / gamma
     """
     non_negative(displacement_lt=displacement_lt)
-    gamma = GAMMA_SW if water == "saltwater" else GAMMA_FW
+    gamma = GAMMA_SW if water_kind(water) == "saltwater" else GAMMA_FW
     return displacement_lt * LT_TO_LB / gamma
 
 

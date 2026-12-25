@@ -28,6 +28,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Mapping, Protocol, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.wind.sources import Source, SourcedValue, as_number
 from digitalmodel.wind.table import ResultsTable
 
@@ -43,16 +44,25 @@ STANDARD_PERIODS: Mapping[str, float] = {
 
 
 def period_seconds(period: float | str) -> float:
-    """Accept seconds or one of the :data:`STANDARD_PERIODS` labels."""
+    """Accept seconds or one of the :data:`STANDARD_PERIODS` labels.
+
+    Seconds must be a finite, positive Python or NumPy real scalar; booleans,
+    ``None``, complex, date and time values and masked entries raise
+    :class:`ValueError`. Text must be one of the labels.
+    """
     if isinstance(period, str):
         try:
             return STANDARD_PERIODS[period]
         except KeyError as exc:
             raise ValueError(f"unknown averaging period label {period!r}") from exc
-    value = float(period)
-    if not (value > 0.0 and math.isfinite(value)):
-        raise ValueError("averaging period must be positive and finite")
-    return value
+    try:
+        return validate.positive("averaging period", period)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _unwrap(value: object) -> object:
+    return value.require() if isinstance(value, SourcedValue) else value
 
 
 class ConversionModel(Protocol):
@@ -98,12 +108,18 @@ class FroyaTypeModel:
             raise ValueError("z_ref and t_ref must be positive")
 
     def speed(self, u0: float, t: float | str, z: float) -> float:
-        """U(t, z) from the reference speed U0."""
-        t_s = period_seconds(t)
+        """U(t, z) from the reference speed U0.
+
+        Domain: ``u0`` finite and non-negative (m/s), ``z`` finite and positive
+        (m), ``t`` a :data:`STANDARD_PERIODS` label or finite positive seconds.
+        ``u0`` and ``z`` may be :class:`SourcedValue`. Booleans, complex, None,
+        dates, masked values and numeric text are refused.
+        """
+        u0 = validate.non_negative("reference speed", _unwrap(u0))
+        z = validate.positive("height", _unwrap(z))
+        t_s = period_seconds(t if isinstance(t, str) else validate.positive("averaging period", t))
         if self.restricted_height is not None and z != self.restricted_height:
             raise ValueError("source conversion is confirmed only at its restricted height")
-        if z <= 0.0:
-            raise ValueError("height must be positive")
         c = self.c0 * (1.0 + self.c1 * u0) ** self.c2
         intensity = self.i0 * (1.0 + self.i1 * u0) * (z / self.z_ref) ** (-self.i2)
         profile = 1.0 + c * math.log(z / self.z_ref)
@@ -130,7 +146,7 @@ class FroyaTypeModel:
         """
         prev2, prev, u_prev = 0.0, 0.0, 0.0
         hi = max(target, 1.0)
-        while True:
+        for _ in range(64):  # bounded: the 1e4 guard ends it after about 14 doublings
             u_hi = self._speed_or_none(hi, t, z)
             if u_hi is None or u_hi <= u_prev:
                 break  # U stopped rising: the peak lies in (prev2, hi)
@@ -138,8 +154,10 @@ class FroyaTypeModel:
                 return hi
             prev2, prev, u_prev = prev, hi, u_hi
             hi *= 2.0
-            if hi > 1e4:
+            if not hi <= 1e4:  # also true for NaN
                 raise ValueError("no reference speed found below 1e4 m/s")
+        else:
+            raise ValueError("no reference speed found below 1e4 m/s")
 
         def f(u: float) -> float:
             value = self._speed_or_none(u, t, z)
@@ -170,6 +188,8 @@ class FroyaTypeModel:
 
     def reference_speed(self, speed: float, t: float | str, z: float) -> float:
         """Invert :meth:`speed` for U0 by bisection on the rising branch of ``U(U0)``."""
+        speed = as_number(speed, "speed")
+        z = as_number(z, "height")
         if speed < 0.0:
             raise ValueError("speed must be non-negative")
         if speed == 0.0:
@@ -229,7 +249,7 @@ class GustCurveModel:
         return ys[-1]
 
     def convert(self, speed: float, t_from: float | str, t_to: float | str, z: float = 10.0) -> float:
-        return speed * self.ratio(t_to) / self.ratio(t_from)
+        return as_number(speed, "speed") * self.ratio(t_to) / self.ratio(t_from)
 
 
 def compare_conversions(

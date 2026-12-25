@@ -355,7 +355,9 @@ def envelope_for_operations(
 def plot_envelopes(results: dict[str, EnvelopeResult], out_path) -> Optional[object]:
     """Plot Hs limit vs Tp, returning the output path.
 
-    Validate result points before importing plotting dependencies. Return None
+    Validate result points before importing plotting dependencies. An empty
+    selection or envelopes from more than one vessel raise ``ValueError``: the
+    title names a single vessel (knowledge-pack item S09). Return None
     only when the optional top-level matplotlib package is absent. Transitive
     import, backend initialization and rendering errors propagate unchanged.
     Close the plot's figure even when rendering or saving fails.
@@ -363,6 +365,11 @@ def plot_envelopes(results: dict[str, EnvelopeResult], out_path) -> Optional[obj
     Issue #2768: this qualifies plotting availability, without changing result
     validation, heading conventions or out-of-band response sensitivity.
     """
+    if not results:
+        raise ValueError('results must contain at least one envelope')
+    vessels = {result.vessel for result in results.values()}
+    if len(vessels) != 1:
+        raise ValueError(f'results mix vessels {sorted(vessels)}; plot one vessel per figure')
     for result in results.values():
         result.require_valid_points()
     try:
@@ -379,9 +386,8 @@ def plot_envelopes(results: dict[str, EnvelopeResult], out_path) -> Optional[obj
     out_path = Path(out_path)
     fig, ax = plt.subplots(figsize=(7.5, 4.8))
     try:
-        vessel = ""
+        (vessel,) = vessels
         for op_key, env in results.items():
-            vessel = env.vessel
             label = OPERATIONS[op_key].label if op_key in OPERATIONS else op_key
             tps = [p.tp_s for p in env.points]
             hs = [p.hs_limit_m if p.evaluated else np.nan for p in env.points]

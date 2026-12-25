@@ -46,8 +46,13 @@ def iccp_evidence(source: str, note: str) -> tuple[str, str]:
             locator = "Table 3 p4; environment-specific discharge"
         elif "s.1.0" in note:
             locator = "s1.0 p1; approximate scrap-steel guidance"
+        elif "s.1.3.4" in note:
+            locator = "s1.2 p5 and s1.3.4 p10; about 1 lb/A-yr, not environment-specific"
         elif "s.5 worked examples" in note:
-            locator = "s5.2.2.3 p56 and s5.9.2.6 p117; examples, not universal range"
+            locator = (
+                "s5.2.2.3 p56 and s5.9.2.6 p117 (u 0.85, 0.8); PDF pp66, 68, 101, 105 "
+                "(E = 0.50); examples, not universal range"
+            )
         else:
             raise ValueError("unmapped TP-16 evidence locator")
         return "reproduced-by-secondary", TP16 + "; " + locator

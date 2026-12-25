@@ -14,6 +14,8 @@ from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
+
 from .beam_connectivity import beam_connectivity, validate_beam_node_order
 from .beam_validation import validate_beam_sections
 
@@ -131,6 +133,23 @@ class INPWriter:
                 mat["plastic"] = curve
                 return
         raise ValueError("Plasticity requires an existing material")
+
+    def add_user_material(self, name: str, constants, depvar: int = 0):
+        """Add an external (MFront) material: ``*USER MATERIAL`` and ``*DEPVAR``.
+
+        ``name`` is ``@LIBRARY_FUNCTION`` (``mfront.mfront_material_name``);
+        ``constants`` are finite values in the behaviour's order, written eight
+        per line; ``depvar`` is the integer count of state variables, at least 0.
+        Solid elements take it through the single-material ``EALL`` default.
+        """
+        if not isinstance(name, str) or not re.fullmatch(r"@[A-Z][A-Z0-9]*_[A-Z][A-Z0-9]*", name):
+            raise ValueError("User material names have the form @LIBRARY_FUNCTION")
+        values = finite_values("constants", constants).ravel().tolist()
+        if not values:
+            raise ValueError("A user material needs at least one constant")
+        if type(depvar) is not int and not isinstance(depvar, np.integer) or depvar < 0:
+            raise ValueError("depvar must be an integer of at least zero")
+        self._materials.append({"name": name, "user": values, "depvar": int(depvar)})
 
     def add_shell_section(self, elset: str, material: str, thickness: float):
         """Homogeneous shell thickness; CalculiX 2.22 (2024), section 7.117."""
@@ -396,6 +415,14 @@ class INPWriter:
     def _write_materials(self, lines: list[str]):
         for mat in self._materials:
             lines.append(f"*MATERIAL, NAME={mat['name']}")
+            if "user" in mat:
+                values = mat["user"]
+                lines.append(f"*USER MATERIAL, CONSTANTS={len(values)}")
+                lines.extend(", ".join(map(str, values[i:i + 8]))
+                             for i in range(0, len(values), 8))
+                if mat["depvar"]:
+                    lines.extend(["*DEPVAR", str(mat["depvar"])])
+                continue
             lines.append("*ELASTIC")
             lines.append(f"{mat['E']}, {mat['nu']}")
             if "plastic" in mat:

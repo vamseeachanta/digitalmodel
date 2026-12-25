@@ -86,7 +86,8 @@ class TestVerdicts:
                                   basis="convergence not demonstrated")
 
     def test_inside_threshold_with_comparable_convergence_passes(self):
-        v = evaluate(Category.ADDED_MASS, 0.03, self.CONVERGED)
+        v = evaluate(Category.ADDED_MASS, 0.03, self.CONVERGED,
+                     irregular_frequencies_removed=True)
         assert v.verdict is Verdict.PASS
 
     def test_inside_threshold_without_convergence_evidence_is_conditional(self):
@@ -104,16 +105,40 @@ class TestVerdicts:
 
     def test_the_threshold_itself_passes(self):
         """A stated bound is inclusive; 5.00% against 5% is inside."""
-        assert evaluate(Category.EXCITATION, 0.05, self.CONVERGED).verdict \
+        assert evaluate(Category.EXCITATION, 0.05, self.CONVERGED,
+                        irregular_frequencies_removed=True).verdict \
             is Verdict.PASS
 
     def test_the_same_number_can_pass_one_category_and_fail_another(self):
         """7.74% is a pass for damping and a fail for added mass. That is the
         point of categorising rather than using one tolerance."""
-        assert evaluate(Category.RADIATION_DAMPING, 0.0774,
-                        self.CONVERGED).verdict is Verdict.PASS
+        assert evaluate(Category.RADIATION_DAMPING, 0.0774, self.CONVERGED,
+                        irregular_frequencies_removed=True).verdict is Verdict.PASS
         assert evaluate(Category.ADDED_MASS, 0.0774,
                         self.CONVERGED).verdict is Verdict.FAIL
+
+    @pytest.mark.parametrize("removed,words", [(None, "is not evidenced"), (False, "is off")])
+    def test_frequency_result_without_irregular_frequency_removal_is_conditional(
+            self, removed, words):
+        """#2525: agreement inside the tier with converged meshes is not a PASS
+        unless both programs removed irregular frequencies."""
+        v = evaluate(Category.ADDED_MASS, 0.03, self.CONVERGED,
+                     irregular_frequencies_removed=removed)
+        assert v.verdict is Verdict.PASS_CONDITIONAL
+        assert "irregular-frequency removal " + words in v.reason
+
+    def test_hydrostatics_needs_no_irregular_frequency_evidence(self):
+        assert evaluate(Category.HYDROSTATICS, 0.004, self.CONVERGED).verdict is Verdict.PASS
+
+    def test_irregular_frequency_removal_does_not_rescue_a_fail(self):
+        assert evaluate(Category.EXCITATION, 0.06, self.CONVERGED,
+                        irregular_frequencies_removed=True).verdict is Verdict.FAIL
+
+    @pytest.mark.parametrize("flag", [1, "yes", 0.0])
+    def test_irregular_frequency_flag_must_be_a_bool(self, flag):
+        with pytest.raises(ValueError, match="irregular_frequencies_removed"):
+            evaluate(Category.EXCITATION, 0.02, self.CONVERGED,
+                     irregular_frequencies_removed=flag)
 
     def test_a_verdict_carries_its_criterion(self):
         v = evaluate(Category.EXCITATION, 0.02, self.CONVERGED)

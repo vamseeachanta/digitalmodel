@@ -255,6 +255,11 @@ class PipeStressAnalyzer:
         Returns:
             Dictionary containing radial, circumferential, and axial stresses
         """
+        # NaN compared False against the negative guard and flowed out (#6291).
+        for name, value in (("internal_pressure", internal_pressure),
+                            ("external_pressure", external_pressure)):
+            if not math.isfinite(value):
+                raise ValueError(f"{name} must be finite, got {value}")
         if internal_pressure < 0 or external_pressure < 0:
             raise ValueError("Pressures must be non-negative")
 

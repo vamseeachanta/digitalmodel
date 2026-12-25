@@ -35,7 +35,15 @@ from digitalmodel.common import validate as _v
 class CO2CorrosionInput(BaseModel):
     """Input for CO2 corrosion rate prediction."""
 
-    temperature_c: float = Field(..., description="Temperature [°C]")
+    # Finite and above absolute zero: the model divides by T + 273.15, so
+    # NaN gave a NaN rate, -273.15 a ZeroDivisionError and colder values a
+    # huge rate (issue #6052).
+    temperature_c: float = Field(
+        ...,
+        gt=-273.15,
+        allow_inf_nan=False,
+        description="Temperature [°C]",
+    )
     co2_partial_pressure_bar: float = Field(
         ..., gt=0, description="CO2 partial pressure [bar]"
     )

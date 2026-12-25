@@ -258,7 +258,7 @@ def test_value_query_keeps_measured_zero_band():
 
 @pytest.mark.parametrize("handler,point", [
     (q._handle_utilisation, {"x": 0.5}),
-    (q._handle_capacity_demand, {"x": 0.5, "demand_kN": 1.0}),
+    (q._handle_capacity_demand, {"x": 0.5, "demand_kN": 1.0, "factor_of_safety": 1.0}),
     (q._handle_annual_damage, {"x": 0.5, "design_life_years": 20, "dff": 3}),
     (q._handle_fatigue_bins, {"x": 0.5, "design_life_years": 20, "dff": 3,
                               "tension_range_kN": 1.0, "n_cycles": 1}),
@@ -367,7 +367,7 @@ def _routed_capacity(tmp_path, monkeypatch, validation, policy):
     root = _capacity_atlas(validation).save(tmp_path / "atlases").parent.parent
     monkeypatch.setitem(q._HANDLERS, "synthetic_capacity", q._handle_capacity_demand)
     cfg = {"parametric_query": {"atlas": "synthetic_capacity", "atlas_root": str(root),
-                                "point": {"x": 0.0, "demand_kN": 1.0},
+                                "point": {"x": 0.0, "demand_kN": 1.0, "factor_of_safety": 1.0},
                                 "output_dir": str(tmp_path / "out"),
                                 "policy": {"on_out_of_range": policy}}}
     return q.router(cfg)["parametric_query"]["result"]
@@ -396,7 +396,121 @@ def test_zero_capacity_with_evidence_stays_inside_coverage(tmp_path, monkeypatch
 
 
 def test_positive_capacity_in_grid_still_gives_a_verdict():
-    result = q._handle_capacity_demand(_capacity_atlas(dict(MEASURED)), {"x": 1.0, "demand_kN": 0.5})
+    result = q._handle_capacity_demand(_capacity_atlas(dict(MEASURED)), {"x": 1.0, "demand_kN": 0.5, "factor_of_safety": 1.0})
     assert result["in_range"] is True
     assert result["screening_status"] == "pass"
     assert result["value"] == pytest.approx(0.5)
+
+
+# --- #5744 after-merge read: evidence classification before local errors -----
+# Grid x = [0, 1], value = [1, 2]: the midpoint gives (1 + 2) / 2 = 1.5.
+
+_SCREENING = [
+    (q._handle_utilisation, {"x": 0.5}),
+    (q._handle_capacity_demand, {"x": 0.5, "demand_kN": 1.0, "factor_of_safety": 1.0}),
+    (q._handle_annual_damage, {"x": 0.5, "design_life_years": 20, "dff": 3}),
+    (q._handle_fatigue_bins, {"x": 0.5, "design_life_years": 20, "dff": 3,
+                              "tension_range_kN": 1.0, "n_cycles": 1}),
+]
+_SCREENING_IDS = ["utilisation", "capacity", "annual_damage", "fatigue_bins"]
+
+# Records that hold no evidence and must not consult local errors (r6 points 1, 2).
+_WITHHELD = {
+    "null": None,
+    "list": ["unavailable"],
+    "status": _with(status="unavailable"),
+    "status-defined-map": {**_with(status="unavailable"),
+                           "local_error_map": {"": {"x": [0.0]}}},
+    "status-undefined-map": {**_with(status="unavailable"),
+                             "local_error_map": {"": {"x": [None]}}},
+    "status-all-undefined": _with(status="unavailable", undefined_errors=8),
+    "status-only-fields": {"status": "unavailable", "metric": "max_rel_error"},
+    "status-nan-numpy": _with(status="unavailable", max_rel_error=math.nan,
+                              n_holdout=np.int64(8)),
+}
+
+
+@pytest.mark.parametrize("validation", list(_WITHHELD.values()), ids=list(_WITHHELD))
+def test_value_query_without_evidence_keeps_value_and_coverage(validation):
+    result = q._handle_value(_atlas(copy.deepcopy(validation)), {"x": 0.5})
+    assert result["value"] == pytest.approx(1.5)
+    assert result["in_range"] is True
+    assert result["confidence"]["band"] is None
+    assert result["validation_available"] is False
+
+
+@pytest.mark.parametrize("validation", list(_WITHHELD.values()), ids=list(_WITHHELD))
+@pytest.mark.parametrize("handler,point", _SCREENING, ids=_SCREENING_IDS)
+def test_screening_without_evidence_withholds_inside_coverage(handler, point, validation):
+    result = handler(_atlas(copy.deepcopy(validation)), point)
+    assert result["in_range"] is True
+    assert result["validation_available"] is False
+    assert result["value"] is None and result["action"] == "escalate"
+    assert "screening_status" not in result
+    assert result["disclaimer"] == q.EVIDENCE_DISCLAIMER
+
+
+# Generator records with no scored sample keep main's unbounded fallback (#2122).
+_UNSCORED = {
+    "all-undefined": _with(undefined_errors=8),
+    "all-undefined-numpy": _with(n_holdout=np.int64(8), undefined_errors=np.int64(8)),
+    "no-holdout": _with(n_holdout=0),
+    "nan-error": _with(max_rel_error=math.nan),
+}
+
+
+@pytest.mark.parametrize("validation", list(_UNSCORED.values()), ids=list(_UNSCORED))
+@pytest.mark.parametrize("handler,point", [(q._handle_value, {"x": 0.5}), *_SCREENING],
+                         ids=["value", *_SCREENING_IDS])
+def test_unscored_generator_record_still_escalates(handler, point, validation):
+    atlas = _atlas(copy.deepcopy(validation))
+    assert atlas.local_error({"x": 0.5}) == math.inf
+    result = handler(atlas, point)
+    assert result["in_range"] is False and result["action"] == "escalate"
+    assert "undefined" in result["reason"]
+    assert "screening_status" not in result
+
+
+def _routed_record(tmp_path, monkeypatch, record, handler, point, policy):
+    """Route a query through an atlas whose validation.json holds ``record``."""
+    atlas = _atlas(dict(MEASURED))
+    out = atlas.save(tmp_path / "atlases")
+    (out / "validation.json").write_text(json.dumps(record), encoding="utf-8")
+    monkeypatch.setitem(q._HANDLERS, "synthetic", handler)
+    cfg = {"parametric_query": {"atlas": "synthetic", "atlas_root": str(out.parent.parent),
+                                "point": point, "output_dir": str(tmp_path / "out"),
+                                "policy": {"on_out_of_range": policy}}}
+    return q.router(cfg)["parametric_query"]["result"]
+
+
+_ROUTED = {"null": None, "list": ["unavailable"], "status": _with(status="unavailable"),
+           "status-defined-map": {**_with(status="unavailable"),
+                                  "local_error_map": {"": {"x": [0.0]}}}}
+
+
+@pytest.mark.parametrize("policy", ["escalate", "error"])
+@pytest.mark.parametrize("record", list(_ROUTED.values()), ids=list(_ROUTED))
+@pytest.mark.parametrize("handler,point", [(q._handle_value, {"x": 0.5}), *_SCREENING],
+                         ids=["value", *_SCREENING_IDS])
+def test_router_keeps_coverage_for_records_without_evidence(
+    tmp_path, monkeypatch, handler, point, record, policy,
+):
+    result = _routed_record(tmp_path, monkeypatch, record, handler, point, policy)
+    assert result["in_range"] is True
+    assert result["validation_available"] is False
+    if handler is q._handle_value:
+        assert result["value"] == pytest.approx(1.5)
+        assert result["confidence"]["band"] is None
+    else:
+        assert result["value"] is None and "screening_status" not in result
+        assert result["disclaimer"] == q.EVIDENCE_DISCLAIMER
+
+
+@pytest.mark.parametrize("handler,point", [(q._handle_value, {"x": 0.5}), *_SCREENING],
+                         ids=["value", *_SCREENING_IDS])
+def test_router_still_escalates_unscored_generator_record(tmp_path, monkeypatch, handler, point):
+    record = _with(undefined_errors=8)
+    result = _routed_record(tmp_path, monkeypatch, record, handler, point, "escalate")
+    assert result["in_range"] is False and "undefined" in result["reason"]
+    with pytest.raises(ValueError, match="out of range"):
+        _routed_record(tmp_path, monkeypatch, record, handler, point, "error")
