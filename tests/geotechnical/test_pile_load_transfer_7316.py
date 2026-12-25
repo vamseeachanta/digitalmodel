@@ -58,7 +58,10 @@ def test_clay_residual_has_no_default_and_is_bounded():
 def test_sand_tz_reaches_peak_at_2_54_mm_whatever_the_diameter():
     for diameter in (0.5, 3.0):
         curve = tz_curve("sand", diameter_m=diameter, t_max_kpa=80.0)
-        assert curve == pytest.approx([(0.0, 0.0), (0.00254, 80.0)])
+        # pytest.approx compares flat sequences only, so each point is checked in turn.
+        assert len(curve) == 2
+        assert curve[0] == pytest.approx((0.0, 0.0))
+        assert curve[1] == pytest.approx((0.00254, 80.0))
         assert mobilised(curve, 0.00127) == pytest.approx(40.0)
         assert mobilised(curve, 0.1) == pytest.approx(80.0)
 
