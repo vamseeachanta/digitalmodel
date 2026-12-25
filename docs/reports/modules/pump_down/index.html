@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pump-down conveyance module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Pump-down conveyance module report</h1>
+<p>Steady plug-and-perf pump-down screen of <code>well/completion/pump_down</code>; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic 3.000 in plug in a 4.000 in casing bore, 1000 m along a horizontal lateral and pumped with water at 0.08 m³/s, the public API gives a lumped resistance of 1680.0 N, a static driving force of 4124.3 N and a solved line speed of 3.5698 m/s with a bypass fraction σ = 0.6382 [H, S]. The moving driving force equals the resistance, as the force balance requires. The idealized maximum cable tension is 9000.0 N at surface, a margin of 31000.0 N to the synthetic 40 000 N weak point, and the cable stretch is 2.8008 m [H, S]. Every value agrees with the closed forms in section 5 to a relative tolerance of 1e-9 [T].</p>
+<p>The code review found no defect that changes a result. Five findings are recorded in section 8: the package <code>__all__</code> exposes five of the implemented functions, the coefficients μ, e and K and the 0.10 in clearance are task assumptions without a field calibration, the weak-point margin uses the maximum tension along the cable, and the premature-set margin and pumpability envelope are not built (#3820). The screen is steady and idealized; no time-domain, build-section or vendor qualification is made.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: public API inventory, a synthetic plug-and-perf pump-down stage worked by hand (bypass geometry, lumped lateral resistance, solved line speed, idealized cable tension and stretch), a rate and lateral-position table, the nominal drift screen and open findings F1 to F5. No change in method.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p><code>well/completion</code> holds one sub-package, <code>src/digitalmodel/well/completion/pump_down</code>: the steady conveyance core for pumping a wireline plug and gun string along a cased lateral [S]. This report covers the names in the package <code>__all__</code>, one worked stage and a rate and position table. The sub-modules also implement a minimum-curvature tension profile, Darcy and power-law friction gradients, the steady surface treating pressure and a Joukowsky pressure-step screen; these are checked by the existing tests in <code>tests/well/completion/</code> and are listed, not worked, here (finding F1).</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a casing size, a tool, a cable certificate or a job record. The coefficients μ, e and K take the module defaults, which the module describes as representative task assumptions requiring field calibration [S].</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Casing bore ID; plug OD</td><td>4.000; 3.000</td><td>in</td><td>[H]</td></tr>
+<tr><td>Fluid density</td><td>1000</td><td>kg/m³</td><td>[H]</td></tr>
+<tr><td>Loss coefficient K</td><td>2.0</td><td>-</td><td>[S] module default; task assumption, bracket 1.5 to 2.5</td></tr>
+<tr><td>Friction μ; eccentricity multiplier e</td><td>0.30; 0.12</td><td>-</td><td>[S] module defaults; task assumptions</td></tr>
+<tr><td>Buoyed BHA weight; buoyed cable weight</td><td>2000; 3.0</td><td>N; N/m</td><td>[H]</td></tr>
+<tr><td>Vertical cable length</td><td>3000</td><td>m</td><td>[H]</td></tr>
+<tr><td>Cable axial stiffness EA; weak point</td><td>5e+06; 40000</td><td>N</td><td>[H]</td></tr>
+<tr><td>Worked rate; lateral position</td><td>0.08; 1000</td><td>m³/s; m</td><td>[H]</td></tr>
+<tr><td>Tight tool OD (drift screen)</td><td>3.700</td><td>in</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Areas: A<sub>c</sub> = π D<sub>c</sub>² / 4, A<sub>p</sub> = π D<sub>p</sub>² / 4, A<sub>b</sub> = A<sub>c</sub> − A<sub>p</sub>, β = A<sub>b</sub> / A<sub>c</sub> (circle geometry; continuity) [S, D]. Continuity at the moving plug gives the bypass velocity v<sub>b</sub> = (Q − v<sub>t</sub> A<sub>c</sub>) / A<sub>b</sub>; the minor loss gives Δp = K ρ v<sub>b</sub>² / 2 and the piston-screen driving force F = Δp A<sub>c</sub> [S, D].</p>
+<p>Resistance of the lumped string at inclination θ from vertical: F<sub>res</sub> = μ (1 + e)(W<sub>bha</sub> sin θ + w<sub>c</sub> L) − (W<sub>bha</sub> + w<sub>c</sub> L) cos θ; at θ = 90° the gravity term vanishes [S, O]. With the static force F<sub>s</sub> = K ρ (Q / A<sub>b</sub>)² A<sub>c</sub> / 2, setting F = F<sub>res</sub> gives σ = √(F<sub>res</sub> / F<sub>s</sub>) and v<sub>t</sub> = (Q / A<sub>c</sub>)(1 − σ); the plug stalls when F<sub>res</sub> ≥ F<sub>s</sub> [S].</p>
+<p>Tension in <code>rate_position_table</code>: a vertical cable carrying w<sub>c</sub> from a massless heel at zero tension, so T<sub>surface</sub> = w<sub>c</sub> L<sub>v</sub>; along the lateral the cable-head tension μ (1 + e) w<sub>c</sub> L decays linearly to zero at the heel during payout. Stretch is ∫ T ds / EA; for the two linear profiles it is (½ T<sub>surface</sub> L<sub>v</sub> + ½ T<sub>head</sub> L) / EA [S, O].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>BypassGeometry</code></td><td>Casing, plug and bypass areas [m²]; bypass ratio β [-].</td><td>Validated record: Ab = Ac − Ap and β = Ab / Ac to 1e-12. [S]</td></tr><tr><td><code>api_drift</code></td><td>Casing ID [in, or a quantity].</td><td>Nominal drift [in] = ID − 0.125 in (API Spec 5CT mandrel allowance below 9-5/8 in OD). [S]</td></tr><tr><td><code>bypass</code></td><td>Casing ID and plug OD [in, or quantities].</td><td>BypassGeometry from circle areas. [S]</td></tr><tr><td><code>runnable</code></td><td>Tool OD, drift and minimum radial clearance [in]; clearance default 0.10 in (task criterion).</td><td>True when (drift − OD) / 2 ≥ clearance. [S]</td></tr><tr><td><code>rate_position_table</code></td><td>Rates [m³/s]; lateral positions [m]; BypassGeometry; density [kg/m³]; buoyed BHA [N] and cable [N/m] weights; vertical cable length [m]; EA [N]; weak point [N]; μ, e, K.</td><td>One row per rate and position: β, bypass velocity, Δp, driving and static force, resistance, line speed, slip, stall, tensions, weak-point margin, stretch. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Areas: A<sub>c</sub> = π × 4² / 4 = 12.5664 in² = 8.107320e-03 m²; A<sub>p</sub> = π × 3² / 4 = 7.0686 in²; A<sub>b</sub> = 5.4978 in² = 3.546952e-03 m²; β = 7 / 16 = 0.4375 [H].</p>
+<p>Resistance at L = 1000 m: F<sub>res</sub> = 0.30 × 1.12 × (2000 + 3 × 1000) = 0.336 × 5000 = 1680.0 N [H]. Static bypass velocity Q / A<sub>b</sub> = 0.08 / 3.546952e-03 = 22.5546 m/s; F<sub>s</sub> = 2.0 × 1000 × 22.5546² × 8.107320e-03 / 2 = 4124.3 N. σ = √(1680.0 / 4124.3) = 0.6382; Q / A<sub>c</sub> = 9.8676 m/s; v<sub>t</sub> = 9.8676 × (1 − 0.6382) = 3.5698 m/s [H].</p>
+<p>At that speed v<sub>b</sub> = σ Q / A<sub>b</sub> = 14.3951 m/s, Δp = 1000 × 14.3951² = 207.220 kPa and Δp A<sub>c</sub> = 1680.0 N, equal to F<sub>res</sub> [H].</p>
+<p>Tension and stretch: T<sub>surface</sub> = 3 × 3000 = 9000 N; T<sub>head</sub> = 0.336 × 3 × 1000 = 1008 N; T<sub>max</sub> = 9000 N; margin 40 000 − 9000 = 31 000 N. Stretch = (0.5 × 9000 × 3000 + 0.5 × 1008 × 1000) / 5 × 10⁶ = 14 004 000 / 5 000 000 = 2.8008 m [H].</p>
+<p>Drift screen: <code>api_drift(4.0)</code> = 4.000 − 0.125 = 3.875 in. The 3.000 in plug has radial clearance 0.4375 in and is runnable (True); a 3.700 in tool has 0.0875 in, below the 0.10 in criterion, and is not (False) [H, S].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_pump_down_module_report.py</code> recomputes every worked and table value from the closed forms in section 4, written without calling the package, and compares them with the committed <a href="results.json">results.json</a> and with a fresh API call; it also checks that a 0.1 % change in one value fails, that the report rebuilds byte for byte and that the manifest digests hold [T]. <code>tests/well/completion/test_pump_down.py</code> holds the existing method tests. The comparator class is a closed-form hand calculation; no measured job data or cross-solver comparison exists for this module.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Q [m³/s]</th><th>L<sub>lat</sub> [m]</th><th>F<sub>res</sub> [N]</th><th>F<sub>static</sub> [N]</th><th>σ [-]</th><th>v<sub>t</sub> [m/s]</th><th>Δp [kPa]</th><th>T<sub>max</sub> [N]</th><th>Stretch [m]</th><th>State</th></tr></thead><tbody><tr><td>0.04</td><td>0</td><td>672.0</td><td>1031.1</td><td>0.8073</td><td>0.9507</td><td>82.888</td><td>9000.0</td><td>2.7000</td><td>moving</td></tr><tr><td>0.04</td><td>500</td><td>1176.0</td><td>1031.1</td><td>1.0000</td><td>0.0000</td><td>127.177</td><td>9000.0</td><td>2.7252</td><td>stall</td></tr><tr><td>0.04</td><td>1000</td><td>1680.0</td><td>1031.1</td><td>1.0000</td><td>0.0000</td><td>127.177</td><td>9000.0</td><td>2.8008</td><td>stall</td></tr><tr><td>0.04</td><td>2000</td><td>2688.0</td><td>1031.1</td><td>1.0000</td><td>0.0000</td><td>127.177</td><td>9000.0</td><td>3.1032</td><td>stall</td></tr><tr><td>0.08</td><td>0</td><td>672.0</td><td>4124.3</td><td>0.4037</td><td>5.8845</td><td>82.888</td><td>9000.0</td><td>2.7000</td><td>moving</td></tr><tr><td>0.08</td><td>500</td><td>1176.0</td><td>4124.3</td><td>0.5340</td><td>4.5984</td><td>145.054</td><td>9000.0</td><td>2.7252</td><td>moving</td></tr><tr><td>0.08</td><td>1000</td><td>1680.0</td><td>4124.3</td><td>0.6382</td><td>3.5698</td><td>207.220</td><td>9000.0</td><td>2.8008</td><td>moving</td></tr><tr><td>0.08</td><td>2000</td><td>2688.0</td><td>4124.3</td><td>0.8073</td><td>1.9014</td><td>331.552</td><td>9000.0</td><td>3.1032</td><td>moving</td></tr><tr><td>0.12</td><td>0</td><td>672.0</td><td>9279.6</td><td>0.2691</td><td>10.8183</td><td>82.888</td><td>9000.0</td><td>2.7000</td><td>moving</td></tr><tr><td>0.12</td><td>500</td><td>1176.0</td><td>9279.6</td><td>0.3560</td><td>9.5323</td><td>145.054</td><td>9000.0</td><td>2.7252</td><td>moving</td></tr><tr><td>0.12</td><td>1000</td><td>1680.0</td><td>9279.6</td><td>0.4255</td><td>8.5036</td><td>207.220</td><td>9000.0</td><td>2.8008</td><td>moving</td></tr><tr><td>0.12</td><td>2000</td><td>2688.0</td><td>9279.6</td><td>0.5382</td><td>6.8352</td><td>331.552</td><td>9000.0</td><td>3.1032</td><td>moving</td></tr></tbody></table>
+<p class="caption">Table 4. Rate and lateral-position table from <code>rate_position_table</code>; other inputs as the worked example. A stalled row reports σ = 1 and zero speed.</p>
+<figure><svg viewBox="0 0 720 215" role="img" aria-label="Line speed against lateral position"><polyline points="70.0,161.1 210.0,170.0 350.0,170.0 630.0,170.0" fill="none" stroke="var(--brand)" stroke-width="2"/><circle cx="70.0" cy="161.1" r="3" fill="var(--brand)"/><circle cx="210.0" cy="170.0" r="3" fill="var(--brand)"/><circle cx="350.0" cy="170.0" r="3" fill="var(--brand)"/><circle cx="630.0" cy="170.0" r="3" fill="var(--brand)"/><text x="76.0" y="155.1">Q = 0.04 m³/s</text><polyline points="70.0,115.1 210.0,127.1 350.0,136.7 630.0,152.3" fill="none" stroke="var(--brand)" stroke-width="2"/><circle cx="70.0" cy="115.1" r="3" fill="var(--brand)"/><circle cx="210.0" cy="127.1" r="3" fill="var(--brand)"/><circle cx="350.0" cy="136.7" r="3" fill="var(--brand)"/><circle cx="630.0" cy="152.3" r="3" fill="var(--brand)"/><text x="76.0" y="109.1">Q = 0.08 m³/s</text><polyline points="70.0,69.0 210.0,81.0 350.0,90.6 630.0,106.2" fill="none" stroke="var(--brand)" stroke-width="2"/><circle cx="70.0" cy="69.0" r="3" fill="var(--brand)"/><circle cx="210.0" cy="81.0" r="3" fill="var(--brand)"/><circle cx="350.0" cy="90.6" r="3" fill="var(--brand)"/><circle cx="630.0" cy="106.2" r="3" fill="var(--brand)"/><text x="76.0" y="63.0">Q = 0.12 m³/s</text><line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/><line x1="70" y1="30" x2="70" y2="170" stroke="currentColor"/><text x="10" y="35">15 m/s</text><text x="30" y="174">0</text><text x="62" y="190">0</text><text x="600" y="190">2000 m</text><text x="260" y="208">lateral cable position [m]</text></svg><figcaption>Figure 1. Solved line speed against lateral cable position for the three rates of Table 4 [S]. Q = 0.04 m³/s moves only with no cable in the lateral and stalls from 500 m.</figcaption></figure>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs in SI units.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, open.</b> <code>__all__</code> lists five names, while the sub-modules implement about twenty public functions (tension profile, friction gradients, surface pressure, transients). <code>from … import *</code> therefore omits most of the method; callers import from the sub-modules [S].</li>
+<li><b>F2, open.</b> μ = 0.30, e = 0.12, K = 2.0 and the 0.10 in radial clearance are module defaults that the source itself calls representative task assumptions. A result that uses them is a screen; line speed and stall are not established for a real plug until K is calibrated with <code>calibrate_k</code> against measured Δp and μ against a job record [S].</li>
+<li><b>F3, open.</b> The weak-point margin compares the weak-point limit with the maximum tension anywhere on the cable, not the tension at the weak point. The docstring states this; the margin should not be read as the load at the cable head [S].</li>
+<li><b>F4, open.</b> The table idealizes the well as a vertical section, a massless right-angle heel at zero tension and a straight lateral. Build-section capstan friction is excluded; <code>tension_profile</code> with a survey is the route for a real well path [S].</li>
+<li><b>F5, open.</b> The premature-set margin, the pumpability envelope and the workflow route are not built; the governing transient event is an open question on #3820 [S].</li>
+<li>NOT_EVALUATED: transient surge at the plug, build-section and dogleg tension, cable certificate checks, gun-string bending through doglegs, vendor pumpability limits, perforation friction, formation injectivity, and any acceptance against an operator procedure.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F1 is recommended to be closed by adding the sub-module functions to <code>__all__</code> once their signatures are agreed, so that a Deckhand tool can bind to one import path. F2 needs a calibration data set (measured Δp and line speed for one plug and fluid) before the screen can report a design line speed. F5 is tracked on #3820.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: public API inventory, a synthetic plug-and-perf pump-down stage worked by hand (bypass geometry, lumped lateral resistance, solved line speed, idealized cable tension and stretch), a rate and lateral-position table, the nominal drift screen and open findings F1 to F5. No change in method.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the derivations in sections 4 and 5.</li>
+<li>[D] DOE-HDBK-1012/3-92, Fluid Flow: continuity equation and head loss (minor loss).</li>
+<li>[O] OpenStax University Physics vol. 1, sections 6.2 (friction), 12.3 (tensile strain) and 14.4 (Archimedes), as cited in the module.</li>
+<li>[S] Module source; digests below. Public basis returned with every table row:<ul><li>continuity and minor loss: DOE-HDBK-1012/3-92, Fluid Flow (<a href="https://www.energy.gov/ehss/articles/doe-hdbk-10123-92">link</a>)</li><li>capstan: Euler-Eytelwein; Harvard Natural Sciences, Friction (<a href="https://sciencedemonstrations.fas.harvard.edu/presentations/friction">link</a>)</li><li>restriction effective area and contact coefficients: task model assumptions; K, mu and e require field calibration</li></ul></li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/well/completion/pump_down/__init__.py</code>; SHA-256: <code>4fa36bdcda0108b458b12a193cd90a3f8411df0d4250ca2c9550cd298f605691</code></li><li><code>src/digitalmodel/well/completion/pump_down/_validation.py</code>; SHA-256: <code>478a803027cf3426b387d986bc12e3113fa5b798e59e006beeb1c38ec40ffa70</code></li><li><code>src/digitalmodel/well/completion/pump_down/geometry.py</code>; SHA-256: <code>26712e71c5a7d2cfacb3ce79d51530f4cd6fb78e01b8b45ca7415d2b20c60764</code></li><li><code>src/digitalmodel/well/completion/pump_down/restriction.py</code>; SHA-256: <code>d4acdc720cb7327a8f8555008a9c7fa26479bed775d6f026b4a33be7bd0dc707</code></li><li><code>src/digitalmodel/well/completion/pump_down/kinematics.py</code>; SHA-256: <code>268fb2709a0a78d864051a953c6f76778b40b850b6cedce1dd3b447105916393</code></li><li><code>src/digitalmodel/well/completion/pump_down/force_balance.py</code>; SHA-256: <code>a6baf900d5fe49de971e1f1560d6591dcf5b6178b7a4fa161f73c890d76cb778</code></li><li><code>src/digitalmodel/well/completion/pump_down/friction.py</code>; SHA-256: <code>15356860d4746e888532130f2131a28f7da61462d81d5603f9c151e5d14dc5d6</code></li><li><code>src/digitalmodel/well/completion/pump_down/envelope.py</code>; SHA-256: <code>f0694342a9f557189ed2335812689706981fc5cf15cd0d05992ffea286b8b0f1</code></li><li><code>src/digitalmodel/well/completion/pump_down/transients.py</code>; SHA-256: <code>53fccffdb13a28061757d97912e87c0726b421c9f22faf29d455639957b29143</code></li><li><code>scripts/reports/build_pump_down_module_report.py</code>; SHA-256: <code>58a5acde12db4103703da4c5df1031162f1aba2f889f63c5ad14fd9ca2b6d9f5</code></li><li><code>tests/reporting/test_pump_down_module_report.py</code>; SHA-256: <code>49dd19c006132d16f6f68e9e10af7964ac8631a37b388df0210715d88f11a753</code></li><li><code>tests/well/completion/test_pump_down.py</code>; SHA-256: <code>b261f9d6d7fde3bf5f9eb986b2a4c6f42cc0d2de0b69ee8a1dcc85186c2c3025</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"citations": [{"method": "continuity and minor loss", "source": "DOE-HDBK-1012/3-92, Fluid Flow", "url": "https://www.energy.gov/ehss/articles/doe-hdbk-10123-92"}, {"method": "capstan", "source": "Euler-Eytelwein; Harvard Natural Sciences, Friction", "url": "https://sciencedemonstrations.fas.harvard.edu/presentations/friction"}, {"method": "restriction effective area and contact coefficients", "source": "task model assumptions; K, mu and e require field calibration"}], "drift": {"api_drift_in": 3.875, "runnable_plug": true, "runnable_tight_tool": false}, "geometry": {"beta": 0.43749999999999994, "bypass_area_m2": 0.0035469523536824834, "casing_area_m2": 0.008107319665559963, "plug_area_m2": 0.00456036731187748}, "inputs": {"buoyed_bha_weight_N": 2000.0, "buoyed_cable_weight_N_m": 3.0, "cable_axial_stiffness_N": 5000000.0, "casing_id_in": 4.0, "density_kg_m3": 1000.0, "eccentricity": 0.12, "k": 2.0, "lateral_positions_m": [0.0, 500.0, 1000.0, 2000.0], "mu": 0.3, "plug_od_in": 3.0, "rates_m3_s": [0.04, 0.08, 0.12], "tight_tool_od_in": 3.7, "vertical_length_m": 3000.0, "weak_point_N": 40000.0, "worked_position_m": 1000.0, "worked_rate_m3_s": 0.08}, "table": [{"beta": 0.43749999999999994, "bypass_velocity_m_s": 9.104288008316706, "cable_head_tension_N": 0.0, "driving_force_N": 671.9999999999999, "lateral_position_m": 0.0, "line_speed_m_s": 0.9506870998364049, "max_tension_N": 9000.0, "pressure_drop_Pa": 82888.06013837937, "rate_m3_s": 0.04, "resisting_force_N": 671.9999999999999, "slip_fraction": 0.8073118944925537, "stall": false, "static_driving_force_N": 1031.0662485629314, "stretch_m": 2.7, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}, {"beta": 0.43749999999999994, "bypass_velocity_m_s": 11.27728709365706, "cable_head_tension_N": 504.0, "driving_force_N": 1031.0662485629314, "lateral_position_m": 500.0, "line_speed_m_s": 0.0, "max_tension_N": 9000.0, "pressure_drop_Pa": 127177.20419276411, "rate_m3_s": 0.04, "resisting_force_N": 1175.9999999999998, "slip_fraction": 1.0, "stall": true, "static_driving_force_N": 1031.0662485629314, "stretch_m": 2.7252, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}, {"beta": 0.43749999999999994, "bypass_velocity_m_s": 11.27728709365706, "cable_head_tension_N": 1008.0, "driving_force_N": 1031.0662485629314, "lateral_position_m": 1000.0, "line_speed_m_s": 0.0, "max_tension_N": 9000.0, "pressure_drop_Pa": 127177.20419276411, "rate_m3_s": 0.04, "resisting_force_N": 1679.9999999999998, "slip_fraction": 1.0, "stall": true, "static_driving_force_N": 1031.0662485629314, "stretch_m": 2.8008, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}, {"beta": 0.43749999999999994, "bypass_velocity_m_s": 11.27728709365706, "cable_head_tension_N": 2016.0, "driving_force_N": 1031.0662485629314, "lateral_position_m": 2000.0, "line_speed_m_s": 0.0, "max_tension_N": 9000.0, "pressure_drop_Pa": 127177.20419276411, "rate_m3_s": 0.04, "resisting_force_N": 2687.9999999999995, "slip_fraction": 1.0, "stall": true, "static_driving_force_N": 1031.0662485629314, "stretch_m": 3.1031999999999993, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}, {"beta": 0.43749999999999994, "bypass_velocity_m_s": 9.104288008316704, "cable_head_tension_N": 0.0, "driving_force_N": 671.9999999999997, "lateral_position_m": 0.0, "line_speed_m_s": 5.884500203311369, "max_tension_N": 9000.0, "pressure_drop_Pa": 82888.06013837934, "rate_m3_s": 0.08, "resisting_force_N": 671.9999999999999, "slip_fraction": 0.40365594724627685, "stall": false, "static_driving_force_N": 4124.2649942517255, "stretch_m": 2.7, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}, {"beta": 0.43749999999999994, "bypass_velocity_m_s": 12.043840967156775, "cable_head_tension_N": 504.0, "driving_force_N": 1175.9999999999995, "lateral_position_m": 500.0, "line_speed_m_s": 4.598445783818837, "max_tension_N": 9000.0, "pressure_drop_Pa": 145054.10524216385, "rate_m3_s": 0.08, "resisting_force_N": 1175.9999999999998, "slip_fraction": 0.5339866258229281, "stall": false, "static_driving_force_N": 4124.2649942517255, "stretch_m": 2.7252, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}, {"beta": 0.43749999999999994, "bypass_velocity_m_s": 14.395143290219393, "cable_head_tension_N": 1008.0, "driving_force_N": 1679.9999999999998, "lateral_position_m": 1000.0, "line_speed_m_s": 3.5697510174789433, "max_tension_N": 9000.0, "pressure_drop_Pa": 207220.1503459484, "rate_m3_s": 0.08, "resisting_force_N": 1679.9999999999998, "slip_fraction": 0.6382360921855035, "stall": false, "static_driving_force_N": 4124.2649942517255, "stretch_m": 2.8008, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}, {"beta": 0.43749999999999994, "bypass_velocity_m_s": 18.208576016633412, "cable_head_tension_N": 2016.0, "driving_force_N": 2687.9999999999995, "lateral_position_m": 2000.0, "line_speed_m_s": 1.9013741996728097, "max_tension_N": 9000.0, "pressure_drop_Pa": 331552.2405535175, "rate_m3_s": 0.08, "resisting_force_N": 2687.9999999999995, "slip_fraction": 0.8073118944925537, "stall": false, "static_driving_force_N": 4124.2649942517255, "stretch_m": 3.1031999999999993, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}, {"beta": 0.43749999999999994, "bypass_velocity_m_s": 9.104288008316706, "cable_head_tension_N": 0.0, "driving_force_N": 671.9999999999999, "lateral_position_m": 0.0, "line_speed_m_s": 10.81831330678633, "max_tension_N": 9000.0, "pressure_drop_Pa": 82888.06013837937, "rate_m3_s": 0.12, "resisting_force_N": 671.9999999999999, "slip_fraction": 0.26910396483085125, "stall": false, "static_driving_force_N": 9279.59623706638, "stretch_m": 2.7, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}, {"beta": 0.43749999999999994, "bypass_velocity_m_s": 12.043840967156775, "cable_head_tension_N": 504.0, "driving_force_N": 1175.9999999999995, "lateral_position_m": 500.0, "line_speed_m_s": 9.5322588872938, "max_tension_N": 9000.0, "pressure_drop_Pa": 145054.10524216385, "rate_m3_s": 0.12, "resisting_force_N": 1175.9999999999998, "slip_fraction": 0.35599108388195205, "stall": false, "static_driving_force_N": 9279.59623706638, "stretch_m": 2.7252, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}, {"beta": 0.43749999999999994, "bypass_velocity_m_s": 14.395143290219396, "cable_head_tension_N": 1008.0, "driving_force_N": 1680.0000000000005, "lateral_position_m": 1000.0, "line_speed_m_s": 8.503564120953904, "max_tension_N": 9000.0, "pressure_drop_Pa": 207220.1503459485, "rate_m3_s": 0.12, "resisting_force_N": 1679.9999999999998, "slip_fraction": 0.42549072812366906, "stall": false, "static_driving_force_N": 9279.59623706638, "stretch_m": 2.8008, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}, {"beta": 0.43749999999999994, "bypass_velocity_m_s": 18.208576016633412, "cable_head_tension_N": 2016.0, "driving_force_N": 2687.9999999999995, "lateral_position_m": 2000.0, "line_speed_m_s": 6.835187303147771, "max_tension_N": 9000.0, "pressure_drop_Pa": 331552.2405535175, "rate_m3_s": 0.12, "resisting_force_N": 2687.9999999999995, "slip_fraction": 0.5382079296617025, "stall": false, "static_driving_force_N": 9279.59623706638, "stretch_m": 3.1031999999999993, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}], "worked": {"beta": 0.43749999999999994, "bypass_velocity_m_s": 14.395143290219393, "cable_head_tension_N": 1008.0, "driving_force_N": 1679.9999999999998, "lateral_position_m": 1000.0, "line_speed_m_s": 3.5697510174789433, "max_tension_N": 9000.0, "pressure_drop_Pa": 207220.1503459484, "rate_m3_s": 0.08, "resisting_force_N": 1679.9999999999998, "slip_fraction": 0.6382360921855035, "stall": false, "static_driving_force_N": 4124.2649942517255, "stretch_m": 2.8008, "surface_tension_N": 9000.0, "tension_basis": "incipient payout; zero heel tension; idealized vertical/lateral", "weak_point_margin_N": 31000.0}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: public API inventory, a synthetic plug-and-perf pump-down stage worked by hand (bypass geometry, lumped lateral resistance, solved line speed, idealized cable tension and stretch), a rate and lateral-position table, the nominal drift screen and open findings F1 to F5. No change in method.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

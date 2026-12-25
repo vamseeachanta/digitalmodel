@@ -93,6 +93,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_pipe_cross_section_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_pump_down_module_report.py": (
+        "renders the pump-down conveyance analysis under "
+        "docs/reports/modules/pump_down, not docs/api; "
+        "tests/reporting/test_pump_down_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_cathodic_protection_module_report.py": (
         "renders the cathodic protection formula-kernel analysis under "
         "docs/reports/modules/cathodic_protection, not docs/api; "

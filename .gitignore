@@ -570,6 +570,14 @@ docs/reports/*
 !/docs/reports/modules/weather_window/changes.json
 !/docs/reports/modules/weather_window/results.json
 !/docs/reports/modules/weather_window/manifest.json
+# pump_down module report (#7861)
+!/docs/reports/modules/pump_down/
+/docs/reports/modules/pump_down/*
+!/docs/reports/modules/pump_down/README.md
+!/docs/reports/modules/pump_down/index.html
+!/docs/reports/modules/pump_down/changes.json
+!/docs/reports/modules/pump_down/results.json
+!/docs/reports/modules/pump_down/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -999,6 +1007,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_pump_down_module_report.py
 !/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
