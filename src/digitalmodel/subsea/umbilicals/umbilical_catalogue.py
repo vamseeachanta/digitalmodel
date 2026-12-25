@@ -47,8 +47,9 @@ is global x, y and height above the seabed), azimuth, declination, gamma and
 the end bending stiffness in N.m/rad, held as the string ``infinite`` where
 the model gives ``Infinity``. The upper rows hold the ``host`` vessel's
 initial position and orientation. ``base_case_spec`` writes both to
-``structure``. A solver writer for the A02 assembly is not yet held; how a
-writer gives an infinite end stiffness is not established.
+``structure``. ``steep_s_assembly.to_modular_spec`` writes the A02 steep-S
+assembly for the OrcaFlex modular generator; an ``infinite`` end stiffness
+is written as ``math.inf`` and emitted as OrcaFlex ``Infinity``.
 """
 
 from __future__ import annotations

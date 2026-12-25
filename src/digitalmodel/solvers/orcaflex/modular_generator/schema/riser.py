@@ -140,6 +140,8 @@ class EndConnection(BaseModel):
         declination: Declination angle (deg). Default 90 (vertical).
         gamma: Gamma rotation angle (deg). Default 0.
         bending_stiffness: End bending stiffness (kN.m/rad). Default 0 (pinned).
+            ``math.inf`` (YAML ``.inf``) is a fixed end, emitted as OrcaFlex
+            ``Infinity`` (#7296).
         z_relative_to: For ``line`` only, and required there: the end of the
             connected line, ``End A`` or ``End B``, that the position is
             measured from (OrcaFlex ``ConnectionzRelativeTo``; for example the

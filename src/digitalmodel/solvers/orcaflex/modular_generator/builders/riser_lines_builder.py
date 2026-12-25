@@ -7,6 +7,7 @@ This builder generates Lines with riser configuration including:
 - Clump attachments for discrete buoyancy/weights
 """
 
+import math
 from itertools import accumulate, pairwise
 from typing import Any
 
@@ -239,8 +240,14 @@ class RiserLinesBuilder(BaseBuilder):
 
     @staticmethod
     def _end_stiffness(end_conn) -> float | str:
+        # An infinite constant stiffness is a fixed end: OrcaFlex text data
+        # writes it as "Infinity" (A02 Steep S "Umb lower", #7296).
         table = end_conn.bending_stiffness_table
-        return end_conn.bending_stiffness if table is None else table
+        if table is not None:
+            return table
+        if math.isinf(end_conn.bending_stiffness):
+            return "Infinity"
+        return end_conn.bending_stiffness
 
     def _format_connection(self, end_conn) -> list:
         """Format an EndConnection as OrcaFlex connection array.
