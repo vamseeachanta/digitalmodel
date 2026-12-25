@@ -602,6 +602,14 @@ docs/reports/*
 !/docs/reports/modules/well_barriers/changes.json
 !/docs/reports/modules/well_barriers/results.json
 !/docs/reports/modules/well_barriers/manifest.json
+# jumper_installation module report (#8000)
+!/docs/reports/modules/jumper_installation/
+/docs/reports/modules/jumper_installation/*
+!/docs/reports/modules/jumper_installation/README.md
+!/docs/reports/modules/jumper_installation/index.html
+!/docs/reports/modules/jumper_installation/changes.json
+!/docs/reports/modules/jumper_installation/results.json
+!/docs/reports/modules/jumper_installation/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -1056,6 +1064,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_jumper_installation_module_report.py
 !/scripts/reports/build_signal_processing_module_report.py
 !/scripts/reports/build_viv_analysis_module_report.py
 !/scripts/reports/build_well_barriers_module_report.py
