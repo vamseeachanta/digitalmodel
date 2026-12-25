@@ -1,20 +1,23 @@
 {
   "artifacts": {
-    "README.md": "f591ea026667073008f9c08716c8615df313cb15b31ac7689958410a4ea2ad00",
-    "changes.json": "573358e0fdf92095596521af714aa6f8a5d52f0e458cd8a9981a97953212b327",
-    "index.html": "825ec8139b6200117eda152f54504087c4222569d3b3d6ac426d603eaf5cd932",
-    "results.json": "d8d0d9ee184bb250da6d9fc8fac7073ea61ede945ba3b778c7ed53367c1356ba"
+    "README.md": "c91304ec268c4074c22c396a75aab56f94a08001323afd320a6b31282cb5617f",
+    "changes.json": "615573f2e188b7bd2e85c4ee21b305f89aff1ad67f3129bbfd861731077c634c",
+    "index.html": "60ab2fd546cd56c114105a7f4429e5b2b3022ed6258e1e7b48898caa519436a5",
+    "results.json": "8b08f1360e9e2a983b7b9fc5e58cd743a25a4ece9206d1cf67bc96a9fc1d8a5a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_thermal_module_report.py": "ccd30ca43262df469525ace6b1459cd584a753fec851501c7d95ac0b954075d6",
+    "scripts/reports/build_thermal_module_report.py": "f03f465b814964cfd403427216b4da0b4133399222914ebe53c984c0264f7110",
     "src/digitalmodel/thermal/__init__.py": "9922abc2be9f132b559a14a0d3d5396d40758cbc41b30fe2e48c80703d088d44",
     "src/digitalmodel/thermal/datacenter.py": "d314d0cd3212b145b0f7f51311d828d7915f9172c137e49b4a3ce658cdba9dd8",
     "src/digitalmodel/thermal/iso8861.py": "3ac8ec3c6c2dc847054c0fdd80fdce99fe5ec5caf7a58d07a662a82e8f3f0f85",
-    "tests/reporting/test_thermal_module_report.py": "ab807b760797ce7a59c566a0595290cf015fb1735bb1dc1158eb083051cb8d8a",
+    "src/digitalmodel/thermal/natick.py": "e654cfed50dc5eae2005dbb22c7eee0d86b5b6ee7aaeff086ae1d3681b2373e4",
+    "tests/reporting/test_thermal_module_report.py": "2ca40f37f1485bbf327851d9102a3f679a20df1d52b2aa8f4eeb0d95edf637cb",
+    "tests/thermal/test_natick_inputs_7116.py": "bd7683ec7f606b50c046e61f2a9096d0a82d36933635e7223b81a0964f5d1bbd",
+    "tests/thermal/test_natick_nonfinite_6299.py": "5f4eed8d02d99844a13ce877e455275aefdc467c0e03a888fac9f40728e7278d",
     "tests/thermal/test_thermal_hand_calcs.py": "cac60a67114e88492a37a8175f02385a845cd8c367dc001c7c0e68b7919866de"
   }
 }

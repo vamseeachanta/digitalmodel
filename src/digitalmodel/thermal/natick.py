@@ -31,8 +31,18 @@ SW = {"rho": 1027.0, "cp": 3990.0, "mu": 1.39e-3, "k": 0.58}
 CP_N2 = 1040.0
 
 
+def _positive(name: str, value: float) -> float:
+    """Refuse a non-finite or non-positive input instead of returning a NaN or a sign-flipped result."""
+    if not (math.isfinite(value) and value > 0):
+        raise ValueError(f"{name} must be finite and > 0, got {value!r}")
+    return value
+
+
 def spheroid_cap_area(a: float, b: float) -> float:
     """Surface area of half an oblate spheroid end cap: semi-axis a along the vessel axis, radius b."""
+    # #7116: a = 0 raised a math domain error, a < 0 gave a positive area and NaN gave NaN.
+    _positive("a (cap semi-axis)", a)
+    _positive("b (cap radius)", b)
     if a >= b:
         raise ValueError("oblate cap needs a < b")
     e = math.sqrt(1 - a**2 / b**2)
@@ -54,6 +64,14 @@ class Vessel:
 
     @property
     def area(self) -> float:
+        # #7116: a vessel shorter than its two caps gave a negative cylinder length and a
+        # smaller hull area; negative wall or conductivity entered the hull resistance.
+        for name in ("length", "diameter", "cap_length", "wall_t", "k_steel"):
+            _positive(name, getattr(self, name))
+        if self.length < 2 * self.cap_length:
+            raise ValueError(
+                f"length must be at least two cap lengths ({2 * self.cap_length!r} m), got {self.length!r}"
+            )
         cyl = 2 * math.pi * self.radius * (self.length - 2 * self.cap_length)
         return cyl + 2 * spheroid_cap_area(self.cap_length, self.radius)
 
@@ -91,7 +109,19 @@ class NatickNetwork:
         if self.vessel is None:
             self.vessel = Vessel()
 
+    def _check_inputs(self) -> None:
+        # #7116: an effectiveness of 1.5 gave a cold aisle of 5.98 C below a 10 C sea;
+        # NaN inputs gave NaN temperatures and zero inputs divided by zero.
+        for name in ("q_it_w", "server_rise_k", "sw_rise_k", "h_internal"):
+            _positive(name, getattr(self, name))
+        e = self.hx_effectiveness
+        if not (math.isfinite(e) and 0 < e <= 1):
+            raise ValueError(f"hx_effectiveness must be in (0, 1], got {e!r}")
+        if not math.isfinite(self.t_sw_c):
+            raise ValueError(f"t_sw_c must be finite, got {self.t_sw_c!r}")
+
     def solve(self) -> dict:
+        self._check_inputs()
         v = self.vessel
         c_gas = self.q_it_w / self.server_rise_k
         m_sw = self.q_it_w / (SW["cp"] * self.sw_rise_k)

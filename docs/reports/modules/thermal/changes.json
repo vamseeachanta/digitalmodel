@@ -3,5 +3,10 @@
     "change": "Initial module report for the data-centre air-side and ISO 8861 engine-room ventilation modules: code review, hand-calculated worked example and a liquid-cooling share sweep. rci counted a NaN inlet reading as inside the recommended range (four NaN readings scored RCI_HI = RCI_LO = 100 %); non-finite inlets are now refused.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Adds the natick subsea data-centre vessel network: inventory, hand-calculated worked example with an independent quadrature of the end-cap area, and internal-convection and current sweeps. natick accepted impossible inputs: a heat exchanger effectiveness of 1.5 gave a cold aisle of 5.98 C below a 10 C sea, a negative cap length gave a positive cap area, and a vessel shorter than its two caps lost hull area through a negative cylinder length. These inputs are now refused.",
+    "date": "2026-12-25",
+    "revision": "B"
   }
 ]

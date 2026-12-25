@@ -1,0 +1,1 @@
+- `thermal`: module report revision B adds the `natick` subsea data-centre vessel with a worked example and internal-convection and current sweeps; `natick` refuses impossible inputs, including a heat exchanger effectiveness above 1 that put the cold aisle below the sea temperature (#7116).
