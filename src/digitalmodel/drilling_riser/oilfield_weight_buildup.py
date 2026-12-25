@@ -67,6 +67,13 @@ SEAWATER_DENSITY_LB_FT3 = 64.0
 FRESHWATER_DENSITY_LB_FT3 = 62.4
 
 
+def _non_negative(name: str, value: float) -> float:
+    """Refuse a NaN, infinite or negative length, density, area or count."""
+    if not math.isfinite(value) or value < 0.0:
+        raise ValueError(f"{name} must be finite and non-negative, got {value!r}")
+    return value
+
+
 def ppg_from_lb_ft3(density_lb_ft3: float) -> float:
     """Density in lb/US gal from lb/ft^3: ``rho * 231 / 1728``."""
     return density_lb_ft3 * IN3_PER_GAL / 1728.0
@@ -91,9 +98,11 @@ FRESHWATER_GRADIENT_PSI_FT = gradient_from_lb_ft3(FRESHWATER_DENSITY_LB_FT3)  # 
 def annulus_area(outer_diameter: float, inner_diameter: float = 0.0) -> float:
     """Area between two circles ``pi/4 (D^2 - d^2)`` (same units squared).
 
-    Raises ``ValueError`` for a negative diameter or an inner diameter larger
-    than the outer one.
+    Raises ``ValueError`` for a NaN, infinite or negative diameter or an inner
+    diameter larger than the outer one.
     """
+    if not (math.isfinite(outer_diameter) and math.isfinite(inner_diameter)):
+        raise ValueError("diameters must be finite")
     if outer_diameter < 0.0 or inner_diameter < 0.0:
         raise ValueError("diameters must be non-negative")
     if inner_diameter > outer_diameter:
@@ -105,6 +114,8 @@ def annulus_area(outer_diameter: float, inner_diameter: float = 0.0) -> float:
 
 def steel_weight_per_foot(area_in2: float, density_lb_ft3: float = STEEL_DENSITY_LB_FT3) -> float:
     """Weight per foot [lb/ft] of a section of ``area_in2`` [in^2]: ``A * 12 / 1728 * rho``."""
+    _non_negative("area_in2", area_in2)
+    _non_negative("density_lb_ft3", density_lb_ft3)
     return area_in2 * 12.0 / 12.0**3 * density_lb_ft3
 
 
@@ -114,6 +125,8 @@ def fluid_column_weight(outer_diameter_in: float, inner_diameter_in: float, leng
 
     ``W = pi/4 ((D/12)^2 - (d/12)^2) L / ft3_per_bbl * 42 * rho``.
     """
+    _non_negative("length_ft", length_ft)
+    _non_negative("density_ppg", density_ppg)
     volume = annulus_area(outer_diameter_in / 12.0, inner_diameter_in / 12.0) * length_ft
     return volume / ft3_per_bbl * GAL_PER_BBL * density_ppg
 
@@ -147,6 +160,9 @@ def buoyancy_module_net_upthrust(module_od_in: float, pipe_od_in: float, length_
 
     ``U = n pi/4 ((D_b/12)^2 - (D/12)^2) L (rho_b - rho_sw)``.
     """
+    for name, value in (("length_ft", length_ft), ("module_density_lb_ft3", module_density_lb_ft3),
+                        ("seawater_density_lb_ft3", seawater_density_lb_ft3), ("count", count)):
+        _non_negative(name, value)
     v = annulus_area(module_od_in / 12.0, pipe_od_in / 12.0) * length_ft
     return v * (module_density_lb_ft3 - seawater_density_lb_ft3) * count
 
@@ -154,6 +170,9 @@ def buoyancy_module_net_upthrust(module_od_in: float, pipe_od_in: float, length_
 def buoyancy_module_weight(module_od_in: float, pipe_od_in: float, length_ft: float,
                            module_density_lb_ft3: float, count: float = 1.0) -> float:
     """Dry weight [lb] of ``count`` buoyancy modules, ``n pi/4 ((D_b/12)^2 - (D/12)^2) L rho_b``."""
+    for name, value in (("length_ft", length_ft), ("module_density_lb_ft3", module_density_lb_ft3),
+                        ("count", count)):
+        _non_negative(name, value)
     return annulus_area(module_od_in / 12.0, pipe_od_in / 12.0) * length_ft * module_density_lb_ft3 * count
 
 

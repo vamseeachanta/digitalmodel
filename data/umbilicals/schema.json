@@ -176,7 +176,9 @@
           "configuration": {
             "enum": [
               "jumper",
-              "lazy_wave"
+              "lazy_wave",
+              "steep_s_upper",
+              "steep_s_lower"
             ]
           },
           "water_depth_m": {
