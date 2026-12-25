@@ -289,6 +289,9 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
     if len(end_rows) != 2:
         raise ValueError("Riser fallback requires exactly two end connections")
     for row, end in zip(end_rows, (typed_line.end_a, typed_line.end_b), strict=True):
+        if end.type.value == "line":
+            # The fallback holds one line; a line-to-line end is not rendered (#7296).
+            raise ValueError("Riser fallback does not render a line-to-line end connection")
         name = {"anchor": "Anchored", "fixed": "Fixed", "free": "Free"}.get(
             end.type.value, end.name
         )

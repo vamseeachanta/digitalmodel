@@ -1,0 +1,1 @@
+- Add the five-year NDBC 42002 (West Gulf of Mexico) Hs-Tp scatter, 2019-2023, to `data/wave_scatter/`, counted from an hourly extract of the historical stdmet files built by `scripts/data/ndbc_stdmet_wave_hourly.py` (part of #7313).
