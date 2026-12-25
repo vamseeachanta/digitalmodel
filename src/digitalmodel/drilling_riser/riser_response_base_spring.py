@@ -114,7 +114,7 @@ def solve_static_response_base_spring(
     tension_n: float,
     bottom_tension_n: float,
     ei_nm2: float,
-    current_load_n_per_m: float,
+    line_load_n_per_m: float,
     base_rotational_stiffness_nm_per_rad: float,
     n_nodes: int = 201,
     small_angle_limit_deg: float = SMALL_ANGLE_LIMIT_DEG,
@@ -143,7 +143,7 @@ def solve_static_response_base_spring(
         raise ValueError("the base-spring solve needs a tension that varies along the riser")
     if n_nodes < 3:
         raise ValueError("n_nodes must be >= 3")
-    L, X, EI, w = float(length_m), float(top_offset_m), float(ei_nm2), float(current_load_n_per_m)
+    L, X, EI, w = float(length_m), float(top_offset_m), float(ei_nm2), float(line_load_n_per_m)
     q = (tt - tb) / L
     n = int(min(max(math.ceil(5.0 * math.sqrt(tt / EI) * L), _FD_MIN_INTERVALS), _FD_MAX_INTERVALS))
     coarse = _fd_solve_base_spring(L, X, tb, q, EI, w, n, k)

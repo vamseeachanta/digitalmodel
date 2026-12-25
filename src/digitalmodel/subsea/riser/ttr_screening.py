@@ -175,7 +175,7 @@ def screen_ttr(
         response, base_moment = solve_static_response_base_spring(
             length_m=length_m, top_offset_m=top_offset_m, tension_n=t_top,
             bottom_tension_n=t_base, ei_nm2=ei,
-            current_load_n_per_m=current_load_n_per_m,
+            line_load_n_per_m=current_load_n_per_m,
             base_rotational_stiffness_nm_per_rad=k_theta, n_nodes=n_nodes)
         gaps = BASE_SPRING_NOT_ESTABLISHED
     x = float(top_offset_m)
