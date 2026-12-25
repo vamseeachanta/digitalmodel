@@ -6,7 +6,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from digitalmodel.common import validate
 
 from digitalmodel.hydrodynamics.diffraction.assumption_ledger import (
     AssumptionLedger,
@@ -141,7 +143,37 @@ class PrincipalDimensions(BaseModel):
     beam: float = Field(gt=0)
     draft: float = Field(gt=0)
     displacement_t: Optional[float] = Field(default=None, gt=0)
-    block_coefficient: Optional[float] = Field(default=None, gt=0)
+    #: Cb is a ratio of the hull volume to its L x B x T box, so 0 < Cb <= 1
+    #: (as HullProfile.validate_block_coefficient). A percent typed as Cb is refused.
+    block_coefficient: Optional[float] = Field(default=None, gt=0, le=1.0)
+
+    @field_validator("loa", "length_bp", "beam", "draft", "displacement_t", mode="before")
+    @classmethod
+    def _check_positive(cls, value: Any, info: Any) -> Any:
+        """Real, finite and > 0; None only where the field is optional.
+
+        Booleans, NumPy booleans, masked entries, timedelta, datetime, complex
+        values and text are refused (pydantic's lax float would coerce True to 1.0).
+        """
+        if value is None:
+            return value
+        try:
+            return validate.positive(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @field_validator("block_coefficient", mode="before")
+    @classmethod
+    def _check_block_coefficient(cls, value: Any) -> Any:
+        """Real and finite, in (0, 1]; None means not supplied."""
+        if value is None:
+            return value
+        try:
+            return validate.in_range(
+                "block_coefficient", value, 0.0, 1.0, low_inclusive=False
+            )
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     @model_validator(mode="after")
     def check_length_available(self) -> "PrincipalDimensions":
@@ -474,9 +506,15 @@ def _resolve_inertia(
         # user-supplied mass never triggers a spurious DATABASE_LOOKUP record
         # (keeps the "detailed run -> empty ledger" contract intact even when
         # dimensions happen to also be supplied).
-        lookup_values = _lookup_values(dims, hull_lookup, config, ledger)
+        # The spec's density (resolved by _resolve_environment, which runs
+        # first), not the config default: a fresh-water spec must not get a
+        # seawater mass.
+        rho = validate.positive(
+            "environment.water_density", data["environment"]["water_density"]
+        )
+        lookup_values = _lookup_values(dims, hull_lookup, config, ledger, rho)
         mass, source, confidence, reference, basis = _mass_from_sources(
-            dims, lookup_values, config
+            dims, lookup_values, config, rho
         )
         inertia["mass"] = mass
         ledger.record(
@@ -584,8 +622,12 @@ def _lookup_values(
     hull_lookup: Any,
     config: ResolverConfig,
     ledger: AssumptionLedger,
+    rho: float,
 ) -> dict[str, Any] | None:
     """Mass from the nearest hull, or None to fall through to the estimate.
+
+    ``rho`` is the spec's water density in kg/m^3 (finite, > 0); ``dims`` has
+    passed PrincipalDimensions validation (finite, > 0, Cb in (0, 1]).
 
     Built-in hulls (source ``builtin``) carry an assumed block coefficient, so
     their mass is that Cb times rho times the *target* L x B x T; the result never
@@ -594,6 +636,7 @@ def _lookup_values(
     supply displacement_t or block_coefficient, otherwise MissingInertiaError.
     Other records give their displacement unscaled, as before.
     """
+    rho = validate.positive("water_density", rho)
     if dims is None:
         return None
     from digitalmodel.hydrodynamics.hull_library.lookup import (
@@ -642,7 +685,7 @@ def _lookup_values(
     )
     if builtin and cb is not None:
         return {
-            "mass": float(cb) * config.water_density * dims.length * dims.beam * dims.draft,
+            "mass": float(cb) * rho * dims.length * dims.beam * dims.draft,
             "confidence": confidence,
             "reference": match.hull_id,
             "basis": (
@@ -662,7 +705,14 @@ def _mass_from_sources(
     dims: PrincipalDimensions | None,
     lookup_values: dict[str, Any] | None,
     config: ResolverConfig,
+    rho: float,
 ) -> tuple[float, AssumptionSource, Confidence, str | None, str]:
+    """Mass in kg; ``rho`` is the spec's water density (kg/m^3, finite, > 0).
+
+    The supplied-Cb route uses ``rho``; the 0.65 fallback estimate keeps the
+    config density, as on main.
+    """
+    rho = validate.positive("water_density", rho)
     # A displacement or Cb the caller supplied wins over any hull record.
     if dims is not None and dims.displacement_t is not None:
         return (
@@ -674,7 +724,7 @@ def _mass_from_sources(
         )
     if dims is not None and dims.block_coefficient is not None:
         return (
-            dims.block_coefficient * config.water_density
+            dims.block_coefficient * rho
             * dims.length * dims.beam * dims.draft,
             AssumptionSource.ESTIMATED_FROM_DATA,
             Confidence.MEDIUM,

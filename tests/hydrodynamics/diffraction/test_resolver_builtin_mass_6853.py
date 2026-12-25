@@ -145,3 +145,83 @@ def test_numpy_integer_dimensions(tmp_path):
         tmp_path, loa=np.int32(100), beam=np.int32(18), draft=np.float64(5.5)
     )
     assert spec.vessel.inertia.mass == pytest.approx(8_625_375.0, rel=1e-12)
+
+
+# --- Round 2 (the second reader, head d39eca01f) ---------------------------
+
+
+def test_block_coefficient_one_accepted(tmp_path):
+    # 1.0 * 1025 * 100 * 18 * 5.5 = 10,147,500 kg, the box itself.
+    spec, _ = _resolve(tmp_path, loa=100.0, beam=18.0, draft=5.5, block_coefficient=1.0)
+    assert spec.vessel.inertia.mass == pytest.approx(10_147_500.0, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "bad", [math.nextafter(1.0, 2.0), 1.5, 5.0, 85.0, math.nan, math.inf, 0.0, -0.5]
+)
+def test_block_coefficient_outside_unit_interval_refused(bad):
+    with pytest.raises(ValueError, match="block_coefficient"):
+        PrincipalDimensions(loa=100, beam=18, draft=5.5, block_coefficient=bad)
+
+
+@pytest.mark.parametrize(
+    "field", ["loa", "beam", "draft", "displacement_t", "block_coefficient"]
+)
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        np.timedelta64(1, "s"),
+        np.datetime64("2026-01-01"),
+        np.ma.masked,
+        1 + 0j,
+        "abc",
+        "0.5",
+    ],
+    ids=["bool", "np_bool", "timedelta64", "datetime64", "masked", "complex", "text", "numeric_text"],
+)
+def test_non_real_dimension_refused(field, bad):
+    kwargs = {"loa": 100.0, "beam": 18.0, "draft": 5.5, field: bad}
+    with pytest.raises(ValueError, match=field):
+        PrincipalDimensions(**kwargs)
+
+
+def test_numpy_scalar_block_coefficient(tmp_path):
+    dims = PrincipalDimensions(
+        loa=np.int32(100), beam=18, draft=5.5, block_coefficient=np.float32(0.5)
+    )
+    assert dims.block_coefficient == 0.5
+    assert PrincipalDimensions(loa=100, beam=18, draft=5.5, block_coefficient=np.int32(1)).block_coefficient == 1.0
+
+
+def _resolve_fresh(tmp_path, **dims):
+    return resolve(
+        "ship_raos",
+        ResolverInputs(
+            estimate_inertia=True,
+            mesh_file=_mesh(tmp_path),
+            water_depth=500.0,
+            partial_spec={"environment": {"water_density": 1000.0}},
+            dimensions=PrincipalDimensions(**dims),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "dims, expected_kg",
+    [
+        # BOX-50 match, Cb 1.0: 1.0 * 1000 * 50 * 12 * 2 = 1,200,000 kg
+        ({"loa": 50.0, "beam": 12.0, "draft": 2.0}, 1_200_000.0),
+        # FST-100 match, Cb 0.85: 0.85 * 1000 * 100 * 18 * 5.5 = 8,415,000 kg
+        ({"loa": 100.0, "beam": 18.0, "draft": 5.5}, 8_415_000.0),
+        # supplied Cb on a SEMI match: 0.3 * 1000 * 100 * 80 * 22 = 52,800,000 kg
+        ({"loa": 100.0, "beam": 80.0, "draft": 22.0, "block_coefficient": 0.3}, 52_800_000.0),
+    ],
+)
+def test_cb_routes_use_spec_water_density(tmp_path, dims, expected_kg):
+    spec, _ = _resolve_fresh(tmp_path, **dims)
+    assert spec.environment.water_density == 1000.0
+    mass = spec.vessel.inertia.mass
+    assert mass == pytest.approx(expected_kg, rel=1e-12)
+    assert mass <= 1000.0 * dims["loa"] * dims["beam"] * dims["draft"] * (1 + 1e-12)
