@@ -187,3 +187,91 @@ def test_6898_loader_citations_hold_their_code_at_the_cited_revision():
         if source is None or n > len(source) or anchor not in source[n - 1]:
             wrong.append(f"{site} label loader.py:{n} at {(rev or pin)[:9]} lacks {anchor!r}")
     assert wrong == []
+
+
+# --- Getter override rows S13-S17 (#6860 after-merge read) ---
+#
+# #6860 rewrote S13-S17 with main's getters.py line numbers and test names but
+# no ``(main <sha>)`` marker, so at the pin 1dba289c5 they pointed at getter
+# signatures, docstrings and blank lines, and at tests that did not exist yet.
+
+_GETTERS = "src/digitalmodel/riser_database/getters.py"
+_GETTER_LABEL = re.compile(
+    r"^\| (S\d\d) `getters\.py:(\d+)`(?: \(main ([0-9a-f]{7,40})\))? \|"
+)
+_MARKED_NODE = re.compile(
+    r"`(tests/riser_database/[A-Za-z0-9_]+\.py)::(test_[A-Za-z0-9_]+)`"
+    r"(?:\s*\(main ([0-9a-f]{7,40})\))?"
+)
+_DECLARED = re.compile(r"statements marked `main ([0-9a-f]{7,40})`")
+
+#: Each row's cited getters.py lines, and its site label line, must hold the
+#: override check it describes at the cited revision.
+_GETTER_ROWS = {
+    "S13": 'value = _v.positive("scf override", override)',
+    "S14": 'value = _v.positive("f_wt override", override)',
+    "S15": 'value = _v.in_range("f_bt override", override, 0.0, 1.0',
+    "S16": '"design factor override", override, 0.0, 1.0, low_inclusive=False',
+    "S17": 'value = _v.in_range("angle override", override, 0.0, 90.0',
+}
+#: The site label names the first line of the call.
+_GETTER_LABEL_ANCHORS = {**_GETTER_ROWS, "S16": "value = _v.in_range("}
+
+
+def _getter_row(lines: list[str], site: str) -> str:
+    rows = [ln for ln in lines if ln.startswith(f"| {site} ")]
+    assert len(rows) == 1, f"{site}: {len(rows)} pack rows"
+    return rows[0]
+
+
+def test_getter_override_rows_mark_every_citation_label_and_node():
+    """Static half: needs no git history, so it also runs in a shallow clone."""
+    text = PACK.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    declared = set(_DECLARED.findall(text))
+    unmarked = []
+    for site in _GETTER_ROWS:
+        row = _getter_row(lines, site)
+        label = _GETTER_LABEL.match(row)
+        assert label, f"{site}: no getters.py site label"
+        cites = [c for c in _MARKED_CITE.findall(row) if c[0] == _GETTERS]
+        nodes = _MARKED_NODE.findall(row)
+        assert cites and nodes, f"{site}: no getters.py citation or test node"
+        revs = [label.group(3)] + [c[3] for c in cites] + [n[2] for n in nodes]
+        unmarked += [f"{site} item {i}" for i, rev in enumerate(revs) if not rev]
+        unmarked += [f"{site} {rev} undeclared" for rev in revs if rev and rev not in declared]
+    assert unmarked == []
+
+
+def test_every_revision_marker_in_the_pack_is_declared():
+    text = PACK.read_text(encoding="utf-8")
+    used = set(re.findall(r"\(main ([0-9a-f]{7,40})\)", text))
+    assert used <= set(_DECLARED.findall(text))
+
+
+def test_getter_override_rows_hold_their_code_at_the_cited_revision():
+    text = PACK.read_text(encoding="utf-8")
+    pin = _PIN.search(text).group(1)
+    lines = text.splitlines()
+    wrong = []
+    for site, anchor in _GETTER_ROWS.items():
+        row = _getter_row(lines, site)
+        for path, start, end, rev in cited_ranges(row, pin):
+            if path != _GETTERS:
+                continue
+            source = _git_lines(rev, path)
+            if source is None or not 1 <= start <= end <= len(source):
+                wrong.append(f"{site} [L{start}-L{end}] at {rev[:9]}: out of file")
+            elif anchor not in "\n".join(source[start - 1 : end]):
+                wrong.append(f"{site} [L{start}-L{end}] at {rev[:9]} lacks {anchor!r}")
+        _site, number, rev = _GETTER_LABEL.match(row).groups()
+        source = _git_lines(rev or pin, _GETTERS)
+        n = int(number)
+        want = _GETTER_LABEL_ANCHORS[site]
+        if source is None or n > len(source) or want not in source[n - 1]:
+            wrong.append(f"{site} label getters.py:{n} at {(rev or pin)[:9]} lacks {want!r}")
+        for path, name, node_rev in _MARKED_NODE.findall(row):
+            source = _git_lines(node_rev or pin, path)
+            if source is None or f"def {name}(" not in "\n".join(source):
+                wrong.append(f"{site} node {name} absent at {(node_rev or pin)[:9]}")
+    assert wrong == []
