@@ -122,7 +122,7 @@ def test_fewer_than_two_up_crossings_refused():
         decay_period(t, np.exp(-t), equilibrium=0.0)
     t, x = _decay()
     with pytest.raises(ValueError, match="up-crossings"):
-        decay_period(t, x, skip_s=t[-1])
+        decay_period(t, x, equilibrium=0.3, skip_s=t[-1])
 
 
 def test_compare_periods_against_reference():
@@ -156,3 +156,118 @@ def test_compare_periods_against_reference():
 def test_compare_periods_refuses_bad_values(measured, reference):
     with pytest.raises((TypeError, ValueError)):
         compare_periods(measured, reference)
+
+
+# --- Follow-up to #6696 (after-merge read) ---------------------------------
+
+
+@pytest.mark.parametrize(
+    "period_s, zeta, cycles",
+    [
+        (17.28, 0.1, 10),  # the read's repro: the record mean gave 17.6318 s
+        (17.28, 0.2, 20),  # the read's worst case: +4.56 % with the mean
+        (106.9, 0.05, 40),
+        (25.45, 0.02, 5),
+    ],
+)
+def test_default_equilibrium_recovers_damped_period(period_s, zeta, cycles):
+    # The mean of a decay record is pulled toward the release displacement;
+    # the default level is now fitted to the extremes, which for linear
+    # damping form a geometric series about the true level.
+    t, x = _decay(period_s=period_s, zeta=zeta, offset=0.3, duration=period_s * cycles)
+    result = decay_period(t, x)
+    assert result.equilibrium == pytest.approx(0.3, abs=1e-4)
+    assert result.period_s == pytest.approx(period_s, rel=1e-3)
+
+
+def test_default_equilibrium_on_a_four_digit_openfast_record(tmp_path):
+    # 600 s heave decay written with 4 significant figures (ES10.3E2).
+    t, x = _decay(zeta=0.05, offset=0.3, dt=0.05, duration=600.0)
+    rows = "\n".join(f"{a:.3f}\t{b:10.3E}" for a, b in zip(t, x))
+    out = tmp_path / "decay.out"
+    out.write_text(f"\n header\n\nTime\tPtfmHeave\n(s)\t(m)\n{rows}\n")
+    record = read_openfast_out(out)
+    result = decay_period(record["Time"], record["PtfmHeave"])
+    assert result.period_s == pytest.approx(17.28, rel=2e-3)
+
+
+def test_default_equilibrium_with_numpy_integer_records():
+    # int64 seconds and an int16 signal in millimetres about 300 mm.
+    t = np.arange(0, 400, dtype=np.int64)
+    x = np.round(300 + 2000 * np.cos(2.0 * math.pi * t / 40.0)).astype(np.int16)
+    result = decay_period(t, x)
+    assert result.equilibrium == pytest.approx(300.0, abs=0.5)
+    assert result.period_s == pytest.approx(40.0, rel=1e-3)
+
+
+def test_default_equilibrium_needs_three_extremes():
+    t = np.linspace(0.0, 1.0, 11)
+    with pytest.raises(ValueError, match="extremes"):
+        decay_period(t, t)
+
+
+def test_touch_from_below_is_not_an_up_crossing():
+    # -1, 0, -1 touches the level and never goes above it. The real
+    # up-crossings are at 4.5 s and 6 + 1/1.5 s, so one cycle of 13/6 s.
+    t = np.arange(9.0)
+    x = [-1.0, 0.0, -1.0, -2.0, -1.0, 1.0, -1.0, 0.5, -1.0]
+    result = decay_period(t, x, equilibrium=0.0)
+    assert result.n_cycles == 1
+    assert result.period_s == pytest.approx(13.0 / 6.0, rel=1e-12)
+
+
+def test_crossing_through_a_zero_sample_counted_once():
+    # -1, 0, 1 crosses at the zero sample: crossings at 1 s and 4 s.
+    result = decay_period(np.arange(6.0), [-1.0, 0.0, 1.0, -1.0, 0.0, 1.0], equilibrium=0.0)
+    assert result.n_cycles == 1
+    assert result.period_s == 3.0
+
+
+@pytest.mark.parametrize(
+    "measured, reference, exact",
+    [
+        (1e307, 2e306, 400.0),
+        (17.28, 1e308, -100.0),
+        (1.5e307, 1e307, 50.0),
+    ],
+)
+def test_compare_periods_does_not_overflow(measured, reference, exact):
+    (row,) = compare_periods({"surge": measured}, {"surge": reference})
+    assert row.difference_pct == pytest.approx(exact, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "time, signal, level, exact",
+    [
+        # y[k+1] - y[k] overflowed: crossings 0.75 s and 2.5 s.
+        ([0.0, 1.0, 2.0, 3.0], [-1.5e308, 5e307, -1.0, 1.0], 0.0, 1.75),
+        # x - level overflowed: crossings 1/6 s and 2 + 1/3 s.
+        ([0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+         [-1.5e308, 1.5e308, -1.5e308, 1.0, -1.0, 1.5e308], -1e308, 13.0 / 6.0),
+        # t[k+1] - t[k] overflowed: crossings 0 s and 1.77e308 s.
+        ([-1.7e308, 1.7e308, 1.75e308, 1.79e308], [-1.0, 1.0, -1.0, 1.0], 0.0, 1.77e308),
+    ],
+)
+def test_decay_period_near_the_float_limit(time, signal, level, exact):
+    result = decay_period(time, signal, equilibrium=level)
+    assert result.period_s == pytest.approx(exact, rel=1e-12)
+
+
+def test_period_that_does_not_fit_a_float_refused():
+    # Crossings at -1.65e308 s and 1.745e308 s: 3.395e308 s exceeds the float range.
+    with pytest.raises(ValueError, match="fit"):
+        decay_period([-1.7e308, -1.6e308, 1.7e308, 1.79e308], [-1.0, 1.0, -1.0, 1.0],
+                     equilibrium=0.0)
+
+
+@pytest.mark.parametrize(
+    "signal, error",
+    [
+        ([float("nan")] * 4001, ValueError),  # a channel that is all NaN
+        ([None] * 4001, TypeError),  # a fully missing column
+        (np.full(4001, np.nan, dtype=np.float32), ValueError),
+    ],
+)
+def test_missing_column_refused(signal, error):
+    with pytest.raises(error):
+        decay_period(_T, signal)
