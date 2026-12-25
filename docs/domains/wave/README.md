@@ -189,9 +189,43 @@ Limits of use:
 - the table checks the order of magnitude of a design answer. It does not
   replace a project wave and coefficient basis.
 
-The issue's "checked against a worked job" criterion is not yet met. Only the
-hand calculations in the tests and the comparison with
-`wind_energy.waves.morison_pile_load` check the table.
+### Worked-job check
+
+The table is checked against R. G. Dean, *Evaluation and Development of Water
+Wave Theories for Engineering Application*, U.S. Army CERC Special Report
+No. 1 (1974), a public-domain report with stream-function force tables and
+worked examples. Test: `tests/wave_loads/test_dean_worked_job_5003.py`.
+`lookup.dean_scales(H, T, h)` converts the four single-term columns to Dean's
+dimensionless form (`F_D' = F_D / (rho (H/T)² h / 2)`,
+`F_I' = F_I / (rho pi (H/T²) h / 4)`, moments with one more `h`).
+
+| Check | Dean (1974) | Module | Difference |
+|---|---|---|---|
+| Example 7-a (H 44 ft, T 10 s, h 160 ft), generator, `F_D'` | 5.04 (stream-function solution) | 5.041 | +0.03 % |
+| Example 7-a, committed CSV rows H 10 and 15 m, T 10 s, d 50 m, linear in H | 5.04 | 4.890 | -3.0 % (Dean's own interpolation: +3.4 %) |
+| Case 7-B (h/L0 0.2, H/L0 0.06247), `L/L0` | 0.931 | 0.931 | 0.0 % |
+| Case 7-B, `F_D'` / `M_D'` at the crest | 8.601 / 6.988 | 8.598 / 6.986 | -0.03 % / -0.03 % |
+| Case 7-B, `F_I'` / `M_I'`, total acceleration Du/Dt, θ = 10° to 140° | e.g. 13.607 / 7.879 at 75° | 13.607 / 7.880 | within 0.1 % |
+| Case 7-B, table inertia maxima (local du/dt) over Dean's tabulated peaks | 13.607 / 8.352 | 14.258 / 8.830 | +4.8 % / +5.7 % |
+| Example 1 (H 31.78 ft, T 20 s, h 41 ft, breaking) | 242.39 (`F_D'`) | no convergence | not tabulated |
+
+Table: wave lookup table and generator against Dean (1974), dimensionless.
+
+- The drag columns reproduce Dean's stream-function values.
+- The inertia columns use the local acceleration du/dt at a fixed point.
+  Dean uses the total acceleration Du/Dt. With Du/Dt the module reproduces
+  Dean's inertia force and moment. The table therefore holds du/dt inertia,
+  4.8 % (force) and 5.7 % (moment) above Dean's tabulated peaks for Case 7-B.
+  This module does not establish which acceleration a code requires; the
+  project code basis governs.
+- Case 7-B: Dean's tables do not print `H/L0`. The value 0.06247 is the height
+  whose crest gives Dean's `eta/H` = 0.593. Dean's column printed "130.0"
+  matches θ = 140° in every row (`eta/H` -0.345 and all forces), so it is read as 140°.
+- Example 1 is a breaking wave (`H/h` = 0.775). The order-18 solver does not
+  converge there; the generator writes "no convergence" and no load. Orders
+  22 to 30 do converge, but their `F_D'` (386 to 426) and `F_I'` (451 to 742)
+  change with the order and do not approach Dean's 242.39 and 113.47, so that
+  wave is outside the table.
 
 See [combined environmental loads](../environmental-loads/combined-loads.md) for unit flow profiles and the seven wind-wave-current combinations.
 

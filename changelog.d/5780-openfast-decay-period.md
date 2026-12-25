@@ -1,0 +1,1 @@
+- Added `floating_wind.openfast_decay`: free-decay period from an OpenFAST record by up-crossings, and a period comparison against RAFT or recorded reference periods (#5780).

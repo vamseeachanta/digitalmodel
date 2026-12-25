@@ -1,0 +1,17 @@
+# Software test input (#1318): three elastic stand-in lines, Newton-Raphson.
+# Stand-in tension T = EA (Ls - L0) / L0 [kN, m]; not an OrcaFlex result.
+basename: mooring_tension_iteration
+mooring_tension_iteration:
+  method: newton_raphson
+  convergence: {tolerance: 1.0, max_iterations: 10, damping_factor: 1.0, min_tolerance: 0.1}
+  mock_lines:
+    Line1: {sections: [100.0, 148.0], EA: 100000.0, stretched_length: 250.0}
+    Line2: {sections: [150.0, 147.0], EA: 200000.0, stretched_length: 300.0}
+    Line3: {sections: [120.0, 75.0], EA: 50000.0, stretched_length: 200.0}
+  groups:
+    - vessel_config: {fix_vessels: false}
+      target_pretension: {type: yaml, tensions: {Line1: 1000.0, Line2: 1500.0, Line3: 800.0}}
+      line_properties:
+        Line1: {EA: 100000.0}
+        Line2: {EA: 200000.0}
+        Line3: {EA: 50000.0}

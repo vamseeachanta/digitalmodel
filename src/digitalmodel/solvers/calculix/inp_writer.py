@@ -14,6 +14,8 @@ from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
+
 from .beam_connectivity import beam_connectivity, validate_beam_node_order
 from .beam_validation import validate_beam_sections
 
@@ -128,9 +130,28 @@ class INPWriter:
             raise ValueError("Plastic strain must increase and stress must not decrease")
         for mat in self._materials:
             if mat["name"] == material:
+                if "user" in mat:
+                    raise ValueError("*PLASTIC is not written for a *USER MATERIAL")
                 mat["plastic"] = curve
                 return
         raise ValueError("Plasticity requires an existing material")
+
+    def add_user_material(self, name: str, constants, depvar: int = 0):
+        """Add an external (MFront) material: ``*USER MATERIAL`` and ``*DEPVAR``.
+
+        ``name`` is ``@LIBRARY_FUNCTION`` (``mfront.mfront_material_name``);
+        ``constants`` are finite values in the behaviour's order, written eight
+        per line in fields of at most 20 characters (``_ccx_field``); ``depvar`` is the integer count of state variables, at least 0.
+        Solid elements take it through the single-material ``EALL`` default.
+        """
+        if not isinstance(name, str) or not re.fullmatch(r"@[A-Z][A-Z0-9]*_[A-Z][A-Z0-9]*", name):
+            raise ValueError("User material names have the form @LIBRARY_FUNCTION")
+        values = finite_values("constants", constants).ravel().tolist()
+        if not values:
+            raise ValueError("A user material needs at least one constant")
+        if type(depvar) is not int and not isinstance(depvar, np.integer) or depvar < 0:
+            raise ValueError("depvar must be an integer of at least zero")
+        self._materials.append({"name": name, "user": values, "depvar": int(depvar)})
 
     def add_shell_section(self, elset: str, material: str, thickness: float):
         """Homogeneous shell thickness; CalculiX 2.22 (2024), section 7.117."""
@@ -396,6 +417,20 @@ class INPWriter:
     def _write_materials(self, lines: list[str]):
         for mat in self._materials:
             lines.append(f"*MATERIAL, NAME={mat['name']}")
+            if "user" in mat:
+                values = mat["user"]
+                lines.append(f"*USER MATERIAL, CONSTANTS={len(values)}")
+                # ccx usermaterials.f reads int(CONSTANTS/8)+1 lines, eight
+                # values each, then the temperature; at a multiple of eight the
+                # temperature line is mandatory (0.0: one set, so not used).
+                fields = [_ccx_field(v) for v in values]
+                if len(fields) % 8 == 0:
+                    fields.append("0.0")
+                lines.extend(", ".join(fields[i:i + 8])
+                             for i in range(0, len(fields), 8))
+                if mat["depvar"]:
+                    lines.extend(["*DEPVAR", str(mat["depvar"])])
+                continue
             lines.append("*ELASTIC")
             lines.append(f"{mat['E']}, {mat['nu']}")
             if "plastic" in mat:
@@ -579,3 +614,24 @@ class INPWriter:
                     if component != 0:
                         mag = load["magnitude"] * component
                         lines.append(f"{load['set']}, {dof_idx}, {mag}")
+
+
+def _ccx_field(value) -> str:
+    """Write a constant in at most 20 characters, as ccx reads it.
+
+    CalculiX ``usermaterials.f`` reads each field as ``textpart(i)(1:20)``
+    with ``f20.0``, so a longer ``repr`` is cut and misread without error
+    (``1.234567890123456e-05`` is read as ``1.234567890123456``). The shortest
+    round-trip ``repr`` is kept when it fits; otherwise the most digits that
+    fit in E format: 13 after the point for a two-digit exponent, 12 for a
+    three-digit one, a relative error of at most 5e-13.
+    """
+    value = float(value)
+    text = repr(value)
+    if len(text) <= 20:
+        return text
+    for digits in range(16, 0, -1):
+        text = f"{value:.{digits}E}"
+        if len(text) <= 20:
+            return text
+    raise ValueError(f"Cannot write {value!r} in 20 characters")  # pragma: no cover

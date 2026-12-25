@@ -19,6 +19,21 @@ class StoreUnavailable(FileNotFoundError):
     """The configured store cannot supply the requested blob."""
 
 
+class StoreTransferTimeout(StoreUnavailable):
+    """The transfer outlasted its time budget; distinct from a failed connection."""
+
+
+SCP_CONNECT_TIMEOUT_S = 15
+SCP_TRANSFER_TIMEOUT_S = 120
+
+
+def scp_environment():
+    """C-locale environment so scp diagnostics match the English network messages."""
+    env = {k: v for k, v in os.environ.items() if k not in ("LANGUAGE", "LC_MESSAGES")}
+    env.update(LC_ALL="C", LANG="C")
+    return env
+
+
 def store_configured():
     """Return whether a mounted or remote store has been configured."""
     return bool(os.environ.get("ACE_DATA_ROOT") or os.environ.get("ACE_DATA_REMOTE"))
@@ -109,12 +124,18 @@ def stage_blob(row, staged):
             raise ValueError("Invalid ACE_DATA_REMOTE")
         source_arg = remote.rstrip("/") + "/data/digitalmodel/" + row["store_id"]
         try:
-            subprocess.run(["scp", "-oBatchMode=yes", "-oConnectTimeout=15",
+            subprocess.run(["scp", "-oBatchMode=yes", f"-oConnectTimeout={SCP_CONNECT_TIMEOUT_S}",
                             "--", source_arg, str(staged)],
-                           check=True, capture_output=True, timeout=120)
+                           check=True, capture_output=True, timeout=SCP_TRANSFER_TIMEOUT_S,
+                           env=scp_environment())
             return
         except subprocess.TimeoutExpired as exc:
-            raise StoreUnavailable("Store not reachable") from exc
+            # A refused or unanswered connection fails within the connect timeout;
+            # outlasting the transfer budget is a slow or stalled transfer (#2554).
+            raise StoreTransferTimeout(
+                f"Store transfer did not finish within {SCP_TRANSFER_TIMEOUT_S} s "
+                f"(connect timeout {SCP_CONNECT_TIMEOUT_S} s); retry on a faster link"
+            ) from exc
         except subprocess.CalledProcessError as exc:
             network_errors = (b"Connection timed out", b"Connection refused",
                               b"No route to host", b"Network is unreachable",

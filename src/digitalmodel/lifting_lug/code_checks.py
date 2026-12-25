@@ -134,7 +134,9 @@ def lift_dynamic_factor(
 
     Give exactly one of ``dynamic_factor`` (the project's own value) and
     ``lift_location`` ("onshore", "inshore" or "offshore"), which takes the factor
-    from DNVGL-ST-N001 (2016) Table 16-1 at the static hook load.
+    from DNVGL-ST-N001 (2016) Table 16-1 at the static hook load. A given
+    ``dynamic_factor`` is a finite real number of at least 1.0; booleans and
+    text are refused, NumPy numbers are accepted.
     """
     _positive(static_hook_load_t, "static_hook_load_t")
     if (dynamic_factor is None) == (lift_location is None):
@@ -143,6 +145,9 @@ def lift_dynamic_factor(
             "offshore) for DNVGL-ST-N001 (2016) Table 16-1; no factor is assumed"
         )
     if dynamic_factor is not None:
+        # Booleans and text are refused, not read as 1 or parsed (#6350).
+        if isinstance(dynamic_factor, bool) or not isinstance(dynamic_factor, numbers.Real):
+            raise ValueError(f"the lift dynamic factor must be a number, got {dynamic_factor!r}")
         factor = float(dynamic_factor)
         if not (math.isfinite(factor) and factor >= 1.0):
             raise ValueError(f"the lift dynamic factor must be at least 1.0, got {dynamic_factor!r}")
@@ -220,7 +225,8 @@ def dnv_273_load_factors(
 ) -> list[LoadFactor]:
     """2.7-3 factors from unit weight to the in-line padeye load, 3.5.1 and 3.5.4.
 
-    ``sling_angle_deg`` is from vertical, at most 60 degrees.
+    ``sling_angle_deg`` is from vertical, a real number from 0 to 60 degrees;
+    booleans and text are refused.
     """
     _positive(gross_mass_t, "gross_mass_t")
     if operational_class not in _DNV_273_DF:
@@ -247,7 +253,8 @@ def dnv_273_load_factors(
     _positive(most_loaded_share, "most_loaded_share")
     if not 1.0 / legs - 1e-9 <= most_loaded_share <= 1.0:
         raise ValueError("most_loaded_share must be between 1/num_slings and 1")
-    if not math.isfinite(sling_angle_deg) or not 0.0 <= sling_angle_deg <= 60.0:
+    if isinstance(sling_angle_deg, bool) or not isinstance(sling_angle_deg, numbers.Real) \
+            or not math.isfinite(sling_angle_deg) or not 0.0 <= sling_angle_deg <= 60.0:
         raise ValueError("sling_angle_deg must be from 0 to 60 degrees from vertical")
     return [
         *factors,

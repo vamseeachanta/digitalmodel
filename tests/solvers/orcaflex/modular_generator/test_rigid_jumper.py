@@ -10,7 +10,11 @@ import pytest
 import yaml
 
 from digitalmodel.marine_ops.installation import rigid_jumper_statics as statics
-from digitalmodel.marine_ops.installation.rigid_jumper import JumperReference, generate
+from digitalmodel.marine_ops.installation.rigid_jumper import (
+    JumperReference,
+    generate,
+    starting_guess_lines,
+)
 from digitalmodel.marine_ops.installation.rigid_jumper_inputs import (
     COATED, DEFAULT_INPUT, PHASES, ROUTES, extract_inputs, read_inputs, source_path,
     write_inputs,
@@ -131,6 +135,15 @@ def test_deep_case_generation_and_load_comparison(tmp_path):
     result = statics.compare_statics(ref.yaml_path, master, loads_only=True)
     assert result["method"] == "payload loads only"
     assert result["results"]["vertical_support_kn"]["generated"] == pytest.approx(182.099987)
+
+
+def test_only_rigging_shapes_are_starting_guesses():
+    # #6574: the payload shape stays under the #2514 gate. Rigging shapes are
+    # native starting guesses (ends on other objects, stretched crane wire).
+    guesses = starting_guess_lines(JumperReference("plet_to_plem", "DZ_AHCoff"))
+    assert "JumperLine" not in guesses
+    assert guesses == {"Cranewire#1", "Cranewire#2", "Connector1", "Connector2",
+                       *(f"Sling#{i}" for i in range(1, 7))}
 
 
 def test_payload_loads():

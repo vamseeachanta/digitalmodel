@@ -90,8 +90,12 @@ def dispersion_wavenumber(period: float, depth: float) -> float:
         Wavenumber k (rad/m).
 
     Raises:
-        ValueError: If period or depth is not finite and positive.
+        ValueError: If period or depth is a boolean (#6393) or is not
+            finite and positive.
     """
+    for name, value in (("period", period), ("depth", depth)):
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
     if not math.isfinite(period) or period <= 0.0:
         raise ValueError(f"period must be finite and positive, got {period}")
     if not math.isfinite(depth) or depth <= 0.0:

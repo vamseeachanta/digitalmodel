@@ -14,9 +14,10 @@ Commands:
 
 Examples:
     python -m digitalmodel.marine_ops.marine_analysis profile --module wave_spectra
-    python -m digitalmodel.marine_ops.marine_analysis extract --type ocimf
+    python -m digitalmodel.marine_ops.marine_analysis extract --type ocimf --input book.xlsm
     python -m digitalmodel.marine_ops.marine_analysis validate --phase 2
     python -m digitalmodel.marine_ops.marine_analysis visualize --type integration
+    python -m digitalmodel.marine_ops.marine_analysis analyze --input book.xlsx
 """
 
 import sys
@@ -24,124 +25,135 @@ import argparse
 from pathlib import Path
 
 
-def main():
-    """Main CLI entry point."""
+PROFILE_MODULES = ['all', 'wave_spectra', 'ocimf', 'catenary', 'hydro']
+
+
+def _profile(args):
+    from .profiling import profile_modules
+    profile_modules.main(['--module', args.module, '--output', args.output])
+    return 0
+
+
+def _extract(args):
+    if args.type == 'ocimf':
+        from .extraction import extract_ocimf
+        extract_ocimf.extract_ocimf_database(
+            args.input, str(Path(args.output) / 'ocimf_database.csv'))
+    elif args.type == 'hydro':
+        from .extraction import extract_hydro
+        extract_hydro.main(['--excel', args.input, '--output', args.output])
+    else:
+        from .extraction import extract_mooring
+        extract_mooring.main(excel_path=args.input, output_dir=args.output)
+    return 0
+
+
+def _validate(args):
+    from .validation import validate_phase2
+    validate_phase2.main(['--output', args.output])
+    return 0
+
+
+def _visualize(args):
+    if args.type == 'integration':
+        from .visualization import integration_charts
+        integration_charts.main(output_dir=args.output)
+    elif args.type == 'ocimf':
+        from .visualization import ocimf_charts
+        ocimf_charts.main(csv_file=args.input, output_dir=args.output)
+    else:
+        from .profiling import performance_charts
+        performance_charts.main(['--input', args.input, '--output', args.output])
+    return 0
+
+
+def _analyze(args):
+    from .analysis import excel_analyzer
+    # The analyzer writes <stem>_analysis.json beside the workbook.
+    return 0 if excel_analyzer.analyze_excel_file(args.input) is not None else 1
+
+
+COMMANDS = {
+    'profile': _profile,
+    'extract': _extract,
+    'validate': _validate,
+    'visualize': _visualize,
+    'analyze': _analyze,
+}
+
+
+def main(argv=None):
+    """Main CLI entry point.
+
+    Returns 0 on success, 1 when the command fails and 2 for a usage error
+    (missing input file, or ``--input`` absent where the command needs it).
+    """
     parser = argparse.ArgumentParser(
+        prog='python -m digitalmodel.marine_ops.marine_analysis',
         description='Marine Analysis Module CLI',
         epilog='For detailed help on each command, use: <command> --help'
     )
 
     subparsers = parser.add_subparsers(dest='command', help='Available commands')
 
-    # Profile command
     profile_parser = subparsers.add_parser('profile', help='Run performance profiling')
-    profile_parser.add_argument('--module', type=str, default='all',
-                               help='Module to profile (default: all)')
+    profile_parser.add_argument('--module', choices=PROFILE_MODULES, default='all',
+                                help='Module to profile (default: all)')
     profile_parser.add_argument('--output', type=str, default='tests/outputs/profiling',
-                               help='Output directory for profiling results')
+                                help='Output directory for profiling results')
 
-    # Extract command
     extract_parser = subparsers.add_parser('extract', help='Extract data from sources')
     extract_parser.add_argument('--type', type=str, required=True,
-                               choices=['ocimf', 'hydro', 'mooring'],
-                               help='Type of data to extract')
+                                choices=['ocimf', 'hydro', 'mooring'],
+                                help='Type of data to extract')
     extract_parser.add_argument('--input', type=str, required=True,
-                               help='Input file or database path')
+                                help='Input Excel workbook')
     extract_parser.add_argument('--output', type=str, default='tests/outputs/extraction',
-                               help='Output directory for extracted data')
+                                help='Output directory for extracted data')
 
-    # Validate command
     validate_parser = subparsers.add_parser('validate', help='Run validation tests')
-    validate_parser.add_argument('--phase', type=int, choices=[1, 2, 3],
-                                default=2, help='Phase to validate (default: 2)')
+    validate_parser.add_argument('--phase', type=int, choices=[2], default=2,
+                                 help='Phase to validate; only 2 has a suite (default: 2)')
     validate_parser.add_argument('--output', type=str, default='tests/outputs/validation',
-                                help='Output directory for validation results')
+                                 help='Output directory for validation results')
 
-    # Visualize command
     viz_parser = subparsers.add_parser('visualize', help='Generate visualizations')
     viz_parser.add_argument('--type', type=str, required=True,
-                           choices=['integration', 'ocimf', 'performance'],
-                           help='Type of visualization to generate')
-    viz_parser.add_argument('--input', type=str, required=True,
-                           help='Input data file or directory')
+                            choices=['integration', 'ocimf', 'performance'],
+                            help='Type of visualization to generate')
+    viz_parser.add_argument('--input', type=str, default=None,
+                            help='ocimf: database CSV (optional); performance: '
+                                 'metrics JSON (required); integration: unused')
     viz_parser.add_argument('--output', type=str, default='tests/outputs/visualization',
-                           help='Output directory for charts')
+                            help='Output directory for charts')
 
-    # Analyze command
-    analyze_parser = subparsers.add_parser('analyze', help='Run general analysis')
+    analyze_parser = subparsers.add_parser('analyze', help='Analyze an Excel workbook')
     analyze_parser.add_argument('--input', type=str, required=True,
-                               help='Input file to analyze')
-    analyze_parser.add_argument('--output', type=str, default='tests/outputs/analysis',
-                               help='Output directory for analysis results')
+                                help='Excel workbook; the JSON report is written beside it')
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if not args.command:
         parser.print_help()
         return 1
 
-    # Execute command
+    if args.command == 'visualize' and args.type == 'performance' and not args.input:
+        print("error: visualize --type performance needs --input", file=sys.stderr)
+        return 2
+    used_input = getattr(args, 'input', None)
+    if args.command == 'visualize' and args.type == 'integration':
+        used_input = None
+    if used_input and not Path(used_input).exists():
+        print(f"error: input not found: {used_input}", file=sys.stderr)
+        return 2
+
     try:
-        if args.command == 'profile':
-            from .profiling import profile_modules
-            print(f"Running profiling for module: {args.module}")
-            print(f"Output directory: {args.output}")
-            # Execute profiling
-            result = profile_modules.main(['--module', args.module, '--output', args.output])
-            return result
-
-        elif args.command == 'extract':
-            print(f"Extracting {args.type} data from: {args.input}")
-            print(f"Output directory: {args.output}")
-
-            if args.type == 'ocimf':
-                from .extraction import extract_ocimf
-                result = extract_ocimf.main(['--input', args.input, '--output', args.output])
-            elif args.type == 'hydro':
-                from .extraction import extract_hydro
-                result = extract_hydro.main(['--input', args.input, '--output', args.output])
-            elif args.type == 'mooring':
-                from .extraction import extract_mooring
-                result = extract_mooring.main(['--input', args.input, '--output', args.output])
-            return result
-
-        elif args.command == 'validate':
-            from .validation import validate_phase2
-            print(f"Running Phase {args.phase} validation")
-            print(f"Output directory: {args.output}")
-            result = validate_phase2.main(['--output', args.output])
-            return result
-
-        elif args.command == 'visualize':
-            print(f"Generating {args.type} visualization")
-            print(f"Input: {args.input}")
-            print(f"Output directory: {args.output}")
-
-            if args.type == 'integration':
-                from .visualization import integration_charts
-                result = integration_charts.main(['--input', args.input, '--output', args.output])
-            elif args.type == 'ocimf':
-                from .visualization import ocimf_charts
-                result = ocimf_charts.main(['--input', args.input, '--output', args.output])
-            elif args.type == 'performance':
-                from .profiling import performance_charts
-                result = performance_charts.main(['--input', args.input, '--output', args.output])
-            return result
-
-        elif args.command == 'analyze':
-            from .analysis import excel_analyzer
-            print(f"Analyzing file: {args.input}")
-            print(f"Output directory: {args.output}")
-            result = excel_analyzer.main(['--input', args.input, '--output', args.output])
-            return result
-
+        return COMMANDS[args.command](args)
     except Exception as e:
         print(f"Error executing command '{args.command}': {e}", file=sys.stderr)
         import traceback
         traceback.print_exc()
         return 1
-
-    return 0
 
 
 if __name__ == '__main__':

@@ -24,6 +24,7 @@ def cases():
                 "monopile_scour_depth",
                 "monopile_scour_depth_hec18",
                 "pipeline_scour_depth",
+                "post_scour_vertical_stress_kpa",
                 "rock_armour_thickness",
             ],
             "computed": calc,
@@ -36,13 +37,14 @@ def cases():
             "tolerance": 0,
         },
     ]
+    # Scour 7 and total 70 since 304a2992b (#5839) added post_scour_vertical_stress_kpa.
     stated = {
         "second-order-slow-drift-response": 5,
         "extreme-statistics": 14,
         "design-waves": 5,
         "sloshing": 8,
         "geotechnics": 22,
-        "scour": 6,
+        "scour": 7,
         "pipelay-screening": 9,
     }
     for k, n in stated.items():
@@ -57,7 +59,7 @@ def cases():
     out.append(
         {
             "label": "total members seven families",
-            "stated": 69,
+            "stated": 70,
             "computed": sum(len(fam[k]["implementations"]) for k in stated if k in fam),
             "tolerance": 0,
         }

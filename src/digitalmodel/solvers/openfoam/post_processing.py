@@ -49,6 +49,9 @@ class OpenFOAMPostProcessor:
 
         Expected column order:
             time  Fp_x Fp_y Fp_z  Fv_x Fv_y Fv_z
+        or, when the header names ``total_x`` (v2306 and later):
+            time  Ft_x Ft_y Ft_z  Fp_x Fp_y Fp_z  Fv_x Fv_y Fv_z
+        whose leading total columns are skipped (#4274 item 44).
 
         Args:
             force_file: Path to the force.dat / force(0).dat file.
@@ -72,8 +75,11 @@ class OpenFOAMPostProcessor:
         fv_y: List[float] = []
         fv_z: List[float] = []
 
+        offset = 0  # columns before Fp_x after the time column
         for raw_line in force_file.read_text().splitlines():
             line = raw_line.strip()
+            if line.startswith("#") and "total_x" in line.split():
+                offset = 3
             if not line or line.startswith("#"):
                 continue
 
@@ -81,6 +87,7 @@ class OpenFOAMPostProcessor:
             line_clean = re.sub(r"[()]", " ", line)
             tokens = line_clean.split()
 
+            tokens = tokens[:1] + tokens[1 + offset:]
             if len(tokens) < 7:
                 logger.debug(f"Skipping short line: {line!r}")
                 continue

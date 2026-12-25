@@ -42,8 +42,10 @@ from digitalmodel.orcaflex.pipelay_analysis import (
     LayOperability,
     calculate_stinger_radius,
 )
-from digitalmodel.pipelay.validation import OUTPUT_DEFAULTS, validate_settings
+from digitalmodel.pipelay.validation import OUTPUT_DEFAULTS, validate_outputs, validate_settings
 from digitalmodel.pipelay.evidence import write_evidence_manifest
+from digitalmodel.pipelay.moment_curvature import TubeSection
+from digitalmodel.pipelay.reeling_stages import reeling_cycle_eca_inputs
 from digitalmodel.common.limits import within_limit
 
 
@@ -105,10 +107,36 @@ def run_reel_lay(settings: Dict[str, Any]) -> Dict[str, Any]:
     straightening, a residual curvature remains; the residual
     out-of-straightness over a span is reported.
 
+    When ``config.cycle_aligner_radius_m`` is given, ``reeling_cycle`` adds
+    the section result of ``reeling_stages.reeling_cycle_eca_inputs``: the
+    tube (D, t, E, yield stress = ``pipe.smys``) is traced through reel on at
+    ``reel_core_radius_m``, a straight reel-off span, the aligner (same sense)
+    and the straightener (``cycle_straightener_curvature_1_per_m``, default
+    the zero-residual setting), with hardening ratio ``cycle_hardening_ratio``
+    (default 0). It reports the peak strain, the accumulated plastic strain,
+    the residual curvature and the out-of-straightness over
+    ``residual_out_of_straightness_span_m``. The fixed-efficiency outputs and
+    ``screening_status`` are unchanged.
+
     Reference: Bai & Bai (2014) Ch. 6.
     """
     pipe, config, defaults = validate_settings(settings, LayMethod.REEL_LAY.value)
+    cycle = config.pop('cycle', None)
     result = _reel_result(pipe, config)
+    if cycle:
+        section = TubeSection(pipe.outer_diameter, pipe.wall_thickness,
+                              pipe.youngs_modulus, pipe.smys)
+        result['reeling_cycle'] = {
+            'yield_stress_basis': 'pipe.smys',
+            'aligner_radius_m': cycle['cycle_aligner_radius_m'],
+            'hardening_ratio': cycle['cycle_hardening_ratio'],
+            **reeling_cycle_eca_inputs(
+                section, config['reel_core_radius_m'], cycle['cycle_aligner_radius_m'],
+                config['residual_out_of_straightness_span_m'],
+                hardening_ratio=cycle['cycle_hardening_ratio'],
+                straightener_curvature_1_per_m=cycle.get('cycle_straightener_curvature_1_per_m'),
+            ),
+        }
     result['applied_defaults'] = defaults
     if "operability" in settings:
         result["operability"] = _operability(settings["operability"])
@@ -170,6 +198,7 @@ def router(cfg: dict) -> dict:
     settings = cfg.get("pipelay", {})
     if not isinstance(settings, dict):
         raise ValueError('pipelay must be a mapping')
+    validate_outputs(settings.get("outputs", {}))
     method = str(settings.get("method", LayMethod.J_LAY.value)).strip().lower()
 
     if method in ("j-lay", "jlay", "j_lay"):

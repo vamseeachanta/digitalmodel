@@ -42,6 +42,45 @@ class TestVesselRAO:
         v_short = rao.crane_tip_velocity(hs=2.0, tp=6.0)
         assert v_short > v_long
 
+    # Input rule #5364, issue #6305: refuse NaN and values with no physical meaning.
+    @pytest.mark.parametrize(
+        "hs", [float("nan"), float("inf"), -2.0, -1e-9, None, "2.0", True]
+    )
+    def test_crane_tip_heave_refuses_bad_hs(self, hs):
+        with pytest.raises(ValueError, match="hs"):
+            VesselRAO().crane_tip_heave(hs)
+
+    @pytest.mark.parametrize("tp", [0.0, -10.0, float("nan"), float("inf"), None])
+    def test_crane_tip_velocity_refuses_bad_tp(self, tp):
+        with pytest.raises(ValueError, match="tp"):
+            VesselRAO().crane_tip_velocity(2.0, tp)
+
+    @pytest.mark.parametrize("hs", [float("nan"), -2.0])
+    def test_crane_tip_velocity_refuses_bad_hs(self, hs):
+        with pytest.raises(ValueError, match="hs"):
+            VesselRAO().crane_tip_velocity(hs, 10.0)
+
+    def test_numpy_integer_inputs_match_float(self):
+        import numpy as np
+
+        rao = VesselRAO()
+        assert rao.crane_tip_heave(np.int32(2)) == rao.crane_tip_heave(2.0)
+        assert rao.crane_tip_velocity(np.int32(2), np.int64(10)) == (
+            rao.crane_tip_velocity(2.0, 10.0)
+        )
+        assert rao.crane_tip_heave(np.float32(2.0)) == pytest.approx(
+            rao.crane_tip_heave(2.0)
+        )
+
+    def test_valid_values_unchanged(self):
+        """Pinned from main d5b03e09b before the guards were added."""
+        rao = VesselRAO()
+        assert rao.crane_tip_heave(0.0) == 0.0
+        assert rao.crane_tip_heave(2.0) == pytest.approx(1.5339, abs=5e-5)
+        assert rao.crane_tip_velocity(2.0, 10.0) == pytest.approx(
+            2.0 * math.pi * rao.crane_tip_heave(2.0) / 10.0
+        )
+
 
 class TestDAF:
     """Tests for Dynamic Amplification Factor."""
@@ -228,8 +267,8 @@ class TestSlingConfig:
         sling = SlingConfig(num_slings=4, sling_angle_deg=60.0, sling_mbl_kN=2000.0)
         result = sling.calculate_sling_tension(hook_load_kN=1000.0)
         # DNVGL-ST-E273, 2.7-3 Portable offshore units, April 2016, §3.5.5:
-        # matched four-leg SKL=1.33; T=1000*0.25*1.33*1.05/sin(60)=403.1 kN.
-        assert result["sling_tension_per_leg_kN"] == pytest.approx(403.1)
+        # matched four-leg SKL=1.33; T=1000*0.25*1.33*1.05/sin(60)=403.13 kN.
+        assert result["sling_tension_per_leg_kN"] == pytest.approx(403.1348254616562)
         assert result["most_loaded_share"] == 0.25
         assert "equal split assumed" in result["load_share_basis"]
 
@@ -265,7 +304,7 @@ class TestSlingConfig:
         equal = SlingConfig(num_slings=2).calculate_sling_tension(1000.0)
         assert result["sling_tension_per_leg_kN"] > equal["sling_tension_per_leg_kN"]
         assert result["most_loaded_share"] == pytest.approx(0.75)
-        assert result["sling_tension_per_leg_kN"] == pytest.approx(1000.3)
+        assert result["sling_tension_per_leg_kN"] == pytest.approx(1000.2593413710268)
         assert "statics" in result["load_share_basis"]
 
     def test_three_leg_hand_calculation(self):
@@ -298,14 +337,14 @@ class TestSlingConfig:
         result = SlingConfig(skew_load_factor=1.2).calculate_sling_tension(1000)
         assert result["skew_load_factor_input"] == 1.2
         assert result["skew_load_factor"] == 1.33
-        assert result["sling_tension_per_leg_kN"] == pytest.approx(403.1)
+        assert result["sling_tension_per_leg_kN"] == pytest.approx(403.1348254616562)
         assert "explicit override" in result["skew_load_factor_source"]
         assert result["skew_load_factor_below_minimum"] is True
         assert result["achieved_safety_factor"] > 3.0
         assert result["pass"] is False
 
     @pytest.mark.parametrize("legs, minimum, tension", [
-        (2, 1.1, 666.8), (3, 1.1, 444.6), (4, 1.33, 403.1),
+        (2, 1.1, 666.8395609140179), (3, 1.1, 444.5597072760119), (4, 1.33, 403.1348254616562),
     ])
     def test_below_minimum_skl_cannot_pass(self, legs, minimum, tension):
         result = SlingConfig(
@@ -422,11 +461,6 @@ class TestSlingConfig:
 class TestSplashZone:
     """Tests for splash zone analysis."""
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="splash-zone added-mass force is divided by 1000 twice",
-        raises=AssertionError,
-    )
     def test_hook_load_equals_force_component_sum(self):
         """Hook load must include each reported force component once in kN."""
         sz = SplashZoneInput()
@@ -443,6 +477,24 @@ class TestSplashZone:
         assert result["max_dynamic_hook_load_kN"] == pytest.approx(
             sz.dry_weight_kN + components, abs=0.2
         )
+
+    def test_hook_loads_keep_added_mass_force_6306(self):
+        """Defaults: dry 500 kN, submerged 350 kN, z = 1.5 m, T = 8 s, A = 25 m2, h = 5 m, Ca = 1.
+
+        Hand calculation (#6306), rho = 1025 kg/m3:
+          omega = 2 pi / 8 = 0.785398 rad/s; v = 1.178097 m/s; a = 0.925275 m/s2
+          slam  = 0.5 x 1025 x 5 x 25 x 1.178097^2          = 88913.2 N
+          drag  = 0.5 x 1025 x 2 x 25 x (1.178097 + 0.25)^2 = 52261.2 N
+          added = 1 x 1025 x (25 x 5 x 0.5) x 0.925275      = 59275.5 N
+          max = 500 + 200.4498 = 700.4498 kN (641.2 kN before the fix)
+          min = 350 - 200.4498 - 0.5 x (500 - 350) = 74.5502 kN (133.8 kN before)
+        """
+        result = SplashZoneInput().calculate_splash_zone_loads()
+        assert result["added_mass_force_kN"] == pytest.approx(59.3, abs=0.05)
+        assert result["max_dynamic_hook_load_kN"] == pytest.approx(700.4498, abs=0.05)
+        assert result["min_dynamic_hook_load_kN"] == pytest.approx(74.5502, abs=0.05)
+        no_ca = SplashZoneInput(added_mass_coefficient=0.0).calculate_splash_zone_loads()
+        assert no_ca["max_dynamic_hook_load_kN"] == pytest.approx(641.1744, abs=0.05)
 
     def test_slamming_force_positive(self):
         """Slamming force should be positive."""
@@ -562,12 +614,12 @@ HOOK_20T_KN = 20 * 9.80665
 
 def test_two_leg_sling_fails_the_api_factor_5166():
     # API RP 2A-WSD (21st edition) Sec. 2.4.2.f asks for 4 on static sling load.
-    # 196.1 * 0.5 / sin 45 = 138.7 kN, 500 / 138.69 = 3.605; with SKL 1.1 and
-    # tilt 1.05 the tension is 160.2 kN and the factor 3.12.
+    # 196.133 * 0.5 / sin 45 = 138.687 kN, 500 / 138.69 = 3.605; with SKL 1.1
+    # and tilt 1.05 the tension is 160.183 kN and the factor 3.12.
     result = _two_leg_sling().calculate_sling_tension(HOOK_20T_KN)
-    assert result["static_sling_load_kN"] == pytest.approx(138.7)
+    assert result["static_sling_load_kN"] == pytest.approx(138.6869743144611)
     assert result["safety_factor_on_static_load"] == pytest.approx(3.605, abs=0.006)
-    assert result["sling_tension_per_leg_kN"] == pytest.approx(160.2)
+    assert result["sling_tension_per_leg_kN"] == pytest.approx(160.1834553332026)
     assert result["achieved_safety_factor"] == pytest.approx(3.12)
     assert result["required_safety_factor"] == 4.0
     assert result["pass"] is False
@@ -609,3 +661,57 @@ def test_factor_lowered_after_construction_is_refused_5166():
     sling.safety_factor = 3.0
     with pytest.raises(ValueError, match="carefully controlled"):
         sling.calculate_sling_tension(HOOK_20T_KN)
+
+
+def _sling_with_legs_6348(legs):
+    if legs <= 4:
+        return SlingConfig(num_slings=legs, allow_equal_load_share=True)
+    return SlingConfig(
+        num_slings=legs, sling_angle_deg=89, skew_load_factor=1.0,
+        skew_load_factor_justification="Independent rigging tolerance assessment",
+        allow_equal_load_share=True,
+    )
+
+
+@pytest.mark.parametrize("legs", [1, 2, 3, 4, 5, 6])
+def test_tension_doubles_exactly_with_hook_load_6348(legs):
+    # Doubling a float is exact, so an unrounded T = W*PL*SKL*tilt/sin(theta)
+    # doubles exactly; a 0.1 kN rounding breaks it (round(1.75, 1) = 1.8).
+    sling = _sling_with_legs_6348(legs)
+    for load in (1.0, 10.0, 123.4, 777.7, 10000.0):
+        single = sling.calculate_sling_tension(load)
+        double = sling.calculate_sling_tension(2 * load)
+        for key in ("sling_tension_per_leg_kN", "static_sling_load_kN"):
+            assert double[key] == 2 * single[key], (load, key)
+
+
+def test_light_lift_tension_is_not_rounded_6348():
+    # 4 legs, 60 deg, SKL 1.33, tilt 1.05: T = 1*0.25*1.33*1.05/sin 60;
+    # static = 1*0.25/sin 60 (issue #6348; rounded code returned 0.4 and 0.3).
+    result = SlingConfig().calculate_sling_tension(1.0)
+    sin60 = math.sin(math.radians(60))
+    assert result["sling_tension_per_leg_kN"] == pytest.approx(0.40313482546165624, rel=1e-12, abs=0)
+    assert result["static_sling_load_kN"] == pytest.approx(0.25 / sin60, rel=1e-12, abs=0)
+    six = _sling_with_legs_6348(6).calculate_sling_tension(10.0)
+    assert six["sling_tension_per_leg_kN"] == pytest.approx(1.7502665740768386, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("load", [None, True, False, "1000", "abc", [1000.0]])
+def test_hook_load_refuses_non_numbers_6348(load):
+    import numpy as np
+
+    with pytest.raises(ValueError, match="hook_load_kN"):
+        SlingConfig().calculate_sling_tension(load)
+    with pytest.raises(ValueError, match="hook_load_kN"):
+        SlingConfig().calculate_sling_tension(np.bool_(True))
+
+
+@pytest.mark.parametrize("kind", ["int32", "int64", "float32", "float64"])
+def test_hook_load_accepts_numpy_numbers_6348(kind):
+    import numpy as np
+
+    expected = SlingConfig().calculate_sling_tension(1000.0)
+    result = SlingConfig().calculate_sling_tension(np.dtype(kind).type(1000))
+    for key in ("sling_tension_per_leg_kN", "static_sling_load_kN"):
+        assert type(result[key]) is float
+        assert result[key] == expected[key]

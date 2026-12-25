@@ -34,6 +34,14 @@ inputs:  # D = 3 m case
   - p-y initial subgrade modulus (an ABAQUS model has none)
   - response without scour for D = 3 m
   - numerical values of the curves; all published values below are digitised except Table 5
+  - bending moment along the pile for any scour case (D = 3, 4, 6 or 8 m); see moment_profile_published
+# Checked 24 Dec 2026 against the article's figure and table list (Figs. 1-16, Tables 1-8).
+# A moment comparison with the p-y chain is therefore not established from this source.
+moment_profile_published:
+  scour_cases: false
+  validation_case_only:  # Sec. 2: field-test pile, no scour, loaded 0.3 m above the soil surface
+    figure: '4b'
+    head_load_kn: 272.16
 published_with_local_scour:
   digitisation: 'Figures rendered at 300 dpi from the article PDF and read by pixel colour against the
     axis frame. Read uncertainty: head travel +/-0.003 m, shear +/-0.2 MN, rotation +/-5 %.'
