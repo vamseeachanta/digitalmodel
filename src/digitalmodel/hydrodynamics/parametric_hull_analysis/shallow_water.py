@@ -12,7 +12,7 @@ this module provides:
 from __future__ import annotations
 
 import math
-import numbers
+from digitalmodel.common import validate
 from typing import Optional
 
 import numpy as np
@@ -253,10 +253,14 @@ def pianc_bank_suction_force(
     rho : float
         Water density [kg/m³].
 
-    Accepted input domain: every numeric input is a real number (Python or
-    NumPy int/float, or another ``numbers.Real`` that converts to a float),
-    not a bool, None, text, array or NumPy datetime/timedelta, and finite
-    after conversion to float. ``q`` itself must come out finite.
+    Accepted input domain (checked with ``digitalmodel.common.validate``):
+    every numeric input is a real scalar (Python int/float, Fraction,
+    Decimal, a NumPy integer or float, or a 0-d numeric array) that is
+    finite as a float. Bools, NumPy bools, None, text, sequences, arrays
+    with one or more dimensions, masked values, complex numbers and date, time,
+    datetime64 or timedelta64 values are refused. speed_ms >= 0; water
+    depth, midship area, beam, vessel length and rho > 0; bank clearance
+    >= beam / 2. ``q`` itself must come out finite.
 
     Returns
     -------
@@ -267,7 +271,7 @@ def pianc_bank_suction_force(
     Raises
     ------
     TypeError
-        If a numeric input is a bool, None, text or another non-real type.
+        If a numeric input is not a real scalar (see the domain above).
     ValueError
         If any numeric input is non-finite or too large for a float; if
         water depth, midship area, beam, vessel length or density is not
@@ -280,54 +284,16 @@ def pianc_bank_suction_force(
     None confirmed. Uncited screening assumption.
     """
     # HL-01: invalid geometry raises instead of returning a vanishing
-    # ("no bank effect") or amplified force.
-    inputs = {
-        "speed_ms": speed_ms,
-        "water_depth": water_depth,
-        "midship_area": midship_area,
-        "bank_clearance": bank_clearance,
-        "beam": beam,
-        "vessel_length": vessel_length,
-        "rho": rho,
-    }
-    for name, value in inputs.items():
-        if isinstance(value, (bool, np.bool_)) or not isinstance(
-            value, numbers.Real
-        ):
-            raise TypeError(
-                f"pianc_bank_suction_force: {name} must be a real number, "
-                f"got {value!r}"
-            )
-        if isinstance(value, (np.datetime64, np.timedelta64)):
-            raise TypeError(
-                f"pianc_bank_suction_force: {name} must be a real number, "
-                f"got {value!r}"
-            )
-        try:
-            as_float = float(value)
-        except OverflowError:
-            as_float = math.inf
-        if not math.isfinite(as_float):
-            raise ValueError(
-                f"pianc_bank_suction_force: {name} must be finite, got {value!r}"
-            )
-        inputs[name] = as_float
-    speed_ms = inputs["speed_ms"]
-    water_depth = inputs["water_depth"]
-    midship_area = inputs["midship_area"]
-    bank_clearance = inputs["bank_clearance"]
-    beam = inputs["beam"]
-    vessel_length = inputs["vessel_length"]
-    rho = inputs["rho"]
-    for name in ("water_depth", "midship_area", "beam", "vessel_length", "rho"):
-        if inputs[name] <= 0:
-            raise ValueError(
-                f"pianc_bank_suction_force: {name} must be > 0, got {inputs[name]!r}"
-            )
-    if speed_ms < 0:
-        raise ValueError(
-            f"pianc_bank_suction_force: speed_ms must be >= 0, got {speed_ms!r}"
-        )
+    # ("no bank effect") or amplified force. Domains are checked with the
+    # shared digitalmodel.common.validate helpers (#6681 round 3).
+    prefix = "pianc_bank_suction_force: "
+    speed_ms = validate.non_negative(prefix + "speed_ms", speed_ms)
+    water_depth = validate.positive(prefix + "water_depth", water_depth)
+    midship_area = validate.positive(prefix + "midship_area", midship_area)
+    bank_clearance = validate.finite(prefix + "bank_clearance", bank_clearance)
+    beam = validate.positive(prefix + "beam", beam)
+    vessel_length = validate.positive(prefix + "vessel_length", vessel_length)
+    rho = validate.positive(prefix + "rho", rho)
     if bank_clearance < beam / 2.0:
         raise ValueError(
             "pianc_bank_suction_force: bank_clearance "

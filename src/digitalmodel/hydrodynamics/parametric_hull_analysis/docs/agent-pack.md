@@ -44,7 +44,7 @@ Input defaults describe code behavior, not approved design values or licensed-st
 | `forward_speed_ms` | m/s | Optional, default None; copied into metadata | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L73-L76] [src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L139-L154] |
 | Separation, passing speed, depth axes | m, m/s, m | Required lists; no item bounds here; stagger count none (1 s step) or a whole number at least 100, so the step is at most LOA/25; each peak is the largest sampled value, and 11 samples would read peak sway 27 % low; parallel false only | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L84-L149] (#6744 7e6aa4476) |
 | `wave_number` inputs | rad/s, m, m/s² | Infinite-depth default, gravity 9.81; 50 Newton iterations; relative step tolerance 1e-10 (#6391) | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py:L30-L64] |
-| Bank-effect arguments | m/s, m, m², m, category | Beam and length default 1.0 m; density default 1025.0 kg/m³. After #6681 beam and length are required and every numeric argument must be a finite real number | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py:L196-L243] |
+| Bank-effect arguments | m/s, m, m², m, category | Beam and length default 1.0 m; density default 1025.0 kg/m³. After #6681 beam and length are required and every numeric argument must be a finite real scalar, checked with `digitalmodel.common.validate` | [src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py:L196-L243] |
 
 | Output | Unit / representation | Behavior | Source |
 | --- | --- | --- | --- |

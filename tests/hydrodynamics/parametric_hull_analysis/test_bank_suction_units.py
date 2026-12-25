@@ -8,11 +8,14 @@ outputs are NaN and the formula is labelled an uncited screening assumption.
 
 from __future__ import annotations
 
+import datetime
 import inspect
 import math
+from decimal import Decimal
 from fractions import Fraction
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.hydrodynamics.parametric_hull_analysis import models, shallow_water
@@ -122,6 +125,24 @@ def test_fraction_accepted_as_real():
     assert r.lateral_force_per_length_N_per_m == pytest.approx(3659.3346, rel=1e-7)
 
 
+@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize(
+    "make",
+    [np.int32, np.float32, lambda v: Decimal(str(v)), lambda v: np.array(float(v))],
+    ids=["int32", "float32", "Decimal", "0-d array"],
+)
+def test_shared_validator_accepts_real_scalars(name, make):
+    """Round 3: domains are checked with digitalmodel.common.validate.
+
+    A NumPy integer, a Decimal and a 0-d numeric array are real scalars under
+    the shared convention and give the same q as the plain float.
+    """
+    inputs = {**BASE, "rho": 1025.0}
+    ref = pianc_bank_suction_force(**inputs)
+    r = pianc_bank_suction_force(**{**inputs, name: make(inputs[name])})
+    assert r.lateral_force_per_length_N_per_m == ref.lateral_force_per_length_N_per_m
+
+
 def test_zero_speed_gives_zero_per_length():
     r = pianc_bank_suction_force(**dict(BASE, speed_ms=0))
     assert r.lateral_force_per_length_N_per_m == 0.0
@@ -130,20 +151,24 @@ def test_zero_speed_gives_zero_per_length():
 @pytest.mark.parametrize("name", NAMES)
 @pytest.mark.parametrize(
     "bad",
-    [True, False, np.True_, None, "10", [2.0], np.array([2.0]), np.array(2.0),
-     complex(2, 0), np.timedelta64(100, "s"), np.datetime64("2026-01-01")],
+    [True, False, np.True_, np.array(True), np.ma.masked, None, pd.NA, pd.NaT,
+     "10", "", [2.0], np.array([2.0]), complex(2, 0), np.complex128(2),
+     np.timedelta64(100, "s"), np.timedelta64("NaT"), np.datetime64("2026-01-01"),
+     datetime.date(2026, 1, 1), datetime.time(1), datetime.datetime(2026, 1, 1),
+     datetime.timedelta(seconds=2), pd.Timestamp(0)],
 )
 def test_non_real_refused_with_type_error(name, bad):
-    with pytest.raises(TypeError, match="must be a real number"):
+    with pytest.raises(TypeError, match=f"pianc_bank_suction_force: {name} must be a real scalar"):
         pianc_bank_suction_force(**{**BASE, "rho": 1025.0, name: bad})
 
 
 @pytest.mark.parametrize("name", NAMES)
 @pytest.mark.parametrize(
-    "bad", [float("nan"), np.float32("nan"), math.inf, -math.inf, 10**400]
+    "bad",
+    [float("nan"), np.float32("nan"), math.inf, -math.inf, 10**400, Decimal("NaN")],
 )
 def test_non_finite_refused_with_value_error(name, bad):
-    with pytest.raises(ValueError, match="must be finite"):
+    with pytest.raises(ValueError, match="must be finite|must fit in a float"):
         pianc_bank_suction_force(**{**BASE, "rho": 1025.0, name: bad})
 
 
