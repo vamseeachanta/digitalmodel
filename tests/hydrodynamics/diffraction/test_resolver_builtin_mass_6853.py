@@ -225,3 +225,48 @@ def test_cb_routes_use_spec_water_density(tmp_path, dims, expected_kg):
     mass = spec.vessel.inertia.mass
     assert mass == pytest.approx(expected_kg, rel=1e-12)
     assert mass <= 1000.0 * dims["loa"] * dims["beam"] * dims["draft"] * (1 + 1e-12)
+
+
+@pytest.mark.parametrize(
+    "density, dims, expected_kg",
+    [
+        # PyYAML reads 1.025e3 as text; EnvironmentSpec coerces it to 1025.
+        # FST-100, Cb 0.85: 0.85 * 1025 * 100 * 18 * 5.5 = 8,625,375 kg
+        ("1.025e3", {"loa": 100.0, "beam": 18.0, "draft": 5.5}, 8_625_375.0),
+        # supplied displacement is used as given: 8,000 t
+        ("1.025e3", {"loa": 100.0, "beam": 18.0, "draft": 5.5, "displacement_t": 8000.0}, 8_000_000.0),
+        # BOX-50, Cb 1.0: 1.0 * 1000 * 50 * 12 * 2 = 1,200,000 kg
+        ("1000", {"loa": 50.0, "beam": 12.0, "draft": 2.0}, 1_200_000.0),
+        # no hull match within the lookup -> 0.65 box estimate at the config
+        # density (unchanged from main): 0.65 * 1025 * 350 * 30 * 8 = 55,965,000 kg
+        ("1000", {"loa": 350.0, "beam": 30.0, "draft": 8.0}, 55_965_000.0),
+    ],
+)
+def test_water_density_as_text_is_coerced(tmp_path, density, dims, expected_kg):
+    spec, _ = resolve(
+        "ship_raos",
+        ResolverInputs(
+            estimate_inertia=True,
+            mesh_file=_mesh(tmp_path),
+            water_depth=500.0,
+            partial_spec={"environment": {"water_density": density}},
+            dimensions=PrincipalDimensions(**dims),
+        ),
+    )
+    assert spec.environment.water_density == float(density)
+    assert spec.vessel.inertia.mass == pytest.approx(expected_kg, rel=1e-12)
+
+
+@pytest.mark.parametrize("bad", ["abc", "", True, np.bool_(True), float("nan"), 1000 + 0j])
+def test_bad_water_density_refused_with_value_error(tmp_path, bad):
+    with pytest.raises(ValueError):
+        resolve(
+            "ship_raos",
+            ResolverInputs(
+                estimate_inertia=True,
+                mesh_file=_mesh(tmp_path),
+                water_depth=500.0,
+                partial_spec={"environment": {"water_density": bad}},
+                dimensions=PrincipalDimensions(loa=100.0, beam=18.0, draft=5.5),
+            ),
+        )

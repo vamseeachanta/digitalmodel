@@ -10,6 +10,8 @@
   `block_coefficient` raises `MissingInertiaError` instead of using the 0.65
   box estimate. A supplied `displacement_t` (or `block_coefficient`, also
   times the spec's water density) now sets the mass ahead of any hull record.
+  The density is read as `EnvironmentSpec` coerces it, so a template density
+  written as text (`1.025e3`, which PyYAML leaves as a string) still works.
 - `PrincipalDimensions` (#6747): `block_coefficient` must be in (0, 1]; a
   value above 1 (for example a percent typed as Cb) raises. All its numeric
   fields are checked with `digitalmodel.common.validate`: booleans, NumPy

@@ -508,9 +508,12 @@ def _resolve_inertia(
         # dimensions happen to also be supplied).
         # The spec's density (resolved by _resolve_environment, which runs
         # first), not the config default: a fresh-water spec must not get a
-        # seawater mass.
+        # seawater mass. Read it through EnvironmentSpec so a density written
+        # as text ("1.025e3", which PyYAML leaves as a string) is coerced the
+        # same way the final spec will carry it.
         rho = validate.positive(
-            "environment.water_density", data["environment"]["water_density"]
+            "environment.water_density",
+            EnvironmentSpec.model_validate(data["environment"]).water_density,
         )
         lookup_values = _lookup_values(dims, hull_lookup, config, ledger, rho)
         mass, source, confidence, reference, basis = _mass_from_sources(
