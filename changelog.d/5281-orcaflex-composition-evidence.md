@@ -1,0 +1,1 @@
+- Added an OrcaFlex extractor that binds one line's sections to its line types and SI units and returns the node arc lengths, refusing half-step segment ratios the help does not settle (#5281).

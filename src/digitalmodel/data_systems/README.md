@@ -18,7 +18,9 @@ Production files are empty. Tests use invented fixtures.
 | Riser coatings, insulation and VIV suppression | `data/riser_coatings` | `load_riser_coatings(directory)` |
 | Riser flex, stress and keel joints | `data/riser_joints` | `load_riser_joints(directory)` |
 | Riser tensioners | `data/riser_tensioners` | `load_riser_tensioners(directory)` |
+| Steel catenary riser configurations (Orcina A05 example inputs) | `data/scr_configurations` | `load_scr_configurations(directory)`; `scr_cases.base_case_spec`, `expand_matrix` |
 | Pile axial capacity (API RP 2GEO Table 1 sand) | `data/pile_axial_capacity` | `load_pile_axial_capacity(directory)` |
+| Mooring chain coefficients (breaking, proof, mass, EA) | `data/mooring_chain` | `load_mooring_chain(directory)`; `mooring_chain_cases.chain_properties`, `expand_cases` |
 
 Table 1. Catalogue entry points; directories are repository-relative.
 
