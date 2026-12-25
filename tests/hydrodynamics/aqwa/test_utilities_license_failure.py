@@ -83,3 +83,26 @@ def test_stale_mes_denial_is_not_read_as_this_run(monkeypatch, tmp_path):
     assert result["mes_status"] == "STALE"
     assert result["failure_kind"] == "solver_error"
     assert result["license_failure"] is None
+
+
+SERIAL_FALLBACK = "I? No parallel licenses available - Continue in serial"
+
+
+@pytest.mark.parametrize("where", ["stdout", "stderr", "mes", "lis"])
+def test_serial_fallback_is_not_a_licence_failure(monkeypatch, tmp_path, where):
+    """#7078 after-merge read: AQWA's serial fall-back is information."""
+    streams = {"stdout": "AQWA finished", "stderr": "", "mes": "normal termination",
+               "lis": None}
+    streams[where] = f"{streams[where] or ''}\n {SERIAL_FALLBACK}\n"
+    result = _run(monkeypatch, tmp_path, **streams)
+    assert result["license_failure"] is None
+    assert result["failure_kind"] is None
+    assert result["mes_status"] == "PASS"
+
+
+def test_real_denial_after_serial_fallback_is_licence_kind(monkeypatch, tmp_path):
+    result = _run(monkeypatch, tmp_path,
+                  stdout=f"{SERIAL_FALLBACK}\nE!THERE IS NO LICENCE AVAILABLE FOR AQWA\n",
+                  mes="normal termination")
+    assert result["failure_kind"] == "license"
+    assert result["license_failure"].endswith("'NO LICENCE'")

@@ -82,3 +82,32 @@ def test_enumerated_packages_list_every_operator_caller(register):
             text = path.read_text(encoding="utf-8")
             if SHARED_IMPORT in text or "within_limit(" in text:
                 assert path.relative_to(ROOT).as_posix() in listed, path
+
+
+def test_enumerated_packages_list_every_reference_check_module(register):
+    """A module that defines a pass band or a relative error against a reference has a row."""
+    listed = {row["module"] for row in register["rows"]}
+    for package in register["packages"]:
+        if package["status"] != "enumerated":
+            continue
+        for path in sorted((ROOT / package["path"]).rglob("*.py")):
+            text = path.read_text(encoding="utf-8")
+            if "PASS_BAND" in text or "def relative_error(" in text:
+                assert path.relative_to(ROOT).as_posix() in listed, path
+
+
+def test_gap_rows_do_not_delegate_to_a_shared_operator(register):
+    """A gap row's module neither imports the shared module nor a listed shared-operator module."""
+    shared_modules = {
+        row["module"].removeprefix("src/").removesuffix(".py").replace("/", ".")
+        for row in register["rows"]
+        if row["class"] == "shared-operator"
+    }
+    for row in register["rows"]:
+        if row["class"] != "gap":
+            continue
+        text = (ROOT / row["module"]).read_text(encoding="utf-8")
+        assert SHARED_IMPORT not in text, row
+        for dotted in shared_modules:
+            package, _, name = dotted.rpartition(".")
+            assert dotted not in text and f"from {package} import {name}" not in text, (row, dotted)
