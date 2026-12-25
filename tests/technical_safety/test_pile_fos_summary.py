@@ -10,7 +10,10 @@ import math
 import pytest
 
 from digitalmodel.geotechnical.pile_capacity import alpha_method_capacity
-from digitalmodel.technical_safety.pile_fos_summary import summarise_pile_fos
+from digitalmodel.technical_safety.pile_fos_summary import (
+    summarise_pile_fos,
+    summarise_pile_tension_fos,
+)
 
 SOURCE = "synthetic required FOS for the test, not a code value"
 
@@ -92,3 +95,38 @@ def test_bad_inputs_are_refused(loads, caps, kw):
 def test_required_fos_has_no_default():
     with pytest.raises(TypeError):
         summarise_pile_fos({"P1": 100.0}, {"P1": 1000.0})
+
+
+# Tension piles (#3840 item 4): FOS = caller tension capacity / tension load [kN].
+
+
+def test_tension_fos_by_hand_and_governing_pile():
+    s = summarise_pile_tension_fos({"B1": 400.0, "B2": 900.0}, {"B1": 1200.0, "B2": 1350.0},
+                                   required_fos=2.0, required_fos_source=SOURCE)
+    # 1200 / 400 = 3.0 and 1350 / 900 = 1.5 < 2.0.
+    assert [r.fos for r in s.rows] == [pytest.approx(3.0), pytest.approx(1.5)]
+    assert s.governing_id == "B2" and s.below_required_ids == ("B2",)
+    assert s.status == "below_required" and s.margin == pytest.approx(-0.5)
+    assert s.loading == "tension"
+    assert "in tension" in s.note
+    assert s.rows[0].capacity_basis == "caller tension capacity [kN]"
+
+
+def test_compression_summary_keeps_its_loading_label():
+    s = summarise_pile_fos({"A1": 100.0}, {"A1": 300.0}, required_fos=2.0,
+                           required_fos_source=SOURCE)
+    assert s.loading == "compression"
+
+
+def test_pile_capacity_result_is_refused_for_tension():
+    cap = alpha_method_capacity(1.0, 20.0, 50.0, 100.0, tip_condition="closed")
+    with pytest.raises(ValueError, match="not established"):
+        summarise_pile_tension_fos({"B1": 400.0}, {"B1": cap}, required_fos=2.0,
+                                   required_fos_source=SOURCE)
+
+
+@pytest.mark.parametrize("load", [-400.0, 0.0, float("nan"), True])
+def test_tension_load_must_be_a_positive_magnitude(load):
+    with pytest.raises(ValueError):
+        summarise_pile_tension_fos({"B1": load}, {"B1": 1200.0}, required_fos=2.0,
+                                   required_fos_source=SOURCE)

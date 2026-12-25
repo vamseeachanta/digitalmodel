@@ -21,14 +21,26 @@ properties:
 angle changes the catenary, so the cited line length no longer applies: it is
 set to ``None`` and the solver's static solution must supply it.
 
+``modular_case`` writes a flex-joint row as a bare-pipe case spec that
+``digitalmodel.parametrics.case_spec_orcaflex.to_modular_spec`` takes (OrcaFlex
+units: m, te, kN, kPa): one section of the riser pipe over the cited line
+length, steel section plus coating mass, the row's seabed and regular wave,
+and the row's flex-joint moment-angle table at End A
+(``structure.end_stiffness_tables``, moment N.m to kN.m; End A names it by
+``bending_stiffness_table``, as the source line's End A names its
+"Flexjoint Stiffness" table).
+The layout (vessel and end positions, azimuths, End B declination, segment
+length, added-mass coefficient, wave heading, time step) is caller input,
+because the catalogue holds none of it. With the layout of example
+``orcaflex_scr_a05_semisub_bare_pipe`` of ``data/case_spec_examples`` the
+writer gives that example's line type, line and environment.
+
 Not covered (see #7289): published field configurations, TLP and FPSO hosts,
-site soil, cited parametric ranges, and a writer to the OrcaFlex modular
-generator (the source models use a stress-joint profile that is not
-catalogued; the flex-joint rows carry their End A moment-angle table as
-``flex_joint_stiffness`` and every row its Reynolds-number drag table as
-``normal_drag``). A bare-pipe
-simplification of row ``a05-semisub-flexjoint`` that the OrcaFlex bridge takes
-is example ``orcaflex_scr_a05_semisub_bare_pipe`` of ``data/case_spec_examples``.
+site soil, cited parametric ranges, and in the modular writer the
+Reynolds-number drag table (``normal_drag``),
+current, vessel motions and the tapered stress-joint row (the source table
+holds two points of the profile, and the shape between them is not
+established).
 """
 
 from __future__ import annotations
@@ -41,6 +53,18 @@ from digitalmodel.data_systems.engineering_databases import load_scr_configurati
 from digitalmodel.parametrics.case_spec import full_factorial, validate_case_spec
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "scr_configurations"
+
+LAYOUT_KEYS = ("vessel_name", "vessel_type_name", "vessel_position_m", "end_a_position_m",
+               "end_a_azimuth_deg", "end_b_position_m", "end_b_azimuth_deg",
+               "end_b_declination_deg", "segment_length_m", "added_mass_coefficient",
+               "wave_heading_deg", "time_step_s")
+
+MODULAR_CASE_NOT_ESTABLISHED = (
+    "the source line's other sections and line types (strakes, flex-joint section) are not carried",
+    "the Reynolds-number normal drag table, strakes and current are not carried",
+    "vessel motions and the source's vessel trim are not carried",
+    "static equilibrium and dynamics are not run (no OrcaFlex licence)",
+)
 
 _GEOMETRY_PATHS = ("environment.water_depth_m", "structure.hang_off_angle_from_vertical_deg")
 
@@ -145,3 +169,111 @@ def expand_matrix(
                       "are study axes chosen by the caller, not cited values"),
     }
     return full_factorial(base, axes)
+
+
+def _positive(name: str, value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be a positive finite number, got {value!r}")
+    return float(value)
+
+
+def modular_case(row_id: str, *, layout: dict[str, Any],
+                 directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+    """Write one flex-joint catalogue row as a bare-pipe OrcaFlex case spec.
+
+    The result goes to ``case_spec_orcaflex.to_modular_spec``. Row values
+    convert by unit only: kg/m3 to te/m3, Pa to kPa, N to kN, N/m/m2 to
+    kN/m/m2; mass per length is the steel plus coating mass of
+    :func:`line_type`, ``EA`` and ``EI`` the steel section.
+
+    Args:
+        row_id: A row of ``data/scr_configurations`` with a flex-joint top.
+        layout: Every key of ``LAYOUT_KEYS`` and no other; positions in m
+            (three values), angles in degrees, time step in s. No value is
+            defaulted.
+
+    Raises:
+        ValueError: The row has a tapered stress joint, or a layout key is
+            missing or unknown, or the segment length or time step is not
+            positive.
+    """
+    row = scr_row(row_id, directory)
+    if row["top_termination"] != "flex_joint":
+        raise ValueError(
+            f"row {row_id!r} has a {row['top_termination']} top: the source holds two points of the "
+            "stress-joint profile and the shape between them is not established")
+    keys = set(layout)
+    missing, unknown = set(LAYOUT_KEYS) - keys, keys - set(LAYOUT_KEYS)
+    if missing or unknown:
+        raise ValueError(f"layout keys missing {sorted(missing)}, unknown {sorted(unknown)}")
+    segment = _positive("segment_length_m", layout["segment_length_m"])
+    _positive("time_step_s", layout["time_step_s"])
+    lt = line_type(row)
+    name = "riser_pipe"
+    flex = row["flex_joint_stiffness"]
+    if flex["end"] != "A":
+        raise ValueError(f"row {row_id!r} holds its flex-joint table at End {flex['end']}, not End A")
+    table = {"name": flex["source_name"], "angle_deg": list(flex["angle_deg"]),
+             "moment_kn_m": [m / 1000.0 for m in flex["moment_n_m"]]}
+    return {
+        "case_id": f"orcaflex-scr-{row['id']}-bare-pipe",
+        "basis": {
+            "status": "synthetic",
+            "statement": (f"bare-pipe simplification of data/scr_configurations row {row['id']} "
+                          f"({_source(row)}): one section of the riser pipe over the cited line "
+                          "length with the row's End A flex-joint table, without the drag table, "
+                          "current or vessel motions; "
+                          "the layout is caller input, not a design"),
+        },
+        "structure": {
+            "type": "riser",
+            "vessel": {"name": layout["vessel_name"], "type_name": layout["vessel_type_name"],
+                       "position_m": list(layout["vessel_position_m"]),
+                       "orientation_deg": [0, 0, 0], "primary_motion": "None",
+                       "superimposed_motion": "None", "included_in_statics": "None"},
+            "end_stiffness_tables": [table],
+            "lines": [{
+                "name": "SCR",
+                "configuration": "catenary",
+                "end_a": {"type": "vessel", "name": layout["vessel_name"],
+                          "position_m": list(layout["end_a_position_m"]),
+                          "azimuth_deg": layout["end_a_azimuth_deg"],
+                          "declination_deg": row["hang_off_declination_deg"],
+                          "bending_stiffness_table": table["name"]},
+                "end_b": {"type": "anchor", "position_m": list(layout["end_b_position_m"]),
+                          "azimuth_deg": layout["end_b_azimuth_deg"],
+                          "declination_deg": layout["end_b_declination_deg"]},
+                "sections": [{"line_type": name, "length_m": row["line_length_m"],
+                              "segment_length_m": segment}],
+                "contents": {"density_te_m3": row["contents_density_kg_per_m3"] / 1000.0,
+                             "pressure_kpa": row["contents_pressure_pa"] / 1000.0},
+                "statics_method": "Catenary",
+            }],
+        },
+        "line_types": [{
+            "name": name,
+            "description": f"{row['id']} riser pipe, steel section plus coating mass",
+            "outer_diameter_m": lt["outer_diameter_m"],
+            "inner_diameter_m": lt["inner_diameter_m"],
+            "mass_per_length_te_m": (lt["steel_mass_kg_per_m"] + lt["coating_mass_kg_per_m"]) / 1000.0,
+            "bending_stiffness_kn_m2": lt["bending_stiffness_n_m2"] / 1000.0,
+            "axial_stiffness_kn": lt["axial_stiffness_n"] / 1000.0,
+            "poisson_ratio": row["poisson_ratio"],
+            "added_mass_coefficient": layout["added_mass_coefficient"],
+            "seabed_lateral_friction": row["seabed_lateral_friction"],
+            "seabed_axial_friction": row["seabed_axial_friction"],
+        }],
+        "environment": {
+            "water_depth_m": row["water_depth_m"],
+            "water_density_te_m3": row["seawater_density_kg_per_m3"] / 1000.0,
+            "seabed": {"normal_stiffness_kn_m_m2": row["seabed_normal_stiffness_pa_per_m"] / 1000.0,
+                       "shear_stiffness_kn_m_m2": row["seabed_shear_stiffness_pa_per_m"] / 1000.0},
+            "wave": {"theory": row["wave_type"], "height_m": row["wave_height_m"],
+                     "period_s": row["wave_period_s"], "heading_deg": layout["wave_heading_deg"]},
+        },
+        "soil": {"type": "not established",
+                 "status": f"linear seabed stiffness only, from row {row['id']}"},
+        "load_case": {"name": "regular_wave", "type": "dynamic"},
+        "analysis": {"solver": "orcaflex", "time_step_s": layout["time_step_s"]},
+        "not_established": list(MODULAR_CASE_NOT_ESTABLISHED),
+    }

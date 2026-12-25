@@ -405,3 +405,81 @@ def test_report_records_revision_h():
     for marker in ("<b>F20, fixed (revision H).</b>", "<b>F21, fixed (revision H).</b>",
                    "Table 5d.", "[H15]", "<td>H</td>"):
         assert marker in text
+
+
+def assert_revision_i(data):
+    """Revision I, tradespace_economics: LCOE per variant from the closed-form annuity."""
+    te = data["tradespace_economics"]
+    energy = 350_400.0 * (1.0 - 1.05 ** -20) / 0.05
+    assert te["reference_steel_mass_t"] == pytest.approx(3000.0, rel=1e-12)
+    base = te["base_lcoe_usd_per_mwh"]
+    assert base == pytest.approx(data["worked"]["result"]["lcoe_usd_per_mwh"], rel=1e-12)
+    for r in te["records"]:
+        shift = 1000.0 * (r["steel_mass_t"] / 3000.0 - 1.0) * 100_000.0 / energy
+        assert r["lcoe_usd_per_mwh"] == pytest.approx(base + shift, rel=1e-12)
+    assert te["front"] == ["case_0001", "case_0003", "case_0005"]
+    assert te["f22_nan_reference"].startswith("ValueError: reference_steel_mass_t")
+    assert te["f22_inf_reference"].startswith("ValueError: reference_steel_mass_t")
+    assert te["f23_unknown_objective"].startswith("ValueError: unknown objective key(s) ['steel_mas']")
+
+
+def test_committed_revision_i_matches_hand_values():
+    assert_revision_i(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_i():
+    assert_revision_i(builder().calculate())
+
+
+def test_wrong_revision_i_value_fails_oracle():
+    data = builder().calculate()
+    data["tradespace_economics"]["records"][0]["lcoe_usd_per_mwh"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_revision_i(data)
+
+
+def test_report_records_revision_i():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F22, fixed (revision I).</b>", "<b>F23, fixed (revision I).</b>",
+                   "Table 5e.", "[H16]", "<td>I</td>"):
+        assert marker in text
+
+
+def assert_revision_j(data):
+    """Revision J, economics_report: the sheet cells from closed forms."""
+    er = data["economics_report"]
+    energy = 350_400.0 * (1.0 - 1.05 ** -20) / 0.05
+    q = 1.02 / 1.05
+    capex, opex, decomex = 400.0e6, 10.0e6 / 1.05 * (1.0 - q ** 20) / (1.0 - q), 20.0e6 / 1.05 ** 20
+    totex = capex + opex + decomex
+    assert er["sections"] == ["inputs", "capex", "totex", "provenance"]
+    assert er["headline"] == f"${totex / energy:,.1f}/MWh"
+    assert er["capex_rows"][-1] == ["Total overnight CAPEX", "4,000", "0.400"]
+    assert er["totex_rows"] == [
+        ["CAPEX (overnight)", f"{capex / 1e9:,.3f}", f"{capex / energy:,.1f}"],
+        ["OPEX (discounted)", f"{opex / 1e9:,.3f}", f"{opex / energy:,.1f}"],
+        ["DECOMEX (discounted)", f"{decomex / 1e9:,.3f}", f"{decomex / energy:,.1f}"],
+        ["TOTEX / LCOE", f"{totex / 1e9:,.3f}", f"{totex / energy:,.1f}"],
+    ]
+    assert er["f24_other_result"].startswith("ValueError: result does not match compute_lcoe(econ)")
+
+
+def test_committed_revision_j_matches_hand_values():
+    assert_revision_j(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_j():
+    assert_revision_j(builder().calculate())
+
+
+def test_wrong_revision_j_value_fails_oracle():
+    data = builder().calculate()
+    data["economics_report"]["totex_rows"][1][2] = "33.7"
+    with pytest.raises(AssertionError):
+        assert_revision_j(data)
+
+
+def test_report_records_revision_j():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F24, fixed (revision J).</b>", "Table 5f.", "[H17]", "<td>J</td>"):
+        assert marker in text

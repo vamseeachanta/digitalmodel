@@ -128,6 +128,80 @@
       "totex_discounted_usd": 500363296.06157637
     }
   ],
+  "economics_report": {
+    "capex_rows": [
+      [
+        "Turbine",
+        "1,500",
+        "0.150"
+      ],
+      [
+        "Substructure",
+        "1,000",
+        "0.100"
+      ],
+      [
+        "Mooring",
+        "300",
+        "0.030"
+      ],
+      [
+        "Array cable",
+        "200",
+        "0.020"
+      ],
+      [
+        "Export cable",
+        "300",
+        "0.030"
+      ],
+      [
+        "Installation",
+        "500",
+        "0.050"
+      ],
+      [
+        "Development",
+        "200",
+        "0.020"
+      ],
+      [
+        "Total overnight CAPEX",
+        "4,000",
+        "0.400"
+      ]
+    ],
+    "f24_other_result": "ValueError: result does not match compute_lcoe(econ) for project 'synthetic_100MW': fields ['aep_mwh', 'capex_per_mwh', 'capex_usd', 'decomex_discounted_usd', 'decomex_per_mwh', 'energy_discounted_mwh', 'lcoe_usd_per_mwh', 'opex_discounted_usd', 'opex_per_mwh', 'totex_discounted_usd'] differ",
+    "headline": "$126.9/MWh",
+    "sections": [
+      "inputs",
+      "capex",
+      "totex",
+      "provenance"
+    ],
+    "totex_rows": [
+      [
+        "CAPEX (overnight)",
+        "0.400",
+        "91.6"
+      ],
+      [
+        "OPEX (discounted)",
+        "0.147",
+        "33.6"
+      ],
+      [
+        "DECOMEX (discounted)",
+        "0.008",
+        "1.7"
+      ],
+      [
+        "TOTEX / LCOE",
+        "0.554",
+        "126.9"
+      ]
+    ]
+  },
   "f1_boolean_life": "ValidationError: Value error, design_life_years must be an integer, not a boolean",
   "f6_boolean_count": "ValidationError: Value error, turbine_count must be an integer, not a boolean",
   "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
@@ -594,6 +668,72 @@
         "steel_mass_t": 3500.0
       }
     ]
+  },
+  "tradespace_economics": {
+    "base_lcoe_usd_per_mwh": 126.9114853189748,
+    "f22_inf_reference": "ValueError: reference_steel_mass_t must be finite and > 0, got inf",
+    "f22_nan_reference": "ValueError: reference_steel_mass_t must be finite and > 0, got nan",
+    "f23_unknown_objective": "ValueError: unknown objective key(s) ['steel_mas']; metric keys are ['GM_m', 'archetype', 'ballast_mass_t', 'case_id', 'displacement_t', 'feasible', 'governing_margin', 'heave_period_s', 'lcoe_usd_per_mwh', 'param_diameter', 'param_draft', 'param_steel_mass_t', 'passed', 'pitch_period_s', 'steel_mass_t']",
+    "front": [
+      "case_0001",
+      "case_0003",
+      "case_0005"
+    ],
+    "objectives": [
+      [
+        "lcoe_usd_per_mwh",
+        "min"
+      ],
+      [
+        "governing_margin",
+        "max"
+      ]
+    ],
+    "records": [
+      {
+        "case_id": "case_0000",
+        "governing_margin": 1.8652171181289223,
+        "lcoe_usd_per_mwh": 123.09477169689093,
+        "param_draft": 110.0,
+        "steel_mass_t": 2500.0
+      },
+      {
+        "case_id": "case_0001",
+        "governing_margin": 1.8698576941387255,
+        "lcoe_usd_per_mwh": 123.09477169689093,
+        "param_draft": 130.0,
+        "steel_mass_t": 2500.0
+      },
+      {
+        "case_id": "case_0002",
+        "governing_margin": 1.8652171181289223,
+        "lcoe_usd_per_mwh": 126.9114853189748,
+        "param_draft": 110.0,
+        "steel_mass_t": 3000.0
+      },
+      {
+        "case_id": "case_0003",
+        "governing_margin": 1.8770036083375676,
+        "lcoe_usd_per_mwh": 126.9114853189748,
+        "param_draft": 130.0,
+        "steel_mass_t": 3000.0
+      },
+      {
+        "case_id": "case_0004",
+        "governing_margin": 1.8652171181289223,
+        "lcoe_usd_per_mwh": 130.72819894105868,
+        "param_draft": 110.0,
+        "steel_mass_t": 3500.0
+      },
+      {
+        "case_id": "case_0005",
+        "governing_margin": 1.8839454844705257,
+        "lcoe_usd_per_mwh": 130.72819894105868,
+        "param_draft": 130.0,
+        "steel_mass_t": 3500.0
+      }
+    ],
+    "reference_steel_mass_t": 3000.0
   },
   "worked": {
     "capex_per_kw": 4000.0,
