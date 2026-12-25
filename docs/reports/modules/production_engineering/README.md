@@ -4,7 +4,9 @@ The [module report](index.html) reviews the inflow performance models in
 `src/digitalmodel/production_engineering/ipr_models.py`, works linear, Vogel,
 Fetkovich and composite cases by hand and sweeps the IPR curve. It records two
 fixed defects (non-finite rates turned into pressures; composite flow at zero
-drawdown below bubble point) and five open findings.
+drawdown below bubble point) and five open findings. Revision B adds ESP sizing
+(`esp_pump_hydraulics.py`) worked by hand and fix F8 (a rate below the pump
+minimum now governs the failed screen).
 
 Rebuild from the repository root:
 

@@ -203,6 +203,45 @@ class TestBacklogStructuralFalsePositives:
         assert "scanned 1 file" in out.stdout
         assert out.returncode == 0, out.stdout
 
+    CATALOGUE = (
+        "assets/data/vessel_specs_hlv.json",
+        "assets/data/vessel_specs_pipelay.json",
+        "assets/data/vessel_specs_provenance.json",
+        "assets/data/vessel_specs_README.md",
+    )
+
+    @pytest.mark.parametrize("path", CATALOGUE)
+    def test_public_vessel_catalogue_lines_are_cleared(self, path):
+        """Owner names in the public vessel catalogue carry line digests.
+
+        The catalogue's denied-name exclusions are per line and per token.
+        Lines added or edited after the digests were taken were reported,
+        and the heavy-lift file had no entry at all.
+        """
+        out = run(path)
+        assert "scanned 1 file" in out.stdout
+        assert out.returncode == 0, out.stdout
+
+    def test_public_vessel_catalogue_digests_are_not_stale(self):
+        """Every catalogue line digest still names a line in its file.
+
+        A digest whose line was edited away clears nothing today but would
+        clear that exact line if it came back; the list holds live lines only.
+        """
+        import hashlib
+
+        import yaml
+
+        rules = yaml.safe_load(RULES.read_text(encoding="utf-8"))
+        stale = []
+        for entry in rules["exclusions"]:
+            if entry["path"] not in self.CATALOGUE or "line_sha256" not in entry:
+                continue
+            text = (REPO / entry["path"]).read_text(encoding="utf-8")
+            live = {hashlib.sha256(ln.encode()).hexdigest() for ln in text.splitlines()}
+            stale += [(entry["path"], h[:12]) for h in entry["line_sha256"] if h not in live]
+        assert stale == []
+
     def test_marker_clears_only_its_own_line(self, tmp_path):
         drive = "D:" + "\\workspace"
         mark = "identifier-gate: " + "example"
