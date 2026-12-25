@@ -253,7 +253,7 @@
           "required": [
             "count",
             "connection_height_on_host_m",
-            "stroke_tension_m_kn",
+            "link_length_tension_m_kn",
             "damping_kn_s_m"
           ],
           "properties": {
@@ -264,7 +264,7 @@
             "connection_height_on_host_m": {
               "type": "number"
             },
-            "stroke_tension_m_kn": {
+            "link_length_tension_m_kn": {
               "type": "array",
               "minItems": 2,
               "items": {

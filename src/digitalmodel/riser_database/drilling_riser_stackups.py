@@ -21,8 +21,9 @@ depth leaves the riser length unset (``None``) for the stack-up designer or
 solver to supply. ``bop_stack`` returns a BOP record of ``bop_stacks``: the
 first is the BOP of the public example B06 "Running BOP" (mass, inertia,
 centre of mass and cylinder stack), which is not the stack of the B01 riser;
-``bop_apparent_mass`` is its displaced-volume hand check. No OrcaFlex bridge is given: the B01 tensioners are links,
-which the case-spec riser bridge does not cover yet (#7287).
+``bop_apparent_mass`` is its displaced-volume hand check.
+:mod:`digitalmodel.riser_database.drilling_riser_bridge` writes a case as a
+modular-generator spec, with the B01 tensioners as nonlinear spring links.
 """
 
 from __future__ import annotations
@@ -133,7 +134,10 @@ def source_value(row: dict[str, Any], field: str) -> float:
 
 
 def source_tensioners(row: dict[str, Any]) -> list[list[list[float]]]:
-    """Stroke-tension tables (m, kN) of the example's tensioner links, in link order."""
+    """Link length-tension tables (m, kN) of the example's tensioner links, in link order.
+
+    The source column is OrcaFlex SpringLength (total link length), not tensioner stroke.
+    """
     links = _read_include(_source_dir(row), _LINKS)["Links"]
     tables = []
     for name in TENSIONER_LINKS:
@@ -328,7 +332,7 @@ def base_case_spec(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[st
             "choke_and_kill": dict(row["choke_and_kill"]),
             "drill_pipe": dict(row["drill_pipe"]),
             "tensioners": {**row["tensioners"],
-                           "stroke_tension_m_kn": [list(p) for p in row["tensioners"]["stroke_tension_m_kn"]]},
+                           "link_length_tension_m_kn": [list(p) for p in row["tensioners"]["link_length_tension_m_kn"]]},
             "buoyancy": row["gaps"]["buoyancy"],
             "lmrp_bop": row["gaps"]["lmrp_bop"],
             "flex_joint": row["gaps"]["flex_joint_stiffness"],
