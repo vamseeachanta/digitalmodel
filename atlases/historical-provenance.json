@@ -13190,12 +13190,12 @@
       }
     },
     {
-      "manifest": "atlases/spectral_fatigue/3440e722d0eb/manifest.yaml",
+      "manifest": "atlases/spectral_fatigue/ec241fd4542f/manifest.yaml",
       "workflow_id": "spectral-fatigue",
-      "recorded_code_version": "db5f9fc09",
+      "recorded_code_version": "0f2bef1ccf",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "3440e722d0ebd5c739882aa61644fd1abe968366479ce86487d6101c3046dce0",
+      "content_fingerprint": "ec241fd4542f8c15c8754c3db99119d8791463a86ccb24cbfadeb006bbc0ceb8",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -13261,22 +13261,22 @@
         "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
         "examples/workflows/spectral-fatigue/input.yml": "21dc2b6fb560c05baa6809b93902a195e8d8664af2d7f34a8c9e1300637b8960",
         "src/digitalmodel/fatigue/spectral_fatigue.py": "8798b3bc1d747cef7e2bca05b54ba409d3e2cc750bd24b0622f91e710ff8ce11",
-        "src/digitalmodel/hydrodynamics/wave_spectra.py": "e3c73a53c93f40d62f8396f3eacabda92b6334c2d606ccdb250daa942a159edb"
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "3e2a3bd20ce2829d22acb7ff8b3d644cd981ceda8fdd563e7fce3b7bb0aaed0f"
       },
       "artifacts": {
-        "atlases/spectral_fatigue/3440e722d0eb/manifest.yaml": "49968577e68ec970d10dafa040e04aa0fd1938eef5f180237720c3be2d3802d9",
-        "atlases/spectral_fatigue/3440e722d0eb/grid.parquet": "e2f5330bf78abfb94256f889ac362863a71dc8de63fd920b1c3e0e498625b981",
-        "atlases/spectral_fatigue/3440e722d0eb/surrogate.json": "d87454550af2a75ed8d697253ca88477fcb773d8f2d144b7b768c485ac741a72",
-        "atlases/spectral_fatigue/3440e722d0eb/validation.json": "e7f8dd5c70b21363f4d1d42f29a02750e1fcba3d6eb88c670cbdbc1e3f61bd1b"
+        "atlases/spectral_fatigue/ec241fd4542f/manifest.yaml": "63c626426dfaa515d7f9301914a093939e21b9868a40ca025301898994828866",
+        "atlases/spectral_fatigue/ec241fd4542f/grid.parquet": "737b56ac5c507ec7e7c54f4f1d1dbf9e6b7e0d8bc1c7e9fdadd405482e1aeca5",
+        "atlases/spectral_fatigue/ec241fd4542f/surrogate.json": "438a72b48e97e095776f1f3d0c8e041a537d3cf4a65162d201b98444b83a53ae",
+        "atlases/spectral_fatigue/ec241fd4542f/validation.json": "e7f8dd5c70b21363f4d1d42f29a02750e1fcba3d6eb88c670cbdbc1e3f61bd1b"
       }
     },
     {
-      "manifest": "atlases/fpso_mooring_full/dd38ac73954f/manifest.yaml",
+      "manifest": "atlases/fpso_mooring_full/afcfc0f09541/manifest.yaml",
       "workflow_id": "fpso-mooring-full",
-      "recorded_code_version": "db5f9fc09",
+      "recorded_code_version": "0f2bef1ccf",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "dd38ac73954f5912c8d8351a732e7cb29ad87e1765fa3eedbb65bf2d18eb8dc5",
+      "content_fingerprint": "afcfc0f095419f028c855e17fb7d57cfbed2a771604793bfcd1a2d8ebee05170",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -13337,14 +13337,14 @@
         "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py": "4d604c2181ebfe0434f756651fd31ba4271340061c69dbc0a67652ddcdbc03b1",
         "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py": "bb946962afacca25e44475593c538e900a7d22616414a99baf79f2e63656b65b",
         "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py": "3036eb840e1b59ef6d867d0cce77445d6542fb812ae0d1b8107acd2721674f37",
-        "src/digitalmodel/hydrodynamics/wave_spectra.py": "e3c73a53c93f40d62f8396f3eacabda92b6334c2d606ccdb250daa942a159edb",
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "3e2a3bd20ce2829d22acb7ff8b3d644cd981ceda8fdd563e7fce3b7bb0aaed0f",
         "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py": "a5e8302e7d1737875e4554a394dba667ab6ef0eafcae139206e8a638d39c35dc"
       },
       "artifacts": {
-        "atlases/fpso_mooring_full/dd38ac73954f/manifest.yaml": "3188b09e105b4debe4bbbc31e139e187af3666d9c7ed3791eb3eb2b7c0533861",
-        "atlases/fpso_mooring_full/dd38ac73954f/grid.parquet": "ee7a068e4baf7f12a858cce48a6d48d1131e121eb601300362787e4982993537",
-        "atlases/fpso_mooring_full/dd38ac73954f/surrogate.json": "c960d2a4e9079bd0cc46a20f4a8203c9fd4255b8194c6ece8c872d1287840c37",
-        "atlases/fpso_mooring_full/dd38ac73954f/validation.json": "07499c2407ed5c61fd811ff72f105f0db3b3b0bd2674ed89d61c97c86340d526"
+        "atlases/fpso_mooring_full/afcfc0f09541/manifest.yaml": "ed81f0adca66ca3eb4680c67261d260db36f28d4503e501b140ae27d767138e4",
+        "atlases/fpso_mooring_full/afcfc0f09541/grid.parquet": "cf5bf4618de76b1ae27205ab43ced46305500db8d5eb5517c97098b297a515ee",
+        "atlases/fpso_mooring_full/afcfc0f09541/surrogate.json": "44944821100618e19b01f9d870ceb3b08a5a9f78966a1b1d72d4d8fc69ff4d2c",
+        "atlases/fpso_mooring_full/afcfc0f09541/validation.json": "807f0b4cea7b14c6466a0e4a83c82b71cac1a795cdc1254308561fa212f85d09"
       }
     }
   ]
