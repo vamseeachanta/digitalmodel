@@ -23,6 +23,7 @@ criteria and operating envelopes is NOT_EVALUATED.
 | Static tow demand (#4676) | 2026-12-14 | Added the barge cross-check, reflection coefficients and two-leg bridle equilibrium. |
 | Towline class rules (#5121) | 2026-12-19 | Replaced the flat class factors, which understated the DNV minimum, with cited rules; LR is refused. |
 | Jackup wet tow (#4702) | 2026-12-20 | Compare transit, recovery after one line parts and continuous forecast cover. |
+| UFC beam coefficients (#7718) | 2026-12-25 | Beam wind and current coefficients from UFC 4-159-03 (2020) as inputs for `tug_push_alongside`. |
 
 ## 1. Purpose and scope
 
@@ -96,6 +97,14 @@ Defaults cited below are implementation assumptions, not recommendations.
 | `TowOption` | One arrangement | Demand, line checks, surviving pull, time and distance margins and mechanical verdict | [src/digitalmodel/tug/jackup_wet_tow.py:L207-L226] |
 | `WetTowComparison` | Both arrangements | Options, drift, forecast, stability basis and decision | [src/digitalmodel/tug/jackup_wet_tow.py:L289-L297] |
 | `compare_wet_tow` | Tow, tug alternatives, forecast inputs and verified stability wind speeds in knots | Fewest tugs meeting the screen, neither, or not established for missing stability evidence | [src/digitalmodel/tug/jackup_wet_tow.py:L300-L357] |
+| `tug_push_alongside` | Keyword-only SI inputs: ship length, beam wind and current speeds, lateral areas, force and yaw coefficients, forward and aft tug positions, bollard pull and push fraction in (0, 1]; optional tugs per position and densities; non-finite, boolean and text inputs refused | Dict: lateral force and yaw moment, push in tf at each position, tugs needed, limiting wind speed for a given fleet, and the coefficient and push-fraction sources named as not established | [src/digitalmodel/tug/push_alongside.py:L58-L180] |
+| `transverse_wind_coefficient` | Keyword-only empirical C (Table 4-2), superstructure and hull heights in m, superstructure, hull and longitudinal areas in m2 | UFC 4-159-03 (2020) Eq. 4-2 transverse wind drag coefficient Cyw | [src/digitalmodel/tug/ufc_beam_coefficients.py:L86-L97] |
+| `transverse_wind_shape` | Wind angle from the bow in degrees | Eq. 4-3 shape function fyw (Figure 4-4) | [src/digitalmodel/tug/ufc_beam_coefficients.py:L100-L103] |
+| `wind_yaw_coefficient` | Wind angle 0 to 180 deg and a Table 4-5 row (zero-moment angle, a1, a2) | Eq. 4-8 normalized wind yaw moment coefficient, UFC sign about the centre of gravity | [src/digitalmodel/tug/ufc_beam_coefficients.py:L106-L117] |
+| `ship_parameter_chi` | Keyword-only waterline length, beam and draft in m, midship coefficient, displaced volume in m3 | Eq. 4-10 ship parameter chi = LwL^2 Am/(B V) | [src/digitalmodel/tug/ufc_beam_coefficients.py:L120-L128] |
+| `transverse_current_coefficient` | T/d in [0, 1], chi, optional C1 (3.2) and K (2) | Eq. 4-10 transverse current drag coefficient Cyc (Seelig et al. 1992); out-of-range T/d refused | [src/digitalmodel/tug/ufc_beam_coefficients.py:L131-L138] |
+| `current_eccentricity_ratio` | Current angle in degrees and a Table 4-10 hull | Eq. 4-25 and 4-26 current yaw eccentricity ec/LwL | [src/digitalmodel/tug/ufc_beam_coefficients.py:L141-L147] |
+| `beam_coefficients` | Ship type and yaw row names, Table 4-10 hull, water depth in m and the geometry of the two functions above | Dict: beam wind and current areas, lateral and yaw coefficients for `tug_push_alongside`, the spread over Table 4-2 C and K = 2, 3, 5, references and the yaw-sign and ROM 3.1 gaps | [src/digitalmodel/tug/ufc_beam_coefficients.py:L150-L217] |
 
 The source-file census also includes the initializer described in section 1.
 `constants.py` defines the enum above and the following data: `BP_FACTOR_T_PER_KW`,

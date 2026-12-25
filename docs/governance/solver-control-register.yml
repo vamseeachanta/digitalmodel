@@ -90,9 +90,9 @@ rows:
   C1: not-applicable
   C1_note: 'no solver launch here; ProductionPreflight binds observations to the driver configuration and approval for a launch made outside this scan'
   C2: not-applicable
-  reason: licence-server status query (lmstat); not a solver launch (relevant to C3, not assessed here)
+  reason: licence-server status query (lmstat); not a solver launch (C3 is assessed below)
   C3: not-applicable
-  C3_note: 'the lmstat query is recorded as evidence with a timeout; the admit or refuse decision is made by the caller, outside this scan'
+  C3_note: 'not-applicable because this module launches no solver; it still refuses: _licence raises on a non-zero lmstat return code, non-empty stderr, a stale observation or no free compatible seat (parse_compatible_license), and before_launch rechecks it'
   C4: present
   C4_note: 'the lmstat increment parser refuses an incomplete layout or unsupported expiry text'
   C4_evidence: [{file: src/digitalmodel/ansys/cylinder_diagnostic_resources.py, line: 87}]
@@ -138,7 +138,7 @@ rows:
   - file: src/digitalmodel/ansys/mapdl_queue.py
     line: 278
   C2: not-applicable
-  reason: licence feature query (lmutil lmstat); not a solver launch (relevant to C3, not assessed here)
+  reason: licence feature query (lmutil lmstat); not a solver launch (C3 is assessed below)
   C3: present
   C3_note: 'a seat check runs before each launch; unreadable or ambiguous lmstat counts as zero seats; jobs that never get a seat stay queued after max_idle_checks; the runner classifies licence-denial text as a licence failure, never a result'
   C3_evidence:
@@ -191,10 +191,14 @@ rows:
   - file: src/digitalmodel/solvers/benchmark/solvers.py
     line: 408
   C3: absent
-  C3_note: 'no licence check before the MAPDL launch and no licence-failure class; a denial is reported only as a non-zero return code'
+  C3_note: 'no licence check before the MAPDL launch; a licence denial in bench.out, stdout or stderr is classed as failure_kind license ahead of the exit code (#7392); any other return code than 0 or 8, or a missing fingerprint, fails as solver_error with the log tail'
   C3_evidence:
   - file: src/digitalmodel/solvers/benchmark/solvers.py
     line: 359
+  - file: src/digitalmodel/solvers/benchmark/solvers.py
+    line: 369
+  - file: src/digitalmodel/solvers/benchmark/solvers.py
+    line: 374
   C4: present
   C4_note: 'missing MAPDL elapsed time fails the case; the core count is None without the exact line; parsers in cases.py and the AQWA extractor were not assessed in this row'
   C4_evidence: [{file: src/digitalmodel/solvers/benchmark/solvers.py, line: 379}]
@@ -476,10 +480,16 @@ rows:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
     line: 478
   C3: absent
-  C3_note: 'the installation check looks for the executable at fixed paths only; no licence check, classification or recovery found'
+  C3_note: 'the installation check looks for the executable at fixed paths only; the launched batch script runs orcawave.exe -check-license but offers "Continue anyway? (Y/N)" when it fails, so the check does not fail closed; a licence denial in stdout or stderr is classed as its own failure kind ahead of the exit code (#7050)'
   C3_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
     line: 349
+  - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
+    line: 257
+  - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
+    line: 55
+  - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
+    line: 60
   C4: not-applicable
   C4_note: 'parses no solver output; conversion runs in helper scripts outside the scan'
   C5: not-applicable
