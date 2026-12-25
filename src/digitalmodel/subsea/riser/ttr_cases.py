@@ -9,7 +9,9 @@ tension factors and top offsets into cases, and ``run_ttr_case`` screens one
 case with :func:`digitalmodel.subsea.riser.ttr_screening.screen_ttr`, or with
 :func:`~digitalmodel.subsea.riser.ttr_screening.screen_ttr_with_tensioner`
 when the case holds a hydropneumatic tensioner and a host set-down; the load
-case tension factor is then the nominal one, at zero stroke.
+case tension factor is then the nominal one, at zero stroke. A tensioner case
+may set ``load_case.elastic_stretch`` to couple the riser stretch change into
+the tensioner stroke.
 
 Every riser property, density, criterion and the basis statement are caller
 inputs; this module holds no engineering default and no catalogue row. The
@@ -58,7 +60,8 @@ def ttr_case(*, host_type: str, water_depth_m: float, top_elevation_m: float,
              current_load_n_per_m: float, riser: dict[str, Any], criteria: dict[str, Any],
              basis: str, basis_status: str = "synthetic",
              case_id: str | None = None, tensioner: dict[str, Any] | None = None,
-             host_set_down_m: float | None = None) -> dict[str, Any]:
+             host_set_down_m: float | None = None,
+             elastic_stretch: bool = False) -> dict[str, Any]:
     """Write one TTR as a solver-neutral case spec.
 
     Args:
@@ -73,6 +76,8 @@ def ttr_case(*, host_type: str, water_depth_m: float, top_elevation_m: float,
             ``TENSIONER_KEYS``; ``tension_factor`` is then the nominal one.
         host_set_down_m: Host set-down (m) at this offset; given exactly
             when ``tensioner`` is given.
+        elastic_stretch: Couple the elastic stretch change of the riser into
+            the tensioner stroke; needs ``tensioner``.
     """
     if host_type not in HOST_TYPES:
         raise ValueError(f"host_type must be one of {HOST_TYPES}, got {host_type!r}")
@@ -91,6 +96,10 @@ def ttr_case(*, host_type: str, water_depth_m: float, top_elevation_m: float,
     criteria = _require("criteria", criteria, CRITERIA_KEYS)
     if (tensioner is None) != (host_set_down_m is None):
         raise ValueError("give host_set_down_m exactly when a tensioner is given; no value is defaulted")
+    if not isinstance(elastic_stretch, bool):
+        raise ValueError("elastic_stretch must be True or False")
+    if elastic_stretch and tensioner is None:
+        raise ValueError("elastic_stretch needs a tensioner: the plain screen holds the top tension fixed")
     if tensioner is not None:
         tensioner = _require("tensioner", tensioner, TENSIONER_KEYS)
         set_down = _number("host_set_down_m", host_set_down_m)
@@ -111,6 +120,7 @@ def ttr_case(*, host_type: str, water_depth_m: float, top_elevation_m: float,
     if tensioner is not None:
         spec["structure"]["tensioner"] = tensioner
         spec["load_case"]["host_set_down_m"] = set_down
+        spec["load_case"]["elastic_stretch"] = elastic_stretch
     validate_case_spec(spec)
     return spec
 
@@ -147,7 +157,8 @@ def run_ttr_case(case: dict[str, Any]) -> dict[str, Any]:
     if "tensioner" in s:
         tensioned = screen_ttr_with_tensioner(
             **common, **s["tensioner"], nominal_tension_factor=lc["tension_factor"],
-            host_set_down_m=lc["host_set_down_m"])
+            host_set_down_m=lc["host_set_down_m"],
+            elastic_stretch=lc.get("elastic_stretch", False))
         r = tensioned.screen
     else:
         r = screen_ttr(**common, tension_factor=lc["tension_factor"])
@@ -175,6 +186,8 @@ def run_ttr_case(case: dict[str, Any]) -> dict[str, Any]:
             "tensioner_stroke_ratio": tensioned.tensioner_stroke_ratio,
             "tensioner_stroke_within_capacity": tensioned.tensioner_stroke_within_capacity,
             "tensioner_stiffness_n_per_m": tensioned.tensioner_stiffness_n_per_m,
+            "elastic_stretch_included": tensioned.elastic_stretch_included,
+            "elastic_stretch_change_m": tensioned.elastic_stretch_change_m,
             "not_established": list(tensioned.not_established),
         })
     return out
