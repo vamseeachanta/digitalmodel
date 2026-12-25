@@ -1,0 +1,1 @@
+- riser_fatigue: module report with worked example, builder and rebuild test (#7867).
