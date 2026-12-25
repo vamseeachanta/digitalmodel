@@ -573,6 +573,23 @@ def test_pipelay_installation_catalogue_is_registered_and_recounted(builder):
     assert row["category"] == "Pipelay installation"
     # Orcina S-lay examples E01 (simple and explicit stinger), E02, E03 and E04 (#7542).
     assert row["count"] == len(records) == 5
+
+
+# #7298: the free-span safety factors are a register row; each citation_id resolves in sources.yml.
+def test_free_span_factors_are_registered_with_resolved_citations(builder):
+    path = "data/free_span/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/free_span/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" for r in records)
+    assert {r["citation_id"] for r in records} <= set(citations)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline free spans"
+    assert row["selector"] == "records"
+    # DNV-RP-F105 (2006) Table 2-1 gamma_IL and gamma_CF; Table 2-2 gamma_on (IL, CF), gamma_k and gamma_s.
+    assert row["count"] == len(records) == 6
+    assert row["unit"] == "safety factor records"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 

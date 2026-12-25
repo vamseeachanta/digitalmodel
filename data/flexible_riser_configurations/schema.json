@@ -83,7 +83,8 @@
             "steep_wave",
             "pliant_wave",
             "lazy_s",
-            "steep_s"
+            "steep_s",
+            "pliant_s"
           ]
         },
         "host_type": {
@@ -685,6 +686,56 @@
                   "minimum": 0
                 }
               }
+            },
+            "tether": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "link",
+                "link_type",
+                "anchor_position_m",
+                "line_arclength_m",
+                "arclength_from",
+                "unstretched_length_m",
+                "axial_stiffness_n"
+              ],
+              "properties": {
+                "link": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "link_type": {
+                  "enum": [
+                    "tether"
+                  ]
+                },
+                "anchor_position_m": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "line_arclength_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "arclength_from": {
+                  "enum": [
+                    "End A",
+                    "End B"
+                  ]
+                },
+                "unstretched_length_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "axial_stiffness_n": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
             }
           }
         }
@@ -694,7 +745,10 @@
           "if": {
             "properties": {
               "configuration": {
-                "const": "steep_s"
+                "enum": [
+                  "steep_s",
+                  "pliant_s"
+                ]
               }
             },
             "required": [
@@ -721,6 +775,27 @@
                   ]
                 }
               ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "configuration": {
+                "const": "pliant_s"
+              }
+            },
+            "required": [
+              "configuration"
+            ]
+          },
+          "then": {
+            "properties": {
+              "lower_line": {
+                "required": [
+                  "tether"
+                ]
+              }
             }
           }
         }

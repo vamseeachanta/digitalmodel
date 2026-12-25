@@ -178,7 +178,9 @@
               "jumper",
               "lazy_wave",
               "steep_s_upper",
-              "steep_s_lower"
+              "steep_s_lower",
+              "pliant_s_upper",
+              "pliant_s_lower"
             ]
           },
           "water_depth_m": {
