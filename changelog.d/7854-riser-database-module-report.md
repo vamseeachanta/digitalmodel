@@ -1,1 +1,2 @@
 - riser_database (#7854): module report of the core sub-package in `docs/reports/modules/riser_database/` with its builder and rebuild test. `RiserDatabase.load` raises `RiserDatabaseError` for a malformed manifest table entry (digest missing or not 64 hex characters, entry not a mapping); it raised KeyError or TypeError. `get_dnv_safety_class_factor` refuses a boolean override; True had returned 1.0.
+  The capability report inventory counts the new report, and the implementation map moves `_load_table` and `RiserDatabase.load` to their new lines (273 and 334).
