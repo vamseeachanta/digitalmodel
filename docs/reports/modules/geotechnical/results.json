@@ -1,4 +1,66 @@
 {
+  "anchors": {
+    "drag": {
+      "soft_clay": {
+        "anchor_type": "stevpris_mk3",
+        "anchor_weight_kn": 44.482216152605,
+        "design_standard": "DNV-RP-E301",
+        "efficiency": 18.88103760403063,
+        "holding_capacity_kn": 839.8703958879537,
+        "notes": [],
+        "soil_type": "soft_clay",
+        "standard": "NAVFAC SP-2209-OCN"
+      },
+      "stiff_clay": {
+        "anchor_type": "stevpris_mk3",
+        "anchor_weight_kn": 44.482216152605,
+        "design_standard": "DNV-RP-E301",
+        "efficiency": 20.99022251794154,
+        "holding_capacity_kn": 933.6916151343523,
+        "notes": [],
+        "soil_type": "stiff_clay",
+        "standard": "NAVFAC SP-2209-OCN"
+      }
+    },
+    "fos": {
+      "actual_fos": 2.0817952214571984,
+      "passes": true,
+      "required_fos": 1.5
+    },
+    "inputs": {
+      "alpha": 0.65,
+      "demand_kn": 1000.0,
+      "diameter_m": 5.0,
+      "drag_anchor_type": "stevpris_mk3",
+      "drag_weight_kips": 10.0,
+      "length_m": 10.0,
+      "nc": 9.0,
+      "required_fos": 1.5,
+      "su_kpa": 10.0,
+      "wall_thickness_m": 0.04
+    },
+    "refusals": {
+      "caisson diameter 10**400": "ValueError: diameter_m must be finite and positive, got an integer too large for a float",
+      "caisson diameter 1e200": "ValueError: outer_friction_kn is not finite for these inputs (float overflow)",
+      "caisson su numpy True": "ValueError: su_kpa must be a number, not a boolean, got True",
+      "drag anchor weight 10**400": "ValueError: anchor_weight_kn must be finite and positive, got an integer too large for a float",
+      "drag anchor weight True": "ValueError: anchor_weight_kn must be a number, not a boolean, got True",
+      "drag anchor weight numpy True": "ValueError: anchor_weight_kn must be a number, not a boolean, got True",
+      "drag soil type ['soft_clay']": "ValueError: soil_type must be text, got list",
+      "fos 1e308 / 1e-300": "ValueError: capacity_kn / demand_kn is not finite for these inputs (float overflow)",
+      "fos capacity True": "ValueError: capacity_kn must be a number, not a boolean, got True",
+      "fos demand 10**400": "ValueError: demand_kn must be finite and positive, got an integer too large for a float"
+    },
+    "suction": {
+      "governing_mechanism": "wall_pullout",
+      "plug_uplift_capacity_kn": 2788.1634800609418,
+      "reverse_end_bearing_kn": 56.096278422499445,
+      "skin_friction_kn": 2025.698943034699,
+      "standard": "DNV-RP-E303",
+      "total_capacity_kn": 2081.7952214571983,
+      "wall_pullout_capacity_kn": 2081.7952214571983
+    }
+  },
   "axial_curves": {
     "clay_qz": {
       "displacements_m": [
@@ -699,6 +761,18 @@
       "kN/m2",
       "kN/m2"
     ],
+    "anchors": {
+      "alpha": 0.65,
+      "demand_kn": 1000.0,
+      "diameter_m": 5.0,
+      "drag_anchor_type": "stevpris_mk3",
+      "drag_weight_kips": 10.0,
+      "length_m": 10.0,
+      "nc": 9.0,
+      "required_fos": 1.5,
+      "su_kpa": 10.0,
+      "wall_thickness_m": 0.04
+    },
     "axial": {
       "annulus_bearing_kpa": 3000.0,
       "full_base_bearing_kpa": 2000.0,
