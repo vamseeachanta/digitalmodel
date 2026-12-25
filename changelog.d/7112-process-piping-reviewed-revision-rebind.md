@@ -1,1 +1,1 @@
-- `process_piping` module report: the reviewed source revision is rebound to main commit c0011916, which holds the bound bytes; branch commit 6452089 was dropped by the squash merge of #7950 (#7112).
+- `process_piping` module report revision K: the reviewed source revision is rebound to main commit c0011916, which holds the bound bytes; branch commit 6452089 was dropped by the squash merge of #7950 (#7112). No reported value changes.
