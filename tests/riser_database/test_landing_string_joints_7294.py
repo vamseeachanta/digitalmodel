@@ -169,3 +169,66 @@ def test_joint_row_returns_one_row_by_id_and_refuses_an_unknown_id():
     assert row["spec_no"] == "DP-6.625-05" and row["built_in_length_ft"] == 32.0
     with pytest.raises(KeyError):
         lsj.joint_row("no-such-joint")
+
+
+# Combined tension, pressure and torsion on the tube body (von Mises).
+PSI = LBF / IN**2
+
+
+def _vm_closed_form(od_in, wall_in, tw_n, p_in_pa, p_out_pa, torque_n_m, r_in):
+    # Lame stresses and torsional shear at radius r_in, written here with math only.
+    b, a = od_in / 2 * IN, (od_in / 2 - wall_in) * IN
+    r = r_in * IN
+    sa = tw_n / (math.pi * (b * b - a * a))
+    k = (p_in_pa * a * a - p_out_pa * b * b) / (b * b - a * a)
+    m = (p_in_pa - p_out_pa) * a * a * b * b / (b * b - a * a)
+    st, sr = k + m / r**2, k - m / r**2
+    tau = torque_n_m * r / (math.pi / 2 * (b**4 - a**4))
+    return math.sqrt(((sa - st) ** 2 + (st - sr) ** 2 + (sr - sa) ** 2) / 2 + 3 * tau**2)
+
+
+def test_pure_torsion_at_the_sheet_torsional_yield_reaches_the_sheet_yield_stress():
+    # DP-6.625-04 tube: torsional yield 210,000 lbf-ft; yield stress = tensile yield / area.
+    vm = lsj.tube_von_mises(6.625 * IN, 0.625 * IN, axial_force_n=0.0, inside_pressure_pa=0.0,
+                            outside_pressure_pa=0.0, torque_n_m=210000.0 * LBF * FT)
+    assert vm["von_mises_pa"] / (1590400.0 / 11.781 * PSI) == pytest.approx(1.0, abs=2e-3)
+    assert vm["surface"] == "outer"
+
+
+def test_tube_von_mises_equals_the_lame_closed_form_at_bore_and_outer_surface():
+    args = dict(axial_force_n=2.0e6, inside_pressure_pa=30e6, outside_pressure_pa=20e6,
+                torque_n_m=40e3)
+    vm = lsj.tube_von_mises(6.625 * IN, 0.625 * IN, **args)
+    hand = [_vm_closed_form(6.625, 0.625, 2.0e6, 30e6, 20e6, 40e3, r) for r in (2.6875, 3.3125)]
+    assert vm["von_mises_pa"] == pytest.approx(max(hand), rel=1e-12)
+    assert vm["surface"] == ("bore" if hand[0] >= hand[1] else "outer")
+
+
+def test_screen_combined_utilisation_equals_tension_only_without_pressure_or_torque(rows):
+    dry = INPUTS | {"inside_fluid_density_kg_m3": 0.0, "outside_fluid_density_kg_m3": 0.0}
+    top = lsj.tension_screen([(rows["DP-6.625-04"]["id"], 300)], **dry)["sections"][0]
+    assert top["combined_utilisation"] == pytest.approx(top["tube_utilisation"], rel=1e-12)
+
+
+def test_screen_combined_utilisation_with_pressure_and_torque_by_hand(rows):
+    stack = [("DP-6.625-04", 150), ("DP-6.625-05", 150)]
+    inputs = INPUTS | {"surface_pressure_pa": 20e6, "surface_torque_n_m": 30000.0 * LBF * FT}
+    result = lsj.tension_screen([(rows[s]["id"], n) for s, n in stack], **inputs)
+    second = result["sections"][1]
+    z = second["depth_top_m"]
+    p_i, p_o = 20e6 + 1025.0 * G * z, 1025.0 * G * z
+    tw = second["tube_wall_tension_top_n"]
+    hand = max(_vm_closed_form(6.625, 0.625, tw, p_i, p_o, 30000.0 * LBF * FT, r)
+               for r in (2.6875, 3.3125))
+    area = math.pi / 4 * (6.625**2 - 5.375**2) * IN**2
+    sy = rows["DP-6.625-05"]["tube_tensile_yield_lbf"] * LBF / area
+    assert second["combined_utilisation"] == pytest.approx(hand / (0.9 * sy), rel=1e-12)
+    assert result["governing"]["utilisation"] >= second["combined_utilisation"]
+    assert "von Mises" in result["criterion"]
+    assert not any("combined tension" in t for t in result["not_established"])
+
+
+def test_surface_torque_is_checked(rows):
+    with pytest.raises(ValueError):
+        lsj.tension_screen([(rows["DP-6.625-04"]["id"], 10)],
+                           **(INPUTS | {"surface_torque_n_m": float("inf")}))
