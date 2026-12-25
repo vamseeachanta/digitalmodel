@@ -1,11 +1,11 @@
 # Safety-case module report
 
 The [module report](index.html) reviews `src/digitalmodel/asset_integrity/safety_case`
-(ALARP classification, gross-disproportion check, MAH register and the two
-scenario helpers), works a synthetic case by hand and sweeps the individual
-risk and the measure cost. It records one fixed defect (an overflowing risk
-product returned inf) and four open findings. The bow-tie sub-module is left
-to a follow-up report.
+(ALARP classification, gross-disproportion check, MAH register, the two
+scenario helpers and the bow-tie LOPA), works a synthetic case by hand and
+sweeps the individual risk, the measure cost and the tolerable frequency. It
+records one fixed defect (an overflowing risk product returned inf) and five
+open findings.
 
 Rebuild from the repository root:
 

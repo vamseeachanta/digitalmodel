@@ -18,10 +18,11 @@ CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
         "Initial module report: code review, ALARP region classification, "
-        "gross-disproportion check and the MAH register worked by hand with "
-        "two sweeps. risk_from_likelihood_consequence now raises ValueError "
-        "when the product overflows; it had returned inf, which classify_risk "
-        "then accepted as an ordinary intolerable risk."
+        "gross-disproportion check, the MAH register and a two-threat bow-tie "
+        "LOPA with the required SIF worked by hand, with three sweeps. "
+        "risk_from_likelihood_consequence now raises ValueError "
+        "when the product overflows; it had returned inf to the caller although "
+        "it refuses non-finite inputs."
     ),
 }]
 SOURCES = [
@@ -33,12 +34,23 @@ SOURCES = [
     "scripts/reports/build_safety_case_module_report.py",
     "tests/reporting/test_safety_case_module_report.py",
     "tests/asset_integrity/test_alarp_demonstration.py",
+    f"{PACKAGE}/data/lopa_criteria.yml",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
-BOWTIE = {"BarrierSide", "BowTie", "BowTieResult", "LopaCriteria", "SIFRequirement",
-          "analyse_bowtie", "load_lopa_criteria", "required_sif", "to_major_accident_hazard"}
 INVENTORY = {
+    "BarrierSide": ("-", "PREVENTIVE or MITIGATIVE."),
+    "BowTie": (
+        "Top event; threats [1/yr] with initiating elements; consequences with modifiers [-] and tolerable frequency [1/yr]; barriers with PFD [-] or SIF reliability.",
+        "Validated bow tie; unique ids; each barrier on a known path of its side; YAML or JSON reader.",
+    ),
+    "BowTieResult": ("-", "Top-event frequency, threat and consequence paths, barrier credits, governing threat."),
+    "LopaCriteria": ("-", "One edition of credit limits; bpcs_min_pfd = 1 / RRF_max."),
+    "SIFRequirement": ("-", "Required PFD and SIL band; check(pfd) passes when PFD ≤ required."),
+    "analyse_bowtie": ("BowTie; criteria (default IEC 61511-1 2016 entry, status unverified).", "BowTieResult."),
+    "load_lopa_criteria": ("Edition key; optional path.", "LopaCriteria from data/lopa_criteria.yml; no fallback."),
+    "required_sif": ("Tolerable and unmitigated frequency [1/yr].", "SIFRequirement; PFD_req = f_tol / f_c."),
+    "to_major_accident_hazard": ("BowTieResult; consequence id; fatalities per event [-].", "MajorAccidentHazard with f_c and credited barrier names."),
     "ALARPRegion": ("-", "Enum of the three regions."),
     "ALARPThresholds": (
         "Upper intolerable and lower broadly acceptable lines [1/yr]; defaults 1e-3 and 1e-6.",
@@ -75,6 +87,22 @@ INPUTS = {
     "line_break_frequency_per_year": 0.02, "line_break_fatalities": 0.5,
     "transits_per_year": 1000.0, "collision_probability_per_transit": 0.0002,
     "fatalities_per_collision": 0.5,
+    "bowtie": {
+        "threats": {"T1": {"frequency_per_year": 0.1, "initiating_elements": ["BPCS-1"]},
+                    "T2": {"frequency_per_year": 0.4, "initiating_elements": []}},
+        "barriers": [
+            {"id": "B1", "name": "BPCS high-pressure trip", "side": "preventive", "path": "T1", "pfd": 0.1, "elements": ["BPCS-1"], "bpcs": True},
+            {"id": "B2", "name": "Relief valve", "side": "preventive", "path": "T1", "pfd": 0.01, "elements": [], "bpcs": False},
+            {"id": "B3", "name": "BPCS leak isolation", "side": "preventive", "path": "T2", "pfd": 0.01, "elements": ["BPCS-2"], "bpcs": True},
+            {"id": "B4", "name": "Operator response", "side": "preventive", "path": "T2", "pfd": 0.1, "elements": ["PT-7"], "bpcs": False},
+            {"id": "B5", "name": "Gas detection isolation", "side": "preventive", "path": "T2", "pfd": 0.05, "elements": ["PT-7"], "bpcs": False},
+            {"id": "B6", "name": "Deluge", "side": "mitigative", "path": "C1", "pfd": 0.1, "elements": [], "bpcs": False},
+        ],
+        "ignition_probability": 0.1, "occupancy_probability": 0.5,
+        "tolerable_frequency_per_year": 1.0e-6, "fatalities_per_event": 0.5,
+        "sif_lambda_du_per_hour": 1.0e-6, "sif_proof_test_interval_hours": 8760.0,
+        "sweep_tolerable_per_year": [1.0e-4, 1.0e-5, 1.0e-6, 1.0e-7, 1.0e-8, 1.0e-10],
+    },
 }
 
 
@@ -107,6 +135,64 @@ def hazard_row(hazard):
             "fatalities_per_event": hazard.fatalities_per_event,
             "expected_fatalities_per_year": hazard.expected_fatalities_per_year,
             "status": hazard.status.value}
+
+
+def requirement_row(req):
+    return {"tolerable": req.tolerable_frequency_per_year, "required_pfd": req.required_pfd,
+            "sif_needed": req.sif_needed, "sil": None if req.sil is None else int(req.sil),
+            "message": req.message}
+
+
+def bowtie_case(b):
+    """Analyse the synthetic bow tie through the public API."""
+    from digitalmodel.asset_integrity.safety_case import (
+        BarrierSide, BowTie, analyse_bowtie, required_sif, to_major_accident_hazard,
+    )
+    from digitalmodel.asset_integrity.safety_case.bowtie import (
+        Barrier, ConditionalModifier, Consequence, SIFReliability, Threat,
+    )
+
+    bowtie = BowTie(
+        top_event="Loss of containment (synthetic)",
+        threats=tuple(Threat(threat_id=k, description=f"Threat {k}", frequency_basis="[H] synthetic",
+                             frequency_per_year=v["frequency_per_year"],
+                             initiating_elements=tuple(v["initiating_elements"]))
+                      for k, v in b["threats"].items()),
+        consequences=(Consequence(
+            consequence_id="C1", description="Jet fire (synthetic)",
+            modifiers=(ConditionalModifier(name="ignition", probability=b["ignition_probability"], basis="[H] synthetic"),
+                       ConditionalModifier(name="occupancy", probability=b["occupancy_probability"], basis="[H] synthetic")),
+            tolerable_frequency_per_year=b["tolerable_frequency_per_year"], tolerable_basis="[H] synthetic"),),
+        barriers=tuple(Barrier(barrier_id=x["id"], name=x["name"], side=BarrierSide(x["side"]), path=x["path"],
+                               pfd=x["pfd"], pfd_basis="[H] synthetic", elements=tuple(x["elements"]),
+                               bpcs=x["bpcs"]) for x in b["barriers"]),
+    )
+    result = analyse_bowtie(bowtie)
+    path = result.consequences[0]
+    sif = SIFReliability(architecture="1oo1", lambda_du_per_hour=b["sif_lambda_du_per_hour"],
+                         proof_test_interval_hours=b["sif_proof_test_interval_hours"])
+    check = path.sif_requirement.check(sif.pfd_avg)
+    hazard = to_major_accident_hazard(
+        result, "C1", hazard_id="bowtie-C1", fatalities_per_event=b["fatalities_per_event"],
+        consequence_basis="[H] synthetic", responsible_roles=("Process safety engineer",))
+    return {
+        "top_event_frequency_per_year": result.top_event_frequency_per_year,
+        "threats": [{"threat_id": t.threat_id, "frequency_per_year": t.frequency_per_year,
+                     "share": t.share, "credited": list(t.credited_barrier_ids)} for t in result.threats],
+        "governing_threat_id": result.governing_threat_id,
+        "credits": [{"barrier_id": c.barrier_id, "claimed_pfd": c.claimed_pfd,
+                     "credited_pfd": c.credited_pfd, "capped": c.capped,
+                     "conflicts_with": c.conflicts_with, "shared": list(c.shared_elements)}
+                    for c in result.barrier_credits],
+        "consequence_frequency_per_year": path.frequency_per_year,
+        "modifier_product": path.modifier_product,
+        "requirement": requirement_row(path.sif_requirement),
+        "sif_check": {"pfd": check.pfd, "sil": int(check.sil), "meets": check.meets},
+        "hazard": hazard_row(hazard),
+        "hazard_barriers": list(hazard.barriers),
+        "tolerable_sweep": [requirement_row(required_sif(t, path.frequency_per_year))
+                            for t in b["sweep_tolerable_per_year"]],
+    }
 
 
 def calculate():
@@ -160,6 +246,7 @@ def calculate():
         "register": [hazard_row(h) for h in register.hazards],
         "collision_missing_inputs": list(incomplete.missing_inputs),
         "csv_round_trip_equal": round_trip == register,
+        "bowtie": bowtie_case(i["bowtie"]),
     }
 
 
@@ -171,11 +258,15 @@ def inventory_rows():
         if isinstance(node, ast.Assign) and any(
                 isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets):
             names = [e.value for e in node.value.elts]
-    if set(names) != set(INVENTORY) | BOWTIE:
+    if set(names) != set(INVENTORY):
         raise ValueError("Public API inventory has drifted from __all__")
     return "".join(
         f"<tr><td><code>{html.escape(n)}</code></td><td>{html.escape(INVENTORY[n][0])}</td>"
-        f"<td>{html.escape(INVENTORY[n][1])} [S]</td></tr>" for n in names if n in INVENTORY)
+        f"<td>{html.escape(INVENTORY[n][1])} [S]</td></tr>" for n in names)
+
+
+def credited_text(credit):
+    return "not credited" if credit["credited_pfd"] is None else f"{credit['credited_pfd']:.3g}"
 
 
 def fmt(value):
@@ -209,6 +300,24 @@ def render(data):
         f"<td>{fmt(h['fatalities_per_event'])}</td><td>{fmt(h['expected_fatalities_per_year'])}</td>"
         f"<td>{esc(h['status'])}</td></tr>" for h in data["register"])
     t = data["mooring_tension_kn"]
+    bt, bi = data["bowtie"], i["bowtie"]
+    barrier_rows = "".join(
+        f"<tr><td>{esc(x['id'])}</td><td>{esc(x['name'])}</td><td>{esc(x['side'])}</td><td>{esc(x['path'])}</td>"
+        f"<td>{x['pfd']}</td><td>{esc(', '.join(x['elements']) or '-')}</td><td>{'yes' if x['bpcs'] else 'no'}</td></tr>"
+        for x in bi["barriers"])
+    credit_rows = "".join(
+        f"<tr><td>{esc(c['barrier_id'])}</td><td>{c['claimed_pfd']:.3g}</td>"
+        f"<td>{credited_text(c)}</td>"
+        f"<td>{'yes' if c['capped'] else 'no'}</td>"
+        f"<td>{esc(', '.join(c['shared']) or '-')}{(' (with ' + esc(c['conflicts_with']) + ')') if c['conflicts_with'] else ''}</td></tr>"
+        for c in bt["credits"])
+    threat_rows = "".join(
+        f"<tr><td>{esc(p['threat_id'])}</td><td>{p['frequency_per_year']:.3e}</td><td>{p['share']:.4f}</td>"
+        f"<td>{esc(', '.join(p['credited']))}</td></tr>" for p in bt["threats"])
+    sil_rows = "".join(
+        f"<tr><td>{r['tolerable']:.1e}</td><td>{r['required_pfd']:.3e}</td><td>{'yes' if r['sif_needed'] else 'no'}</td>"
+        f"<td>{'-' if r['sil'] is None else r['sil']}</td><td>{esc(r['message'])}</td></tr>"
+        for r in bt["tolerable_sweep"])
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -217,16 +326,16 @@ pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
 <header><h1>Safety-case module report</h1>
-<p>ALARP region classification, the gross-disproportion check and the major-accident-hazard register; draft for technical review.</p></header>
+<p>ALARP region classification, the gross-disproportion check, the major-accident-hazard register and the bow-tie LOPA; draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For a synthetic event frequency of 1.0e-3 per year and a conditional fatality probability of 0.2, the public API gives an individual risk of {data['irpa_per_year']:.1e} per year. Against the module default lines of 1e-3 and 1e-6 per year that risk is in the region <code>{esc(w['region'])}</code>, so an ALARP demonstration is required [H, S]. A measure costing 2.0e6 against a monetised benefit of 1.0e6 with GDF 3 has a ratio of {g['ratio']:.3f}; 2.0e6 &lt; 3 × 1.0e6, so the measure is required [H, S]. The register entries give 0.01 and 0.1 expected fatalities per year for the line-break and collision scenarios; the third entry has no collision probability and stays NOT_EVALUATED [H, S]. Every value agrees with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found one defect, now fixed: <code>risk_from_likelihood_consequence(1e200, 1e200)</code> returned inf, which <code>classify_risk</code> rejects only when passed directly. It now raises ValueError (F1). Four findings are recorded in section 8 without a change in method. The module sets no acceptance criterion of its own; the default lines are the module's stated R2P2 worker values, and their R2P2 paragraph locators are not established in this report (section 8, F2).</p>
+<p>For a synthetic event frequency of 1.0e-3 per year and a conditional fatality probability of 0.2, the public API gives an individual risk of {data['irpa_per_year']:.1e} per year. Against the module default lines of 1e-3 and 1e-6 per year that risk is in the region <code>{esc(w['region'])}</code>, so an ALARP demonstration is required [H, S]. A measure costing 2.0e6 against a monetised benefit of 1.0e6 with GDF 3 has a ratio of {g['ratio']:.3f}; 2.0e6 &lt; 3 × 1.0e6, so the measure is required [H, S]. The register entries give 0.01 and 0.1 expected fatalities per year for the line-break and collision scenarios; the third entry has no collision probability and stays NOT_EVALUATED [H, S]. In the two-threat bow tie the top event occurs {bt['top_event_frequency_per_year']:.1e} times per year and the jet-fire path {bt['consequence_frequency_per_year']:.1e} times per year; against a tolerable {bi['tolerable_frequency_per_year']:.0e} per year a new SIF needs PFD ≤ {bt['requirement']['required_pfd']:.4f}, the SIL {bt['requirement']['sil']} band, and a 1oo1 SIF with PFDavg {bt['sif_check']['pfd']:.2e} meets it [H, S]. Every value agrees with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed: <code>risk_from_likelihood_consequence(1e200, 1e200)</code> returned inf, although the function refuses non-finite inputs. It now raises ValueError (F1). The bow-tie review found no defect. Five findings are recorded in section 8 without a change in method. The module sets no acceptance criterion of its own; the default lines are the module's stated R2P2 worker values, and their R2P2 paragraph locators are not established in this report (section 8, F2).</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> supports a safety case for a floating asset: a validated hazard inventory with CSV exchange, the three-region ALARP classification of an individual risk per annum, a gross-disproportion cost-benefit test, and two scenario helpers (mooring line break and passing-traffic collision) that form register entries from supplied frequencies and consequences [S]. This report covers <code>alarp_demonstration</code>, <code>mah_register</code>, <code>qra_mooring_failure</code> and <code>qra_vessel_collision</code>. The bow-tie and LOPA sub-module <code>bowtie.py</code> (618 lines, nine public names) is left to a follow-up report.</p>
+<p>The package <code>{PACKAGE}</code> supports a safety case for a floating asset: a validated hazard inventory with CSV exchange, the three-region ALARP classification of an individual risk per annum, a gross-disproportion cost-benefit test, and two scenario helpers (mooring line break and passing-traffic collision) that form register entries from supplied frequencies and consequences [S]. This report covers all five sub-modules: <code>alarp_demonstration</code>, <code>mah_register</code>, <code>qra_mooring_failure</code>, <code>qra_vessel_collision</code> and the bow-tie LOPA <code>bowtie</code>.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not facility data, a failure-rate source or a value of preventing a fatality. The monetised benefit is a synthetic currency amount.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -239,25 +348,40 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Catenary: depth, length, submerged weight, pretension</td><td>100; 500; 1000; 300</td><td>m; m; N/m; kN</td><td>[H], as the shipped example</td></tr>
 <tr><td>Line-break frequency and fatalities per break</td><td>{i['line_break_frequency_per_year']}; {i['line_break_fatalities']}</td><td>1/yr; -</td><td>[H]</td></tr>
 <tr><td>Transits, collision probability per transit, fatalities per collision</td><td>{i['transits_per_year']:.0f}; {i['collision_probability_per_transit']}; {i['fatalities_per_collision']}</td><td>1/yr; -; -</td><td>[H]</td></tr>
+<tr><td>Bow-tie threat frequencies T1, T2</td><td>0.1; 0.4</td><td>1/yr</td><td>[H]</td></tr>
+<tr><td>Ignition and occupancy probabilities on C1</td><td>{bi['ignition_probability']}; {bi['occupancy_probability']}</td><td>-</td><td>[H]</td></tr>
+<tr><td>Tolerable frequency of C1; fatalities per event</td><td>{bi['tolerable_frequency_per_year']:.0e}; {bi['fatalities_per_event']}</td><td>1/yr; -</td><td>[H]</td></tr>
+<tr><td>BPCS maximum risk reduction</td><td>10</td><td>-</td><td>[C] <code>data/lopa_criteria.yml</code>, IEC 61511-1 (2016) 9.3, status unverified (F6)</td></tr>
+<tr><td>SIF λ<sub>DU</sub> and proof-test interval, 1oo1</td><td>{bi['sif_lambda_du_per_hour']:.0e}; {bi['sif_proof_test_interval_hours']:.0f}</td><td>1/h; h</td><td>[H]</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
+<table><thead><tr><th>Barrier</th><th>Name</th><th>Side</th><th>Path</th><th>Claimed PFD [-]</th><th>Elements</th><th>BPCS</th></tr></thead><tbody>{barrier_rows}</tbody></table>
+<p class="caption">Table 3. Synthetic bow-tie barriers [H]; T1 is caused by a failure of element BPCS-1.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Individual risk per annum IRPA = f × P(fatality | event) [S]. The region is Intolerable for IRPA ≥ upper line, Broadly Acceptable for IRPA ≤ lower line, and Tolerable/ALARP between them; a value equal to a line takes the outer region [S]. Gross disproportion: the measure is required if and only if cost &lt; GDF × benefit; the ratio cost / benefit is reported [S]. A register entry's expected fatalities per year is f × N, the PLL contribution of one scenario (the module cites IMO MSC-MEPC.2/Circ.12/Rev.2, appendix 5, section 3.2.3) [S]. The collision frequency is transits per year × collision probability per transit [S]. The register returns no total, because alternative scenarios can overlap [S].</p>
+<p>Bow tie (the module cites CCPS 2001 chapter 7 and the IEC 61511-3:2016 Annex F method): threat path f<sub>i</sub> = F<sub>i</sub> × ∏ credited preventive PFD; top event f<sub>top</sub> = Σ f<sub>i</sub>; consequence path f<sub>c</sub> = f<sub>top</sub> × ∏ modifiers × ∏ credited mitigative PFD; required SIF PFD = f<sub>tol</sub> / f<sub>c</sub> [S]. Credit rules: a barrier sharing an element with its threat's initiating cause is not credited; a BPCS layer is credited at no better than PFD = 1 / RRF<sub>max</sub>; of barriers on one path sharing an element, the lower credited PFD is credited and the other is not [S]. The SIL band follows <code>sil_analysis.classify_sil</code> with the lower edge inclusive; a 1oo1 SIF has PFDavg = λ<sub>DU</sub> T / 2 [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
-<p class="caption">Table 3. Public names covered (package <code>__all__</code> without the nine bow-tie names).</p>
+<p class="caption">Table 4. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
 <p>IRPA = 1.0e-3 × 0.2 = 2.0e-4 per year. 1e-6 &lt; 2.0e-4 &lt; 1e-3, so the region is Tolerable/ALARP and a demonstration is required [H].</p>
 <p>Gross disproportion: GDF × benefit = 3 × 1.0e6 = 3.0e6. A cost of 2.0e6 is below 3.0e6, so the measure is required; ratio 2.0e6 / 1.0e6 = 2.000. At a cost of 3.0e6 the cost equals GDF × benefit and the measure is grossly disproportionate (the test is strict) [H].</p>
 <p>Register: catenary top tension T = H + w h, so H = 300 − 1000 × 100 / 1000 = 200 kN; the API returns T = {t['top']:.3f} kN and H = {t['horizontal']:.3f} kN, kept as context only [H, S]. Line break: 0.02 × 0.5 = 0.01 fatalities per year. Collision: 1000 × 0.0002 = 0.2 collisions per year, × 0.5 = 0.1 fatalities per year. Without a collision probability and a consequence, the third entry has no value and lists the missing fields {esc(', '.join(data['collision_missing_inputs']))} [H, S].</p>
+<p>Bow tie, T1: B1 shares BPCS-1 with the initiating cause and is not credited; B2 is credited, so f<sub>1</sub> = 0.1 × 0.01 = 1.0e-3 per year. T2: B3 claims 0.01 but is a BPCS layer, credited at 1 / 10 = 0.1; B5 (0.05) and B4 (0.1) share PT-7, so B5, the lower, is credited and B4 is not; f<sub>2</sub> = 0.4 × 0.1 × 0.05 = 2.0e-3 per year. f<sub>top</sub> = 3.0e-3 per year; shares 1/3 and 2/3; T2 governs. C1: f<sub>c</sub> = 3.0e-3 × 0.1 × 0.5 × 0.1 = 1.5e-5 per year. PFD<sub>req</sub> = 1e-6 / 1.5e-5 = 0.0667, in [0.01, 0.1), so SIL 1. The 1oo1 SIF: 1e-6 × 8760 / 2 = 4.38e-3 ≤ 0.0667, so it meets the requirement (its own band is SIL 2). Register record: 1.5e-5 × 0.5 = 7.5e-6 fatalities per year [H].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/reporting/test_safety_case_module_report.py</code> asserts every value above against the hand arithmetic written out with numbers, checks each sweep row against the boundary rules, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/asset_integrity/test_alarp_demonstration.py</code> holds the F1 overflow test. The comparator is hand calculation; no independent reference calculation or published worked example exists for this arithmetic in the repository.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>IRPA [1/yr]</th><th>Region</th><th>ALARP demonstration</th></tr></thead><tbody>{sweep_rows}</tbody></table>
-<p class="caption">Table 4. IRPA sweep with the default lines; 1e-6 and 1e-3 sit on the lines and take the outer regions.</p>
+<p class="caption">Table 5. IRPA sweep with the default lines; 1e-6 and 1e-3 sit on the lines and take the outer regions.</p>
 <table><thead><tr><th>Cost [currency]</th><th>Cost / benefit [-]</th><th>Grossly disproportionate</th><th>Measure required</th></tr></thead><tbody>{cost_rows}</tbody></table>
-<p class="caption">Table 5. Cost sweep at benefit 1.0e6 and GDF 3; the change of disposition is at cost = 3.0e6.</p>
+<p class="caption">Table 6. Cost sweep at benefit 1.0e6 and GDF 3; the change of disposition is at cost = 3.0e6.</p>
 <table><thead><tr><th>Hazard</th><th>Frequency [1/yr]</th><th>Fatalities per event [-]</th><th>Expected fatalities [1/yr]</th><th>Status</th></tr></thead><tbody>{reg_rows}</tbody></table>
-<p class="caption">Table 6. Register entries; the CSV round trip returns an equal register: {'yes' if data['csv_round_trip_equal'] else 'no'}.</p>
+<p class="caption">Table 7. Register entries; the CSV round trip returns an equal register: {'yes' if data['csv_round_trip_equal'] else 'no'}.</p>
+<table><thead><tr><th>Barrier</th><th>Claimed PFD</th><th>Credited PFD</th><th>BPCS capped</th><th>Shared elements</th></tr></thead><tbody>{credit_rows}</tbody></table>
+<p class="caption">Table 8. Bow-tie barrier credit from the public API.</p>
+<table><thead><tr><th>Threat</th><th>Frequency [1/yr]</th><th>Share [-]</th><th>Credited barriers</th></tr></thead><tbody>{threat_rows}</tbody></table>
+<p class="caption">Table 9. Threat paths; governing threat {esc(bt['governing_threat_id'])}.</p>
+<table><thead><tr><th>Tolerable f [1/yr]</th><th>Required PFD [-]</th><th>SIF needed</th><th>SIL</th><th>Message</th></tr></thead><tbody>{sil_rows}</tbody></table>
+<p class="caption">Table 10. Tolerable-frequency sweep at f<sub>c</sub> = 1.5e-5 per year; required_sif output.</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -266,15 +390,17 @@ nav a {{ margin-right: 1em; }}
 <li><b>F3, open.</b> The default GDF of 3 and the docstring range "~1 to ~10" carry no cited source [S]. A GDF is a project choice; the default is recommended to be removed or cited.</li>
 <li><b>F4, open.</b> With cost = 0 and benefit = 0 the result is grossly disproportionate (0 ≥ 0) while the ratio reads 0.0, below any GDF [S]. The two fields disagree; the intended disposition of a measure with no benefit needs a decision.</li>
 <li><b>F5, open.</b> <code>ALARPThresholds</code> accepts an upper line above 1 per year, which is not a probability per annum [S].</li>
-<li>NOT_EVALUATED: the bow-tie and LOPA sub-module, failure-rate data, consequence modelling, societal risk (F-N curves), NORSOK Z-013 and ISO 17776 clause checks, and any regulatory acceptance.</li>
+<li><b>F6, open.</b> The BPCS credit limit (RRF 10) is read from <code>data/lopa_criteria.yml</code>, whose IEC 61511-1 (2016) entry has status unverified: the sub-clause and page are not established against a held copy [C].</li>
+<li>NOT_EVALUATED: failure-rate data, consequence modelling, societal risk (F-N curves), NORSOK Z-013 and ISO 17776 clause checks, and any regulatory acceptance.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>A follow-up report should cover <code>bowtie.py</code> (LOPA and required SIL). F2 needs the R2P2 text to add locators; F3 to F5 need decisions on intended behaviour before results change.</p>
+<p>F2 needs the R2P2 text to add locators; F3 to F5 need decisions on intended behaviour before results change.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[S] Module source; digests below. Its docstrings cite UK SI 2015/398 regulation 16 and IMO MSC-MEPC.2/Circ.12/Rev.2 (2018).</li>
+<li>[C] <code>{PACKAGE}/data/lopa_criteria.yml</code>; digest below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
@@ -287,11 +413,11 @@ nav a {{ margin-right: 1em; }}
 README = """# Safety-case module report
 
 The [module report](index.html) reviews `src/digitalmodel/asset_integrity/safety_case`
-(ALARP classification, gross-disproportion check, MAH register and the two
-scenario helpers), works a synthetic case by hand and sweeps the individual
-risk and the measure cost. It records one fixed defect (an overflowing risk
-product returned inf) and four open findings. The bow-tie sub-module is left
-to a follow-up report.
+(ALARP classification, gross-disproportion check, MAH register, the two
+scenario helpers and the bow-tie LOPA), works a synthetic case by hand and
+sweeps the individual risk, the measure cost and the tolerable frequency. It
+records one fixed defect (an overflowing risk product returned inf) and five
+open findings.
 
 Rebuild from the repository root:
 

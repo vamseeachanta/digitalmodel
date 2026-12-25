@@ -64,6 +64,52 @@ def assert_oracle(data):
     assert data["collision_missing_inputs"] == [
         "collision_probability_per_transit", "fatalities_per_collision"]
     assert data["csv_round_trip_equal"] is True
+    assert_bowtie(data["bowtie"])
+
+
+def expected_sil(pfd):
+    # IEC 61508-1 Table 2 low-demand bands, lower edge inclusive (sil_analysis).
+    for sil, lower in ((1, 1e-2), (2, 1e-3), (3, 1e-4), (4, 1e-5)):
+        if pfd >= lower:
+            return sil
+    return 4
+
+
+def assert_bowtie(b):
+    credits = {c["barrier_id"]: c for c in b["credits"]}
+    assert credits["B1"]["credited_pfd"] is None  # shares BPCS-1 with T1's cause
+    assert credits["B1"]["shared"] == ["BPCS-1"]
+    close(credits["B2"]["credited_pfd"], 0.01)
+    close(credits["B3"]["credited_pfd"], 0.1)  # BPCS cap 1 / RRF 10, claimed 0.01
+    assert credits["B3"]["capped"] is True
+    close(credits["B5"]["credited_pfd"], 0.05)  # lower of B4 and B5 on PT-7
+    assert credits["B4"]["credited_pfd"] is None
+    assert credits["B4"]["conflicts_with"] == "B5"
+    threats = {t["threat_id"]: t for t in b["threats"]}
+    close(threats["T1"]["frequency_per_year"], 1.0e-3)  # 0.1 x 0.01
+    close(threats["T2"]["frequency_per_year"], 2.0e-3)  # 0.4 x 0.1 x 0.05
+    close(b["top_event_frequency_per_year"], 3.0e-3)
+    close(threats["T1"]["share"], 1 / 3)
+    assert b["governing_threat_id"] == "T2"
+    close(b["modifier_product"], 0.05)  # 0.1 x 0.5
+    close(b["consequence_frequency_per_year"], 1.5e-5)  # 3.0e-3 x 0.05 x 0.1
+    close(b["requirement"]["required_pfd"], 1.0e-6 / 1.5e-5)
+    assert b["requirement"]["sil"] == 1
+    close(b["sif_check"]["pfd"], 1.0e-6 * 8760.0 / 2)  # 4.38e-3
+    assert b["sif_check"]["sil"] == 2 and b["sif_check"]["meets"] is True
+    close(b["hazard"]["expected_fatalities_per_year"], 7.5e-6)  # 1.5e-5 x 0.5
+    assert b["hazard_barriers"] == [
+        "Relief valve", "BPCS leak isolation", "Gas detection isolation", "Deluge"]
+    for row in b["tolerable_sweep"]:
+        pfd = row["tolerable"] / 1.5e-5
+        close(row["required_pfd"], pfd)
+        assert row["sif_needed"] is (pfd < 1.0)
+        if pfd >= 1.0:
+            assert row["sil"] is None
+        elif pfd >= 0.1:
+            assert row["sil"] == 0
+        else:
+            assert row["sil"] == expected_sil(pfd)
 
 
 def test_committed_results_match_hand_calculation():
