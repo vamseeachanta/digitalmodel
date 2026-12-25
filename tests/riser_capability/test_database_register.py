@@ -633,8 +633,8 @@ def test_lateral_pile_methods_are_registered_with_resolved_source_ids(builder):
     row = rows[0]
     assert row["category"] == "Soil"
     assert row["selector"] == "methods"
-    # 16 implemented springs (p-y, PISA moment and base) plus reese_1975_stiff_clay and pisa_monopile, both not_established.
-    assert row["count"] == len(methods) == 18
+    # 17 implemented springs (p-y, PISA moment and base) plus reese_1975_stiff_clay and pisa_monopile, both not_established.
+    assert row["count"] == len(methods) == 19
     assert sum(1 for m in methods if m["status"] == "not_established") == 2
     assert row["unit"] == "soil-reaction method rows"
     assert row["status"] == "populated"
@@ -687,6 +687,50 @@ def test_case_spec_example_without_cited_values_stops_generation(builder, inputs
         builder.build_register(inputs)
 
 
+def _citation_ids(node):
+    if isinstance(node, dict):
+        return ({node["citation_id"]} if "citation_id" in node else set()).union(*map(_citation_ids, node.values()))
+    if isinstance(node, list):
+        return set().union(*map(_citation_ids, node))
+    return set()
+
+
+# #7309: the regional metocean catalogue is a Metocean register row; every nested citation_id resolves.
+def test_regional_metocean_is_registered_with_resolved_citations(builder):
+    path = "data/regional_metocean/data.json"
+    regions = json.loads((ROOT / path).read_text(encoding="utf-8"))["regions"]
+    sources = yaml.safe_load((ROOT / "data/regional_metocean/sources.yml").read_text(encoding="utf-8"))["sources"]
+    assert _citation_ids(regions) and _citation_ids(regions) <= set(sources)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Metocean"
+    assert row["selector"] == "regions"
+    # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02 and Exmouth.
+    assert row["count"] == len(regions) == 7
+    assert row["unit"] == "regions"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_regional_metocean_unresolved_citation_id_stops_generation(builder, inputs, nested):
+    path = inputs / "data/regional_metocean/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    region = next(r for r in data["regions"] if r["current_profiles"])
+    (region["current_profiles"][0] if nested else region)["citation_id"] = "missing-citation"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-citation"):
+        builder.build_register(inputs)
+
+
+def test_regional_metocean_region_without_citation_id_stops_generation(builder, inputs):
+    path = inputs / "data/regional_metocean/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    del data["regions"][0]["citation_id"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="has no citation_id"):
+        builder.build_register(inputs)
 # #7296: the umbilical line types and configurations are two register rows; each citation_id resolves.
 @pytest.mark.parametrize("selector, unit, count", [("line_types", "umbilical line types", 6),
                                                     ("configurations", "umbilical configurations", 7)])

@@ -28,5 +28,10 @@
     "change": "Adds a hand check of normalise_cpt on the revision E rows: Qtn, Fr and Ic by R09 eqs. 5-7 with the 1990 fixed exponent n = 1 and the 2009 iterated exponent, whose fixed point is confirmed by bisection in the test. The 5 m row lies just above the Ic = 2.60 zone boundary by both methods (2.602 with n = 1, 2.641 with n = 0.876). No defect was found in normalise_cpt by these checks; the drainage screen, undrained_strength, sand_state and to_database_rows are still inventoried only.",
     "date": "2026-12-25",
     "revision": "F"
+  },
+  {
+    "change": "Adds hand checks of undrained_strength (Su = qn / Nkt, G22 p. 41) on the revision E rows and of sand_state (Dr = sqrt(Qtn / 350), G22 p. 49; phi' = 17.6 + 11 log10(Qtn), G22 p. 53) on the revision F rows and one synthetic clean-sand point. Fix F22: a NaN Ic compared False with the Ic < 1.6 gate, so sand_state returned Dr = 0.535 as EVALUATED for an unknown Ic; a non-finite Ic is now refused with ValueError.",
+    "date": "2026-12-25",
+    "revision": "G"
   }
 ]

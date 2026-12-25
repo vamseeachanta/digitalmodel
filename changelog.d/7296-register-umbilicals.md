@@ -1,1 +1,1 @@
-- The input-database register counts the umbilical catalogue `data/umbilicals/` as two rows, 6 line types and 7 configurations (register revision 16), and resolves each `citation_id` in `sources.yml` (#7296).
+- The input-database register counts the umbilical catalogue `data/umbilicals/` as two rows, 6 line types and 7 configurations (register revision 17), and resolves each `citation_id` in `sources.yml` (#7296).

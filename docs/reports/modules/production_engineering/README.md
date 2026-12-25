@@ -16,7 +16,9 @@ fix F15 (the triage refuses a NaN choke, a water cut outside 0 to 1 and a
 negative GOR). Revision F adds the test quality scorer
 (`test_quality_scorer.py`) worked by hand, with fixes F16 (a 0 psi static
 pressure raised ZeroDivisionError) and F17 (invalid records are refused instead
-of scored).
+of scored). Revision G adds the nonlinearity flags (`nonlinearity_flags.py`)
+checked against their rules, with fix F19 (invalid records are refused instead
+of reported clean).
 
 Rebuild from the repository root:
 
