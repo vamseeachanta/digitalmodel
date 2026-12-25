@@ -28,7 +28,7 @@ def _gone(pid: int, wait: float = 5.0) -> bool:
     while time.monotonic() < end:
         stat = Path(f"/proc/{pid}/stat")
         try:
-            if not stat.exists() or stat.read_text().split(")")[-1].split()[0] == "Z":
+            if not stat.exists() or stat.read_text(encoding="utf-8").split(")")[-1].split()[0] == "Z":
                 return True
         except OSError:
             return True
