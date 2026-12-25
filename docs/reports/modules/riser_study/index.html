@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riser study export post-processing module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Riser study export post-processing module report</h1>
+<p>Validation of exported riser results and the per-size strength screening tokens; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>On a twelve-case ASSUMED synthetic export batch (three sizes, two walls, SCR and SLWR), <code>build_strength</code> gives a governing U1 of 0.880 in R08-W1-SLWR at 50.0 m from hang-off, outer fibre, extreme:dynamic_max; the hand value is 288 &times; 1.1 / 360 = 0.880 [H, S]. The SCR maximum is 0.800 (288 / 360), the wall delta at the R08 reference is -25.000 % (100 &times; (0.660 &minus; 0.880) / 0.880), the maximum excursion ratio is 0.300 (|13 &minus; 10| / 10) and the SLWR/SCR touchdown stress-range delta is -25.000 % (100 &times; (9 &minus; 12) / 12) [H]. Every token agrees with the hand value to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found two input defects, now fixed. <code>build_strength</code> read a boolean touchdown window as 1 m and raised TypeError for a text or None window or a reference pair that is not text (F1). <code>validate_result</code> raised TypeError for an unhashable result kind, and <code>portable_path</code> for a value that is not text (F2). Each is now ValueError. The package is a post-processor: it validates and tabulates exported values and computes no riser response; U1 is a screening ratio against a study basis, not a code acceptance check.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: code review of results_exchange and riser_strength_runs, a twelve-case synthetic export batch worked by hand (U1 0.880 governing, wall delta -25.000 %, excursion ratio 0.300, SLWR/SCR touchdown delta -25.000 %). Fix F1: build_strength accepted a boolean touchdown window and raised TypeError for a text or None window or a reference pair that is not text. Fix F2: validate_result raised TypeError for an unhashable result kind and portable_path for a value that is not text; each is now ValueError.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/subsea/riser_study</code> reads exported strength and fatigue records, validates them against a JSON schema and cross-field rules, and builds SVG figures, CSV files, tables and value tokens for a twelve-case SCR/SLWR study; it imports no solver interface [S]. This revision covers the core: <code>results_exchange</code> (validation) and <code>riser_strength_runs</code> (U1, tensions, excursions, touchdown ratios and tokens). <code>plotting</code> and <code>riser_configuration_plot</code> are inventoried, not worked; the existing <code>tests/subsea/riser_study/test_riser_study.py</code> checks that every SVG value matches its CSV and source records [T].</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are ASSUMED synthetic exports following the module's own test pattern [H]. They are not a solver result, a riser design or a project case. The screening basis constants are module values [S].</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>SMYS required by the batch check</td><td>450</td><td>MPa</td><td>[S] <code>_load_batch</code></td></tr>
+<tr><td>Functional allowable (2/3) SMYS</td><td>300.000</td><td>MPa</td><td>[S, H]</td></tr>
+<tr><td>Extreme allowable</td><td>360.000</td><td>MPa</td><td>[S] <code>EXTREME_ALLOWABLE_MPA</code>, study basis; finding F3</td></tr>
+<tr><td>Excursion screen</td><td>10.000</td><td>deg</td><td>[S] <code>EXCURSION_SCREEN_DEG</code>, ASSUMED study basis</td></tr>
+<tr><td>Static fibre stress, inner / outer, at 0, 50, 100 m</td><td>120, 180, 150 / 110, 210, 130</td><td>MPa</td><td>[H]</td></tr>
+<tr><td>Dynamic maximum fibre stress, inner / outer</td><td>144, 216, 180 / 180, 288, 200</td><td>MPa</td><td>[H]</td></tr>
+<tr><td>Stress scale: W2 wall; SLWR</td><td>0.75; 1.1</td><td>-</td><td>[H]</td></tr>
+<tr><td>Dynamic touchdown stress range SCR / SLWR (W2 &times; 0.8)</td><td>12 / 9</td><td>MPa</td><td>[H]</td></tr>
+<tr><td>Dynamic minimum tension SCR / SLWR</td><td>110, 80, &minus;2 / 100, 70, 60</td><td>kN</td><td>[H]</td></tr>
+<tr><td>Top angle: static 10 + x/90; dynamic 8 to 13; reference 10</td><td>-</td><td>deg</td><td>[H]</td></tr>
+<tr><td>Reference pair; touchdown window</td><td>R08-W1; 50</td><td>-; m</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>U1 = equivalent stress / allowable on both fibres at every arc station, with allowable (2/3) SMYS for the functional condition and 360 MPa for the extreme condition [S]. Excursion ratio = |angle &minus; nominal functional angle| / 10&deg;, taken over the dynamic minimum and maximum separately from the static angle [S]. The wall delta is 100 (W2 &minus; W1) / W1 on the maximum U1 over both configurations at the reference size; the touchdown delta is 100 (SLWR &minus; SCR) / SCR on the maximum dynamic stress range of the reference pair; a zero denominator gives &quot;not established&quot; [S]. Ties of the governing case resolve by sorted case identifier [S].</p>
+<table><thead><tr><th>Module</th><th>Public function</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>results_exchange.py</code></td><td><code>portable_path</code></td><td>Provenance path text.</td><td>The path, or ValueError for an absolute, Windows, dotted or non-text path. [S]</td></tr><tr><td><code>results_exchange.py</code></td><td><code>validate_result</code></td><td>Mapping; kind &#x27;strength&#x27; or &#x27;fatigue&#x27;.</td><td>The mapping unchanged after schema, finite-number and cross-field checks. [S]</td></tr><tr><td><code>results_exchange.py</code></td><td><code>load_result</code></td><td>JSON path; kind.</td><td>The validated mapping read from the file. [S]</td></tr><tr><td><code>riser_strength_runs.py</code></td><td><code>build_strength</code></td><td>Export folder; output folder; reference pair R08..R12-W1/W2; touchdown window [m].</td><td>SVG, CSV and Markdown artifacts, tokens.json and manifest.json for twelve cases. [S]</td></tr><tr><td><code>riser_strength_runs.py</code></td><td><code>main</code></td><td>Command-line arguments.</td><td>As build_strength. [S]</td></tr><tr><td><code>plotting.py</code></td><td><code>element</code></td><td>SVG tag, attributes.</td><td>XML element (inventoried, not worked). [S]</td></tr><tr><td><code>plotting.py</code></td><td><code>label</code></td><td>Text.</td><td>Display label (inventoried, not worked). [S]</td></tr><tr><td><code>plotting.py</code></td><td><code>row</code></td><td>Token, case, series, x, y, units, source.</td><td>One figure data row (inventoried, not worked). [S]</td></tr><tr><td><code>plotting.py</code></td><td><code>write_json</code></td><td>Path; value.</td><td>Stable JSON file (inventoried, not worked). [S]</td></tr><tr><td><code>plotting.py</code></td><td><code>render_artifact</code></td><td>Output folder; token; rows; titles.</td><td>SVG, CSV and manifest rows (inventoried, not worked). [S]</td></tr><tr><td><code>plotting.py</code></td><td><code>render_table</code></td><td>Output folder; token; rows; title.</td><td>Markdown and CSV table (inventoried, not worked). [S]</td></tr><tr><td><code>riser_configuration_plot.py</code></td><td><code>build_configuration</code></td><td>Geometry JSON; output folder; reference pair.</td><td>SCH-01 schematic (inventoried, not worked). [S]</td></tr><tr><td><code>riser_configuration_plot.py</code></td><td><code>main</code></td><td>Command-line arguments.</td><td>As build_configuration. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public functions of the package modules; the TypedDict record classes of <code>results_exchange</code> mirror the JSON schema.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Batch: 12 cases &times; 9 exports = 108 records, of which 84 static and 24 dynamic; all qualified [H, S]. U1 for R08-W1-SCR: functional static outer at 50 m, 210 / 300 = 0.700; extreme static 210 / 360 = 0.583; extreme dynamic outer at 50 m, 288 / 360 = 0.800, the case maximum. With the SLWR scale 1.1 the maximum is 0.880 and with the W2 scale 0.75 it is 0.600 (SCR) and 0.660 (SLWR) [H]. Wall delta at R08: 100 &times; (0.660 &minus; 0.880) / 0.880 = &minus;25.000 % [H]. Minimum effective tension &minus;2 kN in every SCR case, so six cases have compression [H]. Excursion: static at x = 90 m, |11 &minus; 10| / 10 = 0.100; dynamic, max(|8 &minus; 10|, |13 &minus; 10|) / 10 = 0.300 [H]. Touchdown delta at R08-W1: 100 &times; (9 &minus; 12) / 12 = &minus;25.000 % [H]. Static table: software top tension 120 kN against the analytical 100 kN, difference 20 kN (20.000 %) [H]. <code>validate_result</code> on the uniaxial base record returns the exported maximum 60 / 100 = 0.600 unchanged [H, S].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/subsea/riser_study/test_riser_study_inputs_7989.py</code> holds the F1 and F2 tests; it failed on the unfixed code (14 failed, 4 passed). <code>tests/reporting/test_riser_study_module_report.py</code> repeats every token from the equations on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests; it failed before the builder existed (7 failed). The existing <code>tests/subsea/riser_study/test_riser_study.py</code> covers the schema, the semantic rejections, the SVG/CSV/manifest agreement and the dynamic basis [T]. The comparator class is hand arithmetic on synthetic exports; no solver output or second implementation is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Token</th><th>Value</th></tr></thead><tbody><tr><td><code>V-STR-COMP-COUNT</code></td><td>6</td></tr><tr><td><code>V-STR-DYN-BASIS</code></td><td>nominal offset, two screened directions</td></tr><tr><td><code>V-STR-GOV-CASE</code></td><td>R08-W1-SLWR</td></tr><tr><td><code>V-STR-GOV-LOC</code></td><td>50.0 m from hang-off, outer fibre, extreme:dynamic_max</td></tr><tr><td><code>V-STR-TDR-DELTA-REF</code></td><td>-25.000</td></tr><tr><td><code>V-STR-TEFF-MIN</code></td><td>-2</td></tr><tr><td><code>V-STR-UANG-MAX</code></td><td>0.300</td></tr><tr><td><code>V-STR-UMAX-GOV</code></td><td>0.880</td></tr><tr><td><code>V-STR-UMAX-SCR</code></td><td>0.800</td></tr><tr><td><code>V-STR-UMAX-SLWR</code></td><td>0.880</td></tr><tr><td><code>V-STR-WT-DELTA</code></td><td>-25.000</td></tr><tr><td><code>V-SW-VERSION</code></td><td>synthetic fixture</td></tr></tbody></table>
+<p class="caption">Table 4. Value tokens of <code>build_strength</code> on the synthetic batch (unit % for the two deltas, kN for the minimum tension).</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody><tr><td>touchdown_window_m True</td><td><code>ValueError: explicit reference pair and positive touchdown window required</code></td></tr><tr><td>touchdown_window_m &#x27;50&#x27;</td><td><code>ValueError: explicit reference pair and positive touchdown window required</code></td></tr><tr><td>touchdown_window_m 0</td><td><code>ValueError: explicit reference pair and positive touchdown window required</code></td></tr><tr><td>reference_pair None</td><td><code>ValueError: explicit reference pair and positive touchdown window required</code></td></tr><tr><td>reference_pair R14-W1</td><td><code>ValueError: explicit reference pair and positive touchdown window required</code></td></tr><tr><td>validate_result kind [&#x27;strength&#x27;]</td><td><code>ValueError: unknown result kind</code></td></tr><tr><td>portable_path None</td><td><code>ValueError: result_file must be a portable relative path</code></td></tr><tr><td>portable_path &#x27;/abs/a.json&#x27;</td><td><code>ValueError: result_file must be a portable relative path</code></td></tr><tr><td>strength max_utilisation 0.7 (samples 0.6)</td><td><code>ValueError: max_utilisation differs from exported samples</code></td></tr></tbody></table>
+<p class="caption">Table 5. Refusals (F1, F2) and two existing checks.</p>
+<p>The 42 static SLWR records (zero SCR stress range by construction) are listed by <code>build_strength</code> as &quot;ratio not established&quot;, not divided by zero [S]. Artifacts written: <code>FIG-STR-ANG-08</code>, <code>FIG-STR-ANG-10</code>, <code>FIG-STR-ANG-12</code>, <code>FIG-STR-HOT-08</code>, <code>FIG-STR-HOT-10</code>, <code>FIG-STR-HOT-12</code>, <code>FIG-STR-SUM-01</code>, <code>FIG-STR-TDR-08</code>, <code>FIG-STR-TDR-10</code>, <code>FIG-STR-TDR-12</code>, <code>FIG-STR-TEFF-08</code>, <code>FIG-STR-TEFF-10</code>, <code>FIG-STR-TEFF-12</code>, <code>FIG-STR-U1-08</code>, <code>FIG-STR-U1-10</code>, <code>FIG-STR-U1-12</code>, <code>TAB-STA-01</code>, <code>TAB-STR-1111-01</code>. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>build_strength</code> checked the touchdown window with <code>math.isfinite</code>, which accepts a boolean: True passed as a 1 m window. A text or None window raised TypeError (&quot;must be real number&quot;), and a reference pair that is not text raised TypeError from <code>re.fullmatch</code>. Each is now refused with ValueError before any output is written (Table 5) [S, T].</li>
+<li><b>F2, fixed.</b> <code>validate_result</code> raised TypeError (&quot;unhashable type&quot;) for a list or mapping as the result kind, and <code>portable_path</code> raised TypeError for None, a number, bytes or a Path. Each is now refused with ValueError (Table 5) [S, T].</li>
+<li><b>F3, open.</b> The extreme allowable is the constant 360 MPa, not derived from the exported SMYS; it equals 0.8 &times; 450 MPa, and <code>_load_batch</code> refuses any SMYS other than 450 MPa, so the two stay consistent only through that guard. The API RP 2RD basis of 0.8 is not established here; the standard was not opened [S].</li>
+<li><b>F4, open.</b> The touchdown window argument is required but enters no value; it is recorded in the manifest only, as the docstring states [S].</li>
+<li>NOT_EVALUATED: riser response, stress combination and the API RP 2RD and API RP 1111 checks themselves (exported inputs, not computed), fatigue damage (<code>FatigueResult</code> is validated only), SVG rendering in <code>plotting</code> and the SCH-01 schematic of <code>riser_configuration_plot</code>, and any code acceptance.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 should be settled by deriving the extreme allowable from the exported SMYS and a cited design factor, or by recording the factor with the study basis. <code>plotting</code> and <code>riser_configuration_plot</code> should receive a report revision with a hand-checked figure coordinate and the schematic scale. A qualified solver export should replace the synthetic batch before any token is quoted in a deliverable.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: code review of results_exchange and riser_strength_runs, a twelve-case synthetic export batch worked by hand (U1 0.880 governing, wall delta -25.000 %, excursion ratio 0.300, SLWR/SCR touchdown delta -25.000 %). Fix F1: build_strength accepted a boolean touchdown window and raised TypeError for a text or None window or a reference pair that is not text. Fix F2: validate_result raised TypeError for an unhashable result kind and portable_path for a value that is not text; each is now ValueError.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] ASSUMED synthetic exports and the arithmetic in section 5.</li>
+<li>[S] Module source, schema and docstrings; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/subsea/riser_study/__init__.py</code>; SHA-256: <code>c5ea153be38e6877c66fda06872949c26edcada8e2a6a9b9f56d3019cad53ab9</code></li><li><code>src/digitalmodel/subsea/riser_study/results_exchange.py</code>; SHA-256: <code>852bbe2b2386f2a7a51b0952227c12a91fb58b7a398da107ac8812aae9a80775</code></li><li><code>src/digitalmodel/subsea/riser_study/results_exchange.schema.json</code>; SHA-256: <code>b08142bbd9beb403a5c0aa72f48770b4dbafc85879e8ff8e1199c5226951810a</code></li><li><code>src/digitalmodel/subsea/riser_study/riser_strength_runs.py</code>; SHA-256: <code>66dff643034b3d49856429e3b3246f6809feb4f29a67c998a30c72ca86656a63</code></li><li><code>src/digitalmodel/subsea/riser_study/plotting.py</code>; SHA-256: <code>6279c6dc923af6d8138219a5c63db48664d663e301e1401394a9dce0037465d2</code></li><li><code>src/digitalmodel/subsea/riser_study/riser_configuration_plot.py</code>; SHA-256: <code>65fa5ada57b82bf470509918440064f8ab7742b250e8670e812e7917006f5d3f</code></li><li><code>src/digitalmodel/subsea/riser_study/README.md</code>; SHA-256: <code>7653b121d0e4f9d61cc606ac2a2c011c7877bc42ac4054a0049a129db47c2cdb</code></li><li><code>scripts/reports/build_riser_study_module_report.py</code>; SHA-256: <code>719448f6b5a272ad129cb0365245354540c7cc6d31a2955182d7706fa50bba06</code></li><li><code>tests/reporting/test_riser_study_module_report.py</code>; SHA-256: <code>42b281ae0a98b46a2d39859061672c3815721473f03495f372cdff0f97a9ef9f</code></li><li><code>tests/subsea/riser_study/test_riser_study_inputs_7989.py</code>; SHA-256: <code>0220d2922a20bc552d363bd1a95112a426f0ceff0aff4b4ef7bb3cef5d7fc058</code></li><li><code>tests/subsea/riser_study/test_riser_study.py</code>; SHA-256: <code>1837a9eb4f030d9b48de4816b89a8f47aac01d0a5bab514f5d28a006c563eda5</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"artifacts": ["FIG-STR-ANG-08", "FIG-STR-ANG-10", "FIG-STR-ANG-12", "FIG-STR-HOT-08", "FIG-STR-HOT-10", "FIG-STR-HOT-12", "FIG-STR-SUM-01", "FIG-STR-TDR-08", "FIG-STR-TDR-10", "FIG-STR-TDR-12", "FIG-STR-TEFF-08", "FIG-STR-TEFF-10", "FIG-STR-TEFF-12", "FIG-STR-U1-08", "FIG-STR-U1-10", "FIG-STR-U1-12", "TAB-STA-01", "TAB-STR-1111-01"], "hand": {"functional_allowable_mpa": 300.0, "uniaxial_utilisation": 0.6}, "inputs": {"arc_length_m": [0, 50, 100], "directions_deg": [0, 180], "dynamic_max_fibre_mpa": {"inner": [144, 216, 180], "outer": [180, 288, 200]}, "dynamic_min_tension_kn": {"SCR": [110, 80, -2], "SLWR": [100, 70, 60]}, "excursion_limit_deg": 10.0, "extreme_allowable_mpa": 360.0, "offsets_m": [-90, 0, 90], "reference_angle_deg": 10, "reference_pair": "R08-W1", "slwr_scale": 1.1, "smys_mpa": 450, "static_fibre_mpa": {"inner": [120, 180, 150], "outer": [110, 210, 130]}, "top_angle_deg": {"dynamic_max": 13, "dynamic_min": 8, "static": "10 + offset/90"}, "touchdown_range_mpa": {"SCR": 12, "SLWR": 9}, "touchdown_window_m": 50, "w2_range_scale": 0.8, "wall_scale": {"W1": 1.0, "W2": 0.75}}, "refusals": {"portable_path '/abs/a.json'": "ValueError: result_file must be a portable relative path", "portable_path None": "ValueError: result_file must be a portable relative path", "reference_pair None": "ValueError: explicit reference pair and positive touchdown window required", "reference_pair R14-W1": "ValueError: explicit reference pair and positive touchdown window required", "strength max_utilisation 0.7 (samples 0.6)": "ValueError: max_utilisation differs from exported samples", "touchdown_window_m '50'": "ValueError: explicit reference pair and positive touchdown window required", "touchdown_window_m 0": "ValueError: explicit reference pair and positive touchdown window required", "touchdown_window_m True": "ValueError: explicit reference pair and positive touchdown window required", "validate_result kind ['strength']": "ValueError: unknown result kind"}, "run_counts": {"cases": 12, "dynamic": 24, "qualified": 108, "records": 108, "static": 84}, "static_check": {"analytical": 100, "difference": 20, "difference_pct": 20.0, "software": 120, "unit": "kN"}, "tokens": {"V-STR-COMP-COUNT": 6, "V-STR-DYN-BASIS": "nominal offset, two screened directions", "V-STR-GOV-CASE": "R08-W1-SLWR", "V-STR-GOV-LOC": "50.0 m from hang-off, outer fibre, extreme:dynamic_max", "V-STR-TDR-DELTA-REF": -25.0, "V-STR-TEFF-MIN": -2, "V-STR-UANG-MAX": 0.3, "V-STR-UMAX-GOV": 0.88, "V-STR-UMAX-SCR": 0.8, "V-STR-UMAX-SLWR": 0.88, "V-STR-WT-DELTA": -24.999999999999996, "V-SW-VERSION": "synthetic fixture"}, "u1_basis": {"extreme": "API RP 2RD equivalent stress / 360 MPa, both fibres", "functional": "API RP 2RD equivalent stress / ((2/3) SMYS), both fibres"}, "unresolved_ratio_count": 42}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: code review of results_exchange and riser_strength_runs, a twelve-case synthetic export batch worked by hand (U1 0.880 governing, wall delta -25.000 %, excursion ratio 0.300, SLWR/SCR touchdown delta -25.000 %). Fix F1: build_strength accepted a boolean touchdown window and raised TypeError for a text or None window or a reference pair that is not text. Fix F2: validate_result raised TypeError for an unhashable result kind and portable_path for a value that is not text; each is now ValueError.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
