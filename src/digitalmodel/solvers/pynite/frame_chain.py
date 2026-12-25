@@ -80,13 +80,65 @@ def _check(nodes, members, supports, nodal_loads, props):
     return xyz, bars, fixity, loads, section
 
 
+# Absolute singular-value tolerance of the dimensionless 6-column restraint matrix.
+RESTRAINT_TOL = 1e-9
+
+
+def _check_restraint(xyz, bars, fixity) -> None:
+    """Refuse supports that leave any connected part free to move as a rigid body.
+
+    Members have no end releases and positive E, G, A, Iy, Iz and J, so each
+    connected part (a node with no member is a part of its own) deforms only
+    against stiffness, and its stiffness has exactly the six rigid-body modes as
+    its null space: translations e_k, and rotations about the part's centroid c
+    with node displacement e_k x (p - c) / r and rotation e_k / r, where r is the
+    largest node distance from c (r = 1 for a single node). Row k of the
+    rotational DOFs is scaled by r, so every entry is O(1). The supported DOFs of
+    the part must give a matrix of rank 6, otherwise some rigid motion is free
+    whatever the load: the solve would return NaN, numbers out of balance, or
+    (load orthogonal to the free motion) finite, balanced numbers with an
+    arbitrary amount of that motion added.
+    """
+    parent = {key: key for key in xyz}
+
+    def root(key):
+        while parent[key] != key:
+            parent[key] = parent[parent[key]]
+            key = parent[key]
+        return key
+
+    for i, j in bars.values():
+        parent[root(i)] = root(j)
+    parts = {}
+    for key in xyz:
+        parts.setdefault(root(key), []).append(key)
+    for keys in parts.values():
+        pts = np.array([xyz[k] for k in keys])
+        centre = pts.mean(axis=0)
+        radius = float(np.max(np.linalg.norm(pts - centre, axis=1))) or 1.0
+        rows = []
+        for key, p in zip(keys, pts):
+            flags = fixity.get(key, (False,) * 6)
+            lever = (p - centre) / radius
+            for k in range(3):
+                if flags[k]:  # translation DOF k at p: e_k . (t + w x lever)
+                    rows.append(np.concatenate([np.eye(3)[k], np.cross(lever, np.eye(3)[k])]))
+                if flags[3 + k]:  # rotation DOF k, times r: w_k
+                    rows.append(np.concatenate([np.zeros(3), np.eye(3)[k]]))
+        if not rows or np.linalg.matrix_rank(np.array(rows), tol=RESTRAINT_TOL) < 6:
+            raise ValueError(
+                f"Supports leave a rigid-body motion free for the part with nodes {keys}"
+                " (mechanism): hold at least six independent DOFs of each connected part"
+            )
+
+
 def _check_equilibrium(xyz, loads, displacements, reactions) -> None:
     """Refuse a solve that is not finite or not in global static balance.
 
-    PyNite's own stability check flags only an exactly zero stiffness
-    diagonal; a mechanism (supports that leave a rigid-body motion free, such
-    as a pinned skew member) goes on to the sparse solve and comes back as NaN
-    or as finite numbers near 1e15 out of balance with the loads. Loads plus
+    It runs after ``_check_restraint`` has refused every mechanism, so what it
+    catches is overflow or a stiffness too ill-conditioned for the sparse solve
+    (for example A about 1e14 beside I = 2e9 in a portal, or a member a few
+    thousand times shorter than its neighbour). Loads plus
     reactions must sum to zero: |sum F| <= BALANCE_RTOL * S and
     |sum M| <= BALANCE_RTOL * S * R, moments taken about the node centroid, where
     R is the largest node distance from it and S = sum |load force| +
@@ -96,8 +148,8 @@ def _check_equilibrium(xyz, loads, displacements, reactions) -> None:
         for key, values in table.items():
             if not all(np.isfinite(v) for v in values.values()):
                 raise ValueError(
-                    f"PyNite returned a non-finite {kind} at node {key!r}: the supports do"
-                    " not stop rigid-body motion (mechanism), or the inputs overflow"
+                    f"PyNite returned a non-finite {kind} at node {key!r}: the inputs"
+                    " overflow or the stiffness is too ill-conditioned to solve"
                 )
     pts = np.array(list(xyz.values()))
     centre = pts.mean(axis=0)
@@ -125,7 +177,8 @@ def _check_equilibrium(xyz, loads, displacements, reactions) -> None:
         raise ValueError(
             "PyNite result is out of static balance (|sum F| = "
             f"{np.linalg.norm(force):.3g}, |sum M| = {np.linalg.norm(moment):.3g}, load"
-            f" scale {scale:.3g}): the supports do not stop rigid-body motion (mechanism)"
+            f" scale {scale:.3g}, limit {BALANCE_RTOL:g} of it): the stiffness is too"
+            " ill-conditioned to solve (section or length ratios too extreme)"
         )
 
 
@@ -144,10 +197,13 @@ def solve_frame(nodes, members, supports, nodal_loads, *, E, G, A, Iy, Iz, J) ->
     under FY with Iz and under FZ with Iy; along Y, FX uses Iz and FZ uses Iy;
     along Z, FX uses Iy and FY uses Iz.
 
-    The supports must stop every rigid-body motion of the loaded model. A
-    mechanism (for example a skew member on a pinned support) is refused with
-    ValueError: the result must be finite and loads plus reactions must balance
-    to ``BALANCE_RTOL`` of the load scale (see ``_check_equilibrium``).
+    The supports must stop every rigid-body motion of each connected part,
+    whatever the load. A mechanism (for example a pinned skew strut, even under
+    a load along it, or two pins on a portal) is refused with ValueError before
+    the solve (``_check_restraint``). After it, the result must be finite and
+    loads plus reactions must balance to ``BALANCE_RTOL`` of the load scale
+    (``_check_equilibrium``); a stable but very ill-conditioned model is refused
+    there with ValueError.
 
     Returns ``{"solver", "version", "displacements", "reactions"}``; the last
     two map each node to its six components (DX..RZ and FX..MZ).
@@ -156,6 +212,7 @@ def solve_frame(nodes, members, supports, nodal_loads, *, E, G, A, Iy, Iz, J) ->
         nodes, members, supports, nodal_loads,
         {"E": E, "G": G, "A": A, "Iy": Iy, "Iz": Iz, "J": J},
     )
+    _check_restraint(xyz, bars, fixity)
     from Pynite import FEModel3D
 
     model = FEModel3D()

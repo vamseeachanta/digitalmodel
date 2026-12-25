@@ -88,7 +88,7 @@ def test_cantilever_matches_closed_form():
 
 
 def test_int32_inputs_are_cast_before_pynite_forms_products():
-    """PyNite 3.3.0 forms E*Iz in the caller's int32 and wraps (PR #5981)."""
+    """PyNite 2.0.2 forms E*J in the caller's int32 and wraps; the inputs are cast first."""
     pytest.importorskip("Pynite")
     i32 = np.int32
     out = solve_frame(**_cantilever(
@@ -142,6 +142,18 @@ def _skew_tip():
     return tuple(L * u / np.linalg.norm(u))
 
 
+def _axial(tip, force):
+    """Loads at B of a member from the origin to ``tip``: ``force`` along the member."""
+    u = np.array(tip, dtype=float) / np.linalg.norm(tip)
+    return [("B", d, force * c) for d, c in zip(("FX", "FY", "FZ"), u) if c != 0.0]
+
+
+# Three legs from the ground (y = 0) to the apex C.
+TRIPOD = {"A": (0.0, 0.0, 0.0), "B": (4000.0, 0.0, 0.0), "D": (2000.0, 0.0, 3000.0),
+          "C": (2000.0, 4000.0, 1000.0)}
+TRIPOD_MEMBERS = {"a": ("A", "C"), "b": ("B", "C"), "d": ("D", "C")}
+
+
 @pytest.mark.parametrize("model", [
     # Pinned skew member: PyNite returns finite numbers near 1e15, out of balance.
     dict(nodes={"A": (0.0, 0.0, 0.0), "B": _skew_tip()}, supports={"A": PIN},
@@ -159,13 +171,43 @@ def _skew_tip():
     dict(supports={"A": (True, True, True, False, True, True)}),
     # Zero loads on a mechanism still give NaN.
     dict(supports={"A": PIN}, nodal_loads=[]),
+    # The loads below leave the free motion unexcited, so K D = P is consistent and
+    # the result balances; only the geometric restraint check refuses them.
+    # Pinned skew strut under an axial load: free to swing about A.
+    dict(nodes={"A": (0.0, 0.0, 0.0), "B": _skew_tip()}, supports={"A": PIN},
+         nodal_loads=_axial(_skew_tip(), -P)),
+    # Pinned portal turned 30 degrees about Y, loaded in its own plane: free to
+    # rotate about the line through the pins.
+    dict(nodes=_about_y(PORTAL, 30.0), members=PORTAL_MEMBERS,
+         supports={"A": PIN, "D": PIN},
+         nodal_loads=[("B", "FX", H_PORTAL * math.cos(math.radians(30.0))),
+                      ("B", "FZ", -H_PORTAL * math.sin(math.radians(30.0)))]),
+    # Axis-aligned pinned portal loaded in plane: the same free rotation about A-D.
+    dict(nodes=PORTAL, members=PORTAL_MEMBERS, supports={"A": PIN, "D": PIN},
+         nodal_loads=[("B", "FX", H_PORTAL)]),
+    # Tripod on two pins, loaded at the apex along A-B: free to rotate about A-B.
+    dict(nodes=TRIPOD, members=TRIPOD_MEMBERS, supports={"A": PIN, "B": PIN},
+         nodal_loads=[("C", "FX", H_PORTAL)]),
+    # A node that no member reaches and no support holds.
+    dict(nodes={"A": (0.0, 0.0, 0.0), "B": (L, 0.0, 0.0), "F": (0.0, L, 0.0)}),
 ], ids=["pinned-skew", "pinned-portal-30deg", "pinned-portal-FZ", "pinned-straight",
-        "all-free", "free-twist", "pinned-no-load"])
+        "all-free", "free-twist", "pinned-no-load", "pinned-skew-axial",
+        "pinned-portal-30deg-in-plane", "pinned-portal-FX", "tripod-two-pins",
+        "unconnected-free-node"])
 def test_mechanisms_are_refused(model):
     """Supports that leave a rigid-body motion free must raise, not return numbers."""
     pytest.importorskip("Pynite")
     with pytest.raises(ValueError, match="mechanism"):
         solve_frame(**_cantilever(**model))
+
+
+def test_mechanism_is_refused_before_pynite_is_imported(monkeypatch):
+    """The restraint check is geometric: it needs no solve, so no PyNite."""
+    import sys
+
+    monkeypatch.setitem(sys.modules, "Pynite", None)  # import Pynite now fails
+    with pytest.raises(ValueError, match="mechanism"):
+        solve_frame(**_cantilever(supports={"A": PIN}, nodal_loads=_axial((L, 0, 0), -P)))
 
 
 def _balance(out, nodes, loads):
@@ -187,10 +229,15 @@ def _balance(out, nodes, loads):
     dict(nodes={"A": (0.0, 0.0, 0.0), "B": _skew_tip()}, nodal_loads=[("B", "FY", -P)]),
     dict(nodes=_about_y(PORTAL, 30.0), members=PORTAL_MEMBERS,
          supports={"A": FIXED, "D": FIXED}, nodal_loads=[("B", "FX", H_PORTAL)]),
-    # Pinned axis-aligned portal under an in-plane load is stable in plane.
-    dict(nodes=PORTAL, members=PORTAL_MEMBERS, supports={"A": PIN, "D": PIN},
+    # Pinned portal with DZ held at B: the rotation about A-D is stopped.
+    dict(nodes=PORTAL, members=PORTAL_MEMBERS,
+         supports={"A": PIN, "D": PIN, "B": (False, False, True, False, False, False)},
          nodal_loads=[("B", "FX", H_PORTAL)]),
-], ids=["fixed-skew", "fixed-portal-30deg", "pinned-portal-FX"])
+    # Tripod on three pins that are not on one line.
+    dict(nodes=TRIPOD, members=TRIPOD_MEMBERS,
+         supports={"A": PIN, "B": PIN, "D": PIN}, nodal_loads=[("C", "FX", H_PORTAL)]),
+], ids=["fixed-skew", "fixed-portal-30deg", "pinned-portal-FX-DZ-held-at-B",
+        "tripod-three-pins"])
 def test_stable_models_pass_the_balance_check(model):
     pytest.importorskip("Pynite")
     args = _cantilever(**model)
@@ -200,7 +247,10 @@ def test_stable_models_pass_the_balance_check(model):
 
 
 def test_skew_fixed_cantilever_tip_matches_closed_form():
-    """Turning the fixed cantilever leaves |tip| = P L^3 / (3 E I) = 6.82667 mm (Iy = Iz)."""
+    """Fixed skew cantilever under FY: DY = 6.826667 (1 - c^2) + 0.064 c^2 = 4.729384 mm.
+
+    c = 0.7 / sqrt(1.58) = 0.556890 is the member's Y direction cosine (Iy = Iz).
+    """
     pytest.importorskip("Pynite")
     out = solve_frame(**_cantilever(nodes={"A": (0.0, 0.0, 0.0), "B": _skew_tip()},
                                     nodal_loads=[("B", "FY", -P)]))
@@ -248,3 +298,18 @@ def test_iy_and_iz_follow_pynite_default_member_axes(tip, load, inertia):
     dof = "D" + load[1]
     expected = -P * L**3 / (3 * E * props[inertia])  # 13.6533 mm (Iy) or 3.41333 mm (Iz)
     assert out["displacements"]["B"][dof] == pytest.approx(expected, rel=1e-9)
+
+
+@pytest.mark.parametrize("model", [
+    # Fixed portal with A = 1e14 beside I = 2e9: PyNite's result is out of balance.
+    dict(nodes=PORTAL, members=PORTAL_MEMBERS, supports={"A": FIXED, "D": FIXED},
+         nodal_loads=[("B", "FX", H_PORTAL)], A=1.0e14),
+    # Cantilever with a 1 mm tail, 8000 times shorter than the main member.
+    dict(nodes={"A": (0.0, 0.0, 0.0), "B": (L, 0.0, 0.0), "C": (L + 1.0, 0.0, 0.0)},
+         members={"m": ("A", "B"), "t": ("B", "C")}, nodal_loads=[("C", "FY", -P)]),
+], ids=["portal-A-1e14", "cantilever-1mm-tail"])
+def test_ill_conditioned_stable_models_are_refused_as_such(model):
+    """Restrained but too ill-conditioned: the message names conditioning, not supports."""
+    pytest.importorskip("Pynite")
+    with pytest.raises(ValueError, match="ill-conditioned"):
+        solve_frame(**_cantilever(**model))
