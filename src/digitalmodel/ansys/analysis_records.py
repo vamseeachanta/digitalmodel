@@ -259,6 +259,31 @@ def string_list(value: list, label: str) -> None:
         raise ValueError("duplicate " + label)
 
 
+def validate_physical_input_mirror(case: dict) -> None:
+    """Keep ``input_descriptor.physical_input_sha256`` equal to its evidence.
+
+    The field is optional. When present it is ``"unknown"`` or a lowercase
+    64-hex SHA-256 that equals at least one ``input`` or ``source`` evidence
+    digest, and every ``input`` evidence digest equals it (the rule
+    ``analysis_intake._physical_input`` applies when the case is built).
+    """
+    descriptor = case["input_descriptor"]
+    if "physical_input_sha256" not in descriptor:
+        return
+    mirror = descriptor["physical_input_sha256"]
+    if type(mirror) is not str or not (
+            mirror == "unknown" or re.fullmatch(r"[0-9a-f]{64}", mirror)):
+        raise ValueError("invalid physical input digest")
+    if mirror == "unknown":
+        return
+    evidence = case["evidence"]
+    if (not any(item["sha256"] == mirror and item["role"] in {"input", "source"}
+                for item in evidence)
+            or any(item["sha256"] != mirror for item in evidence
+                   if item["role"] == "input")):
+        raise ValueError("physical input digest does not match evidence")
+
+
 def validate_case_evidence(case: dict) -> None:
     evidence = case["evidence"]
     if not isinstance(evidence, list) or not evidence:
@@ -274,6 +299,7 @@ def validate_case_evidence(case: dict) -> None:
     dependencies = case["input_descriptor"]["dependencies"]
     if not isinstance(dependencies, list) or not set(dependencies).issubset(ids):
         raise ValueError("missing input dependency")
+    validate_physical_input_mirror(case)
     if not isinstance(case["responses"], list) or not case["responses"]:
         raise ValueError("missing required responses")
     names = [item["name"] for item in case["responses"]]

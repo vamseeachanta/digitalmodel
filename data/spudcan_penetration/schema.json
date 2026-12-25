@@ -1,0 +1,399 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Spudcan penetration case catalogue",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "database",
+    "units",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "database": {
+      "const": "spudcan_penetration"
+    },
+    "units": {
+      "const": {
+        "diameter_m": "m",
+        "area_m2": "m2",
+        "sand_thickness_m": "m",
+        "interface_su_kpa": "kPa",
+        "clay_gradient_kpa_m": "kPa/m",
+        "sand_submerged_weight_kn_m3": "kN/m3",
+        "clay_submerged_weight_kn_m3": "kN/m3",
+        "relative_density": "1",
+        "preload_kn": "kN",
+        "predicted_peak_kn": "kN",
+        "observed_final_penetration_m": "m"
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "citation_id",
+          "region",
+          "profile_type",
+          "spudcan",
+          "soil",
+          "published"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "status": {
+            "enum": [
+              "cited",
+              "synthetic"
+            ]
+          },
+          "citation_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "region": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "profile_type": {
+            "const": "sand_over_clay"
+          },
+          "spudcan": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "diameter_m",
+              "area_m2"
+            ],
+            "properties": {
+              "diameter_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "area_m2": {
+                "$ref": "#/$defs/positive"
+              }
+            }
+          },
+          "soil": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sand_thickness_m",
+              "interface_su_kpa",
+              "clay_gradient_kpa_m",
+              "sand_submerged_weight_kn_m3",
+              "clay_submerged_weight_kn_m3",
+              "relative_density",
+              "su_datum"
+            ],
+            "properties": {
+              "sand_thickness_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "interface_su_kpa": {
+                "$ref": "#/$defs/positive"
+              },
+              "clay_gradient_kpa_m": {
+                "$ref": "#/$defs/nonnegative"
+              },
+              "sand_submerged_weight_kn_m3": {
+                "$ref": "#/$defs/positive"
+              },
+              "clay_submerged_weight_kn_m3": {
+                "$ref": "#/$defs/positive"
+              },
+              "relative_density": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "su_datum": {
+                "const": "interface"
+              }
+            }
+          },
+          "published": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "preload_kn",
+              "predicted_peak_kn",
+              "prediction_method",
+              "observed_final_penetration_m",
+              "observed_punch_through",
+              "gaps"
+            ],
+            "properties": {
+              "preload_kn": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/positive"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "predicted_peak_kn": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/positive"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "prediction_method": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "observed_final_penetration_m": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "$ref": "#/$defs/nonnegative"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "observed_punch_through": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gaps": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "nonnegative": {
+      "type": "number",
+      "minimum": 0
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "catalogue_number",
+        "revision",
+        "date",
+        "page",
+        "table",
+        "source_class",
+        "reuse_terms"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "catalogue_number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "table": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_class": {
+          "enum": [
+            "mill_catalogue",
+            "manufacturer_catalogue",
+            "public_paper",
+            "public_thesis",
+            "public_agency_report",
+            "own_design_basis",
+            "synthetic_fixture"
+          ]
+        },
+        "reuse_terms": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "catalogue_number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "description": "A locator for the values in each referencing row; class declarations require independent source review."
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "citation_schema",
+        "citations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "citation_schema": {
+          "const": "schema.json#/$defs/citation"
+        },
+        "citations": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/citation"
+          }
+        }
+      }
+    }
+  }
+}

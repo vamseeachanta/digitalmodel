@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "database": "landing_strings",
+  "units": {
+    "length": "m",
+    "density": "kg/m3",
+    "modulus": "Pa"
+  },
+  "records": [
+    {
+      "id": "orcina-b01-drill-string",
+      "status": "cited",
+      "citation_id": "orcina-b01-drilling-riser",
+      "source_dir": "docs/domains/orcaflex/examples/modular/B01/B01 Drilling riser",
+      "configuration": "inside_marine_riser",
+      "line_name": "Drill String",
+      "line_type": "Drill Pipe",
+      "outer_diameter_m": 0.1397,
+      "inner_diameter_m": 0.120396,
+      "steel_density_kg_m3": 7850.0,
+      "youngs_modulus_pa": 212000000000.0,
+      "string_length_m": 1035.0,
+      "inside_fluid_density_kg_m3": 2200.0,
+      "outside_fluid_density_kg_m3": 2200.0,
+      "water_depth_m": 1020.0,
+      "seawater_density_kg_m3": 1025.0,
+      "gaps": {
+        "payload": "not established: the example string ends in the riser with no hanger, completion or tool payload",
+        "overpull": "not established: the example applies no overpull",
+        "surface_pressure": "not established: the example sets the string contents pressure to 0",
+        "tool_joints": "not established: the example models the string as one homogeneous pipe without tool joints",
+        "grade_and_yield": "not established: the example gives no steel grade or yield strength",
+        "edp_lrp": "not established: the example has no emergency disconnect package or lower riser package",
+        "surface_tree": "not established: the example has no surface flow tree or slick joint"
+      }
+    }
+  ]
+}
