@@ -591,3 +591,75 @@ def test_shared_qa_controls_select_both_consumer_shards():
     domains = detector["parse_domains"](root / "tests/DOMAINS.md")
     selected = detector["touched_domains"](["tests/solvers/orcaflex/qa_fixtures.py"], domains)
     assert {domain.name for domain in selected} == {"orcaflex-solver", "subsea"}
+
+
+# --------------------------------------------------------------------------- terminal-record failures (#2128)
+
+
+def _fail_ledger_append(monkeypatch, tmp_path):
+    real_open = Path.open
+
+    def flaky_open(self, mode="r", *a, **k):
+        if self.name == "ledger.jsonl" and "a" in mode:
+            raise OSError("disk full")
+        return real_open(self, mode, *a, **k)
+
+    monkeypatch.setattr(Path, "open", flaky_open)
+
+
+def test_ledger_append_failure_keeps_the_outcome_and_stops_the_batch(monkeypatch, counting_pool, tmp_path):
+    monkeypatch.setattr(pr, "run_one", _ok)
+    qa = make_qa(_cases(3), tmp_path / "qa", version="11.6c")
+    _fail_ledger_append(monkeypatch, tmp_path)
+    stop = tmp_path / "stop.json"
+    out = pr.run_cases(_cases(3), adapter="x:y", out_dir=tmp_path, max_workers=1, qa=qa, stop_record_path=stop)
+    by = {r["case_id"]: r for r in out["results"]}
+    assert by["C00"]["status"] == "ok" and "disk full" in by["C00"]["ledger_error"]
+    assert out["stop_reason"].startswith("ledger append failed")
+    assert [by[c]["status"] for c in ("C01", "C02")] == ["not_run", "not_run"]
+    assert json.loads(stop.read_text(encoding="utf-8"))["untouched_ids"] == ["C01", "C02"]
+
+
+def test_ledger_append_failure_is_not_retried(monkeypatch, counting_pool, tmp_path):
+    def fault(case, *, attempt, **_):
+        return {"case_id": case["case_id"], "attempt": attempt, "status": "infra_fault", "retry": True}
+
+    monkeypatch.setattr(pr, "run_one", fault)
+    qa = make_qa(_cases(1), tmp_path / "qa", version="11.6c")
+    _fail_ledger_append(monkeypatch, tmp_path)
+    out = pr.run_cases(_cases(1), adapter="x:y", out_dir=tmp_path, max_workers=1, qa=qa)
+    (pool,) = counting_pool.created
+    assert pool.submitted == [("C00", 1)]
+    assert out["results"][0]["status"] == "infra_fault" and out["results"][0]["ledger_error"]
+
+
+def test_callback_failure_keeps_ledger_and_outcome(monkeypatch, counting_pool, tmp_path):
+    monkeypatch.setattr(pr, "run_one", _ok)
+
+    def boom(rec):
+        raise RuntimeError("monitor down")
+
+    out = pr.run_cases(_cases(2), adapter="x:y", out_dir=tmp_path, max_workers=1, on_record=boom,
+                       qa=make_qa(_cases(2), tmp_path / "qa", version="11.6c"))
+    by = {r["case_id"]: r for r in out["results"]}
+    assert by["C00"]["status"] == "ok" and "monitor down" in by["C00"]["callback_error"]
+    assert out["stop_reason"].startswith("on_record callback failed")
+    assert by["C01"]["status"] == "not_run"
+    ledger = [json.loads(x) for x in (tmp_path / "ledger.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["case_id"] for r in ledger] == ["C00"]
+
+
+def test_stop_record_failure_returns_the_results(monkeypatch, counting_pool, tmp_path):
+    monkeypatch.setattr(pr, "run_one", _ok)
+    out = pr.run_cases(_cases(2), adapter="x:y", out_dir=tmp_path, max_workers=1,
+                       stop_record_path=tmp_path / "missing" / "stop.json",
+                       qa=make_qa(_cases(2), tmp_path / "qa", version="11.6c"))
+    assert [r["status"] for r in out["results"]] == ["ok", "ok"]
+    assert "No such file" in out["stop_record_error"] or "FileNotFound" in out["stop_record_error"]
+
+
+def test_reextract_ledger_failure_returns_the_record(monkeypatch, tmp_path):
+    _fail_ledger_append(monkeypatch, tmp_path)
+    rec = pr.reextract({"case_id": "R1", "analysis": "statics"}, adapter="x:y", out_dir=tmp_path,
+                       ledger_record={"sim_kept": "missing.sim", "threads": 1})
+    assert rec["status"] == "extraction_failed" and "disk full" in rec["ledger_error"]

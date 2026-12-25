@@ -506,6 +506,46 @@ docs/reports/*
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
 
+# process_piping module report (#7112)
+!/docs/reports/modules/process_piping/
+/docs/reports/modules/process_piping/*
+!/docs/reports/modules/process_piping/README.md
+!/docs/reports/modules/process_piping/index.html
+!/docs/reports/modules/process_piping/changes.json
+!/docs/reports/modules/process_piping/results.json
+!/docs/reports/modules/process_piping/manifest.json
+# hull_wastage_screen module report (#7120)
+!/docs/reports/modules/hull_wastage_screen/
+/docs/reports/modules/hull_wastage_screen/*
+!/docs/reports/modules/hull_wastage_screen/README.md
+!/docs/reports/modules/hull_wastage_screen/index.html
+!/docs/reports/modules/hull_wastage_screen/changes.json
+!/docs/reports/modules/hull_wastage_screen/results.json
+!/docs/reports/modules/hull_wastage_screen/manifest.json
+# reservoir module report (#7118)
+!/docs/reports/modules/reservoir/
+/docs/reports/modules/reservoir/*
+!/docs/reports/modules/reservoir/README.md
+!/docs/reports/modules/reservoir/index.html
+!/docs/reports/modules/reservoir/changes.json
+!/docs/reports/modules/reservoir/results.json
+!/docs/reports/modules/reservoir/manifest.json
+# thermal module report (#7116)
+!/docs/reports/modules/thermal/
+/docs/reports/modules/thermal/*
+!/docs/reports/modules/thermal/README.md
+!/docs/reports/modules/thermal/index.html
+!/docs/reports/modules/thermal/changes.json
+!/docs/reports/modules/thermal/results.json
+!/docs/reports/modules/thermal/manifest.json
+# weather_window module report (#7123)
+!/docs/reports/modules/weather_window/
+/docs/reports/modules/weather_window/*
+!/docs/reports/modules/weather_window/README.md
+!/docs/reports/modules/weather_window/index.html
+!/docs/reports/modules/weather_window/changes.json
+!/docs/reports/modules/weather_window/results.json
+!/docs/reports/modules/weather_window/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -514,6 +554,14 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# cathodic_protection module report (#7101)
+!/docs/reports/modules/cathodic_protection/
+/docs/reports/modules/cathodic_protection/*
+!/docs/reports/modules/cathodic_protection/README.md
+!/docs/reports/modules/cathodic_protection/index.html
+!/docs/reports/modules/cathodic_protection/changes.json
+!/docs/reports/modules/cathodic_protection/results.json
+!/docs/reports/modules/cathodic_protection/manifest.json
 # Flexible-pipe module report: builder, README and runtime-qualified goldens (#3343).
 !/docs/reports/modules/flexible_pipes/
 /docs/reports/modules/flexible_pipes/*
@@ -927,7 +975,14 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_materials_module_report.py
+!/scripts/reports/build_production_engineering_module_report.py
+!/scripts/reports/build_reservoir_module_report.py
+!/scripts/reports/build_thermal_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_hull_wastage_screen_module_report.py
+!/scripts/reports/build_weather_window_module_report.py
+!/scripts/reports/build_process_piping_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
@@ -935,6 +990,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_parametric_hull_analysis_module_report.py
 !/scripts/reports/build_pipe_capacity_module_report.py
 !/scripts/reports/build_fatigue_apps_module_report.py
+!/scripts/reports/build_cathodic_protection_module_report.py
 !/scripts/reports/module_report_kit.py
 !/scripts/reports/build_fatigue_module_report.py
 !/scripts/reports/build_offshore_resilience_module_report.py
@@ -950,3 +1006,20 @@ docs/reports/abstracted-hulls/*
 
 # make fast-check output
 .fast-gate/
+
+# materials module report (#7119)
+!/docs/reports/modules/materials/
+/docs/reports/modules/materials/*
+!/docs/reports/modules/materials/README.md
+!/docs/reports/modules/materials/index.html
+!/docs/reports/modules/materials/changes.json
+!/docs/reports/modules/materials/results.json
+!/docs/reports/modules/materials/manifest.json
+# production_engineering module report (#7109)
+!/docs/reports/modules/production_engineering/
+/docs/reports/modules/production_engineering/*
+!/docs/reports/modules/production_engineering/README.md
+!/docs/reports/modules/production_engineering/index.html
+!/docs/reports/modules/production_engineering/changes.json
+!/docs/reports/modules/production_engineering/results.json
+!/docs/reports/modules/production_engineering/manifest.json
