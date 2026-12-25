@@ -44,6 +44,29 @@ def _real(value: object, message: str) -> float:
     return float(value)
 
 
+def _holds_boolean(value: object) -> bool:
+    """True for a bool, a NumPy bool, a boolean array or column, or an array holding one.
+
+    ``float()`` and NumPy arithmetic read ``np.array(True)``, ``np.array([True])``
+    (a bool table column through ``.to_numpy()``) and an object array holding a
+    bool as 1, so an ``isinstance`` test alone misses them (#6608 read).
+    """
+    if isinstance(value, (bool, np.bool_)):
+        return True
+    dtype = getattr(value, "dtype", None)
+    if getattr(dtype, "kind", None) == "b":
+        return True
+    if dtype is None and not isinstance(value, (list, tuple)):
+        return False
+    if dtype is not None and dtype != object:
+        return False
+    try:
+        cells = np.asarray(value, dtype=object).ravel()
+    except (TypeError, ValueError):
+        return False
+    return any(_holds_boolean(cell) for cell in cells)
+
+
 def _normal_positive(value: float) -> bool:
     """True for a finite float of at least the smallest normal double (no subnormals)."""
     return math.isfinite(value) and value >= sys.float_info.min
@@ -59,12 +82,12 @@ def wavenumber(omega: float, depth: float, gravity: float = 9.80665) -> float:
     floats (at least ``sys.float_info.min``), and so must the result ``k``; otherwise
     ``ValueError`` names the term.
     Solved by Newton iteration to machine precision.
-    A ``bool`` or ``numpy.bool_`` input raises ValueError (#6393).
+    A ``bool``, ``numpy.bool_`` or boolean array input raises ValueError (#6393).
     """
     for name, value in (
         ("frequency omega", omega), ("water depth", depth), ("gravity", gravity)
     ):
-        if isinstance(value, (bool, np.bool_)):
+        if _holds_boolean(value):
             raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
     omega_msg = f"frequency must be finite and positive, got {omega!r}"
     omega = _real(omega, omega_msg)

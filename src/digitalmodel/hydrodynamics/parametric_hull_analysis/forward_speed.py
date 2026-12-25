@@ -70,15 +70,16 @@ def wave_number(
     Raises
     ------
     ValueError
-        If the water depth or *g* is a boolean (#6393), if the water depth is
+        If *omega*, the water depth or *g* is a boolean or holds one
+        (#6393), if the water depth is
         NaN, zero or negative (``np.inf`` is deep water),
         if *g* is not finite and positive, or if *omega* is not finite or is
         negative.
     ArithmeticError
         If the Newton iteration does not meet *tol* in *max_iter* steps (HL-11).
     """
-    for name, value in (("water_depth", water_depth), ("g", g)):
-        if isinstance(value, (bool, np.bool_)):
+    for name, value in (("omega", omega), ("water_depth", water_depth), ("g", g)):
+        if _holds_boolean(value):
             raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
     if not water_depth > 0:
         raise ValueError(f"water_depth must be > 0 or np.inf, got {water_depth!r}")
@@ -125,6 +126,29 @@ def wave_number(
         f"wave_number did not converge to {tol} in {max_iter} iterations "
         f"at water_depth={water_depth}"
     )
+
+
+def _holds_boolean(value: object) -> bool:
+    """True for a bool, a NumPy bool, a boolean array or column, or an array holding one.
+
+    ``float()`` and NumPy arithmetic read ``np.array(True)``, ``np.array([True])``
+    (a bool table column through ``.to_numpy()``) and an object array holding a
+    bool as 1, so an ``isinstance`` test alone misses them (#6608 read).
+    """
+    if isinstance(value, (bool, np.bool_)):
+        return True
+    dtype = getattr(value, "dtype", None)
+    if getattr(dtype, "kind", None) == "b":
+        return True
+    if dtype is None and not isinstance(value, (list, tuple)):
+        return False
+    if dtype is not None and dtype != object:
+        return False
+    try:
+        cells = np.asarray(value, dtype=object).ravel()
+    except (TypeError, ValueError):
+        return False
+    return any(_holds_boolean(cell) for cell in cells)
 
 
 # ---------------------------------------------------------------------------
