@@ -1,7 +1,9 @@
 """Installation operability calculator.
 
-Determines Hs/Tp operational limits for a vessel/structure combination
-based on allowable crane tip motions, hook loads, and tilt criteria.
+Determines Hs/Tp operational limits for a vessel from allowable crane-tip
+heave and crane-tip velocity. ``compute_operability`` does not apply the
+hook-load or tilt criteria and does not use the structure, so its boundary
+is motion-only and not structure-specific (#2131).
 
 Given a wave scatter diagram, computes percentage operability (weather
 window availability) for each vessel.
@@ -84,10 +86,18 @@ def compute_operability(
     tp_range_s: np.ndarray,
     heading_deg: float = 0.0,
 ) -> OperabilityResult:
-    """Compute Hs limits and governing criterion for a vessel/structure pair.
+    """Compute motion-only Hs limits and the governing motion criterion.
 
-    For each Tp in the range, finds the maximum Hs satisfying all criteria.
-    The governing criterion is whichever gives the lowest limit.
+    For each Tp in the range, finds the maximum Hs at which crane-tip heave
+    and crane-tip velocity are within ``criteria``. The governing criterion
+    is whichever gives the lower mean limit.
+
+    The boundary is not structure-specific. ``structure`` is accepted for
+    the call signature but not used, and ``criteria.max_hook_load_factor``
+    and ``criteria.max_tilt_deg`` are not applied, so structures of
+    different mass, size or buoyancy give the same limits (#2131).
+    ``details`` records this in ``criteria_applied``,
+    ``criteria_not_applied`` and ``structure_dependent`` (False).
 
     Parameters
     ----------
@@ -186,6 +196,12 @@ def compute_operability(
             "hs_combined": hs_combined,
             "heading_deg": heading_deg,
             "tp_range_s": tp_range_s,
+            "criteria_applied": (
+                "max_crane_tip_heave_m",
+                "max_crane_tip_velocity_m_s",
+            ),
+            "criteria_not_applied": ("max_hook_load_factor", "max_tilt_deg"),
+            "structure_dependent": False,
         },
     )
 

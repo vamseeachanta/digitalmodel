@@ -1,0 +1,1 @@
+- Dynamic power cable case generator: the cited COREWIND D3.1 Table 3.3-2 66 kV property sets x water depth x horizontal tension as solver-neutral free-hanging cases, screened by the closed-form catenary against the source's working load limit (#7296, slice 1).
