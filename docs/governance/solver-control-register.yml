@@ -474,7 +474,7 @@ rows:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py
     line: 150
   C4: present
-  C4_note: 'the stdout parsers accept only the layout named in STDOUT_LAYOUT and refuse any other (#7149); the layout is the one the code was written for, not checked against native output, and the AQWA version is not established'
+  C4_note: 'the stdout parsers accept only the layout named in STDOUT_LAYOUT and refuse any other (#7149); a header or trailer row must hold text and no number, so a data row with one unreadable cell is refused, not dropped; the layout is the one the code was written for, not checked against native output, and the AQWA version is not established'
   C4_evidence: [{file: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py, line: 327}]
   C5: not-assessed
 - module: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
