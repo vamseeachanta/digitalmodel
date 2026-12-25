@@ -29,7 +29,7 @@ Table 1. Tests run, wall time in seconds and regressions caught for each selecto
 
 Tests missed by testmon:
 
-- #5677: `test_aqwa_reference_data::test_q12_stiffness_reproduces_the_published_elongation` reads `rope.csv` and `rope_average_break.csv` directly through `importlib.resources`, and both CSV files changed. testmon tracks Python code, not data files, so a CSV change alone does not select it.
+- #5677: `test_aqwa_reference_data::test_q12_stiffness_reproduces_the_published_elongation` at B reads only `rope.csv`, through `importlib.resources`, and #5677 changed that file. testmon tracks Python code, not data files, so a CSV change alone does not select it.
 - #5677: `test_berth_stiffness_example::test_hmpe_lines_are_flagged_as_estimates`, `test_berth_stiffness_example::test_table_values` and `test_berth_worked_example::test_key_results`. Their fixtures load `examples/mooring/berth_stiffness_ropes.py` and `examples/mooring/berth_worked_example.py` in-process with `exec_module` and call `compute()`. Both scripts reach `berth_stiffness.py`, which the pull request changed together with the rope CSV files. This check did not trace why testmon left these three tests out. The cause is not established.
 - #5682: `test_fpso_atlas_query_current_4354::test_shipped_query_interpolates_instead_of_escalating`. It reads `atlases/fpso_mooring_full/` files (`default.txt`, the atlas manifest) directly. The pull request changed those files and no Python file that the test imports. The gate selected it because the pull request also changed the test file itself. Rerunning `fast_gate.py select --pr --base ff7b410a --head 31bc8da9` gives the reason "changed test file (not yet in OWNERS.toml)" and 206 selected files, matching the run. In the replay the test stays at its base version.
 
@@ -52,7 +52,7 @@ The script is `scripts/oss_pilots/testmon_vs_fast_gate.py`, unchanged from #5807
 4. The pull request's changes outside `tests/` are applied. The tests stay at B, so a test that pins an old number fails. Those failures are the regressions both selectors have to catch.
 5. The script runs the whole scope without testmon as the reference, then the gate's files, then the scope under `pytest --testmon-forceselect`.
 
-A regression is a test that passes at B and fails on the changed tree. The raw results are in `docs/ci/testmon-cross-check-results.json`. For #5729, 7 of the 55 gate files were new in the pull request and do not exist at B. The pull requests were chosen to mix numerical changes in Python, CSV data, atlases and orchestration code.
+A regression is a test that passes at B and fails on the changed tree. The raw results are in `docs/ci/testmon-cross-check-results.json`. Some gate files do not exist at B: 7 of 55 for #5729, 4 of 87 for #5722, 3 of 51 for #5751, 1 of 34 for #5677 and 11 of 206 for #5682. The selection was run in the 23 Dec checkout with that day's `tests/OWNERS.toml`, and the gate columns count only the files that exist at B. Each pull request's own new test file is among the missing ones (each adds exactly one), and the rest are test files that reached main after B and that the 23 Dec OWNERS map selects. The gate columns exclude them. The pull requests were chosen to mix numerical changes in Python, CSV data, atlases and orchestration code.
 
 Environment notes:
 
@@ -62,7 +62,7 @@ Environment notes:
 
 ## Gate miss on #5722
 
-`src/digitalmodel/hull_wastage_screen/buckling.py` imports `digitalmodel.structural.structural_analysis.panel_buckling` at module level. `screen.py` reaches `buckling.py` through a function-level import (`from .buckling import buckling_screen`, line 301). On main, the `[sources."src/digitalmodel/structural/structural_analysis/"]` entry of `tests/OWNERS.toml` lists no `hull_wastage_screen` test. A change to `panel_buckling.py` therefore does not select the hull-wastage goldens. The gate ran only the `test_workflow_registry[hull-wastage-screen]` node, and that node passed.
+`src/digitalmodel/hull_wastage_screen/buckling.py` imports `digitalmodel.structural.structural_analysis.panel_buckling` at module level. `screen.py` reaches `buckling.py` through a function-level import (`from .buckling import buckling_screen`, line 301 at 7924088f). On main, the `[sources."src/digitalmodel/structural/structural_analysis/"]` entry of `tests/OWNERS.toml` lists no `hull_wastage_screen` test. A change to `panel_buckling.py` therefore does not select the hull-wastage goldens. The gate ran only the `test_workflow_registry[hull-wastage-screen]` node, and that node passed.
 
 The root cause in `scripts/ci/generate_owners.py` is not established; this check did not trace the generator. A separate issue for the mapping should be opened. It is a change to a required gate and needs its own review.
 
@@ -73,11 +73,11 @@ make testmon-check                       # whole suite: builds .venv-testmon and
 make testmon-check TESTMON_ARGS="tests/structural tests/asset_integrity"
 ```
 
-The target builds `.venv-testmon` once with the `test` extra, the pinned assetutilities tag, pytest-testmon 2.4.2 and coverage 7.10 or later. It then runs `pytest --testmon-forceselect -m "not slow" -n logical`. `.testmondata*` and `.venv-testmon/` are git-ignored. The target is not a prerequisite of `fast-check`, `full-check` or any workflow, and `pyproject.toml` and `uv.lock` are unchanged.
+The target builds `.venv-testmon` once with the `test` extra, the pinned assetutilities tag, pytest-testmon 2.4.2 and coverage 7.10 or later. It then runs `pytest --testmon-forceselect -m "not slow" -p no:randomly -n logical`. `.testmondata*` and `.venv-testmon/` are git-ignored. The target is not a prerequisite of `fast-check`, `full-check` or any workflow, and `pyproject.toml` and `uv.lock` are unchanged.
 
 Use it after `make fast-check`, not instead of it. Treat any test that testmon selects and the gate leaves out as a possible gate gap.
 
 ## Next step (advice)
 
-- The shadow job proposed in #5806 should report the union: tests testmon selects that the gate does not. Each such test that fails is evidence of an OWNERS gap like the one above.
+- The shadow job proposed in #5806 should report the set difference: tests testmon selects that the gate does not. Each such test that fails is evidence of an OWNERS gap like the one above.
 - testmon selection should never remove a test from the gate.
