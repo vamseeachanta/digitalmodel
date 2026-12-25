@@ -31,7 +31,7 @@ from digitalmodel.tug.constants import (
     Propulsion,
 )
 from digitalmodel.common.limits import within_limit
-from digitalmodel.tug._inputs import _number
+from digitalmodel.tug._inputs import _finite, _number
 
 
 @dataclass
@@ -73,13 +73,17 @@ def bollard_pull(
     Returns:
         BollardPullResult with ahead/astern pull and the class transverse pull.
     """
+    # #7113 F1: NaN, inf, booleans and text gave a NaN, inf or wrong pull.
+    installed_power_kw = _finite("installed_power_kw", installed_power_kw)
     if installed_power_kw <= 0:
         raise ValueError("installed_power_kw must be positive")
     prop = Propulsion(propulsion.lower())
 
-    factor = (
-        factor_t_per_kw if factor_t_per_kw is not None else BP_FACTOR_T_PER_KW[prop]
-    )
+    factor = BP_FACTOR_T_PER_KW[prop]
+    if factor_t_per_kw is not None:
+        factor = _finite("factor_t_per_kw", factor_t_per_kw)
+        if factor <= 0:
+            raise ValueError("factor_t_per_kw must be positive")
     bp_ahead = factor * installed_power_kw
     bp_astern = ASTERN_FRACTION[prop] * bp_ahead
     # Heeling pull for girting depends on how much thrust the tug can vector
@@ -131,8 +135,15 @@ def escort_force(
     v = float(lift_coefficient)
     if not (math.isfinite(v) and True):
         raise ValueError(f"lift_coefficient must be finite, got {lift_coefficient!r}")
+    # #7113 F1: NaN or inf speed, area or bollard pull gave a NaN or inf force
+    # and a True exceeds flag.
+    speed_kn = _finite("speed_kn", speed_kn)
+    lateral_area_m2 = _finite("lateral_area_m2", lateral_area_m2)
+    bp_ahead_t = _finite("bp_ahead_t", bp_ahead_t)
     if speed_kn < 0 or lateral_area_m2 <= 0:
         raise ValueError("speed_kn must be >= 0 and lateral_area_m2 > 0")
+    if bp_ahead_t < 0:
+        raise ValueError("bp_ahead_t must be >= 0")
 
     v_ms = speed_kn * 0.514444
     rho = SEAWATER_DENSITY_T_M3 * 1000.0  # kg/m^3
