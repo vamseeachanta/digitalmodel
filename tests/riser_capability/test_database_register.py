@@ -648,3 +648,40 @@ def test_lateral_pile_unresolved_source_id_stops_generation(builder, inputs):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="missing-source"):
         builder.build_register(inputs)
+
+
+# #7287: the solver-neutral case-spec examples are an Analysis inputs register row; every cited value resolves.
+def test_case_spec_examples_are_registered_with_resolved_value_sources(builder):
+    path = "data/case_spec_examples/data.json"
+    examples = json.loads((ROOT / path).read_text(encoding="utf-8"))["examples"]
+    sources = yaml.safe_load((ROOT / "data/case_spec_examples/sources.yml").read_text(encoding="utf-8"))["sources"]
+    cited = {ref["source_id"] for row in examples for ref in row["value_sources"].values()}
+    assert cited == {"M01", "M02", "S01", "S02"} and cited <= set(sources)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Analysis inputs"
+    assert row["selector"] == "examples"
+    # MoorDyn 76 mm chain line (MoorPy 1.3.0) and OrcaFlex A05 semisubmersible SCR, bare pipe.
+    assert row["count"] == len(examples) == 2
+    assert row["unit"] == "case-spec examples"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "source_id per cited value resolved in sources.yml"
+
+
+def test_case_spec_example_unresolved_source_id_stops_generation(builder, inputs):
+    path = inputs / "data/case_spec_examples/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    next(iter(data["examples"][0]["value_sources"].values()))["source_id"] = "missing-source"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-source"):
+        builder.build_register(inputs)
+
+
+def test_case_spec_example_without_cited_values_stops_generation(builder, inputs):
+    path = inputs / "data/case_spec_examples/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["examples"][0]["value_sources"] = {}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="no cited values"):
+        builder.build_register(inputs)
