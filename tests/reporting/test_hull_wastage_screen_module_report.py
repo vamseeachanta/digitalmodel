@@ -5,7 +5,8 @@
 
 Revision A covers screen.py; revision B adds pitting.py; revision C adds the
 unstiffened plate path of buckling.py; revision D adds the tm_csv.py reader;
-revision E adds the worked global check of screen.global_screen.
+revision E adds the worked global check of screen.global_screen; revision F
+adds workflow.py.
 """
 
 import hashlib
