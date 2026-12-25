@@ -32,7 +32,8 @@
 # Expected values were computed independently with mpmath at 40 digits from
 # the cited formula (never by calling digitalmodel). Constants: g = 9.81 m/s2
 # where DNV-RP-F109 Sec. 1.5 or the module's stated basis uses it, g = 9.80665
-# m/s2 (standard gravity) for tonne-force. Closed forms get rel 1e-9; ODE
+# m/s2 (standard gravity) for tonne-force and the hydrostatics default (#6179).
+# Closed forms get rel 1e-9; ODE
 # references (J-tube bends) get rel 1e-8; published two-decimal tables get
 # abs 0.005 (half a unit in the last place); a check against a published
 # factor of n significant digits gets half a unit in its last digit, scaled
@@ -1261,13 +1262,13 @@ cases:
   outputs:
     p: ''
   expected:
-    p: 30165750.0
+    p: 30155448.75
   tolerance:
     rel: 1.0e-09
   units: *id009
   source: *id010
   mcp_tool: seabed_pressure
-  hand_calculation: Gauge, default g = 9.81. p = 0.0 + 1025.0 x 9.81 x 3000.0 = 30165750.0 Pa.
+  hand_calculation: Gauge, default g = g_n = 9.80665. p = 0.0 + 1025.0 x 9.80665 x 3000.0 = 30155448.75 Pa.
 - id: seabed-pressure-mcp-ordinary-158m
   function: digitalmodel.hydrostatics.fluid_column:seabed_pressure
   call: digitalmodel.hydrostatics.fluid_column:seabed_pressure

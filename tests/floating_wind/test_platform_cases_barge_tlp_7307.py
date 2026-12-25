@@ -41,6 +41,7 @@ EXPECTED = {
         "platform_type": "barge",
         "water_depth_m": 150.0,
         "displacement_m3": 6000.0,
+        "system_mass_kg": 6149066.72,
         "platform_mass": 5452000.0,
         "mooring": {
             "line_count": 8,
@@ -56,6 +57,7 @@ EXPECTED = {
         "platform_type": "tlp",
         "water_depth_m": 200.0,
         "displacement_m3": 12179.6,
+        "system_mass_kg": 9297476.72,
         "platform_mass": 8600410.0,
         "mooring": {
             "line_count": 8,
@@ -83,7 +85,8 @@ def test_spot_values_against_the_model_files(rows, row_id):
     assert row["turbine"] == "NREL 5 MW reference turbine"
     assert row["water_depth_m"] == expected["water_depth_m"]
     assert row["displacement_m3"] == expected["displacement_m3"]
-    assert row["system_mass_kg"] is None
+    # System mass is the sum of the ElastoDyn masses (test_platform_system_mass_7307.py).
+    assert row["system_mass_kg"] == expected["system_mass_kg"]
     for key, value in expected["mooring"].items():
         assert row["mooring"][key] == value, key
     assert row["mooring"]["nominal_diameter_m"] is None

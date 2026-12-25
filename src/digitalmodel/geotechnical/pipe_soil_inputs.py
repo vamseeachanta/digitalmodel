@@ -17,6 +17,11 @@ case the matrix generates is therefore ``incomplete`` and lists its gaps.
 caller-given seawater unit weight with its source; the matrix adds it to each
 case when the water unit weight is given. A soil input that is missing or not
 established leaves the embedment ``not established`` with the input named.
+``method='touchdown'`` adds the touchdown lay factor
+(``pipe_embedment.touchdown_embedment``) from the pipe's bending stiffness and
+lay tension, and ``method='method1'`` uses undrained method 1
+(``pipe_embedment.static_embedment_method1``); the matrix adds them as
+``embedment_touchdown`` and ``embedment_method1`` when asked.
 """
 
 from __future__ import annotations
@@ -172,6 +177,7 @@ def pipe_soil_case_matrix(
     inputs: PipeSoilInputs | None = None,
     water_unit_weight_kn_m3: float | None = None,
     water_unit_weight_source: str | None = None,
+    embedment_methods: Sequence[str] = ("static",),
 ) -> list[dict[str, Any]]:
     """Expand pipes x seabeds x load cases into solver-neutral case specs.
 
@@ -179,9 +185,18 @@ def pipe_soil_case_matrix(
     with one positive value per load case; the weights are the caller's inputs.
     Order: pipe, then seabed, then load case. Given a seawater unit weight and
     its source, each case's ``pipe_soil`` also carries ``embedment`` from
-    ``case_embedment``.
+    ``case_embedment``, plus ``embedment_touchdown`` and ``embedment_method1``
+    when ``embedment_methods`` names them. A pipe may give
+    ``bending_stiffness_n_m2`` and ``lay_tension_n`` (caller inputs, kept in the
+    case geometry) for the touchdown method.
     """
     wire = water_unit_weight_kn_m3 is not None or water_unit_weight_source is not None
+    methods_asked = tuple(embedment_methods)
+    bad = [m for m in methods_asked if m not in _CASE_EMBEDMENT_METHODS]
+    if bad or "static" not in methods_asked:
+        raise PipeSoilInputError(
+            f"embedment_methods must include 'static' and name only "
+            f"{sorted(_CASE_EMBEDMENT_METHODS)}, got {list(methods_asked)!r}")
     if wire:
         _water_unit_weight(water_unit_weight_kn_m3, water_unit_weight_source)
     inputs = inputs or load_pipe_soil_inputs()
@@ -200,16 +215,18 @@ def pipe_soil_case_matrix(
         weights = pipe.get("submerged_weight_n_per_m") or {}
         w = {lc: _positive_finite(f"{pid}.submerged_weight_n_per_m.{lc}", weights.get(lc))
              for lc in load_cases}
-        checked.append((pid, od, w))
+        lay = {k: _positive_finite(f"{pid}.{k}", pipe[k])
+               for k in _LAY_KEYS if pipe.get(k) is not None}
+        checked.append((pid, od, w, lay))
     cases = []
-    for (pid, od, w), sid, lc in product(checked, ids, load_cases):
+    for (pid, od, w, lay), sid, lc in product(checked, ids, load_cases):
         seabed = inputs.seabeds[sid]
         methods = {mid: dict(m) for mid, m in inputs.methods.items()}
         gaps = sorted(set(seabed.gaps) | {mid for mid, m in methods.items()
                                           if m["status"] == NOT_ESTABLISHED})
         cases.append({
             "case_id": f"{pid}-{sid}-{lc}",
-            "geometry": {"pipe_id": pid, "outer_diameter_m": od},
+            "geometry": {"pipe_id": pid, "outer_diameter_m": od, **lay},
             "materials": {},
             "environment": {},
             "soil": {
@@ -225,9 +242,11 @@ def pipe_soil_case_matrix(
         })
     if wire:
         for case in cases:
-            case["pipe_soil"]["embedment"] = case_embedment(
-                case, water_unit_weight_kn_m3=water_unit_weight_kn_m3,
-                water_unit_weight_source=water_unit_weight_source)
+            for m in methods_asked:
+                key = "embedment" if m == "static" else f"embedment_{m}"
+                case["pipe_soil"][key] = case_embedment(
+                    case, water_unit_weight_kn_m3=water_unit_weight_kn_m3,
+                    water_unit_weight_source=water_unit_weight_source, method=m)
     return cases
 
 
@@ -248,6 +267,13 @@ _EMBEDMENT_INPUTS = {
                 ("critical_state_friction_angle_deg", 1.0)),
 }
 _DRAINAGE_BY_SOIL = {"clay": "undrained", "sand": "drained"}
+# Pipe keys (SI) for the touchdown method, and the factor to kN m2 / kN.
+_LAY_KEYS = ("bending_stiffness_n_m2", "lay_tension_n")
+_LAY_FACTOR = {"bending_stiffness_n_m2": ("bending_stiffness_knm2", 1e-3),
+               "lay_tension_n": ("lay_tension_kn", 1e-3)}
+_CASE_EMBEDMENT_METHODS = {"static": "static_embedment",
+                           "touchdown": "touchdown_embedment",
+                           "method1": "static_embedment_method1"}
 
 
 def case_embedment(
@@ -255,8 +281,18 @@ def case_embedment(
     *,
     water_unit_weight_kn_m3: float,
     water_unit_weight_source: str,
+    method: str = "static",
+    roughness: float | None = None,
+    bearing_capacity_factor: float | None = None,
 ) -> dict[str, Any]:
-    """Static as-laid embedment of a case of ``pipe_soil_case_matrix``.
+    """As-laid embedment of a case of ``pipe_soil_case_matrix``.
+
+    ``method`` is ``static`` (``static_embedment``, the default), ``touchdown``
+    (``touchdown_embedment``: needs the case geometry's
+    ``bending_stiffness_n_m2`` and ``lay_tension_n``, else ``not established``
+    naming them) or ``method1`` (``static_embedment_method1``: undrained only;
+    ``roughness`` and ``bearing_capacity_factor`` pass through, the function
+    defaults apply when omitted).
 
     Clay is undrained (su at the mudline, su gradient, total unit weight);
     sand is drained (total unit weight, critical-state friction angle). The
@@ -267,8 +303,16 @@ def case_embedment(
     limit is also ``not established``. Touchdown load concentration and
     dynamic lay effects are excluded (see ``pipe_embedment``).
     """
-    from .pipe_embedment import PipeEmbedmentError, static_embedment
+    from .pipe_embedment import (
+        PipeEmbedmentError,
+        static_embedment,
+        static_embedment_method1,
+        touchdown_embedment,
+    )
 
+    if method not in _CASE_EMBEDMENT_METHODS:
+        raise PipeSoilInputError(
+            f"method must be one of {sorted(_CASE_EMBEDMENT_METHODS)}, got {method!r}")
     if (not isinstance(case, Mapping) or not isinstance(case.get("soil"), Mapping)
             or not isinstance(case.get("geometry"), Mapping)
             or not isinstance(case.get("load_case"), Mapping)):
@@ -277,10 +321,15 @@ def case_embedment(
                                                  water_unit_weight_source)
     soil = case["soil"]
     drainage = _DRAINAGE_BY_SOIL.get(soil.get("soil_type"))
-    out: dict[str, Any] = {"method": "static_embedment", "drainage": drainage or NOT_ESTABLISHED}
+    out: dict[str, Any] = {"method": _CASE_EMBEDMENT_METHODS[method],
+                           "drainage": drainage or NOT_ESTABLISHED}
     if drainage is None:
         return {**out, "status": NOT_ESTABLISHED,
                 "reason": f"no embedment form for soil type {soil.get('soil_type')!r}"}
+    if method == "method1" and drainage != "undrained":
+        return {**out, "status": NOT_ESTABLISHED,
+                "reason": f"method 1 is an undrained form; soil type {soil.get('soil_type')!r} "
+                          "is drained"}
     values = soil.get("values") or {}
     gaps = soil.get("not_established") or {}
     got: dict[str, float] = {}
@@ -292,6 +341,15 @@ def case_embedment(
         else:
             missing[key] = ((values.get(key) or {}).get("reason") or gaps.get(key)
                             or "no row in the seabed record")
+    lay: dict[str, float] = {}
+    if method == "touchdown":
+        geometry = case["geometry"]
+        for key, (kw_name, factor) in _LAY_FACTOR.items():
+            v = geometry.get(key)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                lay[kw_name] = float(v) * factor
+            else:
+                missing[key] = "not given for the pipe (caller input)"
     if missing:
         return {**out, "status": NOT_ESTABLISHED, "missing": missing}
     gamma_sub = got["total_unit_weight_n_per_m3"] - gamma_w
@@ -308,17 +366,30 @@ def case_embedment(
     inputs = {"diameter_m": float(case["geometry"]["outer_diameter_m"]),
               "submerged_weight_kn_per_m":
                   float(case["load_case"]["submerged_weight_n_per_m"]) * 1e-3,
-              **kw, "water_unit_weight_kn_m3": gamma_w,
+              **kw, **lay, "water_unit_weight_kn_m3": gamma_w,
               "water_unit_weight_source": gamma_w_source}
+    base = {"diameter_m": inputs["diameter_m"],
+            "submerged_weight_kn_per_m": inputs["submerged_weight_kn_per_m"]}
+    extra: dict[str, Any] = {}
     try:
-        res = static_embedment(diameter_m=inputs["diameter_m"],
-                               submerged_weight_kn_per_m=inputs["submerged_weight_kn_per_m"],
-                               drainage=drainage, **kw)
+        if method == "static":
+            res = static_embedment(**base, drainage=drainage, **kw)
+        elif method == "touchdown":
+            res = touchdown_embedment(**base, drainage=drainage, **kw, **lay)
+            extra = {"lay_factor": res.lay_factor,
+                     "static_penetration_m": res.static_penetration_m,
+                     "minimum_lay_tension_kn": res.minimum_lay_tension_kn}
+        else:
+            m1 = {k: v for k, v in (("roughness", roughness),
+                                    ("bearing_capacity_factor", bearing_capacity_factor))
+                  if v is not None}
+            inputs.update(m1)
+            res = static_embedment_method1(**base, **kw, **m1)
     except PipeEmbedmentError as exc:
         return {**out, "status": NOT_ESTABLISHED, "reason": str(exc), "inputs": inputs}
     return {**out, "status": "computed", "penetration_m": res.penetration_m,
             "z_over_d": res.z_over_d, "resistance_kn_per_m": res.resistance_kn_per_m,
-            "reference": res.reference, "clause_locator": res.clause_locator,
+            **extra, "reference": res.reference, "clause_locator": res.clause_locator,
             "note": res.note, "inputs": inputs}
 
 

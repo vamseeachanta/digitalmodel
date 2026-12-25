@@ -99,8 +99,9 @@ def test_agent_test_command_uses_complete_test_environment():
     assert len(commands) == 1
     assert_test_environment(shlex.split(commands[0]))
     # Short by design: front matter, objective, how to pick work, fast check and
-    # repo rules (#5062 added the middle three sections; 34 lines then).
-    assert len(text.splitlines()) <= 40
+    # repo rules (#5062 added the middle three sections; 34 lines then). #7647
+    # added the ecosystem Objective section word for word (46 lines).
+    assert len(text.splitlines()) <= 46
 
 
 def test_agent_test_command_pins_assetutilities_like_the_makefile():

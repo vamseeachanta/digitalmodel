@@ -35,18 +35,31 @@ INPUTS = (
     ("Tensioners", "data/riser_tensioners/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
+    ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
+    ("Pipelay installation", "data/pipelay_installation/data.json", "records", "records"),
+    ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
+    ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
+    ("Soil", "data/lateral_pile/data.json", "methods", "soil-reaction method rows"),
+    ("Analysis inputs", "data/case_spec_examples/data.json", "examples", "case-spec examples"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
     ("Metocean", "data/vessels/processed/metocean_criteria.csv", "", "rows"),
+    ("Metocean", "data/environmental_load_cases/data.json", "rules", "load-case rule rows"),
+    ("Metocean", "data/regional_metocean/data.json", "regions", "regions"),
+    ("Metocean", "data/wave_scatter/data.json", "records", "buoy scatter diagrams"),
     ("Standards crosswalk", "data/riser_database/standards_crosswalk.csv", "", "rows"),
     ("Vessels (drillship basis)", "data/vessels/processed/drillship_basis.json", "dimensions_m", "drillship dimension rows"),
     ("Vessels", "data/vessels/processed/crane_summary.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/particulars.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/rao_datasets.csv", "", "rows"),
     ("Floating wind platforms", "data/floating_wind_platforms/data.json", "records", "records"),
+    ("Subsea structures for lifting and installation", "data/subsea_lift_structures/data.json", "records",
+     "structure records"),
+    ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "line_types", "umbilical line types"),
+    ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "configurations", "umbilical configurations"),
     ("Metocean", "data/vessels/raw/support__metocean.json", "records", "metocean records"),
     *(("Vessels", f"data/vessels/raw/{name}.json", "records", "vessel records") for name in (
         "floating__particulars", "floating__rao", "install__crane_deck", "install__particulars",
@@ -62,6 +75,8 @@ INPUTS = (
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "FREE_CORROSION", "S-N classes (free corrosion)"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES", "S-N curves"),
 )
+# Rule lists counted by the "rules" selector of data/environmental_load_cases (#7288).
+LOAD_CASE_RULES = ("return_period_rules", "combination_rules", "direction_count_rules")
 # Category, directory, count unit, member suffixes excluded by name. One direct member is one file.
 LIBRARIES = (
     ("Line pipe and tubulars", "config/pipe/", "pipe configuration files", (".bat",)),
@@ -132,6 +147,16 @@ def record_fields(schema: dict) -> dict:
     return item["properties"]
 
 
+def _citation_ids(node) -> set:
+    """Every citation_id in a nested catalogue entry."""
+    if isinstance(node, dict):
+        found = {node["citation_id"]} if "citation_id" in node else set()
+        return found.union(*map(_citation_ids, node.values()))
+    if isinstance(node, list):
+        return set().union(*map(_citation_ids, node))
+    return set()
+
+
 def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str]:
     """Return computed count, detected provenance mechanism and population."""
     path = input_file(root, relative)
@@ -167,7 +192,62 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
         fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
+            citations = sources["citations"]
+            keys = set(citations) if isinstance(citations, dict) else {c.get("id") for c in citations if isinstance(c, dict)}
+            for index, row in enumerate(records):
+                if isinstance(row, dict) and row.get("citation_id") is not None and row["citation_id"] not in keys:
+                    raise ValueError(f"{relative}: {row.get('id', f'record {index}')} citation_id "
+                                     f"{row['citation_id']!r} is not in sources.yml")
             provenance = "citation_id per row resolved in sources.yml"
+    elif selector == "rules":
+        data = read_json(root, relative)
+        records = [row for key in LOAD_CASE_RULES for row in array(data[key], key)]
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        for row in records:
+            if row["citation_id"] not in sources["citations"]:
+                raise ValueError(f"{relative}: {row['id']} citation_id {row['citation_id']!r} is not in sources.yml")
+        provenance = "citation_id per row resolved in sources.yml"
+    elif selector == "regions":
+        records = array(read_json(root, relative)[selector], selector)
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        for row in records:
+            if "citation_id" not in row:
+                raise ValueError(f"{relative}: {row['id']} has no citation_id")
+            unresolved = sorted(_citation_ids(row) - set(sources["sources"]))
+            if unresolved:
+                raise ValueError(f"{relative}: {row['id']} citation ids {unresolved} are not in sources.yml")
+        provenance = "citation_id per region and nested entry resolved in sources.yml"
+    elif selector in ("line_types", "configurations"):
+        records = array(read_json(root, relative)[selector], selector)
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        for row in records:
+            if row["citation_id"] not in sources["citations"]:
+                raise ValueError(f"{relative}: {row['id']} citation_id {row['citation_id']!r} is not in sources.yml")
+        provenance = "citation_id per row resolved in sources.yml"
+    elif selector == "methods":
+        records = array(read_json(root, relative)[selector], selector)
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        for row in records:
+            unresolved = sorted(set(row["source_ids"]) - set(sources["sources"]))
+            if unresolved:
+                raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
+        provenance = "source_ids per row resolved in sources.yml"
+    elif selector == "examples":
+        records = array(read_json(root, relative)[selector], selector)
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        for row in records:
+            cited = row["value_sources"]
+            if not cited:
+                raise ValueError(f"{relative}: {row['id']} has no cited values")
+            unresolved = sorted({ref["source_id"] for ref in cited.values()} - set(sources["sources"]))
+            if unresolved:
+                raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
+        provenance = "source_id per cited value resolved in sources.yml"
     elif selector == "dimensions_m":
         data = read_json(root, relative)
         count = len(array(data[selector], selector))
@@ -414,7 +494,18 @@ def render(register: dict) -> dict[str, bytes]:
              "| 5 | 2026-12-20 | Count line-pipe walls without a schedule separately from named schedules. |",
              "| 6 | 2026-12-22 | Distinguish runtime curves, weld labels, SCF equations and DFF categories. |",
              "| 7 | 2026-12-25 | Count the SCR and drilling-riser stack-up catalogues (#7289, #7293); read record fields behind a local schema reference. |",
-             "| 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |", "",
+             "| 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |",
+             "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |",
+             "| 10 | 2026-12-25 | Count the landing-string catalogue (#7294). |",
+             "| 11 | 2026-12-25 | Count the pipelay installation catalogue (#7300). |",
+             "| 12 | 2026-12-25 | Count the DNV-RP-F105 (2006) free-span safety factors (#7298). |",
+             "| 13 | 2026-12-25 | Count the environmental load-case rules (#7288) under Metocean; resolve each citation_id in sources.yml. |",
+             "| 14 | 2026-12-25 | Count the lateral pile p-y method catalogue (#7317) under Soil; resolve each source id in sources.yml. |",
+             "| 15 | 2026-12-25 | Count the solver-neutral case-spec examples (#7287) under Analysis inputs; resolve the source id of each cited value in sources.yml. |",
+             "| 16 | 2026-12-25 | Count the regional metocean catalogue (#7309) under Metocean; resolve every region and nested citation_id in sources.yml. |",
+             "| 17 | 2026-12-25 | Count the umbilical line types and configurations (#7296); resolve each citation_id in sources.yml. |",
+             "| 18 | 2026-12-25 | Count the subsea lift-structure catalogue (#7305); resolve each citation_id of a records row in sources.yml. Recount the regional metocean regions (8 after #7617). |",
+             "| 19 | 2026-12-25 | Count the buoy-record wave scatter catalogue (#7313) under Metocean; resolve each citation_id of a records row in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

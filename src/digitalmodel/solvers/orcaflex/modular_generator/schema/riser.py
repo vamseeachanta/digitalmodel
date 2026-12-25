@@ -30,6 +30,7 @@ class ConnectionType(str, Enum):
     FIXED = "fixed"
     FREE = "free"
     BUOY = "buoy"
+    LINE = "line"
 
 
 class RiserLineType(BaseModel):
@@ -129,15 +130,26 @@ class EndConnection(BaseModel):
     End connection specification for a riser.
 
     Attributes:
-        type: Connection type (vessel, anchor, fixed, buoy).
-        name: Connected object name (vessel/buoy name). Required for vessel/buoy.
+        type: Connection type (vessel, anchor, fixed, free, buoy, line).
+        name: Connected object name (vessel, buoy or line name). Required for
+            vessel, buoy and line.
         position: Connection position [x, y, z] (m). For ``anchor`` the z is
             the height above the seabed (OrcaFlex ``Anchored``) and must be
             >= 0; for ``fixed`` it is global (#3988).
         azimuth: Azimuth angle (deg). Default 0.
         declination: Declination angle (deg). Default 90 (vertical).
         gamma: Gamma rotation angle (deg). Default 0.
-        bending_stiffness: End bending stiffness (kN.m/rad). Default 0 (pinned).
+        bending_stiffness: End bending stiffness (kN.m/rad). Default 0 (pinned);
+            ``math.inf`` is a fixed end, written as OrcaFlex ``Infinity`` (#7296).
+        z_relative_to: For ``line`` only, and required there: the end of the
+            connected line, ``End A`` or ``End B``, that the position is
+            measured from (OrcaFlex ``ConnectionzRelativeTo``; for example the
+            bridle ends on the tethers of the public Orcina example "A02
+            Steep S", #7296). The position is then in that line's end axes.
+        bending_stiffness_table: Name of an ``EndStiffnessTable`` of the
+            riser (nonlinear moment against deflection angle), emitted in
+            place of the constant stiffness. Leave ``bending_stiffness`` at 0
+            when it is given.
     """
 
     type: ConnectionType = Field(..., description="Connection type")
@@ -149,6 +161,23 @@ class EndConnection(BaseModel):
     declination: float = Field(default=90, ge=0, le=180, description="Declination (deg)")
     gamma: float = Field(default=0, description="Gamma rotation (deg)")
     bending_stiffness: float = Field(default=0, ge=0, description="End stiffness (kN.m/rad)")
+    z_relative_to: str | None = Field(
+        default=None, description="Line end the position is measured from (line only)")
+    bending_stiffness_table: str | None = Field(
+        default=None, min_length=1,
+        description="Name of a riser end_stiffness_tables entry (nonlinear end stiffness)",
+    )
+
+    @model_validator(mode="after")
+    def validate_one_stiffness(self) -> "EndConnection":
+        """A table and a non-zero constant stiffness cannot both apply."""
+        if self.bending_stiffness_table is not None and self.bending_stiffness != 0:
+            raise ValueError(
+                "give either bending_stiffness or bending_stiffness_table, not both "
+                f"(bending_stiffness={self.bending_stiffness}, "
+                f"bending_stiffness_table={self.bending_stiffness_table!r})"
+            )
+        return self
 
     @field_validator("position")
     @classmethod
@@ -159,9 +188,23 @@ class EndConnection(BaseModel):
 
     @model_validator(mode="after")
     def validate_name_for_type(self) -> "EndConnection":
-        """Validate name is provided for vessel/buoy connections."""
-        if self.type in (ConnectionType.VESSEL, ConnectionType.BUOY) and not self.name:
+        """Validate name is provided for vessel, buoy and line connections."""
+        if self.type in (ConnectionType.VESSEL, ConnectionType.BUOY,
+                         ConnectionType.LINE) and not self.name:
             raise ValueError(f"Connection type '{self.type.value}' requires 'name' field")
+        return self
+
+    @model_validator(mode="after")
+    def validate_z_relative_to(self) -> "EndConnection":
+        """A line end names the connected line's end; other ends name none."""
+        if self.type == ConnectionType.LINE:
+            if self.z_relative_to not in ("End A", "End B"):
+                raise ValueError(
+                    "a 'line' connection needs z_relative_to 'End A' or 'End B', "
+                    f"got {self.z_relative_to!r}")
+        elif self.z_relative_to is not None:
+            raise ValueError(
+                f"z_relative_to is only read for a 'line' connection, not '{self.type.value}'")
         return self
 
     @model_validator(mode="after")
@@ -179,6 +222,85 @@ class EndConnection(BaseModel):
                 "end is Anchored, with z measured up from the seabed (usually 0). "
                 "Use type 'fixed' for a global position (#3988)."
             )
+        return self
+
+
+class EndStiffnessTable(BaseModel):
+    """
+    Nonlinear end bending stiffness: restoring moment against deflection angle.
+
+    Emitted as an OrcaFlex ``VariableData`` ``Bendingconnectionstiffness``
+    source (``IndependentValue, DependentValue`` rows, as in the public Orcina
+    A05 "Flexjoint Stiffness" table) and named by an end's
+    ``bending_stiffness_table``.
+
+    Attributes:
+        name: Variable-data source name.
+        angle: Deflection angles (deg), strictly increasing from 0.
+        moment: Restoring moments (kN.m), one per angle, 0 at angle 0.
+    """
+
+    name: str = Field(..., min_length=1, description="Variable-data source name")
+    angle: list[float] = Field(..., min_length=2, description="Deflection angle (deg)")
+    moment: list[float] = Field(..., min_length=2, description="Restoring moment (kN.m)")
+
+    @model_validator(mode="after")
+    def validate_table(self) -> "EndStiffnessTable":
+        """Equal lengths, finite values, zero moment at zero angle, increasing angles."""
+        if len(self.angle) != len(self.moment):
+            raise ValueError(
+                f"end stiffness table {self.name!r}: {len(self.angle)} angles but "
+                f"{len(self.moment)} moments"
+            )
+        if not all(math.isfinite(v) for v in (*self.angle, *self.moment)):
+            raise ValueError(f"end stiffness table {self.name!r}: values must be finite")
+        if self.angle[0] != 0 or self.moment[0] != 0:
+            raise ValueError(
+                f"end stiffness table {self.name!r} must start at angle 0 with moment 0"
+            )
+        if any(b <= a for a, b in zip(self.angle, self.angle[1:])):
+            raise ValueError(f"end stiffness table {self.name!r}: angles must increase")
+        return self
+
+
+class DragCoefficientTable(BaseModel):
+    """
+    Normal drag coefficient against Reynolds number.
+
+    Emitted as an OrcaFlex ``VariableData`` ``Dragcoefficient`` source
+    (``IndependentValue, DependentValue`` rows, as in the public Orcina A05
+    "Generic Drag" table) and named by a line type's ``drag_coefficient``.
+    Both columns are dimensionless; the Reynolds number uses the
+    environment's kinematic viscosity.
+
+    Attributes:
+        name: Variable-data source name.
+        reynolds_number: Reynolds numbers, positive and strictly increasing.
+        drag_coefficient: Normal drag coefficients, one per Reynolds number.
+    """
+
+    name: str = Field(..., min_length=1, description="Variable-data source name")
+    reynolds_number: list[float] = Field(..., min_length=2, description="Reynolds number (-)")
+    drag_coefficient: list[float] = Field(..., min_length=2, description="Normal Cd (-)")
+
+    @model_validator(mode="after")
+    def validate_table(self) -> "DragCoefficientTable":
+        """Equal lengths, finite values, positive increasing Re, non-negative Cd."""
+        if len(self.reynolds_number) != len(self.drag_coefficient):
+            raise ValueError(
+                f"drag table {self.name!r}: {len(self.reynolds_number)} Reynolds numbers but "
+                f"{len(self.drag_coefficient)} drag coefficients"
+            )
+        if not all(math.isfinite(v) for v in (*self.reynolds_number, *self.drag_coefficient)):
+            raise ValueError(f"drag table {self.name!r}: values must be finite")
+        if self.reynolds_number[0] <= 0 or any(
+            b <= a for a, b in zip(self.reynolds_number, self.reynolds_number[1:])
+        ):
+            raise ValueError(
+                f"drag table {self.name!r}: Reynolds numbers must be positive and increase"
+            )
+        if any(c < 0 for c in self.drag_coefficient):
+            raise ValueError(f"drag table {self.name!r}: a drag coefficient is negative")
         return self
 
 
@@ -327,9 +449,16 @@ class RiserLink(BaseModel):
         name: Unique link name for OrcaFlex.
         link_type: Type of link (tether or spring_damper).
         connections: Exactly 2 connection points.
-        unstretched_length: Unstretched length (m).
+        unstretched_length: Unstretched length (m). Required unless
+            ``length_tension`` is given.
         stiffness: Tether axial stiffness EA (kN), or spring/damper
-            stiffness (kN/m), as in the OrcaFlex link data.
+            stiffness (kN/m), as in the OrcaFlex link data. Required unless
+            ``length_tension`` is given.
+        length_tension: Optional nonlinear spring of a spring/damper link:
+            rows of [link length (m), tension (kN)], lengths increasing, as
+            the OrcaFlex ``SpringLength, SpringTension`` table (#7293). It
+            replaces ``unstretched_length`` and ``stiffness``.
+        damping: Linear damping constant of a spring/damper (kN.s/m).
         release_stage: Optional release stage number.
     """
 
@@ -338,12 +467,43 @@ class RiserLink(BaseModel):
     connections: list[LinkConnection] = Field(
         ..., min_length=2, max_length=2, description="Exactly 2 connection points"
     )
-    unstretched_length: float = Field(..., gt=0, description="Unstretched length (m)")
-    stiffness: float = Field(
-        ..., gt=0,
+    unstretched_length: float | None = Field(
+        default=None, gt=0, description="Unstretched length (m)")
+    stiffness: float | None = Field(
+        default=None, gt=0,
         description="Tether: axial stiffness EA (kN); spring/damper: stiffness (kN/m)",
     )
+    length_tension: list[list[float]] | None = Field(
+        default=None, description="Spring/damper [length (m), tension (kN)] rows")
+    damping: float = Field(default=0, ge=0, description="Spring/damper damping (kN.s/m)")
     release_stage: int | None = Field(default=None, ge=1, description="Release stage")
+
+    @model_validator(mode="after")
+    def validate_spring(self) -> "RiserLink":
+        """A linear link needs length and stiffness; a table link needs a spring/damper."""
+        if self.length_tension is None:
+            if self.unstretched_length is None or self.stiffness is None:
+                raise ValueError(
+                    f"Link '{self.name}': unstretched_length and stiffness are required "
+                    "unless length_tension is given")
+            return self
+        if self.link_type != LinkType.SPRING_DAMPER:
+            raise ValueError(f"Link '{self.name}': length_tension needs a spring_damper link")
+        if self.unstretched_length is not None or self.stiffness is not None:
+            raise ValueError(
+                f"Link '{self.name}': give length_tension or unstretched_length and "
+                "stiffness, not both")
+        rows = self.length_tension
+        if len(rows) < 2 or any(len(r) != 2 for r in rows):
+            raise ValueError(
+                f"Link '{self.name}': length_tension needs two or more [length, tension] rows")
+        if not all(math.isfinite(v) for r in rows for v in r):
+            raise ValueError(f"Link '{self.name}': length_tension values must be finite")
+        lengths = [r[0] for r in rows]
+        if lengths[0] < 0 or any(b <= a for a, b in zip(lengths, lengths[1:])):
+            raise ValueError(
+                f"Link '{self.name}': length_tension lengths must be >= 0 and increasing")
+        return self
 
 
 def _vector3(v: list[float]) -> list[float]:
@@ -549,7 +709,49 @@ class Riser(BaseModel):
         default_factory=list, description="Top tensioner systems"
     )
     buoys: list[RiserBuoy] = Field(default_factory=list, description="Lumped 6D buoys")
+    end_stiffness_tables: list[EndStiffnessTable] = Field(
+        default_factory=list, description="Nonlinear end bending stiffness tables"
+    )
+    drag_tables: list[DragCoefficientTable] = Field(
+        default_factory=list, description="Normal drag coefficient against Reynolds number"
+    )
     lines: list[RiserLine] = Field(..., min_length=1, description="Riser lines")
+
+    @model_validator(mode="after")
+    def validate_end_stiffness_tables(self) -> "Riser":
+        """Table names are unique and every end reference names one of them."""
+        names = [t.name for t in self.end_stiffness_tables]
+        if len(names) != len(set(names)):
+            raise ValueError(f"end_stiffness_tables names must be unique, got {names}")
+        for line in self.lines:
+            for label, end in (("end_a", line.end_a), ("end_b", line.end_b)):
+                ref = end.bending_stiffness_table
+                if ref is not None and ref not in names:
+                    raise ValueError(
+                        f"Line '{line.name}' {label} references unknown "
+                        f"bending_stiffness_table '{ref}'. Available: {names}"
+                    )
+        return self
+
+    @model_validator(mode="after")
+    def validate_drag_tables(self) -> "Riser":
+        """Table names are unique; with tables given, a named line-type Cd names one.
+
+        Without ``drag_tables`` a text ``drag_coefficient`` passes through as
+        before, for models whose table is written elsewhere.
+        """
+        names = [t.name for t in self.drag_tables]
+        if len(names) != len(set(names)):
+            raise ValueError(f"drag_tables names must be unique, got {names}")
+        if names:
+            for lt in self.line_types:
+                ref = lt.drag_coefficient
+                if isinstance(ref, str) and ref not in names:
+                    raise ValueError(
+                        f"Line type '{lt.name}' drag_coefficient names unknown drag table "
+                        f"'{ref}'. Available: {names}"
+                    )
+        return self
 
     @model_validator(mode="after")
     def validate_line_type_references(self) -> "Riser":
@@ -640,6 +842,17 @@ class Riser(BaseModel):
                     f"Buoy '{buoy.name}' connection '{buoy.connection}' must be "
                     f"one of {sorted(builtins)} or the vessel '{self.vessel.name}'"
                 )
+        line_names = {line.name for line in self.lines}
+        for line in self.lines:
+            for end in (line.end_a, line.end_b):
+                if end.type != ConnectionType.LINE:
+                    continue
+                if end.name == line.name:
+                    raise ValueError(f"Line '{line.name}' connects an end to itself")
+                if end.name not in line_names:
+                    raise ValueError(
+                        f"Line '{line.name}' connects to '{end.name}', "
+                        f"which is not a riser line {sorted(line_names)}")
         if self.buoys:
             for line in self.lines:
                 for end in (line.end_a, line.end_b):
