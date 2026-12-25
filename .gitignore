@@ -610,6 +610,14 @@ docs/reports/*
 !/docs/reports/modules/cathodic_protection/changes.json
 !/docs/reports/modules/cathodic_protection/results.json
 !/docs/reports/modules/cathodic_protection/manifest.json
+# viv_analysis vortex shedding module report (#7850)
+!/docs/reports/modules/viv_analysis/
+/docs/reports/modules/viv_analysis/*
+!/docs/reports/modules/viv_analysis/README.md
+!/docs/reports/modules/viv_analysis/index.html
+!/docs/reports/modules/viv_analysis/changes.json
+!/docs/reports/modules/viv_analysis/results.json
+!/docs/reports/modules/viv_analysis/manifest.json
 # Flexible-pipe module report: builder, README and runtime-qualified goldens (#3343).
 !/docs/reports/modules/flexible_pipes/
 /docs/reports/modules/flexible_pipes/*
@@ -1032,6 +1040,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_viv_analysis_module_report.py
 !/scripts/reports/build_well_barriers_module_report.py
 !/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py

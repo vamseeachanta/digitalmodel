@@ -175,6 +175,52 @@
         12.5
       ]
     },
+    "plug_placement": {
+      "proposed": [
+        {
+          "base_md_m": 3000.0,
+          "top_md_m": 2960.0,
+          "zone_id": "res-1"
+        },
+        {
+          "base_md_m": 2010.0,
+          "top_md_m": 1990.0,
+          "zone_id": "lt-1"
+        },
+        {
+          "base_md_m": 2015.0,
+          "top_md_m": 1985.0,
+          "zone_id": "lt-1"
+        }
+      ],
+      "rules": {
+        "liner_top": {
+          "min_above_reference_md_m": 15.0,
+          "min_below_reference_md_m": 15.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 1
+        },
+        "reservoir": {
+          "min_above_reference_md_m": 15.0,
+          "min_below_reference_md_m": 0.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 2
+        }
+      },
+      "shallow_reference_md_m": 10.0,
+      "zones": [
+        {
+          "kind": "reservoir",
+          "reference_md_m": 3000.0,
+          "zone_id": "res-1"
+        },
+        {
+          "kind": "liner_top",
+          "reference_md_m": 2000.0,
+          "zone_id": "lt-1"
+        }
+      ]
+    },
     "pressure_test": {
       "allowed_decline": 50.0,
       "hold_minutes": 30.0,
@@ -211,6 +257,105 @@
         25.0,
         30.0,
         35.0
+      ]
+    }
+  },
+  "plug_placement": {
+    "checks": [
+      {
+        "base_md_m": 3000.0,
+        "defects": [],
+        "passes": true,
+        "required_base_md_m": 3000.0,
+        "required_top_md_m": 2970.0,
+        "top_md_m": 2960.0,
+        "zone_id": "res-1"
+      },
+      {
+        "base_md_m": 2010.0,
+        "defects": [
+          "plug_length",
+          "above_reference",
+          "below_reference"
+        ],
+        "passes": false,
+        "required_base_md_m": 2015.0,
+        "required_top_md_m": 1985.0,
+        "top_md_m": 1990.0,
+        "zone_id": "lt-1"
+      },
+      {
+        "base_md_m": 2015.0,
+        "defects": [],
+        "passes": true,
+        "required_base_md_m": 2015.0,
+        "required_top_md_m": 1985.0,
+        "top_md_m": 1985.0,
+        "zone_id": "lt-1"
+      }
+    ],
+    "flow_zone": {
+      "min_above_zone_md_m": 15.0,
+      "min_plug_length_md_m": 30.0,
+      "reference_md_m": 3000.0,
+      "required_barriers": 2,
+      "zone_id": "res-1"
+    },
+    "inputs": {
+      "proposed": [
+        {
+          "base_md_m": 3000.0,
+          "top_md_m": 2960.0,
+          "zone_id": "res-1"
+        },
+        {
+          "base_md_m": 2010.0,
+          "top_md_m": 1990.0,
+          "zone_id": "lt-1"
+        },
+        {
+          "base_md_m": 2015.0,
+          "top_md_m": 1985.0,
+          "zone_id": "lt-1"
+        }
+      ],
+      "rules": {
+        "liner_top": {
+          "min_above_reference_md_m": 15.0,
+          "min_below_reference_md_m": 15.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 1
+        },
+        "reservoir": {
+          "min_above_reference_md_m": 15.0,
+          "min_below_reference_md_m": 0.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 2
+        }
+      },
+      "shallow_reference_md_m": 10.0,
+      "zones": [
+        {
+          "kind": "reservoir",
+          "reference_md_m": 3000.0,
+          "zone_id": "res-1"
+        },
+        {
+          "kind": "liner_top",
+          "reference_md_m": 2000.0,
+          "zone_id": "lt-1"
+        }
+      ]
+    },
+    "refusal": "ValueError: rule for kind 'reservoir' cannot be met below MD 0: required top -20.0 m (reference 10.0 m, min_above 15.0 m, min_length 30.0 m)",
+    "required": {
+      "lt-1": [
+        1985.0,
+        2015.0
+      ],
+      "res-1": [
+        2970.0,
+        3000.0
       ]
     }
   },
