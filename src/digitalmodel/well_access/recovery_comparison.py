@@ -13,8 +13,15 @@ The architecture effect is separable only within a play that holds both a
 dry-tree and a subsea field. When each architecture sits in a different play
 (Mars, Miocene, vs Julia and Stones, Lower Tertiary), the per-well difference
 mixes architecture with reservoir quality, and the result says so. A subsea
-Miocene analog (Thunder Horse, MC778) makes the Miocene ratio separable; a
-play that still holds one architecture only is named in a caveat.
+Miocene analog (Thunder Horse, MC778) gives the Miocene a within-play ratio;
+a play that still holds one architecture only is named in a caveat.
+
+"Miocene" groups by epoch, not by chronozone. Mars (MC807) is Upper Miocene
+and Pliocene (BSEE 2024 Sands Atlas chronozones MUU, MLU, PL) and Thunder
+Horse (MC778) is middle and lower Miocene (chronozones MMM, MML, MLM; BP,
+Loveland, AAPG 2017). The two fields share no atlas play, so their Miocene
+ratio still mixes chronozone and depth with architecture: it is separable at
+the level of the epoch only.
 
 Accepted inputs: ``cumulative_oil_bbl`` finite and >= 0; ``well_count`` a whole
 number > 0; ``producing_years`` and ``ooip_bbl`` None or finite and > 0, with
