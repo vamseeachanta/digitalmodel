@@ -58,3 +58,11 @@ def test_displacement_that_underflows_is_refused_with_its_cause():
 def test_scaled_overflow_is_refused():
     with pytest.raises(ValueError, match="finite"):
         make(reference_resistance_kn_m=1e200, resistance_ratios=(0.0, 1e200, 1e200, 1e200, 1e200))
+
+
+def test_list_and_generator_ratios_are_kept_as_tuples():
+    # The F39 check accepts any iterable of numbers and freezes it.
+    inputs = make(displacement_ratios=[0.0, 1.0, 3.0, 8.0, 15.0],
+                  resistance_ratios=(r for r in (0.0, 0.5, 0.72, 1.0, 0.6)))
+    assert inputs.displacement_ratios == (0.0, 1.0, 3.0, 8.0, 15.0)
+    assert inputs.resistance_ratios == (0.0, 0.5, 0.72, 1.0, 0.6)
