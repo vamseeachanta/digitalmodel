@@ -17,12 +17,39 @@
         80.0
       ]
     ],
+    "mixed": [
+      {
+        "sigma_v_kpa": 40.0,
+        "su_kpa": 30.0,
+        "thickness_m": 10.0,
+        "type": "clay"
+      },
+      {
+        "relative_density": "medium dense",
+        "sigma_v_kpa": 120.0,
+        "thickness_m": 10.0,
+        "type": "sand"
+      },
+      {
+        "relative_density": "dense",
+        "sigma_v_kpa": 280.0,
+        "thickness_m": 10.0,
+        "type": "sand"
+      }
+    ],
     "psi_sweep": [
       0.25,
       0.5,
       1.0,
       2.0,
       4.0
+    ],
+    "sand_sweep_sigma_v": [
+      50.0,
+      100.0,
+      200.0,
+      250.0,
+      300.0
     ],
     "single": {
       "D": 1.0,
@@ -32,6 +59,69 @@
     },
     "sweep_sigma_v": 100.0,
     "wall_m": 0.025
+  },
+  "piles": {
+    "dense_parameters": {
+      "beta": 0.46,
+      "limiting_bearing_kpa": 10000.0,
+      "limiting_friction_kpa": 96.0,
+      "nq": 40.0,
+      "source": "API RP 2GEO (2011) Sec. 8.1.4, Table 1, dense sand"
+    },
+    "f7_nan_shaft": "ValueError: shaft_friction_kn must be a finite number, got nan",
+    "f7_negative_bearing": "ValueError: unit_bearing_kpa must be nonnegative, got -100.0",
+    "f7_negative_diameter": "ValueError: pile_diameter_m must be positive, got -1.0",
+    "mixed": {
+      "end_bearing_kn": 5472.952309477329,
+      "sand_sources": [
+        "API RP 2GEO (2011) Sec. 8.1.4, Table 1, medium dense sand",
+        "API RP 2GEO (2011) Sec. 8.1.4, Table 1, dense sand"
+      ],
+      "skin_friction_kn": 4954.935894910334,
+      "standard": "API RP 2GEO",
+      "tip_condition": "unplugged",
+      "total_capacity_kn": 10427.888204387664
+    },
+    "mixed_closed": {
+      "end_bearing_kn": 7853.981633974483,
+      "sand_sources": [
+        "API RP 2GEO (2011) Sec. 8.1.4, Table 1, medium dense sand",
+        "API RP 2GEO (2011) Sec. 8.1.4, Table 1, dense sand"
+      ],
+      "skin_friction_kn": 4954.935894910334,
+      "standard": "API RP 2GEO",
+      "tip_condition": "closed (stated by the caller)",
+      "total_capacity_kn": 12808.917528884816
+    },
+    "per_layer": [
+      {
+        "coefficient": 0.5773502691896257,
+        "limited": false,
+        "shaft_kn": 544.1398092702652,
+        "sigma_v_kpa": 40.0,
+        "thickness_m": 10.0,
+        "type": "clay",
+        "unit_friction_kpa": 17.32050807568877
+      },
+      {
+        "coefficient": 0.37,
+        "limited": false,
+        "shaft_kn": 1394.867138193868,
+        "sigma_v_kpa": 120.0,
+        "thickness_m": 10.0,
+        "type": "sand",
+        "unit_friction_kpa": 44.4
+      },
+      {
+        "coefficient": 0.46,
+        "limited": true,
+        "shaft_kn": 3015.928947446201,
+        "sigma_v_kpa": 280.0,
+        "thickness_m": 10.0,
+        "type": "sand",
+        "unit_friction_kpa": 96.0
+      }
+    ]
   },
   "psi_sweep": [
     {
@@ -68,6 +158,43 @@
       "shaft_kn": 8885.765876316731,
       "total_kn": 11713.199264547544,
       "unit_friction_kpa": 141.4213562373095
+    }
+  ],
+  "sand_sweep": [
+    {
+      "bearing_limited": false,
+      "friction_limited": false,
+      "sigma_v_kpa": 50.0,
+      "unit_bearing_kpa": 2000.0,
+      "unit_friction_kpa": 23.0
+    },
+    {
+      "bearing_limited": false,
+      "friction_limited": false,
+      "sigma_v_kpa": 100.0,
+      "unit_bearing_kpa": 4000.0,
+      "unit_friction_kpa": 46.0
+    },
+    {
+      "bearing_limited": false,
+      "friction_limited": false,
+      "sigma_v_kpa": 200.0,
+      "unit_bearing_kpa": 8000.0,
+      "unit_friction_kpa": 92.0
+    },
+    {
+      "bearing_limited": false,
+      "friction_limited": true,
+      "sigma_v_kpa": 250.0,
+      "unit_bearing_kpa": 10000.0,
+      "unit_friction_kpa": 96.0
+    },
+    {
+      "bearing_limited": true,
+      "friction_limited": true,
+      "sigma_v_kpa": 300.0,
+      "unit_bearing_kpa": 10000.0,
+      "unit_friction_kpa": 96.0
     }
   ],
   "worked": {
