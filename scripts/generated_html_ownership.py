@@ -105,6 +105,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_viv_analysis_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_rov_module_report.py": (
+        "renders the ROV intervention module report under "
+        "docs/reports/modules/rov, not docs/api; "
+        "tests/reporting/test_rov_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_pipe_cross_section_module_report.py": (
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "

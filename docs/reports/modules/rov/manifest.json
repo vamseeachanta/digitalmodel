@@ -1,0 +1,23 @@
+{
+  "artifacts": {
+    "README.md": "99623544c0e84c413fbe6563901224ea81935521ef48f12903e119a6c8f88dab",
+    "changes.json": "e053f518404ca5cdab5db9620b27d46b47d09ce84523cc94a193d299a3de2200",
+    "index.html": "1c6054340f90e04bd212c0fc2b398069fa074b8f189e2c7ef0d9f9b718872c82",
+    "results.json": "5727dd5f2c473c9fea8afda7a293ba54d895b95a0bfd9fd467e4c003c140c181"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_rov_module_report.py": "152a25b42e288a8bd0174d5950e87909b58cc954cfea1ff8847552304646eb2b",
+    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/subsea/rov/__init__.py": "c60a0408a66e4cffac180e4d902635a73e3f0dce459eb0e3105f2f8c82cd140d",
+    "src/digitalmodel/subsea/rov/interface_checks.py": "1949536825d86a303ad2e9be1fac3096c592059c1ef23bce4ce3d741189af1f1",
+    "src/digitalmodel/subsea/rov/intervention_sequence.py": "a119b200ed53655656b4ca730741beceae16f42da9f974d0b953c649a07b916c",
+    "src/digitalmodel/subsea/rov/seastate_limits.py": "13a829bfad28b7d4a489506d48a36cf9e10553f710a6bb32b76a00888bbb749c",
+    "src/digitalmodel/subsea/rov/tool_library.py": "02cb6fc9a480b76f9b37995908e123e1c05815318454cd3c6d4f67586dcca1bf",
+    "tests/reporting/test_rov_module_report.py": "ce1138048692819f0f80b356e5446ee111e0f05ccf509c186e3bb99a687b6cf6",
+    "tests/subsea/rov/test_review_7988.py": "96016bdfcdaf913ff3b2ca8ba24f900e64622e8b9e1f0dab7b13c0eb17519956"
+  }
+}
