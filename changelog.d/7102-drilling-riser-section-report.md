@@ -1,0 +1,1 @@
+- drilling_riser module report revision C adds `section` (tubular area, moments, EA, EI, GJ, worked by hand); `section` now refuses a float overflow with ValueError instead of OverflowError or an infinite stiffness (#7102).
