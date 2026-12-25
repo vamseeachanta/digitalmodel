@@ -1,0 +1,1 @@
+- Welch and Reese (1972) stiff clay above the water table, static p-y (FHWA-SA-91-048 Eqs. 3.8-3.10 and 3.27), as a lateral pile method; the cyclic curve is not established (part of #7317).
