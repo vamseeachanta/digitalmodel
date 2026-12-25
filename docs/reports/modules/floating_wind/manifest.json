@@ -2,15 +2,15 @@
   "artifacts": {
     "README.md": "a3af8fec63a75ef25b97379e498dd6a143d634633a8329378bb09f65b752d2e4",
     "changes.json": "65508b188ee0f4a356702dbb3717f52a7bf36730e30fe2cf53b5ba38dcf95bf1",
-    "index.html": "c0248b1f1f923690cdacaa59a11691c9964757063bc5d6960833f477cfcc0ccd",
-    "results.json": "42e0d2f2d45b22e81fe1c7681b9b88d8306d3dda133267b51cf041f89ae90ea9"
+    "index.html": "4b2d63eabb1a068444d8294b7ab218a5e9e0117f902c75a687e22f53baa31351",
+    "results.json": "03875a878b0bbdb768cf0f1af75d7ccb0390507d8af0113f3027dd9a3c3a92ff"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_floating_wind_module_report.py": "48a4b7630712f345cd4a93cf81ba56f1974741d9b9bbb52e61166d39c7a4d869",
+    "scripts/reports/build_floating_wind_module_report.py": "341cde992848100de6b43c739fea8ecc58cd9edee3977faa9ee763338b0f5ea1",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/economies_of_scale.yml": "b2765ab83955fb2e8e7129747db3216608913957caaeffd1dab971a76636bc50",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/floating_wind_economics.yml": "c13964744481826177d8304d797baedea1de70fe816764a26551ab1d35a32efe",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/standardization.yml": "387dd285f35ef18e2031b7ad7600177bab68890529b781abbe5d422e0b596d2e",

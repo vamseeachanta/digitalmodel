@@ -848,7 +848,7 @@ def calculate_thrust():
         "surge_m": round(float(eq["position"][0]), 9),
         "mooring_fx_n": round(float(eq["mooring_load"][0]), 3) + 0.0,
         "line_h_n": [round(line["horizontal"], 3) for line in eq["lines"]],
-        "small_surge_m": round(float(small["position"][0]), 12),
+        "small_surge_m": round(float(small["position"][0]), 9),
         "f38_nan_hub": refusal(lambda: fs.equilibrium(
             model, th["thrust_n"], [math.nan, 0.0, 100.0], 0.0, free=(0,))),
         "f38_boolean_hub": refusal(lambda: fs.equilibrium(
