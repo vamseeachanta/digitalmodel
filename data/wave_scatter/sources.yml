@@ -11,6 +11,10 @@
 # Row dotwa-rottnest-island-02-2005-2010: counts from data/wave_scatter/series/
 # dotwa_rottnest_island_02_2005_2010_hourly.csv, built by scripts/data/dotwa_wave_hourly.py
 # from the six yearly DoT WA files (sha256 listed in the citation page field).
+# Row dotwa-exmouth-2006-2009: counts from data/wave_scatter/series/
+# dotwa_exmouth_2006_2009_hourly.csv, built by the same script from the four DoT WA
+# files dated 2006-10-03 to 2009-08-17 (--start 2006-10-03T16:00:00Z
+# --end 2009-08-17T03:00:00Z; sha256 listed in the citation page field).
 # Not established (#7313): NDBC multi-year (long-term) scatter, wave direction
 # distributions, other buoys; NDBC was not reachable from the run that built this
 # slice.
@@ -36,6 +40,17 @@ citations:
     revision: "Delayed-mode (DM) files as fetched 25 Dec 2026"
     date: "2026-12-25"
     page: "variables WSSH (spectral significant wave height, m), WPPE (peak spectral period, s), WAVE_quality_control (flag 1 = good); global attributes geospatial_lat_min -32.094154, geospatial_lon_min 115.407789, water_depth 48.0; hourly extract in data/wave_scatter/series/dotwa_rottnest_island_02_2005_2010_hourly.csv; file sha256 (with the file start date): b22aa4a6e6610c5d06641cdd477864ae8566561164cd2a457ab8a5fd6997ae86 20041231; c5f4e8d2b26f226408a0494d03825034a2f90ff5a0d3eea81e4de1bf15ab309f 20051231; d8defacd4679a899c41f4703b00ec7ef75e54130d4c1b19e21eae1d41e5f3ce6 20061231; 36dc20341a67a02764ab91d7b22efafb13ebc1025d89e9b3db537da07df66e7b 20071231; 9a450cc595080d6402c727f55bd2acefc246457d9750f5123c0ce71e54e996d8 20081231; d820b86cc2a7f4abdff834825b628fdf2868286060ed752f80899cf26e57122e 20091231"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+  dotwa-exmouth-2006-2009:
+    title: "Wave buoys measurements at Exmouth, delayed-mode wave parameters, files 2006-10-03 to 2009-08-17"
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/WAVE-BUOYS/DELAYED/WAVE-PARAMETERS/EXMOUTH/"
+    catalogue_number: "DOT-WA_20061003_EXMOUTH_DM_WAVE-PARAMETERS_END-20061231.nc to DOT-WA_20081231_EXMOUTH_DM_WAVE-PARAMETERS_END-20090817.nc"
+    revision: "Delayed-mode (DM) files as fetched 25 Dec 2026"
+    date: "2026-12-25"
+    page: "variables WSSH (spectral significant wave height, m), WPPE (peak spectral period, s), WAVE_quality_control (flag 1 = good; every sample of the four files carries flag 1); global attributes site_name Exmouth, instrument Datawell Directional Waverider MK III, geospatial_lat_min -21.699431, geospatial_lon_min 114.098621, water_depth 54.0; hourly extract in data/wave_scatter/series/dotwa_exmouth_2006_2009_hourly.csv; file sha256 (with the file start date): 96aabb07fc225f655fbade4e5850abc3bb8d2f843936a4e0b9469e6351cc5dfa 20061003; 2af6aecdf55ce88bf7b681029ac6e4a6f0e1e5d37d2dbcab69255845cc95c2be 20061231; 4fdded7ce25beb58af243485c6db6fa2fb9296daa13af099ec1056090315c819 20080103; 87f71b29dc6b1b716ac19b7a8a608ee07ba308409f9e2dac99898578399013aa 20081231"
     table: null
     source_class: "public_agency_report"
     reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
