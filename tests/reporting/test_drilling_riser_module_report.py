@@ -65,6 +65,56 @@ def assert_oracle(data):
     assert_section_oracle(data)
     assert_joint_oracle(data)
     assert_tool_oracle(data)
+    assert_landing_oracle(data)
+
+
+def assert_landing_oracle(data):
+    """Revision F: landing_string and oilfield_weight_buildup by hand."""
+    f = data["landing"]
+    a_o, a_i = math.pi * 0.2**2 / 4, math.pi * 0.16**2 / 4
+    a_s = a_o - a_i
+    w_e = 10.0 * a_s * (7850.0 - 1000.0)
+    te_top = 1.0e5 + w_e * 1000.0
+    tw_bot = 1.0e5 - 1000.0 * 10.0 * 1000.0 * a_s
+    base = f["base"]
+    close(base["effective_tension_top_n"], te_top)
+    close(base["wall_tension_bottom_n"], tw_bot)
+    close(base["hook_load_n"], te_top)
+    close(base["axial_stretch_m"], (te_top + tw_bot) / 2 * 1000.0 / (2.0e11 * a_s))
+    close(f["overpull"]["hook_load_n"], te_top + 50000.0)
+    close(f["pressure"]["wall_tension_top_n"], te_top + 10.0e6 * a_i)
+    close(f["pressure"]["hook_load_n"], te_top)
+    hoop = 10.0e6 * (0.08**2 + 0.1**2) / (0.1**2 - 0.08**2)
+    close(f["bore"]["hoop_pa"], hoop)
+    vm = math.sqrt(((50e6 - hoop) ** 2 + (hoop + 10e6) ** 2 + (-60e6) ** 2) / 2)
+    close(f["bore"]["von_mises_pa"], vm)
+    close(f["bore"]["utilisation"], vm / (400.0e6 * 0.8))
+    o = f["oilfield"]
+    area = math.pi / 4 * (21.0**2 - 19.5**2)
+    close(o["area_in2"], area)
+    close(o["steel_lb_per_ft"], area / 144.0 * 490.0)
+    close(o["steel_weight_lb"], area / 144.0 * 490.0 * 1000.0)
+    bbl = 42 * 231 / 1728
+    bore_ft3 = math.pi / 4 * (19.5 / 12) ** 2 * 1000.0
+    close(o["mud_weight_lb"], bore_ft3 / bbl * 42 * 12.0)
+    close(o["displaced_lb"], -math.pi / 4 * (21.0 / 12) ** 2 * 1000.0 / bbl * 42 * (64 * 231 / 1728))
+    close(o["module_upthrust_lb"], math.pi / 4 * ((40 / 12) ** 2 - (21 / 12) ** 2) * 400.0 * (30.0 - 64.0))
+    wet = o["steel_weight_lb"] + o["mud_weight_lb"] + o["displaced_lb"] + o["module_upthrust_lb"]
+    close(o["wet_weight_lb"], wet)
+    assert round(wet) == 108618  # net weight, not net uplift
+    close(o["top_tension_lb"], wet * 1.25)
+    close(o["mud_gradient_psi_ft"], 12.0 * 1728 / 231 / 144)
+    close(o["seawater_head_psi"], 5000.0 * 64.0 / 144.0)
+    close(o["shut_in_psi"], 4000.0)
+    for key in ("f14_gradient", "f14_top_tension", "f14_head", "f14_overflow"):
+        assert o[key].startswith("ValueError"), key
+
+
+def test_wrong_landing_value_fails_oracle():
+    data = builder().calculate()
+    data["landing"]["pressure"]["hook_load_n"] = data["landing"]["pressure"]["wall_tension_top_n"]
+    with pytest.raises(AssertionError):
+        assert_landing_oracle(data)
 
 
 def assert_tool_oracle(data):
