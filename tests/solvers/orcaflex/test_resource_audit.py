@@ -313,7 +313,8 @@ def test_current_parallel_implementations_are_in_inventory():
         (constructor,) = [
             r for r in rows if r["path"] == name and r["kind"] == "model_candidate"
         ]
-        assert constructor["thread_declaration"] == "DEFAULT_CORES"
+        # #2130: both modules forward an optional count through keywords.
+        assert constructor["thread_declaration"] == "NOT_EVALUATED"
         assert constructor["scope_operations"] == ["conversion", "simulation"]
         assert any(r["path"] == name and r["kind"] == "pool_candidate" for r in rows)
 
@@ -429,8 +430,10 @@ def test_inventory_of_other_native_paths(module, scope, operation):
     rows = audit_source(path.read_text(encoding="utf-8"), module)
     model, = [r for r in rows if r["scope"] == scope and r["kind"] == "model_candidate"]
     assert operation in model["scope_operations"]
-    # #2130: run_to_sim forwards an optional count through dynamic keywords.
-    expected = {"preprocess/load_vessel.py": "EXPLICIT_LITERAL",
-                "run_to_sim.py": "NOT_EVALUATED"}.get(module, "DEFAULT_CORES")
+    # #2130: run_to_sim and the enhanced converter forward an optional count
+    # through dynamic keywords.
+    expected = {"preprocess/load_vessel.py": "EXPLICIT_LITERAL"}.get(
+        module, "NOT_EVALUATED"
+    )
     assert model["thread_declaration"] == expected
     assert model["budget_status"] == "NOT_EVALUATED"

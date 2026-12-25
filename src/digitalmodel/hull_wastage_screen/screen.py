@@ -295,8 +295,9 @@ def assess(data):
         if not isinstance(item, dict):
             raise ValueError("each element must be a mapping")
         key = item.get("id")
-        if not isinstance(key, str) or not key.strip() or key in items:
-            raise ValueError("element id values must be nonempty and unique")
+        if not isinstance(key, str) or not key.strip() or key != key.strip() or key in items:
+            raise ValueError("element id values must be nonempty, unique and without "
+                             "surrounding whitespace")
         items[key] = item
         rows.append(local_screen(item, family, limits))
     from .buckling import buckling_screen
