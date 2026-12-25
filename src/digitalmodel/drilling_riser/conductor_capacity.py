@@ -72,7 +72,10 @@ GRAVITY = 9.81
 def _finite(name: str, value: float, *, positive: bool = False, nonnegative: bool = False) -> float:
     if isinstance(value, bool):
         raise ValueError(f"{name} must be a number, got {value!r}")
-    v = float(value)
+    try:
+        v = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be finite, got an integer too large for a float") from None
     if not math.isfinite(v):
         raise ValueError(f"{name} must be finite, got {value!r}")
     if positive and v <= 0:
@@ -180,8 +183,12 @@ def submerged_string_weight_to_depth(
     mass = _finite("top_mass", top_mass)
     for section_mass, length in sections:
         m = _finite("section mass", section_mass)
-        if not (isinstance(length, (int, float)) and (math.isinf(length) or length >= 0)):
+        if isinstance(length, bool) or not (
+            isinstance(length, (int, float)) and (length == math.inf or length >= 0)
+        ):
             raise ValueError(f"section length must be >= 0 or inf, got {length!r}")
+        if not math.isinf(length):
+            length = _finite("section length", length)
         if remaining < length:
             mass += remaining * m
             remaining = 0.0
@@ -295,6 +302,8 @@ def cumulative_shaft_resistance(
     z = _depths(depths)
     r = _same_length("unit_resistance", unit_resistance, len(z))
     w = _same_length("widths", widths, len(z))
+    if any(wi < 0 for wi in w):
+        raise ValueError("widths must be >= 0")
     inc = [0.0]
     cum = [0.0]
     for i in range(1, len(z)):
@@ -434,6 +443,8 @@ def shaft_torsional_resistance(
     """
     q = [_finite("axial_increment", v) for v in axial_increments]
     d = _same_length("diameters", diameters, len(q))
+    if any(di < 0 for di in d):
+        raise ValueError("diameters must be >= 0")
     inc = [qi * di / 2 for qi, di in zip(q, d)]
     cum: list[float] = []
     for i, v in enumerate(inc):

@@ -53,5 +53,10 @@
     "change": "Adds conductor_response: the Hetenyi beam-on-elastic-foundation moment of a synthetic conductor (H 100 kN, h_stack 5 m, k 0.4 MN/m2, EI 1 GN.m2, beta 0.1 1/m) is worked by hand; the analytic peak is 703.227 kN.m at 4.636 m and the 201-node grid maximum reads 0.027 % below it. Fix F22: an extreme k / EI ratio or H * h_stack product gave NaN or inf moments or ZeroDivisionError; it now raises ValueError. Fix F23: the docstring said omitting the stand-off moment understates the peak about 10 times; the factor depends on beta h_stack and is 2.18 here.",
     "date": "2026-12-25",
     "revision": "K"
+  },
+  {
+    "change": "Adds conductor_capacity: a synthetic jetted 0.9144 m conductor, 60 m into clay with Su 2 kPa at the mudline rising 1.5 kPa/m, is worked by hand: effective overburden, depth-averaged Su (47 kPa), alpha-method skin friction, the SPE 77357 jetted capacity at 1 and 10 days from a 1,000 kN weight on bit, and the Matlock shallow and deep pressures. Fix F24: a huge integer input raised OverflowError; it now raises ValueError. Fix F25: a section length of True was read as 1 m and -inf gave NaN; both now raise ValueError. Fix F26: a negative width or diameter gave negative shaft or torsional resistance; it now raises ValueError. F27 (below 0.01 day the set-up term is negative, so the capacity falls below the weight on bit) stays open.",
+    "date": "2026-12-25",
+    "revision": "L"
   }
 ]

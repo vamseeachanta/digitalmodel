@@ -462,3 +462,45 @@ def test_report_records_revision_k_and_f22_f23():
     for marker in ("<b>F22, fixed (revision K).</b>", "<b>F23, fixed (revision K).</b>",
                    "Table 12.", "Revision K: conductor moment", "<td>K</td>"):
         assert marker in text
+
+
+def assert_capacity_oracle(data):
+    """Revision L, conductor_capacity: overburden, averaged Su, friction, Q(t) and Matlock by hand."""
+    cc = data["capacity"]
+    close(cc["sv_kpa"][-1], 6.0 * 60.0)
+    close(cc["su_avg_kpa"][-1], 2.0 + 0.75 * 60.0)
+    close(cc["friction_kpa"][-1], 0.5 * (92.0 / 360.0) ** -0.5 * 92.0)
+    close(cc["q0_kn"], 0.8 * 1250.0)
+    set_up = 0.055 * 47.0 * math.pi * 0.9144 * 60.0
+    close(cc["jetted"][0]["q_kn"], 1000.0)
+    close(cc["jetted"][1]["q_kn"], 1000.0 + 2.0 * set_up)
+    close(cc["jetted"][2]["q_kn"], 1000.0 + 3.0 * set_up)
+    close(cc["f27_below_0_01_day_kn"], 1000.0 - set_up)
+    close(cc["matlock"][0]["ultimate_kpa"], 15.0 + 12.0 + 0.5 * 5.0 * 2.0 / 0.9144)
+    close(cc["matlock"][1]["ultimate_kpa"], 9.0 * 17.0)
+    for key in ("f24_huge_integer", "f25_boolean_length", "f25_minus_inf_length",
+                "f26_negative_width", "f26_negative_diameter"):
+        assert cc[key].startswith("ValueError:"), cc[key]
+
+
+def test_committed_capacity_matches_hand_values():
+    assert_capacity_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_capacity_matches_hand_values():
+    assert_capacity_oracle(builder().calculate())
+
+
+def test_wrong_capacity_value_fails_oracle():
+    data = builder().calculate()
+    data["capacity"]["jetted"][1]["q_kn"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_capacity_oracle(data)
+
+
+def test_report_records_revision_l_and_f24_f27():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F24, fixed (revision L).</b>", "<b>F25, fixed (revision L).</b>",
+                   "<b>F26, fixed (revision L).</b>", "<b>F27, open (revision L).</b>",
+                   "Table 13.", "Table 14.", "Revision L: conductor capacity", "<td>L</td>"):
+        assert marker in text

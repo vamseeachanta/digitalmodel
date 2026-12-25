@@ -1,0 +1,1 @@
+- drilling_riser module report revision L: `conductor_capacity`, a synthetic jetted conductor worked by hand (SPE 77357 capacity 1,891.103 kN after 1 day from a 1,000 kN weight on bit); huge integers (F24), boolean or -inf section lengths (F25) and negative widths or diameters (F26) now raise ValueError, part of #7102.
