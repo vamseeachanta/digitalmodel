@@ -10,6 +10,11 @@ B32R beams, which it expands to C3D20R solids, so its answer includes shear
 deformation and solid knee zones. A hand estimate of the beam shear part of
 the midspan deflection is P L / (4 kappa G A) = 1.11e-5 m (kappa = 5/6), 0.79 %
 of the PyNite value. ``TOLERANCE`` is the stated agreement for every quantity.
+
+Frame3DD 20140514+ is the third reference, one element per member. With
+shear deformation off it is Euler-Bernoulli and matches PyNite to its 1e-9 m
+print step; with shear on (Asy = Asz = 5/6 A) it is within ``TOLERANCE`` of
+CalculiX, the largest gap 0.72 % (DX at K2).
 """
 
 from __future__ import annotations
@@ -20,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from digitalmodel.common.validate import in_range
+from digitalmodel.common.validate import finite, in_range
 
 COLUMN, SPAN, SIDE = 4.0, 6.0, 0.2  # m
 YOUNG, POISSON = 210e9, 0.3  # Pa, dimensionless
@@ -120,3 +125,68 @@ def relative_gaps(trial: dict, reference: dict) -> dict:
     """Return {(node, axis): (trial - reference) / |reference|} for DX and DY."""
     return {(k, axis): (trial[k][i] - reference[k][i]) / abs(reference[k][i])
             for k in REPORTED for i, axis in enumerate(("DX", "DY"))}
+
+
+# Frame3DD 20140514+ (frame3dd.sf.net), built from its source release. The deck is
+# in N and mm because the .out table prints displacements to six decimals.
+DEFORMATIONS = {"bending": 0, "shear": 1}  # Frame3DD shear-deformation flag
+SHEAR_FACTOR = 5 / 6  # rectangle, for Asy and Asz
+FRAME3DD_NODES = {name: i + 1 for i, name in enumerate(KEY_NODES)}
+# Frame3DD 20140514+, aarch64 gcc -fsigned-char build, node table U (mm) in m.
+FRAME3DD_20140514 = {
+    "bending": {"K1": (1.527776e-03, -3.492e-06), "M": (1.524487e-03, -1.4124e-03),
+                "K2": (1.521197e-03, -6.031e-06)},
+    "shear": {"K1": (1.536782e-03, -3.493e-06), "M": (1.533498e-03, -1.426171e-03),
+              "K2": (1.530213e-03, -6.03e-06)},
+}
+
+
+def write_frame3dd(directory, deformation="bending") -> Path:
+    """Write ``portal.3dd``, one Frame3DD element per member and N, mm units.
+
+    ``deformation`` is "bending" (Euler-Bernoulli, as PyNite) or "shear"
+    (adds shear deformation on Asy = Asz = 5/6 A); anything else is refused.
+    """
+    if not isinstance(deformation, str) or deformation not in DEFORMATIONS:
+        raise ValueError(f"deformation must be one of {sorted(DEFORMATIONS)}, got {deformation!r}")
+    mm = 1e3
+    side, young = SIDE * mm, YOUNG / mm**2  # mm, N/mm2
+    area = side**2
+    inertia = side**4 / 12
+    names = list(KEY_NODES)
+    lines = ["Portal frame benchmark (#4180), N and mm", str(len(names))]
+    lines += [f"{i} {x * mm:g} {y * mm:g} 0 0" for i, (x, y) in enumerate(KEY_NODES.values(), 1)]
+    lines += ["2", *(f"{FRAME3DD_NODES[k]} 1 1 1 1 1 1" for k in ("B1", "B2")), str(len(names) - 1)]
+    lines += [f"{i} {i} {i + 1} {area:g} {SHEAR_FACTOR * area:.12g} {SHEAR_FACTOR * area:.12g} "
+              f"{0.1406 * side**4:g} {inertia:.12g} {inertia:.12g} {young:g} "
+              f"{young / (2 * (1 + POISSON)):.12g} 0 7.85e-9" for i in range(1, len(names))]
+    lines += [str(DEFORMATIONS[deformation]), "0", "1.0", "1.0", "-1.0", "1", "0 0 0", "2",
+              f"  {FRAME3DD_NODES['K1']} {SWAY_LOAD} 0 0 0 0 0",
+              f"  {FRAME3DD_NODES['M']} 0 {MID_LOAD} 0 0 0 0",
+              "0", "0", "0", "0", "0", "0"]
+    path = Path(directory) / "portal.3dd"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    return path
+
+
+def read_frame3dd(out_text: str) -> dict:
+    """Return {node: (DX, DY)} in m from a one-load-case Frame3DD ``.out`` file.
+
+    Needs exactly one displacement table holding exactly one seven-field row for
+    each of K1, M and K2 with finite values; anything else raises ValueError.
+    """
+    if not isinstance(out_text, str):
+        raise ValueError(f"out_text must be text, got {type(out_text).__name__}")
+    tables = out_text.split("N O D E   D I S P L A C E M E N T S")
+    if len(tables) != 2:
+        raise ValueError(f"Expected one node displacement table, found {len(tables) - 1}")
+    body = tables[1].split("F R A M E   E L E M E N T", 1)[0].splitlines()[2:]
+    rows = [r.split() for r in body if r.strip()]
+    out = {}
+    for name in REPORTED:
+        found = [r for r in rows if r[0] == str(FRAME3DD_NODES[name])]
+        if len(found) != 1 or len(found[0]) != 7:
+            raise ValueError(f"Expected one row of node and six values for {name}")
+        out[name] = tuple(finite(f"{name} {axis}", float(v)) / 1e3
+                          for axis, v in zip(("DX", "DY"), found[0][1:3]))
+    return out

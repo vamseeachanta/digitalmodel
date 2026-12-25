@@ -1,0 +1,1 @@
+- Add `geotechnical/spudcan_soil.py`: a one-layer clay `LayeredProfile` for `penetration_curve` resolved from the geotechnical database (Onsøy Unit II clay, rows P11 and P02), refusing layers below the su row, drained profiles and su-gradient profiles (part of #7321).

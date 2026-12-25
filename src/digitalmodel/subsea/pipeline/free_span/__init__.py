@@ -33,6 +33,7 @@ from .models import (
     OnsetScreeningResult,
     PipeSpanInput,
     SpanVIVResult,
+    hydrodynamic_diameter,
 )
 from .span_allowable_length import SpanAllowableLength
 from .span_fatigue_damage import SpanFatigueDamage
@@ -281,10 +282,10 @@ class FreespanVIVFatigue:
             if velocity is None:
                 wave = compute_wave_velocity(
                     Hs=Hs, Tp=Tp, water_depth_m=depth,
-                    pipe_elevation_m=inp.seabed_gap_m, pipe_od_m=inp.od_m,
+                    pipe_elevation_m=inp.seabed_gap_m, pipe_od_m=hydrodynamic_diameter(inp),
                 )
                 velocity = wave.Uw_ms
-                KC = velocity * wave.Tu_s / inp.od_m
+                KC = velocity * wave.Tu_s / hydrodynamic_diameter(inp)
                 total = inp.current_velocity_ms + velocity
                 alpha = inp.current_velocity_ms / total if total != 0.0 else 1.0
         if self._alpha is not None:
