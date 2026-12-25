@@ -61,7 +61,7 @@ def test_trough_below_a_tiny_minimum_is_refused(cfg):
     """Mean 3,000, min 1e-26, range 6,000: trough 3,000 - 3,000 = 0 < 1e-26 kN.
 
     A 28-digit Decimal subtraction rounds 3,000 - 1e-26 back to 3,000, so main
-    accepted the bin and passed the line.
+    accepted the bin.
     """
     line = _line(cfg)
     line.update(MBL_kN=10000.0, mean_tension_kN=3000.0, min_tension_kN=1e-26)
@@ -71,14 +71,14 @@ def test_trough_below_a_tiny_minimum_is_refused(cfg):
 
 
 def test_peak_above_mbl_by_a_tiny_amount_is_refused(cfg):
-    """MBL 3000.0000000000005, mean 3,000, range 1.0000000000000001e-12.
+    """MBL 3000.0000000000005, mean 3,000, range 1.0000000000000002e-12.
 
-    Peak = 3000 + 5.0000000000000005e-13 = 3000.00000000000050000000000000005,
-    above MBL by 5e-29 kN; 28 digits round it to MBL exactly.
+    Peak = 3000 + 5.000000000000001e-13 = 3000.0000000000005000000000000001,
+    above MBL by exactly 1e-28 kN; 28 digits round it to MBL exactly.
     """
     line = _line(cfg)
     line.update(MBL_kN=3000.0000000000005, mean_tension_kN=3000.0, min_tension_kN=0.0)
-    line["tension_range_bins"] = [{"tension_range_kN": 1.0000000000000001e-12,
+    line["tension_range_bins"] = [{"tension_range_kN": 1.0000000000000002e-12,
                                    "n_cycles": 1.0}]
     with pytest.raises(ValueError, match="the peak"):
         router(cfg)
