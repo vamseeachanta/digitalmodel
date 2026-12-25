@@ -4,8 +4,8 @@
 """Hand checks and delivery integrity of the plate_capacity module report (#7844).
 
 Expected values are the hand calculations H1 to H5 of the report, section 5,
-and an independent Navier double series for the simply supported square,
-never builder output.
+an independent Navier double series for the simply supported square and an
+independent Galerkin solution for the clamped square, never builder output.
 """
 import copy
 import importlib.util
@@ -13,6 +13,8 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
+from numpy.polynomial import Legendre, Polynomial
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,6 +46,36 @@ def navier_square(terms=801, nu=NU):
     return 16 * w / math.pi**6, 16 * m / math.pi**4
 
 
+def galerkin_clamped(terms, nu=NU):
+    """Centre w, centre M and edge-midpoint M coefficients of a clamped square.
+
+    Ritz-Galerkin on [-1, 1]^2 with the even, clamped basis
+    (1 - x^2)^2 P_2i(x) (1 - y^2)^2 P_2j(y), exact polynomial integrals, D = q = 1.
+    For a clamped boundary the Gaussian-curvature term integrates to zero, so the
+    stiffness is the integral of the products of the Laplacians.
+    """
+    bubble = Polynomial([1, 0, -2, 0, 1])
+    f = [bubble * Legendre.basis(2 * i).convert(kind=Polynomial) for i in range(terms)]
+    d2 = [g.deriv(2) for g in f]
+
+    def integral(a, b):
+        prim = (a * b).integ()
+        return prim(1) - prim(-1)
+
+    p0 = np.array([[integral(a, b) for b in f] for a in f])
+    p2 = np.array([[integral(a, b) for b in f] for a in d2])
+    p22 = np.array([[integral(a, b) for b in d2] for a in d2])
+    stiffness = np.kron(p22, p0) + np.kron(p2, p2.T) + np.kron(p2.T, p2) + np.kron(p0, p22)
+    load = np.array([integral(g, Polynomial([1])) for g in f])
+    c = np.linalg.solve(stiffness, np.kron(load, load))
+    v0, v2 = np.array([g(0) for g in f]), np.array([g(0) for g in d2])
+    edge = np.array([g(1) for g in d2])
+    w = c @ np.kron(v0, v0)
+    wxx, wyy = c @ np.kron(v2, v0), c @ np.kron(v0, v2)
+    # a = 2: w = alpha q a^4/D, M = beta q a^2; at the edge w_yy = 0.
+    return w / 16, -(wxx + nu * wyy) / 4, -(c @ np.kron(edge, v0)) / 4
+
+
 def assert_bending_values(data):
     # H4 and H5: square a = 800 mm, t = 12 mm, q = 0.02 MPa, E = 210 000 MPa.
     a, t, q = 800.0, 12.0, 0.02
@@ -72,6 +104,22 @@ def assert_bending_values(data):
     assert abs(alpha - 0.00406) < 5e-6 and abs(beta - 0.0479) < 5e-5
     # Refusals: non-square, nu other than 0.3, the wrong support helper.
     assert data["refusals"] == {"non_square": True, "nu_0_25": True, "support_mismatch": True}
+    # G: the clamped coefficients against a converged Galerkin solution.
+    alpha, beta, edge = galerkin_clamped(12)
+    coarse = galerkin_clamped(10)
+    assert abs(alpha - coarse[0]) < 1e-10 and abs(beta - coarse[1]) < 1e-7
+    assert abs(edge - coarse[2]) < 2e-6
+    assert data["galerkin_terms"] == 12
+    assert data["galerkin_alpha"] == pytest.approx(alpha, rel=1e-9)
+    assert data["galerkin_beta"] == pytest.approx(beta, rel=1e-9)
+    assert data["galerkin_edge"] == pytest.approx(edge, rel=1e-9)
+    assert alpha == pytest.approx(0.0012653, abs=5e-8)
+    assert beta == pytest.approx(0.022905, abs=5e-7)
+    assert edge == pytest.approx(-0.051336, abs=2e-6)
+    # Edge coefficient within half a unit of its last digit; F3: the centre
+    # coefficients are not (0.00126 is 0.42 % low, 0.0231 is 0.85 % high).
+    assert abs(edge - -0.0513) < 5e-5
+    assert abs(alpha - 0.00126) > 5e-6 and abs(beta - 0.0231) > 5e-5
 
 
 def assert_hand_values(data):

@@ -13,5 +13,10 @@
     "change": "elastic_bending added: a synthetic 800 mm square plate under 0.02 MPa, simply supported and clamped, worked by hand (H4, H5), and the rounded simply supported coefficients compared with an independent Navier double series (N). No defect needing a code change was found. The reviewed revision moves to main b9db0af4, which holds the revision B fix. No earlier reported value changes.",
     "date": "2026-12-25",
     "revision": "C"
+  },
+  {
+    "change": "The clamped coefficients are checked against an independent Ritz-Galerkin solution (G, 12 x 12 even Legendre terms). The edge coefficient -0.0513 lies within half a unit of its last digit. Open finding F3: the centre moment coefficient 0.0231 is 0.85 % above the Galerkin 0.022905 and alpha 0.00126 is 0.42 % below 0.0012653. No code or reported value changes.",
+    "date": "2026-12-25",
+    "revision": "D"
   }
 ]

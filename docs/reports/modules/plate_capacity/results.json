@@ -29,6 +29,10 @@
     "w_over_t": 0.08340543209877
   },
   "f1_boolean_aspect_refused": true,
+  "galerkin_alpha": 0.001265319089108,
+  "galerkin_beta": 0.02290509549631,
+  "galerkin_edge": -0.05133553372997,
+  "galerkin_terms": 12,
   "governing_half_waves": 3,
   "inputs": {
     "bending_square_plate": {
