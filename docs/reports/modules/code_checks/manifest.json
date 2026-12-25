@@ -1,0 +1,21 @@
+{
+  "artifacts": {
+    "README.md": "38574c2e680b759cb210c2169e7378e15e79c54d6e0ff468673835f82a1aeeb7",
+    "changes.json": "972207e7aa29f211b4268e855773a4f527a485c230f594394f538dd19d97523d",
+    "index.html": "9f6804cfd09adb0551fd0739c2415385fc31e90ee9a3177761e09c61d5b9b1d3",
+    "results.json": "491680f7c44cd7048f947ab6d16b978f620631168fabe74c2fbdc6c74b7cabd0"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_code_checks_module_report.py": "499512dee70d03fa714577e8d3ce8a4bf5d411193d1785d140e543f9bcb4e145",
+    "src/digitalmodel/code_checks/storage_tanks/__init__.py": "62160415fe78b89deda47a14480c4f314b0c51cbf6c531cab45d61a5e6aa3729",
+    "src/digitalmodel/code_checks/storage_tanks/defaults.py": "4ded7af0bc134a436027355a595268f37a1678051f04fdc7f6483b614de1d71e",
+    "src/digitalmodel/code_checks/storage_tanks/one_foot.py": "7d8ba4b1f8e03de9c3daba9aedc84833def396a522824425cf95662017a901d1",
+    "tests/code_checks/test_api650_defaults.py": "de080ec0ef7ae781fc389da18070231eec52d54cc958e47360235c54314a781a",
+    "tests/code_checks/test_one_foot.py": "f2cdb5deeb8e15a578e5fb7a8eb6938afccb94f499175c071815286da2e60465",
+    "tests/reporting/test_code_checks_module_report.py": "17afd4de2079855b2b39bee9dc6133b0d652193a1487195d7b4a75ff8ea08da5"
+  }
+}
