@@ -1,0 +1,208 @@
+{
+  "citation": {
+    "code_id": "dnv-st-0358",
+    "revision": "2017-09 amended 2022-07",
+    "section": "§5.12.1, §6.3.2 and §7.2.9"
+  },
+  "cutoff_study_tp_6s": [
+    {
+      "acceleration_hs_limit_m": 4.280466561358458,
+      "cut_over_wp": 8,
+      "velocity_hs_limit_m": 1.3766417551233467
+    },
+    {
+      "acceleration_hs_limit_m": 3.542934067861511,
+      "cut_over_wp": 20,
+      "velocity_hs_limit_m": 1.3676401039601798
+    },
+    {
+      "acceleration_hs_limit_m": 3.0185660996144197,
+      "cut_over_wp": 60,
+      "velocity_hs_limit_m": 1.366133272870724
+    },
+    {
+      "acceleration_hs_limit_m": 2.6470606080228425,
+      "cut_over_wp": 200,
+      "velocity_hs_limit_m": 1.365962186869951
+    }
+  ],
+  "inputs": {
+    "frequencies_rad_s": [
+      0.001,
+      0.5,
+      1.0,
+      15.0
+    ],
+    "gamma": 3.3,
+    "gangway": {
+      "heave_comp_m": 0.55,
+      "inclination_deg": 10.0,
+      "max_acceleration_mps2": 3.0,
+      "max_velocity_mps": 0.46,
+      "nominal_length_m": 20.0,
+      "slew_deg": 5.0,
+      "telescope_max_m": 22.0,
+      "telescope_min_m": 17.0
+    },
+    "headings_deg": [
+      0.0,
+      90.0
+    ],
+    "landing": {
+      "floater_xyz_m": [
+        -5.0,
+        0.0,
+        12.0
+      ],
+      "sov_xyz_m": [
+        20.0,
+        0.0,
+        0.0
+      ]
+    },
+    "records": {
+      "hs_m": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "time_step_hours": 1.5,
+      "tp_s": [
+        12.0,
+        11.0,
+        6.0,
+        6.0,
+        12.0
+      ]
+    },
+    "scatter": {
+      "hs_bins": [
+        1.0,
+        2.0,
+        3.0
+      ],
+      "occurrences": [
+        [
+          10.0,
+          15.0
+        ],
+        [
+          20.0,
+          30.0
+        ],
+        [
+          15.0,
+          10.0
+        ]
+      ],
+      "tp_bins": [
+        6.0,
+        12.0
+      ]
+    },
+    "sov_rao": {
+      "heave_m_per_m": 1.1,
+      "pitch_deg_per_m": 0.5729577951308232
+    },
+    "sweep_tp_s": [
+      5.0,
+      6.0,
+      7.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0
+    ],
+    "target_rao": {
+      "heave_m_per_m": 0.4
+    },
+    "water_depth_m": 200.0
+  },
+  "limits": [
+    {
+      "criterion": "velocity",
+      "heading_deg": 0.0,
+      "hs_limit_m": 1.3765037522461312,
+      "tp_s": 6.0
+    },
+    {
+      "criterion": "heave",
+      "heading_deg": 0.0,
+      "hs_limit_m": 2.1999999999999997,
+      "tp_s": 12.0
+    }
+  ],
+  "operability_pct": 55.00000000000001,
+  "operable": [
+    [
+      true,
+      true
+    ],
+    [
+      false,
+      true
+    ],
+    [
+      false,
+      false
+    ]
+  ],
+  "persistence": {
+    "max_window_hours": 3.0,
+    "mean_window_hours": 2.2,
+    "num_windows": 2,
+    "total_hours_below": 4.5
+  },
+  "relative_rao_heading_0": {
+    "sov_pitch_rad_per_m": 0.01,
+    "x_m_per_m": 0.0,
+    "y_m_per_m": 0.0,
+    "z_m_per_m": 0.5000000000000001
+  },
+  "sweep": [
+    {
+      "criterion": "velocity",
+      "heading_deg": 0.0,
+      "hs_limit_m": 1.1470864602051094,
+      "tp_s": 5.0
+    },
+    {
+      "criterion": "velocity",
+      "heading_deg": 0.0,
+      "hs_limit_m": 1.3765037522461312,
+      "tp_s": 6.0
+    },
+    {
+      "criterion": "velocity",
+      "heading_deg": 0.0,
+      "hs_limit_m": 1.6059210442871525,
+      "tp_s": 7.0
+    },
+    {
+      "criterion": "velocity",
+      "heading_deg": 0.0,
+      "hs_limit_m": 1.8353383363281748,
+      "tp_s": 8.0
+    },
+    {
+      "criterion": "heave",
+      "heading_deg": 0.0,
+      "hs_limit_m": 2.1999999999999997,
+      "tp_s": 10.0
+    },
+    {
+      "criterion": "heave",
+      "heading_deg": 0.0,
+      "hs_limit_m": 2.1999999999999997,
+      "tp_s": 12.0
+    },
+    {
+      "criterion": "heave",
+      "heading_deg": 0.0,
+      "hs_limit_m": 2.1999999999999997,
+      "tp_s": 14.0
+    }
+  ]
+}

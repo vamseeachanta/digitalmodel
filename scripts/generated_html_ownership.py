@@ -99,6 +99,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_signal_processing_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_w2w_gangway_module_report.py": (
+        "renders the walk-to-work gangway analysis under "
+        "docs/reports/modules/w2w_gangway, not docs/api; "
+        "tests/reporting/test_w2w_gangway_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_viv_analysis_module_report.py": (
         "renders the VIV analysis vortex shedding core analysis under "
         "docs/reports/modules/viv_analysis, not docs/api; "

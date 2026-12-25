@@ -618,6 +618,14 @@ docs/reports/*
 !/docs/reports/modules/cathodic_protection/changes.json
 !/docs/reports/modules/cathodic_protection/results.json
 !/docs/reports/modules/cathodic_protection/manifest.json
+# w2w_gangway module report (#7999)
+!/docs/reports/modules/w2w_gangway/
+/docs/reports/modules/w2w_gangway/*
+!/docs/reports/modules/w2w_gangway/README.md
+!/docs/reports/modules/w2w_gangway/index.html
+!/docs/reports/modules/w2w_gangway/changes.json
+!/docs/reports/modules/w2w_gangway/results.json
+!/docs/reports/modules/w2w_gangway/manifest.json
 # viv_analysis vortex shedding module report (#7850)
 !/docs/reports/modules/viv_analysis/
 /docs/reports/modules/viv_analysis/*
@@ -1050,6 +1058,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_signal_processing_module_report.py
 !/scripts/reports/build_viv_analysis_module_report.py
+!/scripts/reports/build_w2w_gangway_module_report.py
 !/scripts/reports/build_well_barriers_module_report.py
 !/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py
