@@ -1,1 +1,1 @@
-- Lateral buckling input catalogue and solver-neutral case generator (#7299, in progress).
+- Lateral buckling input catalogue (`data/lateral_buckling`, Hobbs 1984 Table 1 mode coefficients), its loader and a solver-neutral case generator with a 36-case worked matrix screened by the Hobbs engine (#7299, slice 1).
