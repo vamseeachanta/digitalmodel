@@ -58,6 +58,7 @@ import numpy as np
 from digitalmodel.data_systems import wave_scatter
 from digitalmodel.data_systems.engineering_databases import load_free_span
 
+from .concrete_stiffening import concrete_stiffness_factor
 from .models import BoundaryConditionF105, PipeSpanInput
 from .span_allowable_length import SpanAllowableLength
 from .span_natural_frequency import SpanNaturalFrequency
@@ -406,6 +407,39 @@ def submerged_weight_n_per_m(case: dict[str, Any]) -> float:
             + coating_mass_kg_per_m(case))
     diameter = od + 2 * sum(layer["thickness_m"] for layer in g.get("coatings", []))
     return GRAVITY_M_S2 * (mass - math.pi / 4 * diameter**2 * env["water_density_kgm3"])
+
+
+def concrete_stiffness_for_case(
+    case: dict[str, Any],
+    *,
+    layer: str,
+    concrete_strength_pa: float,
+    corrosion_coating: str,
+    pipe_joint_length_m: float | None = None,
+    field_joint_length_m: float | None = None,
+) -> dict[str, Any]:
+    """CSF of the case's coating layer named ``layer`` (F105 Sec. 6.2.5 and 6.2.7).
+
+    The concrete sits on the diameter below it (steel OD plus inner layers).
+    Reported only: :func:`evaluate_case` keeps the steel bending stiffness, as
+    F105 Sec. 6.2.3 normally disregards the coating's stiffening.
+    """
+    g, m = case["geometry"], case["material"]
+    diameter = g["od_m"]
+    for coating in g.get("coatings", []):
+        if coating["name"] == layer:
+            return concrete_stiffness_factor(
+                steel_od_m=g["od_m"], steel_wt_m=g["wt_m"],
+                steel_e_modulus_pa=m["e_modulus_pa"],
+                concrete_inner_diameter_m=diameter,
+                concrete_thickness_m=coating["thickness_m"],
+                concrete_strength_pa=concrete_strength_pa,
+                corrosion_coating=corrosion_coating,
+                pipe_joint_length_m=pipe_joint_length_m,
+                field_joint_length_m=field_joint_length_m,
+            )
+        diameter += 2 * coating["thickness_m"]
+    raise ValueError(f"case {case['case_id']!r} has no coating layer named {layer!r}")
 
 
 _COATING_GAP = (
