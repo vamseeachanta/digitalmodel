@@ -41,6 +41,16 @@ from digitalmodel.naval_architecture.resistance import ittc_1957_cf
 #: Fixture row holding the Case 2.1 conditions and CT series.
 CASE_2_1_ROW = "kcs_t2015_case_2_1_free_with_rudder"
 
+#: Rudder wetted surface area of KCS Model 1 (cases 2.1, 2.5, 2.7), m^2.
+#: Tokyo 2015 KCS page, https://t2015.nmri.go.jp/kcs_gc.html, main
+#: particulars table, "Wetted surface area of rudder S_R" (retrieved 25 Dec
+#: 2026). It equals S0 with rudder (9.5531) minus the hull-only 9.4379 m^2.
+KCS_MODEL_1_RUDDER_WETTED_AREA_M2 = 0.1152
+
+#: Tentative 1 + k2 of a rudder behind the stern, Holtrop and Mennen (1982),
+#: International Shipbuilding Progress 29, p. 167, table of 1 + k2 values.
+H82_RUDDER_BEHIND_STERN_1_PLUS_K2 = (1.3, 1.5)
+
 
 def _fixture_path() -> Path:
     here = Path(__file__).resolve()
@@ -73,11 +83,19 @@ def load_case_2_1() -> Dict:
     }
 
 
-def _not_established(readback_status: str) -> list:
+def _not_established(readback_status: str,
+                      rudder_form_factor: float | None = None) -> list:
+    rudder = (
+        "rudder resistance: the tank CT includes the rudder; RAPP is omitted "
+        "from the prediction (give rudder_form_factor, H82 p. 167 rudder "
+        "behind stern 1.3 to 1.5)"
+        if rudder_form_factor is None else
+        f"rudder 1+k2 = {rudder_form_factor:g}: assumed; which H82 p. 167 class "
+        "fits the KCS rudder is not established, and the rudder behind stern "
+        "range 1.3 to 1.5 is the stated bound"
+    )
     gaps = [
-        "rudder resistance: the tank CT includes the rudder, and the "
-        "rudder area and 1+k2 are not in the repository, so RAPP is "
-        "omitted from the prediction",
+        rudder,
         "sinkage and trim: the model was free to heave and pitch; the "
         "prediction uses the even-keel design waterline",
         "Cstern for KCS: no sourced value; -10, 0 and +10 span the H82 "
@@ -112,6 +130,7 @@ def _model_hull(scale: float) -> Dict:
 
 def kcs_tank_comparison(
     cstern_values: Sequence[int] = (-10, 0, 10),
+    rudder_form_factor: float | None = None,
 ) -> Dict:
     """Holtrop-Mennen CT of the KCS model against Case 2.1, per Cstern value.
 
@@ -119,9 +138,21 @@ def kcs_tank_comparison(
     the wave, bulb and transom coefficients on the Holtrop wetted surface
     (``cw_holtrop_s`` etc.), CT on S0 and the percentage difference
     100 (CT_HM - CT_EFD) / CT_EFD.
+
+    With ``rudder_form_factor`` (1 + k2 of the rudder, an assumed input; see
+    ``H82_RUDDER_BEHIND_STERN_1_PLUS_K2``) the rudder resistance
+    RAPP = 1/2 rho V^2 S_R (1 + k2) CF (H82 p. 167) on the Model 1 rudder area
+    ``KCS_MODEL_1_RUDDER_WETTED_AREA_M2`` is added; each point reports it as
+    ``rapp_n`` (0 without the rudder).
     """
     if not cstern_values:
         raise ValueError("cstern_values must contain at least one value")
+    if rudder_form_factor is not None and (
+            isinstance(rudder_form_factor, bool)
+            or not isinstance(rudder_form_factor, (int, float))
+            or not math.isfinite(rudder_form_factor) or rudder_form_factor <= 0.0):
+        raise ValueError("rudder_form_factor must be a finite number > 0, "
+                         f"got {rudder_form_factor!r}")
     tank = load_case_2_1()
     scale = KCS_LPP_M / tank["lpp_m"]
     rho, nu, s0 = tank["rho_kg_m3"], tank["nu_m2_s"], tank["wetted_surface_m2"]
@@ -146,7 +177,9 @@ def kcs_tank_comparison(
                                            hull["hb"]) * rho_ratio
             rtr = hm.transom_resistance(v, hull["at"], hull["beam"], hull["cwp"],
                                         hull["lwl"]) * rho_ratio
-            rt = k1 * rf + rw + rb + rtr
+            rapp = (0.0 if rudder_form_factor is None else
+                    q * KCS_MODEL_1_RUDDER_WETTED_AREA_M2 * float(rudder_form_factor) * cf)
+            rt = k1 * rf + rapp + rw + rb + rtr
             ct = rt / (q * s0)
             points.append({
                 "froude_lpp": fr,
@@ -156,6 +189,7 @@ def kcs_tank_comparison(
                 "cw_holtrop_s": rw / (q * s_hm),
                 "cb_bulb_holtrop_s": rb / (q * s_hm),
                 "ctr_holtrop_s": rtr / (q * s_hm),
+                "rapp_n": rapp,
                 "rt_n": rt,
                 "ct_holtrop": ct,
                 "ct_efd": ct_efd,
@@ -167,7 +201,13 @@ def kcs_tank_comparison(
             "points": points,
         })
     return {
-        "method": "Holtrop-Mennen 1982 at model scale, without RAPP and RA",
+        "method": ("Holtrop-Mennen 1982 at model scale, without RAPP and RA"
+                   if rudder_form_factor is None else
+                   "Holtrop-Mennen 1982 at model scale, with rudder RAPP, without RA"),
+        "rudder": None if rudder_form_factor is None else {
+            "wetted_area_m2": KCS_MODEL_1_RUDDER_WETTED_AREA_M2,
+            "form_factor_1_plus_k2": float(rudder_form_factor),
+        },
         "scale": scale,
         "model_hull": hull,
         "wetted_surface_holtrop_m2": s_hm,
@@ -176,7 +216,8 @@ def kcs_tank_comparison(
                                       "appendages", "source_url",
                                       "readback_status")},
         "cases": cases,
-        "not_established": _not_established(tank["readback_status"]),
+        "not_established": _not_established(tank["readback_status"],
+                                            rudder_form_factor),
         "references": list(hm.REFERENCES) + [
             "CFD Workshop Tokyo 2015, Case 2.1 instructions and vary_Fr_2-1.xls "
             "(rho 999.5 kg/m^3, nu 1.27e-6 m^2/s, S0/Lpp^2 = 0.1803 with rudder)",

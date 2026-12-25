@@ -1,0 +1,1 @@
+- `kcs_tank_comparison(rudder_form_factor=...)` adds the KCS rudder resistance RAPP (H82 p. 167) on the Tokyo 2015 Model 1 rudder wetted area 0.1152 m² to the Case 2.1 prediction; the H82 rudder behind stern 1+k2 range 1.3 to 1.5 is held as `H82_RUDDER_BEHIND_STERN_1_PLUS_K2` (part of #7715).
