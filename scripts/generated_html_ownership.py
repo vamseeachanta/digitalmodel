@@ -93,6 +93,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_well_barriers_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_signal_processing_module_report.py": (
+        "renders the signal-processing core rainflow and spectral analysis under "
+        "docs/reports/modules/signal_processing, not docs/api; "
+        "tests/reporting/test_signal_processing_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_pipe_cross_section_module_report.py": (
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "
