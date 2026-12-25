@@ -87,6 +87,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_production_engineering_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_catenary_riser_module_report.py": (
+        "renders the catenary riser static-path analysis under "
+        "docs/reports/modules/catenary_riser, not docs/api; "
+        "tests/reporting/test_catenary_riser_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_pipe_cross_section_module_report.py": (
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "
