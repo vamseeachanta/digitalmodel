@@ -162,3 +162,10 @@ def test_loader_refuses_an_unreferenced_citation_and_a_bad_bore(tmp_path):
     (tmp_path / "data.json").write_text(json.dumps(data))
     with pytest.raises(CatalogueValidationError):
         lsj.load_joints(tmp_path)
+
+
+def test_joint_row_returns_one_row_by_id_and_refuses_an_unknown_id():
+    row = lsj.joint_row("odfjell-dp-6625-05-twdp-s135")
+    assert row["spec_no"] == "DP-6.625-05" and row["built_in_length_ft"] == 32.0
+    with pytest.raises(KeyError):
+        lsj.joint_row("no-such-joint")
