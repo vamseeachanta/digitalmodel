@@ -1,0 +1,32 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Different value locators require separate citation entries.
+# Selected numerical facts only; the accepted manuscript states CC BY-NC-ND,
+# so no source text, table or figure is reproduced.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  hossain-2019-site-3:
+    title: "Hossain et al. (2019), accepted manuscript on spudcan penetration field cases in sand over clay (full title not recorded in this repository)"
+    publisher: "University of Western Australia research repository"
+    url: "https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/45701479/hossaintxt.pdf"
+    catalogue_number: null
+    revision: "Accepted manuscript; SHA-256 recorded in examples/data/jackup_screening/manifest.json (hossain_2019_manuscript); day and month not established, the date field gives the year"
+    date: "2019-01-01"
+    page: "Tables 1-2, Site 3; section 4.1(c) Hu prediction and preload; equation 1 interface strength datum"
+    table: "Tables 1-2"
+    source_class: "public_paper"
+    reuse_terms: "CC BY-NC-ND (accepted manuscript); selected numerical facts as transcribed in examples/data/jackup_screening/inputs.json and tests/geotechnical/test_spudcan.py; no text, table or figure reproduced"
+  hossain-2019-site-2:
+    title: "Hossain et al. (2019), accepted manuscript on spudcan penetration field cases in sand over clay (full title not recorded in this repository)"
+    publisher: "University of Western Australia research repository"
+    url: "https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/45701479/hossaintxt.pdf"
+    catalogue_number: null
+    revision: "Accepted manuscript; SHA-256 recorded in examples/data/jackup_screening/manifest.json (hossain_2019_manuscript); day and month not established, the date field gives the year"
+    date: "2019-01-01"
+    page: "Site 2 inputs, preload, observed final penetration and punch-through record; table and page locators not recorded in the repository transcription"
+    table: null
+    source_class: "public_paper"
+    reuse_terms: "CC BY-NC-ND (accepted manuscript); selected numerical facts as transcribed in tests/geotechnical/test_spudcan.py; no text, table or figure reproduced"

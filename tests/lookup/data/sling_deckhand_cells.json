@@ -1,0 +1,319 @@
+{
+ "note": "Deckhand MCP tool sling_tension (server aceengineer 1.0.0, commit c6f946f914a353106bfc9ce883aae396c6fa74b7, a JavaScript port of specialized.rigging.statics.calculate_two_leg_sling_forces), called on the live service on 23 Dec 2026 at 24 nodes of the two_leg table: 20 drawn with seed 214 and the four corners (smallest and largest load and angle). Values are the tool's own output, unrounded.",
+ "cells": [
+  {
+   "inputs": {
+    "load_kn": 1000.0,
+    "angle_from_vertical_deg": 50.46875
+   },
+   "tension_per_leg_kn": 785.5472113492646,
+   "vertical_force_per_leg_kn": 500,
+   "left_horizontal_force_kn": -605.8749221238705,
+   "right_horizontal_force_kn": 605.8749221238705,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 50.46875 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 39.53: the tension is 648.3 kN per leg instead of 785.5 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 10000.0,
+    "angle_from_vertical_deg": 71.171875
+   },
+   "tension_per_leg_kn": 15492.810415083177,
+   "vertical_force_per_leg_kn": 5000,
+   "left_horizontal_force_kn": -14663.804914063396,
+   "right_horizontal_force_kn": 14663.804914063396,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 71.17188 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 18.83: the tension is 5283 kN per leg instead of 15490 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 100.0,
+    "angle_from_vertical_deg": 49.6875
+   },
+   "tension_per_leg_kn": 77.28499034145293,
+   "vertical_force_per_leg_kn": 50,
+   "left_horizontal_force_kn": -58.9319075890003,
+   "right_horizontal_force_kn": 58.9319075890003,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 49.6875 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 40.31: the tension is 65.57 kN per leg instead of 77.28 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 100.0,
+    "angle_from_vertical_deg": 73.59375
+   },
+   "tension_per_leg_kn": 177.02492611897372,
+   "vertical_force_per_leg_kn": 50,
+   "left_horizontal_force_kn": -169.8170323242875,
+   "right_horizontal_force_kn": 169.8170323242875,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 73.59375 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 16.41: the tension is 52.12 kN per leg instead of 177 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 10.0,
+    "angle_from_vertical_deg": 87.375
+   },
+   "tension_per_leg_kn": 109.17300654905301,
+   "vertical_force_per_leg_kn": 5,
+   "left_horizontal_force_kn": -109.0584492781718,
+   "right_horizontal_force_kn": 109.0584492781718,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 87.375 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 2.625: the tension is 5.005 kN per leg instead of 109.2 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 1000.0,
+    "angle_from_vertical_deg": 89.80156250000002
+   },
+   "tension_per_leg_kn": 144367.60707422084,
+   "vertical_force_per_leg_kn": 500,
+   "left_horizontal_force_kn": -144366.74122642173,
+   "right_horizontal_force_kn": 144366.74122642173,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 89.80156 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 0.1984: the tension is 500 kN per leg instead of 144400 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 1000.0,
+    "angle_from_vertical_deg": 62.1875
+   },
+   "tension_per_leg_kn": 1071.6284725354076,
+   "vertical_force_per_leg_kn": 500,
+   "left_horizontal_force_kn": -947.8330987829929,
+   "right_horizontal_force_kn": 947.8330987829929,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 62.1875 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 27.81: the tension is 565.3 kN per leg instead of 1072 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 10000.0,
+    "angle_from_vertical_deg": 85.375
+   },
+   "tension_per_leg_kn": 62008.702327516345,
+   "vertical_force_per_leg_kn": 5000,
+   "left_horizontal_force_kn": -61806.78898262335,
+   "right_horizontal_force_kn": 61806.78898262335,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 85.375 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 4.625: the tension is 5016 kN per leg instead of 62010 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 100.0,
+    "angle_from_vertical_deg": 82.03125
+   },
+   "tension_per_leg_kn": 360.66455891142573,
+   "vertical_force_per_leg_kn": 50,
+   "left_horizontal_force_kn": -357.1819201118294,
+   "right_horizontal_force_kn": 357.1819201118294,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 82.03125 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 7.969: the tension is 50.49 kN per leg instead of 360.7 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 100000.0,
+    "angle_from_vertical_deg": 77.34375
+   },
+   "tension_per_leg_kn": 228205.00680051622,
+   "vertical_force_per_leg_kn": 50000,
+   "left_horizontal_force_kn": -222660.11122072057,
+   "right_horizontal_force_kn": 222660.11122072057,
+   "warnings": [
+    "Check the unit of load_kn. It is read in kN, and the value, read as 100000 kN, is above the ordinary range of 1 to 10000 kN (1 kN is the weight of 100 kg, and 10,000 kN is 1,020 t, above what a pair of slings ordinarily lifts). A force in N must be divided by 1000. A mass in tonnes must be multiplied by 9.81.",
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 77.34375 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 12.66: the tension is 51250 kN per leg instead of 228200 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 10.0,
+    "angle_from_vertical_deg": 62.65625
+   },
+   "tension_per_leg_kn": 10.885468592840233,
+   "vertical_force_per_leg_kn": 5,
+   "left_horizontal_force_kn": -9.66919988860046,
+   "right_horizontal_force_kn": 9.66919988860046,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 62.65625 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 27.34: the tension is 5.629 kN per leg instead of 10.89 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 100.0,
+    "angle_from_vertical_deg": 71.71875
+   },
+   "tension_per_leg_kn": 159.3972283385631,
+   "vertical_force_per_leg_kn": 50,
+   "left_horizontal_force_kn": -151.35216021588866,
+   "right_horizontal_force_kn": 151.35216021588866,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 71.71875 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 18.28: the tension is 52.66 kN per leg instead of 159.4 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 1.0,
+    "angle_from_vertical_deg": 55.15625
+   },
+   "tension_per_leg_kn": 0.8751350093973568,
+   "vertical_force_per_leg_kn": 0.5,
+   "left_horizontal_force_kn": -0.7182348395009196,
+   "right_horizontal_force_kn": 0.7182348395009196,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 55.15625 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 34.84: the tension is 0.6092 kN per leg instead of 0.8751 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 10.0,
+    "angle_from_vertical_deg": 72.734375
+   },
+   "tension_per_leg_kn": 16.846247369725592,
+   "vertical_force_per_leg_kn": 5,
+   "left_horizontal_force_kn": -16.087139287082287,
+   "right_horizontal_force_kn": 16.087139287082287,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 72.73438 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 17.27: the tension is 5.236 kN per leg instead of 16.85 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 10.0,
+    "angle_from_vertical_deg": 58.4375
+   },
+   "tension_per_leg_kn": 9.552405973771018,
+   "vertical_force_per_leg_kn": 5,
+   "left_horizontal_force_kn": -8.139315689155707,
+   "right_horizontal_force_kn": 8.139315689155707,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 58.4375 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 31.56: the tension is 5.868 kN per leg instead of 9.552 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 10000.0,
+    "angle_from_vertical_deg": 81.953125
+   },
+   "tension_per_leg_kn": 35718.56799736112,
+   "vertical_force_per_leg_kn": 5000,
+   "left_horizontal_force_kn": -35366.87856995737,
+   "right_horizontal_force_kn": 35366.87856995737,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 81.95313 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 8.047: the tension is 5050 kN per leg instead of 35720 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 100000.0,
+    "angle_from_vertical_deg": 79.296875
+   },
+   "tension_per_leg_kn": 269222.18347320805,
+   "vertical_force_per_leg_kn": 50000,
+   "left_horizontal_force_kn": -264538.4359107041,
+   "right_horizontal_force_kn": 264538.4359107041,
+   "warnings": [
+    "Check the unit of load_kn. It is read in kN, and the value, read as 100000 kN, is above the ordinary range of 1 to 10000 kN (1 kN is the weight of 100 kg, and 10,000 kN is 1,020 t, above what a pair of slings ordinarily lifts). A force in N must be divided by 1000. A mass in tonnes must be multiplied by 9.81.",
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 79.29688 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 10.7: the tension is 50890 kN per leg instead of 269200 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 10.0,
+    "angle_from_vertical_deg": 70.390625
+   },
+   "tension_per_leg_kn": 14.898435471088835,
+   "vertical_force_per_leg_kn": 5,
+   "left_horizontal_force_kn": -14.03436423519776,
+   "right_horizontal_force_kn": 14.03436423519776,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 70.39063 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 19.61: the tension is 5.308 kN per leg instead of 14.9 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 100000.0,
+    "angle_from_vertical_deg": 81.40625
+   },
+   "tension_per_leg_kn": 334610.46123639593,
+   "vertical_force_per_leg_kn": 50000,
+   "left_horizontal_force_kn": -330853.68483490346,
+   "right_horizontal_force_kn": 330853.68483490346,
+   "warnings": [
+    "Check the unit of load_kn. It is read in kN, and the value, read as 100000 kN, is above the ordinary range of 1 to 10000 kN (1 kN is the weight of 100 kg, and 10,000 kN is 1,020 t, above what a pair of slings ordinarily lifts). A force in N must be divided by 1000. A mass in tonnes must be multiplied by 9.81.",
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 81.40625 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 8.594: the tension is 50570 kN per leg instead of 334600 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 1.0,
+    "angle_from_vertical_deg": 71.328125
+   },
+   "tension_per_leg_kn": 1.5617777206576826,
+   "vertical_force_per_leg_kn": 0.5,
+   "left_horizontal_force_kn": -1.4795775237353084,
+   "right_horizontal_force_kn": 1.4795775237353084,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 71.32813 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 18.67: the tension is 0.5278 kN per leg instead of 1.562 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 1.0,
+    "angle_from_vertical_deg": 0.0
+   },
+   "tension_per_leg_kn": 0.5,
+   "vertical_force_per_leg_kn": 0.5,
+   "left_horizontal_force_kn": 0,
+   "right_horizontal_force_kn": 0,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "load_kn": 100000.0,
+    "angle_from_vertical_deg": 89.9
+   },
+   "tension_per_leg_kn": 28647904.30095754,
+   "vertical_force_per_leg_kn": 50000,
+   "left_horizontal_force_kn": -28647860.667715162,
+   "right_horizontal_force_kn": 28647860.667715162,
+   "warnings": [
+    "Check the unit of load_kn. It is read in kN, and the value, read as 100000 kN, is above the ordinary range of 1 to 10000 kN (1 kN is the weight of 100 kg, and 10,000 kN is 1,020 t, above what a pair of slings ordinarily lifts). A force in N must be divided by 1000. A mass in tonnes must be multiplied by 9.81.",
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 89.9 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 0.1: the tension is 50000 kN per leg instead of 28650000 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 1.0,
+    "angle_from_vertical_deg": 89.9
+   },
+   "tension_per_leg_kn": 286.4790430095754,
+   "vertical_force_per_leg_kn": 0.5,
+   "left_horizontal_force_kn": -286.4786066771516,
+   "right_horizontal_force_kn": 286.4786066771516,
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 89.9 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 0.1: the tension is 0.5 kN per leg instead of 286.5 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "load_kn": 100000.0,
+    "angle_from_vertical_deg": 0.0
+   },
+   "tension_per_leg_kn": 50000,
+   "vertical_force_per_leg_kn": 50000,
+   "left_horizontal_force_kn": 0,
+   "right_horizontal_force_kn": 0,
+   "warnings": [
+    "Check the unit of load_kn. It is read in kN, and the value, read as 100000 kN, is above the ordinary range of 1 to 10000 kN (1 kN is the weight of 100 kg, and 10,000 kN is 1,020 t, above what a pair of slings ordinarily lifts). A force in N must be divided by 1000. A mass in tonnes must be multiplied by 9.81."
+   ]
+  }
+ ]
+}
