@@ -500,7 +500,7 @@ def test_wrong_capacity_value_fails_oracle():
 
 def test_report_records_revision_l_and_f24_f27():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
-    for marker in ("<b>F24, fixed (revision L).</b>", "<b>F25, fixed (revision L).</b>",
+    for marker in ("<b>F24, fixed (revision L, by #7712).</b>", "<b>F25, fixed (revision L).</b>",
                    "<b>F26, fixed (revision L).</b>", "<b>F27, open (revision L).</b>",
                    "Table 13.", "Table 14.", "Revision L: conductor capacity", "<td>L</td>"):
         assert marker in text

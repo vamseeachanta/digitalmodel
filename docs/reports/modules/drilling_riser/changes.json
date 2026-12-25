@@ -55,7 +55,7 @@
     "revision": "K"
   },
   {
-    "change": "Adds conductor_capacity: a synthetic jetted 0.9144 m conductor, 60 m into clay with Su 2 kPa at the mudline rising 1.5 kPa/m, is worked by hand: effective overburden, depth-averaged Su (47 kPa), alpha-method skin friction, the SPE 77357 jetted capacity at 1 and 10 days from a 1,000 kN weight on bit, and the Matlock shallow and deep pressures. Fix F24: a huge integer input raised OverflowError; it now raises ValueError. Fix F25: a section length of True was read as 1 m and -inf gave NaN; both now raise ValueError. Fix F26: a negative width or diameter gave negative shaft or torsional resistance; it now raises ValueError. F27 (below 0.01 day the set-up term is negative, so the capacity falls below the weight on bit) stays open.",
+    "change": "Adds conductor_capacity: a synthetic jetted 0.9144 m conductor, 60 m into clay with Su 2 kPa at the mudline rising 1.5 kPa/m, is worked by hand: effective overburden, depth-averaged Su (47 kPa), alpha-method skin friction, the SPE 77357 jetted capacity at 1 and 10 days from a 1,000 kN weight on bit, and the Matlock shallow and deep pressures. F24 (a huge integer input or an out-of-range result raised OverflowError or gave inf) and the boolean half of F25 (a section length of True was read as 1 m) were fixed by #7712. Fix F25, second half: a -inf section length now raises ValueError. Fix F26: a negative width or diameter gave negative shaft or torsional resistance; it now raises ValueError. F27 (below 0.01 day the set-up term is negative, so the capacity falls below the weight on bit) stays open.",
     "date": "2026-12-25",
     "revision": "L"
   }
