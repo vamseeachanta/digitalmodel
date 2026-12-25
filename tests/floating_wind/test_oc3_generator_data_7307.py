@@ -197,3 +197,45 @@ def test_excitation_rows_have_seven_columns_and_wrapped_phases(data):
         assert len(row) == len(table["columns"])
         assert all(abs(phase) <= 180.0 for phase in row[2::2])
         assert all(amplitude >= 0.0 for amplitude in row[1::2])
+
+
+HEADINGS = [0.0, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0]
+
+
+def _by_heading(data):
+    return data["hydrodynamics"]["wave_excitation_by_heading_nondimensional"]
+
+
+def test_heading_table_spot_values_from_spar3(data):
+    table = _by_heading(data)
+    assert table["columns"] == ["period s"] + [
+        c for m in range(1, 7) for c in (f"|X{m}|", f"phase{m} deg")]
+    assert [entry["heading_deg"] for entry in table["value"]] == HEADINGS
+    rows = {row[0]: row for row in table["value"][3]["value"]}  # heading 90 deg
+    # Spar.3, period 125.664 s, heading 90, modes 2 and 4.
+    assert rows[125.664][3:5] == [14.11364, 89.9997]
+    assert rows[125.664][7:9] == [864.837, 89.9997]
+    assert "OpenFAST/r-test" in table["source"] and COMMIT in table["source"]
+
+
+def test_heading_zero_matches_the_heading_zero_table(data):
+    zero = _by_heading(data)["value"][0]["value"]
+    assert [[r[0], *r[1:3], *r[5:7], *r[9:11]] for r in zero] == _excitation(data)["value"]
+
+
+def test_heading_table_is_axisymmetric(data):
+    """An axisymmetric spar gives |X1| = |X1(0)| |cos b|, |X2| = |X1(0)| |sin b|,
+    |X3| = |X3(0)|, |X4| = |X5(0)| |sin b|, |X5| = |X5(0)| |cos b| and no yaw.
+    WAMIT meets this within 1e-4 of the heading-0 amplitude (panel-mesh
+    representation tolerance, not an engineering allowable)."""
+    entries = _by_heading(data)["value"]
+    zero = {row[0]: row for row in entries[0]["value"]}
+    for entry in entries:
+        b = math.radians(entry["heading_deg"])
+        c, s = abs(math.cos(b)), abs(math.sin(b))
+        for row in entry["value"]:
+            x1, x3, x5 = zero[row[0]][1], zero[row[0]][5], zero[row[0]][9]
+            for got, ref, factor in ((row[1], x1, c), (row[3], x1, s), (row[5], x3, 1.0),
+                                     (row[7], x5, s), (row[9], x5, c)):
+                assert abs(got - ref * factor) <= 1e-4 * ref
+            assert row[11] <= 1e-6
