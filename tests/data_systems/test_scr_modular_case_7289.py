@@ -56,7 +56,11 @@ def test_row_reproduces_the_cited_a05_example():
                 "seabed_axial_friction"):
         assert lt[key] == ref_lt[key], key
     (line,), (ref_line,) = out["structure"]["lines"], ref["structure"]["lines"]
-    assert line["end_a"] == ref_line["end_a"]
+    # The cited example is pinned at End A; the writer adds the row's flex-joint
+    # table (test_scr_modular_flex_joint_7289.py).
+    end_a = dict(line["end_a"])
+    assert end_a.pop("bending_stiffness_table") == "Flexjoint Stiffness"
+    assert end_a == ref_line["end_a"]
     assert line["end_b"] == ref_line["end_b"]
     assert line["sections"] == [dict(ref_line["sections"][0], line_type=lt["name"])]
     assert line["contents"]["density_te_m3"] == pytest.approx(0.272313877, rel=1e-12)
@@ -90,8 +94,8 @@ def test_spar_row_bridges_to_a_modular_spec():
 def test_every_case_is_flagged_as_bare_pipe():
     out = modular_case("a05-semisub-flexjoint", layout=_layout_from_example())
     assert out["basis"]["status"] == "synthetic"
-    assert "flex joint" in out["basis"]["statement"]
-    assert any("flex joint" in gap for gap in out["not_established"])
+    assert "flex-joint table" in out["basis"]["statement"]
+    assert any("flex-joint section" in gap for gap in out["not_established"])
 
 
 def test_tapered_stress_joint_row_is_refused():

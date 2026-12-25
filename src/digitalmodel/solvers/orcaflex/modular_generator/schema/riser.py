@@ -138,6 +138,10 @@ class EndConnection(BaseModel):
         declination: Declination angle (deg). Default 90 (vertical).
         gamma: Gamma rotation angle (deg). Default 0.
         bending_stiffness: End bending stiffness (kN.m/rad). Default 0 (pinned).
+        bending_stiffness_table: Name of an ``EndStiffnessTable`` of the
+            riser (nonlinear moment against deflection angle), emitted in
+            place of the constant stiffness. Leave ``bending_stiffness`` at 0
+            when it is given.
     """
 
     type: ConnectionType = Field(..., description="Connection type")
@@ -149,6 +153,21 @@ class EndConnection(BaseModel):
     declination: float = Field(default=90, ge=0, le=180, description="Declination (deg)")
     gamma: float = Field(default=0, description="Gamma rotation (deg)")
     bending_stiffness: float = Field(default=0, ge=0, description="End stiffness (kN.m/rad)")
+    bending_stiffness_table: str | None = Field(
+        default=None, min_length=1,
+        description="Name of a riser end_stiffness_tables entry (nonlinear end stiffness)",
+    )
+
+    @model_validator(mode="after")
+    def validate_one_stiffness(self) -> "EndConnection":
+        """A table and a non-zero constant stiffness cannot both apply."""
+        if self.bending_stiffness_table is not None and self.bending_stiffness != 0:
+            raise ValueError(
+                "give either bending_stiffness or bending_stiffness_table, not both "
+                f"(bending_stiffness={self.bending_stiffness}, "
+                f"bending_stiffness_table={self.bending_stiffness_table!r})"
+            )
+        return self
 
     @field_validator("position")
     @classmethod
@@ -179,6 +198,44 @@ class EndConnection(BaseModel):
                 "end is Anchored, with z measured up from the seabed (usually 0). "
                 "Use type 'fixed' for a global position (#3988)."
             )
+        return self
+
+
+class EndStiffnessTable(BaseModel):
+    """
+    Nonlinear end bending stiffness: restoring moment against deflection angle.
+
+    Emitted as an OrcaFlex ``VariableData`` ``Bendingconnectionstiffness``
+    source (``IndependentValue, DependentValue`` rows, as in the public Orcina
+    A05 "Flexjoint Stiffness" table) and named by an end's
+    ``bending_stiffness_table``.
+
+    Attributes:
+        name: Variable-data source name.
+        angle: Deflection angles (deg), strictly increasing from 0.
+        moment: Restoring moments (kN.m), one per angle, 0 at angle 0.
+    """
+
+    name: str = Field(..., min_length=1, description="Variable-data source name")
+    angle: list[float] = Field(..., min_length=2, description="Deflection angle (deg)")
+    moment: list[float] = Field(..., min_length=2, description="Restoring moment (kN.m)")
+
+    @model_validator(mode="after")
+    def validate_table(self) -> "EndStiffnessTable":
+        """Equal lengths, finite values, zero moment at zero angle, increasing angles."""
+        if len(self.angle) != len(self.moment):
+            raise ValueError(
+                f"end stiffness table {self.name!r}: {len(self.angle)} angles but "
+                f"{len(self.moment)} moments"
+            )
+        if not all(math.isfinite(v) for v in (*self.angle, *self.moment)):
+            raise ValueError(f"end stiffness table {self.name!r}: values must be finite")
+        if self.angle[0] != 0 or self.moment[0] != 0:
+            raise ValueError(
+                f"end stiffness table {self.name!r} must start at angle 0 with moment 0"
+            )
+        if any(b <= a for a, b in zip(self.angle, self.angle[1:])):
+            raise ValueError(f"end stiffness table {self.name!r}: angles must increase")
         return self
 
 
@@ -587,7 +644,26 @@ class Riser(BaseModel):
         default_factory=list, description="Top tensioner systems"
     )
     buoys: list[RiserBuoy] = Field(default_factory=list, description="Lumped 6D buoys")
+    end_stiffness_tables: list[EndStiffnessTable] = Field(
+        default_factory=list, description="Nonlinear end bending stiffness tables"
+    )
     lines: list[RiserLine] = Field(..., min_length=1, description="Riser lines")
+
+    @model_validator(mode="after")
+    def validate_end_stiffness_tables(self) -> "Riser":
+        """Table names are unique and every end reference names one of them."""
+        names = [t.name for t in self.end_stiffness_tables]
+        if len(names) != len(set(names)):
+            raise ValueError(f"end_stiffness_tables names must be unique, got {names}")
+        for line in self.lines:
+            for label, end in (("end_a", line.end_a), ("end_b", line.end_b)):
+                ref = end.bending_stiffness_table
+                if ref is not None and ref not in names:
+                    raise ValueError(
+                        f"Line '{line.name}' {label} references unknown "
+                        f"bending_stiffness_table '{ref}'. Available: {names}"
+                    )
+        return self
 
     @model_validator(mode="after")
     def validate_line_type_references(self) -> "Riser":

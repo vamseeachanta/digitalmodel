@@ -42,8 +42,9 @@ _VESSEL = {
 }
 _END = {
     "type": None, "name": None, "position": "m", "azimuth": "deg", "declination": "deg",
-    "gamma": "deg", "bending_stiffness": "kn_m_rad",
+    "gamma": "deg", "bending_stiffness": "kn_m_rad", "bending_stiffness_table": None,
 }
+_END_STIFFNESS_TABLE = {"name": None, "angle": "deg", "moment": "kn_m"}
 _SECTION = {"line_type": None, "length": "m", "segment_length": "m"}
 _CONTENTS = {"density": "te_m3", "pressure": "kpa"}
 _RISER_LINE = {
@@ -223,6 +224,11 @@ def _riser(structure: dict[str, Any], line_types: list[Any]) -> dict[str, Any]:
         if key in structure:
             riser[key] = [_map(item, table, f"structure.{key}.{i}")
                           for i, item in enumerate(_items(structure[key], f"structure.{key}"))]
+    if "end_stiffness_tables" in structure:
+        riser["end_stiffness_tables"] = [
+            _map(t, _END_STIFFNESS_TABLE, f"structure.end_stiffness_tables.{i}")
+            for i, t in enumerate(_items(structure["end_stiffness_tables"],
+                                         "structure.end_stiffness_tables"))]
     if "links" in structure:
         riser["links"] = [_link(link, f"structure.links.{i}")
                           for i, link in enumerate(_items(structure["links"], "structure.links"))]
@@ -272,7 +278,7 @@ def to_modular_dict(case: dict[str, Any]) -> dict[str, Any]:
     if kind not in ("riser", "mooring"):
         raise CaseSpecError(f"structure.type {kind!r} has no modular_generator bridge yet; "
                             "covered: riser, mooring")
-    riser_keys = {"clump_types", "buoys", "links", "tensioners"}
+    riser_keys = {"clump_types", "buoys", "links", "tensioners", "end_stiffness_tables"}
     allowed = {"type", "vessel", "lines"} | (riser_keys if kind == "riser" else set())
     extra = sorted(set(case["structure"]) - allowed)
     if extra:

@@ -224,16 +224,23 @@ class RiserLinesBuilder(BaseBuilder):
         # End B connection (typically anchor)
         conn_b = self._format_connection(end_b)
 
-        # Connection stiffness based on end bending stiffness
+        # Connection stiffness: the constant end bending stiffness, or the
+        # name of a Bendingconnectionstiffness variable-data table
+        # (02_var_data.yml), as the A05 "Flexjoint Stiffness" End A.
         stiffness = [
-            [end_a.bending_stiffness, None, None],
-            [end_b.bending_stiffness, None, None],
+            [self._end_stiffness(end_a), None, None],
+            [self._end_stiffness(end_b), None, None],
         ]
 
         return {
             "connections": [conn_a, conn_b],
             "stiffness": stiffness,
         }
+
+    @staticmethod
+    def _end_stiffness(end_conn) -> float | str:
+        table = end_conn.bending_stiffness_table
+        return end_conn.bending_stiffness if table is None else table
 
     def _format_connection(self, end_conn) -> list:
         """Format an EndConnection as OrcaFlex connection array.
