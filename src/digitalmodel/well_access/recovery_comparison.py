@@ -14,15 +14,22 @@ dry-tree and a subsea field. When each architecture sits in a different play
 (Mars, Miocene, vs Julia and Stones, Lower Tertiary), the per-well difference
 mixes architecture with reservoir quality, and the result says so. A subsea
 Miocene analog (Thunder Horse, MC778) makes the Miocene ratio separable; a
-play that still holds one architecture only is named in a caveat.
+play that still holds one architecture only is named in a caveat. A play that
+holds both architectures but whose subsea fields report no oil (a gas field, a
+tieback before first oil) keeps the effect separable; its ratio is undefined,
+and the play is listed in ``undefined_ratio_plays`` and in a caveat.
 
 Accepted inputs: ``cumulative_oil_bbl`` finite and >= 0; ``well_count`` a whole
-number > 0; ``producing_years`` and ``ooip_bbl`` None or finite and > 0, with
-``ooip_bbl`` >= ``cumulative_oil_bbl``; ``name``, ``play`` and
+number > 0 and at most 2**53 (exact in a float); ``producing_years`` and
+``ooip_bbl`` None (not given) or finite and > 0, with ``ooip_bbl`` >=
+``cumulative_oil_bbl`` and a finite oil per well-year; each number a Python or
+NumPy real scalar (bool, timedelta, datetime, complex, masked and text values
+are refused); ``name``, ``play`` and
 ``well_count_unit`` non-empty text; ``access_class`` an ``AccessClass``;
 ``ooip_lower_bound`` a bool, True only with an ``ooip_bbl``;
 ``production_scope`` None (not stated) or the text ``"field"`` or ``"lease"``
-(case and surrounding blanks ignored).
+(case and surrounding blanks ignored). ``fields`` is a non-empty iterable of
+``FieldRecord``.
 
 All fields shall also sum oil and count wells over one scope: a BSEE field
 code (Mars, MC807) and a lease (Julia, G20351) cover different areas, so a
@@ -36,7 +43,8 @@ on it is an upper bound, and ``compare_recovery`` says so.
 
 ``recovery_table`` renders a ``RecoveryComparison`` as a Markdown side-by-side
 table (oil in MMbbl, recovery factor in percent) with the within-play ratio and
-the caveats, for the article and the memo.
+the caveats, for the article and the memo. A play whose subsea fields report
+no oil prints its ratio as undefined.
 """
 
 from __future__ import annotations
@@ -46,7 +54,9 @@ from typing import Optional, Sequence
 
 import numpy as np
 
-from digitalmodel.common.validate import in_range, non_negative, non_negative_values, positive
+from digitalmodel.common.validate import (
+    finite, in_range, non_negative, non_negative_values, positive,
+)
 
 from .models import AccessClass
 
@@ -129,6 +139,7 @@ class RecoveryComparison:
     within_play_dry_to_subsea_ratio: dict[str, float]
     caveats: tuple[str, ...]
     production_scope: Optional[str] = None
+    undefined_ratio_plays: tuple[str, ...] = ()
 
 
 def _is_dry(access_class: AccessClass) -> bool:
@@ -141,7 +152,10 @@ def _text(label: str, value: object) -> str:
     return value.strip()
 
 
-def _row(f: FieldRecord) -> RecoveryRow:
+_MAX_EXACT_COUNT = 2**53
+
+
+def _row(f: FieldRecord) -> tuple[RecoveryRow, Optional[float]]:
     name = _text("name", f.name)
     if not isinstance(f.access_class, AccessClass):
         raise TypeError(f"{name}: access_class must be an AccessClass, got {f.access_class!r}")
@@ -149,10 +163,14 @@ def _row(f: FieldRecord) -> RecoveryRow:
     wells = positive(f"{name} well_count", f.well_count)
     if not wells.is_integer():
         raise ValueError(f"{name} well_count must be a whole number, got {f.well_count!r}")
+    if wells > _MAX_EXACT_COUNT or (isinstance(f.well_count, (int, np.integer))
+                                    and int(f.well_count) != int(wells)):
+        raise ValueError(f"{name} well_count must be at most 2**53, got {f.well_count!r}")
     per_well = cum / wells
-    per_year = None
+    per_year = years = None
     if f.producing_years is not None:
-        per_year = per_well / positive(f"{name} producing_years", f.producing_years)
+        years = positive(f"{name} producing_years", f.producing_years)
+        per_year = finite(f"{name} oil per well-year", per_well / years)
     rf = None
     if f.ooip_bbl is not None:
         ooip = positive(f"{name} ooip_bbl", f.ooip_bbl)
@@ -164,7 +182,7 @@ def _row(f: FieldRecord) -> RecoveryRow:
     if f.ooip_lower_bound and rf is None:
         raise ValueError(f"{name}: ooip_lower_bound needs an ooip_bbl")
     return RecoveryRow(name, f.access_class, _text("play", f.play), cum, int(wells),
-                       per_well, per_year, rf)
+                       per_well, per_year, rf), years
 
 
 def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
@@ -175,12 +193,17 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
     Raises ``ValueError`` for an empty input, repeated names, mixed
     well-count units or mixed production scopes (field, lease, not stated).
     """
+    fields = list(fields)
     if not fields:
         raise ValueError("fields must hold at least one FieldRecord")
+    for f in fields:
+        if not isinstance(f, FieldRecord):
+            raise TypeError(f"fields must hold FieldRecord, got {f!r}")
     units = {_text("well_count_unit", f.well_count_unit) for f in fields}
     if len(units) != 1:
         raise ValueError(f"all fields shall count wells in one unit, got {sorted(units)}")
-    rows = tuple(_row(f) for f in fields)
+    built = [_row(f) for f in fields]
+    rows = tuple(row for row, _ in built)
     scopes = {_scope(r.name, f.production_scope) for r, f in zip(rows, fields)}
     if len(scopes) != 1:
         raise ValueError("all fields shall sum oil and count wells over one scope, got "
@@ -188,31 +211,37 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
     if len({r.name for r in rows}) != len(rows):
         raise ValueError("field names must be unique")
 
+    plays = sorted({r.play for r in rows})
+    shared = [p for p in plays
+              if len({_is_dry(r.access_class) for r in rows if r.play == p}) == 2]
     ratios: dict[str, float] = {}
-    for play in sorted({r.play for r in rows}):
+    undefined = []
+    for play in shared:
         pooled = {}
         for dry in (True, False):
             group = [r for r in rows if r.play == play and _is_dry(r.access_class) is dry]
-            if group:
-                pooled[dry] = (sum(r.cumulative_oil_bbl for r in group)
-                               / sum(r.well_count for r in group))
-        if len(pooled) == 2 and pooled[False] > 0:
-            ratios[play] = pooled[True] / pooled[False]
+            pooled[dry] = (sum(r.cumulative_oil_bbl for r in group)
+                           / sum(r.well_count for r in group))
+        if pooled[False] > 0:
+            ratios[play] = finite(f"{play} dry/subsea ratio", pooled[True] / pooled[False])
+        else:
+            undefined.append(play)
 
     caveats = []
     both = len({_is_dry(r.access_class) for r in rows}) == 2
-    if both and not ratios:
+    if both and not shared:
         caveats.append("architecture and play are confounded: no play holds both a "
                        "dry-tree and a subsea field, so the per-well difference mixes "
                        "architecture with reservoir quality")
     elif both:
-        single = [p for p in sorted({r.play for r in rows})
-                  if len({_is_dry(r.access_class) for r in rows if r.play == p}) == 1]
+        single = [p for p in plays if p not in shared]
         if single:
             caveats.append("architecture and play are confounded in " + ", ".join(single)
                            + ": each holds one architecture only, so its per-well "
                            "difference against another play mixes architecture with "
                            "reservoir quality")
+    for play in undefined:
+        caveats.append(f"{play}: subsea fields report no oil, ratio undefined")
     if any(r.recovery_factor is None for r in rows):
         caveats.append("cumulative oil per well is not a recovery factor: OOIP not "
                        "supplied for every field")
@@ -220,12 +249,12 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
     if bounded:
         caveats.append("OOIP omits sands that report no oil in place for "
                        + ", ".join(bounded) + ": the recovery factor is an upper bound")
-    years = {r.name: f.producing_years for r, f in zip(rows, fields)}
-    if None in years.values() or len(set(years.values())) > 1:
+    years = [y for _, y in built]
+    if None in years or len(set(years)) > 1:
         caveats.append("fields differ in producing age (or age not given): "
                        "cumulative per well is not comparable as ultimate recovery")
-    return RecoveryComparison(rows, units.pop(), bool(ratios), ratios, tuple(caveats),
-                              scopes.pop())
+    return RecoveryComparison(rows, units.pop(), bool(shared), ratios, tuple(caveats),
+                              scopes.pop(), tuple(undefined))
 
 
 def _cell(label: str, value: object) -> str:
@@ -276,8 +305,16 @@ def recovery_table(comparison: RecoveryComparison) -> str:
         )
     scope = comparison.production_scope
     scope = "" if scope is None else f", per {_scope('comparison', scope)}"
-    ratios = ", ".join(f"{_cell('play', play)}: {positive(f'{play} ratio', ratio):.2f}"
-                       for play, ratio in comparison.within_play_dry_to_subsea_ratio.items())
+    defined = comparison.within_play_dry_to_subsea_ratio
+    undefined = comparison.undefined_ratio_plays
+    if not isinstance(undefined, tuple) or set(undefined) & set(defined):
+        raise ValueError("undefined_ratio_plays must be a tuple of plays without a ratio, "
+                         f"got {undefined!r}")
+    texts = {_cell("play", play): f"{non_negative(f'{play} ratio', ratio):.2f}"
+             for play, ratio in defined.items()}
+    texts.update({_cell("play", play): "undefined (subsea fields report no oil)"
+                  for play in undefined})
+    ratios = ", ".join(f"{play}: {texts[play]}" for play in sorted(texts))
     lines += ["", "Table: dry-tree vs subsea recovery comparison, cumulative oil per "
               f"well counted as {unit}{scope}.", "",
               "Within-play dry/subsea ratio of oil per well: "
