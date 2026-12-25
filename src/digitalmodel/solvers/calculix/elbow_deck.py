@@ -17,8 +17,10 @@ ring node is tied by a linear ``*EQUATION`` to a free centre
 node plus a gauge node that carries the rigid-rotation offset through a
 tabular ``*AMPLITUDE``. ``*RIGID BODY`` is not used, because CalculiX 2.24
 warns that shell nodes in a rigid MPC "may work or not", and such a run of
-this deck failed to converge. With no load on the centre node, the gauge
-reactions form a pure end moment; :func:`moment_rotation` reads it back.
+this deck failed to converge. The deck prints the gauge displacements and the
+forces RF at the end-ring nodes; :func:`moment_rotation` reads them back.
+The gauge RF is not used: CalculiX 2.21 prints it as zero, because a gauge
+node has no element and the tie force is not passed to it.
 
 Accepted input: an ElbowMesh; thickness and modulus finite and positive, thickness
 below the mesh pipe radius; Poisson ratio in [0, 0.5); pressure finite and
@@ -106,6 +108,8 @@ def elbow_bending_deck(
     out += [f"{k}," + ",".join(str(n + 1) for n in el) for k, el in enumerate(mesh.elements, 1)]
     out.append("*NSET,NSET=START")
     out += [str(n + 1) for n in mesh.start_ring]
+    out.append("*NSET,NSET=ENDRING")
+    out += [str(n + 1) for n in mesh.end_ring]
     out.append("*NSET,NSET=GAUGE")
     out += [str(d) for d in dummies]
     # Ring node = free centre + prescribed rigid-rotation offset (dummy node).
@@ -141,7 +145,8 @@ def elbow_bending_deck(
     for d in dummies:
         out += [f"*BOUNDARY,AMPLITUDE=A{d}_{k}\n{d},{k},{k},1." for k in (1, 2)]
     out += [
-        "*NODE PRINT,NSET=GAUGE\nU,RF",
+        "*NODE PRINT,NSET=GAUGE\nU",
+        "*NODE PRINT,NSET=ENDRING\nRF",
         "*NODE FILE\nU",
         "*EL FILE\nS" + (",PEEQ" if rows is not None else ""),
         "*END STEP",
@@ -149,12 +154,15 @@ def elbow_bending_deck(
     return "\n".join(out) + "\n"
 
 
-def _blocks(lines: list[str], kind: str) -> list[np.ndarray]:
-    """Return each ``<kind> ... for set GAUGE`` table as rows of node, x, y, z."""
+def _blocks(lines: list[str], kind: str, name: str) -> list[np.ndarray]:
+    """Return each ``<kind> ... for set <name>`` table as rows of node, x, y, z."""
     tables = []
     for k, line in enumerate(lines):
         words = line.split()
-        if not words or words[0] != kind or "set GAUGE" not in " ".join(words):
+        if not words or words[0] != kind or "set" not in words:
+            continue
+        at = words.index("set")
+        if words[at + 1 : at + 2] != [name]:
             continue
         rows = []
         for row in lines[k + 1 :]:
@@ -167,30 +175,47 @@ def _blocks(lines: list[str], kind: str) -> list[np.ndarray]:
     return tables
 
 
+def _by_node(table: np.ndarray, ids: list[int]) -> np.ndarray:
+    """Return the x, y, z columns of ``table`` in the order of node ``ids``."""
+    if table.ndim != 2 or table.shape != (len(ids), 4):
+        raise ValueError("A printed table does not match the mesh end ring")
+    if not np.isfinite(table).all():
+        raise ValueError("A printed table holds a value that is not finite")
+    found = table[:, 0]
+    if sorted(found.tolist()) != sorted(float(n) for n in ids):
+        raise ValueError("A printed table holds nodes of another mesh")
+    row = {int(n): i for i, n in enumerate(found)}
+    return table[[row[n] for n in ids], 1:]
+
+
 def moment_rotation(dat_path, mesh: ElbowMesh) -> tuple[np.ndarray, np.ndarray]:
     """Return (end rotation in radians, end moment about z) per printed increment.
 
-    Reads the GAUGE tables written by :func:`elbow_bending_deck` from the
-    ``.dat`` file of that run on ``mesh``. The gauge nodes carry the rigid
-    rotation, so the rotation is the turn of the first gauge offset and the
-    moment is the sum of (deformed offset x reaction) over the gauges. The
-    tie forces sum to the load on the free centre node (zero in bending), so
-    this end moment is the pure moment carried by the elbow.
+    Reads the tables written by :func:`elbow_bending_deck` from the ``.dat``
+    file of that run on ``mesh``: U for set GAUGE and RF for set ENDRING. The
+    gauge nodes carry the rigid rotation, so the rotation is the turn of the
+    first gauge offset, and the gauge offset is the deformed lever arm of its
+    ring node about the moving centre. The moment is the sum of (lever arm x
+    ring-node force). The ring forces balance the start-ring reactions; their
+    net force is the load on the free centre node, which acts at the centre
+    and so adds no moment. Positive moment goes with positive rotation.
     """
     if not isinstance(mesh, ElbowMesh):
         raise TypeError("mesh must be an ElbowMesh")
     ring = mesh.nodes[mesh.end_ring]
     offsets = (ring - ring.mean(axis=0))[:, :2]
+    ring_ids = [n + 1 for n in mesh.end_ring]
+    gauge_ids = list(range(len(mesh.nodes) + 2, len(mesh.nodes) + 2 + len(ring)))
     lines = Path(dat_path).read_text(encoding="utf-8").splitlines()
-    moves, forces = _blocks(lines, "displacements"), _blocks(lines, "forces")
+    moves = _blocks(lines, "displacements", "GAUGE")
+    forces = _blocks(lines, "forces", "ENDRING")
     if not moves or len(moves) != len(forces):
-        raise ValueError("No matching U and RF tables for set GAUGE")
+        raise ValueError("No matching GAUGE U and ENDRING RF tables")
     rotation, moment = [], []
     for u, f in zip(moves, forces):
-        if u.shape != (len(ring), 4) or f.shape != (len(ring), 4):
-            raise ValueError("A GAUGE table does not match the mesh end ring")
-        bent = offsets + u[:, 1:3]
+        u, f = _by_node(u, gauge_ids), _by_node(f, ring_ids)
+        bent = offsets + u[:, :2]
         a, b = offsets[0], bent[0]
         rotation.append(math.atan2(a[0] * b[1] - a[1] * b[0], a @ b))
-        moment.append(float(np.sum(bent[:, 0] * f[:, 2] - bent[:, 1] * f[:, 1])))
+        moment.append(float(np.sum(bent[:, 0] * f[:, 1] - bent[:, 1] * f[:, 0])))
     return np.array(rotation), np.array(moment)
