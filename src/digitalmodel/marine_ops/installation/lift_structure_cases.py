@@ -30,6 +30,11 @@ Hand checks (closed form, no solver):
 - ``added_mass_kg``: Ca rho V on each local axis, as for an OrcaFlex lumped
   buoy with diagonal added-mass coefficients.
 - ``drag_force_n``: 0.5 rho Cd A v|v| on each local axis.
+- ``assembly_totals``: mass, displaced volume, submerged weight and centre
+  of mass over a parent buoy and its attached buoys (F01 Manifold block).
+- ``assembly_lumped_hydrodynamics``: fully submerged added mass, Cd x drag
+  area and slam area sums over the lumped parts of such an assembly, spar
+  parts excluded.
 
 ``expand_cases`` turns rows x sea states x lowering depths into
 solver-neutral case specs. Nothing is run in a licensed solver.
@@ -250,6 +255,249 @@ def _child_buoy(buoy: dict[str, Any]) -> dict[str, Any]:
         "drag_coefficient": _floats(buoy["DragForceCoefficient"]),
         "slam_area_m2": float(buoy["LumpedBuoySlamArea"]),
     }
+
+
+def _component_volume_m3(buoy: dict[str, Any]) -> float:
+    if buoy["BuoyType"] == "Lumped buoy":
+        return float(buoy["Volume"])
+    if buoy["BuoyType"] == "Spar buoy":
+        return sum(math.pi / 4.0 * (float(c["CylinderOuterDiameter"]) ** 2
+                                    - float(c["CylinderInnerDiameter"]) ** 2)
+                   * float(c["CylinderLength"]) for c in buoy["Cylinders"])
+    raise ValueError(f"buoy type {buoy['BuoyType']!r} is not supported")
+
+
+def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
+    """Sum mass and displaced volume over a parent buoy and its attached buoys (#7305).
+
+    For a multi-buoy example such as F01 Manifold block: a parent buoy with
+    lumped and spar child buoys connected to it. Mass is the sum of each
+    buoy's ``Mass`` (te to kg). Displaced volume is the lumped ``Volume`` or,
+    for a spar buoy, sum of pi/4 (OD^2 - ID^2) L over its cylinders. The
+    submerged weight is (M - rho V) g with the example's water density and
+    standard gravity, fully submerged. Only one level of children is read;
+    a child of a child raises ``ValueError``.
+
+    The centre of mass (``centre_of_mass_m``, parent buoy axes) is the
+    mass-weighted mean of each part's centre of mass. A child's centre of
+    mass in the parent axes is its ``InitialPosition`` plus its local
+    ``CentreOfMass`` turned by its ``InitialAttitude``: right-hand turns of
+    rotation 1 about Bx, rotation 2 about the new By and rotation 3 about the
+    new Bz (``docs/domains/orcaflex/reference/6d-buoys-common-data.md``,
+    "Initial position and attitude").
+
+    The inertia (``inertia_kg_m2``, 3 x 3, kg.m2) is about the assembly
+    centre of mass in the parent buoy axes. Each part's ``MomentsOfInertia``
+    are the diagonal terms about its own centre of mass along its own axes,
+    off-diagonal terms zero (``docs/domains/orcaflex/reference/
+    6d-buoys-common-data.md``, "Moments of inertia"). The part tensor is
+    turned into the parent axes, R I R^T, and shifted by the parallel-axis
+    term m (|d|^2 E - d d^T), with d the part centre of mass less the
+    assembly centre of mass.
+
+    Drag and added mass are not combined here: the OrcaFlex immersion
+    scaling of lumped child buoys would be needed. They are listed in
+    ``not_established``. :func:`assembly_lumped_hydrodynamics` gives the fully
+    submerged sums over the lumped parts.
+    """
+    source_dir = Path(source_dir)
+    general = _include(source_dir, "01_general.yml")["General"]
+    if general.get("UnitsSystem") != "SI":
+        raise ValueError("assembly_totals reads SI examples only")
+    env = _include(source_dir, "03_environment.yml")["Environment"]
+    buoys = _include(source_dir, "08_buoys.yml")["6DBuoys"]
+    names = {b["Name"] for b in buoys}
+    if parent_name not in names:
+        raise ValueError(f"no buoy named {parent_name!r}")
+    children = [b for b in buoys if b["Connection"] == parent_name]
+    child_names = {b["Name"] for b in children}
+    if any(b["Connection"] in child_names for b in buoys):
+        raise ValueError("nested child buoys are not read")
+    parts = [_named(buoys, parent_name), *children]
+    components = []
+    by_type: dict[str, int] = {}
+    for index, b in enumerate(parts):
+        local = _floats(b["CentreOfMass"])
+        centre = local if index == 0 else _turned_offset(
+            _floats(b["InitialPosition"]), _floats(b["InitialAttitude"]), local)
+        own = [[0.0] * 3 for _ in range(3)]
+        for axis, value in enumerate(_floats(b["MomentsOfInertia"])):
+            own[axis][axis] = value * 1000.0
+        rotation = _IDENTITY if index == 0 else _axis_rotation(_floats(b["InitialAttitude"]))
+        components.append({"name": b["Name"], "buoy_type": b["BuoyType"],
+                           "mass_kg": float(b["Mass"]) * 1000.0,
+                           "displaced_volume_m3": _component_volume_m3(b),
+                           "centre_of_mass_m": centre,
+                           "inertia_about_own_centre_kg_m2": _turned_tensor(rotation, own)})
+        by_type[b["BuoyType"]] = by_type.get(b["BuoyType"], 0) + 1
+    mass = sum(c["mass_kg"] for c in components)
+    volume = sum(c["displaced_volume_m3"] for c in components)
+    rho = float(env["Density"]) * 1000.0
+    not_established = [
+        "assembly drag, added mass and slam inputs",
+        "immersion dependence of lumped child buoys (OrcaFlex scaling rule not held)",
+    ]
+    centre_of_mass = [sum(c["mass_kg"] * c["centre_of_mass_m"][axis] for c in components) / mass
+                      for axis in range(3)]
+    inertia = [[0.0] * 3 for _ in range(3)]
+    for c in components:
+        d = [x - x0 for x, x0 in zip(c["centre_of_mass_m"], centre_of_mass)]
+        d2 = sum(v * v for v in d)
+        for i in range(3):
+            for j in range(3):
+                inertia[i][j] += (c["inertia_about_own_centre_kg_m2"][i][j]
+                                  + c["mass_kg"] * ((d2 if i == j else 0.0) - d[i] * d[j]))
+    return {
+        "parent": parent_name,
+        "component_count": len(components),
+        "components_by_type": by_type,
+        "components": components,
+        "mass_kg": mass,
+        "displaced_volume_m3": volume,
+        "water_density_kg_m3": rho,
+        "submerged_weight_n": (mass - rho * volume) * STANDARD_GRAVITY,
+        "centre_of_mass_m": centre_of_mass,
+        "inertia_kg_m2": inertia,
+        "not_established": not_established,
+    }
+
+
+def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
+    """Fully submerged added mass, drag and slam sums over the lumped parts of an assembly (#7305).
+
+    The parts are the parent buoy and its lumped child buoys (one level, as
+    in :func:`assembly_totals`). Spar children are excluded and named in
+    ``excluded_spar_parts``: the added-mass reference volume of a spar-buoy
+    cylinder is not held in the repository. Every lumped part must have
+    attitude (0, 0, 0), so its local axes are the parent axes; a turned part
+    raises ``ValueError``.
+
+    On each parent axis, fully submerged (proportion wet 1):
+
+    - ``added_mass_kg``: sum of Ca x hydrodynamic mass, the hydrodynamic mass
+      ``~`` meaning volume x water density and a value in te otherwise
+      (``docs/domains/orcaflex/reference/6d-buoys-lumped-properties.md``,
+      "Fluid inertia properties"); diagonal values method only;
+    - ``drag_cd_area_m2``: sum of Cd x drag area, so 0.5 rho (Cd A) v|v| is
+      the drag of the parts for one uniform relative velocity along the axis,
+      without shielding or interaction between parts.
+
+    ``slam_area_m2`` is the sum of the constant-coefficient slam areas, and
+    ``slam_entry_cs_area_m2`` and ``slam_exit_cs_area_m2`` the sums of
+    coefficient x area. They are totals over all parts, not a peak slam
+    force: the parts reach the surface at different heights.
+    """
+    source_dir = Path(source_dir)
+    general = _include(source_dir, "01_general.yml")["General"]
+    if general.get("UnitsSystem") != "SI":
+        raise ValueError("assembly_lumped_hydrodynamics reads SI examples only")
+    env = _include(source_dir, "03_environment.yml")["Environment"]
+    buoys = _include(source_dir, "08_buoys.yml")["6DBuoys"]
+    if parent_name not in {b["Name"] for b in buoys}:
+        raise ValueError(f"no buoy named {parent_name!r}")
+    children = [b for b in buoys if b["Connection"] == parent_name]
+    child_names = {b["Name"] for b in children}
+    if any(b["Connection"] in child_names for b in buoys):
+        raise ValueError("nested child buoys are not read")
+    parts = [_named(buoys, parent_name), *children]
+    rho = float(env["Density"]) * 1000.0
+    added = [0.0, 0.0, 0.0]
+    cd_area = [0.0, 0.0, 0.0]
+    slam_area = slam_entry = slam_exit = 0.0
+    lumped, spars = 0, []
+    for b in parts:
+        if b["BuoyType"] == "Spar buoy":
+            spars.append(b["Name"])
+            continue
+        if b["BuoyType"] != "Lumped buoy":
+            raise ValueError(f"buoy type {b['BuoyType']!r} is not supported")
+        if any(float(a) != 0.0 for a in b["InitialAttitude"]):
+            raise ValueError(f"lumped part {b['Name']!r} has a non-zero attitude: "
+                             "its axes are not the parent axes")
+        if b.get("LumpedBuoyAddedMassMethod", "Diagonal values") != "Diagonal values":
+            raise ValueError(f"lumped part {b['Name']!r}: only the diagonal values method is read")
+        displaced = float(b["Volume"]) * rho
+        for axis in range(3):
+            reference = b["HydrodynamicMass"][axis]
+            mass = displaced if reference is None else float(reference) * 1000.0
+            added[axis] += float(b["AddedMassCoefficient"][axis]) * mass
+            cd_area[axis] += float(b["DragForceCoefficient"][axis]) * float(b["DragArea"][axis])
+        area = float(b["LumpedBuoySlamArea"])
+        entry, exit_ = b["LumpedBuoySlamForceDataEntry"], b["LumpedBuoySlamForceDataExit"]
+        if not all(isinstance(v, (int, float)) for v in (entry, exit_)):
+            raise ValueError(f"lumped part {b['Name']!r}: variable slam data are not read")
+        slam_area += area
+        slam_entry += float(entry) * area
+        slam_exit += float(exit_) * area
+        lumped += 1
+    not_established = [
+        "partial submergence: the proportion wet scaling of each part is not applied",
+        "rotational added inertia, drag moments and shielding between parts",
+    ]
+    if spars:
+        not_established.insert(0, "added mass and drag of the spar parts "
+                                  f"({', '.join(spars)}): spar-buoy added-mass reference "
+                                  "volume not held")
+    return {
+        "parent": parent_name,
+        "lumped_part_count": lumped,
+        "excluded_spar_parts": spars,
+        "water_density_kg_m3": rho,
+        "added_mass_kg": added,
+        "drag_cd_area_m2": cd_area,
+        "slam_area_m2": slam_area,
+        "slam_entry_cs_area_m2": slam_entry,
+        "slam_exit_cs_area_m2": slam_exit,
+        "not_established": not_established,
+    }
+
+
+_IDENTITY = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+
+
+def _single_turn(axis: int, angle_deg: float) -> list[list[float]]:
+    """Right-hand rotation matrix for a turn of ``angle_deg`` about axis ``axis``."""
+    rotation = [row[:] for row in _IDENTITY]
+    if angle_deg != 0.0:
+        angle = math.radians(angle_deg)
+        i, j = (axis + 1) % 3, (axis + 2) % 3
+        c, s = math.cos(angle), math.sin(angle)
+        rotation[i][i], rotation[i][j], rotation[j][i], rotation[j][j] = c, -s, s, c
+    return rotation
+
+
+def _matmul(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def _axis_rotation(attitude_deg: list[float]) -> list[list[float]]:
+    """Rotation matrix from buoy axes to parent axes for an OrcaFlex attitude.
+
+    OrcaFlex applies rotation 1 about Bx, rotation 2 about the new By and
+    rotation 3 about the new (final) Bz, starting from the connection axes
+    (``docs/domains/orcaflex/reference/6d-buoys-common-data.md``, "Initial
+    position and attitude"). Successive turns about the turned axes compose
+    as R = Rx(r1) Ry(r2) Rz(r3); the columns of R are the buoy axes in the
+    parent axes, and a vector given in buoy axes is R v in the parent axes.
+    """
+    rotation = [row[:] for row in _IDENTITY]
+    for axis, angle in enumerate(attitude_deg):
+        rotation = _matmul(rotation, _single_turn(axis, float(angle)))
+    return rotation
+
+
+def _turned_tensor(rotation: list[list[float]], tensor: list[list[float]]) -> list[list[float]]:
+    """R T R^T for 3 x 3 nested lists."""
+    return [[sum(rotation[i][k] * tensor[k][m] * rotation[j][m]
+                 for k in range(3) for m in range(3)) for j in range(3)] for i in range(3)]
+
+
+def _turned_offset(position: list[float], attitude_deg: list[float],
+                   local: list[float]) -> list[float]:
+    """``position`` plus ``local`` (buoy axes) turned into the parent axes."""
+    rotation = _axis_rotation(attitude_deg)
+    return [p + sum(rotation[i][k] * local[k] for k in range(3))
+            for i, p in enumerate(position)]
 
 
 def load_lift_structures(directory: str | Path = DATABASE_DIR, *,

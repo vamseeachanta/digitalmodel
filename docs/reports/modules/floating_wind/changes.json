@@ -33,5 +33,30 @@
     "change": "Adds the cost-driver sweep: two lever changes on the synthetic project (substructure CAPEX -25 %, capacity factor 0.45), each worked by hand (H14). apply_change copied the project without validation, so a capacity factor of 1.5 or a discount rate of 0 was computed and an infinite scale gave an infinite LCOE (F17); a boolean lever was read as 1 (F18); an integer field was rounded, so design life 25 x 1.01 stayed 25 years without a note (F19). All three are now refused.",
     "date": "2026-12-25",
     "revision": "G"
+  },
+  {
+    "change": "Adds the trade space: the Pareto front over steel mass and governing margin of a six-variant spar sweep, checked against an independent non-dominated filter, and the parameter correlations, checked against the Python statistics module (H15). pareto_front with an objective key that no record holds returned every variant as the front (F20), and correlation_map dropped an unknown column without a note (F21). Both are now refused.",
+    "date": "2026-12-25",
+    "revision": "H"
+  },
+  {
+    "change": "Adds tradespace_economics: the LCOE of each revision H spar variant, with substructure CAPEX scaled by steel mass against the 3,000 t mean, worked by hand (H16), and the front over LCOE and governing margin. A NaN reference steel mass gave a NaN LCOE and an infinite one dropped the substructure CAPEX without a note (F22); pareto_front_with_lcoe with an objective key that no record holds returned every variant as the front (F23), the defect F20 fixed in tradespace. Both are now refused.",
+    "date": "2026-12-25",
+    "revision": "I"
+  },
+  {
+    "change": "Adds economics_report: the LCOE/TOTEX data sheet of the synthetic project, every CAPEX and TOTEX cell recomputed from closed forms (H17). The sheet printed any LCOEResult under any project: the packaged base-case result rendered under the synthetic project's inputs with a headline of $184.0/MWh against the project's own 126.9 $/MWh (F24). A result that compute_lcoe(econ) does not reproduce is now refused.",
+    "date": "2026-12-25",
+    "revision": "J"
+  },
+  {
+    "change": "Adds economics_workflow: the router summary of the synthetic project equals the closed-form annuities of H1 to the printed precision (H18). A key under floating_wind_economics that no part of the workflow reads was ignored, so a misspelt reliablity block ran the case without the scenario (F25); an empty reliability block or a sensitivities block that is not a list was skipped or failed on its keys (F26). Both are now refused with a ValueError.",
+    "date": "2026-12-25",
+    "revision": "K"
+  },
+  {
+    "change": "Adds an optional centre column to SemiSubmersible: the revision D semi with a 10 m centre column, worked by hand (H19). Before this revision a centre_column_diameter was dropped without a note and the semi was screened without it; it now enters the waterplane, the volume and the own-section inertia, and a centre column that overlaps the ring columns is refused (F14, semi centre column). Heave plates stay open.",
+    "date": "2026-12-25",
+    "revision": "L"
   }
 ]

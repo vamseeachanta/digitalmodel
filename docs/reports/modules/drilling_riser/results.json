@@ -1,4 +1,100 @@
 {
+  "capacity": {
+    "f24_huge_integer": "ValueError: outer_diameter must be finite, got an integer too large for a float",
+    "f25_boolean_length": "ValueError: section length must be >= 0 or inf, got True",
+    "f25_minus_inf_length": "ValueError: section length must be >= 0 or inf, got -inf",
+    "f26_negative_diameter": "ValueError: diameters must be >= 0",
+    "f26_negative_width": "ValueError: widths must be >= 0",
+    "f27_below_0_01_day_kn": 554.4485227891673,
+    "friction_kpa": [
+      0.0,
+      30.983866769659336,
+      60.99180272790762,
+      90.99450532861862
+    ],
+    "inputs": {
+      "depths_m": [
+        0.0,
+        20.0,
+        40.0,
+        60.0
+      ],
+      "diameter_m": 0.9144,
+      "matlock_points": [
+        {
+          "su_kpa": 5.0,
+          "sv_kpa": 12.0,
+          "z_m": 2.0
+        },
+        {
+          "su_kpa": 17.0,
+          "sv_kpa": 60.0,
+          "z_m": 10.0
+        }
+      ],
+      "string_weight_n": 1250000.0,
+      "su_gradient_kpa_m": 1.5,
+      "su_mudline_kpa": 2.0,
+      "submerged_unit_weight_kn_m3": 6.0,
+      "times_day": [
+        0.01,
+        1.0,
+        10.0
+      ],
+      "utilisation_ratio": 0.8
+    },
+    "jetted": [
+      {
+        "q_kn": 1000.0,
+        "t_day": 0.01
+      },
+      {
+        "q_kn": 1891.1029544216653,
+        "t_day": 1.0
+      },
+      {
+        "q_kn": 2336.6544316324985,
+        "t_day": 10.0
+      }
+    ],
+    "matlock": [
+      {
+        "deep_kpa": 45.0,
+        "shallow_kpa": 32.46806649168854,
+        "su_kpa": 5.0,
+        "sv_kpa": 12.0,
+        "ultimate_kpa": 32.46806649168854,
+        "z_m": 2.0
+      },
+      {
+        "deep_kpa": 153.0,
+        "shallow_kpa": 203.95713035870517,
+        "su_kpa": 17.0,
+        "sv_kpa": 60.0,
+        "ultimate_kpa": 153.0,
+        "z_m": 10.0
+      }
+    ],
+    "q0_kn": 1000.0,
+    "su_avg_kpa": [
+      2.0,
+      17.0,
+      32.0,
+      47.0
+    ],
+    "su_kpa": [
+      2.0,
+      32.0,
+      62.0,
+      92.0
+    ],
+    "sv_kpa": [
+      0.0,
+      120.0,
+      240.0,
+      360.0
+    ]
+  },
   "clearance_sweep": [
     {
       "clearance_m": 11.5,
@@ -43,6 +139,192 @@
       "upward_heave_m": -12.0
     }
   ],
+  "conductor": {
+    "beta_per_m": 0.1,
+    "f22_large_beta": "ValueError: beta = (k / (4 EI))^(1/4) = inf 1/m gives no finite grid depth; check soil_modulus_n_per_m2 and ei_nm2",
+    "f22_moment_overflow": "ValueError: stand-off moment H * h_stack = inf N.m or H / beta is not finite",
+    "f22_zero_beta": "ValueError: beta = (k / (4 EI))^(1/4) = 0.0 1/m gives no finite grid depth; check soil_modulus_n_per_m2 and ei_nm2",
+    "grid_max_moment_nm": 703040.79,
+    "grid_shortfall_pct": 0.026449777,
+    "inputs": {
+      "ei_nm2": 1000000000.0,
+      "profile_x_m": [
+        0.0,
+        5.0,
+        10.0,
+        20.0,
+        40.0
+      ],
+      "shear_n": 100000.0,
+      "soil_modulus_n_per_m2": 400000.0,
+      "stand_off_m": 5.0
+    },
+    "peak_moment_nm": 703226.7919152569,
+    "peak_ratio": 2.1812452304078818,
+    "peak_x_m": 4.636476090008061,
+    "profile": [
+      {
+        "moment_nm": 500000.0,
+        "x_m": 0.0
+      },
+      {
+        "moment_nm": 702319.7974268732,
+        "x_m": 5.0
+      },
+      {
+        "moment_nm": 563722.8686528748,
+        "x_m": 10.0
+      },
+      {
+        "moment_nm": 156430.36221260118,
+        "x_m": 20.0
+      },
+      {
+        "moment_nm": -26777.932082060728,
+        "x_m": 40.0
+      }
+    ],
+    "soil_only_peak_nm": 322396.9419448344,
+    "stand_off_moment_nm": 500000.0
+  },
+  "correction": {
+    "down": {
+      "corrected_deg": 1.2,
+      "decision_deg": 1.5,
+      "raw_deg": 1.5,
+      "status": "active",
+      "utilisation": 0.75
+    },
+    "f20_minus_one_deg": 0.5,
+    "f21_nan_limit": "ValueError: fj_max_limit_deg must be finite, got nan",
+    "f21_zero_limit": "ValueError: fj_max_limit_deg must be finite and positive, got 0.0",
+    "fit_up": {
+      "lower": {
+        "bias": 0.0,
+        "scale": 0.8,
+        "status": "active"
+      },
+      "upper": {
+        "bias": 0.1,
+        "scale": 1.2,
+        "status": "active"
+      }
+    },
+    "inputs": {
+      "angle_lower_deg": -1.0,
+      "angle_upper_deg": 1.5,
+      "down": {
+        "lower": [
+          0.8,
+          0.0
+        ],
+        "upper": [
+          0.8,
+          0.0
+        ]
+      },
+      "dyn_angle_deg": 0.5,
+      "max_limit_deg": 4.0,
+      "mean_limit_deg": 2.0,
+      "out_of_domain_upper_deg": 2.5,
+      "pred_deg": [
+        0.5,
+        0.75,
+        1.0,
+        1.25,
+        1.5,
+        1.75,
+        2.0,
+        2.25
+      ],
+      "up": {
+        "lower": [
+          0.8,
+          0.0
+        ],
+        "upper": [
+          1.2,
+          0.1
+        ]
+      },
+      "von_mises_factor": 0.67
+    },
+    "out_of_domain": {
+      "corrected_deg": 2.5,
+      "decision_deg": 2.5,
+      "raw_deg": 2.5,
+      "status": "escalate",
+      "utilisation": 1.25
+    },
+    "seven_pairs": {
+      "corrected_deg": 1.5,
+      "decision_deg": 1.5,
+      "raw_deg": 1.5,
+      "status": "escalate",
+      "utilisation": 0.75
+    },
+    "up": {
+      "corrected_deg": 1.9,
+      "decision_deg": 1.9,
+      "raw_deg": 1.5,
+      "status": "active",
+      "utilisation": 0.95
+    }
+  },
+  "damping": {
+    "alpha": 0.005711986642890533,
+    "beta": 0.0057874524760689215,
+    "f17_unknown_joint": "ValueError: joint_type must be one of ['bare', 'bolted_connector', 'buoyant'] for steel, got 'welded'",
+    "f17_unknown_material": "ValueError: material must be one of ['steel', 'titanium'], got 'aluminium'",
+    "inputs": {
+      "check_hz": [
+        0.02,
+        0.05,
+        0.158113883008419,
+        0.5,
+        1.0
+      ],
+      "f1_hz": 0.05,
+      "f2_hz": 0.5,
+      "zeta": 0.01
+    },
+    "omega_1": 0.3141592653589793,
+    "omega_2": 3.141592653589793,
+    "rows": [
+      {
+        "freq_hz": 0.02,
+        "zeta": 0.02309090909090909
+      },
+      {
+        "freq_hz": 0.05,
+        "zeta": 0.01
+      },
+      {
+        "freq_hz": 0.158113883008419,
+        "zeta": 0.00574959574576069
+      },
+      {
+        "freq_hz": 0.5,
+        "zeta": 0.01
+      },
+      {
+        "freq_hz": 1.0,
+        "zeta": 0.018636363636363635
+      }
+    ],
+    "table": {
+      "steel": {
+        "bare": 0.003,
+        "bolted_connector": 0.01,
+        "buoyant": 0.008
+      },
+      "titanium": {
+        "bare": 0.002,
+        "bolted_connector": 0.008,
+        "buoyant": 0.006
+      }
+    }
+  },
   "drift": {
     "config": {
       "m_eff_low_kg": 150000000.0,
@@ -591,6 +873,52 @@
       "verdict": "EXCEEDS"
     }
   ],
+  "operability": {
+    "f28_boolean_entry": "ValueError: hs_scatter must not hold a boolean",
+    "f28_nan_entry": "ValueError: hs_scatter must be finite, got nan",
+    "f28_negative_entry": "ValueError: hs_scatter must be finite and non-negative, got -2.0",
+    "f29_hs_limit_overflow": "ValueError: significant wave height limit is not finite for these inputs, got inf",
+    "f29_watch_circle_overflow": "ValueError: watch circle radius is not finite for these inputs, got inf",
+    "f30_empty_scatter": 0.0,
+    "fraction": 0.6,
+    "hs_limit_m": 2.5,
+    "inputs": {
+      "allowable_motion_m": 2.0,
+      "hs_scatter_m": [
+        1.0,
+        2.0,
+        2.5,
+        3.0,
+        4.0
+      ],
+      "offset_pct": 5.0,
+      "rao_m_per_m": 0.8,
+      "water_depth_m": 1500.0
+    },
+    "rows": [
+      {
+        "hs_m": 1.0,
+        "operable": true
+      },
+      {
+        "hs_m": 2.0,
+        "operable": true
+      },
+      {
+        "hs_m": 2.5,
+        "operable": true
+      },
+      {
+        "hs_m": 3.0,
+        "operable": false
+      },
+      {
+        "hs_m": 4.0,
+        "operable": false
+      }
+    ],
+    "watch_circle_m": 75.0
+  },
   "section": {
     "f8_infinite_ei": "ValueError: axial_stiffness does not fit in a float for these inputs",
     "f8_overflow_od": "ValueError: moment_of_inertia does not fit in a float for these inputs",

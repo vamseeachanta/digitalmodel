@@ -62,6 +62,23 @@ def _spudcan_punch_through(result):
             result["preload_equilibrium_depth_m"], result["punch_through_flag"]]
 
 
+def _stiff_over_soft_clay_screen(result):
+    return [result["peak_load_kn"],
+            result["methods"][result["governing_method"]]["interface_load_kn"],
+            result["preload_to_peak_ratio"], result["punch_through_flag"]]
+
+
+def _line_pressure_drop(result):
+    return [result["velocity_m_s"], result["friction_factor"], result["head_loss_m"],
+            result["pressure_drop_kpa"]]
+
+
+def _fire_water_demand(result):
+    ring = result["ring_main"]
+    return [result["demand_m3_h"], ring["path_a_flow_m3_h"], ring["head_loss_m"],
+            result["pump_discharge_pressure_kpa"]]
+
+
 def _static_embedment(result):
     return [result.penetration_m, result.z_over_d]
 
@@ -81,6 +98,9 @@ REDUCE = {
     "dirlik_damage": _dirlik_damage,
     "touchdown_state": _touchdown_state,
     "spudcan_punch_through": _spudcan_punch_through,
+    "stiff_over_soft_clay_screen": _stiff_over_soft_clay_screen,
+    "line_pressure_drop": _line_pressure_drop,
+    "fire_water_demand": _fire_water_demand,
     "static_embedment": _static_embedment,
     "touchdown_embedment": _touchdown_embedment,
 }

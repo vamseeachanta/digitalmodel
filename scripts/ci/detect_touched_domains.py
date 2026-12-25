@@ -108,6 +108,10 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/case_spec_examples/", ("orcaflex-solver", "subsea")),
     # Read by data_systems/regional_metocean.py (infrastructure-core) and subsea/pipeline/free_span (subsea), and counted by the register (subsea), #7309.
     ("data/regional_metocean/", ("infrastructure-core", "subsea")),
+    # Read by data_systems/wave_scatter.py and regional_metocean.py (infrastructure-core) and subsea/pipeline/free_span (subsea), and counted by the register (subsea), #7313.
+    ("data/wave_scatter/", ("infrastructure-core", "subsea")),
+    # Read by marine_ops/installation/lift_structure_cases.py (marine-ops-other) and counted by the register (subsea), #7305.
+    ("data/subsea_lift_structures/", ("marine-ops-other", "subsea")),
     ("data/rao_database.manifest.json", ("subsea",)),
     ("data/drilling_rigs/", ("subsea",)),
     ("data/vessels/", ("subsea",)),
