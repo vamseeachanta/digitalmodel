@@ -9,9 +9,14 @@ ElastoDyn, HydroDyn and (OpenFAST 3.5 and later) SeaState files are named
 ``<fst stem>_decay_<dof>``. The originals are not changed.
 
 Changes made for a free decay in still water and no wind:
-- ``.fst``: ``TMax``; ``CompInflow``, ``CompAero`` and ``CompServo`` set to 0.
+- ``.fst``: ``TMax``; ``CompInflow``, ``CompAero`` and ``CompServo`` set to 0;
+  ``OutFileFmt`` set to 1 (text ``.out``, the file ``run_openfast`` reads; the
+  r-test OC4 cases write binary ``.outb`` only).
 - ElastoDyn: the initial platform displacement of the chosen DOF (m for
-  surge, sway and heave; deg for roll, pitch and yaw); ``RotSpeed`` set to 0.
+  surge, sway and heave; deg for roll, pitch and yaw); ``RotSpeed`` set to 0;
+  ``GenDOF`` and ``YawDOF`` set to False. Without ServoDyn there is no
+  generator torque, brake or nacelle-yaw spring, so these DOFs would be free;
+  locked, the rotor stays parked and the nacelle stays aligned.
 - ``WaveMod`` set to 0 (still water) in the SeaState file when the ``.fst``
   sets ``CompSeaSt`` non-zero, else in HydroDyn (OpenFAST before 3.5).
 - HydroDyn: ``PotFile`` set to the given WAMIT root (for example from
@@ -107,6 +112,8 @@ def write_decay_case(
         value = repr(offset) if name == DECAY_DOFS[dof] else "0"
         texts["EDFile"] = set_value(texts["EDFile"], name, value)
     texts["EDFile"] = set_value(texts["EDFile"], "RotSpeed", "0")
+    for name in ("GenDOF", "YawDOF"):
+        texts["EDFile"] = set_value(texts["EDFile"], name, "False")
     sea = "SeaStFile" if "SeaStFile" in texts else "HydroFile"
     texts[sea] = set_value(texts[sea], "WaveMod", "0")
     if wamit_root is not None:
@@ -119,6 +126,7 @@ def write_decay_case(
         (folder / name).write_text(text, encoding="utf-8")
         fst_text = set_value(fst_text, key, f'"{name}"')
     fst_text = set_value(fst_text, "TMax", repr(tmax_s))
+    fst_text = set_value(fst_text, "OutFileFmt", "1")
     for key in ("CompInflow", "CompAero", "CompServo"):
         fst_text = set_value(fst_text, key, "0")
     out = folder / f"{stem}.fst"

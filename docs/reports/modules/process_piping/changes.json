@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7112: public API inventory of the hydraulics and pump-suction core, a synthetic worked example checked against hand calculations, fix F1 (ZeroDivisionError at an underflowing Hazen-Williams flow), NOT_EVALUATED limits.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

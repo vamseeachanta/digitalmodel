@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "5b5f19eed667241a09b1dad38f885a7b4b4e57fc99ffb81bfb2f1ade2c621971",
-    "changes.json": "c92609867e13ac0fde2576ad53bdb507c2f01b51018796b041b86d6d3c188be3",
-    "index.html": "e4f467a36125900752a3dbecabcde7974ebdd7b3545effb3fe05ad80c62cccc6",
-    "results.json": "3579427c15c78565c2d03abd6971cce4954ea37b9a9fb41da4cd3786f3e616f6"
+    "changes.json": "442b107ca74acbdffddfd6627f58ea6a40098346c2160c8ac7ff2d478b2d30d3",
+    "index.html": "48b4851967dd170db257826e38f27b2777912642e9eacb176b7d06b4b4740748",
+    "results.json": "8f8be22a39ba269e0847548681d6402b1a0acb15572d1471a10e5ffd2a0e0152"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_structural_fe_module_report.py": "410beba1a39d07cc0b51c4b1d6caf84a3fc899611df2df2e0b11886d11b04d2a",
+    "scripts/reports/build_structural_fe_module_report.py": "ca558be5c35af43b6f78f5b3bbc7f215a04dcb4f0021189da5ca546436ede273",
     "src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py": "2f1b536f334add195c8a640362bfddb6bd0df821d907ce735d1191a86e6f0479",
     "src/digitalmodel/infrastructure/base_solvers/structural/elements/beam_element.py": "1bf5080363a1486428b711c0ff52c8f5868e4e02f8140cb47754f8357c296168",
     "src/digitalmodel/infrastructure/base_solvers/structural/stress/von_mises.py": "a20d1e1984a98e21ec7a47803a8454ac019529e0b5338749b558c90bb5f887ed",
@@ -18,7 +18,7 @@
     "src/digitalmodel/structural/fe/elastic_buckling_workflow.py": "3ac4a2c53d23cc2c9397f91f0fc53683531fd2651c072b50f85d4bd4b1905af3",
     "src/digitalmodel/structural/fe/model_builder.py": "1a95a44bd29d08da99a3e9cf1728e8ba1569fd2624f7e9fefa99230fc4b948dc",
     "src/digitalmodel/structural/fe/von_mises_workflow.py": "ad7bb63f2add3c2c58fcf570fbcb3f959f8eab3895db77facf7f93fd6babcdb4",
-    "tests/reporting/test_structural_fe_module_report.py": "4a5c5e70987527aaacf229015c1bdbd55d5c694d11af2a8fc117294b44835a9f",
+    "tests/reporting/test_structural_fe_module_report.py": "af63b20c99572b5499cd0f3bbbd6313af93afec0a545a97c175613534ae589f6",
     "tests/structural/fe/test_fe_hand_calculations.py": "eda2db64b2a45000fdd31b9591a85720c384d8ae9c0736ad1f7012fb2a5f2b34"
   }
 }
