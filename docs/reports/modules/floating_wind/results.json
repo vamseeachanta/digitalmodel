@@ -252,6 +252,23 @@
   "f1_boolean_life": "ValidationError: Value error, design_life_years must be an integer, not a boolean",
   "f6_boolean_count": "ValidationError: Value error, turbine_count must be an integer, not a boolean",
   "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
+  "free_thrust": {
+    "heave_m": -0.006778124,
+    "line_h_n": [
+      874160.722,
+      1071212.78,
+      1071212.78
+    ],
+    "line_v_n": [
+      468951.614,
+      516740.957,
+      516740.957
+    ],
+    "mass_kg": 10097042.568,
+    "mooring_fx_n": -199952.806,
+    "pitch_rad": 0.02172468531,
+    "surge_m": 1.739771636
+  },
   "inputs": {
     "barge": {
       "beam": 50.0,
@@ -281,6 +298,13 @@
       0.08,
       0.1
     ],
+    "free_thrust": {
+      "g": 9.80665,
+      "k33_n_per_m": 1000000.0,
+      "k55_n_m_per_rad": 1000000000.0,
+      "rho": 1025.0,
+      "volume_m3": 10000.0
+    },
     "load_cases": [
       {
         "hs_m": 3.0,
