@@ -7,8 +7,9 @@ existing converters and ``is_semantically_equivalent`` do the work; YAML level
 only. A dependency key (BaseFile, IncludeFile, RestartingFrom) that changes
 top-level position fails as dependency-moved, because OrcaFlex loads a file in
 order. A top-level section that names an object defined only in a later
-section, where the source did not, fails as reference-order. Rows carry no model values. Runs print JSON lines and exit 0 whatever
-the outcomes; a root with no library file, or an unknown --only path, exits 2.
+section, where the source did not, fails as reference-order; a name may be
+text, an integer or a date, as YAML reads an unquoted name. Rows carry no
+model values. Runs print JSON lines and exit 0 whatever the outcomes; a root with no library file, or an unknown --only path, exits 2.
 
 Usage: PYTHONPATH=src python scripts/orcaflex/validate_library_round_trip.py
        [--root .] [--only docs/domains/orcaflex/<subset>/<file>.yml ...]
@@ -23,8 +24,10 @@ import os
 import sys
 import tempfile
 import traceback
+from datetime import date, datetime
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 from digitalmodel.solvers.orcaflex.format_converter.modular_to_single import ModularToSingleConverter
@@ -96,20 +99,39 @@ def _split_and_merge(single: Path, work: Path, tag: str) -> tuple[object, int]:
     return orcaflex_load(merged)[0], warnings
 
 
+def _name(value: object) -> str | None:
+    """``value`` as an object name, or None if it cannot name an object.
+
+    Accepts text, a non-bool integer (Python or NumPy, not np.timedelta64) and
+    a date or datetime, each as its text form: YAML 1.1 reads an unquoted
+    ``Name: 7`` as int 7, ``2026-01-01`` as a date and ``12:30:00`` as int
+    45000, and a reference written the same way loads the same way. Refuses
+    (returns None for) bool, NumPy bool, float and NaN, None, complex,
+    timedelta and every container: a float or bool would collide with an int
+    in a set (``1.0 == 1 == True``).
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (int, np.integer)) and not isinstance(value, (bool, np.timedelta64)):
+        return str(int(value))
+    return value.isoformat(sep=" ") if isinstance(value, datetime) else (
+        value.isoformat() if isinstance(value, date) else None)
+
+
 def _names(node: object) -> set[str]:
-    """Every text key and text value anywhere under ``node``."""
+    """Every key and value anywhere under ``node`` that can name an object (``_name``)."""
     if isinstance(node, dict):
-        return {k for k in node if isinstance(k, str)} | {
+        return {n for k in node if (n := _name(k)) is not None} | {
             n for v in node.values() for n in _names(v)}
     if isinstance(node, list):
         return {n for v in node for n in _names(v)}
-    return {node} if isinstance(node, str) else set()
+    return {n} if (n := _name(node)) is not None else set()
 
 
 def _defined(node: object) -> set[str]:
-    """Object names defined under ``node``: each text ``Name`` value."""
+    """Object names defined under ``node``: each ``Name`` value that ``_name`` accepts."""
     if isinstance(node, dict):
-        own = {node["Name"]} if isinstance(node.get("Name"), str) else set()
+        own = {n} if (n := _name(node.get("Name"))) is not None else set()
         return own | {n for v in node.values() for n in _defined(v)}
     if isinstance(node, list):
         return {n for v in node for n in _defined(v)}

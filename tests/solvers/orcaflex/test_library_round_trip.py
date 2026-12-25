@@ -5,7 +5,7 @@
 import importlib.util
 import math
 import sys
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -221,11 +221,51 @@ def test_forward_reference_already_in_source_is_kept(runner):
     assert (row["outcome"], row["reference_order"]) == ("pass", [])
 
 
-@pytest.mark.parametrize("value", [math.nan, None, True, np.int32(3), 1 + 2j,
-                                   datetime(2026, 1, 1), np.timedelta64(1, "s")])
-def test_non_text_names_are_not_references(runner, value):
-    # Only text names an object; numbers, NaN, None and the rest never match.
+@pytest.mark.parametrize("value", [math.nan, None, True, np.bool_(True), 1.0, 1 + 2j,
+                                   np.timedelta64(1, "s"), timedelta(seconds=1)])
+def test_non_name_values_are_not_references(runner, value):
+    # NaN, None, booleans, floats, complex and durations name no object.
     after = {"Lines": [{"Name": "L1", "Connection": [value]}], "6DBuoys": [{"Name": value}]}
     before = {"6DBuoys": after["6DBuoys"], "Lines": after["Lines"]}
     assert runner._forward_references(after) == set()
     assert runner._compare(before, after)["reference_order"] == []
+
+
+@pytest.mark.parametrize("name, reference", [
+    (7, 7), (np.int32(3), np.int32(3)), (np.int64(3), 3), ("7", 7), (7, "7"),
+    (date(2026, 1, 1), date(2026, 1, 1)), (datetime(2026, 1, 1, 12), datetime(2026, 1, 1, 12)),
+])
+def test_number_and_date_names_are_references(runner, name, reference):
+    # YAML 1.1 reads an unquoted Name: 7 or 2026-01-01 as int or date; OrcaFlex
+    # names are text, so both sides match as text.
+    after = {"Lines": [{"Name": "L1", "Connection": [reference]}], "6DBuoys": [{"Name": name}]}
+    before = {"6DBuoys": after["6DBuoys"], "Lines": after["Lines"]}
+    row = runner._compare(before, after)
+    assert (row["failure_class"], row["reference_order"]) == (
+        "reference-order", [["Lines", "6DBuoys"]])
+
+
+@pytest.mark.parametrize("name", ["B1", "'7'", "7", "2026-01-01", "12:30:00"])
+def test_line_moved_before_a_buoy_of_any_name_fails(runner, tmp_path, name):
+    # The converter puts Lines (07) before 6DBuoys (08) whatever the buoy name.
+    text = (f"General:\n  StageDuration: [10]\n6DBuoys:\n  - Name: {name}\n    Mass: 1\n"
+            f"Lines:\n  - Name: L1\n    Connection: [{name}, Fixed]\n")
+    row = runner.round_trip(tmp_path, write(tmp_path, "jumper/x.yml", text))
+    assert (row["outcome"], row["failure_class"], row["reference_order"], row["diffs"]) == (
+        "fail", "reference-order", [["Lines", "6DBuoys"]], [])
+
+
+def test_definer_two_sections_later_is_found(runner):
+    after = {"Lines": [{"Name": "L1", "Connection": ["B1"]}], "Winches": [{"Name": "W1"}],
+             "6DBuoys": [{"Name": "B1"}]}
+    before = {"6DBuoys": after["6DBuoys"], "Lines": after["Lines"], "Winches": after["Winches"]}
+    assert runner._compare(before, after)["reference_order"] == [["Lines", "6DBuoys"]]
+
+
+def test_dependency_moved_takes_precedence_over_reference_order(runner):
+    before = {"BaseFile": "b.dat", "6DBuoys": [{"Name": "B1"}],
+              "Lines": [{"Name": "L1", "Connection": ["B1"]}]}
+    after = {"Lines": before["Lines"], "6DBuoys": before["6DBuoys"], "BaseFile": "b.dat"}
+    row = runner._compare(before, after)
+    assert (row["failure_class"], row["dependency_moved"], row["reference_order"]) == (
+        "dependency-moved", ["BaseFile"], [["Lines", "6DBuoys"]])
