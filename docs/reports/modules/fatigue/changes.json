@@ -18,5 +18,10 @@
     "change": "Reviewed source revision moved to d967a4c (#6855), the merge commit on main; revision C named 616f15e, a branch commit the squash merge left out of main (#7529). Both commits hold the same bound source bytes. No result changed.",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "PowerLawSNCurve and BilinearSNCurve get_allowable_cycles refuse a NaN, infinite, negative or non-numeric stress range (#6564 item 5); a NaN range gave infinite life or 0 cycles before. Reviewed source revision moved to the fix commit 56b78f4. No result changed.",
+    "date": "2026-12-25",
+    "revision": "E"
   }
 ]
