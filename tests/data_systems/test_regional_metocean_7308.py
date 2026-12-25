@@ -52,6 +52,8 @@ def test_every_value_equals_the_earlier_transcription(catalogue):
                  if "2INT-MET" in r["fields"].get("data_basis", "")}
     assert len(by_region) == 2
     for region in catalogue.regions.values():
+        if region["citation_id"] != "api_2int_met_2007":
+            continue  # other regions are checked in their own test modules
         fields = by_region[region["transcribed_region"]]
         periods = [int(p) for p in fields["return_periods_yr"].split(" / ")]
         assert periods == region["return_periods_years"]

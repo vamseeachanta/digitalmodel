@@ -5,7 +5,7 @@
 
 Expected values are the closed forms H1 to H7 of the report, section 5,
 never builder output. Revision B adds H6 and H7 (pressure.py); revision C
-adds H8 to H12 (line_sizing.py).
+adds H8 to H12 (line_sizing.py); revision D adds H13 (reverse_osmosis.py).
 """
 import copy
 import importlib.util
@@ -162,11 +162,42 @@ def assert_line_sizing_values(data):
     assert ls["bare_string_schedule_refused"] is True
 
 
+def osmotic_bar(concentration):
+    """Ideal van 't Hoff pi = i C R T in bar, i = 2, T = 25 degC, written out here."""
+    return 2.0 * concentration * 8.314462618 * (25.0 + 273.15) / 1e5
+
+
+def assert_ro_values(data):
+    """Revision D, reverse_osmosis.py: H13 stage screen and the F3, F4 refusals."""
+    ro = data["reverse_osmosis"]
+    st = ro["stage"]
+    # H13: Qf 100, Qp 40 m3/h; Cf 600 mol/m3; SP 0.005; Pf 60, dP 1, Pp 0.5 bar; A 2000 m2.
+    cp, dc = 0.005 * 600.0, 600.0 * 0.995 * 100.0 / 60.0
+    assert st["recovery"] == pytest.approx(0.4, **EXACT)
+    assert st["concentrate_flow_m3_h"] == pytest.approx(60.0, **EXACT)
+    assert st["permeate_concentration_mol_m3"] == pytest.approx(3.0, **EXACT)
+    assert st["concentrate_concentration_mol_m3"] == pytest.approx(cp + dc, **EXACT)
+    assert st["concentrate_concentration_mol_m3"] == pytest.approx(998.0, **EXACT)
+    assert st["feed_osmotic_bar"] == pytest.approx(osmotic_bar(600.0), **EXACT)
+    assert st["concentrate_osmotic_bar"] == pytest.approx(osmotic_bar(998.0), **EXACT)
+    ndp = 60.0 - 0.5 - 0.5 - osmotic_bar((600.0 * 0.995 + dc) / 2)
+    exit_dp = 60.0 - 1.0 - 0.5 - osmotic_bar(dc)
+    assert st["net_driving_pressure_bar"] == pytest.approx(ndp, **EXACT)
+    assert st["exit_driving_pressure_bar"] == pytest.approx(exit_dp, **EXACT)
+    assert st["flux_lmh"] == pytest.approx(20.0, **EXACT)
+    assert st["specific_flux_lmh_bar"] == pytest.approx(20.0 / ndp, **EXACT)
+    assert st["feasible"] is True
+    assert ro["f3_huge_integer"] == "ValueError: feed_flow_m3_h is too large for a float"
+    assert ro["f4_osmotic_overflow"].startswith("ValueError: osmotic pressure overflowed")
+    assert ro["f4_flux_overflow"].startswith("ValueError: flux_lmh overflowed")
+
+
 def test_public_functions_match_hand_values(tmp_path):
     data = builder().calculate(tmp_path / "calc")
     assert_hand_values(data)
     assert_pressure_values(data)
     assert_line_sizing_values(data)
+    assert_ro_values(data)
 
 
 def test_delivered_results_match_hand_values():
@@ -174,6 +205,14 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(data)
     assert_pressure_values(data)
     assert_line_sizing_values(data)
+    assert_ro_values(data)
+
+
+def test_wrong_ro_value_fails_hand_checks(tmp_path):
+    data = copy.deepcopy(builder().calculate(tmp_path / "calc"))
+    data["reverse_osmosis"]["stage"]["exit_driving_pressure_bar"] = 9.168755111821667 + 0.5
+    with pytest.raises(AssertionError):
+        assert_ro_values(data)
 
 
 def test_wrong_line_sizing_value_fails_hand_checks(tmp_path):

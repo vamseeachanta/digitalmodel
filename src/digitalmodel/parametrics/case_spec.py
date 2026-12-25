@@ -1,6 +1,7 @@
 # ABOUTME: Solver-neutral case spec schema with full-factorial and seeded Latin hypercube expanders.
 # ABOUTME: Specs carry structure, line types, environment, soil, load case and analysis settings (#7287).
 # ABOUTME: Joint-table cases and samples, and rank-correlated Latin hypercube (Iman-Conover).
+# ABOUTME: Parametric Hs-Tp joint model (Weibull Hs, conditional log-normal Tp) as a sampler input.
 """Solver-neutral case spec and parametric matrix expanders.
 
 A case spec is a mapping with eight sections (``CASE_SPEC_SCHEMA``):
@@ -23,6 +24,15 @@ probability, ``joint_table_sample`` draws seeded cases from the same table, and
 samples carry a target rank correlation while every stratum keeps exactly one
 sample (Iman and Conover (1982), Communications in Statistics - Simulation and
 Computation 11(3), 311-334, section 3, van der Waerden scores).
+
+Parametric joint model: ``parametric_joint_sample`` draws Hs from a
+3-parameter Weibull and Tp from a log-normal conditional on Hs, with
+``mu(h) = a0 + a1 h**a2`` and ``sigma(h) = b0 + b1 exp(b2 h)`` for
+``ln Tp`` (the conditional modelling form of Bitner-Gregersen and Haver
+(1991), Proceedings of the First International Offshore and Polar Engineering
+Conference, Edinburgh). A Latin hypercube in probability space keeps one
+sample per stratum of Hs and of Tp given Hs. The caller supplies every
+coefficient from a fit to its own record; none is held here.
 
 No values are supplied here: every number comes from the caller's base spec
 and ranges. ``case_spec_orcaflex`` bridges riser and mooring cases to
@@ -326,6 +336,100 @@ def joint_table_sample(
         spec = _make(base, parameters)
         spec["parameters"].update(probability=occupied[pick][1], seed=seed, sample=index)
         spec["case_id"] = _case_id(base["case_id"], {**parameters, "seed": seed, "sample": index})
+        cases.append(spec)
+    return cases
+
+
+def _coefficients(name: str, values: Any) -> list[float]:
+    if (not isinstance(values, (list, tuple)) or len(values) != 3
+            or not all(_finite(v) for v in values)):
+        raise CaseSpecError(f"tp_given_hs.{name} must be three finite numbers")
+    return [float(v) for v in values]
+
+
+def _check_joint_model(model: Any) -> tuple[str, str, dict[str, float], list[float], list[float]]:
+    if not isinstance(model, dict):
+        raise CaseSpecError("model must be a mapping with hs_path, tp_path, hs and tp_given_hs")
+    hs_path, tp_path = model.get("hs_path"), model.get("tp_path")
+    if not isinstance(hs_path, str) or not isinstance(tp_path, str):
+        raise CaseSpecError("model needs hs_path and tp_path as dotted paths")
+    _parts(hs_path)
+    _parts(tp_path)
+    if hs_path == tp_path:
+        raise CaseSpecError("hs_path and tp_path must be distinct")
+    hs = model.get("hs")
+    if not isinstance(hs, dict) or hs.get("distribution") != "weibull_3p":
+        raise CaseSpecError("model.hs.distribution must be 'weibull_3p'")
+    weibull = {}
+    for key in ("scale", "shape", "location"):
+        value = hs.get(key)
+        if not _finite(value) or (key != "location" and value <= 0):
+            raise CaseSpecError(f"hs.{key} must be finite" + ("" if key == "location"
+                                                              else " and positive"))
+        weibull[key] = float(value)
+    if weibull["location"] < 0:
+        raise CaseSpecError("hs.location must not be negative")
+    tp = model.get("tp_given_hs")
+    if not isinstance(tp, dict) or tp.get("distribution") != "lognormal":
+        raise CaseSpecError("model.tp_given_hs.distribution must be 'lognormal'")
+    return (hs_path, tp_path, weibull, _coefficients("mu", tp.get("mu")),
+            _coefficients("sigma", tp.get("sigma")))
+
+
+def _joint_quantile(weibull: dict[str, float], mu: list[float], sigma: list[float],
+                    u_hs: float, u_tp: float) -> tuple[float, float]:
+    hs = weibull["location"] + weibull["scale"] * (-math.log1p(-u_hs)) ** (1.0 / weibull["shape"])
+    try:
+        mean = mu[0] + mu[1] * hs ** mu[2]
+        spread = sigma[0] + sigma[1] * math.exp(sigma[2] * hs)
+    except (ZeroDivisionError, OverflowError):
+        raise CaseSpecError(f"tp_given_hs coefficients are not finite at Hs {hs:g}") from None
+    if not (math.isfinite(mean) and math.isfinite(spread)) or spread <= 0:
+        raise CaseSpecError(f"tp_given_hs gives sigma {spread:g} at Hs {hs:g}; "
+                            "sigma must be finite and positive over the sampled Hs")
+    return hs, math.exp(mean + spread * NormalDist().inv_cdf(u_tp))
+
+
+def hs_tp_conditional_quantile(model: dict[str, Any], u_hs: float,
+                               u_tp: float) -> tuple[float, float]:
+    """(Hs, Tp) at non-exceedance probability ``u_hs`` of Hs and ``u_tp`` of Tp given Hs.
+
+    ``Hs = location + scale (-ln(1 - u_hs))**(1/shape)``;
+    ``Tp = exp(mu(Hs) + sigma(Hs) Phi^-1(u_tp))``. Both probabilities must lie
+    in the open interval (0, 1). Units are those of the caller's coefficients.
+    """
+    _, _, weibull, mu, sigma = _check_joint_model(model)
+    for u in (u_hs, u_tp):
+        if not _finite(u) or not 0.0 < u < 1.0:
+            raise CaseSpecError("probabilities must be finite and inside (0, 1)")
+    return _joint_quantile(weibull, mu, sigma, float(u_hs), float(u_tp))
+
+
+def parametric_joint_sample(
+    base: dict[str, Any], model: dict[str, Any], *, n_samples: int, seed: int,
+) -> list[dict[str, Any]]:
+    """``n_samples`` cases from a parametric Hs-Tp model, one per probability stratum.
+
+    ``model`` is ``{"hs_path", "tp_path", "hs": {"distribution": "weibull_3p",
+    "scale", "shape", "location"}, "tp_given_hs": {"distribution": "lognormal",
+    "mu": [a0, a1, a2], "sigma": [b0, b1, b2]}}``. A seeded Latin hypercube
+    over (u_hs, u_tp) is mapped through ``hs_tp_conditional_quantile``, so each
+    of the ``n_samples`` strata of the Hs distribution and of the conditional Tp
+    distribution holds one case. The model is recorded in
+    ``parameters.joint_model``.
+    """
+    validate_case_spec(base)
+    _check_count_seed(n_samples, seed)
+    hs_path, tp_path, weibull, mu, sigma = _check_joint_model(model)
+    rng = np.random.default_rng(seed)
+    columns = _lhs_columns({"u_hs": (0.0, 1.0), "u_tp": (0.0, 1.0)}, n_samples, rng)
+    cases = []
+    for index, (u_hs, u_tp) in enumerate(zip(columns["u_hs"], columns["u_tp"])):
+        # rng.random() lies in [0, 1); a zero draw in stratum 0 is moved inside (0, 1).
+        u_hs, u_tp = (max(u, 0.5 / (n_samples * 1e6)) for u in (u_hs, u_tp))
+        hs, tp = _joint_quantile(weibull, mu, sigma, u_hs, u_tp)
+        spec = _make(base, {hs_path: hs, tp_path: tp})
+        spec["parameters"].update(seed=seed, sample=index, joint_model=copy.deepcopy(model))
         cases.append(spec)
     return cases
 
