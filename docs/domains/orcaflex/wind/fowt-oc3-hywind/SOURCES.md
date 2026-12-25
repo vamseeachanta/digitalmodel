@@ -11,11 +11,13 @@
    - `NRELOffshrBsline5MW_OC3Hywind_ElastoDyn_Tower.dat`
    - `../5MW_Baseline/NRELOffshrBsline5MW_Blade.dat` (distributed blade mass, recorded in `../nrel5mw-rotor/blade_mass.yml`)
    - `NRELOffshrBsline5MW_OC3Hywind_MAP.dat`
-   - `../5MW_Baseline/HydroData/Spar.hst` and `../5MW_Baseline/HydroData/Spar.1` (WAMIT hydrostatics, added mass and radiation damping, in `generator_data.yml`)
+   - `../5MW_Baseline/HydroData/Spar.hst`, `../5MW_Baseline/HydroData/Spar.1` and `../5MW_Baseline/HydroData/Spar.3` (WAMIT hydrostatics, added mass, radiation damping and wave excitation, in `generator_data.yml`)
 
    They were retrieved on 2026-12-25 under the Apache License 2.0. Only the numerical values are used.
 
 `generator_data.yml` is written by `scripts/fowt/extract_oc3_generator_data.py` from the WAMIT files and the HydroDyn input; the script refuses any file whose SHA-256 digest differs from the pinned value. `tests/floating_wind/test_oc3_generator_data_7307.py` checks the WAMIT heave and roll hydrostatic terms against the closed forms of the HydroDyn member geometry (6.5 m waterline circle, displaced volume and its first moment): both agree within 0.19 %, the panel discretisation of the waterline. The reference volume, 8,029.21 m³, agrees with the member geometry to 1e-7 relative.
+
+The wave excitation table holds the heading 0 surge, heave and pitch amplitudes and phases of `Spar.3` at its 100 periods. At the longest period, 125.664 s (ka = 0.004), the WAMIT heave amplitude 31.436 agrees with the Froude-Krylov heave force of the member geometry in 320 m water depth, 31.540 (both per ρgA), to 3.3e-3 relative. The test bound is 5e-3; it is a representation tolerance, not an engineering allowable. Diffraction is not represented by the comparator, so the agreement holds only in the long-wave limit; at 41.888 s the two differ by 2.1 %.
 
 `system.yml` is written by `scripts/fowt/extract_oc3_system_data.py` from the ElastoDyn, tower, blade, HydroDyn and MAP inputs under the same digest pins. It holds the rigid whole-system mass, centre of gravity and inertia (platform, tower, nacelle and rotor, aggregated as for the OC4 folder), the centre of buoyancy of the member frusta, the three fairleads and anchors of the MAP line and its `repeat 240 120` copies, and the nominal hull length (9.4 m, the largest member diameter). `digitalmodel.floating_wind.oc3_orcaflex_spec.build_oc3_spec` joins `basis.yml`, `system.yml` and `generator_data.yml` into an OrcaFlex generator spec. `tests/floating_wind/test_oc3_orcaflex_spec_7307.py` checks:
 
@@ -35,6 +37,7 @@ Comparators of the OC3 spec checks; the 2.5e-3 bound is a panel-discretisation t
 - Fairlead pretension.
 - Report values, because the definition report (Jonkman 2010, NREL/TP-500-47535) was not read for this file.
 - Yaw stiffness in the OrcaFlex spec: the HydroDyn AddCLin yaw spring (98.34 MN m/rad) has no field in the hull spec and is not modelled, so the yaw period is not represented.
-- Wave excitation (`Spar.3`) and the strip-theory drag of the members: not extracted.
+- Strip-theory drag of the members: not extracted.
+- Wave excitation at headings other than 0 deg: not extracted (the spar is axisymmetric; `Spar.3` holds 37 headings from -180 to 180 deg).
 - Mooring normal drag: the MAP input gives Cdn -1.0 for a quasi-static line; the spec writes 0.
 - Natural periods of the spec: no OC3 comparator is held in the repository (no linearisation file for this case).
