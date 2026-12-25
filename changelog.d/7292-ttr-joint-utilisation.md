@@ -1,0 +1,1 @@
+- TTR tapered stress joint: stress concentration factors at the joint ends and von Mises utilisation against a caller-supplied allowable stress (part of #7292).

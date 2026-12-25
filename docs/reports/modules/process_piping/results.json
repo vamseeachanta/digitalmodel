@@ -549,6 +549,7 @@
   },
   "minor_loss_head_m": 0.1019716212978,
   "network": {
+    "f10_unknown_sink": "ValueError: sink '99' is not a network node",
     "flows_m3_s": {
       "10": 0.06939921604,
       "11": 0.03937301199946,

@@ -26,9 +26,17 @@ the three principal stresses (axial with bending ``M r / I`` on the tension and
 compression sides, hoop, radial; no shear or torsion) is the largest of the
 four wall points of each section.
 
+With a caller-supplied allowable stress, the von Mises utilisation of each
+section is its von Mises stress over the allowable. Caller-supplied stress
+concentration factors at the two joint ends (wellhead end and joint top)
+multiply the axial-plus-bending stress of the end section, since the geometric
+discontinuity acts on the longitudinal stress; hoop and radial stress are not
+factored. The end-section demand is the larger of the nominal and the factored
+von Mises stress.
+
 API STD 2RD is the method basis, as in :mod:`.ttr_screening`. The stress-joint
 length and base wall are caller inputs; this module holds no stress-joint
-geometry or allowable stress. SI units.
+geometry, stress concentration factor or allowable stress. SI units.
 """
 from __future__ import annotations
 
@@ -68,6 +76,14 @@ TAPERED_JOINT_PRESSURE_NOT_ESTABLISHED = (
     "Stress concentration at the joint ends, an allowable stress in the joint and the von Mises "
     "utilisation against it are not established; the water surface is taken at the riser top "
     "(no in-air length).",
+) + TAPERED_JOINT_NOT_ESTABLISHED[3:]
+
+#: Gaps when the von Mises utilisation against a caller allowable is reported.
+TAPERED_JOINT_UTILISATION_NOT_ESTABLISHED = (
+    TAPERED_JOINT_NOT_ESTABLISHED[0],
+    "The allowable stress and the stress concentration factors at the joint ends are caller inputs "
+    "(assumed); the factors act on the axial and bending stress only, and without them the joint ends "
+    "carry the nominal stress; the water surface is taken at the riser top (no in-air length).",
 ) + TAPERED_JOINT_NOT_ESTABLISHED[3:]
 
 _MIN_INTERVALS = 400
@@ -122,11 +138,29 @@ class TTRTaperedJointResult:
     joint_von_mises_stress_pa: np.ndarray | None = None
     peak_joint_von_mises_stress_pa: float | None = None
     peak_joint_von_mises_stress_location_m: float | None = None
+    #: Caller allowable von Mises stress [Pa]; None when not given.
+    allowable_stress_pa: float | None = None
+    #: Caller stress concentration factors (wellhead end, joint top); None when not given.
+    joint_end_stress_concentration_factors: tuple[float, float] | None = None
+    #: Von Mises stress at (wellhead end, joint top) with the factors on the axial and bending stress [Pa].
+    joint_end_von_mises_stress_pa: tuple[float, float] | None = None
+    #: Demand over allowable at each joint section, end sections with the factors; None without an allowable.
+    joint_von_mises_utilisation: np.ndarray | None = None
+    peak_joint_von_mises_utilisation: float | None = None
+    peak_joint_von_mises_utilisation_location_m: float | None = None
     not_established: tuple[str, ...] = TAPERED_JOINT_NOT_ESTABLISHED
 
     @property
     def tension_factor_within_criterion(self) -> bool:
         return within_limit(self.minimum_tension_factor, self.tension_factor)
+
+    @property
+    def joint_von_mises_within_allowable(self) -> bool | None:
+        """Peak joint von Mises demand at most the caller allowable; None without one."""
+        if self.allowable_stress_pa is None:
+            return None
+        return within_limit(self.peak_joint_von_mises_utilisation * self.allowable_stress_pa,
+                            self.allowable_stress_pa)
 
     @property
     def geometric_stroke_ratio(self) -> float:
@@ -222,6 +256,8 @@ def screen_ttr_tapered_stress_joint(
     tension_factor: float | None = None,
     n_joint_points: int = 61,
     top_internal_pressure_pa: float | None = None,
+    allowable_stress_pa: float | None = None,
+    joint_end_stress_concentration_factors: Sequence[float] | None = None,
 ) -> TTRTaperedJointResult:
     """Screen one TTR with a tapered stress joint clamped at the wellhead.
 
@@ -240,6 +276,14 @@ def screen_ttr_tapered_stress_joint(
     von Mises stress (``joint_von_mises_stress_pa``) with its peak.
     With inner strings the tension sharing between strings is not
     established, so the pressures are refused.
+
+    ``allowable_stress_pa`` (caller value, for example a basic allowable times a
+    design case factor under API STD 2RD; this module holds none) adds the von
+    Mises utilisation of each joint section and the
+    ``joint_von_mises_within_allowable`` verdict; it needs the pressures.
+    ``joint_end_stress_concentration_factors`` (wellhead end, joint top; each at
+    least 1, caller values) multiply the axial-plus-bending stress at the two
+    end sections; they need the allowable.
     """
     if (top_tension_n is None) == (tension_factor is None):
         raise ValueError("give exactly one of top_tension_n or tension_factor")
@@ -262,6 +306,21 @@ def screen_ttr_tapered_stress_joint(
         if len(inner_strings) > 0:
             raise ValueError("true wall tension with inner strings needs the tension sharing between strings, "
                              "which is not established; give no pressures or no inner strings")
+    if allowable_stress_pa is not None:
+        a = allowable_stress_pa
+        if isinstance(a, bool) or not isinstance(a, (int, float)) or not math.isfinite(a) or a <= 0:
+            raise ValueError(f"allowable_stress_pa must be a positive finite stress, got {a!r}")
+        if not pressures:
+            raise ValueError("the von Mises utilisation needs top_internal_pressure_pa")
+    scf = None
+    if joint_end_stress_concentration_factors is not None:
+        if allowable_stress_pa is None:
+            raise ValueError("joint_end_stress_concentration_factors need allowable_stress_pa")
+        scf = tuple(float(f) for f in joint_end_stress_concentration_factors)
+        if len(scf) != 2:
+            raise ValueError("give two stress concentration factors: wellhead end and joint top")
+        if not all(math.isfinite(f) and f >= 1.0 for f in scf):
+            raise ValueError(f"stress concentration factors must be finite and at least 1, got {scf}")
     bore = outer_diameter_m - 2.0 * wall_thickness_m
     dens = dict(inner_strings=inner_strings, steel_density_kg_m3=steel_density_kg_m3,
                 contents_density_kg_m3=contents_density_kg_m3,
@@ -347,6 +406,35 @@ def screen_ttr_tapered_stress_joint(
                 ax = s_a + sign * m_over_i * r_wall
                 vm = np.maximum(vm, np.sqrt(0.5 * ((ax - hoop) ** 2 + (hoop - radial) ** 2 + (radial - ax) ** 2)))
         kv = int(np.argmax(vm))
+        extra = {}
+        if allowable_stress_pa is not None:
+            demand = vm.copy()
+            end_vm = None
+            if scf is not None:
+                end_vm = []
+                for k_end, f in ((0, scf[0]), (len(joint_z) - 1, scf[1])):
+                    best = 0.0
+                    for r_wall, hoop, radial in ((ri, hoop_in, rad_in), (ro, hoop_out, rad_out)):
+                        rw = r_wall if np.ndim(r_wall) == 0 else r_wall[k_end]
+                        for sign in (1.0, -1.0):
+                            ax = f * (s_a[k_end] + sign * m_over_i[k_end] * rw)
+                            h_, r_ = hoop[k_end], radial[k_end]
+                            best = max(best, math.sqrt(0.5 * ((ax - h_) ** 2 + (h_ - r_) ** 2 + (r_ - ax) ** 2)))
+                    end_vm.append(best)
+                    demand[k_end] = max(demand[k_end], best)
+                end_vm = (end_vm[0], end_vm[1])
+            util = demand / float(allowable_stress_pa)
+            ku = int(np.argmax(util))
+            util.flags.writeable = False
+            extra = dict(
+                allowable_stress_pa=float(allowable_stress_pa),
+                joint_end_stress_concentration_factors=scf,
+                joint_end_von_mises_stress_pa=end_vm,
+                joint_von_mises_utilisation=util,
+                peak_joint_von_mises_utilisation=float(util[ku]),
+                peak_joint_von_mises_utilisation_location_m=float(joint_z[ku]),
+                not_established=TAPERED_JOINT_UTILISATION_NOT_ESTABLISHED,
+            )
         for arr in (t_tw, s_a, s_c, hoop_in, hoop_out, rad_in, rad_out, vm):
             arr.flags.writeable = False
         axial = dict(
@@ -364,6 +452,7 @@ def screen_ttr_tapered_stress_joint(
             peak_joint_von_mises_stress_location_m=float(joint_z[kv]),
             not_established=TAPERED_JOINT_PRESSURE_NOT_ESTABLISHED,
         )
+        axial.update(extra)
     for arr in (z, y, moment, joint_z, joint_od, joint_m, joint_s):
         arr.flags.writeable = False
     return TTRTaperedJointResult(

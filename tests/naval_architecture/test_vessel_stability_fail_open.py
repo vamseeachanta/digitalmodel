@@ -49,7 +49,8 @@ def _settings(**changes):
     row = {"km_m": 10.0, "lcb_m": 20.0, "lcf_m": 20.0, "mct_t_m_per_cm": 5.0}
     return copy.deepcopy({
         "vessel": {"lbp_m": 40.0, "downflooding_angle_deg": 40.0,
-                   "deck_edge_immersion_deg": 20.0},
+                   "deck_edge_immersion_deg": 20.0,
+                   "half_freeboard_immersion_deg": 10.3},
         "hydrostatics": {"table": [
             {"draft_m": 1.0, "displacement_t": 100.0, **row},
             {"draft_m": 3.0, "displacement_t": 300.0, **row}]},
@@ -201,7 +202,7 @@ def test_s06_criterion_values_are_finite(value):
     ("downflooding", "downflooding_angle_deg", {}),
     ("downflooding", "downflooding_angle_deg",
      {"lifting": LIFT, "criteria": {"imo_intact": OFF}}),
-    ("deck_edge", "deck_edge_immersion_deg",
+    ("half_freeboard", "half_freeboard_immersion_deg",  # 170.170 T, #6054
      {"criteria": {"weather_cfr_170_170": WEATHER}}),
     ("deck_edge", "deck_edge_immersion_deg", {"lifting": LIFT}),
 ])
@@ -313,8 +314,9 @@ def test_s15_kg_limits_use_the_declared_criteria(tmp_path):
         gz={"heel_deg": list(HEEL), "kn_m": _kn()}, max_kg={"enabled": True},
         criteria={"weather_cfr_170_170": WEATHER, "imo_intact": OFF}))
     assert [row["key"] for row in result["kg_limits"]] == ["cfr_170_170_weather_gm"]
-    # GM required = 0.01*100*5 / (200 tan 14 deg), so KG limit = 10 - 0.1003 m.
-    required = 5.0 / (W * math.tan(math.radians(14.0)))
+    # T = half-freeboard angle 10.3 deg < 14 (#6054): GM required =
+    # 0.01*100*5 / (200 tan 10.3 deg), so KG limit = 10 - 0.1376 m.
+    required = 5.0 / (W * math.tan(math.radians(10.3)))
     assert result["governing_kg_limit_m"] == pytest.approx(10.0 - required, abs=2e-4)
     assert status == "pass"
     with pytest.raises(ValueError, match="no criteria to limit the KG"):
