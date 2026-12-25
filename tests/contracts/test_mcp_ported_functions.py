@@ -224,6 +224,15 @@ def _drift_to_hazard(fn):
     return fn(flow, wave_east_m_s=0.2, wave_north_m_s=0, hazard_distance_m=1800)
 
 
+def _screen_ttr(fn):
+    # 1500 m riser, 10.75 in x 0.797 in casing with 4.5 in tubing, oil contents, TF 1.4
+    # (tests/subsea/riser/test_ttr_screening.py CASE). Base tension = (TF - 1) w L.
+    return fn(
+        1500.0, 0.27305, 0.020244, ((0.1143, 0.00688),), 7850.0, 207.0e9, 800.0, 1025.0,
+        0.0, 0.0, 1.3, 7.5, tension_factor=1.4,
+    )
+
+
 def _hole_stress_concentration(fn):
     # Ellipse a/b = 2, load normal to the a-axis: Kt = 1 + 2a/b = 5 (Inglis 1913).
     return fn("ellipse", 20.0, 10.0, 90.0, 100.0)
