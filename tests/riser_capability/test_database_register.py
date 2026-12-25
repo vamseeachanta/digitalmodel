@@ -552,6 +552,29 @@ def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+# #7294: the landing-string catalogue is a register row with recounted, cited records.
+def test_landing_string_catalogue_is_registered_and_recounted(builder):
+    path = "data/landing_strings/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Landing strings and completion/workover strings"
+    # The OrcaFlex B01 drill string is the one catalogue row (#7449).
+    assert row["count"] == len(records) == 1
+
+
+# #7300: the pipelay installation catalogue is a register row with recounted, cited records.
+def test_pipelay_installation_catalogue_is_registered_and_recounted(builder):
+    path = "data/pipelay_installation/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/pipelay_installation/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Pipelay installation"
+    # Orcina S-lay examples E01 (simple and explicit stinger), E02, E03 and E04 (#7542).
+    assert row["count"] == len(records) == 5
+
+
 # #7298: the free-span safety factors are a register row; each citation_id resolves in sources.yml.
 def test_free_span_factors_are_registered_with_resolved_citations(builder):
     path = "data/free_span/data.json"

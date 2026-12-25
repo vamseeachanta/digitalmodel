@@ -6,8 +6,8 @@ value of a case is either cited in ``value_sources`` (dotted path to a source
 of ``sources.yml`` and a locator) or listed in ``example_inputs`` as an
 illustrative choice, never both. The loader refuses a value with neither, a
 path that holds no number, an unknown source, and a case that its solver's
-writer refuses (``to_moordyn_input`` for MoorDyn, ``to_modular_dict`` for
-OrcaFlex). The examples supply no design values.
+writer refuses (``to_moordyn_input`` for MoorDyn, ``to_modular_spec`` for
+OrcaFlex, so the generator's own field checks apply). The examples supply no design values.
 """
 
 from __future__ import annotations
@@ -61,8 +61,8 @@ def _check_writer(case: dict[str, Any], where: str) -> None:
             from .case_spec_moordyn import to_moordyn_input
             to_moordyn_input(case)
         elif solver == "orcaflex":
-            from .case_spec_orcaflex import to_modular_dict
-            to_modular_dict(case)
+            from .case_spec_orcaflex import to_modular_spec
+            to_modular_spec(case)
     except (CaseSpecError, ValueError) as exc:
         raise CaseSpecExampleError(f"{where}: {exc}") from None
 
