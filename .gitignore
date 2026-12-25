@@ -488,6 +488,14 @@ docs/reports/*
 !/docs/reports/modules/parametric_hull_analysis/manifest.json
 !/docs/reports/modules/parametric_hull_analysis/README.md
 
+# Retain the deterministic plate_capacity module report deliverables (#7844).
+!/docs/reports/modules/plate_capacity/
+/docs/reports/modules/plate_capacity/*
+!/docs/reports/modules/plate_capacity/index.html
+!/docs/reports/modules/plate_capacity/changes.json
+!/docs/reports/modules/plate_capacity/results.json
+!/docs/reports/modules/plate_capacity/manifest.json
+!/docs/reports/modules/plate_capacity/README.md
 # Retain the deterministic structural_analysis_buckling module report deliverables (#3311).
 !/docs/reports/modules/structural_analysis_buckling/
 /docs/reports/modules/structural_analysis_buckling/*
@@ -578,6 +586,14 @@ docs/reports/*
 !/docs/reports/modules/pump_down/changes.json
 !/docs/reports/modules/pump_down/results.json
 !/docs/reports/modules/pump_down/manifest.json
+# well_barriers module report (#7864)
+!/docs/reports/modules/well_barriers/
+/docs/reports/modules/well_barriers/*
+!/docs/reports/modules/well_barriers/README.md
+!/docs/reports/modules/well_barriers/index.html
+!/docs/reports/modules/well_barriers/changes.json
+!/docs/reports/modules/well_barriers/results.json
+!/docs/reports/modules/well_barriers/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -1008,6 +1024,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_pump_down_module_report.py
+!/scripts/reports/build_well_barriers_module_report.py
 !/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
@@ -1023,6 +1040,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
 !/scripts/reports/build_structural_analysis_buckling_module_report.py
+!/scripts/reports/build_plate_capacity_module_report.py
 !/scripts/reports/build_parametric_hull_analysis_module_report.py
 !/scripts/reports/build_pipe_capacity_module_report.py
 !/scripts/reports/build_fatigue_apps_module_report.py

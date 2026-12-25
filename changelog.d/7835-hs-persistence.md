@@ -1,0 +1,1 @@
+- Hs Weibull fit from a binned histogram and Kuwashima-Hogben calm persistence, `weather_window.persistence` (#7835).
