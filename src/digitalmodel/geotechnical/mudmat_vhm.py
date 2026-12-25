@@ -30,25 +30,92 @@ Soil from the geotechnical database: :func:`digitalmodel.geotechnical.
 mudmat_soil.mudmat_soil` gives a soil dict for these functions with the
 provenance of each value.
 
+su increasing with depth: a soil dict with ``su_mudline_kpa`` and
+``su_gradient_kpa_per_m`` (undrained) takes the vertical capacity from
+:func:`digitalmodel.geotechnical.mudmat_linear_su.undrained_capacity_linear_su`
+(API RP 2GEO form, skirted base) on the Meyerhof effective area B' x L'. su
+at base level is su_mudline + kappa D; the depth factor uses the average su
+between the seabed and base level, su_mudline + kappa D / 2. The sliding
+resistance is A' su at base level, the limit of that function's inclination
+factor; above it the base slides and no vertical capacity is given (a skirted
+base has no overburden term). An optional ``roughness`` (default 0.67, the
+function's default) is passed on. Such a soil needs no unit weight.
+
 Not covered here (see #7319): published closed-form V-H-M envelopes (for
-example the ISO 19901-4 / DNV-RP-C212 forms), torsion, su increasing with
-depth, and benchmark comparisons.
+example the ISO 19901-4 / DNV-RP-C212 forms), torsion and benchmark
+comparisons.
 """
 
 from __future__ import annotations
 
 import itertools
 import math
-from typing import Any
+from typing import Any, NamedTuple
 
 from digitalmodel.geotechnical.mudmat import mudmat_bearing_capacity
+from digitalmodel.geotechnical.mudmat_linear_su import (
+    REFERENCE as METHOD_LINEAR_SU,
+    undrained_capacity_linear_su,
+)
 
 CASE_KEYS = ("case_id", "geometry", "soil", "load_case", "method")
 METHOD = "DNV-RP-C212 / Brinch Hansen (1970), via mudmat_bearing_capacity"
 
 
+class _LinearSuCapacity(NamedTuple):
+    vertical_capacity_kn: float
+    sliding_capacity_kn: float
+    notes: tuple[str, ...]
+
+
+def _is_linear_su(soil: dict[str, Any]) -> bool:
+    return "su_gradient_kpa_per_m" in soil
+
+
+def _method(soil: dict[str, Any]) -> str:
+    return METHOD_LINEAR_SU if _is_linear_su(soil) else METHOD
+
+
+def _linear_su_capacity(base, soil, vertical: float, horizontal: float, moment: float,
+                        moment_other: float) -> _LinearSuCapacity:
+    if soil.get("condition") != "undrained":
+        raise ValueError("su_gradient_kpa_per_m needs condition 'undrained'")
+    depth = base["embedment_depth_m"]
+    su_mudline, kappa = soil["su_mudline_kpa"], soil["su_gradient_kpa_per_m"]
+    for name, value in (("su_mudline_kpa", su_mudline), ("su_gradient_kpa_per_m", kappa)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be a finite number >= 0")
+    if not vertical > 0:
+        raise ValueError("vertical_load_kn must be positive")
+    b_eff = base["width_b_m"] - 2.0 * abs(moment) / vertical
+    l_eff = base["length_l_m"] - 2.0 * abs(moment_other) / vertical
+    if b_eff <= 0.0 or l_eff <= 0.0:
+        axis = "B" if b_eff <= 0.0 else "L"
+        raise ValueError(
+            f"load eccentricity falls outside the base ({axis} - 2e <= 0): foundation overturns")
+    su_base = su_mudline + kappa * depth
+    sliding = b_eff * l_eff * su_base
+    notes = ["su increasing with depth: API RP 2GEO linear-su form on the effective area"]
+    if horizontal > sliding:
+        notes.append("horizontal load exceeds A' su_base: the base slides and no "
+                     "vertical capacity is given")
+        return _LinearSuCapacity(0.0, sliding, tuple(notes))
+    small, large = sorted((b_eff, l_eff))
+    result = undrained_capacity_linear_su(
+        effective_width_m=small, effective_length_m=large, su_base_kpa=su_base,
+        su_gradient_kpa_per_m=kappa,
+        su_above_base_kpa=su_mudline + 0.5 * kappa * depth if depth > 0 else None,
+        base_depth_m=depth, roughness=soil.get("roughness", 0.67),
+        horizontal_load_kn=horizontal)
+    return _LinearSuCapacity(result["vertical_capacity_kn"], sliding,
+                             tuple(notes + result["notes"]))
+
+
 def _capacity(base: dict[str, Any], soil: dict[str, Any], vertical: float, horizontal: float,
               moment: float, moment_other: float = 0.0):
+    if _is_linear_su(soil):
+        return _linear_su_capacity(base, soil, vertical, horizontal, moment, moment_other)
     return mudmat_bearing_capacity(
         width_b_m=base["width_b_m"], length_l_m=base["length_l_m"],
         embedment_depth_m=base["embedment_depth_m"], condition=soil["condition"],
@@ -190,7 +257,7 @@ def expand_cases(
             "geometry": {"width_b_m": width, "length_l_m": length, "embedment_depth_m": depth},
             "soil": dict(soil),
             "load_case": dict(load),
-            "method": METHOD,
+            "method": _method(soil),
         })
     return cases
 
