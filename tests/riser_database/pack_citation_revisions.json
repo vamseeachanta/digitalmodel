@@ -1,0 +1,1331 @@
+{
+ "0b9b2b7d6": {
+  "commit": "0b9b2b7d667d68d76174abbd77385b7d9d74ead7",
+  "files": {
+   "docs/registry/implementation-map.yaml": {
+    "defs": {},
+    "lines": 60254
+   },
+   "src/digitalmodel/riser_database/getters.py": {
+    "defs": {
+     "AmjigEnvelopeCriteria": [
+      116,
+      121
+     ],
+     "_amjig_criteria_payload": [
+      331,
+      344
+     ],
+     "_citation_page": [
+      316,
+      328
+     ],
+     "get_amjig_envelope_criteria": [
+      347,
+      396
+     ],
+     "get_buoyancy_tension_factor": [
+      233,
+      256
+     ],
+     "get_flexjoint_angle_limit": [
+      283,
+      313
+     ],
+     "get_riser_dff": [
+      134,
+      178
+     ],
+     "get_riser_scf": [
+      181,
+      206
+     ],
+     "get_tension_weight_factor": [
+      209,
+      230
+     ],
+     "get_von_mises_design_factor": [
+      259,
+      280
+     ],
+     "riser_citations": [
+      402,
+      439
+     ]
+    },
+    "lines": 439
+   },
+   "src/digitalmodel/riser_database/loader.py": {
+    "defs": {
+     "MaterialSnScfDffRow": [
+      86,
+      94
+     ],
+     "RigRiserInterfaceRow": [
+      115,
+      145
+     ],
+     "RiserConfigRow": [
+      61,
+      70
+     ],
+     "RiserDatabase": [
+      245,
+      356
+     ],
+     "RiserDatabaseError": [
+      40,
+      46
+     ],
+     "RiserStackupRow": [
+      98,
+      111
+     ],
+     "StandardsCrosswalkRow": [
+      74,
+      82
+     ],
+     "_check_capacity_basis": [
+      179,
+      194
+     ],
+     "_load_table": [
+      209,
+      242
+     ],
+     "_opt_float": [
+      49,
+      57
+     ],
+     "_read_bounded": [
+      197,
+      206
+     ]
+    },
+    "lines": 356
+   }
+  }
+ },
+ "13d91af31": {
+  "commit": "13d91af31dfca2610021d47978f8b6588e863cd3",
+  "files": {
+   "tests/riser_database/conftest.py": {
+    "defs": {
+     "PrivateReadRecord": [
+      53,
+      129
+     ],
+     "_git": [
+      43,
+      50
+     ],
+     "_knowledge_root": [
+      33,
+      40
+     ],
+     "_record_path": [
+      150,
+      154
+     ],
+     "_record_private_reads": [
+      137,
+      142
+     ],
+     "private_read_record": [
+      146,
+      147
+     ],
+     "pytest_sessionfinish": [
+      157,
+      159
+     ],
+     "pytest_terminal_summary": [
+      162,
+      168
+     ]
+    },
+    "lines": 168
+   },
+   "tests/riser_database/test_private_read_record.py": {
+    "defs": {
+     "fake_private_root": [
+      16,
+      24
+     ],
+     "test_deny_list_name_in_temp_dir_not_recorded": [
+      75,
+      79
+     ],
+     "test_read_outside_private_roots_not_recorded": [
+      36,
+      40
+     ],
+     "test_read_under_private_root_records_sha256": [
+      27,
+      33
+     ],
+     "test_record_is_written_as_json": [
+      63,
+      72
+     ],
+     "test_record_lists_relative_paths_revision_and_combined_digest": [
+      43,
+      60
+     ]
+    },
+    "lines": 79
+   }
+  }
+ },
+ "1dba289c5dc1bc8dc82d72e4bfe02f8dcfc22c23": {
+  "commit": "1dba289c5dc1bc8dc82d72e4bfe02f8dcfc22c23",
+  "files": {
+   "data/riser_database/manifest.yaml": {
+    "defs": {},
+    "lines": 25
+   },
+   "data/riser_database/standards_crosswalk.csv": {
+    "defs": {},
+    "lines": 6
+   },
+   "docs/registry/implementation-map.yaml": {
+    "defs": {},
+    "lines": 53690
+   },
+   "docs/registry/module-routing.yaml": {
+    "defs": {},
+    "lines": 579
+   },
+   "docs/riser_database.md": {
+    "defs": {},
+    "lines": 268
+   },
+   "scripts/riser_database/build_tables.py": {
+    "defs": {
+     "_num": [
+      93,
+      95
+     ],
+     "_pipe_row": [
+      121,
+      146
+     ],
+     "_riser_input_row": [
+      98,
+      118
+     ],
+     "_write_csv": [
+      149,
+      159
+     ],
+     "main": [
+      162,
+      208
+     ]
+    },
+    "lines": 212
+   },
+   "scripts/riser_database/sources.yml": {
+    "defs": {},
+    "lines": 834
+   },
+   "src/digitalmodel/citations/schema.py": {
+    "defs": {
+     "Citation": [
+      41,
+      77
+     ],
+     "CitationResolutionError": [
+      20,
+      33
+     ],
+     "CitationValidationError": [
+      36,
+      37
+     ],
+     "CitedValue": [
+      81,
+      84
+     ],
+     "_join_with_layout_detection": [
+      125,
+      138
+     ],
+     "_read_frontmatter": [
+      105,
+      122
+     ],
+     "_validate_wiki_path": [
+      87,
+      99
+     ],
+     "validate_citation": [
+      141,
+      180
+     ]
+    },
+    "lines": 180
+   },
+   "src/digitalmodel/field_development/benchmarks.py": {
+    "defs": {
+     "ConceptPrediction": [
+      89,
+      107
+     ],
+     "SubseaProject": [
+      60,
+      85
+     ],
+     "_classify_depth": [
+      552,
+      557
+     ],
+     "_describe": [
+      560,
+      569
+     ],
+     "_opt_float": [
+      572,
+      579
+     ],
+     "_opt_int": [
+      582,
+      589
+     ],
+     "concept_benchmark_bands": [
+      166,
+      194
+     ],
+     "concept_probability_matrix": [
+      248,
+      286
+     ],
+     "load_projects": [
+      114,
+      159
+     ],
+     "predict_concept_type": [
+      299,
+      443
+     ],
+     "subsea_architecture_stats": [
+      201,
+      241
+     ],
+     "validate_against_cases": [
+      450,
+      545
+     ]
+    },
+    "lines": 589
+   },
+   "src/digitalmodel/foam_system/workflow.py": {
+    "defs": {
+     "_citation": [
+      321,
+      335
+     ],
+     "_config_dir": [
+      444,
+      449
+     ],
+     "_criteria": [
+      265,
+      318
+     ],
+     "_display_path": [
+      472,
+      477
+     ],
+     "_hose_stream": [
+      355,
+      366
+     ],
+     "_hydraulics": [
+      369,
+      410
+     ],
+     "_input_stem": [
+      452,
+      455
+     ],
+     "_opt_float": [
+      429,
+      431
+     ],
+     "_output_path": [
+      437,
+      441
+     ],
+     "_protected_area": [
+      338,
+      352
+     ],
+     "_req_float": [
+      422,
+      426
+     ],
+     "_req_list": [
+      413,
+      419
+     ],
+     "_write_csv": [
+      458,
+      469
+     ],
+     "router": [
+      102,
+      259
+     ]
+    },
+    "lines": 477
+   },
+   "src/digitalmodel/riser_database/__init__.py": {
+    "defs": {},
+    "lines": 48
+   },
+   "src/digitalmodel/riser_database/getters.py": {
+    "defs": {
+     "AmjigEnvelopeCriteria": [
+      114,
+      119
+     ],
+     "_amjig_criteria_payload": [
+      294,
+      307
+     ],
+     "_citation_page": [
+      279,
+      291
+     ],
+     "get_amjig_envelope_criteria": [
+      310,
+      359
+     ],
+     "get_buoyancy_tension_factor": [
+      196,
+      219
+     ],
+     "get_flexjoint_angle_limit": [
+      246,
+      276
+     ],
+     "get_riser_dff": [
+      122,
+      141
+     ],
+     "get_riser_scf": [
+      144,
+      169
+     ],
+     "get_tension_weight_factor": [
+      172,
+      193
+     ],
+     "get_von_mises_design_factor": [
+      222,
+      243
+     ],
+     "riser_citations": [
+      365,
+      395
+     ]
+    },
+    "lines": 395
+   },
+   "src/digitalmodel/riser_database/loader.py": {
+    "defs": {
+     "MaterialSnScfDffRow": [
+      86,
+      94
+     ],
+     "RigRiserInterfaceRow": [
+      115,
+      141
+     ],
+     "RiserConfigRow": [
+      61,
+      70
+     ],
+     "RiserDatabase": [
+      217,
+      328
+     ],
+     "RiserDatabaseError": [
+      40,
+      46
+     ],
+     "RiserStackupRow": [
+      98,
+      111
+     ],
+     "StandardsCrosswalkRow": [
+      74,
+      82
+     ],
+     "_load_table": [
+      183,
+      214
+     ],
+     "_opt_float": [
+      49,
+      57
+     ],
+     "_read_bounded": [
+      171,
+      180
+     ]
+    },
+    "lines": 328
+   },
+   "src/digitalmodel/vessel_stability_screening/workflow.py": {
+    "defs": {
+     "_citation": [
+      867,
+      881
+     ],
+     "_compartment": [
+      778,
+      806
+     ],
+     "_condition_rows": [
+      887,
+      907
+     ],
+     "_config_dir": [
+      1001,
+      1006
+     ],
+     "_criterion_row": [
+      933,
+      944
+     ],
+     "_damage_cases": [
+      597,
+      745
+     ],
+     "_damage_criteria": [
+      758,
+      775
+     ],
+     "_damage_gz": [
+      829,
+      853
+     ],
+     "_direct_condition": [
+      809,
+      826
+     ],
+     "_display_path": [
+      1025,
+      1030
+     ],
+     "_enabled": [
+      473,
+      474
+     ],
+     "_equilibrium_row": [
+      910,
+      930
+     ],
+     "_gz_curve": [
+      438,
+      470
+     ],
+     "_gz_rows": [
+      947,
+      962
+     ],
+     "_hydrostatics": [
+      358,
+      394
+     ],
+     "_imo_criteria": [
+      477,
+      491
+     ],
+     "_input_stem": [
+      1009,
+      1012
+     ],
+     "_lifting": [
+      517,
+      555
+     ],
+     "_lifting_row": [
+      965,
+      976
+     ],
+     "_limit_angle": [
+      856,
+      864
+     ],
+     "_loading_condition": [
+      397,
+      435
+     ],
+     "_max_kg": [
+      558,
+      594
+     ],
+     "_opt_float": [
+      989,
+      991
+     ],
+     "_output_path": [
+      994,
+      998
+     ],
+     "_req_float": [
+      982,
+      986
+     ],
+     "_weather": [
+      494,
+      514
+     ],
+     "_write_csv": [
+      1015,
+      1022
+     ],
+     "router": [
+      185,
+      352
+     ]
+    },
+    "lines": 1030
+   },
+   "tests/citations/fixtures/knowledge/wikis/engineering-standards/wiki/standards/api-rp-16q.md": {
+    "defs": {},
+    "lines": 18
+   },
+   "tests/citations/fixtures/knowledge/wikis/engineering-standards/wiki/standards/api-std-2rd.md": {
+    "defs": {},
+    "lines": 18
+   },
+   "tests/citations/fixtures/knowledge/wikis/engineering-standards/wiki/standards/dnv-rp-c203.md": {
+    "defs": {},
+    "lines": 18
+   },
+   "tests/compat/test_group_compat.py": {
+    "defs": {
+     "TestFlatImports": [
+      106,
+      119
+     ],
+     "TestFlatToGroupMapping": [
+      39,
+      70
+     ],
+     "TestGroupScaffolds": [
+      75,
+      81
+     ],
+     "TestGroupedImports": [
+      164,
+      181
+     ],
+     "TestLayer1Compat": [
+      133,
+      145
+     ]
+    },
+    "lines": 181
+   },
+   "tests/riser_database/test_citations.py": {
+    "defs": {
+     "_amjig_repo_root": [
+      33,
+      55
+     ],
+     "_disable_known_clones": [
+      75,
+      78
+     ],
+     "_fixture_repo_root": [
+      27,
+      30
+     ],
+     "_no_wiki_anywhere": [
+      82,
+      92
+     ],
+     "_reset_caches": [
+      59,
+      65
+     ],
+     "_unset_env": [
+      69,
+      71
+     ],
+     "test_16q_getters_are_in_parity_with_stackup_literals": [
+      139,
+      150
+     ],
+     "test_fail_closed_on_missing_wiki_page": [
+      156,
+      162
+     ],
+     "test_get_amjig_envelope_criteria_emits_private_wiki_citation": [
+      225,
+      236
+     ],
+     "test_get_amjig_envelope_criteria_fails_closed_without_wiki": [
+      239,
+      242
+     ],
+     "test_get_buoyancy_tension_factor_emits_16q_citation": [
+      129,
+      136
+     ],
+     "test_get_flexjoint_angle_limit_mean_and_max": [
+      211,
+      217
+     ],
+     "test_get_flexjoint_angle_limit_rejects_unknown_kind": [
+      220,
+      222
+     ],
+     "test_get_riser_dff_emits_f201_citation": [
+      98,
+      105
+     ],
+     "test_get_riser_scf_emits_c203_citation": [
+      108,
+      115
+     ],
+     "test_get_tension_weight_factor_emits_16q_citation": [
+      118,
+      126
+     ],
+     "test_get_von_mises_design_factor_emits_2rd_citation": [
+      201,
+      208
+     ],
+     "test_helper_returns_cited_values_in_context": [
+      274,
+      281
+     ],
+     "test_pip_no_wiki_direct_getter_fails_closed": [
+      256,
+      258
+     ],
+     "test_pip_no_wiki_helper_warns_once_and_degrades": [
+      261,
+      271
+     ],
+     "test_user_override_wins_for_dff": [
+      168,
+      172
+     ],
+     "test_user_override_wins_for_f_bt": [
+      189,
+      195
+     ],
+     "test_user_override_wins_for_f_wt": [
+      182,
+      186
+     ],
+     "test_user_override_wins_for_scf": [
+      175,
+      179
+     ],
+     "test_von_mises_getter_matches_code_check_engine_default": [
+      245,
+      250
+     ]
+    },
+    "lines": 281
+   },
+   "tests/riser_database/test_code_editions.py": {
+    "defs": {
+     "_crosswalk": [
+      35,
+      37
+     ],
+     "_sources_crosswalk": [
+      40,
+      42
+     ],
+     "test_amjig_getter_template_matches_crosswalk": [
+      131,
+      136
+     ],
+     "test_amjig_identifier_matches_revision_year": [
+      123,
+      128
+     ],
+     "test_code_check_engine_cites_api_std_2rd_2013": [
+      73,
+      76
+     ],
+     "test_code_check_engine_states_the_implemented_f201_edition_only": [
+      113,
+      117
+     ],
+     "test_codes_register_2rd_is_2013": [
+      69,
+      70
+     ],
+     "test_crosswalk_2rd_is_second_edition_2013": [
+      48,
+      49
+     ],
+     "test_crosswalk_c203_is_implemented_edition": [
+      99,
+      103
+     ],
+     "test_getter_template_2rd_is_second_edition_2013": [
+      59,
+      60
+     ],
+     "test_getter_template_c203_is_implemented_edition": [
+      106,
+      107
+     ],
+     "test_no_third_edition_2rd_label_left": [
+      79,
+      93
+     ],
+     "test_operability_config_2rd_is_second_edition_2013": [
+      63,
+      66
+     ],
+     "test_sources_2rd_is_second_edition_2013": [
+      52,
+      56
+     ]
+    },
+    "lines": 136
+   },
+   "tests/riser_database/test_leak_gate.py": {
+    "defs": {
+     "_deny_list_path": [
+      70,
+      77
+     ],
+     "_deny_patterns": [
+      86,
+      108
+     ],
+     "_normalize": [
+      80,
+      83
+     ],
+     "test_layer_a_public_rows_structurally_clean": [
+      48,
+      59
+     ],
+     "test_layer_b_private_deny_list_scan": [
+      111,
+      128
+     ]
+    },
+    "lines": 128
+   },
+   "tests/riser_database/test_loader.py": {
+    "defs": {
+     "_copy_db": [
+      30,
+      33
+     ],
+     "_repair_manifest": [
+      36,
+      48
+     ],
+     "test_config_row_drilling_variant_has_no_depth": [
+      88,
+      91
+     ],
+     "test_config_row_pipe_filename_derivation": [
+      78,
+      85
+     ],
+     "test_config_row_values_scr": [
+      69,
+      75
+     ],
+     "test_duplicate_key_fail_closed": [
+      157,
+      165
+     ],
+     "test_every_seed_file_has_a_row": [
+      94,
+      103
+     ],
+     "test_fingerprint_mismatch_fail_closed": [
+      135,
+      141
+     ],
+     "test_iter_public_rows_covers_all_tables": [
+      176,
+      185
+     ],
+     "test_load_happy_path_typed_rows": [
+      54,
+      58
+     ],
+     "test_missing_root_fail_closed": [
+      121,
+      124
+     ],
+     "test_missing_table_fail_closed": [
+      127,
+      132
+     ],
+     "test_oversized_table_fail_closed": [
+      168,
+      173
+     ],
+     "test_row_counts_pinned": [
+      61,
+      66
+     ],
+     "test_unknown_key_escalates": [
+      110,
+      115
+     ],
+     "test_wrong_columns_fail_closed": [
+      144,
+      154
+     ]
+    },
+    "lines": 185
+   },
+   "tests/riser_database/test_material_refs.py": {
+    "defs": {
+     "_fixture_repo_root": [
+      18,
+      19
+     ],
+     "test_every_getter_reference_names_a_real_getter": [
+      35,
+      38
+     ],
+     "test_every_sn_reference_loads_via_the_real_consumer": [
+      22,
+      32
+     ],
+     "test_getter_values_match_live_riser_literals": [
+      41,
+      47
+     ],
+     "test_touchdown_default_row_present": [
+      50,
+      55
+     ]
+    },
+    "lines": 55
+   },
+   "tests/riser_database/test_provenance_tripwire.py": {
+    "defs": {
+     "_drift_off_atlas_text_files": [
+      382,
+      391
+     ],
+     "_normalize": [
+      239,
+      240
+     ],
+     "_operability_atlas_text_files": [
+      344,
+      354
+     ],
+     "_provenance_tokens": [
+      258,
+      284
+     ],
+     "_wiki_base": [
+      243,
+      255
+     ],
+     "test_new_analytical_code_is_gated": [
+      309,
+      328
+     ],
+     "test_no_provenance_tokens_in_drift_off_atlas": [
+      394,
+      414
+     ],
+     "test_no_provenance_tokens_in_operability_atlas": [
+      357,
+      379
+     ],
+     "test_no_provenance_tokens_in_public_artifacts": [
+      287,
+      306
+     ],
+     "test_scan_would_catch_a_planted_token": [
+      331,
+      341
+     ]
+    },
+    "lines": 414
+   },
+   "tests/riser_database/test_schema.py": {
+    "defs": {
+     "_read": [
+      56,
+      59
+     ],
+     "test_config_catalog_columns_exact": [
+      62,
+      64
+     ],
+     "test_free_text_shape_constraints": [
+      94,
+      109
+     ],
+     "test_material_sn_scf_dff_columns_exact": [
+      72,
+      74
+     ],
+     "test_no_numeric_value_columns_in_reference_tables": [
+      112,
+      132
+     ],
+     "test_section_is_a_locator_not_content": [
+      88,
+      91
+     ],
+     "test_standards_crosswalk_columns_exact": [
+      67,
+      69
+     ],
+     "test_wiki_paths_are_canonical_relative": [
+      77,
+      85
+     ]
+    },
+    "lines": 132
+   },
+   "tests/riser_database/test_stackup_rig.py": {
+    "defs": {
+     "_registry_text": [
+      237,
+      250
+     ],
+     "test_iter_public_rows_covers_five_tables": [
+      104,
+      112
+     ],
+     "test_no_exact_unit_bearing_values_in_raw_files": [
+      200,
+      216
+     ],
+     "test_no_exact_unit_bearing_values_in_rows": [
+      179,
+      197
+     ],
+     "test_property_library_rows_use_none_sentinel": [
+      134,
+      137
+     ],
+     "test_registry_generic_names_not_republished": [
+      219,
+      226
+     ],
+     "test_registry_reconciliation_bidirectional": [
+      253,
+      260
+     ],
+     "test_rig_ref_join_integrity": [
+      143,
+      148
+     ],
+     "test_row_counts_pinned": [
+      88,
+      93
+     ],
+     "test_stackup_vocabularies": [
+      118,
+      124
+     ],
+     "test_topology_grain": [
+      127,
+      131
+     ],
+     "test_unknown_key_escalates": [
+      97,
+      101
+     ],
+     "test_wed_rig_name_empty_for_engagement_rows": [
+      151,
+      155
+     ],
+     "test_wiki_path_registry_page_only": [
+      161,
+      167
+     ]
+    },
+    "lines": 260
+   },
+   "tests/test_apistd2rd_migration.py": {
+    "defs": {
+     "TestAPISTD2RDMigration": [
+      34,
+      232
+     ],
+     "run_basic_migration_test": [
+      235,
+      274
+     ]
+    },
+    "lines": 281
+   },
+   "tests/test_module_reorganization.py": {
+    "defs": {
+     "TestAnalysisModule": [
+      144,
+      161
+     ],
+     "TestCLIInterface": [
+      204,
+      219
+     ],
+     "TestExtractionModule": [
+      76,
+      101
+     ],
+     "TestModuleStructure": [
+      19,
+      45
+     ],
+     "TestOutputDirectories": [
+      164,
+      201
+     ],
+     "TestProfilingModule": [
+      48,
+      73
+     ],
+     "TestSubmoduleInitFiles": [
+      233,
+      259
+     ],
+     "TestValidationModule": [
+      104,
+      121
+     ],
+     "TestVersioning": [
+      222,
+      230
+     ],
+     "TestVisualizationModule": [
+      124,
+      141
+     ]
+    },
+    "lines": 264
+   },
+   "tests/test_restructure_compat.py": {
+    "defs": {
+     "TestCLIEntryPoints": [
+      103,
+      134
+     ],
+     "TestCompatModule": [
+      24,
+      44
+     ],
+     "TestCurrentImports": [
+      47,
+      88
+     ],
+     "TestEngineImports": [
+      91,
+      100
+     ]
+    },
+    "lines": 134
+   }
+  }
+ },
+ "205ab782a": {
+  "commit": "205ab782a042913cef5d04c96000479c1e33cc24",
+  "files": {
+   "src/digitalmodel/riser_database/__init__.py": {
+    "defs": {},
+    "lines": 50
+   },
+   "src/digitalmodel/riser_database/code_check_getters.py": {
+    "defs": {
+     "get_dnv_safety_class_factor": [
+      30,
+      67
+     ]
+    },
+    "lines": 67
+   },
+   "src/digitalmodel/riser_database/getters.py": {
+    "defs": {
+     "AmjigEnvelopeCriteria": [
+      115,
+      120
+     ],
+     "_amjig_criteria_payload": [
+      295,
+      308
+     ],
+     "_citation_page": [
+      280,
+      292
+     ],
+     "get_amjig_envelope_criteria": [
+      311,
+      360
+     ],
+     "get_buoyancy_tension_factor": [
+      197,
+      220
+     ],
+     "get_flexjoint_angle_limit": [
+      247,
+      277
+     ],
+     "get_riser_dff": [
+      123,
+      142
+     ],
+     "get_riser_scf": [
+      145,
+      170
+     ],
+     "get_tension_weight_factor": [
+      173,
+      194
+     ],
+     "get_von_mises_design_factor": [
+      223,
+      244
+     ],
+     "riser_citations": [
+      366,
+      403
+     ]
+    },
+    "lines": 403
+   }
+  }
+ },
+ "89cff93dd": {
+  "commit": "89cff93dd42a9f81b97a0743f96ad2dfbded258d",
+  "files": {
+   "src/digitalmodel/riser_database/getters.py": {
+    "defs": {
+     "AmjigEnvelopeCriteria": [
+      117,
+      122
+     ],
+     "_amjig_criteria_payload": [
+      334,
+      347
+     ],
+     "_citation_page": [
+      319,
+      331
+     ],
+     "get_amjig_envelope_criteria": [
+      350,
+      399
+     ],
+     "get_buoyancy_tension_factor": [
+      234,
+      257
+     ],
+     "get_flexjoint_angle_limit": [
+      285,
+      316
+     ],
+     "get_riser_dff": [
+      135,
+      179
+     ],
+     "get_riser_scf": [
+      182,
+      206
+     ],
+     "get_tension_weight_factor": [
+      209,
+      231
+     ],
+     "get_von_mises_design_factor": [
+      260,
+      282
+     ],
+     "riser_citations": [
+      405,
+      442
+     ]
+    },
+    "lines": 442
+   }
+  }
+ },
+ "cbf060eea": {
+  "commit": "cbf060eeaf8485f14506370c2a44afa31661f06d",
+  "files": {
+   "src/digitalmodel/riser_database/loader.py": {
+    "defs": {
+     "MaterialSnScfDffRow": [
+      140,
+      148
+     ],
+     "RigRiserInterfaceRow": [
+      169,
+      199
+     ],
+     "RiserConfigRow": [
+      115,
+      124
+     ],
+     "RiserDatabase": [
+      306,
+      431
+     ],
+     "RiserDatabaseError": [
+      43,
+      49
+     ],
+     "RiserStackupRow": [
+      152,
+      165
+     ],
+     "StandardsCrosswalkRow": [
+      128,
+      136
+     ],
+     "_UniqueKeyLoader": [
+      73,
+      74
+     ],
+     "_check_capacity_basis": [
+      233,
+      248
+     ],
+     "_load_table": [
+      263,
+      303
+     ],
+     "_manifest_rows": [
+      98,
+      111
+     ],
+     "_opt_float": [
+      57,
+      70
+     ],
+     "_read_bounded": [
+      251,
+      260
+     ],
+     "_unique_mapping": [
+      77,
+      90
+     ]
+    },
+    "lines": 431
+   }
+  }
+ }
+}
