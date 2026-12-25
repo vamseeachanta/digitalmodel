@@ -1,8 +1,14 @@
 # Mudmat calculator input validation
 
-The mudmat calculator rejects NaN, positive infinity, negative infinity, and
-Boolean values for every supplied numeric argument. A `ValueError` names the
-argument before bearing or sliding arithmetic starts. This applies to soil
+The mudmat calculator passes every numeric argument through
+`digitalmodel.common.validate` before bearing or sliding arithmetic starts. NaN,
+positive infinity, negative infinity and out-of-domain values raise a
+`ValueError`; Booleans (including `np.bool_` and 0-d Boolean arrays), arrays
+with one or more elements, masked values, `timedelta64`, `datetime64`, complex
+values, text and `None` for a required argument raise a `TypeError`. Both name
+the argument. NumPy integer and float scalars and 0-d numeric arrays are
+accepted and converted to `float`. `condition` and `eccentricity_axis` must be
+text. This applies to soil
 arguments even when the selected drainage condition does not use them.
 
 ## Revision history
@@ -13,6 +19,7 @@ arguments even when the selected drainage condition does not use them.
 | 2 | 2026-10-20 | Validate horizontal load and safety factor before summary output, collect the examples in normal tests, and identify the example values as synthetic. |
 | 3 | 2026-10-20 | Fail sliding screening when positive load has no positive resistance, check hand-derived capacities, and explain configuration coercion limits. |
 | 4 | 2026-12-10 | Add the `horizontal_load_kn` calculator argument, which lowers the bearing capacity through the load-inclination factors. |
+| 5 | 2026-12-25 | Route the numeric arguments through `digitalmodel.common.validate` (#7896): 0-d Boolean and 1-element arrays are refused, and Booleans now raise `TypeError`. |
 
 ## Input contract
 
@@ -82,7 +89,7 @@ the named input error instead of an area or capacity result:
 >>> mudmat_bearing_capacity(**(inputs | {"moment_knm": float("nan")}))
 Traceback (most recent call last):
     ...
-ValueError: moment_knm must be a finite number
+ValueError: moment_knm must be finite, got nan
 
 ```
 

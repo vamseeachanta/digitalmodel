@@ -98,13 +98,13 @@ def test_nonfinite_capacity_factor_angle_names_offender(label):
 def test_boolean_numeric_argument_is_rejected(argument, value, condition):
     overrides = dict(condition=condition, friction_angle_deg=30.0)
     overrides[argument] = value
-    with pytest.raises(ValueError, match=argument):
+    with pytest.raises(TypeError, match=argument):
         calculate(**overrides)
 
 
 @pytest.mark.parametrize("value", [False, True])
 def test_boolean_capacity_factor_angle_is_rejected(value):
-    with pytest.raises(ValueError, match="phi_deg"):
+    with pytest.raises(TypeError, match="phi_deg"):
         bearing_capacity_factors(value)
 
 
