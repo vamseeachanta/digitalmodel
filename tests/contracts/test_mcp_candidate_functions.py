@@ -67,6 +67,12 @@ def _line_pressure_drop(result):
             result["pressure_drop_kpa"]]
 
 
+def _fire_water_demand(result):
+    ring = result["ring_main"]
+    return [result["demand_m3_h"], ring["path_a_flow_m3_h"], ring["head_loss_m"],
+            result["pump_discharge_pressure_kpa"]]
+
+
 def _static_embedment(result):
     return [result.penetration_m, result.z_over_d]
 
@@ -87,6 +93,7 @@ REDUCE = {
     "touchdown_state": _touchdown_state,
     "spudcan_punch_through": _spudcan_punch_through,
     "line_pressure_drop": _line_pressure_drop,
+    "fire_water_demand": _fire_water_demand,
     "static_embedment": _static_embedment,
     "touchdown_embedment": _touchdown_embedment,
 }

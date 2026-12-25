@@ -160,6 +160,34 @@ functions:
     output: [velocity_m_s, friction_factor, head_loss_m, pressure_drop_kpa]
     expected: [2.8294212105225838, 0.015015645233222288, 5.390952151633004, 54.1888604407571]
     source: hand; V = Q / (pi D^2 / 4); f by fixed-point iteration of the Colebrook-White equation written independently (100 iterations); h = (f L / D + K) V^2 / (2 g); dp = rho g h; inputs assumed, not a published case
+  - path: digitalmodel.process_piping.floater_screen.fire_water_demand
+    issue: 7720
+    tool: fire_water_demand
+    standard: no design code held; deluge and hydrant rates are caller inputs with a cited basis (standard, edition, clause); ring-main split by equal Darcy-Weisbach head loss; pump redundancy through foam_system.pump_redundancy with caller-supplied criteria
+    parameters: [deluge_zones, rate_basis, hydrant_count, hydrant_flow_m3_h, hydrant_basis, ring_main, remote_pressure_required_kpa, pump_systems, redundancy]
+    units:
+      deluge_zones: list of {name, area_m2 m2, application_rate_lpm_m2 L/min/m2}
+      rate_basis: "{standard, edition, clause} of the application rates"
+      hydrant_count: count
+      hydrant_flow_m3_h: m3/h per hydrant
+      hydrant_basis: "{standard, edition, clause} of the hydrant flow"
+      ring_main: "{inner_diameter_m m, roughness_m m, density_kg_m3 kg/m3, kinematic_viscosity_m2_s m2/s, path_a_length_m m, path_b_length_m m, minor_loss_k_a, minor_loss_k_b, elevation_change_m m}"
+      remote_pressure_required_kpa: kPa gauge at the remote node, user basis
+      pump_systems: list of {name, flow_m3_h m3/h, head_m m, common_mode}
+      redundancy: "{required_independent_systems, capacity_fraction, standard, edition, clause}"
+      output: demand_m3_h m3/h; path_a_flow_m3_h m3/h; head_loss_m m; pump_discharge_pressure_kpa kPa
+    limits:
+      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); zero or negative area, rate or path length; a rate or hydrant flow without a basis naming standard, edition and clause; a pump check without the ring main and remote pressure
+      server_only: none proposed
+    known_limits: one design fire area; ring main with one supply node and one remote offtake, both paths open; no rate table held; hose streams beyond the hydrant allowance not established
+    inputs:
+      deluge_zones: [{name: deck, area_m2: 400.0, application_rate_lpm_m2: 10.0}]
+      rate_basis: {standard: user basis, edition: project, clause: rate table}
+      ring_main: {inner_diameter_m: 0.3, roughness_m: 4.5e-05, density_kg_m3: 1025.0, kinematic_viscosity_m2_s: 1.19e-06, path_a_length_m: 120.0, path_b_length_m: 360.0, elevation_change_m: 15.0}
+      remote_pressure_required_kpa: 700.0
+    output: [demand_m3_h, path_a_flow_m3_h, head_loss_m, pump_discharge_pressure_kpa]
+    expected: [240.0, 155.0131674331376, 0.13209946367054376, 852.1050832855399]
+    source: "hand: demand = 400 m2 x 10 L/min/m2 = 240 m3/h; split and loss pinned from the module, with equal head loss on both paths checked through line_pressure_drop in tests/process_piping/test_floater_fire_water_7720.py; p = 700 + rho g (h + 15) / 1000; inputs assumed, not a published case"
   - path: digitalmodel.geotechnical.pipe_embedment.static_embedment
     issue: 7322
     tool: pipe_static_embedment
