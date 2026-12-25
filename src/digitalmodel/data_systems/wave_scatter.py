@@ -48,7 +48,7 @@ four delayed-mode files, same extract rules and Tp edges);
 A ten-year DoT row, ``dotwa-cape-naturaliste-02-2011-2020``, comes from the
 Cape Naturaliste 02 Directional Waverider MK III off south-west Western
 Australia (50 m water depth, UTC calendar years 2011 to 2020, eleven
-delayed-mode files). Its hourly extract is held gzip-compressed. The extract
+delayed-mode files). Its hourly extract is held in ``data/wave_scatter/series``. The extract
 skips samples with a zero peak period (32 in the ten years: WPPE 0.0 carries
 flag 1 in the source files). Its Tp edges run from 1 to 30 s because the record
 holds two hours at WPPE 1.96 s and two at 25.0 and 28.57 s; the table records
@@ -98,7 +98,7 @@ DOTWA_ROTTNEST_02 = (
 )
 DOTWA_EXMOUTH = _ROOT / "data" / DATABASE / "series" / "dotwa_exmouth_2006_2009_hourly.csv"
 DOTWA_CAPE_NATURALISTE_02 = (
-    _ROOT / "data" / DATABASE / "series" / "dotwa_cape_naturaliste_02_2011_2020_hourly.csv.gz"
+    _ROOT / "data" / DATABASE / "series" / "dotwa_cape_naturaliste_02_2011_2020_hourly.csv"
 )
 
 # Bin widths of the catalogue rows. They are a counting choice of this

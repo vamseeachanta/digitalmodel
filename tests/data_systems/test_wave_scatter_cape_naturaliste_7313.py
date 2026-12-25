@@ -4,7 +4,7 @@ Comparators:
 - conservation: the table total equals the hours with both Hs and Tp, and
   valid plus missing hours equal the ten UTC calendar years 2011-01-01T00 to
   2020-12-31T23 (87,672 h: 3,653 days, leap years 2012, 2016 and 2020);
-- independent implementation: numpy.histogram2d over the held gzip CSV read
+- independent implementation: numpy.histogram2d over the held CSV read
   with the standard csv module;
 - extract rule: a zero peak period is not a measured period, so it never
   reaches the held file (the source files carry WPPE 0.0 with flag 1);
@@ -14,7 +14,6 @@ Comparators:
 from __future__ import annotations
 
 import csv
-import gzip
 import importlib.util
 import json
 from pathlib import Path
@@ -44,7 +43,7 @@ def row(rows):
 
 
 def _pairs():
-    with gzip.open(DOTWA_CAPE_NATURALISTE_02, "rt", encoding="utf-8", newline="") as handle:
+    with open(DOTWA_CAPE_NATURALISTE_02, encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     return rows, [(float(r["hs_m"]), float(r["tp_s"])) for r in rows if r["hs_m"] and r["tp_s"]]
 

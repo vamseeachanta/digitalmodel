@@ -1,5 +1,5 @@
 # ABOUTME: Build the hourly Hs/Tp extract of a WA Department of Transport wave buoy from its yearly netCDF files (#7313).
-# ABOUTME: Reads with netCDF4 (not a package dependency); writes time_utc,hs_m,tp_s as CSV (gzip if .gz).
+# ABOUTME: Reads with netCDF4 (not a package dependency); writes time_utc,hs_m,tp_s as plain CSV.
 """Hourly Hs and Tp extract of a WA Department of Transport (DoT) wave buoy.
 
 The yearly delayed-mode files are public on the AODN/IMOS bucket, for example::
@@ -14,8 +14,7 @@ reports every 30 or 60 minutes). A zero peak period is not a measured period:
 the Cape Naturaliste 02 files carry WPPE 0.0 with flag 1, so the sample is
 skipped and counted in the printed summary. Hours from ``--start`` to
 ``--end`` without a good sample are written with empty values, so the record
-keeps its gaps. An output name ending in ``.gz`` is written as gzip with a
-zero header time, so a rebuild gives the same bytes.
+keeps its gaps.
 
 Usage::
 
@@ -26,7 +25,6 @@ Usage::
 from __future__ import annotations
 
 import argparse
-import gzip
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -75,15 +73,8 @@ def main(argv: list[str] | None = None) -> int:
         lines.append(f"{moment.strftime(FORMAT)},"
                      + (f"{value[0]:g},{value[1]:g}" if value else ","))
         moment += timedelta(hours=1)
-    text = ("\n".join(lines) + "\n").encode("utf-8")
-    if args.out.suffix == ".gz":
-        # mtime=0 and no file name in the header: the same input gives the same bytes.
-        with open(args.out, "wb") as raw, gzip.GzipFile(
-                filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as handle:
-            handle.write(text)
-    else:
-        # Plain text, so the repository's identifier scan can read it.
-        args.out.write_bytes(text)
+    # Plain text, so the repository's identifier scan can read it.
+    args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{args.out}: {len(lines) - 1} hours, {len(hourly)} with a good Hs/Tp pair, "
           f"{zero_period} zero-period samples skipped")
     return 0
