@@ -677,3 +677,57 @@ def test_report_records_revision_m_and_f28():
     for marker in ("<b>F28, fixed (revision M).</b>", "Table 4t.", "Table 4u.", "<td>M</td>",
                    "monopile_scour_depth_hec18"):
         assert marker in page
+
+
+def assert_legacy_scour_oracle(data):
+    # Revision N, synthetic inputs: FHWA-RD-03-052 (2005) ch. 5 eq. 3,
+    # Ucrit = 31.08 sqrt(theta_cr) h^(1/6) d50^(1/3) (SI), for the legacy monopile
+    # screen; Ns = U / sqrt(g d50 (rho_r / rho_w - 1)) and t = n d50 for rock armour.
+    n = data["legacy_scour"]
+    m = n["inputs"]["monopile"]
+    uc = 31.08 * math.sqrt(m["critical_shields_parameter"]) * m["water_depth_m"] ** (1 / 6) \
+        * (m["sediment_d50_mm"] / 1000.0) ** (1 / 3)
+    for key, status in (("above", "AT_OR_ABOVE_THRESHOLD"), ("below", "BELOW_THRESHOLD")):
+        r = n["monopile"][key]
+        close(r["critical_velocity_ms"], uc)
+        assert r["sediment_motion_status"] == status
+        assert r["scour_depth_m"] is None and r["status"] == "NOT_EVALUATED"
+    assert n["monopile"]["no_flow"]["scour_depth_m"] == 0.0
+    assert n["monopile"]["no_flow"]["reason"].startswith(
+        "Missing motion inputs: sediment_d50_mm, critical_shields_parameter. ")
+    a = n["inputs"]["rock"]
+    ns = a["current_velocity_ms"] / math.sqrt(
+        a["gravity_ms2"] * a["rock_d50_m"] * (a["rock_density_kg_m3"] / a["water_density_kg_m3"] - 1.0))
+    for key, status in (("pass", "PASS"), ("fail", "FAIL")):
+        r = n["rock"][key]
+        close(r["stability_number"], ns)
+        close(r["thickness_m"], a["layer_count"] * a["rock_d50_m"])
+        assert r["stability_status"] == status and r["status"] == "NOT_EVALUATED"
+    assert n["rock"]["missing"]["stability_number"] is None
+    assert n["monopile"]["above"]["critical_velocity_ms"] == pytest.approx(0.694587260, abs=1e-9)
+    assert n["rock"]["pass"]["stability_number"] == pytest.approx(0.694434643, abs=1e-9)
+    for key, message in n["refusals"].items():
+        assert message.startswith("ValueError:"), key
+
+
+def test_committed_legacy_scour_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_legacy_scour_oracle(data)
+
+
+def test_api_replay_legacy_scour_matches_hand_values():
+    assert_legacy_scour_oracle(builder().calculate())
+
+
+def test_wrong_legacy_scour_value_fails_oracle():
+    data = builder().calculate()
+    data["legacy_scour"]["rock"]["pass"]["stability_number"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_legacy_scour_oracle(data)
+
+
+def test_report_records_revision_n_and_f29():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F29, fixed (revision N).</b>", "Table 4v.", "Table 4w.", "<td>N</td>",
+                   "rock_armour_thickness"):
+        assert marker in page

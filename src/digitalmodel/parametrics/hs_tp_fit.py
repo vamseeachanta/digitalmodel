@@ -39,6 +39,15 @@ Tp of its 3.0-3.5 m bin is 3.06 % under the record's (tested).
 summer (6, 7, 8) fits hold their season's Hs quantiles from 50 % to 99 %
 within 5 %. The 44008 2019-2023 winter median is 2.00 m, the summer median
 1.02 m, so a pooled fit does not describe either season (tested).
+
+``sectors`` fits one or more 30-degree mean-wave-direction sectors of a row
+with a held ``*_hourly_mwd.csv`` series (``HELD_DIRECTION``). A sector is named
+by its centre, 0 to 330 degrees, and holds directions as
+``wave_scatter.count_direction_table`` counts them, so the pair count of a
+sector equals that sector's column of the row's committed ``wave_direction``
+table (tested). The direction is where the waves come from, measured clockwise
+from true north. A sector fit is of the hours in that sector only; the
+directional distribution of extremes is not established by it.
 """
 
 from __future__ import annotations
@@ -196,27 +205,77 @@ def _months(months: Sequence[int] | None) -> list[int] | None:
     return sorted(values)
 
 
+def _sectors(sectors: Sequence[float] | None) -> list[float] | None:
+    from digitalmodel.data_systems.wave_scatter import DIRECTION_SECTOR_WIDTH_DEG as width
+
+    if sectors is None:
+        return None
+    message = (f"sectors must be distinct sector centres, multiples of {width:g} degrees "
+               f"from 0 to {360 - width:g}, at least one")
+    if isinstance(sectors, (str, bytes)):
+        raise CaseSpecError(message)
+    try:
+        values = list(sectors)
+    except TypeError:
+        raise CaseSpecError(message) from None
+    centres = [width * k for k in range(round(360.0 / width))]
+    if (not values or len(set(values)) != len(values)
+            or any(isinstance(v, bool) or not isinstance(v, (int, float)) or v not in centres
+                   for v in values)):
+        raise CaseSpecError(message)
+    return sorted(float(v) for v in values)
+
+
+def _sector_of(deg: float) -> float:
+    from digitalmodel.data_systems.wave_scatter import DIRECTION_SECTOR_WIDTH_DEG as width
+
+    # The rule of wave_scatter.count_direction_table.
+    return width * int(((deg + width / 2.0) % 360.0) // width)
+
+
 def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
                      bin_width_m: float = 0.5, min_bin_count: int = 50,
                      hs_method: str = "mm",
-                     months: Sequence[int] | None = None) -> dict[str, Any]:
+                     months: Sequence[int] | None = None,
+                     direction_path: str | Path | None = None,
+                     sectors: Sequence[float] | None = None) -> dict[str, Any]:
     """Fit the joint model to an hourly record read by ``wave_scatter.read_hourly``.
 
     Hours missing Hs or Tp are skipped; ``diagnostics.source`` names the file.
     ``months`` (calendar months 1 to 12 of ``time_utc``, UTC) restricts the fit
     to a season, for example ``(12, 1, 2)``; ``diagnostics.months`` names them
     and ``diagnostics.n_pairs_all_months`` counts the pairs of every month.
+
+    ``sectors`` (centres of 30-degree mean-wave-direction sectors, degrees
+    from true north, waves coming from) restricts the fit to the hours whose
+    MWD in ``direction_path`` (read by ``wave_scatter.read_hourly_direction``,
+    the same hours as ``path``) falls in those sectors. Hours without MWD are
+    left out of a sector fit and counted in
+    ``diagnostics.missing_direction_hours``.
     """
     from digitalmodel.data_systems import wave_scatter
 
     season = _months(months)
+    heading = _sectors(sectors)
+    if heading is not None and direction_path is None:
+        raise CaseSpecError("sectors need a direction_path holding hourly MWD")
     rows = wave_scatter.read_hourly(path)
     every = [r for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    direction: dict[Any, float | None] = {}
+    if heading is not None:
+        direction_rows = wave_scatter.read_hourly_direction(direction_path)
+        if [r["time_utc"] for r in rows] != [r["time_utc"] for r in direction_rows]:
+            raise CaseSpecError(f"{direction_path}: direction file hours differ from {path}")
+        direction = {r["time_utc"]: r["mwd_deg"] for r in direction_rows}
+    missing = sum(1 for r in every if heading is not None and direction[r["time_utc"]] is None)
     pairs = [(r["hs_m"], r["tp_s"]) for r in every
-             if season is None or r["time_utc"].month in season]
+             if (season is None or r["time_utc"].month in season)
+             and (heading is None or (direction[r["time_utc"]] is not None
+                                      and _sector_of(direction[r["time_utc"]]) in heading))]
     if not pairs:
         raise CaseSpecError(f"{path}: no hour holds both Hs and Tp"
-                            + ("" if season is None else f" in months {season}"))
+                            + ("" if season is None else f" in months {season}")
+                            + ("" if heading is None else f" in sectors {heading}"))
     hs, tp = zip(*pairs)
     fit = fit_hs_tp_joint_model(hs, tp, hs_path=hs_path, tp_path=tp_path,
                                 bin_width_m=bin_width_m, min_bin_count=min_bin_count,
@@ -232,6 +291,20 @@ def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
             for item in diag["not_established"]
         ] + [f"season: months {names} only; the fit does not describe the other months, "
              "and year-to-year variation within the season is pooled"]
+    if heading is not None:
+        names = ", ".join(f"{v:g}" for v in heading)
+        diag.update(direction_source=Path(direction_path).as_posix(), sectors_deg=heading,
+                    direction_basis="mean_wave_direction_mwd_from_true_north",
+                    missing_direction_hours=missing)
+        diag["not_established"] = [
+            item for item in (
+                "season: the fit pools all months"
+                if item.startswith("wave direction and season") else item
+                for item in diag["not_established"]
+            ) if not item.startswith("wave direction")
+        ] + [f"direction: sectors centred on {names} degrees only (MWD, the mean "
+             "direction of the whole sea state, not of swell or wind sea apart); "
+             "the fit does not describe the other sectors"]
     return fit
 
 
@@ -248,17 +321,29 @@ HELD_SERIES = {
 }
 
 
+# Hourly mean-wave-direction series held behind the rows with a
+# ``wave_direction`` table, by row id. Read by ``wave_scatter.read_hourly_direction``.
+HELD_DIRECTION = {
+    "ndbc-44008-2019-2023": "NDBC_44008_2019_2023_MWD",
+    "ndbc-42002-2019-2023": "NDBC_42002_2019_2023_MWD",
+    "ndbc-44008-2015-2018": "NDBC_44008_2015_2018_MWD",
+}
+
+
 def fit_wave_scatter_row(row_id: str, *, hs_path: str, tp_path: str,
                          bin_width_m: float = 0.5, min_bin_count: int = 50,
                          hs_method: str = "mm",
-                         months: Sequence[int] | None = None) -> dict[str, Any]:
+                         months: Sequence[int] | None = None,
+                         sectors: Sequence[float] | None = None) -> dict[str, Any]:
     """Fit the joint model to the held hourly series of a ``data/wave_scatter`` row.
 
     ``diagnostics`` also names the row, its ``citation_id`` and its
     ``period_basis`` (NDBC rows use DPD, the dominant period; DoT WA rows use
     the spectral peak period), because the fitted Tp is of that kind. The pair
     count of every month must equal the row's ``record.valid_hours``;
-    ``months`` selects a season as in :func:`fit_hs_tp_record`.
+    ``months`` selects a season as in :func:`fit_hs_tp_record`. ``sectors``
+    selects direction sectors from the row's held MWD series
+    (``HELD_DIRECTION``); a row without one is refused.
 
     Raises:
         CaseSpecError: unknown row, a series that disagrees with its row, or a
@@ -268,11 +353,16 @@ def fit_wave_scatter_row(row_id: str, *, hs_path: str, tp_path: str,
 
     if row_id not in HELD_SERIES:
         raise CaseSpecError(f"{row_id!r}: no held hourly series; known rows: {sorted(HELD_SERIES)}")
+    if sectors is not None and row_id not in HELD_DIRECTION:
+        raise CaseSpecError(f"{row_id!r}: no held hourly direction series; rows with one: "
+                            f"{sorted(HELD_DIRECTION)}")
     row = wave_scatter.scatter_row(row_id)
+    direction_path = (getattr(wave_scatter, HELD_DIRECTION[row_id])
+                      if sectors is not None else None)
     fit = fit_hs_tp_record(getattr(wave_scatter, HELD_SERIES[row_id]), hs_path=hs_path,
                            tp_path=tp_path, bin_width_m=bin_width_m,
                            min_bin_count=min_bin_count, hs_method=hs_method,
-                           months=months)
+                           months=months, direction_path=direction_path, sectors=sectors)
     diag = fit["diagnostics"]
     if diag["n_pairs_all_months"] != row["record"]["valid_hours"]:
         raise CaseSpecError(f"{row_id}: {diag['n_pairs_all_months']} pairs in the series, "
