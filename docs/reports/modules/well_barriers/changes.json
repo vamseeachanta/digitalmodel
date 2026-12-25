@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the pressure-test and cement-bond acceptance checks: code review, hand-calculated worked examples and four sweeps. The review found no defect needing a code change; four open findings are recorded. The other four sub-modules are inventoried and left to follow-up reports.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

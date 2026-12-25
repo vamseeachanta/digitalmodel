@@ -99,7 +99,10 @@ CONDITIONS = ("new", "premium")
 NOT_ESTABLISHED = (
     "slip crush: the sheets give no slip-crush capacity; it is screened only when the "
     "caller gives the slip length, taper angle and friction coefficient",
-    "dynamic heave loads, bending, tool joint torque and shoulder separation: not checked",
+    "dynamic heave loads, bending and shoulder separation: not checked",
+    "tool joint torque: screened against the sheet's New-column make-up torque and "
+    "tool-joint torsional yield only; the premium column gives no tool-joint torque "
+    "values, so with condition='premium' the tool-joint torque is not screened",
     "torque loss to wall friction: the surface torque is carried unchanged down the string",
     "tool joint and upset lengths: the joint is one equivalent section, so the stretch is an upper bound",
 )
@@ -247,6 +250,25 @@ def tube_von_mises(od_m: float, wall_m: float, *, axial_force_n: float,
             "bore_pa": out["bore"], "outer_pa": out["outer"]}
 
 
+def _tool_joint_torque(row: dict[str, Any], condition: str, torque_n_m: float,
+                       ratio: float) -> dict[str, float | None]:
+    """Tool-joint torque utilisations from the sheet's New column.
+
+    The make-up torque utilisation is |T| / sheet maximum make-up torque; the
+    torsion utilisation is |T| / (ratio x sheet tool-joint torsional yield).
+    The premium column holds no tool-joint torque values, so both are None.
+    """
+    if condition != "new":
+        return {"make_up_torque_max_n_m": None, "tool_joint_torsional_yield_n_m": None,
+                "make_up_torque_utilisation": None, "tool_joint_torsion_utilisation": None}
+    make_up = row["make_up_torque_max_lbf_ft"] * LBF * FT
+    tj_torsion = row["tool_joint_torsional_yield_lbf_ft"] * LBF * FT
+    t = abs(torque_n_m)
+    return {"make_up_torque_max_n_m": make_up, "tool_joint_torsional_yield_n_m": tj_torsion,
+            "make_up_torque_utilisation": t / make_up,
+            "tool_joint_torsion_utilisation": t / (ratio * tj_torsion)}
+
+
 def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n: float,
                    inside_fluid_density_kg_m3: float, outside_fluid_density_kg_m3: float,
                    surface_pressure_pa: float, gravity_m_s2: float, youngs_modulus_pa: float,
@@ -343,6 +365,7 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
             "tube_yield_stress_pa": yield_pa,
             "von_mises_top_pa": vm["von_mises_pa"], "von_mises_surface": vm["surface"],
             "combined_utilisation": vm["von_mises_pa"] / (ratio * yield_pa),
+            **_tool_joint_torque(row, condition, torque, ratio),
         })
     slip = None
     if slips is not None:
@@ -359,6 +382,12 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
                              f"({condition} column) of the top joint type"}
     keys = ("tube_utilisation", "tool_joint_utilisation", "combined_utilisation")
     gov = max(out, key=lambda s: max(s[k] for k in keys))
+    tkeys = ("make_up_torque_utilisation", "tool_joint_torsion_utilisation")
+    gov_t = None
+    if condition == "new":
+        t_sec = max(out, key=lambda s: max(s[k] for k in tkeys))
+        gov_t = {"section": t_sec["joint_id"],
+                 "utilisation": max(t_sec[k] for k in tkeys)}
     return {
         "hook_load_n": result.hook_load_n,
         "string_length_m": result.sections[-1].depth_bottom_m,
@@ -370,6 +399,10 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
                       f"tensile yield ({condition} column), tube body and tool joint; "
                       f"tube von Mises stress (tension, Lame pressure, torque) <= {ratio} x "
                       f"sheet tensile yield / tube area"),
+        "governing_torque": gov_t,
+        "torque_criterion": (f"|surface torque| <= sheet maximum make-up torque, and "
+                             f"<= {ratio} x sheet tool-joint torsional yield (New column); "
+                             f"no torque loss to wall friction"),
         "input_source": src,
         "slips": slip,
         "not_established": list(NOT_ESTABLISHED),

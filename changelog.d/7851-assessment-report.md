@@ -1,1 +1,1 @@
-- asset_integrity.assessment (#7851): module report in `docs/reports/modules/assessment/` with its builder and rebuild test, covering the Paris-law integration in `fe_crack_growth`. The capability report inventory counts the new page: 84 discovered, 79 unreviewed.
+- asset_integrity.assessment (#7851): module report in `docs/reports/modules/assessment/` with its builder and rebuild test, covering the Paris-law integration in `fe_crack_growth`. The capability report inventory counts the new page: 85 discovered, 80 unreviewed.

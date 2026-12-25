@@ -586,6 +586,14 @@ docs/reports/*
 !/docs/reports/modules/weather_window/changes.json
 !/docs/reports/modules/weather_window/results.json
 !/docs/reports/modules/weather_window/manifest.json
+# well_barriers module report (#7864)
+!/docs/reports/modules/well_barriers/
+/docs/reports/modules/well_barriers/*
+!/docs/reports/modules/well_barriers/README.md
+!/docs/reports/modules/well_barriers/index.html
+!/docs/reports/modules/well_barriers/changes.json
+!/docs/reports/modules/well_barriers/results.json
+!/docs/reports/modules/well_barriers/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -1015,6 +1023,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_well_barriers_module_report.py
 !/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
