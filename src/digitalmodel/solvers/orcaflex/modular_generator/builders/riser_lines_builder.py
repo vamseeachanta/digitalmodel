@@ -7,11 +7,17 @@ This builder generates Lines with riser configuration including:
 - Clump attachments for discrete buoyancy/weights
 """
 
+import math
 from itertools import accumulate, pairwise
 from typing import Any
 
 from .base import BaseBuilder
 from .registry import BuilderRegistry
+
+
+def _orcaflex_stiffness(value: float) -> float | str:
+    """End bending stiffness in OrcaFlex form: ``Infinity`` for a fixed end."""
+    return "Infinity" if math.isinf(value) and value > 0 else value
 
 
 @BuilderRegistry.register("07_riser_lines.yml", order=92)
@@ -224,10 +230,11 @@ class RiserLinesBuilder(BaseBuilder):
         # End B connection (typically anchor)
         conn_b = self._format_connection(end_b)
 
-        # Connection stiffness based on end bending stiffness
+        # Connection stiffness based on end bending stiffness; an infinite
+        # stiffness (fixed end) is written as OrcaFlex "Infinity".
         stiffness = [
-            [end_a.bending_stiffness, None, None],
-            [end_b.bending_stiffness, None, None],
+            [_orcaflex_stiffness(end_a.bending_stiffness), None, None],
+            [_orcaflex_stiffness(end_b.bending_stiffness), None, None],
         ]
 
         return {
