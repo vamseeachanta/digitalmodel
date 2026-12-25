@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "Fix F5 (passing-ship hull parameters keep underscore keys such as length_scale), open finding F6 (#6744, two passing-ship sweep settings ignored), issue #6743 for F2, passing_ship_sweep added to the inventory, source status of ITTC (2002) and DNV-RP-C205 stated; no computed value in this report changed.",
+    "change": "Fix F5 (passing-ship hull parameters keep underscore keys such as length_scale), F6 (two passing-ship sweep settings were ignored; corrected on main by #6775, issue #6744 closed), issue #6743 for F2, passing_ship_sweep added to the inventory, source status of ITTC (2002) and DNV-RP-C205 stated; no computed value in this report changed.",
     "date": "2026-12-24",
     "revision": "C"
   }

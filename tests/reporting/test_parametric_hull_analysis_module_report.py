@@ -104,5 +104,9 @@ def test_open_findings_link_their_issues():
     findings = page.split('<h2 id="s8">', 1)[1].split('<h2 id="s9">', 1)[0]
     assert "F5 (corrected)" in findings
     assert "issues/6743" in findings and "issues/6744" in findings
+    # F6 was corrected on main by #6775; the report must not call it open.
+    assert "F6 (corrected, #6775)" in findings and "F6 (open)" not in findings
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "fixes F1, F5 and F6 and open findings F2 to F4" in readme
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     assert [c["revision"] for c in changes] == ["A", "B", "C"]

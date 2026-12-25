@@ -481,6 +481,34 @@ class TestUninspectableBaseline:
             digest, sep, path = ln.partition("  ")
             assert sep and len(digest) == 64 and path, ln
 
+    def test_every_tracked_parquet_has_a_live_baseline_digest(self):
+        # Issue 2155: parquet grids and study results were committed or
+        # regenerated without a baseline entry, so the gate refused them.
+        # Their text was reviewed; any new or regenerated one needs the same.
+        if shutil.which("git") is None:
+            pytest.skip("git is not available")
+        listed = subprocess.run(
+            ["git", "ls-files", "-z", "*.parquet"],
+            cwd=REPO, capture_output=True, check=False,
+        )
+        if listed.returncode != 0:
+            pytest.skip("not a git checkout")
+        paths = [p for p in listed.stdout.decode().split("\0") if p]
+        assert paths
+        accepted = {}
+        manifest = REPO / ".legal-uninspectable-baseline.txt"
+        for ln in manifest.read_text(encoding="utf-8").splitlines():
+            if ln and not ln.startswith("#"):
+                digest, _, path = ln.partition("  ")
+                accepted[path] = digest
+        stale = [
+            p
+            for p in paths
+            if accepted.get(p)
+            != hashlib.sha256((REPO / p).read_bytes()).hexdigest()
+        ]
+        assert not stale, f"{len(stale)} parquet file(s) without a live digest: {stale[:5]}"
+
 
 class TestPrivateListIsCoveredWithoutIt:
     """Review finding 3: CI has no private list, so every literal name on it

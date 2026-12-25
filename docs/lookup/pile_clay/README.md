@@ -1,8 +1,8 @@
 # Pile axial capacity in clay as a lookup table (P14 module 6)
 
 **Answer.** The four tables hold 116,960 cells in total (30,016 in the base grids). No cell breaks an
-invariant: alpha never exceeds 1.0, unit shaft friction never exceeds Su, and capacity never
-falls as penetration or strength rises. The tip bounds between tables also hold at all 30,240
+invariant: alpha stays in (0, 1.0], unit shaft friction never exceeds Su, capacity is never
+negative, and capacity never falls as penetration, diameter or strength rises. The tip bounds between tables also hold at all 30,240
 shared nodes. So no invariant issue was opened. Six hand-calculated cells agree with the table
 to within the rounding of the hand figures (largest difference 1.3e-6, relative). Twelve outputs
 of the Deckhand tool `pile_axial_capacity_clay` agree with the table nodes to 1.8e-16, relative,
@@ -79,15 +79,17 @@ cells; 60,000 for the wall table) after one or two passes.
 
 On every cell:
 
-1. alpha <= 1.0 (profile: in every layer);
+1. 0 < alpha <= 1.0 (profile: in every layer, from `alpha_min_layer` and `alpha_max_layer`);
 2. unit shaft friction f <= Su (profile: in every layer, and at the tip layer);
 3. no NaN or infinite output;
-4. total = shaft + tip.
+4. total = shaft + tip;
+5. total, shaft and tip capacity >= 0.
 
 Along every grid line:
 
-5. total capacity does not fall as L rises;
-6. total capacity does not fall as Su rises (profile: as su0 rises, and as k rises).
+6. total capacity does not fall as L rises;
+7. total capacity does not fall as D rises (for `uniform_wall` the wall t = (t/D) D grows with D);
+8. total capacity does not fall as Su rises (profile: as su0 rises, and as k rises).
 
 Between tables, at every node they share: lower bound <= wall case <= plugged.
 
@@ -106,8 +108,8 @@ r.flags       # e.g. {"alpha_capped": False, "psi_above_1": False, "unplugged": 
 ```
 
 * Columns: `Q_total_kn`, `Q_shaft_kn`, `Q_tip_kn`, `alpha` and `f_kpa` (for the profile, both at
-  the tip layer), `tip_basis` (text), `psi`, the flags, and for the profile `alpha_max_layer` and
-  `f_over_su_max_layer`.
+  the tip layer), `tip_basis` (text), `psi`, the flags, and for the profile `alpha_max_layer`,
+  `alpha_min_layer` and `f_over_su_max_layer`.
 * `lookup_capacity` refuses a NaN or infinite input (the generic `lookup` does not, #6170), a
   value that is not a real number (text, `True`, `None`), an argument that is not a swept input
   (for example `t_D` on a plugged table), and a `tip` that differs from the table's own. It
@@ -115,8 +117,8 @@ r.flags       # e.g. {"alpha_capped": False, "psi_above_1": False, "unplugged": 
   name is refused. A name asked for twice is returned once (the generic `lookup` adds one
   interpolation per occurrence, which doubled the value). On the profile table only the
   capacities are interpolated. The layer outputs (`alpha`, `f_kpa`, `layers`, `Su_tip_layer`,
-  `psi_tip_layer`, `alpha_max_layer`, `f_over_su_max_layer`) come from the layers at the point,
-  clamped to the grid, and only when asked for. Interpolated, they broke what they report: at
+  `psi_tip_layer`, `alpha_max_layer`, `alpha_min_layer`, `f_over_su_max_layer`) come from the
+  layers at the point, clamped to the grid, and only when asked for. Interpolated, they broke what they report: at
   L 10.5 m 10.6 layers where the profile has 11, and at L 12 m, su0 0, k 2, gamma' 8 a tip
   friction of 23.4 kPa over a tip Su of 23.0 kPa (direct 23.0 kPa). NumPy scalars
   such as `int32` and `float32` are accepted.

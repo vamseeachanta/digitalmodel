@@ -1,1 +1,1 @@
-- The passing-ship sweep keeps hull parameters with underscore keys such as `length_scale`; the parametric hull analysis module report records fix F5 and open findings F6 (#6744) and F2 (#6743) (#3327).
+- The passing-ship sweep keeps hull parameters with underscore keys such as `length_scale`; the parametric hull analysis module report records fix F5, notes that main corrected F6 in #6775 (#6744), and links open finding F2 to #6743 (#3327).

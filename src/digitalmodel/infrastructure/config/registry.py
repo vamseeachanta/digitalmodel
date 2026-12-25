@@ -35,8 +35,12 @@ import logging
 import json
 from pathlib import Path
 from typing import Dict, Any, Optional, List, Set
+from collections import OrderedDict
 from functools import lru_cache
+import numpy as np
 import yaml
+
+from digitalmodel.common.validate import positive
 
 logger = logging.getLogger(__name__)
 
@@ -56,8 +60,12 @@ class ConfigRegistry:
     
     Args:
         config_base_path: Base path for configuration files (default: auto-detect from package)
-        cache_maxsize: Maximum size for LRU cache (default: 128)
-        hot_reload_enabled: Enable hot-reload (default: from DM_HOT_RELOAD env var)
+        cache_maxsize: Maximum number of configs kept in the least-recently-used
+            cache (default: 128). A whole number of at least 1; Python and NumPy
+            integers and whole floats are accepted, booleans, NaN, infinity,
+            fractions, text, None and complex values are refused.
+        hot_reload_enabled: Enable hot-reload (default: from DM_HOT_RELOAD env var).
+            ``True``, ``False``, a NumPy boolean or ``None``; other types are refused.
         
     Example:
         >>> registry = ConfigRegistry()
@@ -95,12 +103,19 @@ class ConfigRegistry:
         # Hot reload configuration
         if hot_reload_enabled is None:
             self.hot_reload_enabled = os.environ.get("DM_HOT_RELOAD", "false").lower() == "true"
+        elif isinstance(hot_reload_enabled, (bool, np.bool_)):
+            self.hot_reload_enabled = bool(hot_reload_enabled)
         else:
-            self.hot_reload_enabled = hot_reload_enabled
-            
-        # Cache configuration
-        self._cache_maxsize = cache_maxsize
-        self._config_cache: Dict[str, Dict[str, Any]] = {}
+            raise TypeError(
+                f"hot_reload_enabled must be a boolean or None, got {hot_reload_enabled!r}"
+            )
+
+        # Cache configuration: least recently used entries are evicted first
+        size = positive("cache_maxsize", cache_maxsize)
+        if not size.is_integer():
+            raise ValueError(f"cache_maxsize must be a whole number, got {cache_maxsize!r}")
+        self._cache_maxsize = int(size)
+        self._config_cache: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
         self._discovered_configs: Optional[Dict[str, Path]] = None
         
         # Inheritance tracking for circular reference detection
@@ -472,6 +487,7 @@ class ConfigRegistry:
         # Check cache first
         if name in self._config_cache:
             logger.debug(f"Cache hit for config: {name}")
+            self._config_cache.move_to_end(name)
             return self._config_cache[name]
             
         # Discover configs
@@ -497,10 +513,9 @@ class ConfigRegistry:
         
         # Cache result (respect cache size limit)
         if len(self._config_cache) >= self._cache_maxsize:
-            # Simple FIFO eviction (could use LRU for better performance)
-            first_key = next(iter(self._config_cache))
-            self._config_cache.pop(first_key)
-            logger.debug(f"Cache full, evicted: {first_key}")
+            # Evict the least recently used config (front of the OrderedDict)
+            evicted, _ = self._config_cache.popitem(last=False)
+            logger.debug(f"Cache full, evicted: {evicted}")
             
         self._config_cache[name] = config
         

@@ -35,10 +35,6 @@ KNOWN_GAPS: dict[str, str] = {
     "buildup-horner-skin":
         "#5978: Horner skin uses p* in place of p1hr, unweighted ct and no producing-time "
         "term; s = 3.780 against 2.000",
-    "ipr-vogel-nan-pwf-refused": "#5983: VogelIpr.flow_rate returns 0 for a NaN Pwf",
-    "ipr-linear-nan-pwf-refused": "#5983: LinearIpr.flow_rate returns 0 for a NaN Pwf",
-    "ipr-fetkovich-nan-pwf-refused": "#5983: FetkovichIpr.flow_rate returns 0 for a NaN Pwf",
-    "ipr-composite-nan-pwf-refused": "#5983: CompositeIpr.flow_rate returns 0 for a NaN Pwf",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}

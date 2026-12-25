@@ -1,0 +1,1 @@
+- `check_plate_buckling` now reports a nonzero `sigma_y` in `BucklingResult.not_evaluated` (it never entered the utilization), the `buckling-plate` CLI gives status `NOT ESTABLISHED` for it, and `sigma_x`, `sigma_y`, `tau` and the plate dimensions refuse NaN, infinity, bool, None, text and complex values (#6739).

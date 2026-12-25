@@ -1,6 +1,6 @@
 # LOPA credit limits for bow-tie analysis (#3841). Values only; no standard text.
 # No copy of IEC 61511-1 was held in the standards library when this file was
-# written, so the clause is the commonly cited one and the page is not established.
+# written. Clause numbers are from public sources (#6192); the page is not established.
 schema_version: 1
 editions:
   iec_61511_1_2016:
@@ -14,8 +14,11 @@ editions:
         citation:
           standard: IEC 61511-1
           edition: "2016"
-          clause: "9.4.2 (as commonly cited)"
+          clause: "9.3 (9.4.2 in edition 1, 2003)"
           note: >-
             Risk reduction claimed for one BPCS protection layer, RRF <= 10
-            (PFD >= 0.1). Page not established; clause not checked against a
-            held copy. Verify against the licensed edition before deliverable use.
+            (PFD >= 0.1). Clause 9.3 of the 2016 edition covers the BPCS as a
+            protection layer (2016 contents preview; IChemE Hazards 26 paper 15
+            gives 9.3.4); 9.4 there is common cause failure. Sub-clause and page
+            not established; not checked against a held copy. Verify against the
+            licensed edition before deliverable use.
