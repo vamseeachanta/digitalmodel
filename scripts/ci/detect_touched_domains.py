@@ -104,6 +104,8 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/environmental_load_cases/", ("infrastructure-core", "subsea")),
     # Read by geotechnical/lateral_pile_cases.py (specialized) and counted by the register (subsea), #7317.
     ("data/lateral_pile/", ("specialized", "subsea")),
+    # Read by parametrics/case_spec_examples.py (tests in orcaflex-solver) and counted by the register (subsea), #7287.
+    ("data/case_spec_examples/", ("orcaflex-solver", "subsea")),
     ("data/rao_database.manifest.json", ("subsea",)),
     ("data/drilling_rigs/", ("subsea",)),
     ("data/vessels/", ("subsea",)),
