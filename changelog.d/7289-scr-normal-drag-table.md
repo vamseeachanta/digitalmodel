@@ -1,0 +1,1 @@
+- Catalogue the Reynolds-number normal drag table (Generic Drag), Reynolds-number basis, kinematic viscosity and per-line-type Cdn of the three A05 SCR rows in `data/scr_configurations`, each value checked against the held model files (#7289).
