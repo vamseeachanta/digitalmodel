@@ -72,7 +72,7 @@ def test_every_invariant_break_has_a_known_cause(small, name):
 
 
 def _k_held():
-    return mudmat._depth_factors(0.0, 2.0, 1.0, 2 + math.pi)["dc"] == 1.4
+    return mudmat._depth_factors(0.0, 2.0, 1.0)["dc"] == 1.4
 
 
 def test_hansen_k_step_is_classified_while_main_has_it(small):
@@ -139,7 +139,8 @@ def test_known_cause_rejects_other_breaks(small):
 
 
 # Hand calculations (README, section "Hand checks"). All have D <= B', so the
-# depth-factor change in #6073 does not move them.
+# depth-factor change in #6073 does not move them. The c'-phi cell uses the
+# drained dc = 1 + 0.4 k of #6300 (20,872.992 kN before it).
 HAND = [
     ("clay_footprint", {"B": 2.0, "L_B": 2.0, "D": 1.0, "su": 20.0}, 1133.904368),
     ("clay_loads_B", {"B": 5.0, "L_B": 2.0, "su": 20.0, "V": 1000.0, "h": 0.25, "e": 0.5},
@@ -147,7 +148,7 @@ HAND = [
     ("sand_footprint", {"B": 2.0, "L_B": 2.0, "D": 1.0, "phi": 30.0}, 3135.328513),
     ("sand_loads_B", {"B": 5.0, "L_B": 2.0, "phi": 35.0, "V": 10000.0, "h": 0.1, "e": 0.25},
      27431.708377),
-    ("cphi_loads", {"phi": 20.0, "c": 20.0, "B": 5.0, "V": 1000.0, "h": 0.1}, 20872.992256),
+    ("cphi_loads", {"phi": 20.0, "c": 20.0, "B": 5.0, "V": 1000.0, "h": 0.1}, 20917.069458),
     ("cphi_loads", {"phi": 0.0, "c": 1.0, "B": 5.0, "V": 100.0, "h": 0.05}, 486.553002),
 ]
 
@@ -189,23 +190,30 @@ def test_deckhand_tool_matches_the_table():
     pairs = {"vcap_kn": "vertical_capacity_kn", "sliding_kn": "sliding_capacity_kn",
              "q_ult_kpa": "ultimate_bearing_pressure_kpa", "b_eff_m": "effective_width_m",
              "l_eff_m": "effective_length_m"}
+    bs = _build_script()
+    dc_new = bs._dc_hansen()
     compared = 0
     for c in doc["cells"]:
         row = _direct(c["table"], **c["inputs"])
         if row["deep_embedment"] and not k_held:
             continue  # module now uses arctan(D/B') (#6073); the recorded tool output does not
+        old_dc = dc_new and bs.recorded_dc_is_old(c)
+        if old_dc and bs.recorded_cohesion(c) > 0:
+            continue  # module now uses dc = 1 + 0.4 k (#6300); the recorded output does not
         compared += 1
         for col, key in pairs.items():
             assert row[col] == pytest.approx(c[key], rel=1e-12, abs=1e-12), (c["inputs"], col)
         for col, key in (("Nc", "nc"), ("Nq", "nq"), ("Ngamma", "ngamma"), ("sc", "sc"),
                          ("sq", "sq"), ("sgamma", "sgamma"), ("dc", "dc"), ("dq", "dq"),
                          ("ic", "ic"), ("iq", "iq"), ("igamma", "igamma")):
+            if old_dc and col == "dc":
+                continue  # recorded before #6300; c' = 0, so dc does not reach the capacity
             assert row[col] == pytest.approx(c["factors"][key], rel=1e-12, abs=1e-12)
         assert row["slides"] == (c["vertical_capacity_kn"] == 0)
         # The tool's own arguments reach the module with the same capacity.
         direct = mudmat.mudmat_bearing_capacity(**c["tool_args"])
         assert direct.vertical_capacity_kn == pytest.approx(row["vcap_kn"], rel=1e-15, abs=0)
-    assert compared >= 12
+    assert compared >= (10 if dc_new else 12)
 
 
 def test_refinement_adds_nodes_at_the_pass_fail_boundary():
@@ -465,6 +473,10 @@ def test_deckhand_summary_skips_deep_cells_once_k_follows_arctan():
     res = bs._deckhand(rows)
     assert res["k_held_at_1"] == _k_held()
     assert res["max_rel_diff"] < 1e-12
+    moved = sum(1 for c in doc["cells"] if bs._dc_hansen() and bs.recorded_dc_is_old(c)
+                and bs.recorded_cohesion(c) > 0 and not rows[(c["table"], tuple(sorted(
+                    c["inputs"].items())))]["deep_embedment"])
     if not _k_held():
-        assert len(res["skipped"]) == deep and len(res["cells"]) == 14 - deep
-        assert all(s["reason"].startswith("D >= B'") for s in res["skipped"])
+        assert len(res["skipped"]) == deep + moved and len(res["cells"]) == 14 - deep - moved
+        assert sum(s["reason"].startswith("D >= B'") for s in res["skipped"]) == deep
+        assert sum(s["reason"].startswith("c' > 0") for s in res["skipped"]) == moved

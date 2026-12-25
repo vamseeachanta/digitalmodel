@@ -11,3 +11,9 @@
   drained mudmat sensitivity table and plot are regenerated (baseline 13240.0
   -> 13302.5 kN), and the benchmark case mudmat-drained-embedded-cohesion moves
   to dc 1.2, q 1446.210 kPa, V 52063.58 kN.
+  The mudmat lookup tables (P14 module 10) are rebuilt: 1,539 invariant
+  breaks instead of 1,599, of which 756 (was 816) are at phi' = 0 in
+  cphi_loads, largest drop 15.1 % (was 15.4 %); hand cell H5 is 20,917.07 kN
+  (was 20,872.99). The recorded Deckhand cells predate #6300, so the two with
+  drained c' > 0 are skipped and the four drained c' = 0 cells are compared
+  without dc: 10 of 14 cells are compared.
