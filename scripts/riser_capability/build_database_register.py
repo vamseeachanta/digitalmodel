@@ -35,6 +35,7 @@ INPUTS = (
     ("Tensioners", "data/riser_tensioners/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_design_bases/data.json", "records", "published design bases"),
+    ("Steel catenary risers", "data/scr_field_installations/data.json", "records", "named-field installations"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
