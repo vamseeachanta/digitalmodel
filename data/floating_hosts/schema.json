@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Floating host particulars (public sources)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "database", "units", "conventions", "coverage_gaps", "records"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "database": {"const": "floating_hosts"},
+    "units": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["loa_m", "beam_m", "depth_m", "draft_m", "displacement_t"],
+      "properties": {
+        "loa_m": {"const": "m"}, "beam_m": {"const": "m"}, "depth_m": {"const": "m"},
+        "draft_m": {"const": "m"}, "displacement_t": {"const": "t"}
+      }
+    },
+    "conventions": {"type": "object", "additionalProperties": {"type": "string"}},
+    "coverage_gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["host_type", "status", "reason"],
+        "properties": {
+          "host_type": {"$ref": "#/$defs/host_type"},
+          "status": {"const": "not established"},
+          "reason": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "records": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/record"}}
+  },
+  "$defs": {
+    "host_type": {"enum": ["fpso", "fdpso", "fsru", "drillship", "semi-submersible", "spar", "tlp"]},
+    "length": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "vessel_record", "name", "host_type", "principal_dimensions",
+                   "fairlead_positions", "hang_off_positions", "hull_library_id", "rao_set",
+                   "citation_ids", "gaps"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+        "status": {"const": "cited"},
+        "vessel_record": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "host_type": {"$ref": "#/$defs/host_type"},
+        "principal_dimensions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["loa_m", "beam_m", "depth_m", "draft_m", "displacement_t"],
+          "properties": {
+            "loa_m": {"$ref": "#/$defs/length"}, "beam_m": {"$ref": "#/$defs/length"},
+            "depth_m": {"$ref": "#/$defs/length"}, "draft_m": {"$ref": "#/$defs/length"},
+            "displacement_t": {"type": ["number", "null"], "exclusiveMinimum": 0}
+          }
+        },
+        "fairlead_positions": {"type": "null"},
+        "hang_off_positions": {"type": "null"},
+        "hull_library_id": {"type": ["string", "null"]},
+        "rao_set": {"type": ["string", "null"]},
+        "citation_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+        "gaps": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}
+      }
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "url", "access_date", "fields", "transcribed_in", "reuse_terms"],
+      "properties": {
+        "title": {"type": "string", "minLength": 1},
+        "url": {"type": "string", "pattern": "^https://"},
+        "access_date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+        "fields": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "transcribed_in": {"type": "string", "minLength": 1},
+        "reuse_terms": {"type": "string", "minLength": 1}
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "citation_schema", "citations"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "citation_schema": {"const": "schema.json#/$defs/citation"},
+        "citations": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/citation"}}
+      }
+    }
+  }
+}

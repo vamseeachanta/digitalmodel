@@ -1,0 +1,1 @@
+- Added the cited mooring chain coefficient catalogue, its loader and a solver-neutral mooring line case generator with a worked matrix (part of #7303).

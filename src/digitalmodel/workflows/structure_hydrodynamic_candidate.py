@@ -119,9 +119,14 @@ def _calculate(inputs):
     properties['translational']['cd'].pop('splash')
     # The calculation runs code inherited from the shared buoy base, so the
     # digest covers the module of every class in the MRO (object excluded).
-    code = b''.join(Path(inspect.getfile(cls)).read_bytes()
-                    for cls in DNVRPH103_hydrodynamics_rectangular.__mro__[:-1])
-    return properties, cfg['rho_water'], hashlib.sha256(raw).hexdigest(), hashlib.sha256(code).hexdigest()
+    code = _code_sha256(inspect.getfile(cls) for cls in DNVRPH103_hydrodynamics_rectangular.__mro__[:-1])
+    return properties, cfg['rho_water'], hashlib.sha256(raw).hexdigest(), code
+
+
+def _code_sha256(paths):
+    """SHA-256 of the joined sources with CRLF read as LF (#2120)."""
+    return hashlib.sha256(b''.join(Path(path).read_bytes().replace(b'\r\n', b'\n')
+                                   for path in paths)).hexdigest()
 
 
 def _citations(config, wiki_root):

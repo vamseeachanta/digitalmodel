@@ -218,3 +218,88 @@ def test_invalid_inputs(eva, case):
                 "overflow_tp": dict(tp_lognormal=((1000, 0, 1), (1, 0, 0))),
             }[case]
             _contour(eva, **options)
+
+
+_MASKED = np.ma.masked_array([1.0, 2.0, 3.0, 9.0], mask=[0, 0, 0, 1])
+_GOOD_FIT = dict(loc=5.0, scale=1.0, xi=0.1, n=3, ks_statistic=0.0)
+
+
+@pytest.mark.parametrize("maxima", [
+    [True, False, True, True, False],
+    np.array([True, False, True, True, False]),
+    [1.0, 2.0, np.True_, 4.0],
+    ["3", "4", "5", "6"],
+    np.array(["3", "4", "5", "6"]),
+    _MASKED,
+    [1.0, None, 3.0, 4.0],
+    [1.0, 2.0 + 1j, 3.0, 4.0],
+    np.array([1, 2, 3, 4], dtype="timedelta64[s]"),
+    np.array(["2020", "2021", "2022"], dtype="datetime64[Y]"),
+])
+def test_fit_gev_refuses_non_real_maxima(eva, maxima):
+    # Issue #7413: the float cast read True as 1.0, "3" as 3.0 and dropped masks.
+    with pytest.raises(ValueError, match="annual maxima"):
+        eva.fit_gev(maxima)
+
+
+def test_fit_gev_accepts_int32_and_unmasked_masked_array(eva):
+    data = [4.1, 5.3, 4.8, 6.2, 5.0, 4.4, 5.9]
+    reference = eva.fit_gev(data)
+    unmasked = eva.fit_gev(np.ma.masked_array(data, mask=False))
+    assert unmasked == reference
+    assert eva.fit_gev(np.array([4, 5, 6, 5, 7, 4], dtype=np.int32)).n == 6
+
+
+_BAD_SCALARS = [True, np.True_, "100", None, 100 + 0j, np.nan,
+                np.timedelta64(1, "s"), np.ma.masked_array(100.0, mask=True)]
+
+
+@pytest.mark.parametrize("value", _BAD_SCALARS)
+@pytest.mark.parametrize("which", ["period", "hours"])
+def test_iform_beta_refuses_non_real(eva, which, value):
+    args = {"period": (value, 3.0), "hours": (100.0, value)}[which]
+    with pytest.raises(ValueError):
+        eva.iform_beta(*args)
+
+
+def test_iform_beta_accepts_numpy_integers(eva):
+    assert eva.iform_beta(np.int32(100), np.int64(3)) == eva.iform_beta(100.0, 3.0)
+
+
+@pytest.mark.parametrize("value", _BAD_SCALARS)
+@pytest.mark.parametrize("field", list(_GOOD_FIT))
+def test_gev_fit_refuses_non_real_fields(eva, field, value):
+    with pytest.raises(ValueError):
+        eva.GEVFit(**{**_GOOD_FIT, field: value})
+
+
+@pytest.mark.parametrize("value", _BAD_SCALARS)
+def test_gev_return_level_refuses_non_real_period(eva, value):
+    with pytest.raises(ValueError):
+        eva.gev_return_level(_fit(eva), value)
+
+
+@pytest.mark.parametrize("value", _BAD_SCALARS)
+@pytest.mark.parametrize("field", ["beta", "n_points"])
+def test_iform_contour_refuses_non_real_scalars(eva, field, value):
+    with pytest.raises(ValueError):
+        _contour(eva, **{field: value})
+
+
+@pytest.mark.parametrize("options", [
+    dict(hs_weibull=(1.4, True, 0.5)),
+    dict(hs_weibull=("1.4", "2", "0.5")),
+    dict(hs_weibull=np.ma.masked_array([1.4, 2.0, 0.5], mask=[0, 1, 0])),
+    dict(tp_lognormal=((0.5, 1.2, 0.25), (0.06, 0.25, False))),
+    dict(tp_lognormal=((0.5, 1.2, 0.25), (0.06, 0.25, None))),
+    dict(tp_lognormal=((0.5, 1.2, 0.25), (0.06, 0.25, -0.3 + 0j))),
+])
+def test_iform_contour_refuses_non_real_coefficients(eva, options):
+    with pytest.raises(ValueError):
+        _contour(eva, **options)
+
+
+def test_iform_contour_accepts_numpy_integer_points(eva):
+    hs, tp = _contour(eva, n_points=np.int32(72))
+    reference = _contour(eva)
+    assert np.array_equal(hs, reference[0]) and np.array_equal(tp, reference[1])
