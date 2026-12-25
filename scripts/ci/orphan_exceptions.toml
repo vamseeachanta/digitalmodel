@@ -290,6 +290,7 @@ paths = [
     "tests/riser/test_dnv_f201_design.py",
     "tests/riser/test_effective_tension.py",
     "tests/riser/test_flex_joint_fatigue.py",
+    "tests/riser/test_flex_joint_profile.py",
     "tests/riser_results/test_exchange.py",
     "tests/riser_results/test_native.py",
     "tests/riser_study/test_wall_basis_table.py",
