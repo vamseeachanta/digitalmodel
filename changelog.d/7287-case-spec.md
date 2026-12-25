@@ -1,1 +1,1 @@
-- Solver-neutral case spec and matrix expander (#7287), in progress.
+- Added the solver-neutral case spec schema with full-factorial and seeded Latin hypercube expanders and YAML output (#7287).
