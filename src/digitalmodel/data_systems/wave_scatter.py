@@ -48,6 +48,8 @@ four delayed-mode files, same extract rules and Tp edges);
 Not established here (#7313): a long-term scatter from the NDBC archive
 (NDBC was not reachable from the cloud runs),
 wave direction distributions (the held hourly file keeps no ``MWD`` column),
+tropical cyclone extremes off North West Cape (the 2.9-year Exmouth record
+does not establish return-period values),
 and the regional metocean schema of #7308-#7312.
 """
 
