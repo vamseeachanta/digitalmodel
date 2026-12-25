@@ -968,6 +968,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_materials_module_report.py
+!/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
 !/scripts/reports/build_thermal_module_report.py
 !/scripts/reports/build_hipps_module_report.py
@@ -1005,3 +1006,11 @@ docs/reports/abstracted-hulls/*
 !/docs/reports/modules/materials/changes.json
 !/docs/reports/modules/materials/results.json
 !/docs/reports/modules/materials/manifest.json
+# production_engineering module report (#7109)
+!/docs/reports/modules/production_engineering/
+/docs/reports/modules/production_engineering/*
+!/docs/reports/modules/production_engineering/README.md
+!/docs/reports/modules/production_engineering/index.html
+!/docs/reports/modules/production_engineering/changes.json
+!/docs/reports/modules/production_engineering/results.json
+!/docs/reports/modules/production_engineering/manifest.json

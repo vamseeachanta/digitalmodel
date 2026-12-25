@@ -154,3 +154,24 @@ def test_per_stage_lengths_match_scalar_runs():
         one = loadout_girder(100.0, 1000.0, (10.0, 90.0), (20.0, 20.0), [ballast[i]],
                              [mass[i]], [lcg[i]], length[i])
         assert one.strips[0] == g.strips[i]
+
+
+def test_tied_stages_govern_as_the_first():
+    # W4 sample stages 2 and 3 (after-merge read of #6858): fore ballast
+    # 21750/7 t at both; aft 15000/7 with 750 t cargo on [0, 10], and 9750/7
+    # with 1500 t on [0, 20]. Over the aft 30 m both carry 2892.857 t with
+    # first moment 35892.857 t m, so the loads differ only inside x < 20 and
+    # the peaks (beyond x = 30) are equal in exact arithmetic. The floats put
+    # the second a few ulps higher; the first stage must still govern.
+    hull = BargeDimensions(96.0, 30.0, 6.0, 0.95)
+    section = (SectionElement("deck", 6.0, 0.72), SectionElement("bottom", 0.0, 0.72),
+               SectionElement("sides", 3.0, 0.144, 0.432))
+    r = loadout_girder(100.0, 2000.0, (15.0, 85.0), (30.0, 30.0),
+                       [[15000 / 7, 21750 / 7], [9750 / 7, 21750 / 7]],
+                       [750.0, 1500.0], [5.0, 10.0], [10.0, 20.0])
+    np.testing.assert_allclose(r.max_hogging_t_m[0], r.max_hogging_t_m[1], rtol=1e-12)
+    assert r.governing_stage == 0
+    assert r.peak_t_m == r.max_hogging_t_m.max()
+    check = check_barge_strength(hull, section, r.conditions)
+    assert check.governing_condition == "stage 1"
+    assert check.rule.ms_kn_m == pytest.approx(r.peak_t_m * G_M_S2, rel=1e-15)
