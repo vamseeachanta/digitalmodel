@@ -18,5 +18,10 @@
     "change": "Adds the liquid_cooling loop functions: inventory, a rack loop, CDU exchanger, three-branch manifold and pump worked by hand, and sweeps of facility water temperature and branch loss coefficient. liquid_cooling returned non-finite results from finite inputs (pump_power(1e200, 1e200, 1000, 0.7) gave inf W; a rise of inf K gave zero coolant flow; a 1e-100 m branch raised ZeroDivisionError). These are now refused with ValueError.",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "Adds the cold_plate network: inventory, the module's default 700 W bare-die cold plate worked by hand through the Shah and London channel fits, the Hausen entrance term, the fin efficiency and the Lee et al. spreading resistance, and a coolant flow sweep. cold_plate accepted impossible inputs: a source larger than the plate gave a complex spreading resistance (-0.0185j K/W), a negative aspect ratio gave fRe = 1164.667, a negative power gave a junction of -30.022 C, and zero channels or a zero film coefficient raised ZeroDivisionError. These are now refused with ValueError.",
+    "date": "2026-12-25",
+    "revision": "E"
   }
 ]

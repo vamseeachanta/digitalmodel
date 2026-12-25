@@ -1,4 +1,45 @@
 {
+  "b31_wall": {
+    "f5_huge_integer": "ValueError: smys_pa is too large for a float",
+    "f6_wrong_block": "ValueError: b31_4 must be a LiquidPipeline or None, not tuple",
+    "governing_code": "ASME B31.1",
+    "governing_nominal_thickness_m": 0.01507249466951,
+    "results": [
+      {
+        "code": "ASME B31.1",
+        "mill_tolerance_applied": true,
+        "minimum_thickness_m": 0.01318843283582,
+        "nominal_thickness_m": 0.01507249466951,
+        "pressure_design_thickness_m": 0.01018843283582,
+        "stress_basis_pa": 130000000.0
+      },
+      {
+        "code": "ASME B31.3",
+        "mill_tolerance_applied": true,
+        "minimum_thickness_m": 0.01318843283582,
+        "nominal_thickness_m": 0.01507249466951,
+        "pressure_design_thickness_m": 0.01018843283582,
+        "stress_basis_pa": 130000000.0
+      },
+      {
+        "code": "ASME B31.4",
+        "mill_tolerance_applied": false,
+        "minimum_thickness_m": 0.008296593730602,
+        "nominal_thickness_m": 0.008296593730602,
+        "pressure_design_thickness_m": 0.005296593730602,
+        "stress_basis_pa": 257760000.0
+      },
+      {
+        "code": "ASME B31.8",
+        "mill_tolerance_applied": false,
+        "minimum_thickness_m": 0.009355912476723,
+        "nominal_thickness_m": 0.009355912476723,
+        "pressure_design_thickness_m": 0.006355912476723,
+        "stress_basis_pa": 214800000.0
+      }
+    ],
+    "thinnest_nominal_thickness_m": 0.008296593730602
+  },
   "f1_probe": {
     "equivalent_factor_is_nan": true,
     "slope_finite": true
@@ -11,6 +52,35 @@
     "velocity_m_s": 1.273239544735
   },
   "inputs": {
+    "b31_1": {
+      "allowable_stress_pa": 130000000.0,
+      "joint_efficiency": 1.0,
+      "weld_strength_factor": 1.0,
+      "y": 0.4
+    },
+    "b31_3": {
+      "allowable_stress_pa": 130000000.0,
+      "quality_factor": 1.0,
+      "weld_strength_factor": 1.0,
+      "y": 0.4
+    },
+    "b31_4": {
+      "design_factor": 0.72,
+      "joint_factor": 1.0
+    },
+    "b31_8": {
+      "design_factor": 0.6,
+      "joint_factor": 1.0,
+      "temperature_derating_factor": 1.0
+    },
+    "b31_wall": {
+      "corrosion_allowance_m": 0.003,
+      "mill_tolerance_fraction": 0.125,
+      "outside_diameter_m": 0.27305,
+      "pressure_pa": 10000000.0,
+      "smts_pa": 455000000.0,
+      "smys_pa": 358000000.0
+    },
     "f1_probe": {
       "diameter_m": 0.1,
       "flow_m3_s": 1e-170,
