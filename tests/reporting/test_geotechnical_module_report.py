@@ -440,3 +440,73 @@ def test_report_records_revision_i_and_f23_f24():
     for marker in ("<b>F23, fixed (revision I).</b>", "<b>F24, fixed (revision I).</b>",
                    "Table 4k.", "Table 4l.", "<td>I</td>", "pile_drivability"):
         assert marker in page
+
+
+def _scour_factor(kc, m):
+    """Equations 14 to 16 of Larsen, Fuhrman and Sumer (2016), transcribed independently."""
+    if m > 0.7:
+        return 1.0
+    if m <= 0.4:
+        a, b = 0.557 - 0.912 * (m - 0.25) ** 2, -1.14 + 2.24 * (m - 0.25) ** 2
+    else:
+        a, b = -2.14 * m + 1.46, 3.3 * m - 2.5
+    return 5.0 / 3.0 * kc**a * math.exp(2.3 * b)
+
+
+def assert_scour_oracle(data):
+    """Revision J: pipeline_scour against the published example and hand arithmetic."""
+    ps = data["pipeline_scour"]
+    ex = ps["published_example"]
+    m, kc = 0.43 / (0.43 + 0.86), 0.86 * 10.0 / 0.3
+    close(ex["current_ratio"], m)
+    close(ex["keulegan_carpenter"], kc)
+    close(ex["wave_factor"], _scour_factor(kc, m))
+    close(ex["scour_depth_m"], 0.6 * 0.3 * _scour_factor(kc, m))
+    close(ex["standard_deviation_m"], 0.2 * 0.3 * _scour_factor(kc, m))
+    # printed on page 31: F 0.80, Se/D 0.48 +/- 0.16, Se 0.14 +/- 0.05 m
+    assert ex["wave_factor"] == pytest.approx(0.80, abs=0.01)
+    assert ex["scour_depth_m"] / 0.3 == pytest.approx(0.48, abs=0.01)
+    assert ex["scour_depth_m"] == pytest.approx(0.14, abs=0.005)
+    assert ex["in_checked_range"] is True
+    cur = ps["current_only"]
+    close(cur["scour_depth_m"], 0.18)
+    close(cur["standard_deviation_m"], 0.06)
+    assert (cur["current_ratio"], cur["wave_factor"]) == (1.0, 1.0)
+    wav = ps["waves_only"]
+    close(wav["keulegan_carpenter"], 25.0)
+    close(wav["scour_depth_m"], 0.6 * 0.3 * 5.0 / 3.0 * 25.0**0.5 * math.exp(-2.3))
+    # 0.6 x 5/3 = 1, so S/D = exp(-2.3) KC**0.5 = 0.100259 x 5
+    assert round(wav["scour_depth_m"] / 0.3, 6) == 0.501294
+    b = ps["branch_edges"]
+    close(b["m_0.4_lower"], _scour_factor(28.5, 0.4))
+    close(b["m_0.4_upper"], 5.0 / 3.0 * 28.5 ** (-2.14 * 0.4 + 1.46) * math.exp(2.3 * (3.3 * 0.4 - 2.5)))
+    close(b["m_0.7"], _scour_factor(28.5, 0.7))
+    assert b["m_0.7_above"] == 1.0
+    assert b["m_0.4_upper"] > b["m_0.4_lower"] and b["m_0.7"] < 1.0
+    rf = ps["refusals"]
+    assert rf["waves without a period"].startswith("ValueError: wave_period_s is required")
+    assert rf["current ratio 1.1"].startswith("ValueError: current_ratio must not exceed 1")
+    assert rf["diameter True"].startswith("ValueError: pipe_diameter_m must be a number")
+
+
+def test_committed_scour_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_scour_oracle(data)
+
+
+def test_api_replay_scour_matches_hand_values():
+    assert_scour_oracle(builder().calculate())
+
+
+def test_wrong_scour_value_fails_oracle():
+    data = builder().calculate()
+    data["pipeline_scour"]["published_example"]["wave_factor"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_scour_oracle(data)
+
+
+def test_report_records_revision_j_and_f25():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F25, open (revision J).</b>", "Table 4m.", "Table 4n.", "<td>J</td>",
+                   "pipeline_scour"):
+        assert marker in page

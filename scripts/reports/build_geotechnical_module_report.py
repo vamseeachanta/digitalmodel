@@ -15,7 +15,8 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/geotechnical"
 OUT = "docs/reports/modules/geotechnical"
-MODULES = ("pile_capacity", "piles", "pile_resistance", "gef_cpt", "ags4_cpt", "cpt", "pile_drivability")
+MODULES = ("pile_capacity", "piles", "pile_resistance", "gef_cpt", "ags4_cpt", "cpt", "pile_drivability",
+           "pipeline_scour")
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -118,12 +119,24 @@ CHANGES = [{
         "All are now refused with ValueError. Peak driving stress and blow count are "
         "not compared with a published wave-equation result."
     ),
+}, {
+    "revision": "J", "date": "2026-12-25",
+    "change": (
+        "Adds pipeline_scour (equilibrium scour below a pipe on sand, Larsen, Fuhrman "
+        "and Sumer 2016): API inventory, the published worked example of pages 29 to "
+        "31 (D 0.3 m, Uc 0.43 m/s, Um 0.86 m/s, T 10 s; printed F 0.80 and Se 0.14 m), "
+        "current alone (Se = 0.6 D) and waves alone (the fit reduces to "
+        "S/D = 0.1003 KC^0.5). Open finding F25: the wave factor F jumps at the branch "
+        "edges m = 0.4 and m = 0.7 of the source fit. The checks found no code defect."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
     f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py", f"{PACKAGE}/cpt.py",
     f"{PACKAGE}/pile_drivability.py",
     "tests/geotechnical/test_pile_drivability_inputs_7103.py",
     "tests/geotechnical/test_pile_drivability.py",
+    f"{PACKAGE}/pipeline_scour.py",
+    "tests/geotechnical/test_pipeline_scour.py",
     "scripts/reports/build_geotechnical_module_report.py",
     "tests/reporting/test_geotechnical_module_report.py",
     "tests/geotechnical/test_pile_capacity_inputs_7103.py",
@@ -137,6 +150,12 @@ SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
 INVENTORY = {
+    "pipeline_scour.CURRENT_MEAN_RATIO": ("-", "0.6, the current-only S/D of equation 4 (page 7)."),
+    "pipeline_scour.CURRENT_STD_RATIO": ("-", "0.2, the standard deviation of the current-only S/D (equation 4, page 7)."),
+    "pipeline_scour.KC_CHECKED_RANGE": ("-", "(5.6, 51.0), the KC range over which the source checked the combined-flow fit (Table 1, page 14)."),
+    "pipeline_scour.PipelineScourDepth": ("-", "Mean equilibrium scour depth and its one-standard-deviation scatter [m], KC [-], current ratio m [-], wave factor F [-], and whether KC lies in the range the source checked."),
+    "pipeline_scour.wave_factor": ("KC [-]; current ratio m = Uc / (Uc + Um) [-], 0 to 1.", "F, the scour depth over its current-only value (equations 14 to 16); 1 for m above 0.7; ValueError for KC 0 with waves, m above 1, a boolean or a non-finite value."),
+    "pipeline_scour.pipeline_equilibrium_scour": ("D [m]; Uc [m/s]; optional Um [m/s] and wave period [s], the period required with waves.", "PipelineScourDepth: Se = 0.6 D F and 0.2 D F (equations 4 and 13); zero without flow."),
     "pile_drivability.LumpedPile": ("Masses [kg] (N+1), spring stiffnesses [N/m], areas [m²] and lengths [m] (N each), head to toe.", "Frozen mesh; node depths, a time-step resolution bound 0.1 √(m/k) [s] and a settling dwell [s]; ValueError for a mismatched or nonphysical mesh, a boolean, text or overflowing value (F23, F24)."),
     "pile_drivability.uniform_pile": ("L [m]; A [m²]; E [Pa]; ρ [kg/m³]; N segments (integer).", "LumpedPile: masses ρ A dx with halves at the ends, springs E A / dx, dx = L / N."),
     "pile_drivability.Hammer": ("Ram mass [kg]; delivered energy [J]; cushion stiffness [N/m].", "Validated ram; impact speed √(2 E / m) at the start of simulate."),
@@ -273,6 +292,15 @@ INPUTS = {
         "hammer": {"mass_kg": 2000.0, "energy_j": 1.0e4, "cushion_stiffness_n_m": 1.0e9,
                    "time_step_s": 2.0e-5, "duration_s": 2.0e-3},
     },
+    # Revision J: the published pipeline_scour example (pages 29 to 31) and synthetic
+    # current-only and waves-only cases on the same 0.3 m pipe.
+    "pipeline_scour": {
+        "diameter_m": 0.3,
+        "published_example": {"current_velocity_ms": 0.43, "wave_velocity_ms": 0.86, "wave_period_s": 10.0},
+        "current_only": {"current_velocity_ms": 0.5},
+        "waves_only": {"current_velocity_ms": 0.0, "wave_velocity_ms": 0.75, "wave_period_s": 10.0},
+        "branch_kc": 28.5,
+    },
     # Revision H: synthetic drainage inputs and bands; not a published calibration.
     "cpt_drainage": {
         "rate_m_s": 0.02, "diameter_m": 0.0357, "basis": "vertical",
@@ -380,6 +408,7 @@ def calculate():
         "cpt_strength": cpt_strength(i),
         "cpt_drainage": cpt_drainage(i),
         "drivability": drivability(i),
+        "pipeline_scour": pipeline_scour(i),
         "pile_resistance": resistance,
         "piles": {
             "mixed": vars(mixed), "mixed_closed": vars(mixed_closed), "per_layer": mixed_layers,
@@ -511,6 +540,38 @@ def drivability(i):
                    "max_compressive_stress_pa": list(blow.max_compressive_stress_pa),
                    "settled": blow.settled, "permanent_set_m": blow.permanent_set_m},
         "refusals": refusals,
+    }
+
+
+def pipeline_scour(i):
+    """Revision J: the published example, current alone, waves alone and the branch edges."""
+    from digitalmodel.geotechnical import pipeline_scour as ps
+
+    d = i["pipeline_scour"]
+    dia = d["diameter_m"]
+
+    def case(kwargs):
+        return vars(ps.pipeline_equilibrium_scour(pipe_diameter_m=dia, **kwargs))
+
+    kc = d["branch_kc"]
+    return {
+        "inputs": d,
+        "published_example": case(d["published_example"]),
+        "current_only": case(d["current_only"]),
+        "waves_only": case(d["waves_only"]),
+        "branch_edges": {
+            "m_0.4_lower": ps.wave_factor(kc, 0.4),
+            "m_0.4_upper": ps.wave_factor(kc, math.nextafter(0.4, 1.0)),
+            "m_0.7": ps.wave_factor(kc, 0.7),
+            "m_0.7_above": ps.wave_factor(kc, math.nextafter(0.7, 1.0)),
+        },
+        "refusals": {
+            "waves without a period": _refusal(lambda: ps.pipeline_equilibrium_scour(
+                pipe_diameter_m=dia, current_velocity_ms=0.1, wave_velocity_ms=0.5)),
+            "current ratio 1.1": _refusal(lambda: ps.wave_factor(kc, 1.1)),
+            "diameter True": _refusal(lambda: ps.pipeline_equilibrium_scour(
+                pipe_diameter_m=True, current_velocity_ms=0.5)),
+        },
     }
 
 
@@ -714,6 +775,22 @@ def render(data):
             ("Impact: settled", "no (no soil, so no permanent set)" if not dvi["settled"] else "yes")))
     drive_refusal_rows = "".join(
         f"<tr><td>{esc(k)}</td><td><code>{esc(m)}</code></td></tr>" for k, m in dv["refusals"].items())
+    sc = data["pipeline_scour"]
+    sce, scc, scw, scb = sc["published_example"], sc["current_only"], sc["waves_only"], sc["branch_edges"]
+    scour_rows = "".join(
+        f"<tr><td>{esc(name)}</td><td>{r['current_ratio']:.6f}</td><td>{r['keulegan_carpenter']:.6f}</td>"
+        f"<td>{r['wave_factor']:.6f}</td><td>{r['scour_depth_m']:.6f}</td><td>{r['standard_deviation_m']:.6f}</td>"
+        f"<td>{'yes' if r['in_checked_range'] else 'no'}</td></tr>"
+        for name, r in (("Published example (pages 29 to 31)", sce), ("Current alone, Uc 0.5 m/s", scc),
+                        ("Waves alone, Um 0.75 m/s, T 10 s", scw)))
+    scour_edge_rows = "".join(
+        f"<tr><td>{esc(k)}</td><td>{v:.6f}</td></tr>" for k, v in (
+            ("m = 0.4, lower branch (equation 15)", scb["m_0.4_lower"]),
+            ("m just above 0.4, upper branch (equation 16)", scb["m_0.4_upper"]),
+            ("m = 0.7, upper branch", scb["m_0.7"]),
+            ("m just above 0.7 (F = 1)", scb["m_0.7_above"])))
+    scour_refusal_rows = "".join(
+        f"<tr><td>{esc(k)}</td><td><code>{esc(m)}</code></td></tr>" for k, m in sc["refusals"].items())
     dx = dh["export"]
     drain_rows = "".join(
         f"<tr><td>{r['depth_m']:g}</td><td>{r['consolidation_coefficient_m2_s']:g}</td>"
@@ -849,7 +926,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>&psi; = S<sub>u</sub> / &sigma;'<sub>v</sub>; &alpha; as in Table 2; f = &alpha; S<sub>u</sub>; shaft Q<sub>f</sub> = &pi; D &Sigma; f<sub>i</sub> t<sub>i</sub>; tip Q<sub>p</sub> = N<sub>c</sub> S<sub>u,tip</sub> &pi; D&sup2; / 4 for a closed or plugged tip. An open-ended pile with a stated wall takes the lesser of Q<sub>p</sub> and the unplugged value Q<sub>p</sub> (1 - r&sup2;) + Q<sub>f</sub> r, r = 1 - 2 t<sub>w</sub> / D. Q = Q<sub>f</sub> + Q<sub>p</sub> [S]. In sand (<code>piles</code>), f = min(&beta; &sigma;'<sub>v</sub>, f<sub>lim</sub>) and q = min(N<sub>q</sub> &sigma;'<sub>v</sub>, q<sub>lim</sub>) with the Table 1 values; <code>axial_capacity</code> sums the shaft over clay and sand layers and takes the tip from the last layer through <code>tip_resistance</code> [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
-<p class="caption">Table 3. Module-level public names of <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code>, <code>cpt</code> and <code>pile_drivability</code>.</p>
+<p class="caption">Table 3. Module-level public names of <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code>, <code>cpt</code>, <code>pile_drivability</code> and <code>pipeline_scour</code>.</p>
 <p><b>Pile drivability (revision I).</b> <code>pile_drivability</code> is a Smith lumped-mass model of one hammer blow, with FHWA GEC 12, Volume II, Section 12.3 named as its physical basis in the module docstring; that document was not re-opened for this report. <code>uniform_pile</code> divides a rod of length L into N springs of stiffness E A / dx, dx = L / N, joining N + 1 masses ρ A dx with half masses at the head and toe. The ram starts at √(2 E<sub>h</sub> / m<sub>h</sub>) on an elastic cushion that carries compression only. Each shaft segment and the toe carry an elastic-plastic Smith element (stiffness R<sub>u</sub> / quake, damping J) with no default quake. The time step must not exceed 0.1 √(m / k) over the pile springs, the cushion and each soil element. Each step solves the midpoint momentum balance by Newton iteration, and the energy ledger (kinetic, elastic, plastic and damping work) is evaluated separately from the motion, so its residual measures the scheme [S].</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Single layer: &psi; = 50 / 100 = 0.5; &alpha; = 0.5 &times; 0.5<sup>-0.5</sup> = 0.5 &times; 1.414214 = {s['alpha']:.5f}; f = 0.707107 &times; 50 = {s['unit_skin_friction_kpa']:.3f} kPa. Shaft &pi; &times; 1.0 &times; 20 &times; 35.355 = {s['skin_friction_kn']:.3f} kN; tip 9 &times; 50 &times; &pi; / 4 = {s['end_bearing_kn']:.3f} kN; Q = {s['total_capacity_kn']:.3f} kN [H].</p>
@@ -902,8 +979,17 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4k. <code>uniform_pile</code> and <code>simulate</code> on the synthetic rod.</p>
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{drive_refusal_rows}</tbody></table>
 <p class="caption">Table 4l. <code>pile_drivability</code> refusals (F23 and F24).</p>
+<h3>Pipeline scour (revision J)</h3>
+<p><code>pipeline_scour</code> gives the equilibrium scour depth below a pipe resting on sand, with flow at right angles to it, from the laboratory fits restated by Larsen, Fuhrman and Sumer (2016), J. Waterway, Port, Coastal, Ocean Eng. 142(5), public author version: S<sub>e</sub> = 0.6 D F with one standard deviation 0.2 D F (equations 4 and 13), m = U<sub>c</sub> / (U<sub>c</sub> + U<sub>m</sub>), KC = U<sub>m</sub> T / D, and F = 5/3 KC<sup>a</sup> exp(2.3 b) (equations 14 to 16; F = 1 for m above 0.7) [S].</p>
+<p>Published example, D 0.3 m, U<sub>c</sub> 0.43 m/s, U<sub>m</sub> 0.86 m/s, T 10 s: m = 0.43 / 1.29 = 1/3 and KC = 0.86 &times; 10 / 0.3 = 28.667. With m &le; 0.4, a = 0.557 - 0.912 (1/3 - 0.25)&sup2; = 0.550667 and b = -1.14 + 2.24 (1/3 - 0.25)&sup2; = -1.124444, so F = {sce['wave_factor']:.6f} and S<sub>e</sub> = 0.6 &times; 0.3 &times; F = {sce['scour_depth_m']:.6f} m &plusmn; {sce['standard_deviation_m']:.6f} m. The source prints F 0.80, S<sub>e</sub>/D 0.48 &plusmn; 0.16 and S<sub>e</sub> 0.14 &plusmn; 0.05 m from unrounded velocities (m 0.34, KC 28.5); the API agrees with the printed values to their two figures [H, S]. Current alone (U<sub>c</sub> 0.5 m/s): m = 1, F = 1 and S<sub>e</sub> = 0.6 &times; 0.3 = 0.180 m &plusmn; 0.060 m. Waves alone (U<sub>m</sub> 0.75 m/s, T 10 s): KC = 25, a = 0.557 - 0.912 / 16 = 0.5 and b = -1.14 + 2.24 / 16 = -1, so S/D = 0.6 &times; 5/3 &times; KC<sup>0.5</sup> e<sup>-2.3</sup> = 0.100259 &radic;25 = {scw['scour_depth_m'] / 0.3:.6f}, the square-root form of the waves-only fit [H].</p>
+<table><thead><tr><th>Case</th><th>m [-]</th><th>KC [-]</th><th>F [-]</th><th>S<sub>e</sub> [m]</th><th>Std. dev. [m]</th><th>KC in checked range</th></tr></thead><tbody>{scour_rows}</tbody></table>
+<p class="caption">Table 4m. <code>pipeline_equilibrium_scour</code> on the 0.3 m pipe.</p>
+<table><thead><tr><th>Wave factor at KC 28.5</th><th>F [-]</th></tr></thead><tbody>{scour_edge_rows}</tbody></table>
+<p class="caption">Table 4n. <code>wave_factor</code> at the branch edges of the source fit (F25).</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{scour_refusal_rows}</tbody></table>
+<p class="caption">Table 4o. <code>pipeline_scour</code> refusals.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/geotechnical/test_cpt_correct_7103.py</code> asserts the revision E corrections by hand, the missing-u<sub>2</sub> row and the F20 message. <code>tests/geotechnical/test_cpt_normalise_7103.py</code> asserts the revision F normalisation by hand for both methods, the 2009 exponent against an independent bisection, and the unavailable row and iteration budget. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. Revision G: <code>tests/geotechnical/test_sand_state_ic_7103.py</code> asserts the clean-sand point by hand, the I<sub>c</sub> = 1.6 bound and the F22 refusal; it failed on the unfixed code (3 failed, 3 passed). The report test repeats S<sub>u</sub>, D<sub>r</sub> and &phi;' from the equations. Revision H: the report test repeats V and the regime of each drainage case from the bands, the row count of the export, q<sub>t</sub> and S<sub>u</sub> at 5 m, and checks the round trip; written before the builder change, it failed on the revision G builder (6 failed, 14 passed). Revision I: <code>tests/geotechnical/test_pile_drivability_inputs_7103.py</code> holds the F23 and F24 tests; they failed on the unfixed code (18 failed, 1 passed). The report test repeats the masses, stiffnesses, bounds, the free-rod translation and the impact momentum from the closed forms; written before the builder change, it failed on the revision H builder (6 failed, 18 passed). The existing <code>tests/geotechnical/test_pile_drivability.py</code> holds the module's own verification cases [T]. The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
+<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/geotechnical/test_cpt_correct_7103.py</code> asserts the revision E corrections by hand, the missing-u<sub>2</sub> row and the F20 message. <code>tests/geotechnical/test_cpt_normalise_7103.py</code> asserts the revision F normalisation by hand for both methods, the 2009 exponent against an independent bisection, and the unavailable row and iteration budget. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. Revision G: <code>tests/geotechnical/test_sand_state_ic_7103.py</code> asserts the clean-sand point by hand, the I<sub>c</sub> = 1.6 bound and the F22 refusal; it failed on the unfixed code (3 failed, 3 passed). The report test repeats S<sub>u</sub>, D<sub>r</sub> and &phi;' from the equations. Revision H: the report test repeats V and the regime of each drainage case from the bands, the row count of the export, q<sub>t</sub> and S<sub>u</sub> at 5 m, and checks the round trip; written before the builder change, it failed on the revision G builder (6 failed, 14 passed). Revision I: <code>tests/geotechnical/test_pile_drivability_inputs_7103.py</code> holds the F23 and F24 tests; they failed on the unfixed code (18 failed, 1 passed). The report test repeats the masses, stiffnesses, bounds, the free-rod translation and the impact momentum from the closed forms; written before the builder change, it failed on the revision H builder (6 failed, 18 passed). The existing <code>tests/geotechnical/test_pile_drivability.py</code> holds the module's own verification cases [T]. Revision J: the report test repeats the published example, current alone, waves alone and the four branch-edge factors from an independent transcription of equations 4 and 13 to 16, and checks the printed F, S<sub>e</sub>/D and S<sub>e</sub>; written before the builder change, it failed on the revision I builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_pipeline_scour.py</code> holds the module's own cases [T]. The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>&psi; = S<sub>u</sub>/&sigma;'<sub>v</sub> [-]</th><th>&alpha; [-]</th><th>f [kPa]</th><th>Shaft [kN]</th><th>Q [kN]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 5. Single-layer capacity of the 1.0 m, 20 m pile against &psi; at &sigma;'<sub>v</sub> 100 kPa.</p>
@@ -937,12 +1023,14 @@ nav a {{ margin-right: 1em; }}
 <li><b>Correlation limits.</b> S<sub>u</sub>, D<sub>r</sub> and &phi;' are simplified correlations. The cone factor, the drained or undrained basis and the seven sand conditions are caller assertions; none is established from the CPT here, and no calibration against laboratory or site data is made [S].</li>
 <li><b>F23, fixed (revision I).</b> <code>pile_drivability</code> checked inputs with <code>math.isfinite</code> and a sign test only, and both accept a boolean. <code>uniform_pile(True, ...)</code> built a 1 m pile, <code>Hammer(True, ...)</code> a 1 kg ram, <code>SoilResistance(True, ...)</code> 1 N of resistance, and <code>simulate</code> took True as 1 m/s at every node. A boolean is now refused with ValueError (Table 4l) [S, T].</li>
 <li><b>F24, fixed (revision I).</b> The same checks raised OverflowError for an integer too large for a float (10**400) and TypeError for a text value, where the module promises ValueError for nonphysical inputs. Both are now ValueError [S, T].</li>
+<li><b>F25, open (revision J).</b> The source fit of F has three branches, and <code>wave_factor</code> follows it: at KC 28.5, F steps from {scb['m_0.4_lower']:.6f} to {scb['m_0.4_upper']:.6f} (+{(scb['m_0.4_upper'] / scb['m_0.4_lower'] - 1) * 100:.2f} %) across m = 0.4 and from {scb['m_0.7']:.6f} to 1 (+{(1 / scb['m_0.7'] - 1) * 100:.2f} %) across m = 0.7 (Table 4n). The steps are within the source scatter of 0.2 D F, but a result near either edge depends on the side; whether the source intends a smoothed transition is not established [S].</li>
+<li><b>Scour limits.</b> Laboratory fits, not a design code: a pipe resting on sand, flow normal to the pipe, live-bed conditions assumed (the module does not check sediment mobility; <code>scour.pipeline_scour_depth</code> does), no burial, clay, scour along the pipe or time scale [S].</li>
 <li><b>Drivability limits.</b> One blow on a lumped rod. Peak driving stress, blow count and set are not compared here with a published wave-equation or dynamic-monitoring result; resistance to driving is a caller input, not derived from static capacity [S].</li>
 <li><b>F21, open.</b> <code>read_gef_cpt</code> and <code>read_ags4_cpt</code> need the optional pygef and python-ags4 packages and are not run here; the reader functions they call are [S].</li>
-<li>NOT_EVALUATED: pivot selection and short-rigid-pile applicability (<code>pile_resistance</code> requires the caller to establish both), tension capacity, set-up and cyclic degradation, factors of safety, lateral response loose sand and silt (Table 1 gives no values; CPT-based methods are not covered) CPT interpretation beyond <code>correct_cpt</code>, <code>normalise_cpt</code>, <code>undrained_strength</code> and <code>sand_state</code> (the drainage screen and <code>to_database_rows</code> are inventoried, not worked), inclination correction of the GEF depth, and every module outside <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code> and <code>cpt</code>.</li>
+<li>NOT_EVALUATED: pivot selection and short-rigid-pile applicability (<code>pile_resistance</code> requires the caller to establish both), tension capacity, set-up and cyclic degradation, factors of safety, lateral response loose sand and silt (Table 1 gives no values; CPT-based methods are not covered) CPT interpretation beyond <code>correct_cpt</code>, <code>normalise_cpt</code>, <code>undrained_strength</code> and <code>sand_state</code> (the drainage screen and <code>to_database_rows</code> are inventoried, not worked), inclination correction of the GEF depth, and every module outside <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code>, <code>cpt</code>, <code>pile_drivability</code> and <code>pipeline_scour</code>.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with item 3 of the issue list (<code>py_curves</code> and the lateral modules); item 4, <code>pile_drivability</code>, is covered by revision I. A drivability result should be compared with a published wave-equation case before it is used for hammer selection. A soil classification near an I<sub>c</sub> zone boundary should be reported with both methods, as revision F shows. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
+<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with item 3 of the issue list (<code>py_curves</code> and the lateral modules); item 4, <code>pile_drivability</code>, is covered by revision I, and <code>pipeline_scour</code> of item 8 by revision J (<code>scour</code> and <code>monopile_scour_lateral</code> remain). A scour depth with m near 0.4 or 0.7 should be reported from both sides of the edge (F25). A drivability result should be compared with a published wave-equation case before it is used for hammer selection. A soil classification near an I<sub>c</sub> zone boundary should be reported with both methods, as revision F shows. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -974,12 +1062,15 @@ accepted a boolean cell and a boolean area ratio, raised TypeError for a text
 cell and OverflowError for a huge integer; an infinite u2 gave a wrong
 message; `sand_state` evaluated Dr for a NaN Ic; `pile_drivability` read a
 boolean as 1 and raised OverflowError or TypeError for a huge integer or text)
-and eleven open findings.
+and twelve open findings.
 Revision G works `undrained_strength` and `sand_state`. Revision H works the
 drainage screen and `to_database_rows`. Revision `I` works `pile_drivability`
 (discretisation, free rod, impact momentum and energy ledger) and fixes F23
 (a boolean was read as 1) and F24 (OverflowError and TypeError instead of
-ValueError). The other geotechnical modules are not worked yet.
+ValueError). Revision J works `pipeline_scour` against the published example
+(F 0.797, Se 0.143 m against the printed 0.80 and 0.14 m) and records F25, the
+steps of the source fit at m = 0.4 and 0.7. The other geotechnical modules are
+not worked yet.
 
 Rebuild from the repository root:
 
