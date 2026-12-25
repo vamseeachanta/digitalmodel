@@ -19,6 +19,7 @@ Production files are empty. Tests use invented fixtures.
 | Riser flex, stress and keel joints | `data/riser_joints` | `load_riser_joints(directory)` |
 | Riser tensioners | `data/riser_tensioners` | `load_riser_tensioners(directory)` |
 | Steel catenary riser configurations (Orcina A05 example inputs) | `data/scr_configurations` | `load_scr_configurations(directory)`; `scr_cases.base_case_spec`, `expand_matrix` |
+| Pipelay installation inputs (Orcina E01-E03 S-lay example inputs) | `data/pipelay_installation` | `pipelay_cases.load_pipelay_installation(directory)`, `base_case_spec`, `expand_matrix` |
 | Pile axial capacity (API RP 2GEO Table 1 sand) | `data/pile_axial_capacity` | `load_pile_axial_capacity(directory)` |
 | Mooring chain coefficients (breaking, proof, mass, EA) | `data/mooring_chain` | `load_mooring_chain(directory)`; `mooring_chain_cases.chain_properties`, `expand_cases` |
 
