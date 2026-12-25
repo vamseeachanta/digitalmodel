@@ -23,7 +23,7 @@ Production files are empty. Tests use invented fixtures.
 | Pile axial capacity (API RP 2GEO Table 1 sand) | `data/pile_axial_capacity` | `load_pile_axial_capacity(directory)` |
 | Mooring chain coefficients (breaking, proof, mass, EA) | `data/mooring_chain` | `load_mooring_chain(directory)`; `mooring_chain_cases.chain_properties`, `expand_cases` |
 | Wave scatter (Hs-Tp counts from the NDBC 44008 2023 hourly record, gaps) | `data/wave_scatter` | `wave_scatter.load_wave_scatter(directory)`, `sea_state_cases`, `expand_matrix`; rebuild with `python -m digitalmodel.data_systems.wave_scatter` |
-| Regional metocean (Gulf of Mexico hurricane extremes, API Bulletin 2INT-MET 2007; United States East Coast NDBC 44008 scatter reference and ISD 992790 wind statistics) | `data/regional_metocean` | `regional_metocean.load_regional_metocean(directory)`, `extreme_values`, `expand_metocean_cases`, `operational_cases`, `expand_operational_matrix`; check with `python -m digitalmodel.data_systems.regional_metocean --check` |
+| Regional metocean (Gulf of Mexico hurricane extremes, API Bulletin 2INT-MET 2007; North Sea Hywind Buchan Deep extremes, Metocean Design Basis RE2014-002 Rev 2; United States East Coast NDBC 44008 scatter reference and ISD 992790 wind statistics) | `data/regional_metocean` | `regional_metocean.load_regional_metocean(directory)`, `extreme_values`, `expand_metocean_cases`, `operational_cases`, `expand_operational_matrix`; check with `python -m digitalmodel.data_systems.regional_metocean --check` |
 
 Table 1. Catalogue entry points; directories are repository-relative.
 
