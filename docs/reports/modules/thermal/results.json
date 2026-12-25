@@ -16,6 +16,20 @@
       0.8,
       0.9
     ],
+    "natick": {
+      "sweep_current_m_s": [
+        0.1,
+        0.25,
+        0.5,
+        1.0
+      ],
+      "sweep_h_internal": [
+        1.0,
+        3.0,
+        5.0,
+        10.0
+      ]
+    },
     "row": {
       "liquid_fraction": 0.0,
       "n_racks": 10,
@@ -124,6 +138,352 @@
       "supply_ratio": 1.1
     }
   ],
+  "natick": {
+    "cap_area_m2": 10.049485166765075,
+    "current_sweep": [
+      {
+        "bounding_all_heat_through_hull": {
+          "hull_flux_w_m2": 2185.337438898012,
+          "hull_outer_rise_k_mean": 10.090966567415947
+        },
+        "discharge_rise_k": 0.9880755352182984,
+        "gas_flow_kg_s": 19.23076923076923,
+        "h_external": 216.56373790341712,
+        "hull_flux_w_m2": 26.058979326273526,
+        "hull_outer_rise_k": 0.12032937544648072,
+        "hull_share": 0.011924464781701696,
+        "inputs": {
+          "current_m_s": 0.1,
+          "h_internal": 3.0,
+          "hx_effectiveness": 0.8,
+          "q_it_w": 240000.0,
+          "server_rise_k": 12.0,
+          "sw_rise_k_design": 1.0,
+          "t_sw_c": 10.0,
+          "vessel": {
+            "area_m2": 109.82285652005463,
+            "cap_length": 1.0,
+            "diameter": 2.8,
+            "length": 12.2,
+            "wall_t": 0.025
+          }
+        },
+        "q_hull_w": 2861.871547608407,
+        "q_hx_w": 237138.1284523916,
+        "seawater_flow_kg_s": 60.150375939849624,
+        "seawater_flow_m3_min": 3.51414075597953,
+        "t_cold_aisle_c": 12.821133028274476,
+        "t_discharge_c": 10.988075535218298,
+        "t_hot_aisle_c": 24.821133028274474,
+        "ua_hull_w_k": 324.4335550133094
+      },
+      {
+        "bounding_all_heat_through_hull": {
+          "hull_flux_w_m2": 2185.337438898012,
+          "hull_outer_rise_k_mean": 4.848202602645212
+        },
+        "discharge_rise_k": 0.9879921243052863,
+        "gas_flow_kg_s": 19.23076923076923,
+        "h_external": 450.7520864960712,
+        "hull_flux_w_m2": 26.24126031728972,
+        "hull_outer_rise_k": 0.058216614195347585,
+        "hull_share": 0.012007875694712967,
+        "inputs": {
+          "current_m_s": 0.25,
+          "h_internal": 3.0,
+          "hx_effectiveness": 0.8,
+          "q_it_w": 240000.0,
+          "server_rise_k": 12.0,
+          "sw_rise_k_design": 1.0,
+          "t_sw_c": 10.0,
+          "vessel": {
+            "area_m2": 109.82285652005463,
+            "cap_length": 1.0,
+            "diameter": 2.8,
+            "length": 12.2,
+            "wall_t": 0.025
+          }
+        },
+        "q_hull_w": 2881.890166731112,
+        "q_hx_w": 237118.10983326889,
+        "seawater_flow_kg_s": 60.150375939849624,
+        "seawater_flow_m3_min": 3.51414075597953,
+        "t_cold_aisle_c": 12.819881864579305,
+        "t_discharge_c": 10.987992124305286,
+        "t_hot_aisle_c": 24.819881864579305,
+        "ua_hull_w_k": 326.7492933555946
+      },
+      {
+        "bounding_all_heat_through_hull": {
+          "hull_flux_w_m2": 2185.337438898012,
+          "hull_outer_rise_k_mean": 2.7845611771754486
+        },
+        "discharge_rise_k": 0.9879589714071706,
+        "gas_flow_kg_s": 19.23076923076923,
+        "h_external": 784.8049656121162,
+        "hull_flux_w_m2": 26.31371058675283,
+        "hull_outer_rise_k": 0.033528980752853925,
+        "hull_share": 0.012041028592829994,
+        "inputs": {
+          "current_m_s": 0.5,
+          "h_internal": 3.0,
+          "hx_effectiveness": 0.8,
+          "q_it_w": 240000.0,
+          "server_rise_k": 12.0,
+          "sw_rise_k_design": 1.0,
+          "t_sw_c": 10.0,
+          "vessel": {
+            "area_m2": 109.82285652005463,
+            "cap_length": 1.0,
+            "diameter": 2.8,
+            "length": 12.2,
+            "wall_t": 0.025
+          }
+        },
+        "q_hull_w": 2889.8468622791984,
+        "q_hx_w": 237110.1531377208,
+        "seawater_flow_kg_s": 60.150375939849624,
+        "seawater_flow_m3_min": 3.51414075597953,
+        "t_cold_aisle_c": 12.81938457110755,
+        "t_discharge_c": 10.98795897140717,
+        "t_hot_aisle_c": 24.81938457110755,
+        "ua_hull_w_k": 327.66990020441847
+      },
+      {
+        "bounding_all_heat_through_hull": {
+          "hull_flux_w_m2": 2185.337438898012,
+          "hull_outer_rise_k_mean": 1.5993104218050225
+        },
+        "discharge_rise_k": 0.9879398471695868,
+        "gas_flow_kg_s": 19.23076923076923,
+        "h_external": 1366.4248097824463,
+        "hull_flux_w_m2": 26.355503499135416,
+        "hull_outer_rise_k": 0.01928792811024236,
+        "hull_share": 0.012060152830413944,
+        "inputs": {
+          "current_m_s": 1.0,
+          "h_internal": 3.0,
+          "hx_effectiveness": 0.8,
+          "q_it_w": 240000.0,
+          "server_rise_k": 12.0,
+          "sw_rise_k_design": 1.0,
+          "t_sw_c": 10.0,
+          "vessel": {
+            "area_m2": 109.82285652005463,
+            "cap_length": 1.0,
+            "diameter": 2.8,
+            "length": 12.2,
+            "wall_t": 0.025
+          }
+        },
+        "q_hull_w": 2894.4366792993465,
+        "q_hx_w": 237105.56332070066,
+        "seawater_flow_kg_s": 60.150375939849624,
+        "seawater_flow_m3_min": 3.51414075597953,
+        "t_cold_aisle_c": 12.819097707543792,
+        "t_discharge_c": 10.987939847169587,
+        "t_hot_aisle_c": 24.81909770754379,
+        "ua_hull_w_k": 328.200999159298
+      }
+    ],
+    "f6_effectiveness_1_5": "ValueError: hx_effectiveness must be in (0, 1], got 1.5",
+    "h_internal_sweep": [
+      {
+        "bounding_all_heat_through_hull": {
+          "hull_flux_w_m2": 2185.337438898012,
+          "hull_outer_rise_k_mean": 2.7845611771754486
+        },
+        "discharge_rise_k": 0.995917138000765,
+        "gas_flow_kg_s": 19.23076923076923,
+        "h_external": 784.8049656121162,
+        "hull_flux_w_m2": 8.922431184782866,
+        "hull_outer_rise_k": 0.011368979014835526,
+        "hull_share": 0.004082861999235291,
+        "inputs": {
+          "current_m_s": 0.5,
+          "h_internal": 1.0,
+          "hx_effectiveness": 0.8,
+          "q_it_w": 240000.0,
+          "server_rise_k": 12.0,
+          "sw_rise_k_design": 1.0,
+          "t_sw_c": 10.0,
+          "vessel": {
+            "area_m2": 109.82285652005463,
+            "cap_length": 1.0,
+            "diameter": 2.8,
+            "length": 12.2,
+            "wall_t": 0.025
+          }
+        },
+        "q_hull_w": 979.8868798164698,
+        "q_hx_w": 239020.11312018352,
+        "seawater_flow_kg_s": 60.150375939849624,
+        "seawater_flow_m3_min": 3.51414075597953,
+        "t_cold_aisle_c": 12.938757070011471,
+        "t_discharge_c": 10.995917138000765,
+        "t_hot_aisle_c": 24.93875707001147,
+        "ua_hull_w_k": 109.62227434325078
+      },
+      {
+        "bounding_all_heat_through_hull": {
+          "hull_flux_w_m2": 2185.337438898012,
+          "hull_outer_rise_k_mean": 2.7845611771754486
+        },
+        "discharge_rise_k": 0.9879589714071706,
+        "gas_flow_kg_s": 19.23076923076923,
+        "h_external": 784.8049656121162,
+        "hull_flux_w_m2": 26.31371058675283,
+        "hull_outer_rise_k": 0.033528980752853925,
+        "hull_share": 0.012041028592829994,
+        "inputs": {
+          "current_m_s": 0.5,
+          "h_internal": 3.0,
+          "hx_effectiveness": 0.8,
+          "q_it_w": 240000.0,
+          "server_rise_k": 12.0,
+          "sw_rise_k_design": 1.0,
+          "t_sw_c": 10.0,
+          "vessel": {
+            "area_m2": 109.82285652005463,
+            "cap_length": 1.0,
+            "diameter": 2.8,
+            "length": 12.2,
+            "wall_t": 0.025
+          }
+        },
+        "q_hull_w": 2889.8468622791984,
+        "q_hx_w": 237110.1531377208,
+        "seawater_flow_kg_s": 60.150375939849624,
+        "seawater_flow_m3_min": 3.51414075597953,
+        "t_cold_aisle_c": 12.81938457110755,
+        "t_discharge_c": 10.98795897140717,
+        "t_hot_aisle_c": 24.81938457110755,
+        "ua_hull_w_k": 327.66990020441847
+      },
+      {
+        "bounding_all_heat_through_hull": {
+          "hull_flux_w_m2": 2185.337438898012,
+          "hull_outer_rise_k_mean": 2.7845611771754486
+        },
+        "discharge_rise_k": 0.9802660195517738,
+        "gas_flow_kg_s": 19.23076923076923,
+        "h_external": 784.8049656121162,
+        "hull_flux_w_m2": 43.12540629199111,
+        "hull_outer_rise_k": 0.05495047582727135,
+        "hull_share": 0.019733980448226673,
+        "inputs": {
+          "current_m_s": 0.5,
+          "h_internal": 5.0,
+          "hx_effectiveness": 0.8,
+          "q_it_w": 240000.0,
+          "server_rise_k": 12.0,
+          "sw_rise_k_design": 1.0,
+          "t_sw_c": 10.0,
+          "vessel": {
+            "area_m2": 109.82285652005463,
+            "cap_length": 1.0,
+            "diameter": 2.8,
+            "length": 12.2,
+            "wall_t": 0.025
+          }
+        },
+        "q_hull_w": 4736.155307574401,
+        "q_hx_w": 235263.8446924256,
+        "seawater_flow_kg_s": 60.150375939849624,
+        "seawater_flow_m3_min": 3.51414075597953,
+        "t_cold_aisle_c": 12.7039902932766,
+        "t_discharge_c": 10.980266019551774,
+        "t_hot_aisle_c": 24.7039902932766,
+        "ua_hull_w_k": 544.1360971223561
+      },
+      {
+        "bounding_all_heat_through_hull": {
+          "hull_flux_w_m2": 2185.337438898012,
+          "hull_outer_rise_k_mean": 2.7845611771754486
+        },
+        "discharge_rise_k": 0.9621104291291829,
+        "gas_flow_kg_s": 19.23076923076923,
+        "h_external": 784.8049656121162,
+        "hull_flux_w_m2": 82.80149776777802,
+        "hull_outer_rise_k": 0.10550582806671742,
+        "hull_share": 0.03788957087081795,
+        "inputs": {
+          "current_m_s": 0.5,
+          "h_internal": 10.0,
+          "hx_effectiveness": 0.8,
+          "q_it_w": 240000.0,
+          "server_rise_k": 12.0,
+          "sw_rise_k_design": 1.0,
+          "t_sw_c": 10.0,
+          "vessel": {
+            "area_m2": 109.82285652005463,
+            "cap_length": 1.0,
+            "diameter": 2.8,
+            "length": 12.2,
+            "wall_t": 0.025
+          }
+        },
+        "q_hull_w": 9093.497008996308,
+        "q_hx_w": 230906.50299100368,
+        "seawater_flow_kg_s": 60.150375939849624,
+        "seawater_flow_m3_min": 3.51414075597953,
+        "t_cold_aisle_c": 12.431656436937729,
+        "t_discharge_c": 10.962110429129183,
+        "t_hot_aisle_c": 24.43165643693773,
+        "ua_hull_w_k": 1078.4947272233676
+      }
+    ],
+    "inputs": {
+      "sweep_current_m_s": [
+        0.1,
+        0.25,
+        0.5,
+        1.0
+      ],
+      "sweep_h_internal": [
+        1.0,
+        3.0,
+        5.0,
+        10.0
+      ]
+    },
+    "worked": {
+      "bounding_all_heat_through_hull": {
+        "hull_flux_w_m2": 2185.337438898012,
+        "hull_outer_rise_k_mean": 2.7845611771754486
+      },
+      "discharge_rise_k": 0.9879589714071706,
+      "gas_flow_kg_s": 19.23076923076923,
+      "h_external": 784.8049656121162,
+      "hull_flux_w_m2": 26.31371058675283,
+      "hull_outer_rise_k": 0.033528980752853925,
+      "hull_share": 0.012041028592829994,
+      "inputs": {
+        "current_m_s": 0.5,
+        "h_internal": 3.0,
+        "hx_effectiveness": 0.8,
+        "q_it_w": 240000.0,
+        "server_rise_k": 12.0,
+        "sw_rise_k_design": 1.0,
+        "t_sw_c": 10.0,
+        "vessel": {
+          "area_m2": 109.82285652005463,
+          "cap_length": 1.0,
+          "diameter": 2.8,
+          "length": 12.2,
+          "wall_t": 0.025
+        }
+      },
+      "q_hull_w": 2889.8468622791984,
+      "q_hx_w": 237110.1531377208,
+      "seawater_flow_kg_s": 60.150375939849624,
+      "seawater_flow_m3_min": 3.51414075597953,
+      "t_cold_aisle_c": 12.81938457110755,
+      "t_discharge_c": 10.98795897140717,
+      "t_hot_aisle_c": 24.81938457110755,
+      "ua_hull_w_k": 327.66990020441847
+    }
+  },
   "worked": {
     "classes": [
       "recommended",

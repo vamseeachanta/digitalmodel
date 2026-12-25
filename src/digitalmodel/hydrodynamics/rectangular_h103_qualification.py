@@ -142,6 +142,22 @@ def _axis_diagnostics(
     # aspect_ratio < 1 selects plate; equality selects prism. This is a legacy
     # branch boundary, not a source-backed engineering applicability limit.
     branch = "plate" if streamwise_ratio < 1 else "prism"
+    # Bound the sqrt(ab) reference: a <= sqrt(ab) <= b, so the streamwise
+    # ratio over any face width between the shortest and longest side lies
+    # in [c/b, c/a]. A ratio on unity (rel_tol=1e-9) counts as prism, as
+    # equality does in the legacy branch.
+    ratio_bounds = (c / b, c / a)
+    for value in ratio_bounds:
+        _positive("derived geometry", value)
+
+    def _is_prism(ratio: float) -> bool:
+        return ratio >= 1 or math.isclose(ratio, 1, rel_tol=1e-9)
+
+    sensitivity = (
+        "BRANCH_STABLE"
+        if _is_prism(ratio_bounds[0]) == _is_prism(ratio_bounds[1])
+        else "BRANCH_SENSITIVE"
+    )
     domain = plate if branch == "plate" else prism
     geometry = "PLATE_APPROXIMATION"
     if branch == "prism":
@@ -154,6 +170,8 @@ def _axis_diagnostics(
         "projected_aspect_ratio": projected_ratio,
         "streamwise_aspect_ratio": streamwise_ratio,
         "drag_branch": branch,
+        "streamwise_ratio_bounds": ratio_bounds,
+        "drag_branch_sensitivity": sensitivity,
         "drag_geometry": geometry,
         "drag_lookup_status": (
             "NOT_EVALUATED"
@@ -187,6 +205,17 @@ def qualify_rectangular_h103(
     projections, before perforation corrections. Supplied domains describe
     original finite table nodes, never the infinity replacement. Beyond them
     the API reports OUTSIDE_SUPPLIED_DOMAIN and performs no interpolation.
+
+    ``streamwise_ratio_bounds`` is (c/b, c/a): the streamwise ratio with the
+    longest and the shortest face side in place of the legacy sqrt(ab)
+    reference, which lies between them. ``drag_branch_sensitivity`` is
+    BRANCH_SENSITIVE when the two ends fall on different sides of the legacy
+    plate/prism boundary (a ratio on unity, rel_tol=1e-9, is prism). These
+    bound the reference-width choice only; they are not drag coefficients.
+
+    Accepted domain: each dimension is a finite positive real scalar (Python
+    or NumPy; booleans, None, NaN, complex, text, dates and masked values are
+    refused by digitalmodel.common.validate.positive).
 
     Example: qualify_rectangular_h103(length_m=8, width_m=2, height_m=1).
     These synthetic dimensions define geometry only; no engineering properties
