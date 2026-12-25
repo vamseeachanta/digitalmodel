@@ -100,12 +100,13 @@ def test_block_b_with_unequal_ca_turned_90_30_matches_hand_turns(tmp_path):
     assert hydro["drag_cd_area_m2"] == pytest.approx([0.0, 0.0, 56 * 1.3125 * 1.14], rel=1e-12)
 
 
-def test_turned_part_with_drag_area_leaves_drag_not_established(tmp_path):
+def test_turned_part_with_drag_area_turns_its_drag(tmp_path):
+    # Drag of turned parts is R D R^T since #7305 (test_lift_assembly_turned_drag_7305.py).
     copy = _edited_copy(tmp_path, {"Block B": {"InitialAttitude": [0.0, 0.0, 30.0]}})
     hydro = assembly_lumped_hydrodynamics(copy, "Main Buoy")
-    assert hydro["drag_cd_area_m2"] is None
+    assert hydro["drag_cd_area_m2"] == pytest.approx([4.6, 4.6, 56 * 1.3125 * 1.14], rel=1e-12)
     assert hydro["slam_area_m2"] == pytest.approx(56 * 1.3125, rel=1e-12)
-    assert any("Block B" in gap and "drag" in gap for gap in hydro["not_established"])
+    assert not any("drag of the turned" in gap for gap in hydro["not_established"])
 
 
 def test_turned_part_with_slam_area_leaves_slam_not_established(tmp_path):
