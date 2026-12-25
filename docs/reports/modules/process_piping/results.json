@@ -42,6 +42,8 @@
   },
   "bolting": {
     "bolt_count_6": "ValueError: supported bolt counts are 4, 8, 12, 16 and 32",
+    "f12_huge_bolt_count": "ValueError: bolt_count is too large for a float",
+    "f12_subnormal_gasket_area": "ValueError: assembly gasket stress overflowed a float; check the input magnitudes",
     "passes_8_bolts": [
       {
         "bolt_order": [
