@@ -21,9 +21,17 @@ cut into slices; each slice takes the friction at its mid-depth, except the
 last, which carries the tip values (the convention of ``axial_capacity``). Water depth is carried for the solver but does not enter
 the capacity, which depends on effective stress only.
 
+Tension (``load_direction="tension"``): the static axial pullout capacity is
+taken as Qf, the total shaft friction of the same profile, with no end bearing.
+API RP 2A-WSD 21st ed. Sec. 6.4.1 states that the pullout capacity should not
+exceed Qf, so the value is the upper bound of that clause. The unit friction is
+the compression value; for sand that follows Sec. 6.4.3, where K = 0.8 holds for
+both tension and compression of open-ended unplugged pipe piles. Not established:
+the matching API RP 2GEO (2011) clause locator, any reduction of unit friction in
+tension, and the submerged pile and plug weight, which are not added.
+
 Not covered here (see #7316): CPT-based methods (ICP-05, UWA-05, Fugro-05,
-NGI-05), t-z and Q-z curves, tension capacity, profiles read from the geotechnical
-database and benchmark piles.
+NGI-05), profiles read from the geotechnical database and benchmark piles.
 """
 
 from __future__ import annotations
@@ -40,6 +48,16 @@ DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "pile_axial_c
 
 # Top-level keys of every case spec.
 CASE_SCHEMA = ("case_id", "geometry", "material", "environment", "soil", "load_case", "method")
+
+LOAD_DIRECTIONS = ("compression", "tension")
+
+TENSION_SOURCE = ("API RP 2A-WSD 21st ed. Sec. 6.4.1 (pullout capacity not above Qf, "
+                  "the total skin friction) and Sec. 6.4.3 (K = 0.8 in tension and compression)")
+TENSION_GAPS = (
+    "API RP 2GEO (2011) clause locator for the pullout limit: not established",
+    "reduction of unit shaft friction in tension: not established, compression value used",
+    "submerged pile weight and plug weight: not added to the pullout capacity",
+)
 
 
 def sand_parameters_from_catalogue(
@@ -125,18 +143,25 @@ def expand_cases(
     wall_thickness_ratio: float | None = None,
     tip_condition: str | None = None,
     slice_m: float = 1.0,
+    load_direction: str = "compression",
 ) -> list[dict[str, Any]]:
     """Expand ranges into solver-neutral static axial case specs.
 
-    Give exactly one tip basis: ``wall_thickness_ratio`` (t/D, the plugged and
-    unplugged comparison of API RP 2GEO Sec. 8.1.2 is made) or ``tip_condition``
-    ("closed", "plugged" or "open_lower_bound").
+    For compression give exactly one tip basis: ``wall_thickness_ratio`` (t/D,
+    the plugged and unplugged comparison of API RP 2GEO Sec. 8.1.2 is made) or
+    ``tip_condition`` ("closed", "plugged" or "open_lower_bound"). A tension
+    case (``load_direction="tension"``) has no end bearing and needs no tip
+    basis; one given is carried in the geometry.
 
     Returns:
         One dict per combination, in the order water depth, diameter,
         penetration, profile; keys as in ``CASE_SCHEMA``.
     """
-    if (wall_thickness_ratio is None) == (tip_condition is None):
+    if load_direction not in LOAD_DIRECTIONS:
+        raise ValueError(f"load_direction must be one of {LOAD_DIRECTIONS}, not {load_direction!r}")
+    if wall_thickness_ratio is not None and tip_condition is not None:
+        raise ValueError("give exactly one of wall_thickness_ratio or tip_condition")
+    if load_direction == "compression" and wall_thickness_ratio is None and tip_condition is None:
         raise ValueError("give exactly one of wall_thickness_ratio or tip_condition")
     if wall_thickness_ratio is not None:
         (ratio,) = _positive_list("wall_thickness_ratio", [wall_thickness_ratio])
@@ -155,14 +180,15 @@ def expand_cases(
     for depth, diameter, penetration, profile in itertools.product(
             depths, diameters, penetrations, soil_profiles):
         wall = None if wall_thickness_ratio is None else wall_thickness_ratio * diameter
+        suffix = "-tension" if load_direction == "tension" else ""
         cases.append({
-            "case_id": (f"wd{depth:g}-d{diameter:g}-l{penetration:g}-{profile['name']}"),
+            "case_id": (f"wd{depth:g}-d{diameter:g}-l{penetration:g}-{profile['name']}{suffix}"),
             "geometry": {"outer_diameter_m": diameter, "wall_thickness_m": wall,
                          "penetration_m": penetration, "tip_condition": tip_condition},
             "material": {"type": "steel pipe pile"},
             "environment": {"water_depth_m": depth},
             "soil": {**profile, "slice_m": slice_m},
-            "load_case": {"type": "static_axial_compression"},
+            "load_case": {"type": f"static_axial_{load_direction}"},
             "method": "API RP 2GEO (2011) Sec. 8.1.2 to 8.1.4",
         })
     return cases
@@ -241,21 +267,49 @@ def _layers(case: dict[str, Any], directory: str | Path) -> list[dict[str, Any]]
 def evaluate_case(
     case: dict[str, Any], catalogue_directory: str | Path = DEFAULT_CATALOGUE
 ) -> dict[str, Any]:
-    """Static axial compressive capacity (kN) of one case spec."""
+    """Static axial capacity (kN) of one case spec, in compression or tension.
+
+    A ``static_axial_tension`` case returns the shaft friction Qf as its
+    capacity, with zero end bearing (API RP 2A-WSD 21st ed. Sec. 6.4.1), and
+    lists its gaps under ``not_established``.
+    """
     geometry = case["geometry"]
+    load_type = case["load_case"]["type"]
+    if load_type not in {f"static_axial_{d}" for d in LOAD_DIRECTIONS}:
+        raise ValueError(f"unknown load case type {load_type!r}")
+    tension = load_type == "static_axial_tension"
+    wall, tip_condition = geometry["wall_thickness_m"], geometry["tip_condition"]
+    if tension and wall is None and tip_condition is None:
+        # The shaft friction does not depend on the tip basis; the end bearing
+        # that axial_capacity needs one for is discarded in tension.
+        tip_condition = "closed"
     result = axial_capacity(
         pile_diameter_m=geometry["outer_diameter_m"],
         pile_length_m=geometry["penetration_m"],
         layers=_layers(case, catalogue_directory),
-        wall_thickness_m=geometry["wall_thickness_m"],
-        tip_condition=geometry["tip_condition"],
+        wall_thickness_m=wall,
+        tip_condition=tip_condition,
     )
+    sources = result.sand_sources or ["API RP 2GEO (2011) Sec. 8.1.3, Eq. 17, 18 and 20"]
+    if tension:
+        return {
+            "case_id": case["case_id"],
+            "load_direction": "tension",
+            "total_capacity_kn": result.skin_friction_kn,
+            "skin_friction_kn": result.skin_friction_kn,
+            "end_bearing_kn": 0.0,
+            "tip_basis": "none (tension: no end bearing)",
+            "sources": [*sources, TENSION_SOURCE],
+            "not_established": list(TENSION_GAPS),
+            "method": case["method"],
+        }
     return {
         "case_id": case["case_id"],
+        "load_direction": "compression",
         "total_capacity_kn": result.total_capacity_kn,
         "skin_friction_kn": result.skin_friction_kn,
         "end_bearing_kn": result.end_bearing_kn,
         "tip_basis": result.tip_condition,
-        "sources": result.sand_sources or ["API RP 2GEO (2011) Sec. 8.1.3, Eq. 17, 18 and 20"],
+        "sources": sources,
         "method": case["method"],
     }
