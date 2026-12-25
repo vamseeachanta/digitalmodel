@@ -1,0 +1,1 @@
+- `geotechnical.liquefaction` refuses booleans, text, NaN, infinite and too-large inputs and a malformed layer list with ValueError (F35); the geotechnical module report revision R works the Seed-Idriss screen on a synthetic three-layer profile by hand and records F36, the MSF constant 174 against 10^2.24 (#7103). Earlier revisions' values are unchanged.

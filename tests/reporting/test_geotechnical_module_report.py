@@ -900,3 +900,52 @@ def test_report_records_revision_q_and_f34():
     for marker in ("<b>F34, fixed (revision Q).</b>", "Table 4ab.", "Table 4ac.", "<td>Q</td>",
                    "assemble_py_family"):
         assert marker in page
+
+
+def assert_liquefaction_oracle(data):
+    # Revision R, synthetic three layers, a_max 0.25 g, Mw 7.0 (Seed-Idriss as held,
+    # Youd et al. 2001): rd by depth branch, CSR = 0.65 a sv/sv' rd,
+    # CRR7.5 = 1/(34-N) + N/135 + 50/(10N+45)^2 - 1/200 (cap 2.0 at N >= 30),
+    # MSF = 174 / Mw^2.56, FS = CRR / CSR x MSF.
+    lq = data["liquefaction"]
+    s = lq["inputs"]
+    msf = 174.0 / s["magnitude"] ** 2.56
+    assert lq["msf"] == pytest.approx(msf, rel=1e-12)
+    rd_hand = {6.0: 1 - 0.00765 * 6, 12.0: 1.174 - 0.0267 * 12, 25.0: 0.744 - 0.008 * 25}
+    for given, got in zip(s["layers"], lq["layers"]):
+        z, n = given["depth_m"], given["N1_60cs"]
+        rd = rd_hand[z]
+        csr = 0.65 * s["pga_g"] * given["sigma_v_kpa"] / given["sigma_v_eff_kpa"] * rd
+        crr = 2.0 if n >= 30 else 1 / (34 - n) + n / 135 + 50 / (10 * n + 45) ** 2 - 0.005
+        assert got["rd"] == pytest.approx(rd, rel=1e-12)
+        assert got["csr"] == pytest.approx(csr, rel=1e-12)
+        assert got["crr75"] == pytest.approx(crr, rel=1e-12)
+        assert got["factor_of_safety"] == pytest.approx(crr / csr * msf, rel=1e-12)
+        assert got["liquefies"] is (crr / csr * msf < s["required_factor_of_safety"])
+    assert lq["governing_factor_of_safety"] == pytest.approx(0.784572, abs=5e-7)
+    assert lq["screening_status"] == "fail"
+    for key, text in lq["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_liquefaction_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_liquefaction_oracle(data)
+
+
+def test_api_replay_liquefaction_matches_hand_values():
+    assert_liquefaction_oracle(builder().calculate())
+
+
+def test_wrong_liquefaction_value_fails_oracle():
+    data = builder().calculate()
+    data["liquefaction"]["layers"][1]["csr"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_liquefaction_oracle(data)
+
+
+def test_report_records_revision_r_f35_and_f36():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F35, fixed (revision R).</b>", "<b>F36, open (revision R).</b>",
+                   "Table 4ad.", "Table 4ae.", "<td>R</td>", "assess_liquefaction"):
+        assert marker in page
