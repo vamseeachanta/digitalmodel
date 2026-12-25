@@ -25,7 +25,7 @@ catenary, so the cited line length no longer applies: it is set to ``None``
 and the solver's static solution must supply it.
 
 Not covered (see #7300): tensioner capacity, ramp angle, stinger radius of
-hinged and frame-built stingers, steel grade, J-lay and reel-lay rows, and a
+the frame-built stinger (E03, supports on frame lines), steel grade, J-lay and reel-lay rows, and a
 writer to the OrcaFlex modular generator's S-lay schema
 (``solvers/orcaflex/modular_generator/schema/equipment.py`` ``Stinger`` and
 ``Tensioner``), which needs the stinger roller layout the catalogue does not
