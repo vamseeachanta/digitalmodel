@@ -62,6 +62,8 @@ from digitalmodel.geotechnical.py_curves import (
     solve_lateral_pile,
 )
 
+from digitalmodel.geotechnical.weak_rock_py import reese_1997_weak_rock_py
+
 CASE_SCHEMA = "lateral-pile-case/1"
 _DATA = Path(__file__).resolve().parents[3] / "data" / "lateral_pile"
 
@@ -191,6 +193,8 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
     if method == "api_sand":
         return _sand_curves(soil["layers"], depths, float(geometry["diameter_m"]),
                             numerics, bool(spec["load_case"].get("cyclic", False)))
+    if method == "reese_1997_weak_rock":
+        return _weak_rock_curves(soil["layers"], depths, float(geometry["diameter_m"]))
     if method in _PISA_INPUTS:
         return _pisa_curves(method, soil["layers"], depths, geometry,
                             tuple(float(f) for f in numerics["pisa_normalized_displacements"]))
@@ -412,6 +416,31 @@ def _sand_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
         resistances = tuple(sand_resistance_n_per_m(point, y, cyclic=cyclic) / 1e3
                             for y in grid)
         curves.append(Curve(grid, resistances, "kN/m", True))
+    return tuple(curves)
+
+
+_WEAK_ROCK_INPUTS = ("initial_modulus_kpa", "ucs_kpa", "rqd_percent", "k_rm")
+
+
+def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                      diameter_m: float) -> tuple[Curve, ...]:
+    """Reese (1997) weak-rock springs; the rock surface is at the mudline.
+
+    x_r is the depth below the mudline: every layer of this method is rock,
+    so a soil overburden above the rock is not represented.
+    """
+    method = "reese_1997_weak_rock"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _WEAK_ROCK_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        curves.append(reese_1997_weak_rock_py(
+            depth_below_rock_m=depth, diameter_m=diameter_m,
+            **{name: float(layer[name]) for name in _WEAK_ROCK_INPUTS}))
     return tuple(curves)
 
 
