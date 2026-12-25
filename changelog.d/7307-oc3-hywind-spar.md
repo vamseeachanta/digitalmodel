@@ -1,0 +1,1 @@
+- OC3-Hywind spar (NREL 5 MW) row in the floating wind platform catalogue, sourced from the public OpenFAST r-test model files, part of #7307.
