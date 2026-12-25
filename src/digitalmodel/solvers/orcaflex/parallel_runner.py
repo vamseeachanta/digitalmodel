@@ -17,9 +17,14 @@ worker:
    simulation that reached its stop time) - plan Section 8 "reopen-and-verify";
 4. extracts the required channels from the *reopened* result (``adapter.extract``) to a compact
    JSON results file with its SHA-256;
-5. records timings per step, CPU time, the OrcaFlex DLL version and the digests.
+5. records timings per step, CPU time, the configured pin, the OrcaFlex DLL version and the digests;
+   for dynamics also ``simulated_s`` (``CurrentTime - StartTime`` after the run, finite and positive)
+   and ``wall_s_per_simulated_s``; ``sim_sha256`` is the digest of the saved end image.
 
 The ``.sim`` file is kept locally (referenced by its digest) or deleted after verification.
+A failed attempt deletes nothing: its built model and any partial ``.sim`` move to
+``<out_dir>/failed/<case>/attempt-<n>`` (``failed_evidence`` in the ledger record) before a retry rebuilds
+``work/<case>``.
 
 Retry policy (owner decision W306): at most ``max_attempts`` per case, and only for infrastructure
 faults (licence, file I/O, a result that will not reopen); never for statics divergence, a failed or
@@ -47,6 +52,8 @@ from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wai
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import Any, Iterable
+
+from digitalmodel.common.validate import finite, positive
 
 from .qa_admission import AdmissionContext, AdmissionRefused
 from .resource_audit import evaluate_budget
@@ -315,6 +322,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
                            "input_sha256": None, "orcaflex_dll": None, "sim_sha256": None, "sim_bytes": None,
                            "sim_kept": None, "results_path": None, "results_sha256": None, "message": ""}
     rec["qa_evidence_sha256"] = qa_evidence_sha256
+    rec["pin"] = pin
     timings: dict[str, float] = {}
     t_all, cpu0 = time.perf_counter(), time.process_time()
     phase = "admission"
@@ -369,6 +377,11 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
             timings["dynamics"] = time.perf_counter() - t
             if model.state == ofx.ModelState.SimulationStoppedUnstable:
                 raise RuntimeError("simulation stopped unstable")
+            ts = model.simulationTimeStatus
+            simulated = positive("simulated duration (s)", finite("simulation CurrentTime (s)", ts.CurrentTime)
+                                 - finite("simulation StartTime (s)", ts.StartTime))
+            rec["simulated_s"] = simulated
+            rec["wall_s_per_simulated_s"] = timings["dynamics"] / simulated
 
         phase = "save"
         t = time.perf_counter()
@@ -417,14 +430,36 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
         rec["timings_s"] = {k: round(v, 3) for k, v in timings.items()}
         rec["cpu_s"] = round(time.process_time() - cpu0, 3)
         rec["finished_utc"] = _utc()
-        if built and (not keep_sim or rec.get("status") != "ok"):
+        if built and rec.get("status") != "ok":
+            _keep_failed_evidence(out, work, cid, attempt, rec)
+        elif built and not keep_sim:
             shutil.rmtree(work / "model", ignore_errors=True)
-        if built and not keep_sim and rec.get("status") != "ok":  # a .sim saved before a later phase failed is not kept
-            try:
-                (work / f"{cid}.sim").unlink(missing_ok=True)
-            except OSError:
-                pass
     return rec
+
+
+def _keep_failed_evidence(out: Path, work: Path, cid: str, attempt: int, rec: dict) -> None:
+    """Move a failed attempt's built inputs and partial ``.sim`` to ``failed/<case>/attempt-<n>`` (#2124).
+
+    The next attempt rebuilds ``work/<case>``, so evidence left there would be erased. An existing
+    folder for the same attempt is not overwritten (``attempt-<n>.1``, ``.2`` ...). If the move fails,
+    the evidence stays in ``work/<case>`` and the error is recorded; nothing is deleted.
+    """
+    if not work.exists():
+        return
+    base = out / "failed" / cid
+    dest = base / f"attempt-{attempt}"
+    n = 0
+    while dest.exists():
+        n += 1
+        dest = base / f"attempt-{attempt}.{n}"
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(work), str(dest))
+    except OSError as exc:
+        rec["failed_evidence"] = work.relative_to(out).as_posix()
+        rec["failed_evidence_error"] = f"{type(exc).__name__}: {exc}"[:500]
+        return
+    rec["failed_evidence"] = dest.relative_to(out).as_posix()
 
 
 def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: dict, pin: str = "11.6",
@@ -433,7 +468,8 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
 
     The ``.sim`` must still carry the digest of ``ledger_record`` and the DLL must equal the recorded one. The new
     results go to ``results/<case>.<tag>.json`` and a successful ledger record (``event`` = ``tag``, with the original
-    input digest and solver version) is appended, so the latest ok record points at the new results."""
+    input digest and solver version) is appended, so the latest ok record points at the new results. If that
+    append fails, the record is returned with ``ledger_error`` instead of raising."""
     out = Path(out_dir)
     cid = case["case_id"]
     rec = {k: ledger_record.get(k) for k in ("case_id", "attempt", "analysis", "input_sha256", "orcaflex_dll",
@@ -466,8 +502,11 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
         rec.update(status="extraction_failed", message=f"{type(exc).__name__}: {exc}"[:2000])
     rec["timings_s"] = {"reextract": round(time.perf_counter() - t0, 3)}
     rec["finished_utc"] = _utc()
-    with (out / "ledger.jsonl").open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(rec, sort_keys=True) + "\n")
+    try:
+        with (out / "ledger.jsonl").open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec, sort_keys=True) + "\n")
+    except Exception as exc:  # noqa: BLE001 - the outcome is returned even without its ledger line
+        rec["ledger_error"] = f"{type(exc).__name__}: {exc}"[:2000]
     return rec
 
 
@@ -513,7 +552,10 @@ def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_w
     rule that trips leaves every case not yet submitted as ``not_run`` (running cases finish and are recorded).
     A retry joins the back of the queue. If the worker pool breaks (a worker process died), its in-flight cases
     are recorded as ``infra_fault`` attempts (retried within ``max_attempts``), nothing more is submitted to it,
-    and a new pool is started once they are drained; after ``MAX_POOL_RESTARTS`` restarts the batch stops."""
+    and a new pool is started once they are drained; after ``MAX_POOL_RESTARTS`` restarts the batch stops.
+    A ledger append or ``on_record`` failure is kept on the record (``ledger_error`` / ``callback_error``),
+    ends retries for that case and stops the batch; a stop-record write failure is returned as
+    ``stop_record_error``. None of these raise, so finished outcomes are never lost."""
     cases, bindings = check_cases(cases, qa=qa, expected_dll=expected_dll)
     workers = resolve_workers(max_workers, len(cases), threads=threads)
     out = Path(out_dir)
@@ -564,11 +606,21 @@ def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_w
                     rec = {"case_id": case["case_id"], "attempt": attempt, "status": "infra_fault", "retry": True,
                            "message": f"worker lost: {type(exc).__name__}: {exc}", "finished_utc": _utc()}
                 again = rec.get("retry") and attempt < max_attempts and guard.stop_reason is None
+                try:
+                    with ledger.open("a", encoding="utf-8") as fh:
+                        fh.write(json.dumps(rec, sort_keys=True) + "\n")
+                except Exception as exc:  # noqa: BLE001 - keep the outcome; no retry without its ledger line
+                    rec["ledger_error"] = f"{type(exc).__name__}: {exc}"[:2000]
+                    again = False
+                    guard.stop_reason = guard.stop_reason or f"ledger append failed: {rec['ledger_error']}"
                 guard.record(rec, final=not again)
-                with ledger.open("a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(rec, sort_keys=True) + "\n")
                 if on_record is not None:
-                    on_record(rec)
+                    try:
+                        on_record(rec)
+                    except Exception as exc:  # noqa: BLE001 - the ledger line exists; stop the batch
+                        rec["callback_error"] = f"{type(exc).__name__}: {exc}"[:2000]
+                        again = False
+                        guard.stop_reason = guard.stop_reason or f"on_record callback failed: {rec['callback_error']}"
                 if again and guard.stop_reason is None:
                     queue.append((case, attempt + 1))
                 else:
@@ -576,7 +628,10 @@ def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_w
     finally:
         pool.shutdown(wait=not broken, cancel_futures=True)
     results = [final[c["case_id"]] for c in cases if c["case_id"] in final]
-    if stop_record_path is not None:
+    stop_error = None
+    try:
         write_stop_record(stop_record_path, guard.stop_reason, results)
+    except Exception as exc:  # noqa: BLE001 - the results are returned even without the stop record
+        stop_error = f"{type(exc).__name__}: {exc}"[:2000]
     return {"results": results, "stop_reason": guard.stop_reason, "workers": workers,
-            "wall_s": round(time.perf_counter() - t0, 3)}
+            "wall_s": round(time.perf_counter() - t0, 3), "stop_record_error": stop_error}

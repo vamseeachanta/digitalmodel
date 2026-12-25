@@ -501,24 +501,39 @@ class ONGFDComponents():
 
         return sidetrack_no, bypass_no, tree_elevation_aml
 
+    @staticmethod
+    def _has_finite_coordinates(*points):
+        import math
+        try:
+            return all(math.isfinite(float(value)) for point in points for value in point)
+        except (TypeError, ValueError):
+            return False
+
     def evaluate_well_distances(self):
         from digitalmodel.infrastructure.common.math_solvers import Geometry
         geom = Geometry()
         self.output_data_api12_df['HORZ_DEPARTURE'] = 0
         if len(self.output_data_api12_df) > 0:
             well_head_xy_sets = []
+            horizontal_departures = []
             for df_row in range(0, len(self.output_data_api12_df)):
                 surface_x_y = [
                     self.output_data_api12_df.SURF_x_rel.iloc[df_row],
                     self.output_data_api12_df.SURF_y_rel.iloc[df_row]
                 ]
-                well_head_xy_sets.append(surface_x_y)
                 bottom_x_y = [
                     self.output_data_api12_df.BOT_x_rel.iloc[df_row], self.output_data_api12_df.BOT_y_rel.iloc[df_row]
                 ]
-                spatial_data_sets = [surface_x_y, bottom_x_y]
-                result = geom.max_distance_for_spatial_sets(spatial_data_sets)
-                self.output_data_api12_df.HORZ_DEPARTURE.iloc[df_row] = result['distance_max']
+                # A blank location (NaN) loses only this well's value, not the field run (#6521 follow-up).
+                if self._has_finite_coordinates(surface_x_y):
+                    well_head_xy_sets.append(surface_x_y)
+                if self._has_finite_coordinates(surface_x_y, bottom_x_y):
+                    spatial_data_sets = [surface_x_y, bottom_x_y]
+                    result = geom.max_distance_for_spatial_sets(spatial_data_sets)
+                    horizontal_departures.append(float(result['distance_max']))
+                else:
+                    horizontal_departures.append(float('nan'))
+            self.output_data_api12_df['HORZ_DEPARTURE'] = horizontal_departures
 
             if len(well_head_xy_sets) > 1:
                 result = geom.max_distance_for_spatial_sets(well_head_xy_sets)
@@ -554,7 +569,8 @@ class ONGFDComponents():
                             self.output_data_api12_df.SURF_x_rel.iloc[df_row],
                             self.output_data_api12_df.SURF_y_rel.iloc[df_row]
                         ]
-                        producing_well_head_xy_sets.append(surface_x_y)
+                        if self._has_finite_coordinates(surface_x_y):
+                            producing_well_head_xy_sets.append(surface_x_y)
                 if len(producing_well_head_xy_sets) > 1:
                     result = geom.max_distance_for_spatial_sets(producing_well_head_xy_sets)
                     self.field_summary.wellhead_distances.append({

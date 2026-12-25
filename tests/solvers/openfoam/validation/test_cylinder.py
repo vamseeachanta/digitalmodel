@@ -3,9 +3,10 @@
 ALWAYS (no OpenFOAM): the analytical Cd/Strouhal references return known values
 and the case builder produces a structurally valid transient case directory.
 
-CONDITIONALLY (solver-capable host only): the case is solved via OpenFOAMRunner
-and the extracted mean Cd / Strouhal are compared to the references within 5%;
-otherwise skipped.
+CONDITIONALLY (solver-capable host only, marked slow so it runs outside the PR
+fast gate): the case is solved via OpenFOAMRunner from a perturbed wake, and the
+mean Cd and Strouhal number over the last 15 whole lift cycles are compared to
+the references within 5%; otherwise skipped.
 """
 
 from __future__ import annotations
@@ -113,21 +114,23 @@ def test_build_produces_valid_case_dir(tmp_path) -> None:
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.slow  # minutes to an hour (9 min on 4 MPI ranks): outside the PR fast gate
 def test_cylinder_solve_matches_references(tmp_path) -> None:
     if not solver_capable(tmp_path):
         pytest.skip("OpenFOAM not available — run gated to solver-capable hosts")
 
     cfg = CylinderConfig()
     case_dir = build_cylinder_case(cfg, parent_dir=tmp_path)
-    runner = OpenFOAMRunner(OpenFOAMRunConfig(to_vtk=False))
+    # setFields applies the builder's wake perturbation so shedding starts early.
+    runner = OpenFOAMRunner(OpenFOAMRunConfig(to_vtk=False, run_set_fields=True))
     result = runner.run(case_dir)
     assert result.status == OpenFOAMRunStatus.COMPLETED, result.error_message
 
     pp_dir = case_dir / "postProcessing"
     assert pp_dir.is_dir(), "completed run missing postProcessing force measurements"
     from digitalmodel.solvers.openfoam.post_processing import OpenFOAMPostProcessor
-    from digitalmodel.solvers.openfoam.spectral_analysis import (
-        extract_natural_frequency,
+    from digitalmodel.solvers.openfoam.validation.cylinder_stats import (
+        settled_cycle_statistics,
     )
 
     pp = OpenFOAMPostProcessor(case_dir=case_dir)
@@ -137,14 +140,11 @@ def test_cylinder_solve_matches_references(tmp_path) -> None:
 
     rho, span = 1000.0, cfg.diameter  # unit-span 2D cylinder
     q = 0.5 * rho * cfg.free_stream_velocity**2 * cfg.diameter * span
-    mean_cd = float(fts.total_fx.mean()) / q
-    assert mean_cd == pytest.approx(CYLINDER_RE100_CD, rel=CYLINDER_TOLERANCE)
-
-    # Strouhal from the lift-force FFT.
-    spectrum = extract_natural_frequency(
-        fts.total_fy, times=fts.times, min_frequency=1e-6
+    # Average over the last 15 whole lift cycles only, not the start-up.
+    stats = settled_cycle_statistics(
+        fts.times, fts.total_fx / q, fts.total_fy / q, n_cycles=15
     )
-    st = strouhal_number(
-        spectrum.dominant_frequency, cfg.diameter, cfg.free_stream_velocity
-    )
+    assert stats.settled, f"lift cycles not settled in window {stats.window}"
+    assert stats.mean_cd == pytest.approx(CYLINDER_RE100_CD, rel=CYLINDER_TOLERANCE)
+    st = strouhal_number(stats.frequency, cfg.diameter, cfg.free_stream_velocity)
     assert st == pytest.approx(CYLINDER_RE100_STROUHAL, rel=CYLINDER_TOLERANCE)

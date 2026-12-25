@@ -11,9 +11,9 @@ onshore field taken end-to-end —
      properties, plot/scene output paths. ALL constants live in the YAML
      (see ``data/onshore_demo_field.yml``); nothing is hardcoded here.
   2. **Terrain**      — a small deterministic elevation grid. Either a
-     ``synthetic`` analytic surface sampled onto a grid, or a ``csv_grid``
-     bundled elevation table. Real USGS 3DEP DEM ingestion is deliberately
-     OUT of this slice (that wiring is worldenergydata#930's deliverable).
+     ``synthetic`` analytic surface sampled onto a grid, a ``csv_grid``
+     bundled elevation table, or a ``dem_file`` (ESRI ASCII grid or GeoTIFF,
+     e.g. from worldenergydata's ``fetch_dem``; #1531).
   3. **Layout model** — typed asset/flowline objects placed on the terrain
      surface; straight-line plan routing with the flowline length computed
      OVER the terrain (3D length, not plan length).
@@ -60,6 +60,7 @@ import numpy as np
 import yaml
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, finite_values
 
 matplotlib.use("Agg")  # non-interactive backend for file output
 import matplotlib.pyplot as plt  # noqa: E402
@@ -143,6 +144,87 @@ def _build_csv_terrain(spec: dict[str, Any], base_dir: Path) -> TerrainGrid:
     return TerrainGrid(x_m=x, y_m=y, z_m=z, source=f"csv_grid:{csv_path.name}")
 
 
+_ASC_HEADER_KEYS = ("ncols", "nrows", "xllcorner", "xllcenter", "yllcorner",
+                    "yllcenter", "cellsize", "nodata_value")
+_GDAL_NODATA_TAG = 42113  # GeoTIFF ASCII tag written by GDAL and Esri services
+
+
+def _read_esri_ascii_grid(path: Path) -> tuple[np.ndarray, Optional[float]]:
+    """Return (rows as stored, NODATA_value) from an ESRI ASCII grid (.asc)."""
+    tokens = path.read_text(encoding="utf-8").split()
+    header: dict[str, str] = {}
+    while len(tokens) >= 2 and tokens[0].lower() in _ASC_HEADER_KEYS:
+        header[tokens[0].lower()] = tokens[1]
+        tokens = tokens[2:]
+    for key in ("ncols", "nrows"):
+        if key not in header or not header[key].isdigit():
+            raise ValueError(f"{path.name}: header needs a whole-number {key}")
+    ncols, nrows = int(header["ncols"]), int(header["nrows"])
+    if len(tokens) != ncols * nrows:
+        raise ValueError(f"{path.name}: expected {ncols * nrows} cells, got {len(tokens)}")
+    try:
+        cells = np.array([float(t) for t in tokens]).reshape(nrows, ncols)
+        nodata = float(header["nodata_value"]) if "nodata_value" in header else None
+    except ValueError as exc:
+        raise ValueError(f"{path.name}: malformed value ({exc})") from exc
+    return cells, nodata
+
+
+def _read_tiff_band(path: Path) -> tuple[np.ndarray, Optional[float]]:
+    """Return (rows as stored, GDAL_NODATA) from a single-band (Geo)TIFF."""
+    from PIL import Image
+
+    with Image.open(path) as img:
+        if len(img.getbands()) != 1:
+            raise ValueError(f"{path.name}: expected one band, got {img.getbands()}")
+        cells = np.asarray(img, dtype=float)
+        tag = img.tag_v2.get(_GDAL_NODATA_TAG) if hasattr(img, "tag_v2") else None
+    try:
+        nodata = float(str(tag).strip("\x00 ")) if tag is not None else None
+    except ValueError as exc:
+        raise ValueError(f"{path.name}: malformed GDAL_NODATA {tag!r}") from exc
+    return cells, nodata
+
+
+_DEM_READERS = {".asc": _read_esri_ascii_grid, ".tif": _read_tiff_band, ".tiff": _read_tiff_band}
+
+
+def _build_dem_file_terrain(spec: dict[str, Any], base_dir: Path) -> TerrainGrid:
+    """Elevation grid from a real DEM file: ESRI ASCII grid or single-band GeoTIFF.
+
+    The consumer path for worldenergydata's ``fetch_dem`` GeoTIFF (#1531).
+    The file supplies the elevation posts only; ``x_min_m`` .. ``y_max_m``
+    give the first and last post positions in the layout's local metres
+    (the file's georeferencing is not read). Rows are taken north-up, as DEM
+    files store them: the first stored row is ``y_max_m``. Accepted: a
+    ``.asc``/``.tif``/``.tiff`` path, at least 2 x 2 posts, every post finite
+    and not NODATA, finite real extents with max above min.
+    """
+    if not isinstance(spec.get("path"), (str, Path)):
+        raise ValueError(f"terrain.path must be a file path, got {spec.get('path')!r}")
+    path = Path(spec["path"])
+    if not path.is_absolute():
+        path = base_dir / path
+    reader = _DEM_READERS.get(path.suffix.lower())
+    if reader is None:
+        raise ValueError(f"terrain.path suffix must be one of {sorted(_DEM_READERS)}, got {path.name}")
+    cells, nodata = reader(path)
+    if nodata is not None and np.any(cells == nodata):
+        count = int(np.sum(cells == nodata))
+        raise ValueError(f"{path.name}: {count} cell(s) hold NODATA_value {nodata}; fill or clip them")
+    z = finite_values(f"terrain {path.name} elevations", np.flipud(cells))
+    ny, nx = z.shape
+    if nx < 2 or ny < 2:
+        raise ValueError(f"{path.name}: need at least 2 x 2 posts, got {nx} x {ny}")
+    ext = {k: finite(f"terrain.{k}", spec.get(k)) for k in ("x_min_m", "x_max_m", "y_min_m", "y_max_m")}
+    for lo, hi in (("x_min_m", "x_max_m"), ("y_min_m", "y_max_m")):
+        if not ext[hi] > ext[lo]:
+            raise ValueError(f"terrain.{hi} must exceed terrain.{lo}, got {ext[hi]} <= {ext[lo]}")
+    x = np.linspace(ext["x_min_m"], ext["x_max_m"], nx)
+    y = np.linspace(ext["y_min_m"], ext["y_max_m"], ny)
+    return TerrainGrid(x_m=x, y_m=y, z_m=z, source=f"dem_file:{path.name}")
+
+
 def build_terrain(spec: dict[str, Any], base_dir: Path) -> TerrainGrid:
     """Build the terrain grid described by the config ``terrain`` section."""
     kind = spec.get("kind")
@@ -150,7 +232,11 @@ def build_terrain(spec: dict[str, Any], base_dir: Path) -> TerrainGrid:
         return _build_synthetic_terrain(spec)
     if kind == "csv_grid":
         return _build_csv_terrain(spec, base_dir)
-    raise ValueError(f"terrain.kind must be 'synthetic' or 'csv_grid', got {kind!r}")
+    if kind == "dem_file":
+        return _build_dem_file_terrain(spec, base_dir)
+    raise ValueError(
+        f"terrain.kind must be 'synthetic', 'csv_grid' or 'dem_file', got {kind!r}"
+    )
 
 
 # ---------------------------------------------------------------------------

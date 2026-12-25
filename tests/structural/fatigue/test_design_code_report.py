@@ -102,7 +102,7 @@ class TestSectionsAndContent:
         [
             ("DNV-RP-C203", "not traced to a single DNV-RP-C203 edition"),
             ("BS 7608", "BS 7608:2014+A1:2015"),
-            ("API RP 2A", "API RP 2A-WSD 22nd Edition"),
+            ("API RP 2A", "API RP 2A-WSD 21st Edition"),
             ("IIW", "XIII-2460-13"),
         ],
     )
@@ -147,6 +147,7 @@ class TestSummaryStatusAndRecommendations:
     def test_recommendations_follow_damage_bands(self, damage, expected_text, raw_damage_payload):
         payload = dict(raw_damage_payload)
         payload["total_damage"] = damage
+        payload["dff"] = 1.0  # the bands apply to D x DFF (#6321)
         html = DesignCodeReport(standard="BS 7608", result=payload).generate()
         assert expected_text in html
 

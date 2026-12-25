@@ -26,6 +26,22 @@ sns.set_palette("husl")
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_DESIGN_LIFE_YEARS = 20.0
+
+
+def _design_life_years(given: Optional[float], summary_data: Dict[str, Any]) -> float:
+    """Given design life, else the summary's, else 20 years; None counts as missing."""
+    value = given if given is not None else summary_data.get('design_life_years')
+    if value is None:
+        return DEFAULT_DESIGN_LIFE_YEARS
+    try:
+        years = float(value)
+    except (TypeError, ValueError):
+        years = float('nan')
+    if not np.isfinite(years) or years <= 0:
+        raise ValueError(f"design life must be a finite number of years above zero, got {value!r}")
+    return years
+
 
 class FatigueVisualizer:
     """Create visualizations for fatigue analysis results"""
@@ -167,17 +183,24 @@ class FatigueVisualizer:
         return fig
     
     def plot_configuration_comparison(self, summary_data: Dict[str, Any],
-                                     save_file: str = "config_comparison.png") -> plt.Figure:
+                                     save_file: str = "config_comparison.png",
+                                     design_life_years: Optional[float] = None) -> plt.Figure:
         """
         Plot comparison between configurations
         
         Args:
             summary_data: Summary dictionary with configuration data
             save_file: Filename for saving plot
+            design_life_years: Design life target; defaults to
+                summary_data['design_life_years'], then 20 years
             
         Returns:
             Matplotlib figure object
+
+        Raises:
+            ValueError: if the design life is not a finite number above zero
         """
+        design_life = _design_life_years(design_life_years, summary_data)
         fig, axes = plt.subplots(2, 2, figsize=(14, 10))
         
         configs = summary_data.get('configurations', [])
@@ -269,8 +292,8 @@ class FatigueVisualizer:
         Number of Struts Analyzed: {num_struts}
         
         Critical Configuration: {min(configs, key=lambda x: x.get('min_fatigue_life', float('inf')))['config_name']}
-        Design Life Target: 20 years
-        Safety Factor: {overall_life / 20:.2f}
+        Design Life Target: {design_life:g} years
+        Safety Factor: {overall_life / design_life:.2f}
         """
         
         ax4.text(0.1, 0.5, summary_text, fontsize=11, 

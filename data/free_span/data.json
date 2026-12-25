@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "database": "free_span",
+  "units": {
+    "value": "1"
+  },
+  "records": [
+    {
+      "id": "f105-2006-t2-1-gamma-il",
+      "status": "cited",
+      "citation_id": "dnv-rp-f105-2006-table-2-1",
+      "factor": "gamma_IL",
+      "symbol": "γ_IL",
+      "safety_class": "all",
+      "value": 1.4
+    },
+    {
+      "id": "f105-2006-t2-1-gamma-cf",
+      "status": "cited",
+      "citation_id": "dnv-rp-f105-2006-table-2-1",
+      "factor": "gamma_CF",
+      "symbol": "γ_CF",
+      "safety_class": "all",
+      "value": 1.4
+    },
+    {
+      "id": "f105-2006-t2-2-gamma-on-il",
+      "status": "cited",
+      "citation_id": "dnv-rp-f105-2006-table-2-2",
+      "factor": "gamma_on_IL",
+      "symbol": "γ_on,IL",
+      "safety_class": "normal",
+      "value": 1.1
+    },
+    {
+      "id": "f105-2006-t2-2-gamma-on-cf",
+      "status": "cited",
+      "citation_id": "dnv-rp-f105-2006-table-2-2",
+      "factor": "gamma_on_CF",
+      "symbol": "γ_on,CF",
+      "safety_class": "normal",
+      "value": 1.2
+    },
+    {
+      "id": "f105-2006-t2-2-gamma-k",
+      "status": "cited",
+      "citation_id": "dnv-rp-f105-2006-table-2-2",
+      "factor": "gamma_k",
+      "symbol": "γ_k",
+      "safety_class": "normal",
+      "value": 1.15
+    },
+    {
+      "id": "f105-2006-t2-2-gamma-s",
+      "status": "cited",
+      "citation_id": "dnv-rp-f105-2006-table-2-2",
+      "factor": "gamma_s",
+      "symbol": "γ_s",
+      "safety_class": "all",
+      "value": 1.3
+    }
+  ]
+}

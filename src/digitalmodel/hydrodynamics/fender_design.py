@@ -35,6 +35,7 @@ chooses method, navigation condition and factors and owns their basis.
 from __future__ import annotations
 
 import math
+import numbers
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -1987,10 +1988,12 @@ def _crossing(sweep: Sweep, fn, cap: float, n: int, *, method: str, base: Method
 
 def check_fenders_in_contact(fenders_in_contact) -> int:
     """The number of fenders sharing the energy: a whole number of 1 or more
-    (an int, not a boolean or a float), as :func:`select_fenders` requires."""
-    if isinstance(fenders_in_contact, bool) or not isinstance(fenders_in_contact, int) or fenders_in_contact < 1:
+    (an int or a NumPy integer such as int32, not a boolean or a float), as
+    :func:`select_fenders` requires. Returns a plain int."""
+    if (isinstance(fenders_in_contact, bool) or not isinstance(fenders_in_contact, numbers.Integral)
+            or fenders_in_contact < 1):
         raise ValueError("fenders_in_contact must be a whole number >= 1")
-    return fenders_in_contact
+    return int(fenders_in_contact)
 
 
 def check_limit(name: str, value) -> float | None:

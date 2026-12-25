@@ -1,0 +1,1 @@
+- fix(orcawave): geometry validator reports duplicate vertices only in topological context; STL per-facet records no longer cost one quality point (#2738, S085).

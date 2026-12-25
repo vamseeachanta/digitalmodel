@@ -102,7 +102,8 @@ def test_opex_discloses_assumptions_without_changing_amounts(host, amounts):
     assert "2024 basis" in estimate.basis
     assert "not escalated" in estimate.basis
     assert "Sources:" not in estimate.basis
-    assert "assumed $15-50/bbl" in estimate.basis
+    assert "$1.37-7.40/bbl" in estimate.basis
+    assert "not a sourced range" in estimate.basis
 
 
 def test_ageing_rate_is_held_and_documented_as_an_assumption():

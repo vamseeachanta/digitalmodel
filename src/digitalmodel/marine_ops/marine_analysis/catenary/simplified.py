@@ -16,6 +16,27 @@ touchdown:
 from dataclasses import dataclass
 from typing import Optional
 import math
+from numbers import Real
+
+
+def _finite(name: str, value) -> float:
+    """Return value as a float; refuse booleans, non-numbers, NaN and +/-inf.
+
+    Accepts Python and NumPy real scalars (int32, float32, ...).
+    """
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number, got {value!r}")
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value}")
+    return value
+
+
+def _positive(name: str, value) -> float:
+    value = _finite(name, value)
+    if value <= 0:
+        raise ValueError(f"{name} must be positive, got {value}")
+    return value
 
 
 @dataclass(init=False)
@@ -124,6 +145,8 @@ class SimplifiedCatenarySolver:
             SimplifiedCatenaryResults with arc_length, horizontal_distance, bend_radius
 
         Raises:
+            ValueError: If an input is a boolean, not a real number, NaN or
+                infinite (Python and NumPy real scalars are accepted)
             ValueError: If angle_deg is outside valid range (0, 90)
             ValueError: If vertical_distance is not positive
             ValueError: If calculation results in divide-by-zero
@@ -135,14 +158,12 @@ class SimplifiedCatenarySolver:
             173.205...
         """
         # Input validation
+        angle_deg = _finite("angle_deg", angle_deg)
         if not (0 < angle_deg < 90):
             raise ValueError(
                 f"angle_deg must be between 0 and 90 degrees, got {angle_deg}"
             )
-        if vertical_distance <= 0:
-            raise ValueError(
-                f"vertical_distance must be positive, got {vertical_distance}"
-            )
+        vertical_distance = _positive("vertical_distance", vertical_distance)
 
         # Angle convention: complementary (q measured from vertical), kept
         # consistent with the canonical `catenary` workflow (durable-tested at
@@ -206,6 +227,8 @@ class SimplifiedCatenarySolver:
             SimplifiedCatenaryResults with all fields populated
 
         Raises:
+            ValueError: If an input is a boolean, not a real number, NaN or
+                infinite (Python and NumPy real scalars are accepted)
             ValueError: If any input is not positive
             ValueError: If force is too small (F <= w*d)
             ValueError: If calculation results in invalid catenary geometry
@@ -217,16 +240,9 @@ class SimplifiedCatenarySolver:
             173.205...
         """
         # Input validation
-        if force <= 0:
-            raise ValueError(f"force must be positive, got {force}")
-        if weight_per_length <= 0:
-            raise ValueError(
-                f"weight_per_length must be positive, got {weight_per_length}"
-            )
-        if vertical_distance <= 0:
-            raise ValueError(
-                f"vertical_distance must be positive, got {vertical_distance}"
-            )
+        force = _positive("force", force)
+        weight_per_length = _positive("weight_per_length", weight_per_length)
+        vertical_distance = _positive("vertical_distance", vertical_distance)
 
         min_force_needed = weight_per_length * vertical_distance
         if force <= min_force_needed:
@@ -282,7 +298,10 @@ class SimplifiedCatenarySolver:
             Tuple of (Fv, F, Fh) - vertical, total, horizontal forces [N]
 
         Raises:
-            ValueError: If inputs are invalid or angle causes divide-by-zero
+            ValueError: If an input is a boolean, not a real number, NaN or
+                infinite (Python and NumPy real scalars are accepted)
+            ValueError: If weight_per_length or arc_length is not positive,
+                angle_deg is outside (0, 90), or the angle gives sin≈0
 
         Example:
             >>> solver = SimplifiedCatenarySolver()
@@ -291,12 +310,9 @@ class SimplifiedCatenarySolver:
             5000.0
         """
         # Input validation
-        if weight_per_length <= 0:
-            raise ValueError(
-                f"weight_per_length must be positive, got {weight_per_length}"
-            )
-        if arc_length <= 0:
-            raise ValueError(f"arc_length must be positive, got {arc_length}")
+        weight_per_length = _positive("weight_per_length", weight_per_length)
+        arc_length = _positive("arc_length", arc_length)
+        angle_deg = _finite("angle_deg", angle_deg)
         if not (0 < angle_deg < 90):
             raise ValueError(
                 f"angle_deg must be between 0 and 90, got {angle_deg}"

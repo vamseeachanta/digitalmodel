@@ -27,6 +27,13 @@ evidence of comparable convergence is therefore ``PASS_CONDITIONAL``, not
 ``PASS``. Outside the threshold it fails regardless, since better convergence
 evidence cannot turn a large disagreement into agreement.
 
+**Irregular frequencies.** A frequency-dependent quantity from a program that
+keeps its irregular-frequency spikes can agree with another program by
+coincidence away from the spikes and still be wrong near them. Every category
+except hydrostatics therefore also needs evidence that irregular-frequency
+removal was enabled in both programs; without it a result inside the threshold
+is ``PASS_CONDITIONAL`` (issue #2525).
+
 **Normalisation.** Every threshold is a fraction of a stated denominator. For
 the frequency-dependent quantities this is the peak magnitude of that mode over
 the solved grid, which keeps a small difference on a near-zero value from
@@ -219,12 +226,22 @@ def evaluate(
     difference: float,
     convergence: ConvergenceEvidence,
     criteria: Mapping[Category, Criterion] = DEFAULT_CRITERIA,
+    *,
+    irregular_frequencies_removed: bool | None = None,
 ) -> Evaluation:
     """Judge one comparison against its tier.
 
     ``difference`` is the absolute difference between the two programs as a
     fraction of the tier's normalisation, so 0.05 means 5%.
+
+    ``irregular_frequencies_removed`` states whether both programs ran with
+    irregular-frequency removal enabled. ``None`` (not evidenced) or ``False``
+    leaves a frequency-dependent result inside its tier ``PASS_CONDITIONAL``.
+    Hydrostatics is frequency-independent and ignores it.
     """
+    if irregular_frequencies_removed is not None and type(irregular_frequencies_removed) is not bool:
+        raise ValueError(f"irregular_frequencies_removed must be True, False or None, "
+                         f"got {irregular_frequencies_removed!r}")
     if not isinstance(difference, (int, float)) or not math.isfinite(difference):
         raise ValueError(f"difference must be finite, got {difference!r}")
     if difference < 0:
@@ -236,17 +253,25 @@ def evaluate(
         verdict = Verdict.FAIL
         reason = (f"{100 * difference:.2f}% exceeds the "
                   f"{100 * crit.threshold:.1f}% {category.value} tier")
-    elif convergence.comparable:
-        verdict = Verdict.PASS
-        reason = (f"{100 * difference:.2f}% within the "
-                  f"{100 * crit.threshold:.1f}% {category.value} tier, with "
-                  f"comparable convergence ({convergence.basis})")
     else:
-        verdict = Verdict.PASS_CONDITIONAL
-        reason = (f"{100 * difference:.2f}% within the "
-                  f"{100 * crit.threshold:.1f}% {category.value} tier, but "
-                  f"comparable convergence is not demonstrated "
-                  f"({convergence.basis})")
+        gaps = []
+        if not convergence.comparable:
+            gaps.append(f"comparable convergence is not demonstrated "
+                        f"({convergence.basis})")
+        if (category is not Category.HYDROSTATICS
+                and irregular_frequencies_removed is not True):
+            gaps.append("irregular-frequency removal "
+                        + ("is not evidenced" if irregular_frequencies_removed is None
+                           else "is off in at least one program"))
+        within = (f"{100 * difference:.2f}% within the "
+                  f"{100 * crit.threshold:.1f}% {category.value} tier")
+        if gaps:
+            verdict = Verdict.PASS_CONDITIONAL
+            reason = f"{within}, but " + "; ".join(gaps)
+        else:
+            verdict = Verdict.PASS
+            reason = (f"{within}, with comparable convergence "
+                      f"({convergence.basis})")
     return Evaluation(category=category, observed=float(difference),
                       threshold=crit.threshold, verdict=verdict,
                       reason=reason, normalisation=crit.normalisation)

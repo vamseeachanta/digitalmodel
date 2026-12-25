@@ -264,11 +264,11 @@ class TimeSeriesComponents:
         )
 
     def filter_spectrum(self, cfg, average_fft_df):
-        cfg_fft = cfg["fft"].copy()
-        if cfg_fft.__contains__("filter") and cfg_fft["filter"]["flag"]:
-            min_frequency = cfg_fft["filter"].get("min_frequency", None)
-            max_frequency = cfg_fft["filter"].get("max_frequency", None)
-
+        cfg_filter = cfg["fft"].get("filter") or {}
+        if not cfg_filter.get("flag", False):
+            return average_fft_df  # filter off or absent: unfiltered (#6332)
+        min_frequency = cfg_filter.get("min_frequency", None)
+        max_frequency = cfg_filter.get("max_frequency", None)
         fft_freq = average_fft_df["fft_freq"]
         index_selected = (fft_freq > min_frequency) & (fft_freq < max_frequency)
         average_fft_df = average_fft_df[index_selected].copy()
