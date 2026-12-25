@@ -177,6 +177,18 @@
       "tensioner_capacity_kips": 150.0,
       "tensioner_type": "direct-acting"
     },
+    "section": {
+      "inner_diameter": 0.45,
+      "outer_diameter": 0.5,
+      "poisson_ratio": 0.3,
+      "youngs_modulus": 207000000000.0
+    },
+    "section_imperial": {
+      "inner_diameter_in": 19.25,
+      "outer_diameter_in": 21.0,
+      "poisson_ratio": 0.3,
+      "youngs_modulus_ksi": 30000.0
+    },
     "slip_ring": {
       "buoyancy_uplift_kn": 1500.0,
       "internal_area_m2": 0.18,
@@ -277,6 +289,28 @@
       "verdict": "EXCEEDS"
     }
   ],
+  "section": {
+    "f8_infinite_ei": "ValueError: axial_stiffness does not fit in a float for these inputs",
+    "f8_overflow_od": "ValueError: moment_of_inertia does not fit in a float for these inputs",
+    "imperial": {
+      "area": 0.03569120805893,
+      "axial_stiffness": 7382466511.999231,
+      "bending_stiffness": 241585524.0313877,
+      "moment_of_inertia": 0.0011679672624610193,
+      "polar_moment": 0.0023359345249220386,
+      "shear_modulus": 79554891844.36154,
+      "torsional_stiffness": 185835018.48568285
+    },
+    "metric": {
+      "area": 0.037306412761378784,
+      "axial_stiffness": 7722427441.605409,
+      "bending_stiffness": 218399901.082903,
+      "moment_of_inertia": 0.001055071985907744,
+      "polar_moment": 0.002110143971815488,
+      "shear_modulus": 79615384615.38461,
+      "torsional_stiffness": 167999923.90992537
+    }
+  },
   "worked": {
     "barlow_wall_mm": 7.247282608695652,
     "capacity_kn": 3336.165,
