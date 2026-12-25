@@ -17,8 +17,13 @@ not applied.
 
 All three rows come from the public Orcina A05 example models (`sources.yml`).
 They are example inputs, not field designs. The straked sections carry a
-two-layer coating and strakes that are not recorded here; the drag table, flex
-joint stiffness and stress joint profile stay in the source models.
+two-layer coating and strakes that are not recorded here; the drag table and
+stress joint profile stay in the source models. The two flex-joint rows carry
+the End A flex-joint table (`flex_joint_stiffness`: deflection angle in deg
+against restoring moment in N.m, from the models' "Flexjoint Stiffness"
+variable data, kip.ft converted at 1 kip.ft = 1355.8179483314 N.m): 30 points
+to 14.99 deg for the semisubmersible and 25 points to 15 deg for the spar. The
+stress-joint row's End A is fixed in bending (`Infinity`) and has no table.
 
 Not established: published field SCR configurations, TLP and FPSO hosts, site
 touchdown soil, and cited ranges for parametric studies. Study axes passed to
