@@ -150,6 +150,22 @@ class PipeSpanInput:
     stress_concentration_factor: float = 1.0
     gamma_s: float = 1.0
 
+    # Coating (#7298), appended likewise. Defaults give the bare steel pipe.
+    # coating_mass_kgm   mass of all coating layers per metre [kg/m], added to the
+    #                    effective mass
+    # hydrodynamic_od_m  outer (coated) diameter [m] for the added mass, the gap
+    #                    ratio e/D, the reduced velocity, Ks and the wave
+    #                    kinematics; None = od_m. Bending stiffness, the stress
+    #                    range, the sag ratio and the L/D terms keep the steel od_m;
+    #                    concrete stiffening (F105 Sec. 6.2) is not included.
+    coating_mass_kgm: float = 0.0
+    hydrodynamic_od_m: float | None = None
+
+
+def hydrodynamic_diameter(inp: PipeSpanInput) -> float:
+    """Outer diameter seen by the flow [m]: the coated diameter, or od_m when bare."""
+    return inp.od_m if inp.hydrodynamic_od_m is None else inp.hydrodynamic_od_m
+
 
 @dataclass
 class NaturalFrequencyResult:

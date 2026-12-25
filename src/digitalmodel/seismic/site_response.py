@@ -35,9 +35,10 @@ overflow. One layer gives the formula above.
 ``propagate_outcrop_record`` applies the column transfer function to a
 rock-outcrop record in the frequency domain (FFT, multiply by F, inverse
 FFT). ``layer_strain_stress`` returns the linear shear strain and stress at
-mid-depth of each layer for a rock-outcrop acceleration record. This is the
-linear step of a SHAKE-type analysis only. Strain-compatible
-(equivalent-linear) iteration is not done here (#1185).
+mid-depth of each layer for a rock-outcrop acceleration record. ``equivalent_linear_column`` repeats that
+linear step with strain-compatible soil properties (SHAKE-type
+equivalent-linear iteration) from user-supplied modulus-reduction and
+damping curves. Nonlinear time-domain analysis is not done here (#1185).
 """
 
 from __future__ import annotations
@@ -201,13 +202,28 @@ def _padded_record(record, time_step_s, thickness_m, shear_wave_speed_m_s, dampi
     step = positive("time_step_s", time_step_s)
     column = _column(thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
     thickness, speed = column[0], column[1]
-    pad = max(float(samples.size), 20.0 * float(np.sum(thickness / speed[:-1])) / step)
+    with np.errstate(over="ignore"):
+        pad = max(float(samples.size), 20.0 * float(np.sum(thickness / speed[:-1])) / step)
+    if not math.isfinite(pad):  # h/vs or 20*sum/dt overflowed: far over the limit
+        raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
     if math.isclose(pad, round(pad), rel_tol=1e-9):
         pad = float(round(pad))  # a decimal-built travel time on a whole step
     if samples.size + pad > _MAX_FFT_SIZE:
         raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
     size = 1 << (samples.size + math.ceil(pad) - 1).bit_length()
     return samples, step, size, column
+
+
+def _scale(samples: np.ndarray) -> tuple[np.ndarray, int]:
+    """Return the record divided by 2**e, with 2**(e-1) <= max|x| < 2**e, and e.
+
+    The column is linear, so the FFT runs on samples of modulus below 1 and
+    the result is multiplied back: a finite record near the float limit
+    (1e307) no longer overflows the FFT sum to inf and NaN. A power of two
+    scales exactly, so an ordinary record gives the same output bit for bit.
+    """
+    exponent = math.frexp(float(np.max(np.abs(samples))))[1]
+    return np.ldexp(samples, -exponent), exponent
 
 
 def propagate_outcrop_record(
@@ -237,12 +253,14 @@ def propagate_outcrop_record(
             The column, as ``layered_column_transfer`` takes it.
 
     Returns:
-        Float array of the record's length: the linear surface motion.
+        Float array of the record's length: the linear surface motion. A
+        finite record of any magnitude is accepted; it is scaled by a power
+        of two before the FFT and the output is scaled back.
 
     Raises:
         ValueError: An input is not finite, not real, out of its domain or
-            of the wrong shape, the padded length exceeds 2**26 samples, or a
-            phase overflows.
+            of the wrong shape, the padded length exceeds 2**26 samples, a
+            phase overflows, or the surface motion exceeds the float range.
         TypeError: The time step or a damping ratio is not a real number.
     """
     samples, step, size, _ = _padded_record(
@@ -251,7 +269,13 @@ def propagate_outcrop_record(
     transfer = layered_column_transfer(
         frequency, thickness_m=thickness_m, shear_wave_speed_m_s=shear_wave_speed_m_s,
         damping_ratio=damping_ratio, density_kg_m3=density_kg_m3)
-    return np.fft.irfft(np.fft.rfft(samples, size) * transfer, size)[: samples.size]
+    scaled, exponent = _scale(samples)
+    surface = np.fft.irfft(np.fft.rfft(scaled, size) * transfer, size)[: samples.size]
+    with np.errstate(over="ignore"):
+        surface = np.ldexp(surface, exponent)
+    if not np.isfinite(surface).all():
+        raise ValueError("surface motion exceeds floating-point range")
+    return surface
 
 
 def layer_strain_stress(
@@ -287,7 +311,8 @@ def layer_strain_stress(
 
     Raises:
         ValueError: An input is not finite, not real, out of its domain or
-            of the wrong shape, or the padded length exceeds 2**26 samples.
+            of the wrong shape, the padded length exceeds 2**26 samples, a
+            phase overflows, or the strain or stress exceeds the float range.
         TypeError: The time step or a damping ratio is not a real number.
     """
     samples, step, size, column = _padded_record(
@@ -296,7 +321,8 @@ def layer_strain_stress(
     v_star = speed * np.sqrt(1.0 + 2.0j * damping)
     impedance = density * v_star
     omega = 2.0 * np.pi * np.fft.rfftfreq(size, step)
-    spectrum = np.fft.rfft(samples, size)
+    scaled, exponent = _scale(samples)
+    spectrum = np.fft.rfft(scaled, size)
     layers = thickness.size
     up = np.ones(omega.shape, dtype=complex)
     down = np.ones(omega.shape, dtype=complex)
@@ -323,4 +349,125 @@ def layer_strain_stress(
             below = below * delays[m]
     if not (np.isfinite(strain).all() and np.isfinite(stress).all()):
         raise ValueError("phase 2*pi*f*h/vs exceeds floating-point range")
+    with np.errstate(over="ignore"):
+        strain, stress = np.ldexp(strain, exponent), np.ldexp(stress, exponent)
+    if not (np.isfinite(strain).all() and np.isfinite(stress).all()):
+        raise ValueError("strain or stress exceeds floating-point range")
     return strain, stress
+
+
+def _curves(curve_strain, modulus_reduction, curve_damping_ratio, layers):
+    """Return the checked log10 strain grid and (layers, points) curve arrays."""
+    strain = finite_values("curve_strain", curve_strain)
+    if strain.ndim != 1 or strain.size < 2:
+        raise ValueError(f"curve_strain must be 1-D with at least 2 points, got shape {strain.shape}")
+    for item in strain:
+        positive("curve_strain", float(item))
+    if not (np.diff(strain) > 0.0).all():
+        raise ValueError("curve_strain must be strictly increasing")
+    out = []
+    for name, values, high_inclusive in (("modulus_reduction", modulus_reduction, True),
+                                         ("curve_damping_ratio", curve_damping_ratio, False)):
+        array = finite_values(name, values)
+        if array.shape not in ((strain.size,), (layers, strain.size)):
+            raise ValueError(f"{name} must have shape ({strain.size},) or ({layers}, {strain.size}), "
+                             f"got {array.shape}")
+        for item in array.flat:
+            in_range(name, float(item), 0.0, 1.0, low_inclusive=name == "curve_damping_ratio",
+                     high_inclusive=high_inclusive)
+        out.append(np.broadcast_to(array, (layers, strain.size)))
+    return np.log10(strain), out[0], out[1]
+
+
+def _within(change: float, tolerance: float) -> bool:
+    return change <= tolerance or math.isclose(change, tolerance, rel_tol=1e-9)
+
+
+def equivalent_linear_column(
+    acceleration_m_s2: object,
+    time_step_s: float,
+    *,
+    thickness_m: object,
+    shear_wave_speed_m_s: object,
+    damping_ratio: object,
+    density_kg_m3: object,
+    curve_strain: object,
+    modulus_reduction: object,
+    curve_damping_ratio: object,
+    strain_ratio: float = 0.65,
+    tolerance: float = 0.01,
+    max_iterations: int = 15,
+) -> dict:
+    """Return strain-compatible soil properties and the strains they give.
+
+    Starts from the small-strain column. Each iteration runs
+    ``layer_strain_stress`` with the current properties, takes the
+    effective strain of layer m as ``strain_ratio * max|gamma_m|``, and
+    reads G/Gmax and the damping ratio from the curves by linear
+    interpolation in log10(strain), holding the end values outside the
+    curve (a zero strain reads the first point). The new soil speed is
+    vs_max*sqrt(G/Gmax). The rock keeps its speed and damping. The column
+    has converged when, in every layer, |G_new/G_used - 1| and
+    |xi_new - xi_used| are both at most ``tolerance``; the properties used
+    and the strains they gave are returned.
+
+    Args:
+        acceleration_m_s2, time_step_s: As ``layer_strain_stress`` takes them.
+        thickness_m, density_kg_m3: The column, as ``layered_column_transfer``.
+        shear_wave_speed_m_s: 1-D, n+1 small-strain (Gmax) speeds, in m/s.
+        damping_ratio: 1-D, n+1 starting damping ratios in [0, 1); the last
+            (rock) entry is kept.
+        curve_strain: 1-D, at least 2 finite positive strictly increasing
+            shear strains (dimensionless, not percent).
+        modulus_reduction: G/Gmax in (0, 1], shape (points,) for every layer
+            or (layers, points) for one curve per layer.
+        curve_damping_ratio: Damping ratios in [0, 1), shaped as
+            ``modulus_reduction``.
+        strain_ratio: Effective/peak strain ratio in (0, 1].
+        tolerance: Finite positive convergence limit (relative for G,
+            absolute for damping).
+        max_iterations: Whole number >= 1 of linear runs.
+
+    Returns:
+        Dict with ``shear_wave_speed_m_s`` and ``damping_ratio`` (n+1 each),
+        ``effective_strain`` (n), ``strain`` and ``stress_pa`` (n, samples),
+        ``iterations`` (int) and ``converged`` (bool). When not converged,
+        the last properties used are returned.
+
+    Raises:
+        ValueError: An input is not finite, not real, out of its domain or of
+            the wrong shape, or as ``layer_strain_stress`` raises.
+        TypeError: A scalar is not a real number (booleans included).
+    """
+    samples, step, _, column = _padded_record(
+        acceleration_m_s2, time_step_s, thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
+    thickness, speed_max, damping, density = column
+    layers = thickness.size
+    log_strain, g_curve, xi_curve = _curves(curve_strain, modulus_reduction, curve_damping_ratio, layers)
+    ratio = in_range("strain_ratio", strain_ratio, 0.0, 1.0, low_inclusive=False)
+    limit = positive("tolerance", tolerance)
+    count = positive("max_iterations", max_iterations)
+    if not count.is_integer():
+        raise ValueError(f"max_iterations must be a whole number, got {max_iterations!r}")
+    g_used = np.ones(layers)
+    xi_used = damping.copy()
+    for iteration in range(1, int(count) + 1):
+        speed = np.append(speed_max[:-1] * np.sqrt(g_used), speed_max[-1])
+        strain, stress = layer_strain_stress(
+            samples, step, thickness_m=thickness, shear_wave_speed_m_s=speed,
+            damping_ratio=xi_used, density_kg_m3=density)
+        effective = ratio * np.max(np.abs(strain), axis=1)
+        with np.errstate(divide="ignore"):
+            log_effective = np.where(effective > 0.0, np.log10(np.maximum(effective, 1e-300)), -np.inf)
+        g_new = np.array([np.interp(log_effective[m], log_strain, g_curve[m]) for m in range(layers)])
+        xi_new = np.array([np.interp(log_effective[m], log_strain, xi_curve[m]) for m in range(layers)])
+        converged = (_within(float(np.max(np.abs(g_new / g_used - 1.0))), limit)
+                     and _within(float(np.max(np.abs(xi_new - xi_used[:-1]))), limit))
+        result = {"shear_wave_speed_m_s": speed, "damping_ratio": xi_used.copy(),
+                  "effective_strain": effective, "strain": strain, "stress_pa": stress,
+                  "iterations": iteration, "converged": converged}
+        if converged:
+            break
+        g_used = g_new
+        xi_used = np.append(xi_new, damping[-1])
+    return result
