@@ -602,6 +602,14 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# signal_processing core module report (#7847)
+!/docs/reports/modules/signal_processing/
+/docs/reports/modules/signal_processing/*
+!/docs/reports/modules/signal_processing/README.md
+!/docs/reports/modules/signal_processing/index.html
+!/docs/reports/modules/signal_processing/changes.json
+!/docs/reports/modules/signal_processing/results.json
+!/docs/reports/modules/signal_processing/manifest.json
 # cathodic_protection module report (#7101)
 !/docs/reports/modules/cathodic_protection/
 /docs/reports/modules/cathodic_protection/*
@@ -610,6 +618,14 @@ docs/reports/*
 !/docs/reports/modules/cathodic_protection/changes.json
 !/docs/reports/modules/cathodic_protection/results.json
 !/docs/reports/modules/cathodic_protection/manifest.json
+# viv_analysis vortex shedding module report (#7850)
+!/docs/reports/modules/viv_analysis/
+/docs/reports/modules/viv_analysis/*
+!/docs/reports/modules/viv_analysis/README.md
+!/docs/reports/modules/viv_analysis/index.html
+!/docs/reports/modules/viv_analysis/changes.json
+!/docs/reports/modules/viv_analysis/results.json
+!/docs/reports/modules/viv_analysis/manifest.json
 # Flexible-pipe module report: builder, README and runtime-qualified goldens (#3343).
 !/docs/reports/modules/flexible_pipes/
 /docs/reports/modules/flexible_pipes/*
@@ -667,6 +683,15 @@ docs/reports/*
 !/docs/reports/modules/aqwa/results.json
 !/docs/reports/modules/aqwa/manifest.json
 !/docs/reports/modules/aqwa/README.md
+
+# on_bottom_stability module report (#7858)
+!/docs/reports/modules/on_bottom_stability/
+/docs/reports/modules/on_bottom_stability/*
+!/docs/reports/modules/on_bottom_stability/README.md
+!/docs/reports/modules/on_bottom_stability/index.html
+!/docs/reports/modules/on_bottom_stability/changes.json
+!/docs/reports/modules/on_bottom_stability/results.json
+!/docs/reports/modules/on_bottom_stability/manifest.json
 
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
@@ -1023,6 +1048,8 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_signal_processing_module_report.py
+!/scripts/reports/build_viv_analysis_module_report.py
 !/scripts/reports/build_well_barriers_module_report.py
 !/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py
@@ -1048,6 +1075,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/module_report_kit.py
 !/scripts/reports/build_fatigue_module_report.py
 !/scripts/reports/build_offshore_resilience_module_report.py
+!/scripts/reports/build_on_bottom_stability_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)

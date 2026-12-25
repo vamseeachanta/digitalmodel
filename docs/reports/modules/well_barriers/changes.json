@@ -3,5 +3,10 @@
     "change": "Initial module report for the pressure-test and cement-bond acceptance checks: code review, hand-calculated worked examples and four sweeps. The review found no defect needing a code change; four open findings are recorded. The other four sub-modules are inventoried and left to follow-up reports.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Adds plug_placement: required P&A plug intervals for a reservoir and a liner-top rule worked by hand, three proposed plugs (one passes, one is short on all three rules, one meets every limit exactly), the FlowZone handed to the permanent screen and the refusal of a rule that cannot be met below MD 0. The review found no defect needing a code change. Three sub-modules remain for follow-up reports.",
+    "date": "2026-12-25",
+    "revision": "B"
   }
 ]

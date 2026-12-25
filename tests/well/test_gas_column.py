@@ -3,8 +3,8 @@
 Synthetic inputs from the issue. Pseudo-criticals, gas gravity and Z are pinned
 at the issue's 1e-6 relative tolerance. Density and gradient carry the issue's
 459.69 vs 459.67 degF-to-degR difference (2.8e-5 relative, wider than the
-issue's 1e-5), and the stepwise wellhead pressure reproduces the golden values
-to 1.7e-5 relative at worst (case 3); see the module docstring.
+issue's 1e-5). The stepwise wellhead pressure is pinned at the issue's 1e-5
+relative tolerance; see the module docstring for the step's convergence test.
 """
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def test_golden_cases(comp, p_bh, tvd, t_bh, t_s, exp):
     assert rho == pytest.approx(rho_exp, rel=5e-5)
     assert gas_gradient_psi_ft(p_bh, t_bh, pc) == pytest.approx(g_exp, rel=5e-5)
     whp = shut_in_wellhead_pressure(p_bh, t_bh, t_s, tvd, _comp(comp))
-    assert whp == pytest.approx(whp_exp, rel=2e-5)
+    assert whp == pytest.approx(whp_exp, rel=1e-5)
 
 
 def test_zero_depth_returns_bottom_hole_pressure():
