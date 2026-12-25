@@ -316,7 +316,26 @@ class AqwaReader:
 
         return plt_2d_array
 
-    def process_equilibrium_result(self, input_file, stdout_output):
+    @staticmethod
+    def _numeric_row(df, row):
+        try:
+            [float(item) for item in df.iloc[row]]
+        except (TypeError, ValueError):
+            return False
+        return True
+
+    def _read_stdout_table(self, input_file, stdout_output, category):
+        """Read AqwaReader stdout and refuse a layout other than STDOUT_LAYOUT.
+
+        Accepts non-empty ``bytes`` only. Raises ``TypeError`` for any other
+        type and ``ValueError`` for a missing marker, an empty label, or a
+        column header or trailer row that is missing or numeric.
+        """
+        if not isinstance(stdout_output, (bytes, bytearray)) or not stdout_output:
+            raise TypeError(
+                f"AqwaReader stdout for {input_file} must be non-empty bytes, "
+                f"got {type(stdout_output).__name__}"
+            )
         df = pd.read_csv(
             io.BytesIO(stdout_output),
             encoding="utf8",
@@ -325,6 +344,34 @@ class AqwaReader:
             names=["column1", "column2"],
             engine="python",
         )
+        where = f"AqwaReader {category} stdout for {input_file}"
+        if len(df) < 7:
+            raise ValueError(f"{where} has {len(df)} rows; {STDOUT_LAYOUT}")
+        row, marker = (0, FREQUENCY_MARKER) if category == "frequency" else (1, STRUCTURE_MARKER)
+        cell = df.iloc[row]["column2"]
+        if not isinstance(cell, str) or marker not in cell:
+            raise ValueError(f"{where}: row {row + 1} lacks {marker!r}; {STDOUT_LAYOUT}")
+        for row in (2, 3):
+            cell = df.iloc[row]["column2"]
+            if not isinstance(cell, str) or not cell.strip('\t" -'):
+                raise ValueError(f"{where}: row {row + 1} has no label; {STDOUT_LAYOUT}")
+        if self._numeric_row(df, 4):
+            raise ValueError(f"{where}: row 5 is data, not the column header; {STDOUT_LAYOUT}")
+        if self._numeric_row(df, -1):
+            raise ValueError(f"{where}: last row is data, not the trailer; {STDOUT_LAYOUT}")
+        return df
+
+    @staticmethod
+    def _series(df):
+        """Return the axis and value lists of the data rows, all finite."""
+        from digitalmodel.common.validate import finite_values
+
+        axis = finite_values("axis", [float(item) for item in df[5:-1]["column1"]])
+        value = finite_values("value", [float(item) for item in df[5:-1]["column2"]])
+        return axis.tolist(), value.tolist()
+
+    def process_equilibrium_result(self, input_file, stdout_output):
+        df = self._read_stdout_table(input_file, stdout_output, "equilibrium")
         structure_number = (
             df.iloc[1]["column2"]
             .replace("\t", "")
@@ -334,22 +381,14 @@ class AqwaReader:
         third_level = df.iloc[2]["column2"].replace("\t", "").replace('"', "")
         fourth_level = df.iloc[3]["column2"].replace("\t", "").replace('"', "")
 
-        iteration = [float(item) for item in list(df[5:-1]["column1"])]
-        value = [float(item) for item in list(df[5:-1]["column2"])]
+        iteration, value = self._series(df)
         value_label = third_level + "_" + fourth_level
         result = {"time": iteration, value_label: value}
 
         return result
 
     def process_frequency_result(self, input_file, stdout_output):
-        df = pd.read_csv(
-            io.BytesIO(stdout_output),
-            encoding="utf8",
-            sep=",|:",
-            dtype={"switch": np.int8},
-            names=["column1", "column2"],
-            engine="python",
-        )
+        df = self._read_stdout_table(input_file, stdout_output, "frequency")
         structure_number = (
             df.iloc[0]["column2"]
             .replace("\t", "")
@@ -363,24 +402,13 @@ class AqwaReader:
         )
         fourth_level = df.iloc[3]["column2"].replace("\t", "").replace('"', "")
 
-        frequency = [float(item) for item in list(df[5:-1]["column1"])]
-        value = [float(item) for item in list(df[5:-1]["column2"])]
+        frequency, value = self._series(df)
         value_label = third_level + "_" + fourth_level
         result = {"frequency": frequency, value_label: value}
         return result
 
     def process_timeresponse_result(self, input_file, stdout_output):
-        df = pd.read_csv(
-            io.BytesIO(stdout_output),
-            encoding="utf8",
-            sep=",|:",
-            dtype={"switch": np.int8},
-            names=["column1", "column2"],
-            engine="python",
-        )
-
-        if df is None or df.empty:
-            raise Exception(f"Error in reading std output data from {input_file}")
+        df = self._read_stdout_table(input_file, stdout_output, "timeresponse")
 
         structure_number = (
             df.iloc[1]["column2"]
@@ -393,8 +421,7 @@ class AqwaReader:
         )
         fourth_level = df.iloc[3]["column2"].replace("\t", "").replace('"', "")
 
-        time_step = [float(item) for item in list(df[5:-1]["column1"])]
-        value = [float(item) for item in list(df[5:-1]["column2"])]
+        time_step, value = self._series(df)
         value_label = third_level + "_" + fourth_level
         result = {"time": time_step, value_label: value}
         return result
@@ -465,3 +492,18 @@ class AqwaReader:
         cfg = fm.router(cfg)
 
         return iteration_item, cfg
+
+
+# The stdout layout the AqwaReader stdout parsers accept (#7149). It is the
+# layout they were written for. No native AqwaReader output is held in this
+# repository and the output prints no AQWA version, so the version is not
+# established.
+STRUCTURE_MARKER = "Structure Number "
+FREQUENCY_MARKER = "PARAMETERS VERSUS FREQUENCY"
+STDOUT_LAYOUT = (
+    "accepted layout: 'Graphical' CSV rows split on ',' or ':' into two "
+    f"columns; row 1 title ({FREQUENCY_MARKER!r} for frequency), row 2 "
+    f"{STRUCTURE_MARKER.strip()!r} (equilibrium and time response), rows 3-4 "
+    "labels, row 5 column header, then at least one data row and one "
+    "trailer row; AQWA version not established"
+)
