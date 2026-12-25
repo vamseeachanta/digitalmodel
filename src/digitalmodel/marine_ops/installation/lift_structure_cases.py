@@ -5,7 +5,9 @@ hydrodynamic inputs for splash-zone and lowering studies, read from public
 examples, one citation per row. The first rows are the lumped-buoy models of
 the public OrcaFlex examples F01 (Orcina): the lowered cone (with its slam
 buoy) and the trapped-water hollow pile. The F07 suction anchor is a spar
-buoy, a stack of 31 cylinders, held with its ``cylinders`` list. The converted
+buoy, a stack of 31 cylinders, held with its ``cylinders`` list and its two
+lumped child buoys (trapped water, top-cap axial added mass) in
+``child_buoys``; the hand checks do not include the children. The converted
 copies are held in ``docs/domains/orcaflex/examples/modular/``. ``extract_row``
 reads a row back from those files (SI units, te to kg), and a test keeps each
 catalogue row equal to its extraction.
@@ -215,7 +217,36 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     }
     if "cylinders" in shape:
         row["cylinders"] = shape["cylinders"]
+    children = [_child_buoy(b) for b in buoys
+                if b["Connection"] == buoy_name and b["Name"] != slam_buoy_name]
+    if children:
+        row["child_buoys"] = children
     return row
+
+
+def _child_buoy(buoy: dict[str, Any]) -> dict[str, Any]:
+    """A lumped child buoy on the structure (F07: trapped water, top-cap added mass).
+
+    The fields are the example's own inputs, te converted to kg: position on
+    the parent, height, mass, volume, diagonal hydrodynamic mass, added mass
+    and fluid acceleration force coefficients, drag and slam area. How
+    OrcaFlex scales them with the child's immersion is not restated here.
+    """
+    if buoy["BuoyType"] != "Lumped buoy" or buoy["LumpedBuoyAddedMassMethod"] != "Diagonal values":
+        raise ValueError("extract_row reads lumped child buoys with diagonal added mass only")
+    return {
+        "name": buoy["Name"],
+        "position_on_parent_m": _floats(buoy["InitialPosition"]),
+        "height_m": float(buoy["Height"]),
+        "mass_kg": float(buoy["Mass"]) * 1000.0,
+        "volume_m3": float(buoy["Volume"]),
+        "hydrodynamic_mass_kg": [float(v) * 1000.0 for v in buoy["HydrodynamicMass"]],
+        "added_mass_coefficient": _floats(buoy["AddedMassCoefficient"]),
+        "fluid_acceleration_force_coefficient": _floats(buoy["FluidAccelerationForceCoefficient"]),
+        "drag_area_m2": _floats(buoy["DragArea"]),
+        "drag_coefficient": _floats(buoy["DragForceCoefficient"]),
+        "slam_area_m2": float(buoy["LumpedBuoySlamArea"]),
+    }
 
 
 def load_lift_structures(directory: str | Path = DATABASE_DIR, *,
@@ -384,6 +415,7 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                                       if row["slam_area_m2"] is not None
                                       else "not established: not given in the source",
                                       "cylinders": [dict(c) for c in row.get("cylinders", [])],
+                                      "child_buoys": json.loads(json.dumps(row.get("child_buoys", []))),
                                       "axes": "structure local"},
                     "environment": {"water_depth_m": row["water_depth_m"],
                                     "water_density_kg_m3": env["water_density_kg_m3"],
