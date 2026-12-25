@@ -527,7 +527,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 18 | 2026-12-25 | Count the subsea lift-structure catalogue (#7305); resolve each citation_id of a records row in sources.yml. Recount the regional metocean regions (8 after #7617). |",
              "| 19 | 2026-12-25 | Count the buoy-record wave scatter catalogue (#7313) under Metocean; resolve each citation_id of a records row in sources.yml. |",
              "| 20 | 2026-12-25 | Count the DNV-OS-E301 (2010) associated return-period and alignment rules (#7288) in the load-case row (12 rule rows); resolve each citation_id in sources.yml. |",
-             "| 21 | 2026-12-25 | Count the SCR touchdown soil catalogue (#7289) under Soil; read record fields of a schema that holds one of several row kinds (oneOf). |", "",
+             "| 21 | 2026-12-25 | Count the SCR touchdown soil catalogue (#7289) under Soil; read record fields of a schema that holds one of several row kinds (oneOf). |",
+             "| 22 | 2026-12-25 | Recount the published SCR design bases (#7289): 4 after the SI paper row (Ogbeifun et al. 2021, Table 2). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
