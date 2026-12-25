@@ -71,7 +71,9 @@ def test_maximum_tension_uses_full_bending_stress(analyzer, moment, tension_hand
     assert AREA * (SIGMA_ALLOW - sigma_b) == pytest.approx(tension_hand, rel=1e-5)
     assert t_pos == pytest.approx(tension_hand, rel=1e-5)
     assert t_pos == pytest.approx(AREA * (SIGMA_ALLOW - sigma_b), rel=1e-9)
-    assert t_neg == pytest.approx(-AREA * (SIGMA_ALLOW + sigma_b), rel=1e-9)
+    # compression limit: the fibre where bending adds compression reaches
+    # -sigma_allow first, so T = -A*(sigma_allow - sigma_b) (round 3)
+    assert t_neg == pytest.approx(-AREA * (SIGMA_ALLOW - sigma_b), rel=1e-9)
 
 
 @pytest.mark.parametrize("moment", [0.0, 1.0e5, 4.6e5])
@@ -213,3 +215,63 @@ def test_bilinear_comparison_falls_back_when_no_proof_stress():
     result = StressStrainAnalyzer().compare_models(curve, [MaterialModel.BILINEAR])
     params = result[MaterialModel.BILINEAR.value]["parameters"]
     assert params["yield_strength"] == pytest.approx(0.8 * 402.0e6, rel=1e-12)
+
+
+# Round 3 (the second reader): compression root and NumPy integer minima.
+
+
+def _worst_fibre_ratio(tension, moment):
+    # Both fibres, no pressure: the larger |axial| is |T|/A + |M|*ro/I when
+    # T and the bending stress add at one of the two fibres.
+    sigma_b = abs(float(moment)) * (OD / 2) / INERTIA
+    worst = max(abs(tension / AREA + sigma_b), abs(tension / AREA - sigma_b))
+    return worst / SIGMA_ALLOW
+
+
+@pytest.mark.parametrize("moment", [0.0, 1.0e5, -1.0e5, 3.0e5, -3.0e5])
+def test_both_roots_put_worst_fibre_at_allowable(analyzer, moment):
+    t_pos, t_neg = analyzer.calculate_maximum_tension(moment)
+    assert _worst_fibre_ratio(t_pos, moment) == pytest.approx(1.0, rel=1e-9)
+    assert _worst_fibre_ratio(t_neg, moment) == pytest.approx(1.0, rel=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("moment", "compression_hand"),
+    [(1.0e5, -6.44899e6), (-1.0e5, -6.44899e6), (3.0e5, -2.18575e6)],
+)
+def test_compression_root_hand_values(analyzer, moment, compression_hand):
+    _, t_neg = analyzer.calculate_maximum_tension(moment)
+    assert t_neg == pytest.approx(compression_hand, rel=1e-5)
+
+
+def test_no_axial_force_admissible_beyond_bending_limit(analyzer):
+    # sigma_b = 4.6e5*ro/I = 420.1 MPa > 367.6 MPa allowable
+    t_pos, t_neg = analyzer.calculate_maximum_tension(4.6e5)
+    assert t_pos == pytest.approx(-1.22485e6, rel=1e-5)
+    assert t_neg == pytest.approx(1.22485e6, rel=1e-5)
+
+
+def test_envelope_agrees_with_function_at_negative_moment(analyzer):
+    env = analyzer.generate_interaction_envelope([0.0, 1.0e5])
+    t_pos_neg_m = analyzer.calculate_maximum_tension(-1.0e5)[0] / 1000
+    points = list(zip(env["moments"], env["tensions"]))
+    tensions_at_minus_100 = [t for m, t in points if m == -100.0]
+    assert max(tensions_at_minus_100) == pytest.approx(t_pos_neg_m, rel=1e-12)
+    assert t_pos_neg_m == pytest.approx(6449.0, abs=0.1)
+
+
+@pytest.mark.parametrize(
+    "moment", [np.int16(-32768), np.int8(-128), np.int32(-(2**31))]
+)
+def test_numpy_integer_minimum_moment_is_not_wrapped(analyzer, moment):
+    expected = analyzer.calculate_maximum_tension(-float(moment))
+    assert analyzer.calculate_maximum_tension(moment) == pytest.approx(
+        expected, rel=1e-12
+    )
+
+
+def test_int16_minimum_hand_value(analyzer):
+    # sigma_b = 32768*0.123825/1.355824e-4 = 29.927 MPa,
+    # T = 0.0233402*(367.632 - 29.927) MPa = 7.88212e6 N
+    t_pos, _ = analyzer.calculate_maximum_tension(np.int16(-32768))
+    assert t_pos == pytest.approx(7.88212e6, rel=1e-5)
