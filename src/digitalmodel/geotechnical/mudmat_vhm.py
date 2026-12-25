@@ -26,9 +26,13 @@ to L - 2 e_L while ``moment_knm`` reduces B to B - 2 e_B (Meyerhof effective
 area, as in ``mudmat_bearing_capacity``). A load case without the key has
 no moment about the other axis.
 
+Soil from the geotechnical database: :func:`digitalmodel.geotechnical.
+mudmat_soil.mudmat_soil` gives a soil dict for these functions with the
+provenance of each value.
+
 Not covered here (see #7319): published closed-form V-H-M envelopes (for
-example the ISO 19901-4 / DNV-RP-C212 forms), torsion, soil strength from
-the geotechnical database, and benchmark comparisons.
+example the ISO 19901-4 / DNV-RP-C212 forms), torsion, su increasing with
+depth, and benchmark comparisons.
 """
 
 from __future__ import annotations
