@@ -1,0 +1,202 @@
+# ABOUTME: Umbilical line types and configurations from data/umbilicals as solver-neutral case specs (#7296).
+# ABOUTME: Cited from public Orcina A03, A04 and C03 example models; matrices via parametrics.case_spec.
+"""Umbilical catalogue, loader and case generator (#7296).
+
+Rows come from ``data/umbilicals`` only: equivalent umbilical line types and
+the lines that use them in the public Orcina A03, A04 and C03 example models
+held in ``docs/domains/orcaflex/examples/modular/``, converted from the
+OrcaFlex SI unit system (m, te, kN) to m, kg and N. See the catalogue's
+``sources.yml``. They are example model inputs, not manufacturer product data.
+
+``load_umbilicals`` validates the files, joins each row to its citation and
+checks that every configuration section names a held line type.
+``line_type`` adds closed-form masses per metre for a sea water density:
+
+- displaced mass ``rho_w pi/4 OD^2``;
+- submerged mass = mass in air - displaced mass (negative: the section floats).
+
+``base_case_spec`` writes one configuration as a solver-neutral case spec with
+the eight sections of ``digitalmodel.parametrics.case_spec.CASE_SPEC_SCHEMA``;
+``expand_matrix`` varies dotted paths of it with ``full_factorial``. A varied
+water depth changes the configuration, so the cited total length no longer
+applies and is set to ``None``.
+
+Not covered (see #7296): cross-section build-up (tubes, hoses, electrical
+and fibre elements), allowable tension and stress, bend stiffener geometry,
+buoyancy module size and spacing (the buoyancy sections are smeared
+equivalent line types), and a solver writer.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import yaml
+from jsonschema import Draft202012Validator, FormatChecker
+from jsonschema.exceptions import SchemaError, ValidationError
+
+from digitalmodel.data_systems.engineering_databases import (
+    CatalogueValidationError,
+    _citation_address,
+    _finite,
+    _unique_pairs,
+    _UniqueSafeLoader,
+)
+from digitalmodel.parametrics.case_spec import full_factorial, validate_case_spec
+
+DATABASE = "umbilicals"
+DEFAULT_CATALOGUE = Path(__file__).resolve().parents[4] / "data" / DATABASE
+
+_GEOMETRY_PATHS = ("environment.water_depth_m",)
+
+
+def load_umbilicals(
+    directory: str | Path = DEFAULT_CATALOGUE, *, allow_synthetic: bool = False
+) -> dict[str, dict[str, dict[str, Any]]]:
+    """Return ``{"line_types": {id: row}, "configurations": {id: row}}``.
+
+    Each row carries its resolved ``citation`` mapping.
+
+    Raises:
+        CatalogueValidationError: files, schema, citations or references fail.
+    """
+    directory = Path(directory)
+    try:
+        schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"),
+                            object_pairs_hook=_unique_pairs)
+        Draft202012Validator.check_schema(schema)
+        if schema["properties"]["database"]["const"] != DATABASE:
+            raise CatalogueValidationError("schema database does not match request")
+        data = json.loads((directory / "data.json").read_text(encoding="utf-8"),
+                          object_pairs_hook=_unique_pairs)
+        sources = yaml.load((directory / "sources.yml").read_text(encoding="utf-8"),
+                            Loader=_UniqueSafeLoader)
+        _finite(data)
+        Draft202012Validator(schema, format_checker=FormatChecker()).validate(data)
+        Draft202012Validator({"$ref": "#/$defs/sources", "$defs": schema["$defs"]},
+                             format_checker=FormatChecker()).validate(sources)
+    except CatalogueValidationError:
+        raise
+    except ValidationError as exc:
+        location = ".".join(str(part) for part in exc.absolute_path) or "document"
+        raise CatalogueValidationError(f"{location}: {exc.validator} validation failed") from None
+    except (OSError, ValueError, TypeError, KeyError, RecursionError,
+            yaml.YAMLError, SchemaError):
+        raise CatalogueValidationError("cannot read catalogue files or schema") from None
+    citations = sources["citations"]
+    used: set[str] = set()
+    result: dict[str, dict[str, dict[str, Any]]] = {}
+    for group in ("line_types", "configurations"):
+        rows: dict[str, dict[str, Any]] = {}
+        for row in data[group]:
+            if row["id"] in rows:
+                raise CatalogueValidationError(f"duplicate {group} id")
+            if row["citation_id"] not in citations:
+                raise CatalogueValidationError("unresolved row citation")
+            used.add(row["citation_id"])
+            citation = citations[row["citation_id"]]
+            _citation_address(citation["url"])
+            synthetic = citation["source_class"] == "synthetic_fixture"
+            if synthetic != (row["status"] == "synthetic"):
+                raise CatalogueValidationError("synthetic row and citation status disagree")
+            if synthetic and not allow_synthetic:
+                raise CatalogueValidationError("synthetic rows require explicit opt-in")
+            rows[row["id"]] = {**row, "citation": citation}
+        result[group] = rows
+    for config in result["configurations"].values():
+        for section in config["sections"]:
+            line = result["line_types"].get(section["line_type_id"])
+            if line is None:
+                raise CatalogueValidationError("configuration section names an unknown line type")
+            if line["citation_id"] != config["citation_id"]:
+                raise CatalogueValidationError(
+                    "configuration section takes a line type from another source")
+    if used != set(citations):
+        raise CatalogueValidationError("unreferenced citation")
+    return result
+
+
+def line_type(row: dict[str, Any], seawater_density_kg_m3: float) -> dict[str, Any]:
+    """Line type of a row, with displaced and submerged mass per metre."""
+    if not (isinstance(seawater_density_kg_m3, (int, float))
+            and math.isfinite(seawater_density_kg_m3) and seawater_density_kg_m3 > 0):
+        raise ValueError("seawater density must be a finite positive number")
+    displaced = seawater_density_kg_m3 * math.pi / 4.0 * row["outer_diameter_m"] ** 2
+    keys = ("role", "outer_diameter_m", "bending_stiffness_n_m2", "axial_stiffness_n",
+            "torsional_stiffness_n_m2", "minimum_bend_radius_m",
+            "normal_added_mass_coefficient", "normal_drag_coefficient",
+            "axial_drag_coefficient")
+    out = {"name": row["id"], **{key: row[key] for key in keys},
+           "mass_in_air_kg_per_m": row["mass_per_length_kg_m"],
+           "displaced_mass_kg_per_m": displaced,
+           "submerged_mass_kg_per_m": row["mass_per_length_kg_m"] - displaced}
+    if row["torsional_stiffness_n_m2"] is None:
+        out["torsional_note"] = "not established: the source model leaves torsion out (GJ = 0)"
+    if row["minimum_bend_radius_m"] is None:
+        out["minimum_bend_radius_note"] = "not established: the source model states none"
+    return out
+
+
+def _source(row: dict[str, Any]) -> str:
+    citation = row["citation"]
+    return f"{citation['publisher']}, {citation['title']}; {citation['page']}"
+
+
+def base_case_spec(config_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+    """Write one catalogue configuration as a solver-neutral case spec."""
+    catalogue = load_umbilicals(directory)
+    configs = catalogue["configurations"]
+    if config_id not in configs:
+        raise ValueError(f"no umbilical configuration {config_id!r}; known: {sorted(configs)}")
+    config = configs[config_id]
+    rho = config["seawater_density_kg_m3"]
+    names = list(dict.fromkeys(s["line_type_id"] for s in config["sections"]))
+    spec = {
+        "case_id": f"umbilical-{config_id}",
+        "basis": {"status": "cited",
+                  "statement": f"data/umbilicals configuration {config_id}: {_source(config)}"},
+        "structure": {
+            "configuration": config["configuration"],
+            "end_a": config["end_a"],
+            "end_b": config["end_b"],
+            "sections": [dict(s) for s in config["sections"]],
+            "total_length_m": sum(s["length_m"] for s in config["sections"]),
+        },
+        "line_types": [line_type(catalogue["line_types"][name], rho) for name in names],
+        "environment": {"water_depth_m": config["water_depth_m"],
+                        "seawater_density_kg_per_m3": rho,
+                        # The source sea states belong to the host models, not the umbilical.
+                        "wave": None, "current": None},
+        "soil": {"model": "not established: the catalogue holds no seabed data"},
+        "load_case": {"type": "static",
+                      "note": "no wave or current unless a matrix axis sets environment.wave "
+                              "or environment.current; vessel motion is not established"},
+        "analysis": {"note": "solver-neutral; statics and dynamics settings are the solver writer's"},
+    }
+    validate_case_spec(spec)
+    return spec
+
+
+def expand_matrix(
+    config_id: str, axes: dict[str, list[Any]], directory: str | Path = DEFAULT_CATALOGUE,
+) -> list[dict[str, Any]]:
+    """Full-factorial matrix of one configuration's case spec over the caller's axes.
+
+    Axis values are study inputs, not catalogue values: each case keeps them in
+    ``parameters`` and its basis status is ``synthetic``.
+    """
+    base = base_case_spec(config_id, directory)
+    if any(path in axes for path in _GEOMETRY_PATHS):
+        base["structure"]["total_length_m"] = None
+        base["structure"]["total_length_note"] = (
+            "not established: water depth is varied, so the cited section lengths "
+            "no longer give the configuration; the study must size them")
+    base["basis"] = {
+        "status": "synthetic",
+        "statement": (f"parametric variation of cited configuration {config_id}; the values "
+                      "in parameters are study axes chosen by the caller, not cited values"),
+    }
+    return full_factorial(base, axes)
