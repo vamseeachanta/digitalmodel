@@ -52,13 +52,19 @@ from digitalmodel.units import ureg
 
 def _finite(name: str, value: float, *, positive: bool) -> float:
     """Return a validated float; the sign is checked before rounding (-1e-400 is not -0.0)."""
+    message = f'{name} must be finite and ' + ('positive' if positive else 'nonnegative')
     try:
         number = real(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f'{name} must be a finite number') from exc
+    if not math.isfinite(number):  # before exact(), which then only sees float-range values
+        raise ValueError(message)
+    try:
         exact_value = exact(name, value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f'{name} must be a finite number') from exc
-    if not math.isfinite(number) or exact_value < 0 or (positive and number == 0):
-        raise ValueError(f'{name} must be finite and ' + ('positive' if positive else 'nonnegative'))
+    if exact_value < 0 or (positive and number == 0):
+        raise ValueError(message)
     return number
 
 

@@ -4,6 +4,8 @@ Each NumPy result is compared with the same call made with Python scalars.
 """
 
 import math
+import subprocess
+import sys
 from decimal import Decimal
 from fractions import Fraction
 
@@ -122,7 +124,7 @@ def test_shell_loss_subtracts_decimal_walls_exactly():
     assert result.hoop_stress_mpa == pytest.approx(1000 / 3e-16, rel=1e-15)
 
 
-def test_shell_loss_rejects_wall_that_rounds_away_but_exactly_remains():
+def test_shell_loss_accepts_wall_that_rounds_away_but_exactly_remains():
     # Exact wall 2**53 + 1 - 2**53 = 1 mm; both round to 2**53, so the float
     # difference is 0 and was rejected as a consumed wall.
     n = 2**53
@@ -133,12 +135,19 @@ def test_shell_loss_rejects_wall_that_rounds_away_but_exactly_remains():
 def test_shell_loss_remaining_wall_below_float_range_is_rejected():
     # 5e-324 - 4e-324 = 1e-324 mm exactly, below half the least subnormal
     # (2.47e-324), so the wall rounds to 0 and the stress cannot be formed.
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="below the float range"):
         evaluate_shell_loss(ShellInputs(2, 500, Decimal("5e-324")), Decimal("4e-324"))
 
 
+# Where long double is binary64 (Windows, macOS Arm), -1e-4000 is -0.0, which is accepted.
+_LONGDOUBLE_TINY_NEGATIVE = pytest.param(
+    np.longdouble("-1e-4000"), id="longdouble-1e-4000",
+    marks=pytest.mark.skipif(np.finfo(np.longdouble).minexp >= -1022,
+                             reason="long double is binary64 here"))
+
+
 @pytest.mark.parametrize("bad", (Decimal("NaN"), Decimal("-Infinity"), np.longdouble("nan"),
-                                 Decimal("-1e-400"), np.longdouble("-1e-4000")))
+                                 Decimal("-1e-400"), _LONGDOUBLE_TINY_NEGATIVE))
 def test_shell_loss_rejects_nonfinite_or_negative_exact_inputs(bad):
     # Decimal("-1e-400") and longdouble -1e-4000 round to -0.0 in binary64 but are negative.
     with pytest.raises(ValueError):
@@ -174,10 +183,53 @@ def test_cylinder_efficiency_of_exactly_one_still_accepted(cast):
         3_399_014.778325, rel=1e-12)
 
 
-@pytest.mark.parametrize("bad", (Decimal("-1e-400"), np.longdouble("-1e-4000"),
+@pytest.mark.parametrize("bad", (Decimal("-1e-400"), _LONGDOUBLE_TINY_NEGATIVE,
                                  Decimal("NaN"), np.longdouble("nan")))
 def test_cylinder_rejects_negative_inputs_that_round_to_minus_zero(bad):
     with pytest.raises(ValueError):
         CylinderPressureInputs(1, 0.025, bad, 138e6, 1.0, 0, 0.4)
     with pytest.raises(ValueError):
         CylinderPressureInputs(1, 0.025, 2e6, 138e6, 1.0, bad, 0.4)
+
+
+# Second reader r2, CHANGES 2. Fraction(Decimal) builds 10**|exponent|, so a
+# Decimal with a huge exponent hung here although main returned in under 2 s.
+# Run in a child process so that a regression fails on time instead of hanging.
+_HUGE_EXPONENT_CHILD = """
+import time
+from decimal import Decimal
+from digitalmodel.asset_integrity.cylinder_pressure_limits import CylinderPressureInputs
+from digitalmodel.asset_integrity.pressure_vessel_metal_loss import ShellInputs, evaluate_shell_loss
+start = time.perf_counter()
+result = evaluate_shell_loss(ShellInputs(2, 500, 12), Decimal("1e-999999999999999999"))
+print(result.remaining_thickness_mm, result.hoop_stress_mpa)
+for bad in ((1, 0.025, Decimal("1e999999999999999999"), 138e6, 1, 0, 0.4),
+            (1, 0.025, 2e6, 138e6, Decimal("1e-999999999999999999"), 0, 0.4)):
+    try:
+        CylinderPressureInputs(*bad)
+    except ValueError as exc:
+        print("ValueError", exc)
+print("elapsed", time.perf_counter() - start)
+"""
+
+
+def test_huge_exponent_decimals_return_quickly():
+    done = subprocess.run([sys.executable, "-c", _HUGE_EXPONENT_CHILD], capture_output=True,
+                          text=True, timeout=60, check=True)
+    lines = done.stdout.splitlines()
+    # 12 mm wall less 1e-999999999999999999 mm rounds to 12.0; hoop 2 * 500 / 12.
+    assert lines[0] == f"12.0 {2 * 500 / 12!r}"
+    assert lines[1] == "ValueError pressure_pa must be finite and nonnegative"
+    assert lines[2] == "ValueError joint_efficiency_ratio must be finite and positive"
+    assert float(lines[3].split()[1]) < 2.0
+
+
+def test_shell_loss_tiny_decimal_keeps_the_exact_rounding_at_a_tie():
+    # 1 + 3 * 2**-53 is a binary64 tie between 1 + 2**-52 and 1 + 2**-51 (even).
+    # Less a positive 1e-25000 mm (past the 10**-20000 cut, so exact() uses its
+    # stand-in) it lies just below the tie and rounds down to 1 + 2**-52;
+    # dropping the tiny loss would round up to 1 + 2**-51.
+    nominal = 1 + Fraction(3, 2**53)
+    result = evaluate_shell_loss(ShellInputs(2, 500, nominal), Decimal("1e-25000"))
+    assert result.remaining_thickness_mm == 1 + 2**-52
+    assert evaluate_shell_loss(ShellInputs(2, 500, nominal), 0).remaining_thickness_mm == 1 + 2**-51

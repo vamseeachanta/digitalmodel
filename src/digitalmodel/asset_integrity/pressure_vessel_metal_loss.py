@@ -56,13 +56,21 @@ def _number(name: str, value: float, *, positive: bool = False) -> float:
 
     The sign is checked on the exact value: Decimal("-1e-400") rounds to -0.0.
     """
+    message = f"{name} must be finite and nonnegative; positive if dimensional"
     try:
         number = real(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
+    # Reject nonfinite input before exact(): it is cheap, and exact() only
+    # needs to handle values that already fit in a float.
+    if not math.isfinite(number):
+        raise ValueError(message)
+    try:
         exact_value = exact(name, value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{name} must be a finite number") from exc
-    if not math.isfinite(number) or exact_value < 0 or (positive and number == 0):
-        raise ValueError(f"{name} must be finite and nonnegative; positive if dimensional")
+    if exact_value < 0 or (positive and number == 0):
+        raise ValueError(message)
     return number
 
 

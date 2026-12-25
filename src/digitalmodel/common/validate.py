@@ -42,12 +42,55 @@ def real(name: str, value: object) -> float:
         raise ValueError(f"{name} must fit in a float, got {_describe(value)}") from exc
 
 
+# Decimal exponents beyond this are not expanded: 10**|exponent| has no size bound
+# (Decimal("1e-999999999999999999") would need a 3.3e18-bit integer). The limit is
+# above the least subnormal of every NumPy float, IEEE quad 2**-16494 ≈ 1e-4966.
+_DECIMAL_EXPONENT_LIMIT = 20_000
+
+
+def _decimal_fraction(name: str, value: object, scalar: Decimal) -> Fraction:
+    """Return the exact value of a finite Decimal, or a bounded stand-in for a tiny one."""
+    if not scalar.is_finite():
+        raise ValueError(f"{name} must be finite, got {_describe(value)}")
+    if scalar.is_zero():
+        return Fraction(0)
+    sign, digits, exponent = scalar.as_tuple()
+    if -_DECIMAL_EXPONENT_LIMIT <= exponent <= _DECIMAL_EXPONENT_LIMIT:
+        return Fraction(scalar)
+    if exponent > 0:
+        raise ValueError(f"{name} must fit in a float, got {_describe(value)}")
+    # Cut the value at the 10**-LIMIT place; if anything was cut, add one unit
+    # of the next place so the stand-in stays strictly inside the same cell.
+    shift = -exponent - _DECIMAL_EXPONENT_LIMIT
+    if len(digits) <= shift:
+        kept, inexact = 0, True
+    else:
+        # int() of a Decimal is exact and has no string-length limit.
+        kept, rest = divmod(int(Decimal((0, digits, 0))), 10**shift)
+        inexact = rest != 0
+    result = Fraction(kept, 10**_DECIMAL_EXPONENT_LIMIT)
+    if inexact:
+        result += Fraction(1, 10 ** (_DECIMAL_EXPONENT_LIMIT + 1))
+    return -result if sign else result
+
+
 def exact(name: str, value: object) -> Fraction:
     """Return the exact rational value of a finite real scalar, before any rounding.
 
     ``real`` rounds to binary64: 2**53 + 3 becomes 2**53 + 4 and
     Decimal("1.0000000000000001") becomes 1.0. Compare limits and subtract
     nearly equal operands on this value, then round the result once.
+
+    Accepted domain: int, float, Fraction, Decimal, NumPy integer and float
+    scalars and their 0-d arrays; NaN and infinities raise ValueError, other
+    types TypeError. The value is exact for every input except a nonzero
+    Decimal whose exponent is outside +-20000, which would need an unbounded
+    integer. Above +20000 it raises ValueError (beyond every float range).
+    Below -20000 it returns a stand-in with the same sign that lies strictly
+    between the same two multiples of 10**-20000 as the value. Every int,
+    binary64 and NumPy float value (and every Decimal with exponent >= -20000)
+    is such a multiple, and so are all binary64 rounding points, so a sum
+    with such an operand compares and rounds to float exactly as the true sum.
     """
     scalar = _real_scalar(name, value)
     if isinstance(scalar, np.integer):
@@ -56,6 +99,8 @@ def exact(name: str, value: object) -> Fraction:
         if not np.isfinite(scalar):
             raise ValueError(f"{name} must be finite, got {_describe(value)}")
         return Fraction(*scalar.as_integer_ratio())
+    if isinstance(scalar, Decimal):
+        return _decimal_fraction(name, value, scalar)
     try:
         return Fraction(scalar)
     except (OverflowError, ValueError) as exc:  # NaN or an infinity

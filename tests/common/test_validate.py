@@ -703,3 +703,34 @@ def test_exact_rejects_nonfinite(bad):
 def test_exact_rejects_nonscalars(bad):
     with pytest.raises(TypeError):
         exact("x", bad)
+
+
+# Second reader r2, CHANGES 2: a Decimal exponent beyond +-20000 is not expanded.
+def test_exact_bounds_the_cost_of_huge_decimal_exponents():
+    import time
+    start = time.perf_counter()
+    # In-process inputs stay moderate so that a regression is slow, not a hang:
+    # Fraction(Decimal("1e-10000000")) took 17 s; a subprocess test covers 1e-999999999999999999.
+    for text in ("1e-10000000", "-1e-10000000", "7" * 30_000 + "e-999999"):
+        stand_in = exact("x", Decimal(text))
+        # Same sign as the value, strictly between 0 and 10**-20000 in size.
+        assert (stand_in > 0) == (not text.startswith("-"))
+        assert 0 < abs(stand_in) < Fraction(1, 10**20_000)
+    assert time.perf_counter() - start < 1.0
+    with pytest.raises(ValueError, match="must fit in a float"):
+        exact("x", Decimal("1e999999999999999999"))
+    assert exact("x", Decimal("-0e-999999999999999999")) == 0
+
+
+@pytest.mark.parametrize(("text", "expected"), (
+    ("5e-324", Fraction(5, 10**324)),
+    ("3e-20000", Fraction(3, 10**20_000)),
+    ("1e20000", Fraction(10**20_000)),
+    # 25,000 digits, exponent -25,000: cut at the 10**-20000 place, the cut part
+    # (5,000 nines) is not zero, so one unit of the 10**-20001 place is added.
+    ("0." + "9" * 25_000, Fraction(10**20_000 - 1, 10**20_000) + Fraction(1, 10**20_001)),
+    ("0." + "9" * 20_000 + "0" * 5_000, Fraction(10**20_000 - 1, 10**20_000)),
+), ids=["5e-324", "3e-20000", "1e20000", "25000-nines", "20000-nines-5000-zeros"])
+def test_exact_is_exact_inside_the_decimal_exponent_limit(text, expected):
+    assert exact("x", Decimal(text)) == expected
+
