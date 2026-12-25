@@ -397,3 +397,18 @@ def test_materials_ci_checkout_includes_pinned_history():
     # The existing domain workflow uses zero to retain history for citations;
     # this is a workflow contract, not an engineering limit.
     assert checkout["with"]["fetch-depth"] == 0
+
+
+@pytest.mark.parametrize("path", [
+    "docs/domains/materials/database-gaps.html",
+    "src/digitalmodel/materials/database_schema.py",
+])
+def test_shape_link_docs_name_both_candidate_catalogues(path):
+    # Issue #1204 plan review: the merged steel_shapes.py interface ships a
+    # synthetic, tests-only sample; data/aisc_shapes.yaml is a second catalogue.
+    # Neither is linkable yet, and the choice between them is open.
+    root = Path(__file__).resolve().parents[2]
+    document = (root / path).read_text(encoding="utf-8")
+    assert "steel_shapes.py" in document
+    assert "data/aisc_shapes.yaml" in document
+    assert "synthetic" in document

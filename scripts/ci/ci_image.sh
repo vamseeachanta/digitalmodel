@@ -99,21 +99,23 @@ build() {
     UV_PROJECT_ENVIRONMENT="$scratch/$extra" uv sync -q --no-sources --extra test --extra "$extra"
   done
   rm -rf "$scratch"
-  # The environment exactly as the gate's first `uv run` leaves it.
-  UV_COMPILE_BYTECODE=1 uv run -q --no-sources --extra test --with "$ASSETUTILITIES" \
-    python -c "import digitalmodel, pytest; print('test environment ready')"
-  uv run -q --no-project --with pyyaml==6.0.2 python -c "import yaml"
   # The Quality Gates environment's wheels (it resolves them again at run time).
   uv venv -q "$scratch-quality"
   VIRTUAL_ENV="$scratch-quality" UV_NO_SOURCES=true uv pip install -q -e .
   VIRTUAL_ENV="$scratch-quality" uv pip install -q "${QUALITY_TOOLS[@]}"
   rm -rf "$scratch-quality"
+  # Prune before the warm-up: `uv cache prune` also deletes the cached `uv run --with`
+  # environments, and the gate's first group would install them again on every runner.
+  uv cache prune -q || true
+  # The environment exactly as the gate's first `uv run` leaves it.
+  UV_COMPILE_BYTECODE=1 uv run -q --no-sources --extra test --with "$ASSETUTILITIES" \
+    python -c "import digitalmodel, pytest; print('test environment ready')"
+  uv run -q --no-project --with pyyaml==6.0.2 python -c "import yaml"
   # generate_owners.py parse results for every file of the snapshot.
   FAST_GATE_PARSE_CACHE="$ENV_DIR/parse-cache.json" FAST_GATE_PARSE_CACHE_WRITE=1 \
     uv run -q --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr \
     --base HEAD --head HEAD --out "$scratch-selection.json" >/dev/null
   rm -f "$scratch-selection.json"
-  uv cache prune -q || true  # drops temporary build directories only
   snapshot_repo "$scratch-repo"
   log "environment $(du -sh "$ENV_DIR" | cut -f1), repository $(du -sh "$scratch-repo" | cut -f1)"
   # Sources keep their basenames: dm-ci/ and repo/.

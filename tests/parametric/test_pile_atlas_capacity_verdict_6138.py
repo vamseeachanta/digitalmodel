@@ -101,7 +101,7 @@ def test_near_limit_passes_are_confirmed_directly(atlas):
 @pytest.mark.parametrize("missing", list(REVIEW_POINT))
 def test_missing_axis_escalates(atlas, missing):
     point = {k: v for k, v in REVIEW_POINT.items() if k != missing}
-    result = _handle_capacity_demand(atlas, {**point, "demand_kN": 1000})
+    result = _handle_capacity_demand(atlas, {**point, "demand_kN": 1000, "factor_of_safety": 2})
     assert result["action"] == "escalate"
 
 

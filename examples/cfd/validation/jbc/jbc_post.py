@@ -294,8 +294,12 @@ def grid_study(rows: dict[str, dict]) -> dict:
         hN = [rows[g]["h_cells_m"] for g in GRID_ORDER]
         r = h[1] / h[0]
         e21, e32 = S[1] - S[0], S[2] - S[1]
+        try:  # NaN coefficient (diverged run) or r <= 1: reported, as for Roache below
+            xs = xing_stern_ug(e21, e32, r, S[0])
+        except ValueError as exc:
+            xs = {"convergence": f"not established: {exc}", "UG_pct_S1": None}
         entry = {"S_fine_medium_coarse": S, "r_h0": r, "r_cells": [hN[1] / hN[0], hN[2] / hN[1]],
-                 "eps12_pct_S1": abs(e21 / S[0]) * 100, "xing_stern": xing_stern_ug(e21, e32, r, S[0])}
+                 "eps12_pct_S1": abs(e21) / abs(S[0]) * 100 if S[0] != 0 else None, "xing_stern": xs}
         try:
             from digitalmodel.verification import grid_convergence
             gc = grid_convergence(h, S)

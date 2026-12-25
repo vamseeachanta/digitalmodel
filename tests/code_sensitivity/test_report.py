@@ -1,12 +1,15 @@
 """Report contracts: coverage, unaltered results, escaping and unsigned summary."""
 from copy import deepcopy
+from pathlib import Path
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 from digitalmodel.code_sensitivity import code_sensitivity
 from digitalmodel.code_sensitivity.report import (
-    InputReference, fmt_number, input_assessments, render_report, write_report,
+    SIGNIFICANT_FIGURES, InputReference, _MOST_DIGITS, fmt_number, input_assessments, render_report,
+    write_report,
 )
 
 N001 = "DNVGL-ST-N001 (2016-06)"
@@ -23,7 +26,7 @@ def test_worked_example_and_blank_signoff(tmp_path):
     before = deepcopy(result)
     doc = render_report(result)
     assert result == before
-    assert "0.86366" in doc and "1.4358" in doc
+    assert "0.8637" in doc and "1.436" in doc  # 4 significant figures
     assert "Comparable codes change the verdict." in doc
     front, appendix = doc.split('<section class="appendix">')
     assert 'class="signoff"' in front
@@ -36,7 +39,7 @@ def test_worked_example_and_blank_signoff(tmp_path):
             assert f"<td>{fmt_number(step['value'])}</td>" in appendix
     # r2 printed raw floats such as 2.294427190999916 and 1260.4665216477138
     assert "2.294427190999916" not in doc and "1260.4665216477138" not in doc
-    assert "<td>1260.5</td>" in appendix
+    assert "<td>1260</td>" in appendix
     path = write_report(result, tmp_path / "report.html")
     assert path.read_text(encoding="utf-8") == doc
     assert b'\r' not in path.read_bytes()
@@ -124,14 +127,67 @@ def test_unknown_reference_is_rejected():
 
 
 @pytest.mark.parametrize("value, text", [
-    (2.294427190999916, "2.2944"), (1260.4665216477138, "1260.5"), (0.8636642333989586, "0.86366"),
-    (2064417.6987599614, "2064418"), (40.0, "40"), (0.0222, "0.0222"), (-0.0012345678, "-0.0012346"),
+    # the owner's r2 selection (24 Dec 2026): these four printed with every float digit
+    (2.294427190999916, "2.294"), (1260.4665216477138, "1260"), (1.6900000000000002, "1.69"),
+    (308.69565217391306, "308.7"), (0.8636642333989586, "0.8637"),
+    (2064417.6987599614, "2064418"), (40.0, "40"), (0.0222, "0.0222"), (-0.0012345678, "-0.001235"),
     (0.0, "0"), (3, "3"), (None, "not established"), (True, "True"), ("bulk", "bulk"),
     (float("inf"), "inf"), (99999.6, "100000"),
 ])
-def test_number_style_is_five_significant_figures_without_exponent(value, text):
+def test_number_style_is_four_significant_figures_without_exponent(value, text):
+    """Ecosystem style (fleet-ops reporting/WRITING.md section 8): at most 4 significant figures."""
     assert fmt_number(value) == text
     assert "e+" not in fmt_number(value) and "e-" not in fmt_number(value)
+
+
+@pytest.mark.parametrize("value, text", [
+    (0.99996, "0.99996"), (1.00004, "1.00004"), (0.99951, "0.9995"), (1.0, "1"), (0.9999999999, "0.9999999999"),
+])
+def test_a_ratio_is_never_rounded_onto_the_limit_of_one(value, text):
+    """WRITING.md section 8: a value judged against a limit is never rounded onto the limit."""
+    assert fmt_number(value) == text
+
+
+ROOT = Path(__file__).resolve().parents[2]
+_WORDS = {3: "three", 4: "four", 5: "five", 6: "six"}
+
+
+def number_style_section():
+    doc = (ROOT / "docs/domains/lifting/code-spread-report.md").read_text(encoding="utf-8")
+    return " ".join(doc.split("## Number style", 1)[1].split("\n## ", 1)[0].split())
+
+
+def test_number_style_doc_states_the_rule_fmt_number_applies():
+    """After-merge read of #6957, point 1: the public doc must state the rule the code applies."""
+    text = number_style_section()
+    word = _WORDS[SIGNIFICANT_FIGURES]
+    assert f"`report.fmt_number`: {word} significant figures" in text
+    assert f"A whole number longer than {word} digits keeps all its integer digits" in text
+    assert f"(2064417.6987 prints as {fmt_number(2064417.6987)})" in text
+    assert "r4 prints 2.2944 and 1260.5" in text  # history, still true
+    assert f"r5 prints {fmt_number(2.294427190999916)} and {fmt_number(1260.4665216477138)}" in text
+    assert "A value that is not 1 never prints as 1" in text
+    assert f"up to {_MOST_DIGITS} significant figures" in text
+    assert f"1.00004 prints as {fmt_number(1.00004)}" in text
+
+
+@pytest.mark.parametrize("value, text", [
+    (np.float64(1.00004), "1.00004"), (np.float64(2.294427190999916), "2.294"), (np.int64(2064418), "2064418"),
+    (np.int32(3), "3"), (float("nan"), "nan"), (np.nan, "nan"), (None, "not established"),
+    (1 + 1e-12, "1"), (1.0000000001, "1.0000000001"),
+])
+def test_number_style_doc_claims_hold_for_numpy_and_missing_values(value, text):
+    """The doc's rules for unusual inputs: numpy scalars, NaN, a missing value, and the 12-figure cap."""
+    assert fmt_number(value) == text
+
+
+def test_template_doc_quotes_the_worked_case_in_the_number_style():
+    """After-merge read of #6957, note 5: the template doc quotes the r5 page's figures."""
+    doc = " ".join((ROOT / "docs/domains/reporting/calculation-report-template.md").read_text(encoding="utf-8").split())
+    n001, dnv = case()["codes"]
+    assert f"governing utilisation of {fmt_number(n001['value'])} (PASS)" in doc
+    assert f"gives {fmt_number(dnv['value'])} (FAIL)" in doc
+    assert doc.count(f"2.7-3 load {fmt_number(1260.4665216477138)} kN |") == 2
 
 
 def test_metre_thickness_is_not_rounded_to_millimetre_precision():

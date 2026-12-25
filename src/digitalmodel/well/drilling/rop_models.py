@@ -86,19 +86,19 @@ class BourgoineYoungROP:
         overbalance_kpsi: overbalance pressure (mud weight - pore pressure), kpsi
         bit_wear        : fractional bit wear 0 (new) to 1 (fully worn)
 
+        Each input must be a finite int, float or NumPy real scalar, with
+        depth_ft >= 0; NaN, inf, None, booleans and text are refused.
+
         Returns
         -------
-        RopPrediction with rop_ft_hr and model="bourgoyne_young"
+        RopPrediction with rop_ft_hr (a float) and model="bourgoyne_young";
+        a non-finite product (e.g. a NaN coefficient) raises ValueError.
         """
-        if wob_klb < 0.0:
-            raise ValueError("wob_klb must be >= 0")
-        if rpm < 0.0:
-            raise ValueError("rpm must be >= 0")
-        if bit_dia_in <= 0.0:
-            raise ValueError("bit_dia_in must be > 0")
-        if not 0.0 <= bit_wear <= 1.0:
-            raise ValueError("bit_wear must be in [0, 1]")
+        depth_ft, wob_klb, rpm, bit_dia_in, overbalance_kpsi, bit_wear = _by_inputs(
+            depth_ft, wob_klb, rpm, bit_dia_in, overbalance_kpsi, bit_wear
+        )
 
+        # zero WOB or zero RPM: the bit is not drilling
         if wob_klb == 0.0 or rpm == 0.0:
             return RopPrediction(rop_ft_hr=0.0, model="bourgoyne_young")
 
@@ -131,7 +131,7 @@ class BourgoineYoungROP:
         f8 = math.exp(self.a8)
 
         rop = f1 * f2 * f3 * f4 * f5 * f6 * f7 * f8
-        return RopPrediction(rop_ft_hr=max(0.0, rop), model="bourgoyne_young")
+        return RopPrediction(rop_ft_hr=max(0.0, _finite(rop)), model="bourgoyne_young")
 
     def sensitivity_wob(
         self,
@@ -295,3 +295,48 @@ class WarrenROP:
 
         ln_K, a, b = beta
         return cls(K=math.exp(ln_K), a=a, b=b)
+
+
+_BY_INPUT_NAMES = (
+    "depth_ft", "wob_klb", "rpm", "bit_dia_in", "overbalance_kpsi", "bit_wear",
+)
+
+
+def _by_inputs(*values: object) -> tuple[float, ...]:
+    """Check the six BourgoineYoungROP.predict inputs and return them as floats.
+
+    Accepted: int, float or NumPy real scalar (numbers.Real), finite, not
+    bool. Ranges: depth_ft >= 0, wob_klb >= 0, rpm >= 0, bit_dia_in > 0,
+    bit_wear in [0, 1]; overbalance_kpsi may be negative (underbalance).
+    """
+    import numbers
+
+    checked = []
+    for name, value in zip(_BY_INPUT_NAMES, values):
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            kind = type(value).__name__
+            raise TypeError(f"{name} must be a real number, not {kind}")
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError(f"{name} must be finite, got {number!r}")
+        checked.append(number)
+    depth_ft, wob_klb, rpm, bit_dia_in, _, bit_wear = checked
+    if depth_ft < 0.0:
+        raise ValueError("depth_ft must be >= 0")
+    if wob_klb < 0.0:
+        raise ValueError("wob_klb must be >= 0")
+    if rpm < 0.0:
+        raise ValueError("rpm must be >= 0")
+    if bit_dia_in <= 0.0:
+        raise ValueError("bit_dia_in must be > 0")
+    if not 0.0 <= bit_wear <= 1.0:
+        raise ValueError("bit_wear must be in [0, 1]")
+    return tuple(checked)
+
+
+def _finite(rop: float) -> float:
+    """Return rop as a float; a NaN or inf product (bad coefficients) raises."""
+    rop = float(rop)
+    if not math.isfinite(rop):
+        raise ValueError(f"Bourgoyne-Young ROP is not finite ({rop!r}); check a1-a8")
+    return rop

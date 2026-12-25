@@ -1,0 +1,1 @@
+- `BourgoineYoungROP.predict` refuses NaN, infinite, None, boolean and text inputs and a negative `depth_ft`, naming the argument, where a NaN input used to read as 0 ft/hr; a NaN or infinite product from bad coefficients raises `ValueError`, and NumPy scalar inputs give a Python float (#6421).

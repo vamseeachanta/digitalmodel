@@ -22,6 +22,14 @@ from .fire_heat_load import (
     screen_fire_heat_load,
     select_fire_types,
 )
+from .impact_absorption import (
+    TubularDentInput,
+    dent_depth_for_energy,
+    dent_energy_j,
+    dent_resistance_n,
+    fender_response,
+    residual_axial_after_impact,
+)
 from .move_off import MoveOffInputs, MoveOffResult, screen_move_off
 
 __all__ = [
@@ -39,6 +47,12 @@ __all__ = [
     "MoveOffInputs",
     "MoveOffResult",
     "screen_move_off",
+    "TubularDentInput",
+    "dent_resistance_n",
+    "dent_energy_j",
+    "dent_depth_for_energy",
+    "fender_response",
+    "residual_axial_after_impact",
     "BlowdownNeedInputs",
     "BlowdownNeedResult",
     "screen_blowdown_need",
