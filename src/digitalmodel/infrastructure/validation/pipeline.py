@@ -192,6 +192,11 @@ def _exact_limit(name: str, limit: Any) -> Any:
         limit = limit[()]
     if isinstance(limit, np.integer):
         return int(limit)
+    if isinstance(limit, np.floating) and limit.dtype.itemsize > 8:
+        # np.longdouble wider than float64: keep the exact value when the
+        # float rounding would change it, as _exact_cell does for cells.
+        exact = Fraction(*limit.as_integer_ratio())
+        return float(limit) if float(limit) == exact else exact
     if isinstance(limit, (np.floating, float)):
         return float(limit)
     return limit  # int, Decimal, Fraction or another exact Real
@@ -270,7 +275,9 @@ class RangeValidator(BaseValidator):
         value is kept and compared exactly, so ``2**53 + 1``, an int64
         nanosecond timestamp or a 20-digit ``Decimal`` is not rounded to the
         nearest float first. NumPy integers are stored as ``int`` and NumPy
-        floats as ``float`` (``np.longdouble`` is rounded to ``float``).
+        floats up to float64 as ``float``; an ``np.longdouble`` wider than
+        float64 is stored as ``float`` when that is exact, else as its exact
+        ``Fraction``.
         ``expected_range`` in an issue reports the limits rounded to float.
         ``cacheable`` is a ``bool`` or ``np.bool_``. Booleans, NaN,
         infinities, complex values, text and time values are refused as

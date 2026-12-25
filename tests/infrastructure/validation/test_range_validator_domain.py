@@ -179,6 +179,34 @@ def test_wide_float_data_compare_exactly():
     assert v.validate({"v": nan}).passed is False
 
 
+@pytest.mark.skipif(not WIDE, reason="np.longdouble is float64 on this platform")
+def test_wide_float_limits_kept_exactly():
+    # L = 1 - epsneg and M = 1 + eps are longdouble values whose float64
+    # casts are both 1.0 (epsneg <= 2**-64 and eps <= 2**-63 are below half
+    # a float64 step at 1, 2**-54 below and 2**-53 above).
+    info = np.finfo(np.longdouble)
+    L = np.longdouble(1) - info.epsneg
+    M = np.longdouble(1) + info.eps
+    assert float(L) == 1.0 and float(M) == 1.0 and L < 1 < M
+    one = np.array([1], dtype=np.longdouble)
+    assert RangeValidator("v", max_value=L).validate({"v": one}).passed is False
+    assert RangeValidator("v", min_value=M).validate({"v": one}).passed is False
+    with pytest.raises(ValueError):
+        RangeValidator("v", min_value=M, max_value=1)
+    # float64 and integer data are compared with the exact limit too.
+    for data in ([1.0], np.array([1]), np.array([1], dtype=np.int32)):
+        assert RangeValidator("v", max_value=L).validate({"v": data}).passed is False
+        assert RangeValidator("v", min_value=M).validate({"v": data}).passed is False
+    assert RangeValidator("v", min_value=L, max_value=M).validate({"v": one}).passed is True
+    # A longdouble limit that a float holds exactly is stored as that float.
+    half = RangeValidator("v", max_value=np.longdouble(0.5)).max_value
+    assert half == 0.5 and type(half) is float
+    # 1 - epsneg is a tie at float64 1.0 that only the exact check sends below.
+    tie = np.array([L, 1], dtype=np.longdouble)
+    result = RangeValidator("v", min_value=1).validate({"v": tie})
+    assert result.passed is False and "1 value(s) below minimum 1" in result.issues[0].message
+
+
 @pytest.mark.parametrize("limit", [Decimal("0.5"), Fraction(1, 2), 1])
 def test_zero_d_object_array_limit_accepted(limit):
     v = RangeValidator("v", max_value=np.array(limit, dtype=object))
