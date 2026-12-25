@@ -93,6 +93,16 @@ CHANGES = [{
         "the reported margin. F16 (a sweep that never reaches a limit reports its "
         "end as the watch circle) stays open."
     ),
+}, {
+    "revision": "H", "date": "2026-12-25",
+    "change": (
+        "Fix F16: when every offset of the 0 to 20 % sweep was allowable, "
+        "watch_circle_limit returned the sweep end as the watch circle and named the "
+        "check that governs there, although no limit was reached. It now returns no "
+        "governing limit, and drift_off_screen records watch_circle_basis as "
+        "sweep_end (a lower bound on the watch circle) instead of limit. The generic "
+        "drillship case reaches a limit inside the sweep, so its numbers are unchanged."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + [
     "scripts/reports/build_drilling_riser_module_report.py",
@@ -105,6 +115,7 @@ SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + 
     "tests/drilling_riser/test_oilfield_weight_buildup_report_7102.py",
     "tests/drilling_riser/test_landing_oilfield_report_7102.py",
     "tests/drilling_riser/test_drift_off_margin_7102.py",
+    "tests/drilling_riser/test_drift_off_sweep_end_7102.py",
     f"{PACKAGE}/drift_off_config.yml",
     "src/digitalmodel/subsea/mooring_analysis/designer.py",
     "docs/api/_assets/brand.css",
@@ -636,7 +647,7 @@ nav a {{ margin-right: 1em; }}
 <p>Revision D adds <code>riser_properties</code>. Ten joints of that tube, 25.000 m long, 5,000 kg dry and 4,000 kg apparent submerged each, give 250.000 m, 50,000 kg dry, {jp['dry_mass_kg_per_m']:.3f} kg/m dry and {jp['submerged_mass_kg_per_m']:.3f} kg/m submerged. The 40 kg/m apparent loss in 1,025 kg/m&sup3; water over the 0.450 m bore gives an equivalent buoyancy diameter of {jd['buoyancy_diameter_m']:.6f} m. A top tension of 2,000,000 N over 40,000 kg in service leaves {jt['bottom_tension_n']:,.0f} N at the bottom [H]. One defect was fixed (F9): finite inputs whose products or quotients exceed the float range returned <code>inf</code> from four functions.</p>
 <p>Revision E adds <code>tool_passage</code>. A synthetic 450.0 mm tool in a 480.0 mm bore has {td['clearance_mm']:.3f} mm radial clearance; at a required 12.7 mm radial the minimum bore is {td['minimum_id_mm']:.3f} mm; a 1.2 m connector and a 9.0 m tool need {td['spacing_m']:.3f} m with the 1.5 m default margin [H]. One defect is fixed (F10): two functions returned <code>inf</code> on float overflow and now raise <code>ValueError</code>. An oversize tool still returns a negative clearance (F11, open), and the default margin has no source (F12, open).</p>
 <p>Revision F adds <code>landing_string</code> and <code>oilfield_weight_buildup</code>. A synthetic 0.200 m by 0.020 m string 1,000 m long in water, carrying a 100 kN effective payload, has a hook load of {lb['hook_load_n'] / 1e3:.3f} kN and an axial-force stretch of {lb['axial_stretch_m'] * 1e3:.3f} mm; a 10 MPa surface pressure raises the top wall tension by p<sub>s</sub> A<sub>i</sub> to {lp['wall_tension_top_n'] / 1e3:,.3f} kN and leaves the hook load unchanged [H]. A synthetic 21 in by 19.5 in riser 1,000 ft long, full of 12 ppg mud, closed-end and with 400 ft of 40 in, 30 lb/ft&sup3; modules, weighs {lw['wet_weight_lb']:,.0f} lb wet and needs {lw['top_tension_lb']:,.0f} lb at a factor of 1.25 [H]. One defect is fixed (F14): seven conversion, tension and pressure helpers returned NaN, <code>inf</code> or a negative density with no error and now raise <code>ValueError</code>.</p>
-<p>Revision G adds <code>drift_off</code>. For the generic drillship config (230 m by 40 m, 12 m draft, 4,000 m&sup2; windage, effective mass 150,000 t at the low end of its band) in a collinear 3.0 m Hs, 0.3 m/s current and 15 m/s wind, the environmental force is {d0['f_env_n'] / 1e3:.3f} kN [H, S]. With the 1,500 m riser the watch circle is {d0['r_watch_m']:.3f} m ({esc(d0['governing_limit'])} governs), and from a 5 m offset at rest the vessel reaches it in {d0['time_to_limit_s']:.3f} s; with a 60 s EDS the lead-time margin is {d0['lead_time_margin_s']:.3f} s [H, S]. The review found and fixed one defect. F15: the status tested the time to limit less the EDS duration but not the elapsed time <code>t_now_s</code>, which the margin subtracts, so 100 s after the start the screen reported a margin of {dr['rows'][2]['lead_time_margin_s']:.3f} s with status drift_off. It now reports escalate [S, T]. F16 stays open (section 8).</p>
+<p>Revision G adds <code>drift_off</code>. For the generic drillship config (230 m by 40 m, 12 m draft, 4,000 m&sup2; windage, effective mass 150,000 t at the low end of its band) in a collinear 3.0 m Hs, 0.3 m/s current and 15 m/s wind, the environmental force is {d0['f_env_n'] / 1e3:.3f} kN [H, S]. With the 1,500 m riser the watch circle is {d0['r_watch_m']:.3f} m ({esc(d0['governing_limit'])} governs), and from a 5 m offset at rest the vessel reaches it in {d0['time_to_limit_s']:.3f} s; with a 60 s EDS the lead-time margin is {d0['lead_time_margin_s']:.3f} s [H, S]. The review found and fixed one defect. F15: the status tested the time to limit less the EDS duration but not the elapsed time <code>t_now_s</code>, which the margin subtracts, so 100 s after the start the screen reported a margin of {dr['rows'][2]['lead_time_margin_s']:.3f} s with status drift_off. It now reports escalate [S, T]. F16 stayed open in revision G; revision H fixes it (section 8).</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -756,7 +767,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F13, fixed by #7553.</b> <code>oilfield_weight_buildup</code> returned NaN, inf or negative weights for NaN, infinite or negative lengths, densities, areas and counts; it now refuses them [S, T].</li>
 <li><b>F14, fixed.</b> <code>ppg_from_lb_ft3</code>, <code>gradient_from_lb_ft3</code>, <code>gradient_from_ppg</code>, <code>top_tension</code>, <code>buoyancy_compensation</code>, <code>shut_in_surface_pressure</code> and <code>hydrostatic_head_pressure</code> had no input checks: <code>gradient_from_ppg(nan)</code> returned NaN, <code>top_tension(w, -1.25)</code> a negative tension, <code>hydrostatic_head_pressure(-100, G)</code> a negative head and <code>steel_weight_per_foot(1e308)</code> inf. Now: <code>{esc(lw['f14_gradient'])}</code>; <code>{esc(lw['f14_top_tension'])}</code>; <code>{esc(lw['f14_head'])}</code>; <code>{esc(lw['f14_overflow'])}</code> [S, T].</li>
 <li><b>F15, fixed (revision G).</b> <code>drift_off_screen</code> decided escalate on t - t<sub>EDS</sub> &le; 0 but reported the margin t - t<sub>EDS</sub> - t<sub>now</sub>. With t<sub>now</sub> = 100 s the generic case reported {dr['rows'][2]['lead_time_margin_s']:.3f} s of margin and status drift_off, although the result docstring defines escalate as a non-positive EDS window. The status now follows the margin [S, T].</li>
-<li><b>F16, open (revision G).</b> <code>watch_circle_limit</code> scans offsets of 0 to 20 % of water depth. When every offset is allowable it returns the 20 % offset as the watch circle and names the check that governs there, although no limit is reached; the radius is the sweep end, not a limit. The radius is also resolved to the 0.25 % grid below the boundary. Neither is flagged in the result [S].</li>
+<li><b>F16, fixed (revision H).</b> <code>watch_circle_limit</code> scans offsets of 0 to 20 % of water depth. When every offset was allowable it returned the 20 % offset as the watch circle and named the check that governs there, although no limit was reached. It now returns no governing limit, and <code>drift_off_screen</code> records <code>watch_circle_basis</code> as <code>sweep_end</code>, a lower bound on the watch circle, instead of <code>limit</code>. <code>tests/drilling_riser/test_drift_off_sweep_end_7102.py</code> failed on the unfixed code (3 failed, 1 passed). The radius is still resolved to the 0.25 % grid below the boundary, which understates the watch circle by less than one grid step [S, T].</li>
 <li>Drift-off limits as the module states: quasi-static, constant acceleration from a scalar force, no hull damping, riser restoring force or thruster ramp-down, a lower bound on the time to limit; the vessel particulars, mass band and EDS duration are generic config values, not a vessel; the force coefficients are fixed in the reused model and not cited there [S].</li>
 <li>Landing-string and tally limits as the modules state: static, hydrostatic, vertical string; the stretch is the axial-force part only, without pressure-driven Poisson strain; slip crush, dynamic heave loads and BOP shear are not established; the tally is a screening sum on one seawater basis of 64.0 lb/ft&sup3;, and the tension factor is a caller input, not a code value [S].</li>
 <li>Joint limits as the module states: dry and submerged masses on one load basis; the buoyancy diameter is an equivalent from apparent weights, not a geometric buoyancy module; no hydrostatic pressure correction, continuity or dynamic equilibrium; no p-y relation is evaluated, only the normalization of a supplied point [S].</li>
@@ -765,7 +776,7 @@ nav a {{ margin-right: 1em; }}
 <li>NOT_EVALUATED: dynamic tension, stroke and recoil; heave phase, damping and coupled hull-riser dynamics; wave run-up and wave-structure interaction at the deck; riser angles and stresses; the fleet-angle factor of a real wireline rig; every module outside <code>stackup</code>, <code>assembly</code>, <code>heave_response</code>, <code>motion_clearance</code>, <code>section</code>, <code>riser_properties</code>, <code>tool_passage</code>, <code>landing_string</code> and <code>oilfield_weight_buildup</code>.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F11 should be settled by an explicit pass or fail against a caller criterion, or by a documented sign convention; F12 needs a public source for the margin or its removal as a default. F16 should be settled by a flag or refusal when the sweep never reaches a limit. F5 should be settled by renaming the flat screen or documenting it beside the 16Q chain in the public API. The other modules of the package should each receive a report revision. A stroke or clearance design should use vessel RAOs, a metocean basis and tensioner data for the rig. A tension design should use rig tensioner data and a held edition of API RP 16Q, not these synthetic values.</p>
+<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F11 should be settled by an explicit pass or fail against a caller criterion, or by a documented sign convention; F12 needs a public source for the margin or its removal as a default. F5 should be settled by renaming the flat screen or documenting it beside the 16Q chain in the public API. The other modules of the package should each receive a report revision. A stroke or clearance design should use vessel RAOs, a metocean basis and tensioner data for the rig. A tension design should use rig tensioner data and a held edition of API RP 16Q, not these synthetic values.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -794,13 +805,13 @@ properties, buoyancy diameter and tension balance of `riser_properties`
 (revision D), and the clearance, minimum bore and connector spacing of
 `tool_passage` (revision E), and the landing-string tension ledger, bore stress
 and oilfield weight tally of `landing_string` and `oilfield_weight_buildup`
-(revision F), and the drift-off screen of `drift_off` (revision G). It records nine fixed defects (a negative failure count read
+(revision F), and the drift-off screen of `drift_off` (revision G), with the F16 fix of revision H. It records ten fixed defects (a negative failure count read
 PASS; a fractional failure count was truncated; a huge integer heave raised
 OverflowError; a float overflow in the section properties raised OverflowError
 or gave inf; a float overflow in the joint properties gave inf; a float overflow in the
 tool-passage sums gave inf; the oilfield tally returned NaN, inf or negative
 values without input checks, F13 and F14; a negative drift-off lead-time margin read
-drift_off, F15) and seven open findings. The other drilling_riser modules are not covered yet.
+drift_off, F15; a sweep end reported as a limit, F16) and six open findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 
