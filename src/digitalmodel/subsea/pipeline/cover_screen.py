@@ -13,10 +13,19 @@ from the top of the bedding upward. The screen reports:
   crown. The shear term that adds to it (uplift factor of DNV-RP-F110, 2007,
   Sec. 8.3) is NOT established here; its factors have not been checked
   against public sources;
+- flotation in water, DNV-RP-F109 (October 2010) Sec. 3.2, Eq. (3.1):
+  gamma_W / s_g <= 1.00 with gamma_W = 1.1, the factor F109 gives when a low
+  probability of negative buoyancy is not documented;
 - flotation in liquefied backfill: pipe specific gravity over the specific
   gravity of the saturated layer at the springline, (gamma' + rho_w g)/(rho_w g),
-  against a safety factor the caller supplies;
-- sinking: not established (it needs a bearing check of the liquefied layer);
+  against a safety factor the caller supplies, and against 1.00: F109 Sec. 3.3
+  says the pipe should not be lighter than soil that is or may be liquefied
+  when burial is required;
+- sinking, F109 Sec. 3.3: a pipe lighter than the saturated springline layer
+  needs no further sinking analysis ("pass"); for a heavier pipe the depth of
+  sinking is not established (it needs a bearing check of the liquefied layer).
+  F109 checks sinking with maximum and flotation with minimum content density;
+  ``pipe_specific_gravity`` is one value, so run the screen once for each;
 - available download, pipe submerged weight plus the block overburden, against
   a required download the caller supplies, either in N/m or as
   ``{value, unit}`` (N/m or lbf/in), the form of ``pipeline.required_download``
@@ -44,6 +53,10 @@ from digitalmodel.subsea.pipeline.download_demand import (
 
 #: Standard gravity, m/s^2 (CGPM 1901, exact).
 G = 9.80665
+
+#: DNV-RP-F109 (October 2010) edition label and Sec. 3.2 water flotation factor.
+F109 = "DNV-RP-F109 (October 2010)"
+F109_GAMMA_W = 1.1
 
 #: Materials recognised for a layer; silt and clay draw a warning.
 MATERIALS = ("sand", "gravel", "rock", "silt", "clay")
@@ -213,14 +226,29 @@ def buried_pipe_cover_screen(
         warnings.insert(0, f"cover over the crown {cover:.3f} m is thinner than the "
                            f"pipe diameter {d:.3f} m")
 
+    water_util = F109_GAMMA_W / sg_pipe
+    in_water = {"safety_factor": F109_GAMMA_W, "utilisation": water_util,
+                "status": "pass" if water_util <= 1.0 else "fail",
+                "basis": f"{F109} Sec. 3.2, Eq. (3.1)"}
+
+    sinking = {"status": "not established", "basis": f"{F109} Sec. 3.3",
+               "reason": "sinking in liquefied backfill needs a bearing check of the "
+                         "liquefied layer, which this screen does not make"}
     if springline_layer is None:  # bedding reaches above the springline
         liquefied = {"status": "not established",
                      "reason": "the springline lies in the bedding, whose unit weight is not an input"}
+        sinking["reason"] = "the springline lies in the bedding, whose unit weight is not an input"
     else:
         sg_soil = (springline_layer[1] + gamma_w) / gamma_w
         ratio = sg_pipe / sg_soil
         liquefied = {"layer": springline_layer[0], "soil_specific_gravity": sg_soil,
-                     "ratio": ratio}
+                     "ratio": ratio, "f109_minimum_ratio": 1.0,
+                     "f109_status": "pass" if ratio >= 1.0 else "fail",
+                     "basis": f"{F109} Sec. 3.3"}
+        sinking["soil_specific_gravity"] = sg_soil
+        if sg_pipe < sg_soil:
+            sinking.update(status="pass", reason="pipe lighter than the saturated "
+                           "springline layer: no further sinking analysis is required")
         if flotation_safety_factor is None:
             liquefied.update(status="not established",
                              reason="no flotation safety factor supplied")
@@ -250,9 +278,8 @@ def buried_pipe_cover_screen(
         "quantities_per_km_m3": quantities,
         "berm": berm,
         "liquefied_backfill": liquefied,
-        "sinking": {"status": "not established",
-                    "reason": "sinking in liquefied backfill needs a bearing check of the "
-                              "liquefied layer, which this screen does not make"},
+        "vertical_stability_in_water": in_water,
+        "sinking": sinking,
         "uplift_shear_resistance": {
             "status": "not established",
             "reason": "the shear term of the vertical slip model (uplift factor, "
@@ -264,6 +291,8 @@ def buried_pipe_cover_screen(
             f"seawater density {rho_w} kg/m^3, g = {G} m/s^2",
             "quantities are an estimate from the nominal trapezoidal trench",
             "overburden: vertical block of pipe width above the springline",
+            "pipe_specific_gravity is one content case: F109 Sec. 3.3 checks sinking "
+            "with maximum and flotation with minimum content density",
             "berm: symmetric trapezoid centred over the pipe; each layer above the "
             "seabed is a horizontal slice of it",
         ],
