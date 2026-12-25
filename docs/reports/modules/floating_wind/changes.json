@@ -63,5 +63,10 @@
     "change": "Adds the qualification gate: three synthetic concepts scored on the packaged criteria and ranked, worked by hand (H20). Four defects are fixed. trl_to_maturity read True as TRL 1, returned NaN for a NaN TRL and took a fractional TRL (F27). A criterion weight of inf gave a NaN score with a not_qualified verdict, and a boolean weight was read as 1 (F28). A boolean maturity score or threshold was read as 1.0 (F29). A score key that no criterion reads was ignored, so a misspelt key scored 0 without a note (F30). Each is now refused.",
     "date": "2026-12-25",
     "revision": "M"
+  },
+  {
+    "change": "Adds the standardisation lever: the synthetic project on the packaged learning curve at 400 cumulative units (two doublings, factor 0.81) with a 10 % standardisation discount, worked by hand (H21). Three defects are fixed. LearningCurve.factor took a NaN count (NaN CAPEX), an infinite count (zero CAPEX) and True as one unit (F31). A boolean learning rate, reference count or discount fraction was read as a number, and an infinite reference count passed construction and failed later with a ZeroDivisionError (F32). A component named twice in a discount took the discount twice (F33). Each is now refused.",
+    "date": "2026-12-25",
+    "revision": "N"
   }
 ]
