@@ -15,13 +15,15 @@ by both ENIPROM and Southwest Pipe Services. Use :func:`available_walls` for
 the combined list. The product standard is API 5L / ISO 3183 (line pipe).
 
 Plain-end weight is the section metal area times density (7850 kg/m^3), which
-reproduces the ASME B36.10M weight column; the closed form is
-``w = 10.68 * t * (OD - t)`` lb/ft (OD, t in inches).
+reproduces the ASME B36.10M weight column. With that density the closed form
+is ``w = 10.691 * t * (OD - t)`` lb/ft (OD, t in inches); the coefficient is
+pi x 0.0254^2 m^2/in^2 x 7850 kg/m^3 x 0.671969 (lb/ft)/(kg/m).
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from numbers import Real
 from typing import Optional
 
 from .grades import MaterialGrade, get as _get_grade
@@ -152,6 +154,12 @@ UNSCHEDULED_WT_IN: dict[float, tuple[float, ...]] = {
     36.0: (0.344, 0.406, 0.438, 0.469, 0.562, 0.688, 0.875, 1.000),
 }
 
+def _check_nps(nps) -> None:
+    """Refuse a boolean NPS: ``True`` hashes as 1.0 and would find NPS 1."""
+    if isinstance(nps, bool) or not isinstance(nps, Real):
+        raise TypeError(f"nps must be a real number, got {nps!r}")
+
+
 # Density used for the plain-end weight (matches the materials matrix default).
 _RHO_KG_M3 = 7850.0
 
@@ -180,8 +188,13 @@ class LinePipe:
     schedule: Optional[str] = None
 
     def __post_init__(self) -> None:
-        # NaN fails every comparison below, so refuse non-finite values first.
+        # A boolean or text value is not a dimension; refuse it before the
+        # numeric checks. NaN fails every comparison below, so refuse
+        # non-finite values first.
         for name in ("od_in", "wt_in"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, Real):
+                raise TypeError(f"{name} must be a real number, got {value!r}")
             if not math.isfinite(getattr(self, name)):
                 raise ValueError(
                     f"{name} must be finite, got {getattr(self, name)}")
@@ -270,7 +283,9 @@ def od_for_nps(nps: float) -> float:
 
     Raises:
         KeyError: if the NPS is not in the catalog.
+        TypeError: if the NPS is a boolean or not a number.
     """
+    _check_nps(nps)
     if nps not in NPS_OD_IN:
         raise KeyError(f"NPS {nps} not in ASME B36.10M catalog")
     return NPS_OD_IN[nps]
@@ -278,6 +293,7 @@ def od_for_nps(nps: float) -> float:
 
 def available_schedules(nps: float) -> list[str]:
     """Schedule labels tabulated for a Nominal Pipe Size."""
+    _check_nps(nps)
     return list(SCHEDULE_WT_IN.get(nps, {}))
 
 
@@ -287,6 +303,7 @@ def available_walls(nps: float) -> list[float]:
     Pass a thickness to ``line_pipe(..., nps=nps, wt_in=...)``. An empty list
     means the catalog has no wall data for this NPS.
     """
+    _check_nps(nps)
     named = SCHEDULE_WT_IN.get(nps, {}).values()
     return sorted(set(named).union(UNSCHEDULED_WT_IN.get(nps, ())))
 
@@ -297,6 +314,7 @@ def wt_for_schedule(nps: float, schedule: str) -> float:
     Raises:
         KeyError: if the NPS/schedule combination is not tabulated.
     """
+    _check_nps(nps)
     table = SCHEDULE_WT_IN.get(nps)
     if not table:
         raise KeyError(f"No schedule table for NPS {nps}")
@@ -337,8 +355,14 @@ def line_pipe(
     Raises:
         ValueError: if the diameter or wall specification is missing/ambiguous.
         KeyError: if the NPS/schedule combination is not in the catalog.
+        TypeError: if a dimension or the NPS is a boolean or not a number.
     """
     g = grade if isinstance(grade, MaterialGrade) else _get_grade(grade)
+    # The product reference names API 5L; a hull, structural or stainless
+    # grade is not an API 5L line pipe product.
+    if g.standard != "API 5L":
+        raise ValueError(
+            f"{g.name} is a {g.standard} grade, not an API 5L line pipe grade")
 
     # Diameter.
     if nps is not None and od_in is not None:

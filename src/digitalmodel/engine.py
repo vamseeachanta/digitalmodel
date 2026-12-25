@@ -6,6 +6,7 @@
 import inspect
 import os
 import sys
+from pathlib import Path
 
 from assetutilities.common.ApplicationManager import ConfigureApplicationInputs
 from assetutilities.common.data import CopyAndPasteFiles
@@ -94,6 +95,36 @@ def _with_overwrite_default(cfg):
     config["overwrite"] = {"output": False, **(config.get("overwrite") or {})}
     default["config"] = config
     return {**cfg, "default": default}
+
+
+# Routers that resolve relative ``output:`` paths against the working folder or
+# the checkout root rather than the embed root (#1142).
+_EMBED_OUTPUT_ROUTERS = frozenset({"fowt_mooring", "fpso_mooring", "fpso_mooring_full"})
+
+
+def _embedded_outputs(cfg_base, basename):
+    """Rebase relative ``output:`` file paths into the embed result folder (#1142).
+
+    For a ``basename`` in ``_EMBED_OUTPUT_ROUTERS`` only, each relative string
+    under ``output`` becomes ``Analysis.result_folder / <file name>``, so the
+    file stays under the injected root and is found by result discovery.
+    Absolute paths, values without a file name (``""``, ``"."``, ``".."``),
+    non-string values, an ``output`` that is not a mapping and a cfg without
+    a result folder are kept as given. ``cfg_base`` is changed in place and
+    returned.
+    """
+    if basename not in _EMBED_OUTPUT_ROUTERS:
+        return cfg_base
+    output = cfg_base.get("output")
+    result_folder = (cfg_base.get("Analysis") or {}).get("result_folder")
+    if not isinstance(output, dict) or not result_folder:
+        return cfg_base
+    for key, value in output.items():
+        if not isinstance(value, str) or Path(value).is_absolute():
+            continue
+        if Path(value).name not in ("", ".", ".."):
+            output[key] = str(Path(result_folder) / Path(value).name)
+    return cfg_base
 
 
 def _running_under_pytest() -> bool:
@@ -196,7 +227,7 @@ def engine(
         # would clobber the rebased root and send config-relative routers back
         # outside the injected root, defeating isolation. configure_embed already
         # created the results folders, so no second configure_result_folder.
-        cfg_base = fm.router(cfg_base)
+        cfg_base = fm.router(_embedded_outputs(cfg_base, basename))
     elif config_flag:
         fm = FileManagement()
         # Pass root_folder only when the installed assetutilities supports it;
@@ -348,6 +379,13 @@ def engine(
         from digitalmodel.asset_integrity.mooring_chain_degradation import router
 
         cfg_base = router(cfg_base)
+    elif basename == "mooring_tension_iteration":
+        # #1318: iterate line lengths to target pretensions. NEW basename.
+        from digitalmodel.solvers.orcaflex.mooring_tension_iteration.workflow import (
+            router as mooring_tension_iteration,
+        )
+
+        cfg_base = mooring_tension_iteration(cfg_base)
     elif basename == "mooring_fatigue":
         from digitalmodel.mooring_fatigue.workflow import router as mooring_fatigue
 
@@ -408,6 +446,10 @@ def engine(
         from digitalmodel.lifting_lug.workflow import router as lifting_lug
 
         cfg_base = lifting_lug(cfg_base)
+    elif basename == "weld_fatigue":
+        from digitalmodel.fatigue.weld_fatigue_quickcheck import router as weld_fatigue
+
+        cfg_base = weld_fatigue(cfg_base)
     elif basename == "inspection_planning":
         from digitalmodel.asset_integrity.inspection_planning import (
             router as inspection_planning,
