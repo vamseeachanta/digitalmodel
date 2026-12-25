@@ -49,7 +49,9 @@ _SUPPORTED_STANDARDS: Dict[str, Dict[str, Any]] = {
         "default_curve": "X",
         "environment": "Marine",
         "references": [
-            "API RP 2A-WSD 22nd Edition",
+            # X and X' are 21st-edition curves; the 22nd edition (2014) has
+            # none (digitalmodel.fatigue.sn_library, #6021).
+            "API RP 2A-WSD 21st Edition (December 2000), curves X and X′",
             "API RP 2A tubular-joint fatigue classes X and X′",
             "Efthymiou SCF equations for tubular joints",
         ],
