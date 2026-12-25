@@ -320,6 +320,131 @@
         "bend stiffeners at both ends: not carried",
         "design pressure, temperature and the flexible pipe structure (layers): not established"
       ]
+    },
+    {
+      "id": "orcina-a02-lazy-s",
+      "status": "cited",
+      "citation_id": "orcina-a02-lazy-s-simple",
+      "source_dir": "docs/domains/orcaflex/examples/modular/A02/A02 Lazy S simple",
+      "line_name": "10\" riser N",
+      "configuration": "lazy_s",
+      "host_type": "FPSO",
+      "end_b_support": "seabed touchdown",
+      "water_depth_m": 100.0,
+      "line_types": {
+        "10\"": {
+          "outer_diameter_m": 0.3556,
+          "inner_diameter_m": 0.254,
+          "mass_per_length_kg_m": 184.2262,
+          "axial_stiffness_n": 711200000.0,
+          "bending_stiffness_nm2": 124869.42768000001,
+          "torsional_stiffness_nm2": 80000.0,
+          "minimum_bend_radius_m": null,
+          "allowable_tension_n": null,
+          "normal_drag_coefficient": 1.2,
+          "drag_diameter_m": 0.3556,
+          "normal_added_mass_coefficient": 1.0
+        }
+      },
+      "sections": [
+        {
+          "line_type": "10\"",
+          "length_m": 123.0
+        },
+        {
+          "line_type": "10\"",
+          "length_m": 12.0
+        },
+        {
+          "line_type": "10\"",
+          "length_m": 1.0
+        },
+        {
+          "line_type": "10\"",
+          "length_m": 5.0
+        },
+        {
+          "line_type": "10\"",
+          "length_m": 70.0
+        },
+        {
+          "line_type": "10\"",
+          "length_m": 20.0
+        },
+        {
+          "line_type": "10\"",
+          "length_m": 30.0
+        }
+      ],
+      "end_a": {
+        "host_position_m": [
+          7.0,
+          -7.0,
+          0.0
+        ],
+        "host_heading_deg": 135.0,
+        "position_on_host_m": [
+          0.965925826289064,
+          0.258819045102518,
+          -7.5
+        ],
+        "azimuth_deg": 45.0,
+        "declination_deg": 170.0
+      },
+      "end_b": {
+        "position_m": [
+          -203.5,
+          3.0,
+          0.1778
+        ],
+        "azimuth_deg": 180.0,
+        "declination_deg": 90.0
+      },
+      "contents": {
+        "density_kg_m3": 429.0,
+        "pressure_pa": 0.0
+      },
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5,
+        "soil_type": "not established: the example gives linear elastic stiffness only"
+      },
+      "source_environment": {
+        "water_density_kg_m3": 1025.0,
+        "wave": {
+          "type": "dean_stream",
+          "height_m": 7.0,
+          "period_s": 12.0,
+          "direction_deg": 315.0
+        }
+      },
+      "mid_water_arch": {
+        "buoy": "Arch",
+        "buoy_mass_kg": 102300.0,
+        "buoy_volume_m3": 183.2,
+        "buoy_initial_position_m": [
+          -102.0,
+          0.0,
+          -44.0
+        ],
+        "clamp": "10\" riser N clamp",
+        "clamp_position_on_buoy_m": [
+          0.0,
+          -3.0,
+          0.19
+        ],
+        "clamp_arclengths_m": [
+          135.0,
+          136.0
+        ]
+      },
+      "gaps": [
+        "minimum bend radius and allowable tension: not given in the example (MinRadius and AllowableTension blank)",
+        "mid-water arch tethers and bridles (lines ArchTie_N, ArchTie_S, Bridle_*), arch drag and added mass: not catalogued",
+        "the example's other lines on the same arch (10\" riser S, 8\" riser, umbilical): not catalogued",
+        "design pressure, temperature and the flexible pipe structure (layers): not established"
+      ]
     }
   ]
 }
