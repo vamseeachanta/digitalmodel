@@ -150,6 +150,24 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError("hang-off angle must equal 180 minus declination")
         if "flex_joint_stiffness" in row:
             _check_end_stiffness_table(row["flex_joint_stiffness"])
+        if "normal_drag" in row:
+            _check_normal_drag(row["normal_drag"])
+        has_joint = "stress_joint" in row
+        if (row["top_termination"] == "tapered_stress_joint") != has_joint:
+            raise CatalogueValidationError(
+                "a tapered-stress-joint row, and only such a row, carries stress_joint"
+            )
+        if has_joint:
+            _check_stress_joint(row["stress_joint"], row)
+        has_flex_section = "flex_joint_section" in row
+        if (row["top_termination"] == "flex_joint") != has_flex_section:
+            raise CatalogueValidationError(
+                "a flex-joint row, and only such a row, carries flex_joint_section"
+            )
+        if has_flex_section:
+            _check_flex_joint_section(row["flex_joint_section"], row)
+        _check_flowline_section(row["flowline_section"], row)
+        _check_straked_section(row["straked_section"], row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -167,6 +185,98 @@ def _check_end_stiffness_table(table: dict[str, Any]) -> None:
         raise CatalogueValidationError("flex-joint stiffness: angles must increase")
     if any(m < 0 for m in moments):
         raise CatalogueValidationError("flex-joint stiffness: moments must be >= 0")
+
+
+def _check_stress_joint(joint: dict[str, Any], row: dict[str, Any]) -> None:
+    """OD profile over the section: arc length 0 to the section length, OD > bore, meets the pipe."""
+    arcs, ods = joint["arc_length_m"], joint["od_m"]
+    if len(arcs) != len(ods):
+        raise CatalogueValidationError("stress joint: arc length and OD counts differ")
+    if not all(math.isfinite(v) for v in (*arcs, *ods, joint["length_m"], joint["id_m"])):
+        raise CatalogueValidationError("stress joint: values must be finite")
+    if arcs[0] != 0 or any(b <= a for a, b in zip(arcs, arcs[1:])):
+        raise CatalogueValidationError("stress joint: arc lengths must start at 0 and increase")
+    if not math.isclose(arcs[-1], joint["length_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("stress joint: profile must end at the section length")
+    if min(ods) <= joint["id_m"]:
+        raise CatalogueValidationError("stress joint: OD must exceed the bore along the profile")
+    if not math.isclose(ods[-1], row["od_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("stress joint: profile must end at the riser pipe OD")
+
+
+def _check_flex_joint_section(section: dict[str, Any], row: dict[str, Any]) -> None:
+    """End A flex-joint section: finite, bore under OD, OD the riser pipe OD, shorter than the line."""
+    values = [section[k] for k in ("length_m", "target_segment_length_m", "od_m", "id_m",
+                                   "coating_thickness_m")]
+    if not all(math.isfinite(v) for v in values):
+        raise CatalogueValidationError("flex-joint section: values must be finite")
+    if section["id_m"] >= section["od_m"]:
+        raise CatalogueValidationError("flex-joint section: ID must be less than OD")
+    if not math.isclose(section["od_m"], row["od_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("flex-joint section: OD must equal the riser pipe OD")
+    if section["length_m"] >= row["line_length_m"]:
+        raise CatalogueValidationError("flex-joint section: must be shorter than the line")
+
+
+def _check_flowline_section(section: dict[str, Any], row: dict[str, Any]) -> None:
+    """End B flowline section: finite, OD the riser pipe OD, bore the flowline ID, room for the rest."""
+    values = [section[k] for k in ("length_m", "od_m", "id_m", "coating_thickness_m",
+                                   "coating_density_kg_per_m3")]
+    if not all(math.isfinite(v) for v in values):
+        raise CatalogueValidationError("flowline section: values must be finite")
+    if not math.isclose(section["od_m"], row["od_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("flowline section: OD must equal the riser pipe OD")
+    if not math.isclose(section["id_m"], row["flowline_id_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("flowline section: ID must equal flowline_id_m")
+    if section["id_m"] >= section["od_m"]:
+        raise CatalogueValidationError("flowline section: ID must be less than OD")
+    top = row.get("flex_joint_section") or row.get("stress_joint") or {"length_m": 0.0}
+    if section["length_m"] + top["length_m"] >= row["line_length_m"]:
+        raise CatalogueValidationError("flowline section: End A section and flowline must leave riser pipe")
+
+
+def _check_straked_section(section: dict[str, Any], row: dict[str, Any]) -> None:
+    """Straked run after End A: riser pipe OD and bore, starts at the End A section, room for the rest."""
+    layers = section["coating_layers"]
+    values = [section[k] for k in ("start_arc_length_m", "length_m", "od_m", "id_m", "cdn", "cdz")]
+    values += [layer[k] for layer in layers for k in ("thickness_m", "density_kg_per_m3")]
+    if not layers:
+        raise CatalogueValidationError("straked section: at least one coating layer is required")
+    if not all(math.isfinite(v) for v in values):
+        raise CatalogueValidationError("straked section: values must be finite")
+    if not math.isclose(section["od_m"], row["od_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("straked section: OD must equal the riser pipe OD")
+    if not math.isclose(section["id_m"], row["riser_pipe_id_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("straked section: ID must equal riser_pipe_id_m")
+    top = row.get("flex_joint_section") or row.get("stress_joint") or {"length_m": 0.0}
+    if not math.isclose(section["start_arc_length_m"], top["length_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("straked section: must start at the end of the End A section")
+    if top["length_m"] + section["length_m"] + row["flowline_section"]["length_m"] >= row["line_length_m"]:
+        raise CatalogueValidationError("straked section: End A, straked and flowline must leave riser pipe")
+    cdn = {item["line_type"]: item["cdn"] for item in row.get("normal_drag", {}).get("line_type_cdn", [])}
+    if section["line_type"] in cdn and cdn[section["line_type"]] != section["cdn"]:
+        raise CatalogueValidationError("straked section: Cdn differs from normal_drag for its line type")
+
+
+def _check_normal_drag(drag: dict[str, Any]) -> None:
+    """Reynolds-number Cdn table: equal lengths, Re increasing; line types name it or a constant."""
+    table = drag["reynolds_table"]
+    reynolds, cdn = table["reynolds_number"], table["cdn"]
+    if len(reynolds) != len(cdn):
+        raise CatalogueValidationError("normal drag: Reynolds number and Cdn counts differ")
+    if not all(math.isfinite(v) and v > 0 for v in (*reynolds, *cdn)):
+        raise CatalogueValidationError("normal drag: Reynolds numbers and Cdn must be finite and > 0")
+    if any(b <= a for a, b in zip(reynolds, reynolds[1:])):
+        raise CatalogueValidationError("normal drag: Reynolds numbers must increase")
+    for entry in drag["line_type_cdn"]:
+        value = entry["cdn"]
+        if isinstance(value, str):
+            if value != table["source_name"]:
+                raise CatalogueValidationError(
+                    f"normal drag: line type {entry['line_type']!r} names an uncatalogued table {value!r}"
+                )
+        elif not (math.isfinite(value) and value > 0):
+            raise CatalogueValidationError("normal drag: constant Cdn must be finite and > 0")
 
 
 def _require_reynolds_range(citation: dict[str, Any]) -> None:
@@ -458,5 +568,15 @@ def load_mooring_chain(
 def load_scr_configurations(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
-    """Load steel catenary riser configuration rows from a catalogue directory (#7289)."""
+    """Load steel catenary riser configuration rows from a catalogue directory (#7289).
+
+    A ``tapered_stress_joint`` row carries ``stress_joint``, its End A section
+    and OD profile; ``_check_stress_joint`` gives the checks applied. A
+    ``flex_joint`` row carries ``flex_joint_section``, its first section at
+    End A; ``_check_flex_joint_section`` gives the checks applied. Every row
+    carries ``flowline_section``, its last run of sections at End B;
+    ``_check_flowline_section`` gives the checks applied. Every row also
+    carries ``straked_section``, the run of straked sections after End A with
+    its coating layers; ``_check_straked_section`` gives the checks applied.
+    """
     return load_database("scr_configurations", directory, allow_synthetic=allow_synthetic)

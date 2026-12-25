@@ -536,3 +536,94 @@ def test_scope_text_is_normalised_and_unstated_scope_is_none():
     out = compare_recovery([replace(JULIA_FIELD, production_scope=" Field ")])
     assert out.production_scope == "field"
     assert compare_recovery([JULIA]).production_scope is None
+
+
+# --- After-merge read of #7127: zero oil in a mixed play, negative zero ---
+
+def _mixed(dry_cum, wet_cum, **kw):
+    return compare_recovery([
+        FieldRecord("D", AccessClass.DRY_TREE_TLP, "P", dry_cum, 3, UNIT, **kw),
+        FieldRecord("W", SUB, "P", wet_cum, 2, UNIT, **kw),
+    ])
+
+
+def test_zero_dry_oil_in_mixed_play_prints_zero_ratio():
+    out = _mixed(0.0, 1e6)
+    # pooled per well: 0/3 = 0 vs 1e6/2 = 5e5, ratio 0
+    assert out.within_play_dry_to_subsea_ratio == {"P": 0.0}
+    text = recovery_table(out)
+    assert "Within-play dry/subsea ratio of oil per well: P: 0.00\n" in text
+
+
+def test_zero_subsea_oil_in_mixed_play_is_undefined_not_confounded():
+    out = _mixed(1e6, 0.0)
+    assert out.within_play_dry_to_subsea_ratio == {}
+    assert not any("confounded" in c for c in out.caveats)
+    text = recovery_table(out)
+    assert ("Within-play dry/subsea ratio of oil per well: "
+            "P: undefined (subsea oil per well is zero)\n") in text
+    assert "no play holds both" not in text
+
+
+def test_zero_subsea_oil_keeps_caveat_for_single_architecture_play():
+    out = compare_recovery([
+        FieldRecord("D", AccessClass.DRY_TREE_TLP, "P", 1e6, 3, UNIT),
+        FieldRecord("W", SUB, "P", 0.0, 2, UNIT),
+        FieldRecord("X", SUB, "Q", 1e6, 2, UNIT),
+    ])
+    confounded = [c for c in out.caveats if "confounded" in c]
+    assert len(confounded) == 1 and "in Q:" in confounded[0]
+    text = recovery_table(out)
+    assert "P: undefined (subsea oil per well is zero)\n" in text
+
+
+def test_negative_zero_prints_without_minus_sign():
+    out = _mixed(-0.0, 1e6, producing_years=10, ooip_bbl=1e7)
+    text = recovery_table(out)
+    assert "| D | dry_tree_tlp | P | 0.00 | 3 | 0.00 | 0.00 | 0.0% |" in text
+    assert "P: 0.00\n" in text
+    assert "-0.0" not in text
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("within_play_dry_to_subsea_ratio", None), ("within_play_dry_to_subsea_ratio", [("P", 1.0)]),
+    ("within_play_dry_to_subsea_ratio", {"P": float("nan")}),
+    ("within_play_dry_to_subsea_ratio", {"P": -1.0}),
+    ("within_play_dry_to_subsea_ratio", {"P": True}),
+    ("within_play_dry_to_subsea_ratio", {"P": np.bool_(True)}),
+    ("within_play_dry_to_subsea_ratio", {"P": np.timedelta64(1, "D")}),
+    ("within_play_dry_to_subsea_ratio", {"P": 1 + 0j}),
+    ("within_play_dry_to_subsea_ratio", {"P": None}),
+    ("within_play_dry_to_subsea_ratio", {"P": "1.0"}),
+    ("within_play_dry_to_subsea_ratio", {"P": np.ma.masked}),
+    ("within_play_dry_to_subsea_ratio", {3: 1.0}),
+    ("caveats", None), ("caveats", "one caveat"), ("caveats", ["a"]),
+    ("rows", ()), ("rows", None), ("rows", []),
+])
+def test_recovery_table_refuses_bad_comparison_parts(field, bad):
+    out = compare_recovery([JULIA])
+    with pytest.raises((TypeError, ValueError)):
+        recovery_table(replace(out, **{field: bad}))
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("cumulative_oil_bbl", np.timedelta64(5, "D")), ("well_count", np.timedelta64(5, "D")),
+    ("cum_per_well_bbl", None), ("cum_per_well_bbl", dt.datetime(2020, 1, 1)),
+    ("recovery_factor", np.bool_(True)), ("recovery_factor", 0.1 + 0j),
+    ("cum_per_well_year_bbl", dt.timedelta(days=1)), ("well_count", np.float64("nan")),
+])
+def test_recovery_table_refuses_unusual_row_values(field, bad):
+    out = compare_recovery([JULIA])
+    row = replace(out.rows[0], **{field: bad})
+    with pytest.raises((TypeError, ValueError)):
+        recovery_table(replace(out, rows=(row,)))
+
+
+def test_recovery_table_accepts_numpy_integer_and_float_values():
+    out = compare_recovery([replace(JULIA, cumulative_oil_bbl=np.int64(75_200_000),
+                                    well_count=np.int64(8))])
+    row = replace(out.rows[0], cum_per_well_bbl=np.float32(9.4e6))
+    text = recovery_table(replace(out, rows=(row,), within_play_dry_to_subsea_ratio={"P": np.int32(2)}))
+    # 75,200,000 / 1e6 = 75.20; 9.4e6 / 1e6 = 9.40
+    assert "| Julia | subsea_hub_spoke | Lower Tertiary | 75.20 | 8 | 9.40 | n/a | n/a |" in text
+    assert "P: 2.00\n" in text
