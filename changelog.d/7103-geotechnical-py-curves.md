@@ -1,0 +1,1 @@
+- Geotechnical module report revision O: py_curves worked by hand (part of #7103).
