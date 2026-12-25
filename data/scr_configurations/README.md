@@ -38,6 +38,14 @@ stress-joint row's End A is fixed in bending (`Infinity`) and has no table.
 The loader refuses a `tapered_stress_joint` row without `stress_joint`, a
 `stress_joint` on any other row, and a profile that does not start at 0, end at
 the section length and the riser pipe OD, or keep its OD above the bore.
+The two flex-joint rows also carry `flex_joint_section`, the first section
+of the line at End A (line type `Flexjoint` in `07_lines.yml` and
+`05_line_types.yml`): 2.743 m long (9 ft), target segments 0.549 m (1.8 ft,
+semisubmersible) and 0.305 m (1 ft, spar), the riser pipe OD and the
+180.975 mm riser pipe bore, and no coating. The loader refuses a `flex_joint`
+row without `flex_joint_section`, the field on any other row, a bore at or
+above the OD, an OD other than the riser pipe OD, and a section as long as the
+line.
 
 Not established: published field SCR configurations, TLP and FPSO hosts, site
 touchdown soil, and cited ranges for parametric studies. Study axes passed to

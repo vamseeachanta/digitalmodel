@@ -32,6 +32,9 @@ Hand checks (closed form, no solver):
 - ``drag_force_n``: 0.5 rho Cd A v|v| on each local axis.
 - ``assembly_totals``: mass, displaced volume, submerged weight and centre
   of mass over a parent buoy and its attached buoys (F01 Manifold block).
+- ``assembly_lumped_hydrodynamics``: fully submerged added mass, Cd x drag
+  area and slam area sums over the lumped parts of such an assembly, spar
+  parts excluded.
 
 ``expand_cases`` turns rows x sea states x lowering depths into
 solver-neutral case specs. Nothing is run in a licensed solver.
@@ -292,9 +295,10 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
     term m (|d|^2 E - d d^T), with d the part centre of mass less the
     assembly centre of mass. With a compound child attitude it is ``None``.
 
-    Drag and added mass of the assembly are not combined here (the OrcaFlex
-    immersion scaling of lumped child buoys would be needed); they are
-    listed in ``not_established``.
+    Drag and added mass are not combined here: the OrcaFlex immersion
+    scaling of lumped child buoys would be needed. They are listed in
+    ``not_established``. :func:`assembly_lumped_hydrodynamics` gives the fully
+    submerged sums over the lumped parts.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
@@ -362,6 +366,96 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
         "submerged_weight_n": (mass - rho * volume) * STANDARD_GRAVITY,
         "centre_of_mass_m": centre_of_mass,
         "inertia_kg_m2": inertia,
+        "not_established": not_established,
+    }
+
+
+def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
+    """Fully submerged added mass, drag and slam sums over the lumped parts of an assembly (#7305).
+
+    The parts are the parent buoy and its lumped child buoys (one level, as
+    in :func:`assembly_totals`). Spar children are excluded and named in
+    ``excluded_spar_parts``: the added-mass reference volume of a spar-buoy
+    cylinder is not held in the repository. Every lumped part must have
+    attitude (0, 0, 0), so its local axes are the parent axes; a turned part
+    raises ``ValueError``.
+
+    On each parent axis, fully submerged (proportion wet 1):
+
+    - ``added_mass_kg``: sum of Ca x hydrodynamic mass, the hydrodynamic mass
+      ``~`` meaning volume x water density and a value in te otherwise
+      (``docs/domains/orcaflex/reference/6d-buoys-lumped-properties.md``,
+      "Fluid inertia properties"); diagonal values method only;
+    - ``drag_cd_area_m2``: sum of Cd x drag area, so 0.5 rho (Cd A) v|v| is
+      the drag of the parts for one uniform relative velocity along the axis,
+      without shielding or interaction between parts.
+
+    ``slam_area_m2`` is the sum of the constant-coefficient slam areas, and
+    ``slam_entry_cs_area_m2`` and ``slam_exit_cs_area_m2`` the sums of
+    coefficient x area. They are totals over all parts, not a peak slam
+    force: the parts reach the surface at different heights.
+    """
+    source_dir = Path(source_dir)
+    general = _include(source_dir, "01_general.yml")["General"]
+    if general.get("UnitsSystem") != "SI":
+        raise ValueError("assembly_lumped_hydrodynamics reads SI examples only")
+    env = _include(source_dir, "03_environment.yml")["Environment"]
+    buoys = _include(source_dir, "08_buoys.yml")["6DBuoys"]
+    if parent_name not in {b["Name"] for b in buoys}:
+        raise ValueError(f"no buoy named {parent_name!r}")
+    children = [b for b in buoys if b["Connection"] == parent_name]
+    child_names = {b["Name"] for b in children}
+    if any(b["Connection"] in child_names for b in buoys):
+        raise ValueError("nested child buoys are not read")
+    parts = [_named(buoys, parent_name), *children]
+    rho = float(env["Density"]) * 1000.0
+    added = [0.0, 0.0, 0.0]
+    cd_area = [0.0, 0.0, 0.0]
+    slam_area = slam_entry = slam_exit = 0.0
+    lumped, spars = 0, []
+    for b in parts:
+        if b["BuoyType"] == "Spar buoy":
+            spars.append(b["Name"])
+            continue
+        if b["BuoyType"] != "Lumped buoy":
+            raise ValueError(f"buoy type {b['BuoyType']!r} is not supported")
+        if any(float(a) != 0.0 for a in b["InitialAttitude"]):
+            raise ValueError(f"lumped part {b['Name']!r} has a non-zero attitude: "
+                             "its axes are not the parent axes")
+        if b.get("LumpedBuoyAddedMassMethod", "Diagonal values") != "Diagonal values":
+            raise ValueError(f"lumped part {b['Name']!r}: only the diagonal values method is read")
+        displaced = float(b["Volume"]) * rho
+        for axis in range(3):
+            reference = b["HydrodynamicMass"][axis]
+            mass = displaced if reference is None else float(reference) * 1000.0
+            added[axis] += float(b["AddedMassCoefficient"][axis]) * mass
+            cd_area[axis] += float(b["DragForceCoefficient"][axis]) * float(b["DragArea"][axis])
+        area = float(b["LumpedBuoySlamArea"])
+        entry, exit_ = b["LumpedBuoySlamForceDataEntry"], b["LumpedBuoySlamForceDataExit"]
+        if not all(isinstance(v, (int, float)) for v in (entry, exit_)):
+            raise ValueError(f"lumped part {b['Name']!r}: variable slam data are not read")
+        slam_area += area
+        slam_entry += float(entry) * area
+        slam_exit += float(exit_) * area
+        lumped += 1
+    not_established = [
+        "partial submergence: the proportion wet scaling of each part is not applied",
+        "rotational added inertia, drag moments and shielding between parts",
+    ]
+    if spars:
+        not_established.insert(0, "added mass and drag of the spar parts "
+                                  f"({', '.join(spars)}): spar-buoy added-mass reference "
+                                  "volume not held")
+    return {
+        "parent": parent_name,
+        "lumped_part_count": lumped,
+        "excluded_spar_parts": spars,
+        "water_density_kg_m3": rho,
+        "added_mass_kg": added,
+        "drag_cd_area_m2": cd_area,
+        "slam_area_m2": slam_area,
+        "slam_entry_cs_area_m2": slam_entry,
+        "slam_exit_cs_area_m2": slam_exit,
         "not_established": not_established,
     }
 
