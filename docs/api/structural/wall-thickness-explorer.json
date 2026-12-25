@@ -89,7 +89,7 @@
           "pressure_containment": 0.5965,
           "collapse": 3.0274,
           "propagation_buckling": 9.0842,
-          "combined_loading": 1.5636
+          "combined_loading": 2.0499
         }
       },
       {
@@ -101,7 +101,7 @@
           "pressure_containment": 0.5606,
           "collapse": 2.5353,
           "propagation_buckling": 7.8067,
-          "combined_loading": 1.3115
+          "combined_loading": 1.7194
         }
       },
       {
@@ -113,7 +113,7 @@
           "pressure_containment": 0.5288,
           "collapse": 2.146,
           "propagation_buckling": 6.7672,
-          "combined_loading": 1.1123
+          "combined_loading": 1.4582
         }
       },
       {
@@ -125,7 +125,7 @@
           "pressure_containment": 0.5002,
           "collapse": 1.8341,
           "propagation_buckling": 5.9116,
-          "combined_loading": 0.9529
+          "combined_loading": 1.2492
         }
       },
       {
@@ -137,7 +137,7 @@
           "pressure_containment": 0.4746,
           "collapse": 1.5813,
           "propagation_buckling": 5.2001,
-          "combined_loading": 0.824
+          "combined_loading": 1.0803
         }
       },
       {
@@ -149,7 +149,7 @@
           "pressure_containment": 0.4513,
           "collapse": 1.3745,
           "propagation_buckling": 4.603,
-          "combined_loading": 0.7189
+          "combined_loading": 0.9424
         }
       },
       {
@@ -161,7 +161,7 @@
           "pressure_containment": 0.4302,
           "collapse": 1.2036,
           "propagation_buckling": 4.0976,
-          "combined_loading": 0.6325
+          "combined_loading": 0.8291
         }
       },
       {
@@ -173,7 +173,7 @@
           "pressure_containment": 0.411,
           "collapse": 1.0615,
           "propagation_buckling": 3.6666,
-          "combined_loading": 0.561
+          "combined_loading": 0.7355
         }
       },
       {
@@ -185,7 +185,7 @@
           "pressure_containment": 0.3933,
           "collapse": 0.9424,
           "propagation_buckling": 3.2965,
-          "combined_loading": 0.5018
+          "combined_loading": 0.6579
         }
       },
       {
@@ -197,7 +197,7 @@
           "pressure_containment": 0.377,
           "collapse": 0.8421,
           "propagation_buckling": 2.9767,
-          "combined_loading": 0.4525
+          "combined_loading": 0.5932
         }
       },
       {
@@ -209,7 +209,7 @@
           "pressure_containment": 0.362,
           "collapse": 0.7573,
           "propagation_buckling": 2.6987,
-          "combined_loading": 0.4115
+          "combined_loading": 0.5395
         }
       },
       {
@@ -221,7 +221,7 @@
           "pressure_containment": 0.3481,
           "collapse": 0.6853,
           "propagation_buckling": 2.4557,
-          "combined_loading": 0.3773
+          "combined_loading": 0.4947
         }
       },
       {
@@ -233,7 +233,7 @@
           "pressure_containment": 0.3352,
           "collapse": 0.6241,
           "propagation_buckling": 2.2423,
-          "combined_loading": 0.3489
+          "combined_loading": 0.4574
         }
       },
       {
@@ -245,7 +245,7 @@
           "pressure_containment": 0.3232,
           "collapse": 0.5719,
           "propagation_buckling": 2.054,
-          "combined_loading": 0.3251
+          "combined_loading": 0.4262
         }
       },
       {
@@ -257,7 +257,7 @@
           "pressure_containment": 0.312,
           "collapse": 0.5275,
           "propagation_buckling": 1.8871,
-          "combined_loading": 0.3052
+          "combined_loading": 0.4001
         }
       },
       {
@@ -269,7 +269,7 @@
           "pressure_containment": 0.3015,
           "collapse": 0.4897,
           "propagation_buckling": 1.7385,
-          "combined_loading": 0.2882
+          "combined_loading": 0.3779
         }
       },
       {
@@ -281,7 +281,7 @@
           "pressure_containment": 0.2917,
           "collapse": 0.4574,
           "propagation_buckling": 1.6059,
-          "combined_loading": 0.2737
+          "combined_loading": 0.3588
         }
       },
       {
@@ -293,7 +293,7 @@
           "pressure_containment": 0.2824,
           "collapse": 0.4298,
           "propagation_buckling": 1.487,
-          "combined_loading": 0.2611
+          "combined_loading": 0.3423
         }
       },
       {
@@ -305,7 +305,7 @@
           "pressure_containment": 0.2737,
           "collapse": 0.4062,
           "propagation_buckling": 1.38,
-          "combined_loading": 0.25
+          "combined_loading": 0.3278
         }
       },
       {
@@ -317,7 +317,7 @@
           "pressure_containment": 0.2655,
           "collapse": 0.3858,
           "propagation_buckling": 1.2836,
-          "combined_loading": 0.2402
+          "combined_loading": 0.3149
         }
       },
       {
@@ -329,7 +329,7 @@
           "pressure_containment": 0.2578,
           "collapse": 0.368,
           "propagation_buckling": 1.1963,
-          "combined_loading": 0.2313
+          "combined_loading": 0.3033
         }
       },
       {
@@ -341,7 +341,7 @@
           "pressure_containment": 0.2505,
           "collapse": 0.3524,
           "propagation_buckling": 1.1171,
-          "combined_loading": 0.2233
+          "combined_loading": 0.2928
         }
       },
       {
@@ -353,7 +353,7 @@
           "pressure_containment": 0.2435,
           "collapse": 0.3385,
           "propagation_buckling": 1.045,
-          "combined_loading": 0.216
+          "combined_loading": 0.2831
         }
       },
       {
@@ -365,7 +365,7 @@
           "pressure_containment": 0.237,
           "collapse": 0.3261,
           "propagation_buckling": 0.9793,
-          "combined_loading": 0.2092
+          "combined_loading": 0.2743
         }
       },
       {
@@ -377,7 +377,7 @@
           "pressure_containment": 0.2307,
           "collapse": 0.3149,
           "propagation_buckling": 0.9193,
-          "combined_loading": 0.2029
+          "combined_loading": 0.266
         }
       },
       {
@@ -389,7 +389,7 @@
           "pressure_containment": 0.2247,
           "collapse": 0.3047,
           "propagation_buckling": 0.8642,
-          "combined_loading": 0.1971
+          "combined_loading": 0.2584
         }
       },
       {
@@ -401,7 +401,7 @@
           "pressure_containment": 0.2191,
           "collapse": 0.2953,
           "propagation_buckling": 0.8137,
-          "combined_loading": 0.1916
+          "combined_loading": 0.2513
         }
       },
       {
@@ -413,7 +413,7 @@
           "pressure_containment": 0.2137,
           "collapse": 0.2866,
           "propagation_buckling": 0.7672,
-          "combined_loading": 0.1865
+          "combined_loading": 0.2446
         }
       },
       {
@@ -425,7 +425,7 @@
           "pressure_containment": 0.2085,
           "collapse": 0.2786,
           "propagation_buckling": 0.7244,
-          "combined_loading": 0.1817
+          "combined_loading": 0.2382
         }
       },
       {
@@ -437,7 +437,7 @@
           "pressure_containment": 0.2036,
           "collapse": 0.2711,
           "propagation_buckling": 0.6848,
-          "combined_loading": 0.1772
+          "combined_loading": 0.2323
         }
       },
       {
@@ -449,7 +449,7 @@
           "pressure_containment": 0.1989,
           "collapse": 0.2641,
           "propagation_buckling": 0.6482,
-          "combined_loading": 0.1729
+          "combined_loading": 0.2267
         }
       },
       {
@@ -461,7 +461,7 @@
           "pressure_containment": 0.1944,
           "collapse": 0.2575,
           "propagation_buckling": 0.6142,
-          "combined_loading": 0.1688
+          "combined_loading": 0.2213
         }
       },
       {
@@ -473,7 +473,7 @@
           "pressure_containment": 0.1901,
           "collapse": 0.2513,
           "propagation_buckling": 0.5828,
-          "combined_loading": 0.165
+          "combined_loading": 0.2163
         }
       },
       {
@@ -485,7 +485,7 @@
           "pressure_containment": 0.1859,
           "collapse": 0.2454,
           "propagation_buckling": 0.5535,
-          "combined_loading": 0.1613
+          "combined_loading": 0.2115
         }
       },
       {
@@ -497,7 +497,7 @@
           "pressure_containment": 0.1819,
           "collapse": 0.2398,
           "propagation_buckling": 0.5262,
-          "combined_loading": 0.1578
+          "combined_loading": 0.2069
         }
       },
       {
@@ -509,7 +509,7 @@
           "pressure_containment": 0.1781,
           "collapse": 0.2345,
           "propagation_buckling": 0.5008,
-          "combined_loading": 0.1544
+          "combined_loading": 0.2025
         }
       },
       {
@@ -521,7 +521,7 @@
           "pressure_containment": 0.1744,
           "collapse": 0.2294,
           "propagation_buckling": 0.4771,
-          "combined_loading": 0.1512
+          "combined_loading": 0.1983
         }
       },
       {
@@ -533,7 +533,7 @@
           "pressure_containment": 0.1709,
           "collapse": 0.2246,
           "propagation_buckling": 0.4549,
-          "combined_loading": 0.1482
+          "combined_loading": 0.1943
         }
       },
       {
@@ -545,7 +545,7 @@
           "pressure_containment": 0.1675,
           "collapse": 0.22,
           "propagation_buckling": 0.4341,
-          "combined_loading": 0.1452
+          "combined_loading": 0.1904
         }
       },
       {
@@ -557,7 +557,7 @@
           "pressure_containment": 0.1642,
           "collapse": 0.2157,
           "propagation_buckling": 0.4146,
-          "combined_loading": 0.1424
+          "combined_loading": 0.1867
         }
       },
       {
@@ -569,7 +569,7 @@
           "pressure_containment": 0.161,
           "collapse": 0.2115,
           "propagation_buckling": 0.3964,
-          "combined_loading": 0.1397
+          "combined_loading": 0.1832
         }
       }
     ],

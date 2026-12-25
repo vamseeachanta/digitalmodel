@@ -19,7 +19,7 @@
         "20 MPa internal gauge pressure with zero external pressure",
         "zero internal gauge pressure with full-depth seawater external pressure"
       ],
-      "factors": "Use repository implementation defaults and explicit RP 1111 (2015) and F101 (2021) editions; not independently qualified against licensed standards",
+      "factors": "Use repository implementation defaults and explicit RP 1111 (2015) and F101 (2013) editions; F101 runs as DNV-OS-F101 (2013), the checked edition; not independently qualified against licensed standards",
       "mechanical": "Zero bending moment and effective tension; ambient temperature; seamless fabrication with alpha_fab = 1",
       "reference": "selection",
       "selection": "All returned checks must pass; no buckle arrestors are credited; propagation as a wall selection constraint is a study convention",
@@ -105,6 +105,7 @@
         "sha256": "82d804cda78049b6be97797639db9f5fb9ef299437c9a47c7cd9ccc1972894a7"
       }
     },
+    "references_scope": "Revisions and digests pin the original basis of 25 October 2026; later source changes, including the F101 combined term (#5984), are bound by the sources digests of tab-wt.manifest.json",
     "riser_pressure_factor": {
       "classification": "study convention",
       "reference": "previous_basis",
@@ -140,9 +141,9 @@
   "checks_table": {
     "file": "tab-wt-checks.csv",
     "rows": 324,
-    "sha256": "4be6304a56cad69a1b33c01ec500c875d7f871e253123ea410a4481b6c4768a5"
+    "sha256": "b68d068bf3106c6580c0e8dec29a31998edff77aa6f75eb4538d843b45d7c38a"
   },
-  "commit": "eed53cc071c2322f981447e76bb255430727f763",
+  "commit": "459314396e1fe1f34f3f7138a3b7bb17a7bd2b3a",
   "commit_scope": "HEAD source revision; sources digests bind the actual calculation bytes",
   "limits": [
     "Pressure-only module screens; not standard certification, procurement or dynamic resistance.",
@@ -152,6 +153,7 @@
     "No internal-pressure support for burst; full-depth empty pressure without buckle arrestors.",
     "W1 is the first passing grid wall; W2 is a checked-wall uplift, not a second pressure minimum.",
     "RP 1111 and F101 are pipeline cross-checks; F101 uses implemented medium-class factors.",
+    "F101 is labelled DNV-OS-F101 (2013), the checked edition; its combined loading is a simplified root-sum-square screen, not the full local buckling interaction.",
     "RP 1111 propagation is imposed as a wall criterion by the study's no-arrestor assumption.",
     "STD 2RD standalone burst output is unmodified; the separate 0.60 Pb guard also applies.",
     "ISO 13623 and PD 8010-2 collapse solvers are excluded.",
@@ -653,7 +655,7 @@
             "check": "pressure_containment",
             "check_id": "F101_pressure_containment_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "f_cb": 432000000.0,
@@ -674,7 +676,7 @@
             "check": "collapse",
             "check_id": "F101_collapse_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "f_0": 0.005,
@@ -697,14 +699,18 @@
             "check": "propagation_buckling",
             "check_id": "F101_propagation_buckling_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
+              "D_over_t2": 14.07731958762887,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 58111200.584941015,
               "p_e": 0.0,
               "p_pr": 20335360.02111154,
+              "p_pr_above_collapse": false,
               "p_pr_design": 15511334.874989737,
               "t2": 0.019399999999999997,
               "utilisation": 0.0
@@ -717,14 +723,16 @@
             "check": "combined_loading",
             "check_id": "F101_combined_loading_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "M_Sd": 0.0,
               "M_p": 561895.0137,
               "S_Sd": 0.0,
               "S_p": 6958002.550763328,
+              "gamma_sc": 1.14,
               "p_c": 58111200.584941015,
+              "p_min": 0.0,
               "pressure_ratio": 0.34416773012228585,
               "utilisation": 0.34416773012228585
             },
@@ -736,7 +744,7 @@
             "check": "pressure_containment",
             "check_id": "F101_pressure_containment_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "f_cb": 432000000.0,
@@ -757,7 +765,7 @@
             "check": "collapse",
             "check_id": "F101_collapse_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "f_0": 0.005,
@@ -780,14 +788,18 @@
             "check": "propagation_buckling",
             "check_id": "F101_propagation_buckling_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
+              "D_over_t2": 14.07731958762887,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 58111200.584941015,
               "p_e": 15077724.375,
               "p_pr": 20335360.02111154,
+              "p_pr_above_collapse": false,
               "p_pr_design": 15511334.874989737,
               "t2": 0.019399999999999997,
               "utilisation": 0.9720455716104174
@@ -800,20 +812,22 @@
             "check": "combined_loading",
             "check_id": "F101_combined_loading_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "M_Sd": 0.0,
               "M_p": 561895.0137,
               "S_Sd": 0.0,
               "S_p": 6958002.550763328,
+              "gamma_sc": 1.14,
               "p_c": 58111200.584941015,
-              "pressure_ratio": -0.2594633086776606,
-              "utilisation": 0.2594633086776606
+              "p_min": 0.0,
+              "pressure_ratio": -0.340156397676413,
+              "utilisation": 0.340156397676413
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.2594633086776606
+            "utilisation": 0.340156397676413
           },
           {
             "check": "riser_pressure_guard",
@@ -1181,7 +1195,7 @@
             "check": "pressure_containment",
             "check_id": "F101_pressure_containment_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "f_cb": 432000000.0,
@@ -1202,7 +1216,7 @@
             "check": "collapse",
             "check_id": "F101_collapse_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "f_0": 0.005,
@@ -1225,14 +1239,18 @@
             "check": "propagation_buckling",
             "check_id": "F101_propagation_buckling_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
+              "D_over_t2": 11.238683127572015,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 74118843.00218138,
               "p_e": 0.0,
               "p_pr": 35707810.78679155,
+              "p_pr_above_collapse": false,
               "p_pr_design": 27237079.16612628,
               "t2": 0.024300000000000002,
               "utilisation": 0.0
@@ -1245,14 +1263,16 @@
             "check": "combined_loading",
             "check_id": "F101_combined_loading_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "M_Sd": 0.0,
               "M_p": 676892.2464000002,
               "S_Sd": 0.0,
               "S_p": 8547104.937950693,
+              "gamma_sc": 1.14,
               "p_c": 74118843.00218138,
+              "p_min": 0.0,
               "pressure_ratio": 0.26983691582195074,
               "utilisation": 0.26983691582195074
             },
@@ -1264,7 +1284,7 @@
             "check": "pressure_containment",
             "check_id": "F101_pressure_containment_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "f_cb": 432000000.0,
@@ -1285,7 +1305,7 @@
             "check": "collapse",
             "check_id": "F101_collapse_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "f_0": 0.005,
@@ -1308,14 +1328,18 @@
             "check": "propagation_buckling",
             "check_id": "F101_propagation_buckling_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
+              "D_over_t2": 11.238683127572015,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 74118843.00218138,
               "p_e": 15077724.375,
               "p_pr": 35707810.78679155,
+              "p_pr_above_collapse": false,
               "p_pr_design": 27237079.16612628,
               "t2": 0.024300000000000002,
               "utilisation": 0.5535734681034225
@@ -1328,20 +1352,22 @@
             "check": "combined_loading",
             "check_id": "F101_combined_loading_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "M_Sd": 0.0,
               "M_p": 676892.2464000002,
               "S_Sd": 0.0,
               "S_p": 8547104.937950693,
+              "gamma_sc": 1.14,
               "p_c": 74118843.00218138,
-              "pressure_ratio": -0.2034263321481725,
-              "utilisation": 0.2034263321481725
+              "p_min": 0.0,
+              "pressure_ratio": -0.2666919214462541,
+              "utilisation": 0.2666919214462541
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.2034263321481725
+            "utilisation": 0.2666919214462541
           },
           {
             "check": "riser_pressure_guard",
@@ -1711,7 +1737,7 @@
             "check": "pressure_containment",
             "check_id": "F101_pressure_containment_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "f_cb": 432000000.0,
@@ -1732,7 +1758,7 @@
             "check": "collapse",
             "check_id": "F101_collapse_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "f_0": 0.005,
@@ -1755,14 +1781,18 @@
             "check": "propagation_buckling",
             "check_id": "F101_propagation_buckling_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
+              "D_over_t2": 14.090266449157149,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 58051836.58506188,
               "p_e": 0.0,
               "p_pr": 20288679.271091335,
+              "p_pr_above_collapse": false,
               "p_pr_design": 15475727.89556929,
               "t2": 0.0229875,
               "utilisation": 0.0
@@ -1775,14 +1805,16 @@
             "check": "combined_loading",
             "check_id": "F101_combined_loading_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "M_Sd": 0.0,
               "M_p": 936665.9086209959,
               "S_Sd": 0.0,
               "S_p": 9778998.00570508,
+              "gamma_sc": 1.14,
               "p_c": 58051836.58506188,
+              "p_min": 0.0,
               "pressure_ratio": 0.34451967718014415,
               "utilisation": 0.34451967718014415
             },
@@ -1794,7 +1826,7 @@
             "check": "pressure_containment",
             "check_id": "F101_pressure_containment_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "f_cb": 432000000.0,
@@ -1815,7 +1847,7 @@
             "check": "collapse",
             "check_id": "F101_collapse_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "f_0": 0.005,
@@ -1838,14 +1870,18 @@
             "check": "propagation_buckling",
             "check_id": "F101_propagation_buckling_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
+              "D_over_t2": 14.090266449157149,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 58051836.58506188,
               "p_e": 15077724.375,
               "p_pr": 20288679.271091335,
+              "p_pr_above_collapse": false,
               "p_pr_design": 15475727.89556929,
               "t2": 0.0229875,
               "utilisation": 0.9742820807360384
@@ -1858,20 +1894,22 @@
             "check": "combined_loading",
             "check_id": "F101_combined_loading_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "M_Sd": 0.0,
               "M_p": 936665.9086209959,
               "S_Sd": 0.0,
               "S_p": 9778998.00570508,
+              "gamma_sc": 1.14,
               "p_c": 58051836.58506188,
-              "pressure_ratio": -0.2597286367143095,
-              "utilisation": 0.2597286367143095
+              "p_min": 0.0,
+              "pressure_ratio": -0.34050424273245977,
+              "utilisation": 0.34050424273245977
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.2597286367143095
+            "utilisation": 0.34050424273245977
           },
           {
             "check": "riser_pressure_guard",
@@ -2239,7 +2277,7 @@
             "check": "pressure_containment",
             "check_id": "F101_pressure_containment_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "f_cb": 432000000.0,
@@ -2260,7 +2298,7 @@
             "check": "collapse",
             "check_id": "F101_collapse_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "f_0": 0.005,
@@ -2283,14 +2321,18 @@
             "check": "propagation_buckling",
             "check_id": "F101_propagation_buckling_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
+              "D_over_t2": 11.261190786614515,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 73962117.95959714,
               "p_e": 0.0,
               "p_pr": 35529655.81051567,
+              "p_pr_above_collapse": false,
               "p_pr_design": 27101186.735709902,
               "t2": 0.0287625,
               "utilisation": 0.0
@@ -2303,14 +2345,16 @@
             "check": "combined_loading",
             "check_id": "F101_combined_loading_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "M_Sd": 0.0,
               "M_p": 1127425.7088465816,
               "S_Sd": 0.0,
               "S_p": 12000888.820907837,
+              "gamma_sc": 1.14,
               "p_c": 73962117.95959714,
+              "p_min": 0.0,
               "pressure_ratio": 0.27040869774612575,
               "utilisation": 0.27040869774612575
             },
@@ -2322,7 +2366,7 @@
             "check": "pressure_containment",
             "check_id": "F101_pressure_containment_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "f_cb": 432000000.0,
@@ -2343,7 +2387,7 @@
             "check": "collapse",
             "check_id": "F101_collapse_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "f_0": 0.005,
@@ -2366,14 +2410,18 @@
             "check": "propagation_buckling",
             "check_id": "F101_propagation_buckling_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
+              "D_over_t2": 11.261190786614515,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 73962117.95959714,
               "p_e": 15077724.375,
               "p_pr": 35529655.81051567,
+              "p_pr_above_collapse": false,
               "p_pr_design": 27101186.735709902,
               "t2": 0.0287625,
               "utilisation": 0.5563492300923053
@@ -2386,20 +2434,22 @@
             "check": "combined_loading",
             "check_id": "F101_combined_loading_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "M_Sd": 0.0,
               "M_p": 1127425.7088465816,
               "S_Sd": 0.0,
               "S_p": 12000888.820907837,
+              "gamma_sc": 1.14,
               "p_c": 73962117.95959714,
-              "pressure_ratio": -0.20385739066093836,
-              "utilisation": 0.20385739066093836
+              "p_min": 0.0,
+              "pressure_ratio": -0.2672570391564902,
+              "utilisation": 0.2672570391564902
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.20385739066093836
+            "utilisation": 0.2672570391564902
           },
           {
             "check": "riser_pressure_guard",
@@ -2769,7 +2819,7 @@
             "check": "pressure_containment",
             "check_id": "F101_pressure_containment_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "f_cb": 432000000.0,
@@ -2790,7 +2840,7 @@
             "check": "collapse",
             "check_id": "F101_collapse_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "f_0": 0.005,
@@ -2813,14 +2863,18 @@
             "check": "propagation_buckling",
             "check_id": "F101_propagation_buckling_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
+              "D_over_t2": 14.090032154340834,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 58052909.71586881,
               "p_e": 0.0,
               "p_pr": 20289522.702748194,
+              "p_pr_above_collapse": false,
               "p_pr_design": 15476371.245421967,
               "t2": 0.015550000000000001,
               "utilisation": 0.0
@@ -2833,14 +2887,16 @@
             "check": "combined_loading",
             "check_id": "F101_combined_loading_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "M_Sd": 0.0,
               "M_p": 289924.63599374995,
               "S_Sd": 0.0,
               "S_p": 4474699.614505821,
+              "gamma_sc": 1.14,
               "p_c": 58052909.71586881,
+              "p_min": 0.0,
               "pressure_ratio": 0.34451330859877616,
               "utilisation": 0.34451330859877616
             },
@@ -2852,7 +2908,7 @@
             "check": "pressure_containment",
             "check_id": "F101_pressure_containment_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "f_cb": 432000000.0,
@@ -2873,7 +2929,7 @@
             "check": "collapse",
             "check_id": "F101_collapse_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "f_0": 0.005,
@@ -2896,14 +2952,18 @@
             "check": "propagation_buckling",
             "check_id": "F101_propagation_buckling_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
+              "D_over_t2": 14.090032154340834,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 58052909.71586881,
               "p_e": 15077724.375,
               "p_pr": 20289522.702748194,
+              "p_pr_above_collapse": false,
               "p_pr_design": 15476371.245421967,
               "t2": 0.015550000000000001,
               "utilisation": 0.9742415800125053
@@ -2916,20 +2976,22 @@
             "check": "combined_loading",
             "check_id": "F101_combined_loading_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "M_Sd": 0.0,
               "M_p": 289924.63599374995,
               "S_Sd": 0.0,
               "S_p": 4474699.614505821,
+              "gamma_sc": 1.14,
               "p_c": 58052909.71586881,
-              "pressure_ratio": -0.2597238355285832,
-              "utilisation": 0.2597238355285832
+              "p_min": 0.0,
+              "pressure_ratio": -0.34049794837797254,
+              "utilisation": 0.34049794837797254
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.2597238355285832
+            "utilisation": 0.34049794837797254
           },
           {
             "check": "riser_pressure_guard",
@@ -3297,7 +3359,7 @@
             "check": "pressure_containment",
             "check_id": "F101_pressure_containment_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "f_cb": 432000000.0,
@@ -3318,7 +3380,7 @@
             "check": "collapse",
             "check_id": "F101_collapse_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "f_0": 0.005,
@@ -3341,14 +3403,18 @@
             "check": "propagation_buckling",
             "check_id": "F101_propagation_buckling_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
+              "D_over_t2": 11.243104554201409,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 74088008.51913118,
               "p_e": 0.0,
               "p_pr": 35672715.29728316,
+              "p_pr_above_collapse": false,
               "p_pr_design": 27210309.15124574,
               "t2": 0.0194875,
               "utilisation": 0.0
@@ -3361,14 +3427,16 @@
             "check": "combined_loading",
             "check_id": "F101_combined_loading_pressure_only",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
               "M_Sd": 0.0,
               "M_p": 349417.0636514649,
               "S_Sd": 0.0,
               "S_p": 5499285.266235126,
+              "gamma_sc": 1.14,
               "p_c": 74088008.51913118,
+              "p_min": 0.0,
               "pressure_ratio": 0.26994921850052905,
               "utilisation": 0.26994921850052905
             },
@@ -3380,7 +3448,7 @@
             "check": "pressure_containment",
             "check_id": "F101_pressure_containment_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "f_cb": 432000000.0,
@@ -3401,7 +3469,7 @@
             "check": "collapse",
             "check_id": "F101_collapse_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "f_0": 0.005,
@@ -3424,14 +3492,18 @@
             "check": "propagation_buckling",
             "check_id": "F101_propagation_buckling_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
+              "D_over_t2": 11.243104554201409,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 74088008.51913118,
               "p_e": 15077724.375,
               "p_pr": 35672715.29728316,
+              "p_pr_above_collapse": false,
               "p_pr_design": 27210309.15124574,
               "t2": 0.0194875,
               "utilisation": 0.554118084112606
@@ -3444,20 +3516,22 @@
             "check": "combined_loading",
             "check_id": "F101_combined_loading_empty_1500m",
             "code": "DNV-ST-F101",
-            "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
+            "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
               "M_Sd": 0.0,
               "M_p": 349417.0636514649,
               "S_Sd": 0.0,
               "S_p": 5499285.266235126,
+              "gamma_sc": 1.14,
               "p_c": 74088008.51913118,
-              "pressure_ratio": -0.20351099558988137,
-              "utilisation": 0.20351099558988137
+              "p_min": 0.0,
+              "pressure_ratio": -0.26680291521833444,
+              "utilisation": 0.26680291521833444
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.20351099558988137
+            "utilisation": 0.26680291521833444
           },
           {
             "check": "riser_pressure_guard",
@@ -3480,19 +3554,19 @@
       }
     ]
   },
-  "source_tree_dirty": true,
+  "source_tree_dirty": false,
   "sources": [
     {
       "path": "scripts/reporting/build_riser_pipe_comparison.py",
-      "sha256": "be93e077171ad1ab6663e42da21993bf2da26b2d6b6351469783c3c9c58579d0"
+      "sha256": "fcbcb44c7d580a83e70fd0c336bd45343403c3e3e475f22d896df95daf3ca8e3"
     },
     {
       "path": "scripts/riser_study/wall_basis.json",
-      "sha256": "845b9061e6e11229a9892fa32db33c136b83a878e8c137ac05d4a3df61e4838f"
+      "sha256": "7702b0ebfc744029516fd63b8db0522d4861d5dfea1121a836329f52fbb3ecf4"
     },
     {
       "path": "scripts/riser_study/wall_basis_derivation.md",
-      "sha256": "59acf806d5a57c74befaa29bf10a3905be54087066c4295685e27639f02cd17f"
+      "sha256": "5b0d9afd7363c190edf9cfbe7902ca089955e6002a558afe18f44d25f31a445a"
     },
     {
       "path": "scripts/riser_study/wall_basis_matrix.csv",
@@ -3500,11 +3574,11 @@
     },
     {
       "path": "scripts/riser_study/wall_basis_table.py",
-      "sha256": "f7e47a36be7ee8674c585d9d6bd38759fa3c8bbd5de5280051c8e426d8898c88"
+      "sha256": "a45903ed84eebe014e314dfe8b13d7bbc0759ec306fb75fa79cb64e1a4d4233a"
     },
     {
       "path": "src/digitalmodel/codes.py",
-      "sha256": "339657665d6afa81bbde24243914f5146696f7e10e980e69d7af853cbec2cc54"
+      "sha256": "f490bcfa2da04acb09d78b32faab3193e1dde0aa02bb41cc0d2e5cb0fa062391"
     },
     {
       "path": "src/digitalmodel/materials/grades.py",
@@ -3512,11 +3586,11 @@
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness.py",
-      "sha256": "3ee4bbf4044fa7dc02fd6449b8bd0e7f85c9d8e1d483d6f96e6239f409def8fc"
+      "sha256": "138b40b26108b765ecd29876b73430909b88e16e48a2967a1934fa8a423d95d5"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
-      "sha256": "3cdcaab147dd1dc47266ba3cd0ba3680259295500e2f793a11ac5b9c538d7c69"
+      "sha256": "c39bf35afd87f325b1c4205cbca12d288a78e04087a792777e64ee1093bef8bd"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py",
@@ -3528,15 +3602,15 @@
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
-      "sha256": "2a5b1997f47530e295366ab409da8eaeaa4940cfec3697b1ecbb66f473fc5035"
+      "sha256": "bf61782a14e6a9ec321b2f84df901bb688dd1c09e3d5107c6b1d10737a27fcd1"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_mt_report.py",
-      "sha256": "50f93c48c9bb1c4c7628458a687cb43227ef5c771db28d842820dde9c5ef8fa7"
+      "sha256": "80e4b65460679e058f0de861146c178059ff5d323f83cf8f83ed4654a41f05fd"
     },
     {
       "path": "tests/riser_study/test_wall_basis_table.py",
-      "sha256": "9d8184038ee3da718d1e6141ff850e4662595ad32c89c8df4d8a05264739beb2"
+      "sha256": "e882f1fd3b6118bea5d3bdef26db4a324ccf26bc5fed3ee11ca3c06891c58825"
     }
   ],
   "table": {

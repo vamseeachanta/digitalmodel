@@ -24,6 +24,7 @@ with the code strategy. No strategy calculation changes accompany this record.
 | 6 | 2026-12-20 | Bind the record to the strategy after #1588 relabelled its edition keys to DNV-OS-F101 (2013), the edition the factors were checked against. `_check_combined_loading` and every other check method are unchanged; the interaction form and the finding do not change. |
 | 7 | 2026-12-23 | Bind the record to the strategy after #6356 added D/t2 range and collapse-pressure flags to `_check_propagation_buckling`. The source of `_check_combined_loading` is byte-identical; the interaction form and the finding do not change. |
 | 8 | 2026-12-23 | Bind the record to the strategy after #6112: the moment and tension terms use the safety class factor for the other limit states. Revision `3a5ea5e7` is now labelled a historical baseline, and the digest identifies the calculation source after #6112 and #6356. The interaction form and the finding do not change. |
+| 9 | 2026-12-23 | Bind the record to the strategy after #5984, merged with #6112 and #6356: the pressure term is the larger of the unfactored internal overpressure and the factored external pressure with no internal pressure credited. The root-sum-square form and the finding do not change. Revisions 4 to 6 updated the digest but kept the original revision `3a5ea5e7`, which does not hold those bytes; the record now names the commit that holds the current digest and lists every earlier binding. |
 
 Table 1. Review issues.
 
@@ -32,11 +33,14 @@ Table 1. Review issues.
 The companion [JSON record](f101-combined-form-review.json) identifies the form,
 source, comparison points, agreement and status with reasons. The inspected
 implementation is `DnvStF101Strategy._check_combined_loading` in
-`src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`, at
-revision `3a5ea5e79f1197335d032c6d6b17cb8751d9911f`. That revision is a historical
-baseline: #6112 later changed the safety class factor on the moment and tension
-terms. The recorded content digest identifies the calculation source after #6112,
-not the file at the baseline revision; a changed strategy needs a new digest.
+`src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`.
+The original review on 2026-10-26 inspected revision
+`3a5ea5e79f1197335d032c6d6b17cb8751d9911f` (file digest `1ecb39c1…`). That revision is a
+historical baseline: #6112 later changed the safety class factor on the moment and
+tension terms, and #5984 the pressure term. The current record (revision 9) binds
+revision `70257fe065e6d5f195aa1cd539c4cb7b059badd0`, whose file digest `bf61782a…` holds the #5984 combined
+term after #6112 and #6356. The JSON lists every binding as a commit and the digest
+of the file at that commit, so a changed strategy needs a new review.
 
 The secondary source is *Yield and Plastic Flow*, **2001**,
 *Modules in Mechanics of Materials*, Massachusetts Institute of Technology,
@@ -56,19 +60,21 @@ For positive capacities, transcription of the implementation gives:
 
 ```text
 U = sqrt(m**2 + n**2 + q**2)
-m = gamma_sc * gamma_m * abs(M) / M_p
-n = gamma_sc * gamma_m * abs(S) / S_p
-q = (p_i - p_e) / p_c
+m = gamma_sc_other * gamma_m * abs(M) / M_p
+n = gamma_sc_other * gamma_m * abs(S) / S_p
+q = max(max(p_i - p_e, 0) / p_c, gamma_sc_other * gamma_m * p_e / p_c)
 ```
 
 These expressions identify the code being reviewed; they are not attributed to
 the textbook. `M` is bending moment, `S` is effective tension, `p_i` and `p_e`
 are internal and external pressure, and `gamma_sc` and `gamma_m` are the
-implementation's factors; since #6112 `gamma_sc` is the safety class factor for
-the limit states other than pressure containment. `M_p` and `S_p` are its plastic moment and tension
+implementation's factors; since #6112 `gamma_sc_other`, the safety class factor of the
+row for limit states other than pressure containment, sets the moment and tension terms. `M_p` and `S_p` are its plastic moment and tension
 capacities on `t2`, the nominal wall minus corrosion allowance. `p_c` is its
 characteristic collapse pressure, rather than a yield-pressure normalisation.
-The pressure term has no additional factor in this function. Zero or invalid
+Since #5984 the external pressure term carries `gamma_sc_other * gamma_m` and
+credits no internal pressure (minimum internal pressure zero); the internal
+term is unfactored, and the larger of the two is used. Zero or invalid
 capacity branches are outside this review's mathematical comparison.
 
 ## Comparison
@@ -77,7 +83,7 @@ capacity branches are outside this review's mathematical comparison.
 | --- | --- | --- |
 | Individual load axes | The root-sum-square form reaches unity on each independently normalised axis. This does not validate the chosen capacities. | Endpoint algebra only |
 | Mixed tension and bending | Independent ring equilibrium gives a cosine boundary; the implemented root-sum-square form gives a circular boundary at zero pressure. | No |
-| Pressure coupling | The source's plane-stress reduction contains an axial-hoop cross term. Adding the square of net pressure divided by collapse pressure has no demonstrated equivalence to that criterion. | Not established |
+| Pressure coupling | The source's plane-stress reduction contains an axial-hoop cross term. Adding the square of `q`, the larger of the unfactored internal overpressure and the factored external pressure, each divided by collapse pressure, has no demonstrated equivalence to that criterion. | Not established |
 | Report envelope | The report uses a separate elastic stress calculation on nominal wall with report factors; the strategy uses plastic capacities on corroded wall. | Not reconciled |
 
 Table 2. Comparison scope and findings.

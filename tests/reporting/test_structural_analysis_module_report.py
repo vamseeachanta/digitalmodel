@@ -30,7 +30,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_structural_analysis_module_report.py"
 REPORT = ROOT / "docs/reports/modules/structural_analysis"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"
+REVISION = "70257fe065e6d5f195aa1cd539c4cb7b059badd0"  # holds the revision D package bytes
+ORIGINAL_REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"  # cited by revisions A to C
 
 # Synthetic inputs [H], repeated here rather than read from the builder.
 D, T, C, F = 0.324, 0.018, 0.001, 0.125
@@ -38,7 +39,7 @@ SMYS, SMTS, E, NU = 450e6, 535e6, 207e9, 0.3
 P_I, P_E, M, TENSION = 30e6, 7e6, 100e3, 500e3
 # Factors as implemented in the reviewed source [S]; not standards values.
 GAMMA = 1.138 * 1.15 * 1.0  # pressure containment
-GAMMA_OTHER = 1.14 * 1.15 * 1.0  # collapse, propagation and combined loading (#6112)
+GAMMA_OTHER = 1.14 * 1.15 * 1.0  # collapse, propagation and combined loading (#6112, #5984)
 ALPHA_U, F_0, ALPHA_FAB = 0.96, 0.005, 1.0
 F_D, F_C, F_P = 0.90 * 0.80, 0.70, 0.80  # pipeline zone; seamless pipe
 
@@ -75,7 +76,9 @@ def hand():
     p_pr = 35 * ALPHA_U * SMYS * ALPHA_FAB * (t2 / D) ** 2.5
     m_p = SMYS * ALPHA_FAB * (D - t2) ** 2 * t2
     s_p = SMYS * ALPHA_FAB * math.pi * (D - t2) * t2
-    q = (P_I - P_E) / p_c2
+    # Larger of the internal term and the external term with p_min = 0 (#5984):
+    # 23 / 40.125 = 0.573 against 1.311 x 7 / 40.125 = 0.229, so internal governs.
+    q = max(P_I - P_E, GAMMA_OTHER * P_E) / p_c2
     combined = math.sqrt((GAMMA_OTHER * M / m_p) ** 2 + (GAMMA_OTHER * TENSION / s_p) ** 2 + q ** 2)
     a_pb = 0.90 * (SMYS + SMTS) * t2 / (D - t2)  # D/t2 = 19.06 > 15: thin-wall branch
     a_pel = 2 * E * (T / D) ** 3 / (1 - NU ** 2)
@@ -188,9 +191,10 @@ def assert_manifest(directory):
     manifest = json.loads((directory / "manifest.json").read_text())
     assert set(manifest["artifacts"]) == ARTIFACTS - {"manifest.json"}
     assert manifest["reviewed_source_revision"] == REVISION
-    # #6168 round 2: the revision is a historical baseline; the source digests
+    assert manifest["original_source_revision"] == ORIGINAL_REVISION
+    # #6168 round 2: the baseline revision is labelled; the source digests
     # identify the calculation source, which adds revision D (#6112).
-    assert manifest["reviewed_source_revision_role"] == "historical baseline"
+    assert manifest["original_source_revision_role"] == "historical baseline"
     assert "#6112" in manifest["calculation_source"]
     assert manifest["sources"]
     for name, digest in manifest["artifacts"].items():
@@ -320,3 +324,20 @@ def test_embedded_values_are_escaped(tmp_path, monkeypatch):
     assert "&lt;/script&gt;" in page
     embedded = re.search(r'<script id="calculation" type="application/json">(.*?)</script>', page, re.S)
     assert json.loads(embedded[1])["inputs"]["pressure_reference"].startswith("</script>")
+
+
+def test_reviewed_revision_holds_the_package_source_bytes():
+    """A cited revision identifies one content: every package source digest in the
+    committed manifest must be the file at that commit, when history is available."""
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    package = {name: digest for name, digest in manifest["sources"].items() if name.startswith("src/")}
+    assert "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py" in package
+    for name, digest in package.items():
+        try:
+            data = subprocess.run(["git", "show", f'{manifest["reviewed_source_revision"]}:{name}'],
+                                  cwd=ROOT, capture_output=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            pytest.skip("Reviewed revision not in this checkout's history")
+        assert hashlib.sha256(data).hexdigest() == digest, name
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert page.count(REVISION) >= 2 and ORIGINAL_REVISION in page

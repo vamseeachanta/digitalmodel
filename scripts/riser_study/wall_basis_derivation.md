@@ -13,11 +13,15 @@ they do not qualify those equations against licensed standards.
 | --- | --- | --- |
 | 1 | 2026-10-25 | Record input provenance, study conventions and independent equations for all code and section maxima; define comparison columns. |
 | 2 | 2026-10-26 | Distinguish W1 hoop from W2 burst in the RP 2RD readback to match the detailed checks. |
+| 3 | 2026-12-23 | Limit the October revision to the original inputs, which used `EDITION_FACTORS[2021]`, and bind the current F101 lookup (`CHECKED_EDITION`, `EDITION_FACTORS[2013]`, #5984 combined term) to the manifest's source digest. |
+| 4 | 2026-12-23 | Re-bind the current F101 lookup to the source digest after merging main's #6112 (combined moment and tension factor, the same as #5984) and #6356 (propagation validity flags). No lookup, formula or value changes. |
 
 ## Versioned repository references
 
-All references in this section identify repository revision
-`3e6db58adf07aef1e7b9516833c4dd8f171030f1`. The `references` map in
+The first table records the original inputs of 25 October 2026. Each of its
+entries identifies repository revision
+`3e6db58adf07aef1e7b9516833c4dd8f171030f1`, and each named lookup is present at
+that revision. The second table records the current F101 source. The `references` map in
 [wall_basis.json](wall_basis.json) records revision, path and source-byte SHA-256
 for each reference. They can be read with `git show <revision>:<path>`.
 The regenerated manifest separately hashes the current source bytes, this
@@ -34,9 +38,20 @@ derivation and its executable arithmetic tests.
 | RP 1111 | `src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py`, `EDITION_FACTORS[2015]` and all `_check_*` methods |
 | RP 2RD | `src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py`, `C_A` and all `_check_*` methods |
 | STD 2RD | `src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py`, all `_check_*` methods |
-| F101 | `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`, `EDITION_FACTORS[2021]`, all `_check_*` methods and `_solve_collapse_pressure` |
+| F101 | `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`, `EDITION_FACTORS[2021]` (the key the original run used), all `_check_*` methods and `_solve_collapse_pressure` |
 
 These are versioned implementation references, not independent standard examples.
+The revisions and digests in `wall_basis.json` pin the original basis of
+25 October 2026. At that revision the F101 strategy had no `CHECKED_EDITION`
+and was keyed 2007 and 2021 only. The current F101 row runs a later source, bound
+by the `sources` digest of `tab-wt.manifest.json`, not by the October revision:
+
+| Reference | Current source, lookup and SHA-256 |
+| --- | --- |
+| F101 (current) | `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`, `CHECKED_EDITION` (2013), `EDITION_FACTORS[2013]` and `q_external` in `_check_combined_loading`; `bf61782a14e6a9ec321b2f84df901bb688dd1c09e3d5107c6b1d10737a27fcd1` |
+
+The edition key changed on 20 December 2026 (#1588) and the combined term on
+23 December 2026 (#5984), merged with main's #6112 and #6356.
 The pinned matrix documents the adopted sizing projection; it is not evidence of
 measured geometry or independently validated engineering inputs. No independent
 external matrix source is available. The basis maps every matrix column to its
@@ -98,7 +113,7 @@ and combined = 0.0 because both moment and effective tension are zero.
 The combined pressure correction has no mechanical demand in this study.
 These equations follow the STD 2RD implementation reference.
 
-For F101 (2021), the adopted seamless alpha is 1.0 and ovality f0 is 0.005.
+For F101, run as DNV-OS-F101 (2013), the checked edition, the adopted seamless alpha is 1.0 and ovality f0 is 0.005.
 G = 1.138*1.15*1.0 applies to pressure containment and Ge = 1.14*1.15*1.0 to
 collapse and propagation; both use the actual `DesignFactors` defaults. The
 edition table alone does not set the active resistance factors. The yield in the
@@ -117,9 +132,12 @@ The reference bisects this bracket 100 times and checks the residual. Production
 bisects the pressure-scale cubic to a 1 Pa bracket. The independent comparison
 allows only the resulting numerical resolution. F101 candidates are containment
 n*G/Pbd, collapse external*Ge/Pcd, propagation external*Ge/(35*0.96*Y*r^2.5), and
-combined abs(n)/Pcd for zero mechanical loads. This retains the implemented
-combined pressure term for both loads. References are the F101 strategy and
-the defaults above. The separate study guard is p/(0.60*Pb).
+combined max(max(n, 0), Ge*external)/Pcd for zero mechanical loads. Internal
+pressure is not credited against external overpressure (minimum internal
+pressure zero, #5984), so in the empty case the combined ratio equals the
+collapse ratio. For R08-W1 (checked wall 15.55 mm, Pcd = 58.052910 MPa) it is
+1.311 x 15.077724 / 58.052910 = 0.340498 empty and 20 / 58.052910 = 0.344513
+under pressure. References are the current F101 strategy and the defaults above. The separate study guard is p/(0.60*Pb).
 
 ## Section readback
 

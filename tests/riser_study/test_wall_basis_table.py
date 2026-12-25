@@ -8,6 +8,7 @@ import hashlib
 import importlib
 import json
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -130,7 +131,7 @@ def _independent_checks(od_mm, nominal_mm):
             "DNV-ST-F101": {"pressure_containment": net * gamma / pb_dnv,
                             "collapse": external * gamma_external / pc_dnv,
                             "propagation_buckling": external * gamma_external / (35 * 0.96 * sy * ratio**2.5),
-                            "combined_loading": abs(net) / pc_dnv},
+                            "combined_loading": max(max(net, 0.0), gamma_external * external) / pc_dnv},
         }
         for code, checks in groups.items():
             expected.update({(code, condition, check): value for check, value in checks.items()})
@@ -306,3 +307,148 @@ def test_undefined_utilisation_still_stops_the_sweep(adapter, monkeypatch):
     monkeypatch.setattr(adapter, "STRATEGIES", (("undefined", "undefined", Undefined()),))
     with pytest.raises(ValueError, match="Non-finite"):
         adapter.evaluate(section, 21.2, adapter.load_basis())
+
+
+def _without_commit(path):
+    with path.open() as stream:
+        return [{k: v for k, v in row.items() if k != "commit"} for row in csv.DictReader(stream)]
+
+
+def test_committed_bundle_matches_a_fresh_build(adapter, tmp_path):
+    """The committed CSVs and manifest agree with each other and with a rebuild."""
+    committed = adapter.DATA
+    manifest = json.loads((committed / "tab-wt.manifest.json").read_text())
+    fresh = adapter.build(tmp_path)
+    for name, key in (("tab-wt.csv", "table"), ("tab-wt-checks.csv", "checks_table")):
+        assert hashlib.sha256((committed / name).read_bytes()).hexdigest() == manifest[key]["sha256"]
+        assert _without_commit(committed / name) == _without_commit(tmp_path / name)
+    with (committed / "tab-wt-checks.csv").open() as stream:
+        assert {row["commit"] for row in csv.DictReader(stream)} == {manifest["commit"]}
+    assert manifest["selections"] == json.loads(json.dumps(fresh["selections"]))
+    assert manifest["limits"] == fresh["limits"]
+    # The embedded basis and source digests are current, not only the outputs.
+    assert manifest["basis"] == fresh["basis"]
+    assert manifest["sources"] == fresh["sources"]
+    assert manifest["source_tree_dirty"] is False
+
+
+def test_f101_rows_name_the_checked_edition(adapter, tmp_path):
+    adapter.build(tmp_path)
+    with (tmp_path / "tab-wt-checks.csv").open() as stream:
+        labels = {row["code_label"] for row in csv.DictReader(stream) if row["check_id"].startswith("F101_")}
+    assert labels == {"DNV-ST-F101, DNV-OS-F101 (2013)"}
+
+
+def test_basis_and_derivation_name_the_checked_edition_and_current_combined_term(adapter):
+    """The basis inputs prescribe the edition the rows run as, and the derivation
+    gives the implemented combined term, not the pre-#5984 abs(n)/Pcd.
+
+    R08-W1, empty at 1500 m: 1.311 x 15.077724 / 58.052910 = 0.340498; the old
+    text gave 15.077724 / 58.052910 = 0.259724.
+    """
+    from digitalmodel.structural.analysis.wall_thickness_codes.dnv_st_f101 import CHECKED_EDITION
+
+    assert CHECKED_EDITION == 2013
+    factors = adapter.load_basis()["load_conventions"]["factors"]
+    assert "F101 (2013)" in factors and "DNV-OS-F101 (2013)" in factors
+    assert "2021" not in factors
+    text = (adapter.DATA / "wall_basis_derivation.md").read_text(encoding="utf-8")
+    assert "F101 (2021)" not in text
+    # EDITION_FACTORS[2021] may appear only as the original October lookup.
+    assert [line for line in text.splitlines() if "EDITION_FACTORS[2021]" in line and "original" not in line] == []
+    assert "EDITION_FACTORS[2013]" in text and "DNV-OS-F101 (2013)" in text
+    assert "abs(n)/Pcd" not in text
+    assert "combined max(max(n, 0), Ge*external)/Pcd" in text
+    reference = _independent_checks(219.1, 21.2)
+    empty = reference[("DNV-ST-F101", "empty_1500m", "combined_loading")]
+    loaded = reference[("DNV-ST-F101", "pressure_only", "combined_loading")]
+    assert f"= {empty:.6f} empty" in text and f"= {loaded:.6f}" in text
+    assert empty == pytest.approx(reference[("DNV-ST-F101", "empty_1500m", "collapse")], rel=1e-12)
+    assert empty == pytest.approx(0.340498, abs=5e-7)
+
+
+def _show_pinned(adapter, revision, path):
+    """Bytes of path at revision. Skip only when the revision itself is absent
+    (shallow or exported checkout); a bad path at a present revision fails."""
+    import subprocess
+
+    try:
+        present = subprocess.run(["git", "cat-file", "-e", f"{revision}^{{commit}}"],
+                                 cwd=adapter.ROOT, capture_output=True).returncode == 0
+    except OSError:
+        present = False
+    if not present:
+        pytest.skip("Pinned revision not in this checkout's history")
+    shown = subprocess.run(["git", "show", f"{revision}:{path}"], cwd=adapter.ROOT, capture_output=True)
+    assert shown.returncode == 0, f"{path} is not at {revision}: {shown.stderr.decode()}"
+    return shown.stdout
+
+
+def test_basis_references_pin_the_bytes_of_their_revision(adapter):
+    """Each pinned revision holds the recorded digest, when history is available."""
+    for reference in adapter.load_basis()["references"].values():
+        data = _show_pinned(adapter, reference["revision"], reference["path"])
+        assert hashlib.sha256(data).hexdigest() == reference["sha256"], reference["path"]
+    assert "sources digests" in adapter.load_basis()["references_scope"]
+
+
+def _reference_tables(text):
+    """Rows of the two reference tables: {label: (path, [lookups], cell)}."""
+    tables, current = [], None
+    for line in text.split("## Versioned repository references", 1)[1].split("\n## ", 1)[0].splitlines():
+        if line.startswith("| ") and not line.startswith("| ---"):
+            label, cell = [c.strip() for c in line.strip("|").split("|")]
+            if label == "Reference":
+                current = {}
+                tables.append(current)
+                continue
+            names = re.findall(r"`([^`]+)`", cell)
+            current[label] = (names[0], [n for n in names[1:] if "*" not in n], cell)
+    return tables
+
+
+def _lookup_present(source, name):
+    match = re.fullmatch(r"(\w+)\[(\d+)\]", name)
+    if match:  # a dict entry: the table and its key line both exist
+        return (re.search(rf"^{match[1]}\b", source, re.M) is not None
+                and re.search(rf"^    {match[2]}:", source, re.M) is not None)
+    return re.search(rf"\b{re.escape(name)}\b", source) is not None
+
+
+def test_october_table_names_only_lookups_at_its_revision(adapter):
+    """Every lookup in the October table exists at the pinned revision; the
+    current F101 lookups do not, so they cannot be attributed to it."""
+    text = (adapter.DATA / "wall_basis_derivation.md").read_text(encoding="utf-8")
+    tables = _reference_tables(text)
+    october = tables[0]
+    revision = "3e6db58adf07aef1e7b9516833c4dd8f171030f1"
+    assert f"`{revision}`" in text
+    by_path = {r["path"]: r for r in adapter.load_basis()["references"].values()}
+    for label, (path, lookups, _) in october.items():
+        if not path.endswith(".py"):
+            continue
+        assert by_path[path]["revision"] == revision, label
+        source = _show_pinned(adapter, revision, path).decode()
+        for name in lookups:
+            assert _lookup_present(source, name), f"{label}: {name} not at {revision}"
+    assert len(tables) == 2, "the current F101 source needs its own table"
+    f101_path, f101_now, _ = tables[1]["F101 (current)"]
+    october_f101 = _show_pinned(adapter, revision, f101_path).decode()
+    assert not _lookup_present(october_f101, "CHECKED_EDITION")
+    assert not _lookup_present(october_f101, "EDITION_FACTORS[2013]")
+    assert "CHECKED_EDITION" in f101_now and "EDITION_FACTORS[2013]" in f101_now
+
+
+def test_current_f101_lookups_are_bound_to_the_manifest_digest(adapter):
+    """The current F101 row cites the source digest the manifest records, and
+    that digest is the working file's."""
+    text = (adapter.DATA / "wall_basis_derivation.md").read_text(encoding="utf-8")
+    path, lookups, cell = _reference_tables(text)[1]["F101 (current)"]
+    digest = re.findall(r"`([0-9a-f]{64})`", cell)
+    source = (adapter.ROOT / path).read_bytes()
+    assert digest == [hashlib.sha256(source).hexdigest()]
+    manifest = json.loads((adapter.DATA / "tab-wt.manifest.json").read_text())
+    assert {"path": path, "sha256": digest[0]} in manifest["sources"]
+    for name in lookups[:-1]:  # the last name is the method holding q_external
+        assert _lookup_present(source.decode(), name), name
+    assert re.search(r"def _check_combined_loading\b[\s\S]*?q_external =", source.decode())

@@ -14,7 +14,15 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/analysis"
-REVIEWED_REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"
+# Revision D: the commit whose package sources (under PACKAGE) hold the digests in
+# the manifest, including #6112 and the #5984 combined term (PR #6113). The builder, tests
+# and styles are bound by digest only, since the builder cannot name its own commit.
+REVIEWED_REVISION = "70257fe065e6d5f195aa1cd539c4cb7b059badd0"
+# Revisions A to C cited this historical baseline; it does not hold the current bytes.
+ORIGINAL_REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"
+REVISION_SCOPE = ("Package sources under src/ hold the listed digests at reviewed_source_revision "
+                  "(report revision D); builder, tests and styles are bound by digest only. "
+                  "Revisions A to C cited original_source_revision.")
 CHANGES = [{
     "revision": "A", "date": "2026-12-18",
     "change": "Initial module report added to expose the input, method and answer chain of the core wall-thickness checks, with PipeMaterial input-domain validation added for non-finite properties and Poisson's ratio outside (-1, 0.5].",
@@ -26,7 +34,7 @@ CHANGES = [{
     "change": "The DNV-ST-F101 pressure containment check includes the system pressure test in safety class low (factor 1.046 x 1.03 = 1.07738). The worked pipe is in class medium, so its values are unchanged.",
 }, {
     "revision": "D", "date": "2026-12-23",
-    "change": "#6112: the DNV-ST-F101 combined check factors its moment and tension terms by 1.15 x gamma_SC for the other limit states (1.04 / 1.14 / 1.26), not the pressure-containment row. The worked combined utilisation moves from 0.6077700081 to 0.6078881137; propagation still governs.",
+    "change": "#6112 and #5984: the DNV-ST-F101 combined check factors its moment and tension terms by 1.15 x gamma_SC for the other limit states (1.04 / 1.14 / 1.26), not the pressure-containment row, and checks external overpressure as 1.311 p_e/p_c with no internal pressure credited (p_min = 0); the larger pressure term governs. The worked combined utilisation moves from 0.6077700081 to 0.6078881137; the internal term still governs it, propagation still governs the pipe, and no verdict changes.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -345,7 +353,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>The review found one input-domain defect, now fixed: <code>PipeMaterial</code> accepted non-finite strengths or modulus and a Poisson's ratio of &plusmn;1, which gave a division by zero or a collapse utilisation of order 10<sup>6</sup>. Open findings that need an owner decision are listed in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package checks pipeline and riser wall thickness against nine registered design-code strategies, and adds sweeps, phase runs, code comparisons and HTML reports around them. Historical baseline revision: <code>{REVIEWED_REVISION}</code> [S]; the calculation source is the files hashed in section 10, which add revision D (#6112) to that baseline. This report covers the core public check API in <code>wall_thickness.py</code> and <code>wall_thickness_codes/</code>, and evaluates two strategies; the rest is inventoried in section 4.</p>
+<p>The package checks pipeline and riser wall thickness against nine registered design-code strategies, and adds sweeps, phase runs, code comparisons and HTML reports around them. Reviewed package source revision: <code>{REVIEWED_REVISION}</code>, which holds every package source digest in section 10 (revision D, #6112 and #5984); revisions A to C cited the historical baseline revision <code>{ORIGINAL_REVISION}</code> [S]. This report covers the core public check API in <code>wall_thickness.py</code> and <code>wall_thickness_codes/</code>, and evaluates two strategies; the rest is inventoried in section 4.</p>
 <p>Related evidence is linked, not repeated: the <a href="../pipe_capacity/README.md">pipe-capacity worked example</a> covers section properties only and leaves pressure checks NOT_EVALUATED, so it does not overlap; the <a href="../../../examples/wall-thickness-load-example.html">wall-thickness load-interaction example</a> covers the moment-tension grid; the <a href="../../../../src/digitalmodel/structural/analysis/docs/agent-pack.md">module knowledge pack</a> holds the audit history and QA gates; the <a href="../../../domains/structural/reviews/f101-combined-form-review.md">F101 combined-form review</a> records the status of the combined-loading form [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every input as a synthetic arithmetic value for this calculation only. The material is labelled <code>synthetic</code>; no line-pipe grade, product specification or project case is implied. Young's modulus, Poisson's ratio and fabrication tolerance equal the implementation defaults [S]; they are passed explicitly.</p>
@@ -362,7 +370,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <pre>{escape(json_text(inputs))}</pre>
 <h2 id="s4">4. Method and public function inventory</h2>
 <p>Walls: t1 = t(1 &minus; f) &minus; c for burst and collapse, and t2 = t &minus; c for propagation and combined loading [S]. With t = {mm(inputs['wall_thickness_m'])} mm, f = 0.125 and c = {mm(inputs['corrosion_allowance_m'])} mm, t1 = {mm(geo['t1_m'])} mm and t2 = {mm(geo['t2_m'])} mm [H].</p>
-<p>DNV-ST-F101 strategy, as implemented [S]: f_cb = min(0.96 SMYS, 0.96 SMTS/1.15); p_b = (2 t1/(D &minus; t1))(2/&radic;3) f_cb; U_burst = (p_i &minus; p_e)/(p_b/(&gamma;_sc &gamma;_m &gamma;_inc)), with &gamma;_sc multiplied by 1.03 in safety class low. Collapse: f_y = 0.96 SMYS, p_el = 2E(t1/D)<sup>3</sup>/(1 &minus; &nu;<sup>2</sup>), p_p = 2 f_y &alpha;_fab t1/D, and p_c is the root in (0, min(p_el, p_p)) of (p_c &minus; p_el)(p_c<sup>2</sup> &minus; p_p<sup>2</sup>) = p_c p_el p_p f_0 D/t1, found by bisection to 1 Pa; U = p_e/(p_c/(&gamma;_sc,o &gamma;_m &gamma;_inc)), where &gamma;_sc,o is the safety class factor for limit states other than containment. Propagation: p_pr = 35 f_y &alpha;_fab (t2/D)<sup>2.5</sup>; U = p_e/(p_pr/(&gamma;_sc,o &gamma;_m &gamma;_inc)). Combined: M_p = SMYS &alpha;_fab (D &minus; t2)<sup>2</sup> t2, S_p = SMYS &alpha;_fab &pi;(D &minus; t2) t2, U = &radic;(m<sup>2</sup> + n<sup>2</sup> + q<sup>2</sup>) with m = &gamma;_sc,o &gamma;_m |M|/M_p, n = &gamma;_sc,o &gamma;_m |T|/S_p and q = (p_i &minus; p_e)/p_c, with p_c from the same cubic on t2. The combined form is labelled in the repository as a simplified form not checked against the standard's text [W].</p>
+<p>DNV-ST-F101 strategy, as implemented [S]: f_cb = min(0.96 SMYS, 0.96 SMTS/1.15); p_b = (2 t1/(D &minus; t1))(2/&radic;3) f_cb; U_burst = (p_i &minus; p_e)/(p_b/(&gamma;_sc &gamma;_m &gamma;_inc)), with &gamma;_sc multiplied by 1.03 in safety class low. Collapse: f_y = 0.96 SMYS, p_el = 2E(t1/D)<sup>3</sup>/(1 &minus; &nu;<sup>2</sup>), p_p = 2 f_y &alpha;_fab t1/D, and p_c is the root in (0, min(p_el, p_p)) of (p_c &minus; p_el)(p_c<sup>2</sup> &minus; p_p<sup>2</sup>) = p_c p_el p_p f_0 D/t1, found by bisection to 1 Pa; U = p_e/(p_c/(&gamma;_sc,o &gamma;_m &gamma;_inc)), where &gamma;_sc,o is the safety class factor for limit states other than containment. Propagation: p_pr = 35 f_y &alpha;_fab (t2/D)<sup>2.5</sup>; U = p_e/(p_pr/(&gamma;_sc,o &gamma;_m &gamma;_inc)). Combined: M_p = SMYS &alpha;_fab (D &minus; t2)<sup>2</sup> t2, S_p = SMYS &alpha;_fab &pi;(D &minus; t2) t2, U = &radic;(m<sup>2</sup> + n<sup>2</sup> + q<sup>2</sup>) with m = &gamma;_sc,o &gamma;_m |M|/M_p, n = &gamma;_sc,o &gamma;_m |T|/S_p and q the larger of (p_i &minus; p_e)/p_c and &gamma;_sc,o &gamma;_m p_e/p_c (no internal pressure credited against external overpressure), with p_c from the same cubic on t2. The combined form is labelled in the repository as a simplified form not checked against the standard's text [W].</p>
 <p>API RP 1111 strategy, as implemented [S]. Burst, on t2: p_b = 0.90(SMYS + SMTS) t2/(D &minus; t2) for D/t2 &gt; 15, otherwise 0.45(SMYS + SMTS) ln(D/(D &minus; 2 t2)); U = (p_i &minus; p_e)/(f_d p_b), with f_d = 0.90 &times; 0.80 in the pipeline zone and 0.75 &times; 0.80 in the riser zone. Collapse and propagation, on the nominal wall t: p_el = 2E(t/D)<sup>3</sup>/(1 &minus; &nu;<sup>2</sup>), p_y = 2 SMYS t/D, p_c = p_el p_y/&radic;(p_el<sup>2</sup> + p_y<sup>2</sup>); U = p_e/(f_c p_c). Propagation: p_pr = 24 SMYS (t/D)<sup>2.4</sup>; U = p_e/(f_p p_pr).</p>
 <p><code>perform_analysis</code> takes the maximum utilisation and its check name, and sets <code>is_safe</code> only when that maximum is &le; 1.0 and no nonzero moment or tension is left unevaluated by a pressure-only code [S].</p>
 <table><thead><tr><th>Public symbol (wall_thickness.py)</th><th>Inputs and units</th><th>Output and evaluated scope</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
@@ -395,7 +403,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <ul><li>Standards conformance: the formulas and factors are reported as implemented [S]. No clause text or table is reproduced and none is checked here; conformance of every form and factor to any edition is NOT_EVALUATED. The API RP 1111 factor values are marked unverified in the source itself.</li>
 <li>Open finding F1 (owner decision): <code>DnvStF101Strategy</code> carries edition-specific gamma_SC tables, but every check reads its gamma_SC from <code>DesignFactors</code>, so edition 2007 and 2021 give identical results. Existing tests pin that equality, and the knowledge pack records it as an open item. Which gamma_SC set applies to which limit state is a standards question; no change is made [S, W].</li>
 <li>Finding F2 (partly closed by #5182): DNV-ST-F101 collapse and propagation now apply the 0.96 material strength factor. The plastic moment and axial capacities M_p and S_p of the combined check still use plain SMYS; changing them needs a standards decision [S].</li>
-<li>Open finding F3: the combined-loading form is a root-sum-square screening form; its pressure term divides the net internal pressure by the characteristic collapse pressure. Its status is held by the linked F101 combined-form review [W].</li>
+<li>Open finding F3: the combined-loading form is a root-sum-square screening form; its pressure term is the larger of the net internal pressure and the factored external pressure, each divided by the characteristic collapse pressure. Its status is held by the linked F101 combined-form review [W].</li>
 <li>Finding F4 (partly closed by #5186): the API RP 1111, ASME B31.4 and ASME B31.8 strategies deduct the corrosion allowance in burst, but their collapse and propagation checks still use the nominal wall; the DNV-ST-F101 checks use t1 and t2. Cross-code comparisons of external-pressure checks therefore mix wall bases, and the allowance does not reduce the API and ASME external-pressure capacities [S].</li>
 <li>Seven of nine strategies, the sweep, phase, comparison, lookup, report and CLI modules are NOT_EVALUATED here; their own tests are listed in the knowledge pack.</li>
 <li>Temperature de-rating, ovality other than the 0.005 default, measured material data, installation and operating load cases and physical validation are NOT_EVALUATED.</li></ul>
@@ -404,7 +412,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Independent hand arithmetic in section 5 from the stated synthetic inputs; repeated in the dedicated test without importing implementation constants.</li>
-<li>[S] Public package source: historical baseline revision <code>{REVIEWED_REVISION}</code>, plus the revisions after it in the revision table (D, #6112). The exact hashes that follow identify the calculation source. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
+<li>[S] Public package source: revision <code>{REVIEWED_REVISION}</code> holds the package files with the exact hashes that follow, which identify the calculation source (revision D, #6112 and #5984); the builder, tests and styles are bound by digest only. Revisions A to C cited the historical baseline revision <code>{ORIGINAL_REVISION}</code>. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
 <li>[W] Linked repository evidence: pipe-capacity worked example, wall-thickness load-interaction example, module knowledge pack and the F101 combined-form review.</li>
 <li>[T] <code>tests/reporting/test_structural_analysis_module_report.py</code> (independent oracle, negative controls, replay, rebuild, manifest and links) and <code>tests/structural/analysis/test_wall_thickness_material_domain.py</code> (input-domain fix). Test outcomes belong to the delivery record; running the builder does not assert a passing test run.</li></ul>
 <p>No external source is cited: every number is computed by the builder from the public API, derived by hand above, or marked as implemented or NOT_EVALUATED.</p>
@@ -457,8 +465,9 @@ def build(scratch, output_dir):
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
-        "reviewed_source_revision_role": "historical baseline",
-        "calculation_source": "The files and digests under sources: the baseline plus revision D (#6112).",
+        "original_source_revision": ORIGINAL_REVISION, "revision_scope": REVISION_SCOPE,
+        "original_source_revision_role": "historical baseline",
+        "calculation_source": "The files and digests under sources, held at reviewed_source_revision: the baseline plus revision D (#6112, #5984).",
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},
