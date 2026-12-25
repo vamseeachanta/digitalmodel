@@ -11,6 +11,7 @@ import pytest
 
 from digitalmodel.seismic.elastic_layer import elastic_layer_amplification
 from digitalmodel.seismic.site_response import (
+    equivalent_linear_column,
     layer_on_rock_transfer,
     layered_column_transfer,
     layer_strain_stress,
@@ -401,3 +402,95 @@ def test_strain_bad_column_is_refused(override):
     with pytest.raises((ValueError, TypeError)):
         layer_strain_stress(pulse(), 0.01, **{**UNIFORM, **override})
 
+
+
+# Equivalent-linear iteration. Soil vs_max = 500 m/s on rock vs = 250 m/s: a
+# constant G/Gmax = 0.25 makes the soil 500*sqrt(0.25) = 250 m/s, the uniform
+# half-space above, so the strain is the travelling-wave closed form.
+STIFF = dict(thickness_m=[25.0], shear_wave_speed_m_s=[500.0, 250.0],
+             damping_ratio=[0.0, 0.0], density_kg_m3=[2000.0, 2000.0])
+FLAT = dict(curve_strain=[1e-6, 1e-1], modulus_reduction=[0.25, 0.25], curve_damping_ratio=[0.0, 0.0])
+GAUSS_T = np.arange(300) * 0.01
+
+
+def test_equivalent_linear_constant_curve_converges_to_the_uniform_half_space():
+    """Run 1 (G/Gmax = 1) reads 0.25, a change of 0.75; run 2 reads 0.25 again."""
+    out = equivalent_linear_column(gaussian_acceleration(GAUSS_T), 0.01, **STIFF, **FLAT)
+    assert out["converged"] is True and out["iterations"] == 2
+    assert out["shear_wave_speed_m_s"].tolist() == [250.0, 250.0]
+    expected = uniform_strain(GAUSS_T, 12.5)
+    np.testing.assert_allclose(out["strain"][0], expected, atol=1e-9)
+    np.testing.assert_allclose(out["stress_pa"][0], 2000.0 * 250.0**2 * expected, atol=1e-9 * 1.25e8)
+    assert out["effective_strain"][0] == pytest.approx(0.65 * np.max(np.abs(expected)), rel=1e-6)
+
+
+def test_equivalent_linear_reads_the_curves_in_log_strain():
+    """Two-point curves 1e-5 -> 1e-2: G = 1 - 0.8*s, xi = 0.01 + 0.14*s, s = log10(e/1e-5)/3."""
+    curves = dict(curve_strain=[1e-5, 1e-2], modulus_reduction=[1.0, 0.2], curve_damping_ratio=[0.01, 0.15])
+    out = equivalent_linear_column(gaussian_acceleration(GAUSS_T), 0.01, **COLUMN, **curves, tolerance=1e-7,
+                                   max_iterations=100)
+    assert out["converged"] is True
+    s = math.log10(out["effective_strain"][0] / 1e-5) / 3.0
+    assert 0.0 < s < 1.0
+    assert (out["shear_wave_speed_m_s"][0] / 200.0) ** 2 == pytest.approx(1.0 - 0.8 * s, rel=1e-6)
+    assert out["damping_ratio"].tolist()[1] == 0.0  # the rock keeps its damping
+    assert out["damping_ratio"][0] == pytest.approx(0.01 + 0.14 * s, abs=1e-6)
+    strain, _ = layer_strain_stress(gaussian_acceleration(GAUSS_T), 0.01, thickness_m=[25.0],
+                                    shear_wave_speed_m_s=out["shear_wave_speed_m_s"],
+                                    damping_ratio=out["damping_ratio"], density_kg_m3=[2000.0, 2500.0])
+    np.testing.assert_array_equal(out["strain"], strain)
+    assert out["effective_strain"][0] == 0.65 * np.max(np.abs(strain[0]))
+
+
+def test_equivalent_linear_zero_record_reads_the_first_point_and_per_layer_curves():
+    two = dict(thickness_m=[10.0, 15.0], shear_wave_speed_m_s=[300.0, 400.0, 800.0],
+               damping_ratio=[0.0, 0.0, 0.02], density_kg_m3=[1900.0, 2000.0, 2400.0])
+    curves = dict(curve_strain=[1e-6, 1e-3, 1e-1], modulus_reduction=[[0.64, 0.5, 0.1], [0.36, 0.3, 0.1]],
+                  curve_damping_ratio=[[0.03, 0.1, 0.2], [0.04, 0.1, 0.2]])
+    out = equivalent_linear_column(np.zeros(64, dtype=np.int32), np.int64(1), **two, **curves)
+    assert out["converged"] is True and out["iterations"] == 2
+    np.testing.assert_allclose(out["shear_wave_speed_m_s"], [240.0, 240.0, 800.0], rtol=1e-12)
+    assert out["damping_ratio"].tolist() == [0.03, 0.04, 0.02]
+
+
+def test_equivalent_linear_change_on_the_tolerance_counts_as_converged():
+    """G/Gmax = 0.72 gives a change of 0.28; tolerance 0.7*0.4 = 0.27999999999999997 is on it."""
+    flat = dict(FLAT, modulus_reduction=[0.72] * 2)
+    on = equivalent_linear_column(gaussian_acceleration(GAUSS_T), 0.01, **STIFF, **flat, tolerance=0.7 * 0.4,
+                                  strain_ratio=1.0)
+    assert on["converged"] is True and on["iterations"] == 1
+    over = equivalent_linear_column(gaussian_acceleration(GAUSS_T), 0.01, **STIFF, **flat, tolerance=0.27,
+                                    max_iterations=np.int32(1))
+    assert over["converged"] is False and over["iterations"] == 1
+    assert over["shear_wave_speed_m_s"].tolist() == [500.0, 250.0]
+
+
+BAD_EQL = [
+    {"curve_strain": [1e-3, 1e-3]}, {"curve_strain": [1e-3, 1e-4]}, {"curve_strain": [0.0, 1e-3]},
+    {"curve_strain": [1e-3]}, {"curve_strain": [float("nan"), 1e-3]}, {"curve_strain": [True, 2]},
+    {"curve_strain": None}, {"curve_strain": ["1e-6", "1e-1"]},
+    {"curve_strain": np.ma.masked_array([1e-6, 1e-1], mask=[0, 1])},
+    {"modulus_reduction": [0.0, 0.25]}, {"modulus_reduction": [1.1, 0.25]},
+    {"modulus_reduction": [0.25, float("nan")]}, {"modulus_reduction": [0.25, 0.25, 0.25]},
+    {"modulus_reduction": [[0.25, 0.25]] * 2}, {"modulus_reduction": [0.25 + 0j, 0.25]},
+    {"modulus_reduction": None},
+    {"curve_damping_ratio": [1.0, 0.0]}, {"curve_damping_ratio": [-0.1, 0.0]},
+    {"curve_damping_ratio": np.array([np.timedelta64(1, "s")] * 2)},
+    {"strain_ratio": 0.0}, {"strain_ratio": 1.1}, {"strain_ratio": True}, {"strain_ratio": float("nan")},
+    {"strain_ratio": None}, {"strain_ratio": "0.65"}, {"strain_ratio": 0.65j},
+    {"tolerance": 0.0}, {"tolerance": -0.01}, {"tolerance": float("inf")}, {"tolerance": np.bool_(True)},
+    {"max_iterations": 0}, {"max_iterations": 1.5}, {"max_iterations": True}, {"max_iterations": None},
+    {"max_iterations": "3"}, {"max_iterations": np.timedelta64(3, "s")},
+]
+
+
+@pytest.mark.parametrize("override", BAD_EQL)
+def test_equivalent_linear_bad_inputs_are_refused(override):
+    with pytest.raises((ValueError, TypeError)):
+        equivalent_linear_column(pulse(), 0.01, **{**UNIFORM, **FLAT, **override})
+
+
+@pytest.mark.parametrize("record", BAD_RECORDS)
+def test_equivalent_linear_bad_records_are_refused(record):
+    with pytest.raises((ValueError, TypeError)):
+        equivalent_linear_column(record, 0.01, **UNIFORM, **FLAT)

@@ -12,9 +12,12 @@ values suitable for a later MCP tool.
 Supported soil methods: ``matlock_1970_soft_clay`` (layered soft clay),
 ``api_sand`` (sand; C1, C2, C3, k and the effective unit weight are caller
 inputs per layer, with no figure fits built in; layered profiles use the
-integrated vertical effective stress), ``pisa_cowden_clay_py`` and
-``pisa_dunkirk_sand_py`` (PISA distributed lateral load springs only; su, G0
-and relative density per layer, no defaults) and ``linear_winkler``
+integrated vertical effective stress), ``pisa_cowden_clay_py``,
+``pisa_bothkennar_clay_py`` and
+``pisa_dunkirk_sand_py`` (PISA springs; su, G0 and relative density per
+layer, no defaults; ``soil.pisa_components`` is ``all`` (default: distributed
+lateral load, distributed moment, base shear and base moment) or
+``distributed_load``) and ``linear_winkler``
 (verification springs). Catalogue rows with status
 ``not_established`` are refused with their recorded gap. Numerical controls are
 recorded in every spec; they are solver settings, not engineering limits.
@@ -37,7 +40,18 @@ from jsonschema import Draft202012Validator
 from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
 from digitalmodel.geotechnical.pisa_py import (
     DEFAULT_NORMALIZED_DISPLACEMENTS,
+    PisaSpring,
+    pisa_bothkennar_clay_hb,
+    pisa_bothkennar_clay_mb,
+    pisa_bothkennar_clay_mt,
+    pisa_bothkennar_clay_py,
+    pisa_cowden_clay_hb,
+    pisa_cowden_clay_mb,
+    pisa_cowden_clay_mt,
     pisa_cowden_clay_py,
+    pisa_dunkirk_sand_hb,
+    pisa_dunkirk_sand_mb,
+    pisa_dunkirk_sand_mt,
     pisa_dunkirk_sand_py,
 )
 from digitalmodel.geotechnical.py_curves import (
@@ -47,6 +61,8 @@ from digitalmodel.geotechnical.py_curves import (
     assemble_py_family,
     solve_lateral_pile,
 )
+
+from digitalmodel.geotechnical.weak_rock_py import reese_1997_weak_rock_py
 
 CASE_SCHEMA = "lateral-pile-case/1"
 _DATA = Path(__file__).resolve().parents[3] / "data" / "lateral_pile"
@@ -177,6 +193,8 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
     if method == "api_sand":
         return _sand_curves(soil["layers"], depths, float(geometry["diameter_m"]),
                             numerics, bool(spec["load_case"].get("cyclic", False)))
+    if method == "reese_1997_weak_rock":
+        return _weak_rock_curves(soil["layers"], depths, float(geometry["diameter_m"]))
     if method in _PISA_INPUTS:
         return _pisa_curves(method, soil["layers"], depths, geometry,
                             tuple(float(f) for f in numerics["pisa_normalized_displacements"]))
@@ -185,13 +203,88 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
 
 _PISA_INPUTS = {
     "pisa_cowden_clay_py": ("su_kpa", "g0_kpa"),
+    "pisa_bothkennar_clay_py": ("su_kpa", "g0_kpa"),
     "pisa_dunkirk_sand_py": ("effective_unit_weight_kn_m3", "relative_density", "g0_kpa"),
 }
+PISA_COMPONENTS = ("all", "distributed_load")
+# Clay methods: p-y, distributed moment, base shear and base moment builders.
+_PISA_CLAY = {
+    "pisa_cowden_clay_py": (pisa_cowden_clay_py, pisa_cowden_clay_mt,
+                            pisa_cowden_clay_hb, pisa_cowden_clay_mb),
+    "pisa_bothkennar_clay_py": (pisa_bothkennar_clay_py, pisa_bothkennar_clay_mt,
+                                pisa_bothkennar_clay_hb, pisa_bothkennar_clay_mb),
+}
 PISA_NOT_ESTABLISHED = (
-    "distributed moment, base shear and base moment springs are not established; "
-    "these results use the PISA distributed lateral load springs only and do not "
-    "reproduce a PISA monopile analysis"
+    "distributed moment, base shear and base moment springs are not carried by "
+    "the beam solver (they exist as springs in pisa_py); these results use the "
+    "PISA distributed lateral load springs only and do not reproduce a PISA "
+    "monopile analysis"
 )
+PISA_ALL_NOT_ESTABLISHED = (
+    "the four PISA components are solved together, but the calibrations are read "
+    "through OpenPile 1.0.3 and not from Byrne et al. (2020) or Burd et al. (2020); "
+    "no comparison with a published field test or 3D finite element benchmark is "
+    "made, and the relative-density calibration range is not established"
+)
+
+
+def _layer_at(ordered: Sequence[Mapping[str, Any]], depth: float, method: str) -> Mapping[str, Any]:
+    layer = next((item for item in ordered
+                  if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
+    if layer is None:
+        raise ValueError(f"{method} layers do not cover depth {depth:g} m")
+    return layer
+
+
+def _effective_stress_kpa(ordered: Sequence[Mapping[str, Any]], depth: float) -> float:
+    total = 0.0
+    for item in ordered:
+        top, bottom = float(item["top_m"]), float(item["bottom_m"])
+        if depth > top:
+            total += float(item["effective_unit_weight_kn_m3"]) * (min(depth, bottom) - top)
+    return total
+
+
+def _pisa_rotational_springs(method: str, layers: Sequence[Mapping[str, Any]],
+                             depths: tuple[float, ...], geometry: Mapping[str, Any],
+                             fractions: tuple[float, ...],
+                             ) -> tuple[tuple[PisaSpring, ...], PisaSpring, PisaSpring]:
+    """PISA distributed moment springs per element, base shear and base moment.
+
+    Each element takes the moment spring at its midpoint depth, in the layer
+    that holds the midpoint. The base springs take su (clay) or sigma'_v and
+    relative density (sand) and G0 of the bottom layer at the pile toe. The
+    General Dunkirk Sand Model moment spring is built for |p| = 1 kN/m; the
+    solver scales it by the element's lateral reaction in each iteration.
+    """
+    ordered = _ordered_layers(layers, method)
+    diameter = float(geometry["diameter_m"])
+    length = float(geometry["embedded_length_m"])
+    mids = tuple(0.5 * (a + b) for a, b in zip(depths, depths[1:]))
+    toe = _layer_at(ordered, length, method)
+    if method in _PISA_CLAY:
+        _, clay_mt, clay_hb, clay_mb = _PISA_CLAY[method]
+        moments = tuple(
+            clay_mt(depth_m=z, su_kpa=float(layer["su_kpa"]),
+                                g0_kpa=float(layer["g0_kpa"]), diameter_m=diameter,
+                                normalized_displacements=fractions)
+            for z, layer in ((z, _layer_at(ordered, z, method)) for z in mids))
+        base = {"su_kpa": float(toe["su_kpa"]), "g0_kpa": float(toe["g0_kpa"]),
+                "diameter_m": diameter, "embedded_length_m": length,
+                "normalized_displacements": fractions}
+        return moments, clay_hb(**base), clay_mb(**base)
+    moments = tuple(
+        pisa_dunkirk_sand_mt(depth_m=z, sigma_v_kpa=_effective_stress_kpa(ordered, z),
+                             relative_density=float(layer["relative_density"]),
+                             g0_kpa=float(layer["g0_kpa"]), p_kn_per_m=1.0,
+                             diameter_m=diameter, embedded_length_m=length,
+                             normalized_displacements=fractions)
+        for z, layer in ((z, _layer_at(ordered, z, method)) for z in mids))
+    base = {"sigma_v_kpa": _effective_stress_kpa(ordered, length),
+            "relative_density": float(toe["relative_density"]),
+            "g0_kpa": float(toe["g0_kpa"]), "diameter_m": diameter,
+            "embedded_length_m": length, "normalized_displacements": fractions}
+    return moments, pisa_dunkirk_sand_hb(**base), pisa_dunkirk_sand_mb(**base)
 
 
 def _ordered_layers(layers: Sequence[Mapping[str, Any]], method: str) -> list[Mapping[str, Any]]:
@@ -242,8 +335,8 @@ def _pisa_curves(method: str, layers: Sequence[Mapping[str, Any]], depths: tuple
                       if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
         if layer is None:
             raise ValueError(f"{method} layers do not cover depth {depth:g} m")
-        if method == "pisa_cowden_clay_py":
-            curves.append(pisa_cowden_clay_py(depth_m=depth, su_kpa=float(layer["su_kpa"]),
+        if method in _PISA_CLAY:
+            curves.append(_PISA_CLAY[method][0](depth_m=depth, su_kpa=float(layer["su_kpa"]),
                                               g0_kpa=float(layer["g0_kpa"]),
                                               diameter_m=diameter,
                                               normalized_displacements=fractions))
@@ -326,6 +419,31 @@ def _sand_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
     return tuple(curves)
 
 
+_WEAK_ROCK_INPUTS = ("initial_modulus_kpa", "ucs_kpa", "rqd_percent", "k_rm")
+
+
+def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                      diameter_m: float) -> tuple[Curve, ...]:
+    """Reese (1997) weak-rock springs; the rock surface is at the mudline.
+
+    x_r is the depth below the mudline: every layer of this method is rock,
+    so a soil overburden above the rock is not represented.
+    """
+    method = "reese_1997_weak_rock"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _WEAK_ROCK_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        curves.append(reese_1997_weak_rock_py(
+            depth_below_rock_m=depth, diameter_m=diameter_m,
+            **{name: float(layer[name]) for name in _WEAK_ROCK_INPUTS}))
+    return tuple(curves)
+
+
 def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     """Solve one case spec; return head response, peak moment and equilibrium."""
     numerics = DEFAULT_NUMERICS | dict(spec.get("numerics", {}))
@@ -337,6 +455,20 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     depths = tuple(length * i / (nodes - 1) for i in range(nodes))
     curves = _curves(spec, depths, numerics)
     ei = float(geometry["ei_kn_m2"])
+    method = spec["soil"]["method"]
+    pisa = method in _PISA_INPUTS
+    components = spec["soil"].get("pisa_components", "all") if pisa else None
+    extra: dict[str, Any] = {}
+    if pisa:
+        if components not in PISA_COMPONENTS:
+            raise ValueError(f"pisa_components must be one of {', '.join(PISA_COMPONENTS)}")
+        if components == "all":
+            moments, base_shear, base_moment = _pisa_rotational_springs(
+                method, spec["soil"]["layers"], depths, geometry,
+                tuple(float(f) for f in numerics["pisa_normalized_displacements"]))
+            extra = {"moment_springs": moments,
+                     "moment_scales_with_reaction": method == "pisa_dunkirk_sand_py",
+                     "base_shear_spring": base_shear, "base_moment_spring": base_moment}
     result = solve_lateral_pile(
         depths_m=depths, ei_kn_m2=ei, curves=curves,
         head_shear_kn=float(load["head_shear_kn"]),
@@ -345,6 +477,7 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
         force_tolerance_kn=float(numerics["force_tolerance_kn"]),
         max_iterations=int(numerics["max_iterations"]),
         relaxation=float(numerics["relaxation"]),
+        **extra,
     )
     y, h = result.displacements_m, depths[1]
     moments = [0.0] + [ei * (y[i - 1] - 2 * y[i] + y[i + 1]) / h**2
@@ -362,6 +495,18 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
         "moment_balance_kn_m": result.moment_balance_kn_m,
         "numerics": numerics,
     }
-    if spec["soil"]["method"] in _PISA_INPUTS:
-        output["not_established"] = PISA_NOT_ESTABLISHED
+    if pisa:
+        rotations = [(b - a) / h for a, b in zip(y, y[1:])]
+        output |= {
+            "pisa_components": components,
+            "toe_displacement_m": y[-1],
+            "toe_rotation_rad": rotations[-1],
+            "base_shear_kn": result.base_shear_kn,
+            "base_moment_kn_m": result.base_moment_kn_m,
+            "soil_reaction_kn_m": list(result.soil_reaction_kn_m),
+            "element_rotation_rad": rotations,
+            "distributed_moment_kn_m_per_m": list(result.distributed_moment_kn_m_per_m),
+            "not_established": (PISA_ALL_NOT_ESTABLISHED if components == "all"
+                                else PISA_NOT_ESTABLISHED),
+        }
     return output

@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to C (#7103)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to E (#7103)."""
 
 import hashlib
 import importlib.util
@@ -67,6 +67,81 @@ def assert_oracle(data):
     close(data["psi_sweep"][0]["alpha"], 1.0)
     assert_piles_oracle(data)
     assert_resistance_oracle(data)
+    assert_readers_oracle(data)
+    assert_cpt_oracle(data)
+
+
+def assert_cpt_oracle(data):
+    """Revision E: correct_cpt on a synthetic three-row sounding (kPa input)."""
+    rows = data["cpt_correct"]["rows"]
+    hand = [(1.04e6, 9.5e5, 100 * 20 / 1040, 150 / 950), (2.06e6, 1.88e6, 100 * 30 / 2060, 200 / 1880)]
+    for row, (qt, qn, rf, bq) in zip(rows, hand):
+        close(row["qt_pa"], qt)
+        close(row["qn_pa"], qn)
+        close(row["rf_percent"], rf)
+        close(row["bq"], bq)
+        assert row["status"] == "EVALUATED"
+    assert [rows[2][k] for k in ("qt_pa", "qn_pa", "rf_percent", "bq")] == [None] * 4
+    assert rows[2]["status"] == "NOT_EVALUATED"
+    assert data["cpt_correct"]["f20_infinite_u2"] == "ValueError: u2 must be finite"
+    assert_normalise_oracle(data)
+
+
+def assert_normalise_oracle(data):
+    """Revision F: normalise_cpt on the revision E rows, R09 eqs. 5-7 by hand."""
+    nc = data["cpt_normalise"]
+    pa = 1.0e5
+    hand = [(950e3, 20e3, 40e3), (1880e3, 30e3, 80e3)]
+    for row, (qn, fs, sv) in zip(nc["1990"], hand):
+        q, fr = qn / sv, 100 * fs / qn
+        close(row["qtn"], q)
+        close(row["fr_percent"], fr)
+        close(row["ic"], math.hypot(3.47 - math.log10(q), math.log10(fr) + 1.22))
+        assert row["stress_exponent"] == 1.0
+    assert nc["1990"][0]["zone"].startswith("4:") and nc["1990"][1]["zone"].startswith("5:")
+    for row, (qn, fs, sv) in zip(nc["2009"], hand):
+        n = row["stress_exponent"]
+        q = (qn / pa) * (pa / sv) ** n
+        ic = math.hypot(3.47 - math.log10(q), math.log10(100 * fs / qn) + 1.22)
+        assert row["qtn"] == pytest.approx(q, rel=1e-12)
+        assert row["ic"] == pytest.approx(ic, rel=1e-12)
+        # The returned n is the R09 eq. 7 fixed point of its own Ic.
+        assert n == pytest.approx(0.381 * ic + 0.05 * sv / pa - 0.15, abs=1e-9)
+        assert row["status"] == "EVALUATED"
+    assert round(nc["2009"][0]["stress_exponent"], 3) == 0.876
+    for method in ("1990", "2009"):
+        assert nc[method][2]["status"] == "NOT_EVALUATED" and nc[method][2]["qtn"] is None
+    assert nc["budget_one"]["status"] == "NOT_EVALUATED"
+
+
+def assert_readers_oracle(data):
+    """Revision D: gef_cpt and ags4_cpt unit conversion, voids and area ratio."""
+    rd = data["cpt_readers"]
+    gef = rd["gef"]
+    assert gef["depth_m"] == [1.0, 2.0]
+    for got, expected in zip(gef["qc_pa"], (1.5e6, 3.0e6)):
+        close(got, expected)
+    for got, expected in zip(gef["fs_pa"], (2.0e4, 4.5e4)):
+        close(got, expected)
+    close(gef["u2_pa"][0], 1.0e5)
+    assert gef["u2_pa"][1] is None
+    assert gef["dropped_void_rows"] == [2]
+    assert gef["area_ratio_source"] == "caller"
+    close(gef["area_ratio"], 0.8)
+    ags = rd["ags4"]
+    assert ags["depth_m"] == [1.0, 2.0]
+    for got, expected in zip(ags["qc_pa"], (2.5e6, 3.0e6)):
+        close(got, expected)
+    for got, expected in zip(ags["fs_pa"], (3.0e4, 4.0e4)):
+        close(got, expected)
+    for got, expected in zip(ags["u2_pa"], (5.0e4, 6.5e4)):
+        close(got, expected)
+    close(ags["area_ratio"], 0.80)
+    assert rd["f16_boolean_cell"].startswith("GEFCPTError: coneResistance: True is not a number")
+    assert rd["f16_text_cell"].startswith("GEFCPTError: coneResistance: '1.5' is not a number")
+    assert rd["f17_boolean_ratio"].startswith("GEFCPTError: area ratio")
+    assert rd["f18_gef_huge_integer"].startswith("GEFCPTError: coneResistance:")
+    assert rd["f18_ags4_huge_integer"].startswith("AGS4CPTError: SCPT_RES:")
 
 
 def assert_resistance_oracle(data):
@@ -152,6 +227,32 @@ def test_wrong_resistance_value_fails_oracle():
         assert_oracle(data)
 
 
+def test_wrong_reader_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_readers"]["ags4"]["qc_pa"][0] = 2.5e3  # MN/m2 read as kN/m2
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_cpt_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_correct"]["rows"][0]["qt_pa"] = 1.0e6  # qc only, no u2 (1 - a) term
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_normalise_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_normalise"]["2009"][0]["qtn"] = data["cpt_normalise"]["1990"][0]["qtn"]  # n = 1
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_records_revision_e():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>E</td>" in text and "<b>F20, fixed.</b>" in text
+
+
 def test_rebuild_is_byte_identical(tmp_path):
     builder().build(tmp_path)
     for name in ARTIFACTS:
@@ -171,3 +272,50 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def assert_strength_oracle(data):
+    """Revision G: Su = qn / Nkt, Dr = sqrt(Qtn / 350), phi' = 17.6 + 11 log10 Qtn."""
+    cs = data["cpt_strength"]
+    su = cs["undrained"]
+    assert [r["status"] for r in su] == ["EVALUATED", "EVALUATED", "NOT_EVALUATED"]
+    assert su[0]["value"] == pytest.approx(950e3 / 15.0, rel=1e-12)
+    assert su[1]["value"] == pytest.approx(1880e3 / 15.0, rel=1e-12)
+    assert su[0]["value"] == pytest.approx(63333.333, abs=1e-3)
+    assert cs["undrained_not_confirmed"]["value"] is None
+    rows = cs["sand_rows"]
+    for r in rows[:2]:
+        assert r["ic"] > 1.6
+        assert r["relative_density"]["value"] is None
+        assert r["friction_angle"]["value"] == pytest.approx(
+            17.6 + 11.0 * math.log10(r["qtn"]), rel=1e-12)
+    assert rows[2]["friction_angle"]["value"] is None
+    cp = cs["clean_point"]
+    assert cp["relative_density"]["value"] == pytest.approx(math.sqrt(100.0 / 350.0), rel=1e-12)
+    assert cp["relative_density"]["value"] == pytest.approx(0.534522, abs=1e-6)
+    assert cp["friction_angle"]["value"] == pytest.approx(39.6, rel=1e-12)
+    assert "clean" in cs["not_clean_reason"]
+    assert "Ic" in cs["f22_nan_ic"]
+
+
+def test_committed_strength_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_strength_oracle(data)
+
+
+def test_api_replay_strength_matches_hand_values():
+    assert_strength_oracle(builder().calculate())
+
+
+def test_wrong_strength_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_strength"]["clean_point"]["friction_angle"]["value"] = 39.0
+    with pytest.raises(AssertionError):
+        assert_strength_oracle(data)
+
+
+def test_report_records_revision_g_and_f22():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F22, fixed (revision G).</b>", "Table 4g.", "Table 4h.",
+                   "Undrained strength and sand state (revision G)"):
+        assert marker in text

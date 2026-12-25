@@ -29,6 +29,15 @@ builds a modular-generator spec. The wave goes in as ``hs_m``, ``tp_s`` and
 ``heading_deg``; the wind as ``speed_m_s`` and ``heading_deg``; the current
 speed as ``surface_speed_m_s`` (the load case gives one current speed, taken
 as the surface value of the caller's profile) and ``heading_deg``.
+
+:func:`regional_events` takes the governing extremes from a region of
+``data/regional_metocean`` (first regions: API Bulletin 2INT-MET (2007)
+Western and West-Central Gulf of Mexico, Tables 4.5.1-1A and 4.5.2-1A): Hs
+and Tp, the 1-hour mean wind at 10 m and the surface current. The associated
+(non-governing) values stay caller inputs: those tables list independent
+extremes only. A water depth outside a table's listed range is refused as
+``not established``. Passing its ``metocean`` block to :func:`generate_cases`
+records the citation and locator in each case's provenance.
 """
 
 from __future__ import annotations
@@ -44,6 +53,12 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
+from digitalmodel.data_systems.regional_metocean import (
+    NOT_ESTABLISHED,
+    RegionalMetocean,
+    extreme_values,
+    load_regional_metocean,
+)
 from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
 
 DEFAULT_DIRECTORY = (
@@ -147,6 +162,73 @@ def _component(events: Mapping[str, Any], name: str, level: str) -> dict[str, fl
             for key in MAGNITUDES[name]}
 
 
+# Load-case magnitude <- regional_metocean extreme key, per component.
+_REGIONAL_KEYS = {
+    "wave": {"hs_m": "hs_m", "tp_s": "tp_s"},
+    "wind": {"speed_m_s": "wind_1h_10m_m_s"},
+    "current": {"speed_m_s": "surface_current_m_s"},
+}
+
+
+def regional_events(
+    region_id: str,
+    return_period_years: int,
+    *,
+    water_depth_m: float,
+    associated: Mapping[str, Mapping[str, float]],
+    catalogue: RegionalMetocean | None = None,
+) -> dict[str, Any]:
+    """Events for :func:`generate_cases` with extremes from a cited region.
+
+    Args:
+        region_id: Region id in ``data/regional_metocean/data.json``.
+        return_period_years: A listed return period (no interpolation).
+        water_depth_m: Site water depth (m), caller input; refused where a
+            component's table does not apply.
+        associated: Caller's associated values, ``{"wave": {"hs_m", "tp_s"},
+            "wind": {"speed_m_s"}, "current": {"speed_m_s"}}``.
+        catalogue: From ``load_regional_metocean`` (loaded if omitted).
+
+    Returns:
+        ``events`` (extreme and associated per component) and ``metocean``,
+        the provenance block for :func:`generate_cases`.
+    """
+    catalogue = catalogue if catalogue is not None else load_regional_metocean()
+    depth = _magnitude(water_depth_m, "water_depth_m")
+    values = extreme_values(catalogue, region_id, return_period_years)
+    region = catalogue.regions[region_id]
+    for name in COMPONENTS:
+        minimum = region["applicability"][f"{name}_min_water_depth_m"]
+        if depth < minimum:
+            raise ValueError(
+                f"{NOT_ESTABLISHED}: {region['locator']} lists {name} values for water "
+                f"depth >= {minimum:g} m only, not {depth:g} m")
+    if not isinstance(associated, Mapping):
+        raise ValueError("associated: expected a mapping of wave, wind and current")
+    events = {}
+    for name, keys in _REGIONAL_KEYS.items():
+        if not isinstance(associated.get(name), Mapping):
+            raise ValueError(f"associated: missing {name} values")
+        events[name] = {
+            "extreme": {key: float(values[source]["value"]) for key, source in keys.items()},
+            "associated": _component({name: {"associated": associated[name]}}, name,
+                                     "associated"),
+        }
+    first = next(iter(values.values()))
+    metocean = {
+        "region": region_id,
+        "return_period_years": return_period_years,
+        "water_depth_m": depth,
+        "citation": first["citation"],
+        "locator": first["locator"],
+        "basis": region["basis"],
+        "wind_averaging": "1-hour mean at 10 m (wind_1h_10m_m_s)",
+        "extreme_status": "cited",
+        "associated_status": "caller-supplied",
+    }
+    return {"events": events, "metocean": metocean}
+
+
 def generate_cases(
     *,
     rules: Mapping[str, Any],
@@ -156,6 +238,7 @@ def generate_cases(
     headings: Sequence[float],
     alignments: Mapping[str, Mapping[str, float]],
     basis_id: str,
+    metocean: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Expand cited combination rules into solver-neutral case specs.
 
@@ -172,6 +255,8 @@ def generate_cases(
         alignments: ``{label: {"wind_deg": offset, "current_deg": offset}}``
             relative to the heading; caller inputs, not cited values.
         basis_id: Caller's basis label carried into every case.
+        metocean: The ``metocean`` block of :func:`regional_events` when the
+            extremes come from a cited region; its return period must match.
     """
     check = check_return_period(rule_id, return_period_years, rules)
     if check["status"] != "meets":
@@ -181,6 +266,10 @@ def generate_cases(
             f"clause {check['clause']})")
     if not isinstance(basis_id, str) or not basis_id.strip():
         raise ValueError("basis_id: expected a nonempty label")
+    if metocean is not None and (not isinstance(metocean, Mapping)
+                                 or metocean.get("return_period_years") != return_period_years
+                                 or metocean.get("extreme_status") != "cited"):
+        raise ValueError("metocean: expected the regional_events block for this return period")
     extreme = {name: _component(events, name, "extreme") for name in COMPONENTS}
     associated = {name: _component(events, name, "associated") for name in COMPONENTS}
     if isinstance(headings, (str, bytes)) or not headings:
@@ -198,6 +287,19 @@ def generate_cases(
             raise ValueError(f"alignments.{label}: expected wind_deg and current_deg")
         offsets[label] = {key: _direction(value, f"alignments.{label}.{key}")
                           for key, value in offset.items()}
+
+    def provenance(citation: Mapping[str, Any]) -> dict[str, Any]:
+        block = {
+            "combination_basis": (f"{citation['designation']} "
+                                  f"({citation['date']}) {citation['clause']}"),
+            "return_period_check": check,
+            "metocean_status": ("extremes cited; associated caller-supplied"
+                                if metocean is not None else "caller-supplied"),
+            "alignment_status": "caller-supplied",
+        }
+        if metocean is not None:
+            block["metocean"] = copy.deepcopy(dict(metocean))
+        return block
 
     cases = []
     for rule in rules["combination_rules"]:
@@ -220,13 +322,7 @@ def generate_cases(
                     "basis_id": basis_id,
                     "load_case": load_case,
                     "environment": environment,
-                    "provenance": {
-                        "combination_basis": (f"{citation['designation']} "
-                                              f"({citation['date']}) {citation['clause']}"),
-                        "return_period_check": check,
-                        "metocean_status": "caller-supplied",
-                        "alignment_status": "caller-supplied",
-                    },
+                    "provenance": provenance(citation),
                 })
     return cases
 
