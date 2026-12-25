@@ -855,3 +855,48 @@ def test_report_records_revision_p_and_f31_to_f33():
                    "<b>F33, fixed (revision P).</b>", "Table 4z.", "Table 4aa.", "<td>P</td>",
                    "clay_tz_kraft"):
         assert marker in page
+
+
+def assert_py_family_oracle(data):
+    # Revision Q, synthetic two-layer clay, D = 1 m (Matlock static, OTC 1204):
+    # sigma' integrates gamma' through the layers; the interface belongs to the
+    # deeper layer; pu = min((3 su + sigma') D + J su z, 9 su D); y50 = 2.5 eps50 D.
+    fam = data["py_family"]
+    layers = fam["inputs"]["layers"]
+    assert [x["top_m"] for x in layers] == [0.0, 5.0]
+    assert fam["layer_indices"] == [0, 1, 1, 1]
+    assert fam["depths_m"] == [2.0, 5.0, 10.0, 15.0]
+    stresses = [2 * 6.0, 5 * 6.0, 5 * 6.0 + 5 * 8.0, 5 * 6.0 + 10 * 8.0]
+    su = [20.0, 40.0, 40.0, 40.0]
+    y50 = [2.5 * 0.02, 2.5 * 0.01, 2.5 * 0.01, 2.5 * 0.01]
+    for z, s, c, y5, row in zip(fam["depths_m"], stresses, su, y50, fam["resistances_kn_m"]):
+        pu = min((3 * c + s) * 1.0 + 0.5 * c * z, 9 * c * 1.0)
+        want = [min(0.5 * (y / y5) ** (1 / 3), 1.0) * pu for y in fam["inputs"]["displacements_m"]]
+        assert row == pytest.approx(want, rel=1e-12, abs=0)
+    assert fam["resistances_kn_m"][0][2] == pytest.approx(46.0, rel=1e-12)  # y = 0.05 m = y50
+    assert fam["resistances_kn_m"][2][-1] == pytest.approx(360.0, rel=1e-12)
+    for key, text in fam["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_py_family_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_py_family_oracle(data)
+
+
+def test_api_replay_py_family_matches_hand_values():
+    assert_py_family_oracle(builder().calculate())
+
+
+def test_wrong_py_family_value_fails_oracle():
+    data = builder().calculate()
+    data["py_family"]["resistances_kn_m"][1][1] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_py_family_oracle(data)
+
+
+def test_report_records_revision_q_and_f34():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F34, fixed (revision Q).</b>", "Table 4ab.", "Table 4ac.", "<td>Q</td>",
+                   "assemble_py_family"):
+        assert marker in page
