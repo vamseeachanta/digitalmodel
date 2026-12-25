@@ -6,6 +6,7 @@
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -82,6 +83,52 @@ def assert_revision_b(data):
         assert deck[key] == pytest.approx(value, rel=5e-3), key
     assert data["f6_boolean_count"].startswith("ValidationError")
     assert data["f7_boolean_reduction"].startswith("ValidationError")
+    assert_revision_c(data)
+
+
+def hand_spar(d=15.0, t=120.0, steel=3000.0, rna=1017.0, tower=1263.0, hub=150.0, base=15.0):
+    """H10: spar hydrostatics and natural periods from closed forms (rho 1025, g 9.80665)."""
+    rho, g = 1025.0, 9.80665
+    area = math.pi / 4 * d**2
+    vol = area * t
+    disp = rho * vol / 1000.0
+    top = rna + tower
+    top_cg = t + (rna * hub + tower * 0.5 * (base + hub)) / top
+    ballast = disp - steel - top
+    z = ((steel, 0.55 * t), (ballast, 0.05 * t), (top, top_cg))
+    kg = sum(m * h for m, h in z) / disp
+    gm = t / 2 + d**2 / (16 * t) - kg
+    i55 = sum(m * (h - kg) ** 2 for m, h in z) + disp * (d / 4) ** 2
+    heave = 2 * math.pi * math.sqrt(disp * 1000.0 * 1.9 / (rho * g * area))
+    pitch = 2 * math.pi * math.sqrt(1.25 * i55 * 1000.0 / (rho * g * vol * gm))
+    return {"displacement_t": disp, "ballast_mass_t": ballast, "KG_m": kg, "GM_m": gm,
+            "heave_natural_period_s": heave, "pitch_natural_period_s": pitch,
+            "pitch_radius_gyration_m": math.sqrt(i55 / disp)}
+
+
+def daf(tn, tp, zeta=0.05):
+    r = tn / tp
+    return 1 / math.sqrt((1 - r * r) ** 2 + (2 * zeta * r) ** 2)
+
+
+def assert_revision_c(data):
+    """Revision C: the concept screen on the synthetic spar (H10)."""
+    scr = data["screening"]
+    hand = hand_spar()
+    for key, value in hand.items():
+        assert scr["properties"][key] == pytest.approx(value, rel=1e-12), key
+    checks = {c["name"]: c for c in scr["checks"]}
+    assert checks["stability"]["value"] == pytest.approx(hand["GM_m"], rel=1e-12)
+    periods = (hand["heave_natural_period_s"], hand["pitch_natural_period_s"])
+    worst = max(daf(tn, tp) for tn in periods for tp in (10.0, 14.0))
+    assert checks["motion"]["value"] == pytest.approx(worst, rel=1e-12)
+    assert checks["modal"]["value"] == pytest.approx(min(periods), rel=1e-12)
+    assert checks["modal"]["margin"] == pytest.approx(min(periods) - 16.0, rel=1e-12)
+    assert checks["mooring"]["value"] == pytest.approx(20.0, rel=1e-12)
+    assert scr["passed"] is True
+    for key in ("f8_infinite_tp", "f9_reversed_band", "f9_half_mooring"):
+        assert scr[key].startswith("ValidationError"), key
+    assert scr["f10_no_load_case"] == "ValueError: screen_concept needs at least one load case"
 
 
 def test_committed_results_match_hand_calculation():
@@ -104,6 +151,13 @@ def test_wrong_revision_b_value_fails_oracle():
     data["scaling"]["result"]["opex_discounted_usd"] *= 1.001
     with pytest.raises(AssertionError):
         assert_revision_b(data)
+
+
+def test_wrong_revision_c_value_fails_oracle():
+    data = builder().calculate()
+    data["screening"]["properties"]["pitch_natural_period_s"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_revision_c(data)
 
 
 def test_rebuild_is_byte_identical(tmp_path):
