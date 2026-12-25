@@ -90,3 +90,9 @@ def test_missing_water_depth_is_not_checked(container):
 def test_water_depth_message_states_the_rule_once():
     message = _direct({"WaterDepth": -5}).errors[0].message
     assert message == "WaterDepth must be numeric, finite and positive, got -5"
+
+
+def test_water_depth_message_keeps_a_value_that_contains_the_separator():
+    """A text value holding ", got " is quoted whole, not cut at its last ", got "."""
+    message = _direct({"WaterDepth": "a, got b"}).errors[0].message
+    assert message == "WaterDepth must be numeric, finite and positive, got 'a, got b'"

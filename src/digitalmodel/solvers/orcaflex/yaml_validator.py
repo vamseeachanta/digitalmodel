@@ -174,8 +174,8 @@ def _check_water_depth(container, result, filename):
     try:
         positive("WaterDepth", container["WaterDepth"])
     except (TypeError, ValueError) as exc:
-        # common.validate messages end ", got <value>"; state the rule once.
-        got = str(exc).rpartition(", got ")[2]
+        # The first ", got " splits: no common.validate rule text holds one.
+        got = str(exc).partition(", got ")[2]
         result.add(
             Severity.ERROR, f"WaterDepth must be numeric, finite and positive, got {got}",
             file=filename, prop="WaterDepth",
