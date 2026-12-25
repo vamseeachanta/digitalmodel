@@ -140,6 +140,9 @@ def assess_liquefaction(
         sigma_v = float(layer["sigma_v_kpa"])
         sigma_v_eff = float(layer["sigma_v_eff_kpa"])
         n1_60cs = float(layer["N1_60cs"])
+        if not math.isfinite(n1_60cs):
+            # #6299: NaN gave a NaN factor of safety reported as "fail".
+            raise ValueError(f"layer at {depth} m: N1_60cs must be finite, got {n1_60cs!r}")
 
         rd = stress_reduction_factor(depth)
         csr = cyclic_stress_ratio(pga_g, sigma_v, sigma_v_eff, rd)

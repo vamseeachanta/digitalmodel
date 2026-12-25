@@ -96,10 +96,11 @@ def _shape_factors(
 def _depth_factors(
     phi_deg: float, depth: float, b_eff: float, nc: float
 ) -> dict[str, float]:
-    # Brinch Hansen depth factors, valid for D/B <= 1. Nc*tan(phi) = Nq - 1, so dc
+    # Brinch Hansen (1970) depth factors: k = D/B for D/B <= 1 and k = arctan(D/B)
+    # (radians) for D/B > 1 (issues #6027, #5989). Nc*tan(phi) = Nq - 1, so dc
     # stays close to the undrained value as the friction angle goes to zero.
-    k = depth / b_eff
-    k = min(k, 1.0)
+    ratio = depth / b_eff
+    k = ratio if ratio <= 1.0 else math.atan(ratio)
     if phi_deg == 0.0:
         return {"dc": 1.0 + 0.4 * k, "dq": 1.0, "dgamma": 1.0}
     phi = math.radians(phi_deg)
@@ -148,6 +149,7 @@ def mudmat_bearing_capacity(
     interface_friction_angle_deg: float | None = None,
     eccentricity_axis: Literal["B", "L"] = "B",
     horizontal_load_kn: float = 0.0,
+    moment_other_axis_knm: float = 0.0,
 ) -> BearingCapacityResult:
     """General bearing capacity + sliding for a rectangular mudmat.
 
@@ -159,6 +161,11 @@ def mudmat_bearing_capacity(
     rotation axis: ``"B"`` (default) reduces width, ``"L"`` reduces length.
     Returned effective dimensions retain their original axis identities;
     bearing factors use the shorter/longer effective dimensions.
+
+    ``moment_other_axis_knm`` gives two-way eccentricity: its eccentricity
+    e2 = abs(M2)/V reduces the other plan dimension, so B' = B - 2 e_B and
+    L' = L - 2 e_L (Meyerhof 1953; the effective area of DNV-RP-C212). The
+    default 0 leaves the one-way result unchanged.
 
     ``horizontal_load_kn`` is the size of the horizontal load at base level. It
     lowers ``vertical_capacity_kn`` through the load-inclination factors, so that
@@ -183,6 +190,7 @@ def mudmat_bearing_capacity(
         effective_cohesion_kpa=effective_cohesion_kpa,
         interface_friction_angle_deg=interface_friction_angle_deg,
         horizontal_load_kn=horizontal_load_kn,
+        moment_other_axis_knm=moment_other_axis_knm,
     )
     if width_b_m <= 0.0 or length_l_m <= 0.0:
         raise ValueError("foundation width and length must be positive")
@@ -223,19 +231,21 @@ def mudmat_bearing_capacity(
         raise ValueError("condition must be 'undrained' or 'drained'")
 
     # Effective dimensions (Meyerhof effective area) for moment eccentricity.
+    # Two-way eccentricity: the second moment reduces the other dimension.
     eccentricity = abs(moment_knm) / vertical_load_kn if moment_knm else 0.0
-    b_eff = width_b_m - (2.0 * eccentricity if eccentricity_axis == "B" else 0.0)
-    l_eff = length_l_m - (2.0 * eccentricity if eccentricity_axis == "L" else 0.0)
+    other = abs(moment_other_axis_knm) / vertical_load_kn if moment_other_axis_knm else 0.0
+    e_b, e_l = (eccentricity, other) if eccentricity_axis == "B" else (other, eccentricity)
+    b_eff = width_b_m - 2.0 * e_b
+    l_eff = length_l_m - 2.0 * e_l
     if b_eff <= 0.0 or l_eff <= 0.0:
+        axis = "B" if b_eff <= 0.0 else "L"
         raise ValueError(
-            f"load eccentricity falls outside the base ({eccentricity_axis} - 2e <= 0): "
+            f"load eccentricity falls outside the base ({axis} - 2e <= 0): "
             "foundation overturns"
         )
-    if eccentricity > 0.0:
-        dimension = "width" if eccentricity_axis == "B" else "length"
-        notes.append(
-            f"effective {dimension} reduced for eccentricity e={eccentricity:.3f} m"
-        )
+    for dimension, value in (("width", e_b), ("length", e_l)):
+        if value > 0.0:
+            notes.append(f"effective {dimension} reduced for eccentricity e={value:.3f} m")
     area_eff = b_eff * l_eff
     bearing_b, bearing_l = sorted((b_eff, l_eff))
 

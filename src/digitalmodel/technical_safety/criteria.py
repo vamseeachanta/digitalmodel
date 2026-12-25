@@ -1,7 +1,8 @@
 """Edition-keyed, citation-carrying screening inputs, following foam_system.
 
 Bundled values are issue-supplied (#3821) NORSOK S-DP-001 Rev. 2 (1996), clauses
-7.8/8.1, 11.3 step 3 and 12.5 item 6/12.7: superseded regression inputs, not independently
+7.8/8.1, 11.3 step 3, 12.5 item 6/12.7 and the blowdown clauses 9.4, 11.3
+steps 4-5 and 13.3.2: superseded regression inputs, not independently
 source-verified design data. Current licensed values must be supplied by the
 caller. Structural validation does not authenticate a standard or its contents.
 """
@@ -43,6 +44,9 @@ CriterionKey = Literal[
     "pool_ventilation_controlled_water_average",
     "move_off_distance",
     "move_off_time",
+    "blowdown_inventory_threshold",
+    "unmanned_exemption_volume",
+    "manual_blowdown_start_delay",
 ]
 
 
@@ -52,8 +56,12 @@ def expected_unit(key: str) -> str:
         return "MJ"
     if key == "move_off_distance":
         return "m"
-    if key == "move_off_time":
+    if key in ("move_off_time", "manual_blowdown_start_delay"):
         return "s"
+    if key == "blowdown_inventory_threshold":
+        return "t"
+    if key == "unmanned_exemption_volume":
+        return "m3"
     return "kW/m2"
 
 
@@ -91,7 +99,7 @@ class CitedValue(ScreeningModel):
     """A positive SI screening value and its mandatory Citation sidecar."""
 
     value: Positive
-    unit: Literal["MJ", "kW/m2", "m", "s"]
+    unit: Literal["MJ", "kW/m2", "m", "s", "t", "m3"]
     citation: Citation
 
     _citation_valid = field_validator("citation")(validate_citation)

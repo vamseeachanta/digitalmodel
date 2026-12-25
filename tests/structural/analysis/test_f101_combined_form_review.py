@@ -273,3 +273,22 @@ def test_other_routes_do_not_gain_f101_review_labels():
     )
     assert LABEL not in html
     assert SCREENING not in html
+
+
+def test_reviewed_revision_is_a_baseline_and_digest_names_the_calculation_source():
+    """#6168 review round 2: the old revision cannot identify the patched strategy.
+
+    The form was reviewed at ``reviewed_revision``; #6112 changed the strategy
+    after it. The record labels that revision as a historical baseline and names
+    the calculation source by its content digest and the change since baseline.
+    """
+    record = json.loads(RECORD.read_text(encoding="utf-8"))
+    form = record["form"]
+    assert form["reviewed_revision_role"] == "historical baseline"
+    source = form["calculation_source"]
+    assert source["path"] == form["implementation"]
+    assert source["sha256"] == form["sha256"]
+    assert hashlib.sha256((ROOT / source["path"]).read_bytes()).hexdigest() == source["sha256"]
+    assert "#6112" in source["changes_since_baseline"]
+    text = DOCUMENT.read_text(encoding="utf-8")
+    assert "historical baseline" in text

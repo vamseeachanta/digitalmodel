@@ -21,8 +21,8 @@ traffic-light:
 Line factors use ABS April 2022 Section 3/7.7, Table 3, DEC quasi-static:
 intact 2.00, one broken line at new equilibrium 1.43. The atlas uses static
 equilibrium, and the damaged tension remains a redistribution screening proxy;
-foundation 1.5 per DNV-OS-E301 practice. All factors are exposed on
-:class:`ResilienceFactors`.
+foundation 1.5 is an assumed screening factor (see citations registry).
+All factors are exposed on :class:`ResilienceFactors`.
 
 Out-of-range atlas queries are not extrapolated -- the check is marked for
 escalation (a full on-demand run), mirroring the repo's parametric-query policy.
@@ -66,7 +66,7 @@ class Metocean:
 class ResilienceFactors:
     fos_intact: float = 2.00       # ABS DEC quasi-static, intact
     fos_damaged: float = 1.43      # ABS DEC quasi-static, damaged new equilibrium
-    fos_foundation: float = 1.5    # geotechnical SF (DNV-OS-E301 practice)
+    fos_foundation: float = 1.5    # geotechnical SF, assumed (see citations registry)
     redistribution: float = 1.30   # damaged/intact peak-tension ratio (spread)
     design_life_years: float = 25.0
     annual_cycles: float = 3.15e6  # ~1 wave cycle / 10 s over a year

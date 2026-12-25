@@ -20,7 +20,10 @@ Input contract::
       solvers: [orcaflex, aqwa]   # subset to probe; default both
       output_directory: null      # relative to Analysis.result_folder; null = it
       require_all: true           # false -> report failures without raising
-      keep_scratch: false         # true -> retain the solve scratch dir for triage
+      keep_scratch: false         # true -> also retain a passing probe's scratch
+
+A failed or raising probe always keeps its scratch directory (outside the
+results folder) and records it as ``solver_smoke_test.scratch_dir``.
 
 Fail-closed, matching the ANSYS/OpenFOAM routers: any probed solver that cannot
 solve raises, so the lane records a real failure instead of a false finish.
@@ -66,14 +69,19 @@ class SolverSmokeTestWorkflow:
         # through the queue; scratch there would return validator noise as if it
         # were a result, and strand heavy licensed artifacts in a returned tree.
         keep_scratch = settings.get("keep_scratch", False)
+        # A failed or raising probe keeps its scratch as evidence (#2124): its
+        # inputs and partial solver output are what triage needs. Only a
+        # passing probe's scratch is removed, and only when keep_scratch is off.
         scratch_root = tempfile.mkdtemp(prefix="solver_smoke_")
         try:
             report = run_probes(solvers, Path(scratch_root))
-            if keep_scratch:
-                settings["scratch_dir"] = scratch_root
-        finally:
-            if not keep_scratch:
-                shutil.rmtree(scratch_root, ignore_errors=True)
+        except BaseException:
+            settings["scratch_dir"] = scratch_root
+            raise
+        if keep_scratch or not report["ok"]:
+            settings["scratch_dir"] = scratch_root
+        else:
+            shutil.rmtree(scratch_root, ignore_errors=True)
 
         report_path = output_dir / "solver_smoke_test.json"
         report_path.write_text(json.dumps(report, indent=2, default=str))

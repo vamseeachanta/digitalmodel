@@ -1,0 +1,17 @@
+[
+  {
+    "change": "Initial module report for the inflow performance models: code review, hand-calculated linear, Vogel, Fetkovich and composite worked examples and an IPR curve sweep. flowing_pressure now refuses a non-finite rate (a NaN rate had returned Pwf = Pr for Vogel and 0 psi for Fetkovich). CompositeIpr now refuses a reservoir pressure below bubble point; it had given 455.6 bopd at zero drawdown for Pr 2000, Pb 2500, PI 1.",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "Adds esp_pump_hydraulics: TDH, stage count and brake power worked by hand. Fix F8: a design rate below the pump's minimum failed the screen, but the governing check named a passing check (pump_stages at 0.736 for 50 m3/d against an 80 m3/d minimum). The rate utilization is now the larger of rate / maximum and minimum / rate, and a failing check governs.",
+    "date": "2026-12-25",
+    "revision": "B"
+  },
+  {
+    "change": "Adds vlp_correlations and nodal_solver: the simplified homogeneous traverse worked by hand for a water column and a gassy oil, and the Vogel/VLP operating point checked by an independent bisection. Fix F10: a zero rate raised ZeroDivisionError in the laminar friction branch; it now returns the static column (2366.667 psia for 5000 ft of water at 200 psia). Fix F11: a well that cannot flow raised 'range() arg 3 must not be zero' or brentq's sign error; it now raises a ValueError that names the missing intersection.",
+    "date": "2026-12-25",
+    "revision": "C"
+  }
+]

@@ -1290,7 +1290,7 @@ class Phase2Validator:
         print("\n" + "=" * 80)
 
 
-def main():
+def main(argv=None):
     """Main execution."""
     import argparse
 
@@ -1298,7 +1298,7 @@ def main():
     parser.add_argument('--output', type=str, default='docs/charts/phase2/validation',
                        help='Output directory for validation results')
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     # Run validation
     validator = Phase2Validator(output_dir=args.output)

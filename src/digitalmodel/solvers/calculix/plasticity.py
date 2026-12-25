@@ -95,3 +95,56 @@ def plastic_table_from_engineering(
         if b[0] < a[0]:
             raise ValueError("True stress must not decrease before the UTS")
     return PlasticTable(tuple(rows), offset, stress[uts_index], strain[uts_index])
+
+
+@dataclass(frozen=True)
+class CurveExceedance:
+    """A step whose equivalent plastic strain passes the last table point."""
+
+    step: int  # 1-based position in the input sequence
+    node: int  # node id for a mapping, 0-based index for a sequence
+    plastic_strain: float  # largest PEEQ in the step
+    curve_end: float  # plastic strain of the last *PLASTIC row
+
+
+def steps_beyond_curve(
+    table: PlasticTable | Sequence[tuple[float, float]],
+    peeq_by_step: Sequence,
+) -> list[CurveExceedance]:
+    """Return the steps whose largest PEEQ passes the end of the input curve (#6444).
+
+    Past the last ``*PLASTIC`` row CalculiX keeps the flow stress constant, so
+    any result in such a step rests on an extension the curve does not hold.
+
+    Parameters
+    ----------
+    table
+        A :class:`PlasticTable` or its rows of (true stress, plastic strain).
+    peeq_by_step
+        One entry per step: a scalar, a sequence of nodal values or a mapping
+        of node id to value (as ``parse_frd_file()["equivalent_plastic_strain"]``).
+    """
+    rows = table.rows if isinstance(table, PlasticTable) else tuple(table)
+    if not rows:
+        raise ValueError("The plastic table has no rows")
+    curve_end = float(rows[-1][1])
+    if not math.isfinite(curve_end):
+        raise ValueError("The last plastic strain of the table must be finite")
+    if len(peeq_by_step) == 0:
+        raise ValueError("Need at least one step of plastic strain")
+    flagged = []
+    for step, values in enumerate(peeq_by_step, start=1):
+        if hasattr(values, "items"):
+            pairs = [(int(k), float(v)) for k, v in values.items()]
+        elif hasattr(values, "__len__"):
+            pairs = [(i, float(v)) for i, v in enumerate(values)]
+        else:
+            pairs = [(0, float(values))]
+        if not pairs:
+            raise ValueError(f"Step {step} has no plastic strain values")
+        if any(not math.isfinite(v) or v < 0 for _, v in pairs):
+            raise ValueError(f"Step {step} has a non-finite or negative plastic strain")
+        node, peak = max(pairs, key=lambda p: p[1])
+        if peak > curve_end:
+            flagged.append(CurveExceedance(step, node, peak, curve_end))
+    return flagged

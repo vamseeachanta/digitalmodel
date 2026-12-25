@@ -18,3 +18,5 @@ This record does not establish a full current-edition compliance assessment.
 Elastic cylinder stress equations, Portland State University (2014),
 Strength of Materials and Failure Theories, thick-walled pressure vessels:
 https://web.cecs.pdx.edu/~far/me437/Fall%202014/Strength/Strength-PE-Hormoz.pdf
+Multi-source check, 23 Dec 2026 (docs/standards/code-provision-source-check-process-thermal-corrosion-economics.yaml, row pp.b31_3.hydro_ratio_cap):
+assumed. No public change note for the 6.5 cap in 345.4.2 was found.

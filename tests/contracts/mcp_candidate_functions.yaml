@@ -62,3 +62,70 @@ functions:
     output: damage_rate
     expected: 1.8904381941332424e-09
     source: hand, Dirlik closed form with the original Q = 1.25 (alpha2 - D3 - D2 R) / D1 evaluated in tests/fatigue/test_dirlik_damage_5061.py; issue #5061 prints 1.8904e-09
+
+  - path: digitalmodel.installation.pipelay.as_laid.touchdown_state
+    issue: 5944
+    tool: slay_touchdown_state
+    standard: no design code; natural catenary tangent to a frictionless circular stinger starting horizontal at sea level (closed form in the function docstring), checked against a static beam with bending stiffness in docs/domains/installation/as-laid.md (#6270)
+    parameters: [tip_tension_N, stinger_radius_m, water_depth_m, lay_weight_N_m, tension_retained, curvature_retained]
+    units:
+      tip_tension_N: N, tension at lift-off from the stinger
+      stinger_radius_m: m
+      water_depth_m: m
+      lay_weight_N_m: N/m, submerged
+      tension_retained: dimensionless fraction
+      curvature_retained: dimensionless fraction
+      output: horizontal_tension_n N; lift_off_angle_rad rad; residual_tension_N N; residual_curvature_per_m 1/m
+    limits:
+      refused: boolean, NaN, infinite, None, text, complex, time and masked values for every input (TypeError or ValueError naming the input); the four lay inputs not positive; either fraction outside [0, 1]; tip_tension_N not above the suspended column weight; a catenary that overflows, rounds to zero or cannot be bracketed (ValueError naming the four lay inputs)
+      server_only: none proposed
+    known_limits: retained tension and curvature fractions are scenario inputs; unloading, permanent set, residual plastic strain and out-of-straightness are not modelled; the Hobbs path in screen_as_laid has no imperfection input
+    inputs:
+      tip_tension_N: 500000.0
+      stinger_radius_m: 200.0
+      water_depth_m: 140.0
+      lay_weight_N_m: 1000.0
+      tension_retained: 0.5
+      curvature_retained: 0.2
+    output: [line.horizontal_tension_n, line.lift_off_angle_rad, residual_tension_N, residual_curvature_per_m]
+    expected: [400000.0, 0.6435011087932844, 200000.0, 0.0005]
+    source: hand, docs/domains/installation/as-laid.md "Installation and force" (cos phi = 0.8, H = 500 x 0.8 = 400 kN, a = 400 m); phi = atan2(3, 4); residuals 0.5 x 400 kN and 0.2 / 400 m
+
+  - path: digitalmodel.geotechnical.spudcan_tool.spudcan_punch_through
+    issue: 7321
+    tool: spudcan_punch_through
+    standard: no design code; research screen of Hu et al. (2015) equations 4-14 (sand over clay, conical footing), https://jack-up.citystgeorges.ac.uk/wp-content/uploads/2025/09/Jackup-2015-11.pdf; SNAME T&RB 5-5A and ISO 19905-1 clauses not established
+    parameters: [diameter_m, area_m2, sand_thickness_m, interface_su_kpa, clay_gradient_kpa_m, sand_submerged_weight_kn_m3, clay_submerged_weight_kn_m3, relative_density, preload_kn, critical_state_friction_deg, log_crushing_strength_kpa, base_cone_angle_deg, depths_m, investigated_depth_m]
+    units:
+      diameter_m: m
+      area_m2: m2
+      sand_thickness_m: m
+      interface_su_kpa: kPa, clay undrained strength at the sand-clay interface
+      clay_gradient_kpa_m: kPa/m below the interface
+      sand_submerged_weight_kn_m3: kN/m3
+      clay_submerged_weight_kn_m3: kN/m3
+      relative_density: fraction
+      preload_kn: kN
+      critical_state_friction_deg: degrees (illustrative default 31.0)
+      log_crushing_strength_kpa: natural log of crushing strength in kPa (illustrative default 10.0)
+      base_cone_angle_deg: degrees (illustrative default 13.0)
+      depths_m: m, bearing-plane depths below mudline
+      investigated_depth_m: m
+      output: peak_load_kn kN; interface_load_kn kN; preload_equilibrium_depth_m m; punch_through_flag bool
+    limits:
+      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); H/D outside [0.16, 1.0]; relative density above 1; area more than 2 percent from the equivalent circle; critical-state friction outside [20, 40] degrees; cone angle not in (7, 90) degrees; depths_m without investigated_depth_m or below it; investigated_depth_m above the interface; missing or unknown keywords (TypeError)
+      server_only: none proposed
+    known_limits: static force equilibrium only; mobilisation and post-peak branches are illustrative straight lines; no safety factor; a False flag is not an installation acceptance criterion
+    inputs:
+      diameter_m: 12.1
+      area_m2: 114.7
+      sand_thickness_m: 4.9
+      interface_su_kpa: 22.13
+      clay_gradient_kpa_m: 0.93
+      sand_submerged_weight_kn_m3: 9.4
+      clay_submerged_weight_kn_m3: 7.3
+      relative_density: 0.637
+      preload_kn: 35600
+    output: [peak_load_kn, interface_load_kn, preload_equilibrium_depth_m, punch_through_flag]
+    expected: [46460.502562083355, 41651.82432727273, 0.4505504427557218, false]
+    source: Hossain et al. (2019) Site 3 inputs and preload (data/spudcan_penetration, row hossain-2019-site-3); independent 60-digit evaluation in tests/geotechnical/test_spudcan.py gives 46460.50289356 kN, 41651.82432727 kN and 0.45055044 m (agreement within the 1e-8 root tolerance, 3e-8 relative); Hossain 2019 section 4.1(c) reports a Hu prediction of 46.6 MN

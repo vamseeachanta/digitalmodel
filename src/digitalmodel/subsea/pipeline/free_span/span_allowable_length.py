@@ -97,22 +97,77 @@ class SpanLimits:
         }[self.allowable_m]
 
 
+# Ratio between successive lengths of the march in ``_first_violation``.
+_STEP_RATIO: float = 1.02
+
+# Golden-section ratio, used to search a bracketed local minimum of a margin.
+_INV_PHI: float = (math.sqrt(5.0) - 1.0) / 2.0
+
+
+def _bisect(margin: Callable[[float], float], low: float, high: float) -> float:
+    """Length in [low, high] at which ``margin`` turns negative; margin(low) >= 0 > margin(high)."""
+    for _ in range(100):
+        middle = (low + high) / 2.0
+        if margin(middle) < 0.0:
+            high = middle
+        else:
+            low = middle
+    return low
+
+
+def _bracketed_minimum(
+    margin: Callable[[float], float], low: float, high: float
+) -> tuple[float, float]:
+    """Golden-section search for the local minimum of ``margin`` bracketed by [low, high]."""
+    inner_low = high - _INV_PHI * (high - low)
+    inner_high = low + _INV_PHI * (high - low)
+    m_inner_low, m_inner_high = margin(inner_low), margin(inner_high)
+    for _ in range(200):
+        if m_inner_low < 0.0:
+            return inner_low, m_inner_low
+        if m_inner_high < 0.0:
+            return inner_high, m_inner_high
+        if high - low <= 1e-15 * high:
+            break
+        if m_inner_low <= m_inner_high:
+            high, inner_high, m_inner_high = inner_high, inner_low, m_inner_low
+            inner_low = high - _INV_PHI * (high - low)
+            m_inner_low = margin(inner_low)
+        else:
+            low, inner_low, m_inner_low = inner_low, inner_high, m_inner_high
+            inner_high = low + _INV_PHI * (high - low)
+            m_inner_high = margin(inner_high)
+    if m_inner_low <= m_inner_high:
+        return inner_low, m_inner_low
+    return inner_high, m_inner_high
+
+
 def _first_violation(margin: Callable[[float], float], start: float, cap: float) -> float:
-    """Smallest length in (start, cap) at which ``margin`` turns negative, else inf."""
+    """Smallest length in (start, cap] at which ``margin`` turns negative, else inf.
+
+    The march samples the margin at lengths a ratio ``_STEP_RATIO`` apart. A margin
+    that is not monotone (the in-line screen, whose demand falls to zero at
+    L = 250 D) can dip below zero between two samples and recover. Each local
+    minimum that three samples bracket is therefore searched before the march
+    goes on, so a failing window narrower than one step is not stepped over.
+    """
     low = start
-    if margin(low) < 0.0:
+    m_low = margin(low)
+    if m_low < 0.0:
         raise ValueError("no allowable span: the screen fails at a span of one tenth of a diameter")
+    previous: float | None = None
+    m_previous = math.inf
     while low < cap:
-        high = min(low * 1.02, cap)
-        if margin(high) < 0.0:
-            for _ in range(100):
-                middle = (low + high) / 2.0
-                if margin(middle) < 0.0:
-                    high = middle
-                else:
-                    low = middle
-            return low
-        low = high
+        high = min(low * _STEP_RATIO, cap)
+        m_high = margin(high)
+        if m_high < 0.0:
+            return _bisect(margin, low, high)
+        if previous is not None and m_low < m_previous and m_low <= m_high:
+            length_min, m_min = _bracketed_minimum(margin, previous, high)
+            if m_min < 0.0:
+                return _bisect(margin, previous, length_min)
+        previous, m_previous = low, m_low
+        low, m_low = high, m_high
     return math.inf
 
 

@@ -68,13 +68,14 @@ def pay_zones(depth, flag, min_thickness: float = 0.0) -> list[dict]:
     dz = sample_thickness(d)
     if f.shape != dz.shape:
         raise ValueError("flag and depth must have the same length")
+    # Midpoint edges, as in sample_thickness; d +/- dz/2 is wrong for uneven spacing.
+    edges = np.concatenate(([d[0]], 0.5 * (d[:-1] + d[1:]), [d[-1]]))
     zones, start = [], None
     for i, on in enumerate(np.append(f, False)):
         if on and start is None:
             start = i
         elif not on and start is not None:
-            top = d[start] - dz[start] / 2 if start > 0 else d[start]
-            base = d[i - 1] + dz[i - 1] / 2 if i - 1 < len(d) - 1 else d[i - 1]
+            top, base = edges[start], edges[i]
             if base - top >= min_thickness and base > top:
                 zones.append({"top": float(top), "base": float(base),
                               "thickness": float(base - top)})

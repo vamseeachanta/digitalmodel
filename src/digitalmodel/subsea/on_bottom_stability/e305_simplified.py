@@ -99,6 +99,15 @@ class Pipe:
             raise ValueError('wall must leave a positive bore')
         if self.corrosion_allowance_m >= self.wall_m:
             raise ValueError('corrosion allowance must be less than wall')
+        # A zero density under a positive thickness counts the layer as
+        # buoyancy with no mass; refuse it as F109 does (issue 6336).
+        layers = (('corrosion_coating_m', 'corrosion_coating_density_kg_m3', True),
+                  ('concrete_m', 'concrete_density_kg_m3', True),
+                  ('field_joint_m', 'field_joint_density_kg_m3', self.field_joint_fraction > 0),
+                  ('marine_growth_m', 'marine_growth_density_kg_m3', True))
+        for thickness, density, present in layers:
+            if present and getattr(self, thickness) > 0 and getattr(self, density) == 0:
+                raise ValueError(f'{density} must be positive when {thickness} is positive')
 
 
 @dataclass(frozen=True)
@@ -115,7 +124,11 @@ class WeightResult:
 
 
 def _annulus(outer: float, inner: float) -> float:
-    return math.pi * (outer**2 - inner**2) / 4
+    try:
+        return math.pi * (outer**2 - inner**2) / 4
+    except OverflowError:
+        # Finite inputs can still overflow a square (issue 6335).
+        raise ValueError('pipe diameter overflows the layer area') from None
 
 
 def weight_build_up(pipe: Pipe, *, g: float) -> WeightResult:
@@ -141,6 +154,10 @@ def weight_build_up(pipe: Pipe, *, g: float) -> WeightResult:
     mass = sum(value for _, value in masses)
     buoyancy = (body * _annulus(grown_od, 0) + joint * _annulus(grown_joint_od, 0)) * pipe.water_density_kg_m3 * g
     diameter = max(grown_od if body > 0 else 0, grown_joint_od if joint > 0 else 0)
+    for name, value in (('mass_kg_m', mass), ('buoyancy_n_m', buoyancy),
+                        ('submerged_weight_n_m', mass * g - buoyancy)):
+        if not math.isfinite(value):
+            raise ValueError(f'{name} overflows for the supplied pipe')
     return WeightResult(masses, mass, mass * g, buoyancy, mass * g - buoyancy, diameter, g)
 
 
