@@ -80,3 +80,10 @@ def test_loader_refuses_unknown_host(tmp_path: Path) -> None:
     _rewrite(directory, lambda rows: rows[0].update(host_type="tension_leg"))
     with pytest.raises(CatalogueValidationError):
         load_scr_field_installations(directory)
+
+
+def test_register_lists_the_dataset_with_its_row_count() -> None:
+    register = ROOT / "docs" / "domains" / "risers" / "riser-input-database-register.json"
+    rows = json.loads(register.read_text(encoding="utf-8"))["rows"]
+    entry = next(row for row in rows if row["path"] == "data/scr_field_installations/data.json")
+    assert (entry["count"], entry["status"]) == (2, "populated")
