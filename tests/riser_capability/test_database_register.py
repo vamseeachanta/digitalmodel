@@ -604,7 +604,7 @@ def test_environmental_load_case_rules_are_registered_with_resolved_citations(bu
     path = "data/environmental_load_cases/data.json"
     data = json.loads((ROOT / path).read_text(encoding="utf-8"))
     keys = ("return_period_rules", "combination_rules", "direction_count_rules",
-            "associated_return_period_rules", "alignment_rules")
+            "associated_return_period_rules", "alignment_rules", "dominant_effect_candidate_rules")
     rules = [row for key in keys for row in data[key]]
     citations = yaml.safe_load((ROOT / "data/environmental_load_cases/sources.yml").read_text(encoding="utf-8"))["citations"]
     assert {row["citation_id"] for row in rules} <= set(citations)
@@ -614,9 +614,10 @@ def test_environmental_load_case_rules_are_registered_with_resolved_citations(bu
     assert row["category"] == "Metocean"
     assert row["selector"] == "rules"
     # 5 return-period, 3 combination and 1 direction-count rule (ISO/DIS 19901-7, 2004), 1 associated
-    # return-period rule (DNV-OS-E301, 2010, Ch.2 Sec.1 A205) and 2 alignment rules (B507).
-    assert [len(data[key]) for key in keys] == [5, 3, 1, 1, 2]
-    assert row["count"] == len(rules) == 12
+    # return-period rule (DNV-OS-E301, 2010, Ch.2 Sec.1 A205), 2 alignment rules (B507) and
+    # 4 dominant-effect candidates (A206: squall with 1-year or absent others; current with 5 % or 95 %).
+    assert [len(data[key]) for key in keys] == [5, 3, 1, 1, 2, 4]
+    assert row["count"] == len(rules) == 16
     assert row["unit"] == "load-case rule rows"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
