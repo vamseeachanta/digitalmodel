@@ -272,3 +272,50 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def assert_strength_oracle(data):
+    """Revision G: Su = qn / Nkt, Dr = sqrt(Qtn / 350), phi' = 17.6 + 11 log10 Qtn."""
+    cs = data["cpt_strength"]
+    su = cs["undrained"]
+    assert [r["status"] for r in su] == ["EVALUATED", "EVALUATED", "NOT_EVALUATED"]
+    assert su[0]["value"] == pytest.approx(950e3 / 15.0, rel=1e-12)
+    assert su[1]["value"] == pytest.approx(1880e3 / 15.0, rel=1e-12)
+    assert su[0]["value"] == pytest.approx(63333.333, abs=1e-3)
+    assert cs["undrained_not_confirmed"]["value"] is None
+    rows = cs["sand_rows"]
+    for r in rows[:2]:
+        assert r["ic"] > 1.6
+        assert r["relative_density"]["value"] is None
+        assert r["friction_angle"]["value"] == pytest.approx(
+            17.6 + 11.0 * math.log10(r["qtn"]), rel=1e-12)
+    assert rows[2]["friction_angle"]["value"] is None
+    cp = cs["clean_point"]
+    assert cp["relative_density"]["value"] == pytest.approx(math.sqrt(100.0 / 350.0), rel=1e-12)
+    assert cp["relative_density"]["value"] == pytest.approx(0.534522, abs=1e-6)
+    assert cp["friction_angle"]["value"] == pytest.approx(39.6, rel=1e-12)
+    assert "clean" in cs["not_clean_reason"]
+    assert "Ic" in cs["f22_nan_ic"]
+
+
+def test_committed_strength_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_strength_oracle(data)
+
+
+def test_api_replay_strength_matches_hand_values():
+    assert_strength_oracle(builder().calculate())
+
+
+def test_wrong_strength_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_strength"]["clean_point"]["friction_angle"]["value"] = 39.0
+    with pytest.raises(AssertionError):
+        assert_strength_oracle(data)
+
+
+def test_report_records_revision_g_and_f22():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F22, fixed (revision G).</b>", "Table 4g.", "Table 4h.",
+                   "Undrained strength and sand state (revision G)"):
+        assert marker in text
