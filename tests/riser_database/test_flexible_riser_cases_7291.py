@@ -30,7 +30,9 @@ WAVES = [{"name": "source", "height_m": 6.0, "period_s": 7.0},
 
 @pytest.fixture(scope="module")
 def rows():
-    return load_flexible_rows(DATABASE_DIR)
+    # The A01 rows; the A02 lazy-S row is tested in test_flexible_riser_lazy_s_7291.py.
+    return [row for row in load_flexible_rows(DATABASE_DIR)
+            if row["citation"]["catalogue_number"] == "A01"]
 
 
 def test_three_cited_configurations(rows):
@@ -141,7 +143,8 @@ def test_undefined_section_line_type_is_refused(tmp_path):
 def test_unreferenced_citation_is_refused(tmp_path):
     target = _copy(tmp_path)
     data = json.loads((target / "data.json").read_text())
-    data["records"] = data["records"][:1]
+    data["records"] = [row for row in data["records"]
+                       if row["citation_id"] != "orcina-a01-steep-wave-riser"]
     (target / "data.json").write_text(json.dumps(data))
     with pytest.raises(CatalogueValidationError):
         load_flexible_rows(target)
