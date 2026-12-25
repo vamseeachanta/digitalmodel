@@ -229,6 +229,12 @@ def _hole_stress_concentration(fn):
     return fn("ellipse", 20.0, 10.0, 90.0, 100.0)
 
 
+def _weld_preheat(fn):
+    # C-Mn steel, CET 0.302, d 30 mm, Q 1.5 kJ/mm, HD 5 ml/100 g (EN 1011-2 method B, CET).
+    composition = {"C": 0.15, "Mn": 1.40, "Cr": 0.05, "Mo": 0.02, "V": 0.01, "Ni": 0.10, "Cu": 0.10, "Si": 0.30}
+    return fn(composition, 30.0, 1.5, 5.0)
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
