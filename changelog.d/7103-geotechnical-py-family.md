@@ -1,0 +1,1 @@
+- `geotechnical.py_curves.assemble_py_family` refuses a non-sequence `layers`, `depths_m` or `displacements_m` and a layer that is not a `ClayLayer` with ValueError (F34); the geotechnical module report revision Q works the two-layer p-y family by hand (#7103).
