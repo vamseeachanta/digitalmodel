@@ -33,9 +33,9 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `elastic_layer_amplification` | Frequency (Hz), thickness (m) and shear speed (m/s) to ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L72-L130] |
 | `layer_on_rock_transfer` | Frequencies (Hz), damped soil layer and damped rock to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L52-L103] |
 | `layered_column_transfer` | Frequencies (Hz), n damped layers and damped rock (property arrays, rock last) to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L116-L178] |
-| `propagate_outcrop_record` | Rock-outcrop record, time step (s) and layer thickness (m), shear speed (m/s), damping and density (kg/m³) to surface motion | [src/digitalmodel/seismic/site_response.py:L213-L254] |
-| `layer_strain_stress` | Outcrop acceleration (m/s²), time step (s) and layer properties to mid-depth shear strain and stress (Pa) of each layer | [src/digitalmodel/seismic/site_response.py:L257-L326] |
-| `equivalent_linear_column` | Outcrop acceleration (m/s²), time step (s), small-strain column and G/Gmax and damping curves to strain-compatible speeds, damping, strains and stresses (Pa) | [src/digitalmodel/seismic/site_response.py:L357-L444] |
+| `propagate_outcrop_record` | Rock-outcrop record, time step (s) and layer thickness (m), shear speed (m/s), damping and density (kg/m³) to surface motion | [src/digitalmodel/seismic/site_response.py:L229-L278] |
+| `layer_strain_stress` | Outcrop acceleration (m/s²), time step (s) and layer properties to mid-depth shear strain and stress (Pa) of each layer | [src/digitalmodel/seismic/site_response.py:L281-L356] |
+| `equivalent_linear_column` | Outcrop acceleration (m/s²), time step (s), small-strain column and G/Gmax and damping curves to strain-compatible speeds, damping, strains and stresses (Pa) | [src/digitalmodel/seismic/site_response.py:L386-L473] |
 | `SpectrumScaling` | Scale factor, log-space misfit and scaled record ordinates | [src/digitalmodel/seismic/scaling.py:L48-L54] |
 | `scale_to_target_spectrum` | Record and target spectral ordinates (one shared unit) and optional weights to one amplitude scale factor | [src/digitalmodel/seismic/scaling.py:L66-L105] |
 | `SuiteSelection` | Kept record indices, scale factors, misfits, scaled rows, geometric-mean spectrum and suite misfit | [src/digitalmodel/seismic/scaling.py:L108-L122] |

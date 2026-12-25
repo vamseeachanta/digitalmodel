@@ -33,5 +33,30 @@
     "change": "Adds the Hardy Cross network solver solve_network on the published EPANET Example Network 1 pipe loops (eleven Hazen-Williams pipes, three loops), with the pump, tank and tank pipe replaced by a fixed-head node; flows and heads are compared with an EPANET 2.2 solution of the same network (H17). The review found no defect in solve_network.",
     "date": "2026-12-25",
     "revision": "G"
+  },
+  {
+    "change": "F1 completed after the second reading: the guard on the Hazen-Williams equivalent Darcy factor now tests the divisor (L/D) x V^2/(2g) as well as the velocity head, and needs it finite. A pipe shorter than its diameter no longer raises ZeroDivisionError, a subnormal divisor gives NaN instead of a wrong factor, and an overflowing divisor gives NaN instead of 0.0. Flows of NumPy timedelta64 or NaT, and integers too large for a float, now raise ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "H"
+  },
+  {
+    "change": "Fix F10: network_system_curve built a curve from an empty pipe list, a non-Pipe item, a source or sink that no pipe connects, an unhashable node, fluid=None or an unknown friction method, and the error came only from head(), for some inputs as TypeError or AttributeError. Each is now refused with ValueError when the curve is built. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "I"
+  },
+  {
+    "change": "Fix F11: npsh_available, check_suction and total_dynamic_head raised OverflowError for an integer too large for a float (an elevation, height or pressure of 10**400), a velocity of 1e200 or an infinite NPSHa, and returned inf heads for a subnormal density. Each is now refused with ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "J"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit c0011916 (the merge of #7950), which holds the bound bytes. Revision J named branch commit 6452089, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "K"
+  },
+  {
+    "change": "Fix F12: check_bolt_up raised OverflowError for a bolt count of 10**400 and returned an infinite gasket stress or Appendix 2 load Wm1 for finite inputs that overflow (a subnormal gasket area, 1e300 Pa over 10**10 bolts, a 1e300 Pa pressure with m = 1e11), judging the infinite value against its limit. Each is now refused with ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "L"
   }
 ]

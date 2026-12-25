@@ -30,7 +30,11 @@
         "axial_drag_coefficient": "-",
         "water_depth_m": "m",
         "seawater_density_kg_m3": "kg/m^3",
-        "sections.length_m": "m"
+        "sections.length_m": "m",
+        "end_connections.position_m": "m, in the frame named by position_frame (vessel or buoy axes; seabed: global x, y and height above the seabed)",
+        "end_connections.azimuth_deg, declination_deg, gamma_deg": "deg",
+        "end_connections.bending_stiffness_n_m_per_rad": "N m/rad, or 'infinite' where the model gives Infinity (fixed end)",
+        "host.initial_position_m, orientation_deg": "m (global), deg"
       }
     },
     "line_types": {
@@ -219,6 +223,111 @@
                 "length_m": {
                   "type": "number",
                   "exclusiveMinimum": 0
+                }
+              }
+            }
+          },
+          "host": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Host vessel of the line's vessel end, as the example gives it (OrcaFlex vessel initial position and orientation, global axes) (#7296).",
+            "required": [
+              "vessel",
+              "initial_position_m",
+              "orientation_deg"
+            ],
+            "properties": {
+              "vessel": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "initial_position_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "orientation_deg": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "end_connections": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "End A and End B connections of the line, as the example gives them: connected object, position in the frame named by position_frame, end orientation and end bending stiffness (#7296).",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "end",
+                "object",
+                "position_frame",
+                "position_m",
+                "azimuth_deg",
+                "declination_deg",
+                "gamma_deg",
+                "bending_stiffness_n_m_per_rad"
+              ],
+              "properties": {
+                "end": {
+                  "enum": [
+                    "End A",
+                    "End B"
+                  ]
+                },
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "position_frame": {
+                  "enum": [
+                    "vessel",
+                    "buoy",
+                    "seabed"
+                  ]
+                },
+                "position_m": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "azimuth_deg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMaximum": 360
+                },
+                "declination_deg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 180
+                },
+                "gamma_deg": {
+                  "type": "number"
+                },
+                "bending_stiffness_n_m_per_rad": {
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "const": "infinite"
+                    }
+                  ]
                 }
               }
             }

@@ -2,7 +2,7 @@
 <style>body{font:16px/1.5 system-ui;max-width:1100px;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;width:100%}td,th{padding:.5rem;border:1px solid #ccc;text-align:left}code{font-size:.8rem;overflow-wrap:anywhere}caption{caption-side:bottom;text-align:left}</style>
 <h1>Moonpool cutout fix-up verification</h1>
 <p>Scope: <a href="https://github.com/vamseeachanta/digitalmodel/pull/2324">PR 2324</a>, <a href="https://github.com/vamseeachanta/digitalmodel/issues/2319">issue 2319</a>, owner board card A01. The existing draft branch is retained. No main merge, rebase or force-push is performed.</p>
-<p>Implemented by Codex (codex-owner, ace-linux-1), dispatched by Claude (ws-0e) per owner board card A01; Claude reviews before the owner merges.</p>
+<p>Implemented by Codex (codex-owner, the Linux development workstation), dispatched by Claude (ws-0e) per owner board card A01; Claude reviews before the owner merges.</p>
 <h2>Result against review criteria</h2>
 <ul><li>B1: connected patches of touched bottom panels are triangulated with a maximum new-triangle longest-edge/altitude aspect ratio of 50. Source boundary segments are retained; source side quads and remote refinement transitions remain unchanged in regression tests. Conformity uses only cut-boundary candidates and overlapping keel faces. Reports include minimum panel area, maximum triangle aspect ratio, triangle count and quad count.</li>
 <li>B2: clearance_tolerance defaults to 1e-4, relative to each nearby bottom panel's shortest edge. Positive near-corner/edge distances are rejected with an explicit diagnostic. Exact alignment and transverse crossings away from corners remain supported. Near an existing opening is also tested.</li>

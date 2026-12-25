@@ -1,4 +1,100 @@
 {
+  "capacity": {
+    "f24_huge_integer": "ValueError: outer_diameter must be finite, got an integer too large for a float",
+    "f25_boolean_length": "ValueError: section length must be >= 0 or inf, got True",
+    "f25_minus_inf_length": "ValueError: section length must be >= 0 or inf, got -inf",
+    "f26_negative_diameter": "ValueError: diameters must be >= 0",
+    "f26_negative_width": "ValueError: widths must be >= 0",
+    "f27_below_0_01_day_kn": 554.4485227891673,
+    "friction_kpa": [
+      0.0,
+      30.983866769659336,
+      60.99180272790762,
+      90.99450532861862
+    ],
+    "inputs": {
+      "depths_m": [
+        0.0,
+        20.0,
+        40.0,
+        60.0
+      ],
+      "diameter_m": 0.9144,
+      "matlock_points": [
+        {
+          "su_kpa": 5.0,
+          "sv_kpa": 12.0,
+          "z_m": 2.0
+        },
+        {
+          "su_kpa": 17.0,
+          "sv_kpa": 60.0,
+          "z_m": 10.0
+        }
+      ],
+      "string_weight_n": 1250000.0,
+      "su_gradient_kpa_m": 1.5,
+      "su_mudline_kpa": 2.0,
+      "submerged_unit_weight_kn_m3": 6.0,
+      "times_day": [
+        0.01,
+        1.0,
+        10.0
+      ],
+      "utilisation_ratio": 0.8
+    },
+    "jetted": [
+      {
+        "q_kn": 1000.0,
+        "t_day": 0.01
+      },
+      {
+        "q_kn": 1891.1029544216653,
+        "t_day": 1.0
+      },
+      {
+        "q_kn": 2336.6544316324985,
+        "t_day": 10.0
+      }
+    ],
+    "matlock": [
+      {
+        "deep_kpa": 45.0,
+        "shallow_kpa": 32.46806649168854,
+        "su_kpa": 5.0,
+        "sv_kpa": 12.0,
+        "ultimate_kpa": 32.46806649168854,
+        "z_m": 2.0
+      },
+      {
+        "deep_kpa": 153.0,
+        "shallow_kpa": 203.95713035870517,
+        "su_kpa": 17.0,
+        "sv_kpa": 60.0,
+        "ultimate_kpa": 153.0,
+        "z_m": 10.0
+      }
+    ],
+    "q0_kn": 1000.0,
+    "su_avg_kpa": [
+      2.0,
+      17.0,
+      32.0,
+      47.0
+    ],
+    "su_kpa": [
+      2.0,
+      32.0,
+      62.0,
+      92.0
+    ],
+    "sv_kpa": [
+      0.0,
+      120.0,
+      240.0,
+      360.0
+    ]
+  },
   "clearance_sweep": [
     {
       "clearance_m": 11.5,
@@ -43,25 +139,73 @@
       "upward_heave_m": -12.0
     }
   ],
+  "conductor": {
+    "beta_per_m": 0.1,
+    "f22_large_beta": "ValueError: beta = (k / (4 EI))^(1/4) = inf 1/m gives no finite grid depth; check soil_modulus_n_per_m2 and ei_nm2",
+    "f22_moment_overflow": "ValueError: stand-off moment H * h_stack = inf N.m or H / beta is not finite",
+    "f22_zero_beta": "ValueError: beta = (k / (4 EI))^(1/4) = 0.0 1/m gives no finite grid depth; check soil_modulus_n_per_m2 and ei_nm2",
+    "grid_max_moment_nm": 703040.79,
+    "grid_shortfall_pct": 0.026449777,
+    "inputs": {
+      "ei_nm2": 1000000000.0,
+      "profile_x_m": [
+        0.0,
+        5.0,
+        10.0,
+        20.0,
+        40.0
+      ],
+      "shear_n": 100000.0,
+      "soil_modulus_n_per_m2": 400000.0,
+      "stand_off_m": 5.0
+    },
+    "peak_moment_nm": 703226.7919152569,
+    "peak_ratio": 2.1812452304078818,
+    "peak_x_m": 4.636476090008061,
+    "profile": [
+      {
+        "moment_nm": 500000.0,
+        "x_m": 0.0
+      },
+      {
+        "moment_nm": 702319.7974268732,
+        "x_m": 5.0
+      },
+      {
+        "moment_nm": 563722.8686528748,
+        "x_m": 10.0
+      },
+      {
+        "moment_nm": 156430.36221260118,
+        "x_m": 20.0
+      },
+      {
+        "moment_nm": -26777.932082060728,
+        "x_m": 40.0
+      }
+    ],
+    "soil_only_peak_nm": 322396.9419448344,
+    "stand_off_moment_nm": 500000.0
+  },
   "correction": {
     "down": {
-      "corrected_deg": 1.2000000000000008,
-      "decision_deg": 1.5000000000000002,
-      "raw_deg": 1.5000000000000002,
+      "corrected_deg": 1.2,
+      "decision_deg": 1.5,
+      "raw_deg": 1.5,
       "status": "active",
-      "utilisation": 0.7500000000000001
+      "utilisation": 0.75
     },
     "f20_minus_one_deg": 0.5,
     "f21_nan_limit": "ValueError: fj_max_limit_deg must be finite, got nan",
     "f21_zero_limit": "ValueError: fj_max_limit_deg must be finite and positive, got 0.0",
     "fit_up": {
       "lower": {
-        "bias": 4.950088270260303e-16,
-        "scale": 0.8000000000000002,
+        "bias": 0.0,
+        "scale": 0.8,
         "status": "active"
       },
       "upper": {
-        "bias": 0.10000000000000034,
+        "bias": 0.1,
         "scale": 1.2,
         "status": "active"
       }
@@ -113,18 +257,18 @@
       "utilisation": 1.25
     },
     "seven_pairs": {
-      "corrected_deg": 1.5000000000000002,
-      "decision_deg": 1.5000000000000002,
-      "raw_deg": 1.5000000000000002,
+      "corrected_deg": 1.5,
+      "decision_deg": 1.5,
+      "raw_deg": 1.5,
       "status": "escalate",
-      "utilisation": 0.7500000000000001
+      "utilisation": 0.75
     },
     "up": {
-      "corrected_deg": 1.9000000000000006,
-      "decision_deg": 1.9000000000000006,
-      "raw_deg": 1.5000000000000002,
+      "corrected_deg": 1.9,
+      "decision_deg": 1.9,
+      "raw_deg": 1.5,
       "status": "active",
-      "utilisation": 0.9500000000000003
+      "utilisation": 0.95
     }
   },
   "damping": {
@@ -729,6 +873,102 @@
       "verdict": "EXCEEDS"
     }
   ],
+  "operability": {
+    "f28_boolean_entry": "ValueError: hs_scatter must not hold a boolean",
+    "f28_nan_entry": "ValueError: hs_scatter must be finite, got nan",
+    "f28_negative_entry": "ValueError: hs_scatter must be finite and non-negative, got -2.0",
+    "f29_hs_limit_overflow": "ValueError: significant wave height limit is not finite for these inputs, got inf",
+    "f29_watch_circle_overflow": "ValueError: watch circle radius is not finite for these inputs, got inf",
+    "f30_empty_scatter": "ValueError: hs_scatter must hold at least one sea state: an empty scatter is not established (F30)",
+    "fraction": 0.6,
+    "hs_limit_m": 2.5,
+    "inputs": {
+      "allowable_motion_m": 2.0,
+      "hs_scatter_m": [
+        1.0,
+        2.0,
+        2.5,
+        3.0,
+        4.0
+      ],
+      "offset_pct": 5.0,
+      "rao_m_per_m": 0.8,
+      "water_depth_m": 1500.0
+    },
+    "rows": [
+      {
+        "hs_m": 1.0,
+        "operable": true
+      },
+      {
+        "hs_m": 2.0,
+        "operable": true
+      },
+      {
+        "hs_m": 2.5,
+        "operable": true
+      },
+      {
+        "hs_m": 3.0,
+        "operable": false
+      },
+      {
+        "hs_m": 4.0,
+        "operable": false
+      }
+    ],
+    "watch_circle_m": 75.0
+  },
+  "screening": {
+    "f32_boolean_depth": "ValueError: water_depth_m must be a real scalar, got True",
+    "f32_boolean_offset": "ValueError: offset_pct must be a real scalar, got True",
+    "f32_string_current": "ValueError: current_speed_mps must be a real scalar, got '0.5'",
+    "f33_negative_current": "ValueError: current_speed_mps must be finite and nonnegative, got -0.5",
+    "f34_offset_overflow": "ValueError: case outside the float range of the static envelope: (34, 'Numerical result out of range')",
+    "f34_zero_length": "ValueError: length_m must be finite and positive, got 0.0",
+    "inputs": {
+      "bottom_tension_n": 600000.0,
+      "config": "rsu_a__drilling",
+      "node": [
+        1.0,
+        0.0
+      ],
+      "outer_diameter_m": 0.5334,
+      "points": [
+        [
+          0.5,
+          0.25
+        ],
+        [
+          1.5,
+          0.0
+        ]
+      ],
+      "tension_n": 3000000.0,
+      "tj_stroke_m": 12.0,
+      "wall_thickness_m": 0.0254,
+      "water_depth_m": 1500.0
+    },
+    "negative_offset_light": "ESCALATE",
+    "node_atlas_uc": 0.676317402300077,
+    "node_direct_uc": 0.676317402300077,
+    "rows": [
+      {
+        "current_speed_mps": 0.25,
+        "eps": 0.11795826213566686,
+        "light": "OPERABLE",
+        "offset_pct": 0.5,
+        "uc": 0.8377017204125259
+      },
+      {
+        "current_speed_mps": 0.0,
+        "eps": 0.15587276923022314,
+        "light": "ESCALATE",
+        "offset_pct": 1.5,
+        "uc": 1.0144761034501155
+      }
+    ]
+  },
   "section": {
     "f8_infinite_ei": "ValueError: axial_stiffness does not fit in a float for these inputs",
     "f8_overflow_od": "ValueError: moment_of_inertia does not fit in a float for these inputs",

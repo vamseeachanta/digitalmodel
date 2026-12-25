@@ -22,6 +22,7 @@ both buoyancy and weight moment-arm terms.
 from __future__ import annotations
 
 import math
+import numbers
 from dataclasses import dataclass
 
 import numpy as np
@@ -41,27 +42,47 @@ def catenary_endpoint(h: float, v: float, length: float, w: float, ea: float) ->
     ``w`` is the submerged weight per unit length (N/m). If ``v < w L`` part
     of the line rests on the seabed (zero friction); that branch places the
     seabed at the anchor elevation.
+
+    A boolean is refused rather than read as 1, and inputs whose spans
+    overflow a float raise ``ValueError`` rather than return an infinite span.
     """
+    for name, value in (("h", h), ("v", v), ("length", length), ("w", w), ("ea", ea)):
+        _check_number(name, value)
     for name, value in (("h", h), ("length", length), ("w", w), ("ea", ea)):
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and > 0, got {value}")
     if not math.isfinite(v) or v < 0:
         raise ValueError(f"v must be finite and >= 0, got {v}")
-    if v < w * length:
-        grounded = length - v / w
-        x = grounded + (h / w) * math.asinh(v / h) + h * length / ea
-        z = (h / w) * (math.sqrt(1.0 + (v / h) ** 2) - 1.0) + v ** 2 / (2.0 * ea * w)
-    else:
-        va = v - w * length
-        x = (h / w) * (math.asinh(v / h) - math.asinh(va / h)) + h * length / ea
-        z = ((h / w) * (math.sqrt(1.0 + (v / h) ** 2) - math.sqrt(1.0 + (va / h) ** 2))
-             + (v * length - 0.5 * w * length ** 2) / ea)
+    try:
+        if v < w * length:
+            grounded = length - v / w
+            x = grounded + (h / w) * math.asinh(v / h) + h * length / ea
+            z = (h / w) * (math.sqrt(1.0 + (v / h) ** 2) - 1.0) + v ** 2 / (2.0 * ea * w)
+        else:
+            va = v - w * length
+            x = (h / w) * (math.asinh(v / h) - math.asinh(va / h)) + h * length / ea
+            z = ((h / w) * (math.sqrt(1.0 + (v / h) ** 2) - math.sqrt(1.0 + (va / h) ** 2))
+                 + (v * length - 0.5 * w * length ** 2) / ea)
+    except OverflowError:
+        x = z = math.inf
+    if not (math.isfinite(x) and math.isfinite(z)):
+        raise ValueError(
+            f"catenary span is not finite for h={h}, v={v}, length={length}, w={w}, ea={ea}"
+        )
     return x, z
+
+
+def _check_number(name: str, value) -> None:
+    """Refuse a boolean or a non-number, which ``math.isfinite`` reads as 1 or fails on."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise ValueError(f"{name} must be a number, got {value!r}")
 
 
 def solve_catenary(span: float, rise: float, length: float, w: float, ea: float,
                    guess: tuple[float, float] | None = None) -> tuple[float, float]:
     """Return fairlead (H, V) in N for a horizontal span and vertical rise (m)."""
+    for name, value in (("span", span), ("rise", rise), ("length", length), ("w", w), ("ea", ea)):
+        _check_number(name, value)
     if guess is None:
         guess = (max(w * span * 0.5, 1.0e3), w * min(length, rise * 2.0))
 
@@ -211,14 +232,44 @@ def equilibrium(model: Model, thrust: float = 0.0, hub: np.ndarray | None = None
     """Solve static equilibrium in the listed degrees of freedom (others held at zero).
 
     The thrust is applied in ``steps`` equal increments, each solve starting
-    from the previous solution.
+    from the previous solution. ``thrust`` (N) and ``tilt_deg`` must be finite
+    numbers, ``steps`` a positive integer and ``free`` distinct degrees of
+    freedom 0 to 5; a boolean is refused (F36, issue 7105). ``hub`` (m, hull
+    axes) is where the thrust acts; None places it at the hull origin. It must
+    hold three finite real numbers and is taken as floats; a boolean, NaN or
+    infinite entry, a text or a wrong shape is refused (F38, issue 7105).
     """
-    hub = np.zeros(3) if hub is None else hub
+    for name, value in (("thrust", thrust), ("tilt_deg", tilt_deg)):
+        if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
+                or not math.isfinite(value)):
+            raise ValueError(f"{name} must be a finite number, got {value!r}")
+    if (isinstance(steps, (bool, np.bool_)) or not isinstance(steps, numbers.Integral)
+            or steps < 1):
+        raise ValueError(f"steps must be a positive integer, got {steps!r}")
+    free = tuple(free)
+    if (not free or len(set(free)) != len(free)
+            or any(isinstance(j, (bool, np.bool_)) or not isinstance(j, numbers.Integral)
+                   or not 0 <= j <= 5
+                   for j in free)):
+        raise ValueError(f"free must be distinct degrees of freedom 0 to 5, got {free!r}")
+    hub = np.zeros(3) if hub is None else _check_hub(hub)
     x = np.zeros(len(free))
     for fraction in np.linspace(0.0, 1.0, steps + 1)[1:] if thrust else [0.0]:
         result = _equilibrium_step(model, thrust * fraction, hub, tilt_deg, free, x)
         x = result["position"][list(free)]
     return result
+
+
+def _check_hub(hub) -> np.ndarray:
+    """Three finite real numbers as floats; booleans, text and other shapes are refused."""
+    raw = np.asarray(hub)
+    has_bool = raw.dtype == np.bool_ or (raw.dtype == object) or any(
+        isinstance(x, (bool, np.bool_)) for x in (hub if isinstance(hub, (list, tuple)) else ()))
+    if (raw.shape != (3,) or has_bool or not np.issubdtype(raw.dtype, np.number)
+            or np.issubdtype(raw.dtype, np.complexfloating)
+            or not np.all(np.isfinite(raw))):
+        raise ValueError(f"hub must be three finite real numbers (m, hull axes), got {hub!r}")
+    return raw.astype(float)
 
 
 def _equilibrium_step(model: Model, thrust: float, hub: np.ndarray, tilt_deg: float,
@@ -244,6 +295,27 @@ def _equilibrium_step(model: Model, thrust: float, hub: np.ndarray, tilt_deg: fl
 
 def mooring_stiffness(model: Model, q0: np.ndarray, step: float = 0.01,
                       angle: float = 1e-4) -> np.ndarray:
+    """6x6 mooring stiffness about the hull origin at ``q0`` by central differences.
+
+    ``step`` (m) and ``angle`` (rad) are the finite-difference increments and
+    must be finite and positive; a boolean is refused (F35, issue 7105).
+    ``q0`` must hold six finite real numbers. It is copied as floats, so an
+    integer array no longer truncates the step to zero, and a boolean array, or
+    a list holding a boolean, is refused (F37, issue 7105).
+    """
+    for name, value in (("step", step), ("angle", angle)):
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value <= 0.0):
+            raise ValueError(f"{name} must be a finite positive number, got {value!r}")
+    raw = np.asarray(q0)
+    mixed_bool = raw.dtype == object or any(
+        isinstance(x, (bool, np.bool_)) for x in (q0 if isinstance(q0, (list, tuple)) else ()))
+    if (raw.shape != (6,) or raw.dtype == np.bool_ or mixed_bool
+            or not np.issubdtype(raw.dtype, np.number)
+            or np.issubdtype(raw.dtype, np.complexfloating)
+            or not np.all(np.isfinite(raw))):
+        raise ValueError(f"q0 must be six finite real numbers, got {q0!r}")
+    q0 = raw.astype(float)
     k = np.zeros((6, 6))
     for j in range(6):
         d = step if j < 3 else angle
