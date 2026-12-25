@@ -72,7 +72,7 @@ def test_tensioners_carry_the_cited_table_and_damping():
     row = drs.stackup_row(ROW)
     assert len(links) == 4
     for link in links:
-        assert link["length_tension"] == row["tensioners"]["stroke_tension_m_kn"]
+        assert link["length_tension"] == row["tensioners"]["spring_length_tension_m_kn"]
         assert link["damping"] == pytest.approx(5.0)
         host, top = link["connections"]
         assert math.hypot(host["x"], host["y"]) == pytest.approx(2.8)
@@ -81,7 +81,7 @@ def test_tensioners_carry_the_cited_table_and_damping():
 
 
 def test_initial_link_tension_hand_check():
-    table = drs.stackup_row(ROW)["tensioners"]["stroke_tension_m_kn"]
+    table = drs.stackup_row(ROW)["tensioners"]["spring_length_tension_m_kn"]
     length = math.hypot(2.8, 5.0)
     assert bridge_mod.initial_link_tension(table, length) == pytest.approx(2886.53, abs=0.01)
     assert bridge_mod.initial_link_tension(table, 4.0) == pytest.approx(2800.0)

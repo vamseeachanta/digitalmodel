@@ -1,0 +1,1 @@
+- The drilling riser stack-up tensioner table key is now `spring_length_tension_m_kn` (was `stroke_tension_m_kn`). The B01 source table is OrcaFlex `SpringLength, SpringTension`, so the first column is link length in m, not tensioner stroke (#7293).

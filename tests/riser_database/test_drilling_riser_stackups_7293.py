@@ -10,6 +10,7 @@ mud 2200 x pi/4 x 0.60^2 = 622.04 kg/m; displaced 1025 x pi/4 x 0.65^2 = 340.13 
 effective 667.24 kg/m.
 """
 
+import json
 import math
 
 import pytest
@@ -39,7 +40,7 @@ def test_spot_values():
     assert row["riser_pipe"]["outer_diameter_m"] == 0.65
     assert row["mud_density_kg_m3"] == pytest.approx(2200.0)
     assert row["tensioners"]["count"] == 4
-    assert row["tensioners"]["stroke_tension_m_kn"][-1] == [16.0, 3600.0]
+    assert row["tensioners"]["spring_length_tension_m_kn"][-1] == [16.0, 3600.0]
 
 
 def test_effective_weight_hand_check():
@@ -79,5 +80,16 @@ def test_tensioner_tables_and_line_lengths_equal_the_example():
     row = drs.stackup_row(ROW)
     tables = drs.source_tensioners(row)
     assert len(tables) == row["tensioners"]["count"]
-    assert all(t == row["tensioners"]["stroke_tension_m_kn"] for t in tables)
+    assert all(t == row["tensioners"]["spring_length_tension_m_kn"] for t in tables)
     assert drs.source_choke_and_kill_lengths(row) == [row["choke_and_kill"]["length_m"]] * 2
+
+
+def test_tensioner_table_key_names_link_length_not_stroke():
+    # B01 11_links.yml gives the table as "SpringLength, SpringTension": link length, not stroke.
+    row = drs.stackup_row(ROW)
+    assert "stroke_tension_m_kn" not in row["tensioners"]
+    assert row["tensioners"]["spring_length_tension_m_kn"] == drs.source_tensioners(row)[0]
+    schema = json.loads((drs.ROOT / "data/drilling_riser_stackups/schema.json").read_text())
+    text = json.dumps(schema)
+    assert "stroke_tension_m_kn" not in text and "spring_length_tension_m_kn" in text
+    assert "stroke_tension_m_kn" not in drs.base_case_spec(ROW)["structure"]["tensioners"]

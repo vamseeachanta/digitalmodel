@@ -54,7 +54,7 @@
       "tensioners": {
         "count": 4,
         "connection_height_on_host_m": 25.0,
-        "stroke_tension_m_kn": [[0.0, 2300.0], [4.0, 2800.0], [8.0, 3000.0], [12.0, 3200.0], [16.0, 3600.0]],
+        "spring_length_tension_m_kn": [[0.0, 2300.0], [4.0, 2800.0], [8.0, 3000.0], [12.0, 3200.0], [16.0, 3600.0]],
         "damping_kn_s_m": 5.0
       },
       "source_environment": {
