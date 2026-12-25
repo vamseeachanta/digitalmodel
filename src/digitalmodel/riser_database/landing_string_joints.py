@@ -27,10 +27,21 @@ utilisations against the sheet's tensile yields times the caller's allowable
 ratio: tube body and tool joint. The criterion is ``Tw <= ratio x tensile
 yield``; the ratio is a caller input with a named source, not a code value.
 
+Combined check: ``tube_von_mises`` gives the von Mises stress of the tube body
+under the wall tension, the hydrostatic bore and outside pressures (thick-wall
+Lame) and a torque (``tau = T r / J``), at the bore and at the outer surface,
+and returns the larger. ``tension_screen`` applies it at the top of each joint
+type with the caller's surface torque carried unchanged down the string (a
+vertical string with no wall contact, so no torque is lost to friction). The
+tube yield stress is the sheet's tensile yield over the tube area from its OD
+and wall (the sheet's printed area agrees to 1e-4), and the
+criterion is ``sigma_vm <= ratio x yield stress``. Comparator: under pure
+torsion the sheet's torsional yield gives sigma_vm equal to that yield stress.
+
 The stretch is an upper bound: it takes the whole length as tube body (tool
-joints and upsets are stiffer). Not established: slip crush, combined tension
-and torsion or pressure (von Mises), dynamic heave loads, tool-joint make-up
-and shoulder separation, and bending.
+joints and upsets are stiffer). Not established: slip crush, dynamic heave
+loads, torque loss to wall friction, tool-joint torque and shoulder
+separation, and bending.
 """
 
 from __future__ import annotations
@@ -71,8 +82,8 @@ L_PER_M = 1.0e-3  # m3/m per l/m
 CONDITIONS = ("new", "premium")
 NOT_ESTABLISHED = (
     "slip crush: the sheets give no slip-crush capacity",
-    "combined tension with torsion or pressure (von Mises): not checked by this screen",
-    "dynamic heave loads, bending and tool joint shoulder separation: not checked",
+    "dynamic heave loads, bending, tool joint torque and shoulder separation: not checked",
+    "torque loss to wall friction: the surface torque is carried unchanged down the string",
     "tool joint and upset lengths: the joint is one equivalent section, so the stretch is an upper bound",
 )
 
@@ -156,11 +167,51 @@ def _number(value: Any, name: str, *, positive: bool = False) -> float:
     return float(value)
 
 
+def tube_von_mises(od_m: float, wall_m: float, *, axial_force_n: float,
+                   inside_pressure_pa: float, outside_pressure_pa: float,
+                   torque_n_m: float) -> dict[str, Any]:
+    """Von Mises stress of a tube under wall tension, pressure and torque.
+
+    With bore radius a and outer radius b, the Lame stresses at radius r are
+    ``sigma_r = k - m / r^2`` and ``sigma_t = k + m / r^2``, where
+    ``k = (p_i a^2 - p_o b^2) / (b^2 - a^2)`` and
+    ``m = (p_i - p_o) a^2 b^2 / (b^2 - a^2)``. The axial stress is the wall
+    tension over the steel area and the shear is ``T r / J`` with
+    ``J = pi (b^4 - a^4) / 2``. Tension and pressures are positive; the torque
+    sign does not matter. Returns the larger of the bore and outer values.
+    """
+    od = _number(od_m, "od_m", positive=True)
+    t = _number(wall_m, "wall_m", positive=True)
+    if 2 * t >= od:
+        raise ValueError("wall_m must be below half of od_m")
+    for value, name in ((axial_force_n, "axial_force_n"), (torque_n_m, "torque_n_m")):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{name} must be a finite number")
+    p_i = _number(inside_pressure_pa, "inside_pressure_pa")
+    p_o = _number(outside_pressure_pa, "outside_pressure_pa")
+    b = od / 2
+    a = b - t
+    d = b * b - a * a
+    sa = axial_force_n / (math.pi * d)
+    k = (p_i * a * a - p_o * b * b) / d
+    m = (p_i - p_o) * a * a * b * b / d
+    j = math.pi / 2 * (b**4 - a**4)
+    out = {}
+    for surface, r in (("bore", a), ("outer", b)):
+        st, sr = k + m / r**2, k - m / r**2
+        tau = torque_n_m * r / j
+        out[surface] = math.sqrt(((sa - st) ** 2 + (st - sr) ** 2 + (sr - sa) ** 2) / 2
+                                 + 3 * tau * tau)
+    surface = "bore" if out["bore"] >= out["outer"] else "outer"
+    return {"von_mises_pa": out[surface], "surface": surface,
+            "bore_pa": out["bore"], "outer_pa": out["outer"]}
+
+
 def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n: float,
                    inside_fluid_density_kg_m3: float, outside_fluid_density_kg_m3: float,
                    surface_pressure_pa: float, gravity_m_s2: float, youngs_modulus_pa: float,
                    allowable_ratio: float, source: str, condition: str = "new",
-                   directory: str | Path = DATABASE_DIR) -> dict[str, Any]:
+                   surface_torque_n_m: float = 0.0, directory: str | Path = DATABASE_DIR) -> dict[str, Any]:
     """Static tension screen of a joint-by-joint stack, listed top to bottom.
 
     ``stack`` is a list of (row id, number of joints). ``payload_n`` is an
@@ -168,6 +219,8 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     selects the sheet's "new" or "premium" (80 % remaining body wall) tensile
     yields; weights and volumes are the sheet's single operational column.
     ``source`` names where the caller's numbers come from; it is required.
+    ``surface_torque_n_m`` is carried unchanged down the string into the
+    combined (von Mises) check of the tube body; it is zero unless given.
     """
     if not isinstance(source, str) or not source.strip():
         raise ValueError("source of the caller inputs is required")
@@ -186,6 +239,9 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     e = _number(youngs_modulus_pa, "youngs_modulus_pa", positive=True)
     payload = _number(payload_n, "payload_n")
     overpull = _number(overpull_n, "overpull_n")
+    torque = surface_torque_n_m
+    if isinstance(torque, bool) or not isinstance(torque, (int, float)) or not math.isfinite(torque):
+        raise ValueError("surface_torque_n_m must be a finite number")
     src = source.strip()
 
     def q(value: float, unit: str, status: str = "assumed", basis: str = src) -> Quantity:
@@ -223,6 +279,11 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         stretch += (tw_top + tw_bot) / 2 * (sec.depth_bottom_m - sec.depth_top_m) / (e * (a_o - a_i))
         tube_yield = tube["tube_tensile_yield_lbf"] * LBF
         tj_yield = tube["tool_joint_tensile_yield_lbf"] * LBF
+        z = sec.depth_top_m
+        vm = tube_von_mises(od, tube["tube_wall_in"] * IN, axial_force_n=tw_top,
+                            inside_pressure_pa=p_s + rho_i * g * z,
+                            outside_pressure_pa=rho_o * g * z, torque_n_m=torque)
+        yield_pa = tube_yield / (a_o - a_i)
         out.append({
             "joint_id": row["id"], "joints": count,
             "depth_top_m": sec.depth_top_m, "depth_bottom_m": sec.depth_bottom_m,
@@ -231,17 +292,23 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
             "tube_tensile_yield_n": tube_yield, "tool_joint_tensile_yield_n": tj_yield,
             "tube_utilisation": tw_top / (ratio * tube_yield),
             "tool_joint_utilisation": tw_top / (ratio * tj_yield),
+            "tube_yield_stress_pa": yield_pa,
+            "von_mises_top_pa": vm["von_mises_pa"], "von_mises_surface": vm["surface"],
+            "combined_utilisation": vm["von_mises_pa"] / (ratio * yield_pa),
         })
-    gov = max(out, key=lambda s: max(s["tube_utilisation"], s["tool_joint_utilisation"]))
+    keys = ("tube_utilisation", "tool_joint_utilisation", "combined_utilisation")
+    gov = max(out, key=lambda s: max(s[k] for k in keys))
     return {
         "hook_load_n": result.hook_load_n,
         "string_length_m": result.sections[-1].depth_bottom_m,
         "axial_stretch_upper_bound_m": stretch,
         "sections": out,
         "governing": {"section": gov["joint_id"],
-                      "utilisation": max(gov["tube_utilisation"], gov["tool_joint_utilisation"])},
+                      "utilisation": max(gov[k] for k in keys)},
         "criterion": (f"tube wall tension at the top of each joint type <= {ratio} x sheet "
-                      f"tensile yield ({condition} column), tube body and tool joint"),
+                      f"tensile yield ({condition} column), tube body and tool joint; "
+                      f"tube von Mises stress (tension, Lame pressure, torque) <= {ratio} x "
+                      f"sheet tensile yield / tube area"),
         "input_source": src,
         "not_established": list(NOT_ESTABLISHED),
     }
