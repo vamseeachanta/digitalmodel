@@ -1,5 +1,36 @@
 {
   "inputs": {
+    "axial": {
+      "annulus_bearing_kpa": 3000.0,
+      "full_base_bearing_kpa": 2000.0,
+      "outer_friction_kn": 5000.0,
+      "pile_submerged_weight_kn": 500.0,
+      "plug_weight_kn": 1000.0
+    },
+    "capped": {
+      "delta_deg": 30.0,
+      "k": 0.8,
+      "limit_kpa": 50.0,
+      "sigma_v_kpa": [
+        100.0,
+        200.0
+      ]
+    },
+    "curve_kpa": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        50.0,
+        25.0
+      ],
+      [
+        100.0,
+        40.0
+      ]
+    ],
+    "curve_strength_kpa": 75.0,
     "layers": [
       [
         10.0,
@@ -44,6 +75,37 @@
       2.0,
       4.0
     ],
+    "rigid_depths_m": {
+      "load_depth_m": 1.0,
+      "pivot_depth_m": 4.0,
+      "top_depth_m": 0.0
+    },
+    "rigid_nodes": [
+      [
+        0.0,
+        5.0
+      ],
+      [
+        2.0,
+        10.0
+      ],
+      [
+        4.0,
+        10.0
+      ],
+      [
+        6.0,
+        10.0
+      ]
+    ],
+    "sand_point": {
+      "c1_ratio": 3.0,
+      "c2_ratio": 2.0,
+      "c3_ratio": 40.0,
+      "depth_m": 5.0,
+      "diameter_m": 2.0,
+      "effective_stress_kpa": 50.0
+    },
     "sand_sweep_sigma_v": [
       50.0,
       100.0,
@@ -51,6 +113,12 @@
       250.0,
       300.0
     ],
+    "section": {
+      "bulkhead_area_m2": 0.0,
+      "diameter_m": 2.0,
+      "internal_extra_perimeter_m": 0.0,
+      "wall_thickness_m": 0.05
+    },
     "single": {
       "D": 1.0,
       "L": 20.0,
@@ -59,6 +127,92 @@
     },
     "sweep_sigma_v": 100.0,
     "wall_m": 0.025
+  },
+  "pile_resistance": {
+    "axial": {
+      "annulus_bearing_kn": 918.9158511750146,
+      "closed_compression_kn": 10783.185307179585,
+      "full_base_bearing_kn": 6283.185307179586,
+      "installation_resistance_kn": 10668.915851175014,
+      "internal_friction_kn": 4750.0,
+      "legacy_open_end_bearing_kn": 5668.915851175015,
+      "open_compression_kn": 10168.915851175014,
+      "open_end_bearing_kn": 5668.915851175015,
+      "suction_differential_kpa": 3586.5556201662757,
+      "uplift_kn": 6500.0
+    },
+    "capped_friction_kpa": [
+      46.18802153517006,
+      50.0
+    ],
+    "curve_friction_kpa": 32.5,
+    "f11_huge_integer": "ValueError: element_force_kn must be finite; integer too large for a float",
+    "f12_plain_tuples": "ValueError: nodes must be ResistanceNode instances",
+    "f13_overflow": "ValueError: shallow_kn_m overflowed; inputs are too large",
+    "rigid": {
+      "bending_moment_kn_m": [
+        0.0,
+        -10.0,
+        -20.0,
+        -10.0
+      ],
+      "capacity_kn": 20.0,
+      "centroid_depth_m": [
+        0.0,
+        1.3333333333333333,
+        2.4,
+        0.0
+      ],
+      "cumulative_force_kn": [
+        5.0,
+        15.0,
+        25.0,
+        15.0
+      ],
+      "force_residual_kn": -5.0,
+      "forward_moment_kn_m": [
+        -5.0,
+        5.0,
+        35.0,
+        85.0
+      ],
+      "legacy_bending_moment_kn_m": [
+        0.0,
+        -5.0,
+        -15.000000000000007,
+        -5.0
+      ],
+      "legacy_centroid_depth_m": [
+        0.0,
+        1.0,
+        2.2,
+        -0.33333333333333287
+      ],
+      "moment_residual_kn_m": -15.0,
+      "reversal_flags": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "reverse_moment_kn_m": [
+        85.0,
+        90.0,
+        80.0,
+        50.0
+      ],
+      "shear_kn": [
+        5.0,
+        -5.0,
+        5.0,
+        -5.0
+      ]
+    },
+    "sand_lateral": {
+      "deep_kn_m": 4000.0,
+      "shallow_kn_m": 950.0,
+      "ultimate_kn_m": 950.0
+    }
   },
   "piles": {
     "dense_parameters": {

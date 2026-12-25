@@ -1,1 +1,1 @@
-- `geotechnical`: module report revision C adds `pile_resistance` (#7103). (draft entry)
+- `geotechnical`: module report revision C adds `pile_resistance` (sand lateral, shaft friction, explicit-pivot rigid pile and axial components) worked by hand on synthetic caller coefficients; every `pile_resistance` entry point refuses an integer too large for a float with `ValueError` (it raised `OverflowError`), `rigid_pile_response` refuses plain tuples (it raised `AttributeError`), and results that overflow to inf or NaN are refused (#7103).
