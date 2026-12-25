@@ -286,6 +286,7 @@
       "pontoon_volume": 10000.0,
       "steel_mass_t": 4000.0
     },
+    "semi_centre_column_diameter": 10.0,
     "spar": {
       "diameter": 15.0,
       "draft": 120.0,
@@ -543,6 +544,29 @@
       "topside_mass_t": 2280.0,
       "total_mass_t": 15155.670559658281,
       "waterplane_area_m2": 368.1553890925539
+    }
+  },
+  "semi_centre": {
+    "f14_centre_overlap": "ValidationError: Value error, centre column overlaps the ring columns: column_radius must exceed (column_diameter + centre_column_diameter) / 2",
+    "properties": {
+      "BM_m": 18.890981271765593,
+      "GM_m": 4.569491912570523,
+      "KB_m": 7.173703948598331,
+      "KG_m": 21.4951933077934,
+      "archetype": "semi",
+      "ballast_mass_t": 9922.213612385382,
+      "displacement_t": 16202.213612385382,
+      "draft_m": 20.0,
+      "feasible": true,
+      "heave_natural_period_s": 16.879288144087486,
+      "notes": [],
+      "pitch_natural_period_s": 59.11327171103581,
+      "pitch_radius_gyration_m": 53.227418639327034,
+      "steel_mass_t": 4000.0,
+      "tendon_stabilised": false,
+      "topside_mass_t": 2280.0,
+      "total_mass_t": 16202.213612385382,
+      "waterplane_area_m2": 446.69520543229874
     }
   },
   "sweep": {
