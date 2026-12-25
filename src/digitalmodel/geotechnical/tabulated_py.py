@@ -38,7 +38,9 @@ class TabulatedPYInputs:
 
     References must be positive and finite. Ratios must be finite, nonnegative
     paired arrays beginning at the origin; displacement ratios must increase
-    strictly. Caller-owned arrays are copied to immutable tuples.
+    strictly. A number or None in place of an array, and a scaled knot that
+    overflows or underflows to zero, raise ValueError. Caller-owned arrays are
+    copied to immutable tuples.
     """
 
     reference_displacement_m: float
@@ -57,10 +59,29 @@ class TabulatedPYInputs:
                 raise ValueError(f"{name} must be a positive finite number") from error
             if not finite or value <= 0:
                 raise ValueError(f"{name} must be a positive finite number")
+        for name in ("displacement_ratios", "resistance_ratios"):
+            value = getattr(self, name)
+            if value is None or isinstance(value, (str, bytes, int, float, complex)):
+                raise ValueError(f"{name} must be an array of ratios")
+            try:
+                object.__setattr__(self, name, tuple(value))
+            except TypeError as error:
+                raise ValueError(f"{name} must be an array of ratios") from error
         # Validate factors before multiplication; invalid signs cannot cancel.
         checked = Curve(self.displacement_ratios, self.resistance_ratios, "kN/m", True)
         object.__setattr__(self, "displacement_ratios", checked.displacements_m)
         object.__setattr__(self, "resistance_ratios", checked.resistances)
+        # The scaled knots must keep every supplied nonzero ratio nonzero and finite.
+        for name, reference, ratios in (
+            ("displacement", self.reference_displacement_m, checked.displacements_m),
+            ("resistance", self.reference_resistance_kn_m, checked.resistances),
+        ):
+            for ratio in ratios:
+                scaled = reference * ratio
+                if not math.isfinite(scaled):
+                    raise ValueError(f"scaled {name} must be finite")
+                if ratio > 0 and scaled == 0:
+                    raise ValueError(f"scaled {name} underflows to zero")
 
 
 def tabulated_py_curve(inputs: TabulatedPYInputs) -> Curve:

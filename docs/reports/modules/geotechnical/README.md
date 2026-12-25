@@ -36,6 +36,7 @@ by hand, fixes F35 and records F36 (the MSF constant). Revision S works
 `gravity_anchor_sliding` on a synthetic deadweight anchor by hand and fixes F37
 (booleans, huge integers and unchecked inputs). Revision T works `anchors` (the
 NAVFAC drag power law and a synthetic suction caisson) by hand and fixes F38.
+Revision U works the `tabulated_py` adapter by hand and fixes F39 and F40.
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:

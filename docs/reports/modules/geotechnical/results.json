@@ -1260,6 +1260,33 @@
       "su_kpa": 20.0
     },
     "sweep_sigma_v": 100.0,
+    "tabulated_py": {
+      "displacement_ratios": [
+        0.0,
+        1.0,
+        3.0,
+        8.0,
+        15.0
+      ],
+      "evaluate_at_m": [
+        0.0,
+        0.025,
+        0.1,
+        -0.1,
+        0.5,
+        1.0,
+        -1.0
+      ],
+      "reference_displacement_m": 0.05,
+      "reference_resistance_kn_m": 200.0,
+      "resistance_ratios": [
+        0.0,
+        0.5,
+        0.72,
+        1.0,
+        0.6
+      ]
+    },
     "wall_m": 0.025
   },
   "legacy_scour": {
@@ -1987,6 +2014,89 @@
       "ultimate_kn_m": 140.0,
       "y50_m": 0.05
     }
+  },
+  "tabulated_py": {
+    "displacements_m": [
+      0.0,
+      0.05,
+      0.15000000000000002,
+      0.4,
+      0.75
+    ],
+    "evaluations": [
+      {
+        "displacement_m": 0.0,
+        "resistance_kn_m": 0.0
+      },
+      {
+        "displacement_m": 0.025,
+        "resistance_kn_m": 50.0
+      },
+      {
+        "displacement_m": 0.1,
+        "resistance_kn_m": 122.0
+      },
+      {
+        "displacement_m": -0.1,
+        "resistance_kn_m": -122.0
+      },
+      {
+        "displacement_m": 0.5,
+        "resistance_kn_m": 177.14285714285714
+      },
+      {
+        "displacement_m": 1.0,
+        "resistance_kn_m": 120.0
+      },
+      {
+        "displacement_m": -1.0,
+        "resistance_kn_m": -120.0
+      }
+    ],
+    "inputs": {
+      "displacement_ratios": [
+        0.0,
+        1.0,
+        3.0,
+        8.0,
+        15.0
+      ],
+      "evaluate_at_m": [
+        0.0,
+        0.025,
+        0.1,
+        -0.1,
+        0.5,
+        1.0,
+        -1.0
+      ],
+      "reference_displacement_m": 0.05,
+      "reference_resistance_kn_m": 200.0,
+      "resistance_ratios": [
+        0.0,
+        0.5,
+        0.72,
+        1.0,
+        0.6
+      ]
+    },
+    "refusals": {
+      "displacement 1e-10 x 1e-320 (underflow)": "ValueError: scaled displacement underflows to zero",
+      "displacement_ratios 5.0": "ValueError: displacement_ratios must be an array of ratios",
+      "reference_displacement_m True": "ValueError: reference_displacement_m must be a positive finite number",
+      "reference_resistance_kn_m 10**400": "ValueError: reference_resistance_kn_m must be a positive finite number",
+      "resistance 1e-10 x 1e-320 (underflow)": "ValueError: scaled resistance underflows to zero",
+      "resistance 1e200 x 1e200 (overflow)": "ValueError: scaled resistance must be finite",
+      "resistance_ratios None": "ValueError: resistance_ratios must be an array of ratios",
+      "resistance_ratios not from the origin": "ValueError: curve must start at the origin"
+    },
+    "resistances_kn_m": [
+      0.0,
+      100.0,
+      144.0,
+      200.0,
+      120.0
+    ]
   },
   "worked": {
     "f1_negative_diameter": "ValueError: D must be finite and > 0, got -1.0",
