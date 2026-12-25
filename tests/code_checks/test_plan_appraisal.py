@@ -441,3 +441,22 @@ def test_docstring_names_local_incidental_pressure():
     assert "p_li" in pa.__doc__
     result = run_appraisal(_packet())
     assert "p_li" in result["calculation_basis"]["assumptions"]["internal_pressure"]
+
+
+def test_footnote_4_pair_is_a_stated_tool_assumption_not_a_code_pass():
+    # Table 5-3 footnote 4: location class 1 may take medium containment
+    # (1.15 x 1.138 = 1.3087) with high collapse (1.15 x 1.26 = 1.449).
+    # The tool does not assess the pair and says so.
+    import digitalmodel.code_checks.plan_appraisal as pa
+
+    packet = _packet()
+    packet["load_cases"][0]["resistance_factors"] = {
+        "pressure_containment": 1.3087,
+        "collapse": 1.449,
+    }
+    result = run_appraisal(packet)
+    assert result["code_pass"] is None
+    assert result["basis"] == "unfactored screen"
+    note = result["calculation_basis"]["assumptions"]["safety_class"]
+    assert "tool assumption" in note and "footnote 4" in note
+    assert "footnote 4" in pa.__doc__ and "assumption of this tool" in pa.__doc__

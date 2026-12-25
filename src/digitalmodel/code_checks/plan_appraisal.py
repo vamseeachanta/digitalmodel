@@ -30,7 +30,12 @@ are the tabulated gamma_m * gamma_SC of one safety class (``CODE_FACTORS``,
 DNV-OS-F101 Oct 2013 Table 5-2 p.68 and Table 5-3 p.69); the tabulated value
 is then used. Any other factor (1.0, a rounded value, one copied from the
 other check, or two classes in one case) is applied as given and the case is
-an unfactored screen, never a code pass. A check without a factor is computed
+an unfactored screen, never a code pass. One safety class per case is an
+assumption of this tool, not a rule of the code: Table 5-3 footnote 4 lets
+parts of a pipeline in location class 1 take resistance safety class medium
+for pressure containment while the other checks stay high (containment
+1.15 x 1.138 = 1.3087 with collapse 1.15 x 1.26 = 1.449). The tool does not
+assess that pair; it reports it as a screen (``code_pass`` None). A check without a factor is computed
 with 1.0 and is also a screen. The reported ovality is the value the collapse
 solver used, max(input, 0.005) (Eq. 5.14); the input is reported beside it.
 NumPy time values (timedelta64, datetime64, NaT) are refused as numbers.
@@ -79,8 +84,9 @@ CODE_FACTORS = {
     "collapse": {"low": 1.196, "medium": 1.311, "high": 1.449},
 }
 # A supplied factor matches a tabulated one within this relative tolerance, so
-# 1.15 * 1.046 and np.float32(1.3087) match; the nearest two tabulated values
-# of one check differ by 0.2 %, far above it.
+# 1.15 * 1.046 and np.float32(1.3087) match. The nearest two tabulated values
+# of one check differ by 8.8 % (containment 1.2029/1.3087) and 9.6 % (collapse
+# 1.196/1.311), far above it.
 _FACTOR_MATCH = 1e-6
 
 
@@ -230,7 +236,9 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
     )
     rows = []
     for name, p_i, p_e, p_min, factors, submitted in parsed:
-        # One load case is one location and phase, so one safety class.
+        # Tool assumption, not a code rule: one safety class per load case.
+        # Table 5-3 footnote 4 (high containment taken as medium in location
+        # class 1) is not assessed and falls to a screen.
         classes = {_safety_class(c, factors.get(c)) for c in CHECKS}
         safety_class = classes.pop() if len(classes) == 1 else None
         for check, demand, capacity in (
@@ -272,6 +280,10 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
             "clauses_verified": False,
             "assumptions": {
                 "fy": "SMYS used unadjusted (no derating, no alpha_U)",
+                "safety_class": "tool assumption: one safety class per load "
+                "case; the Table 5-3 footnote 4 pair (containment 1.3087 with "
+                "collapse 1.449, location class 1) is not assessed and is "
+                "reported as a screen",
                 "internal_pressure": "p_li, local incidental pressure (Eq. 5.6); "
                 "a design pressure under-reads containment by gamma_inc",
                 "ovality": ovality,
