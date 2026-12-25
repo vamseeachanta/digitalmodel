@@ -538,6 +538,14 @@ docs/reports/*
 !/docs/reports/modules/thermal/changes.json
 !/docs/reports/modules/thermal/results.json
 !/docs/reports/modules/thermal/manifest.json
+# power module report (#7106)
+!/docs/reports/modules/power/
+/docs/reports/modules/power/*
+!/docs/reports/modules/power/README.md
+!/docs/reports/modules/power/index.html
+!/docs/reports/modules/power/changes.json
+!/docs/reports/modules/power/results.json
+!/docs/reports/modules/power/manifest.json
 # weather_window module report (#7123)
 !/docs/reports/modules/weather_window/
 /docs/reports/modules/weather_window/*
@@ -971,6 +979,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
 !/scripts/reports/build_thermal_module_report.py
+!/scripts/reports/build_power_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
