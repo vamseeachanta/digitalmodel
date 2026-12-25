@@ -29,6 +29,7 @@ from .intervention_rates import (
 from .resource_queue import compute_resource_demand
 from .demand_projection import (
     YearDemand,
+    demand_by_pressure_class,
     load_demand_scenario,
     project_rig_days,
     scenario_rig_days,
@@ -68,6 +69,7 @@ __all__ = [
     "build_intervention_types",
     "compute_resource_demand",
     "YearDemand",
+    "demand_by_pressure_class",
     "project_rig_days",
     "load_demand_scenario",
     "scenario_rig_days",
