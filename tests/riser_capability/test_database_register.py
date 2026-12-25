@@ -577,3 +577,29 @@ def test_pipe_soil_unresolved_parameter_id_stops_generation(builder, inputs):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="P99"):
         builder.build_register(inputs)
+
+
+# #7315: the regional soil profiles are a Soil register row; each parameter id resolves to a source locator.
+def test_regional_soil_profiles_are_registered_with_resolved_parameter_ids(builder):
+    path = "data/regional_soil_profiles/data.json"
+    profiles = json.loads((ROOT / path).read_text(encoding="utf-8"))["profiles"]
+    sources = yaml.safe_load((ROOT / "data/regional_soil_profiles/sources.yml").read_text(encoding="utf-8"))["sources"]
+    located = {pid for source in sources.values() for pid in source["locators"]}
+    assert {pid for row in profiles for pid in row["parameters"].values()} <= located
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert (row["category"], row["selector"], row["unit"]) == ("Soil", "profiles", "soil profiles")
+    # Onsøy Unit II, Øysand Unit II, generic GoM clay and Luva clay.
+    assert row["count"] == len(profiles) == 4
+    assert row["status"] == "populated"
+    assert row["provenance"] == "parameter ids per row resolved to locators in sources.yml"
+
+
+def test_regional_soil_profile_unresolved_parameter_id_stops_generation(builder, inputs):
+    path = inputs / "data/regional_soil_profiles/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["profiles"][2]["parameters"]["su_mudline_kpa"] = "P98"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="P98"):
+        builder.build_register(inputs)
