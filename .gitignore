@@ -968,3 +968,12 @@ docs/reports/abstracted-hulls/*
 
 # make fast-check output
 .fast-gate/
+
+# materials module report (#7119)
+!/docs/reports/modules/materials/
+/docs/reports/modules/materials/*
+!/docs/reports/modules/materials/README.md
+!/docs/reports/modules/materials/index.html
+!/docs/reports/modules/materials/changes.json
+!/docs/reports/modules/materials/results.json
+!/docs/reports/modules/materials/manifest.json
