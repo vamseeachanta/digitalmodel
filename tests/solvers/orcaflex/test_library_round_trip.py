@@ -128,3 +128,60 @@ def test_main_prints_rows_and_refuses_unknown_paths(runner, tmp_path, capsys):
     assert runner.main(["--root", str(tmp_path), "--only", path]) == 0
     assert '"outcome": "pass"' in capsys.readouterr().out
     assert runner.main(["--root", str(tmp_path), "--only", f"{LIB}/jumper/none.yml"]) == 2
+
+
+def test_basefile_moved_to_the_end_fails(runner, tmp_path):
+    # The converter has no BaseFile section, so it lands in 99_unmapped.yml and
+    # loads last; OrcaFlex would then clear the variation's own data.
+    row = runner.round_trip(tmp_path, write(tmp_path, "jumper/v.yml", "BaseFile: SZ.dat\n" + MODEL))
+    assert (row["outcome"], row["failure_class"], row["dependency"], row["dependency_moved"],
+            row["section_order_changed"], row["diffs"]) == (
+        "fail", "dependency-moved", ["BaseFile"], ["BaseFile"], True, [])
+
+
+@pytest.mark.parametrize("after, failure, moved, reordered", [
+    ({"BaseFile": "b.dat", "General": {}, "Environment": {}}, None, [], False),
+    ({"BaseFile": "b.dat", "Environment": {}, "General": {}}, None, [], True),
+    ({"General": {}, "BaseFile": "b.dat", "Environment": {}}, "dependency-moved", ["BaseFile"], True),
+    ({"General": {}, "Environment": {}}, "blocking-diff", ["BaseFile"], True),
+])
+def test_compare_checks_dependency_position(runner, after, failure, moved, reordered):
+    before = {"BaseFile": "b.dat", "General": {}, "Environment": {}}
+    row = runner._compare(before, after)
+    assert (row["failure_class"], row["dependency_moved"], row["section_order_changed"]) == (
+        failure, moved, reordered)
+    assert row["outcome"] == ("fail" if failure else "pass")
+
+
+def test_compare_keeps_non_blocking_diffs_and_flags_incomparable(runner):
+    row = runner._compare({"General": {"DefaultViewSize": 1}}, {"General": {}})
+    assert (row["outcome"], row["diffs"]) == (
+        "pass", [["General", "DefaultViewSize", "intentional-omission"]])
+    assert runner._compare({"General": {1: 1}}, {"General": {"a": 1}})["failure_class"] == (
+        "not-comparable")
+    assert runner._compare({}, None)["failure_class"] == "not-a-mapping"
+
+
+def test_modular_route_compares_second_leg_and_sums_warnings(runner, tmp_path, monkeypatch):
+    write(tmp_path, "mooring/m/includes/03_env.yml", "Environment:\n  WaterDepth: 50\n")
+    master = write(tmp_path, "mooring/m/master.yml", "- includefile: includes/03_env.yml\n")
+
+    def first_merge(_converter, _source, target):
+        target.write_text("Environment:\n  WaterDepth: 50\n", encoding="utf-8")
+        return 2
+
+    monkeypatch.setattr(runner, "_run", first_merge)
+    changed = {"Environment": {"WaterDepth": 51}}
+    monkeypatch.setattr(runner, "_split_and_merge", lambda *_: (changed, 3))
+    row = runner.round_trip(tmp_path, master)
+    assert (row["failure_class"], row["diffs"], row["warnings"]) == (
+        "blocking-diff", [["Environment", "WaterDepth", "physics-significant"]], 5)
+
+
+def test_main_refuses_empty_root_and_prints_repeated_path_once(runner, tmp_path, capsys):
+    assert runner.main(["--root", str(tmp_path / "missing")]) == 2
+    path = write(tmp_path, "jumper/a.yml", MODEL)
+    write(tmp_path, "jumper/upper.YML", MODEL)
+    assert runner.enumerate_files(tmp_path) == [(path, "single-candidate")]
+    assert runner.main(["--root", str(tmp_path), "--only", path, "--only", path]) == 0
+    assert len(capsys.readouterr().out.splitlines()) == 1

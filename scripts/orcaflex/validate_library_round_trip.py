@@ -4,8 +4,10 @@ Single-file models go single -> modular -> single and are compared with the
 source. Modular masters go modular -> single (s1) -> modular -> single (s2) and
 s1 is compared with s2, so a loss in the first merge is not detected. The
 existing converters and ``is_semantically_equivalent`` do the work; YAML level
-only. Rows carry no model values. Runs print JSON lines and exit 0 whatever
-the outcomes; an unknown --only path exits 2.
+only. A dependency key (BaseFile, IncludeFile, RestartingFrom) that changes
+top-level position fails as dependency-moved, because OrcaFlex loads a file in
+order. Rows carry no model values. Runs print JSON lines and exit 0 whatever
+the outcomes; a root with no library file, or an unknown --only path, exits 2.
 
 Usage: PYTHONPATH=src python scripts/orcaflex/validate_library_round_trip.py
        [--root .] [--only docs/domains/orcaflex/<subset>/<file>.yml ...]
@@ -63,7 +65,7 @@ def enumerate_files(root: object) -> list[tuple[str, str]]:
         (item.relative_to(base).as_posix(), role_of(item.relative_to(base)))
         for subset in SUBSETS
         for item in (base / LIBRARY / subset).rglob("*.yml")
-        if item.is_file()
+        if item.is_file() and item.suffix == ".yml"
     ]
     return sorted(found)
 
@@ -93,17 +95,31 @@ def _split_and_merge(single: Path, work: Path, tag: str) -> tuple[object, int]:
     return orcaflex_load(merged)[0], warnings
 
 
-def _compare(before: object, after: object) -> dict:
+def _compare(before: dict, after: object) -> dict:
+    """Semantic comparison plus the top-level load order the comparison ignores.
+
+    OrcaFlex reads a text file line by line and ``BaseFile`` clears the model
+    before loading, so a dependency key (``_DEPENDENCY_KEYS``) at a different
+    top-level index in ``after`` than in ``before`` fails as dependency-moved.
+    Any other change of top-level order is reported in ``section_order_changed``
+    and does not fail the row.
+    """
     if not isinstance(after, dict):
         return {"outcome": "fail", "failure_class": "not-a-mapping"}
     try:
         matched, diffs = is_semantically_equivalent(before, after)
     except TypeError:
         return {"outcome": "fail", "failure_class": "not-comparable"}
+    order, order_after = list(before), list(after)
+    moved = [key for key in _DEPENDENCY_KEYS
+             if key in before and (key not in after or order.index(key) != order_after.index(key))]
+    failure = "blocking-diff" if not matched else "dependency-moved" if moved else None
     return {
-        "outcome": "pass" if matched else "fail",
-        "failure_class": None if matched else "blocking-diff",
+        "outcome": "fail" if failure else "pass",
+        "failure_class": failure,
         "diffs": [[d.section, d.key, d.category.value] for d in diffs],
+        "dependency_moved": moved,
+        "section_order_changed": order != order_after,
     }
 
 
@@ -129,7 +145,6 @@ def round_trip(root: object, relative: object) -> dict:
     if role == "single-candidate":
         if not isinstance(source, dict) or not source.keys() & VALID_TOP_LEVEL_SECTIONS:
             return {**row, "outcome": "not-applicable", "failure_class": "not-a-model"}
-        row["dependency"] = [key for key in _DEPENDENCY_KEYS if key in source]
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         try:
@@ -138,6 +153,7 @@ def round_trip(root: object, relative: object) -> dict:
                 path = work / "s0.yml"
                 warnings = _run(ModularToSingleConverter(), base / rel, path)
                 source = orcaflex_load(path)[0]
+            row["dependency"] = [key for key in _DEPENDENCY_KEYS if key in source]
             after, more = _split_and_merge(path, work, "s1")
             row["warnings"] = warnings + more
             return {**row, **_compare(source, after)}
@@ -154,7 +170,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--only", action="append", default=[])
     args = parser.parse_args(argv)
     listed = dict(enumerate_files(args.root))
-    targets = [Path(p).as_posix() for p in args.only] or [
+    if not listed:
+        print(f"no library .yml file under --root {args.root}", file=sys.stderr)
+        return 2
+    targets = list(dict.fromkeys(Path(p).as_posix() for p in args.only)) or [
         path for path, role in listed.items() if role in ROUTES
     ]
     unknown = [p for p in targets if p not in listed]
