@@ -119,3 +119,15 @@ def test_loader_refuses_a_support_beyond_the_path_length(tmp_path):
     (copy / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError, match="support arclength"):
         pipelay_cases.load_pipelay_installation(copy)
+
+
+def test_loader_refuses_supports_out_of_order(tmp_path):
+    copy = tmp_path / "catalogue"
+    shutil.copytree(DIRECTORY, copy)
+    data = json.loads((copy / "data.json").read_text(encoding="utf-8"))
+    (row,) = [r for r in data["records"] if r["id"] == "e01-simple-stinger"]
+    supports = row["support_path"]["supports"]
+    supports[0], supports[1] = supports[1], supports[0]
+    (copy / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="support arclengths must increase"):
+        pipelay_cases.load_pipelay_installation(copy)
