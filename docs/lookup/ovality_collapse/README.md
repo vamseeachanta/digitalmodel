@@ -28,10 +28,13 @@ History. Two module faults that this table found were fixed on main before it me
   read as 100 % ovality) and a Poisson's ratio above 0.5. They now refuse bool, None and text
   (TypeError) and hold -1 < nu <= 0.5, so nu = 0.5 is still accepted.
 
-Accepted inputs of `cell`: real scalars, Python or NumPy, integer or float (NumPy int32 and int64
-give the same cell as Python floats). Bool, None and text raise TypeError. D/t and SMYS must be
-finite and above 0 (ValueError, checked in `cell`); the repository functions then refuse
-D/t <= 2, ovality below 0 or not finite, and alpha_fab outside (0, 1].
+Accepted inputs of `cell`: real scalars as `digitalmodel.common.validate` defines them: Python
+int, float, Fraction or Decimal, and NumPy integer or float, including a 0-d array of one (NumPy
+int32, int64 and float32 give the same cell as Python floats). Bool, None, text, complex, 1-d
+arrays, dates and durations (`np.timedelta64`, which NumPy makes a subclass of its signed integer)
+raise TypeError. D/t and SMYS must be finite and above 0 (`validate.positive`, ValueError, checked
+in `cell`); the repository functions then refuse D/t <= 2, ovality below 0 or not finite, and
+alpha_fab outside (0, 1].
 
 The Deckhand `ovality_collapse` tool (website commit c6f946f9) matches the module bit for bit in
 all 50 like-for-like cases. In those cases `smys_mpa` is entered as 0.96 SMYS alpha_fab, the

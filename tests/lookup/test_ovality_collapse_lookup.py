@@ -53,19 +53,13 @@ def _broken(report):
     return {name for name, n in report.counts().items() if n}
 
 
-def test_every_break_has_a_known_cause(table):
-    report = check(table, oc.invariants())
-    unknown = {n for n in _broken(report) if oc.known_cause(n) is None}
-    assert not unknown, unknown
-    assert report.checked["p_c_mpa non-increasing in ovality"] > 0
-    assert report.checked["p_c_mpa non-increasing in D/t"] > 0
-
-
 def test_no_invariant_breaks_and_no_whitelist(table):
     assert oc.KNOWN_CAUSES == {}
     report = check(table, oc.invariants())
     assert not _broken(report), report.counts()
     assert report.checked[oc.CHECK_USES_ALPHA_FAB] == len(table)
+    assert report.checked["p_c_mpa non-increasing in ovality"] > 0
+    assert report.checked["p_c_mpa non-increasing in D/t"] > 0
 
 
 def test_zero_ovality_matches_the_round_pipe_table(table):
@@ -150,10 +144,32 @@ def test_cell_refuses_zero_alpha_fab_and_zero_d_over_t():
     ("smys text", (20.0, 0.01, "450", 1.0)),
     ("ovality None", (20.0, None, 450.0, 1.0)),
     ("ovality True", (20.0, True, 450.0, 1.0)),
+    # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real.
+    ("D_t timedelta64", (np.timedelta64(20), 0.01, 450.0, 1.0)),
+    ("smys timedelta64", (20.0, 0.01, np.timedelta64(450), 1.0)),
+    ("D_t timedelta64 s", (np.timedelta64(20, "s"), 0.01, 450.0, 1.0)),
+    ("smys NaT", (20.0, 0.01, np.timedelta64("NaT"), 1.0)),
 ])
 def test_cell_refuses_non_real_inputs(name, args):
     with pytest.raises(TypeError):
         oc.cell(*args)
+
+
+@pytest.mark.parametrize("arg", [0, 2])
+def test_cell_refuses_a_duration_by_name(arg):
+    args = [20.0, 0.01, 450.0, 1.0]
+    args[arg] = np.timedelta64(int(args[arg]))
+    with pytest.raises(TypeError, match=["D_t", "", "smys_mpa"][arg] + " must be a real scalar"):
+        oc.cell(*args)
+
+
+def test_numpy_int64_and_float32_inputs_give_the_same_cell():
+    a = oc.cell(20.0, 0.01, 450.0, 0.85)
+    for b in (oc.cell(np.int64(20), np.float64(0.01), np.int64(450), np.float64(0.85)),
+              oc.cell(np.float32(20), 0.01, np.float32(450), 0.85),
+              oc.cell(np.array(20.0), 0.01, np.array(450), 0.85)):
+        for k, v in a.items():
+            assert b[k] == v, k
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), -1.0, 0.0])

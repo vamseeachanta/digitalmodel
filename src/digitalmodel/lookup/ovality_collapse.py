@@ -43,11 +43,10 @@ depend on the depth.
 
 from __future__ import annotations
 
-import math
-import numbers
 from typing import Optional, Sequence
 
 from digitalmodel.code_checks.dnv_os_f101 import MINIMUM_OVALITY
+from digitalmodel.common import validate as _v
 from digitalmodel.lookup import f101_collapse as round_table
 from digitalmodel.lookup.invariants import Monotone, NoNaN, NotAbove, RowRule
 from digitalmodel.lookup.table import Table, sweep
@@ -97,26 +96,19 @@ GRADES = {
 FLAGS = tuple(f"pass_{sc}" for sc in SAFETY_CLASSES) + tuple(f"api_pass_{r}" for r in API_ROUTES)
 
 
-def _positive(name: str, x) -> float:
-    """``x`` as a float; TypeError unless a real scalar, ValueError unless finite and > 0."""
-    if isinstance(x, bool) or not isinstance(x, numbers.Real):
-        raise TypeError(f"{name} must be a real scalar, got {type(x).__name__}")
-    x = float(x)
-    if not math.isfinite(x) or x <= 0.0:
-        raise ValueError(f"{name} must be finite and > 0, got {x!r}")
-    return x
-
-
 def cell(D_t: float, ovality: float, smys_mpa: float, alpha_fab: float) -> dict:
     """One cell (pressures in MPa).
 
-    Accepted inputs: real scalars (Python or NumPy, integer or float; not bool
-    or None). ``D_t`` and ``smys_mpa`` must be finite and > 0 (TypeError or
-    ValueError here); the repository functions then refuse D/t <= 2, ovality
-    < 0 or non-finite, and alpha_fab outside (0, 1].
+    Accepted inputs: real scalars as ``digitalmodel.common.validate`` defines
+    them (Python int, float, Fraction or Decimal; NumPy integer or float,
+    including a 0-d array of one). Bool, None, text, complex, dates and
+    durations (``np.timedelta64``) raise TypeError. ``D_t`` and ``smys_mpa``
+    must be finite and > 0 (``validate.positive``, here); the repository
+    functions then refuse D/t <= 2, ovality < 0 or non-finite, and alpha_fab
+    outside (0, 1].
     """
-    D_t = _positive("D_t", D_t)
-    smys_mpa = _positive("smys_mpa", smys_mpa)
+    D_t = _v.positive("D_t", D_t)
+    smys_mpa = _v.positive("smys_mpa", smys_mpa)
     t = D_M / D_t
     mat = PipeMaterial(name="grade", SMYS=smys_mpa, SMTS=SMTS_OVER_SMYS * smys_mpa)
     kw = {"E": E_MPA, "nu": NU, "alpha_fab": alpha_fab}
