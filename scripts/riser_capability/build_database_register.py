@@ -48,6 +48,7 @@ INPUTS = (
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
     ("Metocean", "data/vessels/processed/metocean_criteria.csv", "", "rows"),
     ("Metocean", "data/environmental_load_cases/data.json", "rules", "load-case rule rows"),
+    ("Metocean", "data/regional_metocean/data.json", "regions", "regions"),
     ("Standards crosswalk", "data/riser_database/standards_crosswalk.csv", "", "rows"),
     ("Vessels (drillship basis)", "data/vessels/processed/drillship_basis.json", "dimensions_m", "drillship dimension rows"),
     ("Vessels", "data/vessels/processed/crane_summary.csv", "", "rows"),
@@ -207,6 +208,18 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
             if unresolved:
                 raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
         provenance = "source_id per cited value resolved in sources.yml"
+    elif selector == "regions":
+        records = array(read_json(root, relative)[selector], selector)
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        for row in records:
+            nested = [entry["citation_id"] for entry in array(row["current_profiles"], "current_profiles")]
+            if "wind_resource" in row:
+                nested.append(row["wind_resource"]["citation_id"])
+            unresolved = sorted({row["citation_id"], *nested} - set(sources["sources"]))
+            if unresolved:
+                raise ValueError(f"{relative}: {row['id']} citation ids {unresolved} are not in sources.yml")
+        provenance = "citation_id per region and nested entry resolved in sources.yml"
     elif selector == "dimensions_m":
         data = read_json(root, relative)
         count = len(array(data[selector], selector))
@@ -460,7 +473,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 12 | 2026-12-25 | Count the DNV-RP-F105 (2006) free-span safety factors (#7298). |",
              "| 13 | 2026-12-25 | Count the environmental load-case rules (#7288) under Metocean; resolve each citation_id in sources.yml. |",
              "| 14 | 2026-12-25 | Count the lateral pile p-y method catalogue (#7317) under Soil; resolve each source id in sources.yml. |",
-             "| 15 | 2026-12-25 | Count the solver-neutral case-spec examples (#7287) under Analysis inputs; resolve the source id of each cited value in sources.yml. |", "",
+             "| 15 | 2026-12-25 | Count the solver-neutral case-spec examples (#7287) under Analysis inputs; resolve the source id of each cited value in sources.yml. |",
+             "| 16 | 2026-12-25 | Count the regional metocean regions (#7308) under Metocean; resolve the citation_id of each region, current profile and wind resource in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

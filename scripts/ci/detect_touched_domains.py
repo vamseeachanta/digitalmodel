@@ -102,6 +102,8 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/free_span/", ("subsea",)),
     # Read by data_systems/environmental_load_cases.py (infrastructure-core) and counted by the register (subsea), #7288.
     ("data/environmental_load_cases/", ("infrastructure-core", "subsea")),
+    # Read by data_systems/regional_metocean.py (infrastructure-core) and free_span/span_cases.py, counted by the register (subsea), #7308.
+    ("data/regional_metocean/", ("infrastructure-core", "subsea")),
     # Read by geotechnical/lateral_pile_cases.py (specialized) and counted by the register (subsea), #7317.
     ("data/lateral_pile/", ("specialized", "subsea")),
     # Read by parametrics/case_spec_examples.py (tests in orcaflex-solver) and counted by the register (subsea), #7287.

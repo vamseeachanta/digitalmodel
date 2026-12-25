@@ -1,0 +1,1 @@
+- Count the regional metocean schema (`data/regional_metocean/`, #7308) (7 regions) as a Metocean row of the riser input-database register; the citation_id of each region, current profile and wind resource must resolve in `sources.yml`.

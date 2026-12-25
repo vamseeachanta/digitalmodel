@@ -685,3 +685,38 @@ def test_case_spec_example_without_cited_values_stops_generation(builder, inputs
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="no cited values"):
         builder.build_register(inputs)
+
+
+# #7308: the regional metocean schema is a Metocean register row; every region and nested source resolves.
+def test_regional_metocean_is_registered_with_resolved_citations(builder):
+    path = "data/regional_metocean/data.json"
+    regions = json.loads((ROOT / path).read_text(encoding="utf-8"))["regions"]
+    sources = yaml.safe_load((ROOT / "data/regional_metocean/sources.yml").read_text(encoding="utf-8"))["sources"]
+    cited = {r["citation_id"] for r in regions} | {c["citation_id"] for r in regions for c in r["current_profiles"]}
+    cited |= {r["wind_resource"]["citation_id"] for r in regions if "wind_resource" in r}
+    assert cited <= set(sources)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Metocean"
+    assert row["selector"] == "regions"
+    # Gulf of Mexico West and West-Central, Buchan Deep, Nantucket 44008, PIL200, Rottnest Island 02, Exmouth.
+    assert row["count"] == len(regions) == 7
+    assert row["unit"] == "regions"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
+
+
+@pytest.mark.parametrize("where", ["region", "current_profile", "wind_resource"])
+def test_regional_metocean_unresolved_citation_stops_generation(builder, inputs, where):
+    path = inputs / "data/regional_metocean/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if where == "region":
+        data["regions"][0]["citation_id"] = "missing-source"
+    elif where == "current_profile":
+        next(r for r in data["regions"] if r["current_profiles"])["current_profiles"][0]["citation_id"] = "missing-source"
+    else:
+        next(r for r in data["regions"] if "wind_resource" in r)["wind_resource"]["citation_id"] = "missing-source"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-source"):
+        builder.build_register(inputs)
