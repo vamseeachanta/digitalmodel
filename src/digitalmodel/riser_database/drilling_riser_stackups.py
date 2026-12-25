@@ -134,7 +134,10 @@ def source_value(row: dict[str, Any], field: str) -> float:
 
 
 def source_tensioners(row: dict[str, Any]) -> list[list[list[float]]]:
-    """Stroke-tension tables (m, kN) of the example's tensioner links, in link order."""
+    """Link length-tension tables (m, kN) of the example's tensioner links, in link order.
+
+    The source column is OrcaFlex SpringLength (total link length), not tensioner stroke.
+    """
     links = _read_include(_source_dir(row), _LINKS)["Links"]
     tables = []
     for name in TENSIONER_LINKS:
@@ -329,7 +332,7 @@ def base_case_spec(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[st
             "choke_and_kill": dict(row["choke_and_kill"]),
             "drill_pipe": dict(row["drill_pipe"]),
             "tensioners": {**row["tensioners"],
-                           "stroke_tension_m_kn": [list(p) for p in row["tensioners"]["stroke_tension_m_kn"]]},
+                           "link_length_tension_m_kn": [list(p) for p in row["tensioners"]["link_length_tension_m_kn"]]},
             "buoyancy": row["gaps"]["buoyancy"],
             "lmrp_bop": row["gaps"]["lmrp_bop"],
             "flex_joint": row["gaps"]["flex_joint_stiffness"],
