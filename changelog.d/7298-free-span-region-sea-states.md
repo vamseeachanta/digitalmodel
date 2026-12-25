@@ -1,0 +1,1 @@
+- Free-span case generator: `region_sea_states` selects sea states by region of `data/regional_metocean`, following its scatter references (#7298).

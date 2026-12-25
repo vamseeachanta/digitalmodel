@@ -11,6 +11,7 @@ Tests cover:
 - ReservoirModel (integrated analysis, export summary, well management)
 """
 
+import re
 import numpy as np
 import pandas as pd
 import pytest
@@ -356,9 +357,12 @@ class TestMaterialBalance:
         mb = MaterialBalance(rp)
         prod = _make_production_series(n_points=12, qi=1000.0)
         mb.add_production_data(prod)
-        result = mb.tank_material_balance(current_pressure=4000.0)
-        if result['ooip_estimate'] is not None:
-            assert result['ooip_estimate'] > 0
+        result = mb.tank_material_balance(
+            current_pressure=4000.0, initial_oil_fvf=1.19, water_fvf=1.0)
+        # Np = 304,218.30 STB (trapezoid of 1000 exp(-0.015 i), 30-day steps),
+        # Wp = 0.1 Np, gas = 500 scf/STB = Rs. F = 1.2 Np + 1.0 Wp = 395,483.78 rb.
+        # Eo = 0.01, Efw = 1.19 (3e-6 x 0.25 + 3e-6) / 0.75 x 1000 = 0.00595.
+        assert result['ooip_estimate'] == pytest.approx(24795221.600347195, rel=1e-6)
 
     def test_expansion_factors_reasonable(self):
         rp = _make_reservoir()
@@ -372,6 +376,422 @@ class TestMaterialBalance:
         assert result['water_expansion_factor'] > 1.0
         # Rock expansion should be > 1
         assert result['rock_expansion_factor'] > 1.0
+
+
+class TestTankMaterialBalanceHavlenaOdeh:
+    """Undersaturated oil OOIP, N = Np Bo / (Eo + Efw) (issue #5977).
+
+    Havlena and Odeh, JPT 15(8) 896 (1963), doi:10.2118/559-PA:
+    Eo = Bo - Boi, Efw = Boi (cw Swi + cf) / (1 - Swi) dp.
+    """
+
+    @staticmethod
+    def _mb(Bo=1.52, cw=3.7e-6, cf=3.7e-6, Swi=0.23, Np=100000.0, days=100.0,
+            gas_rate=0.0, water_rate=0.0):
+        reservoir = ReservoirProperties(
+            rock=RockProperties(porosity=0.21, permeability=100.0, compressibility=cf),
+            fluids=FluidProperties(oil_formation_volume_factor=Bo, water_compressibility=cw),
+            pvt=PVTProperties(pressure=4600.0, temperature=180.0, initial_pressure=5000.0),
+            water_saturation=Swi,
+        )
+        mb = MaterialBalance(reservoir)
+        rate = Np / days
+        start = datetime(2024, 1, 1)
+        mb.add_production_data([
+            ProductionData(well_id="W1", date=start + timedelta(days=d), oil_rate=rate,
+                           gas_rate=gas_rate, water_rate=water_rate)
+            for d in (0.0, days)
+        ])
+        return mb
+
+    def test_ooip_matches_textbook_hand_calculation(self):
+        # F = 152,000 rb; Eo = 0.010; Efw = 1.51 (8.51e-7 + 3.7e-6) / 0.77 x 400
+        result = self._mb().tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043334, rel=1e-6)
+
+    def test_unit_boi_control_case(self):
+        mb = self._mb(Bo=1.004, cw=0.0, Swi=0.0, Np=20000.0)
+        result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.0)
+        assert result['ooip_estimate'] == pytest.approx(3664233.576642333, rel=1e-6)
+
+    def test_numpy_int32_boi_accepted(self):
+        mb = self._mb(Bo=1.004, cw=0.0, Swi=0.0, Np=20000.0)
+        result = mb.tank_material_balance(np.int32(4600), initial_oil_fvf=np.int32(1))
+        assert result['ooip_estimate'] == pytest.approx(3664233.576642333, rel=1e-6)
+
+    def test_missing_boi_gives_no_estimate_and_warns(self):
+        with pytest.warns(UserWarning, match="initial_oil_fvf"):
+            result = self._mb().tank_material_balance(4600.0)
+        assert result['ooip_estimate'] is None
+
+    def test_solution_gas_is_not_counted_twice(self):
+        # Gp = 500 Mscf/d x 100 d = 50,000 Mscf = 100,000 STB x 500 scf/STB = Np Rs,
+        # so (Rp - Rs) Bg = 0 and N is the oil-only 11,201,281.98 STB.
+        mb = self._mb(gas_rate=500.0)
+        mb.reservoir.fluids.solution_gor = 500.0
+        mb.reservoir.fluids.gas_formation_volume_factor = 0.005
+        result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    def test_free_gas_withholds_estimate(self):
+        # 600 Mscf/d gives 60,000,000 scf > Np Rs = 50,000,000 scf.
+        mb = self._mb(gas_rate=600.0)
+        mb.reservoir.fluids.solution_gor = 500.0
+        with pytest.warns(UserWarning, match="free gas"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_gas_with_default_zero_solution_gor_withholds_estimate(self):
+        with pytest.warns(UserWarning, match="free gas"):
+            result = self._mb(gas_rate=1.0).tank_material_balance(
+                4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_produced_water_counted_with_bw(self):
+        # Wp = 100 x 100 = 10,000 STB; F = 152,000 + 10,000 x 1.0 = 162,000 rb.
+        result = self._mb(water_rate=100.0).tank_material_balance(
+            4600.0, initial_oil_fvf=1.51, water_fvf=1.0)
+        assert result['ooip_estimate'] == pytest.approx(11938208.430361982, rel=1e-6)
+
+    def test_produced_water_without_bw_withholds_estimate(self):
+        with pytest.warns(UserWarning, match="water_fvf"):
+            result = self._mb(water_rate=100.0).tank_material_balance(
+                4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("column", ["gas_rate", "water_rate", "oil_rate"])
+    def test_nan_rate_withholds_estimate(self, column):
+        mb = self._mb()
+        setattr(mb.production_history[1], column, float("nan"))
+        with pytest.warns(UserWarning, match="NaN"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51, water_fvf=1.0)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("column", ["gas_rate", "water_rate"])
+    def test_fully_missing_rate_column_withholds_estimate(self, column):
+        mb = self._mb()
+        for record in mb.production_history:
+            setattr(record, column, None)
+        with pytest.warns(UserWarning, match="missing"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51, water_fvf=1.0)
+        assert result['ooip_estimate'] is None
+
+    def test_zero_rock_compressibility_is_kept(self):
+        # Efw = 0, so N = 20,000 x 1.004 / 0.004 = 5,020,000 STB.
+        mb = self._mb(Bo=1.004, cw=0.0, cf=0.0, Swi=0.0, Np=20000.0)
+        result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.0)
+        assert result['ooip_estimate'] == pytest.approx(5020000.0, rel=1e-6)
+        assert result['rock_expansion_factor'] == 1.0
+
+    def test_missing_rock_compressibility_uses_default(self):
+        # cf = 3e-6 1/psi: Efw = 3e-6 x 400 = 0.0012; N = 20,080 / 0.0052.
+        mb = self._mb(Bo=1.004, cw=0.0, cf=None, Swi=0.0, Np=20000.0)
+        result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.0)
+        assert result['ooip_estimate'] == pytest.approx(3861538.4615384615, rel=1e-6)
+        assert result['rock_expansion_factor'] == pytest.approx(1.0012)
+
+    @pytest.mark.parametrize("cf", [float("nan"), -1e-6])
+    def test_invalid_rock_compressibility_rejected(self, cf):
+        with pytest.raises(ValueError, match="rock compressibility"):
+            self._mb(cf=cf).tank_material_balance(4600.0, initial_oil_fvf=1.51)
+
+    @pytest.mark.parametrize("bw", [float("nan"), 0.0, -1.0])
+    def test_invalid_water_fvf_rejected(self, bw):
+        with pytest.raises(ValueError, match="water_fvf"):
+            self._mb().tank_material_balance(4600.0, initial_oil_fvf=1.51, water_fvf=bw)
+
+    def test_numpy_int32_water_fvf_accepted(self):
+        result = self._mb(water_rate=100.0).tank_material_balance(
+            np.int32(4600), initial_oil_fvf=1.51, water_fvf=np.int32(1))
+        assert result['ooip_estimate'] == pytest.approx(11938208.430361982, rel=1e-6)
+
+    @pytest.mark.parametrize("boi", [float("nan"), float("inf"), 0.0, -1.2])
+    def test_invalid_boi_rejected(self, boi):
+        with pytest.raises(ValueError, match="initial_oil_fvf"):
+            self._mb().tank_material_balance(4600.0, initial_oil_fvf=boi)
+
+    @pytest.mark.parametrize("swi", [float("nan"), 1.0, -0.1])
+    def test_invalid_initial_water_saturation_rejected(self, swi):
+        mb = self._mb()
+        mb.reservoir.water_saturation = swi
+        with pytest.raises(ValueError, match="water saturation"):
+            mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+
+    @staticmethod
+    def _gas_case(**bubble_points):
+        # Review case: Gp = Np Rs, pressure 5,000 -> 4,600 psi.
+        mb = TestTankMaterialBalanceHavlenaOdeh._mb(gas_rate=500.0)
+        mb.reservoir.fluids.solution_gor = 500.0
+        mb.reservoir.fluids.gas_formation_volume_factor = 0.005
+        for field, value in bubble_points.items():
+            target = mb.reservoir.pvt if field == "bubble_point" else mb.reservoir.fluids
+            setattr(target, field, value)
+        return mb
+
+    @pytest.mark.parametrize("field", ["bubble_point", "bubble_point_pressure"])
+    def test_pressure_below_bubble_point_withholds_estimate(self, field):
+        # 4,600 psi < 4,700 psi: Rs < Rsi, Rsi is not given, so N is not established.
+        mb = self._gas_case(**{field: 4700.0})
+        with pytest.warns(UserWarning, match="bubble_point"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("field", ["bubble_point", "bubble_point_pressure"])
+    def test_initial_pressure_below_bubble_point_withholds_estimate(self, field):
+        # Initial 5,000 psi < 5,100 psi: the tank started saturated.
+        mb = self._gas_case(**{field: 5100.0})
+        with pytest.warns(UserWarning, match="bubble_point"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("bubble_points", [
+        {"bubble_point": 4500.0},
+        {"bubble_point_pressure": 4500.0},
+        {"bubble_point": 4500.0, "bubble_point_pressure": 4600.0},
+        {"bubble_point": np.int32(4600)},
+    ])
+    def test_pressure_at_or_above_bubble_point_keeps_estimate(self, bubble_points):
+        # 4,600 psi >= the bubble point, so the oil-only 11,201,281.98 STB stands.
+        mb = self._gas_case(**bubble_points)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    def test_one_bubble_point_below_is_enough_to_withhold(self):
+        mb = self._gas_case(bubble_point=4500.0, bubble_point_pressure=4700.0)
+        with pytest.warns(UserWarning, match="fluids.bubble_point_pressure"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("field", ["bubble_point", "bubble_point_pressure"])
+    def test_nan_bubble_point_withholds_estimate(self, field):
+        mb = self._gas_case(**{field: float("nan")})
+        with pytest.warns(UserWarning, match="cannot be checked"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_nan_pressure_with_bubble_point_withholds_estimate(self):
+        mb = self._gas_case(bubble_point=4500.0)
+        with pytest.warns(UserWarning, match="bubble_point"):
+            result = mb.tank_material_balance(float("nan"), initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("gas_saturation", [0.10, float("nan")])
+    def test_free_gas_saturation_withholds_estimate(self, gas_saturation):
+        # Swi 0.23 + So 0.67 + Sg 0.10 = 1: gas outside the oil phase.
+        mb = self._mb()
+        mb.reservoir.gas_saturation = gas_saturation
+        mb.reservoir.oil_saturation = 0.67
+        with pytest.warns(UserWarning, match="gas_saturation"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_round_off_gas_saturation_keeps_estimate(self):
+        # Sg = 1 - 0.18 - 0.82 = 1.1e-16 in floating point, not free gas.
+        # Efw = 1.51 (3.7e-6 x 0.18 + 3.7e-6) x 400 / 0.82 = 0.0032159317;
+        # N = 152,000 / 0.0132159317 = 11,501,270.09 STB.
+        mb = self._mb(Swi=0.18)
+        mb.reservoir.oil_saturation = 0.82
+        mb.reservoir.gas_saturation = 1.0 - 0.18 - 0.82
+        assert mb.reservoir.gas_saturation > 0.0
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11501270.08569848, rel=1e-6)
+
+
+    @staticmethod
+    def _mid_pressure_case(pressure, mid_gas_rate=500.0, end_gas_rate=500.0):
+        # pb = 4,500 psi; endpoints 5,000 and 4,600 psi; a pressure recorded on
+        # day 50 (20 Feb 2024). Oil stays 1,000 STB/d, so Np = 100,000 STB.
+        mb = TestTankMaterialBalanceHavlenaOdeh._gas_case(bubble_point=4500.0)
+        mid = datetime(2024, 2, 20)
+        mb.add_pressure_data(mid, pressure)
+        mb.production_history[0].gas_rate = mid_gas_rate
+        mb.production_history[1].gas_rate = end_gas_rate
+        mb.add_production_data([ProductionData("W1", mid, 1000.0, mid_gas_rate)])
+        return mb
+
+    def test_recorded_pressure_below_bubble_point_withholds_estimate(self):
+        # Review case: 4,400 psi on day 50 < 4,500 psi. Gp by then
+        # is 600 x 50 x 1,000 = 30e6 scf > Np Rs = 50,000 x 500 = 25e6 scf.
+        mb = self._mid_pressure_case(4400.0, mid_gas_rate=600.0, end_gas_rate=200.0)
+        with pytest.warns(UserWarning, match="recorded on 2024-02-20"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("pressure", [4550.0, np.int32(4500)])
+    def test_recorded_pressures_above_bubble_point_keep_estimate(self, pressure):
+        # Every pressure >= 4,500 psi and Gp = 500 Mscf/d x 100 d = Np Rs at all
+        # times, so the oil-only 11,201,281.98 STB stands.
+        mb = self._mid_pressure_case(pressure)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_oil'] == pytest.approx(100000.0)
+        assert result['cumulative_gas'] == pytest.approx(50000.0)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    def test_nan_recorded_pressure_withholds_estimate(self):
+        mb = self._mid_pressure_case(float("nan"))
+        with pytest.warns(UserWarning, match="recorded on 2024-02-20"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_recorded_pressure_without_bubble_point_is_not_checked(self):
+        # No bubble point given: nothing to compare with, as before.
+        mb = self._mb()
+        mb.add_pressure_data(datetime(2024, 2, 20), 1000.0)
+        result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043334, rel=1e-6)
+
+    def test_survey_later_on_last_production_day_is_checked(self):
+        # Records at 00:00 on 2024-01-01 and 2024-04-10; a 4,400 psi survey at
+        # 10:00 on 2024-04-10 is on a production day and below pb = 4,500 psi.
+        mb = self._gas_case(bubble_point=4500.0)
+        mb.add_pressure_data(datetime(2024, 4, 10, 10, 0), 4400.0)
+        with pytest.warns(UserWarning, match="recorded on 2024-04-10"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_survey_earlier_on_first_production_day_is_checked(self):
+        # Records at 08:00; a 4,400 psi survey at 00:00 on the first day.
+        mb = self._gas_case(bubble_point=4500.0)
+        for record in mb.production_history:
+            record.date = record.date + timedelta(hours=8)
+        mb.add_pressure_data(datetime(2024, 1, 1), 4400.0)
+        with pytest.warns(UserWarning, match="recorded on 2024-01-01"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_survey_outside_production_days_is_not_checked(self):
+        # A 4,400 psi survey the day after the last record is out of range.
+        mb = self._gas_case(bubble_point=4500.0)
+        mb.add_pressure_data(datetime(2024, 4, 11), 4400.0)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    def test_survey_without_date_is_not_checked(self):
+        # A NaT survey date cannot be placed in the production period.
+        mb = self._gas_case(bubble_point=4500.0)
+        mb.pressure_history.append((pd.NaT, 4400.0))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    @pytest.mark.parametrize("missing", [None, pd.NA])
+    def test_missing_recorded_pressure_without_bubble_point_keeps_estimate(
+            self, missing):
+        mb = self._mb()
+        mb.add_pressure_data(datetime(2024, 2, 20), missing)
+        result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043334, rel=1e-6)
+
+    @pytest.mark.parametrize("missing", [None, pd.NA])
+    def test_missing_recorded_pressure_with_bubble_point_withholds_estimate(
+            self, missing):
+        mb = self._gas_case(bubble_point=4500.0)
+        mb.add_pressure_data(datetime(2024, 2, 20), missing)
+        with pytest.warns(UserWarning, match="recorded on 2024-02-20"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_earlier_gas_excess_withholds_estimate(self):
+        # Review case: every pressure clears pb = 4,500 psi. By
+        # day 50 Gp = 600 x 50 x 1,000 = 30e6 scf > Np Rs = 50,000 x 500 =
+        # 25e6 scf; the next 50 days add (600 + 200) / 2 x 50 x 1,000 = 20e6,
+        # so the final Gp = 50e6 = Np Rs hides the excess.
+        mb = self._mid_pressure_case(4550.0, mid_gas_rate=600.0, end_gas_rate=200.0)
+        with pytest.warns(UserWarning, match="2024-02-20"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_gas'] == pytest.approx(50000.0)
+        assert result['ooip_estimate'] is None
+
+    def test_earlier_gas_shortfall_keeps_estimate(self):
+        # Control: 400 then 600 Mscf/d. Day 50: Gp = (400 + 400) / 2 x 50 x
+        # 1,000 = 20e6 <= 25e6 scf; day 100: 20e6 + (400 + 600) / 2 x 50 x
+        # 1,000 = 45e6 <= 50e6 scf. N stays 11,201,281.98 STB.
+        mb = self._mid_pressure_case(4550.0, mid_gas_rate=400.0, end_gas_rate=600.0)
+        mb.production_history[0].gas_rate = 400.0
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_gas'] == pytest.approx(45000.0)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    @pytest.mark.parametrize("day0_gas, day100_gas, peak_gas", [
+        (600.0, 400.0, "2.75e+07"),
+        (1000.0, np.int32(0), "3.75e+07"),
+    ])
+    def test_gas_excess_inside_interval_withholds_estimate(
+            self, day0_gas, day100_gas, peak_gas):
+        # Review cases A and B: oil 1,000 STB/d, Rs = 500, records
+        # on days 0 and 100 only. h = gas x 1,000 - 500 x 1,000 scf/d falls
+        # from h0 > 0 to h1 < 0, so Gp - Np Rs peaks at tau = h0 x 100 /
+        # (h0 - h1) = 50 d (20 Feb 2024). A: Gp = 600 x 50 - 200 x 50^2 / 200
+        # = 27,500 Mscf = 27.5e6 scf > Np Rs = 25e6. B: Gp = 1,000 x 50 -
+        # 1,000 x 50^2 / 200 = 37,500 Mscf = 37.5e6 scf > 25e6. The final
+        # Gp = 50,000 Mscf = Np Rs in both, so a check at records only passed.
+        mb = self._gas_case(bubble_point=4500.0)
+        mb.production_history[0].gas_rate = day0_gas
+        mb.production_history[1].gas_rate = day100_gas
+        with pytest.warns(UserWarning,
+                          match=rf"{re.escape(peak_gas)} scf by 2024-02-20 00:00"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_gas'] == pytest.approx(50000.0)
+        assert result['ooip_estimate'] is None
+
+    def test_interior_peak_below_solution_gas_keeps_estimate(self):
+        # Control: 200, 600, 400 Mscf/d on days 0, 50, 100. Day 50: Gp =
+        # 400 x 50 = 20,000 Mscf, excess 20e6 - 25e6 = -5e6 scf. Second
+        # interval: h0 = 1e5, h1 = -1e5 scf/d, tau = 25 d, peak excess =
+        # -5e6 + 1e5 x 25 / 2 = -3.75e6 scf < 0. Final Gp = 20,000 + 25,000 =
+        # 45,000 Mscf. N stays 11,201,281.98 STB.
+        mb = self._mid_pressure_case(4550.0, mid_gas_rate=600.0, end_gas_rate=400.0)
+        mb.production_history[0].gas_rate = 200.0
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_gas'] == pytest.approx(45000.0)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    def test_fractional_day_history_is_not_truncated(self):
+        # Review case: 1,000 STB/d for 36 hours. Np = 1,500 STB,
+        # F = 1,500 x 1.52 = 2,280 rb, N = 2,280 / 0.0135698753246753 =
+        # 168,019.23 STB (truncating to 1 day gave 1,000 STB, 112,012.82 STB).
+        mb = self._mb(Np=1500.0, days=1.5)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_oil'] == pytest.approx(1500.0)
+        assert result['ooip_estimate'] == pytest.approx(168019.22976065, rel=1e-6)
+
+    def test_fractional_day_gas_check_uses_same_time(self):
+        # 36 hours at Rs = 500 and 500 Mscf/d: Gp = 750 Mscf = 750,000 scf =
+        # Np Rs = 1,500 x 500, so no excess and N = 168,019.23 STB.
+        mb = self._mb(Np=1500.0, days=1.5, gas_rate=500.0)
+        mb.reservoir.fluids.solution_gor = 500.0
+        mb.production_history[1].gas_rate = np.int32(500)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_gas'] == pytest.approx(750.0)
+        assert result['ooip_estimate'] == pytest.approx(168019.22976065, rel=1e-6)
+
+    def test_two_wells_withhold_estimate(self):
+        # Review case: W1 and W2 each give 100,000 STB, so the
+        # tank N is 304,000 / 0.0135698753246753 = 22,402,563.97 STB; the single
+        # trapezoid would give half. Not supported, so no estimate.
+        mb = self._mb()
+        mb.add_production_data([ProductionData("W2", r.date, 1000.0)
+                                for r in mb.production_history])
+        with pytest.warns(UserWarning, match="2 wells"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
 
 
 # ===========================================================================
