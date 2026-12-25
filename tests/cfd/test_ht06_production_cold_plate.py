@@ -112,3 +112,27 @@ def test_verdict_unusual_inputs():
     ints = [np.int32(1), np.int32(2)]                                       # NumPy integer flows match 1.0 / 2.0
     v, _ = rd.judge([_cmp(1.0, 1.0, 1.0), _cmp(2.0, 1.0, 1.0)], _grid(0.1, 0.1, (1.0, 2.0)), ints, 5.0)
     assert v == {"r_heater_mean_k_w": True, "dp_ports_pa": True}
+
+
+def test_nan_on_any_grid_is_not_established():
+    rd = load_reduce()
+    for pos in range(3):
+        vals = [1080.0, 1081.0, 1082.0]
+        vals[pos] = float("nan")
+        runs = [{"model": "resolved", "grid": g, "flow_l_min": 1.0, "x": v} for g, v in zip(rd.GRIDS, vals)]
+        s = rd.study(runs, "resolved", 1.0, "x")
+        assert not np.isfinite(rd.uncertainty_pct(s)), pos                # max/min skip a medium NaN
+    flows = [1.0, 1.5, 2.0]
+    grid = _grid(0.1, 0.1)
+    for q in flows:                                                       # finite U but NaN reference values
+        grid["resolved"][str(q)]["dp_ports_pa"]["values"] = [1080.0, float("nan"), 1082.0]
+    v, basis = rd.judge([_cmp(q, 1.0, 3.0) for q in flows], grid, flows, 5.0)
+    assert v == {"r_heater_mean_k_w": True, "dp_ports_pa": None}
+    assert "not finite" in basis["dp_ports_pa"]
+
+
+def test_negative_uncertainty_is_refused():
+    rd = load_reduce()
+    flows = [1.0, 1.5, 2.0]
+    v, _ = rd.judge([_cmp(q, 5.5, 1.0) for q in flows], _grid(-1.0, 0.1), flows, 5.0)
+    assert v == {"r_heater_mean_k_w": None, "dp_ports_pa": True}          # 5.5 + (-1) would pass

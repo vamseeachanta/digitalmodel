@@ -136,7 +136,7 @@ def study(runs, model, flow, key):
     except GridConvergenceError as e:
         vals = [pick[x] for x in GRIDS]
         return {"state": f"no order: {e}", "values": vals,
-                "half_range_pct": 100 * (max(vals) - min(vals)) / 2 / abs(pick["fine"])}
+                "half_range_pct": 100 * float(np.ptp(vals)) / 2 / abs(pick["fine"])}  # ptp keeps a NaN
     return {"state": "oscillatory" if g.oscillatory else "monotonic", "order": g.p, "extrapolated": g.f_ext,
             "gci_fine_pct": g.gci_fine_pct, "values": [pick[x] for x in GRIDS],
             "asymptotic_ratio": g.asymptotic_ratio}
@@ -162,7 +162,8 @@ def judge(compare, grid, flows, lim):
 
     A flow passes when |error| + U <= lim and fails when |error| - U > lim, where U is the
     resolved reference's grid uncertainty at that flow. Anything else, a flow that was not
-    compared, or a NaN, leaves the criterion not established.
+    compared, a NaN in the error, in U or in the reference's grid values, or a negative U,
+    leaves the criterion not established.
     """
     by_flow = {float(c["flow_l_min"]): c for c in compare}
     verdict, basis = {}, {}
@@ -176,8 +177,11 @@ def judge(compare, grid, flows, lim):
             e = abs(float(c[f"{k}_error_pct"]))
             ref = {float(f): v for f, v in (grid.get("resolved") or {}).items()}.get(float(q)) or {}
             u = uncertainty_pct(ref.get(k))
-            if not (np.isfinite(e) and np.isfinite(u)):
-                states.append((None, f"{q} L/min: error or grid uncertainty not finite"))
+            vals = np.asarray((ref.get(k) or {}).get("values", []), dtype=float)
+            if not (np.isfinite(e) and np.isfinite(u) and np.isfinite(vals).all()):
+                states.append((None, f"{q} L/min: error, grid uncertainty or grid values not finite"))
+            elif u < 0:
+                states.append((None, f"{q} L/min: grid uncertainty {u:.3f} is negative"))
             elif e + u <= lim:
                 states.append((True, f"{q} L/min: |{e:.3f}| + {u:.3f} <= {lim} %"))
             elif e - u > lim:

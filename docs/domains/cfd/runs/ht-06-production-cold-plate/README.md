@@ -71,7 +71,7 @@ py reduce.py <runs>
 py reduce.py --rejudge   # recompute the verdict of the committed results.json; no runs needed
 ```
 
-- **Inputs the reduction accepts.** Flows are matched as floats (so NumPy integer flows match 1.0 and 2.0). A NaN difference or uncertainty, a missing grid study, or a flow without both models leaves a criterion not established (`null`), never pass. An all-zero grid study or an empty monitor file still raises an error; these are run scripts, not a library.
+- **Inputs the reduction accepts.** Flows are matched as floats (so NumPy integer flows match 1.0 and 2.0). A NaN difference or uncertainty, a NaN on any of the three resolved grids (the half-range uses `np.ptp`, which keeps a NaN, and `judge` also checks the grid values), a negative uncertainty, a missing grid study, or a flow without both models leaves a criterion not established (`null`), never pass. An all-zero grid study or an empty monitor file still raises an error; these are run scripts, not a library.
 
 - **Runs.** Each call solves for at most `--budget` seconds (default 540), writes and stops; `--resume` continues the case from its last write. All runs used 4 ranks (hierarchical 2 × 2 partition, checksum in `results.json`) under `nice 19`, on a host shared with another CFD job.
 - **Run lengths.** Resolved: coarse grids ran 1000 to 1500 iterations; medium grids 600 to 800 and fine grids 500 to 600, each started from the next coarser grid or from another flow. Porous: every run went 1500 iterations from a uniform start.
