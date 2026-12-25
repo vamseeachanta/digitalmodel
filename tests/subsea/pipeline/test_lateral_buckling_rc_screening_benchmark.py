@@ -324,6 +324,14 @@ def test_straight_pipe_index_hand_value():
     assert row["hobbs_3_utilisation"] == pytest.approx(1.196, abs=1e-3)
 
 
+def test_main_refuses_a_header_only_table(tmp_path):
+    header = (DOC_DIR / "rc_length_table.csv").read_text(encoding="utf-8")
+    (tmp_path / "rc_length_table.csv").write_text(
+        header.splitlines()[0] + "\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="no data rows"):
+        screening.main(["--out", str(tmp_path)])
+
+
 def test_numpy_scalar_inputs_match_text_inputs():
     text = _rc_rows()[:1]
     typed = [{**text[0],
