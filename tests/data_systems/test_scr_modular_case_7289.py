@@ -76,7 +76,12 @@ def test_row_reproduces_the_cited_a05_example():
     assert line["contents"]["density_te_m3"] == pytest.approx(0.272313877, rel=1e-12)
     assert line["contents"]["pressure_kpa"] == pytest.approx(41368.5438, rel=1e-12)
     assert out["structure"]["vessel"] == ref["structure"]["vessel"]
-    assert out["environment"] == ref["environment"]
+    # The example states no drag basis; the writer adds the row's kinematic
+    # viscosity and Reynolds-number basis (test_scr_modular_drag_table_7289.py).
+    env = dict(out["environment"])
+    assert env.pop("kinematic_viscosity_m2_s") == pytest.approx(1.3935456e-6, rel=1e-12)
+    assert env.pop("reynolds_number_calculation") == "Flow direction"
+    assert env == ref["environment"]
     assert out["analysis"] == ref["analysis"]
 
 
