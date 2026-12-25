@@ -72,6 +72,13 @@ that report prints ``h/D < 0.5`` over both coefficient columns, so only the
 first column, ``0 < h/D < 0.5``, is applied; deeper trenches are not
 established.
 
+``typical_hang_off_angle_screen`` compares hang-off angles (from vertical)
+with the range a 2007 MMS TA&R project 572 report gives as typical for SCRs,
+8 to 24 deg (page 24 of 98, section 7.2). The range is industry practice as
+the report states it, not a design limit: an angle outside it is flagged, not
+refused. The Orcina A05 semisubmersible rows (7 deg, vessel axes) lie 1 deg
+below it.
+
 Not covered (see #7289): as-built field configurations, TLP hosts,
 site soil at a named field, ranges wider than those design bases, and in the modular writer the source's
 segment lengths along the straked, riser pipe and flowline runs,
@@ -440,6 +447,61 @@ def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "od_over_wall": span([float(r["od_m"]) / float(r["wall_thickness_m"]) for r in rows]),
         "host_types": tuple(sorted({r["host_type"] for r in rows})),
         "row_count": len(rows),
+    }
+
+
+TYPICAL_HANG_OFF_ANGLE_RANGE: dict[str, Any] = {
+    "minimum_deg": 8.0,
+    "maximum_deg": 24.0,
+    "axes": "from vertical",
+    "status": "cited",
+    "basis": "industry practice as the report states it; not a design limit",
+    "citation": {
+        "title": "Deepwater Riser Design, Fatigue Life and Standards Study Report",
+        "publisher": "J P Kenny, Inc., prepared for the US Department of the Interior, "
+                     "Minerals Management Service (TA&R project 572)",
+        "document": "86330-20-R-RP-005 Revision 1",
+        "date": "2007-10-22",
+        "locator": "page 24 of 98, section 7.2 (SCR Configuration)",
+        "url": "https://www.bsee.gov/sites/bsee.gov/files/research-reports/572aa.pdf",
+        "retrieved": "2026-12-25",
+    },
+}
+
+
+def typical_hang_off_angle_screen(angles_deg) -> dict[str, Any]:
+    """Flag SCR hang-off angles outside the cited typical range (#7289).
+
+    ``angles_deg`` are hang-off angles from vertical, in degrees, each in
+    ``[0, 90)``. The range is ``TYPICAL_HANG_OFF_ANGLE_RANGE`` (8 to 24 deg,
+    MMS TA&R project 572 report, page 24 of 98, section 7.2), bounds included.
+    Each entry of ``angles`` holds the angle, ``within_typical_range`` and
+    ``outside_by_deg`` (0 inside, else the distance to the nearer bound);
+    ``outside`` lists the angles outside, in input order. An angle outside is
+    not refused: the range is typical practice, not a criterion. Catalogue
+    angles in vessel axes (``data/scr_configurations``) exclude host trim.
+    """
+    values = list(angles_deg)
+    if not values:
+        raise ValueError("typical_hang_off_angle_screen needs at least one angle")
+    lo = TYPICAL_HANG_OFF_ANGLE_RANGE["minimum_deg"]
+    hi = TYPICAL_HANG_OFF_ANGLE_RANGE["maximum_deg"]
+    angles = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"hang-off angle must be a number of degrees, got {value!r}")
+        angle = float(value)
+        if not math.isfinite(angle) or not 0.0 <= angle < 90.0:
+            raise ValueError(f"hang-off angle from vertical must be in [0, 90) deg, got {value!r}")
+        outside_by = max(lo - angle, angle - hi, 0.0)
+        angles.append({"angle_deg": angle, "within_typical_range": outside_by == 0.0,
+                       "outside_by_deg": outside_by})
+    return {
+        "range_deg": (lo, hi),
+        "axes": TYPICAL_HANG_OFF_ANGLE_RANGE["axes"],
+        "angles": angles,
+        "outside": [a["angle_deg"] for a in angles if not a["within_typical_range"]],
+        "source": TYPICAL_HANG_OFF_ANGLE_RANGE["citation"]["locator"],
     }
 
 
