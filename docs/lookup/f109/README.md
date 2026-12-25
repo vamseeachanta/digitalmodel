@@ -18,8 +18,10 @@ check.
 
 **The verdicts are the module's, not DNV-RP-F109's.** The table holds C_H 2.5, C_Z 1.5 and KC
 anchor 4 in every cell: the module's test values, not the RP's Tables 3-9 and 3-10, which depend on
-M* and K*. In wave-dominated cells the RP's coefficients are larger, so there the table's ratio is
-higher than an RP check would give and a `stable_` pass is not an RP pass (see "Values and sources").
+M* and K*. The difference runs both ways. With little current and a low K*, the RP's demand is
+higher: at M* 0, K* 10, mu 0.6 it is 12.43 q against the table's 5.67 q. At a high K* or with
+current it is lower: at M* 0, K* 100, mu 0.6 it is 3.79 q. So a table verdict can differ from an
+RP verdict either way, and a `stable_` pass is not an RP pass (see "Values and sources").
 
 Generalised lateral stability (clause 3.5) is OPEN in the module, so it has no table.
 
@@ -79,7 +81,7 @@ r.flags     # {"low_kc": False}: True means the cell is in the branch of #6253
   Tp; above about 1/15 the sea state is not physical, and those cells are kept for completeness).
 * `lookup_stability` interpolates log10 of the required weight, then divides into the point's own
   W_s. So the ratio is exact along W_s, because W_required does not depend on W_s. It refuses a
-  NaN or infinite input (the generic `lookup` does not, #6170).
+  NaN or infinite input, as the generic `lookup` also does (#6170).
 * **Uplift never governs.** With no passive resistance, the lateral requirement F_H/mu + F_Z is
   never below the uplift requirement F_Z, so `governing_` is `absolute_lateral` in every cell.
 * **Factored use.** The table is unfactored (gamma_SC = 1). Divide a ratio by gamma_SC for the
@@ -211,17 +213,17 @@ disagreement. The cells are in `tests/lookup/data/f109_deckhand_cells.json`.
 
 | Value | Used | Checked against | Status |
 |---|---|---|---|
-| Friction 0.2 on clay, 0.6 on sand (concrete-coated pipe), attributed to DNV-RP-F109 | not fixed: mu is an axis, 0.1 to 1.0 | Technical Toolboxes help, "Absolute Stability Method Analysis" (read); DNV-RP-F109 (October 2010) section 3.4.6, read by the second reader | two sources (one read by the worker) |
-| Seabed roughness z0: silt and clay 5e-6, fine sand 1e-5, medium sand 4e-5, coarse sand 1e-4 m | soil columns | DNV-RP-F109 (October 2010) Table 3-1, read by the second reader | one source (not re-read by the worker) |
-| k_U = 0.5 (sqrt(2 ln tau) + 0.5772/sqrt(2 ln tau)), tau = T/Tu, T = 3 h | step 2 | DNV-RP-F109 (October 2010) Eq. (3.15), read by the second reader. It is the Gumbel approximation of the expected maximum of tau Rayleigh amplitudes with Us = 2 sigma: at 1,000 amplitudes 1.9361 against 1.9280 from integrating the exact maximum distribution | one source (not re-read by the worker) |
-| T* = Tu (k_T = 1) | step 2 | departs from DNV-RP-F109 (October 2010) Eq. (3.16), read by the second reader, which raises k_T above 1 where Tn/Tu <= 0.2 (here Tu above about 10.1 s, with Tn = sqrt(40 / 9.80665) = 2.020 s). T* enters only KC*, so cells outside the low-KC branch are unchanged; inside it a smaller KC* raises C_H | **assumed**, departs from the RP |
-| C_H 2.5, C_Z 1.5, KC anchor 4 | fixed | the module's own tests; not Table 3-9 or 3-10 values. Per the second reader's reading of the 2010 edition, the RP's C*_Y runs from 13.0 down to 1.00 and its low-K* rule is anchored at K* = 2.5, so in wave-dominated cells the RP's demand is higher (at M* 0, K* 10, mu 0.6: 12.43 q against the table's 5.67 q) | not a code value; **lower demand than the RP** in wave-dominated cells |
+| Friction 0.2 on clay, 0.6 on sand (concrete-coated pipe), attributed to DNV-RP-F109 | not fixed: mu is an axis, 0.1 to 1.0 | Technical Toolboxes help, "Absolute Stability Method Analysis" (read); DNV-RP-F109 (October 2010) section 3.4.6, checked in review | two sources |
+| Seabed roughness z0: silt and clay 5e-6, fine sand 1e-5, medium sand 4e-5, coarse sand 1e-4 m | soil columns | DNV-RP-F109 (October 2010) Table 3-1 (checked in review) | one source |
+| k_U = 0.5 (sqrt(2 ln tau) + 0.5772/sqrt(2 ln tau)), tau = T/Tu, T = 3 h | step 2 | DNV-RP-F109 (October 2010) Eq. (3.15), checked in review. It is the Gumbel approximation of the expected maximum of tau Rayleigh amplitudes with Us = 2 sigma: at 1,000 amplitudes 1.9361 against 1.9280 from integrating the exact maximum distribution | one source |
+| T* = Tu (k_T = 1) | step 2 | departs from DNV-RP-F109 (October 2010) Eq. (3.16) (checked in review), which raises k_T above 1 where Tn/Tu <= 0.2 (here Tu above about 10.1 s, with Tn = sqrt(40 / 9.80665) = 2.020 s). T* enters only KC*, so cells outside the low-KC branch are unchanged; inside it a smaller KC* raises C_H | **assumed**, departs from the RP |
+| C_H 2.5, C_Z 1.5, KC anchor 4 | fixed | the module's own tests; not Table 3-9 or 3-10 values. In the 2010 edition (Tables 3-9 and 3-10, checked in review) C*_Y and C*_Z depend on M* and K*, and the low-K* rule is anchored at K* = 2.5. At M* 0 they fall with K*: C*_Y 4.55, 2.40, 2.15, 1.52 and C*_Z 4.85, 2.26, 2.01, 1.26 at K* 10, 40, 50, 100. Demand per unit q at mu 0.6 is then 12.43, 6.26, 5.59 and 3.79 q, against the table's 2.5/0.6 + 1.5 = 5.67 q; at mu 0.2, K* 100 it is 8.86 q against 14.00 q | not a code value; **higher or lower demand than the RP** |
 | gamma_SC 1 | fixed | unfactored by choice | not a code value |
 | JONSWAP, gamma from Tp/sqrt(Hs) | module | the module's spectral helper (unchanged) | module |
 
-Table 4: Sources. No licensed text is quoted. The worker read no copy of the standard; the second
-reader read the October 2010 edition, and the 2021 edition, which the module manifest names, was
-not read. The Deckhand tool says it follows the October 2010 edition,
+Table 4: Sources. No licensed text is quoted. The values marked "checked in review" were read in
+review from the October 2010 edition; the 2021 edition, which the module manifest names, was not
+read. The Deckhand tool says it follows the October 2010 edition,
 amended November 2011.
 
 ## Not covered
