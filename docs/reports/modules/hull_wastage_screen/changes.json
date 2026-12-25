@@ -13,5 +13,10 @@
     "change": "Adds the unstiffened plate path of buckling.py: elastic plate buckling worked by hand at the measured lower bound (utilization 0.638 ACCEPT at 50 MPa, 1.149 RENEW at 90 MPa), the inelastic, transverse and shear refusals and a two-case combination. The review found no status-changing defect; finding F5 records that the result omits the elastic stress it rests on. The stiffened-panel path stays a follow-up.",
     "date": "2026-12-25",
     "revision": "C"
+  },
+  {
+    "change": "Adds tm_csv.py: the CSR plate read from a one-row CSV with its SHA-256 provenance, the imported element screening as the inline one, and four refusals with their row and field. Finding F6, fixed in this revision: an element ID with surrounding whitespace was accepted, so 'plate' and ' plate' were screened as two elements; the reader and assess() now refuse it. No status of a valid input changes.",
+    "date": "2026-12-25",
+    "revision": "D"
   }
 ]
