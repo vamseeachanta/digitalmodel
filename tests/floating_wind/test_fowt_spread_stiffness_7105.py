@@ -126,6 +126,7 @@ def test_h25_full_matrix_matches_linearisation():
     np.array([math.nan, 0, 0, 0, 0, 0]),
     np.array([0, 0, math.inf, 0, 0, 0]),
     "000000",
+    [True, 0, 0, 0, 0, 0],
 ])
 def test_f37_bad_position_refused(q0):
     model, _ = spread_model()

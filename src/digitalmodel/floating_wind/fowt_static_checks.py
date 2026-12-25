@@ -285,15 +285,17 @@ def mooring_stiffness(model: Model, q0: np.ndarray, step: float = 0.01,
     ``step`` (m) and ``angle`` (rad) are the finite-difference increments and
     must be finite and positive; a boolean is refused (F35, issue 7105).
     ``q0`` must hold six finite real numbers. It is copied as floats, so an
-    integer array no longer truncates the step to zero, and a boolean array is
-    refused (F37, issue 7105).
+    integer array no longer truncates the step to zero, and a boolean array, or
+    a list holding a boolean, is refused (F37, issue 7105).
     """
     for name, value in (("step", step), ("angle", angle)):
         if (isinstance(value, bool) or not isinstance(value, (int, float))
                 or not math.isfinite(value) or value <= 0.0):
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
     raw = np.asarray(q0)
-    if (raw.shape != (6,) or raw.dtype == np.bool_
+    mixed_bool = raw.dtype == object or any(
+        isinstance(x, (bool, np.bool_)) for x in (q0 if isinstance(q0, (list, tuple)) else ()))
+    if (raw.shape != (6,) or raw.dtype == np.bool_ or mixed_bool
             or not np.issubdtype(raw.dtype, np.number)
             or np.issubdtype(raw.dtype, np.complexfloating)
             or not np.all(np.isfinite(raw))):
