@@ -1,8 +1,9 @@
 """Tests for the API RP 1102 stress combination and checks (#4670, part).
 
 Independent cross-check (hand calc, recorded here): for D = 12.75 in,
-t_w = 0.25 in, p = 1000 psi the mean-diameter Barlow hoop stress is
-1000 * 12.5 / 0.5 = 25000 psi. With S_He = 2000, dS_H = 3000, dS_L = 1000,
+t_w = 0.25 in, p = 1000 psi the mean-diameter hoop stress is
+1000 * 12.5 / 0.5 = 25000 psi and the Barlow (outside-diameter) hoop stress
+is 1000 * 12.75 / 0.5 = 25500 psi. With S_He = 2000, dS_H = 3000, dS_L = 1000,
 no thermal stress and nu = 0.3: S1 = 30000, S2 = 1000 + 0.3 * 27000 = 9100,
 S3 = -1000 psi, and the von Mises stress from the expanded form
 sqrt(S1^2 + S2^2 + S3^2 - S1*S2 - S2*S3 - S3*S1) is 27384.48 psi.
@@ -17,6 +18,7 @@ import pytest
 from digitalmodel.pipelines.api_rp_1102 import (
     barlow_hoop_stress,
     crossing_stress_check,
+    mean_diameter_hoop_stress,
 )
 
 BASE = dict(
@@ -26,12 +28,19 @@ BASE = dict(
 )
 
 
-def test_barlow_hoop_stress_uses_mean_diameter():
-    assert barlow_hoop_stress(1000.0, 12.75, 0.25) == pytest.approx(25000.0)
+def test_mean_diameter_hoop_stress():
+    assert mean_diameter_hoop_stress(1000.0, 12.75, 0.25) == pytest.approx(25000.0)
 
 
-def test_barlow_accepts_numpy_integers():
-    assert barlow_hoop_stress(np.int32(1000), np.int64(12), np.int32(1)) == pytest.approx(5500.0)
+def test_barlow_hoop_stress_uses_outside_diameter():
+    assert barlow_hoop_stress(1000.0, 12.75, 0.25) == pytest.approx(25500.0)
+
+
+def test_hoop_stresses_accept_numpy_integers():
+    # 1000 * (12 - 1) / 2 = 5500; 1000 * 12 / 2 = 6000.
+    args = (np.int32(1000), np.int64(12), np.int32(1))
+    assert mean_diameter_hoop_stress(*args) == pytest.approx(5500.0)
+    assert barlow_hoop_stress(*args) == pytest.approx(6000.0)
 
 
 def test_principal_and_effective_stress_hand_calc():
@@ -43,7 +52,9 @@ def test_principal_and_effective_stress_hand_calc():
     assert r.effective_stress == pytest.approx(27384.48, abs=0.01)
     assert r.allowable_stress == pytest.approx(37440.0)
     assert r.effective_utilisation == pytest.approx(27384.48 / 37440.0, rel=1e-6)
-    assert r.hoop_utilisation == pytest.approx(25000.0 / 37440.0)
+    assert r.hoop_pressure_stress == pytest.approx(25000.0)
+    assert r.barlow_hoop_stress == pytest.approx(25500.0)
+    assert r.hoop_utilisation == pytest.approx(0.68109, abs=1e-5)  # 25,500 / 37,440
     assert r.stress_checks_pass
 
 
@@ -111,7 +122,8 @@ def test_verdict_is_not_named_as_a_crossing_pass():
     assert "fatigue checks are not evaluated" in CrossingStressResult.stress_checks_pass.__doc__
     assert "NOT an RP 1102 crossing pass" in CrossingStressResult.stress_checks_pass.__doc__
     assert "NOT a full RP 1102 crossing check" in mod.__doc__
-    assert "7th edition (December 2007, reaffirmed 2017 and 2024)" in mod.__doc__
+    assert "7th edition (December 2007), with Errata 5" in mod.__doc__
+    assert "reaffirmed" not in mod.__doc__
 
 
 def test_large_cyclic_longitudinal_stress_is_not_a_crossing_verdict():
@@ -143,27 +155,94 @@ HOOP_ONLY = dict(outside_diameter=12.75, wall_thickness=0.25, pressure=1000.0,
 def test_hoop_check_alone_fails():
     # S_Hi = 25,000; S1 = 25,000, S2 = 5000 + 0.3 * 25,000 = 12,500, S3 = -1000:
     # S_eff = sqrt((12,500^2 + 13,500^2 + 26,000^2) / 2) = sqrt(507.25e6) = 22,522.21.
+    # Barlow: 1000 * 12.75 / 0.5 = 25,500 > 24,000.
     r = crossing_stress_check(**HOOP_ONLY, smys=24000.0)
     assert r.effective_stress == pytest.approx(22522.21, abs=0.01)
     assert r.effective_utilisation < 1.0
-    assert r.hoop_utilisation == pytest.approx(25000.0 / 24000.0)
+    assert r.hoop_utilisation == pytest.approx(25500.0 / 24000.0)
+    assert not r.stress_checks_pass
+
+
+@pytest.mark.parametrize("smys", [25000.0, 25200.0, 25499.0])
+def test_mean_diameter_stress_under_allowable_but_barlow_over_fails(smys):
+    # Second reader r3 point 1: S_Hi = 25,000 <= SMYS but p D / (2 t) = 25,500 > SMYS.
+    r = crossing_stress_check(**HOOP_ONLY, smys=smys)
+    assert r.hoop_pressure_stress <= r.hoop_allowable_stress
     assert not r.stress_checks_pass
 
 
 def test_hoop_utilisation_exactly_one_passes():
-    r = crossing_stress_check(**HOOP_ONLY, smys=25000.0)
+    r = crossing_stress_check(**HOOP_ONLY, smys=25500.0)
     assert r.hoop_utilisation == 1.0
     assert r.stress_checks_pass
-    over = crossing_stress_check(**HOOP_ONLY, smys=math.nextafter(25000.0, 0.0))
+    over = crossing_stress_check(**HOOP_ONLY, smys=math.nextafter(25500.0, 0.0))
     assert not over.stress_checks_pass
 
 
+X52 = dict(outside_diameter=12.75, wall_thickness=0.25, earth_load_stress=0.0,
+           cyclic_hoop_stress=0.0, cyclic_longitudinal_stress=0.0, smys=52000.0,
+           design_factor=0.72)
+
+
+def test_x52_at_its_design_pressure_passes():
+    # 49 CFR 195.106 design pressure: 2 * 52,000 * 0.25 / 12.75 * 0.72 = 1468.235 psi.
+    # At 1468 psi the Barlow stress is 1468 * 25.5 = 37,434 <= 37,440.
+    r = crossing_stress_check(**X52, pressure=1468.0)
+    assert r.barlow_hoop_stress == pytest.approx(37434.0)
+    assert r.stress_checks_pass
+
+
+def test_x52_over_its_design_pressure_fails():
+    # 1480 psi > 1468.235 psi: Barlow 1480 * 25.5 = 37,740 > 37,440, although the
+    # mean-diameter S_Hi = 1480 * 25 = 37,000 and S_eff are under the allowable.
+    r = crossing_stress_check(**X52, pressure=1480.0)
+    assert r.hoop_pressure_stress == pytest.approx(37000.0)
+    assert r.barlow_hoop_stress == pytest.approx(37740.0)
+    assert r.effective_utilisation < 1.0
+    assert not r.stress_checks_pass
+
+
+def test_x52_with_other_loads_over_design_pressure_fails():
+    # 1475 * 25.5 = 37,612.5 > 37,440.
+    r = crossing_stress_check(**{**X52, "earth_load_stress": 1000.0, "cyclic_hoop_stress": 1500.0,
+                                 "cyclic_longitudinal_stress": 1500.0}, pressure=1475.0)
+    assert r.barlow_hoop_stress == pytest.approx(37612.5)
+    assert r.effective_utilisation < 1.0
+    assert not r.stress_checks_pass
+
+
+def test_temperature_factor_lowers_only_the_hoop_allowable():
+    # F * T * SMYS = 0.72 * 0.9 * 52,000 = 33,696; 25,500 / 33,696 = 0.75677.
+    r = crossing_stress_check(**BASE, temperature_factor=0.9)
+    assert r.allowable_stress == pytest.approx(37440.0)
+    assert r.hoop_allowable_stress == pytest.approx(33696.0)
+    assert r.hoop_utilisation == pytest.approx(0.75677, abs=1e-5)
+    assert r.stress_checks_pass
+    # HOOP_ONLY at its boundary: any T below 1 fails the hoop check.
+    edge = crossing_stress_check(**HOOP_ONLY, smys=25500.0,
+                                 temperature_factor=math.nextafter(1.0, 0.0))
+    assert not edge.stress_checks_pass
+
+
+@pytest.mark.parametrize("bad", [0.0, -0.0, math.nextafter(1.0, 2.0), float("nan"), None,
+                                 True, np.array([0.9])])
+def test_refuses_bad_temperature_factor(bad):
+    with pytest.raises((TypeError, ValueError)):
+        crossing_stress_check(**BASE, temperature_factor=bad)
+
+
+def test_temperature_factor_accepts_numpy_types():
+    for value in (np.float32(0.5), np.int32(1), np.array(1.0)):
+        r = crossing_stress_check(**BASE, temperature_factor=value)
+        assert r.hoop_allowable_stress == pytest.approx(37440.0 * float(value))
+
+
 def test_joint_factor_lowers_only_the_hoop_allowable():
-    # F * E * SMYS = 0.72 * 0.6 * 52,000 = 22,464 < S_Hi = 25,000.
+    # F * E * SMYS = 0.72 * 0.6 * 52,000 = 22,464 < p D / (2 t) = 25,500.
     r = crossing_stress_check(**BASE, joint_factor=0.6)
     assert r.allowable_stress == pytest.approx(37440.0)
     assert r.hoop_allowable_stress == pytest.approx(22464.0)
-    assert r.hoop_utilisation == pytest.approx(25000.0 / 22464.0)
+    assert r.hoop_utilisation == pytest.approx(1.13515, abs=1e-5)  # 25,500 / 22,464
     assert r.effective_utilisation < 1.0
     assert not r.stress_checks_pass
     assert crossing_stress_check(**BASE).hoop_allowable_stress == pytest.approx(37440.0)
@@ -188,14 +267,33 @@ def test_results_out_of_float_range_raise_value_error(kwargs):
         crossing_stress_check(**{**BASE, **kwargs})
 
 
-def test_barlow_out_of_float_range_raises_value_error():
+@pytest.mark.parametrize("func", [barlow_hoop_stress, mean_diameter_hoop_stress])
+def test_hoop_stress_out_of_float_range_raises_value_error(func):
     with pytest.raises(ValueError):
-        barlow_hoop_stress(1000.0, 12.75, 5e-324)
+        func(1000.0, 12.75, 5e-324)
+
+
+def test_effective_stress_when_sum_of_squares_overflows():
+    # Each square is finite but their sum is not. S1 = 1.3e154, S2 = 0.39e154, S3 ~ 0:
+    # S_eff = 1.3e154 * sqrt(1 + 0.09 - 0.3) = 1.3e154 * sqrt(0.79) = 1.1555e154.
+    r = crossing_stress_check(**{**BASE, "earth_load_stress": 1.3e154})
+    assert r.effective_stress == pytest.approx(1.3e154 * math.sqrt(0.79), rel=1e-9)
+    assert not r.stress_checks_pass
+
+
+def test_tiny_stresses_do_not_underflow_to_a_pass():
+    # S1 = 2e-200, S2 = S3 = 0: S_eff = 2e-200, allowable 1e-200, utilisation 2.
+    r = crossing_stress_check(outside_diameter=12.75, wall_thickness=0.25, pressure=0.0,
+                              earth_load_stress=0.0, cyclic_hoop_stress=2e-200,
+                              cyclic_longitudinal_stress=0.0, smys=1e-200,
+                              design_factor=1.0, poisson_ratio=0.0)
+    assert r.effective_utilisation == pytest.approx(2.0)
+    assert not r.stress_checks_pass
 
 
 def test_negative_zero_pressure_gives_positive_zero():
     r = crossing_stress_check(**{**BASE, "pressure": -0.0})
-    for value in (r.hoop_pressure_stress, r.hoop_utilisation, r.s3):
+    for value in (r.hoop_pressure_stress, r.barlow_hoop_stress, r.hoop_utilisation, r.s3):
         assert value == 0.0 and math.copysign(1.0, value) == 1.0
 
 
