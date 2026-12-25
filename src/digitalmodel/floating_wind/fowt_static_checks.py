@@ -21,6 +21,7 @@ both buoyancy and weight moment-arm terms.
 
 from __future__ import annotations
 
+import itertools
 import math
 import numbers
 from dataclasses import dataclass
@@ -409,9 +410,10 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     memory does not recover the low-frequency added mass. In both cases the
     spec radiation is first checked against the data (``check_spec_radiation``).
 
-    Each named mode is the eigenvector whose mass-weighted share
-    v_j (M v)_j is largest in that mode's degree of freedom, so a mode is
-    never reported under another mode's name. ``iterations`` is a positive
+    The coupled modes are assigned one to one to surge, heave and pitch by
+    the assignment with the largest total mass-weighted share v_j (M v)_j,
+    so a mode is never reported under another mode's name; two names that
+    still resolve to the same period are refused. ``iterations`` is a positive
     integer; a mode that does not settle within it, or whose stiffness
     eigenvalue is not positive, is refused with ValueError.
     """
@@ -443,7 +445,11 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
             vectors = np.real(vectors)
             share = vectors * (m_sub @ vectors)
             share = np.abs(share) / np.sum(np.abs(share), axis=0)
-            pick = int(np.argmax(share[index]))
+            # One mode per degree of freedom: the assignment with the largest
+            # total share, so two names never take the same eigenpair.
+            best = max(itertools.permutations(range(len(dofs))),
+                       key=lambda perm: sum(share[i, perm[i]] for i in range(len(dofs))))
+            pick = best[index]
             value = values[pick]
             if not (np.isfinite(value) and abs(value.imag) <= 1e-9 * abs(value.real)
                     and value.real > 0.0):
@@ -455,6 +461,10 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
         else:
             raise ValueError(f"{name} period did not settle in {iterations} iterations")
         periods[name] = new
+    coupled = list(periods.items())
+    for (name_a, t_a), (name_b, t_b) in itertools.combinations(coupled, 2):
+        if math.isclose(t_a, t_b, rel_tol=1e-9):
+            raise ValueError(f"{name_a} and {name_b} resolve to the same mode ({t_a:g} s)")
     if not stiffness[5, 5] > 0.0:
         raise ValueError(f"yaw stiffness is not positive: {stiffness[5, 5]}")
     period = 90.0

@@ -32,11 +32,14 @@ import math
 
 import numpy as np
 import pytest
+from scipy.linalg import eig
 
 from digitalmodel.floating_wind.fowt_static_checks import (
     Model,
     catenary_endpoint,
+    mooring_stiffness,
     natural_periods,
+    rigid_mass_matrix,
 )
 from digitalmodel.floating_wind.iea15_orcaflex_spec import _expand
 
@@ -181,3 +184,21 @@ def test_f40_period_that_does_not_settle_refused():
     model, data, _ = model_and_data()
     with pytest.raises(ValueError, match="did not settle"):
         natural_periods(model, data, np.zeros(6), iterations=1)
+
+
+@pytest.mark.parametrize("cog", [(20.0, 0.0, -10.0), (40.0, 0.0, 0.0), (40.0, 0.0, 10.0)])
+def test_f40_coupled_modes_assigned_one_to_one(cog):
+    # A centre of mass off the origin couples heave and pitch. Choosing each
+    # mode by its own largest share alone reported one eigenpair under two names.
+    model, data, _ = model_and_data(k55=5.0e8)
+    model.cog = np.array(cog)
+    out = natural_periods(model, data, np.zeros(6))["periods"]
+    stiffness = mooring_stiffness(model, np.zeros(6))
+    stiffness[2:5, 2:5] += model.k_hydro
+    mass = rigid_mass_matrix(model) + RHO * np.array(
+        data["hydrodynamics"]["added_mass_zero_frequency_nondimensional"]["value"])
+    sub = np.ix_([0, 2, 4], [0, 2, 4])
+    values = np.real(eig(stiffness[sub], mass[sub])[0])
+    expected = sorted(2 * math.pi / np.sqrt(values))
+    got = sorted([out["surge"], out["heave"], out["pitch"]])
+    assert got == pytest.approx(expected, rel=1e-9)
