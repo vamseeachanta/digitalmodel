@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the power package core, microgrid droop control: code review, hand-calculated worked example and a load sweep. Four fail-opens are fixed. A NaN load returned 0 kW served with 0 kW unserved. A non-isochronous 0 % droop generator carried nothing while its rating counted as capacity (1500 kW load, 1000 kW served, 0 kW unserved). The droop-only solver returned the midpoint of the next interval instead of the converged point (1500 kW capacity served 1492.45 kW at full load). A NaN target split gave a 10 % droop, and splits not summing to 1 were accepted.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

@@ -1,0 +1,19 @@
+{
+  "artifacts": {
+    "README.md": "c201a335d1c78efe53f9b5691305146ebaddc0e58d8b551993f4e8c65d062ae3",
+    "changes.json": "f65cd94a88458a8e3c92be4ea752a0cf5094e84ac6bd3da10b2cde7271498665",
+    "index.html": "015beeb525f2ec2c079841a7442da5484cf8470949cf0fc7644248e12071db7f",
+    "results.json": "29cd22832a7d446b84fc7c2b30578bb1eb73feff8f487c80800ebe49d5dbfc87"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_power_module_report.py": "781d5a84448fdc3ab8dfbff8f238b84131be7aedbc5557e40715c2592a9ca537",
+    "src/digitalmodel/power/microgrid/droop_control.py": "35dce02e09547e0536c95049a3e67e86449518c755650d102e16c76e47602604",
+    "tests/power/microgrid/test_droop_control.py": "9d3c23f83ee9fd299341322c55ee60066041b86deac9b3b2a19b95e78cd1040f",
+    "tests/power/microgrid/test_droop_inputs_7106.py": "69014657a56fed939dccbfaa6b9d26590d9108610eaa70414c61ff90399583f9",
+    "tests/reporting/test_power_module_report.py": "7bca6f6ce36b3e8ca3453342401d116726a1ad3eb9feeb41c1cbb1750c0c915d"
+  }
+}

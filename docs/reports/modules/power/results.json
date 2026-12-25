@@ -1,0 +1,189 @@
+{
+  "inputs": {
+    "a": {
+      "droop_pct": 4.0,
+      "rated_kw": 1000.0
+    },
+    "avr": {
+      "droop_pct": 4.0,
+      "nominal_v": 480.0,
+      "rated_kvar": 600.0,
+      "voltage_v": 470.4
+    },
+    "b": {
+      "droop_pct": 5.0,
+      "rated_kw": 500.0
+    },
+    "curve_freq_hz": 59.0,
+    "load_kw": 900.0,
+    "load_sweep_kw": [
+      300.0,
+      600.0,
+      900.0,
+      1200.0,
+      1400.0,
+      1500.0,
+      1800.0
+    ],
+    "nominal_freq_hz": 60.0,
+    "splits": [
+      0.6,
+      0.4
+    ]
+  },
+  "load_sweep": [
+    {
+      "frequency_hz": 59.48572998046875,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 21.42791748046887,
+          "power_kw": 214.2791748046887
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 17.142333984375092,
+          "power_kw": 85.71166992187547
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 58.971412658691406,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 42.85780588785808,
+          "power_kw": 428.57805887858075
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 34.286244710286454,
+          "power_kw": 171.43122355143228
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 58.45714263916016,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 64.28572336832666,
+          "power_kw": 642.8572336832665
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 51.42857869466131,
+          "power_kw": 257.1428934733066
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 57.94287261962891,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 85.71364084879552,
+          "power_kw": 857.1364084879552
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 68.57091267903643,
+          "power_kw": 342.8545633951821
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 57.599978637695315,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 100.0,
+          "power_kw": 1000.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 80.00071207682282,
+          "power_kw": 400.0035603841141
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 56.996875,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 100.0,
+          "power_kw": 1000.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 100.0,
+          "power_kw": 500.0
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 56.996875,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 100.0,
+          "power_kw": 1000.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 100.0,
+          "power_kw": 500.0
+        }
+      ],
+      "unserved_kw": 300.0
+    }
+  ],
+  "worked": {
+    "curve_a_kw": 416.6666666666667,
+    "droop_only": {
+      "frequency_hz": 58.45714263916016,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 64.28572336832666,
+          "power_kw": 642.8572336832665
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 51.42857869466131,
+          "power_kw": 257.1428934733066
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    "f2_zero_droop": "ValueError: generator 'a' has 0 % droop but is_isochronous=False; a 0 % droop machine is isochronous",
+    "isochronous_a": {
+      "frequency_hz": 60.0,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 90.0,
+          "power_kw": 900.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 0.0,
+          "power_kw": 0.0
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    "reactive_kvar": 300.00000000000074,
+    "recommended_droop_pct": [
+      4.0,
+      6.0
+    ]
+  }
+}
