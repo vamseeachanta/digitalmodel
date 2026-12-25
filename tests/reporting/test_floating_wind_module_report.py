@@ -129,6 +129,50 @@ def assert_revision_c(data):
     for key in ("f8_infinite_tp", "f9_reversed_band", "f9_half_mooring"):
         assert scr[key].startswith("ValidationError"), key
     assert scr["f10_no_load_case"] == "ValueError: screen_concept needs at least one load case"
+    assert_revision_d(data)
+
+
+def hand_semi(n=3, d=12.5, r=40.0, t=20.0, hp=7.0, vp=10000.0, steel=4000.0,
+              rna=1017.0, tower=1263.0, hub=150.0, base=15.0):
+    """H11: semi-submersible hydrostatics and natural periods from closed forms."""
+    rho, g = 1025.0, 9.80665
+    a_col = math.pi / 4 * d**2
+    v_col = n * a_col * (t - hp)
+    vol = v_col + vp
+    disp = rho * vol / 1000.0
+    area = n * a_col
+    i_wp = n * math.pi / 64 * d**4 + a_col * r**2 * n / 2
+    kb = (vp * hp / 2 + v_col * (hp + (t - hp) / 2)) / vol
+    top = rna + tower
+    top_cg = t + (rna * hub + tower * 0.5 * (base + hub)) / top
+    ballast = disp - steel - top
+    z = ((steel, 0.45 * t), (ballast, 0.05 * t), (top, top_cg))
+    kg = sum(m * h for m, h in z) / disp
+    gm = kb + i_wp / vol - kg
+    i55 = sum(m * (h - kg) ** 2 for m, h in z) + disp * (r / math.sqrt(2)) ** 2
+    heave = 2 * math.pi * math.sqrt(disp * 1000.0 * 2.0 / (rho * g * area))
+    pitch = 2 * math.pi * math.sqrt(1.4 * i55 * 1000.0 / (rho * g * vol * gm))
+    return {"displacement_t": disp, "ballast_mass_t": ballast, "waterplane_area_m2": area,
+            "KB_m": kb, "BM_m": i_wp / vol, "KG_m": kg, "GM_m": gm,
+            "heave_natural_period_s": heave, "pitch_natural_period_s": pitch,
+            "pitch_radius_gyration_m": math.sqrt(i55 / disp)}
+
+
+def assert_revision_d(data):
+    """Revision D: the semi-submersible floater worked by hand (H11) and F12, F13."""
+    semi = data["semi"]
+    hand = hand_semi()
+    for key, value in hand.items():
+        assert semi["properties"][key] == pytest.approx(value, rel=1e-12), key
+    assert semi["properties"]["feasible"] is True
+    checks = {c["name"]: c for c in semi["checks"]}
+    assert checks["stability"]["value"] == pytest.approx(hand["GM_m"], rel=1e-12)
+    periods = (hand["heave_natural_period_s"], hand["pitch_natural_period_s"])
+    worst = max(daf(tn, tp) for tn in periods for tp in (10.0, 14.0))
+    assert checks["motion"]["value"] == pytest.approx(worst, rel=1e-12)
+    assert checks["mooring"]["value"] == pytest.approx(20.0, rel=1e-12)
+    for key in ("f12_infinite_diameter", "f12_boolean_diameter", "f13_overlapping_columns"):
+        assert semi[key].startswith("ValidationError"), key
 
 
 def test_committed_results_match_hand_calculation():
@@ -158,6 +202,13 @@ def test_wrong_revision_c_value_fails_oracle():
     data["screening"]["properties"]["pitch_natural_period_s"] *= 1.001
     with pytest.raises(AssertionError):
         assert_revision_c(data)
+
+
+def test_wrong_revision_d_value_fails_oracle():
+    data = builder().calculate()
+    data["semi"]["properties"]["GM_m"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_revision_d(data)
 
 
 def test_rebuild_is_byte_identical(tmp_path):

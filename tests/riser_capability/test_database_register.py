@@ -537,3 +537,16 @@ def test_floating_wind_platform_catalogue_is_registered_and_recounted(builder):
     assert row["count"] == len(records) == 5
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7321: the spudcan penetration catalogue is a Soil register row with recounted, cited records.
+def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
+    path = "data/spudcan_penetration/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Soil"
+    # Hossain et al. (2019) Sites 2 and 3 are the two catalogue rows (#7342).
+    assert row["count"] == len(records) == 2
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
