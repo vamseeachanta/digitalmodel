@@ -571,9 +571,10 @@ class AnalysisResults(BaseModel):
     max_inclination_deg: Optional[float] = None
 
     # Solver metadata
-    # Reporting metadata only -- always overwritten by the solver that ran
-    # (solver.py:235). One of "everitt_jennings", "gibbs", "finite_difference".
-    solver_method: str = "gibbs"
+    # Reporting metadata only -- set by the solver that ran
+    # (solver_guards.annotate_results). One of "everitt_jennings", "gibbs",
+    # "finite_difference"; "not_run" until a solver has run (#1870).
+    solver_method: str = "not_run"
 
     class Config:
         """Pydantic configuration for AnalysisResults."""
