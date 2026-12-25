@@ -1,1 +1,1 @@
-- The CP worked-example report builder now labels each report as a worked example on synthetic data, drops the internal-draft and client-use wording, and states the anode count a FAIL case needs (#3277).
+- The CP worked-example report builder now labels each report as a worked example on synthetic data and drops the internal-draft and client-use wording. A single-family FAIL case states the anode count its records give; a multi-family FAIL case names the governing check and gives no count (#3277).
