@@ -8,5 +8,10 @@
     "change": "Adds plug_placement: required P&A plug intervals for a reservoir and a liner-top rule worked by hand, three proposed plugs (one passes, one is short on all three rules, one meets every limit exactly), the FlowZone handed to the permanent screen and the refusal of a rule that cannot be met below MD 0. The review found no defect needing a code change. Three sub-modules remain for follow-up reports.",
     "date": "2026-12-25",
     "revision": "B"
+  },
+  {
+    "change": "Adds permanent: screen_permanent_barriers worked by hand for one synthetic zone and four envelopes (two qualify with 5.0 and 4.0 MPa base margins, one is short and not verified rock to rock, one has no cover above the zone and no formation margin), and three variants that hold the screen: a shared independence group, one envelope only and an unknown gas-migration observation. The review found no defect needing a code change. Two sub-modules remain for follow-up reports.",
+    "date": "2026-12-25",
+    "revision": "C"
   }
 ]
