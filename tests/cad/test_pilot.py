@@ -8,6 +8,7 @@ import json
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import ezdxf
 import numpy as np
@@ -340,3 +341,82 @@ def test_step_gltf_failure_marks_that_stage_and_missing_kernel_names_cad(tmp_pat
     row = run_dxf_pilot([step], tmp_path / "b", step_deflection_m=1e-3)["files"][0]
     assert row["checks"]["step_check"] == "fail"
     assert row["error"] == "dependency_unavailable: install digitalmodel[cad]"
+
+
+def fake_dwg(directory, *, fail=False):
+    """A synthetic .dwg placeholder and a converter that copies a 1000 by 2000 mm DXF."""
+    from digitalmodel.cad import DwgConverter
+
+    source = directory / "part.dwg"
+    directory.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(b"synthetic placeholder")
+    fixture = drawing(directory / "fixture")
+    script = directory / "fake_converter.py"
+    script.write_text(
+        "import shutil, sys\n"
+        f"sys.exit(3) if {fail!r} else shutil.copyfile(sys.argv[3], sys.argv[2])\n",
+        encoding="utf-8",
+    )
+    command = (sys.executable, str(script), "{input}", "{output}", str(fixture))
+    return source, DwgConverter(command=command, timeout_seconds=10, work_dir=directory)
+
+
+def test_dwg_input_is_converted_then_exported_like_dxf(tmp_path):
+    """Hand: the converted mm outline gives the same 1 by 2 m points as the DXF case."""
+    source, converter = fake_dwg(tmp_path / "inputs")
+    output = tmp_path / "exports"
+    report = run_dxf_pilot([source, drawing(tmp_path / "inputs")], output,
+                           dwg_converter=converter)
+    assert report["succeeded"] == 2 and report["accepted"] is True
+    row = report["files"][0]
+    assert row["format"] == "dwg"
+    assert list(row["checks"]) == ["input", "dwg_to_dxf", "geometry_and_units", "json",
+                                   "svg", "artifacts"]
+    assert set(row["checks"].values()) == {"pass"}
+    assert (output / "0001" / "source.dwg").read_bytes() == b"synthetic placeholder"
+    assert (output / row["outputs"]["dxf"]).is_file()
+    geometry = json.loads((output / row["outputs"]["json"]).read_text())
+    assert geometry["points"] == [[0, 0, 0], [1, 2, 0]] and geometry["format"] == "dwg"
+    assert report["toolchain"]["dwg_converter"] == Path(sys.executable).name
+    assert str(tmp_path) not in json.dumps(report)
+
+
+def test_failed_dwg_conversion_is_logged_and_batch_continues(tmp_path):
+    source, converter = fake_dwg(tmp_path / "inputs", fail=True)
+    report = run_dxf_pilot([source, drawing(tmp_path / "inputs")], tmp_path / "exports",
+                           dwg_converter=converter)
+    bad, good = report["files"]
+    assert bad["checks"]["dwg_to_dxf"] == "fail"
+    assert bad["checks"]["geometry_and_units"] == "not_run"
+    assert bad["error"] == "dwg_to_dxf_failed" and bad["outputs"] == {}
+    assert good["status"] == "pass"
+
+
+@pytest.mark.parametrize("converter", [None, "dwg2dxf {input} {output}", True, 1.0])
+def test_dwg_input_needs_a_converter_before_output(tmp_path, converter):
+    source, _ = fake_dwg(tmp_path / "inputs")
+    with pytest.raises((TypeError, ValueError), match="dwg_converter"):
+        run_dxf_pilot([source], tmp_path / "exports", dwg_converter=converter)
+    assert not (tmp_path / "exports").exists()
+
+
+@pytest.mark.parametrize("timeout", [True, np.bool_(True)])
+def test_dwg_converter_boolean_timeout_is_refused(tmp_path, timeout):
+    import dataclasses
+
+    source, converter = fake_dwg(tmp_path / "inputs")
+    converter = dataclasses.replace(converter, timeout_seconds=1)
+    object.__setattr__(converter, "timeout_seconds", timeout)
+    with pytest.raises(TypeError, match="timeout_seconds"):
+        run_dxf_pilot([source], tmp_path / "exports", dwg_converter=converter)
+
+
+def test_cli_dwg_command_option(tmp_path):
+    from digitalmodel.cad.pilot import main
+
+    source, converter = fake_dwg(tmp_path / "inputs")
+    command = " ".join(f"'{arg}'" for arg in converter.command)
+    assert main(["--output", str(tmp_path / "a"), str(source)]) == 2
+    assert main(["--dwg-command", command, "--output", str(tmp_path / "b"), str(source)]) == 2
+    assert main(["--dwg-command", command, "--dwg-timeout", "10",
+                 "--output", str(tmp_path / "c"), str(source)]) == 0
