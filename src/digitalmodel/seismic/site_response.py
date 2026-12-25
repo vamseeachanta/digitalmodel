@@ -202,13 +202,28 @@ def _padded_record(record, time_step_s, thickness_m, shear_wave_speed_m_s, dampi
     step = positive("time_step_s", time_step_s)
     column = _column(thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
     thickness, speed = column[0], column[1]
-    pad = max(float(samples.size), 20.0 * float(np.sum(thickness / speed[:-1])) / step)
+    with np.errstate(over="ignore"):
+        pad = max(float(samples.size), 20.0 * float(np.sum(thickness / speed[:-1])) / step)
+    if not math.isfinite(pad):  # h/vs or 20*sum/dt overflowed: far over the limit
+        raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
     if math.isclose(pad, round(pad), rel_tol=1e-9):
         pad = float(round(pad))  # a decimal-built travel time on a whole step
     if samples.size + pad > _MAX_FFT_SIZE:
         raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
     size = 1 << (samples.size + math.ceil(pad) - 1).bit_length()
     return samples, step, size, column
+
+
+def _scale(samples: np.ndarray) -> tuple[np.ndarray, int]:
+    """Return the record divided by 2**e, with 2**(e-1) <= max|x| < 2**e, and e.
+
+    The column is linear, so the FFT runs on samples of modulus below 1 and
+    the result is multiplied back: a finite record near the float limit
+    (1e307) no longer overflows the FFT sum to inf and NaN. A power of two
+    scales exactly, so an ordinary record gives the same output bit for bit.
+    """
+    exponent = math.frexp(float(np.max(np.abs(samples))))[1]
+    return np.ldexp(samples, -exponent), exponent
 
 
 def propagate_outcrop_record(
@@ -238,12 +253,14 @@ def propagate_outcrop_record(
             The column, as ``layered_column_transfer`` takes it.
 
     Returns:
-        Float array of the record's length: the linear surface motion.
+        Float array of the record's length: the linear surface motion. A
+        finite record of any magnitude is accepted; it is scaled by a power
+        of two before the FFT and the output is scaled back.
 
     Raises:
         ValueError: An input is not finite, not real, out of its domain or
-            of the wrong shape, the padded length exceeds 2**26 samples, or a
-            phase overflows.
+            of the wrong shape, the padded length exceeds 2**26 samples, a
+            phase overflows, or the surface motion exceeds the float range.
         TypeError: The time step or a damping ratio is not a real number.
     """
     samples, step, size, _ = _padded_record(
@@ -252,7 +269,13 @@ def propagate_outcrop_record(
     transfer = layered_column_transfer(
         frequency, thickness_m=thickness_m, shear_wave_speed_m_s=shear_wave_speed_m_s,
         damping_ratio=damping_ratio, density_kg_m3=density_kg_m3)
-    return np.fft.irfft(np.fft.rfft(samples, size) * transfer, size)[: samples.size]
+    scaled, exponent = _scale(samples)
+    surface = np.fft.irfft(np.fft.rfft(scaled, size) * transfer, size)[: samples.size]
+    with np.errstate(over="ignore"):
+        surface = np.ldexp(surface, exponent)
+    if not np.isfinite(surface).all():
+        raise ValueError("surface motion exceeds floating-point range")
+    return surface
 
 
 def layer_strain_stress(
@@ -288,7 +311,8 @@ def layer_strain_stress(
 
     Raises:
         ValueError: An input is not finite, not real, out of its domain or
-            of the wrong shape, or the padded length exceeds 2**26 samples.
+            of the wrong shape, the padded length exceeds 2**26 samples, a
+            phase overflows, or the strain or stress exceeds the float range.
         TypeError: The time step or a damping ratio is not a real number.
     """
     samples, step, size, column = _padded_record(
@@ -297,7 +321,8 @@ def layer_strain_stress(
     v_star = speed * np.sqrt(1.0 + 2.0j * damping)
     impedance = density * v_star
     omega = 2.0 * np.pi * np.fft.rfftfreq(size, step)
-    spectrum = np.fft.rfft(samples, size)
+    scaled, exponent = _scale(samples)
+    spectrum = np.fft.rfft(scaled, size)
     layers = thickness.size
     up = np.ones(omega.shape, dtype=complex)
     down = np.ones(omega.shape, dtype=complex)
@@ -324,6 +349,10 @@ def layer_strain_stress(
             below = below * delays[m]
     if not (np.isfinite(strain).all() and np.isfinite(stress).all()):
         raise ValueError("phase 2*pi*f*h/vs exceeds floating-point range")
+    with np.errstate(over="ignore"):
+        strain, stress = np.ldexp(strain, exponent), np.ldexp(stress, exponent)
+    if not (np.isfinite(strain).all() and np.isfinite(stress).all()):
+        raise ValueError("strain or stress exceeds floating-point range")
     return strain, stress
 
 
