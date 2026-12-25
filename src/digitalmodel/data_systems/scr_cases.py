@@ -21,10 +21,56 @@ properties:
 angle changes the catenary, so the cited line length no longer applies: it is
 set to ``None`` and the solver's static solution must supply it.
 
-Not covered (see #7289): published field configurations, TLP and FPSO hosts,
-site soil, cited parametric ranges, and a writer to the OrcaFlex modular
-generator (the source models use a Reynolds-number drag table, flex-joint
-stiffness table and stress-joint profile that are not catalogued).
+``modular_case`` writes a flex-joint row as a bare-pipe case spec that
+``digitalmodel.parametrics.case_spec_orcaflex.to_modular_spec`` takes (OrcaFlex
+units: m, te, kN, kPa): the row's End A flex-joint section
+(``flex_joint_section``: length, target segment length, OD and bore; bare
+steel, as the source ``Flexjoint`` line type has no coating), the row's
+``straked_section`` (the source line's run of ``Straked`` sections after
+End A, its length summed) at the caller's segment length, one section
+of the riser pipe, steel section plus coating mass, the row's End B
+``flowline_section`` (the source line's last run of ``Flowline`` sections,
+its length summed, with the flowline bore and its own coating) at the caller's
+segment length, the riser pipe taking the rest of the cited line length,
+the row's seabed and regular wave,
+the row's Reynolds-number normal drag table (``normal_drag``: the table, each
+line type's source Cdn, the kinematic viscosity and the Reynolds-number basis),
+each line type's source axial drag coefficient (``axial_drag``: Cdz 0 for the
+flex-joint, riser pipe and flowline types of the A05 rows, so the generator
+default of 0.008 never applies),
+and the row's flex-joint moment-angle table at End A
+(``structure.end_stiffness_tables``, moment N.m to kN.m; End A names it by
+``bending_stiffness_table``, as the source line's End A names its
+"Flexjoint Stiffness" table).
+The layout (vessel and end positions, azimuths, End B declination, segment
+length, added-mass coefficient, wave heading, time step) is caller input,
+because the catalogue holds none of it. With the layout of example
+``orcaflex_scr_a05_semisub_bare_pipe`` of ``data/case_spec_examples`` the
+writer gives that example's riser pipe line type, End B and environment; the
+example has no flex-joint, straked or flowline section.
+
+The straked line type carries the steel section and both layers of the
+source coating (``coating_layers``, inner layer first; the source gives the
+strakes only through this coating and the Cdn, and strake geometry is not
+held): mass per length is the steel plus
+``sum rho_i pi/4 (D_i^2 - D_(i-1)^2)`` with ``D_0 = OD`` and
+``D_i = D_(i-1) + 2 t_i``; the outer diameter is the coated diameter ``D_n``,
+which the General line type uses for drag and buoyancy; ``EA`` and ``EI``
+are the steel section, with the steel OD and bore as stress diameters; Cdn
+and Cdz are the source values (1.6 and 0.25).
+
+``cited_design_basis_ranges`` reads cited parametric ranges (water depth, OD,
+wall, OD over wall, host types) from the published case-study design bases in
+``data/scr_design_bases`` (a 2008 JIP report to the US MMS: two semisubmersible
+and one FPSO case). Those rows hold no line length, coating, material or
+soil, so they are not expanded into case specs.
+
+Not covered (see #7289): as-built field configurations, TLP hosts,
+site soil, ranges wider than those design bases, and in the modular writer the source's
+segment lengths along the straked, riser pipe and flowline runs,
+current, vessel motions and the tapered stress-joint row (the source table
+holds two points of the profile, and the shape between them is not
+established).
 """
 
 from __future__ import annotations
@@ -37,6 +83,19 @@ from digitalmodel.data_systems.engineering_databases import load_scr_configurati
 from digitalmodel.parametrics.case_spec import full_factorial, validate_case_spec
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "scr_configurations"
+
+LAYOUT_KEYS = ("vessel_name", "vessel_type_name", "vessel_position_m", "end_a_position_m",
+               "end_a_azimuth_deg", "end_b_position_m", "end_b_azimuth_deg",
+               "end_b_declination_deg", "segment_length_m", "added_mass_coefficient",
+               "wave_heading_deg", "time_step_s")
+
+MODULAR_CASE_NOT_ESTABLISHED = (
+    "current is not carried",
+    "the source's segment lengths are not carried; the caller's segment length "
+    "applies to every section after the End A section",
+    "vessel motions and the source's vessel trim are not carried",
+    "static equilibrium and dynamics are not run (no OrcaFlex licence)",
+)
 
 _GEOMETRY_PATHS = ("environment.water_depth_m", "structure.hang_off_angle_from_vertical_deg")
 
@@ -141,3 +200,237 @@ def expand_matrix(
                       "are study axes chosen by the caller, not cited values"),
     }
     return full_factorial(base, axes)
+
+
+def _positive(name: str, value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be a positive finite number, got {value!r}")
+    return float(value)
+
+
+def modular_case(row_id: str, *, layout: dict[str, Any],
+                 directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+    """Write one flex-joint catalogue row as a bare-pipe OrcaFlex case spec.
+
+    The result goes to ``case_spec_orcaflex.to_modular_spec``. Row values
+    convert by unit only: kg/m3 to te/m3, Pa to kPa, N to kN, N/m/m2 to
+    kN/m/m2; mass per length is the steel plus coating mass of
+    :func:`line_type`, ``EA`` and ``EI`` the steel section.
+
+    Args:
+        row_id: A row of ``data/scr_configurations`` with a flex-joint top.
+        layout: Every key of ``LAYOUT_KEYS`` and no other; positions in m
+            (three values), angles in degrees, time step in s. No value is
+            defaulted.
+
+    Raises:
+        ValueError: The row has a tapered stress joint, or a layout key is
+            missing or unknown, or the segment length or time step is not
+            positive.
+    """
+    row = scr_row(row_id, directory)
+    if row["top_termination"] != "flex_joint":
+        raise ValueError(
+            f"row {row_id!r} has a {row['top_termination']} top: the source holds two points of the "
+            "stress-joint profile and the shape between them is not established")
+    keys = set(layout)
+    missing, unknown = set(LAYOUT_KEYS) - keys, keys - set(LAYOUT_KEYS)
+    if missing or unknown:
+        raise ValueError(f"layout keys missing {sorted(missing)}, unknown {sorted(unknown)}")
+    segment = _positive("segment_length_m", layout["segment_length_m"])
+    _positive("time_step_s", layout["time_step_s"])
+    lt = line_type(row)
+    name = "riser_pipe"
+    flowline = row["flowline_section"]
+    fl_od, fl_bore = flowline["od_m"], flowline["id_m"]
+    fl_area = math.pi / 4.0 * (fl_od**2 - fl_bore**2)
+    fl_coating = math.pi / 4.0 * ((fl_od + 2.0 * flowline["coating_thickness_m"])**2 - fl_od**2)
+    straked = row["straked_section"]
+    st_od, st_bore = straked["od_m"], straked["id_m"]
+    st_area = math.pi / 4.0 * (st_od**2 - st_bore**2)
+    st_coated, st_coating = st_od, 0.0
+    for layer in straked["coating_layers"]:
+        outer = st_coated + 2.0 * layer["thickness_m"]
+        st_coating += layer["density_kg_per_m3"] * math.pi / 4.0 * (outer**2 - st_coated**2)
+        st_coated = outer
+    section = row["flex_joint_section"]
+    if section["coating_thickness_m"] != 0:
+        raise ValueError(f"row {row_id!r} has a coated flex-joint section: its coating density is not held")
+    flex_od, flex_bore = section["od_m"], section["id_m"]
+    flex_area = math.pi / 4.0 * (flex_od**2 - flex_bore**2)
+    e = row["youngs_modulus_pa"]
+    flex = row["flex_joint_stiffness"]
+    if flex["end"] != "A":
+        raise ValueError(f"row {row_id!r} holds its flex-joint table at End {flex['end']}, not End A")
+    table = {"name": flex["source_name"], "angle_deg": list(flex["angle_deg"]),
+             "moment_kn_m": [m / 1000.0 for m in flex["moment_n_m"]]}
+    drag = row["normal_drag"]
+    cdn = {item["line_type"]: item["cdn"] for item in drag["line_type_cdn"]}
+    sources = {"flex_joint": section["line_type"], "straked": straked["line_type"],
+               name: "Riser Pipe", "flowline": flowline["line_type"]}
+    # The loader holds axial_drag to the line types of normal_drag, so every
+    # source line type with a Cdn also has a Cdz.
+    cdz = {item["line_type"]: item["cdz"] for item in row["axial_drag"]["line_type_cdz"]}
+    missing_cdn = sorted(src for src in sources.values() if src not in cdn)
+    if missing_cdn:
+        raise ValueError(f"row {row_id!r} holds no Cdn for source line types {missing_cdn}")
+    if cdn[sources["straked"]] != straked["cdn"]:
+        raise ValueError(f"row {row_id!r}: straked Cdn {straked['cdn']} differs from normal_drag")
+    drag_table = {"name": drag["reynolds_table"]["source_name"],
+                  "reynolds_number": list(drag["reynolds_table"]["reynolds_number"]),
+                  "drag_coefficient": list(drag["reynolds_table"]["cdn"])}
+    return {
+        "case_id": f"orcaflex-scr-{row['id']}-bare-pipe",
+        "basis": {
+            "status": "synthetic",
+            "statement": (f"bare-pipe simplification of data/scr_configurations row {row['id']} "
+                          f"({_source(row)}): the row's End A flex-joint section and flex-joint table, "
+                          "the straked section with its coating and strake layers, then "
+                          "one section of the riser pipe and the End B flowline section over the rest "
+                          "of the cited line length, "
+                          "with the row's Reynolds-number drag table, "
+                          "without current or vessel motions; "
+                          "the layout is caller input, not a design"),
+        },
+        "structure": {
+            "type": "riser",
+            "vessel": {"name": layout["vessel_name"], "type_name": layout["vessel_type_name"],
+                       "position_m": list(layout["vessel_position_m"]),
+                       "orientation_deg": [0, 0, 0], "primary_motion": "None",
+                       "superimposed_motion": "None", "included_in_statics": "None"},
+            "end_stiffness_tables": [table],
+            "drag_tables": [drag_table],
+            "lines": [{
+                "name": "SCR",
+                "configuration": "catenary",
+                "end_a": {"type": "vessel", "name": layout["vessel_name"],
+                          "position_m": list(layout["end_a_position_m"]),
+                          "azimuth_deg": layout["end_a_azimuth_deg"],
+                          "declination_deg": row["hang_off_declination_deg"],
+                          "bending_stiffness_table": table["name"]},
+                "end_b": {"type": "anchor", "position_m": list(layout["end_b_position_m"]),
+                          "azimuth_deg": layout["end_b_azimuth_deg"],
+                          "declination_deg": layout["end_b_declination_deg"]},
+                "sections": [
+                    {"line_type": "flex_joint", "length_m": section["length_m"],
+                     "segment_length_m": section["target_segment_length_m"]},
+                    {"line_type": "straked", "length_m": straked["length_m"],
+                     "segment_length_m": segment},
+                    {"line_type": name,
+                     "length_m": (row["line_length_m"] - section["length_m"] - straked["length_m"]
+                                  - flowline["length_m"]),
+                     "segment_length_m": segment},
+                    {"line_type": "flowline", "length_m": flowline["length_m"],
+                     "segment_length_m": segment},
+                ],
+                "contents": {"density_te_m3": row["contents_density_kg_per_m3"] / 1000.0,
+                             "pressure_kpa": row["contents_pressure_pa"] / 1000.0},
+                "statics_method": "Catenary",
+            }],
+        },
+        "line_types": [{
+            "name": "flex_joint",
+            "description": (f"{row['id']} flex-joint section ({section['line_type']}), bare steel"),
+            "outer_diameter_m": flex_od,
+            "inner_diameter_m": flex_bore,
+            "mass_per_length_te_m": row["steel_density_kg_per_m3"] * flex_area / 1000.0,
+            "bending_stiffness_kn_m2": e * math.pi / 64.0 * (flex_od**4 - flex_bore**4) / 1000.0,
+            "axial_stiffness_kn": e * flex_area / 1000.0,
+            "poisson_ratio": row["poisson_ratio"],
+            "added_mass_coefficient": layout["added_mass_coefficient"],
+            "drag_coefficient": cdn[sources["flex_joint"]],
+            "axial_drag_coefficient": float(cdz[sources["flex_joint"]]),
+            "seabed_lateral_friction": row["seabed_lateral_friction"],
+            "seabed_axial_friction": row["seabed_axial_friction"],
+        }, {
+            "name": "straked",
+            "description": (f"{row['id']} straked section ({straked['line_type']}), steel section "
+                            f"plus the {straked['coating_name']} layers; OD over the layers"),
+            "outer_diameter_m": st_coated,
+            "inner_diameter_m": st_bore,
+            "stress_od_m": st_od,
+            "stress_id_m": st_bore,
+            "mass_per_length_te_m": (row["steel_density_kg_per_m3"] * st_area + st_coating) / 1000.0,
+            "bending_stiffness_kn_m2": e * math.pi / 64.0 * (st_od**4 - st_bore**4) / 1000.0,
+            "axial_stiffness_kn": e * st_area / 1000.0,
+            "poisson_ratio": row["poisson_ratio"],
+            "added_mass_coefficient": layout["added_mass_coefficient"],
+            "drag_coefficient": cdn[sources["straked"]],
+            "axial_drag_coefficient": float(cdz[sources["straked"]]),
+            "seabed_lateral_friction": row["seabed_lateral_friction"],
+            "seabed_axial_friction": row["seabed_axial_friction"],
+        }, {
+            "name": name,
+            "description": f"{row['id']} riser pipe, steel section plus coating mass",
+            "outer_diameter_m": lt["outer_diameter_m"],
+            "inner_diameter_m": lt["inner_diameter_m"],
+            "mass_per_length_te_m": (lt["steel_mass_kg_per_m"] + lt["coating_mass_kg_per_m"]) / 1000.0,
+            "bending_stiffness_kn_m2": lt["bending_stiffness_n_m2"] / 1000.0,
+            "axial_stiffness_kn": lt["axial_stiffness_n"] / 1000.0,
+            "poisson_ratio": row["poisson_ratio"],
+            "added_mass_coefficient": layout["added_mass_coefficient"],
+            "drag_coefficient": cdn[sources[name]],
+            "axial_drag_coefficient": float(cdz[sources[name]]),
+            "seabed_lateral_friction": row["seabed_lateral_friction"],
+            "seabed_axial_friction": row["seabed_axial_friction"],
+        }, {
+            "name": "flowline",
+            "description": (f"{row['id']} flowline section ({flowline['line_type']}), "
+                            "steel section plus coating mass"),
+            "outer_diameter_m": fl_od,
+            "inner_diameter_m": fl_bore,
+            "mass_per_length_te_m": (row["steel_density_kg_per_m3"] * fl_area
+                                     + flowline["coating_density_kg_per_m3"] * fl_coating) / 1000.0,
+            "bending_stiffness_kn_m2": e * math.pi / 64.0 * (fl_od**4 - fl_bore**4) / 1000.0,
+            "axial_stiffness_kn": e * fl_area / 1000.0,
+            "poisson_ratio": row["poisson_ratio"],
+            "added_mass_coefficient": layout["added_mass_coefficient"],
+            "drag_coefficient": cdn[sources["flowline"]],
+            "axial_drag_coefficient": float(cdz[sources["flowline"]]),
+            "seabed_lateral_friction": row["seabed_lateral_friction"],
+            "seabed_axial_friction": row["seabed_axial_friction"],
+        }],
+        "environment": {
+            "water_depth_m": row["water_depth_m"],
+            "water_density_te_m3": row["seawater_density_kg_per_m3"] / 1000.0,
+            "kinematic_viscosity_m2_s": drag["kinematic_viscosity_m2_per_s"],
+            "reynolds_number_calculation": drag["reynolds_number_calculation"],
+            "seabed": {"normal_stiffness_kn_m_m2": row["seabed_normal_stiffness_pa_per_m"] / 1000.0,
+                       "shear_stiffness_kn_m_m2": row["seabed_shear_stiffness_pa_per_m"] / 1000.0},
+            "wave": {"theory": row["wave_type"], "height_m": row["wave_height_m"],
+                     "period_s": row["wave_period_s"], "heading_deg": layout["wave_heading_deg"]},
+        },
+        "soil": {"type": "not established",
+                 "status": f"linear seabed stiffness only, from row {row['id']}"},
+        "load_case": {"name": "regular_wave", "type": "dynamic"},
+        "analysis": {"solver": "orcaflex", "time_step_s": layout["time_step_s"]},
+        "not_established": list(MODULAR_CASE_NOT_ESTABLISHED),
+    }
+
+
+def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Cited ranges over published SCR design-basis rows (#7289).
+
+    ``rows`` are the result of
+    :func:`digitalmodel.data_systems.engineering_databases.load_scr_design_bases`.
+    Each range is ``(minimum, maximum)`` over the rows: ``water_depth_m``,
+    ``od_m``, ``wall_thickness_m`` and ``od_over_wall`` (OD / wall, per row).
+    ``host_types`` is the sorted tuple of distinct hosts and ``row_count`` the
+    number of rows. A study axis outside these ranges is the caller's, not a
+    cited value. The rows are not changed.
+    """
+    rows = list(rows)
+    if not rows:
+        raise ValueError("cited_design_basis_ranges needs at least one row")
+
+    def span(values: list[float]) -> tuple[float, float]:
+        return (min(values), max(values))
+
+    return {
+        "water_depth_m": span([float(r["water_depth_m"]) for r in rows]),
+        "od_m": span([float(r["od_m"]) for r in rows]),
+        "wall_thickness_m": span([float(r["wall_thickness_m"]) for r in rows]),
+        "od_over_wall": span([float(r["od_m"]) / float(r["wall_thickness_m"]) for r in rows]),
+        "host_types": tuple(sorted({r["host_type"] for r in rows})),
+        "row_count": len(rows),
+    }

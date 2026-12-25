@@ -227,27 +227,27 @@ cases:
   function: digitalmodel.hydrostatics.fluid_column:seabed_pressure
   call: digitalmodel.hydrostatics.fluid_column:seabed_pressure
   kwargs: {density: 1025.0, height: 1000.0}
-  expected: {p: 10055250.0}
+  expected: {p: 10051816.25}
   outputs: {p: ""}
   tolerance: {rel: 1.0e-9}
   units: {density: kg/m3, height: m, p: Pa}
   source:
     type: hand_calculation
-    ref: Pascal's law p = rho g h, with the module's stated g = 9.81 m/s2
-  hand_calculation: 1025 x 9.81 x 1000 = 10 055 250 Pa (gauge).
+    ref: Pascal's law p = rho g h, with the module's default g_n = 9.80665 m/s2 (CODATA 2022; NIST SP 811 B.8)
+  hand_calculation: 1025 x 9.80665 x 1000 = 10 051 816.25 Pa (gauge).
 
 - id: hydrostatics-seabed-pressure-absolute
   function: digitalmodel.hydrostatics.fluid_column:seabed_pressure
   call: digitalmodel.hydrostatics.fluid_column:seabed_pressure
   kwargs: {density: 1025.0, height: 1000.0, surface_pressure: 101325.0}
-  expected: {p: 10156575.0}
+  expected: {p: 10153141.25}
   outputs: {p: ""}
   tolerance: {rel: 1.0e-9}
   units: {density: kg/m3, height: m, surface_pressure: Pa, p: Pa}
   source:
     type: hand_calculation
     ref: p = p_surface + rho g h; standard atmosphere 101 325 Pa (ISO 2533)
-  hand_calculation: 101 325 + 10 055 250 = 10 156 575 Pa absolute.
+  hand_calculation: 101 325 + 10 051 816.25 = 10 153 141.25 Pa absolute (g_n = 9.80665).
 
 - id: hydrostatics-pressure-zero-height
   function: digitalmodel.hydrostatics.fluid_column:hydrostatic_pressure
