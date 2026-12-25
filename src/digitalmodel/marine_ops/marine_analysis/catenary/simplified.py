@@ -32,13 +32,6 @@ def _finite(name: str, value) -> float:
     return value
 
 
-def _required(data: dict, key: str):
-    """Return data[key]; a missing key is refused with ValueError, not KeyError."""
-    if key not in data:
-        raise ValueError(f"missing input {key!r}")
-    return data[key]
-
-
 def _positive(name: str, value) -> float:
     value = _finite(name, value)
     if value <= 0:
@@ -391,8 +384,8 @@ def solve_catenary_dict(data: dict) -> dict:
         # Force-based method
         result = solver.solve_from_force(
             force=data["F"],
-            weight_per_length=_required(data, "w"),
-            vertical_distance=_required(data, "d")
+            weight_per_length=data["w"],
+            vertical_distance=data["d"]
         )
         data.update({
             "S": result.arc_length,
@@ -411,7 +404,7 @@ def solve_catenary_dict(data: dict) -> dict:
         # Angle-based method
         result = solver.solve_from_angle(
             angle_deg=angle_from_vertical_deg,
-            vertical_distance=_required(data, "d")
+            vertical_distance=data["d"]
         )
         data.update({
             "S": result.arc_length,
@@ -495,7 +488,7 @@ def calculate_forces_dict(data: dict) -> dict:
     axis = data.get("q_reference_axis")
     if angle_from_vertical_deg is None and axis is not None:
         if axis == "vertical":
-            angle_from_vertical_deg = _required(data, "q")
+            angle_from_vertical_deg = data["q"]
         elif axis != "horizontal":
             raise ValueError(
                 f"q_reference_axis must be 'vertical' or 'horizontal', got {axis!r}"
@@ -507,11 +500,11 @@ def calculate_forces_dict(data: dict) -> dict:
     if angle_from_vertical_deg is not None:
         angle_from_horizontal_deg = 90.0 - angle_from_vertical_deg
     else:
-        angle_from_horizontal_deg = _required(data, "q")
+        angle_from_horizontal_deg = data["q"]
 
     Fv, F, Fh = solver.calculate_forces(
-        weight_per_length=_required(data, "weightPerUnitLength"),
-        arc_length=_required(data, "S"),
+        weight_per_length=data["weightPerUnitLength"],
+        arc_length=data["S"],
         angle_deg=angle_from_horizontal_deg
     )
 

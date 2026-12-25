@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7846: API inventory of the closed-form simplified catenary (catenary/simplified.py), a synthetic line worked by hand through the angle and force routes and the fairlead forces, open findings F1 (missing dictionary keys escape as KeyError), F2 (conflicting inputs) and F3 (rest of the package not covered).",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

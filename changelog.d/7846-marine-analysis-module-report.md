@@ -1,0 +1,1 @@
+- marine_ops.marine_analysis (#7846): module report in `docs/reports/modules/marine_analysis/` with its builder and rebuild test, covering the closed-form simplified catenary (angle route, force route, fairlead forces). The capability report inventory counts the new page.

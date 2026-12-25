@@ -488,6 +488,14 @@ docs/reports/*
 !/docs/reports/modules/parametric_hull_analysis/manifest.json
 !/docs/reports/modules/parametric_hull_analysis/README.md
 
+# Retain the deterministic marine_analysis module report deliverables (#7846).
+!/docs/reports/modules/marine_analysis/
+/docs/reports/modules/marine_analysis/*
+!/docs/reports/modules/marine_analysis/index.html
+!/docs/reports/modules/marine_analysis/changes.json
+!/docs/reports/modules/marine_analysis/results.json
+!/docs/reports/modules/marine_analysis/manifest.json
+!/docs/reports/modules/marine_analysis/README.md
 # Retain the deterministic plate_capacity module report deliverables (#7844).
 !/docs/reports/modules/plate_capacity/
 /docs/reports/modules/plate_capacity/*
@@ -1023,6 +1031,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_vertical_riser_module_report.py
 !/scripts/reports/build_structural_analysis_buckling_module_report.py
 !/scripts/reports/build_plate_capacity_module_report.py
+!/scripts/reports/build_marine_analysis_module_report.py
 !/scripts/reports/build_parametric_hull_analysis_module_report.py
 !/scripts/reports/build_pipe_capacity_module_report.py
 !/scripts/reports/build_fatigue_apps_module_report.py
