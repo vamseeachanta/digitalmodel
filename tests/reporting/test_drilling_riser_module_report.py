@@ -323,3 +323,48 @@ def test_report_records_revision_g_and_f15_f16():
                    "Table 8.", "Revision G: drift-off", "<td>H</td>"):
         assert marker in text
     assert "<b>F16, open" not in text
+
+
+def assert_damping_oracle(data):
+    """Revision I, damping: Rayleigh coefficients and modal ratios by hand."""
+    dm = data["damping"]
+    w1, w2 = 2.0 * math.pi * 0.05, 2.0 * math.pi * 0.5
+    alpha = 2.0 * 0.01 * w1 * w2 / (w1 + w2)
+    beta = 2.0 * 0.01 / (w1 + w2)
+    close(dm["alpha"], alpha)
+    close(dm["beta"], beta)
+    assert (alpha, beta) == pytest.approx((0.00571198664, 0.00578745), rel=1e-6)
+    for row in dm["rows"]:
+        w = 2.0 * math.pi * row["freq_hz"]
+        close(row["zeta"], alpha / (2.0 * w) + beta * w / 2.0)
+    by_f = {row["freq_hz"]: row["zeta"] for row in dm["rows"]}
+    assert by_f[0.05] == pytest.approx(0.01, rel=1e-12)
+    assert by_f[0.5] == pytest.approx(0.01, rel=1e-12)
+    assert by_f[0.158113883008419] == pytest.approx(0.02 * math.sqrt(10.0) / 11.0, rel=1e-12)
+    assert dm["table"]["steel"]["bare"] == 0.003
+    assert dm["f17_unknown_material"].startswith("ValueError: material must be one of")
+    assert dm["f17_unknown_joint"].startswith("ValueError: joint_type must be one of")
+
+
+def test_committed_damping_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_damping_oracle(data)
+
+
+def test_api_replay_damping_matches_hand_values():
+    assert_damping_oracle(builder().calculate())
+
+
+def test_wrong_damping_value_fails_oracle():
+    data = builder().calculate()
+    data["damping"]["beta"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_damping_oracle(data)
+
+
+def test_report_records_revision_i_and_f17_f19():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F17, fixed (revision I).</b>", "<b>F18, fixed (revision I).</b>",
+                   "<b>F19, open (revision I).</b>", "Table 9.", "Table 10.",
+                   "Revision I: damping", "<td>I</td>"):
+        assert marker in text
