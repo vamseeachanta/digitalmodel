@@ -191,6 +191,18 @@ class TestBacklogStructuralFalsePositives:
         assert "scanned 1 file" in out.stdout
         assert out.returncode == 0, out.stdout
 
+    def test_public_vessel_catalogue_test_lines_are_cleared(self):
+        """Lines naming catalogue owners carry line digests in the exclusions.
+
+        The vessel-spec test asserts owner names from the public vessel
+        catalogue. Its denied-name exclusions are per line, so lines added
+        after the digests were taken were reported until their digests
+        were recorded.
+        """
+        out = run("tests/data_systems/test_vessel_specs.py")
+        assert "scanned 1 file" in out.stdout
+        assert out.returncode == 0, out.stdout
+
     def test_marker_clears_only_its_own_line(self, tmp_path):
         drive = "D:" + "\\workspace"
         mark = "identifier-gate: " + "example"
