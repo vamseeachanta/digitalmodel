@@ -82,7 +82,9 @@ def mechanism_utilisations(design: PadeyeDesign, design_load_kn: float, yield_mp
     edge, width, base length and lever > 0; cheek thickness, radius and weld
     leg >= 0, radius and leg required with cheeks. Every input must be a real
     finite Python or NumPy number: booleans, None, text, complex, NaN, inf and
-    time values are refused. Without cheeks ``cheek_weld`` is None.
+    time values are refused. Without cheeks ``cheek_weld`` is None. The
+    governing mechanism is chosen from the utilisations at 1 N, so it is the
+    same at every load, zero included.
     """
     g = _geometry(design)
     p = 1000.0 * _v.non_negative("design_load_kn", design_load_kn)  # N
@@ -94,16 +96,17 @@ def mechanism_utilisations(design: PadeyeDesign, design_load_kn: float, yield_mp
     shear_area = 2.0 * ((g["edge_distance_mm"] - d_h / 2.0) * t + 2.0 * (rc - d_h / 2.0) * tc)
     net_area = (g["width_mm"] - d_h) * t + 2.0 * (2.0 * rc - d_h) * tc
     base, h = g["base_length_mm"], g["hole_height_mm"]
-    util = {
-        "bearing": p / (g["pin_diameter_mm"] * total) / (_BEARING * fy),
-        "tear_out": p / shear_area / (_SHEAR * fy),
-        "net_tension": p / net_area / (_NET * fy),
-        "cheek_weld": None if tc == 0.0 else (p * tc / total) / (
+    unit = {  # utilisation per newton: the governing mechanism does not depend on P
+        "bearing": 1.0 / (g["pin_diameter_mm"] * total) / (_BEARING * fy),
+        "tear_out": 1.0 / shear_area / (_SHEAR * fy),
+        "net_tension": 1.0 / net_area / (_NET * fy),
+        "cheek_weld": None if tc == 0.0 else (tc / total) / (
             2.0 * math.pi * rc * g["weld_leg_mm"] / math.sqrt(2.0)) / (_WELD * fexx),
-        "out_of_plane": p / (base * t) / (_TENSION * fy)
-        + side * p * h / (base * t * t / 6.0) / (_WEAK_BENDING * fy),
+        "out_of_plane": 1.0 / (base * t) / (_TENSION * fy)
+        + side * h / (base * t * t / 6.0) / (_WEAK_BENDING * fy),
     }
-    governing = max((k for k in MECHANISMS if util[k] is not None), key=lambda k: util[k])
+    governing = max((k for k in MECHANISMS if unit[k] is not None), key=lambda k: unit[k])
+    util = {k: None if u is None else p * u for k, u in unit.items()}
     return {**util, "governing": governing}
 
 

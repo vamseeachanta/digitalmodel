@@ -96,3 +96,14 @@ def test_design_must_be_a_padeye_design():
     with pytest.raises(TypeError, match="design must be a PadeyeDesign"):
         mechanism_utilisations({"name": "x"}, LOAD, FY, FEXX)
     assert isinstance(D1, PadeyeDesign)
+
+
+@pytest.mark.parametrize("load", [0.0, -0.0, 5e-324, np.float32(0.0), np.int32(0)])
+def test_governing_mechanism_does_not_depend_on_load(load):
+    # Every utilisation is linear in the load, so a zero (or underflowing) load
+    # keeps the governing mechanism of the geometry: D4 is still cheek_weld.
+    rows = governing_table(SAMPLE_DESIGNS, load, FY, FEXX)
+    assert [r["governing"] for r in rows] == list(MECHANISMS)
+    if load == 0:
+        assert all(r[k] == 0.0 for r in rows for k in MECHANISMS if r[k] is not None)
+    assert mechanism_utilisations(D4, load, FY, FEXX)["governing"] == "cheek_weld"
