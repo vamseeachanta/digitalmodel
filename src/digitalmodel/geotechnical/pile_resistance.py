@@ -43,9 +43,22 @@ from digitalmodel.structural.stress.vm_stress import PipeGeometry
 def _finite(value: float, name: str, *, nonnegative: bool = True) -> float:
     if isinstance(value, bool) or not isinstance(value, (float, int)):
         raise ValueError(f'{name} must be a finite number')
-    if not math.isfinite(value) or (nonnegative and value < 0):
+    try:
+        number = float(value)
+    except OverflowError as error:
+        raise ValueError(f'{name} must be finite; integer too large for a float') from error
+    if not math.isfinite(number) or (nonnegative and number < 0):
         raise ValueError(f'{name} must be finite and nonnegative')
-    return float(value)
+    return number
+
+
+def _finite_results(record: object) -> None:
+    """Refuse a result whose finite inputs overflowed to inf or NaN."""
+    for field in fields(record):
+        values = getattr(record, field.name)
+        for value in values if isinstance(values, tuple) else (values,):
+            if value is not None and not math.isfinite(value):
+                raise ValueError(f'{field.name} overflowed; inputs are too large')
 
 
 def _check_fields(record: object) -> None:
@@ -81,7 +94,9 @@ def sand_lateral_resistance(point: SandPoint) -> SandLateralResistance:
     """Return shallow/deep sand resistance; API RP 2A, clause not stated in source."""
     shallow = (point.c1_ratio*point.depth_m + point.c2_ratio*point.diameter_m)*point.effective_stress_kpa
     deep = point.c3_ratio*point.diameter_m*point.effective_stress_kpa
-    return SandLateralResistance(shallow, deep, min(shallow, deep))
+    result = SandLateralResistance(shallow, deep, min(shallow, deep))
+    _finite_results(result)
+    return result
 
 
 @dataclass(frozen=True)
@@ -197,6 +212,8 @@ def rigid_pile_response(nodes: tuple[ResistanceNode, ...], *, top_depth_m: float
     load = _finite(load_depth_m, 'load_depth_m', nonnegative=False)
     pivot = _finite(pivot_depth_m, 'pivot_depth_m')
     nodes = tuple(nodes)
+    if not all(isinstance(node, ResistanceNode) for node in nodes):
+        raise ValueError('nodes must be ResistanceNode instances')
     z = tuple(node.depth_m for node in nodes)
     if len(z) < 2 or any(b <= a for a, b in zip(z, z[1:])):
         raise ValueError('at least two strictly increasing nodes are required')
@@ -248,11 +265,13 @@ def rigid_pile_response(nodes: tuple[ResistanceNode, ...], *, top_depth_m: float
         bending.append(moment)
         legacy_centroids.append(legacy_centroid)
         legacy_bending.append(legacy_moment)
-    return RigidPileResponse(capacity, tuple(forward), tuple(reverse), flags,
+    result = RigidPileResponse(capacity, tuple(forward), tuple(reverse), flags,
                              tuple(cumulative), tuple(centroids), tuple(shear), tuple(bending),
                              sum(signed)-capacity, sum(f*(depth-load) for f, depth in zip(signed, z)),
                              legacy_centroid_depth_m=tuple(legacy_centroids),
                              legacy_bending_moment_kn_m=tuple(legacy_bending))
+    _finite_results(result)
+    return result
 
 
 @dataclass(frozen=True)
@@ -324,9 +343,11 @@ def axial_components(section: PileSection, inputs: AxialInputs) -> AxialComponen
     open_bearing = min(internal+annulus, full)
     legacy_open_bearing = internal+annulus if internal < full else full
     installation = inputs.outer_friction_kn+internal+annulus
-    return AxialComponents(internal, full, annulus, open_bearing,
+    result = AxialComponents(internal, full, annulus, open_bearing,
                             inputs.outer_friction_kn+full-inputs.pile_submerged_weight_kn,
                             inputs.outer_friction_kn+open_bearing-inputs.pile_submerged_weight_kn,
                             inputs.outer_friction_kn+inputs.pile_submerged_weight_kn+min(inputs.plug_weight_kn, internal),
                             installation, (installation-inputs.pile_submerged_weight_kn)/geometry.inner_area,
                             legacy_open_end_bearing_kn=legacy_open_bearing)
+    _finite_results(result)
+    return result

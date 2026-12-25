@@ -1,0 +1,56 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Different value locators require separate citation entries.
+# Quote ISO dates; retain public reuse terms and the exact page or table.
+# Licensed standard: numerical values with clause and table locators only, never its text.
+# Row "condition" is the design condition as stated in examples/workflows/on-bottom-stability-f109;
+# null where the repository does not state it (not established, re-read from the standard).
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  dnv-rp-f109-2010-table-3-5:
+    title: "On-Bottom Stability Design of Submarine Pipelines"
+    publisher: "Det Norske Veritas"
+    url: null
+    catalogue_number: "DNV-RP-F109"
+    revision: "October 2010 (day not stated; the date field gives the month)"
+    date: "2010-10-01"
+    page: "Sec. 3.6.3 (safety factors for the absolute stability method)"
+    table: "Table 3-5"
+    source_class: "standard_values"
+    reuse_terms: "Licensed standard; numerical values with clause and table locators only, no text reproduced. Values as transcribed in tests/subsea/on_bottom_stability/test_f109_safety_factor_5205.py (#5205), safety class normal, sand and rock and clay columns."
+  dnv-rp-f109-2010-table-3-6:
+    title: "On-Bottom Stability Design of Submarine Pipelines"
+    publisher: "Det Norske Veritas"
+    url: null
+    catalogue_number: "DNV-RP-F109"
+    revision: "October 2010 (day not stated; the date field gives the month)"
+    date: "2010-10-01"
+    page: "Sec. 3.6.3 (safety factors for the absolute stability method)"
+    table: "Table 3-6"
+    source_class: "standard_values"
+    reuse_terms: "Licensed standard; numerical values with clause and table locators only, no text reproduced. Values as transcribed in tests/subsea/on_bottom_stability/test_f109_safety_factor_5205.py (#5205), safety class normal, sand and rock and clay columns."
+  dnv-rp-f109-2010-table-3-7:
+    title: "On-Bottom Stability Design of Submarine Pipelines"
+    publisher: "Det Norske Veritas"
+    url: null
+    catalogue_number: "DNV-RP-F109"
+    revision: "October 2010 (day not stated; the date field gives the month)"
+    date: "2010-10-01"
+    page: "Sec. 3.6.3 (safety factors for the absolute stability method)"
+    table: "Table 3-7"
+    source_class: "standard_values"
+    reuse_terms: "Licensed standard; numerical values with clause and table locators only, no text reproduced. Values as transcribed in tests/subsea/on_bottom_stability/test_f109_safety_factor_5205.py (#5205), safety class normal, sand and rock and clay columns."
+  dnv-rp-f109-2010-table-3-8:
+    title: "On-Bottom Stability Design of Submarine Pipelines"
+    publisher: "Det Norske Veritas"
+    url: null
+    catalogue_number: "DNV-RP-F109"
+    revision: "October 2010 (day not stated; the date field gives the month)"
+    date: "2010-10-01"
+    page: "Sec. 3.6.3 (safety factors for the absolute stability method)"
+    table: "Table 3-8"
+    source_class: "standard_values"
+    reuse_terms: "Licensed standard; numerical values with clause and table locators only, no text reproduced. Values as transcribed in tests/subsea/on_bottom_stability/test_f109_safety_factor_5205.py (#5205), safety class normal, sand and rock and clay columns."
