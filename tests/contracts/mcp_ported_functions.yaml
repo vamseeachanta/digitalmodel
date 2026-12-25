@@ -231,4 +231,4 @@ functions:
     parameters: [composition, plate_thickness_mm, heat_input_kj_per_mm, diffusible_hydrogen_ml_per_100g, method]
     output: min_preheat_c
     expected: 78.56905755701177
-    source: hand, CET = 0.15 + 1.42/10 + 0.15/20 + 0.10/40 = 0.302; Tp = 697 CET + 160 tanh(30/35) + 62 x 5^0.35 + (53 CET - 32) x 1.5 - 328 = 78.569 degC (EN 1011-2 method B, CET; aceengineer-website#546 golden case, tests/materials/test_weld_preheat.py)
+    source: hand, CET = 0.15 + 1.42/10 + 0.15/20 + 0.10/40 = 0.302; Tp = 697 CET + 160 tanh(30/35) + 62 x 5^0.35 + (53 CET - 32) x 1.5 - 328 = 78.569 degC (EN 1011-2 method B, CET; aceengineer-website#546 golden case, tests/materials/test_weld_preheat.py::test_preheat_hand_value)
