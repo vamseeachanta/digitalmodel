@@ -57,7 +57,7 @@ def assert_hand_values(data):
 
     for depth, row in zip(data["inputs"]["sweep_depth_m"], data["depth_sweep"]):
         assert row["external_pressure_Pa"] == pytest.approx(1025 * G * depth, rel=1e-12, abs=1e-9)
-    # At 3000 m, p_e = 30.166 MPa exceeds the 30 MPa tube pressure: burst 0, collapse 0.166 MPa.
+    # At 3000 m, p_e = 30.155 MPa exceeds the 30 MPa tube pressure: burst 0, collapse 0.155 MPa.
     deep = data["depth_sweep"][-1]["elements"]["hp"]
     assert deep["burst"]["demand_Pa"] == 0
     assert deep["collapse"]["demand_Pa"] == pytest.approx(1025 * G * 3000 - 30e6, **EXACT)

@@ -74,8 +74,10 @@ def _section(api, sheath_thickness=None):
 
 
 def _element(api, e):
-    limit = (lambda v, what: None if v is None
-             else api.QualifiedLimit(v, f"synthetic {what} limit [H], not a rating"))
+    def limit(value, what):
+        return None if value is None else api.QualifiedLimit(
+            value, f"synthetic {what} limit [H], not a rating")
+
     keys = ("name", "kind", "count", "outer_diameter", "inner_diameter", "wall_density",
             "contents_density")
     return api.FunctionalElement(**{k: e[k] for k in keys},
