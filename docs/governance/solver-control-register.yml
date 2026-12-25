@@ -1,6 +1,6 @@
 # Solver control register (#2096). Generated rows were reviewed by hand; the test
 # tests/governance/test_solver_control_register.py keeps them in step with the code.
-issue: '#6961 (part of #2096); C1 and C3: slice 2 of #2096; C4 and C5: slice 3 of #2096'
+issue: '#6961 (part of #2096); C1 and C3: slice 2 of #2096; C4 and C5: slice 3 of #2096; run_owned: slice 4 of #2096'
 assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74; C4 against a233c1f1; C5 against f934289d
 scope:
 - src/digitalmodel/ansys
@@ -261,14 +261,16 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/nozzle.py
   calls:
-  - 41
+  - 46
   C1: not-assessed
-  C2: absent
-  finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
-    or job containment found
+  C2: present
+  finding: on POSIX the ccx launch goes through run_owned, which kills the whole process group on
+    timeout (slice 4 of #2096); the Windows branch still uses subprocess.run and kills only the direct child
   evidence:
   - file: src/digitalmodel/solvers/calculix/nozzle.py
     line: 44
+  - file: src/digitalmodel/solvers/owned_process.py
+    line: 63
   C3: not-assessed
   C4: present
   C4_note: 'exactly one full-load RF table for ALL with the expected header, else refused'
@@ -450,6 +452,23 @@ rows:
   C4_evidence: [{file: src/digitalmodel/solvers/openfoam_runtime.py, line: 91}]
   C5: not-applicable
   C5_note: 'the shell manifest at a caller path holds solver, ranks, start time and exit code only; no native header copied'
+- module: src/digitalmodel/solvers/owned_process.py
+  calls:
+  - 57
+  C1: not-assessed
+  C2: present
+  finding: 'shared POSIX helper: starts the child in a new session and sends SIGKILL to its process
+    group on timeout, before the leader is reaped; a descendant that calls setsid leaves the group and is not contained'
+  evidence:
+  - file: src/digitalmodel/solvers/owned_process.py
+    line: 59
+  - file: src/digitalmodel/solvers/owned_process.py
+    line: 63
+  C3: not-assessed
+  C4: not-applicable
+  C4_note: 'returns the merged output text unparsed'
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
   calls:
   - 239
