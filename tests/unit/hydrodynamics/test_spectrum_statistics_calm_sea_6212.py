@@ -111,3 +111,39 @@ def test_two_points_is_the_smallest_band_and_peak_at_either_end():
     assert last["m0"] == pytest.approx(0.5) and last["Tp_s"] == pytest.approx(np.pi)
     assert WS.zero_crossing_period_from_spectrum(w, np.array([1.0, 1.0])) == pytest.approx(
         2 * np.pi * np.sqrt(1.0 / 2.5), rel=1e-12)  # trapezoid m2 = (1 + 4)/2
+
+
+def _one_bin(k, value):
+    s = np.zeros(200)
+    s[k] = value
+    return W, s
+
+
+@pytest.mark.parametrize("w, s", [
+    (np.array([1.0, 2.0]), np.array([1e-308, 0.0])),  # m0 = m2 = m4 = 5e-309
+    _one_bin(100, 1e-300),
+    _one_bin(100, 1e-170),
+], ids=["1e-308-two-points", "1e-300-one-bin", "1e-170-one-bin"])
+def test_tiny_spectrum_gives_width_not_zero_division(w, s):
+    # m2**2 and m0*m4 underflow to 0.0; the old expression was 0.0/0.0 (#6212).
+    # One bin at w_k has m_n = a*w_k**n*dw, so m2**2/(m0*m4) = 1: width 0 and
+    # Tz = 2*pi/w_k, up to rounding of the subnormal moments.
+    stats = WS.spectrum_statistics(w, s)
+    k = int(np.argmax(s))
+    assert stats["spectral_width"] == pytest.approx(0.0, abs=1e-7)
+    assert stats["Tz_s"] == pytest.approx(2 * np.pi / w[k], rel=1e-6)
+    assert stats["Tp_s"] == pytest.approx(2 * np.pi / w[k], rel=1e-12)
+
+
+def test_width_underflow_of_m4_alone_is_nan_not_an_error():
+    # w = [1e-100, 1], s = [1, 0]: m0 = 0.5, m2 = 5e-201 and m4 = 5e-401
+    # underflows to 0.0, so the width cannot be formed in floats.
+    stats = WS.spectrum_statistics(np.array([1e-100, 1.0]), np.array([1.0, 0.0]))
+    assert stats["m4"] == 0.0 and np.isnan(stats["spectral_width"])
+    assert stats["Tz_s"] == pytest.approx(2 * np.pi * np.sqrt(0.5 / stats["m2"]))
+
+
+def test_jonswap_width_is_bit_for_bit_the_published_expression():
+    w, s = WS.jonswap(hs=3.5, tp=10.0)
+    st = WS.spectrum_statistics(w, s)
+    assert st["spectral_width"] == np.sqrt(1 - st["m2"] ** 2 / (st["m0"] * st["m4"]))

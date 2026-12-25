@@ -5,6 +5,7 @@ JONSWAP, Pierson-Moskowitz, Bretschneider, and ISSC spectra.
 """
 
 import math
+import sys
 import numpy as np
 from typing import Tuple, Optional, Dict
 from digitalmodel.common.validate import non_negative_values
@@ -579,6 +580,23 @@ class WaveSpectra:
         if not m2 > 0.0:
             raise ValueError("wave periods are undefined for energy at omega = 0 only (m2 = 0)")
 
+    @staticmethod
+    def _spectral_width(m0: float, m2: float, m4: float) -> float:
+        """Return epsilon = sqrt(1 - m2**2/(m0*m4)) for m0 > 0 and m2 > 0.
+
+        When m2**2 or m0*m4 underflows (below ``sys.float_info.min``, a spectrum
+        with m0 below about 1e-162 m**2), the ratio is formed as
+        (m2/m0)*(m2/m4) instead of 0.0/0.0 (#6212); other input keeps the
+        expression above bit for bit. The ratio is at most 1 (Cauchy-Schwarz on
+        the trapezoid sums), so rounding above 1 is clipped to width 0. If m4
+        itself underflows to 0.0 the width cannot be formed and is NaN.
+        """
+        if m2 * m2 >= sys.float_info.min and m0 * m4 >= sys.float_info.min:
+            return np.sqrt(1 - m2**2 / (m0 * m4))
+        if not m4 > 0.0:
+            return float("nan")
+        return math.sqrt(max(0.0, 1.0 - (m2 / m0) * (m2 / m4)))
+
     def zero_crossing_period_from_spectrum(
         self,
         frequencies: np.ndarray,
@@ -673,6 +691,9 @@ class WaveSpectra:
         moments of order four and above do not converge as it tends to infinity.
         When the spectrum has energy at omega <= 0, m_-1 is undefined: 'm_minus1'
         and 'Te_s' are then NaN and the other statistics are still returned.
+        A spectrum so small that m2**2 or m0*m4 underflows still gives its
+        width (see ``_spectral_width``); only an m4 that underflows to 0.0
+        makes 'spectral_width' NaN.
 
         Args:
             frequencies: Frequency array (rad/s)
@@ -708,8 +729,7 @@ class WaveSpectra:
         omega_p = self.peak_frequency_from_spectrum(frequencies, spectrum)
         tp = 2 * np.pi / omega_p
 
-        # Spectral width parameter
-        epsilon = np.sqrt(1 - m2**2 / (m0 * m4))
+        epsilon = self._spectral_width(m0, m2, m4)
 
         return {
             'm0': m0,
