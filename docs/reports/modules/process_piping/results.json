@@ -24,6 +24,21 @@
       "length_m": 100.0,
       "minor_loss_k": 2.0
     },
+    "hydrotest": {
+      "component_test_limit_pa": 10000000.0,
+      "design_allowable_pa": 115000000.0,
+      "design_pressure_pa": 5000000.0,
+      "design_temperature_k": 450.0,
+      "other_longitudinal_stress_pa": 0.0,
+      "outside_diameter_m": 0.1683,
+      "test_allowable_pa": 138000000.0,
+      "test_temperature_k": 293.15,
+      "test_yield_pa": 241000000.0
+    },
+    "hydrotest_walls_m": {
+      "thick_wall": 0.005,
+      "thin_wall": 0.002
+    },
     "laminar_friction": {
       "relative_roughness": 0.0,
       "reynolds": 1000.0
@@ -41,6 +56,18 @@
       "surface_pressure_pa_abs": 101325.0,
       "vapour_pressure_pa_abs": 2339.0
     },
+    "pressure_design": {
+      "allowable_stress_pa": 138000000.0,
+      "corrosion_allowance_m": 0.0015,
+      "mechanical_allowance_m": 0.0,
+      "mill_tolerance_fraction": 0.125,
+      "outside_diameter_m": 0.1683,
+      "pressure_pa": 5000000.0,
+      "quality_factor": 1.0,
+      "weld_strength_factor": 1.0,
+      "y": 0.4
+    },
+    "special_pressure_pa": 55200000.0,
     "tdh": {
       "density_kg_m3": 1000.0,
       "destination_elevation_m": 20.0,
@@ -58,6 +85,30 @@
     "margin_m": 8.613990887558,
     "margin_ratio": 3.871330295853,
     "npsha_m": 11.61399088756
+  },
+  "pressure": {
+    "hydrotest": {
+      "thick_wall": {
+        "component_limit_satisfied": true,
+        "reduced_for_yield": false,
+        "required_pressure_pa": 9000000.0,
+        "target_pressure_pa": 9000000.0,
+        "yield_pressure_limit_pa": 14744291.24352
+      },
+      "thin_wall": {
+        "component_limit_satisfied": true,
+        "reduced_for_yield": true,
+        "required_pressure_pa": 9000000.0,
+        "target_pressure_pa": 5795914.560142,
+        "yield_pressure_limit_pa": 5795914.560142
+      }
+    },
+    "special_consideration_refused": true,
+    "thickness": {
+      "minimum_finished_thickness_m": 0.004505357142857,
+      "minimum_nominal_thickness_m": 0.005148979591837,
+      "pressure_thickness_m": 0.003005357142857
+    }
   },
   "tdh": {
     "loss_head_m": 4.0,
