@@ -33,5 +33,70 @@
     "change": "Adds hand checks of undrained_strength (Su = qn / Nkt, G22 p. 41) on the revision E rows and of sand_state (Dr = sqrt(Qtn / 350), G22 p. 49; phi' = 17.6 + 11 log10(Qtn), G22 p. 53) on the revision F rows and one synthetic clean-sand point. Fix F22: a NaN Ic compared False with the Ic < 1.6 gate, so sand_state returned Dr = 0.535 as EVALUATED for an unknown Ic; a non-finite Ic is now refused with ValueError.",
     "date": "2026-12-25",
     "revision": "G"
+  },
+  {
+    "change": "Adds hand checks of the drainage screen (V = v d / c against caller bands, with the missing-u2, missing-bands and basis-mismatch outcomes) on the revision E rows, of correct_partial_drainage (no corrected value without a published backbone fit) and of to_database_rows (30 rows per point, values and NOT_EVALUATED markers, YAML round trip through load_database). The checks found no defect.",
+    "date": "2026-12-25",
+    "revision": "H"
+  },
+  {
+    "change": "Adds pile_drivability (Smith one-dimensional hammer-pile-soil model): API inventory, a hand check of the uniform-rod discretisation (half end masses, EA/dx springs), the time-step and settling bounds, a free rod in rigid translation and the momentum and energy ledger of a ram striking a free pile. Fix F23: a boolean was read as 1 (uniform_pile(True, ...) built a 1 m pile, Hammer(True, ...) a 1 kg ram, True an initial velocity of 1 m/s). Fix F24: an integer too large for a float raised OverflowError and a text value TypeError. All are now refused with ValueError. Peak driving stress and blow count are not compared with a published wave-equation result.",
+    "date": "2026-12-25",
+    "revision": "I"
+  },
+  {
+    "change": "Adds pipeline_scour (equilibrium scour below a pipe on sand, Larsen, Fuhrman and Sumer 2016): API inventory, the published worked example of pages 29 to 31 (D 0.3 m, Uc 0.43 m/s, Um 0.86 m/s, T 10 s; printed F 0.80 and Se 0.14 m), current alone (Se = 0.6 D) and waves alone (the fit reduces to S/D = 0.1003 KC^0.5). Open finding F25: the wave factor F jumps at the branch edges m = 0.4 and m = 0.7 of the source fit. The checks found no code defect.",
+    "date": "2026-12-25",
+    "revision": "J"
+  },
+  {
+    "change": "Adds monopile_scour_lateral (API sand p-y chain with scour, benchmark Shen et al. 2023) and the post-scour stress of scour.post_scour_vertical_stress_kpa: API inventory, the Reese, Cox and Koop (1974) coefficients at phi 30 with k0 = 0 by hand (C1 = 3 sqrt(3) tan 15, C2 = 8/3, C3 = 80/3) and at the Shen inputs, the general-scour equivalent depths of the Shen D = 3 m pile, and the local-scour Boussinesq stress against its far-field point-deficit limit at 200 m. Fix F26: reese_sand_coefficients read a boolean as a number (True as 1 degree or k0 1) and raised TypeError for text; both are now ValueError. The p-y solve against the published response is not compared here.",
+    "date": "2026-12-25",
+    "revision": "K"
+  },
+  {
+    "change": "Adds the scour.py screens critical_sediment_motion (critical Shields stress and shear velocity, USACE HEC-RAS v6.4.1 eq. 132), critical_current_velocity (FHWA-RD-03-052 ch. 5 eq. 3) and pipeline_scour_depth (KC, current ratio and the steady-current motion status; the depth stays NOT_EVALUATED) on a synthetic 0.5 m pipe in 50 m, all by hand. Fix F27: the shared scour.py checks read a boolean as a number (True as a 1 m pipe or a 1 m grain) and raised TypeError for text; both are now ValueError.",
+    "date": "2026-12-25",
+    "revision": "L"
+  },
+  {
+    "change": "Adds scour.monopile_scour_depth_hec18 (FHWA-HIF-12-003, 2012, Eqs. 7.2 and 7.3 with K1 = K2 = 1 and Table 7.3 K3) worked by hand on two synthetic piers, one below and one at the Eq. 7.2 cap, with the no-flow and section 7.4 wide-pier branches. Fix F28: the shared scour.py checks raised OverflowError for an integer too large for a float, and the HEC-18 screen raised TypeError for a boolean or text input; all are now ValueError.",
+    "date": "2026-12-25",
+    "revision": "M"
+  },
+  {
+    "change": "Adds the legacy scour.monopile_scour_depth (steady-current motion status from FHWA-RD-03-052 ch. 5 eq. 3; the nonzero depth stays NOT_EVALUATED) and scour.rock_armour_thickness (stability number against a supplied limit and the nominal layer thickness) worked by hand on a synthetic 5 m pile in 30 m and a 0.3 m rock grading. Fix F29: a missing-input reason of the scour.py screens ran into the next sentence without a full stop.",
+    "date": "2026-12-25",
+    "revision": "N"
+  },
+  {
+    "change": "Adds py_curves.soft_clay_py (Matlock 1970 soft-clay p-y backbone: pu, y50, the transition depth zr, the static and cyclic curves) and degradation_factor worked by hand on a synthetic 1.0 m pile at 5 m in Su 20 kPa clay. Fix F30: a degradation argument that is not a CyclicDegradation raised AttributeError; it is now refused with ValueError.",
+    "date": "2026-12-25",
+    "revision": "O"
+  },
+  {
+    "change": "Adds py_curves.clay_tz, clay_qz and clay_tz_kraft (the 1981 load-transfer equation as held in the module) worked by hand on synthetic 0.8 m pile tables, with the degraded t-z curve. Fix F31: the axial curves ignored a falsy degradation argument (0, False) and raised AttributeError for any other non-CyclicDegradation; both are now ValueError. Fix F32: an integer too large for a float raised OverflowError in every py_curves input check; it is now ValueError. Fix F33: clay_tz_kraft raised TypeError when load_ratios was not a sequence; it is now ValueError.",
+    "date": "2026-12-25",
+    "revision": "P"
+  },
+  {
+    "change": "Adds py_curves.assemble_py_family worked by hand on a synthetic two-layer soft clay at 2, 5, 10 and 15 m (integrated effective stress, interface in the deeper layer, the 9 su D cap at 10 m). Fix F34: a layers, depths_m or displacements_m argument that is not a sequence raised TypeError, and a layer that is not a ClayLayer raised AttributeError; both are now ValueError.",
+    "date": "2026-12-25",
+    "revision": "Q"
+  },
+  {
+    "change": "Adds liquefaction (Seed-Idriss simplified, as held in the module after Youd et al. 2001) worked by hand on a synthetic three-layer profile at a_max 0.25 g and Mw 7.0: rd, CSR, CRR7.5, MSF and the factor of safety per layer. Fix F35: the public checks read a boolean as a number, returned NaN or 0.0 for a NaN or infinite magnitude, sigma_v' or (N1)60cs, raised OverflowError for an integer too large for a float and TypeError or KeyError for text or a malformed layer list, and gave fail for a NaN required factor; each is now ValueError. F36 (open): the MSF constant 174 differs from 10^2.24 = 173.780 by 0.13 %.",
+    "date": "2026-12-25",
+    "revision": "R"
+  },
+  {
+    "change": "Adds gravity_anchor_sliding worked by hand on a synthetic 200 t deadweight anchor with a 500 kN line at 10 deg: submerged weight, line components, drained base friction and front-face resistance at phi' 30 deg, undrained sliding and bearing at su 10 kPa. Fix F37: every public check read a boolean (Python or NumPy) as a number and raised OverflowError for an integer too large for a float, and submerged_weight, line_load_components and factor_of_safety checked nothing (a NaN mass or tension gave NaN, a NaN or negative load gave a NaN or negative factor of safety); each is now ValueError.",
+    "date": "2026-12-25",
+    "revision": "S"
+  },
+  {
+    "change": "Adds anchors worked by hand: the NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power law for a 10 kip stevpris_mk3 in soft and stiff clay, and the two uplift mechanisms of a synthetic 5 m by 10 m suction caisson at su 10 kPa (wall pull-out governs). Fix F38: drag_anchor_capacity read a boolean (Python or NumPy) as a 1 kN anchor, suction_anchor_capacity accepted a NumPy bool and check_anchor_fos any boolean; each raised OverflowError for an integer too large for a float, suction_anchor_capacity raised OverflowError for a 1e200 m diameter, check_anchor_fos returned an infinite ratio for finite inputs, and a soil or anchor type that is not text raised TypeError; each is now ValueError.",
+    "date": "2026-12-25",
+    "revision": "T"
   }
 ]
