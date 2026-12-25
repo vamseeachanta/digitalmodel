@@ -922,6 +922,31 @@
         "water_density_kg_m3": 1025.0
       }
     },
+    "liquefaction": {
+      "layers": [
+        {
+          "N1_60cs": 15.0,
+          "depth_m": 6.0,
+          "sigma_v_eff_kpa": 70.0,
+          "sigma_v_kpa": 110.0
+        },
+        {
+          "N1_60cs": 25.0,
+          "depth_m": 12.0,
+          "sigma_v_eff_kpa": 130.0,
+          "sigma_v_kpa": 220.0
+        },
+        {
+          "N1_60cs": 32.0,
+          "depth_m": 25.0,
+          "sigma_v_eff_kpa": 250.0,
+          "sigma_v_kpa": 460.0
+        }
+      ],
+      "magnitude": 7.0,
+      "pga_g": 0.25,
+      "required_factor_of_safety": 1.2
+    },
     "mixed": [
       {
         "sigma_v_kpa": 40.0,
@@ -977,6 +1002,45 @@
       2.0,
       4.0
     ],
+    "py_family": {
+      "depths_m": [
+        2.0,
+        5.0,
+        10.0,
+        15.0
+      ],
+      "diameter_m": 1.0,
+      "displacements_m": [
+        0.0,
+        0.025,
+        0.05,
+        1.0
+      ],
+      "layers": [
+        {
+          "bottom_m": 5.0,
+          "effective_unit_weight_kn_m3": 6.0,
+          "eps50": 0.02,
+          "j": 0.5,
+          "source_row_ids": [
+            "synthetic-upper"
+          ],
+          "su_kpa": 20.0,
+          "top_m": 0.0
+        },
+        {
+          "bottom_m": 15.0,
+          "effective_unit_weight_kn_m3": 8.0,
+          "eps50": 0.01,
+          "j": 0.5,
+          "source_row_ids": [
+            "synthetic-lower"
+          ],
+          "su_kpa": 40.0,
+          "top_m": 5.0
+        }
+      ]
+    },
     "rigid_depths_m": {
       "load_depth_m": 1.0,
       "pivot_depth_m": 4.0,
@@ -1165,6 +1229,85 @@
         "thickness_m": 0.6
       }
     }
+  },
+  "liquefaction": {
+    "governing_depth_m": 6.0,
+    "governing_factor_of_safety": 0.7845718092655186,
+    "inputs": {
+      "layers": [
+        {
+          "N1_60cs": 15.0,
+          "depth_m": 6.0,
+          "sigma_v_eff_kpa": 70.0,
+          "sigma_v_kpa": 110.0
+        },
+        {
+          "N1_60cs": 25.0,
+          "depth_m": 12.0,
+          "sigma_v_eff_kpa": 130.0,
+          "sigma_v_kpa": 220.0
+        },
+        {
+          "N1_60cs": 32.0,
+          "depth_m": 25.0,
+          "sigma_v_eff_kpa": 250.0,
+          "sigma_v_kpa": 460.0
+        }
+      ],
+      "magnitude": 7.0,
+      "pga_g": 0.25,
+      "required_factor_of_safety": 1.2
+    },
+    "layers": [
+      {
+        "crr": 0.16005761445032698,
+        "crr75": 0.16005761445032698,
+        "csr": 0.24363624999999997,
+        "depth_m": 6.0,
+        "factor_of_safety": 0.7845718092655186,
+        "liquefies": true,
+        "msf": 1.1942582933128034,
+        "rd": 0.9541
+      },
+      {
+        "crr": 0.29187084384010553,
+        "crr75": 0.29187084384010553,
+        "csr": 0.23474,
+        "depth_m": 12.0,
+        "factor_of_safety": 1.4849159744068,
+        "liquefies": false,
+        "msf": 1.1942582933128034,
+        "rd": 0.8535999999999999
+      },
+      {
+        "crr": 2.0,
+        "crr75": 2.0,
+        "csr": 0.16265600000000002,
+        "depth_m": 25.0,
+        "factor_of_safety": 14.684466522142475,
+        "liquefies": false,
+        "msf": 1.1942582933128034,
+        "rd": 0.544
+      }
+    ],
+    "msf": 1.1942582933128034,
+    "rd_edges": {
+      "23.0": 0.5598999999999998,
+      "30.0": 0.504,
+      "9.15": 0.9300025
+    },
+    "refusals": {
+      "N1_60cs 10**400": "ValueError: n1_60cs must fit in a float, got an integer of 1329 bits",
+      "depth_m '6'": "ValueError: depth_m must be a real number, got '6'",
+      "layer without sigma_v_kpa": "ValueError: layer 0 is missing sigma_v_kpa, sigma_v_eff_kpa, N1_60cs",
+      "layers {'a': 1}": "ValueError: layers must be a non-empty list",
+      "magnitude NaN": "ValueError: magnitude must be finite, got nan",
+      "magnitude True": "ValueError: magnitude must be a real number, got True",
+      "required_factor_of_safety NaN": "ValueError: required_factor_of_safety must be finite, got nan",
+      "sigma_v_eff_kpa inf": "ValueError: sigma_v_eff_kpa must be finite, got inf"
+    },
+    "screening_status": "fail",
+    "standard": "Seed-Idriss simplified (Youd et al. 2001 / NCEER)"
   },
   "monopile_scour": {
     "general_scour": {
@@ -1448,6 +1591,106 @@
       "unit_friction_kpa": 141.4213562373095
     }
   ],
+  "py_family": {
+    "depths_m": [
+      2.0,
+      5.0,
+      10.0,
+      15.0
+    ],
+    "inputs": {
+      "depths_m": [
+        2.0,
+        5.0,
+        10.0,
+        15.0
+      ],
+      "diameter_m": 1.0,
+      "displacements_m": [
+        0.0,
+        0.025,
+        0.05,
+        1.0
+      ],
+      "layers": [
+        {
+          "bottom_m": 5.0,
+          "effective_unit_weight_kn_m3": 6.0,
+          "eps50": 0.02,
+          "j": 0.5,
+          "source_row_ids": [
+            "synthetic-upper"
+          ],
+          "su_kpa": 20.0,
+          "top_m": 0.0
+        },
+        {
+          "bottom_m": 15.0,
+          "effective_unit_weight_kn_m3": 8.0,
+          "eps50": 0.01,
+          "j": 0.5,
+          "source_row_ids": [
+            "synthetic-lower"
+          ],
+          "su_kpa": 40.0,
+          "top_m": 5.0
+        }
+      ]
+    },
+    "layer_indices": [
+      0,
+      1,
+      1,
+      1
+    ],
+    "refusals": {
+      "depths_m 5.0": "ValueError: depths_m must be a sequence",
+      "displacements_m 0.05": "ValueError: displacements_m must be a sequence",
+      "layers None": "ValueError: layers must be a sequence",
+      "layers ['layer']": "ValueError: layers must hold ClayLayer items",
+      "layers a single ClayLayer": "ValueError: layers must be a sequence"
+    },
+    "resistances_kn_m": [
+      [
+        0.0,
+        36.51022419526859,
+        46.0,
+        92.0
+      ],
+      [
+        0.0,
+        125.0,
+        157.49013123685916,
+        250.0
+      ],
+      [
+        0.0,
+        180.0,
+        226.78578898107716,
+        360.0
+      ],
+      [
+        0.0,
+        180.0,
+        226.78578898107716,
+        360.0
+      ]
+    ],
+    "source_row_ids": [
+      [
+        "synthetic-upper"
+      ],
+      [
+        "synthetic-lower"
+      ],
+      [
+        "synthetic-lower"
+      ],
+      [
+        "synthetic-lower"
+      ]
+    ]
+  },
   "sand_sweep": [
     {
       "bearing_limited": false,

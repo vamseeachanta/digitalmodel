@@ -30,7 +30,9 @@ Revision M works the HEC-18 pier scour screen by hand and fixes F28.
 Revision N works the legacy monopile scour and rock armour screens by hand and
 fixes F29. Revision O works the soft-clay p-y backbone of `py_curves` by hand
 and fixes F30. Revision P works its t-z and Q-z backbones by hand and fixes
-F31 to F33.
+F31 to F33. Revision Q works the two-layer p-y family assembly by hand and
+fixes F34. Revision R works `liquefaction` on a synthetic three-layer profile
+by hand, fixes F35 and records F36 (the MSF constant).
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:

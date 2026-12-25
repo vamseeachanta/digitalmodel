@@ -175,6 +175,149 @@
         12.5
       ]
     },
+    "permanent": {
+      "barriers": [
+        {
+          "barrier_id": "P1",
+          "base_md_m": 2990.0,
+          "formation_integrity_at_base_mpa": 40.0,
+          "independence_group": "job-1",
+          "maximum_pressure_below_at_base_mpa": 35.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 2940.0
+        },
+        {
+          "barrier_id": "P2",
+          "base_md_m": 2920.0,
+          "formation_integrity_at_base_mpa": 38.0,
+          "independence_group": "job-2",
+          "maximum_pressure_below_at_base_mpa": 34.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 2880.0
+        },
+        {
+          "barrier_id": "P3",
+          "base_md_m": 2820.0,
+          "formation_integrity_at_base_mpa": 36.0,
+          "independence_group": "job-3",
+          "maximum_pressure_below_at_base_mpa": 33.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": false,
+          "top_md_m": 2800.0
+        },
+        {
+          "barrier_id": "P4",
+          "base_md_m": 3050.0,
+          "formation_integrity_at_base_mpa": 30.0,
+          "independence_group": "job-4",
+          "maximum_pressure_below_at_base_mpa": 30.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 3005.0
+        }
+      ],
+      "cases": [
+        {
+          "barrier_ids": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ],
+          "case": "base",
+          "gas_migration": false,
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1",
+            "P2"
+          ],
+          "case": "shared_job",
+          "gas_migration": false,
+          "override": {
+            "P2": {
+              "independence_group": "job-1"
+            }
+          },
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1"
+          ],
+          "case": "one_envelope",
+          "gas_migration": false,
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1",
+            "P2"
+          ],
+          "case": "gas_unknown",
+          "gas_migration": null,
+          "sustained_casing_pressure": false
+        }
+      ],
+      "zone": {
+        "criteria": {
+          "min_above_zone_md_m": 15.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 2
+        },
+        "top_md_m": 3000.0,
+        "zone_id": "res-1"
+      }
+    },
+    "plug_placement": {
+      "proposed": [
+        {
+          "base_md_m": 3000.0,
+          "top_md_m": 2960.0,
+          "zone_id": "res-1"
+        },
+        {
+          "base_md_m": 2010.0,
+          "top_md_m": 1990.0,
+          "zone_id": "lt-1"
+        },
+        {
+          "base_md_m": 2015.0,
+          "top_md_m": 1985.0,
+          "zone_id": "lt-1"
+        }
+      ],
+      "rules": {
+        "liner_top": {
+          "min_above_reference_md_m": 15.0,
+          "min_below_reference_md_m": 15.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 1
+        },
+        "reservoir": {
+          "min_above_reference_md_m": 15.0,
+          "min_below_reference_md_m": 0.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 2
+        }
+      },
+      "shallow_reference_md_m": 10.0,
+      "zones": [
+        {
+          "kind": "reservoir",
+          "reference_md_m": 3000.0,
+          "zone_id": "res-1"
+        },
+        {
+          "kind": "liner_top",
+          "reference_md_m": 2000.0,
+          "zone_id": "lt-1"
+        }
+      ]
+    },
     "pressure_test": {
       "allowed_decline": 50.0,
       "hold_minutes": 30.0,
@@ -211,6 +354,315 @@
         25.0,
         30.0,
         35.0
+      ]
+    }
+  },
+  "permanent": {
+    "cases": [
+      {
+        "barrier_ids": [
+          "P1",
+          "P2",
+          "P3",
+          "P4"
+        ],
+        "case": "base",
+        "flags": [],
+        "gas_migration": false,
+        "global_flags": [],
+        "margins_mpa": [
+          5.0,
+          4.0
+        ],
+        "meets_screen": true,
+        "qualified": [
+          "P1",
+          "P2"
+        ],
+        "rejected": [
+          [
+            "P3",
+            [
+              "plug_length",
+              "rock_to_rock"
+            ]
+          ],
+          [
+            "P4",
+            [
+              "above_zone",
+              "formation_strength"
+            ]
+          ]
+        ],
+        "sustained_casing_pressure": false
+      },
+      {
+        "barrier_ids": [
+          "P1",
+          "P2"
+        ],
+        "case": "shared_job",
+        "flags": [
+          "independence_not_established"
+        ],
+        "gas_migration": false,
+        "global_flags": [],
+        "margins_mpa": [
+          5.0,
+          4.0
+        ],
+        "meets_screen": false,
+        "override": {
+          "P2": {
+            "independence_group": "job-1"
+          }
+        },
+        "qualified": [
+          "P1",
+          "P2"
+        ],
+        "rejected": [],
+        "sustained_casing_pressure": false
+      },
+      {
+        "barrier_ids": [
+          "P1"
+        ],
+        "case": "one_envelope",
+        "flags": [
+          "barrier_count"
+        ],
+        "gas_migration": false,
+        "global_flags": [],
+        "margins_mpa": [
+          5.0
+        ],
+        "meets_screen": false,
+        "qualified": [
+          "P1"
+        ],
+        "rejected": [],
+        "sustained_casing_pressure": false
+      },
+      {
+        "barrier_ids": [
+          "P1",
+          "P2"
+        ],
+        "case": "gas_unknown",
+        "flags": [],
+        "gas_migration": null,
+        "global_flags": [
+          "gas_migration_unknown"
+        ],
+        "margins_mpa": [
+          5.0,
+          4.0
+        ],
+        "meets_screen": false,
+        "qualified": [
+          "P1",
+          "P2"
+        ],
+        "rejected": [],
+        "sustained_casing_pressure": false
+      }
+    ],
+    "inputs": {
+      "barriers": [
+        {
+          "barrier_id": "P1",
+          "base_md_m": 2990.0,
+          "formation_integrity_at_base_mpa": 40.0,
+          "independence_group": "job-1",
+          "maximum_pressure_below_at_base_mpa": 35.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 2940.0
+        },
+        {
+          "barrier_id": "P2",
+          "base_md_m": 2920.0,
+          "formation_integrity_at_base_mpa": 38.0,
+          "independence_group": "job-2",
+          "maximum_pressure_below_at_base_mpa": 34.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 2880.0
+        },
+        {
+          "barrier_id": "P3",
+          "base_md_m": 2820.0,
+          "formation_integrity_at_base_mpa": 36.0,
+          "independence_group": "job-3",
+          "maximum_pressure_below_at_base_mpa": 33.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": false,
+          "top_md_m": 2800.0
+        },
+        {
+          "barrier_id": "P4",
+          "base_md_m": 3050.0,
+          "formation_integrity_at_base_mpa": 30.0,
+          "independence_group": "job-4",
+          "maximum_pressure_below_at_base_mpa": 30.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 3005.0
+        }
+      ],
+      "cases": [
+        {
+          "barrier_ids": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ],
+          "case": "base",
+          "gas_migration": false,
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1",
+            "P2"
+          ],
+          "case": "shared_job",
+          "gas_migration": false,
+          "override": {
+            "P2": {
+              "independence_group": "job-1"
+            }
+          },
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1"
+          ],
+          "case": "one_envelope",
+          "gas_migration": false,
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1",
+            "P2"
+          ],
+          "case": "gas_unknown",
+          "gas_migration": null,
+          "sustained_casing_pressure": false
+        }
+      ],
+      "zone": {
+        "criteria": {
+          "min_above_zone_md_m": 15.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 2
+        },
+        "top_md_m": 3000.0,
+        "zone_id": "res-1"
+      }
+    }
+  },
+  "plug_placement": {
+    "checks": [
+      {
+        "base_md_m": 3000.0,
+        "defects": [],
+        "passes": true,
+        "required_base_md_m": 3000.0,
+        "required_top_md_m": 2970.0,
+        "top_md_m": 2960.0,
+        "zone_id": "res-1"
+      },
+      {
+        "base_md_m": 2010.0,
+        "defects": [
+          "plug_length",
+          "above_reference",
+          "below_reference"
+        ],
+        "passes": false,
+        "required_base_md_m": 2015.0,
+        "required_top_md_m": 1985.0,
+        "top_md_m": 1990.0,
+        "zone_id": "lt-1"
+      },
+      {
+        "base_md_m": 2015.0,
+        "defects": [],
+        "passes": true,
+        "required_base_md_m": 2015.0,
+        "required_top_md_m": 1985.0,
+        "top_md_m": 1985.0,
+        "zone_id": "lt-1"
+      }
+    ],
+    "flow_zone": {
+      "min_above_zone_md_m": 15.0,
+      "min_plug_length_md_m": 30.0,
+      "reference_md_m": 3000.0,
+      "required_barriers": 2,
+      "zone_id": "res-1"
+    },
+    "inputs": {
+      "proposed": [
+        {
+          "base_md_m": 3000.0,
+          "top_md_m": 2960.0,
+          "zone_id": "res-1"
+        },
+        {
+          "base_md_m": 2010.0,
+          "top_md_m": 1990.0,
+          "zone_id": "lt-1"
+        },
+        {
+          "base_md_m": 2015.0,
+          "top_md_m": 1985.0,
+          "zone_id": "lt-1"
+        }
+      ],
+      "rules": {
+        "liner_top": {
+          "min_above_reference_md_m": 15.0,
+          "min_below_reference_md_m": 15.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 1
+        },
+        "reservoir": {
+          "min_above_reference_md_m": 15.0,
+          "min_below_reference_md_m": 0.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 2
+        }
+      },
+      "shallow_reference_md_m": 10.0,
+      "zones": [
+        {
+          "kind": "reservoir",
+          "reference_md_m": 3000.0,
+          "zone_id": "res-1"
+        },
+        {
+          "kind": "liner_top",
+          "reference_md_m": 2000.0,
+          "zone_id": "lt-1"
+        }
+      ]
+    },
+    "refusal": "ValueError: rule for kind 'reservoir' cannot be met below MD 0: required top -20.0 m (reference 10.0 m, min_above 15.0 m, min_length 30.0 m)",
+    "required": {
+      "lt-1": [
+        1985.0,
+        2015.0
+      ],
+      "res-1": [
+        2970.0,
+        3000.0
       ]
     }
   },

@@ -127,3 +127,134 @@ def test_report_has_ten_sections_revision_table_and_index_pointer():
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
     assert "reports/modules/well_barriers/index.html" in (ROOT / "docs/README.md").read_text(encoding="utf-8")
+
+
+def assert_plug_oracle(data):
+    # Revision B, synthetic rules (not a standard value): the required interval is
+    # base = reference + min_below, top = min(reference - min_above, base - min_length).
+    pp = data["plug_placement"]
+    rules = pp["inputs"]["rules"]
+    for zone in pp["inputs"]["zones"]:
+        r = rules[zone["kind"]]
+        base = zone["reference_md_m"] + r["min_below_reference_md_m"]
+        top = min(zone["reference_md_m"] - r["min_above_reference_md_m"],
+                  base - r["min_plug_length_md_m"])
+        assert pp["required"][zone["zone_id"]] == [top, base]
+    assert pp["required"] == {"res-1": [2970.0, 3000.0], "lt-1": [1985.0, 2015.0]}
+    for check in pp["checks"]:
+        zone = next(z for z in pp["inputs"]["zones"] if z["zone_id"] == check["zone_id"])
+        r, ref = rules[zone["kind"]], zone["reference_md_m"]
+        top, base = check["top_md_m"], check["base_md_m"]
+        defects = [name for name, short in (
+            ("plug_length", base - top < r["min_plug_length_md_m"]),
+            ("above_reference", ref - top < r["min_above_reference_md_m"]),
+            ("below_reference", base - ref < r["min_below_reference_md_m"])) if short]
+        assert check["defects"] == defects
+        assert check["passes"] is (not defects)
+    assert [c["passes"] for c in pp["checks"]] == [True, False, True]
+    assert pp["flow_zone"] == {"zone_id": "res-1", "reference_md_m": 3000.0, "required_barriers": 2,
+                               "min_plug_length_md_m": 30.0, "min_above_zone_md_m": 15.0}
+    assert pp["refusal"].startswith("ValueError: rule for kind 'reservoir' cannot be met below MD 0")
+
+
+def test_committed_plug_placement_matches_hand_calculation():
+    assert_plug_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_plug_placement_matches_hand_calculation():
+    assert_plug_oracle(builder().calculate())
+
+
+def test_wrong_plug_value_fails_oracle():
+    data = builder().calculate()
+    data["plug_placement"]["required"]["lt-1"][0] += 1.0
+    with pytest.raises(AssertionError):
+        assert_plug_oracle(data)
+
+
+def test_report_records_revision_b_plug_placement():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<td>B</td>", "Table 10.", "required_plug_interval", "cannot be met below MD 0"):
+        assert marker in page
+
+
+def hand_permanent(zone, barriers, gas_migration, casing_pressure):
+    """Independent permanent-envelope screen from the module's stated equations.
+
+    Length = base - top; cover = max(0, min(base, zone top) - top), strictly
+    positive; formation integrity strictly above the pressure below, at base.
+    """
+    c = zone["criteria"]
+    qualified, rejected = [], []
+    for b in barriers:
+        defects = []
+        if b["base_md_m"] - b["top_md_m"] < c["min_plug_length_md_m"]:
+            defects.append("plug_length")
+        cover = max(0.0, min(b["base_md_m"], zone["top_md_m"]) - b["top_md_m"])
+        if cover <= 0.0 or cover < c["min_above_zone_md_m"]:
+            defects.append("above_zone")
+        if not b["formation_integrity_at_base_mpa"] > b["maximum_pressure_below_at_base_mpa"]:
+            defects.append("formation_strength")
+        if not b["rock_to_rock_verified"]:
+            defects.append("rock_to_rock")
+        if not b["placement_verified"]:
+            defects.append("placement")
+        (rejected.append([b["barrier_id"], defects]) if defects else qualified.append(b))
+    flags = set()
+    if len(qualified) < c["required_barriers"]:
+        flags.add("barrier_count")
+    for i, a in enumerate(qualified):
+        for b in qualified[i + 1:]:
+            if (a["independence_group"] == b["independence_group"]
+                    or max(a["top_md_m"], b["top_md_m"]) < min(a["base_md_m"], b["base_md_m"])):
+                flags.add("independence_not_established")
+    global_flags = [f for v, t, u in ((gas_migration, "gas_migration", "gas_migration_unknown"),
+                                      (casing_pressure, "sustained_casing_pressure", "casing_pressure_unknown"))
+                    for f in ([u] if v is None else [t] if v else [])]
+    return {"qualified": [b["barrier_id"] for b in qualified],
+            "margins_mpa": [b["formation_integrity_at_base_mpa"] - b["maximum_pressure_below_at_base_mpa"]
+                            for b in qualified],
+            "rejected": rejected, "flags": sorted(flags), "global_flags": global_flags,
+            "meets_screen": not flags and not global_flags}
+
+
+def assert_permanent_oracle(data):
+    # Revision C, synthetic envelopes (not a well or a standard value).
+    pm = data["permanent"]
+    zone, barriers = pm["inputs"]["zone"], {b["barrier_id"]: b for b in pm["inputs"]["barriers"]}
+    for case in pm["cases"]:
+        chosen = [dict(barriers[k], **case.get("override", {}).get(k, {})) for k in case["barrier_ids"]]
+        exp = hand_permanent(zone, chosen, case["gas_migration"], case["sustained_casing_pressure"])
+        for key, value in exp.items():
+            assert case[key] == value, (case["case"], key)
+    by_case = {c["case"]: c for c in pm["cases"]}
+    base = by_case["base"]
+    assert base["qualified"] == ["P1", "P2"] and base["margins_mpa"] == [5.0, 4.0]
+    assert base["rejected"] == [["P3", ["plug_length", "rock_to_rock"]],
+                                ["P4", ["above_zone", "formation_strength"]]]
+    assert base["meets_screen"] is True
+    assert by_case["shared_job"]["flags"] == ["independence_not_established"]
+    assert by_case["one_envelope"]["flags"] == ["barrier_count"]
+    assert by_case["gas_unknown"]["global_flags"] == ["gas_migration_unknown"]
+    assert [c["meets_screen"] for c in pm["cases"]] == [True, False, False, False]
+
+
+def test_committed_permanent_matches_hand_calculation():
+    assert_permanent_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_permanent_matches_hand_calculation():
+    assert_permanent_oracle(builder().calculate())
+
+
+def test_wrong_permanent_value_fails_oracle():
+    data = builder().calculate()
+    data["permanent"]["cases"][0]["margins_mpa"][1] += 0.5
+    with pytest.raises(AssertionError):
+        assert_permanent_oracle(data)
+
+
+def test_report_records_revision_c_permanent():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<td>C</td>", "Table 11.", "screen_permanent_barriers", "independence_not_established"):
+        assert marker in page

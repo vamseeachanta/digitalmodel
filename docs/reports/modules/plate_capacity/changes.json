@@ -3,5 +3,15 @@
     "change": "Initial module report for #7844: API inventory of the closed-form core (elastic_buckling, classical_elastic_buckling, perry_robertson), a synthetic steel plate and strut worked by hand, open findings F1 (booleans accepted as numbers) and F2 (legacy calculators outside the report).",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "F1 fixed: the scalar checks of elastic_buckling, classical_elastic_buckling and perry_robertson refuse booleans, so plate_buckling_coefficient(True) raises ValueError instead of returning 4.0. The tests in test_plate_capacity_bool_inputs.py fail on revision A. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "B"
+  },
+  {
+    "change": "elastic_bending added: a synthetic 800 mm square plate under 0.02 MPa, simply supported and clamped, worked by hand (H4, H5), and the rounded simply supported coefficients compared with an independent Navier double series (N). No defect needing a code change was found. The reviewed revision moves to main b9db0af4, which holds the revision B fix. No earlier reported value changes.",
+    "date": "2026-12-25",
+    "revision": "C"
   }
 ]
