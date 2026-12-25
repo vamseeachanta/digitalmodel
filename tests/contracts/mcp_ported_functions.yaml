@@ -217,6 +217,14 @@ functions:
     expected: 30
     source: hand, 0.5 + 0.02 x 15 + 0.2 = 1 m/s east, 1800 m / (60 s/min x 1 m/s) = 30 min (#4702)
 
+  - path: digitalmodel.subsea.riser.ttr_screening.screen_ttr
+    tool: ttr_static_screen
+    tool_file: mcp-server/tools/ttr-static-screen.js
+    parameters: [length_m, outer_diameter_m, wall_thickness_m, inner_strings, steel_density_kg_m3, youngs_modulus_pa, contents_density_kg_m3, seawater_density_kg_m3, top_offset_m, current_load_n_per_m, minimum_tension_factor, stroke_capacity_m, top_tension_n, tension_factor, n_nodes, base_rotational_stiffness_nm_per_rad]
+    output: base_tension_n
+    expected: 685742.3103529518
+    source: hand, Archimedes on annular steel, oil contents and displaced water gives w = 1142.904 N/m for the 0.27305 m x 0.020244 m casing with 0.1143 m x 0.00688 m tubing; base tension = (TF - 1) w L = 0.4 x 1142.904 x 1500 = 685742.310 N (tests/subsea/riser/test_ttr_screening.py CASE and test_tension_factor_and_effective_tension_chain; aceengineer-website#536)
+
   - path: digitalmodel.structural.stress.hole_stress_concentration.hole_stress_concentration
     tool: hole_stress_concentration
     tool_file: mcp-server/tools/hole-stress-concentration.js
