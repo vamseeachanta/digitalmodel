@@ -10,7 +10,7 @@ import time
 
 import psutil
 
-from digitalmodel.common.source_digest import source_text_sha256
+from digitalmodel.common.source_digest import source_text_sha256, text_sha256
 from digitalmodel.workflows.vessel_capability_report import generate_report
 
 
@@ -174,10 +174,15 @@ def _evidence_hashes(snapshot):
     return hashes
 
 
+def _dependency_sha256(code):
+    """Digests of the code bytes already read, with CRLF read as LF (#2120)."""
+    return {str(path): text_sha256(raw) for path, raw in code.items()}
+
+
 def _generate(config, paths, record):
     prior, pinned = _inputs(config)
     code = {path: path.read_bytes() for path in _code_paths()}
-    record['dependency_sha256'] = {str(path): sha256(raw).hexdigest() for path, raw in code.items()}
+    record['dependency_sha256'] = _dependency_sha256(code)
     pinned.update(code)
     _wait(config)
     campaign, raw, snapshot = _capture(config)
