@@ -58,3 +58,12 @@ sources:
     retrieved: not retrieved
     licence: not checked in this run
     evidence: none in this repository
+  matlock-reese-1960:
+    publisher: American Society of Civil Engineers
+    title: Matlock, H. and Reese, L.C., Generalized Solutions for Laterally Loaded Piles, Journal of the Soil Mechanics and Foundations Division 86(SM5)
+    edition: "1960"
+    locator: free-head long pile, deflection coefficient Ay at z/T = 0; table not read in this run
+    url: not recorded in this run
+    retrieved: not retrieved in this run
+    licence: copyright; cited as fact
+    evidence: tests/geotechnical/test_lateral_pile_sand_7317.py (coefficient recomputed by collocation, 2.4292)
