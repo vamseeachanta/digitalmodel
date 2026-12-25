@@ -95,3 +95,16 @@ Download the three files into one folder under their base names, then run:
 - The table applies only to the OC4 row's operating cases. The OC3-Hywind, ITI
   barge and MIT/NREL TLP rows have no OrcaFlex builder, so their cases still
   report thrust as not established.
+
+## Blade mass (`blade_mass.yml`)
+
+`blade_mass.yml` records the distributed mass of the NREL 5 MW blade from the
+OpenFAST/r-test blade file `5MW_Baseline/NRELOffshrBsline5MW_Blade.dat` at
+`dd5feaaaa500ba7283140107806300d551cff0a7` (Apache License 2.0): 49 stations,
+`AdjBlMs` 1.04536, span `TipRad - HubRad` = 61.5 m. The blade mass of
+17,608.83 kg is the trapezoidal integral of the table. A 17-element midpoint
+sum gives 17,536.61 kg, 0.41 % less. The OC3-Hywind, ITI barge and MIT/NREL TLP
+basis files use it in their system mass, and
+`tests/floating_wind/test_platform_system_mass_7307.py` checks it. Agreement
+with the definition report (NREL/TP-500-38060) is not established, because that
+report was not read.

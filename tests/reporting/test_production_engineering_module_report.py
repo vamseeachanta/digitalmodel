@@ -559,3 +559,64 @@ def test_report_records_revision_i_and_f27_f28():
     for marker in ("<b>F27, fixed (revision I).</b>", "<b>F28, open (revision I).</b>",
                    "Table 3g.", "Table 4k.", "<td>I</td>"):
         assert marker in page
+
+
+# Revision J: marginal well economics and the engine route, by closed form.
+def annuity(months, rate=0.10):
+    r = (1.0 + rate) ** (1.0 / 12.0) - 1.0
+    return (1.0 - (1.0 + rate) ** (-months / 12.0)) / r
+
+
+def assert_economics_oracle(ec):
+    days = 365.25 / 12.0
+    net_price = 70.0 * (1.0 - 0.125)
+    keep, shut, plug = ec["cases"]
+    month1 = 3.0 * days * net_price - 300.0
+    close(keep["month1_net_cash_usd"], month1)
+    close(keep["npv_keep_usd"], month1 * annuity(12) - 30000.0 / 1.1, rel=1e-10)
+    close(keep["npv_shut_in_usd"], -30000.0 / 1.1, rel=1e-10)
+    assert keep["economic_limit_month"] is None and keep["decision"] == "keep"
+    close(shut["month1_net_cash_usd"], 0.5 * days * net_price - 1000.0)
+    close(shut["npv_shut_in_usd"], -200.0 * annuity(12) - 30000.0 / 1.1, rel=1e-10)
+    assert not shut["keep_offered"] and shut["decision"] == "shut_in"
+    close(plug["npv_shut_in_usd"], -500.0 * annuity(360) - 30000.0 * 1.1 ** -30, rel=1e-10)
+    assert plug["decision"] == "plug_now" and plug["npv_plug_now_usd"] == -30000.0
+    assert "no month of positive cash remains" in plug["rationale"]
+    breakeven = 300.0 / (3.0 * days * (1.0 - 0.125))
+    assert abs(ec["breakeven_usd_per_bbl"] - breakeven) <= ec["breakeven_tolerance"]
+    assert set(ec["refusals"]) == {"NaN oil price (F29)", "NaN discount rate (F29)",
+                                   "NaN workover cost (F30)", "NaN workover uplift (F30)",
+                                   "horizon True (F31)"}
+
+
+def test_committed_economics_match_closed_forms(results):
+    assert_economics_oracle(results["economics"])
+
+
+def test_api_replay_economics_match_closed_forms():
+    assert_economics_oracle(builder().calculate()["economics"])
+
+
+def test_wrong_economics_value_fails_oracle():
+    data = builder().calculate()
+    data["economics"]["cases"][0]["npv_keep_usd"] += 1.0
+    with pytest.raises(AssertionError):
+        assert_economics_oracle(data["economics"])
+
+
+def test_workflow_route_reproduces_revision_c_nodal_point(results):
+    wf, nodal = results["workflow"], results["vlp"]["nodal"]
+    close(wf["pi_bopd_psi"], 2000.0 * 1.8 / 3000.0)
+    close(wf["q_bopd"], nodal["q_bopd"])
+    close(wf["pwf_psi"], nodal["pwf_psi"])
+    assert wf["confidence"] == nodal["confidence"]
+    assert wf["inputs_not_used"] == ["nodal_analysis.reservoir.bubble_point_psi"]
+
+
+def test_report_records_revision_j_and_f29_to_f33():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F29, fixed (revision J).</b>", "<b>F30, fixed (revision J).</b>",
+                   "<b>F31, fixed (revision J).</b>", "<b>F32, open (revision J).</b>",
+                   "<b>F33, fixed (revision J).</b>", "Table 3h.", "Table 3i.",
+                   "Table 4l.", "Table 4m.", "<td>J</td>"):
+        assert marker in page

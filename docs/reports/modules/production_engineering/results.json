@@ -1,4 +1,86 @@
 {
+  "economics": {
+    "breakeven_tolerance": 0.01,
+    "breakeven_usd_per_bbl": 3.757476806640625,
+    "cases": [
+      {
+        "case": "3 bopd, 12 months",
+        "decision": "keep",
+        "economic_limit_month": null,
+        "fields": {
+          "discount_rate_per_yr": 0.1,
+          "fixed_opex_usd_per_month": 300.0,
+          "max_horizon_months": 12,
+          "oil_price_usd_per_bbl": 70.0,
+          "oil_rate_bopd": 3.0,
+          "plugging_cost_usd": 30000.0,
+          "royalty_fraction": 0.125,
+          "shut_in_opex_usd_per_month": 0.0
+        },
+        "keep_offered": true,
+        "month1_net_cash_usd": 5292.890625,
+        "npv_keep_usd": 33068.80787956374,
+        "npv_plug_now_usd": -30000.0,
+        "npv_shut_in_usd": -27272.727272727265,
+        "pv_plugging_deferred_usd": -27272.727272727265,
+        "rationale": "Keep producing: still cash-positive at the 12-month horizon. Deferring the P&A bill is worth $2,727 today, and this beats 'shut_in' by $60,342.",
+        "remaining_oil_bbl": 1095.75
+      },
+      {
+        "case": "0.5 bopd, 12 months",
+        "decision": "shut_in",
+        "economic_limit_month": 1,
+        "fields": {
+          "discount_rate_per_yr": 0.1,
+          "fixed_opex_usd_per_month": 1000.0,
+          "max_horizon_months": 12,
+          "oil_price_usd_per_bbl": 70.0,
+          "oil_rate_bopd": 0.5,
+          "plugging_cost_usd": 30000.0,
+          "royalty_fraction": 0.125,
+          "shut_in_opex_usd_per_month": 200.0
+        },
+        "keep_offered": false,
+        "month1_net_cash_usd": -67.8515625,
+        "npv_keep_usd": -29762.66830340973,
+        "npv_plug_now_usd": -30000.0,
+        "npv_shut_in_usd": -29552.824838593402,
+        "pv_plugging_deferred_usd": -29762.66830340973,
+        "rationale": "Shut in: production does not cover its own costs, but holding the well beats plugging by $447 because the P&A bill is deferred.",
+        "remaining_oil_bbl": 0.0
+      },
+      {
+        "case": "0.5 bopd, 360 months",
+        "decision": "plug_now",
+        "economic_limit_month": 1,
+        "fields": {
+          "discount_rate_per_yr": 0.1,
+          "fixed_opex_usd_per_month": 1000.0,
+          "max_horizon_months": 360,
+          "oil_price_usd_per_bbl": 70.0,
+          "oil_rate_bopd": 0.5,
+          "plugging_cost_usd": 30000.0,
+          "royalty_fraction": 0.125,
+          "shut_in_opex_usd_per_month": 500.0
+        },
+        "keep_offered": false,
+        "month1_net_cash_usd": -67.8515625,
+        "npv_keep_usd": -29762.66830340973,
+        "npv_plug_now_usd": -30000.0,
+        "npv_shut_in_usd": -60828.53960600784,
+        "pv_plugging_deferred_usd": -29762.66830340973,
+        "rationale": "Plug now: producing destroys value (no month of positive cash remains) and the deferral benefit does not cover the losses. Beats 'shut_in' by $30,829.",
+        "remaining_oil_bbl": 0.0
+      }
+    ],
+    "refusals": {
+      "NaN discount rate (F29)": "discount_rate_per_yr must be finite and > -1, got nan",
+      "NaN oil price (F29)": "oil_price_usd_per_bbl must be finite, got nan",
+      "NaN workover cost (F30)": "cost_usd must be finite and >= 0, got nan",
+      "NaN workover uplift (F30)": "uplift_bopd must be finite and >= 0, got nan",
+      "horizon True (F31)": "max_horizon_months must be an integer >= 1, got True"
+    }
+  },
   "esp": {
     "below_minimum": {
       "governing_check": "rate_within_range",
@@ -819,5 +901,15 @@
     "vogel_pwf_at_rate_psi": 917.2617529928752,
     "vogel_q_bopd": 1172.9729729729731,
     "vogel_qmax_bopd": 1351.3513513513515
+  },
+  "workflow": {
+    "confidence": "Amber",
+    "inputs_not_used": [
+      "nodal_analysis.reservoir.bubble_point_psi"
+    ],
+    "ipr_model": "vogel",
+    "pi_bopd_psi": 1.2,
+    "pwf_psi": 2375.680193401996,
+    "q_bopd": 679.89014422184
   }
 }

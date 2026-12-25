@@ -1,0 +1,1 @@
+- SCR catalogue and modular case: the source line's straked run after End A, with its two coating layers, Cdn 1.6 and Cdz 0.25, as its own line type (#7289).
