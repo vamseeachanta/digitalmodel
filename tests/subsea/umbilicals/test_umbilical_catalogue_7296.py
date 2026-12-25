@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[3]
 DIRECTORY = ROOT / "data/umbilicals"
 EXAMPLES = ROOT / "docs/domains/orcaflex/examples/modular"
 TE, KN = 1000.0, 1000.0
+LINK_CONNECTION = "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo"
 # row id -> (model folder, line type name)
 LINE_TYPES = {
     "a03-umbilical": ("A03/A03 Jumper to high tower", "Umbilicals"),
@@ -92,13 +93,40 @@ def _expected_configuration(config_id):
     connection = next(v for k, v in line.items() if k.startswith("Connection,"))
     types_folder = SHARED_LINE_TYPES.get(folder, folder)
     by_name = {LINE_TYPES[r][1]: r for r in LINE_TYPES if LINE_TYPES[r][0] == types_folder}
-    return {
+    expected = {
         "water_depth_m": depth,
         "seawater_density_kg_m3": env["Density"] * TE,
         "end_a": connection[0][0],
         "end_b": connection[1][0],
         "sections": [{"line_type_id": by_name[s[0]], "length_m": s[1]}
                      for s in line["LineType, Length, TargetSegmentLength"]],
+    }
+    tether = _expected_tether(folder, name)
+    if tether is not None:
+        expected["tether"] = tether
+    return expected
+
+
+def _expected_tether(folder, name):
+    """The seabed tether link on the line in the example's 11_links.yml, or None."""
+    path = ROOT / "docs/domains/orcaflex/examples/modular" / folder / "includes/11_links.yml"
+    if not path.exists():
+        return None
+    links = [link for link in yaml.safe_load(path.read_text(encoding="utf-8"))["Links"]
+             if any(c[0] == name for c in link[LINK_CONNECTION])]
+    if not links:
+        return None
+    (link,) = links
+    ends = {c[0]: c for c in link[LINK_CONNECTION]}
+    anchor, on_line = ends["Anchored"], ends[name]
+    return {
+        "link": link["Name"],
+        "link_type": link["LinkType"].lower(),
+        "anchor_position_m": anchor[1:4],
+        "line_arclength_m": on_line[3],
+        "arclength_from": on_line[4],
+        "unstretched_length_m": link["UnstretchedLength"],
+        "axial_stiffness_n": float(link["Stiffness"]) * KN,
     }
 
 
@@ -136,6 +164,29 @@ def test_configurations_match_their_source_models(catalogue):
     assert set(configs) == set(CONFIGURATIONS)
     for config_id, config in configs.items():
         _assert_close(config, _expected_configuration(config_id), config_id)
+
+
+def test_only_tethered_lines_carry_a_tether(catalogue):
+    configs = catalogue["configurations"]
+    tethered = {cid for cid, row in configs.items() if "tether" in row}
+    expected = {cid for cid, (folder, name) in CONFIGURATIONS.items()
+                if _expected_tether(folder, name) is not None}
+    assert tethered == expected == {"a02-pliant-s-umb-lower"}
+
+
+def test_a02_pliant_s_umb_tether(catalogue):
+    # A02 Pliant S 11_links.yml "Umb tether": on "Umb lower" at z = 55.4166666666668 m
+    # from End B, anchored at (141.3592373, 18.75400319, 4) m; 2.2 m, 545e3 kN.
+    tether = catalogue["configurations"]["a02-pliant-s-umb-lower"]["tether"]
+    assert tether == {
+        "link": "Umb tether", "link_type": "tether",
+        "anchor_position_m": [141.3592373, 18.75400319, 4.0],
+        "line_arclength_m": 55.4166666666668, "arclength_from": "End B",
+        "unstretched_length_m": 2.2, "axial_stiffness_n": 545e6,
+    }
+    spec = uc.base_case_spec("a02-pliant-s-umb-lower", DIRECTORY)
+    assert spec["structure"]["tether"] == tether
+    assert "tether" not in uc.base_case_spec("a02-pliant-s-umb-upper", DIRECTORY)["structure"]
 
 
 def test_spot_values(catalogue):

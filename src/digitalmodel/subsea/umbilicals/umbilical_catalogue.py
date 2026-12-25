@@ -28,7 +28,9 @@ equivalent line types), and a solver writer. The A02 steep-S umbilical is
 two configurations (``steep_s_upper`` and ``steep_s_lower``) joined at the
 arch buoy; the buoy and its tethers are not held in this catalogue. The A02
 pliant-S umbilical (``pliant_s_upper`` and ``pliant_s_lower``) uses the same
-line type; the tether on its lower line (link ``Umb tether``) is not held.
+line type; its lower line carries the seabed tether link ``Umb tether``
+(``tether``: anchor position, arclength from End B, unstretched length and
+axial stiffness), which ``base_case_spec`` writes to ``structure.tether``.
 """
 
 from __future__ import annotations
@@ -168,6 +170,7 @@ def base_case_spec(config_id: str, directory: str | Path = DEFAULT_CATALOGUE) ->
             "end_b": config["end_b"],
             "sections": [dict(s) for s in config["sections"]],
             "total_length_m": sum(s["length_m"] for s in config["sections"]),
+            **({"tether": dict(config["tether"])} if "tether" in config else {}),
         },
         "line_types": [line_type(catalogue["line_types"][name], rho) for name in names],
         "environment": {"water_depth_m": config["water_depth_m"],
