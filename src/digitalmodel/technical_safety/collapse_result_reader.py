@@ -8,7 +8,10 @@ section by section to the existing summaries:
   and reserve strength ratio);
 - ``member_uc`` and ``joint_uc`` to ``summarise_unity_checks``;
 - ``pile_axial_compression_kn`` to ``summarise_pile_fos``, only when the
-  caller gives the pile capacities and the required FOS with its source.
+  caller gives the pile capacities and the required FOS with its source;
+- ``pile_axial_tension_kn`` (tension as positive magnitudes) to
+  ``summarise_pile_tension_fos``, only when the caller gives the tension
+  capacities in kN and the required tension FOS with its source.
 
 Document layout (schema ``digitalmodel.collapse_result/1``)::
 
@@ -23,7 +26,8 @@ Document layout (schema ``digitalmodel.collapse_result/1``)::
       "member_uc": {"<id>": UC, ...},
       "joint_uc": {"<id>": UC, ...},
       "uc_limit": 1.0,                     # optional, applies to both UC sets
-      "pile_axial_compression_kn": {"<pile id>": load [kN], ...}
+      "pile_axial_compression_kn": {"<pile id>": load [kN], ...},
+      "pile_axial_tension_kn": {"<pile id>": load [kN], ...}
     }
 
 Every section is optional, but at least one must be present. An absent
@@ -32,7 +36,7 @@ section, and a pile section without capacities, is listed in
 refused so that a misspelt section is not silently dropped. JSON ``NaN`` and
 ``Infinity`` constants are refused. Value checks are those of each summary.
 
-Not covered here: pile lateral loads (no lateral capacity routine is wired
+Not covered here: tension capacity from ``pile_capacity``, pile lateral loads (no lateral capacity routine is wired
 to the pile summary), parsers for specific commercial programs, and a CSV
 form of the document.
 """
@@ -50,14 +54,19 @@ from digitalmodel.technical_safety.collapse_summary import (
     LoadFactorSummary,
     summarise_load_factor_curve,
 )
-from digitalmodel.technical_safety.pile_fos_summary import PileFOSSummary, summarise_pile_fos
+from digitalmodel.technical_safety.pile_fos_summary import (
+    PileFOSSummary,
+    summarise_pile_fos,
+    summarise_pile_tension_fos,
+)
 from digitalmodel.technical_safety.unity_check_summary import (
     UnityCheckSummary,
     summarise_unity_checks,
 )
 
 SCHEMA = "digitalmodel.collapse_result/1"
-SECTIONS = ("load_factor_curve", "member_uc", "joint_uc", "pile_axial_compression_kn")
+SECTIONS = ("load_factor_curve", "member_uc", "joint_uc", "pile_axial_compression_kn",
+            "pile_axial_tension_kn")
 TOP_KEYS = frozenset(("schema", "uc_limit") + SECTIONS)
 CURVE_KEYS = frozenset(
     ("load_factors", "steps", "reference_base_shear_n", "design_base_shear_n")
@@ -71,6 +80,7 @@ class CollapseResultSummary:
     members: UnityCheckSummary | None
     joints: UnityCheckSummary | None
     piles: PileFOSSummary | None
+    tension_piles: PileFOSSummary | None
     not_evaluated: tuple[str, ...]  # sections not summarised, in SECTIONS order
     notes: dict[str, str] = field(default_factory=dict)  # section to reason
     schema: str = SCHEMA
@@ -109,6 +119,9 @@ def read_collapse_result(
     pile_capacities: Mapping[str, object] | None = None,
     required_fos: float | None = None,
     required_fos_source: str | None = None,
+    pile_tension_capacities: Mapping[str, object] | None = None,
+    required_tension_fos: float | None = None,
+    required_tension_fos_source: str | None = None,
 ) -> CollapseResultSummary:
     """Summarise every section of a solver-neutral collapse-result document.
 
@@ -116,6 +129,9 @@ def read_collapse_result(
     pile_capacities: pile id to ``PileCapacityResult`` or capacity [kN];
         needed for the pile FOS, together with ``required_fos`` and
         ``required_fos_source`` (no default FOS is applied).
+    pile_tension_capacities: pile id to tension capacity [kN]; needed for
+        the tension FOS, together with ``required_tension_fos`` and
+        ``required_tension_fos_source``.
     """
     doc = _load(source)
     if doc.get("schema") != SCHEMA:
@@ -125,6 +141,9 @@ def read_collapse_result(
         raise ValueError(f"no result section: give at least one of {SECTIONS}")
     if pile_capacities is not None and required_fos is None:
         raise ValueError("pile_capacities need required_fos and required_fos_source")
+    if pile_tension_capacities is not None and required_tension_fos is None:
+        raise ValueError("pile_tension_capacities need required_tension_fos and "
+                         "required_tension_fos_source")
 
     limit = 1.0
     if "uc_limit" in doc:
@@ -134,7 +153,7 @@ def read_collapse_result(
         limit = require_positive("uc_limit", value)
 
     notes: dict[str, str] = {}
-    load_factor = members = joints = piles = None
+    load_factor = members = joints = piles = tension_piles = None
 
     if "load_factor_curve" in doc:
         curve = _mapping(doc, "load_factor_curve")
@@ -166,11 +185,26 @@ def read_collapse_result(
                 required_fos_source=required_fos_source,
             )
 
+    if "pile_axial_tension_kn" in doc:
+        loads = _mapping(doc, "pile_axial_tension_kn")
+        if pile_tension_capacities is None:
+            notes["pile_axial_tension_kn"] = (
+                "no pile tension capacities were given, so the tension FOS is not evaluated"
+            )
+        else:
+            tension_piles = summarise_pile_tension_fos(
+                loads,
+                pile_tension_capacities,
+                required_fos=required_tension_fos,
+                required_fos_source=required_tension_fos_source,
+            )
+
     results = {
         "load_factor_curve": load_factor,
         "member_uc": members,
         "joint_uc": joints,
         "pile_axial_compression_kn": piles,
+        "pile_axial_tension_kn": tension_piles,
     }
     for key in SECTIONS:
         if key not in doc:
@@ -181,6 +215,7 @@ def read_collapse_result(
         members=members,
         joints=joints,
         piles=piles,
+        tension_piles=tension_piles,
         not_evaluated=not_evaluated,
         notes=notes,
     )
