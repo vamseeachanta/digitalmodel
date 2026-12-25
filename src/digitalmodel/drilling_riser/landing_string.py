@@ -1,6 +1,6 @@
 """Landing string inside a marine riser: axial force ledger and axial-force stretch.
 
-First slice of issue 3946. A vertical, piecewise-uniform string hangs from the
+Issue 3946. A vertical, piecewise-uniform string hangs from the
 hook; sections are listed top to bottom. The calculation is static and uses
 hydrostatic pressure only.
 
@@ -43,8 +43,7 @@ Equations, per section with outer diameter ``D`` and wall ``t``
 Not established by this slice
 -----------------------------
 Pressure-driven Poisson strain (the stretch is the axial-force contribution
-only, not the total pressurized-string elongation), thick-wall hoop stress,
-von Mises utilisation against yield, slip-crush, dynamic heave loads, and
+only, not the total pressurized-string elongation), slip-crush, dynamic heave loads, and
 shear or seal operations in the BOP.
 """
 
@@ -208,3 +207,38 @@ def analyse_landing_string(case: LandingStringCase) -> LandingStringResult:
     out.reverse()
     hook = out[0].wall_tension_top_n - p_s * nums[0]["a_i"]
     return LandingStringResult(tuple(out), hook, sum(r.stretch_m for r in out))
+
+
+@dataclass(frozen=True)
+class BoreStress:
+    """Bore principal stresses and yield utilisation, tension positive."""
+
+    axial_pa: float
+    hoop_pa: float
+    radial_pa: float
+    von_mises_pa: float
+    utilisation: float
+
+
+def bore_stress(od_m: float, wall_m: float, axial_pa: float, inside_pa: float,
+                outside_pa: float, yield_pa: float, allowable_ratio: float) -> BoreStress:
+    """Evaluate a section end using true wall axial stress, without bending.
+
+    With a and b the bore and outer radii, Lame hoop stress at a is
+    (pi*(a^2+b^2)-2*po*b^2)/(b^2-a^2). Radial stress is -pi.
+    The equivalent stress is the norm of the principal differences over
+    sqrt(2). Utilisation is relative to yield times the supplied ratio.
+    """
+    values = (od_m, wall_m, axial_pa, inside_pa, outside_pa, yield_pa, allowable_ratio)
+    if not all(not isinstance(v, bool) and math.isfinite(v) for v in values):
+        raise ValueError("finite numeric inputs required")
+    if not 0 < 2*wall_m < od_m or min(inside_pa, outside_pa) < 0:
+        raise ValueError("require a positive bore and nonnegative pressures")
+    if yield_pa <= 0 or not 0 < allowable_ratio <= 1:
+        raise ValueError("require positive yield and allowable ratio in (0, 1]")
+    b = od_m / 2
+    a = b - wall_m
+    hoop = (inside_pa*(a*a + b*b) - 2*outside_pa*b*b) / (wall_m*(a+b))
+    radial = -inside_pa
+    vm = math.hypot(axial_pa-hoop, hoop-radial, radial-axial_pa) / math.sqrt(2)
+    return BoreStress(axial_pa, hoop, radial, vm, vm / (yield_pa * allowable_ratio))

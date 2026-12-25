@@ -58,6 +58,10 @@ def _finite(name, value, *, positive=False, nonneg=False):
             raise ValueError(f"{name} must be a number, not a boolean")
         if value.ndim == 0:
             value = value.item()
+            # A 0-d object array nested in another would reach float() and
+            # read True as 1 (#6673 second read r2, NOTE 1).
+            if isinstance(value, np.ndarray) and value.dtype.kind != "b":
+                raise ValueError(f"{name} must be a number, got a nested array")
     # Refuse by dtype too: numpy.bool_ and np.array(True) are read as 1 by float().
     if isinstance(value, (bool, np.bool_)) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
         raise ValueError(f"{name} must be a number, not a boolean")
@@ -65,7 +69,9 @@ def _finite(name, value, *, positive=False, nonneg=False):
     # may be an object-dtype slice holding True (#6673 second read). Refuse
     # every array with one or more dimensions, as tug._inputs does.
     if getattr(value, "ndim", 0) > 0:
-        raise ValueError(f"{name} must be a scalar number, got an array {value!r}")
+        raise ValueError(
+            f"{name} must be a number, got an array of shape {getattr(value, 'shape', None)}"
+        )
     try:
         x = float(value)
     except (TypeError, ValueError) as exc:

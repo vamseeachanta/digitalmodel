@@ -158,8 +158,9 @@ def guard(t: Triplet, target_gci_pct: float | None = None, *,
         result.update(verdict="NOT_ESTABLISHED" if verdict == "PASS" else verdict, findings=findings)
         return result
     if not math.isfinite(mine["gci_fine_pct"]):
-        # Relative GCI |(f1 - f2)/f1| / (r21^p - 1) is undefined for f1 = 0 (#5967); the
-        # order-capped and pyGCS GCIs divide by f1 as well. An undefined GCI meets no target.
+        # The relative error ea = |(f1 - f2)/f1| divides by f1 and is undefined for f1 = 0
+        # (#5967), so GCI_fine = 1.25 ea / (r21^p - 1) (Celik et al. 2008, Eqs. 5 and 7) is
+        # too; the order-capped and pyGCS GCIs divide by f1 as well. It meets no target.
         findings.append(f"fine-grid GCI is not finite (fine value {t.f[0]!r}): "
                         "the relative GCI is undefined, no target can be met")
         result.update(verdict="NOT_ESTABLISHED" if verdict == "PASS" else verdict, findings=findings)

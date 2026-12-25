@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from threading import Lock
 import psutil
 from digitalmodel.solvers.orcaflex.core.mock_artifacts import write_mock_artifact
+from digitalmodel.solvers.orcaflex.run_to_sim import _solver_threads
 
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 from digitalmodel.solvers.orcaflex.file_size_optimizer import FileSizeOptimizer
@@ -46,7 +47,8 @@ def solve_model(model_path: Path,
                 output_directory: Path,
                 analysis_type: str = 'static',
                 simulation_time: Optional[float] = None,
-                mock_mode: bool = False) -> Dict:
+                mock_mode: bool = False,
+                solver_threads: Optional[int] = None) -> Dict:
     """Load, solve and save one model.  The one solve used by both the
     parallel and the sequential path of the universal runner (#4957).
 
@@ -60,7 +62,15 @@ def solve_model(model_path: Path,
     build-up stage and keeps the model's value (``simulation_stages``).
     Without ``simulation_time`` the model runs its own stages.  The result
     lists the durations that were run in ``stage_durations``.
+
+    ``solver_threads`` is the native thread count per model (#2130): a whole
+    positive real scalar, Python or NumPy, passed to
+    ``Model(threadCount=...)`` and checked against the readback before any
+    solve. Booleans, NaN, infinities, masked values, complex, text, datetimes
+    and timedeltas raise. None keeps the OrcFxAPI default, which Orcina
+    documents as the number of processing cores.
     """
+    solver_threads = _solver_threads(solver_threads)
     model_path = Path(model_path)
     output_directory = Path(output_directory)
     result = {
@@ -73,6 +83,7 @@ def solve_model(model_path: Path,
         'mock': mock_mode,
         'analysis_type': analysis_type,
         'stage_durations': None,
+        'solver_threads_requested': solver_threads,
     }
     start_time = time.time()
 
@@ -98,7 +109,15 @@ def solve_model(model_path: Path,
             if model_path.suffix.lower() not in ('.yml', '.yaml', '.dat'):
                 raise ValueError(f"Unsupported file type: {model_path.suffix}")
             logger.debug(f"Loading model: {model_path}")
-            model = OrcFxAPI.Model(str(model_path))
+            model = OrcFxAPI.Model(
+                str(model_path),
+                **({} if solver_threads is None else {'threadCount': solver_threads}),
+            )
+            if solver_threads is not None:
+                observed = int(model.threadCount)
+                if observed != solver_threads:
+                    raise RuntimeError(f"OrcaFlex thread count {observed} != {solver_threads}")
+                result['solver_threads'] = observed
 
             if analysis_type in ('dynamic', 'both') and simulation_time is not None:
                 try:
@@ -150,7 +169,8 @@ class BatchProcessor:
     def __init__(self, 
                  max_workers: int = 30,
                  mock_mode: bool = False,
-                 chunk_size: Optional[int] = None):
+                 chunk_size: Optional[int] = None,
+                 solver_threads: Optional[int] = None):
         """
         Initialize the batch processor.
         
@@ -158,7 +178,10 @@ class BatchProcessor:
             max_workers: Maximum number of parallel workers
             mock_mode: If True, simulate processing without OrcaFlex
             chunk_size: Size of chunks for batch processing (None for auto)
+            solver_threads: Native threads per model (``solve_model``); each
+                worker runs that many, so the pool size alone sets no budget
         """
+        self.solver_threads = _solver_threads(solver_threads)
         self.max_workers = max_workers
         self.mock_mode = mock_mode
         self.chunk_size = chunk_size
@@ -381,6 +404,7 @@ class BatchProcessor:
             analysis_type=kwargs.get('analysis_type', 'static'),
             simulation_time=kwargs.get('simulation_time'),
             mock_mode=self.mock_mode,
+            solver_threads=self.solver_threads,
         )
 
     def _handle_result(self, result: Dict, model: Path, status_reporter: Optional[Any]):

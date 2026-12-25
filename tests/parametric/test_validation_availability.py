@@ -258,7 +258,7 @@ def test_value_query_keeps_measured_zero_band():
 
 @pytest.mark.parametrize("handler,point", [
     (q._handle_utilisation, {"x": 0.5}),
-    (q._handle_capacity_demand, {"x": 0.5, "demand_kN": 1.0}),
+    (q._handle_capacity_demand, {"x": 0.5, "demand_kN": 1.0, "factor_of_safety": 1.0}),
     (q._handle_annual_damage, {"x": 0.5, "design_life_years": 20, "dff": 3}),
     (q._handle_fatigue_bins, {"x": 0.5, "design_life_years": 20, "dff": 3,
                               "tension_range_kN": 1.0, "n_cycles": 1}),
@@ -367,7 +367,7 @@ def _routed_capacity(tmp_path, monkeypatch, validation, policy):
     root = _capacity_atlas(validation).save(tmp_path / "atlases").parent.parent
     monkeypatch.setitem(q._HANDLERS, "synthetic_capacity", q._handle_capacity_demand)
     cfg = {"parametric_query": {"atlas": "synthetic_capacity", "atlas_root": str(root),
-                                "point": {"x": 0.0, "demand_kN": 1.0},
+                                "point": {"x": 0.0, "demand_kN": 1.0, "factor_of_safety": 1.0},
                                 "output_dir": str(tmp_path / "out"),
                                 "policy": {"on_out_of_range": policy}}}
     return q.router(cfg)["parametric_query"]["result"]
@@ -396,7 +396,7 @@ def test_zero_capacity_with_evidence_stays_inside_coverage(tmp_path, monkeypatch
 
 
 def test_positive_capacity_in_grid_still_gives_a_verdict():
-    result = q._handle_capacity_demand(_capacity_atlas(dict(MEASURED)), {"x": 1.0, "demand_kN": 0.5})
+    result = q._handle_capacity_demand(_capacity_atlas(dict(MEASURED)), {"x": 1.0, "demand_kN": 0.5, "factor_of_safety": 1.0})
     assert result["in_range"] is True
     assert result["screening_status"] == "pass"
     assert result["value"] == pytest.approx(0.5)
@@ -407,7 +407,7 @@ def test_positive_capacity_in_grid_still_gives_a_verdict():
 
 _SCREENING = [
     (q._handle_utilisation, {"x": 0.5}),
-    (q._handle_capacity_demand, {"x": 0.5, "demand_kN": 1.0}),
+    (q._handle_capacity_demand, {"x": 0.5, "demand_kN": 1.0, "factor_of_safety": 1.0}),
     (q._handle_annual_damage, {"x": 0.5, "design_life_years": 20, "dff": 3}),
     (q._handle_fatigue_bins, {"x": 0.5, "design_life_years": 20, "dff": 3,
                               "tension_range_kN": 1.0, "n_cycles": 1}),

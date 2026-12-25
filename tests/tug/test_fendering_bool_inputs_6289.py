@@ -70,7 +70,7 @@ def test_review_repro_bool_array_displacement_refused():
 @pytest.mark.parametrize("name", list(BASE))
 def test_one_element_float_array_refused(name):
     """float() would silently take the single element; refuse any array with ndim > 0."""
-    with pytest.raises(ValueError, match=f"{name} must be a scalar number"):
+    with pytest.raises(ValueError, match=f"{name} must be a number, got an array of shape"):
         berthing_energy(**dict(BASE, **{name: np.array([BASE[name]])}))
 
 
@@ -146,3 +146,44 @@ def test_zero_d_object_number_accepted(name):
 def test_zero_d_object_nan_refused(name):
     with pytest.raises(ValueError, match=f"{name} must be finite"):
         berthing_energy(**dict(BASE, **{name: np.array(float("nan"), dtype=object)}))
+
+
+# --- Second read r2 of #6673: after merging #6868 ----------------------------
+
+def _o0(inner):
+    out = np.empty((), dtype=object)
+    out[()] = inner
+    return out
+
+
+@pytest.mark.parametrize("name", list(BASE))
+def test_doubly_nested_object_true_refused(name):
+    """o0(o0(True)) gave E=0.021 kJ and adequate=True (r2 NOTE 1)."""
+    with pytest.raises(ValueError, match=f"{name} must be a number, got a nested array"):
+        berthing_energy(**dict(BASE, **{name: _o0(_o0(True))}))
+
+
+@pytest.mark.parametrize("name", list(BASE))
+@pytest.mark.parametrize("kind", ["series-bool", "series-float", "memoryview"])
+def test_one_element_array_likes_refused(name, kind):
+    """Series([True]) read as 1 and Series([5000.0]) as 5000 on main's #6868 code."""
+    pd = pytest.importorskip("pandas")
+    value = {
+        "series-bool": pd.Series([True]),
+        "series-float": pd.Series([BASE[name]]),
+        "memoryview": memoryview(np.array([BASE[name]])),
+    }[kind]
+    msg = "not a boolean" if kind == "series-bool" else "got an array of shape"
+    with pytest.raises(ValueError, match=f"{name} must be a number, {msg}"):
+        berthing_energy(**dict(BASE, **{name: value}))
+
+
+@pytest.mark.parametrize("name", list(BASE))
+@pytest.mark.parametrize("value", [np.int32, np.int64, np.float32])
+def test_numpy_number_types_give_105_kj(name, value):
+    """0.5 * 5000 t * 1000 * 0.2**2 * 1.5 * 0.7 = 105 kJ for NumPy scalars too."""
+    base = BASE[name]
+    if value in (np.int32, np.int64) and base != int(base):
+        pytest.skip("not an integer input")
+    res = berthing_energy(**dict(BASE, **{name: value(base)}))
+    assert math.isclose(res.berthing_energy_kj, 105.0, rel_tol=1e-6)

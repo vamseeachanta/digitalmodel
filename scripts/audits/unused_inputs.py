@@ -10,8 +10,9 @@ changed leaf whose derived result equals the baseline has no effect; an added ke
 warning that names it is accepted silently.
 
 Run with Python 3.12 on Linux. Every run is forked, has a deadline and writes
-only below a temporary directory (the runner's own contract). Results go to the
-CSV named by --output; nothing in the repository is changed.
+only below a temporary directory (the runner's own contract; relative
+``output:`` paths are rebased there too, #1142). Results go to the CSV named by
+--output; nothing in the repository is changed.
 """
 
 from __future__ import annotations
@@ -168,6 +169,23 @@ def _platform_screen_light():
 LIGHT = {"platform-screen": _platform_screen_light}
 
 
+def contained(cfg, root):
+    """``cfg`` with each relative ``output:`` path rebased below ``root`` (#1142).
+
+    The embedded engine rebases its own folders, but ``fowt-mooring`` resolves
+    ``output.summary_json`` against the working folder and ``fpso-mooring-full``
+    its ``output:`` paths against the checkout root. Absolute paths and other
+    values are kept.
+    """
+    cfg = copy.deepcopy(cfg)
+    output = cfg.get("output")
+    if isinstance(output, dict):
+        for key, value in output.items():
+            if isinstance(value, str) and value and not Path(value).is_absolute():
+                output[key] = str(Path(root) / value)
+    return cfg
+
+
 def run(row, cfg, light=False):
     """Fingerprint and warnings of one run, or the exception class name.
 
@@ -184,7 +202,7 @@ def run(row, cfg, light=False):
     try:
         if light:
             LIGHT[row["id"]]()
-        cfg_base = engine(cfg=copy.deepcopy(cfg), embed=True, root_folder=root,
+        cfg_base = engine(cfg=contained(cfg, root), embed=True, root_folder=root,
                           log_to_file=False)
         return fingerprint(cfg_base, cfg, root), []
     except BaseException as exc:  # noqa: BLE001 - the class name is the finding
@@ -236,16 +254,19 @@ def runs_at_a_time(cpus):
     """Most forked runs one workflow may overlap: half the processors, at least one.
 
     ``cpus`` is ``os.cpu_count()``: a non-negative integer (NumPy integers too)
-    or ``None`` (unknown, taken as one). Booleans, floats, text and negative
-    counts are refused. A 4-CPU runner gets two runs, not one: run one at a
-    time, the ``platform-screen`` sweep took 611 s against the 600 s test limit
-    (#6619). ``isolated_all`` still starts a second run only on an idle processor.
+    or ``None`` (unknown, taken as one). Booleans (Python and NumPy), floats,
+    text and negative counts are refused. A 4-CPU runner gets two runs, not
+    one: run one at a time, the ``platform-screen`` sweep took 611 s against
+    the 600 s test limit (#6619). ``isolated_all`` still starts a second run
+    only on an idle processor.
     """
     import operator
 
     if cpus is None:
         return 1
-    if isinstance(cpus, bool):
+    # np.bool_ is not a bool subclass, and numpy<2 lets it through
+    # operator.index with only a DeprecationWarning.
+    if isinstance(cpus, bool) or getattr(getattr(cpus, "dtype", None), "kind", "") == "b":
         raise TypeError("cpus must be a processor count, not a Boolean")
     count = operator.index(cpus)  # TypeError for floats (NaN too) and text
     if count < 0:

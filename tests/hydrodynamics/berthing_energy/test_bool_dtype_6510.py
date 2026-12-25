@@ -57,7 +57,7 @@ def test_object_dtype_boolean_refused(name, kind):
 @pytest.mark.parametrize("name", list(ARGS))
 def test_one_element_array_refused(name):
     """float() would take the single element silently; refuse ndim > 0 as tug does."""
-    with pytest.raises(ValueError, match=f"{name} must be a scalar number"):
+    with pytest.raises(ValueError, match=f"{name} must be a number, got an array of shape"):
         berthing_energy(**dict(ARGS, **{name: np.array([ARGS[name]])}))
 
 
@@ -84,3 +84,24 @@ def test_int32_inputs_accepted():
     # 0.5 * 5000 * 0.2**2 * 0.7 * 1.5 = 105 kNm; int32 displacement, int32 cs/cc = 1
     res = berthing_energy(np.int32(5000), 0.2, 0.7, 1.5, np.int32(1), np.int32(1))
     assert math.isclose(res, 105.0)
+
+
+# --- Second read r2 of #6673: a 0-d object array nested in another ------------
+
+def _o0(inner):
+    out = np.empty((), dtype=object)
+    out[()] = inner
+    return out
+
+
+@pytest.mark.parametrize("name", list(ARGS))
+def test_doubly_nested_object_true_refused(name):
+    """o0(o0(True)) gave 0.021 kNm as displacement (r2 NOTE 1)."""
+    with pytest.raises(ValueError, match=f"{name} must be a number, got a nested array"):
+        berthing_energy(**dict(ARGS, **{name: _o0(_o0(True))}))
+
+
+@pytest.mark.parametrize("name", list(ARGS))
+def test_object_holding_bool_array_still_named_boolean(name):
+    with pytest.raises(ValueError, match=f"{name} must be a number, not a boolean"):
+        berthing_energy(**dict(ARGS, **{name: _o0(np.array(True))}))

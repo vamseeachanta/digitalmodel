@@ -26,9 +26,7 @@ Lead with the decision. Give the value, units, limit, margin, source edition and
 - Follow the [calculation guide](docs/vision/CALCULATIONS-VISION.md). Add a test that asserts a sourced value for every calculation you change.
 - For issues labelled `mcp-candidate`, keep the named function's signature stable and pin a worked example in a test.
 - The website's `mcp-server/tools` ports Python functions and checks parity against main. The smoke tests check signatures and results in `tests/contracts/mcp_ported_functions.yaml`. Update the table and website together.
-- Before each pull request run `make fast-check` for touched modules, smoke tests and repo contracts. It runs `scripts/ci/fast_gate.py select --pr` then `run --enforce` as in `.github/workflows/pr-fast.yml`.
-- The base is `origin/main`. Override it with `FAST_BASE=<ref>`. For a shallow clone fetch the merge base with `git fetch --deepen=50 origin main`.
-- The full suite runs nightly on main. `make full-check` leaves slow tests in `scripts/ci/nightly_only_tests.txt` to that run. Use `FULL_ARGS=--all` to include them. Only the local runner uses that list.
+- How to test: run `scripts/test_changed.sh` (`make test-changed`) before pushing. It runs the PR gate's selection for the branch. Never run the whole suite in a job; the nightly run covers everything.
 
 ## Repo rules
 The 10 standing rules in fleet-ops `harness/AGENTS.md` apply. These rules cover this repo.
@@ -36,3 +34,4 @@ The 10 standing rules in fleet-ops `harness/AGENTS.md` apply. These rules cover 
 - Find each module in [docs/README.md](docs/README.md), [the operator map](docs/maps/digitalmodel-operator-map.md) and [the registry](docs/registry/module-routing.yaml).
 - All agents follow `.claude/rules/` for engineering writing, geometry validation, formatter scope and PyPI release controls.
 - Keep client names, hostnames, private paths, licensed standard text and prices out of public files, commits and pull requests.
+- Read [the product](docs/PRODUCT.md), [design](docs/DESIGN.md) and [security](docs/SECURITY-PRINCIPLES.md) principles; each cites its source rule.

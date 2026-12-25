@@ -28,22 +28,64 @@ def _json_identity(o: Any) -> Any:
     their C-order bytes; masked arrays add their mask. ``str()`` is not used for
     them because it rounds to 8 digits and elides arrays over 1000 items, so
     distinct arrays shared one identity (#2313). Object arrays are encoded item
-    by item. Any other value keeps the earlier ``str()`` encoding.
+    by item, with dict items made encodable by ``_item_identity``. pandas objects are encoded as dtype, names, index and values for
+    the same reason: their ``str()`` rounds floats and elides rows. Any other
+    value keeps the earlier ``str()`` encoding.
     """
+    if isinstance(o, pd.Index):
+        return {"__index__": str(o.dtype), "names": list(o.names), "values": o.to_numpy()}
+    if isinstance(o, pd.Series):
+        return {"__series__": str(o.dtype), "name": o.name, "index": o.index,
+                "values": o.to_numpy()}
+    if isinstance(o, pd.DataFrame):
+        # The index is encoded once for the frame, not again for each column.
+        return {"__dataframe__": o.columns, "index": o.index,
+                "dtypes": [str(t) for t in o.dtypes],
+                "data": [o.iloc[:, i].to_numpy() for i in range(o.shape[1])]}
     if isinstance(o, np.ma.MaskedArray):
         return {"__masked__": np.ma.getdata(o), "mask": np.ma.getmaskarray(o)}
     if isinstance(o, (np.ndarray, np.generic)):
         a = np.asarray(o)
         if a.dtype.hasobject:
-            return {"__ndarray__": "object", "shape": list(a.shape), "items": a.ravel().tolist()}
+            return {"__ndarray__": "object", "shape": list(a.shape),
+                    "items": [_item_identity(x) for x in a.ravel().tolist()]}
         digest = hashlib.sha256(np.ascontiguousarray(a).tobytes()).hexdigest()
         return {"__ndarray__": str(a.dtype), "shape": list(a.shape), "sha256": digest}
     return str(o)
 
 
+def _json_text(data: Any) -> str:
+    return json.dumps(data, sort_keys=True, default=_json_identity)
+
+
+def _item_identity(x: Any) -> Any:
+    """JSON-encodable stand-in for an object item, recursing into dicts, lists and tuples.
+
+    json cannot encode a dict whose keys are tuples (``Series.to_dict()`` on a
+    MultiIndex), NumPy scalars or other non-JSON types, and ``sort_keys`` cannot
+    order mixed int and str keys. A dict is therefore encoded as a tagged list of
+    ``[identity(key), identity(value)]`` pairs sorted by their JSON text, so key
+    order is not part of the identity and int key 1 stays distinct from "1".
+    """
+    if isinstance(x, dict):
+        pairs = [[_item_identity(k), _item_identity(v)] for k, v in x.items()]
+        pairs.sort(key=_json_text)
+        return {"__dict__": pairs}
+    if isinstance(x, (list, tuple)):
+        return [_item_identity(e) for e in x]
+    return x
+
+
 def _data_identity(data: Any) -> str:
-    """SHA-256 of ``data`` as sorted-key JSON; plain JSON data keeps its earlier digest."""
-    data_str = json.dumps(data, sort_keys=True, default=_json_identity)
+    """SHA-256 of ``data`` as sorted-key JSON; plain JSON data keeps its earlier digest.
+
+    Data json cannot encode as it is (a dict with tuple, NumPy or mixed int/str
+    keys) is encoded through ``_item_identity`` instead of raising.
+    """
+    try:
+        data_str = _json_text(data)
+    except (TypeError, ValueError):  # ValueError: sort_keys comparing a NumPy key
+        data_str = _json_text(_item_identity(data))
     return hashlib.sha256(data_str.encode()).hexdigest()
 
 
