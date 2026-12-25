@@ -145,7 +145,7 @@ functions:
       preload_kn: kN
       crust_cone_factor: dimensionless multiplier on crust strength, default off
       depths_m: m, bearing-plane depths below mudline
-      soft_gradient_kpa_m: kPa/m, soft clay strength increase below the crust, default 0 (6.05 factor then not established)
+      soft_gradient_kpa_m: kPa/m, soft clay strength increase below the crust; default zero, and with a gradient the uniform-clay factor is not established
       output: peak_load_kn kN; interface_load_kn kN; preload_to_peak_ratio; punch_through_flag bool
     limits:
       refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); crust not stronger than the soft clay; soft_bottom_m above the crust base; depths_m below soft_bottom_m
