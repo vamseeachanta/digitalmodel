@@ -863,6 +863,26 @@
       "Su": 50.0,
       "sigma_v": 100.0
     },
+    "soft_clay_py": {
+      "cycles": 100.0,
+      "depth_m": 5.0,
+      "diameter_m": 1.0,
+      "displacements_m": [
+        0.0,
+        0.01,
+        0.05,
+        0.15,
+        0.4,
+        0.75,
+        1.0
+      ],
+      "effective_unit_weight_kn_m3": 6.0,
+      "eps50": 0.02,
+      "j": 0.5,
+      "stiffness_exponent": 0.2,
+      "strength_exponent": 0.1,
+      "su_kpa": 20.0
+    },
     "sweep_sigma_v": 100.0,
     "wall_m": 0.025
   },
@@ -1338,6 +1358,79 @@
       "grain size True (F27)": "ValueError: sediment_d50_m must be a real number",
       "pipe diameter True (F27)": "ValueError: pipe_od_m must be a real number",
       "sediment lighter than water": "ValueError: sediment_density_kg_m3 must exceed water_density_kg_m3"
+    }
+  },
+  "soft_clay_py": {
+    "cyclic": {
+      "resistances_kn_m": [
+        0.0,
+        40.93624833498013,
+        70.0,
+        100.8,
+        86.79999999999998,
+        67.2,
+        67.2
+      ],
+      "transition_depth_m": 7.5,
+      "ultimate_kn_m": 140.0,
+      "y50_m": 0.05
+    },
+    "degraded": {
+      "resistances_kn_m": [
+        0.0,
+        23.96784926105072,
+        40.98444572996957,
+        59.109799243335914,
+        81.96889145993914,
+        99.40530789282126,
+        99.40530789282126
+      ],
+      "stiffness_factor": 0.3981071705534972,
+      "strength_factor": 0.6309573444801932,
+      "transition_depth_m": 6.150893991342645,
+      "ultimate_kn_m": 99.40530789282126,
+      "y50_m": 0.0891767300414321
+    },
+    "inputs": {
+      "cycles": 100.0,
+      "depth_m": 5.0,
+      "diameter_m": 1.0,
+      "displacements_m": [
+        0.0,
+        0.01,
+        0.05,
+        0.15,
+        0.4,
+        0.75,
+        1.0
+      ],
+      "effective_unit_weight_kn_m3": 6.0,
+      "eps50": 0.02,
+      "j": 0.5,
+      "stiffness_exponent": 0.2,
+      "strength_exponent": 0.1,
+      "su_kpa": 20.0
+    },
+    "refusals": {
+      "cycles 0.5": "ValueError: cycles must be at least one",
+      "cyclic 1": "ValueError: cyclic must be a boolean",
+      "degradation 'x'": "ValueError: degradation must be a CyclicDegradation or None",
+      "degradation 0.5": "ValueError: degradation must be a CyclicDegradation or None",
+      "eps50 0": "ValueError: eps50 must be finite and positive"
+    },
+    "static": {
+      "resistances_kn_m": [
+        0.0,
+        40.93624833498013,
+        70.0,
+        100.95746992151858,
+        140.0,
+        140.0,
+        140.0
+      ],
+      "transition_depth_m": 7.5,
+      "ultimate_kn_m": 140.0,
+      "y50_m": 0.05
     }
   },
   "worked": {
