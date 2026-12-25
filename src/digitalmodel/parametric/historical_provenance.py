@@ -460,10 +460,29 @@ def publish_index(root: Path = ROOT) -> Path:
     return path
 
 
+def _publish_records(root: Path) -> None:
+    """Write the index built from the records alone; no records give ``"atlases": []``."""
+    (Path(root) / INDEX).write_text(render_index(build_index(_record_documents(root))),
+                                    encoding="utf-8", newline="\n")
+
+
+def _unsplit_index(root: Path) -> bool:
+    """True when ``INDEX`` is an index file from before the split, not a built copy.
+
+    In a Git checkout only a tracked file counts: the built copy is ignored, and
+    after the last record is removed it must not be split back into records.
+    """
+    if not (root / INDEX).is_file():
+        return False
+    if not (root / ".git").exists():
+        return True
+    return _plain_git(root, "ls-files", "--error-unmatch", "--", INDEX).returncode == 0
+
+
 def _split_tree(root: Path) -> None:
     """Move an unsplit index file's entries into per-atlas records, once."""
     root = Path(root)
-    if _record_files(root) or not (root / INDEX).is_file():
+    if _record_files(root) or not _unsplit_index(root):
         return
     for path, document in split_index(json.loads((root / INDEX).read_text(encoding="utf-8"))).items():
         target = root / path
@@ -609,7 +628,7 @@ def remove_record(manifest: str, root: Path = ROOT) -> None:
         path.unlink()
         if not any(path.parent.iterdir()):
             path.parent.rmdir()
-    publish_index(root)
+    _publish_records(root)
 
 
 def unpublished_entries(index: dict, base: dict) -> list[dict]:
@@ -648,7 +667,7 @@ def write_record(record: dict, root: Path = ROOT) -> None:
     document["entry"] = record
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(_render_record(document), encoding="utf-8", newline="\n")
-    publish_index(root)
+    _publish_records(root)
 
 
 def _working_tree_drift(record: dict, root: Path, revision: str) -> list[str]:

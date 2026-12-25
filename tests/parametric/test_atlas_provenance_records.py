@@ -111,3 +111,50 @@ def test_a_revision_is_read_from_either_layout(tmp_path):
     git("commit", "-qam", "broken record")
     with pytest.raises(history.EvidenceError, match="Invalid provenance record"):
         history.index_at(tmp_path, git("rev-parse", "HEAD"))
+
+
+def _one_atlas(root: Path) -> None:
+    (root / "atlases" / "demo" / "a").mkdir(parents=True)
+    index = {"schema": history.INDEX_SCHEMA, "snapshot_semantics": history.SNAPSHOT_SEMANTICS,
+             "atlases": [{"manifest": "atlases/demo/a/manifest.yaml"}]}
+    (root / history.INDEX).write_text(history.render_index(index), encoding="utf-8")
+
+
+def _remove_the_last_record_then_write_another(root: Path) -> None:
+    history.remove_record("atlases/demo/a/manifest.yaml", root)
+    assert not list((root / "atlases").glob("*/*/provenance.json"))
+    assert history.load_index(root)["atlases"] == []
+    assert json.loads((root / history.INDEX).read_text(encoding="utf-8"))["atlases"] == []
+    history.write_record({"manifest": "atlases/demo/b/manifest.yaml"}, root)
+    assert [row["manifest"] for row in history.load_index(root)["atlases"]] == [
+        "atlases/demo/b/manifest.yaml"]
+    assert not (root / "atlases/demo/a/provenance.json").exists()
+
+
+def test_removing_the_last_record_leaves_an_empty_index_that_stays_empty(tmp_path):
+    _one_atlas(tmp_path)
+    _remove_the_last_record_then_write_another(tmp_path)
+
+
+def test_a_checkout_splits_only_a_tracked_index_never_the_built_copy(tmp_path):
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t",
+                        "-c", "user.email=t@example.invalid", *args],
+                       check=True, capture_output=True, text=True)
+
+    _one_atlas(tmp_path)
+    git("init", "-q", "-b", "main")
+    git("add", ".")
+    git("commit", "-qm", "unsplit")
+    _remove_the_last_record_then_write_another(tmp_path)
+    # The built copy is untracked once the split is committed; a stale one
+    # left beside zero records must not be split back into records.
+    git("rm", "-q", "--cached", history.INDEX)
+    history.remove_record("atlases/demo/b/manifest.yaml", tmp_path)
+    stale = {"schema": history.INDEX_SCHEMA, "snapshot_semantics": history.SNAPSHOT_SEMANTICS,
+             "atlases": [{"manifest": "atlases/demo/a/manifest.yaml"}]}
+    (tmp_path / history.INDEX).write_text(history.render_index(stale), encoding="utf-8")
+    history.write_record({"manifest": "atlases/demo/c/manifest.yaml"}, tmp_path)
+    assert not (tmp_path / "atlases/demo/a/provenance.json").exists()
+    assert [row["manifest"] for row in history.load_index(tmp_path)["atlases"]] == [
+        "atlases/demo/c/manifest.yaml"]

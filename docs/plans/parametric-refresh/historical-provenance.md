@@ -35,6 +35,9 @@ not committed: the drift check (`python -m digitalmodel.parametric.refresh`) and
 `historical_provenance.load_index` returns it. Each record holds its position in
 the index it was split from, so the built file is byte-identical to the last
 committed one; a commit from before the split is read from its index file.
+A record write or removal rebuilds the file from the records alone, so removing
+the last record leaves `"atlases": []`; only an index file that Git tracks (one
+from before the split) is ever split into records, never the ignored built copy.
 Each entry records:
 
 - The manifest path, workflow identifier, original recorded code revision and
