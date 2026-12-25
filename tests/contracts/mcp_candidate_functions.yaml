@@ -129,6 +129,37 @@ functions:
     output: [peak_load_kn, interface_load_kn, preload_equilibrium_depth_m, punch_through_flag]
     expected: [46460.502562083355, 41651.82432727273, 0.4505504427557218, false]
     source: Hossain et al. (2019) Site 3 inputs and preload (data/spudcan_penetration, row hossain-2019-site-3); independent 60-digit evaluation in tests/geotechnical/test_spudcan.py gives 46460.50289356 kN, 41651.82432727 kN and 0.45055044 m (agreement within the 1e-8 root tolerance, 3e-8 relative); Hossain 2019 section 4.1(c) reports a Hu prediction of 46.6 MN
+  - path: digitalmodel.process_piping.floater_screen.line_pressure_drop
+    issue: 7720
+    tool: line_pressure_drop
+    standard: no design code; Darcy-Weisbach with Colebrook-White friction factor, Swamee and Jain (1976) doi:10.1061/JYCEAJ.0004542 as a check; K-factor table and velocity limits by service not established (inputs)
+    parameters: [flow_m3_h, inner_diameter_m, length_m, roughness_m, density_kg_m3, kinematic_viscosity_m2_s, minor_loss_k, elevation_change_m, velocity_limit_m_s]
+    units:
+      flow_m3_h: m3/h
+      inner_diameter_m: m
+      length_m: m
+      roughness_m: m, absolute wall roughness
+      density_kg_m3: kg/m3
+      kinematic_viscosity_m2_s: m2/s
+      minor_loss_k: dimensionless sum of fitting K values
+      elevation_change_m: m, outlet above inlet
+      velocity_limit_m_s: m/s, user basis
+      output: velocity_m_s m/s; friction_factor; head_loss_m m; pressure_drop_kpa kPa
+    limits:
+      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); zero or negative flow, diameter, length, density or viscosity; negative roughness or K
+      server_only: none proposed
+    known_limits: steady incompressible single-phase flow; transitional flow uses the turbulent correlation with a warning; no K-factor table held
+    inputs:
+      flow_m3_h: 500.0
+      inner_diameter_m: 0.25
+      length_m: 120.0
+      roughness_m: 4.5e-05
+      density_kg_m3: 1025.0
+      kinematic_viscosity_m2_s: 1.19e-06
+      minor_loss_k: 6.0
+    output: [velocity_m_s, friction_factor, head_loss_m, pressure_drop_kpa]
+    expected: [2.8294212105225838, 0.015015645233222288, 5.390952151633004, 54.1888604407571]
+    source: hand; V = Q / (pi D^2 / 4); f by fixed-point iteration of the Colebrook-White equation written independently (100 iterations); h = (f L / D + K) V^2 / (2 g); dp = rho g h; inputs assumed, not a published case
   - path: digitalmodel.geotechnical.pipe_embedment.static_embedment
     issue: 7322
     tool: pipe_static_embedment
