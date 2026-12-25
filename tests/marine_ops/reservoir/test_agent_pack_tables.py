@@ -55,4 +55,5 @@ def test_buildup_row_cites_revision_and_tolerance():
     row = next(l for l in PACK.read_text(encoding="utf8").splitlines()
                if l.startswith("| WellTestAnalysis.analyze_buildup_test"))
     assert _cell_bars(row) == 4
-    assert "abs(m)" in row and "r_squared" in row and "7c7840b8a" in row and "TypeError" in row
+    assert "abs(m)" in row and "r_squared" in row and "f6a64ec1d" in row and "TypeError" in row
+    assert "the rate, tp, every shut-in time" in row
