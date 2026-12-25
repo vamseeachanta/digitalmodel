@@ -3,10 +3,10 @@
 
 """Build the well barriers module report (#7864).
 
-Scope: the two record-acceptance checks, pressure test and cement bond, and
-(revision B) plug placement and (revision C) the barrier-envelope count per
-well state. The permanent-barrier screen and leak-path ranking are inventoried
-here and left to follow-up reports.
+Scope: the two record-acceptance checks, pressure test and cement bond,
+(revision B) plug placement, (revision C) the permanent-barrier screen and
+(revision D) the barrier-envelope count per well state. The leak-path ranking
+is inventoried here and left to a follow-up report.
 """
 
 import argparse
@@ -40,11 +40,21 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-25",
     "change": (
+        "Adds permanent: screen_permanent_barriers worked by hand for one synthetic zone and "
+        "four envelopes (two qualify with 5.0 and 4.0 MPa base margins, one is short and not "
+        "verified rock to rock, one has no cover above the zone and no formation margin), and "
+        "three variants that hold the screen: a shared independence group, one envelope "
+        "only and an unknown gas-migration observation. The review found no defect needing a "
+        "code change. Two sub-modules remain for follow-up reports."
+    ),
+}, {
+    "revision": "D", "date": "2026-12-25",
+    "change": (
         "Adds two_barrier: six synthetic well states assessed at one, two and three required "
         "envelopes and worked by hand, covering an unverified element, an element unverified "
         "in one of two envelopes, a shared element and an element-disjoint set that is not "
         "first in input order. The review found no defect needing a code change; two open "
-        "findings (F5, F6) are recorded. Two sub-modules remain for follow-up reports."
+        "findings (F5, F6) are recorded. One sub-module remains for a follow-up report."
     ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
@@ -57,6 +67,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/well/barriers/test_pressure_test.py",
     "tests/well/barriers/test_cement_bond.py",
     "tests/well/barriers/test_plug_placement.py",
+    "tests/well/barriers/test_permanent.py",
     "tests/well/barriers/test_two_barrier.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
@@ -87,6 +98,17 @@ INVENTORY.update({
     "flow_zone": ("PlugZone; rule mapping.", "FlowZone for screen_permanent_barriers (count, length, cover; no below-reference rule)."),
 })
 INVENTORY.update({
+    "BarrierCriteria": ("Required barriers (positive integer); minimum plug length (> 0) and above-zone cover, m MD; basis text.",
+                        "Frozen caller criteria for one flow zone; no standard value embedded."),
+    "FlowZone": ("Zone id; zone top m MD; BarrierCriteria.", "Frozen zone record."),
+    "PermanentBarrier": ("Barrier and zone id; top and base m MD (base > top); formation integrity and maximum pressure below, MPa at base; rock-to-rock and placement verified (bool); independence group; evidence text.",
+                         "Frozen record of one complete envelope; both pressures are taken at its base."),
+    "ZoneScreen": ("-", "Qualified barrier ids, their base pressure margins, rejections with defects plug_length, above_zone, formation_strength, rock_to_rock, placement; flags barrier_count, independence_not_established."),
+    "PermanentScreen": ("-", "meets_screen; zone screens; global flags gas_migration, sustained_casing_pressure or their unknown forms; criteria basis; citation."),
+    "screen_permanent_barriers": ("Flow zones; barriers; gas_migration and sustained_casing_pressure (bool or None, keyword).",
+                                  "PermanentScreen; ValueError on duplicate or unknown ids and bad numbers."),
+})
+INVENTORY.update({
     "TwoBarrierCriteria": ("Required qualified envelopes per state (integer >= 1); basis text.",
                            "Frozen caller criterion; no standard value embedded."),
     "BarrierElement": ("Element name (nonempty text); verified (bool or NumPy bool).",
@@ -100,8 +122,7 @@ INVENTORY.update({
     "assess_well_states": ("Uniquely named WellState sequence; TwoBarrierCriteria.",
                            "TwoBarrierResult."),
 })
-for _name in ("BarrierCriteria", "FlowZone", "PermanentBarrier", "PermanentScreen", "ZoneScreen",
-              "screen_permanent_barriers", "ConsequencePolicy", "FailureEvent",
+for _name in ("ConsequencePolicy", "FailureEvent",
               "LeakConnection", "LeakPath", "Node", "ProbabilityBand", "RankedLeakRisk",
               "RateBand", "SinkConsequence", "pfd_average", "rank_leak_paths"):
     INVENTORY[_name] = ("-", LATER)
@@ -138,7 +159,36 @@ INPUTS["plug_placement"] = {
                  {"zone_id": "lt-1", "top_md_m": 1985.0, "base_md_m": 2015.0}],
     "shallow_reference_md_m": 10.0,
 }
-# Revision C [H]: synthetic well states, not a well, a barrier diagram or a standard value.
+# Revision C [H]: synthetic envelopes and pressures, not a well or a standard value.
+INPUTS["permanent"] = {
+    "zone": {"zone_id": "res-1", "top_md_m": 3000.0,
+             "criteria": {"required_barriers": 2, "min_plug_length_md_m": 30.0, "min_above_zone_md_m": 15.0}},
+    "barriers": [
+        {"barrier_id": "P1", "top_md_m": 2940.0, "base_md_m": 2990.0, "formation_integrity_at_base_mpa": 40.0,
+         "maximum_pressure_below_at_base_mpa": 35.0, "rock_to_rock_verified": True, "placement_verified": True,
+         "independence_group": "job-1"},
+        {"barrier_id": "P2", "top_md_m": 2880.0, "base_md_m": 2920.0, "formation_integrity_at_base_mpa": 38.0,
+         "maximum_pressure_below_at_base_mpa": 34.0, "rock_to_rock_verified": True, "placement_verified": True,
+         "independence_group": "job-2"},
+        {"barrier_id": "P3", "top_md_m": 2800.0, "base_md_m": 2820.0, "formation_integrity_at_base_mpa": 36.0,
+         "maximum_pressure_below_at_base_mpa": 33.0, "rock_to_rock_verified": False, "placement_verified": True,
+         "independence_group": "job-3"},
+        {"barrier_id": "P4", "top_md_m": 3005.0, "base_md_m": 3050.0, "formation_integrity_at_base_mpa": 30.0,
+         "maximum_pressure_below_at_base_mpa": 30.0, "rock_to_rock_verified": True, "placement_verified": True,
+         "independence_group": "job-4"},
+    ],
+    "cases": [
+        {"case": "base", "barrier_ids": ["P1", "P2", "P3", "P4"], "gas_migration": False,
+         "sustained_casing_pressure": False},
+        {"case": "shared_job", "barrier_ids": ["P1", "P2"], "gas_migration": False,
+         "sustained_casing_pressure": False, "override": {"P2": {"independence_group": "job-1"}}},
+        {"case": "one_envelope", "barrier_ids": ["P1"], "gas_migration": False,
+         "sustained_casing_pressure": False},
+        {"case": "gas_unknown", "barrier_ids": ["P1", "P2"], "gas_migration": None,
+         "sustained_casing_pressure": False},
+    ],
+}
+# Revision D [H]: synthetic well states, not a well, a barrier diagram or a standard value.
 def _env(name, *elements):
     return {"name": name, "elements": [[n, ok] for n, ok in elements]}
 
@@ -194,11 +244,13 @@ def calculate():
     )
 
     from digitalmodel.well.barriers import (
+        BarrierCriteria, FlowZone, PermanentBarrier, screen_permanent_barriers,
+    )
+
+    from digitalmodel.well.barriers import (
         BarrierElement, BarrierEnvelope, TwoBarrierCriteria, WellState, assess_well_states,
     )
 
-    pt, cb = INPUTS["pressure_test"], INPUTS["cement_bond"]
-    pp = INPUTS["plug_placement"]
     tbi = INPUTS["two_barrier"]
     states = [WellState(st["name"], tuple(
         BarrierEnvelope(e["name"], tuple(BarrierElement(n, ok) for n, ok in e["elements"]))
@@ -233,6 +285,28 @@ def calculate():
             "required_float": refused(lambda: TwoBarrierCriteria(2.0, BASIS)),
         },
     }
+
+    pt, cb = INPUTS["pressure_test"], INPUTS["cement_bond"]
+    pm = INPUTS["permanent"]
+    pz = pm["zone"]
+    pzone = FlowZone(pz["zone_id"], pz["top_md_m"], BarrierCriteria(
+        pz["criteria"]["required_barriers"], pz["criteria"]["min_plug_length_md_m"],
+        pz["criteria"]["min_above_zone_md_m"], BASIS))
+    pbars = {b["barrier_id"]: b for b in pm["barriers"]}
+
+    def envelope_case(case):
+        chosen = [dict(pbars[k], **case.get("override", {}).get(k, {})) for k in case["barrier_ids"]]
+        screen = screen_permanent_barriers(
+            [pzone], [PermanentBarrier(zone_id=pz["zone_id"], evidence="synthetic report record [H]", **b)
+                      for b in chosen],
+            gas_migration=case["gas_migration"], sustained_casing_pressure=case["sustained_casing_pressure"])
+        z = screen.zones[0]
+        return dict(case, qualified=list(z.qualified_barriers), margins_mpa=list(z.pressure_margins_mpa),
+                    rejected=[[k, list(d)] for k, d in z.rejections], flags=list(z.flags),
+                    global_flags=list(screen.flags), meets_screen=screen.meets_screen)
+
+    permanent = {"inputs": pm, "cases": [envelope_case(c) for c in pm["cases"]]}
+    pp = INPUTS["plug_placement"]
     table = {k: PlugRule(r["required_barriers"], r["min_plug_length_md_m"], r["min_above_reference_md_m"],
                          r["min_below_reference_md_m"], BASIS) for k, r in pp["rules"].items()}
     zones = {z["zone_id"]: PlugZone(z["zone_id"], z["kind"], z["reference_md_m"]) for z in pp["zones"]}
@@ -284,6 +358,7 @@ def calculate():
         "bond_index_sweep": [bond(index=k) for k in cb["sweep_min_bond_index"]],
         "bond_length_sweep": [bond(length=L) for L in cb["sweep_min_bonded_length_m"]],
         "plug_placement": plugs,
+        "permanent": permanent,
         "two_barrier": two_barrier,
     }
 
@@ -348,6 +423,20 @@ def render(data):
         f"<tr><td>{esc(c['zone_id'])}</td><td>{c['top_md_m']:.1f} to {c['base_md_m']:.1f}</td>"
         f"<td>{c['required_top_md_m']:.1f} to {c['required_base_md_m']:.1f}</td><td>{esc(outcome(c))}</td></tr>"
         for c in ppl["checks"])
+    perm = data["permanent"]
+    envelope_rows = "".join(
+        f"<tr><td>{esc(b['barrier_id'])}</td><td>{b['top_md_m']:.1f} to {b['base_md_m']:.1f}</td>"
+        f"<td>{b['base_md_m'] - b['top_md_m']:.1f}</td>"
+        f"<td>{max(0.0, min(b['base_md_m'], perm['inputs']['zone']['top_md_m']) - b['top_md_m']):.1f}</td>"
+        f"<td>{b['formation_integrity_at_base_mpa']:.1f}</td><td>{b['maximum_pressure_below_at_base_mpa']:.1f}</td>"
+        f"<td>{'yes' if b['rock_to_rock_verified'] else 'no'}</td><td>{esc(b['independence_group'])}</td></tr>"
+        for b in perm["inputs"]["barriers"])
+    case_rows = "".join(
+        f"<tr><td>{esc(c['case'])}</td><td>{esc(', '.join(c['barrier_ids']))}</td>"
+        f"<td>{esc(', '.join(c['qualified']) or 'none')}</td>"
+        f"<td>{esc(', '.join(c['flags'] + c['global_flags']) or 'none')}</td>"
+        f"<td>{'meets the screen' if c['meets_screen'] else 'held'}</td></tr>"
+        for c in perm["cases"])
     tbd = data["two_barrier"]
 
     def envelope_text(e):
@@ -395,12 +484,13 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic pressure record, the public API gives an end pressure of {pw['end_pressure']:.1f} psi at the 30 min hold end, a decline of {pw['decline']:.1f} psi against an allowance of {pt['allowed_decline']:.1f} psi and a minimum of {pw['minimum_pressure']:.1f} psi against a test pressure of {pt['test_pressure']:.1f} psi; the hold passes the synthetic criteria [H, S]. For the synthetic bond log, the longest bonded run is {bw['longest_bonded_length']:.1f} m ({run(bw)} m MD) against a minimum of {cb['min_bonded_length_m']:.1f} m at a bond index of {cb['min_bond_index']:.2f}; the log passes the synthetic criteria [H, S]. Every value in section 7 agrees with an independent evaluation written in the rebuild test [T].</p>
-<p>Revision C: for six synthetic well states at {tbd['inputs']['base_required']} required envelopes, <code>assess_well_states</code> passes {', '.join(s['state'] for s in tb_base['states'] if s['passes'])} and fails {', '.join(tb_base['failed_states'])}; the overall result does not pass because any failed state fails it [H, S]. Every state outcome at one, two and three required envelopes agrees with an independent combination search written in the rebuild test [T].</p>
+<p>Revision C: for the synthetic zone at {perm['inputs']['zone']['top_md_m']:.1f} m MD, <code>screen_permanent_barriers</code> qualifies two of four envelopes with base margins of {perm['cases'][0]['margins_mpa'][0]:.1f} and {perm['cases'][0]['margins_mpa'][1]:.1f} MPa, meets the synthetic count of two, and holds the screen for a shared independence group, a single envelope and an unknown gas-migration observation (Tables 11 and 12) [S, H].</p>
+<p>Revision D: for six synthetic well states at {tbd['inputs']['base_required']} required envelopes, <code>assess_well_states</code> passes {', '.join(s['state'] for s in tb_base['states'] if s['passes'])} and fails {', '.join(tb_base['failed_states'])}; the overall result does not pass because any failed state fails it (Tables 13 and 14) [H, S]. Every state outcome at one, two and three required envelopes agrees with an independent combination search written in the rebuild test [T].</p>
 <p>The code review found no defect needing a code change in the two checks: non-finite, negative, Boolean, text and multi-dimensional inputs are refused, and each inclusive limit holds within float round-off. Four open findings on the two checks (F1 to F4) and two on <code>two_barrier</code> (F5, F6) are recorded in section 8. No criterion value is embedded; the module neither supplies nor checks a standard's numbers.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds six sub-modules [S]. This report covers <code>pressure_test</code> and <code>cement_bond</code>, which accept a recorded barrier test or a bond log against numbers the caller supplies, from revision B, <code>plug_placement</code>, which sets a P&amp;A plug interval per zone kind from caller rules, and, from revision C, <code>two_barrier</code>, which counts independent verified barrier envelopes per well state against a caller number. The permanent-barrier screen (<code>permanent</code>) and the leak-path ranking (<code>leak_path</code>) are inventoried in Table 3 and left to follow-up reports. The package's own <a href="../../../../src/digitalmodel/well/barriers/docs/well-barrier-screening.html">screening page</a> describes all six [W].</p>
+<p>The package <code>{PACKAGE}</code> holds six sub-modules [S]. This report covers <code>pressure_test</code> and <code>cement_bond</code>, which accept a recorded barrier test or a bond log against numbers the caller supplies, from revision B, <code>plug_placement</code>, which sets a P&amp;A plug interval per zone kind from caller rules, from revision C, <code>permanent</code>, which screens complete permanent envelopes against each zone's caller criteria, and, from revision D, <code>two_barrier</code>, which counts independent verified barrier envelopes per well state against a caller number. The leak-path ranking (<code>leak_path</code>) is inventoried in Table 3 and left to a follow-up report. The package's own <a href="../../../../src/digitalmodel/well/barriers/docs/well-barrier-screening.html">screening page</a> describes all six [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All records and criteria are synthetic and chosen for clean hand arithmetic [H]. They are not a well, a log, a test procedure or a standard value. The criteria basis text is "{esc(BASIS)}".</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -427,11 +517,16 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p><b>Plug placement (revision B).</b> For each zone the required interval is base = reference + min_below and top = min(reference − min_above, base − min_length) [S]. Reservoir rule (2 barriers, 30.0 m length, 15.0 m above, 0.0 m below) at a reference of 3000.0 m: base = 3000.0 m, top = min(2985.0, 2970.0) = 2970.0 m, so the length rule governs. Liner-top rule (1 barrier, 30.0 m length, 15.0 m above, 15.0 m below) at 2000.0 m: base = 2015.0 m, top = min(1985.0, 1985.0) = 1985.0 m. A proposed reservoir plug 2960.0 to 3000.0 m is 40.0 m long with 40.0 m above and 0.0 m below the reference and passes. A liner-top plug 1990.0 to 2010.0 m is 20.0 m long with 10.0 m above and 10.0 m below and is short on all three rules. A liner-top plug 1985.0 to 2015.0 m meets every limit exactly and passes: the limits are inclusive. For the reservoir rule at a reference of 10.0 m the top would be min(−5.0, −20.0) = −20.0 m, above MD 0, and the module refuses it: <code>{esc(ppl['refusal'])}</code>. <code>flow_zone</code> hands the permanent screen the zone at {ppl['flow_zone']['reference_md_m']:.1f} m with {ppl['flow_zone']['required_barriers']} barriers, {ppl['flow_zone']['min_plug_length_md_m']:.1f} m length and {ppl['flow_zone']['min_above_zone_md_m']:.1f} m cover; the screen has no below-reference rule [S, H].</p>
 <table><thead><tr><th>Zone</th><th>Proposed [m MD]</th><th>Required [m MD]</th><th>Outcome</th></tr></thead><tbody>{plug_rows}</tbody></table>
 <p class="caption">Table 10. Proposed plugs against the synthetic rules (revision B) [H].</p>
-<p><b>Barrier envelopes per well state (revision C).</b> In a state, an element name stands for one physical element: it counts as verified only when every occurrence of the name in the state is verified. An envelope qualifies when all its elements count as verified. A state passes when it holds at least the required number of qualified envelopes that share no element name; the module searches the sets in input order [S]. At two required envelopes, by hand: <i>production</i> has two qualified envelopes with no common name and passes. <i>Shut-in</i>: DHSV is unverified, so primary is rejected; secondary {{casing, wellhead}} and tertiary {{production packer, tree master valve}} share no name and pass. <i>Injection</i>: all three qualify; primary and secondary share packer and secondary and tertiary share casing, so the first disjoint pair in input order is primary and tertiary and the state passes, with casing and packer reported as shared. <i>Workover</i>: both envelopes qualify but share wellhead, so no disjoint pair exists: <code>shared_element</code>. <i>Tripping</i>: the BOP is unverified, so one envelope qualifies, 1 &lt; 2: <code>envelope_count</code>. <i>Suspended</i>: casing is unverified in secondary, so it is unverified in primary too and both envelopes are rejected, 0 &lt; 2: <code>envelope_count</code>. At three required envelopes, injection has three qualified envelopes but no disjoint triple, so it fails on <code>shared_element</code>; every other state has fewer than three qualified envelopes [H].</p>
+<p><b>Permanent envelopes (revision C).</b> <code>screen_permanent_barriers</code> takes length = base − top, cover = max(0, min(base, zone top) − top) and base margin = formation integrity − maximum pressure below, both at the base [S]. The zone top is {perm['inputs']['zone']['top_md_m']:.1f} m MD with 2 barriers, 30.0 m length and 15.0 m cover required (the revision B <code>flow_zone</code> values). P1, 2940.0 to 2990.0 m: length 50.0 m, cover min(2990.0, 3000.0) − 2940.0 = 50.0 m, margin 40.0 − 35.0 = 5.0 MPa; it qualifies. P2, 2880.0 to 2920.0 m: length 40.0 m, cover 40.0 m, margin 38.0 − 34.0 = 4.0 MPa; it qualifies. P3, 2800.0 to 2820.0 m: length 20.0 m is short of 30.0 m and rock to rock is not verified, so it is rejected for plug_length and rock_to_rock. P4, 3005.0 to 3050.0 m, sits below the zone top: cover max(0, 3000.0 − 3005.0) = 0.0 m, and 30.0 MPa integrity is not strictly above 30.0 MPa, so it is rejected for above_zone and formation_strength. Two qualified envelopes meet the count of 2, their groups differ and they do not overlap, so the base case meets the screen. With P2 put in P1's group the pair gives independence_not_established; with P1 alone the zone gives barrier_count; an unknown gas-migration observation gives gas_migration_unknown. Each variant holds the screen [S, H].</p>
+<table><thead><tr><th>Barrier</th><th>Interval [m MD]</th><th>Length [m]</th><th>Cover [m]</th><th>Integrity [MPa]</th><th>Pressure below [MPa]</th><th>Rock to rock</th><th>Group</th></tr></thead><tbody>{envelope_rows}</tbody></table>
+<p class="caption">Table 11. Synthetic permanent envelopes for zone res-1 (revision C) [H]. Pressures are at each envelope's base.</p>
+<table><thead><tr><th>Case</th><th>Envelopes</th><th>Qualified</th><th>Flags</th><th>Outcome</th></tr></thead><tbody>{case_rows}</tbody></table>
+<p class="caption">Table 12. Permanent screen cases (revision C) [S, H].</p>
+<p><b>Barrier envelopes per well state (revision D).</b> In a state, an element name stands for one physical element: it counts as verified only when every occurrence of the name in the state is verified. An envelope qualifies when all its elements count as verified. A state passes when it holds at least the required number of qualified envelopes that share no element name; the module searches the sets in input order [S]. At two required envelopes, by hand: <i>production</i> has two qualified envelopes with no common name and passes. <i>Shut-in</i>: DHSV is unverified, so primary is rejected; secondary {{casing, wellhead}} and tertiary {{production packer, tree master valve}} share no name and pass. <i>Injection</i>: all three qualify; primary and secondary share packer and secondary and tertiary share casing, so the first disjoint pair in input order is primary and tertiary and the state passes, with casing and packer reported as shared. <i>Workover</i>: both envelopes qualify but share wellhead, so no disjoint pair exists: <code>shared_element</code>. <i>Tripping</i>: the BOP is unverified, so one envelope qualifies, 1 &lt; 2: <code>envelope_count</code>. <i>Suspended</i>: casing is unverified in secondary, so it is unverified in primary too and both envelopes are rejected, 0 &lt; 2: <code>envelope_count</code>. At three required envelopes, injection has three qualified envelopes but no disjoint triple, so it fails on <code>shared_element</code>; every other state has fewer than three qualified envelopes [H].</p>
 <table><thead><tr><th>State</th><th>Envelope</th><th>Elements</th></tr></thead><tbody>{state_rows}</tbody></table>
-<p class="caption">Table 11. Synthetic well states and their envelopes (revision C) [H]. Elements are verified unless marked.</p>
+<p class="caption">Table 13. Synthetic well states and their envelopes (revision D) [H]. Elements are verified unless marked.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_well_barriers_module_report.py</code> re-evaluates every sweep row with its own interpolation and run search, which do not call the module, asserts the worked values above, checks that a perturbed value fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/well/barriers/test_pressure_test.py</code> and <code>tests/well/barriers/test_cement_bond.py</code> cover hand cases, refusal of bad inputs and the round-off rule [T]. Revision C: the report test evaluates every state at one, two and three required envelopes with its own search over <code>itertools.combinations</code>, which does not call the module, checks the rejected envelopes, shared names and independent sets, and has a negative control; written before the builder change, it failed on the revision B builder (6 failed, 8 passed). <code>tests/well/barriers/test_two_barrier.py</code> holds the module's own cases [T]. Revision B: the report test repeats every required interval and every plug defect from the interval equations without calling the module, and has a negative control; written before the builder change, it failed on the revision A builder (6 failed, 4 passed). <code>tests/well/barriers/test_plug_placement.py</code> holds the module's own cases [T]. The comparator class is hand calculation; no field record or second implementation is compared.</p>
+<p><code>tests/reporting/test_well_barriers_module_report.py</code> re-evaluates every sweep row with its own interpolation and run search, which do not call the module, asserts the worked values above, checks that a perturbed value fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/well/barriers/test_pressure_test.py</code> and <code>tests/well/barriers/test_cement_bond.py</code> cover hand cases, refusal of bad inputs and the round-off rule [T]. Revision B: the report test repeats every required interval and every plug defect from the interval equations without calling the module, and has a negative control; written before the builder change, it failed on the revision A builder (6 failed, 4 passed). <code>tests/well/barriers/test_plug_placement.py</code> holds the module's own cases [T]. Revision C: the report test screens every case again with its own length, cover, margin, count and independence rules, without calling the module, and has a negative control; written before the builder change, it failed on the revision B builder (6 failed, 8 passed). <code>tests/well/barriers/test_permanent.py</code> holds the module's own cases [T]. Revision D: the report test evaluates every state at one, two and three required envelopes with its own search over <code>itertools.combinations</code>, which does not call the module, checks the rejected envelopes, shared names and independent sets, and has a negative control; written before the builder change, it failed on the revision C builder (5 failed, 13 passed). <code>tests/well/barriers/test_two_barrier.py</code> holds the module's own cases [T]. The comparator class is hand calculation; no field record or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <figure>{figure}<figcaption>Figure 1. Synthetic pressure record with the test pressure and the hold end dashed [H].</figcaption></figure>
 <table><thead><tr><th>Hold [min]</th><th>End [psi]</th><th>Decline [psi]</th><th>Minimum [psi]</th><th>Outcome</th></tr></thead><tbody>{hold_rows}</tbody></table>
@@ -443,7 +538,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table><thead><tr><th>Minimum length [m]</th><th>Longest run [m]</th><th>Outcome</th></tr></thead><tbody>{length_rows}</tbody></table>
 <p class="caption">Table 9. Minimum-length sweep at a bond index of 0.80. A run equal to the minimum (12.0 m) passes: the limit is inclusive.</p>
 <table><thead><tr><th>Required</th><th>State</th><th>Qualified</th><th>Independent set</th><th>Shared elements</th><th>Outcome</th></tr></thead><tbody>{sweep_rows}</tbody></table>
-<p class="caption">Table 12. Required-envelope sweep over the six synthetic states (revision C) [H, S]. Shared elements are reported even when the state passes.</p>
+<p class="caption">Table 14. Required-envelope sweep over the six synthetic states (revision D) [H, S]. Shared elements are reported even when the state passes.</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -452,21 +547,22 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F3, open.</b> A bonded sample between two unbonded samples contributes no length, and the bonded length depends on the sample spacing. How the bond index is derived from amplitude, impedance or attenuation, and its calibration, are not assessed [S].</li>
 <li><b>F4, open.</b> The cement-bond check does not locate the run against a zone, a casing shoe or a required interval; the plug-placement module covers interval position and is left to a follow-up report [S].</li>
 <li>Revision B: no defect needing a code change was found in <code>plug_placement</code>. A zone or a rule table of the wrong type raises TypeError, as documented; a Boolean or an out-of-range depth or length, a missing rule and an interval above MD 0 raise ValueError [S, T]. Bonding, placement quality and the choice of the reference depth are not assessed by the module [S].</li>
-<li>Revision C: no defect needing a code change was found in <code>two_barrier</code>. Duplicate names, an empty state or envelope, a non-Boolean <code>verified</code> and a count of 0 raise ValueError; a criteria object of the wrong type raises TypeError, as documented [S, T].</li>
+<li>Revision C: no defect needing a code change was found in <code>permanent</code>. Duplicate zone or barrier ids, an unknown zone id, a base at or above the top, a non-positive count or length and a non-Boolean verification flag raise ValueError [S, T]. The screen takes the rock-to-rock and placement assertions as given and converts no pressure between surface and base; it rejects overlapping envelopes rather than combining them [S].</li>
+<li>Revision D: no defect needing a code change was found in <code>two_barrier</code>. Duplicate names, an empty state or envelope, a non-Boolean <code>verified</code> and a count of 0 raise ValueError; a criteria object of the wrong type raises TypeError, as documented [S, T].</li>
 <li><b>F5, open.</b> <code>TwoBarrierCriteria</code> raises TypeError for a non-integer count (2.0, True) and ValueError for 0, a negative count or an integer too large for a float: <code>{esc(tbd['refusals']['required_float'])}</code> against <code>{esc(tbd['refusals']['required_zero'])}</code>. The module test accepts either class; a caller that catches only ValueError does not see the first case [S, T].</li>
 <li><b>F6, open.</b> Element names are compared exactly, so "casing" and "Casing" are two elements and a shared casing written two ways is not detected. Whether two envelopes share a physical element that has two names, or whether an element's position makes it common to both envelopes, is not assessed [S].</li>
 <li>No defect needing a code change was found in the two checks. Probes of non-finite, negative, Boolean, text and two-dimensional inputs and of Boolean criteria all raise ValueError [S, T].</li>
-<li>NOT_EVALUATED: any standard's test pressure, hold time, allowed decline, bond index or length; inflow (negative) tests; temperature correction; log quality control; any standard's required envelope count per well state; the barrier element acceptance criteria; and the two sub-modules outside this report's scope.</li>
+<li>NOT_EVALUATED: any standard's test pressure, hold time, allowed decline, bond index or length; inflow (negative) tests; temperature correction; log quality control; any standard's required envelope count per well state; the barrier element acceptance criteria; and the sub-module outside this report's scope.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>Follow-up reports are recommended for <code>permanent</code> and <code>leak_path</code> (revision B covers <code>plug_placement</code> and revision C <code>two_barrier</code>), each with its own worked example. F5 could be closed by refusing every bad count with ValueError, which changes the exception class callers see. F1 and F2 would need a decision on intended behaviour before results change: a stabilisation-trend check and a hold-start argument. Criteria values from a named standard edition, with clause locators, could be supplied as optional presets; until then the caller's basis text is the only record of where the numbers come from.</p>
+<p>A follow-up report is recommended for <code>leak_path</code> (revision B covers <code>plug_placement</code>, revision C <code>permanent</code> and revision D <code>two_barrier</code>), with its own worked example. F5 could be closed by refusing every bad count with ValueError, which changes the exception class callers see. F1 and F2 would need a decision on intended behaviour before results change: a stabilisation-trend check and a hold-start argument. Criteria values from a named standard edition, with clause locators, could be supplied as optional presets; until then the caller's basis text is the only record of where the numbers come from.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the hand arithmetic in section 5.</li>
 <li>[S] Module source; digests below.</li>
 <li>[W] <a href="../../../../src/digitalmodel/well/barriers/docs/well-barrier-screening.html">Permanent well barriers and leak-path screening</a>, the package page.</li>
-<li>[T] The test files named in section 6.</li>
+<li>[T] The six test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
@@ -482,9 +578,10 @@ acceptance checks of `src/digitalmodel/well/barriers`, works one synthetic
 pressure record and one synthetic bond log by hand, and sweeps hold duration,
 allowed decline, bond-index threshold and minimum bonded length. Revision B
 works the plug-placement intervals of two synthetic rules by hand. Revision C
-works the barrier-envelope count of six synthetic well states by hand. It
-records no defect needing a code change and six open findings. The other two
-sub-modules are left to follow-up reports.
+works the permanent-barrier screen for four synthetic envelopes by hand.
+Revision D works the barrier-envelope count of six synthetic well states by
+hand. It records no defect needing a code change and six open findings. The
+leak-path ranking is left to a follow-up report.
 
 Rebuild from the repository root:
 

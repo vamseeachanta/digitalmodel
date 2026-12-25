@@ -263,3 +263,11 @@ functions:
     output: rt_n
     expected: 1792190.5516663478
     source: website parity, H82 p. 170 numerical example at 25 kn (printed RT 1793.26 kN; this value is -0.06 %), aceengineer-website#573 tests/parity/mcp-parity/hull_resistance_holtrop.json first case, by_speed[2].rt_n; tests/naval_architecture/test_hull_resistance_holtrop_7715.py::test_published_example_at_25_knots
+
+  - path: digitalmodel.weather_window.persistence.hs_persistence
+    tool: hs_persistence
+    tool_file: mcp-server/tools/hs-persistence.js
+    parameters: [k, lam, h_t, x]
+    output: tau_calm_mean_days
+    expected: 4.4649173791022045
+    source: issue golden case 1 (digitalmodel#7835), k = 1.8, lam = 2.0 m, h_t = 2.5 m gives P = 0.77559454 and tau_l = P/(1 - P) A (-ln(1 - P))^(-beta) / 24 = 4.46491738 days with C = 0.80960888, A = 38.8982813 h, beta = 0.564711 (Kuwashima and Hogben 1986 form, constants not established against the paper; tests/weather_window/test_persistence.py::test_hs_persistence_screen_case1; aceengineer-website#599)

@@ -10,8 +10,13 @@
     "revision": "B"
   },
   {
-    "change": "Adds two_barrier: six synthetic well states assessed at one, two and three required envelopes and worked by hand, covering an unverified element, an element unverified in one of two envelopes, a shared element and an element-disjoint set that is not first in input order. The review found no defect needing a code change; two open findings (F5, F6) are recorded. Two sub-modules remain for follow-up reports.",
+    "change": "Adds permanent: screen_permanent_barriers worked by hand for one synthetic zone and four envelopes (two qualify with 5.0 and 4.0 MPa base margins, one is short and not verified rock to rock, one has no cover above the zone and no formation margin), and three variants that hold the screen: a shared independence group, one envelope only and an unknown gas-migration observation. The review found no defect needing a code change. Two sub-modules remain for follow-up reports.",
     "date": "2026-12-25",
     "revision": "C"
+  },
+  {
+    "change": "Adds two_barrier: six synthetic well states assessed at one, two and three required envelopes and worked by hand, covering an unverified element, an element unverified in one of two envelopes, a shared element and an element-disjoint set that is not first in input order. The review found no defect needing a code change; two open findings (F5, F6) are recorded. One sub-module remains for a follow-up report.",
+    "date": "2026-12-25",
+    "revision": "D"
   }
 ]

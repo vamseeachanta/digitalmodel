@@ -27335,53 +27335,53 @@ families:
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: stress_reduction_factor
-    line: 60
+    line: 81
     kind: function
     what: Evaluates the existing depth-dependent stress-reduction approximation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
-    body_sha256: 8a25e892e61e1e77eca0b6baaab349a9572500a090606fbe04d1198b3ec5c433
+    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    body_sha256: 8d57325e379ecbb7bec60e3c033a52563ffe842e48948f5a020e2c663cfba457
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: magnitude_scaling_factor
-    line: 77
+    line: 94
     kind: function
     what: Evaluates the existing earthquake magnitude adjustment.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
-    body_sha256: eb76f827d4d3bb716e526f1b59ec2b330e4afd159057918b673a5caca3154926
+    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    body_sha256: db61b8af69733c32d26979c3bc9a309dac9b6584c4c5aa71e20afc98546d68eb
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_stress_ratio
-    line: 84
+    line: 100
     kind: function
     what: Calculates earthquake-induced cyclic stress ratio.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
-    body_sha256: 63b6840008fc193b31f08a4293c5feb6f4ea328b4aee1b90ad46300fb0bb73ef
+    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    body_sha256: 9e0ab8ee091dc3bd5a0d13313482c9237417d3a656a38ce1d7775a634d0b1e7f
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_resistance_ratio_75
-    line: 103
+    line: 112
     kind: function
     what: Evaluates the stored penetration-resistance correlation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
-    body_sha256: 0a72cd807e6d2fc7cd22b745e1ab6aa1f5ada18463247746a33a3cb52379239e
+    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    body_sha256: 9056f93621a077c2bc2478d8fe9c4aabd03d67c15f90f4a4d63e78183f9dad1e
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: assess_liquefaction
-    line: 117
+    line: 125
     kind: function
     what: Screens soil layers using cyclic resistance and demand.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
-    body_sha256: 2e6f41b0672f6e994083b4d3af42291b8467b62d29a1cd738de6f40380dc58ed
+    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    body_sha256: aa523a794b6174093cf10a759933c763a840a6dbc010199a34fbd25455558c4d
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: AnchorCapacityWorkflow.router
@@ -37556,7 +37556,7 @@ rejected_candidates:
   reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: LiquefactionResult
-  line: 47
+  line: 68
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
@@ -49383,14 +49383,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: cyclic_stress_ratio
-  line: 84
+  line: 100
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: cyclic_resistance_ratio_75
-  line: 103
+  line: 112
   families:
   - *a39dabc73ba
   disposition: needs_review

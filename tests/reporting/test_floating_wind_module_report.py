@@ -652,3 +652,38 @@ def test_report_records_revision_p():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F35, fixed (revision P).</b>", "[H23]", "<td>P</td>"):
         assert marker in text
+
+
+def assert_revision_q(data):
+    """H24: still-water heave of the moored hull from the hand heave balance."""
+    sq = data["still_water"]
+    mass = (1025.0 * 9.80665 * 1.0e4 - 3 * 5.0e5 + 3.0e6 * 2.0) / 9.80665
+    assert sq["mass_kg"] == pytest.approx(mass, abs=1e-5)
+    assert sq["heave_m"] == pytest.approx(-2.0, abs=1e-8)
+    assert abs(sq["surge_m"]) <= 1e-8
+    assert abs(sq["pitch_deg"]) <= 1e-8
+    assert sq["line_h_n"] == pytest.approx([1.0e6] * 3, rel=1e-8)
+    assert sq["line_v_n"] == pytest.approx([5.0e5] * 3, rel=1e-8)
+    for key in ("f36_zero_steps", "f36_repeated_free"):
+        assert sq[key].startswith("ValueError:"), key
+
+
+def test_committed_revision_q_matches_hand_values():
+    assert_revision_q(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_q():
+    assert_revision_q(builder().calculate())
+
+
+def test_wrong_revision_q_value_fails_oracle():
+    data = builder().calculate()
+    data["still_water"]["heave_m"] = -1.5  # the heave without the line weight
+    with pytest.raises(AssertionError):
+        assert_revision_q(data)
+
+
+def test_report_records_revision_q():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F36, fixed (revision Q).</b>", "[H24]", "<td>Q</td>"):
+        assert marker in text
