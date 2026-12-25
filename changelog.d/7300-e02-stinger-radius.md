@@ -1,1 +1,1 @@
-- Read the E02 hinged-stinger radius (124 m over one 50 m section) into the pipelay installation catalogue from the stinger buoy's support path (#7300).
+- Read the E02 hinged-stinger radius (124 m over one 50 m section, no straight section) into the pipelay installation catalogue from the stinger buoy's support path; the schema now accepts a zero straight length (#7300).
