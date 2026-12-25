@@ -1,0 +1,1 @@
+- Pipelay catalogue: E01 explicit-geometry stinger row (part of #7300).
