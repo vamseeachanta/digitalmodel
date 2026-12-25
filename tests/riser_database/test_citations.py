@@ -712,6 +712,34 @@ def test_criteria_value_outside_its_domain_is_refused(tmp_path, field, text):
         _get_6723(tmp_path, _block_6723(row))
 
 
+@pytest.mark.parametrize("field", sorted(getters._AMJIG_FIELD_RANGES))
+@pytest.mark.parametrize("text", [
+    "1:30", "1:00", "010", "0x1", "0b1", "4_5", "!!int 0x1", "00.5", "+.inf",
+])
+def test_yaml_1_1_number_forms_are_refused(tmp_path, field, text):
+    """#6931 second read, point 3: ``1:30`` was read as 90, ``010`` as 8."""
+    row = _GOOD_ROW_6723.replace(f"{field}: ", f"{field}: {text}, _old_{field}: ")
+    with pytest.raises(CitationResolutionError, match=f"value_invalid:drilling:{field}"):
+        _get_6723(tmp_path, _block_6723(row))
+    block = (
+        "```yaml\namjig_envelope_criteria_v1:\n  criteria_by_mode:\n    drilling:\n"
+        "      category: synthetic\n      von_mises_design_factor: 0.5\n"
+        "      flexjoint_angle_mean_deg: 1.25\n      flexjoint_angle_max_deg: 3.5\n```\n"
+    ).replace(f"{field}: ", f"{field}: {text}\n      _old_{field}: ")
+    with pytest.raises(CitationResolutionError, match=f"value_invalid:drilling:{field}"):
+        _get_6723(tmp_path / "block_style", block)
+
+
+@pytest.mark.parametrize("text, value", [
+    ("0.5", 0.5), ("+0.5", 0.5), (".5", 0.5), ("1.", 1.0), ("5.0e-1", 0.5),
+    ("1", 1.0), ("!!float '0.5'", 0.5),
+])
+def test_plain_decimal_design_factor_forms_are_read(tmp_path, text, value):
+    row = _GOOD_ROW_6723.replace("von_mises_design_factor: 0.5", f"von_mises_design_factor: {text}")
+    got = _get_6723(tmp_path, _block_6723(row)).von_mises_design_factor.value
+    assert got == value and type(got) is float
+
+
 def test_whole_number_and_bound_values_are_accepted(tmp_path):
     row = _GOOD_ROW_6723.replace("0.5", "1").replace("3.5", "90")
     criteria = _get_6723(tmp_path, _block_6723(row))

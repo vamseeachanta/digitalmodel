@@ -121,6 +121,28 @@ _UniqueKeySafeLoader.add_constructor(
     yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_key_mapping
 )
 
+#: Plain decimal number text (#6723 S19): optional sign, an integer part with no
+#: leading zero, an optional ``.`` fraction and an optional exponent. YAML 1.1
+#: also reads ``1:30`` (base 60, 90), ``010`` (octal, 8), ``0x1``, ``0b1`` and
+#: ``4_5`` as numbers; those forms are not this.
+_PLAIN_DECIMAL = re.compile(r"[+-]?(?:(?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
+
+
+def _plain_decimal_number(loader: _UniqueKeySafeLoader, node: yaml.ScalarNode):
+    """An int or float node in plain decimal form, else its source text (a ``str``).
+
+    The text is then refused by ``validate.in_range`` as ``value_invalid``.
+    """
+    if not _PLAIN_DECIMAL.fullmatch(node.value):
+        return loader.construct_scalar(node)
+    if node.tag == "tag:yaml.org,2002:int":
+        return loader.construct_yaml_int(node)
+    return loader.construct_yaml_float(node)
+
+
+for _tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float"):
+    _UniqueKeySafeLoader.add_constructor(_tag, _plain_decimal_number)
+
 #: Matches riser_fatigue/touchdown.py TouchdownFatigueInput.dff — the live
 #: riser literal these getters must stay in parity with (#1246 wires the calc).
 RISER_DFF_DEFAULT: Final[float] = 10.0
@@ -412,8 +434,10 @@ def get_amjig_envelope_criteria(
 
     Each mode row states its ``category`` as non-blank text, a
     ``von_mises_design_factor`` in (0, 1] and flex-joint mean and max angles in
-    (0, 90] degrees, each a real finite YAML number (#6723 S19, S20). Text,
-    booleans, dates, null and NaN are refused with ``value_invalid``.
+    (0, 90] degrees, each a real finite YAML number written as a plain
+    decimal (#6723 S19, S20). Text, booleans, dates, null, NaN, infinities and
+    the YAML 1.1 forms ``1:30``, ``010``, ``0x1``, ``0b1`` and ``4_5`` are
+    refused with ``value_invalid``.
     """
     mode_key = getattr(mode, "value", str(mode))
     citation = Citation(
