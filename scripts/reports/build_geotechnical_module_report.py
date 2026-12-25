@@ -95,6 +95,16 @@ CHANGES = [{
         "Ic < 1.6 gate, so sand_state returned Dr = 0.535 as EVALUATED for an "
         "unknown Ic; a non-finite Ic is now refused with ValueError."
     ),
+}, {
+    "revision": "H", "date": "2026-12-25",
+    "change": (
+        "Adds hand checks of the drainage screen (V = v d / c against caller bands, "
+        "with the missing-u2, missing-bands and basis-mismatch outcomes) on the "
+        "revision E rows, of correct_partial_drainage (no corrected value without a "
+        "published backbone fit) and of to_database_rows (30 rows per point, values "
+        "and NOT_EVALUATED markers, YAML round trip through load_database). The "
+        "checks found no defect."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
     f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py", f"{PACKAGE}/cpt.py",
@@ -232,6 +242,14 @@ INPUTS = {
     # Revision G: caller cone factor and one synthetic clean-sand point.
     "cpt_nkt": 15.0,
     "cpt_clean_sand_point": {"qtn": 100.0, "ic": 1.5},
+    # Revision H: synthetic drainage inputs and bands; not a published calibration.
+    "cpt_drainage": {
+        "rate_m_s": 0.02, "diameter_m": 0.0357, "basis": "vertical",
+        # 5 m row at three coefficients, then the 10 m row and the 15 m row (no u2).
+        "cases": [[0, 1e-6], [0, 1e-4], [1, 1e-2], [2, 1e-6]],
+        "bands": {"drained_max": 0.3, "undrained_min": 30.0, "consolidation_basis": "vertical",
+                  "citation": "synthetic report bands", "locator": "not a published calibration"},
+    },
 }
 
 
@@ -329,6 +347,7 @@ def calculate():
         "cpt_correct": cpt_correct(i),
         "cpt_normalise": cpt_normalise(i),
         "cpt_strength": cpt_strength(i),
+        "cpt_drainage": cpt_drainage(i),
         "pile_resistance": resistance,
         "piles": {
             "mixed": vars(mixed), "mixed_closed": vars(mixed_closed), "per_layer": mixed_layers,
@@ -416,6 +435,80 @@ def cpt_correct(i):
         "rows": [vars(r) for r in rows],
         "f20_infinite_u2": _refusal(lambda: cpt.CPTData(
             [1.0], [1.0], [0.01], area_ratio=0.8, pressure_unit="MPa", u2=[math.inf])),
+    }
+
+
+def cpt_drainage(i):
+    """Revision H: assess_drainage, correct_partial_drainage and to_database_rows."""
+    import dataclasses
+    import tempfile
+    from pathlib import Path as _Path
+    from digitalmodel.geotechnical import cpt
+    from digitalmodel.geotechnical.database import Source, load_database
+
+    sd, dg = i["cpt_sounding"], i["cpt_drainage"]
+    data = cpt.CPTData(sd["depth_m"], sd["qc"], sd["fs"], area_ratio=sd["area_ratio"],
+                       pressure_unit=sd["pressure_unit"], u2=sd["u2"])
+    rows = cpt.correct_cpt(data, total_stress_pa=i["cpt_total_stress_pa"],
+                           equilibrium_pore_pressure_pa=i["cpt_pore_pressure_pa"])
+    bands = cpt.DrainageBands(**dg["bands"])
+
+    def assess(row, coefficient, **changes):
+        options = dict(penetration_rate_m_s=dg["rate_m_s"], cone_diameter_m=dg["diameter_m"],
+                       consolidation_coefficient_m2_s=coefficient,
+                       consolidation_basis=dg["basis"], bands=bands)
+        options.update(changes)
+        return cpt.assess_drainage(row, **options)
+
+    def out(a):
+        return {"normalised_velocity": a.normalised_velocity, "regime": a.regime,
+                "status": a.status, "reason": a.reason}
+
+    cases = []
+    for index, coefficient in dg["cases"]:
+        a = assess(rows[index], coefficient)
+        cases.append({"depth_m": rows[index].depth_m, "u2_present": rows[index].u2_pa is not None,
+                      "consolidation_coefficient_m2_s": coefficient, **out(a)})
+    correction = cpt.correct_partial_drainage(rows[0].qn_pa, assess(rows[0], 1e-4))
+
+    # Export: one drainage check per observation (5 m at 1e-6, 10 m at 1e-2, 15 m without u2).
+    checks = [assess(r, c) for r, c in zip(rows, (1e-6, 1e-2, 1e-6))]
+    points = cpt.normalise_cpt(rows, method="2009")
+    strengths = [cpt.undrained_strength(r, nkt=i["cpt_nkt"], undrained=True) for r in rows]
+    conditions = cpt.SandConditions(True, True, True, True, True, True, True)
+    sand = [cpt.sand_state(p, conditions=conditions) for p in points]
+    provenance = cpt.ProfileProvenance(
+        row_prefix="report-cpt", soil_unit="synthetic unit", site_or_region="synthetic",
+        source=Source("synthetic", "Synthetic sounding of this report", "report input",
+                      "synthetic inputs", "yes", "read"),
+        locator="revision E three-row sounding", licence="BY", confidence_grade="C")
+    exported = cpt.to_database_rows(points, drainage=checks, provenance=provenance,
+                                    strengths=strengths, sand_states=sand)
+
+    def value(depth_index, key):
+        return next(r.value_or_range for r in exported
+                    if r.row_id == f"report-cpt:{depth_index}:{key}")
+
+    payload = dict(meta={"basis": "synthetic"}, sources=[dataclasses.asdict(provenance.source)],
+                   parameters=[{k: v for k, v in dataclasses.asdict(r).items() if k != "source"}
+                               for r in exported], gaps=[], excluded=[])
+    with tempfile.TemporaryDirectory() as folder:
+        path = _Path(folder) / "profile.yaml"
+        # JSON is valid YAML, so the database loader reads it without a YAML writer.
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        db = load_database(path)
+    return {
+        "cases": cases,
+        "without_bands": out(assess(rows[0], 1e-6, bands=None)),
+        "basis_mismatch": out(assess(rows[0], 1e-6, consolidation_basis="horizontal")),
+        "correction": vars(correction),
+        "export": {
+            "row_count": len(exported), "distinct_row_ids": len({r.row_id for r in exported}),
+            "qt_row0": value(0, "qt"), "su_row0": value(0, "su"), "u2_row2": value(2, "u2"),
+            "regime_rows": [value(k, "regime") for k in range(3)],
+            "not_evaluated_rows": sum(r.value_or_range == "NOT_EVALUATED" for r in exported),
+            "round_trip_equal": all(db.rows[r.row_id] == r for r in exported),
+        },
     }
 
 
@@ -525,6 +618,20 @@ def render(data):
     cr = cc["rows"]
     nc = data["cpt_normalise"]
     cs_ = data["cpt_strength"]
+    dh = data["cpt_drainage"]
+    dx = dh["export"]
+    drain_rows = "".join(
+        f"<tr><td>{r['depth_m']:g}</td><td>{r['consolidation_coefficient_m2_s']:g}</td>"
+        f"<td>{'-' if r['normalised_velocity'] is None else format(r['normalised_velocity'], '.4f')}</td>"
+        f"<td>{esc(r['regime'])}</td><td>{esc(r['status'])}</td><td>{esc(r['reason']) or '-'}</td></tr>"
+        for r in dh["cases"])
+    export_rows = "".join(
+        f"<tr><td>{esc(k)}</td><td><code>{esc(str(v))}</code></td></tr>" for k, v in (
+            ("Rows exported (3 points)", dx["row_count"]), ("Distinct row ids", dx["distinct_row_ids"]),
+            ("qt at 5 m [Pa]", dx["qt_row0"]), ("Su at 5 m [Pa]", dx["su_row0"]),
+            ("u2 at 15 m", dx["u2_row2"]), ("Drainage regime by point", ", ".join(dx["regime_rows"])),
+            ("Rows marked NOT_EVALUATED", dx["not_evaluated_rows"]),
+            ("Rows equal after the load_database round trip", dx["round_trip_equal"])))
     su_rows = "".join(
         f"<tr><td>{r['depth_m']:.1f}</td><td>{'' if r['value'] is None else format(r['value'] / 1e3, '.3f')}</td>"
         f"<td>{esc(r['status'])}</td><td>{esc(r['reason'])}</td></tr>" for r in cs_["undrained"])
@@ -614,6 +721,7 @@ nav a {{ margin-right: 1em; }}
 <p>Revision E adds the CPT interpretation module <code>cpt</code>. On a synthetic sounding in kPa with a = 0.8, <code>correct_cpt</code> gives q<sub>t</sub> {cr[0]['qt_pa']:,.0f} Pa, q<sub>n</sub> {cr[0]['qn_pa']:,.0f} Pa, R<sub>f</sub> {cr[0]['rf_percent']:.6f} % and B<sub>q</sub> {cr[0]['bq']:.6f} at 5 m, equal to the hand values of section 5 to 1e-12 [H, T]. The 15 m row has no u<sub>2</sub>; its corrected values stay unavailable and the row is {esc(cr[2]['status'])}. F20 is fixed: an infinite u<sub>2</sub> now reads <code>{esc(cc['f20_infinite_u2'])}</code>. The other <code>cpt</code> functions are inventoried in Table 3 but not worked by hand.</p>
 <p>Revision F works <code>normalise_cpt</code> by hand on the same rows. At 5 m (q<sub>n</sub> 950 kPa, f<sub>s</sub> 20 kPa, &sigma;'<sub>v</sub> 40 kPa) the 1990 method (n = 1) gives Q<sub>tn</sub> {nc['1990'][0]['qtn']:.3f}, F<sub>r</sub> {nc['1990'][0]['fr_percent']:.3f} % and I<sub>c</sub> {nc['1990'][0]['ic']:.3f}; the 2009 method converges to n = {nc['2009'][0]['stress_exponent']:.3f}, Q<sub>tn</sub> {nc['2009'][0]['qtn']:.3f} and I<sub>c</sub> {nc['2009'][0]['ic']:.3f} [H, T]. Both I<sub>c</sub> values lie just above the 2.60 boundary, so the zone is 4 by either method; a decrease of 0.002 in I<sub>c</sub> would move the 1990 result to zone 5. No defect was found in <code>normalise_cpt</code> by these checks.</p>
 <p>Revision G works <code>undrained_strength</code> and <code>sand_state</code>. With a caller cone factor N<sub>kt</sub> = 15, the 5 m and 10 m rows give S<sub>u</sub> = {cs_['undrained'][0]['value'] / 1e3:.3f} and {cs_['undrained'][1]['value'] / 1e3:.3f} kPa, and the 15 m row, without q<sub>n</sub>, stays unavailable [H, S]. Both normalised rows have I<sub>c</sub> above 1.6, so D<sub>r</sub> is NOT_EVALUATED, while &phi;' = {cs_['sand_rows'][0]['friction_angle']['value']:.3f}&deg; at 5 m is returned once the caller asserts all seven sand conditions. A synthetic clean-sand point with Q<sub>tn</sub> 100 and I<sub>c</sub> 1.5 gives D<sub>r</sub> = {cp['relative_density']['value']:.6f} and &phi;' = {cp['friction_angle']['value']:.3f}&deg; [H]. The review found and fixed one defect. F22: a NaN I<sub>c</sub> compared False with the I<sub>c</sub> &ge; 1.6 gate, so <code>sand_state</code> returned D<sub>r</sub> = 0.535 as EVALUATED for an unknown I<sub>c</sub>; it now raises ValueError [S, T].</p>
+<p>Revision H works the drainage screen and the database export of <code>cpt</code>. With synthetic inputs v = 0.02 m/s, d = 0.0357 m and caller bands V &le; 0.3 drained and V &ge; 30 undrained (not a published calibration), the 5 m row gives V = {dh['cases'][0]['normalised_velocity']:.3f} (undrained) at c = 10<sup>-6</sup> m&sup2;/s and {dh['cases'][1]['normalised_velocity']:.3f} (partially drained) at 10<sup>-4</sup> m&sup2;/s; the 10 m row gives {dh['cases'][2]['normalised_velocity']:.4f} (drained) at 10<sup>-2</sup> m&sup2;/s; the 15 m row, without u<sub>2</sub>, stays NOT_EVALUATED [H, S]. <code>to_database_rows</code> writes {dx['row_count']} rows for the three points, each read back unchanged by <code>load_database</code>. The checks found no defect.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -684,8 +792,15 @@ nav a {{ margin-right: 1em; }}
 <p>D<sub>r</sub> = sqrt(Q<sub>tn</sub> / 350) for I<sub>c</sub> &lt; 1.6 and &phi;' = 17.6 + 11 log<sub>10</sub> Q<sub>tn</sub>, with all seven sand conditions asserted by the caller. At 5 m: &phi;' = 17.6 + 11 log<sub>10</sub> {cs_['sand_rows'][0]['qtn']:.3f} = {cs_['sand_rows'][0]['friction_angle']['value']:.3f}&deg;. Clean-sand point: sqrt(100 / 350) = {cp['relative_density']['value']:.6f}; 17.6 + 11 &times; 2 = {cp['friction_angle']['value']:.3f}&deg;. With <code>clean=False</code> both estimates are unavailable ({esc(cs_['not_clean_reason'])}) [H, S].</p>
 <table><thead><tr><th>Depth [m]</th><th>Q<sub>tn</sub> [-]</th><th>I<sub>c</sub> [-]</th><th>D<sub>r</sub> status</th><th>&phi;' [deg]</th><th>Reason</th></tr></thead><tbody>{sand_rows}</tbody></table>
 <p class="caption">Table 4h. <code>sand_state</code> on the revision F rows (2009 method); the conditions are asserted for the check, not established for this soil.</p>
+<h3>Drainage screen and database export (revision H)</h3>
+<p>V = v d / c: 0.02 &times; 0.0357 / 10<sup>-6</sup> = 714.000, at or above 30, undrained; 0.02 &times; 0.0357 / 10<sup>-4</sup> = 7.140, between 0.3 and 30, partially drained; 0.02 &times; 0.0357 / 10<sup>-2</sup> = 0.0714, at or below 0.3, drained [H]. Without bands the 5 m row keeps V = {dh['without_bands']['normalised_velocity']:.3f} and returns {esc(dh['without_bands']['status'])} ({esc(dh['without_bands']['reason'])}); with a horizontal basis against vertical bands it returns {esc(dh['basis_mismatch']['status'])} ({esc(dh['basis_mismatch']['reason'])}). <code>correct_partial_drainage</code> keeps the measured q<sub>n</sub> {dh['correction']['measured_resistance_pa'] / 1e3:.3f} kPa and returns no corrected value ({esc(dh['correction']['reason'])}) [S]. The bands, the coefficients and the rate are synthetic; they establish the arithmetic and the status rules only, not the drainage of any soil.</p>
+<table><thead><tr><th>Depth [m]</th><th>c [m&sup2;/s]</th><th>V [-]</th><th>Regime</th><th>Status</th><th>Reason</th></tr></thead><tbody>{drain_rows}</tbody></table>
+<p class="caption">Table 4i. <code>assess_drainage</code> on the revision E rows with the synthetic bands.</p>
+<p>Per point the export holds 5 measured inputs, 3 stresses, 4 corrected values, 6 normalisation values, 8 drainage values, the drainage-corrected resistance (always NOT_EVALUATED), S<sub>u</sub>, D<sub>r</sub> and &phi;': 30 rows, so 90 for the three points. q<sub>t</sub> at 5 m is 1,000 + 200 (1 - 0.8) = 1,040 kPa; S<sub>u</sub> is the revision G value [H, S].</p>
+<table><thead><tr><th>Export check</th><th>Value from the API</th></tr></thead><tbody>{export_rows}</tbody></table>
+<p class="caption">Table 4j. <code>to_database_rows</code> on the three points with the revision H drainage checks and the revision G estimates.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/geotechnical/test_cpt_correct_7103.py</code> asserts the revision E corrections by hand, the missing-u<sub>2</sub> row and the F20 message. <code>tests/geotechnical/test_cpt_normalise_7103.py</code> asserts the revision F normalisation by hand for both methods, the 2009 exponent against an independent bisection, and the unavailable row and iteration budget. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. Revision G: <code>tests/geotechnical/test_sand_state_ic_7103.py</code> asserts the clean-sand point by hand, the I<sub>c</sub> = 1.6 bound and the F22 refusal; it failed on the unfixed code (3 failed, 3 passed). The report test repeats S<sub>u</sub>, D<sub>r</sub> and &phi;' from the equations. The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
+<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/geotechnical/test_cpt_correct_7103.py</code> asserts the revision E corrections by hand, the missing-u<sub>2</sub> row and the F20 message. <code>tests/geotechnical/test_cpt_normalise_7103.py</code> asserts the revision F normalisation by hand for both methods, the 2009 exponent against an independent bisection, and the unavailable row and iteration budget. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. Revision G: <code>tests/geotechnical/test_sand_state_ic_7103.py</code> asserts the clean-sand point by hand, the I<sub>c</sub> = 1.6 bound and the F22 refusal; it failed on the unfixed code (3 failed, 3 passed). The report test repeats S<sub>u</sub>, D<sub>r</sub> and &phi;' from the equations. Revision H: the report test repeats V and the regime of each drainage case from the bands, the row count of the export, q<sub>t</sub> and S<sub>u</sub> at 5 m, and checks the round trip; written before the builder change, it failed on the revision G builder (6 failed, 14 passed). The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>&psi; = S<sub>u</sub>/&sigma;'<sub>v</sub> [-]</th><th>&alpha; [-]</th><th>f [kPa]</th><th>Shaft [kN]</th><th>Q [kN]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 5. Single-layer capacity of the 1.0 m, 20 m pile against &psi; at &sigma;'<sub>v</sub> 100 kPa.</p>
@@ -721,7 +836,7 @@ nav a {{ margin-right: 1em; }}
 <li>NOT_EVALUATED: pivot selection and short-rigid-pile applicability (<code>pile_resistance</code> requires the caller to establish both), tension capacity, set-up and cyclic degradation, factors of safety, lateral response loose sand and silt (Table 1 gives no values; CPT-based methods are not covered) CPT interpretation beyond <code>correct_cpt</code>, <code>normalise_cpt</code>, <code>undrained_strength</code> and <code>sand_state</code> (the drainage screen and <code>to_database_rows</code> are inventoried, not worked), inclination correction of the GEF depth, and every module outside <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code> and <code>cpt</code>.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with the drainage screen and <code>to_database_rows</code> in the <code>cpt</code> module. A soil classification near an I<sub>c</sub> zone boundary should be reported with both methods, as revision F shows. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
+<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with the modules after <code>cpt</code> in item 3 of the issue list. A soil classification near an I<sub>c</sub> zone boundary should be reported with both methods, as revision F shows. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -752,8 +867,9 @@ for plain tuples, and returned inf for overflowing inputs; the CPT readers
 accepted a boolean cell and a boolean area ratio, raised TypeError for a text
 cell and OverflowError for a huge integer; an infinite u2 gave a wrong
 message; `sand_state` evaluated Dr for a NaN Ic) and eleven open findings.
-Revision G works `undrained_strength` and `sand_state`. The other geotechnical
-modules, the drainage screen and `to_database_rows` are not worked yet.
+Revision G works `undrained_strength` and `sand_state`. Revision H works the
+drainage screen and `to_database_rows`. The other geotechnical modules are not
+worked yet.
 
 Rebuild from the repository root:
 
