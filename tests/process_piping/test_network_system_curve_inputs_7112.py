@@ -47,3 +47,15 @@ def test_parallel_pair_head_equals_closed_form():
     curve = network_system_curve(_pipes(), "A", "B", static_head_m=15.0)
     assert curve.head(q) == pytest.approx(15.0 + rp * q**2, rel=1e-9)
     assert curve.head(q) == pytest.approx(20.301728144578185, rel=1e-12)
+
+
+def test_report_records_the_live_f10_refusal():
+    """The module report's F10 line is the message the code gives today."""
+    import json
+    from pathlib import Path
+
+    results = Path(__file__).resolve().parents[2] / "docs/reports/modules/process_piping/results.json"
+    recorded = json.loads(results.read_text(encoding="utf-8"))["network"]["f10_unknown_sink"]
+    with pytest.raises(ValueError) as error:
+        network_system_curve(_pipes(), "A", "99")
+    assert recorded == f"ValueError: {error.value}"
