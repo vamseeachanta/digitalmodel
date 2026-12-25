@@ -1,0 +1,1 @@
+- well_access module report with worked example (#7860).
