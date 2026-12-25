@@ -1,0 +1,1 @@
+- Pipelay installation catalogue: OrcaFlex example E04 articulated-stinger row, with free-flooding pipe contents recorded as `contents_method` (#7300).
