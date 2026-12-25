@@ -88,7 +88,17 @@ def test_angular_deflection_below_kernel_limit_refused(tmp_path, angular, monkey
         tessellate_step(path, 1e-3, angular)
 
 
-ocp = pytest.importorskip("OCP", reason="STEP kernel requires digitalmodel[cad]")
+# Per-test skip, not a module-level importorskip: the kernel-free tests above
+# still run where OCP is absent or cannot load (the PR fast gate's test extra
+# installs a wheel whose VTK library is missing, so find_spec is not enough).
+try:
+    import OCP  # noqa: F401
+
+    _HAVE_OCP = True
+except ImportError:
+    _HAVE_OCP = False
+
+needs_ocp = pytest.mark.skipif(not _HAVE_OCP, reason="STEP kernel requires digitalmodel[cad]")
 
 
 def _write_step(shape, path: Path) -> Path:
@@ -112,6 +122,7 @@ def _volume(geometry) -> float:
     return total
 
 
+@needs_ocp
 def test_box_triangles_volume_and_exports(tmp_path):
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
 
@@ -129,6 +140,7 @@ def test_box_triangles_volume_and_exports(tmp_path):
     assert json.loads((tmp_path / "box.gltf").read_text())["asset"]["version"] == "2.0"
 
 
+@needs_ocp
 def test_cylinder_nodes_on_surface_and_volume_converges(tmp_path):
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
 
@@ -143,6 +155,7 @@ def test_cylinder_nodes_on_surface_and_volume_converges(tmp_path):
     write_stl(geometry, tmp_path / "cyl.stl")
 
 
+@needs_ocp
 def test_reversed_hole_face_flipped_outward(tmp_path):
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
@@ -156,6 +169,7 @@ def test_reversed_hole_face_flipped_outward(tmp_path):
     assert exact < volume < exact * (1 + 1e-3)
 
 
+@needs_ocp
 @pytest.mark.parametrize("text", ["not a step file\n", ""])
 def test_malformed_text_refused(tmp_path, text):
     (tmp_path / "bad.step").write_text(text, encoding="ascii")
@@ -163,6 +177,7 @@ def test_malformed_text_refused(tmp_path, text):
         tessellate_step(tmp_path / "bad.step", 1e-3)
 
 
+@needs_ocp
 def test_shape_without_solid_refused(tmp_path):
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
     from OCP.gp import gp_Pln
@@ -172,6 +187,7 @@ def test_shape_without_solid_refused(tmp_path):
         tessellate_step(_write_step(face, tmp_path / "face.step"), 1e-3)
 
 
+@needs_ocp
 def test_free_face_beside_solid_not_meshed(tmp_path):
     from OCP.BRep import BRep_Builder
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
@@ -194,6 +210,7 @@ def test_free_face_beside_solid_not_meshed(tmp_path):
     assert write_stl(geometry, tmp_path / "box_face.stl")["facets"] == 12
 
 
+@needs_ocp
 @pytest.mark.parametrize("linear", [1e-7, np.float32(1e-7), np.int64(1), 1e300])
 def test_linear_deflection_at_kernel_limit_meshes(tmp_path, linear):
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
@@ -204,6 +221,7 @@ def test_linear_deflection_at_kernel_limit_meshes(tmp_path, linear):
     assert _volume(geometry) == pytest.approx(6.0e-6, rel=1e-9)
 
 
+@needs_ocp
 @pytest.mark.parametrize("angular", [1e-12, np.int64(1), np.float64(math.pi)])
 def test_angular_deflection_at_kernel_limit_meshes(tmp_path, angular):
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
@@ -214,6 +232,7 @@ def test_angular_deflection_at_kernel_limit_meshes(tmp_path, angular):
     assert _volume(geometry) == pytest.approx(6.0e-6, rel=1e-9)
 
 
+@needs_ocp
 def test_kernel_itself_refuses_below_the_limits():
     """The limits are the kernel's: BRepMesh raises just below each one."""
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
