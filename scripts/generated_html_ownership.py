@@ -87,6 +87,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_production_engineering_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_process_diagrams_module_report.py": (
+        "renders the process_diagrams P&ID grammar, geometry and sheet-check analysis under "
+        "docs/reports/modules/process_diagrams, not docs/api; "
+        "tests/reporting/test_process_diagrams_module_report.py verifies "
+        "byte reproduction, digest bindings and hand derivations"
+    ),
     "scripts/reports/build_well_barriers_module_report.py": (
         "renders the well barriers pressure-test and cement-bond analysis under "
         "docs/reports/modules/well_barriers, not docs/api; "
