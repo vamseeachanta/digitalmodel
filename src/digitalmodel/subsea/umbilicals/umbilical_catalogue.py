@@ -26,7 +26,9 @@ and fibre elements), allowable tension and stress, bend stiffener geometry,
 buoyancy module size and spacing (the buoyancy sections are smeared
 equivalent line types), and a solver writer. The A02 steep-S umbilical is
 two configurations (``steep_s_upper`` and ``steep_s_lower``) joined at the
-arch buoy; the buoy and its tethers are not held in this catalogue.
+arch buoy; the buoy and its tethers are not held in this catalogue. The A02
+pliant-S umbilical (``pliant_s_upper`` and ``pliant_s_lower``) uses the same
+line type; the tether on its lower line (link ``Umb tether``) is not held.
 """
 
 from __future__ import annotations

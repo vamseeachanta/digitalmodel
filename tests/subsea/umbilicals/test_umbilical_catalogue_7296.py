@@ -33,6 +33,9 @@ LINE_TYPES = {
     "c03-umbilical-buoyancy": ("C03/C03 Turret moored FPSO", "Umb+Buoys"),
     "a02-umbilical": ("A02/A02 Steep S", "Umb"),
 }
+# model folder -> folder whose line type rows it uses (field-by-field equal,
+# see test_a02_pliant_s_umbilical_pair)
+SHARED_LINE_TYPES = {"A02/A02 Pliant S": "A02/A02 Steep S"}
 # configuration id -> (model folder, line name)
 CONFIGURATIONS = {
     "a03-control-n": ("A03/A03 Jumper to high tower", "Control N"),
@@ -40,6 +43,8 @@ CONFIGURATIONS = {
     "c03-umb-1": ("C03/C03 Turret moored FPSO", "Umb 1"),
     "a02-umb-upper": ("A02/A02 Steep S", "Umb upper"),
     "a02-umb-lower": ("A02/A02 Steep S", "Umb lower"),
+    "a02-pliant-s-umb-upper": ("A02/A02 Pliant S", "Umb upper"),
+    "a02-pliant-s-umb-lower": ("A02/A02 Pliant S", "Umb lower"),
 }
 
 
@@ -85,7 +90,8 @@ def _expected_configuration(config_id):
     depth = env.get("WaterDepth", env.get("SeabedOriginDepth"))
     line = _named(_model(folder, "07_lines.yml")["Lines"], name)
     connection = next(v for k, v in line.items() if k.startswith("Connection,"))
-    by_name = {LINE_TYPES[r][1]: r for r in LINE_TYPES if LINE_TYPES[r][0] == folder}
+    types_folder = SHARED_LINE_TYPES.get(folder, folder)
+    by_name = {LINE_TYPES[r][1]: r for r in LINE_TYPES if LINE_TYPES[r][0] == types_folder}
     return {
         "water_depth_m": depth,
         "seawater_density_kg_m3": env["Density"] * TE,
@@ -186,6 +192,30 @@ def test_a02_steep_s_umbilical_pair(catalogue):
     # Submerged mass: 116.1288 - 1025 pi/4 0.254^2 = 64.191 kg/m.
     props = uc.line_type(umb, 1025.0)
     assert props["submerged_mass_kg_per_m"] == pytest.approx(64.191, abs=1e-3)
+
+
+def test_a02_pliant_s_umbilical_pair(catalogue):
+    # A02 Pliant S 05_line_types.yml "Umb" equals the A02 Steep S "Umb" field by field,
+    # so both pairs use the one line type row a02-umbilical.
+    steep = _named(_model("A02/A02 Steep S", "05_line_types.yml")["LineTypes"], "Umb")
+    pliant = _named(_model("A02/A02 Pliant S", "05_line_types.yml")["LineTypes"], "Umb")
+    assert steep == pliant
+    # 07_lines.yml: "Umb upper" FPSO to 6D buoy Arch, 5 + 118 + 12 m;
+    # "Umb lower" Arch to the anchor, 9 + 95 m; 100 m of water.
+    upper = catalogue["configurations"]["a02-pliant-s-umb-upper"]
+    lower = catalogue["configurations"]["a02-pliant-s-umb-lower"]
+    assert (upper["configuration"], upper["end_a"], upper["end_b"]) == (
+        "pliant_s_upper", "FPSO", "Arch")
+    assert (lower["configuration"], lower["end_a"], lower["end_b"]) == (
+        "pliant_s_lower", "Arch", "Anchored")
+    assert {s["line_type_id"] for s in upper["sections"] + lower["sections"]} == {"a02-umbilical"}
+    assert [s["length_m"] for s in upper["sections"]] == [5, 118, 12]
+    assert [s["length_m"] for s in lower["sections"]] == [9, 95]
+    assert upper["water_depth_m"] == lower["water_depth_m"] == 100
+    assert uc.base_case_spec("a02-pliant-s-umb-upper", DIRECTORY)["structure"][
+        "total_length_m"] == 135
+    assert uc.base_case_spec("a02-pliant-s-umb-lower", DIRECTORY)["structure"][
+        "total_length_m"] == 104
 
 
 def test_derived_masses_match_hand_values(catalogue):

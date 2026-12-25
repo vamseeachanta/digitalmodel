@@ -27,6 +27,8 @@ recorded as not established. The A02 line type states no minimum bend radius.
 | `c03-umb-1` | lazy wave | 80 | Turret buoy | Anchored | 97.5 + 65.7 (buoyancy) + 10 (buoyancy) + 3.1 + 36.2 |
 | `a02-umb-upper` | steep S, upper line | 100 | FPSO | Arch (6D buoy) | 5 + 120 + 12 |
 | `a02-umb-lower` | steep S, lower line | 100 | Arch (6D buoy) | Anchored | 8 + 32 + 5 |
+| `a02-pliant-s-umb-upper` | pliant S, upper line | 100 | FPSO | Arch (6D buoy) | 5 + 118 + 12 |
+| `a02-pliant-s-umb-lower` | pliant S, lower line | 100 | Arch (6D buoy) | Anchored | 9 + 95 |
 
 Table 2. Configurations in `data.json`. The shape follows the source line's
 section order: a buoyancy section between two bare sections is a lazy wave.
@@ -34,7 +36,10 @@ The two A02 rows are one steep-S umbilical: the upper line runs from the host
 to the mid-water arch buoy and the lower line from the arch to the seabed. The
 arch buoy, its tethers and the connection points on it are not held here; the
 flexible riser catalogue (`data/flexible_riser_configurations`) holds the arch
-buoy for the riser pairs of the same example.
+buoy for the riser pairs of the same example. The two `a02-pliant-s` rows
+are the umbilical of the A02 Pliant S example, which uses the same `Umb` line
+type (`a02-umbilical`, field-by-field equal). Its lower line is held down near
+the anchor by the link `Umb tether`, which is not held here.
 
 All rows come from the public Orcina A02, A03, A04 and C03 example models
 (`sources.yml`). They are equivalent line properties used in example models,
