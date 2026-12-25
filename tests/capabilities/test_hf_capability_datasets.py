@@ -400,7 +400,8 @@ def _sloshing_doc():
         "shapes": [
             {"key": "rectangular", "ratio": "h / L", "lc": "L",
              "curve": [[0.05, 0.6996], [1.5, 1.7723]]},
-            {"key": "elliptical", "ratio": "F", "lc": "W",
+            # x = h / W = F / 1.5: F = 0.05 -> 0.0333 (Omega1 arbitrary here).
+            {"key": "elliptical", "ratio": "fill fraction F", "lc": "W",
              "curve": [[np.float64(0.0333), np.float64(0.5)]]},
         ],
         "resonance": [
@@ -416,7 +417,8 @@ def test_sloshing_curve_unpivots_shape_and_keeps_first_and_last_points():
          "characteristic_length": "L", "fill_ratio": 0.05, "omega1": 0.6996},
         {"shape": "rectangular", "fill_ratio_basis": "h / L",
          "characteristic_length": "L", "fill_ratio": 1.5, "omega1": 1.7723},
-        {"shape": "elliptical", "fill_ratio_basis": "F",
+        {"shape": "elliptical",
+         "fill_ratio_basis": "h / W (= fill fraction F / 1.5 at width/height = 1.5)",
          "characteristic_length": "W", "fill_ratio": 0.0333, "omega1": 0.5},
     ]
 
@@ -456,7 +458,9 @@ def test_sloshing_projection_refuses_non_finite_or_non_real(bad, where):
     ("curve", lambda d: d["shapes"][0]["curve"].__setitem__(0, [0.05])),
     ("curve", lambda d: d["shapes"][0]["curve"].__setitem__(0, [0.05, 0.7, 1.0])),
     ("curve", lambda d: d["shapes"][0].update(key="")),
-    ("curve", lambda d: d["shapes"][0].update(ratio=None)),
+    ("curve", lambda d: d["shapes"][0].update(key="spherical")),
+    ("curve", lambda d: d["shapes"][0].update(key="  ")),
+    ("curve", lambda d: d["shapes"][0].update(lc=None)),
     ("curve", lambda d: d["shapes"][0].pop("lc")),
     ("curve", lambda d: d["shapes"][0].update(curve=[])),
     ("resonance", lambda d: d["resonance"][0].update(resonant=1)),
@@ -499,3 +503,22 @@ def test_committed_sloshing_sidecar_cardinalities_and_edges():
         inside = (r["first_mode_period_s"] >= lo or np.isclose(
             r["first_mode_period_s"], lo, rtol=1e-9)) and r["first_mode_period_s"] <= hi
         assert r["resonant"] is bool(inside)
+
+
+def test_committed_sloshing_curve_x_is_h_over_lc_for_every_shape():
+    """_norm_curve stores x = h / Lc. Equivalent-rectangle shapes step F = 0.05
+    by 0.05: horizontal cylinder x = F (Lc = D); elliptical x = F / 1.5 (Lc = W,
+    width/height 1.5), so its 15 points run 0.0333 .. 0.5 (F 0.05 .. 0.75)."""
+    curve = builder.DATASETS["digitalmodel-hydro"]["sloshing_master_curve"]()
+    by_shape = {}
+    for r in curve:
+        by_shape.setdefault(r["shape"], []).append(r)
+    assert set(by_shape) == set(builder._SLOSHING_X_BASIS)
+    for key, rows in by_shape.items():
+        assert {r["fill_ratio_basis"] for r in rows} == {builder._SLOSHING_X_BASIS[key]}
+        assert all(r["fill_ratio_basis"].startswith("h / ") for r in rows)
+    ell = [r["fill_ratio"] for r in by_shape["elliptical"]]
+    assert ell == pytest.approx([0.05 * i / 1.5 for i in range(1, 16)], abs=5e-5)
+    assert ell[0] == 0.0333 and ell[-1] == 0.5
+    hor = [r["fill_ratio"] for r in by_shape["horizontal-cylinder"]]
+    assert hor == pytest.approx([0.05 * i for i in range(1, 16)], abs=1e-9)

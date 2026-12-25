@@ -66,14 +66,17 @@ SOURCES = {
     "sloshing_master_curve": (
         "structural/sloshing-explorer.json",
         "scripts/capabilities/build_sloshing_explorer.py",
-        "Linear first-mode curves; horizontal-cylinder and elliptical use the "
-        "equivalent-rectangle method; Omega1 rounded to 4 decimals.",
+        "Linear first-mode curves; fill_ratio is h/Lc for every shape; "
+        "horizontal-cylinder and elliptical use the equivalent-rectangle method, "
+        "stated good over fill fraction F 0.15-0.75, and their 4 rows at "
+        "F = 0.05 and 0.10 lie outside it; Omega1 rounded to 4 decimals.",
     ),
     "sloshing_resonance_screen": (
         "structural/sloshing-explorer.json",
         "scripts/capabilities/build_sloshing_explorer.py",
         "One synthetic upright-cylinder ballast tank against one roll period; "
-        "periods rounded to 0.01 s; flags use unrounded periods.",
+        "fill_pct rounded to a whole percent; periods rounded to 0.01 s; "
+        "flags use unrounded periods.",
     ),
     "pore_pressure": (
         "structural/pore-pressure-explorer.json",

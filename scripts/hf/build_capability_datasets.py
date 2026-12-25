@@ -300,19 +300,37 @@ def casing_design_profile_rows(doc: dict | None = None) -> list[dict]:
             for i in range(len(columns["depth_ft"]))]
 
 
+#: shape key -> what the curve's x is. scripts/capabilities/build_sloshing_explorer.py
+#: `_norm_curve` always stores x = h / Lc; for the two equivalent-rectangle shapes
+#: that is the fill fraction F (horizontal cylinder, Lc = D) or F / 1.5 (elliptical,
+#: Lc = W, width/height = 1.5). The sidecar's `ratio` text labels the explorer's
+#: shape-lookup readout, not this x, so it is not used here.
+_SLOSHING_X_BASIS = {
+    "rectangular": "h / L",
+    "upright-cylinder": "h / D",
+    "horizontal-cylinder": "h / D (= fill fraction F)",
+    "elliptical": "h / W (= fill fraction F / 1.5 at width/height = 1.5)",
+}
+
+
 def sloshing_master_curve_rows(doc: dict | None = None) -> list[dict]:
     """shapes[].curve [[x, Omega1]] -> one row per (shape, fill ratio).
 
-    Omega1 = omega_1 * sqrt(Lc / g) is dimensionless; the fill-ratio basis and the
-    characteristic length Lc differ per shape and are kept as text columns.
-    Domain: key, ratio and lc non-empty text; each curve a non-empty list of
-    [x, Omega1] pairs, both positive. Values are copied, not solved.
+    Omega1 = omega_1 * sqrt(Lc / g) is dimensionless and x = fill_ratio = h / Lc
+    for every shape; the basis text comes from `_SLOSHING_X_BASIS` and the
+    characteristic length Lc is kept as a text column.
+    Domain: key one of `_SLOSHING_X_BASIS`, lc non-empty text; each curve a
+    non-empty list of [x, Omega1] pairs, both positive. Values are copied, not
+    solved.
     """
     doc = _load("structural/sloshing-explorer.json") if doc is None else doc
     out: list[dict] = []
     for s in doc["shapes"]:
-        base = {"shape": _text("key", s["key"]),
-                "fill_ratio_basis": _text("ratio", s["ratio"]),
+        key = _text("key", s["key"])
+        if key not in _SLOSHING_X_BASIS:
+            raise ValueError(f"unknown sloshing shape {key!r}; x basis undefined")
+        base = {"shape": key,
+                "fill_ratio_basis": _SLOSHING_X_BASIS[key],
                 "characteristic_length": _text("lc", s["lc"])}
         if not s["curve"]:
             raise ValueError(f"{base['shape']} curve is empty")
