@@ -374,3 +374,66 @@ def test_report_records_revision_f_and_f16_f17():
     for marker in ("<b>F16, fixed (revision F).</b>", "<b>F17, fixed (revision F).</b>",
                    "<b>F18, open (revision F).</b>", "Table 3d.", "Table 4e.", "Table 4f."):
         assert marker in page
+
+
+# Revision G: nonlinearity flags written from the rules of section 4,
+# independent of the module's constants.
+def nonlinearity_hand(f):
+    flags = []
+    if f["duration_hours"] < 2.0 * MIN_HOURS[f["well_type"]]:
+        flags.append("transient_flow")
+    oil, gas, water = f["oil_rate_bopd"], f["gas_rate_mscfd"], f["water_rate_bwpd"]
+    watercut = water / (oil + water)
+    if oil > 0 and watercut > 0.30 and 1000.0 * gas / oil < 500.0:
+        flags.append("slug_flow_likely")
+    if f["well_type"] == "gas_lift":
+        a, b = f["gas_lift_rate_start_mscfd"], f["gas_lift_rate_end_mscfd"]
+        if abs(b - a) / ((a + b) / 2) > 0.15:
+            flags.append("gas_lift_instability")
+    if f["separator_pressure_psi"] / 800.0 > 0.528:
+        flags.append("choke_near_critical")
+    if watercut >= 0.80:
+        flags.append("high_watercut")
+    return flags
+
+
+def assert_nonlinearity_oracle(nl):
+    assert [c["flags"] for c in nl["cases"]] == [
+        [],
+        ["transient_flow", "slug_flow_likely", "gas_lift_instability",
+         "choke_near_critical", "high_watercut"],
+        ["high_watercut"],
+    ]
+    for case in nl["cases"]:
+        assert case["flags"] == nonlinearity_hand(case["fields"])
+    close(nl["cases"][1]["watercut"], 0.9)
+    close(nl["cases"][1]["gor_scf_bbl"], 100.0)
+    close(nl["cases"][2]["watercut"], 0.8)
+    close(nl["cases"][0]["separator_ratio"], 0.25)
+    # F20: the isentropic critical ratio for k = 1.4 is 0.5283 (hand value).
+    assert nl["ideal_gas_critical_ratio_k1_4"] == pytest.approx(0.52828, abs=5e-6)
+    assert len(nl["refusals"]) == 4
+    assert "duration_hours" in nl["refusals"]["duration NaN (F19)"]
+    assert "flowing_wellhead_pressure_psi must be positive" in nl["refusals"]["flowing WHP -800 psi (F19)"]
+
+
+def test_committed_nonlinearity_flags_match_hand_rules(results):
+    assert_nonlinearity_oracle(results["nonlinearity"])
+
+
+def test_api_replay_nonlinearity_flags_match_hand_rules():
+    assert_nonlinearity_oracle(builder().calculate()["nonlinearity"])
+
+
+def test_wrong_nonlinearity_value_fails_oracle():
+    data = builder().calculate()["nonlinearity"]
+    data["cases"][2]["flags"] = []
+    with pytest.raises(AssertionError):
+        assert_nonlinearity_oracle(data)
+
+
+def test_report_records_revision_g_and_f19_f21():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F19, fixed (revision G).</b>", "<b>F20, open (revision G).</b>",
+                   "<b>F21, open (revision G).</b>", "Table 3e.", "Table 4g.", "Table 4h."):
+        assert marker in page
