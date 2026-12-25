@@ -100,6 +100,12 @@ resolves. Duplicate edges refuse. Reference cycles are allowed, including a
 derived-case/check-receipt pair.</td><td>Four synthetic artifacts and five
 hand-enumerated edges; missing source, derivative, ledger, receipt, changed bytes,
 unresolved references and invalid inventories refuse.</td></tr>
+<tr><td>Closed field set</td><td>A record's field names must equal a caller
+declaration of required and optional names. Missing required and undeclared
+fields refuse; field values are not interpreted.</td><td>Synthetic rights
+records with an added <code>revoked</code>, <code>expires</code>,
+<code>conditions</code> or <code>scope_excludes</code> field refuse; non-object
+records, non-string keys and overlapping or empty declarations refuse.</td></tr>
 </tbody>
 <caption>Acceptance criteria are structural contracts, not numerical engineering tolerances.</caption>
 </table>
@@ -135,8 +141,12 @@ Retention/reproducibility and engineering qualification also remain
 explicit tags and document count on the parser event stream before composition,
 refuses duplicate, merge and non-string keys, and charges aliases per use through
 <code>bounded_leaves</code>. No builder uses it yet.</p>
-<p>Later adapters will apply closed rights
-schemas, independent required-payload sets, source retention and source-ID
+<p><code>check_closed_fields</code> refuses a rights or other record whose
+field names differ from a closed caller declaration, so a limiting term cannot
+be ignored. Its receipt marks <code>terms</code> as <code>NOT_EVALUATED</code>;
+the declaration itself remains a caller responsibility. No builder uses it yet.</p>
+<p>Later adapters will apply builder-specific rights
+declarations, independent required-payload sets, source retention and source-ID
 resolution, runtime parent/entrypoint inventories and post-call import evidence.
 Builders will be migrated individually with their existing physics and criteria
 preserved. This helper does not establish continuous process observation.</p>
