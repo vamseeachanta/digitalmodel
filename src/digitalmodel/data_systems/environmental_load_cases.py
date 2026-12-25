@@ -38,6 +38,18 @@ and Tp, the 1-hour mean wind at 10 m and the surface current. The associated
 extremes only. A water depth outside a table's listed range is refused as
 ``not established``. Passing its ``metocean`` block to :func:`generate_cases`
 records the citation and locator in each case's provenance.
+
+A second source is DNV-OS-E301 (Det Norske Veritas, October 2010), Ch.2 Sec.1:
+
+* A205: wind and waves with 100-year return periods together with current
+  with a 10-year return period (Norwegian waters and some other
+  extra-tropical locations), read by :func:`combination_return_periods`;
+* B507: without site-specific direction data, collinear (wind, waves and
+  current in one direction, 15 deg relative to the bow) and non-collinear
+  (waves towards the bow, wind 30 deg and current 45 deg relative to the
+  waves, wind and current from the same side), read by
+  :func:`cited_alignments`. Its output passed to :func:`generate_cases`
+  records each such alignment as cited.
 """
 
 from __future__ import annotations
@@ -69,6 +81,11 @@ MAGNITUDES = {"wave": ("hs_m", "tp_s"), "wind": ("speed_m_s",),
               "current": ("speed_m_s",)}
 
 
+# Every rule table of data.json; each row has a unique id and a citation_id.
+RULE_TABLES = ("return_period_rules", "combination_rules", "direction_count_rules",
+               "associated_return_period_rules", "alignment_rules")
+
+
 class RuleValidationError(ValueError):
     """Indicate invalid rule data, schema or citation references."""
 
@@ -93,7 +110,7 @@ def load_rules(directory: str | Path | None = None) -> dict[str, Any]:
     except (ValidationError, KeyError, TypeError) as exc:
         raise RuleValidationError(f"rule data invalid: {exc}") from exc
     ids: set[str] = set()
-    for table in ("return_period_rules", "combination_rules", "direction_count_rules"):
+    for table in RULE_TABLES:
         for row in document[table]:
             if row["id"] in ids:
                 raise RuleValidationError(f"duplicate rule id {row['id']}")
@@ -132,6 +149,54 @@ def check_return_period(rule_id: str, years: int, rules: Mapping[str, Any]) -> d
     return {"rule": rule_id, "status": status, "return_period_years": years,
             "limit_years": limit, "comparator": comparator,
             "clause": rules["citations"][row["citation_id"]]["clause"]}
+
+
+def combination_return_periods(rules: Mapping[str, Any], rule_id: str) -> dict:
+    """Return periods of wave, wind and current in one cited combination.
+
+    Returns the ``return_periods_years`` per component with the rule's
+    application, clause, designation and date.
+    """
+    rows = {row["id"]: row for row in rules["associated_return_period_rules"]}
+    if rule_id not in rows:
+        raise ValueError(f"unknown associated return-period rule {rule_id}")
+    row = rows[rule_id]
+    citation = rules["citations"][row["citation_id"]]
+    return {"rule": rule_id, "return_periods_years": dict(row["return_periods_years"]),
+            "application": row["application"], "clause": citation["clause"],
+            "designation": citation["designation"], "date": citation["date"]}
+
+
+def cited_alignments(rules: Mapping[str, Any], *, side: int = 1) -> dict[str, Any]:
+    """Cited wind and current offsets from the wave, for :func:`generate_cases`.
+
+    Args:
+        rules: Output of :func:`load_rules`.
+        side: ``1`` or ``-1``; ``-1`` mirrors every offset and the wave angle
+            to the bow, so that wind and current come from the other side.
+
+    Returns:
+        ``alignments`` (``{rule id: {"wind_deg", "current_deg"}}``, offsets
+        wrapped to [0, 360)), ``wave_relative_to_bow_deg``, ``clauses``,
+        ``bases`` (designation, date and clause) and ``side``. The bow angle
+        is for the caller's headings; it is not applied here.
+    """
+    if isinstance(side, bool) or not isinstance(side, int) or side not in (1, -1):
+        raise ValueError("side: expected 1 or -1")
+    out: dict[str, Any] = {"alignments": {}, "wave_relative_to_bow_deg": {},
+                           "clauses": {}, "bases": {}, "side": side}
+    for row in rules["alignment_rules"]:
+        citation = rules["citations"][row["citation_id"]]
+        out["alignments"][row["id"]] = {
+            "wind_deg": _direction(side * row["wind_relative_to_wave_deg"], row["id"]),
+            "current_deg": _direction(side * row["current_relative_to_wave_deg"], row["id"]),
+        }
+        out["wave_relative_to_bow_deg"][row["id"]] = _direction(
+            side * row["wave_relative_to_bow_deg"], row["id"])
+        out["clauses"][row["id"]] = citation["clause"]
+        out["bases"][row["id"]] = (f"{citation['designation']} ({citation['date']}) "
+                                   f"{citation['clause']}")
+    return out
 
 
 def _magnitude(value: Any, name: str) -> float:
@@ -239,6 +304,7 @@ def generate_cases(
     alignments: Mapping[str, Mapping[str, float]],
     basis_id: str,
     metocean: Mapping[str, Any] | None = None,
+    alignment_rules: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Expand cited combination rules into solver-neutral case specs.
 
@@ -257,6 +323,10 @@ def generate_cases(
         basis_id: Caller's basis label carried into every case.
         metocean: The ``metocean`` block of :func:`regional_events` when the
             extremes come from a cited region; its return period must match.
+        alignment_rules: Output of :func:`cited_alignments`. An alignment whose
+            label is one of its rule ids must equal the cited offsets and is
+            recorded as cited, with its basis and wave angle to the bow; other
+            labels stay caller-supplied.
     """
     check = check_return_period(rule_id, return_period_years, rules)
     if check["status"] != "meets":
@@ -287,16 +357,33 @@ def generate_cases(
             raise ValueError(f"alignments.{label}: expected wind_deg and current_deg")
         offsets[label] = {key: _direction(value, f"alignments.{label}.{key}")
                           for key, value in offset.items()}
+    cited = {}
+    if alignment_rules is not None:
+        try:
+            known = alignment_rules["alignments"]
+            for label in offsets:
+                if label in known:
+                    cited[label] = {"basis": alignment_rules["bases"][label],
+                                    "bow": alignment_rules["wave_relative_to_bow_deg"][label]}
+        except (KeyError, TypeError) as exc:
+            raise ValueError("alignment_rules: expected the cited_alignments output") from exc
+        for label in cited:
+            if offsets[label] != known[label]:
+                raise ValueError(f"alignments.{label}: differs from the cited offsets "
+                                 f"({cited[label]['basis']})")
 
-    def provenance(citation: Mapping[str, Any]) -> dict[str, Any]:
+    def provenance(citation: Mapping[str, Any], label: str) -> dict[str, Any]:
         block = {
             "combination_basis": (f"{citation['designation']} "
                                   f"({citation['date']}) {citation['clause']}"),
             "return_period_check": check,
             "metocean_status": ("extremes cited; associated caller-supplied"
                                 if metocean is not None else "caller-supplied"),
-            "alignment_status": "caller-supplied",
+            "alignment_status": "cited" if label in cited else "caller-supplied",
         }
+        if label in cited:
+            block["alignment_basis"] = cited[label]["basis"]
+            block["wave_relative_to_bow_deg"] = cited[label]["bow"]
         if metocean is not None:
             block["metocean"] = copy.deepcopy(dict(metocean))
         return block
@@ -322,7 +409,7 @@ def generate_cases(
                     "basis_id": basis_id,
                     "load_case": load_case,
                     "environment": environment,
-                    "provenance": provenance(citation),
+                    "provenance": provenance(citation, label),
                 })
     return cases
 

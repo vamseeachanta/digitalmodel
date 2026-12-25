@@ -385,6 +385,127 @@
       "value": null
     }
   },
+  "drivability": {
+    "free_rod": {
+      "final_displacement_m": [
+        0.001,
+        0.001,
+        0.001,
+        0.001,
+        0.001
+      ],
+      "kinetic_j": 392.5,
+      "max_abs_residual_j": 0.0,
+      "max_abs_stress_pa": 0.0
+    },
+    "impact": {
+      "initial_energy_j": 10000.000000000002,
+      "max_abs_residual_j": 2.1827872842550278e-11,
+      "max_compressive_stress_pa": [
+        130104992.17808999,
+        124203469.22281736,
+        103815738.31515299,
+        31889341.65752018
+      ],
+      "momentum_end_kg_m_s": 6324.555320336759,
+      "peak_cushion_force_n": 1238886.9945535483,
+      "permanent_set_m": null,
+      "ram_velocity_m_s": 3.1622776601683795,
+      "settled": false
+    },
+    "inputs": {
+      "free_rod": {
+        "duration_s": 0.001,
+        "time_step_s": 2e-05,
+        "velocity_m_s": 1.0
+      },
+      "hammer": {
+        "cushion_stiffness_n_m": 1000000000.0,
+        "duration_s": 0.002,
+        "energy_j": 10000.0,
+        "mass_kg": 2000.0,
+        "time_step_s": 2e-05
+      },
+      "pile": {
+        "area_m2": 0.01,
+        "density_kg_m3": 7850.0,
+        "length_m": 10.0,
+        "segments": 4,
+        "youngs_modulus_pa": 200000000000.0
+      }
+    },
+    "pile": {
+      "masses_kg": [
+        98.125,
+        196.25,
+        196.25,
+        196.25,
+        98.125
+      ],
+      "recommended_time_step_s": 3.502231431530475e-05,
+      "settling_window_s": 0.005228202256934565,
+      "stiffnesses_n_m": [
+        800000000.0,
+        800000000.0,
+        800000000.0,
+        800000000.0
+      ]
+    },
+    "refusals": {
+      "hammer mass True (F23)": "ValueError: hammer mass must be a finite real number, got True",
+      "pile length '10' (F24)": "ValueError: length must be a finite real number, got '10'",
+      "pile length 10**400 (F24)": "ValueError: length must be a finite real number, got an integer too large for a float",
+      "pile length True (F23)": "ValueError: length must be a finite real number, got True"
+    }
+  },
+  "hec18": {
+    "capped": {
+      "froude_number": 0.5048187773461522,
+      "k3": 1.1,
+      "scour_depth_m": 2.4,
+      "scour_to_diameter_ratio": 2.4,
+      "status": "SCREENING",
+      "uncapped_scour_depth_m": 3.670886409752296
+    },
+    "inputs": {
+      "capped": {
+        "bed_condition": "clear_water",
+        "current_velocity_ms": 5.0,
+        "pile_diameter_m": 1.0,
+        "water_depth_m": 10.0
+      },
+      "uncapped": {
+        "bed_condition": "clear_water",
+        "current_velocity_ms": 1.5,
+        "pile_diameter_m": 2.0,
+        "water_depth_m": 10.0
+      }
+    },
+    "no_flow": {
+      "froude_number": 0.0,
+      "k3": 1.1,
+      "scour_depth_m": 0.0,
+      "scour_to_diameter_ratio": 0.0,
+      "status": "NO_FLOW",
+      "uncapped_scour_depth_m": 0.0
+    },
+    "refusals": {
+      "grain size 10**400 (F28)": "ValueError: sediment_d50_mm must be representable as a float",
+      "medium dunes without K3": "ValueError: medium_dune_k3 must be in [1.1, 1.2] for medium_dunes",
+      "pile diameter 10**400 (F28)": "ValueError: pile_diameter_m must be representable as a float",
+      "pile diameter True (F28)": "ValueError: pile_diameter_m must be a real number",
+      "water depth '10' (F28)": "ValueError: water_depth_m must be a real number"
+    },
+    "uncapped": {
+      "froude_number": 0.15144563320384566,
+      "k3": 1.1,
+      "scour_depth_m": 3.4324370632518693,
+      "scour_to_diameter_ratio": 1.7162185316259346,
+      "status": "SCREENING",
+      "uncapped_scour_depth_m": 3.4324370632518693
+    },
+    "wide_pier": "ValueError: Shallow subcritical flow requires a section 7.4 wide-pier check"
+  },
   "inputs": {
     "ags4_scpg_car": "0.80",
     "ags4_scpt_rows": [
@@ -513,6 +634,27 @@
       ]
     ],
     "curve_strength_kpa": 75.0,
+    "drivability": {
+      "free_rod": {
+        "duration_s": 0.001,
+        "time_step_s": 2e-05,
+        "velocity_m_s": 1.0
+      },
+      "hammer": {
+        "cushion_stiffness_n_m": 1000000000.0,
+        "duration_s": 0.002,
+        "energy_j": 10000.0,
+        "mass_kg": 2000.0,
+        "time_step_s": 2e-05
+      },
+      "pile": {
+        "area_m2": 0.01,
+        "density_kg_m3": 7850.0,
+        "length_m": 10.0,
+        "segments": 4,
+        "youngs_modulus_pa": 200000000000.0
+      }
+    },
     "gef_area_ratio": 0.8,
     "gef_columns": {
       "coneResistance": [
@@ -546,6 +688,20 @@
       "coneResistance": -999.0,
       "porePressureU2": -999.0
     },
+    "hec18": {
+      "capped": {
+        "bed_condition": "clear_water",
+        "current_velocity_ms": 5.0,
+        "pile_diameter_m": 1.0,
+        "water_depth_m": 10.0
+      },
+      "uncapped": {
+        "bed_condition": "clear_water",
+        "current_velocity_ms": 1.5,
+        "pile_diameter_m": 2.0,
+        "water_depth_m": 10.0
+      }
+    },
     "layers": [
       [
         10.0,
@@ -563,6 +719,26 @@
         80.0
       ]
     ],
+    "legacy_scour": {
+      "monopile": {
+        "critical_shields_parameter": 0.047,
+        "current_above_ms": 1.0,
+        "current_below_ms": 0.5,
+        "pile_diameter_m": 5.0,
+        "sediment_d50_mm": 0.2,
+        "water_depth_m": 30.0
+      },
+      "rock": {
+        "current_velocity_ms": 1.5,
+        "gravity_ms2": 9.81,
+        "layer_count": 2,
+        "limit_fail": 0.5,
+        "limit_pass": 1.0,
+        "rock_d50_m": 0.3,
+        "rock_density_kg_m3": 2650.0,
+        "water_density_kg_m3": 1025.0
+      }
+    },
     "mixed": [
       {
         "sigma_v_kpa": 40.0,
@@ -583,6 +759,34 @@
         "type": "sand"
       }
     ],
+    "monopile_scour": {
+      "far_field_depth_m": 200.0,
+      "far_field_refined_steps": [
+        5000,
+        360
+      ],
+      "general_depth_m": 2.5,
+      "hand_phi_deg": 30.0,
+      "scour_depth_m": 4.5,
+      "top_width_m": 6.0
+    },
+    "pipeline_scour": {
+      "branch_kc": 28.5,
+      "current_only": {
+        "current_velocity_ms": 0.5
+      },
+      "diameter_m": 0.3,
+      "published_example": {
+        "current_velocity_ms": 0.43,
+        "wave_period_s": 10.0,
+        "wave_velocity_ms": 0.86
+      },
+      "waves_only": {
+        "current_velocity_ms": 0.0,
+        "wave_period_s": 10.0,
+        "wave_velocity_ms": 0.75
+      }
+    },
     "psi_sweep": [
       0.25,
       0.5,
@@ -628,6 +832,25 @@
       250.0,
       300.0
     ],
+    "scour_screen": {
+      "motion": {
+        "critical_shields_parameter": 0.047,
+        "gravity_ms2": 9.81,
+        "sediment_d50_m": 0.0002,
+        "sediment_density_kg_m3": 2650.0,
+        "water_density_kg_m3": 1025.0
+      },
+      "pipeline": {
+        "burial_ratio": 0.0,
+        "critical_shields_parameter": 0.047,
+        "current_velocity_ms": 0.3,
+        "pipe_od_m": 0.5,
+        "sediment_d50_mm": 0.2,
+        "water_depth_m": 50.0,
+        "wave_orbital_velocity_ms": 0.6,
+        "wave_period_s": 8.0
+      }
+    },
     "section": {
       "bulkhead_area_m2": 0.0,
       "diameter_m": 2.0,
@@ -640,8 +863,167 @@
       "Su": 50.0,
       "sigma_v": 100.0
     },
+    "soft_clay_py": {
+      "cycles": 100.0,
+      "depth_m": 5.0,
+      "diameter_m": 1.0,
+      "displacements_m": [
+        0.0,
+        0.01,
+        0.05,
+        0.15,
+        0.4,
+        0.75,
+        1.0
+      ],
+      "effective_unit_weight_kn_m3": 6.0,
+      "eps50": 0.02,
+      "j": 0.5,
+      "stiffness_exponent": 0.2,
+      "strength_exponent": 0.1,
+      "su_kpa": 20.0
+    },
     "sweep_sigma_v": 100.0,
     "wall_m": 0.025
+  },
+  "legacy_scour": {
+    "inputs": {
+      "monopile": {
+        "critical_shields_parameter": 0.047,
+        "current_above_ms": 1.0,
+        "current_below_ms": 0.5,
+        "pile_diameter_m": 5.0,
+        "sediment_d50_mm": 0.2,
+        "water_depth_m": 30.0
+      },
+      "rock": {
+        "current_velocity_ms": 1.5,
+        "gravity_ms2": 9.81,
+        "layer_count": 2,
+        "limit_fail": 0.5,
+        "limit_pass": 1.0,
+        "rock_d50_m": 0.3,
+        "rock_density_kg_m3": 2650.0,
+        "water_density_kg_m3": 1025.0
+      }
+    },
+    "monopile": {
+      "above": {
+        "critical_velocity_ms": 0.6945872602316894,
+        "pile_diameter_m": 5.0,
+        "reason": "Current motion only; local scour is not established. No qualified monopile depth model.",
+        "scour_depth_m": null,
+        "scour_to_diameter_ratio": null,
+        "sediment_motion_status": "AT_OR_ABOVE_THRESHOLD",
+        "sources": [
+          "FHWA-RD-03-052 (2005), chapter 5, equation 3 (SI); https://www.fhwa.dot.gov/publications/research/infrastructure/hydraulics/03052/05b.cfm"
+        ],
+        "standard": "NOT_ESTABLISHED",
+        "status": "NOT_EVALUATED"
+      },
+      "below": {
+        "critical_velocity_ms": 0.6945872602316894,
+        "pile_diameter_m": 5.0,
+        "reason": "Current motion only; local scour is not established. No qualified monopile depth model.",
+        "scour_depth_m": null,
+        "scour_to_diameter_ratio": null,
+        "sediment_motion_status": "BELOW_THRESHOLD",
+        "sources": [
+          "FHWA-RD-03-052 (2005), chapter 5, equation 3 (SI); https://www.fhwa.dot.gov/publications/research/infrastructure/hydraulics/03052/05b.cfm"
+        ],
+        "standard": "NOT_ESTABLISHED",
+        "status": "NOT_EVALUATED"
+      },
+      "no_flow": {
+        "critical_velocity_ms": null,
+        "pile_diameter_m": 5.0,
+        "reason": "Missing motion inputs: sediment_d50_mm, critical_shields_parameter. No qualified monopile depth model.",
+        "scour_depth_m": 0.0,
+        "scour_to_diameter_ratio": 0.0,
+        "sediment_motion_status": "NOT_EVALUATED",
+        "sources": [],
+        "standard": "NOT_ESTABLISHED",
+        "status": "NO_FLOW"
+      }
+    },
+    "refusals": {
+      "layer count 2.5": "ValueError: layer_count must be an integer",
+      "layer count True": "ValueError: layer_count must be a real number",
+      "pile diameter -5 m": "ValueError: pile_diameter_m must be positive and finite",
+      "rock density at the water density": "ValueError: rock_density must exceed water_density",
+      "stability limit NaN": "ValueError: stability_limit must be positive and finite"
+    },
+    "rock": {
+      "fail": {
+        "reason": "Full protection design NOT_EVALUATED; nominal layer geometry only. Stability number exceeds supplied limit; revise grading or loading.",
+        "stability_limit": 0.5,
+        "stability_number": 0.6944346427599656,
+        "stability_status": "FAIL",
+        "standard": "NOT_ESTABLISHED",
+        "status": "NOT_EVALUATED",
+        "thickness_m": 0.6
+      },
+      "missing": {
+        "reason": "Full protection design NOT_EVALUATED; nominal layer geometry only. Missing inputs: gravity_ms2, stability_limit, layer_count",
+        "stability_limit": null,
+        "stability_number": null,
+        "stability_status": "NOT_EVALUATED",
+        "standard": "NOT_ESTABLISHED",
+        "status": "NOT_EVALUATED",
+        "thickness_m": null
+      },
+      "pass": {
+        "reason": "Full protection design NOT_EVALUATED; nominal layer geometry only.",
+        "stability_limit": 1.0,
+        "stability_number": 0.6944346427599656,
+        "stability_status": "PASS",
+        "standard": "NOT_ESTABLISHED",
+        "status": "NOT_EVALUATED",
+        "thickness_m": 0.6
+      }
+    }
+  },
+  "monopile_scour": {
+    "general_scour": {
+      "equivalent_depth_at_10m": 2.5,
+      "soil_nodes": 196,
+      "soil_top_m": 7.5,
+      "unscoured_equivalent_depth_at_10m": 6.999999999999999,
+      "unscoured_soil_nodes": 241
+    },
+    "inputs": {
+      "far_field_depth_m": 200.0,
+      "far_field_refined_steps": [
+        5000,
+        360
+      ],
+      "general_depth_m": 2.5,
+      "hand_phi_deg": 30.0,
+      "scour_depth_m": 4.5,
+      "top_width_m": 6.0
+    },
+    "post_scour_stress": {
+      "far_field_default_kpa": 2126.7932229975645,
+      "far_field_refined_kpa": 2126.7593330450686,
+      "general_2.5m_kpa": 26.0,
+      "local_at_base_kpa": 0.0
+    },
+    "reese_k0_zero_phi30": [
+      1.392304845413263,
+      2.6666666666666656,
+      26.666666666666607
+    ],
+    "reese_shen": [
+      4.229541971400043,
+      4.167989404084901,
+      90.953248463222
+    ],
+    "refusals": {
+      "friction angle '39' (F26)": "ValueError: friction angle must be a real number",
+      "friction angle 90": "ValueError: friction angle must be in (0, 90) degrees",
+      "friction angle True (F26)": "ValueError: friction angle must be a real number",
+      "scoured base case": "ValueError: case must be the unscoured pile (scour_depth_m=0, no hole width)"
+    }
   },
   "pile_resistance": {
     "axial": {
@@ -792,6 +1174,60 @@
       }
     ]
   },
+  "pipeline_scour": {
+    "branch_edges": {
+      "m_0.4_lower": 0.8202895990560973,
+      "m_0.4_upper": 0.8354102916892466,
+      "m_0.7": 0.947933685147032,
+      "m_0.7_above": 1.0
+    },
+    "current_only": {
+      "current_ratio": 1.0,
+      "in_checked_range": true,
+      "keulegan_carpenter": 0.0,
+      "scour_depth_m": 0.18,
+      "standard_deviation_m": 0.06,
+      "wave_factor": 1.0
+    },
+    "inputs": {
+      "branch_kc": 28.5,
+      "current_only": {
+        "current_velocity_ms": 0.5
+      },
+      "diameter_m": 0.3,
+      "published_example": {
+        "current_velocity_ms": 0.43,
+        "wave_period_s": 10.0,
+        "wave_velocity_ms": 0.86
+      },
+      "waves_only": {
+        "current_velocity_ms": 0.0,
+        "wave_period_s": 10.0,
+        "wave_velocity_ms": 0.75
+      }
+    },
+    "published_example": {
+      "current_ratio": 0.3333333333333333,
+      "in_checked_range": true,
+      "keulegan_carpenter": 28.666666666666668,
+      "scour_depth_m": 0.14337329210253158,
+      "standard_deviation_m": 0.04779109736751053,
+      "wave_factor": 0.7965182894585088
+    },
+    "refusals": {
+      "current ratio 1.1": "ValueError: current_ratio must not exceed 1",
+      "diameter True": "ValueError: pipe_diameter_m must be a number",
+      "waves without a period": "ValueError: wave_period_s is required when there are waves"
+    },
+    "waves_only": {
+      "current_ratio": 0.0,
+      "in_checked_range": true,
+      "keulegan_carpenter": 25.0,
+      "scour_depth_m": 0.1503882655842057,
+      "standard_deviation_m": 0.050129421861401895,
+      "wave_factor": 0.8354903643566983
+    }
+  },
   "psi_sweep": [
     {
       "alpha": 1.0,
@@ -866,6 +1302,137 @@
       "unit_friction_kpa": 96.0
     }
   ],
+  "scour_screen": {
+    "inputs": {
+      "motion": {
+        "critical_shields_parameter": 0.047,
+        "gravity_ms2": 9.81,
+        "sediment_d50_m": 0.0002,
+        "sediment_density_kg_m3": 2650.0,
+        "water_density_kg_m3": 1025.0
+      },
+      "pipeline": {
+        "burial_ratio": 0.0,
+        "critical_shields_parameter": 0.047,
+        "current_velocity_ms": 0.3,
+        "pipe_od_m": 0.5,
+        "sediment_d50_mm": 0.2,
+        "water_depth_m": 50.0,
+        "wave_orbital_velocity_ms": 0.6,
+        "wave_period_s": 8.0
+      }
+    },
+    "motion": {
+      "critical_shear_stress_pa": 0.14984775,
+      "critical_shear_velocity_ms": 0.01209102670699508
+    },
+    "no_flow": {
+      "critical_velocity_ms": null,
+      "current_wave_ratio": 0.0,
+      "keulegan_carpenter": 0.0,
+      "pipe_od_m": 0.5,
+      "reason": "Missing motion inputs: water_depth_m, critical_shields_parameter. No qualified pipeline depth model or wave/burial model.",
+      "scour_depth_m": 0.0,
+      "sediment_motion_status": "NOT_EVALUATED",
+      "sources": [],
+      "standard": "NOT_ESTABLISHED",
+      "status": "NO_FLOW"
+    },
+    "pipeline": {
+      "critical_velocity_ms": 0.756313069039568,
+      "current_wave_ratio": 0.3333333333333333,
+      "keulegan_carpenter": 9.6,
+      "pipe_od_m": 0.5,
+      "reason": "Current motion only; local scour is not established. No qualified pipeline depth model or wave/burial model.",
+      "scour_depth_m": null,
+      "sediment_motion_status": "BELOW_THRESHOLD",
+      "sources": [
+        "FHWA-RD-03-052 (2005), chapter 5, equation 3 (SI); https://www.fhwa.dot.gov/publications/research/infrastructure/hydraulics/03052/05b.cfm"
+      ],
+      "standard": "NOT_ESTABLISHED",
+      "status": "NOT_EVALUATED"
+    },
+    "refusals": {
+      "burial ratio True (F27)": "ValueError: burial_ratio must be a real number",
+      "grain size '0.2' (F27)": "ValueError: sediment_d50_mm must be a real number",
+      "grain size True (F27)": "ValueError: sediment_d50_m must be a real number",
+      "pipe diameter True (F27)": "ValueError: pipe_od_m must be a real number",
+      "sediment lighter than water": "ValueError: sediment_density_kg_m3 must exceed water_density_kg_m3"
+    }
+  },
+  "soft_clay_py": {
+    "cyclic": {
+      "resistances_kn_m": [
+        0.0,
+        40.93624833498013,
+        70.0,
+        100.8,
+        86.79999999999998,
+        67.2,
+        67.2
+      ],
+      "transition_depth_m": 7.5,
+      "ultimate_kn_m": 140.0,
+      "y50_m": 0.05
+    },
+    "degraded": {
+      "resistances_kn_m": [
+        0.0,
+        23.96784926105072,
+        40.98444572996957,
+        59.109799243335914,
+        81.96889145993914,
+        99.40530789282126,
+        99.40530789282126
+      ],
+      "stiffness_factor": 0.3981071705534972,
+      "strength_factor": 0.6309573444801932,
+      "transition_depth_m": 6.150893991342645,
+      "ultimate_kn_m": 99.40530789282126,
+      "y50_m": 0.0891767300414321
+    },
+    "inputs": {
+      "cycles": 100.0,
+      "depth_m": 5.0,
+      "diameter_m": 1.0,
+      "displacements_m": [
+        0.0,
+        0.01,
+        0.05,
+        0.15,
+        0.4,
+        0.75,
+        1.0
+      ],
+      "effective_unit_weight_kn_m3": 6.0,
+      "eps50": 0.02,
+      "j": 0.5,
+      "stiffness_exponent": 0.2,
+      "strength_exponent": 0.1,
+      "su_kpa": 20.0
+    },
+    "refusals": {
+      "cycles 0.5": "ValueError: cycles must be at least one",
+      "cyclic 1": "ValueError: cyclic must be a boolean",
+      "degradation 'x'": "ValueError: degradation must be a CyclicDegradation or None",
+      "degradation 0.5": "ValueError: degradation must be a CyclicDegradation or None",
+      "eps50 0": "ValueError: eps50 must be finite and positive"
+    },
+    "static": {
+      "resistances_kn_m": [
+        0.0,
+        40.93624833498013,
+        70.0,
+        100.95746992151858,
+        140.0,
+        140.0,
+        140.0
+      ],
+      "transition_depth_m": 7.5,
+      "ultimate_kn_m": 140.0,
+      "y50_m": 0.05
+    }
+  },
   "worked": {
     "f1_negative_diameter": "ValueError: D must be finite and > 0, got -1.0",
     "f2_negative_layer": "ValueError: layer 2 thickness must be finite and > 0 m, got -10.0",

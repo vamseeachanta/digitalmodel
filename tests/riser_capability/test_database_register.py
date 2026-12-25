@@ -603,7 +603,9 @@ def test_free_span_factors_are_registered_with_resolved_citations(builder):
 def test_environmental_load_case_rules_are_registered_with_resolved_citations(builder):
     path = "data/environmental_load_cases/data.json"
     data = json.loads((ROOT / path).read_text(encoding="utf-8"))
-    rules = [row for key in ("return_period_rules", "combination_rules", "direction_count_rules") for row in data[key]]
+    keys = ("return_period_rules", "combination_rules", "direction_count_rules",
+            "associated_return_period_rules", "alignment_rules")
+    rules = [row for key in keys for row in data[key]]
     citations = yaml.safe_load((ROOT / "data/environmental_load_cases/sources.yml").read_text(encoding="utf-8"))["citations"]
     assert {row["citation_id"] for row in rules} <= set(citations)
     rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
@@ -611,8 +613,10 @@ def test_environmental_load_case_rules_are_registered_with_resolved_citations(bu
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "rules"
-    # 5 return-period, 3 combination and 1 direction-count rule (ISO/DIS 19901-7, 2004).
-    assert row["count"] == len(rules) == 9
+    # 5 return-period, 3 combination and 1 direction-count rule (ISO/DIS 19901-7, 2004), 1 associated
+    # return-period rule (DNV-OS-E301, 2010, Ch.2 Sec.1 A205) and 2 alignment rules (B507).
+    assert [len(data[key]) for key in keys] == [5, 3, 1, 1, 2]
+    assert row["count"] == len(rules) == 12
     assert row["unit"] == "load-case rule rows"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -627,6 +631,17 @@ def test_environmental_load_case_unresolved_citation_stops_generation(builder, i
         builder.build_register(inputs)
 
 
+# #7288: the DNV-OS-E301 tables are counted, so an unresolved citation_id in either of them stops generation.
+@pytest.mark.parametrize("key", ["associated_return_period_rules", "alignment_rules"])
+def test_environmental_load_case_dnv_table_unresolved_citation_stops_generation(builder, inputs, key):
+    path = inputs / "data/environmental_load_cases/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data[key][-1]["citation_id"] = "missing-dnv-clause"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-dnv-clause"):
+        builder.build_register(inputs)
+
+
 # #7317: the lateral pile p-y method catalogue is a Soil register row; each source id resolves in sources.yml.
 def test_lateral_pile_methods_are_registered_with_resolved_source_ids(builder):
     path = "data/lateral_pile/data.json"
@@ -638,9 +653,9 @@ def test_lateral_pile_methods_are_registered_with_resolved_source_ids(builder):
     row = rows[0]
     assert row["category"] == "Soil"
     assert row["selector"] == "methods"
-    # 17 implemented springs (p-y, PISA moment and base) plus reese_1975_stiff_clay and pisa_monopile, both not_established.
-    assert row["count"] == len(methods) == 19
-    assert sum(1 for m in methods if m["status"] == "not_established") == 2
+    # 19 implemented springs (p-y, PISA moment and base) plus pisa_monopile, not_established.
+    assert row["count"] == len(methods) == 20
+    assert sum(1 for m in methods if m["status"] == "not_established") == 1
     assert row["unit"] == "soil-reaction method rows"
     assert row["status"] == "populated"
     assert row["provenance"] == "source_ids per row resolved in sources.yml"
@@ -787,6 +802,34 @@ def test_subsea_lift_structures_are_registered_with_resolved_citations(builder):
 
 def test_subsea_lift_structure_unresolved_citation_id_stops_generation(builder, inputs):
     path = inputs / "data/subsea_lift_structures/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["records"][0]["citation_id"] = "missing-citation"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-citation"):
+        builder.build_register(inputs)
+
+
+# #7313: the buoy-record wave scatter catalogue is a register row; each citation_id resolves in sources.yml.
+def test_wave_scatter_is_registered_with_resolved_citations(builder):
+    path = "data/wave_scatter/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/wave_scatter/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" for r in records)
+    assert {r["citation_id"] for r in records} <= set(citations)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Metocean"
+    assert row["selector"] == "records"
+    # NDBC 44008 (2023, 2015-2018 and 2019-2023), NDBC 42002 (2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
+    assert row["count"] == len(records) == 7
+    assert row["unit"] == "buoy scatter diagrams"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+def test_wave_scatter_unresolved_citation_id_stops_generation(builder, inputs):
+    path = inputs / "data/wave_scatter/data.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     data["records"][0]["citation_id"] = "missing-citation"
     path.write_text(json.dumps(data), encoding="utf-8")
