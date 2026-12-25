@@ -473,9 +473,9 @@ rows:
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py
     line: 150
-  C4: absent
-  C4_note: 'AQWA stdout tables are read by row position (df[5:-1]) with no layout or version check'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py, line: 337}]
+  C4: present
+  C4_note: 'the stdout parsers accept only the layout named in STDOUT_LAYOUT and refuse any other (#7149); the layout is the one the code was written for, not checked against native output, and the AQWA version is not established'
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py, line: 327}]
   C5: not-assessed
 - module: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
   calls:
@@ -528,49 +528,49 @@ rows:
   C5: not-assessed
 - module: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
   calls:
-  - 765
+  - 840
   C1: absent
   C1_note: 'argv is built from the executable, input file name and extra arguments; no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
-    line: 757
+    line: 832
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
-    line: 770
+    line: 845
   C3: absent
   C3_note: 'partial: after the run a licence denial is classed as its own failure kind (license, #7078); no licence check before launch and no recovery found'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
-    line: 454
+    line: 499
   C4: present
   C4_note: 'a failed or empty extraction is SKIPPED, never PASS, and FAILED in strict mode; the AQWAResultExtractor parser was not assessed in this row'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py, line: 487}]
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py, line: 562}]
   C5: not-assessed
 - module: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
   calls:
-  - 1032
+  - 1048
   C1: absent
   C1_note: 'argv is built from the executable, input file and extra arguments; no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1029
+    line: 1045
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1037
+    line: 1053
   C3: absent
   C3_note: 'no licence check, classification or recovery found around the launch'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1032
+    line: 1048
   C4: absent
   C4_note: 'OrcFxAPI attribute conventions are stated as unverified; only empty arrays are refused; no check of the stated shapes found in the read path'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 739}]
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 755}]
   C5: not-assessed
 - module: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py
   calls:
