@@ -33,6 +33,7 @@ from .impact_absorption import (
 )
 from .impact_energy_balance import EnergyBalanceResult, impact_energy_balance
 from .move_off import MoveOffInputs, MoveOffResult, screen_move_off
+from .pile_fos_summary import PileFOSRow, PileFOSSummary, summarise_pile_fos
 from .unity_check_summary import UnityCheckSummary, summarise_unity_checks
 
 __all__ = [
@@ -62,6 +63,9 @@ __all__ = [
     "summarise_load_factor_curve",
     "UnityCheckSummary",
     "summarise_unity_checks",
+    "PileFOSRow",
+    "PileFOSSummary",
+    "summarise_pile_fos",
     "BlowdownNeedInputs",
     "BlowdownNeedResult",
     "screen_blowdown_need",

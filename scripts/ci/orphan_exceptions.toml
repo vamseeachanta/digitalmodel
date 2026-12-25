@@ -320,6 +320,7 @@ paths = [
     "tests/technical_safety/test_impact_absorption.py",
     "tests/technical_safety/test_impact_energy_balance.py",
     "tests/technical_safety/test_move_off.py",
+    "tests/technical_safety/test_pile_fos_summary.py",
     "tests/technical_safety/test_unity_check_summary.py",
     "tests/test_engine_embed_root.py",
     "tests/test_engine_mock_isolation.py",
