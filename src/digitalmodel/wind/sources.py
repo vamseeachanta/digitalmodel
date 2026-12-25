@@ -22,6 +22,8 @@ from typing import Any, Mapping
 
 import yaml
 
+from digitalmodel.common import validate
+
 REGISTER_PATH = Path(__file__).with_name("data") / "wind_basis_register.yml"
 
 #: Locator states accepted in the register.
@@ -87,12 +89,18 @@ class SourcedValue:
 
 
 def as_number(value: float | SourcedValue, name: str) -> float:
-    """Accept a plain input or a sourced value; return a finite float."""
+    """Accept a plain input or a sourced value; return a finite float.
+
+    Accepted: a finite Python or NumPy real scalar (``int``, ``float``,
+    ``np.int32``, ``np.float64`` ...) or a zero-dimensional numeric array.
+    Booleans (Python or NumPy), text, ``None``, complex, date and time values
+    and masked entries raise :class:`ValueError`, as do NaN and infinities.
+    """
     raw = value.require() if isinstance(value, SourcedValue) else value
-    number = float(raw)
-    if number != number or number in (float("inf"), float("-inf")):
-        raise ValueError(f"{name} must be finite")
-    return number
+    try:
+        return validate.finite(name, raw)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 @dataclass(frozen=True)
