@@ -731,3 +731,63 @@ def test_report_records_revision_n_and_f29():
     for marker in ("<b>F29, fixed (revision N).</b>", "Table 4v.", "Table 4w.", "<td>N</td>",
                    "rock_armour_thickness"):
         assert marker in page
+
+
+def assert_soft_clay_py_oracle(data):
+    # Revision O, synthetic inputs: Matlock (OTC 1204, 1970) as held in soft_clay_py,
+    # pu = min((3 Su + sigma'v) D + J Su z, 9 Su D), y50 = 2.5 eps50 D,
+    # zr = 6 D / (gamma' D / Su + J); p = 0.5 pu (y / y50)^(1/3), cyclic cap 0.72 pu.
+    o = data["soft_clay_py"]
+    s = o["inputs"]
+    su, g, e50, j, d, z = (s["su_kpa"], s["effective_unit_weight_kn_m3"], s["eps50"],
+                           s["j"], s["diameter_m"], s["depth_m"])
+    pu = min((3 * su + g * z) * d + j * su * z, 9 * su * d)
+    y50 = 2.5 * e50 * d
+    zr = max(6 * d / (g * d / su + j), 2.5 * d)
+    st, cy = o["static"], o["cyclic"]
+    close(st["ultimate_kn_m"], pu)
+    close(st["y50_m"], y50)
+    close(st["transition_depth_m"], zr)
+    for y, p in zip(s["displacements_m"], st["resistances_kn_m"]):
+        close(p, pu * min(0.5 * (y / y50) ** (1 / 3), 1.0))
+    for y, p in zip(s["displacements_m"], cy["resistances_kn_m"]):
+        r = y / y50
+        if r <= 3:
+            expected = pu * min(0.5 * r ** (1 / 3), 0.72)
+        else:
+            expected = pu * 0.72 * (1 - (1 - min(z / zr, 1.0)) * min((r - 3) / 12, 1.0))
+        close(p, expected)
+    n, b1, b2 = s["cycles"], s["strength_exponent"], s["stiffness_exponent"]
+    sud = su * n ** -b1
+    pud = min((3 * sud + g * z) * d + j * sud * z, 9 * sud * d)
+    dg = o["degraded"]
+    close(dg["strength_factor"], n ** -b1)
+    close(dg["ultimate_kn_m"], pud)
+    close(dg["y50_m"], y50 * (pud / pu) / n ** -b2)
+    assert round(st["ultimate_kn_m"], 3) == 140.000
+    assert round(st["transition_depth_m"], 3) == 7.500
+    for key, message in o["refusals"].items():
+        assert message.startswith("ValueError:"), key
+
+
+def test_committed_soft_clay_py_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_soft_clay_py_oracle(data)
+
+
+def test_api_replay_soft_clay_py_matches_hand_values():
+    assert_soft_clay_py_oracle(builder().calculate())
+
+
+def test_wrong_soft_clay_py_value_fails_oracle():
+    data = builder().calculate()
+    data["soft_clay_py"]["static"]["resistances_kn_m"][1] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_soft_clay_py_oracle(data)
+
+
+def test_report_records_revision_o_and_f30():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F30, fixed (revision O).</b>", "Table 4x.", "Table 4y.", "<td>O</td>",
+                   "soft_clay_py"):
+        assert marker in page

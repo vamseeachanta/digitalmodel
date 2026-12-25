@@ -43,6 +43,8 @@ Hand checks (closed form, no solver):
 - ``assembly_drag_force_n``: 0.5 rho |v| (Cd A tensor) v for such an
   assembly, the lumped-buoy drag of the OrcaFlex theory page summed in the
   parent axes.
+- ``assembly_drag_moment_nm``: sum of r x F of those part drags about a
+  given point, each applied at its centre of wetted volume.
 
 ``expand_cases`` turns rows x sea states x lowering depths into
 solver-neutral case specs. Nothing is run in a licensed solver.
@@ -416,7 +418,15 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
       parts;
     - ``drag_cd_area_m2``: the diagonal of that tensor, so 0.5 rho (Cd A) v^2
       is the drag of the parts for one uniform relative velocity v along a
-      parent axis.
+      parent axis;
+    - ``lumped_drag_parts``: per lumped part its proportion wet, its
+      proportion-wet-scaled Cd x drag area tensor (parent axes) and its load
+      point, the centre of wetted volume in parent axes. Orcina, "6D buoy
+      theory: Overview": the hydrodynamic loads of a lumped buoy are scaled
+      by the proportion wet and applied at the centre of wetted volume, taken
+      (1 - PW) h/2 below the specified centre of volume (retrieved
+      25 Dec 2026). Fully submerged, the load point is the centre of volume.
+      :func:`assembly_drag_moment_nm` sums r x F over these parts.
 
     ``slam_area_m2`` is the sum of the constant-coefficient slam areas, and
     ``slam_entry_cs_area_m2`` and ``slam_exit_cs_area_m2`` the sums of
@@ -453,6 +463,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     cd_area = [[0.0] * 3 for _ in range(3)]
     slam_area = slam_entry = slam_exit = 0.0
     lumped, spars, turned, turned_slam = 0, [], [], []
+    drag_parts: list[dict[str, Any]] = []
     for b in parts:
         if b["BuoyType"] == "Spar buoy":
             spars.append(b["Name"])
@@ -479,13 +490,19 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         else:
             part_added, part_drag = local, local_drag
         wet = 1.0
+        own_centre = _floats(b["CentreOfVolume"])
+        centre = own_centre if b is parent else _turned_offset(
+            _floats(b["InitialPosition"]), attitude, own_centre)
         if wet_by_part is not None:
-            own_centre = _floats(b["CentreOfVolume"])
-            centre = own_centre if b is parent else _turned_offset(
-                _floats(b["InitialPosition"]), attitude, own_centre)
             wet = lumped_proportion_wet({"id": b["Name"], "height_m": float(b["Height"])},
                                         float(parent_depth_m) - centre[2])
             wet_by_part[b["Name"]] = wet
+        # Centre of wetted volume: (1 - PW) h/2 below the centre of volume.
+        load_point = [centre[0], centre[1],
+                      centre[2] - (1.0 - wet) * float(b["Height"]) / 2.0]
+        drag_parts.append({"name": b["Name"], "proportion_wet": wet,
+                           "load_point_m": load_point,
+                           "cd_area_tensor_m2": [[wet * v for v in row] for row in part_drag]})
         for i in range(3):
             for j in range(3):
                 added[i][j] += wet * part_added[i][j]
@@ -506,7 +523,8 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         "partial submergence: the proportion wet scaling of each part is not applied "
         "(give parent_depth_m)" if parent_depth_m is None else
         "wave-surface elevation at the parts: the surface is taken flat and static",
-        "rotational added inertia, drag moments and shielding between parts",
+        "rotational added inertia, rotational drag of the parts (angular velocity) "
+        "and shielding between parts",
     ]
     if spars:
         not_established.insert(0, "added mass and drag of the spar parts "
@@ -528,6 +546,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         "added_mass_kg": [added[axis][axis] for axis in range(3)],
         "drag_cd_area_tensor_m2": cd_area,
         "drag_cd_area_m2": [cd_area[axis][axis] for axis in range(3)],
+        "lumped_drag_parts": drag_parts,
         "slam_area_m2": None if no_slam else slam_area,
         "slam_entry_cs_area_m2": None if no_slam else slam_entry,
         "slam_exit_cs_area_m2": None if no_slam else slam_exit,
@@ -558,6 +577,53 @@ def assembly_drag_force_n(hydro: dict[str, Any], velocity_m_s: Iterable[float]) 
     rho = float(hydro["water_density_kg_m3"])
     return [0.5 * rho * speed * sum(tensor[i][k] * velocity[k] for k in range(3))
             for i in range(3)]
+
+
+def _three_finite(values: Iterable[float], name: str) -> list[float]:
+    out = list(values)
+    if len(out) != 3 or not all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+            for v in out):
+        raise ValueError(f"{name} must be three finite values")
+    return [float(v) for v in out]
+
+
+def assembly_drag_moment_nm(hydro: dict[str, Any], velocity_m_s: Iterable[float], *,
+                            about_m: Iterable[float] = (0.0, 0.0, 0.0)) -> list[float]:
+    """Drag moment of an assembly's lumped parts for one uniform relative velocity, N m (#7305).
+
+    ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics`,
+    ``velocity_m_s`` the fluid velocity relative to the structure in the
+    parent axes, m/s, and ``about_m`` the moment point in the parent axes, m
+    (default the parent origin). Each lumped part p carries the drag
+
+        F_p = 1/2 rho |v| T_p v
+
+    with ``T_p`` its proportion-wet-scaled ``cd_area_tensor_m2``, applied at
+    its ``load_point_m`` r_p, the centre of wetted volume (Orcina, "6D buoy
+    theory: Overview", retrieved 25 Dec 2026). The moment is
+
+        M = sum_p (r_p - about) x F_p
+
+    so its sum of forces equals :func:`assembly_drag_force_n`. A uniform
+    translation gives no rotational drag of the parts themselves (their
+    angular velocity is zero); rotation of the assembly, shielding between
+    parts and spar parts are not included.
+    """
+    velocity = _three_finite(velocity_m_s, "velocity_m_s")
+    about = _three_finite(about_m, "about_m")
+    speed = math.sqrt(sum(v * v for v in velocity))
+    rho = float(hydro["water_density_kg_m3"])
+    moment = [0.0, 0.0, 0.0]
+    for part in hydro["lumped_drag_parts"]:
+        tensor = part["cd_area_tensor_m2"]
+        f = [0.5 * rho * speed * sum(tensor[i][k] * velocity[k] for k in range(3))
+             for i in range(3)]
+        r = [x - x0 for x, x0 in zip(part["load_point_m"], about)]
+        moment[0] += r[1] * f[2] - r[2] * f[1]
+        moment[1] += r[2] * f[0] - r[0] * f[2]
+        moment[2] += r[0] * f[1] - r[1] * f[0]
+    return moment
 
 
 _IDENTITY = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
