@@ -1,0 +1,1 @@
+- Flexible riser catalogue gains lazy-S and steep-S rows from the public A02 example models (#7291).
