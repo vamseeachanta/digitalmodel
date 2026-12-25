@@ -15,6 +15,7 @@ paths = [
     "tests/riser_database/test_dff_safety_class_2742.py",
     "tests/riser_database/test_drilling_rig_interface_7293.py",
     "tests/riser_database/test_drilling_riser_bop_7293.py",
+    "tests/riser_database/test_drilling_riser_bridge_7293.py",
     "tests/riser_database/test_drilling_riser_stackups_7293.py",
     "tests/riser_database/test_flexible_jumper_cases_7302.py",
     "tests/riser_database/test_flexible_riser_arch_moorings_7291.py",
