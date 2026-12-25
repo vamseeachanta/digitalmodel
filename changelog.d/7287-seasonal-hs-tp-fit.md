@@ -1,0 +1,1 @@
+- `fit_wave_scatter_row(..., months=...)` fits the Hs-Tp joint model to one season of a held buoy row; winter and summer fits of the three NDBC rows hold their season's Hs quantiles from 50 % to 99 % within 5 % (#7287).

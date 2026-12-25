@@ -53,6 +53,23 @@ caller assumptions and the written pipe is not the source pipe. E02 and E03
 start with a slider section of their own line type, which the generator would
 give the pipe's properties, so their pipeline blocks are not written.
 
+Every row holds the source support types (`support_types`, from
+`SupportTypes` in `01_general.yml`): name, geometry, diameter and the
+geometry's lengths and angle, in m and deg as the source gives them.
+
+| Row | Support types (geometry: diameter; lengths; angle) |
+|---|---|
+| `e01-simple-stinger` | U Support Single Section (U: 0.40 m; horizontal 2 m, vertical 1 m) |
+| `e01-explicit-stinger` | the same U type; Flat Support 1m and Flat Support 2m (flat: 0.40 m; 1 m and 2 m) |
+| `e02-hinged-stinger-piggyback` | Support Type1 (V: 0.35 m; length 1 m; 25 deg) |
+| `e03-detailed-hinged-stinger` | Vee Support (V: 0.50 m; length 2 m; 30 deg); U Support (U: 0.50 m; horizontal 3 m, vertical 2 m) |
+| `e04-articulated-stinger` | Support Type1 (V: 0.20 m; length 1 m; 30 deg) |
+
+Table 2. Support types of each row. The loader refuses duplicate names and a
+support path that names a type the row lacks. Contact stiffness is not recorded:
+its unit basis is not established in this repository. `slay_stinger` still
+writes the named type with the generator's default flat properties.
+
 Not established: tensioner capacity, ramp angle, stinger radius of the
 explicit-geometry E01, frame-built E03 and articulated E04 stingers, pipe steel grade and SMYS, J-lay and reel-lay rows,
 and published field lay-vessel data. Study axes passed to the generator are the
