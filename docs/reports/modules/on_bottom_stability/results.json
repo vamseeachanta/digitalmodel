@@ -1,0 +1,236 @@
+{
+  "V_D_m_s": 0.4246609621013,
+  "f1_refused_weights": [
+    "'1000'",
+    "None"
+  ],
+  "inputs": {
+    "C_H": 1.5,
+    "C_Z": 1.0,
+    "D_steel_m": 0.3,
+    "T_extreme_s": 10.0,
+    "U_extreme_m_s": 1.0,
+    "V_extreme_m_s": 0.5,
+    "V_ref_m_s": 0.6,
+    "gamma_SC": 1.1,
+    "heading_rad": 1.570796326795,
+    "mu_soil": 0.6,
+    "reduction_horizontal": 1.0,
+    "reduction_vertical": 0.9,
+    "reference_height_m": 3.0,
+    "rho_coat": 2400.0,
+    "rho_contents": 0.0,
+    "rho_steel": 7800.0,
+    "rho_w": 1025.0,
+    "roughness_m": 0.0001,
+    "sweep_t_coat_m": [
+      0.05,
+      0.075,
+      0.1,
+      0.125,
+      0.15
+    ],
+    "t_coat_m": 0.05,
+    "t_wall_m": 0.015
+  },
+  "sweep": [
+    {
+      "W_s_N_m": 1058.479376935,
+      "check": {
+        "capacity_N_m": 635.0876261609,
+        "demand_N_m": 1035.045,
+        "governing_check": "absolute_lateral",
+        "is_stable": false,
+        "lateral_utilisation": 1.62976722796,
+        "utilisation": 1.62976722796,
+        "vertical_utilisation": 0.4314089721071
+      },
+      "coated_diameter_m": 0.4,
+      "margin": {
+        "governing_check": "absolute_lateral",
+        "is_stable": false,
+        "lateral_utilisation": 1.62976722796,
+        "required_lateral_weight_N_m": 1725.075,
+        "required_vertical_weight_N_m": 456.6375,
+        "required_weight_N_m": 1725.075,
+        "supplied_weight_N_m": 1058.479376935,
+        "vertical_utilisation": 0.4314089721071,
+        "weight_margin_N_m": -666.5956230652,
+        "weight_margin_ratio": 0.6135845554163
+      },
+      "peaks": {
+        "KC_extreme": 25.0,
+        "current_ratio": 0.5,
+        "dynamic_pressure_N_m": 461.25,
+        "horizontal_N_m": 691.875,
+        "lift_N_m": 415.125
+      },
+      "t_coat_m": 0.05
+    },
+    {
+      "W_s_N_m": 1508.726054687,
+      "check": {
+        "capacity_N_m": 905.2356328123,
+        "demand_N_m": 1164.425625,
+        "governing_check": "absolute_lateral",
+        "is_stable": false,
+        "lateral_utilisation": 1.286323232088,
+        "utilisation": 1.286323232088,
+        "vertical_utilisation": 0.3404973261408
+      },
+      "coated_diameter_m": 0.45,
+      "margin": {
+        "governing_check": "absolute_lateral",
+        "is_stable": false,
+        "lateral_utilisation": 1.286323232088,
+        "required_lateral_weight_N_m": 1940.709375,
+        "required_vertical_weight_N_m": 513.7171875,
+        "required_weight_N_m": 1940.709375,
+        "supplied_weight_N_m": 1508.726054687,
+        "vertical_utilisation": 0.3404973261408,
+        "weight_margin_N_m": -431.9833203128,
+        "weight_margin_ratio": 0.7774095772002
+      },
+      "peaks": {
+        "KC_extreme": 22.22222222222,
+        "current_ratio": 0.5,
+        "dynamic_pressure_N_m": 518.90625,
+        "horizontal_N_m": 778.359375,
+        "lift_N_m": 467.015625
+      },
+      "t_coat_m": 0.075
+    },
+    {
+      "W_s_N_m": 2011.942929822,
+      "check": {
+        "capacity_N_m": 1207.165757893,
+        "demand_N_m": 1293.80625,
+        "governing_check": "absolute_lateral",
+        "is_stable": false,
+        "lateral_utilisation": 1.071771827141,
+        "utilisation": 1.071771827141,
+        "vertical_utilisation": 0.2837043071845
+      },
+      "coated_diameter_m": 0.5,
+      "margin": {
+        "governing_check": "absolute_lateral",
+        "is_stable": false,
+        "lateral_utilisation": 1.071771827141,
+        "required_lateral_weight_N_m": 2156.34375,
+        "required_vertical_weight_N_m": 570.796875,
+        "required_weight_N_m": 2156.34375,
+        "supplied_weight_N_m": 2011.942929822,
+        "vertical_utilisation": 0.2837043071845,
+        "weight_margin_N_m": -144.4008201778,
+        "weight_margin_ratio": 0.9330344152328
+      },
+      "peaks": {
+        "KC_extreme": 20.0,
+        "current_ratio": 0.5,
+        "dynamic_pressure_N_m": 576.5625,
+        "horizontal_N_m": 864.84375,
+        "lift_N_m": 518.90625
+      },
+      "t_coat_m": 0.1
+    },
+    {
+      "W_s_N_m": 2568.13000234,
+      "check": {
+        "capacity_N_m": 1540.878001404,
+        "demand_N_m": 1423.186875,
+        "governing_check": "absolute_lateral",
+        "is_stable": true,
+        "lateral_utilisation": 0.9236207368158,
+        "utilisation": 0.9236207368158,
+        "vertical_utilisation": 0.2444878420983
+      },
+      "coated_diameter_m": 0.55,
+      "margin": {
+        "governing_check": "absolute_lateral",
+        "is_stable": true,
+        "lateral_utilisation": 0.9236207368158,
+        "required_lateral_weight_N_m": 2371.978125,
+        "required_vertical_weight_N_m": 627.8765625,
+        "required_weight_N_m": 2371.978125,
+        "supplied_weight_N_m": 2568.13000234,
+        "vertical_utilisation": 0.2444878420983,
+        "weight_margin_N_m": 196.1518773399,
+        "weight_margin_ratio": 1.082695483265
+      },
+      "peaks": {
+        "KC_extreme": 18.18181818182,
+        "current_ratio": 0.5,
+        "dynamic_pressure_N_m": 634.21875,
+        "horizontal_N_m": 951.328125,
+        "lift_N_m": 570.796875
+      },
+      "t_coat_m": 0.125
+    },
+    {
+      "W_s_N_m": 3177.28727224,
+      "check": {
+        "capacity_N_m": 1906.372363344,
+        "demand_N_m": 1552.5675,
+        "governing_check": "absolute_lateral",
+        "is_stable": true,
+        "lateral_utilisation": 0.8144093619132,
+        "utilisation": 0.8144093619132,
+        "vertical_utilisation": 0.2155789487417
+      },
+      "coated_diameter_m": 0.6,
+      "margin": {
+        "governing_check": "absolute_lateral",
+        "is_stable": true,
+        "lateral_utilisation": 0.8144093619132,
+        "required_lateral_weight_N_m": 2587.6125,
+        "required_vertical_weight_N_m": 684.95625,
+        "required_weight_N_m": 2587.6125,
+        "supplied_weight_N_m": 3177.28727224,
+        "vertical_utilisation": 0.2155789487417,
+        "weight_margin_N_m": 589.6747722402,
+        "weight_margin_ratio": 1.227883723796
+      },
+      "peaks": {
+        "KC_extreme": 16.66666666667,
+        "current_ratio": 0.5,
+        "dynamic_pressure_N_m": 691.875,
+        "horizontal_N_m": 1037.8125,
+        "lift_N_m": 622.6875
+      },
+      "t_coat_m": 0.15
+    }
+  ],
+  "worked": {
+    "W_s_N_m": 1058.479376935,
+    "check": {
+      "capacity_N_m": 635.0876261609,
+      "demand_N_m": 1035.045,
+      "governing_check": "absolute_lateral",
+      "is_stable": false,
+      "lateral_utilisation": 1.62976722796,
+      "utilisation": 1.62976722796,
+      "vertical_utilisation": 0.4314089721071
+    },
+    "coated_diameter_m": 0.4,
+    "margin": {
+      "governing_check": "absolute_lateral",
+      "is_stable": false,
+      "lateral_utilisation": 1.62976722796,
+      "required_lateral_weight_N_m": 1725.075,
+      "required_vertical_weight_N_m": 456.6375,
+      "required_weight_N_m": 1725.075,
+      "supplied_weight_N_m": 1058.479376935,
+      "vertical_utilisation": 0.4314089721071,
+      "weight_margin_N_m": -666.5956230652,
+      "weight_margin_ratio": 0.6135845554163
+    },
+    "peaks": {
+      "KC_extreme": 25.0,
+      "current_ratio": 0.5,
+      "dynamic_pressure_N_m": 461.25,
+      "horizontal_N_m": 691.875,
+      "lift_N_m": 415.125
+    },
+    "t_coat_m": 0.05
+  }
+}
