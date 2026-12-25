@@ -22,13 +22,15 @@ Method:
 * Column, bottom up: ``n = round(TVD / step_ft)`` steps, linear temperature
   from ``T_bh`` to ``T_s``; each step iterates
   ``p2 = p1 exp(-0.01875 gamma_g dz / (T_avg Z_avg))`` from ``p2 = 0.8 p1``
-  (at most 10 passes, stop below 0.1 psi).
+  (at most 10 passes). A pass whose update is under 0.1 psi stops the step
+  and keeps the ``p2`` it started from (test before assign).
 
 Golden-case agreement (issue #7827, synthetic inputs): pseudo-criticals,
 gamma_g and Z agree to 1e-6 relative. The legacy density uses 459.69, so
 density and gradient here sit 2.8e-5 relative above the golden values. The
-wellhead pressure agrees to 1.7e-5 relative at worst (case 3); the source of
-that residual is not established. The RK4 integration of ``dp/dh = -rho/144``
+wellhead pressure agrees to 3.3e-7 relative at worst (case 3), inside the
+issue's 1e-5; assigning the update before the 0.1 psi test instead gives
+1.7e-5 in case 3. The RK4 integration of ``dp/dh = -rho/144``
 (``shut_in_wellhead_pressure_ode``) sits 1.4e-4 to 1.8e-4 relative above the
 golden values, inside the issue's 0.05 % allowance for an ODE variant.
 
@@ -187,10 +189,13 @@ def pressure_profile(p_bh: float, t_bh: float, t_s: float, tvd: float,
         for _ in range(10):
             z2 = z_factor(p2, t2, pc)
             p_new = p1 * math.exp(-0.01875 * pc.gamma_g * dz / (t_avg * 0.5 * (z1 + z2)))
-            done = abs(p_new - p2) < 0.1
-            p2 = p_new
-            if done:
+            # Test before assign: a converged pass keeps p2 (and its Z), so
+            # the step returns the last pressure that Z was evaluated at.
+            if abs(p_new - p2) < 0.1:
                 break
+            p2 = p_new
+        else:
+            z2 = z_factor(p2, t2, pc)
         p1, t1, z1 = p2, t2, z2
         out.append(ProfilePoint(tvd - i * dz, p1, t1, z1,
                                 gas_density(p1, t1, z1, pc.mw) / 144.0))
